@@ -266,18 +266,19 @@ describe("the inspector over several tiles", () => {
     for (const p of ["color", "icon", "iconLook", "glow", "background", "border", "text", "state", "tapAnimation"] as const) expect(parts).toContain(p);
     for (const p of ["tap", "action", "visibility", "size", "arrange", "entity"] as const) expect(parts).not.toContain(p);
     // The entity is one tile's alone: nothing to miss, so no line names it.
-    expect(hidden.get("top")).toEqual(["tap", "arrange"]);
-    expect(hidden.get("does")).toEqual(["action"]);
+    expect(hidden.get("top")).toEqual(["arrange"]);
+    expect(hidden.get("does")).toEqual(["tap", "action"]);
     expect(hidden.get("where")).toEqual(["visibility", "size"]);
     expect(hidden.get("text")).toBeUndefined();
     const text = flat(renderTileInspector(host));
-    expect(text).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: Tap, Inside the tile.</p>`);
-    expect(text).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: Hold and slide.</p>`);
+    expect(text).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: Inside the tile.</p>`);
+    expect(text).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: Tap, Hold and slide.</p>`);
     // Size is not drawn for a page's tile even alone (the stage sizes it),
     // so the line never names it.
     expect(text).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: Visible when.</p>`);
-    // State icons and colors are per state of one entity.
-    expect(text).toContain("State icons and colors: shown when one tile is picked.");
+    // State icons and colors are per state of one entity: the States card's line names them.
+    expect(hidden.get("states")).toEqual(["stateIcons"]);
+    expect(text).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: State icons and colors.</p>`);
     expect(text).not.toContain(`class="ts-state-row`);
   });
 

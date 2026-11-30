@@ -186,11 +186,11 @@ describe("the tile's own kind's card", () => {
     // keeps a smaller one, with its iPhone tag.
     expect(card).toMatch(/<section class="ts-sec" data-part=special aria-label=Camera>\s*<div class="sec-b ts-sec-b">/);
     expect(card).toMatch(/<section class="ts-sec" data-part=phone aria-label=[^>]+>\s*<div class="ts-sec-h ts-sec-sub"><h5>[^<]+<\/h5><span class="ts-dev-tag"/);
-    // What it controls and the tap stand in the top card; the rest of What it
-    // does comes after the kind's card.
+    // What it controls stands in the top card; the tap and the rest of What
+    // it does come after the kind's card.
     expect(does).not.toContain("data-part=entity");
-    expect(does).not.toContain("data-part=tap ");
-    expect(does.indexOf("data-part=action ")).toBeGreaterThan(does.indexOf(`class="ts-kind"`));
+    expect(does.indexOf("data-part=tap ")).toBeGreaterThan(does.indexOf(`class="ts-kind"`));
+    expect(does.indexOf("data-part=action ")).toBeGreaterThan(does.indexOf("data-part=tap "));
     expect(does.indexOf("data-part=tapAnimation ")).toBeGreaterThan(does.indexOf("data-part=action "));
   });
 
@@ -219,7 +219,8 @@ describe("a section that differs from its defaults", () => {
     expect(changed(tile("light.desk", { iconPhotoId: "photo-1" }), "iconLook")).toBe(false);
     expect(changed(tile("light.desk", { iconSizeOverride: 24 }), "iconLook")).toBe(true);
     expect(changed(tile("light.desk", { iconSizeOverride: 24 }), "icon")).toBe(false);
-    expect(changed(tile("light.desk", { stateColors: { on: "#FF0000" } }), "iconLook")).toBe(true);
+    expect(changed(tile("light.desk", { stateColors: { on: "#FF0000" } }), "stateIcons")).toBe(true);
+    expect(changed(tile("light.desk", { stateColors: { on: "#FF0000" } }), "iconLook")).toBe(false);
     expect(changed(tile("light.desk", { stateColors: { on: "#FF0000" } }), "icon")).toBe(false);
     expect(changed(tile("light.desk", { iconGlow: { mode: "off" } }), "glow")).toBe(true);
     expect(changed(tile("light.desk", { dimWhenOff: false }), "whenOff")).toBe(true);
@@ -243,27 +244,34 @@ describe("a section that differs from its defaults", () => {
     expect(changed(tile("light.desk", { backgroundPattern: "dots" }), "background")).toBe(true);
   });
 
+  it("splits the State task: the bar's keys count for Bar, the rest for State", () => {
+    expect(changed(tile("light.desk", { stateBarStyle: "Fill" }), "bar")).toBe(true);
+    expect(changed(tile("light.desk", { stateBarStyle: "Fill" }), "state")).toBe(false);
+    expect(changed(tile("light.desk", { stateBarStyle: "Top" }), "bar")).toBe(false);
+    expect(changed(tile("light.desk", { stateValueLabelStyle: "Pill" }), "bar")).toBe(false);
+  });
+
   it("marks the section with the dot and Reset, and its card with the count", () => {
     const { host } = tileHost(tile("light.desk", { iconSizeOverride: 30, borderStyle: "line", iconTapAnimation: "bounce" }));
     const text = flat(renderTileInspector(host));
-    expect(part(text, "iconLook")).toContain(`<h4>Icon</h4><span class="ts-dot"`);
+    expect(part(text, "iconLook")).toContain(`<h4>Size and shadow</h4><span class="ts-dot"`);
     expect(part(text, "border")).toContain(`>Reset</button>`);
     expect(part(text, "glow")).not.toContain("ts-dot");
     const count = (id: string, n: number) => new RegExp(`data-group=${id} [^]*?<div class="ts-grp-h"><h3 class="ts-grp-t">[^<]+</h3><span class="ts-grp-n"><i aria-hidden="true"></i>${n} changed</span>`);
+    expect(text).toMatch(count("icon", 1));
     expect(text).toMatch(count("color", 1));
-    expect(text).toMatch(count("surface", 1));
     expect(text).toMatch(count("does", 1));
     expect(text).toMatch(/data-group=text [^]*?<div class="ts-grp-h"><h3 class="ts-grp-t">Text<\/h3><\/div>/);
     // The border's own Reset at the foot of its rows is the heading's now.
     expect(part(text, "border")).toContain(`class="ts-after ts-reset"`);
   });
 
-  it("marks a part of the top card with a dot that puts it back, and only a changed one", () => {
+  it("marks Tile color in its card with the dot and a Reset that puts it back, and only a changed part", () => {
     const { host } = tileHost(tile("light.desk", { color: "#FF0000" }));
     const text = flat(renderTileInspector(host));
-    expect(part(text, "color")).toContain(`class="ts-dot ts-dot-btn" title=Put tile color back to its default`);
+    expect(part(text, "color")).toContain(`<h4>Tile color</h4><span class="ts-dot"`);
     expect(part(text, "icon")).not.toContain("ts-dot");
-    fire(renderTileInspector(host), "title=Put tile color back to its default");
+    fire(renderTileInspector(host), "title=Put tile color back to its defaults");
     expect(host.tile.color).not.toBe("#FF0000");
   });
 });
@@ -273,13 +281,17 @@ describe("a section that differs from its defaults", () => {
 describe("a section's Reset", () => {
   const busy = { color: "#FF0000", icon: "star.circle", iconPhotoId: "photo-1", iconSizeOverride: 30, iconShadow: true, iconGlow: { mode: "off" }, dimWhenOff: false,
     iconTapAnimation: "bounce", labelFontWeight: "bold", labelShadow: false, borderStyle: "line", backgroundPattern: "dots",
-    singleTapAction: "openControl", requiresConfirmation: true, hideWhenInactive: true, stateIcons: { on: "bolt" }, stateColors: { on: "#00FF00" } };
+    singleTapAction: "openControl", requiresConfirmation: true, hideWhenInactive: true, stateIcons: { on: "bolt" }, stateColors: { on: "#00FF00" },
+    stateBarStyle: "Fill", stateValueLabelStyle: "Pill" };
 
   it("puts each section back and leaves the others as they are, required keys at their defaults", () => {
     const cases: [TileInspectorPart, (t: WatchPageTile) => void][] = [
       ["color", (t) => { expect(t.color).not.toBe("#FF0000"); expect(t.iconSizeOverride).toBe(30); }],
       ["icon", (t) => { expect(t.icon).not.toBe("star.circle"); expect(t.iconPhotoId).toBeUndefined(); expect(t.iconSizeOverride).toBe(30); expect(t.iconShadow).toBe(true); expect(t.color).toBe("#FF0000"); }],
-      ["iconLook", (t) => { expect(t.iconSizeOverride).toBeUndefined(); expect(t.iconShadow).toBe(false); expect(t.stateIcons).toBeUndefined(); expect(t.stateColors).toBeUndefined(); expect(t.icon).toBe("star.circle"); expect(t.iconPhotoId).toBe("photo-1"); expect(t.color).toBe("#FF0000"); }],
+      ["iconLook", (t) => { expect(t.iconSizeOverride).toBeUndefined(); expect(t.iconShadow).toBe(false); expect(t.stateIcons).toEqual({ on: "bolt" }); expect(t.icon).toBe("star.circle"); expect(t.iconPhotoId).toBe("photo-1"); expect(t.color).toBe("#FF0000"); }],
+      ["stateIcons", (t) => { expect(t.stateIcons).toBeUndefined(); expect(t.stateColors).toBeUndefined(); expect(t.iconSizeOverride).toBe(30); expect(t.icon).toBe("star.circle"); }],
+      ["bar", (t) => { expect(t.stateBarStyle).toBe("Top"); expect(t.stateValueLabelStyle).toBe("Pill"); }],
+      ["state", (t) => { expect(t.stateValueLabelStyle).toBe("Plain"); expect(t.stateBarStyle).toBe("Fill"); }],
       ["glow",(t) => { expect(t.iconGlow).toBeUndefined(); expect(t.dimWhenOff).toBe(false); }],
       ["whenOff", (t) => { expect(t.dimWhenOff).toBeUndefined(); expect(t.iconGlow).toEqual({ mode: "off" }); }],
       ["tapAnimation", (t) => { expect(t.iconTapAnimation).toBe("replace"); expect(t.iconShadow).toBe(true); }],
@@ -327,8 +339,9 @@ describe("rows that cannot do anything", () => {
     expect(look).toContain(NO_ICON_NOTE);
     expect(look).not.toContain("Icon size");
     expect(look).not.toContain("Icon shadow");
-    // The state icons stay: a state's own icon still draws on a No icon tile.
-    expect(look).toContain("State icons and colors");
+    // The state icons stay, in their own card: a state's own icon still
+    // draws on a No icon tile.
+    expect(part(text, "stateIcons")).toContain("State icons and colors");
     const glow = part(text, "glow");
     expect(glow).toContain(NO_ICON_GLOW_NOTE);
     expect(glow).not.toContain(`role="radiogroup" aria-label=Glow`);
@@ -409,8 +422,9 @@ describe("the pictures of a choice that is not about color", () => {
     expect(value).not.toContain("pc-tile");
     expect(value).toContain(`<span class="pc-mini"><span class="pc-val ">80%</span></span>`);
     expect(value).toContain(`<span class="pc-mini"><span class="pc-val pill">80%</span></span>`);
-    expect(state).toContain(`<span class="pc-bar top"></span>`);
-    expect(state).toContain(`<span class="pc-bar fill"></span>`);
+    const bar = part(text, "bar");
+    expect(bar).toContain(`<span class="pc-bar top"></span>`);
+    expect(bar).toContain(`<span class="pc-bar fill"></span>`);
     expect(state).toContain(`class="field pc-field pc-size-mini"`);
     const border = part(text, "border");
     expect(border).not.toContain("pc-tile");
@@ -440,21 +454,23 @@ describe("the pictures of a choice that is not about color", () => {
 // ── the top card ─────────────────────────────────────────────────────────
 
 describe("the top card", () => {
-  it("draws its parts in order, Controls, Tap, Icon, Icon color, Tile color and Inside the tile, and none of them in the cards", () => {
+  it("draws its parts in order, Controls and Inside the tile, and none of them in the cards", () => {
     const text = flat(renderTileInspector(tileHost(tile("light.desk")).host));
     const top = partIds(topCard(text));
-    expect(top).toEqual(["entity", "tap", "icon", "iconColor", "color", "arrange"]);
+    expect(top).toEqual(["entity", "arrange"]);
     const rest = partIds(cards(text));
     for (const id of top) expect(rest, id).not.toContain(id);
-    for (const [id, title] of [["entity", "Controls"], ["tap", "Tap"], ["icon", "Icon"], ["iconColor", "Icon color"], ["color", "Tile color"], ["arrange", "Inside the tile"]] as const) {
+    for (const [id, title] of [["entity", "Controls"], ["arrange", "Inside the tile"]] as const) {
       expect(part(text, id)).toMatch(new RegExp(`<section class="ts-sec ts-top-part" data-part=${id} aria-label=${title}>\\s*<div class="ts-top-lab">`));
     }
   });
 
-  it("stands Controls beside Tap, then Icon, Icon color and Tile color each on a row, and Inside the tile on its own", () => {
-    const text = topCard(flat(renderTileInspector(tileHost(tile("light.desk")).host)));
-    const rows = text.split(`<div class="ts-top-row `).slice(1).map((r) => partIds(r.slice(0, r.indexOf(`<section class="ts-sec ts-top-part" data-part=arrange `) >= 0 ? r.indexOf(`<section class="ts-sec ts-top-part" data-part=arrange `) : undefined)));
-    expect(rows).toEqual([["entity", "tap"], ["icon"], ["iconColor"], ["color"]]);
+  it("stands the tap, the icon and the tile's color in the cards, What it does, Icon and Color and background", () => {
+    const text = flat(renderTileInspector(tileHost(tile("light.desk")).host));
+    const group = (id: string) => text.slice(text.indexOf(`<section class="ts-grp" data-group=${id} `)).split(`<section class="ts-grp" `)[1] ?? "";
+    expect(partIds(group("does"))[0]).toBe("tap");
+    expect(partIds(group("icon")).slice(0, 2)).toEqual(["icon", "iconColor"]);
+    expect(partIds(group("color"))[0]).toBe("color");
   });
 
   it("offers Icon color beside Tile color, for a tile with an icon, on One Look only", () => {
@@ -465,7 +481,7 @@ describe("the top card", () => {
     const off = (t: WatchPageTile, oneLook = true) => {
       const { host } = tileHost(t);
       (host as { oneLook: boolean }).oneLook = oneLook;
-      return tileInspectorParts(host).find((g) => g.group === "top")?.parts.includes("iconColor");
+      return tileInspectorParts(host).find((g) => g.group === "icon")?.parts.includes("iconColor");
     };
     expect(off(tile("light.desk"))).toBe(true);
     expect(off(tile("light.desk", { icon: "" }))).toBe(false);
@@ -483,18 +499,20 @@ describe("the top card", () => {
     // Solid only: a gradient or the rainbow changes nothing.
     expect(setWatchTileGlyphColor(draft.document, PAGE_ID, TILE_ID, "GRADIENT|#00FF00|#000000")).toBe(draft.document);
     expect(setWatchTileGlyphColor(draft.document, PAGE_ID, TILE_ID, "#RAINBOW")).toBe(draft.document);
-    // The dot beside Icon color puts back Default: no key.
-    expect(part(flat(renderTileInspector(host)), "iconColor")).toContain("title=Put icon color back to its default");
+    // The Reset beside Icon color puts back Default: no key.
+    expect(part(flat(renderTileInspector(host)), "iconColor")).toContain("title=Put icon color back to its defaults");
     draft.apply(watchTileInspectorPartReset(host, "iconColor")!(draft.document));
     expect("glyphColorHex" in host.tile).toBe(false);
     expect(host.tile.color).toBe("#2A9D8F");
   });
 
-  it("offers strong icon swatches, and the first Icon color turns Icon shadow on, which its switch turns off", () => {
+  it("offers strong icon swatches, and the first Icon color turns Icon shadow on, whose one switch is under Size and shadow", () => {
     const { host, draft } = tileHost(tile("light.desk", { color: "#E9C46A", iconShadow: false }));
-    const text = part(flat(renderTileInspector(host)), "iconColor");
+    const all = flat(renderTileInspector(host));
+    const text = part(all, "iconColor");
     for (const hex of ICON_COLOR_SWATCHES) expect(text).toContain(`title=${hex} aria-label=${hex}`);
-    expect(text).toContain("Icon shadow");
+    expect(text).not.toContain("Icon shadow");
+    expect(part(all, "iconLook")).toContain("Icon shadow");
     fire(renderTileInspector(host), "title=#1C1C1E aria-label=#1C1C1E");
     expect(host.tile.glyphColorHex).toBe("#1C1C1E");
     expect(host.tile.iconShadow).toBe(true);
@@ -518,7 +536,7 @@ describe("the top card", () => {
     expect(iconColorHardToSee("#E29682", "#RAINBOW")).toBe(false);
     expect(iconColorHardToSee("#E29682", undefined)).toBe(false);
     const shown = (glyph: string, iconShadow: boolean) => part(flat(renderTileInspector(tileHost(tile("light.desk", { color: "#E9C46A", glyphColorHex: glyph, iconShadow })).host)), "iconColor");
-    // With Icon shadow off, the warning points at the switch beside it too.
+    // With Icon shadow off, the warning points at its switch, in the same card.
     expect(shown("#E29682", false)).toContain(ICON_COLOR_HARD_TO_SEE_SHADOW_NOTE);
     expect(shown("#E29682", true)).toContain(ICON_COLOR_HARD_TO_SEE_NOTE);
     expect(shown("#E29682", true)).not.toContain(ICON_COLOR_HARD_TO_SEE_SHADOW_NOTE);
@@ -527,18 +545,18 @@ describe("the top card", () => {
 
   it("gives each state a Tile color and an Icon color under One Look, and opens the icon colors from its chip", () => {
     const { host } = tileHost(tile("light.desk", { stateGlyphColors: { on: "#FF3B30" }, usesStateIcons: true }));
-    const text = part(flat(renderTileInspector(host)), "iconLook");
+    const text = part(flat(renderTileInspector(host)), "stateIcons");
     expect(text).toContain("aria-label=On tile color");
     expect(text).toContain("aria-label=On icon color");
     expect(text).toContain("title=On: icon #FF3B30");
     fire(renderTileInspector(host), "aria-label=Off icon color");
-    const open = part(flat(renderTileInspector(host)), "iconLook");
+    const open = part(flat(renderTileInspector(host)), "stateIcons");
     for (const hex of ICON_COLOR_SWATCHES) expect(open).toContain(`title=${hex} aria-label=${hex}`);
     expect(open).toContain("title=The tile's icon color");
     // The old look has one Color per state, as before.
     const old = tileHost(tile("light.desk"));
     (old.host as { oneLook: boolean }).oneLook = false;
-    expect(part(flat(renderTileInspector(old.host)), "iconLook")).not.toContain("icon color");
+    expect(part(flat(renderTileInspector(old.host)), "stateIcons")).not.toContain("icon color");
   });
 
   it("puts the head first, as the page editor hands it in", () => {
@@ -575,10 +593,12 @@ describe("the top card", () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
-  it("names the single tap Tap, the menu's own label kept but hidden by the card", () => {
-    const tap = part(flat(renderTileInspector(tileHost(tile("light.desk")).host)), "tap");
-    expect(tap).toContain(`<div class="ts-top-lab"><span>Tap</span></div>`);
+  it("names the single tap Tap, the menu's own label kept, and the pad's middle tile says what a tap does", () => {
+    const text = flat(renderTileInspector(tileHost(tile("light.desk")).host));
+    const tap = part(text, "tap");
+    expect(tap).toContain(`<div class="ts-sec-h"><h4>Tap</h4>`);
     expect(tap).toContain("<span>Single tap</span>");
+    expect(part(text, "action")).toMatch(/<button type="button" class="ts-pad-tile ts-pad-tap"[^]*?<small>Tap: [^<]+<\/small>/);
   });
 });
 
@@ -586,24 +606,26 @@ describe("the top card", () => {
 
 describe("the cards under the top card", () => {
   const GROUP_OF: Readonly<Record<string, TileInspectorGroup>> = {
-    entity: "top", tap: "top", icon: "top", color: "top", iconColor: "top", arrange: "top",
-    removed: "color", header: "color", iconLook: "color", whenOff: "color", glow: "color",
-    background: "surface", border: "surface",
+    entity: "top", arrange: "top",
+    phoneTile: "does", special: "does", phone: "does", target: "does", opens: "does", request: "does", tap: "does", action: "does", tapAnimation: "does",
+    icon: "icon", iconColor: "icon", iconLook: "icon", glow: "icon",
+    removed: "color", header: "color", color: "color", whenOff: "color", background: "color", border: "color",
     text: "text", state: "text",
-    phoneTile: "does", special: "does", phone: "does", target: "does", opens: "does", request: "does", action: "does", tapAnimation: "does",
+    bar: "bar",
+    stateIcons: "states",
     visibility: "where", size: "where", phoneExtras: "where",
   };
 
   it("hold each part in one group, by the table", () => {
     expect(Object.fromEntries(TILE_INSPECTOR_PARTS)).toEqual(GROUP_OF);
     expect(TILE_INSPECTOR_PARTS).toHaveLength(Object.keys(GROUP_OF).length);
-    expect(TILE_INSPECTOR_GROUPS).toEqual(["top", "color", "surface", "text", "does", "where"]);
+    expect(TILE_INSPECTOR_GROUPS).toEqual(["top", "does", "icon", "color", "text", "bar", "states", "where"]);
   });
 
-  it("are titled Look, Background and border, Text, What it does and Where it shows, in that order and always open", () => {
+  it("are titled What it does, Icon, Color and background, Text and Where it shows on a lock, in that order and always open", () => {
     const text = cards(flat(renderTileInspector(tileHost(tile("lock.front_door")).host)));
     const drawn = [...text.matchAll(/<section class="ts-grp" data-group=(\w+) aria-label=([^>]+)>\s*<div class="ts-grp-h"><h3 class="ts-grp-t">([^<]+)<\/h3>/g)];
-    expect(drawn.map((m) => m[3])).toEqual(["Look", "Background and border", "Text", "What it does", "Where it shows"]);
+    expect(drawn.map((m) => m[3])).toEqual(["What it does", "Icon", "Color and background", "Text", "States", "Where it shows"]);
     for (const m of drawn) expect(TILE_INSPECTOR_GROUP_WORDS[m[1] as Exclude<TileInspectorGroup, "top">].title).toBe(m[3]);
     // Nothing folds, nothing is summed up.
     for (const gone of ["ts-grp-tog", "ts-grp-row", "ts-grp-rest", "ts-grp-btn", "ts-grp-d"]) expect(flat(renderTileInspector(tileHost(tile("light.desk")).host)), gone).not.toContain(gone);
@@ -615,14 +637,14 @@ describe("the cards under the top card", () => {
     expect(partIds(cards(text))).toEqual(
       tileInspectorParts(host).filter((g) => g.group !== "top").flatMap((g) => g.parts).filter((p) => p !== "size"),
     );
-    expect(partIds(cards(text))).toEqual(["iconLook", "whenOff", "glow", "background", "border", "text", "state", "action", "tapAnimation", "visibility"]);
+    expect(partIds(cards(text))).toEqual(["tap", "action", "tapAnimation", "icon", "iconColor", "iconLook", "glow", "color", "whenOff", "background", "border", "text", "state", "bar", "stateIcons", "visibility"]);
   });
 
   it("count a changed part on the card, the top card's parts on none", () => {
     const text = flat(renderTileInspector(tileHost(tile("lock.front_door", { borderStyle: "line", color: "#FF0000" })).host));
     expect(topCard(text)).not.toContain("ts-grp-n");
-    expect(text).toMatch(/<h3 class="ts-grp-t">Background and border<\/h3><span class="ts-grp-n"><i aria-hidden="true"><\/i>1 changed<\/span>/);
-    expect(text).toMatch(/<h3 class="ts-grp-t">Look<\/h3><\/div>/);
+    expect(text).toMatch(/<h3 class="ts-grp-t">Color and background<\/h3><span class="ts-grp-n"><i aria-hidden="true"><\/i>2 changed<\/span>/);
+    expect(text).toMatch(/<h3 class="ts-grp-t">Icon<\/h3><\/div>/);
   });
 });
 

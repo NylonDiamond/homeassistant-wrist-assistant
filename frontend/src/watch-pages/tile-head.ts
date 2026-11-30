@@ -65,6 +65,8 @@ export const TILE_HEAD_PART_OF: Readonly<Record<TileInspectorPart, TileHeadPart>
   tapAnimation: "icon",
   text: "name",
   state: "state",
+  bar: "bar",
+  stateIcons: "icon",
   visibility: "tile",
   arrange: "tile",
   size: "tile",

@@ -73,6 +73,7 @@ import {
   watchTileBackgroundSettings,
   watchTileBorderSettings,
   type WatchStateRow,
+  type WatchTileStateCard,
   WATCH_STATE_ROW_SETTERS,
   watchTileStateCards,
   watchTileStateIcons,
@@ -1023,13 +1024,16 @@ export function watchTileSectionChanged(host: TileSettingsHost, section: WatchTi
 
 // ── the tile inspector's groups ──────────────────────────────────────────
 
-/** Where the tile inspector stands its settings: the top card of the settings
- * most people want, large (`top`), then every other setting, open, in a card
- * of its own per kind (Jesse's "Big and small", 2026-11-02). */
-export type TileInspectorGroup = "top" | "color" | "surface" | "text" | "does" | "where";
+/** Where the tile inspector stands its settings: the top card with the
+ * tile's name, what it controls and its layout (`top`), then every other
+ * setting, open, in a card of its own per subject, in the order people think
+ * of a tile: what it does, its icon, its color and background, its text, its
+ * bar, a look per state, and where it shows (Jesse's editor layout,
+ * 2026-11-30, `docs/tile-editor-layout-mock-2026-11` in the app repo). */
+export type TileInspectorGroup = "top" | "does" | "icon" | "color" | "text" | "bar" | "states" | "where";
 
 /** The groups in their order. */
-export const TILE_INSPECTOR_GROUPS: readonly TileInspectorGroup[] = ["top", "color", "surface", "text", "does", "where"];
+export const TILE_INSPECTOR_GROUPS: readonly TileInspectorGroup[] = ["top", "does", "icon", "color", "text", "bar", "states", "where"];
 
 /**
  * One section of the tile inspector. Most are a settings section as it is;
@@ -1042,44 +1046,48 @@ export const TILE_INSPECTOR_GROUPS: readonly TileInspectorGroup[] = ["top", "col
  * `arrange`, the tile's layout (`arrange-card.ts`), and `entity`, what the
  * tile controls.
  */
-export type TileInspectorPart = Exclude<WatchTileSettingsSection, "icon"> | "color" | "iconColor" | "icon" | "iconLook" | "glow" | "whenOff" | "tapAnimation" | "tap" | "arrange" | "entity";
+export type TileInspectorPart = Exclude<WatchTileSettingsSection, "icon"> | "color" | "iconColor" | "icon" | "iconLook" | "glow" | "whenOff" | "tapAnimation" | "tap" | "arrange" | "entity" | "bar" | "stateIcons";
 
 /**
  * Where each part goes, as one table, in reading order. The top card is what
- * the tile controls and what a tap does, its icon and color, and its layout.
- * Look is the rest of how the tile is drawn; a removed kind's one line leads
- * it, standing for everything else, and a header's look comes first too, as
- * the look it is. What it does holds what the tile's own kind holds
- * (`TILE_KIND_PARTS`: an iPhone tile's task, a special task, an iPhone key, a
- * home map's or a library tile's target, a link's page, the reply of a
- * request), then the rest of the tap. Where it shows is when the tile shows,
- * a smart rule's size, and the iPhone extras of a watch's editor last, as
- * the aside they are.
+ * the tile controls and its layout, beside the head. What it does comes
+ * first: what the tile's own kind holds (`TILE_KIND_PARTS`: an iPhone tile's
+ * task, a special task, an iPhone key, a home map's or a library tile's
+ * target, a link's page, the reply of a request), then the tap beside the
+ * hold and slide pad and the tap animation. Icon is the glyph, its color,
+ * size and shadow, and its glow. Color and background is the tile's fill, how
+ * it looks off, its pattern, effect and border; a removed kind's one line and
+ * a header's look lead it, as the look they are. Text is the name and the
+ * state words, Bar the brightness bar (the State task's bar card), States the
+ * icon and colors per state, and Where it shows is when the tile shows, a
+ * smart rule's size and the iPhone extras of a watch's editor.
  */
 export const TILE_INSPECTOR_PARTS: readonly (readonly [TileInspectorPart, TileInspectorGroup])[] = [
   ["entity", "top"],
-  ["tap", "top"],
-  ["icon", "top"],
-  ["iconColor", "top"],
-  ["color", "top"],
   ["arrange", "top"],
-  ["removed", "color"],
-  ["header", "color"],
-  ["iconLook", "color"],
-  ["whenOff", "color"],
-  ["glow", "color"],
-  ["background", "surface"],
-  ["border", "surface"],
-  ["text", "text"],
-  ["state", "text"],
   ["phoneTile", "does"],
   ["special", "does"],
   ["phone", "does"],
   ["target", "does"],
   ["opens", "does"],
   ["request", "does"],
+  ["tap", "does"],
   ["action", "does"],
   ["tapAnimation", "does"],
+  ["icon", "icon"],
+  ["iconColor", "icon"],
+  ["iconLook", "icon"],
+  ["glow", "icon"],
+  ["removed", "color"],
+  ["header", "color"],
+  ["color", "color"],
+  ["whenOff", "color"],
+  ["background", "color"],
+  ["border", "color"],
+  ["text", "text"],
+  ["state", "text"],
+  ["bar", "bar"],
+  ["stateIcons", "states"],
   ["visibility", "where"],
   ["size", "where"],
   ["phoneExtras", "where"],
@@ -1092,10 +1100,12 @@ export const TILE_KIND_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspe
 
 /** Each group's title. The top card has none. */
 export const TILE_INSPECTOR_GROUP_WORDS: Readonly<Record<Exclude<TileInspectorGroup, "top">, { title: string }>> = {
-  color: { title: "Look" },
-  surface: { title: "Background and border" },
-  text: { title: "Text" },
   does: { title: "What it does" },
+  icon: { title: "Icon" },
+  color: { title: "Color and background" },
+  text: { title: "Text" },
+  bar: { title: "Bar" },
+  states: { title: "States" },
   where: { title: "Where it shows" },
 };
 
@@ -1104,7 +1114,7 @@ const PART_TITLES: Readonly<Partial<Record<TileInspectorPart, string>>> = {
   color: "Tile color",
   iconColor: "Icon color",
   icon: "Icon",
-  iconLook: "Icon",
+  iconLook: "Size and shadow",
   glow: "Glow",
   whenOff: "When it is off",
   tapAnimation: "Tap animation",
@@ -1114,6 +1124,8 @@ const PART_TITLES: Readonly<Partial<Record<TileInspectorPart, string>>> = {
   entity: "Controls",
   tap: "Tap",
   action: "Hold and slide",
+  bar: "Bar",
+  stateIcons: "State icons and colors",
 };
 
 /** The groups of the tile on `host`, each with its parts in reading order;
@@ -1143,6 +1155,12 @@ export function tileInspectorParts(host: TileSettingsHost): { group: TileInspect
         return tileArrangeShown(host);
       case "entity":
         return host.domainStyle !== true && tileHeadHasEntity(host.tile);
+      case "state":
+        return sections.includes("state") && stateCardsOf(host, "rest").length > 0;
+      case "bar":
+        return sections.includes("state") && stateCardsOf(host, "bar").length > 0;
+      case "stateIcons":
+        return sections.includes("icon") && host.domainStyle !== true && stateIconsCard(host) !== undefined;
       default:
         return sections.includes(part);
     }
@@ -1157,11 +1175,11 @@ export function tileInspectorParts(host: TileSettingsHost): { group: TileInspect
  * rest (what a kind's own task shows, the entity, the tap's action, Show
  * tile, the size and the arrangement) are one tile's. */
 const PICKED_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>([
-  "color", "iconColor", "icon", "iconLook", "glow", "whenOff", "background", "border", "text", "state", "tapAnimation",
+  "color", "iconColor", "icon", "iconLook", "glow", "whenOff", "background", "border", "text", "state", "bar", "tapAnimation",
 ]);
 
 /** The parts the Icon and color section is split into. */
-const ICON_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["color", "iconColor", "icon", "iconLook", "glow", "whenOff", "tapAnimation"]);
+const ICON_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["color", "iconColor", "icon", "iconLook", "glow", "whenOff", "tapAnimation", "stateIcons"]);
 
 /** The grey line a group carries for its parts left out while several tiles
  * are picked. */
@@ -1189,7 +1207,7 @@ export function pickedInspectorParts(host: TileSettingsHost): {
   })));
   const kinds = new Set(pick.tiles.map((t) => tileKind(tileEntityId(t))));
   const shared = (part: TileInspectorPart): boolean =>
-    PICKED_PARTS.has(part) && (part !== "state" || kinds.size === 1)
+    PICKED_PARTS.has(part) && ((part !== "state" && part !== "bar") || kinds.size === 1)
     && each.every((t) => t.parts.includes(part) && !t.off(part));
   const groups: { group: TileInspectorGroup; parts: TileInspectorPart[] }[] = [];
   const hidden = new Map<TileInspectorGroup, TileInspectorPart[]>();
@@ -1219,7 +1237,8 @@ function partResetEdit(host: TileSettingsHost, part: TileInspectorPart): ((d: Wa
 const PART_KEYS: Readonly<Partial<Record<TileInspectorPart, readonly string[]>>> = {
   icon: ["iconPhotoId", "iconPhotoLook"],
   iconColor: ["glyphColorHex"],
-  iconLook: ["iconSizeOverride", "iconShadow", "stateIcons", "stateColors", "stateGlyphColors"],
+  iconLook: ["iconSizeOverride", "iconShadow"],
+  stateIcons: ["stateIcons", "stateColors", "stateGlyphColors"],
   glow: ["iconGlow"],
   whenOff: ["dimWhenOff", "activeIconAnimationEnabled"],
   tapAnimation: ["iconTapAnimation"],
@@ -1232,8 +1251,11 @@ const PART_READS: Readonly<Partial<Record<TileInspectorPart, (tile: WatchPageTil
   iconColor: (t) => watchTileIconSettings(t).glyphColor,
   iconLook: (t) => {
     const s = watchTileIconSettings(t);
+    return [s.iconSize, s.iconShadow];
+  },
+  stateIcons: (t) => {
     const map = (v: unknown) => (typeof v === "object" && v !== null && Object.keys(v).length > 0 ? v : undefined);
-    return [s.iconSize, s.iconShadow, map(t.stateIcons), map(t.stateColors), map(t.stateGlyphColors)];
+    return [map(t.stateIcons), map(t.stateColors), map(t.stateGlyphColors)];
   },
   tap: (t) => watchSingleTapSettings(t).resolvedLabel,
   action: (t) => {
@@ -1281,12 +1303,17 @@ export function watchTileInspectorPartChanged(host: TileSettingsHost, part: Tile
     }
     case "iconColor":
     case "iconLook":
+    case "stateIcons":
     case "glow":
     case "whenOff":
     case "tapAnimation":
     case "tap":
     case "action":
       return readsOtherThanDefault(tile, PART_KEYS[part]!, PART_READS[part]!);
+    case "state":
+      return stateKeysChanged(host, stateKeys("rest"));
+    case "bar":
+      return stateKeysChanged(host, stateKeys("bar"));
     default:
       return watchTileSectionChanged(host, part);
   }
@@ -1327,18 +1354,22 @@ export function watchTileInspectorPartReset(host: TileSettingsHost, part: TileIn
     }
     case "iconColor":
     case "iconLook":
+    case "stateIcons":
     case "glow":
     case "whenOff":
     case "tapAnimation":
     case "tap":
     case "action":
       return keysAtDefault(host, PART_KEYS[part]!);
+    case "state":
+      return stateKeysReset(host, stateKeys("rest"));
+    case "bar":
+      return stateKeysReset(host, stateKeys("bar"));
     case "text":
     case "request":
       return keysAtDefault(host, SECTION_KEYS[part]!);
     case "visibility":
       return (d) => setWatchTileShowAlways(d, pageId, tileId);
-    case "state":
     case "border":
     case "background":
       return (d) => (host.domainStyle === true ? clearWatchTileTask : resetWatchTileTask)(d, pageId, tileId, part);
@@ -1376,13 +1407,16 @@ function partBody(host: TileSettingsHost, part: TileInspectorPart, extras: TileS
       // beside it (a rule's style holds no photo).
       if (host.domainStyle === true) return renderIconGlyph(host, true);
       return html`<div class="ts-top-src">${renderIconSource(host)}</div>${iconPhotoShown(host) ? html`<div class="ts-top-photo">${renderIconPhoto(host)}</div>` : renderIconGlyph(host, true)}`;
-    case "iconLook": {
-      // State icons and colors are per state of one entity: one tile's.
-      const look = renderIconLook(host);
-      if (host.domainStyle === true) return look;
-      const states = host.picked === undefined ? stateIconsCard(host) : undefined;
-      return html`${host.picked !== undefined ? renderStateIconsOff(host) : states === undefined ? nothing : renderStateIcons(host)}<div class="ts-group">${look}</div>`;
-    }
+    case "iconLook":
+      return renderIconLook(host);
+    case "stateIcons":
+      // Per state of one entity: one tile's, so never drawn with several
+      // picked (the States card's grey line names it then).
+      return renderStateIcons(host);
+    case "state":
+      return renderState(host, "rest");
+    case "bar":
+      return renderState(host, "bar");
     case "tap":
       return renderSingleTap(host);
     case "action":
@@ -1487,7 +1521,7 @@ function renderPart(host: TileSettingsHost, part: TileInspectorPart, changed: bo
 }
 
 /** The parts whose one row names them already, so they need no heading. */
-const HEADLESS_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["tapAnimation"]);
+const HEADLESS_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["tapAnimation", "icon", "bar", "stateIcons"]);
 
 /** The kind card's title: the tile's kind by name ("Home map", "Camera",
  * "HTTP action"), or the first part's own title on a tile with no entity. */
@@ -1573,28 +1607,38 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
   };
   const top = groups.find((g) => g.group === "top")?.parts ?? [];
   const topPart = (p: TileInspectorPart) => (top.includes(p) ? renderTopPart(host, p, changedOf(p), extras) : nothing);
-  const photo = top.includes("icon") && host.domainStyle !== true && iconPhotoShown(host);
   const anyTop = extras.head !== undefined || top.length > 0 || hidden.has("top");
+  const cards = TILE_INSPECTOR_GROUPS.flatMap((id) => (id === "top" || !groups.some((g) => g.group === id) ? [] : [id]));
   return html`<div class="ts-root ts-insp">
     ${!anyTop ? nothing : html`<section class="ts-top" aria-label="Main settings">
       ${extras.head ?? nothing}
-      ${top.includes("entity") || top.includes("tap") ? html`<div class="ts-top-row ts-top-two">${topPart("entity")}${topPart("tap")}</div>` : nothing}
-      ${top.includes("iconColor")
-        // Icon, then Icon color under the icon it colors, then Tile color,
-        // each on a row of its own so their controls line up.
-        ? html`<div class="ts-top-row ts-top-look">${topPart("icon")}</div><div class="ts-top-row ts-top-alone">${topPart("iconColor")}</div><div class="ts-top-row ts-top-alone">${topPart("color")}</div>`
-        : top.includes("icon") || top.includes("color") ? html`<div class="ts-top-row ts-top-look ${photo ? "has-photo" : ""}">${topPart("icon")}${topPart("color")}</div>` : nothing}
+      ${top.includes("entity") ? html`<div class="ts-top-row">${topPart("entity")}</div>` : nothing}
       ${topPart("arrange")}
       ${leftNote("top")}
     </section>`}
-    <div class="ts-groups">
-      ${card("color")}
-      ${card("surface")}
-      ${card("text")}
-      ${card("does")}
-      ${card("where")}
-    </div>
+    ${cards.length < 2 ? nothing : renderJumpBar(cards, (id) => (groups.find((g) => g.group === id)?.parts ?? []).some(changedOf))}
+    <div class="ts-groups">${cards.map(card)}</div>
   </div>`;
+}
+
+/**
+ * The jump bar over the cards: one link per card, in the cards' order, with
+ * its hue and a dot while the card holds a change. A click scrolls its card
+ * into view and lights it for a moment. It stays at the top of the inspector
+ * as it scrolls, and hides nothing: every card stays open.
+ */
+function renderJumpBar(ids: readonly Exclude<TileInspectorGroup, "top">[], changed: (id: Exclude<TileInspectorGroup, "top">) => boolean): TemplateResult {
+  const go = (e: Event, id: string) => {
+    const root = (e.currentTarget as HTMLElement).closest(".ts-insp");
+    const card = root?.querySelector<HTMLElement>(`.ts-grp[data-group="${id}"]`);
+    if (card === null || card === undefined) return;
+    card.scrollIntoView({ block: "start", behavior: "smooth" });
+    card.classList.remove("ts-lit");
+    void card.offsetWidth;
+    card.classList.add("ts-lit");
+  };
+  return html`<nav class="ts-jump" aria-label="Jump to a card">${ids.map((id) => html`<button type="button" class="ts-jump-b" data-group=${id}
+      @click=${(e: Event) => go(e, id)}><i aria-hidden="true"></i>${TILE_INSPECTOR_GROUP_WORDS[id].title}${changed(id) ? html`<b class="ts-jump-dot" title="Changed"></b>` : nothing}</button>`)}</nav>`;
 }
 
 // ── the inspector's head ─────────────────────────────────────────────────
@@ -2664,7 +2708,6 @@ function renderGlyphColor(host: TileSettingsHost): TemplateResult {
     if (v === undefined) return commit(host, "glyphColor", edit(null));
     commit(host, "glyphColor", edit(v), { typing, ...reasonOf(watchColorRefusal(v, hostDevice(host))) });
   };
-  const shadowMixed = pickedMixed(host, ICON_SHADOW_READ);
   const hard = somePicked(host, () => iconColorHardToSee(watchTileIconSettings(host.tile).glyphColor, watchTileIconSettings(host.tile).color ?? kindDefaults(host).color));
   return html`${colorPickerView({
     color: differ ? undefined : s.glyphColor,
@@ -2677,14 +2720,10 @@ function renderGlyphColor(host: TileSettingsHost): TemplateResult {
     custom: { shown: typed(host, "glyphColor") ?? (differ ? undefined : watchCustomBoxColor(s.glyphColor)), pick: (v) => set(v, true) },
     wrap: (body) => typingField(host, "glyphColor", body),
   })}
-    <div class="ts-ic-foot">
-      <label class="ts-ic-shadow" title="A soft dark shadow under the icon, so it stands off the tile">
-        <input type="checkbox" .checked=${s.iconShadow} .indeterminate=${shadowMixed}
-          @change=${(e: Event) => commit(host, "iconShadow", (d) => setWatchTileIconShadow(d, host.pageId, host.tileId, (e.target as HTMLInputElement).checked))} />
-        <span>Icon shadow</span>
-      </label>
-      ${hard ? html`<span class="ts-ic-warn" role="status">${s.iconShadow ? ICON_COLOR_HARD_TO_SEE_NOTE : ICON_COLOR_HARD_TO_SEE_SHADOW_NOTE}</span>` : nothing}
-    </div>
+    ${hard
+      // Icon shadow is its own row under Size and shadow, in the same card.
+      ? html`<div class="ts-ic-foot"><span class="ts-ic-warn" role="status">${s.iconShadow ? ICON_COLOR_HARD_TO_SEE_NOTE : ICON_COLOR_HARD_TO_SEE_SHADOW_NOTE}</span></div>`
+      : nothing}
     <div class="hint ts-under">${ICON_COLOR_NOTE}</div>`;
 }
 
@@ -3136,7 +3175,18 @@ function slidePadTile(host: TileSettingsHost): TemplateResult {
   const name = n > 1 ? `${n} tiles` : text.label !== undefined && text.label !== "" ? text.label : watchTileFallbackName(tile, host.hass.states, watchPagesOf(watchLinkDocument(host)), host.catalog);
   const ends = watchColorEnds(watchTileIconSettings(tile).color ?? kindDefaults(host).color);
   const ground = ends === undefined ? "var(--wa-card-2, #2a2c31)" : `linear-gradient(160deg, ${ends.from}, ${ends.to})`;
-  return html`<div class="ts-pad-tile" aria-hidden="true" style=${`--pad-ground:${ground}`}><span>${name}</span></div>`;
+  // The tile in the middle is the tap: it says what a tap does, and a press
+  // on it goes to the Tap row above the pad, where it is set.
+  const tap = host.domainStyle === true || watchSingleTapMenu(tile) === undefined ? undefined : watchSingleTapSettings(tile).resolvedLabel;
+  if (tap === undefined) return html`<div class="ts-pad-tile" aria-hidden="true" style=${`--pad-ground:${ground}`}><span>${name}</span></div>`;
+  const go = (e: Event) => {
+    const row = (e.currentTarget as HTMLElement).closest(".ts-grp")?.querySelector<HTMLElement>(`.ts-sec[data-part="tap"]`);
+    if (row === null || row === undefined) return;
+    row.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    row.querySelector<HTMLElement>("select, button")?.focus({ preventScroll: true });
+  };
+  return html`<button type="button" class="ts-pad-tile ts-pad-tap" style=${`--pad-ground:${ground}`} title="Set what a tap does"
+    aria-label=${`Tap: ${tap}. Set what a tap does`} @click=${go}><span>${name}</span><small>Tap: ${tap}</small></button>`;
 }
 
 /** A Run HTTP Action direction's banner: on or off, and for how long. */
@@ -3643,13 +3693,50 @@ function stateRows(host: TileSettingsHost, rows: readonly WatchStateRow[]): (Tem
  * a domain. */
 const NO_DOMAIN_STATE_ROWS: ReadonlySet<string> = new Set(["showTargetTempOnTile", "showCurrentTempOnTile"]);
 
-function renderState(host: TileSettingsHost): TemplateResult {
+/** The State task's cards a part draws: the bar card for Bar, every other
+ * card for State (the state words and numbers), each with the rows a rule's
+ * style keeps. */
+function stateCardsOf(host: TileSettingsHost, which: "bar" | "rest" | "all"): WatchTileStateCard[] {
   const domain = host.domainStyle === true;
-  const look = oneLook(host);
-  const kind = tileKind(tileEntityId(host.tile));
-  const cards = watchTileStateCards(host.tile, { oneLook: look })
+  return watchTileStateCards(host.tile, { oneLook: oneLook(host) })
+    .filter((card) => which === "all" || (card.id === "bar") === (which === "bar"))
     .map((card) => (domain ? { ...card, rows: card.rows.filter((row) => !NO_DOMAIN_STATE_ROWS.has(row.key)) } : card))
     .filter((card) => !domain || card.rows.length > 0);
+}
+
+/** The State task's keys Bar owns (the brightness bar's), or every other. */
+function stateKeys(which: "bar" | "rest"): string[] {
+  return Object.keys(watchStylingReset("state")).filter((key) => key.startsWith("stateBar") === (which === "bar"));
+}
+
+/** Whether the tile holds a value of its own among `keys` of the State task:
+ * a rule's style when it holds any, a tile when its rows read other than
+ * after their reset. */
+function stateKeysChanged(host: TileSettingsHost, keys: readonly string[]): boolean {
+  const tile = host.tile;
+  if (!keys.some((key) => Object.hasOwn(tile, key))) return false;
+  if (host.domainStyle === true) return true;
+  const read = (t: WatchPageTile) => watchTileStateCards(t).flatMap((c) => c.rows).filter((r) => keys.includes(r.key)).map((r) => [r.key, r.value]);
+  const reset = watchTileIn(stateKeysReset(host, keys)(host.document), host.pageId, host.tileId);
+  return reset === undefined || JSON.stringify(read(tile)) !== JSON.stringify(read(reset));
+}
+
+/** Puts `keys` of the State task back as the task's own Reset does (a rule's
+ * style removes them). */
+function stateKeysReset(host: TileSettingsHost, keys: readonly string[]): (d: WatchPagesDocument) => WatchPagesDocument {
+  const { pageId, tileId } = host;
+  const resets = watchStylingReset("state");
+  const clear = host.domainStyle === true;
+  return (d) => editTile(d, pageId, tileId, (tile) => keys.reduce((t, key) => {
+    const value = resets[key];
+    return clear || value === null || value === undefined ? withoutKey(t, key) : { ...t, [key]: structuredClone(value) };
+  }, tile));
+}
+
+function renderState(host: TileSettingsHost, which: "bar" | "rest" | "all" = "all"): TemplateResult {
+  const look = oneLook(host);
+  const kind = tileKind(tileEntityId(host.tile));
+  const cards = stateCardsOf(host, which);
   if (cards.length === 0) return html`<p class="hint keep">${watchStateEmptyText()}</p>`;
   return html`
     ${cards.map((card) => {
@@ -3760,13 +3847,6 @@ function renderStateIcons(host: TileSettingsHost): TemplateResult | typeof nothi
         })}</div>`
       : nothing}
   </div>`;
-}
-
-/** Where State icons and colors would be with several tiles picked: one
- * grey line, when a picked tile has the card. */
-function renderStateIconsOff(host: TileSettingsHost): TemplateResult | typeof nothing {
-  const has = somePicked(host, () => (watchTileStateIcons(host.tile, host.hass.states[tileEntityId(host.tile)]?.attributes)?.rows.length ?? 0) > 0);
-  return has ? html`<p class="hint keep ts-picked-off">State icons and colors: ${PICKED_HIDDEN_NOTE.toLowerCase()}.</p>` : nothing;
 }
 
 function renderStateIconPicker(host: TileSettingsHost, state: string, icon: string | undefined, tint: string | undefined): TemplateResult {
@@ -4238,7 +4318,7 @@ export const tileSettingsStyles = css`
   .ts-top .ts-top-alone > .ts-top-part { grid-template-columns: var(--ts-top-lab) minmax(0, 1fr); }
   /* A part's notes start under its control, not a card's title column. */
   .ts-top .ts-top-b .hint.ts-under { padding-left: 0; margin-top: 0; }
-  /* Icon color's foot: the Icon shadow switch, the hard to see warning beside it. */
+  /* Icon color's foot: the hard to see warning. */
   .ts-ic-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 2px 0 4px; }
   .ts-ic-shadow { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--wa-ink); cursor: pointer; white-space: nowrap; }
   .ts-ic-warn { flex: 1 1 220px; font-size: 12px; line-height: 1.35; color: var(--wa-amber, #e0a33a); }
@@ -4306,10 +4386,12 @@ export const tileSettingsStyles = css`
   .ts-top button.ts-more:hover { color: var(--wa-ink); }
   .ts-top button.ts-more:focus-visible { outline: none; box-shadow: var(--wa-ring); border-radius: 6px; }
 
-  /* The cards under it: as many columns as the inspector's width holds, each
-     card whole, in reading order, and the inspector scrolls as one. */
+  /* The cards under it: as many columns of at least 540px as the
+     inspector's width holds, each card whole, in reading order (down the
+     first column, then the next), and the inspector scrolls as one. 540px
+     keeps every row's title and its segmented choices whole. */
   .ts-groups {
-    columns: 4 320px; column-gap: 12px; min-width: 0;
+    columns: 540px; column-gap: 12px; min-width: 0;
     --ts-gap: 10px; --ts-lab: 104px; --ts-blue: var(--wa-hue-blue, #4c8dff);
   }
   /* A template tile: the code needs the room. The other cards stand in one
@@ -4317,19 +4399,52 @@ export const tileSettingsStyles = css`
   @container insp (min-width: 900px) {
     .ts-groups:has(wa-template-editor) {
       columns: auto; display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); column-gap: 12px;
-      grid-template-rows: repeat(5, auto) 1fr; align-items: start;
+      grid-template-rows: repeat(7, auto) 1fr; align-items: start;
     }
     .ts-groups:has(wa-template-editor) > .ts-grp { grid-column: 1; }
     .ts-groups:has(wa-template-editor) > .ts-grp[data-group="does"] { grid-column: 2; grid-row: 1 / -1; }
   }
   /* Each group has a mark of its own hue, kept clear of the blue that marks
-     what changed: amber, green, violet, coral and teal. */
+     what changed: coral, amber, pink, green, red, grey and teal. */
   .ts-grp { --ts-hue: 150, 150, 160; display: block; min-width: 0; margin: 0 0 12px; break-inside: avoid; border: 1px solid var(--wa-line); box-shadow: var(--wa-shadow-card, none); border-radius: 16px; background: var(--wa-card); }
-  .ts-grp[data-group="color"] { --ts-hue: 236, 186, 82; }
-  .ts-grp[data-group="surface"] { --ts-hue: 120, 190, 120; }
-  .ts-grp[data-group="text"] { --ts-hue: 176, 150, 255; }
-  .ts-grp[data-group="does"] { --ts-hue: 255, 138, 118; }
-  .ts-grp[data-group="where"] { --ts-hue: 72, 206, 190; }
+  :is(.ts-grp, .ts-jump-b)[data-group="does"] { --ts-hue: 240, 162, 59; }
+  :is(.ts-grp, .ts-jump-b)[data-group="icon"] { --ts-hue: 232, 197, 71; }
+  :is(.ts-grp, .ts-jump-b)[data-group="color"] { --ts-hue: 236, 122, 147; }
+  :is(.ts-grp, .ts-jump-b)[data-group="text"] { --ts-hue: 76, 195, 138; }
+  :is(.ts-grp, .ts-jump-b)[data-group="bar"] { --ts-hue: 240, 118, 106; }
+  :is(.ts-grp, .ts-jump-b)[data-group="states"] { --ts-hue: 167, 139, 250; }
+  :is(.ts-grp, .ts-jump-b)[data-group="where"] { --ts-hue: 72, 206, 190; }
+  /* A card the jump bar just sent the eye to lights for a moment. */
+  .ts-grp { scroll-margin-top: 52px; }
+  .ts-grp.ts-lit { animation: ts-lit 1.4s ease-out 1; }
+  @keyframes ts-lit { 30% { box-shadow: 0 0 0 3px rgba(var(--ts-hue), .45); } }
+  @media (prefers-reduced-motion: reduce) { .ts-grp.ts-lit { animation: none; } }
+  /* The jump bar: one link per card, held at the top of the inspector while
+     it scrolls, on the inspector's own ground so the cards pass under it. */
+  .ts-jump {
+    position: sticky; top: 0; z-index: 6; display: flex; gap: 2px; min-width: 0; margin: 0 0 -2px; padding: 4px 0;
+    overflow-x: auto; scrollbar-width: none; background: var(--wa-bg); border-bottom: 1px solid var(--wa-line);
+  }
+  .ts-jump::-webkit-scrollbar { display: none; }
+  button.ts-jump-b {
+    --ts-hue: 150, 150, 160;
+    flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 0; border-radius: 8px;
+    background: none; cursor: pointer; font: inherit; font-size: 12.5px; color: var(--wa-muted); white-space: nowrap;
+  }
+  button.ts-jump-b > i { display: block; width: 3px; height: 12px; border-radius: 2px; background: rgb(var(--ts-hue)); }
+  button.ts-jump-b:hover { color: var(--wa-ink); background: color-mix(in srgb, var(--wa-ink) 5%, transparent); }
+  button.ts-jump-b:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .ts-jump-dot { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--ts-blue, #4c8dff); }
+  /* Icon in its card: the Icon or Photo switch, then one small box whose
+     list drops open over the cards; the photos on a row of their own. */
+  .ts-groups .ts-sec[data-part="icon"] fieldset.ts-body { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ts-groups .ts-sec[data-part="icon"] fieldset.ts-body > .field:not(.pc-field) { display: block; min-height: 0; padding: 0; }
+  .ts-groups .ts-sec[data-part="icon"] fieldset.ts-body > .field > span:first-child, .ts-groups .ts-top-src .field > span:first-child { display: none; }
+  .ts-groups .ts-top-src .seg.wide { width: auto; flex-wrap: nowrap; }
+  .ts-groups .ts-top-src .seg.wide button { flex: none; padding: 0 10px; }
+  .ts-groups .ts-sec[data-part="icon"] .sym-field { position: relative; display: block; flex: none; padding: 0; }
+  .ts-groups .ts-sec[data-part="icon"] .sym-field .sym-now-name { display: none; }
+  .ts-groups .ts-sec[data-part="icon"] .sym-field > .sym-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; width: min(400px, 80vw); margin: 0; }
   /* The group's title bar. */
   .ts-grp-h {
     display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px 10px 0 0; border-bottom: 1px solid var(--wa-line);
@@ -4433,6 +4548,10 @@ export const tileSettingsStyles = css`
     border-radius: 12px; background: var(--pad-ground); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
     font-size: 10.5px; font-weight: 600; line-height: 1.2; color: #fff; text-align: center; text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
   }
+  button.ts-pad-tap { flex-direction: column; gap: 2px; border: 0; cursor: pointer; font: inherit; font-size: 10.5px; font-weight: 600; width: 120px; height: 62px; }
+  button.ts-pad-tap > small { display: block; max-width: 100%; font-size: 10px; font-weight: 500; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button.ts-pad-tap:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 0 0 2px var(--ts-blue, #4c8dff); }
+  button.ts-pad-tap:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   .ts-pad-tile > span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   /* Its own class names, not .ts-arr: that one is the Arrangement card's,
      whose column rule would reach the arrows. */

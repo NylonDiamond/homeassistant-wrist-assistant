@@ -167,9 +167,11 @@ describe("the rows that used to fold", () => {
     expect(cards).not.toContain("ts-more");
     // The one fold left is in the top card.
     expect(moreWords(text)).toBe("More Exact place");
-    for (const row of ["State icons and colors", "Icon size", "Icon shadow"]) expect(part(text, "iconLook"), row).toContain(row);
+    for (const row of ["Icon size", "Icon shadow"]) expect(part(text, "iconLook"), row).toContain(row);
+    expect(part(text, "stateIcons")).toContain("State icons and colors");
     for (const row of ["Font size", "Name shadow"]) expect(part(text, "text"), row).toContain(row);
-    for (const row of ["Text shadow", "State text", "Bar border", "Bar shadow"]) expect(part(text, "state"), row).toContain(row);
+    for (const row of ["Text shadow", "State text"]) expect(part(text, "state"), row).toContain(row);
+    for (const row of ["Bar border", "Bar shadow"]) expect(part(text, "bar"), row).toContain(row);
     expect(part(text, "whenOff")).toContain("Animate while on");
     expect(part(text, "tapAnimation")).toContain("Tap animation");
   });
@@ -181,10 +183,13 @@ describe("the rows that used to fold", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
-  it("keep each State card whole, a card of one row with its heading", () => {
-    const state = part(drawn(tile("light.desk", LIGHT_AS_SAVED)), "state");
+  it("keep each State card whole, a card of one row with its heading, the bar's in Bar", () => {
+    const text = drawn(tile("light.desk", LIGHT_AS_SAVED));
+    const state = part(text, "state");
     expect(state.slice(state.indexOf("<span>State text</span>"))).toContain(">Size</span>");
-    const bar = state.slice(state.indexOf("<span>State bar</span>"));
+    expect(state).not.toContain("<span>State bar</span>");
+    const all = part(text, "bar");
+    const bar = all.slice(all.indexOf("<span>State bar</span>"));
     const order = ["Bar color", "Bar border", "Bar shadow"].map((w) => bar.indexOf(w));
     expect(order.every((at) => at >= 0)).toBe(true);
   });
@@ -194,7 +199,7 @@ describe("the rows that used to fold", () => {
     const text = flat(renderTileInspector(host));
     expect(part(text, "text")).toContain("Font size");
     expect(part(text, "text")).toContain(`<h4>Name</h4><span class="ts-dot"`);
-    expect(part(text, "state")).toContain("Bar border");
+    expect(part(text, "bar")).toContain("Bar border");
     expect(part(text, "state")).toContain(`<h4>State</h4><span class="ts-dot"`);
     expect(text.slice(text.indexOf(`<div class="ts-groups">`))).not.toContain("ts-rare");
   });
@@ -289,8 +294,10 @@ describe("hold and slide as one arrow pad", () => {
     expect(pad).not.toMatch(/class="ts-arr[ "]/);
     // A light's Down opens its controls by default: it reads as set.
     expect(pad).toMatch(/class="ts-slide-arr set" data-direction=down[^]*?<span>Open light controls<\/span>/);
-    expect(pad).toContain(`<div class="ts-pad-tile" aria-hidden="true"`);
+    // The middle tile is the tap: it says what a tap does.
+    expect(pad).toContain(`<button type="button" class="ts-pad-tile ts-pad-tap"`);
     expect(pad).toContain("<span>Desk</span>");
+    expect(pad).toMatch(/<small>Tap: [^<]+<\/small>/);
     // Up is picked: its rows show, the others' are kept, hidden.
     expect(pad).toMatch(/data-direction=up\s+role="region" aria-label=Slide up \?hidden=false>/);
     expect(pad).toMatch(/data-direction=down\s+role="region" aria-label=Slide down \?hidden=true>/);
