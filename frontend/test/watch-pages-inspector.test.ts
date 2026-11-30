@@ -321,7 +321,7 @@ describe("Collapse all", () => {
 // ── the cards ────────────────────────────────────────────────────────────
 
 describe("the tile's cards", () => {
-  it("start with the top card, its head first, then the cards What it does, Icon, Color and background, Text, Bar, States and Where it shows, each with its sections", () => {
+  it("start with the top card, its head first, then the cards Icon, Color and background, Text, States, What it does, Bar and Where it shows, each with its sections", () => {
     const el = editor(hallPage(), DIMMER);
     const text = flat(inspector(el));
     // The top card over every column: the head, then the main settings.
@@ -366,7 +366,7 @@ describe("the tile's cards", () => {
     expect(card(body, "Name")).not.toContain(`aria-label="Label"`);
     // The cards, in their order, each with its title and its sections, and no
     // line under the title. The Tap animation needs no heading.
-    expect(groupTitles(body)).toEqual(["What it does", "Icon", "Color and background", "Text", "Bar", "States", "Where it shows"]);
+    expect(groupTitles(body)).toEqual(["Icon", "Color and background", "Text", "States", "What it does", "Bar", "Where it shows"]);
     expect(body).not.toContain("ts-grp-d");
     // The Icon card's own Icon row needs no heading; nor do Bar and States.
     expect(titles(group(body, "icon"))).toEqual(["Icon color", "Size and shadow", "Glow"]);
@@ -396,7 +396,7 @@ describe("the tile's cards", () => {
     // The cards in their reading order, each kept whole.
     const text = flat(inspector(editor(hallPage(), DIMMER)));
     const groups = text.slice(text.indexOf(`<div class="ts-groups">`));
-    const at = ["does", "icon", "color", "text", "bar", "states", "where"].map((g) => groups.indexOf(`<section class="ts-grp" data-group=${g} `));
+    const at = ["icon", "color", "text", "states", "does", "bar", "where"].map((g) => groups.indexOf(`<section class="ts-grp" data-group=${g} `));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(text).not.toContain("ts-g1");

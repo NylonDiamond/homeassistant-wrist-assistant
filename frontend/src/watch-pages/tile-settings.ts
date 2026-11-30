@@ -1026,14 +1026,14 @@ export function watchTileSectionChanged(host: TileSettingsHost, section: WatchTi
 
 /** Where the tile inspector stands its settings: the top card with the
  * tile's name, what it controls and its layout (`top`), then every other
- * setting, open, in a card of its own per subject, in the order people think
- * of a tile: what it does, its icon, its color and background, its text, its
- * bar, a look per state, and where it shows (Jesse's editor layout,
- * 2026-11-30, `docs/tile-editor-layout-mock-2026-11` in the app repo). */
-export type TileInspectorGroup = "top" | "does" | "icon" | "color" | "text" | "bar" | "states" | "where";
+ * setting, open, in a card of its own per subject: its icon, its color and
+ * background, its text, a look per state, what it does, its bar, and where
+ * it shows (Jesse's order, 2026-11-30; the layout mock is
+ * `docs/tile-editor-layout-mock-2026-11` in the app repo). */
+export type TileInspectorGroup = "top" | "icon" | "color" | "text" | "states" | "does" | "bar" | "where";
 
 /** The groups in their order. */
-export const TILE_INSPECTOR_GROUPS: readonly TileInspectorGroup[] = ["top", "does", "icon", "color", "text", "bar", "states", "where"];
+export const TILE_INSPECTOR_GROUPS: readonly TileInspectorGroup[] = ["top", "icon", "color", "text", "states", "does", "bar", "where"];
 
 /**
  * One section of the tile inspector. Most are a settings section as it is;
@@ -1050,30 +1050,21 @@ export type TileInspectorPart = Exclude<WatchTileSettingsSection, "icon"> | "col
 
 /**
  * Where each part goes, as one table, in reading order. The top card is what
- * the tile controls and its layout, beside the head. What it does comes
- * first: what the tile's own kind holds (`TILE_KIND_PARTS`: an iPhone tile's
- * task, a special task, an iPhone key, a home map's or a library tile's
- * target, a link's page, the reply of a request), then the tap beside the
- * hold and slide pad and the tap animation. Icon is the glyph, its color,
- * size and shadow, and its glow. Color and background is the tile's fill, how
- * it looks off, its pattern, effect and border; a removed kind's one line and
- * a header's look lead it, as the look they are. Text is the name and the
- * state words, Bar the brightness bar (the State task's bar card), States the
- * icon and colors per state, and Where it shows is when the tile shows, a
- * smart rule's size and the iPhone extras of a watch's editor.
+ * the tile controls and its layout, beside the head. Icon is the glyph, its
+ * color, size and shadow, and its glow. Color and background is the tile's
+ * fill, how it looks off, its pattern, effect and border; a removed kind's
+ * one line and a header's look lead it, as the look they are. Text is the
+ * name and the state words, States the icon and colors per state. What it
+ * does leads with what the tile's own kind holds (`TILE_KIND_PARTS`: an
+ * iPhone tile's task, a special task, an iPhone key, a home map's or a
+ * library tile's target, a link's page, the reply of a request), then the
+ * tap beside the hold and slide pad and the tap animation. Bar is the
+ * brightness bar (the State task's bar card), and Where it shows is when the
+ * tile shows, a smart rule's size and the iPhone extras of a watch's editor.
  */
 export const TILE_INSPECTOR_PARTS: readonly (readonly [TileInspectorPart, TileInspectorGroup])[] = [
   ["entity", "top"],
   ["arrange", "top"],
-  ["phoneTile", "does"],
-  ["special", "does"],
-  ["phone", "does"],
-  ["target", "does"],
-  ["opens", "does"],
-  ["request", "does"],
-  ["tap", "does"],
-  ["action", "does"],
-  ["tapAnimation", "does"],
   ["icon", "icon"],
   ["iconColor", "icon"],
   ["iconLook", "icon"],
@@ -1086,8 +1077,17 @@ export const TILE_INSPECTOR_PARTS: readonly (readonly [TileInspectorPart, TileIn
   ["border", "color"],
   ["text", "text"],
   ["state", "text"],
-  ["bar", "bar"],
   ["stateIcons", "states"],
+  ["phoneTile", "does"],
+  ["special", "does"],
+  ["phone", "does"],
+  ["target", "does"],
+  ["opens", "does"],
+  ["request", "does"],
+  ["tap", "does"],
+  ["action", "does"],
+  ["tapAnimation", "does"],
+  ["bar", "bar"],
   ["visibility", "where"],
   ["size", "where"],
   ["phoneExtras", "where"],
@@ -1100,12 +1100,12 @@ export const TILE_KIND_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspe
 
 /** Each group's title. The top card has none. */
 export const TILE_INSPECTOR_GROUP_WORDS: Readonly<Record<Exclude<TileInspectorGroup, "top">, { title: string }>> = {
-  does: { title: "What it does" },
   icon: { title: "Icon" },
   color: { title: "Color and background" },
   text: { title: "Text" },
-  bar: { title: "Bar" },
   states: { title: "States" },
+  does: { title: "What it does" },
+  bar: { title: "Bar" },
   where: { title: "Where it shows" },
 };
 
@@ -4423,7 +4423,7 @@ export const tileSettingsStyles = css`
     .ts-groups:has(wa-template-editor) > .ts-grp[data-group="does"] { grid-column: 2; grid-row: 1 / -1; }
   }
   /* Each group has a mark of its own hue, kept clear of the blue that marks
-     what changed: coral, amber, pink, green, red, grey and teal. */
+     what changed: amber, pink, green, violet, orange, red and teal. */
   .ts-grp { --ts-hue: 150, 150, 160; display: block; min-width: 0; margin: 0 0 12px; break-inside: avoid; border: 1px solid var(--wa-line); box-shadow: var(--wa-shadow-card, none); border-radius: 16px; background: var(--wa-card); }
   :is(.ts-grp, .ts-jump-b)[data-group="does"] { --ts-hue: 240, 162, 59; }
   :is(.ts-grp, .ts-jump-b)[data-group="icon"] { --ts-hue: 232, 197, 71; }

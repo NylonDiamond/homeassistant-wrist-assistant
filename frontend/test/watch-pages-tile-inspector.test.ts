@@ -623,13 +623,13 @@ describe("the cards under the top card", () => {
   it("hold each part in one group, by the table", () => {
     expect(Object.fromEntries(TILE_INSPECTOR_PARTS)).toEqual(GROUP_OF);
     expect(TILE_INSPECTOR_PARTS).toHaveLength(Object.keys(GROUP_OF).length);
-    expect(TILE_INSPECTOR_GROUPS).toEqual(["top", "does", "icon", "color", "text", "bar", "states", "where"]);
+    expect(TILE_INSPECTOR_GROUPS).toEqual(["top", "icon", "color", "text", "states", "does", "bar", "where"]);
   });
 
-  it("are titled What it does, Icon, Color and background, Text and Where it shows on a lock, in that order and always open", () => {
+  it("are titled Icon, Color and background, Text, States, What it does and Where it shows on a lock, in that order and always open", () => {
     const text = cards(flat(renderTileInspector(tileHost(tile("lock.front_door")).host)));
     const drawn = [...text.matchAll(/<section class="ts-grp" data-group=(\w+) aria-label=([^>]+)>\s*<div class="ts-grp-h"><h3 class="ts-grp-t">([^<]+)<\/h3>/g)];
-    expect(drawn.map((m) => m[3])).toEqual(["What it does", "Icon", "Color and background", "Text", "States", "Where it shows"]);
+    expect(drawn.map((m) => m[3])).toEqual(["Icon", "Color and background", "Text", "States", "What it does", "Where it shows"]);
     for (const m of drawn) expect(TILE_INSPECTOR_GROUP_WORDS[m[1] as Exclude<TileInspectorGroup, "top">].title).toBe(m[3]);
     // Nothing folds, nothing is summed up.
     for (const gone of ["ts-grp-tog", "ts-grp-row", "ts-grp-rest", "ts-grp-btn", "ts-grp-d"]) expect(flat(renderTileInspector(tileHost(tile("light.desk")).host)), gone).not.toContain(gone);
@@ -641,7 +641,7 @@ describe("the cards under the top card", () => {
     expect(partIds(cards(text))).toEqual(
       tileInspectorParts(host).filter((g) => g.group !== "top").flatMap((g) => g.parts).filter((p) => p !== "size"),
     );
-    expect(partIds(cards(text))).toEqual(["tap", "action", "tapAnimation", "icon", "iconColor", "iconLook", "glow", "color", "whenOff", "background", "border", "text", "state", "bar", "stateIcons", "visibility"]);
+    expect(partIds(cards(text))).toEqual(["icon", "iconColor", "iconLook", "glow", "color", "whenOff", "background", "border", "text", "state", "stateIcons", "tap", "action", "tapAnimation", "bar", "visibility"]);
   });
 
   it("count a changed part on the card, the top card's parts on none", () => {
