@@ -1115,6 +1115,9 @@ const SCHEMAS: Record<string, { fields: Record<string, FieldType>; admin: boolea
   [CMD.owners]: { fields: {}, admin: true },
   // The library's summary, read off the stored pages, for the device ticks.
   ["wrist_assistant/library/summary"]: { fields: {}, admin: false },
+  // One library page, read and saved on its own (library mode).
+  ["wrist_assistant/library/item"]: { fields: { kind: "str", item_id: "str" }, admin: false },
+  ["wrist_assistant/library/item/save"]: { fields: { kind: "str", item_id: "str", base_revision: "int", document: "dict", knows_screens: "bool" }, admin: false },
   [CMD.get]: { fields: { owner_watch_id: "str", kind: "str" }, admin: true },
   [CMD.save]: { fields: { owner_watch_id: "str", kind: "str", base_revision: "int", document: "dict" }, admin: true },
   [CMD.history]: { fields: { owner_watch_id: "str", kind: "str" }, admin: true },
@@ -1187,6 +1190,10 @@ function photoUsedBy(id: string): string[] {
 }
 
 /** The server: one answer per command, by type. Throws a `WsError`. */
+/** Library pages saved in library mode, by id, kept apart from the watches'
+ * records (the harness does not write them back to each watch). */
+const libraryItems = new Map<string, { document: Json; revision: number; name: string | undefined }>();
+
 function answer(message: Json): unknown {
   checkMessage(message);
   const owner = message.owner_watch_id as string;
@@ -1213,6 +1220,30 @@ function answer(message: Json): unknown {
         picks[own] = { pages: mine };
       }
       return { pages, status_pages: {}, menus: {}, picks };
+    }
+    case "wrist_assistant/library/item": {
+      // The page as the first watch that holds it stores it, in a document
+      // holding only it; a page saved here since answers as saved.
+      const id = message.item_id as string;
+      const saved = libraryItems.get(id);
+      if (saved !== undefined) return { document: clone(saved.document), revision: saved.revision, name: saved.name };
+      for (const [, kinds] of store.records) {
+        const doc = kinds.get("pages")?.document;
+        const page = (Array.isArray(doc?.pages) ? doc.pages as Json[] : []).find((p) => p.id === id);
+        if (page === undefined || doc === undefined) continue;
+        const { isHidden: _hidden, ...item } = page;
+        return { document: { ...clone(doc), pages: [clone(item)] }, revision: 1, name: typeof page.name === "string" ? page.name : undefined };
+      }
+      fail("not_found", `No library page ${id}`);
+    }
+    case "wrist_assistant/library/item/save": {
+      const id = message.item_id as string;
+      const now = libraryItems.get(id)?.revision ?? 1;
+      if (message.base_revision !== now) fail("conflict", `stored revision is ${now}`);
+      const document = clone(message.document as Json);
+      const page = (Array.isArray(document.pages) ? document.pages as Json[] : [])[0];
+      libraryItems.set(id, { document, revision: now + 1, name: typeof page?.name === "string" ? page.name : undefined });
+      return { revision: now + 1 };
     }
     case CMD.get: {
       const record = store.get(owner, message.kind);
