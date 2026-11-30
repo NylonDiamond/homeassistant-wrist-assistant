@@ -14,6 +14,7 @@ import { WatchPagesDraft } from "../src/watch-pages/draft.js";
 import { NO_ICONS, type TileSettingsHost } from "../src/watch-pages/editor-host.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import { PATTERN_GROUND } from "../src/watch-pages/picture-choice.js";
+import { COLOR_PAGE_LABEL, COLOR_PAGE_MAX, watchPageColors } from "../src/watch-pages/color-picker.js";
 import { setWatchTileGlyphColor, setWatchTileIconShadow } from "../src/watch-pages/tile-settings-model.js";
 import {
   ICON_COLOR_DEFAULT_TITLE,
@@ -551,7 +552,10 @@ describe("the top card", () => {
     expect(text).toContain("title=On: icon #FF3B30");
     fire(renderTileInspector(host), "aria-label=Off icon color");
     const open = part(flat(renderTileInspector(host)), "stateIcons");
-    for (const hex of ICON_COLOR_SWATCHES) expect(open).toContain(`title=${hex} aria-label=${hex}`);
+    // Every icon swatch is offered; #FF3B30, used on the page already,
+    // comes first among the page's own colors.
+    for (const hex of ICON_COLOR_SWATCHES) expect(open).toMatch(new RegExp(`title=(On this page: )?${hex} aria-label=${hex}`));
+    expect(open).toContain("title=On this page: #FF3B30 aria-label=#FF3B30");
     expect(open).toContain("title=The tile's icon color");
     // The old look has one Color per state, as before.
     const old = tileHost(tile("light.desk"));
@@ -674,3 +678,33 @@ describe("the Solid and Gradient switch", () => {
   });
 });
 
+
+// ── the page's own colors ────────────────────────────────────────────────
+
+describe("the page's own colors in every color picker", () => {
+  it("list the solid colors the page's tiles use, most used first, gradients and the rainbow left out", () => {
+    expect(watchPageColors([
+      { color: "#ff0000" }, { color: "GRADIENT|#00FF00|#0000FF" }, { color: "#RAINBOW" },
+      { glyphColorHex: "#00FF00", labelColorHex: "#FF0000" }, { stateColors: { on: "#0000ff" }, stateGlyphColors: { off: "nope" } },
+    ])).toEqual(["#FF0000", "#00FF00", "#0000FF"]);
+    expect(watchPageColors(undefined)).toEqual([]);
+    expect(watchPageColors(Array.from({ length: 12 }, (_, i) => ({ color: `#0000${(10 + i).toString(16).padStart(2, "0")}` })))).toHaveLength(COLOR_PAGE_MAX);
+  });
+
+  it("stand first in the swatch row after Default, a hairline after them, and are not drawn twice", () => {
+    const { host } = tileHost(tile("light.desk", { color: "#2A9D8F" }));
+    const color = part(flat(renderTileInspector(host)), "color");
+    const row = color.slice(color.indexOf(`class="ts-swatches"`));
+    expect(row.indexOf(">Default</button>")).toBeLessThan(row.indexOf(`aria-label=${COLOR_PAGE_LABEL}`));
+    expect(row).toMatch(new RegExp(`aria-label=${COLOR_PAGE_LABEL}>[^]*?title=${COLOR_PAGE_LABEL}: #2A9D8F[^]*?</span><i class="ts-color-rule"`));
+    expect(row.match(/aria-label=#2A9D8F/g)?.length).toBe(1);
+    // A press picks it as any swatch does.
+    fire(renderTileInspector(host), `title=${COLOR_PAGE_LABEL}: #2A9D8F`);
+    expect(host.tile.color).toBe("#2A9D8F");
+  });
+
+  it("stand down while the Gradient form is shown: they are solid colors", () => {
+    const color = part(flat(renderTileInspector(tileHost(tile("light.desk", { color: "GRADIENT|#FF0000|#0000FF", glyphColorHex: "#00FF00" })).host)), "color");
+    expect(color).not.toContain(`aria-label=${COLOR_PAGE_LABEL}`);
+  });
+});

@@ -83,7 +83,7 @@ import {
 import { watchDecimalOptions, watchStateEmptyText, watchStylingChoices, watchStylingLabel, watchStylingReset, watchStylingSlider, watchStylingTheme, watchTitleSwatches } from "./tile-styling.js";
 import { watchPageSwatchTheme } from "./page-settings-model.js";
 import type { OneLookPreviewModel } from "./one-look/render.js";
-import { type ColorPickerView, type ColorTrial, colorPickerView } from "./color-picker.js";
+import { type ColorPickerView, type ColorTrial, colorPickerView, watchPageColors } from "./color-picker.js";
 import { MIXED_WORD, acrossPicked, everyPicked, firstPicked, pickedMixed, somePicked } from "./multi-pick.js";
 import { type SettingDevice, settingPointer } from "../watch-settings.js";
 import { type TileSettingsHost, extendHost, hostDevice, hostDeviceNoun, phoneWordsFor, watchLinkDocument } from "./editor-host.js";
@@ -2473,6 +2473,7 @@ function renderIconGlow(host: TileSettingsHost): TemplateResult {
       }), glow.brightness))}
       <div class="hint ts-under">100% is the tile's own glow. Off and on keep their difference.</div>
       ${colorPickerView({
+    page: pageColors(host),
         label: "Glow color",
         color: colourValue,
         swatches: watchThemeSwatches(theme, false),
@@ -2618,6 +2619,7 @@ function renderTileColor(host: TileSettingsHost, defaultColor: string | undefine
   const lookNote = clear ? clearNote : oneLook(host) ? oneLookColorNote(mode, hostDevice(host)) : undefined;
   const rainbowNote = oneLook(host) ? ONE_LOOK_RAINBOW_NOTE : `The ${hostDeviceNoun(host)} cycles the tile through every color.`;
   return html`${colorPickerView({
+    page: pageColors(host),
     color: differ ? undefined : color,
     swatches,
     swatchesLabel: `${watchThemeDisplayName(theme)} colors`,
@@ -2710,6 +2712,7 @@ function renderGlyphColor(host: TileSettingsHost): TemplateResult {
   };
   const hard = somePicked(host, () => iconColorHardToSee(watchTileIconSettings(host.tile).glyphColor, watchTileIconSettings(host.tile).color ?? kindDefaults(host).color));
   return html`${colorPickerView({
+    page: pageColors(host),
     color: differ ? undefined : s.glyphColor,
     swatches: ICON_COLOR_SWATCHES,
     swatchesLabel: "Icon colors",
@@ -2788,6 +2791,7 @@ function renderText(host: TileSettingsHost): TemplateResult {
     ${aaField(host, "Design", watchFontDesignMenu(t.fontDesign), designStyle, mixed((s) => s.fontDesign),
       (v) => (d) => setWatchTileFontDesign(d, host.pageId, host.tileId, v), "fontDesign")}
     ${colorPickerView({
+    page: pageColors(host),
       label: "Name color",
       color: t.labelColor,
       swatches: watchStylingTheme(watchPageSwatchTheme(host.page))?.pageTitleSwatches ?? watchTitleSwatches(),
@@ -3278,6 +3282,7 @@ function renderHeader(host: TileSettingsHost): TemplateResult {
       : html`<div class="hint ts-under">A line across the page. Pick Label for words between two lines.</div>`}
     ${typingField(host, "headerGlow", sliderField("Line glow", glow, setGlow, { min: 0, max: 100, step: 5, def: 0, unit: "%" }), watchGlowPercent(h.glow))}
     ${colorPickerView({
+    page: pageColors(host),
       label: "Color",
       color: h.color,
       swatches: watchThemeSwatches(theme, false),
@@ -3555,6 +3560,13 @@ export interface ColorPickerSource extends StylingPaletteSource {
   swatchesLabel?: string;
 }
 
+/** The solid colors the tiles of the page use (`watchPageColors`), which
+ * every color picker of the tile settings offers first. */
+function pageColors(host: TileSettingsHost): string[] {
+  const items = host.page?.items;
+  return watchPageColors(Array.isArray(items) ? items : undefined);
+}
+
 /**
  * One color of a card, as every card draws it (`colorPickerView`): Form
  * where the key takes Gradient, then Default, the swatches and Rainbow,
@@ -3584,6 +3596,7 @@ export function colorPicker(host: TileSettingsHost, setting: string, o: ColorPic
   const differ = host.picked !== undefined && pickedValueDiffers(host, o.color);
   const edit = (value: string | null) => (d: WatchPagesDocument) => o.write(d, value);
   return colorPickerView({
+    page: pageColors(host),
     label: o.label,
     color: differ ? undefined : color,
     swatches,
@@ -3877,6 +3890,7 @@ function renderStateColorPicker(host: TileSettingsHost, state: string, color: st
   };
   return html`<div class="ts-nested">
     ${colorPickerView({
+    page: pageColors(host),
       color,
       swatches: watchThemeSwatches(theme, false),
       swatchesLabel: `${watchThemeDisplayName(theme)} colors`,
@@ -3911,6 +3925,7 @@ function renderStateGlyphColorPicker(host: TileSettingsHost, state: string, colo
   const hard = iconColorHardToSee(color ?? watchTileIconSettings(host.tile).glyphColor, fill);
   return html`<div class="ts-nested">
     ${colorPickerView({
+    page: pageColors(host),
       color,
       swatches: ICON_COLOR_SWATCHES,
       swatchesLabel: "Icon colors",
@@ -4346,6 +4361,9 @@ export const tileSettingsStyles = css`
   .ts-color-form .seg.wide { width: auto; flex-wrap: nowrap; }
   .ts-color-form .seg.wide button { flex: none; padding: 0 10px; }
   .ts-color-rule { flex: none; width: 1px; height: 20px; margin: 0 3px; background: var(--wa-line-strong); }
+  /* The page's own colors sit in the swatch row as its first swatches; the
+     group is only for a screen reader. */
+  .ts-page-sw { display: contents; }
   .ts-top .ts-custom { max-width: 260px; }
   .ts-top .ts-custom .field { --wa-lab: 64px; }
   /* Icon: the Icon or Photo switch, then one small box whose list drops open

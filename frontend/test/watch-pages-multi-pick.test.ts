@@ -315,7 +315,7 @@ describe("pointing at a choice", () => {
     // the first swatch is Tile color's.
     const { host, draft } = pickHost([tile(A, "light.desk", 0, { icon: "" })], [A]);
     const drawn = renderTileInspector(host);
-    fire(drawn, `class="ts-swatch " aria-pressed=false\n        title=#`, "@pointerenter=");
+    fire(drawn, `class="ts-swatch " aria-pressed=false\n    title=#`, "@pointerenter=");
     const label = watchTryLabel(host.uiState)!;
     expect(label).toMatch(/^Color: #[0-9A-F]{6}$/);
     const tried = watchTriedTile(host.uiState, A)!;
