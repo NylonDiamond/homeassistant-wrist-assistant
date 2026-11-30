@@ -96,6 +96,9 @@ import {
   encodeOneLookGlyphGlow,
   oneLookHex,
   oneLookParseHex,
+  oneLookContrast,
+  oneLookDeepenForWhite,
+  oneLookOwnGlyph,
 } from "./one-look/colour.js";
 import { forgetSpecialStatus, renderSpecial, specialSummary, watchSpecialSectionTitle } from "./special-settings.js";
 import { renderInboxLine, renderPhoneTileTask } from "./app-settings.js";
@@ -2595,6 +2598,35 @@ export const ICON_COLOR_DEFAULT_TITLE = "Automatic: white, or a soft tint of the
 /** Under Icon color: what it does, and what an app before it draws. */
 export const ICON_COLOR_NOTE = "Colors the icon only. Tile color stays the background. Default keeps the icon white or tinted to match. Older app versions draw Default.";
 
+/** Under Icon color when the picked color sits too close to the tile's. */
+export const ICON_COLOR_HARD_TO_SEE_NOTE = "Hard to see on this tile color. Try a lighter or darker color, or keep Icon shadow on.";
+
+/** Icon color's swatches: strong colors that read on a filled tile, white
+ * and near black first. The theme's swatches are made to fill a tile, and
+ * most of them wash out as an icon on one. */
+export const ICON_COLOR_SWATCHES: readonly string[] = [
+  "#FFFFFF", "#1C1C1E", "#FF3B30", "#FF9500", "#FFD60A", "#34C759", "#00C7BE", "#0A84FF", "#5E5CE6", "#BF5AF2", "#FF2D55",
+];
+
+/** Below this contrast with the tile's drawn fill, Icon color says it is
+ * hard to see. */
+export const ICON_COLOR_MIN_CONTRAST = 1.8;
+
+/**
+ * Whether an Icon color is hard to see on the tile: its contrast with the
+ * tile's fill as One Look draws it (the color deepened so white text reads,
+ * `oneLookDeepenForWhite`; a gradient by its first color) is under
+ * `ICON_COLOR_MIN_CONTRAST`. False with no Icon color, or a tile color that
+ * is no plain color (none, the rainbow): a light that is on fills with its
+ * own color, which the panel cannot know, so this is a hint only.
+ */
+export function iconColorHardToSee(glyph: unknown, tileColor: unknown): boolean {
+  const icon = oneLookOwnGlyph(glyph);
+  const fill = oneLookOwnGlyph(tileColor);
+  if (icon === undefined || fill === undefined) return false;
+  return oneLookContrast(icon, oneLookDeepenForWhite(fill)) < ICON_COLOR_MIN_CONTRAST;
+}
+
 /**
  * Whether Icon color is offered: One Look draws the glyph in it, a tile of
  * its own (a rule's style has no such key), with an icon to color (not No
@@ -2607,19 +2639,27 @@ export function iconColorOffered(host: TileSettingsHost): boolean {
 }
 
 /** Icon color: the icon's own color, apart from the tile's. Default (no key)
- * keeps the look's own ink. Solid colors only, from the theme's swatches or
- * typed. */
+ * keeps the look's own ink. Solid colors only, from strong icon swatches or
+ * typed. The first color a tile gets turns Icon shadow on with it, so the
+ * icon stands off any fill; the Icon shadow switch here turns it off again.
+ * A color too close to the tile's says so under the picker. */
 function renderGlyphColor(host: TileSettingsHost): TemplateResult {
   const s = watchTileIconSettings(host.tile);
   const differ = pickedMixed(host, (t) => watchTileIconSettings(t).glyphColor);
-  const edit = (v: string | null) => (d: WatchPagesDocument) => setWatchTileGlyphColor(d, host.pageId, host.tileId, v);
+  // Made when it runs, so each picked tile turns its own shadow on.
+  const edit = (v: string | null) => (d: WatchPagesDocument) => {
+    const first = v !== null && watchTileIconSettings(host.tile).glyphColor === undefined && !watchTileIconSettings(host.tile).iconShadow;
+    const next = setWatchTileGlyphColor(d, host.pageId, host.tileId, v);
+    return first && next !== d ? setWatchTileIconShadow(next, host.pageId, host.tileId, true) : next;
+  };
   const set = (v: string | undefined, typing = false) => {
     if (v === undefined) return commit(host, "glyphColor", edit(null));
     commit(host, "glyphColor", edit(v), { typing, ...reasonOf(watchColorRefusal(v, hostDevice(host))) });
   };
+  const hard = somePicked(host, () => iconColorHardToSee(watchTileIconSettings(host.tile).glyphColor, watchTileIconSettings(host.tile).color ?? kindDefaults(host).color));
   return html`${colorPickerView({
     color: differ ? undefined : s.glyphColor,
-    swatches: watchThemeSwatches(watchAddThemeOf(host.page), false),
+    swatches: ICON_COLOR_SWATCHES,
     swatchesLabel: "Icon colors",
     pickSwatch: (v) => set(v),
     mixed: differ,
@@ -2627,7 +2667,10 @@ function renderGlyphColor(host: TileSettingsHost): TemplateResult {
     default: { title: ICON_COLOR_DEFAULT_TITLE, on: everyPicked(host, () => watchTileIconSettings(host.tile).glyphColor === undefined), pick: () => set(undefined) },
     custom: { shown: typed(host, "glyphColor") ?? (differ ? undefined : watchCustomBoxColor(s.glyphColor)), pick: (v) => set(v, true) },
     wrap: (body) => typingField(host, "glyphColor", body),
-  })}<div class="hint ts-under">${ICON_COLOR_NOTE}</div>`;
+  })}${hard ? html`<div class="hint warn ts-under">${ICON_COLOR_HARD_TO_SEE_NOTE}</div>` : nothing}
+    ${checkRow("Icon shadow", s.iconShadow, pickedMixed(host, ICON_SHADOW_READ),
+      (on) => commit(host, "iconShadow", (d) => setWatchTileIconShadow(d, host.pageId, host.tileId, on)))}
+    <div class="hint ts-under">${ICON_COLOR_NOTE}</div>`;
 }
 
 function renderIconSize(host: TileSettingsHost): TemplateResult {

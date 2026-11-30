@@ -14,10 +14,13 @@ import { WatchPagesDraft } from "../src/watch-pages/draft.js";
 import { NO_ICONS, type TileSettingsHost } from "../src/watch-pages/editor-host.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import { PATTERN_GROUND } from "../src/watch-pages/picture-choice.js";
-import { setWatchTileGlyphColor } from "../src/watch-pages/tile-settings-model.js";
+import { setWatchTileGlyphColor, setWatchTileIconShadow } from "../src/watch-pages/tile-settings-model.js";
 import {
   ICON_COLOR_DEFAULT_TITLE,
+  ICON_COLOR_HARD_TO_SEE_NOTE,
   ICON_COLOR_NOTE,
+  ICON_COLOR_SWATCHES,
+  iconColorHardToSee,
   LABEL_HIDDEN_NOTE,
   NO_ICON_GLOW_NOTE,
   NO_ICON_NOTE,
@@ -484,6 +487,38 @@ describe("the top card", () => {
     draft.apply(watchTileInspectorPartReset(host, "iconColor")!(draft.document));
     expect("glyphColorHex" in host.tile).toBe(false);
     expect(host.tile.color).toBe("#2A9D8F");
+  });
+
+  it("offers strong icon swatches, and the first Icon color turns Icon shadow on, which its switch turns off", () => {
+    const { host, draft } = tileHost(tile("light.desk", { color: "#E9C46A", iconShadow: false }));
+    const text = part(flat(renderTileInspector(host)), "iconColor");
+    for (const hex of ICON_COLOR_SWATCHES) expect(text).toContain(`title=${hex} aria-label=${hex}`);
+    expect(text).toContain("Icon shadow");
+    fire(renderTileInspector(host), "title=#1C1C1E aria-label=#1C1C1E");
+    expect(host.tile.glyphColorHex).toBe("#1C1C1E");
+    expect(host.tile.iconShadow).toBe(true);
+    // Off by hand, it stays off when the color changes.
+    draft.apply(setWatchTileIconShadow(draft.document, PAGE_ID, TILE_ID, false));
+    fire(renderTileInspector(host), "title=#FFFFFF aria-label=#FFFFFF");
+    expect(host.tile.glyphColorHex).toBe("#FFFFFF");
+    expect(host.tile.iconShadow).toBe(false);
+  });
+
+  it("says an Icon color is hard to see on the tile's drawn fill", () => {
+    // On a gold tile: salmon and red wash out, white, yellow and near black read.
+    expect(iconColorHardToSee("#E29682", "#E9C46A")).toBe(true);
+    expect(iconColorHardToSee("#FF3B30", "#E9C46A")).toBe(true);
+    expect(iconColorHardToSee("#FFFFFF", "#E9C46A")).toBe(false);
+    expect(iconColorHardToSee("#FFD60A", "#E9C46A")).toBe(false);
+    expect(iconColorHardToSee("#1C1C1E", "#E9C46A")).toBe(false);
+    // A gradient tile by its first color; no Icon color, or no plain tile color, says nothing.
+    expect(iconColorHardToSee("#E29682", "GRADIENT|#E9C46A|#264653")).toBe(true);
+    expect(iconColorHardToSee(undefined, "#E9C46A")).toBe(false);
+    expect(iconColorHardToSee("#E29682", "#RAINBOW")).toBe(false);
+    expect(iconColorHardToSee("#E29682", undefined)).toBe(false);
+    const shown = (glyph: string) => part(flat(renderTileInspector(tileHost(tile("light.desk", { color: "#E9C46A", glyphColorHex: glyph })).host)), "iconColor");
+    expect(shown("#E29682")).toContain(ICON_COLOR_HARD_TO_SEE_NOTE);
+    expect(shown("#FFFFFF")).not.toContain(ICON_COLOR_HARD_TO_SEE_NOTE);
   });
 
   it("puts the head first, as the page editor hands it in", () => {
