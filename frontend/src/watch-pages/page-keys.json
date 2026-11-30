@@ -1389,6 +1389,11 @@
           "of": "color",
           "required": false
         },
+        "stateGlyphColors": {
+          "type": "map",
+          "of": "color",
+          "required": false
+        },
         "dimWhenOff": {
           "type": "bool",
           "required": false,

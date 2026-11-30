@@ -525,6 +525,22 @@ describe("the top card", () => {
     expect(shown("#FFFFFF", false)).not.toContain("Hard to see");
   });
 
+  it("gives each state a Tile color and an Icon color under One Look, and opens the icon colors from its chip", () => {
+    const { host } = tileHost(tile("light.desk", { stateGlyphColors: { on: "#FF3B30" }, usesStateIcons: true }));
+    const text = part(flat(renderTileInspector(host)), "iconLook");
+    expect(text).toContain("aria-label=On tile color");
+    expect(text).toContain("aria-label=On icon color");
+    expect(text).toContain("title=On: icon #FF3B30");
+    fire(renderTileInspector(host), "aria-label=Off icon color");
+    const open = part(flat(renderTileInspector(host)), "iconLook");
+    for (const hex of ICON_COLOR_SWATCHES) expect(open).toContain(`title=${hex} aria-label=${hex}`);
+    expect(open).toContain("title=The tile's icon color");
+    // The old look has one Color per state, as before.
+    const old = tileHost(tile("light.desk"));
+    (old.host as { oneLook: boolean }).oneLook = false;
+    expect(part(flat(renderTileInspector(old.host)), "iconLook")).not.toContain("icon color");
+  });
+
   it("puts the head first, as the page editor hands it in", () => {
     const text = flat(renderTileInspector(tileHost(tile("light.desk")).host, { head: { strings: [`<div class="the-head"></div>`], values: [] } as never }));
     expect(topCard(text).indexOf(`class="the-head"`)).toBeLessThan(topCard(text).indexOf("data-part=entity"));

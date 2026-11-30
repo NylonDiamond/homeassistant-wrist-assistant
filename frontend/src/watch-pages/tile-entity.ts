@@ -59,6 +59,7 @@ const KIND_KEYS: ReadonlySet<string> = new Set([
   "singleTapAction",
   "stateColorRules",
   "stateColors",
+  "stateGlyphColors",
   "stateIcons",
   "usePersonPhoto",
   "usesStateIcons",

@@ -68,6 +68,7 @@ import {
   setWatchTilePatternOpacity,
   setWatchTilePatternScale,
   setWatchTileStateColor,
+  setWatchTileStateGlyphColor,
   setWatchTileStateIcon,
   watchTileBackgroundSettings,
   watchTileBorderSettings,
@@ -911,7 +912,7 @@ const SECTION_KEYS: Readonly<Partial<Record<WatchTileSettingsSection, readonly s
     "httpTileValueColorHex",
   ],
   // The icon and the color are compared to the kind's defaults instead.
-  icon: ["glyphColorHex", "iconSizeOverride", "iconShadow", "iconGlow", "dimWhenOff", "activeIconAnimationEnabled", "iconTapAnimation", "stateIcons", "stateColors"],
+  icon: ["glyphColorHex", "iconSizeOverride", "iconShadow", "iconGlow", "dimWhenOff", "activeIconAnimationEnabled", "iconTapAnimation", "stateIcons", "stateColors", "stateGlyphColors"],
   // The label is the Name card's, not this one's.
   text: ["showLabel", "labelFontSizeOverride", "labelFontWeight", "labelFontDesign", "labelShadow", "labelColorHex"],
   action: [
@@ -945,7 +946,7 @@ const SECTION_READS: Readonly<Partial<Record<WatchTileSettingsSection, (tile: Wa
   icon: (t) => {
     const s = watchTileIconSettings(t);
     const map = (v: unknown) => (typeof v === "object" && v !== null && Object.keys(v).length > 0 ? v : undefined);
-    return [s.iconSize, s.iconShadow, encodeOneLookGlyphGlow(watchTileIconGlow(t)), s.dimWhenOff.value, s.activeAnimation.value, s.tapAnimation, map(t.stateIcons), map(t.stateColors)];
+    return [s.iconSize, s.iconShadow, encodeOneLookGlyphGlow(watchTileIconGlow(t)), s.dimWhenOff.value, s.activeAnimation.value, s.tapAnimation, map(t.stateIcons), map(t.stateColors), map(t.stateGlyphColors)];
   },
   text: (t) => {
     const { label: _label, ...rest } = watchTileTextSettings(t);
@@ -1218,7 +1219,7 @@ function partResetEdit(host: TileSettingsHost, part: TileInspectorPart): ((d: Wa
 const PART_KEYS: Readonly<Partial<Record<TileInspectorPart, readonly string[]>>> = {
   icon: ["iconPhotoId", "iconPhotoLook"],
   iconColor: ["glyphColorHex"],
-  iconLook: ["iconSizeOverride", "iconShadow", "stateIcons", "stateColors"],
+  iconLook: ["iconSizeOverride", "iconShadow", "stateIcons", "stateColors", "stateGlyphColors"],
   glow: ["iconGlow"],
   whenOff: ["dimWhenOff", "activeIconAnimationEnabled"],
   tapAnimation: ["iconTapAnimation"],
@@ -1232,7 +1233,7 @@ const PART_READS: Readonly<Partial<Record<TileInspectorPart, (tile: WatchPageTil
   iconLook: (t) => {
     const s = watchTileIconSettings(t);
     const map = (v: unknown) => (typeof v === "object" && v !== null && Object.keys(v).length > 0 ? v : undefined);
-    return [s.iconSize, s.iconShadow, map(t.stateIcons), map(t.stateColors)];
+    return [s.iconSize, s.iconShadow, map(t.stateIcons), map(t.stateColors), map(t.stateGlyphColors)];
   },
   tap: (t) => watchSingleTapSettings(t).resolvedLabel,
   action: (t) => {
@@ -1604,7 +1605,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
  * arrangement. The name, whether it shows, the size, the tap and Show tile
  * stay. */
 const RESET_LOOK_KEYS: readonly string[] = [
-  "iconPhotoId", "iconPhotoLook", "glyphColorHex", "iconSizeOverride", "iconShadow", "iconGlow", "dimWhenOff", "activeIconAnimationEnabled", "iconTapAnimation", "stateIcons", "stateColors",
+  "iconPhotoId", "iconPhotoLook", "glyphColorHex", "iconSizeOverride", "iconShadow", "iconGlow", "dimWhenOff", "activeIconAnimationEnabled", "iconTapAnimation", "stateIcons", "stateColors", "stateGlyphColors",
   "labelFontSizeOverride", "labelFontWeight", "labelFontDesign", "labelShadow", "labelColorHex", "arrange",
 ];
 
@@ -3676,7 +3677,8 @@ function stateCardNote(host: TileSettingsHost, cardId: string): TemplateResult |
 
 interface StateEditing {
   state: string;
-  what: "icon" | "color";
+  /** The state's icon, tile color or icon color picker. */
+  what: "icon" | "color" | "glyph";
 }
 
 function stateEditKey(host: TileSettingsHost): string {
@@ -3697,8 +3699,11 @@ function renderStateIcons(host: TileSettingsHost): TemplateResult | typeof nothi
   if (card === undefined) return nothing;
   const raw = host.uiState.get(stateEditKey(host));
   const editing = typeof raw === "object" && raw !== null ? (raw as StateEditing) : undefined;
-  const tileColor = watchTileIconSettings(host.tile).color;
+  // A tile with no color of its own draws its kind's.
+  const tileColor = watchTileIconSettings(host.tile).color ?? kindDefaults(host).color;
   const tileIcon = watchTileIconSettings(host.tile).icon;
+  const tileGlyph = watchTileIconSettings(host.tile).glyphColor;
+  const look = oneLook(host);
   const toggleEdit = (state: string, what: StateEditing["what"]) => {
     const same = editing?.state === state && editing.what === what;
     if (same) host.uiState.delete(stateEditKey(host));
@@ -3710,17 +3715,32 @@ function renderStateIcons(host: TileSettingsHost): TemplateResult | typeof nothi
     <div class="ts-sub-h"><span>State icons and colors</span><span class="ts-faint">Optional</span></div>
     <div class="hint ts-sub-note">${oneLook(host) ? ONE_LOOK_STATE_ICONS_NOTE : "An icon or color per state. A state with none uses the tile's."}</div>
     ${card.rows.map((row) => {
-      const ink = watchColorEnds(row.color ?? tileColor)?.from ?? "#FFFFFF";
+      const fill = watchColorEnds(row.color ?? tileColor)?.from;
+      // As One Look fills it: deepened so white text reads on it.
+      const drawn = (() => { const c = oneLookOwnGlyph(fill); return c === undefined ? undefined : oneLookHex(oneLookDeepenForWhite(c)); })();
+      // One Look draws the state as a small tile: its fill, and the icon in
+      // its own color (the state's, else the tile's, else white). The old
+      // look draws the icon in the color on a dark tile.
+      const iconInk = row.glyphColor ?? tileGlyph;
+      const ink = look ? (watchColorEnds(iconInk)?.from ?? "#FFFFFF") : (fill ?? "#FFFFFF");
       const symbol = row.icon ?? (tileIcon !== undefined && tileIcon !== "" ? tileIcon : row.defaultIcon);
-      const glyph = symbol === undefined ? undefined : host.icons.render(symbol, 18, ink);
+      const glyph = symbol === undefined ? undefined : host.icons.render(symbol, look ? 16 : 18, ink);
       const open = editing?.state === row.key ? editing.what : undefined;
-      return html`<div class="ts-state-row ${row.overridden ? "own" : ""}">
-          <span class="ts-state-glyph" aria-hidden="true">${glyph ?? html`<span class="ts-glyph-dot"></span>`}</span>
+      const swatch = (value: string | undefined, fallback: string) => {
+        const ends = watchColorEnds(value);
+        return ends === undefined ? fallback : `linear-gradient(135deg, ${ends.from}, ${ends.to})`;
+      };
+      return html`<div class="ts-state-row ${row.overridden ? "own" : ""} ${look ? "ol" : ""}">
+          <span class="ts-state-glyph ${look ? "tile" : ""}" aria-hidden="true" style=${look ? `--tile:${drawn ?? "#3a3a3c"}` : ""}>${glyph ?? html`<span class="ts-glyph-dot"></span>`}</span>
           <span class="ts-state-label">${row.label}</span>
           <button type="button" class="pe-chip ts-state-color ${open === "color" ? "on" : ""}" aria-expanded=${open === "color" ? "true" : "false"}
-            title=${row.color === undefined ? `${row.label}: the tile's color` : `${row.label}: ${row.color}`} aria-label=${`${row.label} color`}
+            title=${row.color === undefined ? `${row.label}: the tile's color` : `${row.label}: ${row.color}`} aria-label=${`${row.label} ${look ? "tile color" : "color"}`}
             @click=${() => toggleEdit(row.key, "color")}><i class="ts-state-sw ${row.color === undefined ? "inherit" : ""}"
-              style=${`--sw:${(() => { const ends = watchColorEnds(row.color ?? tileColor); return ends === undefined ? ink : `linear-gradient(135deg, ${ends.from}, ${ends.to})`; })()}`}></i>Color</button>
+              style=${`--sw:${swatch(row.color ?? tileColor, fill ?? "#FFFFFF")}`}></i>${look ? "Tile color" : "Color"}</button>
+          ${look ? html`<button type="button" class="pe-chip ts-state-color ts-state-glyph-color ${open === "glyph" ? "on" : ""}" aria-expanded=${open === "glyph" ? "true" : "false"}
+            title=${row.glyphColor === undefined ? `${row.label}: the tile's icon color` : `${row.label}: icon ${row.glyphColor}`} aria-label=${`${row.label} icon color`}
+            @click=${() => toggleEdit(row.key, "glyph")}><i class="ts-state-sw ${row.glyphColor === undefined ? "inherit" : ""}"
+              style=${`--sw:${swatch(iconInk, "#FFFFFF")}`}></i>Icon color</button>` : nothing}
           <button type="button" class="pe-chip ts-state-icon ${open === "icon" ? "on" : ""}" aria-expanded=${open === "icon" ? "true" : "false"}
             title=${row.icon === undefined ? `${row.label}: no icon of its own` : `${row.label}: ${row.icon}`}
             @click=${() => toggleEdit(row.key, "icon")}>Icon</button>
@@ -3730,7 +3750,8 @@ function renderStateIcons(host: TileSettingsHost): TemplateResult | typeof nothi
             : html`<span class="ts-state-reset"></span>`}
         </div>
         ${open === "icon" ? renderStateIconPicker(host, row.key, row.icon, watchColorEnds(row.color ?? tileColor)?.from) : nothing}
-        ${open === "color" ? renderStateColorPicker(host, row.key, row.color) : nothing}`;
+        ${open === "color" ? renderStateColorPicker(host, row.key, row.color) : nothing}
+        ${open === "glyph" ? renderStateGlyphColorPicker(host, row.key, row.glyphColor, row.color ?? tileColor ?? kindDefaults(host).color) : nothing}`;
     })}
     ${card.any
       ? html`<div class="ts-after">${linkButton("Reset every state", "Every state back to the tile's icon and color", () => {
@@ -3785,6 +3806,41 @@ function renderStateColorPicker(host: TileSettingsHost, state: string, color: st
       trial: colorTrial(host, "State color", { swatch: (v) => (d) => setWatchTileStateColor(d, host.pageId, host.tileId, state, v), default: (d) => setWatchTileStateColor(d, host.pageId, host.tileId, state, null) }),
       wrap: (body) => typingField(host, setting, body),
     })}
+  </div>`;
+}
+
+/** One state's Icon color: strong icon swatches, Default (the tile's Icon
+ * color), a custom box, and the hard to see warning against the state's
+ * tile color. The first icon color a tile gets turns Icon shadow on, as
+ * the tile's own Icon color does. */
+function renderStateGlyphColorPicker(host: TileSettingsHost, state: string, color: string | undefined, fill: string | undefined): TemplateResult {
+  const setting = `stateGlyph:${state}`;
+  const edit = (value: string | null) => (d: WatchPagesDocument) => {
+    const t = watchTileIconSettings(host.tile);
+    const first = value !== null && t.glyphColor === undefined && !t.iconShadow
+      && !(typeof host.tile.stateGlyphColors === "object" && host.tile.stateGlyphColors !== null && Object.keys(host.tile.stateGlyphColors).length > 0);
+    const next = setWatchTileStateGlyphColor(d, host.pageId, host.tileId, state, value);
+    return first && next !== d ? setWatchTileIconShadow(next, host.pageId, host.tileId, true) : next;
+  };
+  const write = (value: string | null, typing = false) => commit(host, setting, edit(value), { typing });
+  const custom = (value: string | undefined) => {
+    const reason = watchColorRefusal(value, hostDevice(host));
+    if (reason !== undefined || value === undefined) return commit(host, setting, (d) => d, { reason: reason ?? "Pick a color." });
+    write(value, true);
+  };
+  const hard = iconColorHardToSee(color ?? watchTileIconSettings(host.tile).glyphColor, fill);
+  return html`<div class="ts-nested">
+    ${colorPickerView({
+      color,
+      swatches: ICON_COLOR_SWATCHES,
+      swatchesLabel: "Icon colors",
+      pickSwatch: (v) => write(v),
+      default: { title: "The tile's icon color", on: color === undefined, pick: () => write(null) },
+      custom: { shown: typed(host, setting) ?? watchCustomBoxColor(color), pick: custom },
+      trial: colorTrial(host, "State icon color", { swatch: (v) => edit(v), default: edit(null) }),
+      wrap: (body) => typingField(host, setting, body),
+    })}
+    ${hard ? html`<div class="ts-ic-warn ts-under" role="status">${watchTileIconSettings(host.tile).iconShadow ? ICON_COLOR_HARD_TO_SEE_NOTE : ICON_COLOR_HARD_TO_SEE_SHADOW_NOTE}</div>` : nothing}
   </div>`;
 }
 
@@ -4034,6 +4090,10 @@ export const tileSettingsStyles = css`
   .ts-state-row:hover { background: color-mix(in srgb, var(--wa-hover) 60%, transparent); }
   .ts-state-glyph { display: grid; place-items: center; width: 22px; height: 22px; }
   .ts-state-glyph svg { display: block; }
+  /* One Look: the state as a small tile, its fill behind the icon in its own color. */
+  .ts-state-row.ol { grid-template-columns: 26px minmax(0, 1fr) auto auto auto 26px; }
+  .ts-state-glyph.tile { width: 26px; height: 26px; border-radius: 7px; background: var(--tile); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 14%, transparent); }
+  .ts-state-glyph.tile svg { filter: drop-shadow(0 0.5px 1px rgba(0, 0, 0, 0.35)); }
   .ts-state-label { min-width: 0; font-size: 12.5px; overflow-wrap: anywhere; }
   .ts-state-row.own .ts-state-label { font-weight: 600; }
   .pe-chip.ts-state-color, .pe-chip.ts-state-icon { min-height: 26px; padding: 0 9px; display: inline-flex; align-items: center; gap: 6px; }

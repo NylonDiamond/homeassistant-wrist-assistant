@@ -54,6 +54,7 @@ import { phoneDrawsIphoneLook } from "../../phone-frame.js";
 import {
   type OneLookInk,
   type OneLookPalette,
+  type OneLookRGB,
   oneLookBarColour,
   oneLookBlendCss,
   oneLookFill,
@@ -191,6 +192,9 @@ type PageLook = "iphone" | "watch";
 export interface OneLookPreviewModel {
   /** The look's device: the watch on both devices (`OneLookZoom`). */
   device: OneLookDevice;
+  /** The current state's own Icon color (`stateGlyphColors`), which wins
+   * over the tile's (`style.glyphColour`). */
+  stateGlyphColour?: OneLookRGB;
   /** The device the tile is on. */
   platform: OneLookDevice;
   /** How much bigger the tile is drawn than its layout: the layout's rects
@@ -845,6 +849,7 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
   }
 
   const stateHue = ks.placeholder ? undefined : stateEntry(tile.stateColors, ks.stateKey);
+  const stateGlyphColour = ks.placeholder ? undefined : oneLookOwnGlyph(stateEntry(tile.stateGlyphColors, ks.stateKey));
   const fillLevel = oneLookFillLevel(ks, bar.fill);
   // The placeholder is not styled by the tile (`OneLookTileModel.placeholder`):
   // no colour, and the palette's own dim when off and colour opacity.
@@ -865,6 +870,7 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
   const tint = kind === "light" && !ks.placeholder ? oneLookTintOf(entity?.attributes) : undefined;
   return {
     device, platform, zoom, pageLook, kind: ks, icon, baseIcon: base,
+    ...(stateGlyphColour === undefined ? {} : { stateGlyphColour }),
     ...(photo === undefined ? {} : { photo }),
     ...(cutout === undefined ? {} : { cutout }),
     picture, ...(pictureUrl === undefined ? {} : { pictureUrl }),
@@ -1275,8 +1281,10 @@ function discLayer(model: OneLookPreviewModel, input: WatchPagePreviewInput, s: 
     const ring = `${rectCss(rect, s)};box-shadow:inset 0 0 0 ${r2(oneLookPersonRingWidth(device) * s)}px rgba(255, 255, 255, ${ONE_LOOK_PERSON_RING_OPACITY})`;
     return html`${back}<img class="ol-photo" alt="" src=${model.photo} style=${rectCss(rect, s)} /><span class="ol-photo-ring" style=${ring}></span>`;
   }
-  // Icon color wins, as Name color does, except over a picture.
-  const ink = oneLookGlyphInk(palette, layout.drawsDisc, oneLookCentredGlyph(device), model.picture === "none" ? model.style.glyphColour : undefined);
+  // Icon color wins, as Name color does, except over a picture; the
+  // state's own (`stateGlyphColour`) over the tile's.
+  const own = model.stateGlyphColour ?? model.style.glyphColour;
+  const ink = oneLookGlyphInk(palette, layout.drawsDisc, oneLookCentredGlyph(device), model.picture === "none" ? own : undefined);
   const g = layout.glyphSize;
   return html`${back}${glyphMark(input.icons, model.icon, g, { x: cx - g / 2, y: cy - g / 2 }, ink, s, model.style.glyphShadow, { oldPlace: layout.glyphAtOldPlace, extent: layout.glyphExtent })}`;
 }

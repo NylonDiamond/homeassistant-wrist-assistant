@@ -251,9 +251,10 @@ export interface WatchStateAttributes {
 export interface WatchStateIconRow {
   key: string;
   label: string;
-  /** The row's own icon and color, when overridden. */
+  /** The row's own icon, tile color and icon color, when overridden. */
   icon: string | undefined;
   color: string | undefined;
+  glyphColor: string | undefined;
   /** What the state draws with no override: the vocabulary's icon. */
   defaultIcon: string | undefined;
   overridden: boolean;
@@ -320,8 +321,9 @@ export function watchTileStateIcons(
   if (rows === undefined) return undefined;
   const icons = stringMap(tile.stateIcons);
   const colors = stringMap(tile.stateColors);
+  const glyphs = stringMap(tile.stateGlyphColors);
   const known = new Set(rows.map((r) => r.key));
-  const extras = [...new Set([...Object.keys(icons), ...Object.keys(colors)])].filter((k) => !known.has(k)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const extras = [...new Set([...Object.keys(icons), ...Object.keys(colors), ...Object.keys(glyphs)])].filter((k) => !known.has(k)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const vocab = watchStateVocabulary(domain);
   const deviceClass = typeof attributes?.device_class === "string" ? attributes.device_class : "";
   const byClass = vocab === undefined || deviceClass === "" ? undefined
@@ -334,10 +336,11 @@ export function watchTileStateIcons(
       label: r.label,
       icon: Object.hasOwn(icons, r.key) ? icons[r.key] : undefined,
       color: Object.hasOwn(colors, r.key) ? colors[r.key] : undefined,
+      glyphColor: Object.hasOwn(glyphs, r.key) ? glyphs[r.key] : undefined,
       defaultIcon: Object.hasOwn(defaults, r.key) ? defaults[r.key] : vocab?.otherStateIcon,
-      overridden: Object.hasOwn(icons, r.key) || Object.hasOwn(colors, r.key),
+      overridden: Object.hasOwn(icons, r.key) || Object.hasOwn(colors, r.key) || Object.hasOwn(glyphs, r.key),
     })),
-    any: Object.keys(icons).length > 0 || Object.keys(colors).length > 0,
+    any: Object.keys(icons).length > 0 || Object.keys(colors).length > 0 || Object.keys(glyphs).length > 0,
   };
 }
 
@@ -354,10 +357,10 @@ function withMapEntry(map: unknown, key: string, value: string | undefined): Rec
   return withField(current, key, value);
 }
 
-/** The tile with `usesStateIcons` as the phone syncs it: `true` while either
- * map is there, else removed. */
+/** The tile with `usesStateIcons` as the phone syncs it: `true` while any
+ * state map is there, else removed. */
 function syncUsesStateIcons(tile: WatchPageTile): WatchPageTile {
-  const any = isJsonObject(tile.stateIcons) || isJsonObject(tile.stateColors);
+  const any = isJsonObject(tile.stateIcons) || isJsonObject(tile.stateColors) || isJsonObject(tile.stateGlyphColors);
   return any ? withKey(tile, "usesStateIcons", true) : withoutKey(tile, "usesStateIcons");
 }
 
@@ -404,22 +407,37 @@ export function setWatchTileStateColor(
   return stateEdit((tile) => withStateEntry(tile, "stateColors", state, value), document, pageId, tileId);
 }
 
-/** A row's reset arrow: the state's icon and color both removed. */
+/** One state's icon color (`stateGlyphColors`): a solid `#RRGGBB`, `null`
+ * removes it, and the state's icon takes the tile's Icon color again. */
+export function setWatchTileStateGlyphColor(
+  document: WatchPagesDocument,
+  pageId: string,
+  tileId: string,
+  state: string,
+  color: string | null,
+): WatchPagesDocument {
+  if (typeof state !== "string" || state === "") return document;
+  const value = color === null ? undefined : normalizeWatchColor(color, "solid");
+  if (color !== null && value === undefined) return document;
+  return stateEdit((tile) => withStateEntry(tile, "stateGlyphColors", state, value), document, pageId, tileId);
+}
+
+/** A row's reset arrow: the state's icon, color and icon color removed. */
 export function resetWatchTileState(document: WatchPagesDocument, pageId: string, tileId: string, state: string): WatchPagesDocument {
   if (typeof state !== "string" || state === "") return document;
   return stateEdit(
-    (tile) => withStateEntry(withStateEntry(tile, "stateIcons", state, undefined), "stateColors", state, undefined),
+    (tile) => withStateEntry(withStateEntry(withStateEntry(tile, "stateIcons", state, undefined), "stateColors", state, undefined), "stateGlyphColors", state, undefined),
     document,
     pageId,
     tileId,
   );
 }
 
-/** Clear State Overrides: `usesStateIcons`, `stateIcons`, `stateColors`
- * removed. */
+/** Clear State Overrides: `usesStateIcons`, `stateIcons`, `stateColors`,
+ * `stateGlyphColors` removed. */
 export function clearWatchTileStateOverrides(document: WatchPagesDocument, pageId: string, tileId: string): WatchPagesDocument {
   return editTile(document, pageId, tileId, (tile) =>
-    ["usesStateIcons", "stateIcons", "stateColors"].reduce(withoutKey, tile),
+    ["usesStateIcons", "stateIcons", "stateColors", "stateGlyphColors"].reduce(withoutKey, tile),
   );
 }
 

@@ -85,7 +85,7 @@ export function oneLookColorNote(mode: "none" | "solid" | "gradient" | "rainbow"
 export const ONE_LOOK_RAINBOW_NOTE = "The tile fills with every color in bands, corner to corner.";
 
 /** The State icons and colors card's line. */
-export const ONE_LOOK_STATE_ICONS_NOTE = "An icon or color per state. A state's color fills the whole tile while it is in that state.";
+export const ONE_LOOK_STATE_ICONS_NOTE = "A tile color, icon color or icon per state. A state with none uses the tile's.";
 
 /** The line under Icon size. */
 export function oneLookIconSizeHint(top: number): string {

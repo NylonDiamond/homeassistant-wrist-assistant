@@ -215,6 +215,15 @@ describe("a light in One Look", () => {
     expect(onPhone(tile("light.kitchen", { color: "#8F7BEA", glyphColorHex: "#RAINBOW" }), states)).toMatch(/data-n=lightbulb\.fill fill=#FFF8EA>/);
   });
 
+  it("draws a state's own Icon color over the tile's, in that state only", () => {
+    const own = tile("light.kitchen", { color: "#8F7BEA", glyphColorHex: "#FF1800", stateGlyphColors: { off: "#0A84FF" }, usesStateIcons: true });
+    expect(onPhone(own, entity("light.kitchen", "off"))).toMatch(/data-n=lightbulb fill=#0A84FF>/);
+    expect(onPhone(own, states)).toMatch(/data-n=lightbulb\.fill fill=#FF1800>/);
+    // With no tile Icon color, a state without its own keeps the look's ink.
+    const only = tile("light.kitchen", { color: "#8F7BEA", stateGlyphColors: { off: "#0A84FF" }, usesStateIcons: true });
+    expect(onPhone(only, states)).toMatch(/data-n=lightbulb\.fill fill=#FFF8EA>/);
+  });
+
   it("writes its state top left and its name centred at the bottom on one line", () => {
     const html = onPhone(t, states);
     expect(place(styleOf(html, "ol-state"))).toEqual({ x: 10.38, y: 17.61, w: 49.05, h: 25.95 });

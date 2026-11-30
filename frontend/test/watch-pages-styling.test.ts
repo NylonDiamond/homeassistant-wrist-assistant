@@ -25,6 +25,7 @@ import {
   setWatchTileShowTargetTemp,
   setWatchTileStateBarStyle,
   setWatchTileStateColor,
+  setWatchTileStateGlyphColor,
   setWatchTileStateIcon,
   setWatchTileStateTextSize,
   setWatchTileStatusIconSize,
@@ -246,9 +247,32 @@ describe("State Icons and Colors", () => {
     expect(resetWatchTileState(doc, PAGE, ID, "on")).toBe(doc);
   });
 
+  it("writes a state's icon color apart from its tile color, solid only, and keeps usesStateIcons in step", () => {
+    let doc = docWith(tile("alarm_control_panel.home"));
+    doc = setWatchTileStateGlyphColor(doc, PAGE, ID, "Disarmed", "#0a84ff");
+    let t = tileIn(doc);
+    expect(t.stateGlyphColors).toEqual({ disarmed: "#0A84FF" });
+    expect(t).not.toHaveProperty("stateColors");
+    expect(t.usesStateIcons).toBe(true);
+    expect(setWatchTileStateGlyphColor(doc, PAGE, ID, "armed_away", "GRADIENT|#FF0000|#000000")).toBe(doc);
+    expect(setWatchTileStateGlyphColor(doc, PAGE, ID, "armed_away", "#RAINBOW")).toBe(doc);
+    expect(setWatchTileStateGlyphColor(doc, PAGE, ID, "", "#FF0000")).toBe(doc);
+    // The card's row carries it, and the row counts as styled.
+    const row = watchTileStateIcons(t)!.rows.find((r) => r.key === "disarmed")!;
+    expect(row.glyphColor).toBe("#0A84FF");
+    expect(row.color).toBeUndefined();
+    expect(row.overridden).toBe(true);
+    // The row's reset takes it with the rest, and usesStateIcons goes with the last map.
+    doc = resetWatchTileState(doc, PAGE, ID, "disarmed");
+    t = tileIn(doc);
+    expect(t).not.toHaveProperty("stateGlyphColors");
+    expect(t).not.toHaveProperty("usesStateIcons");
+  });
+
   it("Clear State Overrides removes all three keys", () => {
-    const { tile: t } = edit(tile("light.desk", { stateColors: { on: "#FF0000" }, stateIcons: { off: "x" }, usesStateIcons: true }), (d) =>
+    const { tile: t } = edit(tile("light.desk", { stateColors: { on: "#FF0000" }, stateIcons: { off: "x" }, stateGlyphColors: { on: "#000000" }, usesStateIcons: true }), (d) =>
       clearWatchTileStateOverrides(d, PAGE, ID));
+    expect(t).not.toHaveProperty("stateGlyphColors");
     expect(t).not.toHaveProperty("stateIcons");
     expect(t).not.toHaveProperty("stateColors");
     expect(t).not.toHaveProperty("usesStateIcons");
