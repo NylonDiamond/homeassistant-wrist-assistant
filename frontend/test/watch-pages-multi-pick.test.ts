@@ -310,7 +310,9 @@ describe("pointing at a choice", () => {
   });
 
   it("tries a swatch and the Default chip through the edit their press makes, and a press ends the try", () => {
-    const { host, draft } = pickHost([tile(A, "light.desk", 0)], [A]);
+    // No icon, so Icon color (whose swatches come first) is not offered and
+    // the first swatch is Tile color's.
+    const { host, draft } = pickHost([tile(A, "light.desk", 0, { icon: "" })], [A]);
     const drawn = renderTileInspector(host);
     fire(drawn, `class="ts-swatch " aria-pressed=false\n        title=#`, "@pointerenter=");
     const label = watchTryLabel(host.uiState)!;

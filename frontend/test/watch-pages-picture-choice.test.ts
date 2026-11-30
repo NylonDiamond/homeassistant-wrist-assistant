@@ -347,7 +347,7 @@ describe("the inspector's groups", () => {
     // and a header's look leading it; What it does leads with what the tile's
     // own kind holds, then the rest of the tap; Where it shows is when it
     // shows, a rule's size and the iPhone extras last.
-    expect(of("top")).toEqual(["entity", "tap", "icon", "color", "iconColor", "arrange"]);
+    expect(of("top")).toEqual(["entity", "tap", "icon", "iconColor", "color", "arrange"]);
     expect(of("color")).toEqual(["removed", "header", "iconLook", "whenOff", "glow"]);
     expect(of("surface")).toEqual(["background", "border"]);
     expect(of("text")).toEqual(["text", "state"]);
@@ -360,7 +360,7 @@ describe("the inspector's groups", () => {
   it("give a light its groups in order and leave out a group with nothing in it", () => {
     const { host } = tileHost(tile("light.desk"));
     expect(tileInspectorParts(host)).toEqual([
-      { group: "top", parts: ["entity", "tap", "icon", "color", "iconColor", "arrange"] },
+      { group: "top", parts: ["entity", "tap", "icon", "iconColor", "color", "arrange"] },
       { group: "color", parts: ["iconLook", "whenOff", "glow"] },
       { group: "surface", parts: ["background", "border"] },
       { group: "text", parts: ["text", "state"] },

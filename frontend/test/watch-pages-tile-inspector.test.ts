@@ -18,6 +18,7 @@ import { setWatchTileGlyphColor, setWatchTileIconShadow } from "../src/watch-pag
 import {
   ICON_COLOR_DEFAULT_TITLE,
   ICON_COLOR_HARD_TO_SEE_NOTE,
+  ICON_COLOR_HARD_TO_SEE_SHADOW_NOTE,
   ICON_COLOR_NOTE,
   ICON_COLOR_SWATCHES,
   iconColorHardToSee,
@@ -439,21 +440,21 @@ describe("the pictures of a choice that is not about color", () => {
 // ── the top card ─────────────────────────────────────────────────────────
 
 describe("the top card", () => {
-  it("draws its parts in order, Controls, Tap, Icon, Tile color, Icon color and Inside the tile, and none of them in the cards", () => {
+  it("draws its parts in order, Controls, Tap, Icon, Icon color, Tile color and Inside the tile, and none of them in the cards", () => {
     const text = flat(renderTileInspector(tileHost(tile("light.desk")).host));
     const top = partIds(topCard(text));
-    expect(top).toEqual(["entity", "tap", "icon", "color", "iconColor", "arrange"]);
+    expect(top).toEqual(["entity", "tap", "icon", "iconColor", "color", "arrange"]);
     const rest = partIds(cards(text));
     for (const id of top) expect(rest, id).not.toContain(id);
-    for (const [id, title] of [["entity", "Controls"], ["tap", "Tap"], ["icon", "Icon"], ["color", "Tile color"], ["iconColor", "Icon color"], ["arrange", "Inside the tile"]] as const) {
+    for (const [id, title] of [["entity", "Controls"], ["tap", "Tap"], ["icon", "Icon"], ["iconColor", "Icon color"], ["color", "Tile color"], ["arrange", "Inside the tile"]] as const) {
       expect(part(text, id)).toMatch(new RegExp(`<section class="ts-sec ts-top-part" data-part=${id} aria-label=${title}>\\s*<div class="ts-top-lab">`));
     }
   });
 
-  it("stands Controls beside Tap, Icon beside Tile color and Icon color, and Inside the tile on its own", () => {
+  it("stands Controls beside Tap, then Icon, Icon color and Tile color each on a row, and Inside the tile on its own", () => {
     const text = topCard(flat(renderTileInspector(tileHost(tile("light.desk")).host)));
     const rows = text.split(`<div class="ts-top-row `).slice(1).map((r) => partIds(r.slice(0, r.indexOf(`<section class="ts-sec ts-top-part" data-part=arrange `) >= 0 ? r.indexOf(`<section class="ts-sec ts-top-part" data-part=arrange `) : undefined)));
-    expect(rows).toEqual([["entity", "tap"], ["icon", "color", "iconColor"]]);
+    expect(rows).toEqual([["entity", "tap"], ["icon"], ["iconColor"], ["color"]]);
   });
 
   it("offers Icon color beside Tile color, for a tile with an icon, on One Look only", () => {
@@ -516,9 +517,12 @@ describe("the top card", () => {
     expect(iconColorHardToSee(undefined, "#E9C46A")).toBe(false);
     expect(iconColorHardToSee("#E29682", "#RAINBOW")).toBe(false);
     expect(iconColorHardToSee("#E29682", undefined)).toBe(false);
-    const shown = (glyph: string) => part(flat(renderTileInspector(tileHost(tile("light.desk", { color: "#E9C46A", glyphColorHex: glyph })).host)), "iconColor");
-    expect(shown("#E29682")).toContain(ICON_COLOR_HARD_TO_SEE_NOTE);
-    expect(shown("#FFFFFF")).not.toContain(ICON_COLOR_HARD_TO_SEE_NOTE);
+    const shown = (glyph: string, iconShadow: boolean) => part(flat(renderTileInspector(tileHost(tile("light.desk", { color: "#E9C46A", glyphColorHex: glyph, iconShadow })).host)), "iconColor");
+    // With Icon shadow off, the warning points at the switch beside it too.
+    expect(shown("#E29682", false)).toContain(ICON_COLOR_HARD_TO_SEE_SHADOW_NOTE);
+    expect(shown("#E29682", true)).toContain(ICON_COLOR_HARD_TO_SEE_NOTE);
+    expect(shown("#E29682", true)).not.toContain(ICON_COLOR_HARD_TO_SEE_SHADOW_NOTE);
+    expect(shown("#FFFFFF", false)).not.toContain("Hard to see");
   });
 
   it("puts the head first, as the page editor hands it in", () => {

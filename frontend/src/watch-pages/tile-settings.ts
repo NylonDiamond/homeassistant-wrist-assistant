@@ -1059,8 +1059,8 @@ export const TILE_INSPECTOR_PARTS: readonly (readonly [TileInspectorPart, TileIn
   ["entity", "top"],
   ["tap", "top"],
   ["icon", "top"],
-  ["color", "top"],
   ["iconColor", "top"],
+  ["color", "top"],
   ["arrange", "top"],
   ["removed", "color"],
   ["header", "color"],
@@ -1578,7 +1578,11 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
     ${!anyTop ? nothing : html`<section class="ts-top" aria-label="Main settings">
       ${extras.head ?? nothing}
       ${top.includes("entity") || top.includes("tap") ? html`<div class="ts-top-row ts-top-two">${topPart("entity")}${topPart("tap")}</div>` : nothing}
-      ${top.includes("icon") || top.includes("color") ? html`<div class="ts-top-row ts-top-look ${photo ? "has-photo" : ""}">${topPart("icon")}${topPart("color")}${topPart("iconColor")}</div>` : nothing}
+      ${top.includes("iconColor")
+        // Icon, then Icon color under the icon it colors, then Tile color,
+        // each on a row of its own so their controls line up.
+        ? html`<div class="ts-top-row ts-top-look">${topPart("icon")}</div><div class="ts-top-row ts-top-alone">${topPart("iconColor")}</div><div class="ts-top-row ts-top-alone">${topPart("color")}</div>`
+        : top.includes("icon") || top.includes("color") ? html`<div class="ts-top-row ts-top-look ${photo ? "has-photo" : ""}">${topPart("icon")}${topPart("color")}</div>` : nothing}
       ${topPart("arrange")}
       ${leftNote("top")}
     </section>`}
@@ -2596,10 +2600,13 @@ export const TEMPLATE_DEFAULT_COLOR_TITLE = "No color: the graphite of an Off ti
 export const ICON_COLOR_DEFAULT_TITLE = "Automatic: white, or a soft tint of the tile color";
 
 /** Under Icon color: what it does, and what an app before it draws. */
-export const ICON_COLOR_NOTE = "Colors the icon only. Tile color stays the background. Default keeps the icon white or tinted to match. Older app versions draw Default.";
+export const ICON_COLOR_NOTE = "Colors the icon only. Older app versions show Default.";
 
 /** Under Icon color when the picked color sits too close to the tile's. */
-export const ICON_COLOR_HARD_TO_SEE_NOTE = "Hard to see on this tile color. Try a lighter or darker color, or keep Icon shadow on.";
+export const ICON_COLOR_HARD_TO_SEE_NOTE = "Hard to see on this tile color. Try a lighter or darker one.";
+
+/** The same, while Icon shadow is off: the switch beside it helps too. */
+export const ICON_COLOR_HARD_TO_SEE_SHADOW_NOTE = "Hard to see on this tile color. Try a lighter or darker one, or turn on Icon shadow.";
 
 /** Icon color's swatches: strong colors that read on a filled tile, white
  * and near black first. The theme's swatches are made to fill a tile, and
@@ -2656,6 +2663,7 @@ function renderGlyphColor(host: TileSettingsHost): TemplateResult {
     if (v === undefined) return commit(host, "glyphColor", edit(null));
     commit(host, "glyphColor", edit(v), { typing, ...reasonOf(watchColorRefusal(v, hostDevice(host))) });
   };
+  const shadowMixed = pickedMixed(host, ICON_SHADOW_READ);
   const hard = somePicked(host, () => iconColorHardToSee(watchTileIconSettings(host.tile).glyphColor, watchTileIconSettings(host.tile).color ?? kindDefaults(host).color));
   return html`${colorPickerView({
     color: differ ? undefined : s.glyphColor,
@@ -2667,9 +2675,15 @@ function renderGlyphColor(host: TileSettingsHost): TemplateResult {
     default: { title: ICON_COLOR_DEFAULT_TITLE, on: everyPicked(host, () => watchTileIconSettings(host.tile).glyphColor === undefined), pick: () => set(undefined) },
     custom: { shown: typed(host, "glyphColor") ?? (differ ? undefined : watchCustomBoxColor(s.glyphColor)), pick: (v) => set(v, true) },
     wrap: (body) => typingField(host, "glyphColor", body),
-  })}${hard ? html`<div class="hint warn ts-under">${ICON_COLOR_HARD_TO_SEE_NOTE}</div>` : nothing}
-    ${checkRow("Icon shadow", s.iconShadow, pickedMixed(host, ICON_SHADOW_READ),
-      (on) => commit(host, "iconShadow", (d) => setWatchTileIconShadow(d, host.pageId, host.tileId, on)))}
+  })}
+    <div class="ts-ic-foot">
+      <label class="ts-ic-shadow" title="A soft dark shadow under the icon, so it stands off the tile">
+        <input type="checkbox" .checked=${s.iconShadow} .indeterminate=${shadowMixed}
+          @change=${(e: Event) => commit(host, "iconShadow", (d) => setWatchTileIconShadow(d, host.pageId, host.tileId, (e.target as HTMLInputElement).checked))} />
+        <span>Icon shadow</span>
+      </label>
+      ${hard ? html`<span class="ts-ic-warn" role="status">${s.iconShadow ? ICON_COLOR_HARD_TO_SEE_NOTE : ICON_COLOR_HARD_TO_SEE_SHADOW_NOTE}</span>` : nothing}
+    </div>
     <div class="hint ts-under">${ICON_COLOR_NOTE}</div>`;
 }
 
@@ -4159,7 +4173,15 @@ export const tileSettingsStyles = css`
     display: grid; grid-template-columns: var(--ts-top-lab) minmax(0, 1fr); align-items: start; gap: 10px;
     min-width: 0; padding: 0; border: 0; scroll-margin-top: 12px;
   }
-  .ts-top .ts-top-part[data-part="color"] { grid-template-columns: auto minmax(0, 1fr); }
+  .ts-top .ts-top-part[data-part="color"], .ts-top .ts-top-part[data-part="iconColor"] { grid-template-columns: auto minmax(0, 1fr); }
+  /* Icon color and Tile color on rows of their own line up with the rows above them. */
+  .ts-top .ts-top-alone > .ts-top-part { grid-template-columns: var(--ts-top-lab) minmax(0, 1fr); }
+  /* A part's notes start under its control, not a card's title column. */
+  .ts-top .ts-top-b .hint.ts-under { padding-left: 0; margin-top: 0; }
+  /* Icon color's foot: the Icon shadow switch, the hard to see warning beside it. */
+  .ts-ic-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 2px 0 4px; }
+  .ts-ic-shadow { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--wa-ink); cursor: pointer; white-space: nowrap; }
+  .ts-ic-warn { flex: 1 1 220px; font-size: 12px; line-height: 1.35; color: var(--wa-amber, #e0a33a); }
   .ts-top .ts-top-part[data-part="icon"] { grid-template-columns: var(--ts-top-lab) auto; }
   .ts-top-look.has-photo .ts-top-part[data-part="icon"] { grid-template-columns: var(--ts-top-lab) minmax(0, 1fr); }
   @container insp (min-width: 760px) { .ts-top .ts-top-part[data-part="tap"] { grid-template-columns: auto minmax(0, 1fr); } }

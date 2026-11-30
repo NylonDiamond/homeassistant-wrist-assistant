@@ -492,7 +492,7 @@ describe("the tile's cards", () => {
     const text = flat(inspector(editor(hallPage(), DIMMER)));
     const top = text.slice(text.indexOf(`<section class="ts-top" `), text.indexOf(`<div class="ts-groups"`));
     expect(top).not.toContain("<h4>");
-    expect([...top.matchAll(/<div class="ts-top-lab">(?:<[^>]*>)*?<span>([^<]+)<\/span><\/div>/g)].map((m) => m[1])).toEqual(["Controls", "Tap", "Icon", "Tile color", "Icon color", "Inside the tile"]);
+    expect([...top.matchAll(/<div class="ts-top-lab">(?:<[^>]*>)*?<span>([^<]+)<\/span><\/div>/g)].map((m) => m[1])).toEqual(["Controls", "Tap", "Icon", "Icon color", "Tile color", "Inside the tile"]);
   });
 
   it("keep one badge table: Content for what the tile is about, Look, Extras, States, Tap and Position", () => {
