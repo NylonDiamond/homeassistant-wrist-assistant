@@ -204,6 +204,17 @@ describe("a light in One Look", () => {
     expect(styleOf(html, "ol-halo")).toContain("rgba(255, 255, 255, 0.32)");
   });
 
+  it("draws the glyph in its own Icon color, on and off, and the tile keeps its color", () => {
+    const red = tile("light.kitchen", { customLabel: "Kitchen", color: "#8F7BEA", glyphColorHex: "#FF1800" });
+    const on = onPhone(red, states);
+    expect(on).toMatch(/data-n=lightbulb\.fill fill=#FF1800>/);
+    expect(on).not.toContain("fill=#FFF8EA");
+    expect(onPhone(red, entity("light.kitchen", "off"))).toMatch(/data-n=lightbulb fill=#FF1800>/);
+    // A gradient draws its first color; anything that does not parse is Auto.
+    expect(onPhone(tile("light.kitchen", { glyphColorHex: "GRADIENT|#00FF00|#000000" }), states)).toMatch(/fill=#00FF00>/);
+    expect(onPhone(tile("light.kitchen", { color: "#8F7BEA", glyphColorHex: "#RAINBOW" }), states)).toMatch(/data-n=lightbulb\.fill fill=#FFF8EA>/);
+  });
+
   it("writes its state top left and its name centred at the bottom on one line", () => {
     const html = onPhone(t, states);
     expect(place(styleOf(html, "ol-state"))).toEqual({ x: 10.38, y: 17.61, w: 49.05, h: 25.95 });

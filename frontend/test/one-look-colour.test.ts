@@ -35,6 +35,7 @@ import {
   oneLookInkCss,
   oneLookMix,
   oneLookOffBulb,
+  oneLookOwnGlyph,
   oneLookPalette,
   oneLookParseHex,
   oneLookPearl,
@@ -463,6 +464,20 @@ describe("what the views paint", () => {
     expect(oneLookGlyphHaloOpacity(palette({ role: PLAIN, hue: "#8F7BEA" }))).toBe(0.14);
     expect(oneLookGlyphHaloOpacity(palette({ role: PLAIN }))).toBeUndefined();
     expect(oneLookGlyphHaloOpacity(palette({ role: PLAIN, hue: "#8F7BEA" }), { picture: true })).toBeUndefined();
+  });
+
+  it("draws the glyph in its own Icon color in every state, on a disc or bare", () => {
+    expect(oneLookOwnGlyph("#FF1800")).toEqual(rgb("#FF1800"));
+    expect(oneLookOwnGlyph("ff1800")).toEqual(rgb("#FF1800"));
+    expect(oneLookOwnGlyph("GRADIENT|#00FF00|#000000")).toEqual(rgb("#00FF00"));
+    expect(oneLookOwnGlyph("#RAINBOW")).toBeUndefined();
+    expect(oneLookOwnGlyph(undefined)).toBeUndefined();
+    expect(oneLookOwnGlyph(12)).toBeUndefined();
+    const own = rgb("#FF1800");
+    for (const role of [LIT, PLAIN, OFF]) {
+      for (const disc of [true, false]) expect(oneLookGlyphInk(palette({ role, hue: "#8F7BEA" }), disc, true, own)).toEqual({ rgb: own, opacity: 1 });
+    }
+    expect(oneLookGlyphInk(palette({ role: LIT, hue: "#8F7BEA" }), false, true, undefined)).toEqual({ rgb: rgb("#FFF8EA"), opacity: 1 });
   });
 
   it("fades the rim from its corner", () => {

@@ -868,6 +868,10 @@
           "type": "color",
           "required": false
         },
+        "glyphColorHex": {
+          "type": "color",
+          "required": false
+        },
         "labelFontSizeOverride": {
           "type": "number",
           "required": false

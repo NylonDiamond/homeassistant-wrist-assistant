@@ -175,6 +175,7 @@ export const WATCH_TILE_SETTING_KEYS: readonly string[] = [
   "dimWhenOff",
   "activeIconAnimationEnabled",
   "iconTapAnimation",
+  "glyphColorHex",
   "customLabel",
   "showLabel",
   "labelFontSizeOverride",
@@ -709,6 +710,9 @@ export interface WatchTileIconSettings {
   icon: string | undefined;
   color: string | undefined;
   colorMode: "solid" | "gradient" | "rainbow" | undefined;
+  /** Icon color (`glyphColorHex`): absent means Auto, the look's own ink
+   * (white, or a soft tint of the tile's color). */
+  glyphColor: string | undefined;
   /** Absent means Auto. */
   iconSize: number | undefined;
   iconSizeMax: number;
@@ -737,6 +741,7 @@ export function watchTileIconSettings(tile: WatchPageTile): WatchTileIconSetting
     icon: typeof tile.icon === "string" ? tile.icon : undefined,
     color: typeof tile.color === "string" ? tile.color : undefined,
     colorMode: watchColorMode(tile.color),
+    glyphColor: typeof tile.glyphColorHex === "string" ? tile.glyphColorHex : undefined,
     iconSize: typeof tile.iconSizeOverride === "number" ? tile.iconSizeOverride : undefined,
     iconSizeMax: watchTileMaxIconSize(tile),
     iconShadow: tile.iconShadow === true,
@@ -843,6 +848,21 @@ export function setWatchTileLabelColor(
 ): WatchPagesDocument {
   const value = color === null ? REMOVE : normalizeWatchColor(color, "label");
   return value === undefined ? document : setKey(document, pageId, tileId, "labelColorHex", () => value);
+}
+
+/**
+ * Icon color: the icon's own color, apart from the tile's (`glyphColorHex`,
+ * One Look only). A solid `#RRGGBB`; null removes it, and the icon goes back
+ * to Auto. A value that is not a solid color changes nothing.
+ */
+export function setWatchTileGlyphColor(
+  document: WatchPagesDocument,
+  pageId: string,
+  tileId: string,
+  color: string | null,
+): WatchPagesDocument {
+  const value = color === null ? REMOVE : normalizeWatchColor(color, "solid");
+  return value === undefined ? document : setKey(document, pageId, tileId, "glyphColorHex", () => value);
 }
 
 /** What the Text task shows for a tile. */

@@ -462,9 +462,9 @@ describe("the Clear look's Color", () => {
     expect(text).not.toContain(CLEAR_GLOW_LIGHT_NOTE);
   });
 
-  it("stays Color with the Colour look, without a photo, or before One Look", async () => {
+  it("stays Tile color with the Colour look, without a photo, or before One Look", async () => {
     const colour = await setup([tile(A, "light.desk", { iconPhotoId: LAMP })], [A]);
-    expect(partTitle(colour.host, "color")).toBe("Color");
+    expect(partTitle(colour.host, "color")).toBe("Tile color");
     const none = await setup([tile(A, "light.desk", { iconPhotoLook: "clear" })], [A]);
     expect(clearPhotoTile(none.host)).toBe(false);
     const clear = await setup([tile(A, "light.desk", { iconPhotoId: LAMP, iconPhotoLook: "clear" })], [A]);

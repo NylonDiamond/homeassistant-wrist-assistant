@@ -62,6 +62,7 @@ import {
   oneLookGlyphGlowOf,
   oneLookGlyphInk,
   oneLookHex,
+  oneLookOwnGlyph,
   oneLookInkCss,
   oneLookPalette,
   oneLookRimCss,
@@ -564,6 +565,7 @@ export function oneLookTileStyle(
   const design = tile.labelFontDesign === "rounded" || tile.labelFontDesign === "monospaced" || tile.labelFontDesign === "serif"
     ? tile.labelFontDesign : "standard";
   const colour = watchTileLabelColor(tile);
+  const glyph = oneLookOwnGlyph(tile.glyphColorHex);
   // Squashed to a strip on a Fit to screen page (`fitDrawnTile`).
   const squashed = storedNumber(tile.fittedCellHeight) !== undefined && rowSpan < ONE_LOOK_STRIP_ROWS;
   return {
@@ -580,6 +582,7 @@ export function oneLookTileStyle(
     ...(weight === undefined ? {} : { nameWeight: weight }),
     nameDesign: design,
     ...(colour === undefined ? {} : { nameColour: colour }),
+    ...(glyph === undefined ? {} : { glyphColour: glyph }),
     nameShadow: tile.labelShadow !== false,
     stateShadow: tile.statusTextShadow !== false,
     glyphShadow: tile.iconShadow === true,
@@ -1272,7 +1275,8 @@ function discLayer(model: OneLookPreviewModel, input: WatchPagePreviewInput, s: 
     const ring = `${rectCss(rect, s)};box-shadow:inset 0 0 0 ${r2(oneLookPersonRingWidth(device) * s)}px rgba(255, 255, 255, ${ONE_LOOK_PERSON_RING_OPACITY})`;
     return html`${back}<img class="ol-photo" alt="" src=${model.photo} style=${rectCss(rect, s)} /><span class="ol-photo-ring" style=${ring}></span>`;
   }
-  const ink = oneLookGlyphInk(palette, layout.drawsDisc, oneLookCentredGlyph(device));
+  // Icon color wins, as Name color does, except over a picture.
+  const ink = oneLookGlyphInk(palette, layout.drawsDisc, oneLookCentredGlyph(device), model.picture === "none" ? model.style.glyphColour : undefined);
   const g = layout.glyphSize;
   return html`${back}${glyphMark(input.icons, model.icon, g, { x: cx - g / 2, y: cy - g / 2 }, ink, s, model.style.glyphShadow, { oldPlace: layout.glyphAtOldPlace, extent: layout.glyphExtent })}`;
 }

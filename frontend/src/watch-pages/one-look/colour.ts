@@ -639,11 +639,22 @@ export function oneLookBarColour(palette: OneLookPalette, whiteBar: boolean): On
   return oneLookMix(W, palette.base, ONE_LOOK_BAR_TINT_SHARE);
 }
 
-/** The glyph's ink. With no disc behind it on a coloured tile, the bridge
+/** The icon's own color (`glyphColorHex`, Icon color) as it draws: a
+ * `#RRGGBB`, or a gradient's first color; undefined for none, the rainbow,
+ * or anything that does not parse (`OneLookColour.ownGlyph`). */
+export function oneLookOwnGlyph(stored: unknown): OneLookRGB | undefined {
+  if (typeof stored !== "string") return undefined;
+  const value = stored.startsWith("GRADIENT|") ? stored.split("|")[1] ?? "" : stored;
+  return oneLookParseHex(value);
+}
+
+/** The glyph's ink. The icon's own color (`own`) wins in every state, on a
+ * disc or bare. Else, with no disc behind it on a coloured tile, the bridge
  * look's bare glyph (warm white while lit, else a pale tint of the colour),
  * or the plain ink outside the bridge look; everywhere else the palette's
  * glyph. */
-export function oneLookGlyphInk(palette: OneLookPalette, drawsDisc: boolean, centred = true): OneLookInk {
+export function oneLookGlyphInk(palette: OneLookPalette, drawsDisc: boolean, centred = true, own?: OneLookRGB): OneLookInk {
+  if (own !== undefined) return ink(own);
   if (!drawsDisc && palette.surface === "coloured") {
     if (!centred) return palette.ink;
     return ink(palette.isLit ? ONE_LOOK_LIT_BARE_GLYPH : oneLookBareGlyph(palette.base));

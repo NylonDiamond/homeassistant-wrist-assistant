@@ -233,6 +233,7 @@ import {
   setWatchTileIconShadow,
   setWatchTileIconSize,
   setWatchTileLabelColor,
+  setWatchTileGlyphColor,
   setWatchTilePeekSkipAnimation,
   setWatchTileShowLabel,
   setWatchTileShowWhenTemplate,
@@ -907,7 +908,7 @@ const SECTION_KEYS: Readonly<Partial<Record<WatchTileSettingsSection, readonly s
     "httpTileValueColorHex",
   ],
   // The icon and the color are compared to the kind's defaults instead.
-  icon: ["iconSizeOverride", "iconShadow", "iconGlow", "dimWhenOff", "activeIconAnimationEnabled", "iconTapAnimation", "stateIcons", "stateColors"],
+  icon: ["glyphColorHex", "iconSizeOverride", "iconShadow", "iconGlow", "dimWhenOff", "activeIconAnimationEnabled", "iconTapAnimation", "stateIcons", "stateColors"],
   // The label is the Name card's, not this one's.
   text: ["showLabel", "labelFontSizeOverride", "labelFontWeight", "labelFontDesign", "labelShadow", "labelColorHex"],
   action: [
@@ -1029,14 +1030,15 @@ export const TILE_INSPECTOR_GROUPS: readonly TileInspectorGroup[] = ["top", "col
 /**
  * One section of the tile inspector. Most are a settings section as it is;
  * the Icon and color section is split into `color` (with its Solid or
- * Gradient switch), `icon` (Icon or Photo, and the symbol or the photo), `iconLook`
+ * Gradient switch), `iconColor` (the icon's own color, One Look only), `icon`
+ * (Icon or Photo, and the symbol or the photo), `iconLook`
  * (the state icons, the icon's size and shadow), `glow`, `whenOff` (Dim when
  * off, Animate while on) and `tapAnimation`, and the Tap section into `tap`
  * (the single tap) and `action` (the rest). Two are no settings section:
  * `arrange`, the tile's layout (`arrange-card.ts`), and `entity`, what the
  * tile controls.
  */
-export type TileInspectorPart = Exclude<WatchTileSettingsSection, "icon"> | "color" | "icon" | "iconLook" | "glow" | "whenOff" | "tapAnimation" | "tap" | "arrange" | "entity";
+export type TileInspectorPart = Exclude<WatchTileSettingsSection, "icon"> | "color" | "iconColor" | "icon" | "iconLook" | "glow" | "whenOff" | "tapAnimation" | "tap" | "arrange" | "entity";
 
 /**
  * Where each part goes, as one table, in reading order. The top card is what
@@ -1055,6 +1057,7 @@ export const TILE_INSPECTOR_PARTS: readonly (readonly [TileInspectorPart, TileIn
   ["tap", "top"],
   ["icon", "top"],
   ["color", "top"],
+  ["iconColor", "top"],
   ["arrange", "top"],
   ["removed", "color"],
   ["header", "color"],
@@ -1094,7 +1097,8 @@ export const TILE_INSPECTOR_GROUP_WORDS: Readonly<Record<Exclude<TileInspectorGr
 
 /** The heading of each part that is not titled by its kind. */
 const PART_TITLES: Readonly<Partial<Record<TileInspectorPart, string>>> = {
-  color: "Color",
+  color: "Tile color",
+  iconColor: "Icon color",
   icon: "Icon",
   iconLook: "Icon",
   glow: "Glow",
@@ -1119,6 +1123,8 @@ export function tileInspectorParts(host: TileSettingsHost): { group: TileInspect
       case "icon":
       case "iconLook":
         return sections.includes("icon");
+      case "iconColor":
+        return sections.includes("icon") && iconColorOffered(host);
       case "tapAnimation":
         // The app moves only the icon on a tap: a tile that draws none has
         // nothing to animate (the Icon look line says so).
@@ -1147,11 +1153,11 @@ export function tileInspectorParts(host: TileSettingsHost): { group: TileInspect
  * rest (what a kind's own task shows, the entity, the tap's action, Show
  * tile, the size and the arrangement) are one tile's. */
 const PICKED_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>([
-  "color", "icon", "iconLook", "glow", "whenOff", "background", "border", "text", "state", "tapAnimation",
+  "color", "iconColor", "icon", "iconLook", "glow", "whenOff", "background", "border", "text", "state", "tapAnimation",
 ]);
 
 /** The parts the Icon and color section is split into. */
-const ICON_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["color", "icon", "iconLook", "glow", "whenOff", "tapAnimation"]);
+const ICON_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["color", "iconColor", "icon", "iconLook", "glow", "whenOff", "tapAnimation"]);
 
 /** The grey line a group carries for its parts left out while several tiles
  * are picked. */
@@ -1208,6 +1214,7 @@ function partResetEdit(host: TileSettingsHost, part: TileInspectorPart): ((d: Wa
  * and color themselves, and what its rows read of them. */
 const PART_KEYS: Readonly<Partial<Record<TileInspectorPart, readonly string[]>>> = {
   icon: ["iconPhotoId", "iconPhotoLook"],
+  iconColor: ["glyphColorHex"],
   iconLook: ["iconSizeOverride", "iconShadow", "stateIcons", "stateColors"],
   glow: ["iconGlow"],
   whenOff: ["dimWhenOff", "activeIconAnimationEnabled"],
@@ -1218,6 +1225,7 @@ const PART_KEYS: Readonly<Partial<Record<TileInspectorPart, readonly string[]>>>
 
 const PART_READS: Readonly<Partial<Record<TileInspectorPart, (tile: WatchPageTile) => unknown>>> = {
   icon: (t) => [watchTileIconPhotoId(t), watchTileIconPhotoLook(t)],
+  iconColor: (t) => watchTileIconSettings(t).glyphColor,
   iconLook: (t) => {
     const s = watchTileIconSettings(t);
     const map = (v: unknown) => (typeof v === "object" && v !== null && Object.keys(v).length > 0 ? v : undefined);
@@ -1267,6 +1275,7 @@ export function watchTileInspectorPartChanged(host: TileSettingsHost, part: Tile
       const ownIcon = icon !== undefined && (defaultIcon === undefined || icon !== defaultIcon);
       return ownIcon || readsOtherThanDefault(tile, PART_KEYS.icon!, PART_READS.icon!);
     }
+    case "iconColor":
     case "iconLook":
     case "glow":
     case "whenOff":
@@ -1312,6 +1321,7 @@ export function watchTileInspectorPartReset(host: TileSettingsHost, part: TileIn
       const rest = keysAtDefault(host, PART_KEYS.icon!);
       return (d) => rest(icon(d));
     }
+    case "iconColor":
     case "iconLook":
     case "glow":
     case "whenOff":
@@ -1355,6 +1365,8 @@ function partBody(host: TileSettingsHost, part: TileInspectorPart, extras: TileS
   switch (part) {
     case "color":
       return renderTileColor(host, kindDefaults(host).color, true);
+    case "iconColor":
+      return renderGlyphColor(host);
     case "icon":
       // The icon or the photo, never both, and the switch between them right
       // beside it (a rule's style holds no photo).
@@ -1563,7 +1575,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
     ${!anyTop ? nothing : html`<section class="ts-top" aria-label="Main settings">
       ${extras.head ?? nothing}
       ${top.includes("entity") || top.includes("tap") ? html`<div class="ts-top-row ts-top-two">${topPart("entity")}${topPart("tap")}</div>` : nothing}
-      ${top.includes("icon") || top.includes("color") ? html`<div class="ts-top-row ts-top-look ${photo ? "has-photo" : ""}">${topPart("icon")}${topPart("color")}</div>` : nothing}
+      ${top.includes("icon") || top.includes("color") ? html`<div class="ts-top-row ts-top-look ${photo ? "has-photo" : ""}">${topPart("icon")}${topPart("color")}${topPart("iconColor")}</div>` : nothing}
       ${topPart("arrange")}
       ${leftNote("top")}
     </section>`}
@@ -1585,7 +1597,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
  * arrangement. The name, whether it shows, the size, the tap and Show tile
  * stay. */
 const RESET_LOOK_KEYS: readonly string[] = [
-  "iconPhotoId", "iconPhotoLook", "iconSizeOverride", "iconShadow", "iconGlow", "dimWhenOff", "activeIconAnimationEnabled", "iconTapAnimation", "stateIcons", "stateColors",
+  "iconPhotoId", "iconPhotoLook", "glyphColorHex", "iconSizeOverride", "iconShadow", "iconGlow", "dimWhenOff", "activeIconAnimationEnabled", "iconTapAnimation", "stateIcons", "stateColors",
   "labelFontSizeOverride", "labelFontWeight", "labelFontDesign", "labelShadow", "labelColorHex", "arrange",
 ];
 
@@ -2249,7 +2261,8 @@ function renderIconGlyph(host: TileSettingsHost, compact = false): TemplateResul
       // so the box carries no x of its own.
       {
         clearable: false,
-        tint: watchColorEnds(s.color ?? defaults.color)?.from,
+        // The icon as it draws: in its own color, else the tile's.
+        tint: oneLook(host) && s.glyphColor !== undefined ? watchColorEnds(s.glyphColor)?.from : watchColorEnds(s.color ?? defaults.color)?.from,
         // In the top card the field is one small box, its list a dropdown, and
         // the chips the list's first row.
         ...(compact ? { label: "", menuLead: chips } : {}),
@@ -2575,6 +2588,47 @@ function renderTileColor(host: TileSettingsHost, defaultColor: string | undefine
 
 /** What Default means on a template tile's colour. */
 export const TEMPLATE_DEFAULT_COLOR_TITLE = "No color: the graphite of an Off tile";
+
+/** What Default means on Icon color. */
+export const ICON_COLOR_DEFAULT_TITLE = "Automatic: white, or a soft tint of the tile color";
+
+/** Under Icon color: what it does, and what an app before it draws. */
+export const ICON_COLOR_NOTE = "Colors the icon only. Tile color stays the background. Default keeps the icon white or tinted to match. Older app versions draw Default.";
+
+/**
+ * Whether Icon color is offered: One Look draws the glyph in it, a tile of
+ * its own (a rule's style has no such key), with an icon to color (not No
+ * icon, and not a photo in the icon's place).
+ */
+export function iconColorOffered(host: TileSettingsHost): boolean {
+  return oneLook(host) && host.domainStyle !== true
+    && !watchTileDrawsNoIcon(host.tile)
+    && watchTileIconPhotoId(host.tile) === undefined && !iconPhotoShown(host);
+}
+
+/** Icon color: the icon's own color, apart from the tile's. Default (no key)
+ * keeps the look's own ink. Solid colors only, from the theme's swatches or
+ * typed. */
+function renderGlyphColor(host: TileSettingsHost): TemplateResult {
+  const s = watchTileIconSettings(host.tile);
+  const differ = pickedMixed(host, (t) => watchTileIconSettings(t).glyphColor);
+  const edit = (v: string | null) => (d: WatchPagesDocument) => setWatchTileGlyphColor(d, host.pageId, host.tileId, v);
+  const set = (v: string | undefined, typing = false) => {
+    if (v === undefined) return commit(host, "glyphColor", edit(null));
+    commit(host, "glyphColor", edit(v), { typing, ...reasonOf(watchColorRefusal(v, hostDevice(host))) });
+  };
+  return html`${colorPickerView({
+    color: differ ? undefined : s.glyphColor,
+    swatches: watchThemeSwatches(watchAddThemeOf(host.page), false),
+    swatchesLabel: "Icon colors",
+    pickSwatch: (v) => set(v),
+    mixed: differ,
+    trial: colorTrial(host, "Icon color", { swatch: (v) => edit(v), default: edit(null) }),
+    default: { title: ICON_COLOR_DEFAULT_TITLE, on: everyPicked(host, () => watchTileIconSettings(host.tile).glyphColor === undefined), pick: () => set(undefined) },
+    custom: { shown: typed(host, "glyphColor") ?? (differ ? undefined : watchCustomBoxColor(s.glyphColor)), pick: (v) => set(v, true) },
+    wrap: (body) => typingField(host, "glyphColor", body),
+  })}<div class="hint ts-under">${ICON_COLOR_NOTE}</div>`;
+}
 
 function renderIconSize(host: TileSettingsHost): TemplateResult {
   const s = watchTileIconSettings(host.tile);
@@ -4057,7 +4111,7 @@ export const tileSettingsStyles = css`
   .ts-top-look { display: flex; flex-wrap: wrap; align-items: flex-start; }
   .ts-top-look > .ts-top-part[data-part="icon"] { flex: none; max-width: 100%; }
   .ts-top-look.has-photo > .ts-top-part[data-part="icon"] { flex: 1 1 100%; }
-  .ts-top-look > .ts-top-part[data-part="color"] { flex: 1 1 360px; }
+  .ts-top-look > .ts-top-part[data-part="color"], .ts-top-look > .ts-top-part[data-part="iconColor"] { flex: 1 1 360px; }
   .ts-top .ts-top-part {
     display: grid; grid-template-columns: var(--ts-top-lab) minmax(0, 1fr); align-items: start; gap: 10px;
     min-width: 0; padding: 0; border: 0; scroll-margin-top: 12px;

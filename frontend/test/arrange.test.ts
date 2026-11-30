@@ -422,7 +422,7 @@ describe("the Arrangement card", () => {
     // No settings section of its own: an inspector part of the top card.
     expect(tileInspectorSections(tileHost(KITCHEN).host).slice(0, 2)).toEqual(["size", "icon"]);
     expect(tileArrangeShown(tileHost(KITCHEN).host)).toBe(true);
-    expect(tileInspectorParts(tileHost(KITCHEN).host).find((g) => g.group === "top")?.parts).toEqual(["entity", "tap", "icon", "color", "arrange"]);
+    expect(tileInspectorParts(tileHost(KITCHEN).host).find((g) => g.group === "top")?.parts).toEqual(["entity", "tap", "icon", "color", "iconColor", "arrange"]);
     expect(tileInspectorParts(tileHost(KITCHEN).host).find((g) => g.group === "text")?.parts).toEqual(["text", "state"]);
     expect(tileArrangeShown(tileHost(KITCHEN, { oneLook: false }).host)).toBe(false);
     expect(tileInspectorParts(tileHost(KITCHEN, { oneLook: false }).host).find((g) => g.group === "top")?.parts).toEqual(["entity", "tap", "icon", "color"]);

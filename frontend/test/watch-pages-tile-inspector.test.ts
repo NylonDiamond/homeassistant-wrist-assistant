@@ -14,7 +14,10 @@ import { WatchPagesDraft } from "../src/watch-pages/draft.js";
 import { NO_ICONS, type TileSettingsHost } from "../src/watch-pages/editor-host.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import { PATTERN_GROUND } from "../src/watch-pages/picture-choice.js";
+import { setWatchTileGlyphColor } from "../src/watch-pages/tile-settings-model.js";
 import {
+  ICON_COLOR_DEFAULT_TITLE,
+  ICON_COLOR_NOTE,
   LABEL_HIDDEN_NOTE,
   NO_ICON_GLOW_NOTE,
   NO_ICON_NOTE,
@@ -254,9 +257,9 @@ describe("a section that differs from its defaults", () => {
   it("marks a part of the top card with a dot that puts it back, and only a changed one", () => {
     const { host } = tileHost(tile("light.desk", { color: "#FF0000" }));
     const text = flat(renderTileInspector(host));
-    expect(part(text, "color")).toContain(`class="ts-dot ts-dot-btn" title=Put color back to its default`);
+    expect(part(text, "color")).toContain(`class="ts-dot ts-dot-btn" title=Put tile color back to its default`);
     expect(part(text, "icon")).not.toContain("ts-dot");
-    fire(renderTileInspector(host), "title=Put color back to its default");
+    fire(renderTileInspector(host), "title=Put tile color back to its default");
     expect(host.tile.color).not.toBe("#FF0000");
   });
 });
@@ -433,21 +436,54 @@ describe("the pictures of a choice that is not about color", () => {
 // ── the top card ─────────────────────────────────────────────────────────
 
 describe("the top card", () => {
-  it("draws its parts in order, Controls, Tap, Icon, Color and Inside the tile, and none of them in the cards", () => {
+  it("draws its parts in order, Controls, Tap, Icon, Tile color, Icon color and Inside the tile, and none of them in the cards", () => {
     const text = flat(renderTileInspector(tileHost(tile("light.desk")).host));
     const top = partIds(topCard(text));
-    expect(top).toEqual(["entity", "tap", "icon", "color", "arrange"]);
+    expect(top).toEqual(["entity", "tap", "icon", "color", "iconColor", "arrange"]);
     const rest = partIds(cards(text));
     for (const id of top) expect(rest, id).not.toContain(id);
-    for (const [id, title] of [["entity", "Controls"], ["tap", "Tap"], ["icon", "Icon"], ["color", "Color"], ["arrange", "Inside the tile"]] as const) {
+    for (const [id, title] of [["entity", "Controls"], ["tap", "Tap"], ["icon", "Icon"], ["color", "Tile color"], ["iconColor", "Icon color"], ["arrange", "Inside the tile"]] as const) {
       expect(part(text, id)).toMatch(new RegExp(`<section class="ts-sec ts-top-part" data-part=${id} aria-label=${title}>\\s*<div class="ts-top-lab">`));
     }
   });
 
-  it("stands Controls beside Tap and Icon beside Color, and Inside the tile on its own", () => {
+  it("stands Controls beside Tap, Icon beside Tile color and Icon color, and Inside the tile on its own", () => {
     const text = topCard(flat(renderTileInspector(tileHost(tile("light.desk")).host)));
     const rows = text.split(`<div class="ts-top-row `).slice(1).map((r) => partIds(r.slice(0, r.indexOf(`<section class="ts-sec ts-top-part" data-part=arrange `) >= 0 ? r.indexOf(`<section class="ts-sec ts-top-part" data-part=arrange `) : undefined)));
-    expect(rows).toEqual([["entity", "tap"], ["icon", "color"]]);
+    expect(rows).toEqual([["entity", "tap"], ["icon", "color", "iconColor"]]);
+  });
+
+  it("offers Icon color beside Tile color, for a tile with an icon, on One Look only", () => {
+    const text = flat(renderTileInspector(tileHost(tile("light.desk")).host));
+    expect(part(text, "iconColor")).toContain(ICON_COLOR_NOTE);
+    expect(part(text, "iconColor")).toContain(`title=${ICON_COLOR_DEFAULT_TITLE}`);
+    // No icon, a photo in the icon's place, or the old look: nothing to color.
+    const off = (t: WatchPageTile, oneLook = true) => {
+      const { host } = tileHost(t);
+      (host as { oneLook: boolean }).oneLook = oneLook;
+      return tileInspectorParts(host).find((g) => g.group === "top")?.parts.includes("iconColor");
+    };
+    expect(off(tile("light.desk"))).toBe(true);
+    expect(off(tile("light.desk", { icon: "" }))).toBe(false);
+    expect(off(tile("light.desk", { iconPhotoId: "AAAAAAAA-0000-4000-8000-000000000001" }))).toBe(false);
+    expect(off(tile("light.desk"), false)).toBe(false);
+  });
+
+  it("writes Icon color as glyphColorHex, marks it changed, and its Reset puts it back to Default", () => {
+    const { host, draft } = tileHost(tile("light.desk", { color: "#2A9D8F" }));
+    expect(watchTileInspectorPartChanged(host, "iconColor")).toBe(false);
+    draft.apply(setWatchTileGlyphColor(draft.document, PAGE_ID, TILE_ID, "#ff1800"));
+    expect(host.tile.glyphColorHex).toBe("#FF1800");
+    expect(host.tile.color).toBe("#2A9D8F");
+    expect(watchTileInspectorPartChanged(host, "iconColor")).toBe(true);
+    // Solid only: a gradient or the rainbow changes nothing.
+    expect(setWatchTileGlyphColor(draft.document, PAGE_ID, TILE_ID, "GRADIENT|#00FF00|#000000")).toBe(draft.document);
+    expect(setWatchTileGlyphColor(draft.document, PAGE_ID, TILE_ID, "#RAINBOW")).toBe(draft.document);
+    // The dot beside Icon color puts back Default: no key.
+    expect(part(flat(renderTileInspector(host)), "iconColor")).toContain("title=Put icon color back to its default");
+    draft.apply(watchTileInspectorPartReset(host, "iconColor")!(draft.document));
+    expect("glyphColorHex" in host.tile).toBe(false);
+    expect(host.tile.color).toBe("#2A9D8F");
   });
 
   it("puts the head first, as the page editor hands it in", () => {
@@ -495,7 +531,7 @@ describe("the top card", () => {
 
 describe("the cards under the top card", () => {
   const GROUP_OF: Readonly<Record<string, TileInspectorGroup>> = {
-    entity: "top", tap: "top", icon: "top", color: "top", arrange: "top",
+    entity: "top", tap: "top", icon: "top", color: "top", iconColor: "top", arrange: "top",
     removed: "color", header: "color", iconLook: "color", whenOff: "color", glow: "color",
     background: "surface", border: "surface",
     text: "text", state: "text",

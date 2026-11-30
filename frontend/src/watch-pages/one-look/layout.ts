@@ -44,7 +44,7 @@ import {
   type StateLine,
   type TextMeasurer,
 } from "./text.js";
-import { type OneLookGlyphGlow, ONE_LOOK_NATIVE_GLOW } from "./colour.js";
+import { type OneLookGlyphGlow, type OneLookRGB, ONE_LOOK_NATIVE_GLOW } from "./colour.js";
 
 export interface OneLookSize { readonly width: number; readonly height: number }
 export interface OneLookPoint { readonly x: number; readonly y: number }
@@ -110,6 +110,9 @@ export interface OneLookTileStyle {
   readonly nameWeight?: OneLookTextWeight;
   readonly nameDesign: OneLookTextDesign;
   readonly nameColour?: string;
+  /** Icon color (`glyphColorHex`): the glyph's own color in every state;
+   * undefined keeps the look's ink. */
+  readonly glyphColour?: OneLookRGB;
   readonly nameShadow: boolean;
   readonly stateShadow: boolean;
   readonly glyphShadow: boolean;
