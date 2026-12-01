@@ -302,7 +302,7 @@ describe("the Home map tile's settings", () => {
     expect(at).toBeLessThan(does.indexOf(`<section class="ts-sec"`));
     expect(does).toContain(`<div class="ts-sec-h ts-kind-h"><h4>Home map</h4><span class="ts-kind-tag">${TILE_KIND_TAG}</span>`);
     const card = does.slice(0, does.indexOf(`</section>\n  </section>`));
-    expect(card).toContain(`<section class="ts-sec" data-part=target aria-label=Map>`);
+    expect(card).toContain(`<section class="ts-sec" data-part=target data-layout=stack aria-label=Map>`);
     expect(card).not.toContain("<h4>Map</h4>");
     expect(card).not.toContain("<h5>");
     for (const row of ["<span>Floor</span>", "<span>Room</span>", "Devices", "Room names"]) expect(card, row).toContain(row);

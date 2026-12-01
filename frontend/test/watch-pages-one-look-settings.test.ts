@@ -89,7 +89,8 @@ const drawn = (t: WatchPageTile, oneLook?: boolean): string => text(renderTileSe
 
 /** The text from a greyed block to the reason after it. */
 const greyedBefore = (all: string, reason: string): string => {
-  const at = all.indexOf(reason);
+  // The reason's line under the row (the greyed box carries it as its tooltip too).
+  const at = all.indexOf(reason.startsWith("<") ? reason : `ts-under">${reason}`);
   return all.slice(all.lastIndexOf("ts-plain ts-off", at), at);
 };
 

@@ -188,8 +188,8 @@ describe("the tile's own kind's card", () => {
     expect(card).toMatch(/^<section class="ts-kind" data-kind=camera aria-label=Camera>\s*<div class="ts-sec-h ts-kind-h"><h4>Camera<\/h4><span class="ts-kind-tag">This tile<\/span>/);
     // The Camera task stands under the card's own heading; the iPhone key
     // keeps a smaller one, with its iPhone tag.
-    expect(card).toMatch(/<section class="ts-sec" data-part=special aria-label=Camera>\s*<div class="sec-b ts-sec-b">/);
-    expect(card).toMatch(/<section class="ts-sec" data-part=phone aria-label=[^>]+>\s*<div class="ts-sec-h ts-sec-sub"><h5>[^<]+<\/h5><span class="ts-dev-tag"/);
+    expect(card).toMatch(/<section class="ts-sec" data-part=special data-layout=stack aria-label=Camera>\s*<div class="sec-b ts-sec-b">/);
+    expect(card).toMatch(/<section class="ts-sec" data-part=phone data-layout=stack aria-label=[^>]+>\s*<div class="ts-sec-h ts-sec-sub"><h5>[^<]+<\/h5><span class="ts-dev-tag"/);
     // What it controls stands in the top card; the tap and the rest of What
     // it does come after the kind's card.
     expect(does).not.toContain("data-part=entity");
@@ -746,11 +746,20 @@ describe("compact cards", () => {
     expect(bg).toContain("<span>Effect</span>");
   });
 
-  it("ends every card with one hint line", () => {
+  it("has one hint line for every card, under the jump bar", () => {
     const text = insp();
-    const cards = text.match(/<section class="ts-grp"/g)!.length;
-    expect(text.match(/<p class="ts-hintline" aria-hidden="true">/g)!.length).toBe(cards);
-    expect(text).toContain(HINT_LINE_IDLE);
+    expect(text.match(/<p class="ts-hintline" aria-hidden="true">/g)!.length).toBe(1);
+    const bar = text.slice(text.indexOf(`<div class="ts-jump-w">`), text.indexOf(`<div class="ts-groups">`));
+    expect(bar).toContain(`<nav class="ts-jump"`);
+    expect(bar).toContain(`<p class="ts-hintline" aria-hidden="true">${HINT_LINE_IDLE}</p>`);
+  });
+
+  it("stands a short part's title beside its rows", () => {
+    const text = insp();
+    for (const p of ["iconColor", "iconLook", "glow", "color", "text", "state", "tap", "action"]) {
+      expect(part(text, p), p).toMatch(new RegExp(`<section class="ts-sec" data-part=${p} data-layout=side `));
+    }
+    expect(part(text, "icon")).toContain("data-layout=stack");
   });
 
   it("draws Weight and Design as an Aa in each", () => {

@@ -485,7 +485,7 @@ describe("the tile's cards", () => {
     const body = text.slice(text.indexOf(`<div class="ts-groups"`));
     for (const title of ["Size and shadow", "When it is off", "Glow", "Background", "Border", "Name", "State", "Tap", "Hold and slide", "Visible when"]) {
       const c = card(body, title);
-      expect(c, title).toMatch(new RegExp(`^<section class="ts-sec" data-part=\\w+ aria-label=${title}>\\s*<div class="ts-sec-h"><h4>${title}</h4>`));
+      expect(c, title).toMatch(new RegExp(`^<section class="ts-sec" data-part=\\w+ data-layout=(side|stack) aria-label=${title}>\\s*<div class="ts-sec-h"><h4>${title}</h4>`));
       expect(c, title).not.toContain(`class="swatch"`);
       expect(c, title).not.toContain(`class="chev"`);
       expect(c, title).not.toContain("--c:");

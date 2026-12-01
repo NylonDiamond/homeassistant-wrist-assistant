@@ -814,7 +814,7 @@ function oneLook(host: TileSettingsHost): boolean {
  * is, with the reason under it. The disabled fieldset of hold and slide,
  * laid out as if it were not there. */
 function greyed(reason: string, body: TemplateResult | typeof nothing): TemplateResult {
-  return html`<fieldset class="ts-plain ts-off" disabled>${body}</fieldset><div class="hint keep ts-under">${reason}</div>`;
+  return html`<fieldset class="ts-plain ts-off" disabled title=${reason}>${body}</fieldset><div class="hint keep ts-under">${reason}</div>`;
 }
 
 /** Whether the section is one line rather than a card: the webhook inbox's,
@@ -1512,7 +1512,9 @@ function renderPart(host: TileSettingsHost, part: TileInspectorPart, changed: bo
   const head = heading === "none" ? nothing
     : heading === "sub" ? html`<div class="ts-sec-h ts-sec-sub"><h5>${title}</h5>${tag}${partMarks(host, part, changed, title)}</div>`
     : html`<div class="ts-sec-h"><h4>${title}</h4>${tag}${partMarks(host, part, changed, title)}</div>`;
-  return html`<section class="ts-sec" data-part=${part} aria-label=${title}>
+  // A short part's title stands beside its rows, not over them.
+  const side = heading === "main" && SIDE_TITLE_PARTS.has(part);
+  return html`<section class="ts-sec" data-part=${part} data-layout=${side ? "side" : "stack"} aria-label=${title}>
     ${head}
     <div class="sec-b ts-sec-b"><fieldset class="ts-body" id=${`ts-body-${part}`} ?disabled=${host.busy} aria-label=${title}>
       ${part === "phoneExtras" ? html`<p class="hint">${WATCH_PHONE_EXTRAS_HINT}</p>` : nothing}
@@ -1520,6 +1522,13 @@ function renderPart(host: TileSettingsHost, part: TileInspectorPart, changed: bo
     </fieldset></div>
   </section>`;
 }
+
+/** The parts whose title stands in a column beside their rows, its dot
+ * beside it and Reset at the row's end, so a part of one or two rows takes
+ * no heading line of its own (Jesse's compact editor, pass 2, 2026-11-30). */
+export const SIDE_TITLE_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>([
+  "iconColor", "iconLook", "glow", "color", "whenOff", "background", "border", "text", "state", "tap", "action", "visibility",
+]);
 
 /** The parts whose one row names them already, so they need no heading. */
 const HEADLESS_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["tapAnimation", "icon", "bar", "stateIcons"]);
@@ -1604,7 +1613,6 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
       ${kind.length === 0 ? nothing : renderKindCard(host, kind.map((i) => parts[i]!), kind.map((i) => changed[i]!), extras)}
       ${rest.map((i) => renderPart(host, parts[i]!, changed[i]!, extras, HEADLESS_PARTS.has(parts[i]!) ? "none" : "main"))}
       ${leftNote(id)}
-      <p class="ts-hintline" aria-hidden="true">${HINT_LINE_IDLE}</p>
     </section>`;
   };
   const top = groups.find((g) => g.group === "top")?.parts ?? [];
@@ -1618,7 +1626,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
       ${topPart("arrange")}
       ${leftNote("top")}
     </section>`}
-    ${cards.length < 2 ? nothing : renderJumpBar(cards, (id) => (groups.find((g) => g.group === id)?.parts ?? []).some(changedOf))}
+    ${renderJumpBar(cards.length < 2 ? [] : cards, (id) => (groups.find((g) => g.group === id)?.parts ?? []).some(changedOf))}
     <div class="ts-groups">${cards.map(card)}</div>
   </div>`;
 }
@@ -1627,8 +1635,10 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
 export const HINT_LINE_IDLE = "Point at a row to read what it does.";
 
 /** A hint that stays under its row: a warning, an error, a status line, one
- * that is kept on purpose, or one holding a control of its own. */
+ * that is kept on purpose, or one holding a control of its own. A greyed
+ * switch's reason goes to the hint line, as its tooltip says it too. */
 function keptHint(el: Element): boolean {
+  if (el.matches(".ts-off:has(> .field.check) + .hint")) return false;
   return el.matches(".warn, .err, .keep, [role=status]") || el.querySelector("button, a, input, select") !== null;
 }
 
@@ -1660,12 +1670,17 @@ export function rowHintOf(target: Element): { title: string; text: string } {
   return all.length === 1 ? { title: "", text: all[0]!.textContent!.trim() } : { title: "", text: "" };
 }
 
-/** Pointing at a row (or moving the focus to it) puts its help in the
- * card's hint line, which shows while Help is on; the hints under the rows
- * stay hidden then, so the card keeps one line of help, not one per row. */
+/** The one hint line, under the jump bar. */
+function hintLineOf(e: Event): HTMLElement | null | undefined {
+  return (e.currentTarget as HTMLElement | null)?.closest(".ts-insp")?.querySelector<HTMLElement>(":scope > .ts-jump-w > .ts-hintline");
+}
+
+/** Pointing at a row (or moving the focus to it) puts its help in the hint
+ * line under the jump bar, which stays in view and shows while Help is on;
+ * the hints under the rows stay hidden then, so the cards hold no help line
+ * of their own and never move. */
 function showRowHint(e: Event): void {
-  const card = e.currentTarget as HTMLElement | null;
-  const line = card?.querySelector<HTMLElement>(":scope > .ts-hintline");
+  const line = hintLineOf(e);
   const target = e.target instanceof Element ? e.target : null;
   if (line === null || line === undefined || target === null) return;
   const { title, text } = rowHintOf(target);
@@ -1677,7 +1692,7 @@ function showRowHint(e: Event): void {
 }
 
 function clearRowHint(e: Event): void {
-  const line = (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>(":scope > .ts-hintline");
+  const line = hintLineOf(e);
   if (line === null || line === undefined) return;
   line.textContent = HINT_LINE_IDLE;
   line.removeAttribute("title");
@@ -1699,8 +1714,9 @@ function renderJumpBar(ids: readonly Exclude<TileInspectorGroup, "top">[], chang
     void card.offsetWidth;
     card.classList.add("ts-lit");
   };
-  return html`<nav class="ts-jump" aria-label="Jump to a card">${ids.map((id) => html`<button type="button" class="ts-jump-b" data-group=${id}
-      @click=${(e: Event) => go(e, id)}><i aria-hidden="true"></i>${TILE_INSPECTOR_GROUP_WORDS[id].title}${changed(id) ? html`<b class="ts-jump-dot" title="Changed"></b>` : nothing}</button>`)}</nav>`;
+  return html`<div class="ts-jump-w">${ids.length === 0 ? nothing : html`<nav class="ts-jump" aria-label="Jump to a card">${ids.map((id) => html`<button type="button" class="ts-jump-b" data-group=${id}
+      @click=${(e: Event) => go(e, id)}><i aria-hidden="true"></i>${TILE_INSPECTOR_GROUP_WORDS[id].title}${changed(id) ? html`<b class="ts-jump-dot" title="Changed"></b>` : nothing}</button>`)}</nav>`}
+    <p class="ts-hintline" aria-hidden="true">${HINT_LINE_IDLE}</p></div>`;
 }
 
 // ── the inspector's head ─────────────────────────────────────────────────
@@ -4520,9 +4536,11 @@ export const tileSettingsStyles = css`
   @media (prefers-reduced-motion: reduce) { .ts-grp.ts-lit { animation: none; } }
   /* The jump bar: one link per card, held at the top of the inspector while
      it scrolls, on the inspector's own ground so the cards pass under it. */
+  .ts-jump-w { position: sticky; top: 0; z-index: 6; min-width: 0; margin: 0 0 -2px; background: var(--wa-bg); border-bottom: 1px solid var(--wa-line); }
+  .ts-jump-w:not(:has(> .ts-jump)) { border-bottom: 0; }
   .ts-jump {
-    position: sticky; top: 0; z-index: 6; display: flex; gap: 2px; min-width: 0; margin: 0 0 -2px; padding: 4px 0;
-    overflow-x: auto; scrollbar-width: none; background: var(--wa-bg); border-bottom: 1px solid var(--wa-line);
+    display: flex; gap: 2px; min-width: 0; padding: 4px 0;
+    overflow-x: auto; scrollbar-width: none;
   }
   .ts-jump::-webkit-scrollbar { display: none; }
   button.ts-jump-b {
@@ -4691,7 +4709,8 @@ export const tileSettingsStyles = css`
   .ts-groups .ts-sec:not([data-part="icon"]) :is(fieldset.ts-body, fieldset.ts-body > .ts-group) > * { flex: 1 1 100%; min-width: 0; }
   .ts-groups .ts-sec:not([data-part="icon"]) :is(fieldset.ts-body, fieldset.ts-body > .ts-group) > :is(
     .field.check, .ts-pchip-f, .ts-typing:has(> .ts-with-link), .ts-typing:has(> .field.slider),
-    .ts-mixed-f:has(.field.slider), .pc-seg-field, .field.seg-field, .pc-field:not(.pc-size-swatch):not(.pc-size-map)
+    .ts-mixed-f:has(.field.slider), .pc-seg-field, .field.seg-field, .pc-field:not(.pc-size-swatch):not(.pc-size-map),
+    .field.pc-menu-field, .ts-off:has(> .field.check)
   ) { flex: 0 1 auto; max-width: 100%; }
   /* A short choice keeps its title in front and its buttons only as wide
      as their words. */
@@ -4704,24 +4723,24 @@ export const tileSettingsStyles = css`
   .ts-groups :is(fieldset.ts-body, .ts-group) > .pc-field:not(.pc-size-swatch):not(.pc-size-map) .pc-opt { flex: none; padding: 0 9px; }
 
   /* A switch is a pill that says its own name, lit while on. */
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.check {
+  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check {
     display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 6px;
     height: 24px; min-height: 24px; padding: 0 10px 0 8px; border: 1px solid var(--wa-line-strong); border-radius: 999px;
     background: var(--wa-field); cursor: pointer; user-select: none;
   }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.check > span { font-size: 12px; color: var(--wa-muted); white-space: nowrap; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.check > input[type=checkbox] {
+  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check > span { font-size: 12px; color: var(--wa-muted); white-space: nowrap; }
+  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check > input[type=checkbox] {
     width: 8px; height: 8px; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--wa-muted);
   }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.check > input[type=checkbox]::after { display: none; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.check > input[type=checkbox]:checked { background: var(--wa-ink); box-shadow: none; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.check > input[type=checkbox]:indeterminate { background: linear-gradient(90deg, var(--wa-ink) 50%, transparent 50%); }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.check:has(> input:checked) { background: var(--wa-seg-on); border-color: color-mix(in srgb, var(--wa-ink) 30%, var(--wa-line-strong)); box-shadow: var(--wa-seg-shadow, none); }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.check:has(> input:checked) > span { color: var(--wa-ink); }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.check:hover { border-color: color-mix(in srgb, var(--wa-ink) 40%, var(--wa-line-strong)); }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.check:has(> input:focus-visible) { box-shadow: var(--wa-ring); }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.check > input[type=checkbox]:focus-visible { box-shadow: inset 0 0 0 1.5px var(--wa-muted); }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.check:has(> input:disabled) { opacity: .55; cursor: default; }
+  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check > input[type=checkbox]::after { display: none; }
+  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check > input[type=checkbox]:checked { background: var(--wa-ink); box-shadow: none; }
+  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check > input[type=checkbox]:indeterminate { background: linear-gradient(90deg, var(--wa-ink) 50%, transparent 50%); }
+  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check:has(> input:checked) { background: var(--wa-seg-on); border-color: color-mix(in srgb, var(--wa-ink) 30%, var(--wa-line-strong)); box-shadow: var(--wa-seg-shadow, none); }
+  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check:has(> input:checked) > span { color: var(--wa-ink); }
+  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check:hover { border-color: color-mix(in srgb, var(--wa-ink) 40%, var(--wa-line-strong)); }
+  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check:has(> input:focus-visible) { box-shadow: var(--wa-ring); }
+  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check > input[type=checkbox]:focus-visible { box-shadow: inset 0 0 0 1.5px var(--wa-muted); }
+  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check:has(> input:disabled) { opacity: .55; cursor: default; }
 
   /* A size box: its title, a small box with Auto, and Auto's link. */
   .ts-groups :is(fieldset.ts-body, .ts-group) > .ts-typing > .ts-with-link { gap: 6px; }
@@ -4790,20 +4809,58 @@ export const tileSettingsStyles = css`
   .ts-groups .ts-pop .pc-size-swatch .pc-group { display: grid; grid-template-columns: repeat(6, 44px); gap: 6px; }
   .ts-groups .ts-pop .pc-size-swatch .pc-pic { width: 44px; height: 32px; border-radius: 7px; }
 
-  /* Help in one line per card: while Help is on, the row under the pointer
-     says its help in the card's foot; the hints under the rows stay hidden
-     but for warnings and those with a control of their own. */
+  /* Help in one line for every card, under the jump bar, which stays in
+     view: while Help is on, the row under the pointer says its help there.
+     The hints under the rows stay hidden but for warnings and those with a
+     control of their own; a greyed switch's reason is its tooltip. */
   .ts-hintline { display: none; }
-  .insp-body[data-help="on"] .ts-grp > .ts-hintline {
+  .insp-body[data-help="on"] .ts-jump-w > .ts-hintline {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-    box-sizing: border-box; height: calc(2 * 1.4em + 13px); margin: 0; padding: 6px 12px 7px; border-top: 1px solid var(--wa-line);
+    box-sizing: border-box; height: calc(2 * 1.4em + 10px); margin: 2px 0 6px; padding: 5px 10px; border-radius: 8px;
+    background: color-mix(in srgb, var(--wa-ink) 4%, transparent);
     font-size: 11.5px; line-height: 1.4; color: var(--wa-muted); font-style: normal;
   }
   .ts-hintline > b { font-weight: 600; color: var(--wa-ink); }
+  .insp-body[data-help="on"] .ts-grp { scroll-margin-top: 96px; }
   .insp-body[data-help="on"] .ts-groups .hint:not(.warn):not(.err):not(.keep):not([role="status"]):not(:has(button, a, input, select)) { display: none; }
+  .ts-groups .ts-off:has(> .field.check) + .hint { display: none; }
+  .ts-groups :is(fieldset.ts-body, .ts-group) > .ts-off:has(> .field.check) { flex: 0 1 auto; display: inline-flex; padding: 0; border: 0; margin: 0; min-width: 0; }
+
+  /* A short part's title in a column beside its rows (\`SIDE_TITLE_PARTS\`),
+     its dot beside it and Reset at the end of its first line. */
+  .ts-groups .ts-sec[data-layout="side"] {
+    position: relative; display: grid; grid-template-columns: var(--ts-side, 104px) minmax(0, 1fr); column-gap: 10px; align-items: start; padding: 4px 12px 5px;
+  }
+  .ts-groups .ts-sec[data-layout="side"] > .ts-sec-h { grid-column: 1; min-height: 27px; margin: 0; gap: 6px; }
+  .ts-groups .ts-sec[data-layout="side"] > .ts-sec-h h4 { white-space: normal; line-height: 1.2; }
+  .ts-groups .ts-sec[data-layout="side"] > .sec-b { grid-column: 2; min-width: 0; }
+  .ts-groups .ts-sec[data-layout="side"] > .ts-sec-h button.ts-sec-reset { position: absolute; top: 6px; right: 8px; }
+  .ts-groups .ts-sec[data-layout="side"]:has(> .ts-sec-h button.ts-sec-reset) > .sec-b { padding-right: 44px; }
+  .ts-groups .ts-sec[data-layout="side"] > .ts-sec-h .ts-dev-tag { margin: 0; }
+  .ts-groups .ts-sec[data-layout="side"]:hover { background: color-mix(in srgb, var(--wa-ink) 2%, transparent); }
+
+  /* A menu that picks one short name (Effect) is only as wide as its names. */
+  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.pc-menu-field { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 8px; }
+  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.pc-menu-field > span:first-child { white-space: nowrap; }
+  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.pc-menu-field > .pc-menu { min-width: 150px; }
+  /* Show tile: its choices as wide as their words. */
+  .ts-groups .ts-stack > .field.seg-field { display: inline-flex; align-items: center; gap: 8px; }
+  .ts-groups .ts-stack > .field.seg-field > .seg.wide { width: auto; flex-wrap: nowrap; }
+  .ts-groups .ts-stack > .field.seg-field > .seg.wide > button { flex: none; padding: 0 10px; }
+  .ts-groups .ts-sec[data-layout="side"] .ts-stack > .field.seg-field > span:first-child { display: none; }
+  /* State and Bar: each card's title leads its own row (Brightness, State
+     text, State bar), not a heading over it. */
+  .ts-groups .ts-sec:is([data-part="state"], [data-part="bar"]) :is(fieldset.ts-body > .ts-group) > .ts-sub-h {
+    flex: 0 0 auto; margin: 0; min-height: 27px; display: inline-flex; align-items: center;
+  }
+  .ts-groups .ts-sec:is([data-part="state"], [data-part="bar"]) fieldset.ts-body > .ts-group + .ts-group { margin-top: 0; padding-top: 3px; border-top: 0; }
 
   /* States: the card names them, so no second heading. */
   .ts-groups .ts-sec[data-part="stateIcons"] .ts-sub > .ts-sub-h { display: none; }
+  /* Each state's chips right after its name. */
+  .ts-groups .ts-state-row { display: flex; align-items: center; gap: 8px; }
+  .ts-groups .ts-state-row > .ts-state-label { flex: none; min-width: 48px; }
+  .ts-groups .ts-state-row > .ts-state-reset { margin-left: auto; }
 
   /* Hold and slide: the four ways in two rows, each one line, Up and Right
      first; the card's Tap row says what a tap does. */
