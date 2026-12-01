@@ -113,6 +113,8 @@ class WristAssistantData:
     starter_pages: dict[str, str] = field(default_factory=dict)
     # The running timers (timed_actions.py). None until setup loads them.
     timed_actions: Any = field(default=None)
+    # The lights' saved looks (light_favorites.py). None until setup loads them.
+    light_favorites: Any = field(default=None)
 
 
 type WristAssistantConfigEntry = ConfigEntry[WristAssistantData]
@@ -672,6 +674,11 @@ STARTER_PAGE_CAPABILITY = "starter_page"
 # on the delta reply. The apps show the Timer menu slot only when they see
 # this.
 TIMED_ACTIONS_CAPABILITY = "timed_actions"
+# Favorites (light_favorites.py, app repo docs/control_tabs_plan_2026-12.md):
+# the signed `light_favorite_save`, `_rename`, `_delete` and `_apply` ops and
+# `light_favorites` on the delta reply. The apps show the Favorites tab only
+# when they see this.
+LIGHT_FAVORITES_CAPABILITY = "light_favorites"
 # The longest Show tile template a device sends in a delta poll, in code
 # points (Python `len`): `DELTA_MAX_TEMPLATE_CHARS` in wa_v2_views.py, and the
 # app's `TemplateCondition.subscribable`. A longer one is never sent, so the

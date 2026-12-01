@@ -292,6 +292,8 @@ _SLIM_ATTRIBUTES: dict[str, set[str]] = {
         "min_mireds", "max_mireds", "min_color_temp_kelvin", "max_color_temp_kelvin",
         "effect", "effect_list", "supported_features", "rgbw_color",
         "icon", "entity_picture",
+        # A light group's members, for the app's Lights tab.
+        "entity_id",
     },
     "switch": {
         "friendly_name", "device_class", "icon", "entity_picture",
@@ -567,6 +569,10 @@ class DeltaCoordinator:
         # watch_id → the timers rev its last reply with a body carried, kept
         # like _home_map_sent so a woken poll can tell news.
         self._timers_sent: dict[str, int] = {}
+        # The lights' saved looks (light_favorites.py) ride every reply with
+        # a body as `light_favorites`, kept and woken as the timers are.
+        self._light_favorites: Any | None = None
+        self._favorites_sent: dict[str, int] = {}
         # The bound user's client certificate rides the poll the same way:
         # every reply with a body names that user's revision as
         # `client_certificate` once the user has a record, and a change wakes
@@ -761,6 +767,7 @@ class DeltaCoordinator:
         self._http_actions_sent.pop(watch_id, None)
         self._home_map_sent.pop(watch_id, None)
         self._timers_sent.pop(watch_id, None)
+        self._favorites_sent.pop(watch_id, None)
         self._client_certificate_sent.pop(watch_id, None)
         self._addresses_sent.pop(watch_id, None)
         self._move_wait_sent.pop(watch_id, None)
@@ -998,6 +1005,7 @@ class DeltaCoordinator:
             or self._http_actions_behind(watch_id, held)
             or self._home_map_behind(watch_id)
             or self._timers_behind(watch_id)
+            or self._favorites_behind(watch_id)
             or self._client_certificate_behind(watch_id, held)
             or self._addresses_behind(watch_id, held)
             or self._move_wait_behind(watch_id)
@@ -1017,6 +1025,8 @@ class DeltaCoordinator:
                 self._home_map_sent[watch_id] = current
         if watch_id not in self._timers_sent and self._timed_actions is not None:
             self._timers_sent[watch_id] = int(self._timed_actions.rev)
+        if watch_id not in self._favorites_sent and self._light_favorites is not None:
+            self._favorites_sent[watch_id] = int(self._light_favorites.rev)
         if watch_id not in self._client_certificate_sent:
             current = self._client_certificate_baseline(watch_id)
             if current is not None:
@@ -1126,6 +1136,29 @@ class DeltaCoordinator:
     def timed_actions_changed(self) -> None:
         """Timers listener: a start, change or end wakes every parked poll,
         each of which answers at once with the new ``timers``."""
+        for watch_id in list(self._waiters):
+            self.wake_watch(watch_id, renotify=False)
+
+    # ── light favorites on the poll ───────────────────────────────────
+
+    @callback
+    def attach_light_favorites(self, favorites: Any) -> None:
+        """Wire the favorites in: every reply with a body carries them as
+        ``light_favorites``. Setup adds light_favorites_changed as a
+        listener for the wake."""
+        self._light_favorites = favorites
+
+    def _favorites_behind(self, watch_id: str) -> bool:
+        favorites = self._light_favorites
+        if favorites is None:
+            return False
+        sent = self._favorites_sent.get(watch_id)
+        return sent is not None and int(favorites.rev) != sent
+
+    @callback
+    def light_favorites_changed(self) -> None:
+        """Favorites listener: a save, rename or delete wakes every parked
+        poll, each of which answers at once with the new lists."""
         for watch_id in list(self._waiters):
             self.wake_watch(watch_id, renotify=False)
 
@@ -1551,6 +1584,7 @@ class DeltaCoordinator:
         self._http_actions_sent.pop(watch_id, None)
         self._home_map_sent.pop(watch_id, None)
         self._timers_sent.pop(watch_id, None)
+        self._favorites_sent.pop(watch_id, None)
         self._client_certificate_sent.pop(watch_id, None)
         self._addresses_sent.pop(watch_id, None)
         self._move_wait_sent.pop(watch_id, None)
@@ -1791,6 +1825,11 @@ class DeltaCoordinator:
             # timer ends.
             body["timers"] = timers.snapshot()
             self._timers_sent[watch_id] = int(timers.rev)
+        favorites = self._light_favorites
+        if favorites is not None:
+            # Whole on every reply with a body, an empty object when none.
+            body["light_favorites"] = favorites.snapshot()
+            self._favorites_sent[watch_id] = int(favorites.rev)
         library_revision = self.http_actions_revision()
         if library_revision is not None:
             body["http_actions"] = library_revision
@@ -2979,6 +3018,7 @@ class DeltaCoordinator:
             self._http_actions_sent.pop(watch_id, None)
             self._home_map_sent.pop(watch_id, None)
             self._timers_sent.pop(watch_id, None)
+            self._favorites_sent.pop(watch_id, None)
             self._client_certificate_sent.pop(watch_id, None)
             self._addresses_sent.pop(watch_id, None)
             self._move_wait_sent.pop(watch_id, None)

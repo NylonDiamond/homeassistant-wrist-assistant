@@ -73,6 +73,7 @@ from .const import (
     SEALED_CODE_PAIRING_CAPABILITY,
     STARTER_PAGE_CAPABILITY,
     TIMED_ACTIONS_CAPABILITY,
+    LIGHT_FAVORITES_CAPABILITY,
     TILE_PHOTO_EDIT_CAPABILITY,
     TILE_PHOTO_LIST_CAPABILITY,
     TILE_PHOTOS_CAPABILITY,
@@ -132,6 +133,8 @@ from .snapshot_crop_store import SnapshotCropStore
 from .snapshot_stream_store import SnapshotStreamStore
 from .timed_actions import HassHooks as TimedActionsHooks
 from .timed_actions import TimedActions
+from .light_favorites import HassHooks as LightFavoritesHooks
+from .light_favorites import LightFavorites
 from .wa_pair_requests import PairOfferStore, PairRequestStore
 from .wa_stream_tokens import BatchSnapshotTokenStore, StreamTokenStore
 from .wa_v2_views import (
@@ -1302,6 +1305,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
 
     entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _timer_entity_changed))
     coordinator.register_capability(TIMED_ACTIONS_CAPABILITY)
+    # Favorites (light_favorites.py): each light's saved looks, made and
+    # brought back with the signed light_favorite_* ops, ride every delta
+    # reply with a body as `light_favorites`. The apps show the Favorites tab
+    # only when they see this.
+    light_favorites = LightFavorites(hass, LightFavoritesHooks(hass))
+    await light_favorites.async_load()
+    coordinator.attach_light_favorites(light_favorites)
+    entry.async_on_unload(light_favorites.async_add_listener(coordinator.light_favorites_changed))
+    coordinator.register_capability(LIGHT_FAVORITES_CAPABILITY)
 
     runtime_data = WristAssistantData(
         coordinator=coordinator,
@@ -1338,6 +1350,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         runtime_data.webrtc_sessions = webrtc_sessions
         coordinator.register_capability("camera_webrtc")
     runtime_data.timed_actions = timed_actions
+    runtime_data.light_favorites = light_favorites
     entry.runtime_data = runtime_data
     hass.data[DOMAIN] = runtime_data
 

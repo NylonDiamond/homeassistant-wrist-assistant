@@ -1461,6 +1461,70 @@ def _timed_action_refusal(ctx: _OpContext, code: str, message: str) -> Response:
     )
 
 
+# Favorites (light_favorites.py). Each refusal is signed
+# {"ok": false, "error", "message"}, as the timers' are.
+_LIGHT_FAVORITE_STATUS = {
+    "invalid": 400,
+    "not_found": 404,
+    "full": 409,
+    "not_permitted": NOT_PERMITTED_STATUS,
+    "failed": 502,
+    "unavailable": 503,
+}
+
+
+async def _light_favorite_op(ctx: _OpContext, run: Any) -> Response:
+    from .light_favorites import LightFavoriteError
+
+    favorites = getattr(ctx.domain_data, "light_favorites", None)
+    if favorites is None:
+        return ctx.signed_json(
+            {"ok": False, "error": "unavailable", "message": "favorites are not ready"}, status=503
+        )
+    try:
+        looks = await run(favorites)
+    except LightFavoriteError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message},
+            status=_LIGHT_FAVORITE_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, "favorites": looks})
+
+
+async def _op_light_favorite_save(ctx: _OpContext) -> Response:
+    """Save the light's look now: ``{entity_id, name, id?}``. With ``id`` the
+    look goes into that favorite (``name`` optional). Reply
+    ``{"ok": true, "favorites": [...]}``, the light's list."""
+    p = ctx.payload
+    return await _light_favorite_op(
+        ctx, lambda f: f.async_save(p.get("entity_id"), p.get("name"), ctx.user_id, p.get("id"))
+    )
+
+
+async def _op_light_favorite_rename(ctx: _OpContext) -> Response:
+    """Rename a favorite: ``{entity_id, id, name}``."""
+    p = ctx.payload
+    return await _light_favorite_op(
+        ctx, lambda f: f.async_rename(p.get("entity_id"), p.get("id"), p.get("name"), ctx.user_id)
+    )
+
+
+async def _op_light_favorite_delete(ctx: _OpContext) -> Response:
+    """Delete a favorite: ``{entity_id, id}``."""
+    p = ctx.payload
+    return await _light_favorite_op(
+        ctx, lambda f: f.async_delete(p.get("entity_id"), p.get("id"), ctx.user_id)
+    )
+
+
+async def _op_light_favorite_apply(ctx: _OpContext) -> Response:
+    """Bring a favorite back: ``{entity_id, id}``, as the bound user."""
+    p = ctx.payload
+    return await _light_favorite_op(
+        ctx, lambda f: f.async_apply(p.get("entity_id"), p.get("id"), ctx.user_id)
+    )
+
+
 async def _op_timed_action_start(ctx: _OpContext) -> Response:
     """Start a timer: ``{entity_id, minutes, end}``, ``end`` ``off`` or ``on``.
 
@@ -7319,6 +7383,11 @@ _OP_HANDLERS: dict[str, Any] = {
     # Timers (timed_actions.py).
     "timed_action_start": _op_timed_action_start,
     "timed_action_change": _op_timed_action_change,
+    # Favorites (light_favorites.py).
+    "light_favorite_save": _op_light_favorite_save,
+    "light_favorite_rename": _op_light_favorite_rename,
+    "light_favorite_delete": _op_light_favorite_delete,
+    "light_favorite_apply": _op_light_favorite_apply,
     "areas_get": _op_areas_get,
     "client_certificate_put": _op_client_certificate_put,
     "client_certificate_get": _op_client_certificate_get,
