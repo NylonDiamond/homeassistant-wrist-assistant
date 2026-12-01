@@ -216,16 +216,16 @@ describe("picture choices", () => {
     expect(text).toContain(`class="field pc-field pc-size-swatch"`);
     expect(text.match(/class="pc-swatch"/g)!.length).toBeGreaterThan(15);
     // Weight and Design: one row of buttons each, no "Aa" chips, each
-    // button's words in what it picks, short where the name is long, the
-    // full name its tooltip and accessible name.
+    // button an "Aa" drawn in what it picks, the full name its tooltip and
+    // accessible name.
     expect(text).not.toContain(`class="pc-aa"`);
     const weight = text.slice(text.indexOf(`aria-label=Weight`), text.indexOf(`aria-label=Design`));
     expect([...weight.matchAll(/aria-label=([A-Za-z]+) data-value/g)].map((m) => m[1])).toEqual(["Light", "Regular", "Medium", "Semibold", "Bold"]);
-    expect([...weight.matchAll(/<span class="pc-seg-w" style=[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Light", "Reg", "Med", "Semi", "Bold"]);
-    expect(weight).toMatch(/aria-label=Bold data-value=bold title=Bold[\s\S]*?<span class="pc-seg-w" style=font-family:[^;]*;font-weight:700>Bold<\/span>/);
+    expect([...weight.matchAll(/<span class="pc-seg-w" style=[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Aa", "Aa", "Aa", "Aa", "Aa"]);
+    expect(weight).toMatch(/aria-label=Bold data-value=bold title=Bold[\s\S]*?<span class="pc-seg-w" style=font-family:[^;]*;font-weight:700>Aa<\/span>/);
     const design = text.slice(text.indexOf(`aria-label=Design`));
     expect(design).toMatch(/aria-label=Serif data-value=serif title=Serif[\s\S]*?<span class="pc-seg-w" style=font-family:ui-serif/);
-    expect([...design.matchAll(/<span class="pc-seg-w" style=[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Default", "Rounded", "Mono", "Serif"]);
+    expect([...design.matchAll(/<span class="pc-seg-w" style=[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Aa", "Aa", "Aa", "Aa"]);
     expect(text).toContain(`<span class="pc-line" style=border-top:4px solid currentColor></span>`);
     expect(text).toContain(`<span class="pc-line" style=border-top:2px dashed currentColor></span>`);
   });

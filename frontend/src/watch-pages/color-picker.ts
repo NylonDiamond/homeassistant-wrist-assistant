@@ -37,6 +37,7 @@
 import { type TemplateResult, html, nothing } from "lit";
 import { colorField, segField } from "../editors.js";
 import { MIXED_WORD } from "./multi-pick.js";
+import { popChip } from "./pop-chip.js";
 import { type WatchColorModeChoice, sameWatchColor, watchColorEnds } from "./tile-settings-options.js";
 
 /** The Default chip's words, the same on every card. */
@@ -108,6 +109,14 @@ export interface ColorPickerView {
   /** The caller's typing field around the custom box, which keeps what is
    * typed while it has focus and makes the run one undo step. */
   wrap(body: TemplateResult): TemplateResult;
+  /** Draw one chip that shows the color in use, the label beside it, and
+   * the whole picker in a pop-out (`popChip`): pointing at the chip shows
+   * Default and the page's own colors, a click every color (the tile
+   * inspector's compact rows, Jesse, 2026-11-30). */
+  chip?: boolean;
+  /** The color Default draws, for the chip's square while Default is on
+   * (the kind's own color, white). Absent leaves the square hatched. */
+  chipDefault?: string;
 }
 
 /** Trying a color before it is picked: what pointing at a swatch or a chip,
@@ -312,10 +321,48 @@ export function colorPickerView(v: ColorPickerView): TemplateResult {
   const chips = html`${inRow}${mixed && v.label === undefined ? word : nothing}${v.default === undefined ? nothing : defaultChip(mixed ? { ...v.default, on: false } : v.default, v.label ?? (form?.inRow === true ? undefined : form?.title), v.trial)}${
     v.tile === undefined ? nothing : tileChip(mixed ? { ...v.tile, on: false } : v.tile, v.trial)}${
     page.length === 0 ? nothing : html`<span class="ts-page-sw" role="group" aria-label=${COLOR_PAGE_LABEL}>${page.map((c) => swatchButton(c, color, v.pickSwatch, v.trial, COLOR_PAGE_LABEL))}</span><i class="ts-color-rule" aria-hidden="true"></i>`}`;
+  const formRow = form === undefined || form.inRow === true ? nothing : colorFormField(form, mixed);
+  const swatchLine = html`<div class="ts-swatch-row">${swatchRow(v.swatchesLabel, swatches, color, v.pickSwatch, chips, tail, v.trial)}</div>`;
+  const customRow = v.wrap(html`<div class="ts-no-alpha ts-custom" ?hidden=${!customOn} @input=${QUIET_WHILE_HIDDEN} @change=${QUIET_WHILE_HIDDEN}>${colorField(COLOR_CUSTOM_LABEL, v.custom.shown, v.custom.pick)}</div>`);
+  const noteRow = note === undefined ? nothing : html`<div class="hint ts-under">${note}</div>`;
+  if (v.chip === true) {
+    // The note says what the color in use does, so it stays under the chip.
+    const body = html`${formRow}${swatchLine}${customRow}`;
+    const face = colorChipFace(v, color, mixed, rainbowOn, customOn);
+    return html`${popChip({
+      ...(v.label === undefined ? {} : { label: v.label }),
+      face: face.picture,
+      words: face.words,
+      body,
+      quick: true,
+      ...(v.trial === undefined ? {} : { onClose: () => v.trial!.end() }),
+      className: "ts-color-chip",
+    })}${noteRow}`;
+  }
   return html`
     ${v.label === undefined ? nothing : html`<div class="ts-sub-h"><span>${v.label}</span>${mixed ? word : nothing}</div>`}
-    ${form === undefined || form.inRow === true ? nothing : colorFormField(form, mixed)}
-    <div class="ts-swatch-row">${swatchRow(v.swatchesLabel, swatches, color, v.pickSwatch, chips, tail, v.trial)}</div>
-    ${note === undefined ? nothing : html`<div class="hint ts-under">${note}</div>`}
-    ${v.wrap(html`<div class="ts-no-alpha ts-custom" ?hidden=${!customOn} @input=${QUIET_WHILE_HIDDEN} @change=${QUIET_WHILE_HIDDEN}>${colorField(COLOR_CUSTOM_LABEL, v.custom.shown, v.custom.pick)}</div>`)}`;
+    ${formRow}${swatchLine}${noteRow}${customRow}`;
+}
+
+/** The words a color chip says for the color in use. */
+export const COLOR_CHIP_WORDS = {
+  custom: "Custom",
+  gradient: "Gradient",
+} as const;
+
+/** What a color chip shows: the color in use as a small square (hatched
+ * where Default draws a color this picker does not know), and its name:
+ * Mixed, Default, Tile color, Rainbow, Gradient or the hex. */
+function colorChipFace(v: ColorPickerView, color: unknown, mixed: boolean, rainbowOn: boolean, customOn: boolean): { picture: TemplateResult; words: string } {
+  const ends = mixed ? undefined : watchColorEnds(color) ?? (v.default?.on === true ? watchColorEnds(v.chipDefault) : undefined);
+  const paint = mixed ? undefined : rainbowOn ? RAINBOW_PAINT : ends === undefined ? undefined : `linear-gradient(135deg, ${ends.from}, ${ends.to})`;
+  const words = mixed ? MIXED_WORD
+    : v.tile?.on === true ? COLOR_TILE_LABEL
+    : v.default?.on === true ? COLOR_DEFAULT_LABEL
+    : rainbowOn ? COLOR_RAINBOW_LABEL
+    : ends === undefined ? (customOn ? COLOR_CHIP_WORDS.custom : COLOR_DEFAULT_LABEL)
+    : ends.from === ends.to ? ends.from
+    : COLOR_CHIP_WORDS.gradient;
+  const picture = html`<i class="ts-pchip-sw ${paint === undefined ? "none" : ""}" aria-hidden="true" style=${paint === undefined ? nothing : `--sw:${paint}`}></i>`;
+  return { picture, words };
 }

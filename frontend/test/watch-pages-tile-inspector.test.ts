@@ -16,7 +16,10 @@ import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-
 import { PATTERN_GROUND } from "../src/watch-pages/picture-choice.js";
 import { COLOR_PAGE_LABEL, COLOR_PAGE_MAX, watchPageColors } from "../src/watch-pages/color-picker.js";
 import { setWatchTileGlyphColor, setWatchTileIconShadow } from "../src/watch-pages/tile-settings-model.js";
+import { POP_MORE_LABEL } from "../src/watch-pages/pop-chip.js";
 import {
+  AA_SAMPLE,
+  HINT_LINE_IDLE,
   ICON_COLOR_DEFAULT_TITLE,
   ICON_COLOR_HARD_TO_SEE_NOTE,
   ICON_COLOR_HARD_TO_SEE_SHADOW_NOTE,
@@ -591,7 +594,9 @@ describe("the top card", () => {
   });
 
   it("leads the swatch row with Solid and Gradient, a hairline, then Default", () => {
-    const color = part(flat(renderTileInspector(tileHost(tile("light.desk", { color: "#FF0000" })).host)), "color");
+    const whole = part(flat(renderTileInspector(tileHost(tile("light.desk", { color: "#FF0000" })).host)), "color");
+    // In the chip's pop-out.
+    const color = whole.slice(whole.indexOf(`class="ts-pop"`));
     const order = [`class="ts-swatches"`, ">Solid<", ">Gradient<", `class="ts-color-rule"`, ">Default</button>", "title=#"].map((m) => color.indexOf(m));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -706,5 +711,56 @@ describe("the page's own colors in every color picker", () => {
   it("stand down while the Gradient form is shown: they are solid colors", () => {
     const color = part(flat(renderTileInspector(tileHost(tile("light.desk", { color: "GRADIENT|#FF0000|#0000FF", glyphColorHex: "#00FF00" })).host)), "color");
     expect(color).not.toContain(`aria-label=${COLOR_PAGE_LABEL}`);
+  });
+});
+
+// ── the compact cards (Jesse's compact editor, 2026-11-30) ──────────────
+
+describe("compact cards", () => {
+  const insp = (extra: Record<string, unknown> = {}, entity = "light.desk") => flat(renderTileInspector(tileHost(tile(entity, extra)).host));
+
+  it("draws each color as one chip that says the color in use, every swatch in its pop-out", () => {
+    const icon = part(insp(), "iconColor");
+    // Default draws white: the chip's square is white and says Default.
+    expect(icon).toMatch(/<button type="button" class="ts-pchip"[^]*?--sw:linear-gradient\(135deg, #FFFFFF, #FFFFFF\)[^]*?<span class="ts-pchip-t">Default<\/span>/);
+    const pop = icon.slice(icon.indexOf(`class="ts-pop"`));
+    expect(pop).toContain(`popover="manual"`);
+    expect(pop).toContain(`class="ts-swatches"`);
+    expect(pop.match(/class="ts-swatch /g)!.length).toBeGreaterThan(5);
+    // Pointing at the chip shows the quick view, which leads to every color.
+    expect(pop).toContain(`>${POP_MORE_LABEL}</button>`);
+    expect(part(insp({ color: "#FF0000" }), "color")).toContain(`<span class="ts-pchip-t">#FF0000</span>`);
+  });
+
+  it("puts a named picker's title beside its chip", () => {
+    const glow = part(insp(), "glow");
+    expect(glow).toMatch(/<div class="field ts-pchip-f ts-color-chip"><span>Glow color<\/span>/);
+    expect(glow).not.toContain(`<div class="ts-sub-h"><span>Glow color</span>`);
+  });
+
+  it("draws the pattern as one chip titled Pattern, the gallery in its pop-out", () => {
+    const bg = part(insp(), "background");
+    expect(bg).toMatch(/<div class="field ts-pchip-f ts-pattern-chip"><span>Pattern<\/span>/);
+    expect(bg.slice(bg.indexOf(`class="ts-pop"`))).toContain(`class="field pc-field pc-size-swatch"`);
+    expect(bg).not.toContain(`<div class="ts-sub-h"><span>Pattern</span>`);
+    expect(bg).toContain("<span>Effect</span>");
+  });
+
+  it("ends every card with one hint line", () => {
+    const text = insp();
+    const cards = text.match(/<section class="ts-grp"/g)!.length;
+    expect(text.match(/<p class="ts-hintline" aria-hidden="true">/g)!.length).toBe(cards);
+    expect(text).toContain(HINT_LINE_IDLE);
+  });
+
+  it("draws Weight and Design as an Aa in each", () => {
+    const text = part(insp(), "text");
+    expect(text.match(new RegExp(`class="pc-seg-w"[^>]*>${AA_SAMPLE}<`, "g"))!.length).toBe(9);
+  });
+
+  it("marks each state row with its state, so pointing at it shows the tile in it", () => {
+    const states = part(insp(), "stateIcons");
+    expect(states).toMatch(/class="ts-state-row[^"]*" data-state=on>/);
+    expect(states).toMatch(/class="ts-state-row[^"]*" data-state=off>/);
   });
 });
