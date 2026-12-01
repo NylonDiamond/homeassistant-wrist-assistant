@@ -205,22 +205,23 @@ describe("the Live switch's memory", () => {
     return { kept, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
   };
 
-  it("is off until switched on, and remembers either way", () => {
+  it("is on until switched off, and remembers either way", () => {
     const store = memory();
+    expect(loadStageLive(store)).toBe(true);
+    saveStageLive(false, store);
+    expect(store.kept.get(STAGE_LIVE_KEY)).toBe("0");
     expect(loadStageLive(store)).toBe(false);
     saveStageLive(true, store);
     expect(store.kept.get(STAGE_LIVE_KEY)).toBe("1");
     expect(loadStageLive(store)).toBe(true);
-    saveStageLive(false, store);
-    expect(loadStageLive(store)).toBe(false);
     expect(STAGE_LIVE_KEY).toBe("wrist-assistant-panel.pages.live.v1");
   });
 
-  it("is off, and never throws, where the browser keeps nothing", () => {
+  it("is on, and never throws, where the browser keeps nothing", () => {
     const broken = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("denied"); } };
-    expect(loadStageLive(broken)).toBe(false);
+    expect(loadStageLive(broken)).toBe(true);
     expect(() => saveStageLive(true, broken)).not.toThrow();
-    expect(loadStageLive(undefined)).toBe(false);
+    expect(loadStageLive(undefined)).toBe(true);
   });
 });
 
