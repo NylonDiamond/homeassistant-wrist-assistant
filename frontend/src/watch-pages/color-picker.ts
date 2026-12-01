@@ -5,7 +5,7 @@
 //
 //   heading
 //   Form       Solid | Gradient              (only where the value has forms)
-//   [Default] ○ ○ │ ● ● ● ● ● ● ● ◉ ✣        (Default only where it means something)
+//   [Default] ● ● ● ● ● ● ● ◉ ✣              (Default only where it means something)
 //   Custom     ■ #RRGGBB                     (only while custom, or ✣ pressed)
 //
 // The last swatch (✣, a color wheel) is Custom: it is on while the color is
@@ -15,12 +15,6 @@
 // Every color of the theme shows, the theme's own kind colors first and the
 // shades after them. A More pill once folded all but ten; Jesse asked for
 // every color in view on 2026-10-26, so there is no pill.
-//
-// The colors already used on the page (○, `page`) come right after the
-// chips, a hairline after them, so a color picked on one tile is one press
-// away on the next (Jesse's editor layout, 2026-11-30). A theme swatch that
-// is one of them is not drawn twice. They are solid colors only, so they
-// stand down while the Gradient form is shown.
 //
 // The Default chip is always called "Default"; what it means (the watch's
 // own gray, the tile's color, white) is its tooltip. Rainbow (◉) is no form
@@ -37,7 +31,6 @@
 import { type TemplateResult, html, nothing } from "lit";
 import { colorField, segField } from "../editors.js";
 import { MIXED_WORD } from "./multi-pick.js";
-import { popChip } from "./pop-chip.js";
 import { type WatchColorModeChoice, sameWatchColor, watchColorEnds } from "./tile-settings-options.js";
 
 /** The Default chip's words, the same on every card. */
@@ -95,10 +88,6 @@ export interface ColorPickerView {
   /** The Tile color chip after Default, where the value can follow the
    * tile's own color (the icon's glow). `title` says what it draws. */
   tile?: { title: string; on: boolean; pick(): void };
-  /** The solid colors already used on the page, most used first
-   * (`watchPageColors`), drawn after the chips and before the swatches.
-   * Picking one is `pickSwatch`. Left out while the Gradient form shows. */
-  page?: readonly string[];
   /** The custom box: the solid color it shows and its edit. */
   custom: { shown: string | undefined; pick(value: string | undefined): void };
   /** The picked tiles differ here: no swatch, chip or form is on, and the
@@ -109,14 +98,6 @@ export interface ColorPickerView {
   /** The caller's typing field around the custom box, which keeps what is
    * typed while it has focus and makes the run one undo step. */
   wrap(body: TemplateResult): TemplateResult;
-  /** Draw one chip that shows the color in use, the label beside it, and
-   * the whole picker in a pop-out (`popChip`): pointing at the chip shows
-   * Default and the page's own colors, a click every color (the tile
-   * inspector's compact rows, Jesse, 2026-11-30). */
-  chip?: boolean;
-  /** The color Default draws, for the chip's square while Default is on
-   * (the kind's own color, white). Absent leaves the square hatched. */
-  chipDefault?: string;
 }
 
 /** Trying a color before it is picked: what pointing at a swatch or a chip,
@@ -154,60 +135,20 @@ export function swatchRow(
   return html`<div class="ts-swatches" role="group" aria-label=${label}
     @pointerleave=${trial === undefined ? nothing : leave} @focusout=${trial === undefined ? nothing : leave}>
     ${lead}
-    ${swatches.map((value) => swatchButton(value, current, pick, trial))}
+    ${swatches.map((value) => {
+      const ends = watchColorEnds(value);
+      if (ends === undefined) return nothing;
+      const on = sameWatchColor(current, value);
+      const name = ends.from === ends.to ? ends.from : `Gradient from ${ends.from} to ${ends.to}`;
+      const tryIt = trial === undefined ? nothing : () => trial.swatch(value, name);
+      return html`<button type="button" class="ts-swatch ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"}
+        title=${name} aria-label=${name}
+        style=${`--sw:linear-gradient(135deg, ${ends.from}, ${ends.to})`}
+        @pointerenter=${tryIt} @focus=${tryIt}
+        @click=${() => { pick(value); trial?.end(); }}></button>`;
+    })}
     ${tail}
   </div>`;
-}
-
-/** One round color button. `where` goes before its name in the tooltip
- * ("On this page"). */
-function swatchButton(value: string, current: unknown, pick: (color: string) => void, trial: ColorTrial | undefined, where?: string): TemplateResult | typeof nothing {
-  const ends = watchColorEnds(value);
-  if (ends === undefined) return nothing;
-  const on = sameWatchColor(current, value);
-  const name = ends.from === ends.to ? ends.from : `Gradient from ${ends.from} to ${ends.to}`;
-  const tryIt = trial === undefined ? nothing : () => trial.swatch(value, name);
-  return html`<button type="button" class="ts-swatch ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"}
-    title=${where === undefined ? name : `${where}: ${name}`} aria-label=${name}
-    style=${`--sw:linear-gradient(135deg, ${ends.from}, ${ends.to})`}
-    @pointerenter=${tryIt} @focus=${tryIt}
-    @click=${() => { pick(value); trial?.end(); }}></button>`;
-}
-
-/** The words of the page's own colors, as a group and in each tooltip. */
-export const COLOR_PAGE_LABEL = "On this page";
-
-/** How many of the page's own colors a picker shows at most. */
-export const COLOR_PAGE_MAX = 8;
-
-/** The tile keys whose solid colors count as the page's own: a tile's fill,
- * its icon and name colors, and its colors per state. */
-const PAGE_COLOR_KEYS = ["color", "glyphColorHex", "labelColorHex"] as const;
-const PAGE_COLOR_MAPS = ["stateColors", "stateGlyphColors"] as const;
-
-/**
- * The solid colors the tiles of `items` use, as `#RRGGBB`, most used first
- * and in the order they first stand on a tie, at most `COLOR_PAGE_MAX`. A
- * gradient, the rainbow and anything that is no color are left out.
- */
-export function watchPageColors(items: readonly unknown[] | undefined): string[] {
-  const count = new Map<string, { n: number; at: number }>();
-  const add = (value: unknown) => {
-    const ends = watchColorEnds(value);
-    if (ends === undefined || ends.from !== ends.to || !/^#[0-9A-F]{6}$/.test(ends.from)) return;
-    const was = count.get(ends.from);
-    count.set(ends.from, { n: (was?.n ?? 0) + 1, at: was?.at ?? count.size });
-  };
-  for (const item of items ?? []) {
-    if (typeof item !== "object" || item === null) continue;
-    const tile = item as Record<string, unknown>;
-    for (const key of PAGE_COLOR_KEYS) add(tile[key]);
-    for (const key of PAGE_COLOR_MAPS) {
-      const map = tile[key];
-      if (typeof map === "object" && map !== null) for (const value of Object.values(map)) add(value);
-    }
-  }
-  return [...count.entries()].sort((a, b) => b[1].n - a[1].n || a[1].at - b[1].at).slice(0, COLOR_PAGE_MAX).map(([c]) => c);
 }
 
 /** The Rainbow swatch, drawn as the other swatches are. */
@@ -308,61 +249,19 @@ export function colorPickerView(v: ColorPickerView): TemplateResult {
     ? rainbowSwatch(rainbowOn, () => v.pickSwatch(COLOR_RAINBOW), v.trial)
     : nothing;
   const note = rainbowOn ? v.rainbow?.note : undefined;
-  // The page's own colors, solid, so not beside the gradients; the theme's
-  // swatches after them leave out any already shown.
-  const page = drawn === "gradient" ? [] : (v.page ?? []).filter((c, i, all) => watchColorEnds(c) !== undefined && all.findIndex((x) => sameWatchColor(x, c)) === i);
-  const swatches = v.swatches.filter((x) => !page.some((c) => sameWatchColor(c, x)));
+  const swatches = v.swatches;
   // Custom is on while the color is none of the swatches and chips.
-  const named = rainbowOn || [...page, ...swatches].some((x) => sameWatchColor(color, x)) || v.default?.on === true || v.tile?.on === true;
+  const named = rainbowOn || swatches.some((x) => sameWatchColor(color, x)) || v.default?.on === true || v.tile?.on === true;
   const customOn = !mixed && v.custom.shown !== undefined && v.custom.shown !== "" && !named;
   const tail = html`${rainbow}${customSwatch(customOn, v.custom.shown, v.trial)}`;
   const word = html`<em class="pc-mixed">${MIXED_WORD}</em>`;
   const inRow = form?.inRow === true ? html`<div class="ts-color-form">${colorFormField(form, mixed)}</div><i class="ts-color-rule" aria-hidden="true"></i>` : nothing;
   const chips = html`${inRow}${mixed && v.label === undefined ? word : nothing}${v.default === undefined ? nothing : defaultChip(mixed ? { ...v.default, on: false } : v.default, v.label ?? (form?.inRow === true ? undefined : form?.title), v.trial)}${
-    v.tile === undefined ? nothing : tileChip(mixed ? { ...v.tile, on: false } : v.tile, v.trial)}${
-    page.length === 0 ? nothing : html`<span class="ts-page-sw" role="group" aria-label=${COLOR_PAGE_LABEL}>${page.map((c) => swatchButton(c, color, v.pickSwatch, v.trial, COLOR_PAGE_LABEL))}</span><i class="ts-color-rule" aria-hidden="true"></i>`}`;
-  const formRow = form === undefined || form.inRow === true ? nothing : colorFormField(form, mixed);
-  const swatchLine = html`<div class="ts-swatch-row">${swatchRow(v.swatchesLabel, swatches, color, v.pickSwatch, chips, tail, v.trial)}</div>`;
-  const customRow = v.wrap(html`<div class="ts-no-alpha ts-custom" ?hidden=${!customOn} @input=${QUIET_WHILE_HIDDEN} @change=${QUIET_WHILE_HIDDEN}>${colorField(COLOR_CUSTOM_LABEL, v.custom.shown, v.custom.pick)}</div>`);
-  const noteRow = note === undefined ? nothing : html`<div class="hint ts-under">${note}</div>`;
-  if (v.chip === true) {
-    // The note says what the color in use does, so it stays under the chip.
-    const body = html`${formRow}${swatchLine}${customRow}`;
-    const face = colorChipFace(v, color, mixed, rainbowOn, customOn);
-    return html`${popChip({
-      ...(v.label === undefined ? {} : { label: v.label }),
-      face: face.picture,
-      words: face.words,
-      body,
-      quick: true,
-      ...(v.trial === undefined ? {} : { onClose: () => v.trial!.end() }),
-      className: "ts-color-chip",
-    })}${noteRow}`;
-  }
+    v.tile === undefined ? nothing : tileChip(mixed ? { ...v.tile, on: false } : v.tile, v.trial)}`;
   return html`
     ${v.label === undefined ? nothing : html`<div class="ts-sub-h"><span>${v.label}</span>${mixed ? word : nothing}</div>`}
-    ${formRow}${swatchLine}${noteRow}${customRow}`;
-}
-
-/** The words a color chip says for the color in use. */
-export const COLOR_CHIP_WORDS = {
-  custom: "Custom",
-  gradient: "Gradient",
-} as const;
-
-/** What a color chip shows: the color in use as a small square (hatched
- * where Default draws a color this picker does not know), and its name:
- * Mixed, Default, Tile color, Rainbow, Gradient or the hex. */
-function colorChipFace(v: ColorPickerView, color: unknown, mixed: boolean, rainbowOn: boolean, customOn: boolean): { picture: TemplateResult; words: string } {
-  const ends = mixed ? undefined : watchColorEnds(color) ?? (v.default?.on === true ? watchColorEnds(v.chipDefault) : undefined);
-  const paint = mixed ? undefined : rainbowOn ? RAINBOW_PAINT : ends === undefined ? undefined : `linear-gradient(135deg, ${ends.from}, ${ends.to})`;
-  const words = mixed ? MIXED_WORD
-    : v.tile?.on === true ? COLOR_TILE_LABEL
-    : v.default?.on === true ? COLOR_DEFAULT_LABEL
-    : rainbowOn ? COLOR_RAINBOW_LABEL
-    : ends === undefined ? (customOn ? COLOR_CHIP_WORDS.custom : COLOR_DEFAULT_LABEL)
-    : ends.from === ends.to ? ends.from
-    : COLOR_CHIP_WORDS.gradient;
-  const picture = html`<i class="ts-pchip-sw ${paint === undefined ? "none" : ""}" aria-hidden="true" style=${paint === undefined ? nothing : `--sw:${paint}`}></i>`;
-  return { picture, words };
+    ${form === undefined || form.inRow === true ? nothing : colorFormField(form, mixed)}
+    <div class="ts-swatch-row">${swatchRow(v.swatchesLabel, swatches, color, v.pickSwatch, chips, tail, v.trial)}</div>
+    ${note === undefined ? nothing : html`<div class="hint ts-under">${note}</div>`}
+    ${v.wrap(html`<div class="ts-no-alpha ts-custom" ?hidden=${!customOn} @input=${QUIET_WHILE_HIDDEN} @change=${QUIET_WHILE_HIDDEN}>${colorField(COLOR_CUSTOM_LABEL, v.custom.shown, v.custom.pick)}</div>`)}`;
 }

@@ -216,16 +216,16 @@ describe("picture choices", () => {
     expect(text).toContain(`class="field pc-field pc-size-swatch"`);
     expect(text.match(/class="pc-swatch"/g)!.length).toBeGreaterThan(15);
     // Weight and Design: one row of buttons each, no "Aa" chips, each
-    // button an "Aa" drawn in what it picks, the full name its tooltip and
-    // accessible name.
+    // button's words in what it picks, short where the name is long, the
+    // full name its tooltip and accessible name.
     expect(text).not.toContain(`class="pc-aa"`);
     const weight = text.slice(text.indexOf(`aria-label=Weight`), text.indexOf(`aria-label=Design`));
     expect([...weight.matchAll(/aria-label=([A-Za-z]+) data-value/g)].map((m) => m[1])).toEqual(["Light", "Regular", "Medium", "Semibold", "Bold"]);
-    expect([...weight.matchAll(/<span class="pc-seg-w" style=[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Aa", "Aa", "Aa", "Aa", "Aa"]);
-    expect(weight).toMatch(/aria-label=Bold data-value=bold title=Bold[\s\S]*?<span class="pc-seg-w" style=font-family:[^;]*;font-weight:700>Aa<\/span>/);
+    expect([...weight.matchAll(/<span class="pc-seg-w" style=[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Light", "Reg", "Med", "Semi", "Bold"]);
+    expect(weight).toMatch(/aria-label=Bold data-value=bold title=Bold[\s\S]*?<span class="pc-seg-w" style=font-family:[^;]*;font-weight:700>Bold<\/span>/);
     const design = text.slice(text.indexOf(`aria-label=Design`));
     expect(design).toMatch(/aria-label=Serif data-value=serif title=Serif[\s\S]*?<span class="pc-seg-w" style=font-family:ui-serif/);
-    expect([...design.matchAll(/<span class="pc-seg-w" style=[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Aa", "Aa", "Aa", "Aa"]);
+    expect([...design.matchAll(/<span class="pc-seg-w" style=[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Default", "Rounded", "Mono", "Serif"]);
     expect(text).toContain(`<span class="pc-line" style=border-top:4px solid currentColor></span>`);
     expect(text).toContain(`<span class="pc-line" style=border-top:2px dashed currentColor></span>`);
   });
@@ -340,40 +340,36 @@ describe("the inspector's groups", () => {
     const parts = TILE_INSPECTOR_PARTS.map(([p]) => p);
     expect(new Set(parts).size).toBe(parts.length);
     for (const s of all.filter((x) => x !== "icon")) expect(parts, s).toContain(s);
-    for (const p of ["color", "icon", "iconLook", "glow", "whenOff", "tapAnimation", "tap", "bar", "stateIcons"] as const) expect(parts).toContain(p);
+    for (const p of ["color", "icon", "iconLook", "glow", "whenOff", "tapAnimation", "tap"] as const) expect(parts).toContain(p);
     const of = (g: string) => TILE_INSPECTOR_PARTS.filter(([, x]) => x === g).map(([p]) => p);
-    // The top card is what the tile controls and its layout; Icon is the
-    // glyph; Color and background the fill, a removed kind's line and a
-    // header's look leading it; Text and States; What it does leads with what
-    // the tile's own kind holds, then the tap; Bar; Where it shows is when it
+    // The top card is what the tile controls, the tap, the icon, its color and
+    // its layout; Look is the rest of how it is drawn, a removed kind's line
+    // and a header's look leading it; What it does leads with what the tile's
+    // own kind holds, then the rest of the tap; Where it shows is when it
     // shows, a rule's size and the iPhone extras last.
-    expect(of("top")).toEqual(["entity", "arrange"]);
-    expect(of("does")).toEqual(["phoneTile", "special", "phone", "target", "opens", "request", "tap", "action", "tapAnimation"]);
-    expect(of("icon")).toEqual(["icon", "iconColor", "iconLook", "glow"]);
-    expect(of("color")).toEqual(["removed", "header", "color", "whenOff", "background", "border"]);
+    expect(of("top")).toEqual(["entity", "tap", "icon", "iconColor", "color", "arrange"]);
+    expect(of("color")).toEqual(["removed", "header", "iconLook", "whenOff", "glow"]);
+    expect(of("surface")).toEqual(["background", "border"]);
     expect(of("text")).toEqual(["text", "state"]);
-    expect(of("bar")).toEqual(["bar"]);
-    expect(of("states")).toEqual(["stateIcons"]);
+    expect(of("does")).toEqual(["phoneTile", "special", "phone", "target", "opens", "request", "action", "tapAnimation"]);
     expect(of("where")).toEqual(["visibility", "size", "phoneExtras"]);
     expect([...TILE_KIND_PARTS]).toEqual(["phoneTile", "special", "phone", "target", "opens", "request"]);
-    expect(TILE_INSPECTOR_GROUPS).toEqual(["top", "icon", "color", "text", "states", "does", "bar", "where"]);
+    expect(TILE_INSPECTOR_GROUPS).toEqual(["top", "color", "surface", "text", "does", "where"]);
   });
 
   it("give a light its groups in order and leave out a group with nothing in it", () => {
     const { host } = tileHost(tile("light.desk"));
     expect(tileInspectorParts(host)).toEqual([
-      { group: "top", parts: ["entity", "arrange"] },
-      { group: "icon", parts: ["icon", "iconColor", "iconLook", "glow"] },
-      { group: "color", parts: ["color", "whenOff", "background", "border"] },
+      { group: "top", parts: ["entity", "tap", "icon", "iconColor", "color", "arrange"] },
+      { group: "color", parts: ["iconLook", "whenOff", "glow"] },
+      { group: "surface", parts: ["background", "border"] },
       { group: "text", parts: ["text", "state"] },
-      { group: "states", parts: ["stateIcons"] },
-      { group: "does", parts: ["tap", "action", "tapAnimation"] },
-      { group: "bar", parts: ["bar"] },
+      { group: "does", parts: ["action", "tapAnimation"] },
       { group: "where", parts: ["visibility", "size"] },
     ]);
     // Size is the page editor's: without its rows it is not drawn.
     const text = flat(renderTileInspector(host));
-    expect([...text.matchAll(/class="ts-grp-t">([^<]+)/g)].map((m) => m[1])).toEqual(["Icon", "Color and background", "Text", "States", "What it does", "Bar", "Where it shows"]);
+    expect([...text.matchAll(/class="ts-grp-t">([^<]+)/g)].map((m) => m[1])).toEqual(["Look", "Background and border", "Text", "What it does", "Where it shows"]);
     expect(text).not.toContain("ts-grp-d");
     expect(text).toContain(`<h3 class="ts-grp-t">What it does</h3>`);
     expect(text).not.toContain("data-part=size");

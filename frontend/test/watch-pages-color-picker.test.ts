@@ -94,8 +94,7 @@ function pickers(text: string): Picker[] {
     const before = text.slice(0, at);
     const group = text.slice(at, text.indexOf(`</div>`, at));
     const after = text.slice(at, next < 0 ? undefined : next);
-    // A heading over the picker, or the title beside its chip.
-    const heading = /<div class="ts-sub-h"><span>([^<]*)<\/span><\/div>|<div class="field ts-pchip-f[^"]*"><span>([^<]*)<\/span>/g;
+    const heading = /<div class="ts-sub-h"><span>([^<]*)<\/span><\/div>/g;
     let last: RegExpExecArray | null = null;
     for (let m = heading.exec(before); m !== null; m = heading.exec(before)) last = m;
     const lastHeadAt = last === null ? -1 : last.index;
@@ -108,7 +107,7 @@ function pickers(text: string): Picker[] {
     if (group.includes(`class="ts-swatch `)) inGroup.push([group.indexOf(`class="ts-swatch `), "swatches"]);
     parts.push(...inGroup.sort((a, b) => a[0] - b[0]).map(([, p]) => p));
     if (/<span>Custom<\/span>|>Custom</.test(after.slice(group.length))) parts.push("custom");
-    out.push({ heading: last?.[1] ?? last?.[2] ?? "", parts, defaultText: chip?.[2], defaultTitle: chip?.[1] });
+    out.push({ heading: last?.[1] ?? "", parts, defaultText: chip?.[2], defaultTitle: chip?.[1] });
     at = next;
   }
   return out;
@@ -270,8 +269,7 @@ describe("colorPickerView", () => {
       const text = flat(withForm("#FF0000", "solid"));
       expect(text).toContain(">Solid<");
       expect(text).toContain(">Gradient<");
-      // No form is called Rainbow (the chip may name the color in use).
-    expect(text).not.toContain(">Rainbow</button>");
+      expect(text).not.toContain(">Rainbow<");
     });
 
     it("is the last of the Gradient swatches, not among the solid ones", () => {
@@ -356,8 +354,7 @@ describe("every card draws the same picker", () => {
     // Border, pattern and effect take Solid and Gradient; the tile's own
     // color too, its switch titled Color as the card's heading. No card has
     // a Rainbow form: it is a swatch.
-    // No form is called Rainbow (the chip may name the color in use).
-    expect(text).not.toContain(">Rainbow</button>");
+    expect(text).not.toContain(">Rainbow<");
     expect(list.filter((p) => p.parts[0] === "form").map((p) => p.heading)).toEqual(["Border color", "Pattern color", "Effect color"]);
     const own = text.indexOf(`role="radiogroup" aria-label=Color`);
     expect(own).toBeGreaterThan(-1);
@@ -372,8 +369,7 @@ describe("every card draws the same picker", () => {
     const own = text.indexOf(`role="radiogroup" aria-label=Color`);
     expect(own).toBeGreaterThan(-1);
     expect(text.slice(own)).toMatch(/^[^]*?aria-checked=true\s+class=on[^>]*>Gradient</);
-    // No form is called Rainbow (the chip may name the color in use).
-    expect(text).not.toContain(">Rainbow</button>");
+    expect(text).not.toContain(">Rainbow<");
     const row = text.slice(text.indexOf(`<div class="ts-swatches"`, own));
     expect(row.indexOf("title=Rainbow")).toBeGreaterThan(row.indexOf("title=Gradient from"));
     expect(text).toContain(`class="ts-swatch on" aria-pressed=true\n    title=Rainbow`);

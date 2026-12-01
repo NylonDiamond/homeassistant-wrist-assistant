@@ -439,7 +439,7 @@ describe("the Clear look's Color", () => {
     expect(partTitle(host, "color")).toBe(CLEAR_GLOW_COLOR_TITLE);
     const all = flat(renderTileInspector(host));
     const text = colorPart(all);
-    expect(text).toContain(`<h4>${CLEAR_GLOW_COLOR_TITLE}</h4>`);
+    expect(text).toContain(`<span>${CLEAR_GLOW_COLOR_TITLE}</span>`);
     expect(text).toContain(CLEAR_GLOW_LIGHT_NOTE);
     expect(text).not.toContain(CLEAR_GLOW_GRADIENT_NOTE);
     // One glow color: no Fill row at all.

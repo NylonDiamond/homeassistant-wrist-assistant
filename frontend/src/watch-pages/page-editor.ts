@@ -963,7 +963,7 @@ export class WaPageEditor extends LitElement {
    * pointer, set straight on the tile's box (`onInspectorHover`), so a
    * hover never redraws the editor. */
   private headLit?: TileHeadPart;
-  /** The pointer is on When it is off or a state's row, so `hoverState` is that row's. */
+  /** The pointer is on When it is off, so `hoverState` is that row's. */
   private offWhileHovered = false;
   /** The press now under way began on the tile already selected. */
   private pressedSelected = false;
@@ -5547,31 +5547,27 @@ export class WaPageEditor extends LitElement {
   /** The pointer moved onto something in the tile inspector: the part of the
    * selected tile its settings row stands for lights (`tileHeadPartAt`), none
    * outside the settings. On a row about the off look, the stage shows the
-   * tile off, and on a state's row in that state (`showStateWhileHovered`). */
+   * tile off (`showOffWhileHovered`). */
   private onInspectorHover = (e: PointerEvent): void => {
     const target = e.target instanceof Element ? e.target : null;
     this.lightHeadPart(tileHeadPartAt(target));
-    // A state's row in the States card shows the tile in that state.
-    const stateRow = target?.closest<HTMLElement>(".ts-state-row[data-state]");
-    const state = stateRow?.dataset["state"]
-      ?? (target !== null && target.closest(".ts-sec[data-part=\"whenOff\"]") !== null ? "off" : undefined);
-    this.showStateWhileHovered(state);
+    this.showOffWhileHovered(target?.closest(".ts-sec[data-part=\"whenOff\"]") !== null && target !== null);
   };
 
   private onInspectorLeave = (): void => {
     this.lightHeadPart(undefined);
-    this.showStateWhileHovered(undefined);
+    this.showOffWhileHovered(false);
   };
 
   /** While the pointer is on When it is off, the selected tile's entity is
-   * tried as off on the stage, and on a state's row in the States card as
-   * that state, as the Live strip's states are while they are pointed at. */
-  private showStateWhileHovered(state: string | undefined): void {
+   * tried as off on the stage, as the Live strip's states are while they are
+   * pointed at. */
+  private showOffWhileHovered(on: boolean): void {
     const page = this.currentPage();
     const tile = page === undefined || this.selectedTileId === undefined ? undefined : this.tileOn(page, this.selectedTileId);
     const id = tile === undefined || !tileHeadHasEntity(tile) ? undefined : tileEntityId(tile);
-    if (state !== undefined && id !== undefined) {
-      if (this.hoverState?.entityId !== id || this.hoverState.state !== state) this.hoverState = { entityId: id, state };
+    if (on && id !== undefined) {
+      if (this.hoverState?.entityId !== id || this.hoverState.state !== "off") this.hoverState = { entityId: id, state: "off" };
       this.offWhileHovered = true;
     } else if (this.offWhileHovered) {
       this.offWhileHovered = false;

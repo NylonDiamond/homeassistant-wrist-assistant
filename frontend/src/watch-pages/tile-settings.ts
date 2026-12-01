@@ -73,7 +73,6 @@ import {
   watchTileBackgroundSettings,
   watchTileBorderSettings,
   type WatchStateRow,
-  type WatchTileStateCard,
   WATCH_STATE_ROW_SETTERS,
   watchTileStateCards,
   watchTileStateIcons,
@@ -83,8 +82,7 @@ import {
 import { watchDecimalOptions, watchStateEmptyText, watchStylingChoices, watchStylingLabel, watchStylingReset, watchStylingSlider, watchStylingTheme, watchTitleSwatches } from "./tile-styling.js";
 import { watchPageSwatchTheme } from "./page-settings-model.js";
 import type { OneLookPreviewModel } from "./one-look/render.js";
-import { type ColorPickerView, type ColorTrial, colorPickerView, watchPageColors } from "./color-picker.js";
-import { popChip } from "./pop-chip.js";
+import { type ColorPickerView, type ColorTrial, colorPickerView } from "./color-picker.js";
 import { MIXED_WORD, acrossPicked, everyPicked, firstPicked, pickedMixed, somePicked } from "./multi-pick.js";
 import { type SettingDevice, settingPointer } from "../watch-settings.js";
 import { type TileSettingsHost, extendHost, hostDevice, hostDeviceNoun, phoneWordsFor, watchLinkDocument } from "./editor-host.js";
@@ -814,7 +812,7 @@ function oneLook(host: TileSettingsHost): boolean {
  * is, with the reason under it. The disabled fieldset of hold and slide,
  * laid out as if it were not there. */
 function greyed(reason: string, body: TemplateResult | typeof nothing): TemplateResult {
-  return html`<fieldset class="ts-plain ts-off" disabled title=${reason}>${body}</fieldset><div class="hint keep ts-under">${reason}</div>`;
+  return html`<fieldset class="ts-plain ts-off" disabled>${body}</fieldset><div class="hint keep ts-under">${reason}</div>`;
 }
 
 /** Whether the section is one line rather than a card: the webhook inbox's,
@@ -1025,16 +1023,13 @@ export function watchTileSectionChanged(host: TileSettingsHost, section: WatchTi
 
 // ── the tile inspector's groups ──────────────────────────────────────────
 
-/** Where the tile inspector stands its settings: the top card with the
- * tile's name, what it controls and its layout (`top`), then every other
- * setting, open, in a card of its own per subject: its icon, its color and
- * background, its text, a look per state, what it does, its bar, and where
- * it shows (Jesse's order, 2026-11-30; the layout mock is
- * `docs/tile-editor-layout-mock-2026-11` in the app repo). */
-export type TileInspectorGroup = "top" | "icon" | "color" | "text" | "states" | "does" | "bar" | "where";
+/** Where the tile inspector stands its settings: the top card of the settings
+ * most people want, large (`top`), then every other setting, open, in a card
+ * of its own per kind (Jesse's "Big and small", 2026-11-02). */
+export type TileInspectorGroup = "top" | "color" | "surface" | "text" | "does" | "where";
 
 /** The groups in their order. */
-export const TILE_INSPECTOR_GROUPS: readonly TileInspectorGroup[] = ["top", "icon", "color", "text", "states", "does", "bar", "where"];
+export const TILE_INSPECTOR_GROUPS: readonly TileInspectorGroup[] = ["top", "color", "surface", "text", "does", "where"];
 
 /**
  * One section of the tile inspector. Most are a settings section as it is;
@@ -1047,48 +1042,44 @@ export const TILE_INSPECTOR_GROUPS: readonly TileInspectorGroup[] = ["top", "ico
  * `arrange`, the tile's layout (`arrange-card.ts`), and `entity`, what the
  * tile controls.
  */
-export type TileInspectorPart = Exclude<WatchTileSettingsSection, "icon"> | "color" | "iconColor" | "icon" | "iconLook" | "glow" | "whenOff" | "tapAnimation" | "tap" | "arrange" | "entity" | "bar" | "stateIcons";
+export type TileInspectorPart = Exclude<WatchTileSettingsSection, "icon"> | "color" | "iconColor" | "icon" | "iconLook" | "glow" | "whenOff" | "tapAnimation" | "tap" | "arrange" | "entity";
 
 /**
  * Where each part goes, as one table, in reading order. The top card is what
- * the tile controls and its layout, beside the head. Icon is the glyph, its
- * color, size and shadow, and its glow. Color and background is the tile's
- * fill, how it looks off, its pattern, effect and border; a removed kind's
- * one line and a header's look lead it, as the look they are. Text is the
- * name and the state words, States the icon and colors per state. What it
- * does leads with what the tile's own kind holds (`TILE_KIND_PARTS`: an
- * iPhone tile's task, a special task, an iPhone key, a home map's or a
- * library tile's target, a link's page, the reply of a request), then the
- * tap beside the hold and slide pad and the tap animation. Bar is the
- * brightness bar (the State task's bar card), and Where it shows is when the
- * tile shows, a smart rule's size and the iPhone extras of a watch's editor.
+ * the tile controls and what a tap does, its icon and color, and its layout.
+ * Look is the rest of how the tile is drawn; a removed kind's one line leads
+ * it, standing for everything else, and a header's look comes first too, as
+ * the look it is. What it does holds what the tile's own kind holds
+ * (`TILE_KIND_PARTS`: an iPhone tile's task, a special task, an iPhone key, a
+ * home map's or a library tile's target, a link's page, the reply of a
+ * request), then the rest of the tap. Where it shows is when the tile shows,
+ * a smart rule's size, and the iPhone extras of a watch's editor last, as
+ * the aside they are.
  */
 export const TILE_INSPECTOR_PARTS: readonly (readonly [TileInspectorPart, TileInspectorGroup])[] = [
   ["entity", "top"],
+  ["tap", "top"],
+  ["icon", "top"],
+  ["iconColor", "top"],
+  ["color", "top"],
   ["arrange", "top"],
-  ["icon", "icon"],
-  ["iconColor", "icon"],
-  ["iconLook", "icon"],
-  ["glow", "icon"],
   ["removed", "color"],
   ["header", "color"],
-  ["color", "color"],
+  ["iconLook", "color"],
   ["whenOff", "color"],
-  ["background", "color"],
-  ["border", "color"],
+  ["glow", "color"],
+  ["background", "surface"],
+  ["border", "surface"],
   ["text", "text"],
   ["state", "text"],
-  ["stateIcons", "states"],
   ["phoneTile", "does"],
   ["special", "does"],
   ["phone", "does"],
   ["target", "does"],
   ["opens", "does"],
   ["request", "does"],
-  ["tap", "does"],
   ["action", "does"],
   ["tapAnimation", "does"],
-  ["bar", "bar"],
   ["visibility", "where"],
   ["size", "where"],
   ["phoneExtras", "where"],
@@ -1101,12 +1092,10 @@ export const TILE_KIND_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspe
 
 /** Each group's title. The top card has none. */
 export const TILE_INSPECTOR_GROUP_WORDS: Readonly<Record<Exclude<TileInspectorGroup, "top">, { title: string }>> = {
-  icon: { title: "Icon" },
-  color: { title: "Color and background" },
+  color: { title: "Look" },
+  surface: { title: "Background and border" },
   text: { title: "Text" },
-  states: { title: "States" },
   does: { title: "What it does" },
-  bar: { title: "Bar" },
   where: { title: "Where it shows" },
 };
 
@@ -1115,7 +1104,7 @@ const PART_TITLES: Readonly<Partial<Record<TileInspectorPart, string>>> = {
   color: "Tile color",
   iconColor: "Icon color",
   icon: "Icon",
-  iconLook: "Size and shadow",
+  iconLook: "Icon",
   glow: "Glow",
   whenOff: "When it is off",
   tapAnimation: "Tap animation",
@@ -1125,8 +1114,6 @@ const PART_TITLES: Readonly<Partial<Record<TileInspectorPart, string>>> = {
   entity: "Controls",
   tap: "Tap",
   action: "Hold and slide",
-  bar: "Bar",
-  stateIcons: "State icons and colors",
 };
 
 /** The groups of the tile on `host`, each with its parts in reading order;
@@ -1156,12 +1143,6 @@ export function tileInspectorParts(host: TileSettingsHost): { group: TileInspect
         return tileArrangeShown(host);
       case "entity":
         return host.domainStyle !== true && tileHeadHasEntity(host.tile);
-      case "state":
-        return sections.includes("state") && stateCardsOf(host, "rest").length > 0;
-      case "bar":
-        return sections.includes("state") && stateCardsOf(host, "bar").length > 0;
-      case "stateIcons":
-        return sections.includes("icon") && host.domainStyle !== true && stateIconsCard(host) !== undefined;
       default:
         return sections.includes(part);
     }
@@ -1176,11 +1157,11 @@ export function tileInspectorParts(host: TileSettingsHost): { group: TileInspect
  * rest (what a kind's own task shows, the entity, the tap's action, Show
  * tile, the size and the arrangement) are one tile's. */
 const PICKED_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>([
-  "color", "iconColor", "icon", "iconLook", "glow", "whenOff", "background", "border", "text", "state", "bar", "tapAnimation",
+  "color", "iconColor", "icon", "iconLook", "glow", "whenOff", "background", "border", "text", "state", "tapAnimation",
 ]);
 
 /** The parts the Icon and color section is split into. */
-const ICON_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["color", "iconColor", "icon", "iconLook", "glow", "whenOff", "tapAnimation", "stateIcons"]);
+const ICON_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["color", "iconColor", "icon", "iconLook", "glow", "whenOff", "tapAnimation"]);
 
 /** The grey line a group carries for its parts left out while several tiles
  * are picked. */
@@ -1208,7 +1189,7 @@ export function pickedInspectorParts(host: TileSettingsHost): {
   })));
   const kinds = new Set(pick.tiles.map((t) => tileKind(tileEntityId(t))));
   const shared = (part: TileInspectorPart): boolean =>
-    PICKED_PARTS.has(part) && ((part !== "state" && part !== "bar") || kinds.size === 1)
+    PICKED_PARTS.has(part) && (part !== "state" || kinds.size === 1)
     && each.every((t) => t.parts.includes(part) && !t.off(part));
   const groups: { group: TileInspectorGroup; parts: TileInspectorPart[] }[] = [];
   const hidden = new Map<TileInspectorGroup, TileInspectorPart[]>();
@@ -1238,8 +1219,7 @@ function partResetEdit(host: TileSettingsHost, part: TileInspectorPart): ((d: Wa
 const PART_KEYS: Readonly<Partial<Record<TileInspectorPart, readonly string[]>>> = {
   icon: ["iconPhotoId", "iconPhotoLook"],
   iconColor: ["glyphColorHex"],
-  iconLook: ["iconSizeOverride", "iconShadow"],
-  stateIcons: ["stateIcons", "stateColors", "stateGlyphColors"],
+  iconLook: ["iconSizeOverride", "iconShadow", "stateIcons", "stateColors", "stateGlyphColors"],
   glow: ["iconGlow"],
   whenOff: ["dimWhenOff", "activeIconAnimationEnabled"],
   tapAnimation: ["iconTapAnimation"],
@@ -1252,11 +1232,8 @@ const PART_READS: Readonly<Partial<Record<TileInspectorPart, (tile: WatchPageTil
   iconColor: (t) => watchTileIconSettings(t).glyphColor,
   iconLook: (t) => {
     const s = watchTileIconSettings(t);
-    return [s.iconSize, s.iconShadow];
-  },
-  stateIcons: (t) => {
     const map = (v: unknown) => (typeof v === "object" && v !== null && Object.keys(v).length > 0 ? v : undefined);
-    return [map(t.stateIcons), map(t.stateColors), map(t.stateGlyphColors)];
+    return [s.iconSize, s.iconShadow, map(t.stateIcons), map(t.stateColors), map(t.stateGlyphColors)];
   },
   tap: (t) => watchSingleTapSettings(t).resolvedLabel,
   action: (t) => {
@@ -1304,17 +1281,12 @@ export function watchTileInspectorPartChanged(host: TileSettingsHost, part: Tile
     }
     case "iconColor":
     case "iconLook":
-    case "stateIcons":
     case "glow":
     case "whenOff":
     case "tapAnimation":
     case "tap":
     case "action":
       return readsOtherThanDefault(tile, PART_KEYS[part]!, PART_READS[part]!);
-    case "state":
-      return stateKeysChanged(host, stateKeys("rest"));
-    case "bar":
-      return stateKeysChanged(host, stateKeys("bar"));
     default:
       return watchTileSectionChanged(host, part);
   }
@@ -1355,22 +1327,18 @@ export function watchTileInspectorPartReset(host: TileSettingsHost, part: TileIn
     }
     case "iconColor":
     case "iconLook":
-    case "stateIcons":
     case "glow":
     case "whenOff":
     case "tapAnimation":
     case "tap":
     case "action":
       return keysAtDefault(host, PART_KEYS[part]!);
-    case "state":
-      return stateKeysReset(host, stateKeys("rest"));
-    case "bar":
-      return stateKeysReset(host, stateKeys("bar"));
     case "text":
     case "request":
       return keysAtDefault(host, SECTION_KEYS[part]!);
     case "visibility":
       return (d) => setWatchTileShowAlways(d, pageId, tileId);
+    case "state":
     case "border":
     case "background":
       return (d) => (host.domainStyle === true ? clearWatchTileTask : resetWatchTileTask)(d, pageId, tileId, part);
@@ -1408,16 +1376,13 @@ function partBody(host: TileSettingsHost, part: TileInspectorPart, extras: TileS
       // beside it (a rule's style holds no photo).
       if (host.domainStyle === true) return renderIconGlyph(host, true);
       return html`<div class="ts-top-src">${renderIconSource(host)}</div>${iconPhotoShown(host) ? html`<div class="ts-top-photo">${renderIconPhoto(host)}</div>` : renderIconGlyph(host, true)}`;
-    case "iconLook":
-      return renderIconLook(host);
-    case "stateIcons":
-      // Per state of one entity: one tile's, so never drawn with several
-      // picked (the States card's grey line names it then).
-      return renderStateIcons(host);
-    case "state":
-      return renderState(host, "rest");
-    case "bar":
-      return renderState(host, "bar");
+    case "iconLook": {
+      // State icons and colors are per state of one entity: one tile's.
+      const look = renderIconLook(host);
+      if (host.domainStyle === true) return look;
+      const states = host.picked === undefined ? stateIconsCard(host) : undefined;
+      return html`${host.picked !== undefined ? renderStateIconsOff(host) : states === undefined ? nothing : renderStateIcons(host)}<div class="ts-group">${look}</div>`;
+    }
     case "tap":
       return renderSingleTap(host);
     case "action":
@@ -1512,9 +1477,7 @@ function renderPart(host: TileSettingsHost, part: TileInspectorPart, changed: bo
   const head = heading === "none" ? nothing
     : heading === "sub" ? html`<div class="ts-sec-h ts-sec-sub"><h5>${title}</h5>${tag}${partMarks(host, part, changed, title)}</div>`
     : html`<div class="ts-sec-h"><h4>${title}</h4>${tag}${partMarks(host, part, changed, title)}</div>`;
-  // A short part's title stands beside its rows, not over them.
-  const side = heading === "main" && SIDE_TITLE_PARTS.has(part);
-  return html`<section class="ts-sec" data-part=${part} data-layout=${side ? "side" : "stack"} aria-label=${title}>
+  return html`<section class="ts-sec" data-part=${part} aria-label=${title}>
     ${head}
     <div class="sec-b ts-sec-b"><fieldset class="ts-body" id=${`ts-body-${part}`} ?disabled=${host.busy} aria-label=${title}>
       ${part === "phoneExtras" ? html`<p class="hint">${WATCH_PHONE_EXTRAS_HINT}</p>` : nothing}
@@ -1523,15 +1486,8 @@ function renderPart(host: TileSettingsHost, part: TileInspectorPart, changed: bo
   </section>`;
 }
 
-/** The parts whose title stands in a column beside their rows, its dot
- * beside it and Reset at the row's end, so a part of one or two rows takes
- * no heading line of its own (Jesse's compact editor, pass 2, 2026-11-30). */
-export const SIDE_TITLE_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>([
-  "iconColor", "iconLook", "glow", "color", "whenOff", "background", "border", "text", "state", "tap", "action", "visibility",
-]);
-
 /** The parts whose one row names them already, so they need no heading. */
-const HEADLESS_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["tapAnimation", "icon", "bar", "stateIcons"]);
+const HEADLESS_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["tapAnimation"]);
 
 /** The kind card's title: the tile's kind by name ("Home map", "Camera",
  * "HTTP action"), or the first part's own title on a tile with no entity. */
@@ -1608,7 +1564,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
     // What the tile's own kind holds leads What it does, as one card.
     const kind = id === "does" ? parts.flatMap((p, i) => (TILE_KIND_PARTS.has(p) ? [i] : [])) : [];
     const rest = parts.flatMap((_p, i) => (kind.includes(i) ? [] : [i]));
-    return html`<section class="ts-grp" data-group=${id} aria-label=${words.title} @pointerover=${showRowHint} @focusin=${showRowHint} @pointerleave=${clearRowHint}>
+    return html`<section class="ts-grp" data-group=${id} aria-label=${words.title}>
       <div class="ts-grp-h"><h3 class="ts-grp-t">${words.title}</h3>${n === 0 ? nothing : html`<span class="ts-grp-n"><i aria-hidden="true"></i>${n} changed</span>`}</div>
       ${kind.length === 0 ? nothing : renderKindCard(host, kind.map((i) => parts[i]!), kind.map((i) => changed[i]!), extras)}
       ${rest.map((i) => renderPart(host, parts[i]!, changed[i]!, extras, HEADLESS_PARTS.has(parts[i]!) ? "none" : "main"))}
@@ -1617,106 +1573,28 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
   };
   const top = groups.find((g) => g.group === "top")?.parts ?? [];
   const topPart = (p: TileInspectorPart) => (top.includes(p) ? renderTopPart(host, p, changedOf(p), extras) : nothing);
+  const photo = top.includes("icon") && host.domainStyle !== true && iconPhotoShown(host);
   const anyTop = extras.head !== undefined || top.length > 0 || hidden.has("top");
-  const cards = TILE_INSPECTOR_GROUPS.flatMap((id) => (id === "top" || !groups.some((g) => g.group === id) ? [] : [id]));
   return html`<div class="ts-root ts-insp">
     ${!anyTop ? nothing : html`<section class="ts-top" aria-label="Main settings">
       ${extras.head ?? nothing}
-      ${top.includes("entity") ? html`<div class="ts-top-row">${topPart("entity")}</div>` : nothing}
+      ${top.includes("entity") || top.includes("tap") ? html`<div class="ts-top-row ts-top-two">${topPart("entity")}${topPart("tap")}</div>` : nothing}
+      ${top.includes("iconColor")
+        // Icon, then Icon color under the icon it colors, then Tile color,
+        // each on a row of its own so their controls line up.
+        ? html`<div class="ts-top-row ts-top-look">${topPart("icon")}</div><div class="ts-top-row ts-top-alone">${topPart("iconColor")}</div><div class="ts-top-row ts-top-alone">${topPart("color")}</div>`
+        : top.includes("icon") || top.includes("color") ? html`<div class="ts-top-row ts-top-look ${photo ? "has-photo" : ""}">${topPart("icon")}${topPart("color")}</div>` : nothing}
       ${topPart("arrange")}
       ${leftNote("top")}
     </section>`}
-    ${renderJumpBar(cards.length < 2 ? [] : cards, (id) => (groups.find((g) => g.group === id)?.parts ?? []).some(changedOf))}
-    <div class="ts-groups">${cards.map(card)}</div>
+    <div class="ts-groups">
+      ${card("color")}
+      ${card("surface")}
+      ${card("text")}
+      ${card("does")}
+      ${card("where")}
+    </div>
   </div>`;
-}
-
-/** What a card's hint line says while no row is pointed at. */
-export const HINT_LINE_IDLE = "Point at a row to read what it does.";
-
-/** A hint that stays under its row: a warning, an error, a status line, one
- * that is kept on purpose, or one holding a control of its own. A greyed
- * switch's reason goes to the hint line, as its tooltip says it too. */
-function keptHint(el: Element): boolean {
-  if (el.matches(".ts-off:has(> .field.check) + .hint")) return false;
-  return el.matches(".warn, .err, .keep, [role=status]") || el.querySelector("button, a, input, select") !== null;
-}
-
-/** The help of the row `target` is in: the hints right after the row (or
- * after the box it sits in), else the one hint of its part. Empty where it
- * has none. The row's title leads it. */
-export function rowHintOf(target: Element): { title: string; text: string } {
-  const part = target.closest(".ts-sec, .ts-kind");
-  if (part === null) return { title: "", text: "" };
-  const hintsAfter = (row: Element): string[] => {
-    const out: string[] = [];
-    for (let n = row.nextElementSibling; n !== null && n.matches(".hint"); n = n.nextElementSibling) {
-      if (!keptHint(n)) out.push((n.textContent ?? "").trim());
-    }
-    return out.filter((t) => t !== "");
-  };
-  let row: Element | null = target;
-  while (row !== null && row !== part) {
-    if (!row.matches(".hint")) {
-      const text = hintsAfter(row);
-      if (text.length > 0) {
-        const title = row.querySelector(":scope > span:first-child, .field > span:first-child, .ts-state-label")?.textContent?.trim() ?? "";
-        return { title, text: text.join(" ") };
-      }
-    }
-    row = row.parentElement;
-  }
-  const all = [...part.querySelectorAll(".hint")].filter((h) => !keptHint(h) && (h.textContent ?? "").trim() !== "");
-  return all.length === 1 ? { title: "", text: all[0]!.textContent!.trim() } : { title: "", text: "" };
-}
-
-/** The one hint line, under the jump bar. */
-function hintLineOf(e: Event): HTMLElement | null | undefined {
-  return (e.currentTarget as HTMLElement | null)?.closest(".ts-insp")?.querySelector<HTMLElement>(":scope > .ts-jump-w > .ts-hintline");
-}
-
-/** Pointing at a row (or moving the focus to it) puts its help in the hint
- * line under the jump bar, which stays in view and shows while Help is on;
- * the hints under the rows stay hidden then, so the cards hold no help line
- * of their own and never move. */
-function showRowHint(e: Event): void {
-  const line = hintLineOf(e);
-  const target = e.target instanceof Element ? e.target : null;
-  if (line === null || line === undefined || target === null) return;
-  const { title, text } = rowHintOf(target);
-  if (text === "") return;
-  const b = document.createElement("b");
-  b.textContent = title === "" ? "" : `${title.replace(/[.:]$/, "")}. `;
-  line.replaceChildren(b, document.createTextNode(text));
-  line.title = text;
-}
-
-function clearRowHint(e: Event): void {
-  const line = hintLineOf(e);
-  if (line === null || line === undefined) return;
-  line.textContent = HINT_LINE_IDLE;
-  line.removeAttribute("title");
-}
-
-/**
- * The jump bar over the cards: one link per card, in the cards' order, with
- * its hue and a dot while the card holds a change. A click scrolls its card
- * into view and lights it for a moment. It stays at the top of the inspector
- * as it scrolls, and hides nothing: every card stays open.
- */
-function renderJumpBar(ids: readonly Exclude<TileInspectorGroup, "top">[], changed: (id: Exclude<TileInspectorGroup, "top">) => boolean): TemplateResult {
-  const go = (e: Event, id: string) => {
-    const root = (e.currentTarget as HTMLElement).closest(".ts-insp");
-    const card = root?.querySelector<HTMLElement>(`.ts-grp[data-group="${id}"]`);
-    if (card === null || card === undefined) return;
-    card.scrollIntoView({ block: "start", behavior: "smooth" });
-    card.classList.remove("ts-lit");
-    void card.offsetWidth;
-    card.classList.add("ts-lit");
-  };
-  return html`<div class="ts-jump-w">${ids.length === 0 ? nothing : html`<nav class="ts-jump" aria-label="Jump to a card">${ids.map((id) => html`<button type="button" class="ts-jump-b" data-group=${id}
-      @click=${(e: Event) => go(e, id)}><i aria-hidden="true"></i>${TILE_INSPECTOR_GROUP_WORDS[id].title}${changed(id) ? html`<b class="ts-jump-dot" title="Changed"></b>` : nothing}</button>`)}</nav>`}
-    <p class="ts-hintline" aria-hidden="true">${HINT_LINE_IDLE}</p></div>`;
 }
 
 // ── the inspector's head ─────────────────────────────────────────────────
@@ -2551,9 +2429,6 @@ function renderIconGlow(host: TileSettingsHost): TemplateResult {
       }), glow.brightness))}
       <div class="hint ts-under">100% is the tile's own glow. Off and on keep their difference.</div>
       ${colorPickerView({
-    page: pageColors(host),
-    chip: true,
-    chipDefault: "#FFFFFF",
         label: "Glow color",
         color: colourValue,
         swatches: watchThemeSwatches(theme, false),
@@ -2699,9 +2574,6 @@ function renderTileColor(host: TileSettingsHost, defaultColor: string | undefine
   const lookNote = clear ? clearNote : oneLook(host) ? oneLookColorNote(mode, hostDevice(host)) : undefined;
   const rainbowNote = oneLook(host) ? ONE_LOOK_RAINBOW_NOTE : `The ${hostDeviceNoun(host)} cycles the tile through every color.`;
   return html`${colorPickerView({
-    page: pageColors(host),
-    chip: true,
-    ...(defaultColor === undefined ? {} : { chipDefault: defaultColor }),
     color: differ ? undefined : color,
     swatches,
     swatchesLabel: `${watchThemeDisplayName(theme)} colors`,
@@ -2792,11 +2664,9 @@ function renderGlyphColor(host: TileSettingsHost): TemplateResult {
     if (v === undefined) return commit(host, "glyphColor", edit(null));
     commit(host, "glyphColor", edit(v), { typing, ...reasonOf(watchColorRefusal(v, hostDevice(host))) });
   };
+  const shadowMixed = pickedMixed(host, ICON_SHADOW_READ);
   const hard = somePicked(host, () => iconColorHardToSee(watchTileIconSettings(host.tile).glyphColor, watchTileIconSettings(host.tile).color ?? kindDefaults(host).color));
   return html`${colorPickerView({
-    page: pageColors(host),
-    chip: true,
-    chipDefault: "#FFFFFF",
     color: differ ? undefined : s.glyphColor,
     swatches: ICON_COLOR_SWATCHES,
     swatchesLabel: "Icon colors",
@@ -2807,10 +2677,14 @@ function renderGlyphColor(host: TileSettingsHost): TemplateResult {
     custom: { shown: typed(host, "glyphColor") ?? (differ ? undefined : watchCustomBoxColor(s.glyphColor)), pick: (v) => set(v, true) },
     wrap: (body) => typingField(host, "glyphColor", body),
   })}
-    ${hard
-      // Icon shadow is its own row under Size and shadow, in the same card.
-      ? html`<div class="ts-ic-foot"><span class="ts-ic-warn" role="status">${s.iconShadow ? ICON_COLOR_HARD_TO_SEE_NOTE : ICON_COLOR_HARD_TO_SEE_SHADOW_NOTE}</span></div>`
-      : nothing}
+    <div class="ts-ic-foot">
+      <label class="ts-ic-shadow" title="A soft dark shadow under the icon, so it stands off the tile">
+        <input type="checkbox" .checked=${s.iconShadow} .indeterminate=${shadowMixed}
+          @change=${(e: Event) => commit(host, "iconShadow", (d) => setWatchTileIconShadow(d, host.pageId, host.tileId, (e.target as HTMLInputElement).checked))} />
+        <span>Icon shadow</span>
+      </label>
+      ${hard ? html`<span class="ts-ic-warn" role="status">${s.iconShadow ? ICON_COLOR_HARD_TO_SEE_NOTE : ICON_COLOR_HARD_TO_SEE_SHADOW_NOTE}</span>` : nothing}
+    </div>
     <div class="hint ts-under">${ICON_COLOR_NOTE}</div>`;
 }
 
@@ -2875,8 +2749,6 @@ function renderText(host: TileSettingsHost): TemplateResult {
     ${aaField(host, "Design", watchFontDesignMenu(t.fontDesign), designStyle, mixed((s) => s.fontDesign),
       (v) => (d) => setWatchTileFontDesign(d, host.pageId, host.tileId, v), "fontDesign")}
     ${colorPickerView({
-    page: pageColors(host),
-    chip: true,
       label: "Name color",
       color: t.labelColor,
       swatches: watchStylingTheme(watchPageSwatchTheme(host.page))?.pageTitleSwatches ?? watchTitleSwatches(),
@@ -2919,15 +2791,13 @@ export function watchTileNamesItself(tile: WatchPageTile): boolean {
   return tileKind(tileEntityId(tile)) === "http_action" && tile.httpResponseDisplay === "tileValue";
 }
 
-/** What a Weight or Design button says: "Aa", drawn in its own weight or
- * design, so the row shows each choice rather than naming it and Weight and
- * Design fit on one line. The full name is its tooltip and what a screen
- * reader says (Jesse's compact editor, 2026-11-30). */
-export const AA_SAMPLE = "Aa";
+/** The short words a Weight or Design button carries where the full name
+ * would not fit five to a row; the full name is its tooltip. */
+const AA_SHORT: Readonly<Record<string, string>> = { regular: "Reg", medium: "Med", semibold: "Semi" };
 
 /** A label's Weight or Design as one segmented row that never wraps, each
- * button an "Aa" in its own weight or design (`style`); a stored value the
- * panel does not offer keeps the menu, which shows it. */
+ * button's words drawn in its own weight or design (`style`); a stored
+ * value the panel does not offer keeps the menu, which shows it. */
 function aaField(
   host: TileSettingsHost,
   label: string,
@@ -2940,7 +2810,7 @@ function aaField(
   const pick = (v: string) => commit(host, setting, edit(v));
   if (menu.note !== undefined) return menuField(label, mixedMenu(menu, mixed), pick);
   return segChoice(label, menu.selected, menu.options.map((o) => ({
-    value: o.value, label: o.label, style: style(o.value), short: AA_SAMPLE,
+    value: o.value, label: o.label, style: style(o.value), ...(AA_SHORT[o.value] === undefined ? {} : { short: AA_SHORT[o.value]! }),
   })), pick, { mixed, trial: tileTrial(host, `Label ${label.toLowerCase()}`, edit) });
 }
 
@@ -3266,18 +3136,7 @@ function slidePadTile(host: TileSettingsHost): TemplateResult {
   const name = n > 1 ? `${n} tiles` : text.label !== undefined && text.label !== "" ? text.label : watchTileFallbackName(tile, host.hass.states, watchPagesOf(watchLinkDocument(host)), host.catalog);
   const ends = watchColorEnds(watchTileIconSettings(tile).color ?? kindDefaults(host).color);
   const ground = ends === undefined ? "var(--wa-card-2, #2a2c31)" : `linear-gradient(160deg, ${ends.from}, ${ends.to})`;
-  // The tile in the middle is the tap: it says what a tap does, and a press
-  // on it goes to the Tap row above the pad, where it is set.
-  const tap = host.domainStyle === true || watchSingleTapMenu(tile) === undefined ? undefined : watchSingleTapSettings(tile).resolvedLabel;
-  if (tap === undefined) return html`<div class="ts-pad-tile" aria-hidden="true" style=${`--pad-ground:${ground}`}><span>${name}</span></div>`;
-  const go = (e: Event) => {
-    const row = (e.currentTarget as HTMLElement).closest(".ts-grp")?.querySelector<HTMLElement>(`.ts-sec[data-part="tap"]`);
-    if (row === null || row === undefined) return;
-    row.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    row.querySelector<HTMLElement>("select, button")?.focus({ preventScroll: true });
-  };
-  return html`<button type="button" class="ts-pad-tile ts-pad-tap" style=${`--pad-ground:${ground}`} title="Set what a tap does"
-    aria-label=${`Tap: ${tap}. Set what a tap does`} @click=${go}><span>${name}</span><small>Tap: ${tap}</small></button>`;
+  return html`<div class="ts-pad-tile" aria-hidden="true" style=${`--pad-ground:${ground}`}><span>${name}</span></div>`;
 }
 
 /** A Run HTTP Action direction's banner: on or off, and for how long. */
@@ -3369,8 +3228,6 @@ function renderHeader(host: TileSettingsHost): TemplateResult {
       : html`<div class="hint ts-under">A line across the page. Pick Label for words between two lines.</div>`}
     ${typingField(host, "headerGlow", sliderField("Line glow", glow, setGlow, { min: 0, max: 100, step: 5, def: 0, unit: "%" }), watchGlowPercent(h.glow))}
     ${colorPickerView({
-    page: pageColors(host),
-    chip: true,
       label: "Color",
       color: h.color,
       swatches: watchThemeSwatches(theme, false),
@@ -3648,13 +3505,6 @@ export interface ColorPickerSource extends StylingPaletteSource {
   swatchesLabel?: string;
 }
 
-/** The solid colors the tiles of the page use (`watchPageColors`), which
- * every color picker of the tile settings offers first. */
-function pageColors(host: TileSettingsHost): string[] {
-  const items = host.page?.items;
-  return watchPageColors(Array.isArray(items) ? items : undefined);
-}
-
 /**
  * One color of a card, as every card draws it (`colorPickerView`): Form
  * where the key takes Gradient, then Default, the swatches and Rainbow,
@@ -3684,8 +3534,6 @@ export function colorPicker(host: TileSettingsHost, setting: string, o: ColorPic
   const differ = host.picked !== undefined && pickedValueDiffers(host, o.color);
   const edit = (value: string | null) => (d: WatchPagesDocument) => o.write(d, value);
   return colorPickerView({
-    page: pageColors(host),
-    chip: true,
     label: o.label,
     color: differ ? undefined : color,
     swatches,
@@ -3795,50 +3643,13 @@ function stateRows(host: TileSettingsHost, rows: readonly WatchStateRow[]): (Tem
  * a domain. */
 const NO_DOMAIN_STATE_ROWS: ReadonlySet<string> = new Set(["showTargetTempOnTile", "showCurrentTempOnTile"]);
 
-/** The State task's cards a part draws: the bar card for Bar, every other
- * card for State (the state words and numbers), each with the rows a rule's
- * style keeps. */
-function stateCardsOf(host: TileSettingsHost, which: "bar" | "rest" | "all"): WatchTileStateCard[] {
+function renderState(host: TileSettingsHost): TemplateResult {
   const domain = host.domainStyle === true;
-  return watchTileStateCards(host.tile, { oneLook: oneLook(host) })
-    .filter((card) => which === "all" || (card.id === "bar") === (which === "bar"))
-    .map((card) => (domain ? { ...card, rows: card.rows.filter((row) => !NO_DOMAIN_STATE_ROWS.has(row.key)) } : card))
-    .filter((card) => !domain || card.rows.length > 0);
-}
-
-/** The State task's keys Bar owns (the brightness bar's), or every other. */
-function stateKeys(which: "bar" | "rest"): string[] {
-  return Object.keys(watchStylingReset("state")).filter((key) => key.startsWith("stateBar") === (which === "bar"));
-}
-
-/** Whether the tile holds a value of its own among `keys` of the State task:
- * a rule's style when it holds any, a tile when its rows read other than
- * after their reset. */
-function stateKeysChanged(host: TileSettingsHost, keys: readonly string[]): boolean {
-  const tile = host.tile;
-  if (!keys.some((key) => Object.hasOwn(tile, key))) return false;
-  if (host.domainStyle === true) return true;
-  const read = (t: WatchPageTile) => watchTileStateCards(t).flatMap((c) => c.rows).filter((r) => keys.includes(r.key)).map((r) => [r.key, r.value]);
-  const reset = watchTileIn(stateKeysReset(host, keys)(host.document), host.pageId, host.tileId);
-  return reset === undefined || JSON.stringify(read(tile)) !== JSON.stringify(read(reset));
-}
-
-/** Puts `keys` of the State task back as the task's own Reset does (a rule's
- * style removes them). */
-function stateKeysReset(host: TileSettingsHost, keys: readonly string[]): (d: WatchPagesDocument) => WatchPagesDocument {
-  const { pageId, tileId } = host;
-  const resets = watchStylingReset("state");
-  const clear = host.domainStyle === true;
-  return (d) => editTile(d, pageId, tileId, (tile) => keys.reduce((t, key) => {
-    const value = resets[key];
-    return clear || value === null || value === undefined ? withoutKey(t, key) : { ...t, [key]: structuredClone(value) };
-  }, tile));
-}
-
-function renderState(host: TileSettingsHost, which: "bar" | "rest" | "all" = "all"): TemplateResult {
   const look = oneLook(host);
   const kind = tileKind(tileEntityId(host.tile));
-  const cards = stateCardsOf(host, which);
+  const cards = watchTileStateCards(host.tile, { oneLook: look })
+    .map((card) => (domain ? { ...card, rows: card.rows.filter((row) => !NO_DOMAIN_STATE_ROWS.has(row.key)) } : card))
+    .filter((card) => !domain || card.rows.length > 0);
   if (cards.length === 0) return html`<p class="hint keep">${watchStateEmptyText()}</p>`;
   return html`
     ${cards.map((card) => {
@@ -3919,7 +3730,7 @@ function renderStateIcons(host: TileSettingsHost): TemplateResult | typeof nothi
         const ends = watchColorEnds(value);
         return ends === undefined ? fallback : `linear-gradient(135deg, ${ends.from}, ${ends.to})`;
       };
-      return html`<div class="ts-state-row ${row.overridden ? "own" : ""} ${look ? "ol" : ""}" data-state=${row.key}>
+      return html`<div class="ts-state-row ${row.overridden ? "own" : ""} ${look ? "ol" : ""}">
           <span class="ts-state-glyph ${look ? "tile" : ""}" aria-hidden="true" style=${look ? `--tile:${drawn ?? "#3a3a3c"}` : ""}>${glyph ?? html`<span class="ts-glyph-dot"></span>`}</span>
           <span class="ts-state-label">${row.label}</span>
           <button type="button" class="pe-chip ts-state-color ${open === "color" ? "on" : ""}" aria-expanded=${open === "color" ? "true" : "false"}
@@ -3951,6 +3762,13 @@ function renderStateIcons(host: TileSettingsHost): TemplateResult | typeof nothi
   </div>`;
 }
 
+/** Where State icons and colors would be with several tiles picked: one
+ * grey line, when a picked tile has the card. */
+function renderStateIconsOff(host: TileSettingsHost): TemplateResult | typeof nothing {
+  const has = somePicked(host, () => (watchTileStateIcons(host.tile, host.hass.states[tileEntityId(host.tile)]?.attributes)?.rows.length ?? 0) > 0);
+  return has ? html`<p class="hint keep ts-picked-off">State icons and colors: ${PICKED_HIDDEN_NOTE.toLowerCase()}.</p>` : nothing;
+}
+
 function renderStateIconPicker(host: TileSettingsHost, state: string, icon: string | undefined, tint: string | undefined): TemplateResult {
   const setting = `stateIcon:${state}`;
   // Starts open: a click on the state's Icon button is what asked for it.
@@ -3979,7 +3797,6 @@ function renderStateColorPicker(host: TileSettingsHost, state: string, color: st
   };
   return html`<div class="ts-nested">
     ${colorPickerView({
-    page: pageColors(host),
       color,
       swatches: watchThemeSwatches(theme, false),
       swatchesLabel: `${watchThemeDisplayName(theme)} colors`,
@@ -4014,7 +3831,6 @@ function renderStateGlyphColorPicker(host: TileSettingsHost, state: string, colo
   const hard = iconColorHardToSee(color ?? watchTileIconSettings(host.tile).glyphColor, fill);
   return html`<div class="ts-nested">
     ${colorPickerView({
-    page: pageColors(host),
       color,
       swatches: ICON_COLOR_SWATCHES,
       swatchesLabel: "Icon colors",
@@ -4126,19 +3942,10 @@ const BACKGROUND_READ = {
 function renderBackground(host: TileSettingsHost): TemplateResult {
   const g = watchTileBackgroundSettings(host.tile);
   const reset = (key: string) => resetValue("background", key);
-  // One chip that shows the pattern in use; the patterns open beside it.
-  const patternMixed = pickedMixed(host, BACKGROUND_READ.pattern);
-  const patternWords = patternMixed ? MIXED_WORD : (watchStylingChoices("backgroundPattern").find((c) => c.value === g.pattern)?.label ?? g.pattern);
   return html`
-    ${popChip({
-      label: "Pattern",
-      face: html`<i class="ts-pchip-sw ts-pchip-pic" aria-hidden="true">${patternMixed ? nothing : patternSwatch(g.pattern, PATTERN_GROUND)}</i>`,
-      words: patternWords,
-      body: enumRow(host, "pattern", "Pattern", "backgroundPattern", g.pattern, setWatchTilePattern, {
-        picture: (v) => patternSwatch(v, PATTERN_GROUND), size: "swatch", read: BACKGROUND_READ.pattern, tryName: "Pattern",
-      }),
-      onClose: () => endTileTry(host),
-      className: "ts-pattern-chip",
+    <div class="ts-sub-h"><span>Pattern</span></div>
+    ${enumRow(host, "pattern", "Type", "backgroundPattern", g.pattern, setWatchTilePattern, {
+      picture: (v) => patternSwatch(v, PATTERN_GROUND), size: "swatch", read: BACKGROUND_READ.pattern, tryName: "Pattern",
     })}
     ${g.pattern === "none" ? nothing : html`
       ${sliderRow(host, "patternOpacity", "Opacity", "patternOpacity", g.patternOpacity, setWatchTilePatternOpacity, { reset: reset("patternOpacity"), percent: true, read: BACKGROUND_READ.patternOpacity })}
@@ -4155,7 +3962,8 @@ function renderBackground(host: TileSettingsHost): TemplateResult {
 
 function renderEffect(host: TileSettingsHost, g: ReturnType<typeof watchTileBackgroundSettings>, reset: (key: string) => unknown): TemplateResult {
   return html`
-    ${tryEnumRow(host, "effect", "Effect", "tileAnimation", g.effect, setWatchTileEffect, BACKGROUND_READ.effect, "Effect")}
+    <div class="ts-sub-h"><span>Effect</span></div>
+    ${tryEnumRow(host, "effect", "Type", "tileAnimation", g.effect, setWatchTileEffect, BACKGROUND_READ.effect, "Effect")}
     ${g.effect === "none" ? nothing : html`
       ${boolRow(host, "effectActiveOnly", "Only when on", g.effectActiveOnly, setWatchTileEffectActiveOnly, BACKGROUND_READ.effectActiveOnly)}
       ${colorPicker(host, "effectColor", {
@@ -4430,7 +4238,7 @@ export const tileSettingsStyles = css`
   .ts-top .ts-top-alone > .ts-top-part { grid-template-columns: var(--ts-top-lab) minmax(0, 1fr); }
   /* A part's notes start under its control, not a card's title column. */
   .ts-top .ts-top-b .hint.ts-under { padding-left: 0; margin-top: 0; }
-  /* Icon color's foot: the hard to see warning. */
+  /* Icon color's foot: the Icon shadow switch, the hard to see warning beside it. */
   .ts-ic-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 2px 0 4px; }
   .ts-ic-shadow { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--wa-ink); cursor: pointer; white-space: nowrap; }
   .ts-ic-warn { flex: 1 1 220px; font-size: 12px; line-height: 1.35; color: var(--wa-amber, #e0a33a); }
@@ -4458,9 +4266,6 @@ export const tileSettingsStyles = css`
   .ts-color-form .seg.wide { width: auto; flex-wrap: nowrap; }
   .ts-color-form .seg.wide button { flex: none; padding: 0 10px; }
   .ts-color-rule { flex: none; width: 1px; height: 20px; margin: 0 3px; background: var(--wa-line-strong); }
-  /* The page's own colors sit in the swatch row as its first swatches; the
-     group is only for a screen reader. */
-  .ts-page-sw { display: contents; }
   .ts-top .ts-custom { max-width: 260px; }
   .ts-top .ts-custom .field { --wa-lab: 64px; }
   /* Icon: the Icon or Photo switch, then one small box whose list drops open
@@ -4501,12 +4306,10 @@ export const tileSettingsStyles = css`
   .ts-top button.ts-more:hover { color: var(--wa-ink); }
   .ts-top button.ts-more:focus-visible { outline: none; box-shadow: var(--wa-ring); border-radius: 6px; }
 
-  /* The cards under it: as many columns of at least 540px as the
-     inspector's width holds, each card whole, in reading order (down the
-     first column, then the next), and the inspector scrolls as one. 540px
-     keeps every row's title and its segmented choices whole. */
+  /* The cards under it: as many columns as the inspector's width holds, each
+     card whole, in reading order, and the inspector scrolls as one. */
   .ts-groups {
-    columns: 540px; column-gap: 12px; min-width: 0;
+    columns: 4 320px; column-gap: 12px; min-width: 0;
     --ts-gap: 10px; --ts-lab: 104px; --ts-blue: var(--wa-hue-blue, #4c8dff);
   }
   /* A template tile: the code needs the room. The other cards stand in one
@@ -4514,54 +4317,19 @@ export const tileSettingsStyles = css`
   @container insp (min-width: 900px) {
     .ts-groups:has(wa-template-editor) {
       columns: auto; display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); column-gap: 12px;
-      grid-template-rows: repeat(7, auto) 1fr; align-items: start;
+      grid-template-rows: repeat(5, auto) 1fr; align-items: start;
     }
     .ts-groups:has(wa-template-editor) > .ts-grp { grid-column: 1; }
     .ts-groups:has(wa-template-editor) > .ts-grp[data-group="does"] { grid-column: 2; grid-row: 1 / -1; }
   }
   /* Each group has a mark of its own hue, kept clear of the blue that marks
-     what changed: amber, pink, green, violet, orange, red and teal. */
+     what changed: amber, green, violet, coral and teal. */
   .ts-grp { --ts-hue: 150, 150, 160; display: block; min-width: 0; margin: 0 0 12px; break-inside: avoid; border: 1px solid var(--wa-line); box-shadow: var(--wa-shadow-card, none); border-radius: 16px; background: var(--wa-card); }
-  :is(.ts-grp, .ts-jump-b)[data-group="does"] { --ts-hue: 240, 162, 59; }
-  :is(.ts-grp, .ts-jump-b)[data-group="icon"] { --ts-hue: 232, 197, 71; }
-  :is(.ts-grp, .ts-jump-b)[data-group="color"] { --ts-hue: 236, 122, 147; }
-  :is(.ts-grp, .ts-jump-b)[data-group="text"] { --ts-hue: 76, 195, 138; }
-  :is(.ts-grp, .ts-jump-b)[data-group="bar"] { --ts-hue: 240, 118, 106; }
-  :is(.ts-grp, .ts-jump-b)[data-group="states"] { --ts-hue: 167, 139, 250; }
-  :is(.ts-grp, .ts-jump-b)[data-group="where"] { --ts-hue: 72, 206, 190; }
-  /* A card the jump bar just sent the eye to lights for a moment. */
-  .ts-grp { scroll-margin-top: 52px; }
-  .ts-grp.ts-lit { animation: ts-lit 1.4s ease-out 1; }
-  @keyframes ts-lit { 30% { box-shadow: 0 0 0 3px rgba(var(--ts-hue), .45); } }
-  @media (prefers-reduced-motion: reduce) { .ts-grp.ts-lit { animation: none; } }
-  /* The jump bar: one link per card, held at the top of the inspector while
-     it scrolls, on the inspector's own ground so the cards pass under it. */
-  .ts-jump-w { position: sticky; top: 0; z-index: 6; min-width: 0; margin: 0 0 -2px; background: var(--wa-bg); border-bottom: 1px solid var(--wa-line); }
-  .ts-jump-w:not(:has(> .ts-jump)) { border-bottom: 0; }
-  .ts-jump {
-    display: flex; gap: 2px; min-width: 0; padding: 4px 0;
-    overflow-x: auto; scrollbar-width: none;
-  }
-  .ts-jump::-webkit-scrollbar { display: none; }
-  button.ts-jump-b {
-    --ts-hue: 150, 150, 160;
-    flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 0; border-radius: 8px;
-    background: none; cursor: pointer; font: inherit; font-size: 12.5px; color: var(--wa-muted); white-space: nowrap;
-  }
-  button.ts-jump-b > i { display: block; width: 3px; height: 12px; border-radius: 2px; background: rgb(var(--ts-hue)); }
-  button.ts-jump-b:hover { color: var(--wa-ink); background: color-mix(in srgb, var(--wa-ink) 5%, transparent); }
-  button.ts-jump-b:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .ts-jump-dot { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--ts-blue, #4c8dff); }
-  /* Icon in its card: the Icon or Photo switch, then one small box whose
-     list drops open over the cards; the photos on a row of their own. */
-  .ts-groups .ts-sec[data-part="icon"] fieldset.ts-body { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .ts-groups .ts-sec[data-part="icon"] fieldset.ts-body > .field:not(.pc-field) { display: block; min-height: 0; padding: 0; }
-  .ts-groups .ts-sec[data-part="icon"] fieldset.ts-body > .field > span:first-child, .ts-groups .ts-top-src .field > span:first-child { display: none; }
-  .ts-groups .ts-top-src .seg.wide { width: auto; flex-wrap: nowrap; }
-  .ts-groups .ts-top-src .seg.wide button { flex: none; padding: 0 10px; }
-  .ts-groups .ts-sec[data-part="icon"] .sym-field { position: relative; display: block; flex: none; padding: 0; }
-  .ts-groups .ts-sec[data-part="icon"] .sym-field .sym-now-name { display: none; }
-  .ts-groups .ts-sec[data-part="icon"] .sym-field > .sym-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; width: min(400px, 80vw); margin: 0; }
+  .ts-grp[data-group="color"] { --ts-hue: 236, 186, 82; }
+  .ts-grp[data-group="surface"] { --ts-hue: 120, 190, 120; }
+  .ts-grp[data-group="text"] { --ts-hue: 176, 150, 255; }
+  .ts-grp[data-group="does"] { --ts-hue: 255, 138, 118; }
+  .ts-grp[data-group="where"] { --ts-hue: 72, 206, 190; }
   /* The group's title bar. */
   .ts-grp-h {
     display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px 10px 0 0; border-bottom: 1px solid var(--wa-line);
@@ -4665,10 +4433,6 @@ export const tileSettingsStyles = css`
     border-radius: 12px; background: var(--pad-ground); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
     font-size: 10.5px; font-weight: 600; line-height: 1.2; color: #fff; text-align: center; text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
   }
-  button.ts-pad-tap { flex-direction: column; gap: 2px; border: 0; cursor: pointer; font: inherit; font-size: 10.5px; font-weight: 600; width: 120px; height: 62px; }
-  button.ts-pad-tap > small { display: block; max-width: 100%; font-size: 10px; font-weight: 500; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  button.ts-pad-tap:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 0 0 2px var(--ts-blue, #4c8dff); }
-  button.ts-pad-tap:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   .ts-pad-tile > span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   /* Its own class names, not .ts-arr: that one is the Arrangement card's,
      whose column rule would reach the arrows. */
@@ -4694,184 +4458,4 @@ export const tileSettingsStyles = css`
   .ts-more-v { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* The line that stands where rows that do nothing were. */
   .ts-body .hint.ts-gone { margin: 2px 0 0; color: var(--wa-muted); font-style: normal; }
-
-  /* ── Compact cards (Jesse's compact editor, 2026-11-30; the mock is
-     docs/tile-editor-compact-mocks-2026-11 in the app repo). Every option
-     still shows; short ones share a line. ── */
-
-  /* A part's rows flow as a wrapping line: a plain row takes the whole
-     width as before, a short one only its own, so a switch, a size box, a
-     slider, a color or pattern chip and Weight and Design sit two or three
-     to a line. The Icon part keeps its own row. */
-  .ts-groups .ts-sec:not([data-part="icon"]) :is(fieldset.ts-body, fieldset.ts-body > .ts-group) {
-    display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 3px;
-  }
-  .ts-groups .ts-sec:not([data-part="icon"]) :is(fieldset.ts-body, fieldset.ts-body > .ts-group) > * { flex: 1 1 100%; min-width: 0; }
-  .ts-groups .ts-sec:not([data-part="icon"]) :is(fieldset.ts-body, fieldset.ts-body > .ts-group) > :is(
-    .field.check, .ts-pchip-f, .ts-typing:has(> .ts-with-link), .ts-typing:has(> .field.slider),
-    .ts-mixed-f:has(.field.slider), .pc-seg-field, .field.seg-field, .pc-field:not(.pc-size-swatch):not(.pc-size-map),
-    .field.pc-menu-field, .ts-off:has(> .field.check)
-  ) { flex: 0 1 auto; max-width: 100%; }
-  /* A short choice keeps its title in front and its buttons only as wide
-     as their words. */
-  .ts-groups :is(fieldset.ts-body, .ts-group) > :is(.field.seg-field, .pc-seg-field, .pc-field:not(.pc-size-swatch):not(.pc-size-map)) {
-    display: inline-flex; flex-direction: row; align-items: center; gap: 8px; min-height: 27px; padding: 0;
-  }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > :is(.field.seg-field, .pc-seg-field, .pc-field:not(.pc-size-swatch):not(.pc-size-map)) > span:first-child { white-space: nowrap; padding-top: 0; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.seg-field > .seg.wide { width: auto; flex-wrap: nowrap; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.seg-field > .seg.wide > button { flex: none; padding: 0 10px; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .pc-field:not(.pc-size-swatch):not(.pc-size-map) .pc-opt { flex: none; padding: 0 9px; }
-
-  /* A switch is a pill that says its own name, lit while on. */
-  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check {
-    display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 6px;
-    height: 24px; min-height: 24px; padding: 0 10px 0 8px; border: 1px solid var(--wa-line-strong); border-radius: 999px;
-    background: var(--wa-field); cursor: pointer; user-select: none;
-  }
-  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check > span { font-size: 12px; color: var(--wa-muted); white-space: nowrap; }
-  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check > input[type=checkbox] {
-    width: 8px; height: 8px; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--wa-muted);
-  }
-  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check > input[type=checkbox]::after { display: none; }
-  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check > input[type=checkbox]:checked { background: var(--wa-ink); box-shadow: none; }
-  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check > input[type=checkbox]:indeterminate { background: linear-gradient(90deg, var(--wa-ink) 50%, transparent 50%); }
-  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check:has(> input:checked) { background: var(--wa-seg-on); border-color: color-mix(in srgb, var(--wa-ink) 30%, var(--wa-line-strong)); box-shadow: var(--wa-seg-shadow, none); }
-  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check:has(> input:checked) > span { color: var(--wa-ink); }
-  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check:hover { border-color: color-mix(in srgb, var(--wa-ink) 40%, var(--wa-line-strong)); }
-  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check:has(> input:focus-visible) { box-shadow: var(--wa-ring); }
-  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check > input[type=checkbox]:focus-visible { box-shadow: inset 0 0 0 1.5px var(--wa-muted); }
-  .ts-groups :is(fieldset.ts-body, .ts-group, .ts-off) > .field.check:has(> input:disabled) { opacity: .55; cursor: default; }
-
-  /* A size box: its title, a small box with Auto, and Auto's link. */
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .ts-typing > .ts-with-link { gap: 6px; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .ts-typing > .ts-with-link > .field.num { display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 25px; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .ts-typing > .ts-with-link > .field.num > span { white-space: nowrap; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .ts-typing > .ts-with-link > .field.num > .num-box { width: 92px; flex: none; }
-
-  /* A slider: its title, a short track and the number, on one line. */
-  .ts-groups :is(fieldset.ts-body, .ts-group) > :is(.ts-typing, .ts-mixed-f) .field.slider { display: inline-flex; align-items: center; gap: 8px; min-height: 25px; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > :is(.ts-typing, .ts-mixed-f) .field.slider > span { white-space: nowrap; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > :is(.ts-typing, .ts-mixed-f) .field.slider input[type=range] { flex: none; width: 76px; min-width: 0; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > :is(.ts-typing, .ts-mixed-f) .field.slider .slider-row > :is(.num-box, input[type=number]) { width: 62px; }
-
-  /* Weight and Design: each an "Aa" row with its title in front. */
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .pc-seg-field:has(.pc-seg-w) { display: inline-flex; align-items: center; gap: 8px; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .pc-seg-field:has(.pc-seg-w) > span:first-child { white-space: nowrap; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .pc-seg-field:has(.pc-seg-w) .pc-opt.pc-seg-opt { flex: none; padding: 0 7px; font-size: 13px; }
-
-  /* A chip that stands for a row of choices (\`popChip\`): its title, the
-     color or pattern in use and its name; the choices open beside it. */
-  .ts-pchip-f { min-width: 0; }
-  .ts-pchip-f.field { display: inline-flex; align-items: center; gap: 8px; min-height: 27px; }
-  .ts-pchip-f.field > span:first-child { white-space: nowrap; }
-  .ts-pchip-w { display: inline-flex; min-width: 0; max-width: 100%; }
-  button.ts-pchip {
-    display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 26px; padding: 0 8px 0 3px;
-    border: 1px solid var(--wa-line-strong); border-radius: 8px; background: var(--wa-field); color: var(--wa-ink);
-    cursor: pointer; font: inherit; font-size: 12px;
-  }
-  button.ts-pchip:hover, button.ts-pchip.open { border-color: color-mix(in srgb, var(--wa-ink) 45%, var(--wa-line-strong)); background: var(--wa-hover, var(--wa-field)); }
-  button.ts-pchip:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  fieldset:disabled button.ts-pchip { opacity: .55; cursor: default; }
-  .ts-pchip-sw {
-    display: block; flex: none; width: 19px; height: 19px; border-radius: 5px; overflow: hidden;
-    background: var(--sw, transparent); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), 0 0 0 1px rgba(0, 0, 0, .12);
-  }
-  .ts-pchip-sw.none { background: repeating-linear-gradient(135deg, transparent 0 3px, var(--wa-line-strong) 3px 4px); }
-  .ts-pchip-pic > .pc-swatch { display: block; width: 100%; height: 100%; border-radius: 0; }
-  .ts-pchip-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; color: var(--wa-soft, var(--wa-ink)); }
-  .ts-pchip-cv { display: block; flex: none; width: 6px; height: 6px; margin: 0 2px 3px 1px; border-right: 1.5px solid var(--wa-muted); border-bottom: 1.5px solid var(--wa-muted); transform: rotate(45deg); }
-
-  /* The pop-out: over everything, under its chip. */
-  .ts-pop {
-    position: fixed; inset: auto; margin: 0; z-index: 60; box-sizing: border-box; width: max-content;
-    max-width: min(440px, calc(100vw - 16px)); max-height: min(72vh, 600px); overflow: auto; padding: 10px 12px;
-    border: 1px solid var(--wa-frame, var(--wa-line-strong)); border-radius: 13px; background: var(--wa-panel, var(--wa-card));
-    color: var(--wa-ink); box-shadow: 0 18px 50px rgba(0, 0, 0, .45);
-  }
-  .ts-pop:not(.ts-open) { display: none; }
-  .ts-pop .ts-swatch-row { margin: 0; padding: 0; }
-  .ts-pop .ts-swatches { gap: 6px; max-width: 400px; }
-  .ts-groups .ts-pop .ts-swatch, .ts-pop .ts-swatch { width: 20px; height: 20px; }
-  .ts-pop > .field.seg-field { margin-bottom: 8px; }
-  /* The quick view: Default, Tile color and the page's own colors. */
-  .ts-pop.quick :is(.ts-swatches > .ts-swatch, .ts-color-form, .ts-color-rule, .ts-custom, .field.seg-field) { display: none; }
-  .ts-pop.quick .ts-swatches { flex-wrap: nowrap; }
-  button.ts-pop-more { display: none; }
-  .ts-pop.quick button.ts-pop-more {
-    display: block; margin: 8px 0 0 auto; padding: 3px 8px; border: 0; border-radius: 7px; background: none;
-    cursor: pointer; font: inherit; font-size: 12px; color: var(--wa-muted);
-  }
-  .ts-pop.quick button.ts-pop-more:hover { color: var(--wa-ink); background: color-mix(in srgb, var(--wa-ink) 6%, transparent); }
-  /* A pattern pop-out: big squares, the row's title left out. */
-  .ts-pop .pc-field { display: block; }
-  .ts-pop .pc-field > span:first-child { display: none; }
-  .ts-groups .ts-pop .pc-size-swatch .pc-group { display: grid; grid-template-columns: repeat(6, 44px); gap: 6px; }
-  .ts-groups .ts-pop .pc-size-swatch .pc-pic { width: 44px; height: 32px; border-radius: 7px; }
-
-  /* Help in one line for every card, under the jump bar, which stays in
-     view: while Help is on, the row under the pointer says its help there.
-     The hints under the rows stay hidden but for warnings and those with a
-     control of their own; a greyed switch's reason is its tooltip. */
-  .ts-hintline { display: none; }
-  .insp-body[data-help="on"] .ts-jump-w > .ts-hintline {
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-    box-sizing: border-box; height: calc(2 * 1.4em + 10px); margin: 2px 0 6px; padding: 5px 10px; border-radius: 8px;
-    background: color-mix(in srgb, var(--wa-ink) 4%, transparent);
-    font-size: 11.5px; line-height: 1.4; color: var(--wa-muted); font-style: normal;
-  }
-  .ts-hintline > b { font-weight: 600; color: var(--wa-ink); }
-  .insp-body[data-help="on"] .ts-grp { scroll-margin-top: 96px; }
-  .insp-body[data-help="on"] .ts-groups .hint:not(.warn):not(.err):not(.keep):not([role="status"]):not(:has(button, a, input, select)) { display: none; }
-  .ts-groups .ts-off:has(> .field.check) + .hint { display: none; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .ts-off:has(> .field.check) { flex: 0 1 auto; display: inline-flex; padding: 0; border: 0; margin: 0; min-width: 0; }
-
-  /* A short part's title in a column beside its rows (\`SIDE_TITLE_PARTS\`),
-     its dot beside it and Reset at the end of its first line. */
-  .ts-groups .ts-sec[data-layout="side"] {
-    position: relative; display: grid; grid-template-columns: var(--ts-side, 104px) minmax(0, 1fr); column-gap: 10px; align-items: start; padding: 4px 12px 5px;
-  }
-  .ts-groups .ts-sec[data-layout="side"] > .ts-sec-h { grid-column: 1; min-height: 27px; margin: 0; gap: 6px; }
-  .ts-groups .ts-sec[data-layout="side"] > .ts-sec-h h4 { white-space: normal; line-height: 1.2; }
-  .ts-groups .ts-sec[data-layout="side"] > .sec-b { grid-column: 2; min-width: 0; }
-  .ts-groups .ts-sec[data-layout="side"] > .ts-sec-h button.ts-sec-reset { position: absolute; top: 6px; right: 8px; }
-  .ts-groups .ts-sec[data-layout="side"]:has(> .ts-sec-h button.ts-sec-reset) > .sec-b { padding-right: 44px; }
-  .ts-groups .ts-sec[data-layout="side"] > .ts-sec-h .ts-dev-tag { margin: 0; }
-  .ts-groups .ts-sec[data-layout="side"]:hover { background: color-mix(in srgb, var(--wa-ink) 2%, transparent); }
-
-  /* A menu that picks one short name (Effect) is only as wide as its names. */
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.pc-menu-field { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 8px; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.pc-menu-field > span:first-child { white-space: nowrap; }
-  .ts-groups :is(fieldset.ts-body, .ts-group) > .field.pc-menu-field > .pc-menu { min-width: 150px; }
-  /* Show tile: its choices as wide as their words. */
-  .ts-groups .ts-stack > .field.seg-field { display: inline-flex; align-items: center; gap: 8px; }
-  .ts-groups .ts-stack > .field.seg-field > .seg.wide { width: auto; flex-wrap: nowrap; }
-  .ts-groups .ts-stack > .field.seg-field > .seg.wide > button { flex: none; padding: 0 10px; }
-  .ts-groups .ts-sec[data-layout="side"] .ts-stack > .field.seg-field > span:first-child { display: none; }
-  /* State and Bar: each card's title leads its own row (Brightness, State
-     text, State bar), not a heading over it. */
-  .ts-groups .ts-sec:is([data-part="state"], [data-part="bar"]) :is(fieldset.ts-body > .ts-group) > .ts-sub-h {
-    flex: 0 0 auto; margin: 0; min-height: 27px; display: inline-flex; align-items: center;
-  }
-  .ts-groups .ts-sec:is([data-part="state"], [data-part="bar"]) fieldset.ts-body > .ts-group + .ts-group { margin-top: 0; padding-top: 3px; border-top: 0; }
-
-  /* States: the card names them, so no second heading. */
-  .ts-groups .ts-sec[data-part="stateIcons"] .ts-sub > .ts-sub-h { display: none; }
-  /* Each state's chips right after its name. */
-  .ts-groups .ts-state-row { display: flex; align-items: center; gap: 8px; }
-  .ts-groups .ts-state-row > .ts-state-label { flex: none; min-width: 48px; }
-  .ts-groups .ts-state-row > .ts-state-reset { margin-left: auto; }
-
-  /* Hold and slide: the four ways in two rows, each one line, Up and Right
-     first; the card's Tap row says what a tap does. */
-  .ts-groups .ts-pad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); justify-items: stretch; gap: 5px; padding: 2px 0 0; }
-  .ts-groups .ts-pad > :is(span, .ts-pad-tile) { display: none; }
-  .ts-groups .ts-pad > [data-direction="up"] { order: 1; }
-  .ts-groups .ts-pad > [data-direction="right"] { order: 2; }
-  .ts-groups .ts-pad > [data-direction="left"] { order: 3; }
-  .ts-groups .ts-pad > [data-direction="down"] { order: 4; }
-  .ts-groups button.ts-slide-arr { display: flex; align-items: center; gap: 8px; max-width: none; padding: 4px 9px; text-align: left; }
-  .ts-groups button.ts-slide-arr > b { flex: none; margin: 0; }
-  .ts-groups button.ts-slide-arr > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ts-groups .ts-slide > .ts-sub-h:not(:has(button)) { display: none; }
 `;
