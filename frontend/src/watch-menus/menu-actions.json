@@ -395,6 +395,14 @@
       "requiresPremium": false
     },
     {
+      "raw": "onOffTimer",
+      "label": "Timer",
+      "category": "entityControl",
+      "icon": "timer",
+      "color": "#E8A855",
+      "requiresPremium": false
+    },
+    {
       "raw": "coverStop",
       "label": "Stop",
       "category": "entityControl",
@@ -1284,7 +1292,14 @@
     "fan": [
       {
         "category": "entityControl",
-        "actions": ["fanSpeed", "fanDirection", "fanOscillate", "fanPresetMode", "settings"]
+        "actions": [
+          "fanSpeed",
+          "fanDirection",
+          "fanOscillate",
+          "fanPresetMode",
+          "onOffTimer",
+          "settings"
+        ]
       },
       {
         "category": "navigation",
@@ -1352,7 +1367,7 @@
     "input_boolean": [
       {
         "category": "entityControl",
-        "actions": ["inputBooleanToggle", "settings"]
+        "actions": ["inputBooleanToggle", "onOffTimer", "settings"]
       },
       {
         "category": "navigation",
@@ -1448,6 +1463,7 @@
           "colorPicker",
           "effectsPicker",
           "lightFlash",
+          "onOffTimer",
           "settings"
         ]
       },
@@ -1755,7 +1771,7 @@
     "switch": [
       {
         "category": "entityControl",
-        "actions": ["switchToggle", "settings"]
+        "actions": ["switchToggle", "onOffTimer", "settings"]
       },
       {
         "category": "navigation",

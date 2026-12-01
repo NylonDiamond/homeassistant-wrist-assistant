@@ -560,6 +560,13 @@ class DeltaCoordinator:
         # before it parks while no map is stored), kept like
         # _http_actions_sent so a woken poll can tell news.
         self._home_map_sent: dict[str, int] = {}
+        # The running timers (timed_actions.py) ride every reply with a body
+        # as `timers`, and any change wakes every parked poll (see
+        # timed_actions_changed). None until setup attaches them.
+        self._timed_actions: Any | None = None
+        # watch_id → the timers rev its last reply with a body carried, kept
+        # like _home_map_sent so a woken poll can tell news.
+        self._timers_sent: dict[str, int] = {}
         # The bound user's client certificate rides the poll the same way:
         # every reply with a body names that user's revision as
         # `client_certificate` once the user has a record, and a change wakes
@@ -753,6 +760,7 @@ class DeltaCoordinator:
         self._watch_config_sent.pop(watch_id, None)
         self._http_actions_sent.pop(watch_id, None)
         self._home_map_sent.pop(watch_id, None)
+        self._timers_sent.pop(watch_id, None)
         self._client_certificate_sent.pop(watch_id, None)
         self._addresses_sent.pop(watch_id, None)
         self._move_wait_sent.pop(watch_id, None)
@@ -989,6 +997,7 @@ class DeltaCoordinator:
             self._watch_config_behind(watch_id, held)
             or self._http_actions_behind(watch_id, held)
             or self._home_map_behind(watch_id)
+            or self._timers_behind(watch_id)
             or self._client_certificate_behind(watch_id, held)
             or self._addresses_behind(watch_id, held)
             or self._move_wait_behind(watch_id)
@@ -1006,6 +1015,8 @@ class DeltaCoordinator:
             current = self._home_map_baseline()
             if current is not None:
                 self._home_map_sent[watch_id] = current
+        if watch_id not in self._timers_sent and self._timed_actions is not None:
+            self._timers_sent[watch_id] = int(self._timed_actions.rev)
         if watch_id not in self._client_certificate_sent:
             current = self._client_certificate_baseline(watch_id)
             if current is not None:
@@ -1090,6 +1101,31 @@ class DeltaCoordinator:
         the panel's) wakes every parked poll, each of which answers at once
         with the new ``home_map_rev``. Waking leaves the waiters in place:
         the polls deliver, they are not superseded."""
+        for watch_id in list(self._waiters):
+            self.wake_watch(watch_id, renotify=False)
+
+    # ── timers on the poll ────────────────────────────────────────────
+
+    @callback
+    def attach_timed_actions(self, timed_actions: Any) -> None:
+        """Wire the timers in: every reply with a body carries them as
+        ``timers``. The wake on a change is wired by setup, which adds
+        timed_actions_changed as a listener."""
+        self._timed_actions = timed_actions
+
+    def _timers_behind(self, watch_id: str) -> bool:
+        """True when the timers changed since the last reply this watch was
+        handed with a body (or the baseline noted before it parked)."""
+        timers = self._timed_actions
+        if timers is None:
+            return False
+        sent = self._timers_sent.get(watch_id)
+        return sent is not None and int(timers.rev) != sent
+
+    @callback
+    def timed_actions_changed(self) -> None:
+        """Timers listener: a start, change or end wakes every parked poll,
+        each of which answers at once with the new ``timers``."""
         for watch_id in list(self._waiters):
             self.wake_watch(watch_id, renotify=False)
 
@@ -1514,6 +1550,7 @@ class DeltaCoordinator:
         self._watch_config_sent.pop(watch_id, None)
         self._http_actions_sent.pop(watch_id, None)
         self._home_map_sent.pop(watch_id, None)
+        self._timers_sent.pop(watch_id, None)
         self._client_certificate_sent.pop(watch_id, None)
         self._addresses_sent.pop(watch_id, None)
         self._move_wait_sent.pop(watch_id, None)
@@ -1747,6 +1784,13 @@ class DeltaCoordinator:
             sun = self.home_sun()
             if sun is not None:
                 body["home_sun"] = sun
+        timers = self._timed_actions
+        if timers is not None:
+            # Whole on every reply with a body, lean ones too, an empty
+            # object when none run, so a device drops a ring the moment its
+            # timer ends.
+            body["timers"] = timers.snapshot()
+            self._timers_sent[watch_id] = int(timers.rev)
         library_revision = self.http_actions_revision()
         if library_revision is not None:
             body["http_actions"] = library_revision
@@ -2934,6 +2978,7 @@ class DeltaCoordinator:
             self._watch_config_sent.pop(watch_id, None)
             self._http_actions_sent.pop(watch_id, None)
             self._home_map_sent.pop(watch_id, None)
+            self._timers_sent.pop(watch_id, None)
             self._client_certificate_sent.pop(watch_id, None)
             self._addresses_sent.pop(watch_id, None)
             self._move_wait_sent.pop(watch_id, None)

@@ -126,6 +126,7 @@
       "alarmArmVacation",
       "alarmTrigger",
       "lightFlash",
+      "onOffTimer",
       "coverStop",
       "coverTilt",
       "climateFanMode",

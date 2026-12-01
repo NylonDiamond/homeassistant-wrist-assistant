@@ -160,8 +160,8 @@ describe("Anywhere menu slots", () => {
 
   it("move a linked slot's partner to the opposite place, as the phone moves the heat and cool pair", () => {
     const CLIMATE: MenuListRef = { list: "domain", domain: "climate" };
-    const HEAT = "3E4D0000-0000-4000-8000-000000000019";
-    const COOL = "3E4D0000-0000-4000-8000-00000000001A";
+    const HEAT = "3E4D0000-0000-4000-8000-00000000001B";
+    const COOL = "3E4D0000-0000-4000-8000-00000000001C";
     const at = (doc: MenusDocument) => Object.fromEntries(watchMenuSlots(doc, CLIMATE).map((x) => [x.id, x.position]));
     expect(watchMenuOppositePosition("bottomRight")).toBe("bottomLeft");
     expect(watchMenuOppositePosition("topCenter")).toBe("bottomCenter");
@@ -170,8 +170,8 @@ describe("Anywhere menu slots", () => {
     const down = at(moveWatchMenuSlot(DEFAULTS, CLIMATE, HEAT, "bottomRight"));
     expect(down[HEAT]).toBe("bottomRight");
     expect(down[COOL]).toBe("bottomLeft");
-    expect(down["3E4D0000-0000-4000-8000-00000000001E"]).toBe("topLeft");
-    expect(down["3E4D0000-0000-4000-8000-00000000001F"]).toBe("rightCenter");
+    expect(down["3E4D0000-0000-4000-8000-000000000020"]).toBe("topLeft");
+    expect(down["3E4D0000-0000-4000-8000-000000000021"]).toBe("rightCenter");
     // Onto the partner's place: the two swap and nothing else moves.
     const swapped = moveWatchMenuSlot(DEFAULTS, CLIMATE, HEAT, "topLeft");
     expect(at(swapped)[HEAT]).toBe("topLeft");
@@ -458,8 +458,8 @@ describe("Entity quick menu", () => {
     const doc = addWatchMenuOverride(DEFAULTS, "light.porch");
     const E: MenuListRef = { list: "entity", entityId: "light.porch" };
     const out = removeWatchMenuSlot(doc, E, "3E4D0000-0000-4000-8000-000000000009");
-    expect(watchMenuSlots(out, E)).toHaveLength(4);
-    expect(watchMenuSlots(out, LIGHT)).toHaveLength(5);
+    expect(watchMenuSlots(out, E)).toHaveLength(5);
+    expect(watchMenuSlots(out, LIGHT)).toHaveLength(6);
   });
 });
 

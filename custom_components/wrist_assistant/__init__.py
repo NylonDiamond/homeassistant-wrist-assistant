@@ -10,8 +10,9 @@ from pathlib import Path
 import voluptuous as vol
 from homeassistant import loader
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, EVENT_STATE_CHANGED
 from homeassistant.core import (
+    Event,
     HomeAssistant,
     ServiceCall,
     ServiceResponse,
@@ -71,6 +72,7 @@ from .const import (
     PUSH_PAIRED_BY_USER_CAPABILITY,
     SEALED_CODE_PAIRING_CAPABILITY,
     STARTER_PAGE_CAPABILITY,
+    TIMED_ACTIONS_CAPABILITY,
     TILE_PHOTO_EDIT_CAPABILITY,
     TILE_PHOTO_LIST_CAPABILITY,
     TILE_PHOTOS_CAPABILITY,
@@ -128,6 +130,8 @@ from .parts_store import PartsStore
 from .snapshot_aspect_store import SnapshotAspectStore
 from .snapshot_crop_store import SnapshotCropStore
 from .snapshot_stream_store import SnapshotStreamStore
+from .timed_actions import HassHooks as TimedActionsHooks
+from .timed_actions import TimedActions
 from .wa_pair_requests import PairOfferStore, PairRequestStore
 from .wa_stream_tokens import BatchSnapshotTokenStore, StreamTokenStore
 from .wa_v2_views import (
@@ -1274,6 +1278,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # iPhone, and onto one of its user's watches when asked. The iPhone asks
     # only when it sees this.
     coordinator.register_capability(STARTER_PAGE_CAPABILITY)
+    # Timers (timed_actions.py): a device starts one with the signed
+    # timed_action_start, Home Assistant turns the entity off or on when the
+    # time is up, and the running timers ride every delta reply with a body
+    # as `timers`. Any change wakes every parked poll. A timer whose entity
+    # reaches its end state some other way is dropped then. The apps show
+    # the Timer menu slot only when they see this.
+    timed_actions = TimedActions(hass, TimedActionsHooks(hass))
+    await timed_actions.async_load()
+    coordinator.attach_timed_actions(timed_actions)
+    entry.async_on_unload(timed_actions.async_add_listener(coordinator.timed_actions_changed))
+    entry.async_on_unload(timed_actions.async_shutdown)
+
+    @callback
+    def _timer_entity_changed(event: Event) -> None:
+        entity_id = event.data.get("entity_id")
+        if not isinstance(entity_id, str) or timed_actions.get(entity_id) is None:
+            return
+        new_state = event.data.get("new_state")
+        hass.async_create_task(
+            timed_actions.async_note_state(entity_id, None if new_state is None else new_state.state)
+        )
+
+    entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _timer_entity_changed))
+    coordinator.register_capability(TIMED_ACTIONS_CAPABILITY)
 
     runtime_data = WristAssistantData(
         coordinator=coordinator,
@@ -1309,6 +1337,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         webrtc_sessions.start(hass.loop)
         runtime_data.webrtc_sessions = webrtc_sessions
         coordinator.register_capability("camera_webrtc")
+    runtime_data.timed_actions = timed_actions
     entry.runtime_data = runtime_data
     hass.data[DOMAIN] = runtime_data
 

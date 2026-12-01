@@ -166,7 +166,7 @@ describe("the Menus card", () => {
     // line saying when it opens.
     expect(count(card, `class="thumb me-ring-thumb"`)).toBe(3);
     expect(card).toContain(`<span class="me-menu-count">${ANYWHERE_COUNT} slots</span>`);
-    expect(card).toContain(`<span class="me-menu-count">5 slots</span>`);
+    expect(card).toContain(`<span class="me-menu-count">6 slots</span>`);
     expect(card).toContain(`<span class="me-menu-count">1 page</span>`);
     expect(card).toContain("<small>Opens on any screen. Your shortcuts for the whole watch.</small>");
     expect(card).toContain("<small>Opens over a tile. Controls for that kind of thing.</small>");

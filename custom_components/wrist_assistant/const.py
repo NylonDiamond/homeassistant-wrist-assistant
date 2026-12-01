@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -111,6 +111,8 @@ class WristAssistantData:
     # iPhone id to page id, so an ask again (a reply lost, or a write the disk
     # refused) answers with that page instead of "has pages". Memory only.
     starter_pages: dict[str, str] = field(default_factory=dict)
+    # The running timers (timed_actions.py). None until setup loads them.
+    timed_actions: Any = field(default=None)
 
 
 type WristAssistantConfigEntry = ConfigEntry[WristAssistantData]
@@ -665,6 +667,11 @@ DEVICE_PLATFORMS_CAPABILITY = "device_platforms"
 # library, picks it onto the iPhone as its first pages record, and onto one
 # of its user's watches when asked. The iPhone asks only when it sees this.
 STARTER_PAGE_CAPABILITY = "starter_page"
+# Timers (timed_actions.py, app repo docs/just_for_a_while_plan_2026-11.md):
+# the signed `timed_action_start` and `timed_action_change` ops and `timers`
+# on the delta reply. The apps show the Timer menu slot only when they see
+# this.
+TIMED_ACTIONS_CAPABILITY = "timed_actions"
 # The longest Show tile template a device sends in a delta poll, in code
 # points (Python `len`): `DELTA_MAX_TEMPLATE_CHARS` in wa_v2_views.py, and the
 # app's `TemplateCondition.subscribable`. A longer one is never sent, so the

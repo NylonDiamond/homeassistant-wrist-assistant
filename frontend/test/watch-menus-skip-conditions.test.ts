@@ -27,7 +27,7 @@ type Json = Record<string, unknown>;
 const DEFAULTS = JSON.parse(readFileSync(join(__dirname, "fixtures-menus", "01-defaults.json"), "utf8")) as MenusDocument;
 
 /** The defaults' Trigger slot of the automation menu. */
-const TRIGGER = "3E4D0000-0000-4000-8000-00000000003C";
+const TRIGGER = "3E4D0000-0000-4000-8000-000000000040";
 const AUTOMATION: MenuListRef = { list: "domain", domain: "automation" };
 
 const slotOf = (d: MenusDocument, ref: MenuListRef, id: string): Json => watchMenuSlots(d, ref).find((s) => s.id === id)!;

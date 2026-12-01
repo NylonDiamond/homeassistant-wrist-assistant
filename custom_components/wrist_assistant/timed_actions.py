@@ -1,0 +1,409 @@
+"""Timers: turn a light, fan or switch off or on after a set time.
+
+The app's Timer (app repo ``docs/just_for_a_while_plan_2026-11.md``). A device
+asks with the signed ``timed_action_start``: an entity, a number of minutes and
+the end action, ``off`` or ``on``. The entity is set to the other state now if
+it is not there yet, and Home Assistant sets it to the end state when the time
+is up, whether or not any app is open. One timer per entity; a new start
+replaces the old one.
+
+Timers are kept on disk, so a restart never loses an ending: at setup each one
+is scheduled again, and one already past runs once Home Assistant has started.
+A timer whose entity reaches its end state some other way (a person turns the
+light off by hand) is dropped then, and one that ends on an entity already in
+its end state does nothing.
+
+The running timers ride every delta reply with a body as ``timers``
+(``{entity_id: {"ends_at", "end": "off"|"on", "started_at"}}``, epoch
+seconds; ``started_at`` moves on a change, for the ring's length), and any
+change wakes every parked poll, so the tiles draw their ring from one end time
+and never poll for it.
+
+The logic takes its Home Assistant calls from a ``hooks`` object
+(:class:`HassHooks` in production), which keeps it testable without Home
+Assistant.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.storage import Store
+
+from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
+
+STORAGE_KEY = f"{DOMAIN}.timed_actions"
+STORAGE_VERSION = 1
+
+# The domains a timer may run on: things people turn on and off.
+TIMED_DOMAINS = frozenset({"light", "switch", "fan", "input_boolean"})
+# The end actions, and the state each one leaves the entity in.
+END_ACTIONS = ("off", "on")
+MAX_MINUTES = 12 * 60
+# Fired when a timer ends, for automations. ``reason`` is one of the
+# REASON_* values.
+EVENT_TIMER_ENDED = f"{DOMAIN}_timed_action_ended"
+REASON_TIME_UP = "time_up"
+REASON_ENDED_NOW = "ended_now"
+REASON_CANCELLED = "cancelled"
+REASON_ALREADY_THERE = "already_there"
+
+
+class TimedActionError(Exception):
+    """A refusal the op answers with: ``code`` and a short ``message``."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class Hooks(Protocol):
+    """What the timers need from Home Assistant."""
+
+    def now(self) -> float: ...
+
+    def state_of(self, entity_id: str) -> str | None: ...
+
+    async def may_control(self, user_id: str | None, entity_id: str) -> bool: ...
+
+    async def call(self, entity_id: str, service: str, user_id: str | None) -> None:
+        """Call ``<domain>.<service>`` on the entity as the user. Raises
+        :class:`TimedActionError` (``not_permitted``, ``failed``)."""
+
+    def schedule(self, when: float, action: Callable[[], Awaitable[None]]) -> Callable[[], None]:
+        """Run ``action`` at epoch ``when`` (at once when past, but never
+        before Home Assistant has started). Returns a cancel."""
+
+    def fire_event(self, data: dict[str, Any]) -> None: ...
+
+
+@dataclass
+class Timer:
+    entity_id: str
+    ends_at: float
+    end: str
+    user_id: str | None
+    started_at: float
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "ends_at": self.ends_at,
+            "end": self.end,
+            "user_id": self.user_id,
+            "started_at": self.started_at,
+        }
+
+
+def _valid_minutes(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise TimedActionError("invalid", "minutes must be a number")
+    if value != int(value):
+        raise TimedActionError("invalid", "minutes must be whole")
+    minutes = int(value)
+    if not 1 <= minutes <= MAX_MINUTES:
+        raise TimedActionError("invalid", f"minutes must be 1 to {MAX_MINUTES}")
+    return minutes
+
+
+def _valid_entity(entity_id: Any) -> str:
+    if not isinstance(entity_id, str) or "." not in entity_id:
+        raise TimedActionError("invalid", "entity_id is required")
+    if entity_id.split(".", 1)[0] not in TIMED_DOMAINS:
+        raise TimedActionError("invalid", "a timer runs on a light, switch, fan or input_boolean")
+    return entity_id
+
+
+class TimedActions:
+    """The running timers, on disk and scheduled."""
+
+    def __init__(self, hass: HomeAssistant, hooks: Hooks) -> None:
+        self._hooks = hooks
+        self._store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+        self._timers: dict[str, Timer] = {}
+        self._cancels: dict[str, Callable[[], None]] = {}
+        self._listeners: list[Callable[[], None]] = []
+        self.rev = 0
+
+    # ── loading and listeners ─────────────────────────────────────────
+
+    async def async_load(self) -> None:
+        """Read the timers and schedule each one again."""
+        try:
+            data = await self._store.async_load()
+        except Exception:  # noqa: BLE001 (an unreadable file starts empty)
+            _LOGGER.warning("Could not read the timers; starting with none")
+            data = None
+        timers = data.get("timers") if isinstance(data, dict) else None
+        if not isinstance(timers, dict):
+            return
+        for entity_id, raw in timers.items():
+            if not isinstance(raw, dict):
+                continue
+            try:
+                _valid_entity(entity_id)
+            except TimedActionError:
+                continue
+            ends_at = raw.get("ends_at")
+            end = raw.get("end")
+            if isinstance(ends_at, bool) or not isinstance(ends_at, (int, float)) or end not in END_ACTIONS:
+                continue
+            user_id = raw.get("user_id") if isinstance(raw.get("user_id"), str) else None
+            started = raw.get("started_at")
+            started_at = float(started) if isinstance(started, (int, float)) and not isinstance(started, bool) else float(ends_at)
+            self._timers[entity_id] = Timer(entity_id, float(ends_at), end, user_id, started_at)
+            self._schedule(entity_id)
+
+    @callback
+    def async_add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Call ``listener`` after any change. Returns the remove."""
+        self._listeners.append(listener)
+
+        def remove() -> None:
+            if listener in self._listeners:
+                self._listeners.remove(listener)
+
+        return remove
+
+    @callback
+    def async_shutdown(self) -> None:
+        """Cancel the scheduled endings; the timers stay on disk."""
+        for cancel in self._cancels.values():
+            cancel()
+        self._cancels.clear()
+
+    # ── reading ───────────────────────────────────────────────────────
+
+    def snapshot(self) -> dict[str, dict[str, Any]]:
+        """The running timers as the delta reply carries them."""
+        return {
+            entity_id: {
+                "ends_at": int(round(timer.ends_at)),
+                "end": timer.end,
+                "started_at": int(round(timer.started_at)),
+            }
+            for entity_id, timer in sorted(self._timers.items())
+        }
+
+    def get(self, entity_id: str) -> Timer | None:
+        return self._timers.get(entity_id)
+
+    # ── the ops ───────────────────────────────────────────────────────
+
+    async def async_start(self, entity_id: Any, minutes: Any, end: Any, user_id: str | None) -> int:
+        """Start (or replace) a timer. Returns its end time, epoch seconds."""
+        entity_id = _valid_entity(entity_id)
+        minutes = _valid_minutes(minutes)
+        if end not in END_ACTIONS:
+            raise TimedActionError("invalid", "end must be off or on")
+        state = self._hooks.state_of(entity_id)
+        if state is None:
+            raise TimedActionError("not_found", "no such entity")
+        if not await self._hooks.may_control(user_id, entity_id):
+            raise TimedActionError("not_permitted", "this user may not control that entity")
+        # The other state now, if it is not there yet: on for a timer that
+        # ends off, off for one that ends on.
+        now_state = "on" if end == "off" else "off"
+        # The old timer goes first, so the state change below cannot drop the
+        # new one.
+        self._drop(entity_id)
+        if state != now_state:
+            await self._hooks.call(entity_id, f"turn_{now_state}", user_id)
+        now = self._hooks.now()
+        timer = Timer(entity_id, float(round(now + minutes * 60)), end, user_id, now)
+        self._timers[entity_id] = timer
+        self._schedule(entity_id)
+        await self._changed()
+        return int(timer.ends_at)
+
+    async def async_change(
+        self,
+        entity_id: Any,
+        user_id: str | None,
+        *,
+        minutes: Any = None,
+        end: Any = None,
+    ) -> int | None:
+        """Change a running timer. ``minutes``: the new time left. ``end``:
+        ``now`` (do the end action now) or ``cancel`` (drop it, nothing
+        changes). Returns the new end time, or None when it ended."""
+        entity_id = _valid_entity(entity_id)
+        timer = self._timers.get(entity_id)
+        if timer is None:
+            raise TimedActionError("no_timer", "no timer runs on that entity")
+        if not await self._hooks.may_control(user_id, entity_id):
+            raise TimedActionError("not_permitted", "this user may not control that entity")
+        if end == "now":
+            self._drop(entity_id)
+            await self._changed()
+            if self._hooks.state_of(entity_id) != timer.end:
+                await self._hooks.call(entity_id, f"turn_{timer.end}", user_id)
+            self._ended(timer, REASON_ENDED_NOW)
+            return None
+        if end == "cancel":
+            self._drop(entity_id)
+            await self._changed()
+            self._ended(timer, REASON_CANCELLED)
+            return None
+        if end is not None:
+            raise TimedActionError("invalid", "end must be now or cancel")
+        if minutes is None:
+            raise TimedActionError("invalid", "minutes or end is required")
+        minutes = _valid_minutes(minutes)
+        now = self._hooks.now()
+        timer.ends_at = float(round(now + minutes * 60))
+        # The ring's length starts again from here.
+        timer.started_at = now
+        self._schedule(entity_id)
+        await self._changed()
+        return int(timer.ends_at)
+
+    # ── states and endings ────────────────────────────────────────────
+
+    async def async_note_state(self, entity_id: str, state: str | None) -> None:
+        """An entity's state changed. A timer whose entity reached its end
+        state some other way has nothing left to do."""
+        timer = self._timers.get(entity_id)
+        if timer is None or state != timer.end:
+            return
+        self._drop(entity_id)
+        await self._changed()
+        self._ended(timer, REASON_ALREADY_THERE)
+
+    async def _async_fire(self, entity_id: str) -> None:
+        timer = self._timers.get(entity_id)
+        self._cancels.pop(entity_id, None)
+        if timer is None:
+            return
+        self._timers.pop(entity_id, None)
+        await self._changed()
+        if self._hooks.state_of(entity_id) == timer.end:
+            self._ended(timer, REASON_ALREADY_THERE)
+            return
+        try:
+            await self._hooks.call(entity_id, f"turn_{timer.end}", timer.user_id)
+        except TimedActionError as err:
+            _LOGGER.warning("A timer could not turn %s %s: %s", entity_id, timer.end, err.message)
+        self._ended(timer, REASON_TIME_UP)
+
+    # ── inside ────────────────────────────────────────────────────────
+
+    def _schedule(self, entity_id: str) -> None:
+        cancel = self._cancels.pop(entity_id, None)
+        if cancel is not None:
+            cancel()
+        timer = self._timers[entity_id]
+
+        async def fire() -> None:
+            await self._async_fire(entity_id)
+
+        self._cancels[entity_id] = self._hooks.schedule(timer.ends_at, fire)
+
+    def _drop(self, entity_id: str) -> None:
+        cancel = self._cancels.pop(entity_id, None)
+        if cancel is not None:
+            cancel()
+        self._timers.pop(entity_id, None)
+
+    def _ended(self, timer: Timer, reason: str) -> None:
+        self._hooks.fire_event({"entity_id": timer.entity_id, "end": timer.end, "reason": reason})
+
+    async def _changed(self) -> None:
+        self.rev += 1
+        await self._store.async_save(
+            {"timers": {entity_id: timer.as_dict() for entity_id, timer in sorted(self._timers.items())}}
+        )
+        for listener in list(self._listeners):
+            try:
+                listener()
+            except Exception:  # noqa: BLE001 (one listener never stops the rest)
+                _LOGGER.exception("A timers listener failed")
+
+
+class HassHooks:
+    """:class:`Hooks` on a real Home Assistant."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._hass = hass
+
+    def now(self) -> float:
+        import time
+
+        return time.time()
+
+    def state_of(self, entity_id: str) -> str | None:
+        state = self._hass.states.get(entity_id)
+        return None if state is None else state.state
+
+    async def may_control(self, user_id: str | None, entity_id: str) -> bool:
+        if user_id is None:
+            # A device paired before users were bound: Home Assistant's own
+            # anonymous context, as the service op calls with.
+            return True
+        from homeassistant.auth.permissions.const import POLICY_CONTROL
+
+        user = await self._hass.auth.async_get_user(user_id)
+        if user is None or not user.is_active:
+            return False
+        return bool(user.permissions.check_entity(entity_id, POLICY_CONTROL))
+
+    async def call(self, entity_id: str, service: str, user_id: str | None) -> None:
+        from homeassistant.core import Context
+        from homeassistant.exceptions import HomeAssistantError, Unauthorized
+
+        domain = entity_id.split(".", 1)[0]
+        try:
+            await self._hass.services.async_call(
+                domain,
+                service,
+                {"entity_id": entity_id},
+                blocking=True,
+                context=Context(user_id=user_id),
+            )
+        except Unauthorized as err:
+            raise TimedActionError("not_permitted", "this user may not control that entity") from err
+        except HomeAssistantError as err:
+            raise TimedActionError("failed", str(err) or type(err).__name__) from err
+
+    def schedule(self, when: float, action: Callable[[], Awaitable[None]]) -> Callable[[], None]:
+        from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+        from homeassistant.helpers.event import async_track_point_in_utc_time
+        from homeassistant.util import dt as dt_util
+
+        hass = self._hass
+        cancels: list[Callable[[], None]] = []
+
+        @callback
+        def run(_now: Any = None) -> None:
+            hass.async_create_task(action())
+
+        @callback
+        def arm(_event: Any = None) -> None:
+            cancels.append(async_track_point_in_utc_time(hass, run, dt_util.utc_from_timestamp(when)))
+
+        if hass.is_running:
+            arm()
+        else:
+            # Before start the entities may not have their states yet; an
+            # ending already past waits for them.
+            cancels.append(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, arm))
+
+        def cancel() -> None:
+            for one in cancels:
+                try:
+                    one()
+                except Exception:  # noqa: BLE001 (a listener already fired)
+                    pass
+            cancels.clear()
+
+        return cancel
+
+    def fire_event(self, data: dict[str, Any]) -> None:
+        self._hass.bus.async_fire(EVENT_TIMER_ENDED, data)

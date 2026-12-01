@@ -11,7 +11,7 @@
           },
           "color": "#E8A855",
           "icon": "house.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000040",
+          "id": "3E4D0000-0000-4000-8000-000000000044",
           "isVisible": true,
           "position": "topCenter",
           "voiceConfig": {}
@@ -22,7 +22,7 @@
           },
           "color": "#FF6B6B",
           "icon": "figure.walk",
-          "id": "3E4D0000-0000-4000-8000-000000000041",
+          "id": "3E4D0000-0000-4000-8000-000000000045",
           "isVisible": true,
           "position": "topRight",
           "voiceConfig": {}
@@ -33,7 +33,7 @@
           },
           "color": "#7BC47F",
           "icon": "lock.open.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000042",
+          "id": "3E4D0000-0000-4000-8000-000000000046",
           "isVisible": true,
           "position": "topLeft",
           "voiceConfig": {}
@@ -44,7 +44,7 @@
           },
           "color": "#BF5AF2",
           "icon": "moon.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000043",
+          "id": "3E4D0000-0000-4000-8000-000000000047",
           "isVisible": true,
           "position": "bottomLeft",
           "voiceConfig": {}
@@ -55,7 +55,7 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000044",
+          "id": "3E4D0000-0000-4000-8000-000000000048",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -70,7 +70,7 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-00000000006E",
+          "id": "3E4D0000-0000-4000-8000-000000000072",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -84,7 +84,7 @@
           },
           "color": "#64D2FF",
           "icon": "play.fill",
-          "id": "3E4D0000-0000-4000-8000-00000000003C",
+          "id": "3E4D0000-0000-4000-8000-000000000040",
           "isVisible": true,
           "position": "topCenter",
           "voiceConfig": {}
@@ -95,7 +95,7 @@
           },
           "color": "#64D2FF",
           "icon": "checkmark.circle.fill",
-          "id": "3E4D0000-0000-4000-8000-00000000003D",
+          "id": "3E4D0000-0000-4000-8000-000000000041",
           "isVisible": true,
           "position": "topRight",
           "voiceConfig": {}
@@ -106,7 +106,7 @@
           },
           "color": "#64D2FF",
           "icon": "xmark.circle.fill",
-          "id": "3E4D0000-0000-4000-8000-00000000003E",
+          "id": "3E4D0000-0000-4000-8000-000000000042",
           "isVisible": true,
           "position": "topLeft",
           "voiceConfig": {}
@@ -117,7 +117,7 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-00000000003F",
+          "id": "3E4D0000-0000-4000-8000-000000000043",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -131,7 +131,7 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000021",
+          "id": "3E4D0000-0000-4000-8000-000000000023",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -145,9 +145,9 @@
           },
           "color": "#F4A261",
           "icon": "flame.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000019",
+          "id": "3E4D0000-0000-4000-8000-00000000001B",
           "isVisible": true,
-          "linkedSlotId": "3E4D0000-0000-4000-8000-00000000001A",
+          "linkedSlotId": "3E4D0000-0000-4000-8000-00000000001C",
           "position": "topRight",
           "voiceConfig": {}
         },
@@ -157,9 +157,9 @@
           },
           "color": "#4DBFE0",
           "icon": "snowflake",
-          "id": "3E4D0000-0000-4000-8000-00000000001A",
+          "id": "3E4D0000-0000-4000-8000-00000000001C",
           "isVisible": true,
-          "linkedSlotId": "3E4D0000-0000-4000-8000-000000000019",
+          "linkedSlotId": "3E4D0000-0000-4000-8000-00000000001B",
           "position": "topLeft",
           "voiceConfig": {}
         },
@@ -169,7 +169,7 @@
           },
           "color": "#4DBFE0",
           "icon": "thermometer.medium",
-          "id": "3E4D0000-0000-4000-8000-00000000001B",
+          "id": "3E4D0000-0000-4000-8000-00000000001D",
           "isVisible": true,
           "position": "topCenter",
           "voiceConfig": {}
@@ -180,7 +180,7 @@
           },
           "color": "#E76F51",
           "icon": "thermometer.variable",
-          "id": "3E4D0000-0000-4000-8000-00000000001C",
+          "id": "3E4D0000-0000-4000-8000-00000000001E",
           "isVisible": true,
           "position": "topCenter",
           "voiceConfig": {}
@@ -191,7 +191,7 @@
           },
           "color": "#E76F51",
           "icon": "fan.fill",
-          "id": "3E4D0000-0000-4000-8000-00000000001D",
+          "id": "3E4D0000-0000-4000-8000-00000000001F",
           "isVisible": true,
           "position": "leftCenter",
           "voiceConfig": {}
@@ -202,7 +202,7 @@
           },
           "color": "#E76F51",
           "icon": "slider.horizontal.below.rectangle",
-          "id": "3E4D0000-0000-4000-8000-00000000001E",
+          "id": "3E4D0000-0000-4000-8000-000000000020",
           "isVisible": true,
           "position": "bottomLeft",
           "voiceConfig": {}
@@ -213,7 +213,7 @@
           },
           "color": "#E76F51",
           "icon": "arrow.triangle.2.circlepath",
-          "id": "3E4D0000-0000-4000-8000-00000000001F",
+          "id": "3E4D0000-0000-4000-8000-000000000021",
           "isVisible": true,
           "position": "rightCenter",
           "voiceConfig": {}
@@ -224,7 +224,7 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000020",
+          "id": "3E4D0000-0000-4000-8000-000000000022",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -238,7 +238,7 @@
           },
           "color": "#FF6B6B",
           "icon": "arrow.counterclockwise.circle.fill",
-          "id": "3E4D0000-0000-4000-8000-00000000005C",
+          "id": "3E4D0000-0000-4000-8000-000000000060",
           "isVisible": true,
           "position": "topCenter",
           "voiceConfig": {}
@@ -249,7 +249,7 @@
           },
           "color": "#5E5CE6",
           "icon": "minus.circle.fill",
-          "id": "3E4D0000-0000-4000-8000-00000000005D",
+          "id": "3E4D0000-0000-4000-8000-000000000061",
           "isVisible": true,
           "position": "topLeft",
           "voiceConfig": {}
@@ -260,7 +260,7 @@
           },
           "color": "#5E5CE6",
           "icon": "plus.circle.fill",
-          "id": "3E4D0000-0000-4000-8000-00000000005E",
+          "id": "3E4D0000-0000-4000-8000-000000000062",
           "isVisible": true,
           "position": "topRight",
           "voiceConfig": {}
@@ -271,7 +271,7 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-00000000005F",
+          "id": "3E4D0000-0000-4000-8000-000000000063",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -285,7 +285,7 @@
           },
           "color": "#8B7DD6",
           "icon": "arrow.up.and.down.square.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000013",
+          "id": "3E4D0000-0000-4000-8000-000000000015",
           "isVisible": true,
           "position": "topCenter",
           "voiceConfig": {}
@@ -296,7 +296,7 @@
           },
           "color": "#8B7DD6",
           "icon": "arrow.up.square.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000014",
+          "id": "3E4D0000-0000-4000-8000-000000000016",
           "isVisible": true,
           "position": "topRight",
           "voiceConfig": {}
@@ -307,7 +307,7 @@
           },
           "color": "#8B7DD6",
           "icon": "arrow.down.square.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000015",
+          "id": "3E4D0000-0000-4000-8000-000000000017",
           "isVisible": true,
           "position": "topLeft",
           "voiceConfig": {}
@@ -318,7 +318,7 @@
           },
           "color": "#8B7DD6",
           "icon": "stop.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000016",
+          "id": "3E4D0000-0000-4000-8000-000000000018",
           "isVisible": true,
           "position": "leftCenter",
           "voiceConfig": {}
@@ -329,7 +329,7 @@
           },
           "color": "#8B7DD6",
           "icon": "arrow.up.and.down.text.horizontal",
-          "id": "3E4D0000-0000-4000-8000-000000000017",
+          "id": "3E4D0000-0000-4000-8000-000000000019",
           "isVisible": true,
           "position": "bottomLeft",
           "voiceConfig": {}
@@ -340,7 +340,7 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000018",
+          "id": "3E4D0000-0000-4000-8000-00000000001A",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -354,7 +354,7 @@
           },
           "color": "#35A8CF",
           "icon": "map.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000068",
+          "id": "3E4D0000-0000-4000-8000-00000000006C",
           "isVisible": true,
           "position": "topCenter",
           "voiceConfig": {}
@@ -365,7 +365,7 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000069",
+          "id": "3E4D0000-0000-4000-8000-00000000006D",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -379,7 +379,7 @@
           },
           "color": "#4DBFE0",
           "icon": "gauge.medium",
-          "id": "3E4D0000-0000-4000-8000-00000000002A",
+          "id": "3E4D0000-0000-4000-8000-00000000002C",
           "isVisible": true,
           "position": "topCenter",
           "voiceConfig": {}
@@ -390,7 +390,7 @@
           },
           "color": "#4DBFE0",
           "icon": "arrow.left.arrow.right",
-          "id": "3E4D0000-0000-4000-8000-00000000002B",
+          "id": "3E4D0000-0000-4000-8000-00000000002D",
           "isVisible": true,
           "position": "topRight",
           "voiceConfig": {}
@@ -401,7 +401,7 @@
           },
           "color": "#4DBFE0",
           "icon": "arrow.left.and.right",
-          "id": "3E4D0000-0000-4000-8000-00000000002C",
+          "id": "3E4D0000-0000-4000-8000-00000000002E",
           "isVisible": true,
           "position": "topLeft",
           "voiceConfig": {}
@@ -412,7 +412,7 @@
           },
           "color": "#4DBFE0",
           "icon": "slider.horizontal.below.rectangle",
-          "id": "3E4D0000-0000-4000-8000-00000000002D",
+          "id": "3E4D0000-0000-4000-8000-00000000002F",
           "isVisible": true,
           "position": "bottomLeft",
           "voiceConfig": {}
@@ -423,9 +423,20 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-00000000002E",
+          "id": "3E4D0000-0000-4000-8000-000000000030",
           "isVisible": true,
           "position": "bottomCenter",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "onOffTimer"
+          },
+          "color": "#F09480",
+          "icon": "timer",
+          "id": "3E4D0000-0000-4000-8000-000000000031",
+          "isVisible": true,
+          "position": "bottomRight",
           "voiceConfig": {}
         }
       ],
@@ -437,7 +448,7 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000070",
+          "id": "3E4D0000-0000-4000-8000-000000000074",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -451,7 +462,7 @@
           },
           "color": "#E76F51",
           "icon": "humidity.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000050",
+          "id": "3E4D0000-0000-4000-8000-000000000054",
           "isVisible": true,
           "position": "topCenter",
           "voiceConfig": {}
@@ -462,7 +473,7 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000051",
+          "id": "3E4D0000-0000-4000-8000-000000000055",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -476,7 +487,7 @@
           },
           "color": "#2A9D8F",
           "icon": "togglepower",
-          "id": "3E4D0000-0000-4000-8000-00000000002F",
+          "id": "3E4D0000-0000-4000-8000-000000000032",
           "isVisible": true,
           "position": "topCenter",
           "voiceConfig": {}
@@ -487,9 +498,20 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000030",
+          "id": "3E4D0000-0000-4000-8000-000000000033",
           "isVisible": true,
           "position": "bottomCenter",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "onOffTimer"
+          },
+          "color": "#F09480",
+          "icon": "timer",
+          "id": "3E4D0000-0000-4000-8000-000000000034",
+          "isVisible": true,
+          "position": "bottomRight",
           "voiceConfig": {}
         }
       ],
@@ -501,7 +523,7 @@
           },
           "color": "#5E5CE6",
           "icon": "dial.medium",
-          "id": "3E4D0000-0000-4000-8000-000000000031",
+          "id": "3E4D0000-0000-4000-8000-000000000035",
           "isVisible": true,
           "position": "topCenter",
           "voiceConfig": {}
@@ -512,7 +534,7 @@
           },
           "color": "#88B6C9",
           "icon": "gearshape",
-          "id": "3E4D0000-0000-4000-8000-000000000032",
+          "id": "3E4D0000-0000-4000-8000-000000000036",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -526,7 +548,7 @@
           },
           "color": "#BF5AF2",
           "icon": "list.bullet",
-          "id": "3E4D0000-0000-4000-8000-000000000033",
+          "id": "3E4D0000-0000-4000-8000-000000000037",
           "isVisible": true,
           "position": "topCenter",
           "voiceConfig": {}
@@ -537,7 +559,7 @@
           },
           "color": "#BF5AF2",
           "icon": "chevron.right",
-          "id": "3E4D0000-0000-4000-8000-000000000034",
+          "id": "3E4D0000-0000-4000-8000-000000000038",
           "isVisible": true,
           "position": "topRight",
           "voiceConfig": {}
@@ -548,7 +570,7 @@
           },
           "color": "#BF5AF2",
           "icon": "chevron.left",
-          "id": "3E4D0000-0000-4000-8000-000000000035",
+          "id": "3E4D0000-0000-4000-8000-000000000039",
           "isVisible": true,
           "position": "topLeft",
           "voiceConfig": {}
@@ -559,7 +581,7 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000036",
+          "id": "3E4D0000-0000-4000-8000-00000000003A",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -573,7 +595,7 @@
           },
           "color": "#7BC47F",
           "icon": "house.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000058",
+          "id": "3E4D0000-0000-4000-8000-00000000005C",
           "isVisible": true,
           "position": "topCenter",
           "voiceConfig": {}
@@ -584,7 +606,7 @@
           },
           "color": "#7BC47F",
           "icon": "play.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000059",
+          "id": "3E4D0000-0000-4000-8000-00000000005D",
           "isVisible": true,
           "position": "topRight",
           "voiceConfig": {}
@@ -595,7 +617,7 @@
           },
           "color": "#E8A855",
           "icon": "pause.fill",
-          "id": "3E4D0000-0000-4000-8000-00000000005A",
+          "id": "3E4D0000-0000-4000-8000-00000000005E",
           "isVisible": true,
           "position": "topLeft",
           "voiceConfig": {}
@@ -606,7 +628,7 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-00000000005B",
+          "id": "3E4D0000-0000-4000-8000-00000000005F",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -668,6 +690,17 @@
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "onOffTimer"
+          },
+          "color": "#F09480",
+          "icon": "timer",
+          "id": "3E4D0000-0000-4000-8000-00000000000E",
+          "isVisible": true,
+          "position": "bottomRight",
+          "voiceConfig": {}
         }
       ],
       "lockInheritsAll": false,
@@ -678,7 +711,7 @@
           },
           "color": "#D98A4E",
           "icon": "lock.open.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000010",
+          "id": "3E4D0000-0000-4000-8000-000000000012",
           "isVisible": true,
           "position": "topLeft",
           "voiceConfig": {}
@@ -689,7 +722,7 @@
           },
           "color": "#D98A4E",
           "icon": "lock.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000011",
+          "id": "3E4D0000-0000-4000-8000-000000000013",
           "isVisible": true,
           "position": "topRight",
           "voiceConfig": {}
@@ -700,7 +733,7 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000012",
+          "id": "3E4D0000-0000-4000-8000-000000000014",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -714,7 +747,7 @@
           },
           "color": "#F08D62",
           "icon": "stop.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000023",
+          "id": "3E4D0000-0000-4000-8000-000000000025",
           "isVisible": true,
           "position": "topCenter",
           "voiceConfig": {}
@@ -725,7 +758,7 @@
           },
           "color": "#F08D62",
           "icon": "forward.end.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000024",
+          "id": "3E4D0000-0000-4000-8000-000000000026",
           "isVisible": true,
           "position": "topRight",
           "voiceConfig": {}
@@ -736,7 +769,7 @@
           },
           "color": "#F08D62",
           "icon": "backward.end.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000025",
+          "id": "3E4D0000-0000-4000-8000-000000000027",
           "isVisible": true,
           "position": "topLeft",
           "voiceConfig": {}
@@ -747,7 +780,7 @@
           },
           "color": "#FF6B6B",
           "icon": "mic.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000026",
+          "id": "3E4D0000-0000-4000-8000-000000000028",
           "isVisible": true,
           "position": "rightCenter",
           "voiceConfig": {}
@@ -758,7 +791,7 @@
           },
           "color": "#F08D62",
           "icon": "speaker.wave.2.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000027",
+          "id": "3E4D0000-0000-4000-8000-000000000029",
           "isVisible": true,
           "position": "leftCenter",
           "voiceConfig": {}
@@ -769,7 +802,7 @@
           },
           "color": "#E76F51",
           "icon": "speaker.slash.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000028",
+          "id": "3E4D0000-0000-4000-8000-00000000002A",
           "isVisible": true,
           "position": "bottomLeft",
           "voiceConfig": {}
@@ -780,7 +813,7 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000029",
+          "id": "3E4D0000-0000-4000-8000-00000000002B",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -794,356 +827,6 @@
           },
           "color": "#35A8CF",
           "icon": "map.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000066",
-          "isVisible": true,
-          "position": "topCenter",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "settings"
-          },
-          "color": "#88B6C9",
-          "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000067",
-          "isVisible": true,
-          "position": "bottomCenter",
-          "voiceConfig": {}
-        }
-      ],
-      "remoteInheritsAll": false,
-      "remoteSlots": [
-        {
-          "action": {
-            "type": "remoteTogglePower"
-          },
-          "color": "#8E7CC3",
-          "icon": "power",
-          "id": "3E4D0000-0000-4000-8000-000000000045",
-          "isVisible": true,
-          "position": "topLeft",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "remotePlayPause"
-          },
-          "color": "#8E7CC3",
-          "icon": "playpause.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000046",
-          "isVisible": true,
-          "position": "topCenter",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "remoteNextTrack"
-          },
-          "color": "#8E7CC3",
-          "icon": "forward.end.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000047",
-          "isVisible": true,
-          "position": "topRight",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "remoteVolume"
-          },
-          "color": "#8E7CC3",
-          "icon": "speaker.wave.2.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000048",
-          "isVisible": true,
-          "position": "leftCenter",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "remoteMute"
-          },
-          "color": "#8E7CC3",
-          "icon": "speaker.slash.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000049",
-          "isVisible": true,
-          "position": "rightCenter",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "remoteHome"
-          },
-          "color": "#8E7CC3",
-          "icon": "tv",
-          "id": "3E4D0000-0000-4000-8000-00000000004A",
-          "isVisible": true,
-          "position": "bottomLeft",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "settings"
-          },
-          "color": "#88B6C9",
-          "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-00000000004B",
-          "isVisible": true,
-          "position": "bottomCenter",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "remoteMenu"
-          },
-          "color": "#8E7CC3",
-          "icon": "line.3.horizontal",
-          "id": "3E4D0000-0000-4000-8000-00000000004C",
-          "isVisible": true,
-          "position": "bottomRight",
-          "voiceConfig": {}
-        }
-      ],
-      "sceneInheritsAll": false,
-      "sceneSlots": [
-        {
-          "action": {
-            "type": "sceneActivate"
-          },
-          "color": "#F4A261",
-          "icon": "play.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000060",
-          "isVisible": true,
-          "position": "topCenter",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "settings"
-          },
-          "color": "#88B6C9",
-          "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000061",
-          "isVisible": true,
-          "position": "bottomCenter",
-          "voiceConfig": {}
-        }
-      ],
-      "schemaVersion": 1,
-      "scriptInheritsAll": false,
-      "scriptSlots": [
-        {
-          "action": {
-            "type": "scriptRun"
-          },
-          "color": "#5FA5E6",
-          "icon": "play.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000062",
-          "isVisible": true,
-          "position": "topCenter",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "scriptEnable"
-          },
-          "color": "#5FA5E6",
-          "icon": "checkmark.circle.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000063",
-          "isVisible": true,
-          "position": "topRight",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "scriptDisable"
-          },
-          "color": "#5FA5E6",
-          "icon": "xmark.circle.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000064",
-          "isVisible": true,
-          "position": "topLeft",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "settings"
-          },
-          "color": "#88B6C9",
-          "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000065",
-          "isVisible": true,
-          "position": "bottomCenter",
-          "voiceConfig": {}
-        }
-      ],
-      "sensorInheritsAll": false,
-      "sensorSlots": [
-        {
-          "action": {
-            "type": "settings"
-          },
-          "color": "#88B6C9",
-          "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000022",
-          "isVisible": true,
-          "position": "bottomCenter",
-          "voiceConfig": {}
-        }
-      ],
-      "sirenInheritsAll": false,
-      "sirenSlots": [
-        {
-          "action": {
-            "type": "sirenOn"
-          },
-          "color": "#E87070",
-          "icon": "speaker.wave.3.fill",
-          "id": "3E4D0000-0000-4000-8000-00000000004D",
-          "isVisible": true,
-          "position": "topRight",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "sirenOff"
-          },
-          "color": "#E87070",
-          "icon": "speaker.slash.fill",
-          "id": "3E4D0000-0000-4000-8000-00000000004E",
-          "isVisible": true,
-          "position": "topLeft",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "settings"
-          },
-          "color": "#88B6C9",
-          "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-00000000004F",
-          "isVisible": true,
-          "position": "bottomCenter",
-          "voiceConfig": {}
-        }
-      ],
-      "speakMessageInheritsAll": false,
-      "speakMessageSlots": [
-        {
-          "action": {
-            "type": "settings"
-          },
-          "color": "#88B6C9",
-          "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-00000000006F",
-          "isVisible": true,
-          "position": "bottomCenter",
-          "voiceConfig": {}
-        }
-      ],
-      "switchInheritsAll": false,
-      "switchSlots": [
-        {
-          "action": {
-            "type": "switchToggle"
-          },
-          "color": "#2A9D8F",
-          "icon": "togglepower",
-          "id": "3E4D0000-0000-4000-8000-00000000000E",
-          "isVisible": true,
-          "position": "topCenter",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "settings"
-          },
-          "color": "#88B6C9",
-          "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-00000000000F",
-          "isVisible": true,
-          "position": "bottomCenter",
-          "voiceConfig": {}
-        }
-      ],
-      "textInheritsAll": false,
-      "textSlots": [
-        {
-          "action": {
-            "type": "textSetValue"
-          },
-          "color": "#88B6C9",
-          "icon": "text.cursor",
-          "id": "3E4D0000-0000-4000-8000-00000000006C",
-          "isVisible": true,
-          "position": "topCenter",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "settings"
-          },
-          "color": "#88B6C9",
-          "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-00000000006D",
-          "isVisible": true,
-          "position": "bottomCenter",
-          "voiceConfig": {}
-        }
-      ],
-      "timerInheritsAll": false,
-      "timerSlots": [
-        {
-          "action": {
-            "type": "timerStart"
-          },
-          "color": "#F09480",
-          "icon": "play.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000054",
-          "isVisible": true,
-          "position": "topRight",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "timerPause"
-          },
-          "color": "#F09480",
-          "icon": "pause.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000055",
-          "isVisible": true,
-          "position": "topLeft",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "timerCancel"
-          },
-          "color": "#FF6B6B",
-          "icon": "xmark.circle.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000056",
-          "isVisible": true,
-          "position": "bottomLeft",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "settings"
-          },
-          "color": "#88B6C9",
-          "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000057",
-          "isVisible": true,
-          "position": "bottomCenter",
-          "voiceConfig": {}
-        }
-      ],
-      "todoInheritsAll": false,
-      "todoSlots": [
-        {
-          "action": {
-            "type": "todoAddItem"
-          },
-          "color": "#7BC47F",
-          "icon": "plus.circle.fill",
           "id": "3E4D0000-0000-4000-8000-00000000006A",
           "isVisible": true,
           "position": "topCenter",
@@ -1161,48 +844,70 @@
           "voiceConfig": {}
         }
       ],
-      "vacuumInheritsAll": false,
-      "vacuumSlots": [
+      "remoteInheritsAll": false,
+      "remoteSlots": [
         {
           "action": {
-            "type": "vacuumReturnToBase"
+            "type": "remoteTogglePower"
           },
-          "color": "#3FB58A",
-          "icon": "house.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000037",
-          "isVisible": true,
-          "position": "topCenter",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "vacuumStart"
-          },
-          "color": "#3FB58A",
-          "icon": "play.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000038",
-          "isVisible": true,
-          "position": "topRight",
-          "voiceConfig": {}
-        },
-        {
-          "action": {
-            "type": "vacuumPause"
-          },
-          "color": "#3FB58A",
-          "icon": "pause.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000039",
+          "color": "#8E7CC3",
+          "icon": "power",
+          "id": "3E4D0000-0000-4000-8000-000000000049",
           "isVisible": true,
           "position": "topLeft",
           "voiceConfig": {}
         },
         {
           "action": {
-            "type": "vacuumLocate"
+            "type": "remotePlayPause"
           },
-          "color": "#3FB58A",
-          "icon": "location.fill",
-          "id": "3E4D0000-0000-4000-8000-00000000003A",
+          "color": "#8E7CC3",
+          "icon": "playpause.fill",
+          "id": "3E4D0000-0000-4000-8000-00000000004A",
+          "isVisible": true,
+          "position": "topCenter",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "remoteNextTrack"
+          },
+          "color": "#8E7CC3",
+          "icon": "forward.end.fill",
+          "id": "3E4D0000-0000-4000-8000-00000000004B",
+          "isVisible": true,
+          "position": "topRight",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "remoteVolume"
+          },
+          "color": "#8E7CC3",
+          "icon": "speaker.wave.2.fill",
+          "id": "3E4D0000-0000-4000-8000-00000000004C",
+          "isVisible": true,
+          "position": "leftCenter",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "remoteMute"
+          },
+          "color": "#8E7CC3",
+          "icon": "speaker.slash.fill",
+          "id": "3E4D0000-0000-4000-8000-00000000004D",
+          "isVisible": true,
+          "position": "rightCenter",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "remoteHome"
+          },
+          "color": "#8E7CC3",
+          "icon": "tv",
+          "id": "3E4D0000-0000-4000-8000-00000000004E",
           "isVisible": true,
           "position": "bottomLeft",
           "voiceConfig": {}
@@ -1213,7 +918,346 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
+          "id": "3E4D0000-0000-4000-8000-00000000004F",
+          "isVisible": true,
+          "position": "bottomCenter",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "remoteMenu"
+          },
+          "color": "#8E7CC3",
+          "icon": "line.3.horizontal",
+          "id": "3E4D0000-0000-4000-8000-000000000050",
+          "isVisible": true,
+          "position": "bottomRight",
+          "voiceConfig": {}
+        }
+      ],
+      "sceneInheritsAll": false,
+      "sceneSlots": [
+        {
+          "action": {
+            "type": "sceneActivate"
+          },
+          "color": "#F4A261",
+          "icon": "play.fill",
+          "id": "3E4D0000-0000-4000-8000-000000000064",
+          "isVisible": true,
+          "position": "topCenter",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "settings"
+          },
+          "color": "#88B6C9",
+          "icon": "slider.horizontal.3",
+          "id": "3E4D0000-0000-4000-8000-000000000065",
+          "isVisible": true,
+          "position": "bottomCenter",
+          "voiceConfig": {}
+        }
+      ],
+      "schemaVersion": 1,
+      "scriptInheritsAll": false,
+      "scriptSlots": [
+        {
+          "action": {
+            "type": "scriptRun"
+          },
+          "color": "#5FA5E6",
+          "icon": "play.fill",
+          "id": "3E4D0000-0000-4000-8000-000000000066",
+          "isVisible": true,
+          "position": "topCenter",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "scriptEnable"
+          },
+          "color": "#5FA5E6",
+          "icon": "checkmark.circle.fill",
+          "id": "3E4D0000-0000-4000-8000-000000000067",
+          "isVisible": true,
+          "position": "topRight",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "scriptDisable"
+          },
+          "color": "#5FA5E6",
+          "icon": "xmark.circle.fill",
+          "id": "3E4D0000-0000-4000-8000-000000000068",
+          "isVisible": true,
+          "position": "topLeft",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "settings"
+          },
+          "color": "#88B6C9",
+          "icon": "slider.horizontal.3",
+          "id": "3E4D0000-0000-4000-8000-000000000069",
+          "isVisible": true,
+          "position": "bottomCenter",
+          "voiceConfig": {}
+        }
+      ],
+      "sensorInheritsAll": false,
+      "sensorSlots": [
+        {
+          "action": {
+            "type": "settings"
+          },
+          "color": "#88B6C9",
+          "icon": "slider.horizontal.3",
+          "id": "3E4D0000-0000-4000-8000-000000000024",
+          "isVisible": true,
+          "position": "bottomCenter",
+          "voiceConfig": {}
+        }
+      ],
+      "sirenInheritsAll": false,
+      "sirenSlots": [
+        {
+          "action": {
+            "type": "sirenOn"
+          },
+          "color": "#E87070",
+          "icon": "speaker.wave.3.fill",
+          "id": "3E4D0000-0000-4000-8000-000000000051",
+          "isVisible": true,
+          "position": "topRight",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "sirenOff"
+          },
+          "color": "#E87070",
+          "icon": "speaker.slash.fill",
+          "id": "3E4D0000-0000-4000-8000-000000000052",
+          "isVisible": true,
+          "position": "topLeft",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "settings"
+          },
+          "color": "#88B6C9",
+          "icon": "slider.horizontal.3",
+          "id": "3E4D0000-0000-4000-8000-000000000053",
+          "isVisible": true,
+          "position": "bottomCenter",
+          "voiceConfig": {}
+        }
+      ],
+      "speakMessageInheritsAll": false,
+      "speakMessageSlots": [
+        {
+          "action": {
+            "type": "settings"
+          },
+          "color": "#88B6C9",
+          "icon": "slider.horizontal.3",
+          "id": "3E4D0000-0000-4000-8000-000000000073",
+          "isVisible": true,
+          "position": "bottomCenter",
+          "voiceConfig": {}
+        }
+      ],
+      "switchInheritsAll": false,
+      "switchSlots": [
+        {
+          "action": {
+            "type": "switchToggle"
+          },
+          "color": "#2A9D8F",
+          "icon": "togglepower",
+          "id": "3E4D0000-0000-4000-8000-00000000000F",
+          "isVisible": true,
+          "position": "topCenter",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "settings"
+          },
+          "color": "#88B6C9",
+          "icon": "slider.horizontal.3",
+          "id": "3E4D0000-0000-4000-8000-000000000010",
+          "isVisible": true,
+          "position": "bottomCenter",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "onOffTimer"
+          },
+          "color": "#F09480",
+          "icon": "timer",
+          "id": "3E4D0000-0000-4000-8000-000000000011",
+          "isVisible": true,
+          "position": "bottomRight",
+          "voiceConfig": {}
+        }
+      ],
+      "textInheritsAll": false,
+      "textSlots": [
+        {
+          "action": {
+            "type": "textSetValue"
+          },
+          "color": "#88B6C9",
+          "icon": "text.cursor",
+          "id": "3E4D0000-0000-4000-8000-000000000070",
+          "isVisible": true,
+          "position": "topCenter",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "settings"
+          },
+          "color": "#88B6C9",
+          "icon": "slider.horizontal.3",
+          "id": "3E4D0000-0000-4000-8000-000000000071",
+          "isVisible": true,
+          "position": "bottomCenter",
+          "voiceConfig": {}
+        }
+      ],
+      "timerInheritsAll": false,
+      "timerSlots": [
+        {
+          "action": {
+            "type": "timerStart"
+          },
+          "color": "#F09480",
+          "icon": "play.fill",
+          "id": "3E4D0000-0000-4000-8000-000000000058",
+          "isVisible": true,
+          "position": "topRight",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "timerPause"
+          },
+          "color": "#F09480",
+          "icon": "pause.fill",
+          "id": "3E4D0000-0000-4000-8000-000000000059",
+          "isVisible": true,
+          "position": "topLeft",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "timerCancel"
+          },
+          "color": "#FF6B6B",
+          "icon": "xmark.circle.fill",
+          "id": "3E4D0000-0000-4000-8000-00000000005A",
+          "isVisible": true,
+          "position": "bottomLeft",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "settings"
+          },
+          "color": "#88B6C9",
+          "icon": "slider.horizontal.3",
+          "id": "3E4D0000-0000-4000-8000-00000000005B",
+          "isVisible": true,
+          "position": "bottomCenter",
+          "voiceConfig": {}
+        }
+      ],
+      "todoInheritsAll": false,
+      "todoSlots": [
+        {
+          "action": {
+            "type": "todoAddItem"
+          },
+          "color": "#7BC47F",
+          "icon": "plus.circle.fill",
+          "id": "3E4D0000-0000-4000-8000-00000000006E",
+          "isVisible": true,
+          "position": "topCenter",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "settings"
+          },
+          "color": "#88B6C9",
+          "icon": "slider.horizontal.3",
+          "id": "3E4D0000-0000-4000-8000-00000000006F",
+          "isVisible": true,
+          "position": "bottomCenter",
+          "voiceConfig": {}
+        }
+      ],
+      "vacuumInheritsAll": false,
+      "vacuumSlots": [
+        {
+          "action": {
+            "type": "vacuumReturnToBase"
+          },
+          "color": "#3FB58A",
+          "icon": "house.fill",
           "id": "3E4D0000-0000-4000-8000-00000000003B",
+          "isVisible": true,
+          "position": "topCenter",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "vacuumStart"
+          },
+          "color": "#3FB58A",
+          "icon": "play.fill",
+          "id": "3E4D0000-0000-4000-8000-00000000003C",
+          "isVisible": true,
+          "position": "topRight",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "vacuumPause"
+          },
+          "color": "#3FB58A",
+          "icon": "pause.fill",
+          "id": "3E4D0000-0000-4000-8000-00000000003D",
+          "isVisible": true,
+          "position": "topLeft",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "vacuumLocate"
+          },
+          "color": "#3FB58A",
+          "icon": "location.fill",
+          "id": "3E4D0000-0000-4000-8000-00000000003E",
+          "isVisible": true,
+          "position": "bottomLeft",
+          "voiceConfig": {}
+        },
+        {
+          "action": {
+            "type": "settings"
+          },
+          "color": "#88B6C9",
+          "icon": "slider.horizontal.3",
+          "id": "3E4D0000-0000-4000-8000-00000000003F",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}
@@ -1227,7 +1271,7 @@
           },
           "color": "#F4A261",
           "icon": "flame.fill",
-          "id": "3E4D0000-0000-4000-8000-000000000052",
+          "id": "3E4D0000-0000-4000-8000-000000000056",
           "isVisible": true,
           "position": "topCenter",
           "voiceConfig": {}
@@ -1238,7 +1282,7 @@
           },
           "color": "#88B6C9",
           "icon": "slider.horizontal.3",
-          "id": "3E4D0000-0000-4000-8000-000000000053",
+          "id": "3E4D0000-0000-4000-8000-000000000057",
           "isVisible": true,
           "position": "bottomCenter",
           "voiceConfig": {}

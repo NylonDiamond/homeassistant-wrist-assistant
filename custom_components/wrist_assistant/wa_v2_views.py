@@ -1442,6 +1442,74 @@ async def _op_service(ctx: _OpContext) -> Response:
         )
 
 
+# Timers (timed_actions.py). Each refusal is signed
+# {"ok": false, "error", "message"}, so the app branches on ``error``.
+_TIMED_ACTION_STATUS = {
+    "invalid": 400,
+    "not_found": 404,
+    "no_timer": 409,
+    "not_permitted": NOT_PERMITTED_STATUS,
+    "failed": 502,
+    "unavailable": 503,
+}
+
+
+def _timed_action_refusal(ctx: _OpContext, code: str, message: str) -> Response:
+    return ctx.signed_json(
+        {"ok": False, "error": code, "message": message},
+        status=_TIMED_ACTION_STATUS.get(code, 400),
+    )
+
+
+async def _op_timed_action_start(ctx: _OpContext) -> Response:
+    """Start a timer: ``{entity_id, minutes, end}``, ``end`` ``off`` or ``on``.
+
+    The entity is set to the other state now if it is not there yet, as the
+    bound user, and to ``end`` when the time is up. Reply
+    ``{"ok": true, "ends_at": epoch seconds}``.
+    """
+    from .timed_actions import TimedActionError
+
+    timers = getattr(ctx.domain_data, "timed_actions", None)
+    if timers is None:
+        return _timed_action_refusal(ctx, "unavailable", "timers are not ready")
+    try:
+        ends_at = await timers.async_start(
+            ctx.payload.get("entity_id"),
+            ctx.payload.get("minutes"),
+            ctx.payload.get("end"),
+            ctx.user_id,
+        )
+    except TimedActionError as err:
+        return _timed_action_refusal(ctx, err.code, err.message)
+    return ctx.signed_json({"ok": True, "ends_at": ends_at})
+
+
+async def _op_timed_action_change(ctx: _OpContext) -> Response:
+    """Change a running timer: ``{entity_id, minutes}`` (the new time left),
+    ``{entity_id, end: "now"}`` (the end action now) or
+    ``{entity_id, end: "cancel"}`` (drop it). Reply
+    ``{"ok": true, "ends_at"}`` or ``{"ok": true, "ended": true}``.
+    """
+    from .timed_actions import TimedActionError
+
+    timers = getattr(ctx.domain_data, "timed_actions", None)
+    if timers is None:
+        return _timed_action_refusal(ctx, "unavailable", "timers are not ready")
+    try:
+        ends_at = await timers.async_change(
+            ctx.payload.get("entity_id"),
+            ctx.user_id,
+            minutes=ctx.payload.get("minutes"),
+            end=ctx.payload.get("end"),
+        )
+    except TimedActionError as err:
+        return _timed_action_refusal(ctx, err.code, err.message)
+    if ends_at is None:
+        return ctx.signed_json({"ok": True, "ended": True})
+    return ctx.signed_json({"ok": True, "ends_at": ends_at})
+
+
 def _op_failed(ctx: _OpContext, err: OpError) -> Response:
     """Answer a core reader's failure the way the single op always has.
 
@@ -7248,6 +7316,9 @@ _OP_HANDLERS: dict[str, Any] = {
     # A new iPhone's starter page, and the same page on its watch
     # (starter_page.py).
     "starter_page_make": _op_starter_page_make,
+    # Timers (timed_actions.py).
+    "timed_action_start": _op_timed_action_start,
+    "timed_action_change": _op_timed_action_change,
     "areas_get": _op_areas_get,
     "client_certificate_put": _op_client_certificate_put,
     "client_certificate_get": _op_client_certificate_get,
