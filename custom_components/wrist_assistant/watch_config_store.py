@@ -228,6 +228,7 @@ from .library import (
     pick_menu,
     pick_page,
     pickers,
+    unpick_menu,
     rename_menu,
     rename_refs,
     replace_item,
@@ -4009,7 +4010,10 @@ class WatchConfigStore:
         Pages and status pages: ``on`` true appends the item to the device's
         order, visible; putting a page on also puts on the status pages its
         tiles open (:func:`library.reach`). ``on`` false takes it off; the
-        item stays in the library. Menus: ``unit`` (``anywhere`` or
+        item stays in the library. A menu with ``on`` false: the device stops
+        using it for ``unit`` and uses the standard menu of that unit instead
+        (:func:`library.unpick_menu`), made of the defaults in ``start``,
+        which is then required. Menus: ``unit`` (``anywhere`` or
         ``entity``) and the menu ``item_id`` the device uses for it from
         now on; a device with no menus record yet starts from a device that
         uses that menu, keeping a copy of that device's other menu as its
@@ -4046,6 +4050,30 @@ class WatchConfigStore:
                     raise WatchConfigValidationError(
                         f"unit must be one of {', '.join(MENU_UNITS)}"
                     )
+                if on is False:
+                    # Unticked: back to the standard menu of that unit, made
+                    # of the defaults in ``start`` (``unpick_menu``).
+                    if not isinstance(start, dict):
+                        raise WatchConfigValidationError("start must be a menus document")
+                    defaults = copy.deepcopy(start)
+                    validate_document("menus", defaults)
+                    change = unpick_menu(
+                        self._library,
+                        owner_watch_id,
+                        unit,
+                        item_id,
+                        {key: defaults[key] for key in MENU_UNITS[unit]},
+                    )
+                    if change.library == self._library:
+                        return {"revisions": {}}
+                    written, _failed = self._apply_library(
+                        change.library,
+                        updated_by,
+                        first=owner_watch_id,
+                        strict=True,
+                        refuse_awaiting=True,
+                    )
+                    return {"revisions": self._revisions_of(written)}
                 change = pick_menu(self._library, owner_watch_id, unit, item_id)
                 if self._document(owner_watch_id, "menus") is None:
                     lib, seed = self._first_menus(

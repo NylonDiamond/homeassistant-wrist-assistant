@@ -304,14 +304,14 @@ describe("the menu editor in library mode", () => {
     expect(head).toContain(">Delete</button>");
     expect(head).not.toContain("Make a copy");
     // The row's foot keeps the name and Delete; the devices stand in the
-    // strip under the canvas head, with a round tick per device.
+    // strip under the canvas head, with a box per device.
     expect(head).not.toContain("lt-ticks");
     const bar = flat(e.call("renderTopBar", e.draft(), e.owners));
     expect(bar).toContain("Back to the Menus tab");
     for (const gone of ["tb-pages", "tb-sync", "me-watch-picker", "Preview as", "lt-hint", "lib-on"]) expect(bar).not.toContain(gone);
     const body = flat(e.call("renderBody", e.owners));
     expect(body).not.toContain("cf-bar");
-    expect(body).toMatch(/cv-head[\s\S]*lib-on over-stage none[\s\S]*Which devices should use this menu\?[\s\S]*lt-chip off rd[\s\S]*Jesse's Watch[\s\S]*On no device yet[\s\S]*class="stage-area/);
+    expect(body).toMatch(/cv-head[\s\S]*lib-on over-stage none[\s\S]*Which devices should use this menu\?[\s\S]*lt-chip off [\s\S]*Jesse's Watch[\s\S]*On no device yet[\s\S]*class="stage-area/);
     expect(body).not.toContain("lt-hint");
     // Preview on sits in the strip over the stage, beside the size and the zoom.
     expect(body).toMatch(/class="stage-tools"[\s\S]*Preview on[\s\S]*lib-preview-thumb watch on/);

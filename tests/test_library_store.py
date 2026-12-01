@@ -811,6 +811,45 @@ def test_pick_of_a_menu_makes_it_the_device_s_menu(env) -> None:
     assert store.get(WATCH, "menus").revision == watch
 
 
+def test_unticking_a_menu_takes_the_device_back_to_the_standard_menu(env) -> None:
+    """A menu unticked from a device: the device uses the standard menu of
+    that unit, made of the defaults the panel sends, made once and shared."""
+    store = env.store_now()
+    _save(env, WATCH, _menus(), "menus")
+    _save(env, PHONE, _menus(beam="none"), "menus")
+    defaults = _menus(beam="sectorWedge")
+    defaults["entityRadial"]["allSlots"] = []
+    used = store.library_summary()["picks"][WATCH]["menus"]["entity"]
+    result = store.library_pick(WATCH, "menus", used, on=False, unit="entity", start=defaults)
+    assert set(result["revisions"]) == {WATCH}
+    assert _doc(env, WATCH, "menus")["entityRadial"] == defaults["entityRadial"]
+    assert _doc(env, WATCH, "menus")["quickAction"]["beamStyle"] == "auroraWash", "the other unit stays"
+    summary = store.library_summary()
+    standard = summary["picks"][WATCH]["menus"]["entity"]
+    assert summary["menus"][standard]["name"] == "Standard Entity quick menu"
+    assert summary["menus"][standard]["owners"] == [WATCH]
+    assert used in summary["menus"], "the menu stays in the library"
+    # A second device unticked goes to the same standard menu.
+    phone_used = summary["picks"][PHONE]["menus"]["entity"]
+    store.library_pick(PHONE, "menus", phone_used, on=False, unit="entity", start=defaults)
+    after = store.library_summary()
+    assert after["picks"][PHONE]["menus"]["entity"] == standard
+    assert sorted(after["menus"][standard]["owners"]) == sorted([WATCH, PHONE])
+    # Unticking the standard menu itself, or a menu the device does not use, changes nothing.
+    assert store.library_pick(WATCH, "menus", phone_used, on=False, unit="entity", start=defaults) == {"revisions": {}}
+    # Nobody uses the first menu now, so it can be deleted.
+    if not after["menus"][used]["owners"]:
+        store.library_delete("menus", used)
+
+
+def test_unticking_a_menu_needs_the_defaults(env) -> None:
+    store = env.store_now()
+    _save(env, WATCH, _menus(), "menus")
+    used = store.library_summary()["picks"][WATCH]["menus"]["entity"]
+    with pytest.raises(env.mod.WatchConfigValidationError):
+        store.library_pick(WATCH, "menus", used, on=False, unit="entity")
+
+
 def test_pick_of_a_menu_starts_the_menus_of_a_device_that_has_none(env) -> None:
     """The picked menu is shared; the other unit starts as the device's own
     copy of the menu the first device uses."""

@@ -33,16 +33,16 @@ export function allMenusLead(total: number): string {
 }
 
 /** The surface's foot on Cards. */
-export const MENUS_FOOT = "Click a menu to edit it. Tick a device on a card and that device uses this menu from now on. New menu starts on no device yet.";
+export const MENUS_FOOT = "Click a menu to edit it. Tick a device on a card and that device uses this menu from now on; untick it and it goes back to the standard menu. New menu starts on no device yet.";
 
 /** The same, where New menu goes on the device in focus (`makesOn`). */
-export const MENUS_FOOT_ON_DEVICE = "Click a menu to edit it. Tick a device on a card and that device uses this menu from now on. New menu goes on this device.";
+export const MENUS_FOOT_ON_DEVICE = "Click a menu to edit it. Tick a device on a card and that device uses this menu from now on; untick it and it goes back to the standard menu. New menu goes on this device.";
 
 /** The foot on the board. */
-export const MENUS_BOARD_FOOT = "Click a menu to edit it. Pick a dot and that device uses this menu from now on. Press Focus on a device to see its menus first.";
+export const MENUS_BOARD_FOOT = "Click a menu to edit it. Tick a box and that device uses this menu from now on; untick it and it goes back to the standard menu. Press Focus on a device to see its menus first.";
 
 /** The words at each board section's right: the rule a dot follows. */
-export const MENUS_BOARD_HINT = "Each device uses one of each kind. Pick a dot to switch.";
+export const MENUS_BOARD_HINT = "Each device uses one of each kind. Untick one to go back to the standard menu.";
 
 /** The foot on a device's tab. */
 export function menusDeviceFoot(device: LinkDevice): string {

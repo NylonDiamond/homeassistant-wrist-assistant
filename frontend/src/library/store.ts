@@ -73,6 +73,7 @@ import {
   libraryErrorText,
   pickLibraryItem,
   pickLibraryMenu,
+  unpickLibraryMenu,
   renameLibraryMenu,
   saveLibraryItem,
 } from "./client.js";
@@ -398,6 +399,26 @@ export class LibraryStore {
       const used = before === undefined ? undefined : menuFor(before, ownerId, unit);
       if (used === undefined) this.offerFirstMenuUndo(before, ownerId, result.reply, name ?? "this menu", offer);
       else this.offerMenuUndo(ownerId, unit, used.id, name ?? "this menu", offer.device, menuId, undefined, offer.onUndone);
+    }
+    return result;
+  }
+
+  /** Untick `menuId` on a device: it goes back to the standard menu of
+   * `unit`, made of the app's defaults (`unpickLibraryMenu`). With `offer`,
+   * the toast says so and offers Undo, which ticks `menuId` again. */
+  async unpickMenu(ownerId: string, unit: MenuUnit, menuId: string, offer?: UndoOffer): Promise<LibraryWrite<LibraryPickReply>> {
+    const result = await this.write(noteKey("menus", menuId), pendingKey("menus", ownerId, unit), { on: false },
+      () => unpickLibraryMenu(this.hass, ownerId, unit, menuId, watchMenusDefaults()));
+    if (result.ok && offer !== undefined) {
+      offerUndo({
+        text: `${offer.device} uses the standard menu now.`,
+        undo: async () => {
+          const back = await this.pickMenu(ownerId, unit, menuId);
+          if (!back.ok) return notUndoneText(back.text);
+          offer.onUndone?.();
+          return undefined;
+        },
+      });
     }
     return result;
   }

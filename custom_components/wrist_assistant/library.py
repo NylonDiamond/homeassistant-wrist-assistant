@@ -1947,6 +1947,45 @@ def copy_menu(library: Mapping[str, Any], owner_id: str, unit: str, name: str) -
     return Copied(change.library, change.touched, new_id)
 
 
+# The name of the shared menu a device goes back to when it is unticked from
+# the one it used (:func:`unpick_menu`).
+STANDARD_MENU_NAMES: dict[str, str] = {
+    "anywhere": "Standard Anywhere menu",
+    "entity": "Standard Entity quick menu",
+}
+
+
+def unpick_menu(
+    library: Mapping[str, Any], owner_id: str, unit: str, menu_id: str, sections: Mapping[str, Any]
+) -> Change:
+    """The owner stops using ``menu_id`` for ``unit`` and goes back to the
+    standard menu: the library menu of that unit holding exactly
+    ``sections`` (the app's defaults, which the panel sends), made and
+    named :data:`STANDARD_MENU_NAMES` when the library has none. A record
+    needs both units, so "no menu" is that shared menu, ticked like any
+    other. An owner that does not use ``menu_id`` for ``unit`` changes
+    nothing. ``invalid`` as :func:`create_menu` for bad ``sections``."""
+    _check_unit(unit)
+    used = library["picks"].get(owner_id, {}).get("menus", {}).get(unit)
+    if used is None or _key(used) != _key(menu_id):
+        return _change(library, copy.deepcopy(dict(library)))
+    wanted = {key: sections.get(key) for key in MENU_UNITS[unit]} if isinstance(sections, Mapping) else None
+    standard = next(
+        (
+            mid
+            for mid, menu in sorted(library["menus"].items())
+            if menu["kind"] == unit and _key(mid) != _key(menu_id) and menu["sections"] == wanted
+        ),
+        None,
+    )
+    lib: Mapping[str, Any] = library
+    if standard is None:
+        made = create_menu(library, unit, STANDARD_MENU_NAMES[unit], sections if isinstance(sections, Mapping) else {})
+        lib, standard = made.library, made.id
+    picked = pick_menu(lib, owner_id, unit, standard)
+    return _change(library, picked.library)
+
+
 def create_menu(
     library: Mapping[str, Any], unit: str, name: str, sections: Mapping[str, Any]
 ) -> Copied:

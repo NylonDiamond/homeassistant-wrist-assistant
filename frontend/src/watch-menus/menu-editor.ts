@@ -1183,9 +1183,14 @@ export class WaMenuEditor extends LitElement {
       ...(inBar ? { hint: false as const } : {}),
       locked: (ownerId) => this.menuTickLocked(ownerId),
       under: renderLibraryWaitOuts(this.hass, this.owners.length > 0 ? this.owners : (this.ownList ?? []), this.lib.library!, "menus"),
-    }, (ownerId) => {
-      if (!mayAddFirst(this.owners.length > 0 ? this.owners : (this.ownList ?? []), this.lib.library, ownerId, "menus")) return;
+    }, (ownerId, on) => {
       const device = this.linkDevices.find((d) => sameId(d.ownerId, ownerId))?.name ?? "The device";
+      // Unticked: back to the standard menu of this kind, with Undo.
+      if (!on) {
+        void store.unpickMenu(ownerId, used.unit, used.id, { device });
+        return;
+      }
+      if (!mayAddFirst(this.owners.length > 0 ? this.owners : (this.ownList ?? []), this.lib.library, ownerId, "menus")) return;
       void store.pickMenu(ownerId, used.unit, used.id, { device });
     });
   }

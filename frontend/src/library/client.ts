@@ -157,6 +157,16 @@ export async function pickLibraryMenu(hass: HassLike, ownerId: string, unit: Men
   });
 }
 
+/** Untick `menuId` on a device: it goes back to the standard menu of
+ * `unit`, the library menu made of `defaults` (the app's defaults, a whole
+ * menus document), which Home Assistant makes the first time and shares.
+ * A device that does not use `menuId` for `unit` changes nothing. */
+export async function unpickLibraryMenu(hass: HassLike, ownerId: string, unit: MenuUnit, menuId: string, defaults: LibraryObject) {
+  return hass.connection.sendMessagePromise<LibraryPickReply>({
+    type: `${LIB}/pick`, owner_id: ownerId, kind: "menus", unit, item_id: menuId, on: false, start: defaults,
+  });
+}
+
 /** "Make a copy for this watch": a new library menu named `name` with the
  * slots of the menu the device uses for `unit`, which the device then uses
  * in its place. Refusals: `invalid` (an empty name, an unknown unit),

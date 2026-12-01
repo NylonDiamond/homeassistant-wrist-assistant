@@ -125,9 +125,9 @@ describe("the tab's words", () => {
   it("count the menus in the home and say what a device uses", () => {
     expect(allMenusLead(4)).toBe("4 menus in your home. Each device uses one Anywhere menu and one Entity quick menu.");
     expect(allMenusLead(1)).toBe(`1 menu in your home. ${ALL_MENUS_LEAD}`);
-    expect(MENUS_FOOT).toBe("Click a menu to edit it. Tick a device on a card and that device uses this menu from now on. New menu starts on no device yet.");
-    expect(MENUS_BOARD_FOOT).toBe("Click a menu to edit it. Pick a dot and that device uses this menu from now on. Press Focus on a device to see its menus first.");
-    expect(MENUS_BOARD_HINT).toBe("Each device uses one of each kind. Pick a dot to switch.");
+    expect(MENUS_FOOT).toBe("Click a menu to edit it. Tick a device on a card and that device uses this menu from now on; untick it and it goes back to the standard menu. New menu starts on no device yet.");
+    expect(MENUS_BOARD_FOOT).toBe("Click a menu to edit it. Tick a box and that device uses this menu from now on; untick it and it goes back to the standard menu. Press Focus on a device to see its menus first.");
+    expect(MENUS_BOARD_HINT).toBe("Each device uses one of each kind. Untick one to go back to the standard menu.");
     expect(menusDeviceFoot(PHONE_D)).toBe("Pick which menu this iPhone uses. Click a menu to edit it.");
     expect(menusEmptyText([], "")).toBe("No watch or phone has connected yet. Pair one on the Devices tab.");
     expect(menusEmptyText(DEVICES, "zz")).toBe("No menu or device has that name.");
@@ -195,7 +195,8 @@ describe("the Menus tab", () => {
     expect(text).toContain("Entity quick menus");
     expect(text).toContain(MENUS_BOARD_HINT);
     expect(text).toContain(MENUS_BOARD_FOOT);
-    expect(text).toMatch(/bd-box ticked rd/);
+    expect(text).toMatch(/bd-box ticked/);
+    expect(text).not.toMatch(/bd-box ticked rd/);
     // A dot not taken says which menu it replaces there.
     expect(text).toContain("Use this menu on Chen Watch. Replaces Chen's menu there.");
     expect(text.split(`aria-label=Delete `).length - 1).toBe(4);
@@ -246,7 +247,7 @@ describe("the Menus tab", () => {
     expect(text).toContain("Anywhere menus");
     expect(text).toContain("Entity quick menus");
     expect(text).toContain("Used by");
-    expect(text).toContain(" rd ");
+    expect(text).not.toContain(" rd ");
     expect(text).toContain("New menu");
     expect(text).toContain("Search by menu or device");
     expect(text).not.toContain("Multi select");
@@ -493,7 +494,7 @@ describe("the Menus tab", () => {
     expect(text).toContain("uses Chen's menu and Entity quick menu");
     expect(text).toContain("On Chen Watch");
     expect(text).toContain("Not on Chen Watch");
-    expect(text).toContain("Pick its dot under Chen Watch to use it there.");
+    expect(text).toContain("Tick its box under Chen Watch to use it there.");
     expect(text).toMatch(/class=bd-row dim/);
     expect(text.indexOf(`data-row=${CHEN_MENU}`)).toBeLessThan(text.indexOf(`data-row=${HOME_MENU}`));
     expect(text).toContain("Pick which menu this watch uses. Click a menu to edit it.");

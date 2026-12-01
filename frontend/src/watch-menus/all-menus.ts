@@ -335,6 +335,21 @@ export class WaAllMenus extends LitElement {
     void store.pickMenu(ownerId, menu.unit, menu.id, { device });
   }
 
+  /** An untick: the device goes back to the standard menu of this menu's
+   * kind (`LibraryStore.unpickMenu`), with Undo in the toast. */
+  private unuse(menu: LibraryMenu, ownerId: string): void {
+    const store = this.lib.store;
+    if (store === undefined) return;
+    const device = this.devices.find((d) => sameId(d.ownerId, ownerId))?.name ?? "The device";
+    void store.unpickMenu(ownerId, menu.unit, menu.id, { device });
+  }
+
+  /** A tick or an untick on a menu's box. */
+  private tick(menu: LibraryMenu, ownerId: string, on: boolean): void {
+    if (on) this.use(menu, ownerId);
+    else this.unuse(menu, ownerId);
+  }
+
   /** Whether this Home Assistant user may make a menu: an administrator.
    * Unknown (no user read yet) offers it, and Home Assistant still refuses
    * anyone else. */
@@ -597,9 +612,9 @@ export class WaAllMenus extends LitElement {
     };
   }
 
-  /** A card's round ticks: one per device. */
+  /** A card's ticks: one box per device. */
   private renderCardTicks(library: Library, menu: LibraryMenu, devices: readonly LinkDevice[], waiting: ReadonlySet<string>): TemplateResult {
-    return renderTicks(this.ticksInput(library, menu, devices, waiting), (ownerId) => this.use(menu, ownerId));
+    return renderTicks(this.ticksInput(library, menu, devices, waiting), (ownerId, on) => this.tick(menu, ownerId, on));
   }
 
   private renderCard(library: Library, menu: LibraryMenu, devices: readonly LinkDevice[], waiting: ReadonlySet<string>): TemplateResult {
@@ -711,7 +726,7 @@ export class WaAllMenus extends LitElement {
       if (!chip.on && !chip.busy && waiting.has(chip.ownerId)) return { dashTitle: chip.title };
       const now = chip.on ? undefined : menuFor(library, chip.ownerId, menu.unit);
       const title = now === undefined || chip.next === undefined ? chip.title : `${chip.title.replace(/\.$/, "")}. Replaces ${now.name} there.`;
-      return { chip: { ...chip, title }, onPick: () => this.use(menu, chip.ownerId) };
+      return { chip: { ...chip, title }, onPick: () => this.tick(menu, chip.ownerId, chip.next !== false) };
     });
     const opensOn = focus !== undefined && menu.owners.some((o) => sameId(o, focus.ownerId)) ? focus : openMenuDevice(menu, devices);
     const compact = boardDensity() === "compact";
@@ -763,10 +778,10 @@ export class WaAllMenus extends LitElement {
         onAll: () => this.setFocus(undefined),
       })}
       ${this.renderBoardOf(library, devices, [
-        { key: "on", title: onDeviceTitle(device), count: used.length, hint: `One of each kind. Pick a dot to switch.`,
+        { key: "on", title: onDeviceTitle(device), count: used.length, hint: `One of each kind. Untick one to go back to the standard menu.`,
           rows: used.map((menu) => this.boardRow(library, menu, devices, waiting, device)),
           empty: noMenuText(device, this.search, waiting.has(device.ownerId)) },
-        { key: "rest", title: restTitle(device), count: rest.length, hint: `Pick its dot under ${device.name} to use it there.`,
+        { key: "rest", title: restTitle(device), count: rest.length, hint: `Tick its box under ${device.name} to use it there.`,
           rows: rest.map((menu) => this.boardRow(library, menu, devices, waiting, device)),
           empty: this.search.trim() === "" ? `${device.name} uses every menu in your home.` : "No other menu has that name." },
       ], device.ownerId)}`;

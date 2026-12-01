@@ -143,7 +143,7 @@ export const TICK_ADMIN_TEXT = "Only an administrator can put this on a device."
 
 /** The tooltip of a menu's ticked chip. */
 export function menuOnTitle(name: string, unitTitle: string): string {
-  return `${name} uses this menu. To change that, pick another ${unitTitle} for it.`;
+  return `${name} uses this menu. Untick to go back to the standard ${unitTitle}.`;
 }
 
 /** A watch chip's count of the tiles it skips on the page: "skips 2". */
@@ -200,13 +200,14 @@ function plainTickChips(input: TicksInput): TickChip[] {
     const color = input.colorOf(ownerId);
     const label = add ? `Add to this ${deviceWord(device.kind, device.platform)}` : device.name;
     const viewing = input.viewing !== undefined && sameId(ownerId, input.viewing);
-    const base = { ownerId, name: device.name, device: device.kind, color, shape: round ? "round" as const : "square" as const, on, hidden, busy, add, label, ...(viewing ? { viewing } : {}) };
+    // Menus tick like pages: a box per device, ticked or not.
+    const base = { ownerId, name: device.name, device: device.kind, color, shape: "square" as const, on, hidden, busy, add, label, ...(viewing ? { viewing } : {}) };
     if (busy) return { ...base, title: "Saving…", next: undefined };
     const locked = input.locked?.(ownerId);
     if (locked !== undefined) return { ...base, title: locked, next: undefined, stuck: locked };
     if (!on && owners.length === 0 && input.admin === false) return { ...base, title: TICK_ADMIN_TEXT, next: undefined, stuck: TICK_ADMIN_TEXT };
     if (round) {
-      if (on) return { ...base, title: menuOnTitle(device.name, unitTitle), next: undefined };
+      if (on) return { ...base, title: menuOnTitle(device.name, unitTitle), next: false };
       return { ...base, title: `Use this menu on ${device.name}.`, next: true };
     }
     const noun = kind === "status_pages" ? "status page" : "page";

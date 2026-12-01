@@ -38,15 +38,15 @@ describe("tickChips", () => {
     expect(chips[2]!.color).toBe("var(--wa-person-3)");
   });
 
-  it("makes menu ticks round: an unticked one moves the device, a ticked one does nothing", () => {
+  it("makes menu ticks boxes like pages: an unticked one moves the device here, a ticked one takes it back to the standard menu", () => {
     const chips = tickChips(input({ kind: "menus", itemId: HOME_MENU }));
     expect(chips.map((c) => [c.name, c.on, c.shape, c.next])).toEqual([
-      ["Chen Watch", false, "round", true],
-      ["Jesse Apple Watch", true, "round", undefined],
-      ["iPhone 15 Pro", true, "round", undefined],
+      ["Chen Watch", false, "square", true],
+      ["Jesse Apple Watch", true, "square", false],
+      ["iPhone 15 Pro", true, "square", false],
     ]);
     expect(chips[0]!.title).toBe("Use this menu on Chen Watch.");
-    expect(chips[1]!.title).toBe("Jesse Apple Watch uses this menu. To change that, pick another Anywhere menu for it.");
+    expect(chips[1]!.title).toBe("Jesse Apple Watch uses this menu. Untick to go back to the standard Anywhere menu.");
   });
 
   it("on a device tab's rest, shows the item's devices then Add to this watch", () => {
@@ -100,10 +100,10 @@ describe("a chip as a checkbox", () => {
     expect(flat(renderTickChips(deviceCheckChips([check("a")]), { foldLabel: "Add" }, () => undefined))).not.toContain(`class="lt-tick"`);
   });
 
-  it("keeps a menu's round box, with no tick", () => {
+  it("draws a menu's box with a tick, as a page's", () => {
     const text = flat(renderTicks(input({ kind: "menus", itemId: HOME_MENU }), () => undefined));
-    expect(text).toContain("lt-chip on rd");
-    expect(text).not.toContain(`class="lt-tick"`);
+    expect(text).not.toContain("lt-chip on rd");
+    expect(text).toContain(`class="lt-tick"`);
   });
 
   it("says Shown on and saves at once on the chips' own line, only when asked", () => {
@@ -141,14 +141,14 @@ describe("renderTicks", () => {
     expect(text).not.toContain("Used by");
   });
 
-  it("puts Used by over a menu's round ticks", () => {
+  it("puts Used by over a menu's ticks", () => {
     const text = flat(renderTicks(input({ kind: "menus", itemId: QUICK }), () => undefined));
     expect(text).toContain("Used by");
-    expect(text).toContain(" rd ");
+    expect(text).not.toContain(" rd ");
     expect(flat(renderTicks(input({ kind: "menus", itemId: QUICK, hint: false }), () => undefined))).not.toContain("Used by");
   });
 
-  it("asks for the tick's next state on a click, and nothing for a ticked menu", () => {
+  it("asks for the tick's next state on a click, a ticked menu's too", () => {
     const asked: [string, boolean][] = [];
     const clicks = (tpl: unknown): ((e: Event) => void)[] => {
       const out: ((e: Event) => void)[] = [];
@@ -172,7 +172,7 @@ describe("renderTicks", () => {
     expect(asked).toEqual([[CHEN, true], [JESSE, false], [PHONE, false]]);
     asked.length = 0;
     clicks(renderTicks(input({ kind: "menus", itemId: HOME_MENU }), (o, on) => asked.push([o, on]))).slice(1, 4).forEach((fn) => fn(event));
-    expect(asked).toEqual([[CHEN, true]]);
+    expect(asked).toEqual([[CHEN, true], [JESSE, false], [PHONE, false]]);
   });
 
   it("asks an untick's question under the row, with Remove and Cancel, and reads a note that is not a refusal quietly", () => {

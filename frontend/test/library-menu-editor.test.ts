@@ -102,7 +102,7 @@ describe("the menu editor's library menu", () => {
     expect(inspector).not.toContain("<span>Devices</span>");
   });
 
-  it("draws a round tick per device under the canvas head, those that use it ticked and fixed", async () => {
+  it("draws a box per device under the canvas head, those that use it ticked, and each can be unticked", async () => {
     const { call, el, host } = await editor();
     const text = flat(call("renderStageDevices"));
     expect(text).toContain("lib-on over-stage");
@@ -110,10 +110,11 @@ describe("the menu editor's library menu", () => {
     expect(flat(call("renderStage", host(), el.owners))).toMatch(/cv-head[\s\S]*lib-on over-stage[\s\S]*lt-chip[\s\S]*class="stage-area/);
     // The inline chips; the fold's popover after them holds the same again.
     const inline = text.split("<details")[0]!;
-    expect(inline.match(/lt-chip on +rd/g)).toHaveLength(2);
-    expect(inline.match(/lt-chip off +rd/g)).toHaveLength(1);
-    expect(text).toMatch(/lt-chip off +rd[^>]*title=Use this menu on Chen's Watch\.[^>]*aria-disabled=false/);
-    expect(text).toMatch(/title=Jesse's iPhone uses this menu\. To change that, pick another Anywhere menu for it\.\s+aria-checked=true aria-disabled=true/);
+    expect(inline.match(/lt-chip on /g)).toHaveLength(2);
+    expect(inline.match(/lt-chip off /g)).toHaveLength(1);
+    expect(inline).not.toContain(" rd ");
+    expect(text).toMatch(/lt-chip off [^>]*title=Use this menu on Chen's Watch\.[^>]*aria-disabled=false/);
+    expect(text).toMatch(/title=Jesse's iPhone uses this menu\. Untick to go back to the standard Anywhere menu\.\s+aria-checked=true aria-disabled=false/);
   });
 
   it("names the page switcher's menu as the Anywhere menu's, and the Entity quick menu its own", async () => {
@@ -123,7 +124,7 @@ describe("the menu editor's library menu", () => {
     expect(flat(call("libraryHead", "entity"))).toBe("");
     const quick = await editor(QUICK);
     expect(flat(quick.call("libraryHead", "entity"))).toMatch(/me-lib-input[\s\S]*Entity quick menu/);
-    expect(flat(quick.call("renderStageDevices")).match(/lt-chip on +rd/g)).toHaveLength(3);
+    expect(flat(quick.call("renderStageDevices")).split("<details")[0]!.match(/lt-chip on /g)).toHaveLength(3);
   });
 
   it("moves another device to this menu with library/pick", async () => {

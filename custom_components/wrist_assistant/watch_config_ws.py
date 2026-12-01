@@ -912,7 +912,8 @@ def ws_library_pick(
 
     Request: {owner_id, kind: "pages" | "status_pages", item_id, on} or
              {owner_id, kind: "menus", unit: "anywhere" | "entity", item_id,
-              start?}
+              on?, start?}; a menu with ``on`` false goes back to the
+              standard menu made of ``start`` (required then)
     Result:  {"revisions": {<owner id>: {<kind>: <revision>}}}
 
     A page or status page ticked on goes at the end of the device's order,
@@ -936,7 +937,8 @@ def ws_library_pick(
         return
     if not require_owner(hass, connection, msg, msg["owner_id"]):
         return
-    taking = msg["kind"] == "menus" or msg.get("on") is True
+    # A menu unticked only goes back to the standard menu: it takes nothing.
+    taking = (msg["kind"] == "menus" and msg.get("on") is not False) or msg.get("on") is True
     if taking and not _may_take_item(hass, connection, msg, store, msg["kind"], msg["item_id"]):
         return
     try:
