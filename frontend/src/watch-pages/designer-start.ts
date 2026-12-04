@@ -14,17 +14,17 @@
 import { duplicateAs } from "../copies.js";
 import { designFingerprint } from "../gallery.js";
 import { isDrawable, supportedFamilies } from "../layouts.js";
-import { type CustomComplicationConfig, type FamilyKind, liftChartOwnMarks, parseConfig, schemaVersionFor } from "../model.js";
-import { DESIGNER_FAMILY } from "./designer-budget.js";
+import { type CustomComplicationConfig, DESIGN_BOX, type DrawableFamily, type FamilyKind, liftChartOwnMarks, parseConfig, schemaVersionFor } from "../model.js";
+import { DESIGNER_FAMILY, DESIGNER_GAP, DESIGNER_UNIT, type DesignerSize, clampDesignerSize, designerTileBox } from "./designer-budget.js";
 import { designerTapProblems, holdToDesigner } from "./designer-tile.js";
+
+/** How a new Designer tile starts, picked in Add tile: empty, from one of
+ * the home's saved complications (the Start from dialog opens with the
+ * tile), or from a shared design (Import opens with the tile). */
+export type DesignerStartWith = "blank" | "copy" | "import";
 
 /** A design a Designer tile can start from: it has at least one shape with a
  * canvas. A Control Center control or an Inline line alone has none. */
-/** How a new Designer tile starts, picked in Add tile before its size: empty,
- * from one of the home's saved complications (the Start from dialog opens
- * with the tile), or from a shared design (Import opens with the tile). */
-export type DesignerStartWith = "blank" | "copy" | "import";
-
 export function designerCanStartFrom(cfg: Pick<CustomComplicationConfig, "supportedFamilies">): boolean {
   return supportedFamilies(cfg).some((f) => isDrawable(f));
 }
@@ -34,6 +34,18 @@ export function designerCanStartFrom(cfg: Pick<CustomComplicationConfig, "suppor
 export function designerStartShape(cfg: Pick<CustomComplicationConfig, "supportedFamilies">): FamilyKind | undefined {
   const shapes = supportedFamilies(cfg).filter((f) => isDrawable(f));
   return shapes.includes(DESIGNER_FAMILY) ? DESIGNER_FAMILY : shapes[0];
+}
+
+/** The tile size that holds `shape` in its own proportions: 12 columns for
+ * a shape at least as wide as 120 points (a watch's rectangular complication,
+ * every iPhone Home Screen shape), else 6 (circular, corner), and the rows
+ * nearest the shape's height to width. A watch rectangular complication is
+ * 12 by 4, an iPhone medium 12 by 6, large 12 by 13, a circular one 6 by 6. */
+export function designerSizeForShape(shape: FamilyKind): DesignerSize {
+  const box = (DESIGN_BOX as Partial<Record<FamilyKind, { width: number; height: number }>>)[shape] ?? DESIGN_BOX[DESIGNER_FAMILY as DrawableFamily];
+  const colSpan = box.width >= 120 ? 12 : 6;
+  const height = designerTileBox(colSpan, 1).width * box.height / box.width;
+  return clampDesignerSize({ colSpan, rowSpan: Math.round((height + 1 + DESIGNER_GAP) / (DESIGNER_UNIT + DESIGNER_GAP)) });
 }
 
 /** What starting from a design gives: the tile's new document, and the lines

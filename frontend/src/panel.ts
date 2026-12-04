@@ -480,7 +480,7 @@ import {
   DESIGNER_FAMILY, DESIGNER_KEY, DESIGNER_MAX_BYTES, DESIGNER_MAX_LAYERS, DESIGNER_MAX_TEMPLATE_CHARS, DESIGNER_NEEDS_TEXT, DESIGNER_VERSION,
   designerAudit, designerBoxOf, designerBudgetOf, designerBudgetProblems, designerConfigForEdit, designerConfigOf, designerDesignOf, designerKb, designerSizeOf, designerTapProblems, designerTileBox,
 } from "./watch-pages/designer-tile.js";
-import { type DesignerStartChoice, type DesignerStartWith, designerStartChoices, designerStartFrom } from "./watch-pages/designer-start.js";
+import { type DesignerStartChoice, type DesignerStartWith, designerSizeForShape, designerStartChoices, designerStartFrom, designerStartShape } from "./watch-pages/designer-start.js";
 import type { WatchPageTile } from "./watch-pages/model.js";
 import { adoptRouteWatch, iphoneRouteOwner, loadWatchPick, resolveWatchPick, saveWatchPick, watchRouteOwner } from "./watch-pick.js";
 import { ROW_OWN_SCREENS, WATCH_SCREEN_LOOK, type WatchScreenId, markRowMore, renderDeviceOwnRow, renderWatchRow, rowHasScreen, showRowLink, unsavedScreens, watchRowStyles } from "./watch-row.js";
@@ -2447,7 +2447,7 @@ export class WristAssistantPanel extends LitElement {
   @state() private importOpen = false;
   /** "Start from a complication" on an empty Designer tile: the home's saved
    * complications as cards, read fresh when the dialog opens. */
-  @state() private designerCopy?: { status: "loading" } | { status: "ready"; choices: DesignerStartChoice[] } | { status: "failed"; error: string };
+  @state() private designerCopy?: { status: "loading" } | { status: "ready"; choices: DesignerStartChoice[]; resizes: boolean } | { status: "failed"; error: string };
   private designerCopyRun = 0;
   /** How a tile just added in Add tile starts (`DesignerStartWith`): its
    * dialog opens once that tile's editor is ready. Set only by Add tile. */
@@ -4180,7 +4180,7 @@ export class WristAssistantPanel extends LitElement {
     /* "Start from a complication" on an empty Designer tile: each saved
        complication drawn as the tile would take it. */
     dialog.dz-copy { width: min(720px, calc(100vw - 32px)); }
-    .dzc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .dzc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-items: start; }
     .dzc-card { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 8px; text-align: left; font: inherit; color: inherit; cursor: pointer;
       border: 1px solid var(--wa-line); border-radius: var(--wa-r-md); background: var(--wa-raised); }
     .dzc-card:hover:not(:disabled) { border-color: color-mix(in srgb, var(--wa-ink) 34%, var(--wa-card)); }
@@ -22879,8 +22879,10 @@ export class WristAssistantPanel extends LitElement {
           return { ownerName: "", records: [] };
         }
       }));
-      if (run !== this.designerCopyRun || this.designerCopy === undefined) return;
-      this.designerCopy = { status: "ready", choices: designerStartChoices(lists) };
+      const io = await loadDesignerIO();
+      if (run !== this.designerCopyRun || this.designerCopy === undefined || this.designer === undefined) return;
+      const resizes = io.designerTileIsNew(this.designer.pageId, this.designer.tileId);
+      this.designerCopy = { status: "ready", choices: designerStartChoices(lists), resizes };
     } catch (err) {
       if (run !== this.designerCopyRun || this.designerCopy === undefined) return;
       this.designerCopy = { status: "failed", error: errText(err) };
@@ -22907,17 +22909,25 @@ export class WristAssistantPanel extends LitElement {
       ? html`<div class="hint err" role="alert">Your complications could not be read: ${copy.error}</div>`
       : copy.choices.length === 0
       ? html`<div class="hint">You have no complications with a shape to start from yet.</div>`
-      : html`<div class="dzc-grid">${copy.choices.map((choice) => this.renderDesignerCopyCard(choice, open.box))}</div>`;
+      : html`<div class="dzc-grid">${copy.choices.map((choice) => this.renderDesignerCopyCard(choice))}</div>`;
+    // A tile not saved yet takes the picked design's shape; a saved one keeps
+    // its size, which only its corner on the page changes.
+    const sub = copy.status === "ready" && !copy.resizes
+      ? `Its layers stretch to this tile, ${open.size.colSpan} × ${open.size.rowSpan}. Text and icons keep their size.`
+      : "Each is drawn in its own shape, and the tile takes the shape of the one you pick.";
     return html`<dialog class="dz-copy xf" @close=${() => this.designerCopyClosed()}>
-      ${this.dialogHead("Start from a complication", "Its layers stretch to the tile. Text and icons keep their size.", () => this.closeDesignerCopy())}
+      ${this.dialogHead("Start from a complication", sub, () => this.closeDesignerCopy())}
       <div class="xfer-body">${body}</div>
       <div class="xfer-foot"><span class="spacer"></span><button class="small" @click=${() => this.closeDesignerCopy()}>Cancel</button></div>
     </dialog>`;
   }
 
-  /** One saved complication as the tile would draw it, its name and where it
-   * is kept. A click puts it in the tile. */
-  private renderDesignerCopyCard(choice: DesignerStartChoice, box: { width: number; height: number }) {
+  /** One saved complication in its own shape (the tile size that holds it,
+   * `designerSizeForShape`), its name and where it is kept. A click puts it
+   * in the tile. */
+  private renderDesignerCopyCard(choice: DesignerStartChoice) {
+    const size = designerSizeForShape(choice.shape);
+    const box = designerTileBox(size.colSpan, size.rowSpan);
     let cfg = this.designerCopyFaces.get(choice);
     if (cfg === undefined) {
       try {
@@ -22965,6 +22975,7 @@ export class WristAssistantPanel extends LitElement {
       Object.assign(cfg, structuredClone(start.config));
     });
     this.inspect = { kind: "general" };
+    void this.fitNewDesignerTile(designerStartShape(source));
     const named = sourceName === "" ? "the shared design" : `“${sourceName}”`;
     this.designer = {
       ...(this.designer ?? open),
@@ -22972,6 +22983,22 @@ export class WristAssistantPanel extends LitElement {
         ? { tone: "warn", text: `Started from ${named}. ${start.problems.join(" ")}` }
         : { tone: "ok", text: `Started from ${named}. Press Save to keep it, or Undo to take it out.` },
     };
+  }
+
+  /** A tile not saved yet takes the size that holds `shape` in its own
+   * proportions (`designerSizeForShape`), as an unsaved page edit. A saved
+   * tile, or one a screen has no room for, keeps its size. */
+  private async fitNewDesignerTile(shape: FamilyKind | undefined) {
+    const open = this.designer;
+    if (open === undefined || shape === undefined) return;
+    const size = designerSizeForShape(shape);
+    if (size.colSpan === open.size.colSpan && size.rowSpan === open.size.rowSpan) return;
+    const io = await loadDesignerIO();
+    const now = this.designer;
+    if (now === undefined || now.tileId !== open.tileId || now.pageId !== open.pageId) return;
+    if (!io.resizeNewDesignerTile(open.pageId, open.tileId, size)) return;
+    this.designer = { ...now, size, box: designerTileBox(size.colSpan, size.rowSpan) };
+    this.recompile();
   }
 
   /** The words on an empty face: what the black box is, and that it is

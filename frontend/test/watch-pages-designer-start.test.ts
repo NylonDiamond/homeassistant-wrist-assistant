@@ -3,7 +3,12 @@
 
 import { describe, expect, it } from "vitest";
 import { type CustomComplicationConfig, type Element, encodeConfig, newConfig, newElement, normalizeOwnership } from "../src/model.js";
-import { designerCanStartFrom, designerStartChoices, designerStartFrom, designerStartShape } from "../src/watch-pages/designer-start.js";
+import { designerCanStartFrom, designerSizeForShape, designerStartChoices, designerStartFrom, designerStartShape } from "../src/watch-pages/designer-start.js";
+import { designerTileIsNew, resizeNewDesignerTile } from "../src/watch-pages/designer-io.js";
+import { takeWatchPagesRecord } from "../src/watch-pages/kept.js";
+import { libraryDraftKey } from "../src/library/item-mode.js";
+import { newWatchTile } from "../src/watch-pages/tile-new.js";
+import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import { designerBudgetOf, designerBudgetProblems, designerDesignOf, newDesignerDocument } from "../src/watch-pages/designer-tile.js";
 
 /** A saved complication of one shape with a text and a tap. */
@@ -130,5 +135,45 @@ describe("the saved complications offered", () => {
       { ownerName: "Second watch", records: [record(two), record(renamed)] },
     ]);
     expect(choices.map((c) => c.name)).toEqual(["Copied", "Copied again"]);
+  });
+});
+
+describe("the tile size that holds a shape", () => {
+  it("keeps each shape's own proportions", () => {
+    expect(designerSizeForShape("rectangular")).toEqual({ colSpan: 12, rowSpan: 4 });
+    expect(designerSizeForShape("medium")).toEqual({ colSpan: 12, rowSpan: 6 });
+    expect(designerSizeForShape("large")).toEqual({ colSpan: 12, rowSpan: 13 });
+    expect(designerSizeForShape("small")).toEqual({ colSpan: 12, rowSpan: 12 });
+    expect(designerSizeForShape("xlarge")).toEqual({ colSpan: 12, rowSpan: 19 });
+    expect(designerSizeForShape("circular")).toEqual({ colSpan: 6, rowSpan: 6 });
+    expect(designerSizeForShape("corner")).toEqual({ colSpan: 6, rowSpan: 6 });
+  });
+});
+
+describe("a new tile takes the shape of its first design", () => {
+  const ids = { newId: (() => { let n = 0; return () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`; })() };
+  const pageId = "D0000000-0000-4000-8000-0000000000A1";
+  const key = libraryDraftKey({ kind: "pages", id: pageId });
+  const tilesOf = (doc: WatchPagesDocument) => ((doc.pages as WatchPage[])[0]!.items as WatchPageTile[]);
+
+  it("resizes a tile only added in the draft, on every screen", () => {
+    const tile = { ...newWatchTile({ kind: "designer", size: { colSpan: 6, rowSpan: 4 } }, undefined, ids), gridCol: 0, gridRow: 0 };
+    const taken = takeWatchPagesRecord(key, { schemaVersion: 1, pages: [{ id: pageId, name: "Home", items: [] }] }, 1);
+    const pages = taken.draft.document.pages as WatchPage[];
+    taken.draft.apply({ ...taken.draft.document, pages: [{ ...pages[0]!, items: [tile] }] });
+    const id = String(tile.id);
+    expect(designerTileIsNew(pageId, id)).toBe(true);
+    expect(resizeNewDesignerTile(pageId, id, { colSpan: 12, rowSpan: 6 })).toBe(true);
+    const now = tilesOf(taken.draft.document)[0]!;
+    expect([now.colSpan, now.rowSpan]).toEqual([12, 6]);
+  });
+
+  it("leaves a saved tile as it is", () => {
+    const tile = { ...newWatchTile({ kind: "designer", size: { colSpan: 6, rowSpan: 4 } }, undefined, ids), gridCol: 0, gridRow: 0 };
+    const taken = takeWatchPagesRecord(key, { schemaVersion: 1, pages: [{ id: pageId, name: "Home", items: [tile] }] }, 2);
+    const id = String(tile.id);
+    expect(designerTileIsNew(pageId, id)).toBe(false);
+    expect(resizeNewDesignerTile(pageId, id, { colSpan: 12, rowSpan: 6 })).toBe(false);
+    expect([tilesOf(taken.draft.document)[0]!.colSpan, tilesOf(taken.draft.document)[0]!.rowSpan]).toEqual([6, 4]);
   });
 });

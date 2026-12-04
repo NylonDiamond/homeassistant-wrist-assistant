@@ -25,7 +25,9 @@ import { libraryStore } from "../library/store.js";
 import { watchSaveSpeakerWarning } from "./app-model.js";
 import { findDesignerTile, withDesignerDesign } from "./designer-tile.js";
 import { WatchPagesDraft, type WatchPagesSaveResult, saveWatchPagesDraft } from "./draft.js";
-import { deleteWatchTile } from "./edit.js";
+import type { DesignerSize } from "./designer-budget.js";
+import { resizeDesignerTile } from "./designer-settings.js";
+import { deleteWatchTile, findWatchPage, watchScreenTileRect, watchTileRect } from "./edit.js";
 import { keptWatchPagesDraft, takeWatchPagesRecord } from "./kept.js";
 import { sameWatchPagesJson } from "./merge.js";
 import type { JsonObject, WatchPage, WatchPageTile, WatchPagesDocument } from "./model.js";
@@ -41,6 +43,32 @@ function pageRef(pageId: string): LibraryItemRef {
 export function designerTileNow(pageId: string, tileId: string): { page: WatchPage; tile: WatchPageTile } | undefined {
   const draft = keptWatchPagesDraft(libraryDraftKey(pageRef(pageId)));
   return findDesignerTile(draft?.document, pageId, tileId);
+}
+
+/** Whether the tile is on the kept draft and not in what Home Assistant
+ * holds yet: a tile just added in the page editor, whose size is still an
+ * unsaved page edit and may change with its first design. */
+export function designerTileIsNew(pageId: string, tileId: string): boolean {
+  const kept = keptWatchPagesDraft(libraryDraftKey(pageRef(pageId)));
+  return kept !== undefined
+    && findDesignerTile(kept.document, pageId, tileId) !== undefined
+    && findDesignerTile(kept.base, pageId, tileId) === undefined;
+}
+
+/** Give a new tile (`designerTileIsNew`) `size` on every screen, in the kept
+ * draft as one page edit, keeping its place. True when it took the size;
+ * false for a tile already saved, or when a screen has no room for it. */
+export function resizeNewDesignerTile(pageId: string, tileId: string, size: DesignerSize): boolean {
+  if (!designerTileIsNew(pageId, tileId)) return false;
+  const kept = keptWatchPagesDraft(libraryDraftKey(pageRef(pageId)))!;
+  const found = findDesignerTile(kept.document, pageId, tileId)!;
+  const page = findWatchPage(kept.document, pageId);
+  const rect = (page === undefined ? undefined : watchScreenTileRect(page, found.tile, "watch")) ?? watchTileRect(found.tile);
+  if (rect.colSpan === size.colSpan && rect.rowSpan === size.rowSpan) return true;
+  const done = resizeDesignerTile(kept.document, pageId, tileId, { ...rect, colSpan: size.colSpan, rowSpan: size.rowSpan });
+  if (done.refusedOn !== undefined) return false;
+  kept.apply(done.document);
+  return true;
 }
 
 /** Open a Designer tile: the kept draft's copy, else the library's read into
