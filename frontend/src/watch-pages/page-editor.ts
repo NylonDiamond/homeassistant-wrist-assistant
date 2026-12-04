@@ -130,7 +130,8 @@ import {
   watchTemplateSignature,
 } from "./app-model.js";
 import { appSettingsStyles } from "./app-settings.js";
-import { designerSettingsStyles } from "./designer-settings.js";
+import { WATCH_DESIGNER_WORDS, designerSettingsStyles, resizeDesignerTile } from "./designer-settings.js";
+import { isDesignerTile } from "./designer-budget.js";
 import { type TemplateTilePicture, templateEditorStyles } from "./template-editor.js";
 import { SCRUB_END, SCRUB_START, betaPill } from "../editors.js";
 import { watchHomeMapFloorSummary } from "./home-map-tile.js";
@@ -3112,6 +3113,20 @@ export class WaPageEditor extends LitElement {
     }
     if (preview.overlaps) {
       this.refuseGesture("That size would cover a tile above or beside it, so the tile kept its size.");
+      return;
+    }
+    // A Designer tile has one size on every screen (its design has one box).
+    const designer = watchPageTiles(findWatchPage(document, g.pageId)).find((t) => sameWatchId(t.id, g.tileId));
+    if (designer !== undefined && isDesignerTile(designer)) {
+      const done = resizeDesignerTile(document, g.pageId, g.tileId, g.rect, { baseline: g.basePage, screen: g.screen });
+      if (done.refusedOn !== undefined) {
+        this.refuseGesture(WATCH_DESIGNER_WORDS.noRoomOn[done.refusedOn]);
+        return;
+      }
+      if (this.edit(done.document)) {
+        this.toastScreenMove(g.screen);
+        this.noteResizeLoss(g, preview.page);
+      }
       return;
     }
     if (this.edit(resizeWatchTile(document, g.pageId, g.tileId, g.rect, { baseline: g.basePage, screen: g.screen }))) {

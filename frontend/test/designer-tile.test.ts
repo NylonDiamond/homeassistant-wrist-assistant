@@ -5,6 +5,9 @@
 // App repo docs/designer_tile_plan_2026-12.md.
 
 import { describe, expect, it } from "vitest";
+import { resizeDesignerTile } from "../src/watch-pages/designer-settings.js";
+import { WATCH_EDITOR_MAX_ROWS, watchScreenTileRect } from "../src/watch-pages/edit.js";
+import { watchPageTiles } from "../src/watch-pages/model.js";
 import pageKeys from "../src/watch-pages/page-keys.json";
 import tileApp from "../src/watch-pages/tile-app.json";
 import { compile } from "../src/compiler.js";
@@ -610,5 +613,76 @@ describe("the settings card", () => {
     expect(tiles()[0]!.rowSpan).toBe(4);
     // The design is untouched: its layers stretch with the box.
     expect(tiles()[0]![DESIGNER_KEY]).toBe(tile[DESIGNER_KEY]);
+  });
+});
+
+describe("a Designer tile has one size on every screen", () => {
+  const D = "designer.11111111-2222-3333-4444-555555555555";
+  const O = "light.other";
+  const page = (iphoneOther: { col: number; row: number; colSpan: number; rowSpan: number }): WatchPagesDocument => ({
+    schemaVersion: 1,
+    pages: [{
+      id: "P",
+      name: "Energy",
+      items: [
+        { id: "d1", entityId: D, gridCol: 0, gridRow: 0, colSpan: 6, rowSpan: 4 },
+        { id: "o1", entityId: O, gridCol: 6, gridRow: 0, colSpan: 6, rowSpan: 4 },
+      ],
+      screens: {
+        watch: { d1: { col: 0, row: 0, colSpan: 6, rowSpan: 4 }, o1: { col: 6, row: 0, colSpan: 6, rowSpan: 4 } },
+        iphone: { d1: { col: 0, row: 0, colSpan: 12, rowSpan: 6 }, o1: iphoneOther },
+      },
+    }],
+  });
+  const placeOn = (d: WatchPagesDocument, screen: "watch" | "iphone") => {
+    const p = (d.pages as WatchPage[])[0]!;
+    return watchScreenTileRect(p, watchPageTiles(p).find((t) => t.id === "d1")!, screen);
+  };
+
+  it("resizes the tile on the iPhone's screen too, where it keeps its place", () => {
+    const done = resizeDesignerTile(page({ col: 0, row: 6, colSpan: 6, rowSpan: 4 }), "P", "d1", { col: 0, row: 0, colSpan: 6, rowSpan: 6 });
+    expect(done.refusedOn).toBeUndefined();
+    expect(placeOn(done.document, "watch")).toEqual({ col: 0, row: 0, colSpan: 6, rowSpan: 6 });
+    expect(placeOn(done.document, "iphone")).toEqual({ col: 0, row: 0, colSpan: 6, rowSpan: 6 });
+  });
+
+  it("a resize begun on the iPhone resizes the watch too", () => {
+    const done = resizeDesignerTile(page({ col: 0, row: 6, colSpan: 6, rowSpan: 4 }), "P", "d1", { col: 0, row: 0, colSpan: 6, rowSpan: 6 }, { screen: "iphone" });
+    expect(done.refusedOn).toBeUndefined();
+    expect(placeOn(done.document, "iphone")).toEqual({ col: 0, row: 0, colSpan: 6, rowSpan: 6 });
+    expect(placeOn(done.document, "watch")?.rowSpan).toBe(6);
+  });
+
+  it("changes nothing and names the screen when one has no room", () => {
+    // On the iPhone the tile below fills the page to its last row, so a
+    // taller Designer tile would push it past the end.
+    const d = page({ col: 0, row: 6, colSpan: 12, rowSpan: WATCH_EDITOR_MAX_ROWS - 6 });
+    const done = resizeDesignerTile(d, "P", "d1", { col: 0, row: 0, colSpan: 6, rowSpan: 8 });
+    expect(done.document).toBe(d);
+    expect(done.refusedOn).toBe("iphone");
+  });
+});
+
+describe("a Designer tile whose screens differ", () => {
+  it("shows no size as picked, says so, and one click puts both in step", () => {
+    const tile = { ...newWatchTile({ kind: "designer", size: { colSpan: 6, rowSpan: 4 } }, undefined, ids), gridCol: 0, gridRow: 0, [DESIGNER_KEY]: designerDesignOf(sampleConfig()) };
+    const { host, tiles } = hostOn([tile], {});
+    const h = host as unknown as TileSettingsHost & { apply: (d: WatchPagesDocument) => void };
+    const id = tile.id as string;
+    const split = (d: WatchPagesDocument): WatchPagesDocument => ({
+      ...d,
+      pages: (d.pages as WatchPage[]).map((p) => ({ ...p, screens: { watch: { [id]: { col: 0, row: 0, colSpan: 6, rowSpan: 4 } }, iphone: { [id]: { col: 0, row: 0, colSpan: 12, rowSpan: 6 } } } })),
+    });
+    h.apply(split(h.document));
+    Object.defineProperty(host, "tileId", { value: id });
+    Object.defineProperty(host, "tile", { get: () => tiles()[0]! });
+    const card = renderDesignerTask(h);
+    const text = flatten(card);
+    expect(text).toContain("6 × 4 on the watch but 12 × 6 on the iPhone");
+    expect(text).not.toContain('aria-checked="true"');
+    click(card, "6 × 4<")();
+    const page = (h.document.pages as WatchPage[])[0]!;
+    expect(watchScreenTileRect(page, tiles()[0]!, "iphone")).toEqual({ col: 0, row: 0, colSpan: 6, rowSpan: 4 });
+    expect(flatten(renderDesignerTask(h))).not.toContain("on the iPhone. Pick");
   });
 });

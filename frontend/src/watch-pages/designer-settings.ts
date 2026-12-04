@@ -29,7 +29,8 @@ import {
   designerStoredTemplate,
   designerTemplateKey,
 } from "./designer-tile.js";
-import { findWatchPage, resizeWatchTile, watchScreenTileRect, watchTileRect } from "./edit.js";
+import { type WatchRect, type WatchResizeOptions, findWatchPage, resizeWatchTile, sameWatchId, watchScreenTileRect, watchTileRect } from "./edit.js";
+import { type WatchPagesDocument, type WatchScreen, watchPageTiles } from "./model.js";
 import type { TileSettingsHost } from "./editor-host.js";
 import { commit, fieldNote } from "./tile-settings.js";
 
@@ -41,6 +42,12 @@ export const WATCH_DESIGNER_WORDS = {
   size: "Size",
   sizeHint: "Layers stretch with the tile; text and icons keep their point sizes.",
   noRoom: "There is no room for that size here. Move the tiles below it, then try again.",
+  noRoomOn: {
+    watch: "There is no room for that size on the watch's screen. Move the tiles below it there, then try again.",
+    iphone: "There is no room for that size on the iPhone's screen. Move the tiles below it there, then try again.",
+  },
+  apart: (watch: DesignerSize, phone: DesignerSize) =>
+    `This tile is ${watch.colSpan} × ${watch.rowSpan} on the watch but ${phone.colSpan} × ${phone.rowSpan} on the iPhone. Pick a size to make both the same.`,
   budget: "Budget",
   unreadable: "The design saved on this tile cannot be read. Edit design starts a new one.",
 } as const;
@@ -92,17 +99,52 @@ function sizePicture(size: DesignerSize): TemplateResult {
     <rect x="1" y="1" width=${size.colSpan * unit - 2} height=${size.rowSpan * unit - 2} rx="1.5" fill="var(--wa-accent)" />`}</svg>`;
 }
 
-/** Give the tile another size, where it is on the watch's screen: refused
- * with the reason when the page has no room for it. */
+/** A Designer tile has one size on every screen: its design has one box
+ * (`designerTileBox` of its spans), and Home Assistant gives each device its
+ * own screen's spans. So a resize on one screen (`rect`, on
+ * `options.screen`, the watch by default) gives the tile the same spans on
+ * the other screen too, where it keeps its place. All or nothing: when one
+ * screen has no room, the document comes back as it was and `refusedOn`
+ * names that screen. A screen the tile is Off on is left alone. */
+export function resizeDesignerTile(
+  document: WatchPagesDocument,
+  pageId: string,
+  tileId: string,
+  rect: WatchRect,
+  options?: WatchResizeOptions,
+): { document: WatchPagesDocument; refusedOn?: WatchScreen } {
+  const first: WatchScreen = options?.screen ?? "watch";
+  const placed = (doc: WatchPagesDocument, screen: WatchScreen): WatchRect | undefined => {
+    const page = findWatchPage(doc, pageId);
+    const tile = watchPageTiles(page).find((t) => sameWatchId(t.id, tileId));
+    return page === undefined || tile === undefined ? undefined : watchScreenTileRect(page, tile, screen);
+  };
+  const before = placed(document, first);
+  let next = resizeWatchTile(document, pageId, tileId, rect, { ...options, screen: first });
+  if (next === document && before !== undefined && (before.colSpan !== rect.colSpan || before.rowSpan !== rect.rowSpan)) {
+    return { document, refusedOn: first };
+  }
+  const other: WatchScreen = first === "watch" ? "iphone" : "watch";
+  const there = placed(next, other);
+  if (there !== undefined && (there.colSpan !== rect.colSpan || there.rowSpan !== rect.rowSpan)) {
+    const both = resizeWatchTile(next, pageId, tileId, { ...there, colSpan: rect.colSpan, rowSpan: rect.rowSpan }, { newId: options?.newId, screen: other });
+    if (both === next) return { document, refusedOn: other };
+    next = both;
+  }
+  return { document: next };
+}
+
+/** Give the tile another size on every screen, keeping its place on each:
+ * refused with the reason when a screen has no room for it. */
 function resize(host: TileSettingsHost, size: DesignerSize): void {
   const page = findWatchPage(host.document, host.pageId);
   const rect = (page === undefined ? undefined : watchScreenTileRect(page, host.tile, "watch")) ?? watchTileRect(host.tile);
-  const next = resizeWatchTile(host.document, host.pageId, host.tileId, { ...rect, colSpan: size.colSpan, rowSpan: size.rowSpan });
-  if (next === host.document && (rect.colSpan !== size.colSpan || rect.rowSpan !== size.rowSpan)) {
-    commit(host, "designerSize", (d) => d, { reason: WATCH_DESIGNER_WORDS.noRoom });
+  const done = resizeDesignerTile(host.document, host.pageId, host.tileId, { ...rect, colSpan: size.colSpan, rowSpan: size.rowSpan });
+  if (done.refusedOn !== undefined) {
+    commit(host, "designerSize", (d) => d, { reason: WATCH_DESIGNER_WORDS.noRoomOn[done.refusedOn] });
     return;
   }
-  commit(host, "designerSize", () => next);
+  commit(host, "designerSize", () => done.document);
 }
 
 /** The card's rows. */
@@ -110,6 +152,11 @@ export function renderDesignerTask(host: TileSettingsHost): TemplateResult {
   const tile = host.tile;
   const size = designerSizeOf(tile);
   const box = designerBoxOf(tile);
+  // A tile saved before both screens were resized together may differ on
+  // the iPhone: no size reads as picked then, so any one puts both in step.
+  const page = findWatchPage(host.document, host.pageId);
+  const onPhone = page === undefined ? undefined : watchScreenTileRect(page, tile, "iphone");
+  const apart = onPhone !== undefined && (onPhone.colSpan !== size.colSpan || onPhone.rowSpan !== size.rowSpan);
   const budget = designerBudgetOf(tile[DESIGNER_KEY]);
   const over = designerBudgetProblems(budget);
   const canEdit = host.openDesigner !== undefined;
@@ -124,13 +171,14 @@ export function renderDesignerTask(host: TileSettingsHost): TemplateResult {
     <div class="ts-sub">${WATCH_DESIGNER_WORDS.size}</div>
     <div class="dz-sizes" role="radiogroup" aria-label="Tile size">
       ${DESIGNER_SIZE_PRESETS.map((p) => {
-        const on = p.colSpan === size.colSpan && p.rowSpan === size.rowSpan;
+        const on = !apart && p.colSpan === size.colSpan && p.rowSpan === size.rowSpan;
         return html`<button type="button" class="dz-size ${on ? "on" : ""}" role="radio" aria-checked=${on ? "true" : "false"}
           ?disabled=${host.busy} title=${`${p.colSpan} columns by ${p.rowSpan} rows`} @click=${() => { if (!on) resize(host, p); }}>
           ${sizePicture(p)}<span>${p.colSpan} × ${p.rowSpan}</span></button>`;
       })}
     </div>
     ${fieldNote(host, "designerSize")}
+    ${apart ? html`<div class="dz-line dz-over">${WATCH_DESIGNER_WORDS.apart(size, onPhone!)}</div>` : nothing}
     <div class="dz-line">${size.colSpan} × ${size.rowSpan}, ${box.width} × ${box.height} pt on a 46 mm watch. ${WATCH_DESIGNER_WORDS.sizeHint} Drag the tile's corner on the page for any other size.</div>
     <div class="ts-sub">${WATCH_DESIGNER_WORDS.budget}</div>
     <div class="dz-facts">
