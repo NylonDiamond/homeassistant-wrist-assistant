@@ -20,6 +20,11 @@ import { designerTapProblems, holdToDesigner } from "./designer-tile.js";
 
 /** A design a Designer tile can start from: it has at least one shape with a
  * canvas. A Control Center control or an Inline line alone has none. */
+/** How a new Designer tile starts, picked in Add tile before its size: empty,
+ * from one of the home's saved complications (the Start from dialog opens
+ * with the tile), or from a shared design (Import opens with the tile). */
+export type DesignerStartWith = "blank" | "copy" | "import";
+
 export function designerCanStartFrom(cfg: Pick<CustomComplicationConfig, "supportedFamilies">): boolean {
   return supportedFamilies(cfg).some((f) => isDrawable(f));
 }

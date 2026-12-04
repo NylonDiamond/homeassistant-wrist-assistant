@@ -255,10 +255,18 @@ export function watchAddNextOpen(
 export const WATCH_DESIGNER_ADD_WORDS = {
   label: appNameOf("designer"),
   hint: "Draw the tile yourself in the complication editor: values, gauges, charts, lists and taps",
+  startQuestion: "How do you want to start?",
+  starts: {
+    blank: { label: "Blank", hint: "An empty tile to draw" },
+    copy: { label: "From a complication", hint: "One of your saved complications" },
+    import: { label: "Import a shared one", hint: "A share link or a gallery design" },
+  },
   question: "How big is the tile? You can change it later.",
   columns: "Columns",
   rows: "Rows",
   add: "Add and design",
+  addCopy: "Add and pick a complication",
+  addImport: "Add and import",
 } as const;
 
 function appNameOf(kind: string): string {

@@ -12,6 +12,7 @@
 // No DOM here: the scrub bookkeeping below is plain state so it can be
 // tested.
 
+import type { DesignerStartWith } from "./designer-start.js";
 import { type DevicePlatform, isAndroidPlatform } from "../device-platform.js";
 import type { HassLike } from "../ha-api.js";
 import type { HomeMapDocument } from "../home-map/model.js";
@@ -164,8 +165,9 @@ export interface WatchPagesEditorHost {
   selectTile(id: string | undefined): void;
   /** Open a Designer tile of the selected page in the complication editor
    * (`designerPath`), by its id. Absent where there is no editor to open
-   * (a test host): its Edit design button is then off. */
-  readonly openDesigner?: (tileId: string) => void;
+   * (a test host): its Edit design button is then off. `start` is how a
+   * new tile starts (Add tile): the editor then opens that dialog. */
+  readonly openDesigner?: (tileId: string, start?: DesignerStartWith) => void;
   /** On a smart page, the selected rule's id as the document has it (the
    * rule the Rules card shows, the per-domain style edits, and whose tiles
    * the preview draws full); undefined when none is selected or the page is

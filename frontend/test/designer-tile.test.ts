@@ -587,6 +587,52 @@ describe("the Add tile dialog", () => {
     expect(opened).toEqual([tile.id]);
     expect(closed).toBe(1);
   });
+
+  it("asks how the tile starts, and opens the editor with that choice", () => {
+    const opened: [string, string | undefined][] = [];
+    const { host, tiles } = hostOn([], { openDesigner: (id: string, start?: string) => opened.push([id, start]) });
+    const add = host as unknown as AddTileHost;
+    let body = renderAddTile(add);
+    click(body, "Designer<")();
+    body = renderAddTile(add);
+    const sheet = flatten(body);
+    expect(sheet).toContain("How do you want to start?");
+    for (const words of ["Blank", "From a complication", "Import a shared one"]) expect(sheet).toContain(words);
+    // From a complication: a wide tile, as a rectangular complication is.
+    click(body, "From a complication<")();
+    body = renderAddTile(add);
+    expect(flatten(body)).toContain("204 × 66 pt");
+    click(body, "Add and pick a complication")();
+    expect(tiles()[0]!.colSpan).toBe(12);
+    expect(tiles()[0]!.rowSpan).toBe(4);
+    expect(opened).toEqual([[tiles()[0]!.id, "copy"]]);
+  });
+
+  it("keeps a size picked by hand when the start changes", () => {
+    const opened: [string, string | undefined][] = [];
+    const { host, tiles } = hostOn([], { openDesigner: (id: string, start?: string) => opened.push([id, start]) });
+    const add = host as unknown as AddTileHost;
+    let body = renderAddTile(add);
+    click(body, "Designer<")();
+    body = renderAddTile(add);
+    click(body, "6 × 6<")();
+    body = renderAddTile(add);
+    click(body, "Import a shared one<")();
+    body = renderAddTile(add);
+    click(body, "Add and import")();
+    expect(tiles()[0]!.colSpan).toBe(6);
+    expect(tiles()[0]!.rowSpan).toBe(6);
+    expect(opened).toEqual([[tiles()[0]!.id, "import"]]);
+  });
+
+  it("offers no start choice where no editor can open", () => {
+    const { host } = hostOn([]);
+    const add = host as unknown as AddTileHost;
+    let body = renderAddTile(add);
+    click(body, "Designer<")();
+    body = renderAddTile(add);
+    expect(flatten(body)).not.toContain("How do you want to start?");
+  });
 });
 
 describe("the settings card", () => {

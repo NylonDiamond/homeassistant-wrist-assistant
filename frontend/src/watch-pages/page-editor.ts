@@ -44,6 +44,7 @@
 // Plan: app repo docs/pages_in_home_assistant_step3.md, and
 // docs/one_library_plan_2026-10.md, step 3.
 
+import type { DesignerStartWith } from "./designer-start.js";
 import { type DevicePlatform, gateVersion, platformNoun, platformNounTitle, platformOf } from "../device-platform.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
@@ -810,7 +811,7 @@ export class WaPageEditor extends LitElement {
   /** Open a Designer tile of the page in the complication editor, by the
    * page's library id and the tile's id. The page's draft stays kept, so the
    * editor reads the tile as it is here, saved or not. */
-  @property({ attribute: false }) onOpenDesigner?: (pageId: string, tileId: string) => void;
+  @property({ attribute: false }) onOpenDesigner?: (pageId: string, tileId: string, start?: DesignerStartWith) => void;
   private readonly headBar = new HeadBar(this);
 
   @state() private watchId?: string;
@@ -2092,7 +2093,7 @@ export class WaPageEditor extends LitElement {
         this.selectedSmartRuleId = id;
       },
       ...(this.onOpenDesigner === undefined ? {} : {
-        openDesigner: (tileId: string) => this.onOpenDesigner?.(this.libraryItem?.id ?? pageId, tileId),
+        openDesigner: (tileId: string, start?: DesignerStartWith) => this.onOpenDesigner?.(this.libraryItem?.id ?? pageId, tileId, start),
       }),
       requestUpdate: () => this.requestUpdate(),
       deviceSiblings: (entityId: string) => watchDeviceSiblings(this.hass?.entities, entityId),

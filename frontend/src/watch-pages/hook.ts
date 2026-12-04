@@ -12,6 +12,7 @@
 // Only this file is in the panel's first download. `page-editor.ts`, its
 // model and its preview arrive the first time a page is opened.
 
+import type { DesignerStartWith } from "./designer-start.js";
 import { css, html, type nothing, type TemplateResult } from "lit";
 import type { HassLike, OwnerSummary } from "../ha-api.js";
 import type { LibraryItemRef } from "../library/item-mode.js";
@@ -137,7 +138,7 @@ export interface WatchPagesViewInput {
   /** Open a device's board focused on it (On each device). */
   onOpenBoard?: (ownerId: string) => void;
   /** Open a Designer tile of the page in the complication editor. */
-  onOpenDesigner?: (pageId: string, tileId: string) => void;
+  onOpenDesigner?: (pageId: string, tileId: string, start?: DesignerStartWith) => void;
   /** Called once the editor's chunk has loaded or failed, to draw again. */
   onLoaded: () => void;
 }

@@ -480,7 +480,7 @@ import {
   DESIGNER_FAMILY, DESIGNER_KEY, DESIGNER_MAX_BYTES, DESIGNER_MAX_LAYERS, DESIGNER_MAX_TEMPLATE_CHARS, DESIGNER_NEEDS_TEXT, DESIGNER_VERSION,
   designerAudit, designerBoxOf, designerBudgetOf, designerBudgetProblems, designerConfigForEdit, designerConfigOf, designerDesignOf, designerKb, designerSizeOf, designerTapProblems, designerTileBox,
 } from "./watch-pages/designer-tile.js";
-import { type DesignerStartChoice, designerStartChoices, designerStartFrom } from "./watch-pages/designer-start.js";
+import { type DesignerStartChoice, type DesignerStartWith, designerStartChoices, designerStartFrom } from "./watch-pages/designer-start.js";
 import type { WatchPageTile } from "./watch-pages/model.js";
 import { adoptRouteWatch, iphoneRouteOwner, loadWatchPick, resolveWatchPick, saveWatchPick, watchRouteOwner } from "./watch-pick.js";
 import { ROW_OWN_SCREENS, WATCH_SCREEN_LOOK, type WatchScreenId, markRowMore, renderDeviceOwnRow, renderWatchRow, rowHasScreen, showRowLink, unsavedScreens, watchRowStyles } from "./watch-row.js";
@@ -2449,6 +2449,9 @@ export class WristAssistantPanel extends LitElement {
    * complications as cards, read fresh when the dialog opens. */
   @state() private designerCopy?: { status: "loading" } | { status: "ready"; choices: DesignerStartChoice[] } | { status: "failed"; error: string };
   private designerCopyRun = 0;
+  /** How a tile just added in Add tile starts (`DesignerStartWith`): its
+   * dialog opens once that tile's editor is ready. Set only by Add tile. */
+  private designerStartWith: { tileId: string; how: Exclude<DesignerStartWith, "blank"> } | undefined;
   /** The open Import came from a link in the address, so it goes to
    * Unassigned (`importDestination`). */
   @state() private importFromLink = false;
@@ -8015,6 +8018,14 @@ export class WristAssistantPanel extends LitElement {
     this.recompile();
     this.refreshOpenPictures();
     this.scheduleTemplates(0);
+    // A tile just added to start from a design: its dialog, once. Only an
+    // empty design that may be edited, so a reload never asks again.
+    const startWith = this.designerStartWith;
+    this.designerStartWith = undefined;
+    if (startWith !== undefined && startWith.tileId === open.tileId && this.canEdit && cfg.elements.length === 0) {
+      if (startWith.how === "copy") void this.openDesignerCopy();
+      else this.openImportDialog();
+    }
   }
 
   /** Close the tile and put the complication's own design back as it was. */
@@ -12409,7 +12420,10 @@ export class WristAssistantPanel extends LitElement {
       onOpenItem: (id: string) => this.goTo(libraryItemPath(ref.kind, id, ref.from)),
       // It promises the order, which only the column has, whichever view is kept.
       onOpenBoard: (ownerId: string) => { noteBoardFocus(ref.kind, ownerId); this.goTo(listFocusPath(list, ownerId)); },
-      onOpenDesigner: (pageId: string, tileId: string) => this.goTo(designerPath(pageId, tileId, ref.from)),
+      onOpenDesigner: (pageId: string, tileId: string, start?: DesignerStartWith) => {
+        this.designerStartWith = start === undefined || start === "blank" ? undefined : { tileId, how: start };
+        this.goTo(designerPath(pageId, tileId, ref.from));
+      },
     };
     if (ref.kind === "menus") return renderWatchMenusView(input);
     if (ref.kind === "status_pages") return renderWatchStatusPagesView(input);

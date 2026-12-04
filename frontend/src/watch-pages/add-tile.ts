@@ -27,6 +27,7 @@
 //
 // Plan: app repo docs/pages_in_home_assistant_step3.md ("3c build contract").
 
+import type { DesignerStartWith } from "./designer-start.js";
 import { betaPill } from "../editors.js";
 import { css, html, nothing, svg, type TemplateResult } from "lit";
 import { AsyncDirective, directive } from "lit/async-directive.js";
@@ -147,6 +148,10 @@ interface AddTileView {
   mapAsk: string | undefined;
   /** The size a new Designer tile is given, picked in its size sheet. */
   designerSize: DesignerSize;
+  /** A size was picked by hand, so a start choice leaves it alone. */
+  designerSizePicked: boolean;
+  /** How a new Designer tile starts, picked above its size. */
+  designerStart: DesignerStartWith;
   cache: WatchAddListCache;
 }
 
@@ -168,6 +173,8 @@ function freshView(pageId: string, cache = new WatchAddListCache()): AddTileView
     note: undefined,
     mapAsk: undefined,
     designerSize: { ...DESIGNER_SIZE_PRESETS[0]! },
+    designerSizePicked: false,
+    designerStart: "blank",
     cache,
   };
 }
@@ -263,22 +270,53 @@ function designerSizePicture(size: DesignerSize): TemplateResult {
 /** Add a Designer tile of the picked size, then open it in the editor. */
 function addDesigner(host: AddTileHost, view: AddTileView): void {
   const size = clampDesignerSize(view.designerSize);
+  const start = view.designerStart;
   const added = commit(host, view, { kind: "designer", size }, `Added a Designer tile, ${size.colSpan} by ${size.rowSpan}.`, undefined, (id) => {
     if (host.openDesigner === undefined) return;
     host.close();
-    host.openDesigner(id);
+    host.openDesigner(id, start);
   });
   if (added) view.links = undefined;
 }
 
-/** The size sheet under App tiles: the sizes as small grid pictures, then
- * columns and rows to type, then the add. */
+/** The size a design taken from elsewhere starts at, while no size was
+ * picked by hand: a watch's rectangular complication is wide (172 by 62.5
+ * points on a 45 mm watch), and 12 by 4 (204 by 66) is the preset nearest
+ * its shape. */
+const DESIGNER_COPY_SIZE: DesignerSize = { colSpan: 12, rowSpan: 4 };
+
+/** The three ways to start, as cards: empty, from a saved complication, or
+ * from a shared design. The two last open their dialog with the tile. */
+function renderDesignerStarts(host: AddTileHost, view: AddTileView): TemplateResult {
+  const pick = (how: DesignerStartWith) => {
+    view.designerStart = how;
+    if (!view.designerSizePicked) view.designerSize = { ...(how === "blank" ? DESIGNER_SIZE_PRESETS[0]! : DESIGNER_COPY_SIZE) };
+    host.requestUpdate();
+  };
+  const order: readonly DesignerStartWith[] = ["blank", "copy", "import"];
+  return html`<div class="at-sub">${WATCH_DESIGNER_ADD_WORDS.startQuestion}</div>
+    <div class="at-dz-starts" role="radiogroup" aria-label="How the tile starts">
+      ${order.map((how) => {
+        const on = view.designerStart === how;
+        const words = WATCH_DESIGNER_ADD_WORDS.starts[how];
+        return html`<button type="button" class="at-dz-start ${on ? "on" : ""}" role="radio" aria-checked=${on ? "true" : "false"}
+          @click=${() => pick(how)}><b>${words.label}</b><span>${words.hint}</span></button>`;
+      })}
+    </div>`;
+}
+
+/** The Designer sheet under App tiles: how it starts, the sizes as small
+ * grid pictures, then columns and rows to type, then the add. */
 function renderDesignerSizes(host: AddTileHost, view: AddTileView): TemplateResult {
   const picked = clampDesignerSize(view.designerSize);
   const set = (next: Partial<DesignerSize>) => {
     view.designerSize = clampDesignerSize({ ...picked, ...next });
+    view.designerSizePicked = true;
     host.requestUpdate();
   };
+  const addWords = view.designerStart === "copy" ? WATCH_DESIGNER_ADD_WORDS.addCopy
+    : view.designerStart === "import" ? WATCH_DESIGNER_ADD_WORDS.addImport
+    : WATCH_DESIGNER_ADD_WORDS.add;
   const box = designerTileBox(picked.colSpan, picked.rowSpan);
   const number = (label: string, value: number, max: number, key: keyof DesignerSize) => html`<label class="at-dz-num">
     <span>${label}</span>
@@ -286,6 +324,7 @@ function renderDesignerSizes(host: AddTileHost, view: AddTileView): TemplateResu
       @change=${(e: Event) => set({ [key]: Number((e.target as HTMLInputElement).value) })} />
   </label>`;
   return html`<div class="at-links at-dz" id="at-links">
+    ${host.openDesigner === undefined ? nothing : renderDesignerStarts(host, view)}
     <div class="at-sub">${WATCH_DESIGNER_ADD_WORDS.question}</div>
     <div class="at-dz-sizes" role="radiogroup" aria-label="Tile size">
       ${DESIGNER_SIZE_PRESETS.map((size) => {
@@ -303,7 +342,7 @@ function renderDesignerSizes(host: AddTileHost, view: AddTileView): TemplateResu
     </div>
     <div class="at-muted">${DESIGNER_NEEDS_TEXT}.</div>
     <div class="at-map-ask-foot">
-      <button type="button" class="pe-btn pe-primary" ?disabled=${host.busy} @click=${() => addDesigner(host, view)}>${WATCH_DESIGNER_ADD_WORDS.add}</button>
+      <button type="button" class="pe-btn pe-primary" ?disabled=${host.busy} @click=${() => addDesigner(host, view)}>${addWords}</button>
     </div>
   </div>`;
 }
@@ -974,6 +1013,15 @@ export const addTileStyles = css`
     border: 1px solid var(--wa-line); border-radius: 12px; background: var(--wa-raised, var(--wa-panel));
   }
   .at-pages { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; }
+  .at-dz-starts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-bottom: 4px; }
+  button.at-dz-start {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+    padding: 8px 10px; border: 1px solid var(--wa-line); border-radius: 10px;
+    background: none; color: var(--wa-ink); font: inherit; font-size: 13px; cursor: pointer;
+  }
+  button.at-dz-start span { font-size: 12px; opacity: 0.7; }
+  button.at-dz-start.on { border-color: var(--wa-accent); box-shadow: inset 0 0 0 1px var(--wa-accent); }
+  button.at-dz-start:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--wa-accent); }
   .at-dz-sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
   button.at-dz-size {
     display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 8px 4px 6px;
