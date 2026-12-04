@@ -250,8 +250,8 @@ export function watchAddNextOpen(
 
 /** The Designer button and its size sheet (app repo
  * docs/designer_tile_plan_2026-12.md): the kind's one name, what it does,
- * and the sheet's words. Not one of `WATCH_APP_ADD_BUTTONS`: it asks for a
- * size before it adds, then opens the complication editor. */
+ * and the sheet's words. Not one of `WATCH_APP_ADD_BUTTONS`: it asks how the
+ * tile starts before it adds, then opens the complication editor. */
 export const WATCH_DESIGNER_ADD_WORDS = {
   label: appNameOf("designer"),
   hint: "Draw the tile yourself in the complication editor: values, gauges, charts, lists and taps",
@@ -261,9 +261,7 @@ export const WATCH_DESIGNER_ADD_WORDS = {
     copy: { label: "From a complication", hint: "One of your saved complications" },
     import: { label: "Import a shared one", hint: "A share link or a gallery design" },
   },
-  question: "How big is the tile? You can change it later.",
-  columns: "Columns",
-  rows: "Rows",
+  sizeNote: "Drag its corner on the page to change its size.",
   add: "Add and design",
   addCopy: "Add and pick a complication",
   addImport: "Add and import",
