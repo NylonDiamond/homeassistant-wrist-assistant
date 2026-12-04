@@ -22,6 +22,7 @@ import pageKeys from "../src/watch-pages/page-keys.json";
 import { DEFAULT_PHONE, phonePagesLayout } from "../src/phone-frame.js";
 import { renderPageRowPicture } from "../src/library/row-picture.js";
 import { SymbolBrowser } from "../src/symbols.js";
+import { watchTemplateRequests } from "../src/watch-pages/app-model.js";
 import { MIN_WATCH_VERSION_FOR_PHONE_TILES, watchSupportsPhoneTiles } from "../src/version.js";
 import {
   WATCH_ADD_KIND_WORDS,
@@ -68,8 +69,13 @@ import {
   watchSkippedTileNames,
   watchTextTargetKind,
   watchWebScroll,
+  watchWebURLIsTemplate,
   watchWebURLLoads,
   watchWebURLNote,
+  watchWebURLNow,
+  watchWebURLTemplate,
+  watchWebTemplateKey,
+  WATCH_WEB_URL_TEMPLATE_MAX_CHARS,
 } from "../src/watch-pages/phone-tiles-model.js";
 import {
   WATCH_PHONE_TILE_STAGE_TEXT,
@@ -753,5 +759,51 @@ describe("adding a camera", () => {
     const [tile] = tiles();
     expect(tile?.entityId).toBe("camera.porch");
     expect(Number(tile?.cameraAspectRatio)).toBeCloseTo(3.56, 2);
+  });
+});
+
+// A web card's address may be a Home Assistant template (Discord,
+// 2026-12-04): the iPhone sends it as a template tile's text and loads the
+// render. The panel renders it too, to say what the iPhone will load.
+describe("a web card's address template", () => {
+  const template = "https://www.openstreetmap.org/?mlat={{ state_attr('device_tracker.phone', 'latitude') }}";
+  const ok = (value: string) => ({ text: template, result: { ok: true as const, value } });
+
+  it("is read as a template by the app's rule", () => {
+    expect(watchWebURLIsTemplate(template)).toBe(true);
+    expect(watchWebURLIsTemplate("https://x.y/{% if true %}a{% endif %}")).toBe(true);
+    expect(watchWebURLIsTemplate("https://example.com/?q={1}")).toBe(false);
+    expect(watchWebURLTemplate({ id: "t", entityId: "web.x", webURL: `  ${template}\n` })).toBe(template);
+    expect(watchWebURLTemplate({ id: "t", entityId: "web.x", webURL: "https://example.com" })).toBeUndefined();
+    const long = "{{ 1 }}" + "a".repeat(WATCH_WEB_URL_TEMPLATE_MAX_CHARS);
+    expect(watchWebURLTemplate({ id: "t", entityId: "web.x", webURL: long })).toBeUndefined();
+    expect(watchWebURLNote(long)).toContain(`Longer than ${WATCH_WEB_URL_TEMPLATE_MAX_CHARS} characters`);
+  });
+
+  it("says what the iPhone loads, and why it loads nothing", () => {
+    // No render yet: nothing to say.
+    expect(watchWebURLNote(template)).toBeUndefined();
+    expect(watchWebURLNow(template, undefined)).toBeUndefined();
+    // A render of an address.
+    expect(watchWebURLNow(template, ok(" https://www.openstreetmap.org/?mlat=51.5\n"))).toBe("https://www.openstreetmap.org/?mlat=51.5");
+    expect(watchWebURLNote(template, ok("https://www.openstreetmap.org/?mlat=51.5"))).toBeUndefined();
+    // A render of something else.
+    expect(watchWebURLNow(template, ok("unknown"))).toBeUndefined();
+    expect(watchWebURLNote(template, ok("unknown"))).toContain('fills this in as "unknown"');
+    // A render of an older text is not this one's.
+    expect(watchWebURLNow(template, { ...ok("https://a.b"), text: "{{ 1 }}" })).toBeUndefined();
+    // A failed render names its error; a refusal says nothing.
+    expect(watchWebURLNote(template, { text: template, result: { ok: false, error: "UndefinedError" } })).toContain("UndefinedError");
+    expect(watchWebURLNote(template, { text: template, result: { ok: false, error: "busy", refused: true } })).toBeUndefined();
+    // A plain address keeps its own line.
+    expect(watchWebURLNow("https://example.com", ok("https://example.com"))).toBeUndefined();
+    expect(watchWebURLNote("ftp://files")).toContain("Only http and https addresses load.");
+  });
+
+  it("renders under its own key in the page editor", () => {
+    expect(watchWebTemplateKey("abc")).toBe("web:abc");
+    const card = { id: "abc", entityId: "web.abc", webURL: template };
+    const plain = { id: "def", entityId: "web.def", webURL: "https://example.com" };
+    expect(watchTemplateRequests({ id: "p", items: [card, plain] })).toEqual({ "web:abc": template });
   });
 });

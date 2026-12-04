@@ -33,6 +33,9 @@ import {
   WATCH_TEXT_TARGET_KINDS,
   WATCH_WEB_CARD_HELP,
   addWatchChartEntity,
+  watchWebTemplateKey,
+  watchWebURLIsTemplate,
+  watchWebURLNow,
   addWatchMapEntity,
   removeWatchChartEntity,
   removeWatchMapEntity,
@@ -742,12 +745,19 @@ function renderWebCard(host: TileSettingsHost): TemplateResult {
   const tile = host.tile;
   const key = "webURL";
   const url = typed(host, key) ?? watchWebURL(tile);
-  const note = watchWebURLNote(url);
+  // A template's render, from the page editor's own ask (`web:` keys).
+  const render = typeof tile.id === "string" ? host.templateRenders.get(watchWebTemplateKey(tile.id)) : undefined;
+  const note = watchWebURLNote(url, render);
+  const now = watchWebURLNow(url, render);
+  const isTemplate = watchWebURLIsTemplate(url);
   return html`
     ${typingField(host, key, textField("Address", url, (v) => commit(host, key, (d) => setWatchWebURL(d, ...at(host), v), { typing: true }),
       { placeholder: "https://", mono: true }))}
     ${note === undefined ? nothing : html`<div class="hint warn ts-under" role="status">${note}</div>`}
-    <div class="hint ts-under">${phoneWordsFor(host, WATCH_WEB_CARD_HELP)}</div>
+    ${now === undefined ? nothing : html`<div class="hint ts-under ap-web-now" role="status">Loads <code>${now}</code></div>`}
+    <div class="hint ts-under">${isTemplate
+      ? phoneWordsFor(host, "Home Assistant fills in the template, and the iPhone loads the new address when it changes, once nobody has touched the card for 30 seconds.")
+      : phoneWordsFor(host, `${WATCH_WEB_CARD_HELP} Templates work too, such as {{ states('sensor.city') }}.`)}</div>
     ${checkField("Interactive", watchWebInteractive(tile), (on) => commit(host, "webInteractive", (d) => setWatchWebInteractive(d, ...at(host), on)))}
     <div class="hint ts-under">The page takes taps inside the tile. Off: a tap opens it full screen.</div>
     ${!watchWebInteractive(tile) ? nothing : html`
@@ -763,6 +773,7 @@ export function watchAppTaskHasReset(kind: string): boolean {
 
 export const appSettingsStyles = css`
   .ap-faint { color: var(--wa-muted); font-size: 11.5px; font-weight: 400; }
+  .ap-web-now code { color: var(--wa-ink); font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; user-select: text; }
   .ap-inbox { margin: 6px 0 2px; }
   .ap-template-guide { width: 100%; max-width: 820px; margin: 0; }
   .ap-template-guide > summary { width: fit-content; color: var(--wa-muted); cursor: pointer; font-size: 11.5px; line-height: 24px; list-style-position: inside; }

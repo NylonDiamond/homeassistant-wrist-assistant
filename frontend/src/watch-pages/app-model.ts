@@ -22,6 +22,7 @@
 // contract".
 
 import { designerStoredTemplate, designerTemplateKey } from "./designer-budget.js";
+import { watchWebTemplateKey, watchWebURLTemplate } from "./phone-tiles-model.js";
 import type { HassEntityState, RenderResult } from "../ha-api.js";
 import tileApp from "./tile-app.json";
 import { type WatchEditOptions, randomWatchId } from "./edit.js";
@@ -142,6 +143,10 @@ export function watchTemplateRequests(page: WatchPage | undefined): Record<strin
     // devices will.
     const design = designerStoredTemplate(tile);
     if (design !== undefined) out[designerTemplateKey(tile.id)] = design;
+    // A web card's address template, so its settings show the address the
+    // iPhone will load.
+    const web = watchWebURLTemplate(tile);
+    if (web !== undefined) out[watchWebTemplateKey(tile.id)] = web;
     if (!isWatchTemplateTile(tile)) continue;
     const text = watchTemplateText(tile);
     if (text.trim() === "" || Object.hasOwn(out, tile.id)) continue;

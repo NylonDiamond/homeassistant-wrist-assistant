@@ -69,7 +69,7 @@ interface PhoneTilesTable {
   web: {
     add: AddRule;
     title: string;
-    url: { key: string; schemes: string[] };
+    url: { key: string; schemes: string[]; templateMaxChars: number };
     scroll: { key: string; absent: boolean };
     interactive: { key: string; absent: boolean };
     help: string;
@@ -254,11 +254,69 @@ export function watchWebURLLoads(url: string): boolean {
   }
 }
 
+/** Whether the address is a Home Assistant template: it holds `{{` or
+ * `{%`. The iPhone sends it to Home Assistant, which renders it again
+ * whenever an entity it reads changes, and loads the render. The app's
+ * `GridItemConfig.isWebTemplate`. */
+export function watchWebURLIsTemplate(url: string): boolean {
+  return url.includes("{{") || url.includes("{%");
+}
+
+/** The longest address template the iPhone sends, in code points: a
+ * delta template's cap (`TemplateCondition.maxCharacters`). */
+export const WATCH_WEB_URL_TEMPLATE_MAX_CHARS = T.web.url.templateMaxChars;
+
+/** The address template the page editor renders for its preview: the
+ * address trimmed, when it is a template the iPhone sends. */
+export function watchWebURLTemplate(tile: WatchPageTile): string | undefined {
+  const url = watchWebURL(tile).trim();
+  if (!watchWebURLIsTemplate(url) || [...url].length > WATCH_WEB_URL_TEMPLATE_MAX_CHARS) return undefined;
+  return url;
+}
+
+/** The key a web card's address template renders under in the page
+ * editor, beside the template tiles' and the designs' (`design:`). */
+export function watchWebTemplateKey(tileId: string): string {
+  return `web:${tileId}`;
+}
+
+/** A render of an address template, as the page editor holds it: the text
+ * it was asked for and Home Assistant's answer. */
+export interface WatchWebURLRender {
+  text: string;
+  result: { ok: true; value: string } | { ok: false; error: string; refused?: boolean };
+}
+
+/** The address the iPhone loads now for a template, when Home Assistant's
+ * render of the address as typed is an http or https address. */
+export function watchWebURLNow(url: string, render: WatchWebURLRender | undefined): string | undefined {
+  const text = url.trim();
+  if (!watchWebURLIsTemplate(text) || render === undefined || render.text !== text || !render.result.ok) return undefined;
+  const value = render.result.value.trim();
+  return watchWebURLLoads(value) && !watchWebURLIsTemplate(value) ? value : undefined;
+}
+
 /** The line under the address when the iPhone will not load it, naming
- * why; undefined for an empty or a loading address. */
-export function watchWebURLNote(url: string): string | undefined {
-  if (url.trim() === "" || watchWebURLLoads(url)) return undefined;
-  return `Only http and https addresses load. The ${generalCopy("iPhone", "phone")} shows No address for this one.`;
+ * why; undefined for an empty or a loading address, and for a template
+ * whose render has not come yet. */
+export function watchWebURLNote(url: string, render?: WatchWebURLRender): string | undefined {
+  const text = url.trim();
+  if (text === "") return undefined;
+  const phone = generalCopy("iPhone", "phone");
+  if (watchWebURLIsTemplate(text)) {
+    if ([...text].length > WATCH_WEB_URL_TEMPLATE_MAX_CHARS) {
+      return `Longer than ${WATCH_WEB_URL_TEMPLATE_MAX_CHARS} characters, so the ${phone} never sends it to Home Assistant and shows No address.`;
+    }
+    if (render === undefined || render.text !== text) return undefined;
+    if (!render.result.ok) {
+      return render.result.refused === true ? undefined : `Home Assistant could not fill this in: ${render.result.error}`;
+    }
+    if (watchWebURLNow(text, render) !== undefined) return undefined;
+    const value = render.result.value.trim();
+    return `Home Assistant fills this in as "${value}", which is not an http or https address. The ${phone} shows No address.`;
+  }
+  if (watchWebURLLoads(text)) return undefined;
+  return `Only http and https addresses load. The ${phone} shows No address for this one.`;
 }
 
 /** Whether the page scrolls inside the card: stored, else on. */

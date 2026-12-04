@@ -2578,7 +2578,8 @@
       "url": {
         "key": "webURL",
         "schemes": ["http", "https"],
-        "write": "As typed and trimmed; empty removes the key. Anything but an http or https address draws No address on the iPhone."
+        "write": "As typed and trimmed; empty removes the key. Anything but an http or https address draws No address on the iPhone. Text with {{ or {% is a Home Assistant template: the iPhone loads its render, and loads a new render once nobody has touched the card for 30 seconds.",
+      "templateMaxChars": 4096
       },
       "scroll": {
         "key": "webScroll",
