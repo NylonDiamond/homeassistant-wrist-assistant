@@ -66,7 +66,8 @@ _LOGGER = logging.getLogger(__name__)
 
 # Cap entries server-side so a flappy sensor over a wide window can't blow
 # past the watch's budget. ~500 points renders cleanly in Charts and gzips
-# down to a couple KB.
+# down to a couple KB. Past the cap the rows are thinned across the whole
+# window (`thin_history`), not cut to the newest.
 MAX_HISTORY_ENTRIES = 500
 
 # What one bundle may ask for. A watch face holds at most a handful of
@@ -334,10 +335,14 @@ async def async_history_result(
             str(err), status=502, body={"ok": False, "error": str(err)}
         ) from err
 
-    raw = states_by_entity.get(entity_id, []) or []
-    # Most recent N, since the chart only needs the tail of the window.
+    raw = [
+        s for s in (states_by_entity.get(entity_id, []) or [])
+        if getattr(s, "last_changed", None) is not None
+    ]
     if len(raw) > MAX_HISTORY_ENTRIES:
-        raw = raw[-MAX_HISTORY_ENTRIES:]
+        raw = thin_history(
+            raw, start, end or datetime.now(UTC), MAX_HISTORY_ENTRIES
+        )
 
     entries = []
     for s in raw:
@@ -352,6 +357,56 @@ async def async_history_result(
         )
 
     return {"entity_id": entity_id, "entries": entries}
+
+
+def _numeric(state: str) -> float | None:
+    try:
+        value = float(state)
+    except (TypeError, ValueError):
+        return None
+    return value if value == value and abs(value) != float("inf") else None
+
+
+def thin_history(rows: list[Any], start: datetime, end: datetime, limit: int) -> list[Any]:
+    """At most ``limit`` of ``rows`` (oldest first), spread over the whole
+    window from ``start`` to ``end``.
+
+    Keeping only the newest rows drew a busy sensor's 24 h or 7 d chart in
+    the last few hours of its axis. The window is cut into equal slices of
+    time instead, and each slice keeps two rows: its lowest and highest
+    reading for a number, so a spike survives, or its first and last row for
+    any other state. The first row (the state at the window's start) and the
+    last (the newest) are always kept. Order stays oldest first.
+    """
+    if len(rows) <= limit:
+        return rows
+    first, last = rows[0], rows[-1]
+    middle = rows[1:-1]
+    buckets = max(1, (limit - 2) // 2)
+    span = (end - start).total_seconds()
+    if span <= 0:
+        return [first, *middle[-(limit - 2):], last]
+
+    picked: dict[int, list[tuple[int, Any]]] = {}
+    for index, row in enumerate(middle):
+        offset = (row.last_changed - start).total_seconds()
+        slot = min(buckets - 1, max(0, int(offset / span * buckets)))
+        picked.setdefault(slot, []).append((index, row))
+
+    kept: list[tuple[int, Any]] = []
+    for members in picked.values():
+        if len(members) <= 2:
+            kept.extend(members)
+            continue
+        numbers = [(n, m) for m in members if (n := _numeric(m[1].state)) is not None]
+        if len(numbers) == len(members):
+            low = min(numbers, key=lambda pair: pair[0])[1]
+            high = max(numbers, key=lambda pair: pair[0])[1]
+            kept.extend({low[0]: low, high[0]: high}.values())
+        else:
+            kept.extend((members[0], members[-1]))
+    kept.sort(key=lambda pair: pair[0])
+    return [first, *(row for _index, row in kept), last]
 
 
 async def async_statistics_result(

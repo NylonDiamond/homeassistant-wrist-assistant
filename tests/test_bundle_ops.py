@@ -631,3 +631,64 @@ def test_a_caller_past_its_budget_hears_429_and_another_does_not(_fast_guard):
     assert refused.body["ok"] is False
     assert fast["ok"] is True
     assert fine["ok"] is True
+
+
+# ── history past the cap is spread over the window ───────────────────────
+
+
+class _Row:
+    def __init__(self, state: str, when) -> None:
+        self.state = state
+        self.last_changed = when
+
+
+def _rows(count: int, start, minutes: int, value=lambda i: str(i)):
+    from datetime import timedelta
+
+    step = timedelta(minutes=minutes) / count
+    return [_Row(value(i), start + step * i) for i in range(count)]
+
+
+def test_a_busy_sensor_keeps_the_whole_window():
+    from datetime import UTC, datetime, timedelta
+
+    start = datetime(2026, 12, 1, tzinfo=UTC)
+    end = start + timedelta(hours=24)
+    rows = _rows(5000, start, 24 * 60)
+    thinned = bundle_ops.thin_history(rows, start, end, 500)
+    assert len(thinned) <= 500
+    assert thinned[0] is rows[0] and thinned[-1] is rows[-1]
+    times = [r.last_changed for r in thinned]
+    assert times == sorted(times)
+    # Every hour of the day still has points, not only the last few.
+    hours = {int((t - start).total_seconds() // 3600) for t in times}
+    assert hours == set(range(24))
+
+
+def test_a_spike_survives_the_thinning():
+    from datetime import UTC, datetime, timedelta
+
+    start = datetime(2026, 12, 1, tzinfo=UTC)
+    end = start + timedelta(days=7)
+    rows = _rows(20000, start, 7 * 24 * 60, value=lambda i: "999" if i == 7777 else "20")
+    thinned = bundle_ops.thin_history(rows, start, end, 500)
+    assert any(r.state == "999" for r in thinned)
+
+
+def test_a_short_history_is_left_alone():
+    from datetime import UTC, datetime, timedelta
+
+    start = datetime(2026, 12, 1, tzinfo=UTC)
+    rows = _rows(300, start, 60)
+    assert bundle_ops.thin_history(rows, start, start + timedelta(hours=1), 500) == rows
+
+
+def test_words_keep_each_slice_s_first_and_last():
+    from datetime import UTC, datetime, timedelta
+
+    start = datetime(2026, 12, 1, tzinfo=UTC)
+    end = start + timedelta(hours=24)
+    rows = _rows(3000, start, 24 * 60, value=lambda i: "on" if i % 2 else "off")
+    thinned = bundle_ops.thin_history(rows, start, end, 500)
+    assert len(thinned) <= 500
+    assert {r.state for r in thinned} == {"on", "off"}
