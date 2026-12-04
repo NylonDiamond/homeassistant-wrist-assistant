@@ -49,12 +49,11 @@ export const WATCH_DESIGNER_WORDS = {
   apart: (watch: DesignerSize, phone: DesignerSize) =>
     `This tile is ${watch.colSpan} × ${watch.rowSpan} on the watch but ${phone.colSpan} × ${phone.rowSpan} on the iPhone. Pick a size to make both the same.`,
   budget: "Budget",
-  /** An empty tile's three ways to start (`DesignerStartWith`). */
+  /** An empty tile's two ways to start (`DesignerStartWith`). */
   startQuestion: "How do you want to start?",
   starts: {
     blank: { label: "Draw it", hint: "An empty design" },
     copy: { label: "From a complication", hint: "One of your saved complications" },
-    import: { label: "Import a shared one", hint: "A share link or a gallery design" },
   },
   unreadable: "The design saved on this tile cannot be read. Edit design starts a new one.",
 } as const;
@@ -177,7 +176,7 @@ export function renderDesignerTask(host: TileSettingsHost): TemplateResult {
     ${canEdit && budget.layers === 0 && !unreadable
       ? html`<div class="ts-sub">${WATCH_DESIGNER_WORDS.startQuestion}</div>
         <div class="dz-starts">
-          ${(["blank", "copy", "import"] as const).map((how) => {
+          ${(["blank", "copy"] as const).map((how) => {
             const words = WATCH_DESIGNER_WORDS.starts[how];
             return html`<button type="button" class="dz-start ${how === "blank" ? "first" : ""}" ?disabled=${host.busy}
               @click=${() => host.openDesigner?.(host.tileId, how)}><b>${words.label}</b><span>${words.hint}</span></button>`;

@@ -18,10 +18,10 @@ import { type CustomComplicationConfig, DESIGN_BOX, type DrawableFamily, type El
 import { DESIGNER_FAMILY, DESIGNER_GAP, DESIGNER_UNIT, type DesignerSize, clampDesignerSize, designerTileBox } from "./designer-budget.js";
 import { designerTapProblems, holdToDesigner } from "./designer-tile.js";
 
-/** How a new Designer tile starts, picked in Add tile: empty, from one of
- * the home's saved complications (the Start from dialog opens with the
- * tile), or from a shared design (Import opens with the tile). */
-export type DesignerStartWith = "blank" | "copy" | "import";
+/** How an empty Designer tile starts, picked in its settings: drawn from
+ * nothing, or from one of the home's saved complications (the Start from
+ * dialog opens with the tile). */
+export type DesignerStartWith = "blank" | "copy";
 
 /** A design a Designer tile can start from: it has at least one shape with a
  * canvas, or an Inline line with something in it. A Control Center control

@@ -583,7 +583,7 @@ describe("the Add tile dialog", () => {
 });
 
 describe("the settings card", () => {
-  it("offers an empty tile the three ways to start", () => {
+  it("offers an empty tile the two ways to start", () => {
     const tile = { ...newWatchTile({ kind: "designer", size: { colSpan: 6, rowSpan: 4 } }, undefined, ids), gridCol: 0, gridRow: 0 };
     const opened: [string, string | undefined][] = [];
     const { host, tiles } = hostOn([tile], { openDesigner: (id: string, start?: string) => opened.push([id, start]) });
@@ -596,8 +596,8 @@ describe("the settings card", () => {
     expect(text).not.toContain("Edit design");
     click(card, "Draw it<")();
     click(card, "From a complication<")();
-    click(card, "Import a shared one<")();
-    expect(opened).toEqual([[tile.id, "blank"], [tile.id, "copy"], [tile.id, "import"]]);
+    expect(text).not.toContain("Import a shared one");
+    expect(opened).toEqual([[tile.id, "blank"], [tile.id, "copy"]]);
   });
 
   it("draws the design, Edit design, the sizes and the budget, and resizes the tile", () => {

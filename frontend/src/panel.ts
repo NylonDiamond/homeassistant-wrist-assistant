@@ -2449,8 +2449,8 @@ export class WristAssistantPanel extends LitElement {
    * complications as cards, read fresh when the dialog opens. */
   @state() private designerCopy?: { status: "loading" } | { status: "ready"; choices: DesignerStartChoice[]; resizes: boolean } | { status: "failed"; error: string };
   private designerCopyRun = 0;
-  /** How a tile just added in Add tile starts (`DesignerStartWith`): its
-   * dialog opens once that tile's editor is ready. Set only by Add tile. */
+  /** How an empty tile starts (`DesignerStartWith`), picked in its settings:
+   * the Start from dialog opens once that tile's editor is ready. */
   private designerStartWith: { tileId: string; how: Exclude<DesignerStartWith, "blank"> } | undefined;
   /** The open Import came from a link in the address, so it goes to
    * Unassigned (`importDestination`). */
@@ -8018,13 +8018,12 @@ export class WristAssistantPanel extends LitElement {
     this.recompile();
     this.refreshOpenPictures();
     this.scheduleTemplates(0);
-    // A tile just added to start from a design: its dialog, once. Only an
-    // empty design that may be edited, so a reload never asks again.
+    // An empty tile asked to start from a complication: the list, once. Only
+    // an empty design that may be edited, so a reload never asks again.
     const startWith = this.designerStartWith;
     this.designerStartWith = undefined;
-    if (startWith !== undefined && startWith.tileId === open.tileId && this.canEdit && cfg.elements.length === 0) {
-      if (startWith.how === "copy") void this.openDesignerCopy();
-      else this.openImportDialog();
+    if (startWith?.how === "copy" && startWith.tileId === open.tileId && this.canEdit && cfg.elements.length === 0) {
+      void this.openDesignerCopy();
     }
   }
 
