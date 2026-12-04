@@ -20,6 +20,14 @@ import { type SourceIssue, type SourceScan, scanTemplateSource, sourceRowAt } fr
 import { type SourceTap, templateSourceTaps, templateTapNotes } from "./template-row-taps.js";
 import type { TemplateTapNames } from "./template-taps.js";
 
+/** What a code box offers inside `[col ...]`. */
+const TEMPLATE_COLUMN_WORDS: readonly { label: string; detail: string }[] = [
+  { label: "align:right", detail: "Line this column up on the right" },
+  { label: "align:center", detail: "Line this column up in the middle" },
+  { label: "align:left", detail: "Line this column up on the left" },
+  { label: "gap:2", detail: "Points before this column, 0 to 40" },
+];
+
 export type TemplateCodeView = "full" | "sections";
 
 export interface TemplateCodeOptions {
@@ -493,6 +501,10 @@ export function createTemplateCode(parent: HTMLElement, text: string, initial: T
     }
     if ((m = before.match(/\[icon:[\w.]+\s+color:(\w*)$/)) !== null || (m = before.match(/\[color:(\w*)$/)) !== null) {
       return { from: ctx.pos - m[1]!.length, options: context.colors(), validFor: /^\w*$/ };
+    }
+    // The words a column break takes (`[col align:right gap:2]`).
+    if ((m = before.match(/\[col(?:\s+[\w:.]+)*\s+([\w:]*)$/)) !== null) {
+      return { from: ctx.pos - m[1]!.length, options: TEMPLATE_COLUMN_WORDS, validFor: /^[\w:]*$/ };
     }
     const tap = templateTapCompletion(before, ctx.pos, context);
     if (tap !== null) return tap;

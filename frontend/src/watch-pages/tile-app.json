@@ -106,7 +106,8 @@
       "key": "templateColumns",
       "kinds": ["template"],
       "write": "Absent is on. false while Line up columns is off; turning it on removes the key. Both devices read it. An older app ignores it and draws the text as it always did.",
-      "rule": "Each row's cells stand in columns. An icon starts a cell, and words before a row's first icon are a cell. The number of columns is the row with the most cells, a column is as wide as its widest cell, and each cell's icon sits in a slot of one width. A line of white space is no row. With one row or one column the tile draws its text as it always did."
+      "rule": "Each row's cells stand in columns. An icon starts a cell, and words before a row's first icon are a cell. The number of columns is the row with the most cells, a column is as wide as its widest cell, and each cell's icon sits in a slot of one width. A line of white space is no row. With one row or one column the tile draws its text as it always did.",
+      "columnMarker": "[col] starts a cell as an icon does, draws nothing and takes no width. [col align:right] (left, center, or the bare word) lines its column up that way, [col gap:N] puts N points (0 to 40, at the 15 pt body) before its column in place of the usual gap; the first row of more than one cell that says it sets the column, and a row of one cell uses its own align across the whole width. An icon right after a [col] joins its cell, and a cell a [col] started stays when empty. A text with a [col] stands in columns even as one row. Drawn as plain text, a [col] is one space. Cases: the app's Fixtures/template-layout/column-markers.json. An app before it shows [col] as words."
     },
     "title": {
       "key": "templateTitle",

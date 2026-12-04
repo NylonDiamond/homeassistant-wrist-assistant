@@ -26,6 +26,7 @@ export const QUICK_ADD_GROUPS: readonly { group: QuickAddGroup; label: string }[
 export const QUICK_ADDS: readonly QuickAdd[] = [
   { id: "icon", group: "style", label: "Icon", title: "Adds an icon. Pick one from the list." },
   { id: "color", group: "style", label: "Color text", title: "Colors the selected words, or adds colored words." },
+  { id: "column", group: "style", label: "Column", title: "Starts a new column here, with no icon. Write [col align:right] to line it up on the right, or [col gap:2] for a smaller gap." },
   { id: "maps", group: "taps", label: "Maps", title: "A tap on the row opens a place in Maps. Pick an entity with a location." },
   { id: "toggle", group: "taps", label: "Toggle", title: "A tap on the row turns an entity on or off." },
   { id: "script", group: "taps", label: "Script", title: "A tap on the row runs a script." },
@@ -116,6 +117,8 @@ export function quickAddEdit(id: string, text: string, caret: QuickAddCaret | un
     }
     case "refresh":
       return placed(at, "[tap:refresh]", 13);
+    case "column":
+      return placed(at, "[col]", 5);
     case "ifElse": {
       const insert = "{% if states('') == 'on' %}On{% else %}Off{% endif %}";
       return placed(at, insert, 14, 14, true);

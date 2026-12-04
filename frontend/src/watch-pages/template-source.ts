@@ -22,6 +22,8 @@ export interface SourceToken {
   /** A `{% set %}` or `{# note #}`, which draws nothing: it does not move a
    * row or a cell, so the tile can still be lined up with the source. */
   silent?: boolean;
+  /** A `[col]`: silent, but a cell starts here (`templateRows`). */
+  column?: boolean;
 }
 
 export interface SourceRow {
@@ -90,21 +92,22 @@ export function scanTemplateSource(doc: string): SourceScan {
       i = close + 1;
       continue;
     }
-    // A colour marker (`[color:SPEC]`, `[/color]`) or a row action marker
-    // (`[tap:ACTION VALUE]`) draws nothing and takes no room:
-    // silent, as a `{% set %}`, so the words around it are the cells' words
-    // alone.
-    const quiet = ["[color:", "[/color]", "[tap:"].find((m) => doc.startsWith(m, i));
+    // A colour marker (`[color:SPEC]`, `[/color]`), a row action marker
+    // (`[tap:ACTION VALUE]`) or a column break (`[col]`, `[col WORDS]`)
+    // draws nothing and takes no room: silent, as a `{% set %}`, so the
+    // words around it are the cells' words alone. A column break still
+    // starts a cell (`sourceCells`).
+    const quiet = ["[color:", "[/color]", "[tap:", "[col]", "[col "].find((m) => doc.startsWith(m, i));
     if (quiet !== undefined) {
       endText(i);
       const close = markerEnd(doc, i);
       if (close < 0) {
-        const name = quiet === "[/color]" ? "[color:" : quiet;
+        const name = quiet === "[/color]" ? "[color:" : quiet.trim();
         open = { kind: "open", from: i, to: doc.length, text: `This ${name} has no closing ].`, fix: { from: doc.length, to: doc.length, insert: "]", words: "Add ]" } };
         i = doc.length;
         break;
       }
-      row().tokens.push({ kind: "logic", from: i, to: close + 1, src: doc.slice(i, close + 1), silent: true });
+      row().tokens.push({ kind: "logic", from: i, to: close + 1, src: doc.slice(i, close + 1), silent: true, ...(quiet.startsWith("[col") && quiet !== "[color:" ? { column: true } : {}) });
       i = close + 1;
       continue;
     }
@@ -265,15 +268,25 @@ export interface AlignedRow {
 const sourceCells = (row: SourceRow): SourceToken[][] => {
   const out: SourceToken[][] = [];
   let current: SourceToken[] = [];
+  // A cell a `[col]` started, kept even while empty, as `templateRows` keeps it.
+  let opened = false;
   for (const token of row.tokens) {
+    if (token.column === true) {
+      if (current.length > 0 || opened) out.push(current);
+      current = [];
+      opened = true;
+      continue;
+    }
     if (token.silent === true) continue;
+    // An icon right after a `[col]` joins its cell.
     if (token.kind === "icon" && current.length > 0) {
       out.push(current);
       current = [];
+      opened = false;
     }
     current.push(token);
   }
-  if (current.length > 0) out.push(current);
+  if (current.length > 0 || opened) out.push(current);
   return out;
 };
 
@@ -297,6 +310,12 @@ export function alignTemplate(scan: SourceScan, rendered: readonly (readonly Tem
     for (let c = 0; c < parts.length; c++) {
       const tokens = parts[c]!;
       const cell = cells[c]!;
+      // An empty cell a `[col]` left has no code to point at.
+      if (tokens.length === 0) {
+        if (cell.icon !== undefined || cell.text !== "") return undefined;
+        aligned.push({ cell, tokens });
+        continue;
+      }
       const icon = tokens[0]!.kind === "icon" ? tokens[0]! : undefined;
       if ((icon === undefined) !== (cell.icon === undefined)) return undefined;
       if (icon !== undefined && !(icon.symbol ?? "").includes("{") && icon.symbol !== cell.icon?.symbol) return undefined;

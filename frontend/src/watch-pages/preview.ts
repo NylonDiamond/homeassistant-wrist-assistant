@@ -99,7 +99,7 @@ import {
   watchTemplateTitleMetrics,
   WATCH_TEMPLATE_TITLE,
 } from "./app-model.js";
-import { type TemplateCell, TEMPLATE_CELL_GAP, TEMPLATE_COLUMN_GAP, TEMPLATE_COLUMN_ROW, TEMPLATE_ICON_SLOT, TEMPLATE_ICON_TALL, templateColumnRows, templateColumnsFontSize, templateColumnsInRoom, templateRowSpans, templateRows, templateSpanFontSize } from "./template-rows.js";
+import { type TemplateCell, type TemplateColumnLook, TEMPLATE_CELL_GAP, TEMPLATE_COLUMN_ROW, TEMPLATE_ICON_SLOT, TEMPLATE_ICON_TALL, templateColumnGapUnits, templateColumnLook, templateColumnRows, templateColumnsFontSize, templateColumnsInRoom, templateDrawnAlign, templateRowSpans, templateRows, templateSpanFontSize } from "./template-rows.js";
 import { type TemplateLayoutPart, templateLayoutParts, templatePartKey, resolveTemplateLayout } from "./template-layout.js";
 import { type TemplateFit, type TemplateFitDevice, TEMPLATE_FIT_METRICS, TEMPLATE_INTER_ROW, templateTextFit, templateTextUnits } from "./template-fit.js";
 import { TILE_FONT_STACK, onTileFontLoaded, tileFontLoaded } from "../font.js";
@@ -2261,9 +2261,22 @@ function templateFitLines(fit: TemplateFit, device: TemplateFitDevice, ink: stri
 }
 
 /** The rows of a template's rendered text, standing in columns. An icon fits
- * its slot keeping its shape, as `TemplateColumnsText` draws it. */
-function templateColumnsFace(rows: readonly (readonly TemplateCell[])[], device: TemplateFitDevice, ink: string, size: number, s: number, shadow: string, icons: IconProvider | undefined, parts: readonly TemplateLayoutPart[], room: number, largest: number): TemplateResult {
+ * its slot keeping its shape, as `TemplateColumnsText` draws it. Between two
+ * columns stands a track of the gap before the second (`[col gap:N]`, else
+ * the usual), and the room left over goes between the columns, as the app's
+ * spacers take it. A `[col align:]` lines a cell up in its column, or a row
+ * of one cell across the width. */
+function templateColumnsFace(rows: readonly (readonly TemplateCell[])[], device: TemplateFitDevice, ink: string, size: number, s: number, shadow: string, icons: IconProvider | undefined, parts: readonly TemplateLayoutPart[], room: number, largest: number, look: TemplateColumnLook = templateColumnLook(rows)): TemplateResult {
   const columns = Math.max(...rows.map((row) => row.length));
+  const tracks = columns <= 1
+    // One column: a row of one cell lined up center or right takes the
+    // whole width, as the app's `.frame(maxWidth: .infinity)`.
+    ? (rows.some((row) => templateDrawnAlign(row, 0, look) !== "left") ? "1fr" : "auto")
+    : Array.from({ length: columns }, (_, c) => (c === 0 ? "auto" : `${Math.round(templateColumnGapUnits(look, c) * 10000) / 10000}em auto`)).join(" ");
+  const justify = (row: readonly TemplateCell[], c: number): string => {
+    const align = templateDrawnAlign(row, c, look);
+    return align === "left" ? "" : `justify-content:${align === "center" ? "center" : "flex-end"}`;
+  };
   const px = size * s;
   // Beside real columns a row of one cell gives the grid no width
   // (`contain: inline-size`) and its words shrink to the room, then end in
@@ -2273,13 +2286,13 @@ function templateColumnsFace(rows: readonly (readonly TemplateCell[])[], device:
     const words = templateSpanFontSize(row[0]!, room, size, largest, device);
     return `contain:inline-size;overflow:hidden;--wp-span-font:${words * s}px`;
   };
-  const style = [`font-size:${px}px`, `color:${ink}`, `grid-template-columns:repeat(${columns},auto)`, `column-gap:${TEMPLATE_COLUMN_GAP}em`, `line-height:${TEMPLATE_COLUMN_ROW}`, shadow].filter((part) => part !== "").join(";");
+  const style = [`font-size:${px}px`, `color:${ink}`, `grid-template-columns:${tracks}`, `line-height:${TEMPLATE_COLUMN_ROW}`, shadow].filter((part) => part !== "").join(";");
   const slot = (symbol: string): [number, number] => {
     const box = glyphBox(icons, symbol) ?? [WATCH_SYMBOL_EXPORT_SIZE, WATCH_SYMBOL_EXPORT_SIZE];
     const fit = Math.min((TEMPLATE_ICON_SLOT * px) / box[0], (TEMPLATE_ICON_TALL * px) / box[1]);
     return [box[0] * fit, box[1] * fit];
   };
-  return html`<span class="wp-tpl-grid" data-tpl-scale=${s} style=${style}>${rows.map((row, r) => row.map((cell, c) => html`<span class=${spanStyle(row) === "" ? "wp-tpl-cell" : "wp-tpl-cell wp-tpl-span"} data-trow=${r} style=${[`grid-row:${r + 1};grid-column:${templateRowSpans(row) ? "1 / -1" : c + 1};gap:${TEMPLATE_CELL_GAP}em`, spanStyle(row)].filter(Boolean).join(";")}>${
+  return html`<span class="wp-tpl-grid" data-tpl-scale=${s} style=${style}>${rows.map((row, r) => row.map((cell, c) => html`<span class=${spanStyle(row) === "" ? "wp-tpl-cell" : "wp-tpl-cell wp-tpl-span"} data-trow=${r} style=${[`grid-row:${r + 1};grid-column:${templateRowSpans(row) ? "1 / -1" : c * 2 + 1};gap:${TEMPLATE_CELL_GAP}em`, spanStyle(row), justify(row, c)].filter(Boolean).join(";")}>${
     cell.icon === undefined ? nothing : html`<span class="wp-tpl-slot" style=${`width:${TEMPLATE_ICON_SLOT}em`} data-tk=${templatePartKey(r, c, "icon")} data-tr=${r} data-tc=${c} data-tp="icon">${templateGlyph(cell.icon.symbol, cell.icon.color, ink, ...slot(cell.icon.symbol), icons)}</span>`}${
     cell.text === "" ? nothing : cell.runs.length === 0
       ? html`<span style=${templateRunSpacing(cell.text, device)}>${templateMarkedText(cell.text, parts.filter(p => p.row === r && p.cell === c && p.kind === "text"), 0, r, c)}</span>`
@@ -2377,7 +2390,7 @@ export function watchTemplateTextScale(tile: WatchPageTile, drawnWidth: number, 
   const rows = templateColumnRows(look.text, watchTemplateColumns(tile));
   return rows === undefined
     ? templateTextFit(look.text, room, height, limit, device).size / metrics.body
-    : templateColumnsFontSize(templateColumnsInRoom(rows.slice(0, limit), height, metrics.columnsBody), room, height, metrics.columnsBody, device) / metrics.columnsBody;
+    : templateColumnsFontSize(templateColumnsInRoom(rows.slice(0, limit), height, metrics.columnsBody), room, height, metrics.columnsBody, device, templateColumnLook(rows.slice(0, limit))) / metrics.columnsBody;
 }
 
 /** A template tile as the watch draws it: its ground, border, pattern and
@@ -2405,9 +2418,11 @@ function templateFace(tile: WatchPageTile, width: number, height: number, box: s
     const parts = templateLayoutParts(typeof tile.templateString === "string" ? tile.templateString : "", look.text);
     const allRows = templateColumnRows(look.text, watchTemplateColumns(tile))?.slice(0, limit);
     const columnRows = allRows === undefined ? undefined : templateColumnsInRoom(allRows, vh, TEMPLATE_FIT_METRICS[device].columnsBody);
-    if (columnRows !== undefined) {
-      const size = templateColumnsFontSize(columnRows, vw - TEMPLATE_TILE_PAD * 2, vh, TEMPLATE_FIT_METRICS[device].columnsBody, device);
-      return templateColumnsFace(columnRows, device, textInk, size, zs, shadow, input.icons, parts, vw - TEMPLATE_TILE_PAD * 2, TEMPLATE_FIT_METRICS[device].columnsBody);
+    if (allRows !== undefined && columnRows !== undefined) {
+      // From every row under Lines, as the app's `TemplateColumnsText`.
+      const columnLook = templateColumnLook(allRows);
+      const size = templateColumnsFontSize(columnRows, vw - TEMPLATE_TILE_PAD * 2, vh, TEMPLATE_FIT_METRICS[device].columnsBody, device, columnLook);
+      return templateColumnsFace(columnRows, device, textInk, size, zs, shadow, input.icons, parts, vw - TEMPLATE_TILE_PAD * 2, TEMPLATE_FIT_METRICS[device].columnsBody, columnLook);
     }
     const fit = templateTextFit(look.text, vw - TEMPLATE_TILE_PAD * 2, vh, limit, device, (symbol) => templateIconWidth(input.icons, symbol));
     const style = [`font-size:${fit.size * zs}px`, `color:${textInk}`, `text-align:${look.multiLine ? "left" : "center"}`, shadow].filter((part) => part !== "").join(";");

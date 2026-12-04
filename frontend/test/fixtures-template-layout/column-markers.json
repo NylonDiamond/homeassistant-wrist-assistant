@@ -1,0 +1,123 @@
+{
+  "about": "The [col] marker (2026-12-03): how a template's rendered text reads as rows of cells, each column's alignment and gap, whether it stands in columns, and its plain text with Line up columns off. Read by TemplateRichTextTests in the app and watch-pages-template-columns.test.ts in the panel. A cell lists only the keys it has.",
+  "cases": [
+    {
+      "name": "a price table lines its last column up on the right",
+      "text": "[icon:clock]20u[col]▬▬▬▬[col align:right]82 ct\n[icon:clock]21u[col]▬▬[col align:right]106 ct",
+      "rows": [
+        [{"symbol": "clock", "text": "20u"}, {"text": "▬▬▬▬"}, {"text": "82 ct", "align": "right"}],
+        [{"symbol": "clock", "text": "21u"}, {"text": "▬▬"}, {"text": "106 ct", "align": "right"}]
+      ],
+      "columns": true,
+      "aligns": [null, null, "right"],
+      "gaps": [null, null, null],
+      "plain": "[icon]20u ▬▬▬▬ 82 ct\n[icon]21u ▬▬ 106 ct"
+    },
+    {
+      "name": "an icon right after a col joins its cell, and one row with a col stands in columns",
+      "text": "[col][icon:bolt color:yellow] 5 kW[col gap:2]now",
+      "rows": [
+        [{"symbol": "bolt", "color": "yellow", "text": "5 kW"}, {"text": "now", "gap": 2}]
+      ],
+      "columns": true,
+      "aligns": [null, null],
+      "gaps": [null, 2],
+      "plain": " [icon] 5 kW now"
+    },
+    {
+      "name": "an empty cell a col starts keeps its column",
+      "text": "a[col][col]c\nd[col]e[col]f",
+      "rows": [
+        [{"text": "a"}, {"text": ""}, {"text": "c"}],
+        [{"text": "d"}, {"text": "e"}, {"text": "f"}]
+      ],
+      "columns": true,
+      "aligns": [null, null, null],
+      "gaps": [null, null, null],
+      "plain": "a  c\nd e f"
+    },
+    {
+      "name": "a lone row lines up by its own align",
+      "text": "[col align:center]Total",
+      "rows": [
+        [{"text": "Total", "align": "center"}]
+      ],
+      "columns": true,
+      "aligns": [],
+      "gaps": [],
+      "plain": " Total"
+    },
+    {
+      "name": "bare words, a gap over 40, a gap that is no number and an unknown word",
+      "text": "x[col right gap:99]y\nz[col gap:abc align:centre]w",
+      "rows": [
+        [{"text": "x"}, {"text": "y", "align": "right", "gap": 40}],
+        [{"text": "z"}, {"text": "w"}]
+      ],
+      "columns": true,
+      "aligns": [null, "right"],
+      "gaps": [null, 40],
+      "plain": "x y\nz w"
+    },
+    {
+      "name": "the first row that says it sets the column",
+      "text": "a[col align:center gap:1]b\nc[col align:right gap:9]d",
+      "rows": [
+        [{"text": "a"}, {"text": "b", "align": "center", "gap": 1}],
+        [{"text": "c"}, {"text": "d", "align": "right", "gap": 9}]
+      ],
+      "columns": true,
+      "aligns": [null, "center"],
+      "gaps": [null, 1],
+      "plain": "a b\nc d"
+    },
+    {
+      "name": "a row of one cell does not set a column",
+      "text": "[col align:right]Prices\na[col]b\nc[col]d",
+      "rows": [
+        [{"text": "Prices", "align": "right"}],
+        [{"text": "a"}, {"text": "b"}],
+        [{"text": "c"}, {"text": "d"}]
+      ],
+      "columns": true,
+      "aligns": [null, null],
+      "gaps": [null, null],
+      "plain": " Prices\na b\nc d"
+    },
+    {
+      "name": "words that only look like the marker stay words",
+      "text": "[column]x[colx]",
+      "rows": [
+        [{"text": "[column]x[colx]"}]
+      ],
+      "columns": false,
+      "aligns": [],
+      "gaps": [],
+      "plain": "[column]x[colx]"
+    },
+    {
+      "name": "a line of only markers is no row",
+      "text": "a[col]b\n[col] [tap:refresh]\nc[col]d",
+      "rows": [
+        [{"text": "a"}, {"text": "b"}],
+        [{"text": "c"}, {"text": "d"}]
+      ],
+      "columns": true,
+      "aligns": [null, null],
+      "gaps": [null, null],
+      "plain": "a b\n  \nc d"
+    },
+    {
+      "name": "a colour run goes on across a col",
+      "text": "[color:red]a[col]b\nc[col]d",
+      "rows": [
+        [{"text": "a", "runs": [{"text": "a", "color": "red"}]}, {"text": "b", "runs": [{"text": "b", "color": "red"}]}],
+        [{"text": "c"}, {"text": "d"}]
+      ],
+      "columns": true,
+      "aligns": [null, null],
+      "gaps": [null, null],
+      "plain": "a b\nc d"
+    }
+  ]
+}

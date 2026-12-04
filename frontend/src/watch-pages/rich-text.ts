@@ -16,6 +16,12 @@
 // icon with no colour of its own takes its run's colour; a run started after
 // an icon does not colour that icon.
 //
+// Column breaks (2026-12-03): `[col]` starts a cell, as an icon does, but
+// draws nothing and takes no width; `[col align:right]` (or `left`, `center`,
+// or the bare word) and `[col gap:N]` (0 to 40 points at the 15 pt body)
+// set its column's alignment and the gap before it (`template-rows.ts`).
+// Drawn as plain text, a `[col]` is one space.
+//
 // No DOM here: the preview draws the segments (`preview.ts`), and the cases
 // of `TemplateRichTextTests.swift` pin the reading.
 
@@ -47,16 +53,53 @@ const COLOR_MARKER = /\[color:[^\]]*\]|\[\/color\]/g;
  * (`TemplateRowTap`); here, as there, it draws nothing and takes no width. */
 export const TEMPLATE_LINK_MARKER = /\[tap:[^\]]*\]/g;
 
+/** A column break, as Swift's `TemplateMarkerScan` `.column`: `[col]`, or
+ * `[col WORDS]` with a space after `col`. */
+export const TEMPLATE_COLUMN_MARKER = /\[col(?:\]| [^\]]*\])/g;
+
 /** Any marker, as Swift's `styledSegments` reads them: an icon, a colour, an
- * end. */
-const ANY_MARKER = /\[icon:([^\]]+)\]|\[color:([^\]]*)\]|\[\/color\]/g;
+ * end, a column break. */
+const ANY_MARKER = /\[icon:([^\]]+)\]|\[color:([^\]]*)\]|\[\/color\]|\[col(\]| [^\]]*\])/g;
+
+/** How a column's cells line up across it. */
+export type TemplateColumnAlign = "left" | "center" | "right";
+
+/** What a `[col]` says (`TemplateRichText.ColumnMark`): its column's
+ * alignment and the gap before it, undefined for the usual. */
+export interface TemplateColumnMark {
+  align?: TemplateColumnAlign;
+  gap?: number;
+}
+
+/** The widest gap a `[col gap:N]` may ask for, in points at the 15 pt body. */
+export const TEMPLATE_COLUMN_LARGEST_GAP = 40;
+
+/** The words after `col`: `align:right` (or the bare word), and `gap:N`,
+ * held to 0 to 40. Any other word, or a gap that is no number, is left out. */
+export function templateColumnMark(body: string): TemplateColumnMark {
+  const mark: TemplateColumnMark = {};
+  for (const word of body.split(WORDS)) {
+    if (word === "") continue;
+    const lower = word.toLowerCase();
+    if (lower.startsWith("gap:")) {
+      const raw = lower.slice(4);
+      const n = raw.trim() === "" ? Number.NaN : Number(raw);
+      if (Number.isFinite(n)) mark.gap = Math.min(Math.max(n, 0), TEMPLATE_COLUMN_LARGEST_GAP);
+      continue;
+    }
+    const name = lower.startsWith("align:") ? lower.slice(6) : lower;
+    if (name === "left" || name === "center" || name === "right") mark.align = name;
+  }
+  return mark;
+}
 
 /** A piece of the text with its colour markers read (`StyledSegment`):
  * words in a run's colour (undefined: the ink), or an icon with its own
  * colour and the colour of the run it sits in. */
 export type TemplateStyledSegment =
   | { kind: "text"; text: string; color: string | undefined }
-  | { kind: "icon"; symbol: string; color: string | undefined; run: string | undefined };
+  | { kind: "icon"; symbol: string; color: string | undefined; run: string | undefined }
+  | { kind: "column"; mark: TemplateColumnMark };
 
 /** An icon's colour as drawn: its own, else its run's. */
 export function templateIconDrawnColor(own: string | undefined, run: string | undefined): string | undefined {
@@ -96,7 +139,9 @@ export function templateStyledSegments(given: string): TemplateStyledSegment[] {
     ANY_MARKER.lastIndex = 0;
     for (let match = ANY_MARKER.exec(line); match !== null; match = ANY_MARKER.exec(line)) {
       add(line.slice(at, match.index), color);
-      if (match[1] !== undefined) {
+      if (match[3] !== undefined) {
+        out.push({ kind: "column", mark: templateColumnMark(match[3] === "]" ? "" : match[3].slice(1, -1)) });
+      } else if (match[1] !== undefined) {
         const icon = iconOf(match[1]);
         if (icon === undefined) add(match[0], color);
         else out.push({ kind: "icon", symbol: icon.symbol, color: icon.color, run: color });
@@ -123,7 +168,7 @@ export function templateStyledSegments(given: string): TemplateStyledSegment[] {
  * out.
  */
 export function templateRichTextSegments(given: string): TemplateRichTextSegment[] {
-  const text = given.replace(COLOR_MARKER, "").replace(TEMPLATE_LINK_MARKER, "");
+  const text = given.replace(TEMPLATE_COLUMN_MARKER, " ").replace(COLOR_MARKER, "").replace(TEMPLATE_LINK_MARKER, "");
   const out: TemplateRichTextSegment[] = [];
   let at = 0;
   MARKER.lastIndex = 0;

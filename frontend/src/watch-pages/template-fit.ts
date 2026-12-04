@@ -100,18 +100,30 @@ function itemsOf(text: string, iconWidth: (symbol: string) => number): Item[][] 
   let row = 0;
   return text.split("\n").map((line) => {
     const styled = templateStyledSegments(line);
-    if (styled.every((seg) => seg.kind === "text" && seg.text.trim() === "")) return [];
+    if (styled.every((seg) => seg.kind === "column" || (seg.kind === "text" && seg.text.trim() === ""))) return [];
     let cell = -1;
+    // Right after a `[col]`, before any words: an icon joins its cell.
+    let opened = false;
     const items: Item[] = [];
     for (const segment of styled) {
-      if (segment.kind === "icon") {
+      if (segment.kind === "column") {
+        // Plain text has no columns: a break is one space, and its cell
+        // starts here, as `templateRows` reads it.
         cell++;
+        opened = true;
+        items.push({ piece: undefined, text: " ", row, cell, marked: false });
+        continue;
+      }
+      if (segment.kind === "icon") {
+        if (!opened) cell++;
+        opened = false;
         const color = templateIconDrawnColor(segment.color, segment.run);
         items.push({ piece: { kind: "icon", symbol: segment.symbol, color, row, cell }, iconWidth: iconWidth(segment.symbol), row, cell, marked: true });
       } else if (segment.text.trim() === "") {
         items.push({ piece: undefined, text: segment.text, row, cell: Math.max(0, cell), marked: false, ...(segment.color === undefined ? {} : { color: segment.color }) });
       } else {
         if (cell < 0) cell = 0;
+        opened = false;
         items.push({ piece: undefined, text: segment.text, row, cell, marked: true, ...(segment.color === undefined ? {} : { color: segment.color }) });
       }
     }
