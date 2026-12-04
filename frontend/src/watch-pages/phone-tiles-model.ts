@@ -55,7 +55,14 @@ interface AddRule {
 }
 
 interface PhoneTilesTable {
-  map: { add: AddRule; title: string; entities: { key: string; domains: string[] }; zoom: ChoiceRule; style: ChoiceRule };
+  map: {
+    add: AddRule;
+    title: string;
+    entities: { key: string; domains: string[] };
+    zoom: ChoiceRule;
+    style: ChoiceRule;
+    markers: { key: string; templateMaxChars: number; max: number; nameMax: number; subtitleMax: number };
+  };
   chart: { add: AddRule; title: string; entities: { key: string; max: number }; range: ChoiceRule; style: ChoiceRule };
   textField: {
     add: AddRule;
@@ -189,6 +196,143 @@ export function watchMapZoom(tile: WatchPageTile): string {
 /** The map's imagery: the stored value, else Standard. */
 export function watchMapStyle(tile: WatchPageTile): string {
   return choiceOf(tile, T.map.style);
+}
+
+// ── the map's own markers ─────────────────────────────────────────────────
+//
+// `mapMarkers`: one marker a line, `Name | latitude | longitude | icon |
+// color | subtitle`, the last three optional. It may be a Home Assistant
+// template, which the iPhone sends as a template tile's text and reads the
+// render of. Lines, not JSON: Home Assistant renders a tile's template with
+// its result parsed, so a JSON list would reach the iPhone as Python's own
+// spelling of it. The app's `PhoneMapRules.pins(from:)` reads the lines by
+// the same rule; both pass `tile-app.json` `phoneTiles.map.markers.samples`.
+
+/** The most markers the iPhone draws of a map's own. */
+export const WATCH_MAP_MARKERS_MAX = T.map.markers.max;
+
+/** One marker of the map's own, as the iPhone reads its line. */
+export interface WatchMapPin {
+  name: string;
+  latitude: number;
+  longitude: number;
+  icon?: string;
+  color?: string;
+  subtitle?: string;
+}
+
+/** The lines read: the markers drawn, the 1-based numbers of the lines that
+ * are not markers (blank ones aside), and whether lines past the cap were
+ * left out. */
+export interface WatchMapPinsRead {
+  pins: WatchMapPin[];
+  skipped: number[];
+  over: boolean;
+}
+
+const PLAIN_DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
+const SYMBOL_NAME = /^[a-z0-9.]+$/;
+
+/** A plain decimal (`52`, `-4.90`, `.5`), never `1e3`, `0x10`, `inf`. */
+function plainDecimal(text: string): number | undefined {
+  return PLAIN_DECIMAL.test(text) ? Number(text) : undefined;
+}
+
+function clip(text: string, limit: number): string {
+  const points = [...text];
+  return points.length > limit ? points.slice(0, limit).join("") : text;
+}
+
+/** One line's marker, or undefined when it is blank or not one. */
+export function watchMapPin(line: string): WatchMapPin | undefined {
+  const fields = line.split("|").map((f) => f.trim());
+  const [name = "", lat = "", lon = ""] = fields;
+  if (fields.length < 3 || name === "") return undefined;
+  const latitude = plainDecimal(lat);
+  const longitude = plainDecimal(lon);
+  if (latitude === undefined || latitude < -90 || latitude > 90) return undefined;
+  if (longitude === undefined || longitude < -180 || longitude > 180) return undefined;
+  const field = (i: number) => {
+    const value = fields[i];
+    return value !== undefined && value !== "" ? value : undefined;
+  };
+  const pin: WatchMapPin = { name: clip(name, T.map.markers.nameMax), latitude, longitude };
+  const icon = field(3);
+  if (icon !== undefined && SYMBOL_NAME.test(icon)) pin.icon = icon;
+  const color = field(4);
+  if (color !== undefined) pin.color = color;
+  const subtitle = field(5);
+  if (subtitle !== undefined) pin.subtitle = clip(subtitle, T.map.markers.subtitleMax);
+  return pin;
+}
+
+/** Every line's marker, up to `WATCH_MAP_MARKERS_MAX`, as the iPhone reads
+ * the text (its lines broken as Swift's `isNewline` breaks them). */
+export function watchMapPins(text: string): WatchMapPinsRead {
+  const read: WatchMapPinsRead = { pins: [], skipped: [], over: false };
+  const lines = text.split(/\r\n|[\n\r\v\f\u0085\u2028\u2029]/);
+  lines.forEach((line, index) => {
+    if (line.trim() === "") return;
+    if (read.pins.length >= WATCH_MAP_MARKERS_MAX) {
+      read.over = true;
+      return;
+    }
+    const pin = watchMapPin(line);
+    if (pin === undefined) read.skipped.push(index + 1);
+    else read.pins.push(pin);
+  });
+  return read;
+}
+
+/** The markers as stored, "" for none. */
+export function watchMapMarkers(tile: WatchPageTile): string {
+  return textOf(tile, T.map.markers.key);
+}
+
+/** The markers template the page editor renders for its preview: the text
+ * trimmed, when it is a template the iPhone sends. */
+export function watchMapMarkersTemplate(tile: WatchPageTile): string | undefined {
+  const text = watchMapMarkers(tile).trim();
+  if (!watchWebURLIsTemplate(text) || [...text].length > T.map.markers.templateMaxChars) return undefined;
+  return text;
+}
+
+/** The key a map's markers template renders under in the page editor. */
+export function watchMapMarkersKey(tileId: string): string {
+  return `map:${tileId}`;
+}
+
+/** What the line under the markers says, and whether it is a warning;
+ * undefined for no markers, and for a template whose render has not come. */
+export function watchMapMarkersNote(text: string, render?: WatchWebURLRender): { text: string; warn: boolean } | undefined {
+  const typed = text.trim();
+  if (typed === "") return undefined;
+  const phone = generalCopy("iPhone", "phone");
+  let lines = typed;
+  if (watchWebURLIsTemplate(typed)) {
+    if ([...typed].length > T.map.markers.templateMaxChars) {
+      return { text: `Longer than ${T.map.markers.templateMaxChars} characters, so the ${phone} never sends it to Home Assistant and draws none of these markers.`, warn: true };
+    }
+    if (render === undefined || render.text !== typed) return undefined;
+    if (!render.result.ok) {
+      return render.result.refused === true ? undefined : { text: `Home Assistant could not fill this in: ${render.result.error}`, warn: true };
+    }
+    lines = render.result.value;
+  }
+  const read = watchMapPins(lines);
+  const n = read.pins.length;
+  if (n === 0) {
+    const first = lines.trim().split(/\r\n|[\n\r]/)[0] ?? "";
+    const said = lines !== typed && first !== "" ? ` Home Assistant gives "${clip(first, 80)}".` : "";
+    return { text: `No markers yet: each line needs Name | latitude | longitude.${said}`, warn: true };
+  }
+  const parts = [`Shows ${n} ${n === 1 ? "marker" : "markers"}.`];
+  if (read.skipped.length > 0) {
+    const which = read.skipped.length === 1 ? `Line ${read.skipped[0]} is` : `Lines ${read.skipped.slice(0, 5).join(", ")}${read.skipped.length > 5 ? ", ..." : ""} are`;
+    parts.push(`${which} left out: each needs a name, a latitude and a longitude.`);
+  }
+  if (read.over) parts.push(`Only the first ${WATCH_MAP_MARKERS_MAX} are drawn.`);
+  return { text: parts.join(" "), warn: read.skipped.length > 0 || read.over };
 }
 
 /** The chart's series as stored, strings only (the iPhone draws the first
@@ -338,7 +482,9 @@ export function watchPhoneTileSummary(tile: WatchPageTile): string {
   switch (watchPhoneTileKindOf(tile)) {
     case "map": {
       const n = watchMapEntityIds(tile).length;
-      return n === 0 ? "No places" : `${count(n, "place", "places")}, ${label(T.map.zoom, watchMapZoom(tile))}`;
+      const own = watchMapMarkers(tile).trim() !== "";
+      if (n === 0) return own ? `Own markers, ${label(T.map.zoom, watchMapZoom(tile))}` : "No places";
+      return `${count(n, "place", "places")}${own ? " and own markers" : ""}, ${label(T.map.zoom, watchMapZoom(tile))}`;
     }
     case "chart": {
       const n = Math.min(watchChartEntityIds(tile).length, T.chart.entities.max);
@@ -365,7 +511,7 @@ export function watchPhoneTileChanged(tile: WatchPageTile): boolean {
   const kind = watchPhoneTileKindOf(tile);
   if (kind === undefined) return false;
   const keys: Record<WatchPhoneTileKind, string[]> = {
-    map: [T.map.entities.key, T.map.zoom.key, T.map.style.key],
+    map: [T.map.entities.key, T.map.zoom.key, T.map.style.key, T.map.markers.key],
     chart: [T.chart.entities.key, T.chart.range.key, T.chart.style.key],
     // The add writes the target kind, so only one other than the absent
     // value counts.
@@ -445,6 +591,12 @@ export function setWatchMapZoom(document: WatchPagesDocument, pageId: string, ti
 
 export function setWatchMapStyle(document: WatchPagesDocument, pageId: string, tileId: string, style: string): WatchPagesDocument {
   return setChoice(document, pageId, tileId, "map", T.map.style, style);
+}
+
+/** The map's own markers, as typed: only white space removes the key. */
+export function setWatchMapMarkers(document: WatchPagesDocument, pageId: string, tileId: string, text: string): WatchPagesDocument {
+  if (typeof text !== "string") return document;
+  return setOn(document, pageId, tileId, "map", T.map.markers.key, () => (text.trim() === "" ? REMOVE : text));
 }
 
 /** Add a series to the chart, up to four. */

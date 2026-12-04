@@ -2483,6 +2483,116 @@
           { "value": "satellite", "label": "Satellite" }
         ],
         "write": "The absent value removes the key."
+      },
+      "markers": {
+        "key": "mapMarkers",
+        "templateMaxChars": 4096,
+        "max": 50,
+        "nameMax": 60,
+        "subtitleMax": 80,
+        "write": "Typed text as is; only white space removes the key.",
+        "samples": [
+          {
+            "input": "Albert Heijn | 52.3702 | 4.8952 | cart | green | 350 m",
+            "pins": [
+              {
+                "name": "Albert Heijn",
+                "latitude": 52.3702,
+                "longitude": 4.8952,
+                "icon": "cart",
+                "color": "green",
+                "subtitle": "350 m"
+              }
+            ]
+          },
+          {
+            "input": "Jumbo|52.1|4.3",
+            "pins": [
+              {
+                "name": "Jumbo",
+                "latitude": 52.1,
+                "longitude": 4.3
+              }
+            ]
+          },
+          {
+            "input": "  Museum  |  -33.9  |  151.2  |  |  | 2 km  ",
+            "pins": [
+              {
+                "name": "Museum",
+                "latitude": -33.9,
+                "longitude": 151.2,
+                "subtitle": "2 km"
+              }
+            ]
+          },
+          {
+            "input": "A | 1 | 2\r\n\r\nB | 3 | 4\n",
+            "pins": [
+              {
+                "name": "A",
+                "latitude": 1,
+                "longitude": 2
+              },
+              {
+                "name": "B",
+                "latitude": 3,
+                "longitude": 4
+              }
+            ]
+          },
+          {
+            "input": "Plus | +52.5 | -.5 | star.fill | #FF8800",
+            "pins": [
+              {
+                "name": "Plus",
+                "latitude": 52.5,
+                "longitude": -0.5,
+                "icon": "star.fill",
+                "color": "#FF8800"
+              }
+            ]
+          },
+          {
+            "input": "Caps | 52 | 4 | Cart.Fill | | sub | extra",
+            "pins": [
+              {
+                "name": "Caps",
+                "latitude": 52,
+                "longitude": 4,
+                "subtitle": "sub"
+              }
+            ]
+          },
+          {
+            "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx | 10 | 20",
+            "pins": [
+              {
+                "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "latitude": 10,
+                "longitude": 20
+              }
+            ]
+          },
+          {
+            "input": "North | 91 | 4\nEast | 52 | 181\nWords | x | 4\nPower | 1e3 | 4\nHex | 0x10 | 4\n | 52 | 4\nTwo | 52\nInf | inf | 4",
+            "pins": []
+          },
+          {
+            "input": "[{'name': 'AH', 'latitude': 52.1, 'longitude': 4.3}]",
+            "pins": []
+          },
+          {
+            "input": "Edge | -90 | 180",
+            "pins": [
+              {
+                "name": "Edge",
+                "latitude": -90,
+                "longitude": 180
+              }
+            ]
+          }
+        ]
       }
     },
     "chart": {

@@ -75,6 +75,13 @@ import {
   watchWebURLNow,
   watchWebURLTemplate,
   watchWebTemplateKey,
+  WATCH_MAP_MARKERS_MAX,
+  setWatchMapMarkers,
+  watchMapMarkers,
+  watchMapMarkersKey,
+  watchMapMarkersNote,
+  watchMapMarkersTemplate,
+  watchMapPins,
   WATCH_WEB_URL_TEMPLATE_MAX_CHARS,
 } from "../src/watch-pages/phone-tiles-model.js";
 import {
@@ -805,5 +812,59 @@ describe("a web card's address template", () => {
     const card = { id: "abc", entityId: "web.abc", webURL: template };
     const plain = { id: "def", entityId: "web.def", webURL: "https://example.com" };
     expect(watchTemplateRequests({ id: "p", items: [card, plain] })).toEqual({ "web:abc": template });
+  });
+});
+
+// A map's own markers (Discord, 2026-12-04): one a line, typed or from a
+// Home Assistant template the iPhone sends as a template tile's text. The
+// samples in tile-app.json are read here and by the app's
+// `PhoneMapRules.pins(from:)`, so both read a line the same way.
+describe("a map's own markers", () => {
+  const rule = WATCH_PHONE_TILES.map.markers as typeof WATCH_PHONE_TILES.map.markers & { samples: { input: string; pins: unknown[] }[] };
+
+  it("reads each sample as the app does", () => {
+    expect(rule.samples.length).toBeGreaterThan(5);
+    for (const sample of rule.samples) expect(watchMapPins(sample.input).pins, sample.input).toEqual(sample.pins);
+  });
+
+  it("names the lines it leaves out, and stops at the cap", () => {
+    const read = watchMapPins("A | 1 | 2\n\nbad line\nB | 3 | 4\nC | 99 | 4");
+    expect(read.pins.map((p) => p.name)).toEqual(["A", "B"]);
+    expect(read.skipped).toEqual([3, 5]);
+    const many = Array.from({ length: WATCH_MAP_MARKERS_MAX + 3 }, (_, i) => `P${i} | 1 | 2`).join("\n");
+    const capped = watchMapPins(many);
+    expect(capped.pins).toHaveLength(WATCH_MAP_MARKERS_MAX);
+    expect(capped.over).toBe(true);
+  });
+
+  it("keeps the text as typed, and only white space removes it", () => {
+    const doc = { schemaVersion: 1, pages: [{ id: "p", name: "P", items: [{ id: "m", entityId: "map.m" }, { id: "w", entityId: "web.w" }] }] };
+    const typed = "A | 1 | 2\n";
+    const firstTile = (d: unknown) => (d as { pages: { items: { id: string; entityId: string }[] }[] }).pages[0]?.items[0];
+    const set = setWatchMapMarkers(doc, "p", "m", typed);
+    const map = firstTile(set);
+    expect(map && watchMapMarkers(map)).toBe(typed);
+    const cleared = setWatchMapMarkers(set, "p", "m", "  \n ");
+    expect(firstTile(cleared)).not.toHaveProperty("mapMarkers");
+    // Only a map takes it.
+    expect(setWatchMapMarkers(doc, "p", "w", typed)).toBe(doc);
+  });
+
+  it("renders a template under its own key, and counts what the iPhone draws", () => {
+    const template = "{% for p in state_attr('sensor.shops', 'places') %}{{ p.name }} | {{ p.lat }} | {{ p.lon }}\n{% endfor %}";
+    const tile = { id: "m", entityId: "map.m", mapMarkers: template };
+    expect(watchMapMarkersTemplate(tile)).toBe(template);
+    expect(watchMapMarkersTemplate({ id: "m", entityId: "map.m", mapMarkers: "A | 1 | 2" })).toBeUndefined();
+    expect(watchMapMarkersKey("m")).toBe("map:m");
+    expect(watchTemplateRequests({ id: "p", items: [tile] })).toEqual({ "map:m": template });
+
+    const ok = (value: string) => ({ text: template, result: { ok: true as const, value } });
+    expect(watchMapMarkersNote(template)).toBeUndefined();
+    expect(watchMapMarkersNote(template, ok("AH | 52.1 | 4.3\nJumbo | 52.2 | 4.4"))).toEqual({ text: "Shows 2 markers.", warn: false });
+    expect(watchMapMarkersNote(template, ok("[{'name': 'AH'}]"))?.text).toContain("No markers yet");
+    expect(watchMapMarkersNote(template, ok("[{'name': 'AH'}]"))?.text).toContain(`Home Assistant gives "[{'name': 'AH'}]"`);
+    expect(watchMapMarkersNote(template, { text: template, result: { ok: false, error: "UndefinedError" } })?.text).toContain("UndefinedError");
+    expect(watchMapMarkersNote("A | 1 | 2\nnope")).toEqual({ text: "Shows 1 marker. Line 2 is left out: each needs a name, a latitude and a longitude.", warn: true });
+    expect(watchMapMarkersNote("")).toBeUndefined();
   });
 });

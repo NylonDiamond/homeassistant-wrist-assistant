@@ -55,6 +55,10 @@ import {
   watchChartRange,
   watchChartStyle,
   watchMapEntityIds,
+  watchMapMarkers,
+  watchMapMarkersKey,
+  watchMapMarkersNote,
+  setWatchMapMarkers,
   watchMapStyle,
   watchMapZoom,
   watchPhoneTileKindOf,
@@ -677,7 +681,28 @@ function renderMap(host: TileSettingsHost): TemplateResult {
       entityField({ hass: host.hass }, "Add to map", entityRef(host, ""), add, `pe:ph:mapAdd:${host.tileId}`, { domain: WATCH_MAP_ENTITY_DOMAINS, clearable: false }), "")}
     ${menuField("Zoom", choiceMenu(WATCH_MAP_ZOOMS, watchMapZoom(tile)), (v) => commit(host, "mapZoom", (d) => setWatchMapZoom(d, ...at(host), v)))}
     <div class="hint ts-under">Fit shows every marker. City and Street center on the first one.</div>
-    ${menuField("Style", choiceMenu(WATCH_MAP_STYLES, watchMapStyle(tile)), (v) => commit(host, "mapStyle", (d) => setWatchMapStyle(d, ...at(host), v)))}`;
+    ${menuField("Style", choiceMenu(WATCH_MAP_STYLES, watchMapStyle(tile)), (v) => commit(host, "mapStyle", (d) => setWatchMapStyle(d, ...at(host), v)))}
+    ${mapMarkersField(host)}`;
+}
+
+/** The map's own markers: one a line, typed or from a template. Saved as
+ * it is typed, one undo step per visit to the box. */
+function mapMarkersField(host: TileSettingsHost): TemplateResult {
+  const tile = host.tile;
+  const text = watchMapMarkers(tile);
+  // A template's render, from the page editor's own ask (`map:` keys).
+  const render = typeof tile.id === "string" ? host.templateRenders.get(watchMapMarkersKey(tile.id)) : undefined;
+  const note = watchMapMarkersNote(text, render);
+  return html`
+    <div class="ap-text ap-markers" @focusout=${() => host.endCoalesce()}>
+      <label class="field"><span>Markers</span>
+        <textarea rows="4" spellcheck="false" autocomplete="off" class="mono" aria-label="Markers"
+          placeholder="Albert Heijn | 52.3702 | 4.8952 | cart | green | 350 m"
+          .value=${text}
+          @input=${(e: Event) => commit(host, "mapMarkers", (d) => setWatchMapMarkers(d, ...at(host), (e.target as HTMLTextAreaElement).value), { typing: true })}></textarea></label>
+    </div>
+    ${note === undefined ? nothing : html`<div class="hint ${note.warn ? "warn " : ""}ts-under" role="status">${note.text}</div>`}
+    <div class="hint ts-under">${phoneWordsFor(host, "One marker a line: Name | latitude | longitude, then an optional SF Symbol, colour and subtitle. A template works too, such as a for loop over a sensor's list of places; the iPhone moves the markers when it changes. On the iPhone, tap a marker full screen to open it in Maps.")}</div>`;
 }
 
 function renderChart(host: TileSettingsHost): TemplateResult {

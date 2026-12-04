@@ -1799,6 +1799,10 @@
           "required": false,
           "default": "standard"
         },
+        "mapMarkers": {
+          "type": "string",
+          "required": false
+        },
         "chartEntityIds": {
           "type": "array",
           "of": "entity",
