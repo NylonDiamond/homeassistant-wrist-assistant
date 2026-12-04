@@ -13,6 +13,15 @@ A timer whose entity reaches its end state some other way (a person turns the
 light off by hand) is dropped then, and one that ends on an entity already in
 its end state does nothing.
 
+An ending whose call fails (a mesh hiccup, a cloud light offline) is tried
+again after 10 s, 1 min and 5 min, each time only while the entity is not in
+its end state and no new timer took its place. The ring goes at the first try.
+Once every try failed, the event says ``failed``. The tries are kept in memory
+only, so a restart drops the ones left.
+
+A start that replaces a running timer and whose call fails puts the old timer
+back, as it was on disk, so nothing changed.
+
 The running timers ride every delta reply with a body as ``timers``
 (``{entity_id: {"ends_at", "end": "off"|"on", "started_at"}}``, epoch
 seconds; ``started_at`` moves on a change, for the ring's length), and any
@@ -54,6 +63,9 @@ REASON_TIME_UP = "time_up"
 REASON_ENDED_NOW = "ended_now"
 REASON_CANCELLED = "cancelled"
 REASON_ALREADY_THERE = "already_there"
+REASON_FAILED = "failed"
+# The waits, in seconds, before each new try of an ending that failed.
+END_RETRY_DELAYS = (10, 60, 300)
 
 
 class TimedActionError(Exception):
@@ -129,6 +141,8 @@ class TimedActions:
         self._store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self._timers: dict[str, Timer] = {}
         self._cancels: dict[str, Callable[[], None]] = {}
+        # Endings that failed and wait for their next try, by entity.
+        self._retries: dict[str, Callable[[], None]] = {}
         self._listeners: list[Callable[[], None]] = []
         self.rev = 0
 
@@ -175,9 +189,10 @@ class TimedActions:
     @callback
     def async_shutdown(self) -> None:
         """Cancel the scheduled endings; the timers stay on disk."""
-        for cancel in self._cancels.values():
+        for cancel in [*self._cancels.values(), *self._retries.values()]:
             cancel()
         self._cancels.clear()
+        self._retries.clear()
 
     # ── reading ───────────────────────────────────────────────────────
 
@@ -212,10 +227,17 @@ class TimedActions:
         # ends off, off for one that ends on.
         now_state = "on" if end == "off" else "off"
         # The old timer goes first, so the state change below cannot drop the
-        # new one.
+        # new one. A failed call puts it back: the disk still holds it.
+        old = self._timers.get(entity_id)
         self._drop(entity_id)
         if state != now_state:
-            await self._hooks.call(entity_id, f"turn_{now_state}", user_id)
+            try:
+                await self._hooks.call(entity_id, f"turn_{now_state}", user_id)
+            except TimedActionError:
+                if old is not None and entity_id not in self._timers:
+                    self._timers[entity_id] = old
+                    self._schedule(entity_id)
+                raise
         now = self._hooks.now()
         timer = Timer(entity_id, float(round(now + minutes * 60)), end, user_id, now)
         self._timers[entity_id] = timer
@@ -287,11 +309,39 @@ class TimedActions:
         if self._hooks.state_of(entity_id) == timer.end:
             self._ended(timer, REASON_ALREADY_THERE)
             return
+        await self._async_end(timer, 0)
+
+    async def _async_end(self, timer: Timer, attempt: int) -> None:
+        """Do ``timer``'s end action, the ``attempt``-th try. A failed try
+        waits for the next, while there is one."""
+        entity_id = timer.entity_id
         try:
             await self._hooks.call(entity_id, f"turn_{timer.end}", timer.user_id)
         except TimedActionError as err:
+            if err.code == "failed" and attempt < len(END_RETRY_DELAYS):
+                _LOGGER.info("A timer could not turn %s %s (%s); trying again", entity_id, timer.end, err.message)
+                self._retry(timer, attempt + 1)
+                return
             _LOGGER.warning("A timer could not turn %s %s: %s", entity_id, timer.end, err.message)
+            self._ended(timer, REASON_FAILED)
+            return
         self._ended(timer, REASON_TIME_UP)
+
+    def _retry(self, timer: Timer, attempt: int) -> None:
+        entity_id = timer.entity_id
+
+        async def again() -> None:
+            self._retries.pop(entity_id, None)
+            # A new timer took its place, or the entity got there.
+            if entity_id in self._timers:
+                return
+            if self._hooks.state_of(entity_id) == timer.end:
+                self._ended(timer, REASON_TIME_UP)
+                return
+            await self._async_end(timer, attempt)
+
+        when = self._hooks.now() + END_RETRY_DELAYS[attempt - 1]
+        self._retries[entity_id] = self._hooks.schedule(when, again)
 
     # ── inside ────────────────────────────────────────────────────────
 
@@ -307,9 +357,10 @@ class TimedActions:
         self._cancels[entity_id] = self._hooks.schedule(timer.ends_at, fire)
 
     def _drop(self, entity_id: str) -> None:
-        cancel = self._cancels.pop(entity_id, None)
-        if cancel is not None:
-            cancel()
+        for cancels in (self._cancels, self._retries):
+            cancel = cancels.pop(entity_id, None)
+            if cancel is not None:
+                cancel()
         self._timers.pop(entity_id, None)
 
     def _ended(self, timer: Timer, reason: str) -> None:

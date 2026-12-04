@@ -275,6 +275,56 @@ def test_a_failed_ending_still_drops_the_timer(env):
     assert env.timers.snapshot() == {}
 
 
+def test_a_failed_ending_is_tried_again(env):
+    env.hooks.states["fan.ceiling"] = "on"
+    env.start("fan.ceiling", 30, "off")
+    env.hooks.fail_calls = True
+    env.hooks.run_due(NOW + 1800)
+    assert env.hooks.events == []
+    env.hooks.run_due(NOW + 1800 + 10)
+    env.hooks.fail_calls = False
+    env.hooks.run_due(NOW + 1800 + 10 + 60)
+    assert env.hooks.states["fan.ceiling"] == "off"
+    assert env.hooks.events[-1]["reason"] == "time_up"
+    assert env.hooks.scheduled == {}
+
+
+def test_an_ending_that_never_works_says_failed(env):
+    env.hooks.states["fan.ceiling"] = "on"
+    env.start("fan.ceiling", 30, "off")
+    env.hooks.fail_calls = True
+    t = NOW + 1800
+    env.hooks.run_due(t)
+    for wait in env.mod.END_RETRY_DELAYS:
+        t += wait
+        env.hooks.run_due(t)
+    assert env.hooks.states["fan.ceiling"] == "on"
+    assert [e["reason"] for e in env.hooks.events] == ["failed"]
+    assert env.hooks.scheduled == {}
+
+
+def test_a_retry_stops_when_the_thing_got_there(env):
+    env.hooks.states["fan.ceiling"] = "on"
+    env.start("fan.ceiling", 30, "off")
+    env.hooks.fail_calls = True
+    env.hooks.run_due(NOW + 1800)
+    env.hooks.states["fan.ceiling"] = "off"
+    env.hooks.run_due(NOW + 1800 + 10)
+    assert env.hooks.events[-1]["reason"] == "time_up"
+    assert env.hooks.scheduled == {}
+
+
+def test_a_new_timer_stops_the_retry(env):
+    env.hooks.states["fan.ceiling"] = "on"
+    env.start("fan.ceiling", 30, "off")
+    env.hooks.fail_calls = True
+    env.hooks.run_due(NOW + 1800)
+    env.hooks.fail_calls = False
+    env.start("fan.ceiling", 15, "off")
+    assert len(env.hooks.scheduled) == 1
+    assert env.hooks.events == []
+
+
 # ── refusals ─────────────────────────────────────────────────────────
 
 
@@ -311,6 +361,17 @@ def test_a_user_without_rights(env):
     assert env.timers.snapshot() == {}
     env.start("fan.ceiling", 30, "off")
     env.refused(lambda: env.change("fan.ceiling", user="guest", end="cancel"), "not_permitted")
+
+
+def test_a_failed_replace_keeps_the_old_timer(env):
+    env.hooks.states["fan.ceiling"] = "on"
+    ends = env.start("fan.ceiling", 30, "off")
+    env.hooks.fail_calls = True
+    # Ends on: the fan goes off now, and that call fails.
+    env.refused(lambda: env.start("fan.ceiling", 10, "on"), "failed")
+    assert env.timers.snapshot()["fan.ceiling"]["ends_at"] == ends
+    assert env.timers.snapshot()["fan.ceiling"]["end"] == "off"
+    assert len(env.hooks.scheduled) == 1
 
 
 def test_a_failed_turn_on_starts_no_timer(env):

@@ -172,7 +172,11 @@ def delta():
             "time": types.SimpleNamespace(time=lambda: 1_790_000_000),
             "gzip": types.SimpleNamespace(compress=lambda data, **_: data),
             "VOICES_HASH_RE": re.compile(r"[0-9a-f]{64}"),
-            "WAHMACError": type("WAHMACError", (Exception,), {}),
+            "WAHMACError": type(
+                "WAHMACError",
+                (Exception,),
+                {"reason": property(lambda self: self.args[0] if self.args else "")},
+            ),
             "USER_GONE_ERROR": "user_gone",
             "is_iphone_entry": is_iphone_entry,
             "sign_response": lambda *a, **k: "sig",
@@ -186,8 +190,18 @@ def delta():
             ),
         }
 
+        reads: list[Any] = []
+
         async def _read_capped_body(request: Any, _limit: int) -> bytes:
+            reads.append(request)
             return request.body
+
+        def precheck_wa_request(request: Any, secrets: Any) -> None:
+            if secrets.get(request.signer) is None:
+                raise namespace["WAHMACError"]("unknown_watch")
+
+        namespace["precheck_wa_request"] = precheck_wa_request
+        namespace["refusal_reply"] = lambda _err: ("Unauthorized", "text/plain")
 
         async def _async_bound_user_refusal(*_a: Any) -> None:
             return None
@@ -236,7 +250,12 @@ def delta():
         hass = types.SimpleNamespace(data={DOMAIN: domain_data})
         view = namespace["WADeltaView"](hass, object())
         yield types.SimpleNamespace(
-            view=view, tokens=tokens, coordinator=coordinator, prebound=prebound, secrets=secrets
+            view=view,
+            tokens=tokens,
+            coordinator=coordinator,
+            prebound=prebound,
+            secrets=secrets,
+            reads=reads,
         )
     finally:
         for key in list(sys.modules):
@@ -327,3 +346,12 @@ def test_a_phone_s_poll_hands_on_the_addresses_hash_it_holds(delta) -> None:
     phone, watch = delta.coordinator.polls
     assert (phone["watch_id"], phone["held"].addresses) == (PHONE, "a" * 16)
     assert (watch["watch_id"], watch["held"].addresses) == (WATCH, "b" * 16)
+
+
+def test_a_stranger_s_poll_is_refused_before_its_body_is_read(delta) -> None:
+    """The header checks run first, as for v2/action, so a client that knows
+    no paired watch never makes Home Assistant read a body of up to 3.5 MB."""
+    reply = _poll(delta, "stranger")
+    assert reply.status == 401
+    assert delta.reads == []
+    assert delta.coordinator.polls == []

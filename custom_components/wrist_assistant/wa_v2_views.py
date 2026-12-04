@@ -926,6 +926,16 @@ class WADeltaView(HomeAssistantView):
         if domain_data is None:
             return _not_loaded_reply(self._hass)
 
+        # Every check that needs no body comes first, as for v2/action, so a
+        # stranger who knows no paired watch never makes Home Assistant read
+        # a body of up to DELTA_MAX_BODY_BYTES.
+        try:
+            precheck_wa_request(request, domain_data.widget_secret_store)
+        except WAHMACError as err:
+            _LOGGER.debug("WA HMAC rejected (v2/delta): %s", err.reason)
+            _log_signed_request_rejected(self._hass, domain_data, request, err.reason)
+            text, content_type = refusal_reply(err)
+            return Response(status=401, text=text, content_type=content_type)
         body = await _read_capped_body(request, DELTA_MAX_BODY_BYTES)
         if body is None:
             return Response(status=413, text="Request body too large")
