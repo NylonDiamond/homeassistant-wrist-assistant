@@ -480,6 +480,7 @@ import {
   DESIGNER_FAMILY, DESIGNER_KEY, DESIGNER_MAX_BYTES, DESIGNER_MAX_LAYERS, DESIGNER_MAX_TEMPLATE_CHARS, DESIGNER_NEEDS_TEXT, DESIGNER_VERSION,
   designerAudit, designerBoxOf, designerBudgetOf, designerBudgetProblems, designerConfigForEdit, designerConfigOf, designerDesignOf, designerKb, designerSizeOf, designerTapProblems, designerTileBox,
 } from "./watch-pages/designer-tile.js";
+import { type DesignerStartChoice, designerStartChoices, designerStartFrom } from "./watch-pages/designer-start.js";
 import type { WatchPageTile } from "./watch-pages/model.js";
 import { adoptRouteWatch, iphoneRouteOwner, loadWatchPick, resolveWatchPick, saveWatchPick, watchRouteOwner } from "./watch-pick.js";
 import { ROW_OWN_SCREENS, WATCH_SCREEN_LOOK, type WatchScreenId, markRowMore, renderDeviceOwnRow, renderWatchRow, rowHasScreen, showRowLink, unsavedScreens, watchRowStyles } from "./watch-row.js";
@@ -2444,6 +2445,10 @@ export class WristAssistantPanel extends LitElement {
   /** The Import dialog: the pasted text, what it parsed into, the name the
    * copy will take, and one chosen entity per slot the design asks about. */
   @state() private importOpen = false;
+  /** "Start from a complication" on an empty Designer tile: the home's saved
+   * complications as cards, read fresh when the dialog opens. */
+  @state() private designerCopy?: { status: "loading" } | { status: "ready"; choices: DesignerStartChoice[] } | { status: "failed"; error: string };
+  private designerCopyRun = 0;
   /** The open Import came from a link in the address, so it goes to
    * Unassigned (`importDestination`). */
   @state() private importFromLink = false;
@@ -4169,6 +4174,18 @@ export class WristAssistantPanel extends LitElement {
     .xf-drop .btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
     dialog.xf kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0 5px; border: 1px solid var(--wa-line-strong); border-bottom-width: 2px; border-radius: 5px; }
     button.link.xf-type { align-self: center; font-size: 13px; font-weight: 550; }
+    /* "Start from a complication" on an empty Designer tile: each saved
+       complication drawn as the tile would take it. */
+    dialog.dz-copy { width: min(720px, calc(100vw - 32px)); }
+    .dzc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .dzc-card { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 8px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+      border: 1px solid var(--wa-line); border-radius: var(--wa-r-md); background: var(--wa-raised); }
+    .dzc-card:hover:not(:disabled) { border-color: color-mix(in srgb, var(--wa-ink) 34%, var(--wa-card)); }
+    .dzc-card:disabled { opacity: .55; cursor: default; }
+    .dzc-face { display: block; width: 100%; background: #000; border-radius: 8px; overflow: hidden; }
+    .dzc-face svg { display: block; width: 100%; height: 100%; }
+    .dzc-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dzc-card small { color: var(--wa-muted, var(--wa-soft)); font-size: 11px; }
     .xf-galtile { display: flex; align-items: center; gap: 12px; padding: 12px; color: inherit; text-decoration: none; border: 1px solid var(--wa-line); border-radius: var(--wa-r-md); background: var(--wa-raised); }
     .xf-galtile:hover { border-color: var(--wa-line-strong); }
     .xf-galtile:focus-visible { outline: none; box-shadow: var(--wa-ring); }
@@ -12478,6 +12495,8 @@ export class WristAssistantPanel extends LitElement {
       ${over.length > 0 ? html`<div class="banner err link-note"><span><b>Over the tile's budget.</b> ${over.join(" ")}</span></div>` : nothing}
       ${this.helpOpen ? this.renderHelpDialog() : nothing}
       ${this.savePartOpen ? this.renderSavePartDialog() : nothing}
+      ${this.importOpen ? this.renderImportDialog() : nothing}
+      ${this.designerCopy !== undefined ? this.renderDesignerCopyDialog(open) : nothing}
       ${this.renderAddSheet()}
       ${fit.columns === 1 ? this.renderMiniFace() : nothing}<div class="layout cols-${fit.columns}"
         style="--wa-left:${fit.left}px;--wa-right:${fit.right}px">
@@ -18021,6 +18040,9 @@ export class WristAssistantPanel extends LitElement {
   private importConfig(): CustomComplicationConfig | undefined {
     const parse = this.importParse;
     if (!parse?.ok) return undefined;
+    // A Designer tile takes the design whole and picks its shape itself
+    // (`designerStartFrom`).
+    if (this.designer !== undefined) return parse.config;
     const keep = importableFamilies(parse.config, this.importTarget().families).slice(0, 1);
     if (keep.length === supportedFamilies(parse.config).length) return parse.config;
     // Nothing here draws any of its shapes and there is no Unassigned to send
@@ -18039,6 +18061,8 @@ export class WristAssistantPanel extends LitElement {
    */
   private importTarget(): { ownerId: string | undefined; families: FamilyKind[]; dest: ImportDestination; problem?: string } {
     const parse = this.importParse;
+    // Into the open Designer tile: no device, no seat and no name to clash.
+    if (this.designer !== undefined) return { ownerId: this.ownerId, families: [...DRAWABLE_FAMILIES], dest: { unassigned: false } };
     const owner = this.selectedOwner;
     const dest = importDestination({
       owner,
@@ -18186,9 +18210,11 @@ export class WristAssistantPanel extends LitElement {
     const focus = rows.find((row) => row.entityId === this.importFocus);
     const family = this.dialogFamily(cfg);
     const name = this.importName.trim();
-    const takenNames = this.importTakenNames();
+    const tile = this.designer !== undefined;
+    const takenNames = tile ? new Set<string>() : this.importTakenNames();
     const taken = name !== "" && takenNames.has(name.toLowerCase());
-    const problem = target.problem ?? importProblem({ parsed: true, name: this.importName, taken: takenNames, unchosen: 0 });
+    // Into a Designer tile nothing is named or seated: the tile keeps its own.
+    const problem = tile ? undefined : target.problem ?? importProblem({ parsed: true, name: this.importName, taken: takenNames, unchosen: 0 });
     const where = target.dest.unassigned && target.problem === undefined ? UNASSIGNED_LIST : undefined;
     const clear = () => { this.importFocus = undefined; };
     return html`<div class="xfer-body">
@@ -18196,17 +18222,18 @@ export class WristAssistantPanel extends LitElement {
         ${this.dialogPreview(layouts, family, focus ? uses.get(focus.entityId) ?? [] : [],
           focus ? html`Uses <b>${focus.label}</b>` : family ? familyTitle(family) : "", "")}
         <div class="xf-stack">
-          <label class="xf-f"><span class="xf-label">Name</span>
+          ${tile ? html`<div class="xf-label">${name || "Shared design"}</div>` : html`<label class="xf-f"><span class="xf-label">Name</span>
             <input type="text" maxlength="60" aria-invalid=${taken ? "true" : "false"} .value=${this.importName}
-              @input=${(e: Event) => { this.importName = (e.target as HTMLInputElement).value; }} /></label>
+              @input=${(e: Event) => { this.importName = (e.target as HTMLInputElement).value; }} /></label>`}
           ${taken ? html`<div class="hint err">A complication ${where ? `in ${where}` : `on ${this.placePhrase}`} already has that name.</div>` : nothing}
-          ${have.length < 2 ? nothing : html`<div class="hint">This was shared with ${have.length} shapes. A complication is one shape, so ${familyTitle(have[0]!)} is what comes in. Share the others from the panel they were made on.</div>`}
+          ${tile ? html`<div class="hint">Its layers stretch to the tile. Text and icons keep their size.</div>`
+            : have.length < 2 ? nothing : html`<div class="hint">This was shared with ${have.length} shapes. A complication is one shape, so ${familyTitle(have[0]!)} is what comes in. Share the others from the panel they were made on.</div>`}
           <div class="xf-sub">${have.length === 0 && cfg.control !== undefined
             ? "A Control Center control, and no shape"
             : html`${have.length < 2 ? `${familyWords(have)} · ` : ""}${layerCountWords(cfg)}`}</div>
         </div>
       </div>
-      ${target.problem !== undefined
+      ${tile ? nothing : target.problem !== undefined
         ? html`<div class="xf-lead warn" role="alert">${uiIcon("info")}<span>${target.problem}</span></div>`
         : target.dest.unassigned
         ? html`<div class="xf-lead">${uiIcon("info")}<span>This goes to ${UNASSIGNED_LIST}: ${target.dest.reason}. Add it to a device from its card.</span></div>`
@@ -18222,7 +18249,7 @@ export class WristAssistantPanel extends LitElement {
           </div>
           ${picked < required.length ? html`<div class="xf-lead">${uiIcon("info")}<span>You can import now and pick the rest later. The editor shows what is still open.</span></div>` : nothing}
         </div>`}
-      ${cfg.notes !== undefined
+      ${cfg.notes !== undefined && !tile
         ? html`<div class="xf-lead">${uiIcon("note")}<span>The author left notes. They open on top of the layers after import.</span></div>`
         : nothing}
       ${hasInstanceFilters(cfg)
@@ -18234,7 +18261,8 @@ export class WristAssistantPanel extends LitElement {
       <button class="ghost" @click=${() => this.startImportOver()}>Start over</button>
       <span class="spacer"></span>
       <button class="primary" ?disabled=${problem !== undefined}
-        title=${problem ?? `Save it to ${where ?? this.placePhrase} and open it in the editor`} @click=${() => void this.doImport()}>Import and save</button>
+        title=${problem ?? (tile ? "Put it in this tile. Undo takes it out again." : `Save it to ${where ?? this.placePhrase} and open it in the editor`)}
+        @click=${() => void this.doImport()}>${tile ? "Use in this tile" : "Import and save"}</button>
     </div>`;
   }
 
@@ -18543,7 +18571,7 @@ export class WristAssistantPanel extends LitElement {
       if (!cfg) return;
       const rows = unresolvedEntities(cfg, this.hass.states);
       if (rows.some((row) => entitySearchOpen(importEntityKey(row.entityId)))) return;
-      const problem = this.importTarget().problem ?? importProblem({
+      const problem = this.designer !== undefined ? undefined : this.importTarget().problem ?? importProblem({
         parsed: true,
         name: this.importName,
         taken: this.importTakenNames(),
@@ -18574,6 +18602,17 @@ export class WristAssistantPanel extends LitElement {
    * document is still there to save again.
    */
   private async doImport() {
+    // Into the open Designer tile: its draft takes the design, unsaved, as
+    // any other edit (`startDesignerFrom`).
+    if (this.designer !== undefined) {
+      const base = this.importConfig();
+      if (!base) return;
+      const cfg = remapEntities(base, this.importMap);
+      const name = this.importName.trim() || cfg.name.trim();
+      this.closeImportDialog();
+      this.startDesignerFrom(cfg, name);
+      return;
+    }
     await this.draftSave;
     const target = this.importTarget();
     if (target.problem !== undefined || target.ownerId === undefined) return;
@@ -18610,7 +18649,7 @@ export class WristAssistantPanel extends LitElement {
   private openImportDialog(fromLink = false) {
     // A full device can still take a link, which goes to Unassigned; the
     // dialog says so, or says Unassigned is full too.
-    if (!fromLink && this.freeSlot() < 0) return;
+    if (!fromLink && this.designer === undefined && this.freeSlot() < 0) return;
     this.importOpen = true;
     this.importFromLink = fromLink;
     this.resetImportState();
@@ -22800,6 +22839,127 @@ export class WristAssistantPanel extends LitElement {
     </div>`;
   }
 
+  // ── a Designer tile started from a design ────────────────────────────
+
+  /** Each card's design as the tile would take it, made once per card. */
+  private designerCopyFaces = new WeakMap<DesignerStartChoice, CustomComplicationConfig | null>();
+
+  /** Open "Start from a complication": the dialog at once, the home's saved
+   * complications read fresh into it, every device at the same time. A
+   * device that does not answer is left out. */
+  private async openDesignerCopy() {
+    if (this.designer === undefined || !this.canEdit) return;
+    const run = ++this.designerCopyRun;
+    this.designerCopy = { status: "loading" };
+    void this.updateComplete.then(() => {
+      const dialog = this.renderRoot.querySelector<HTMLDialogElement>("dialog.dz-copy");
+      if (dialog && !dialog.open) dialog.showModal();
+    });
+    try {
+      const { owners } = await fetchOwners(this.hass);
+      const lists = await Promise.all(owners.map(async (owner) => {
+        try {
+          const reply = await fetchList(this.hass, owner.owner_watch_id);
+          return { ownerName: isLibraryOwner(owner) ? UNASSIGNED_LABEL : ownerShortLabel(owner), records: reply.records };
+        } catch {
+          return { ownerName: "", records: [] };
+        }
+      }));
+      if (run !== this.designerCopyRun || this.designerCopy === undefined) return;
+      this.designerCopy = { status: "ready", choices: designerStartChoices(lists) };
+    } catch (err) {
+      if (run !== this.designerCopyRun || this.designerCopy === undefined) return;
+      this.designerCopy = { status: "failed", error: errText(err) };
+    }
+  }
+
+  private closeDesignerCopy() {
+    const dialog = this.renderRoot.querySelector<HTMLDialogElement>("dialog.dz-copy");
+    if (dialog?.open) dialog.close();
+    else this.designerCopyClosed();
+  }
+
+  private designerCopyClosed() {
+    this.designerCopyRun += 1;
+    this.designerCopy = undefined;
+  }
+
+  private renderDesignerCopyDialog(open: DesignerOpen) {
+    const copy = this.designerCopy;
+    if (copy === undefined) return nothing;
+    const body = copy.status === "loading"
+      ? html`<div class="hint" role="status">Reading your complications…</div>`
+      : copy.status === "failed"
+      ? html`<div class="hint err" role="alert">Your complications could not be read: ${copy.error}</div>`
+      : copy.choices.length === 0
+      ? html`<div class="hint">You have no complications with a shape to start from yet.</div>`
+      : html`<div class="dzc-grid">${copy.choices.map((choice) => this.renderDesignerCopyCard(choice, open.box))}</div>`;
+    return html`<dialog class="dz-copy xf" @close=${() => this.designerCopyClosed()}>
+      ${this.dialogHead("Start from a complication", "Its layers stretch to the tile. Text and icons keep their size.", () => this.closeDesignerCopy())}
+      <div class="xfer-body">${body}</div>
+      <div class="xfer-foot"><span class="spacer"></span><button class="small" @click=${() => this.closeDesignerCopy()}>Cancel</button></div>
+    </dialog>`;
+  }
+
+  /** One saved complication as the tile would draw it, its name and where it
+   * is kept. A click puts it in the tile. */
+  private renderDesignerCopyCard(choice: DesignerStartChoice, box: { width: number; height: number }) {
+    let cfg = this.designerCopyFaces.get(choice);
+    if (cfg === undefined) {
+      try {
+        cfg = designerStartFrom({ id: choice.id, name: choice.name }, choice.config).config;
+      } catch {
+        cfg = null;
+      }
+      this.designerCopyFaces.set(choice, cfg);
+    }
+    let face: TemplateResult | typeof nothing = nothing;
+    if (cfg !== null) {
+      try {
+        const context = { ...this.configContext(choice.config, this.historyEntities(choice.config)), designBox: box };
+        const layout = new Resolver(context, cfg).resolveLayout(cfg, DESIGNER_FAMILY);
+        face = renderLayout(layout, { icons: this.icons, imageSizes: this.imageSizes, slot: box, designBox: box });
+      } catch {
+        face = nothing;
+      }
+    }
+    return html`<button type="button" class="dzc-card" ?disabled=${cfg === null}
+      title=${cfg === null ? "This design could not be read" : `Start this tile from “${choice.name}”`}
+      @click=${() => { this.closeDesignerCopy(); this.startDesignerFrom(choice.config, choice.name); }}>
+      <span class="dzc-face" style=${`aspect-ratio:${box.width} / ${box.height}`}>${face}</span>
+      <span class="dzc-name">${choice.name}</span>
+      <small>${choice.ownerName}</small>
+    </button>`;
+  }
+
+  /** Put `source` in the open Designer tile, as one edit that Undo takes
+   * back. The tile keeps its id and name; it is saved with Save, as any
+   * other edit. A tap a tile cannot run is named in the note. */
+  private startDesignerFrom(source: CustomComplicationConfig, sourceName: string) {
+    const d = this.draft;
+    const open = this.designer;
+    if (!d || !this.canEdit || open === undefined) return;
+    let start: ReturnType<typeof designerStartFrom>;
+    try {
+      start = designerStartFrom(d.config, source);
+    } catch (err) {
+      this.designer = { ...open, note: { tone: "err", text: `That design could not be used: ${errText(err)}` } };
+      return;
+    }
+    this.mutate((cfg) => {
+      for (const key of Object.keys(cfg)) delete (cfg as unknown as Record<string, unknown>)[key];
+      Object.assign(cfg, structuredClone(start.config));
+    });
+    this.inspect = { kind: "general" };
+    const named = sourceName === "" ? "the shared design" : `“${sourceName}”`;
+    this.designer = {
+      ...(this.designer ?? open),
+      note: start.problems.length > 0
+        ? { tone: "warn", text: `Started from ${named}. ${start.problems.join(" ")}` }
+        : { tone: "ok", text: `Started from ${named}. Press Save to keep it, or Undo to take it out.` },
+    };
+  }
+
   /** The words on an empty face: what the black box is, and that it is
    * empty. Drawn over the face, not into it, and never saved. */
   private renderFirstRunNote(family: FamilyKind) {
@@ -22840,7 +23000,8 @@ export class WristAssistantPanel extends LitElement {
         </button>`)}
       </div>
       <div class="fr-foot">${this.designer !== undefined
-        ? html`Or press <b>+ Add</b> in Layers for everything.`
+        ? html`Or press <b>+ Add</b> in Layers for everything, <button class="link" @click=${() => void this.openDesignerCopy()}>start from one of your complications</button>,
+          or <button class="link" @click=${() => this.openImportDialog()}>import a shared one</button>.`
         : html`Or press <b>+ Add</b> in Layers for everything, or <button class="link" @click=${() => this.openImportDialog()}>import a shared one</button>.`}</div>
     </div>`;
   }
