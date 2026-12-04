@@ -158,6 +158,9 @@ def delta():
             "WANonceCache": object,
             "WristAssistantData": object,
             "DOMAIN": DOMAIN,
+            # The body cap is worked out from the designer tile template cap.
+            "DELTA_MAX_DESIGN_TEMPLATE_CHARS": 16384,
+            "DESIGN_TEMPLATE_PREFIX": "design_",
             "caller_for": lambda user_id, device_id: f"{user_id}/{device_id}",
             "_LOGGER": logging.getLogger("test_delta_view_phone"),
             "orjson": types.SimpleNamespace(

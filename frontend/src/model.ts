@@ -3352,6 +3352,30 @@ export const TAP_ACTION_LABELS: [TapAction["type"], string][] = [
   ["none", "Nothing"],
 ];
 
+/** The names a Designer tile's tap pickers, badges and review labels use
+ * where a complication's would be wrong. In a tile both refreshes ask Home
+ * Assistant again for the tile's own template, and the second also fetches
+ * its charts and lists again (app repo docs/designer_tile_plan_2026-12.md,
+ * "Taps"); every other name is the complication's. */
+export const DESIGNER_TAP_ACTION_LABELS: Partial<Record<TapAction["type"], string>> = {
+  refresh: "Refresh this tile",
+  refreshAll: "Refresh this tile and its charts and lists",
+};
+
+/** The lines a Designer tile's tap menu says under each action, where a
+ * complication's line would be wrong. */
+const DESIGNER_TAP_ACTION_INFO: Partial<Record<TapAction["type"], string>> = {
+  refresh: "Asks Home Assistant again for this tile's values and redraws it.",
+  refreshAll: "Asks Home Assistant again for this tile's values, and fetches its charts and lists again.",
+  nextPage: "Shows the next page of this tile. Needs two or more pages.",
+  previousPage: "Shows the page before this one. Needs two or more pages.",
+  showPage: "Shows the page you pick, such as page 1. Needs two or more pages.",
+  addTodo: "Opens the screen to add an item to a to-do list.",
+  openPage: "Opens one page of your HouseLit pages. You pick the page.",
+  openEntity: "Opens the controls of the entity you pick.",
+  openRoomPage: "Opens the page for the room it finds you in.",
+};
+
 /** The headings the tap menu files its rows under, in menu order. A type the
  * surface offers that no group names (a stored legacy value) goes last, under
  * no heading. */
@@ -3382,7 +3406,11 @@ const ANDROID_WIDGET_APP_ONLY_TAP_TYPES: readonly TapAction["type"][] = ["openRo
  * `true` (or "ios") is an iPhone on 3.2.0 or later, or one that has not said,
  * which opens every target itself; "ios-old" an iPhone that reported an older
  * version; "android" an Android phone, which says "phone". */
-export function tapActionInfo(type: TapAction["type"], onPhone: TapMenuPhone = false): string {
+export function tapActionInfo(type: TapAction["type"], onPhone: TapMenuPhone = false, tile = false): string {
+  // A Designer tile runs its taps in the app, on either device, so no
+  // phone's widget caveat applies.
+  const tileLine = tile ? DESIGNER_TAP_ACTION_INFO[type] : undefined;
+  if (tileLine !== undefined) return tileLine;
   const info: Record<TapAction["type"], string> = {
     refresh: "Fetches new data and redraws this complication.",
     refreshAll: "Fetches new data for this complication and the others you pick. The other tiles redraw only when watchOS allows it.",
@@ -3405,6 +3433,7 @@ export function tapActionInfo(type: TapAction["type"], onPhone: TapMenuPhone = f
     none: "Does nothing. On the whole complication the watch still opens the app.",
   };
   const line = info[type];
+  if (tile) return line;
   if (onPhone === "android") return ANDROID_WIDGET_APP_ONLY_TAP_TYPES.includes(type) ? `${line} On a phone this only opens the app.` : line;
   return onPhone === "ios-old" && IPHONE_LINK_TAP_TYPES.includes(type) ? `${line} On iPhone, HouseLit before 3.2 only opens the app.` : line;
 }
@@ -3420,14 +3449,17 @@ export const MIN_IPHONE_VERSION_FOR_WIDGET_LINKS = "3.2.0";
  * entity". For the places that have room for a word and not a sentence, such as
  * the `tap` badge on a layer row, which a long entity id would stretch out of
  * shape. `describeTapAction` is the same name plus what it acts on. */
-export function tapActionLabel(action: TapAction): string {
-  return TAP_ACTION_LABELS.find(([t]) => t === action.type)?.[1] ?? action.type;
+export function tapActionLabel(action: TapAction, tile = false): string {
+  const own = tile ? DESIGNER_TAP_ACTION_LABELS[action.type] : undefined;
+  return own ?? TAP_ACTION_LABELS.find(([t]) => t === action.type)?.[1] ?? action.type;
 }
 
 /** One-line description of a tap action, for hints and for the review-mode
- * labels in the preview. */
-export function describeTapAction(action: TapAction): string {
-  const label = tapActionLabel(action);
+ * labels in the preview. `tile`: in a Designer tile, whose refreshes pick
+ * nothing, so their names say it all. */
+export function describeTapAction(action: TapAction, tile = false): string {
+  const label = tapActionLabel(action, tile);
+  if (tile && (action.type === "refresh" || action.type === "refreshAll")) return label;
   if (action.type === "callService") {
     // The service is the subject; the target entity is not, because most of these
     // calls carry their meaning in the service name alone.
@@ -3571,16 +3603,16 @@ export function refreshLayersWith(action: RefreshAction, id: string, on: boolean
  * whether the document being edited uses pages (`usesPages`); the sentence for
  * one that does not names the card the setting lives on rather than a
  * direction, since the same note is drawn in the layer inspector too. */
-export function tapActionNote(action: TapAction, pages = false): string | undefined {
+export function tapActionNote(action: TapAction, pages = false, tile = false): string | undefined {
   if (movesPage(action.type)) {
     if (!pages) {
-      return "This complication has one page, so this does nothing yet."
+      return `This ${tile ? "tile" : "complication"} has one page, so this does nothing yet.`
         + " Add a page in the Pages card, on the left.";
     }
     if (action.type === "nextPage") return "Each tap shows the next page. The page stays where it was left.";
     if (action.type === "previousPage") return "Each tap shows the page before. The page stays where it was left.";
     if (action.type === "showPage") {
-      return `Each tap shows page ${action.page}. A complication with fewer pages shows its last page.`;
+      return `Each tap shows page ${action.page}. A ${tile ? "tile" : "complication"} with fewer pages shows its last page.`;
     }
     return "Plays every page once from one tap, then returns to page 1.";
   }
@@ -3594,6 +3626,12 @@ export function tapActionNote(action: TapAction, pages = false): string | undefi
   if (action.type === "timerCancel") {
     return "This works the same as Start or pause a timer: one tap starts or pauses,"
       + " three quick taps cancel. Pick Start or pause a timer to say so.";
+  }
+  if (tile && action.type === "refresh") {
+    return "Asks Home Assistant again for every value of this tile, on every page, not just the layer the tap sits on.";
+  }
+  if (tile && action.type === "refreshAll") {
+    return "Asks Home Assistant again for every value of this tile, and fetches its charts and lists again.";
   }
   if (action.type === "openEntity") {
     return "The watch opens the page that has this entity's tile, then opens its controls."
@@ -9019,7 +9057,8 @@ export function setTapOutsetFromFrame(
 }
 
 /**
- * The size of an attached tap's area in one shape, in design-box points. Read
+ * The size of an attached tap's area in one shape, in design-box points (the
+ * shape's, or `designBox` when the host authors in a box of its own). Read
  * by the editor to say how big the target actually is, which is the number the
  * author cares about and the one no fraction shows them.
  */
@@ -9027,13 +9066,15 @@ export function tapPointSize(
   cfg: CustomComplicationConfig,
   tapId: string,
   family: DrawableFamily,
+  designBox?: { width: number; height: number },
 ): { width: number; height: number } | undefined {
   const tap = cfg.elements.find((el) => el.payload.id === tapId);
   if (!tap) return undefined;
   const layout = cfg.perFamily[family];
   if (!layout) return undefined;
   const frame = layout.placements[tapId]?.frame ?? tap.payload.frame;
-  const box = DESIGN_BOX[family];
+  // A host with a box of its own (a Designer tile's) measures in that box.
+  const box = designBox ?? DESIGN_BOX[family];
   return { width: frame.width * box.width, height: frame.height * box.height };
 }
 

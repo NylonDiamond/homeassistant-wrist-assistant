@@ -1169,6 +1169,7 @@ def _view_helpers() -> dict[str, Any]:
     names = {
         "_read_capped_body",
         "_delta_over_caps",
+        "_template_char_cap",
         "_lean_request",
         "DELTA_MAX_BODY_BYTES",
         "DELTA_MAX_ENTITIES",
@@ -1190,7 +1191,9 @@ def _view_helpers() -> dict[str, Any]:
         )
     ]
     assert len(wanted) == len(names)
-    namespace: dict[str, Any] = {"Any": Any, "Request": object}
+    # The two names the caps import from const.py, read out of the real one.
+    const = _const_values("DELTA_MAX_DESIGN_TEMPLATE_CHARS", "DESIGN_TEMPLATE_PREFIX")
+    namespace: dict[str, Any] = {"Any": Any, "Request": object, **const}
     exec(  # noqa: S102
         compile(
             ast.Module(body=wanted, type_ignores=[]),
@@ -1202,6 +1205,20 @@ def _view_helpers() -> dict[str, Any]:
         namespace,
     )
     return namespace
+
+
+def _const_values(*names: str) -> dict[str, Any]:
+    """Each of ``names`` as const.py gives it, read without importing it."""
+    tree = ast.parse(_VIEWS.with_name("const.py").read_text())
+    found = {
+        node.targets[0].id: ast.literal_eval(node.value)
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and isinstance(node.targets[0], ast.Name)
+        and node.targets[0].id in names
+    }
+    assert set(found) == set(names)
+    return found
 
 
 class _Content:
@@ -1218,7 +1235,7 @@ class _Content:
 def test_a_body_over_the_cap_is_refused_before_it_is_read() -> None:
     views = _view_helpers()
     limit = views["DELTA_MAX_BODY_BYTES"]
-    assert limit == 256 * 1024
+    assert limit == 256 * 1024 + 2 * 100 * 16384
     read = views["_read_capped_body"]
 
     big = types.SimpleNamespace(content_length=limit + 1, content=_Content(b"x" * (limit + 1)))

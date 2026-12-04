@@ -14,6 +14,7 @@
 // Plan: app repo docs/pages_in_home_assistant_step3.md, "3f batch 2 build
 // contract".
 
+import { designerSummary, renderDesignerTask } from "./designer-settings.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { checkField, entityField, rememberTemplateCaret, segField, sliderField, templateCaretOf, templateHelpers, textField } from "../editors.js";
 import type { EntityRef } from "../model.js";
@@ -147,7 +148,7 @@ import {
 const A = WATCH_APP;
 
 /** The kinds this module draws a task for. */
-const APP_KINDS: ReadonlySet<string> = new Set(["template", "music_hub", "assist", "speak_message", "point_control", "webhook_inbox"]);
+const APP_KINDS: ReadonlySet<string> = new Set(["template", "designer", "music_hub", "assist", "speak_message", "point_control", "webhook_inbox"]);
 
 /** The line shown while neither the watch's voice settings nor the iPhone's
  * catalog says what the voice defaults are (`watch-voice/defaults.ts`). */
@@ -220,6 +221,8 @@ export function appSummary(host: TileSettingsHost, kind: string): string {
       const n = watchMusicHubSpeakerIds(tile).length;
       return `${n} speaker${n === 1 ? "" : "s"}`;
     }
+    case "designer":
+      return designerSummary(host);
     case "assist":
       return onDevice(host, A.assist.modes.find((m) => m.value === watchAssistSettings(tile).mode)?.label ?? "");
     case "speak_message":
@@ -236,6 +239,8 @@ export function renderAppTask(host: TileSettingsHost, kind: string): TemplateRes
   switch (kind) {
     case "template":
       return renderTemplate(host);
+    case "designer":
+      return renderDesignerTask(host);
     case "music_hub":
       return renderMusicHub(host);
     case "assist":

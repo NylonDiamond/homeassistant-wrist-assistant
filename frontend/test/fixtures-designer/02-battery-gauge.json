@@ -1,0 +1,294 @@
+{
+  "name": "Battery gauge",
+  "description": "A 6 by 4 tile: an arc gauge and a percentage from a battery sensor's state, the voltage from an attribute (the one computed value), and a battery icon whose colour rule turns it red under 20 and green otherwise.",
+  "handMade": "The design, the states and templateAnswer are hand-written; the compiled template, entities, expected texts and tap frames come from the panel's own compiler and resolver (designerDesignOf, designerLayout, designerTexts, designerTaps). Hand-made: the one computed value is state_attr('sensor.phone_battery', 'voltage'), a number, set with {% set %} and written by to_json as 3.9. parse_result is off, so this is the exact text.",
+  "box": {
+    "width": 100.5,
+    "height": 66
+  },
+  "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 6,
+    "colorOpacity": 1,
+    "customLabel": "Battery gauge",
+    "design": {
+      "dataSources": [
+        {
+          "kind": "entity",
+          "entityId": "sensor.phone_battery",
+          "displayName": "Phone battery",
+          "domain": "sensor"
+        },
+        {
+          "kind": "template",
+          "value": "{% set v_e_8356b7532b5c6b85 = state_attr('sensor.phone_battery', 'voltage') %}\n{{ { \"e_8356b7532b5c6b85\": v_e_8356b7532b5c6b85 } | to_json }}"
+        }
+      ],
+      "elements": [
+        {
+          "kind": "gauge",
+          "payload": {
+            "id": "D2000000-0000-4000-8000-000000000002",
+            "colorSlot": {
+              "baseColorHex": "#30D158"
+            },
+            "rules": [],
+            "frame": {
+              "x": 0.05,
+              "y": 0.08,
+              "width": 0.5,
+              "height": 0.84,
+              "rotationDegrees": 0
+            },
+            "isHidden": false,
+            "value": {
+              "kind": {
+                "kind": "entityState",
+                "entityId": "sensor.phone_battery",
+                "displayName": "Phone battery",
+                "domain": "sensor"
+              }
+            },
+            "minValue": 0,
+            "maxValue": 100,
+            "style": "arc",
+            "lineWidth": 4,
+            "trackColorHex": "#FFFFFF40",
+            "bandAboveColorHex": "#FF3B30",
+            "thresholdColorHex": "#FFD60A"
+          }
+        },
+        {
+          "kind": "text",
+          "payload": {
+            "id": "D2000000-0000-4000-8000-000000000003",
+            "colorSlot": {
+              "baseColorHex": "#FFFFFF"
+            },
+            "rules": [],
+            "frame": {
+              "x": 0.58,
+              "y": 0.12,
+              "width": 0.38,
+              "height": 0.3,
+              "rotationDegrees": 0
+            },
+            "isHidden": false,
+            "value": {
+              "kind": {
+                "kind": "entityState",
+                "entityId": "sensor.phone_battery",
+                "displayName": "Phone battery",
+                "domain": "sensor"
+              }
+            },
+            "fontSize": 16,
+            "fontWeight": "semibold"
+          }
+        },
+        {
+          "kind": "text",
+          "payload": {
+            "id": "D2000000-0000-4000-8000-000000000004",
+            "colorSlot": {
+              "baseColorHex": "#FFFFFF"
+            },
+            "rules": [],
+            "frame": {
+              "x": 0.58,
+              "y": 0.46,
+              "width": 0.38,
+              "height": 0.2,
+              "rotationDegrees": 0
+            },
+            "isHidden": false,
+            "value": {
+              "kind": {
+                "kind": "entityAttribute",
+                "entityId": "sensor.phone_battery",
+                "displayName": "Phone battery",
+                "domain": "sensor",
+                "attribute": "voltage"
+              }
+            },
+            "fontSize": 12,
+            "fontWeight": "regular"
+          }
+        },
+        {
+          "kind": "icon",
+          "payload": {
+            "id": "D2000000-0000-4000-8000-000000000005",
+            "colorSlot": {
+              "baseColorHex": "#FFFFFF"
+            },
+            "rules": [
+              {
+                "id": "D2000000-0000-4000-8000-000000000006",
+                "cases": [
+                  {
+                    "id": "D2000000-0000-4000-8000-000000000007",
+                    "when": {
+                      "join": "all",
+                      "tests": [
+                        {
+                          "id": "D2000000-0000-4000-8000-000000000008",
+                          "value": {
+                            "kind": {
+                              "kind": "entityState",
+                              "entityId": "sensor.phone_battery",
+                              "displayName": "Phone battery",
+                              "domain": "sensor"
+                            }
+                          },
+                          "comparison": {
+                            "kind": "lessThan",
+                            "value": {
+                              "kind": {
+                                "kind": "literal",
+                                "value": "20"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "then": [
+                      {
+                        "kind": "setColor",
+                        "value": {
+                          "kind": {
+                            "kind": "literal",
+                            "value": "#FF3B30"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "otherwise": [
+                  {
+                    "kind": "setColor",
+                    "value": {
+                      "kind": {
+                        "kind": "literal",
+                        "value": "#30D158"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "frame": {
+              "x": 0.58,
+              "y": 0.7,
+              "width": 0.2,
+              "height": 0.22,
+              "rotationDegrees": 0
+            },
+            "isHidden": false,
+            "symbol": {
+              "kind": {
+                "kind": "literal",
+                "value": "battery.25"
+              }
+            },
+            "size": 14
+          }
+        }
+      ],
+      "entities": [
+        "sensor.phone_battery"
+      ],
+      "id": "D2000000-0000-4000-8000-000000000001",
+      "name": "Battery",
+      "perFamily": [
+        "rectangular",
+        {
+          "cornerBodyShape": "wedge",
+          "borderWidth": 0
+        }
+      ],
+      "refreshMinutes": 0,
+      "schemaVersion": 6,
+      "slotIndex": 0,
+      "supportedFamilies": [
+        "rectangular"
+      ],
+      "tapAction": {
+        "type": "none"
+      },
+      "template": "{% set v_e_8356b7532b5c6b85 = state_attr('sensor.phone_battery', 'voltage') %}\n{{ { \"e_8356b7532b5c6b85\": v_e_8356b7532b5c6b85 } | to_json }}",
+      "values": [],
+      "version": 1
+    },
+    "effectActiveOnly": false,
+    "entityId": "designer.D2000000-0000-4000-8000-0000000000E1",
+    "gridCol": 0,
+    "gridRow": 0,
+    "icon": "paintbrush.pointed",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "D2000000-0000-4000-8000-0000000000A1",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 4,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+  },
+  "states": {
+    "sensor.phone_battery": {
+      "state": "64",
+      "attributes": {
+        "unit_of_measurement": "%",
+        "voltage": 3.9
+      }
+    }
+  },
+  "templateAnswer": "{\"e_8356b7532b5c6b85\":3.9}",
+  "expected": {
+    "texts": [
+      "64",
+      "3.9"
+    ],
+    "taps": [],
+    "icons": [
+      {
+        "id": "D2000000-0000-4000-8000-000000000005",
+        "symbol": "battery.25",
+        "colorHex": "#30D158"
+      }
+    ]
+  }
+}

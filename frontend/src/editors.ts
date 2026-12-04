@@ -3,6 +3,7 @@
 // to the Draft's undo history. Controls are plain HTML inputs styled to HA
 // so the bundle stays free of HA's internal component library.
 
+import { DESIGNER_HIDDEN_TAP_TYPES } from "./watch-pages/designer-budget.js";
 import { type DevicePlatform, nounFor, generalCopy } from "./device-platform.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -137,6 +138,7 @@ import {
   CUSTOM_FLASH_DEFAULT,
   RULE_TARGET_PROPERTIES,
   STYLE_PROPERTY,
+  DESIGNER_TAP_ACTION_LABELS,
   TAP_ACTION_LABELS,
   TAP_ACTION_GROUPS,
   tapActionInfo,
@@ -597,6 +599,20 @@ export interface EditorHost {
   /** The box the layers are authored in, in points, in place of the shape's
    * own (`DESIGN_BOX`). Absent: the shape's box. */
   designBox?: { width: number; height: number };
+  /** Set while the document is a Designer tile's design
+   * (`watch-pages/designer-tile.ts`): the tap pickers leave out the actions
+   * that belong to a complication on a watch face (Open the app, Play all
+   * pages, the timer, Nothing), and the whole design has no tap of its own,
+   * since a tap on no tap layer does nothing. */
+  tileDesigner?: boolean;
+}
+
+/** The tap actions a layer's picker offers on this host. */
+export function layerTapTypes(host: Pick<EditorHost, "tileDesigner">): [TapAction["type"], string][] {
+  if (host.tileDesigner !== true) return LAYER_TAP_TYPES;
+  // A tile's own names: its refreshes ask for the tile, not complications.
+  return LAYER_TAP_TYPES.filter(([t]) => !DESIGNER_HIDDEN_TAP_TYPES.has(t))
+    .map(([t, label]): [TapAction["type"], string] => [t, DESIGNER_TAP_ACTION_LABELS[t] ?? label]);
 }
 
 /** The box a host's layers are authored in on a shape: the host's own
@@ -4915,10 +4931,11 @@ function tapActionMenu(
   set: (v: TapAction["type"]) => void,
   key: string,
   onPhone: TapMenuPhone = false,
+  tile = false,
 ): TemplateResult {
   const offered: [TapAction["type"], string][] = options.some(([t]) => t === value)
     ? options
-    : [...options, [value, tapActionLabel({ type: value } as TapAction)]];
+    : [...options, [value, tapActionLabel({ type: value } as TapAction, tile)]];
   const name = (t: TapAction["type"]) => offered.find(([o]) => o === t)?.[1] ?? t;
   const grouped = new Set(TAP_ACTION_GROUPS.flatMap(([, types]) => types));
   const sections: [string | undefined, TapAction["type"][]][] = [
@@ -4933,7 +4950,7 @@ function tapActionMenu(
   return html`<div class="field value-chip-field tap-menu-field">
     <span>${label}</span>
     <button type="button" class="value-chip" popovertarget=${id} aria-haspopup="menu"
-      title=${`${label}: ${name(value)}. ${tapActionInfo(value, onPhone)}`}>
+      title=${`${label}: ${name(value)}. ${tapActionInfo(value, onPhone, tile)}`}>
       <span class="chip-text">${name(value)}</span>
       <span class="chip-caret" aria-hidden="true">▾</span>
     </button>
@@ -4946,7 +4963,7 @@ function tapActionMenu(
             class=${t === value ? "on" : ""} popovertarget=${id} popovertargetaction="hide"
             @click=${() => { if (t !== value) set(t); }}>
             <span class="tap-menu-name">${name(t)}</span>
-            <span class="tap-menu-info">${tapActionInfo(t, onPhone)}</span>
+            <span class="tap-menu-info">${tapActionInfo(t, onPhone, tile)}</span>
           </button>`)}
         </div>`)}
     </div>
@@ -5004,8 +5021,8 @@ function tourHoldFields(host: EditorHost): TemplateResult | typeof nothing {
 /** The line under a tap picker for an action that needs one, or nothing. Every
  * picker renders this, so the sentence is written once, in the model, beside
  * the labels themselves. */
-function tapNote(action: TapAction, pages = false): TemplateResult | typeof nothing {
-  const note = tapActionNote(action, pages);
+function tapNote(action: TapAction, pages = false, tile = false): TemplateResult | typeof nothing {
+  const note = tapActionNote(action, pages, tile);
   return note === undefined ? nothing : html`<div class="hint">${note}</div>`;
 }
 
@@ -6818,7 +6835,7 @@ export function contentSummary(host: EditorHost, el: CElement): string {
       return el.payload.entity.displayName || el.payload.entity.entityId
         || (el.payload.source === "camera" ? "No camera yet" : "No entity yet");
     }
-    case "tap": return describeTapAction(el.payload.action);
+    case "tap": return describeTapAction(el.payload.action, host.tileDesigner === true);
     case "list": {
       const kindWord = LIST_SOURCE_KINDS.find(([k]) => k === el.payload.source.kind)?.[1] ?? el.payload.source.kind;
       return `${kindWord} · ${clampListRows(el.payload.rows)} cells`;
@@ -9625,24 +9642,28 @@ export function tapActionEditor(
   tap: TapActionHolder,
   upd: (mutate: (p: TapActionHolder) => void, k?: string) => void,
   key: string,
-  types: [TapAction["type"], string][] = LAYER_TAP_TYPES,
+  types: [TapAction["type"], string][] = layerTapTypes(host),
   label = "Tap action",
 ): TemplateResult {
   const action = tap.action;
   // The Control Center control (key "control") runs its action from the OS,
   // never through a face tap, so the reply switch means nothing there.
   const showReply = action.type === "runHTTPAction" && key !== "control";
+  // A Designer tile's taps run in the app on either device: no widget
+  // caveats, and its refreshes ask for the tile alone, so they pick nothing
+  // (`designerTapAction` drops picks on save) and quote no redraw budget.
+  const tile = host.tileDesigner === true;
   return html`
     ${tapActionMenu(label, action.type, types, (v) => upd((p) => {
       p.action = tapActionForType(v, p.action);
       if (v !== "openPage") { delete p.openPageId; delete p.openPageName; }
-    }), key, tapMenuPhone(host))}
-    ${tapNote(action, usesPages(host.config))}
-    ${action.type === "refreshAll"
+    }), key, tile ? false : tapMenuPhone(host), tile)}
+    ${tapNote(action, usesPages(host.config), tile)}
+    ${action.type === "refreshAll" && !tile
       ? refreshTargetsField(host, action, (next) => upd((p) => { p.action = next; }))
       : nothing}
-    ${action.type === "refreshAll" ? refreshAllBudgetHint(host, action) : nothing}
-    ${action.type === "refresh"
+    ${action.type === "refreshAll" && !tile ? refreshAllBudgetHint(host, action) : nothing}
+    ${action.type === "refresh" && !tile
       ? refreshLayersField(host, action, (next) => upd((p) => { p.action = next; }))
       : nothing}
     ${"entityId" in action ? html`
@@ -9720,7 +9741,7 @@ function tapSizeHint(host: EditorHost, tapId: string): TemplateResult | typeof n
   let smallest = Infinity;
   for (const family of DRAWABLE_FAMILIES) {
     if (!host.config.supportedFamilies.includes(family)) continue;
-    const size = tapPointSize(host.config, tapId, family);
+    const size = tapPointSize(host.config, tapId, family, host.designBox === undefined ? undefined : hostDesignBox(host, family));
     if (!size) continue;
     parts.push(`${familyTitle(family)} ${Math.round(size.width)} x ${Math.round(size.height)} pt`);
     smallest = Math.min(smallest, size.width, size.height);
@@ -10251,7 +10272,9 @@ function tappableSection(host: EditorHost, el: CElement, key: string): TemplateR
         </div>
         ${tapSizeHint(host, attached.payload.id)}
         <div class="hint">The tap zone follows this layer in every shape, so there is nothing to line up. Show it to drag its corners past the layer, so a small layer is still an easy target. Where two tap zones overlap, the one higher in Layers wins.</div>`
-      : html`<div class="hint">Tapping this layer runs an action of its own, instead of the complication's tap action. It starts as <b>${describeTapAction(preview)}</b>.</div>`}`;
+      : host.tileDesigner === true
+        ? html`<div class="hint">Tapping this layer runs an action of its own. It starts as <b>${describeTapAction(preview, true)}</b>.</div>`
+        : html`<div class="hint">Tapping this layer runs an action of its own, instead of the complication's tap action. It starts as <b>${describeTapAction(preview)}</b>.</div>`}`;
 }
 
 // ── Layer groups ──────────────────────────────────────────────────────────
@@ -10391,6 +10414,9 @@ export function groupEditor(host: EditorHost, group: LayerGroup): TemplateResult
  * a setting on the shape and another on the Complication card.
  */
 export function familyEditor(host: EditorHost, family: FamilyKind): TemplateResult {
+  // A Designer tile runs only its tap layers: a tap anywhere else does
+  // nothing, so it has no Tap card.
+  if (host.tileDesigner === true) return familyCards(host, family);
   return html`${docTapCard(host)}${familyCards(host, family)}`;
 }
 

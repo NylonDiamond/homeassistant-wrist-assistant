@@ -71,7 +71,7 @@ type Size = [number, number];
 /** The special task of a tile: the phone's `EditorTask` raw value. The app
  * kinds' tasks (`template`, `musicHub`, the inbox's, and `data` for assist,
  * speak message and point control) are drawn by `app-settings.ts`. */
-export type WatchSpecialTask = "data" | "inbox" | "alarm" | "camera" | "musicHub" | "calendarSettings" | "weather" | "person" | "template";
+export type WatchSpecialTask = "data" | "inbox" | "alarm" | "camera" | "musicHub" | "calendarSettings" | "weather" | "person" | "template" | "designer";
 
 interface SpecialTable {
   version: number;

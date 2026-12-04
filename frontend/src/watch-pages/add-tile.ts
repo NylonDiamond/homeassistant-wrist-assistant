@@ -67,6 +67,7 @@ import {
   watchAddStep,
   watchAddedCountText,
   watchLeftOutText,
+  WATCH_DESIGNER_ADD_WORDS,
 } from "./add-tile-list.js";
 import {
   type WatchCatalog,
@@ -91,6 +92,7 @@ import { type AddTileHost, type TileSettingsHost, extendHost, hostDevice, hostDe
 import { type HomeMapFloor, homeMapFloorName } from "../home-map/model.js";
 import { WATCH_HOME_MAP_ADD_WORDS, watchHomeMapAddFloors, watchHomeMapAddedText } from "./home-map-tile.js";
 import { WATCH_MAP_PAGE_WORDS, makeWatchMapPage, watchMapPageAddRemovedCount } from "./map-page.js";
+import { DESIGNER_MAX_ROWS, DESIGNER_NEEDS_TEXT, DESIGNER_SIZE_PRESETS, type DesignerSize, clampDesignerSize, designerTileBox } from "./designer-budget.js";
 import { detectCameraRatio } from "./special-settings.js";
 import {
   type WatchPage,
@@ -120,7 +122,7 @@ type LinkKind = "pageLink" | "peekLink";
 /** Which list is open under the kind buttons: pages to link to, the
  * iPhone's library of one kind, or the home map's floors for a Home map
  * tile or a map page. */
-type OpenList = LinkKind | WatchLibraryKind | "homeMap" | "mapPage";
+type OpenList = LinkKind | WatchLibraryKind | "homeMap" | "mapPage" | "designer";
 
 /** What the dialog remembers between draws. One object, changed in place
  * and only here. */
@@ -143,6 +145,8 @@ interface AddTileView {
   note: { tone: "ok" | "err"; text: string } | undefined;
   /** The floor a map page waits on while its question shows. */
   mapAsk: string | undefined;
+  /** The size a new Designer tile is given, picked in its size sheet. */
+  designerSize: DesignerSize;
   cache: WatchAddListCache;
 }
 
@@ -163,6 +167,7 @@ function freshView(pageId: string, cache = new WatchAddListCache()): AddTileView
     added: 0,
     note: undefined,
     mapAsk: undefined,
+    designerSize: { ...DESIGNER_SIZE_PRESETS[0]! },
     cache,
   };
 }
@@ -215,7 +220,7 @@ const visitWatch = directive(VisitWatch);
 
 /** Add one tile, select it, count it. False, with the reason in the note,
  * when nothing was added. */
-function commit(host: AddTileHost, view: AddTileView, add: WatchTileAdd, done: string, name?: string): boolean {
+function commit(host: AddTileHost, view: AddTileView, add: WatchTileAdd, done: string, name?: string, onAdded?: (tileId: string) => void): boolean {
   if (host.busy) {
     view.note = { tone: "err", text: WATCH_ADD_BUSY_TEXT };
     host.requestUpdate();
@@ -239,7 +244,68 @@ function commit(host: AddTileHost, view: AddTileView, add: WatchTileAdd, done: s
   const id = result.tile?.id;
   if (typeof id === "string") host.selectTile(id);
   host.requestUpdate();
+  if (typeof id === "string") onAdded?.(id);
   return true;
+}
+
+// ── the Designer tile ────────────────────────────────────────────────────
+
+/** A size as a small picture: the page's 12 columns, the tile filled from
+ * the left, as many rows as it takes (at least 4). */
+function designerSizePicture(size: DesignerSize): TemplateResult {
+  const rows = Math.max(4, size.rowSpan);
+  const unit = 4;
+  return html`<svg class="at-dz-pic" width=${12 * unit} height=${rows * unit} viewBox=${`0 0 ${12 * unit} ${rows * unit}`} aria-hidden="true">${svg`
+    <rect x="0.5" y="0.5" width=${12 * unit - 1} height=${rows * unit - 1} rx="2" fill="none" stroke="currentColor" stroke-opacity="0.25" />
+    <rect x="1" y="1" width=${size.colSpan * unit - 2} height=${size.rowSpan * unit - 2} rx="2" fill="var(--wa-accent)" />`}</svg>`;
+}
+
+/** Add a Designer tile of the picked size, then open it in the editor. */
+function addDesigner(host: AddTileHost, view: AddTileView): void {
+  const size = clampDesignerSize(view.designerSize);
+  const added = commit(host, view, { kind: "designer", size }, `Added a Designer tile, ${size.colSpan} by ${size.rowSpan}.`, undefined, (id) => {
+    if (host.openDesigner === undefined) return;
+    host.close();
+    host.openDesigner(id);
+  });
+  if (added) view.links = undefined;
+}
+
+/** The size sheet under App tiles: the sizes as small grid pictures, then
+ * columns and rows to type, then the add. */
+function renderDesignerSizes(host: AddTileHost, view: AddTileView): TemplateResult {
+  const picked = clampDesignerSize(view.designerSize);
+  const set = (next: Partial<DesignerSize>) => {
+    view.designerSize = clampDesignerSize({ ...picked, ...next });
+    host.requestUpdate();
+  };
+  const box = designerTileBox(picked.colSpan, picked.rowSpan);
+  const number = (label: string, value: number, max: number, key: keyof DesignerSize) => html`<label class="at-dz-num">
+    <span>${label}</span>
+    <input type="number" min="1" max=${max} step="1" .value=${String(value)}
+      @change=${(e: Event) => set({ [key]: Number((e.target as HTMLInputElement).value) })} />
+  </label>`;
+  return html`<div class="at-links at-dz" id="at-links">
+    <div class="at-sub">${WATCH_DESIGNER_ADD_WORDS.question}</div>
+    <div class="at-dz-sizes" role="radiogroup" aria-label="Tile size">
+      ${DESIGNER_SIZE_PRESETS.map((size) => {
+        const on = size.colSpan === picked.colSpan && size.rowSpan === picked.rowSpan;
+        return html`<button type="button" class="at-dz-size ${on ? "on" : ""}" role="radio" aria-checked=${on ? "true" : "false"}
+          title=${`${size.colSpan} columns by ${size.rowSpan} rows`} @click=${() => set(size)}>
+          ${designerSizePicture(size)}<span>${size.colSpan} × ${size.rowSpan}</span>
+        </button>`;
+      })}
+    </div>
+    <div class="at-dz-row">
+      ${number(WATCH_DESIGNER_ADD_WORDS.columns, picked.colSpan, 12, "colSpan")}
+      ${number(WATCH_DESIGNER_ADD_WORDS.rows, picked.rowSpan, DESIGNER_MAX_ROWS, "rowSpan")}
+      <span class="at-muted at-dz-box">${box.width} × ${box.height} pt on a 46 mm watch</span>
+    </div>
+    <div class="at-muted">${DESIGNER_NEEDS_TEXT}.</div>
+    <div class="at-map-ask-foot">
+      <button type="button" class="pe-btn pe-primary" ?disabled=${host.busy} @click=${() => addDesigner(host, view)}>${WATCH_DESIGNER_ADD_WORDS.add}</button>
+    </div>
+  </div>`;
 }
 
 /** The name a row shows: the label the tile will store (the friendly name,
@@ -578,7 +644,7 @@ function noPhoneLine(text: string | undefined): TemplateResult | typeof nothing 
 }
 
 /** Every kind with a button under "Other tiles". */
-type KindKey = WatchAddKindKey | WatchAppAddKey | WatchPhoneAddKind | "homeMap" | "mapPage";
+type KindKey = WatchAddKindKey | WatchAppAddKey | WatchPhoneAddKind | "homeMap" | "mapPage" | "designer";
 
 /** The panel's own glyph for a kind whose tile carries no symbol (a spacer,
  * a header), and for the others until the symbols have loaded. A kind with
@@ -595,6 +661,7 @@ const KIND_GLYPH: Readonly<Partial<Record<KindKey, UiIconName>>> = {
   pointControl: "tap",
   homeMap: "home",
   mapPage: "home",
+  designer: "shape",
   chart: "chart",
   textField: "keyboard",
   web: "globe",
@@ -691,12 +758,12 @@ function renderBody(host: AddTileHost, view: AddTileView): TemplateResult {
     (t) => t !== undefined,
   );
   // A button that opens a list; the list opens under its own group.
-  const listButton = (kind: Exclude<OpenList, "homeMap" | "mapPage">) =>
+  const listButton = (kind: Exclude<OpenList, "homeMap" | "mapPage" | "designer">) =>
     kindButton(host, kind, WATCH_ADD_KIND_WORDS[kind], { disabled: false, expanded: view.links === kind, onClick: () => toggleLinks(kind) });
   let linkList: TemplateResult | typeof nothing = nothing;
   let libraryList: TemplateResult | typeof nothing = nothing;
   if (view.links === "pageLink" || view.links === "peekLink") linkList = renderLinks(host, view, view.links);
-  else if (view.links !== undefined && view.links !== "homeMap" && view.links !== "mapPage" && watchCatalogKnows(catalog, view.links)) libraryList = renderLibrary(host, view, view.links, catalog!);
+  else if (view.links !== undefined && view.links !== "homeMap" && view.links !== "mapPage" && view.links !== "designer" && watchCatalogKnows(catalog, view.links)) libraryList = renderLibrary(host, view, view.links, catalog!);
   // The Home map tile, once the home's map has a floor with a room: one
   // floor adds at once, several open the floors under App tiles.
   const floors = watchHomeMapAddFloors(host.homeMap);
@@ -819,8 +886,12 @@ function renderBody(host: AddTileHost, view: AddTileView): TemplateResult {
         whyId: "at-app-blocked",
         onClick: () => addApp(host, view, b),
       });
-    }), ...homeMapButtons],
-    html`${appBlocked === undefined ? nothing : html`<div class="at-muted" id="at-app-blocked">${appBlocked}</div>`}${homeMapList}`,
+    }),
+    kindButton(host, "designer", { label: WATCH_DESIGNER_ADD_WORDS.label, icon: WATCH_TILE_APP.designer.add.icon, hint: WATCH_DESIGNER_ADD_WORDS.hint, beta: true }, {
+      disabled: false, expanded: view.links === "designer", onClick: () => toggleLinks("designer"),
+    }),
+    ...homeMapButtons],
+    html`${appBlocked === undefined ? nothing : html`<div class="at-muted" id="at-app-blocked">${appBlocked}</div>`}${view.links === "designer" ? renderDesignerSizes(host, view) : nothing}${homeMapList}`,
   );
   const library = catalog === undefined
     ? kindGroup(WATCH_ADD_GROUP_TITLES.library, WATCH_ADD_GROUP_TITLES.library, [], html`<div class="at-muted at-lib-none">${WATCH_NO_CATALOG_TEXT}</div>`)
@@ -903,6 +974,19 @@ export const addTileStyles = css`
     border: 1px solid var(--wa-line); border-radius: 12px; background: var(--wa-raised, var(--wa-panel));
   }
   .at-pages { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; }
+  .at-dz-sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+  button.at-dz-size {
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 8px 4px 6px;
+    border: 1px solid var(--wa-line); border-radius: 10px; background: none; color: var(--wa-ink); font: inherit; font-size: 12px;
+    cursor: pointer;
+  }
+  button.at-dz-size.on { border-color: var(--wa-accent); box-shadow: inset 0 0 0 1px var(--wa-accent); }
+  button.at-dz-size:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--wa-accent); }
+  .at-dz-pic { color: var(--wa-ink); }
+  .at-dz-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+  .at-dz-num { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--wa-muted); }
+  .at-dz-num input { width: 64px; }
+  .at-dz-box { padding-bottom: 6px; }
   .at-map-ask-foot { display: flex; justify-content: flex-end; gap: 8px; }
   button.at-page {
     display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 8px;

@@ -110,11 +110,16 @@ SEED_KINDS = frozenset(
 PHONE_BEHAVIOR_KEYS = _const_set("PHONE_BEHAVIOR_KEYS")
 PHONE_BEHAVIOR_DECODE_KEYS = _const_set("PHONE_BEHAVIOR_DECODE_KEYS")
 
-# The template budget's caps, which the store imports from const.py. Kept
-# equal to const.py by test_template_budget.py.
+# The template budget's caps and a designer tile's design budget, which the
+# store imports from const.py. Kept equal to const.py by
+# test_template_budget.py.
 TEMPLATE_CONSTS = {
     "SHOW_TEMPLATE_MAX_CHARS": 4096,
     "TEMPLATE_BUDGET_LIMIT": 100,
+    "DESIGNER_TILE_KIND": "designer",
+    "DESIGNER_MAX_DESIGN_BYTES": 48 * 1024,
+    "DESIGNER_MAX_LAYERS": 64,
+    "DELTA_MAX_DESIGN_TEMPLATE_CHARS": 16384,
 }
 
 OWNER = "watch-A"

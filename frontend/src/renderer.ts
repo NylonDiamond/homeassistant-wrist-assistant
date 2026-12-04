@@ -2858,7 +2858,8 @@ function renderElement(el: ResolvedElement, canvas: CanvasSize, options: RenderO
     case "chartGrid": body = renderChartGrid(el, box, charts.get(el.chart), options.highlightId === el.id || options.highlightIds?.includes(el.id) === true, options.minGridStroke); break;
     case "shape": body = renderShape(el, box); break;
     case "image": body = renderImage(el, box, options); break;
-    case "tap": body = renderTap(el, box, options.icons, showTaps, labelled ? describeTapAction(el.action) : undefined); break;
+    // A box of its own is a Designer tile's, whose taps have the tile's names.
+    case "tap": body = renderTap(el, box, options.icons, showTaps, labelled ? describeTapAction(el.action, options.designBox !== undefined) : undefined); break;
     case "list": body = renderList(el, box, options, charts, tintPrefix); break;
   }
   // A tap box is the editor's own mark, never drawn on the watch, so it keeps

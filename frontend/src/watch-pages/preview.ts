@@ -33,7 +33,9 @@
 import { css, html, nothing, svg, unsafeCSS, type TemplateResult } from "lit";
 import type { HassEntityState, HassLike } from "../ha-api.js";
 import "./camera-live.js";
-import type { IconProvider } from "../renderer.js";
+import { type IconProvider, renderLayout } from "../renderer.js";
+import type { ResolvedLayout } from "../resolver.js";
+import { DESIGNER_KIND, designerBoxOf, designerConfigOf, designerLayout, designerStoredTemplate, designerTemplateKey } from "./designer-tile.js";
 import {
   type PlacedWatchTile,
   type WatchPage,
@@ -3432,7 +3434,7 @@ export function watchTileOneLookModel(
   const { input, stub } = withStub(tile, withStateMode(tile, given));
   const entityId = tileEntityId(tile);
   const cls = tileClass(entityId, input.states);
-  if (cls === "divider" || cls === "spacer" || tileKind(entityId) === "template" || !tileDrawsOn(tile, "watch")) return undefined;
+  if (cls === "divider" || cls === "spacer" || tileKind(entityId) === "template" || tileKind(entityId) === DESIGNER_KIND || !tileDrawsOn(tile, "watch")) return undefined;
   const look = cls === "unknown" ? undefined : watchSpecialTileLook(tile, input);
   return oneLookPreviewModel({
     tile: oneLook === "phone" ? stored : tile, input, stub, device: oneLook, look,
@@ -3746,6 +3748,52 @@ function phoneTileFace(tile: WatchPageTile, width: number, height: number, box: 
  * such floor, the house symbol stands in for the picture and the line says
  * which.
  */
+/** A design resolved for a picture, kept by its document while the states,
+ * the answer and the box are the same: the stage draws often. */
+const designerLayouts = new WeakMap<object, { states: unknown; answer: string | undefined; box: string; layout: ResolvedLayout }>();
+
+/** The answer Home Assistant gave the Designer tile's template, while it is
+ * for the template the tile stores now. */
+function designerAnswer(tile: WatchPageTile, input: WatchPagePreviewInput): string | undefined {
+  const template = designerStoredTemplate(tile);
+  if (template === undefined || typeof tile.id !== "string") return undefined;
+  const render = input.templates?.get(designerTemplateKey(tile.id));
+  return render !== undefined && render.text === template && render.result.ok ? render.result.value : undefined;
+}
+
+/**
+ * A Designer tile (app repo docs/designer_tile_plan_2026-12.md): its design
+ * drawn by the complication renderer, the tile's box (`designerTileBox`)
+ * fitted into the drawn tile and centred, as the devices fit it, on black.
+ * Its values come from the page's render of its template, and its entity
+ * states from Home Assistant's. A design that does not read draws the
+ * kind's symbol.
+ */
+function designerFace(tile: WatchPageTile, width: number, height: number, box: string, input: WatchPagePreviewInput, s: number, hint: string | undefined, cell = { width, height }, unit?: number): TemplateResult {
+  const radius = previewTileCornerRadius(input, cell.width, cell.height, undefined, unit) * s;
+  const cfg = designerConfigOf(tile);
+  const style = `${box}border-radius:${radius}px;background:#000000;overflow:hidden`;
+  if (cfg === undefined || !(width > 0) || !(height > 0)) {
+    const px = Math.max(10, Math.min(22, Math.min(width, height) * 0.4)) * s;
+    return html`<div class="wp-tile wp-dz-face" data-designer="empty" style=${`${style};display:flex;align-items:center;justify-content:center`} title=${hint ?? nothing}>
+      ${symbolMark(input.icons, "paintbrush.pointed", px, "#8E8E93")}</div>`;
+  }
+  const dbox = designerBoxOf(tile);
+  const answer = designerAnswer(tile, input);
+  const boxKey = `${dbox.width}x${dbox.height}`;
+  let held = designerLayouts.get(cfg);
+  if (held === undefined || held.states !== input.states || held.answer !== answer || held.box !== boxKey) {
+    held = { states: input.states, answer, box: boxKey, layout: designerLayout(cfg, dbox, { ...(input.states === undefined ? {} : { states: input.states }), ...(answer === undefined ? {} : { templateAnswer: answer }) }) };
+    designerLayouts.set(cfg, held);
+  }
+  return html`<div class="wp-tile wp-dz-face" data-designer=${String(tile.id ?? "")} style=${style} title=${hint ?? nothing}>
+    ${renderLayout(held.layout, { icons: input.icons ?? NO_DESIGNER_ICONS, slot: { width: width * s, height: height * s }, designBox: dbox, bare: true })}
+  </div>`;
+}
+
+/** A symbol provider that draws nothing, for a picture handed none. */
+const NO_DESIGNER_ICONS: IconProvider = { render: () => undefined, available: () => false, names: () => [] };
+
 function homeMapFace(tile: WatchPageTile, width: number, height: number, box: string, input: WatchPagePreviewInput, s: number, hint: string | undefined, cell = { width, height }, unit?: number): TemplateResult {
   const radius = previewTileCornerRadius(input, cell.width, cell.height, undefined, unit) * s;
   const keyed = tile as WatchPageTile & Record<string, unknown>;
@@ -3858,6 +3906,8 @@ function tileFace(
   // A Home map tile keeps its own face, its floor's plan, on both devices
   // and in either look.
   if (kind === "home_map") return homeMapFace(tile, width, height, box, input, s, titled ? hint : undefined, cell, unit);
+  // A Designer tile draws its own design, on both devices and in either look.
+  if (kind === DESIGNER_KIND) return designerFace(stored, width, height, box, input, s, titled ? hint : undefined, cell, unit);
   // A kind only the iPhone draws: its outline on a watch, a simple face on
   // an iPhone.
   if (!tileDrawsOn(tile, "watch")) {

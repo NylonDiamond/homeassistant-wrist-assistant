@@ -51,6 +51,10 @@
 //                       one item edited in the library itself, in its
 //                       kind's editor with no device (`library/item-mode.ts`).
 //                       It marks its kind's tab, and Back goes there
+//   /library/pages/<id>/designer/<tile id>
+//                       one Designer tile of that page open in the
+//                       complication editor (`designerPath`). It marks the
+//                       Pages tab, and Back goes to the page
 //
 // Every watch address is the one the iPhone app builds for "Open in Home
 // Assistant", unchanged; this file only reads them. An older iPhone app
@@ -326,6 +330,43 @@ export function libraryRouteOf(route: PanelRoute | undefined): LibraryItemRef | 
   return from === undefined ? { kind: known.kind, id } : { kind: known.kind, id, from };
 }
 
+/** The segment after a page's id that opens one of its Designer tiles in
+ * the complication editor (`designerPath`). */
+export const DESIGNER_SEGMENT = "designer";
+
+/** One Designer tile open in the complication editor, by its page's id and
+ * its own. */
+export interface DesignerRouteRef {
+  pageId: string;
+  tileId: string;
+  /** The device the page was opened from (`LibraryItemRef.from`), so Back
+   * goes to the page on that device. */
+  from?: string;
+}
+
+/** A Designer tile's address: `/library/pages/<page id>/designer/<tile id>`,
+ * then `/<device>` when the page was opened from a device. */
+export function designerPath(pageId: string, tileId: string, from?: string): string {
+  const base = `${LIBRARY_PATH}/pages/${encodeURIComponent(pageId)}/${DESIGNER_SEGMENT}/${encodeURIComponent(tileId)}`;
+  return from === undefined || from === "" ? base : `${base}/${encodeURIComponent(from)}`;
+}
+
+/** The Designer tile an address names, or undefined for any other route. */
+export function designerRouteOf(route: PanelRoute | undefined): DesignerRouteRef | undefined {
+  const path = route?.path ?? "";
+  const head = `${LIBRARY_PATH}/pages/`;
+  if (!path.startsWith(head)) return undefined;
+  const [page, segment, tile, fromRaw, ...rest] = path.slice(head.length).split("/");
+  if (segment !== DESIGNER_SEGMENT || page === undefined || page === "" || tile === undefined || tile === "" || rest.some((p) => p !== "")) return undefined;
+  try {
+    const ref: DesignerRouteRef = { pageId: decodeURIComponent(page), tileId: decodeURIComponent(tile) };
+    if (fromRaw !== undefined && fromRaw !== "") ref.from = decodeURIComponent(fromRaw);
+    return ref;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The tab a library address marks: the item's kind's. */
 function libraryTabOf(ref: LibraryItemRef): BarTab {
   return LIBRARY_SEGMENTS.find((s) => s.kind === ref.kind)!.tab;
@@ -339,6 +380,7 @@ export function tabOfRoute(route: PanelRoute | undefined): PanelTab {
   if (iphoneScreenOf(route) !== undefined) return "iphone";
   const item = libraryRouteOf(route);
   if (item !== undefined) return libraryTabOf(item);
+  if (designerRouteOf(route) !== undefined) return "pages";
   const path = route?.path ?? "";
   const tab = BAR_TABS.find((t) => path === t.path || path.startsWith(`${t.path}/`));
   return tab?.id ?? "home";
@@ -361,6 +403,9 @@ type ListScreenId = `all-${Exclude<BarTab, "home" | "complications" | "shared" |
 export function screenIdOf(route: PanelRoute | undefined): WatchScreen["id"] | "home" | "complications" | "shared" | ListScreenId {
   const item = libraryRouteOf(route);
   if (item !== undefined) return LIBRARY_SEGMENTS.find((s) => s.kind === item.kind)!.screen;
+  // A Designer tile is part of its page: moving between the two keeps the
+  // page's draft, so it is the page editor's screen.
+  if (designerRouteOf(route) !== undefined) return "pages";
   const id = watchScreenOf(route)?.id ?? iphoneScreenOf(route)?.id;
   if (id !== undefined) return id;
   const tab = barTabOf(route);
@@ -550,11 +595,12 @@ export function isPlainClick(e: Pick<MouseEvent, "button" | "metaKey" | "ctrlKey
 }
 
 /** Whether the complication editor's keyboard shortcuts are live: only on
- * the Complications tab with a design open. On Home, on the list with
+ * the Complications tab with a design open, or with a Designer tile open
+ * (`designerPath`), which is the same editor. On Home, on the list with
  * nothing open and on every watch screen they stay still, so a key never
  * acts on a draft that is out of sight. */
 export function editorKeysLive(route: PanelRoute | undefined, hasDraft: boolean): boolean {
-  return hasDraft && tabOfRoute(route) === "complications";
+  return hasDraft && (tabOfRoute(route) === "complications" || designerRouteOf(route) !== undefined);
 }
 
 /** ⌘S or Ctrl+S, read the way the editor reads it. */

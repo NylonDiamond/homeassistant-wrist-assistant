@@ -1,0 +1,271 @@
+{
+  "name": "Two pages",
+  "description": "A 12 by 12 tile with two document pages: page 1 holds a heading and a count of the lights that are on (a Jinja value), page 2 a heading and the outdoor temperature from an entity's state; a tap layer over the whole tile on every page shows the next page. The expected block is page 1.",
+  "handMade": "The design, the states and templateAnswer are hand-written; the compiled template, entities, expected texts and tap frames come from the panel's own compiler and resolver (designerDesignOf, designerLayout, designerTexts, designerTaps). Hand-made: two of the three lights are on, so the Jinja value renders \"2 on\" inside {% set %}...{% endset %}, a string, which the outer to_json writes under its e_ key. parse_result is off, so this is the exact text.",
+  "box": {
+    "width": 204,
+    "height": 204
+  },
+  "page": 1,
+  "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 12,
+    "colorOpacity": 1,
+    "customLabel": "Two pages",
+    "design": {
+      "dataSources": [
+        {
+          "kind": "entity",
+          "entityId": "sensor.outdoor_temperature",
+          "displayName": "Outdoor",
+          "domain": "sensor"
+        },
+        {
+          "kind": "template",
+          "value": "{% set v_e_22498b1ff429b7cf %}{{ states.light | selectattr('state','eq','on') | list | count }} on{% endset %}\n{{ { \"e_22498b1ff429b7cf\": v_e_22498b1ff429b7cf } | to_json }}"
+        }
+      ],
+      "elements": [
+        {
+          "kind": "text",
+          "payload": {
+            "id": "D3000000-0000-4000-8000-000000000002",
+            "colorSlot": {
+              "baseColorHex": "#FFFFFF"
+            },
+            "rules": [],
+            "frame": {
+              "x": 0.06,
+              "y": 0.06,
+              "width": 0.88,
+              "height": 0.12,
+              "rotationDegrees": 0
+            },
+            "isHidden": false,
+            "value": {
+              "kind": {
+                "kind": "literal",
+                "value": "Lights"
+              }
+            },
+            "fontSize": 16,
+            "fontWeight": "semibold",
+            "page": 1
+          }
+        },
+        {
+          "kind": "text",
+          "payload": {
+            "id": "D3000000-0000-4000-8000-000000000003",
+            "colorSlot": {
+              "baseColorHex": "#FFFFFF"
+            },
+            "rules": [],
+            "frame": {
+              "x": 0.06,
+              "y": 0.3,
+              "width": 0.88,
+              "height": 0.2,
+              "rotationDegrees": 0
+            },
+            "isHidden": false,
+            "value": {
+              "kind": {
+                "kind": "jinja",
+                "value": "{{ states.light | selectattr('state','eq','on') | list | count }} on"
+              }
+            },
+            "fontSize": 24,
+            "fontWeight": "regular",
+            "page": 1
+          }
+        },
+        {
+          "kind": "text",
+          "payload": {
+            "id": "D3000000-0000-4000-8000-000000000004",
+            "colorSlot": {
+              "baseColorHex": "#FFFFFF"
+            },
+            "rules": [],
+            "frame": {
+              "x": 0.06,
+              "y": 0.06,
+              "width": 0.88,
+              "height": 0.12,
+              "rotationDegrees": 0
+            },
+            "isHidden": false,
+            "value": {
+              "kind": {
+                "kind": "literal",
+                "value": "Outside"
+              }
+            },
+            "fontSize": 16,
+            "fontWeight": "semibold",
+            "page": 2
+          }
+        },
+        {
+          "kind": "text",
+          "payload": {
+            "id": "D3000000-0000-4000-8000-000000000005",
+            "colorSlot": {
+              "baseColorHex": "#FFFFFF"
+            },
+            "rules": [],
+            "frame": {
+              "x": 0.06,
+              "y": 0.3,
+              "width": 0.88,
+              "height": 0.2,
+              "rotationDegrees": 0
+            },
+            "isHidden": false,
+            "value": {
+              "kind": {
+                "kind": "entityState",
+                "entityId": "sensor.outdoor_temperature",
+                "displayName": "Outdoor",
+                "domain": "sensor"
+              }
+            },
+            "fontSize": 24,
+            "fontWeight": "regular",
+            "page": 2
+          }
+        },
+        {
+          "kind": "tap",
+          "payload": {
+            "id": "D3000000-0000-4000-8000-000000000006",
+            "action": {
+              "type": "nextPage"
+            },
+            "rules": [],
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "width": 1,
+              "height": 1,
+              "rotationDegrees": 0
+            },
+            "isHidden": false
+          }
+        }
+      ],
+      "entities": [
+        "sensor.outdoor_temperature"
+      ],
+      "id": "D3000000-0000-4000-8000-000000000001",
+      "name": "Two pages",
+      "pages": {
+        "count": 2,
+        "mode": "tap"
+      },
+      "perFamily": [
+        "rectangular",
+        {
+          "cornerBodyShape": "wedge",
+          "borderWidth": 0
+        }
+      ],
+      "refreshMinutes": 0,
+      "schemaVersion": 9,
+      "slotIndex": 0,
+      "supportedFamilies": [
+        "rectangular"
+      ],
+      "tapAction": {
+        "type": "none"
+      },
+      "template": "{% set v_e_22498b1ff429b7cf %}{{ states.light | selectattr('state','eq','on') | list | count }} on{% endset %}\n{{ { \"e_22498b1ff429b7cf\": v_e_22498b1ff429b7cf } | to_json }}",
+      "values": [],
+      "version": 1
+    },
+    "effectActiveOnly": false,
+    "entityId": "designer.D3000000-0000-4000-8000-0000000000E1",
+    "gridCol": 0,
+    "gridRow": 0,
+    "icon": "paintbrush.pointed",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "D3000000-0000-4000-8000-0000000000A1",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 12,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+  },
+  "states": {
+    "light.kitchen": {
+      "state": "on"
+    },
+    "light.hall": {
+      "state": "off"
+    },
+    "light.desk": {
+      "state": "on"
+    },
+    "sensor.outdoor_temperature": {
+      "state": "12",
+      "attributes": {
+        "unit_of_measurement": "°C"
+      }
+    }
+  },
+  "templateAnswer": "{\"e_22498b1ff429b7cf\":\"2 on\"}",
+  "expected": {
+    "texts": [
+      "Lights",
+      "2 on"
+    ],
+    "taps": [
+      {
+        "id": "D3000000-0000-4000-8000-000000000006",
+        "action": {
+          "type": "nextPage"
+        },
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 204,
+          "height": 204
+        }
+      }
+    ],
+    "icons": []
+  }
+}

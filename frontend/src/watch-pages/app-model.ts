@@ -21,6 +21,7 @@
 // Plan: app repo docs/pages_in_home_assistant_step3.md, "3f batch 2 build
 // contract".
 
+import { designerStoredTemplate, designerTemplateKey } from "./designer-budget.js";
 import type { HassEntityState, RenderResult } from "../ha-api.js";
 import tileApp from "./tile-app.json";
 import { type WatchEditOptions, randomWatchId } from "./edit.js";
@@ -137,6 +138,10 @@ export function watchTemplateRequests(page: WatchPage | undefined): Record<strin
     const show = watchTileShowWhenTemplate(tile);
     const showKey = watchShowWhenTemplateKey(tile.id);
     if (show !== undefined && show.length <= WATCH_SHOW_WHEN_TEMPLATE_MAX_CHARS && !Object.hasOwn(out, showKey)) out[showKey] = show;
+    // A Designer tile's compiled values, so its picture shows them as the
+    // devices will.
+    const design = designerStoredTemplate(tile);
+    if (design !== undefined) out[designerTemplateKey(tile.id)] = design;
     if (!isWatchTemplateTile(tile)) continue;
     const text = watchTemplateText(tile);
     if (text.trim() === "" || Object.hasOwn(out, tile.id)) continue;

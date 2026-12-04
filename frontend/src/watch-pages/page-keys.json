@@ -1218,6 +1218,10 @@
           "type": "json",
           "required": false
         },
+        "design": {
+          "type": "json",
+          "required": false
+        },
         "arrange": {
           "type": "json",
           "required": false
@@ -2483,6 +2487,7 @@
       "music_hub": "music_hub.<UUID>, speakers listed in musicHubSpeakerIds.",
       "point_control": "point_control.<UUID>.",
       "template": "template.<UUID>, shows the result of templateString.",
+      "designer": "designer.<UUID>, a tile drawn from the complication document in design (docs/designer_tile_plan_2026-12.md in the app repo). Needs HouseLit 3.3; an older app draws a grey placeholder.",
       "assist": "assist.voice_hub, the Assist tile.",
       "speak_message": "speak_message.voice_hub, the Speak Message tile.",
       "webhook_inbox": "webhook_inbox.all; webhook_inbox.<topic> is reserved for a single topic.",
@@ -2496,6 +2501,7 @@
     "pageIds": "Every page needs a unique id. A page without one gets a new id on every decode; duplicate page ids crash the watch.",
     "keys": {
       "templateString": "Only a template tile draws it; an empty string is kept.",
+      "design": "Only a designer tile reads it (docs/designer_tile_plan_2026-12.md in the app repo): the complication document the tile draws, as a custom complication document is saved, with supportedFamilies [\"rectangular\"], slotIndex 0, template (the compiled Jinja of its values, absent when it needs none), entities (the entity ids its entityState values read) and version 1. Layers are fractions of the tile's box (designerTileBox), so they stretch with its spans. At most 48 KB as JSON, 64 layers and a template of 16384 code points.",
       "templateRefreshInterval": "Unused.",
       "assistPrimaryAction": "speakOnly reads as assistOnly on an Assist tile.",
       "assistSpeechVolumePercent": "0 to 100, clamped on read.",

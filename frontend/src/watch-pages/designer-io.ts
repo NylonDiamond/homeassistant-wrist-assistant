@@ -1,0 +1,137 @@
+// The Designer tile's way in and out of its page, for the panel's designer
+// editor (`panel.ts`), which loads this module on its own with one
+// `import()` so the page editor's drafts stay out of the panel's first
+// download.
+//
+// The design is read from the page's kept draft (`kept.ts`, the one the page
+// editor holds under `libraryDraftKey`), or from the library when no draft is
+// kept yet. A save sends the page as Home Assistant holds it (the draft's
+// base) with only this tile's design changed, through the library and with
+// the page editor's own prepare step, so no other unsaved page edit goes with
+// it. Only once that save landed is the kept draft moved onto what was saved
+// (a rebase), so the page editor, opened again, shows the design, its other
+// edits still unsaved; a save that failed leaves the kept draft as it was. A
+// conflict with a save from elsewhere merges as any page edit does.
+//
+// A tile added in the page editor and not saved yet is not in the base: then
+// the page goes as the draft holds it, and the note says when other unsaved
+// edits went with it.
+//
+// App repo docs/designer_tile_plan_2026-12.md, "Panel".
+
+import type { HassLike } from "../ha-api.js";
+import { fetchLibraryRecord, libraryDraftKey, libraryItemIO, type LibraryItemRef } from "../library/item-mode.js";
+import { libraryStore } from "../library/store.js";
+import { watchSaveSpeakerWarning } from "./app-model.js";
+import { findDesignerTile, withDesignerDesign } from "./designer-tile.js";
+import { WatchPagesDraft, type WatchPagesSaveResult, saveWatchPagesDraft } from "./draft.js";
+import { deleteWatchTile } from "./edit.js";
+import { keptWatchPagesDraft, takeWatchPagesRecord } from "./kept.js";
+import { sameWatchPagesJson } from "./merge.js";
+import type { JsonObject, WatchPage, WatchPageTile, WatchPagesDocument } from "./model.js";
+import { watchPagesSaveNote } from "./save-note.js";
+import { prepareWatchPagesSave } from "./smart-model.js";
+
+function pageRef(pageId: string): LibraryItemRef {
+  return { kind: "pages", id: pageId };
+}
+
+/** The page and tile as the kept draft holds them now, or undefined while
+ * no draft is kept or the tile is not on it. */
+export function designerTileNow(pageId: string, tileId: string): { page: WatchPage; tile: WatchPageTile } | undefined {
+  const draft = keptWatchPagesDraft(libraryDraftKey(pageRef(pageId)));
+  return findDesignerTile(draft?.document, pageId, tileId);
+}
+
+/** Open a Designer tile: the kept draft's copy, else the library's read into
+ * a new kept draft. Undefined when the page has no such tile. Rejects as the
+ * library read does. */
+export async function openDesignerTile(hass: HassLike, pageId: string, tileId: string): Promise<{ page: WatchPage; tile: WatchPageTile } | undefined> {
+  const held = designerTileNow(pageId, tileId);
+  if (held !== undefined) return held;
+  const ref = pageRef(pageId);
+  const record = await fetchLibraryRecord(hass, ref);
+  const taken = takeWatchPagesRecord(libraryDraftKey(ref), record.document as WatchPagesDocument, record.revision);
+  return findDesignerTile(taken.draft.document, pageId, tileId);
+}
+
+/** How a designer save ended: saved, or why not in words. */
+export type DesignerSaveOutcome = { ok: true; note?: string } | { ok: false; message: string };
+
+/** The note when a new tile's save took the page's other unsaved edits. */
+export const DESIGNER_SAVED_OTHER_EDITS = "This tile was new, so the page was saved with it, the page's other unsaved edits too.";
+
+/**
+ * What a designer save sends, from the kept draft: the page as Home Assistant
+ * holds it (`base`) with only this tile's design changed, when the tile is
+ * saved there; else, for a tile not saved yet, the draft's document with the
+ * design, and `others` says whether it holds other unsaved edits beside the
+ * new tile. Undefined when the draft has no such tile.
+ */
+export function designerSaveDocument(
+  base: WatchPagesDocument,
+  document: WatchPagesDocument,
+  pageId: string,
+  tileId: string,
+  design: JsonObject,
+): { document: WatchPagesDocument; whole: boolean; others: boolean } | undefined {
+  if (findDesignerTile(document, pageId, tileId) === undefined) return undefined;
+  if (findDesignerTile(base, pageId, tileId) !== undefined) {
+    return { document: withDesignerDesign(base, pageId, tileId, design), whole: false, others: false };
+  }
+  const others = !sameWatchPagesJson(deleteWatchTile(document, pageId, tileId), base);
+  return { document: withDesignerDesign(document, pageId, tileId, design), whole: true, others };
+}
+
+/**
+ * Save `design` into its tile (`designerSaveDocument`), through the library
+ * with the page editor's prepare step. On a save that landed, the kept draft
+ * is rebased onto what was saved; on any other end it is left as it was.
+ */
+export async function saveDesignerTile(hass: HassLike, pageId: string, tileId: string, design: JsonObject): Promise<DesignerSaveOutcome> {
+  const ref = pageRef(pageId);
+  let kept = keptWatchPagesDraft(libraryDraftKey(ref));
+  if (kept === undefined) {
+    await openDesignerTile(hass, pageId, tileId);
+    kept = keptWatchPagesDraft(libraryDraftKey(ref));
+  }
+  const planned = kept === undefined ? undefined : designerSaveDocument(kept.base, kept.document, pageId, tileId, design);
+  if (kept === undefined || planned === undefined) {
+    return { ok: false, message: "This tile is not on its page any more, so the design has nowhere to go." };
+  }
+  if (planned.others) {
+    const warning = watchSaveSpeakerWarning(planned.document, undefined, kept.base);
+    if (warning !== undefined) {
+      return {
+        ok: false,
+        message: `Not saved. This tile is new, so it is saved with the page, and the page's other unsaved edits need a look first: ${warning.messages.join(" ")} Save the page, then the design.`,
+      };
+    }
+  }
+  // A draft of its own, so the kept draft takes nothing until the save landed.
+  const draft = new WatchPagesDraft(kept.base, kept.revision);
+  draft.apply(planned.document);
+  if (!draft.dirty) return { ok: true };
+  let result: WatchPagesSaveResult;
+  try {
+    result = await saveWatchPagesDraft(draft, {
+      prepare: prepareWatchPagesSave(() => draft.base, () => hass.states),
+      ...libraryItemIO(hass, libraryStore(hass), ref),
+    });
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : String(err) };
+  }
+  const note = watchPagesSaveNote(result);
+  if (!result.ok) return { ok: false, message: note?.text ?? "Not saved." };
+  // The kept draft takes what was saved: the design (and, for a new tile,
+  // what went with it), its other edits merged on top and still unsaved. The
+  // design goes into its document first, with no undo step, so the merge
+  // never weighs the draft's old design against the saved one (a new tile
+  // is an add on both sides). A kept draft dropped meanwhile starts again
+  // from what was saved.
+  const still = keptWatchPagesDraft(libraryDraftKey(ref));
+  still?.amend(withDesignerDesign(still.document, pageId, tileId, design));
+  takeWatchPagesRecord(libraryDraftKey(ref), draft.base, draft.revision);
+  const notes = [planned.others ? DESIGNER_SAVED_OTHER_EDITS : undefined, note?.text].filter((t): t is string => t !== undefined);
+  return notes.length === 0 ? { ok: true } : { ok: true, note: notes.join(" ") };
+}

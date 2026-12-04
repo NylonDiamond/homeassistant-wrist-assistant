@@ -94,6 +94,8 @@ describe("the special table", () => {
       point_control: "data:Point control",
       music_hub: "musicHub:Music",
       template: "template:Template",
+      // The Designer tile's card: its design, size and budget.
+      designer: "designer:Designer",
       webhook_inbox: "inbox:Webhook inbox",
     });
     // An app kind's title is its one name, the tile list's.
@@ -103,7 +105,7 @@ describe("the special table", () => {
         expect(watchSpecialTask(tile(`${kind}.X`))?.title, kind).toBe(VIRTUAL_TILE_KINDS[kind]);
       }
     }
-    expect(WATCH_SPECIAL.tasks.order).toEqual(["data", "inbox", "alarm", "camera", "musicHub", "calendarSettings", "weather", "person", "template"]);
+    expect(WATCH_SPECIAL.tasks.order).toEqual(["data", "inbox", "alarm", "camera", "musicHub", "calendarSettings", "weather", "person", "template", "designer"]);
     expect(WATCH_SPECIAL.remote.kinds).toHaveLength(21);
     expect(WATCH_SPECIAL.remote.defaultLayout).toHaveLength(12);
   });

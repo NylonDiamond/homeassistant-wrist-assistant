@@ -205,6 +205,11 @@ export interface ResolveContext {
    * so the preview does not tick every second. The panel moves it on save and
    * on a demo tap. Undefined reads the clock, as the gallery picture does. */
   pictureTimeMs?: number;
+  /** The box the layers are authored in, in points, in place of the shape's
+   * own (`DESIGN_BOX`): a designer tile's box (`designerTileBox`). Absent:
+   * the shape's box. List cells, chart anchors and curved text are laid out
+   * in it, as the apps lay them out in the tile's box. */
+  designBox?: { width: number; height: number };
 }
 
 export interface ResolvedBase {
@@ -1304,9 +1309,9 @@ export type TextValueColoring = Pick<TextElement, "coloring" | "bands" | "bandAb
  *
  * Mirrors `CustomComplication.resolvedArc` in the app repo.
  */
-export function resolvedTextArc(el: TextElement, family: FamilyKind): ResolvedTextArc | undefined {
+export function resolvedTextArc(el: TextElement, family: FamilyKind, designBox?: { width: number; height: number }): ResolvedTextArc | undefined {
   if (el.arc === undefined || el.countdown === true || !familyAllowsArcText(family)) return undefined;
-  const box = DESIGN_BOX[family === "inline" ? "rectangular" : family];
+  const box = designBox ?? DESIGN_BOX[family === "inline" ? "rectangular" : family];
   const side = Math.max(0, Math.min(el.frame.width * box.width, el.frame.height * box.height));
   return {
     radius: el.arc.radius * side,
@@ -1776,7 +1781,7 @@ export class Resolver {
   private settleListCells(config: CustomComplicationConfig, elements: readonly Element[], family: FamilyKind, forced?: ForcedBranches): void {
     this.listCells.clear();
     const layout = config.perFamily[family];
-    const box = DESIGN_BOX[family === "inline" ? "rectangular" : family];
+    const box = this.ctx.designBox ?? DESIGN_BOX[family === "inline" ? "rectangular" : family];
     for (const el of elements) {
       if (el.kind !== "list") continue;
       const items = this.lists.get(el.payload.id)?.items ?? [];
@@ -2379,7 +2384,7 @@ export class Resolver {
           alignment: el.payload.alignment ?? "center",
         };
         if (countdownEnd !== undefined) out.countdownEnd = countdownEnd;
-        const arc = resolvedTextArc(el.payload, family);
+        const arc = resolvedTextArc(el.payload, family, this.ctx.designBox);
         if (arc !== undefined) out.arc = arc;
         if (rich) {
           // The layer's own color by value is ignored: each part carries its
@@ -2802,7 +2807,7 @@ export class Resolver {
     // read one set of frames. Mirrors `CustomComplication.resolve` in the app repo.
     // Dots settle before the anchors: the dots decide the chart's inset, and the
     // inset moves every reading an anchor sits on.
-    const canvas = DESIGN_BOX[family === "inline" ? "rectangular" : family];
+    const canvas = this.ctx.designBox ?? DESIGN_BOX[family === "inline" ? "rectangular" : family];
     // Pages are a filter on the layer list and nothing else, so every shape
     // draws the same page and nothing downstream has to know pages exist. A
     // layer on another page never reaches the resolver, which is why a document

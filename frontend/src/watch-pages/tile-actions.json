@@ -1185,6 +1185,23 @@
         "httpAction": "Run HTTP Action"
       }
     },
+    "designer": {
+      "tapPicker": false,
+      "holdSlidePicker": false,
+      "tapActions": ["none"],
+      "defaultTap": "none",
+      "absentTap": "none",
+      "holdSlideActions": ["none"],
+      "holdSlideDefaults": {},
+      "defaultRequiresConfirmation": false,
+      "dimWhenOff": false,
+      "activeIconAnimation": false,
+      "activeIconAnimationDefault": false,
+      "skipConditions": false,
+      "labels": {
+        "none": "None"
+      }
+    },
     "spacer": {
       "tapPicker": false,
       "holdSlidePicker": false,

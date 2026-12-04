@@ -136,6 +136,8 @@ export interface WatchPagesViewInput {
   onOpenItem?: (id: string) => void;
   /** Open a device's board focused on it (On each device). */
   onOpenBoard?: (ownerId: string) => void;
+  /** Open a Designer tile of the page in the complication editor. */
+  onOpenDesigner?: (pageId: string, tileId: string) => void;
   /** Called once the editor's chunk has loaded or failed, to draw again. */
   onLoaded: () => void;
 }
@@ -152,7 +154,7 @@ export function renderWatchPagesView(input: WatchPagesViewInput): TemplateResult
         .icons=${input.icons} .iconsTick=${input.iconsTick} ?narrow=${input.narrow}
         .haMenu=${input.menu} .onHaMenu=${input.onMenu} .onBack=${input.onBack}
         .barActions=${input.actions} .phones=${input.phones === true} .libraryItem=${input.libraryItem}
-        .onOpenItem=${input.onOpenItem} .onOpenBoard=${input.onOpenBoard}></wa-page-editor>`
+        .onOpenItem=${input.onOpenItem} .onOpenBoard=${input.onOpenBoard} .onOpenDesigner=${input.onOpenDesigner}></wa-page-editor>`
     : html`<div class="wp-loading">
         <button class="tb-btn tb-back" title="Back to the Pages tab" @click=${input.onBack}>${uiIcon("left")}<span>Pages</span></button>
         ${loadFailed ? html`<span>The page editor did not load. Reload the page to try again.</span>` : html`<span>Loading…</span>`}

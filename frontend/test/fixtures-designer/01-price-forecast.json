@@ -1,0 +1,318 @@
+{
+  "name": "Price forecast table",
+  "description": "A 12 by 6 tile: a title, a list over the forecast attribute of a price sensor (two columns of item fields, four rows), the current price from the entity's state, and a tap layer at the bottom that toggles the water heater, asking first.",
+  "handMade": "The design, the states and templateAnswer are hand-written; the compiled template, entities, expected texts and tap frames come from the panel's own compiler and resolver (designerDesignOf, designerLayout, designerTexts, designerTaps). Hand-made: state_attr gives the five forecast entries, the list takes the first four (a[:4]) and counts five, to_json writes them compactly in key order, and the outer to_json writes that text as a JSON string under the list's e_ key. parse_result is off, so this is the exact text.",
+  "box": {
+    "width": 204,
+    "height": 100.5
+  },
+  "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 12,
+    "colorOpacity": 1,
+    "customLabel": "Price forecast table",
+    "design": {
+      "dataSources": [
+        {
+          "kind": "entity",
+          "entityId": "sensor.electricity_price",
+          "displayName": "Electricity price",
+          "domain": "sensor"
+        },
+        {
+          "kind": "template",
+          "value": "{% set v_e_bcc14446c3b83fe6 %}{% set a = state_attr('sensor.electricity_price', 'forecast') %}{% if a is string or a is mapping or a is not iterable %}{% set a = [] %}{% endif %}{% set a = a | list %}{{ {'items': a[:4], 'total': (a | count)} | to_json }}{% endset %}\n{{ { \"e_bcc14446c3b83fe6\": v_e_bcc14446c3b83fe6 } | to_json }}"
+        }
+      ],
+      "elements": [
+        {
+          "kind": "text",
+          "payload": {
+            "id": "D1000000-0000-4000-8000-000000000005",
+            "colorSlot": {
+              "baseColorHex": "#FFFFFF"
+            },
+            "rules": [],
+            "frame": {
+              "x": 0.04,
+              "y": 0.03,
+              "width": 0.6,
+              "height": 0.16,
+              "rotationDegrees": 0
+            },
+            "isHidden": false,
+            "value": {
+              "kind": {
+                "kind": "literal",
+                "value": "Price forecast"
+              }
+            },
+            "fontSize": 12,
+            "fontWeight": "semibold"
+          }
+        },
+        {
+          "kind": "text",
+          "payload": {
+            "id": "D1000000-0000-4000-8000-000000000006",
+            "colorSlot": {
+              "baseColorHex": "#FFFFFF"
+            },
+            "rules": [],
+            "frame": {
+              "x": 0.64,
+              "y": 0.03,
+              "width": 0.32,
+              "height": 0.16,
+              "rotationDegrees": 0
+            },
+            "isHidden": false,
+            "value": {
+              "kind": {
+                "kind": "entityState",
+                "entityId": "sensor.electricity_price",
+                "displayName": "Electricity price",
+                "domain": "sensor"
+              }
+            },
+            "fontSize": 12,
+            "fontWeight": "regular"
+          }
+        },
+        {
+          "kind": "list",
+          "payload": {
+            "id": "D1000000-0000-4000-8000-000000000002",
+            "rules": [],
+            "frame": {
+              "x": 0.04,
+              "y": 0.22,
+              "width": 0.92,
+              "height": 0.6,
+              "rotationDegrees": 0
+            },
+            "isHidden": false,
+            "source": {
+              "kind": "attribute",
+              "entityId": "sensor.electricity_price",
+              "displayName": "Electricity price",
+              "domain": "sensor",
+              "attribute": "forecast"
+            },
+            "template": [
+              {
+                "kind": "text",
+                "payload": {
+                  "id": "D1000000-0000-4000-8000-000000000003",
+                  "colorSlot": {
+                    "baseColorHex": "#FFFFFF"
+                  },
+                  "rules": [],
+                  "frame": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 0.5,
+                    "height": 1,
+                    "rotationDegrees": 0
+                  },
+                  "isHidden": false,
+                  "value": {
+                    "kind": {
+                      "kind": "item",
+                      "field": "time"
+                    }
+                  },
+                  "fontSize": 12,
+                  "fontWeight": "regular"
+                }
+              },
+              {
+                "kind": "text",
+                "payload": {
+                  "id": "D1000000-0000-4000-8000-000000000004",
+                  "colorSlot": {
+                    "baseColorHex": "#FFFFFF"
+                  },
+                  "rules": [],
+                  "frame": {
+                    "x": 0.5,
+                    "y": 0,
+                    "width": 0.5,
+                    "height": 1,
+                    "rotationDegrees": 0
+                  },
+                  "isHidden": false,
+                  "value": {
+                    "kind": {
+                      "kind": "item",
+                      "field": "price"
+                    }
+                  },
+                  "fontSize": 12,
+                  "fontWeight": "regular"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "kind": "tap",
+          "payload": {
+            "id": "D1000000-0000-4000-8000-000000000007",
+            "action": {
+              "type": "toggleEntity",
+              "entityId": "switch.water_heater",
+              "displayName": "Water heater",
+              "domain": "switch"
+            },
+            "confirm": true,
+            "rules": [],
+            "frame": {
+              "x": 0,
+              "y": 0.84,
+              "width": 1,
+              "height": 0.16,
+              "rotationDegrees": 0
+            },
+            "isHidden": false
+          }
+        }
+      ],
+      "entities": [
+        "sensor.electricity_price"
+      ],
+      "id": "D1000000-0000-4000-8000-000000000001",
+      "name": "Price forecast",
+      "perFamily": [
+        "rectangular",
+        {
+          "cornerBodyShape": "wedge",
+          "borderWidth": 0
+        }
+      ],
+      "refreshMinutes": 0,
+      "schemaVersion": 8,
+      "slotIndex": 0,
+      "supportedFamilies": [
+        "rectangular"
+      ],
+      "tapAction": {
+        "type": "none"
+      },
+      "template": "{% set v_e_bcc14446c3b83fe6 %}{% set a = state_attr('sensor.electricity_price', 'forecast') %}{% if a is string or a is mapping or a is not iterable %}{% set a = [] %}{% endif %}{% set a = a | list %}{{ {'items': a[:4], 'total': (a | count)} | to_json }}{% endset %}\n{{ { \"e_bcc14446c3b83fe6\": v_e_bcc14446c3b83fe6 } | to_json }}",
+      "values": [],
+      "version": 1
+    },
+    "effectActiveOnly": false,
+    "entityId": "designer.D1000000-0000-4000-8000-0000000000E1",
+    "gridCol": 0,
+    "gridRow": 0,
+    "icon": "paintbrush.pointed",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "D1000000-0000-4000-8000-0000000000A1",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 6,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+  },
+  "states": {
+    "sensor.electricity_price": {
+      "state": "0.31",
+      "attributes": {
+        "unit_of_measurement": "EUR/kWh",
+        "forecast": [
+          {
+            "time": "18:00",
+            "price": 0.31
+          },
+          {
+            "time": "19:00",
+            "price": 0.28
+          },
+          {
+            "time": "20:00",
+            "price": 0.24
+          },
+          {
+            "time": "21:00",
+            "price": 0.19
+          },
+          {
+            "time": "22:00",
+            "price": 0.17
+          }
+        ]
+      }
+    },
+    "switch.water_heater": {
+      "state": "off"
+    }
+  },
+  "templateAnswer": "{\"e_bcc14446c3b83fe6\":\"{\\\"items\\\":[{\\\"time\\\":\\\"18:00\\\",\\\"price\\\":0.31},{\\\"time\\\":\\\"19:00\\\",\\\"price\\\":0.28},{\\\"time\\\":\\\"20:00\\\",\\\"price\\\":0.24},{\\\"time\\\":\\\"21:00\\\",\\\"price\\\":0.19}],\\\"total\\\":5}\"}",
+  "expected": {
+    "texts": [
+      "Price forecast",
+      "0.31",
+      "18:00",
+      "0.31",
+      "19:00",
+      "0.28",
+      "20:00",
+      "0.24",
+      "21:00",
+      "0.19"
+    ],
+    "taps": [
+      {
+        "id": "D1000000-0000-4000-8000-000000000007",
+        "action": {
+          "type": "toggleEntity",
+          "entityId": "switch.water_heater",
+          "displayName": "Water heater",
+          "domain": "switch"
+        },
+        "frame": {
+          "x": 0,
+          "y": 84.42,
+          "width": 204,
+          "height": 16.08
+        },
+        "confirm": true
+      }
+    ],
+    "icons": []
+  }
+}

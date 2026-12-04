@@ -1302,6 +1302,9 @@
     "template": {
       "icon": "chevron.left.forwardslash.chevron.right"
     },
+    "designer": {
+      "icon": "paintbrush.pointed"
+    },
     "text": {
       "icon": "text.cursor",
       "role": "entitySensor"

@@ -248,6 +248,23 @@ export function watchAddNextOpen(
 
 // ── app tiles ────────────────────────────────────────────────────────────
 
+/** The Designer button and its size sheet (app repo
+ * docs/designer_tile_plan_2026-12.md): the kind's one name, what it does,
+ * and the sheet's words. Not one of `WATCH_APP_ADD_BUTTONS`: it asks for a
+ * size before it adds, then opens the complication editor. */
+export const WATCH_DESIGNER_ADD_WORDS = {
+  label: appNameOf("designer"),
+  hint: "Draw the tile yourself in the complication editor: values, gauges, charts, lists and taps",
+  question: "How big is the tile? You can change it later.",
+  columns: "Columns",
+  rows: "Rows",
+  add: "Add and design",
+} as const;
+
+function appNameOf(kind: string): string {
+  return VIRTUAL_TILE_KINDS[kind] ?? kind;
+}
+
 /** The app tile buttons the dialog shows. */
 export type WatchAppAddKey = "musicHub" | "template" | "assist" | "speak" | "pointControl";
 

@@ -255,6 +255,10 @@ export function watchTileSettingsSections(tile: WatchPageTile, states?: WatchSpe
   // drawn), as Target, then the look and when it shows. No Action: a tap
   // opens the full map.
   if (kind === "home_map") return ["target", "icon", "text", "border", "visibility", "background"];
+  // A Designer tile draws its own design, so its card (the design, its size
+  // and budget) and when it shows are all it has. No Action: only its tap
+  // layers run (app repo docs/designer_tile_plan_2026-12.md, "Taps").
+  if (kind === "designer") return ["special", "visibility"];
   const out: WatchTileSettingsSection[] = [];
   if (watchPageLinkTarget(tile) !== undefined) out.push("opens");
   const library = watchLibraryTarget(tileEntityId(tile));

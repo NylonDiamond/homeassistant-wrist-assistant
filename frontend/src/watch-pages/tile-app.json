@@ -2603,8 +2603,19 @@
       "rowSpan": 6
     }
   },
+  "designer": {
+    "note": "The Designer tile (docs/designer_tile_plan_2026-12.md in the app repo): designer.<UUID>, a complication document in the tile's key design, drawn by both devices at the tile's box (designerTileBox). The panel asks for a size first, then opens the complication editor on it. HouseLit 3.3 and later draw it.",
+    "add": {
+      "entityIdPrefix": "designer.",
+      "icon": "paintbrush.pointed",
+      "customLabel": "Designer",
+      "chip": "Others"
+    },
+    "sizes": [[6, 4], [12, 4], [6, 6], [12, 6], [12, 8], [12, 12]],
+    "minAppVersion": "3.3"
+  },
   "resets": {
     "data": "Reset Data on an assist or speak tile writes resets.data of tile-special.json, which removes assistReplyOutputMode too.",
-    "none": ["template", "musicHub", "pointControl"]
+    "none": ["template", "musicHub", "pointControl", "designer"]
   }
 }

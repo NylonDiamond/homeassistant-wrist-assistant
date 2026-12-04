@@ -1183,8 +1183,9 @@ def rename_refs(
     status page pointing at its new id (``{old: new}``, old ids compared
     ignoring case). A copy, even when nothing changes.
 
-    * pages: each page's own id, and the tiles ``page.<id>``,
-      ``show_page.<id>`` and ``status_page.<id>`` (only the id part).
+    * pages: each page's own id, the tiles ``page.<id>``,
+      ``show_page.<id>`` and ``status_page.<id>`` (only the id part), and
+      each tap layer of a designer tile's ``design`` (``openPageId``).
     * status_pages: each status page's own id.
     * menus: the ``pageId`` of Go to page and Status page slots.
     * rooms and behavior: the room fallback page and the room mappings.
@@ -1238,7 +1239,53 @@ def room_words(before: Any, after: Any) -> list[str]:
     return words
 
 
+# A designer tile (app repo docs/designer_tile_plan_2026-12.md) carries its
+# own complication document under this key, whose tap layers may open a page.
+_DESIGNER_KIND = "designer"
+_DESIGN_KEY = "design"
+
+
+def _tap_payloads(document: Any) -> Iterable[dict[str, Any]]:
+    """The payload of each tap layer of a complication document (a designer
+    tile's ``design`` too): the top level layers, and the row layers of each
+    list's row template, whose taps run per row. Groups and document pages
+    are flat, so nothing else nests a layer."""
+    elements = document.get("elements") if isinstance(document, dict) else None
+    for element in elements if isinstance(elements, list) else []:
+        payload = element.get("payload") if isinstance(element, dict) else None
+        if not isinstance(payload, dict):
+            continue
+        if element.get("kind") == "tap":
+            yield payload
+        elif element.get("kind") == "list":
+            rows = payload.get("template")
+            for row in rows if isinstance(rows, list) else []:
+                row_payload = row.get("payload") if isinstance(row, dict) else None
+                if row.get("kind") == "tap" and isinstance(row_payload, dict):
+                    yield row_payload
+
+
+def _rename_taps(document: Any, names: Mapping[str, str]) -> bool:
+    """Point each tap layer of ``document`` that opens a renamed page at the
+    new id (``openPageId``; the name stays), in place. True when one moved."""
+    changed = False
+    for payload in _tap_payloads(document):
+        if _key(payload.get("openPageId")) in names:
+            payload["openPageId"] = names[_key(payload["openPageId"])]
+            changed = True
+    return changed
+
+
+def _design_opens(tile: Mapping[str, Any], key: str) -> bool:
+    """Whether a designer tile has a tap layer that opens the page ``key``."""
+    return _tile_kind(tile) == _DESIGNER_KIND and any(
+        _key(payload.get("openPageId")) == key for payload in _tap_payloads(tile.get(_DESIGN_KEY))
+    )
+
+
 def _rename_tile(tile: dict[str, Any], page_map: Mapping[str, str], status_map: Mapping[str, str]) -> None:
+    if _tile_kind(tile) == _DESIGNER_KIND and page_map:
+        _rename_taps(tile.get(_DESIGN_KEY), page_map)
     entity_id = tile.get("entityId")
     if not isinstance(entity_id, str) or "." not in entity_id:
         return
@@ -1277,14 +1324,7 @@ def rename_complication(document: Any, pages: Mapping[str, str]) -> dict[str, An
     if _key(doc.get("openPageId")) in names:
         doc["openPageId"] = names[_key(doc["openPageId"])]
         changed = True
-    elements = doc.get("elements")
-    for element in elements if isinstance(elements, list) else []:
-        payload = element.get("payload") if isinstance(element, dict) else None
-        if not isinstance(payload, dict) or element.get("kind") != "tap":
-            continue
-        if _key(payload.get("openPageId")) in names:
-            payload["openPageId"] = names[_key(payload["openPageId"])]
-            changed = True
+    changed = _rename_taps(doc, names) or changed
     return doc if changed else None
 
 
@@ -2054,6 +2094,8 @@ def _tile_words(page: Mapping[str, Any], key: str) -> list[str]:
         prefix, target = entity_id.split(".", 1)
         if prefix in _PAGE_TILE_NAMES and _key(target) == key:
             words[f"{_PAGE_TILE_NAMES[prefix]} on {name}"] = None
+        elif _design_opens(tile, key):
+            words[f"Designer tile tap on {name}"] = None
     return list(words)
 
 
@@ -2083,9 +2125,14 @@ def _slot_words(sections: Mapping[str, Any], key: str) -> list[str]:
 
 
 # Entity id kinds whose part after the dot is an id of the tile's own
-# (``spacer.<id>``, ``template.<id>``): a copy takes a new one, as the
-# panel's ``OWN_ID_KINDS`` in ``edit.ts``.
-_OWN_ID_KINDS = frozenset({"spacer", "template", "music_hub", "point_control", "multicam"})
+# (``spacer.<id>``, ``template.<id>``, ``designer.<id>``): a copy takes a new
+# one, as the panel's ``OWN_ID_KINDS`` in ``edit.ts``. A designer tile's id
+# after the dot is made by the panel for that tile alone (app repo
+# docs/designer_tile_plan_2026-12.md), as a template tile's is, so a copy
+# must not share it.
+_OWN_ID_KINDS = frozenset(
+    {"spacer", "template", "music_hub", "point_control", "multicam", "designer"}
+)
 
 
 def _with_new_tile_ids(page: Mapping[str, Any]) -> dict[str, Any]:

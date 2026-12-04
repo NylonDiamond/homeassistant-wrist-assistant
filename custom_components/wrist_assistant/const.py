@@ -688,6 +688,30 @@ SHOW_TEMPLATE_MAX_CHARS = 4096
 # `DELTA_MAX_TEMPLATES` in wa_v2_views.py, which refuses a poll over it. The
 # pages save replies report a page's use against it (`template_budget`).
 TEMPLATE_BUDGET_LIMIT = 100
+# Designer tiles (app repo docs/designer_tile_plan_2026-12.md): a page tile of
+# kind `designer` (`entityId` `designer.<uuid>`) carries its own complication
+# document as `design`, drawn by the complication renderer on the watch and
+# the iPhone. The coordinator lists this capability (api.py's base set, since
+# the delta's `design_` handling is its own); the apps send a design's
+# template in the delta only when they see it.
+DESIGNER_TILES_CAPABILITY = "designer_tiles"
+DESIGNER_TILE_KIND = "designer"
+# A design's budget, checked on a panel save or a restore (`_check_design` in
+# watch_config_store.py) and by the panel when saving; over it is refused,
+# never cut. `design` is at most this many bytes as compact UTF-8 JSON
+# (`document_size`), with at most this many layers in its `elements`.
+DESIGNER_MAX_DESIGN_BYTES = 48 * 1024
+DESIGNER_MAX_LAYERS = 64
+# A designer tile's delta key starts with this (`design_<hash>`, the hash as
+# for `tile_` keys). api.py repeats it, as it imports nothing from here;
+# tests/test_designer_tiles.py keeps the two equal.
+DESIGN_TEMPLATE_PREFIX = "design_"
+# The longest `design_` template a device sends in a delta poll, in code
+# points (Python `len`): the design's compiled `template`, which a save holds
+# to the same cap. Every other key keeps `DELTA_MAX_TEMPLATE_CHARS` (4096, in
+# wa_v2_views.py), and `design_` keys count in `DELTA_MAX_TEMPLATES` like any
+# other.
+DELTA_MAX_DESIGN_TEMPLATE_CHARS = 16384
 # Highest CustomComplicationConfig schemaVersion this integration can edit.
 # Must track `CustomComplicationConfig.currentSchemaVersion` in the app repo.
 # A newer document is displayed read-only and never re-saved.

@@ -19,6 +19,8 @@
 //   open http://localhost:8765/panel-harness.html#dark        dark skin
 //   open http://localhost:8765/panel-harness.html#empty       a new home: no devices, on Home
 //   open http://localhost:8765/panel-harness.html#new         one new watch: nothing made yet, on Home
+//   open http://localhost:8765/panel-harness.html#designer    a Designer tile open in the editor
+//                                                             (test/fixtures-designer/01-price-forecast.json)
 
 import "../src/panel.js";
 import type { ComplicationRecord, HassEntityState, HassLike, OwnerSummary } from "../src/ha-api.js";
@@ -30,6 +32,7 @@ import rules from "../test/fixtures/rules.json";
 import gauge from "../test/fixtures/gauge_bands_and_dots.json";
 import chartSeries from "../test/fixtures/chart_series.json";
 import control from "../test/fixtures/control.json";
+import designerFixture from "../test/fixtures-designer/01-price-forecast.json";
 
 type Json = Record<string, unknown>;
 
@@ -100,10 +103,25 @@ function buildStates(): Record<string, HassEntityState> {
       states[id] = { entity_id: id, state: s.state ?? "on", attributes, last_changed: AT, last_updated: AT };
     }
   }
+  if (DESIGNER) {
+    for (const [id, s] of Object.entries((designerFixture as unknown as { states: Record<string, { state: string; attributes?: Json }> }).states)) {
+      states[id] = { entity_id: id, state: s.state, attributes: { friendly_name: id.split(".")[1]!.replace(/_/g, " "), ...(s.attributes ?? {}) }, last_changed: AT, last_updated: AT };
+    }
+  }
   return states;
 }
 
 const D = "wrist_assistant/complications";
+
+/** `#designer`: one library page holding the price forecast Designer tile,
+ * which the editor opens on (`designerPath`). Saves land here. */
+const DESIGNER = location.hash.includes("designer");
+const DESIGNER_PAGE = "D1000000-0000-4000-8000-0000000000B1";
+const designerTile = (designerFixture as unknown as { tile: Json }).tile;
+let designerPage: { revision: number; document: Json } = {
+  revision: 1,
+  document: { schemaVersion: 1, pages: [{ id: DESIGNER_PAGE, name: "Energy", items: [designerTile] }] },
+};
 
 function answer(message: Json): unknown {
   switch (message.type) {
@@ -117,8 +135,19 @@ function answer(message: Json): unknown {
       };
     case `${D}/watch_status`:
       return { polling: true, last_poll_seconds: 5, push_available: true, last_push_seconds: null };
-    case `${D}/render_values`:
-      return { results: {} };
+    case `${D}/render_values`: {
+      // The Designer tile's template answers with the fixture's answer.
+      const templates = (message.templates ?? {}) as Record<string, string>;
+      const answerText = (designerFixture as unknown as { templateAnswer: string }).templateAnswer;
+      const design = designerTile.design as Json;
+      return { results: Object.fromEntries(Object.entries(templates).filter(([, t]) => t === design.template).map(([k]) => [k, { ok: true, value: answerText }])) };
+    }
+    case "wrist_assistant/library/item":
+      return { document: designerPage.document, revision: designerPage.revision };
+    case "wrist_assistant/library/item/save":
+      designerPage = { revision: designerPage.revision + 1, document: message.document as Json };
+      console.info("[panel harness] page saved", designerPage);
+      return { revision: designerPage.revision };
     case `${D}/history_series`:
     case `${D}/statistics_series`:
     case `${D}/list_items`:
@@ -176,7 +205,7 @@ panel.narrow = false;
   // Home Assistant hands the panel its route and a new one on every move. The
   // harness does the same from the address, so the tabs and links work.
   const prefix = location.pathname.replace(/\.html.*$/, ".html");
-  const route = () => ({ prefix, path: location.pathname.slice(prefix.length) });
+  const route = () => ({ prefix, path: location.pathname.slice(prefix.length) || (DESIGNER ? `/library/pages/${DESIGNER_PAGE}/designer/${String(designerTile.id)}` : "") });
   (panel as unknown as { route: unknown }).route = route();
   window.addEventListener("location-changed", () => { (panel as unknown as { route: unknown }).route = route(); });
   window.addEventListener("popstate", () => { (panel as unknown as { route: unknown }).route = route(); });

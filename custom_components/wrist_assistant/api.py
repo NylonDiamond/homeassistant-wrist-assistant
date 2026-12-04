@@ -136,6 +136,21 @@ class HeldConfig:
 TILE_TEMPLATE_PREFIX = "tile_"
 # A longer render goes without ``text``, and its tile asks for itself.
 TILE_TEXT_MAX_CHARS = 32 * 1024
+# Designer tiles' keys (``design_<hash>``, app repo
+# docs/designer_tile_plan_2026-12.md): the compiled template of a tile's
+# design, whose render is a JSON object of the design's values. It is rendered
+# as text, never parsed into a Python value (``parse_result=False``), and its
+# event always carries the render as ``text``, so the device reads the JSON
+# exactly as Jinja wrote it (capability ``designer_tiles``). A render over
+# ``DESIGN_TEXT_MAX_CHARS`` cannot go whole and is sent as an error. The same
+# as ``const.DESIGN_TEMPLATE_PREFIX``; this module imports nothing from const.
+DESIGN_TEMPLATE_PREFIX = "design_"
+# The longest designer tile render sent, in code points: twice a template
+# tile's, since a design's values (list rows, lines of text) are JSON and
+# outgrow plain text, and still well under ``template_guard.OUTPUT_CHARS``.
+DESIGN_TEXT_MAX_CHARS = 64 * 1024
+# The keys whose text a device may say it holds (``template_have``).
+_HELD_TEXT_PREFIXES = (TILE_TEMPLATE_PREFIX, DESIGN_TEMPLATE_PREFIX)
 
 
 def tile_text_hash(text: str) -> str:
@@ -172,7 +187,9 @@ class WatchSession:
     template_deps: dict[str, _TemplateDeps] = field(default_factory=dict)
     # Template tiles (``tile_`` keys) whose last render was plain text, so
     # their event carries ``text``. A number, a list or a bool is read by
-    # the app's own rule, not Python's, and its tile asks for itself.
+    # the app's own rule, not Python's, and its tile asks for itself. A
+    # designer tile's render (``design_`` keys) is never parsed, so it is
+    # always plain.
     template_plain: set[str] = field(default_factory=set)
     # Who this session's renders count against (`template_guard.caller_for`).
     template_caller: str | None = None
@@ -233,8 +250,9 @@ class WatchSession:
     ) -> None:
         """Take a poll's template list. Every value goes, as a reply marks
         its values sent when it is built and a stopped poll may have lost one,
-        except a template tile's the device says it holds: ``have`` names, by
-        key, the hash (`tile_text_hash`) of the text it last got. A key in
+        except a template tile's or a designer tile's the device says it
+        holds: ``have`` names, by key, the hash (`tile_text_hash`) of the text
+        it last got. A key in
         the new list whose kept text has that hash keeps its value and
         dependencies, so a page change does not render it again. A key the
         rate limit held a change back for (``template_dirty``) is not kept:
@@ -245,7 +263,7 @@ class WatchSession:
             value = self.template_values.get(key)
             deps = self.template_deps.get(key)
             if (
-                key.startswith(TILE_TEMPLATE_PREFIX)
+                key.startswith(_HELD_TEXT_PREFIXES)
                 and key in templates
                 and self.templates.get(key) == templates[key]
                 and key in self.template_plain
@@ -499,7 +517,11 @@ class DeltaCoordinator:
         self._event_times: deque[float] = deque(maxlen=MAX_EVENTS_BUFFER)
         self._session_callbacks: list[callback] = []
         self._poll_callbacks: list[Callable[[str], None]] = []
-        self._capabilities: set[str] = {"smart_camera_stream", "template_subscriptions", "compact_events", "attribute_diffs", "instant_poll", "template_tile_text"}
+        # `designer_tiles` (const.DESIGNER_TILES_CAPABILITY) is here, beside
+        # `template_tile_text`, since what it promises is this coordinator's
+        # own: `design_` keys rendered as text (DESIGN_TEMPLATE_PREFIX), and
+        # the view's longer cap for them.
+        self._capabilities: set[str] = {"smart_camera_stream", "template_subscriptions", "compact_events", "attribute_diffs", "instant_poll", "template_tile_text", "designer_tiles"}
         self._sorted_capabilities: list[str] = sorted(self._capabilities)
         self._caps_hash = capabilities_hash(self._capabilities)
         # Devices whose first sync since this server started is logged, so a
@@ -2651,7 +2673,7 @@ class DeltaCoordinator:
         return False
 
     def _render_template_tracked(
-        self, template_str: str,
+        self, template_str: str, raw: bool = False,
     ) -> tuple[str | None, _TemplateDeps, bool]:
         """Render a template and return (value, dependencies). Runs in the
         guard's worker thread (`_async_render_session`).
@@ -2661,10 +2683,20 @@ class DeltaCoordinator:
         tile on an error, and an empty render is a different answer. The
         third is whether the render was plain text, the one kind whose words
         read the same here and in the app (``template_plain``).
+
+        With ``raw`` (a designer tile's ``design_`` key) the render is kept
+        as the text Jinja wrote (``parse_result=False``). Parsed, a JSON
+        object came back as a dict, whose ``str`` is a Python repr the device
+        cannot read. Every other key renders exactly as before.
         """
         tpl = Template(template_str, self.hass)
         tpl.hass = self.hass
-        info = template_guard.limit_output(tpl).async_render_to_info()
+        limited = template_guard.limit_output(tpl)
+        info = (
+            limited.async_render_to_info(parse_result=False)
+            if raw
+            else limited.async_render_to_info()
+        )
         # The dependencies are read before the result: a render that raised
         # still recorded what it read, and keeping them is what makes the
         # template render again when one of those entities changes. Empty
@@ -2686,16 +2718,23 @@ class DeltaCoordinator:
         return value, deps, isinstance(rendered, str)
 
     async def _async_outcomes(
-        self, caller: str, sources: list[str]
+        self, caller: str, sources: list[str], raw: list[bool] | None = None
     ) -> list[template_guard.Outcome]:
-        """The guard's outcome for each source.
+        """The guard's outcome for each source, each rendered as text when
+        its ``raw`` is true (`_render_template_tracked`).
 
         Home Assistant in debug mode refuses ``async_render_to_info`` off the
         loop. There, as its own ``render_template`` command does, a timed
         render in a thread decides first and the loop renders what passed. Only
         a developer's box runs like that.
         """
-        jobs = [functools.partial(self._render_template_tracked, s) for s in sources]
+        flags = raw if raw is not None else [False] * len(sources)
+        jobs = [
+            functools.partial(self._render_template_tracked, s, True)
+            if as_text
+            else functools.partial(self._render_template_tracked, s)
+            for s, as_text in zip(sources, flags)
+        ]
         if not getattr(getattr(self.hass, "config", None), "debug", False):
             return await template_guard.async_guarded_jobs(
                 caller,
@@ -2741,8 +2780,9 @@ class DeltaCoordinator:
         serial = session.poll_serial
         tiles = list(due)
         sources = [due[tile] for tile in tiles]
+        raw = [tile.startswith(DESIGN_TEMPLATE_PREFIX) for tile in tiles]
         caller = session.template_caller or template_guard.caller_for(None, session.watch_id)
-        outcomes = await self._async_outcomes(caller, sources)
+        outcomes = await self._async_outcomes(caller, sources, raw)
         if session.poll_serial != serial:
             return None
         rendered: dict[str, tuple[str | None, _TemplateDeps | None]] = {}
@@ -2810,8 +2850,24 @@ class DeltaCoordinator:
         as ``text``, blank lines kept, so the tile draws it as its own ask
         would have (capability ``template_tile_text``). Not for a render that
         was not text (``plain``), nor one over ``TILE_TEXT_MAX_CHARS``.
+
+        A designer tile's (``design_`` key) render always goes whole as
+        ``text``, since it is the JSON of the design's values and only the
+        whole of it reads. Its ``lines`` is empty, so the JSON is not sent
+        twice; the key stays, as the app reads a template answer only from
+        an event that has it. One over ``DESIGN_TEXT_MAX_CHARS`` cannot go,
+        and is sent as an error.
         """
-        lines = [l for l in value.split("\n") if l] if value else []
+        design = tile_id.startswith(DESIGN_TEMPLATE_PREFIX)
+        if design and value is not None and len(value) > DESIGN_TEXT_MAX_CHARS:
+            _LOGGER.debug(
+                "Designer tile render %s is %d characters, over %d; sent as an error",
+                tile_id,
+                len(value),
+                DESIGN_TEXT_MAX_CHARS,
+            )
+            value = None
+        lines = [l for l in value.split("\n") if l] if value and not design else []
         entity_id = f"template.{tile_id}"
         event: dict[str, Any] = {
             "entity_id": entity_id,
@@ -2820,6 +2876,8 @@ class DeltaCoordinator:
         }
         if value is None:
             event["error"] = True
+        elif design:
+            event["text"] = value
         elif (
             plain
             and tile_id.startswith(TILE_TEMPLATE_PREFIX)

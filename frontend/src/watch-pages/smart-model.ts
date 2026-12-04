@@ -47,7 +47,7 @@ import {
   watchPageId,
   watchPagesOf,
 } from "./model.js";
-import { normalizeWatchColor, sameValue, withField } from "./tile-settings-model.js";
+import { normalizeWatchColor, sameValue, scrubWatchOrphanTriggers, withField } from "./tile-settings-model.js";
 import { watchCapitalized } from "./tile-new.js";
 
 type States = Readonly<Record<string, HassEntityState>>;
@@ -747,6 +747,22 @@ export function resolveSmartPagesBeforeSave(
     }
   }
   return next;
+}
+
+/**
+ * What a library page save does to the document before each send, for every
+ * save of a page from the panel (the page editor's Save, a Designer tile's
+ * save): a hold and slide direction left on Trigger entity with nothing
+ * picked goes as None, as the phone saves it, then every `all` rule of a
+ * smart page the save changed is resolved from the states at the send
+ * (`resolveSmartPagesBeforeSave`). `base` is the document the save started
+ * from, read each time, since a conflict moves it on.
+ */
+export function prepareWatchPagesSave(
+  base: () => WatchPagesDocument | null | undefined,
+  states: () => States | undefined,
+): (document: WatchPagesDocument) => WatchPagesDocument {
+  return (document) => resolveSmartPagesBeforeSave(scrubWatchOrphanTriggers(document), base(), states());
 }
 
 // ── rules ────────────────────────────────────────────────────────────────

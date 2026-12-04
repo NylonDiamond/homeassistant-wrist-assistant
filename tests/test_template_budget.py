@@ -50,13 +50,22 @@ def _budget(used: int, scope: str) -> dict:
 
 
 def _module_constants(path: Path) -> dict[str, Any]:
+    """Each top level name a literal is given to, and each one given a
+    product of two numbers (``48 * 1024``)."""
     values: dict[str, Any] = {}
     for node in ast.parse(path.read_text()).body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            value = node.value
             try:
-                values[node.targets[0].id] = ast.literal_eval(node.value)
+                values[node.targets[0].id] = ast.literal_eval(value)
             except ValueError:
-                pass
+                if (
+                    isinstance(value, ast.BinOp)
+                    and isinstance(value.op, ast.Mult)
+                    and isinstance(value.left, ast.Constant)
+                    and isinstance(value.right, ast.Constant)
+                ):
+                    values[node.targets[0].id] = value.left.value * value.right.value
     return values
 
 

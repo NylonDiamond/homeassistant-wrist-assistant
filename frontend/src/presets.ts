@@ -108,6 +108,12 @@ const SCENE_FAMILIES: readonly FamilyKind[] = ["medium", "large"];
 export const ON_OFF_DOMAINS: readonly string[] =
   TOGGLEABLE_DOMAINS.filter((d) => !["cover", "lock", "valve", "media_player"].includes(d));
 
+/** The presets that attach a tap a Designer tile never runs
+ * (`DESIGNER_HIDDEN_TAP_TYPES`): the Timer's start and pause belongs to a
+ * complication on a watch face. The Add sheet leaves them out while a
+ * Designer tile has the editor. */
+export const COMPLICATION_ONLY_PRESETS: ReadonlySet<PresetKind> = new Set<PresetKind>(["timer"]);
+
 export const LAYER_PRESETS: readonly PresetSpec[] = [
   {
     kind: "toggle",

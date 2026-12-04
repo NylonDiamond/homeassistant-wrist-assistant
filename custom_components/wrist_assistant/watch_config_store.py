@@ -184,6 +184,10 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 
 from .const import (
+    DELTA_MAX_DESIGN_TEMPLATE_CHARS,
+    DESIGNER_MAX_DESIGN_BYTES,
+    DESIGNER_MAX_LAYERS,
+    DESIGNER_TILE_KIND,
     PHONE_BEHAVIOR_DECODE_KEYS,
     PHONE_BEHAVIOR_KEYS,
     SHOW_TEMPLATE_MAX_CHARS,
@@ -550,12 +554,14 @@ def validate_document(kind: str, document: Any, *, check_items: bool = False) ->
     The server guards the shape, not the content. No key's value is looked at
     beyond the ids and the shape of a tile's icon glow and arrangement: the app is the only thing that understands a tile or a
     setting, and a server that half understood one would refuse configs a
-    newer app writes.
+    newer app writes. A designer tile's ``design`` is held to its budget
+    (:func:`_check_design`), and that is all that is read of it.
 
-    With ``check_items`` a page config also loses every tile's old layers
-    (``design``, :func:`drop_tile_designs`) in place, before its size is
-    measured: a panel tab opened before layers went still sends them, and its
-    save goes through without them rather than being refused.
+    With ``check_items`` a page config also loses the old layers (``design``,
+    :func:`drop_tile_designs`) of every tile but a designer tile in place,
+    before its size is measured: a panel tab opened before layers went still
+    sends them, and its save goes through without them rather than being
+    refused.
     """
     if not isinstance(document, dict):
         raise WatchConfigValidationError("document must be a JSON object")
@@ -873,7 +879,8 @@ def _check_pages(pages: list[Any], *, check_items: bool) -> None:
     (:func:`_check_icon_glow`), and so has its ``arrange`` (where its parts
     sit, :func:`_check_arrange`), and its ``iconPhotoId`` is a UUID
     (:func:`_check_icon_photo`) and its ``iconPhotoLook`` a string
-    (:func:`_check_icon_photo_look`). A device save skips this level on purpose: a phone refused for a fault in its own old
+    (:func:`_check_icon_photo_look`), and a designer tile's ``design`` keeps
+    to its budget (:func:`_check_design`). A device save skips this level on purpose: a phone refused for a fault in its own old
     tiles could never upload again, while the panel can always fix what it
     sends.
 
@@ -937,6 +944,78 @@ def _check_items(page: dict[str, Any], where: str) -> None:
         # A null look is the normal look, as for the photo.
         if item.get(_ICON_PHOTO_LOOK_KEY) is not None:
             _check_icon_photo_look(item[_ICON_PHOTO_LOOK_KEY], at)
+        # A null design is a designer tile not designed yet, as for the glow.
+        # Any other tile lost its design before this (drop_tile_designs).
+        if _is_designer_tile(item) and item.get(_DESIGN_KEY) is not None:
+            _check_design(item[_DESIGN_KEY], at)
+
+
+# A designer tile's design (app repo docs/designer_tile_plan_2026-12.md,
+# "Tile"): a complication document of its own, with its compiled values
+# template and the entities those values read.
+_DESIGN_KEY = "design"
+_DESIGN_TEMPLATE_KEY = "template"
+_DESIGN_ENTITIES_KEY = "entities"
+_DESIGN_LAYERS_KEY = "elements"
+
+
+def _is_designer_tile(item: Mapping[str, Any]) -> bool:
+    """Whether a tile is a designer tile: its entity id's kind, the part
+    before the first dot, is ``designer``."""
+    entity_id = item.get("entityId")
+    return isinstance(entity_id, str) and entity_id.split(".", 1)[0] == DESIGNER_TILE_KIND
+
+
+def _check_design(design: Any, at: str) -> None:
+    """The tile level's guard for one designer tile's ``design``, run only
+    where :func:`_check_items` runs: a panel save or a restore, never a device
+    save. ``at`` names the tile by page and index.
+
+    The design is an object of at most ``DESIGNER_MAX_DESIGN_BYTES`` as
+    compact UTF-8 JSON (:func:`document_size`), its ``elements`` a list of at
+    most ``DESIGNER_MAX_LAYERS`` layers, its ``template`` a string of at most
+    ``DELTA_MAX_DESIGN_TEMPLATE_CHARS`` code points (what a device may send in
+    the delta), and its ``entities`` a list of strings. Each is optional, and
+    null is taken as absent. Over the budget is refused, never cut: the panel
+    holds the design to the same budget, so only a panel that skipped it
+    lands here. The layers themselves are not read: the apps draw them and
+    the panel checks them.
+    """
+    where = f"{at}.{_DESIGN_KEY}"
+    if not isinstance(design, dict):
+        raise WatchConfigValidationError(f"{where} must be an object")
+    try:
+        size = document_size(design)
+    except WatchConfigValidationError as err:
+        raise WatchConfigValidationError(f"{where} is not JSON serializable") from err
+    if size > DESIGNER_MAX_DESIGN_BYTES:
+        raise WatchConfigValidationError(
+            f"{where} is {size} bytes; a design is limited to {DESIGNER_MAX_DESIGN_BYTES}"
+        )
+    layers = design.get(_DESIGN_LAYERS_KEY)
+    if layers is not None:
+        if not isinstance(layers, list):
+            raise WatchConfigValidationError(f"{where}.{_DESIGN_LAYERS_KEY} must be a list")
+        if len(layers) > DESIGNER_MAX_LAYERS:
+            raise WatchConfigValidationError(
+                f"{where} has {len(layers)} layers; a design is limited to {DESIGNER_MAX_LAYERS}"
+            )
+    template = design.get(_DESIGN_TEMPLATE_KEY)
+    if template is not None:
+        if not isinstance(template, str):
+            raise WatchConfigValidationError(f"{where}.{_DESIGN_TEMPLATE_KEY} must be a string")
+        if len(template) > DELTA_MAX_DESIGN_TEMPLATE_CHARS:
+            raise WatchConfigValidationError(
+                f"{where}.{_DESIGN_TEMPLATE_KEY} is {len(template)} characters; "
+                f"a design's template is limited to {DELTA_MAX_DESIGN_TEMPLATE_CHARS}"
+            )
+    entities = design.get(_DESIGN_ENTITIES_KEY)
+    if entities is not None and (
+        not isinstance(entities, list) or not all(isinstance(e, str) for e in entities)
+    ):
+        raise WatchConfigValidationError(
+            f"{where}.{_DESIGN_ENTITIES_KEY} must be a list of entity ids"
+        )
 
 
 # A tile's photo (app repo docs/photo_tiles_plan_2026-10.md, "Tile key"): the
@@ -1098,27 +1177,33 @@ def _check_arrange(arrange: Any, at: str) -> None:
 # released (app repo docs/page_editor_calm_plan_2026-10.md), and what a tile
 # still carries of them is dropped, never converted: on a panel save or a
 # restore (:func:`validate_document`) and once on load
-# (:meth:`WatchConfigStore._drop_old_tile_designs`).
-_OLD_TILE_DESIGN_KEY = "design"
+# (:meth:`WatchConfigStore._drop_old_tile_designs`). A designer tile keeps
+# the same key for its own design (:func:`_check_design`), so its tile is
+# never touched.
+_OLD_TILE_DESIGN_KEY = _DESIGN_KEY
 
 
 def _drop_designs_from_pages(pages: Any) -> bool:
-    """Take ``design`` off every tile of every page in a list of pages, in
-    place. True when one was there. Anything that is not a page or a tile
-    is left alone."""
+    """Take ``design`` off every tile but a designer tile of every page in
+    a list of pages, in place. True when one was there. Anything that is not
+    a page or a tile is left alone."""
     dropped = False
     for page in pages if isinstance(pages, list) else []:
         items = page.get("items") if isinstance(page, dict) else None
         for item in items if isinstance(items, list) else []:
-            if isinstance(item, dict) and _OLD_TILE_DESIGN_KEY in item:
+            if (
+                isinstance(item, dict)
+                and _OLD_TILE_DESIGN_KEY in item
+                and not _is_designer_tile(item)
+            ):
                 del item[_OLD_TILE_DESIGN_KEY]
                 dropped = True
     return dropped
 
 
 def drop_tile_designs(document: Any) -> bool:
-    """Take the old tile layers (``design``) off every tile of a pages
-    document, in place. True when one was there."""
+    """Take the old tile layers (``design``) off every tile but a designer
+    tile of a pages document, in place. True when one was there."""
     pages = document.get("pages") if isinstance(document, dict) else None
     return _drop_designs_from_pages(pages)
 
@@ -1836,7 +1921,8 @@ class WatchConfigStore:
                 self._schedule_library_save()
 
     def _drop_old_tile_designs(self) -> None:
-        """Take the old tile layers (``design``) off every stored tile, once.
+        """Take the old tile layers (``design``) off every stored tile but a
+        designer tile, whose design it is, once.
 
         Run on load, after the library. The library's pages and the system
         pages its picks hold lose the key first, and every record the change
@@ -1844,8 +1930,9 @@ class WatchConfigStore:
         so each device pulls its tiles without layers. Then any ``pages``
         record that still has one (an owner the library builds nothing for,
         or a library that could not be read) is written again without it.
-        Nothing is written when no tile has the key, which after the first
-        start with this build is every start: a device save is the only
+        Nothing is written when no tile but a designer tile has the key,
+        which after the first start with this build is every start: a device
+        save is the only
         writer that can still store one (it skips the tile level), and the
         next start drops that too. The history is left as it was; a restore
         drops the key on its way in (:func:`validate_document`)."""

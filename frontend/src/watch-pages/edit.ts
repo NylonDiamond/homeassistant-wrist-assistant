@@ -2052,7 +2052,7 @@ export function renameWatchScreenTiles(page: WatchPage, renamed: ReadonlyMap<str
 
 /** Entity id kinds whose part after the dot is an id of the tile's own
  * (`spacer.<id>`, `template.<id>`): a copy takes a new one. */
-export const OWN_ID_KINDS: ReadonlySet<string> = new Set(["spacer", "template", "music_hub", "point_control", "multicam"]);
+export const OWN_ID_KINDS: ReadonlySet<string> = new Set(["spacer", "template", "designer", "music_hub", "point_control", "multicam"]);
 
 /** A copy of a tile with ids of its own: a new id, and a new own id in its
  * entity id for the kinds that carry one. */

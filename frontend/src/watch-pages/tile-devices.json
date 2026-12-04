@@ -6,6 +6,7 @@
     "status_page": ["watch", "iphone"],
     "http_action": ["watch", "iphone"],
     "template": ["watch", "iphone"],
+    "designer": ["watch", "iphone"],
     "spacer": ["watch", "iphone"],
     "multicam": ["watch", "iphone"],
     "point_control": ["watch", "iphone"],

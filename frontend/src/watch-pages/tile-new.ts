@@ -27,6 +27,7 @@
 import pageKeys from "./page-keys.json";
 import tileApp from "./tile-app.json";
 import tileDefaults from "./tile-defaults.json";
+import { type DesignerSize, newDesignerTileFields } from "./designer-tile.js";
 import { type WatchEditOptions, placeNewWatchTile, randomWatchId, sameWatchId } from "./edit.js";
 import {
   type JsonObject,
@@ -169,6 +170,7 @@ interface TileAppTable {
   speak: { add: { entityId: string; picker: string; extras?: Record<string, unknown> } };
   phoneTiles: Record<WatchPhoneAddKind, { add: PhoneAddSpec }>;
   homeMap: { add: AppAddSpec & { colSpan: number; rowSpan: number } };
+  designer: { add: AppAddSpec; sizes: [number, number][]; minAppVersion: string };
 }
 
 /** A tile only the iPhone draws (`tile-app.json` `phoneTiles`): an app tile
@@ -997,6 +999,22 @@ export function newWatchHomeMapTile(floor: WatchHomeMapFloorAdd, options?: Watch
   });
 }
 
+// ── the Designer tile ────────────────────────────────────────────────────
+
+/**
+ * A new Designer tile (`tile-app.json` `designer`, app repo
+ * docs/designer_tile_plan_2026-12.md): the fresh keys, `entityId`
+ * `designer.<UUID>` (its id made first), the tile's own upper case id, the
+ * kind's icon and label, the picked size, and `design` a new empty document.
+ * Placed at row 0, column 0; the add places it.
+ */
+export function newWatchDesignerTile(size: DesignerSize, options?: WatchEditOptions): WatchPageTile {
+  const spec = APP.designer.add;
+  const entity = newIdFrom(options);
+  const tile = newIdFrom(options);
+  return freshTile(newDesignerTileFields(size, { entity, tile }, spec.icon, spec.customLabel));
+}
+
 /** One add, in the shape the case files use. A music hub add carries the
  * home's media players (`watchMediaPlayersFromHass`); assist and speak
  * message tiles are entity adds of `WATCH_ASSIST_ENTITY_ID` and
@@ -1013,7 +1031,8 @@ export type WatchTileAdd =
   | { kind: "musicHub"; players: readonly WatchMediaPlayer[] }
   | { kind: "pointControl" }
   | { kind: WatchPhoneAddKind }
-  | { kind: "homeMap"; floor: WatchHomeMapFloorAdd };
+  | { kind: "homeMap"; floor: WatchHomeMapFloorAdd }
+  | { kind: "designer"; size: DesignerSize };
 
 /** The library entry of a library add. */
 function libraryEntryOf(add: Extract<WatchTileAdd, { kind: WatchLibraryAddKind }>): WatchLibraryEntryAdd {
@@ -1048,6 +1067,8 @@ export function newWatchTile(add: WatchTileAdd, page: WatchPage | undefined, opt
       return newWatchPhoneTile(add.kind, options);
     case "homeMap":
       return newWatchHomeMapTile(add.floor, options);
+    case "designer":
+      return newWatchDesignerTile(add.size, options);
   }
 }
 
@@ -1079,6 +1100,7 @@ const REPEATABLE_KINDS: ReadonlySet<string> = new Set([
   "status_page",
   // A new id each, and the phone checks nothing (`duplicatesAllowed`).
   "template",
+  "designer",
   "music_hub",
   "point_control",
   // The tiles only the iPhone draws: a new id each.
@@ -1124,6 +1146,8 @@ export function watchAddEntityId(add: WatchTileAdd): string {
       return APP.phoneTiles[add.kind].add.entityIdPrefix;
     case "homeMap":
       return watchHomeMapEntityId(add.floor.id);
+    case "designer":
+      return APP.designer.add.entityIdPrefix;
   }
 }
 

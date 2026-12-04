@@ -192,6 +192,7 @@ export const VIRTUAL_TILE_KINDS: Readonly<Record<string, string>> = {
   status_page: "Status page",
   http_action: "HTTP action",
   template: "Template",
+  designer: "Designer",
   spacer: "Spacer",
   multicam: "Multi camera",
   point_control: "Point control",
@@ -382,7 +383,7 @@ export function watchInboxFallbackLabel(entityId: string): string {
 
 /** The app kinds the watch draws with no second line under the name (no
  * kind, no state): a template draws only its text. */
-const NO_KIND_LINE: ReadonlySet<string> = new Set(["assist", "speak_message", "point_control", "template"]);
+const NO_KIND_LINE: ReadonlySet<string> = new Set(["assist", "speak_message", "point_control", "template", "designer"]);
 
 /** Whether the preview draws a virtual kind's name as a second line under
  * the tile's name, as the watch does for a page link and the like. */

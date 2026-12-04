@@ -130,6 +130,7 @@ import {
   watchTemplateSignature,
 } from "./app-model.js";
 import { appSettingsStyles } from "./app-settings.js";
+import { designerSettingsStyles } from "./designer-settings.js";
 import { type TemplateTilePicture, templateEditorStyles } from "./template-editor.js";
 import { SCRUB_END, SCRUB_START, betaPill } from "../editors.js";
 import { watchHomeMapFloorSummary } from "./home-map-tile.js";
@@ -367,7 +368,7 @@ import type { OneLookPreviewModel } from "./one-look/render.js";
 import { type FoldId, anySectionOpen, sectionOpen, setSectionOpen, setSectionsOpen } from "./fold-memory.js";
 import { specialSettingsStyles } from "./special-settings.js";
 import { watchCameraRefreshDefaults, watchDeviceSiblings, watchObjectName } from "./special-model.js";
-import { readSmartConfig, resolveSmartPagesBeforeSave } from "./smart-model.js";
+import { prepareWatchPagesSave, readSmartConfig } from "./smart-model.js";
 import {
   renderSmartPageBody,
   renderSmartPageSwitch,
@@ -377,7 +378,7 @@ import {
   smartSettingsStyles,
   smartStageFacts,
 } from "./smart-settings.js";
-import { scrubWatchOrphanTriggers, setWatchTileArrange, watchTileArrange } from "./tile-settings-model.js";
+import { setWatchTileArrange, watchTileArrange } from "./tile-settings-model.js";
 import {
   type ArrangeStageParts,
   arrangeFrame,
@@ -805,6 +806,10 @@ export class WaPageEditor extends LitElement {
   /** Library mode: open a device's board focused on it, where its order is
    * changed (the On each device card). */
   @property({ attribute: false }) onOpenBoard?: (ownerId: string) => void;
+  /** Open a Designer tile of the page in the complication editor, by the
+   * page's library id and the tile's id. The page's draft stays kept, so the
+   * editor reads the tile as it is here, saved or not. */
+  @property({ attribute: false }) onOpenDesigner?: (pageId: string, tileId: string) => void;
   private readonly headBar = new HeadBar(this);
 
   @state() private watchId?: string;
@@ -2085,6 +2090,9 @@ export class WaPageEditor extends LitElement {
       selectSmartRule: (id: string | undefined) => {
         this.selectedSmartRuleId = id;
       },
+      ...(this.onOpenDesigner === undefined ? {} : {
+        openDesigner: (tileId: string) => this.onOpenDesigner?.(this.libraryItem?.id ?? pageId, tileId),
+      }),
       requestUpdate: () => this.requestUpdate(),
       deviceSiblings: (entityId: string) => watchDeviceSiblings(this.hass?.entities, entityId),
       loadImageSize: (url: string) => this.loadImageSize(url),
@@ -2180,7 +2188,7 @@ export class WaPageEditor extends LitElement {
     // saves it. Every `all` rule of a smart page the draft changed is
     // resolved from Home Assistant's states as they are at the send (part
     // 3f batch 3).
-    const prepare = (document: WatchPagesDocument): WatchPagesDocument => resolveSmartPagesBeforeSave(scrubWatchOrphanTriggers(document), draft.base, this.hass?.states);
+    const prepare = prepareWatchPagesSave(() => draft.base, () => this.hass?.states);
     const running = saveWatchPagesDraft(draft, { prepare, ...libraryItemIO(hass, this.lib.store, item) });
     // This element follows its own save as it would another's; the reload
     // after it happens there (`saveEnded`).
@@ -6711,7 +6719,7 @@ export class WaPageEditor extends LitElement {
     @container (max-width: 820px) {
       .pe-hint { display: none; }
     }
-  `, tileSettingsStyles, tileHeadStyles, specialSettingsStyles, appSettingsStyles, templateEditorStyles, pageSettingsStyles, addTileStyles, smartSettingsStyles, libraryModeStyles, onEachDeviceStyles, headBarStyles];
+  `, tileSettingsStyles, tileHeadStyles, specialSettingsStyles, appSettingsStyles, designerSettingsStyles, templateEditorStyles, pageSettingsStyles, addTileStyles, smartSettingsStyles, libraryModeStyles, onEachDeviceStyles, headBarStyles];
 }
 
 if (!customElements.get("wa-page-editor")) {

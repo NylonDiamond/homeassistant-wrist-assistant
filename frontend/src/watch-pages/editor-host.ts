@@ -162,6 +162,10 @@ export interface WatchPagesEditorHost {
   endCoalesce(): void;
   /** Select a tile of the selected page by id (one just added), or none. */
   selectTile(id: string | undefined): void;
+  /** Open a Designer tile of the selected page in the complication editor
+   * (`designerPath`), by its id. Absent where there is no editor to open
+   * (a test host): its Edit design button is then off. */
+  readonly openDesigner?: (tileId: string) => void;
   /** On a smart page, the selected rule's id as the document has it (the
    * rule the Rules card shows, the per-domain style edits, and whose tiles
    * the preview draws full); undefined when none is selected or the page is

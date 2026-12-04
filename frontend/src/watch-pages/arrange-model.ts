@@ -210,7 +210,7 @@ export function arrangeLookOfKey(arrange: TileArrange | undefined): ArrangeLook 
  * a removed kind or a kind only the iPhone draws). */
 export function arrangeOffered(tile: WatchPageTile): boolean {
   const kind = tileKind(tileEntityId(tile));
-  return kind !== "divider" && kind !== "spacer" && kind !== "template" && !isWatchRemovedTileKind(kind) && !isWatchPhoneTileKind(kind);
+  return kind !== "divider" && kind !== "spacer" && kind !== "template" && kind !== "designer" && !isWatchRemovedTileKind(kind) && !isWatchPhoneTileKind(kind);
 }
 
 // ── the part being placed ───────────────────────────────────────────────

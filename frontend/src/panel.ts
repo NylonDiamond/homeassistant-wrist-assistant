@@ -52,6 +52,7 @@ import {
 } from "./ha-api.js";
 import {
   type CustomComplicationConfig,
+  encodeConfig,
   type NamedValue,
   type ValueKind,
   type Element as CElement,
@@ -161,7 +162,7 @@ import { type WatchAppSync, readWatchAppSync, summaryUnknown, summaryWatchAppSyn
 import { type PickerForm, type TabMemory, browseAllTab, designAddressStep, listPageEscape, listPageLead, listPageShown, listPageState, listPageStyles, listsReady, pickTab, pickerSurfaceClass, restoreTab } from "./list-page.js";
 import { COMP_SEARCH_PLACEHOLDER, EMPTY_DESIGN_TEXT, type DesignSearchText, deleteEmptyAsk, deleteEmptyDone, designSearchText, designTextMatches, deviceStripNote, foldShelf, isEmptyDesign, queueAfterFailure, queueDeviceTick, queueOrder, shelfFoldCount } from "./complication-cards.js";
 import { askNewPageOn, deviceTabsStyles, focusedOnBoard, noteBoardFocus, renderDeviceTabs, tabIcon } from "./library/device-tabs.js";
-import { compile, elementKeys, keyFor, mergeSplitRenders, parseValueDocument, splitDocuments, type Compiled } from "./compiler.js";
+import { compile, deriveDataSources, elementKeys, keyFor, mergeSplitRenders, parseValueDocument, splitDocuments, type Compiled } from "./compiler.js";
 import {
   type EntityState,
   type ForcedBranches,
@@ -335,7 +336,7 @@ import {
 } from "./editors.js";
 import { previewTintFor, previewWarnings, renderShapeArt } from "./shapePreviews.js";
 import { sampleListItem, withListSeeds } from "./list-seeds.js";
-import { type PresetEnv, type PresetKind, type PresetSpec, LAYER_PRESETS, applyPreset, presetSpec } from "./presets.js";
+import { type PresetEnv, type PresetKind, type PresetSpec, COMPLICATION_ONLY_PRESETS, LAYER_PRESETS, applyPreset, presetSpec } from "./presets.js";
 import { type AddVariant, addPreview } from "./add-previews.js";
 import { presetColor, presetPreview } from "./preset-previews.js";
 import {
@@ -473,7 +474,13 @@ import {
   COMPLICATIONS_PATH, type LibraryItemRef, type PanelTab, WATCH_SCREENS, WATCH_SETTINGS_SCREEN, type WatchScreen, deviceListPath, deviceScreenPath, editorKeysLive, iphoneInnerRoute, iphoneScreenOf,
   iphoneScreenPath, isPlainClick, isSaveKey, landingPath, navigatePanel, reopensDesign,
   type BarTab, DEVICES_ALL, SHARED_PATH, barTabOfScreen, designPath, designRouteOf, devicePath, libraryItemPath, libraryRouteOf, panelUrl, redirectPath, renderTabBar, screenIdOf, shellStyles, swallowsSaveKey, tabOfRoute, tabPath, watchScreenOf, watchScreenPath, watchScreenSentence,
+  type DesignerRouteRef, designerPath, designerRouteOf,
 } from "./shell.js";
+import {
+  DESIGNER_FAMILY, DESIGNER_KEY, DESIGNER_MAX_BYTES, DESIGNER_MAX_LAYERS, DESIGNER_MAX_TEMPLATE_CHARS, DESIGNER_NEEDS_TEXT, DESIGNER_VERSION,
+  designerAudit, designerBoxOf, designerBudgetOf, designerBudgetProblems, designerConfigForEdit, designerConfigOf, designerDesignOf, designerKb, designerSizeOf, designerTapProblems, designerTileBox,
+} from "./watch-pages/designer-tile.js";
+import type { WatchPageTile } from "./watch-pages/model.js";
 import { adoptRouteWatch, iphoneRouteOwner, loadWatchPick, resolveWatchPick, saveWatchPick, watchRouteOwner } from "./watch-pick.js";
 import { ROW_OWN_SCREENS, WATCH_SCREEN_LOOK, type WatchScreenId, markRowMore, renderDeviceOwnRow, renderWatchRow, rowHasScreen, showRowLink, unsavedScreens, watchRowStyles } from "./watch-row.js";
 import { headBarStyles } from "./head-bar.js";
@@ -688,6 +695,55 @@ function inspectKey(i: Inspect): string {
 }
 
 type Conflict = { current: ComplicationRecord | null; message: string };
+
+/** The complication editor's own open design, put aside while a Designer
+ * tile has the editor, and put back when it closes. */
+interface DesignerStash {
+  draft?: Draft;
+  savedDraft?: Draft;
+  selectedId?: string;
+  savedName?: string;
+  inspect: Inspect;
+  activeFamily: FamilyKind;
+  forced: ForcedBranches;
+  page: number;
+  readOnlyReason?: string;
+  readOnlyDetail?: string;
+  parseError?: string;
+}
+
+/** A Designer tile open in the complication editor
+ * (`/library/pages/<page>/designer/<tile>`, app repo
+ * docs/designer_tile_plan_2026-12.md). Its draft is the editor's `draft`. */
+interface DesignerOpen extends DesignerRouteRef {
+  /** The tile's box from its spans (`designerTileBox`), in points. */
+  box: { width: number; height: number };
+  size: { colSpan: number; rowSpan: number };
+  /** The tile's name, for the bar. */
+  name: string;
+  status: "loading" | "ready" | "missing" | "failed";
+  error?: string;
+  saving: boolean;
+  /** The line under the bar: the last save's outcome, or why it was refused. */
+  note?: { tone: "ok" | "warn" | "err"; text: string };
+  stash: DesignerStash;
+}
+
+/** A stash with no design in it. */
+function blankDesignerStash(): DesignerStash {
+  return { inspect: { kind: "general" }, activeFamily: DESIGNER_FAMILY, forced: new Map(), page: 1 };
+}
+
+/** The module that reads and saves a Designer tile through its page, loaded
+ * the first time one opens. */
+let designerIO: Promise<typeof import("./watch-pages/designer-io.js")> | undefined;
+function loadDesignerIO(): Promise<typeof import("./watch-pages/designer-io.js")> {
+  designerIO ??= import("./watch-pages/designer-io.js").catch((err: unknown) => {
+    designerIO = undefined;
+    throw err;
+  });
+  return designerIO;
+}
 /** What a small drawing of a complication has to ask Home Assistant for. */
 type CardData = Pick<ResolveContext, "templateResults" | "historySeries" | "listItems">;
 
@@ -1733,6 +1789,15 @@ export class WristAssistantPanel extends LitElement {
   @state() private records: ComplicationRecord[] = [];
   @state() private selectedId?: string;
   @state() private draft?: Draft;
+  /** The Designer tile open in the editor, while its address shows. Its
+   * draft is `draft`, and the complication's own is in its `stash`. */
+  @state() private designer?: DesignerOpen;
+  /** Bumped each time a Designer tile opens, so a late read for one that
+   * closed is dropped. */
+  private designerRun = 0;
+  /** Set by the editor's own way out of a Designer tile, which has asked
+   * about unsaved work already. */
+  private designerLeaveAsked = false;
   /** The draft a save made here produced, so the line beside Save speaks
    * only of that save. Any other draft (another design, a reload) is not it. */
   private savedDraft?: Draft;
@@ -6270,6 +6335,14 @@ export class WristAssistantPanel extends LitElement {
 
   `, formEntityStyles, css`
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .ent-box.needs { animation: none; } }
+  `, css`
+    /* A Designer tile's card in the inspector: its size and budget. */
+    .dz-facts { display: flex; flex-direction: column; gap: 4px; }
+    .dz-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--wa-muted); }
+    .dz-row b { color: var(--wa-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .dz-row.bad b { color: var(--error-color, #db4437); }
+    .dz-over { margin: 4px 0 0; color: var(--error-color, #db4437); font-size: 12px; }
+    .dz-needs { margin-top: 2px; }
   `, watchSettingsStyles, watchPagesHookStyles, shellStyles, syncPillStyles, watchFrameStyles, watchPagePreviewStyles, homeStyles, addressStyles, allPagesHookStyles, watchRowStyles, headBarStyles, listPageStyles, helpSheetStyles, teachStyles, boardStyles, boardStackStyles, compBoardStyles, homeLineupStyles, homeAllStyles];
 
   // ── lifecycle ─────────────────────────────────────────────────────────
@@ -6430,7 +6503,7 @@ export class WristAssistantPanel extends LitElement {
   /** What a drag passes to the gesture: the grid, and whether snapping is on
    * before Alt flips it. */
   private snapTarget(family: DrawableFamily): { snap: { step: Grid; on: boolean } } {
-    return { snap: { step: gridFor(this.gridStep, DESIGN_BOX[family]), on: this.snapGrid } };
+    return { snap: { step: gridFor(this.gridStep, this.boxOf(family)), on: this.snapGrid } };
   }
 
   /**
@@ -6447,7 +6520,7 @@ export class WristAssistantPanel extends LitElement {
       .map((el) => effectivePlacement(cfg, family, el))
       .filter((p) => !p.isHidden)
       .map((p) => p.frame);
-    return { guides: { lines: guideCandidates(others), threshold: guideThreshold(DESIGN_BOX[family]) } };
+    return { guides: { lines: guideCandidates(others), threshold: guideThreshold(this.boxOf(family)) } };
   }
 
   /** What a gesture reports its guides through: straight onto the canvas. */
@@ -6674,7 +6747,17 @@ export class WristAssistantPanel extends LitElement {
     switch (screenIdOf(route)) {
       // A name typed in the bar saves as the field lets go of it, so these two
       // can be dirty only because that save has not landed yet.
-      case "pages": return { dirty: watchPagesDirty(), drop: dropWatchPagesDrafts, saves: watchPagesSavesDone() };
+      // A Designer tile open from its page counts with the page's drafts,
+      // so one question covers both, and a yes drops both: the tile may be
+      // a new one only the page draft holds.
+      case "pages": {
+        const design = designerRouteOf(route) !== undefined && this.designer?.status === "ready" && this.draft?.dirty === true;
+        const drop = () => {
+          dropWatchPagesDrafts();
+          if (this.designer !== undefined) this.leaveDesigner();
+        };
+        return { dirty: watchPagesDirty() || design, drop, saves: watchPagesSavesDone() };
+      }
       case "menus": return { dirty: watchMenusDirty(), drop: dropWatchMenusDrafts };
       case "status-pages": return { dirty: watchStatusPagesDirty(), drop: dropWatchStatusPagesDrafts, saves: watchStatusPagesSavesDone() };
       case "rooms":
@@ -6787,6 +6870,7 @@ export class WristAssistantPanel extends LitElement {
         this.route = navigatePanel(this.route, from.path, true) ?? from;
       }
     }
+    this.syncDesigner(changed);
     this.syncDesignAddress(changed);
     if (changed.has("rawOpen") && this.rawOpen && !this.draft) this.rawOpen = false;
     // The list page coming into view or going, and the Browse dialog, which
@@ -7537,8 +7621,15 @@ export class WristAssistantPanel extends LitElement {
         this.lastPushSeconds = typeof reply.last_push_seconds === "number" ? reply.last_push_seconds : null;
       }
       if (this.appliedToken === this.serverToken) this.endSendWait();
-      const still = this.records.find((r) => r.id === this.selectedId);
-      if (still) {
+      // While a Designer tile has the editor, `draft` and `selectedId` are the
+      // tile's, and the complication open before it waits in the stash: a
+      // reply then must neither open a record over the tile nor drop the
+      // stashed design (`clearDraft` would blank the stash). It is looked at
+      // again on the next reply after the tile closes.
+      const still = this.designer !== undefined ? undefined : this.records.find((r) => r.id === this.selectedId);
+      if (this.designer !== undefined) {
+        // Nothing: see above.
+      } else if (still) {
         if (this.draft && this.draft.dirty) {
           // Keep the draft; tell the user the server moved.
           this.remoteRevision = still.revision !== this.draft.baseRevision ? still.revision : undefined;
@@ -7729,6 +7820,12 @@ export class WristAssistantPanel extends LitElement {
   }
 
   private clearDraft() {
+    // A Designer tile has the editor: what is cleared is the complication's
+    // own design, put aside until the tile closes. The tile's draft stays.
+    if (this.designer !== undefined) {
+      this.designer = { ...this.designer, stash: blankDesignerStash() };
+      return;
+    }
     if (this.deviceQueue.size > 0) this.deviceQueue = new Map();
     this.deviceQueueHeld = false;
     // A different document starts on its first page, with nothing playing: the
@@ -7751,6 +7848,256 @@ export class WristAssistantPanel extends LitElement {
     // Where the last write landed was about the complication that is going.
     this.copyStatus = undefined;
     this.copyOpen = undefined;
+  }
+
+  // ── a Designer tile in the editor ─────────────────────────────────────
+  // App repo docs/designer_tile_plan_2026-12.md, "Panel". The tile's address
+  // opens the complication editor on its design, in its box; the editor's own
+  // complication is put aside meanwhile and comes back as it was.
+
+  /** Open, keep or close the Designer tile the address names. Called on every
+   * draw. A move away with unsaved design work asks first, unless the
+   * editor's own way out has asked already; a no puts the address back. */
+  private syncDesigner(changed: PropertyValues) {
+    const want = designerRouteOf(this.route);
+    const open = this.designer;
+    const same = open !== undefined && want !== undefined
+      && open.pageId.toUpperCase() === want.pageId.toUpperCase() && open.tileId.toUpperCase() === want.tileId.toUpperCase();
+    if (same) {
+      // The same tile at another device's address: only Back's way changes.
+      if (open.from !== want.from) {
+        const { from: _from, ...rest } = open;
+        this.designer = want.from === undefined ? rest : { ...rest, from: want.from };
+      }
+      return;
+    }
+    if (open === undefined && want === undefined) return;
+    if (open !== undefined) {
+      const asked = this.designerLeaveAsked;
+      this.designerLeaveAsked = false;
+      if (!asked && open.status === "ready" && this.draft?.dirty === true && changed.has("route")
+        && !window.confirm(discardPrompt(this.draft.config.name || "this design"))) {
+        this.route = navigatePanel(this.route, designerPath(open.pageId, open.tileId, open.from), true) ?? this.route;
+        return;
+      }
+      this.leaveDesigner();
+    }
+    if (want !== undefined) this.enterDesigner(want);
+  }
+
+  /** Put the complication's own design aside and start reading the tile. */
+  private enterDesigner(want: DesignerRouteRef) {
+    const stash: DesignerStash = {
+      ...(this.draft === undefined ? {} : { draft: this.draft }),
+      ...(this.savedDraft === undefined ? {} : { savedDraft: this.savedDraft }),
+      ...(this.selectedId === undefined ? {} : { selectedId: this.selectedId }),
+      ...(this.savedName === undefined ? {} : { savedName: this.savedName }),
+      inspect: this.inspect,
+      activeFamily: this.activeFamily,
+      forced: this.forced,
+      page: this.page,
+      ...(this.readOnlyReason === undefined ? {} : { readOnlyReason: this.readOnlyReason }),
+      ...(this.readOnlyDetail === undefined ? {} : { readOnlyDetail: this.readOnlyDetail }),
+      ...(this.parseError === undefined ? {} : { parseError: this.parseError }),
+    };
+    this.stopTour();
+    this.draft = undefined;
+    this.savedDraft = undefined;
+    this.selectedId = undefined;
+    this.savedName = undefined;
+    this.readOnlyReason = undefined;
+    this.readOnlyDetail = undefined;
+    this.parseError = undefined;
+    this.conflict = undefined;
+    this.remoteRevision = undefined;
+    this.saveError = undefined;
+    this.resetEditorView();
+    const run = ++this.designerRun;
+    this.designer = { ...want, box: designerTileBox(6, 4), size: { colSpan: 6, rowSpan: 4 }, name: "", status: "loading", saving: false, stash };
+    void this.loadDesigner(run);
+  }
+
+  /** What the canvas and the inspector show, back to a fresh start. */
+  private resetEditorView() {
+    this.inspect = { kind: "general" };
+    this.activeFamily = DESIGNER_FAMILY;
+    this.forced = new Map();
+    this.page = 1;
+    this.multi = new Set();
+    this.rowEditListId = undefined;
+    this.showTaps = false;
+    this.tapFocus = false;
+    this.addSheet = undefined;
+    this.frameLayout = undefined;
+    this.compiled = undefined;
+    this.compiledDocument = undefined;
+    this.historySignature = "";
+    this.templateResults = new Map();
+    this.templateKeyErrors = new Map();
+    this.templateError = undefined;
+  }
+
+  /** Read the tile through its page (`designer-io.ts`), then open its design. */
+  private async loadDesigner(run: number) {
+    const open = this.designer;
+    if (open === undefined) return;
+    try {
+      const io = await loadDesignerIO();
+      const found = await io.openDesignerTile(this.hass, open.pageId, open.tileId);
+      if (run !== this.designerRun || this.designer === undefined) return;
+      if (found === undefined) {
+        this.designer = { ...this.designer, status: "missing" };
+        return;
+      }
+      this.startDesigner(found.tile);
+    } catch (err) {
+      if (run !== this.designerRun || this.designer === undefined) return;
+      this.designer = { ...this.designer, status: "failed", error: errText(err) };
+    }
+  }
+
+  /** The tile's design in the editor, at the tile's box. A design that does
+   * not read opens empty, and the line under the bar says so. */
+  private startDesigner(tile: WatchPageTile) {
+    const open = this.designer;
+    if (open === undefined) return;
+    const stored = tile[DESIGNER_KEY];
+    const unreadable = stored !== undefined && stored !== null && designerConfigOf(tile) === undefined;
+    const cfg = designerConfigForEdit(tile);
+    const label = typeof tile.customLabel === "string" ? tile.customLabel.trim() : "";
+    this.draft = new Draft(cfg, 0);
+    this.savedDraft = this.draft;
+    this.savedName = cfg.name;
+    this.resetEditorView();
+    // As `openRecord` checks a record: a design a newer panel wrote, or one
+    // with keys this panel does not know, opens read only, since a save here
+    // would drop what it cannot read. Never "Saving replaces it" for one.
+    const audit = designerAudit(tile);
+    this.readOnlyReason = undefined;
+    this.readOnlyDetail = undefined;
+    if (audit.schema > this.maxSchemaVersion || audit.version > DESIGNER_VERSION) {
+      this.readOnlyReason = newerVersionText();
+      this.readOnlyDetail = audit.schema > this.maxSchemaVersion
+        ? `This design is schema v${audit.schema}. This integration reads up to v${this.maxSchemaVersion}.`
+        : `This design is Designer version ${audit.version}. This panel reads up to version ${DESIGNER_VERSION}.`;
+    } else if (audit.unknown.length > 0) {
+      this.readOnlyReason = `${newerVersionText()} Saving here would drop the parts this panel does not know.`;
+      this.readOnlyDetail = `Fields this panel does not know: ${audit.unknown.slice(0, 5).join(", ")}${audit.unknown.length > 5 ? ` and ${audit.unknown.length - 5} more` : ""}.`;
+    }
+    this.designer = {
+      ...open,
+      status: "ready",
+      size: designerSizeOf(tile),
+      box: designerBoxOf(tile),
+      name: label === "" ? "Designer" : label,
+      ...(unreadable && this.readOnlyReason === undefined
+        ? { note: { tone: "warn" as const, text: "The design saved on this tile could not be read, so it opens empty. Saving replaces it." } }
+        : {}),
+    };
+    this.pictureTimeMs = Date.now();
+    this.recompile();
+    this.refreshOpenPictures();
+    this.scheduleTemplates(0);
+  }
+
+  /** Close the tile and put the complication's own design back as it was. */
+  private leaveDesigner() {
+    const open = this.designer;
+    if (open === undefined) return;
+    this.designerRun++;
+    this.designer = undefined;
+    this.stopTour();
+    const st = open.stash;
+    this.resetEditorView();
+    this.draft = st.draft;
+    this.savedDraft = st.savedDraft;
+    this.selectedId = st.selectedId;
+    this.savedName = st.savedName;
+    this.inspect = st.inspect;
+    this.activeFamily = st.activeFamily;
+    this.forced = st.forced;
+    this.page = st.page;
+    this.readOnlyReason = st.readOnlyReason;
+    this.readOnlyDetail = st.readOnlyDetail;
+    this.parseError = st.parseError;
+    if (this.draft !== undefined) {
+      this.recompile();
+      this.refreshOpenPictures();
+      this.scheduleTemplates(0);
+    }
+  }
+
+  /** The editor's own way out of the tile: Back, or Done after a save. Asks
+   * first when the design holds unsaved work. */
+  private leaveDesignerTo(path: string) {
+    const open = this.designer;
+    if (open?.status === "ready" && this.draft?.dirty === true && !window.confirm(discardPrompt(this.draft.config.name || "this design"))) return;
+    this.designerLeaveAsked = true;
+    this.goTo(path);
+  }
+
+  /** The page a Designer tile's Back goes to. */
+  private designerBackPath(open: DesignerOpen): string {
+    return libraryItemPath("pages", open.pageId, open.from);
+  }
+
+  /**
+   * Save the design into its tile: refused with the reason when it is read
+   * only, over its budget, names something left blank or has a tap a tile
+   * cannot run, else saved into the page as Home Assistant holds it, only
+   * this tile's design changed (`saveDesignerTile`), with the compiled
+   * template and the entities it reads. Then, with `close`, back to the page.
+   */
+  private async saveDesigner(close = false) {
+    const open = this.designer;
+    const d = this.draft;
+    if (open === undefined || open.status !== "ready" || d === undefined || open.saving) return;
+    if (!d.dirty) {
+      if (close) this.leaveDesignerTo(this.designerBackPath(open));
+      return;
+    }
+    if (this.readOnlyReason !== undefined) {
+      this.designer = { ...open, note: { tone: "err", text: `Not saved. ${this.readOnlyReason}` } };
+      return;
+    }
+    const refusal = saveRefusal(d.config, this.layerNamer()) ?? designerTapProblems(d.config).join(" ");
+    if (refusal !== undefined && refusal !== "") {
+      this.designer = { ...open, note: { tone: "err", text: refusal } };
+      return;
+    }
+    if (documentNamesPartMdi(d.config)) {
+      await this.icons.mdiLoaded?.();
+      d.refreshIconPaths();
+    }
+    const design = designerDesignOf(d.config);
+    const problems = designerBudgetProblems(designerBudgetOf(design));
+    if (problems.length > 0) {
+      this.designer = { ...open, note: { tone: "err", text: `Not saved. ${problems.join(" ")}` } };
+      return;
+    }
+    const run = this.designerRun;
+    const submitted = structuredClone(d.config);
+    submitted.dataSources = deriveDataSources(submitted);
+    this.designer = { ...open, saving: true };
+    let outcome: { ok: true; note?: string } | { ok: false; message: string };
+    try {
+      const io = await loadDesignerIO();
+      outcome = await io.saveDesignerTile(this.hass, open.pageId, open.tileId, design);
+    } catch (err) {
+      outcome = { ok: false, message: errText(err) };
+    }
+    if (run !== this.designerRun || this.designer === undefined) return;
+    if (!outcome.ok) {
+      this.designer = { ...this.designer, saving: false, note: { tone: "err", text: outcome.message } };
+      return;
+    }
+    if (this.draft === d) {
+      this.draft = d.commit(0, encodeConfig(submitted) as Record<string, unknown>);
+      this.savedDraft = this.draft;
+    }
+    this.designer = { ...this.designer, saving: false, ...(outcome.note === undefined ? { note: undefined } : { note: { tone: "warn", text: outcome.note } }) };
+    this.flashSaved();
+    if (close) this.leaveDesignerTo(this.designerBackPath(this.designer));
   }
 
   private confirmDiscard(): boolean {
@@ -8319,6 +8666,9 @@ export class WristAssistantPanel extends LitElement {
       toggleSecMenu: (id, open) => this.toggleSecMenu(id, open),
       ...(this.rowEditList() ? { rowEditListId: this.rowEditListId! } : {}),
       setRowEdit: (listId) => this.setRowEdit(listId),
+      // A Designer tile's layers are authored in the tile's box, and its taps
+      // leave out what belongs to a watch face.
+      ...(this.designer === undefined ? {} : { designBox: this.designer.box, tileDesigner: true }),
     };
   }
 
@@ -8820,6 +9170,11 @@ export class WristAssistantPanel extends LitElement {
   // ── save / delete ─────────────────────────────────────────────────────
 
   private async save(asNew = false) {
+    // A Designer tile saves into its page, never into the complication store.
+    if (this.designer !== undefined) {
+      if (!asNew) await this.saveDesigner();
+      return;
+    }
     if (this.draftSave) return;
     const run = this.saveDraft(asNew);
     this.draftSave = run;
@@ -9428,6 +9783,7 @@ export class WristAssistantPanel extends LitElement {
       dataAgeSeconds: this.templateFetchedAt === undefined ? undefined : (Date.now() - this.templateFetchedAt) / 1000,
       testedEntities: withTests ? new Set(this.testValues.keys()) : new Set(),
       pictureTimeMs: this.pictureTimeMs,
+      ...(this.designer === undefined ? {} : { designBox: this.designer.box }),
     };
   }
 
@@ -9534,7 +9890,7 @@ export class WristAssistantPanel extends LitElement {
         <button class="tb" ?disabled=${off}
           title="Try the complication the way the watch draws it: no grid, no handles, no tap boxes. Taps really run, so a toggle really toggles. Escape closes."
           @click=${() => this.openDemo()}>${glyph(svg`<path d="M3 1.8L11 6.5L3 11.2Z" />`, true)}<span class="word">Demo</span></button>` : nothing}
-      <span class="case-tool preview-tool" data-menu="case">
+      ${this.designer !== undefined ? nothing : html`<span class="case-tool preview-tool" data-menu="case">
         <button class="tb ${tint.on !== undefined ? "lit" : ""}" aria-haspopup="menu" aria-expanded=${caseOpen ? "true" : "false"}
           aria-label=${drawable ? `Preview as ${deviceCase.label}, ${tintWord.toLowerCase()}` : `Preview as ${deviceCase.label}`}
           title=${drawable
@@ -9553,7 +9909,7 @@ export class WristAssistantPanel extends LitElement {
             ${FACE_TINTS.map((c) => html`<button class="row" role="menuitemradio" aria-checked=${c.hex === tint.on ? "true" : "false"}
               @click=${() => pickTint(c.hex)}><i class="tint-dot" style=${`--sw:${c.hex}`}></i>${c.label} ${tint.word}</button>`)}` : nothing}
         </div>` : nothing}
-      </span>
+      </span>`}
       ${drawable ? html`${this.renderSnapMenu()}
       <button class="tb" ?disabled=${off}
         title="Layers in 3D: the face taken apart, every layer on its own sheet floating over the one under it. Drag to turn it."
@@ -9760,7 +10116,7 @@ export class WristAssistantPanel extends LitElement {
     const face = resolveAll(cfg, this.buildContext(), this.forced)[this.canvasFamily];
     return html`<div class="row-strip">
       ${face
-        ? html`<span class="row-strip-thumb">${renderLayerThumb(face, [list.payload.id], { icons: this.icons, imageSizes: this.imageSizes, width: THUMB_W, height: THUMB_H })}</span>`
+        ? html`<span class="row-strip-thumb">${renderLayerThumb(face, [list.payload.id], { icons: this.icons, imageSizes: this.imageSizes, width: THUMB_W, height: THUMB_H, ...this.designBoxOpt() })}</span>`
         : nothing}
       <span class="row-strip-text">Designing the row of <b>${layerTitle(list, ctx)}</b>. Every row draws these layers.</span>
       <button @click=${() => this.setRowEdit(undefined)}>Done</button>
@@ -9973,7 +10329,7 @@ export class WristAssistantPanel extends LitElement {
   private renderZoomDialog(family: DrawableFamily, layouts: ResolvedAll, deviceCase: PreviewCase) {
     const cfg = this.draft?.config;
     if (!cfg) return nothing;
-    const slot = slotFor(deviceCase, family);
+    const slot = this.slotOf(deviceCase, family);
     // The picture's own aspect: the slot for rectangular and circular, and the
     // 104 × 124 screen quadrant the corner preview draws (renderer.ts).
     const ratio = family === "corner" ? 104 / 124 : slot.width / slot.height;
@@ -10084,10 +10440,10 @@ export class WristAssistantPanel extends LitElement {
     const layout = layouts[family];
     const cfg = this.canvasConfig();
     if (!layout || !cfg) return nothing;
-    const slot = slotFor(deviceCase, family);
+    const slot = this.slotOf(deviceCase, family);
     const ratio = family === "corner" ? 104 / 124 : slot.width / slot.height;
     const ctx = describeContext(this.host());
-    const base = { icons: this.icons, imageSizes: this.imageSizes, slot, ...previewTintFor(family, this.previewAsPhone, this.previewTint) };
+    const base = { icons: this.icons, imageSizes: this.imageSizes, slot, ...this.designBoxOpt(), ...this.previewTintOpt(family) };
     const layers = layout.elements.filter((el) => !el.isHidden && el.kind !== "tap").flatMap((el) => {
       const src = elementIn(cfg, el.id);
       return src ? [{ id: el.id, src }] : [];
@@ -10203,7 +10559,7 @@ export class WristAssistantPanel extends LitElement {
     const cfg = this.draft?.config;
     const layout = layouts[family];
     if (!cfg || !layout) return nothing;
-    const slot = slotFor(deviceCase, family);
+    const slot = this.slotOf(deviceCase, family);
     const ratio = family === "corner" ? 104 / 124 : slot.width / slot.height;
     const pages = usesPages(cfg) ? this.pageCount() : 1;
     const note = this.demoNote;
@@ -10212,7 +10568,8 @@ export class WristAssistantPanel extends LitElement {
       icons: this.icons,
       imageSizes: this.imageSizes,
       slot,
-      ...previewTintFor(family, this.previewAsPhone, this.previewTint),
+      ...this.designBoxOpt(),
+      ...this.previewTintOpt(family),
       ...(flashOn
         ? {
           flash: {
@@ -10325,7 +10682,7 @@ export class WristAssistantPanel extends LitElement {
     pt.x = e.clientX;
     pt.y = e.clientY;
     const local = pt.matrixTransform(ctm.inverse());
-    const design = CANVAS[family];
+    const design = this.boxOf(family);
     if (design.width <= 0 || design.height <= 0) return undefined;
     return { x: local.x / design.width, y: local.y / design.height };
   }
@@ -10991,7 +11348,7 @@ export class WristAssistantPanel extends LitElement {
     // does nothing.
     const ownsX = anchor !== undefined && !chartAnchorIsColumn(anchor.at) && anchor.place !== "through";
     const plotOwnsY = anchor !== undefined && chartAnchorIsColumn(anchor.at) && anchor.place === "through";
-    const design = DESIGN_BOX[family as DrawableFamily];
+    const design = this.boxOf(family as DrawableFamily);
     const startNudge = { dx: anchor?.dx ?? 0, dy: anchor?.dy ?? 0 };
     // A move starts from where the anchor draws the layer, not from its saved
     // frame, which for a marker sits in the corner of the face. Starting there
@@ -11257,7 +11614,7 @@ export class WristAssistantPanel extends LitElement {
     const px = dx * step;
     const py = dy * step;
     const family = this.canvasFamily;
-    const box = DESIGN_BOX[family];
+    const box = this.boxOf(family);
     if (this.multi.size >= 2) return this.nudgeMany([...this.multi], family, box, `nudge-multi-${family}`, px, py);
     if (this.inspect.kind === "group") {
       // The same unit a drag moves: the group, or the locked group around it.
@@ -11347,7 +11704,7 @@ export class WristAssistantPanel extends LitElement {
    * cornerTileSide), so its gestures normalise against the tile.
    */
   private gestureCanvas(family: DrawableFamily): { width: number; height: number } {
-    const fit = fitBox(this.previewSlot(family), family);
+    const fit = fitBox(this.previewSlot(family), family, this.designer?.box);
     if (family !== "corner") return { width: fit.width, height: fit.height };
     const corner = this.draft?.config.perFamily.corner;
     const hasBezel = !!corner?.bezelText || !!corner?.bezelGauge;
@@ -12035,13 +12392,107 @@ export class WristAssistantPanel extends LitElement {
       onOpenItem: (id: string) => this.goTo(libraryItemPath(ref.kind, id, ref.from)),
       // It promises the order, which only the column has, whichever view is kept.
       onOpenBoard: (ownerId: string) => { noteBoardFocus(ref.kind, ownerId); this.goTo(listFocusPath(list, ownerId)); },
+      onOpenDesigner: (pageId: string, tileId: string) => this.goTo(designerPath(pageId, tileId, ref.from)),
     };
     if (ref.kind === "menus") return renderWatchMenusView(input);
     if (ref.kind === "status_pages") return renderWatchStatusPagesView(input);
     return renderWatchPagesView(input);
   }
 
+  /** A design's cost against a Designer tile's caps, worked out once per
+   * document: the inspector and the bar both read it on every drag. */
+  private designerBudget(cfg: CustomComplicationConfig): ReturnType<typeof designerBudgetOf> {
+    if (this.designerBudgetMemo?.cfg === cfg) return this.designerBudgetMemo.budget;
+    const budget = designerBudgetOf(designerDesignOf(cfg));
+    this.designerBudgetMemo = { cfg, budget };
+    return budget;
+  }
+  private designerBudgetMemo?: { cfg: CustomComplicationConfig; budget: ReturnType<typeof designerBudgetOf> };
+
+  /** The Designer tile card in the inspector: its size and box, its budget,
+   * and the app it needs. */
+  private renderDesignerFacts(open: DesignerOpen, cfg: CustomComplicationConfig) {
+    const b = this.designerBudget(cfg);
+    const over = designerBudgetProblems(b);
+    const row = (label: string, value: string, bad: boolean) => html`<div class="dz-row ${bad ? "bad" : ""}"><span>${label}</span><b>${value}</b></div>`;
+    return html`<div class="dz-facts">
+      ${row("Size", `${open.size.colSpan} × ${open.size.rowSpan}, ${open.box.width} × ${open.box.height} pt`, false)}
+      ${row("Layers", `${b.layers} of ${DESIGNER_MAX_LAYERS}`, b.layers > DESIGNER_MAX_LAYERS)}
+      ${row("Design", `${designerKb(b.bytes)} of ${designerKb(DESIGNER_MAX_BYTES)}`, b.bytes > DESIGNER_MAX_BYTES)}
+      ${row("Template", `${b.templateChars} of ${DESIGNER_MAX_TEMPLATE_CHARS} characters`, b.templateChars > DESIGNER_MAX_TEMPLATE_CHARS)}
+      ${over.length > 0 ? html`<p class="dz-over">${over.join(" ")}</p>` : nothing}
+      <p class="hint">The size is the tile's: change it under Designer in the tile's settings, and the layers stretch with it. Text and icons keep their point sizes.</p>
+      <p class="hint dz-needs">${DESIGNER_NEEDS_TEXT}. An older app draws a grey tile.</p>
+    </div>`;
+  }
+
+  /**
+   * A Designer tile in the complication editor: a bar of its own (back to the
+   * page, the tile's name and size, undo, the budget, Save and Done), then
+   * the editor's three columns at the tile's box, without the device strip,
+   * the preview size and the shape's own tap.
+   */
+  private renderDesigner(open: DesignerOpen) {
+    this.frameLayout = undefined;
+    const back = () => this.leaveDesignerTo(this.designerBackPath(open));
+    const d = this.draft;
+    const ready = open.status === "ready" && d !== undefined;
+    const dirty = ready && d.dirty;
+    const budget = ready ? this.designerBudget(d.config) : undefined;
+    const over = budget === undefined ? [] : designerBudgetProblems(budget);
+    const fit = this.narrow
+      ? { columns: 1 as const, left: this.colLeft, right: this.colRight }
+      : columnFit(this.panelWidth, this.colLeft, this.colRight);
+    const status = !ready ? undefined
+      : open.saving ? html`<span class="tb-saved" role="status"><span class="tb-saved-l">Saving…</span></span>`
+      : dirty ? html`<span class="tb-saved warn" role="status"><i class="tb-saved-dot" aria-hidden="true"></i><span class="tb-saved-l">Unsaved changes</span></span>`
+      : html`<span class="tb-saved ok ${this.savedFlash ? "flash" : ""}" role="status">${uiIcon("check")}<span class="tb-saved-l">Saved</span></span>`;
+    const bar = html`<header class=${fit.columns === 1 ? "stacked" : nothing}>
+      <button class="tb-btn tb-back" title="Back to the page" @click=${back}>${uiIcon("left")}<span>Page</span></button>
+      <span class="tb-div" aria-hidden="true"></span>
+      <span class="tb-crumb">
+        <span class="tb-shape">${open.name || "Designer"}</span>
+        <span class="tb-crumb-dot" aria-hidden="true">·</span>
+        <span class="tb-crumb-page" title=${`Layers are drawn in the tile's box, ${open.box.width} × ${open.box.height} points on a 46 mm watch`}>Designer tile, ${open.size.colSpan} × ${open.size.rowSpan}</span>
+      </span>
+      <span class="spacer"></span>
+      ${ready ? html`${this.renderBarUndo(d)}${status}
+        <button class="primary save ${dirty ? "dirty" : ""}" @click=${() => void this.saveDesigner()}
+          ?disabled=${!dirty || open.saving || over.length > 0 || this.readOnlyReason !== undefined}
+          title=${over.length > 0 ? over.join(" ") : dirty ? `Save into the tile and the page (${KEY_MOD}S)` : "Nothing to save"}>${open.saving ? "Saving…" : "Save"}</button>
+        <button class="tb-btn" ?disabled=${open.saving || over.length > 0} title="Save if anything changed, then go back to the page"
+          @click=${() => void this.saveDesigner(true)}>Done</button>` : nothing}
+    </header>`;
+    if (open.status === "loading") return html`${bar}<div class="card">Loading the tile…</div>`;
+    if (open.status === "missing") {
+      return html`${bar}<div class="card error">This Designer tile is not on its page any more. <button class="link" @click=${back}>Back to the page</button></div>`;
+    }
+    if (open.status === "failed" || d === undefined) {
+      return html`${bar}<div class="card error">The tile could not be read: ${open.error ?? "unknown error"}. <button class="link" @click=${back}>Back to the page</button></div>`;
+    }
+    return html`
+      ${bar}
+      ${open.note !== undefined ? html`<div class="banner ${open.note.tone === "ok" ? "" : open.note.tone} link-note" role="status"><span>${open.note.text}</span>
+        <button class="link" @click=${() => { if (this.designer) this.designer = { ...this.designer, note: undefined }; }}>Dismiss</button></div>` : nothing}
+      ${this.readOnlyReason !== undefined ? html`<div class="banner warn link-note" title=${this.readOnlyDetail ?? nothing}><span><b>Read only.</b> ${this.readOnlyReason}</span></div>` : nothing}
+      ${over.length > 0 ? html`<div class="banner err link-note"><span><b>Over the tile's budget.</b> ${over.join(" ")}</span></div>` : nothing}
+      ${this.helpOpen ? this.renderHelpDialog() : nothing}
+      ${this.savePartOpen ? this.renderSavePartDialog() : nothing}
+      ${this.renderAddSheet()}
+      ${fit.columns === 1 ? this.renderMiniFace() : nothing}<div class="layout cols-${fit.columns}"
+        style="--wa-left:${fit.left}px;--wa-right:${fit.right}px">
+        <div class="column left">${this.renderPages()}${this.renderLayers()}${this.renderSharedValues()}${this.renderPresetDialog()}</div>
+        ${this.renderGutter("left")}
+        <div class="column canvas">${this.renderCanvas()}</div>
+        ${this.renderGutter("right")}
+        <div class="column inspector card">${this.renderInspector()}</div>
+      </div>`;
+  }
+
   private renderTab() {
+    // A Designer tile of a page, in the complication editor. Before the
+    // library item: its address is under the page's.
+    if (this.designer !== undefined) return this.renderDesigner(this.designer);
     // Before the tabs: a library item's address marks its kind's tab too.
     const item = libraryRouteOf(this.route);
     if (item !== undefined) return this.renderLibraryItem(item);
@@ -19203,7 +19654,8 @@ export class WristAssistantPanel extends LitElement {
     const kinds = KIND_ORDER.filter((k) => familyAllowsKind(this.activeFamily, k));
     const cards: readonly AddCard[] = kinds.flatMap((k) =>
       ADD_VARIANTS[k] ?? [{ kind: k, title: KIND_LABEL[k], blurb: `Add a blank ${KIND_LABEL[k].toLowerCase()} layer` }]);
-    const offered = LAYER_PRESETS.filter((p) => p.families === undefined || p.families.includes(this.activeFamily));
+    const offered = LAYER_PRESETS.filter((p) => (p.families === undefined || p.families.includes(this.activeFamily))
+      && (this.designer === undefined || !COMPLICATION_ONLY_PRESETS.has(p.kind)));
     const query = this.addQuery.trim();
     const searching = query !== "";
     const found = filterAddOffers(query, cards, offered);
@@ -19508,7 +19960,7 @@ export class WristAssistantPanel extends LitElement {
       @click=${(e: Event) => { e.stopPropagation(); this.selectGroundTap(); }}
       @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); this.selectGroundTap(); } }}>
       <span class="tap-glyph">${uiIcon("tap")}</span>
-      <span class="tap-words">${describeTapAction(act)}</span>
+      <span class="tap-words">${describeTapAction(act, this.designer !== undefined)}</span>
       ${edit && !isDefaultTap(act) ? html`<button class="icon danger tap-del" title="Put the default back: refresh this complication" aria-label="Reset the background's tap to refresh"
         @click=${(e: Event) => { e.stopPropagation(); this.tapHover = undefined; this.mutate((c) => { c.tapAction = { type: "refresh" }; }); }}>${uiIcon("delete")}</button>` : nothing}
     </div>`;
@@ -19663,7 +20115,7 @@ export class WristAssistantPanel extends LitElement {
     let rowPage: number | undefined;
     const thumb = (ids: readonly string[], clearFace = false) =>
       face
-        ? html`<span class="thumb ${clearFace ? "clear" : ""}">${renderLayerThumb(face, ids, { icons: this.icons, imageSizes: this.imageSizes, width: thumbW, height: thumbH, clearFace })}</span>`
+        ? html`<span class="thumb ${clearFace ? "clear" : ""}">${renderLayerThumb(face, ids, { icons: this.icons, imageSizes: this.imageSizes, width: thumbW, height: thumbH, clearFace, ...this.designBoxOpt() })}</span>`
         : html`<span class="thumb"></span>`;
     const paged = usesPages(cfg);
     const pageCount = paged ? pagesSpecOf(cfg).count : 1;
@@ -19695,7 +20147,7 @@ export class WristAssistantPanel extends LitElement {
       // action's full name made the badge the widest thing in a 300px row, so
       // it is the tooltip that says what the tap does.
       const tapAct = el.kind === "tap" ? el.payload.action : undefined;
-      const tapTitle = el.kind === "tap" ? `Tappable · ${describeTapAction(el.payload.action)}` : undefined;
+      const tapTitle = el.kind === "tap" ? `Tappable · ${describeTapAction(el.payload.action, this.designer !== undefined)}` : undefined;
       const states = statesSummary(el.payload.rules);
       const templateError = this.templateKeyErrors.size === 0 ? undefined
         : [...elementKeys(el, cfg.values)].map((k) => this.templateKeyErrors.get(k)).find((e) => e !== undefined);
@@ -19720,7 +20172,7 @@ export class WristAssistantPanel extends LitElement {
           @click=${(e: Event) => { e.stopPropagation(); this.selectTap(id); }}
           @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); this.selectTap(id); } }}>
           <span class="tap-glyph">${uiIcon("tap")}</span>
-          <span class="tap-words">${describeTapAction(act)}</span>
+          <span class="tap-words">${describeTapAction(act, this.designer !== undefined)}</span>
           ${where === "tap" ? nothing : html`<span class="tap-where">${where}</span>`}
           ${edit ? html`<button class="icon danger tap-del" title="Remove the tap, keep the layer" aria-label="Remove the tap"
             @click=${(e: Event) => { e.stopPropagation(); this.removeTap(id); }}>${uiIcon("delete")}</button>` : nothing}
@@ -19736,7 +20188,7 @@ export class WristAssistantPanel extends LitElement {
         ${thumb([id])}
         <span class="name">
           <b><span class="nm-t">${layerTitle(el, ctx)}</span>${needBadge(slots?.layers.get(id), !slots?.direct.has(id))}</b>
-          <small><span class="kind">${KIND_LABEL[el.kind]}</span> · ${layerMeta(el, resolver, this.historySeries, eff.size)}</small>
+          <small><span class="kind">${KIND_LABEL[el.kind]}</span> · ${layerMeta(el, resolver, this.historySeries, eff.size, this.designer !== undefined)}</small>
           ${rich ? html`<span class="facts">${layerFacts(this.host(), family, el, eff).map((f) => html`<span class="fact"><b>${f.label}</b> ${f.value}</span>`)}</span>` : nothing}
         </span>
         <span class="right">
@@ -20071,7 +20523,7 @@ export class WristAssistantPanel extends LitElement {
           <small title=${ground.meta}>${ground.meta}</small>
         </span>
         <span class="right"><span class="ground-cap">${ground.caption}</span></span>
-        ${this.groundTapStrip(cfg, edit)}
+        ${this.designer !== undefined ? nothing : this.groundTapStrip(cfg, edit)}
       </div>
       </div>
     </div>`;
@@ -22055,7 +22507,7 @@ export class WristAssistantPanel extends LitElement {
    * 104 × 124 screen quadrant the corner preview draws (renderer.ts). The
    * zoom and demo dialogs size their face from the same number. */
   private faceRatio(family: DrawableFamily, deviceCase: PreviewCase): number {
-    const slot = slotFor(deviceCase, family);
+    const slot = this.slotOf(deviceCase, family);
     return family === "corner" ? 104 / 124 : slot.width / slot.height;
   }
 
@@ -22074,6 +22526,8 @@ export class WristAssistantPanel extends LitElement {
    * unticked ones fold into "+ Add to a device".
    */
   private renderCanvasDevices(cfg: CustomComplicationConfig) {
+    // A Designer tile is on the devices its page is on, which the page says.
+    if (this.designer !== undefined) return nothing;
     const question = "Which devices do you want this on?";
     const row = this.openRow();
     if (!row) {
@@ -22205,7 +22659,7 @@ export class WristAssistantPanel extends LitElement {
     // Layers picked for grouping, in the list or on the face, outline as well,
     // so the pick reads the same in both places.
     const outlineIds = [...new Set([...groupIds, ...this.multi])];
-    const slot = slotFor(deviceCase, family);
+    const slot = this.slotOf(deviceCase, family);
     // A tap strip under the pointer in the Layers list shows its tap the way
     // a click on it would: review mode, narrowed to that tap's box (every box
     // for the Background row's strip). Nothing is selected by it, so no
@@ -22237,7 +22691,7 @@ export class WristAssistantPanel extends LitElement {
       : this.multi.size >= 2 ? this.pickBoxFor(cfg, family)
       : shown.kind === "group" && ins.kind === "group" && ins.id === shown.id ? this.groupBoxFor(cfg, family, shown.id) : undefined;
     const opts = {
-      icons: this.icons, imageSizes: this.imageSizes, tapAreas: true, quietTaps: true, slot,
+      icons: this.icons, imageSizes: this.imageSizes, tapAreas: true, quietTaps: true, slot, ...this.designBoxOpt(),
       ...(groupBox ? { groupBox } : {}),
       highlightId: focus ?? peek ?? highlightId,
       ...(outlineIds.length > 0 && !review && peek === undefined ? { highlightIds: outlineIds } : {}),
@@ -22249,7 +22703,7 @@ export class WristAssistantPanel extends LitElement {
       // because that is all a Lock Screen widget can be. A Home Screen tile is
       // tinted the iPhone way instead: no ground of its own, and every layer
       // painted in the tint at the brightness it was drawn in.
-      ...previewTintFor(family, this.previewAsPhone, this.previewTint),
+      ...this.previewTintOpt(family),
       ...(focus !== undefined ? { tapFocusId: focus } : {}),
       // A tap strip under the pointer adds its box and nothing else: the face
       // stays at full strength rather than graying out around it.
@@ -22329,9 +22783,9 @@ export class WristAssistantPanel extends LitElement {
       if (layout) {
         face = html`<div class="preview ${family}" style=${`--wa-ratio:${this.faceRatio(family, deviceCase)}`}>
           ${renderLayout(layout, {
-            icons: this.icons, imageSizes: this.imageSizes, slot: slotFor(deviceCase, family),
+            icons: this.icons, imageSizes: this.imageSizes, slot: this.slotOf(deviceCase, family), ...this.designBoxOpt(),
             ...(shown.kind === "layer" ? { highlightId: shown.id } : {}),
-            ...previewTintFor(family, this.previewAsPhone, this.previewTint),
+            ...this.previewTintOpt(family),
           })}
         </div>`;
       }
@@ -22350,7 +22804,7 @@ export class WristAssistantPanel extends LitElement {
    * empty. Drawn over the face, not into it, and never saved. */
   private renderFirstRunNote(family: FamilyKind) {
     return html`<div class="first-run-note">
-      <div class="fr-title">This is your ${slotWord(family, this.previewAsPhone)}.</div>
+      <div class="fr-title">This is your ${this.designer !== undefined ? "tile" : slotWord(family, this.previewAsPhone)}.</div>
       <div class="fr-sub">It is empty. Add a layer to draw something on it.</div>
     </div>`;
   }
@@ -22363,7 +22817,8 @@ export class WristAssistantPanel extends LitElement {
    */
   private renderFirstRunTiles() {
     const family = this.activeFamily;
-    const presets = LAYER_PRESETS.filter((p) => p.families === undefined || p.families.includes(family)).length;
+    const presets = LAYER_PRESETS.filter((p) => (p.families === undefined || p.families.includes(family))
+      && (this.designer === undefined || !COMPLICATION_ONLY_PRESETS.has(p.kind))).length;
     const pic = (tile: FirstRunTile) => {
       switch (tile.id) {
         case "value": return html`<span class="fr-big">72°</span>`;
@@ -22384,7 +22839,9 @@ export class WristAssistantPanel extends LitElement {
           <span class="fr-pic">${pic(t)}</span><span class="fr-name">${t.title}</span><small>${t.blurb}</small>
         </button>`)}
       </div>
-      <div class="fr-foot">Or press <b>+ Add</b> in Layers for everything, or <button class="link" @click=${() => this.openImportDialog()}>import a shared one</button>.</div>
+      <div class="fr-foot">${this.designer !== undefined
+        ? html`Or press <b>+ Add</b> in Layers for everything.`
+        : html`Or press <b>+ Add</b> in Layers for everything, or <button class="link" @click=${() => this.openImportDialog()}>import a shared one</button>.`}</div>
     </div>`;
   }
 
@@ -22456,6 +22913,10 @@ export class WristAssistantPanel extends LitElement {
     if (designing) {
       tail = html`one cell of <b>${layerTitle(designing, ctx)}</b>, scaled up. Drag and size the row's layers here.
         <button class="link" @click=${() => this.setRowEdit(undefined)}>Done designing</button>`;
+    } else if (this.showTaps && this.designer !== undefined) {
+      // A Designer tile has no tap of its own: a tap on no tap layer does
+      // nothing (app repo docs/designer_tile_plan_2026-12.md, "Taps").
+      tail = html`Every tap zone is outlined. Where two overlap, the one higher in Layers wins. A tap anywhere else on the tile does nothing.`;
     } else if (this.showTaps && this.focusTapId() === undefined && isDrawable(family)) {
       // The whole complication's tap: pink is where it runs. When the layers'
       // tap zones leave no room at all, say so, since the pink is then gone
@@ -23105,7 +23566,17 @@ export class WristAssistantPanel extends LitElement {
    * there is nothing to say its Lock Screen shapes are a phone's rather than a
    * watch's, and it previews in full color the way it always has. */
   private get previewAsPhone(): boolean {
-    return deviceKindOf(this.selectedOwner) === "iphone";
+    // A Designer tile is a page tile, never a Lock Screen widget, whatever
+    // device the complication editor had picked.
+    return this.designer === undefined && deviceKindOf(this.selectedOwner) === "iphone";
+  }
+
+  /** The tint a preview of `family` draws with: the Lock Screen's white or
+   * the tint picked in the case menu. None for a Designer tile, which the
+   * devices draw in its own colours, and whose canvas has no case menu to
+   * clear one. */
+  private previewTintOpt(family: DrawableFamily): ReturnType<typeof previewTintFor> {
+    return this.designer === undefined ? previewTintFor(family, this.previewAsPhone, this.previewTint) : {};
   }
 
   /** The open shape's name in the canvas head. On an iPhone a watch-sized
@@ -23115,7 +23586,25 @@ export class WristAssistantPanel extends LitElement {
   }
 
   private previewSlot(family: DrawableFamily) {
-    return slotFor(this.currentCase(), family);
+    return this.slotOf(this.currentCase(), family);
+  }
+
+  /** The box the open document's layers are authored in: a Designer tile's
+   * own box while one is open (`designerTileBox`), else the shape's. */
+  private boxOf(family: DrawableFamily): { width: number; height: number } {
+    return this.designer?.box ?? DESIGN_BOX[family];
+  }
+
+  /** The slot the open document draws in: a Designer tile's box itself, else
+   * the device's slot for the shape. */
+  private slotOf(deviceCase: PreviewCase, family: DrawableFamily): { width: number; height: number } {
+    return this.designer?.box ?? slotFor(deviceCase, family);
+  }
+
+  /** The renderer's `designBox` for a picture of the open document: the
+   * Designer tile's box, or nothing for a complication. */
+  private designBoxOpt(): { designBox?: { width: number; height: number } } {
+    return this.designer === undefined ? {} : { designBox: this.designer.box };
   }
 
   // ── inspector ─────────────────────────────────────────────────────────
@@ -23128,10 +23617,10 @@ export class WristAssistantPanel extends LitElement {
    */
   private crumbs(cfg: CustomComplicationConfig, picked?: number) {
     const ins = this.inspect;
-    const name = cfg.name.trim() || "Complication";
+    const name = this.designer !== undefined ? this.designer.name || "Designer" : cfg.name.trim() || "Complication";
     const here = (color: string, kind: string, label: string) => html`<span class="kchip" style=${`--k:${color}`}>${kind}</span><span class="nm" title=${label}>${label}</span>`;
     if (picked === undefined && ins.kind === "general") {
-      return html`<div class="crumbs">${here(SECTION_COLOR.complication, "Complication", name)}</div>`;
+      return html`<div class="crumbs">${here(SECTION_COLOR.complication, this.designer !== undefined ? "Designer" : "Complication", name)}</div>`;
     }
     // The root deselects, and with nothing selected the inspector is the
     // complication itself.
@@ -23241,6 +23730,15 @@ export class WristAssistantPanel extends LitElement {
     // shape, and a card for something that draws in Control Center was one
     // more thing to read past on every document that will never have one.
     const control = this.inControlView;
+    if (ins.kind === "general" && this.designer !== undefined) {
+      return html`
+        <div class="insp-head">${this.crumbs(cfg)}</div>
+        <div class="insp-body" style=${editable} @change=${() => this.draft?.endGesture()}>
+          ${card(host, "complication", "Designer tile", this.renderDesignerFacts(this.designer, cfg),
+            { color: SECTION_COLOR.complication, icon: "watch", alwaysOpen: true })}
+          <p class="insp-note">${this.touch ? "Tap" : "Click"} a layer on the tile or in the list to edit it. A Tap layer runs its action on the watch and the iPhone; a tap anywhere else on the tile does nothing.</p>
+        </div>`;
+    }
     if (ins.kind === "general" || control) {
       // Refresh, the tap action and the flash belong to the shapes, so on the
       // control's tab the card is the shape alone. What this complication is,
@@ -23670,7 +24168,7 @@ function historySpanWords(minutes: number): string {
 
 /** The second line of a Layers row: the live reading and the one look fact
  * that tells this layer from its neighbours. */
-function layerMeta(el: CElement, resolver: Resolver, historySeries: Map<string, string>, size?: number): unknown {
+function layerMeta(el: CElement, resolver: Resolver, historySeries: Map<string, string>, size?: number, tile = false): unknown {
   // What the layer reads right now takes the live-value color here too, so a
   // row in the list and the card on the right agree about which half of the
   // line is the house talking.
@@ -23698,7 +24196,7 @@ function layerMeta(el: CElement, resolver: Resolver, historySeries: Map<string, 
     }
     case "shape": return `${colorWords(el.payload.colorSlot.baseColorHex)}${el.payload.borderColorHex ? " · border" : ""}`;
     case "image": return el.payload.contentMode === "fill" ? "fill" : "fit";
-    case "tap": return describeTapAction(el.payload.action);
+    case "tap": return describeTapAction(el.payload.action, tile);
     case "chartTimes": return `${el.payload.timeLabelCount} times · ${el.payload.labelSize} pt`;
     case "chartDots": return `${el.payload.dots === "all" ? "every reading" : "auto"}${el.payload.size === undefined ? "" : ` · ${el.payload.size} pt`}`;
     case "chartGrid": return `${el.payload.lines} ${el.payload.lines === 1 ? "line" : "lines"} · ${el.payload.thickness} pt`;

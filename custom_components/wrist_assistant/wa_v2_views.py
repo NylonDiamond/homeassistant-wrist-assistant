@@ -158,6 +158,8 @@ from .const import (
     APP_UPDATE_MESSAGE,
     COMPLICATION_MAX_PER_OWNER,
     COMPLICATION_MAX_SCHEMA_VERSION,
+    DELTA_MAX_DESIGN_TEMPLATE_CHARS,
+    DESIGN_TEMPLATE_PREFIX,
     DOMAIN,
     MIN_SUPPORTED_APP_PROTOCOL_VERSION,
     WA_PROTOCOL_VERSION,
@@ -724,7 +726,14 @@ class WAActionView(HomeAssistantView):
 # Input caps on a delta poll. A real watch sends a few hundred entity ids in
 # a few KB; these leave room for the largest home and refuse the rest before
 # any of it reaches the coordinator.
-DELTA_MAX_BODY_BYTES = 256 * 1024
+DELTA_MAX_TEMPLATES = 100
+# The body cap covers the template caps this server advertises: 256 KiB for
+# the entity lists and ordinary templates, as before designer tiles, plus
+# every one of the 100 templates at a designer tile's 16384 code points,
+# twice over for JSON escaping (a quote goes as two bytes). Without the room
+# a device with many designs got a 413 for the whole poll, and every update
+# stopped with it.
+DELTA_MAX_BODY_BYTES = 256 * 1024 + 2 * DELTA_MAX_TEMPLATES * DELTA_MAX_DESIGN_TEMPLATE_CHARS
 
 # The longest body /v2/action reads. The largest op body is a watch's logs
 # (``WATCH_LOGS_MAX_BODY_BYTES``, 2 MiB); the room over it lets a slightly
@@ -737,7 +746,8 @@ ACTION_MAX_BODY_BYTES = WATCH_LOGS_MAX_BODY_BYTES + 1024 * 1024
 # 4 KiB; anything near this cap is not a pairing.
 PAIR_MAX_BODY_BYTES = 16 * 1024
 DELTA_MAX_ENTITIES = 2000
-DELTA_MAX_TEMPLATES = 100
+# Every template key but a designer tile's (`design_`), which may be up to
+# `DELTA_MAX_DESIGN_TEMPLATE_CHARS` (const.py); see `_template_char_cap`.
 DELTA_MAX_TEMPLATE_CHARS = 4096
 DELTA_MAX_SUMMARY_ENTITIES = 2000
 DELTA_MAX_CUSTOM_ENTITIES = 2000
@@ -799,6 +809,15 @@ async def _read_capped_json(request: Request, limit: int) -> Any:
     return json.loads(raw)
 
 
+def _template_char_cap(key: Any) -> int:
+    """The longest template a delta poll may send under ``key``, in code
+    points: ``DELTA_MAX_DESIGN_TEMPLATE_CHARS`` for a designer tile's
+    (``design_``), ``DELTA_MAX_TEMPLATE_CHARS`` for any other."""
+    if isinstance(key, str) and key.startswith(DESIGN_TEMPLATE_PREFIX):
+        return DELTA_MAX_DESIGN_TEMPLATE_CHARS
+    return DELTA_MAX_TEMPLATE_CHARS
+
+
 def _delta_over_caps(payload: dict[str, Any]) -> str | None:
     """Why a delta poll asks for more than the caps allow, or None. Counted on
     what was sent, before junk entries are filtered out."""
@@ -809,11 +828,13 @@ def _delta_over_caps(payload: dict[str, Any]) -> str | None:
     if isinstance(templates, dict):
         if len(templates) > DELTA_MAX_TEMPLATES:
             return f"templates is limited to {DELTA_MAX_TEMPLATES} entries"
-        if any(
-            isinstance(v, str) and len(v) > DELTA_MAX_TEMPLATE_CHARS
-            for v in templates.values()
-        ):
-            return f"a template is limited to {DELTA_MAX_TEMPLATE_CHARS} characters"
+        for key, value in templates.items():
+            cap = _template_char_cap(key)
+            if not isinstance(value, str) or len(value) <= cap:
+                continue
+            if cap == DELTA_MAX_TEMPLATE_CHARS:
+                return f"a template is limited to {DELTA_MAX_TEMPLATE_CHARS} characters"
+            return f"a designer tile's template is limited to {cap} characters"
     have = payload.get("template_have")
     if isinstance(have, dict) and len(have) > DELTA_MAX_TEMPLATES:
         return f"template_have is limited to {DELTA_MAX_TEMPLATES} entries"
@@ -1029,9 +1050,9 @@ class WADeltaView(HomeAssistantView):
                 if isinstance(k, str) and isinstance(v, str) and k and v
             }
 
-        # The template tiles' texts the device holds, by key, each as its
-        # hash (`tile_text_hash`), read only beside a template list. Junk
-        # entries are dropped.
+        # The template tiles' and designer tiles' texts the device holds, by
+        # key, each as its hash (`tile_text_hash`), read only beside a
+        # template list. Junk entries are dropped.
         raw_have = payload.get("template_have")
         template_have: dict[str, str] | None = None
         if templates is not None and isinstance(raw_have, dict):

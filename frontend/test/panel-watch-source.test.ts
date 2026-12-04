@@ -199,7 +199,10 @@ describe("the watch screens under the row", () => {
     expect(leave.indexOf("confirmDiscard")).toBeLessThan(leave.indexOf("kept.drop();"));
     const kept = method("  private screenDraft(");
     for (const line of [
-      `case "pages": return { dirty: watchPagesDirty(), drop: dropWatchPagesDrafts, saves: watchPagesSavesDone() };`,
+      // A Designer tile open from a page counts with the page's drafts, and a
+      // yes drops both, so the question comes once.
+      `return { dirty: watchPagesDirty() || design, drop, saves: watchPagesSavesDone() };`,
+      `dropWatchPagesDrafts();\n          if (this.designer !== undefined) this.leaveDesigner();`,
       `case "menus": return { dirty: watchMenusDirty(), drop: dropWatchMenusDrafts };`,
       `case "status-pages": return { dirty: watchStatusPagesDirty(), drop: dropWatchStatusPagesDrafts, saves: watchStatusPagesSavesDone() };`,
       `case "point": return { dirty: watchRoomsDirty(), drop: dropWatchRoomsDrafts };`,
