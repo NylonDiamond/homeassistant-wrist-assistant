@@ -12,6 +12,7 @@
 // docs/designer_tile_plan_2026-12.md is the contract.
 
 import { duplicateAs } from "../copies.js";
+import { designFingerprint } from "../gallery.js";
 import { isDrawable, supportedFamilies } from "../layouts.js";
 import { type CustomComplicationConfig, type FamilyKind, liftChartOwnMarks, parseConfig, schemaVersionFor } from "../model.js";
 import { DESIGNER_FAMILY } from "./designer-budget.js";
@@ -77,12 +78,14 @@ export interface DesignerStartList {
 
 /**
  * The home's saved complications a tile can start from, by name. A record
- * that is deleted, does not read, or has no shape with a canvas is left out,
- * and a design linked across devices (one `linkId`) is offered once.
+ * that is deleted, does not read, has no layer, or has no shape with a
+ * canvas is left out, and a design on several devices (one `linkId`, or the
+ * same layers under the same name) is offered once.
  */
 export function designerStartChoices(lists: readonly DesignerStartList[]): DesignerStartChoice[] {
   const out: DesignerStartChoice[] = [];
   const links = new Set<string>();
+  const same = new Set<string>();
   const ids = new Set<string>();
   for (const list of lists) {
     for (const record of list.records) {
@@ -94,11 +97,19 @@ export function designerStartChoices(lists: readonly DesignerStartList[]): Desig
         continue;
       }
       const shape = designerStartShape(cfg);
-      if (shape === undefined) continue;
+      if (shape === undefined || cfg.elements.length === 0) continue;
       if (cfg.linkId !== undefined) {
         if (links.has(cfg.linkId)) continue;
         links.add(cfg.linkId);
       }
+      let print: string;
+      try {
+        print = `${cfg.name.trim().toLowerCase()}\u0000${designFingerprint(cfg)}`;
+      } catch {
+        print = record.id;
+      }
+      if (same.has(print)) continue;
+      same.add(print);
       ids.add(record.id);
       out.push({ id: record.id, name: cfg.name.trim() || "Untitled", ownerName: list.ownerName, shape, config: cfg });
     }

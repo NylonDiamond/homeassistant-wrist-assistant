@@ -116,4 +116,19 @@ describe("the saved complications offered", () => {
     expect(choices).toHaveLength(1);
     expect(choices[0]!.ownerName).toBe("Watch");
   });
+
+  it("offers the same design copied to another device once, and none with no layer", () => {
+    const one = saved("rectangular", "Copied");
+    const two = structuredClone(one);
+    two.id = "OTHER";
+    const renamed = structuredClone(one);
+    renamed.id = "THIRD";
+    renamed.name = "Copied again";
+    const empty = newConfig("Empty", 0, "rectangular");
+    const choices = designerStartChoices([
+      { ownerName: "Watch", records: [record(one), record(empty)] },
+      { ownerName: "Second watch", records: [record(two), record(renamed)] },
+    ]);
+    expect(choices.map((c) => c.name)).toEqual(["Copied", "Copied again"]);
+  });
 });
