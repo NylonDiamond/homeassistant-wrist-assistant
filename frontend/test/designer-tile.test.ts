@@ -559,71 +559,47 @@ function hostOn(items: WatchPageTile[], extra: Record<string, unknown> = {}) {
 }
 
 describe("the Add tile dialog", () => {
-  it("asks how the tile starts, then adds a blank one at the smallest size and opens it", () => {
-    const opened: [string, string | undefined][] = [];
+  it("adds a Designer tile at the smallest size at once, selected, and closes", () => {
+    const opened: unknown[] = [];
+    const selected: (string | undefined)[] = [];
     let closed = 0;
-    const { host, tiles } = hostOn([], { openDesigner: (id: string, start?: string) => opened.push([id, start]), close: () => { closed += 1; } });
+    const { host, tiles } = hostOn([], {
+      openDesigner: (...args: unknown[]) => opened.push(args),
+      selectTile: (id: string | undefined) => selected.push(id),
+      close: () => { closed += 1; },
+    });
     const add = host as unknown as AddTileHost;
-    let body = renderAddTile(add);
+    const body = renderAddTile(add);
     expect(flatten(body)).toContain("Designer");
-    expect(flatten(body)).not.toContain("How do you want to start?");
     click(body, "Designer<")();
-    body = renderAddTile(add);
-    const sheet = flatten(body);
-    expect(sheet).toContain("How do you want to start?");
-    for (const words of ["Blank", "From a complication", "Import a shared one"]) expect(sheet).toContain(words);
-    expect(sheet).toContain("Drag its corner on the page to change its size.");
-    expect(sheet).toContain("Needs HouseLit 3.3 or later");
-    // No size to pick: the tile's corner on the page sets it.
-    expect(sheet).not.toContain("How big is the tile?");
-    expect(sheet).not.toContain("12 × 6");
-    click(body, "Add and design")();
     expect(tiles()).toHaveLength(1);
     const tile = tiles()[0]!;
     expect([tile.colSpan, tile.rowSpan]).toEqual([DESIGNER_SIZE_PRESETS[0]!.colSpan, DESIGNER_SIZE_PRESETS[0]!.rowSpan]);
-    expect(opened).toEqual([[tile.id, "blank"]]);
+    expect(selected).toContain(tile.id);
     expect(closed).toBe(1);
-  });
-
-  it("adds a tile from a complication wide, as a rectangular complication is, and opens the list", () => {
-    const opened: [string, string | undefined][] = [];
-    const { host, tiles } = hostOn([], { openDesigner: (id: string, start?: string) => opened.push([id, start]) });
-    const add = host as unknown as AddTileHost;
-    let body = renderAddTile(add);
-    click(body, "Designer<")();
-    body = renderAddTile(add);
-    click(body, "From a complication<")();
-    body = renderAddTile(add);
-    click(body, "Add and pick a complication")();
-    expect([tiles()[0]!.colSpan, tiles()[0]!.rowSpan]).toEqual([12, 4]);
-    expect(opened).toEqual([[tiles()[0]!.id, "copy"]]);
-  });
-
-  it("adds a tile to import into at the same size", () => {
-    const opened: [string, string | undefined][] = [];
-    const { host, tiles } = hostOn([], { openDesigner: (id: string, start?: string) => opened.push([id, start]) });
-    const add = host as unknown as AddTileHost;
-    let body = renderAddTile(add);
-    click(body, "Designer<")();
-    body = renderAddTile(add);
-    click(body, "Import a shared one<")();
-    body = renderAddTile(add);
-    click(body, "Add and import")();
-    expect([tiles()[0]!.colSpan, tiles()[0]!.rowSpan]).toEqual([12, 4]);
-    expect(opened).toEqual([[tiles()[0]!.id, "import"]]);
-  });
-
-  it("offers no start choice where no editor can open", () => {
-    const { host } = hostOn([]);
-    const add = host as unknown as AddTileHost;
-    let body = renderAddTile(add);
-    click(body, "Designer<")();
-    body = renderAddTile(add);
-    expect(flatten(body)).not.toContain("How do you want to start?");
+    // The tile's settings offer how it starts; nothing opens yet.
+    expect(opened).toEqual([]);
   });
 });
 
 describe("the settings card", () => {
+  it("offers an empty tile the three ways to start", () => {
+    const tile = { ...newWatchTile({ kind: "designer", size: { colSpan: 6, rowSpan: 4 } }, undefined, ids), gridCol: 0, gridRow: 0 };
+    const opened: [string, string | undefined][] = [];
+    const { host, tiles } = hostOn([tile], { openDesigner: (id: string, start?: string) => opened.push([id, start]) });
+    Object.defineProperty(host, "tileId", { value: tile.id });
+    Object.defineProperty(host, "tile", { get: () => tiles()[0]! });
+    const settings = host as unknown as TileSettingsHost;
+    const card = renderDesignerTask(settings);
+    const text = flatten(card);
+    expect(text).toContain("How do you want to start?");
+    expect(text).not.toContain("Edit design");
+    click(card, "Draw it<")();
+    click(card, "From a complication<")();
+    click(card, "Import a shared one<")();
+    expect(opened).toEqual([[tile.id, "blank"], [tile.id, "copy"], [tile.id, "import"]]);
+  });
+
   it("draws the design, Edit design, the sizes and the budget, and resizes the tile", () => {
     const tile = { ...newWatchTile({ kind: "designer", size: { colSpan: 6, rowSpan: 4 } }, undefined, ids), gridCol: 0, gridRow: 0, [DESIGNER_KEY]: designerDesignOf(sampleConfig()) };
     const opened: string[] = [];

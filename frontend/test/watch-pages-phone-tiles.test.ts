@@ -416,9 +416,9 @@ describe("the add dialog's order", () => {
     for (const words of [WATCH_ADD_KIND_WORDS.spacer, WATCH_ADD_KIND_WORDS.header, WATCH_ADD_KIND_WORDS.pageLink, WATCH_ADD_KIND_WORDS.peekLink, ...WATCH_APP_ADD_BUTTONS]) {
       expect(text).toContain(`<span class="at-kind-hint">${words.hint}</span>`);
     }
-    // The links and the Designer's size sheet open their list, so they say
-    // so; the others add at once.
-    expect(text.split("aria-expanded=false").length - 1).toBe(3);
+    // The two links open their list, so they say so; the others, the
+    // Designer too, add at once.
+    expect(text.split("aria-expanded=false").length - 1).toBe(2);
   });
 
   it("shows no count in the foot until the first add", () => {

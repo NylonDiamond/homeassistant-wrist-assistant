@@ -2,8 +2,8 @@
 // home's saved complications, or a shared one (watch-pages/designer-start.ts).
 
 import { describe, expect, it } from "vitest";
-import { type CustomComplicationConfig, type Element, encodeConfig, newConfig, newElement, normalizeOwnership } from "../src/model.js";
-import { designerCanStartFrom, designerSizeForShape, designerStartChoices, designerStartFrom, designerStartShape } from "../src/watch-pages/designer-start.js";
+import { type CustomComplicationConfig, type Element, encodeConfig, literal, newConfig, newElement, normalizeOwnership } from "../src/model.js";
+import { designerCanStartFrom, designerInlineAsRectangular, designerSizeForShape, designerStartChoices, designerStartFrom, designerStartShape } from "../src/watch-pages/designer-start.js";
 import { designerTileIsNew, resizeNewDesignerTile } from "../src/watch-pages/designer-io.js";
 import { takeWatchPagesRecord } from "../src/watch-pages/kept.js";
 import { libraryDraftKey } from "../src/library/item-mode.js";
@@ -175,5 +175,50 @@ describe("a new tile takes the shape of its first design", () => {
     expect(designerTileIsNew(pageId, id)).toBe(false);
     expect(resizeNewDesignerTile(pageId, id, { colSpan: 12, rowSpan: 6 })).toBe(false);
     expect([tilesOf(taken.draft.document)[0]!.colSpan, tilesOf(taken.draft.document)[0]!.rowSpan]).toEqual([6, 4]);
+  });
+});
+
+describe("an Inline-only design", () => {
+  function inline(parts?: boolean): CustomComplicationConfig {
+    const cfg = inlineOnly();
+    cfg.inline = {
+      value: { kind: { kind: "entityState", entityId: "sensor.power", displayName: "Power", domain: "sensor" }, format: { prefix: "Power: " } },
+      symbol: "bolt.fill",
+      ...(parts === true ? { parts: [{ id: "A1", value: literal(""), symbol: "house" }, { id: "A2", value: literal("Home ") }] } : {}),
+    } as CustomComplicationConfig["inline"];
+    return cfg;
+  }
+
+  it("is offered as its line on one Text layer", () => {
+    expect(designerCanStartFrom(inline())).toBe(true);
+    expect(designerStartShape(inline())).toBe("rectangular");
+    const cfg = designerInlineAsRectangular(inline())!;
+    expect(cfg.supportedFamilies).toEqual(["rectangular"]);
+    expect(cfg.inline).toBeUndefined();
+    expect(cfg.elements).toHaveLength(1);
+    const text = cfg.elements[0]!;
+    expect(text.kind).toBe("text");
+    const payload = (text as Extract<Element, { kind: "text" }>).payload;
+    expect(payload.value.format?.prefix).toBe("Power: ");
+    // The symbol goes in front as an icon part.
+    expect(payload.parts?.map((p) => p.icon?.kind)).toEqual([{ kind: "literal", value: "bolt.fill" }, undefined]);
+    expect(cfg.perFamily.rectangular!.placements[payload.id]!.frame.width).toBeGreaterThan(0.9);
+  });
+
+  it("keeps its parts, an icon part as an icon", () => {
+    const payload = (designerInlineAsRectangular(inline(true))!.elements[0] as Extract<Element, { kind: "text" }>).payload;
+    expect(payload.parts?.map((p) => p.id)).toEqual(["A1", "A2"]);
+    expect(payload.parts?.[0]!.icon).toEqual({ kind: { kind: "literal", value: "house" } });
+  });
+
+  it("starts a tile, and an empty line is not offered", () => {
+    const { config } = designerStartFrom(newDesignerDocument(), inline());
+    expect(config.elements).toHaveLength(1);
+    expect(designerBudgetProblems(designerBudgetOf(designerDesignOf(config)))).toEqual([]);
+    const choices = designerStartChoices([{ ownerName: "Watch", records: [
+      { id: "I1", document: encodeConfig(inline()) as Record<string, unknown> },
+      { id: "I2", document: encodeConfig(inlineOnly()) as Record<string, unknown> },
+    ] }]);
+    expect(choices.map((c) => [c.id, c.shape])).toEqual([["I1", "rectangular"]]);
   });
 });

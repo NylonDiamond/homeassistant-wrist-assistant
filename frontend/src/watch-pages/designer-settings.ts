@@ -49,6 +49,13 @@ export const WATCH_DESIGNER_WORDS = {
   apart: (watch: DesignerSize, phone: DesignerSize) =>
     `This tile is ${watch.colSpan} × ${watch.rowSpan} on the watch but ${phone.colSpan} × ${phone.rowSpan} on the iPhone. Pick a size to make both the same.`,
   budget: "Budget",
+  /** An empty tile's three ways to start (`DesignerStartWith`). */
+  startQuestion: "How do you want to start?",
+  starts: {
+    blank: { label: "Draw it", hint: "An empty design" },
+    copy: { label: "From a complication", hint: "One of your saved complications" },
+    import: { label: "Import a shared one", hint: "A share link or a gallery design" },
+  },
   unreadable: "The design saved on this tile cannot be read. Edit design starts a new one.",
 } as const;
 
@@ -160,14 +167,27 @@ export function renderDesignerTask(host: TileSettingsHost): TemplateResult {
   const budget = designerBudgetOf(tile[DESIGNER_KEY]);
   const over = designerBudgetProblems(budget);
   const canEdit = host.openDesigner !== undefined;
+  // A design that does not read opens empty in the editor, but is not
+  // offered the ways to start: Edit design says it starts a new one.
+  const stored = tile[DESIGNER_KEY];
+  const unreadable = stored !== undefined && stored !== null && designerConfigOf(tile) === undefined;
   const row = (label: string, value: string, bad: boolean) => html`<div class="dz-row ${bad ? "bad" : ""}"><span>${label}</span><b>${value}</b></div>`;
   return html`<div class="dz-card">
     ${designerPicture(host, 260, 180)}
-    <div class="dz-acts">
-      <button type="button" class="pe-btn pe-primary" ?disabled=${!canEdit || host.busy}
-        title=${canEdit ? WATCH_DESIGNER_WORDS.editTitle : WATCH_DESIGNER_WORDS.noEditor}
-        @click=${() => host.openDesigner?.(host.tileId)}>${WATCH_DESIGNER_WORDS.edit}</button>
-    </div>
+    ${canEdit && budget.layers === 0 && !unreadable
+      ? html`<div class="ts-sub">${WATCH_DESIGNER_WORDS.startQuestion}</div>
+        <div class="dz-starts">
+          ${(["blank", "copy", "import"] as const).map((how) => {
+            const words = WATCH_DESIGNER_WORDS.starts[how];
+            return html`<button type="button" class="dz-start ${how === "blank" ? "first" : ""}" ?disabled=${host.busy}
+              @click=${() => host.openDesigner?.(host.tileId, how)}><b>${words.label}</b><span>${words.hint}</span></button>`;
+          })}
+        </div>`
+      : html`<div class="dz-acts">
+        <button type="button" class="pe-btn pe-primary" ?disabled=${!canEdit || host.busy}
+          title=${canEdit ? WATCH_DESIGNER_WORDS.editTitle : WATCH_DESIGNER_WORDS.noEditor}
+          @click=${() => host.openDesigner?.(host.tileId)}>${WATCH_DESIGNER_WORDS.edit}</button>
+      </div>`}
     <div class="ts-sub">${WATCH_DESIGNER_WORDS.size}</div>
     <div class="dz-sizes" role="radiogroup" aria-label="Tile size">
       ${DESIGNER_SIZE_PRESETS.map((p) => {
@@ -197,6 +217,16 @@ export const designerSettingsStyles = css`
   .dz-prev > svg { display: block; }
   .dz-prev.dz-empty { display: flex; align-items: center; justify-content: center; padding: 8px; box-sizing: border-box; color: #8e8e93; font-size: 12px; text-align: center; }
   .dz-acts { display: flex; justify-content: center; }
+  .dz-starts { display: flex; flex-direction: column; gap: 6px; }
+  button.dz-start {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; padding: 8px 10px;
+    border: 1px solid var(--wa-line); border-radius: 10px; background: none; color: var(--wa-ink); font: inherit; font-size: 13px; cursor: pointer;
+  }
+  button.dz-start span { font-size: 12px; color: var(--wa-muted); }
+  button.dz-start:hover:not(:disabled) { border-color: var(--wa-accent); }
+  button.dz-start.first { border-color: var(--wa-accent); box-shadow: inset 0 0 0 1px var(--wa-accent); }
+  button.dz-start:disabled { opacity: .5; cursor: default; }
+  button.dz-start:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--wa-accent); }
   .dz-sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 6px; }
   button.dz-size {
     display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; padding: 6px 4px 4px;
