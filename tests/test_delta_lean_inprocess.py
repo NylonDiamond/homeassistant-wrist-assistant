@@ -1713,3 +1713,103 @@ def test_a_template_that_reads_a_new_entity_wakes_the_held_poll_for_it(coordinat
         assert hass.loop.time() - started < 2.0
 
     asyncio.run(run())
+
+
+# ── baselines move only with a reply that goes out ───────────────────────
+
+
+def _block_first_render(coord):
+    """Hold the next collect's renders until the returned event is set, and
+    say when it got there."""
+    evaluate = coord._evaluate_templates
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    async def held(*args, **kwargs):
+        if not entered.is_set():
+            entered.set()
+            await release.wait()
+        return await evaluate(*args, **kwargs)
+
+    coord._evaluate_templates = held
+    return entered, release
+
+
+def test_a_poll_superseded_during_its_renders_leaves_the_change_unsent(coordinator) -> None:
+    """The newer poll comes from the same cursor, so it must still send the
+    change the overtaken poll scanned but never delivered."""
+    module, hass, coord = coordinator
+    ent = "light.overtaken"
+    _set(hass, coord, ent, "off", {"brightness": 10})
+
+    async def run() -> None:
+        status, body = await _poll(coord, entities=[ent], attribute_diffs=True)
+        cursor = body["next_cursor"]
+        old = asyncio.create_task(
+            _poll(coord, since=cursor, timeout=10, attribute_diffs=True)
+        )
+        await asyncio.sleep(0.05)
+        entered, release = _block_first_render(coord)
+        _set(hass, coord, ent, "on", {"brightness": 200})
+        await asyncio.wait_for(entered.wait(), timeout=3)
+
+        status, body = await asyncio.wait_for(
+            _poll(coord, since=cursor, timeout=10, attribute_diffs=True), timeout=3
+        )
+        assert status == 200
+        assert [e["state"] for e in body["events"]] == ["on"]
+        release.set()
+        # The newer poll answered from its first collect without parking, so
+        # the older one may still go out; either way the change was sent.
+        await asyncio.wait_for(old, timeout=3)
+        session = coord._sessions["w1"]
+        assert session.last_sent_state[ent] == "on"
+        assert session.last_sent_attrs[ent]["brightness"] == 200
+
+    asyncio.run(run())
+
+
+def test_a_poll_cancelled_during_its_renders_leaves_the_change_unsent(coordinator) -> None:
+    module, hass, coord = coordinator
+    ent = "light.cancelled"
+    _set(hass, coord, ent, "off", {"brightness": 10})
+
+    async def run() -> None:
+        status, body = await _poll(coord, entities=[ent], attribute_diffs=True)
+        cursor = body["next_cursor"]
+        old = asyncio.create_task(
+            _poll(coord, since=cursor, timeout=10, attribute_diffs=True)
+        )
+        await asyncio.sleep(0.05)
+        entered, _release = _block_first_render(coord)
+        _set(hass, coord, ent, "on", {"brightness": 200})
+        await asyncio.wait_for(entered.wait(), timeout=3)
+        old.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await old
+
+        status, body = await _poll(coord, since=cursor, timeout=0, attribute_diffs=True)
+        assert status == 200
+        assert [e["state"] for e in body["events"]] == ["on"]
+
+    asyncio.run(run())
+
+
+def test_a_delivered_collect_still_moves_the_baselines(coordinator) -> None:
+    """With nothing in the way, the reply's baselines stand: the same change
+    is not sent twice."""
+    module, hass, coord = coordinator
+    ent = "light.delivered"
+    _set(hass, coord, ent, "off", {"brightness": 10})
+
+    async def run() -> None:
+        status, body = await _poll(coord, entities=[ent], attribute_diffs=True)
+        cursor = body["next_cursor"]
+        _set(hass, coord, ent, "on", {"brightness": 200})
+        status, body = await _poll(coord, since=cursor, timeout=0, attribute_diffs=True)
+        assert [e["state"] for e in body["events"]] == ["on"]
+        session = coord._sessions["w1"]
+        assert session.last_sent_state[ent] == "on"
+        assert session.last_sent_attrs[ent]["brightness"] == 200
+
+    asyncio.run(run())

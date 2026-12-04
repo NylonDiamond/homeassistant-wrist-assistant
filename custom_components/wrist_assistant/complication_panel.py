@@ -12,12 +12,20 @@ cache panel modules aggressively and a stale bundle after an upgrade is the
 first thing users would otherwise report. The chunks need none: each is named
 by a hash of its content, and the entry names them, so a changed chunk changes
 the entry.
+
+The bundle is about 3.3 MB of JavaScript on first open. The static handler
+(aiohttp's ``FileResponse``) sends a ``.gz`` beside a file to a browser that
+accepts gzip, so each ``.js`` gets one, written here when the panel registers
+(about 1 MB in all). They are made on the box, not committed: CI checks the
+committed bundle byte for byte, and zlib output differs between machines.
 """
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import logging
+import os
 from pathlib import Path
 
 from homeassistant.components import frontend, panel_custom
@@ -40,6 +48,48 @@ def _frontend_dir() -> Path:
 
 def _bundle_digest(bundle: Path) -> str:
     return hashlib.sha256(bundle.read_bytes()).hexdigest()[:12]
+
+
+def _write_gzip_siblings(directory: Path) -> int:
+    """Give every ``.js`` of the bundle a ``.gz`` beside it, and drop any
+    ``.js.gz`` whose ``.js`` is gone. Returns how many were written.
+
+    A ``.gz`` carries its ``.js``'s modification time, and one whose time
+    differs is written again, so a rebuilt or updated entry never goes out
+    as its old compressed copy past the next registration. Each is written to
+    a temporary name and moved into place, so a half-written file is never
+    served. A folder that cannot be written (a read-only install) keeps
+    serving the plain files, as before.
+    """
+    written = 0
+    folders = [directory, directory / "chunks"]
+    for folder in folders:
+        for script in folder.glob("*.js"):
+            packed = script.with_name(script.name + ".gz")
+            try:
+                stat = script.stat()
+                try:
+                    if packed.stat().st_mtime_ns == stat.st_mtime_ns:
+                        continue
+                except FileNotFoundError:
+                    pass
+                temporary = packed.with_name(packed.name + ".tmp")
+                temporary.write_bytes(
+                    gzip.compress(script.read_bytes(), compresslevel=9, mtime=0)
+                )
+                os.utime(temporary, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+                os.replace(temporary, packed)
+                written += 1
+            except OSError as err:
+                _LOGGER.debug("No gzip copy of %s: %s", script.name, err)
+                return written
+        for packed in folder.glob("*.js.gz"):
+            if not packed.with_suffix("").exists():
+                try:
+                    packed.unlink()
+                except OSError:
+                    pass
+    return written
 
 
 def _set_sidebar_icon_url(hass: HomeAssistant, url: str | None) -> None:
@@ -99,6 +149,12 @@ async def async_register_panel(hass: HomeAssistant, version: str) -> None:
             bundle,
         )
         return
+
+    # Before the folder is served, and again on every reload, so a panel
+    # update brings its compressed copies with it.
+    written = await hass.async_add_executor_job(_write_gzip_siblings, _frontend_dir())
+    if written:
+        _LOGGER.debug("Wrote %d gzip copies of the HouseLit panel", written)
 
     flag = f"{DOMAIN}_static_registered"
     if not hass.data.get(flag):

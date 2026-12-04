@@ -91,6 +91,35 @@ _LOGGER = logging.getLogger(__name__)
 _ATTR_DIFF_SENTINEL = object()
 
 
+def _baselines_of(
+    session: WatchSession, entity_ids: Iterable[str]
+) -> dict[str, tuple[Any, Any]]:
+    """Each entity's attribute and state baseline, ``_ATTR_DIFF_SENTINEL``
+    where it has none."""
+    return {
+        entity_id: (
+            session.last_sent_attrs.get(entity_id, _ATTR_DIFF_SENTINEL),
+            session.last_sent_state.get(entity_id, _ATTR_DIFF_SENTINEL),
+        )
+        for entity_id in entity_ids
+    }
+
+
+def _set_baselines(
+    session: WatchSession, baselines: dict[str, tuple[Any, Any]]
+) -> None:
+    """Set the baselines ``_baselines_of`` read, removing a sentinel's."""
+    for entity_id, (attrs, state) in baselines.items():
+        if attrs is _ATTR_DIFF_SENTINEL:
+            session.last_sent_attrs.pop(entity_id, None)
+        else:
+            session.last_sent_attrs[entity_id] = attrs
+        if state is _ATTR_DIFF_SENTINEL:
+            session.last_sent_state.pop(entity_id, None)
+        else:
+            session.last_sent_state[entity_id] = state
+
+
 def capabilities_hash(capabilities: Iterable[str]) -> str:
     """The ``caps_hash`` a lean poll and its reply carry: the first 16
     lowercase hex digits of SHA-256 over the capabilities, sorted by their
@@ -1991,9 +2020,15 @@ class DeltaCoordinator:
         slim: bool,
         compact: bool,
         attribute_diffs: bool,
+        still_wanted: Callable[[], bool] | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
         """The watch's entity changes past ``since_cursor`` and its templates
         whose value moved, with the cursor to hand back.
+
+        ``still_wanted`` says, after the renders, whether this reply will go
+        out (the poll still owns the watch's waiter). When it says no, the
+        attribute baselines stay as they were, so the poll that took over
+        sends these changes.
 
         The entities are scanned first and the renders awaited after, so the
         cursor never claims more than was scanned. A change during the renders
@@ -2001,6 +2036,7 @@ class DeltaCoordinator:
         depends on it. With no template due, this never gives up the loop.
         """
         changed_ids = self._changed_entity_ids(since_cursor)
+        before: dict[str, tuple[Any, Any]] = {}
         events, cursor = self._collect_events(
             since_cursor=since_cursor,
             entities=session.entities,
@@ -2009,8 +2045,30 @@ class DeltaCoordinator:
             compact=compact,
             session=session if attribute_diffs else None,
             attribute_diffs=attribute_diffs,
+            before=before,
         )
+        if not before:
+            events.extend(await self._evaluate_templates(session, changed_ids=changed_ids))
+            return events, cursor
+
+        # The scan moved attribute baselines, as if this reply had reached the
+        # device. Put them back while the templates render: a newer poll that
+        # collects meanwhile, from the same cursor, must still see these
+        # changes as unsent, and a poll cancelled or superseded here never
+        # delivers them. They are set again only once this reply is the one
+        # that goes out, and only where nobody moved them in between.
+        after = _baselines_of(session, before)
+        _set_baselines(session, before)
         events.extend(await self._evaluate_templates(session, changed_ids=changed_ids))
+        if still_wanted is not None and not still_wanted():
+            return events, cursor
+        for entity_id, (attrs, state) in after.items():
+            old_attrs, old_state = before[entity_id]
+            if (
+                session.last_sent_attrs.get(entity_id, _ATTR_DIFF_SENTINEL) is old_attrs
+                and session.last_sent_state.get(entity_id, _ATTR_DIFF_SENTINEL) is old_state
+            ):
+                _set_baselines(session, {entity_id: (attrs, state)})
         return events, cursor
 
     async def _handle_poll_inner(
@@ -2211,9 +2269,12 @@ class DeltaCoordinator:
 
         request_cursor = since_cursor
 
-        async def collect(cursor: int) -> tuple[list[dict[str, Any]], int]:
+        async def collect(
+            cursor: int, still_wanted: Callable[[], bool] | None = None
+        ) -> tuple[list[dict[str, Any]], int]:
             return await self._collect(
-                session, cursor, slim=slim, compact=compact, attribute_diffs=attribute_diffs
+                session, cursor, slim=slim, compact=compact,
+                attribute_diffs=attribute_diffs, still_wanted=still_wanted,
             )
 
         def quiet_reply(cursor: int) -> tuple[int, dict[str, Any] | None]:
@@ -2239,7 +2300,9 @@ class DeltaCoordinator:
             A change can land in the same loop tick the wait timed out, and
             the cursor about to go back must not skip it.
             """
-            events, cursor = await collect(since_cursor)
+            events, cursor = await collect(since_cursor, owns)
+            if self._waiters.get(watch_id) is not waiter_event:
+                return 204, None
             if events:
                 return 200, reply(events, cursor)
             return quiet_reply(cursor)
@@ -2292,6 +2355,10 @@ class DeltaCoordinator:
         # own the entry. Ownership is re-checked after every wake and in the
         # finally block below, so the old poll's cleanup can never evict us.
         waiter_event = asyncio.Event()
+
+        def owns() -> bool:
+            return self._waiters.get(watch_id) is waiter_event
+
         previous_waiter = self._waiters.get(watch_id)
         if previous_waiter is not None:
             previous_waiter.set()
@@ -2327,7 +2394,7 @@ class DeltaCoordinator:
                         return 204, None
                     waiter_event.clear()
 
-                events, next_cursor = await collect(since_cursor)
+                events, next_cursor = await collect(since_cursor, owns)
                 if self._waiters.get(watch_id) is not waiter_event:
                     # A newer poll came in during the renders.
                     return 204, None
@@ -2518,8 +2585,13 @@ class DeltaCoordinator:
         self, since_cursor: int, entities: set[str], limit: int,
         *, slim: bool = False, compact: bool = False,
         session: WatchSession | None = None, attribute_diffs: bool = False,
+        before: dict[str, tuple[Any, Any]] | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
-        """Collect filtered events after the provided cursor."""
+        """Collect filtered events after the provided cursor.
+
+        ``before`` gets each diffed entity's baselines as they were before
+        this scan moved them (``_ATTR_DIFF_SENTINEL`` for none), so the
+        caller can put them back."""
         matched: list[dict[str, Any]] = []
         last_sent_cursor = since_cursor
         start = self._bisect_cursor(since_cursor)
@@ -2536,6 +2608,8 @@ class DeltaCoordinator:
             # Apply attribute-level diff if enabled. None: the watch already
             # holds this state and every attribute in it, so it is left out.
             if attribute_diffs and session is not None:
+                if before is not None and event.entity_id not in before:
+                    before.update(_baselines_of(session, (event.entity_id,)))
                 payload = self._apply_attribute_diff(payload, session, compact)
                 if payload is None:
                     continue
