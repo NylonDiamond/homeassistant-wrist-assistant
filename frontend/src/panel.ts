@@ -8243,22 +8243,25 @@ export class WristAssistantPanel extends LitElement {
       .filter((o) => o.owner_watch_id !== ownerId && !o.is_orphan)
       .map((o) => o.owner_watch_id);
     const next = new Map<string, { records: ComplicationRecord[]; occupied: OccupiedSlot[]; appliedToken?: number | null; token: number }>();
-    for (const id of ids) {
-      try {
-        const reply = await fetchList(this.hass, id);
-        this.notePreviews(id, reply.previews);
-        next.set(id, {
-          records: reply.records,
-          occupied: reply.occupied
-            ?? (reply.presets ?? []).map((p): OccupiedSlot => ({ slot: p.slot, name: p.name, kind: "preset", home: "" })),
-          appliedToken: reply.applied_token,
-          token: reply.token,
-        });
-      } catch {
-        // A device that will not answer simply is not offered a copy; the
-        // write below refuses rather than putting one in a taken seat.
-      }
-    }
+    // Every device is asked at once: one after another, Home waited for a
+    // round trip per device before its counts and seat checks settled.
+    const replies = await Promise.allSettled(
+      ids.map(async (id) => ({ id, reply: await fetchList(this.hass, id) })),
+    );
+    replies.forEach((settled) => {
+      // A device that will not answer simply is not offered a copy; the
+      // write below refuses rather than putting one in a taken seat.
+      if (settled.status !== "fulfilled") return;
+      const { id, reply } = settled.value;
+      this.notePreviews(id, reply.previews);
+      next.set(id, {
+        records: reply.records,
+        occupied: reply.occupied
+          ?? (reply.presets ?? []).map((p): OccupiedSlot => ({ slot: p.slot, name: p.name, kind: "preset", home: "" })),
+        appliedToken: reply.applied_token,
+        token: reply.token,
+      });
+    });
     if (this.ownerId !== ownerId || run !== this.otherListsRun) return;
     this.otherListsOwner = ownerId;
     this.otherListsRead = true;

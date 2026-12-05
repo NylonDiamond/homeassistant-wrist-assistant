@@ -530,6 +530,9 @@ class DeltaCoordinator:
     """Tracks state changes and serves filtered long-poll responses."""
 
     def __init__(self, hass: HomeAssistant) -> None:
+        # Set by async_shutdown: a poll that reaches its park after that ends
+        # at once, since no state change will ever wake it.
+        self._closed = False
         self.hass = hass
         self._sessions: dict[str, WatchSession] = {}
         self._events: deque[DeltaEvent] = deque(maxlen=MAX_EVENTS_BUFFER)
@@ -1535,6 +1538,7 @@ class DeltaCoordinator:
     @callback
     def async_shutdown(self) -> None:
         """Clean up listeners."""
+        self._closed = True
         if self._unsub_state_changed is not None:
             self._unsub_state_changed()
             self._unsub_state_changed = None
@@ -2354,6 +2358,12 @@ class DeltaCoordinator:
         # old waiter so it exits instead of holding a slot, and let THIS poll
         # own the entry. Ownership is re-checked after every wake and in the
         # finally block below, so the old poll's cleanup can never evict us.
+        # An entry reload shut this coordinator down while the poll read its
+        # body or rendered its templates. Parking here waited out the device's
+        # whole timeout (up to 55 s) with nothing to wake it; ending now sends
+        # the device to the new coordinator, whose epoch moves it on.
+        if self._closed:
+            return 204, None
         waiter_event = asyncio.Event()
 
         def owns() -> bool:

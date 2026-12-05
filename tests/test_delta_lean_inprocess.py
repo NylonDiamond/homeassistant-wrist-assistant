@@ -565,6 +565,27 @@ def test_a_poll_with_only_no_ops_still_ends_inside_its_timeout(coordinator) -> N
     asyncio.run(run())
 
 
+def test_a_poll_on_a_shut_down_coordinator_ends_at_once(coordinator) -> None:
+    """An entry reload that shut the coordinator down while a poll read its
+    body must not leave that poll parked for its whole timeout."""
+    _module, hass, coord = coordinator
+    ent = "sensor.reload"
+    hass.states._by_id[ent] = _State(ent, "1")
+
+    async def run() -> None:
+        _, body = await _poll(coord, entities=[ent])
+        coord.async_shutdown()
+        started = hass.loop.time()
+        status, reply = await asyncio.wait_for(
+            _poll(coord, since=body["next_cursor"], timeout=10), timeout=2
+        )
+        assert hass.loop.time() - started < 1
+        assert (status, reply) == (204, None)
+        assert coord._waiters == {}
+
+    asyncio.run(run())
+
+
 def _counted_collects(coord) -> list[int]:
     """Counts the coordinator's collects from here on."""
     calls: list[int] = []
