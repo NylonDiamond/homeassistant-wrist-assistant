@@ -229,6 +229,14 @@ class WatchSession:
     # Counts polls, so a render that finishes after a newer poll came in knows
     # its answer has no reader and leaves the kept values alone.
     poll_serial: int = 0
+    # Counts the polls that may wait (a timeout and no force_delta). The
+    # newest of them owns the device's replies from the moment it arrives:
+    # an older one is a poll the device gave up, whose reply has no reader.
+    # Left to run while the newer one renders its first templates, it moved
+    # the attribute baselines past a change, and the newer one then diffed
+    # that change away. Probes and force_delta polls answer at once beside a
+    # held poll and never take its place.
+    poll_claim: int = 0
     # The loop time of each template's last render, for the rate limit of a
     # template over a domain or every state (`DOMAIN_RENDER_INTERVAL_SECONDS`).
     template_last_render: dict[str, float] = field(default_factory=dict)
@@ -552,8 +560,11 @@ class DeltaCoordinator:
         # `designer_tiles` (const.DESIGNER_TILES_CAPABILITY) is here, beside
         # `template_tile_text`, since what it promises is this coordinator's
         # own: `design_` keys rendered as text (DESIGN_TEMPLATE_PREFIX), and
-        # the view's longer cap for them.
-        self._capabilities: set[str] = {"smart_camera_stream", "template_subscriptions", "compact_events", "attribute_diffs", "instant_poll", "template_tile_text", "designer_tiles"}
+        # the view's longer cap for them. `poll_takes_over`: the newest poll
+        # that may wait owns the device's replies from its arrival
+        # (`WatchSession.poll_claim`), so the app keeps attribute diffs on
+        # after a poll it dropped.
+        self._capabilities: set[str] = {"smart_camera_stream", "template_subscriptions", "compact_events", "attribute_diffs", "instant_poll", "template_tile_text", "designer_tiles", "poll_takes_over"}
         self._sorted_capabilities: list[str] = sorted(self._capabilities)
         self._caps_hash = capabilities_hash(self._capabilities)
         # Devices whose first sync since this server started is logged, so a
@@ -2117,6 +2128,18 @@ class DeltaCoordinator:
             session.last_poll_interval = now - session.last_seen
         session.last_seen = now
         session.poll_serial += 1
+        claims = timeout > 0 and not force_delta
+        if claims:
+            session.poll_claim += 1
+            # The poll this one replaces ends now and writes nothing.
+            previous = self._waiters.get(watch_id)
+            if previous is not None:
+                previous.set()
+        my_claim = session.poll_claim
+
+        def current() -> bool:
+            return session.poll_claim == my_claim
+
         session.template_caller = template_caller or template_guard.caller_for(None, watch_id)
 
         # Session listeners (the diagnostic sensors, new-watch discovery) only
@@ -2305,13 +2328,16 @@ class DeltaCoordinator:
             the cursor about to go back must not skip it.
             """
             events, cursor = await collect(since_cursor, owns)
-            if self._waiters.get(watch_id) is not waiter_event:
+            if not owns():
                 return 204, None
             if events:
                 return 200, reply(events, cursor)
             return quiet_reply(cursor)
 
-        events, next_cursor = await collect(since_cursor)
+        events, next_cursor = await collect(since_cursor, current if claims else None)
+        if claims and not current():
+            # A newer poll came in during the renders and sends these itself.
+            return 204, None
         if events:
             return 200, reply(events, next_cursor, include_details=force_delta)
 
@@ -2367,7 +2393,7 @@ class DeltaCoordinator:
         waiter_event = asyncio.Event()
 
         def owns() -> bool:
-            return self._waiters.get(watch_id) is waiter_event
+            return self._waiters.get(watch_id) is waiter_event and current()
 
         previous_waiter = self._waiters.get(watch_id)
         if previous_waiter is not None:
@@ -2392,7 +2418,7 @@ class DeltaCoordinator:
                 waiter_event.clear()
                 # Superseded by a newer poll (or shutdown/force_resync)? Let
                 # the newer poll deliver; this one just ends quietly.
-                if self._waiters.get(watch_id) is not waiter_event:
+                if not owns():
                     return 204, None
 
                 # Let the rest of a burst land before collecting, inside the
@@ -2400,12 +2426,12 @@ class DeltaCoordinator:
                 pause = min(WAKE_COALESCE_SECONDS, deadline - self.hass.loop.time())
                 if pause > 0:
                     await asyncio.sleep(pause)
-                    if self._waiters.get(watch_id) is not waiter_event:
+                    if not owns():
                         return 204, None
                     waiter_event.clear()
 
                 events, next_cursor = await collect(since_cursor, owns)
-                if self._waiters.get(watch_id) is not waiter_event:
+                if not owns():
                     # A newer poll came in during the renders.
                     return 204, None
                 if events:

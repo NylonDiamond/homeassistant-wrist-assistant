@@ -656,6 +656,49 @@ def test_a_change_during_the_first_collect_s_renders_still_wakes_the_held_poll(c
     asyncio.run(run())
 
 
+def test_a_poll_the_device_gave_up_never_moves_the_newer_poll_s_baselines(coordinator) -> None:
+    """The device restarts its loop while a poll is held: the old one has no
+    reader. A change landing while the new poll renders its first templates
+    used to wake the old one, which moved the baselines and wrote its reply
+    to the closed connection; the new poll then diffed the change away and
+    the watch kept the old value."""
+    module, hass, coord = coordinator
+    ent = "climate.burst"
+    _set(hass, coord, ent, "heat", {"temperature": 20})
+
+    async def run() -> None:
+        status, body = await _poll(coord, entities=[ent], attribute_diffs=True, lean=True)
+        cursor = body["next_cursor"]
+        old_poll = asyncio.create_task(
+            _poll(coord, since=cursor, timeout=10, attribute_diffs=True, lean=True)
+        )
+        await asyncio.sleep(0.05)
+        assert "w1" in coord._waiters
+
+        evaluate = coord._evaluate_templates
+        landed: list[bool] = []
+
+        async def change_while_rendering(*args, **kwargs):
+            # Only the new poll's first render lets the change in, and holds
+            # long enough for the old poll to collect it if it still could.
+            if not landed:
+                landed.append(True)
+                _set(hass, coord, ent, "heat", {"temperature": 22})
+                await asyncio.sleep(module.WAKE_COALESCE_SECONDS + 0.3)
+            return await evaluate(*args, **kwargs)
+
+        coord._evaluate_templates = change_while_rendering
+        status, body = await asyncio.wait_for(
+            _poll(coord, since=cursor, timeout=10, attribute_diffs=True, lean=True), timeout=5
+        )
+        old_status, _old_body = await asyncio.wait_for(old_poll, timeout=2)
+        assert old_status == 204
+        assert status == 200
+        assert ent in [e["entity_id"] for e in body["events"]], body["events"]
+
+    asyncio.run(run())
+
+
 def test_a_burst_after_a_wake_goes_out_as_one_reply(coordinator) -> None:
     module, hass, coord = coordinator
     a, b = "light.scene_a", "light.scene_b"
