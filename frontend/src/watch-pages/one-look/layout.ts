@@ -184,6 +184,11 @@ export interface OneLookLayoutInput {
   readonly glyphExtent: number;
   /** The glyph is a person's round photo, filling its whole box. */
   readonly glyphIsPhoto: boolean;
+  /** The glyph is the tile's cut-out photo. It is placed as the symbol would
+   * be, so the text stays where the icon put it, but its ink is its whole
+   * image, with none of a symbol's margin: it then shrinks about its centre
+   * until that clears the text (`grownGlyph`). */
+  readonly glyphIsCutout: boolean;
   /** The glyph is a photo, a person's or the tile's cut-out: it says who or
    * what the tile is, so it stays when the state has to go. */
   readonly keepsGlyph: boolean;
@@ -211,6 +216,7 @@ export function oneLookLayoutInput(init: OneLookLayoutInputInit): OneLookLayoutI
     glyphAspect: ONE_LOOK_DEFAULT_GLYPH_ASPECT,
     glyphExtent: ONE_LOOK_DEFAULT_GLYPH_EXTENT,
     glyphIsPhoto: false,
+    glyphIsCutout: false,
     keepsGlyph: false,
     style: ONE_LOOK_DEFAULT_STYLE,
     ...init,
@@ -506,13 +512,29 @@ export function resolveOneLookLayout(given: OneLookLayoutInput | OneLookLayoutIn
 type Unscaled = Omit<OneLookLayout, "textScale" | "nameScale" | "stateScale" | "stateSize" | "glyphExtent">;
 
 /** The layout with its icon grown by the tile's `iconGrow` about its centre,
- * after the layout that fits is chosen, so the text stays where it was. */
-function grownGlyph(layout: Unscaled, input: OneLookLayoutInput): Unscaled {
+ * after the layout that fits is chosen, so the text stays where it was. A
+ * cut-out photo's ink is its whole image, not a symbol's trimmed ink, so it
+ * also shrinks here, about its centre, until that clears the text: laid out
+ * as a symbol, it ran into "100%" (2026-12-04). Never smaller than the
+ * symbol's ink, which the layout already cleared. The app's `fitGlyph`. */
+function grownGlyph(unfitted: Unscaled, input: OneLookLayoutInput): Unscaled {
   const grow = input.style.iconGrow ?? 0;
-  const box = layout.discRect;
-  if (!(grow > 0) || layout.mode !== "centred" || !layout.glyphAtOldPlace || !(box.width > 0)) return layout;
+  const cutout = input.glyphIsCutout;
+  const box = unfitted.discRect;
+  if (!(grow > 0 || cutout) || unfitted.mode !== "centred" || !unfitted.glyphAtOldPlace || !(box.width > 0)) return unfitted;
+  const drawn = 1 - 2 * ONE_LOOK_OLD_PLACE_INK_TRIM;
+  const trimmed = unfitted.glyphInk;
+  const layout: Unscaled = cutout && trimmed !== undefined
+    ? {
+      ...unfitted,
+      glyphInk: {
+        x: midX(trimmed) - trimmed.width / drawn / 2, y: midY(trimmed) - trimmed.height / drawn / 2,
+        width: trimmed.width / drawn, height: trimmed.height / drawn,
+      },
+    }
+    : unfitted;
   const more = input.glyphIsPhoto ? grow * ONE_LOOK_OLD_PLACE_PHOTO_SHARE : grow * input.glyphExtent / ONE_LOOK_GLYPH_INK_SHARE;
-  let factor = (box.width + more) / box.width;
+  let factor = (box.width + Math.max(0, more)) / box.width;
   // It grows only while its ink still clears the name, the state, the bar
   // and the accessory, each across or up and down, by the old place's gap
   // (2026-11-05: a big bulb ran into "House"). Never smaller than the
@@ -528,9 +550,9 @@ function grownGlyph(layout: Unscaled, input: OneLookLayoutInput): Unscaled {
       const dy = Math.abs(midY(ink) - midY(o)) - o.height / 2 - ONE_LOOK_OLD_PLACE_GAP;
       factor = Math.min(factor, Math.max(2 * dx / ink.width, 2 * dy / ink.height));
     }
-    factor = Math.max(1, factor);
+    factor = Math.max(cutout ? drawn : 1, factor);
   }
-  if (!(factor > 1)) return layout;
+  if (factor === 1) return layout;
   const about = (r: OneLookRect): OneLookRect => ({
     x: midX(r) - r.width * factor / 2, y: midY(r) - r.height * factor / 2, width: r.width * factor, height: r.height * factor,
   });

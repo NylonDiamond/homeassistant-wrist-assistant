@@ -100,8 +100,11 @@ describe("the device a picture is drawn for", () => {
     // The ink square of the glyph box, the lamp fitted in it. In Inter the
     // state "100%" is wide, so beside it the glyph would shrink to about 21
     // points across; it goes under the state instead, where it keeps about
-    // 34 (2026-11-05, `ONE_LOOK_UNDER_GAIN`).
-    expect(lamp.w).toBeCloseTo(33.56, 1);
+    // 34 (2026-11-05, `ONE_LOOK_UNDER_GAIN`). That 34 was the size of a
+    // symbol's trimmed ink, though, and the photo has no margin: it ran past
+    // its room into the state and the name, so it now shrinks until its
+    // whole image clears them, to about 28 (2026-12-04).
+    expect(lamp.w).toBeCloseTo(28.19, 1);
     expect(lamp.h).toBeCloseTo(lamp.w * 310 / 384, 1);
     expect(box.h).toBe(66);
   });

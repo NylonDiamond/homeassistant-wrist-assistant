@@ -21,6 +21,9 @@ import {
   oneLookBarTop,
   oneLookLayoutInput,
   oneLookLayoutMetrics,
+  oneLookOldPlaceGlyph,
+  ONE_LOOK_GLYPH_INK_SHARE,
+  ONE_LOOK_OLD_PLACE_GAP,
   oneLookRectsIntersect,
   oneLookRowCaps,
   oneLookRowKey,
@@ -1345,4 +1348,27 @@ describe("an iPhone tile too narrow for a row", () => {
     expect(own.state).toBeDefined();
     expect(lay("phone402", 12, 3, { ownLayout: true }).mode).toBe("centred");
   });
+});
+
+// A cut-out photo is placed where the bulb would be, so the text stays where
+// the icon put it, but its ink is its whole image, with none of a symbol's
+// margin: it shrinks about its centre until that clears the state, which a
+// symbol's trimmed ink did not (2026-12-04, "100%"). The app's
+// `aCutoutClearsTheStateByItsWholeImage` holds the same rule.
+describe("a cut-out photo at the old place", () => {
+  for (const screen of ["ultra211", "phone402"] as const) {
+    it(`clears the state by its whole image on ${screen}`, () => {
+      const o = { name: "Bed Light", state: percent("100"), centred: true, topBar: true, glyphAspect: 1.2 };
+      const a = resolveOneLookLayout(input(screen, 6, 4, o), fake);
+      const b = resolveOneLookLayout({ ...input(screen, 6, 4, o), glyphIsCutout: true, keepsGlyph: true }, fake);
+      expect(b.stateRect).toEqual(a.stateRect);
+      expect(b.textOrigin).toEqual(a.textOrigin);
+      const ink = b.glyphInk!;
+      const state = b.stateRect!;
+      expect(ink.width).toBeCloseTo(b.glyphSize * ONE_LOOK_GLYPH_INK_SHARE * Math.min(1, 1.2), 2);
+      const dx = Math.abs(ink.x + ink.width / 2 - (state.x + state.width / 2)) - (ink.width + state.width) / 2;
+      const dy = Math.abs(ink.y + ink.height / 2 - (state.y + state.height / 2)) - (ink.height + state.height) / 2;
+      expect(Math.max(dx, dy)).toBeGreaterThanOrEqual(ONE_LOOK_OLD_PLACE_GAP - 0.001);
+    });
+  }
 });

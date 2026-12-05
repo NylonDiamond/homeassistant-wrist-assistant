@@ -835,6 +835,7 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
     glyphAspect: !centred ? 1 : cutout !== undefined ? oneLookCutoutAspect(cutout.aspect) : glyphAspectOf(measurer, base),
     glyphExtent: centred ? glyphExtentOf(measurer, lightPhoto ? "lightbulb" : base) : 1.25,
     glyphIsPhoto: centred && photo !== undefined,
+    glyphIsCutout: centred && cutout !== undefined,
     keepsGlyph: photo !== undefined || cutout !== undefined,
     ...(lightPhoto ? { stablePhotoState: { kind: "number", figure: "100", unit: "%" } as StateLine } : {}),
     style,
