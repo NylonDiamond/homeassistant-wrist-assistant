@@ -6,3 +6,7 @@ websockets>=13.0
 cryptography>=42.0
 # The in-process view tests build real aiohttp requests (multidict comes with it).
 aiohttp>=3.9
+# Home Assistant ships these too: some tests read YAML files, and the camera
+# tests cut real pictures.
+pyyaml>=6.0
+pillow>=10.0

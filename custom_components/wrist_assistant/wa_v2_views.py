@@ -228,7 +228,7 @@ from .sealed_box import (
     open_offer_secret,
     seal,
 )
-from .starter_page import new_starter_page, starter_entities, tile_entity_ids, tile_state
+from .starter_page import new_starter_page, starter_sections, tile_count, tile_entity_ids, tile_state
 from .wa_pair_requests import (
     OFFER_STATE_EXPIRED,
     OFFER_STATE_OPEN,
@@ -7025,13 +7025,13 @@ async def _op_starter_page_make(ctx: _OpContext) -> Response:
         if not await store.async_ensure_saved(owner):
             return _starter_page_unsaved(ctx)
         return _starter_page_made(ctx, store, owner, page)
-    rows = starter_entities(home_floors(ctx.hass), home_areas(ctx.hass), home_entities(ctx.hass))
-    if not rows:
+    sections = starter_sections(home_floors(ctx.hass), home_areas(ctx.hass), home_entities(ctx.hass))
+    if not sections:
         return ctx.signed_json({"ok": True, "made": False, "reason": "nothing_to_show"})
     page = new_starter_page(
         new_item_id(),
-        rows,
-        [new_item_id() for _ in rows],
+        sections,
+        [new_item_id() for _ in range(tile_count(sections))],
         set(ctx.hass.states.async_entity_ids()),
     )
     try:
@@ -7043,7 +7043,13 @@ async def _op_starter_page_make(ctx: _OpContext) -> Response:
             return ctx.signed_json({"ok": True, "made": False, "reason": "has_pages"})
         return _starter_page_store_refusal(ctx, err)
     ctx.domain_data.starter_pages[owner] = added["id"]
-    _LOGGER.info("Made starter page %s of %d tiles for %s", added["id"], len(rows), owner)
+    _LOGGER.info(
+        "Made starter page %s of %d tiles in %d rooms for %s",
+        added["id"],
+        sum(len(section["rows"]) for section in sections),
+        len(sections),
+        owner,
+    )
     if not await store.async_save_before_reply(owner):
         # The record stays in memory and is written again on the next ask
         # (`async_ensure_saved`), which then answers it as made.

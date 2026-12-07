@@ -13,8 +13,9 @@ stand-ins handed to the op as ``home_areas.py`` would read them.
 
 Covered: the page against the fixture; the made reply for a fresh iPhone (the
 library page, the first record on disk, the states cut to what a tile reads);
-has_pages; nothing_to_show; the small home's switches; the first pass of
-three per area and the fill to twelve; not_an_iphone; a refused disk write
+has_pages; nothing_to_show; the small home's switches; plugs in any home;
+a label header per room and none for a home with no rooms; the first pass of
+three per area and the fill to the cap; not_an_iphone; a refused disk write
 answered 503 and a retry that answers the page once it lands; the watch (one
 library page both records hold, has_pages, asked again, not_your_watch,
 unknown_device, awaiting_move, a wait for a watch that has not said what it
@@ -158,7 +159,7 @@ class _Home:
             "device_class": extra.pop("device_class", None),
             "entity_category": extra.pop("entity_category", None),
             "hidden": extra.pop("hidden", False),
-            "device_id": None,
+            "device_id": extra.pop("device_id", None),
             "device_name": None,
             "device_model": None,
         })
@@ -277,7 +278,8 @@ def _ops(loaded: Any, home: _Home, clock: _Clock) -> dict[str, Any]:
         "home_areas": lambda _hass: copy.deepcopy(home.areas),
         "home_entities": lambda _hass: copy.deepcopy(home.entities),
         "new_starter_page": sp.new_starter_page,
-        "starter_entities": sp.starter_entities,
+        "starter_sections": sp.starter_sections,
+        "tile_count": sp.tile_count,
         "tile_entity_ids": sp.tile_entity_ids,
         "tile_state": sp.tile_state,
     }
@@ -387,6 +389,16 @@ def _refuse_writes(env, owner: str) -> dict[str, Any]:
     return disk
 
 
+def _tiles(page: dict) -> list[dict]:
+    """A page's tiles but its room headers."""
+    return [t for t in page["items"] if not t["entityId"].startswith("divider.")]
+
+
+def _headers(page: dict) -> list[str]:
+    """The words of a page's room headers, in order."""
+    return [t["customLabel"] for t in page["items"] if t["entityId"].startswith("divider.")]
+
+
 # ── the page, against the panel ─────────────────────────────────────────
 
 
@@ -396,13 +408,15 @@ def test_the_page_is_the_panels(env, case) -> None:
     wrote (``frontend/test/starter-page-fixture.test.ts``): the same picks,
     and the same page key for key and in the same key order."""
     sp = env.loaded.starter
-    rows = sp.starter_entities(case["floors"], case["areas"], case["entities"])
-    assert [r["id"] for r in rows] == case["picked"]
+    sections = sp.starter_sections(case["floors"], case["areas"], case["entities"])
+    assert [{"label": s["label"], "picked": [r["id"] for r in s["rows"]]} for s in sections] == case["sections"]
+    assert [r["id"] for r in sp.starter_entities(case["floors"], case["areas"], case["entities"])] == case["picked"]
     if case["page"] is None:
-        assert rows == []
+        assert sections == []
         return
+    assert sp.tile_count(sections) == len(case["tile_ids"])
     state_ids = set(case["state_ids"]) | {e["id"] for e in case["entities"]}
-    built = sp.new_starter_page(case["page_id"], rows, case["tile_ids"], state_ids)
+    built = sp.new_starter_page(case["page_id"], sections, case["tile_ids"], state_ids)
     assert built == case["page"]
     assert json.dumps(built) == json.dumps(case["page"])
     # And after the library's create, as the panel's page would be.
@@ -419,10 +433,52 @@ def test_each_tile_is_the_panels_add_tile(env, given) -> None:
     assert list(built) == list(given["tile"])
 
 
-def test_the_page_lays_two_tiles_a_row() -> None:
-    page = _FIXTURE["cases"][0]["page"]
-    assert [(t["gridCol"], t["gridRow"]) for t in page["items"]] == [
-        ((i % 2) * 6, (i // 2) * 4) for i in range(12)
+def test_each_room_has_a_label_then_two_tiles_a_row() -> None:
+    case = _FIXTURE["cases"][0]
+    expected = []
+    top = 0
+    for section in case["sections"]:
+        expected.append(("divider.label.custom", section["label"], 0, top, 12, 1))
+        top += 1
+        for i, entity_id in enumerate(section["picked"]):
+            expected.append((entity_id, None, (i % 2) * 6, top + (i // 2) * 4, 6, 4))
+        top += -(-len(section["picked"]) // 2) * 4
+    assert [
+        (
+            t["entityId"],
+            t["customLabel"] if t["entityId"].startswith("divider.") else None,
+            t["gridCol"],
+            t["gridRow"],
+            t["colSpan"],
+            t["rowSpan"],
+        )
+        for t in case["page"]["items"]
+    ] == expected
+
+
+def test_a_home_with_no_rooms_has_no_header() -> None:
+    case = next(c for c in _FIXTURE["cases"] if c["name"] == "no rooms")
+    assert [t["entityId"] for t in case["page"]["items"]] == ["light.porch", "lock.back_door"]
+
+
+def test_plugs_come_in_and_other_switches_stay_out(env) -> None:
+    sp = env.loaded.starter
+    rows = [
+        {"id": "light.a", "name": "A", "area_id": None},
+        {"id": "light.b", "name": "B", "area_id": None, "device_id": "lamp"},
+        {"id": "switch.lamp_relay", "name": "Relay", "area_id": None, "device_id": "lamp"},
+        {"id": "switch.plug", "name": "Plug", "area_id": None, "device_id": "plug"},
+        {"id": "switch.plug_lock", "name": "Lock", "area_id": None, "device_id": "plug", "entity_category": "config"},
+        {"id": "switch.outlet_1", "name": "Outlet 1", "area_id": None, "device_id": "strip", "device_class": "outlet"},
+        {"id": "switch.outlet_2", "name": "Outlet 2", "area_id": None, "device_id": "strip", "device_class": "outlet"},
+        {"id": "switch.mode_a", "name": "Mode A", "area_id": None, "device_id": "modes"},
+        {"id": "switch.mode_b", "name": "Mode B", "area_id": None, "device_id": "modes"},
+        {"id": "switch.loose", "name": "Loose", "area_id": None},
+        {"id": "switch.hidden_plug", "name": "Hidden", "area_id": None, "device_id": "hp", "hidden": True},
+        {"id": "input_boolean.guests", "name": "Guests", "area_id": None},
+    ]
+    assert [r["id"] for r in sp.starter_entities([], [], rows)] == [
+        "light.a", "light.b", "switch.outlet_1", "switch.outlet_2", "switch.plug",
     ]
 
 
@@ -447,17 +503,17 @@ def test_three_per_area_first_then_the_rest_in_area_order(env) -> None:
     areas = [{"id": a, "name": a, "floor_id": None} for a in ("a", "b", "c")]
     rows = [
         {"id": f"light.{area}{n:02d}", "name": f"{area}{n:02d}", "area_id": area}
-        for area, count in (("a", 8), ("b", 5), ("c", 1))
+        for area, count in (("a", 50), ("b", 5), ("c", 1))
         for n in range(count)
     ]
     picked = [r["id"] for r in sp.starter_entities([], areas, rows)]
-    # First pass 3 + 3 + 1, then the fill: a's next five reach twelve.
+    # First pass 3 + 3 + 1, then the fill: a's next 41 reach the cap.
     assert picked == [
-        *(f"light.a{n:02d}" for n in range(8)),
+        *(f"light.a{n:02d}" for n in range(44)),
         "light.b00", "light.b01", "light.b02",
         "light.c00",
     ]
-    assert len(picked) == sp.MAX_TILES
+    assert len(picked) == sp.MAX_TILES == 48
 
 
 def test_the_states_keep_only_what_a_tile_reads(env) -> None:
@@ -483,10 +539,11 @@ def test_a_fresh_iphone_gets_its_starter_page_on_disk(env) -> None:
     assert body["page"]["name"] == "Home"
     assert body["page"]["pageTitleIcon"] == "house"
     assert "mapPage" not in body["page"]
-    assert [t["entityId"] for t in body["page"]["items"]] == [
+    assert [t["entityId"] for t in _tiles(body["page"])] == [
         "light.ceiling", "light.lamp", "media_player.tv", "lock.front",
     ]
-    assert [t["icon"] for t in body["page"]["items"]] == ["lightbulb", "lightbulb", "av.remote", "lock"]
+    assert [t["icon"] for t in _tiles(body["page"])] == ["lightbulb", "lightbulb", "av.remote", "lock"]
+    assert _headers(body["page"]) == ["Living Room", "Other"]
     assert all(UUID_UPPER.match(t["id"]) for t in body["page"]["items"])
     # The iPhone's first pages record holds that page alone, as the reply.
     assert record(env).document["pages"] == [body["page"]]
@@ -564,13 +621,13 @@ def test_a_home_of_one_light_takes_its_switches(env) -> None:
     env.home.add("input_boolean.guests", "Guests")
     reply = make(env)
     assert reply.status == 200
-    assert [t["entityId"] for t in reply.body["page"]["items"]] == [
+    assert [t["entityId"] for t in _tiles(reply.body["page"])] == [
         "light.lamp", "switch.kettle", "input_boolean.guests",
     ]
     assert set(reply.body["states"]) == {"light.lamp", "switch.kettle", "input_boolean.guests"}
 
 
-def test_a_big_home_shows_twelve_three_per_area_first(env) -> None:
+def test_a_big_home_shows_every_room_under_its_name(env) -> None:
     env.home.floors = [
         {"id": "up", "name": "Upstairs", "level": 1},
         {"id": "ground", "name": "Ground", "level": 0},
@@ -586,19 +643,24 @@ def test_a_big_home_shows_twelve_three_per_area_first(env) -> None:
         env.home.add(f"light.bed_{n}", f"Bed {n}", "bed")
     for n in range(2):
         env.home.add(f"fan.living_{n}", f"Living {n}", "living")
+    env.home.add("switch.lamp_plug", "Lamp Plug", "living", device_id="plug")
+    env.home.add("switch.loose", "Loose", "living")
     env.home.add("vacuum.robot", "Robot")
-    items = make(env).body["page"]["items"]
-    # First pass: kitchen 3, living 2, bedroom 3, no area 1 = 9; the fill
-    # gives the kitchen its next three.
-    assert [t["entityId"] for t in items] == [
+    page = make(env).body["page"]
+    assert _headers(page) == ["Kitchen", "Living Room", "Bedroom", "Other"]
+    assert [t["entityId"] for t in _tiles(page)] == [
         *(f"light.kitchen_{n}" for n in range(6)),
-        "fan.living_0", "fan.living_1",
-        "light.bed_0", "light.bed_1", "light.bed_2",
+        "fan.living_0", "fan.living_1", "switch.lamp_plug",
+        *(f"light.bed_{n}" for n in range(6)),
         "vacuum.robot",
     ]
-    assert [(t["gridCol"], t["gridRow"], t["colSpan"], t["rowSpan"]) for t in items] == [
-        ((i % 2) * 6, (i // 2) * 4, 6, 4) for i in range(12)
+    # Kitchen: header row 0, three rows of tiles; Living Room: header row
+    # 13, two rows; Bedroom: header row 22, three rows; Other: row 35.
+    assert [(t["gridCol"], t["gridRow"], t["colSpan"], t["rowSpan"]) for t in page["items"] if t["entityId"].startswith("divider.")] == [
+        (0, 0, 12, 1), (0, 13, 12, 1), (0, 22, 12, 1), (0, 35, 12, 1),
     ]
+    assert page["items"][-1]["entityId"] == "vacuum.robot"
+    assert (page["items"][-1]["gridCol"], page["items"][-1]["gridRow"]) == (0, 36)
 
 
 def test_a_watch_is_refused(env) -> None:
@@ -643,7 +705,7 @@ def test_a_refused_disk_write_is_a_503_and_a_retry_answers_the_page(env) -> None
     assert again.status == 200
     assert again.body["made"] is True
     assert again.body["page_id"] == held
-    assert set(again.body["states"]) == {t["entityId"] for t in again.body["page"]["items"]}
+    assert set(again.body["states"]) == {t["entityId"] for t in _tiles(again.body["page"])}
     # One page only in the library.
     assert list(env.pages.library_summary()["pages"]) == [held]
 
@@ -667,7 +729,7 @@ def test_the_store_never_makes_a_second_first_record(env) -> None:
     put(env, IPHONE, _own_pages())
     wc = env.loaded.wc
     page = env.loaded.starter.new_starter_page(
-        "P", [{"id": "light.x", "name": "X"}], ["T"], set()
+        "P", [{"label": None, "rows": [{"id": "light.x", "name": "X"}]}], ["T"], set()
     )
     with pytest.raises(wc.WatchConfigLinkError) as raised:
         env.pages.library_first_page(IPHONE, {"schemaVersion": 1, "pages": [page]})
