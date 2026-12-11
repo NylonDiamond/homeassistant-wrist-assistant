@@ -95,16 +95,20 @@ describe("iPhone settings", () => {
     const sections = catalogFor("iphone");
     expect(sections.map((s) => s.id)).toEqual(["connection", "gestures", "navigation", "controls", "camera"]);
     const settings = sections.flatMap((s) => s.settings);
-    expect(settings).toHaveLength(37);
+    expect(settings).toHaveLength(38);
     expect(settings.every((s) => s.devices?.includes("iphone"))).toBe(true);
     // The Page look leads the iPhone's Pages card.
     expect(sections.find((s) => s.id === "navigation")!.settings[0]!.key).toBe("phonePageLook");
+    // The Tile look follows it, and shows only in the iPhone's own page look.
+    const tileLook = sections.find((s) => s.id === "navigation")!.settings[1]!;
+    expect(tileLook.key).toBe("phoneTileLook");
+    expect(tileLook.showIf).toEqual({ key: "phonePageLook", equals: "iphone" });
   });
 
   it("leave a watch's page as it was, without the iPhone's Page look and choices", () => {
     const watchOnly = (x: CatalogSetting): CatalogSetting =>
       x.options?.some((o) => o.devices !== undefined) ? { ...x, options: x.options.filter((o) => o.devices?.includes("watch") ?? true) } : x;
-    const withoutLook = WATCH_SETTINGS_CATALOG.sections.map((s) => ({ ...s, settings: s.settings.filter((x) => x.key !== "phonePageLook").map(watchOnly) }));
+    const withoutLook = WATCH_SETTINGS_CATALOG.sections.map((s) => ({ ...s, settings: s.settings.filter((x) => x.key !== "phonePageLook" && x.key !== "phoneTileLook").map(watchOnly) }));
     expect(catalogFor("watch")).toEqual(withoutLook);
   });
 

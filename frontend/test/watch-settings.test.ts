@@ -192,12 +192,13 @@ describe("the catalog", () => {
     for (const s of settings) {
       expect(s.devices, s.key).toBeDefined();
       // The Android apps read the same rows: a Wear OS watch every watch row
-      // but the double pinch, an Android phone every iPhone row but the Page look.
+      // but the double pinch, an Android phone every iPhone row but the Page look
+      // and the Tile look.
       expect([["watch"], ["watch", "wearos"], ["watch", "iphone", "wearos", "android"], ["iphone"]], s.key).toContainEqual([...s.devices!]);
     }
-    expect(settings.filter((s) => s.devices!.includes("iphone")).length).toBe(37);
-    expect(settings.filter((s) => s.devices!.includes("iphone") && !s.devices!.includes("android")).map((s) => s.key)).toEqual(["phonePageLook"]);
-    expect(settings.filter((s) => !s.devices!.includes("watch")).map((s) => s.key)).toEqual(["phonePageLook"]);
+    expect(settings.filter((s) => s.devices!.includes("iphone")).length).toBe(38);
+    expect(settings.filter((s) => s.devices!.includes("iphone") && !s.devices!.includes("android")).map((s) => s.key)).toEqual(["phonePageLook", "phoneTileLook"]);
+    expect(settings.filter((s) => !s.devices!.includes("watch")).map((s) => s.key)).toEqual(["phonePageLook", "phoneTileLook"]);
     expect(
       settings
         .filter((s) => !s.devices!.includes("iphone"))

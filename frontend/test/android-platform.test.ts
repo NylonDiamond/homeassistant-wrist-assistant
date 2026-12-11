@@ -241,12 +241,14 @@ describe("the settings an Android device reads", () => {
     expect(appleCrown.label).toBe("Digital Crown speed");
   });
 
-  it("on an Android phone: every iPhone row but the Page look", () => {
+  it("on an Android phone: every iPhone row but the Page look and the Tile look", () => {
     const android = keys(catalogFor("iphone", undefined, "android"));
     const iphone = keys(catalogFor("iphone"));
     expect(iphone).toContain("phonePageLook");
     expect(android).not.toContain("phonePageLook");
-    expect(iphone.filter((k) => k !== "phonePageLook")).toEqual(android);
+    expect(iphone).toContain("phoneTileLook");
+    expect(android).not.toContain("phoneTileLook");
+    expect(iphone.filter((k) => k !== "phonePageLook" && k !== "phoneTileLook")).toEqual(android);
     // The title double-tap, Where to connect and the point control label
     // reached the Android phone on 2026-11-27, a day after the iPhone.
     for (const key of [

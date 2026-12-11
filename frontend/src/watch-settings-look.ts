@@ -211,6 +211,13 @@ export const WATCH_SETTING_LOOK: Readonly<Record<string, SettingLook>> = {
       "watch": { icon: "applewatch" },
     },
   },
+  phoneTileLook: {
+    icon: "square.grid.2x2.fill", // the iPhone's own row
+    options: {
+      "original": { icon: "square.fill" },
+      "glass": { icon: "sparkles" },
+    },
+  },
   pageTransitionStyle: {
     icon: "rectangle.2.swap", // panel's own; the app's Default choice
     demo: "pageTransition",

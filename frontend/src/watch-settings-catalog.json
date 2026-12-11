@@ -291,6 +291,19 @@
           ]
         },
         {
+          "key": "phoneTileLook",
+          "devices": ["iphone"],
+          "type": "enum",
+          "label": "Tile look",
+          "help": "Original fills a tile with its color. Glass keeps every tile dark or white, and shows its color as a light by the icon when it is on.",
+          "default": "original",
+          "options": [
+            {"value": "original", "label": "Original"},
+            {"value": "glass", "label": "Glass"}
+          ],
+          "showIf": {"key": "phonePageLook", "equals": "iphone"}
+        },
+        {
           "key": "pageTitleMode",
           "devices": ["watch", "iphone", "wearos", "android"],
           "type": "enum",

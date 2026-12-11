@@ -293,6 +293,7 @@ PHONE_BEHAVIOR_KEYS = frozenset(
         "pointControlShowHUD",
         # Navigation
         "phonePageLook",
+        "phoneTileLook",
         "pageTransitionStyle",
         "pageTitleMode",
         "showPageIndicator",

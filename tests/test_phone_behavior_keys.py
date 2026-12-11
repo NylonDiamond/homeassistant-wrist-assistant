@@ -55,16 +55,16 @@ def _document_keys(setting: dict) -> set[str]:
     return keys
 
 
-# The iPhone rows an Android phone does not read: the Page look, which it
-# draws one way only. The title double-tap, Where to connect and the point
+# The iPhone rows an Android phone does not read: the Page look and the
+# Tile look, which it draws one way only. The title double-tap, Where to connect and the point
 # control label reached the iPhone first (2026-11-26 and 2026-11-27) and the
 # Android phone on 2026-11-27.
-IPHONE_ONLY = {"phonePageLook"}
+IPHONE_ONLY = {"phonePageLook", "phoneTileLook"}
 
 
 def test_every_catalog_setting_says_which_devices_read_it() -> None:
     settings = _catalog_settings()
-    assert len(settings) == 46
+    assert len(settings) == 47
     for setting in settings:
         assert setting.get("devices") in (
             ["watch"],
@@ -76,7 +76,7 @@ def test_every_catalog_setting_says_which_devices_read_it() -> None:
             ["watch", "iphone", "wearos", "android"],
         ), setting["key"]
         devices = setting["devices"]
-        # An Android phone reads every iPhone row but the Page look.
+        # An Android phone reads every iPhone row but the two looks.
         if setting["key"] not in IPHONE_ONLY:
             assert ("android" in devices) == ("iphone" in devices), setting["key"]
 
@@ -92,15 +92,21 @@ def test_a_wear_watch_reads_every_watch_row_but_the_double_pinch() -> None:
     assert left_out == ["handGestureAction", "handGestureSceneTargetId", "handGestureScriptTargetId"]
 
 
-def test_only_the_page_look_is_an_iphone_only_setting() -> None:
-    """``phonePageLook`` is the one row only the iPhone reads: how it draws
-    its pages, like an iPhone app (the default) or like a big watch."""
+def test_only_the_two_looks_are_iphone_only_settings() -> None:
+    """``phonePageLook`` and ``phoneTileLook`` are the rows only the iPhone
+    reads: how it draws its pages, like an iPhone app (the default) or like
+    a big watch, and how it draws its tiles, the original look (the
+    default) or glass, which it offers only in its own page look."""
     iphone_only = [s for s in _catalog_settings() if s["devices"] == ["iphone"]]
-    assert [s["key"] for s in iphone_only] == ["phonePageLook"]
-    look = iphone_only[0]
+    assert [s["key"] for s in iphone_only] == ["phonePageLook", "phoneTileLook"]
+    look, tiles = iphone_only
     assert look["type"] == "enum"
     assert look["default"] == "iphone"
     assert [o["value"] for o in look["options"]] == ["iphone", "watch"]
+    assert tiles["type"] == "enum"
+    assert tiles["default"] == "original"
+    assert [o["value"] for o in tiles["options"]] == ["original", "glass"]
+    assert tiles["showIf"] == {"key": "phonePageLook", "equals": "iphone"}
 
 
 def test_the_phone_keys_are_the_catalog_s_iphone_keys() -> None:
@@ -109,7 +115,7 @@ def test_the_phone_keys_are_the_catalog_s_iphone_keys() -> None:
         if "iphone" in setting["devices"]:
             from_catalog |= _document_keys(setting)
     assert _const_set("PHONE_BEHAVIOR_KEYS") == from_catalog
-    assert len(from_catalog) == 37
+    assert len(from_catalog) == 38
 
 
 def test_no_watch_only_key_is_a_phone_key() -> None:
