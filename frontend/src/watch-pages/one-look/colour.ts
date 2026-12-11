@@ -392,6 +392,20 @@ export interface OneLookPalette {
   /** Text on a coloured fill carries a soft shadow (the iPhone only). */
   readonly textShadow: boolean;
   readonly aod: boolean;
+  /** Glass (`oneLookGlass`): the tile's colour as a light from the top
+   * left corner, strong for a tile that is on. */
+  readonly wash?: OneLookInk;
+  readonly washStrong?: boolean;
+  /** Glass: a hairline inside the edge, in the tile's colour while on. */
+  readonly edge?: OneLookInk;
+  /** Glass, off or offline: the icon is the palette's glyph, never the
+   * tile's own icon colour. */
+  readonly plainGlyph?: boolean;
+  /** Glass, off: the disc is an empty ring of this ink, and with no disc
+   * the icon is an outline (`oneLookOffGlyphName`). */
+  readonly discRing?: OneLookInk;
+  /** Glass, on: the icon's ink where it has no disc. */
+  readonly bareGlyph?: OneLookInk;
 }
 
 /** What `oneLookPalette` reads (`OneLookPalette.resolve`). */
@@ -629,6 +643,225 @@ function graphite(
   };
 }
 
+// ── glass ────────────────────────────────────────────────────────────────
+
+/** The glass look the iPhone and the watch draw (the app's `PhoneTileLook`
+ * and `OneLookPalette.trial`, 2026-12-11): every tile is dark glass with its
+ * colour as a light from its top left corner. On fills the tile with that
+ * light and puts a white icon on it; off is darker flat glass with the icon
+ * as an outline in the tile's colour; a tile with no on or off keeps a soft
+ * light. Wrist down and cameras keep the original look, and so do the
+ * tests that pin it (`ONE_LOOK_GLASS_LOOK.on`). The panel draws the dark
+ * page only, so the white glass of an iPhone's light page and Increase
+ * Contrast are not here. */
+export const ONE_LOOK_GLASS_LOOK = { on: true };
+
+export const ONE_LOOK_GLASS = Object.freeze({
+  /** The glass's three fill stops, and the darker glass of a tile that is off. */
+  darkGlass: [[0x32, 0x32, 0x38], [0x2a, 0x2a, 0x30], [0x23, 0x23, 0x28]] as readonly OneLookRGB[],
+  offDarkGlass: [[0x26, 0x26, 0x2b], [0x20, 0x20, 0x24], [0x1b, 0x1b, 0x1f]] as readonly OneLookRGB[],
+  /** The white light inside the edge of a calm tile, and of one that is off. */
+  calmRim: 0.24,
+  offRim: 0.22,
+  /** An idle tile's soft light, and the strong light of one that is on:
+   * stops along the radius, which reaches this share of the tile from its
+   * top left corner (a SwiftUI elliptical gradient's radius fraction). */
+  washStops: [{ opacity: 0.45, location: 0 }, { opacity: 0.16, location: 0.45 }, { opacity: 0, location: 0.72 }] as readonly { opacity: number; location: number }[],
+  washReach: 1.35,
+  strongWashStops: [{ opacity: 1, location: 0 }, { opacity: 0.86, location: 0.4 }, { opacity: 0.64, location: 0.8 }, { opacity: 0.52, location: 1 }] as readonly { opacity: number; location: number }[],
+  strongWashReach: 1.5,
+  /** Under a lit tile's words the glass comes back over its light: none
+   * down to `washShadeFrom` of the height, whole from `washShadeTo`. */
+  washShadeFrom: 0.34,
+  washShadeTo: 0.8,
+  washShade: 0.3,
+  /** A tile that is off: a faint light of its colour, its words stepped
+   * back (the state still 4.5:1), its ring and outline icon. */
+  offWash: 0.22,
+  offInk: 0.64,
+  offInk2: 0.48,
+  offRing: 0.62,
+  offGlyphOpacity: 0.8,
+  /** An idle tile's disc is its colour at this; its icon the colour,
+   * lightened on dark glass until it reads (`chipLuma`). */
+  chipDisc: 0.18,
+  chipLuma: 135,
+  /** White words on a lit tile's light carry a stronger shadow, on the
+   * watch too (`OneLookViews.glassShadow*`): a SwiftUI radius, so a CSS
+   * blur of twice it. */
+  shadowOpacity: 0.45,
+  shadowRadius: 1.5,
+  /** The edge of a tile that is on, in its colour. */
+  edgeOpacity: 0.6,
+  edgeWidth: 0.6,
+});
+
+/** A tile's colour as the icon of a calm or off glass tile
+ * (`PhoneTileLook.chipGlyph`, dark glass): a dark colour is lightened until
+ * it reads. */
+export function oneLookChipGlyph(c: OneLookRGB): OneLookRGB {
+  const luma = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  if (luma >= ONE_LOOK_GLASS.chipLuma) return oneLookMix(c, W, 0.08);
+  return oneLookMix(c, W, Math.min(0.7, 0.08 + (ONE_LOOK_GLASS.chipLuma - luma) / ONE_LOOK_GLASS.chipLuma));
+}
+
+/** Glass, off: the outline of a symbol whose name ends in `.fill`, where
+ * the plain one exists (`PhoneTileLook.offGlyphName`). */
+export function oneLookOffGlyphName(name: string, exists: (plain: string) => boolean): string {
+  if (!name.endsWith(".fill")) return name;
+  const plain = name.slice(0, -5);
+  return exists(plain) ? plain : name;
+}
+
+/** What `oneLookGlass` reads besides the palette. */
+export interface OneLookGlassInput {
+  readonly isLight: boolean;
+  /** On, or needing the user: a light on, media playing, or another kind
+   * that is not calm. */
+  readonly active: boolean;
+  /** A thing with only on and off that is off (a switch, a fan). */
+  readonly off?: boolean;
+}
+
+/**
+ * A palette in the glass look (`OneLookPalette.trial` on a dark page,
+ * without Increase Contrast), or the palette itself for a camera, wrist
+ * down or with the look off. The panel never knows a lamp's own colour (the
+ * iPhone's alone), so a lit light keeps its pearl disc, as on the watch.
+ */
+export function oneLookGlass(p: OneLookPalette, o: OneLookGlassInput): OneLookPalette {
+  if (!ONE_LOOK_GLASS_LOOK.on || p.surface === "camera" || p.aod) return p;
+  const G = ONE_LOOK_GLASS;
+  const offGlass = (colour: OneLookRGB): OneLookPalette => glassOf(p, {
+    ground: G.offDarkGlass, ink: white(G.offInk), ink2: white(G.offInk2),
+    disc: ink(colour, 0), glyph: ink(oneLookChipGlyph(colour)),
+    accessoryDisc: white(0.1), accessoryGlyph: white(0.7),
+    rim: G.offRim, glow: undefined,
+    wash: ink(colour, G.offWash), plainGlyph: true, discRing: ink(colour, G.offRing),
+  });
+  if (p.surface === "graphite") {
+    if (p.contentOpacity < 1) {
+      // Offline: the words stay readable, the icon is dim.
+      return glassOf(p, {
+        ground: G.offDarkGlass, ink: white(0.78), ink2: white(0.56),
+        disc: white(0.06), glyph: white(0.3), accessoryDisc: white(0.06), accessoryGlyph: white(0.4),
+        rim: G.offRim, glow: undefined, plainGlyph: true, contentOpacity: 1,
+      });
+    }
+    if (p.hue !== undefined) return offGlass(p.hue);
+    // A tile with no colour: the glass and its edge, with its own inks.
+    return glassOf(p, {
+      ground: G.darkGlass, ink: p.ink, ink2: p.ink2, disc: p.disc, glyph: p.glyph,
+      accessoryDisc: p.accessoryDisc, accessoryGlyph: p.accessoryGlyph, rim: G.calmRim, glow: p.glow,
+    });
+  }
+  let disc = white(0.22);
+  let glyph = white(1);
+  if (o.isLight && p.isLit) {
+    // A lit lamp with no colour of its own keeps the pearl disc.
+    disc = p.disc;
+    glyph = p.glyph;
+  } else if (o.active) {
+    // On: a white disc, which stands off the strong light.
+    disc = white(0.94);
+    glyph = ink(oneLookMix(p.base, K, 0.12));
+  } else if (o.off === true) {
+    return offGlass(p.base);
+  } else {
+    // Idle: a plain disc with the icon in the tile's colour.
+    disc = ink(p.base, G.chipDisc);
+    glyph = ink(oneLookChipGlyph(p.base));
+  }
+  return glassOf(p, {
+    ground: G.darkGlass, ink: white(1), ink2: white(o.active ? 0.92 : 0.7),
+    disc, glyph, accessoryDisc: white(0.2), accessoryGlyph: white(1),
+    rim: o.active ? 0.1 : G.calmRim, glow: o.active ? (p.glow ?? p.base) : undefined,
+    wash: ink(p.base, o.active ? 1 : 0.8), washStrong: o.active,
+    ...(o.active ? { edge: ink(p.base, G.edgeOpacity), bareGlyph: o.isLight && p.isLit ? ink(ONE_LOOK_LIT_BARE_GLYPH) : white(1) } : {}),
+    // White words on the strong light keep a soft shadow.
+    shadow: o.active,
+  });
+}
+
+/** A palette with glass's parts (`OneLookPalette.remade`): graphite, on
+ * the glass's three stops. */
+function glassOf(
+  p: OneLookPalette,
+  o: {
+    ground: readonly OneLookRGB[]; ink: OneLookInk; ink2: OneLookInk; disc: OneLookInk; glyph: OneLookInk;
+    accessoryDisc: OneLookInk; accessoryGlyph: OneLookInk; rim: number; glow: OneLookRGB | undefined;
+    wash?: OneLookInk; washStrong?: boolean; edge?: OneLookInk; plainGlyph?: boolean; contentOpacity?: number;
+    discRing?: OneLookInk; bareGlyph?: OneLookInk; shadow?: boolean;
+  },
+): OneLookPalette {
+  return Object.freeze({
+    surface: "graphite",
+    hue: p.hue,
+    light: o.ground[0]!,
+    base: o.ground[1]!,
+    shade: o.ground[2]!,
+    bases: [],
+    brightness: p.brightness,
+    fillShare: undefined,
+    deepened: false,
+    rimOpacity: o.rim,
+    ink: o.ink,
+    ink2: o.ink2,
+    disc: o.disc,
+    glyph: o.glyph,
+    accessoryDisc: o.accessoryDisc,
+    accessoryGlyph: o.accessoryGlyph,
+    isLit: p.isLit,
+    pearlGlow: false,
+    glow: o.glow,
+    glowOpacity: 0.72 * p.brightness,
+    hatch: p.hatch,
+    contentOpacity: o.contentOpacity ?? p.contentOpacity,
+    veil: p.veil,
+    textShadow: o.shadow === true,
+    aod: p.aod,
+    ...(o.wash === undefined ? {} : { wash: o.wash }),
+    ...(o.washStrong === true ? { washStrong: true } : {}),
+    ...(o.edge === undefined ? {} : { edge: o.edge }),
+    ...(o.plainGlyph === true ? { plainGlyph: true } : {}),
+    ...(o.discRing === undefined ? {} : { discRing: o.discRing }),
+    ...(o.bareGlyph === undefined ? {} : { bareGlyph: o.bareGlyph }),
+  });
+}
+
+/** Glass's light as a CSS background (`OneLookSurface.GlassWash`): the
+ * colour from the top left corner, and on a lit tile the glass again under
+ * its words. Undefined without glass. */
+export function oneLookGlassWashCss(palette: OneLookPalette): string | undefined {
+  const wash = palette.wash;
+  if (wash === undefined) return undefined;
+  const G = ONE_LOOK_GLASS;
+  const strong = palette.washStrong === true;
+  const reach = cssNumber((strong ? G.strongWashReach : G.washReach) * 100);
+  const stops = (strong ? G.strongWashStops : G.washStops)
+    .map((s) => `${oneLookInkCss(wash.rgb, wash.opacity * s.opacity)} ${cssNumber(s.location * 100)}%`).join(", ");
+  const light = `radial-gradient(${reach}% ${reach}% at 0 0, ${stops})`;
+  if (!strong) return light;
+  const glass = G.darkGlass[1]!;
+  const shade = `linear-gradient(to bottom, ${oneLookInkCss(glass, 0)} ${cssNumber(G.washShadeFrom * 100)}%, ${oneLookInkCss(glass, G.washShade)} ${cssNumber(G.washShadeTo * 100)}%)`;
+  return `${shade}, ${light}`;
+}
+
+/** Glass's text shadow as CSS at `s` pixels per point: the stronger one on
+ * a lit tile. */
+export function oneLookTextShadowCss(palette: OneLookPalette, s: number): string {
+  if (palette.washStrong === true) {
+    return `0 ${cssNumber(0.5 * s)}px ${cssNumber(2 * ONE_LOOK_GLASS.shadowRadius * s)}px rgba(0, 0, 0, ${ONE_LOOK_GLASS.shadowOpacity})`;
+  }
+  return `0 ${cssNumber(0.5 * s)}px ${cssNumber(1.5 * s)}px rgba(0, 0, 0, 0.25)`;
+}
+
+/** Whether text on this palette carries the shadow: on the iPhone, and on
+ * the watch only on a lit glass tile (`OneLookViews.drawsTextShadow`). */
+export function oneLookDrawsTextShadow(palette: OneLookPalette, device: "phone" | "watch"): boolean {
+  return palette.textShadow && (device === "phone" || palette.washStrong === true);
+}
+
 // ── what the views paint with the palette ────────────────────────────────
 
 /** The bar's fill colour: white with the White bar style or no hue, else
@@ -636,7 +869,8 @@ function graphite(
  * its amber). */
 export function oneLookBarColour(palette: OneLookPalette, whiteBar: boolean): OneLookRGB {
   if (whiteBar || palette.hue === undefined) return W;
-  return oneLookMix(W, palette.base, ONE_LOOK_BAR_TINT_SHARE);
+  // On glass the tile's colour is its light, not its fill.
+  return oneLookMix(W, palette.wash?.rgb ?? palette.base, ONE_LOOK_BAR_TINT_SHARE);
 }
 
 /** The icon's own color (`glyphColorHex`, Icon color) as it draws: a
@@ -655,6 +889,8 @@ export function oneLookOwnGlyph(stored: unknown): OneLookRGB | undefined {
  * glyph. */
 export function oneLookGlyphInk(palette: OneLookPalette, drawsDisc: boolean, centred = true, own?: OneLookRGB): OneLookInk {
   if (own !== undefined) return ink(own);
+  // Glass, on: bright on the tile's own light.
+  if (!drawsDisc && palette.bareGlyph !== undefined) return palette.bareGlyph;
   if (!drawsDisc && palette.surface === "coloured") {
     if (!centred) return palette.ink;
     return ink(palette.isLit ? ONE_LOOK_LIT_BARE_GLYPH : oneLookBareGlyph(palette.base));

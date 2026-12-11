@@ -54,6 +54,10 @@ export interface OneLookTileState {
   /** Nothing is on and nothing needs the user. The palette reads it only
    * with calm when idle, which is off. */
   isCalm: boolean;
+  /** A thing with only on and off that is off (a switch, a fan): glass
+   * draws it as it draws a light that is off (`OneLookTileState.isOff`).
+   * Absent otherwise. */
+  isOff?: boolean;
 }
 
 /** `OneLookChoices` the state lines read, as the app has them now: no
@@ -113,6 +117,7 @@ function tileState(o: Partial<OneLookTileState> = {}): OneLookTileState {
   };
   if (o.bigValue !== undefined) out.bigValue = o.bigValue;
   if (o.stateWithoutBig !== undefined) out.stateWithoutBig = o.stateWithoutBig;
+  if (o.isOff === true) out.isOff = true;
   return out;
 }
 
@@ -327,13 +332,13 @@ export function oneLookLight(isOn: boolean, brightnessPercent: number | undefine
 /** A switch, input boolean, automation, remote or siren: "On" or "Off". */
 export function oneLookToggle(isOn: boolean, isAvailable = true): OneLookTileState {
   if (!isAvailable) return oneLookUnavailable();
-  return tileState({ state: oneLookWordLine(isOn ? ONE_LOOK_ON_WORD : ONE_LOOK_OFF_WORD), isCalm: !isOn });
+  return tileState({ state: oneLookWordLine(isOn ? ONE_LOOK_ON_WORD : ONE_LOOK_OFF_WORD), isCalm: !isOn, isOff: !isOn });
 }
 
 /** A fan: its speed when on ("40%"), "On" when on with no speed, "Off". */
 export function oneLookFan(isOn: boolean, percentage: number | undefined, isAvailable = true): OneLookTileState {
   if (!isAvailable) return oneLookUnavailable();
-  if (!isOn) return tileState({ state: oneLookWordLine(ONE_LOOK_OFF_WORD), isCalm: true });
+  if (!isOn) return tileState({ state: oneLookWordLine(ONE_LOOK_OFF_WORD), isCalm: true, isOff: true });
   if (percentage === undefined || !(percentage > 0)) return tileState({ state: oneLookWordLine(ONE_LOOK_ON_WORD) });
   return tileState({ state: oneLookNumber(String(Math.min(100, percentage)), { unit: "%" }) });
 }
