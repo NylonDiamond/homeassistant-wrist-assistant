@@ -23,7 +23,7 @@ import {
   type OneLookInk,
   type OneLookRGB,
 } from "../src/watch-pages/one-look/colour.js";
-import { oneLookMedia } from "../src/watch-pages/one-look/state.js";
+import { oneLookMedia, oneLookSensor } from "../src/watch-pages/one-look/state.js";
 
 const lit = oneLookPalette({ role: { kind: "light", on: true, brightness: 1 }, hue: "#3366FF" });
 const off = oneLookPalette({ role: { kind: "light", on: false }, hue: "#3366FF" });
@@ -69,12 +69,13 @@ describe("glass", () => {
     expect(oneLookContrast(shown(glass.ink, glass.base), glass.base)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("draws a switch that is off as a light that is off, and an idle tile with a soft light", () => {
+  it("draws a switch that is off as a light that is off, and an idle tile as plain glass", () => {
     const offSwitch = oneLookGlass(idle, { isLight: false, active: false, off: true });
     expect(offSwitch.wash?.opacity).toBe(ONE_LOOK_GLASS.offWash);
     expect(offSwitch.discRing).toBeDefined();
     const locked = oneLookGlass(idle, { isLight: false, active: false });
-    expect(locked.wash).toBeDefined();
+    // Calm has no light of its colour (2026-12-11).
+    expect(locked.wash).toBeUndefined();
     expect(locked.washStrong).toBeUndefined();
     expect(locked.rimOpacity).toBe(ONE_LOOK_GLASS.calmRim);
     expect(locked.base).toEqual(ONE_LOOK_GLASS.darkGlass[1]);
@@ -130,5 +131,31 @@ describe("glass", () => {
     expect(oneLookMedia("on").isOn).toBe(true);
     expect(oneLookMedia("playing").isOn).toBeUndefined();
     expect(oneLookMedia("off").isOn).toBeUndefined();
+  });
+
+  it("draws a calm tile with no light of its colour, as the devices do (2026-12-11)", () => {
+    const calm = oneLookGlass(idle, { isLight: false, active: false });
+    expect(calm.wash).toBeUndefined();
+    expect(calm.glyphLift).toBeUndefined();
+    expect(calm.ink2.opacity).toBe(ONE_LOOK_GLASS.calmInk2);
+    const on = oneLookGlass(idle, { isLight: false, active: true });
+    expect(on.wash).toBeDefined();
+    expect(on.glyphLift).toBe(true);
+  });
+
+  it("marks an offline tile and steps its name back", () => {
+    const offline = oneLookPalette({ role: { kind: "plain" }, hue: "#3366FF", unavailable: true, quietOffline: false });
+    expect(offline.contentOpacity).toBeLessThan(1);
+    const glass = oneLookGlass(offline, { isLight: false, active: false });
+    expect(glass.offlineMark).toBe(true);
+    expect(glass.ink.opacity).toBe(ONE_LOOK_GLASS.offlineName);
+  });
+
+  it("says a low battery, which glass never fills", () => {
+    const low = oneLookSensor({ entityId: "sensor.aranet_battery", state: "16", unit: "%", deviceClass: "battery" });
+    expect(low.isLowBattery).toBe(true);
+    expect(low.isCalm).toBe(false);
+    const fine = oneLookSensor({ entityId: "sensor.aranet_battery", state: "60", unit: "%", deviceClass: "battery" });
+    expect(fine.isLowBattery).toBeUndefined();
   });
 });

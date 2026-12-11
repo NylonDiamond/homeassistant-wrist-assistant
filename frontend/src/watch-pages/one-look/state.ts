@@ -61,6 +61,10 @@ export interface OneLookTileState {
   /** On without being lit: a media player that is on but not playing
    * (a TV), which glass fills (`OneLookTileState.isOn`). Absent otherwise. */
   isOn?: boolean;
+  /** A battery at `ONE_LOOK_LOW_BATTERY_PERCENT` or under: glass draws it
+   * as calm glass with a red icon, never filled
+   * (`OneLookTileState.isLowBattery`). Absent otherwise. */
+  isLowBattery?: boolean;
 }
 
 /** `OneLookChoices` the state lines read, as the app has them now: no
@@ -514,7 +518,8 @@ export function oneLookSensor(
   const parts = oneLookSensorParts(s.state, s.unit, o.decimalPlaces);
   if (parts !== undefined) {
     const low = typeof s.deviceClass === "string" && s.deviceClass.toLowerCase() === "battery" && Number(s.state) <= ONE_LOOK_LOW_BATTERY_PERCENT;
-    return tileState({ state: oneLookNumber(parts.number, { unit: parts.unit, unitSpaced: parts.spaced }), isCalm: !low });
+    const out = tileState({ state: oneLookNumber(parts.number, { unit: parts.unit, unitSpaced: parts.spaced }), isCalm: !low });
+    return low ? { ...out, isLowBattery: true } : out;
   }
   const labels = oneLookBinaryLabels(s.state, s.deviceClass);
   if (labels !== undefined) {

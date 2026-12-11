@@ -63,6 +63,7 @@ import {
   oneLookOffGlyphName,
   oneLookTextShadowCss,
   ONE_LOOK_GLASS,
+  ONE_LOOK_GLASS_LOOK,
   oneLookFill,
   oneLookFillTrackStops,
   oneLookGlyphHalo,
@@ -864,17 +865,20 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
   // another kind that is not calm (`OneLookTileModel.palette`).
   const isLight = ks.role.kind === "light";
   const isLitRole = (ks.role.kind === "light" && ks.role.on) || (ks.role.kind === "media" && ks.role.playing);
+  // Glass: a low battery is calm glass with a red icon.
+  const lowBattery = ks.isLowBattery === true && ONE_LOOK_GLASS_LOOK.on;
+  const shownStateHue = lowBattery ? ONE_LOOK_LOW_BATTERY_HEX : stateHue;
   const palette = oneLookGlass(oneLookPalette({
     role: picture === "none" ? ks.role : { kind: "camera" },
     ...(ks.placeholder ? {} : { hue: tile.color }),
-    ...(stateHue === undefined ? {} : { stateHue }),
+    ...(shownStateHue === undefined ? {} : { stateHue: shownStateHue }),
     unavailable: ks.isUnavailable,
     calm: ks.isCalm,
     dimWhenOff: ks.placeholder || tile.dimWhenOff !== false,
     colorOpacity: ks.placeholder ? 1 : watchTileColorOpacity(tile),
     brightnessFill: bar.fill,
     ...(fillLevel === undefined ? {} : { fillLevel }),
-  }), { isLight, active: isLitRole || ks.isOn === true || (!isLight && !ks.isCalm), off: ks.isOff === true && !isLight });
+  }), { isLight, active: isLitRole || ks.isOn === true || (!isLight && !ks.isCalm && !lowBattery), off: ks.isOff === true && !isLight });
   const barValue = oneLookBarValue(ks);
   const arrange = oneLookArrangeLayout(layout, normalizeTileArrange(tile.arrange));
   // Only a light is tinted, from its live colour and brightness.
@@ -967,14 +971,16 @@ function glyphMark(
   at: { x: number; y: number },
   ink: OneLookInk,
   s: number,
-  shadow: boolean,
+  shadow: boolean | "lift",
   draw?: { oldPlace: boolean; extent: number },
 ): TemplateResult | typeof nothing {
   if (symbol === "" || !(box > 0)) return nothing;
   const place = rectCss({ x: at.x, y: at.y, width: box, height: box }, s);
   const { hex, opacity } = inkParts(ink);
   const fade = opacity >= 1 ? "" : `;opacity:${Math.round(opacity * 1000) / 1000}`;
-  const lift = shadow ? `;filter:drop-shadow(0 ${r2(s)}px ${r2(4 * s)}px rgba(0, 0, 0, 0.5))` : "";
+  const L = ONE_LOOK_GLASS.litGlyphShadow;
+  const lift = shadow === true ? `;filter:drop-shadow(0 ${r2(s)}px ${r2(4 * s)}px rgba(0, 0, 0, 0.5))`
+    : shadow === "lift" ? `;filter:drop-shadow(0 ${r2(L.y * s)}px ${r2(2 * L.radius * s)}px rgba(0, 0, 0, ${L.opacity}))` : "";
   const name = knownSymbol(icons, symbol);
   const fit = oneLookGlyphInkRect(icons, symbol, box, draw);
   if (fit === undefined) {
@@ -1027,8 +1033,9 @@ function stateLine(state: StateFit, palette: OneLookPalette, device: OneLookDevi
       : html`<span class="ol-unit" style=${`font:600 ${r2(state.unitSize * s)}px/1 ${family};color:${ink};opacity:${ONE_LOOK_UNIT_OPACITY}`}>${p.unit}</span>`}${p.tail === undefined ? nothing
       : html`<span class="ol-tail" style=${`font:400 ${r2(state.tailSize * s)}px/1 ${family};color:${ink2}`}>${` ${p.tail}`}</span>`}</span>`;
   }
-  return html`<span class="ol-line ol-word" style=${`font:400 ${r2(state.size * s)}px/1 ${family};color:${ink2}`}>${p.amber
-    ? html`<span class="ol-amber" style=${`background:${oneLookHex(ONE_LOOK_AMBER_DOT)}`}></span>` : nothing}${p.word}</span>`;
+  const dot = p.amber === true ? ONE_LOOK_AMBER_DOT : palette.offlineMark === true ? ONE_LOOK_GLASS.offlineDotColour : undefined;
+  return html`<span class="ol-line ol-word" style=${`font:400 ${r2(state.size * s)}px/1 ${family};color:${ink2}`}>${dot !== undefined
+    ? html`<span class="ol-amber" style=${`background:${oneLookHex(dot)}`}></span>` : nothing}${p.word}</span>`;
 }
 
 function nameFont(model: OneLookPreviewModel, centred: boolean, s: number, scale = 1): string {
@@ -1304,13 +1311,17 @@ function discLayer(model: OneLookPreviewModel, input: WatchPagePreviewInput, s: 
   const own = model.stateGlyphColour ?? model.style.glyphColour;
   const ink = oneLookGlyphInk(palette, layout.drawsDisc, oneLookCentredGlyph(device), model.picture === "none" && palette.plainGlyph !== true ? own : undefined);
   const g = layout.glyphSize;
-  // Glass, off: the icon is an outline where it has no disc, a little faint.
-  const outline = palette.discRing !== undefined && !layout.drawsDisc && !model.kind.isUnavailable;
+  // Glass, off or offline: the icon is an outline where it has no disc, a
+  // little faint.
+  const outline = (palette.discRing !== undefined || palette.offlineMark === true) && !layout.drawsDisc;
   const icons = input.icons;
   const symbol = outline ? oneLookOffGlyphName(model.icon, (plain) => icons === undefined || icons.render(knownSymbol(icons, plain), 1, "#FFFFFF") !== undefined) : model.icon;
   const drawn = outline ? { rgb: ink.rgb, opacity: ink.opacity * ONE_LOOK_GLASS.offGlyphOpacity } : ink;
-  return html`${back}${glyphMark(icons, symbol, g, { x: cx - g / 2, y: cy - g / 2 }, drawn, s, model.style.glyphShadow, { oldPlace: layout.glyphAtOldPlace, extent: layout.glyphExtent })}`;
+  return html`${back}${glyphMark(icons, symbol, g, { x: cx - g / 2, y: cy - g / 2 }, drawn, s, model.style.glyphShadow ? true : palette.glyphLift === true && !layout.drawsDisc ? "lift" : false, { oldPlace: layout.glyphAtOldPlace, extent: layout.glyphExtent })}`;
 }
+
+/** A low battery's icon on calm glass (`PhoneTileLook.lowBatteryColour`). */
+const ONE_LOOK_LOW_BATTERY_HEX = "#FF453A";
 
 const ACCESSORY_SYMBOLS: Readonly<Record<string, string>> = { fan: "fan.fill" };
 

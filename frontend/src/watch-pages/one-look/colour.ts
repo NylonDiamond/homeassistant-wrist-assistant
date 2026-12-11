@@ -418,6 +418,12 @@ export interface OneLookPalette {
   readonly discRing?: OneLookInk;
   /** Glass, on: the icon's ink where it has no disc. */
   readonly bareGlyph?: OneLookInk;
+  /** Glass, on: the white icon carries a soft shadow
+   * (`ONE_LOOK_GLASS.litGlyphShadow`). */
+  readonly glyphLift?: boolean;
+  /** Glass, offline: an amber dot before the word, and the icon as a grey
+   * outline. */
+  readonly offlineMark?: boolean;
 }
 
 /** What `oneLookPalette` reads (`OneLookPalette.resolve`). */
@@ -700,8 +706,16 @@ export const ONE_LOOK_GLASS = Object.freeze({
   litPaleSaturation: 0.3,
   litVividSaturation: 0.62,
   litVividLightness: 0.58,
-  /** Offline: the icon's opacity, enough for 3:1 on the glass. */
-  offlineGlyph: 0.38,
+  /** Offline: the icon's opacity, a faint grey outline; the name steps
+   * back, and an amber dot goes before "Offline" (2026-12-11). */
+  offlineGlyph: 0.4,
+  offlineName: 0.55,
+  offlineDotColour: [0xff, 0x9f, 0x0a] as OneLookRGB,
+  /** A calm tile's state word: stronger, with no colour light behind it. */
+  calmInk2: 0.82,
+  /** The soft shadow under the white icon of a tile that is on: a SwiftUI
+   * radius, so a CSS blur of twice it. */
+  litGlyphShadow: { opacity: 0.32, radius: 2.5, y: 1 },
   /** An idle tile's disc is its colour at this; its icon the colour,
    * lightened on dark glass until it reads (`chipLuma`). */
   chipDisc: 0.18,
@@ -763,9 +777,9 @@ export function oneLookGlass(p: OneLookPalette, o: OneLookGlassInput): OneLookPa
     if (p.contentOpacity < 1) {
       // Offline: the words stay readable, the icon is dim.
       return glassOf(p, {
-        ground: G.offDarkGlass, ink: white(0.78), ink2: white(0.56),
+        ground: G.offDarkGlass, ink: white(G.offlineName), ink2: white(0.56),
         disc: white(0.06), glyph: white(G.offlineGlyph), accessoryDisc: white(0.06), accessoryGlyph: white(0.4),
-        rim: G.offRim, glow: undefined, plainGlyph: true, contentOpacity: 1,
+        rim: G.offRim, glow: undefined, plainGlyph: true, contentOpacity: 1, offlineMark: true,
       });
     }
     if (p.hue !== undefined) return offGlass(p.hue);
@@ -793,12 +807,14 @@ export function oneLookGlass(p: OneLookPalette, o: OneLookGlassInput): OneLookPa
     glyph = ink(oneLookChipGlyph(p.base));
   }
   // The light behind a lit tile's white words goes deep enough for them.
-  const light = o.active ? oneLookLitForWhite(p.base) : p.base;
+  const light = o.active ? oneLookLitForWhite(p.hue ?? p.base) : p.base;
   return glassOf(p, {
-    ground: G.darkGlass, ink: white(1), ink2: white(o.active ? 0.92 : 0.7),
+    ground: G.darkGlass, ink: white(1), ink2: white(o.active ? 0.92 : G.calmInk2),
     disc, glyph, accessoryDisc: white(0.2), accessoryGlyph: white(1),
     rim: o.active ? 0.1 : G.calmRim, glow: o.active ? (p.glow ?? light) : undefined,
-    wash: ink(light, o.active ? 1 : 0.8), washStrong: o.active,
+    // Calm: no light of its colour, so only a tile that is on has colour
+    // behind it (2026-12-11).
+    ...(o.active ? { wash: ink(light, 1) } : {}), washStrong: o.active, glyphLift: o.active,
     ...(o.active ? { edge: ink(light, G.edgeOpacity), bareGlyph: o.isLight && p.isLit ? ink(ONE_LOOK_LIT_BARE_GLYPH) : white(1) } : {}),
     // White words on the strong light keep a soft shadow.
     shadow: o.active,
@@ -814,6 +830,7 @@ function glassOf(
     accessoryDisc: OneLookInk; accessoryGlyph: OneLookInk; rim: number; glow: OneLookRGB | undefined;
     wash?: OneLookInk; washStrong?: boolean; edge?: OneLookInk; plainGlyph?: boolean; contentOpacity?: number;
     discRing?: OneLookInk; bareGlyph?: OneLookInk; shadow?: boolean;
+    glyphLift?: boolean; offlineMark?: boolean;
   },
 ): OneLookPalette {
   return Object.freeze({
@@ -848,6 +865,8 @@ function glassOf(
     ...(o.plainGlyph === true ? { plainGlyph: true } : {}),
     ...(o.discRing === undefined ? {} : { discRing: o.discRing }),
     ...(o.bareGlyph === undefined ? {} : { bareGlyph: o.bareGlyph }),
+    ...(o.glyphLift === true ? { glyphLift: true } : {}),
+    ...(o.offlineMark === true ? { offlineMark: true } : {}),
   });
 }
 
