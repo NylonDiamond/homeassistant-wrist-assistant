@@ -58,6 +58,9 @@ export interface OneLookTileState {
    * draws it as it draws a light that is off (`OneLookTileState.isOff`).
    * Absent otherwise. */
   isOff?: boolean;
+  /** On without being lit: a media player that is on but not playing
+   * (a TV), which glass fills (`OneLookTileState.isOn`). Absent otherwise. */
+  isOn?: boolean;
 }
 
 /** `OneLookChoices` the state lines read, as the app has them now: no
@@ -118,6 +121,7 @@ function tileState(o: Partial<OneLookTileState> = {}): OneLookTileState {
   if (o.bigValue !== undefined) out.bigValue = o.bigValue;
   if (o.stateWithoutBig !== undefined) out.stateWithoutBig = o.stateWithoutBig;
   if (o.isOff === true) out.isOff = true;
+  if (o.isOn === true) out.isOn = true;
   return out;
 }
 
@@ -569,6 +573,7 @@ export function oneLookMedia(state: string, isAvailable = true): OneLookTileStat
     accessory: off ? "none" : "playPause",
     role: { kind: "media", playing },
     isCalm: !playing,
+    isOn: s === "on" || s === "buffering",
   });
 }
 

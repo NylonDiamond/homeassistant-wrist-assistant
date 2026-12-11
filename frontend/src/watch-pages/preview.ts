@@ -140,7 +140,7 @@ import {
   phoneTileGapOfPage,
 } from "./one-look/metrics.js";
 import { type OneLookPreviewModel, oneLookPreviewModel, oneLookTemplateSurface, renderOneLookTile } from "./one-look/render.js";
-import { oneLookLuminance, oneLookParseHex } from "./one-look/colour.js";
+import { ONE_LOOK_GLASS_LOOK, oneLookLuminance, oneLookParseHex } from "./one-look/colour.js";
 import type { OneLookPhotoLight } from "./one-look/glow.js";
 import { generalCopy } from "../device-platform.js";
 
@@ -4425,7 +4425,7 @@ export function renderPreviewFrame(input: WatchPagePreviewInput, s: number, body
     const hidden = input.phone.topRow.height === 0 || input.behavior?.pageTitleMode === "Off" || !phonePageShowsTitle(input.page);
     const title = hidden || typeof input.page.name !== "string" ? "" : input.page.name.trim();
     const ink = watchPageHasDefaultBlackBackground(input.page);
-    return renderPhoneFrame(input.phone, s, body, { label: label ?? phoneFrameLabel(input.phone), icons: input.icons, title, ink, grid, backdrop, ...(control === undefined ? {} : { dots: control }) });
+    return renderPhoneFrame(input.phone, s, body, { label: label ?? phoneFrameLabel(input.phone), icons: input.icons, title, ink, darkPage: ONE_LOOK_GLASS_LOOK.on, grid, backdrop, ...(control === undefined ? {} : { dots: control }) });
   }
   const dots = watchPageIndicatorRow(input, s);
   return renderPhoneFrame(input.phone, s, body, { label: label ?? phoneFrameLabel(input.phone), icons: input.icons, grid, backdrop, ...(dots === undefined ? {} : { dots }) });

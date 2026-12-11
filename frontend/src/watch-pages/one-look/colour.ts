@@ -261,6 +261,18 @@ export function oneLookHSL(c: OneLookRGB): [number, number, number] {
   return [h, s, l];
 }
 
+/** A lit tile's colour deep enough for white words, its hue kept
+ * (`PhoneTileLook.litForWhite`): a pale colour is first given colour, and
+ * one with no hue takes the lamp amber, so a tile that is on is never grey. */
+export function oneLookLitForWhite(c: OneLookRGB, target = 3): OneLookRGB {
+  let source = c;
+  if (oneLookHSVSaturation(c) < 0.3) {
+    const [h, s] = oneLookHSL(c);
+    source = s < 0.06 ? ONE_LOOK_AMBER : oneLookFromHSL(h, 0.62, 0.58);
+  }
+  return oneLookDeepenForWhite(source, target);
+}
+
 /** The mock's `hsl2hex`. JS `%` truncates as Swift's `truncatingRemainder`. */
 export function oneLookFromHSL(h: number, s: number, l: number): OneLookRGB {
   const a = s * Math.min(l, 1 - l);
@@ -682,6 +694,14 @@ export const ONE_LOOK_GLASS = Object.freeze({
   offInk2: 0.48,
   offRing: 0.62,
   offGlyphOpacity: 0.8,
+  /** White words on a tile that is on reach this over its colour, with
+   * their shadow (`PhoneTileLook.litTarget`). */
+  litTarget: 3,
+  litPaleSaturation: 0.3,
+  litVividSaturation: 0.62,
+  litVividLightness: 0.58,
+  /** Offline: the icon's opacity, enough for 3:1 on the glass. */
+  offlineGlyph: 0.38,
   /** An idle tile's disc is its colour at this; its icon the colour,
    * lightened on dark glass until it reads (`chipLuma`). */
   chipDisc: 0.18,
@@ -744,7 +764,7 @@ export function oneLookGlass(p: OneLookPalette, o: OneLookGlassInput): OneLookPa
       // Offline: the words stay readable, the icon is dim.
       return glassOf(p, {
         ground: G.offDarkGlass, ink: white(0.78), ink2: white(0.56),
-        disc: white(0.06), glyph: white(0.3), accessoryDisc: white(0.06), accessoryGlyph: white(0.4),
+        disc: white(0.06), glyph: white(G.offlineGlyph), accessoryDisc: white(0.06), accessoryGlyph: white(0.4),
         rim: G.offRim, glow: undefined, plainGlyph: true, contentOpacity: 1,
       });
     }
@@ -772,12 +792,14 @@ export function oneLookGlass(p: OneLookPalette, o: OneLookGlassInput): OneLookPa
     disc = ink(p.base, G.chipDisc);
     glyph = ink(oneLookChipGlyph(p.base));
   }
+  // The light behind a lit tile's white words goes deep enough for them.
+  const light = o.active ? oneLookLitForWhite(p.base) : p.base;
   return glassOf(p, {
     ground: G.darkGlass, ink: white(1), ink2: white(o.active ? 0.92 : 0.7),
     disc, glyph, accessoryDisc: white(0.2), accessoryGlyph: white(1),
-    rim: o.active ? 0.1 : G.calmRim, glow: o.active ? (p.glow ?? p.base) : undefined,
-    wash: ink(p.base, o.active ? 1 : 0.8), washStrong: o.active,
-    ...(o.active ? { edge: ink(p.base, G.edgeOpacity), bareGlyph: o.isLight && p.isLit ? ink(ONE_LOOK_LIT_BARE_GLYPH) : white(1) } : {}),
+    rim: o.active ? 0.1 : G.calmRim, glow: o.active ? (p.glow ?? light) : undefined,
+    wash: ink(light, o.active ? 1 : 0.8), washStrong: o.active,
+    ...(o.active ? { edge: ink(light, G.edgeOpacity), bareGlyph: o.isLight && p.isLit ? ink(ONE_LOOK_LIT_BARE_GLYPH) : white(1) } : {}),
     // White words on the strong light keep a soft shadow.
     shadow: o.active,
   });

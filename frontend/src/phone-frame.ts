@@ -526,6 +526,9 @@ export function renderPhoneFrame(
     dots?: PhonePageDots;
     title?: string;
     ink?: boolean;
+    /** The phone's dark page whatever the panel's skin: the glass tiles
+     * are drawn as on the dark page only. */
+    darkPage?: boolean;
     grid?: boolean;
     backdrop?: { background: string; layers: TemplateResult | typeof nothing };
   },
@@ -546,7 +549,7 @@ export function renderPhoneFrame(
     : html`<div class="wa-phone-switcher" aria-hidden="true" style=${`height:${px(layout.switcher.height)};margin:0 ${px(layout.switcher.x)} ${px(PHONE_SWITCHER_GAP)}`}></div>`;
   const title = ios ? (options?.title ?? "").trim() : "";
   const android = isAndroidPhoneModel(model);
-  return html`<div class="wa-phone${ios ? " ios" : ""}${ios && options?.ink === true ? " ink" : ""}${android ? " android" : ""}" aria-label=${options?.label ?? (android ? "Android phone" : "iPhone")}
+  return html`<div class="wa-phone${ios ? " ios" : ""}${ios && options?.ink === true ? " ink" : ""}${ios && options?.darkPage === true ? " dark-page" : ""}${android ? " android" : ""}" aria-label=${options?.label ?? (android ? "Android phone" : "iPhone")}
     style=${`--pf-s:${s};--pf-bezel:${bezel}px;--pf-rim:${rim}px;--pf-radius:${radius}px;--wf-radius:0px;--pf-left-top:${at(0.17)};--pf-left-h:${at(0.22)};--pf-right-top:${at(0.26)};--pf-right-h:${at(0.1)}`}>
     <div class="wa-phone-screen" style=${`width:${px(model.screen.width)};min-height:${px(model.screen.height)}`}>
       ${options?.backdrop === undefined ? nothing
@@ -696,6 +699,17 @@ export const phoneFrameStyles = css`
      and home bar in the same skin. The glass (PhoneGlass) is the vault's
      wash with a half point rim, brighter at its top, and a soft shadow
      5 points down. */
+  /* Glass tiles are drawn as on the dark page, so the phone keeps it in the
+     light skin too, never dark tiles on a light page. */
+  .wa-phone.ios.dark-page {
+    --wa-phone-grouped: #0e0f11;
+    --wa-phone-ink: #f2f4f7;
+    --wa-phone-glass: rgba(44, 46, 51, 0.52);
+    --wa-phone-glass-rim: rgba(242, 246, 252, 0.08);
+    --wa-phone-glass-rim-top: rgba(242, 246, 252, 0.16);
+    --wa-phone-glass-shadow: rgba(0, 0, 0, 0.32);
+    --wa-phone-dock-dot: rgba(232, 236, 242, 0.38);
+  }
   .wa-phone.ios .wa-phone-screen { background: ${unsafeCSS(PHONE_GROUPED_BACKGROUND)}; color: ${unsafeCSS(PHONE_LABEL_INK)}; }
   .wa-phone.ios .wa-phone-glass,
   .wa-phone-dock {

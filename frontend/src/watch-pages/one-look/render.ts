@@ -874,7 +874,7 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
     colorOpacity: ks.placeholder ? 1 : watchTileColorOpacity(tile),
     brightnessFill: bar.fill,
     ...(fillLevel === undefined ? {} : { fillLevel }),
-  }), { isLight, active: isLitRole || (!isLight && !ks.isCalm), off: ks.isOff === true && !isLight });
+  }), { isLight, active: isLitRole || ks.isOn === true || (!isLight && !ks.isCalm), off: ks.isOff === true && !isLight });
   const barValue = oneLookBarValue(ks);
   const arrange = oneLookArrangeLayout(layout, normalizeTileArrange(tile.arrange));
   // Only a light is tinted, from its live colour and brightness.

@@ -13,12 +13,17 @@ import {
   oneLookGlass,
   oneLookGlassWashCss,
   oneLookGlyphInk,
+  oneLookHSL,
+  oneLookHSVSaturation,
+  oneLookLitForWhite,
+  oneLookWhiteContrast,
   oneLookMix,
   oneLookOffGlyphName,
   oneLookPalette,
   type OneLookInk,
   type OneLookRGB,
 } from "../src/watch-pages/one-look/colour.js";
+import { oneLookMedia } from "../src/watch-pages/one-look/state.js";
 
 const lit = oneLookPalette({ role: { kind: "light", on: true, brightness: 1 }, hue: "#3366FF" });
 const off = oneLookPalette({ role: { kind: "light", on: false }, hue: "#3366FF" });
@@ -105,5 +110,25 @@ describe("glass", () => {
     expect(lifted[0]).toBeGreaterThan(navy[0]);
     expect(lifted[1]).toBeGreaterThan(navy[1]);
     expect(lifted[2]).toBeGreaterThan(navy[2]);
+  });
+
+  it("never draws a lit tile grey, and deepens it for white words (PhoneTileLook.litForWhite)", () => {
+    for (const pale of [[0xd6, 0xe4, 0xf5], [0xff, 0xff, 0xff], [0xff, 0xe9, 0xc8]] as OneLookRGB[]) {
+      const out = oneLookLitForWhite(pale);
+      expect(oneLookHSVSaturation(out)).toBeGreaterThan(0.3);
+      expect(oneLookWhiteContrast(out)).toBeGreaterThanOrEqual(2.95);
+    }
+    expect(oneLookHSL(oneLookLitForWhite([0xd6, 0xe4, 0xf5]))[0]).toBeGreaterThan(180);
+    for (const strong of [[0xe5, 0xb5, 0x2e], [0xf0, 0x8a, 0x24]] as OneLookRGB[]) {
+      expect(oneLookWhiteContrast(oneLookLitForWhite(strong))).toBeGreaterThanOrEqual(2.95);
+    }
+    const on = oneLookGlass(idle, { isLight: false, active: true });
+    expect(oneLookWhiteContrast(on.wash!.rgb)).toBeGreaterThanOrEqual(2.95);
+  });
+
+  it("fills a player that is on as any tile that says On", () => {
+    expect(oneLookMedia("on").isOn).toBe(true);
+    expect(oneLookMedia("playing").isOn).toBeUndefined();
+    expect(oneLookMedia("off").isOn).toBeUndefined();
   });
 });
