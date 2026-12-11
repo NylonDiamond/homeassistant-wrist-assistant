@@ -95,8 +95,8 @@ def test_a_wear_watch_reads_every_watch_row_but_the_double_pinch() -> None:
 def test_only_the_two_looks_are_iphone_only_settings() -> None:
     """``phonePageLook`` and ``phoneTileLook`` are the rows only the iPhone
     reads: how it draws its pages, like an iPhone app (the default) or like
-    a big watch, and how it draws its tiles, the original look (the
-    default) or glass, which it offers only in its own page look."""
+    a big watch, and how it draws its tiles, the original look or glass
+    (the default), which it offers only in its own page look."""
     iphone_only = [s for s in _catalog_settings() if s["devices"] == ["iphone"]]
     assert [s["key"] for s in iphone_only] == ["phonePageLook", "phoneTileLook"]
     look, tiles = iphone_only
@@ -104,7 +104,7 @@ def test_only_the_two_looks_are_iphone_only_settings() -> None:
     assert look["default"] == "iphone"
     assert [o["value"] for o in look["options"]] == ["iphone", "watch"]
     assert tiles["type"] == "enum"
-    assert tiles["default"] == "original"
+    assert tiles["default"] == "glass"
     assert [o["value"] for o in tiles["options"]] == ["original", "glass"]
     assert tiles["showIf"] == {"key": "phonePageLook", "equals": "iphone"}
 

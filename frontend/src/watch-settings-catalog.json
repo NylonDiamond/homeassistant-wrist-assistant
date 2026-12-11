@@ -295,8 +295,8 @@
           "devices": ["iphone"],
           "type": "enum",
           "label": "Tile look",
-          "help": "Original fills a tile with its color. Glass keeps every tile dark or white, and shows its color as a light by the icon when it is on.",
-          "default": "original",
+          "help": "Glass keeps every tile dark or white, and shows its color as a light by the icon when it is on. Original fills a tile with its color.",
+          "default": "glass",
           "options": [
             {"value": "original", "label": "Original"},
             {"value": "glass", "label": "Glass"}
