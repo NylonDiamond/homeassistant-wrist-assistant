@@ -33,8 +33,9 @@ Locks, covers, valves and vacuums have a timer too (app repo
 ``lock`` and ``unlock``, ``close`` and ``open``, ``dock`` and ``start``
 (``END_TABLE``). For these a start never does anything now: the thing acts
 only when the time is up, so no timer ever unlocks a door or opens a garage
-at the tap. A start whose entity is already at the end picked (Lock on a
-locked door) would do nothing, so it is refused ``already_there``. A timer started with ``until`` carries ``"at": true`` on the wire, so
+at the tap. A start whose entity is already at the end picked is fine (Lock
+in 30 min on a locked door: the person goes out in 15 and leaves it
+unlocked); if it is still there at the end, nothing is called. A timer started with ``until`` carries ``"at": true`` on the wire, so
 the tiles say "Starts at 2:00 PM" rather than a count of minutes.
 
 An automation can be paused the same way (the Activity tab, app repo
@@ -98,8 +99,8 @@ END_TABLE: dict[str, dict[str, tuple[str, frozenset[str]]]] = {
 }
 # The domains a timer may run on.
 TIMED_DOMAINS = frozenset(END_TABLE)
-# The domains whose start never acts now, and is refused when the entity is
-# already at the end (the capability ``timed_actions_kinds``).
+# The domains whose start never acts now (the capability
+# ``timed_actions_kinds``).
 KIND_DOMAINS = frozenset({"lock", "cover", "valve", "vacuum"})
 # The domains a timer only pauses: off now, on at the end.
 PAUSE_DOMAINS = frozenset({"automation"})
@@ -344,15 +345,9 @@ class TimedActions:
             raise TimedActionError("not_permitted", "this user may not control that entity")
         # The other end now, for on and off only: whenever the entity is not
         # at the other end yet (a light that ends off turns on now). A lock,
-        # cover, valve or vacuum never acts now, and one already at the end
-        # picked has nothing to wait for.
+        # cover, valve or vacuum never acts now.
         other = _other(entity_id, end)
-        if _domain(entity_id) in KIND_DOMAINS:
-            if _is_at(entity_id, end, state):
-                raise TimedActionError("already_there", "it is already there")
-            act_now = False
-        else:
-            act_now = not _is_at(entity_id, other, state)
+        act_now = _domain(entity_id) not in KIND_DOMAINS and not _is_at(entity_id, other, state)
         # The old timer goes first, so the state change below cannot drop the
         # new one. A failed call puts it back: the disk still holds it.
         old = self._timers.get(entity_id)

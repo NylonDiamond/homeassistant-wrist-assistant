@@ -534,11 +534,23 @@ def test_an_unlocked_door_locks_again_after_the_time(env):
     assert env.hooks.events[-1] == {"entity_id": "lock.front_door", "end": "lock", "reason": "time_up"}
 
 
-def test_a_locked_door_is_never_unlocked_to_lock_it_again(env):
+def test_a_locked_door_may_have_a_lock_timer_and_is_never_unlocked(env):
     env.hooks.states["lock.front_door"] = "locked"
-    env.refused(lambda: env.start("lock.front_door", 5, "lock"), "already_there")
+    env.start("lock.front_door", 30, "lock")
     assert env.hooks.calls == []
-    assert env.timers.snapshot() == {}
+    # The person unlocks it to go out; the timer locks it after.
+    env.hooks.states["lock.front_door"] = "unlocked"
+    asyncio.run(env.timers.async_note_state("lock.front_door", "unlocked"))
+    env.hooks.run_due(NOW + 1800)
+    assert env.hooks.calls == [("lock.front_door", "lock", "u1")]
+
+
+def test_a_door_still_locked_at_the_end_is_left_alone(env):
+    env.hooks.states["lock.front_door"] = "locked"
+    env.start("lock.front_door", 30, "lock")
+    env.hooks.run_due(NOW + 1800)
+    assert env.hooks.calls == []
+    assert env.hooks.events[-1]["reason"] == "already_there"
 
 
 def test_a_locked_door_unlocks_only_when_the_time_is_up(env):
@@ -561,10 +573,11 @@ def test_an_open_garage_closes_after_the_time(env):
     ("entity_id", "state", "end"),
     [("valve.garden_hose", "closed", "close"), ("cover.garage_door", "open", "open"), ("vacuum.roborock", "docked", "dock")],
 )
-def test_a_thing_already_at_the_end_is_refused(env, entity_id, state, end):
+def test_a_thing_already_at_the_end_is_not_moved_now(env, entity_id, state, end):
     env.hooks.states[entity_id] = state
-    env.refused(lambda: env.start(entity_id, 10, end), "already_there")
+    env.start(entity_id, 10, end)
     assert env.hooks.calls == []
+    assert entity_id in env.timers.snapshot()
 
 
 def test_a_docked_vacuum_starts_at_a_time_and_nothing_happens_now(env):
