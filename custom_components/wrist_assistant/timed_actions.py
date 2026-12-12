@@ -23,10 +23,19 @@ A start that replaces a running timer and whose call fails puts the old timer
 back, as it was on disk, so nothing changed.
 
 The running timers ride every delta reply with a body as ``timers``
-(``{entity_id: {"ends_at", "end": "off"|"on", "started_at"}}``, epoch
+(``{entity_id: {"ends_at", "end", "started_at", "at"?}}``, epoch
 seconds; ``started_at`` moves on a change, for the ring's length), and any
 change wakes every parked poll, so the tiles draw their ring from one end time
 and never poll for it.
+
+Locks, covers, valves and vacuums have a timer too (app repo
+``docs/timer_more_kinds_plan_2026-12.md``), each with its own two ends:
+``lock`` and ``unlock``, ``close`` and ``open``, ``dock`` and ``start``
+(``END_TABLE``). For these the start does something now only when the entity
+is already at the end picked (a locked door with "lock" unlocks now and locks
+again after); otherwise it waits, so "start at 2 PM" leaves an idle vacuum
+alone. A timer started with ``until`` carries ``"at": true`` on the wire, so
+the tiles say "Starts at 2:00 PM" rather than a count of minutes.
 
 An automation can be paused the same way (the Activity tab, app repo
 ``docs/activity_tab_plan_2026-12.md``): a timer on an automation always ends
@@ -57,12 +66,45 @@ _LOGGER = logging.getLogger(__name__)
 STORAGE_KEY = f"{DOMAIN}.timed_actions"
 STORAGE_VERSION = 1
 
-# The domains a timer may run on: things people turn on and off.
-TIMED_DOMAINS = frozenset({"light", "switch", "fan", "input_boolean", "automation"})
+# The end actions of each domain a timer runs on: the service each one calls
+# and the states that count as there. A domain's two ends are each other's
+# opposite.
+_ON_OFF: dict[str, tuple[str, frozenset[str]]] = {
+    "off": ("turn_off", frozenset({"off"})),
+    "on": ("turn_on", frozenset({"on"})),
+}
+END_TABLE: dict[str, dict[str, tuple[str, frozenset[str]]]] = {
+    "light": _ON_OFF,
+    "switch": _ON_OFF,
+    "fan": _ON_OFF,
+    "input_boolean": _ON_OFF,
+    "automation": _ON_OFF,
+    "lock": {
+        "lock": ("lock", frozenset({"locked"})),
+        "unlock": ("unlock", frozenset({"unlocked", "open"})),
+    },
+    "cover": {
+        "close": ("close_cover", frozenset({"closed"})),
+        "open": ("open_cover", frozenset({"open"})),
+    },
+    "valve": {
+        "close": ("close_valve", frozenset({"closed"})),
+        "open": ("open_valve", frozenset({"open"})),
+    },
+    "vacuum": {
+        "dock": ("return_to_base", frozenset({"docked"})),
+        "start": ("start", frozenset({"cleaning"})),
+    },
+}
+# The domains a timer may run on.
+TIMED_DOMAINS = frozenset(END_TABLE)
+# The domains whose start waits unless the entity is already at the end
+# (the capability ``timed_actions_kinds``).
+KIND_DOMAINS = frozenset({"lock", "cover", "valve", "vacuum"})
 # The domains a timer only pauses: off now, on at the end.
 PAUSE_DOMAINS = frozenset({"automation"})
-# The end actions, and the state each one leaves the entity in.
-END_ACTIONS = ("off", "on")
+# Every end action any domain has.
+END_ACTIONS = tuple(sorted({end for ends in END_TABLE.values() for end in ends}))
 MAX_MINUTES = 12 * 60
 # How far away an ``until`` may be, and the hour "morning" means.
 MAX_UNTIL_SECONDS = 24 * 3600
@@ -118,14 +160,49 @@ class Timer:
     end: str
     user_id: str | None
     started_at: float
+    # Started or changed with ``until``: a time of day, not a count.
+    at: bool = False
 
     def as_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "ends_at": self.ends_at,
             "end": self.end,
             "user_id": self.user_id,
             "started_at": self.started_at,
         }
+        if self.at:
+            out["at"] = True
+        return out
+
+
+def _domain(entity_id: str) -> str:
+    return entity_id.split(".", 1)[0]
+
+
+def _ends(entity_id: str) -> dict[str, tuple[str, frozenset[str]]]:
+    return END_TABLE[_domain(entity_id)]
+
+
+def _service(entity_id: str, end: str) -> str:
+    """The service that does ``end`` on the entity."""
+    return _ends(entity_id)[end][0]
+
+
+def _is_at(entity_id: str, end: str, state: str | None) -> bool:
+    """Whether ``state`` is where ``end`` leaves the entity."""
+    return state in _ends(entity_id)[end][1]
+
+
+def _other(entity_id: str, end: str) -> str:
+    """The domain's other end."""
+    return next(other for other in _ends(entity_id) if other != end)
+
+
+def _valid_end(entity_id: str, end: Any) -> str:
+    ends = _ends(entity_id)
+    if end not in ends:
+        raise TimedActionError("invalid", "end must be " + " or ".join(ends))
+    return end
 
 
 def _valid_minutes(value: Any) -> int:
@@ -143,7 +220,9 @@ def _valid_entity(entity_id: Any) -> str:
     if not isinstance(entity_id, str) or "." not in entity_id:
         raise TimedActionError("invalid", "entity_id is required")
     if entity_id.split(".", 1)[0] not in TIMED_DOMAINS:
-        raise TimedActionError("invalid", "a timer runs on a light, switch, fan, input_boolean or automation")
+        raise TimedActionError(
+            "invalid", "a timer runs on a light, switch, fan, input_boolean, automation, lock, cover, valve or vacuum"
+        )
     return entity_id
 
 
@@ -181,12 +260,12 @@ class TimedActions:
                 continue
             ends_at = raw.get("ends_at")
             end = raw.get("end")
-            if isinstance(ends_at, bool) or not isinstance(ends_at, (int, float)) or end not in END_ACTIONS:
+            if isinstance(ends_at, bool) or not isinstance(ends_at, (int, float)) or end not in _ends(entity_id):
                 continue
             user_id = raw.get("user_id") if isinstance(raw.get("user_id"), str) else None
             started = raw.get("started_at")
             started_at = float(started) if isinstance(started, (int, float)) and not isinstance(started, bool) else float(ends_at)
-            self._timers[entity_id] = Timer(entity_id, float(ends_at), end, user_id, started_at)
+            self._timers[entity_id] = Timer(entity_id, float(ends_at), end, user_id, started_at, raw.get("at") is True)
             self._schedule(entity_id)
 
     @callback
@@ -212,14 +291,17 @@ class TimedActions:
 
     def snapshot(self) -> dict[str, dict[str, Any]]:
         """The running timers as the delta reply carries them."""
-        return {
-            entity_id: {
+        out: dict[str, dict[str, Any]] = {}
+        for entity_id, timer in sorted(self._timers.items()):
+            one: dict[str, Any] = {
                 "ends_at": int(round(timer.ends_at)),
                 "end": timer.end,
                 "started_at": int(round(timer.started_at)),
             }
-            for entity_id, timer in sorted(self._timers.items())
-        }
+            if timer.at:
+                one["at"] = True
+            out[entity_id] = one
+        return out
 
     def get(self, entity_id: str) -> Timer | None:
         return self._timers.get(entity_id)
@@ -252,25 +334,30 @@ class TimedActions:
         else:
             minutes = _valid_minutes(minutes)
             ends_at = None
-        if end not in END_ACTIONS:
-            raise TimedActionError("invalid", "end must be off or on")
-        if entity_id.split(".", 1)[0] in PAUSE_DOMAINS and end != "on":
+        end = _valid_end(entity_id, end)
+        if _domain(entity_id) in PAUSE_DOMAINS and end != "on":
             raise TimedActionError("invalid", "an automation is paused: end must be on")
         state = self._hooks.state_of(entity_id)
         if state is None:
             raise TimedActionError("not_found", "no such entity")
         if not await self._hooks.may_control(user_id, entity_id):
             raise TimedActionError("not_permitted", "this user may not control that entity")
-        # The other state now, if it is not there yet: on for a timer that
-        # ends off, off for one that ends on.
-        now_state = "on" if end == "off" else "off"
+        # The other end now. On and off: whenever the entity is not at the
+        # other end yet (a light that ends off turns on now). A lock, cover,
+        # valve or vacuum: only when it is already at the end picked, so a
+        # start at 2 PM leaves an idle vacuum where it is.
+        other = _other(entity_id, end)
+        if _domain(entity_id) in KIND_DOMAINS:
+            act_now = _is_at(entity_id, end, state)
+        else:
+            act_now = not _is_at(entity_id, other, state)
         # The old timer goes first, so the state change below cannot drop the
         # new one. A failed call puts it back: the disk still holds it.
         old = self._timers.get(entity_id)
         self._drop(entity_id)
-        if state != now_state:
+        if act_now:
             try:
-                await self._hooks.call(entity_id, f"turn_{now_state}", user_id)
+                await self._hooks.call(entity_id, _service(entity_id, other), user_id)
             except TimedActionError:
                 if old is not None and entity_id not in self._timers:
                     self._timers[entity_id] = old
@@ -279,7 +366,7 @@ class TimedActions:
         now = self._hooks.now()
         if ends_at is None:
             ends_at = float(round(now + minutes * 60))
-        timer = Timer(entity_id, ends_at, end, user_id, now)
+        timer = Timer(entity_id, ends_at, end, user_id, now, until is not None)
         self._timers[entity_id] = timer
         self._schedule(entity_id)
         await self._changed()
@@ -292,10 +379,12 @@ class TimedActions:
         *,
         minutes: Any = None,
         end: Any = None,
+        until: Any = None,
     ) -> int | None:
-        """Change a running timer. ``minutes``: the new time left. ``end``:
-        ``now`` (do the end action now) or ``cancel`` (drop it, nothing
-        changes). Returns the new end time, or None when it ended."""
+        """Change a running timer. ``minutes``: the new time left. ``until``:
+        the new end, as for a start. ``end``: ``now`` (do the end action now)
+        or ``cancel`` (drop it, nothing changes). Returns the new end time,
+        or None when it ended."""
         entity_id = _valid_entity(entity_id)
         timer = self._timers.get(entity_id)
         if timer is None:
@@ -305,8 +394,8 @@ class TimedActions:
         if end == "now":
             self._drop(entity_id)
             await self._changed()
-            if self._hooks.state_of(entity_id) != timer.end:
-                await self._hooks.call(entity_id, f"turn_{timer.end}", user_id)
+            if not _is_at(entity_id, timer.end, self._hooks.state_of(entity_id)):
+                await self._hooks.call(entity_id, _service(entity_id, timer.end), user_id)
             self._ended(timer, REASON_ENDED_NOW)
             return None
         if end == "cancel":
@@ -316,11 +405,16 @@ class TimedActions:
             return None
         if end is not None:
             raise TimedActionError("invalid", "end must be now or cancel")
-        if minutes is None:
-            raise TimedActionError("invalid", "minutes or end is required")
-        minutes = _valid_minutes(minutes)
         now = self._hooks.now()
-        timer.ends_at = float(round(now + minutes * 60))
+        if until is not None:
+            timer.ends_at = self._until(until)
+            timer.at = True
+        elif minutes is None:
+            raise TimedActionError("invalid", "minutes, until or end is required")
+        else:
+            minutes = _valid_minutes(minutes)
+            timer.ends_at = float(round(now + minutes * 60))
+            timer.at = False
         # The ring's length starts again from here.
         timer.started_at = now
         self._schedule(entity_id)
@@ -333,7 +427,7 @@ class TimedActions:
         """An entity's state changed. A timer whose entity reached its end
         state some other way has nothing left to do."""
         timer = self._timers.get(entity_id)
-        if timer is None or state != timer.end:
+        if timer is None or not _is_at(entity_id, timer.end, state):
             return
         self._drop(entity_id)
         await self._changed()
@@ -346,7 +440,7 @@ class TimedActions:
             return
         self._timers.pop(entity_id, None)
         await self._changed()
-        if self._hooks.state_of(entity_id) == timer.end:
+        if _is_at(entity_id, timer.end, self._hooks.state_of(entity_id)):
             self._ended(timer, REASON_ALREADY_THERE)
             return
         await self._async_end(timer, 0)
@@ -356,13 +450,13 @@ class TimedActions:
         waits for the next, while there is one."""
         entity_id = timer.entity_id
         try:
-            await self._hooks.call(entity_id, f"turn_{timer.end}", timer.user_id)
+            await self._hooks.call(entity_id, _service(entity_id, timer.end), timer.user_id)
         except TimedActionError as err:
             if err.code == "failed" and attempt < len(END_RETRY_DELAYS):
-                _LOGGER.info("A timer could not turn %s %s (%s); trying again", entity_id, timer.end, err.message)
+                _LOGGER.info("A timer could not %s %s (%s); trying again", timer.end, entity_id, err.message)
                 self._retry(timer, attempt + 1)
                 return
-            _LOGGER.warning("A timer could not turn %s %s: %s", entity_id, timer.end, err.message)
+            _LOGGER.warning("A timer could not %s %s: %s", timer.end, entity_id, err.message)
             self._ended(timer, REASON_FAILED)
             return
         self._ended(timer, REASON_TIME_UP)
@@ -375,7 +469,7 @@ class TimedActions:
             # A new timer took its place, or the entity got there.
             if entity_id in self._timers:
                 return
-            if self._hooks.state_of(entity_id) == timer.end:
+            if _is_at(entity_id, timer.end, self._hooks.state_of(entity_id)):
                 self._ended(timer, REASON_TIME_UP)
                 return
             await self._async_end(timer, attempt)
