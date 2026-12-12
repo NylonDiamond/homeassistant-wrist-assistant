@@ -31,10 +31,10 @@ and never poll for it.
 Locks, covers, valves and vacuums have a timer too (app repo
 ``docs/timer_more_kinds_plan_2026-12.md``), each with its own two ends:
 ``lock`` and ``unlock``, ``close`` and ``open``, ``dock`` and ``start``
-(``END_TABLE``). For these the start does something now only when the entity
-is already at the end picked (a locked door with "lock" unlocks now and locks
-again after); otherwise it waits, so "start at 2 PM" leaves an idle vacuum
-alone. A timer started with ``until`` carries ``"at": true`` on the wire, so
+(``END_TABLE``). For these a start never does anything now: the thing acts
+only when the time is up, so no timer ever unlocks a door or opens a garage
+at the tap. A start whose entity is already at the end picked (Lock on a
+locked door) would do nothing, so it is refused ``already_there``. A timer started with ``until`` carries ``"at": true`` on the wire, so
 the tiles say "Starts at 2:00 PM" rather than a count of minutes.
 
 An automation can be paused the same way (the Activity tab, app repo
@@ -98,8 +98,8 @@ END_TABLE: dict[str, dict[str, tuple[str, frozenset[str]]]] = {
 }
 # The domains a timer may run on.
 TIMED_DOMAINS = frozenset(END_TABLE)
-# The domains whose start waits unless the entity is already at the end
-# (the capability ``timed_actions_kinds``).
+# The domains whose start never acts now, and is refused when the entity is
+# already at the end (the capability ``timed_actions_kinds``).
 KIND_DOMAINS = frozenset({"lock", "cover", "valve", "vacuum"})
 # The domains a timer only pauses: off now, on at the end.
 PAUSE_DOMAINS = frozenset({"automation"})
@@ -342,13 +342,15 @@ class TimedActions:
             raise TimedActionError("not_found", "no such entity")
         if not await self._hooks.may_control(user_id, entity_id):
             raise TimedActionError("not_permitted", "this user may not control that entity")
-        # The other end now. On and off: whenever the entity is not at the
-        # other end yet (a light that ends off turns on now). A lock, cover,
-        # valve or vacuum: only when it is already at the end picked, so a
-        # start at 2 PM leaves an idle vacuum where it is.
+        # The other end now, for on and off only: whenever the entity is not
+        # at the other end yet (a light that ends off turns on now). A lock,
+        # cover, valve or vacuum never acts now, and one already at the end
+        # picked has nothing to wait for.
         other = _other(entity_id, end)
         if _domain(entity_id) in KIND_DOMAINS:
-            act_now = _is_at(entity_id, end, state)
+            if _is_at(entity_id, end, state):
+                raise TimedActionError("already_there", "it is already there")
+            act_now = False
         else:
             act_now = not _is_at(entity_id, other, state)
         # The old timer goes first, so the state change below cannot drop the

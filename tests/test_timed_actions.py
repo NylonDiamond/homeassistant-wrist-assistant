@@ -534,12 +534,19 @@ def test_an_unlocked_door_locks_again_after_the_time(env):
     assert env.hooks.events[-1] == {"entity_id": "lock.front_door", "end": "lock", "reason": "time_up"}
 
 
-def test_a_locked_door_with_lock_unlocks_now_and_locks_after(env):
+def test_a_locked_door_is_never_unlocked_to_lock_it_again(env):
     env.hooks.states["lock.front_door"] = "locked"
-    env.start("lock.front_door", 5, "lock")
+    env.refused(lambda: env.start("lock.front_door", 5, "lock"), "already_there")
+    assert env.hooks.calls == []
+    assert env.timers.snapshot() == {}
+
+
+def test_a_locked_door_unlocks_only_when_the_time_is_up(env):
+    env.hooks.states["lock.front_door"] = "locked"
+    env.start("lock.front_door", None, "unlock", until=NOW + 3 * 3600)
+    assert env.hooks.calls == []
+    env.hooks.run_due(NOW + 3 * 3600)
     assert env.hooks.calls == [("lock.front_door", "unlock", "u1")]
-    env.hooks.run_due(NOW + 300)
-    assert env.hooks.calls[-1] == ("lock.front_door", "lock", "u1")
 
 
 def test_an_open_garage_closes_after_the_time(env):
@@ -550,12 +557,14 @@ def test_an_open_garage_closes_after_the_time(env):
     assert env.hooks.calls == [("cover.garage_door", "close_cover", "u1")]
 
 
-def test_a_closed_valve_opens_now_with_close(env):
-    env.hooks.states["valve.garden_hose"] = "closed"
-    env.start("valve.garden_hose", 10, "close")
-    assert env.hooks.calls == [("valve.garden_hose", "open_valve", "u1")]
-    env.hooks.run_due(NOW + 600)
-    assert env.hooks.calls[-1] == ("valve.garden_hose", "close_valve", "u1")
+@pytest.mark.parametrize(
+    ("entity_id", "state", "end"),
+    [("valve.garden_hose", "closed", "close"), ("cover.garage_door", "open", "open"), ("vacuum.roborock", "docked", "dock")],
+)
+def test_a_thing_already_at_the_end_is_refused(env, entity_id, state, end):
+    env.hooks.states[entity_id] = state
+    env.refused(lambda: env.start(entity_id, 10, end), "already_there")
+    assert env.hooks.calls == []
 
 
 def test_a_docked_vacuum_starts_at_a_time_and_nothing_happens_now(env):
@@ -587,6 +596,7 @@ def test_a_door_locked_by_hand_drops_its_timer(env):
     assert env.timers.snapshot() == {}
     assert env.hooks.events[-1]["reason"] == "already_there"
     # A state on its way ("locking") is not there yet.
+    env.hooks.states["lock.front_door"] = "unlocked"
     env.start("lock.front_door", 5, "lock")
     asyncio.run(env.timers.async_note_state("lock.front_door", "locking"))
     assert "lock.front_door" in env.timers.snapshot()

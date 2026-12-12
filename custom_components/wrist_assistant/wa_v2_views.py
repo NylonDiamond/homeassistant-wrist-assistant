@@ -1486,6 +1486,7 @@ _TIMED_ACTION_STATUS = {
     "invalid": 400,
     "not_found": 404,
     "no_timer": 409,
+    "already_there": 409,
     "not_permitted": NOT_PERMITTED_STATUS,
     "failed": 502,
     "unavailable": 503,
