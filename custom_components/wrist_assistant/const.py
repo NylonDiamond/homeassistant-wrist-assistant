@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from .snapshot_aspect_store import SnapshotAspectStore
     from .snapshot_crop_store import SnapshotCropStore
     from .snapshot_stream_store import SnapshotStreamStore
+    from .tell_me_when import TellMeWhen
     from .wa_pair_requests import PairOfferStore, PairRequestStore
     from .wa_stream_tokens import BatchSnapshotTokenStore, StreamTokenStore
     from .watch_config_store import WatchConfigStore
@@ -115,6 +116,9 @@ class WristAssistantData:
     timed_actions: Any = field(default=None)
     # The lights' saved looks (light_favorites.py). None until setup loads them.
     light_favorites: Any = field(default=None)
+    # Tell me when (tell_me_when.py): every person's alerts. None until setup
+    # loads them.
+    tell_me_when: TellMeWhen | None = field(default=None)
 
 
 type WristAssistantConfigEntry = ConfigEntry[WristAssistantData]
@@ -679,6 +683,11 @@ TIMED_ACTIONS_CAPABILITY = "timed_actions"
 # `light_favorites` on the delta reply. The apps show the Favorites tab only
 # when they see this.
 LIGHT_FAVORITES_CAPABILITY = "light_favorites"
+# Tell me when (tell_me_when.py, app repo docs/tell_me_when_plan_2026-12.md):
+# the signed `alert_choices`, `alert_subscribe`, `alert_list` and
+# `alert_cancel` ops, and `alerts` on the delta reply. The apps show the Tell
+# me tab, the bell slot and the list only when they see this.
+TELL_ME_WHEN_CAPABILITY = "tell_me_when"
 # The longest Show tile template a device sends in a delta poll, in code
 # points (Python `len`): `DELTA_MAX_TEMPLATE_CHARS` in wa_v2_views.py, and the
 # app's `TemplateCondition.subscribable`. A longer one is never sent, so the

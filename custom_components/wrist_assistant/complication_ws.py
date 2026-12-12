@@ -868,6 +868,11 @@ def ws_forget_device(
     http_actions_store = getattr(domain_data, "http_actions_store", None)
     if http_actions_store is not None:
         http_actions_store.forget(watch_id)
+    # Its Tell me when alerts go when they belong to no user; a user's alerts
+    # stay and reach that person's other devices.
+    tell_me_when = getattr(domain_data, "tell_me_when", None)
+    if tell_me_when is not None:
+        tell_me_when.async_drop_owner(watch_id)
 
     # Removing the store entry strips the device's entities on the next
     # listener pass, but the device registry record itself would linger as an

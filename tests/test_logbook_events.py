@@ -219,3 +219,15 @@ def test_a_pairing_by_label_uses_the_registered_entity(env) -> None:
 def test_no_domain_data_files_the_event_as_a_watch(env) -> None:
     env.mod.log_first_sync(types.SimpleNamespace(data={}), watch_id=WATCH)
     assert env.entries[0]["entity_id"] == f"sensor.watch_{WATCH[:8]}_last_activity"
+
+
+def test_a_tell_me_when_alert_is_logged_on_its_tile(env) -> None:
+    env.mod.log_alert_fired(make_hass(), name="Garage Door", entity_id="cover.garage_door")
+    assert env.entries == [
+        {
+            "name": "Garage Door:",
+            "message": "Tell me when sent",
+            "domain": DOMAIN,
+            "entity_id": "cover.garage_door",
+        }
+    ]

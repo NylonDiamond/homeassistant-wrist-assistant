@@ -638,6 +638,14 @@ class DeltaCoordinator:
         # a body as `light_favorites`, kept and woken as the timers are.
         self._light_favorites: Any | None = None
         self._favorites_sent: dict[str, int] = {}
+        # Tell me when (tell_me_when.py): the tiles with an alert of the
+        # device's user ride every reply with a body as `alerts`, and a change
+        # wakes only that user's parked polls (see tell_me_changed). None
+        # until setup attaches it.
+        self._tell_me_when: Any | None = None
+        # watch_id → the alerts rev of its user that its last reply with a
+        # body carried, kept like _timers_sent.
+        self._alerts_sent: dict[str, int] = {}
         # The bound user's client certificate rides the poll the same way:
         # every reply with a body names that user's revision as
         # `client_certificate` once the user has a record, and a change wakes
@@ -833,6 +841,7 @@ class DeltaCoordinator:
         self._home_map_sent.pop(watch_id, None)
         self._timers_sent.pop(watch_id, None)
         self._favorites_sent.pop(watch_id, None)
+        self._alerts_sent.pop(watch_id, None)
         self._client_certificate_sent.pop(watch_id, None)
         self._addresses_sent.pop(watch_id, None)
         self._move_wait_sent.pop(watch_id, None)
@@ -1071,6 +1080,7 @@ class DeltaCoordinator:
             or self._home_map_behind(watch_id)
             or self._timers_behind(watch_id)
             or self._favorites_behind(watch_id)
+            or self._alerts_behind(watch_id)
             or self._client_certificate_behind(watch_id, held)
             or self._addresses_behind(watch_id, held)
             or self._move_wait_behind(watch_id)
@@ -1092,6 +1102,8 @@ class DeltaCoordinator:
             self._timers_sent[watch_id] = int(self._timed_actions.rev)
         if watch_id not in self._favorites_sent and self._light_favorites is not None:
             self._favorites_sent[watch_id] = int(self._light_favorites.rev)
+        if watch_id not in self._alerts_sent and self._tell_me_when is not None:
+            self._alerts_sent[watch_id] = int(self._tell_me_when.rev(self._alerts_user_key(watch_id)))
         if watch_id not in self._client_certificate_sent:
             current = self._client_certificate_baseline(watch_id)
             if current is not None:
@@ -1226,6 +1238,38 @@ class DeltaCoordinator:
         poll, each of which answers at once with the new lists."""
         for watch_id in list(self._waiters):
             self.wake_watch(watch_id, renotify=False)
+
+    # ── Tell me when on the poll ──────────────────────────────────────
+
+    @callback
+    def attach_tell_me_when(self, tell_me_when: Any) -> None:
+        """Wire the alerts in: every reply with a body carries the device's
+        user's as ``alerts``. Setup adds tell_me_changed as a listener for the
+        wake."""
+        self._tell_me_when = tell_me_when
+
+    def _alerts_user_key(self, watch_id: str) -> str:
+        """Whose alerts a device sees: its bound user's, else its own
+        (``tell_me_when.user_key``)."""
+        return self._bound_user(watch_id) or f"device:{watch_id}"
+
+    def _alerts_behind(self, watch_id: str) -> bool:
+        """True when the device's user's alerts changed since the last reply
+        it was handed with a body (or the baseline noted before it parked)."""
+        tell_me_when = self._tell_me_when
+        if tell_me_when is None:
+            return False
+        sent = self._alerts_sent.get(watch_id)
+        return sent is not None and int(tell_me_when.rev(self._alerts_user_key(watch_id))) != sent
+
+    @callback
+    def tell_me_changed(self, user_key: str) -> None:
+        """Alerts listener: one person's list changed, so the parked polls of
+        that person's devices answer at once with the new ``alerts``. Other
+        people's polls stay parked."""
+        for watch_id in list(self._waiters):
+            if self._alerts_user_key(watch_id) == user_key:
+                self.wake_watch(watch_id, renotify=False)
 
     # ── the bound user's client certificate on the poll ───────────────
 
@@ -1651,6 +1695,7 @@ class DeltaCoordinator:
         self._home_map_sent.pop(watch_id, None)
         self._timers_sent.pop(watch_id, None)
         self._favorites_sent.pop(watch_id, None)
+        self._alerts_sent.pop(watch_id, None)
         self._client_certificate_sent.pop(watch_id, None)
         self._addresses_sent.pop(watch_id, None)
         self._move_wait_sent.pop(watch_id, None)
@@ -1896,6 +1941,13 @@ class DeltaCoordinator:
             # Whole on every reply with a body, an empty object when none.
             body["light_favorites"] = favorites.snapshot()
             self._favorites_sent[watch_id] = int(favorites.rev)
+        tell_me_when = self._tell_me_when
+        if tell_me_when is not None:
+            # Lean replies too, `{"rev", "on": [], "broken": 0}` with no
+            # alerts, so a device clears its bells. Only this device's user's.
+            alerts = tell_me_when.snapshot(self._alerts_user_key(watch_id))
+            body["alerts"] = alerts
+            self._alerts_sent[watch_id] = int(alerts["rev"])
         library_revision = self.http_actions_revision()
         if library_revision is not None:
             body["http_actions"] = library_revision
@@ -3187,6 +3239,7 @@ class DeltaCoordinator:
             self._home_map_sent.pop(watch_id, None)
             self._timers_sent.pop(watch_id, None)
             self._favorites_sent.pop(watch_id, None)
+            self._alerts_sent.pop(watch_id, None)
             self._client_certificate_sent.pop(watch_id, None)
             self._addresses_sent.pop(watch_id, None)
             self._move_wait_sent.pop(watch_id, None)

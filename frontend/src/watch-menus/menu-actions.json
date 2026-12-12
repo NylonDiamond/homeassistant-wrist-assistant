@@ -403,6 +403,14 @@
       "requiresPremium": false
     },
     {
+      "raw": "tellMe",
+      "label": "Tell me",
+      "category": "entityControl",
+      "icon": "bell",
+      "color": "#FFCC42",
+      "requiresPremium": false
+    },
+    {
       "raw": "coverStop",
       "label": "Stop",
       "category": "entityControl",
@@ -1028,6 +1036,7 @@
           "alarmArmNight",
           "alarmArmVacation",
           "alarmTrigger",
+          "tellMe",
           "settings"
         ]
       },
@@ -1084,6 +1093,7 @@
           "automationDisable",
           "automationTrigger",
           "automationToggle",
+          "tellMe",
           "settings"
         ]
       },
@@ -1121,7 +1131,7 @@
     "calendar": [
       {
         "category": "entityControl",
-        "actions": ["settings"]
+        "actions": ["tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1165,6 +1175,7 @@
           "climateFanMode",
           "climatePresetMode",
           "climateSwingMode",
+          "tellMe",
           "settings"
         ]
       },
@@ -1184,7 +1195,7 @@
     "counter": [
       {
         "category": "entityControl",
-        "actions": ["counterIncrement", "counterDecrement", "counterReset", "settings"]
+        "actions": ["counterIncrement", "counterDecrement", "counterReset", "tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1202,7 +1213,15 @@
     "cover": [
       {
         "category": "entityControl",
-        "actions": ["coverOpen", "coverClose", "position", "coverStop", "coverTilt", "settings"]
+        "actions": [
+          "coverOpen",
+          "coverClose",
+          "position",
+          "coverStop",
+          "coverTilt",
+          "tellMe",
+          "settings"
+        ]
       },
       {
         "category": "navigation",
@@ -1256,7 +1275,7 @@
     "device_tracker": [
       {
         "category": "entityControl",
-        "actions": ["openInMaps", "settings"]
+        "actions": ["openInMaps", "tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1274,7 +1293,7 @@
     "event": [
       {
         "category": "entityControl",
-        "actions": ["settings"]
+        "actions": ["tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1298,6 +1317,7 @@
           "fanOscillate",
           "fanPresetMode",
           "onOffTimer",
+          "tellMe",
           "settings"
         ]
       },
@@ -1331,7 +1351,7 @@
     "humidifier": [
       {
         "category": "entityControl",
-        "actions": ["switchToggle", "settings"]
+        "actions": ["switchToggle", "tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1367,7 +1387,7 @@
     "input_boolean": [
       {
         "category": "entityControl",
-        "actions": ["inputBooleanToggle", "onOffTimer", "settings"]
+        "actions": ["inputBooleanToggle", "onOffTimer", "tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1403,7 +1423,7 @@
     "input_number": [
       {
         "category": "entityControl",
-        "actions": ["inputNumberValue", "settings"]
+        "actions": ["inputNumberValue", "tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1421,7 +1441,7 @@
     "input_select": [
       {
         "category": "entityControl",
-        "actions": ["selectOption", "inputSelectNext", "inputSelectPrevious", "settings"]
+        "actions": ["selectOption", "inputSelectNext", "inputSelectPrevious", "tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1439,7 +1459,7 @@
     "lawn_mower": [
       {
         "category": "entityControl",
-        "actions": ["mowerStart", "mowerPause", "mowerDock", "settings"]
+        "actions": ["mowerStart", "mowerPause", "mowerDock", "tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1464,6 +1484,7 @@
           "effectsPicker",
           "lightFlash",
           "onOffTimer",
+          "tellMe",
           "settings"
         ]
       },
@@ -1483,7 +1504,7 @@
     "lock": [
       {
         "category": "entityControl",
-        "actions": ["lockLock", "lockUnlock", "lockToggle", "settings"]
+        "actions": ["lockLock", "lockUnlock", "lockToggle", "tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1512,6 +1533,7 @@
           "mediaShuffle",
           "mediaRepeat",
           "broadcast",
+          "tellMe",
           "settings"
         ]
       },
@@ -1596,7 +1618,7 @@
     "person": [
       {
         "category": "entityControl",
-        "actions": ["openInMaps", "settings"]
+        "actions": ["openInMaps", "tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1703,7 +1725,7 @@
     "sensor": [
       {
         "category": "entityControl",
-        "actions": ["settings"]
+        "actions": ["tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1721,7 +1743,7 @@
     "siren": [
       {
         "category": "entityControl",
-        "actions": ["sirenOn", "sirenOff", "sirenToggle", "settings"]
+        "actions": ["sirenOn", "sirenOff", "sirenToggle", "tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1771,7 +1793,7 @@
     "switch": [
       {
         "category": "entityControl",
-        "actions": ["switchToggle", "onOffTimer", "settings"]
+        "actions": ["switchToggle", "onOffTimer", "tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1843,7 +1865,7 @@
     "timer": [
       {
         "category": "entityControl",
-        "actions": ["timerStart", "timerPause", "timerCancel", "settings"]
+        "actions": ["timerStart", "timerPause", "timerCancel", "tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1861,7 +1883,7 @@
     "todo": [
       {
         "category": "entityControl",
-        "actions": ["todoAddItem", "settings"]
+        "actions": ["todoAddItem", "tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1879,7 +1901,7 @@
     "update": [
       {
         "category": "entityControl",
-        "actions": ["settings"]
+        "actions": ["tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1897,7 +1919,14 @@
     "vacuum": [
       {
         "category": "entityControl",
-        "actions": ["vacuumStart", "vacuumPause", "vacuumReturnToBase", "vacuumLocate", "settings"]
+        "actions": [
+          "vacuumStart",
+          "vacuumPause",
+          "vacuumReturnToBase",
+          "vacuumLocate",
+          "tellMe",
+          "settings"
+        ]
       },
       {
         "category": "navigation",
@@ -1915,7 +1944,15 @@
     "valve": [
       {
         "category": "entityControl",
-        "actions": ["coverOpen", "coverClose", "position", "coverStop", "coverTilt", "settings"]
+        "actions": [
+          "coverOpen",
+          "coverClose",
+          "position",
+          "coverStop",
+          "coverTilt",
+          "tellMe",
+          "settings"
+        ]
       },
       {
         "category": "navigation",
@@ -1933,7 +1970,7 @@
     "water_heater": [
       {
         "category": "entityControl",
-        "actions": ["switchToggle", "settings"]
+        "actions": ["switchToggle", "tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1951,7 +1988,7 @@
     "weather": [
       {
         "category": "entityControl",
-        "actions": ["settings"]
+        "actions": ["tellMe", "settings"]
       },
       {
         "category": "navigation",
@@ -1969,7 +2006,7 @@
     "zone": [
       {
         "category": "entityControl",
-        "actions": ["settings"]
+        "actions": ["tellMe", "settings"]
       },
       {
         "category": "navigation",

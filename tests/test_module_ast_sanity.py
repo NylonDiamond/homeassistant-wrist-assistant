@@ -315,3 +315,34 @@ def test_both_device_removal_paths_drop_the_device_s_http_action_marks() -> None
     assert "http_actions_store.forget(watch_id)" in body
     forget = _function_source("complication_ws.py", "ws_forget_device")
     assert "http_actions_store.forget(watch_id)" in forget
+
+
+def test_both_device_removal_paths_drop_the_device_s_unbound_alerts() -> None:
+    """Tell me when (tell_me_when.py): a forgotten device's alerts that
+    belong to no user go with it, on HA's device page and the panel's
+    Forget alike."""
+    body = _function_source("__init__.py", "async_remove_config_entry_device")
+    assert "tell_me_when.async_drop_owner(watch_id)" in body
+    forget = _function_source("complication_ws.py", "ws_forget_device")
+    assert "tell_me_when.async_drop_owner(watch_id)" in forget
+
+
+def test_tell_me_when_is_wired_like_the_other_stores() -> None:
+    """Its debounced saves are written on unload, its capability is
+    advertised, and its table is read in the executor, never on the loop."""
+    source = (_PKG / "__init__.py").read_text()
+    stores = source.split("_DEBOUNCED_STORES = (", 1)[1].split(")", 1)[0]
+    assert '"tell_me_when",' in stores
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(TELL_ME_WHEN_CAPABILITY)" in setup
+    assert "async_add_executor_job(\n            load_tell_me_table" in setup
+    assert "runtime_data.tell_me_when = tell_me_when" in setup
+
+
+def test_the_alerts_marks_are_dropped_wherever_the_others_are() -> None:
+    """``_alerts_sent`` is dropped on a new pairing, a removed device and an
+    idle session, as ``_timers_sent`` is."""
+    for name in ("note_paired", "drop_session", "_prune_sessions"):
+        body = _function_source("api.py", name)
+        assert "self._timers_sent.pop(watch_id, None)" in body, name
+        assert "self._alerts_sent.pop(watch_id, None)" in body, name

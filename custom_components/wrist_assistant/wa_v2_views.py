@@ -1605,6 +1605,81 @@ async def _op_timed_action_change(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, "ends_at": ends_at})
 
 
+# Tell me when (tell_me_when.py). Each refusal is signed
+# {"ok": false, "error", "message"}, as the timers' are.
+_TELL_ME_STATUS = {
+    "invalid": 400,
+    "no_choice": 400,
+    "not_found": 404,
+    "no_alert": 404,
+    "not_permitted": NOT_PERMITTED_STATUS,
+    "too_many": 409,
+    "unavailable": 503,
+}
+
+
+async def _tell_me_op(ctx: _OpContext, run: Any) -> Response:
+    """Run one Tell me when op: ``run(engine)`` gives the reply's fields
+    beside ``ok``, or raises ``TellMeError``."""
+    from .tell_me_when import TellMeError
+
+    engine = getattr(ctx.domain_data, "tell_me_when", None)
+    if engine is None:
+        return ctx.signed_json(
+            {"ok": False, "error": "unavailable", "message": "Alerts are not ready."}, status=503
+        )
+    try:
+        reply = await run(engine)
+    except TellMeError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message},
+            status=_TELL_ME_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_alert_choices(ctx: _OpContext) -> Response:
+    """The alerts that fit an entity: ``{entity_id}``. Reply ``{"ok": true,
+    "entity_id", "name", "choices": [...], "alerts": [rule views of this
+    person on that tile]}``."""
+    return await _tell_me_op(
+        ctx, lambda engine: engine.async_choices(ctx.payload.get("entity_id"), ctx.user_id, ctx.watch_id)
+    )
+
+
+async def _op_alert_subscribe(ctx: _OpContext) -> Response:
+    """Make an alert, or update the same one: ``{entity_id, choice, repeat,
+    value?}``. Reply ``{"ok": true, "alert": rule view, "updated": bool}``.
+    The rule is on disk before the reply."""
+    return await _tell_me_op(
+        ctx, lambda engine: engine.async_subscribe(ctx.watch_id, ctx.user_id, ctx.payload)
+    )
+
+
+async def _op_alert_list(ctx: _OpContext) -> Response:
+    """Every alert of this person: ``{}``. Reply ``{"ok": true, "rev",
+    "alerts": [rule views]}``, every time first, then once, then broken."""
+    from .tell_me_when import user_key
+
+    async def run(engine: Any) -> dict[str, Any]:
+        return {
+            "rev": engine.rev(user_key(ctx.watch_id, ctx.user_id)),
+            "alerts": engine.list_for(ctx.watch_id, ctx.user_id),
+        }
+
+    return await _tell_me_op(ctx, run)
+
+
+async def _op_alert_cancel(ctx: _OpContext) -> Response:
+    """Stop alerts of this person: ``{id}``, ``{tile, choice}`` or ``{tile}``.
+    Reply ``{"ok": true, "removed": n}``; none is ``no_alert``."""
+
+    async def run(engine: Any) -> dict[str, Any]:
+        return {"removed": await engine.async_cancel(ctx.watch_id, ctx.user_id, ctx.payload)}
+
+    return await _tell_me_op(ctx, run)
+
+
 def _op_failed(ctx: _OpContext, err: OpError) -> Response:
     """Answer a core reader's failure the way the single op always has.
 
@@ -7420,6 +7495,11 @@ _OP_HANDLERS: dict[str, Any] = {
     # Timers (timed_actions.py).
     "timed_action_start": _op_timed_action_start,
     "timed_action_change": _op_timed_action_change,
+    # Tell me when (tell_me_when.py).
+    "alert_choices": _op_alert_choices,
+    "alert_subscribe": _op_alert_subscribe,
+    "alert_list": _op_alert_list,
+    "alert_cancel": _op_alert_cancel,
     # Favorites (light_favorites.py).
     "light_favorite_save": _op_light_favorite_save,
     "light_favorite_rename": _op_light_favorite_rename,

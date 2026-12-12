@@ -1,0 +1,1893 @@
+{
+  "version": 1,
+  "limits": {
+    "per_user": 50,
+    "per_home": 300,
+    "per_tile": 6,
+    "max_choices": 4,
+    "min_gap_s": 60,
+    "user_per_hour": 30,
+    "home_per_hour": 120
+  },
+  "skip_domains": [
+    "scene",
+    "script",
+    "button",
+    "input_button",
+    "remote",
+    "camera",
+    "image",
+    "text",
+    "input_text",
+    "date",
+    "time",
+    "datetime",
+    "input_datetime",
+    "assist_satellite",
+    "conversation",
+    "stt",
+    "tts",
+    "wake_word",
+    "notify",
+    "tag",
+    "sun",
+    "group",
+    "schedule",
+    "persistent_notification"
+  ],
+  "actions": {
+    "close": {"domains": ["cover", "valve"], "label": "Close {action_name}"},
+    "lock": {"domains": ["lock"], "label": "Lock {action_name}"},
+    "turn_off": {
+      "domains": ["light", "switch", "fan", "input_boolean", "siren", "humidifier"],
+      "label": "Turn off {action_name}"
+    }
+  },
+  "battery": {
+    "id": "battery",
+    "kind": "below",
+    "params": {"hysteresis": 5},
+    "value": 15,
+    "adjust": {"min": 5, "max": 50, "step": 5},
+    "watch": "related_battery",
+    "repeat": "once",
+    "level": "active",
+    "label": "Battery under {value}",
+    "short": "{value}",
+    "short_detail": "battery under",
+    "title": "{name} battery is low",
+    "body": "At {now}, under {value}."
+  },
+  "offline": {
+    "id": "offline",
+    "kind": "offline",
+    "params": {},
+    "for_s": 600,
+    "repeat": "every",
+    "level": "active",
+    "label": "Goes offline",
+    "short": "Offline",
+    "short_detail": "for 10 min",
+    "title": "{name} went offline",
+    "body": "Unavailable for {for}."
+  },
+  "presets": [
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["garage_door", "door", "window", "opening"]},
+      "choices": [
+        {
+          "id": "opens",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "action": "close",
+          "action_target": "related_cover",
+          "repeat": "every",
+          "level": "active",
+          "label": "It opens",
+          "short": "Opens",
+          "short_detail": "any time",
+          "title": "{name} opened",
+          "body": "It just opened."
+        },
+        {
+          "id": "left_open_10",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "for_s": 600,
+          "action": "close",
+          "action_target": "related_cover",
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Open for 10 min",
+          "short": "10 min",
+          "short_detail": "still open",
+          "title": "{name} is still open",
+          "body": "Open for {for}."
+        },
+        {
+          "id": "closes",
+          "kind": "state",
+          "params": {"to": ["off"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "It closes",
+          "short": "Closes",
+          "short_detail": "any time",
+          "title": "{name} closed",
+          "body": "It just closed."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["moisture"]},
+      "choices": [
+        {
+          "id": "leak",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "action": "close",
+          "action_target": "related_valve",
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Leak detected",
+          "short": "Leak",
+          "short_detail": "detected",
+          "title": "Leak at {name}",
+          "body": "Water detected just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["smoke"]},
+      "choices": [
+        {
+          "id": "detected",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Smoke detected",
+          "short": "Smoke",
+          "short_detail": "detected",
+          "title": "Smoke at {name}",
+          "body": "Detected just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["carbon_monoxide"]},
+      "choices": [
+        {
+          "id": "detected",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Carbon monoxide detected",
+          "short": "CO",
+          "short_detail": "detected",
+          "title": "Carbon monoxide at {name}",
+          "body": "Detected just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["gas"]},
+      "choices": [
+        {
+          "id": "detected",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Gas detected",
+          "short": "Gas",
+          "short_detail": "detected",
+          "title": "Gas at {name}",
+          "body": "Detected just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["safety"]},
+      "choices": [
+        {
+          "id": "unsafe",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "It turns unsafe",
+          "short": "Unsafe",
+          "short_detail": "any time",
+          "title": "{name} is unsafe",
+          "body": "Detected just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["heat"]},
+      "choices": [
+        {
+          "id": "too_hot",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "Too hot",
+          "short": "Too hot",
+          "short_detail": "any time",
+          "title": "{name} is too hot",
+          "body": "Detected just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["cold"]},
+      "choices": [
+        {
+          "id": "too_cold",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "Too cold",
+          "short": "Too cold",
+          "short_detail": "any time",
+          "title": "{name} is too cold",
+          "body": "Detected just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["motion"]},
+      "choices": [
+        {
+          "id": "detected",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "cooldown_s": 900,
+          "repeat": "every",
+          "level": "active",
+          "label": "Motion detected",
+          "short": "Motion",
+          "short_detail": "detected",
+          "title": "Motion at {name}",
+          "body": "Detected just now."
+        },
+        {
+          "id": "clear_30",
+          "kind": "state",
+          "params": {"to": ["off"]},
+          "for_s": 1800,
+          "repeat": "every",
+          "level": "active",
+          "label": "No motion for 30 min",
+          "short": "30 min",
+          "short_detail": "no motion",
+          "title": "{name} is clear",
+          "body": "No motion for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["occupancy", "presence"]},
+      "choices": [
+        {
+          "id": "detected",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "cooldown_s": 900,
+          "repeat": "every",
+          "level": "active",
+          "label": "Someone is there",
+          "short": "Someone",
+          "short_detail": "is there",
+          "title": "Someone at {name}",
+          "body": "Detected just now."
+        },
+        {
+          "id": "clear_30",
+          "kind": "state",
+          "params": {"to": ["off"]},
+          "for_s": 1800,
+          "repeat": "every",
+          "level": "active",
+          "label": "No one for 30 min",
+          "short": "30 min",
+          "short_detail": "no one",
+          "title": "No one at {name}",
+          "body": "Empty for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["vibration"]},
+      "choices": [
+        {
+          "id": "stops_5",
+          "kind": "state",
+          "params": {"to": ["off"], "from": ["on"]},
+          "for_s": 300,
+          "repeat": "once",
+          "level": "active",
+          "label": "Stops for 5 min",
+          "short": "Stops",
+          "short_detail": "for 5 min",
+          "title": "{name} stopped",
+          "body": "No vibration for {for}."
+        },
+        {
+          "id": "detected",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "cooldown_s": 900,
+          "repeat": "every",
+          "level": "active",
+          "label": "Vibration detected",
+          "short": "Vibration",
+          "short_detail": "detected",
+          "title": "Vibration at {name}",
+          "body": "Detected just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["sound"]},
+      "choices": [
+        {
+          "id": "stops_5",
+          "kind": "state",
+          "params": {"to": ["off"], "from": ["on"]},
+          "for_s": 300,
+          "repeat": "once",
+          "level": "active",
+          "label": "Quiet for 5 min",
+          "short": "Quiet",
+          "short_detail": "for 5 min",
+          "title": "{name} is quiet",
+          "body": "No sound for {for}."
+        },
+        {
+          "id": "detected",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "cooldown_s": 900,
+          "repeat": "every",
+          "level": "active",
+          "label": "Sound detected",
+          "short": "Sound",
+          "short_detail": "detected",
+          "title": "Sound at {name}",
+          "body": "Detected just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["running"]},
+      "choices": [
+        {
+          "id": "finishes",
+          "kind": "state",
+          "params": {"to": ["off"], "from": ["on"]},
+          "repeat": "once",
+          "level": "active",
+          "label": "It finishes",
+          "short": "Finishes",
+          "short_detail": "when done",
+          "title": "{name} is done",
+          "body": "It just finished."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["problem"]},
+      "choices": [
+        {
+          "id": "detected",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "Problem detected",
+          "short": "Problem",
+          "short_detail": "detected",
+          "title": "Problem with {name}",
+          "body": "Detected just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["tamper"]},
+      "choices": [
+        {
+          "id": "detected",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "Tampering detected",
+          "short": "Tamper",
+          "short_detail": "detected",
+          "title": "Tampering at {name}",
+          "body": "Detected just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["connectivity"]},
+      "offline": false,
+      "choices": [
+        {
+          "id": "disconnected_5",
+          "kind": "state",
+          "params": {"to": ["off"]},
+          "for_s": 300,
+          "repeat": "every",
+          "level": "active",
+          "label": "Offline for 5 min",
+          "short": "Offline",
+          "short_detail": "for 5 min",
+          "title": "{name} is offline",
+          "body": "Disconnected for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["power"]},
+      "choices": [
+        {
+          "id": "power_lost",
+          "kind": "state",
+          "params": {"to": ["off"]},
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Power lost",
+          "short": "Power",
+          "short_detail": "lost",
+          "title": "Power lost at {name}",
+          "body": "It just went off."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["plug"]},
+      "choices": [
+        {
+          "id": "unplugged",
+          "kind": "state",
+          "params": {"to": ["off"]},
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Unplugged",
+          "short": "Unplugged",
+          "short_detail": "any time",
+          "title": "{name} is unplugged",
+          "body": "It was just unplugged."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["battery"]},
+      "choices": [
+        {
+          "id": "battery_low",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "repeat": "once",
+          "level": "active",
+          "label": "Battery low",
+          "short": "Low",
+          "short_detail": "battery",
+          "title": "{name} is low",
+          "body": "Charge or change it soon."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["lock"]},
+      "choices": [
+        {
+          "id": "unlocked",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "It unlocks",
+          "short": "Unlocks",
+          "short_detail": "any time",
+          "title": "{name} is unlocked",
+          "body": "It just unlocked."
+        },
+        {
+          "id": "unlocked_10",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "for_s": 600,
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Unlocked for 10 min",
+          "short": "10 min",
+          "short_detail": "unlocked",
+          "title": "{name} is still unlocked",
+          "body": "Unlocked for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor", "device_class": ["update"]},
+      "choices": [
+        {
+          "id": "update",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "repeat": "once",
+          "level": "active",
+          "label": "Update available",
+          "short": "Update",
+          "short_detail": "available",
+          "title": "Update for {name}",
+          "body": "A new version is ready."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "binary_sensor"},
+      "choices": [
+        {
+          "id": "turns_on",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "It turns on",
+          "short": "Turns on",
+          "short_detail": "any time",
+          "title": "{name} turned on",
+          "body": "Just now."
+        },
+        {
+          "id": "turns_off",
+          "kind": "state",
+          "params": {"to": ["off"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "It turns off",
+          "short": "Turns off",
+          "short_detail": "any time",
+          "title": "{name} turned off",
+          "body": "Just now."
+        }
+      ]
+    },
+    {
+      "match": {
+        "domain": "sensor",
+        "device_class": ["temperature"],
+        "unit": ["°C", "°F"],
+        "current_below": {"°C": 0, "°F": 32}
+      },
+      "choices": [
+        {
+          "id": "warmer",
+          "kind": "above",
+          "params": {"hysteresis": {"°C": 1, "°F": 2}},
+          "for_s": 300,
+          "value": {"°C": -10, "°F": 14},
+          "adjust": {"°C": {"min": -30, "max": 5, "step": 1}, "°F": {"min": -22, "max": 41, "step": 1}},
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Warmer than {value}",
+          "short": "{value}",
+          "short_detail": "warmer than",
+          "title": "{name} is at {now}",
+          "body": "Warmer than {value} for {for}."
+        }
+      ]
+    },
+    {
+      "match": {
+        "domain": "sensor",
+        "device_class": ["temperature"],
+        "unit": ["°C", "°F"],
+        "current_below": {"°C": 10, "°F": 50}
+      },
+      "choices": [
+        {
+          "id": "warmer",
+          "kind": "above",
+          "params": {"hysteresis": {"°C": 1, "°F": 2}},
+          "for_s": 300,
+          "value": {"°C": 7, "°F": 45},
+          "adjust": {"°C": {"min": 0, "max": 15, "step": 1}, "°F": {"min": 32, "max": 59, "step": 1}},
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Warmer than {value}",
+          "short": "{value}",
+          "short_detail": "warmer than",
+          "title": "{name} is at {now}",
+          "body": "Warmer than {value} for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "sensor", "device_class": ["temperature"], "unit": ["°C", "°F"]},
+      "choices": [
+        {
+          "id": "colder",
+          "kind": "below",
+          "params": {"hysteresis": {"°C": 1, "°F": 2}},
+          "for_s": 300,
+          "value": {"°C": 15, "°F": 60},
+          "adjust": {"°C": {"min": -20, "max": 45, "step": 1}, "°F": {"min": -4, "max": 113, "step": 1}},
+          "repeat": "every",
+          "level": "active",
+          "label": "Colder than {value}",
+          "short": "{value}",
+          "short_detail": "colder than",
+          "title": "{name} is at {now}",
+          "body": "Colder than {value} for {for}."
+        },
+        {
+          "id": "warmer",
+          "kind": "above",
+          "params": {"hysteresis": {"°C": 1, "°F": 2}},
+          "for_s": 300,
+          "value": {"°C": 28, "°F": 82},
+          "adjust": {"°C": {"min": -20, "max": 45, "step": 1}, "°F": {"min": -4, "max": 113, "step": 1}},
+          "repeat": "every",
+          "level": "active",
+          "label": "Warmer than {value}",
+          "short": "{value}",
+          "short_detail": "warmer than",
+          "title": "{name} is at {now}",
+          "body": "Warmer than {value} for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "sensor", "device_class": ["humidity"]},
+      "choices": [
+        {
+          "id": "above",
+          "kind": "above",
+          "params": {"hysteresis": 3},
+          "for_s": 300,
+          "value": 70,
+          "adjust": {"min": 5, "max": 95, "step": 5},
+          "repeat": "every",
+          "level": "active",
+          "label": "Above {value}",
+          "short": "{value}",
+          "short_detail": "above",
+          "title": "{name} is at {now}",
+          "body": "Above {value} for {for}."
+        },
+        {
+          "id": "below",
+          "kind": "below",
+          "params": {"hysteresis": 3},
+          "for_s": 300,
+          "value": 30,
+          "adjust": {"min": 5, "max": 95, "step": 5},
+          "repeat": "every",
+          "level": "active",
+          "label": "Below {value}",
+          "short": "{value}",
+          "short_detail": "below",
+          "title": "{name} is at {now}",
+          "body": "Below {value} for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "sensor", "device_class": ["battery"]},
+      "choices": [
+        {
+          "id": "under",
+          "kind": "below",
+          "params": {"hysteresis": 5},
+          "value": 15,
+          "adjust": {"min": 5, "max": 50, "step": 5},
+          "repeat": "once",
+          "level": "active",
+          "label": "Under {value}",
+          "short": "{value}",
+          "short_detail": "battery under",
+          "title": "{name} is low",
+          "body": "At {now}, under {value}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "sensor", "device_class": ["power"], "unit": ["W", "kW"]},
+      "choices": [
+        {
+          "id": "done",
+          "kind": "finished",
+          "params": {
+            "run_above": {"W": 10, "kW": 0.01},
+            "run_for_s": 120,
+            "idle_below": {"W": 5, "kW": 0.005}
+          },
+          "for_s": 120,
+          "repeat": "once",
+          "level": "active",
+          "label": "Done (power drops)",
+          "short": "Done",
+          "short_detail": "power drops",
+          "title": "{name} is done",
+          "body": "Power dropped under {value} for {for}."
+        },
+        {
+          "id": "above",
+          "kind": "above",
+          "params": {"hysteresis": {"W": 50, "kW": 0.05}},
+          "for_s": 60,
+          "value": {"W": 1000, "kW": 1},
+          "adjust": {"W": {"min": 50, "max": 5000, "step": 50}, "kW": {"min": 0.05, "max": 5, "step": 0.05}},
+          "repeat": "every",
+          "level": "active",
+          "label": "Above {value}",
+          "short": "{value}",
+          "short_detail": "above",
+          "title": "{name} is at {now}",
+          "body": "Above {value} for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "sensor", "device_class": ["carbon_dioxide"]},
+      "choices": [
+        {
+          "id": "above",
+          "kind": "above",
+          "params": {"hysteresis": 100},
+          "for_s": 300,
+          "value": 1000,
+          "adjust": {"min": 600, "max": 2000, "step": 100},
+          "repeat": "every",
+          "level": "active",
+          "label": "Above {value}",
+          "short": "{value}",
+          "short_detail": "above",
+          "title": "{name} is at {now}",
+          "body": "Above {value} for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "sensor", "device_class": ["pm25", "pm10"]},
+      "choices": [
+        {
+          "id": "above",
+          "kind": "above",
+          "params": {"hysteresis": 5},
+          "for_s": 600,
+          "value": 35,
+          "adjust": {"min": 10, "max": 150, "step": 5},
+          "repeat": "every",
+          "level": "active",
+          "label": "Above {value}",
+          "short": "{value}",
+          "short_detail": "above",
+          "title": "{name} is at {now}",
+          "body": "Above {value} for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "sensor", "device_class": ["aqi"]},
+      "choices": [
+        {
+          "id": "above",
+          "kind": "above",
+          "params": {"hysteresis": 10},
+          "for_s": 600,
+          "value": 100,
+          "adjust": {"min": 50, "max": 300, "step": 10},
+          "repeat": "every",
+          "level": "active",
+          "label": "Above {value}",
+          "short": "{value}",
+          "short_detail": "above",
+          "title": "{name} is at {now}",
+          "body": "Above {value} for {for}."
+        }
+      ]
+    },
+    {
+      "match": {
+        "domain": "sensor",
+        "device_class": ["volatile_organic_compounds", "volatile_organic_compounds_parts"]
+      },
+      "choices": [
+        {
+          "id": "above",
+          "kind": "above",
+          "params": {"hysteresis": 50},
+          "for_s": 600,
+          "value": 500,
+          "adjust": {"min": 100, "max": 3000, "step": 100},
+          "repeat": "every",
+          "level": "active",
+          "label": "Above {value}",
+          "short": "{value}",
+          "short_detail": "above",
+          "title": "{name} is at {now}",
+          "body": "Above {value} for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "sensor", "device_class": ["carbon_monoxide"]},
+      "choices": [
+        {
+          "id": "above",
+          "kind": "above",
+          "params": {"hysteresis": 5},
+          "value": 35,
+          "adjust": {"min": 10, "max": 200, "step": 5},
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Above {value}",
+          "short": "{value}",
+          "short_detail": "above",
+          "title": "Carbon monoxide at {name}",
+          "body": "At {now}, above {value}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "sensor", "device_class": ["moisture"]},
+      "choices": [
+        {
+          "id": "below",
+          "kind": "below",
+          "params": {"hysteresis": 5},
+          "for_s": 600,
+          "value": 20,
+          "adjust": {"min": 5, "max": 60, "step": 5},
+          "repeat": "once",
+          "level": "active",
+          "label": "Below {value}",
+          "short": "{value}",
+          "short_detail": "below",
+          "title": "{name} is dry",
+          "body": "At {now}, below {value}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "sensor", "has_attribute": "options"},
+      "choices": [
+        {
+          "id": "becomes",
+          "kind": "state",
+          "params": {"to": null},
+          "options_from": "options",
+          "repeat": "once",
+          "level": "active",
+          "label": "Becomes {value}",
+          "short": "{value}",
+          "short_detail": "becomes",
+          "title": "{name}: {value}",
+          "body": "It just changed."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "sensor", "numeric": true},
+      "choices": [
+        {
+          "id": "above",
+          "kind": "above",
+          "params": {},
+          "for_s": 60,
+          "value": {"from_current": "plus10"},
+          "adjust": {"from_current": true},
+          "repeat": "every",
+          "level": "active",
+          "label": "Above {value}",
+          "short": "{value}",
+          "short_detail": "above",
+          "title": "{name} is at {now}",
+          "body": "Above {value} for {for}."
+        },
+        {
+          "id": "below",
+          "kind": "below",
+          "params": {},
+          "for_s": 60,
+          "value": {"from_current": "minus10"},
+          "adjust": {"from_current": true},
+          "repeat": "every",
+          "level": "active",
+          "label": "Below {value}",
+          "short": "{value}",
+          "short_detail": "below",
+          "title": "{name} is at {now}",
+          "body": "Below {value} for {for}."
+        }
+      ]
+    },
+    {"match": {"domain": "sensor"}, "choices": []},
+    {
+      "match": {"domain": "cover", "device_class": ["garage", "gate", "door"]},
+      "choices": [
+        {
+          "id": "opens",
+          "kind": "state",
+          "params": {"to": ["open", "opening"]},
+          "action": "close",
+          "repeat": "every",
+          "level": "active",
+          "label": "It opens",
+          "short": "Opens",
+          "short_detail": "any time",
+          "title": "{name} opened",
+          "body": "It just opened."
+        },
+        {
+          "id": "left_open_10",
+          "kind": "state",
+          "params": {"to": ["open"]},
+          "for_s": 600,
+          "action": "close",
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Open for 10 min",
+          "short": "10 min",
+          "short_detail": "still open",
+          "title": "{name} is still open",
+          "body": "Open for {for}."
+        },
+        {
+          "id": "left_open_30",
+          "kind": "state",
+          "params": {"to": ["open"]},
+          "for_s": 1800,
+          "action": "close",
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Open for 30 min",
+          "short": "30 min",
+          "short_detail": "still open",
+          "title": "{name} is still open",
+          "body": "Open for {for}."
+        },
+        {
+          "id": "closes",
+          "kind": "state",
+          "params": {"to": ["closed"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "It closes",
+          "short": "Closes",
+          "short_detail": "any time",
+          "title": "{name} closed",
+          "body": "It just closed."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "cover"},
+      "choices": [
+        {
+          "id": "opens",
+          "kind": "state",
+          "params": {"to": ["open", "opening"]},
+          "action": "close",
+          "repeat": "every",
+          "level": "active",
+          "label": "It opens",
+          "short": "Opens",
+          "short_detail": "any time",
+          "title": "{name} opened",
+          "body": "It just opened."
+        },
+        {
+          "id": "closes",
+          "kind": "state",
+          "params": {"to": ["closed"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "It closes",
+          "short": "Closes",
+          "short_detail": "any time",
+          "title": "{name} closed",
+          "body": "It just closed."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "valve"},
+      "choices": [
+        {
+          "id": "closes",
+          "kind": "state",
+          "params": {"to": ["closed"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "It closes",
+          "short": "Closes",
+          "short_detail": "any time",
+          "title": "{name} closed",
+          "body": "It just closed."
+        },
+        {
+          "id": "left_open_30",
+          "kind": "state",
+          "params": {"to": ["open"]},
+          "for_s": 1800,
+          "action": "close",
+          "repeat": "every",
+          "level": "active",
+          "label": "Open for 30 min",
+          "short": "30 min",
+          "short_detail": "still open",
+          "title": "{name} is still open",
+          "body": "Open for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "lock"},
+      "choices": [
+        {
+          "id": "unlocked",
+          "kind": "state",
+          "params": {"to": ["unlocked", "open"]},
+          "action": "lock",
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "It unlocks",
+          "short": "Unlocks",
+          "short_detail": "any time",
+          "title": "{name} is unlocked",
+          "body": "It just unlocked."
+        },
+        {
+          "id": "unlocked_10",
+          "kind": "state",
+          "params": {"to": ["unlocked", "open"]},
+          "for_s": 600,
+          "action": "lock",
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Unlocked for 10 min",
+          "short": "10 min",
+          "short_detail": "unlocked",
+          "title": "{name} is still unlocked",
+          "body": "Unlocked for {for}."
+        },
+        {
+          "id": "jammed",
+          "kind": "state",
+          "params": {"to": ["jammed"]},
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "It jams",
+          "short": "Jammed",
+          "short_detail": "any time",
+          "title": "{name} is jammed",
+          "body": "It could not lock or unlock."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "light"},
+      "choices": [
+        {
+          "id": "on_30",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "for_s": 1800,
+          "action": "turn_off",
+          "repeat": "every",
+          "level": "active",
+          "label": "On for 30 min",
+          "short": "30 min",
+          "short_detail": "still on",
+          "title": "{name} is still on",
+          "body": "On for {for}."
+        },
+        {
+          "id": "turns_on",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "action": "turn_off",
+          "repeat": "every",
+          "level": "active",
+          "label": "It turns on",
+          "short": "Turns on",
+          "short_detail": "any time",
+          "title": "{name} turned on",
+          "body": "Just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "input_boolean"},
+      "offline": false,
+      "choices": [
+        {
+          "id": "on_30",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "for_s": 1800,
+          "action": "turn_off",
+          "repeat": "every",
+          "level": "active",
+          "label": "On for 30 min",
+          "short": "30 min",
+          "short_detail": "still on",
+          "title": "{name} is still on",
+          "body": "On for {for}."
+        },
+        {
+          "id": "turns_on",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "action": "turn_off",
+          "repeat": "every",
+          "level": "active",
+          "label": "It turns on",
+          "short": "Turns on",
+          "short_detail": "any time",
+          "title": "{name} turned on",
+          "body": "Just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "switch"},
+      "choices": [
+        {
+          "id": "on_30",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "for_s": 1800,
+          "action": "turn_off",
+          "repeat": "every",
+          "level": "active",
+          "label": "On for 30 min",
+          "short": "30 min",
+          "short_detail": "still on",
+          "title": "{name} is still on",
+          "body": "On for {for}."
+        },
+        {
+          "id": "turns_on",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "action": "turn_off",
+          "repeat": "every",
+          "level": "active",
+          "label": "It turns on",
+          "short": "Turns on",
+          "short_detail": "any time",
+          "title": "{name} turned on",
+          "body": "Just now."
+        },
+        {
+          "id": "done",
+          "kind": "finished",
+          "params": {
+            "run_above": {"W": 10, "kW": 0.01},
+            "run_for_s": 120,
+            "idle_below": {"W": 5, "kW": 0.005}
+          },
+          "for_s": 120,
+          "watch": "related_power",
+          "repeat": "once",
+          "level": "active",
+          "label": "Done (power drops)",
+          "short": "Done",
+          "short_detail": "power drops",
+          "title": "{name} is done",
+          "body": "Power dropped under {value} for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "fan"},
+      "choices": [
+        {
+          "id": "on_60",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "for_s": 3600,
+          "action": "turn_off",
+          "repeat": "every",
+          "level": "active",
+          "label": "On for 1 hr",
+          "short": "1 hr",
+          "short_detail": "still on",
+          "title": "{name} is still on",
+          "body": "On for {for}."
+        },
+        {
+          "id": "turns_on",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "action": "turn_off",
+          "repeat": "every",
+          "level": "active",
+          "label": "It turns on",
+          "short": "Turns on",
+          "short_detail": "any time",
+          "title": "{name} turned on",
+          "body": "Just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "person"},
+      "offline": false,
+      "choices": [
+        {
+          "id": "gets_home",
+          "kind": "state",
+          "params": {"to": ["home"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "Gets home",
+          "short": "Home",
+          "short_detail": "gets home",
+          "title": "{name} got home",
+          "body": "Just now."
+        },
+        {
+          "id": "leaves",
+          "kind": "state",
+          "params": {"to": null, "from": ["home"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "Leaves home",
+          "short": "Leaves",
+          "short_detail": "home",
+          "title": "{name} left home",
+          "body": "Just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "device_tracker"},
+      "choices": [
+        {
+          "id": "gets_home",
+          "kind": "state",
+          "params": {"to": ["home"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "Gets home",
+          "short": "Home",
+          "short_detail": "gets home",
+          "title": "{name} got home",
+          "body": "Just now."
+        },
+        {
+          "id": "leaves",
+          "kind": "state",
+          "params": {"to": null, "from": ["home"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "Leaves home",
+          "short": "Leaves",
+          "short_detail": "home",
+          "title": "{name} left home",
+          "body": "Just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "zone"},
+      "offline": false,
+      "choices": [
+        {
+          "id": "everyone_left",
+          "kind": "state",
+          "params": {"to": ["0"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "Everyone leaves",
+          "short": "Empty",
+          "short_detail": "everyone left",
+          "title": "Everyone left {name}",
+          "body": "No one is there now."
+        },
+        {
+          "id": "someone_arrives",
+          "kind": "changed",
+          "params": {"rises": true},
+          "repeat": "every",
+          "level": "active",
+          "label": "Someone arrives",
+          "short": "Arrives",
+          "short_detail": "someone",
+          "title": "Someone arrived at {name}",
+          "body": "Just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "vacuum"},
+      "choices": [
+        {
+          "id": "done",
+          "kind": "state",
+          "params": {"to": ["docked"], "from": ["cleaning", "returning"]},
+          "repeat": "once",
+          "level": "active",
+          "label": "Done cleaning",
+          "short": "Done",
+          "short_detail": "back on dock",
+          "title": "{name} is done",
+          "body": "Back on its dock."
+        },
+        {
+          "id": "stuck",
+          "kind": "state",
+          "params": {"to": ["error"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "Gets stuck",
+          "short": "Stuck",
+          "short_detail": "needs help",
+          "title": "{name} is stuck",
+          "body": "It needs a hand."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "lawn_mower"},
+      "choices": [
+        {
+          "id": "done",
+          "kind": "state",
+          "params": {"to": ["docked"], "from": ["mowing", "returning"]},
+          "repeat": "once",
+          "level": "active",
+          "label": "Done mowing",
+          "short": "Done",
+          "short_detail": "back on dock",
+          "title": "{name} is done",
+          "body": "Back on its dock."
+        },
+        {
+          "id": "stuck",
+          "kind": "state",
+          "params": {"to": ["error"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "Gets stuck",
+          "short": "Stuck",
+          "short_detail": "needs help",
+          "title": "{name} is stuck",
+          "body": "It needs a hand."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "media_player"},
+      "choices": [
+        {
+          "id": "starts",
+          "kind": "state",
+          "params": {"to": ["playing"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "Starts playing",
+          "short": "Starts",
+          "short_detail": "playing",
+          "title": "{name} is playing",
+          "body": "It just started."
+        },
+        {
+          "id": "stops",
+          "kind": "state",
+          "params": {"to": ["idle", "off", "paused", "standby"], "from": ["playing"]},
+          "for_s": 60,
+          "repeat": "once",
+          "level": "active",
+          "label": "Stops playing",
+          "short": "Stops",
+          "short_detail": "for 1 min",
+          "title": "{name} stopped",
+          "body": "Not playing for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "climate"},
+      "choices": [
+        {
+          "id": "reaches_target",
+          "kind": "reaches_target",
+          "params": {"attribute": "current_temperature"},
+          "repeat": "once",
+          "level": "active",
+          "label": "Reaches target",
+          "short": "Target",
+          "short_detail": "reached",
+          "title": "{name} reached its target",
+          "body": "It is at {now}."
+        },
+        {
+          "id": "colder",
+          "kind": "below",
+          "params": {"attribute": "current_temperature", "hysteresis": 1},
+          "for_s": 300,
+          "value": {"from_current": "minus10"},
+          "adjust": {"from_attributes": {"min": "min_temp", "max": "max_temp", "step": 1}},
+          "repeat": "every",
+          "level": "active",
+          "label": "Colder than {value}",
+          "short": "{value}",
+          "short_detail": "colder than",
+          "title": "{name} is at {now}",
+          "body": "Colder than {value} for {for}."
+        },
+        {
+          "id": "warmer",
+          "kind": "above",
+          "params": {"attribute": "current_temperature", "hysteresis": 1},
+          "for_s": 300,
+          "value": {"from_current": "plus10"},
+          "adjust": {"from_attributes": {"min": "min_temp", "max": "max_temp", "step": 1}},
+          "repeat": "every",
+          "level": "active",
+          "label": "Warmer than {value}",
+          "short": "{value}",
+          "short_detail": "warmer than",
+          "title": "{name} is at {now}",
+          "body": "Warmer than {value} for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "water_heater"},
+      "choices": [
+        {
+          "id": "hot_again",
+          "kind": "reaches_target",
+          "params": {"attribute": "current_temperature"},
+          "repeat": "once",
+          "level": "active",
+          "label": "Hot again",
+          "short": "Hot",
+          "short_detail": "again",
+          "title": "{name} is hot again",
+          "body": "It is at {now}."
+        },
+        {
+          "id": "below",
+          "kind": "below",
+          "params": {"attribute": "current_temperature", "hysteresis": {"°C": 1, "°F": 2}},
+          "for_s": 300,
+          "value": {"°C": 40, "°F": 104},
+          "adjust": {"°C": {"min": 20, "max": 70, "step": 1}, "°F": {"min": 68, "max": 158, "step": 1}},
+          "repeat": "every",
+          "level": "active",
+          "label": "Below {value}",
+          "short": "{value}",
+          "short_detail": "below",
+          "title": "{name} is at {now}",
+          "body": "Below {value} for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "humidifier"},
+      "choices": [
+        {
+          "id": "above",
+          "kind": "above",
+          "params": {"attribute": "current_humidity", "hysteresis": 3},
+          "for_s": 300,
+          "value": 60,
+          "adjust": {"min": 5, "max": 95, "step": 5},
+          "unit": "%",
+          "action": "turn_off",
+          "repeat": "every",
+          "level": "active",
+          "label": "Above {value}",
+          "short": "{value}",
+          "short_detail": "above",
+          "title": "{name} is at {now}",
+          "body": "Above {value} for {for}."
+        },
+        {
+          "id": "below",
+          "kind": "below",
+          "params": {"attribute": "current_humidity", "hysteresis": 3},
+          "for_s": 300,
+          "value": 30,
+          "adjust": {"min": 5, "max": 95, "step": 5},
+          "unit": "%",
+          "repeat": "every",
+          "level": "active",
+          "label": "Below {value}",
+          "short": "{value}",
+          "short_detail": "below",
+          "title": "{name} is at {now}",
+          "body": "Below {value} for {for}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "alarm_control_panel"},
+      "choices": [
+        {
+          "id": "triggered",
+          "kind": "state",
+          "params": {"to": ["triggered"]},
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Triggered",
+          "short": "Triggered",
+          "short_detail": "alarm",
+          "title": "{name} is triggered",
+          "body": "The alarm went off."
+        },
+        {
+          "id": "armed",
+          "kind": "state",
+          "params": {
+            "to": ["armed_home", "armed_away", "armed_night", "armed_vacation", "armed_custom_bypass"]
+          },
+          "repeat": "every",
+          "level": "active",
+          "label": "Armed",
+          "short": "Armed",
+          "short_detail": "any mode",
+          "title": "{name} is armed",
+          "body": "Mode: {state}."
+        },
+        {
+          "id": "disarmed",
+          "kind": "state",
+          "params": {"to": ["disarmed"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "Disarmed",
+          "short": "Disarmed",
+          "short_detail": "any time",
+          "title": "{name} is disarmed",
+          "body": "Just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "update"},
+      "offline": false,
+      "choices": [
+        {
+          "id": "update",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "repeat": "once",
+          "level": "active",
+          "label": "Update available",
+          "short": "Update",
+          "short_detail": "available",
+          "title": "Update for {name}",
+          "body": "A new version is ready."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "timer"},
+      "offline": false,
+      "choices": [
+        {
+          "id": "finished",
+          "kind": "bus_event",
+          "params": {"event_type": "timer.finished"},
+          "repeat": "every",
+          "level": "active",
+          "label": "Finishes",
+          "short": "Finishes",
+          "short_detail": "any time",
+          "title": "{name} is done",
+          "body": "The timer finished."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "event", "device_class": ["doorbell"]},
+      "choices": [
+        {
+          "id": "rings",
+          "kind": "changed",
+          "params": {},
+          "cooldown_s": 30,
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Rings",
+          "short": "Rings",
+          "short_detail": "any time",
+          "title": "Someone is at {name}",
+          "body": "The doorbell rang."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "event"},
+      "choices": [
+        {
+          "id": "pressed",
+          "kind": "changed",
+          "params": {},
+          "cooldown_s": 30,
+          "repeat": "every",
+          "level": "active",
+          "label": "Pressed",
+          "short": "Pressed",
+          "short_detail": "any time",
+          "title": "{name} was pressed",
+          "body": "Just now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "input_number"},
+      "offline": false,
+      "choices": [
+        {
+          "id": "above",
+          "kind": "above",
+          "params": {},
+          "for_s": 0,
+          "value": {"from_current": "plus10"},
+          "adjust": {"from_attributes": {"min": "min", "max": "max", "step": "step"}},
+          "repeat": "every",
+          "level": "active",
+          "label": "Above {value}",
+          "short": "{value}",
+          "short_detail": "above",
+          "title": "{name} is at {now}",
+          "body": "Now above {value}."
+        },
+        {
+          "id": "below",
+          "kind": "below",
+          "params": {},
+          "for_s": 0,
+          "value": {"from_current": "minus10"},
+          "adjust": {"from_attributes": {"min": "min", "max": "max", "step": "step"}},
+          "repeat": "every",
+          "level": "active",
+          "label": "Below {value}",
+          "short": "{value}",
+          "short_detail": "below",
+          "title": "{name} is at {now}",
+          "body": "Now below {value}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "number"},
+      "choices": [
+        {
+          "id": "above",
+          "kind": "above",
+          "params": {},
+          "for_s": 0,
+          "value": {"from_current": "plus10"},
+          "adjust": {"from_attributes": {"min": "min", "max": "max", "step": "step"}},
+          "repeat": "every",
+          "level": "active",
+          "label": "Above {value}",
+          "short": "{value}",
+          "short_detail": "above",
+          "title": "{name} is at {now}",
+          "body": "Now above {value}."
+        },
+        {
+          "id": "below",
+          "kind": "below",
+          "params": {},
+          "for_s": 0,
+          "value": {"from_current": "minus10"},
+          "adjust": {"from_attributes": {"min": "min", "max": "max", "step": "step"}},
+          "repeat": "every",
+          "level": "active",
+          "label": "Below {value}",
+          "short": "{value}",
+          "short_detail": "below",
+          "title": "{name} is at {now}",
+          "body": "Now below {value}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "counter"},
+      "offline": false,
+      "choices": [
+        {
+          "id": "above",
+          "kind": "above",
+          "params": {},
+          "for_s": 0,
+          "value": {"from_current": "plus10"},
+          "adjust": {"from_attributes": {"min": "minimum", "max": "maximum", "step": "step"}},
+          "repeat": "every",
+          "level": "active",
+          "label": "Above {value}",
+          "short": "{value}",
+          "short_detail": "above",
+          "title": "{name} is at {now}",
+          "body": "Now above {value}."
+        },
+        {
+          "id": "below",
+          "kind": "below",
+          "params": {},
+          "for_s": 0,
+          "value": {"from_current": "minus10"},
+          "adjust": {"from_attributes": {"min": "minimum", "max": "maximum", "step": "step"}},
+          "repeat": "every",
+          "level": "active",
+          "label": "Below {value}",
+          "short": "{value}",
+          "short_detail": "below",
+          "title": "{name} is at {now}",
+          "body": "Now below {value}."
+        },
+        {
+          "id": "goes_up",
+          "kind": "changed",
+          "params": {"rises": true},
+          "repeat": "every",
+          "level": "active",
+          "label": "Goes up",
+          "short": "Goes up",
+          "short_detail": "any time",
+          "title": "{name} went up",
+          "body": "Now {now}."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "input_select"},
+      "offline": false,
+      "choices": [
+        {
+          "id": "becomes",
+          "kind": "state",
+          "params": {"to": null},
+          "options_from": "options",
+          "repeat": "every",
+          "level": "active",
+          "label": "Becomes {value}",
+          "short": "{value}",
+          "short_detail": "becomes",
+          "title": "{name}: {value}",
+          "body": "It just changed."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "select"},
+      "choices": [
+        {
+          "id": "becomes",
+          "kind": "state",
+          "params": {"to": null},
+          "options_from": "options",
+          "repeat": "every",
+          "level": "active",
+          "label": "Becomes {value}",
+          "short": "{value}",
+          "short_detail": "becomes",
+          "title": "{name}: {value}",
+          "body": "It just changed."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "siren"},
+      "choices": [
+        {
+          "id": "sounds",
+          "kind": "state",
+          "params": {"to": ["on"]},
+          "action": "turn_off",
+          "repeat": "every",
+          "level": "time-sensitive",
+          "label": "Sounds",
+          "short": "Sounds",
+          "short_detail": "any time",
+          "title": "{name} is sounding",
+          "body": "It just started."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "weather"},
+      "choices": [
+        {
+          "id": "rain_starts",
+          "kind": "state",
+          "params": {"to": ["rainy", "pouring", "lightning-rainy", "hail", "snowy-rainy"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "Rain starts",
+          "short": "Rain",
+          "short_detail": "starts",
+          "title": "Rain at {name}",
+          "body": "It just started."
+        },
+        {
+          "id": "frost",
+          "kind": "below",
+          "params": {"attribute": "temperature", "hysteresis": {"°C": 1, "°F": 2}},
+          "for_s": 300,
+          "value": {"°C": 0, "°F": 32},
+          "unit_attribute": "temperature_unit",
+          "repeat": "every",
+          "level": "active",
+          "label": "Frost",
+          "short": "Frost",
+          "short_detail": "below {value}",
+          "title": "Frost at {name}",
+          "body": "It is {now} outside."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "calendar"},
+      "choices": [
+        {
+          "id": "event_starts",
+          "kind": "state",
+          "params": {"to": ["on"], "from": ["off"]},
+          "repeat": "every",
+          "level": "active",
+          "label": "Event starts",
+          "short": "Event",
+          "short_detail": "starts",
+          "title": "{name}",
+          "body": "{message}"
+        }
+      ]
+    },
+    {
+      "match": {"domain": "todo"},
+      "choices": [
+        {
+          "id": "item_added",
+          "kind": "changed",
+          "params": {"rises": true},
+          "repeat": "every",
+          "level": "active",
+          "label": "Item added",
+          "short": "Added",
+          "short_detail": "new item",
+          "title": "New item in {name}",
+          "body": "{now} to do now."
+        }
+      ]
+    },
+    {
+      "match": {"domain": "automation"},
+      "offline": false,
+      "choices": [
+        {
+          "id": "runs",
+          "kind": "changed",
+          "params": {"attribute": "last_triggered"},
+          "repeat": "every",
+          "level": "active",
+          "label": "Runs",
+          "short": "Runs",
+          "short_detail": "any time",
+          "title": "{name} ran",
+          "body": "Just now."
+        }
+      ]
+    }
+  ]
+}

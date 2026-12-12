@@ -26,6 +26,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import instance_id as ha_instance_id
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from .api import DeltaCoordinator
@@ -74,6 +75,7 @@ from .const import (
     STARTER_PAGE_CAPABILITY,
     TIMED_ACTIONS_CAPABILITY,
     LIGHT_FAVORITES_CAPABILITY,
+    TELL_ME_WHEN_CAPABILITY,
     TILE_PHOTO_EDIT_CAPABILITY,
     TILE_PHOTO_LIST_CAPABILITY,
     TILE_PHOTOS_CAPABILITY,
@@ -135,6 +137,9 @@ from .timed_actions import HassHooks as TimedActionsHooks
 from .timed_actions import TimedActions
 from .light_favorites import HassHooks as LightFavoritesHooks
 from .light_favorites import LightFavorites
+from .tell_me_choices import load_table as load_tell_me_table
+from .tell_me_when import HassHooks as TellMeWhenHooks
+from .tell_me_when import TellMeWhen
 from .wa_pair_requests import PairOfferStore, PairRequestStore
 from .wa_stream_tokens import BatchSnapshotTokenStore, StreamTokenStore
 from .wa_v2_views import (
@@ -387,6 +392,55 @@ def _device_label(
     )
 
 
+def enrich_actions(hass: HomeAssistant, actions: list[dict]) -> list[dict]:
+    """Enrich action dicts with entity state for entity-driven watch buttons.
+
+    The watch parses actions as entity actions (requiring entity_id + state).
+    This looks up the current entity state and domain-relevant attributes
+    from Home Assistant and adds them to each action dict. Used by the
+    ``send_notification`` service and by Tell me when's pushes
+    (tell_me_when.py), whose button is frozen at the state it fires on.
+    """
+    _DOMAIN_ATTRS: dict[str, list[str]] = {
+        "light": ["brightness"],
+        "cover": ["current_position"],
+        "fan": ["percentage"],
+        "climate": ["temperature", "min_temp", "max_temp", "temperature_unit"],
+        "media_player": ["volume_level", "is_volume_muted", "media_title", "media_artist"],
+    }
+    enriched = []
+    for action in actions:
+        a = dict(action)
+        entity_id = a.get("entity_id")
+        if entity_id:
+            state_obj = hass.states.get(entity_id)
+            if state_obj:
+                a.setdefault("state", state_obj.state)
+                a.setdefault(
+                    "friendly_name",
+                    state_obj.attributes.get("friendly_name", entity_id),
+                )
+                domain = entity_id.split(".")[0]
+                attrs: dict = {}
+                for key in _DOMAIN_ATTRS.get(domain, []):
+                    # HA keeps attribute keys present-but-None when a light
+                    # is off (brightness=None, etc.). A JSON null in the
+                    # custom payload breaks the iPhone→watch notification
+                    # mirror path: iOS can't represent null when forwarding
+                    # the notification's userInfo to the wrist, so it drops
+                    # the whole `actions` blob and the watch shows no
+                    # buttons. (Direct-to-watch delivery tolerates it, which
+                    # is why only Fast/mirror mode lost buttons when off.)
+                    # Only copy real values.
+                    val = state_obj.attributes.get(key)
+                    if val is not None:
+                        attrs[key] = val
+                if attrs:
+                    a.setdefault("attributes", attrs)
+        enriched.append(a)
+    return enriched
+
+
 async def _deliver_push(
     hass: HomeAssistant,
     data: WristAssistantData,
@@ -411,7 +465,7 @@ async def _deliver_push(
     and pushes to each honoring its delivery mode.
 
     ``enriched_actions`` must already be enriched (callers that accept raw
-    action dicts run them through ``_enrich_actions`` first). ``target_watch_ids``
+    action dicts run them through ``enrich_actions`` first). ``target_watch_ids``
     selects which watches (or iPhones) to push to; ``None`` broadcasts to every
     watch. ``failures`` is keyed by the id each failed token is filed under.
     Returns ``{"sent", "failed", "failures"}``; raises HomeAssistantError
@@ -1314,6 +1368,42 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.attach_light_favorites(light_favorites)
     entry.async_on_unload(light_favorites.async_add_listener(coordinator.light_favorites_changed))
     coordinator.register_capability(LIGHT_FAVORITES_CAPABILITY)
+    # Tell me when (tell_me_when.py): a person's alerts on their devices,
+    # made with the signed alert_* ops from the choices of one table
+    # (tell_me_presets.json, read in the executor). Home Assistant keeps the
+    # rules and sends the push to the device that made each one. The tiles
+    # with an alert ride every delta reply with a body as `alerts`, filtered
+    # to the device's user, and a change wakes only that user's polls. The
+    # rules are judged once Home Assistant has started. The apps show the
+    # Tell me tab only when they see the capability.
+    tell_me_when: TellMeWhen | None = None
+    try:
+        tell_me_table = await hass.async_add_executor_job(
+            load_tell_me_table, Path(__file__).parent / "tell_me_presets.json"
+        )
+    except Exception:  # noqa: BLE001 (setup goes on without the alerts)
+        _LOGGER.exception("Could not read the Tell me when table; alerts are off")
+    else:
+        tell_me_when = TellMeWhen(hass, TellMeWhenHooks(hass), tell_me_table)
+        await tell_me_when.async_load()
+        coordinator.attach_tell_me_when(tell_me_when)
+        entry.async_on_unload(tell_me_when.async_add_listener(coordinator.tell_me_changed))
+        # Stops its tracker, listeners and clocks on a setup that fails too,
+        # which never reaches async_unload_entry. A second shutdown after
+        # _DEBOUNCED_STORES' does nothing.
+        entry.async_on_unload(tell_me_when.async_shutdown)
+        # Rules of a device bound to no user follow it once it is bound.
+        entry.async_on_unload(widget_secret_store.async_add_listener(tell_me_when.async_sync_owners))
+
+        @callback
+        def _user_removed(event: Event) -> None:
+            user_id = event.data.get("user_id")
+            if isinstance(user_id, str):
+                tell_me_when.async_drop_user(user_id)
+
+        # A removed Home Assistant user's alerts go with them.
+        entry.async_on_unload(hass.bus.async_listen("user_removed", _user_removed))
+        coordinator.register_capability(TELL_ME_WHEN_CAPABILITY)
 
     runtime_data = WristAssistantData(
         coordinator=coordinator,
@@ -1351,6 +1441,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         coordinator.register_capability("camera_webrtc")
     runtime_data.timed_actions = timed_actions
     runtime_data.light_favorites = light_favorites
+    runtime_data.tell_me_when = tell_me_when
     entry.runtime_data = runtime_data
     hass.data[DOMAIN] = runtime_data
 
@@ -1566,52 +1657,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         lambda: hass.services.async_remove(DOMAIN, SERVICE_FORCE_RESYNC)
     )
 
-    def _enrich_actions(actions: list[dict]) -> list[dict]:
-        """Enrich action dicts with entity state for entity-driven watch buttons.
-
-        The watch parses actions as entity actions (requiring entity_id + state).
-        This looks up the current entity state and domain-relevant attributes
-        from Home Assistant and adds them to each action dict.
-        """
-        _DOMAIN_ATTRS: dict[str, list[str]] = {
-            "light": ["brightness"],
-            "cover": ["current_position"],
-            "fan": ["percentage"],
-            "climate": ["temperature", "min_temp", "max_temp", "temperature_unit"],
-            "media_player": ["volume_level", "is_volume_muted", "media_title", "media_artist"],
-        }
-        enriched = []
-        for action in actions:
-            a = dict(action)
-            entity_id = a.get("entity_id")
-            if entity_id:
-                state_obj = hass.states.get(entity_id)
-                if state_obj:
-                    a.setdefault("state", state_obj.state)
-                    a.setdefault(
-                        "friendly_name",
-                        state_obj.attributes.get("friendly_name", entity_id),
-                    )
-                    domain = entity_id.split(".")[0]
-                    attrs: dict = {}
-                    for key in _DOMAIN_ATTRS.get(domain, []):
-                        # HA keeps attribute keys present-but-None when a light
-                        # is off (brightness=None, etc.). A JSON null in the
-                        # custom payload breaks the iPhone→watch notification
-                        # mirror path: iOS can't represent null when forwarding
-                        # the notification's userInfo to the wrist, so it drops
-                        # the whole `actions` blob and the watch shows no
-                        # buttons. (Direct-to-watch delivery tolerates it, which
-                        # is why only Fast/mirror mode lost buttons when off.)
-                        # Only copy real values.
-                        val = state_obj.attributes.get(key)
-                        if val is not None:
-                            attrs[key] = val
-                    if attrs:
-                        a.setdefault("attributes", attrs)
-            enriched.append(a)
-        return enriched
-
     async def _handle_send_notification(call: ServiceCall) -> ServiceResponse:
         data = hass.data[DOMAIN]
         target_raw = call.data.get("target")
@@ -1657,7 +1702,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
             title=call.data.get("title"),
             message=call.data.get("message"),
             image_source=call.data.get("image"),
-            enriched_actions=_enrich_actions(actions) if actions else None,
+            enriched_actions=enrich_actions(hass, actions) if actions else None,
             extra_data=extra_data,
             sound=call.data.get("sound"),
             push_type=call.data.get("push_type", "alert"),
@@ -1676,6 +1721,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     entry.async_on_unload(
         lambda: hass.services.async_remove(DOMAIN, SERVICE_SEND_NOTIFICATION)
     )
+
+    if tell_me_when is not None:
+        # Judged only now, with hass.data[DOMAIN] and the relay client in
+        # place: on a reload async_at_started runs at once, and a rule judged
+        # earlier would find nothing to route through and lose its push.
+        async def _start_tell_me_when(_hass: HomeAssistant) -> None:
+            await tell_me_when.async_start()
+
+        entry.async_on_unload(async_at_started(hass, _start_tell_me_when))
 
     return True
 
@@ -1729,6 +1783,9 @@ _DEBOUNCED_STORES = (
     "snapshot_crop_store",
     "snapshot_stream_store",
     "snapshot_aspect_store",
+    # Tell me when's phases and clocks save on a debounce; its shutdown also
+    # stops its listeners and clocks.
+    "tell_me_when",
 )
 
 
@@ -1844,6 +1901,11 @@ async def async_remove_config_entry_device(
         # and delivery marks go, so its phone may hand over again if it is
         # paired anew.
         domain_data.http_actions_store.forget(watch_id)
+        # Its alerts go when they belong to no user; a user's alerts stay and
+        # reach that person's other devices.
+        tell_me_when = getattr(domain_data, "tell_me_when", None)
+        if tell_me_when is not None:
+            tell_me_when.async_drop_owner(watch_id)
 
     return True
 
@@ -1875,8 +1937,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     _LOGGER.info(
         "HouseLit was removed, but its stored data was kept: device "
         "pairings and push tokens, watch pages and settings, custom "
-        "complications, HTTP actions, page photos, client certificates and "
-        "watch logs. Adding the integration again picks all of it up. To "
+        "complications, HTTP actions, page photos, client certificates, "
+        "Tell me when alerts and watch logs. Adding the integration again picks all of it up. To "
         "delete it for good, stop Home Assistant and delete every "
         "file and folder named .storage/wrist_assistant*"
     )

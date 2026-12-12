@@ -264,3 +264,10 @@ def log_hmac_failure(
         DOMAIN,
         _entity_id_for(hass, watch_id, kind=kind),
     )
+
+
+def log_alert_fired(hass: HomeAssistant, *, name: str, entity_id: str | None) -> None:
+    """Fire when a Tell me when alert was sent (tell_me_when.py), on the
+    tile's own entity, so its Logbook says when someone was told about it:
+    "Garage Door: Tell me when sent"."""
+    logbook.async_log_entry(hass, f"{name or 'An alert'}:", "Tell me when sent", DOMAIN, entity_id)

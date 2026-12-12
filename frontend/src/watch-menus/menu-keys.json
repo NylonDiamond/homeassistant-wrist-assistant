@@ -127,6 +127,7 @@
       "alarmTrigger",
       "lightFlash",
       "onOffTimer",
+      "tellMe",
       "coverStop",
       "coverTilt",
       "climateFanMode",
@@ -1356,6 +1357,7 @@
     }
   ],
   "domainAliases": {
+    "binary_sensor": "sensor",
     "input_button": "button",
     "input_text": "text",
     "macro": "http_action"
