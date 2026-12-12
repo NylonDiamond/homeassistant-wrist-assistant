@@ -346,3 +346,17 @@ def test_the_alerts_marks_are_dropped_wherever_the_others_are() -> None:
         body = _function_source("api.py", name)
         assert "self._timers_sent.pop(watch_id, None)" in body, name
         assert "self._alerts_sent.pop(watch_id, None)" in body, name
+
+
+def test_activity_is_wired() -> None:
+    """Activity (activity.py): every signed op's context is noted as its
+    device's, the Timer's calls as the Timer's, the marks are made from state
+    changes, the capability is advertised and the op is routed."""
+    new_context = (_PKG / "wa_v2_views.py").read_text().split("def new_context(self)", 1)[1].split("def signed_json", 1)[0]
+    assert "contexts.note_context(context.id, self.watch_id)" in new_context
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "timed_actions_hooks.note_context = " in setup
+    assert "activity_contexts.note_change(event.context.id" in setup
+    assert "register_capability(ACTIVITY_CAPABILITY)" in setup
+    assert "runtime_data.activity_contexts = activity_contexts" in setup
+    assert '"activity_get": _op_activity_get,' in (_PKG / "wa_v2_views.py").read_text()

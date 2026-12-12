@@ -333,8 +333,15 @@ class _OpContext:
         user's rights and are attributed to them, exactly as the mobile_app
         webhook does. With no bound user this is a plain anonymous context,
         which is what Home Assistant would have made on its own.
+
+        The context is noted as this device's, so the Activity tab can say
+        which device made a change (`activity.py`).
         """
-        return Context(user_id=self.user_id)
+        context = Context(user_id=self.user_id)
+        contexts = getattr(self.domain_data, "activity_contexts", None)
+        if contexts is not None:
+            contexts.note_context(context.id, self.watch_id)
+        return context
 
     def signed_json(
         self,
@@ -1558,6 +1565,9 @@ async def _op_light_favorite_apply(ctx: _OpContext) -> Response:
 
 async def _op_timed_action_start(ctx: _OpContext) -> Response:
     """Start a timer: ``{entity_id, minutes, end}``, ``end`` ``off`` or ``on``.
+    With the capability ``activity`` an automation may be paused (``end``
+    ``on``), and ``until`` (``"morning"`` or an epoch time) may stand for
+    ``minutes``.
 
     The entity is set to the other state now if it is not there yet, as the
     bound user, and to ``end`` when the time is up. Reply
@@ -1574,6 +1584,7 @@ async def _op_timed_action_start(ctx: _OpContext) -> Response:
             ctx.payload.get("minutes"),
             ctx.payload.get("end"),
             ctx.user_id,
+            until=ctx.payload.get("until"),
         )
     except TimedActionError as err:
         return _timed_action_refusal(ctx, err.code, err.message)
@@ -1678,6 +1689,35 @@ async def _op_alert_cancel(ctx: _OpContext) -> Response:
         return {"removed": await engine.async_cancel(ctx.watch_id, ctx.user_id, ctx.payload)}
 
     return await _tell_me_op(ctx, run)
+
+
+# Activity (activity.py). Each refusal is signed
+# {"ok": false, "error", "message"}, as the timers' are.
+_ACTIVITY_STATUS = {
+    "invalid": 400,
+    "not_found": 404,
+    "not_permitted": NOT_PERMITTED_STATUS,
+    "no_logbook": 409,
+    "failed": 502,
+}
+
+
+async def _op_activity_get(ctx: _OpContext) -> Response:
+    """An entity's changes of the last day, each with its cause:
+    ``{entity_id}``. Reply ``{"ok": true, "entity_id", "rows": [{"t",
+    "state" | "message", "by": {"kind", "name"?, "entity_id"?, "via"?}}],
+    "automations": {id: {"name"?, "on", "paused_until"?}}}``, newest first.
+    """
+    from .activity import ActivityError, async_activity
+
+    try:
+        reply = await async_activity(ctx.hass, ctx.domain_data, ctx.payload.get("entity_id"), ctx.user_id)
+    except ActivityError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message},
+            status=_ACTIVITY_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
 
 
 def _op_failed(ctx: _OpContext, err: OpError) -> Response:
@@ -7499,6 +7539,8 @@ _OP_HANDLERS: dict[str, Any] = {
     "alert_choices": _op_alert_choices,
     "alert_subscribe": _op_alert_subscribe,
     "alert_list": _op_alert_list,
+    # Activity (activity.py).
+    "activity_get": _op_activity_get,
     "alert_cancel": _op_alert_cancel,
     # Favorites (light_favorites.py).
     "light_favorite_save": _op_light_favorite_save,

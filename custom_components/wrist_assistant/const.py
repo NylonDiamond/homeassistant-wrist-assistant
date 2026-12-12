@@ -119,6 +119,9 @@ class WristAssistantData:
     # Tell me when (tell_me_when.py): every person's alerts. None until setup
     # loads them.
     tell_me_when: TellMeWhen | None = field(default=None)
+    # Activity (activity.py): which HouseLit device each recent context came
+    # from, for the Activity tab's "on iPhone". Memory only.
+    activity_contexts: Any = field(default=None)
 
 
 type WristAssistantConfigEntry = ConfigEntry[WristAssistantData]
@@ -688,6 +691,11 @@ LIGHT_FAVORITES_CAPABILITY = "light_favorites"
 # `alert_cancel` ops, and `alerts` on the delta reply. The apps show the Tell
 # me tab, the bell slot and the list only when they see this.
 TELL_ME_WHEN_CAPABILITY = "tell_me_when"
+# Activity (activity.py, app repo docs/activity_tab_plan_2026-12.md): the
+# signed `activity_get` op, and a Timer that pauses an automation
+# (`timed_action_start` on an automation with `end` `on`, and `until`). The
+# apps show the Activity tab only when they see this.
+ACTIVITY_CAPABILITY = "activity"
 # The longest Show tile template a device sends in a delta poll, in code
 # points (Python `len`): `DELTA_MAX_TEMPLATE_CHARS` in wa_v2_views.py, and the
 # app's `TemplateCondition.subscribable`. A longer one is never sent, so the

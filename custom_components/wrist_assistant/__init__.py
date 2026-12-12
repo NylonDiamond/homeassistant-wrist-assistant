@@ -29,6 +29,8 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
+from .activity import SOURCE_TIMER as ACTIVITY_SOURCE_TIMER
+from .activity import ActivityContexts
 from .api import DeltaCoordinator
 from .apns_client import APNsClient
 from .audio_upload import CLEANUP_INTERVAL_SECONDS, async_cleanup_clips
@@ -49,6 +51,7 @@ from .complication_push import ComplicationPhonePush
 from .complication_store import ComplicationStore, ComplicationStoreError
 from .complication_ws import async_register_websocket_commands
 from .const import (
+    ACTIVITY_CAPABILITY,
     CLIENT_CERTIFICATE_CAPABILITY,
     DEVICE_PLATFORMS_CAPABILITY,
     DOMAIN,
@@ -1341,7 +1344,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # as `timers`. Any change wakes every parked poll. A timer whose entity
     # reaches its end state some other way is dropped then. The apps show
     # the Timer menu slot only when they see this.
-    timed_actions = TimedActions(hass, TimedActionsHooks(hass))
+    # Activity (activity.py): every signed op's context and every Timer
+    # call's is noted, and a state change in one of them marks the entity,
+    # so the Activity tab can say "on iPhone" or "By Timer".
+    activity_contexts = ActivityContexts()
+    timed_actions_hooks = TimedActionsHooks(hass)
+    timed_actions_hooks.note_context = lambda context_id: activity_contexts.note_context(
+        context_id, ACTIVITY_SOURCE_TIMER
+    )
+    timed_actions = TimedActions(hass, timed_actions_hooks)
     await timed_actions.async_load()
     coordinator.attach_timed_actions(timed_actions)
     entry.async_on_unload(timed_actions.async_add_listener(coordinator.timed_actions_changed))
@@ -1359,6 +1370,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
 
     entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _timer_entity_changed))
     coordinator.register_capability(TIMED_ACTIONS_CAPABILITY)
+
+    @callback
+    def _activity_change(event: Event) -> None:
+        entity_id = event.data.get("entity_id")
+        new_state = event.data.get("new_state")
+        if isinstance(entity_id, str) and new_state is not None:
+            activity_contexts.note_change(event.context.id, entity_id, new_state.last_updated.timestamp())
+
+    entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _activity_change))
+    coordinator.register_capability(ACTIVITY_CAPABILITY)
     # Favorites (light_favorites.py): each light's saved looks, made and
     # brought back with the signed light_favorite_* ops, ride every delta
     # reply with a body as `light_favorites`. The apps show the Favorites tab
@@ -1442,6 +1463,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     runtime_data.timed_actions = timed_actions
     runtime_data.light_favorites = light_favorites
     runtime_data.tell_me_when = tell_me_when
+    runtime_data.activity_contexts = activity_contexts
     entry.runtime_data = runtime_data
     hass.data[DOMAIN] = runtime_data
 

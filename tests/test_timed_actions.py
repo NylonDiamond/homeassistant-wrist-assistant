@@ -85,6 +85,9 @@ class FakeHooks:
     def now(self) -> float:
         return self.t
 
+    def next_morning(self) -> float:
+        return self.t + 9 * 3600
+
     def state_of(self, entity_id: str) -> str | None:
         return self.states.get(entity_id)
 
@@ -136,8 +139,8 @@ class Env:
         timers.async_add_listener(note)
         return timers
 
-    def start(self, entity_id: str, minutes: Any, end: Any, user: str | None = "u1") -> int:
-        return asyncio.run(self.timers.async_start(entity_id, minutes, end, user))
+    def start(self, entity_id: str, minutes: Any, end: Any, user: str | None = "u1", **kw: Any) -> int:
+        return asyncio.run(self.timers.async_start(entity_id, minutes, end, user, **kw))
 
     def change(self, entity_id: str, user: str | None = "u1", **kw: Any):
         return asyncio.run(self.timers.async_change(entity_id, user, **kw))
@@ -446,3 +449,59 @@ def test_an_unreadable_file_starts_empty(env):
     FakeStore.unreadable.add(KEY)
     timers = env.new_timers()
     assert timers.snapshot() == {}
+
+
+# ── pausing an automation (the Activity tab) ─────────────────────────
+
+
+def test_an_automation_is_paused_for_an_hour_and_turned_back_on(env):
+    env.hooks.states["automation.hallway_motion"] = "on"
+    ends_at = env.start("automation.hallway_motion", 60, "on")
+    assert ends_at == int(NOW + 3600)
+    assert env.hooks.calls == [("automation.hallway_motion", "turn_off", "u1")]
+    assert env.timers.snapshot()["automation.hallway_motion"]["end"] == "on"
+    env.hooks.run_due(NOW + 3600)
+    assert env.hooks.calls[-1] == ("automation.hallway_motion", "turn_on", "u1")
+    assert env.timers.snapshot() == {}
+
+
+def test_an_automation_is_paused_until_morning(env):
+    env.hooks.states["automation.hallway_motion"] = "on"
+    ends_at = env.start("automation.hallway_motion", None, "on", until="morning")
+    assert ends_at == int(NOW + 9 * 3600)
+    env.hooks.run_due(NOW + 9 * 3600)
+    assert env.hooks.calls[-1] == ("automation.hallway_motion", "turn_on", "u1")
+
+
+def test_until_takes_an_epoch_time_up_to_a_day_away(env):
+    env.hooks.states["light.porch"] = "on"
+    assert env.start("light.porch", None, "off", until=NOW + 20 * 3600) == int(NOW + 20 * 3600)
+
+
+@pytest.mark.parametrize("until", [NOW + 30, NOW + 25 * 3600, "noon", True, float("nan")])
+def test_a_bad_until_is_refused(env, until):
+    env.hooks.states["automation.hallway_motion"] = "on"
+    env.refused(lambda: env.start("automation.hallway_motion", None, "on", until=until), "invalid")
+    assert env.hooks.calls == []
+
+
+def test_an_automation_only_pauses(env):
+    env.hooks.states["automation.hallway_motion"] = "off"
+    env.refused(lambda: env.start("automation.hallway_motion", 30, "off"), "invalid")
+    assert env.hooks.calls == []
+
+
+def test_an_automation_turned_back_on_by_hand_drops_its_pause(env):
+    env.hooks.states["automation.hallway_motion"] = "on"
+    env.start("automation.hallway_motion", 60, "on")
+    env.hooks.states["automation.hallway_motion"] = "on"
+    asyncio.run(env.timers.async_note_state("automation.hallway_motion", "on"))
+    assert env.timers.snapshot() == {}
+    assert env.hooks.events[-1]["reason"] == "already_there"
+
+
+def test_resume_now_turns_the_automation_back_on(env):
+    env.hooks.states["automation.hallway_motion"] = "on"
+    env.start("automation.hallway_motion", 60, "on")
+    assert env.change("automation.hallway_motion", end="now") is None
+    assert env.hooks.calls[-1] == ("automation.hallway_motion", "turn_on", "u1")

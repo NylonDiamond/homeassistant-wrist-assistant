@@ -28,6 +28,12 @@ seconds; ``started_at`` moves on a change, for the ring's length), and any
 change wakes every parked poll, so the tiles draw their ring from one end time
 and never poll for it.
 
+An automation can be paused the same way (the Activity tab, app repo
+``docs/activity_tab_plan_2026-12.md``): a timer on an automation always ends
+``on``, so the start turns it off now and Home Assistant turns it back on.
+Instead of ``minutes`` a start may give ``until``: ``"morning"`` (the next
+7:00 in Home Assistant's time zone) or an epoch time, at most 24 hours away.
+
 The logic takes its Home Assistant calls from a ``hooks`` object
 (:class:`HassHooks` in production), which keeps it testable without Home
 Assistant.
@@ -52,10 +58,15 @@ STORAGE_KEY = f"{DOMAIN}.timed_actions"
 STORAGE_VERSION = 1
 
 # The domains a timer may run on: things people turn on and off.
-TIMED_DOMAINS = frozenset({"light", "switch", "fan", "input_boolean"})
+TIMED_DOMAINS = frozenset({"light", "switch", "fan", "input_boolean", "automation"})
+# The domains a timer only pauses: off now, on at the end.
+PAUSE_DOMAINS = frozenset({"automation"})
 # The end actions, and the state each one leaves the entity in.
 END_ACTIONS = ("off", "on")
 MAX_MINUTES = 12 * 60
+# How far away an ``until`` may be, and the hour "morning" means.
+MAX_UNTIL_SECONDS = 24 * 3600
+MORNING_HOUR = 7
 # Fired when a timer ends, for automations. ``reason`` is one of the
 # REASON_* values.
 EVENT_TIMER_ENDED = f"{DOMAIN}_timed_action_ended"
@@ -83,6 +94,9 @@ class Hooks(Protocol):
     def now(self) -> float: ...
 
     def state_of(self, entity_id: str) -> str | None: ...
+
+    def next_morning(self) -> float:
+        """The next ``MORNING_HOUR``:00 in Home Assistant's time zone, epoch."""
 
     async def may_control(self, user_id: str | None, entity_id: str) -> bool: ...
 
@@ -129,7 +143,7 @@ def _valid_entity(entity_id: Any) -> str:
     if not isinstance(entity_id, str) or "." not in entity_id:
         raise TimedActionError("invalid", "entity_id is required")
     if entity_id.split(".", 1)[0] not in TIMED_DOMAINS:
-        raise TimedActionError("invalid", "a timer runs on a light, switch, fan or input_boolean")
+        raise TimedActionError("invalid", "a timer runs on a light, switch, fan, input_boolean or automation")
     return entity_id
 
 
@@ -212,12 +226,36 @@ class TimedActions:
 
     # ── the ops ───────────────────────────────────────────────────────
 
-    async def async_start(self, entity_id: Any, minutes: Any, end: Any, user_id: str | None) -> int:
-        """Start (or replace) a timer. Returns its end time, epoch seconds."""
+    def _until(self, until: Any) -> float:
+        """The end time an ``until`` names: ``"morning"`` or an epoch time,
+        more than a minute and at most ``MAX_UNTIL_SECONDS`` away."""
+        now = self._hooks.now()
+        if until == "morning":
+            when = float(self._hooks.next_morning())
+        elif isinstance(until, bool) or not isinstance(until, (int, float)) or not math.isfinite(until):
+            raise TimedActionError("invalid", "until must be morning or a time")
+        else:
+            when = float(until)
+        if not now + 60 <= when <= now + MAX_UNTIL_SECONDS:
+            raise TimedActionError("invalid", "until must be 1 minute to 24 hours away")
+        return float(round(when))
+
+    async def async_start(
+        self, entity_id: Any, minutes: Any, end: Any, user_id: str | None, *, until: Any = None
+    ) -> int:
+        """Start (or replace) a timer. Returns its end time, epoch seconds.
+        ``until`` (``"morning"`` or an epoch time) takes the place of
+        ``minutes``."""
         entity_id = _valid_entity(entity_id)
-        minutes = _valid_minutes(minutes)
+        if until is not None:
+            ends_at = self._until(until)
+        else:
+            minutes = _valid_minutes(minutes)
+            ends_at = None
         if end not in END_ACTIONS:
             raise TimedActionError("invalid", "end must be off or on")
+        if entity_id.split(".", 1)[0] in PAUSE_DOMAINS and end != "on":
+            raise TimedActionError("invalid", "an automation is paused: end must be on")
         state = self._hooks.state_of(entity_id)
         if state is None:
             raise TimedActionError("not_found", "no such entity")
@@ -239,7 +277,9 @@ class TimedActions:
                     self._schedule(entity_id)
                 raise
         now = self._hooks.now()
-        timer = Timer(entity_id, float(round(now + minutes * 60)), end, user_id, now)
+        if ends_at is None:
+            ends_at = float(round(now + minutes * 60))
+        timer = Timer(entity_id, ends_at, end, user_id, now)
         self._timers[entity_id] = timer
         self._schedule(entity_id)
         await self._changed()
@@ -383,6 +423,8 @@ class HassHooks:
 
     def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
+        # Set by setup: notes a context the timers' own calls run in.
+        self.note_context: Callable[[str], None] | None = None
 
     def now(self) -> float:
         import time
@@ -392,6 +434,17 @@ class HassHooks:
     def state_of(self, entity_id: str) -> str | None:
         state = self._hass.states.get(entity_id)
         return None if state is None else state.state
+
+    def next_morning(self) -> float:
+        from datetime import timedelta
+
+        from homeassistant.util import dt as dt_util
+
+        now = dt_util.now()
+        morning = now.replace(hour=MORNING_HOUR, minute=0, second=0, microsecond=0)
+        if morning <= now:
+            morning += timedelta(days=1)
+        return morning.timestamp()
 
     async def may_control(self, user_id: str | None, entity_id: str) -> bool:
         if user_id is None:
@@ -410,13 +463,17 @@ class HassHooks:
         from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
         domain = entity_id.split(".", 1)[0]
+        context = Context(user_id=user_id)
+        if self.note_context is not None:
+            # The Activity tab says "By Timer" for the change this makes.
+            self.note_context(context.id)
         try:
             await self._hass.services.async_call(
                 domain,
                 service,
                 {"entity_id": entity_id},
                 blocking=True,
-                context=Context(user_id=user_id),
+                context=context,
             )
         except Unauthorized as err:
             raise TimedActionError("not_permitted", "this user may not control that entity") from err
