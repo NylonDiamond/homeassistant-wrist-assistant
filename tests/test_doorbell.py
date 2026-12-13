@@ -1,0 +1,480 @@
+"""Unit tests for the doorbell (``doorbell.py``).
+
+In-process with stubbed Home Assistant modules, as ``test_tell_me_when.py``.
+The registries are not stubbed: ``find`` is replaced by a table, so these
+cover the rules around it. Covered: what counts as a ring entity and a ring,
+the porch light pick, quick replies, clip names, turning alerts on and off
+per person (the last device wins, the caps), the ring routed as Tell me when
+routes, the push keys, the gap between rings, a ring with no device, the
+tracker following the alerts, a forgotten device or user, permissions and the
+load from disk.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import sys
+import types
+from pathlib import Path
+from typing import Any
+
+import pytest
+from test_http_actions_store import FakeStore
+
+_PKG_DIR = Path(__file__).resolve().parents[1] / "custom_components" / "wrist_assistant"
+_PKG = "wa_doorbell_test_pkg"
+KEY = "wrist_assistant.doorbells"
+NOW = 1_800_000_000.0
+
+
+def _stub(name: str, **attrs: object) -> None:
+    module = sys.modules.get(name) or types.ModuleType(name)
+    for key, value in attrs.items():
+        setattr(module, key, value)
+    sys.modules[name] = module
+
+
+def _load_into_pkg(name: str):
+    spec = importlib.util.spec_from_file_location(f"{_PKG}.{name}", _PKG_DIR / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[f"{_PKG}.{name}"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def mod():
+    saved = dict(sys.modules)
+    FakeStore.files, FakeStore.writes, FakeStore.removed = {}, [], []
+    FakeStore.unreadable = set()
+    FakeStore.deferred, FakeStore.pending = False, {}
+    try:
+        _stub("homeassistant")
+        _stub("homeassistant.helpers")
+        _stub("homeassistant.helpers.storage", Store=FakeStore)
+        _stub("homeassistant.core", HomeAssistant=type("HomeAssistant", (), {}), callback=lambda f: f)
+        _stub("homeassistant.auth")
+        _stub("homeassistant.auth.permissions")
+        _stub("homeassistant.auth.permissions.const", POLICY_READ="read", POLICY_CONTROL="control")
+        pkg = types.ModuleType(_PKG)
+        pkg.__path__ = []
+        sys.modules[_PKG] = pkg
+        _load_into_pkg("const")
+        _load_into_pkg("device_platform")
+        _load_into_pkg("notifications")
+        _load_into_pkg("tell_me_choices")
+        _load_into_pkg("tell_me_when")
+        yield _load_into_pkg("doorbell")
+    finally:
+        for key in list(sys.modules):
+            if key not in saved:
+                del sys.modules[key]
+        sys.modules.update(saved)
+
+
+def _run(coro):
+    return asyncio.run(coro)
+
+
+def _state(state: str, **attributes: Any) -> Any:
+    return types.SimpleNamespace(state=state, attributes=attributes)
+
+
+def _phone(user_id: str | None = "u1") -> Any:
+    return types.SimpleNamespace(device_kind="iphone", user_id=user_id, owner_iphone_id=None, platform=None)
+
+
+def _watch(user_id: str | None = "u1", owner: str | None = None) -> Any:
+    return types.SimpleNamespace(device_kind="watch", user_id=user_id, owner_iphone_id=owner, platform=None)
+
+
+FOUND = {
+    "name": "Front Door",
+    "camera": "camera.front_fluent",
+    "cameras": ["camera.front_clear", "camera.front_fluent"],
+    "ring": "binary_sensor.front_visitor",
+    "talk": True,
+    "lock": "lock.front_door",
+    "light": "light.porch",
+    "replies": {"entity_id": "select.front_reply", "options": ["Be right there"]},
+    "buttons": ["lock.front_door", "light.porch"],
+}
+
+
+class FakeUser:
+    def __init__(self, refused: set[tuple[str, str]] | None = None, active: bool = True) -> None:
+        self.is_active = active
+        self.refused = refused or set()
+        self.permissions = self
+
+    def check_entity(self, entity_id: str, policy: str) -> bool:
+        return (entity_id, policy) not in self.refused
+
+
+class FakeHass:
+    def __init__(self) -> None:
+        self.states_map = {
+            "camera.front_fluent": _state("idle"),
+            "camera.front_clear": _state("idle"),
+            "binary_sensor.front_visitor": _state("off"),
+            "light.kitchen": _state("on"),
+        }
+        self.states = types.SimpleNamespace(get=self.states_map.get)
+        self.users: dict[str, FakeUser] = {"u1": FakeUser(), "u2": FakeUser()}
+        self.auth = types.SimpleNamespace(async_get_user=self._user)
+        self.tasks: list[Any] = []
+        self.data: dict[str, Any] = {}
+
+    async def _user(self, user_id: str) -> Any:
+        return self.users.get(user_id)
+
+    def async_create_task(self, coro, name=None):
+        self.tasks.append(coro)
+
+    def run_tasks(self) -> None:
+        tasks, self.tasks = self.tasks, []
+        for task in tasks:
+            _run(task)
+
+
+@pytest.fixture
+def env(mod):
+    hass = FakeHass()
+    pushes: list[dict[str, Any]] = []
+    secrets: dict[str, Any] = {"w1": _watch("u1", owner="p1"), "p1": _phone("u1"), "p2": _phone("u2")}
+    clock = {"t": NOW}
+
+    async def push(**kwargs: Any) -> bool:
+        pushes.append(kwargs)
+        return True
+
+    probes: dict[str, Any] = {"answer": True, "asked": []}
+
+    async def probe(camera: str) -> bool | None:
+        probes["asked"].append(camera)
+        return probes["answer"]
+
+    doorbells = mod.Doorbells(hass, push=push, secrets=lambda: secrets, now=lambda: clock["t"], probe=probe)
+    table = {key: dict(FOUND) for key in ("camera.front_fluent", "camera.front_clear", "binary_sensor.front_visitor")}
+    doorbells.find = lambda entity_id: dict(table[entity_id]) if entity_id in table else None
+    tracked: list[list[str]] = []
+
+    def retrack() -> None:
+        wanted = sorted({sub["ring"] for sub in doorbells._subs.values()})
+        if not tracked or tracked[-1] != wanted:
+            tracked.append(wanted)
+
+    doorbells._retrack = retrack
+    return types.SimpleNamespace(
+        mod=mod, hass=hass, doorbells=doorbells, pushes=pushes, secrets=secrets, clock=clock, tracked=tracked, probes=probes
+    )
+
+
+# ── The pure rules ──
+
+
+def test_ring_entities(mod) -> None:
+    assert mod.is_ring_entity("event.front_doorbell", None, "doorbell")
+    assert not mod.is_ring_entity("event.front_button", None, "button")
+    assert mod.is_ring_entity("binary_sensor.front_door_visitor", None, None)
+    assert mod.is_ring_entity("binary_sensor.cam_x", "visitor", None)
+    assert mod.is_ring_entity("binary_sensor.ring_front_ding", None, "occupancy")
+    assert not mod.is_ring_entity("binary_sensor.front_door_motion", "motion", "motion")
+    assert not mod.is_ring_entity("sensor.front_visitor", "visitor", None)
+
+
+def test_a_ring(mod) -> None:
+    sensor = "binary_sensor.front_visitor"
+    assert mod.ring_started(sensor, _state("off"), _state("on"))
+    assert not mod.ring_started(sensor, _state("on"), _state("on"))
+    assert not mod.ring_started(sensor, _state("unavailable"), _state("on"))
+    assert not mod.ring_started(sensor, None, _state("on"))
+    assert not mod.ring_started(sensor, _state("on"), _state("off"))
+    event = "event.front_doorbell"
+    fired = _state("2026-12-12T10:00:00+00:00", event_type="ring")
+    assert mod.ring_started(event, _state("2026-12-12T09:00:00+00:00", event_type="ring"), fired)
+    assert mod.ring_started(event, _state("unknown"), fired)
+    assert not mod.ring_started(event, _state("unavailable"), fired)
+    assert not mod.ring_started(event, fired, fired)
+    assert not mod.ring_started(event, _state("unknown"), _state("2026-12-12T10:00:00+00:00", event_type="long_press"))
+    assert not mod.ring_started(event, _state("x"), _state("unavailable"))
+    assert not mod.ring_started(event, _state("x"), None)
+
+
+def test_the_porch_light(mod) -> None:
+    assert mod.pick_light([("light.one", "Hall")]) == "light.one"
+    assert mod.pick_light([("light.a", "Hall"), ("light.b", "Porch light")]) == "light.b"
+    assert mod.pick_light([("light.a", "Front porch"), ("light.b", "Porch light")]) is None
+    assert mod.pick_light([("light.a", "Hall"), ("light.b", "Kitchen")]) is None
+    assert mod.pick_light([]) is None
+
+
+def test_with_no_room(mod) -> None:
+    locks = [("lock.living_room_front_door", "Front Door"), ("lock.car", "Car door locks")]
+    assert mod.pick_named(locks, "Front Door") == "lock.living_room_front_door"
+    assert mod.pick_named(locks, " front door ") == "lock.living_room_front_door"
+    assert mod.pick_named(locks + [("lock.b", "Front Door")], "Front Door") is None
+    assert mod.pick_named(locks, "") is None
+    assert mod.pick_porch([("light.a", "Porch"), ("light.b", "Front Yard Floodlight")]) == "light.a"
+    assert mod.pick_porch([("light.a", "Porch"), ("light.b", "Back porch")]) is None
+    assert mod.pick_porch([("light.b", "Outdoor dimmer")]) is None
+
+
+def test_quick_replies(mod) -> None:
+    assert mod.clean_replies(["off", "Be right there", " Leave it at the door ", "Be right there", 3, "x" * 81]) == [
+        "Be right there",
+        "Leave it at the door",
+    ]
+    assert mod.clean_replies(None) == []
+    assert len(mod.clean_replies([f"Reply {n}" for n in range(30)])) == mod.MAX_REPLIES
+
+
+def test_clip_names(mod) -> None:
+    assert mod.clip_ok("broadcast_abcdefghijklmnopqrstuvwx.m4a")
+    assert not mod.clip_ok("../secrets.yaml")
+    assert not mod.clip_ok("broadcast_abc/def.m4a")
+    assert not mod.clip_ok("broadcast_abcdefghijk.exe")
+    assert not mod.clip_ok(None)
+
+
+# ── On and off ──
+
+
+def test_on_and_off(env) -> None:
+    doorbells = env.doorbells
+    view = _run(doorbells.async_get("p1", "u1", "camera.front_clear"))
+    assert view["on"] is False
+    assert view["camera"] == "camera.front_clear"
+    assert view["talk"] is True
+    assert view["lock"] == "lock.front_door" and view["light"] == "light.porch"
+    assert view["replies"]["options"] == ["Be right there"]
+
+    view = _run(doorbells.async_set("p1", "u1", "camera.front_fluent", True))
+    assert view["on"] is True
+    assert env.tracked[-1] == ["binary_sensor.front_visitor"]
+    assert FakeStore.files[KEY]["subs"][0]["owner"] == "p1"
+
+    # Another device of the same person takes the ring, with no second alert.
+    view = _run(doorbells.async_set("w1", "u1", "camera.front_clear", True))
+    assert len(doorbells._subs) == 1
+    sub = next(iter(doorbells._subs.values()))
+    assert sub["owner"] == "w1" and sub["camera"] == "camera.front_clear"
+    assert _run(doorbells.async_get("p1", "u1", "camera.front_fluent"))["on"] is True
+
+    # Another person has their own.
+    assert _run(doorbells.async_get("p2", "u2", "camera.front_fluent"))["on"] is False
+    _run(doorbells.async_set("p2", "u2", "camera.front_fluent", True))
+    assert len(doorbells._subs) == 2
+
+    _run(doorbells.async_set("p1", "u1", "camera.front_fluent", False))
+    assert len(doorbells._subs) == 1
+    _run(doorbells.async_set("p2", "u2", "camera.front_fluent", False))
+    assert doorbells._subs == {}
+    assert env.tracked[-1] == []
+
+
+def test_refusals(env) -> None:
+    mod, doorbells = env.mod, env.doorbells
+    for entity_id, code in (
+        (None, "invalid"),
+        ("camera", "invalid"),
+        ("camera.gone", "not_found"),
+        ("light.kitchen", "not_a_doorbell"),
+    ):
+        with pytest.raises(mod.DoorbellError) as err:
+            _run(doorbells.async_get("p1", "u1", entity_id))
+        assert err.value.code == code
+    with pytest.raises(mod.DoorbellError) as err:
+        _run(doorbells.async_set("p1", "u1", "camera.front_fluent", "yes"))
+    assert err.value.code == "invalid"
+    env.hass.users["u1"] = FakeUser({("binary_sensor.front_visitor", "read")})
+    with pytest.raises(mod.DoorbellError) as err:
+        _run(doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    assert err.value.code == "not_permitted"
+    env.hass.users["u1"] = FakeUser(active=False)
+    with pytest.raises(mod.DoorbellError) as err:
+        _run(doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    assert err.value.code == "not_permitted"
+
+
+def test_what_a_user_may_not_use_is_left_out(env) -> None:
+    env.hass.users["u1"] = FakeUser({("lock.front_door", "read"), ("select.front_reply", "control")})
+    view = _run(env.doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    assert "lock" not in view and "replies" not in view
+    assert view["light"] == "light.porch"
+
+
+def test_the_cap(env) -> None:
+    mod, doorbells = env.mod, env.doorbells
+    for n in range(mod.PER_USER):
+        doorbells._subs[f"s{n}"] = {"id": f"s{n}", "ring": f"binary_sensor.r{n}", "camera": "camera.x", "owner": "p1", "user_id": "u1"}
+    with pytest.raises(mod.DoorbellError) as err:
+        _run(doorbells.async_set("p1", "u1", "camera.front_fluent", True))
+    assert err.value.code == "too_many"
+
+
+# ── The ring ──
+
+
+def test_a_ring_goes_to_the_person(env) -> None:
+    doorbells = env.doorbells
+    _run(doorbells.async_set("p1", "u1", "camera.front_fluent", True))
+    doorbells.on_state("binary_sensor.front_visitor", _state("off"), _state("on"))
+    env.hass.run_tasks()
+    assert len(env.pushes) == 1
+    push = env.pushes[0]
+    # An iPhone with a watch of its own: the watch, as the test push goes.
+    assert push["targets"] == ["w1"]
+    assert push["title"] == "Front Door"
+    assert push["message"] == env.mod.RING_BODY
+    assert push["camera"] == "camera.front_fluent"
+    assert push["actions"] == [{"entity_id": "lock.front_door"}, {"entity_id": "light.porch"}]
+    assert push["extra"] == {
+        "priority": "time-sensitive",
+        "tag": "doorbell_binary_sensor.front_visitor",
+        "group": "doorbell",
+        "wa_doorbell": "camera.front_fluent",
+        "wa_doorbell_talk": True,
+    }
+
+
+def test_one_ring_in_the_gap(env) -> None:
+    doorbells = env.doorbells
+    _run(doorbells.async_set("p1", "u1", "camera.front_fluent", True))
+    ring = ("binary_sensor.front_visitor", _state("off"), _state("on"))
+    doorbells.on_state(*ring)
+    env.clock["t"] += env.mod.RING_GAP_S - 1
+    doorbells.on_state(*ring)
+    env.hass.run_tasks()
+    assert len(env.pushes) == 1
+    env.clock["t"] += 2
+    doorbells.on_state(*ring)
+    env.hass.run_tasks()
+    assert len(env.pushes) == 2
+
+
+def test_not_a_ring_sends_nothing(env) -> None:
+    _run(env.doorbells.async_set("p1", "u1", "camera.front_fluent", True))
+    env.doorbells.on_state("binary_sensor.front_visitor", _state("on"), _state("off"))
+    env.doorbells.on_state("binary_sensor.other_visitor", _state("off"), _state("on"))
+    env.hass.run_tasks()
+    assert env.pushes == []
+
+
+def test_no_device_to_send_to(env) -> None:
+    _run(env.doorbells.async_set("p9", None, "camera.front_fluent", True))
+    env.secrets.pop("p9", None)
+    env.doorbells.on_state("binary_sensor.front_visitor", _state("off"), _state("on"))
+    env.hass.run_tasks()
+    assert env.pushes == []
+
+
+def test_a_test_ring(env) -> None:
+    assert _run(env.doorbells.async_test("p2", "u2", "camera.front_clear")) is True
+    push = env.pushes[0]
+    assert push["targets"] == ["p2"]
+    assert push["message"] == env.mod.TEST_BODY
+    assert push["camera"] == "camera.front_clear"
+    assert env.doorbells._subs == {}
+
+
+def test_forgetting(env) -> None:
+    doorbells = env.doorbells
+    _run(doorbells.async_set("p9", None, "camera.front_fluent", True))
+    _run(doorbells.async_set("p2", "u2", "camera.front_fluent", True))
+    assert doorbells.drop_owner("p2") == 0
+    assert doorbells.drop_owner("p9") == 1
+    assert doorbells.drop_user("u2") == 1
+    assert doorbells._subs == {}
+
+
+def test_load_keeps_only_good_alerts(env, mod) -> None:
+    FakeStore.files[KEY] = {
+        "subs": [
+            {"id": "a", "ring": "binary_sensor.front_visitor", "camera": "camera.front_fluent", "owner": "p1", "user_id": "u1"},
+            {"id": "b", "ring": "binary_sensor.x", "camera": "light.not_a_camera", "owner": "p1"},
+            {"id": "c", "ring": "", "camera": "camera.x", "owner": "p1"},
+            "junk",
+        ]
+    }
+    doorbells = mod.Doorbells(env.hass)
+    _run(doorbells.async_load())
+    assert list(doorbells._subs) == ["a"]
+
+
+def test_say_refuses_a_bad_clip(env) -> None:
+    mod = env.mod
+    with pytest.raises(mod.DoorbellError) as err:
+        _run(env.doorbells.async_say("u1", "camera.front_fluent", "../../secrets.yaml"))
+    assert err.value.code == "invalid"
+    env.doorbells.find = lambda entity_id: {**FOUND, "talk": False}
+    with pytest.raises(mod.DoorbellError) as err:
+        _run(env.doorbells.async_say("u1", "camera.front_fluent", "broadcast_abcdefghijklmnopqrstuvwx.m4a"))
+    assert err.value.code == "no_talk"
+
+
+# ── Talk only with a real talk-back line ──
+
+
+def test_a_probe_shows_a_talk_back_line(mod) -> None:
+    nvr = {
+        "producers": [
+            {"medias": ["video, recvonly, H264", "audio, recvonly, MPEG4-GENERIC/16000"]},
+            {"medias": ["audio, recvonly, OPUS/48000/2"]},
+        ],
+        "consumers": [{"medias": ["audio, sendonly, ANY"]}],
+    }
+    assert not mod.has_backchannel(nvr)
+    doorbell = {"producers": [{"medias": ["video, recvonly, H264", "audio, sendonly, PCMA/8000, PCMU/8000"]}]}
+    assert mod.has_backchannel(doorbell)
+    assert not mod.has_backchannel(None)
+    assert not mod.has_backchannel({"producers": "junk"})
+
+
+def test_no_talk_back_line_hides_talk(env) -> None:
+    env.probes["answer"] = False
+    view = _run(env.doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    assert view["talk"] is False
+    with pytest.raises(env.mod.DoorbellError) as err:
+        _run(env.doorbells.async_say("u1", "camera.front_fluent", "broadcast_abcdefghijklmnopqrstuvwx.m4a"))
+    assert err.value.code == "no_talk"
+
+
+def test_a_probe_that_cannot_tell_is_a_no(env) -> None:
+    env.probes["answer"] = None
+    assert _run(env.doorbells.async_get("p1", "u1", "camera.front_fluent"))["talk"] is False
+
+
+def test_the_probe_is_held(env) -> None:
+    doorbells, probes, mod = env.doorbells, env.probes, env.mod
+    _run(doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    _run(doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    assert probes["asked"] == ["camera.front_fluent"]
+    # Each camera of the device is its own stream.
+    _run(doorbells.async_get("p1", "u1", "camera.front_clear"))
+    assert probes["asked"] == ["camera.front_fluent", "camera.front_clear"]
+    # A no is asked again sooner than a yes.
+    probes["answer"] = False
+    env.clock["t"] += mod.TALK_CHECK_S + 1
+    _run(doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    env.clock["t"] += mod.TALK_RETRY_S - 1
+    _run(doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    assert probes["asked"].count("camera.front_fluent") == 2
+    env.clock["t"] += 2
+    probes["answer"] = True
+    assert _run(doorbells.async_get("p1", "u1", "camera.front_fluent"))["talk"] is True
+
+
+def test_home_assistant_saying_no_is_never_probed(env) -> None:
+    env.doorbells.find = lambda entity_id: {**FOUND, "talk": False}
+    assert _run(env.doorbells.async_get("p1", "u1", "camera.front_fluent"))["talk"] is False
+    assert env.probes["asked"] == []
+
+
+def test_a_ring_without_a_talk_back_line_says_so(env) -> None:
+    env.probes["answer"] = False
+    _run(env.doorbells.async_set("p1", "u1", "camera.front_fluent", True))
+    env.doorbells.on_state("binary_sensor.front_visitor", _state("off"), _state("on"))
+    env.hass.run_tasks()
+    assert "wa_doorbell_talk" not in env.pushes[0]["extra"]

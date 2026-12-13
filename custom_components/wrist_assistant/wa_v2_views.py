@@ -1753,6 +1753,96 @@ async def _op_device_get(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **reply})
 
 
+_DOORBELL_STATUS = {
+    "invalid": 400,
+    "not_found": 404,
+    "not_permitted": NOT_PERMITTED_STATUS,
+    "not_a_doorbell": 404,
+    "too_many": 409,
+    "no_talk": 409,
+    "failed": 502,
+    "unavailable": 503,
+}
+
+
+async def _doorbell_op(ctx: _OpContext, run: Any) -> Response:
+    """Run a doorbell op: a refusal is a signed ``{"ok": false, "error",
+    "message"}`` whose code the app reads."""
+    from .doorbell import DoorbellError
+
+    doorbells = getattr(ctx.domain_data, "doorbells", None)
+    if doorbells is None:
+        return ctx.signed_json(
+            {"ok": False, "error": "unavailable", "message": "Doorbells are not ready"}, status=503
+        )
+    try:
+        reply = await run(doorbells)
+    except DoorbellError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message},
+            status=_DOORBELL_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_doorbell_list(ctx: _OpContext) -> Response:
+    """Every doorbell this person may see: ``{}``. Reply ``{"ok": true,
+    "doorbells": [view]}``, a view being ``{name, camera, cameras, ring,
+    talk, on, lock?, light?, replies?: {entity_id, options}}``."""
+
+    async def run(doorbells: Any) -> dict[str, Any]:
+        return {"doorbells": await doorbells.async_list(ctx.watch_id, ctx.user_id)}
+
+    return await _doorbell_op(ctx, run)
+
+
+async def _op_doorbell_get(ctx: _OpContext) -> Response:
+    """One doorbell from any of its entities: ``{entity_id}``. Reply ``{"ok":
+    true, "doorbell": view}``; ``not_a_doorbell`` when its device has no
+    camera and ring."""
+
+    async def run(doorbells: Any) -> dict[str, Any]:
+        return {"doorbell": await doorbells.async_get(ctx.watch_id, ctx.user_id, ctx.payload.get("entity_id"))}
+
+    return await _doorbell_op(ctx, run)
+
+
+async def _op_doorbell_set(ctx: _OpContext) -> Response:
+    """Turn this person's ring alerts on or off: ``{entity_id, on}``. On sends
+    the ring to this device from now on. Reply ``{"ok": true, "doorbell":
+    view}``."""
+
+    async def run(doorbells: Any) -> dict[str, Any]:
+        view = await doorbells.async_set(
+            ctx.watch_id, ctx.user_id, ctx.payload.get("entity_id"), ctx.payload.get("on")
+        )
+        return {"doorbell": view}
+
+    return await _doorbell_op(ctx, run)
+
+
+async def _op_doorbell_test(ctx: _OpContext) -> Response:
+    """Send this device a test ring: ``{entity_id}``. Reply ``{"ok": true,
+    "sent": bool}``."""
+
+    async def run(doorbells: Any) -> dict[str, Any]:
+        return {"sent": await doorbells.async_test(ctx.watch_id, ctx.user_id, ctx.payload.get("entity_id"))}
+
+    return await _doorbell_op(ctx, run)
+
+
+async def _op_doorbell_say(ctx: _OpContext) -> Response:
+    """Play a clip on the doorbell's speaker: ``{entity_id, filename}``, the
+    file name ``audio_upload`` answered. Reply ``{"ok": true}``, or
+    ``no_talk`` when the doorbell cannot talk in Home Assistant."""
+
+    async def run(doorbells: Any) -> dict[str, Any]:
+        await doorbells.async_say(ctx.user_id, ctx.payload.get("entity_id"), ctx.payload.get("filename"))
+        return {}
+
+    return await _doorbell_op(ctx, run)
+
+
 def _op_failed(ctx: _OpContext, err: OpError) -> Response:
     """Answer a core reader's failure the way the single op always has.
 
@@ -7576,6 +7666,11 @@ _OP_HANDLERS: dict[str, Any] = {
     "activity_get": _op_activity_get,
     # Device (device_parts.py).
     "device_get": _op_device_get,
+    "doorbell_list": _op_doorbell_list,
+    "doorbell_get": _op_doorbell_get,
+    "doorbell_set": _op_doorbell_set,
+    "doorbell_test": _op_doorbell_test,
+    "doorbell_say": _op_doorbell_say,
     "alert_cancel": _op_alert_cancel,
     # Favorites (light_favorites.py).
     "light_favorite_save": _op_light_favorite_save,

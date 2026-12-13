@@ -122,6 +122,9 @@ class WristAssistantData:
     # Activity (activity.py): which HouseLit device each recent context came
     # from, for the Activity tab's "on iPhone". Memory only.
     activity_contexts: Any = field(default=None)
+    # Doorbell (doorbell.py): who gets each doorbell's ring. None until setup
+    # loads it.
+    doorbells: Any = field(default=None)
 
 
 type WristAssistantConfigEntry = ConfigEntry[WristAssistantData]
@@ -707,6 +710,8 @@ ACTIVITY_CAPABILITY = "activity"
 # maker, model, firmware and automations. The apps show the Device tab only
 # when they see this.
 DEVICE_TAB_CAPABILITY = "device_tab"
+# A ring sends the live door camera, with Unlock, Light and Talk (doorbell.py).
+DOORBELL_CAPABILITY = "doorbell"
 # The longest Show tile template a device sends in a delta poll, in code
 # points (Python `len`): `DELTA_MAX_TEMPLATE_CHARS` in wa_v2_views.py, and the
 # app's `TemplateCondition.subscribable`. A longer one is never sent, so the

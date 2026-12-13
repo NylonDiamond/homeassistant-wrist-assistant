@@ -368,3 +368,15 @@ def test_device_tab_is_wired() -> None:
     setup = _function_source("__init__.py", "async_setup_entry")
     assert "register_capability(DEVICE_TAB_CAPABILITY)" in setup
     assert '"device_get": _op_device_get,' in (_PKG / "wa_v2_views.py").read_text()
+
+
+def test_doorbell_is_wired() -> None:
+    """Doorbell (doorbell.py): the capability is advertised, the listener
+    starts once Home Assistant has started, and the ops are routed."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(DOORBELL_CAPABILITY)" in setup
+    assert "doorbells.async_start()" in setup
+    assert "runtime_data.doorbells = doorbells" in setup
+    views = (_PKG / "wa_v2_views.py").read_text()
+    for op in ("list", "get", "set", "test", "say"):
+        assert f'"doorbell_{op}": _op_doorbell_{op},' in views
