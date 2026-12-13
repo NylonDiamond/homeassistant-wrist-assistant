@@ -18,7 +18,9 @@ shows, and after every change.
   ``rule`` ``off`` (Leaving turns it off), ``keep`` (kept on) or ``skip``
   (a switch or plug Leaving leaves alone), for the keep editor.
 
-Rows are ``entity_id``, ``name``, ``domain``, ``state`` and ``on``.
+Rows are ``entity_id``, ``name``, ``domain``, ``state`` and ``on``, and a
+media player's ``kind`` (``tv`` or ``speaker``, ``player_kind``) for the
+Leaving list's switches.
 
 Leaving takes lights, fans and media players. Switches and input booleans
 are skipped unless the user added them, since a plug may run a fridge. A
@@ -47,6 +49,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
@@ -124,15 +127,35 @@ def still_quiet(how: str, state: str, attributes: Mapping[str, Any]) -> bool:
     return False
 
 
+_TV_WORD = re.compile(r"(?<![a-z])tv(?![a-z])", re.IGNORECASE)
+
+
+def player_kind(attributes: Mapping[str, Any], name: str) -> str:
+    """A media player's kind for the Leaving list's switches: ``tv`` or ``speaker``.
+
+    Its ``device_class`` decides; with none, a name with the word TV is a TV.
+    """
+    device_class = attributes.get("device_class")
+    if device_class == "tv":
+        return "tv"
+    if device_class in ("speaker", "receiver"):
+        return "speaker"
+    return "tv" if _TV_WORD.search(name) else "speaker"
+
+
 def _row(entity_id: str, state: str, attributes: Mapping[str, Any]) -> dict[str, Any]:
     domain = domain_of(entity_id)
-    return {
+    name = _text(attributes.get("friendly_name")) or entity_id
+    row = {
         "entity_id": entity_id,
-        "name": _text(attributes.get("friendly_name")) or entity_id,
+        "name": name,
         "domain": domain,
         "state": state,
         "on": is_on(domain, state),
     }
+    if domain == "media_player":
+        row["kind"] = player_kind(attributes, name)
+    return row
 
 
 def _order(row: Mapping[str, Any]) -> tuple[Any, ...]:
@@ -189,7 +212,7 @@ def plan_house(
 
 
 def _plain(row: Mapping[str, Any], *keys: str) -> dict[str, Any]:
-    out = {key: row[key] for key in ("entity_id", "name", "domain", "state", "on") if key in row}
+    out = {key: row[key] for key in ("entity_id", "name", "domain", "state", "on", "kind") if key in row}
     for key in keys:
         if key in row:
             out[key] = row[key]

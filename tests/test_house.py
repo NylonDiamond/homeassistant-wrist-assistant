@@ -127,3 +127,12 @@ def test_still_quiet(house) -> None:
     assert not house.still_quiet("mute", "off", {"is_volume_muted": True})
     assert house.still_quiet("volume", "playing", {"volume_level": 0})
     assert not house.still_quiet("volume", "playing", {"volume_level": 0.4})
+
+
+def test_player_kind(house) -> None:
+    assert house.player_kind({"device_class": "tv"}, "Den") == "tv"
+    assert house.player_kind({"device_class": "speaker"}, "Den TV") == "speaker"
+    assert house.player_kind({"device_class": "receiver"}, "Amp") == "speaker"
+    assert house.player_kind({}, "[LG] webOS TV OLED48C2PUA") == "tv"
+    assert house.player_kind({}, "Bedroom Nest") == "speaker"
+    assert house.player_kind({}, "Tvorak speaker") == "speaker"
