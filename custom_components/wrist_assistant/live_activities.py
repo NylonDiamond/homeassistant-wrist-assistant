@@ -37,6 +37,21 @@ sensors of their device a washer, vacuum, car or printer reads). A reading
 thing, its state kind waits: one activity per thing, since the app's tokens
 and buttons go by entity id.
 
+Android phones. An Android phone (paired as the iPhone kind with platform
+``android``, ``device_platform.py``) has no ActivityKit: its card is an
+ongoing notification (a Live Update on Android 16) that the app draws from
+the same facts. It opts in per home with ``live_token_put`` ``{"kind":
+"start", "transport": "fcm", "enabled": true, "home": "<label>"}`` (``false``
+takes it back), and the pushes go to its own ``android`` notification token
+as FCM data messages through the relay (``wa_live``, :func:`fcm_data`): the
+same events, facts and rate limits as the iPhone's, with the attributes and
+the run's id (``activity_id``) in every one, since the app keeps no
+activity. A priority 10 push is an ``alert`` push (FCM high priority) and a
+priority 5 one a ``background`` push (normal priority). A card the person
+swipes away is ``live_token_put`` ``{"kind": "update", "entity_id",
+"token": null}``, as an iPhone's ended activity is. Capability
+``live_activities_fcm``.
+
 The logic takes its Home Assistant calls from a ``hooks`` object
 (:class:`HassHooks` in production), which keeps it testable without Home
 Assistant.
@@ -57,6 +72,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
+from .device_platform import PLATFORM_ANDROID, resolve_platform
 from .notifications import is_iphone_entry
 from .timed_actions import (
     BOOST_MAX_MINUTES,
@@ -203,6 +219,15 @@ MAX_LIST_IDS = 200
 MAX_SWITCHES_PER_PERSON = 64
 
 ENVIRONMENTS = frozenset({"development", "production"})
+# An Android phone's cards go through FCM: the start entry it puts says so.
+TRANSPORT_FCM = "fcm"
+# The FCM data key of a card's push, its category and its tag (the relay's
+# collapse key, so an offline phone gets only the newest push of a thing).
+FCM_LIVE_KEY = "wa_live"
+FCM_CATEGORY = "WA_LIVE"
+FCM_TAG_PREFIX = "wa_live."
+# The level the relay is told; the app draws the card on its own channel.
+FCM_LEVEL = "passive"
 NO_READING = frozenset({"unknown", "unavailable", "", "none"})
 _HEX = re.compile(r"^[0-9a-fA-F]+$")
 
@@ -468,6 +493,11 @@ class Hooks(Protocol):
         live: dict[str, Any],
     ) -> SendResult:
         """Hand one push to the relay. Never raises for a relay failure."""
+
+    async def send_fcm(self, device_id: str, entity_id: str, priority: int, live: dict[str, Any]) -> SendResult:
+        """Hand one card's push to the relay for an Android phone's own
+        ``android`` token, as an FCM data message (:func:`fcm_data`). Never
+        raises for a relay failure; ``dead`` when the token is gone."""
 
     async def call(self, domain: str, service: str, data: dict[str, Any], context: Any) -> None:
         """Call a service. Raises :class:`LiveError` (``not_permitted``,
@@ -816,6 +846,22 @@ def _valid_label(value: Any) -> str | None:
     return None
 
 
+def fcm_data(entity_id: str, live: Mapping[str, Any], instance_id: str | None = None) -> dict[str, Any]:
+    """The ``data`` of an Android phone's card push: the ``live_activity``
+    body under ``wa_live`` (without its alert, which rides as the push's
+    title and body), the thing's tag and the Home Assistant it came from.
+    The relay sends every key of it inside FCM's ``data`` text."""
+    body = {key: value for key, value in live.items() if key != "alert" and value is not None}
+    data: dict[str, Any] = {
+        FCM_LIVE_KEY: body,
+        "tag": f"{FCM_TAG_PREFIX}{entity_id}",
+        "priority": FCM_LEVEL,
+    }
+    if instance_id:
+        data["instanceId"] = instance_id
+    return data
+
+
 # ── the activities ────────────────────────────────────────────────────
 
 
@@ -894,6 +940,11 @@ class LiveActivities:
     @staticmethod
     def _load_device(raw: dict[str, Any]) -> dict[str, Any]:
         start = raw.get("start")
+        if isinstance(start, dict) and start.get("transport") == TRANSPORT_FCM:
+            # An Android phone's: no token of its own.
+            home = start.get("home")
+            fcm = {"transport": TRANSPORT_FCM, "home": home} if isinstance(home, str) else None
+            return {"start": fcm, "updates": {}}
         if not (isinstance(start, dict) and _valid_token(start.get("token")) and isinstance(start.get("home"), str)):
             start = None
         updates: dict[str, dict[str, Any]] = {}
@@ -997,6 +1048,9 @@ class LiveActivities:
         if not isinstance(payload, dict):
             raise LiveError("invalid", "a body is required")
         kind = payload.get("kind")
+        if kind == "start" and payload.get("transport") == TRANSPORT_FCM:
+            await self._fcm_start_put(device_id, payload)
+            return
         raw_token = payload.get("token")
         token = _valid_token(raw_token)
         if raw_token is not None and token is None:
@@ -1068,6 +1122,34 @@ class LiveActivities:
                 rec["closed"] = False
         await self._commit()
         self._push(entity_id)
+
+    async def _fcm_start_put(self, device_id: str, payload: dict[str, Any]) -> None:
+        """An Android phone's cards for this home on (``enabled``, with the
+        home's label) or off. Off forgets what it was sent, so a thing still
+        running when they come back on starts there again."""
+        if not self._is_android(device_id):
+            raise LiveError("invalid", "transport fcm is for an Android phone")
+        enabled = payload.get("enabled")
+        if not isinstance(enabled, bool):
+            raise LiveError("invalid", "enabled must be true or false")
+        if not enabled:
+            device = self._devices.get(device_id)
+            if device is not None:
+                device["start"] = None
+                self._tidy_device(device_id)
+            self._sent.pop(device_id, None)
+            await self._commit()
+            return
+        home = _valid_label(payload.get("home"))
+        if home is None:
+            raise LiveError("invalid", "home is required")
+        device = self._devices.setdefault(device_id, {"start": None, "updates": {}})
+        device["start"] = {"transport": TRANSPORT_FCM, "home": home}
+        device["updates"] = {}
+        await self._commit()
+        # Things running now may start here.
+        for entity_id in sorted(self._runs):
+            self._push(entity_id)
 
     async def async_set(self, owner: str, user_id: str | None, entity_id: Any, on: Any) -> list[str]:
         """``live_set``: the Lock Screen switch of one thing for this person.
@@ -1868,6 +1950,13 @@ class LiveActivities:
         for device_id, device in sorted(self._devices.items()):
             if wanted is not None and device_id not in wanted:
                 continue
+            if self._is_fcm(device):
+                rec = self._rec(device_id, entity_id, run)
+                if rec is None or rec.get("gone") or not self._is_iphone(device_id):
+                    continue
+                self._dispatch_fcm(device_id, entity_id, PRIORITY_HIGH, self._live_fcm("end", run, device_id, now, dismissal=now))
+                rec.update({"content": dict(run["content"]), "sent_at": now, "ended": True, "gone": True})
+                continue
             token = device["updates"].get(entity_id)
             if token is None or not self._is_iphone(device_id):
                 continue
@@ -1906,6 +1995,19 @@ class LiveActivities:
     def _is_iphone(self, device_id: str) -> bool:
         secrets = self._hooks.secrets()
         return secrets is not None and is_iphone_entry(secrets.get(device_id))
+
+    def _is_android(self, device_id: str) -> bool:
+        """Whether the device is an Android phone (``device_platform.py``)."""
+        secrets = self._hooks.secrets()
+        entry = secrets.get(device_id) if secrets is not None else None
+        if not is_iphone_entry(entry):
+            return False
+        return resolve_platform(getattr(entry, "device_kind", None), getattr(entry, "platform", None)) == PLATFORM_ANDROID
+
+    @staticmethod
+    def _is_fcm(device: Mapping[str, Any]) -> bool:
+        """Whether the device's cards go through FCM: an Android phone's."""
+        return (device.get("start") or {}).get("transport") == TRANSPORT_FCM
 
     def _devices_of(self, key: str) -> set[str]:
         """The iPhones of a person key."""
@@ -1960,6 +2062,9 @@ class LiveActivities:
             rec = self._rec(device_id, entity_id, run)
             if rec is not None and rec.get("closed"):
                 continue
+            if self._is_fcm(device):
+                self._push_fcm(device_id, entity_id, run, rec, audience, now)
+                continue
             token = device["updates"].get(entity_id)
             if token is not None and token.get("ended"):
                 token = None
@@ -1999,6 +2104,85 @@ class LiveActivities:
             rec = self._new_rec(device_id, entity_id, run)
             rec.update({"content": dict(content), "sent_at": now, "started": True})
         self._save_later()
+
+    def _push_fcm(
+        self,
+        device_id: str,
+        entity_id: str,
+        run: dict[str, Any],
+        rec: dict[str, Any] | None,
+        audience: set[str],
+        now: float,
+    ) -> None:
+        """What an Android phone misses of a run, as for an iPhone: a start
+        while it has none, then updates, then one end. Its own start goes at
+        once: no phone of it asks for its own card first."""
+        if rec is not None and rec.get("ended"):
+            return
+        content = run["content"]
+        if content.get("state") == STATE_DONE:
+            if rec is None:
+                return
+            self._dispatch_fcm(device_id, entity_id, PRIORITY_HIGH, self._live_fcm("end", run, device_id, now))
+            rec.update({"content": dict(content), "sent_at": now, "ended": True})
+            return
+        if rec is None:
+            if device_id not in audience:
+                return
+            self._dispatch_fcm(device_id, entity_id, PRIORITY_HIGH, self._live_fcm("start", run, device_id, now))
+            rec = self._new_rec(device_id, entity_id, run)
+            rec.update({"content": dict(content), "sent_at": now, "started": True})
+            return
+        old = rec.get("content")
+        if old is not None and same_facts(run["kind"], old, content):
+            return
+        if (
+            old is not None
+            and run["kind"] not in UNTHROTTLED_KINDS
+            and only_readings(old, content, run["kind"])
+            and now - rec["sent_at"] < READING_GAP_S
+        ):
+            self._at(("flush", entity_id), rec["sent_at"] + READING_GAP_S, lambda: self._push(entity_id))
+            return
+        priority = push_priority("update", old, content, run["kind"])
+        self._dispatch_fcm(device_id, entity_id, priority, self._live_fcm("update", run, device_id, now))
+        rec.update({"content": dict(content), "sent_at": now})
+
+    def _live_fcm(
+        self, event: str, run: dict[str, Any], device_id: str, now: float, *, dismissal: float | None = None
+    ) -> dict[str, Any]:
+        """An Android phone's push body: the iPhone's, with the attributes
+        and the run's id in every event, since the app keeps no activity."""
+        live = self._live(event, run, device_id, now, dismissal=dismissal)
+        live.pop("attributes_type", None)
+        start = self._devices.get(device_id, {}).get("start") or {}
+        live["attributes"] = {"home": start.get("home", ""), **run["attributes"]}
+        live["activity_id"] = run["id"]
+        return live
+
+    def _dispatch_fcm(self, device_id: str, entity_id: str, priority: int, live: dict[str, Any]) -> None:
+        """Hand one Android push to a task. A dead token takes the phone's
+        cards off: it registers again with a new one."""
+        hooks = self._hooks
+
+        async def go() -> None:
+            try:
+                result = await hooks.send_fcm(device_id, entity_id, priority, dict(live))
+            except Exception:  # a push never fails Home Assistant
+                _LOGGER.warning("A Live Update push for %s could not be sent", entity_id, exc_info=True)
+                return
+            if result.dead:
+                device = self._devices.get(device_id)
+                if device is not None and self._is_fcm(device):
+                    _LOGGER.debug("Dropped the Live Updates of %s: its token is gone (%s)", device_id, result.reason)
+                    device["start"] = None
+                    self._tidy_device(device_id)
+                    self._sent.pop(device_id, None)
+                    self._save_later()
+            elif not result.ok:
+                _LOGGER.debug("A Live Update push for %s was refused: %s", entity_id, result.reason)
+
+        hooks.run(go())
 
     def _live(
         self, event: str, run: dict[str, Any], device_id: str, now: float, *, dismissal: float | None = None
@@ -2296,6 +2480,43 @@ class HassHooks:
             _LOGGER.warning("A Live Activity push could not reach the relay", exc_info=True)
             return SendResult(False, "connection_error", relay_token)
         return SendResult(result.ok, result.reason, result.relay_token, result.dead)
+
+    async def send_fcm(self, device_id: str, entity_id: str, priority: int, live: dict[str, Any]) -> SendResult:
+        from .notifications import is_dead_token_reason, purge_dead_token
+
+        data = self._hass.data.get(DOMAIN)
+        client = getattr(data, "apns_client", None)
+        store = getattr(data, "notification_store", None)
+        if client is None or store is None:
+            return SendResult(False, "no_relay_client")
+        entry = store.get_entry(device_id, PLATFORM_ANDROID)
+        if entry is None:
+            return SendResult(False, "missing_token_registration")
+        try:
+            from homeassistant.helpers import instance_id
+
+            uuid = await instance_id.async_get(self._hass)
+        except Exception:  # noqa: BLE001 (the home's label still names it)
+            uuid = None
+        alert = live.get("alert") if isinstance(live.get("alert"), dict) else {}
+        try:
+            ok, reason, _env = await client.send_push(
+                watch_id=device_id,
+                device_token=entry.device_token,
+                title=alert.get("title"),
+                body=alert.get("body"),
+                category=FCM_CATEGORY,
+                data=fcm_data(entity_id, live, uuid),
+                push_type="alert" if priority >= PRIORITY_HIGH else "background",
+                environment=entry.environment,
+                platform=entry.platform,
+            )
+        except Exception:  # a push never fails Home Assistant
+            _LOGGER.warning("A Live Update push could not reach the relay", exc_info=True)
+            return SendResult(False, "connection_error")
+        if not ok:
+            purge_dead_token(store, device_id, entry, reason)
+        return SendResult(ok, reason, None, is_dead_token_reason(reason))
 
     async def call(self, domain: str, service: str, data: dict[str, Any], context: Any) -> None:
         from homeassistant.exceptions import HomeAssistantError, Unauthorized

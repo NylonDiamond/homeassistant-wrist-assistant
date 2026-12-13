@@ -58,6 +58,7 @@ from .const import (
     DOORBELL_CAPABILITY,
     CAMERA_TALK_CAPABILITY,
     LIVE_ACTIVITIES_CAPABILITY,
+    LIVE_ACTIVITIES_FCM_CAPABILITY,
     CLIENT_CERTIFICATE_CAPABILITY,
     DEVICE_PLATFORMS_CAPABILITY,
     DOMAIN,
@@ -1435,6 +1436,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
 
     entry.async_on_unload(hass.bus.async_listen("user_removed", _live_user_removed))
     coordinator.register_capability(LIVE_ACTIVITIES_CAPABILITY)
+    # An Android phone's cards go as FCM data pushes (live_activities.py).
+    coordinator.register_capability(LIVE_ACTIVITIES_FCM_CAPABILITY)
     # Favorites (light_favorites.py): each light's saved looks, made and
     # brought back with the signed light_favorite_* ops, ride every delta
     # reply with a body as `light_favorites`. The apps show the Favorites tab

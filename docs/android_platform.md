@@ -96,6 +96,39 @@ all four models.
 - `ComplicationPhonePush` sends an Android phone's background push to its own
   `android` token.
 
+## Live Updates (Live Activities on Android)
+
+An Android phone has no ActivityKit, so it shows a running thing (a timer, a
+boost, a paused automation, a garage door left open, a vacuum, heating, a
+washer, a timer helper, an alarm's delays, a car charging, a 3D printer) as
+an ongoing notification, a promoted Live Update on Android 16. The rules of
+when a card starts, changes and ends are the iPhone's (`live_activities.py`);
+only the transport differs. Capability `live_activities_fcm`.
+
+- The phone opts in per home with the signed `live_token_put` `{"kind":
+  "start", "transport": "fcm", "enabled": true, "home": "<label>"}`;
+  `"enabled": false` takes it back and forgets what was sent, so a thing still
+  running starts again when it comes back on. Only an Android phone may put
+  `transport: "fcm"` (400 `invalid` from an iPhone or a watch).
+- A card swiped away is `live_token_put` `{"kind": "update", "entity_id",
+  "token": null}`, as an iPhone reports an ended activity: that run never
+  starts on the phone again.
+- Each push goes to the phone's own `android` token through
+  `/v1/push/send`, category `WA_LIVE`, with `data`: `wa_live` (the
+  `live_activity` body: `event`, `timestamp`, `content_state`, `attributes`
+  with `home`, `activity_id` (the run's id), and `stale_date` and
+  `dismissal_date` when set), `tag` `wa_live.<entity_id>` (FCM's collapse
+  key, so an offline phone gets the newest push of a thing), `priority`
+  `passive` and `instanceId`. A start carries the alert's words as the push's
+  title and body. A priority 10 push (a start, an end, a change of state) is
+  an `alert` push, FCM high priority; a priority 5 update (a reading) is a
+  `background` push, normal priority. A reading goes at most once a minute.
+- A phone's start is never held for `START_GRACE_S`: no Android phone asks for
+  its own card first. A dead token takes the phone's cards off until it opts
+  in again.
+- The card's button is `live_action`, as on the iPhone; `live_list` and
+  `live_set` are the same ops.
+
 ## Home map and photo icons
 
 Every op reads the signer's kind and user, never its platform, so the

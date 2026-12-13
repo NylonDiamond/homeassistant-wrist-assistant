@@ -735,6 +735,11 @@ CAMERA_TALK_CAPABILITY = "camera_talk"
 # timers, boosts and the things a person switched on. The app sends its
 # tokens and shows the Lock Screen switch only when it sees this.
 LIVE_ACTIVITIES_CAPABILITY = "live_activities"
+# The same cards on an Android phone, as an ongoing notification (a Live
+# Update on Android 16) drawn by the app from FCM data pushes (`wa_live`).
+# The phone opts in per home with `live_token_put` `{"kind": "start",
+# "transport": "fcm", "enabled", "home"}` only when it sees this.
+LIVE_ACTIVITIES_FCM_CAPABILITY = "live_activities_fcm"
 # The longest Show tile template a device sends in a delta poll, in code
 # points (Python `len`): `DELTA_MAX_TEMPLATE_CHARS` in wa_v2_views.py, and the
 # app's `TemplateCondition.subscribable`. A longer one is never sent, so the

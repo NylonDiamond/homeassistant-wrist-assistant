@@ -1951,8 +1951,11 @@ async def _op_live_token_put(ctx: _OpContext) -> Response:
     """This iPhone's Live Activity tokens: ``{"kind": "start", "token",
     "environment", "home"}`` (its push to start token for this home) or
     ``{"kind": "update", "entity_id", "activity_id", "token"}`` (one
-    activity's update token). A null token takes it back. Only an iPhone puts
-    tokens (``not_iphone``). Reply ``{"ok": true}``."""
+    activity's update token). A null token takes it back. An Android phone
+    turns its cards on or off with ``{"kind": "start", "transport": "fcm",
+    "enabled", "home"}`` (they go to its own FCM token), and a card swiped
+    away is its update with a null token. Only a phone puts tokens
+    (``not_iphone``). Reply ``{"ok": true}``."""
     if not _caller_is_iphone(ctx):
         return ctx.signed_json(
             {"ok": False, "error": "not_iphone", "message": "Only an iPhone has Live Activities"},
