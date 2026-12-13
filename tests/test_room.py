@@ -87,13 +87,6 @@ def test_rows_are_lights_first_then_by_kind_and_name(room) -> None:
         "media_player.kitchen",
         "media_player.kitchen_tv",
     ]
-
-
-def test_offline_things_go_last(room) -> None:
-    entries = [entry("light.a"), entry("light.b"), entry("switch.c")]
-    found = {"light.a": ("unavailable", {"friendly_name": "A"}), "light.b": ("off", {"friendly_name": "B"}), "switch.c": ("off", {"friendly_name": "C"})}
-    rows, _ = room.build_things(entries, found.get, lambda _e: True)
-    assert [row["entity_id"] for row in rows] == ["light.b", "switch.c", "light.a"]
     ceiling = next(row for row in rows if row["entity_id"] == "light.kitchen_ceiling")
     assert ceiling == {
         "entity_id": "light.kitchen_ceiling",
@@ -105,6 +98,13 @@ def test_offline_things_go_last(room) -> None:
     }
     pendants = next(row for row in rows if row["entity_id"] == "light.pendants")
     assert "brightness" not in pendants
+
+
+def test_offline_things_go_last(room) -> None:
+    entries = [entry("light.a"), entry("light.b"), entry("switch.c")]
+    found = {"light.a": ("unavailable", {"friendly_name": "A"}), "light.b": ("off", {"friendly_name": "B"}), "switch.c": ("off", {"friendly_name": "C"})}
+    rows, _ = room.build_things(entries, found.get, lambda _e: True)
+    assert [row["entity_id"] for row in rows] == ["light.b", "switch.c", "light.a"]
 
 
 def test_the_asked_thing_is_kept_even_when_hidden(room) -> None:
