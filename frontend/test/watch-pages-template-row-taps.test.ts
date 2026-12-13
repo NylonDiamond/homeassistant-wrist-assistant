@@ -80,6 +80,8 @@ describe("describeTemplateTap: the app's TemplateRowTap.parse in words", () => {
     expect(templateTapWebAddress("file:///etc/hosts")).toBe(false);
     expect(templateTapWebAddress("http:///nohost")).toBe(false);
     expect(templateTapWebAddress("example.com")).toBe(false);
+    expect(templateTapWebAddress("shortcuts://run-shortcut?name=Open Mailbox")).toBe(true);
+    expect(templateTapWebAddress("https://a.b/x y")).toBe(false);
   });
 });
 

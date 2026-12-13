@@ -43,13 +43,16 @@ const REFUSED_LINK_SCHEMES = new Set(["javascript:", "data:", "file:"]);
 
 /** A link the iPhone opens, as `TemplateTileLink.parse(kind: "link")`: an
  * http or https address with a host, or another app's URL scheme, like
- * `shortcuts://run-shortcut?name=Radar`. Never javascript, data or file. */
+ * `shortcuts://run-shortcut?name=Radar`, which may hold spaces. Never
+ * javascript, data or file. */
 export function templateTapWebAddress(value: string): boolean {
-  if (/\s/.test(value.trim())) return false;
+  const trimmed = value.trim();
   try {
-    const url = new URL(value.trim());
+    // Another app's link may hold spaces, as a shortcut's name does; the
+    // iPhone sends them as %20.
+    const url = new URL(trimmed);
     if (REFUSED_LINK_SCHEMES.has(url.protocol)) return false;
-    if (url.protocol === "http:" || url.protocol === "https:") return url.hostname !== "";
+    if (url.protocol === "http:" || url.protocol === "https:") return url.hostname !== "" && !/\s/.test(trimmed);
     return true;
   } catch {
     return false;
