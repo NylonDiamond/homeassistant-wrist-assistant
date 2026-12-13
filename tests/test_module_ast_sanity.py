@@ -360,3 +360,11 @@ def test_activity_is_wired() -> None:
     assert "register_capability(ACTIVITY_CAPABILITY)" in setup
     assert "runtime_data.activity_contexts = activity_contexts" in setup
     assert '"activity_get": _op_activity_get,' in (_PKG / "wa_v2_views.py").read_text()
+
+
+def test_device_tab_is_wired() -> None:
+    """Device (device_parts.py): the capability is advertised and the op is
+    routed."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(DEVICE_TAB_CAPABILITY)" in setup
+    assert '"device_get": _op_device_get,' in (_PKG / "wa_v2_views.py").read_text()

@@ -696,6 +696,11 @@ TELL_ME_WHEN_CAPABILITY = "tell_me_when"
 # (`timed_action_start` on an automation with `end` `on`, and `until`). The
 # apps show the Activity tab only when they see this.
 ACTIVITY_CAPABILITY = "activity"
+# Device (device_parts.py, app repo docs/device_tab_plan_2026-12.md): the
+# signed `device_get` op, the other entities of an entity's device with its
+# maker, model, firmware and automations. The apps show the Device tab only
+# when they see this.
+DEVICE_TAB_CAPABILITY = "device_tab"
 # The longest Show tile template a device sends in a delta poll, in code
 # points (Python `len`): `DELTA_MAX_TEMPLATE_CHARS` in wa_v2_views.py, and the
 # app's `TemplateCondition.subscribable`. A longer one is never sent, so the

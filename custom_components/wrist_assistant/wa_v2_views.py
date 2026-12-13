@@ -1720,6 +1720,34 @@ async def _op_activity_get(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **reply})
 
 
+# Device (device_parts.py). Each refusal is signed
+# {"ok": false, "error", "message"}, as the activity's are.
+_DEVICE_STATUS = {
+    "invalid": 400,
+    "not_found": 404,
+    "not_permitted": NOT_PERMITTED_STATUS,
+}
+
+
+async def _op_device_get(ctx: _OpContext) -> Response:
+    """The rest of an entity's device: ``{entity_id}``. Reply ``{"ok": true,
+    "entity_id", "device": {"name", "manufacturer"?, "model"?, "model_id"?,
+    "sw_version"?, "hw_version"?, "area"?} | null, "parts": [{"entity_id",
+    "name", "state", "category"?, ...}], "more"?, "automations":
+    [{"entity_id", "name", "on", "last_triggered"?}]}``.
+    """
+    from .device_parts import DeviceError, async_device
+
+    try:
+        reply = await async_device(ctx.hass, ctx.payload.get("entity_id"), ctx.user_id)
+    except DeviceError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message},
+            status=_DEVICE_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
 def _op_failed(ctx: _OpContext, err: OpError) -> Response:
     """Answer a core reader's failure the way the single op always has.
 
@@ -7541,6 +7569,8 @@ _OP_HANDLERS: dict[str, Any] = {
     "alert_list": _op_alert_list,
     # Activity (activity.py).
     "activity_get": _op_activity_get,
+    # Device (device_parts.py).
+    "device_get": _op_device_get,
     "alert_cancel": _op_alert_cancel,
     # Favorites (light_favorites.py).
     "light_favorite_save": _op_light_favorite_save,

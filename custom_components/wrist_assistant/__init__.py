@@ -52,6 +52,7 @@ from .complication_store import ComplicationStore, ComplicationStoreError
 from .complication_ws import async_register_websocket_commands
 from .const import (
     ACTIVITY_CAPABILITY,
+    DEVICE_TAB_CAPABILITY,
     CLIENT_CERTIFICATE_CAPABILITY,
     DEVICE_PLATFORMS_CAPABILITY,
     DOMAIN,
@@ -1380,6 +1381,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
 
     entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _activity_change))
     coordinator.register_capability(ACTIVITY_CAPABILITY)
+    # Device (device_parts.py): the signed device_get op reads the registries
+    # when a device asks, so nothing is set up here.
+    coordinator.register_capability(DEVICE_TAB_CAPABILITY)
     # Favorites (light_favorites.py): each light's saved looks, made and
     # brought back with the signed light_favorite_* ops, ride every delta
     # reply with a body as `light_favorites`. The apps show the Favorites tab
