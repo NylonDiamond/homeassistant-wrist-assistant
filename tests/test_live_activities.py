@@ -11,7 +11,8 @@ for an iPhone that holds an update token (never a second start), a timer's
 end with its reason, a garage door after five minutes open, heating that
 reaches its set point (with a reading at most once a minute), a washer that
 finishes, a timer helper that runs, pauses, restarts and ends (finished or
-cancelled), dismissing a done card, the priority of each push, the buttons,
+cancelled), a paused automation, an alarm panel's delays, an EV charging, a
+3D printer printing, dismissing a done card, the priority of each push, the buttons,
 and a token the relay reports dead.
 
 Run with ``pytest --noconftest tests/test_live_activities.py``.
@@ -200,6 +201,10 @@ class FakeHooks:
 
     def temperature_unit(self) -> str | None:
         return "°F"
+
+    def clock_words(self, when: float) -> str:
+        local = datetime.fromtimestamp(when, tz=UTC)
+        return f"{local.hour % 12 or 12}:{local.minute:02d} {'AM' if local.hour < 12 else 'PM'}"
 
     def describe(self, entity_id: str) -> str | None:
         if entity_id in self.descriptions:
@@ -497,12 +502,58 @@ def test_a_cancelled_timer_ends_cancelled(env):
     assert env.last()["content_state"]["reason"] == "cancelled"
 
 
-def test_a_pause_of_an_automation_has_no_card(env):
+def _pause(env: Env, user: str | None = "u1") -> int:
+    """Pause the porch automation for an hour; returns when it ends."""
     env.timer_hooks.states["automation.porch"] = "on"
+    env.hooks.states["automation.porch"] = env.mod.StateView("on", {"friendly_name": "Porch lights"}, NOW)
+    asyncio.run(env.timers.async_start("automation.porch", 60, "on", user))
+    env.hooks.drain()
+    return int(NOW + 3600)
+
+
+def test_a_pause_shows_for_whoever_paused_it(env):
     env.put_start(PHONE)
-    asyncio.run(env.timers.async_start("automation.porch", 60, "on", "u1"))
-    env.clock.run_due(NOW + 10)
-    assert env.hooks.sent == []
+    env.put_start(OTHER_PHONE, OTHER_START_TOKEN)
+    ends_at = _pause(env)
+    env.clock.run_due(NOW + env.mod.START_GRACE_S)
+    assert env.events() == [(PHONE, "start")]
+    live = env.last()
+    assert live["attributes"]["kind"] == "pause" and live["attributes"]["domain"] == "automation"
+    assert live["content_state"] == {"state": "running", "started_at": int(NOW), "ends_at": ends_at, "end": "on"}
+    assert live["alert"]["body"] == f"Paused until {env.hooks.clock_words(ends_at)}"
+    assert live["alert"]["body"].endswith(("AM", "PM"))
+
+
+def test_a_pause_that_runs_out_is_time_up(env):
+    env.put_start(PHONE)
+    ends_at = _pause(env)
+    env.put_update("automation.porch")
+    env.clock.run_due(ends_at)
+    assert env.last()["event"] == "end"
+    assert env.last()["content_state"]["reason"] == "time_up"
+    assert env.last()["dismissal_date"] == ends_at + 60
+
+
+def test_a_pause_turned_back_on_by_hand_is_cancelled(env):
+    env.put_start(PHONE)
+    _pause(env)
+    env.put_update("automation.porch")
+    env.timer_hooks.states["automation.porch"] = "on"
+    asyncio.run(env.timers.async_note_state("automation.porch", "on"))
+    env.hooks.drain()
+    assert env.last()["content_state"]["reason"] == "cancelled"
+
+
+def test_resume_ends_a_pause_now(env):
+    env.put_start(PHONE)
+    _pause(env)
+    env.put_update("automation.porch")
+    env.action("automation.porch", "resume")
+    assert env.timers.get("automation.porch") is None
+    assert env.timer_hooks.calls[-1] == ("automation.porch", "turn_on", "u1")
+    assert env.last()["content_state"]["reason"] == "cancelled"
+    for action in ("plus15", "end", "pause", "disarm"):
+        env.refused(lambda action=action: env.action("automation.porch", action), "invalid")
 
 
 def test_a_timer_of_no_user_starts_nowhere(env):
@@ -991,3 +1042,302 @@ def test_a_countdowns_buttons_call_its_services(env):
     ]
     for action in ("plus15", "close", "dock", "stop"):
         env.refused(lambda action=action: env.action("timer.tea", action), "invalid")
+
+
+# ── alarm panels ─────────────────────────────────────────────────────
+
+
+def _alarm(env: Env, **attrs: Any) -> None:
+    env.hooks.states["alarm_control_panel.house"] = env.mod.StateView(
+        "disarmed", {"friendly_name": "House", "code_format": None, **attrs}, NOW - 3600
+    )
+    env.put_start(PHONE)
+    env.switch("alarm_control_panel.house")
+
+
+def test_an_alarm_panel_is_an_alarm(env):
+    _alarm(env)
+    listed = env.live.list_for(PHONE, "u1", ["alarm_control_panel.house"])
+    assert listed["kinds"] == {"alarm_control_panel.house": "alarm"}
+
+
+def test_arming_counts_down_to_armed(env):
+    _alarm(env)
+    attrs = {"friendly_name": "House", "code_format": None, "arm_mode": "armed_away", "expiration": _iso(NOW + 30)}
+    env.hooks.set_state("alarm_control_panel.house", "arming", attrs)
+    assert env.events() == [(PHONE, "start")]
+    assert env.last()["content_state"] == {
+        "state": "running",
+        "phase": "arming",
+        "started_at": int(NOW),
+        "ends_at": int(NOW + 30),
+        "end": "armed_away",
+        "can_disarm": True,
+    }
+    assert env.last()["alert"] == {"title": "House", "body": "Arming · 30 s"}
+    env.put_update("alarm_control_panel.house")
+    env.clock.t = NOW + 30
+    env.hooks.set_state("alarm_control_panel.house", "armed_away")
+    live = env.last()
+    assert live["event"] == "end"
+    assert live["content_state"]["reason"] == "armed" and live["content_state"]["end"] == "armed_away"
+    assert live["dismissal_date"] == int(NOW + 30 + 60)
+
+
+def test_an_entry_delay_then_triggered_stays_until_disarmed(env):
+    _alarm(env)
+    env.hooks.set_state("alarm_control_panel.house", "pending", {"friendly_name": "House", "delay": 20})
+    assert env.last()["alert"]["body"] == "Disarm in 20 s"
+    assert env.last()["content_state"]["ends_at"] == int(NOW + 20)
+    env.put_update("alarm_control_panel.house")
+    env.clock.t = NOW + 20
+    env.hooks.set_state("alarm_control_panel.house", "triggered")
+    live = env.last()
+    assert live["event"] == "update" and live["content_state"]["phase"] == "triggered"
+    assert "ends_at" not in live["content_state"]
+    assert env.hooks.sent[-1][4] == 10
+    count = len(env.hooks.sent)
+    # Back to armed after the siren: the card stays.
+    env.hooks.set_state("alarm_control_panel.house", "armed_away")
+    assert len(env.hooks.sent) == count
+    env.hooks.set_state("alarm_control_panel.house", "disarmed")
+    assert env.last()["event"] == "end"
+    assert env.last()["content_state"]["reason"] == "disarmed"
+
+
+def test_a_triggered_alarm_starts_a_card(env):
+    _alarm(env)
+    env.hooks.set_state("alarm_control_panel.house", "triggered")
+    assert env.last()["alert"]["body"] == "Alarm triggered"
+
+
+def test_a_panel_that_needs_a_code_has_no_disarm(env):
+    _alarm(env)
+    env.hooks.set_state(
+        "alarm_control_panel.house", "arming", {"code_format": "number", "code_arm_required": True}
+    )
+    assert env.last()["content_state"]["can_disarm"] is False
+    assert "ends_at" not in env.last()["content_state"]
+    assert env.last()["alert"]["body"] == "Arming"
+
+
+def test_disarm_calls_the_panel(env):
+    _alarm(env)
+    env.action("alarm_control_panel.house", "disarm")
+    assert env.hooks.calls == [("alarm_control_panel", "alarm_disarm", {"entity_id": "alarm_control_panel.house"}, "ctx")]
+    for action in ("stop", "pause", "resume", "end"):
+        env.refused(lambda action=action: env.action("alarm_control_panel.house", action), "invalid")
+
+
+# ── EV charging ──────────────────────────────────────────────────────
+
+
+def _car(env: Env, *, battery: str = "64", limit: str = "80", switch: bool = True) -> None:
+    mod = env.mod
+    parts = [
+        mod.Part("sensor.tesla_battery_level", mod.words_of("tesla_battery_level"), "battery", "%"),
+        mod.Part("number.tesla_charge_limit", mod.words_of("tesla_charge_limit"), None, "%"),
+        mod.Part("sensor.tesla_time_to_full_charge", mod.words_of("tesla_time_to_full_charge"), "duration", "h"),
+        mod.Part("switch.tesla_charge_port_heater", mod.words_of("tesla_charge_port_heater")),
+    ]
+    if switch:
+        parts.append(mod.Part("switch.tesla_charge", mod.words_of("tesla_charge")))
+    env.hooks.part_lists["binary_sensor.tesla_charging"] = parts
+    env.hooks.states["sensor.tesla_battery_level"] = mod.StateView(battery, {}, NOW)
+    env.hooks.states["number.tesla_charge_limit"] = mod.StateView(limit, {}, NOW)
+    env.hooks.states["sensor.tesla_time_to_full_charge"] = mod.StateView("1.5", {}, NOW)
+    env.hooks.states["binary_sensor.tesla_charging"] = mod.StateView(
+        "off", {"friendly_name": "Model Y", "device_class": "battery_charging"}, NOW
+    )
+    env.put_start(PHONE)
+    env.switch("binary_sensor.tesla_charging")
+
+
+def test_charging_is_found_by_class_or_by_a_cars_charging_state(env):
+    view = env.mod.StateView
+    env.hooks.states["binary_sensor.phone_charging"] = view("on", {"device_class": "battery_charging"}, NOW)
+    options = ["starting", "charging", "stopped", "complete", "disconnected"]
+    env.hooks.states["sensor.my_car_charging"] = view("stopped", {"options": options}, NOW)
+    env.hooks.descriptions["sensor.my_car_charging"] = "sensor.my_car_charging Charging Tessie Model Y"
+    env.hooks.states["sensor.robot_mower_status"] = view("charging", {"options": ["mowing", "charging"]}, NOW)
+    listed = env.live.list_for(
+        PHONE, "u1", ["binary_sensor.phone_charging", "sensor.my_car_charging", "sensor.robot_mower_status"]
+    )
+    assert listed["kinds"] == {"binary_sensor.phone_charging": "charging", "sensor.my_car_charging": "charging"}
+
+
+def test_charging_runs_with_its_battery_limit_and_time(env):
+    _car(env)
+    env.hooks.set_state("binary_sensor.tesla_charging", "on")
+    assert env.events() == [(PHONE, "start")]
+    assert env.last()["content_state"] == {
+        "state": "running",
+        "started_at": int(NOW),
+        "unit": "%",
+        "can_pause": True,
+        "current": 64,
+        "target": 80,
+        "ends_at": int(NOW + 5400),
+    }
+    assert env.last()["alert"]["body"] == "Charging · 64%"
+    env.put_update("binary_sensor.tesla_charging")
+    count = len(env.hooks.sent)
+    # The battery is a reading: at most once a minute.
+    env.clock.t = NOW + 20
+    env.hooks.set_state("sensor.tesla_battery_level", "65")
+    assert len(env.hooks.sent) == count
+    env.clock.run_due(NOW + 61)
+    assert env.last()["content_state"]["current"] == 65
+    assert env.hooks.sent[-1][4] == 5
+
+
+def test_charging_to_the_limit_is_finished(env):
+    _car(env)
+    env.hooks.set_state("binary_sensor.tesla_charging", "on")
+    env.put_update("binary_sensor.tesla_charging")
+    env.hooks.states["sensor.tesla_battery_level"] = env.mod.StateView("79.5", {}, NOW)
+    env.hooks.set_state("binary_sensor.tesla_charging", "off")
+    live = env.last()
+    assert live["event"] == "end" and live["content_state"]["reason"] == "finished"
+    assert live["dismissal_date"] == int(env.clock.t + 1800)
+
+
+def test_charging_that_stops_short_is_stopped(env):
+    _car(env)
+    env.hooks.set_state("binary_sensor.tesla_charging", "on")
+    env.put_update("binary_sensor.tesla_charging")
+    env.hooks.set_state("binary_sensor.tesla_charging", "off")
+    assert env.last()["content_state"]["reason"] == "stopped"
+
+
+def test_stop_turns_off_the_charge_switch(env):
+    _car(env)
+    env.action("binary_sensor.tesla_charging", "stop")
+    assert env.hooks.calls == [("switch", "turn_off", {"entity_id": "switch.tesla_charge"}, "ctx")]
+    for action in ("pause", "close", "disarm"):
+        env.refused(lambda action=action: env.action("binary_sensor.tesla_charging", action), "invalid")
+
+
+def test_a_charger_with_no_switch_has_no_stop(env):
+    _car(env, switch=False)
+    env.hooks.set_state("binary_sensor.tesla_charging", "on")
+    assert env.last()["content_state"]["can_pause"] is False
+    env.refused(lambda: env.action("binary_sensor.tesla_charging", "stop"), "invalid")
+
+
+# ── 3D printers ──────────────────────────────────────────────────────
+
+
+def _printer(env: Env) -> None:
+    mod = env.mod
+    names = (
+        "p1s_print_progress", "p1s_remaining_time", "p1s_current_layer", "p1s_total_layer_count",
+    )
+    parts = [
+        mod.Part("sensor.p1s_print_progress", mod.words_of(names[0]), None, "%"),
+        mod.Part("sensor.p1s_remaining_time", mod.words_of(names[1]), "duration", "min"),
+        mod.Part("sensor.p1s_current_layer", mod.words_of(names[2])),
+        mod.Part("sensor.p1s_total_layer_count", mod.words_of(names[3])),
+        mod.Part("button.p1s_pause_printing", mod.words_of("p1s_pause_printing")),
+        mod.Part("button.p1s_resume_printing", mod.words_of("p1s_resume_printing")),
+    ]
+    env.hooks.part_lists["sensor.p1s_print_status"] = parts
+    for entity_id, value in (
+        ("sensor.p1s_print_progress", "41"),
+        ("sensor.p1s_remaining_time", "30"),
+        ("sensor.p1s_current_layer", "41"),
+        ("sensor.p1s_total_layer_count", "220"),
+    ):
+        env.hooks.states[entity_id] = mod.StateView(value, {}, NOW)
+    env.hooks.states["sensor.p1s_print_status"] = mod.StateView("idle", {"friendly_name": "P1S"}, NOW)
+    env.put_start(PHONE)
+    env.switch("sensor.p1s_print_status")
+
+
+def test_a_printers_status_entity_is_printing(env):
+    view = env.mod.StateView
+    env.hooks.states["sensor.p1s_print_status"] = view("idle", {}, NOW)
+    env.hooks.states["binary_sensor.octoprint_printing"] = view("off", {}, NOW)
+    env.hooks.states["sensor.ender_current_state"] = view("Operational", {}, NOW)
+    env.hooks.descriptions["sensor.ender_current_state"] = "sensor.ender_current_state Current State OctoPrint"
+    env.hooks.states["sensor.boiler_current_state"] = view("heating", {}, NOW)
+    asked = [
+        "sensor.p1s_print_status",
+        "binary_sensor.octoprint_printing",
+        "sensor.ender_current_state",
+        "sensor.boiler_current_state",
+    ]
+    assert env.live.list_for(PHONE, "u1", asked)["kinds"] == {
+        "sensor.p1s_print_status": "printing",
+        "binary_sensor.octoprint_printing": "printing",
+        "sensor.ender_current_state": "printing",
+    }
+
+
+def test_printing_runs_pauses_and_finishes(env):
+    _printer(env)
+    env.hooks.set_state("sensor.p1s_print_status", "running")
+    assert env.events() == [(PHONE, "start")]
+    assert env.last()["content_state"] == {
+        "state": "running",
+        "unit": "%",
+        "can_pause": True,
+        "current": 41,
+        "started_at": int(NOW),
+        "ends_at": int(NOW + 1800),
+        "phase": "Layer 41 of 220",
+    }
+    assert env.last()["alert"]["body"] == "Printing · 41%"
+    env.put_update("sensor.p1s_print_status")
+    count = len(env.hooks.sent)
+    # Progress and layer are readings.
+    env.clock.t = NOW + 10
+    env.hooks.states["sensor.p1s_current_layer"] = env.mod.StateView("42", {}, NOW)
+    env.hooks.set_state("sensor.p1s_print_progress", "42")
+    assert len(env.hooks.sent) == count
+    env.hooks.set_state("sensor.p1s_print_status", "pause")
+    assert env.last()["content_state"]["state"] == "paused"
+    assert "ends_at" not in env.last()["content_state"]
+    assert env.hooks.sent[-1][4] == 10
+    env.hooks.set_state("sensor.p1s_print_status", "finish")
+    live = env.last()
+    assert live["event"] == "end"
+    assert live["content_state"]["reason"] == "finished" and live["content_state"]["current"] == 100
+    assert live["dismissal_date"] == int(env.clock.t + 1800)
+
+
+def test_a_failed_print_is_stopped(env):
+    _printer(env)
+    env.hooks.set_state("sensor.p1s_print_status", "running")
+    env.put_update("sensor.p1s_print_status")
+    env.hooks.set_state("sensor.p1s_print_status", "failed")
+    assert env.last()["content_state"]["reason"] == "stopped"
+
+
+def test_idle_after_a_full_print_is_finished(env):
+    _printer(env)
+    env.hooks.set_state("sensor.p1s_print_status", "running")
+    env.put_update("sensor.p1s_print_status")
+    env.hooks.states["sensor.p1s_print_progress"] = env.mod.StateView("100", {}, NOW)
+    env.hooks.set_state("sensor.p1s_print_status", "idle")
+    assert env.last()["content_state"]["reason"] == "finished"
+
+
+def test_idle_before_the_end_is_stopped(env):
+    _printer(env)
+    env.hooks.set_state("sensor.p1s_print_status", "running")
+    env.put_update("sensor.p1s_print_status")
+    env.hooks.set_state("sensor.p1s_print_status", "idle")
+    assert env.last()["content_state"]["reason"] == "stopped"
+
+
+def test_a_printers_pause_and_resume_press_its_buttons(env):
+    _printer(env)
+    env.action("sensor.p1s_print_status", "pause")
+    env.action("sensor.p1s_print_status", "resume")
+    assert env.hooks.calls == [
+        ("button", "press", {"entity_id": "button.p1s_pause_printing"}, "ctx"),
+        ("button", "press", {"entity_id": "button.p1s_resume_printing"}, "ctx"),
+    ]
+    for action in ("stop", "end", "disarm"):
+        env.refused(lambda action=action: env.action("sensor.p1s_print_status", action), "invalid")
