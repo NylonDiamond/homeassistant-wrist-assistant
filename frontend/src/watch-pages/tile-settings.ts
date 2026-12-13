@@ -1499,6 +1499,12 @@ function kindCardTitle(host: TileSettingsHost, parts: readonly TileInspectorPart
 /** The words of the tag the kind card carries beside its title. */
 export const TILE_KIND_TAG = "This tile";
 
+/** A docs page for a tile kind, linked as "Need help?" beside the kind
+ * card's title. Only kinds with a page of their own are listed. */
+export const TILE_KIND_HELP: Readonly<Record<string, string>> = {
+  template: "https://docs.houselit.app/features/templates/",
+};
+
 /**
  * What the tile's own kind holds (`TILE_KIND_PARTS`), as one card at the top
  * of What it does: titled by the kind, a small "This tile" tag beside the
@@ -1515,8 +1521,11 @@ function renderKindCard(host: TileSettingsHost, parts: readonly TileInspectorPar
   const leadPart = lead < 0 ? undefined : parts[lead]!;
   const marks = leadPart === undefined ? nothing
     : html`${phonePart(leadPart) ? phoneTag() : nothing}${partMarks(host, leadPart, changed[lead]!, partTitle(host, leadPart))}`;
-  return html`<section class="ts-kind" data-kind=${tileKind(tileEntityId(host.tile))} aria-label=${title}>
-    <div class="ts-sec-h ts-kind-h"><h4>${title}</h4><span class="ts-kind-tag">${TILE_KIND_TAG}</span>${marks}</div>
+  const kind = tileKind(tileEntityId(host.tile));
+  const help = TILE_KIND_HELP[kind];
+  return html`<section class="ts-kind" data-kind=${kind} aria-label=${title}>
+    <div class="ts-sec-h ts-kind-h"><h4>${title}</h4><span class="ts-kind-tag">${TILE_KIND_TAG}</span>${help === undefined ? nothing
+      : html`<a class="ts-kind-help" href=${help} target="_blank" rel="noopener noreferrer" title=${`How to use ${title.toLowerCase()} tiles, with examples`}>Need help?</a>`}${marks}</div>
     ${parts.map((p, i) => renderPart(host, p, changed[i]!, extras, i === lead ? "none" : "sub"))}
   </section>`;
 }
@@ -4361,6 +4370,8 @@ export const tileSettingsStyles = css`
     flex: none; padding: 1px 5px; border: 1px solid var(--wa-line-strong); border-radius: 7px;
     font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--wa-muted);
   }
+  a.ts-kind-help { flex: none; font-size: 12px; font-weight: 500; color: var(--ts-blue); text-decoration: none; }
+  a.ts-kind-help:hover { text-decoration: underline; text-underline-offset: 3px; }
   .ts-kind > .ts-sec { padding: 2px 0 10px; border-bottom: 0; }
   .ts-kind > .ts-sec + .ts-sec { padding-top: 10px; border-top: 1px solid var(--wa-line); }
   .ts-kind > :not(.ts-sec-h):not(.ts-sec) { margin: 2px 0 10px; }

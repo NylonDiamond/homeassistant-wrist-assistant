@@ -30,10 +30,6 @@ import type { TemplateTapAction, TemplateTapArea } from "./template-taps.js";
 import { applyQuickAdd, QUICK_ADD_GROUPS, QUICK_ADDS, quickAddEdit } from "./template-quick-add.js";
 import { templateTapDrawnRows } from "./template-row-taps.js";
 
-/** The docs page that explains template tiles: markers, taps, links and
- * examples. The Guide link in the Template code card opens it. */
-export const TEMPLATE_GUIDE_URL = "https://docs.houselit.app/features/templates/";
-
 /** The selected tile drawn for a device, from the page editor. */
 export interface TemplateTilePicture {
   device: "watch" | "iphone";
@@ -662,7 +658,7 @@ export class WaTemplateEditor extends LitElement {
           </div>
           <div class="te-col">
             <section class="te-card te-right" data-card="code" aria-label="Template code">
-              ${this.cardHead("Template code", html`<a class="te-chip te-help-link" href=${TEMPLATE_GUIDE_URL} target="_blank" rel="noopener noreferrer" title="Open the template guide: markers, taps, links and examples">Guide</a>${large ? nothing : html`<button type="button" class="te-chip te-card-end" title="Open a larger editor" @click=${() => this.openLarge()}>Open large</button>`}`)}
+              ${this.cardHead("Template code", large ? nothing : html`<button type="button" class="te-chip te-card-end" title="Open a larger editor" @click=${() => this.openLarge()}>Open large</button>`)}
               <div class="te-card-b">
                 <div class="te-bar">
                   ${p.view === "full" ? html`${chip("rows", "Rows", "Show row numbers and the lines between rows")}${chip("format", "Format", "Show each column on its own line")}${chip("wrap", "Wrap", "Wrap long lines")}` : nothing}
@@ -745,7 +741,6 @@ export const templateEditorStyles = css`
   .te-card-h::before { content: ""; display: block; flex: none; width: 3px; height: 13px; border-radius: 2px; background: rgb(var(--te-hue)); }
   .te-card-t { margin: 0; flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--wa-ink); white-space: nowrap; text-transform: none; letter-spacing: normal; }
   .te-card-h .te-chip { flex: none; }
-  a.te-chip.te-help-link { display: inline-flex; align-items: center; box-sizing: border-box; text-decoration: none; }
   .te-card-b { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px 12px 12px; }
   .te-opts .te-card-b { gap: 10px; }
   .te-foot { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
