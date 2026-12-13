@@ -53,6 +53,7 @@ from .complication_ws import async_register_websocket_commands
 from .const import (
     ACTIVITY_CAPABILITY,
     DEVICE_TAB_CAPABILITY,
+    DOORBELL_CAPABILITY,
     CLIENT_CERTIFICATE_CAPABILITY,
     DEVICE_PLATFORMS_CAPABILITY,
     DOMAIN,
@@ -145,6 +146,7 @@ from .light_favorites import LightFavorites
 from .tell_me_choices import load_table as load_tell_me_table
 from .tell_me_when import HassHooks as TellMeWhenHooks
 from .tell_me_when import TellMeWhen
+from .doorbell import Doorbells
 from .wa_pair_requests import PairOfferStore, PairRequestStore
 from .wa_stream_tokens import BatchSnapshotTokenStore, StreamTokenStore
 from .wa_v2_views import (
@@ -1386,6 +1388,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # Device (device_parts.py): the signed device_get op reads the registries
     # when a device asks, so nothing is set up here.
     coordinator.register_capability(DEVICE_TAB_CAPABILITY)
+    # Doorbell (doorbell.py): who gets each doorbell's ring, set with the
+    # signed doorbell_* ops. The ring listener starts once Home Assistant has
+    # started, as Tell me when's rules do.
+    doorbells = Doorbells(hass)
+    await doorbells.async_load()
+    entry.async_on_unload(doorbells.async_shutdown)
+
+    @callback
+    def _doorbell_user_removed(event: Event) -> None:
+        user_id = event.data.get("user_id")
+        if isinstance(user_id, str):
+            doorbells.drop_user(user_id)
+
+    entry.async_on_unload(hass.bus.async_listen("user_removed", _doorbell_user_removed))
+    coordinator.register_capability(DOORBELL_CAPABILITY)
     # Favorites (light_favorites.py): each light's saved looks, made and
     # brought back with the signed light_favorite_* ops, ride every delta
     # reply with a body as `light_favorites`. The apps show the Favorites tab
@@ -1470,6 +1487,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     runtime_data.light_favorites = light_favorites
     runtime_data.tell_me_when = tell_me_when
     runtime_data.activity_contexts = activity_contexts
+    runtime_data.doorbells = doorbells
     entry.runtime_data = runtime_data
     hass.data[DOMAIN] = runtime_data
 
@@ -1759,6 +1777,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
 
         entry.async_on_unload(async_at_started(hass, _start_tell_me_when))
 
+    async def _start_doorbells(_hass: HomeAssistant) -> None:
+        await doorbells.async_start()
+
+    entry.async_on_unload(async_at_started(hass, _start_doorbells))
+
     return True
 
 
@@ -1934,6 +1957,10 @@ async def async_remove_config_entry_device(
         tell_me_when = getattr(domain_data, "tell_me_when", None)
         if tell_me_when is not None:
             tell_me_when.async_drop_owner(watch_id)
+        # And its doorbell alerts, as its Tell me when alerts.
+        doorbells = getattr(domain_data, "doorbells", None)
+        if doorbells is not None:
+            doorbells.drop_owner(watch_id)
 
     return True
 
