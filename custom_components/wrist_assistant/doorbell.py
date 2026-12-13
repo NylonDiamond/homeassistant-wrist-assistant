@@ -23,6 +23,12 @@ track, and go2rtc sends it on to the camera's speaker, so it needs nothing
 here beyond ``talk`` in the reply. The watch has no WebRTC: it records a clip,
 uploads it with ``audio_upload`` and asks ``doorbell_say``, which tells go2rtc
 to play that file on the camera (``POST /api/streams?dst=...&src=...``).
+
+Home Assistant's two-way audio says yes for every WebRTC camera: it never
+asks the camera. A stream through a Reolink NVR, say, carries no talk-back
+line at all. So ``talk`` is true only when go2rtc's probe of the camera's
+stream shows one (an audio media the camera takes, :func:`has_backchannel`),
+asked at most once per ``TALK_CHECK_S`` per camera.
 """
 
 from __future__ import annotations
@@ -31,7 +37,7 @@ import logging
 import re
 import secrets as _secrets
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
@@ -44,6 +50,10 @@ _LOGGER = logging.getLogger(__name__)
 STORE_KEY = f"{DOMAIN}.doorbells"
 STORE_VERSION = 1
 SAVE_DELAY_S = 1.0
+
+# How long a camera's talk-back probe holds: a yes, and a no or a failure.
+TALK_CHECK_S = 6 * 3600.0
+TALK_RETRY_S = 300.0
 
 # One alert per doorbell in this many seconds.
 RING_GAP_S = 20.0
@@ -167,6 +177,25 @@ def clip_ok(filename: Any) -> bool:
     return isinstance(filename, str) and _CLIP_NAME.match(filename) is not None
 
 
+def has_backchannel(probe: Any) -> bool:
+    """Whether a go2rtc stream probe shows a talk-back line.
+
+    The probe lists each producer's medias as ``"kind, direction, codecs"``.
+    A camera's talk-back is an audio media it takes, ``sendonly`` from the
+    stream's side (go2rtc's word for what a consumer may send).
+    """
+    if not isinstance(probe, Mapping):
+        return False
+    for producer in probe.get("producers") or []:
+        if not isinstance(producer, Mapping):
+            continue
+        for media in producer.get("medias") or []:
+            parts = [part.strip().lower() for part in str(media).split(",")]
+            if len(parts) >= 2 and parts[0] == "audio" and parts[1] == "sendonly":
+                return True
+    return False
+
+
 class Doorbells:
     """The doorbell alerts of a home, their ring listener and the ops."""
 
@@ -177,8 +206,13 @@ class Doorbells:
         push: Callable[..., Any] | None = None,
         secrets: Callable[[], Mapping[str, Any] | None] | None = None,
         now: Callable[[], float] = time.time,
+        probe: Callable[[str], Awaitable[bool | None]] | None = None,
     ) -> None:
         self._hass = hass
+        # Asks go2rtc whether a camera has a talk-back line (tests stub it).
+        self._probe = probe
+        # Camera entity id to (talks, checked at) from go2rtc's probe.
+        self._talk_checks: dict[str, tuple[bool, float]] = {}
         self._store: Store[dict[str, Any]] = Store(hass, STORE_VERSION, STORE_KEY)
         # id -> {"id", "ring", "camera", "owner", "user_id"}
         self._subs: dict[str, dict[str, Any]] = {}
@@ -314,7 +348,7 @@ class Doorbells:
             "group": "doorbell",
             "wa_doorbell": sub["camera"],
         }
-        if found and found.get("talk"):
+        if found and found.get("talk") and self._held_talk(sub["camera"]):
             extra["wa_doorbell_talk"] = True
         push = self._push or self._hass_push
         try:
@@ -533,6 +567,36 @@ class Doorbells:
             raise DoorbellError("not_permitted", "this user may not read the doorbell's ring")
         return found, user
 
+    # MARK: Talk
+
+    def _held_talk(self, camera: str) -> bool:
+        """The last probe's answer, without asking again (a ring is not kept waiting)."""
+        held = self._talk_checks.get(camera)
+        return bool(held and held[0])
+
+    async def _talk(self, found: dict[str, Any], camera: str) -> bool:
+        """Whether the camera really takes sound: Home Assistant says it can
+        and go2rtc's probe shows a talk-back line."""
+        if not found.get("talk"):
+            return False
+        held = self._talk_checks.get(camera)
+        now = self._now()
+        if held is not None:
+            talks, at = held
+            if now - at < (TALK_CHECK_S if talks else TALK_RETRY_S):
+                return talks
+        try:
+            probed = await (self._probe(camera) if self._probe else probe_talk(self._hass, camera))
+        except Exception as err:  # noqa: BLE001 (no talk when go2rtc cannot say)
+            _LOGGER.debug("talk-back probe of %s failed: %s", camera, err)
+            probed = None
+        talks = probed is True
+        self._talk_checks[camera] = (talks, now)
+        return talks
+
+    async def _with_talk(self, found: dict[str, Any], camera: str) -> dict[str, Any]:
+        return {**found, "talk": await self._talk(found, camera)}
+
     def _view(self, found: dict[str, Any], user: Any, subs: dict[str, dict[str, Any]], *, from_camera: str | None = None) -> dict[str, Any]:
         from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 
@@ -561,7 +625,7 @@ class Doorbells:
         user = await self._user(user_id)
         subs = self.subs_for(owner, user_id)
         return [
-            self._view(found, user, subs)
+            self._view(await self._with_talk(found, found["camera"]), user, subs)
             for found in self.all_doorbells()
             if self._may(user, found["camera"], POLICY_READ) and self._may(user, found["ring"], POLICY_READ)
         ]
@@ -570,6 +634,8 @@ class Doorbells:
         from homeassistant.auth.permissions.const import POLICY_READ
 
         found, user = await self._found_for(entity_id, user_id, POLICY_READ)
+        camera = entity_id if entity_id in found["cameras"] else found["camera"]
+        found = await self._with_talk(found, camera)
         return self._view(found, user, self.subs_for(owner, user_id), from_camera=entity_id)
 
     async def async_set(self, owner: str, user_id: str | None, entity_id: Any, on: Any) -> dict[str, Any]:
@@ -603,6 +669,7 @@ class Doorbells:
             del self._subs[sub["id"]]
         self._save_later()
         self._retrack()
+        found = await self._with_talk(found, camera)
         return self._view(found, user, self.subs_for(owner, user_id), from_camera=entity_id)
 
     async def async_test(self, owner: str, user_id: str | None, entity_id: Any) -> bool:
@@ -620,25 +687,22 @@ class Doorbells:
         found, _user = await self._found_for(entity_id, user_id, POLICY_CONTROL)
         if not clip_ok(filename):
             raise DoorbellError("invalid", "filename must be a clip audio_upload made")
-        if not found["talk"]:
-            raise DoorbellError("no_talk", "this doorbell cannot talk in Home Assistant")
+        camera = entity_id if entity_id in found["cameras"] else found["camera"]
+        if not await self._talk(found, camera):
+            raise DoorbellError("no_talk", "this doorbell has no talk-back line in Home Assistant")
         from .audio_upload import clips_dir
 
         path = clips_dir(self._hass) / filename
         exists = await self._hass.async_add_executor_job(path.is_file)
         if not exists:
             raise DoorbellError("not_found", "no such clip")
-        camera = entity_id if entity_id in found["cameras"] else found["camera"]
         await play_clip(self._hass, camera, str(path))
 
 
-async def play_clip(hass: HomeAssistant, camera_entity_id: str, path: str) -> None:
-    """Ask Home Assistant's go2rtc to play a file on a camera's speaker.
-
-    Reaches into the go2rtc provider Home Assistant made for the camera:
-    there is no public call for this yet. Only the go2rtc Home Assistant runs
-    itself can read the file; an external server gets ``no_talk``.
-    """
+async def _go2rtc(hass: HomeAssistant, camera_entity_id: str) -> tuple[Any, Any, Any, str]:
+    """The go2rtc provider, REST client and stream name of a camera, with
+    its stream added. Only the go2rtc Home Assistant runs itself: an
+    external server cannot read the clip files, and its probe is not ours."""
     from .camera_webrtc import get_camera
 
     try:
@@ -657,12 +721,42 @@ async def play_clip(hass: HomeAssistant, camera_entity_id: str, path: str) -> No
         raise DoorbellError("no_talk", "go2rtc is not available") from err
     base = str(getattr(client, "_base_url", ""))
     if base.rstrip("/") != HA_MANAGED_URL.rstrip("/"):
-        raise DoorbellError("no_talk", "clips play only through the go2rtc Home Assistant runs itself")
+        raise DoorbellError("no_talk", "only the go2rtc Home Assistant runs itself")
     identifier = get_camera_identifier(camera)
+    if identifier not in await rest.streams.list():
+        # The stream is added the first time something watches the camera.
+        await provider._update_stream_source(camera)
+    return provider, rest, client, identifier
+
+
+async def probe_talk(hass: HomeAssistant, camera_entity_id: str) -> bool | None:
+    """Whether go2rtc's probe of the camera's stream shows a talk-back line.
+
+    None when it cannot tell (no go2rtc, the camera did not answer). The
+    probe opens the camera's stream once, as a viewer would."""
     try:
-        if identifier not in await rest.streams.list():
-            # The stream is added the first time something watches the camera.
-            await provider._update_stream_source(camera)
+        _provider, _rest, client, identifier = await _go2rtc(hass, camera_entity_id)
+        resp = await client.request(
+            "GET",
+            "/api/streams",
+            params={"src": identifier, "video": "all", "audio": "all", "microphone": ""},
+        )
+        return has_backchannel(await resp.json(content_type=None))
+    except DoorbellError:
+        return False
+    except Exception as err:  # noqa: BLE001 (a camera that did not answer)
+        _LOGGER.debug("go2rtc could not probe %s: %s", camera_entity_id, err)
+        return None
+
+
+async def play_clip(hass: HomeAssistant, camera_entity_id: str, path: str) -> None:
+    """Ask Home Assistant's go2rtc to play a file on a camera's speaker.
+
+    Reaches into the go2rtc provider Home Assistant made for the camera:
+    there is no public call for this yet.
+    """
+    try:
+        _provider, _rest, client, identifier = await _go2rtc(hass, camera_entity_id)
         await client.request(
             "POST",
             "/api/streams",

@@ -149,7 +149,13 @@ def env(mod):
         pushes.append(kwargs)
         return True
 
-    doorbells = mod.Doorbells(hass, push=push, secrets=lambda: secrets, now=lambda: clock["t"])
+    probes: dict[str, Any] = {"answer": True, "asked": []}
+
+    async def probe(camera: str) -> bool | None:
+        probes["asked"].append(camera)
+        return probes["answer"]
+
+    doorbells = mod.Doorbells(hass, push=push, secrets=lambda: secrets, now=lambda: clock["t"], probe=probe)
     table = {key: dict(FOUND) for key in ("camera.front_fluent", "camera.front_clear", "binary_sensor.front_visitor")}
     doorbells.find = lambda entity_id: dict(table[entity_id]) if entity_id in table else None
     tracked: list[list[str]] = []
@@ -161,7 +167,7 @@ def env(mod):
 
     doorbells._retrack = retrack
     return types.SimpleNamespace(
-        mod=mod, hass=hass, doorbells=doorbells, pushes=pushes, secrets=secrets, clock=clock, tracked=tracked
+        mod=mod, hass=hass, doorbells=doorbells, pushes=pushes, secrets=secrets, clock=clock, tracked=tracked, probes=probes
     )
 
 
@@ -406,3 +412,69 @@ def test_say_refuses_a_bad_clip(env) -> None:
     with pytest.raises(mod.DoorbellError) as err:
         _run(env.doorbells.async_say("u1", "camera.front_fluent", "broadcast_abcdefghijklmnopqrstuvwx.m4a"))
     assert err.value.code == "no_talk"
+
+
+# ── Talk only with a real talk-back line ──
+
+
+def test_a_probe_shows_a_talk_back_line(mod) -> None:
+    nvr = {
+        "producers": [
+            {"medias": ["video, recvonly, H264", "audio, recvonly, MPEG4-GENERIC/16000"]},
+            {"medias": ["audio, recvonly, OPUS/48000/2"]},
+        ],
+        "consumers": [{"medias": ["audio, sendonly, ANY"]}],
+    }
+    assert not mod.has_backchannel(nvr)
+    doorbell = {"producers": [{"medias": ["video, recvonly, H264", "audio, sendonly, PCMA/8000, PCMU/8000"]}]}
+    assert mod.has_backchannel(doorbell)
+    assert not mod.has_backchannel(None)
+    assert not mod.has_backchannel({"producers": "junk"})
+
+
+def test_no_talk_back_line_hides_talk(env) -> None:
+    env.probes["answer"] = False
+    view = _run(env.doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    assert view["talk"] is False
+    with pytest.raises(env.mod.DoorbellError) as err:
+        _run(env.doorbells.async_say("u1", "camera.front_fluent", "broadcast_abcdefghijklmnopqrstuvwx.m4a"))
+    assert err.value.code == "no_talk"
+
+
+def test_a_probe_that_cannot_tell_is_a_no(env) -> None:
+    env.probes["answer"] = None
+    assert _run(env.doorbells.async_get("p1", "u1", "camera.front_fluent"))["talk"] is False
+
+
+def test_the_probe_is_held(env) -> None:
+    doorbells, probes, mod = env.doorbells, env.probes, env.mod
+    _run(doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    _run(doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    assert probes["asked"] == ["camera.front_fluent"]
+    # Each camera of the device is its own stream.
+    _run(doorbells.async_get("p1", "u1", "camera.front_clear"))
+    assert probes["asked"] == ["camera.front_fluent", "camera.front_clear"]
+    # A no is asked again sooner than a yes.
+    probes["answer"] = False
+    env.clock["t"] += mod.TALK_CHECK_S + 1
+    _run(doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    env.clock["t"] += mod.TALK_RETRY_S - 1
+    _run(doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    assert probes["asked"].count("camera.front_fluent") == 2
+    env.clock["t"] += 2
+    probes["answer"] = True
+    assert _run(doorbells.async_get("p1", "u1", "camera.front_fluent"))["talk"] is True
+
+
+def test_home_assistant_saying_no_is_never_probed(env) -> None:
+    env.doorbells.find = lambda entity_id: {**FOUND, "talk": False}
+    assert _run(env.doorbells.async_get("p1", "u1", "camera.front_fluent"))["talk"] is False
+    assert env.probes["asked"] == []
+
+
+def test_a_ring_without_a_talk_back_line_says_so(env) -> None:
+    env.probes["answer"] = False
+    _run(env.doorbells.async_set("p1", "u1", "camera.front_fluent", True))
+    env.doorbells.on_state("binary_sensor.front_visitor", _state("off"), _state("on"))
+    env.hass.run_tasks()
+    assert "wa_doorbell_talk" not in env.pushes[0]["extra"]
