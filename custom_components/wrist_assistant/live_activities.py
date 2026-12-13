@@ -86,9 +86,11 @@ KIND_GARAGE = "garage"
 KIND_VACUUM = "vacuum"
 KIND_HEAT = "heat"
 KIND_WASHER = "washer"
+# A Home Assistant timer helper (``timer.*``).
+KIND_COUNTDOWN = "countdown"
 TIMER_KINDS = frozenset({KIND_TIMER, KIND_BOOST})
 # The kinds a person turns on with the Lock Screen switch.
-SWITCH_KINDS = frozenset({KIND_GARAGE, KIND_VACUUM, KIND_HEAT, KIND_WASHER})
+SWITCH_KINDS = frozenset({KIND_GARAGE, KIND_VACUUM, KIND_HEAT, KIND_WASHER, KIND_COUNTDOWN})
 
 STATE_RUNNING = "running"
 STATE_PAUSED = "paused"
@@ -120,12 +122,12 @@ TIMER_REASONS = {
 # The card's buttons, and the kinds each one fits.
 ACTIONS: dict[str, frozenset[str]] = {
     "plus15": TIMER_KINDS,
-    "end": TIMER_KINDS,
+    "end": TIMER_KINDS | {KIND_COUNTDOWN},
     "close": frozenset({KIND_GARAGE}),
     "dock": frozenset({KIND_VACUUM}),
     "stop": frozenset({KIND_HEAT}),
-    "pause": frozenset({KIND_WASHER}),
-    "resume": frozenset({KIND_WASHER}),
+    "pause": frozenset({KIND_WASHER, KIND_COUNTDOWN}),
+    "resume": frozenset({KIND_WASHER, KIND_COUNTDOWN}),
     "dismiss": TIMER_KINDS | SWITCH_KINDS,
 }
 
@@ -139,6 +141,11 @@ WASHER_DISMISS_S = 1800
 # A reading goes at most this often.
 READING_GAP_S = 60
 READING_KEYS = frozenset({"current", "battery"})
+# A timer helper that goes idle within this of its end ran out; the event
+# Home Assistant fires for it counts this long too.
+COUNTDOWN_FINISH_SLACK_S = 5
+# Fired by Home Assistant when a timer helper runs out.
+EVENT_TIMER_FINISHED = "timer.finished"
 # A washer's end time read from a time left moves a little each minute; less
 # than this is no change.
 ENDS_AT_SLACK_S = 90
@@ -295,6 +302,9 @@ class Hooks(Protocol):
     ) -> Callable[[], None]:
         """Call ``cb(entity_id, old, new)`` on each state change of these."""
 
+    def listen(self, event_type: str, cb: Callable[[dict[str, Any]], None]) -> Callable[[], None]:
+        """Call ``cb(event data)`` on each bus event of this type."""
+
     def schedule(self, when: float, action: Callable[[], Awaitable[None]]) -> Callable[[], None]:
         """Run ``action`` at epoch ``when``. Returns a cancel."""
 
@@ -377,18 +387,24 @@ def parse_time(value: Any) -> float | None:
 
 def parse_duration(value: Any, unit: str | None) -> float | None:
     """Seconds from a time left: a number in ``unit`` (minutes when it says
-    none), or ``H:MM`` or ``H:MM:SS``."""
+    none), or ``H:MM`` or ``H:MM:SS`` (with ``N days, `` before it, as Home
+    Assistant writes a timer helper's ``duration`` of a day or more)."""
     if isinstance(value, str) and ":" in value:
-        pieces = value.strip().split(":")
+        text = value.strip()
+        days = 0
+        match = re.match(r"^(\d+) days?, (.+)$", text)
+        if match:
+            days, text = int(match.group(1)), match.group(2)
+        pieces = text.split(":")
         try:
-            numbers = [int(piece) for piece in pieces]
+            numbers = [float(piece) for piece in pieces]
         except ValueError:
             return None
         if len(numbers) == 2:
-            return float(numbers[0] * 3600 + numbers[1] * 60)
-        if len(numbers) == 3:
-            return float(numbers[0] * 3600 + numbers[1] * 60 + numbers[2])
-        return None
+            numbers.append(0.0)
+        if len(numbers) != 3 or any(not math.isfinite(n) or n < 0 for n in numbers):
+            return None
+        return days * 86400 + numbers[0] * 3600 + numbers[1] * 60 + numbers[2]
     number = _number(value)
     if number is None or number < 0:
         return None
@@ -449,6 +465,8 @@ def classify(entity_id: str, view: StateView | None, description: str | None) ->
         return KIND_VACUUM
     if domain == "climate":
         return KIND_HEAT
+    if domain == "timer":
+        return KIND_COUNTDOWN
     text = (description or entity_id).lower()
     if any(word in text for word in WASHER_NAME_WORDS):
         return KIND_WASHER
@@ -505,6 +523,8 @@ def start_body(kind: str, content: Mapping[str, Any], now: float) -> str:
         return f"{verb} to {_degrees(content.get('target'))}".rstrip()
     if kind == KIND_WASHER:
         return f"Done in {left}" if left else "Running"
+    if kind == KIND_COUNTDOWN:
+        return f"Ends in {left}" if left else "Running"
     return "Running"
 
 
@@ -589,6 +609,8 @@ class LiveActivities:
         self._opened: dict[str, float] = {}
         self._clocks: dict[tuple[str, str], Callable[[], None]] = {}
         self._holds: dict[str, float] = {}
+        # entity id → when Home Assistant said a timer helper ran out.
+        self._finished: dict[str, float] = {}
         self._untrack: Callable[[], None] | None = None
         self._unlisten: list[Callable[[], None]] = []
         self._started = False
@@ -671,6 +693,7 @@ class LiveActivities:
         self._started = True
         now = self._hooks.now()
         timers = self._timers
+        self._unlisten.append(self._hooks.listen(EVENT_TIMER_FINISHED, self._on_countdown_finished))
         if timers is not None:
             self._unlisten.append(timers.async_add_listener(self._on_timers))
             self._unlisten.append(timers.async_add_end_listener(self._on_timer_ended))
@@ -879,7 +902,12 @@ class LiveActivities:
             raise LiveError("invalid", f"{action} does not fit a {kind} card")
         if not await self._hooks.may_control(user_id, entity_id):
             raise LiveError("not_permitted", "this user may not control that entity")
-        if action in ("plus15", "end"):
+        if kind == KIND_COUNTDOWN:
+            # A timer helper's own services: resume is a start with no
+            # duration.
+            service = {"pause": "pause", "resume": "start", "end": "cancel"}[action]
+            await self._hooks.call("timer", service, {"entity_id": entity_id}, context)
+        elif action in ("plus15", "end"):
             await self._timer_action(entity_id, action, user_id)
         elif action == "close":
             await self._hooks.call("cover", "close_cover", {"entity_id": entity_id}, context)
@@ -1128,6 +1156,7 @@ class LiveActivities:
             KIND_VACUUM: self._judge_vacuum,
             KIND_HEAT: self._judge_heat,
             KIND_WASHER: self._judge_washer,
+            KIND_COUNTDOWN: self._judge_countdown,
         }[kind]
         outcome = judge(entity_id, view, active, now)
         if outcome is None:
@@ -1247,6 +1276,52 @@ class LiveActivities:
         if unit:
             content["unit"] = unit
         return ("run", content)
+
+    @callback
+    def _on_countdown_finished(self, data: dict[str, Any]) -> None:
+        entity_id = data.get("entity_id")
+        if isinstance(entity_id, str) and not self._closed:
+            self._finished[entity_id] = self._hooks.now()
+
+    def _judge_countdown(
+        self, entity_id: str, view: StateView, active: dict[str, Any] | None, now: float
+    ) -> tuple[str, Any] | None:
+        """A timer helper: running while ``active``, paused while
+        ``paused``, and done once idle again, finished when it ran out."""
+        attrs = view.attributes
+        duration = parse_duration(attrs.get("duration"), None)
+        if view.state == "active":
+            ends_at = parse_time(attrs.get("finishes_at"))
+            if ends_at is None:
+                return None
+            content: dict[str, Any] = {
+                "state": STATE_RUNNING,
+                "started_at": _seconds(ends_at - (duration or 0)),
+                "ends_at": _seconds(ends_at),
+                "can_pause": True,
+            }
+            return ("run", content)
+        if view.state == "paused":
+            if active is None:
+                # A card starts only when it runs.
+                return None
+            content = {"state": STATE_PAUSED, "can_pause": True}
+            left = parse_duration(attrs.get("remaining"), None)
+            if left is not None:
+                content["current"] = _seconds(left)
+            if duration is not None:
+                content["target"] = _seconds(duration)
+            return ("run", content)
+        if view.state != "idle" or active is None:
+            return None
+        heard = self._finished.pop(entity_id, None)
+        ends_at = _number(active["content"].get("ends_at"))
+        ran_out = (heard is not None and now - heard <= COUNTDOWN_FINISH_SLACK_S) or (
+            active["content"].get("state") == STATE_RUNNING
+            and ends_at is not None
+            and abs(now - ends_at) <= COUNTDOWN_FINISH_SLACK_S
+        )
+        return ("done", LIVE_FINISHED if ran_out else LIVE_CANCELLED)
 
     def _judge_washer(
         self, entity_id: str, view: StateView, active: dict[str, Any] | None, now: float
@@ -1490,7 +1565,12 @@ class LiveActivities:
                     continue
                 if old is not None and same_facts(run["kind"], old, content):
                     continue
-                if old is not None and only_readings(old, content) and now - rec["sent_at"] < READING_GAP_S:
+                if (
+                    old is not None
+                    and run["kind"] != KIND_COUNTDOWN
+                    and only_readings(old, content)
+                    and now - rec["sent_at"] < READING_GAP_S
+                ):
                     self._at(("flush", entity_id), rec["sent_at"] + READING_GAP_S, lambda: self._push(entity_id))
                     continue
                 live = self._live("update", run, device_id, now)
@@ -1749,6 +1829,13 @@ class HassHooks:
             cb(data["entity_id"], _view_of(data.get("old_state")), _view_of(data.get("new_state")))
 
         return async_track_state_change_event(self._hass, sorted(entity_ids), handle)
+
+    def listen(self, event_type: str, cb: Callable[[dict[str, Any]], None]) -> Callable[[], None]:
+        @callback
+        def handle(event: Any) -> None:
+            cb(dict(event.data))
+
+        return self._hass.bus.async_listen(event_type, handle)
 
     def schedule(self, when: float, action: Callable[[], Awaitable[None]]) -> Callable[[], None]:
         from .timed_actions import HassHooks as TimerHooks

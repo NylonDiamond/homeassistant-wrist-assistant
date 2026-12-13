@@ -10,7 +10,8 @@ Covered: putting and clearing tokens, the Lock Screen switch and its kinds
 for an iPhone that holds an update token (never a second start), a timer's
 end with its reason, a garage door after five minutes open, heating that
 reaches its set point (with a reading at most once a minute), a washer that
-finishes, dismissing a done card, the priority of each push, the buttons,
+finishes, a timer helper that runs, pauses, restarts and ends (finished or
+cancelled), dismissing a done card, the priority of each push, the buttons,
 and a token the relay reports dead.
 
 Run with ``pytest --noconftest tests/test_live_activities.py``.
@@ -23,6 +24,7 @@ import contextlib
 import importlib.util
 import sys
 import types
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -182,6 +184,7 @@ class FakeHooks:
         # The result of the next sends, by token; ok with a relay token else.
         self.results: dict[str, Any] = {}
         self.calls: list[tuple[str, str, dict[str, Any], Any]] = []
+        self.listeners: dict[str, list[Any]] = {}
 
     def now(self) -> float:
         return self.clock.t
@@ -218,6 +221,14 @@ class FakeHooks:
 
         return cancel
 
+    def listen(self, event_type: str, cb):
+        self.listeners.setdefault(event_type, []).append(cb)
+
+        def remove() -> None:
+            self.listeners.get(event_type, []).remove(cb)
+
+        return remove
+
     def schedule(self, when: float, action):
         return self.clock.schedule(when, action)
 
@@ -249,6 +260,10 @@ class FakeHooks:
             self._cb(entity_id, old, new)
             # Home Assistant runs the sends a state change hands off as tasks.
             self.drain()
+
+    def fire(self, event_type: str, data: dict[str, Any]) -> None:
+        for cb in list(self.listeners.get(event_type, [])):
+            cb(dict(data))
 
     def drain(self) -> None:
         while self.jobs:
@@ -809,3 +824,170 @@ def test_a_restart_keeps_tokens_switches_and_runs(env):
     env.hooks.set_state("cover.garage", "closed")
     assert len(env.hooks.sent) == count + 1
     assert env.last()["content_state"]["reason"] == "closed"
+
+
+# ── timer helpers ────────────────────────────────────────────────────
+
+
+def _iso(when: float) -> str:
+    return datetime.fromtimestamp(when, tz=UTC).isoformat()
+
+
+def _countdown(env: Env, state: str = "idle", **attrs: Any) -> None:
+    env.hooks.set_state("timer.tea", state, {"friendly_name": "Tea", "duration": "0:25:00", **attrs})
+
+
+def _switched_countdown(env: Env) -> None:
+    env.hooks.states["timer.tea"] = env.mod.StateView(
+        "idle", {"friendly_name": "Tea", "duration": "0:25:00", "remaining": "0:25:00"}, NOW
+    )
+    env.put_start(PHONE)
+    env.switch("timer.tea")
+
+
+def _run_countdown(env: Env) -> int:
+    """Start the timer now; returns when it ends."""
+    ends_at = int(env.clock.t + 1500)
+    _countdown(env, "active", remaining="0:25:00", finishes_at=_iso(ends_at))
+    return ends_at
+
+
+def test_a_timer_helper_is_a_countdown(env):
+    env.hooks.states["timer.tea"] = env.mod.StateView("idle", {"duration": "0:25:00"}, NOW)
+    assert env.switch("timer.tea") == ["timer.tea"]
+    assert env.live.list_for(PHONE, "u1", ["timer.tea"])["kinds"] == {"timer.tea": "countdown"}
+
+
+def test_parse_duration_reads_home_assistants_spellings(env):
+    parse = env.mod.parse_duration
+    assert parse("0:25:00", None) == 1500
+    assert parse("1:02:03", None) == 3723
+    assert parse("1 day, 0:00:10", None) == 86410
+    assert parse("2 days, 1:00:00", None) == 2 * 86400 + 3600
+    assert parse("soon", None) is None
+
+
+def test_a_countdown_starts_when_it_runs(env):
+    _switched_countdown(env)
+    assert env.hooks.sent == []
+    ends_at = _run_countdown(env)
+    assert env.events() == [(PHONE, "start")]
+    live = env.last()
+    assert live["attributes"]["kind"] == "countdown" and live["attributes"]["domain"] == "timer"
+    assert live["content_state"] == {
+        "state": "running",
+        "started_at": ends_at - 1500,
+        "ends_at": ends_at,
+        "can_pause": True,
+    }
+    assert live["alert"] == {"title": "Tea", "body": "Ends in 25 min"}
+    assert live["stale_date"] == ends_at + 60
+    # Only someone who switched it on gets it.
+    assert all(device_id == PHONE for device_id, _event in env.events())
+
+
+def test_a_countdown_running_when_switched_on_starts_at_once(env):
+    ends_at = int(NOW + 600)
+    env.hooks.states["timer.tea"] = env.mod.StateView(
+        "active", {"friendly_name": "Tea", "duration": "0:25:00", "finishes_at": _iso(ends_at)}, NOW
+    )
+    env.put_start(PHONE)
+    env.switch("timer.tea")
+    assert env.events() == [(PHONE, "start")]
+    assert env.last()["content_state"]["started_at"] == ends_at - 1500
+    assert env.last()["alert"]["body"] == "Ends in 10 min"
+
+
+def test_a_paused_countdown_does_not_start(env):
+    _switched_countdown(env)
+    _countdown(env, "paused", remaining="0:10:00")
+    assert env.hooks.sent == []
+
+
+def test_a_countdown_pauses_resumes_and_restarts_as_updates(env):
+    _switched_countdown(env)
+    _run_countdown(env)
+    env.put_update("timer.tea")
+    count = len(env.hooks.sent)
+    # The same facts again send nothing: no readings by the minute.
+    env.clock.t = NOW + 30
+    env.hooks.set_state("timer.tea", "active", dict(env.hooks.states["timer.tea"].attributes))
+    assert len(env.hooks.sent) == count
+    # Paused with 15 minutes left.
+    env.clock.t = NOW + 600
+    _countdown(env, "paused", remaining="0:15:00")
+    assert env.last()["event"] == "update"
+    assert env.last()["content_state"] == {"state": "paused", "can_pause": True, "current": 900, "target": 1500}
+    assert env.hooks.sent[-1][4] == 10
+    assert env.last()["stale_date"] is None
+    # Resumed: running again to the new end.
+    env.clock.t = NOW + 900
+    resumed = int(env.clock.t + 900)
+    _countdown(env, "active", remaining="0:15:00", finishes_at=_iso(resumed))
+    assert env.last()["event"] == "update"
+    assert env.last()["content_state"]["ends_at"] == resumed
+    assert env.last()["stale_date"] == resumed + 60
+    # Restarted while running: one more update, never a second card.
+    restarted = int(env.clock.t + 1500)
+    _countdown(env, "active", remaining="0:25:00", finishes_at=_iso(restarted))
+    assert env.last()["event"] == "update"
+    assert env.last()["content_state"]["ends_at"] == restarted
+    assert [event for _d, event in env.events()].count("start") == 1
+
+
+def test_a_countdown_that_runs_out_is_finished(env):
+    _switched_countdown(env)
+    ends_at = _run_countdown(env)
+    env.put_update("timer.tea")
+    env.clock.t = ends_at
+    _countdown(env, "idle", remaining="0:25:00")
+    live = env.last()
+    assert live["event"] == "end"
+    assert live["content_state"]["state"] == "done" and live["content_state"]["reason"] == "finished"
+    assert live["dismissal_date"] == ends_at + 300
+
+
+def test_the_finished_event_counts_even_off_the_clock(env):
+    _switched_countdown(env)
+    ends_at = _run_countdown(env)
+    env.put_update("timer.tea")
+    # Home Assistant's clock and the attribute can disagree by a little.
+    env.clock.t = ends_at + 30
+    env.hooks.fire("timer.finished", {"entity_id": "timer.tea"})
+    _countdown(env, "idle")
+    assert env.last()["content_state"]["reason"] == "finished"
+
+
+def test_a_countdown_stopped_early_is_cancelled(env):
+    _switched_countdown(env)
+    _run_countdown(env)
+    env.put_update("timer.tea")
+    env.clock.t = NOW + 300
+    _countdown(env, "idle")
+    assert env.last()["event"] == "end"
+    assert env.last()["content_state"]["reason"] == "cancelled"
+
+
+def test_a_paused_countdown_cancelled_is_cancelled(env):
+    _switched_countdown(env)
+    _run_countdown(env)
+    env.put_update("timer.tea")
+    _countdown(env, "paused", remaining="0:25:00")
+    env.clock.t = NOW + 1500
+    _countdown(env, "idle")
+    assert env.last()["content_state"]["reason"] == "cancelled"
+
+
+def test_a_countdowns_buttons_call_its_services(env):
+    _switched_countdown(env)
+    _run_countdown(env)
+    env.action("timer.tea", "pause")
+    env.action("timer.tea", "resume")
+    env.action("timer.tea", "end")
+    assert env.hooks.calls == [
+        ("timer", "pause", {"entity_id": "timer.tea"}, "ctx"),
+        ("timer", "start", {"entity_id": "timer.tea"}, "ctx"),
+        ("timer", "cancel", {"entity_id": "timer.tea"}, "ctx"),
+    ]
+    for action in ("plus15", "close", "dock", "stop"):
+        env.refused(lambda action=action: env.action("timer.tea", action), "invalid")
