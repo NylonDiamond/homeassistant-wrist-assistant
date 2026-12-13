@@ -406,7 +406,7 @@
       "raw": "tellMe",
       "label": "Tell me",
       "category": "entityControl",
-      "icon": "bell",
+      "icon": "bell.fill",
       "color": "#FFCC42",
       "requiresPremium": false
     },
