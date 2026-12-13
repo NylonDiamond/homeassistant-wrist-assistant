@@ -731,6 +731,26 @@ def test_a_warm_boost_sets_now_and_puts_the_set_point_back(env):
     assert env.timers.snapshot() == {}
 
 
+def test_a_heat_cool_boost_sends_both_set_points_and_puts_both_back(env):
+    entity = "climate.my_ecobee"
+    env.hooks.states[entity] = "heat_cool"
+    env.hooks.attrs[entity] = {
+        "hvac_modes": ["off", "heat", "cool", "heat_cool"],
+        "preset_modes": None,
+        "temperature": None,
+        "target_temp_low": 68,
+        "target_temp_high": 77,
+        "min_temp": 45,
+        "max_temp": 92,
+    }
+    env.start(entity, 60, "restore", values={"target_temp_low": 72, "target_temp_high": 77})
+    assert env.hooks.data_calls == [(entity, "set_temperature", {"target_temp_low": 72.0, "target_temp_high": 77.0}, "u1")]
+    assert env.timers.snapshot()[entity]["back"] == {"target_temp_low": 68, "target_temp_high": 77}
+    env.hooks.run_due(NOW + 3600)
+    assert env.hooks.data_calls[-1] == (entity, "set_temperature", {"target_temp_low": 68, "target_temp_high": 77}, "u1")
+    assert env.hooks.events[-1]["reason"] == "time_up"
+
+
 def test_a_boost_changed_by_hand_is_not_put_back(env):
     entity = _thermostat(env)
     env.start(entity, 60, "restore", values={"temperature": 72})
@@ -867,6 +887,9 @@ def test_a_failed_boost_undoes_what_it_set_and_keeps_the_old_timer(env):
         {"temperature": "warm"},
         {"fan_mode": "high"},
         {"hvac_mode": "off", "temperature": 70},
+        {"target_temp_low": 70},
+        {"target_temp_low": 70, "target_temp_high": 75, "temperature": 72},
+        {"target_temp_low": 78, "target_temp_high": 75},
     ],
 )
 def test_a_bad_boost_is_refused(env, values):

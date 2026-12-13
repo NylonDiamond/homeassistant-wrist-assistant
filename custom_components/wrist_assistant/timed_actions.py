@@ -115,6 +115,9 @@ BOOST_KEYS: dict[str, dict[str, tuple[str, str | None]]] = {
         "hvac_mode": ("mode", "hvac_modes"),
         "preset_mode": ("mode", "preset_modes"),
         "temperature": ("number", None),
+        # A thermostat on heat_cool keeps two set points, always sent together.
+        "target_temp_low": ("number", None),
+        "target_temp_high": ("number", None),
     },
     "water_heater": {
         "away_mode": ("flag", None),
@@ -297,6 +300,10 @@ def _number(value: Any) -> float | None:
     return float(value)
 
 
+# The keys one set_temperature call carries together.
+_SET_POINT_PAIR = ("target_temp_low", "target_temp_high")
+
+
 def _valid_set(entity_id: str, raw: Any, attrs: dict[str, Any]) -> dict[str, Any]:
     """A boost's ``set``, checked against the entity's own lists and range."""
     keys = BOOST_KEYS[_domain(entity_id)]
@@ -333,6 +340,12 @@ def _valid_set(entity_id: str, raw: Any, attrs: dict[str, Any]) -> dict[str, Any
         raise TimedActionError("invalid", "on may only be false, alone")
     if out.get("hvac_mode") == "off" and len(out) > 1:
         raise TimedActionError("invalid", "hvac_mode off stands alone")
+    pair = [key for key in _SET_POINT_PAIR if key in out]
+    if pair:
+        if len(pair) != 2 or "temperature" in out:
+            raise TimedActionError("invalid", "target_temp_low and target_temp_high go together, without temperature")
+        if out["target_temp_low"] > out["target_temp_high"]:
+            raise TimedActionError("invalid", "target_temp_low is above target_temp_high")
     return out
 
 
@@ -388,6 +401,10 @@ def _apply_calls(entity_id: str, values: dict[str, Any], *, was_on: bool) -> lis
     for key in BOOST_KEYS[domain]:
         if key in values and key in services and values[key] is not None:
             calls.append((services[key], {key: values[key]}))
+    # A thermostat's two set points go in one call, as Home Assistant needs.
+    pair = {key: values[key] for key in _SET_POINT_PAIR if values.get(key) is not None}
+    if domain == "climate" and len(pair) == 2:
+        calls.append(("set_temperature", pair))
     return calls
 
 
