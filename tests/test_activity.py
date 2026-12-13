@@ -223,3 +223,29 @@ def test_contexts_are_capped(act):
         notes.note_context(f"c{index}", "phone1")
     assert not notes.knows("c0")
     assert notes.knows(f"c{act.MAX_CONTEXTS + 4}")
+
+
+def test_a_device_via_names_the_android_apps(act):
+    from types import SimpleNamespace as NS
+
+    assert act.device_via_of(NS(device_kind="iphone", platform=None)) == "iphone"
+    assert act.device_via_of(NS(device_kind="iphone", platform="ios")) == "iphone"
+    assert act.device_via_of(NS(device_kind="iphone", platform="android")) == "android"
+    assert act.device_via_of(NS(device_kind="watch", platform=None)) == "watch"
+    assert act.device_via_of(NS(device_kind="watch", platform="wearos")) == "wearos"
+    # A platform that does not fit the kind reads as the Apple one.
+    assert act.device_via_of(NS(device_kind="watch", platform="android")) == "watch"
+    assert act.device_via_of(NS(device_kind="iphone", platform="wearos")) == "iphone"
+
+
+def test_a_change_from_an_android_phone_names_it(act):
+    marks = {("light.dining", NOW): "a1"}
+    entry = {"entity_id": "light.dining", "when": NOW, "state": "on", "context_user_id": "u1"}
+    got = act.build_rows(
+        [entry],
+        entity_id="light.dining",
+        source_at=lambda e, w: marks.get((e, w)),
+        device_via={"a1": "android"}.get,
+        person_name=PEOPLE.get,
+    )[0]["by"]
+    assert got.get("via") == "android"

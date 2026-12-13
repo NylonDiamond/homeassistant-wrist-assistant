@@ -10,7 +10,9 @@ plus ``"by": {"kind", "name"?, "entity_id"?, "via"?}``, where ``kind`` is
 - ``automation`` or ``script``: the one that did it (``entity_id``, ``name``),
 - ``person``: a Home Assistant user, named by their person when one has the
   user. ``via`` is ``iphone`` or ``watch`` when the change came from a
-  HouseLit device of this home,
+  HouseLit device of this home, and ``android`` or ``wearos`` for the
+  Android apps (``device_platform.py``; the Apple apps read an unknown
+  ``via`` as none),
 - ``timer``: a HouseLit Timer ended,
 - ``entity``: another entity's change set it off (a group, a linked switch),
 - ``integration``: something outside, such as HomeKit or Alexa (``name``),
@@ -67,6 +69,21 @@ KIND_DEVICE = "device"
 
 VIA_IPHONE = "iphone"
 VIA_WATCH = "watch"
+VIA_ANDROID = "android"
+VIA_WEAROS = "wearos"
+
+
+def device_via_of(entry: Any) -> str:
+    """The ``via`` of a paired device's secret store entry: ``iphone`` or
+    ``android`` for a phone, ``watch`` or ``wearos`` for a watch. A platform
+    that does not fit the kind reads as the Apple one, as
+    ``device_platform.resolve_platform`` reads it."""
+    kind = getattr(entry, "device_kind", None)
+    platform = getattr(entry, "platform", None)
+    if kind == "iphone":
+        return VIA_ANDROID if platform == "android" else VIA_IPHONE
+    return VIA_WEAROS if platform == "wearos" else VIA_WATCH
+
 
 _EVENT_CALL_SERVICE = "call_service"
 _RUN_DOMAINS = {"automation": KIND_AUTOMATION, "script": KIND_SCRIPT}
@@ -174,8 +191,9 @@ def describe_cause(
     """The ``by`` of one logbook entry.
 
     ``person_name(user_id)`` gives ``(name, is_system)`` or None for a user
-    that is gone; ``device_via(device_id)`` gives ``iphone``, ``watch`` or
-    None for a device this home does not know.
+    that is gone; ``device_via(device_id)`` gives ``iphone``, ``watch``,
+    ``android`` or ``wearos`` (:func:`device_via_of`), or None for a device
+    this home does not know.
     """
     context_domain = entry.get("context_domain")
     context_entity = _text(entry.get("context_entity_id"))
@@ -328,7 +346,7 @@ async def async_activity(
         entry = secrets.get(device_id) if secrets is not None else None
         if entry is None:
             return None
-        return VIA_IPHONE if getattr(entry, "device_kind", None) == "iphone" else VIA_WATCH
+        return device_via_of(entry)
 
     changed_by = None
     if entity_id.startswith("lock."):
