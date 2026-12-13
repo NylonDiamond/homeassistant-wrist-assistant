@@ -719,7 +719,7 @@ const ENTITY_ID = /^([a-z_][a-z0-9_]*)\.([a-z0-9_]+)$/;
 // `macro` is a removed kind a stored page may still hold: no entity either.
 const NOT_ENTITIES = new Set([
   "page", "show_page", "status_page", "http_action", "macro", "template", "spacer", "multicam",
-  "point_control", "music_hub", "assist", "speak_message", "webhook_inbox", "divider",
+  "point_control", "music_hub", "assist", "speak_message", "house", "webhook_inbox", "divider",
 ]);
 
 /** Every Home Assistant entity id a document names, found under keys that

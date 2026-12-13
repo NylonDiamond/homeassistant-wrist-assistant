@@ -723,6 +723,11 @@ DEVICE_TAB_CAPABILITY = "device_tab"
 # `room_get` and `room_set` ops, everything in the room of one entity with
 # All off. The apps show the Room row in the More tab only when they see this.
 ROOM_TAB_CAPABILITY = "room_tab"
+# Leaving and Hush (house.py, app repo docs/leaving_hush_plan_2026-12.md): the
+# signed `house_get`, `house_leave`, `house_undo`, `house_hush` and
+# `house_rules_set` ops, one tap for the whole house. The apps show the
+# Leaving and Hush tiles and menu icons only when they see this.
+HOUSE_SWEEP_CAPABILITY = "house_sweep"
 # A ring sends the live door camera, with Unlock, Light and Talk (doorbell.py).
 DOORBELL_CAPABILITY = "doorbell"
 # Any camera with a speaker takes a spoken clip (camera_talk_list,

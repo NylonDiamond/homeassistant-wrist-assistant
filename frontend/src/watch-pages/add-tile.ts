@@ -350,7 +350,9 @@ function addApp(host: AddTileHost, view: AddTileView, button: WatchAppAddButton)
     host.requestUpdate();
     return;
   }
-  commit(host, view, watchAppAdd(button.key, host.hass), button.done);
+  // Leaving and Hush may be on a page once each: a second add names the tile.
+  const once = button.key === "leaving" || button.key === "hush" ? `The ${button.label} tile` : undefined;
+  commit(host, view, watchAppAdd(button.key, host.hass), button.done, once);
 }
 
 /** Add a Home map tile for one floor. A floor may be on a page once. */

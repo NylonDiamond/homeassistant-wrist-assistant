@@ -26,7 +26,7 @@ import {
   watchAddedCountText,
   watchLeftOutText,
 } from "../src/watch-pages/add-tile-list.js";
-import { type WatchPage, type WatchPageTile, type WatchPagesDocument, tileKindLabel, tileKindPlural } from "../src/watch-pages/model.js";
+import { type WatchPage, type WatchPageTile, type WatchPagesDocument, tileKindLabel, tileKindPlural, tileLabel } from "../src/watch-pages/model.js";
 import { type WatchAddRefusal, WATCH_TILE_APP, addNewWatchTile } from "../src/watch-pages/tile-new.js";
 
 function st(entityId: string, state: string, friendly?: string): HassEntityState {
@@ -397,13 +397,17 @@ describe("the app tile buttons", () => {
     return (doc.pages as WatchPage[])[0]!.items as WatchPageTile[];
   }
 
-  it("lists Music, then Template, Assist, Speak and Point control, and no Webhook inbox", () => {
-    expect(WATCH_APP_ADD_BUTTONS.map((b) => b.label)).toEqual(["Music", "Template", "Assist", "Speak", "Point control"]);
-    // The kind's one name, the one the tile list shows.
+  it("lists Music, then Template, Assist, Speak, Point control, Leaving and Hush, and no Webhook inbox", () => {
+    expect(WATCH_APP_ADD_BUTTONS.map((b) => b.label)).toEqual(["Music", "Template", "Assist", "Speak", "Point control", "Leaving", "Hush"]);
+    // The kind's one name, the one the tile list shows; Leaving and Hush are
+    // named by their own tile, as the tile list names them.
     const kindOf = { musicHub: "music_hub", template: "template", assist: "assist", speak: "speak_message", pointControl: "point_control" } as const;
-    for (const btn of WATCH_APP_ADD_BUTTONS) expect(btn.label).toBe(tileKindLabel(kindOf[btn.key]));
+    for (const btn of WATCH_APP_ADD_BUTTONS) {
+      if (btn.key === "leaving" || btn.key === "hush") expect(btn.label).toBe(tileLabel({ entityId: `house.${btn.key}` }));
+      else expect(btn.label).toBe(tileKindLabel(kindOf[btn.key]));
+    }
     expect(WATCH_APP_ADD_BUTTONS.find((x) => x.key === "speak")?.done).toBe("Added a Speak tile. Pick its speakers in the tile's settings before saving.");
-    expect(WATCH_APP_ADD_BUTTONS.map((b) => b.chip)).toEqual(["Media", "Others", "Others", "Others", "Others"]);
+    expect(WATCH_APP_ADD_BUTTONS.map((b) => b.chip)).toEqual(["Media", "Others", "Others", "Others", "Others", "Others", "Others"]);
     expect(WATCH_APP_ADD_BUTTONS.some((b) => /inbox|webhook/i.test(b.label))).toBe(false);
   });
 
@@ -413,6 +417,30 @@ describe("the app tile buttons", () => {
     expect(watchAppAdd("pointControl", hass)).toEqual({ kind: "pointControl" });
     expect(watchAppAdd("assist", hass)).toEqual({ kind: "entity", entityId: "assist.voice_hub", picker: "assist" });
     expect(watchAppAdd("speak", hass)).toEqual({ kind: "entity", entityId: "speak_message.voice_hub", picker: "speakMessage" });
+    expect(watchAppAdd("leaving", hass)).toEqual({ kind: "entity", entityId: "house.leaving" });
+    expect(watchAppAdd("hush", hass)).toEqual({ kind: "entity", entityId: "house.hush" });
+  });
+
+  it("adds Leaving and Hush once each per page, with their own name, icon and color", () => {
+    let doc = document();
+    let n = 0;
+    const add = (key: "leaving" | "hush") => addNewWatchTile(doc, "P1", watchAppAdd(key, { states: MUSIC_HOME }), { newId: () => `h-${n++}` });
+    for (const key of ["leaving", "hush"] as const) {
+      const first = add(key);
+      expect(first.refusal, key).toBeUndefined();
+      doc = first.document;
+      // A second of the same tile is refused, and the page stays as it was.
+      const again = add(key);
+      expect(again.refusal, key).toBe("onPage");
+      expect(again.document, key).toBe(doc);
+    }
+    expect(tilesOf(doc).map((t) => [t.entityId, t.customLabel, t.icon, t.color])).toEqual([
+      ["house.leaving", "Leaving", "figure.walk.departure", "#5E5CE6"],
+      ["house.hush", "Hush", "speaker.slash.fill", "#12B5AD"],
+    ]);
+    // A tap runs it; no hold slide of its own.
+    expect(tilesOf(doc).every((t) => t.singleTapAction === undefined && t.holdSlideActions === undefined)).toBe(true);
+    expect(watchAddRefusalText("onPage", "The Hush tile")).toBe("The Hush tile is already on this page.");
   });
 
   it("gives a music hub the home's media players and lists the ones that can group, by id", () => {
@@ -457,10 +485,10 @@ describe("the app tile buttons", () => {
     }
   });
 
-  it("adds every app tile more than once to the same page", () => {
+  it("adds every app tile but Leaving and Hush more than once to the same page", () => {
     let doc = document();
     let n = 0;
-    for (const b of WATCH_APP_ADD_BUTTONS) {
+    for (const b of WATCH_APP_ADD_BUTTONS.filter((x) => x.key !== "leaving" && x.key !== "hush")) {
       for (let i = 0; i < 2; i += 1) {
         const result = addNewWatchTile(doc, "P1", watchAppAdd(b.key, { states: MUSIC_HOME }), { newId: () => `n-${n++}` });
         expect(result.refusal, b.key).toBeUndefined();
@@ -488,6 +516,7 @@ describe("the app tile buttons", () => {
   it("gives each button its tile's icon and one short line", () => {
     expect(WATCH_APP_ADD_BUTTONS.map((b) => b.icon)).toEqual([
       "music.note.house", "chevron.left.forwardslash.chevron.right", "waveform.and.mic", "message.and.waveform", "hand.point.up.left",
+      "figure.walk.departure", "speaker.slash.fill",
     ]);
     for (const b of WATCH_APP_ADD_BUTTONS) expect(b.hint.length, b.key).toBeLessThanOrEqual(48);
   });

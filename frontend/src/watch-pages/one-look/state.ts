@@ -779,7 +779,7 @@ const SENSOR_TILE_KINDS: ReadonlySet<string> = new Set([
 
 /** The app's own kinds, drawn without an entity. */
 const VIRTUAL_KINDS: ReadonlySet<string> = new Set([
-  "assist", "speak_message", "http_action", "macro", "webhook_inbox", "point_control", "music_hub", "multicam", "page", "show_page", "status_page",
+  "assist", "speak_message", "house", "http_action", "macro", "webhook_inbox", "point_control", "music_hub", "multicam", "page", "show_page", "status_page",
 ]);
 
 function num(value: unknown): number | undefined {
@@ -1037,7 +1037,7 @@ function virtualKindState(
       // Each cell draws its own LIVE, so the tile never does.
       return kindState(oneLookCameraTile(tile.cameraDisplayMode === "preview", false));
     default:
-      // Speak, a page, a peek page, a status page: only the name.
+      // Speak, Leaving, Hush, a page, a peek page, a status page: only the name.
       return kindState(oneLookAction());
   }
 }

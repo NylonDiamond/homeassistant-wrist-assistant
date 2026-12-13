@@ -199,6 +199,7 @@ export const VIRTUAL_TILE_KINDS: Readonly<Record<string, string>> = {
   music_hub: "Music",
   assist: "Assist",
   speak_message: "Speak",
+  house: "Leaving and Hush",
   webhook_inbox: "Webhook inbox",
   divider: "Header",
   map: "Map",
@@ -374,6 +375,13 @@ export const WATCH_KIND_FALLBACK_LABELS: Readonly<Record<string, string>> = {
   music_hub: tileApp.musicHub.add.customLabel,
 };
 
+/** The two whole-house tiles (`house.leaving`, `house.hush`, app repo
+ * docs/leaving_hush_plan_2026-12.md), by entity id: the name and SF Symbol
+ * each draws with none of its own (`tile-app.json` `house.add`). */
+export const WATCH_HOUSE_TILES: Readonly<Record<string, { customLabel: string; icon: string }>> = Object.fromEntries(
+  Object.values(tileApp.house.add).map((a) => [a.entityId, { customLabel: a.customLabel, icon: a.icon }]),
+);
+
 /** The name a webhook inbox tile with no label draws: "#<topic>", else
  * "Inbox" for every topic. */
 export function watchInboxFallbackLabel(entityId: string): string {
@@ -383,7 +391,7 @@ export function watchInboxFallbackLabel(entityId: string): string {
 
 /** The app kinds the watch draws with no second line under the name (no
  * kind, no state): a template draws only its text. */
-const NO_KIND_LINE: ReadonlySet<string> = new Set(["assist", "speak_message", "point_control", "template", "designer"]);
+const NO_KIND_LINE: ReadonlySet<string> = new Set(["assist", "speak_message", "house", "point_control", "template", "designer"]);
 
 /** Whether the preview draws a virtual kind's name as a second line under
  * the tile's name, as the watch does for a page link and the like. */
@@ -596,7 +604,8 @@ const DEFAULT_SYMBOLS: Readonly<Record<string, string>> = {
 export function tileSymbol(tile: WatchPageTile): string | undefined {
   const own = typeof tile.icon === "string" ? tile.icon.trim() : "";
   if (own !== "") return own;
-  return DEFAULT_SYMBOLS[tileKind(tileEntityId(tile))];
+  const entityId = tileEntityId(tile);
+  return WATCH_HOUSE_TILES[entityId]?.icon ?? DEFAULT_SYMBOLS[tileKind(entityId)];
 }
 
 // ── labels and state ─────────────────────────────────────────────────────
@@ -630,6 +639,7 @@ export function tileLabel(
     if (page) return watchPageName(page);
   }
   if (kind === "webhook_inbox") return watchInboxFallbackLabel(entityId);
+  if (kind === "house" && Object.hasOwn(WATCH_HOUSE_TILES, entityId)) return WATCH_HOUSE_TILES[entityId]!.customLabel;
   if (isVirtualTileKind(kind)) return WATCH_KIND_FALLBACK_LABELS[kind] ?? tileKindLabel(kind);
   if (isWatchRemovedTileKind(kind)) return REMOVED_TILE_KINDS[kind]!;
   const name =states?.[entityId]?.attributes?.friendly_name;

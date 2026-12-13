@@ -146,7 +146,7 @@ describe("tile kinds", () => {
 
   it("names every virtual kind, known domains plainly, and the rest readably", () => {
     for (const kind of ["page", "show_page", "status_page", "http_action", "template", "spacer", "multicam",
-      "point_control", "music_hub", "assist", "speak_message", "webhook_inbox", "divider"]) {
+      "point_control", "music_hub", "assist", "speak_message", "house", "webhook_inbox", "divider"]) {
       expect(tileClass(`${kind}.x`), kind).not.toBe("entity");
       expect(tileKindLabel(kind), kind).not.toMatch(/_/);
     }
@@ -292,10 +292,15 @@ describe("labels and state", () => {
     expect(tileLabel({ entityId: "webhook_inbox.all" })).toBe("Inbox");
     expect(tileLabel({ entityId: "webhook_inbox.alerts" })).toBe("#alerts");
     expect(tileLabel({ entityId: "speak_message.voice_hub", customLabel: "Say" })).toBe("Say");
+    // Leaving and Hush are named, and drawn, by their own tile.
+    expect(tileLabel({ entityId: "house.leaving" })).toBe("Leaving");
+    expect(tileLabel({ entityId: "house.hush" })).toBe("Hush");
+    expect(tileSymbol({ entityId: "house.leaving" })).toBe("figure.walk.departure");
+    expect(tileSymbol({ entityId: "house.hush" })).toBe("speaker.slash.fill");
   });
 
   it("draws no kind line under assist, speak, point control and template tiles, and keeps it for the others", () => {
-    for (const kind of ["assist", "speak_message", "point_control", "template"]) expect(tileDrawsKindLine(kind), kind).toBe(false);
+    for (const kind of ["assist", "speak_message", "house", "point_control", "template"]) expect(tileDrawsKindLine(kind), kind).toBe(false);
     for (const kind of ["page", "show_page", "status_page", "http_action", "multicam", "music_hub", "webhook_inbox"]) {
       expect(tileDrawsKindLine(kind), kind).toBe(true);
     }

@@ -150,6 +150,8 @@
       "ttsMenu",
       "speakPhrase",
       "speakMessage",
+      "leaving",
+      "hush",
       "remoteTogglePower",
       "remoteDpad",
       "remoteUp",

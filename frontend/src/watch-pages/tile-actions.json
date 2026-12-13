@@ -113,6 +113,10 @@
     {
       "raw": "runMacro",
       "label": "Macro (Removed)"
+    },
+    {
+      "raw": "houseSweep",
+      "label": "Run"
     }
   ],
   "unknownActionLabel": "Update App",
@@ -568,6 +572,27 @@
       "labels": {
         "toggle": "Toggle Fan",
         "openControl": "Open Fan Controls",
+        "none": "None",
+        "triggerEntity": "Trigger Entity",
+        "httpAction": "Run HTTP Action"
+      }
+    },
+    "house": {
+      "tapPicker": true,
+      "holdSlidePicker": true,
+      "tapActions": ["houseSweep", "openControl", "none"],
+      "defaultTap": "houseSweep",
+      "absentTap": "houseSweep",
+      "holdSlideActions": ["houseSweep", "openControl", "triggerEntity", "httpAction", "none"],
+      "holdSlideDefaults": {},
+      "defaultRequiresConfirmation": false,
+      "dimWhenOff": false,
+      "activeIconAnimation": false,
+      "activeIconAnimationDefault": false,
+      "skipConditions": false,
+      "labels": {
+        "houseSweep": "Run",
+        "openControl": "Open Controls",
         "none": "None",
         "triggerEntity": "Trigger Entity",
         "httpAction": "Run HTTP Action"

@@ -379,6 +379,16 @@ def test_room_tab_is_wired() -> None:
     assert '"room_get": _op_room_get,' in views
     assert '"room_set": _op_room_set,' in views
 
+def test_house_sweep_is_wired() -> None:
+    """Leaving and Hush (house.py): the capability is advertised and every
+    op is routed."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(HOUSE_SWEEP_CAPABILITY)" in setup
+    views = (_PKG / "wa_v2_views.py").read_text()
+    for op in ("get", "leave", "undo", "hush", "rules_set"):
+        assert f'"house_{op}": _op_house_{op},' in views
+
+
 def test_doorbell_is_wired() -> None:
     """Doorbell (doorbell.py): the capability is advertised, the listener
     starts once Home Assistant has started, and the ops are routed."""

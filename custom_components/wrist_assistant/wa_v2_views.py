@@ -1801,6 +1801,82 @@ async def _op_room_set(ctx: _OpContext) -> Response:
         )
     return ctx.signed_json({"ok": True, **reply})
 
+_HOUSE_STATUS = {
+    "invalid": 400,
+    "no_undo": 409,
+    "not_permitted": NOT_PERMITTED_STATUS,
+}
+
+
+def _house_refused(ctx: _OpContext, err: Exception) -> Response:
+    return ctx.signed_json(
+        {"ok": False, "error": err.code, "message": str(err)},  # type: ignore[attr-defined]
+        status=_HOUSE_STATUS.get(err.code, 400),  # type: ignore[attr-defined]
+    )
+
+
+async def _op_house_get(ctx: _OpContext) -> Response:
+    """Leaving and Hush as the house is now: ``{full?}``. Reply ``{"ok": true,
+    "leave", "kept", "playing", "hushed", "undo", "all"?}`` (house.py)."""
+    from .house import HouseError, async_house
+
+    try:
+        reply = await async_house(ctx.hass, ctx.payload.get("full"), ctx.user_id)
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_house_leave(ctx: _OpContext) -> Response:
+    """Leaving: turns off the house but what is kept, ``{skip?}``. Reply
+    ``{"ok": true, "changed", ...house_get}``."""
+    from .house import HouseError, async_house_leave
+
+    try:
+        reply = await async_house_leave(ctx.hass, ctx.payload.get("skip"), ctx.user_id, ctx.new_context())
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_house_undo(ctx: _OpContext) -> Response:
+    """Puts back this user's last Leaving. Reply ``{"ok": true, "changed",
+    ...house_get}``, or ``no_undo``."""
+    from .house import HouseError, async_house_undo
+
+    try:
+        reply = await async_house_undo(ctx.hass, ctx.user_id, ctx.new_context())
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_house_hush(ctx: _OpContext) -> Response:
+    """Hush: ``{to: "hush" | "play"}``. Reply ``{"ok": true, "changed",
+    ...house_get}``."""
+    from .house import HouseError, async_house_hush
+
+    try:
+        reply = await async_house_hush(ctx.hass, ctx.payload.get("to"), ctx.user_id, ctx.new_context())
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_house_rules_set(ctx: _OpContext) -> Response:
+    """Saves what Leaving keeps on and the switches it turns off too:
+    ``{keep, add}``. Reply ``{"ok": true, ...house_get with all}``."""
+    from .house import HouseError, async_house_rules_set
+
+    try:
+        reply = await async_house_rules_set(
+            ctx.hass, ctx.payload.get("keep"), ctx.payload.get("add"), ctx.user_id
+        )
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
 _DOORBELL_STATUS = {
     "invalid": 400,
     "not_found": 404,
@@ -7829,6 +7905,12 @@ _OP_HANDLERS: dict[str, Any] = {
     "device_get": _op_device_get,
     "room_get": _op_room_get,
     "room_set": _op_room_set,
+    # Leaving and Hush (house.py).
+    "house_get": _op_house_get,
+    "house_leave": _op_house_leave,
+    "house_undo": _op_house_undo,
+    "house_hush": _op_house_hush,
+    "house_rules_set": _op_house_rules_set,
     "doorbell_list": _op_doorbell_list,
     "doorbell_get": _op_doorbell_get,
     "doorbell_set": _op_doorbell_set,

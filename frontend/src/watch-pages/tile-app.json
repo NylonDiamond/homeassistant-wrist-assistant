@@ -2726,6 +2726,26 @@
     "sizes": [[6, 4], [12, 4], [6, 6], [12, 6], [12, 8], [12, 12]],
     "minAppVersion": "3.3"
   },
+  "house": {
+    "note": "Leaving and Hush (docs/leaving_hush_plan_2026-12.md in the app repo): two fixed ids, house.leaving and house.hush, with no Home Assistant entity, drawn by both devices. Each may be on a page once. A tap runs it (houseSweep); a hold on Leaving opens its list. The devices ask the integration's house_get for the status line. No hold menu, no task of its own.",
+    "add": {
+      "leaving": {
+        "entityId": "house.leaving",
+        "icon": "figure.walk.departure",
+        "hex": "#5E5CE6",
+        "customLabel": "Leaving",
+        "chip": "Others"
+      },
+      "hush": {
+        "entityId": "house.hush",
+        "icon": "speaker.slash.fill",
+        "hex": "#12B5AD",
+        "customLabel": "Hush",
+        "chip": "Others"
+      }
+    },
+    "duplicatesAllowed": false
+  },
   "resets": {
     "data": "Reset Data on an assist or speak tile writes resets.data of tile-special.json, which removes assistReplyOutputMode too.",
     "none": ["template", "musicHub", "pointControl", "designer"]

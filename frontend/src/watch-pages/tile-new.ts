@@ -168,9 +168,22 @@ interface TileAppTable {
   pointControl: { add: AppAddSpec };
   assist: { add: { entityId: string; picker: string; extras?: Record<string, unknown> } };
   speak: { add: { entityId: string; picker: string; extras?: Record<string, unknown> } };
+  house: { add: Record<WatchHouseTile, HouseAddSpec> };
   phoneTiles: Record<WatchPhoneAddKind, { add: PhoneAddSpec }>;
   homeMap: { add: AppAddSpec & { colSpan: number; rowSpan: number } };
   designer: { add: AppAddSpec; sizes: [number, number][]; minAppVersion: string };
+}
+
+/** The two whole-house tiles (app repo docs/leaving_hush_plan_2026-12.md). */
+export type WatchHouseTile = "leaving" | "hush";
+
+/** A whole-house tile's add: its one fixed entity id, with a fixed icon,
+ * color and label, never the theme's. */
+interface HouseAddSpec {
+  entityId: string;
+  icon: string;
+  hex: string;
+  customLabel: string;
 }
 
 /** A tile only the iPhone draws (`tile-app.json` `phoneTiles`): an app tile
@@ -444,6 +457,8 @@ export function watchEntityLabel(entityId: string, friendlyName?: string, picker
   const kind = picker ?? tileKind(entityId);
   if (kind === "assist") return TABLE.label.assist;
   if (kind === "speak_message" || kind === "speakMessage") return TABLE.label.speak_message;
+  const house = houseSpec(entityId);
+  if (house !== undefined) return house.customLabel;
   if (friendlyName !== undefined && friendlyName !== "") return friendlyName;
   return watchCapitalized(tileTarget(entityId).replaceAll("_", " "));
 }
@@ -529,6 +544,8 @@ export function watchEntityDefaults(
   add: WatchEntityAdd,
   page: WatchPage | undefined,
 ): { icon: string | undefined; color: string | undefined } {
+  const house = houseSpec(add.entityId);
+  if (house !== undefined) return { icon: house.icon, color: house.hex };
   const domain = tileKind(add.entityId);
   const spec = own(TABLE.domains, domain);
   if (spec === undefined) {
@@ -661,6 +678,19 @@ const APP_ENTITY_EXTRAS: Readonly<Record<string, Record<string, unknown>>> = Obj
  * may repeat on a page. */
 export const WATCH_ASSIST_ENTITY_ID = APP.assist.add.entityId;
 export const WATCH_SPEAK_ENTITY_ID = APP.speak.add.entityId;
+
+/** The entity ids of the two whole-house tiles, `house.leaving` and
+ * `house.hush`: one fixed id each, and each may be on a page once. */
+export const WATCH_HOUSE_ENTITY_IDS: Readonly<Record<WatchHouseTile, string>> = {
+  leaving: APP.house.add.leaving.entityId,
+  hush: APP.house.add.hush.entityId,
+};
+
+/** The add of a whole-house tile by its entity id, undefined for any other. */
+function houseSpec(entityId: string): HouseAddSpec | undefined {
+  if (tileKind(entityId) !== "house") return undefined;
+  return Object.values(APP.house.add).find((a) => a.entityId === entityId);
+}
 
 /**
  * A new entity tile (`addEntityByDomain`): the fresh keys, `entityId`,

@@ -687,6 +687,24 @@
       "description": "Dictate a message to speak on your speakers"
     },
     {
+      "raw": "leaving",
+      "label": "Leaving",
+      "category": "quickAction",
+      "icon": "figure.walk.departure",
+      "color": "#5E5CE6",
+      "requiresPremium": false,
+      "description": "Turn off the lights, fans and players in the house, with Undo"
+    },
+    {
+      "raw": "hush",
+      "label": "Hush",
+      "category": "quickAction",
+      "icon": "speaker.slash.fill",
+      "color": "#12B5AD",
+      "requiresPremium": false,
+      "description": "Quiet every playing player, and play them again"
+    },
+    {
       "raw": "remoteTogglePower",
       "label": "Power Toggle",
       "category": "remote",
@@ -1018,7 +1036,7 @@
     },
     {
       "category": "quickAction",
-      "actions": ["assist", "ttsMenu", "speakMessage", "broadcast", "triggerEntity", "runHTTPAction"]
+      "actions": ["assist", "ttsMenu", "speakMessage", "broadcast", "leaving", "hush", "triggerEntity", "runHTTPAction"]
     },
     {
       "category": "information",
