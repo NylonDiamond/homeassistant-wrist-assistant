@@ -1571,6 +1571,9 @@ async def _op_timed_action_start(ctx: _OpContext) -> Response:
     With the capability ``activity`` an automation may be paused (``end``
     ``on``), and ``until`` (``"morning"`` or an epoch time) may stand for
     ``minutes``.
+    With the capability ``boosts`` a climate, water heater, humidifier or fan
+    takes ``end`` ``restore`` and ``set``, the change to make now; Home
+    Assistant puts the values from before back when the time is up.
 
     The entity is set to the other state now if it is not there yet, as the
     bound user, and to ``end`` when the time is up. Reply
@@ -1588,6 +1591,7 @@ async def _op_timed_action_start(ctx: _OpContext) -> Response:
             ctx.payload.get("end"),
             ctx.user_id,
             until=ctx.payload.get("until"),
+            values=ctx.payload.get("set"),
         )
     except TimedActionError as err:
         return _timed_action_refusal(ctx, err.code, err.message)

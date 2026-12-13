@@ -52,6 +52,7 @@ from .complication_store import ComplicationStore, ComplicationStoreError
 from .complication_ws import async_register_websocket_commands
 from .const import (
     ACTIVITY_CAPABILITY,
+    BOOSTS_CAPABILITY,
     DEVICE_TAB_CAPABILITY,
     DOORBELL_CAPABILITY,
     CLIENT_CERTIFICATE_CAPABILITY,
@@ -1375,6 +1376,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _timer_entity_changed))
     coordinator.register_capability(TIMED_ACTIONS_CAPABILITY)
     coordinator.register_capability(TIMED_ACTIONS_KINDS_CAPABILITY)
+    # Boosts (docs/boost_plan_2026-12.md in the app repo): a timer that
+    # changes a climate, water heater, humidifier or fan now and puts it back.
+    coordinator.register_capability(BOOSTS_CAPABILITY)
 
     @callback
     def _activity_change(event: Event) -> None:

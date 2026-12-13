@@ -96,6 +96,11 @@ class FakeHooks:
         self.refused_users: set[str] = set()
         self.fail_calls = False
         self._next = 0
+        self.attrs: dict[str, dict[str, Any]] = {}
+        # Boost calls: (entity_id, service, data, user_id).
+        self.data_calls: list[tuple[str, str, dict[str, Any], str | None]] = []
+        # The service names whose boost call fails.
+        self.fail_services: set[str] = set()
 
     def now(self) -> float:
         return self.t
@@ -114,6 +119,34 @@ class FakeHooks:
             raise self.mod.TimedActionError("failed", "device offline")
         self.calls.append((entity_id, service, user_id))
         self.states[entity_id] = SERVICE_STATES[service]
+
+    def attributes_of(self, entity_id: str) -> dict[str, Any]:
+        return dict(self.attrs.get(entity_id, {}))
+
+    async def call_with(self, entity_id: str, service: str, data: dict[str, Any], user_id: str | None) -> None:
+        if self.fail_calls or service in self.fail_services:
+            raise self.mod.TimedActionError("failed", "device offline")
+        self.data_calls.append((entity_id, service, dict(data), user_id))
+        attrs = self.attrs.setdefault(entity_id, {})
+        domain = entity_id.split(".", 1)[0]
+        if service == "turn_off":
+            self.states[entity_id] = "off"
+        elif service == "turn_on":
+            self.states[entity_id] = "on"
+        elif service == "set_hvac_mode":
+            self.states[entity_id] = data["hvac_mode"]
+        elif service == "set_operation_mode":
+            attrs["operation_mode"] = data["operation_mode"]
+            self.states[entity_id] = data["operation_mode"]
+        elif service == "set_away_mode":
+            attrs["away_mode"] = "on" if data["away_mode"] else "off"
+        else:
+            for key, value in data.items():
+                attrs[key] = value
+            if domain == "fan":
+                self.states[entity_id] = "on"
+                if service == "set_percentage":
+                    attrs["preset_mode"] = None
 
     def schedule(self, when: float, action):
         self._next += 1
@@ -665,3 +698,202 @@ def test_a_stored_end_of_another_kind_is_skipped(env):
     }
     again = env.new_timers()
     assert set(again.snapshot()) == {"cover.garage_door"}
+
+
+# ── boosts ───────────────────────────────────────────────────────────
+
+
+def _thermostat(env, entity_id: str = "climate.upstairs") -> str:
+    env.hooks.states[entity_id] = "heat"
+    env.hooks.attrs[entity_id] = {
+        "hvac_modes": ["off", "heat", "cool"],
+        "preset_modes": ["none", "eco", "away"],
+        "preset_mode": "none",
+        "temperature": 66.0,
+        "min_temp": 45,
+        "max_temp": 90,
+    }
+    return entity_id
+
+
+def test_a_warm_boost_sets_now_and_puts_the_set_point_back(env):
+    entity = _thermostat(env)
+    ends_at = env.start(entity, 60, "restore", values={"temperature": 72})
+    assert ends_at == int(NOW + 3600)
+    assert env.hooks.data_calls == [(entity, "set_temperature", {"temperature": 72.0}, "u1")]
+    snap = env.timers.snapshot()[entity]
+    assert snap["end"] == "restore"
+    assert snap["set"] == {"temperature": 72.0}
+    assert snap["back"] == {"temperature": 66.0}
+    env.hooks.run_due(NOW + 3600)
+    assert env.hooks.data_calls[-1] == (entity, "set_temperature", {"temperature": 66.0}, "u1")
+    assert env.hooks.events[-1] == {"entity_id": entity, "end": "restore", "reason": "time_up"}
+    assert env.timers.snapshot() == {}
+
+
+def test_a_boost_changed_by_hand_is_not_put_back(env):
+    entity = _thermostat(env)
+    env.start(entity, 60, "restore", values={"temperature": 72})
+    env.hooks.attrs[entity]["temperature"] = 68.0
+    env.hooks.run_due(NOW + 3600)
+    assert len(env.hooks.data_calls) == 1
+    assert env.hooks.attrs[entity]["temperature"] == 68.0
+    assert env.hooks.events[-1]["reason"] == "changed"
+
+
+def test_an_eco_preset_goes_back_to_none(env):
+    entity = _thermostat(env)
+    env.start(entity, 30, "restore", values={"preset_mode": "eco"})
+    env.hooks.run_due(NOW + 1800)
+    assert env.hooks.data_calls[-1] == (entity, "set_preset_mode", {"preset_mode": "none"}, "u1")
+
+
+def test_off_for_two_hours_turns_the_heat_back_on(env):
+    entity = _thermostat(env)
+    env.start(entity, 120, "restore", values={"hvac_mode": "off"})
+    assert env.hooks.states[entity] == "off"
+    env.hooks.run_due(NOW + 7200)
+    assert env.hooks.data_calls[-1] == (entity, "set_hvac_mode", {"hvac_mode": "heat"}, "u1")
+
+
+def test_heat_from_off_turns_off_last(env):
+    entity = _thermostat(env)
+    env.hooks.states[entity] = "off"
+    env.start(entity, 60, "restore", values={"hvac_mode": "heat", "temperature": 70})
+    assert [c[1] for c in env.hooks.data_calls] == ["set_hvac_mode", "set_temperature"]
+    env.hooks.run_due(NOW + 3600)
+    assert [c[1] for c in env.hooks.data_calls[2:]] == ["set_temperature", "set_hvac_mode"]
+    assert env.hooks.states[entity] == "off"
+
+
+def test_end_now_puts_back_even_after_a_change(env):
+    entity = _thermostat(env)
+    env.start(entity, 60, "restore", values={"temperature": 72})
+    env.hooks.attrs[entity]["temperature"] = 70.0
+    assert env.change(entity, end="now") is None
+    assert env.hooks.attrs[entity]["temperature"] == 66.0
+    assert env.hooks.events[-1]["reason"] == "ended_now"
+
+
+def test_cancel_keeps_the_boost(env):
+    entity = _thermostat(env)
+    env.start(entity, 60, "restore", values={"temperature": 72})
+    env.change(entity, end="cancel")
+    assert env.hooks.attrs[entity]["temperature"] == 72.0
+    assert env.timers.snapshot() == {}
+
+
+def test_a_boost_over_a_boost_goes_back_to_before_both(env):
+    entity = _thermostat(env)
+    env.start(entity, 60, "restore", values={"temperature": 72})
+    env.start(entity, 30, "restore", values={"temperature": 70})
+    assert env.timers.snapshot()[entity]["back"] == {"temperature": 66.0}
+    env.hooks.run_due(NOW + 1800)
+    assert env.hooks.attrs[entity]["temperature"] == 66.0
+
+
+def test_a_turbo_boost_on_a_fan_that_was_off_turns_it_off(env):
+    env.hooks.states["fan.winix"] = "off"
+    env.hooks.attrs["fan.winix"] = {"preset_modes": ["auto", "turbo", "sleep"], "preset_mode": None, "percentage": 0}
+    env.start("fan.winix", 20, "restore", values={"preset_mode": "turbo"})
+    assert env.hooks.states["fan.winix"] == "on"
+    env.hooks.run_due(NOW + 1200)
+    assert env.hooks.data_calls[-1] == ("fan.winix", "turn_off", {}, "u1")
+
+
+def test_a_fan_on_auto_goes_back_to_its_preset_not_its_speed(env):
+    env.hooks.states["fan.winix"] = "on"
+    env.hooks.attrs["fan.winix"] = {"preset_modes": ["auto", "turbo"], "preset_mode": "auto", "percentage": 40}
+    env.start("fan.winix", 20, "restore", values={"percentage": 100})
+    env.hooks.run_due(NOW + 1200)
+    assert env.hooks.data_calls[-1] == ("fan.winix", "set_preset_mode", {"preset_mode": "auto"}, "u1")
+
+
+def test_fan_off_for_an_hour_turns_back_on(env):
+    env.hooks.states["fan.winix"] = "on"
+    env.hooks.attrs["fan.winix"] = {"preset_modes": ["auto"], "preset_mode": "auto"}
+    env.start("fan.winix", 60, "restore", values={"on": False})
+    assert env.hooks.states["fan.winix"] == "off"
+    env.hooks.run_due(NOW + 3600)
+    assert env.hooks.data_calls[-1] == ("fan.winix", "turn_on", {}, "u1")
+
+
+def test_a_water_heater_high_demand_goes_back_to_eco(env):
+    entity = "water_heater.tank"
+    env.hooks.states[entity] = "eco"
+    env.hooks.attrs[entity] = {"operation_list": ["eco", "high_demand", "off"], "operation_mode": "eco", "temperature": 120}
+    env.start(entity, 60, "restore", values={"operation_mode": "high_demand"})
+    env.hooks.run_due(NOW + 3600)
+    assert env.hooks.data_calls[-1] == (entity, "set_operation_mode", {"operation_mode": "eco"}, "u1")
+
+
+def test_a_humidifier_that_was_off_turns_on_for_its_boost_and_off_after(env):
+    entity = "humidifier.bedroom"
+    env.hooks.states[entity] = "off"
+    env.hooks.attrs[entity] = {"available_modes": ["normal", "boost"], "mode": "normal", "humidity": 45}
+    env.start(entity, 30, "restore", values={"mode": "boost"})
+    assert [c[1] for c in env.hooks.data_calls] == ["turn_on", "set_mode"]
+    env.hooks.run_due(NOW + 1800)
+    assert env.hooks.data_calls[-1] == (entity, "turn_off", {}, "u1")
+
+
+def test_an_unavailable_thing_is_put_back_on_a_retry(env):
+    entity = _thermostat(env)
+    env.start(entity, 60, "restore", values={"temperature": 72})
+    env.hooks.states[entity] = "unavailable"
+    env.hooks.run_due(NOW + 3600)
+    assert len(env.hooks.data_calls) == 1
+    env.hooks.states[entity] = "heat"
+    env.hooks.run_due(NOW + 3600 + 10)
+    assert env.hooks.attrs[entity]["temperature"] == 66.0
+
+
+def test_a_failed_boost_undoes_what_it_set_and_keeps_the_old_timer(env):
+    entity = _thermostat(env)
+    env.hooks.states[entity] = "off"
+    env.hooks.fail_services = {"set_temperature"}
+    env.refused(lambda: env.start(entity, 60, "restore", values={"hvac_mode": "heat", "temperature": 72}), "failed")
+    assert env.hooks.states[entity] == "off"
+    assert env.timers.snapshot() == {}
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        None,
+        {},
+        {"preset_mode": "turbo"},
+        {"temperature": 200},
+        {"temperature": "warm"},
+        {"fan_mode": "high"},
+        {"hvac_mode": "off", "temperature": 70},
+    ],
+)
+def test_a_bad_boost_is_refused(env, values):
+    entity = _thermostat(env)
+    env.refused(lambda: env.start(entity, 60, "restore", values=values), "invalid")
+    assert env.hooks.data_calls == []
+
+
+def test_a_boost_may_run_a_day_but_a_light_timer_only_twelve_hours(env):
+    entity = _thermostat(env)
+    env.start(entity, 24 * 60, "restore", values={"temperature": 70})
+    env.hooks.states["light.porch"] = "on"
+    env.refused(lambda: env.start("light.porch", 24 * 60, "off"), "invalid")
+
+
+def test_restore_is_only_for_boost_kinds_and_climate_only_takes_restore(env):
+    env.hooks.states["light.porch"] = "on"
+    env.refused(lambda: env.start("light.porch", 30, "restore", values={"on": False}), "invalid")
+    entity = _thermostat(env)
+    env.refused(lambda: env.start(entity, 30, "off"), "invalid")
+
+
+def test_a_boost_survives_a_restart(env):
+    entity = _thermostat(env)
+    env.start(entity, 60, "restore", values={"temperature": 72})
+    env.hooks.scheduled.clear()
+    env.timers = env.new_timers()
+    assert env.timers.snapshot()[entity]["back"] == {"temperature": 66.0}
+    env.hooks.run_due(NOW + 3600)
+    assert env.hooks.attrs[entity]["temperature"] == 66.0

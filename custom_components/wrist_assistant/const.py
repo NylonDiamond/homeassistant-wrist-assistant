@@ -690,6 +690,11 @@ TIMED_ACTIONS_CAPABILITY = "timed_actions"
 # timer in `timers`. The apps show those kinds' Timer tab only when they see
 # this.
 TIMED_ACTIONS_KINDS_CAPABILITY = "timed_actions_kinds"
+# Boosts (timed_actions.py, app repo docs/boost_plan_2026-12.md): a timer with
+# `end` `restore` and `set` on a climate, water heater, humidifier or fan,
+# which puts the values from before back at the end, and its `set` and
+# `back` in `timers`. The apps show the Boost tab only when they see this.
+BOOSTS_CAPABILITY = "boosts"
 # Favorites (light_favorites.py, app repo docs/control_tabs_plan_2026-12.md):
 # the signed `light_favorite_save`, `_rename`, `_delete` and `_apply` ops and
 # `light_favorites` on the delta reply. The apps show the Favorites tab only

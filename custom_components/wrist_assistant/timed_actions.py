@@ -38,6 +38,14 @@ in 30 min on a locked door: the person goes out in 15 and leaves it
 unlocked); if it is still there at the end, nothing is called. A timer started with ``until`` carries ``"at": true`` on the wire, so
 the tiles say "Starts at 2:00 PM" rather than a count of minutes.
 
+A boost (app repo ``docs/boost_plan_2026-12.md``) is a timer whose end is
+``restore``, on a climate, water heater, humidifier or fan
+(``BOOST_DOMAINS``). Its start makes the change in ``set`` now ("72°",
+"Eco", "Turbo") and keeps ``back``, the values from before. When the time is
+up ``back`` is put back, but only if every key of ``set`` still has the
+value the boost set: a change someone made in the meantime stays. A boost
+rides ``timers`` with its ``set`` and ``back``.
+
 An automation can be paused the same way (the Activity tab, app repo
 ``docs/activity_tab_plan_2026-12.md``): a timer on an automation always ends
 ``on``, so the start turns it off now and Home Assistant turns it back on.
@@ -97,15 +105,47 @@ END_TABLE: dict[str, dict[str, tuple[str, frozenset[str]]]] = {
         "start": ("start", frozenset({"cleaning"})),
     },
 }
+# Boosts (capability ``boosts``): the domains a boost runs on, and the keys
+# ``set`` may hold on each, in the order they are applied. Each key reads as
+# a mode from the entity's own list attribute, a number, a percentage or a
+# flag.
+END_RESTORE = "restore"
+BOOST_KEYS: dict[str, dict[str, tuple[str, str | None]]] = {
+    "climate": {
+        "hvac_mode": ("mode", "hvac_modes"),
+        "preset_mode": ("mode", "preset_modes"),
+        "temperature": ("number", None),
+    },
+    "water_heater": {
+        "away_mode": ("flag", None),
+        "operation_mode": ("mode", "operation_list"),
+        "temperature": ("number", None),
+    },
+    "fan": {
+        "on": ("flag", None),
+        "preset_mode": ("mode", "preset_modes"),
+        "percentage": ("percent", None),
+    },
+    "humidifier": {
+        "on": ("flag", None),
+        "mode": ("mode", "available_modes"),
+        "humidity": ("percent", None),
+    },
+}
+BOOST_DOMAINS = frozenset(BOOST_KEYS)
+# A boost may run a day, as far as ``until`` reaches.
+BOOST_MAX_MINUTES = 24 * 60
+# States an entity cannot be put back from: the ending waits for a retry.
+_GONE_STATES = frozenset({"unavailable", "unknown"})
 # The domains a timer may run on.
-TIMED_DOMAINS = frozenset(END_TABLE)
+TIMED_DOMAINS = frozenset(END_TABLE) | BOOST_DOMAINS
 # The domains whose start never acts now (the capability
 # ``timed_actions_kinds``).
 KIND_DOMAINS = frozenset({"lock", "cover", "valve", "vacuum"})
 # The domains a timer only pauses: off now, on at the end.
 PAUSE_DOMAINS = frozenset({"automation"})
 # Every end action any domain has.
-END_ACTIONS = tuple(sorted({end for ends in END_TABLE.values() for end in ends}))
+END_ACTIONS = tuple(sorted({end for ends in END_TABLE.values() for end in ends} | {END_RESTORE}))
 MAX_MINUTES = 12 * 60
 # How far away an ``until`` may be, and the hour "morning" means.
 MAX_UNTIL_SECONDS = 24 * 3600
@@ -118,6 +158,8 @@ REASON_ENDED_NOW = "ended_now"
 REASON_CANCELLED = "cancelled"
 REASON_ALREADY_THERE = "already_there"
 REASON_FAILED = "failed"
+# A boost whose thing someone changed in the meantime: nothing is put back.
+REASON_CHANGED = "changed"
 # The waits, in seconds, before each new try of an ending that failed.
 END_RETRY_DELAYS = (10, 60, 300)
 
@@ -138,6 +180,9 @@ class Hooks(Protocol):
 
     def state_of(self, entity_id: str) -> str | None: ...
 
+    def attributes_of(self, entity_id: str) -> dict[str, Any]:
+        """The entity's attributes, empty when it has none."""
+
     def next_morning(self) -> float:
         """The next ``MORNING_HOUR``:00 in Home Assistant's time zone, epoch."""
 
@@ -146,6 +191,9 @@ class Hooks(Protocol):
     async def call(self, entity_id: str, service: str, user_id: str | None) -> None:
         """Call ``<domain>.<service>`` on the entity as the user. Raises
         :class:`TimedActionError` (``not_permitted``, ``failed``)."""
+
+    async def call_with(self, entity_id: str, service: str, data: dict[str, Any], user_id: str | None) -> None:
+        """As :meth:`call`, with ``data`` beside the entity id."""
 
     def schedule(self, when: float, action: Callable[[], Awaitable[None]]) -> Callable[[], None]:
         """Run ``action`` at epoch ``when`` (at once when past, but never
@@ -163,6 +211,9 @@ class Timer:
     started_at: float
     # Started or changed with ``until``: a time of day, not a count.
     at: bool = False
+    # A boost's change, and the values it puts back.
+    set: dict[str, Any] | None = None
+    back: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -173,6 +224,9 @@ class Timer:
         }
         if self.at:
             out["at"] = True
+        if self.set is not None:
+            out["set"] = dict(self.set)
+            out["back"] = dict(self.back or {})
         return out
 
 
@@ -181,7 +235,7 @@ def _domain(entity_id: str) -> str:
 
 
 def _ends(entity_id: str) -> dict[str, tuple[str, frozenset[str]]]:
-    return END_TABLE[_domain(entity_id)]
+    return END_TABLE.get(_domain(entity_id), {})
 
 
 def _service(entity_id: str, end: str) -> str:
@@ -190,7 +244,10 @@ def _service(entity_id: str, end: str) -> str:
 
 
 def _is_at(entity_id: str, end: str, state: str | None) -> bool:
-    """Whether ``state`` is where ``end`` leaves the entity."""
+    """Whether ``state`` is where ``end`` leaves the entity. A boost has no
+    such state."""
+    if end == END_RESTORE:
+        return False
     return state in _ends(entity_id)[end][1]
 
 
@@ -200,20 +257,22 @@ def _other(entity_id: str, end: str) -> str:
 
 
 def _valid_end(entity_id: str, end: Any) -> str:
-    ends = _ends(entity_id)
+    ends = list(_ends(entity_id))
+    if _domain(entity_id) in BOOST_DOMAINS:
+        ends.append(END_RESTORE)
     if end not in ends:
         raise TimedActionError("invalid", "end must be " + " or ".join(ends))
     return end
 
 
-def _valid_minutes(value: Any) -> int:
+def _valid_minutes(value: Any, maximum: int = MAX_MINUTES) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         raise TimedActionError("invalid", "minutes must be a number")
     if value != int(value):
         raise TimedActionError("invalid", "minutes must be whole")
     minutes = int(value)
-    if not 1 <= minutes <= MAX_MINUTES:
-        raise TimedActionError("invalid", f"minutes must be 1 to {MAX_MINUTES}")
+    if not 1 <= minutes <= maximum:
+        raise TimedActionError("invalid", f"minutes must be 1 to {maximum}")
     return minutes
 
 
@@ -222,9 +281,144 @@ def _valid_entity(entity_id: Any) -> str:
         raise TimedActionError("invalid", "entity_id is required")
     if entity_id.split(".", 1)[0] not in TIMED_DOMAINS:
         raise TimedActionError(
-            "invalid", "a timer runs on a light, switch, fan, input_boolean, automation, lock, cover, valve or vacuum"
+            "invalid",
+            "a timer runs on a light, switch, fan, input_boolean, automation, lock, cover, valve, vacuum, "
+            "climate, water_heater or humidifier",
         )
     return entity_id
+
+
+# ── boosts ────────────────────────────────────────────────────────────
+
+
+def _number(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return float(value)
+
+
+def _valid_set(entity_id: str, raw: Any, attrs: dict[str, Any]) -> dict[str, Any]:
+    """A boost's ``set``, checked against the entity's own lists and range."""
+    keys = BOOST_KEYS[_domain(entity_id)]
+    if not isinstance(raw, dict) or not raw:
+        raise TimedActionError("invalid", "set is required")
+    out: dict[str, Any] = {}
+    for key, value in raw.items():
+        if key not in keys:
+            raise TimedActionError("invalid", "set may hold " + ", ".join(keys))
+        kind, options = keys[key]
+        if kind == "mode":
+            allowed = attrs.get(options) if options else None
+            if not isinstance(value, str) or not isinstance(allowed, (list, tuple)) or value not in allowed:
+                raise TimedActionError("invalid", f"{key} must be one of the entity's {options}")
+            out[key] = value
+        elif kind == "number":
+            number = _number(value)
+            if number is None:
+                raise TimedActionError("invalid", f"{key} must be a number")
+            low, high = _number(attrs.get("min_temp")), _number(attrs.get("max_temp"))
+            if (low is not None and number < low - 0.01) or (high is not None and number > high + 0.01):
+                raise TimedActionError("invalid", f"{key} is out of the entity's range")
+            out[key] = number
+        elif kind == "percent":
+            number = _number(value)
+            if number is None or number != int(number) or not 0 <= number <= 100:
+                raise TimedActionError("invalid", f"{key} must be a whole number 0 to 100")
+            out[key] = int(number)
+        else:
+            if not isinstance(value, bool):
+                raise TimedActionError("invalid", f"{key} must be true or false")
+            out[key] = value
+    if "on" in out and (out["on"] is not False or len(out) > 1):
+        raise TimedActionError("invalid", "on may only be false, alone")
+    if out.get("hvac_mode") == "off" and len(out) > 1:
+        raise TimedActionError("invalid", "hvac_mode off stands alone")
+    return out
+
+
+def _current(entity_id: str, key: str, state: str | None, attrs: dict[str, Any]) -> Any:
+    """The value a key has now, as a boost's ``back`` keeps it."""
+    domain = _domain(entity_id)
+    if key == "on":
+        return state == "on"
+    if domain == "climate" and key == "hvac_mode":
+        return state
+    if domain == "water_heater" and key == "operation_mode":
+        return attrs.get("operation_mode") or state
+    if domain == "water_heater" and key == "away_mode":
+        away = attrs.get("away_mode")
+        return None if away is None else away == "on"
+    return attrs.get(key)
+
+
+def _matches(key: str, now: Any, wanted: Any, attrs: dict[str, Any]) -> bool:
+    """Whether a key still has the value a boost set."""
+    if isinstance(wanted, bool) or isinstance(now, bool):
+        return now == wanted
+    if isinstance(wanted, (int, float)):
+        number = _number(now)
+        if number is None:
+            return False
+        slack = 0.05
+        if key == "percentage":
+            step = _number(attrs.get("percentage_step"))
+            slack = max(1.0, step or 0)
+        return abs(number - wanted) <= slack
+    return now == wanted
+
+
+def _apply_calls(entity_id: str, values: dict[str, Any], *, was_on: bool) -> list[tuple[str, dict[str, Any]]]:
+    """The service calls that set ``values``, in ``BOOST_KEYS`` order."""
+    domain = _domain(entity_id)
+    calls: list[tuple[str, dict[str, Any]]] = []
+    if values.get("on") is False:
+        return [("turn_off", {})]
+    if domain == "humidifier" and not was_on:
+        calls.append(("turn_on", {}))
+    services = {
+        "hvac_mode": "set_hvac_mode",
+        "preset_mode": "set_preset_mode",
+        "temperature": "set_temperature",
+        "away_mode": "set_away_mode",
+        "operation_mode": "set_operation_mode",
+        "percentage": "set_percentage",
+        "mode": "set_mode",
+        "humidity": "set_humidity",
+    }
+    for key in BOOST_KEYS[domain]:
+        if key in values and key in services and values[key] is not None:
+            calls.append((services[key], {key: values[key]}))
+    return calls
+
+
+def _restore_calls(entity_id: str, back: dict[str, Any], attrs: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """The service calls that put ``back`` back. A fan or humidifier that was
+    off only turns off. A thermostat that was off turns off last. A preset
+    that was none goes back to ``none`` where the entity has it."""
+    domain = _domain(entity_id)
+    if domain in ("fan", "humidifier"):
+        if back.get("on") is False:
+            return [("turn_off", {})]
+        values = {key: value for key, value in back.items() if key != "on" and value is not None}
+        # A fan's preset and its percentage are one setting: the preset wins,
+        # since setting the percentage after it would clear it.
+        if domain == "fan" and "preset_mode" in values:
+            values.pop("percentage", None)
+        if not values:
+            return [("turn_on", {})] if "on" in back else []
+        calls = _apply_calls(entity_id, values, was_on=True)
+        return calls if domain == "fan" or "on" not in back else [("turn_on", {}), *calls]
+    values = dict(back)
+    if domain == "climate" and "preset_mode" in values and values["preset_mode"] is None:
+        presets = attrs.get("preset_modes")
+        values["preset_mode"] = "none" if isinstance(presets, (list, tuple)) and "none" in presets else None
+    off_last = domain == "climate" and values.get("hvac_mode") == "off"
+    if off_last:
+        values.pop("hvac_mode")
+    calls = _apply_calls(entity_id, {k: v for k, v in values.items() if v is not None}, was_on=True)
+    if off_last:
+        calls.append(("set_hvac_mode", {"hvac_mode": "off"}))
+    return calls
 
 
 class TimedActions:
@@ -261,12 +455,19 @@ class TimedActions:
                 continue
             ends_at = raw.get("ends_at")
             end = raw.get("end")
-            if isinstance(ends_at, bool) or not isinstance(ends_at, (int, float)) or end not in _ends(entity_id):
+            boost = end == END_RESTORE and _domain(entity_id) in BOOST_DOMAINS
+            if isinstance(ends_at, bool) or not isinstance(ends_at, (int, float)) or (end not in _ends(entity_id) and not boost):
+                continue
+            values = raw.get("set") if boost else None
+            back = raw.get("back") if boost else None
+            if boost and (not isinstance(values, dict) or not values or not isinstance(back, dict)):
                 continue
             user_id = raw.get("user_id") if isinstance(raw.get("user_id"), str) else None
             started = raw.get("started_at")
             started_at = float(started) if isinstance(started, (int, float)) and not isinstance(started, bool) else float(ends_at)
-            self._timers[entity_id] = Timer(entity_id, float(ends_at), end, user_id, started_at, raw.get("at") is True)
+            self._timers[entity_id] = Timer(
+                entity_id, float(ends_at), end, user_id, started_at, raw.get("at") is True, values, back
+            )
             self._schedule(entity_id)
 
     @callback
@@ -301,6 +502,9 @@ class TimedActions:
             }
             if timer.at:
                 one["at"] = True
+            if timer.set is not None:
+                one["set"] = dict(timer.set)
+                one["back"] = dict(timer.back or {})
             out[entity_id] = one
         return out
 
@@ -324,18 +528,22 @@ class TimedActions:
         return float(round(when))
 
     async def async_start(
-        self, entity_id: Any, minutes: Any, end: Any, user_id: str | None, *, until: Any = None
+        self, entity_id: Any, minutes: Any, end: Any, user_id: str | None, *, until: Any = None, values: Any = None
     ) -> int:
         """Start (or replace) a timer. Returns its end time, epoch seconds.
         ``until`` (``"morning"`` or an epoch time) takes the place of
-        ``minutes``."""
+        ``minutes``. A boost (``end`` ``restore``) makes the change in
+        ``values`` now."""
         entity_id = _valid_entity(entity_id)
+        end = _valid_end(entity_id, end)
+        boost = end == END_RESTORE
         if until is not None:
             ends_at = self._until(until)
         else:
-            minutes = _valid_minutes(minutes)
+            minutes = _valid_minutes(minutes, BOOST_MAX_MINUTES if boost else MAX_MINUTES)
             ends_at = None
-        end = _valid_end(entity_id, end)
+        if boost:
+            return await self._async_start_boost(entity_id, minutes, ends_at, until is not None, values, user_id)
         if _domain(entity_id) in PAUSE_DOMAINS and end != "on":
             raise TimedActionError("invalid", "an automation is paused: end must be on")
         state = self._hooks.state_of(entity_id)
@@ -369,6 +577,81 @@ class TimedActions:
         await self._changed()
         return int(timer.ends_at)
 
+    async def _async_start_boost(
+        self,
+        entity_id: str,
+        minutes: int | None,
+        ends_at: float | None,
+        at: bool,
+        raw_values: Any,
+        user_id: str | None,
+    ) -> int:
+        state = self._hooks.state_of(entity_id)
+        if state is None:
+            raise TimedActionError("not_found", "no such entity")
+        attrs = self._hooks.attributes_of(entity_id) or {}
+        values = _valid_set(entity_id, raw_values, attrs)
+        if not await self._hooks.may_control(user_id, entity_id):
+            raise TimedActionError("not_permitted", "this user may not control that entity")
+        old = self._timers.get(entity_id)
+        # What goes back: a boost that replaces a boost keeps the first
+        # one's values, so the end goes back to before both.
+        back: dict[str, Any] = dict(old.back or {}) if old is not None and old.end == END_RESTORE else {}
+        keys = list(values)
+        # A fan's preset and speed are one setting: keep both, so a fan on
+        # Auto goes back to Auto, not to the speed Auto had.
+        if _domain(entity_id) == "fan" and ("preset_mode" in values or "percentage" in values):
+            keys += ["preset_mode", "percentage"]
+        for key in keys:
+            back.setdefault(key, _current(entity_id, key, state, attrs))
+        if _domain(entity_id) in ("fan", "humidifier"):
+            back.setdefault("on", state == "on")
+        self._drop(entity_id)
+        done: list[tuple[str, dict[str, Any]]] = []
+        try:
+            for service, data in _apply_calls(entity_id, values, was_on=state == "on"):
+                await self._hooks.call_with(entity_id, service, data, user_id)
+                done.append((service, data))
+        except TimedActionError:
+            # Undo what was set, as far as it goes, and keep the old timer.
+            if done:
+                undo = {key: value for key, value in back.items() if any(key in data for _, data in done)}
+                for service, data in _restore_calls(entity_id, undo, attrs):
+                    try:
+                        await self._hooks.call_with(entity_id, service, data, user_id)
+                    except TimedActionError:
+                        pass
+            if old is not None and entity_id not in self._timers:
+                self._timers[entity_id] = old
+                self._schedule(entity_id)
+            raise
+        now = self._hooks.now()
+        if ends_at is None:
+            ends_at = float(round(now + (minutes or 0) * 60))
+        timer = Timer(entity_id, ends_at, END_RESTORE, user_id, now, at, values, back)
+        self._timers[entity_id] = timer
+        self._schedule(entity_id)
+        await self._changed()
+        return int(timer.ends_at)
+
+    async def _async_restore(self, timer: Timer, *, always: bool) -> str:
+        """Put a boost's ``back`` back. Returns the reason it ended:
+        ``changed`` when someone changed a key the boost set (and ``always``
+        is false), else ``time_up``. Raises :class:`TimedActionError`
+        (``failed``) while the entity is unavailable or a call fails."""
+        entity_id = timer.entity_id
+        state = self._hooks.state_of(entity_id)
+        if state is None or state in _GONE_STATES:
+            raise TimedActionError("failed", "the entity is unavailable")
+        attrs = self._hooks.attributes_of(entity_id) or {}
+        if not always:
+            for key, wanted in (timer.set or {}).items():
+                if not _matches(key, _current(entity_id, key, state, attrs), wanted, attrs):
+                    return REASON_CHANGED
+        for service, data in _restore_calls(entity_id, timer.back or {}, attrs):
+            await self._hooks.call_with(entity_id, service, data, timer.user_id)
+        return REASON_TIME_UP
+
     async def async_change(
         self,
         entity_id: Any,
@@ -391,7 +674,10 @@ class TimedActions:
         if end == "now":
             self._drop(entity_id)
             await self._changed()
-            if not _is_at(entity_id, timer.end, self._hooks.state_of(entity_id)):
+            if timer.end == END_RESTORE:
+                # Ended at once from the card: put back whatever changed.
+                await self._async_restore(timer, always=True)
+            elif not _is_at(entity_id, timer.end, self._hooks.state_of(entity_id)):
                 await self._hooks.call(entity_id, _service(entity_id, timer.end), user_id)
             self._ended(timer, REASON_ENDED_NOW)
             return None
@@ -409,7 +695,7 @@ class TimedActions:
         elif minutes is None:
             raise TimedActionError("invalid", "minutes, until or end is required")
         else:
-            minutes = _valid_minutes(minutes)
+            minutes = _valid_minutes(minutes, BOOST_MAX_MINUTES if timer.end == END_RESTORE else MAX_MINUTES)
             timer.ends_at = float(round(now + minutes * 60))
             timer.at = False
         # The ring's length starts again from here.
@@ -447,7 +733,13 @@ class TimedActions:
         waits for the next, while there is one."""
         entity_id = timer.entity_id
         try:
-            await self._hooks.call(entity_id, _service(entity_id, timer.end), timer.user_id)
+            if timer.end == END_RESTORE:
+                reason = await self._async_restore(timer, always=False)
+                if reason != REASON_TIME_UP:
+                    self._ended(timer, reason)
+                    return
+            else:
+                await self._hooks.call(entity_id, _service(entity_id, timer.end), timer.user_id)
         except TimedActionError as err:
             if err.code == "failed" and attempt < len(END_RETRY_DELAYS):
                 _LOGGER.info("A timer could not %s %s (%s); trying again", timer.end, entity_id, err.message)
@@ -526,6 +818,10 @@ class HassHooks:
         state = self._hass.states.get(entity_id)
         return None if state is None else state.state
 
+    def attributes_of(self, entity_id: str) -> dict[str, Any]:
+        state = self._hass.states.get(entity_id)
+        return {} if state is None else dict(state.attributes)
+
     def next_morning(self) -> float:
         from datetime import timedelta
 
@@ -550,6 +846,9 @@ class HassHooks:
         return bool(user.permissions.check_entity(entity_id, POLICY_CONTROL))
 
     async def call(self, entity_id: str, service: str, user_id: str | None) -> None:
+        await self.call_with(entity_id, service, {}, user_id)
+
+    async def call_with(self, entity_id: str, service: str, data: dict[str, Any], user_id: str | None) -> None:
         from homeassistant.core import Context
         from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
@@ -562,7 +861,7 @@ class HassHooks:
             await self._hass.services.async_call(
                 domain,
                 service,
-                {"entity_id": entity_id},
+                {**data, "entity_id": entity_id},
                 blocking=True,
                 context=context,
             )
