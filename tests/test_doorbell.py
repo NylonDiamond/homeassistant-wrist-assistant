@@ -65,6 +65,7 @@ def mod():
         _load_into_pkg("notifications")
         _load_into_pkg("tell_me_choices")
         _load_into_pkg("tell_me_when")
+        _load_into_pkg("reolink_talk")
         yield _load_into_pkg("doorbell")
     finally:
         for key in list(sys.modules):
@@ -112,6 +113,29 @@ class FakeUser:
         return (entity_id, policy) not in self.refused
 
 
+class FakeReolink:
+    """Clips over Reolink's own protocol: which cameras take one, and what played."""
+
+    def __init__(self) -> None:
+        self.says: dict[str, bool] = {}
+        self.asked: list[str] = []
+        self.played: list[tuple[str, str]] = []
+        self.fail = False
+        self.shut = False
+
+    async def can_talk(self, camera: str) -> bool:
+        self.asked.append(camera)
+        return self.says.get(camera, False)
+
+    async def play(self, camera: str, path: str) -> None:
+        if self.fail:
+            raise RuntimeError("the camera hung up")
+        self.played.append((camera, path))
+
+    async def async_shutdown(self) -> None:
+        self.shut = True
+
+
 class FakeHass:
     def __init__(self) -> None:
         self.states_map = {
@@ -155,7 +179,10 @@ def env(mod):
         probes["asked"].append(camera)
         return probes["answer"]
 
-    doorbells = mod.Doorbells(hass, push=push, secrets=lambda: secrets, now=lambda: clock["t"], probe=probe)
+    reolink = FakeReolink()
+    doorbells = mod.Doorbells(
+        hass, push=push, secrets=lambda: secrets, now=lambda: clock["t"], probe=probe, reolink=reolink
+    )
     table = {key: dict(FOUND) for key in ("camera.front_fluent", "camera.front_clear", "binary_sensor.front_visitor")}
     doorbells.find = lambda entity_id: dict(table[entity_id]) if entity_id in table else None
     tracked: list[list[str]] = []
@@ -167,7 +194,15 @@ def env(mod):
 
     doorbells._retrack = retrack
     return types.SimpleNamespace(
-        mod=mod, hass=hass, doorbells=doorbells, pushes=pushes, secrets=secrets, clock=clock, tracked=tracked, probes=probes
+        mod=mod,
+        hass=hass,
+        doorbells=doorbells,
+        pushes=pushes,
+        secrets=secrets,
+        clock=clock,
+        tracked=tracked,
+        probes=probes,
+        reolink=reolink,
     )
 
 
@@ -478,3 +513,100 @@ def test_a_ring_without_a_talk_back_line_says_so(env) -> None:
     env.doorbells.on_state("binary_sensor.front_visitor", _state("off"), _state("on"))
     env.hass.run_tasks()
     assert "wa_doorbell_talk" not in env.pushes[0]["extra"]
+
+
+# ── A clip over Reolink's own protocol (a doorbell behind an NVR) ──
+
+
+def _clips(env, tmp_path, monkeypatch) -> Path:
+    clip = tmp_path / "broadcast_abcdefghijklmnopqrstuvwx.m4a"
+    clip.write_bytes(b"clip")
+    audio = types.ModuleType(f"{_PKG}.audio_upload")
+    audio.clips_dir = lambda hass: tmp_path
+    monkeypatch.setitem(sys.modules, f"{_PKG}.audio_upload", audio)
+
+    async def run(func, *args):
+        return func(*args)
+
+    env.hass.async_add_executor_job = run
+    return clip
+
+
+def test_a_reolink_doorbell_without_talk_back_can_say(env, tmp_path, monkeypatch) -> None:
+    env.probes["answer"] = False
+    env.reolink.says["camera.front_fluent"] = True
+    view = _run(env.doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    assert view["talk"] is False
+    assert view["say"] is True
+    clip = _clips(env, tmp_path, monkeypatch)
+    _run(env.doorbells.async_say("u1", "camera.front_fluent", clip.name))
+    # The op answers at once; the clip plays in the background.
+    assert env.reolink.played == []
+    env.hass.run_tasks()
+    assert env.reolink.played == [("camera.front_fluent", str(clip))]
+
+
+def test_live_talk_never_asks_reolink(env) -> None:
+    view = _run(env.doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    assert view["talk"] is True and view["say"] is True
+    assert env.reolink.asked == []
+
+
+def test_no_speaker_at_all_refuses_a_clip(env) -> None:
+    env.probes["answer"] = False
+    view = _run(env.doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    assert view["say"] is False
+    with pytest.raises(env.mod.DoorbellError) as err:
+        _run(env.doorbells.async_say("u1", "camera.front_fluent", "broadcast_abcdefghijklmnopqrstuvwx.m4a"))
+    assert err.value.code == "no_talk"
+
+
+def test_the_reolink_answer_is_held(env) -> None:
+    env.probes["answer"] = False
+    env.reolink.says["camera.front_fluent"] = True
+    _run(env.doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    _run(env.doorbells.async_get("p1", "u1", "camera.front_fluent"))
+    assert env.reolink.asked == ["camera.front_fluent"]
+
+
+def test_a_clip_that_fails_is_only_logged(env, tmp_path, monkeypatch) -> None:
+    env.probes["answer"] = False
+    env.reolink.says["camera.front_fluent"] = True
+    env.reolink.fail = True
+    clip = _clips(env, tmp_path, monkeypatch)
+    _run(env.doorbells.async_say("u1", "camera.front_fluent", clip.name))
+    env.hass.run_tasks()
+    assert env.reolink.played == []
+
+
+def test_a_ring_of_a_doorbell_that_can_say(env) -> None:
+    env.probes["answer"] = False
+    env.reolink.says["camera.front_fluent"] = True
+    _run(env.doorbells.async_set("p1", "u1", "camera.front_fluent", True))
+    env.doorbells.on_state("binary_sensor.front_visitor", _state("off"), _state("on"))
+    env.hass.run_tasks()
+    assert env.pushes[0]["extra"]["wa_doorbell_talk"] is True
+
+
+def test_shutdown_closes_reolink(env) -> None:
+    _run(env.doorbells.async_shutdown())
+    assert env.reolink.shut
+
+
+def test_a_slow_first_check_does_not_hold_the_reply(env) -> None:
+    gate = {}
+
+    async def slow(camera: str) -> bool:
+        await asyncio.sleep(0.2)
+        return True
+
+    env.reolink.can_talk = slow
+
+    async def run() -> None:
+        first = await env.doorbells._reolink_says("camera.front_fluent", wait=0.01)
+        gate["first"] = first
+        await asyncio.sleep(0.3)
+        gate["then"] = await env.doorbells._reolink_says("camera.front_fluent", wait=0.01)
+
+    asyncio.run(run())
+    assert gate == {"first": False, "then": True}

@@ -29,10 +29,17 @@ asks the camera. A stream through a Reolink NVR, say, carries no talk-back
 line at all. So ``talk`` is true only when go2rtc's probe of the camera's
 stream shows one (an audio media the camera takes, :func:`has_backchannel`),
 asked at most once per ``TALK_CHECK_S`` per camera.
+
+``say`` is wider: the doorbell can play a clip. With live talk it plays
+through go2rtc; without, a Reolink camera may still take one over Reolink's
+own protocol, as the Reolink app talks through an NVR (:mod:`.reolink_talk`).
+So a Reolink doorbell behind an NVR has ``say`` and not ``talk``: the watch
+and the iPhone record a clip and send it.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import secrets as _secrets
@@ -68,6 +75,8 @@ TITLE_FALLBACK = "Doorbell"
 RING_BODY = "Someone is at the door"
 TEST_BODY = "Test ring. This is what a ring looks like."
 RING_SOUND = "Doorbell-Tone.caf"
+# How long a request waits on the first Reolink speaker check (an NVR login).
+SAY_WAIT_S = 8.0
 RING_LEVEL = "time-sensitive"
 
 # A binary sensor is a ring when its registry key or object id says so.
@@ -207,8 +216,18 @@ class Doorbells:
         secrets: Callable[[], Mapping[str, Any] | None] | None = None,
         now: Callable[[], float] = time.time,
         probe: Callable[[str], Awaitable[bool | None]] | None = None,
+        reolink: Any = None,
     ) -> None:
         self._hass = hass
+        # Clips over Reolink's own protocol (tests stub it).
+        if reolink is None:
+            from .reolink_talk import ReolinkTalk
+
+            reolink = ReolinkTalk(hass)
+        self._reolink = reolink
+        # Camera entity id to (takes a Reolink clip, checked at).
+        self._say_checks: dict[str, tuple[bool, float]] = {}
+        self._say_asking: dict[str, asyncio.Task[bool]] = {}
         # Asks go2rtc whether a camera has a talk-back line (tests stub it).
         self._probe = probe
         # Camera entity id to (talks, checked at) from go2rtc's probe.
@@ -264,6 +283,10 @@ class Doorbells:
             self._unsub_track = None
         self._tracked = frozenset()
         await self._store.async_save(self._serialize())
+        try:
+            await self._reolink.async_shutdown()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Reolink talk shutdown: %s", err)
 
     def _serialize(self) -> dict[str, Any]:
         return {"subs": sorted(self._subs.values(), key=lambda sub: sub["id"])}
@@ -348,7 +371,9 @@ class Doorbells:
             "group": "doorbell",
             "wa_doorbell": sub["camera"],
         }
-        if found and found.get("talk") and self._held_talk(sub["camera"]):
+        if found and (
+            (found.get("talk") and self._held_talk(sub["camera"])) or self._held_say(sub["camera"])
+        ):
             extra["wa_doorbell_talk"] = True
         push = self._push or self._hass_push
         try:
@@ -594,8 +619,45 @@ class Doorbells:
         self._talk_checks[camera] = (talks, now)
         return talks
 
+    def _held_say(self, camera: str) -> bool:
+        held = self._say_checks.get(camera)
+        return bool(held and held[0])
+
+    async def _reolink_says(self, camera: str, *, wait: float = SAY_WAIT_S) -> bool:
+        """Whether a Reolink camera's speaker takes a clip over Reolink's own
+        protocol, held as the go2rtc probe is. The first check logs in to
+        the NVR, which can be slow: past ``wait`` it goes on in the
+        background and this answers with what was held."""
+        held = self._say_checks.get(camera)
+        now = self._now()
+        if held is not None:
+            says, at = held
+            if now - at < (TALK_CHECK_S if says else TALK_RETRY_S):
+                return says
+        task = self._say_asking.get(camera)
+        if task is None:
+            task = asyncio.ensure_future(self._ask_reolink(camera, now))
+            self._say_asking[camera] = task
+        try:
+            return await asyncio.wait_for(asyncio.shield(task), wait)
+        except TimeoutError:
+            return bool(held and held[0])
+
+    async def _ask_reolink(self, camera: str, now: float) -> bool:
+        try:
+            says = bool(await self._reolink.can_talk(camera))
+        except Exception as err:  # noqa: BLE001 (no clip when the camera cannot say)
+            _LOGGER.debug("Reolink talk check of %s failed: %s", camera, err)
+            says = False
+        finally:
+            self._say_asking.pop(camera, None)
+        self._say_checks[camera] = (says, now)
+        return says
+
     async def _with_talk(self, found: dict[str, Any], camera: str) -> dict[str, Any]:
-        return {**found, "talk": await self._talk(found, camera)}
+        talk = await self._talk(found, camera)
+        say = talk or await self._reolink_says(camera)
+        return {**found, "talk": talk, "say": say}
 
     def _view(self, found: dict[str, Any], user: Any, subs: dict[str, dict[str, Any]], *, from_camera: str | None = None) -> dict[str, Any]:
         from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
@@ -606,6 +668,7 @@ class Doorbells:
             "cameras": found["cameras"],
             "ring": found["ring"],
             "talk": found["talk"],
+            "say": bool(found.get("say", found["talk"])),
             "on": found["ring"] in subs,
         }
         for key in ("lock", "light"):
@@ -681,22 +744,34 @@ class Doorbells:
         return await self._ring(sub, test=True)
 
     async def async_say(self, user_id: str | None, entity_id: Any, filename: Any) -> None:
-        """Play an uploaded clip on the doorbell's speaker through go2rtc."""
+        """Play an uploaded clip on the doorbell's speaker: through go2rtc when
+        the stream has a talk-back line, else over Reolink's own protocol,
+        which answers at once and plays in the background."""
         from homeassistant.auth.permissions.const import POLICY_CONTROL
 
         found, _user = await self._found_for(entity_id, user_id, POLICY_CONTROL)
         if not clip_ok(filename):
             raise DoorbellError("invalid", "filename must be a clip audio_upload made")
         camera = entity_id if entity_id in found["cameras"] else found["camera"]
-        if not await self._talk(found, camera):
-            raise DoorbellError("no_talk", "this doorbell has no talk-back line in Home Assistant")
+        live = await self._talk(found, camera)
+        if not live and not await self._reolink_says(camera, wait=25.0):
+            raise DoorbellError("no_talk", "this doorbell has no speaker Home Assistant can reach")
         from .audio_upload import clips_dir
 
         path = clips_dir(self._hass) / filename
         exists = await self._hass.async_add_executor_job(path.is_file)
         if not exists:
             raise DoorbellError("not_found", "no such clip")
-        await play_clip(self._hass, camera, str(path))
+        if live:
+            await play_clip(self._hass, camera, str(path))
+            return
+        self._hass.async_create_task(self._speak(camera, str(path)))
+
+    async def _speak(self, camera: str, path: str) -> None:
+        try:
+            await self._reolink.play(camera, path)
+        except Exception as err:  # noqa: BLE001 (the op already answered)
+            _LOGGER.warning("The doorbell %s did not play a clip: %s", camera, err)
 
 
 async def _go2rtc(hass: HomeAssistant, camera_entity_id: str) -> tuple[Any, Any, Any, str]:
