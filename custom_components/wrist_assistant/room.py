@@ -11,7 +11,9 @@ screen, so nothing is added to the delta:
   itself reads it. ``null`` when it is in no area.
 - ``things``: the area's lights, switches, fans, media players, input
   booleans and humidifiers that the user may read, not disabled, not hidden
-  and with no entity category; lights first, then switches, fans and
+  by the user and with no entity category. A light a group hides (Home
+  Assistant hides a group's members) is listed, and so is the asked entity
+  whatever it is (asked 2026-12-12: a dimmer in a lamp group was missing); lights first, then switches, fans and
   speakers, each by name, with offline things last: ``entity_id``, ``name``,
   ``domain``, ``state``, ``on``, and ``brightness`` (0 to 100) for a light
   that is on. At most ``MAX_THINGS``; ``more`` counts the rest.
@@ -103,13 +105,15 @@ def build_things(
     entries: Iterable[Mapping[str, Any]],
     state_of: Callable[[str], tuple[str, Mapping[str, Any]] | None],
     may_read: Callable[[str], bool],
+    keep: str | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     """The room's rows and how many more there were past ``MAX_THINGS``.
 
     ``entries`` are the area's registry entries as ``{"entity_id",
-    "disabled", "hidden", "category"}``. A thing is listed when its domain is
-    a room domain, it is not disabled or hidden, it has no category, the user
-    may read it and it has a state.
+    "disabled", "hidden", "category"}``, ``hidden`` true only for a thing the
+    user hid. A thing is listed when its domain is a room domain, it is not
+    disabled or hidden, it has no category, the user may read it and it has
+    a state. ``keep`` (the asked entity) skips the hidden and category test.
     """
     rows: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -119,7 +123,9 @@ def build_things(
             continue
         if domain_of(entity_id) not in ROOM_DOMAINS:
             continue
-        if entry.get("disabled") or entry.get("hidden") or entry.get("category"):
+        if entry.get("disabled"):
+            continue
+        if entity_id != keep and (entry.get("hidden") or entry.get("category")):
             continue
         if not may_read(entity_id):
             continue
@@ -228,7 +234,8 @@ def _room(hass: Any, entity_id: str, user: Any) -> tuple[dict[str, Any] | None, 
         {
             "entity_id": item.entity_id,
             "disabled": item.disabled_by is not None,
-            "hidden": getattr(item, "hidden_by", None) is not None,
+            # A group hides its members (hidden_by integration): those stay.
+            "hidden": getattr(getattr(item, "hidden_by", None), "value", None) == "user",
             "category": getattr(item.entity_category, "value", item.entity_category),
         }
         for item in entities.entities.values()
@@ -242,7 +249,7 @@ def _room(hass: Any, entity_id: str, user: Any) -> tuple[dict[str, Any] | None, 
     def may_read(target: str) -> bool:
         return user is None or bool(user.permissions.check_entity(target, POLICY_READ))
 
-    things, more = build_things(entries, state_of, may_read)
+    things, more = build_things(entries, state_of, may_read, keep=entity_id)
     return {"id": area.id, "name": area.name}, things, more
 
 

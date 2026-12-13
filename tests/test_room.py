@@ -107,6 +107,15 @@ def test_offline_things_go_last(room) -> None:
     assert "brightness" not in pendants
 
 
+def test_the_asked_thing_is_kept_even_when_hidden(room) -> None:
+    rows, _ = room.build_things(ENTRIES, state_of, lambda _e: True, keep="light.hidden")
+    assert "light.hidden" in [row["entity_id"] for row in rows]
+    rows, _ = room.build_things(ENTRIES, state_of, lambda _e: True, keep="switch.kitchen_led")
+    assert "switch.kitchen_led" in [row["entity_id"] for row in rows]
+    rows, _ = room.build_things(ENTRIES, state_of, lambda _e: True, keep="switch.disabled")
+    assert "switch.disabled" not in [row["entity_id"] for row in rows]
+
+
 def test_unreadable_things_are_left_out(room) -> None:
     rows, _ = things(room, may_read=lambda e: e != "fan.range_hood")
     assert "fan.range_hood" not in [row["entity_id"] for row in rows]
