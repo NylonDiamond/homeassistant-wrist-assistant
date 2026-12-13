@@ -128,6 +128,22 @@ def pick_light(candidates: Iterable[tuple[str, str]]) -> str | None:
     return named[0] if len(named) == 1 else None
 
 
+def pick_named(candidates: Iterable[tuple[str, str]], name: str) -> str | None:
+    """With no room to go by: the only entity named as the doorbell is
+    (a "Front Door" lock for a "Front Door" doorbell)."""
+    wanted = name.strip().lower()
+    if not wanted:
+        return None
+    found = sorted(entity_id for entity_id, other in candidates if (other or "").strip().lower() == wanted)
+    return found[0] if len(found) == 1 else None
+
+
+def pick_porch(candidates: Iterable[tuple[str, str]]) -> str | None:
+    """With no room to go by: the home's only light named for a porch."""
+    found = sorted(entity_id for entity_id, name in candidates if "porch" in (name or "").lower())
+    return found[0] if len(found) == 1 else None
+
+
 def clean_replies(options: Any) -> list[str]:
     """A quick reply select's messages, without its off choice."""
     if not isinstance(options, (list, tuple)):
@@ -394,11 +410,16 @@ class Doorbells:
             "talk": self._talks(camera),
         }
         locks = sorted(item.entity_id for item in siblings if domain_of(item.entity_id) == "lock")
+        name = (device.name_by_user or device.name or "").strip()
         lock = locks[0] if locks else self._only_in_area(entry, device, "lock")
+        if lock is None:
+            lock = pick_named(self._home_entities("lock"), name)
         if lock:
             found["lock"] = lock
         lights = sorted(item.entity_id for item in siblings if domain_of(item.entity_id) == "light")
         light = lights[0] if lights else self._light_in_area(entry, device)
+        if light is None:
+            light = pick_porch(self._home_entities("light"))
         if light:
             found["light"] = light
         for item in siblings:
@@ -446,6 +467,14 @@ class Doorbells:
 
     def _light_in_area(self, entry: Any, device: Any) -> str | None:
         return pick_light(self._area_entities(entry, device, "light"))
+
+    def _home_entities(self, domain_name: str) -> list[tuple[str, str]]:
+        """Every entity of a domain that is not unavailable, with its name."""
+        return [
+            (state.entity_id, str(state.attributes.get("friendly_name") or state.entity_id))
+            for state in self._hass.states.async_all(domain_name)
+            if state.state not in ("unavailable", "unknown")
+        ]
 
     def _talks(self, camera_entity_id: str) -> bool:
         from .camera_webrtc import get_camera
@@ -518,6 +547,9 @@ class Doorbells:
         for key in ("lock", "light"):
             if found.get(key) and self._may(user, found[key], POLICY_READ):
                 view[key] = found[key]
+                state = self._hass.states.get(found[key])
+                if state is not None and state.attributes.get("friendly_name"):
+                    view[f"{key}_name"] = str(state.attributes["friendly_name"])
         replies = found.get("replies")
         if replies and self._may(user, replies["entity_id"], POLICY_CONTROL):
             view["replies"] = replies

@@ -204,6 +204,17 @@ def test_the_porch_light(mod) -> None:
     assert mod.pick_light([]) is None
 
 
+def test_with_no_room(mod) -> None:
+    locks = [("lock.living_room_front_door", "Front Door"), ("lock.car", "Car door locks")]
+    assert mod.pick_named(locks, "Front Door") == "lock.living_room_front_door"
+    assert mod.pick_named(locks, " front door ") == "lock.living_room_front_door"
+    assert mod.pick_named(locks + [("lock.b", "Front Door")], "Front Door") is None
+    assert mod.pick_named(locks, "") is None
+    assert mod.pick_porch([("light.a", "Porch"), ("light.b", "Front Yard Floodlight")]) == "light.a"
+    assert mod.pick_porch([("light.a", "Porch"), ("light.b", "Back porch")]) is None
+    assert mod.pick_porch([("light.b", "Outdoor dimmer")]) is None
+
+
 def test_quick_replies(mod) -> None:
     assert mod.clean_replies(["off", "Be right there", " Leave it at the door ", "Be right there", 3, "x" * 81]) == [
         "Be right there",
