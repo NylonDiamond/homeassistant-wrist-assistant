@@ -370,6 +370,15 @@ def test_device_tab_is_wired() -> None:
     assert '"device_get": _op_device_get,' in (_PKG / "wa_v2_views.py").read_text()
 
 
+def test_room_tab_is_wired() -> None:
+    """Room (room.py): the capability is advertised and both ops are
+    routed."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(ROOM_TAB_CAPABILITY)" in setup
+    views = (_PKG / "wa_v2_views.py").read_text()
+    assert '"room_get": _op_room_get,' in views
+    assert '"room_set": _op_room_set,' in views
+
 def test_doorbell_is_wired() -> None:
     """Doorbell (doorbell.py): the capability is advertised, the listener
     starts once Home Assistant has started, and the ops are routed."""

@@ -54,6 +54,7 @@ from .const import (
     ACTIVITY_CAPABILITY,
     BOOSTS_CAPABILITY,
     DEVICE_TAB_CAPABILITY,
+    ROOM_TAB_CAPABILITY,
     DOORBELL_CAPABILITY,
     CAMERA_TALK_CAPABILITY,
     LIVE_ACTIVITIES_CAPABILITY,
@@ -1396,6 +1397,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # Device (device_parts.py): the signed device_get op reads the registries
     # when a device asks, so nothing is set up here.
     coordinator.register_capability(DEVICE_TAB_CAPABILITY)
+    # Room (room.py): room_get and room_set read the registries when a
+    # device asks, so nothing is set up here either.
+    coordinator.register_capability(ROOM_TAB_CAPABILITY)
     # Doorbell (doorbell.py): who gets each doorbell's ring, set with the
     # signed doorbell_* ops. The ring listener starts once Home Assistant has
     # started, as Tell me when's rules do.

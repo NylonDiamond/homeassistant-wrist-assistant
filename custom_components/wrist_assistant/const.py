@@ -719,6 +719,10 @@ ACTIVITY_CAPABILITY = "activity"
 # maker, model, firmware and automations. The apps show the Device tab only
 # when they see this.
 DEVICE_TAB_CAPABILITY = "device_tab"
+# Room (room.py, app repo docs/more_tab_plan_2026-12.md): the signed
+# `room_get` and `room_set` ops, everything in the room of one entity with
+# All off. The apps show the Room row in the More tab only when they see this.
+ROOM_TAB_CAPABILITY = "room_tab"
 # A ring sends the live door camera, with Unlock, Light and Talk (doorbell.py).
 DOORBELL_CAPABILITY = "doorbell"
 # Any camera with a speaker takes a spoken clip (camera_talk_list,

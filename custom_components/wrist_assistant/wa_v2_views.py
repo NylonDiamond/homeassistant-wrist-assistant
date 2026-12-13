@@ -1757,6 +1757,50 @@ async def _op_device_get(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **reply})
 
 
+_ROOM_STATUS = {
+    "invalid": 400,
+    "not_found": 404,
+    "not_permitted": NOT_PERMITTED_STATUS,
+}
+
+
+async def _op_room_get(ctx: _OpContext) -> Response:
+    """Everything in the room of an entity: ``{entity_id}``. Reply ``{"ok":
+    true, "entity_id", "area": {"id", "name"} | null, "things": [{"entity_id",
+    "name", "domain", "state", "on", "brightness"?}], "more"?}``."""
+    from .room import RoomError, async_room
+
+    try:
+        reply = await async_room(ctx.hass, ctx.payload.get("entity_id"), ctx.user_id)
+    except RoomError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message},
+            status=_ROOM_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_room_set(ctx: _OpContext) -> Response:
+    """Turns things of an entity's room off or on: ``{entity_id, to: "off" |
+    "on", target?}``. Reply ``{"ok": true, "changed", ...room_get}``."""
+    from .room import RoomError, async_room_set
+
+    try:
+        reply = await async_room_set(
+            ctx.hass,
+            ctx.payload.get("entity_id"),
+            ctx.payload.get("to"),
+            ctx.payload.get("target"),
+            ctx.user_id,
+            ctx.new_context(),
+        )
+    except RoomError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message},
+            status=_ROOM_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
 _DOORBELL_STATUS = {
     "invalid": 400,
     "not_found": 404,
@@ -7780,6 +7824,8 @@ _OP_HANDLERS: dict[str, Any] = {
     "activity_get": _op_activity_get,
     # Device (device_parts.py).
     "device_get": _op_device_get,
+    "room_get": _op_room_get,
+    "room_set": _op_room_set,
     "doorbell_list": _op_doorbell_list,
     "doorbell_get": _op_doorbell_get,
     "doorbell_set": _op_doorbell_set,
