@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from .home_map_store import HomeMapStore
     from .http_actions_runner import HTTPActionRunner
     from .http_actions_store import HTTPActionsStore
+    from .live_activities import LiveActivities
     from .notification_snapshot import NotificationSnapshotStore
     from .notifications import NotificationTokenStore
     from .page_images_store import PageImagesStore
@@ -127,7 +128,7 @@ class WristAssistantData:
     doorbells: Any = field(default=None)
     # Live Activities (live_activities.py): the iPhones' tokens, the Lock
     # Screen switches and the running cards. None until setup loads them.
-    live_activities: Any = field(default=None)
+    live_activities: LiveActivities | None = field(default=None)
 
 
 type WristAssistantConfigEntry = ConfigEntry[WristAssistantData]

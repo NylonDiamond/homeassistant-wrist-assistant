@@ -247,6 +247,8 @@ class FakeHooks:
         self.states[entity_id] = new
         if self._cb is not None and entity_id in self.tracked:
             self._cb(entity_id, old, new)
+            # Home Assistant runs the sends a state change hands off as tasks.
+            self.drain()
 
     def drain(self) -> None:
         while self.jobs:
