@@ -1014,6 +1014,30 @@ def test_routing_targets(mod) -> None:
     assert route({"w5": _watch(None)}, "w5", None) == ["w5"]
 
 
+def test_route_targets_reach_the_android_apps(mod) -> None:
+    """An Android phone's rule goes to its Wear OS watches, never to the
+    same person's Apple Watch, and an Android phone alone gets its own."""
+    import types as _types
+
+    def device(kind, user, platform):
+        return _types.SimpleNamespace(device_kind=kind, user_id=user, owner_iphone_id=None, platform=platform)
+
+    secrets = {
+        "a1": device("iphone", "u1", "android"),
+        "ww1": device("watch", "u1", "wearos"),
+        "aw1": device("watch", "u1", None),
+        "a2": device("iphone", "u2", "android"),
+        "ww2": device("watch", "u2", "wearos"),
+        "a3": device("iphone", "u3", "android"),
+    }
+    route = mod.route_targets
+    assert route(secrets, "a1", "u1") == ["ww1"]
+    assert route(secrets, "ww2", "u2") == ["ww2"]
+    assert route(secrets, "a3", "u3") == ["a3"]
+    # The owner is gone: every watch of the person, and a phone with none of its family.
+    assert route(secrets, "gone", "u3") == ["a3"]
+
+
 def test_an_unbound_rule_whose_device_is_gone_is_dropped_when_it_fires(env) -> None:
     env.hooks.secret_entries["w5"] = _watch(None)
     garage(env)

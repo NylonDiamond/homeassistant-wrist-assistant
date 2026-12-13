@@ -377,6 +377,26 @@ def test_a_ring_goes_to_the_person(env) -> None:
     }
 
 
+def test_a_ring_reaches_android_devices_with_the_doorbell_keys(env) -> None:
+    """An Android phone with a Wear OS watch of its own: the ring goes to the
+    watch, carrying the camera and Talk in its data as for an iPhone's (the
+    relay sends them in FCM's data, where the Android apps read them)."""
+    env.secrets["a1"] = types.SimpleNamespace(device_kind="iphone", user_id="u3", owner_iphone_id=None, platform="android")
+    env.secrets["ww1"] = types.SimpleNamespace(device_kind="watch", user_id="u3", owner_iphone_id=None, platform="wearos")
+    env.secrets["a2"] = types.SimpleNamespace(device_kind="iphone", user_id="u4", owner_iphone_id=None, platform="android")
+    env.hass.users["u3"] = FakeUser()
+    env.hass.users["u4"] = FakeUser()
+    doorbells = env.doorbells
+    _run(doorbells.async_set("a1", "u3", "camera.front_fluent", True))
+    _run(doorbells.async_set("a2", "u4", "camera.front_fluent", True))
+    doorbells.on_state("binary_sensor.front_visitor", _state("off"), _state("on"))
+    env.hass.run_tasks()
+    assert sorted(tuple(p["targets"]) for p in env.pushes) == [("a2",), ("ww1",)]
+    for push in env.pushes:
+        assert push["extra"]["wa_doorbell"] == "camera.front_fluent"
+        assert push["extra"]["wa_doorbell_talk"] is True
+
+
 def test_one_ring_in_the_gap(env) -> None:
     doorbells = env.doorbells
     _run(doorbells.async_set("p1", "u1", "camera.front_fluent", True))
