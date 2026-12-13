@@ -1869,6 +1869,94 @@ async def _op_camera_say(ctx: _OpContext) -> Response:
     return await _doorbell_op(ctx, run)
 
 
+# Live Activities (live_activities.py). Each refusal is signed
+# {"ok": false, "error", "message"}, as the timers' are.
+_LIVE_STATUS = {
+    "invalid": 400,
+    "not_live": 400,
+    "not_iphone": 403,
+    "not_found": 404,
+    "no_timer": 404,
+    "not_permitted": NOT_PERMITTED_STATUS,
+    "failed": 502,
+    "unavailable": 503,
+}
+
+
+async def _live_op(ctx: _OpContext, run: Any) -> Response:
+    """Run one Live Activities op: ``run(engine)`` gives the reply's fields
+    beside ``ok``, or raises ``LiveError``."""
+    from .live_activities import LiveError
+
+    engine = getattr(ctx.domain_data, "live_activities", None)
+    if engine is None:
+        return ctx.signed_json(
+            {"ok": False, "error": "unavailable", "message": "Live Activities are not ready"}, status=503
+        )
+    try:
+        reply = await run(engine)
+    except LiveError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message},
+            status=_LIVE_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_live_token_put(ctx: _OpContext) -> Response:
+    """This iPhone's Live Activity tokens: ``{"kind": "start", "token",
+    "environment", "home"}`` (its push to start token for this home) or
+    ``{"kind": "update", "entity_id", "activity_id", "token"}`` (one
+    activity's update token). A null token takes it back. Only an iPhone puts
+    tokens (``not_iphone``). Reply ``{"ok": true}``."""
+    if not _caller_is_iphone(ctx):
+        return ctx.signed_json(
+            {"ok": False, "error": "not_iphone", "message": "Only an iPhone has Live Activities"},
+            status=_LIVE_STATUS["not_iphone"],
+        )
+
+    async def run(engine: Any) -> dict[str, Any]:
+        await engine.async_token_put(ctx.watch_id, ctx.payload)
+        return {}
+
+    return await _live_op(ctx, run)
+
+
+async def _op_live_set(ctx: _OpContext) -> Response:
+    """The Lock Screen switch of one thing for this person: ``{entity_id,
+    on}``. A thing of no kind is ``not_live``. Reply ``{"ok": true, "on":
+    [entity ids]}``."""
+
+    async def run(engine: Any) -> dict[str, Any]:
+        on = await engine.async_set(ctx.watch_id, ctx.user_id, ctx.payload.get("entity_id"), ctx.payload.get("on"))
+        return {"on": on}
+
+    return await _live_op(ctx, run)
+
+
+async def _op_live_list(ctx: _OpContext) -> Response:
+    """This person's switched on things: ``{entity_ids?}``. Reply ``{"ok":
+    true, "on": [entity ids], "kinds": {entity_id: kind}}``, the kind of each
+    entity id asked about that has one."""
+
+    async def run(engine: Any) -> dict[str, Any]:
+        return engine.list_for(ctx.watch_id, ctx.user_id, ctx.payload.get("entity_ids"))
+
+    return await _live_op(ctx, run)
+
+
+async def _op_live_action(ctx: _OpContext) -> Response:
+    """A card's button: ``{entity_id, action}``, ``action`` one of
+    ``plus15``, ``end``, ``close``, ``dock``, ``stop``, ``pause``,
+    ``resume``, ``dismiss``. Done as the bound user. Reply ``{"ok": true}``."""
+
+    async def run(engine: Any) -> dict[str, Any]:
+        await engine.async_action(ctx.watch_id, ctx.user_id, ctx.payload, ctx.new_context())
+        return {}
+
+    return await _live_op(ctx, run)
+
+
 def _op_failed(ctx: _OpContext, err: OpError) -> Response:
     """Answer a core reader's failure the way the single op always has.
 
@@ -7699,6 +7787,11 @@ _OP_HANDLERS: dict[str, Any] = {
     "doorbell_say": _op_doorbell_say,
     "camera_talk_list": _op_camera_talk_list,
     "camera_say": _op_camera_say,
+    # Live Activities (live_activities.py).
+    "live_token_put": _op_live_token_put,
+    "live_set": _op_live_set,
+    "live_list": _op_live_list,
+    "live_action": _op_live_action,
     "alert_cancel": _op_alert_cancel,
     # Favorites (light_favorites.py).
     "light_favorite_save": _op_light_favorite_save,

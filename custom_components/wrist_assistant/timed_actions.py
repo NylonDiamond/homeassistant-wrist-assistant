@@ -449,6 +449,8 @@ class TimedActions:
         # Endings that failed and wait for their next try, by entity.
         self._retries: dict[str, Callable[[], None]] = {}
         self._listeners: list[Callable[[], None]] = []
+        # Called with the timer and its reason whenever one ends.
+        self._end_listeners: list[Callable[[Timer, str], None]] = []
         self.rev = 0
 
     # ── loading and listeners ─────────────────────────────────────────
@@ -495,6 +497,19 @@ class TimedActions:
         def remove() -> None:
             if listener in self._listeners:
                 self._listeners.remove(listener)
+
+        return remove
+
+    @callback
+    def async_add_end_listener(self, listener: Callable[[Timer, str], None]) -> Callable[[], None]:
+        """Call ``listener(timer, reason)`` when a timer ends, with one of the
+        REASON_* values, after the event fires. The Live Activities read it
+        (live_activities.py). Returns the remove."""
+        self._end_listeners.append(listener)
+
+        def remove() -> None:
+            if listener in self._end_listeners:
+                self._end_listeners.remove(listener)
 
         return remove
 
@@ -805,6 +820,11 @@ class TimedActions:
 
     def _ended(self, timer: Timer, reason: str) -> None:
         self._hooks.fire_event({"entity_id": timer.entity_id, "end": timer.end, "reason": reason})
+        for listener in list(self._end_listeners):
+            try:
+                listener(timer, reason)
+            except Exception:  # one listener never stops the rest
+                _LOGGER.exception("A timer end listener failed")
 
     async def _changed(self) -> None:
         self.rev += 1
@@ -915,7 +935,7 @@ class HassHooks:
                 try:
                     one()
                 except Exception:  # noqa: BLE001 (a listener already fired)
-                    pass
+                    _LOGGER.debug("Timer listener already gone", exc_info=True)
             cancels.clear()
 
         return cancel

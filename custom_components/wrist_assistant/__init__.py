@@ -56,6 +56,7 @@ from .const import (
     DEVICE_TAB_CAPABILITY,
     DOORBELL_CAPABILITY,
     CAMERA_TALK_CAPABILITY,
+    LIVE_ACTIVITIES_CAPABILITY,
     CLIENT_CERTIFICATE_CAPABILITY,
     DEVICE_PLATFORMS_CAPABILITY,
     DOMAIN,
@@ -149,6 +150,8 @@ from .tell_me_choices import load_table as load_tell_me_table
 from .tell_me_when import HassHooks as TellMeWhenHooks
 from .tell_me_when import TellMeWhen
 from .doorbell import Doorbells
+from .live_activities import HassHooks as LiveActivitiesHooks
+from .live_activities import LiveActivities
 from .wa_pair_requests import PairOfferStore, PairRequestStore
 from .wa_stream_tokens import BatchSnapshotTokenStore, StreamTokenStore
 from .wa_v2_views import (
@@ -1409,6 +1412,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     entry.async_on_unload(hass.bus.async_listen("user_removed", _doorbell_user_removed))
     coordinator.register_capability(DOORBELL_CAPABILITY)
     coordinator.register_capability(CAMERA_TALK_CAPABILITY)
+    # Live Activities (live_activities.py): the iPhones' tokens, each
+    # person's Lock Screen switches and the running cards, kept on disk. The
+    # timers' listeners and the state tracker start once Home Assistant has
+    # started, with the relay client in place. The app sends its tokens only
+    # when it sees the capability.
+    live_activities = LiveActivities(hass, LiveActivitiesHooks(hass), timed_actions)
+    await live_activities.async_load()
+    # Stops its tracker, listeners and clocks on a setup that fails too. A
+    # second shutdown after _DEBOUNCED_STORES' does nothing.
+    entry.async_on_unload(live_activities.async_shutdown)
+
+    @callback
+    def _live_user_removed(event: Event) -> None:
+        user_id = event.data.get("user_id")
+        if isinstance(user_id, str):
+            live_activities.drop_user(user_id)
+
+    entry.async_on_unload(hass.bus.async_listen("user_removed", _live_user_removed))
+    coordinator.register_capability(LIVE_ACTIVITIES_CAPABILITY)
     # Favorites (light_favorites.py): each light's saved looks, made and
     # brought back with the signed light_favorite_* ops, ride every delta
     # reply with a body as `light_favorites`. The apps show the Favorites tab
@@ -1494,6 +1516,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     runtime_data.tell_me_when = tell_me_when
     runtime_data.activity_contexts = activity_contexts
     runtime_data.doorbells = doorbells
+    runtime_data.live_activities = live_activities
     entry.runtime_data = runtime_data
     hass.data[DOMAIN] = runtime_data
 
@@ -1788,6 +1811,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
 
     entry.async_on_unload(async_at_started(hass, _start_doorbells))
 
+    # Started only now, with hass.data[DOMAIN] and the relay client in place,
+    # as Tell me when's rules are.
+    async def _start_live_activities(_hass: HomeAssistant) -> None:
+        await live_activities.async_start()
+
+    entry.async_on_unload(async_at_started(hass, _start_live_activities))
+
     return True
 
 
@@ -1843,6 +1873,8 @@ _DEBOUNCED_STORES = (
     # Tell me when's phases and clocks save on a debounce; its shutdown also
     # stops its listeners and clocks.
     "tell_me_when",
+    # So do the Live Activities' runs and what was sent.
+    "live_activities",
 )
 
 
@@ -1967,6 +1999,10 @@ async def async_remove_config_entry_device(
         doorbells = getattr(domain_data, "doorbells", None)
         if doorbells is not None:
             doorbells.drop_owner(watch_id)
+        # And its Live Activity tokens and its own Lock Screen switches.
+        live_activities = getattr(domain_data, "live_activities", None)
+        if live_activities is not None:
+            live_activities.drop_device(watch_id)
 
     return True
 

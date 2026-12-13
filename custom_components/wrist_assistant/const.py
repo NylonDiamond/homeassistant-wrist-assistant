@@ -125,6 +125,9 @@ class WristAssistantData:
     # Doorbell (doorbell.py): who gets each doorbell's ring. None until setup
     # loads it.
     doorbells: Any = field(default=None)
+    # Live Activities (live_activities.py): the iPhones' tokens, the Lock
+    # Screen switches and the running cards. None until setup loads them.
+    live_activities: Any = field(default=None)
 
 
 type WristAssistantConfigEntry = ConfigEntry[WristAssistantData]
@@ -720,6 +723,13 @@ DOORBELL_CAPABILITY = "doorbell"
 # Any camera with a speaker takes a spoken clip (camera_talk_list,
 # camera_say in doorbell.py): a Talk tab on its control.
 CAMERA_TALK_CAPABILITY = "camera_talk"
+
+# Live Activities (live_activities.py, app repo
+# docs/live_activities_plan_2026-12.md): the signed `live_token_put`,
+# `live_set`, `live_list` and `live_action` ops, and Live Activity pushes for
+# timers, boosts and the things a person switched on. The app sends its
+# tokens and shows the Lock Screen switch only when it sees this.
+LIVE_ACTIVITIES_CAPABILITY = "live_activities"
 # The longest Show tile template a device sends in a delta poll, in code
 # points (Python `len`): `DELTA_MAX_TEMPLATE_CHARS` in wa_v2_views.py, and the
 # app's `TemplateCondition.subscribable`. A longer one is never sent, so the

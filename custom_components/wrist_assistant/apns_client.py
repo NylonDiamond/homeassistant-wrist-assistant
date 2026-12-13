@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import dataclass
+from typing import Any
 
 from aiohttp import ClientConnectorError, ClientError, ClientSession, ClientTimeout
 
@@ -24,6 +26,35 @@ _CONNECT_RETRY_DELAY = 1.0
 # to its old one was in flight. Not a dead-token reason: the stored token is
 # the new one and stays.
 TOKEN_REPLACED_REASON = "token_replaced"
+# The platform a Live Activity token is bound with at /v1/register. The relay
+# then sends to the iPhone's topic with `.push-type.liveactivity`.
+LIVE_ACTIVITY_PLATFORM = "ios-liveactivity"
+# Reasons that finish a Live Activity token for good, beside the device token
+# ones: APNs answers 410 ExpiredToken for the token of an activity that ended.
+_LIVE_DEAD_REASONS = frozenset({"ExpiredToken"})
+
+
+@dataclass(slots=True)
+class LiveSendResult:
+    """How one Live Activity push went.
+
+    ``relay_token`` is the relay token the send used (a new one after a
+    register), for the caller to keep. ``dead`` says the activity token is
+    finished and should be dropped.
+    """
+
+    ok: bool
+    reason: str | None
+    relay_token: str | None
+    dead: bool = False
+
+
+def is_dead_live_reason(reason: str | None, status_code: Any = None) -> bool:
+    """Whether a relay refusal of a Live Activity push means its token is
+    finished: a dead device token reason, ExpiredToken, or a 410 from APNs."""
+    if is_dead_token_reason(reason) or reason in _LIVE_DEAD_REASONS:
+        return True
+    return status_code == 410
 
 
 class APNsClient:
@@ -164,6 +195,78 @@ class APNsClient:
             result.get("used_environment"), default=environment
         )
         return (False, reason if isinstance(reason, str) else "unknown", used_environment)
+
+    async def send_live_activity(
+        self,
+        *,
+        device_id: str,
+        activity_token: str,
+        environment: str,
+        relay_token: str | None,
+        priority: int,
+        live_activity: dict[str, Any],
+    ) -> LiveSendResult:
+        """Send one Live Activity push (start, update or end) through the relay.
+
+        ``activity_token`` is a push to start token or one activity's update
+        token. It is bound at /v1/register with ``platform``
+        ``ios-liveactivity`` when ``relay_token`` is None, and bound again once
+        when the relay no longer knows the cached one. The token store of
+        ordinary pushes is never touched: the caller keeps the relay token
+        this returns (live_activities.py).
+        """
+        if not relay_token:
+            relay_token = await self._register_live_token(device_id, activity_token, environment)
+            if relay_token is None:
+                return LiveSendResult(False, "relay_registration_failed", None)
+        payload: dict[str, Any] = {
+            "relay_token": relay_token,
+            "device_token": activity_token,
+            "push_type": "liveactivity",
+            "priority": priority,
+            "live_activity": live_activity,
+        }
+        result = await self._post_json("/v1/push/send", payload)
+        if result is None:
+            return LiveSendResult(False, "connection_error", relay_token)
+        if result.get("ok") is True:
+            return LiveSendResult(True, None, relay_token)
+        reason = result.get("reason") or result.get("error")
+        if reason in ("invalid_relay_token", "device_token_mismatch"):
+            relay_token = await self._register_live_token(device_id, activity_token, environment)
+            if relay_token is None:
+                return LiveSendResult(False, "relay_registration_failed", None)
+            payload["relay_token"] = relay_token
+            result = await self._post_json("/v1/push/send", payload)
+            if result is None:
+                return LiveSendResult(False, "connection_error", relay_token)
+            if result.get("ok") is True:
+                return LiveSendResult(True, None, relay_token)
+            reason = result.get("reason") or result.get("error")
+        reason = reason if isinstance(reason, str) else "unknown"
+        return LiveSendResult(
+            False, reason, relay_token, is_dead_live_reason(reason, result.get("status_code"))
+        )
+
+    async def _register_live_token(
+        self, device_id: str, activity_token: str, environment: str
+    ) -> str | None:
+        """Bind a Live Activity token at the relay. Returns its relay token."""
+        result = await self._post_json(
+            "/v1/register",
+            {
+                "watch_id": device_id,
+                "device_token": activity_token,
+                "environment": _normalize_environment_value(environment, default="production"),
+                "platform": LIVE_ACTIVITY_PLATFORM,
+            },
+        )
+        if result is None:
+            return None
+        relay_token = result.get("relay_token")
+        if not isinstance(relay_token, str) or not relay_token:
+            return None
+        return relay_token
 
     async def ensure_relay_token(self, watch_id: str, platform: str) -> str | None:
         """Return a valid relay_token for a registered device, minting one if needed.
