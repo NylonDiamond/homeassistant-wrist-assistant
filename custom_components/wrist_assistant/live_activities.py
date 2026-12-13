@@ -3,14 +3,15 @@
 The app's running cards (app repo ``docs/live_activities_plan_2026-12.md``,
 whose "The contract" section is binding on every key here). A timer, a boost,
 a garage door left open, a vacuum that cleans, heating on its way to its set
-point and a washer or dryer show as one activity each, on the Lock Screen, in
+point, a washer or dryer, a timer helper, an alarm panel's delays, an
+automation paused for a while, an EV charging and a 3D printer printing (the
+plan's section "Added 2026-12-12") show as one activity each, on the Lock Screen, in
 the Dynamic Island and in the watch's Smart Stack. Home Assistant starts,
 updates and ends them with pushes through the relay (``apns_client.py``,
 ``send_live_activity``), and sends facts only: the app builds the words.
 
-Who gets one. A timer or a boost goes to the iPhones of the Home Assistant
-user who started it (``Timer.user_id``). A garage door, vacuum, heating or
-washer goes only to the iPhones of the people who turned that thing's Lock
+Who gets one. A timer, a boost or a pause goes to the iPhones of the Home
+Assistant user who started it (``Timer.user_id``). Any other kind goes only to the iPhones of the people who turned that thing's Lock
 Screen switch on (``live_set``), kept per person as Tell me when's rules are
 (their user id, or ``device:<id>`` for a device bound to no user). A device
 that holds an update token for a thing gets ``update`` and ``end``, never a
@@ -29,10 +30,10 @@ What it keeps, on disk:
   goes only when a fact the card shows changed.
 
 When each kind runs is in :meth:`LiveActivities._evaluate` and the tables
-below. Timers and boosts come from ``timed_actions.py``'s listeners. The
+below. Timers, boosts and pauses come from ``timed_actions.py``'s listeners. The
 other kinds come from state changes of the switched on things (and the
-sensors of their device a washer or vacuum reads). A reading (a temperature,
-a battery) goes at most once a minute. While a timer or boost runs on a
+sensors of their device a washer, vacuum, car or printer reads). A reading
+(a temperature, a battery, a print's progress) goes at most once a minute. While a timer or boost runs on a
 thing, its state kind waits: one activity per thing, since the app's tokens
 and buttons go by entity id.
 
@@ -88,9 +89,21 @@ KIND_HEAT = "heat"
 KIND_WASHER = "washer"
 # A Home Assistant timer helper (``timer.*``).
 KIND_COUNTDOWN = "countdown"
-TIMER_KINDS = frozenset({KIND_TIMER, KIND_BOOST})
+# An alarm panel's exit or entry delay, or the alarm going off.
+KIND_ALARM = "alarm"
+# An automation paused for a while: a Timer on ``automation.*``.
+KIND_PAUSE = "pause"
+KIND_CHARGING = "charging"
+KIND_PRINTING = "printing"
+# The kinds timed_actions.py keeps: they show for whoever started them.
+TIMER_KINDS = frozenset({KIND_TIMER, KIND_BOOST, KIND_PAUSE})
 # The kinds a person turns on with the Lock Screen switch.
-SWITCH_KINDS = frozenset({KIND_GARAGE, KIND_VACUUM, KIND_HEAT, KIND_WASHER, KIND_COUNTDOWN})
+SWITCH_KINDS = frozenset({
+    KIND_GARAGE, KIND_VACUUM, KIND_HEAT, KIND_WASHER, KIND_COUNTDOWN,
+    KIND_ALARM, KIND_CHARGING, KIND_PRINTING,
+})
+# The kinds whose facts come from the other entities of the thing's device.
+PART_KINDS = frozenset({KIND_WASHER, KIND_VACUUM, KIND_CHARGING, KIND_PRINTING})
 
 STATE_RUNNING = "running"
 STATE_PAUSED = "paused"
@@ -106,6 +119,8 @@ LIVE_STOPPED = "stopped"
 LIVE_CLOSED = "closed"
 LIVE_DOCKED = "docked"
 LIVE_FINISHED = "finished"
+LIVE_ARMED = "armed"
+LIVE_DISARMED = "disarmed"
 
 # A timer's end reason (timed_actions.py) as the card's ``reason``. Ended at
 # once from a card and reached by hand both leave the thing where the timer
@@ -118,16 +133,20 @@ TIMER_REASONS = {
     REASON_FAILED: LIVE_CANCELLED,
     REASON_CHANGED: LIVE_CHANGED,
 }
+# A pause is done ``time_up`` only when its automation came back on by
+# itself; any other end (turned on by hand, Resume) is ``cancelled``.
+PAUSE_REASONS = {REASON_TIME_UP: LIVE_TIME_UP}
 
 # The card's buttons, and the kinds each one fits.
 ACTIONS: dict[str, frozenset[str]] = {
-    "plus15": TIMER_KINDS,
-    "end": TIMER_KINDS | {KIND_COUNTDOWN},
+    "plus15": frozenset({KIND_TIMER, KIND_BOOST}),
+    "end": frozenset({KIND_TIMER, KIND_BOOST, KIND_COUNTDOWN}),
     "close": frozenset({KIND_GARAGE}),
     "dock": frozenset({KIND_VACUUM}),
-    "stop": frozenset({KIND_HEAT}),
-    "pause": frozenset({KIND_WASHER, KIND_COUNTDOWN}),
-    "resume": frozenset({KIND_WASHER, KIND_COUNTDOWN}),
+    "stop": frozenset({KIND_HEAT, KIND_CHARGING}),
+    "pause": frozenset({KIND_WASHER, KIND_COUNTDOWN, KIND_PRINTING}),
+    "resume": frozenset({KIND_WASHER, KIND_COUNTDOWN, KIND_PRINTING, KIND_PAUSE}),
+    "disarm": frozenset({KIND_ALARM}),
     "dismiss": TIMER_KINDS | SWITCH_KINDS,
 }
 
@@ -138,9 +157,27 @@ GARAGE_CLASSES = frozenset({"garage", "door", "gate"})
 # Got it).
 DISMISS_S = 300
 WASHER_DISMISS_S = 1800
+# A done card's stay, by kind (``DISMISS_S`` for the rest).
+DISMISS_BY_KIND = {
+    KIND_WASHER: WASHER_DISMISS_S,
+    KIND_CHARGING: 1800,
+    KIND_PRINTING: 1800,
+    KIND_ALARM: 60,
+    KIND_PAUSE: 60,
+}
 # A reading goes at most this often.
 READING_GAP_S = 60
 READING_KEYS = frozenset({"current", "battery"})
+# A printer's layer moves like a reading.
+READING_KEYS_BY_KIND = {KIND_PRINTING: frozenset({"current", "phase"})}
+# Kinds whose every change goes at once: a timer helper only changes on a
+# person's tap, and an alarm's phase must never wait.
+UNTHROTTLED_KINDS = frozenset({KIND_COUNTDOWN, KIND_ALARM})
+# Kinds whose end time is read from a time left and drifts.
+DRIFTING_KINDS = frozenset({KIND_WASHER, KIND_CHARGING, KIND_PRINTING})
+# An alarm panel's states that run a card, and the arming modes.
+ALARM_PHASES = frozenset({"arming", "pending", "triggered"})
+ALARM_ARMED_MODES = frozenset({"away", "home", "night", "vacation", "custom_bypass"})
 # A timer helper that goes idle within this of its end ran out; the event
 # Home Assistant fires for it counts this long too.
 COUNTDOWN_FINISH_SLACK_S = 5
@@ -192,6 +229,7 @@ WASHER_RULES: dict[str, dict[str, Any]] = {
         "domains": ("sensor",),
         "device_classes": ("duration", None),
         "words": ("remaining", "time left", "remain", "minutes left"),
+        "needs_unit": True,
     },
     # The phase now, as Home Assistant has it ("Rinse").
     "phase": {
@@ -221,6 +259,108 @@ VACUUM_RULES: dict[str, Any] = {
     "phase_attributes": ("current_room", "room", "current_segment", "segment"),
     "phase_words": ("current room", "current segment", "cleaning room", "current area"),
     "battery_attribute": "battery_level",
+}
+# The one table of EV charging rules: Tesla (Tesla Fleet, Teslemetry,
+# Tessie), Wallbox, Easee, ChargePoint, OCPP, zappi and the like. ``name``
+# words make a sensor with a ``charging`` option a car's or charger's; the
+# roles find the device's other entities.
+CHARGING_RULES: dict[str, Any] = {
+    "name": (
+        "tesla", "tessie", "teslemetry", "car", "vehicle", "ev", "charger", "charge point",
+        "chargepoint", "wallbox", "easee", "ocpp", "zappi", "wall connector", "model 3",
+        "model y", "model s", "model x", "cybertruck", "charging station",
+    ),
+    "charging_states": frozenset({"charging"}),
+    "roles": {
+        "battery": {"domains": ("sensor",), "device_classes": ("battery",), "words": ()},
+        "battery_words": {
+            "domains": ("sensor",),
+            "words": ("battery level", "state of charge", "soc", "battery"),
+            "exclude": ("limit", "target", "range"),
+            "units": ("%",),
+        },
+        "limit": {
+            "domains": ("number", "sensor"),
+            "words": (
+                "charge limit", "charging limit", "charge limit soc", "target soc", "charge target",
+                "target state of charge", "charge level limit",
+            ),
+        },
+        "finish": {
+            "domains": ("sensor",),
+            "device_classes": ("timestamp",),
+            "words": ("charging end", "charge end", "end time", "full charge", "finish", "charged at", "ready"),
+        },
+        "remaining": {
+            "domains": ("sensor",),
+            "device_classes": ("duration", None),
+            "words": (
+                "time to full", "time to full charge", "remaining charge time", "charging time remaining",
+                "charge time remaining", "time remaining", "remaining time", "time left",
+            ),
+            "needs_unit": True,
+        },
+        # The device's charge switch: a switch whose name holds "charg".
+        "switch": {
+            "domains": ("switch",),
+            "words": (),
+            "contains": ("charg",),
+            "exclude": ("port", "cable", "lock", "scheduled", "schedule"),
+        },
+    },
+}
+# The one table of 3D printer rules: Bambu Lab, OctoPrint, PrusaLink and
+# Moonraker. ``name`` words make an entity a printer's status entity.
+PRINTER_RULES: dict[str, Any] = {
+    "name": (
+        "print status", "printer status", "print state", "printer state", "current print state",
+        "print job state", "printing",
+    ),
+    # Names other things use too: these count only on a printer's device.
+    "name_generic": ("current stage", "job state", "current state"),
+    "name_device": (
+        "print", "printer", "bambu", "bambu lab", "octoprint", "prusa", "prusalink", "moonraker",
+        "klipper", "mainsail", "fluidd", "3d printer",
+    ),
+    "states": {
+        "running": frozenset({
+            "printing", "running", "prepare", "preparing", "print", "busy", "heating", "slicing",
+            "finishing", "on",
+        }),
+        "paused": frozenset({"pause", "paused", "pausing"}),
+        "finished": frozenset({"finish", "finished", "complete", "completed"}),
+        "stopped": frozenset({
+            "failed", "cancelled", "canceled", "cancelling", "canceling", "error", "stopped",
+            "aborted",
+        }),
+        "idle": frozenset({"idle", "standby", "operational", "ready", "off"}),
+    },
+    "roles": {
+        "progress": {
+            "domains": ("sensor",),
+            "words": ("print progress", "progress", "job percentage", "job progress", "percent complete"),
+        },
+        "finish": {
+            "domains": ("sensor",),
+            "device_classes": ("timestamp",),
+            "words": ("end time", "print end", "estimated finish time", "print finish", "finish", "eta"),
+        },
+        "start": {
+            "domains": ("sensor",),
+            "device_classes": ("timestamp",),
+            "words": ("start time", "print start", "started"),
+        },
+        "remaining": {
+            "domains": ("sensor",),
+            "device_classes": ("duration", None),
+            "words": ("remaining time", "time remaining", "print time left", "print remaining", "time left"),
+            "needs_unit": True,
+        },
+        "layer": {"domains": ("sensor",), "words": ("current layer",)},
+        "layers": {"domains": ("sensor",), "words": ("total layer count", "total layers", "total layer", "layer count")},
+        "pause": {"domains": ("button",), "words": ("pause",), "exclude": ("resume",)},
+        "resume": {"domains": ("button",), "words": ("resume",)},
+    },
 }
 # The units a time left may be in, in seconds.
 _DURATION_UNITS = {"s": 1, "sec": 1, "min": 60, "m": 60, "h": 3600, "hr": 3600, "d": 86400}
@@ -287,6 +427,9 @@ class Hooks(Protocol):
     async def may_control(self, user_id: str | None, entity_id: str) -> bool: ...
 
     def temperature_unit(self) -> str | None: ...
+
+    def clock_words(self, when: float) -> str:
+        """A time of day in Home Assistant's time zone, as "6:00 AM"."""
 
     def describe(self, entity_id: str) -> str | None:
         """The entity id, its names and its device's name and model as one
@@ -431,22 +574,38 @@ def _role(part: Part, rule: dict[str, Any]) -> str | None:
     return None
 
 
-def washer_parts(parts: Iterable[Part]) -> dict[str, tuple[Part, str]]:
-    """The device's parts by role (``WASHER_RULES``): each role's first fit
-    by entity id, with the select option it fits on (``""`` for none). A
-    sensor fills one role only."""
+def find_parts(parts: Iterable[Part], rules: Mapping[str, dict[str, Any]]) -> dict[str, tuple[Part, str]]:
+    """The device's parts by role: each role's first fit by entity id, with
+    the select option it fits on (``""`` for none). A sensor fills one role
+    only. A rule may also ask for a piece of a word (``contains``), refuse
+    words (``exclude``), want a unit (``needs_unit``) or name its units."""
     found: dict[str, tuple[Part, str]] = {}
     used: set[str] = set()
     ordered = sorted(parts, key=lambda part: part.entity_id)
-    for role, rule in WASHER_RULES.items():
+    for role, rule in rules.items():
         for part in ordered:
             if part.entity_id in used and part.domain == "sensor":
                 continue
-            fit = _role(part, rule)
+            if _has(part.words, rule.get("exclude", ())):
+                continue
+            contains = rule.get("contains")
+            if contains:
+                fit: str | None = "" if part.domain in rule["domains"] and any(
+                    piece in part.words for piece in contains
+                ) else None
+            elif not rule["words"]:
+                # A role by device class alone.
+                classes = rule.get("device_classes") or ()
+                fit = "" if part.domain in rule["domains"] and part.device_class in classes else None
+            else:
+                fit = _role(part, rule)
             if fit is None:
                 continue
-            if role == "remaining" and part.device_class is None and part.unit is None:
+            if rule.get("needs_unit") and part.device_class is None and part.unit is None:
                 # A plain sensor counts only with a unit, else it is not a time.
+                continue
+            units = rule.get("units")
+            if units and part.unit not in units:
                 continue
             found[role] = (part, fit)
             used.add(part.entity_id)
@@ -454,10 +613,17 @@ def washer_parts(parts: Iterable[Part]) -> dict[str, tuple[Part, str]]:
     return found
 
 
+def washer_parts(parts: Iterable[Part]) -> dict[str, tuple[Part, str]]:
+    """The device's parts by role (``WASHER_RULES``)."""
+    return find_parts(parts, WASHER_RULES)
+
+
 def classify(entity_id: str, view: StateView | None, description: str | None) -> str | None:
     """The switch kind of an entity: ``garage``, ``vacuum``, ``heat``,
-    ``washer``, or None."""
+    ``countdown``, ``alarm``, ``charging``, ``washer``, ``printing``, or
+    None."""
     domain = _domain(entity_id)
+    attrs = view.attributes if view is not None else {}
     if domain == "cover":
         device_class = view.attributes.get("device_class") if view is not None else None
         return KIND_GARAGE if device_class in GARAGE_CLASSES else None
@@ -467,9 +633,29 @@ def classify(entity_id: str, view: StateView | None, description: str | None) ->
         return KIND_HEAT
     if domain == "timer":
         return KIND_COUNTDOWN
+    if domain == "alarm_control_panel":
+        return KIND_ALARM
+    if domain == "binary_sensor" and attrs.get("device_class") == "battery_charging":
+        return KIND_CHARGING
+    words = words_of(description or entity_id)
+    options = attrs.get("options")
+    if (
+        domain == "sensor"
+        and isinstance(options, (list, tuple))
+        and any(str(option).lower() in CHARGING_RULES["charging_states"] for option in options)
+        and _has(words, CHARGING_RULES["name"])
+    ):
+        return KIND_CHARGING
     text = (description or entity_id).lower()
     if any(word in text for word in WASHER_NAME_WORDS):
         return KIND_WASHER
+    if domain == "binary_sensor":
+        return KIND_PRINTING if _has(words, ("printing",)) else None
+    if domain == "sensor" and (
+        _has(words, PRINTER_RULES["name"])
+        or (_has(words, PRINTER_RULES["name_generic"]) and _has(words, PRINTER_RULES["name_device"]))
+    ):
+        return KIND_PRINTING
     return None
 
 
@@ -501,9 +687,22 @@ _END_WORDS = {
 }
 
 
-def start_body(kind: str, content: Mapping[str, Any], now: float) -> str:
+def _seconds_words(seconds: float) -> str:
+    seconds = max(0, math.ceil(seconds))
+    return f"{seconds} s" if seconds < 120 else _minutes_words(seconds)
+
+
+def _percent(value: Any) -> str | None:
+    number = _number(value)
+    return None if number is None else f"{round(number)}%"
+
+
+def start_body(
+    kind: str, content: Mapping[str, Any], now: float, clock: Callable[[float], str] | None = None
+) -> str:
     """The short phrase of a start's alert. APNs needs an alert to start an
-    activity; the card itself builds its words from the facts."""
+    activity; the card itself builds its words from the facts. ``clock``
+    gives a time of day in Home Assistant's time zone ("6:00 AM")."""
     ends_at = _number(content.get("ends_at"))
     left = _minutes_words(ends_at - now) if ends_at is not None else None
     if kind == KIND_TIMER:
@@ -525,13 +724,35 @@ def start_body(kind: str, content: Mapping[str, Any], now: float) -> str:
         return f"Done in {left}" if left else "Running"
     if kind == KIND_COUNTDOWN:
         return f"Ends in {left}" if left else "Running"
+    if kind == KIND_ALARM:
+        phase = content.get("phase")
+        if phase == "triggered":
+            return "Alarm triggered"
+        if phase == "pending":
+            return f"Disarm in {_seconds_words(ends_at - now)}" if ends_at is not None else "Disarm now"
+        return f"Arming · {_seconds_words(ends_at - now)}" if ends_at is not None else "Arming"
+    if kind == KIND_PAUSE:
+        if ends_at is not None and clock is not None:
+            return f"Paused until {clock(ends_at)}"
+        return f"Paused for {left}" if left else "Paused"
+    if kind == KIND_CHARGING:
+        percent = _percent(content.get("current"))
+        return f"Charging · {percent}" if percent else "Charging"
+    if kind == KIND_PRINTING:
+        percent = _percent(content.get("current"))
+        return f"Printing · {percent}" if percent else "Printing"
     return "Running"
 
 
-def push_priority(event: str, old: Mapping[str, Any] | None, new: Mapping[str, Any]) -> int:
-    """10 for a start, an end and a change of ``state``; 5 for any other
-    update, since Apple limits the priority 10 updates an app gets."""
+def push_priority(
+    event: str, old: Mapping[str, Any] | None, new: Mapping[str, Any], kind: str | None = None
+) -> int:
+    """10 for a start, an end and a change of ``state`` (and of an alarm's
+    ``phase``); 5 for any other update, since Apple limits the priority 10
+    updates an app gets."""
     if event != "update" or old is None or old.get("state") != new.get("state"):
+        return PRIORITY_HIGH
+    if kind == KIND_ALARM and old.get("phase") != new.get("phase"):
         return PRIORITY_HIGH
     return PRIORITY_LOW
 
@@ -541,7 +762,7 @@ def same_facts(kind: str, old: Mapping[str, Any], new: Mapping[str, Any]) -> boo
     read from a time left may drift by less than ``ENDS_AT_SLACK_S``."""
     if old == new:
         return True
-    if kind != KIND_WASHER:
+    if kind not in DRIFTING_KINDS:
         return False
     keys = set(old) | set(new)
     for key in keys:
@@ -554,10 +775,24 @@ def same_facts(kind: str, old: Mapping[str, Any], new: Mapping[str, Any]) -> boo
     return True
 
 
-def only_readings(old: Mapping[str, Any], new: Mapping[str, Any]) -> bool:
-    """Whether only readings (``READING_KEYS``) differ."""
+def only_readings(old: Mapping[str, Any], new: Mapping[str, Any], kind: str | None = None) -> bool:
+    """Whether only readings (``READING_KEYS``, or the kind's own) differ. An
+    end time that drifted less than ``ENDS_AT_SLACK_S`` is no difference."""
     keys = {key for key in set(old) | set(new) if old.get(key) != new.get(key)}
-    return bool(keys) and keys <= READING_KEYS
+    if "ends_at" in keys and kind in DRIFTING_KINDS:
+        a, b = _number(old.get("ends_at")), _number(new.get("ends_at"))
+        if a is not None and b is not None and abs(a - b) < ENDS_AT_SLACK_S:
+            keys.discard("ends_at")
+    return bool(keys) and keys <= READING_KEYS_BY_KIND.get(kind or "", READING_KEYS)
+
+
+def _timer_kind(timer: Any) -> str:
+    """A timed_actions timer's kind: a boost, a pause or a timer."""
+    if timer.end == END_RESTORE:
+        return KIND_BOOST
+    if _domain(timer.entity_id) in PAUSE_DOMAINS:
+        return KIND_PAUSE
+    return KIND_TIMER
 
 
 def _seconds(value: float) -> int:
@@ -751,7 +986,7 @@ class LiveActivities:
             return run["kind"]
         timer = self._timer(entity_id)
         if timer is not None:
-            return KIND_BOOST if timer.end == END_RESTORE else KIND_TIMER
+            return _timer_kind(timer)
         return self._classify(entity_id)
 
     # ── the ops ───────────────────────────────────────────────────────
@@ -907,6 +1142,19 @@ class LiveActivities:
             # duration.
             service = {"pause": "pause", "resume": "start", "end": "cancel"}[action]
             await self._hooks.call("timer", service, {"entity_id": entity_id}, context)
+        elif kind == KIND_PAUSE:
+            # Resume: the pause's Timer ends now, which turns it back on.
+            await self._timer_action(entity_id, "end", user_id)
+        elif kind == KIND_ALARM:
+            await self._hooks.call("alarm_control_panel", "alarm_disarm", {"entity_id": entity_id}, context)
+        elif kind == KIND_CHARGING:
+            found = find_parts(self._parts_of(entity_id), CHARGING_RULES["roles"])
+            if "switch" not in found:
+                raise LiveError("invalid", "this charger has no charge switch in Home Assistant")
+            switch_id = found["switch"][0].entity_id
+            if not await self._hooks.may_control(user_id, switch_id):
+                raise LiveError("not_permitted", "this user may not control that entity")
+            await self._hooks.call("switch", "turn_off", {"entity_id": switch_id}, context)
         elif action in ("plus15", "end"):
             await self._timer_action(entity_id, action, user_id)
         elif action == "close":
@@ -916,7 +1164,7 @@ class LiveActivities:
         elif action == "stop":
             await self._hooks.call("climate", "set_hvac_mode", {"entity_id": entity_id, "hvac_mode": "off"}, context)
         else:
-            target = self._pause_call(entity_id, action)
+            target = self._pause_call(entity_id, action, kind)
             if target is None:
                 raise LiveError("invalid", f"this thing cannot {action} from Home Assistant")
             domain, service, data = target
@@ -938,11 +1186,14 @@ class LiveActivities:
         except TimedActionError as err:
             raise LiveError(err.code, err.message) from err
 
-    def _pause_call(self, entity_id: str, action: str) -> tuple[str, str, dict[str, Any]] | None:
-        """The service call of a washer's pause or resume: its button, or its
-        select's option. A resume with no button of its own presses a pause
-        button that says it resumes too."""
-        found = washer_parts(self._parts_of(entity_id))
+    def _pause_call(
+        self, entity_id: str, action: str, kind: str = KIND_WASHER
+    ) -> tuple[str, str, dict[str, Any]] | None:
+        """The service call of a washer's or printer's pause or resume: its
+        button, or its select's option. A resume with no button of its own
+        presses a pause button that says it resumes too."""
+        rules = PRINTER_RULES["roles"] if kind == KIND_PRINTING else WASHER_RULES
+        found = find_parts(self._parts_of(entity_id), rules)
         picked = found.get(action)
         if picked is None and action == "resume":
             pause = found.get("pause")
@@ -988,8 +1239,6 @@ class LiveActivities:
         if self._timers is None or self._closed:
             return
         for entity_id in sorted(self._timers.snapshot()):
-            if _domain(entity_id) in PAUSE_DOMAINS:
-                continue
             timer = self._timers.get(entity_id)
             if timer is not None:
                 self._timer_running(timer)
@@ -1008,7 +1257,7 @@ class LiveActivities:
 
     def _timer_running(self, timer: Any) -> None:
         entity_id = timer.entity_id
-        kind = KIND_BOOST if timer.end == END_RESTORE else KIND_TIMER
+        kind = _timer_kind(timer)
         content = self._timer_content(timer)
         run = self._runs.get(entity_id)
         active = run is not None and run["content"].get("state") != STATE_DONE
@@ -1027,7 +1276,7 @@ class LiveActivities:
 
     @callback
     def _on_timer_ended(self, timer: Any, reason: str) -> None:
-        if self._closed or _domain(timer.entity_id) in PAUSE_DOMAINS:
+        if self._closed:
             return
         run = self._runs.get(timer.entity_id)
         if run is None or run["kind"] not in TIMER_KINDS or run["content"].get("state") == STATE_DONE:
@@ -1036,7 +1285,8 @@ class LiveActivities:
         if current is not None and current is not timer:
             # A new timer already took its place.
             return
-        self._finish(timer.entity_id, TIMER_REASONS.get(reason, LIVE_CANCELLED))
+        table = PAUSE_REASONS if run["kind"] == KIND_PAUSE else TIMER_REASONS
+        self._finish(timer.entity_id, table.get(reason, LIVE_CANCELLED))
         # Its state kind may show again.
         if timer.entity_id in self._kinds:
             self._evaluate(timer.entity_id)
@@ -1066,7 +1316,7 @@ class LiveActivities:
             if kind is None:
                 continue
             self._kinds[entity_id] = kind
-            if kind in (KIND_WASHER, KIND_VACUUM):
+            if kind in PART_KINDS:
                 self._parts[entity_id] = self._hooks.parts(entity_id)
                 for part in self._read_parts(entity_id, kind):
                     self._part_owner.setdefault(part.entity_id, set()).add(entity_id)
@@ -1100,6 +1350,16 @@ class LiveActivities:
         if kind == KIND_WASHER:
             found = washer_parts(parts)
             return [found[role][0] for role in ("finish", "remaining", "phase") if role in found]
+        if kind == KIND_CHARGING:
+            found = find_parts(parts, CHARGING_RULES["roles"])
+            return [found[role][0] for role in ("battery", "battery_words", "limit", "finish", "remaining") if role in found]
+        if kind == KIND_PRINTING:
+            found = find_parts(parts, PRINTER_RULES["roles"])
+            return [
+                found[role][0]
+                for role in ("progress", "finish", "start", "remaining", "layer", "layers")
+                if role in found
+            ]
         battery = self._battery_part(parts)
         phase = self._vacuum_phase_part(parts)
         return [part for part in (battery, phase) if part is not None]
@@ -1157,6 +1417,9 @@ class LiveActivities:
             KIND_HEAT: self._judge_heat,
             KIND_WASHER: self._judge_washer,
             KIND_COUNTDOWN: self._judge_countdown,
+            KIND_ALARM: self._judge_alarm,
+            KIND_CHARGING: self._judge_charging,
+            KIND_PRINTING: self._judge_printing,
         }[kind]
         outcome = judge(entity_id, view, active, now)
         if outcome is None:
@@ -1164,7 +1427,9 @@ class LiveActivities:
         verdict, value = outcome
         if verdict == "done":
             if active is not None:
-                self._finish(entity_id, value)
+                # A reason, or a reason with facts to set at the end.
+                reason, extra = value if isinstance(value, tuple) else (value, None)
+                self._finish(entity_id, reason, extra)
             return
         if active is None:
             self._new_run(entity_id, kind, value)
@@ -1323,6 +1588,152 @@ class LiveActivities:
         )
         return ("done", LIVE_FINISHED if ran_out else LIVE_CANCELLED)
 
+    def _judge_alarm(
+        self, entity_id: str, view: StateView, active: dict[str, Any] | None, now: float
+    ) -> tuple[str, Any] | None:
+        """An alarm panel: running while arming, pending or triggered; done
+        once armed or disarmed. A triggered panel stays until disarmed."""
+        state = view.state
+        attrs = view.attributes
+        if state == "disarmed":
+            return ("done", LIVE_DISARMED)
+        if state.startswith("armed_"):
+            if active is not None and active["content"].get("phase") == "triggered":
+                return None
+            return ("done", (LIVE_ARMED, {"end": state}))
+        if state not in ALARM_PHASES:
+            return None
+        started_at = view.last_changed or now
+        if active is not None and active["content"].get("phase") == state:
+            started_at = active["content"].get("started_at", started_at)
+        content: dict[str, Any] = {"state": STATE_RUNNING, "phase": state, "started_at": _seconds(started_at)}
+        ends_at = parse_time(attrs.get("expiration"))
+        delay = _number(attrs.get("delay"))
+        if ends_at is None and delay is not None and delay > 0 and view.last_changed:
+            ends_at = view.last_changed + delay
+        if ends_at is not None and state != "triggered":
+            content["ends_at"] = _seconds(ends_at)
+        if state == "arming":
+            for key in ("next_state", "arm_mode"):
+                mode = attrs.get(key)
+                if isinstance(mode, str) and mode:
+                    mode = mode if mode.startswith("armed_") else f"armed_{mode}"
+                    if mode[len("armed_"):] in ALARM_ARMED_MODES:
+                        content["end"] = mode
+                        break
+        # A panel with a code format whose code is not known to be optional
+        # cannot be disarmed without one.
+        needs_code = bool(attrs.get("code_format")) and attrs.get("code_arm_required") is not False
+        content["can_disarm"] = not needs_code
+        return ("run", content)
+
+    def _judge_charging(
+        self, entity_id: str, view: StateView, active: dict[str, Any] | None, now: float
+    ) -> tuple[str, Any] | None:
+        """An EV charging: running while its main entity says charging, done
+        once it stops, finished when the battery reached its limit."""
+        found = find_parts(self._parts_of(entity_id), CHARGING_RULES["roles"])
+        state = view.state.strip().lower()
+        charging = state == "on" if _domain(entity_id) == "binary_sensor" else state in CHARGING_RULES["charging_states"]
+
+        def reading_of(role: str) -> float | None:
+            if role not in found:
+                return None
+            return _number(_reading(self._hooks.state_of(found[role][0].entity_id)))
+
+        battery = reading_of("battery")
+        if battery is None:
+            battery = reading_of("battery_words")
+        limit = reading_of("limit")
+        if not charging:
+            if active is None:
+                return None
+            last = battery if battery is not None else _number(active["content"].get("current"))
+            goal = limit if limit is not None else _number(active["content"].get("target")) or 100.0
+            done = last is not None and last >= goal - 1
+            extra = {"current": round(battery)} if battery is not None else None
+            return ("done", (LIVE_FINISHED if done else LIVE_STOPPED, extra))
+        content: dict[str, Any] = {
+            "state": STATE_RUNNING,
+            "started_at": active["content"].get("started_at", _seconds(now)) if active else _seconds(now),
+            "unit": "%",
+            "can_pause": "switch" in found,
+        }
+        if battery is not None:
+            content["current"] = round(battery)
+        if limit is not None:
+            content["target"] = round(limit)
+        ends_at = self._ends_at(found, now)
+        if ends_at is not None:
+            content["ends_at"] = _seconds(ends_at)
+        return ("run", content)
+
+    def _ends_at(self, found: Mapping[str, tuple[Part, str]], now: float) -> float | None:
+        """An end time from a finish timestamp, else a time left; None when
+        neither says a time ahead."""
+        ends_at = None
+        if "finish" in found:
+            ends_at = parse_time(_reading(self._hooks.state_of(found["finish"][0].entity_id)))
+        if ends_at is None and "remaining" in found:
+            part = found["remaining"][0]
+            seconds = parse_duration(_reading(self._hooks.state_of(part.entity_id)), part.unit)
+            if seconds:
+                ends_at = now + seconds
+        return ends_at if ends_at is not None and ends_at > now else None
+
+    def _judge_printing(
+        self, entity_id: str, view: StateView, active: dict[str, Any] | None, now: float
+    ) -> tuple[str, Any] | None:
+        """A 3D printer: running or paused while printing; finished or
+        stopped at the end."""
+        found = find_parts(self._parts_of(entity_id), PRINTER_RULES["roles"])
+        states = PRINTER_RULES["states"]
+        state = view.state.strip().lower()
+        progress = None
+        if "progress" in found:
+            progress = _number(_reading(self._hooks.state_of(found["progress"][0].entity_id)))
+        if state in states["finished"]:
+            return ("done", (LIVE_FINISHED, {"current": 100})) if active is not None else None
+        if state in states["stopped"]:
+            return ("done", LIVE_STOPPED) if active is not None else None
+        if state in states["idle"]:
+            if active is None:
+                return None
+            last = max(
+                value for value in (progress, _number(active["content"].get("current")), 0.0) if value is not None
+            )
+            return ("done", LIVE_FINISHED if last >= 99.5 else LIVE_STOPPED)
+        paused = state in states["paused"]
+        if not paused and state not in states["running"]:
+            # Offline, starting up and the like change nothing.
+            return None
+        content: dict[str, Any] = {
+            "state": STATE_PAUSED if paused else STATE_RUNNING,
+            "unit": "%",
+            "can_pause": "pause" in found,
+        }
+        if progress is not None:
+            content["current"] = round(progress)
+        started = None
+        if "start" in found:
+            started = parse_time(_reading(self._hooks.state_of(found["start"][0].entity_id)))
+        if started is None:
+            started = active["content"].get("started_at") if active else now
+        content["started_at"] = _seconds(started)
+        ends_at = self._ends_at(found, now)
+        if ends_at is not None and not paused:
+            content["ends_at"] = _seconds(ends_at)
+        if "layer" in found:
+            layer = _number(_reading(self._hooks.state_of(found["layer"][0].entity_id)))
+            total = None
+            if "layers" in found:
+                total = _number(_reading(self._hooks.state_of(found["layers"][0].entity_id)))
+            if layer is not None and total:
+                content["phase"] = f"Layer {round(layer)} of {round(total)}"
+            elif layer is not None:
+                content["phase"] = f"Layer {round(layer)}"
+        return ("run", content)
+
     def _judge_washer(
         self, entity_id: str, view: StateView, active: dict[str, Any] | None, now: float
     ) -> tuple[str, Any] | None:
@@ -1401,15 +1812,15 @@ class LiveActivities:
             if token is not None and token.get("ended"):
                 del device["updates"][entity_id]
 
-    def _finish(self, entity_id: str, reason: str) -> None:
-        """The run is done: its last facts with ``done`` and the reason, and
-        a dismissal a few minutes on."""
+    def _finish(self, entity_id: str, reason: str, extra: Mapping[str, Any] | None = None) -> None:
+        """The run is done: its last facts (with ``extra``) with ``done`` and
+        the reason, and a dismissal a few minutes on (``DISMISS_BY_KIND``)."""
         run = self._runs.get(entity_id)
         if run is None or run["content"].get("state") == STATE_DONE:
             return
         now = self._hooks.now()
-        run["content"] = {**run["content"], "state": STATE_DONE, "reason": reason}
-        run["dismiss_at"] = _seconds(now + (WASHER_DISMISS_S if run["kind"] == KIND_WASHER else DISMISS_S))
+        run["content"] = {**run["content"], **(extra or {}), "state": STATE_DONE, "reason": reason}
+        run["dismiss_at"] = _seconds(now + DISMISS_BY_KIND.get(run["kind"], DISMISS_S))
         self._holds.pop(entity_id, None)
         self._cancel(("check", entity_id))
         self._cancel(("flush", entity_id))
@@ -1567,14 +1978,14 @@ class LiveActivities:
                     continue
                 if (
                     old is not None
-                    and run["kind"] != KIND_COUNTDOWN
-                    and only_readings(old, content)
+                    and run["kind"] not in UNTHROTTLED_KINDS
+                    and only_readings(old, content, run["kind"])
                     and now - rec["sent_at"] < READING_GAP_S
                 ):
                     self._at(("flush", entity_id), rec["sent_at"] + READING_GAP_S, lambda: self._push(entity_id))
                     continue
                 live = self._live("update", run, device_id, now)
-                self._dispatch(device_id, entity_id, token, push_priority("update", old, content), live)
+                self._dispatch(device_id, entity_id, token, push_priority("update", old, content, run["kind"]), live)
                 rec = rec or self._new_rec(device_id, entity_id, run)
                 rec.update({"content": dict(content), "sent_at": now})
                 continue
@@ -1614,7 +2025,7 @@ class LiveActivities:
             live["attributes"] = {"home": start.get("home", ""), **run["attributes"]}
             live["alert"] = {
                 "title": run["attributes"]["name"],
-                "body": start_body(run["kind"], content, now),
+                "body": start_body(run["kind"], content, now, self._hooks.clock_words),
             }
         return live
 
@@ -1771,6 +2182,12 @@ class HassHooks:
         units = getattr(self._hass.config, "units", None)
         return getattr(units, "temperature_unit", None)
 
+    def clock_words(self, when: float) -> str:
+        from homeassistant.util import dt as dt_util
+
+        local = dt_util.as_local(dt_util.utc_from_timestamp(when))
+        return f"{local.hour % 12 or 12}:{local.minute:02d} {'AM' if local.hour < 12 else 'PM'}"
+
     def describe(self, entity_id: str) -> str | None:
         from homeassistant.helpers import device_registry as dr
         from homeassistant.helpers import entity_registry as er
@@ -1783,11 +2200,13 @@ class HassHooks:
         if state is not None:
             texts.append(state.attributes.get("friendly_name"))
         if entry is not None:
-            texts += [entry.name, entry.original_name, entry.translation_key]
+            # The integration's own name ("bambu_lab", "tessie") names the
+            # thing too, for the charging and printer rules.
+            texts += [entry.name, entry.original_name, entry.translation_key, entry.platform]
             if entry.device_id:
                 device = dr.async_get(self._hass).async_get(entry.device_id)
                 if device is not None:
-                    texts += [device.name, device.name_by_user, device.model]
+                    texts += [device.name, device.name_by_user, device.model, device.manufacturer]
         return " ".join(str(text) for text in texts if text)
 
     def parts(self, entity_id: str) -> list[Part]:
