@@ -681,6 +681,12 @@ STARTER_PAGE_CAPABILITY = "starter_page"
 # on the delta reply. The apps show the Timer menu slot only when they see
 # this.
 TIMED_ACTIONS_CAPABILITY = "timed_actions"
+# Timers for locks, covers, valves and vacuums, and At a time for every
+# timer (app repo docs/timer_more_kinds_plan_2026-12.md): `END_TABLE`'s ends,
+# `until` on `timed_action_start` and `timed_action_change`, and `at` on a
+# timer in `timers`. The apps show those kinds' Timer tab only when they see
+# this.
+TIMED_ACTIONS_KINDS_CAPABILITY = "timed_actions_kinds"
 # Favorites (light_favorites.py, app repo docs/control_tabs_plan_2026-12.md):
 # the signed `light_favorite_save`, `_rename`, `_delete` and `_apply` ops and
 # `light_favorites` on the delta reply. The apps show the Favorites tab only

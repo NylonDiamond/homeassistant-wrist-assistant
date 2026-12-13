@@ -1565,6 +1565,9 @@ async def _op_light_favorite_apply(ctx: _OpContext) -> Response:
 
 async def _op_timed_action_start(ctx: _OpContext) -> Response:
     """Start a timer: ``{entity_id, minutes, end}``, ``end`` ``off`` or ``on``.
+    With the capability ``timed_actions_kinds`` it may run on a lock, cover,
+    valve or vacuum, with that domain's ends (``END_TABLE``), and ``until``
+    may stand for ``minutes`` on any of them.
     With the capability ``activity`` an automation may be paused (``end``
     ``on``), and ``until`` (``"morning"`` or an epoch time) may stand for
     ``minutes``.
@@ -1594,7 +1597,8 @@ async def _op_timed_action_start(ctx: _OpContext) -> Response:
 async def _op_timed_action_change(ctx: _OpContext) -> Response:
     """Change a running timer: ``{entity_id, minutes}`` (the new time left),
     ``{entity_id, end: "now"}`` (the end action now) or
-    ``{entity_id, end: "cancel"}`` (drop it). Reply
+    ``{entity_id, end: "cancel"}`` (drop it). With ``timed_actions_kinds``,
+    ``{entity_id, until}`` sets a new end time. Reply
     ``{"ok": true, "ends_at"}`` or ``{"ok": true, "ended": true}``.
     """
     from .timed_actions import TimedActionError
@@ -1608,6 +1612,7 @@ async def _op_timed_action_change(ctx: _OpContext) -> Response:
             ctx.user_id,
             minutes=ctx.payload.get("minutes"),
             end=ctx.payload.get("end"),
+            until=ctx.payload.get("until"),
         )
     except TimedActionError as err:
         return _timed_action_refusal(ctx, err.code, err.message)

@@ -9,7 +9,9 @@ at the end), a second start replacing the first, the ending (as the user who
 started it, nothing when the entity is already there), a timer dropped when
 its entity reaches its end state some other way, changing the time left,
 ending now, cancelling, the refusals (domain, minutes, end, unknown entity,
-rights, no timer), the snapshot the delta reply carries, a listener on every
+rights, no timer), the snapshot the delta reply carries, the ends of
+locks, covers, valves and vacuums and when they act now, At a time (``until``
+and ``at``), a listener on every
 change, and a restart that schedules each timer again from disk.
 """
 
@@ -30,6 +32,19 @@ _PKG_DIR = Path(__file__).resolve().parents[1] / "custom_components" / "wrist_as
 _PKG = "wa_timed_actions_test_pkg"
 KEY = "wrist_assistant.timed_actions"
 NOW = 1_800_000_000.0
+# The state each service leaves a fake entity in.
+SERVICE_STATES = {
+    "turn_on": "on",
+    "turn_off": "off",
+    "lock": "locked",
+    "unlock": "unlocked",
+    "close_cover": "closed",
+    "open_cover": "open",
+    "close_valve": "closed",
+    "open_valve": "open",
+    "return_to_base": "docked",
+    "start": "cleaning",
+}
 
 
 def _stub(name: str, **attrs: object) -> None:
@@ -98,7 +113,7 @@ class FakeHooks:
         if self.fail_calls:
             raise self.mod.TimedActionError("failed", "device offline")
         self.calls.append((entity_id, service, user_id))
-        self.states[entity_id] = "on" if service == "turn_on" else "off"
+        self.states[entity_id] = SERVICE_STATES[service]
 
     def schedule(self, when: float, action):
         self._next += 1
@@ -505,3 +520,148 @@ def test_resume_now_turns_the_automation_back_on(env):
     env.start("automation.hallway_motion", 60, "on")
     assert env.change("automation.hallway_motion", end="now") is None
     assert env.hooks.calls[-1] == ("automation.hallway_motion", "turn_on", "u1")
+
+
+# ── locks, covers, valves, vacuums ───────────────────────────────────
+
+
+def test_an_unlocked_door_locks_again_after_the_time(env):
+    env.hooks.states["lock.front_door"] = "unlocked"
+    assert env.start("lock.front_door", 5, "lock") == int(NOW + 300)
+    assert env.hooks.calls == []
+    env.hooks.run_due(NOW + 300)
+    assert env.hooks.calls == [("lock.front_door", "lock", "u1")]
+    assert env.hooks.events[-1] == {"entity_id": "lock.front_door", "end": "lock", "reason": "time_up"}
+
+
+def test_a_locked_door_may_have_a_lock_timer_and_is_never_unlocked(env):
+    env.hooks.states["lock.front_door"] = "locked"
+    env.start("lock.front_door", 30, "lock")
+    assert env.hooks.calls == []
+    # The person unlocks it to go out; the timer locks it after.
+    env.hooks.states["lock.front_door"] = "unlocked"
+    asyncio.run(env.timers.async_note_state("lock.front_door", "unlocked"))
+    env.hooks.run_due(NOW + 1800)
+    assert env.hooks.calls == [("lock.front_door", "lock", "u1")]
+
+
+def test_a_door_still_locked_at_the_end_is_left_alone(env):
+    env.hooks.states["lock.front_door"] = "locked"
+    env.start("lock.front_door", 30, "lock")
+    env.hooks.run_due(NOW + 1800)
+    assert env.hooks.calls == []
+    assert env.hooks.events[-1]["reason"] == "already_there"
+
+
+def test_a_locked_door_unlocks_only_when_the_time_is_up(env):
+    env.hooks.states["lock.front_door"] = "locked"
+    env.start("lock.front_door", None, "unlock", until=NOW + 3 * 3600)
+    assert env.hooks.calls == []
+    env.hooks.run_due(NOW + 3 * 3600)
+    assert env.hooks.calls == [("lock.front_door", "unlock", "u1")]
+
+
+def test_an_open_garage_closes_after_the_time(env):
+    env.hooks.states["cover.garage_door"] = "open"
+    env.start("cover.garage_door", 15, "close")
+    assert env.hooks.calls == []
+    env.hooks.run_due(NOW + 900)
+    assert env.hooks.calls == [("cover.garage_door", "close_cover", "u1")]
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "state", "end"),
+    [("valve.garden_hose", "closed", "close"), ("cover.garage_door", "open", "open"), ("vacuum.roborock", "docked", "dock")],
+)
+def test_a_thing_already_at_the_end_is_not_moved_now(env, entity_id, state, end):
+    env.hooks.states[entity_id] = state
+    env.start(entity_id, 10, end)
+    assert env.hooks.calls == []
+    assert entity_id in env.timers.snapshot()
+
+
+def test_a_docked_vacuum_starts_at_a_time_and_nothing_happens_now(env):
+    env.hooks.states["vacuum.roborock"] = "docked"
+    ends_at = env.start("vacuum.roborock", None, "start", until=NOW + 4 * 3600)
+    assert ends_at == int(NOW + 4 * 3600)
+    assert env.hooks.calls == []
+    assert env.timers.snapshot()["vacuum.roborock"] == {
+        "ends_at": int(NOW + 4 * 3600),
+        "end": "start",
+        "started_at": int(NOW),
+        "at": True,
+    }
+    env.hooks.run_due(NOW + 4 * 3600)
+    assert env.hooks.calls == [("vacuum.roborock", "start", "u1")]
+
+
+def test_an_idle_vacuum_is_left_where_it_is(env):
+    env.hooks.states["vacuum.roborock"] = "idle"
+    env.start("vacuum.roborock", 60, "start")
+    env.start("vacuum.roborock", 60, "dock")
+    assert env.hooks.calls == []
+
+
+def test_a_door_locked_by_hand_drops_its_timer(env):
+    env.hooks.states["lock.front_door"] = "unlocked"
+    env.start("lock.front_door", 5, "lock")
+    asyncio.run(env.timers.async_note_state("lock.front_door", "locked"))
+    assert env.timers.snapshot() == {}
+    assert env.hooks.events[-1]["reason"] == "already_there"
+    # A state on its way ("locking") is not there yet.
+    env.hooks.states["lock.front_door"] = "unlocked"
+    env.start("lock.front_door", 5, "lock")
+    asyncio.run(env.timers.async_note_state("lock.front_door", "locking"))
+    assert "lock.front_door" in env.timers.snapshot()
+
+
+def test_end_now_does_the_kinds_own_action(env):
+    env.hooks.states["cover.garage_door"] = "open"
+    env.start("cover.garage_door", 15, "close")
+    assert env.change("cover.garage_door", end="now") is None
+    assert env.hooks.calls == [("cover.garage_door", "close_cover", "u1")]
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "end"),
+    [("lock.front_door", "off"), ("cover.garage_door", "lock"), ("light.porch", "close"), ("vacuum.roborock", "on")],
+)
+def test_each_kind_takes_only_its_own_ends(env, entity_id, end):
+    env.hooks.states[entity_id] = "on"
+    env.refused(lambda: env.start(entity_id, 5, end), "invalid")
+    assert env.hooks.calls == []
+
+
+def test_a_media_player_has_no_timer(env):
+    env.hooks.states["media_player.den"] = "playing"
+    env.refused(lambda: env.start("media_player.den", 5, "off"), "invalid")
+
+
+def test_change_to_a_time_of_day_and_back_to_minutes(env):
+    env.hooks.states["lock.front_door"] = "unlocked"
+    env.start("lock.front_door", 5, "lock")
+    assert "at" not in env.timers.snapshot()["lock.front_door"]
+    assert env.change("lock.front_door", until=NOW + 13 * 3600) == int(NOW + 13 * 3600)
+    assert env.timers.snapshot()["lock.front_door"]["at"] is True
+    assert env.change("lock.front_door", minutes=20) == int(NOW + 1200)
+    assert "at" not in env.timers.snapshot()["lock.front_door"]
+
+
+def test_at_and_the_new_ends_survive_a_restart(env):
+    env.hooks.states["vacuum.roborock"] = "docked"
+    env.start("vacuum.roborock", None, "start", until=NOW + 3 * 3600)
+    assert FakeStore.files[KEY]["timers"]["vacuum.roborock"]["at"] is True
+    again = env.new_timers()
+    assert again.snapshot()["vacuum.roborock"]["at"] is True
+    assert again.snapshot()["vacuum.roborock"]["end"] == "start"
+
+
+def test_a_stored_end_of_another_kind_is_skipped(env):
+    FakeStore.files[KEY] = {
+        "timers": {
+            "lock.front_door": {"ends_at": NOW + 60, "end": "off", "user_id": "u1", "started_at": NOW},
+            "cover.garage_door": {"ends_at": NOW + 60, "end": "close", "user_id": "u1", "started_at": NOW},
+        }
+    }
+    again = env.new_timers()
+    assert set(again.snapshot()) == {"cover.garage_door"}

@@ -78,6 +78,7 @@ from .const import (
     SEALED_CODE_PAIRING_CAPABILITY,
     STARTER_PAGE_CAPABILITY,
     TIMED_ACTIONS_CAPABILITY,
+    TIMED_ACTIONS_KINDS_CAPABILITY,
     LIGHT_FAVORITES_CAPABILITY,
     TELL_ME_WHEN_CAPABILITY,
     TILE_PHOTO_EDIT_CAPABILITY,
@@ -1371,6 +1372,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
 
     entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _timer_entity_changed))
     coordinator.register_capability(TIMED_ACTIONS_CAPABILITY)
+    coordinator.register_capability(TIMED_ACTIONS_KINDS_CAPABILITY)
 
     @callback
     def _activity_change(event: Event) -> None:
