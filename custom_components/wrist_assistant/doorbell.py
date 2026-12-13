@@ -77,6 +77,8 @@ TEST_BODY = "Test ring. This is what a ring looks like."
 RING_SOUND = "Doorbell-Tone.caf"
 # How long a request waits on the first Reolink speaker check (an NVR login).
 SAY_WAIT_S = 8.0
+# The most cameras checked for a speaker in one home.
+CAMERA_TALK_MAX = 32
 RING_LEVEL = "time-sensitive"
 
 # A binary sensor is a ring when its registry key or object id says so.
@@ -756,6 +758,10 @@ class Doorbells:
         live = await self._talk(found, camera)
         if not live and not await self._reolink_says(camera, wait=25.0):
             raise DoorbellError("no_talk", "this doorbell has no speaker Home Assistant can reach")
+
+        await self._play(camera, filename, live=live)
+
+    async def _play(self, camera: str, filename: str, *, live: bool) -> None:
         from .audio_upload import clips_dir
 
         path = clips_dir(self._hass) / filename
@@ -771,7 +777,59 @@ class Doorbells:
         try:
             await self._reolink.play(camera, path)
         except Exception as err:  # noqa: BLE001 (the op already answered)
-            _LOGGER.warning("The doorbell %s did not play a clip: %s", camera, err)
+            _LOGGER.warning("The camera %s did not play a clip: %s", camera, err)
+
+    # MARK: Any camera with a speaker
+
+    def _speaker_candidates(self) -> list[str]:
+        """Cameras that may have a speaker: Home Assistant's two-way audio
+        flag, or a Reolink camera (checked over its own protocol)."""
+        cameras = []
+        for state in self._hass.states.async_all("camera"):
+            if state.state in ("unavailable", "unknown"):
+                continue
+            camera = state.entity_id
+            if self._talks(camera) or self._reolink.is_reolink(camera):
+                cameras.append(camera)
+        return cameras[:CAMERA_TALK_MAX]
+
+    async def _camera_says(self, camera: str, *, wait: float = SAY_WAIT_S) -> tuple[bool, bool]:
+        """(live talk, takes a clip) for any camera."""
+        live = await self._talk({"talk": self._talks(camera)}, camera)
+        if live:
+            return True, True
+        return False, await self._reolink_says(camera, wait=wait)
+
+    async def async_camera_talk_list(self, user_id: str | None) -> dict[str, Any]:
+        """The cameras this person may read whose speaker takes a clip.
+        ``pending`` while a first check still runs: ask again in a while."""
+        from homeassistant.auth.permissions.const import POLICY_READ
+
+        user = await self._user(user_id)
+        cameras = [camera for camera in self._speaker_candidates() if self._may(user, camera, POLICY_READ)]
+        answers = await asyncio.gather(*(self._camera_says(camera) for camera in cameras))
+        return {
+            "cameras": [camera for camera, (_live, says) in zip(cameras, answers, strict=True) if says],
+            "pending": any(camera in self._say_asking for camera in cameras),
+        }
+
+    async def async_camera_say(self, user_id: str | None, entity_id: Any, filename: Any) -> None:
+        """Play an uploaded clip on any camera's speaker, as ``async_say``."""
+        from homeassistant.auth.permissions.const import POLICY_CONTROL
+
+        if not isinstance(entity_id, str) or not entity_id.startswith("camera."):
+            raise DoorbellError("invalid", "entity_id must be a camera")
+        if self._hass.states.get(entity_id) is None:
+            raise DoorbellError("not_found", "no such entity")
+        user = await self._user(user_id)
+        if not self._may(user, entity_id, POLICY_CONTROL):
+            raise DoorbellError("not_permitted", "this user may not use that camera")
+        if not clip_ok(filename):
+            raise DoorbellError("invalid", "filename must be a clip audio_upload made")
+        live, says = await self._camera_says(entity_id, wait=25.0)
+        if not says:
+            raise DoorbellError("no_talk", "this camera has no speaker Home Assistant can reach")
+        await self._play(entity_id, filename, live=live)
 
 
 async def _go2rtc(hass: HomeAssistant, camera_entity_id: str) -> tuple[Any, Any, Any, str]:

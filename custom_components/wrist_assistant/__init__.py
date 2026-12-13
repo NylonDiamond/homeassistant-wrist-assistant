@@ -55,6 +55,7 @@ from .const import (
     BOOSTS_CAPABILITY,
     DEVICE_TAB_CAPABILITY,
     DOORBELL_CAPABILITY,
+    CAMERA_TALK_CAPABILITY,
     CLIENT_CERTIFICATE_CAPABILITY,
     DEVICE_PLATFORMS_CAPABILITY,
     DOMAIN,
@@ -1407,6 +1408,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
 
     entry.async_on_unload(hass.bus.async_listen("user_removed", _doorbell_user_removed))
     coordinator.register_capability(DOORBELL_CAPABILITY)
+    coordinator.register_capability(CAMERA_TALK_CAPABILITY)
     # Favorites (light_favorites.py): each light's saved looks, made and
     # brought back with the signed light_favorite_* ops, ride every delta
     # reply with a body as `light_favorites`. The apps show the Favorites tab

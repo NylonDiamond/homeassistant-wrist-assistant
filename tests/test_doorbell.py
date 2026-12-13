@@ -123,6 +123,9 @@ class FakeReolink:
         self.fail = False
         self.shut = False
 
+    def is_reolink(self, camera: str) -> bool:
+        return camera in self.says
+
     async def can_talk(self, camera: str) -> bool:
         self.asked.append(camera)
         return self.says.get(camera, False)
@@ -610,3 +613,60 @@ def test_a_slow_first_check_does_not_hold_the_reply(env) -> None:
 
     asyncio.run(run())
     assert gate == {"first": False, "then": True}
+
+
+# ── Any camera with a speaker (camera_talk_list, camera_say) ──
+
+
+def _cameras(env, flagged: set[str], **states: str) -> None:
+    """The home's cameras; ``flagged`` have Home Assistant's two-way audio flag."""
+    rows = [types.SimpleNamespace(entity_id=camera, state=state) for camera, state in states.items()]
+    env.hass.states.async_all = lambda domain: rows if domain == "camera" else []
+    for camera, state in states.items():
+        env.hass.states_map[camera] = _state(state)
+    env.doorbells._talks = lambda camera: camera in flagged
+
+
+def test_the_talk_list_holds_every_camera_with_a_speaker(env) -> None:
+    _cameras(
+        env,
+        {"camera.porch"},
+        **{"camera.porch": "idle", "camera.back_yard": "idle", "camera.garage": "idle", "camera.gone": "unavailable"},
+    )
+    env.reolink.says.update({"camera.back_yard": True, "camera.garage": False, "camera.gone": True})
+    reply = _run(env.doorbells.async_camera_talk_list("u1"))
+    # The porch talks live (the probe says yes); the back yard takes a clip.
+    assert sorted(reply["cameras"]) == ["camera.back_yard", "camera.porch"]
+    assert reply["pending"] is False
+    # A camera with no flag that is not Reolink is never asked.
+    assert "camera.gone" not in env.reolink.asked
+
+
+def test_the_talk_list_leaves_out_what_the_user_may_not_read(env) -> None:
+    _cameras(env, set(), **{"camera.back_yard": "idle"})
+    env.reolink.says["camera.back_yard"] = True
+    env.hass.users["u1"].refused = {("camera.back_yard", "read")}
+    reply = _run(env.doorbells.async_camera_talk_list("u1"))
+    assert reply["cameras"] == []
+
+
+def test_a_camera_clip_plays(env, tmp_path, monkeypatch) -> None:
+    _cameras(env, set(), **{"camera.back_yard": "idle"})
+    env.reolink.says["camera.back_yard"] = True
+    clip = _clips(env, tmp_path, monkeypatch)
+    _run(env.doorbells.async_camera_say("u1", "camera.back_yard", clip.name))
+    env.hass.run_tasks()
+    assert env.reolink.played == [("camera.back_yard", str(clip))]
+
+
+def test_a_camera_without_a_speaker_refuses_a_clip(env) -> None:
+    _cameras(env, set(), **{"camera.garage": "idle"})
+    with pytest.raises(env.mod.DoorbellError) as err:
+        _run(env.doorbells.async_camera_say("u1", "camera.garage", "broadcast_abcdefghijklmnopqrstuvwx.m4a"))
+    assert err.value.code == "no_talk"
+
+
+def test_camera_say_takes_only_a_camera(env) -> None:
+    with pytest.raises(env.mod.DoorbellError) as err:
+        _run(env.doorbells.async_camera_say("u1", "light.kitchen", "broadcast_abcdefghijklmnopqrstuvwx.m4a"))
+    assert err.value.code == "invalid"

@@ -717,6 +717,9 @@ ACTIVITY_CAPABILITY = "activity"
 DEVICE_TAB_CAPABILITY = "device_tab"
 # A ring sends the live door camera, with Unlock, Light and Talk (doorbell.py).
 DOORBELL_CAPABILITY = "doorbell"
+# Any camera with a speaker takes a spoken clip (camera_talk_list,
+# camera_say in doorbell.py): a Talk tab on its control.
+CAMERA_TALK_CAPABILITY = "camera_talk"
 # The longest Show tile template a device sends in a delta poll, in code
 # points (Python `len`): `DELTA_MAX_TEMPLATE_CHARS` in wa_v2_views.py, and the
 # app's `TemplateCondition.subscribable`. A longer one is never sent, so the

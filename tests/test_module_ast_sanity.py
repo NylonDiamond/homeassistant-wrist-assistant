@@ -380,3 +380,6 @@ def test_doorbell_is_wired() -> None:
     views = (_PKG / "wa_v2_views.py").read_text()
     for op in ("list", "get", "set", "test", "say"):
         assert f'"doorbell_{op}": _op_doorbell_{op},' in views
+    assert "register_capability(CAMERA_TALK_CAPABILITY)" in setup
+    assert '"camera_talk_list": _op_camera_talk_list,' in views
+    assert '"camera_say": _op_camera_say,' in views

@@ -1847,6 +1847,28 @@ async def _op_doorbell_say(ctx: _OpContext) -> Response:
     return await _doorbell_op(ctx, run)
 
 
+async def _op_camera_talk_list(ctx: _OpContext) -> Response:
+    """The cameras whose speaker takes a clip: ``{}``. Reply ``{"ok": true,
+    "cameras": [entity_id], "pending": bool}``; ``pending`` while a first
+    check (a Reolink NVR login) still runs."""
+
+    async def run(doorbells: Any) -> dict[str, Any]:
+        return await doorbells.async_camera_talk_list(ctx.user_id)
+
+    return await _doorbell_op(ctx, run)
+
+
+async def _op_camera_say(ctx: _OpContext) -> Response:
+    """Play a clip on a camera's speaker: ``{entity_id, filename}``, the file
+    name ``audio_upload`` answered. Reply ``{"ok": true}``, or ``no_talk``."""
+
+    async def run(doorbells: Any) -> dict[str, Any]:
+        await doorbells.async_camera_say(ctx.user_id, ctx.payload.get("entity_id"), ctx.payload.get("filename"))
+        return {}
+
+    return await _doorbell_op(ctx, run)
+
+
 def _op_failed(ctx: _OpContext, err: OpError) -> Response:
     """Answer a core reader's failure the way the single op always has.
 
@@ -7675,6 +7697,8 @@ _OP_HANDLERS: dict[str, Any] = {
     "doorbell_set": _op_doorbell_set,
     "doorbell_test": _op_doorbell_test,
     "doorbell_say": _op_doorbell_say,
+    "camera_talk_list": _op_camera_talk_list,
+    "camera_say": _op_camera_say,
     "alert_cancel": _op_alert_cancel,
     # Favorites (light_favorites.py).
     "light_favorite_save": _op_light_favorite_save,
