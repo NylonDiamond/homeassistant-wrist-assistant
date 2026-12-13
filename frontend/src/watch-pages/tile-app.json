@@ -162,7 +162,7 @@
       "addLabel": "Add tap area",
       "actionLabels": { "maps": "Open in Maps", "link": "Open web page (iPhone)", "refresh": "Refresh", "page": "Go to page", "toggle": "Toggle", "script": "Run script", "scene": "Run scene", "service": "Call service", "http": "Run HTTP action", "control": "Open controls" },
       "placeHint": "An entity with a location, or 52.37,4.89,Name. Templates work.",
-      "urlHint": "http or https. Templates work. Opens on iPhone only.",
+      "urlHint": "An https address or an app link, like shortcuts://run-shortcut?name=Radar. Templates work. Opens on iPhone only.",
       "actionHints": { "toggle": "Turns it on or off.", "script": "Runs the script.", "scene": "Turns the scene on.", "service": "Calls the service. With an entity, it goes as entity_id.", "http": "Runs one of your HTTP actions.", "control": "Opens its controls on the device." },
       "serviceHint": "Like light.turn_on",
       "dataHint": "Optional. A JSON object, like {\"brightness_pct\": 40}.",

@@ -38,13 +38,19 @@ export function templateTapPlace(value: string): { lat: number; lon: number; nam
   return name === "" ? { lat: la, lon: lo } : { lat: la, lon: lo, name };
 }
 
-/** An http or https address with a host, as `TemplateTileLink.parse(kind:
- * "link")`. */
+/** Schemes a link never opens, as `TemplateTileLink.refusedSchemes`. */
+const REFUSED_LINK_SCHEMES = new Set(["javascript:", "data:", "file:"]);
+
+/** A link the iPhone opens, as `TemplateTileLink.parse(kind: "link")`: an
+ * http or https address with a host, or another app's URL scheme, like
+ * `shortcuts://run-shortcut?name=Radar`. Never javascript, data or file. */
 export function templateTapWebAddress(value: string): boolean {
   if (/\s/.test(value.trim())) return false;
   try {
     const url = new URL(value.trim());
-    return (url.protocol === "http:" || url.protocol === "https:") && url.hostname !== "";
+    if (REFUSED_LINK_SCHEMES.has(url.protocol)) return false;
+    if (url.protocol === "http:" || url.protocol === "https:") return url.hostname !== "";
+    return true;
   } catch {
     return false;
   }
@@ -85,8 +91,8 @@ export function describeTemplateTap(body: string, names?: TemplateTapNames): Row
       return ok("maps", place.name === undefined ? `opens Maps at ${at}` : `opens Maps at ${place.name} (${at})`);
     }
     case "link": {
-      if (value === "") return bad("This tap has no web address.", "link");
-      if (!templated && !templateTapWebAddress(value)) return bad("This web address does not read. It needs http or https.", "link");
+      if (value === "") return bad("This tap has no link.", "link");
+      if (!templated && !templateTapWebAddress(value)) return bad("This link does not read. Write an https address or an app link, like shortcuts://.", "link");
       return ok("link", `opens ${value} on iPhone`);
     }
     case "service": {

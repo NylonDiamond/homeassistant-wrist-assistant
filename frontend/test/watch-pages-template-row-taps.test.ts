@@ -48,7 +48,8 @@ describe("describeTemplateTap: the app's TemplateRowTap.parse in words", () => {
     expect(say("maps 91,4").ok).toBe(false);
     expect(say("maps home").ok).toBe(false);
     expect(say("link example.com").ok).toBe(false);
-    expect(say("link ftp://example.com").ok).toBe(false);
+    expect(say("link javascript:alert(1)").ok).toBe(false);
+    expect(say("link shortcuts://run-shortcut?name=Radar").ok).toBe(true);
   });
 
   it("takes a value the template writes as it is", () => {
@@ -72,7 +73,13 @@ describe("describeTemplateTap: the app's TemplateRowTap.parse in words", () => {
     expect(templateTapPlace(",1")).toBeUndefined();
     expect(templateTapWebAddress("http://a.b")).toBe(true);
     expect(templateTapWebAddress("https://a b")).toBe(false);
-    expect(templateTapWebAddress("mailto:a@b.c")).toBe(false);
+    expect(templateTapWebAddress("mailto:a@b.c")).toBe(true);
+    expect(templateTapWebAddress("shortcuts://run-shortcut?name=WeerRadarPro")).toBe(true);
+    expect(templateTapWebAddress("JavaScript:alert(1)")).toBe(false);
+    expect(templateTapWebAddress("data:text/html,hi")).toBe(false);
+    expect(templateTapWebAddress("file:///etc/hosts")).toBe(false);
+    expect(templateTapWebAddress("http:///nohost")).toBe(false);
+    expect(templateTapWebAddress("example.com")).toBe(false);
   });
 });
 
