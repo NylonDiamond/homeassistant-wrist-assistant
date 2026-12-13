@@ -11,16 +11,16 @@ screen, so nothing is added to the delta:
   itself reads it. ``null`` when it is in no area.
 - ``things``: the area's lights, switches, fans, media players, input
   booleans and humidifiers that the user may read, not disabled, not hidden
-  and with no entity category, sorted by name: ``entity_id``, ``name``,
+  and with no entity category; lights first, then switches, fans and
+  speakers, each by name, with offline things last: ``entity_id``, ``name``,
   ``domain``, ``state``, ``on``, and ``brightness`` (0 to 100) for a light
   that is on. At most ``MAX_THINGS``; ``more`` counts the rest.
 
 ``room_set`` (``{entity_id, to, target?}``) turns things of that room off or
 on and answers with ``changed`` and the room as it is after:
 
-- no ``target``, ``to: off``: every thing in the room that is on;
-- no ``target``, ``to: on``: the room's lights that are off, never every
-  plug and speaker;
+- no ``target``: the room's lights only (Lights off, Lights on), never
+  its plugs, TVs and speakers (asked 2026-12-12);
 - ``target``: that one thing of the room.
 
 Off is ``<domain>.turn_off``; a media player that cannot turn off is paused.
@@ -47,6 +47,10 @@ SET_TIMEOUT_S = 10.0
 
 ROOM_DOMAINS = frozenset({"light", "switch", "fan", "media_player", "input_boolean", "humidifier"})
 MEDIA_ON = frozenset({"on", "playing", "buffering"})
+# The list's order: lights first, then plugs and switches, then fans and
+# humidifiers, then speakers and TVs (asked 2026-12-12: a light far down an
+# A to Z list was not seen).
+DOMAIN_ORDER = {"light": 0, "switch": 1, "input_boolean": 1, "fan": 2, "humidifier": 2, "media_player": 3}
 
 # MediaPlayerEntityFeature bits, so this file needs no import to be tested.
 MEDIA_PAUSE = 1
@@ -124,7 +128,14 @@ def build_things(
             continue
         seen.add(entity_id)
         rows.append(thing_dict(entity_id, found[0], found[1]))
-    rows.sort(key=lambda row: (row["name"].casefold(), row["entity_id"]))
+    rows.sort(
+        key=lambda row: (
+            row["state"] == "unavailable",
+            DOMAIN_ORDER.get(row["domain"], 9),
+            row["name"].casefold(),
+            row["entity_id"],
+        )
+    )
     return rows[:MAX_THINGS], max(0, len(rows) - MAX_THINGS)
 
 
@@ -138,8 +149,8 @@ def plan_calls(
     """The service calls of ``room_set``: ``(domain, service, entity_id)``.
 
     ``things`` are the room's rows (:func:`build_things`). With ``target``
-    only that row is changed; else ``off`` changes every row that is on and
-    ``on`` every light that is off. A row already at ``to``, one the user may
+    only that row is changed; else only the room's lights. A row already at
+    ``to``, one the user may
     not control and a media player that can do neither way are skipped.
     """
     calls: list[tuple[str, str, str]] = []
@@ -149,7 +160,7 @@ def plan_calls(
         if target is not None:
             if entity_id != target:
                 continue
-        elif to == "on" and domain != "light":
+        elif domain != "light":
             continue
         if bool(thing["on"]) == (to == "on"):
             continue

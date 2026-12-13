@@ -1,7 +1,7 @@
 {
   "domain": "wrist_assistant",
   "name": "HouseLit",
-  "after_dependencies": ["recorder", "logbook", "cloud"],
+  "after_dependencies": ["recorder", "logbook", "cloud", "ffmpeg", "go2rtc"],
   "codeowners": ["@NylonDiamond"],
   "config_flow": true,
   "dependencies": ["http", "camera", "websocket_api", "frontend", "panel_custom"],

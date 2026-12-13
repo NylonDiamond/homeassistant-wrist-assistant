@@ -2,8 +2,8 @@
 
 The pure part needs nothing from Home Assistant, so it is loaded on its own.
 Covered: what counts as on, a row's keys and brightness, what is left out
-(other kinds, disabled, hidden, categories, unreadable, no state), order and
-the cap, and which calls All off, Lights on and one thing's switch make.
+(other kinds, disabled, hidden, categories, unreadable, no state), order
+(lights first, offline last) and the cap, and which calls Lights off, Lights on and one thing's switch make.
 """
 
 from __future__ import annotations
@@ -76,17 +76,24 @@ def test_on_means_on_or_playing(room) -> None:
     assert not room.is_on("media_player", "idle")
 
 
-def test_rows_are_the_room_kinds_by_name(room) -> None:
+def test_rows_are_lights_first_then_by_kind_and_name(room) -> None:
     rows, more = things(room)
     assert more == 0
     assert [row["entity_id"] for row in rows] == [
-        "switch.coffee",
         "light.kitchen_ceiling",
+        "light.pendants",
+        "switch.coffee",
+        "fan.range_hood",
         "media_player.kitchen",
         "media_player.kitchen_tv",
-        "light.pendants",
-        "fan.range_hood",
     ]
+
+
+def test_offline_things_go_last(room) -> None:
+    entries = [entry("light.a"), entry("light.b"), entry("switch.c")]
+    found = {"light.a": ("unavailable", {"friendly_name": "A"}), "light.b": ("off", {"friendly_name": "B"}), "switch.c": ("off", {"friendly_name": "C"})}
+    rows, _ = room.build_things(entries, found.get, lambda _e: True)
+    assert [row["entity_id"] for row in rows] == ["light.b", "switch.c", "light.a"]
     ceiling = next(row for row in rows if row["entity_id"] == "light.kitchen_ceiling")
     assert ceiling == {
         "entity_id": "light.kitchen_ceiling",
@@ -116,15 +123,20 @@ def features(entity_id):
     return STATES[entity_id][1].get("supported_features", 0)
 
 
-def test_all_off_turns_off_what_is_on(room) -> None:
+def test_lights_off_turns_off_only_lights(room) -> None:
     rows, _ = things(room)
     calls = room.plan_calls(rows, "off", None, features, lambda _e: True)
-    assert sorted(calls) == sorted([
-        ("light", "turn_off", "light.kitchen_ceiling"),
-        ("fan", "turn_off", "fan.range_hood"),
-        ("media_player", "media_pause", "media_player.kitchen"),
-        ("media_player", "turn_off", "media_player.kitchen_tv"),
-    ])
+    assert calls == [("light", "turn_off", "light.kitchen_ceiling")]
+
+
+def test_a_speaker_alone_pauses_or_turns_off(room) -> None:
+    rows, _ = things(room)
+    assert room.plan_calls(rows, "off", "media_player.kitchen", features, lambda _e: True) == [
+        ("media_player", "media_pause", "media_player.kitchen")
+    ]
+    assert room.plan_calls(rows, "off", "media_player.kitchen_tv", features, lambda _e: True) == [
+        ("media_player", "turn_off", "media_player.kitchen_tv")
+    ]
 
 
 def test_lights_on_turns_on_only_lights(room) -> None:
@@ -141,5 +153,5 @@ def test_one_thing_and_permissions(room) -> None:
     # Already off: nothing to do.
     assert room.plan_calls(rows, "off", "switch.coffee", features, lambda _e: True) == []
     # One the user may not control is skipped.
-    calls = room.plan_calls(rows, "off", None, features, lambda e: e != "fan.range_hood")
-    assert ("fan", "turn_off", "fan.range_hood") not in calls
+    calls = room.plan_calls(rows, "off", None, features, lambda e: e != "light.kitchen_ceiling")
+    assert calls == []
