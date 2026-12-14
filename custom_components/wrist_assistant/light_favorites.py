@@ -6,6 +6,13 @@ and its colour or white temperature in the light's own colour mode, and its
 effect. Each light keeps its own list, so every device of every user shows the
 same looks. Home Assistant keeps them on disk.
 
+A cover keeps favorites too (capability ``cover_favorites``, app repo
+"Shades" in the same plan): the look of a cover is where it stands,
+``position`` (0 to 100, 100 open), and its slats, ``tilt`` (0 to 100), each
+only when the cover can be set to it. The same ops take a cover's
+``entity_id``, the same file keeps its list and the same delta key carries
+it.
+
 The signed ops:
 
 * ``light_favorite_save`` ``{entity_id, name, id?}``: the light's look now,
@@ -14,7 +21,7 @@ The signed ops:
 * ``light_favorite_rename`` ``{entity_id, id, name}``.
 * ``light_favorite_delete`` ``{entity_id, id}``.
 * ``light_favorite_apply`` ``{entity_id, id}``: the light goes to the look, as
-  the bound user.
+  the bound user. A cover goes to its ``position``, then its ``tilt``.
 
 Each answers ``{"ok": true, "favorites": [...]}``, that light's list. All the
 lists ride every delta reply with a body as ``light_favorites``
@@ -55,6 +62,11 @@ _COLOR_KEY_BY_MODE = {
     "rgbww": "rgbww_color",
 }
 _NO_EFFECT = frozenset({"", "none", "off", "solid", "no effect"})
+# What keeps favorites.
+_DOMAINS = ("light.", "cover.")
+# CoverEntityFeature.SET_POSITION and SET_TILT_POSITION.
+_COVER_SET_POSITION = 4
+_COVER_SET_TILT = 128
 
 
 class LightFavoriteError(Exception):
@@ -74,16 +86,16 @@ class Hooks(Protocol):
 
     async def may_control(self, user_id: str | None, entity_id: str) -> bool: ...
 
-    async def call(self, service: str, data: dict[str, Any], user_id: str | None) -> None:
-        """Call ``light.<service>`` with ``data`` as the user. Raises
+    async def call(self, domain: str, service: str, data: dict[str, Any], user_id: str | None) -> None:
+        """Call ``<domain>.<service>`` with ``data`` as the user. Raises
         :class:`LightFavoriteError` (``not_permitted``, ``failed``)."""
 
     def new_id(self) -> str: ...
 
 
 def _valid_entity(entity_id: Any) -> str:
-    if not isinstance(entity_id, str) or not entity_id.startswith("light.") or len(entity_id) < 7:
-        raise LightFavoriteError("invalid", "entity_id must be a light")
+    if not isinstance(entity_id, str) or not entity_id.startswith(_DOMAINS) or len(entity_id) < 7:
+        raise LightFavoriteError("invalid", "entity_id must be a light or a cover")
     return entity_id
 
 
@@ -161,8 +173,44 @@ def service_for(look: dict[str, Any], entity_id: str) -> tuple[str, dict[str, An
     return "turn_on", data
 
 
+def _percent(value: Any) -> int | None:
+    """A whole number from 0 to 100, else None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return max(0, min(100, int(round(value))))
+
+
+def cover_look_from_state(attributes: dict[str, Any]) -> dict[str, Any]:
+    """The look of a cover now: where it stands and how its slats are, each
+    only when the cover can be set to it. Empty for a cover that only opens
+    and closes."""
+    features = attributes.get("supported_features")
+    features = features if isinstance(features, int) and not isinstance(features, bool) else 0
+    look: dict[str, Any] = {}
+    position = _percent(attributes.get("current_position"))
+    if position is not None and features & _COVER_SET_POSITION:
+        look["position"] = position
+    tilt = _percent(attributes.get("current_tilt_position"))
+    if tilt is not None and features & _COVER_SET_TILT:
+        look["tilt"] = tilt
+    return look
+
+
+def cover_calls_for(look: dict[str, Any], entity_id: str) -> list[tuple[str, dict[str, Any]]]:
+    """The calls that bring a cover's ``look`` back, in order: the position,
+    then the slats."""
+    calls: list[tuple[str, dict[str, Any]]] = []
+    position = _percent(look.get("position"))
+    if position is not None:
+        calls.append(("set_cover_position", {"entity_id": entity_id, "position": position}))
+    tilt = _percent(look.get("tilt"))
+    if tilt is not None:
+        calls.append(("set_cover_tilt_position", {"entity_id": entity_id, "tilt_position": tilt}))
+    return calls
+
+
 class LightFavorites:
-    """Every light's saved looks, on disk."""
+    """Every light's and cover's saved looks, on disk."""
 
     def __init__(self, hass: HomeAssistant, hooks: Hooks) -> None:
         self._hooks = hooks
@@ -238,7 +286,12 @@ class LightFavorites:
         now = self._hooks.state_of(entity_id)
         if now is None or now[0] in ("unavailable", "unknown"):
             raise LightFavoriteError("unavailable", "the light has no state now")
-        look = look_from_state(now[0], now[1])
+        if entity_id.startswith("cover."):
+            look = cover_look_from_state(now[1])
+            if not look:
+                raise LightFavoriteError("invalid", "the cover has no position to keep")
+        else:
+            look = look_from_state(now[0], now[1])
         if fav_id is not None:
             old = self._find(entity_id, fav_id)
             look["id"] = old["id"]
@@ -275,8 +328,12 @@ class LightFavorites:
     async def async_apply(self, entity_id: Any, fav_id: Any, user_id: str | None) -> list[dict[str, Any]]:
         entity_id = await self._checked(entity_id, user_id)
         look = self._find(entity_id, fav_id)
-        service, data = service_for(look, entity_id)
-        await self._hooks.call(service, data, user_id)
+        if entity_id.startswith("cover."):
+            for service, data in cover_calls_for(look, entity_id):
+                await self._hooks.call("cover", service, data, user_id)
+        else:
+            service, data = service_for(look, entity_id)
+            await self._hooks.call("light", service, data, user_id)
         return self.looks(entity_id)
 
     async def _changed(self) -> None:
@@ -309,16 +366,16 @@ class HassHooks:
             return False
         return bool(user.permissions.check_entity(entity_id, POLICY_CONTROL))
 
-    async def call(self, service: str, data: dict[str, Any], user_id: str | None) -> None:
+    async def call(self, domain: str, service: str, data: dict[str, Any], user_id: str | None) -> None:
         from homeassistant.core import Context
         from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
         try:
             await self._hass.services.async_call(
-                "light", service, data, blocking=True, context=Context(user_id=user_id)
+                domain, service, data, blocking=True, context=Context(user_id=user_id)
             )
         except Unauthorized as err:
-            raise LightFavoriteError("not_permitted", "this user may not control that light") from err
+            raise LightFavoriteError("not_permitted", f"this user may not control that {domain}") from err
         except HomeAssistantError as err:
             raise LightFavoriteError("failed", str(err) or type(err).__name__) from err
 

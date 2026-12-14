@@ -91,6 +91,7 @@ from .const import (
     STARTER_PAGE_CAPABILITY,
     TIMED_ACTIONS_CAPABILITY,
     TIMED_ACTIONS_KINDS_CAPABILITY,
+    COVER_FAVORITES_CAPABILITY,
     LIGHT_FAVORITES_CAPABILITY,
     TELL_ME_WHEN_CAPABILITY,
     TILE_PHOTO_EDIT_CAPABILITY,
@@ -1477,6 +1478,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.attach_light_favorites(light_favorites)
     entry.async_on_unload(light_favorites.async_add_listener(coordinator.light_favorites_changed))
     coordinator.register_capability(LIGHT_FAVORITES_CAPABILITY)
+    coordinator.register_capability(COVER_FAVORITES_CAPABILITY)
     # Tell me when (tell_me_when.py): a person's alerts on their devices,
     # made with the signed alert_* ops from the choices of one table
     # (tell_me_presets.json, read in the executor). Home Assistant keeps the

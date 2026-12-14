@@ -710,6 +710,11 @@ BOOSTS_CAPABILITY = "boosts"
 # `light_favorites` on the delta reply. The apps show the Favorites tab only
 # when they see this.
 LIGHT_FAVORITES_CAPABILITY = "light_favorites"
+# A cover's favorites (light_favorites.py): the same ops take a cover's
+# `entity_id` and keep its `position` and `tilt`, and `light_favorites` on the
+# delta reply carries its list. The apps show a shade's favorites only when
+# they see this.
+COVER_FAVORITES_CAPABILITY = "cover_favorites"
 # Tell me when (tell_me_when.py, app repo docs/tell_me_when_plan_2026-12.md):
 # the signed `alert_choices`, `alert_subscribe`, `alert_list` and
 # `alert_cancel` ops, and `alerts` on the delta reply. The apps show the Tell

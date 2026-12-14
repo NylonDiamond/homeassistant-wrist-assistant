@@ -5,7 +5,8 @@ loads the timers, and a ``FakeHooks`` in place of Home Assistant's states and
 services.
 
 Covered: the look a favorite keeps in each colour mode, an off look, the call
-that brings a look back, saving new and into an old favorite, renaming,
+that brings a look back, a cover's position and tilt and the calls that bring
+them back, saving new and into an old favorite, renaming,
 deleting, applying as the user, the refusals (not a light, a blank name, no
 such favorite, rights, a full list, a light with no state), the snapshot the
 delta reply carries, a listener on every change, and a restart that reads the
@@ -83,8 +84,8 @@ class FakeHooks:
     async def may_control(self, user_id, entity_id) -> bool:
         return user_id not in self.denied
 
-    async def call(self, service, data, user_id) -> None:
-        self.calls.append((service, data, user_id))
+    async def call(self, domain, service, data, user_id) -> None:
+        self.calls.append((domain, service, data, user_id))
 
     def new_id(self) -> str:
         self.next += 1
@@ -181,7 +182,9 @@ def test_apply_calls_as_the_user(env):
     hooks.states[LAMP] = WARM
     run(favorites.async_save(LAMP, "Reading", "u1"))
     run(favorites.async_apply(LAMP, "f1", "u2"))
-    assert hooks.calls == [("turn_on", {"entity_id": LAMP, "brightness": 153, "color_temp_kelvin": 2700}, "u2")]
+    assert hooks.calls == [
+        ("light", "turn_on", {"entity_id": LAMP, "brightness": 153, "color_temp_kelvin": 2700}, "u2")
+    ]
 
 
 @pytest.mark.parametrize(
@@ -203,6 +206,50 @@ def test_refusals(env, call, code):
     with pytest.raises(mod.LightFavoriteError) as err:
         run(call(favorites))
     assert err.value.code == code
+
+
+SHADE = "cover.den_shade"
+# Open, close, position, stop and tilt.
+TILTS = {"supported_features": 1 | 2 | 4 | 8 | 128, "current_position": 40, "current_tilt_position": 25}
+
+
+def test_a_cover_keeps_its_position_and_tilt(env):
+    mod, hooks, favorites = env
+    assert mod.cover_look_from_state(TILTS) == {"position": 40, "tilt": 25}
+    # Only what the cover can be set to.
+    assert mod.cover_look_from_state({**TILTS, "supported_features": 1 | 2 | 4}) == {"position": 40}
+    assert mod.cover_look_from_state({**TILTS, "supported_features": 1 | 2 | 128}) == {"tilt": 25}
+    assert mod.cover_look_from_state({"supported_features": 1 | 2}) == {}
+    assert mod.cover_look_from_state({"supported_features": 4, "current_position": 140.4}) == {"position": 100}
+    hooks.states[SHADE] = ("open", TILTS)
+    looks = run(favorites.async_save(SHADE, "Movie", "u1"))
+    assert looks == [{"position": 40, "tilt": 25, "name": "Movie", "id": "f1"}]
+    assert favorites.snapshot() == {SHADE: looks}
+    assert FakeStore.files[KEY] == {"lights": {SHADE: looks}}
+
+
+def test_a_cover_goes_to_its_position_then_its_tilt(env):
+    _, hooks, favorites = env
+    hooks.states[SHADE] = ("open", TILTS)
+    run(favorites.async_save(SHADE, "Movie", "u1"))
+    hooks.states[SHADE] = ("closed", {"supported_features": 1 | 2 | 4, "current_position": 0})
+    run(favorites.async_save(SHADE, "Closed", "u1"))
+    run(favorites.async_apply(SHADE, "f1", "u2"))
+    run(favorites.async_apply(SHADE, "f2", "u2"))
+    assert hooks.calls == [
+        ("cover", "set_cover_position", {"entity_id": SHADE, "position": 40}, "u2"),
+        ("cover", "set_cover_tilt_position", {"entity_id": SHADE, "tilt_position": 25}, "u2"),
+        ("cover", "set_cover_position", {"entity_id": SHADE, "position": 0}, "u2"),
+    ]
+
+
+def test_a_cover_with_no_position_keeps_nothing(env):
+    mod, hooks, favorites = env
+    hooks.states["cover.garage"] = ("closed", {"supported_features": 1 | 2 | 8})
+    with pytest.raises(mod.LightFavoriteError) as err:
+        run(favorites.async_save("cover.garage", "Shut", "u1"))
+    assert err.value.code == "invalid"
+    assert favorites.snapshot() == {}
 
 
 def test_a_light_keeps_twelve(env):
