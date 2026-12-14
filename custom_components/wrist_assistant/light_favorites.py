@@ -28,6 +28,9 @@ The Music Hub keeps favorites too. A hub is a tile of the apps and no entity,
 so every hub of a home shares one list under the key ``music_hub.all``. The
 ops take ``hub: true``: ``entity_id`` is then the speaker that leads the hub
 now, which a save reads and the choices and ``media_started`` are about. A
+save and the choices take ``speakers``, the speakers the hub has ticked to
+play together, which stand for the leader's group (a hub ticks its speakers
+before any music joins them). A
 rename or a delete needs no ``entity_id``. An apply takes the leader now as
 ``entity_id`` and the hub's speakers as ``speakers``: the favorite's first
 speaker that answers leads, but a favorite that plays nothing is led by the
@@ -313,13 +316,23 @@ def media_look_from_state(
     entity_id: str,
     attributes: dict[str, Any],
     state_of: Callable[[str], tuple[str, dict[str, Any]] | None],
+    together: Any = None,
 ) -> dict[str, Any]:
     """The look of a media player now, without what plays: the speakers that
     play with it and each one's volume, and its source and sound mode. The
     player itself is the first speaker. A Music Assistant player keeps no
-    source: its source is its own queue."""
+    source: its source is its own queue. ``together`` is the Music Hub's own
+    list of the speakers that play together, which stands for the player's
+    group: a hub ticks its speakers before any music joins them."""
     ids = [entity_id]
-    if _features(attributes) & _MEDIA_GROUPING:
+    if isinstance(together, (list, tuple)):
+        for member in together:
+            if (
+                isinstance(member, str) and member.startswith("media_player.") and member not in ids
+                and len(ids) < MAX_SPEAKERS and state_of(member) is not None
+            ):
+                ids.append(member)
+    elif _features(attributes) & _MEDIA_GROUPING:
         for member in _group_members(attributes):
             if member not in ids and len(ids) < MAX_SPEAKERS:
                 ids.append(member)
@@ -495,7 +508,7 @@ class LightFavorites:
 
     async def async_save(
         self, entity_id: Any, name: Any, user_id: str | None, fav_id: Any = None,
-        play: Any = None, keeps_play: bool = False, hub: bool = False,
+        play: Any = None, keeps_play: bool = False, hub: bool = False, speakers: Any = None,
     ) -> list[dict[str, Any]]:
         """The light's look now, as a new favorite or into ``fav_id``. A media
         player's look plays ``play``; with ``keeps_play`` a save into
@@ -514,7 +527,9 @@ class LightFavorites:
             if not look:
                 raise LightFavoriteError("invalid", "the cover has no position to keep")
         elif entity_id.startswith("media_player."):
-            look = media_look_from_state(entity_id, now[1], self._hooks.state_of)
+            look = media_look_from_state(
+                entity_id, now[1], self._hooks.state_of, together=speakers if hub else None
+            )
             if fav_id is not None and keeps_play:
                 chosen = self._find(key, fav_id).get("play")
             else:
@@ -646,14 +661,15 @@ class LightFavorites:
         entity_id = self._checked_media(await self._checked(entity_id, user_id))
         self.note_started(entity_id, media_play({"media_id": media_id, "media_type": media_type, "name": name}))
 
-    async def async_choices(self, entity_id: Any, user_id: str | None) -> dict[str, Any]:
+    async def async_choices(self, entity_id: Any, user_id: str | None, speakers: Any = None) -> dict[str, Any]:
         """What a new favorite of the player would keep, and what it could
-        play."""
+        play. ``speakers`` is a Music Hub's list of the speakers that play
+        together."""
         entity_id = self._checked_media(await self._checked(entity_id, user_id))
         now = self._hooks.state_of(entity_id)
         if now is None or now[0] in ("unavailable", "unknown"):
             raise LightFavoriteError("unavailable", "the player has no state now")
-        look = media_look_from_state(entity_id, now[1], self._hooks.state_of)
+        look = media_look_from_state(entity_id, now[1], self._hooks.state_of, together=speakers)
         started = self.started(entity_id, now[0], now[1]) if _is_mass(now[1]) else None
         song = media_song(now[0], now[1])
         return {

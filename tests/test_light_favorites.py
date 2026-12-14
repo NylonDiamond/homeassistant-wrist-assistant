@@ -507,3 +507,16 @@ def test_a_hub_favorite_that_plays_nothing_is_led_by_the_leader_now(env):
     )
     assert [c[1] for c in hooks.calls[1:]] == ["volume_set"] * 3
     assert not any(c[1] in ("media_stop", "play_media") for c in hooks.calls)
+
+
+def test_a_hub_save_keeps_the_speakers_the_hub_ticked(env):
+    _, hooks, favorites = env
+    # Nothing plays and nothing is joined: the hub only ticked two speakers.
+    music(hooks, members=(), state="idle")
+    looks = run(favorites.async_save(KITCHEN, None, "u1", play=JAZZ, hub=True, speakers=[KITCHEN, OFFICE, "media_player.gone"]))
+    assert [(s["entity_id"], s["volume"]) for s in looks[0]["speakers"]] == [(KITCHEN, 42), (OFFICE, 35)]
+    choices = run(favorites.async_choices(KITCHEN, "u1", [OFFICE, LOUNGE]))
+    assert [s["entity_id"] for s in choices["speakers"]] == [KITCHEN, OFFICE, LOUNGE]
+    # One player's save never reads a list from the device.
+    looks = run(favorites.async_save(KITCHEN, None, "u1", play=JAZZ, speakers=[KITCHEN, OFFICE]))
+    assert [s["entity_id"] for s in looks[0]["speakers"]] == [KITCHEN]

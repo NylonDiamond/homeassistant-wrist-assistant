@@ -1544,6 +1544,7 @@ async def _op_light_favorite_save(ctx: _OpContext) -> Response:
         ctx, lambda f: f.async_save(
             p.get("entity_id"), p.get("name"), ctx.user_id, p.get("id"),
             play=p.get("play"), keeps_play="play" not in p, hub=p.get("hub") is True,
+            speakers=p.get("speakers"),
         )
     )
 
@@ -1568,7 +1569,8 @@ async def _op_media_favorite_choices(ctx: _OpContext) -> Response:
     "plays", "started", "song"}``."""
     p = ctx.payload
     return await _light_favorite_op(
-        ctx, lambda f: f.async_choices(p.get("entity_id"), ctx.user_id), reply=lambda choices: choices
+        ctx, lambda f: f.async_choices(p.get("entity_id"), ctx.user_id, p.get("speakers")),
+        reply=lambda choices: choices,
     )
 
 
