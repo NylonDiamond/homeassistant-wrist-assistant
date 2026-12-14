@@ -2132,6 +2132,84 @@ async def _op_camera_say(ctx: _OpContext) -> Response:
     return await _doorbell_op(ctx, run)
 
 
+# Camera full screen buttons (camera_controls.py). Each refusal is signed
+# {"ok": false, "error", "message"}, as the doorbell's are.
+_CAMERA_STATUS = {
+    "invalid": 400,
+    "not_found": 404,
+    "not_permitted": NOT_PERMITTED_STATUS,
+    "no_part": 409,
+    "privacy": 409,
+    "no_recording": 404,
+    "not_supported": 409,
+    "failed": 502,
+    "unavailable": 503,
+}
+
+
+async def _camera_op(ctx: _OpContext, run: Any) -> Response:
+    """Run a camera full screen op: a refusal is a signed ``{"ok": false,
+    "error", "message"}`` whose code the app reads."""
+    from .camera_controls import CameraError
+
+    controls = getattr(ctx.domain_data, "camera_controls", None)
+    if controls is None:
+        return ctx.signed_json(
+            {"ok": False, "error": "unavailable", "message": "Camera controls are not ready"}, status=503
+        )
+    try:
+        reply = await run(controls)
+    except CameraError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message},
+            status=_CAMERA_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_camera_parts(ctx: _OpContext) -> Response:
+    """A camera's parts: ``{entity_id}``. Reply ``{"ok": true, "entity_id",
+    "siren", "light", "privacy", "active", "events", "recordings", "ptz"}``."""
+
+    async def run(controls: Any) -> dict[str, Any]:
+        return await controls.async_parts(ctx.payload.get("entity_id"), ctx.user_id)
+
+    return await _camera_op(ctx, run)
+
+
+async def _op_camera_act(ctx: _OpContext) -> Response:
+    """Sets a part of a camera: ``{entity_id, action, value?}``. Reply the
+    parts, or ``no_part``, ``privacy`` or ``invalid``."""
+
+    async def run(controls: Any) -> dict[str, Any]:
+        return await controls.async_act(
+            ctx.payload.get("entity_id"),
+            ctx.payload.get("action"),
+            ctx.payload.get("value"),
+            ctx.user_id,
+            ctx.new_context(),
+        )
+
+    return await _camera_op(ctx, run)
+
+
+async def _op_camera_clip(ctx: _OpContext) -> Response:
+    """The recording that holds a moment: ``{entity_id, at}``. Reply ``{"ok":
+    true, "url", "start", "end", "content_type"}``, or ``no_recording`` or
+    ``not_supported``."""
+
+    async def run(controls: Any) -> dict[str, Any]:
+        return await controls.async_clip(
+            ctx.payload.get("entity_id"),
+            ctx.payload.get("at"),
+            ctx.user_id,
+            ctx.watch_id,
+            ctx.secret_bytes,
+        )
+
+    return await _camera_op(ctx, run)
+
+
 # Live Activities (live_activities.py). Each refusal is signed
 # {"ok": false, "error", "message"}, as the timers' are.
 _LIVE_STATUS = {
@@ -4613,6 +4691,63 @@ class WAStreamView(HomeAssistantView):
             session=session,
             authorize=_still_allowed,
         )
+
+
+class WACameraClipView(HomeAssistantView):
+    """A camera's recording, for the full screen view (camera_controls.py).
+
+    The URL is what ``camera_clip`` answers: a token signed with the
+    device's own secret, naming the camera and the Reolink media source file,
+    good for ten minutes. AVPlayer asks for many byte ranges of one file, so
+    the token is not single use; the file is downloaded from the Reolink host
+    once and served from disk. Every refusal is the same 404, as the stream
+    tokens' are, and a device removed or a user disabled since is refused.
+    """
+
+    url = "/api/wrist_assistant/v2/clip/{token}"
+    name = "api:wrist_assistant_v2_clip"
+    requires_auth = False
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._hass = hass
+
+    async def get(self, request: Request, token: str) -> StreamResponse:
+        from aiohttp.web import FileResponse
+
+        from .camera_controls import CLIP_CONTENT_TYPE, CameraError, read_clip_token
+
+        domain_data: WristAssistantData | None = self._hass.data.get(DOMAIN)
+        if domain_data is None:
+            return _not_loaded_reply(self._hass)
+        controls = getattr(domain_data, "camera_controls", None)
+
+        def secret_for(watch_id: str) -> bytes | None:
+            entry = domain_data.widget_secret_store.get(watch_id)
+            return entry.secret_bytes if entry is not None else None
+
+        claims = read_clip_token(token, secret_for)
+        if (
+            controls is None
+            or claims is None
+            or self._hass.states.get(claims["e"]) is None
+            or not await _async_device_may_stream(self._hass, claims["w"], request)
+        ):
+            _LOGGER.debug("Rejected /v2/clip token")
+            return Response(text="Not Found", status=404)
+        try:
+            path = await controls.async_clip_file(claims["m"])
+        except CameraError as err:
+            _LOGGER.debug("No clip for %s: %s", claims["e"], err.message)
+            return Response(text="Not Found", status=404)
+        except Exception as err:  # noqa: BLE001 (a timeout, or a Reolink build this does not know)
+            _LOGGER.warning("Could not fetch the recording of %s: %s", claims["e"], err)
+            return Response(text="Not Found", status=404)
+        return FileResponse(
+            path,
+            headers={"Content-Type": CLIP_CONTENT_TYPE, "Cache-Control": "private, max-age=600"},
+        )
+
+    head = get
 
 
 class WABatchSnapshotView(HomeAssistantView):
@@ -8072,6 +8207,10 @@ _OP_HANDLERS: dict[str, Any] = {
     "doorbell_say": _op_doorbell_say,
     "camera_talk_list": _op_camera_talk_list,
     "camera_say": _op_camera_say,
+    # Camera full screen buttons (camera_controls.py).
+    "camera_parts": _op_camera_parts,
+    "camera_act": _op_camera_act,
+    "camera_clip": _op_camera_clip,
     # Live Activities (live_activities.py).
     "live_token_put": _op_live_token_put,
     "live_set": _op_live_set,

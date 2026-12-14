@@ -132,6 +132,9 @@ class WristAssistantData:
     # Live watts (live_watts.py): each switch's power and energy meters.
     # None until setup makes it.
     live_watts: Any = field(default=None)
+    # Camera full screen buttons (camera_controls.py): the sirens to turn off
+    # and the downloaded clips. None until setup makes it.
+    camera_controls: Any = field(default=None)
 
 
 type WristAssistantConfigEntry = ConfigEntry[WristAssistantData]
@@ -752,6 +755,11 @@ DOORBELL_CAPABILITY = "doorbell"
 # Any camera with a speaker takes a spoken clip (camera_talk_list,
 # camera_say in doorbell.py): a Talk tab on its control.
 CAMERA_TALK_CAPABILITY = "camera_talk"
+# Camera full screen buttons (camera_controls.py, app repo
+# docs/camera_full_screen_plan_2026-12.md): the signed `camera_parts`,
+# `camera_act` and `camera_clip` ops and the clip view. The apps show the
+# siren, light, privacy, detections and recordings only when they see this.
+CAMERA_CONTROLS_CAPABILITY = "camera_controls"
 
 # Live Activities (live_activities.py, app repo
 # docs/live_activities_plan_2026-12.md): the signed `live_token_put`,

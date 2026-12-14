@@ -438,3 +438,17 @@ def test_doorbell_is_wired() -> None:
     assert "register_capability(CAMERA_TALK_CAPABILITY)" in setup
     assert '"camera_talk_list": _op_camera_talk_list,' in views
     assert '"camera_say": _op_camera_say,' in views
+
+
+def test_camera_controls_are_wired() -> None:
+    """Camera full screen buttons (camera_controls.py): the capability is
+    advertised, the three ops are routed, the clip view is registered and the
+    module's keepings are dropped on unload."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(CAMERA_CONTROLS_CAPABILITY)" in setup
+    assert "runtime_data.camera_controls = camera_controls" in setup
+    assert "entry.async_on_unload(camera_controls.async_shutdown)" in setup
+    assert "hass.http.register_view(WACameraClipView(hass))" in setup
+    views = (_PKG / "wa_v2_views.py").read_text()
+    for op in ("parts", "act", "clip"):
+        assert f'"camera_{op}": _op_camera_{op},' in views

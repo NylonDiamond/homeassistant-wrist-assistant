@@ -35,6 +35,7 @@ from .api import DeltaCoordinator
 from .apns_client import APNsClient
 from .audio_upload import CLEANUP_INTERVAL_SECONDS, async_cleanup_clips
 from .batch_snapshot_settings_store import BatchSnapshotSettingsStore
+from .camera_controls import CameraControls
 from .camera_devices import resolve_stream_sibling
 from .camera_framing_ws import async_register_camera_framing_commands
 from .camera_stream import (
@@ -60,6 +61,7 @@ from .const import (
     HOME_CHECK_CAPABILITY,
     LIVE_WATTS_CAPABILITY,
     DOORBELL_CAPABILITY,
+    CAMERA_CONTROLS_CAPABILITY,
     CAMERA_TALK_CAPABILITY,
     LIVE_ACTIVITIES_CAPABILITY,
     LIVE_ACTIVITIES_FCM_CAPABILITY,
@@ -164,6 +166,7 @@ from .wa_stream_tokens import BatchSnapshotTokenStore, StreamTokenStore
 from .wa_v2_views import (
     WAActionView,
     WABatchSnapshotView,
+    WACameraClipView,
     WADeltaView,
     WANotificationSnapshotLiveView,
     WANotificationSnapshotView,
@@ -1438,6 +1441,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     entry.async_on_unload(hass.bus.async_listen("user_removed", _doorbell_user_removed))
     coordinator.register_capability(DOORBELL_CAPABILITY)
     coordinator.register_capability(CAMERA_TALK_CAPABILITY)
+    # Camera full screen buttons (camera_controls.py): the parts are read
+    # from the registries when a device asks; what it keeps is a siren to
+    # turn off and the clips it downloaded, dropped on unload.
+    camera_controls = CameraControls(hass)
+    entry.async_on_unload(camera_controls.async_shutdown)
+    coordinator.register_capability(CAMERA_CONTROLS_CAPABILITY)
     # Live Activities (live_activities.py): the iPhones' tokens, each
     # person's Lock Screen switches and the running cards, kept on disk. The
     # timers' listeners and the state tracker start once Home Assistant has
@@ -1546,6 +1555,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     runtime_data.doorbells = doorbells
     runtime_data.live_activities = live_activities
     runtime_data.live_watts = live_watts
+    runtime_data.camera_controls = camera_controls
     entry.runtime_data = runtime_data
     hass.data[DOMAIN] = runtime_data
 
@@ -1626,6 +1636,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         # GET. See WANotificationSnapshotView / notification_snapshot.py.
         hass.http.register_view(WANotificationSnapshotView(hass))
         hass.http.register_view(WANotificationSnapshotLiveView(hass))
+        # A camera's recording for the full screen view (camera_controls.py),
+        # authed by a token signed with the device's secret that camera_clip
+        # hands out, good for ten minutes and for every range AVPlayer asks.
+        hass.http.register_view(WACameraClipView(hass))
 
         hass.data[f"{DOMAIN}_views_registered"] = True
 
