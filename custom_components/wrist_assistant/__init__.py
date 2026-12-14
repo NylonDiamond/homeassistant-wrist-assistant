@@ -35,7 +35,7 @@ from .api import DeltaCoordinator
 from .apns_client import APNsClient
 from .audio_upload import CLEANUP_INTERVAL_SECONDS, async_cleanup_clips
 from .batch_snapshot_settings_store import BatchSnapshotSettingsStore
-from .camera_controls import CameraControls
+from .camera_controls import CameraControls, async_register_clip_check
 from .camera_devices import resolve_stream_sibling
 from .camera_framing_ws import async_register_camera_framing_commands
 from .camera_stream import (
@@ -1601,6 +1601,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         # The panel's camera framing: list, save, send a test (any
         # signed-in user; a test goes to the caller's own devices).
         async_register_camera_framing_commands(hass)
+        # A check of a camera's recordings, step by step (admin only).
+        async_register_clip_check(hass)
         # The panel's client certificate import: status, put, delete, each
         # for the signed-in user's own certificate (any signed-in user).
         async_register_client_certificate_commands(hass)

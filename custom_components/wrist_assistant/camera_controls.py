@@ -39,6 +39,7 @@ import hashlib
 import hmac
 import json
 import logging
+import os
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime, timedelta, tzinfo
@@ -1021,3 +1022,75 @@ def _rename(source: str, target: str) -> None:
     import os
 
     os.replace(source, target)
+
+
+# ── a check for an admin, from the websocket ──────────────────────────
+
+
+def async_register_clip_check(hass: Any) -> None:
+    """``wrist_assistant/camera_clip_check``: runs each step of
+    ``camera_clip`` for a camera and a moment and says where it stops. Admin
+    only; it changes nothing but the clip cache."""
+    import voluptuous as vol
+    from homeassistant.components import websocket_api
+
+    @websocket_api.require_admin
+    @websocket_api.websocket_command(
+        {
+            vol.Required("type"): "wrist_assistant/camera_clip_check",
+            vol.Required("entity_id"): str,
+            vol.Required("at"): vol.Coerce(float),
+            vol.Optional("download", default=False): bool,
+        }
+    )
+    @websocket_api.async_response
+    async def ws_clip_check(hass: Any, connection: Any, msg: dict[str, Any]) -> None:
+        steps: dict[str, Any] = {}
+        controls = None
+        for entry in hass.config_entries.async_entries("wrist_assistant"):
+            controls = getattr(getattr(entry, "runtime_data", None), "camera_controls", None) or controls
+        if controls is None:
+            connection.send_result(msg["id"], {"stop": "not_loaded"})
+            return
+        entity_id, at = msg["entity_id"], msg["at"]
+        try:
+            steps["media_source"] = "media_source" in hass.config.components
+            found = controls._reolink(entity_id)
+            steps["reolink"] = None if found is None else {"entry": found[1], "channel": found[2]}
+            if found is None:
+                raise CameraError("not_supported", "no Reolink channel")
+            host, entry_id, channel = found
+            steps["replay"] = bool(host.api.supported(channel, "replay"))
+            steps["hdd"] = bool(host.api.hdd_info)
+            steps["recordings"] = controls.recordings(entity_id)
+            zone = controls._zone(host)
+            moment = datetime.fromtimestamp(at, zone)
+            steps["zone"] = str(zone)
+            steps["moment"] = moment.isoformat()
+            files: list[tuple[str, float, float]] = []
+            names = await controls._async_day_files(entry_id, channel, moment)
+            steps["day_files"] = len(names)
+            steps["first_files"] = names[:2]
+            for identifier in names:
+                times = file_times(identifier, zone)
+                if times is not None:
+                    files.append((identifier, *times))
+            steps["timed_files"] = len(files)
+            picked = pick_file(files, at)
+            steps["picked"] = picked
+            if picked is None:
+                raise CameraError("no_recording", "no recording holds that moment")
+            steps["resolved"] = list(await controls._async_resolve(picked[0]))
+            if msg["download"]:
+                started = time.monotonic()
+                path = await controls.async_clip_file(picked[0])
+                steps["download_s"] = round(time.monotonic() - started, 1)
+                steps["bytes"] = await hass.async_add_executor_job(os.path.getsize, path)
+            steps["stop"] = None
+        except CameraError as err:
+            steps["stop"] = f"{err.code}: {err}"
+        except Exception as err:  # noqa: BLE001
+            steps["stop"] = f"{type(err).__name__}: {err}"
+        connection.send_result(msg["id"], steps)
+
+    websocket_api.async_register_command(hass, ws_clip_check)
