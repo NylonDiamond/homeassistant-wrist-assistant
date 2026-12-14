@@ -871,3 +871,12 @@ def test_a_host_that_answers_no_video_is_no_recording(cc, ha, tmp_path) -> None:
 
     run(scenario())
     assert list(tmp_path.iterdir()) == []
+
+
+def test_a_reolink_hls_playlist_is_handed_over_as_it_is(cc):
+    hls_path = cc.hls_path
+    url = "/api/reolink/hls/ENTRY/abc123/playlist.m3u8?authSig=xyz"
+    assert hls_path(url) == url
+    assert hls_path("/api/reolink/hls/ENTRY/abc123/playlist.m3u8") is None
+    assert hls_path("/api/reolink/video/ENTRY/3/sub/download/eHl6") is None
+    assert hls_path("") is None

@@ -94,6 +94,8 @@ ACTIONS = frozenset(
 CLIP_TOKEN_TTL_S = 600
 CLIP_URL = "/api/wrist_assistant/v2/clip/{token}"
 CLIP_CONTENT_TYPE = "video/mp4"
+HLS_PREFIX = "/api/reolink/hls/"
+HLS_CONTENT_TYPE = "application/x-mpegURL"
 # The recording's edges may miss ``at`` by this much and still hold it.
 CLIP_SLACK_S = 10
 CLIP_STREAM = "sub"
@@ -523,6 +525,16 @@ def pick_file(files: Iterable[tuple[str, float, float]], at: float) -> tuple[str
     return min(near, key=lambda pair: pair[0])[1] if near else None
 
 
+def hls_path(url: str) -> str | None:
+    """A Reolink HLS playlist address (``/api/reolink/hls/.../playlist.m3u8``
+    with its ``authSig``), as a path the phone joins to the home's address;
+    None for any other address."""
+    path = url.split("?", 1)[0]
+    if not path.startswith(HLS_PREFIX) or not path.endswith(".m3u8") or "authSig=" not in url:
+        return None
+    return url
+
+
 def parse_proxy_url(url: str) -> tuple[str, int, str, str, str] | None:
     """The parts of a Reolink playback proxy URL
     (``/api/reolink/video/{entry}/{channel}/{stream}/{vod_type}/{b64 name}``):
@@ -833,6 +845,13 @@ class CameraControls:
         if picked is None:
             raise CameraError("no_recording", "no recording holds that moment")
         media_id, start, end = picked
+        # Home Assistant 2026.12 and later play an NVR's recording as HLS
+        # through Reolink's own view: the playlist's address carries its own
+        # signature and its pieces a session in the path, so the phone plays
+        # it as it is, without a Home Assistant token.
+        hls = await self._async_hls(media_id)
+        if hls is not None:
+            return {"url": hls, "start": round(start), "end": round(end), "content_type": HLS_CONTENT_TYPE}
         # Only a file the Reolink side hands over as one is served.
         await self._async_resolve(media_id)
         token, _expires = mint_clip_token(secret, watch_id, entity_id, media_id)
@@ -883,6 +902,17 @@ class CameraControls:
         Reolink host cannot give it."""
         task = self._clip_task(media_id)
         return await asyncio.wait_for(asyncio.shield(task), CLIP_DOWNLOAD_TIMEOUT_S)
+
+    async def _async_hls(self, media_id: str) -> str | None:
+        """The Reolink HLS playlist's signed path for a file, or None when the
+        media source hands it over another way."""
+        from homeassistant.components import media_source
+
+        try:
+            play = await media_source.async_resolve_media(self._hass, f"media-source://{REOLINK}/{media_id}", None)
+        except Exception as err:
+            raise CameraError("no_recording", f"the recording could not be opened: {err}") from err
+        return hls_path(str(getattr(play, "url", "")))
 
     async def _async_resolve(self, media_id: str) -> tuple[str, int, str, str, str]:
         """Where the Reolink media source reads a file: its playback proxy's
