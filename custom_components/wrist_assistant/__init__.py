@@ -61,6 +61,7 @@ from .const import (
     HOME_CHECK_CAPABILITY,
     LIVE_WATTS_CAPABILITY,
     COMFORT_CHART_CAPABILITY,
+    VACUUM_VIEW_CAPABILITY,
     DOORBELL_CAPABILITY,
     CAMERA_CONTROLS_CAPABILITY,
     CAMERA_TALK_CAPABILITY,
@@ -165,6 +166,7 @@ from .live_activities import HassHooks as LiveActivitiesHooks
 from .live_activities import LiveActivities
 from .live_watts import LiveWatts
 from .comfort import Comfort
+from .vacuum_view import VacuumView
 from .wa_pair_requests import PairOfferStore, PairRequestStore
 from .wa_stream_tokens import BatchSnapshotTokenStore, StreamTokenStore
 from .wa_v2_views import (
@@ -1437,6 +1439,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     comfort.async_start()
     entry.async_on_unload(comfort.async_shutdown)
     coordinator.register_capability(COMFORT_CHART_CAPABILITY)
+    # Vacuum view (vacuum_view.py): a robot's rooms by area, its map picture
+    # and its parts. It keeps the cleans it started in memory only.
+    vacuum_view = VacuumView(hass)
+    entry.async_on_unload(vacuum_view.async_shutdown)
+    coordinator.register_capability(VACUUM_VIEW_CAPABILITY)
     # Doorbell (doorbell.py): who gets each doorbell's ring, set with the
     # signed doorbell_* ops. The ring listener starts once Home Assistant has
     # started, as Tell me when's rules do.
@@ -1570,6 +1577,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     runtime_data.live_activities = live_activities
     runtime_data.live_watts = live_watts
     runtime_data.comfort = comfort
+    runtime_data.vacuum_view = vacuum_view
     runtime_data.camera_controls = camera_controls
     entry.runtime_data = runtime_data
     hass.data[DOMAIN] = runtime_data

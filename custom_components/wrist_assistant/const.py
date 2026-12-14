@@ -135,6 +135,8 @@ class WristAssistantData:
     # Comfort (comfort.py): the paused thermostats and the watched doors.
     # None until setup loads it.
     comfort: Any = field(default=None)
+    # Vacuum view (vacuum_view.py): the cleans started by room.
+    vacuum_view: Any = field(default=None)
     # Camera full screen buttons (camera_controls.py): the sirens to turn off
     # and the downloaded clips. None until setup makes it.
     camera_controls: Any = field(default=None)
@@ -772,6 +774,12 @@ LIVE_WATTS_CAPABILITY = "live_watts"
 # `comfort_resume`, `comfort_doors_get` and `comfort_doors_set`. The apps
 # show a thermostat's Chart tab only when they see this.
 COMFORT_CHART_CAPABILITY = "comfort_chart"
+# Vacuum view (vacuum_view.py, app repo docs/vacuum_view_plan_2026-12.md):
+# the signed `vacuum_get` (a robot's rooms by area, where it is, its map
+# picture and its parts), `vacuum_clean`, `vacuum_part_reset` and
+# `vacuum_map`. The apps show a vacuum's Rooms by area, Live and Care tabs
+# only when they see this.
+VACUUM_VIEW_CAPABILITY = "vacuum_view"
 # A ring sends the live door camera, with Unlock, Light and Talk (doorbell.py).
 DOORBELL_CAPABILITY = "doorbell"
 # Any camera with a speaker takes a spoken clip (camera_talk_list,

@@ -1840,6 +1840,99 @@ async def _op_room_set(ctx: _OpContext) -> Response:
         )
     return ctx.signed_json({"ok": True, **reply})
 
+# Vacuum view (vacuum_view.py): a robot's rooms by area, its map picture and
+# its parts. Each refusal is signed {"ok": false, "error", "message"}.
+_VACUUM_STATUS = {
+    "invalid": 400,
+    "not_found": 404,
+    "not_permitted": NOT_PERMITTED_STATUS,
+    "no_rooms": 409,
+    "no_reset": 409,
+    "no_map": 409,
+    "failed": 502,
+    "unavailable": 503,
+}
+
+
+async def _vacuum_op(ctx: _OpContext, run: Any) -> Any:
+    """Runs ``run`` on the vacuum view; a refusal is the signed reply."""
+    from .vacuum_view import VacuumError
+
+    view = getattr(ctx.domain_data, "vacuum_view", None)
+    if view is None:
+        raise VacuumError("unavailable", "the vacuum view is not ready")
+    return await run(view)
+
+
+def _vacuum_refusal(ctx: _OpContext, err: Any) -> Response:
+    return ctx.signed_json(
+        {"ok": False, "error": err.code, "message": err.message},
+        status=_VACUUM_STATUS.get(err.code, 400),
+    )
+
+
+async def _op_vacuum_get(ctx: _OpContext) -> Response:
+    """A robot's view: ``{entity_id}``. Reply ``{"ok": true, "entity_id",
+    "rooms"?: [{"id", "name"}], "needs_match"?, "at"?, "at_name"?, "run"?:
+    {"areas", "done"}, "map"?, "parts"?: [{"id", "name", "hours"?,
+    "percent"?, "low", "reset"}], "total"?: {"hours"?, "cleans"?}}``."""
+    from .vacuum_view import VacuumError
+
+    p = ctx.payload
+    try:
+        reply = await _vacuum_op(ctx, lambda v: v.async_get(p.get("entity_id"), ctx.user_id))
+    except VacuumError as err:
+        return _vacuum_refusal(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_vacuum_clean(ctx: _OpContext) -> Response:
+    """Cleans rooms in order: ``{entity_id, areas: [area id]}``. Reply as
+    ``vacuum_get``."""
+    from .vacuum_view import VacuumError
+
+    p = ctx.payload
+    try:
+        reply = await _vacuum_op(
+            ctx, lambda v: v.async_clean(p.get("entity_id"), p.get("areas"), ctx.user_id, ctx.new_context())
+        )
+    except VacuumError as err:
+        return _vacuum_refusal(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_vacuum_part_reset(ctx: _OpContext) -> Response:
+    """Says a part is new: ``{entity_id, part}``, ``part`` an id from
+    ``vacuum_get``'s ``parts``. Reply as ``vacuum_get``."""
+    from .vacuum_view import VacuumError
+
+    p = ctx.payload
+    try:
+        reply = await _vacuum_op(
+            ctx, lambda v: v.async_part_reset(p.get("entity_id"), p.get("part"), ctx.user_id, ctx.new_context())
+        )
+    except VacuumError as err:
+        return _vacuum_refusal(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_vacuum_map(ctx: _OpContext) -> Response:
+    """The robot's own map picture: ``{entity_id}``. The body is the
+    picture's bytes (PNG or JPEG), signed as the snapshot's are."""
+    from .vacuum_view import VacuumError
+
+    p = ctx.payload
+    try:
+        content, kind = await _vacuum_op(ctx, lambda v: v.async_map(p.get("entity_id"), ctx.user_id))
+    except VacuumError as err:
+        return _vacuum_refusal(ctx, err)
+    return ctx.signed_bytes(
+        content,
+        content_type=kind,
+        extra_headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+    )
+
+
 # Live watts (live_watts.py). A switch with no power meter is a signed
 # no_power, never a 404.
 _POWER_STATUS = {
@@ -8302,6 +8395,11 @@ _OP_HANDLERS: dict[str, Any] = {
     "comfort_resume": _op_comfort_resume,
     "comfort_doors_get": _op_comfort_doors_get,
     "comfort_doors_set": _op_comfort_doors_set,
+    # Vacuum view (vacuum_view.py).
+    "vacuum_get": _op_vacuum_get,
+    "vacuum_clean": _op_vacuum_clean,
+    "vacuum_part_reset": _op_vacuum_part_reset,
+    "vacuum_map": _op_vacuum_map,
     # Leaving and Hush (house.py).
     "house_get": _op_house_get,
     "house_leave": _op_house_leave,
