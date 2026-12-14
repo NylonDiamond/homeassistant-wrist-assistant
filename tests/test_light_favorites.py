@@ -520,3 +520,48 @@ def test_a_hub_save_keeps_the_speakers_the_hub_ticked(env):
     # One player's save never reads a list from the device.
     looks = run(favorites.async_save(KITCHEN, None, "u1", play=JAZZ, speakers=[KITCHEN, OFFICE]))
     assert [s["entity_id"] for s in looks[0]["speakers"]] == [KITCHEN]
+
+
+# ── a speaker that cannot join ────────────────────────────────────────
+
+NO_GROUP = 4 | 512  # VOLUME_SET, PLAY_MEDIA
+
+
+def test_a_speaker_that_cannot_group_is_left_out_and_the_rest_comes_back(env):
+    _, hooks, favorites = env
+    music(hooks, members=(), state="idle")
+    hooks.states[OFFICE] = speaker("Office", 0.35, "idle", supported_features=NO_GROUP)
+    run(favorites.async_save(KITCHEN, None, "u1", play=JAZZ, hub=True, speakers=[LOUNGE, OFFICE]))
+    run(favorites.async_apply(KITCHEN, "f1", "u2", hub=True, speakers=[KITCHEN, LOUNGE, OFFICE]))
+    assert hooks.calls[0] == ("media_player", "join", {"entity_id": KITCHEN, "group_members": [LOUNGE]}, "u2")
+    assert [(c[1], c[2]["entity_id"]) for c in hooks.calls[1:]] == [
+        ("volume_set", KITCHEN), ("volume_set", LOUNGE), ("volume_set", OFFICE), ("play_media", KITCHEN),
+    ]
+
+
+def test_a_hub_favorite_is_led_by_a_speaker_that_can_group(env):
+    _, hooks, favorites = env
+    music(hooks, members=(), state="idle")
+    run(favorites.async_save(KITCHEN, None, "u1", play=JAZZ, hub=True, speakers=[LOUNGE]))
+    # Later the kitchen, the favorite's first speaker, cannot lead a group.
+    hooks.states[KITCHEN] = speaker("Kitchen", 0.42, "idle", supported_features=NO_GROUP)
+    run(favorites.async_apply(None, "f1", "u2", hub=True, speakers=[KITCHEN, LOUNGE]))
+    assert hooks.calls[-1][2]["entity_id"] == LOUNGE and hooks.calls[-1][1] == "play_media"
+    assert not any(c[1] == "join" for c in hooks.calls)
+
+
+def test_a_join_that_fails_for_all_joins_each_speaker_by_itself(env):
+    mod, hooks, favorites = env
+    music(hooks, members=(), state="idle")
+    run(favorites.async_save(KITCHEN, None, "u1", play=JAZZ, hub=True, speakers=[LOUNGE, OFFICE]))
+    record = hooks.call
+
+    async def call(domain, service, data, user_id):
+        await record(domain, service, data, user_id)
+        if service == "join" and OFFICE in data["group_members"]:
+            raise mod.LightFavoriteError("failed", "the office cannot join")
+
+    hooks.call = call
+    run(favorites.async_apply(KITCHEN, "f1", "u2", hub=True, speakers=[KITCHEN, LOUNGE, OFFICE]))
+    assert [c[2]["group_members"] for c in hooks.calls if c[1] == "join"] == [[LOUNGE, OFFICE], [LOUNGE], [OFFICE]]
+    assert hooks.calls[-1][1] == "play_media"

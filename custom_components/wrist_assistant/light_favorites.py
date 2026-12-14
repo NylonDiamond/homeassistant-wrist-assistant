@@ -49,7 +49,9 @@ The signed ops:
   the bound user. A cover goes to its ``position``, then its ``tilt``. A media
   player turns on (only one that keeps a source or a sound mode), groups its
   speakers, sets each volume, its source and its sound mode, then starts
-  ``play``. A speaker of the group that fails is skipped.
+  ``play``. A speaker of the group that fails is skipped: one that cannot
+  group is never joined, and when the join of all fails each speaker is
+  joined by itself.
 
 For a media player, ``light_favorite_save`` takes ``play`` and needs no
 ``name`` (the look is named by what it plays, else its source, else its
@@ -702,7 +704,13 @@ class LightFavorites:
         look = self._find(HUB_KEY, fav_id)
         ids = _speaker_ids(look)
         plays = isinstance(look.get("play"), dict)
-        lead = next((i for i in ids if self._reachable(i) is not None), None)
+        answering = [i for i in ids if self._reachable(i) is not None]
+        lead = answering[0] if answering else None
+        if len(ids) > 1:
+            # Of several speakers, one that can lead a group leads.
+            lead = next(
+                (i for i in answering if _features(self._reachable(i)[1]) & _MEDIA_GROUPING), lead
+            )
         if not plays and isinstance(leader_now, str) and leader_now in ids:
             now = self._reachable(leader_now)
             if now is not None and now[0] in ("playing", "paused", "buffering"):
@@ -770,11 +778,33 @@ class LightFavorites:
             for member in members:
                 if member != entity_id and member not in want:
                     await self._soft_call("media_player", "unjoin", {"entity_id": member}, user_id)
-            add = [w for w in want if w not in members and self._reachable(w) is not None]
+            # A speaker that cannot group, or whose join fails, is left out:
+            # the rest of the favorite still comes back.
+            add = []
+            for speaker_id in want:
+                other = None if speaker_id in members else self._reachable(speaker_id)
+                if other is None:
+                    continue
+                if _features(other[1]) & _MEDIA_GROUPING:
+                    add.append(speaker_id)
+                else:
+                    _LOGGER.warning("Favorite: %s cannot play in a group, left out", speaker_id)
             if add:
-                await self._hooks.call(
-                    "media_player", "join", {"entity_id": entity_id, "group_members": add}, user_id
-                )
+                try:
+                    await self._hooks.call(
+                        "media_player", "join", {"entity_id": entity_id, "group_members": add}, user_id
+                    )
+                except LightFavoriteError as err:
+                    if err.code == "not_permitted":
+                        raise
+                    _LOGGER.warning("Favorite: join to %s failed: %s", entity_id, err.message)
+                    # One speaker may have refused for all: each one by itself.
+                    if len(add) > 1:
+                        for speaker_id in add:
+                            await self._soft_call(
+                                "media_player", "join",
+                                {"entity_id": entity_id, "group_members": [speaker_id]}, user_id,
+                            )
         for speaker in speakers:
             volume = _percent(speaker.get("volume"))
             if volume is None:
