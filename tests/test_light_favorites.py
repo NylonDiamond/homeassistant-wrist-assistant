@@ -9,8 +9,10 @@ that brings a look back, a cover's position and tilt and the calls that bring
 them back, saving new and into an old favorite, renaming,
 deleting, applying as the user, the refusals (not a light, a blank name, no
 such favorite, rights, a full list, a light with no state), the snapshot the
-delta reply carries, a listener on every change, and a restart that reads the
-lists back from disk.
+delta reply carries, a listener on every change, a restart that reads the
+lists back from disk, and a media player's look: its speakers and their
+volume, a TV's source and sound mode, what it plays (started, the song, a
+picked item, nothing), the calls that bring it back, and the choices.
 """
 
 from __future__ import annotations
@@ -77,6 +79,8 @@ class FakeHooks:
         self.calls: list[tuple[str, dict[str, Any], str | None]] = []
         self.denied: set[str] = set()
         self.next = 0
+        self.clock = 1000.0
+        self.waits: list[float] = []
 
     def state_of(self, entity_id: str):
         return self.states.get(entity_id)
@@ -90,6 +94,12 @@ class FakeHooks:
     def new_id(self) -> str:
         self.next += 1
         return f"f{self.next}"
+
+    def now(self) -> float:
+        return self.clock
+
+    async def wait(self, seconds: float) -> None:
+        self.waits.append(seconds)
 
 
 def run(coro):
@@ -277,3 +287,166 @@ def test_restart_reads_the_lists_back(env):
     again = mod.LightFavorites(object(), hooks)
     run(again.async_load())
     assert again.snapshot() == favorites.snapshot()
+
+
+# ── a media player's favorites ────────────────────────────────────────
+
+KITCHEN = "media_player.kitchen"
+LOUNGE = "media_player.lounge"
+OFFICE = "media_player.office"
+TV = "media_player.receiver"
+MASS = 4 | 512 | 524288  # VOLUME_SET, PLAY_MEDIA, GROUPING
+
+
+def speaker(name, volume, state="playing", members=(), **more):
+    return (state, {
+        "friendly_name": name, "supported_features": MASS, "volume_level": volume,
+        "mass_player_type": "player", "group_members": list(members), "source": "Music Assistant Queue", **more,
+    })
+
+
+def music(hooks, members=(KITCHEN, LOUNGE), state="playing"):
+    hooks.states[KITCHEN] = speaker(
+        "Kitchen", 0.42, state, members, media_content_id="apple_music://track/1", media_title="Blue in Green",
+        media_artist="Miles Davis",
+    )
+    hooks.states[LOUNGE] = speaker("Lounge", 0.3)
+    hooks.states[OFFICE] = speaker("Office", 0.35)
+
+
+JAZZ = {"media_id": "library://playlist/7", "media_type": "playlist", "name": "Dinner Jazz"}
+
+
+def test_a_speaker_keeps_its_group_and_each_volume_and_no_source(env):
+    mod, hooks, _ = env
+    music(hooks)
+    look = mod.media_look_from_state(KITCHEN, hooks.states[KITCHEN][1], hooks.state_of)
+    assert look == {"speakers": [
+        {"entity_id": KITCHEN, "name": "Kitchen", "volume": 42},
+        {"entity_id": LOUNGE, "name": "Lounge", "volume": 30},
+    ]}
+
+
+def test_a_new_favorite_plays_what_was_started_else_the_song_else_nothing(env):
+    mod, hooks, favorites = env
+    music(hooks)
+    looks = run(favorites.async_save(KITCHEN, None, "u1", play="auto"))
+    assert looks[0]["name"] == "Blue in Green"
+    assert looks[0]["play"] == {
+        "media_id": "apple_music://track/1", "media_type": "track", "name": "Blue in Green", "radio": True,
+    }
+    run(favorites.async_note_started(KITCHEN, JAZZ["media_id"], "playlist", "Dinner Jazz", "u1"))
+    looks = run(favorites.async_save(KITCHEN, None, "u1", play="auto"))
+    assert looks[1]["name"] == "Dinner Jazz" and looks[1]["play"] == JAZZ
+    music(hooks, state="idle")
+    looks = run(favorites.async_save(KITCHEN, None, "u1", play="auto"))
+    assert "play" not in looks[2] and looks[2]["name"] == "Kitchen + Lounge"
+    with pytest.raises(mod.LightFavoriteError) as err:
+        run(favorites.async_save(KITCHEN, None, "u1", play="started"))
+    assert err.value.code == "nothing_started"
+
+
+def test_what_was_started_is_forgotten_after_a_day(env):
+    _, hooks, favorites = env
+    music(hooks)
+    run(favorites.async_note_started(KITCHEN, JAZZ["media_id"], "playlist", "Dinner Jazz", "u1"))
+    assert favorites.started(LOUNGE, "playing", {"group_members": [KITCHEN, LOUNGE]}) == JAZZ
+    hooks.clock += 24 * 3600 + 1
+    assert favorites.started(KITCHEN, *hooks.states[KITCHEN]) is None
+
+
+def test_a_picked_item_is_kept_and_a_save_into_it_keeps_what_it_plays(env):
+    _, hooks, favorites = env
+    music(hooks)
+    looks = run(favorites.async_save(KITCHEN, None, "u1", play=JAZZ))
+    assert looks[0]["play"] == JAZZ
+    music(hooks, members=(KITCHEN, LOUNGE, OFFICE))
+    looks = run(favorites.async_save(KITCHEN, None, "u1", "f1", keeps_play=True))
+    assert looks[0]["play"] == JAZZ and looks[0]["name"] == "Dinner Jazz"
+    assert [s["entity_id"] for s in looks[0]["speakers"]] == [KITCHEN, LOUNGE, OFFICE]
+
+
+def test_a_favorite_groups_sets_each_volume_then_plays(env):
+    _, hooks, favorites = env
+    music(hooks)
+    run(favorites.async_save(KITCHEN, None, "u1", play=JAZZ))
+    # Later the kitchen plays with the office, and the lounge is alone.
+    hooks.states[KITCHEN] = speaker("Kitchen", 0.1, "idle", (KITCHEN, OFFICE))
+    run(favorites.async_apply(KITCHEN, "f1", "u2"))
+    assert hooks.calls == [
+        ("media_player", "unjoin", {"entity_id": OFFICE}, "u2"),
+        ("media_player", "join", {"entity_id": KITCHEN, "group_members": [LOUNGE]}, "u2"),
+        ("media_player", "volume_set", {"entity_id": KITCHEN, "volume_level": 0.42}, "u2"),
+        ("media_player", "volume_set", {"entity_id": LOUNGE, "volume_level": 0.3}, "u2"),
+        ("music_assistant", "play_media", {
+            "entity_id": KITCHEN, "media_id": "library://playlist/7", "media_type": "playlist",
+        }, "u2"),
+    ]
+    # What it started can be kept again.
+    hooks.states[KITCHEN] = speaker("Kitchen", 0.42, "playing", (KITCHEN, LOUNGE))
+    assert favorites.started(KITCHEN, *hooks.states[KITCHEN]) == JAZZ
+
+
+def test_a_song_favorite_plays_with_radio_and_a_speaker_that_is_gone_is_skipped(env):
+    _, hooks, favorites = env
+    music(hooks)
+    run(favorites.async_save(KITCHEN, None, "u1", play="song"))
+    hooks.states[KITCHEN] = speaker("Kitchen", 0.42, "idle")
+    hooks.states[LOUNGE] = ("unavailable", {})
+    run(favorites.async_apply(KITCHEN, "f1", "u2"))
+    assert [c[1] for c in hooks.calls] == ["volume_set", "play_media"]
+    assert hooks.calls[-1][2]["radio_mode"] is True
+
+
+def test_a_favorite_with_nothing_to_play_leaves_the_music(env):
+    _, hooks, favorites = env
+    music(hooks)
+    looks = run(favorites.async_save(KITCHEN, "Dinner", "u1"))
+    assert "play" not in looks[0] and looks[0]["name"] == "Dinner"
+    run(favorites.async_apply(KITCHEN, "f1", "u2"))
+    assert [c[1] for c in hooks.calls] == ["volume_set", "volume_set"]
+
+
+def test_a_receiver_keeps_its_source_sound_mode_and_volume(env):
+    _, hooks, favorites = env
+    features = 4 | 128 | 2048 | 65536
+    hooks.states[TV] = ("on", {
+        "friendly_name": "Receiver", "supported_features": features, "volume_level": 0.55,
+        "source": "Apple TV", "sound_mode": "Dolby Surround",
+    })
+    looks = run(favorites.async_save(TV, None, "u1", play="auto"))
+    assert looks == [{
+        "speakers": [{"entity_id": TV, "name": "Receiver", "volume": 55}],
+        "source": "Apple TV", "sound_mode": "Dolby Surround", "name": "Apple TV", "id": "f1",
+    }]
+    hooks.states[TV] = ("off", {"friendly_name": "Receiver", "supported_features": features})
+    run(favorites.async_apply(TV, "f1", "u2"))
+    assert hooks.waits == [2.0]
+    assert hooks.calls == [
+        ("media_player", "turn_on", {"entity_id": TV}, "u2"),
+        ("media_player", "volume_set", {"entity_id": TV, "volume_level": 0.55}, "u2"),
+        ("media_player", "select_source", {"entity_id": TV, "source": "Apple TV"}, "u2"),
+        ("media_player", "select_sound_mode", {"entity_id": TV, "sound_mode": "Dolby Surround"}, "u2"),
+    ]
+
+
+def test_a_player_with_nothing_to_keep_is_refused(env):
+    mod, hooks, favorites = env
+    hooks.states["media_player.tablet"] = ("idle", {"friendly_name": "Tablet", "supported_features": 512})
+    with pytest.raises(mod.LightFavoriteError) as err:
+        run(favorites.async_save("media_player.tablet", None, "u1", play="auto"))
+    assert err.value.code == "invalid"
+
+
+def test_the_choices_say_what_a_favorite_would_keep_and_could_play(env):
+    mod, hooks, favorites = env
+    music(hooks)
+    run(favorites.async_note_started(KITCHEN, JAZZ["media_id"], "playlist", "Dinner Jazz", "u1"))
+    choices = run(favorites.async_choices(KITCHEN, "u1"))
+    assert choices["plays"] is True
+    assert choices["started"] == {"name": "Dinner Jazz", "media_type": "playlist"}
+    assert choices["song"] == {"name": "Blue in Green", "artist": "Miles Davis"}
+    assert [s["volume"] for s in choices["speakers"]] == [42, 30]
+    with pytest.raises(mod.LightFavoriteError) as err:
+        run(favorites.async_choices(LAMP, "u1"))
+    assert err.value.code == "invalid"

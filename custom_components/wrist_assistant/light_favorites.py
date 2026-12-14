@@ -13,6 +13,17 @@ only when the cover can be set to it. The same ops take a cover's
 ``entity_id``, the same file keeps its list and the same delta key carries
 it.
 
+A media player keeps favorites too (capability ``media_favorites``, app repo
+``docs/media_favorites_plan_2026-12.md``). Its look is ``speakers`` (the
+player first, then the speakers that play with it, each ``{entity_id, name,
+volume}`` with the volume 0 to 100 only for a speaker that takes a level),
+its ``source`` and ``sound_mode`` (never the source of a Music Assistant
+player, which is its own queue), and ``play``, what it starts:
+``{media_id, media_type, name, radio}``, only on a Music Assistant player.
+Home Assistant tells which song plays and never which playlist it came from,
+so ``play`` is a thing a person picked: the device says what it started
+(``media_started``, kept in memory for a day), or sends the item itself.
+
 The signed ops:
 
 * ``light_favorite_save`` ``{entity_id, name, id?}``: the light's look now,
@@ -21,7 +32,25 @@ The signed ops:
 * ``light_favorite_rename`` ``{entity_id, id, name}``.
 * ``light_favorite_delete`` ``{entity_id, id}``.
 * ``light_favorite_apply`` ``{entity_id, id}``: the light goes to the look, as
-  the bound user. A cover goes to its ``position``, then its ``tilt``.
+  the bound user. A cover goes to its ``position``, then its ``tilt``. A media
+  player turns on (only one that keeps a source or a sound mode), groups its
+  speakers, sets each volume, its source and its sound mode, then starts
+  ``play``. A speaker of the group that fails is skipped.
+
+For a media player, ``light_favorite_save`` takes ``play`` and needs no
+``name`` (the look is named by what it plays, else its source, else its
+speakers). ``play`` is ``"started"`` (what a device started here),
+``"song"`` (the song now, then more like it), ``"auto"`` (the first of those
+two there is, else nothing), ``"none"``, or ``{media_id, media_type, name}``.
+Without ``play`` a new favorite plays nothing, and a save into ``id`` keeps
+what that favorite plays. Two more ops:
+
+* ``media_started`` ``{entity_id, media_id, media_type, name}``: a device
+  started that on the player. ``{"ok": true}``.
+* ``media_favorite_choices`` ``{entity_id}``: what a new favorite would keep
+  and could play: ``speakers``, ``source``, ``sound_mode``, ``plays`` (a Music
+  Assistant player), ``started`` (``{name, media_type}``) and ``song``
+  (``{name, artist}``), each null when there is none.
 
 Each answers ``{"ok": true, "favorites": [...]}``, that light's list. All the
 lists ride every delta reply with a body as ``light_favorites``
@@ -63,10 +92,26 @@ _COLOR_KEY_BY_MODE = {
 }
 _NO_EFFECT = frozenset({"", "none", "off", "solid", "no effect"})
 # What keeps favorites.
-_DOMAINS = ("light.", "cover.")
+_DOMAINS = ("light.", "cover.", "media_player.")
 # CoverEntityFeature.SET_POSITION and SET_TILT_POSITION.
 _COVER_SET_POSITION = 4
 _COVER_SET_TILT = 128
+# MediaPlayerEntityFeature.VOLUME_SET, TURN_ON, SELECT_SOURCE,
+# SELECT_SOUND_MODE and GROUPING.
+_MEDIA_VOLUME_SET = 4
+_MEDIA_TURN_ON = 128
+_MEDIA_SELECT_SOURCE = 2048
+_MEDIA_SELECT_SOUND_MODE = 65536
+_MEDIA_GROUPING = 524288
+# The states in which a player has something on.
+_MEDIA_ACTIVE = ("playing", "paused", "buffering", "on")
+MAX_SPEAKERS = 16
+MAX_MEDIA_ID = 400
+MAX_SOURCE = 120
+# How long what a device started on a player is remembered, in seconds.
+STARTED_FOR = 24 * 3600
+# The wait after a TV or a receiver is turned on, before its source is set.
+TURN_ON_WAIT = 2.0
 
 
 class LightFavoriteError(Exception):
@@ -92,10 +137,15 @@ class Hooks(Protocol):
 
     def new_id(self) -> str: ...
 
+    def now(self) -> float:
+        """Seconds that only go up."""
+
+    async def wait(self, seconds: float) -> None: ...
+
 
 def _valid_entity(entity_id: Any) -> str:
     if not isinstance(entity_id, str) or not entity_id.startswith(_DOMAINS) or len(entity_id) < 7:
-        raise LightFavoriteError("invalid", "entity_id must be a light or a cover")
+        raise LightFavoriteError("invalid", "entity_id must be a light, a cover or a media player")
     return entity_id
 
 
@@ -209,6 +259,146 @@ def cover_calls_for(look: dict[str, Any], entity_id: str) -> list[tuple[str, dic
     return calls
 
 
+def _features(attributes: dict[str, Any]) -> int:
+    features = attributes.get("supported_features")
+    return features if isinstance(features, int) and not isinstance(features, bool) else 0
+
+
+def _is_mass(attributes: dict[str, Any]) -> bool:
+    """A Music Assistant player: the only kind a favorite can start music on."""
+    return isinstance(attributes.get("mass_player_type"), str)
+
+
+def _text(value: Any, most: int) -> str | None:
+    """A trimmed text of at most ``most`` characters, else None."""
+    if not isinstance(value, str):
+        return None
+    cleaned = " ".join(value.split())
+    return cleaned[:most] if cleaned else None
+
+
+def _volume(attributes: dict[str, Any]) -> int | None:
+    """The volume as 0 to 100, for a player that can be set to a level."""
+    level = attributes.get("volume_level")
+    if isinstance(level, bool) or not isinstance(level, (int, float)) or not math.isfinite(level):
+        return None
+    if not _features(attributes) & _MEDIA_VOLUME_SET:
+        return None
+    return max(0, min(100, int(round(level * 100))))
+
+
+def _group_members(attributes: dict[str, Any]) -> list[str]:
+    members = attributes.get("group_members")
+    if not isinstance(members, (list, tuple)):
+        return []
+    return [m for m in members if isinstance(m, str) and m.startswith("media_player.")]
+
+
+def media_look_from_state(
+    entity_id: str,
+    attributes: dict[str, Any],
+    state_of: Callable[[str], tuple[str, dict[str, Any]] | None],
+) -> dict[str, Any]:
+    """The look of a media player now, without what plays: the speakers that
+    play with it and each one's volume, and its source and sound mode. The
+    player itself is the first speaker. A Music Assistant player keeps no
+    source: its source is its own queue."""
+    ids = [entity_id]
+    if _features(attributes) & _MEDIA_GROUPING:
+        for member in _group_members(attributes):
+            if member not in ids and len(ids) < MAX_SPEAKERS:
+                ids.append(member)
+    speakers: list[dict[str, Any]] = []
+    for speaker_id in ids:
+        if speaker_id == entity_id:
+            attrs = attributes
+        else:
+            other = state_of(speaker_id)
+            attrs = other[1] if other is not None else {}
+        speaker: dict[str, Any] = {
+            "entity_id": speaker_id,
+            "name": _text(attrs.get("friendly_name"), 60) or speaker_id,
+        }
+        volume = _volume(attrs)
+        if volume is not None:
+            speaker["volume"] = volume
+        speakers.append(speaker)
+    look: dict[str, Any] = {"speakers": speakers}
+    features = _features(attributes)
+    if features & _MEDIA_SELECT_SOURCE and not _is_mass(attributes):
+        source = _text(attributes.get("source"), MAX_SOURCE)
+        if source is not None:
+            look["source"] = source
+    if features & _MEDIA_SELECT_SOUND_MODE:
+        sound_mode = _text(attributes.get("sound_mode"), MAX_SOURCE)
+        if sound_mode is not None:
+            look["sound_mode"] = sound_mode
+    return look
+
+
+def media_look_keeps_something(look: dict[str, Any]) -> bool:
+    speakers = look.get("speakers") or []
+    return bool(
+        look.get("play") or look.get("source") or look.get("sound_mode")
+        or len(speakers) > 1 or any("volume" in s for s in speakers)
+    )
+
+
+def media_play(raw: Any) -> dict[str, Any]:
+    """What a favorite plays, as the device or the memory gave it:
+    ``{media_id, media_type, name, radio}``."""
+    if not isinstance(raw, dict):
+        raise LightFavoriteError("invalid", "play must name what to play")
+    media_id = raw.get("media_id")
+    media_type = raw.get("media_type")
+    if not isinstance(media_id, str) or not media_id.strip() or len(media_id) > MAX_MEDIA_ID:
+        raise LightFavoriteError("invalid", "play.media_id is required")
+    if not isinstance(media_type, str) or not media_type.strip() or len(media_type) > 24:
+        raise LightFavoriteError("invalid", "play.media_type is required")
+    play: dict[str, Any] = {
+        "media_id": media_id.strip(),
+        "media_type": media_type.strip().lower(),
+        "name": _text(raw.get("name"), MAX_NAME) or media_id.strip()[:MAX_NAME],
+    }
+    if raw.get("radio") is True:
+        play["radio"] = True
+    return play
+
+
+def media_song(state: str, attributes: dict[str, Any]) -> dict[str, Any] | None:
+    """The song a Music Assistant player plays now, as a thing to play: the
+    song, then more like it. None while nothing plays."""
+    if state not in _MEDIA_ACTIVE or not _is_mass(attributes):
+        return None
+    media_id = attributes.get("media_content_id")
+    if not isinstance(media_id, str) or not media_id.strip() or len(media_id) > MAX_MEDIA_ID:
+        return None
+    return {
+        "media_id": media_id.strip(),
+        "media_type": "track",
+        "name": _text(attributes.get("media_title"), MAX_NAME) or "This song",
+        "radio": True,
+    }
+
+
+def media_name(look: dict[str, Any]) -> str:
+    """A name for a media player's look, by what it plays, else its source,
+    else its speakers."""
+    play = look.get("play")
+    if isinstance(play, dict) and isinstance(play.get("name"), str):
+        return play["name"]
+    if isinstance(look.get("source"), str):
+        return look["source"]
+    speakers = look.get("speakers") or []
+    if len(speakers) == 2:
+        return " + ".join(str(s.get("name")) for s in speakers)
+    if len(speakers) > 2:
+        return f"{len(speakers)} speakers"
+    if speakers and isinstance(speakers[0].get("volume"), int):
+        return f"{speakers[0]['volume']}%"
+    return look.get("sound_mode") or "Favorite"
+
+
 class LightFavorites:
     """Every light's and cover's saved looks, on disk."""
 
@@ -217,6 +407,8 @@ class LightFavorites:
         self._store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self._lists: dict[str, list[dict[str, Any]]] = {}
         self._listeners: list[Callable[[], None]] = []
+        # What a device started on each media player: (when, play).
+        self._started: dict[str, tuple[float, dict[str, Any]]] = {}
         self.rev = 0
 
     # ── loading and listeners ─────────────────────────────────────────
@@ -279,9 +471,12 @@ class LightFavorites:
         raise LightFavoriteError("not_found", "no such favorite")
 
     async def async_save(
-        self, entity_id: Any, name: Any, user_id: str | None, fav_id: Any = None
+        self, entity_id: Any, name: Any, user_id: str | None, fav_id: Any = None,
+        play: Any = None, keeps_play: bool = False,
     ) -> list[dict[str, Any]]:
-        """The light's look now, as a new favorite or into ``fav_id``."""
+        """The light's look now, as a new favorite or into ``fav_id``. A media
+        player's look plays ``play``; with ``keeps_play`` a save into
+        ``fav_id`` keeps what that favorite plays."""
         entity_id = await self._checked(entity_id, user_id)
         now = self._hooks.state_of(entity_id)
         if now is None or now[0] in ("unavailable", "unknown"):
@@ -290,6 +485,18 @@ class LightFavorites:
             look = cover_look_from_state(now[1])
             if not look:
                 raise LightFavoriteError("invalid", "the cover has no position to keep")
+        elif entity_id.startswith("media_player."):
+            look = media_look_from_state(entity_id, now[1], self._hooks.state_of)
+            if fav_id is not None and keeps_play:
+                chosen = self._find(entity_id, fav_id).get("play")
+            else:
+                chosen = self._play_for(entity_id, now[0], now[1], play)
+            if isinstance(chosen, dict):
+                look["play"] = dict(chosen)
+            if not media_look_keeps_something(look):
+                raise LightFavoriteError("invalid", "the player has nothing to keep")
+            if name is None and fav_id is None:
+                name = media_name(look)
         else:
             look = look_from_state(now[0], now[1])
         if fav_id is not None:
@@ -331,10 +538,167 @@ class LightFavorites:
         if entity_id.startswith("cover."):
             for service, data in cover_calls_for(look, entity_id):
                 await self._hooks.call("cover", service, data, user_id)
+        elif entity_id.startswith("media_player."):
+            await self._apply_media(entity_id, look, user_id)
         else:
             service, data = service_for(look, entity_id)
             await self._hooks.call("light", service, data, user_id)
         return self.looks(entity_id)
+
+    # ── a media player's favorites ────────────────────────────────────
+
+    def _checked_media(self, entity_id: str) -> str:
+        if not entity_id.startswith("media_player."):
+            raise LightFavoriteError("invalid", "entity_id must be a media player")
+        return entity_id
+
+    def note_started(self, entity_id: str, play: dict[str, Any]) -> None:
+        """A device started ``play`` on the player. Kept in memory only."""
+        kept = {k: v for k, v in play.items() if k != "radio"}
+        self._started[entity_id] = (self._hooks.now(), kept)
+
+    def started(self, entity_id: str, state: str, attributes: dict[str, Any]) -> dict[str, Any] | None:
+        """What a device started on the player, or on the speaker it follows,
+        while it still plays and for a day at most."""
+        if state not in _MEDIA_ACTIVE:
+            return None
+        members = _group_members(attributes)
+        for key in dict.fromkeys([entity_id, *members[:1]]):
+            entry = self._started.get(key)
+            if entry is None:
+                continue
+            if self._hooks.now() - entry[0] > STARTED_FOR:
+                del self._started[key]
+                continue
+            return dict(entry[1])
+        return None
+
+    def _play_for(self, entity_id: str, state: str, attributes: dict[str, Any], play: Any) -> dict[str, Any] | None:
+        """What a new favorite plays: ``play`` is what to play, or one of
+        "started", "song", "auto" and "none"."""
+        if play is None or play == "none" or not _is_mass(attributes):
+            return None
+        if isinstance(play, dict):
+            return media_play(play)
+        started = self.started(entity_id, state, attributes)
+        song = media_song(state, attributes)
+        if play == "started":
+            if started is None:
+                raise LightFavoriteError("nothing_started", "nothing was started from the app")
+            return started
+        if play == "song":
+            if song is None:
+                raise LightFavoriteError("nothing_playing", "no song plays now")
+            return song
+        if play == "auto":
+            return started or song
+        raise LightFavoriteError("invalid", "play is not one of the choices")
+
+    async def async_note_started(
+        self, entity_id: Any, media_id: Any, media_type: Any, name: Any, user_id: str | None
+    ) -> None:
+        entity_id = self._checked_media(await self._checked(entity_id, user_id))
+        self.note_started(entity_id, media_play({"media_id": media_id, "media_type": media_type, "name": name}))
+
+    async def async_choices(self, entity_id: Any, user_id: str | None) -> dict[str, Any]:
+        """What a new favorite of the player would keep, and what it could
+        play."""
+        entity_id = self._checked_media(await self._checked(entity_id, user_id))
+        now = self._hooks.state_of(entity_id)
+        if now is None or now[0] in ("unavailable", "unknown"):
+            raise LightFavoriteError("unavailable", "the player has no state now")
+        look = media_look_from_state(entity_id, now[1], self._hooks.state_of)
+        started = self.started(entity_id, now[0], now[1]) if _is_mass(now[1]) else None
+        song = media_song(now[0], now[1])
+        return {
+            "speakers": look["speakers"],
+            "source": look.get("source"),
+            "sound_mode": look.get("sound_mode"),
+            "plays": _is_mass(now[1]),
+            "started": None if started is None else {"name": started["name"], "media_type": started["media_type"]},
+            "song": None if song is None else {
+                "name": song["name"], "artist": _text(now[1].get("media_artist"), MAX_NAME),
+            },
+        }
+
+    async def _soft_call(self, domain: str, service: str, data: dict[str, Any], user_id: str | None) -> None:
+        """A call for one speaker of several: a failure of it is logged, and
+        the rest goes on. A refusal for rights still ends the favorite."""
+        try:
+            await self._hooks.call(domain, service, data, user_id)
+        except LightFavoriteError as err:
+            if err.code == "not_permitted":
+                raise
+            _LOGGER.warning("Favorite: %s.%s for %s failed: %s", domain, service, data.get("entity_id"), err.message)
+
+    def _reachable(self, entity_id: str) -> tuple[str, dict[str, Any]] | None:
+        now = self._hooks.state_of(entity_id)
+        return None if now is None or now[0] in ("unavailable", "unknown") else now
+
+    async def _apply_media(self, entity_id: str, look: dict[str, Any], user_id: str | None) -> None:
+        """Bring a media player's look back, in order: on (a TV or a
+        receiver), the speakers that play together, each volume, the source,
+        the sound mode, then what plays."""
+        now = self._reachable(entity_id)
+        if now is None:
+            raise LightFavoriteError("unavailable", "the player has no state now")
+        state, attributes = now
+        features = _features(attributes)
+        source = look.get("source") if isinstance(look.get("source"), str) else None
+        sound_mode = look.get("sound_mode") if isinstance(look.get("sound_mode"), str) else None
+        if state in ("off", "standby") and features & _MEDIA_TURN_ON and (source or sound_mode):
+            await self._hooks.call("media_player", "turn_on", {"entity_id": entity_id}, user_id)
+            await self._hooks.wait(TURN_ON_WAIT)
+        speakers = [
+            s for s in (look.get("speakers") or [])
+            if isinstance(s, dict) and isinstance(s.get("entity_id"), str)
+        ]
+        want = [s["entity_id"] for s in speakers if s["entity_id"] != entity_id]
+        if features & _MEDIA_GROUPING:
+            members = _group_members(attributes)
+            if members and members[0] != entity_id and entity_id in members:
+                # It follows another speaker: it leaves that group first.
+                await self._soft_call("media_player", "unjoin", {"entity_id": entity_id}, user_id)
+                members = []
+            for member in members:
+                if member != entity_id and member not in want:
+                    await self._soft_call("media_player", "unjoin", {"entity_id": member}, user_id)
+            add = [w for w in want if w not in members and self._reachable(w) is not None]
+            if add:
+                await self._hooks.call(
+                    "media_player", "join", {"entity_id": entity_id, "group_members": add}, user_id
+                )
+        for speaker in speakers:
+            volume = _percent(speaker.get("volume"))
+            if volume is None:
+                continue
+            speaker_id = speaker["entity_id"]
+            other = now if speaker_id == entity_id else self._reachable(speaker_id)
+            if other is None or not _features(other[1]) & _MEDIA_VOLUME_SET:
+                continue
+            data = {"entity_id": speaker_id, "volume_level": round(volume / 100, 2)}
+            if speaker_id == entity_id:
+                await self._hooks.call("media_player", "volume_set", data, user_id)
+            else:
+                await self._soft_call("media_player", "volume_set", data, user_id)
+        if source is not None and features & _MEDIA_SELECT_SOURCE:
+            await self._hooks.call("media_player", "select_source", {"entity_id": entity_id, "source": source}, user_id)
+        if sound_mode is not None and features & _MEDIA_SELECT_SOUND_MODE:
+            await self._hooks.call(
+                "media_player", "select_sound_mode", {"entity_id": entity_id, "sound_mode": sound_mode}, user_id
+            )
+        play = look.get("play")
+        if isinstance(play, dict) and isinstance(play.get("media_id"), str) and _is_mass(attributes):
+            data = {
+                "entity_id": entity_id,
+                "media_id": play["media_id"],
+                "media_type": play.get("media_type") or "track",
+            }
+            if play.get("radio") is True:
+                data["radio_mode"] = True
+            await self._hooks.call("music_assistant", "play_media", data, user_id)
+            if play.get("radio") is not True:
+                self.note_started(entity_id, play)
 
     async def _changed(self) -> None:
         self.rev += 1
@@ -381,3 +745,13 @@ class HassHooks:
 
     def new_id(self) -> str:
         return "f" + secrets.token_hex(5)
+
+    def now(self) -> float:
+        import time
+
+        return time.monotonic()
+
+    async def wait(self, seconds: float) -> None:
+        import asyncio
+
+        await asyncio.sleep(seconds)

@@ -1505,13 +1505,15 @@ _LIGHT_FAVORITE_STATUS = {
     "invalid": 400,
     "not_found": 404,
     "full": 409,
+    "nothing_started": 409,
+    "nothing_playing": 409,
     "not_permitted": NOT_PERMITTED_STATUS,
     "failed": 502,
     "unavailable": 503,
 }
 
 
-async def _light_favorite_op(ctx: _OpContext, run: Any) -> Response:
+async def _light_favorite_op(ctx: _OpContext, run: Any, reply: Any = None) -> Response:
     from .light_favorites import LightFavoriteError
 
     favorites = getattr(ctx.domain_data, "light_favorites", None)
@@ -1526,16 +1528,46 @@ async def _light_favorite_op(ctx: _OpContext, run: Any) -> Response:
             {"ok": False, "error": err.code, "message": err.message},
             status=_LIGHT_FAVORITE_STATUS.get(err.code, 400),
         )
+    if reply is not None:
+        return ctx.signed_json({"ok": True, **reply(looks)})
     return ctx.signed_json({"ok": True, "favorites": looks})
 
 
 async def _op_light_favorite_save(ctx: _OpContext) -> Response:
     """Save the light's look now: ``{entity_id, name, id?}``. With ``id`` the
-    look goes into that favorite (``name`` optional). Reply
+    look goes into that favorite (``name`` optional). A media player's save
+    takes ``play`` and needs no ``name`` (light_favorites.py). Reply
     ``{"ok": true, "favorites": [...]}``, the light's list."""
     p = ctx.payload
     return await _light_favorite_op(
-        ctx, lambda f: f.async_save(p.get("entity_id"), p.get("name"), ctx.user_id, p.get("id"))
+        ctx, lambda f: f.async_save(
+            p.get("entity_id"), p.get("name"), ctx.user_id, p.get("id"),
+            play=p.get("play"), keeps_play="play" not in p,
+        )
+    )
+
+
+async def _op_media_started(ctx: _OpContext) -> Response:
+    """A device started something on a media player:
+    ``{entity_id, media_id, media_type, name}``. A favorite saved next can
+    keep it (light_favorites.py). Reply ``{"ok": true}``."""
+    p = ctx.payload
+    return await _light_favorite_op(
+        ctx,
+        lambda f: f.async_note_started(
+            p.get("entity_id"), p.get("media_id"), p.get("media_type"), p.get("name"), ctx.user_id
+        ),
+        reply=lambda _: {},
+    )
+
+
+async def _op_media_favorite_choices(ctx: _OpContext) -> Response:
+    """What a new favorite of a media player would keep and could play:
+    ``{entity_id}``. Reply ``{"ok": true, "speakers", "source", "sound_mode",
+    "plays", "started", "song"}``."""
+    p = ctx.payload
+    return await _light_favorite_op(
+        ctx, lambda f: f.async_choices(p.get("entity_id"), ctx.user_id), reply=lambda choices: choices
     )
 
 
@@ -8222,6 +8254,8 @@ _OP_HANDLERS: dict[str, Any] = {
     "light_favorite_rename": _op_light_favorite_rename,
     "light_favorite_delete": _op_light_favorite_delete,
     "light_favorite_apply": _op_light_favorite_apply,
+    "media_started": _op_media_started,
+    "media_favorite_choices": _op_media_favorite_choices,
     "areas_get": _op_areas_get,
     "client_certificate_put": _op_client_certificate_put,
     "client_certificate_get": _op_client_certificate_get,

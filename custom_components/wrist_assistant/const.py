@@ -715,6 +715,14 @@ LIGHT_FAVORITES_CAPABILITY = "light_favorites"
 # delta reply carries its list. The apps show a shade's favorites only when
 # they see this.
 COVER_FAVORITES_CAPABILITY = "cover_favorites"
+# A media player's favorites (light_favorites.py, app repo
+# docs/media_favorites_plan_2026-12.md): the same ops take a media player's
+# `entity_id` and keep its speakers, their volume, its source, its sound mode
+# and what it plays, `light_favorite_save` takes `play`, and the signed
+# `media_started` and `media_favorite_choices` say and ask what a device
+# started. The apps show a media player's Favorites tab only while this is
+# listed.
+MEDIA_FAVORITES_CAPABILITY = "media_favorites"
 # Tell me when (tell_me_when.py, app repo docs/tell_me_when_plan_2026-12.md):
 # the signed `alert_choices`, `alert_subscribe`, `alert_list` and
 # `alert_cancel` ops, and `alerts` on the delta reply. The apps show the Tell
