@@ -56,6 +56,7 @@ from .const import (
     DEVICE_TAB_CAPABILITY,
     ROOM_TAB_CAPABILITY,
     HOUSE_SWEEP_CAPABILITY,
+    LIVE_WATTS_CAPABILITY,
     DOORBELL_CAPABILITY,
     CAMERA_TALK_CAPABILITY,
     LIVE_ACTIVITIES_CAPABILITY,
@@ -155,6 +156,7 @@ from .tell_me_when import TellMeWhen
 from .doorbell import Doorbells
 from .live_activities import HassHooks as LiveActivitiesHooks
 from .live_activities import LiveActivities
+from .live_watts import LiveWatts
 from .wa_pair_requests import PairOfferStore, PairRequestStore
 from .wa_stream_tokens import BatchSnapshotTokenStore, StreamTokenStore
 from .wa_v2_views import (
@@ -1405,6 +1407,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # Leaving and Hush (house.py): read the registries when a device asks;
     # the keep lists load from their Store on first use.
     coordinator.register_capability(HOUSE_SWEEP_CAPABILITY)
+    # Live watts (live_watts.py): the links follow the registries, and a
+    # power sensor's change wakes the devices subscribed to its switch.
+    live_watts = LiveWatts(hass)
+    coordinator.attach_live_watts(live_watts)
+    entry.async_on_unload(live_watts.async_start())
+    coordinator.register_capability(LIVE_WATTS_CAPABILITY)
     # Doorbell (doorbell.py): who gets each doorbell's ring, set with the
     # signed doorbell_* ops. The ring listener starts once Home Assistant has
     # started, as Tell me when's rules do.
@@ -1528,6 +1536,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     runtime_data.activity_contexts = activity_contexts
     runtime_data.doorbells = doorbells
     runtime_data.live_activities = live_activities
+    runtime_data.live_watts = live_watts
     entry.runtime_data = runtime_data
     hass.data[DOMAIN] = runtime_data
 

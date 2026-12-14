@@ -129,6 +129,9 @@ class WristAssistantData:
     # Live Activities (live_activities.py): the iPhones' tokens, the Lock
     # Screen switches and the running cards. None until setup loads them.
     live_activities: LiveActivities | None = field(default=None)
+    # Live watts (live_watts.py): each switch's power and energy meters.
+    # None until setup makes it.
+    live_watts: Any = field(default=None)
 
 
 type WristAssistantConfigEntry = ConfigEntry[WristAssistantData]
@@ -728,6 +731,11 @@ ROOM_TAB_CAPABILITY = "room_tab"
 # `house_rules_set` ops, one tap for the whole house. The apps show the
 # Leaving and Hush tiles and menu icons only when they see this.
 HOUSE_SWEEP_CAPABILITY = "house_sweep"
+# Live watts (live_watts.py): `watts` on the delta reply for each subscribed
+# plug, light or fan with a power meter on its device, and the signed
+# `power_get` op (watts now, the last 24 hours and today's kWh). The apps
+# show watts on a tile and its control only when they see this.
+LIVE_WATTS_CAPABILITY = "live_watts"
 # A ring sends the live door camera, with Unlock, Light and Talk (doorbell.py).
 DOORBELL_CAPABILITY = "doorbell"
 # Any camera with a speaker takes a spoken clip (camera_talk_list,

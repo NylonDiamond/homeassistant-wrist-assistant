@@ -638,6 +638,11 @@ class DeltaCoordinator:
         # a body as `light_favorites`, kept and woken as the timers are.
         self._light_favorites: Any | None = None
         self._favorites_sent: dict[str, int] = {}
+        # Live watts (live_watts.py): what each linked plug, light or fan
+        # draws rides every reply with a body as `watts`, and a power
+        # sensor's change wakes only the devices subscribed to its switch,
+        # by the wake rule there. None until setup attaches it.
+        self._live_watts: Any | None = None
         # Tell me when (tell_me_when.py): the tiles with an alert of the
         # device's user ride every reply with a body as `alerts`, and a change
         # wakes only that user's parked polls (see tell_me_changed). None
@@ -842,6 +847,8 @@ class DeltaCoordinator:
         self._timers_sent.pop(watch_id, None)
         self._favorites_sent.pop(watch_id, None)
         self._alerts_sent.pop(watch_id, None)
+        if self._live_watts is not None:
+            self._live_watts.forget(watch_id)
         self._client_certificate_sent.pop(watch_id, None)
         self._addresses_sent.pop(watch_id, None)
         self._move_wait_sent.pop(watch_id, None)
@@ -1081,6 +1088,7 @@ class DeltaCoordinator:
             or self._timers_behind(watch_id)
             or self._favorites_behind(watch_id)
             or self._alerts_behind(watch_id)
+            or (self._live_watts is not None and self._live_watts.wake_due(watch_id))
             or self._client_certificate_behind(watch_id, held)
             or self._addresses_behind(watch_id, held)
             or self._move_wait_behind(watch_id)
@@ -1238,6 +1246,23 @@ class DeltaCoordinator:
         poll, each of which answers at once with the new lists."""
         for watch_id in list(self._waiters):
             self.wake_watch(watch_id, renotify=False)
+
+    # ── live watts on the poll ────────────────────────────────────────
+
+    @callback
+    def attach_live_watts(self, live_watts: Any) -> None:
+        """Wire live watts in: it reads each session's entities and wakes
+        a session's parked poll; every reply with a body carries ``watts``."""
+        self._live_watts = live_watts
+        live_watts.bind(
+            lambda: ((watch_id, session.entities) for watch_id, session in self._sessions.items()),
+            self.wake_watch,
+        )
+
+    @property
+    def live_watts(self) -> Any | None:
+        """The links ``power_get`` reads (live_watts.py), None before setup."""
+        return self._live_watts
 
     # ── Tell me when on the poll ──────────────────────────────────────
 
@@ -1696,6 +1721,8 @@ class DeltaCoordinator:
         self._timers_sent.pop(watch_id, None)
         self._favorites_sent.pop(watch_id, None)
         self._alerts_sent.pop(watch_id, None)
+        if self._live_watts is not None:
+            self._live_watts.forget(watch_id)
         self._client_certificate_sent.pop(watch_id, None)
         self._addresses_sent.pop(watch_id, None)
         self._move_wait_sent.pop(watch_id, None)
@@ -1941,6 +1968,13 @@ class DeltaCoordinator:
             # Whole on every reply with a body, an empty object when none.
             body["light_favorites"] = favorites.snapshot()
             self._favorites_sent[watch_id] = int(favorites.rev)
+        live_watts = self._live_watts
+        session = self._sessions.get(watch_id)
+        if live_watts is not None and session is not None:
+            # Lean replies too. Left out for a device with no linked entity.
+            watts = live_watts.watts_for(watch_id, session.entities)
+            if watts is not None:
+                body["watts"] = watts
         tell_me_when = self._tell_me_when
         if tell_me_when is not None:
             # Lean replies too, `{"rev", "on": [], "broken": 0}` with no
@@ -2550,6 +2584,8 @@ class DeltaCoordinator:
         self._event_times.append(self.hass.loop.time())
         self._generation += 1
         self._wake_watchers_for_entity(new_state.entity_id)
+        if self._live_watts is not None:
+            self._live_watts.note_state(new_state.entity_id, None if removed else new_state)
 
     @staticmethod
     def _diff_attributes(
@@ -3240,6 +3276,8 @@ class DeltaCoordinator:
             self._timers_sent.pop(watch_id, None)
             self._favorites_sent.pop(watch_id, None)
             self._alerts_sent.pop(watch_id, None)
+            if self._live_watts is not None:
+                self._live_watts.forget(watch_id)
             self._client_certificate_sent.pop(watch_id, None)
             self._addresses_sent.pop(watch_id, None)
             self._move_wait_sent.pop(watch_id, None)

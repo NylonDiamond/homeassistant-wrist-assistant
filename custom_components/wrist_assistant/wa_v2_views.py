@@ -1801,6 +1801,37 @@ async def _op_room_set(ctx: _OpContext) -> Response:
         )
     return ctx.signed_json({"ok": True, **reply})
 
+# Live watts (live_watts.py). A switch with no power meter is a signed
+# no_power, never a 404.
+_POWER_STATUS = {
+    "invalid": 400,
+    "no_power": 409,
+    "not_permitted": NOT_PERMITTED_STATUS,
+}
+
+
+async def _op_power_get(ctx: _OpContext) -> Response:
+    """What a plug, light or fan draws: ``{entity_id}``. Reply ``{"ok": true,
+    "entity_id", "power_entity", "energy_entity" | null, "w" | null,
+    "today_kwh" | null, "series": [[epoch_seconds, watts], ...]}``."""
+    from .live_watts import PowerError, async_power
+
+    coordinator = getattr(ctx.domain_data, "coordinator", None)
+    try:
+        reply = await async_power(
+            ctx.hass,
+            getattr(coordinator, "live_watts", None),
+            ctx.payload.get("entity_id"),
+            ctx.user_id,
+        )
+    except PowerError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message},
+            status=_POWER_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
 _HOUSE_STATUS = {
     "invalid": 400,
     "no_undo": 409,
@@ -7905,6 +7936,8 @@ _OP_HANDLERS: dict[str, Any] = {
     "device_get": _op_device_get,
     "room_get": _op_room_get,
     "room_set": _op_room_set,
+    # Live watts (live_watts.py).
+    "power_get": _op_power_get,
     # Leaving and Hush (house.py).
     "house_get": _op_house_get,
     "house_leave": _op_house_leave,

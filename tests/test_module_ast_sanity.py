@@ -389,6 +389,23 @@ def test_house_sweep_is_wired() -> None:
         assert f'"house_{op}": _op_house_{op},' in views
 
 
+def test_live_watts_is_wired() -> None:
+    """Live watts (live_watts.py): the capability is advertised, the links
+    follow the registries from setup, the op is routed, every reply with a
+    body may carry `watts`, every state change is looked at, and the marks
+    are dropped wherever the timers' are."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(LIVE_WATTS_CAPABILITY)" in setup
+    assert "coordinator.attach_live_watts(live_watts)" in setup
+    assert "entry.async_on_unload(live_watts.async_start())" in setup
+    assert '"power_get": _op_power_get,' in (_PKG / "wa_v2_views.py").read_text()
+    assert 'body["watts"] = watts' in _function_source("api.py", "_stamp_reply")
+    assert "self._live_watts.note_state(" in _function_source("api.py", "_handle_state_changed")
+    assert "self._live_watts.wake_due(watch_id)" in _function_source("api.py", "_config_behind")
+    for name in ("note_paired", "drop_session", "_prune_sessions"):
+        assert "self._live_watts.forget(watch_id)" in _function_source("api.py", name), name
+
+
 def test_doorbell_is_wired() -> None:
     """Doorbell (doorbell.py): the capability is advertised, the listener
     starts once Home Assistant has started, and the ops are routed."""
