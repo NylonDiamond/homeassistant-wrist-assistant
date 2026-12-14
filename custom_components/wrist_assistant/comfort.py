@@ -476,8 +476,19 @@ class Comfort:
                     for name in ("skip", "add")
                 }
 
+    def _serialize(self) -> dict[str, Any]:
+        return {"paused": self._paused, "doors": self._doors}
+
     def _save(self) -> None:
-        self._store.async_delay_save(lambda: {"paused": self._paused, "doors": self._doors}, 1.0)
+        self._store.async_delay_save(self._serialize, 1.0)
+
+    async def async_shutdown(self) -> None:
+        """Stops watching and writes now, so an unload inside the save's
+        delay keeps a pause or a door choice just made."""
+        if self._unsub is not None:
+            self._unsub()
+            self._unsub = None
+        await self._store.async_save(self._serialize())
 
     def async_start(self) -> Callable[[], None]:
         """Watches the paused thermostats and their doors. A door that

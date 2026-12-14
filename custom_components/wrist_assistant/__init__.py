@@ -1434,7 +1434,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # are loaded and watched from setup on.
     comfort = Comfort(hass)
     await comfort.async_load()
-    entry.async_on_unload(comfort.async_start())
+    comfort.async_start()
+    entry.async_on_unload(comfort.async_shutdown)
     coordinator.register_capability(COMFORT_CHART_CAPABILITY)
     # Doorbell (doorbell.py): who gets each doorbell's ring, set with the
     # signed doorbell_* ops. The ring listener starts once Home Assistant has
