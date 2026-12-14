@@ -1536,13 +1536,14 @@ async def _light_favorite_op(ctx: _OpContext, run: Any, reply: Any = None) -> Re
 async def _op_light_favorite_save(ctx: _OpContext) -> Response:
     """Save the light's look now: ``{entity_id, name, id?}``. With ``id`` the
     look goes into that favorite (``name`` optional). A media player's save
-    takes ``play`` and needs no ``name`` (light_favorites.py). Reply
+    takes ``play`` and needs no ``name``, and every favorites op takes
+    ``hub: true`` for the Music Hub's list (light_favorites.py). Reply
     ``{"ok": true, "favorites": [...]}``, the light's list."""
     p = ctx.payload
     return await _light_favorite_op(
         ctx, lambda f: f.async_save(
             p.get("entity_id"), p.get("name"), ctx.user_id, p.get("id"),
-            play=p.get("play"), keeps_play="play" not in p,
+            play=p.get("play"), keeps_play="play" not in p, hub=p.get("hub") is True,
         )
     )
 
@@ -1575,7 +1576,9 @@ async def _op_light_favorite_rename(ctx: _OpContext) -> Response:
     """Rename a favorite: ``{entity_id, id, name}``."""
     p = ctx.payload
     return await _light_favorite_op(
-        ctx, lambda f: f.async_rename(p.get("entity_id"), p.get("id"), p.get("name"), ctx.user_id)
+        ctx, lambda f: f.async_rename(
+            p.get("entity_id"), p.get("id"), p.get("name"), ctx.user_id, hub=p.get("hub") is True
+        )
     )
 
 
@@ -1583,7 +1586,7 @@ async def _op_light_favorite_delete(ctx: _OpContext) -> Response:
     """Delete a favorite: ``{entity_id, id}``."""
     p = ctx.payload
     return await _light_favorite_op(
-        ctx, lambda f: f.async_delete(p.get("entity_id"), p.get("id"), ctx.user_id)
+        ctx, lambda f: f.async_delete(p.get("entity_id"), p.get("id"), ctx.user_id, hub=p.get("hub") is True)
     )
 
 
@@ -1591,7 +1594,9 @@ async def _op_light_favorite_apply(ctx: _OpContext) -> Response:
     """Bring a favorite back: ``{entity_id, id}``, as the bound user."""
     p = ctx.payload
     return await _light_favorite_op(
-        ctx, lambda f: f.async_apply(p.get("entity_id"), p.get("id"), ctx.user_id)
+        ctx, lambda f: f.async_apply(
+            p.get("entity_id"), p.get("id"), ctx.user_id, hub=p.get("hub") is True, speakers=p.get("speakers")
+        )
     )
 
 

@@ -24,6 +24,17 @@ Home Assistant tells which song plays and never which playlist it came from,
 so ``play`` is a thing a person picked: the device says what it started
 (``media_started``, kept in memory for a day), or sends the item itself.
 
+The Music Hub keeps favorites too. A hub is a tile of the apps and no entity,
+so every hub of a home shares one list under the key ``music_hub.all``. The
+ops take ``hub: true``: ``entity_id`` is then the speaker that leads the hub
+now, which a save reads and the choices and ``media_started`` are about. A
+rename or a delete needs no ``entity_id``. An apply takes the leader now as
+``entity_id`` and the hub's speakers as ``speakers``: the favorite's first
+speaker that answers leads, but a favorite that plays nothing is led by the
+leader now when it is one of its speakers and has music on, so the music goes
+on; a favorite that plays something first stops the hub's other speakers that
+play (a follower leaves its group).
+
 The signed ops:
 
 * ``light_favorite_save`` ``{entity_id, name, id?}``: the light's look now,
@@ -93,12 +104,16 @@ _COLOR_KEY_BY_MODE = {
 _NO_EFFECT = frozenset({"", "none", "off", "solid", "no effect"})
 # What keeps favorites.
 _DOMAINS = ("light.", "cover.", "media_player.")
+# The one list every Music Hub of the home shares.
+HUB_KEY = "music_hub.all"
 # CoverEntityFeature.SET_POSITION and SET_TILT_POSITION.
 _COVER_SET_POSITION = 4
 _COVER_SET_TILT = 128
 # MediaPlayerEntityFeature.VOLUME_SET, TURN_ON, SELECT_SOURCE,
 # SELECT_SOUND_MODE and GROUPING.
+_MEDIA_PAUSE = 1
 _MEDIA_VOLUME_SET = 4
+_MEDIA_STOP = 4096
 _MEDIA_TURN_ON = 128
 _MEDIA_SELECT_SOURCE = 2048
 _MEDIA_SELECT_SOUND_MODE = 65536
@@ -336,6 +351,13 @@ def media_look_from_state(
     return look
 
 
+def _speaker_ids(look: dict[str, Any]) -> list[str]:
+    return [
+        s["entity_id"] for s in look.get("speakers") or []
+        if isinstance(s, dict) and isinstance(s.get("entity_id"), str) and s["entity_id"].startswith("media_player.")
+    ]
+
+
 def media_look_keeps_something(look: dict[str, Any]) -> bool:
     speakers = look.get("speakers") or []
     return bool(
@@ -424,7 +446,8 @@ class LightFavorites:
             return
         for entity_id, raw in lights.items():
             try:
-                _valid_entity(entity_id)
+                if entity_id != HUB_KEY:
+                    _valid_entity(entity_id)
             except LightFavoriteError:
                 continue
             if not isinstance(raw, list):
@@ -472,12 +495,17 @@ class LightFavorites:
 
     async def async_save(
         self, entity_id: Any, name: Any, user_id: str | None, fav_id: Any = None,
-        play: Any = None, keeps_play: bool = False,
+        play: Any = None, keeps_play: bool = False, hub: bool = False,
     ) -> list[dict[str, Any]]:
         """The light's look now, as a new favorite or into ``fav_id``. A media
         player's look plays ``play``; with ``keeps_play`` a save into
-        ``fav_id`` keeps what that favorite plays."""
+        ``fav_id`` keeps what that favorite plays. With ``hub`` the player
+        leads the Music Hub, and the look goes into the hubs' list."""
         entity_id = await self._checked(entity_id, user_id)
+        key = entity_id
+        if hub:
+            key = HUB_KEY
+            self._checked_media(entity_id)
         now = self._hooks.state_of(entity_id)
         if now is None or now[0] in ("unavailable", "unknown"):
             raise LightFavoriteError("unavailable", "the light has no state now")
@@ -488,7 +516,7 @@ class LightFavorites:
         elif entity_id.startswith("media_player."):
             look = media_look_from_state(entity_id, now[1], self._hooks.state_of)
             if fav_id is not None and keeps_play:
-                chosen = self._find(entity_id, fav_id).get("play")
+                chosen = self._find(key, fav_id).get("play")
             else:
                 chosen = self._play_for(entity_id, now[0], now[1], play)
             if isinstance(chosen, dict):
@@ -500,30 +528,44 @@ class LightFavorites:
         else:
             look = look_from_state(now[0], now[1])
         if fav_id is not None:
-            old = self._find(entity_id, fav_id)
+            old = self._find(key, fav_id)
             look["id"] = old["id"]
             look["name"] = _valid_name(name) if name is not None else old["name"]
-            looks = self._lists[entity_id]
+            looks = self._lists[key]
             looks[looks.index(old)] = look
         else:
             look["name"] = _valid_name(name)
-            looks = self._lists.setdefault(entity_id, [])
+            looks = self._lists.get(key, [])
             if len(looks) >= MAX_PER_LIGHT:
                 raise LightFavoriteError("full", f"a light keeps at most {MAX_PER_LIGHT} favorites")
             look["id"] = self._hooks.new_id()
-            looks.append(look)
+            self._lists.setdefault(key, []).append(look)
         await self._changed()
-        return self.looks(entity_id)
+        return self.looks(key)
 
-    async def async_rename(self, entity_id: Any, fav_id: Any, name: Any, user_id: str | None) -> list[dict[str, Any]]:
-        entity_id = await self._checked(entity_id, user_id)
+    async def _list_key(self, entity_id: Any, fav_id: Any, user_id: str | None, hub: bool) -> str:
+        """The list an op is about, after the rights check: the entity's, or
+        with ``hub`` the hubs', checked against the favorite's first speaker."""
+        if not hub:
+            return await self._checked(entity_id, user_id)
+        ids = _speaker_ids(self._find(HUB_KEY, fav_id))
+        if ids and not await self._hooks.may_control(user_id, ids[0]):
+            raise LightFavoriteError("not_permitted", "this user may not control that player")
+        return HUB_KEY
+
+    async def async_rename(
+        self, entity_id: Any, fav_id: Any, name: Any, user_id: str | None, hub: bool = False
+    ) -> list[dict[str, Any]]:
+        entity_id = await self._list_key(entity_id, fav_id, user_id, hub)
         look = self._find(entity_id, fav_id)
         look["name"] = _valid_name(name)
         await self._changed()
         return self.looks(entity_id)
 
-    async def async_delete(self, entity_id: Any, fav_id: Any, user_id: str | None) -> list[dict[str, Any]]:
-        entity_id = await self._checked(entity_id, user_id)
+    async def async_delete(
+        self, entity_id: Any, fav_id: Any, user_id: str | None, hub: bool = False
+    ) -> list[dict[str, Any]]:
+        entity_id = await self._list_key(entity_id, fav_id, user_id, hub)
         look = self._find(entity_id, fav_id)
         looks = self._lists[entity_id]
         looks.remove(look)
@@ -532,7 +574,11 @@ class LightFavorites:
         await self._changed()
         return self.looks(entity_id)
 
-    async def async_apply(self, entity_id: Any, fav_id: Any, user_id: str | None) -> list[dict[str, Any]]:
+    async def async_apply(
+        self, entity_id: Any, fav_id: Any, user_id: str | None, hub: bool = False, speakers: Any = None
+    ) -> list[dict[str, Any]]:
+        if hub:
+            return await self._apply_hub(entity_id, fav_id, speakers, user_id)
         entity_id = await self._checked(entity_id, user_id)
         look = self._find(entity_id, fav_id)
         if entity_id.startswith("cover."):
@@ -630,6 +676,51 @@ class LightFavorites:
             if err.code == "not_permitted":
                 raise
             _LOGGER.warning("Favorite: %s.%s for %s failed: %s", domain, service, data.get("entity_id"), err.message)
+
+    async def _apply_hub(
+        self, leader_now: Any, fav_id: Any, hub_speakers: Any, user_id: str | None
+    ) -> list[dict[str, Any]]:
+        """Bring a hub's favorite back. The favorite's first speaker that
+        answers leads; a favorite that plays nothing is led by the leader now
+        when it is one of its speakers and has music on."""
+        look = self._find(HUB_KEY, fav_id)
+        ids = _speaker_ids(look)
+        plays = isinstance(look.get("play"), dict)
+        lead = next((i for i in ids if self._reachable(i) is not None), None)
+        if not plays and isinstance(leader_now, str) and leader_now in ids:
+            now = self._reachable(leader_now)
+            if now is not None and now[0] in ("playing", "paused", "buffering"):
+                lead = leader_now
+        if lead is None:
+            raise LightFavoriteError("unavailable", "none of the favorite's speakers answers now")
+        if not await self._hooks.may_control(user_id, lead):
+            raise LightFavoriteError("not_permitted", "this user may not control that player")
+        if plays and isinstance(hub_speakers, (list, tuple)):
+            # The lead's own followers leave in `_apply_media`. A speaker the
+            # lead follows now is not one of those: it is stopped here.
+            lead_group = _group_members(self._reachable(lead)[1])
+            if lead_group and lead_group[0] != lead:
+                lead_group = []
+            for other in dict.fromkeys(hub_speakers):
+                if not isinstance(other, str) or not other.startswith("media_player."):
+                    continue
+                if other in ids or other in lead_group:
+                    continue
+                now = self._reachable(other)
+                if now is None or now[0] not in ("playing", "buffering"):
+                    continue
+                members = _group_members(now[1])
+                features = _features(now[1])
+                if members and members[0] != other:
+                    await self._soft_call("media_player", "unjoin", {"entity_id": other}, user_id)
+                elif features & _MEDIA_STOP:
+                    await self._soft_call("media_player", "media_stop", {"entity_id": other}, user_id)
+                elif features & _MEDIA_PAUSE:
+                    await self._soft_call("media_player", "media_pause", {"entity_id": other}, user_id)
+        speakers = [s for s in look.get("speakers") or [] if isinstance(s, dict)]
+        speakers.sort(key=lambda s: s.get("entity_id") != lead)
+        await self._apply_media(lead, {**look, "speakers": speakers}, user_id)
+        return self.looks(HUB_KEY)
 
     def _reachable(self, entity_id: str) -> tuple[str, dict[str, Any]] | None:
         now = self._hooks.state_of(entity_id)

@@ -12,7 +12,8 @@ such favorite, rights, a full list, a light with no state), the snapshot the
 delta reply carries, a listener on every change, a restart that reads the
 lists back from disk, and a media player's look: its speakers and their
 volume, a TV's source and sound mode, what it plays (started, the song, a
-picked item, nothing), the calls that bring it back, and the choices.
+picked item, nothing), the calls that bring it back, the choices, and the
+Music Hub's one list with its leader and the speakers it stops.
 """
 
 from __future__ import annotations
@@ -300,8 +301,9 @@ MASS = 4 | 512 | 524288  # VOLUME_SET, PLAY_MEDIA, GROUPING
 
 def speaker(name, volume, state="playing", members=(), **more):
     return (state, {
-        "friendly_name": name, "supported_features": MASS, "volume_level": volume,
-        "mass_player_type": "player", "group_members": list(members), "source": "Music Assistant Queue", **more,
+        "friendly_name": name, "volume_level": volume, "mass_player_type": "player",
+        "group_members": list(members), "source": "Music Assistant Queue",
+        **{"supported_features": MASS, **more},
     })
 
 
@@ -450,3 +452,58 @@ def test_the_choices_say_what_a_favorite_would_keep_and_could_play(env):
     with pytest.raises(mod.LightFavoriteError) as err:
         run(favorites.async_choices(LAMP, "u1"))
     assert err.value.code == "invalid"
+
+
+# ── the Music Hub's favorites ─────────────────────────────────────────
+
+HUB = "music_hub.all"
+
+
+def test_a_hub_keeps_one_list_for_the_home(env):
+    mod, hooks, favorites = env
+    music(hooks)
+    looks = run(favorites.async_save(KITCHEN, None, "u1", play=JAZZ, hub=True))
+    assert favorites.snapshot() == {HUB: looks} and mod.HUB_KEY == HUB
+    assert [s["entity_id"] for s in looks[0]["speakers"]] == [KITCHEN, LOUNGE]
+    looks = run(favorites.async_rename(None, "f1", "Dinner", "u1", hub=True))
+    assert looks[0]["name"] == "Dinner"
+    again = mod.LightFavorites(object(), hooks)
+    run(again.async_load())
+    assert again.snapshot() == favorites.snapshot()
+    assert run(favorites.async_delete(None, "f1", "u1", hub=True)) == []
+    with pytest.raises(mod.LightFavoriteError) as err:
+        run(favorites.async_save(LAMP, "x", "u1", hub=True))
+    assert err.value.code == "invalid"
+
+
+def test_a_hub_favorite_that_plays_stops_the_hubs_other_speakers(env):
+    _, hooks, favorites = env
+    music(hooks, members=(KITCHEN,))
+    run(favorites.async_save(KITCHEN, None, "u1", play=JAZZ, hub=True))
+    # Later the lounge leads the kitchen, and the office plays alone.
+    hooks.states[LOUNGE] = speaker("Lounge", 0.3, "playing", (LOUNGE, KITCHEN), supported_features=MASS | 4096)
+    hooks.states[KITCHEN] = speaker("Kitchen", 0.1, "playing", (LOUNGE, KITCHEN))
+    hooks.states[OFFICE] = speaker("Office", 0.35, supported_features=MASS | 1)
+    run(favorites.async_apply(LOUNGE, "f1", "u2", hub=True, speakers=[KITCHEN, LOUNGE, OFFICE, "light.x"]))
+    assert [(c[1], c[2]["entity_id"]) for c in hooks.calls] == [
+        ("media_stop", LOUNGE),
+        ("media_pause", OFFICE),
+        ("unjoin", KITCHEN),
+        ("volume_set", KITCHEN),
+        ("play_media", KITCHEN),
+    ]
+
+
+def test_a_hub_favorite_that_plays_nothing_is_led_by_the_leader_now(env):
+    _, hooks, favorites = env
+    music(hooks, members=(KITCHEN, LOUNGE, OFFICE))
+    run(favorites.async_save(KITCHEN, "Everywhere", "u1", hub=True))
+    # Later only the lounge plays.
+    hooks.states[KITCHEN] = speaker("Kitchen", 0.1, "idle")
+    hooks.states[LOUNGE] = speaker("Lounge", 0.6, "playing")
+    run(favorites.async_apply(LOUNGE, "f1", "u2", hub=True, speakers=[KITCHEN, LOUNGE, OFFICE]))
+    assert hooks.calls[0] == (
+        "media_player", "join", {"entity_id": LOUNGE, "group_members": [KITCHEN, OFFICE]}, "u2"
+    )
+    assert [c[1] for c in hooks.calls[1:]] == ["volume_set"] * 3
+    assert not any(c[1] in ("media_stop", "play_media") for c in hooks.calls)
