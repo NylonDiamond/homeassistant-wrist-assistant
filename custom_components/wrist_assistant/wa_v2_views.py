@@ -1871,6 +1871,78 @@ async def _op_power_get(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **reply})
 
 
+# Comfort (comfort.py): a thermostat's chart, its short answer for now and
+# the open door. Every refusal is signed, never a 404.
+_COMFORT_STATUS = {
+    "invalid": 400,
+    "not_found": 409,
+    "cannot_pause": 409,
+    "paused": 409,
+    "not_paused": 409,
+    "no_door": 409,
+    "failed": 502,
+    "unavailable": 503,
+    "not_permitted": NOT_PERMITTED_STATUS,
+}
+
+
+async def _comfort_op(ctx: _OpContext, run: Any) -> Response:
+    from .comfort import ComfortError
+
+    comfort = getattr(ctx.domain_data, "comfort", None)
+    if comfort is None:
+        return ctx.signed_json(
+            {"ok": False, "error": "unavailable", "message": "comfort is not ready"}, status=503
+        )
+    try:
+        reply = await run(comfort)
+    except ComfortError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message},
+            status=_COMFORT_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_comfort_get(ctx: _OpContext) -> Response:
+    """A thermostat now, and its chart with ``range``: ``{entity_id, range?:
+    "h6" | "h24" | "d7"}``. Reply ``{"ok": true, "entity_id", "unit", "now",
+    "door", "paused", "doors"}`` and the chart's keys (comfort.py)."""
+    p = ctx.payload
+    return await _comfort_op(ctx, lambda c: c.async_get(p.get("entity_id"), p.get("range"), ctx.user_id))
+
+
+async def _op_comfort_pause(ctx: _OpContext) -> Response:
+    """Turns a thermostat off while a watched door is open: ``{entity_id}``.
+    Reply as ``comfort_get`` without a range."""
+    p = ctx.payload
+    return await _comfort_op(ctx, lambda c: c.async_pause(p.get("entity_id"), ctx.user_id, ctx.new_context()))
+
+
+async def _op_comfort_resume(ctx: _OpContext) -> Response:
+    """Puts a paused thermostat's mode back: ``{entity_id}``. Reply as
+    ``comfort_get`` without a range."""
+    p = ctx.payload
+    return await _comfort_op(ctx, lambda c: c.async_resume(p.get("entity_id"), ctx.user_id, ctx.new_context()))
+
+
+async def _op_comfort_doors_get(ctx: _OpContext) -> Response:
+    """Every door and window, with whether the thermostat watches it:
+    ``{entity_id}``. Reply ``{"ok": true, "entity_id", "doors": [{"entity_id",
+    "name", "on", "open"}]}``."""
+    p = ctx.payload
+    return await _comfort_op(ctx, lambda c: c.async_doors(p.get("entity_id"), ctx.user_id))
+
+
+async def _op_comfort_doors_set(ctx: _OpContext) -> Response:
+    """Watches a door or stops: ``{entity_id, door, on}``. Reply as
+    ``comfort_doors_get``."""
+    p = ctx.payload
+    return await _comfort_op(
+        ctx, lambda c: c.async_set_door(p.get("entity_id"), p.get("door"), p.get("on"), ctx.user_id)
+    )
+
+
 _HOUSE_STATUS = {
     "invalid": 400,
     "no_undo": 409,
@@ -8224,6 +8296,12 @@ _OP_HANDLERS: dict[str, Any] = {
     "room_set": _op_room_set,
     # Live watts (live_watts.py).
     "power_get": _op_power_get,
+    # Comfort (comfort.py).
+    "comfort_get": _op_comfort_get,
+    "comfort_pause": _op_comfort_pause,
+    "comfort_resume": _op_comfort_resume,
+    "comfort_doors_get": _op_comfort_doors_get,
+    "comfort_doors_set": _op_comfort_doors_set,
     # Leaving and Hush (house.py).
     "house_get": _op_house_get,
     "house_leave": _op_house_leave,

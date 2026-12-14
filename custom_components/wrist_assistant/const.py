@@ -132,6 +132,9 @@ class WristAssistantData:
     # Live watts (live_watts.py): each switch's power and energy meters.
     # None until setup makes it.
     live_watts: Any = field(default=None)
+    # Comfort (comfort.py): the paused thermostats and the watched doors.
+    # None until setup loads it.
+    comfort: Any = field(default=None)
     # Camera full screen buttons (camera_controls.py): the sirens to turn off
     # and the downloaded clips. None until setup makes it.
     camera_controls: Any = field(default=None)
@@ -763,6 +766,12 @@ HOME_CHECK_CAPABILITY = "home_check"
 # `power_get` op (watts now, the last 24 hours and today's kWh). The apps
 # show watts on a tile and its control only when they see this.
 LIVE_WATTS_CAPABILITY = "live_watts"
+# Comfort (comfort.py, app repo docs/comfort_chart_plan_2026-12.md): the
+# signed `comfort_get` (a thermostat's chart, how long to the set point, the
+# outside temperature and an open door while it heats), `comfort_pause`,
+# `comfort_resume`, `comfort_doors_get` and `comfort_doors_set`. The apps
+# show a thermostat's Chart tab only when they see this.
+COMFORT_CHART_CAPABILITY = "comfort_chart"
 # A ring sends the live door camera, with Unlock, Light and Talk (doorbell.py).
 DOORBELL_CAPABILITY = "doorbell"
 # Any camera with a speaker takes a spoken clip (camera_talk_list,

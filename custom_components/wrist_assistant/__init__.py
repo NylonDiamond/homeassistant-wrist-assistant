@@ -60,6 +60,7 @@ from .const import (
     HOUSE_LOCKUP_CAPABILITY,
     HOME_CHECK_CAPABILITY,
     LIVE_WATTS_CAPABILITY,
+    COMFORT_CHART_CAPABILITY,
     DOORBELL_CAPABILITY,
     CAMERA_CONTROLS_CAPABILITY,
     CAMERA_TALK_CAPABILITY,
@@ -163,6 +164,7 @@ from .doorbell import Doorbells
 from .live_activities import HassHooks as LiveActivitiesHooks
 from .live_activities import LiveActivities
 from .live_watts import LiveWatts
+from .comfort import Comfort
 from .wa_pair_requests import PairOfferStore, PairRequestStore
 from .wa_stream_tokens import BatchSnapshotTokenStore, StreamTokenStore
 from .wa_v2_views import (
@@ -1427,6 +1429,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.attach_live_watts(live_watts)
     entry.async_on_unload(live_watts.async_start())
     coordinator.register_capability(LIVE_WATTS_CAPABILITY)
+    # Comfort (comfort.py): a thermostat's chart and its open door warning.
+    # A paused thermostat goes back on when its door closes, so the pauses
+    # are loaded and watched from setup on.
+    comfort = Comfort(hass)
+    await comfort.async_load()
+    entry.async_on_unload(comfort.async_start())
+    coordinator.register_capability(COMFORT_CHART_CAPABILITY)
     # Doorbell (doorbell.py): who gets each doorbell's ring, set with the
     # signed doorbell_* ops. The ring listener starts once Home Assistant has
     # started, as Tell me when's rules do.
@@ -1559,6 +1568,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     runtime_data.doorbells = doorbells
     runtime_data.live_activities = live_activities
     runtime_data.live_watts = live_watts
+    runtime_data.comfort = comfort
     runtime_data.camera_controls = camera_controls
     entry.runtime_data = runtime_data
     hass.data[DOMAIN] = runtime_data
