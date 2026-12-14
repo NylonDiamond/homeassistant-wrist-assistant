@@ -38,11 +38,23 @@ else muted, else set to volume 0 and its volume kept. A player someone
 changed in the meantime is left alone. The hushed list is the house's, so
 every device and person sees it.
 
-``house_rules_set`` (``{keep, add}``) saves this user's keep list and the
-switches they added.
+``house_rules_set`` (``{keep?, add?, lockup_skip?, lockup_add?}``) saves
+this user's keep list, the switches they added and Lock Up's check list. A
+list left out stays as it is.
 
-:func:`plan_house`, :func:`hush_how` and :func:`still_quiet` are pure and
-tested without Home Assistant.
+Lock Up (app repo ``docs/lock_up_plan_2026-12.md``, capability
+``house_lockup``) rides every house reply as ``lockup``: the locks and the
+garage, gate and door covers (``things``), the doors and windows that are
+open (``open``) and the alarm (``alarm``), with ``all`` under ``full``. A
+thing or sensor counts when it or its device has an area, so a car's lock
+stays out, unless the person added it (``lockup_add``); ``lockup_skip`` never
+checks it. ``house_lock_up`` locks and closes, waits up to 30 s for each to
+say so, then arms the alarm away unless a thing did not get there or a door
+is open (``held``).
+
+:func:`plan_house`, :func:`hush_how`, :func:`still_quiet`,
+:func:`plan_lockup`, :func:`lockup_arm_step` and :func:`lockup_failed` are
+pure and tested without Home Assistant.
 """
 
 from __future__ import annotations
@@ -73,6 +85,21 @@ ALL_DOMAINS = LEAVE_DOMAINS | ADD_DOMAINS
 MEDIA_OFF = frozenset({"off", "standby", "unavailable", "unknown"})
 MEDIA_PLAYING = frozenset({"playing", "buffering"})
 DOMAIN_ORDER = {"light": 0, "fan": 1, "media_player": 2, "switch": 3, "input_boolean": 3}
+
+# Lock Up: the kinds it covers, the cover classes it closes and the door
+# and window classes it checks.
+LOCKUP_COVER_CLASSES = frozenset({"garage", "gate", "door"})
+LOCKUP_SENSOR_CLASSES = frozenset({"door", "window", "garage_door", "opening"})
+LOCKUP_DOMAINS = frozenset({"lock", "cover", "binary_sensor", "alarm_control_panel"})
+LOCKUP_KIND_ORDER = {"lock": 0, "garage": 1}
+# How long Lock Up waits for the locks and covers to say locked or closed.
+LOCKUP_WAIT_S = 30.0
+# AlarmControlPanelEntityFeature.ARM_CUSTOM_BYPASS.
+ALARM_ARM_CUSTOM_BYPASS = 16
+NOT_THERE = frozenset({"unavailable", "unknown"})
+# Each person's saved lists: Leaving's keep list and added switches, and
+# Lock Up's skipped and added things.
+RULE_KEYS = ("keep", "add", "lockup_skip", "lockup_add")
 
 # MediaPlayerEntityFeature bits, so this file needs no import to be tested.
 MEDIA_PAUSE = 1
@@ -219,6 +246,203 @@ def _plain(row: Mapping[str, Any], *keys: str) -> dict[str, Any]:
     return out
 
 
+# ── Lock Up ───────────────────────────────────────────────────────────
+
+# A door or window sensor of these is not a way into the house.
+_NOT_A_DOOR = re.compile(r"(?<![a-z])(fridge|refrigerator|freezer|oven|dishwasher|mailbox)", re.IGNORECASE)
+
+
+def lockup_kind(domain: str, device_class: Any) -> str | None:
+    """What Lock Up makes of an entity: ``lock``, ``garage`` (a garage, gate
+    or door cover), ``sensor`` (a door or window), ``alarm``, or None."""
+    if domain == "lock":
+        return "lock"
+    if domain == "cover":
+        return "garage" if device_class in LOCKUP_COVER_CLASSES else None
+    if domain == "binary_sensor":
+        return "sensor" if device_class in LOCKUP_SENSOR_CLASSES else None
+    if domain == "alarm_control_panel":
+        return "alarm"
+    return None
+
+
+def lockup_thing_secure(kind: str, state: str) -> bool:
+    """A lock that says locked, a cover that says closed."""
+    return state == ("locked" if kind == "lock" else "closed")
+
+
+def lockup_problem(state: str | None) -> str | None:
+    """``jammed``, ``unavailable`` (or unknown) or None."""
+    if state == "jammed":
+        return "jammed"
+    if state is None or state in NOT_THERE:
+        return "unavailable"
+    return None
+
+
+def alarm_code_required(attributes: Mapping[str, Any]) -> bool:
+    """Whether the panel needs a code to arm: it has a code format and does
+    not say the code is optional for arming."""
+    return bool(attributes.get("code_format")) and attributes.get("code_arm_required") is not False
+
+
+def plan_lockup(
+    entries: Iterable[Mapping[str, Any]],
+    state_of: Callable[[str], tuple[str, Mapping[str, Any], int | None] | None],
+    may_control: Callable[[str], bool],
+    may_read: Callable[[str], bool],
+    skip: Iterable[str],
+    add: Iterable[str],
+) -> dict[str, Any]:
+    """The house as Lock Up sees it.
+
+    ``entries`` are registry entries as ``{"entity_id", "disabled", "hidden",
+    "category", "area", "device_class"}``, ``area`` true when the entity or
+    its device has one and ``device_class`` the registry's, read when the
+    state has none. ``state_of`` answers ``(state, attributes, since)``.
+    Answers ``things``, ``open``, ``alarm``, ``secure`` and ``all``.
+    """
+    skip_set, add_set = set(skip), set(add)
+    every: list[dict[str, Any]] = []
+    things: list[dict[str, Any]] = []
+    opened: list[dict[str, Any]] = []
+    alarms: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for entry in entries:
+        entity_id = entry.get("entity_id")
+        if not isinstance(entity_id, str) or entity_id in seen:
+            continue
+        domain = domain_of(entity_id)
+        if domain not in LOCKUP_DOMAINS:
+            continue
+        if entry.get("disabled") or entry.get("hidden") or entry.get("category"):
+            continue
+        found = state_of(entity_id)
+        if found is None:
+            continue
+        state, attributes, since = found
+        kind = lockup_kind(domain, attributes.get("device_class") or entry.get("device_class"))
+        if kind is None:
+            continue
+        if not (may_read(entity_id) if kind == "sensor" else may_control(entity_id)):
+            continue
+        seen.add(entity_id)
+        name = _text(attributes.get("friendly_name")) or entity_id
+        if kind == "alarm":
+            if entity_id in skip_set:
+                continue
+            alarms.append(
+                {
+                    "entity_id": entity_id,
+                    "name": name,
+                    "state": state,
+                    "secure": state.startswith("armed_"),
+                    "code_required": alarm_code_required(attributes),
+                    "code_format": _text(attributes.get("code_format")),
+                    "bypass": bool(_features(attributes) & ALARM_ARM_CUSTOM_BYPASS),
+                }
+            )
+            continue
+        # A sensor's kind is its device class: door, window, garage_door, opening.
+        row_kind = (attributes.get("device_class") or entry.get("device_class")) if kind == "sensor" else kind
+        if entity_id in skip_set:
+            rule = "skip"
+        elif entity_id in add_set:
+            rule = "added"
+        elif not entry.get("area") or (kind == "sensor" and _NOT_A_DOOR.search(name)):
+            rule = "out"
+        else:
+            rule = "in"
+        every.append({"entity_id": entity_id, "name": name, "kind": row_kind, "rule": rule})
+        if rule not in ("in", "added"):
+            continue
+        if kind == "sensor":
+            if state == "on":
+                opened.append({"entity_id": entity_id, "name": name, "kind": row_kind, "since": since})
+            continue
+        secure = lockup_thing_secure(kind, state)
+        things.append(
+            {
+                "entity_id": entity_id,
+                "name": name,
+                "kind": kind,
+                "state": state,
+                "secure": secure,
+                "problem": None if secure else lockup_problem(state),
+            }
+        )
+
+    def by_name(row: Mapping[str, Any]) -> tuple[str, str]:
+        return (row["name"].casefold(), row["entity_id"])
+
+    things.sort(key=lambda row: (LOCKUP_KIND_ORDER.get(row["kind"], 9), *by_name(row)))
+    opened.sort(key=by_name)
+    every.sort(key=lambda row: (LOCKUP_KIND_ORDER.get(row["kind"], 2), *by_name(row)))
+    # The first by name, one that answers before one that does not.
+    alarms.sort(key=lambda row: (row["state"] in NOT_THERE, *by_name(row)))
+    alarm = alarms[0] if alarms else None
+    secure = all(row["secure"] for row in things) and (alarm is None or alarm["secure"])
+    return {"secure": secure, "things": things, "open": opened, "alarm": alarm, "all": every}
+
+
+def _features(attributes: Mapping[str, Any]) -> int:
+    features = attributes.get("supported_features", 0)
+    return features if isinstance(features, int) else 0
+
+
+def lockup_failed(rows: Iterable[Mapping[str, Any]], state_of: Callable[[str], str | None]) -> list[dict[str, Any]]:
+    """The things Lock Up asked to lock or close that do not say so now,
+    each with its ``problem``: ``jammed``, ``unavailable`` or ``timeout``."""
+    failed: list[dict[str, Any]] = []
+    for row in rows:
+        state = state_of(row["entity_id"])
+        if state is not None and lockup_thing_secure(row["kind"], state):
+            continue
+        failed.append(
+            {"entity_id": row["entity_id"], "name": row["name"], "problem": lockup_problem(state) or "timeout"}
+        )
+    return failed
+
+
+def lockup_arm_step(
+    alarm: Mapping[str, Any] | None,
+    *,
+    arm: bool,
+    failed: bool,
+    open_ids: Iterable[str],
+    skip: Iterable[str],
+    bypass: bool,
+    anyway: bool,
+) -> tuple[str | None, str | None]:
+    """What Lock Up does with the alarm once the locks and covers are done:
+    ``(held_for, service)``. ``held_for`` is ``jammed`` (a thing did not get
+    there) or ``open`` (a door or window is open), else None; ``service`` is
+    the alarm service to call, or None to leave the alarm as it is."""
+    if not arm or alarm is None or alarm.get("state") != "disarmed":
+        return None, None
+    if failed and not anyway:
+        return "jammed", None
+    every_open = list(open_ids)
+    skip_set = set(skip)
+    if any(entity_id not in skip_set for entity_id in every_open) and not bypass:
+        return "open", None
+    if bypass and every_open and alarm.get("bypass"):
+        return None, "alarm_arm_custom_bypass"
+    return None, "alarm_arm_away"
+
+
+def _lockup_public(plan: Mapping[str, Any], full: bool) -> dict[str, Any]:
+    out = {
+        "secure": plan["secure"],
+        "things": plan["things"][:MAX_ROWS],
+        "open": plan["open"][:MAX_ROWS],
+        "alarm": plan["alarm"],
+    }
+    if full:
+        out["all"] = plan["all"][:MAX_ROWS]
+    return out
+
+
 # ── on a real Home Assistant ──────────────────────────────────────────
 
 
@@ -230,6 +454,8 @@ class _House:
 
         self.store = Store(hass, STORE_VERSION, STORE_KEY)
         self.rules: dict[str, dict[str, list[str]]] = {}
+        # One Lock Up at a time, apart from Leaving and Hush: it may wait 30 s.
+        self.lockup_lock = asyncio.Lock()
         self.loaded = False
         self.hushed: list[dict[str, Any]] = []
         self.undo: dict[str, tuple[float, list[Any]]] = {}
@@ -244,13 +470,14 @@ class _House:
             for user_id, rule in rules.items():
                 if isinstance(user_id, str) and isinstance(rule, dict):
                     self.rules[user_id] = {
-                        "keep": [x for x in rule.get("keep", []) if isinstance(x, str)][:MAX_RULES],
-                        "add": [x for x in rule.get("add", []) if isinstance(x, str)][:MAX_RULES],
+                        key: [x for x in rule.get(key, []) if isinstance(x, str)][:MAX_RULES]
+                        for key in RULE_KEYS
                     }
         self.loaded = True
 
     def rule(self, user_id: str | None) -> dict[str, list[str]]:
-        return self.rules.get(user_id or "", {"keep": [], "add": []})
+        rule = self.rules.get(user_id or "", {})
+        return {key: rule.get(key, []) for key in RULE_KEYS}
 
 
 def _house(hass: Any) -> _House:
@@ -301,6 +528,54 @@ def _plan(hass: Any, user: Any, house: _House) -> dict[str, list[dict[str, Any]]
     return plan_house(entries, state_of, may_control, rule["keep"], rule["add"])
 
 
+def _lockup(hass: Any, user: Any, house: _House) -> dict[str, Any]:
+    """Lock Up's plan for ``user``, from the registries and the states."""
+    from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    devices = dr.async_get(hass)
+
+    def has_area(item: Any) -> bool:
+        if item.area_id:
+            return True
+        device = devices.async_get(item.device_id) if item.device_id else None
+        return device is not None and bool(device.area_id)
+
+    entries = [
+        {
+            "entity_id": item.entity_id,
+            "disabled": item.disabled_by is not None,
+            "hidden": item.hidden_by is not None,
+            "category": getattr(item.entity_category, "value", item.entity_category),
+            "area": has_area(item),
+            "device_class": item.device_class or item.original_device_class,
+        }
+        for item in er.async_get(hass).entities.values()
+        if domain_of(item.entity_id) in LOCKUP_DOMAINS
+    ]
+    # One with no registry entry (set up in YAML) has no area: only an alarm
+    # or one the person added counts.
+    known = {entry["entity_id"] for entry in entries}
+    for domain in LOCKUP_DOMAINS:
+        for state in hass.states.async_all(domain):
+            if state.entity_id not in known:
+                entries.append({"entity_id": state.entity_id})
+
+    def state_of(target: str) -> tuple[str, Mapping[str, Any], int | None] | None:
+        found = hass.states.get(target)
+        if found is None:
+            return None
+        changed = getattr(found, "last_changed", None)
+        return (found.state, found.attributes, int(changed.timestamp()) if changed is not None else None)
+
+    def may(policy: str) -> Callable[[str], bool]:
+        return lambda target: user is None or bool(user.permissions.check_entity(target, policy))
+
+    rule = house.rule(getattr(user, "id", None))
+    return plan_lockup(entries, state_of, may(POLICY_CONTROL), may(POLICY_READ), rule["lockup_skip"], rule["lockup_add"])
+
+
 def _hushed_now(hass: Any, house: _House) -> list[dict[str, Any]]:
     """The hushed list, without the players someone changed since."""
     still: list[dict[str, Any]] = []
@@ -333,6 +608,7 @@ def _reply(hass: Any, user: Any, house: _House, full: bool) -> dict[str, Any]:
     }
     if full:
         reply["all"] = [_plain(row, "rule") for row in plan["all"][:MAX_ROWS]]
+    reply["lockup"] = _lockup_public(_lockup(hass, user, house), full)
     return reply
 
 
@@ -480,16 +756,198 @@ async def async_house_hush(hass: Any, to: Any, user_id: str | None, context: Any
     return {"changed": changed, **_reply(hass, user, house, False)}
 
 
-async def async_house_rules_set(hass: Any, keep: Any, add: Any, user_id: str | None) -> dict[str, Any]:
-    """Saves this user's keep list and added switches; the full reply."""
-    keep_ids, add_ids = _ids(keep, "keep"), _ids(add, "add")
+def rules_update(
+    old: Mapping[str, list[str]],
+    keep: Any = None,
+    add: Any = None,
+    lockup_skip: Any = None,
+    lockup_add: Any = None,
+) -> dict[str, list[str]]:
+    """A person's lists after ``house_rules_set``: each list sent replaces
+    the saved one, each left out stays as it is."""
+    wanted = {
+        "keep": (keep, LEAVE_DOMAINS),
+        "add": (add, ADD_DOMAINS),
+        "lockup_skip": (lockup_skip, LOCKUP_DOMAINS),
+        "lockup_add": (lockup_add, LOCKUP_DOMAINS - {"alarm_control_panel"}),
+    }
+    new: dict[str, list[str]] = {}
+    for key, (raw, domains) in wanted.items():
+        if raw is None:
+            new[key] = list(old.get(key, []))
+        else:
+            new[key] = [x for x in _ids(raw, key) if domain_of(x) in domains]
+    return new
+
+
+async def async_house_rules_set(
+    hass: Any,
+    keep: Any,
+    add: Any,
+    user_id: str | None,
+    lockup_skip: Any = None,
+    lockup_add: Any = None,
+) -> dict[str, Any]:
+    """Saves this user's keep list, added switches and Lock Up's check list;
+    the full reply."""
     user = await _user(hass, user_id)
     house = _house(hass)
     await house.load()
     async with house.lock:
-        house.rules[getattr(user, "id", None) or ""] = {
-            "keep": [x for x in keep_ids if domain_of(x) in LEAVE_DOMAINS],
-            "add": [x for x in add_ids if domain_of(x) in ADD_DOMAINS],
-        }
+        user_key = getattr(user, "id", None) or ""
+        house.rules[user_key] = rules_update(house.rule(user_key), keep, add, lockup_skip, lockup_add)
         await house.store.async_save({"rules": house.rules})
     return _reply(hass, user, house, True)
+
+
+def _flag(raw: Any, name: str, default: bool) -> bool:
+    if raw is None:
+        return default
+    if not isinstance(raw, bool):
+        raise HouseError("invalid", f"{name} must be true or false")
+    return raw
+
+
+async def _wait_secure(hass: Any, rows: list[dict[str, Any]], calls: list[Any], timeout: float) -> None:
+    """Waits until every row says locked or closed, jammed, or its call
+    failed, or until ``timeout``. Follows the state changes, no polling."""
+    from homeassistant.core import callback
+    from homeassistant.helpers.event import async_track_state_change_event
+
+    wake = asyncio.Event()
+    gave_up: set[str] = set()
+
+    def settled() -> bool:
+        for row in rows:
+            if row["entity_id"] in gave_up:
+                continue
+            found = hass.states.get(row["entity_id"])
+            state = found.state if found is not None else None
+            if state is None or not (lockup_thing_secure(row["kind"], state) or state == "jammed"):
+                return False
+        return True
+
+    @callback
+    def changed(_event: Any) -> None:
+        if settled():
+            wake.set()
+
+    def call_done(entity_id: str) -> Callable[[Any], None]:
+        def done(task: Any) -> None:
+            if task.cancelled() or task.exception() is not None or task.result() is False:
+                gave_up.add(entity_id)
+                if settled():
+                    wake.set()
+
+        return done
+
+    unsub = async_track_state_change_event(hass, [row["entity_id"] for row in rows], changed)
+    try:
+        for row, task in zip(rows, calls, strict=True):
+            task.add_done_callback(call_done(row["entity_id"]))
+        if not settled():
+            try:
+                await asyncio.wait_for(wake.wait(), timeout)
+            except TimeoutError:
+                pass
+    finally:
+        unsub()
+
+
+async def async_house_lock_up(
+    hass: Any,
+    payload: Mapping[str, Any],
+    user_id: str | None,
+    context: Any,
+) -> dict[str, Any]:
+    """Runs ``house_lock_up`` (``{skip?, arm?, bypass?, code?, anyway?}``):
+    locks and closes, waits, then arms. The reply's fields beside ``ok``."""
+    from homeassistant.exceptions import HomeAssistantError
+
+    skip_ids = set(_ids(payload.get("skip"), "skip"))
+    arm = _flag(payload.get("arm"), "arm", True)
+    bypass = _flag(payload.get("bypass"), "bypass", False)
+    anyway = _flag(payload.get("anyway"), "anyway", False)
+    code = payload.get("code")
+    if code is not None and not isinstance(code, str):
+        raise HouseError("invalid", "code must be a string")
+    user = await _user(hass, user_id)
+    house = _house(hass)
+    await house.load()
+
+    async def call(domain: str, service: str, entity_id: str) -> bool:
+        try:
+            await hass.services.async_call(domain, service, {"entity_id": entity_id}, blocking=True, context=context)
+        except Exception:  # one thing that fails never stops the rest
+            _LOGGER.debug("Lock Up %s.%s failed for %s", domain, service, entity_id, exc_info=True)
+            return False
+        return True
+
+    async with house.lockup_lock:
+        plan = _lockup(hass, user, house)
+        targets = [row for row in plan["things"] if not row["secure"] and row["entity_id"] not in skip_ids]
+        # One that does not answer is not asked: it fails as unavailable.
+        asked = [row for row in targets if row["state"] not in NOT_THERE]
+        tasks = [
+            hass.async_create_task(
+                call(*(("lock", "lock") if row["kind"] == "lock" else ("cover", "close_cover")), row["entity_id"]),
+                name=f"wrist_assistant_lock_up_{row['entity_id']}",
+            )
+            for row in asked
+        ]
+        if asked:
+            await _wait_secure(hass, asked, tasks, LOCKUP_WAIT_S)
+
+        def state_now(target: str) -> str | None:
+            found = hass.states.get(target)
+            return found.state if found is not None else None
+
+        failed = lockup_failed(targets, state_now)
+        changed = sum(1 for row in asked if lockup_thing_secure(row["kind"], state_now(row["entity_id"]) or ""))
+        alarm = plan["alarm"]
+        if alarm is not None and alarm["entity_id"] in skip_ids:
+            alarm = None
+        if alarm is not None:
+            # As it is now, after the wait.
+            alarm = {**alarm, "state": state_now(alarm["entity_id"]) or alarm["state"]}
+        held_for, service = lockup_arm_step(
+            alarm,
+            arm=arm,
+            failed=bool(failed),
+            open_ids=[row["entity_id"] for row in plan["open"]],
+            skip=skip_ids,
+            bypass=bypass,
+            anyway=anyway,
+        )
+        armed = False
+        if service is not None and alarm is not None:
+            data: dict[str, Any] = {"entity_id": alarm["entity_id"]}
+            if code:
+                data["code"] = code
+            task = hass.async_create_task(
+                hass.services.async_call("alarm_control_panel", service, data, blocking=True, context=context),
+                name=f"wrist_assistant_lock_up_{alarm['entity_id']}",
+            )
+            done, _ = await asyncio.wait({task}, timeout=SET_TIMEOUT_S)
+            error: BaseException | None = None
+            if task in done:
+                error = RuntimeError("cancelled") if task.cancelled() else task.exception()
+            if task not in done:
+                # Still arming, never cancelled: the next house_get says how it went.
+                task.add_done_callback(lambda late: late.cancelled() or late.exception())
+            if error is None:
+                armed = True
+            elif isinstance(error, HomeAssistantError):
+                # A wrong or missing code is refused this way.
+                failed.append({"entity_id": alarm["entity_id"], "name": alarm["name"], "problem": "code"})
+            else:
+                _LOGGER.debug("Lock Up could not arm %s", alarm["entity_id"], exc_info=error)
+                failed.append({"entity_id": alarm["entity_id"], "name": alarm["name"], "problem": "unavailable"})
+    return {
+        "result": "held" if held_for else "done",
+        "held_for": held_for,
+        "changed": changed,
+        "failed": failed,
+        "armed": armed,
+        **_reply(hass, user, house, False),
+    }

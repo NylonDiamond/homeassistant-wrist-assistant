@@ -350,8 +350,8 @@ function addApp(host: AddTileHost, view: AddTileView, button: WatchAppAddButton)
     host.requestUpdate();
     return;
   }
-  // Leaving and Hush may be on a page once each: a second add names the tile.
-  const once = button.key === "leaving" || button.key === "hush" ? `The ${button.label} tile` : undefined;
+  // Leaving, Hush and Lock Up may be on a page once each: a second add names the tile.
+  const once = button.key === "leaving" || button.key === "hush" || button.key === "lockup" ? `The ${button.label} tile` : undefined;
   commit(host, view, watchAppAdd(button.key, host.hass), button.done, once);
 }
 

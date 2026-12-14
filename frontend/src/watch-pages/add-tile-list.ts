@@ -263,7 +263,7 @@ function appNameOf(kind: string): string {
 }
 
 /** The app tile buttons the dialog shows. */
-export type WatchAppAddKey = "musicHub" | "template" | "assist" | "speak" | "pointControl" | "leaving" | "hush";
+export type WatchAppAddKey = "musicHub" | "template" | "assist" | "speak" | "pointControl" | "leaving" | "hush" | "lockup";
 
 export interface WatchAppAddButton {
   key: WatchAppAddKey;
@@ -287,11 +287,12 @@ const appName = (kind: string): string => VIRTUAL_TILE_KINDS[kind] ?? kind;
 const entityIcon = (entityId: string): string | undefined => watchEntityDefaults({ entityId }, undefined).icon;
 
 /** The app tile buttons in the dialog's order: Music (the phone's Media
- * chip), then Template, Assist, Speak, Point control, Leaving and Hush (its
- * Others chip). No Webhook inbox: on the phone that add is Debug only. A new
- * Speak tile has no speakers yet, so its line says where to pick them.
- * Leaving and Hush are named by their own tile (`tile-app.json` `house`),
- * not by their kind, and each may be on a page once. */
+ * chip), then Template, Assist, Speak, Point control, Leaving, Hush and
+ * Lock Up (its Others chip). No Webhook inbox: on the phone that add is Debug
+ * only. A new Speak tile has no speakers yet, so its line says where to pick
+ * them. Leaving, Hush and Lock Up are named by their own tile
+ * (`tile-app.json` `house`), not by their kind, and each may be on a page
+ * once. */
 export const WATCH_APP_ADD_BUTTONS: readonly WatchAppAddButton[] = [
   {
     key: "musicHub", label: appName("music_hub"), chip: "Media", icon: WATCH_TILE_APP.musicHub.add.icon,
@@ -324,6 +325,11 @@ export const WATCH_APP_ADD_BUTTONS: readonly WatchAppAddButton[] = [
     hint: "Quiets the players, and plays them again",
     done: `Added the ${WATCH_TILE_APP.house.add.hush.customLabel} tile.`,
   },
+  {
+    key: "lockup", label: WATCH_TILE_APP.house.add.lockup.customLabel, chip: "Others", icon: WATCH_TILE_APP.house.add.lockup.icon,
+    hint: "Locks up and arms, after a look at what is open",
+    done: `Added the ${WATCH_TILE_APP.house.add.lockup.customLabel} tile.`,
+  },
 ];
 
 /** The dialog's other kinds, each a button in its group under "Other
@@ -354,8 +360,8 @@ export const WATCH_ADD_GROUP_TITLES = { layout: "Layout", navigation: "Navigatio
 /**
  * The add a button makes: a template, music hub or point control tile with an
  * id of its own, or an entity add of the fixed assist or speak message id
- * through its picker, or an entity add of the fixed `house.leaving` or
- * `house.hush` id. A music hub reads the home's media players from
+ * through its picker, or an entity add of the fixed `house.leaving`,
+ * `house.hush` or `house.lockup` id. A music hub reads the home's media players from
  * `hass.states`, so it lists the players that can group as the phone does.
  */
 export function watchAppAdd(key: WatchAppAddKey, hass: Pick<WatchHassView, "states">): WatchTileAdd {
@@ -371,6 +377,7 @@ export function watchAppAdd(key: WatchAppAddKey, hass: Pick<WatchHassView, "stat
       return { kind: "entity", entityId: WATCH_SPEAK_ENTITY_ID, picker: WATCH_TILE_APP.speak.add.picker };
     case "leaving":
     case "hush":
+    case "lockup":
       return { kind: "entity", entityId: WATCH_HOUSE_ENTITY_IDS[key] };
   }
 }

@@ -705,6 +705,15 @@
       "description": "Quiet every playing player, and play them again"
     },
     {
+      "raw": "lockUp",
+      "label": "Lock Up",
+      "category": "quickAction",
+      "icon": "lock.fill",
+      "color": "#30D158",
+      "requiresPremium": false,
+      "description": "Lock the doors, close the garage and arm the alarm, after a look at what is open"
+    },
+    {
       "raw": "remoteTogglePower",
       "label": "Power Toggle",
       "category": "remote",
@@ -1036,7 +1045,7 @@
     },
     {
       "category": "quickAction",
-      "actions": ["assist", "ttsMenu", "speakMessage", "broadcast", "leaving", "hush", "triggerEntity", "runHTTPAction"]
+      "actions": ["assist", "ttsMenu", "speakMessage", "broadcast", "leaving", "hush", "lockUp", "triggerEntity", "runHTTPAction"]
     },
     {
       "category": "information",

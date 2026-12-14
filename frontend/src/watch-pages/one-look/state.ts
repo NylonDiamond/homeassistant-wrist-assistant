@@ -1037,7 +1037,7 @@ function virtualKindState(
       // Each cell draws its own LIVE, so the tile never does.
       return kindState(oneLookCameraTile(tile.cameraDisplayMode === "preview", false));
     default:
-      // Speak, Leaving, Hush, a page, a peek page, a status page: only the name.
+      // Speak, Leaving, Hush, Lock Up, a page, a peek page, a status page: only the name.
       return kindState(oneLookAction());
   }
 }

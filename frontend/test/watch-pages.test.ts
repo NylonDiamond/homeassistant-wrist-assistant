@@ -292,11 +292,13 @@ describe("labels and state", () => {
     expect(tileLabel({ entityId: "webhook_inbox.all" })).toBe("Inbox");
     expect(tileLabel({ entityId: "webhook_inbox.alerts" })).toBe("#alerts");
     expect(tileLabel({ entityId: "speak_message.voice_hub", customLabel: "Say" })).toBe("Say");
-    // Leaving and Hush are named, and drawn, by their own tile.
+    // Leaving, Hush and Lock Up are named, and drawn, by their own tile.
     expect(tileLabel({ entityId: "house.leaving" })).toBe("Leaving");
     expect(tileLabel({ entityId: "house.hush" })).toBe("Hush");
     expect(tileSymbol({ entityId: "house.leaving" })).toBe("figure.walk.departure");
     expect(tileSymbol({ entityId: "house.hush" })).toBe("speaker.slash.fill");
+    expect(tileLabel({ entityId: "house.lockup" })).toBe("Lock Up");
+    expect(tileSymbol({ entityId: "house.lockup" })).toBe("lock.fill");
   });
 
   it("draws no kind line under assist, speak, point control and template tiles, and keeps it for the others", () => {

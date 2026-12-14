@@ -174,8 +174,9 @@ interface TileAppTable {
   designer: { add: AppAddSpec; sizes: [number, number][]; minAppVersion: string };
 }
 
-/** The two whole-house tiles (app repo docs/leaving_hush_plan_2026-12.md). */
-export type WatchHouseTile = "leaving" | "hush";
+/** The whole-house tiles (app repo docs/leaving_hush_plan_2026-12.md and
+ * docs/lock_up_plan_2026-12.md). */
+export type WatchHouseTile = "leaving" | "hush" | "lockup";
 
 /** A whole-house tile's add: its one fixed entity id, with a fixed icon,
  * color and label, never the theme's. */
@@ -679,11 +680,12 @@ const APP_ENTITY_EXTRAS: Readonly<Record<string, Record<string, unknown>>> = Obj
 export const WATCH_ASSIST_ENTITY_ID = APP.assist.add.entityId;
 export const WATCH_SPEAK_ENTITY_ID = APP.speak.add.entityId;
 
-/** The entity ids of the two whole-house tiles, `house.leaving` and
- * `house.hush`: one fixed id each, and each may be on a page once. */
+/** The entity ids of the whole-house tiles, `house.leaving`, `house.hush`
+ * and `house.lockup`: one fixed id each, and each may be on a page once. */
 export const WATCH_HOUSE_ENTITY_IDS: Readonly<Record<WatchHouseTile, string>> = {
   leaving: APP.house.add.leaving.entityId,
   hush: APP.house.add.hush.entityId,
+  lockup: APP.house.add.lockup.entityId,
 };
 
 /** The add of a whole-house tile by its entity id, undefined for any other. */

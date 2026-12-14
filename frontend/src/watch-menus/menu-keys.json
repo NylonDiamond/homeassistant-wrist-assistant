@@ -152,6 +152,7 @@
       "speakMessage",
       "leaving",
       "hush",
+      "lockUp",
       "remoteTogglePower",
       "remoteDpad",
       "remoteUp",

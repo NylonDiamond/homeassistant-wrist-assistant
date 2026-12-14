@@ -253,12 +253,12 @@ describe("the app tiles' names in the preview", () => {
     expect(draw({ id: "A", entityId: "assist.voice_hub" })).not.toContain("wp-state");
   });
 
-  it("draws Leaving and Hush with their own name and no second line", () => {
-    for (const [entityId, name] of [["house.leaving", "Leaving"], ["house.hush", "Hush"]] as const) {
+  it("draws Leaving, Hush and Lock Up with their own name and no second line", () => {
+    for (const [entityId, name] of [["house.leaving", "Leaving"], ["house.hush", "Hush"], ["house.lockup", "Lock Up"]] as const) {
       const drawn = draw({ id: "H", entityId });
       expect(drawn, entityId).toContain(`>${name}<`);
       expect(drawn, entityId).not.toContain("wp-state");
-      expect(drawn, entityId).not.toContain("Leaving and Hush");
+      expect(drawn, entityId).not.toContain(">House<");
     }
   });
 

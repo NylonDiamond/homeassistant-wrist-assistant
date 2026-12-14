@@ -199,7 +199,7 @@ export const VIRTUAL_TILE_KINDS: Readonly<Record<string, string>> = {
   music_hub: "Music",
   assist: "Assist",
   speak_message: "Speak",
-  house: "Leaving and Hush",
+  house: "House",
   webhook_inbox: "Webhook inbox",
   divider: "Header",
   map: "Map",
@@ -375,8 +375,9 @@ export const WATCH_KIND_FALLBACK_LABELS: Readonly<Record<string, string>> = {
   music_hub: tileApp.musicHub.add.customLabel,
 };
 
-/** The two whole-house tiles (`house.leaving`, `house.hush`, app repo
- * docs/leaving_hush_plan_2026-12.md), by entity id: the name and SF Symbol
+/** The whole-house tiles (`house.leaving`, `house.hush`, `house.lockup`, app
+ * repo docs/leaving_hush_plan_2026-12.md and docs/lock_up_plan_2026-12.md),
+ * by entity id: the name and SF Symbol
  * each draws with none of its own (`tile-app.json` `house.add`). */
 export const WATCH_HOUSE_TILES: Readonly<Record<string, { customLabel: string; icon: string }>> = Object.fromEntries(
   Object.values(tileApp.house.add).map((a) => [a.entityId, { customLabel: a.customLabel, icon: a.icon }]),

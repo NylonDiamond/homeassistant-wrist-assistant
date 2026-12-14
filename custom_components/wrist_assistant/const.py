@@ -731,6 +731,11 @@ ROOM_TAB_CAPABILITY = "room_tab"
 # `house_rules_set` ops, one tap for the whole house. The apps show the
 # Leaving and Hush tiles and menu icons only when they see this.
 HOUSE_SWEEP_CAPABILITY = "house_sweep"
+# Lock Up (house.py, app repo docs/lock_up_plan_2026-12.md): `lockup` in every
+# house reply, the signed `house_lock_up` op and `house_rules_set`'s
+# `lockup_skip` and `lockup_add`. The apps show the Lock Up tile and menu
+# icons only when they see this.
+HOUSE_LOCKUP_CAPABILITY = "house_lockup"
 # Live watts (live_watts.py): `watts` on the delta reply for each subscribed
 # plug, light or fan with a power meter on its device, and the signed
 # `power_get` op (watts now, the last 24 hours and today's kWh). The apps

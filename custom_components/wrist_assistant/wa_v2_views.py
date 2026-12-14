@@ -1848,7 +1848,8 @@ def _house_refused(ctx: _OpContext, err: Exception) -> Response:
 
 async def _op_house_get(ctx: _OpContext) -> Response:
     """Leaving and Hush as the house is now: ``{full?}``. Reply ``{"ok": true,
-    "leave", "kept", "playing", "hushed", "undo", "all"?}`` (house.py)."""
+    "leave", "kept", "playing", "hushed", "undo", "all"?, "lockup"}``
+    (house.py)."""
     from .house import HouseError, async_house
 
     try:
@@ -1895,14 +1896,34 @@ async def _op_house_hush(ctx: _OpContext) -> Response:
 
 
 async def _op_house_rules_set(ctx: _OpContext) -> Response:
-    """Saves what Leaving keeps on and the switches it turns off too:
-    ``{keep, add}``. Reply ``{"ok": true, ...house_get with all}``."""
+    """Saves what Leaving keeps on and the switches it turns off too, and
+    what Lock Up never checks or checks too: ``{keep?, add?, lockup_skip?,
+    lockup_add?}``, a list left out kept as it is. Reply ``{"ok": true,
+    ...house_get with all}``."""
     from .house import HouseError, async_house_rules_set
 
     try:
         reply = await async_house_rules_set(
-            ctx.hass, ctx.payload.get("keep"), ctx.payload.get("add"), ctx.user_id
+            ctx.hass,
+            ctx.payload.get("keep"),
+            ctx.payload.get("add"),
+            ctx.user_id,
+            lockup_skip=ctx.payload.get("lockup_skip"),
+            lockup_add=ctx.payload.get("lockup_add"),
         )
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_house_lock_up(ctx: _OpContext) -> Response:
+    """Lock Up: locks and closes, then arms the alarm away, ``{skip?, arm?,
+    bypass?, code?, anyway?}``. Reply ``{"ok": true, "result", "held_for",
+    "changed", "failed", "armed", ...house_get}`` (house.py)."""
+    from .house import HouseError, async_house_lock_up
+
+    try:
+        reply = await async_house_lock_up(ctx.hass, ctx.payload, ctx.user_id, ctx.new_context())
     except HouseError as err:
         return _house_refused(ctx, err)
     return ctx.signed_json({"ok": True, **reply})
@@ -7944,6 +7965,8 @@ _OP_HANDLERS: dict[str, Any] = {
     "house_undo": _op_house_undo,
     "house_hush": _op_house_hush,
     "house_rules_set": _op_house_rules_set,
+    # Lock Up (house.py).
+    "house_lock_up": _op_house_lock_up,
     "doorbell_list": _op_doorbell_list,
     "doorbell_get": _op_doorbell_get,
     "doorbell_set": _op_doorbell_set,

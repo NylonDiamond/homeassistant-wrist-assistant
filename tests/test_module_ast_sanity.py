@@ -406,6 +406,14 @@ def test_live_watts_is_wired() -> None:
         assert "self._live_watts.forget(watch_id)" in _function_source("api.py", name), name
 
 
+def test_house_lockup_is_wired() -> None:
+    """Lock Up (house.py): the capability is advertised and its op is routed."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(HOUSE_LOCKUP_CAPABILITY)" in setup
+    views = (_PKG / "wa_v2_views.py").read_text()
+    assert '"house_lock_up": _op_house_lock_up,' in views
+
+
 def test_doorbell_is_wired() -> None:
     """Doorbell (doorbell.py): the capability is advertised, the listener
     starts once Home Assistant has started, and the ops are routed."""
