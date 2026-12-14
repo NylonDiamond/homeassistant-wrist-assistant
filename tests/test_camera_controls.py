@@ -880,3 +880,9 @@ def test_a_reolink_hls_playlist_is_handed_over_as_it_is(cc):
     assert hls_path("/api/reolink/hls/ENTRY/abc123/playlist.m3u8") is None
     assert hls_path("/api/reolink/video/ENTRY/3/sub/download/eHl6") is None
     assert hls_path("") is None
+
+
+def test_a_sensor_that_flickers_shows_once(cc):
+    changes = {"binary_sensor.door_motion": [("on", 1000.0), ("off", 1010.0), ("on", 1040.0), ("off", 1050.0), ("on", 1500.0), ("off", 1510.0)]}
+    events = cc.build_events(changes, {"binary_sensor.door_motion": "motion"}, 0)
+    assert [(e["at"], e["end"]) for e in events] == [(1500, 1510), (1000, 1050)]

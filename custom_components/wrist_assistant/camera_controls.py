@@ -305,8 +305,19 @@ def build_events(
         for event in events
         if event["kind"] != "motion" or not any(abs(event["at"] - at) <= MOTION_MERGE_S for at in specific)
     ]
-    kept.sort(key=lambda event: (-event["at"], KINDS.index(event["kind"])))
-    return kept[:MAX_EVENTS]
+    # One kind that turns on again within a minute of its last end is the
+    # same detection: a sensor that flickers off and on shows once.
+    kept.sort(key=lambda event: (event["kind"], event["at"]))
+    merged: list[dict[str, Any]] = []
+    for event in kept:
+        last = merged[-1] if merged and merged[-1]["kind"] == event["kind"] else None
+        if last is not None and (last["end"] is None or event["at"] - last["end"] <= MOTION_MERGE_S):
+            if last["end"] is not None:
+                last["end"] = event["end"]
+            continue
+        merged.append(dict(event))
+    merged.sort(key=lambda event: (-event["at"], KINDS.index(event["kind"])))
+    return merged[:MAX_EVENTS]
 
 
 def parts_reply(
