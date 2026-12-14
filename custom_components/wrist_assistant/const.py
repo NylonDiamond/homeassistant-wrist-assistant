@@ -736,6 +736,12 @@ HOUSE_SWEEP_CAPABILITY = "house_sweep"
 # `lockup_skip` and `lockup_add`. The apps show the Lock Up tile and menu
 # icons only when they see this.
 HOUSE_LOCKUP_CAPABILITY = "house_lockup"
+# Home Check (home_check.py, app repo docs/home_check_plan_2026-12.md): the
+# signed `home_check_get`, `home_check_hide`, `home_check_install`,
+# `home_check_skip`, `home_check_backup` and `home_check_restart` ops, low
+# batteries, offline devices, updates and backups in one check. The apps show
+# the Home Check tile only when they see this.
+HOME_CHECK_CAPABILITY = "home_check"
 # Live watts (live_watts.py): `watts` on the delta reply for each subscribed
 # plug, light or fan with a power meter on its device, and the signed
 # `power_get` op (watts now, the last 24 hours and today's kWh). The apps

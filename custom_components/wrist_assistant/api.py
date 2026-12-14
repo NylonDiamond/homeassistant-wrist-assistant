@@ -456,8 +456,8 @@ _SLIM_ATTRIBUTES: dict[str, set[str]] = {
     },
     "update": {
         "friendly_name", "installed_version", "latest_version", "skipped_version",
-        "in_progress", "release_summary", "release_url", "title",
-        "supported_features", "icon", "entity_picture",
+        "in_progress", "update_percentage", "release_summary", "release_url",
+        "title", "supported_features", "icon", "entity_picture",
     },
     "device_tracker": {
         "friendly_name", "source_type", "latitude", "longitude",

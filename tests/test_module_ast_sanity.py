@@ -414,6 +414,17 @@ def test_house_lockup_is_wired() -> None:
     assert '"house_lock_up": _op_house_lock_up,' in views
 
 
+def test_home_check_is_wired() -> None:
+    """Home Check (home_check.py): the capability is advertised, its six ops
+    are routed, and an update's percent rides the slim attributes."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(HOME_CHECK_CAPABILITY)" in setup
+    views = (_PKG / "wa_v2_views.py").read_text()
+    for op in ("get", "hide", "install", "skip", "backup", "restart"):
+        assert f'"home_check_{op}": _op_home_check_{op},' in views, op
+    assert '"update_percentage"' in (_PKG / "api.py").read_text()
+
+
 def test_doorbell_is_wired() -> None:
     """Doorbell (doorbell.py): the capability is advertised, the listener
     starts once Home Assistant has started, and the ops are routed."""

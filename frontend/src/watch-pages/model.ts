@@ -375,8 +375,9 @@ export const WATCH_KIND_FALLBACK_LABELS: Readonly<Record<string, string>> = {
   music_hub: tileApp.musicHub.add.customLabel,
 };
 
-/** The whole-house tiles (`house.leaving`, `house.hush`, `house.lockup`, app
- * repo docs/leaving_hush_plan_2026-12.md and docs/lock_up_plan_2026-12.md),
+/** The whole-house tiles (`house.leaving`, `house.hush`, `house.lockup`,
+ * `house.check`, app repo docs/leaving_hush_plan_2026-12.md,
+ * docs/lock_up_plan_2026-12.md and docs/home_check_plan_2026-12.md),
  * by entity id: the name and SF Symbol
  * each draws with none of its own (`tile-app.json` `house.add`). */
 export const WATCH_HOUSE_TILES: Readonly<Record<string, { customLabel: string; icon: string }>> = Object.fromEntries(

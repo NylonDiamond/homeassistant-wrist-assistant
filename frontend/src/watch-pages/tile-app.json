@@ -2727,7 +2727,7 @@
     "minAppVersion": "3.3"
   },
   "house": {
-    "note": "Leaving, Hush and Lock Up (docs/leaving_hush_plan_2026-12.md and docs/lock_up_plan_2026-12.md in the app repo): three fixed ids, house.leaving, house.hush and house.lockup, with no Home Assistant entity, drawn by both devices. Each may be on a page once. A tap runs it (houseSweep); a hold on Leaving opens its list. Lock Up never runs from a tap: a tap or hold opens its list. The devices ask the integration's house_get for the status line. No hold menu, no task of its own.",
+    "note": "Leaving, Hush, Lock Up and Home Check (docs/leaving_hush_plan_2026-12.md, docs/lock_up_plan_2026-12.md and docs/home_check_plan_2026-12.md in the app repo): four fixed ids, house.leaving, house.hush, house.lockup and house.check, with no Home Assistant entity, drawn by both devices. Each may be on a page once. A tap runs it (houseSweep); a hold on Leaving opens its list. Lock Up never runs from a tap: a tap or hold opens its list. Home Check is calm glass with its icon red while something counts, never filled, and a tap or hold opens its sheet. The devices ask the integration's house_get (home_check_get for Home Check) for the status line. No hold menu, no task of its own.",
     "add": {
       "leaving": {
         "entityId": "house.leaving",
@@ -2748,6 +2748,13 @@
         "icon": "lock.fill",
         "hex": "#30D158",
         "customLabel": "Lock Up",
+        "chip": "Others"
+      },
+      "check": {
+        "entityId": "house.check",
+        "icon": "exclamationmark.shield.fill",
+        "hex": "#FF453A",
+        "customLabel": "Home Check",
         "chip": "Others"
       }
     },

@@ -424,7 +424,7 @@ describe("the add dialog's order", () => {
     const at = order.map((marker) => text.indexOf(marker));
     for (const [i, marker] of order.entries()) expect(at[i], marker).toBeGreaterThanOrEqual(0);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(WATCH_APP_ADD_BUTTONS.map((b) => b.label)).toEqual(["Music", "Template", "Assist", "Speak", "Point control", "Leaving", "Hush", "Lock Up"]);
+    expect(WATCH_APP_ADD_BUTTONS.map((b) => b.label)).toEqual(["Music", "Template", "Assist", "Speak", "Point control", "Leaving", "Hush", "Lock Up", "Home Check"]);
     // Every kind says what it does.
     for (const words of [WATCH_ADD_KIND_WORDS.spacer, WATCH_ADD_KIND_WORDS.header, WATCH_ADD_KIND_WORDS.pageLink, WATCH_ADD_KIND_WORDS.peekLink, ...WATCH_APP_ADD_BUTTONS]) {
       expect(text).toContain(`<span class="at-kind-hint">${words.hint}</span>`);

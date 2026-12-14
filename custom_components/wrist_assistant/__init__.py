@@ -57,6 +57,7 @@ from .const import (
     ROOM_TAB_CAPABILITY,
     HOUSE_SWEEP_CAPABILITY,
     HOUSE_LOCKUP_CAPABILITY,
+    HOME_CHECK_CAPABILITY,
     LIVE_WATTS_CAPABILITY,
     DOORBELL_CAPABILITY,
     CAMERA_TALK_CAPABILITY,
@@ -1411,6 +1412,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # Lock Up (house.py): rides the house replies, and its check lists live
     # in the same Store.
     coordinator.register_capability(HOUSE_LOCKUP_CAPABILITY)
+    # Home Check (home_check.py): reads the registries, the recorder and the
+    # backup manager when a device asks; the hides load from their Store on
+    # first use.
+    coordinator.register_capability(HOME_CHECK_CAPABILITY)
     # Live watts (live_watts.py): the links follow the registries, and a
     # power sensor's change wakes the devices subscribed to its switch.
     live_watts = LiveWatts(hass)

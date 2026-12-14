@@ -1929,6 +1929,97 @@ async def _op_house_lock_up(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **reply})
 
 
+_HOME_CHECK_STATUS = {
+    "invalid": 400,
+    "not_found": 404,
+    "busy": 409,
+    "no_backup": 409,
+    # 409, as not_permitted: apps before 3.2 read a 403 as a failed sign-in.
+    "not_admin": NOT_PERMITTED_STATUS,
+    "not_permitted": NOT_PERMITTED_STATUS,
+}
+
+
+def _home_check_refused(ctx: _OpContext, err: Exception) -> Response:
+    return ctx.signed_json(
+        {"ok": False, "error": err.code, "message": str(err)},  # type: ignore[attr-defined]
+        status=_HOME_CHECK_STATUS.get(err.code, 400),  # type: ignore[attr-defined]
+    )
+
+
+async def _op_home_check_get(ctx: _OpContext) -> Response:
+    """Home Check as the house is now. Reply ``{"ok": true, "count",
+    "batteries", "offline", "offline_waiting", "offline_gone", "updates",
+    "backup", "hidden", "job", "admin"}`` (home_check.py)."""
+    from .home_check import HomeCheckError, async_home_check_get
+
+    try:
+        reply = await async_home_check_get(ctx.hass, ctx.user_id)
+    except HomeCheckError as err:
+        return _home_check_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_home_check_hide(ctx: _OpContext) -> Response:
+    """Hides a row for this person: ``{key, how, off?}``, ``how`` one of
+    ``week``, ``battery``, ``forever``, ``off`` true undoes. Reply the check."""
+    from .home_check import HomeCheckError, async_home_check_hide
+
+    try:
+        reply = await async_home_check_hide(ctx.hass, ctx.payload, ctx.user_id)
+    except HomeCheckError as err:
+        return _home_check_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_home_check_install(ctx: _OpContext) -> Response:
+    """Starts installing an update, after a backup when asked: ``{entity_id,
+    backup}``. Answers at once with the check and its ``job``."""
+    from .home_check import HomeCheckError, async_home_check_install
+
+    try:
+        reply = await async_home_check_install(ctx.hass, ctx.payload, ctx.user_id, ctx.new_context())
+    except HomeCheckError as err:
+        return _home_check_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_home_check_skip(ctx: _OpContext) -> Response:
+    """Skips an update's version, or clears the skip: ``{entity_id, off?}``.
+    Reply the check."""
+    from .home_check import HomeCheckError, async_home_check_skip
+
+    try:
+        reply = await async_home_check_skip(ctx.hass, ctx.payload, ctx.user_id, ctx.new_context())
+    except HomeCheckError as err:
+        return _home_check_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_home_check_backup(ctx: _OpContext) -> Response:
+    """Starts a backup with the automatic backup settings. Answers at once
+    with the check and its ``job``."""
+    from .home_check import HomeCheckError, async_home_check_backup
+
+    try:
+        reply = await async_home_check_backup(ctx.hass, ctx.user_id, ctx.new_context())
+    except HomeCheckError as err:
+        return _home_check_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_home_check_restart(ctx: _OpContext) -> Response:
+    """Restarts Home Assistant, for an admin only (else ``not_admin``).
+    Reply ``{"ok": true}``."""
+    from .home_check import HomeCheckError, async_home_check_restart
+
+    try:
+        reply = await async_home_check_restart(ctx.hass, ctx.user_id, ctx.new_context())
+    except HomeCheckError as err:
+        return _home_check_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
 _DOORBELL_STATUS = {
     "invalid": 400,
     "not_found": 404,
@@ -7967,6 +8058,13 @@ _OP_HANDLERS: dict[str, Any] = {
     "house_rules_set": _op_house_rules_set,
     # Lock Up (house.py).
     "house_lock_up": _op_house_lock_up,
+    # Home Check (home_check.py).
+    "home_check_get": _op_home_check_get,
+    "home_check_hide": _op_home_check_hide,
+    "home_check_install": _op_home_check_install,
+    "home_check_skip": _op_home_check_skip,
+    "home_check_backup": _op_home_check_backup,
+    "home_check_restart": _op_home_check_restart,
     "doorbell_list": _op_doorbell_list,
     "doorbell_get": _op_doorbell_get,
     "doorbell_set": _op_doorbell_set,
