@@ -72,6 +72,27 @@ def test_a_setting_switch_does_not_make_two_switches(lw) -> None:
     assert lw.pick_links("switch.kettle", rows, "Kettle").power == "sensor.meter"
 
 
+def test_a_switch_shown_as_a_light_is_not_a_second_outlet(lw) -> None:
+    # Jesse's SL60W: a Kasa plug, its switch also shown as a light
+    # ("Change device type"), and a meter he renamed "NAS Wattage".
+    rows = [
+        row("switch.kasa_five_metered", "SL60W"),
+        {**row("light.metered_switch", "SL60W"), "platform": "switch_as_x"},
+        row("switch.metered_plug_led", "Metered Switch LED", category="config"),
+        power("sensor.metered_plug_current_consumption", "NAS Wattage"),
+        energy("sensor.metered_plug_today_s_consumption", "Metered Switch Today's consumption"),
+    ]
+    link = lw.pick_links("switch.kasa_five_metered", rows, "Metered Switch")
+    assert link.power == "sensor.metered_plug_current_consumption"
+    assert lw.pick_links("light.metered_switch", rows, "Metered Switch").power == link.power
+
+
+def test_a_meter_in_watts_spelled_out_links(lw) -> None:
+    rows = [row("switch.outlet", "Outlet"), power("sensor.watts", "Outlet Watts", unit="Watts")]
+    assert lw.pick_links("switch.outlet", rows, "Outlet").power == "sensor.watts"
+    assert lw.watts_of("12.4", "Watts") == 12
+
+
 def test_two_outlets_and_one_total_meter_link_neither(lw) -> None:
     rows = [
         row("switch.strip_outlet_1", "Strip Outlet 1"),

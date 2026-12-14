@@ -62,8 +62,19 @@ _LOGGER = logging.getLogger(__name__)
 
 SWITCH_DOMAINS = frozenset({"switch", "light", "fan"})
 # Each unit and what one of it is in watts, or in kWh.
-POWER_UNITS = {"W": 1.0, "kW": 1000.0}
-ENERGY_UNITS = {"Wh": 0.001, "kWh": 1.0}
+# Read without case, so a Tuya meter's "Watts" counts as W.
+POWER_UNITS = {"w": 1.0, "watt": 1.0, "watts": 1.0, "kw": 1000.0}
+ENERGY_UNITS = {"wh": 0.001, "kwh": 1.0}
+# Entities that only stand for another one on the same device, such as a
+# switch shown as a light ("Change device type"): never a second outlet.
+WRAPPER_PLATFORMS = frozenset({"switch_as_x", "group", "template"})
+
+
+def unit_factor(unit: Any, units: Mapping[str, float]) -> float | None:
+    """What one ``unit`` is in watts (or kWh), or None for another unit."""
+    if not isinstance(unit, str):
+        return None
+    return units.get(unit.strip().lower())
 
 # The wake rule.
 WAKE_SHARE = 0.10
@@ -133,7 +144,7 @@ def number(raw: Any) -> float | None:
 
 def watts_of(state: Any, unit: Any) -> float | int | None:
     """A power sensor's state as rounded watts, or None."""
-    factor = POWER_UNITS.get(unit) if isinstance(unit, str) else None
+    factor = unit_factor(unit, POWER_UNITS)
     value = number(state)
     if factor is None or value is None:
         return None
@@ -229,7 +240,7 @@ def _is_sensor(row: Mapping[str, Any], device_class: str, units: Mapping[str, fl
         domain_of(row["entity_id"]) == "sensor"
         and not row.get("disabled")
         and row.get("device_class") == device_class
-        and row.get("unit") in units
+        and unit_factor(row.get("unit"), units) is not None
     )
 
 
@@ -274,8 +285,10 @@ def pick_links(asked: str, rows: Iterable[Mapping[str, Any]], device_name: str |
         if domain_of(row["entity_id"]) in SWITCH_DOMAINS
         and not row.get("disabled")
         and (row["entity_id"] == asked or not row.get("category"))
+        and row.get("platform") not in WRAPPER_PLATFORMS
     ]
-    alone = len(switches) == 1
+    # A wrapper asked for itself stands for the device's one outlet.
+    alone = len(switches) == 1 or (not switches and own.get("platform") in WRAPPER_PLATFORMS)
     powers = [row for row in rows if _is_sensor(row, "power", POWER_UNITS)]
     energies = [row for row in rows if _is_sensor(row, "energy", ENERGY_UNITS)]
     return Link(
@@ -447,6 +460,7 @@ class LiveWatts:
             "entity_id": item.entity_id,
             "disabled": item.disabled_by is not None,
             "category": getattr(item.entity_category, "value", item.entity_category),
+            "platform": item.platform,
             "device_class": item.device_class or item.original_device_class or attributes.get("device_class"),
             "unit": attributes.get("unit_of_measurement") if state is not None else item.unit_of_measurement,
             "name": attributes.get("friendly_name"),
@@ -593,7 +607,7 @@ async def async_power(hass: Any, live_watts: LiveWatts | None, entity_id: Any, u
     series: list[list[float | int]] = []
     today_kwh: float | None = None
     if "recorder" in hass.config.components:
-        series = await _async_series(hass, power, POWER_UNITS.get(unit, 1.0))
+        series = await _async_series(hass, power, unit_factor(unit, POWER_UNITS) or 1.0)
         if energy is not None:
             today_kwh = await _async_today_kwh(hass, energy)
     return {
@@ -678,7 +692,7 @@ async def _async_today_kwh(hass: Any, energy: str) -> float | None:
     except Exception as err:  # noqa: BLE001 (the history below may still answer)
         _LOGGER.debug("No statistics for %s: %s", energy, err)
     state = hass.states.get(energy)
-    factor = ENERGY_UNITS.get(state.attributes.get("unit_of_measurement")) if state is not None else None
+    factor = unit_factor(state.attributes.get("unit_of_measurement"), ENERGY_UNITS) if state is not None else None
     if factor is None:
         return None
     try:
