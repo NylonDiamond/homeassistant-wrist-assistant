@@ -8102,7 +8102,8 @@ async def _op_areas_get(ctx: _OpContext) -> Response:
                           "device_model": <str> | null,
                           "entity_category": <str> | null,
                           "hidden": <bool>}],
-            "floors": [{"id", "name", "level": <int> | null}]}
+            "floors": [{"id", "name", "level": <int> | null}],
+            "user_name": <str> | null}
 
     Every area, sorted by name, its entity ids sorted, with the Home
     Assistant floor it is on. ``entities`` is every entity with a state,
@@ -8117,13 +8118,20 @@ async def _op_areas_get(ctx: _OpContext) -> Response:
     iPhone's "Which floor are you on?" before a scan. Older apps ignore the
     keys they do not know. An entity's own area wins over its device's;
     disabled entities are left out, hidden ones kept (see
-    ``home_areas.py``). Read only, and open to any paired device.
+    ``home_areas.py``). ``user_name`` is the name of the Home Assistant user
+    the calling device is bound to, trimmed, null for a device bound to no
+    one or a user with no name: the iPhone's Assist reads "the office" as
+    the room that carries that person's name. Read only, and open to any
+    paired device.
     """
+    user = await ctx.hass.auth.async_get_user(ctx.user_id) if ctx.user_id else None
+    name = getattr(user, "name", None)
     return ctx.signed_json({
         "ok": True,
         "areas": home_areas(ctx.hass),
         "entities": home_entities(ctx.hass),
         "floors": home_floors(ctx.hass),
+        "user_name": (name.strip() or None) if isinstance(name, str) else None,
     })
 
 

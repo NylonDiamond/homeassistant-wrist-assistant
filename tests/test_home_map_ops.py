@@ -69,6 +69,8 @@ class _Ctx:
         self.hass = env.hass
         self.domain_data = env.domain
         self.watch_id = watch_id
+        # The Home Assistant user the device is bound to, None for no one.
+        self.user_id = env.bound.get(watch_id)
         self.payload = payload
         self.body = json.dumps(payload).encode() if body is None else body
 
@@ -240,8 +242,15 @@ def _state(entity_id: str, friendly_name, device_class=None):
 def env():
     with loaded_package() as loaded:
         registries = _Registries()
+        users: dict[str, Any] = {}
+
+        async def get_user(user_id: str) -> Any:
+            return users.get(user_id)
+
         hass = types.SimpleNamespace(
-            data={}, states=types.SimpleNamespace(async_all=lambda: list(registries.states))
+            data={},
+            states=types.SimpleNamespace(async_all=lambda: list(registries.states)),
+            auth=types.SimpleNamespace(async_get_user=get_user),
         )
         sys.modules["homeassistant.helpers.area_registry"] = types.SimpleNamespace(
             async_get=lambda h: types.SimpleNamespace(async_list_areas=lambda: list(registries.areas))
@@ -288,6 +297,8 @@ def env():
             store=store,
             domain=domain,
             hass=hass,
+            users=users,
+            bound={},
             registries=registries,
             areas=areas,
             relay=relay,
@@ -540,8 +551,21 @@ def test_areas_get_lists_every_area_and_its_entities(env) -> None:
         reply = op(env, "_op_areas_get", {}, watch_id=watch_id)
         assert (reply.status, reply.body) == (
             200,
-            {"ok": True, "areas": AREAS, "entities": ENTITIES, "floors": FLOORS},
+            {"ok": True, "areas": AREAS, "entities": ENTITIES, "floors": FLOORS, "user_name": None},
         )
+
+
+def test_areas_get_names_the_user_the_device_is_bound_to(env) -> None:
+    env.users["u-jesse"] = types.SimpleNamespace(name="  Jesse Skelton ")
+    env.users["u-blank"] = types.SimpleNamespace(name="   ")
+    env.bound[IPHONE] = "u-jesse"
+    assert op(env, "_op_areas_get", {}).body["user_name"] == "Jesse Skelton"
+    # A watch bound to no one, a user with no name, and a user that is gone.
+    assert op(env, "_op_areas_get", {}, watch_id=WATCH).body["user_name"] is None
+    env.bound[IPHONE] = "u-blank"
+    assert op(env, "_op_areas_get", {}).body["user_name"] is None
+    env.bound[IPHONE] = "u-gone"
+    assert op(env, "_op_areas_get", {}).body["user_name"] is None
 
 
 def test_floors_sort_by_level_with_no_level_last_then_by_name(env) -> None:
