@@ -1,6 +1,7 @@
-// The tile inspector's head (`tile-head.ts`): Controls names the entity by its
-// friendly name, area and id; the row holds the Name, how many parts are
-// changed with Reset all, then the tile's actions; Copy look and Paste look;
+// The tile inspector's head (`tile-head.ts`): Device names the entity by its
+// friendly name, area and id; the head holds the way back, the Name and the
+// Show on chips; the top card's foot holds how many parts are changed with
+// Reset all, then the tile's actions; Copy look and Paste look;
 // and the selected tile on the stage and the settings talking to each other,
 // a row under the pointer lighting its part of the tile and a press on a part
 // of the tile going to its section.
@@ -155,6 +156,14 @@ function head(el: Editor): string {
   return text.slice(from, part >= 0 ? part : text.indexOf(`<div class="ts-cards">`, from));
 }
 
+/** The top card's foot: the changed line and the tile's actions, its last row. */
+function foot(el: Editor): string {
+  const text = flat(inspector(el));
+  const from = text.indexOf(`<div class="ts-head-side ts-head-foot"`);
+  if (from < 0) throw new Error("no foot");
+  return text.slice(from, text.indexOf(`<div class="ts-cards">`, from));
+}
+
 function hostOf(el: Editor): TileSettingsHost {
   const page = el.currentPage()!;
   return el.tileSettingsHost(page, (page.items as WatchPageTile[]).find((t) => t.id === DIMMER)!)!;
@@ -203,12 +212,23 @@ describe("what the tile controls", () => {
 });
 
 describe("the head's row", () => {
-  it("draws the way back, the Name, the Tile on chips, the changed line, then Duplicate, Copy look, Paste look and Delete, and no facts", () => {
+  it("draws the way back, the Name and the Show on chips, and no changed line, actions or facts", () => {
     const text = head(editor(hallPage(), DIMMER));
-    const order = [`class="pe-path-back"`, `aria-label="Name"`, "pe-tile-screens", `class="ts-head-changed"`, "pe-strip-dup", "pe-strip-copy", "pe-strip-paste", "pe-strip-del pe-del-tile"].map((m) => text.indexOf(m));
+    const order = [`class="pe-path-back"`, `aria-label="Name"`, "pe-tile-screens"].map((m) => text.indexOf(m));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    for (const gone of ["ts-pill", "ts-head-pills", "pe-head-pic"]) expect(text, gone).not.toContain(gone);
+    for (const gone of ["ts-head-changed", "pe-strip-dup", "pe-strip-copy", "pe-strip-paste", "pe-strip-del", "ts-pill", "ts-head-pills", "pe-head-pic"]) expect(text, gone).not.toContain(gone);
+  });
+
+  it("leaves the changed line, then Duplicate, Copy look, Paste look and Delete, to the top card's foot, after its last part", () => {
+    const el = editor(hallPage(), DIMMER);
+    const text = foot(el);
+    const order = [`class="ts-head-changed"`, "pe-strip-dup", "pe-strip-copy", "pe-strip-paste", "pe-strip-del pe-del-tile"].map((m) => text.indexOf(m));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    const all = flat(inspector(el));
+    const top = all.slice(all.indexOf(`<section class="ts-top" `), all.indexOf(`<div class="ts-cards">`));
+    expect(top.indexOf(`class="ts-head-side ts-head-foot"`)).toBeGreaterThan(top.lastIndexOf(`<section class="ts-sec `));
   });
 
   it("stands above the top card's parts", () => {
@@ -257,8 +277,10 @@ describe("the Watch and iPhone chips", () => {
     const on = text.indexOf(`<div class="pe-tile-screens" role="group" aria-label=Show on>`);
     expect(on).toBeGreaterThan(-1);
     expect(on).toBeGreaterThan(text.indexOf(`aria-label="Name"`));
-    expect(on).toBeLessThan(text.indexOf(`class="ts-head-side"`));
-    expect(text.slice(text.indexOf(`<section class="ts-grp" data-group=where `))).not.toContain("pe-tile-screens");
+    expect(on).toBeLessThan(text.indexOf(`data-part=entity `));
+    // Only the head holds them: not Show it, not the foot, not the cards.
+    expect(text.indexOf(`data-part=visibility `)).toBeGreaterThan(on);
+    expect(text.slice(text.indexOf(`data-part=entity `))).not.toContain("pe-tile-screens");
     const line = text.slice(on);
     expect(line).toContain(`<span class="lt-lead">Show on</span>`);
     expect([...line.matchAll(/<span class="lt-name">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(["Watch", "iPhone"]);
@@ -275,10 +297,10 @@ describe("the head's changed line", () => {
   it("counts the parts the groups count, then Reset all, which is off at the defaults", () => {
     const plain = editor(hallPage(), DIMMER);
     expect(tileHeadChangedCount(hostOf(plain))).toBe(0);
-    expect(head(plain)).toMatch(/<div class="ts-head-changed">\s*<button type="button" class="link ts-reset-btn" \?disabled=true/);
+    expect(foot(plain)).toMatch(/<div class="ts-head-changed">\s*<button type="button" class="link ts-reset-btn" \?disabled=true/);
     const changed = editor(hallPage({ borderStyle: "line", iconSizeOverride: 30 } as Partial<WatchPageTile>), DIMMER);
     expect(tileHeadChangedCount(hostOf(changed))).toBe(2);
-    expect(head(changed)).toMatch(/<i aria-hidden="true"><\/i><span>2 changed<\/span>\s*<button type="button" class="link ts-reset-btn" \?disabled=false[^>]*>Reset all<\/button>/);
+    expect(foot(changed)).toMatch(/<i aria-hidden="true"><\/i><span>2 changed<\/span>\s*<button type="button" class="link ts-reset-btn" \?disabled=false[^>]*>Reset all<\/button>/);
   });
 });
 
@@ -490,12 +512,12 @@ describe("Copy look and Paste look", () => {
 
   it("has Paste look off until a look is copied, then on, on any tile of the page", () => {
     const el = editor(twoLights(), DIMMER);
-    expect(pasteOf(head(el))).toContain("?disabled=true");
-    expect(pasteOf(head(el))).toContain("title=Copy a tile's look first");
+    expect(pasteOf(foot(el))).toContain("?disabled=true");
+    expect(pasteOf(foot(el))).toContain("title=Copy a tile's look first");
     press(inspector(el), "pe-strip-copy");
-    expect(pasteOf(head(el))).toContain("?disabled=false");
+    expect(pasteOf(foot(el))).toContain("?disabled=false");
     el.selectedTileId = OTHER;
-    expect(pasteOf(head(el))).toContain("?disabled=false");
+    expect(pasteOf(foot(el))).toContain("?disabled=false");
   });
 
   it("gives the tile the copied look as one edit, keeping its own icon, name and entity", () => {

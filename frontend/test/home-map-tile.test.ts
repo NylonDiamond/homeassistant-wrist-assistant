@@ -291,26 +291,28 @@ describe("the Home map tile's settings", () => {
     expect(watchTileSettingsSections({ entityId: `home_map.${FLOOR}` })).toEqual(["target", "icon", "text", "border", "visibility", "background"]);
   });
 
-  it("stand in the inspector as one Home map card at the top of What it does, not under the tap", () => {
+  it("stand in the inspector as one Home map card, the kind's own card after Look, not in the top card", () => {
     const { host } = tileHost(`home_map.${FLOOR}`, twoFloors());
     const text = flatten(renderTileInspector(host));
-    const does = text.slice(text.indexOf(`<section class="ts-grp" data-group=does `));
-    // The card is the group's first thing after its title, titled by the
-    // kind, tagged as this tile's, and the Map part under it has no heading
-    // of its own.
-    const at = does.indexOf(`<section class="ts-kind" data-kind=home_map aria-label=Home map>`);
-    expect(at).toBeGreaterThan(does.indexOf(`<h3 class="ts-grp-t">What it does</h3>`));
-    expect(at).toBeLessThan(does.indexOf(`<section class="ts-sec"`));
-    expect(does).toContain(`<div class="ts-sec-h ts-kind-h"><h4>Home map</h4><span class="ts-kind-tag">${TILE_KIND_TAG}</span>`);
-    const card = does.slice(0, does.indexOf(`</section>\n  </section>`));
-    expect(card).toContain(`<section class="ts-sec" data-part=target aria-label=Map>`);
-    expect(card).not.toContain("<h4>Map</h4>");
-    expect(card).not.toContain("<h5>");
-    for (const row of ["<span>Floor</span>", "<span>Room</span>", "Devices", "Room names"]) expect(card, row).toContain(row);
-    // The tap's own sections come after it.
-    expect(does.indexOf("data-part=tapAnimation ")).toBeGreaterThan(does.indexOf("<span>Floor</span>"));
+    const from = text.indexOf(`data-group="kind"`);
+    expect(from).toBeGreaterThan(text.indexOf(`data-group="look"`));
+    const kind = text.slice(from);
+    // The kind's card holds the Home map card first, titled by the kind,
+    // tagged as this tile's, and the Map part under it has no heading of its
+    // own.
+    expect(text).toContain(`<section class="ts-grp ts-groups" data-group="kind" aria-label=Home map><section class="ts-kind" data-kind=home_map aria-label=Home map>`);
+    expect(kind).toContain(`<div class="ts-sec-h ts-kind-h"><h4>Home map</h4><span class="ts-kind-tag">${TILE_KIND_TAG}</span>`);
+    expect(kind).toContain(`<section class="ts-sec" data-part=target aria-label=Map>`);
+    expect(kind).not.toContain("<h4>Map</h4>");
+    expect(kind).not.toContain("<h5>");
+    for (const row of ["<span>Floor</span>", "<span>Room</span>", "Devices", "Room names"]) expect(kind, row).toContain(row);
+    // The tap's animation stands in the top card, before the Look card.
+    const tapAnimation = text.indexOf("data-part=tapAnimation ");
+    expect(tapAnimation).toBeGreaterThan(-1);
+    expect(tapAnimation).toBeLessThan(text.indexOf(`data-group="look"`));
     // Nowhere else.
-    expect(text.slice(0, text.indexOf(`data-group=does `))).not.toContain("<span>Floor</span>");
+    expect(text.slice(0, from)).not.toContain("<span>Floor</span>");
+    expect(text.split("<span>Floor</span>")).toHaveLength(2);
   });
 
   it("pick the floor from the map's floors with a room, and move the tile to it", () => {
@@ -369,7 +371,7 @@ describe("the Home map tile's settings", () => {
       expect(text).toContain('role="radiogroup" aria-label=Look');
       expect(text.split('class="ts-hm-look"').length - 1).toBe(WATCH_HOME_MAP_LOOKS.length);
       for (const [look] of WATCH_HOME_MAP_LOOKS) expect(text).toContain(`data-look=${look}`);
-      expect(text).toMatch(/class="pc-opt on" aria-checked=true\s+data-value=plan/);
+      expect(text).toMatch(/class="pc-opt on " aria-checked=true\s+data-value=plan/);
       expect(watchHomeMapLook(tile() as Record<string, unknown>)).toBe("plan");
       handler(draw(host), ">Night<", "@click=")({ currentTarget: null });
       expect((tile() as Record<string, unknown>).homeMapLook).toBe("night");

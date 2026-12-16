@@ -1,7 +1,7 @@
 // A map page in the page editor (app repo docs/home_map_plan_2026-10.md,
-// "Map page"), against a stand-in Home Assistant: the breadcrumb, the page's
-// Map card with the tile's floor and room and its look keys under "On the
-// watch", the Map page switch in iPhone view (on with and without other
+// "Map page"), against a stand-in Home Assistant: the page's view and its
+// name, the page's Map card with the tile's floor and room and its look keys
+// under "On the watch", the Map page switch in iPhone view (on with and without other
 // tiles, the question, off), the guards that keep the tile out of reach on
 // the stage, and the stage drawing the map over the whole iPhone page.
 
@@ -117,9 +117,18 @@ function editor(page: JsonObject, opts: { preview?: "iphone" | "watch"; map?: bo
 afterEach(() => forgetHomeMap());
 
 describe("a map page in the inspector", () => {
-  it("is named Map page in the breadcrumb and the page picker", () => {
+  it("is named Map page in the page picker and by its switch, which is on, with no breadcrumb over the page's view", () => {
     const t = editor({ mapPage: true, items: [mapTile()] });
-    expect(t.inspector()).toContain(`>${WATCH_MAP_PAGE_WORDS.kind}</span>`);
+    const text = t.inspector();
+    expect(text).not.toContain(`<div class="insp-head">`);
+    expect(text).not.toContain("pe-insp-t");
+    // The page's card first, then the Map card leading the cards under it.
+    const side = text.indexOf(`<div class="pe-pg-side">`);
+    expect(text.indexOf(`<section class="ts-top pe-pg-top"`)).toBeGreaterThan(-1);
+    expect(text.indexOf(`<section class="ts-top pe-pg-top"`)).toBeLessThan(side);
+    expect(text.indexOf("<h4>Map<", side)).toBeGreaterThan(side);
+    expect(text.indexOf("<h4>Map<", side)).toBeLessThan(text.indexOf(`<section class="ts-grp pe-pg-card" data-group=watch`, side));
+    expect(text).toMatch(new RegExp(`class="pe-switch pe-ow-row pe-map-switch">\\s*<span class="pe-ow-t"><span class="pe-ow-l">${WATCH_MAP_PAGE_WORDS.kind}<.*?\\.checked=true`, "s"));
     expect(flat(t.call("renderPagePicker", t.pageNow(), [t.pageNow()], undefined))).toContain(`<span class="pe-bar-meta">Map page</span>`);
   });
 

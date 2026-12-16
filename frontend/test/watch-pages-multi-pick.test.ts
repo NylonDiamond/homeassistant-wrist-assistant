@@ -225,7 +225,7 @@ describe("the inspector over several tiles", () => {
     expect(text).toContain("Glow icon when on (mixed)");
     // Both draw a line border: Style shows it, with no Mixed.
     const style = field(text, "Style");
-    expect(style).toContain(`class="pc-opt on" aria-checked=true\n          data-value=line`);
+    expect(style).toContain(`class="pc-opt on " aria-checked=true\n          data-value=line`);
     expect(style).not.toContain("Mixed");
     // The tile color differs: no swatch is on, and the row says Mixed.
     expect(text).toMatch(/<div class="ts-swatches" role="group" aria-label=[^>]*>\s*<div class="ts-color-form">.*?<i class="ts-color-rule" aria-hidden="true"><\/i><em class="pc-mixed">Mixed<\/em>/s);
@@ -271,14 +271,29 @@ describe("the inspector over several tiles", () => {
     expect(hidden.get("slide")).toEqual(["action"]);
     expect(hidden.get("on")).toBeUndefined();
     const text = flat(renderTileInspector(host));
-    expect(text).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: Tap, Inside the tile.</p>`);
-    expect(text).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: Hold and slide.</p>`);
-    // Size is not drawn for a page's tile even alone (the stage sizes it),
-    // so the line never names it.
-    expect(text).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: Show it.</p>`);
-    // State icons and colors are per state of one entity.
-    expect(text).toContain("State icons and colors: shown when one tile is picked.");
+    // The top card names the one-tile parts of its own and of the kind's and
+    // Hold and slide's cards, which are not drawn. Size is not drawn for a
+    // page's tile even alone (the stage sizes it), so the line never names it.
+    const top = text.slice(text.indexOf(`<section class="ts-top" aria-label="Main settings">`), text.indexOf(`<div class="ts-cards">`));
+    expect(top).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: When tapped, Ask first, Show it, Hold and slide.</p>`);
+    expect(text).not.toContain(`data-group="slide"`);
+    // The Look card names its own.
+    const look = text.slice(text.indexOf(`data-group="look"`));
+    expect(look).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: Layout.</p>`);
+    // And under it the line for the look of each state, which is one tile's.
+    expect(look).toContain(`<p class="hint keep ts-picked-off">State icons and colors: shown when one tile is picked.</p>`);
+    expect(text.match(/class="hint keep ts-picked-off"/g)).toHaveLength(3);
     expect(text).not.toContain(`class="ts-state-row`);
+  });
+
+  // State icons and colors are per state of one entity. The plan
+  // (panel_simple_editor_plan_2026-12.md, step 2) keeps their grey line for
+  // several picked tiles: the Look card draws it under its own grey line.
+  it("says the look for each state is one tile's", () => {
+    const { host } = pickHost(items(), [A, B]);
+    const text = flat(renderTileInspector(host));
+    expect(text).not.toContain(`class="ts-state-row`);
+    expect(text).toContain("State icons and colors: shown when one tile is picked.");
   });
 
   it("keeps State out for tiles of different kinds, whose rows differ", () => {
@@ -292,10 +307,19 @@ describe("the inspector over several tiles", () => {
 describe("pointing at a choice", () => {
   const items = () => [tile(A, "light.desk", 0), tile(B, "light.hall", 2)];
 
+  /** The inspector with the Icon row's More open, where When off stands. */
+  const withIconMore = (host: TileSettingsHost) => {
+    const folded = renderTileInspector(host);
+    expect(flat(folded)).not.toContain(`aria-label=When off`);
+    fire(folded, `title=More settings of the icon `);
+    return renderTileInspector(host);
+  };
+
   it("draws it on every picked tile, names it for the stage, and never touches the draft", () => {
     const { host, draft, updates } = pickHost(items(), [A, B]);
     const before = draft.document;
-    const drawn = renderTileInspector(host);
+    const drawn = withIconMore(host);
+    expect(draft.document).toBe(before);
     fire(drawn, `data-value=keep `, "@pointerenter=");
     expect(watchTileIconSettings(watchTriedTile(host.uiState, A)!).dimWhenOff.value).toBe(false);
     expect(watchTileIconSettings(watchTriedTile(host.uiState, B)!).dimWhenOff.value).toBe(false);
@@ -330,7 +354,7 @@ describe("pointing at a choice", () => {
 
   it("is stale once the draft moves on", () => {
     const { host, draft } = pickHost(items(), [A, B]);
-    fire(renderTileInspector(host), `data-value=keep `, "@pointerenter=");
+    fire(withIconMore(host), `data-value=keep `, "@pointerenter=");
     expect(watchTriedTile(host.uiState, A, draft.document)).toBeDefined();
     draft.apply(setWatchTileColor(draft.document, PAGE_ID, B, "#FF0000"));
     expect(watchTriedTile(host.uiState, A, draft.document)).toBeUndefined();

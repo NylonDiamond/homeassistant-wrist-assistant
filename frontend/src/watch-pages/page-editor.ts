@@ -6702,13 +6702,6 @@ export class WaPageEditor extends LitElement {
       100% { background-color: transparent; }
     }
     @media (prefers-reduced-motion: reduce) { .ts-insp .pe-found { animation: none; } }
-    /* The page's own cards in one to three columns by the inspector's own
-       width, pure CSS: a column balances by height and keeps the cards in
-       reading order, top to bottom then across, and never splits a card. */
-    .pe-insp-cols { column-count: 1; column-gap: 14px; }
-    .pe-insp-cols > * { break-inside: avoid; }
-    @container insp (min-width: 760px) { .pe-insp-cols { column-count: 2; } }
-    @container insp (min-width: 1080px) { .pe-insp-cols { column-count: 3; } }
     .pe-head-tile { position: relative; display: block; flex: none; pointer-events: none; }
     /* With Free on, the Arrangement's live tile takes presses on its parts
        only. */

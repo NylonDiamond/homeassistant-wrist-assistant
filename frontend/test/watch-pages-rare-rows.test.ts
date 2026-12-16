@@ -1,14 +1,18 @@
 // The tile inspector's rare rows and its Hold and slide pad (tile-settings.ts).
 //
-// The rare rows (the state icons, the icon's size and shadow, Animate while on,
-// the label's font size and shadow, the state's text size and shadow, the
-// bar's border and shadow, the tap's animation) are always drawn now. The one
-// fold left is a Custom layout's Exact place in the top card: which row carries
-// it, when it stands open because the part holds a value of its own, what its
-// More line names, and how its open state is kept.
+// What is on the tile is drawn as rows (`renderOnRows`): the icon, the name and
+// each card of the State settings is one row with its Style, Color and Size.
+// The rare settings of a row (the icon's glow and When off, the name's design
+// and shadow, the state's shadow, the bar's border and shadow) stand under the
+// row's own More, which opens them under it and is kept in the editor's view
+// state. The one More line of the old kind left is a Custom layout's Exact
+// place in the Look card's lead: which row carries it, when it stands open
+// because the part holds a value of its own, what it names, and how its open
+// state is kept.
 //
-// Hold and slide is one arrow pad: four direction buttons around a small
-// tile, and the picked direction's rows in one box under it.
+// Hold and slide is one arrow pad, in a card that starts folded: four
+// direction buttons around a small tile, and the picked direction's rows in
+// one box under it.
 //
 // No DOM: the settings are drawn to their Lit templates and read as text,
 // and a button is pressed by calling the handler its template holds.
@@ -18,10 +22,11 @@ import { describe, expect, it } from "vitest";
 import { SymbolBrowser } from "../src/symbols.js";
 import { WatchPagesDraft } from "../src/watch-pages/draft.js";
 import { NO_ICONS, type TileSettingsHost } from "../src/watch-pages/editor-host.js";
-import { sectionOpen } from "../src/watch-pages/fold-memory.js";
+import { sectionOpen, setSectionOpen } from "../src/watch-pages/fold-memory.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import { watchHoldSlideMenus } from "../src/watch-pages/tile-settings-options.js";
 import {
+  INSPECTOR_FOLD_MODULE,
   MORE_FOLD_MODULE,
   renderTileInspector,
   slideArrowWords,
@@ -136,10 +141,39 @@ function tileHost(t: WatchPageTile, uiState = new Map<string, unknown>()): { hos
 /** One section of the settings, in the top card or a card, from its heading
  * to the next section. */
 function part(text: string, id: string): string {
-  const at = text.search(new RegExp(`<section class="ts-sec( ts-top-part)?" data-part=${id} `));
+  const at = text.search(new RegExp(`<section class="ts-sec( ts-top-part| ts-top-rows)?" data-part=${id} `));
   if (at < 0) throw new Error(`no ${id} section`);
-  const next = text.slice(at + 1).search(/<section class="ts-(sec|grp)/);
+  const next = text.slice(at + 1).search(/<section class="ts-(sec|grp|run)/);
   return text.slice(at, next < 0 ? undefined : at + 1 + next);
+}
+
+/** One row of What is on the tile, with what its More or its color well
+ * opened under it, up to the next row. */
+function row(text: string, id: string): string {
+  const at = text.indexOf(`data-row=${id} `);
+  if (at < 0) throw new Error(`no ${id} row`);
+  const start = text.lastIndexOf(`<div class="ts-row`, at);
+  const next = text.slice(at).search(/<div class="ts-row [^"]*" data-row=|<\/fieldset>/);
+  return text.slice(start, next < 0 ? undefined : at + next);
+}
+
+/** What a row's More opened under it, or undefined while it is shut. */
+function rowMore(text: string, id: string): string | undefined {
+  const r = row(text, id);
+  const at = r.indexOf(`<div class="ts-row-x" data-row-x=${id}>`);
+  return at < 0 ? undefined : r.slice(at);
+}
+
+/** The words on a row's More button, or undefined when it has none. */
+function rowMoreWords(text: string, id: string): string | undefined {
+  return /<button type="button" class="link ts-row-more"[^>]*>(More|Less)<\/button>/.exec(row(text, id))?.[1];
+}
+
+/** Each word's place in `text`, which must hold them all, in that order. */
+function inOrder(text: string, words: readonly string[]): void {
+  const order = words.map((w) => text.indexOf(w));
+  expect(order.every((at) => at >= 0), words.filter((_, i) => order[i]! < 0).join(", ")).toBe(true);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
 }
 
 /** The words of a section's More line, or undefined when it has none. */
@@ -159,44 +193,81 @@ const drawn = (t: WatchPageTile, uiState?: Map<string, unknown>) => flat(renderT
 
 // ── rare rows ────────────────────────────────────────────────────────────
 
-describe("the rows that used to fold", () => {
-  it("are all drawn at their defaults, with no More line in any card", () => {
+/** The settings with the rows' More open for `rows`, as the view state keeps it. */
+const withMore = (...rows: string[]) => new Map<string, unknown>(rows.map((id) => [`tile-settings:rowMore:${id}`, true]));
+
+describe("the rare rows under each row's More", () => {
+  it("are folded at first, each row with a More of its own and no other More line in the cards", () => {
     const text = drawn(tile("light.desk", LIGHT_AS_SAVED));
     const cards = text.slice(text.indexOf(`<div class="ts-cards">`));
     expect(cards).not.toContain("ts-rare");
-    expect(cards).not.toContain("ts-more");
-    // The one fold left is in the top card.
-    expect(moreWords(text)).toBe("More Exact place");
-    for (const row of ["State icons and colors", "Icon size", "Icon shadow"]) expect(part(text, "iconLook"), row).toContain(row);
-    for (const row of ["Font size", "Name shadow"]) expect(part(text, "text"), row).toContain(row);
-    for (const row of ["Text shadow", "State text", "Bar border", "Bar shadow"]) expect(part(text, "state"), row).toContain(row);
-    expect(part(text, "whenOff")).toContain("Animate while on");
-    expect(part(text, "tapAnimation")).toContain("Tap animation");
+    expect(cards).not.toContain("ts-row-x");
+    // A tile with no layout of its own has no Exact place line either.
+    expect(moreWords(text)).toBeUndefined();
+    for (const id of ["icon", "name", "state:valueLabel", "state:textSize", "state:bar"]) {
+      expect(rowMoreWords(text, id), id).toBe("More");
+      expect(row(text, id), id).toContain(`class="link ts-row-more" aria-expanded=false`);
+      expect(rowMore(text, id), id).toBeUndefined();
+    }
+    // The rare settings are drawn nowhere until asked for.
+    for (const word of ["Name shadow", "Design", "Text shadow", "Bar border", "Bar shadow", "Animate while on", "Glow color"]) expect(text, word).not.toContain(word);
+    // The common ones stand on the rows.
+    expect(row(text, "icon")).toContain("Icon size");
+    expect(row(text, "icon")).toContain("<span>Glow</span>");
+    expect(row(text, "icon")).toContain("<span>Shadow</span>");
+    // Tap animation is a row of the top card, under When tapped.
+    const top = text.slice(0, text.indexOf(`<div class="ts-cards">`));
+    expect(part(top, "tapAnimation")).toContain("Tap animation");
   });
 
-  it("put Font size and Name shadow last in the Name section, after Name color", () => {
-    const name = part(drawn(tile("light.desk", LIGHT_AS_SAVED)), "text");
-    const order = ["Weight", "Design", "Name color", "Font size", "Name shadow"].map((w) => name.indexOf(w));
-    expect(order.every((at) => at >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  it("put the name's Weight, Color and Size on its row, and Design and Name shadow under its More", () => {
+    const uiState = new Map<string, unknown>();
+    const { host, updates } = tileHost(tile("light.desk", LIGHT_AS_SAVED), uiState);
+    const before = row(flat(renderTileInspector(host)), "name");
+    inOrder(before, ["Weight", "Name color", "Font size"]);
+    fire(renderTileInspector(host), `title=More settings of the name `);
+    expect(updates()).toBe(1);
+    expect(uiState.get("tile-settings:rowMore:name")).toBe(true);
+    const text = flat(renderTileInspector(host));
+    expect(rowMoreWords(text, "name")).toBe("Less");
+    expect(row(text, "name")).toContain(`class="link ts-row-more" aria-expanded=true`);
+    inOrder(rowMore(text, "name")!, ["Design", "Name shadow"]);
+    // Only the row asked for opens.
+    expect(rowMore(text, "state:bar")).toBeUndefined();
+    // The open row follows the person from tile to tile.
+    expect(rowMore(drawn(tile("light.desk", LIGHT_AS_SAVED), uiState), "name")).toContain("Name shadow");
+    fire(renderTileInspector(host), `title=Fold these settings away `);
+    expect(uiState.has("tile-settings:rowMore:name")).toBe(false);
+    expect(rowMore(flat(renderTileInspector(host)), "name")).toBeUndefined();
   });
 
-  it("keep each State card whole, a card of one row with its heading", () => {
-    const state = part(drawn(tile("light.desk", LIGHT_AS_SAVED)), "state");
-    expect(state.slice(state.indexOf("<span>State text</span>"))).toContain(">Size</span>");
-    const bar = state.slice(state.indexOf("<span>State bar</span>"));
-    const order = ["Bar color", "Bar border", "Bar shadow"].map((w) => bar.indexOf(w));
-    expect(order.every((at) => at >= 0)).toBe(true);
+  it("draw each State card as one row under its name, the rest of the card under its More", () => {
+    const text = drawn(tile("light.desk", LIGHT_AS_SAVED), withMore("state:valueLabel", "state:textSize", "state:bar"));
+    // The state text is the Status row, its size in the Size cell.
+    expect(row(text, "state:textSize")).toContain("<b>Status</b>");
+    expect(row(text, "state:textSize")).toContain(`data-ts-field=badgeFontSizeOverride`);
+    expect(row(text, "state:textSize")).toContain(">Size</span>");
+    // The bar's style and color on its row, its border and shadow under More.
+    const bar = row(text, "state:bar");
+    inOrder(bar, ["<b>Bar</b>", "Bar color", `data-row-x=state:bar`, "Bar border", "Bar shadow"]);
+    expect(bar.slice(0, bar.indexOf(`data-row-x=`))).not.toContain("Bar border");
+    expect(rowMore(text, "state:valueLabel")).toContain("Text shadow");
   });
 
   it("stand the same way with a value of their own, which the part counts as changed", () => {
-    const { host } = tileHost(tile("light.desk", { ...LIGHT_AS_SAVED, labelFontSizeOverride: 14, stateBarBorder: true, badgeFontSizeOverride: 9 }));
-    const text = flat(renderTileInspector(host));
-    expect(part(text, "text")).toContain("Font size");
-    expect(part(text, "text")).toContain(`<h4>Name</h4><span class="ts-dot"`);
-    expect(part(text, "state")).toContain("Bar border");
-    expect(part(text, "state")).toContain(`<h4>State</h4><span class="ts-dot"`);
+    const changed = tile("light.desk", { ...LIGHT_AS_SAVED, labelFontSizeOverride: 14, stateBarBorder: true, badgeFontSizeOverride: 9 });
+    const text = drawn(changed);
+    expect(row(text, "name")).toContain("Font size");
+    expect(row(text, "name")).toContain(`<b>Name</b><span class="ts-dot"`);
+    // The State part's dot stands on its first row only.
+    expect(row(text, "state:valueLabel")).toContain(`<b>Brightness</b><span class="ts-dot"`);
+    expect(row(text, "state:bar")).not.toContain(`ts-dot`);
+    // A value of its own does not open the More it sits under.
+    expect(rowMoreWords(text, "state:bar")).toBe("More");
+    expect(text).not.toContain("Bar border");
     expect(text.slice(text.indexOf(`<div class="ts-cards">`))).not.toContain("ts-rare");
+    const opened = rowMore(drawn(changed, withMore("state:bar")), "state:bar")!;
+    expect(opened).toMatch(/Bar border<\/span>\s*<input type="checkbox" \.checked=true/);
   });
 });
 
@@ -220,11 +291,10 @@ describe("a row being typed in", () => {
 
   it("keeps its box while it is cleared back to the default, so the caret stays", () => {
     // Font size backspaced empty: the override is gone, the box still has focus.
-    expect(part(typedDraw("fontSize", ""), "text")).toContain("Font size");
-    expect(part(typedDraw("iconSize", ""), "iconLook")).toContain("Icon size");
-    // State's Text size, whose card holds nothing else.
-    const state = part(typedDraw("badgeFontSizeOverride", ""), "state");
-    expect(state.slice(state.indexOf("<span>State text</span>"))).toContain(">Size</span>");
+    expect(row(typedDraw("fontSize", ""), "name")).toMatch(/data-ts-field=fontSize[^]*Font size/);
+    expect(row(typedDraw("iconSize", ""), "icon")).toMatch(/data-ts-field=iconSize[^]*Icon size/);
+    // State's Text size, the one control on its row.
+    expect(row(typedDraw("badgeFontSizeOverride", ""), "state:textSize")).toMatch(/data-ts-field=badgeFontSizeOverride[^]*>Size<\/span>/);
   });
 });
 
@@ -232,12 +302,18 @@ describe("the More line of a Custom layout", () => {
   /** A tile in the Custom layout, its icon picked and at a spot of its own. */
   const custom = (entry: Record<string, unknown> = { spot: "tr" }) => tile("light.desk", { ...LIGHT_AS_SAVED, arrange: { v: 1, parts: { icon: entry } } });
 
-  it("is the one fold left: Exact place, in the top card", () => {
+  it("is the one fold left: Exact place, in the Look card's lead", () => {
     const text = drawn(custom());
     const arrange = part(text, "arrange");
     expect(moreWords(arrange)).toBe("More Exact place");
     expect(rareAround(arrange, "Across")).toMatch(/^<div class="ts-rare" \?data-shown=false>/);
-    expect(text.slice(text.indexOf(`<div class="ts-cards">`))).not.toContain("ts-more");
+    // Layout stands in the lead, whose `ts-top` class folds the line by CSS.
+    const lead = text.indexOf(`<div class="ts-top ts-look-lead">`);
+    expect(lead).toBeGreaterThan(text.indexOf(`<div class="ts-cards">`));
+    expect(text.indexOf(`data-part=arrange `)).toBeGreaterThan(lead);
+    // No other part has a line of its kind.
+    expect(text.replace(arrange, "")).not.toContain("data-more=");
+    expect(text.replace(arrange, "")).not.toContain("ts-rare");
   });
 
   it("stays folded while the part holds a place of its own, so a drag never makes the rows jump", () => {
@@ -277,9 +353,31 @@ describe("the More line of a Custom layout", () => {
 
 describe("hold and slide as one arrow pad", () => {
   const action = (text: string) => part(text, "action");
+  /** The editor's view state with the Hold and slide card open. */
+  const slideOpen = () => {
+    const uiState = new Map<string, unknown>();
+    setSectionOpen(uiState, INSPECTOR_FOLD_MODULE, "slide", true, true);
+    return uiState;
+  };
+
+  it("starts folded with what it does on its line, and its head opens it", () => {
+    const uiState = new Map<string, unknown>();
+    const { host, updates } = tileHost(tile("light.desk", LIGHT_AS_SAVED), uiState);
+    const folded = flat(renderTileInspector(host));
+    expect(folded).toContain(`data-group="slide" aria-label=Hold and slide ?data-open=false>`);
+    expect(folded).toContain(`<span class="ts-fold-sum">Down: Open light controls</span>`);
+    expect(() => action(folded)).toThrow();
+    fire(renderTileInspector(host), `aria-controls="ts-fold-slide"`);
+    expect(updates()).toBe(1);
+    expect(sectionOpen(uiState, INSPECTOR_FOLD_MODULE, "slide", true)).toBe(true);
+    const open = flat(renderTileInspector(host));
+    expect(open).toContain(`?data-open=true>`);
+    expect(open).not.toContain("ts-fold-sum");
+    expect(action(open)).toContain(`<div class="ts-pad" role="group"`);
+  });
 
   it("draws the four directions around the tile, each with what it does, and Nothing quietly", () => {
-    const pad = action(drawn(tile("light.desk", { ...LIGHT_AS_SAVED, holdSlideActions: ["up", "toggle"] })));
+    const pad = action(drawn(tile("light.desk", { ...LIGHT_AS_SAVED, holdSlideActions: ["up", "toggle"] }), slideOpen()));
     expect(pad).toContain(`<div class="ts-pad" role="group" aria-label="Hold and slide directions">`);
     for (const d of ["up", "down", "left", "right"]) expect(pad).toContain(`data-direction=${d}`);
     expect(pad).toMatch(/<button type="button" class="ts-slide-arr set on" data-direction=up\s+aria-pressed=true/);
@@ -311,7 +409,7 @@ describe("hold and slide as one arrow pad", () => {
     expect(slidePadDirection(host, light.rows)).toBe("down");
     expect(slideArrowWords(none.rows.find((r) => r.direction === "down")!)).toBe("Nothing");
 
-    const { host: tileHostNow, updates } = tileHost(tile("light.desk", LIGHT_AS_SAVED));
+    const { host: tileHostNow, updates } = tileHost(tile("light.desk", LIGHT_AS_SAVED), slideOpen());
     fire(renderTileInspector(tileHostNow), `data-direction=right\n`);
     expect(updates()).toBe(1);
     const after = action(flat(renderTileInspector(tileHostNow)));
@@ -321,7 +419,7 @@ describe("hold and slide as one arrow pad", () => {
   });
 
   it("keeps each direction's menu working from its own box", () => {
-    const { host, draft } = tileHost(tile("light.desk", LIGHT_AS_SAVED));
+    const { host, draft } = tileHost(tile("light.desk", LIGHT_AS_SAVED), slideOpen());
     const menus = templates(renderTileInspector(host)).filter((t) => t.strings.some((s) => s.includes("<label class=\"field\"><span>")) && flat(t).includes("<span>Slide left</span>"));
     expect(menus.length).toBeGreaterThan(0);
     const change = templates(menus.at(-1))
@@ -333,7 +431,7 @@ describe("hold and slide as one arrow pad", () => {
   });
 
   it("keeps showing the direction it opened on after that direction is set to None", () => {
-    const { host, draft } = tileHost(tile("light.desk", LIGHT_AS_SAVED));
+    const { host, draft } = tileHost(tile("light.desk", LIGHT_AS_SAVED), slideOpen());
     // A light's pad opens on Down, the first direction that does something.
     const before = action(flat(renderTileInspector(host)));
     expect(before).toMatch(/data-direction=down\s+role="region" aria-label=Slide down \?hidden=false>/);

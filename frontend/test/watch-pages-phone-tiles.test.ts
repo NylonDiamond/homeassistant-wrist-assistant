@@ -433,9 +433,16 @@ describe("the Add a tile view's order", () => {
     for (const words of [WATCH_ADD_KIND_WORDS.spacer, WATCH_ADD_KIND_WORDS.header, WATCH_ADD_KIND_WORDS.pageLink, WATCH_ADD_KIND_WORDS.peekLink, ...WATCH_APP_ADD_BUTTONS]) {
       expect(text).toContain(`<span class="at-kind-hint">${words.hint}</span>`);
     }
+    // The search box's list is closed while the box is empty.
+    expect(text).toContain(`role="combobox" aria-autocomplete="list" aria-expanded=false aria-controls="at-listbox"`);
+    expect(text).not.toContain(`id="at-listbox"`);
     // The two links open their list, so they say so; the others, the
     // Designer too, add at once.
-    expect(text.split("aria-expanded=false").length - 1).toBe(2);
+    const cards = text.split("class=at-card ").slice(1).map((c) => c.slice(0, c.indexOf("</button>")));
+    expect(cards.length).toBeGreaterThan(10);
+    const opening = cards.filter((c) => c.includes("aria-expanded=false")).map((c) => /<span class="at-kind-name">([^<]+)/.exec(c)?.[1]);
+    expect(opening).toEqual(["Go to page", "Peek page"]);
+    expect(text.split("aria-expanded=false").length - 1).toBe(3);
   });
 
   it("shows no count in the bar until the first add, then counts, and an add taken back is not counted", () => {

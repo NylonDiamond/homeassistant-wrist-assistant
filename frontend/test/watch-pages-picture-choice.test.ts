@@ -1,8 +1,9 @@
 // The tile inspector's picture choices (`picture-choice.ts`) and its groups:
-// each setting shown as pictures writes what its old control wrote, a choice
-// of a menu that moves plays on the selected tile without touching the draft,
-// the arrow keys move between pictures, Preview as draws a tile's entity on,
-// off or unavailable, and every section lands in one of the groups.
+// each setting shown as pictures writes what its old control wrote, a Motion
+// picture or a choice of a menu that moves plays on the selected tile
+// without touching the draft, the arrow keys move between pictures, Preview
+// as draws a tile's entity on, off or unavailable, and every section lands
+// in one of the groups.
 //
 // No DOM: the settings are drawn to their Lit templates and read as text, and
 // a button is pressed by calling the handler its template holds.
@@ -21,9 +22,10 @@ import {
   setWatchTileIconGlow,
   watchTileIconGlow,
 } from "../src/watch-pages/tile-settings-model.js";
-import { TILE_INSPECTOR_GROUPS, TILE_INSPECTOR_PARTS, TILE_KIND_PARTS, renderTileInspector, renderTileSettings, tileInspectorParts } from "../src/watch-pages/tile-settings.js";
+import { SHORT_ROW, TILE_INSPECTOR_GROUPS, TILE_INSPECTOR_PARTS, TILE_KIND_PARTS, renderTileInspector, renderTileSettings, tileInspectorParts } from "../src/watch-pages/tile-settings.js";
 import { WATCH_TILE_SETTINGS_SECTION_TITLES, type WatchTileSettingsSection } from "../src/watch-pages/tile-settings-options.js";
-import { pictureChoice, tilePictures, watchTriedTile } from "../src/watch-pages/picture-choice.js";
+import { PATTERN_GROUND, pictureChoice, tilePictures, watchTriedTile } from "../src/watch-pages/picture-choice.js";
+import { watchStylingChoices } from "../src/watch-pages/tile-styling.js";
 import { watchTileStatesAs } from "../src/watch-pages/preview.js";
 
 (globalThis as { document?: unknown }).document ??= { activeElement: null };
@@ -137,8 +139,10 @@ type Setter = (d: WatchPagesDocument, pageId: string, tileId: string, value: nev
 
 describe("picture choices", () => {
   // Weight and Design are one segmented row each (`segChoice`): each
-  // button names its choice in full as its accessible name.
-  const cases: { name: string; tile: WatchPageTile; value: string; seg?: string; expect: (d: WatchPagesDocument, t: WatchPageTile) => WatchPagesDocument }[] = [
+  // button names its choice in full as its accessible name. Pattern is a
+  // short row (`showAll`): a choice past its first ones is reached by
+  // Show all.
+  const cases: { name: string; tile: WatchPageTile; value: string; seg?: string; showAll?: string; expect: (d: WatchPagesDocument, t: WatchPageTile) => WatchPagesDocument }[] = [
     { name: "When it is off: Keep color", tile: tile("light.desk"), value: "keep", seg: "Keep color",
       expect: (d) => setWatchTileDimWhenOff(d, PAGE_ID, TILE_ID, false) },
     { name: "When it is off: Dim", tile: tile("light.desk", { dimWhenOff: false }), value: "dim", seg: "Dim",
@@ -153,7 +157,7 @@ describe("picture choices", () => {
       expect: (d) => setWatchTileBorderThickness(d, PAGE_ID, TILE_ID, "thick") },
     { name: "Border line style Dashed", tile: tile("light.desk", { borderStyle: "line", borderLineStyle: "solid" }), value: "dashed",
       expect: (d) => setWatchTileBorderLineStyle(d, PAGE_ID, TILE_ID, "dashed") },
-    { name: "Pattern Dots", tile: tile("light.desk"), value: "dots",
+    { name: "Pattern Dots", tile: tile("light.desk"), value: "dots", showAll: "backgroundPattern",
       expect: (d) => setWatchTilePattern(d, PAGE_ID, TILE_ID, "dots") },
     { name: "Text weight Bold", tile: tile("light.desk"), value: "bold", seg: "Bold",
       expect: (d) => setWatchTileFontWeight(d, PAGE_ID, TILE_ID, "bold") },
@@ -167,10 +171,17 @@ describe("picture choices", () => {
       const before = draft.document;
       const expected = c.expect(before, host.tile);
       expect(expected).not.toBe(before);
-      const drawn = renderTileSettings(host);
+      let drawn = renderTileSettings(host);
       const button = c.seg === undefined
-        ? `role="radio" class="pc-opt " aria-checked=false\n          data-value=${c.value} `
+        ? `role="radio" class="pc-opt  " aria-checked=false\n          data-value=${c.value} `
         : `role="radio" class="pc-opt pc-seg-opt " aria-checked=false\n          aria-label=${c.seg} data-value=${c.value} `;
+      if (c.showAll !== undefined) {
+        // Not in the short row until Show all opens the rest in place.
+        expect(flat(drawn)).not.toContain(button);
+        fire(drawn, `title=Show all ${watchStylingChoices(c.showAll).length} choices`);
+        drawn = renderTileSettings(host);
+        expect(draft.document).toBe(before);
+      }
       expect(flat(drawn)).toContain(button);
       fire(drawn, button);
       expect(draft.document).toEqual(expected);
@@ -211,10 +222,28 @@ describe("picture choices", () => {
     expect(draft.document).toEqual(setWatchTileIconGlow(before, PAGE_ID, TILE_ID, { ...glow, mode: "auto" }));
   });
 
-  it("draws the pattern gallery as swatches, weight and design as one segmented row each, thickness and line style as lines", () => {
-    const text = flat(renderTileSettings(tileHost(tile("light.desk", { borderStyle: "line" })).host));
-    expect(text).toContain(`class="field pc-field pc-size-swatch"`);
-    expect(text.match(/class="pc-swatch"/g)!.length).toBeGreaterThan(15);
+  it("draws Pattern as one short row of thumbs with Show all, weight and design as one segmented row each, thickness and line style as lines", () => {
+    const { host } = tileHost(tile("light.desk", { borderStyle: "line" }));
+    const patterns = watchStylingChoices("backgroundPattern");
+    let drawn = renderTileSettings(host);
+    let text = flat(drawn);
+    // Pattern: the first SHORT_ROW choices on the tile's own color, then Show
+    // all as the last cell, which opens every choice in place.
+    const row = (t: string) => {
+      const from = t.indexOf(`aria-label=Pattern`);
+      return t.slice(from, t.indexOf(`</div>`, from));
+    };
+    expect(text).toContain(`<div class="field pc-field pc-size-thumb"><span class= title=\n    @pointerdown=>Pattern</span>`);
+    expect(row(text).match(/class="pc-swatch"/g)).toHaveLength(SHORT_ROW);
+    expect([...row(text).matchAll(/data-value=(\S+) /g)].map((m) => m[1])).toEqual(patterns.slice(0, SHORT_ROW).map((c) => c.value));
+    expect(row(text)).toContain(`<span class="pc-label">Show all</span>`);
+    expect(row(text)).not.toContain(PATTERN_GROUND);
+    fire(drawn, `title=Show all ${patterns.length} choices`);
+    drawn = renderTileSettings(host);
+    text = flat(drawn);
+    expect(row(text).match(/class="pc-swatch"/g)).toHaveLength(patterns.length);
+    expect(patterns.length).toBeGreaterThan(15);
+    expect(row(text)).toContain(`<span class="pc-label">Show less</span>`);
     // Weight and Design: one row of buttons each, no "Aa" chips, each
     // button's words in what it picks, short where the name is long, the
     // full name its tooltip and accessible name.
@@ -260,39 +289,38 @@ describe("picture choices", () => {
   });
 });
 
-// ── a menu whose choices play on the preview tile ────────────────────────
+// ── choices that play on the preview tile ────────────────────────────────
 
-describe("pointing at an Effect or a border Animation", () => {
-  it("plays it on the head's preview tile only, and never touches the draft", () => {
+describe("pointing at a Motion or a border Animation", () => {
+  it("plays a Motion picture on the tile only, and never touches the draft", () => {
     const { host, draft, updates } = tileHost(tile("light.desk"));
     const before = draft.document;
-    // Open the Effect menu.
-    let drawn = renderTileSettings(host);
-    expect(flat(drawn)).toContain(`<button type="button" class="pc-menu-btn" aria-haspopup="listbox" aria-expanded=false`);
-    fire(drawn, `class="pc-menu-btn" aria-haspopup="listbox" aria-expanded=false`);
-    drawn = renderTileSettings(host);
-    expect(flat(drawn)).toContain(`aria-expanded=true`);
+    // Motion is a short row of moving thumbs, no menu.
+    const drawn = renderTileSettings(host);
+    const text = flat(drawn);
+    expect(text).toMatch(/@pointerdown=>Motion<\/span>\s*<div class="pc-group" role="radiogroup" aria-label=Motion/);
+    expect(text).toContain(`<span class="pc-swatch pc-fx pc-fx-aurora"`);
     // Point at Aurora.
-    fire(drawn, `>Aurora</button>`, "@pointerenter=");
+    fire(drawn, `data-value=aurora `, "@pointerenter=");
     expect(watchTriedTile(host.uiState, TILE_ID)?.tileAnimation).toBe("aurora");
     expect(host.tile.tileAnimation).toBeUndefined();
     expect(draft.document).toBe(before);
     expect(draft.canUndo).toBe(false);
     expect(updates()).toBeGreaterThan(0);
     // Focus on Bokeh with the keys tries it too.
-    fire(drawn, `>Bokeh</button>`, "@focus=");
+    fire(drawn, `data-value=bokeh `, "@focus=");
     expect(watchTriedTile(host.uiState, TILE_ID)?.tileAnimation).toBe("bokeh");
     expect(watchTriedTile(host.uiState, "another-tile")).toBeUndefined();
-    // Leaving the list draws the stored one again.
-    fire(drawn, `role="listbox"`, "@pointerleave=");
+    // Leaving the row draws the stored one again.
+    fire(drawn, `aria-label=Motion`, "@pointerleave=");
     expect(watchTriedTile(host.uiState, TILE_ID)).toBeUndefined();
     expect(draft.document).toBe(before);
-    // A click picks it, as the menu did, and closes the list.
-    fire(drawn, `>Bokeh</button>`, "@pointerenter=");
-    fire(drawn, `>Bokeh</button>`);
+    // A click picks it and ends the try.
+    fire(drawn, `data-value=bokeh `, "@pointerenter=");
+    fire(drawn, `data-value=bokeh `);
     expect(host.tile.tileAnimation).toBe("bokeh");
     expect(watchTriedTile(host.uiState, TILE_ID)).toBeUndefined();
-    expect(flat(renderTileSettings(host))).toContain(`aria-expanded=false`);
+    expect(flat(renderTileSettings(host))).toContain(`class="pc-opt on " aria-checked=true\n          data-value=bokeh `);
   });
 
   it("offers the same for a border's Animation", () => {
@@ -342,17 +370,17 @@ describe("the inspector's groups", () => {
     for (const s of all.filter((x) => x !== "icon")) expect(parts, s).toContain(s);
     for (const p of ["color", "icon", "iconLook", "glow", "whenOff", "tapAnimation", "tap", "ask"] as const) expect(parts).toContain(p);
     const of = (g: string) => TILE_INSPECTOR_PARTS.filter(([, x]) => x === g).map(([p]) => p);
-    // The top card is the data: what the tile controls, the tap and whether
-    // it asks first, when the tile shows and a rule's size. Look leads with
-    // the color, the icon and the layout, a removed kind's line and a
-    // header's look before them; What is on the tile is the name, the state
-    // and the icon's own look; Background and effects is the ground, the
-    // border and the tap's animation. The kind's card holds what the tile's
-    // own kind holds, the iPhone extras last. Hold and slide is last.
-    expect(of("top")).toEqual(["entity", "tap", "ask", "visibility", "size"]);
+    // The top card is the data: what the tile controls, the tap and its
+    // animation right under it, whether it asks first, when the tile shows
+    // and a rule's size. Look leads with the color, the icon and the layout,
+    // a removed kind's line and a header's look before them; What is on the
+    // tile is the name, the state and the icon's own look; Background and
+    // effects is the ground and the border. The kind's card holds what the
+    // tile's own kind holds, the iPhone extras last. Hold and slide is last.
+    expect(of("top")).toEqual(["entity", "tap", "tapAnimation", "ask", "visibility", "size"]);
     expect(of("look")).toEqual(["removed", "header", "color", "icon", "iconColor", "arrange"]);
     expect(of("on")).toEqual(["text", "state", "iconLook", "glow", "whenOff"]);
-    expect(of("back")).toEqual(["background", "border", "tapAnimation"]);
+    expect(of("back")).toEqual(["background", "border"]);
     expect(of("kind")).toEqual(["phoneTile", "special", "phone", "target", "opens", "request", "phoneExtras"]);
     expect(of("slide")).toEqual(["action"]);
     expect([...TILE_KIND_PARTS]).toEqual(of("kind"));
@@ -362,10 +390,10 @@ describe("the inspector's groups", () => {
   it("give a light its groups in order and leave out a group with nothing in it", () => {
     const { host } = tileHost(tile("light.desk"));
     expect(tileInspectorParts(host)).toEqual([
-      { group: "top", parts: ["entity", "tap", "ask", "visibility", "size"] },
+      { group: "top", parts: ["entity", "tap", "tapAnimation", "ask", "visibility", "size"] },
       { group: "look", parts: ["color", "icon", "iconColor", "arrange"] },
       { group: "on", parts: ["text", "state", "iconLook", "glow", "whenOff"] },
-      { group: "back", parts: ["background", "border", "tapAnimation"] },
+      { group: "back", parts: ["background", "border"] },
       { group: "slide", parts: ["action"] },
     ]);
     // Size is the page editor's: without its rows it is not drawn.
@@ -375,7 +403,10 @@ describe("the inspector's groups", () => {
     expect(text).not.toContain("ts-grp-d");
     expect(text).not.toContain("data-part=size");
     expect(text).toContain(`data-part=arrange aria-label=Layout`);
-    expect(text).toContain("<h4>Show it</h4>");
+    // Tap animation and Show it are rows of the top card.
+    expect(text).toContain(`<section class="ts-sec ts-top-rows" data-part=tapAnimation aria-label=Tap animation>`);
+    expect(text).toContain(`<section class="ts-sec ts-top-rows" data-part=visibility aria-label=Show it>`);
+    expect(text.indexOf("data-part=tapAnimation")).toBeLessThan(text.indexOf(`class="ts-grp-t">Look`));
     // A light has nothing of its own kind: no kind card.
     expect(text).not.toContain(`class="ts-kind"`);
   });

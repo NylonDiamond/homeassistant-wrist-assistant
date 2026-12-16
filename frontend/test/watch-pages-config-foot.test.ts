@@ -304,13 +304,13 @@ describe("the page editor", () => {
     expect(card).not.toContain("pe-pstrip");
     expect(card).not.toContain(`class="sec name-sec"`);
     const side = text.slice(inspector);
-    expect(side).toContain(`<div class="insp-head">`);
-    expect(side).toContain(`<span class="nm pe-insp-t">Page</span>`);
+    // No head: the page's card is the inspector's first.
+    expect(side).not.toContain(`<div class="insp-head">`);
+    expect(side).toContain(`<div class="pe-page-insp">`);
     expect(side).not.toContain(`class="sec name-sec"`);
-    // The real name is the inspector's first row.
-    expect(side.indexOf(`<label class="field pe-page-name">`)).toBeLessThan(side.indexOf("<h4>Look"));
-    // Look, then On the watch, then the line and Delete page.
-    const order = ["<h4>Look", "<h4>On the watch", "Click a tile to edit it.", "Delete page"].map((p) => side.indexOf(p));
+    // The page's card (the real name first, then the line and Delete page),
+    // then On the watch, then the Look card.
+    const order = [`<label class="field pe-page-name">`, "Click a tile to edit it.", "Delete page", `<h4 class="ts-grp-t">On the watch</h4>`, `<h4 class="ts-grp-t">Look</h4>`].map((p) => side.indexOf(p));
     expect(order.every((i) => i > -1)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
     expect(side).not.toContain("above the watch");

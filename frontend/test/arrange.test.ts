@@ -35,7 +35,7 @@ import {
 } from "../src/watch-pages/arrange-model.js";
 import { setWatchTileArrange, setWatchTileIconSize } from "../src/watch-pages/tile-settings-model.js";
 import { oneLookRectsIntersect } from "../src/watch-pages/one-look/layout.js";
-import { renderArrangeSection } from "../src/watch-pages/arrange-card.js";
+import { ARRANGE_TOOLS_CLOSE, ARRANGE_TOOLS_OPEN, renderArrangeSection } from "../src/watch-pages/arrange-card.js";
 import {
   tileArrangeShown,
   tileInspectorParts,
@@ -416,10 +416,22 @@ const head = (host: TileSettingsHost) => renderArrangeSection(host);
 const card = head;
 const KITCHEN = { entityId: "light.kitchen", colSpan: 6, rowSpan: 4, customLabel: "Kitchen", color: "#8F7BEA" };
 const stored = (host: TileSettingsHost) => host.tile.arrange;
+/** The live tile and its tools stand behind Move the parts unless the tile
+ * has a layout of its own: press it. */
+const openTools = (host: TileSettingsHost) => click(head(host), `>${ARRANGE_TOOLS_OPEN}<`);
+/** The look that reads as picked. */
+const lookOn = (look: string) => new RegExp(`class="pc-opt on\\s*"[^>]*data-value=${look}\\b`);
+const ANY_LOOK_ON = /class="pc-opt on[\s"]/;
+/** The markup of Move the parts or Done moving, up to its words. */
+function toolsButton(markup: string): string {
+  const at = markup.indexOf(`class="ghost ts-reset-btn ts-arr-open"`);
+  if (at < 0) throw new Error("no Move the parts button");
+  return markup.slice(at, markup.indexOf("</button>", at));
+}
 
 describe("the Arrangement card", () => {
-  it("comes last in the top card under One Look, for tiles with their own parts", () => {
-    // No settings section of its own: an inspector part of the top card.
+  it("comes last in the Look card's lead under One Look, for tiles with their own parts", () => {
+    // No settings section of its own: an inspector part of the Look card.
     expect(tileInspectorSections(tileHost(KITCHEN).host).slice(0, 2)).toEqual(["size", "icon"]);
     expect(tileArrangeShown(tileHost(KITCHEN).host)).toBe(true);
     expect(tileInspectorParts(tileHost(KITCHEN).host).find((g) => g.group === "look")?.parts).toEqual(["color", "icon", "iconColor", "arrange"]);
@@ -432,20 +444,54 @@ describe("the Arrangement card", () => {
     expect(arrangeOffered({ id: "x", entityId: "camera.porch" })).toBe(true);
   });
 
-  it("starts on Standard, with the looks and the tools both in view and nothing written", () => {
+  it("starts on Standard, the looks in view and the tools behind Move the parts, with nothing written", () => {
     const { host, draft } = tileHost(KITCHEN);
     const doc = draft.document;
     const markup = text(card(host));
-    expect(markup).toMatch(/class="pc-opt on"[^>]*data-value=standard/);
+    expect(markup).toMatch(lookOn("standard"));
     expect(markup).toContain("aria-label=Look");
-    expect(markup).toContain("aria-label=Part");
     expect(markup).toContain("Use on whole page");
     expect(markup).not.toContain("data-value=custom");
+    expect(markup).not.toContain("aria-label=Part");
+    expect(toolsButton(markup)).toMatch(/^class="ghost ts-reset-btn ts-arr-open" aria-expanded=false\s/);
+    expect(toolsButton(markup).endsWith(`>${ARRANGE_TOOLS_OPEN}`)).toBe(true);
     expect(draft.document).toBe(doc);
+  });
+
+  it("opens the tools by Move the parts, keeps them open, and folds them by Done moving, writing nothing", () => {
+    const { host, draft } = tileHost(KITCHEN);
+    const doc = draft.document;
+    openTools(host);
+    const open = text(card(host));
+    expect(open).toContain("aria-label=Part");
+    expect(open).toContain("aria-label=Spot of the icon");
+    expect(toolsButton(open)).toMatch(/^class="ghost ts-reset-btn ts-arr-open" aria-expanded=true\s/);
+    expect(toolsButton(open).endsWith(`>${ARRANGE_TOOLS_CLOSE}`)).toBe(true);
+    // The looks stay, and a look picked keeps the tools open.
+    expect(open).toMatch(lookOn("standard"));
+    click(head(host), "data-value=corners");
+    expect(text(card(host))).toContain("aria-label=Part");
+    host.endCoalesce();
+    click(head(host), "data-value=standard");
+    expect(draft.document).not.toBe(doc);
+    expect(Object.hasOwn(host.tile, "arrange")).toBe(false);
+    click(head(host), `>${ARRANGE_TOOLS_CLOSE}<`);
+    const folded = text(card(host));
+    expect(folded).not.toContain("aria-label=Part");
+    expect(folded).toContain(`>${ARRANGE_TOOLS_OPEN}<`);
+  });
+
+  it("shows the tools at once for a layout of its own, with no button to fold them", () => {
+    const { host } = tileHost({ ...KITCHEN, arrange: { v: 1, parts: { icon: { spot: "tl" } } } });
+    const markup = text(card(host));
+    expect(markup).toContain("aria-label=Part");
+    expect(markup).not.toMatch(ANY_LOOK_ON);
+    expect(markup).not.toContain("ts-arr-open");
   });
 
   it("draws the editor's live tile whichever look the tile has, after the looks and before Part", () => {
     const { host } = tileHost(KITCHEN);
+    openTools(host);
     const picture = () => svg`<rect class="big-tile"></rect>`;
     for (const look of ["standard", "corners"]) {
       click(head(host), `data-value=${look}`);
@@ -458,6 +504,7 @@ describe("the Arrangement card", () => {
 
   it("draws the words to try under the live tile, before the words on how to drag", () => {
     const { host } = tileHost(KITCHEN);
+    openTools(host);
     const markup = text(renderArrangeSection(host, () => svg`<rect class="big-tile"></rect>`, undefined, undefined, () => svg`<rect class="words"></rect>`));
     expect(markup.indexOf("big-tile")).toBeLessThan(markup.indexOf("words"));
     expect(markup.indexOf("words")).toBeLessThan(markup.indexOf("Drag a part to move it"));
@@ -465,6 +512,7 @@ describe("the Arrangement card", () => {
 
   it("keeps the tile's place while a drag on the stage takes the tile away", () => {
     const { host } = tileHost(KITCHEN);
+    openTools(host);
     expect(text(renderArrangeSection(host, () => nothing))).toContain(`class="ts-arr-pic"`);
   });
 
@@ -472,8 +520,9 @@ describe("the Arrangement card", () => {
     const { host, draft } = tileHost(KITCHEN);
     click(head(host), "data-value=corners");
     expect(stored(host)).toEqual({ v: 1, parts: { icon: { spot: "tr", scale: 0.8 }, name: { spot: "bl" } } });
-    expect(text(card(host))).toMatch(/class="pc-opt on"[^>]*data-value=corners/);
-    expect(text(card(host))).toContain("aria-label=Part");
+    expect(text(card(host))).toMatch(lookOn("corners"));
+    // A look keeps its tools folded, as Custom never does.
+    expect(text(card(host))).toContain(`>${ARRANGE_TOOLS_OPEN}<`);
     click(head(host), "data-value=icon");
     expect(stored(host)).toEqual({ v: 1, parts: { icon: { spot: "mc", scale: 1.25 }, name: { hidden: true }, state: { hidden: true } } });
     draft.undo();
@@ -485,12 +534,16 @@ describe("the Arrangement card", () => {
   it("leaves a look when a part moves, with no look lit", () => {
     const { host } = tileHost(KITCHEN);
     click(head(host), "data-value=corners");
+    openTools(host);
     expect(stored(host)).toEqual({ v: 1, parts: { icon: { spot: "tr", scale: 0.8 }, name: { spot: "bl" } } });
     click(card(host), "aria-label=Top left");
     expect(stored(host)).toEqual({ v: 1, parts: { icon: { spot: "tl", scale: 0.8 }, name: { spot: "bl" } } });
     const markup = text(card(host));
-    expect(markup).not.toMatch(/class="pc-opt on"/);
+    expect(markup).not.toMatch(ANY_LOOK_ON);
     expect(markup).not.toContain("Use on whole page");
+    // A layout of its own keeps the tools in view with no button.
+    expect(markup).toContain("aria-label=Part");
+    expect(markup).not.toContain("ts-arr-open");
   });
 
   it("draws each look's card with the tile the look writes", () => {
@@ -522,6 +575,7 @@ describe("the Arrangement card", () => {
 
   it("writes a spot, a size and hidden for the part picked, each one undo step", () => {
     const { host, draft } = tileHost(KITCHEN);
+    openTools(host);
     click(card(host), "aria-label=Top right");
     expect(stored(host)).toEqual({ v: 1, parts: { icon: { spot: "tr" } } });
     slide(card(host), "Size", 137);
@@ -582,16 +636,19 @@ describe("the Arrangement card", () => {
     expect(text(card(host))).toContain("aria-label=Part");
     click(head(host), "data-value=standard");
     expect(Object.hasOwn(host.tile, "arrange")).toBe(false);
-    expect(text(card(host))).toMatch(/class="pc-opt on"[^>]*data-value=standard/);
+    expect(text(card(host))).toMatch(lookOn("standard"));
     draft.undo();
     expect(stored(host)).toEqual({ v: 1, parts: { name: { spot: "bl" } } });
   });
 
-  it("Standard takes the layout off and leaves the tools there", () => {
+  it("Standard takes the layout off and puts the tools behind Move the parts, which brings them back", () => {
     const { host } = tileHost({ ...KITCHEN, arrange: { v: 1, parts: { icon: { spot: "tl" }, state: { hidden: true } } } });
     click(head(host), "data-value=standard");
     expect(Object.hasOwn(host.tile, "arrange")).toBe(false);
-    expect(text(card(host))).toMatch(/class="pc-opt on"[^>]*data-value=standard/);
+    const markup = text(card(host));
+    expect(markup).toMatch(lookOn("standard"));
+    expect(markup).not.toContain("aria-label=Part");
+    openTools(host);
     expect(text(card(host))).toContain("aria-label=Part");
   });
 
@@ -627,6 +684,7 @@ describe("the Arrangement card", () => {
     // Its parts cannot move: no tile and no tools.
     expect(text(renderArrangeSection(host, () => svg`<rect class="big-tile"></rect>`))).not.toContain("big-tile");
     expect(markup).not.toContain("aria-label=Part");
+    expect(markup).not.toContain(ARRANGE_TOOLS_OPEN);
     expect(markup).toContain("On the watch, a tile under 4 rows keeps its parts in a row.");
     const before = draft.document;
     click(head(host), "data-value=icon");
@@ -635,11 +693,11 @@ describe("the Arrangement card", () => {
     expect(Object.hasOwn(host.tile, "showLabel")).toBe(false);
     // Short by size still: Icon only reads as on, and no more looks open up.
     const after = text(card(host));
-    expect(after).toMatch(/class="pc-opt on"[^>]*data-value=icon/);
+    expect(after).toMatch(lookOn("icon"));
     expect(after).not.toContain("data-value=custom");
     click(head(host), "data-value=standard");
     expect(Object.hasOwn(host.tile, "arrange")).toBe(false);
-    expect(text(card(host))).toMatch(/class="pc-opt on"[^>]*data-value=standard/);
+    expect(text(card(host))).toMatch(lookOn("standard"));
     draft.undo();
     expect(stored(host)).toEqual({ v: 1, parts: { icon: { spot: "mc", scale: 1.25 }, name: { hidden: true }, state: { hidden: true } } });
   });
@@ -647,7 +705,7 @@ describe("the Arrangement card", () => {
   it("says a short tile keeps a layout it does not draw, and Standard clears it", () => {
     const { host } = tileHost({ ...KITCHEN, colSpan: 12, rowSpan: 3, arrange: { v: 1, parts: { icon: { spot: "tl" } } } });
     const markup = text(card(host));
-    expect(markup).toMatch(/class="pc-opt on"[^>]*data-value=standard/);
+    expect(markup).toMatch(lookOn("standard"));
     expect(markup).toContain("The layout stored on it is kept but not drawn.");
   });
 
@@ -671,6 +729,7 @@ describe("the Arrangement card", () => {
 
   it("shares the part picked with the live tile through the editor's view state", () => {
     const { host } = tileHost(KITCHEN);
+    openTools(host);
     // Icon until another is picked.
     expect(arrangePickedPart(host.uiState, TILE_ID)).toBe("icon");
     const partOn = (word: string) => new RegExp(`ts-arr-part on [^"]*">\\s*<button[\\s\\S]{0,200}?>${word}<`);
@@ -699,12 +758,13 @@ describe("a layout on a small iPhone tile", () => {
   it("starts the tools from a layout that draws its parts, written only when one changes", () => {
     // At the Large Tile gap, the tile that is too small to draw its name.
     const { host, draft } = tileHost({ ...TINY }, { device: "iphone", pageKeys: { tileGap: "large" } });
+    openTools(host);
     // What it draws now, and what it does not draw stays hidden, with nothing
     // written: the look lit is still Standard.
     const before = text(card(host));
     expect(before).toContain("Show the name");
     expect(before).toContain("Show the state");
-    expect(before).toMatch(/class="pc-opt on"[^>]*data-value=standard/);
+    expect(before).toMatch(lookOn("standard"));
     expect(Object.hasOwn(host.tile, "arrange")).toBe(false);
     click(card(host), "aria-label=Top left");
     expect(stored(host)).toEqual({ v: 1, parts: { icon: { spot: "tl" }, name: { hidden: true }, state: { hidden: true }, bar: { hidden: true } } });
@@ -712,6 +772,7 @@ describe("a layout on a small iPhone tile", () => {
     expect(Object.hasOwn(host.tile, "arrange")).toBe(false);
     // A tile that already draws its parts starts from nothing.
     const roomy = tileHost(KITCHEN, { device: "iphone" });
+    openTools(roomy.host);
     click(card(roomy.host), "aria-label=Top left");
     expect(stored(roomy.host)).toEqual({ v: 1, parts: { icon: { spot: "tl" } } });
   });

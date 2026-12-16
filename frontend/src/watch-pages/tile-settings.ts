@@ -1626,7 +1626,9 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
   // The grey line for the parts left out while several tiles are picked.
   const leftNote = (ids: readonly TileInspectorGroup[]) => {
     const left = ids.flatMap((id) => hidden.get(id) ?? []);
-    return left.length === 0 ? nothing : html`<p class="hint keep ts-picked-off">${PICKED_HIDDEN_NOTE}: ${left.map((p) => partTitle(host, p)).join(", ")}.</p>`;
+    // Two parts may share a title (the icon and the icon's look): once.
+    const titles = [...new Set(left.map((p) => partTitle(host, p)))];
+    return left.length === 0 ? nothing : html`<p class="hint keep ts-picked-off">${PICKED_HIDDEN_NOTE}: ${titles.join(", ")}.</p>`;
   };
   const count = (parts: readonly TileInspectorPart[]) => {
     const n = parts.filter(changedOf).length;
@@ -1689,6 +1691,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
       ${run("back")}
       </div>
       ${leftNote(TILE_LOOK_GROUPS)}
+      ${/* Each state is one tile's: with several picked the row is gone, and this line says why. */ host.picked === undefined ? nothing : renderStateIconsOff(host)}
     </section>`;
 
   // The kind's card, in full.
