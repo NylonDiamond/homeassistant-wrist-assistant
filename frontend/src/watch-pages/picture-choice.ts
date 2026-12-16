@@ -31,7 +31,7 @@
 //
 // Plan: app repo docs/page_editor_calm_plan_2026-10.md, step 9.
 
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, svg, type TemplateResult } from "lit";
 import { settingTitle } from "../editors.js";
 import type { HassEntityState } from "../ha-api.js";
 import { uiIcon } from "../ui-icons.js";
@@ -58,13 +58,18 @@ export interface PictureOption<T extends string> {
   disabled?: boolean;
   /** The picture over the label; nothing draws the label alone. */
   picture: () => TemplateResult | typeof nothing;
+  /** A class of the row's own on the button (`pc-late`: the choice a short
+   * row drops first where it is narrow). */
+  cls?: string;
 }
 
 /** How big each option is drawn: a tile picture, two of them side by side,
  * one large tile picture, a neutral sample (`valueSample`, `barSample`, `borderSample`), a small
  * chip (a sample line, "Aa"), a pattern swatch, a page strip, or a Home map
- * tile's floor in one of its looks (96 by 64). */
-export type PictureChoiceSize = "tile" | "pair" | "large" | "mini" | "small" | "swatch" | "strip" | "map";
+ * tile's floor in one of its looks (96 by 64), or a thumb of a short row
+ * (a pattern on the tile's color, the tile with a motion on it), its name
+ * under it. */
+export type PictureChoiceSize = "tile" | "pair" | "large" | "mini" | "small" | "swatch" | "strip" | "map" | "thumb";
 
 /** Trying a choice before it is picked (`tryTileEdit`): what pointing at a
  * choice or focusing it does, and what leaving the row does. */
@@ -84,6 +89,8 @@ export interface PictureChoiceOptions<T extends string> {
   mixed?: boolean;
   /** Pointing at a choice tries it on the tile. */
   trial?: ChoiceTrial<T>;
+  /** A last cell after the choices, which is no choice: Show all. */
+  tail?: TemplateResult | typeof nothing;
 }
 
 /** The grey word a setting's title carries while the picked tiles differ. */
@@ -133,7 +140,7 @@ export function pictureChoice<T extends string>(
       ${options.map((o) => {
         const on = o.value === shown;
         const tryIt = trial === undefined || o.disabled === true ? nothing : () => trial.try(o.value, o.label);
-        return html`<button type="button" role="radio" class="pc-opt ${on ? "on" : ""}" aria-checked=${on ? "true" : "false"}
+        return html`<button type="button" role="radio" class="pc-opt ${on ? "on" : ""} ${o.cls ?? ""}" aria-checked=${on ? "true" : "false"}
           data-value=${o.value} title=${o.title ?? (size === "swatch" ? o.label : nothing)} ?disabled=${o.disabled === true}
           @pointerenter=${tryIt} @focus=${tryIt}
           @click=${() => { if (!on) pick(o.value); trial?.end(); }}>
@@ -141,8 +148,21 @@ export function pictureChoice<T extends string>(
           <span class="pc-label">${o.label}</span>
         </button>`;
       })}
+      ${opts.tail ?? nothing}
     </div>
   </div>`;
+}
+
+/** The last cell of a short row of pictures: Show all, which opens the rest
+ * of the choices in place, and Show less once they are open. */
+export function showAllCell(open: boolean, count: number, toggle: () => void): TemplateResult {
+  return html`<button type="button" class="pc-opt pc-more" aria-expanded=${open ? "true" : "false"}
+    title=${open ? "Show the first choices only" : `Show all ${count} choices`} @click=${toggle}>
+    <span class="pc-pic" aria-hidden="true"><svg viewBox="0 0 24 16" width="24" height="16"><g fill="currentColor">${open
+      ? svg`<path d="M7 10.5l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`
+      : svg`<circle cx="5" cy="8" r="1.7"/><circle cx="12" cy="8" r="1.7"/><circle cx="19" cy="8" r="1.7"/>`}</g></svg></span>
+    <span class="pc-label">${open ? "Show less" : "Show all"}</span>
+  </button>`;
 }
 
 /** One option of a segmented choice (`segChoice`). */
@@ -546,6 +566,45 @@ export function patternSwatch(pattern: string, background: string): TemplateResu
   return html`<span class="pc-swatch" style=${`background:${[...layers, background].join(", ")}`}></span>`;
 }
 
+/** Dots of one color on a square grid, for the effects made of points. */
+const fxDots = (color: string, pitch: number): string => `radial-gradient(${color} 1.2px, transparent 1.9px) 0 0 / ${pitch}px ${pitch}px`;
+
+/**
+ * A small moving sketch of each tile effect, since the previews draw an
+ * effect as one still glow: the layer's background and its animation
+ * (`pc-fx-*` keyframes). They say which effect is which; the device draws
+ * the real one. An effect with no sketch here gets the still glow.
+ */
+export const EFFECT_SKETCHES: Readonly<Record<string, readonly [background: string, animation: string]>> = {
+  fireflies: [fxDots("#ffe27a", 13), "pc-fx-tw 1.6s ease-in-out infinite"],
+  aurora: ["linear-gradient(120deg, #2fd6a0, #6b5cf0, #2fd6a0) 0 0 / 200% 100%", "pc-fx-ax 3s ease-in-out infinite alternate"],
+  bokeh: ["radial-gradient(circle at 30% 40%, rgba(255,255,255,.45) 0 6px, transparent 7px), radial-gradient(circle at 72% 66%, rgba(255,255,255,.3) 0 8px, transparent 9px)", "pc-fx-tw 2.4s ease-in-out infinite"],
+  wisps: ["repeating-linear-gradient(100deg, transparent 0 9px, rgba(255,255,255,.3) 9px 11px) 0 0 / 40px 100%", "pc-fx-dx 4s linear infinite"],
+  scanlines: ["repeating-linear-gradient(0deg, rgba(255,255,255,.4) 0 1px, transparent 1px 5px) 0 0 / 100% 5px", "pc-fx-dy 1.6s linear infinite"],
+  matrix: ["linear-gradient(90deg, transparent 0 2px, #101114 2px 6px) 0 0 / 6px 40px, repeating-linear-gradient(0deg, #50ff8c 0 4px, transparent 4px 10px) 0 0 / 100% 10px", "pc-fx-dy 1.4s linear infinite"],
+  pulse: ["radial-gradient(circle, rgba(255,255,255,.8), transparent 60%)", "pc-fx-pu 1.6s ease-out infinite"],
+  electric: ["linear-gradient(115deg, transparent 44%, #bfe0ff 48% 52%, transparent 56%) 0 0 / 40px 100%", "pc-fx-dx .5s steps(4) infinite"],
+  plasma: ["linear-gradient(45deg, #ff375f, #5e5ce6, #19d3c5)", "pc-fx-hue 3s linear infinite"],
+  radar: ["conic-gradient(from 0deg, rgba(80,255,140,.85), transparent 30%)", "pc-fx-spin 2s linear infinite"],
+  rain: ["radial-gradient(ellipse 1px 4px, rgba(170,205,255,.95) 99%, transparent) 0 0 / 8px 10px", "pc-fx-dy .6s linear infinite"],
+  snow: [fxDots("#fff", 10), "pc-fx-dy 2.4s linear infinite"],
+  stars: [fxDots("#fff", 11), "pc-fx-tw 1.8s ease-in-out infinite"],
+  fire: ["linear-gradient(0deg, #ff5a1f, #ffb020 50%, transparent 88%)", "pc-fx-fl .45s ease-in-out infinite alternate"],
+  confetti: ["radial-gradient(#ff5a8a 1.5px, transparent 2px) 0 0 / 10px 10px, radial-gradient(#ffd60a 1.5px, transparent 2px) 5px 5px / 10px 20px", "pc-fx-dy 1.6s linear infinite"],
+  bubbles: ["radial-gradient(circle, transparent 2.5px, rgba(255,255,255,.75) 3px, transparent 4px) 0 0 / 14px 20px", "pc-fx-uy 2s linear infinite"],
+  sparkle: [fxDots("#fff", 8), "pc-fx-tw .7s ease-in-out infinite"],
+};
+
+/** A tile effect on `background`: its sketch, which moves while its choice is
+ * pointed at or picked. None is the plain ground. */
+export function effectSwatch(effect: string, background: string): TemplateResult {
+  const sketch = Object.hasOwn(EFFECT_SKETCHES, effect) ? EFFECT_SKETCHES[effect] : undefined;
+  const layer = effect === "none" ? nothing
+    : sketch === undefined ? html`<i style="background:radial-gradient(ellipse at 70% 30%, rgba(255,255,255,.4), transparent 70%)"></i>`
+    : html`<i style=${`background:${sketch[0]};animation:${sketch[1]}`}></i>`;
+  return html`<span class="pc-swatch pc-fx pc-fx-${effect}" style=${`background:${background}`}>${layer}</span>`;
+}
+
 /** The width of a page strip, in CSS pixels, and its height for four rows. */
 const STRIP_W = 76;
 const STRIP_H = 30;
@@ -609,6 +668,39 @@ export const pictureChoiceStyles = css`
   .pc-size-swatch .pc-opt { gap: 3px; padding: 3px; border-color: transparent; }
   .pc-size-swatch .pc-opt.on { border-color: var(--wa-sel-ring, var(--wa-accent)); }
   .pc-size-swatch .pc-label { font-size: 10px; }
+  /* A thumb: a picture large enough to tell the choices apart, its name under it. */
+  .pc-size-thumb .pc-group { gap: 4px; }
+  .pc-size-thumb .pc-opt { flex: 0 0 auto; gap: 5px; width: 72px; padding: 5px 4px 6px; border-color: transparent; border-radius: 13px;
+    transition: transform .18s cubic-bezier(.3, 1.4, .5, 1), background-color .15s, border-color .15s; }
+  .pc-size-thumb .pc-opt:hover:not(:disabled):not(.on) { transform: translateY(-2px); }
+  .pc-size-thumb .pc-opt.on { border-color: var(--wa-sel-ring, var(--wa-accent)); }
+  .pc-size-thumb .pc-pic { width: 60px; height: 40px; border-radius: 9px; overflow: hidden; background: #000;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 12%, transparent); }
+  .pc-size-thumb .pc-swatch { width: 60px; height: 40px; border-radius: 9px; }
+  .pc-size-thumb .pc-mini { width: 60px; height: 40px; border-radius: 9px; }
+  .pc-size-thumb .pc-label { max-width: 100%; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (prefers-reduced-motion: reduce) { .pc-size-thumb .pc-opt { transition: none; } .pc-size-thumb .pc-opt:hover:not(:disabled):not(.on) { transform: none; } }
+  /* A tile effect's sketch (\`effectSwatch\`): still until its choice is
+     pointed at or picked, and still for good under reduced motion. */
+  .pc-fx { position: relative; overflow: hidden; }
+  .pc-fx > i { position: absolute; inset: 0; animation-play-state: paused; }
+  .pc-fx.pc-fx-radar > i { inset: -45%; }
+  .pc-fx.pc-fx-fire > i { transform-origin: 50% 100%; }
+  .pc-opt:hover .pc-fx > i, .pc-opt:focus-visible .pc-fx > i, .pc-opt.on .pc-fx > i { animation-play-state: running; }
+  @media (prefers-reduced-motion: reduce) { .pc-fx > i { animation: none !important; } }
+  @keyframes pc-fx-tw { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+  @keyframes pc-fx-ax { to { background-position: 100% 0; } }
+  @keyframes pc-fx-dx { to { background-position: 40px 0; } }
+  @keyframes pc-fx-dy { to { background-position: 0 40px; } }
+  @keyframes pc-fx-uy { to { background-position: 0 -40px; } }
+  @keyframes pc-fx-pu { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+  @keyframes pc-fx-hue { to { filter: hue-rotate(360deg); } }
+  @keyframes pc-fx-spin { to { transform: rotate(360deg); } }
+  @keyframes pc-fx-fl { from { transform: scaleY(.8); opacity: .75; } to { transform: scaleY(1.05); opacity: 1; } }
+  /* Show all, the last cell of a short row: a dashed cell the size of a choice. */
+  .pc-opt.pc-more .pc-pic { background: none; box-shadow: none; color: var(--wa-muted);
+    border: 1px dashed color-mix(in srgb, var(--wa-line-strong, var(--wa-line)) 90%, transparent); }
+  .pc-opt.pc-more:hover .pc-pic { color: var(--wa-ink); }
   .pc-swatch { display: block; width: 40px; height: 26px; border-radius: 6px; }
   .pc-size-strip .pc-pic { padding: 4px; }
   .pc-strip { --pc-lane: color-mix(in srgb, var(--wa-ink) 14%, transparent); position: relative; display: block; border-radius: 5px; }

@@ -265,6 +265,7 @@ import {
   barSample,
   borderSample,
   designStyle,
+  effectSwatch,
   endTileTry,
   lineStyleLine,
   mixedWord,
@@ -272,6 +273,7 @@ import {
   pictureChoice,
   pictureChoiceStyles,
   segChoice,
+  showAllCell,
   thicknessLine,
   tilePictures,
   tileTrial,
@@ -1660,7 +1662,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
     const title = TILE_INSPECTOR_GROUP_WORDS[id].title;
     return parts.length === 0 ? nothing : html`<section class="ts-run ts-groups" data-group=${id} aria-label=${title}>
         <div class="ts-run-h"><h4 class="ts-run-t">${title}</h4></div>
-        ${parts.map(small)}
+        ${id === "on" ? renderOnRows(host, parts, changedOf) : parts.map(small)}
       </section>`;
   };
   const lookParts = TILE_LOOK_GROUPS.flatMap(partsOf);
@@ -2440,7 +2442,7 @@ function glowOffered(host: TileSettingsHost): boolean {
 }
 
 /** The glow, or the line that says why it is gone. */
-function renderGlowPart(host: TileSettingsHost): TemplateResult {
+function renderGlowPart(host: TileSettingsHost): TemplateResult | typeof nothing {
   return everyPicked(host, () => watchTileDrawsNoIcon(host.tile)) ? html`<div class="hint keep ts-gone">${NO_ICON_GLOW_NOTE}</div>` : renderIconGlow(host);
 }
 
@@ -2504,7 +2506,7 @@ export const GLOW_SWITCH_LABEL = "Glow icon when on";
  * 2026-10-26; a tile stored as Always (`on`) reads as on and keeps it until
  * the switch is pressed.
  */
-function renderIconGlow(host: TileSettingsHost): TemplateResult {
+function renderIconGlow(host: TileSettingsHost, only?: "switch" | "rest"): TemplateResult | typeof nothing {
   const glow = watchTileIconGlow(host.tile);
   const now = () => watchTileIconGlow(host.tile);
   // Each edit reads the glow when it runs, so with several tiles picked each
@@ -2536,7 +2538,12 @@ function renderIconGlow(host: TileSettingsHost): TemplateResult {
   };
   const modeEdit = (mode: OneLookGlowMode) => glowEdit((g) => ({ ...g, mode }));
   const glows = (g: OneLookGlyphGlow) => g.mode !== "off";
-  return html`${checkRow(GLOW_SWITCH_LABEL, glows(glow), mixed(glows), (on) => commit(host, "glowMode", modeEdit(on ? "auto" : "off")))}
+  const turn = (on: boolean) => commit(host, "glowMode", modeEdit(on ? "auto" : "off"));
+  // What is on the tile has the switch in the icon's row, the rest under More.
+  if (only === "switch") return rowChip("Glow", GLOW_SWITCH_LABEL, glows(glow), mixed(glows), turn);
+  const lead = only === "rest" ? nothing : checkRow(GLOW_SWITCH_LABEL, glows(glow), mixed(glows), turn);
+  if (only === "rest" && everyPicked(host, () => now().mode === "off")) return nothing;
+  return html`${lead}
     <div class="hint ts-under">${glow.mode === "on"
       ? "This tile glows while it is off too. Switch off and on again to glow only while on."
       : "The icon glows while the tile is on. Never over a picture."}</div>
@@ -2809,6 +2816,12 @@ function renderGlyphColor(host: TileSettingsHost): TemplateResult {
 }
 
 function renderIconSize(host: TileSettingsHost): TemplateResult {
+  const p = iconSizePieces(host);
+  return html`${p.field}${p.note}`;
+}
+
+/** The icon's size: its box, and the line under it. */
+function iconSizePieces(host: TileSettingsHost): { field: TemplateResult; note: TemplateResult } {
   const s = watchTileIconSettings(host.tile);
   // The next whole number above a largest size with a fraction stands for
   // that size (`watchTileIconSizeValue`), so the box and a drag reach it.
@@ -2823,11 +2836,11 @@ function renderIconSize(host: TileSettingsHost): TemplateResult {
       : firstPicked(host, () => watchIconSizeRefusal(v, watchTileIconSettings(host.tile).iconSizeMax));
     commit(host, "iconSize", (d) => setWatchTileIconSize(d, host.pageId, host.tileId, v, { oneLook: looksOne }), { typing: true, ...reasonOf(reason) });
   };
-  return html`${typingField(host, "iconSize", html`<div class="ts-with-link">
+  return { field: typingField(host, "iconSize", html`<div class="ts-with-link">
       ${numberField("Icon size", shown, set, { step: 1, min: WATCH_ICON_SIZE_RANGE.min, max: top, optional: true, placeholder: mixed ? MIXED_WORD : "Auto", unit: "pt", rawTyping: true })}
       ${!somePicked(host, () => watchTileIconSettings(host.tile).iconSize !== undefined) ? nothing : linkButton("Auto", `Let the ${hostDeviceNoun(host)} size the icon to the tile`, () => commit(host, "iconSize", (d) => setWatchTileIconSize(d, host.pageId, host.tileId, null)))}
-    </div>`, s.iconSize)}
-    <div class="hint ts-under">${oneLook(host) ? oneLookIconSizeHint(top) : watchIconSizeHint(s.iconSizeMax)}</div>`;
+    </div>`, s.iconSize),
+    note: html`<div class="hint ts-under">${oneLook(host) ? oneLookIconSizeHint(top) : watchIconSizeHint(s.iconSizeMax)}</div>` };
 }
 
 export function reasonOf(reason: string | undefined): { reason?: string } {
@@ -2836,7 +2849,9 @@ export function reasonOf(reason: string | undefined): { reason?: string } {
 
 // ── text ─────────────────────────────────────────────────────────────────
 
-function renderText(host: TileSettingsHost): TemplateResult {
+/** The Name part's controls, one by one: the Name part draws them as a
+ * list (`renderText`), What is on the tile as one row (`nameOnRow`). */
+function namePieces(host: TileSettingsHost) {
   const tile = host.tile;
   const t = watchTileTextSettings(tile);
   const mixed = (read: (s: ReturnType<typeof watchTileTextSettings>) => unknown) => pickedMixed(host, (x) => read(watchTileTextSettings(x)));
@@ -2859,16 +2874,19 @@ function renderText(host: TileSettingsHost): TemplateResult {
   // An HTTP action showing its reply on the tile names itself by its own
   // Show name (`httpTileValueShowName`) and the renderer ignores this one.
   const ownShowName = everyPicked(host, () => watchTileNamesItself(host.tile));
-  const show = ownShowName ? nothing : checkRow("Show name", t.showLabel, mixed((s) => s.showLabel), (on) => commit(host, "showLabel", (d) => setWatchTileShowLabel(d, host.pageId, host.tileId, on)));
-  if (everyPicked(host, () => !watchTileLabelDrawn(host.tile))) return html`${show}<div class="hint keep ts-gone">${LABEL_HIDDEN_NOTE}</div>`;
-  return html`
-    ${show}
-    ${aaField(host, "Weight", watchFontWeightMenu(t.fontWeight), weightStyle, mixed((s) => s.fontWeight),
-      (v) => (d) => setWatchTileFontWeight(d, host.pageId, host.tileId, v), "fontWeight")}
-    ${oneLook(host) ? html`<div class="hint ts-under">${ONE_LOOK_WEIGHT_NOTE}</div>` : nothing}
-    ${aaField(host, "Design", watchFontDesignMenu(t.fontDesign), designStyle, mixed((s) => s.fontDesign),
-      (v) => (d) => setWatchTileFontDesign(d, host.pageId, host.tileId, v), "fontDesign")}
-    ${colorPickerView({
+  const setShow = (on: boolean) => commit(host, "showLabel", (d) => setWatchTileShowLabel(d, host.pageId, host.tileId, on));
+  return {
+    t, ownShowName, setShow,
+    showMixed: mixed((s) => s.showLabel),
+    drawn: !everyPicked(host, () => !watchTileLabelDrawn(host.tile)),
+    colorMixed,
+    weightMixed: mixed((s) => s.fontWeight),
+    weight: aaField(host, "Weight", watchFontWeightMenu(t.fontWeight), weightStyle, mixed((s) => s.fontWeight),
+      (v) => (d) => setWatchTileFontWeight(d, host.pageId, host.tileId, v), "fontWeight"),
+    weightNote: (oneLook(host) ? html`<div class="hint ts-under">${ONE_LOOK_WEIGHT_NOTE}</div>` : nothing) as TemplateResult | typeof nothing,
+    design: aaField(host, "Design", watchFontDesignMenu(t.fontDesign), designStyle, mixed((s) => s.fontDesign),
+      (v) => (d) => setWatchTileFontDesign(d, host.pageId, host.tileId, v), "fontDesign"),
+    color: colorPickerView({
       label: "Name color",
       color: t.labelColor,
       swatches: watchStylingTheme(watchPageSwatchTheme(host.page))?.pageTitleSwatches ?? watchTitleSwatches(),
@@ -2879,17 +2897,35 @@ function renderText(host: TileSettingsHost): TemplateResult {
       mixed: colorMixed,
       trial: colorTrial(host, "Name color", { swatch: labelColorEdit, default: labelColorEdit(null) }),
       wrap: (body) => typingField(host, "labelColor", body),
-    })}
-    ${typingField(host, "fontSize", html`<div class="ts-with-link">
+    }),
+    size: typingField(host, "fontSize", html`<div class="ts-with-link">
       ${numberField("Font size", fontSize, setFontSize, { step: 1, min: WATCH_FONT_SIZE_RANGE.min, max: WATCH_FONT_SIZE_RANGE.max, optional: true, placeholder: sizeMixed ? MIXED_WORD : "Auto", unit: "pt", rawTyping: true })}
       ${!somePicked(host, () => watchTileTextSettings(host.tile).fontSize !== undefined) ? nothing : linkButton("Auto", `Let the ${hostDeviceNoun(host)} size the label to the tile`, () => commit(host, "fontSize", (d) => setWatchTileFontSize(d, host.pageId, host.tileId, null)))}
-    </div>`, t.fontSize)}
-    <div class="hint ts-under">${oneLook(host)
+    </div>`, t.fontSize),
+    sizeNote: html`<div class="hint ts-under">${oneLook(host)
       ? oneLookFontSizeHint(WATCH_FONT_SIZE_RANGE.min, WATCH_FONT_SIZE_RANGE.max)
-      : `Leave empty for Auto, sized to the tile's width, or pick ${WATCH_FONT_SIZE_RANGE.min} to ${WATCH_FONT_SIZE_RANGE.max} pt.`}</div>
-    ${checkRow("Name shadow", t.textShadow, mixed((s) => s.textShadow), (on) => commit(host, "textShadow", (d) => setWatchTileTextShadow(d, host.pageId, host.tileId, on)))}
-    ${oneLook(host) ? html`<div class="hint ts-under">${oneLookTextShadowNote()}</div>` : nothing}`;
+      : `Leave empty for Auto, sized to the tile's width, or pick ${WATCH_FONT_SIZE_RANGE.min} to ${WATCH_FONT_SIZE_RANGE.max} pt.`}</div>`,
+    shadow: checkRow("Name shadow", t.textShadow, mixed((s) => s.textShadow), (on) => commit(host, "textShadow", (d) => setWatchTileTextShadow(d, host.pageId, host.tileId, on))),
+    shadowNote: (oneLook(host) ? html`<div class="hint ts-under">${oneLookTextShadowNote()}</div>` : nothing) as TemplateResult | typeof nothing,
+  };
 }
+
+function renderText(host: TileSettingsHost): TemplateResult {
+  const p = namePieces(host);
+  const show = p.ownShowName ? nothing : checkRow("Show name", p.t.showLabel, p.showMixed, p.setShow);
+  if (!p.drawn) return html`${show}<div class="hint keep ts-gone">${LABEL_HIDDEN_NOTE}</div>`;
+  return html`
+    ${show}
+    ${p.weight}
+    ${p.weightNote}
+    ${p.design}
+    ${p.color}
+    ${p.size}
+    ${p.sizeNote}
+    ${p.shadow}
+    ${p.shadowNote}`;
+}
+
 
 /** The one line that stands where the label's own rows were. */
 export const LABEL_HIDDEN_NOTE = "The label is hidden, so its size, weight, design, shadow and color do nothing.";
@@ -3449,6 +3485,56 @@ function enumRow(host: TileSettingsHost, setting: string, label: string, enumNam
   });
 }
 
+/** How many choices a short row of pictures shows before Show all. */
+export const SHORT_ROW = 5;
+
+/** The choices a short row shows: the first ones, and the picked choice in
+ * the last place that every width shows when it is not among them. */
+export function shortRowChoices<T extends { value: string }>(choices: readonly T[], value: string | undefined, n = SHORT_ROW): T[] {
+  const shown = choices.slice(0, n);
+  const picked = choices.find((c) => c.value === value);
+  if (picked === undefined || shown.slice(0, n - 1).includes(picked)) return shown;
+  // The picked one was the last shown: it changes places with the one before.
+  if (shown[n - 1] === picked) shown[n - 1] = shown[n - 2]!;
+  shown[n - 2] = picked;
+  return shown;
+}
+
+/**
+ * A long enum as one short row of pictures: the first choices, then Show all
+ * as the last cell, which opens the rest in place (and stays open while the
+ * editor is). The last choice of the short row goes where the row is narrow.
+ * An enum of few choices, and a stored value the table does not offer, keep
+ * the plain row.
+ */
+function shortPictureRow(host: TileSettingsHost, setting: string, label: string, enumName: string, value: string, set: Edit<string>,
+  opts: { picture: (value: string) => TemplateResult | typeof nothing; size: PictureChoiceSize; read: (tile: WatchPageTile) => unknown; tryName: string }): TemplateResult {
+  const choices = watchStylingChoices(enumName);
+  if (choices.length <= SHORT_ROW + 1 || !choices.some((c) => c.value === value)) return enumRow(host, setting, label, enumName, value, set, opts);
+  const key = `${KEY}:showAll:${setting}`;
+  const all = host.uiState.get(key) === true;
+  const mixed = pickedMixed(host, opts.read);
+  const shown = all ? choices : shortRowChoices(choices, mixed ? undefined : value);
+  const edit = (v: string) => (d: WatchPagesDocument) => set(d, host.pageId, host.tileId, v);
+  const toggle = () => {
+    if (all) host.uiState.delete(key);
+    else host.uiState.set(key, true);
+    endTileTry(host);
+    host.requestUpdate();
+  };
+  return pictureChoice(label, value, shown.map((c, i) => ({
+    value: c.value,
+    label: c.label,
+    picture: () => opts.picture(c.value),
+    ...(!all && i === SHORT_ROW - 1 ? { cls: "pc-late" } : {}),
+  })), (v) => commit(host, setting, edit(v)), {
+    size: opts.size,
+    mixed,
+    trial: tileTrial(host, opts.tryName, edit),
+    tail: showAllCell(all, choices.length, toggle),
+  });
+}
+
 /** A border's Thickness as sample lines. */
 const SMALL_THICKNESS: StylingEnumOptions = { picture: thicknessLine, size: "small" };
 
@@ -3815,6 +3901,223 @@ function stateCardNote(host: TileSettingsHost, cardId: string): TemplateResult |
     : kind === "sensor" && watchSensorChart(host.tile) !== undefined && cardId === "valueLabel" ? oneLookChartNote()
     : undefined;
   return note === undefined ? nothing : html`<div class="hint ts-under">${note}</div>`;
+}
+
+// ── What is on the tile, as rows ─────────────────────────────────────────
+//
+// One row for each part the tile draws (the icon, the name, each card of the
+// State task): a switch where the part can be left off, its name, then its
+// Style, its Color and its Size, and More for the rest. A part that is off
+// is one grey row. The controls are the parts' own (`namePieces`,
+// `iconSizePieces`, `renderIconGlow`, `stateRow`), so every setter, Mixed
+// and each refusal work as they do in a list. A cell hides its control's
+// title, which the column's heading and the row's name say (CSS,
+// `.ts-row-c`). Plan: app repo docs/panel_simple_editor_plan_2026-12.md,
+// step 3.
+
+/** The words of a part that is switched off. */
+export const ROW_OFF_WORDS = "Not on the tile";
+
+/** One part on the tile, as its row is drawn. */
+interface OnRow {
+  id: string;
+  /** The inspector part the row belongs to, for its Changed mark. */
+  part: TileInspectorPart;
+  name: string;
+  /** The row's tooltip: what the part is. */
+  title?: string;
+  /** The leading switch, where the part can be left off the tile. */
+  sw?: TemplateResult | typeof nothing;
+  /** Off: the row is grey and says `ROW_OFF_WORDS` unless a cell is left. */
+  off?: boolean;
+  /** A line in place of the cells: why the part has no settings now. */
+  note?: string;
+  style?: TemplateResult | typeof nothing;
+  /** The Style cell runs over the Color cell too. */
+  wide?: boolean;
+  color?: TemplateResult | typeof nothing;
+  /** The whole color picker, opened under the row by the Color cell's well. */
+  colorPanel?: TemplateResult | typeof nothing;
+  size?: TemplateResult | typeof nothing;
+  /** The rest of the part's settings, under More. */
+  more?: readonly (TemplateResult | typeof nothing)[];
+}
+
+const rowMoreKey = (id: string) => `${KEY}:rowMore:${id}`;
+const rowColorKey = (id: string) => `${KEY}:rowColor:${id}`;
+
+/** A row's switch: whether the part is on the tile. Indeterminate while the
+ * picked tiles differ; a press then sets every one. */
+function rowSwitch(title: string, value: boolean, mixed: boolean, set: (on: boolean) => void): TemplateResult {
+  return html`<label class="ts-row-switch" title=${mixed ? `${title} (${MIXED_WORD.toLowerCase()})` : title}><input type="checkbox" role="switch" aria-label=${title}
+    .checked=${!mixed && value} .indeterminate=${mixed} @change=${(e: Event) => set((e.target as HTMLInputElement).checked)} /></label>`;
+}
+
+/** A small switch with its word after it, for a cell that holds two. */
+function rowChip(word: string, title: string, value: boolean, mixed: boolean, set: (on: boolean) => void): TemplateResult {
+  return html`<label class="ts-row-chip" title=${mixed ? `${title} (${MIXED_WORD.toLowerCase()})` : title}><input type="checkbox" role="switch" aria-label=${title}
+    .checked=${!mixed && value} .indeterminate=${mixed} @change=${(e: Event) => set((e.target as HTMLInputElement).checked)} /><span>${word}</span></label>`;
+}
+
+/** The Color cell of a row whose color is a whole picker: a well that shows
+ * the color now and opens the picker under the row. */
+function rowColorWell(host: TileSettingsHost, id: string, name: string, color: string | undefined, mixed: boolean): TemplateResult {
+  const open = host.uiState.get(rowColorKey(id)) === true;
+  const hex = mixed ? undefined : watchCustomBoxColor(color);
+  const words = mixed ? MIXED_WORD : color === undefined ? "Auto" : hex ?? "Custom";
+  return html`<button type="button" class="ts-well ${open ? "on" : ""}" aria-expanded=${open ? "true" : "false"} title=${`${name}: ${words}. ${open ? "Close the colors" : "Pick a color"}`}
+    @click=${() => { if (open) host.uiState.delete(rowColorKey(id)); else host.uiState.set(rowColorKey(id), true); host.requestUpdate(); }}>
+    <i class=${hex === undefined ? "auto" : ""} style=${hex === undefined ? "" : `background:${hex}`} aria-hidden="true"></i><span>${words}</span>
+    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>`;
+}
+
+/** The icon's row: Glow and Shadow, its size, and under More the glow's own
+ * settings and what the tile does while it is off. */
+function iconOnRow(host: TileSettingsHost, parts: readonly TileInspectorPart[]): OnRow | undefined {
+  if (!parts.includes("iconLook") && !parts.includes("glow") && !parts.includes("whenOff")) return undefined;
+  const part: TileInspectorPart = parts.includes("iconLook") ? "iconLook" : parts.includes("glow") ? "glow" : "whenOff";
+  const none = everyPicked(host, () => watchTileDrawsNoIcon(host.tile));
+  const whenOff = parts.includes("whenOff") ? renderWhenOff(host) : nothing;
+  if (none) return { id: "icon", part, name: "Icon", note: NO_ICON_NOTE, more: [whenOff] };
+  const s = watchTileIconSettings(host.tile);
+  const size = parts.includes("iconLook") ? iconSizePieces(host) : undefined;
+  const glow = parts.includes("glow");
+  return {
+    id: "icon", part, name: "Icon", wide: true,
+    style: html`${glow ? renderIconGlow(host, "switch") : nothing}${!parts.includes("iconLook") ? nothing
+      : rowChip("Shadow", "Icon shadow", s.iconShadow, pickedMixed(host, ICON_SHADOW_READ), (on) => commit(host, "iconShadow", (d) => setWatchTileIconShadow(d, host.pageId, host.tileId, on)))}`,
+    size: size?.field ?? nothing,
+    more: [size?.note ?? nothing, glow ? renderIconGlow(host, "rest") : nothing, whenOff],
+  };
+}
+
+/** The name's row: its switch, its weight, its color and its size, and under
+ * More its design and its shadow. */
+function nameOnRow(host: TileSettingsHost): OnRow {
+  const p = namePieces(host);
+  const sw = p.ownShowName ? nothing : rowSwitch("Show the name on the tile", p.t.showLabel, p.showMixed, p.setShow);
+  if (!p.drawn) return { id: "name", part: "text", name: "Name", sw, off: true };
+  return {
+    id: "name", part: "text", name: "Name", sw,
+    style: html`${p.weight}${p.weightMixed ? mixedWord() : nothing}`,
+    color: rowColorWell(host, "name", "Name color", p.t.labelColor, p.colorMixed),
+    colorPanel: p.color,
+    size: p.size,
+    more: [p.design, p.weightNote, p.shadow, p.shadowNote, p.sizeNote],
+  };
+}
+
+/** Where each State row stands in its card's row; the rest go under More. */
+const STATE_ROW_CELL: Readonly<Record<string, "sw" | "style" | "color" | "size">> = {
+  showActivityStatus: "sw",
+  stateValueLabelStyle: "style",
+  stateBarStyle: "style",
+  showTargetTempOnTile: "style",
+  showCurrentTempOnTile: "style",
+  stateBarColorStyle: "color",
+  badgeFontSizeOverride: "size",
+  statusIconSizeOverride: "size",
+};
+
+/** The short word of a State switch that shares its cell with another. */
+const STATE_CHIP_WORDS: Readonly<Record<string, string>> = { showTargetTempOnTile: "Target", showCurrentTempOnTile: "Current" };
+
+/** The names of the State cards as rows, where the table's title is long. */
+const STATE_ROW_NAMES: Readonly<Record<string, string>> = { textSize: "Status", bar: "Bar" };
+
+/** A State row in a cell: greyed with its reason where One Look does not
+ * draw it, else the control alone (its line goes under More). */
+function stateCell(host: TileSettingsHost, row: WatchStateRow): TemplateResult | typeof nothing {
+  const set = (WATCH_STATE_ROW_SETTERS as Record<string, Edit<never>>)[row.key] as Edit<boolean> | undefined;
+  const read = (t: WatchPageTile) => stateRowOf(t, row.key);
+  const word = STATE_CHIP_WORDS[row.key];
+  const body = word !== undefined && set !== undefined
+    ? rowChip(word, STATE_ROW_LABELS[row.key] ?? word, row.value === true, pickedMixed(host, read), (on) => commit(host, row.key, (d) => set(d, host.pageId, host.tileId, on)))
+    : stateRow(host, row, oneLook(host));
+  if (!oneLook(host)) return body;
+  const off = oneLookStateRowOff(tileKind(tileEntityId(host.tile)), row.key);
+  return off === undefined ? body : greyed(off, body);
+}
+
+/** The State task's cards, a row each. */
+function stateOnRows(host: TileSettingsHost): { rows: OnRow[]; empty: boolean } {
+  const look = oneLook(host);
+  const kind = tileKind(tileEntityId(host.tile));
+  const domain = host.domainStyle === true;
+  const cards = watchTileStateCards(host.tile, { oneLook: look })
+    .map((card) => (domain ? { ...card, rows: card.rows.filter((row) => !NO_DOMAIN_STATE_ROWS.has(row.key)) } : card))
+    .filter((card) => !domain || card.rows.length > 0);
+  const rows = cards.map((card): OnRow => {
+    const at = (cell: "sw" | "style" | "color" | "size") => card.rows.filter((r) => STATE_ROW_CELL[r.key] === cell);
+    const cells = (cell: "style" | "color" | "size"): TemplateResult | typeof nothing => {
+      const found = at(cell);
+      return found.length === 0 ? nothing : html`${found.map((r) => stateCell(host, r))}`;
+    };
+    const shown = at("sw")[0];
+    const set = shown === undefined ? undefined : (WATCH_STATE_ROW_SETTERS as Record<string, Edit<never>>)[shown.key] as Edit<boolean> | undefined;
+    const subtitle = (look ? oneLookCardSubtitle(card.id, kind) : undefined) ?? card.subtitle;
+    const rest = card.rows.filter((r) => STATE_ROW_CELL[r.key] === undefined);
+    // The lines of the rows that stand in cells, which have no room there.
+    const notes = !look ? [] : card.rows.filter((r) => STATE_ROW_CELL[r.key] !== undefined)
+      .map((r) => oneLookStateRowNote(kind, r.key, r.value)).filter((n): n is string => n !== undefined);
+    const off = shown !== undefined && shown.value !== true && !pickedMixed(host, (t) => stateRowOf(t, shown.key));
+    return {
+      id: `state:${card.id}`, part: "state", name: STATE_ROW_NAMES[card.id] ?? card.title,
+      ...(subtitle === "" ? {} : { title: `${subtitle}.` }),
+      ...(shown === undefined || set === undefined ? {} : {
+        sw: rowSwitch(STATE_ROW_LABELS[shown.key] ?? card.title, shown.value === true, pickedMixed(host, (t) => stateRowOf(t, shown.key)),
+          (on) => commit(host, shown.key, (d) => set(d, host.pageId, host.tileId, on))),
+      }),
+      off,
+      style: cells("style"), color: cells("color"), size: cells("size"),
+      more: [...rest.map((r) => renderStateRow(host, r)), ...notes.map((n) => html`<div class="hint ts-under">${n}</div>`), look ? stateCardNote(host, card.id) : nothing],
+    };
+  });
+  return { rows, empty: cards.length === 0 };
+}
+
+/** The rows of What is on the tile, for the parts of its run that show. */
+function renderOnRows(host: TileSettingsHost, parts: readonly TileInspectorPart[], changedOf: (part: TileInspectorPart) => boolean): TemplateResult {
+  const state = parts.includes("state") ? stateOnRows(host) : undefined;
+  const rows: OnRow[] = [
+    ...[iconOnRow(host, parts)].filter((r): r is OnRow => r !== undefined),
+    ...(parts.includes("text") ? [nameOnRow(host)] : []),
+    ...(state?.rows ?? []),
+  ];
+  const has = (v: TemplateResult | typeof nothing | undefined) => v !== undefined && v !== nothing;
+  // The Changed dot of a part stands on its first row.
+  const marked = new Set<TileInspectorPart>();
+  const draw = (row: OnRow) => {
+    const more = (row.more ?? []).filter(has);
+    const moreOpen = more.length > 0 && host.uiState.get(rowMoreKey(row.id)) === true;
+    const colorOpen = has(row.colorPanel) && host.uiState.get(rowColorKey(row.id)) === true;
+    const cellsLeft = has(row.style) || has(row.color) || has(row.size);
+    const grey = row.off === true && !cellsLeft;
+    const first = !marked.has(row.part);
+    marked.add(row.part);
+    const mark = first && changedOf(row.part) ? html`<span class="ts-dot" title="Not the default"></span>` : nothing;
+    const toggle = () => { if (moreOpen) host.uiState.delete(rowMoreKey(row.id)); else host.uiState.set(rowMoreKey(row.id), true); host.requestUpdate(); };
+    return html`<div class="ts-row ${row.off === true ? "off" : ""}" data-row=${row.id} data-part=${row.part} role="group" aria-label=${row.name}>
+        <div class="ts-row-sw">${row.sw ?? nothing}</div>
+        <div class="ts-row-n" title=${row.title ?? row.name}><b>${row.name}</b>${mark}</div>
+        ${row.note !== undefined ? html`<div class="ts-row-off keep">${row.note}</div>`
+          : grey ? html`<div class="ts-row-off">${ROW_OFF_WORDS}</div>`
+          : html`<div class="ts-row-c ${row.wide === true ? "wide" : ""}" data-cell="style">${row.style ?? nothing}</div>
+            ${row.wide === true ? nothing : html`<div class="ts-row-c" data-cell="color">${row.color ?? nothing}</div>`}
+            <div class="ts-row-c" data-cell="size">${row.size ?? nothing}</div>`}
+        ${more.length === 0 || grey ? html`<span></span>` : html`<button type="button" class="link ts-row-more" aria-expanded=${moreOpen ? "true" : "false"}
+          title=${moreOpen ? "Fold these settings away" : `More settings of the ${row.name.toLowerCase()}`} @click=${toggle}>${moreOpen ? "Less" : "More"}</button>`}
+      </div>
+      ${colorOpen && !grey ? html`<div class="ts-row-x" data-row-x=${row.id}>${row.colorPanel}</div>` : nothing}
+      ${moreOpen && !grey ? html`<div class="ts-row-x" data-row-x=${row.id}>${more}</div>` : nothing}`;
+  };
+  return html`<fieldset class="ts-body ts-rows" ?disabled=${host.busy} aria-label=${TILE_INSPECTOR_GROUP_WORDS.on.title}>
+    <div class="ts-row ts-row-h" aria-hidden="true"><span></span><span></span><span>Style</span><span>Color</span><span>Size</span><span></span></div>
+    ${rows.map(draw)}
+    ${state?.empty === true ? html`<p class="hint keep ts-rows-none">${watchStateEmptyText()}</p>` : nothing}
+    ${state === undefined ? nothing : resetRow(host, "state", "State")}
+  </fieldset>`;
 }
 
 // ── styling: State Icons and Colors ──────────────────────────────────────
@@ -4185,7 +4488,7 @@ function renderBorder(host: TileSettingsHost): TemplateResult {
       ${sliderRow(host, "borderGlow", "Glow", "borderGlow", b.glow, setWatchTileBorderGlow, { reset: reset("borderGlow"), percent: true, read: BORDER_READ.glow })}`;
   return html`
     ${enumRow(host, "borderStyle", "Style", "borderStyle", b.style, setWatchTileBorderStyle, {
-      picture: neutralPicture(host, setWatchTileBorderStyle, BORDER_PICTURE), size: "mini", read: BORDER_READ.style, tryName: "Border style",
+      picture: neutralPicture(host, setWatchTileBorderStyle, BORDER_PICTURE), size: "thumb", read: BORDER_READ.style, tryName: "Border style",
     })}
     ${b.style === "line" ? html`
       ${oneLook(host) ? oneLookThickness(host, b.thickness) : enumRow(host, "borderThickness", "Thickness", "borderThickness", b.thickness, setWatchTileBorderThickness, { ...SMALL_THICKNESS, read: BORDER_READ.thickness, tryName: "Border thickness" })}
@@ -4242,11 +4545,16 @@ const BACKGROUND_READ = {
 function renderBackground(host: TileSettingsHost): TemplateResult {
   const g = watchTileBackgroundSettings(host.tile);
   const reset = (key: string) => resetValue("background", key);
+  // The pattern's thumbs stand on the tile's own color, as One Look fills it,
+  // so a thumb shows the pattern as the tile will. Picked tiles that differ
+  // in color, and a tile with none, get the neutral ground.
+  const own = pickedMixed(host, (t) => watchTileIconSettings(t).color) ? undefined
+    : oneLookOwnGlyph(watchColorEnds(watchTileIconSettings(host.tile).color ?? kindDefaults(host).color)?.from);
+  const ground = own === undefined ? PATTERN_GROUND : oneLookHex(oneLookDeepenForWhite(own));
   return html`
-    <div class="ts-sub-h"><span>Pattern</span></div>
-    ${enumRow(host, "pattern", "Type", "backgroundPattern", g.pattern, setWatchTilePattern, {
-      picture: (v) => patternSwatch(v, PATTERN_GROUND), size: "swatch", read: BACKGROUND_READ.pattern, tryName: "Pattern",
-    })}
+    <div class="ts-short">${shortPictureRow(host, "pattern", "Pattern", "backgroundPattern", g.pattern, setWatchTilePattern, {
+      picture: (v) => patternSwatch(v, ground), size: "thumb", read: BACKGROUND_READ.pattern, tryName: "Pattern",
+    })}</div>
     ${g.pattern === "none" ? nothing : html`
       ${sliderRow(host, "patternOpacity", "Opacity", "patternOpacity", g.patternOpacity, setWatchTilePatternOpacity, { reset: reset("patternOpacity"), percent: true, read: BACKGROUND_READ.patternOpacity })}
       ${sliderRow(host, "patternScale", "Size", "patternScale", g.patternScale, setWatchTilePatternScale, { read: BACKGROUND_READ.patternScale })}
@@ -4257,13 +4565,17 @@ function renderBackground(host: TileSettingsHost): TemplateResult {
         defaultTitle: `Gray, the ${hostDeviceNoun(host)}'s own pattern color`,
         write: (d, v) => setWatchTilePatternColor(d, host.pageId, host.tileId, v),
       })}`}
-    ${tileKind(tileEntityId(host.tile)) === "spacer" ? resetRow(host, "background", "Background") : renderEffect(host, g, reset)}`;
+    ${tileKind(tileEntityId(host.tile)) === "spacer" ? resetRow(host, "background", "Background") : renderEffect(host, g, reset, ground)}`;
 }
 
-function renderEffect(host: TileSettingsHost, g: ReturnType<typeof watchTileBackgroundSettings>, reset: (key: string) => unknown): TemplateResult {
+function renderEffect(host: TileSettingsHost, g: ReturnType<typeof watchTileBackgroundSettings>, reset: (key: string) => unknown, ground: string): TemplateResult {
   return html`
-    <div class="ts-sub-h"><span>Effect</span></div>
-    ${tryEnumRow(host, "effect", "Type", "tileAnimation", g.effect, setWatchTileEffect, BACKGROUND_READ.effect, "Effect")}
+    <div class="ts-short ts-short-fx">${shortPictureRow(host, "effect", "Motion", "tileAnimation", g.effect, setWatchTileEffect, {
+      // The previews draw an effect as a still glow, so each choice has a
+      // small moving sketch of its own, on the tile's color.
+      picture: (v) => effectSwatch(v, ground),
+      size: "thumb", read: BACKGROUND_READ.effect, tryName: "Motion",
+    })}</div>
     ${g.effect === "none" ? nothing : html`
       ${boolRow(host, "effectActiveOnly", "Only when on", g.effectActiveOnly, setWatchTileEffectActiveOnly, BACKGROUND_READ.effectActiveOnly)}
       ${colorPicker(host, "effectColor", {
@@ -4746,6 +5058,63 @@ export const tileSettingsStyles = css`
   .ts-kind > .ts-sec + .ts-sec { padding-top: 10px; border-top: 1px solid var(--wa-line); }
   .ts-kind > :not(.ts-sec-h):not(.ts-sec) { margin: 2px 0 10px; }
   .ts-dot { display: block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ts-blue); }
+  /* What is on the tile: a row for each part. Wide, one line under the
+     headings Style, Color and Size; narrow, the name and the size on one
+     line and the style and the color under them. */
+  fieldset.ts-body.ts-rows { container: rows / inline-size; display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0 14px 8px; border: 0; --wa-lab: 104px; }
+  .ts-row { display: grid; grid-template-columns: 38px 112px minmax(0, 1.3fr) minmax(0, .8fr) 124px 40px; grid-template-areas: "sw n style color size more";
+    align-items: center; column-gap: 8px; min-height: 46px; border-top: 1px solid color-mix(in srgb, var(--wa-line) 70%, transparent); }
+  .ts-row-h { min-height: 24px; border-top: 0; font-size: 11.5px; color: var(--wa-label, var(--wa-muted)); }
+  .ts-row-sw { grid-area: sw; display: flex; align-items: center; }
+  .ts-row-switch { display: inline-flex; align-items: center; cursor: pointer; }
+  .ts-row-n { grid-area: n; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; color: var(--wa-ink); }
+  .ts-row-n > b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ts-row.off .ts-row-n > b { font-weight: 500; color: var(--wa-muted); }
+  .ts-row-off { grid-column: 3 / 6; font-size: 12.5px; color: var(--wa-hint, var(--wa-muted)); }
+  .ts-row-c { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .ts-row-c[data-cell="style"] { grid-area: style; }
+  .ts-row-c[data-cell="style"].wide { grid-column: 3 / 5; }
+  .ts-row-c[data-cell="color"] { grid-area: color; }
+  .ts-row-c[data-cell="size"] { grid-area: size; }
+  .ts-row-more { grid-area: more; justify-self: end; font-size: 12.5px; }
+  /* A control in a cell: its title is read and not shown, since the column
+     and the row say it; its line of help is under More. */
+  .ts-row-c .field, .ts-groups .ts-row-c .field.pc-field { display: block; flex: 1 1 auto; min-width: 0; padding: 0; }
+  .ts-row-c .field > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ts-row-c .ts-with-link { flex: 1 1 auto; min-width: 0; gap: 6px; }
+  .ts-row-c .ts-typing, .ts-row-c .num-box { flex: 1 1 auto; min-width: 0; width: 100%; }
+  .ts-row-c > .hint, .ts-row-c .ts-typing > .hint.ts-under { display: none; }
+  .ts-row-c .pc-mixed { flex: none; font-size: 11.5px; }
+  .ts-row-chip { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--wa-ink); white-space: nowrap; cursor: pointer; }
+  /* The color now, and the way to the picker. */
+  .ts-well { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; height: 30px; padding: 0 8px 0 6px; border: 1px solid var(--wa-line-strong, var(--wa-line));
+    border-radius: 9px; background: var(--wa-field, transparent); color: var(--wa-ink); font: inherit; font-size: 12.5px; cursor: pointer; }
+  .ts-well:hover { background: var(--wa-hover, var(--wa-panel)); }
+  .ts-well:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .ts-well.on { border-color: var(--wa-sel-ring, var(--wa-accent)); }
+  .ts-well > i { flex: none; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 25%, transparent); }
+  .ts-well > i.auto { background: conic-gradient(from 210deg, #fff, #9aa3b2, #fff); }
+  .ts-well > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ts-well > svg { flex: none; color: var(--wa-muted); transition: transform .15s; }
+  .ts-well.on > svg { transform: rotate(180deg); }
+  /* Under a row: its color picker, or the rest of its settings. */
+  .ts-row-x { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px 46px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--wa-ink) 4%, transparent); }
+  .ts-rows-none { margin: 8px 0 0; }
+  .ts-rows > .ts-after { padding-left: 0; }
+  @container rows (max-width: 639.98px) {
+    .ts-row { grid-template-columns: 38px minmax(0, 1fr) auto 112px 40px; grid-template-areas: "sw n color size more" ". style style style style"; row-gap: 6px; padding: 8px 0; }
+    .ts-row-h { display: none; }
+    .ts-row-off { grid-column: 3 / 5; grid-row: 1; justify-self: end; }
+    .ts-row-off.keep { grid-column: 2 / 6; grid-row: 2; justify-self: start; }
+    .ts-row-c[data-cell="style"].wide { grid-column: 2 / 6; }
+    .ts-row-c:empty { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ts-well > svg { transition: none; } }
+  /* A short row of pictures stays on one line: its last choice goes first
+     where the row has no room for it. Opened by Show all, it wraps. */
+  .ts-short { container: short / inline-size; }
+  .ts-short .pc-group:has(.pc-more[aria-expanded="false"]) { flex-wrap: nowrap; }
+  @container short (max-width: 451.98px) { .ts-short .pc-opt.pc-late { display: none; } }
   /* A different look for each state: the switch, then one small tile per
      state. The picked one is ringed, and a dot marks a state with a look. */
   .ts-states-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 36px; }
@@ -4789,6 +5158,9 @@ export const tileSettingsStyles = css`
   .ts-groups .field select, .ts-groups .field input[type=text], .ts-groups .field input[type=number] { height: 25px; min-height: 25px; font-size: 12px; }
   .ts-groups .field.pc-field { display: grid; grid-template-columns: var(--wa-lab) minmax(0, 1fr); align-items: start; column-gap: var(--ts-gap); padding: 2px 0; }
   .ts-groups .field.pc-field > span:first-child { padding-top: 4px; }
+  /* A short row of thumbs has its name over it and the run's whole width. */
+  .ts-groups .field.pc-field.pc-size-thumb { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 4px 0 6px; }
+  .ts-groups .field.pc-field.pc-size-thumb > span:first-child { padding-top: 0; font-size: 12.5px; font-weight: 600; color: var(--wa-ink); }
   .ts-groups .ts-stack .field { grid-template-columns: var(--wa-lab) minmax(0, 1fr); column-gap: var(--ts-gap); }
   .ts-groups .ts-stack .field.entity-field > :not(:first-child) { grid-column: 2; }
   /* Every small choice in the cards is one kind of segmented row, in grey. */
@@ -4803,15 +5175,15 @@ export const tileSettingsStyles = css`
   /* A choice of pictures reads as a segmented row of its words in the cards:
      the tile on the stage shows what is pointed at. A pattern stays a small
      square, its name its tooltip, and a home map's look stays a picture. */
-  .ts-groups .pc-field:not(.pc-size-swatch):not(.pc-size-map) .pc-pic { display: none; }
-  .ts-groups .pc-field:not(.pc-size-swatch):not(.pc-size-map) .pc-group {
+  .ts-groups .pc-field:not(.pc-size-swatch):not(.pc-size-map):not(.pc-size-thumb) .pc-pic { display: none; }
+  .ts-groups .pc-field:not(.pc-size-swatch):not(.pc-size-map):not(.pc-size-thumb) .pc-group {
     flex-wrap: nowrap; gap: 1px; padding: 1px; border: 1px solid var(--wa-line); border-radius: 7px;
   }
-  .ts-groups .pc-field:not(.pc-size-swatch):not(.pc-size-map) .pc-opt {
+  .ts-groups .pc-field:not(.pc-size-swatch):not(.pc-size-map):not(.pc-size-thumb) .pc-opt {
     flex: 1 1 auto; justify-content: center; min-width: 0; min-height: 21px; padding: 0 6px; border: 0; border-radius: 5px; background: none;
   }
-  .ts-groups .pc-field:not(.pc-size-swatch):not(.pc-size-map) .pc-opt.on { background: var(--wa-seg-on); box-shadow: var(--wa-seg-shadow); }
-  .ts-groups .pc-field:not(.pc-size-swatch):not(.pc-size-map) .pc-label { font-size: 12px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ts-groups .pc-field:not(.pc-size-swatch):not(.pc-size-map):not(.pc-size-thumb) .pc-opt.on { background: var(--wa-seg-on); box-shadow: var(--wa-seg-shadow); }
+  .ts-groups .pc-field:not(.pc-size-swatch):not(.pc-size-map):not(.pc-size-thumb) .pc-label { font-size: 12px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ts-groups .pc-size-swatch .pc-group { gap: 3px; }
   .ts-groups .pc-size-swatch .pc-opt { padding: 1px; }
   .ts-groups .pc-size-swatch .pc-pic { width: 22px; height: 22px; border-radius: 4px; overflow: hidden; }

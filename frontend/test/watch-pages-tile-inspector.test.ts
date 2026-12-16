@@ -30,6 +30,9 @@ import {
   setLookState,
   NO_ICON_GLOW_NOTE,
   NO_ICON_NOTE,
+  ROW_OFF_WORDS,
+  SHORT_ROW,
+  shortRowChoices,
   TILE_INSPECTOR_GROUP_WORDS,
   TILE_INSPECTOR_GROUPS,
   TILE_INSPECTOR_PARTS,
@@ -726,5 +729,102 @@ describe("a different look for each state", () => {
     expect(lookStatesOf(host, {})).toBeUndefined();
     expect(flat(renderTileInspector(host))).not.toContain("ts-states-part");
     expect(lookStatesOf(tileHost(tile("scene.movie")).host, extras)).toBeUndefined();
+  });
+});
+
+// ── What is on the tile, as rows ─────────────────────────────────────────
+
+/** One row of What is on the tile, to the next row or the end of its list. */
+function onRow(text: string, id: string): string {
+  const at = text.indexOf(`data-row=${id} `);
+  if (at < 0) throw new Error(`no ${id} row`);
+  const next = text.slice(at + 1).search(/<div class="ts-row |<\/fieldset>/);
+  return text.slice(at, next < 0 ? undefined : at + 1 + next);
+}
+
+describe("What is on the tile, as rows", () => {
+  it("draws one row for the icon, the name and each State card, under Style, Color and Size", () => {
+    const text = flat(renderTileInspector(tileHost(tile("light.desk")).host));
+    const on = text.slice(text.indexOf(`data-group=on`));
+    const ids = [...on.matchAll(/class="ts-row [^"]*" data-row=(\S+)/g)].map((m) => m[1]);
+    expect(ids.slice(0, 2)).toEqual(["icon", "name"]);
+    expect(ids.filter((id) => id!.startsWith("state:")).length).toBeGreaterThan(0);
+    expect(on).toContain("<span>Style</span><span>Color</span><span>Size</span>");
+    // No part of the run stands as a section of its own.
+    for (const gone of ["<h4>Name</h4>", "<h4>State</h4>", "<h4>Glow</h4>", "<h4>When it is off</h4>"]) expect(on).not.toContain(gone);
+  });
+
+  it("puts the name's weight, color and size in its row, and its design and shadow under More", () => {
+    const { host } = tileHost(tile("light.desk"));
+    let name = onRow(flat(renderTileInspector(host)), "name");
+    expect(name).toContain("Weight");
+    expect(name).toContain("ts-well");
+    expect(name).toContain("Font size");
+    expect(name).not.toContain("Design");
+    expect(name).not.toContain("Name shadow");
+    handler(renderTileInspector(host), "More settings of the name")({});
+    name = onRow(flat(renderTileInspector(host)), "name");
+    expect(name).toContain("Design");
+    expect(name).toContain("Name shadow");
+    expect(name).toContain("aria-expanded=true");
+  });
+
+  it("says Not on the tile for a name that is switched off, and keeps its switch", () => {
+    const name = onRow(flat(renderTileInspector(tileHost(tile("light.desk", { showLabel: false })).host)), "name");
+    expect(name).toContain(ROW_OFF_WORDS);
+    expect(name).toContain("Show the name on the tile");
+    expect(name).not.toContain("ts-well");
+    expect(name).not.toContain("ts-row-more");
+  });
+
+  it("holds Glow and Shadow in the icon's row, and the glow's own settings and When off under More", () => {
+    const { host } = tileHost(tile("light.desk"));
+    let icon = onRow(flat(renderTileInspector(host)), "icon");
+    expect(icon).toContain("Glow icon when on");
+    expect(icon).toContain("Icon shadow");
+    expect(icon).toContain("Icon size");
+    expect(icon).not.toContain("Glow color");
+    handler(renderTileInspector(host), "More settings of the icon")({});
+    icon = onRow(flat(renderTileInspector(host)), "icon");
+    expect(icon).toContain("Glow color");
+    expect(icon).toContain("aria-label=When off");
+  });
+
+  it("says why for a tile with no icon, in the icon's row", () => {
+    const text = flat(renderTileInspector(tileHost(tile("light.desk", { iconName: "none" })).host));
+    if (text.includes("data-row=icon ")) expect(onRow(text, "icon")).toContain(NO_ICON_NOTE);
+  });
+});
+
+describe("a short row of pictures", () => {
+  const choices = ["none", "a", "b", "c", "d", "e", "f"].map((value) => ({ value }));
+  const values = (picked: string | undefined) => shortRowChoices(choices, picked).map((c) => c.value);
+
+  it("shows the first choices, and a picked choice from the rest in the last place every width shows", () => {
+    expect(values("none")).toEqual(["none", "a", "b", "c", "d"]);
+    expect(values("b")).toEqual(["none", "a", "b", "c", "d"]);
+    expect(values("f")).toEqual(["none", "a", "b", "f", "d"]);
+    // The last one shown is dropped first where the row is narrow: picked, it moves in.
+    expect(values("d")).toEqual(["none", "a", "b", "d", "c"]);
+    expect(values(undefined)).toHaveLength(SHORT_ROW);
+  });
+
+  it("draws Pattern and Motion as one row each with Show all last, which opens the rest in place", () => {
+    const { host } = tileHost(tile("light.desk", { color: "#FF0000" }));
+    const back = (text: string) => text.slice(text.indexOf(`data-group=back`));
+    let text = back(flat(renderTileInspector(host)));
+    const count = (t: string, cls: string) => [...t.matchAll(new RegExp(`class="pc-swatch${cls}`, "g"))].length;
+    // Five patterns and five effects, each row ending in Show all.
+    expect(count(text, `" `)).toBe(SHORT_ROW);
+    expect(count(text, ` pc-fx `)).toBe(SHORT_ROW);
+    expect([...text.matchAll(/class="pc-opt pc-more" aria-expanded=false/g)]).toHaveLength(2);
+    expect(text).toContain("Show all");
+    // The thumbs stand on the tile's own color, never on the neutral gray.
+    expect(text).not.toContain(PATTERN_GROUND);
+    handler(renderTileInspector(host), "Show all 19 choices")({});
+    text = back(flat(renderTileInspector(host)));
+    expect(count(text, `" `)).toBe(19);
+    expect(text).toContain("Show less");
+    expect(count(text, ` pc-fx `)).toBe(SHORT_ROW);
   });
 });

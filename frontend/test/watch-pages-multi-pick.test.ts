@@ -222,7 +222,7 @@ describe("the inspector over several tiles", () => {
     const { host } = pickHost(items(), [A, B]);
     const text = flat(renderTileInspector(host));
     // One glows, one does not: the switch says Mixed.
-    expect(text).toContain(`<span>Glow icon when on <em class="pc-mixed">Mixed</em></span>`);
+    expect(text).toContain("Glow icon when on (mixed)");
     // Both draw a line border: Style shows it, with no Mixed.
     const style = field(text, "Style");
     expect(style).toContain(`class="pc-opt on" aria-checked=true\n          data-value=line`);
