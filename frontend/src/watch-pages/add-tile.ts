@@ -179,6 +179,8 @@ interface AddTileView {
   /** The row under the pointer: the picture beside the list shows its
    * tile. Undefined is the highlighted row's. */
   peek?: string;
+  /** The last search's rows with the page's own devices among them. */
+  found?: { pool: unknown; query: string; kind: string; rows: WatchAddCandidate[] };
   /** The highlighted row's entity; undefined is the first row. */
   highlighted: string | undefined;
   /** Entities added during this search, kept in the list as "Added". */
@@ -362,6 +364,19 @@ function addEntity(
   // three in a row.
   const next = watchAddNextOpen(results, index, (id) => id === c.entityId || onPage.has(id));
   view.highlighted = results[next]?.entityId;
+}
+
+/** What a row says for a device the page had before the view opened. */
+const WATCH_ADD_ON_PAGE_TEXT = watchAddOnPageText(1, true);
+
+/** A search's rows over the devices left to add and the page's own, ranked
+ * as one list. Made again only when the pool or the search changes. */
+function foundWithOnPage(view: AddTileView, pool: ReturnType<WatchAddListCache["poolFor"]>): WatchAddCandidate[] {
+  const held = view.found;
+  if (held !== undefined && held.pool === pool && held.query === view.query && held.kind === view.kind) return held.rows;
+  const rows = watchAddResults([...pool.candidates, ...pool.onPage], view.query, view.kind);
+  view.found = { pool, query: view.query, kind: view.kind, rows };
+  return rows;
 }
 
 /** A camera just added gets its ratio and size from its snapshot, as
@@ -894,7 +909,11 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
   const look = lookKeyOf(host.page);
   const onPage = new Set(pageTiles.map(tileEntityId));
   const pool = view.cache.poolFor({ hass: host.hass, onPage, keep: view.keep, hidden: hiddenCameras(host) });
-  const results = view.cache.resultsOf(pool, view.query, view.kind);
+  const searching = view.query.trim() !== "";
+  // A search finds the devices on the page too, marked as on it: a device
+  // that is missing from the list reads as one the panel does not know.
+  // With no search the list is what is left to add.
+  const results = searching && pool.onPage.length > 0 ? foundWithOnPage(view, pool) : view.cache.resultsOf(pool, view.query, view.kind);
   const hl = watchAddHighlightIndex(results, view.highlighted);
   const count = watchAddRowCount(results.length, view.shown, hl);
   const left = results.length - count;
@@ -902,7 +921,6 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
   const kinds = view.kind !== "" && !pool.kinds.some((k) => k.name === view.kind)
     ? [...pool.kinds, { name: view.kind, count: 0 }]
     : pool.kinds;
-  const searching = view.query.trim() !== "";
 
   const toggleLinks = (kind: OpenList) => {
     view.links = view.links === kind ? undefined : kind;
@@ -995,7 +1013,7 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
       </span>
       <span class="ent-right">
         ${added
-          ? html`<span class="at-added">${uiIcon("check")}${WATCH_ADD_ADDED_TEXT}</span>`
+          ? html`<span class="at-added">${uiIcon("check")}${view.keep.has(c.entityId) ? WATCH_ADD_ADDED_TEXT : WATCH_ADD_ON_PAGE_TEXT}</span>`
           : html`<span class="ent-type">${c.kind}</span><span class="at-row-plus" aria-hidden="true">${uiIcon("plus")}</span>`}
       </span>
     </button>`;
@@ -1273,13 +1291,14 @@ export const addTileStyles = css`
   .at-find > .ent-box .ent-glass svg { width: 18px; height: 18px; }
   .at-find > select.at-filter { flex: 0 1 auto; height: 48px; max-width: 34%; min-width: 0; border-radius: 14px; text-overflow: ellipsis; }
 
-  /* The rows, and beside them the picture of the tile a row makes. A fixed
-     height, so the cards under it do not move with every letter typed. */
+  /* The rows, and beside them the picture of the tile a row makes. The
+     list shows about 14 rows, then scrolls; a short answer gives its room
+     back to the cards under it. */
   .at-find, .at-pick { max-width: 1280px; }
-  .at-pick { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 12px; min-width: 0; }
+  .at-pick { display: grid; grid-template-columns: minmax(0, 1fr) 250px; align-items: start; gap: 12px; min-width: 0; }
   .at-pick > .at-list:only-child { grid-column: 1 / -1; }
   .at-list {
-    height: min(336px, 40vh); overflow: auto; overscroll-behavior: contain; padding: 4px; min-width: 0;
+    min-height: 336px; max-height: min(660px, 62vh); overflow: auto; overscroll-behavior: contain; padding: 4px; min-width: 0;
     border: 1px solid var(--wa-line); border-radius: 14px; background: var(--wa-raised, var(--wa-card));
   }
   .at-list button.ent { padding: 7px 10px; }
@@ -1304,7 +1323,7 @@ export const addTileStyles = css`
   }
   button.at-more:hover { background: color-mix(in srgb, var(--wa-ink) 6%, transparent); }
   .at-peek {
-    display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 7px 7px 12px;
+    display: flex; flex-direction: column; gap: 3px; min-width: 0; height: 336px; box-sizing: border-box; padding: 7px 7px 12px;
     border: 1px solid var(--wa-line); border-radius: 14px; background: var(--wa-raised, var(--wa-card));
   }
   .at-peek > .at-well { flex: 1 1 auto; height: auto; min-height: 150px; margin-bottom: 8px; }
@@ -1358,8 +1377,7 @@ export const addTileStyles = css`
   @container insp (min-width: 2100px) {
     .insp-body.at-view { display: grid; grid-template-columns: minmax(0, 780px) minmax(0, 1fr); align-items: start; }
     .insp-body.at-view > .at-note { grid-column: 1 / -1; }
-    .at-list { height: min(640px, 62vh); }
-    .at-peek { align-self: start; height: 336px; }
+    .at-list { max-height: min(840px, 70vh); }
   }
 
   /* A card: the picture in its well, the name, one plain line. The well is
