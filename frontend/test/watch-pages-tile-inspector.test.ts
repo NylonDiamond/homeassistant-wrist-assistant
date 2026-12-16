@@ -23,6 +23,11 @@ import {
   ICON_COLOR_SWATCHES,
   iconColorHardToSee,
   LABEL_HIDDEN_NOTE,
+  LOOK_STATES_EVERY,
+  LOOK_STATES_SWITCH,
+  LOOK_STATES_TITLE,
+  lookStatesOf,
+  setLookState,
   NO_ICON_GLOW_NOTE,
   NO_ICON_NOTE,
   TILE_INSPECTOR_GROUP_WORDS,
@@ -658,3 +663,68 @@ describe("the Solid and Gradient switch", () => {
   });
 });
 
+// ── a different look for each state ──────────────────────────────────────
+
+describe("a different look for each state", () => {
+  // The page editor's pictures: a mark that names the state drawn.
+  const shown: (string | undefined)[] = [];
+  const extras = {
+    lookStates: {
+      face: (state: string | undefined) => `[face ${state ?? "own"}]` as unknown as ReturnType<typeof renderTileInspector>,
+      show: (state: string | undefined) => { shown.push(state); },
+    },
+  } as NonNullable<Parameters<typeof renderTileInspector>[1]>;
+  const draw = (t: WatchPageTile, pick?: string) => {
+    const { host } = tileHost(t);
+    if (pick !== undefined) setLookState(host, pick);
+    return { host, text: flat(renderTileInspector(host, extras)) };
+  };
+
+  it("is one switch in the Look card, off for a tile with no state looks, with no strip", () => {
+    const { host, text } = draw(tile("light.desk"));
+    const m = lookStatesOf(host, extras)!;
+    expect(m.on).toBe(false);
+    expect(m.own).toBe(0);
+    expect(m.picked).toBeUndefined();
+    const look = text.slice(text.indexOf(`data-group="look"`));
+    expect(look).toContain(`aria-label=${LOOK_STATES_TITLE}`);
+    expect(look).toContain(`<span>${LOOK_STATES_SWITCH}</span>`);
+    expect(look).not.toContain("ts-states-strip");
+    // The switch leads the Look card, before Tile color.
+    expect(look.indexOf("ts-states-part")).toBeLessThan(look.indexOf("data-part=color"));
+    // The states have no rows of their own under What is on the tile.
+    expect(text).not.toContain("State icons and colors");
+  });
+
+  it("reads on while a state holds a look, and draws one tile per state after the tile's own", () => {
+    const { host, text } = draw(tile("light.desk", { stateColors: { off: "#FF0000" }, usesStateIcons: true }));
+    const m = lookStatesOf(host, extras)!;
+    expect(m.on).toBe(true);
+    expect(m.own).toBe(1);
+    expect(text).toContain("ts-states-strip");
+    expect(text).toContain(`[face own]`);
+    expect(text).toContain(LOOK_STATES_EVERY);
+    for (const row of m.rows) expect(text, row.key).toContain(`[face ${row.key}]`);
+    // With no state picked the rows are the tile's own.
+    expect(text).not.toContain("ts-state-part");
+    expect(text).not.toContain("ts-state-tag");
+  });
+
+  it("gives the color and the icon rows to the picked state, under a tag that names it", () => {
+    const { host, text } = draw(tile("light.desk", { stateColors: { off: "#FF0000" }, usesStateIcons: true }), "off");
+    expect(lookStatesOf(host, extras)!.picked?.key).toBe("off");
+    const parts = [...text.matchAll(/<section class="ts-sec ts-top-part ts-state-part" data-part=(\w+) data-state=off /g)].map((x) => x[1]);
+    expect(parts).toEqual(expect.arrayContaining(["color", "icon"]));
+    expect(text).toContain(`<span class="ts-state-tag">While Off</span>`);
+    expect(text).toContain("Off has a look of its own.");
+    // The lead keeps its parts in the table's order.
+    expect(partIds(cards(text)).slice(0, 3)).toEqual(["color", "icon", "iconColor"]);
+  });
+
+  it("is not offered where the page editor hands no pictures in, or for a kind with no states", () => {
+    const { host } = tileHost(tile("light.desk"));
+    expect(lookStatesOf(host, {})).toBeUndefined();
+    expect(flat(renderTileInspector(host))).not.toContain("ts-states-part");
+    expect(lookStatesOf(tileHost(tile("scene.movie")).host, extras)).toBeUndefined();
+  });
+});

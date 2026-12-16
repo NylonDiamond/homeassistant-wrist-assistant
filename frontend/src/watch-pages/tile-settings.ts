@@ -781,6 +781,17 @@ export interface TileSettingsExtras {
   arrangeStates?: () => TemplateResult | typeof nothing;
   /** The tile's head (`renderTileHead`): the first row of the top card. */
   head?: TemplateResult;
+  /** The page editor's pictures for "A different look for each state": the
+   * tile drawn small in one state (in the state the previews show for
+   * undefined), and the previews held in a state while it is edited. Without
+   * it the states keep their rows under What is on the tile. */
+  lookStates?: {
+    face: (state: string | undefined) => TemplateResult | typeof nothing;
+    show: (state: string | undefined) => void;
+  };
+  /** Set by the inspector while the Look card holds the states, so the icon's
+   * look draws no rows for them. */
+  statesInLook?: true;
 }
 
 /** The sections a page's selected tile gets in the inspector: its place and
@@ -1399,6 +1410,7 @@ function partBody(host: TileSettingsHost, part: TileInspectorPart, extras: TileS
       // State icons and colors are per state of one entity: one tile's.
       const look = renderIconLook(host);
       if (host.domainStyle === true) return look;
+      if (extras.statesInLook === true) return html`<div class="ts-group">${look}</div>`;
       const states = host.picked === undefined ? stateIconsCard(host) : undefined;
       return html`${host.picked !== undefined ? renderStateIconsOff(host) : states === undefined ? nothing : renderStateIcons(host)}<div class="ts-group">${look}</div>`;
     }
@@ -1614,8 +1626,14 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
     const n = parts.filter(changedOf).length;
     return n === 0 ? nothing : html`<span class="ts-grp-n"><i aria-hidden="true"></i>${n} changed</span>`;
   };
-  const large = (parts: readonly TileInspectorPart[], p: TileInspectorPart) => (parts.includes(p) ? renderTopPart(host, p, changedOf(p), extras) : nothing);
-  const small = (p: TileInspectorPart) => renderPart(host, p, changedOf(p), extras, HEADLESS_PARTS.has(p) ? "none" : "main");
+  // A different look for each state: the switch and its strip lead the Look
+  // card, and with a state picked the color and the icon are that state's.
+  const states = partsOf("look").some((p) => p === "color" || p === "icon") ? lookStatesOf(host, extras) : undefined;
+  const ex: TileSettingsExtras = states === undefined ? extras : { ...extras, statesInLook: true };
+  const large = (parts: readonly TileInspectorPart[], p: TileInspectorPart) => (!parts.includes(p) ? nothing
+    : states?.picked !== undefined && (p === "color" || p === "icon" || p === "iconColor") ? renderStatePart(host, p, states.picked)
+    : renderTopPart(host, p, changedOf(p), ex));
+  const small = (p: TileInspectorPart) => renderPart(host, p, changedOf(p), ex, HEADLESS_PARTS.has(p) ? "none" : "main");
   // The parts of Look that are no large row (a removed kind's line, a
   // header's look), small, before the lead.
   const lookRest = (parts: readonly TileInspectorPart[]) => (parts.length === 0 ? nothing : html`<div class="ts-run ts-groups ts-look-rest">${parts.map(small)}</div>`);
@@ -1629,14 +1647,14 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
   const topCard = !anyTop ? nothing : html`<section class="ts-top" aria-label="Main settings">
       ${extras.head ?? nothing}
       ${top.includes("entity") || top.includes("tap") ? html`<div class="ts-top-row ts-top-two">${large(top, "entity")}${large(top, "tap")}</div>` : nothing}
-      ${top.filter((p) => !LARGE_PARTS.has(p)).map((p) => renderTopRows(host, p, changedOf(p), extras))}
+      ${top.filter((p) => !LARGE_PARTS.has(p)).map((p) => renderTopRows(host, p, changedOf(p), ex))}
       ${leftNote(topHidden)}
     </section>`;
 
   // The Look card: the color, the icon and the layout, then the two runs.
   const look = partsOf("look");
   const lead = look.filter((p) => LARGE_PARTS.has(p));
-  const photo = lead.includes("icon") && host.domainStyle !== true && iconPhotoShown(host);
+  const photo = lead.includes("icon") && host.domainStyle !== true && states?.picked === undefined && iconPhotoShown(host);
   const run = (id: "on" | "back") => {
     const parts = partsOf(id);
     const title = TILE_INSPECTOR_GROUP_WORDS[id].title;
@@ -1652,6 +1670,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
       <div class="ts-look-b">
       ${lookRest(look.filter((p) => !LARGE_PARTS.has(p)))}
       ${lead.length === 0 ? nothing : html`<div class="ts-top ts-look-lead">
+        ${states === undefined ? nothing : html`<div class="ts-top-row ts-top-alone">${renderLookStates(host, ex, states)}</div>`}
         ${lead.includes("iconColor")
           // Tile color, then Icon, then Icon color under the icon it colors,
           // each on a row of its own so their controls line up.
@@ -1668,7 +1687,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
   // The kind's card, in full.
   const kind = partsOf("kind");
   const kindCard = kind.length === 0 ? nothing
-    : html`<section class="ts-grp ts-groups" data-group="kind" aria-label=${kindCardTitle(host, kind)}>${renderKindCard(host, kind, kind.map(changedOf), extras)}</section>`;
+    : html`<section class="ts-grp ts-groups" data-group="kind" aria-label=${kindCardTitle(host, kind)}>${renderKindCard(host, kind, kind.map(changedOf), ex)}</section>`;
 
   // Hold and slide: folded until asked for, what it does now on its line.
   const slide = partsOf("slide");
@@ -1685,7 +1704,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
           aria-label=${slideOpen ? `Fold ${slideTitle.toLowerCase()}` : `Show ${slideTitle.toLowerCase()}`} title=${slideOpen ? "Fold" : "Show"}
           @click=${(e: Event) => { e.stopPropagation(); toggleSlide(); }}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
-      ${slideOpen ? html`<div id="ts-fold-slide">${slide.map((p) => renderPart(host, p, changedOf(p), extras, "none"))}</div>` : nothing}
+      ${slideOpen ? html`<div id="ts-fold-slide">${slide.map((p) => renderPart(host, p, changedOf(p), ex, "none"))}</div>` : nothing}
     </section>`;
 
   return html`<div class="ts-root ts-insp">
@@ -3810,6 +3829,162 @@ function stateEditKey(host: TileSettingsHost): string {
   return `${KEY}:stateEdit:${host.tileId.toUpperCase()}`;
 }
 
+// ── a different look for each state ──────────────────────────────────────
+
+/** The Look card's row for the states, its switch and the first tile of its
+ * strip, which stands for the tile's own look. */
+export const LOOK_STATES_TITLE = "Each state";
+export const LOOK_STATES_SWITCH = "A different look for each state";
+export const LOOK_STATES_EVERY = "Every state";
+
+type LookStateRow = NonNullable<ReturnType<typeof watchTileStateIcons>>["rows"][number];
+
+/** What the Look card knows of the tile's states. */
+export interface LookStates {
+  rows: readonly LookStateRow[];
+  /** The switch: on while a state holds a look of its own, and once it is
+   * turned on. */
+  on: boolean;
+  /** How many states hold a look of their own. */
+  own: number;
+  /** The state the color and the icon rows edit; undefined is the tile's own
+   * look, which every state without one draws. */
+  picked: LookStateRow | undefined;
+  /** The switch was turned off over states with a look: it asks first. */
+  asking: boolean;
+}
+
+function lookStatesKey(host: TileSettingsHost, what: "on" | "state" | "ask"): string {
+  return `${KEY}:lookStates:${what}:${host.tileId.toUpperCase()}`;
+}
+
+/** Pick the state the Look card's color and icon rows edit; undefined is the
+ * tile's own look. */
+export function setLookState(host: TileSettingsHost, state: string | undefined): void {
+  if (state === undefined) host.uiState.delete(lookStatesKey(host, "state"));
+  else host.uiState.set(lookStatesKey(host, "state"), state);
+}
+
+/** The states of one tile for the Look card; undefined where the page editor
+ * draws no pictures for them, with several tiles picked, for a rule's style
+ * and for a kind with no states. */
+export function lookStatesOf(host: TileSettingsHost, extras: TileSettingsExtras): LookStates | undefined {
+  if (extras.lookStates === undefined || host.picked !== undefined || host.domainStyle === true) return undefined;
+  const card = stateIconsCard(host);
+  if (card === undefined) return undefined;
+  const on = card.any || host.uiState.get(lookStatesKey(host, "on")) === true;
+  const key = on ? host.uiState.get(lookStatesKey(host, "state")) : undefined;
+  return {
+    rows: card.rows,
+    on,
+    own: card.rows.filter((r) => r.overridden).length,
+    picked: card.rows.find((r) => r.key === key),
+    asking: card.any && host.uiState.get(lookStatesKey(host, "ask")) === true,
+  };
+}
+
+/** The switch, and while it is on one small tile per state. A press on a
+ * state's tile picks it: the color and the icon rows under the strip are
+ * then that state's, and the previews hold it. The first tile is the tile's
+ * own look. Turning the switch off over states with a look asks first. */
+function renderLookStates(host: TileSettingsHost, extras: TileSettingsExtras, m: LookStates): TemplateResult {
+  const pictures = extras.lookStates;
+  const pick = (key: string | undefined) => {
+    setLookState(host, key);
+    pictures?.show(key);
+    host.endCoalesce();
+    host.requestUpdate();
+  };
+  const turn = (e: Event) => {
+    const box = e.target as HTMLInputElement;
+    if (box.checked) host.uiState.set(lookStatesKey(host, "on"), true);
+    else if (m.own > 0) {
+      // Stays on until the answer.
+      box.checked = true;
+      host.uiState.set(lookStatesKey(host, "ask"), true);
+    } else {
+      host.uiState.delete(lookStatesKey(host, "on"));
+      if (m.picked !== undefined) return pick(undefined);
+    }
+    host.requestUpdate();
+  };
+  const forget = () => { for (const what of ["on", "state", "ask"] as const) host.uiState.delete(lookStatesKey(host, what)); };
+  const remove = () => {
+    forget();
+    pictures?.show(undefined);
+    host.endCoalesce();
+    commit(host, "stateClear", (d) => clearWatchTileStateOverrides(d, host.pageId, host.tileId));
+  };
+  const keep = () => { host.uiState.delete(lookStatesKey(host, "ask")); host.requestUpdate(); };
+  const tile = (row: LookStateRow | undefined) => {
+    const on = m.picked?.key === row?.key;
+    const label = row?.label ?? LOOK_STATES_EVERY;
+    const title = row === undefined ? "The tile's own look, in every state with none of its own"
+      : row.overridden ? `${row.label} has a look of its own` : `${row.label}: the tile's own look`;
+    return html`<button type="button" class="ts-st ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} title=${title} data-state=${row?.key ?? ""}
+      @click=${() => pick(row?.key)}><span class="ts-st-face" aria-hidden="true">${pictures?.face(row?.key) ?? nothing}</span><span class="ts-st-n">${label}${
+        row?.overridden === true ? html`<i class="ts-st-own" aria-hidden="true"></i>` : nothing}</span></button>`;
+  };
+  const picked = m.picked;
+  return html`<div class="ts-top-part ts-states-part" aria-label=${LOOK_STATES_TITLE}>
+    <div class="ts-top-lab"><span>${LOOK_STATES_TITLE}</span></div>
+    <div class="ts-states-top">
+        <label class="ts-ic-shadow ts-states-sw"><input type="checkbox" role="switch" .checked=${m.on} ?disabled=${host.busy} @change=${turn} /><span>${LOOK_STATES_SWITCH}</span></label>
+        ${m.asking
+          ? html`<span class="ts-states-ask" role="alert">Remove the ${m.own === 1 ? "look of 1 state" : `looks of ${m.own} states`}?
+              <button type="button" class="pe-chip danger" ?disabled=${host.busy} @click=${remove}>Remove</button>
+              <button type="button" class="pe-chip" @click=${keep}>Keep</button></span>`
+          : m.on ? nothing : html`<span class="hint ts-states-eg">For example, another color while it is off.</span>`}
+    </div>
+    ${m.on ? html`<div class="ts-states-strip" role="group" aria-label="The state to change">${tile(undefined)}${m.rows.map(tile)}</div>` : nothing}
+    ${picked?.overridden === true
+      ? html`<div class="ts-states-after"><span>${picked.label} has a look of its own.</span>${linkButton(`Same as every state`, `${picked.label}: back to the tile's own icon and color`, () => {
+          host.endCoalesce();
+          commit(host, `state:${picked.key}`, (d) => resetWatchTileState(d, host.pageId, host.tileId, picked.key));
+        })}</div>`
+      : nothing}
+  </div>`;
+}
+
+/** The Tile color, Icon or Icon color row while a state is picked: that
+ * state's own, under a tag that names it. Default in a color's row, and the
+ * x in the icon's box, give the state the tile's own again. */
+function renderStatePart(host: TileSettingsHost, part: "color" | "icon" | "iconColor", row: LookStateRow): TemplateResult {
+  const title = partTitle(host, part);
+  const tileColor = watchTileIconSettings(host.tile).color ?? kindDefaults(host).color;
+  const own = part === "color" ? row.color : part === "icon" ? row.icon : row.glyphColor;
+  const body = part === "color" ? renderStateColorPicker(host, row.key, row.color, true)
+    : part === "iconColor" ? renderStateGlyphColorPicker(host, row.key, row.glyphColor, row.color ?? tileColor, true)
+    : renderStateIconBox(host, row, row.color ?? tileColor);
+  const name = `${title} while ${row.label}`;
+  return html`<section class="ts-sec ts-top-part ts-state-part" data-part=${part} data-state=${row.key} aria-label=${name}>
+    <div class="ts-top-lab ts-state-lab">${own === undefined ? nothing : html`<span class="ts-dot" title=${`${row.label} has its own`}></span>`}<span>${title}</span><span class="ts-state-tag">While ${row.label}</span></div>
+    <fieldset class="ts-body ts-top-b" id=${`ts-body-${part}`} ?disabled=${host.busy} aria-label=${name}>${body}</fieldset>
+  </section>`;
+}
+
+/** One state's icon as the Icon row's small box: empty is the tile's own. */
+function renderStateIconBox(host: TileSettingsHost, row: LookStateRow, tint: string | undefined): TemplateResult {
+  const tileIcon = watchTileIconSettings(host.tile).icon;
+  const drawn = tileIcon !== undefined && tileIcon !== "" ? tileIcon : row.defaultIcon;
+  return symbolField(
+    { icons: host.icons, symbols: host.symbols, device: hostDevice(host), platform: host.platform },
+    row.icon ?? "",
+    (name) => {
+      const value = name.trim();
+      host.endCoalesce();
+      commit(host, `stateIcon:${row.key}`, (d) => setWatchTileStateIcon(d, host.pageId, host.tileId, row.key, value === "" ? null : value));
+    },
+    `pe:ts:lookState:${row.key}`,
+    {
+      label: "",
+      tint: watchColorEnds(tint)?.from,
+      emptyText: "Same as the tile",
+      ...(drawn === undefined ? {} : { emptyGlyph: drawn }),
+    },
+  );
+}
+
 /** The State icons and colors card's rows for the tile, narrowed by the
  * entity's live attributes; undefined for a domain with no states. */
 function stateIconsCard(host: TileSettingsHost): ReturnType<typeof watchTileStateIcons> {
@@ -3910,7 +4085,7 @@ function renderStateIconPicker(host: TileSettingsHost, state: string, icon: stri
   )}</div>`;
 }
 
-function renderStateColorPicker(host: TileSettingsHost, state: string, color: string | undefined): TemplateResult {
+function renderStateColorPicker(host: TileSettingsHost, state: string, color: string | undefined, bare = false): TemplateResult {
   const setting = `stateColor:${state}`;
   const theme = watchPageSwatchTheme(host.page);
   const write = (value: string | null, typing = false) =>
@@ -3920,7 +4095,7 @@ function renderStateColorPicker(host: TileSettingsHost, state: string, color: st
     if (reason !== undefined || value === undefined) return commit(host, setting, (d) => d, { reason: reason ?? "Pick a color." });
     write(value, true);
   };
-  return html`<div class="ts-nested">
+  return html`<div class=${bare ? "ts-state-bare" : "ts-nested"}>
     ${colorPickerView({
       color,
       swatches: watchThemeSwatches(theme, false),
@@ -3938,7 +4113,7 @@ function renderStateColorPicker(host: TileSettingsHost, state: string, color: st
  * color), a custom box, and the hard to see warning against the state's
  * tile color. The first icon color a tile gets turns Icon shadow on, as
  * the tile's own Icon color does. */
-function renderStateGlyphColorPicker(host: TileSettingsHost, state: string, color: string | undefined, fill: string | undefined): TemplateResult {
+function renderStateGlyphColorPicker(host: TileSettingsHost, state: string, color: string | undefined, fill: string | undefined, bare = false): TemplateResult {
   const setting = `stateGlyph:${state}`;
   const edit = (value: string | null) => (d: WatchPagesDocument) => {
     const t = watchTileIconSettings(host.tile);
@@ -3954,7 +4129,7 @@ function renderStateGlyphColorPicker(host: TileSettingsHost, state: string, colo
     write(value, true);
   };
   const hard = iconColorHardToSee(color ?? watchTileIconSettings(host.tile).glyphColor, fill);
-  return html`<div class="ts-nested">
+  return html`<div class=${bare ? "ts-state-bare" : "ts-nested"}>
     ${colorPickerView({
       color,
       swatches: ICON_COLOR_SWATCHES,
@@ -4571,6 +4746,30 @@ export const tileSettingsStyles = css`
   .ts-kind > .ts-sec + .ts-sec { padding-top: 10px; border-top: 1px solid var(--wa-line); }
   .ts-kind > :not(.ts-sec-h):not(.ts-sec) { margin: 2px 0 10px; }
   .ts-dot { display: block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ts-blue); }
+  /* A different look for each state: the switch, then one small tile per
+     state. The picked one is ringed, and a dot marks a state with a look. */
+  .ts-states-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 36px; }
+  .ts-states-sw { font-size: 14px; white-space: normal; }
+  .ts-states-eg { margin: 0; }
+  .ts-states-ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--wa-ink); }
+  .ts-states-strip { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px; margin: 2px 0 2px -6px; }
+  .ts-st { display: grid; justify-items: center; gap: 5px; min-width: 58px; padding: 7px 5px 5px; border: 1.5px solid transparent; border-radius: 13px;
+    background: none; color: var(--wa-muted); font: inherit; font-size: 11.5px; line-height: 1.2; cursor: pointer;
+    transition: transform .18s cubic-bezier(.3, 1.4, .5, 1), background-color .15s, border-color .15s, color .15s; }
+  .ts-st:hover:not(.on) { background: var(--wa-hover); transform: translateY(-2px); }
+  .ts-st:focus-visible { outline: 2px solid var(--wa-accent); outline-offset: 1px; }
+  .ts-st.on { border-color: var(--wa-accent); color: var(--wa-ink); background: color-mix(in srgb, var(--wa-accent) 12%, transparent); }
+  .ts-st-face { display: grid; place-items: center; min-height: 48px; pointer-events: none; }
+  .ts-st-n { display: inline-flex; align-items: center; gap: 5px; max-width: 92px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ts-st-own { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ts-blue); }
+  .ts-states-after { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12.5px; color: var(--wa-muted); }
+  @media (prefers-reduced-motion: reduce) { .ts-st { transition: none; } .ts-st:hover:not(.on) { transform: none; } }
+  /* A row that is one state's: the tag under its name says which. */
+  .ts-top-lab.ts-state-lab { flex-wrap: wrap; align-content: center; gap: 3px 6px; }
+  .ts-state-tag { flex: 0 0 auto; order: 3; max-width: 100%; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.5;
+    overflow: hidden; text-overflow: ellipsis; color: var(--wa-accent); background: color-mix(in srgb, var(--wa-accent) 16%, transparent); }
+  .ts-state-lab::after { content: ""; flex-basis: 100%; order: 2; }
+  .ts-state-bare { display: contents; }
   button.ts-sec-reset {
     margin-left: auto; padding: 2px 4px; border: 0; border-radius: 6px; background: none; cursor: pointer;
     font: inherit; font-size: 12px; font-weight: 500; color: var(--ts-blue);

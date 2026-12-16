@@ -484,6 +484,9 @@ const ARRANGE_PART_MIN_PIXELS = 12;
 /** A look's card in that section. */
 const ARRANGE_LOOK_W = 72;
 const ARRANGE_LOOK_H = 44;
+/** The box a state's tile is drawn in, in the Look card's strip of states. */
+const LOOK_STATE_W = 84;
+const LOOK_STATE_H = 48;
 /** The watch's band stubs on the stage, each as a share of its screen's width. */
 const WATCH_BAND_RATIO = 0.1;
 /** The room the Screen 1 mark takes beside a device, px. */
@@ -5544,6 +5547,10 @@ export class WaPageEditor extends LitElement {
         arrangeLookPicture: (key, make) => this.renderArrangeLookPicture(page, tile, key, make),
         arrangePhoneModel: () => this.arrangePhoneModel(page, tile),
         arrangeStates: () => this.renderArrangeStates(tile),
+        lookStates: {
+          face: (state) => this.renderLookStateFace(page, tile, state),
+          show: (state) => { this.editingValue = undefined; this.hoverState = undefined; this.setTestValue(tileEntityId(tile), state); },
+        },
         head,
       })}
       ${this.renderResizeLoss(tile)}
@@ -5877,6 +5884,41 @@ export class WaPageEditor extends LitElement {
     const cell = { width: placed.width, height: placed.height };
     const out = html`<span class="pe-head-tile" style=${`width:${Math.round(placed.width * s)}px;height:${Math.round(placed.height * s)}px`}>${
       renderWatchTileFace(make(drawn), cell, input, layout.unit)}</span>`;
+    this.arrangeLookPictures.set(cacheKey, out);
+    return out;
+  }
+
+  /**
+   * The selected tile drawn small in `state`, for the Look card's strip of
+   * states; in the state the previews show when `state` is undefined. As a
+   * look's card, the one drawn before stands while a drag runs.
+   */
+  private renderLookStateFace(page: WatchPage, tile: WatchPageTile, state: string | undefined): TemplateResult | typeof nothing {
+    const cacheKey = `${tileIdOf(tile)}:state:${state ?? ""}`;
+    if (this.gesture?.started === true) {
+      const kept = this.arrangeLookPictures.get(cacheKey);
+      if (kept !== undefined) return kept;
+    }
+    const picture = this.selectedTilePicture(page, tile);
+    if (picture === undefined) return nothing;
+    const { layout, placed, drawn } = picture;
+    const s = Math.min(LOOK_STATE_W / placed.width, LOOK_STATE_H / placed.height, HEAD_TILE_MAX_SCALE);
+    const base = this.selectedTileInput(page, picture, s);
+    const id = tileEntityId(tile);
+    const entity = base.states?.[id];
+    // The tile's own look is the one it has lit, whatever state the previews
+    // hold: Home Assistant's own state for it, drawn as on.
+    const live = this.hass?.states?.[id];
+    const rest = new Set(base.testedIds ?? []);
+    rest.delete(id);
+    const own: WatchPagePreviewInput = { ...base, stateMode: "all-on", testedIds: rest, states: live === undefined ? base.states : { ...base.states, [id]: live } };
+    const input: WatchPagePreviewInput = id === "" ? base : state === undefined ? own : {
+      ...base,
+      states: { ...base.states, [id]: entity !== undefined ? { ...entity, state } : { entity_id: id, state, attributes: {}, last_changed: "", last_updated: "" } },
+      testedIds: new Set([...(base.testedIds ?? []), id]),
+    };
+    const out = html`<span class="pe-head-tile" style=${`width:${Math.round(placed.width * s)}px;height:${Math.round(placed.height * s)}px`}>${
+      renderWatchTileFace(drawn, { width: placed.width, height: placed.height }, input, layout.unit)}</span>`;
     this.arrangeLookPictures.set(cacheKey, out);
     return out;
   }
