@@ -358,9 +358,88 @@ export const WATCH_ADD_KIND_WORDS: Readonly<Record<WatchAddKindKey, WatchAddKind
   statusPage: { label: appName("status_page"), icon: watchLibraryTileLook("statusPage").icon, hint: "Opens one of your status pages" },
 };
 
-/** The titles over the other kinds, in the dialog's order. */
+/** Every kind with a card under "Other tiles". */
+export type WatchAddCardKey = WatchAddKindKey | WatchAppAddKey | WatchPhoneAddKind | "homeMap" | "mapPage" | "designer";
+
+/** The groups of kinds, named for what a tile of the group is for. */
+export type WatchAddGroupKey = "go" | "layout" | "house" | "do" | "show";
+
+/** The titles over the other kinds. */
 export const WATCH_ADD_OTHER_TITLE = "Other tiles";
-export const WATCH_ADD_GROUP_TITLES = { layout: "Layout", navigation: "Navigation", app: "App tiles", library: "Library" } as const;
+export const WATCH_ADD_GROUP_TITLES: Readonly<Record<WatchAddGroupKey, string>> = {
+  go: "Go somewhere",
+  layout: "Layout",
+  house: "For the whole house",
+  do: "Do something",
+  show: "Show something",
+};
+
+/** The groups in the view's order, each with its kinds in theirs. Go
+ * somewhere and Layout share the first row: three cards, then Layout's two
+ * as small cards one over the other. The kinds only the iPhone draws
+ * (`WATCH_PHONE_ADD_BUTTONS`) are a group of their own, last. */
+export const WATCH_ADD_GROUPS: readonly { key: WatchAddGroupKey; cards: readonly WatchAddCardKey[] }[] = [
+  { key: "go", cards: ["pageLink", "peekLink", "statusPage"] },
+  { key: "layout", cards: ["spacer", "header"] },
+  { key: "house", cards: ["leaving", "hush", "lockup", "check"] },
+  { key: "do", cards: ["assist", "speak", "httpAction", "pointControl"] },
+  { key: "show", cards: ["musicHub", "template", "homeMap", "mapPage", "designer"] },
+];
+
+/** Every kind the view can offer: the groups' kinds, then the iPhone's. */
+export function watchAddCardKeys(): WatchAddCardKey[] {
+  return [...WATCH_ADD_GROUPS.flatMap((g) => g.cards), ...WATCH_PHONE_ADD_BUTTONS.map((b) => b.key)];
+}
+
+/** Whether the search finds a kind: every word typed is in its name, its
+ * line or its group's title. An empty search finds every kind. */
+export function watchAddCardFinds(query: string, words: { label: string; hint: string }, group: string): boolean {
+  const typed = query.trim().toLowerCase().split(/\s+/).filter((w) => w !== "");
+  if (typed.length === 0) return true;
+  const text = `${words.label} ${words.hint} ${group}`.toLowerCase();
+  return typed.every((w) => text.includes(w));
+}
+
+/** What a kind's card says about the page: "On the page" for a kind a page
+ * holds once, "2 on the page" for one that may repeat, nothing while the
+ * page has none. */
+export function watchAddOnPageText(count: number, once: boolean): string {
+  if (count <= 0) return "";
+  return once ? "On the page" : `${count} on the page`;
+}
+
+/** What a device's card says once its tile is on the page. */
+export const WATCH_ADD_ADDED_TEXT = "Added";
+
+/** The device cards drawn before "Show more": with the card that says how
+ * many are left, two rows of four. Each press shows this many more. */
+export const WATCH_ADD_SHELF = 7;
+export const WATCH_ADD_SHELF_MORE = 24;
+
+/** How many device cards to draw: the shelf, what Show more asked for, and
+ * far enough to hold the highlighted one. One card left over is drawn too,
+ * in the place of the card that would say so. */
+export function watchAddShelfCount(total: number, shown: number, highlight: number): number {
+  const wanted = Math.max(shown, WATCH_ADD_SHELF, highlight + 1);
+  return total - wanted <= 1 ? total : wanted;
+}
+
+/** The view's own words: the bar, the two cards' titles and the search. */
+export const WATCH_ADD_VIEW_WORDS = {
+  title: "Add a tile",
+  back: "Page",
+  backTitle: "Back to the page's settings",
+  start: "Click a tile to add it. Add as many as you like.",
+  undo: "Undo",
+  done: "Done",
+  devices: "Your devices",
+  others: WATCH_ADD_OTHER_TITLE,
+  othersLine: "Each picture shows the tile you get",
+  search: "Search devices and tiles",
+  more: "more devices",
+  showMore: "Show more",
+  noKinds: "No tile of that name.",
+} as const;
 
 /**
  * The add a button makes: a template, music hub or point control tile with an

@@ -7,8 +7,14 @@
 import { describe, expect, it } from "vitest";
 import type { HassEntityState } from "../src/ha-api.js";
 import {
+  WATCH_ADD_ADDED_TEXT,
+  WATCH_ADD_GROUPS,
+  WATCH_ADD_GROUP_TITLES,
   WATCH_ADD_KIND_WORDS,
   WATCH_ADD_ROWS,
+  WATCH_ADD_SHELF,
+  WATCH_ADD_SHELF_MORE,
+  WATCH_ADD_VIEW_WORDS,
   WATCH_APP_ADD_BUTTONS,
   WatchAddListCache,
   type WatchAddPoolInput,
@@ -16,7 +22,10 @@ import {
   watchAppAddBlockedText,
   watchAddEmptyText,
   watchAddHighlightIndex,
+  watchAddCardFinds,
   watchAddMoreText,
+  watchAddOnPageText,
+  watchAddShelfCount,
   watchAddNextOpen,
   watchAddPool,
   watchAddRefusalText,
@@ -532,5 +541,80 @@ describe("the app tile buttons", () => {
       watchAppAddBlockedText("musicHub", false)!,
     ];
     for (const t of texts) expect(t).not.toMatch(/[–—]| - /);
+  });
+});
+
+// ── the Add a tile view's cards ──────────────────────────────────────────
+
+describe("the view's groups", () => {
+  it("are Go somewhere with Layout beside it, the whole house, Do something and Show something", () => {
+    expect(WATCH_ADD_GROUPS.map((g) => WATCH_ADD_GROUP_TITLES[g.key])).toEqual([
+      "Go somewhere",
+      "Layout",
+      "For the whole house",
+      "Do something",
+      "Show something",
+    ]);
+    expect(WATCH_ADD_GROUPS.find((g) => g.key === "go")?.cards).toEqual(["pageLink", "peekLink", "statusPage"]);
+    expect(WATCH_ADD_GROUPS.find((g) => g.key === "layout")?.cards).toEqual(["spacer", "header"]);
+    expect(WATCH_ADD_GROUPS.find((g) => g.key === "house")?.cards).toEqual(["leaving", "hush", "lockup", "check"]);
+  });
+
+  it("say plain words, with no dash", () => {
+    for (const text of [...Object.values(WATCH_ADD_GROUP_TITLES), ...Object.values(WATCH_ADD_VIEW_WORDS), WATCH_ADD_ADDED_TEXT]) {
+      expect(text).not.toMatch(/[–—]| - /);
+    }
+    expect(WATCH_ADD_VIEW_WORDS.title).toBe("Add a tile");
+    expect(WATCH_ADD_VIEW_WORDS.back).toBe("Page");
+  });
+});
+
+describe("the search of the kinds", () => {
+  const spacer = WATCH_ADD_KIND_WORDS.spacer;
+
+  it("finds every kind while nothing is typed", () => {
+    expect(watchAddCardFinds("", spacer, "Layout")).toBe(true);
+    expect(watchAddCardFinds("   ", spacer, "Layout")).toBe(true);
+  });
+
+  it("finds a kind by its name, its line or its group, whatever the case, every word", () => {
+    expect(watchAddCardFinds("SPACER", spacer, "Layout")).toBe(true);
+    expect(watchAddCardFinds("empty space", spacer, "Layout")).toBe(true);
+    expect(watchAddCardFinds("layout", spacer, "Layout")).toBe(true);
+    expect(watchAddCardFinds("spacer kitchen", spacer, "Layout")).toBe(false);
+    expect(watchAddCardFinds("lamp", spacer, "Layout")).toBe(false);
+  });
+});
+
+describe("what a card says about the page", () => {
+  it("is nothing while the page has none", () => {
+    expect(watchAddOnPageText(0, true)).toBe("");
+    expect(watchAddOnPageText(0, false)).toBe("");
+  });
+
+  it("is On the page for a kind a page holds once, and a count for the others", () => {
+    expect(watchAddOnPageText(1, true)).toBe("On the page");
+    expect(watchAddOnPageText(1, false)).toBe("1 on the page");
+    expect(watchAddOnPageText(2, false)).toBe("2 on the page");
+    expect(WATCH_ADD_ADDED_TEXT).toBe("Added");
+  });
+});
+
+describe("the shelf of device cards", () => {
+  it("is seven cards and the card that says how many are left", () => {
+    expect(WATCH_ADD_SHELF).toBe(7);
+    expect(watchAddShelfCount(98, WATCH_ADD_SHELF, -1)).toBe(7);
+    expect(watchAddShelfCount(5, WATCH_ADD_SHELF, -1)).toBe(5);
+  });
+
+  it("draws one card left over, never a card that says 1 more", () => {
+    expect(watchAddShelfCount(8, WATCH_ADD_SHELF, -1)).toBe(8);
+    expect(watchAddShelfCount(9, WATCH_ADD_SHELF, -1)).toBe(7);
+  });
+
+  it("grows by Show more, and far enough to hold the highlighted card", () => {
+    expect(watchAddShelfCount(98, WATCH_ADD_SHELF + WATCH_ADD_SHELF_MORE, -1)).toBe(31);
+    expect(watchAddShelfCount(98, WATCH_ADD_SHELF, 40)).toBe(41);
+    expect(watchAddShelfCount(98, WATCH_ADD_SHELF, 96)).toBe(98);
   });
 });
