@@ -85,6 +85,13 @@ const doneKey = (tileId: string) => `${ARRANGE_UI_KEY}:done:${tileId.toUpperCase
 interface ArrangeAsk { plan: ArrangePagePlan; document: WatchPagesDocument }
 interface ArrangeDone { look: ArrangeLook; count: number; document: WatchPagesDocument }
 
+/** Whether the live tile and its tools are open, for every tile: asked for
+ * once, they stay while the editor is open. */
+const ARRANGE_TOOLS_KEY = `${ARRANGE_UI_KEY}:tools`;
+/** The button that opens the live tile and its tools, and the one that folds them. */
+export const ARRANGE_TOOLS_OPEN = "Move the parts";
+export const ARRANGE_TOOLS_CLOSE = "Done moving";
+
 // ── edits ────────────────────────────────────────────────────────────────
 
 function writeArrange(host: TileSettingsHost, setting: string, next: (now: TileArrange | undefined) => TileArrange | undefined, typing = false): void {
@@ -272,9 +279,22 @@ export function renderArrangeSection(
   const well = picture === undefined ? nothing : html`<div class="ts-arr-pic">${picture()}</div>`;
   const picked = arrangeSelectedPart(host);
   const pickedHidden = base?.parts[picked]?.hidden === true;
+  // The live tile and its tools stand behind Move the parts: most tiles keep
+  // a ready made look. A tile with a layout of its own shows them at once,
+  // and they stay open from tile to tile once asked for.
+  const toolsOpen = value === "custom" || host.uiState.get(ARRANGE_TOOLS_KEY) === true;
+  const toggleTools = () => {
+    if (host.uiState.get(ARRANGE_TOOLS_KEY) === true) host.uiState.delete(ARRANGE_TOOLS_KEY);
+    else host.uiState.set(ARRANGE_TOOLS_KEY, true);
+    host.requestUpdate();
+  };
+  const toolsButton = value === "custom" ? nothing
+    : html`<div class="ts-arr-foot start"><button type="button" class="ghost ts-reset-btn ts-arr-open" aria-expanded=${toolsOpen ? "true" : "false"}
+        title=${toolsOpen ? "Fold the tile and its tools away" : "Move, hide or size each part of the tile"} @click=${toggleTools}>${toolsOpen ? ARRANGE_TOOLS_CLOSE : ARRANGE_TOOLS_OPEN}</button></div>`;
+  if (!toolsOpen) return html`<div class="ts-arr"><div class="ts-arr-work"><div class="ts-arr-side">${looks}${notes}${whole}${toolsButton}</div></div></div>`;
   return html`<div class="ts-arr">
     <div class="ts-arr-work">
-      <div class="ts-arr-side">${looks}${notes}${whole}</div>
+      <div class="ts-arr-side">${looks}${notes}${whole}${toolsButton}</div>
       <div class="ts-arr-stage">
         ${well}
         ${states?.() ?? nothing}
