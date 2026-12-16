@@ -910,6 +910,10 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
   const onPage = new Set(pageTiles.map(tileEntityId));
   const pool = view.cache.poolFor({ hass: host.hass, onPage, keep: view.keep, hidden: hiddenCameras(host) });
   const searching = view.query.trim() !== "";
+  // Your devices is one big search box. The list stands under it only while
+  // there is something to list: a search, or a kind picked beside it. An
+  // empty box shows no list, so the view opens on the search and the cards.
+  const listOpen = searching || view.kind !== "";
   // A search finds the devices on the page too, marked as on it: a device
   // that is missing from the list reads as one the panel does not know.
   // With no search the list is what is left to add.
@@ -939,7 +943,7 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
     host.requestUpdate();
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.isComposing) return;
+    if (e.isComposing || !listOpen) return;
     const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 };
     const step = steps[e.key];
     if (step !== undefined) {
@@ -1181,15 +1185,15 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
     </div>`;
   const anyKind = groups.some((g) => g !== nothing) || phoneGroup !== nothing;
 
-  return html`${bar(true)}<div class="insp-body at-view" @keydown=${onEscape}>
+  return html`${bar(true)}<div class="insp-body at-view ${listOpen ? "at-open" : ""}" @keydown=${onEscape}>
     <section class="at-sec at-devs">
       <div class="at-sec-h"><label for="at-search">${words.devices}</label></div>
       <div class="at-find">
         <div class="ent-box open">
           <span class="ent-glass">${uiIcon("search")}</span>
           <input id="at-search" type="text" autocomplete="off" spellcheck="false"
-            role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="at-listbox"
-            aria-activedescendant=${hl >= 0 ? optionId(results[hl]!.entityId) : nothing}
+            role="combobox" aria-autocomplete="list" aria-expanded=${listOpen ? "true" : "false"} aria-controls="at-listbox"
+            aria-activedescendant=${listOpen && hl >= 0 ? optionId(results[hl]!.entityId) : nothing}
             placeholder=${words.search}
             .value=${view.query}
             @input=${(e: Event) => searchChanged((e.target as HTMLInputElement).value, view.kind)}
@@ -1201,7 +1205,7 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
           ${kinds.map((k) => html`<option value=${k.name} ?selected=${view.kind === k.name}>${k.name} (${k.count})</option>`)}
         </select>
       </div>
-      <div class="at-pick">
+      ${!listOpen ? nothing : html`<div class="at-pick">
         <div class="at-list" @mouseleave=${() => peekAt(undefined)}>
           <div role="listbox" id="at-listbox" aria-label=${words.devices}>${guard([results, count, hl, onPageKey, host.page, host.icons, busy], rows)}</div>
           ${results.length === 0
@@ -1216,8 +1220,8 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
             : nothing}
         </div>
         ${peekPane}
-      </div>
-      ${leftOut === undefined || searching ? nothing : html`<div class="at-muted at-left-out">${leftOut}</div>`}
+      </div>`}
+      ${leftOut === undefined || searching || !listOpen ? nothing : html`<div class="at-muted at-left-out">${leftOut}</div>`}
     </section>
 
     ${anyKind ? html`<section class="at-sec at-other" aria-labelledby="at-other-h">
@@ -1284,12 +1288,13 @@ export const addTileStyles = css`
 
   /* The search is the section's one large thing: it has the keys when the
      view opens, and the list under it answers each letter. */
-  .at-find { display: flex; gap: 8px; min-width: 0; margin-bottom: 10px; }
+  .at-find { display: flex; gap: 8px; min-width: 0; }
+  .at-open .at-find { margin-bottom: 10px; }
   .at-find > .ent-box { flex: 1 1 220px; min-width: 0; }
-  .at-find > .ent-box input { height: 48px; padding-left: 46px; font-size: 16px; border-radius: 14px; color: var(--wa-ink); }
-  .at-find > .ent-box .ent-glass { left: 16px; }
-  .at-find > .ent-box .ent-glass svg { width: 18px; height: 18px; }
-  .at-find > select.at-filter { flex: 0 1 auto; height: 48px; max-width: 34%; min-width: 0; border-radius: 14px; text-overflow: ellipsis; }
+  .at-find > .ent-box input { height: 56px; padding-left: 50px; font-size: 17px; border-radius: 16px; color: var(--wa-ink); }
+  .at-find > .ent-box .ent-glass { left: 18px; }
+  .at-find > .ent-box .ent-glass svg { width: 20px; height: 20px; }
+  .at-find > select.at-filter { flex: 0 1 auto; height: 56px; max-width: 34%; min-width: 0; border-radius: 16px; text-overflow: ellipsis; }
 
   /* The rows, and beside them the picture of the tile a row makes. The
      list shows about 14 rows, then scrolls; a short answer gives its room
@@ -1371,12 +1376,13 @@ export const addTileStyles = css`
   @container insp (min-width: 1700px) {
     .insp-body.at-view { --at-cols: 8; }
   }
-  /* A very wide column (a 4K screen): the devices stand at the left with a
-     tall list, and the other tiles take the rest, so no row runs the whole
-     width of the screen. */
+  /* A very wide column (a 4K screen): while the list is open the devices
+     stand at the left with a tall list, and the other tiles take the rest,
+     so no row runs the whole width of the screen. A lone search box keeps
+     its place over the cards. */
   @container insp (min-width: 2100px) {
-    .insp-body.at-view { display: grid; grid-template-columns: minmax(0, 780px) minmax(0, 1fr); align-items: start; }
-    .insp-body.at-view > .at-note { grid-column: 1 / -1; }
+    .insp-body.at-view.at-open { display: grid; grid-template-columns: minmax(0, 780px) minmax(0, 1fr); align-items: start; }
+    .insp-body.at-view.at-open > .at-note { grid-column: 1 / -1; }
     .at-list { max-height: min(840px, 70vh); }
   }
 

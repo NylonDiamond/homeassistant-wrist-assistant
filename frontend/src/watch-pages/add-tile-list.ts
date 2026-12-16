@@ -435,7 +435,7 @@ export const WATCH_ADD_VIEW_WORDS = {
   devices: "Your devices",
   others: WATCH_ADD_OTHER_TITLE,
   othersLine: "Each picture shows the tile you get",
-  search: "Search devices and tiles",
+  search: "Search your devices by name, room or kind",
   more: "more devices",
   showMore: "Show more",
   noKinds: "No tile of that name.",
