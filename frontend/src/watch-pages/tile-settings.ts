@@ -1023,13 +1023,21 @@ export function watchTileSectionChanged(host: TileSettingsHost, section: WatchTi
 
 // ── the tile inspector's groups ──────────────────────────────────────────
 
-/** Where the tile inspector stands its settings: the top card of the settings
- * most people want, large (`top`), then every other setting, open, in a card
- * of its own per kind (Jesse's "Big and small", 2026-11-02). */
-export type TileInspectorGroup = "top" | "color" | "surface" | "text" | "does" | "where";
+/** Where the tile inspector stands its settings, as four cards (Jesse's
+ * simple editor, 2026-12-15, `docs/panel_simple_editor_plan_2026-12.md` in
+ * the app repo): the top card is the data (`top`: the name, what the tile
+ * controls, what a tap does, when it shows); the Look card is every setting
+ * of how the tile is drawn, in three runs (`look`: the color, the icon and
+ * the layout, large; `on`: what is on the tile; `back`: the background and
+ * the effects); `kind` is what the tile's own kind holds, in full; and
+ * `slide` is Hold and slide, folded, last. */
+export type TileInspectorGroup = "top" | "look" | "on" | "back" | "kind" | "slide";
 
 /** The groups in their order. */
-export const TILE_INSPECTOR_GROUPS: readonly TileInspectorGroup[] = ["top", "color", "surface", "text", "does", "where"];
+export const TILE_INSPECTOR_GROUPS: readonly TileInspectorGroup[] = ["top", "look", "on", "back", "kind", "slide"];
+
+/** The groups the Look card holds, in their order. */
+export const TILE_LOOK_GROUPS: readonly TileInspectorGroup[] = ["look", "on", "back"];
 
 /**
  * One section of the tile inspector. Most are a settings section as it is;
@@ -1038,65 +1046,67 @@ export const TILE_INSPECTOR_GROUPS: readonly TileInspectorGroup[] = ["top", "col
  * (Icon or Photo, and the symbol or the photo), `iconLook`
  * (the state icons, the icon's size and shadow), `glow`, `whenOff` (Dim when
  * off, Animate while on) and `tapAnimation`, and the Tap section into `tap`
- * (the single tap) and `action` (the rest). Two are no settings section:
- * `arrange`, the tile's layout (`arrange-card.ts`), and `entity`, what the
- * tile controls.
+ * (the single tap), `ask` (Ask before running and Skip conditions, which
+ * belong to the tap) and `action` (Hold and slide). Two are no settings
+ * section: `arrange`, the tile's layout (`arrange-card.ts`), and `entity`,
+ * what the tile controls.
  */
-export type TileInspectorPart = Exclude<WatchTileSettingsSection, "icon"> | "color" | "iconColor" | "icon" | "iconLook" | "glow" | "whenOff" | "tapAnimation" | "tap" | "arrange" | "entity";
+export type TileInspectorPart = Exclude<WatchTileSettingsSection, "icon"> | "color" | "iconColor" | "icon" | "iconLook" | "glow" | "whenOff" | "tapAnimation" | "tap" | "ask" | "arrange" | "entity";
 
 /**
- * Where each part goes, as one table, in reading order. The top card is what
- * the tile controls and what a tap does, its icon and color, and its layout.
- * Look is the rest of how the tile is drawn; a removed kind's one line leads
- * it, standing for everything else, and a header's look comes first too, as
- * the look it is. What it does holds what the tile's own kind holds
- * (`TILE_KIND_PARTS`: an iPhone tile's task, a special task, an iPhone key, a
- * home map's or a library tile's target, a link's page, the reply of a
- * request), then the rest of the tap. Where it shows is when the tile shows,
- * a smart rule's size, and the iPhone extras of a watch's editor last, as
- * the aside they are.
+ * Where each part goes, as one table, in reading order. The top card is the
+ * data: what the tile controls, what a tap does and whether it asks first,
+ * when the tile shows, and a smart rule's size. Look leads with the color,
+ * the icon and the layout; a removed kind's one line comes first, standing
+ * for everything else, and a header's look too, as the look it is. What is
+ * on the tile is the name, the state and the icon's own look. Background and
+ * effects is the ground, the border and the tap's animation. The kind's card
+ * holds what the tile's own kind holds (`TILE_KIND_PARTS`: an iPhone tile's
+ * task, a special task, an iPhone key, a home map's or a library tile's
+ * target, a link's page, the reply of a request, and the iPhone extras of a
+ * watch's editor last, as the aside they are). Hold and slide is last.
  */
 export const TILE_INSPECTOR_PARTS: readonly (readonly [TileInspectorPart, TileInspectorGroup])[] = [
   ["entity", "top"],
   ["tap", "top"],
-  ["icon", "top"],
-  ["iconColor", "top"],
-  ["color", "top"],
-  ["arrange", "top"],
-  ["removed", "color"],
-  ["header", "color"],
-  ["iconLook", "color"],
-  ["whenOff", "color"],
-  ["glow", "color"],
-  ["background", "surface"],
-  ["border", "surface"],
-  ["text", "text"],
-  ["state", "text"],
-  ["phoneTile", "does"],
-  ["special", "does"],
-  ["phone", "does"],
-  ["target", "does"],
-  ["opens", "does"],
-  ["request", "does"],
-  ["action", "does"],
-  ["tapAnimation", "does"],
-  ["visibility", "where"],
-  ["size", "where"],
-  ["phoneExtras", "where"],
+  ["ask", "top"],
+  ["visibility", "top"],
+  ["size", "top"],
+  ["removed", "look"],
+  ["header", "look"],
+  ["color", "look"],
+  ["icon", "look"],
+  ["iconColor", "look"],
+  ["arrange", "look"],
+  ["text", "on"],
+  ["state", "on"],
+  ["iconLook", "on"],
+  ["glow", "on"],
+  ["whenOff", "on"],
+  ["background", "back"],
+  ["border", "back"],
+  ["tapAnimation", "back"],
+  ["phoneTile", "kind"],
+  ["special", "kind"],
+  ["phone", "kind"],
+  ["target", "kind"],
+  ["opens", "kind"],
+  ["request", "kind"],
+  ["phoneExtras", "kind"],
+  ["action", "slide"],
 ];
 
-/** The parts of What it does that are the tile's own kind's, drawn together
- * as one card titled by the kind (`renderKindCard`) at the top of the
- * group. */
-export const TILE_KIND_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["phoneTile", "special", "phone", "target", "opens", "request"]);
+/** The parts that are the tile's own kind's, drawn together as one card
+ * titled by the kind (`renderKindCard`). */
+export const TILE_KIND_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["phoneTile", "special", "phone", "target", "opens", "request", "phoneExtras"]);
 
-/** Each group's title. The top card has none. */
-export const TILE_INSPECTOR_GROUP_WORDS: Readonly<Record<Exclude<TileInspectorGroup, "top">, { title: string }>> = {
-  color: { title: "Look" },
-  surface: { title: "Background and border" },
-  text: { title: "Text" },
-  does: { title: "What it does" },
-  where: { title: "Where it shows" },
+/** Each group's title. The top card has none, and the kind's card is titled
+ * by the kind (`kindCardTitle`). */
+export const TILE_INSPECTOR_GROUP_WORDS: Readonly<Record<Exclude<TileInspectorGroup, "top" | "kind">, { title: string }>> = {
+  look: { title: "Look" },
+  on: { title: "What is on the tile" },
+  back: { title: "Background and effects" },
+  slide: { title: "Hold and slide" },
 };
 
 /** The heading of each part that is not titled by its kind. */
@@ -1110,9 +1120,10 @@ const PART_TITLES: Readonly<Partial<Record<TileInspectorPart, string>>> = {
   tapAnimation: "Tap animation",
   text: "Name",
   visibility: "Visible when",
-  arrange: "Inside the tile",
+  arrange: "Layout",
   entity: "Controls",
   tap: "Tap",
+  ask: "Ask first",
   action: "Hold and slide",
 };
 
@@ -1135,6 +1146,11 @@ export function tileInspectorParts(host: TileSettingsHost): { group: TileInspect
         return sections.includes("icon") && !watchTileDrawsNoIcon(host.tile);
       case "tap":
         return sections.includes("action") && host.domainStyle !== true && watchSingleTapMenu(host.tile) !== undefined;
+      case "ask":
+        return sections.includes("action");
+      case "action":
+        // Hold and slide only: a kind with none has no such card.
+        return sections.includes("action") && host.domainStyle !== true && watchHoldSlideMenus(host.tile, host.catalog, hostDevice(host)) !== undefined;
       case "glow":
         return sections.includes("icon") && glowOffered(host);
       case "whenOff":
@@ -1224,7 +1240,8 @@ const PART_KEYS: Readonly<Partial<Record<TileInspectorPart, readonly string[]>>>
   whenOff: ["dimWhenOff", "activeIconAnimationEnabled"],
   tapAnimation: ["iconTapAnimation"],
   tap: ["singleTapAction"],
-  action: ["holdSlideActions", "holdSlideTriggerTargets", "holdSlideHTTPActionTargets", "holdSlideHTTPActionShowBanner", "holdSlideHTTPActionBannerSeconds", "requiresConfirmation", "automationSkipConditionOverride"],
+  ask: ["requiresConfirmation", "automationSkipConditionOverride"],
+  action: ["holdSlideActions", "holdSlideTriggerTargets", "holdSlideHTTPActionTargets", "holdSlideHTTPActionShowBanner", "holdSlideHTTPActionBannerSeconds"],
 };
 
 const PART_READS: Readonly<Partial<Record<TileInspectorPart, (tile: WatchPageTile) => unknown>>> = {
@@ -1236,11 +1253,11 @@ const PART_READS: Readonly<Partial<Record<TileInspectorPart, (tile: WatchPageTil
     return [s.iconSize, s.iconShadow, map(t.stateIcons), map(t.stateColors), map(t.stateGlyphColors)];
   },
   tap: (t) => watchSingleTapSettings(t).resolvedLabel,
-  action: (t) => {
+  ask: (t) => {
     const a = watchTileActionSettings(t);
-    const slides = ["holdSlideActions", "holdSlideTriggerTargets", "holdSlideHTTPActionTargets", "holdSlideHTTPActionShowBanner", "holdSlideHTTPActionBannerSeconds"].map((key) => t[key]);
-    return [a.askBeforeRunning.value, a.skipConditions.value, slides];
+    return [a.askBeforeRunning.value, a.skipConditions.value];
   },
+  action: (t) => ["holdSlideActions", "holdSlideTriggerTargets", "holdSlideHTTPActionTargets", "holdSlideHTTPActionShowBanner", "holdSlideHTTPActionBannerSeconds"].map((key) => t[key]),
   glow: (t) => encodeOneLookGlyphGlow(watchTileIconGlow(t)),
   whenOff: (t) => {
     const s = watchTileIconSettings(t);
@@ -1285,6 +1302,7 @@ export function watchTileInspectorPartChanged(host: TileSettingsHost, part: Tile
     case "whenOff":
     case "tapAnimation":
     case "tap":
+    case "ask":
     case "action":
       return readsOtherThanDefault(tile, PART_KEYS[part]!, PART_READS[part]!);
     default:
@@ -1331,6 +1349,7 @@ export function watchTileInspectorPartReset(host: TileSettingsHost, part: TileIn
     case "whenOff":
     case "tapAnimation":
     case "tap":
+    case "ask":
     case "action":
       return keysAtDefault(host, PART_KEYS[part]!);
     case "text":
@@ -1385,8 +1404,10 @@ function partBody(host: TileSettingsHost, part: TileInspectorPart, extras: TileS
     }
     case "tap":
       return renderSingleTap(host);
+    case "ask":
+      return renderAskRows(host, PART_TITLES.ask);
     case "action":
-      return renderAction(host, false);
+      return renderSlideRows(host);
     case "glow":
       return renderGlowPart(host);
     case "whenOff":
@@ -1489,6 +1510,29 @@ function renderPart(host: TileSettingsHost, part: TileInspectorPart, changed: bo
 /** The parts whose one row names them already, so they need no heading. */
 const HEADLESS_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["tapAnimation"]);
 
+/** The parts of the top card and of the Look card's lead that are one large
+ * row: the title on the left, the control after (`renderTopPart`). */
+const LARGE_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["entity", "tap", "color", "icon", "iconColor", "arrange"]);
+
+/** The fold memory's module for the inspector's folding cards
+ * (`fold-memory.ts`). Hold and slide starts folded: it is a niche setting. */
+export const INSPECTOR_FOLD_MODULE = "tile-inspector";
+
+/**
+ * A part of the top card that keeps its rows' own titles (Ask before
+ * running, Show tile): the rows stand in the card's title column, so they
+ * line up with the large parts above them.
+ */
+function renderTopRows(host: TileSettingsHost, part: TileInspectorPart, changed: boolean, extras: TileSettingsExtras): TemplateResult {
+  const title = partTitle(host, part);
+  const reset = changed ? partResetEdit(host, part) : undefined;
+  return html`<section class="ts-sec ts-top-rows" data-part=${part} aria-label=${title}>
+    <fieldset class="ts-body" id=${`ts-body-${part}`} ?disabled=${host.busy} aria-label=${title}>${partBody(host, part, extras)}</fieldset>
+    ${reset === undefined ? nothing : html`<button type="button" class="ts-sec-reset ts-top-reset" title=${`Put ${title.toLowerCase()} back to its defaults`} ?disabled=${host.busy}
+      @click=${() => { host.endCoalesce(); commit(host, `reset:${part}`, reset); }}>Reset</button>`}
+  </section>`;
+}
+
 /** The kind card's title: the tile's kind by name ("Home map", "Camera",
  * "HTTP action"), or the first part's own title on a tile with no entity. */
 function kindCardTitle(host: TileSettingsHost, parts: readonly TileInspectorPart[]): string {
@@ -1506,18 +1550,18 @@ export const TILE_KIND_HELP: Readonly<Record<string, string>> = {
 };
 
 /**
- * What the tile's own kind holds (`TILE_KIND_PARTS`), as one card at the top
- * of What it does: titled by the kind, a small "This tile" tag beside the
- * title, on a faint wash of the group's hue. One part stands under the
- * card's heading alone, its dot, Reset and iPhone tag on the card's heading;
- * with several, the one the kind's name already says (a camera's Camera)
- * does so, and each other keeps a smaller heading of its own. So a home
- * map's Floor, Room, Look, Turn and Devices sit in the Home map card, not
- * under Tap.
+ * What the tile's own kind holds (`TILE_KIND_PARTS`), as one card: titled by
+ * the kind, a small "This tile" tag beside the title. One part stands under
+ * the card's heading alone, its dot, Reset and iPhone tag on the card's
+ * heading; with several, the one the kind's name already says (a camera's
+ * Camera) does so, and each other keeps a smaller heading of its own. So a
+ * home map's Floor, Room, Look, Turn and Devices sit in the Home map card.
+ * The iPhone extras of a watch's editor always keep their own heading: they
+ * are an aside, never the kind's lead.
  */
 function renderKindCard(host: TileSettingsHost, parts: readonly TileInspectorPart[], changed: readonly boolean[], extras: TileSettingsExtras): TemplateResult {
   const title = kindCardTitle(host, parts);
-  const lead = parts.length === 1 ? 0 : parts.findIndex((p) => partTitle(host, p).toLowerCase() === title.toLowerCase());
+  const lead = parts.length === 1 && parts[0] !== "phoneExtras" ? 0 : parts.findIndex((p) => p !== "phoneExtras" && partTitle(host, p).toLowerCase() === title.toLowerCase());
   const leadPart = lead < 0 ? undefined : parts[lead]!;
   const marks = leadPart === undefined ? nothing
     : html`${phonePart(leadPart) ? phoneTag() : nothing}${partMarks(host, leadPart, changed[lead]!, partTitle(host, leadPart))}`;
@@ -1532,15 +1576,17 @@ function renderKindCard(host: TileSettingsHost, parts: readonly TileInspectorPar
 
 /**
  * The selected tile's settings as the page editor's inspector stands them
- * (Jesse's "Big and small", 2026-11-02): one top card of the settings most
- * people want, large, on as few rows as fit: the head (`extras.head`, the
- * tile's name and its actions), what it controls beside what a tap does, its
- * icon beside its color, and its layout. Under it every other setting, always
- * open, small, in a card per kind (Look, Background and border, Text, What it
- * does, Where it shows), each part under a quiet heading with the blue dot and
- * Reset while it holds a value of its own. The cards stand in as many columns
- * as the inspector's own width holds, pure CSS (`.ts-groups`), and the
- * inspector scrolls as one.
+ * (Jesse's simple editor, 2026-12-15): four cards, the data apart from the
+ * look. The top card holds the head (`extras.head`, the tile's name and its
+ * actions), what it controls beside what a tap does, whether the tap asks
+ * first, and when the tile shows. The Look card holds every setting of how
+ * the tile is drawn: the color, the icon and the layout large, then What is
+ * on the tile and Background and effects, each part under a quiet heading
+ * with the blue dot and Reset while it holds a value of its own. The kind's
+ * card holds what the tile's own kind holds, in full. Hold and slide is the
+ * last card and starts folded, with what it does now on its line. Wide, the
+ * Look card stands beside the others; narrow, the cards are one column in
+ * that order (pure CSS, `.ts-insp`).
  */
 export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSettingsExtras = {}): TemplateResult | typeof nothing {
   const host = tileWordsHost(watchHost);
@@ -1553,55 +1599,101 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
     .filter(([, parts]) => parts.length > 0));
   const groups = all
     .map((g) => ({ ...g, parts: g.parts.filter((p) => p !== "size" || extras.size !== undefined) }))
-    .filter((g) => g.parts.length > 0 || hidden.has(g.group));
-  for (const id of hidden.keys()) if (!groups.some((g) => g.group === id)) groups.push({ group: id, parts: [] });
-  if (groups.length === 0) return extras.head ?? nothing;
+    .filter((g) => g.parts.length > 0);
+  if (groups.length === 0 && hidden.size === 0) return extras.head ?? nothing;
   dropStaleTyping(host);
   // A part reads as changed while any picked tile holds a value there.
   const changedOf = (p: TileInspectorPart) => somePicked(host, () => watchTileInspectorPartChanged(host, p, p === "size" && extras.size?.changed?.() === true));
-  const leftNote = (id: TileInspectorGroup) => {
-    const left = hidden.get(id);
-    return left === undefined ? nothing : html`<p class="hint keep ts-picked-off">${PICKED_HIDDEN_NOTE}: ${left.map((p) => partTitle(host, p)).join(", ")}.</p>`;
+  const partsOf = (id: TileInspectorGroup): TileInspectorPart[] => groups.find((g) => g.group === id)?.parts ?? [];
+  // The grey line for the parts left out while several tiles are picked.
+  const leftNote = (ids: readonly TileInspectorGroup[]) => {
+    const left = ids.flatMap((id) => hidden.get(id) ?? []);
+    return left.length === 0 ? nothing : html`<p class="hint keep ts-picked-off">${PICKED_HIDDEN_NOTE}: ${left.map((p) => partTitle(host, p)).join(", ")}.</p>`;
   };
-  const card = (id: Exclude<TileInspectorGroup, "top">): TemplateResult | typeof nothing => {
-    const g = groups.find((x) => x.group === id);
-    if (g === undefined) return nothing;
-    const parts = g.parts;
-    const changed = parts.map(changedOf);
-    const n = changed.filter(Boolean).length;
-    const words = TILE_INSPECTOR_GROUP_WORDS[id];
-    // What the tile's own kind holds leads What it does, as one card.
-    const kind = id === "does" ? parts.flatMap((p, i) => (TILE_KIND_PARTS.has(p) ? [i] : [])) : [];
-    const rest = parts.flatMap((_p, i) => (kind.includes(i) ? [] : [i]));
-    return html`<section class="ts-grp" data-group=${id} aria-label=${words.title}>
-      <div class="ts-grp-h"><h3 class="ts-grp-t">${words.title}</h3>${n === 0 ? nothing : html`<span class="ts-grp-n"><i aria-hidden="true"></i>${n} changed</span>`}</div>
-      ${kind.length === 0 ? nothing : renderKindCard(host, kind.map((i) => parts[i]!), kind.map((i) => changed[i]!), extras)}
-      ${rest.map((i) => renderPart(host, parts[i]!, changed[i]!, extras, HEADLESS_PARTS.has(parts[i]!) ? "none" : "main"))}
-      ${leftNote(id)}
-    </section>`;
+  const count = (parts: readonly TileInspectorPart[]) => {
+    const n = parts.filter(changedOf).length;
+    return n === 0 ? nothing : html`<span class="ts-grp-n"><i aria-hidden="true"></i>${n} changed</span>`;
   };
-  const top = groups.find((g) => g.group === "top")?.parts ?? [];
-  const topPart = (p: TileInspectorPart) => (top.includes(p) ? renderTopPart(host, p, changedOf(p), extras) : nothing);
-  const photo = top.includes("icon") && host.domainStyle !== true && iconPhotoShown(host);
-  const anyTop = extras.head !== undefined || top.length > 0 || hidden.has("top");
-  return html`<div class="ts-root ts-insp">
-    ${!anyTop ? nothing : html`<section class="ts-top" aria-label="Main settings">
+  const large = (parts: readonly TileInspectorPart[], p: TileInspectorPart) => (parts.includes(p) ? renderTopPart(host, p, changedOf(p), extras) : nothing);
+  const small = (p: TileInspectorPart) => renderPart(host, p, changedOf(p), extras, HEADLESS_PARTS.has(p) ? "none" : "main");
+  // The parts of Look that are no large row (a removed kind's line, a
+  // header's look), small, before the lead.
+  const lookRest = (parts: readonly TileInspectorPart[]) => (parts.length === 0 ? nothing : html`<div class="ts-run ts-groups ts-look-rest">${parts.map(small)}</div>`);
+
+  // The top card: the data.
+  const top = partsOf("top");
+  // The kind's card and Hold and slide belong to one tile, so their grey
+  // line stands here, where the other one-tile parts are named.
+  const topHidden: readonly TileInspectorGroup[] = ["top", "kind", "slide"];
+  const anyTop = extras.head !== undefined || top.length > 0 || topHidden.some((id) => hidden.has(id));
+  const topCard = !anyTop ? nothing : html`<section class="ts-top" aria-label="Main settings">
       ${extras.head ?? nothing}
-      ${top.includes("entity") || top.includes("tap") ? html`<div class="ts-top-row ts-top-two">${topPart("entity")}${topPart("tap")}</div>` : nothing}
-      ${top.includes("iconColor")
-        // Icon, then Icon color under the icon it colors, then Tile color,
-        // each on a row of its own so their controls line up.
-        ? html`<div class="ts-top-row ts-top-look">${topPart("icon")}</div><div class="ts-top-row ts-top-alone">${topPart("iconColor")}</div><div class="ts-top-row ts-top-alone">${topPart("color")}</div>`
-        : top.includes("icon") || top.includes("color") ? html`<div class="ts-top-row ts-top-look ${photo ? "has-photo" : ""}">${topPart("icon")}${topPart("color")}</div>` : nothing}
-      ${topPart("arrange")}
-      ${leftNote("top")}
-    </section>`}
-    <div class="ts-groups">
-      ${card("color")}
-      ${card("surface")}
-      ${card("text")}
-      ${card("does")}
-      ${card("where")}
+      ${top.includes("entity") || top.includes("tap") ? html`<div class="ts-top-row ts-top-two">${large(top, "entity")}${large(top, "tap")}</div>` : nothing}
+      ${top.filter((p) => !LARGE_PARTS.has(p)).map((p) => renderTopRows(host, p, changedOf(p), extras))}
+      ${leftNote(topHidden)}
+    </section>`;
+
+  // The Look card: the color, the icon and the layout, then the two runs.
+  const look = partsOf("look");
+  const lead = look.filter((p) => LARGE_PARTS.has(p));
+  const photo = lead.includes("icon") && host.domainStyle !== true && iconPhotoShown(host);
+  const run = (id: "on" | "back") => {
+    const parts = partsOf(id);
+    const title = TILE_INSPECTOR_GROUP_WORDS[id].title;
+    return parts.length === 0 ? nothing : html`<section class="ts-run ts-groups" data-group=${id} aria-label=${title}>
+        <div class="ts-run-h"><h4 class="ts-run-t">${title}</h4></div>
+        ${parts.map(small)}
+      </section>`;
+  };
+  const lookParts = TILE_LOOK_GROUPS.flatMap(partsOf);
+  const lookCard = lookParts.length === 0 && !TILE_LOOK_GROUPS.some((id) => hidden.has(id)) ? nothing
+    : html`<section class="ts-grp ts-look" data-group="look" aria-label=${TILE_INSPECTOR_GROUP_WORDS.look.title}>
+      <div class="ts-grp-h"><h3 class="ts-grp-t">${TILE_INSPECTOR_GROUP_WORDS.look.title}</h3>${count(lookParts)}</div>
+      <div class="ts-look-b">
+      ${lookRest(look.filter((p) => !LARGE_PARTS.has(p)))}
+      ${lead.length === 0 ? nothing : html`<div class="ts-top ts-look-lead">
+        ${lead.includes("iconColor")
+          // Tile color, then Icon, then Icon color under the icon it colors,
+          // each on a row of its own so their controls line up.
+          ? html`<div class="ts-top-row ts-top-alone">${large(lead, "color")}</div><div class="ts-top-row ts-top-look">${large(lead, "icon")}</div><div class="ts-top-row ts-top-alone">${large(lead, "iconColor")}</div>`
+          : lead.includes("icon") || lead.includes("color") ? html`<div class="ts-top-row ts-top-look ${photo ? "has-photo" : ""}">${large(lead, "icon")}${large(lead, "color")}</div>` : nothing}
+        ${large(lead, "arrange")}
+      </div>`}
+      ${run("on")}
+      ${run("back")}
+      </div>
+      ${leftNote(TILE_LOOK_GROUPS)}
+    </section>`;
+
+  // The kind's card, in full.
+  const kind = partsOf("kind");
+  const kindCard = kind.length === 0 ? nothing
+    : html`<section class="ts-grp ts-groups" data-group="kind" aria-label=${kindCardTitle(host, kind)}>${renderKindCard(host, kind, kind.map(changedOf), extras)}</section>`;
+
+  // Hold and slide: folded until asked for, what it does now on its line.
+  const slide = partsOf("slide");
+  const slideTitle = TILE_INSPECTOR_GROUP_WORDS.slide.title;
+  const slideOpen = sectionOpen(host.uiState, INSPECTOR_FOLD_MODULE, "slide", true);
+  const toggleSlide = () => { setSectionOpen(host.uiState, INSPECTOR_FOLD_MODULE, "slide", !slideOpen, true); host.requestUpdate(); };
+  const slideCard = slide.length === 0 ? nothing
+    : html`<section class="ts-grp ts-fold ts-groups" data-group="slide" aria-label=${slideTitle} ?data-open=${slideOpen}>
+      <div class="ts-grp-h ts-fold-h" @click=${toggleSlide}>
+        <h3 class="ts-grp-t">${slideTitle}</h3>
+        ${slideOpen ? nothing : html`<span class="ts-fold-sum">${holdSlideSummary(host)}</span>`}
+        ${count(slide)}
+        <button type="button" class="ts-fold-btn" aria-expanded=${slideOpen ? "true" : "false"} aria-controls="ts-fold-slide"
+          aria-label=${slideOpen ? `Fold ${slideTitle.toLowerCase()}` : `Show ${slideTitle.toLowerCase()}`} title=${slideOpen ? "Fold" : "Show"}
+          @click=${(e: Event) => { e.stopPropagation(); toggleSlide(); }}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      ${slideOpen ? html`<div id="ts-fold-slide">${slide.map((p) => renderPart(host, p, changedOf(p), extras, "none"))}</div>` : nothing}
+    </section>`;
+
+  return html`<div class="ts-root ts-insp">
+    ${topCard}
+    <div class="ts-cards">
+      ${lookCard}
+      ${kindCard}
+      ${slideCard}
     </div>
   </div>`;
 }
@@ -2832,31 +2924,55 @@ function renderSingleTap(host: TileSettingsHost): TemplateResult | typeof nothin
         commit(host, "singleTap", (d) => setWatchTileSingleTap(d, host.pageId, host.tileId, v === WATCH_DEFAULT_CHOICE ? null : v)));
 }
 
-/** The Tap section's rows; the tile inspector has the single tap in its top
- * card (`withTap` false). */
-function renderAction(host: TileSettingsHost, withTap = true): TemplateResult {
+/** Ask before running, and an automation's Skip conditions: what belongs to
+ * the tap beside its action. A rule's style holds the confirmation and no
+ * other action key. The tile inspector stands these in its top card, under
+ * the tap (`ask`). */
+function renderAskRows(host: TileSettingsHost, label = "Ask before running"): TemplateResult {
   const tile = host.tile;
   const a = watchTileActionSettings(tile);
   const ask = html`
-    ${checkField("Ask before running", a.askBeforeRunning.value, (on) =>
+    ${checkField(label, a.askBeforeRunning.value, (on) =>
       commit(host, "askBeforeRunning", (d) => setWatchTileAskBeforeRunning(d, host.pageId, host.tileId, on)))}
     <div class="hint ts-under">${watchAskBeforeRunningNote(tile)}
       ${a.askBeforeRunning.stored === undefined
         ? nothing
         : linkButton("Reset", "Remove this tile's own setting", () =>
             commit(host, "askBeforeRunning", (d) => setWatchTileAskBeforeRunning(d, host.pageId, host.tileId, null)))}</div>`;
-  // A rule's style holds the confirmation and no other action key.
   if (host.domainStyle === true) return ask;
-  const slides = watchHoldSlideMenus(tile, host.catalog, hostDevice(host));
-  return html`
-    ${withTap ? renderSingleTap(host) : nothing}
-    ${slides === undefined ? nothing : renderHoldSlide(host, slides)}
-    ${ask}
+  return html`${ask}
     ${a.skipConditions.shown
       ? html`<div class="ts-stack">${segField<WatchSkipChoice>("Skip conditions", watchSkipChoice(a.skipConditions.value), WATCH_SKIP_CHOICES as [WatchSkipChoice, string][], (v) =>
           commit(host, "skipConditions", (d) => setWatchTileSkipConditions(d, host.pageId, host.tileId, watchSkipValue(v))))}</div>
           <div class="hint">Skip runs the automation's actions without checking its conditions first. Default follows ${settingPointer("automationTriggerSkipConditions", hostDeviceNoun(host))}, which skips them unless it is turned off.</div>`
       : nothing}`;
+}
+
+/** Hold and slide's pad, or nothing for a kind that has none. */
+function renderSlideRows(host: TileSettingsHost): TemplateResult | typeof nothing {
+  if (host.domainStyle === true) return nothing;
+  const slides = watchHoldSlideMenus(host.tile, host.catalog, hostDevice(host));
+  return slides === undefined ? nothing : renderHoldSlide(host, slides);
+}
+
+/** What Hold and slide does now, for its folded card's line: each direction
+ * that does something with what it does ("Up: Toggle playback"), or "Not
+ * set" when none does. */
+export function holdSlideSummary(host: TileSettingsHost): string {
+  const slides = host.domainStyle === true ? undefined : watchHoldSlideMenus(host.tile, host.catalog, hostDevice(host));
+  const set = (slides?.rows ?? []).filter((r) => r.resolved !== "none");
+  return set.length === 0 ? "Not set" : set.map((r) => `${r.title}: ${slideArrowWords(r)}`).join(", ");
+}
+
+/** The Tap section's rows; the tile inspector has the single tap in its top
+ * card (`withTap` false). */
+function renderAction(host: TileSettingsHost, withTap = true): TemplateResult {
+  // A rule's style holds the confirmation and no other action key.
+  if (host.domainStyle === true) return renderAskRows(host);
+  return html`
+    ${withTap ? renderSingleTap(host) : nothing}
+    ${renderSlideRows(host)}
+    ${renderAskRows(host)}`;
 }
 
 const SHOW_TILE_CHOICES: [WatchShowTileMode, string][] = [
@@ -4171,11 +4287,13 @@ export const tileSettingsStyles = css`
   .ts-arr-now { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--wa-label); }
   .ts-arr-how { margin: 2px 0 0; text-align: center; }
   .ts-arr-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px 14px; align-items: start; }
-  @container insp (min-width: 620px) {
+  /* The layout's tools stand in columns by the room the Look card's lead
+     has (\`lead\`), not the whole inspector's. */
+  @container lead (min-width: 620px) {
     .ts-arr-work { grid-template-columns: minmax(0, 1.25fr) minmax(250px, 1fr); }
     .ts-arr-side { grid-column: 1 / -1; }
   }
-  @container insp (min-width: 980px) {
+  @container lead (min-width: 980px) {
     .ts-arr-work { grid-template-columns: minmax(270px, 300px) minmax(0, 520px) minmax(270px, 340px); justify-content: start; }
     .ts-arr-side { grid-column: auto; }
   }
@@ -4226,14 +4344,27 @@ export const tileSettingsStyles = css`
 
   /* The tile inspector (\`renderTileInspector\`): the top card of the large
      settings, then every other setting, small, in a card per kind. */
-  .ts-insp { gap: 12px; min-width: 0; }
+  .ts-insp { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; min-width: 0; }
+  /* Wide: the Look card beside the others, down the whole height. */
+  @container insp (min-width: 860px) {
+    .ts-insp { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; }
+    .ts-insp > .ts-top { grid-column: 1; grid-row: 1; }
+    .ts-insp .ts-grp { grid-column: 1; }
+    .ts-insp .ts-grp[data-group="look"] { grid-column: 2; grid-row: 1 / -1; }
+  }
+  /* Wider: the data's column stops growing and the Look card takes the
+     rest, which it stands in columns of its own (\`.ts-look-b\`). */
+  @container insp (min-width: 1300px) { .ts-insp { grid-template-columns: minmax(0, 460px) minmax(0, 1fr); } }
+  @container insp (min-width: 1900px) { .ts-insp { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); } }
   .ts-top {
     display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 16px;
     border: 1px solid var(--wa-line-strong); box-shadow: var(--wa-shadow-card, none); border-radius: 16px; background: var(--wa-card);
     --ts-top-lab: 104px; --ts-blue: var(--wa-hue-blue, #4c8dff); --wa-lab: 0px;
   }
   .ts-top-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 20px; min-width: 0; }
-  @container insp (min-width: 760px) { .ts-top-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* What it controls beside what a tap does, while the top card runs across
+     the inspector and that is wide: just under the two column inspector. */
+  @container insp (min-width: 760px) and (max-width: 859.98px) { .ts-top-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .ts-top-look { display: flex; flex-wrap: wrap; align-items: flex-start; }
   .ts-top-look > .ts-top-part[data-part="icon"] { flex: none; max-width: 100%; }
   .ts-top-look.has-photo > .ts-top-part[data-part="icon"] { flex: 1 1 100%; }
@@ -4253,7 +4384,7 @@ export const tileSettingsStyles = css`
   .ts-ic-warn { flex: 1 1 220px; font-size: 12px; line-height: 1.35; color: var(--wa-amber, #e0a33a); }
   .ts-top .ts-top-part[data-part="icon"] { grid-template-columns: var(--ts-top-lab) auto; }
   .ts-top-look.has-photo .ts-top-part[data-part="icon"] { grid-template-columns: var(--ts-top-lab) minmax(0, 1fr); }
-  @container insp (min-width: 760px) { .ts-top .ts-top-part[data-part="tap"] { grid-template-columns: auto minmax(0, 1fr); } }
+  @container insp (min-width: 760px) and (max-width: 859.98px) { .ts-top .ts-top-part[data-part="tap"] { grid-template-columns: auto minmax(0, 1fr); } }
   .ts-top-lab { display: flex; align-items: center; gap: 6px; min-height: 36px; font-size: 14px; font-weight: 500; color: var(--wa-ink); white-space: nowrap; }
   button.ts-dot-btn { padding: 0; border: 0; cursor: pointer; }
   button.ts-dot-btn:hover:not(:disabled) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ts-blue) 30%, transparent); }
@@ -4303,7 +4434,7 @@ export const tileSettingsStyles = css`
   .ts-top .ts-arr-looks .pc-group { display: flex; flex-wrap: wrap; gap: 6px; }
   .ts-top .ts-arr-looks .pc-opt { padding: 4px; }
   .ts-top .ts-arr-looks .pc-size-large .pc-pic { width: 76px; height: 50px; }
-  @container insp (min-width: 980px) {
+  @container lead (min-width: 980px) {
     .ts-top .ts-arr-side .ts-arr-looks .pc-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .ts-top .ts-arr-side .ts-arr-looks .pc-size-large .pc-pic { width: 100%; }
   }
@@ -4317,28 +4448,92 @@ export const tileSettingsStyles = css`
 
   /* The cards under it: as many columns as the inspector's width holds, each
      card whole, in reading order, and the inspector scrolls as one. */
-  .ts-groups {
-    columns: 4 320px; column-gap: 12px; min-width: 0;
-    --ts-gap: 10px; --ts-lab: 104px; --ts-blue: var(--wa-hue-blue, #4c8dff);
-  }
+  /* The cards are the inspector's own grid items. */
+  .ts-cards { display: contents; }
+  .ts-insp { --ts-blue: var(--wa-hue-blue, #4c8dff); }
+  /* A run of small rows (a run of the Look card, the kind's card, Hold and
+     slide): one title column, small grey titles and small controls. */
+  .ts-groups { --ts-gap: 10px; --ts-lab: 104px; }
   /* A template tile: the code needs the room. The other cards stand in one
-     column and What it does takes the rest, down the whole height. */
+     column and the kind's card takes the rest, down the whole height. */
   @container insp (min-width: 900px) {
-    .ts-groups:has(wa-template-editor) {
-      columns: auto; display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); column-gap: 12px;
-      grid-template-rows: repeat(5, auto) 1fr; align-items: start;
-    }
-    .ts-groups:has(wa-template-editor) > .ts-grp { grid-column: 1; }
-    .ts-groups:has(wa-template-editor) > .ts-grp[data-group="does"] { grid-column: 2; grid-row: 1 / -1; }
+    .ts-insp:has(wa-template-editor) { grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; }
+    .ts-insp:has(wa-template-editor) .ts-grp[data-group="look"] { grid-column: 1; grid-row: auto; }
+    .ts-insp:has(wa-template-editor) .ts-grp[data-group="kind"] { grid-column: 2; grid-row: 1 / -1; }
   }
   /* Each group has a mark of its own hue, kept clear of the blue that marks
      what changed: amber, green, violet, coral and teal. */
-  .ts-grp { --ts-hue: 150, 150, 160; display: block; min-width: 0; margin: 0 0 12px; break-inside: avoid; border: 1px solid var(--wa-line); box-shadow: var(--wa-shadow-card, none); border-radius: 16px; background: var(--wa-card); }
-  .ts-grp[data-group="color"] { --ts-hue: 236, 186, 82; }
-  .ts-grp[data-group="surface"] { --ts-hue: 120, 190, 120; }
-  .ts-grp[data-group="text"] { --ts-hue: 176, 150, 255; }
-  .ts-grp[data-group="does"] { --ts-hue: 255, 138, 118; }
-  .ts-grp[data-group="where"] { --ts-hue: 72, 206, 190; }
+  .ts-grp { --ts-hue: 150, 150, 160; display: block; min-width: 0; margin: 0; border: 1px solid var(--wa-line); box-shadow: var(--wa-shadow-card, none); border-radius: 16px; background: var(--wa-card); }
+  .ts-grp[data-group="look"] { --ts-hue: 236, 186, 82; }
+  .ts-grp[data-group="kind"] { --ts-hue: 255, 138, 118; }
+  .ts-grp[data-group="slide"] { --ts-hue: 72, 206, 190; }
+  /* The Look card's lead: the color, the icon and the layout, large, as the
+     top card's rows are, on the card's own ground. */
+  .ts-look-b > .ts-top.ts-look-lead { container: lead / inline-size; padding: 14px 14px 12px; border: 0; border-bottom: 1px solid var(--wa-line); border-radius: 0; box-shadow: none; background: none; }
+  .ts-look-b > .ts-top.ts-look-lead:last-child { border-bottom: 0; }
+  /* The Look card's body: one column, and with room the runs stand beside
+     the lead, so more of the look is in view at once. */
+  .ts-grp.ts-look { container: look / inline-size; }
+  .ts-look-b { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .ts-look-b > * { min-width: 0; }
+  @container look (min-width: 960px) {
+    .ts-look-b { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; }
+    .ts-look-b > .ts-look-rest { grid-column: 1 / -1; }
+    .ts-look-b > .ts-look-lead { grid-column: 1; }
+    .ts-look-b > .ts-run[data-group="back"] { grid-column: 1; border-bottom: 0; }
+    .ts-look-b > .ts-run[data-group="on"] { grid-column: 2; grid-row: 1 / -1; border-bottom: 0; border-left: 1px solid var(--wa-line); }
+    .ts-look-b > .ts-look-rest ~ .ts-run[data-group="on"] { grid-row: 2 / -1; }
+  }
+  @container look (min-width: 1440px) {
+    .ts-look-b { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .ts-look-b > .ts-top.ts-look-lead { border-bottom: 0; }
+    .ts-look-b > .ts-run[data-group="back"] { grid-column: 3; grid-row: 1 / -1; border-left: 1px solid var(--wa-line); }
+    .ts-look-b > .ts-look-rest ~ .ts-run[data-group="back"] { grid-row: 2 / -1; }
+  }
+  /* A run of the Look card: its title, then its parts. */
+  .ts-run { min-width: 0; border-bottom: 1px solid var(--wa-line); }
+  .ts-run:last-child { border-bottom: 0; }
+  .ts-run-h { display: flex; align-items: center; gap: 8px; padding: 12px 14px 2px; }
+  .ts-run-t { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--wa-ink); }
+  .ts-run > .ts-sec:last-child { border-bottom: 0; }
+  /* The kind's card: its own heading is the card's title bar. */
+  .ts-grp[data-group="kind"] > .ts-kind { border-bottom: 0; padding: 0; }
+  .ts-grp[data-group="kind"] > .ts-kind > .ts-kind-h {
+    min-height: 0; margin: 0; padding: 9px 12px; border-radius: 15px 15px 0 0; border-bottom: 1px solid var(--wa-line);
+    background: color-mix(in srgb, var(--wa-ink) 4%, transparent);
+  }
+  .ts-grp[data-group="kind"] > .ts-kind > .ts-kind-h::before { content: ""; display: block; flex: none; width: 3px; height: 13px; border-radius: 2px; background: rgb(var(--ts-hue)); }
+  .ts-grp[data-group="kind"] > .ts-kind > .ts-kind-h h4 { font-size: 12.5px; color: var(--wa-ink); }
+  .ts-grp[data-group="kind"] > .ts-kind > .ts-sec { padding: 9px 12px 10px; }
+  /* A folding card: the whole title bar folds and unfolds it. */
+  .ts-fold-h { cursor: pointer; user-select: none; }
+  .ts-fold:not([data-open]) > .ts-fold-h { border-bottom: 0; border-radius: 15px; }
+  .ts-fold-sum { flex: 1 1 0; min-width: 0; font-size: 12px; color: var(--wa-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ts-fold-h > .ts-grp-n { margin-left: 0; }
+  .ts-fold[data-open] > .ts-fold-h > .ts-grp-n { margin-left: auto; }
+  button.ts-fold-btn {
+    flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -4px -4px -4px 0; padding: 0;
+    border: 0; border-radius: 7px; background: none; color: var(--wa-muted); cursor: pointer;
+  }
+  .ts-fold[data-open] > .ts-fold-h > button.ts-fold-btn:only-of-type { margin-left: auto; }
+  .ts-fold[data-open] > .ts-fold-h > .ts-grp-n + button.ts-fold-btn { margin-left: 0; }
+  button.ts-fold-btn svg { width: 16px; height: 16px; transition: transform 0.18s ease; }
+  .ts-fold[data-open] button.ts-fold-btn svg { transform: rotate(180deg); }
+  .ts-fold-h:hover button.ts-fold-btn { color: var(--wa-ink); }
+  button.ts-fold-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  @media (prefers-reduced-motion: reduce) { button.ts-fold-btn svg { transition: none; } }
+  /* The top card's rows that keep their own titles: in the card's title
+     column, so they line up with the large parts above them. */
+  .ts-top > .ts-sec.ts-top-rows { display: flex; align-items: flex-start; gap: 8px; padding: 0; border: 0; }
+  .ts-top > .ts-top-rows > fieldset.ts-body { flex: 1 1 0; min-width: 0; margin: 0; padding: 0; border: 0; gap: 4px; --wa-lab: var(--ts-top-lab); }
+  .ts-top > .ts-top-rows .field { column-gap: 10px; }
+  .ts-top > .ts-top-rows .ts-stack .field { display: grid; grid-template-columns: var(--wa-lab) minmax(0, 1fr); align-items: center; }
+  .ts-top > .ts-top-rows .ts-stack .field.entity-field > :not(:first-child) { grid-column: 2; }
+  .ts-top > .ts-top-rows > fieldset.ts-body > .field > span:first-child,
+  .ts-top > .ts-top-rows > fieldset.ts-body > .ts-sub > .ts-stack > .field > span:first-child,
+  .ts-top > .ts-top-rows > fieldset.ts-body > .ts-stack > .field > span:first-child { font-size: 14px; font-weight: 500; color: var(--wa-ink); }
+  .ts-top > .ts-top-rows .hint.ts-under { padding-left: calc(var(--ts-top-lab) + 10px); }
+  .ts-top > .ts-top-rows > button.ts-top-reset { flex: none; margin-top: 6px; }
   /* The group's title bar. */
   .ts-grp-h {
     display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px 10px 0 0; border-bottom: 1px solid var(--wa-line);

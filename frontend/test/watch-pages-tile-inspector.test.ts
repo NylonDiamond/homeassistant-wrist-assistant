@@ -154,10 +154,10 @@ function part(text: string, id: string): string {
 }
 
 /** The top card of a markup, to the first card under it. */
-const topCard = (text: string): string => text.slice(text.indexOf(`<section class="ts-top" `), text.indexOf(`<div class="ts-groups">`));
+const topCard = (text: string): string => text.slice(text.indexOf(`<section class="ts-top" `), text.indexOf(`<div class="ts-cards">`));
 
 /** The cards under the top card. */
-const cards = (text: string): string => text.slice(text.indexOf(`<div class="ts-groups">`));
+const cards = (text: string): string => text.slice(text.indexOf(`<div class="ts-cards">`));
 
 /** The part ids of a markup, in the order they stand. */
 const partIds = (text: string): string[] => [...text.matchAll(/<section class="ts-sec[^"]*" data-part=(\w+) /g)].map((m) => m[1]!);
@@ -586,43 +586,49 @@ describe("the top card", () => {
 
 describe("the cards under the top card", () => {
   const GROUP_OF: Readonly<Record<string, TileInspectorGroup>> = {
-    entity: "top", tap: "top", icon: "top", color: "top", iconColor: "top", arrange: "top",
-    removed: "color", header: "color", iconLook: "color", whenOff: "color", glow: "color",
-    background: "surface", border: "surface",
-    text: "text", state: "text",
-    phoneTile: "does", special: "does", phone: "does", target: "does", opens: "does", request: "does", action: "does", tapAnimation: "does",
-    visibility: "where", size: "where", phoneExtras: "where",
+    entity: "top", tap: "top", ask: "top", visibility: "top", size: "top",
+    removed: "look", header: "look", color: "look", icon: "look", iconColor: "look", arrange: "look",
+    text: "on", state: "on", iconLook: "on", glow: "on", whenOff: "on",
+    background: "back", border: "back", tapAnimation: "back",
+    phoneTile: "kind", special: "kind", phone: "kind", target: "kind", opens: "kind", request: "kind", phoneExtras: "kind",
+    action: "slide",
   };
 
   it("hold each part in one group, by the table", () => {
     expect(Object.fromEntries(TILE_INSPECTOR_PARTS)).toEqual(GROUP_OF);
     expect(TILE_INSPECTOR_PARTS).toHaveLength(Object.keys(GROUP_OF).length);
-    expect(TILE_INSPECTOR_GROUPS).toEqual(["top", "color", "surface", "text", "does", "where"]);
+    expect(TILE_INSPECTOR_GROUPS).toEqual(["top", "look", "on", "back", "kind", "slide"]);
   });
 
-  it("are titled Look, Background and border, Text, What it does and Where it shows, in that order and always open", () => {
+  it("are the Look card, with its two runs, and Hold and slide, which starts folded", () => {
     const text = cards(flat(renderTileInspector(tileHost(tile("lock.front_door")).host)));
-    const drawn = [...text.matchAll(/<section class="ts-grp" data-group=(\w+) aria-label=([^>]+)>\s*<div class="ts-grp-h"><h3 class="ts-grp-t">([^<]+)<\/h3>/g)];
-    expect(drawn.map((m) => m[3])).toEqual(["Look", "Background and border", "Text", "What it does", "Where it shows"]);
-    for (const m of drawn) expect(TILE_INSPECTOR_GROUP_WORDS[m[1] as Exclude<TileInspectorGroup, "top">].title).toBe(m[3]);
-    // Nothing folds, nothing is summed up.
-    for (const gone of ["ts-grp-tog", "ts-grp-row", "ts-grp-rest", "ts-grp-btn", "ts-grp-d"]) expect(flat(renderTileInspector(tileHost(tile("light.desk")).host)), gone).not.toContain(gone);
+    const drawn = [...text.matchAll(/<section class="ts-grp[^"]*" data-group=(\w+) aria-label=([^>]+?)(?: data-open)?>\s*<div class="ts-grp-h[^"]*"[^>]*>\s*<h3 class="ts-grp-t">([^<]+)<\/h3>/g)];
+    expect(drawn.map((m) => m[3])).toEqual(["Look", "Hold and slide"]);
+    for (const m of drawn) expect(TILE_INSPECTOR_GROUP_WORDS[m[1] as "look" | "slide"].title).toBe(m[3]);
+    const runs = [...text.matchAll(/<section class="ts-run ts-groups" data-group=(\w+) aria-label=[^>]+>\s*<div class="ts-run-h"><h4 class="ts-run-t">([^<]+)<\/h4>/g)];
+    expect(runs.map((m) => m[2])).toEqual(["What is on the tile", "Background and effects"]);
+    for (const m of runs) expect(TILE_INSPECTOR_GROUP_WORDS[m[1] as "on" | "back"].title).toBe(m[2]);
+    // Hold and slide is folded until asked for: its line says what it does, and its rows are not drawn.
+    expect(text).toContain(`<span class="ts-fold-sum">`);
+    expect(text).toContain(`aria-expanded=false`);
+    expect(text).not.toContain("data-part=action");
   });
 
   it("draw every part of the groups for a light, in the table's order", () => {
     const { host } = tileHost(tile("light.desk"));
     const text = flat(renderTileInspector(host));
+    // Hold and slide starts folded, so its part is not drawn.
     expect(partIds(cards(text))).toEqual(
-      tileInspectorParts(host).filter((g) => g.group !== "top").flatMap((g) => g.parts).filter((p) => p !== "size"),
+      tileInspectorParts(host).filter((g) => g.group !== "top" && g.group !== "slide").flatMap((g) => g.parts),
     );
-    expect(partIds(cards(text))).toEqual(["iconLook", "whenOff", "glow", "background", "border", "text", "state", "action", "tapAnimation", "visibility"]);
+    expect(partIds(cards(text))).toEqual(["color", "icon", "iconColor", "arrange", "text", "state", "iconLook", "glow", "whenOff", "background", "border", "tapAnimation"]);
   });
 
   it("count a changed part on the card, the top card's parts on none", () => {
     const text = flat(renderTileInspector(tileHost(tile("lock.front_door", { borderStyle: "line", color: "#FF0000" })).host));
     expect(topCard(text)).not.toContain("ts-grp-n");
-    expect(text).toMatch(/<h3 class="ts-grp-t">Background and border<\/h3><span class="ts-grp-n"><i aria-hidden="true"><\/i>1 changed<\/span>/);
-    expect(text).toMatch(/<h3 class="ts-grp-t">Look<\/h3><\/div>/);
+    // The Look card counts every changed part it holds: the border and the color.
+    expect(text).toMatch(/<h3 class="ts-grp-t">Look<\/h3><span class="ts-grp-n"><i aria-hidden="true"><\/i>2 changed<\/span>/);
   });
 });
 

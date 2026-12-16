@@ -152,7 +152,7 @@ function head(el: Editor): string {
   const text = flat(inspector(el));
   const from = text.indexOf(`<div class="ts-head ts-root"`);
   const part = text.indexOf(`<section class="ts-sec ts-top-part"`, from);
-  return text.slice(from, part >= 0 ? part : text.indexOf(`<div class="ts-groups">`, from));
+  return text.slice(from, part >= 0 ? part : text.indexOf(`<div class="ts-cards">`, from));
 }
 
 function hostOf(el: Editor): TileSettingsHost {

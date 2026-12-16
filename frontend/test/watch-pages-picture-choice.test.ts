@@ -340,40 +340,41 @@ describe("the inspector's groups", () => {
     const parts = TILE_INSPECTOR_PARTS.map(([p]) => p);
     expect(new Set(parts).size).toBe(parts.length);
     for (const s of all.filter((x) => x !== "icon")) expect(parts, s).toContain(s);
-    for (const p of ["color", "icon", "iconLook", "glow", "whenOff", "tapAnimation", "tap"] as const) expect(parts).toContain(p);
+    for (const p of ["color", "icon", "iconLook", "glow", "whenOff", "tapAnimation", "tap", "ask"] as const) expect(parts).toContain(p);
     const of = (g: string) => TILE_INSPECTOR_PARTS.filter(([, x]) => x === g).map(([p]) => p);
-    // The top card is what the tile controls, the tap, the icon, its color and
-    // its layout; Look is the rest of how it is drawn, a removed kind's line
-    // and a header's look leading it; What it does leads with what the tile's
-    // own kind holds, then the rest of the tap; Where it shows is when it
-    // shows, a rule's size and the iPhone extras last.
-    expect(of("top")).toEqual(["entity", "tap", "icon", "iconColor", "color", "arrange"]);
-    expect(of("color")).toEqual(["removed", "header", "iconLook", "whenOff", "glow"]);
-    expect(of("surface")).toEqual(["background", "border"]);
-    expect(of("text")).toEqual(["text", "state"]);
-    expect(of("does")).toEqual(["phoneTile", "special", "phone", "target", "opens", "request", "action", "tapAnimation"]);
-    expect(of("where")).toEqual(["visibility", "size", "phoneExtras"]);
-    expect([...TILE_KIND_PARTS]).toEqual(["phoneTile", "special", "phone", "target", "opens", "request"]);
-    expect(TILE_INSPECTOR_GROUPS).toEqual(["top", "color", "surface", "text", "does", "where"]);
+    // The top card is the data: what the tile controls, the tap and whether
+    // it asks first, when the tile shows and a rule's size. Look leads with
+    // the color, the icon and the layout, a removed kind's line and a
+    // header's look before them; What is on the tile is the name, the state
+    // and the icon's own look; Background and effects is the ground, the
+    // border and the tap's animation. The kind's card holds what the tile's
+    // own kind holds, the iPhone extras last. Hold and slide is last.
+    expect(of("top")).toEqual(["entity", "tap", "ask", "visibility", "size"]);
+    expect(of("look")).toEqual(["removed", "header", "color", "icon", "iconColor", "arrange"]);
+    expect(of("on")).toEqual(["text", "state", "iconLook", "glow", "whenOff"]);
+    expect(of("back")).toEqual(["background", "border", "tapAnimation"]);
+    expect(of("kind")).toEqual(["phoneTile", "special", "phone", "target", "opens", "request", "phoneExtras"]);
+    expect(of("slide")).toEqual(["action"]);
+    expect([...TILE_KIND_PARTS]).toEqual(of("kind"));
+    expect(TILE_INSPECTOR_GROUPS).toEqual(["top", "look", "on", "back", "kind", "slide"]);
   });
 
   it("give a light its groups in order and leave out a group with nothing in it", () => {
     const { host } = tileHost(tile("light.desk"));
     expect(tileInspectorParts(host)).toEqual([
-      { group: "top", parts: ["entity", "tap", "icon", "iconColor", "color", "arrange"] },
-      { group: "color", parts: ["iconLook", "whenOff", "glow"] },
-      { group: "surface", parts: ["background", "border"] },
-      { group: "text", parts: ["text", "state"] },
-      { group: "does", parts: ["action", "tapAnimation"] },
-      { group: "where", parts: ["visibility", "size"] },
+      { group: "top", parts: ["entity", "tap", "ask", "visibility", "size"] },
+      { group: "look", parts: ["color", "icon", "iconColor", "arrange"] },
+      { group: "on", parts: ["text", "state", "iconLook", "glow", "whenOff"] },
+      { group: "back", parts: ["background", "border", "tapAnimation"] },
+      { group: "slide", parts: ["action"] },
     ]);
     // Size is the page editor's: without its rows it is not drawn.
     const text = flat(renderTileInspector(host));
-    expect([...text.matchAll(/class="ts-grp-t">([^<]+)/g)].map((m) => m[1])).toEqual(["Look", "Background and border", "Text", "What it does", "Where it shows"]);
+    expect([...text.matchAll(/class="ts-grp-t">([^<]+)/g)].map((m) => m[1])).toEqual(["Look", "Hold and slide"]);
+    expect([...text.matchAll(/class="ts-run-t">([^<]+)/g)].map((m) => m[1])).toEqual(["What is on the tile", "Background and effects"]);
     expect(text).not.toContain("ts-grp-d");
-    expect(text).toContain(`<h3 class="ts-grp-t">What it does</h3>`);
     expect(text).not.toContain("data-part=size");
-    expect(text).toContain(`data-part=arrange aria-label=Inside the tile`);
+    expect(text).toContain(`data-part=arrange aria-label=Layout`);
     expect(text).toContain("<h4>Visible when</h4>");
     // A light has nothing of its own kind: no kind card.
     expect(text).not.toContain(`class="ts-kind"`);

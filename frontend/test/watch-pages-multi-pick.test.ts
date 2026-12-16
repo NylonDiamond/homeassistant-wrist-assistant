@@ -264,12 +264,12 @@ describe("the inspector over several tiles", () => {
     const { groups, hidden } = pickedInspectorParts(host);
     const parts = groups.flatMap((g) => g.parts);
     for (const p of ["color", "icon", "iconLook", "glow", "background", "border", "text", "state", "tapAnimation"] as const) expect(parts).toContain(p);
-    for (const p of ["tap", "action", "visibility", "size", "arrange", "entity"] as const) expect(parts).not.toContain(p);
+    for (const p of ["tap", "ask", "action", "visibility", "size", "arrange", "entity"] as const) expect(parts).not.toContain(p);
     // The entity is one tile's alone: nothing to miss, so no line names it.
-    expect(hidden.get("top")).toEqual(["tap", "arrange"]);
-    expect(hidden.get("does")).toEqual(["action"]);
-    expect(hidden.get("where")).toEqual(["visibility", "size"]);
-    expect(hidden.get("text")).toBeUndefined();
+    expect(hidden.get("top")).toEqual(["tap", "ask", "visibility", "size"]);
+    expect(hidden.get("look")).toEqual(["arrange"]);
+    expect(hidden.get("slide")).toEqual(["action"]);
+    expect(hidden.get("on")).toBeUndefined();
     const text = flat(renderTileInspector(host));
     expect(text).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: Tap, Inside the tile.</p>`);
     expect(text).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: Hold and slide.</p>`);

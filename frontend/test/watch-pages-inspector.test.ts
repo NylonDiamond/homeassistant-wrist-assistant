@@ -326,8 +326,8 @@ describe("the tile's cards", () => {
     const text = flat(inspector(el));
     // The top card over every column: the head, then the main settings.
     expect(text).toMatch(/<div class="ts-root ts-insp">\s*<section class="ts-top" aria-label="Main settings">\s*<div class="pe-strip">/);
-    expect(text.indexOf(`<div class="pe-strip">`)).toBeLessThan(text.indexOf(`<div class="ts-groups"`));
-    expect(text.indexOf(`<div class="ts-groups"`)).toBeLessThan(text.indexOf(`data-group=color`));
+    expect(text.indexOf(`<div class="pe-strip">`)).toBeLessThan(text.indexOf(`<div class="ts-cards"`));
+    expect(text.indexOf(`<div class="ts-cards"`)).toBeLessThan(text.indexOf(`data-group=color`));
     const head = text.slice(text.indexOf(`<div class="ts-head ts-root"`), text.indexOf(`<section class="ts-sec ts-top-part"`));
     expect(head).not.toContain("<h4>");
     // The path, then the Name, then the changed line and the actions.
@@ -358,7 +358,7 @@ describe("the tile's cards", () => {
     expect(text).not.toContain("pe-tile-foot");
     expect(text).not.toContain("Take off");
     expect(text).not.toContain("pe-take-off");
-    const body = text.slice(text.indexOf(`<div class="ts-groups"`));
+    const body = text.slice(text.indexOf(`<div class="ts-cards"`));
     // No Name card any more, and the name's box is the head's alone.
     expect(body).not.toContain("name-sec");
     expect(body).not.toContain(`aria-label="Name"`);
@@ -379,7 +379,7 @@ describe("the tile's cards", () => {
     // No Size: dragging the tile or its corner on the stage moves and sizes it.
     expect(titles(group(body, "where"))).toEqual(["Visible when"]);
     // Inside the tile, in the top card: the looks beside the live tile.
-    const layout = text.slice(text.indexOf("data-part=arrange"), text.indexOf(`<div class="ts-groups"`));
+    const layout = text.slice(text.indexOf("data-part=arrange"), text.indexOf(`<div class="ts-cards"`));
     expect(layout).toContain("aria-label=Look");
     expect(layout).toContain("ts-arr-pic");
     expect(text).not.toContain("pe-presets");
@@ -391,7 +391,7 @@ describe("the tile's cards", () => {
     const css = sheet((customElements.get("wa-page-editor") as unknown as { styles: unknown }).styles).replace(/\s+/g, " ");
     // The cards in their reading order, each kept whole.
     const text = flat(inspector(editor(hallPage(), DIMMER)));
-    const groups = text.slice(text.indexOf(`<div class="ts-groups">`));
+    const groups = text.slice(text.indexOf(`<div class="ts-cards">`));
     const at = ["color", "surface", "text", "does", "where"].map((g) => groups.indexOf(`<section class="ts-grp" data-group=${g} `));
     expect(at.every((i) => i > 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
@@ -475,7 +475,7 @@ describe("the tile's cards", () => {
 
   it("head every section the same calm way: its title in sentence case, no badge, no fold", () => {
     const text = flat(inspector(editor(hallPage(), DIMMER)));
-    const body = text.slice(text.indexOf(`<div class="ts-groups"`));
+    const body = text.slice(text.indexOf(`<div class="ts-cards"`));
     for (const title of ["Icon", "When it is off", "Glow", "Background", "Border", "Name", "State", "Hold and slide", "Visible when"]) {
       const c = card(body, title);
       expect(c, title).toMatch(new RegExp(`^<section class="ts-sec" data-part=\\w+ aria-label=${title}>\\s*<div class="ts-sec-h"><h4>${title}</h4>`));
@@ -490,7 +490,7 @@ describe("the tile's cards", () => {
 
   it("head the top card's parts by a title on the left, large, with no heading of their own", () => {
     const text = flat(inspector(editor(hallPage(), DIMMER)));
-    const top = text.slice(text.indexOf(`<section class="ts-top" `), text.indexOf(`<div class="ts-groups"`));
+    const top = text.slice(text.indexOf(`<section class="ts-top" `), text.indexOf(`<div class="ts-cards"`));
     expect(top).not.toContain("<h4>");
     expect([...top.matchAll(/<div class="ts-top-lab">(?:<[^>]*>)*?<span>([^<]+)<\/span><\/div>/g)].map((m) => m[1])).toEqual(["Controls", "Tap", "Icon", "Icon color", "Tile color", "Inside the tile"]);
   });
@@ -521,7 +521,7 @@ describe("the tile's cards", () => {
     expect(groupTitles(text)).toEqual(["Background and border"]);
     expect(titles(group(text, "surface"))).toEqual(["Background", "Border"]);
     expect(text).toContain(`class="pe-tile-screens"`);
-    expect(text).toContain(`<div class="ts-groups">`);
+    expect(text).toContain(`<div class="ts-cards">`);
   });
 });
 

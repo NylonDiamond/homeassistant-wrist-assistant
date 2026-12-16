@@ -422,10 +422,10 @@ describe("the Arrangement card", () => {
     // No settings section of its own: an inspector part of the top card.
     expect(tileInspectorSections(tileHost(KITCHEN).host).slice(0, 2)).toEqual(["size", "icon"]);
     expect(tileArrangeShown(tileHost(KITCHEN).host)).toBe(true);
-    expect(tileInspectorParts(tileHost(KITCHEN).host).find((g) => g.group === "top")?.parts).toEqual(["entity", "tap", "icon", "iconColor", "color", "arrange"]);
-    expect(tileInspectorParts(tileHost(KITCHEN).host).find((g) => g.group === "text")?.parts).toEqual(["text", "state"]);
+    expect(tileInspectorParts(tileHost(KITCHEN).host).find((g) => g.group === "look")?.parts).toEqual(["color", "icon", "iconColor", "arrange"]);
+    expect(tileInspectorParts(tileHost(KITCHEN).host).find((g) => g.group === "on")?.parts.slice(0, 2)).toEqual(["text", "state"]);
     expect(tileArrangeShown(tileHost(KITCHEN, { oneLook: false }).host)).toBe(false);
-    expect(tileInspectorParts(tileHost(KITCHEN, { oneLook: false }).host).find((g) => g.group === "top")?.parts).toEqual(["entity", "tap", "icon", "color"]);
+    expect(tileInspectorParts(tileHost(KITCHEN, { oneLook: false }).host).find((g) => g.group === "look")?.parts).toEqual(["color", "icon"]);
     for (const entityId of ["spacer.x", "divider.line.light", "template.x", "map.x", "macro.x"]) {
       expect(arrangeOffered({ id: "x", entityId }), entityId).toBe(false);
     }

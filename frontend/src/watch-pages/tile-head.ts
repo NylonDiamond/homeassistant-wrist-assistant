@@ -54,6 +54,7 @@ export const TILE_HEAD_BOX_PARTS: readonly Exclude<TileHeadPart, "tile">[] = ["b
  * the rest the whole tile.
  */
 export const TILE_HEAD_PART_OF: Readonly<Record<TileInspectorPart, TileHeadPart>> = {
+  ask: "tile",
   removed: "tile",
   header: "tile",
   color: "tile",

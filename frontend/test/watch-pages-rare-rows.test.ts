@@ -162,7 +162,7 @@ const drawn = (t: WatchPageTile, uiState?: Map<string, unknown>) => flat(renderT
 describe("the rows that used to fold", () => {
   it("are all drawn at their defaults, with no More line in any card", () => {
     const text = drawn(tile("light.desk", LIGHT_AS_SAVED));
-    const cards = text.slice(text.indexOf(`<div class="ts-groups">`));
+    const cards = text.slice(text.indexOf(`<div class="ts-cards">`));
     expect(cards).not.toContain("ts-rare");
     expect(cards).not.toContain("ts-more");
     // The one fold left is in the top card.
@@ -196,7 +196,7 @@ describe("the rows that used to fold", () => {
     expect(part(text, "text")).toContain(`<h4>Name</h4><span class="ts-dot"`);
     expect(part(text, "state")).toContain("Bar border");
     expect(part(text, "state")).toContain(`<h4>State</h4><span class="ts-dot"`);
-    expect(text.slice(text.indexOf(`<div class="ts-groups">`))).not.toContain("ts-rare");
+    expect(text.slice(text.indexOf(`<div class="ts-cards">`))).not.toContain("ts-rare");
   });
 });
 
@@ -237,7 +237,7 @@ describe("the More line of a Custom layout", () => {
     const arrange = part(text, "arrange");
     expect(moreWords(arrange)).toBe("More Exact place");
     expect(rareAround(arrange, "Across")).toMatch(/^<div class="ts-rare" \?data-shown=false>/);
-    expect(text.slice(text.indexOf(`<div class="ts-groups">`))).not.toContain("ts-more");
+    expect(text.slice(text.indexOf(`<div class="ts-cards">`))).not.toContain("ts-more");
   });
 
   it("stays folded while the part holds a place of its own, so a drag never makes the rows jump", () => {
