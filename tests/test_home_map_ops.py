@@ -908,7 +908,8 @@ def test_areas_get_answers_an_android_phone_and_a_wear_watch_alike(env) -> None:
     for watch_id in (PIXEL, WEAR):
         reply = op(env, "_op_areas_get", {}, watch_id=watch_id)
         assert (reply.status, reply.body) == (200, iphone)
-    assert iphone == {"ok": True, "areas": AREAS, "entities": ENTITIES, "floors": FLOORS}
+    # No device here is bound to a user, so the reply names no one.
+    assert iphone == {"ok": True, "areas": AREAS, "entities": ENTITIES, "floors": FLOORS, "user_name": None}
 
 
 # ── home_map_rev on the delta reply ──────────────────────────────────────
