@@ -166,7 +166,7 @@ import { pageEntityIds, pageShareFileName, pageShareText } from "./page-share.js
 import { type SharePageForm, openSharePageDialog, renderSharePageDialog, sharePageDialogStyles } from "./share-page-dialog.js";
 import { COPY_NEEDS_TWO_TEXT, type CopyForm, copyDevices, copyDialogStyles, newCopyForm, openCopyDialog, renderCopyDialog, runCopy, tickCopyForm } from "./make-copy.js";
 import { newItemDialogStyles } from "../library/new-dialog.js";
-import { addTileStyles, renderAddTile } from "./add-tile.js";
+import { type AddTilePictureFrame, type AddTileViewHost, addTileStyles, renderAddTile } from "./add-tile.js";
 import { type WatchPhoneTilesGroup, type WatchPhoneTilesPicker, watchAddRefusalText, watchPhoneTilesGroup } from "./add-tile-list.js";
 import {
   type WatchCatalog,
@@ -180,7 +180,7 @@ import {
 import { type WatchHttpLibrary, readWatchHttpLibrary, watchCatalogWithHttpLibrary, watchHttpLibraryReadMeansNone } from "./http-library.js";
 import { voiceDocumentOfRecord, watchVoiceFallbacks } from "../watch-voice/defaults.js";
 import { type WatchPagesApplyOptions, type WatchPagesDraft, type WatchPagesSaveResult, saveWatchPagesDraft } from "./draft.js";
-import { type AddTileHost, type TilePick, type TileSettingsHost, type WatchPagesEditorHost, NO_ICONS, ScrubRun, extendHost, memoIconNames, watchKeysTypeText } from "./editor-host.js";
+import { type TilePick, type TileSettingsHost, type WatchPagesEditorHost, NO_ICONS, ScrubRun, extendHost, memoIconNames, watchKeysTypeText } from "./editor-host.js";
 import {
   type WatchCell,
   type WatchDropOutcome,
@@ -999,7 +999,8 @@ export class WaPageEditor extends LitElement {
   /** The note a refused drag or resize on the stage put in the line under
    * the bar, so the next edit can take it away again. */
   private stageRefusal?: Note;
-  /** The Add tile dialog is open, over the selected page. */
+  /** The Add a tile view is open, in the settings column, for the selected
+   * page. */
   @state() private addTileOpen = false;
   /** The Map page switch's question is open, for the page with this id: it
    * would remove the page's other tiles. */
@@ -2148,6 +2149,8 @@ export class WaPageEditor extends LitElement {
     if (this.busy || this.editingOff() || page === undefined || isSmartWatchPage(page) || isMapWatchPage(page)) return;
     this.pickerOpen = false;
     this.addTileOpen = true;
+    // The view stands in the settings column; its search takes the keys.
+    this.focusAfter = "#at-search";
   }
 
   private undo(): void {
@@ -3453,7 +3456,6 @@ export class WaPageEditor extends LitElement {
       ${this.renderBody(watches)}
       ${this.libraryDeleteAsk !== undefined && draft ? this.renderLibraryDeleteAsk(this.libraryDeleteAsk, draft.document) : nothing}
       ${this.saveAsk && draft ? this.renderSaveAsk(draft.document, draft.base) : nothing}
-      ${this.addTileOpen ? this.renderAddTileDialog() : nothing}
       ${this.copyForm === undefined ? nothing : this.renderCopy(this.copyForm)}
       ${this.shareForm === undefined ? nothing : renderSharePageDialog(this.shareForm, {
         onSaid: (said) => { if (this.shareForm !== undefined && said !== undefined) this.shareForm = { ...this.shareForm, said }; },
@@ -3888,7 +3890,7 @@ export class WaPageEditor extends LitElement {
    * the page has none. */
   private renderAddFirstTile(page: WatchPage): TemplateResult {
     const off = this.busy || this.editingOff(page);
-    return html`<button type="button" class="pe-btn pe-add-first" aria-haspopup="dialog" ?disabled=${off}
+    return html`<button type="button" class="pe-btn pe-add-first" ?disabled=${off}
       title=${this.saving ? SAVING_TEXT : "Add a tile to this page"} @click=${() => this.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>`;
   }
 
@@ -4800,7 +4802,7 @@ export class WaPageEditor extends LitElement {
 
   /**
    * The dashed "+ Add tile" spot on the edit screen (`addSlotRect`): one
-   * tile's cell drawn in the accent, the stage's way to the Add tile dialog.
+   * tile's cell drawn in the accent, the stage's way to the Add a tile view.
    * It is no tile: nothing on the page holds it, so it is never picked,
    * dragged, counted, saved or dropped on, and a press on it never starts a
    * drag or clears the pick. Not drawn while a save runs or while a tile, an
@@ -4813,7 +4815,7 @@ export class WaPageEditor extends LitElement {
     if (slot === undefined || this.saving || this.gesture?.started === true) return nothing;
     const box = cellRectPx(grid, slot);
     const radius = Math.min(box.width, box.height) * 0.18;
-    return html`<button type="button" class="pe-add-slot" aria-haspopup="dialog" title="Add a tile here"
+    return html`<button type="button" class="pe-add-slot" title="Add a tile here"
       style=${`left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;border-radius:${radius}px;font-size:${Math.max(10, Math.min(15, box.height * 0.16))}px`}
       @pointerdown=${(e: PointerEvent) => e.stopPropagation()}
       @click=${(e: MouseEvent) => { e.stopPropagation(); this.openAddTile(); }}><b aria-hidden="true">+</b><span>Add tile</span></button>`;
@@ -4986,6 +4988,13 @@ export class WaPageEditor extends LitElement {
           this.swallowTileClick = false;
           return;
         }
+        // A click on a tile ends Add a tile and opens that tile's settings.
+        if (this.addTileOpen) {
+          this.addTileOpen = false;
+          this.pressedSelected = false;
+          this.clickTile(id, e);
+          return;
+        }
         // A plain click on the tile already selected goes to the settings of
         // the part under it. A drag's click is no such click.
         const already = this.pressedSelected;
@@ -5076,6 +5085,8 @@ export class WaPageEditor extends LitElement {
    * editor bar's alone.
    */
   private renderInspector(page: WatchPage, tile: WatchPageTile | undefined, pages: readonly WatchPage[]): TemplateResult {
+    // Add a tile takes the column, whatever is selected (`add-tile.ts`).
+    if (this.addTileOpen) return html`${this.renderAddTileView()}`;
     const name = watchPageName(page);
     const picked = this.multiPicked ? this.pickedIds(page) : [];
     // Back to the page's own cards, from a tile or a pick of several.
@@ -6001,10 +6012,11 @@ export class WaPageEditor extends LitElement {
     };
   }
 
-  /** The Add tile dialog, the delete question's pattern: a native modal
-   * opened once when first drawn (`updated`), its state dropped on close. The
-   * body is the add tile module's. */
-  private renderAddTileDialog(): TemplateResult | typeof nothing {
+  /** The Add tile view, in the settings column in place of the page's or a
+   * tile's settings, so both pictures stay in view (`add-tile.ts`). Its
+   * head and body are the module's; the editor gives it the pictures' frame
+   * and the draft's undo. */
+  private renderAddTileView(): TemplateResult | typeof nothing {
     const page = this.currentPage();
     const host = this.editorHost(page);
     if (page === undefined || host === undefined) return nothing;
@@ -6012,21 +6024,49 @@ export class WaPageEditor extends LitElement {
       const id = this.selectedTileId;
       return id === undefined ? undefined : this.tileOn(host.page, id);
     };
-    const close = () => this.closeAsk();
-    const addHost: AddTileHost = extendHost(host, {
+    const close = () => { this.addTileOpen = false; };
+    const frame = (sample: WatchPage, only?: WatchScreen) => this.addPictureFrame(sample, only);
+    const undo = () => this.undo();
+    const addHost: AddTileViewHost = extendHost(host, {
       tileId: () => (selectedTile() === undefined ? undefined : this.selectedTileId),
       tile: selectedTile,
       phoneTiles: () => this.phoneTilesGroup(watchPageId(page)),
       close: () => close,
+      pictureFrame: () => frame,
+      pictureKey: () => `${this.clickedScreen}:${this.previewKind}:${this.liveStates}:${this.watchId ?? ""}`,
+      undo: () => undo,
     });
-    return html`<dialog class="pe-ask pe-add-dialog" aria-labelledby="pe-add-title"
-      @close=${() => { this.addTileOpen = false; }}>
-      <div class="pe-ask-head">
-        <h3 id="pe-add-title">Add a tile to "${watchPageName(page)}"</h3>
-        <button type="button" class="pe-icon-btn" title="Close" aria-label="Close" @click=${() => this.closeAsk()}>${uiIcon("close")}</button>
-      </div>
-      ${renderAddTile(addHost)}
-    </dialog>`;
+    return renderAddTile(addHost);
+  }
+
+  /** The frame the Add tile view's pictures draw a sample page in: its
+   * tiles placed for the screen last clicked, or for `only`, and the
+   * stage's own states, symbols and renders to draw them with. Laid out as
+   * `selectedTilePicture` lays a tile's page out, with no drag's part. */
+  private addPictureFrame(page: WatchPage, only?: WatchScreen): AddTilePictureFrame | undefined {
+    const kind = only ?? this.clickedScreen;
+    const owner = this.pictureOwnerOf(kind);
+    const phone = kind === this.previewKind ? this.phoneLayoutOf(undefined, page)
+      : kind === "iphone" ? phonePagesLayout(phoneModelForScreenSize(owner?.screen_size, owner?.platform), { look: phonePageLookOf(undefined), titleRow: phoneTopRowTakesRoom(undefined, phonePageShowsTitle(page)) })
+      : undefined;
+    const screen = phone !== undefined ? phonePagesScreen(phone) : (caseForScreenSize(owner?.screen_size) ?? REFERENCE_CASE).screen;
+    const appVersion = this.screenLookVersion(kind);
+    const shown = screenDrawnPage(page, kind);
+    const layout = watchPreviewLayout(shown, screen, { flat: true, sideInset: watchPreviewSideInset({ ...(phone === undefined ? {} : { phone }), page, appVersion }) });
+    if (layout.tiles.length === 0) return undefined;
+    const pages = this.draft === undefined ? [page] : watchPagesOf(this.contextPages(this.draft.document));
+    return {
+      layout,
+      input: (scale: number) => {
+        const { phone: _phone, ...rest } = this.previewInput(shown, pages, screen, scale);
+        return {
+          ...rest,
+          appVersion,
+          ...(phone === undefined ? {} : { phone }),
+          ...(kind === this.previewKind ? {} : { behavior: undefined }),
+        };
+      },
+    };
   }
 
   /**

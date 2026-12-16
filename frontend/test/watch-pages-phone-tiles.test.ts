@@ -34,6 +34,7 @@ import {
   watchPhoneTilesBlockedText,
   watchPhoneTilesGroup,
   watchPhoneTilesGroupOf,
+  WATCH_ADD_VIEW_WORDS,
 } from "../src/watch-pages/add-tile-list.js";
 import { detectNewCameraRatio, renderAddTile } from "../src/watch-pages/add-tile.js";
 import { pageCrop } from "../src/watch-pages/all-pages.js";
@@ -349,7 +350,7 @@ describe("the iPhone only group's place", () => {
   });
 });
 
-describe("the add dialog's iPhone only group", () => {
+describe("the Add a tile view's iPhone only group", () => {
   it("lists the four kinds under the phone glyph, last, on an iPhone's editor, each with its icon and line, and each adds its tile", () => {
     const { host, tiles } = addHost("iphone");
     const body = renderAddTile(host);
@@ -402,7 +403,7 @@ describe("the add dialog's iPhone only group", () => {
   });
 });
 
-describe("the add dialog's order", () => {
+describe("the Add a tile view's order", () => {
   const name = (label: string) => `<span class="at-kind-name">${label}</span>`;
 
   it("puts the entity search first, then Other tiles in groups, each kind with its line", () => {
@@ -410,15 +411,18 @@ describe("the add dialog's order", () => {
     const order = [
       'id="at-search"',
       "Other tiles",
+      ">Go somewhere<",
+      name("Go to page"),
+      name("Peek page"),
       ">Layout<",
       name("Spacer"),
       name("Header"),
-      ">Navigation<",
-      name("Go to page"),
-      name("Peek page"),
-      ">App tiles<",
-      ...WATCH_APP_ADD_BUTTONS.map((b) => name(b.label)),
-      ">Library<",
+      ">For the whole house<",
+      ...["Leaving", "Hush", "Lock Up", "Home Check"].map(name),
+      ">Do something<",
+      ...["Assist", "Speak", "Point control"].map(name),
+      ">Show something<",
+      ...["Music", "Template"].map(name),
       `<span>${watchPhoneGroupTitle()}</span>`,
     ];
     const at = order.map((marker) => text.indexOf(marker));
@@ -434,7 +438,7 @@ describe("the add dialog's order", () => {
     expect(text.split("aria-expanded=false").length - 1).toBe(2);
   });
 
-  it("shows no count in the foot until the first add", () => {
+  it("shows no count in the bar until the first add, then counts, and an add taken back is not counted", () => {
     const { host, tiles } = addHost("iphone");
     const before = flatten(renderAddTile(host));
     expect(before).not.toContain("No tiles added yet");
@@ -442,6 +446,50 @@ describe("the add dialog's order", () => {
     handler(renderAddTile(host), WATCH_ADD_KIND_WORDS.spacer.hint, "@click=")();
     expect(tiles()).toHaveLength(1);
     expect(flatten(renderAddTile(host))).toContain('<span class="at-count" role="status">1 tile added.</span>');
+    // The view stays open, and the bar names the last tile.
+    expect(flatten(renderAddTile(host))).toContain('<span class="at-last">Added a spacer.</span>');
+    handler(renderAddTile(host), WATCH_ADD_KIND_WORDS.spacer.hint, "@click=")();
+    expect(tiles()).toHaveLength(2);
+    expect(flatten(renderAddTile(host))).toContain('<span class="at-count" role="status">2 tiles added.</span>');
+    // A kind that may repeat says how many the page holds.
+    expect(flatten(renderAddTile(host))).toContain('<span class="at-onp">2 on the page</span>');
+  });
+
+  it("marks a kind a page holds once as on the page, and a device as added", () => {
+    const { host, tiles } = addHost("iphone");
+    expect(flatten(renderAddTile(host))).not.toContain('class="at-onp"');
+    handler(renderAddTile(host), name("Hush"), "@click=")();
+    expect(tiles()).toHaveLength(1);
+    const text = flatten(renderAddTile(host));
+    expect(text).toContain(`${name("Hush")}<span class="at-onp">On the page</span>`);
+    // A second click adds nothing.
+    handler(renderAddTile(host), name("Hush"), "@click=")();
+    expect(tiles()).toHaveLength(1);
+  });
+
+  it("finds kinds as well as devices from the search, and hides the groups it empties", () => {
+    const { host } = addHost("iphone");
+    renderAddTile(host);
+    const view = [...host.uiState.values()].find((v) => typeof v === "object" && v !== null && "query" in v) as { query: string };
+    view.query = "peek";
+    const text = flatten(renderAddTile(host));
+    expect(text).toContain(name("Peek page"));
+    expect(text).not.toContain(name("Go to page"));
+    expect(text).not.toContain(">For the whole house<");
+    view.query = "whole house";
+    const house = flatten(renderAddTile(host));
+    for (const label of ["Leaving", "Hush", "Lock Up", "Home Check"]) expect(house).toContain(name(label));
+    expect(house).not.toContain(name("Spacer"));
+  });
+
+  it("is no dialog: a bar with the way back and Done, which both end the view on the page's settings", () => {
+    const { host } = addHost("iphone");
+    const text = flatten(renderAddTile(host));
+    expect(text).not.toContain("<dialog");
+    expect(text).toContain("insp-head at-bar");
+    expect(text).toContain(WATCH_ADD_VIEW_WORDS.start);
+    expect(text).toContain(`>${WATCH_ADD_VIEW_WORDS.done}</button>`);
+    expect(text).not.toContain(`>${WATCH_ADD_VIEW_WORDS.undo}</button>`);
   });
 
   it("keeps Music off with its reason when Music Assistant is missing", () => {

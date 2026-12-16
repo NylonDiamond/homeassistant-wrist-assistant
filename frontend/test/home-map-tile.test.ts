@@ -237,7 +237,7 @@ describe("the Home map kind", () => {
 
 // ── the Add tile dialog ──────────────────────────────────────────────────
 
-describe("the Add tile dialog", () => {
+describe("the Add a tile view", () => {
   // The name, then its BETA pill.
   const button = `<span class="at-kind-name">${WATCH_HOME_MAP_ADD_WORDS.label}<span class="beta-pill"`;
 
@@ -249,16 +249,17 @@ describe("the Add tile dialog", () => {
     expect(flatten(renderAddTile(addHost(empty).host))).not.toContain(button);
   });
 
-  it("adds the one floor at once, under App tiles, and refuses it twice", () => {
+  it("adds the one floor at once, under Show something, and refuses it twice", () => {
     const { host, tiles } = addHost(fixture());
     const text = flatten(renderAddTile(host));
     expect(text).toContain(button);
     expect(text).toContain(WATCH_HOME_MAP_ADD_WORDS.hint);
-    expect(text.indexOf(button)).toBeGreaterThan(text.indexOf("App tiles"));
-    expect(text.indexOf(button)).toBeLessThan(text.indexOf("Library"));
+    expect(text.indexOf(button)).toBeGreaterThan(text.indexOf(">Show something<"));
+    expect(text.indexOf(button)).toBeLessThan(text.indexOf("Designer<"));
     handler(renderAddTile(host), button, "@click=")();
     expect(tiles().map((t) => t.entityId)).toEqual([`home_map.${FLOOR}`]);
     expect(flatten(renderAddTile(host))).toContain("Added a Home map tile.");
+    expect(flatten(renderAddTile(host))).toContain('<span class="at-onp">On the page</span>');
     handler(renderAddTile(host), button, "@click=")();
     expect(tiles()).toHaveLength(1);
     expect(flatten(renderAddTile(host))).toContain("The Home map tile is already on this page.");
