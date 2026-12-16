@@ -5173,7 +5173,7 @@ export const tileSettingsStyles = css`
   .ts-row-x { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px 46px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--wa-ink) 4%, transparent); }
   .ts-rows-none { margin: 8px 0 0; }
   .ts-rows > .ts-after { padding-left: 0; }
-  @container rows (max-width: 639.98px) {
+  @container rows (max-width: 799.98px) {
     .ts-row { grid-template-columns: 38px minmax(0, 1fr) auto 112px 40px; grid-template-areas: "sw n color size more" ". style style style style"; row-gap: 6px; padding: 8px 0; }
     .ts-row-h { display: none; }
     .ts-row-off { grid-column: 3 / 5; grid-row: 1; justify-self: end; }
