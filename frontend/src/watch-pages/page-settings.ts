@@ -224,22 +224,50 @@ export function pageLookFoldIds(): FoldId[] {
  */
 export function renderPageLookCard(host: WatchPagesEditorHost): TemplateResult {
   const page = host.page;
-  const open = sectionOpen(host.uiState, KEY, "look");
   const changed = LOOK_SECTIONS.filter((section) => watchPageSectionChanged(page, section));
-  return sectionCard({
-    color: SECTION_COLOR.look,
-    icon: uiIcon("look"),
-    title: "Look",
-    open,
-    onToggle: () => { setSectionOpen(host.uiState, KEY, "look", !open); host.requestUpdate(); },
-    dot: changed.length > 0,
-    ...(open ? {} : { summary: LOOK_SECTIONS.map((section) => pageSettingSummary(page, section)).join(", ") }),
-    id: `${KEY}:look`,
-  }, open ? html`${LOOK_SECTIONS.map((section) => html`
-    <div class="ts-sub-h ps-sub-h" data-section=${section}><span>${WATCH_PAGE_SECTION_TITLES[section]}</span>${changed.includes(section)
-      ? html`<span class="ps-sub-dot" aria-label="Changed"></span>` : nothing}</div>
-    ${renderPageSettingBody(host, section)}`)}
-    ${renderPageReset(host)}` : html``);
+  return html`<section class="ts-grp ts-look pe-pg-card ps-look" data-group="look" data-sec=${`${KEY}:look`} style=${`--wa-sec:${SECTION_COLOR.look}`}>
+    <div class="ts-grp-h"><h4 class="ts-grp-t">Look</h4>${changed.length === 0 ? nothing
+      : html`<span class="ts-grp-n"><i aria-hidden="true"></i>${changed.length} changed</span>`}</div>
+    <div class="sec-b ps-look-b">
+      ${LOOK_SECTIONS.map((section) => html`<div class="ps-part" data-section=${section}>
+        <div class="ts-sub-h ps-sub-h" data-section=${section}><span>${WATCH_PAGE_SECTION_TITLES[section]}</span>${changed.includes(section)
+          ? html`<span class="ps-sub-dot" aria-label="Changed"></span>` : nothing}</div>
+        ${renderPageSettingBody(host, section)}</div>`)}
+      ${renderPageReset(host)}
+    </div>
+  </section>`;
+}
+
+/** What a plain card of the page's view is made of. */
+export interface PageCardOptions {
+  title: string;
+  /** Written to `data-group`: the card's hue (`watch`, `switcher`). */
+  group: string;
+  /** Written to `data-sec`. */
+  id?: string;
+  /** The changed mark at the right of the heading. */
+  dot?: boolean;
+}
+
+/**
+ * A card of the page's view that never folds, in the tile inspector's look
+ * (`.ts-grp`): a heading band with the card's mark, then the body. The page's
+ * view shows its settings whole, as a tile's does.
+ */
+export function pageCard(o: PageCardOptions, body: TemplateResult): TemplateResult {
+  return html`<section class="ts-grp pe-pg-card" data-group=${o.group} data-sec=${o.id ?? nothing}>
+    <div class="ts-grp-h"><h4 class="ts-grp-t">${o.title}</h4>${o.dot === true ? html`<span class="ts-grp-n"><i aria-hidden="true"></i>changed</span>` : nothing}</div>
+    <div class="sec-b pe-pg-b">${body}</div>
+  </section>`;
+}
+
+/** The color the page's view is lit in: the first color of the page's theme
+ * (`--ts-tile`, as a tile's own color lights its inspector). */
+export function pageLookTint(page: WatchPage): string | undefined {
+  const roles = watchStylingTheme(watchPageSettings(page).theme)?.roles ?? {};
+  const first = watchPageRoleSwatches()[0]?.role;
+  const color = first === undefined ? undefined : roles[first];
+  return typeof color === "string" && color !== "" ? color : undefined;
 }
 
 function body(sh: TileSettingsHost, section: WatchPageSettingSection): TemplateResult {
@@ -635,6 +663,31 @@ export const pageSettingsStyles = css`
      changed dot in the card's hue while the section holds a value of its own. */
   .ps-sub-h { justify-content: flex-start; align-items: center; margin-top: 10px; }
   .ps-sub-h:first-child { margin-top: 2px; }
+  /* The Look card's parts: one under the other, a hair line between them.
+     With room, the theme stands at the left and the background and the
+     title at the right, so the card comes out near square. */
+  .ps-look-b { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; padding: 0; }
+  .ps-part { min-width: 0; padding: 2px 4px 12px; }
+  .ps-part + .ps-part { border-top: 1px solid var(--wa-line); padding-top: 4px; }
+  .ps-part > .ps-sub-h { font-size: 12.5px; font-weight: 600; color: var(--wa-ink); }
+  .ps-look-b > .ps-reset { padding: 2px 4px 6px; }
+  @container look (min-width: 860px) {
+    .ps-look-b { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; }
+    .ps-part[data-section="theme"] { grid-column: 1; grid-row: 1 / -1; padding-right: 18px; border-right: 1px solid var(--wa-line); }
+    .ps-part[data-section="background"] { grid-column: 2; grid-row: 1; padding-left: 18px; border-top: 0; padding-top: 2px; }
+    .ps-part[data-section="title"] { grid-column: 2; grid-row: 2; padding-left: 18px; }
+    .ps-look-b > .ps-reset { grid-column: 1 / -1; }
+  }
+  /* In the card the themes are larger pictures, and the picked one stands
+     in its own light. */
+  .ps-look .ps-themes { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; padding: 8px 0 6px; }
+  .ps-look .ps-theme { gap: 7px; padding: 6px 6px 7px; font-size: 11.5px; border-radius: 12px; background: var(--wa-field, var(--wa-card)); transition: transform .2s var(--ts-spring, ease-out), border-color .15s ease-out; }
+  .ps-look .ps-theme:active:not(:disabled) { transform: scale(.96); }
+  .ps-look .ps-theme-pic { height: 36px; padding: 5px; gap: 3px; border-radius: 7px; }
+  .ps-look .ps-theme-pic > i { border-radius: 3px; }
+  .ps-look .ps-theme.on { background: color-mix(in srgb, var(--ts-tile, var(--wa-accent)) 12%, transparent); border-color: color-mix(in srgb, var(--ts-tile, var(--wa-accent)) 70%, var(--wa-ink)); }
+  .ps-look .ps-theme.on .ps-theme-pic { box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 22%, transparent), 0 8px 18px -8px var(--ts-tile, var(--wa-accent)); }
+  @media (prefers-reduced-motion: reduce) { .ps-look .ps-theme { transition: none; } .ps-look .ps-theme:active:not(:disabled) { transform: none; } }
   .ps-sub-dot { display: block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--wa-sec); }
   /* The themes as small pictures: three of each theme's role colors on its
      page background, its name under it. Neutral buttons, the picked one in

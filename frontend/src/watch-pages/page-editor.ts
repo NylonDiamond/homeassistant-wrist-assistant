@@ -344,6 +344,8 @@ import {
   WATCH_PAGE_CHIP_COLOR,
   pageLookFoldIds,
   pageSettingsStyles,
+  pageCard,
+  pageLookTint,
   renderPageLookCard,
   watchPageSectionChanged,
 } from "./page-settings.js";
@@ -5104,21 +5106,11 @@ export class WaPageEditor extends LitElement {
       return html`
         <div class="insp-body pe-tile-body" data-help=${this.helpOn ? "on" : "off"}>${this.renderTileCard(page, tile, this.renderTileStrip(page, tile, pages))}</div>`;
     }
-    const host = this.editorHost(page);
-    const kind = isSmartWatchPage(page) ? "Smart page" : isMapWatchPage(page) ? WATCH_MAP_PAGE_WORDS.kind : "Page";
-    const crumbs = html`<div class="crumbs"><span class="nm pe-insp-t">${kind}</span></div>`;
-    // Every card drawn now that folds, for Collapse all: it folds them all
-    // while one is open, else opens them all, through the fold memory.
-    const folds: FoldId[] = host === undefined ? []
-      : [PAGE_DEVICES_FOLD, ...smartFoldIds(host), ...(isMapWatchPage(page) ? [PAGE_MAP_FOLD] : []), ...pageLookFoldIds(), PAGE_WATCH_FOLD, PAGE_SWITCHER_FOLD];
-    const anyOpen = anySectionOpen(this.uiState, folds);
+    // The page's own view has no head of its own, as a tile's has none: its
+    // first card is the page (`renderPageCards`).
     return html`
-      <div class="insp-head">
-        ${crumbs}
-        ${folds.length === 0 ? nothing : html`<button class="expand" @click=${() => { setSectionsOpen(this.uiState, folds, !anyOpen); this.requestUpdate(); }}>${anyOpen ? "Collapse all" : "Expand all"}</button>`}
-      </div>
-      <div class="insp-body" data-help=${this.helpOn ? "on" : "off"}>
-        ${this.renderPageCards(page, host)}
+      <div class="insp-body pe-tile-body" data-help=${this.helpOn ? "on" : "off"}>
+        ${this.renderPageCards(page, this.editorHost(page))}
       </div>`;
   }
 
@@ -5133,53 +5125,55 @@ export class WaPageEditor extends LitElement {
    */
   private renderPageCards(page: WatchPage, host: WatchPagesEditorHost | undefined): TemplateResult {
     const id = watchPageId(page);
-    // The cards in order, in as many columns as the inspector's width holds
-    // (`.pe-insp-cols`, pure CSS); the line on reaching a tile and Delete
-    // page under them, across.
+    // The tile inspector's frame (`.ts-insp`): the page's card first (its
+    // name, the devices it is on, and a foot with how to reach a tile and
+    // Delete page), the page's other cards under it, and the Look card
+    // beside them, down the whole height. The view is lit in the first
+    // color of the page's theme, as a tile's is in the tile's own.
+    const tint = pageLookTint(page);
     return html`<div class="pe-page-insp">
-      ${renderNameRow(this.nameField(page))}
       ${this.lib.library === undefined ? nothing : renderLibraryWaitOuts(this.hass, this.ownerList, this.lib.library, "pages")}
-      <div class="pe-insp-cols">
-        ${this.renderDevicesCard()}
-        ${this.renderRulesCard(page)}
-        ${this.renderMapCard(page)}
+      <div class="ts-root ts-insp pe-pg" style=${tint === undefined ? nothing : `--ts-tile:${tint}`}>
+        <section class="ts-top pe-pg-top" aria-label="Page">
+          ${renderNameRow(this.nameField(page))}
+          ${this.renderDevicesCard()}
+          <div class="ts-head-side ts-head-foot pe-pg-foot" role="group" aria-label="The whole page">
+            ${this.renderNoTileCard(page)}
+            <div class="ts-head-acts" role="group" aria-label="Page actions">
+              <button type="button" class="ghost pe-strip-del pe-del-page" title="Delete the page from every device" @click=${() => this.askDelete(id)}>Delete page</button>
+            </div>
+          </div>
+        </section>
+        <div class="pe-pg-side">
+          ${this.renderRulesCard(page)}
+          ${this.renderMapCard(page)}
+          ${this.renderOnWatchCard(page, host)}
+          ${host === undefined ? nothing : this.renderSwitcherCard(host)}
+        </div>
         ${host === undefined ? nothing : renderPageLookCard(host)}
-        ${this.renderOnWatchCard(page, host)}
-        ${host === undefined ? nothing : this.renderSwitcherCard(host)}
-      </div>
-      ${this.renderNoTileCard(page)}
-      <div class="pe-page-acts">
-        <button type="button" class="pe-btn pe-danger" @click=${() => this.askDelete(id)}>${uiIcon("delete")}<span>Delete page</span></button>
       </div>
     </div>`;
   }
 
-  /** The On each device card: each device that has the page, its place
-   * there, Hide here and whether it has the last save. */
+  /** On each device, in the page's card under its name: each device that
+   * has the page, its place there, Hide here and whether it has the last
+   * save. */
   private renderDevicesCard(): TemplateResult | typeof nothing {
     const ref = this.libraryItem;
     if (ref === undefined) return nothing;
     const { module, section } = PAGE_DEVICES_FOLD;
-    const open = sectionOpen(this.uiState, module, section);
     const lines = onEachDeviceLines(this.lib.library, "pages", ref.id, this.linkDevices, this.configSummary);
-    const hidden = lines.filter((l) => l.hidden).length;
-    const summary = lines.length === 0 ? "On no device yet" : `${plural(lines.length, "device", "devices")}${hidden > 0 ? `, hidden on ${hidden}` : ""}`;
-    return sectionCard({
-      color: SECTION_COLOR.place,
-      icon: uiIcon("layers"),
-      title: "On each device",
-      open,
-      onToggle: () => { setSectionOpen(this.uiState, module, section, !open); this.requestUpdate(); },
-      ...(open ? {} : { summary }),
-      id: `${module}:${section}`,
-    }, open ? renderOnEachDevice({
-      kind: "pages",
-      lines,
-      colorOf: (o) => this.colorOf(o),
-      busy: this.hideBusy,
-      onHide: (ownerId, on) => void this.hideOn(ownerId, on),
-      ...(this.onOpenBoard === undefined ? {} : { onOpenBoard: this.onOpenBoard }),
-    }) : html``);
+    return html`<div class="pe-pg-devs" data-sec=${`${module}:${section}`}>
+      <div class="ts-top-lab">On each device</div>
+      ${renderOnEachDevice({
+        kind: "pages",
+        lines,
+        colorOf: (o) => this.colorOf(o),
+        busy: this.hideBusy,
+        onHide: (ownerId, on) => void this.hideOn(ownerId, on),
+        ...(this.onOpenBoard === undefined ? {} : { onOpenBoard: this.onOpenBoard }),
+      })}
+    </div>`;
   }
 
   /**
@@ -5190,26 +5184,18 @@ export class WaPageEditor extends LitElement {
    */
   private renderOnWatchCard(page: WatchPage, host: WatchPagesEditorHost | undefined): TemplateResult {
     const { module, section } = PAGE_WATCH_FOLD;
-    const open = sectionOpen(this.uiState, module, section);
-    const hidden = isHiddenWatchPage(page);
-    const smart = isSmartWatchPage(page);
     const map = isMapWatchPage(page);
-    const summary = [hidden ? "Hidden" : "Shown", ...(smart ? ["smart"] : []), ...(map ? ["map page"] : [])].join(", ");
-    return sectionCard({
-      color: SECTION_COLOR.place,
-      icon: uiIcon(this.onPhone ? "phone" : "watch"),
+    return pageCard({
       title: `On the ${deviceWord(this.linkKind, this.phonePlatform)}`,
-      open,
-      onToggle: () => { setSectionOpen(this.uiState, module, section, !open); this.requestUpdate(); },
+      group: "watch",
       dot: watchPageSectionChanged(page, "page"),
-      ...(open ? {} : { summary }),
       id: `${module}:${section}`,
-    }, open ? html`<div class="pe-ow">
+    }, html`<div class="pe-ow">
       ${host === undefined ? nothing : html`
         ${map ? nothing : renderSmartPageSwitch(host, { detail: "Fills itself from its rules with what is on right now." })}
         ${renderSmartPageBody(host)}
         ${this.renderMapPageSwitch(page)}`}
-    </div>` : html``);
+    </div>`);
   }
 
   /**
@@ -5384,7 +5370,6 @@ export class WaPageEditor extends LitElement {
    */
   private renderSwitcherCard(host: WatchPagesEditorHost): TemplateResult {
     const { module, section } = PAGE_SWITCHER_FOLD;
-    const open = sectionOpen(this.uiState, module, section);
     const page = host.page;
     const settings: SwitcherSettingsHost = {
       get page() { return host.page; },
@@ -5401,16 +5386,12 @@ export class WaPageEditor extends LitElement {
       endCoalesce: () => host.endCoalesce(),
       requestUpdate: () => host.requestUpdate(),
     };
-    return sectionCard({
-      color: SECTION_COLOR.content,
-      icon: uiIcon("watch"),
+    return pageCard({
       title: SWITCHER_SECTION_TITLE,
-      open,
-      onToggle: () => { setSectionOpen(this.uiState, module, section, !open); this.requestUpdate(); },
+      group: "switcher",
       dot: watchPageSwitcherChanged(page),
-      ...(open ? {} : { summary: switcherSettingsSummary(page) }),
       id: `${module}:${section}`,
-    }, open ? html`<fieldset class="ts-body pe-switcher" ?disabled=${host.busy} aria-label=${SWITCHER_SECTION_TITLE}>${renderSwitcherSettings(settings)}</fieldset>` : html``);
+    }, html`<fieldset class="ts-body pe-switcher" ?disabled=${host.busy} aria-label=${SWITCHER_SECTION_TITLE}>${renderSwitcherSettings(settings)}</fieldset>`);
   }
 
   /**

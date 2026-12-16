@@ -383,11 +383,40 @@ export const pageFrameStyles = css`
   .pe-stage-add:disabled { opacity: .5; cursor: default; box-shadow: none; }
   .pe-stage-add svg.ui-icon { width: 16px; height: 16px; }
 
-  /* The page's card headings read as a tile's sections do: sentence case,
-     13px semibold, no colored badge. They still fold, so they keep the
-     chevron. */
-  .pe-page-insp .sec-h h4 { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
-  .pe-page-insp .sec-h .swatch { display: none; }
+  /* The page's own view, in the tile inspector's frame (\`.ts-insp\`): the
+     page's card, the other cards under it, the Look card beside them. A
+     narrow column stands them one under the other, the Look card second. */
+  .pe-page-insp { min-width: 0; }
+  .pe-pg > .pe-pg-top { order: 1; }
+  .pe-pg > .ts-grp.ts-look { order: 2; }
+  .pe-pg > .pe-pg-side { order: 3; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  @container insp (min-width: 860px) {
+    .pe-pg.ts-insp { grid-template-rows: auto 1fr; }
+    .pe-pg > .pe-pg-top { grid-column: 1; grid-row: 1; }
+    .pe-pg > .pe-pg-side { grid-column: 1; grid-row: 2; }
+    .pe-pg > .ts-grp.ts-look { grid-column: 2; grid-row: 1 / -1; }
+  }
+  /* The page's card: its name as a tile's, then the devices it is on. */
+  .pe-pg-top .pe-page-name { display: grid; grid-template-columns: var(--ts-top-lab) minmax(0, 1fr); align-items: center; gap: 10px; margin: 0; padding: 0; min-height: 0; }
+  .pe-pg-top .pe-page-name > span:first-child { font-size: 14px; font-weight: 500; color: var(--wa-ink); }
+  .pe-pg-top .pe-page-name > input { width: 100%; height: 40px; padding: 0 12px; font-size: 15px; font-weight: 600; border-radius: 10px; }
+  .pe-pg-devs { display: flex; flex-direction: column; min-width: 0; padding-top: 10px; border-top: 1px solid var(--wa-line); }
+  .pe-pg-devs > .ts-top-lab { min-height: 26px; }
+  /* The foot: how to reach a tile at the left, Delete page at the right. */
+  .pe-pg-foot > .pe-no-tile { flex: 1 1 200px; margin: 0; padding: 0; border: 0; border-radius: 0; }
+  .pe-pg-foot > .pe-no-tile > p { font-size: 12px; }
+  /* The other cards: each in its own hue. A plain card's rows start under
+     its heading; one that folds (a smart page's rules, a map page's map)
+     wears the same shape and keeps its chevron. */
+  .pe-pg .ts-grp[data-group="watch"] { --ts-hue: 72, 206, 190; }
+  .pe-pg .ts-grp[data-group="switcher"] { --ts-hue: 124, 140, 255; }
+  .pe-pg .ts-grp > .sec-b { margin: 8px 14px 12px; padding: 0; }
+  .pe-pg .ts-grp.ts-look > .sec-b { margin: 8px 14px 10px; }
+  .pe-pg .sec { margin: 0; border-radius: 16px; box-shadow: var(--wa-shadow-card, 0 1px 2px rgba(0, 0, 0, .12)), inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent); }
+  .pe-pg .sec-h { height: 38px; }
+  .pe-pg .sec-h::before { content: ""; display: block; flex: none; width: 3px; height: 13px; border-radius: 2px; background: var(--c); }
+  .pe-pg .sec-h h4 { font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .pe-pg .sec-h .swatch { display: none; }
 
   /* No tile selected: the page's own cards, then a quiet line saying how
      to reach a tile (a dashed hairline, muted), then Delete page. */
