@@ -57,8 +57,7 @@ import {
   WATCH_ADD_GROUPS,
   WATCH_ADD_GROUP_TITLES,
   WATCH_ADD_KIND_WORDS,
-  WATCH_ADD_SHELF,
-  WATCH_ADD_SHELF_MORE,
+  WATCH_ADD_ROWS,
   WATCH_ADD_VIEW_WORDS,
   WATCH_APP_ADD_BUTTONS,
   WATCH_PHONE_ADD_BUTTONS,
@@ -78,7 +77,8 @@ import {
   watchAddOnPageText,
   watchAddRefusalText,
   watchAddResults,
-  watchAddShelfCount,
+  watchAddMoreText,
+  watchAddRowCount,
   watchAddStep,
   watchAddedCountText,
   watchLeftOutText,
@@ -174,8 +174,11 @@ interface AddTileView {
   query: string;
   /** The kind filter's plain name, `""` for all. */
   kind: string;
-  /** How many device cards the shelf draws. */
+  /** How many device rows the list draws. */
   shown: number;
+  /** The row under the pointer: the picture beside the list shows its
+   * tile. Undefined is the highlighted row's. */
+  peek?: string;
   /** The highlighted row's entity; undefined is the first row. */
   highlighted: string | undefined;
   /** Entities added during this search, kept in the list as "Added". */
@@ -207,7 +210,7 @@ function freshView(pageId: string, cache = new WatchAddListCache()): AddTileView
     pageId,
     query: "",
     kind: "",
-    shown: WATCH_ADD_SHELF,
+    shown: WATCH_ADD_ROWS,
     highlighted: undefined,
     keep: new Set(),
     links: undefined,
@@ -230,7 +233,7 @@ function viewOf(host: AddTileHost): AddTileView {
     host.uiState.set(VIEW_KEY, view);
   } else if (host.uiState.get(ENDED_KEY) === true) {
     Object.assign(view, {
-      shown: WATCH_ADD_SHELF,
+      shown: WATCH_ADD_ROWS,
       highlighted: undefined,
       keep: new Set<string>(),
       links: undefined,
@@ -891,7 +894,7 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
   const pool = view.cache.poolFor({ hass: host.hass, onPage, keep: view.keep, hidden: hiddenCameras(host) });
   const results = view.cache.resultsOf(pool, view.query, view.kind);
   const hl = watchAddHighlightIndex(results, view.highlighted);
-  const count = watchAddShelfCount(results.length, view.shown, hl);
+  const count = watchAddRowCount(results.length, view.shown, hl);
   const left = results.length - count;
   const leftOut = watchLeftOutText(pool.leftOut, hostDevice(host));
   const kinds = view.kind !== "" && !pool.kinds.some((k) => k.name === view.kind)
@@ -907,8 +910,9 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
   const searchChanged = (query: string, kind: string) => {
     view.query = query;
     view.kind = kind;
-    view.shown = WATCH_ADD_SHELF;
+    view.shown = WATCH_ADD_ROWS;
     view.highlighted = undefined;
+    view.peek = undefined;
     view.note = undefined;
     // Cards added during the last search leave the shelf now.
     view.keep = new Set();
@@ -916,14 +920,15 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.isComposing) return;
-    const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 };
+    const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 };
     const step = steps[e.key];
     if (step !== undefined) {
       e.preventDefault();
       const next = watchAddStep(hl, step, results.length);
       if (next < 0) return;
       view.highlighted = results[next]!.entityId;
-      view.shown = watchAddShelfCount(results.length, view.shown, next);
+      view.peek = undefined;
+      view.shown = watchAddRowCount(results.length, view.shown, next);
       host.requestUpdate();
       revealHighlight(e.target);
       return;
@@ -949,34 +954,67 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
     leave();
   };
   const showMore = (e: Event) => {
-    view.shown = count + WATCH_ADD_SHELF_MORE;
+    view.shown = count + WATCH_ADD_ROWS;
     host.requestUpdate();
-    // The card goes with the press; the search keeps the keys.
+    // The button may go with the press; the search keeps the keys.
     const root = (e.currentTarget as Node).getRootNode() as ShadowRoot;
     requestAnimationFrame(() => root.querySelector<HTMLInputElement>("#at-search")?.focus());
   };
 
   // ── the devices ──
+  // A list of rows under the search, as the dialog had: the tile's symbol in
+  // its color, the name, the room and the id, and the kind at the right, so
+  // two devices of one name are told apart. The rows are drawn again only
+  // when what they show moved; a new `hass` alone redraws none of them.
   const states = host.hass.states ?? {};
-  const deviceCards = results.slice(0, count).map((c, i) => {
+  const onPageKey = [...onPage].sort().join("\n");
+  const peekAt = (id: string | undefined) => {
+    if (view.peek === id) return;
+    view.peek = id;
+    host.requestUpdate();
+  };
+  const rows = () => results.slice(0, count).map((c, i) => {
     const added = onPage.has(c.entityId);
     const name = rowName(c);
-    const kind = tileKindLabel(tileKind(c.entityId));
+    const label = [name, c.kind, c.area, added ? "added" : undefined].filter(Boolean).join(", ");
+    return html`<button type="button" role="option" tabindex="-1" id=${optionId(c.entityId)}
+      class="ent at-row ${i === hl ? "hl" : ""} ${added ? "added" : ""}"
+      aria-selected=${i === hl ? "true" : "false"} aria-disabled=${added || busy ? "true" : "false"} aria-label=${label}
+      @mousedown=${(e: MouseEvent) => e.preventDefault()}
+      @mouseenter=${() => peekAt(c.entityId)}
+      @click=${() => addEntity(host, view, results, i, onPage)}>
+      ${tileChip(host, c)}
+      <span class="ent-main">
+        <span class="ent-name">${name}</span>
+        <span class="ent-sub">
+          ${c.area ? html`<span class="ent-area">${c.area}</span>` : nothing}
+          <span class="ent-id">${c.entityId}</span>
+        </span>
+      </span>
+      <span class="ent-right">
+        ${added
+          ? html`<span class="at-added">${uiIcon("check")}${WATCH_ADD_ADDED_TEXT}</span>`
+          : html`<span class="ent-type">${c.kind}</span><span class="at-row-plus" aria-hidden="true">${uiIcon("plus")}</span>`}
+      </span>
+    </button>`;
+  });
+  // Beside the list, the tile the row under the pointer (else the
+  // highlighted row, else the first) will make, drawn as the device draws it.
+  const peekIndex = view.peek === undefined ? -1 : results.findIndex((c) => c.entityId === view.peek);
+  const shownRow = results[peekIndex >= 0 ? peekIndex : hl >= 0 ? hl : 0];
+  const peekPane = (() => {
+    if (shownRow === undefined) return nothing;
+    const c = shownRow;
     const now = states[c.entityId];
     const sample = sampleOf(view, `e:${c.entityId}`, look, now, () => watchAddEntitySample(host.page, watchEntityAddFromHass(host.hass, c.entityId)));
-    return card(host, view, { label: name, hint: c.area ? `${kind} in ${c.area}` : kind }, {
-      id: `e:${c.entityId}`,
-      tint: tintOf(sample),
-      art: { deps: [sample, now, host.icons, host.pictureKey], draw: () => pictureOf(host, sample, false) ?? tileChip(host, c) },
-      disabled: added || busy,
-      onClick: () => addEntity(host, view, results, i, onPage),
-      ...(added ? { done: WATCH_ADD_ADDED_TEXT } : {}),
-      option: { id: optionId(c.entityId), label: [name, c.kind, c.area, added ? "added" : undefined].filter(Boolean).join(", "), highlighted: i === hl },
-    });
-  });
-  const moreCard = left <= 0 ? nothing : html`<button type="button" class="at-card at-more-card" @click=${showMore}>
-      <b>${left}</b><span>${words.more}</span><u>${words.showMore}</u>
-    </button>`;
+    const kind = tileKindLabel(tileKind(c.entityId));
+    return html`<div class="at-peek" style=${`--k:${tintOf(sample)}`} aria-hidden="true">
+      <span class="at-well">${guard([sample, now, host.icons, host.pictureKey], () => pictureOf(host, sample, false) ?? tileChip(host, c))}</span>
+      <span class="at-peek-name">${rowName(c)}</span>
+      <span class="at-peek-sub">${c.area ? `${kind} in ${c.area}` : kind}</span>
+      <span class="at-peek-tip">${onPage.has(c.entityId) ? "This tile is on the page." : "This is the tile you get."}</span>
+    </div>`;
+  })();
 
   // ── the other kinds ──
   const catalog = host.catalog;
@@ -1143,17 +1181,21 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
           ${kinds.map((k) => html`<option value=${k.name} ?selected=${view.kind === k.name}>${k.name} (${k.count})</option>`)}
         </select>
       </div>
-      <div class="at-board">
-        <div class="at-group shelf" role="listbox" id="at-listbox" aria-label=${words.devices}>
-          ${deviceCards}${moreCard}
-          ${results.length === 0 && searching && anyKind
-            // A search that finds only kinds says nothing here: they are below.
-            ? nothing
-            : results.length === 0
-            ? html`<div class="at-empty">${watchAddEmptyText(view.query, view.kind, pool.candidates.length,
-                view.query.trim() === "" ? [] : watchAddResults(pool.onPage, view.query, view.kind), pool.onPage.length, hostDevice(host))}</div>`
+      <div class="at-pick">
+        <div class="at-list" @mouseleave=${() => peekAt(undefined)}>
+          <div role="listbox" id="at-listbox" aria-label=${words.devices}>${guard([results, count, hl, onPageKey, host.page, host.icons, busy], rows)}</div>
+          ${results.length === 0
+            ? html`<div class="at-empty">${searching && anyKind
+                // A search that finds only kinds points at them: they are below.
+                ? "No device matches. The tiles that match are below."
+                : watchAddEmptyText(view.query, view.kind, pool.candidates.length,
+                    view.query.trim() === "" ? [] : watchAddResults(pool.onPage, view.query, view.kind), pool.onPage.length, hostDevice(host))}</div>`
+            : nothing}
+          ${left > 0
+            ? html`<button type="button" class="at-more" @click=${showMore}>${watchAddMoreText(left)}</button>`
             : nothing}
         </div>
+        ${peekPane}
       </div>
       ${leftOut === undefined || searching ? nothing : html`<div class="at-muted at-left-out">${leftOut}</div>`}
     </section>
@@ -1220,9 +1262,53 @@ export const addTileStyles = css`
   .at-muted { font-size: 12px; line-height: 1.4; color: var(--wa-muted); }
   .at-left-out { margin-top: 12px; }
 
-  .at-find { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; margin-bottom: 14px; }
-  .at-find > .ent-box { flex: 1 1 220px; min-width: 0; max-width: 460px; }
-  .at-find > select.at-filter { flex: 0 1 auto; max-width: 42%; min-width: 0; text-overflow: ellipsis; }
+  /* The search is the section's one large thing: it has the keys when the
+     view opens, and the list under it answers each letter. */
+  .at-find { display: flex; gap: 8px; min-width: 0; margin-bottom: 10px; }
+  .at-find > .ent-box { flex: 1 1 220px; min-width: 0; }
+  .at-find > .ent-box input { height: 48px; padding-left: 46px; font-size: 16px; border-radius: 14px; color: var(--wa-ink); }
+  .at-find > .ent-box .ent-glass { left: 16px; }
+  .at-find > .ent-box .ent-glass svg { width: 18px; height: 18px; }
+  .at-find > select.at-filter { flex: 0 1 auto; height: 48px; max-width: 34%; min-width: 0; border-radius: 14px; text-overflow: ellipsis; }
+
+  /* The rows, and beside them the picture of the tile a row makes. A fixed
+     height, so the cards under it do not move with every letter typed. */
+  .at-find, .at-pick { max-width: 1280px; }
+  .at-pick { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 12px; min-width: 0; }
+  .at-pick > .at-list:only-child { grid-column: 1 / -1; }
+  .at-list {
+    height: min(336px, 40vh); overflow: auto; overscroll-behavior: contain; padding: 4px; min-width: 0;
+    border: 1px solid var(--wa-line); border-radius: 14px; background: var(--wa-raised, var(--wa-card));
+  }
+  .at-list button.ent { padding: 7px 10px; }
+  .at-list button.ent .ent-right { flex-direction: row; align-items: center; gap: 10px; max-width: 46%; }
+  .at-list button.ent .ent-type { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  /* The tile as the device draws it: its color, faint, over black, in both
+     skins, so a pale yellow symbol reads on the light one too. */
+  .at-list .ent-ico.at-chip { background-color: #0b0b0d; }
+  .at-list .ent-ico.at-chip svg { width: 16px; height: 16px; }
+  .at-list button.ent.added .ent-name, .at-list button.ent.added .ent-sub { opacity: .6; }
+  .at-added { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--at-green); white-space: nowrap; }
+  .at-added > svg.ui-icon { width: 12px; height: 12px; }
+  .at-row-plus {
+    flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+    color: var(--wa-muted); box-shadow: inset 0 0 0 1px var(--wa-line-strong); transition: background-color .12s ease-out, color .12s ease-out;
+  }
+  .at-row-plus > svg.ui-icon { width: 12px; height: 12px; }
+  .at-list button.ent:is(:hover, .hl) .at-row-plus { background: var(--at-go); color: #fff; box-shadow: none; }
+  button.at-more {
+    display: block; width: 100%; margin-top: 2px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent;
+    font: inherit; font-size: 12.5px; font-weight: 600; color: var(--at-green); text-align: left; cursor: pointer;
+  }
+  button.at-more:hover { background: color-mix(in srgb, var(--wa-ink) 6%, transparent); }
+  .at-peek {
+    display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 7px 7px 12px;
+    border: 1px solid var(--wa-line); border-radius: 14px; background: var(--wa-raised, var(--wa-card));
+  }
+  .at-peek > .at-well { flex: 1 1 auto; height: auto; min-height: 150px; margin-bottom: 8px; }
+  .at-peek-name { padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; }
+  .at-peek-sub { padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--wa-muted); }
+  .at-peek-tip { padding: 2px 6px 0; font-size: 11.5px; color: var(--wa-soft, var(--wa-muted)); }
 
   /* The board: four columns where there is room, two in a narrow column,
      eight in a very wide one. A group takes four of them and lays its cards
@@ -1248,6 +1334,8 @@ export const addTileStyles = css`
   /* A narrow column: the bar says only how many, and a link's picture,
      the widest, is a little smaller. */
   @container insp (max-width: 620px) {
+    .at-pick { grid-template-columns: minmax(0, 1fr); }
+    .at-peek { display: none; }
     .at-well > .at-go { zoom: .85; }
     .at-last { display: none; }
     .at-status { flex-basis: 110px; }
@@ -1261,6 +1349,15 @@ export const addTileStyles = css`
   }
   @container insp (min-width: 1700px) {
     .insp-body.at-view { --at-cols: 8; }
+  }
+  /* A very wide column (a 4K screen): the devices stand at the left with a
+     tall list, and the other tiles take the rest, so no row runs the whole
+     width of the screen. */
+  @container insp (min-width: 2100px) {
+    .insp-body.at-view { display: grid; grid-template-columns: minmax(0, 780px) minmax(0, 1fr); align-items: start; }
+    .insp-body.at-view > .at-note { grid-column: 1 / -1; }
+    .at-list { height: min(640px, 62vh); }
+    .at-peek { align-self: start; height: 336px; }
   }
 
   /* A card: the picture in its well, the name, one plain line. The well is
@@ -1352,7 +1449,7 @@ export const addTileStyles = css`
   button.at-card.at-more-card > b { font-size: 24px; font-weight: 600; line-height: 1.1; color: var(--wa-ink); }
   button.at-card.at-more-card > u { margin-top: 4px; text-decoration: none; font-weight: 600; color: var(--at-green); }
   button.at-card.at-more-card:hover { transform: none; box-shadow: none; border-color: var(--at-green); }
-  .at-empty { padding: 6px 2px; font-size: 13px; color: var(--wa-muted); }
+  .at-empty { padding: 14px 10px; font-size: 13px; color: var(--wa-muted); }
 
   /* A link's picture: its tile, an arrow, and what it opens, drawn small. */
   .at-go { display: flex; align-items: center; gap: 9px; transition: transform .26s cubic-bezier(.2, .9, .3, 1.2); }
