@@ -37,7 +37,7 @@ import {
   watchLibraryTargetMenu,
 } from "../src/watch-pages/tile-settings-options.js";
 import { renderTileSettings } from "../src/watch-pages/tile-settings.js";
-import { renderTileHead } from "../src/watch-pages/tile-head.js";
+import { renderTileHead, renderTileFoot } from "../src/watch-pages/tile-head.js";
 import { pagesPhoneTilesText } from "../src/help-sheet.js";
 import { tickSkipsText, tickSkipsTitle } from "../src/library/ticks.js";
 import { WATCH_PHONE_SETTING_KEYS, watchPhoneKeyKinds } from "../src/watch-pages/phone-keys-model.js";
@@ -225,7 +225,7 @@ describe("the kinds only the iPhone draws", () => {
     for (const kind of ["map", "chart", "text_field", "web"]) {
       for (const device of ["iphone", undefined] as const) {
         const host = tileHost([tile(`${kind}.C3A0E000-0000-4000-8000-0000000000B7`, { color: "#RAINBOW" })], device);
-        const drawn = text(renderTileHead(host, { actions: html``, remove: html`` })) + text(renderTileSettings(host));
+        const drawn = text(renderTileHead(host, {})) + text(renderTileFoot(host, { actions: html``, remove: html`` })) + text(renderTileSettings(host));
         expect(drawn, kind).toContain("The iPhone cycles the tile through every color.");
         expect(drawn.match(/[^.>]*\b(the watch|watch's)\b[^.<]*/gi) ?? [], `${kind} on ${device ?? "watch"}`).toEqual([]);
       }

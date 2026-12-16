@@ -219,14 +219,18 @@ function renderLookActions(host: TileSettingsHost): TemplateResult {
 export interface TileHeadParts {
   /** The way back to the page's settings. */
   path?: TemplateResult | typeof nothing;
-  /** The actions before Copy look (Duplicate). */
-  actions: TemplateResult | typeof nothing;
-  /** The last action (Delete). */
-  remove: TemplateResult | typeof nothing;
   /** Under the row: the group line, while the tile is in a group. */
   below?: TemplateResult | typeof nothing;
   /** The Tile on chips, Watch and iPhone, right after the Name. */
   screens?: TemplateResult | typeof nothing;
+}
+
+/** What the page editor hands the foot: the actions only it does. */
+export interface TileFootParts {
+  /** The actions before Copy look (Duplicate). */
+  actions: TemplateResult | typeof nothing;
+  /** The last action (Delete). */
+  remove: TemplateResult | typeof nothing;
 }
 
 /**
@@ -254,27 +258,37 @@ export function renderTileHead(watchHost: TileSettingsHost, parts: TileHeadParts
   }
   const what = tileHeadHasEntity(tile) ? nothing
     : html`<div class="ts-head-f ts-head-shows"><span class="ts-top-lab">Shows</span><span class="ts-head-none">${entityId === "" || kind === "spacer" || kind === "divider" ? "No entity" : tileKindLabel(kind)}</span></div>`;
-  const resettable = watchTileResettable(host);
-  const n = tileHeadChangedCount(host);
   return html`<div class="ts-head ts-root" role="group" aria-label="Tile">
     <div class="ts-head-row">
       ${parts.path === undefined ? nothing : html`<div class="ts-head-path">${parts.path}</div>`}
       ${name}${name === nothing ? what : nothing}
       ${parts.screens === undefined || parts.screens === nothing ? nothing : html`<div class="ts-head-on" data-tile-part="tile">${parts.screens}</div>`}
-      <div class="ts-head-side">
-        <div class="ts-head-changed">${n === 0 ? nothing : html`<i aria-hidden="true"></i><span>${n} changed</span>`}
-          <button type="button" class="link ts-reset-btn" ?disabled=${!resettable || host.busy}
-            title=${resettable ? "Put the icon, color, text, state, border, background and layout back to their defaults. The name, size, tap and when it shows stay. Undo brings them back." : "The tile's look is at its defaults"}
-            @click=${() => { host.endCoalesce(); commit(host, "resetTile", watchTileResetEdit(host)); }}>Reset all</button>
-        </div>
-        <div class="ts-head-acts" role="group" aria-label="Tile actions">
-          ${parts.actions}
-          ${renderLookActions(host)}
-          ${parts.remove}
-        </div>
-      </div>
     </div>
     ${parts.below ?? nothing}
+  </div>`;
+}
+
+/**
+ * The last row of the top card, under its settings: how many parts are
+ * changed with Reset all at the left, the tile's actions (Duplicate, Copy
+ * look, Paste look, Delete) at the right. They act on the whole tile, so
+ * they stand apart from the rows that set one thing.
+ */
+export function renderTileFoot(watchHost: TileSettingsHost, parts: TileFootParts): TemplateResult {
+  const host = tileWordsHost(watchHost);
+  const resettable = watchTileResettable(host);
+  const n = tileHeadChangedCount(host);
+  return html`<div class="ts-head-side ts-head-foot" role="group" aria-label="The whole tile">
+    <div class="ts-head-changed">${n === 0 ? nothing : html`<i aria-hidden="true"></i><span>${n} changed</span>`}
+      <button type="button" class="link ts-reset-btn" ?disabled=${!resettable || host.busy}
+        title=${resettable ? "Put the icon, color, text, state, border, background and layout back to their defaults. The name, size, tap and when it shows stay. Undo brings them back." : "The tile's look is at its defaults"}
+        @click=${() => { host.endCoalesce(); commit(host, "resetTile", watchTileResetEdit(host)); }}>Reset all</button>
+    </div>
+    <div class="ts-head-acts" role="group" aria-label="Tile actions">
+      ${parts.actions}
+      ${renderLookActions(host)}
+      ${parts.remove}
+    </div>
   </div>`;
 }
 
@@ -292,6 +306,12 @@ export const tileHeadStyles = css`
   .ts-head-none { font-size: 13px; color: var(--wa-muted); }
   .ts-head-on { flex: none; max-width: 100%; min-width: 0; }
   .ts-head-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; margin-left: auto; }
+  /* The foot: the card's last row, over a hair line, the count at the left
+     and the actions at the right. */
+  .ts-head-side.ts-head-foot {
+    justify-content: space-between; margin: 2px 0 0; padding-top: 12px; border-top: 1px solid var(--wa-line); min-width: 0;
+  }
+  .ts-head-foot > .ts-head-acts { margin-left: auto; }
   .ts-head-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .ts-head-acts > button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-height: 28px; padding: 0 10px; font-size: 12.5px; border: 1px solid var(--wa-line-strong); border-radius: 999px; }
   .ts-head-acts > button svg.ui-icon { width: 15px; height: 15px; }

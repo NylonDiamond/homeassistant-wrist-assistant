@@ -619,6 +619,7 @@ const ROOM = {
   card: { width: 168, height: 96 },
   mini: { width: 76, height: 62 },
   opens: { width: 92, height: 84 },
+  phone: { width: 58, height: 96 },
 } as const;
 
 /** No picture draws a tile larger than this many pixels a point. */
@@ -713,8 +714,9 @@ function opensArt(opens: WatchAddOpens): TemplateResult {
  * Undefined when there is none to draw. */
 function pictureOf(host: AddTileViewHost, sample: WatchAddSample | undefined, mini: boolean): TemplateResult | undefined {
   if (sample === undefined) return undefined;
-  const tile = drawSample(host, sample, mini ? ROOM.mini : sample.opens !== undefined ? ROOM.opens : ROOM.card);
+  const tile = drawSample(host, sample, mini ? ROOM.mini : sample.frame === "phone" ? ROOM.phone : sample.opens !== undefined ? ROOM.opens : ROOM.card);
   if (tile === undefined) return undefined;
+  if (sample.frame === "phone" && !mini) return html`<span class="at-phone">${tile}</span>`;
   return sample.opens === undefined ? tile : html`<span class="at-go">${tile}<i class="at-arr"></i>${opensArt(sample.opens)}</span>`;
 }
 
@@ -1461,6 +1463,16 @@ export const addTileStyles = css`
     content: ""; position: absolute; right: -1px; top: -3px; width: 6px; height: 6px;
     border-top: 2px solid rgba(255, 255, 255, .7); border-right: 2px solid rgba(255, 255, 255, .7); transform: rotate(45deg);
   }
+  /* A page in a phone's frame: the kind that fills the whole page. */
+  .at-phone {
+    position: relative; display: grid; place-items: center; padding: 9px 5px 6px; border-radius: 13px; background: #000;
+    box-shadow: inset 0 0 0 1.5px #4a4e57, 0 6px 16px rgba(0, 0, 0, .5); transition: transform .26s cubic-bezier(.2, .9, .3, 1.2);
+  }
+  .at-phone::before { content: ""; position: absolute; top: 3.5px; left: 50%; width: 16px; height: 3px; margin-left: -8px; border-radius: 2px; background: #2a2d33; }
+  .at-phone > .at-pic { transition: none; border-radius: 6px; overflow: hidden; }
+  button.at-card:hover:not(:disabled) .at-phone { transform: scale(1.05); }
+  button.at-card:hover:not(:disabled) .at-phone > .at-pic { transform: none; }
+  button.at-card.done .at-phone { opacity: .5; }
   .at-pg {
     flex: none; position: relative; box-sizing: border-box; width: 48px; height: 78px; padding: 6px 4px; border-radius: 10px; overflow: hidden;
     display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 13px; gap: 3px; align-content: start;

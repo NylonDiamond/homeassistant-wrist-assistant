@@ -328,6 +328,7 @@ import {
   TILE_HEAD_BOX_PARTS,
   TILE_HEAD_GOES_TO,
   type TileHeadPart,
+  renderTileFoot,
   renderTileHead,
   tileHeadPartAt,
   tileHeadPartRects,
@@ -5563,6 +5564,7 @@ export class WaPageEditor extends LitElement {
           show: (state) => { this.editingValue = undefined; this.hoverState = undefined; this.setTestValue(tileEntityId(tile), state); },
         },
         head,
+        foot: this.renderTileFootRow(page, tile),
       })}
       ${this.renderResizeLoss(tile)}
     </div>`;
@@ -5728,6 +5730,18 @@ export class WaPageEditor extends LitElement {
     const path = html`<button type="button" class="pe-path-back" title="Back to the page's settings" @click=${() => this.selectTile(undefined)}><span class="pe-path-sep" aria-hidden="true">${uiIcon("left")}</span>Page</button>`;
     const host = this.tileSettingsHost(page, tile);
     if (host === undefined) return html`<div class="pe-strip"><div class="ts-head ts-root" role="group" aria-label="Tile"><div class="ts-head-path">${path}</div></div></div>`;
+    return html`<div class="pe-strip">${renderTileHead(host, {
+      path,
+      below: this.editingOff(page) ? nothing : renderTileGroupLine(host, this.groupActions),
+      screens: this.editingOff(page) ? nothing : this.renderTileScreens(page, tile),
+    })}</div>`;
+  }
+
+  /** The top card's last row: what is changed with Reset all, then
+   * Duplicate, Copy look, Paste look and Delete (`renderTileFoot`). */
+  private renderTileFootRow(page: WatchPage, tile: WatchPageTile): TemplateResult | typeof nothing {
+    const host = this.tileSettingsHost(page, tile);
+    if (host === undefined) return nothing;
     const acts = this.tileActs(page, tile);
     const id = typeof tile.id === "string" ? tile.id : "";
     const actions = html`
@@ -5735,13 +5749,7 @@ export class WaPageEditor extends LitElement {
         @click=${() => this.duplicateTile()}>Duplicate</button>`;
     const remove = id === "" ? nothing : html`<button type="button" class="ghost pe-strip-del pe-del-tile" ?disabled=${acts.delRefusal !== undefined}
         title=${acts.delRefusal ?? "Delete the tile from every device (Delete or Backspace)"} @click=${() => this.deleteTile(id)}>Delete</button>`;
-    return html`<div class="pe-strip">${renderTileHead(host, {
-      path,
-      actions,
-      remove,
-      below: this.editingOff(page) ? nothing : renderTileGroupLine(host, this.groupActions),
-      screens: this.editingOff(page) ? nothing : this.renderTileScreens(page, tile),
-    })}</div>`;
+    return renderTileFoot(host, { actions, remove });
   }
 
   /**
@@ -6682,7 +6690,7 @@ export class WaPageEditor extends LitElement {
        (\`renderTileCard\`). */
     .pe-strip { position: relative; min-width: 0; }
     /* Delete in red. */
-    .pe-strip .ts-head-acts > button.pe-strip-del:not(:disabled) { color: var(--wa-need); }
+    .ts-head-acts > button.pe-strip-del:not(:disabled) { color: var(--wa-need); }
     .ts-insp .ts-sec { scroll-margin-top: 12px; }
     /* The way back to the page's settings, over the top card's rows. */
     .pe-path-back {

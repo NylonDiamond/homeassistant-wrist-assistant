@@ -34,6 +34,7 @@ import {
   isSystemWatchPage,
   watchPageId,
   watchPageTiles,
+  WATCH_GRID_COLUMNS,
 } from "./model.js";
 import { type WatchEntityAdd, type WatchTileAdd, addNewWatchTile, watchEntityAddFromHass } from "./tile-new.js";
 
@@ -61,6 +62,8 @@ export interface WatchAddSample {
   opens?: WatchAddOpens;
   /** The tile draws nothing of its own, so the picture outlines it. */
   outline?: boolean;
+  /** The picture stands in a phone's frame: the kind fills a whole page. */
+  frame?: "phone";
 }
 
 // ── made up things ───────────────────────────────────────────────────────
@@ -158,6 +161,9 @@ function madeUpDevice(entityId: string): WatchTileAdd {
   return { kind: "entity", ...watchEntityAddFromHass({ states: WATCH_ADD_SAMPLE_STATES }, entityId) };
 }
 
+/** How many rows the Map page's picture gives the plan: a page's shape. */
+const MAP_PAGE_PICTURE_ROWS = 20;
+
 interface Scene {
   adds: readonly WatchTileAdd[];
   /** Which of `adds` is the card's own tile. */
@@ -165,6 +171,7 @@ interface Scene {
   iphone?: boolean;
   opens?: WatchAddOpens;
   outline?: boolean;
+  frame?: "phone";
   pages?: readonly WatchPage[];
   /** Keys laid over the card's tile for the picture alone. */
   dress?: (tile: WatchPageTile) => Record<string, unknown>;
@@ -200,6 +207,7 @@ function build(page: WatchPage, scene: Scene): WatchAddSample | undefined {
     pages: scene.pages ?? [],
     ...(scene.opens === undefined ? {} : { opens: scene.opens }),
     ...(scene.outline === true ? { outline: true } : {}),
+    ...(scene.frame === undefined ? {} : { frame: scene.frame }),
   };
 }
 
@@ -249,7 +257,12 @@ function sceneOf(key: WatchAddCardKey, homeMap: HomeMapDocument | null | undefin
     case "mapPage": {
       // The home's own first floor: the picture is its real plan.
       const floor = watchHomeMapAddFloors(homeMap)[0];
-      return floor === undefined ? undefined : { adds: [{ kind: "homeMap", floor: { id: floor.id } }], subject: 0 };
+      if (floor === undefined) return undefined;
+      const scene: Scene = { adds: [{ kind: "homeMap", floor: { id: floor.id } }], subject: 0 };
+      // A map page is the map alone, as tall as the screen: the plan in a
+      // tile of a page's shape, in a phone's frame, so it is told from the
+      // Home map tile beside it.
+      return key === "homeMap" ? scene : { ...scene, frame: "phone", dress: () => ({ colSpan: WATCH_GRID_COLUMNS, rowSpan: MAP_PAGE_PICTURE_ROWS }) };
     }
     case "map":
     case "chart":

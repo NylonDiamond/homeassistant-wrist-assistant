@@ -783,6 +783,9 @@ export interface TileSettingsExtras {
   arrangeStates?: () => TemplateResult | typeof nothing;
   /** The tile's head (`renderTileHead`): the first row of the top card. */
   head?: TemplateResult;
+  /** The tile's foot (`renderTileFoot`): the top card's last row, how many
+   * parts are changed with Reset all, then the tile's actions. */
+  foot?: TemplateResult | typeof nothing;
   /** The page editor's pictures for "A different look for each state": the
    * tile drawn small in one state (in the state the previews show for
    * undefined), and the previews held in a state while it is edited. Without
@@ -1073,7 +1076,8 @@ export type TileInspectorPart = Exclude<WatchTileSettingsSection, "icon"> | "col
  * the icon and the layout; a removed kind's one line comes first, standing
  * for everything else, and a header's look too, as the look it is. What is
  * on the tile is the name, the state and the icon's own look. Background and
- * effects is the ground, the border and the tap's animation. The kind's card
+ * effects is the ground and the border; the tap's animation stands in the top
+ * card under When tapped, the tap it belongs to. The kind's card
  * holds what the tile's own kind holds (`TILE_KIND_PARTS`: an iPhone tile's
  * task, a special task, an iPhone key, a home map's or a library tile's
  * target, a link's page, the reply of a request, and the iPhone extras of a
@@ -1082,6 +1086,7 @@ export type TileInspectorPart = Exclude<WatchTileSettingsSection, "icon"> | "col
 export const TILE_INSPECTOR_PARTS: readonly (readonly [TileInspectorPart, TileInspectorGroup])[] = [
   ["entity", "top"],
   ["tap", "top"],
+  ["tapAnimation", "top"],
   ["ask", "top"],
   ["visibility", "top"],
   ["size", "top"],
@@ -1098,7 +1103,6 @@ export const TILE_INSPECTOR_PARTS: readonly (readonly [TileInspectorPart, TileIn
   ["whenOff", "on"],
   ["background", "back"],
   ["border", "back"],
-  ["tapAnimation", "back"],
   ["phoneTile", "kind"],
   ["special", "kind"],
   ["phone", "kind"],
@@ -1651,6 +1655,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
       ${top.includes("entity") || top.includes("tap") ? html`<div class="ts-top-row ts-top-two">${large(top, "entity")}${large(top, "tap")}</div>` : nothing}
       ${top.filter((p) => !LARGE_PARTS.has(p)).map((p) => renderTopRows(host, p, changedOf(p), ex))}
       ${leftNote(topHidden)}
+      ${extras.foot ?? nothing}
     </section>`;
 
   // The Look card: the color, the icon and the layout, then the two runs.
@@ -4972,18 +4977,24 @@ export const tileSettingsStyles = css`
   .ts-grp.ts-look { container: look / inline-size; }
   .ts-look-b { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
   .ts-look-b > * { min-width: 0; }
+  /* Two columns: the lead is the long one (the colors, the icon, the
+     layout), so both runs stand beside it, one under the other, and the
+     card's two sides come out near one height. */
   @container look (min-width: 960px) {
     .ts-look-b { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; }
-    .ts-look-b > .ts-look-rest { grid-column: 1 / -1; }
-    .ts-look-b > .ts-look-lead { grid-column: 1; }
-    .ts-look-b > .ts-run[data-group="back"] { grid-column: 1; border-bottom: 0; }
-    .ts-look-b > .ts-run[data-group="on"] { grid-column: 2; grid-row: 1 / -1; border-bottom: 0; border-left: 1px solid var(--wa-line); }
-    .ts-look-b > .ts-look-rest ~ .ts-run[data-group="on"] { grid-row: 2 / -1; }
+    .ts-look-b > .ts-look-rest { grid-column: 1 / -1; grid-row: 1; }
+    .ts-look-b > .ts-top.ts-look-lead { grid-column: 1; grid-row: 1 / -1; border-bottom: 0; border-right: 1px solid var(--wa-line); }
+    .ts-look-b > .ts-look-rest ~ .ts-top.ts-look-lead { grid-row: 2 / -1; }
+    .ts-look-b > .ts-run[data-group="on"] { grid-column: 2; grid-row: 1; }
+    .ts-look-b > .ts-look-rest ~ .ts-run[data-group="on"] { grid-row: 2; }
+    .ts-look-b > .ts-run[data-group="back"] { grid-column: 2; grid-row: 2; border-bottom: 0; }
+    .ts-look-b > .ts-look-rest ~ .ts-run[data-group="back"] { grid-row: 3; }
   }
   @container look (min-width: 1440px) {
     .ts-look-b { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .ts-look-b > .ts-top.ts-look-lead { border-bottom: 0; }
-    .ts-look-b > .ts-run[data-group="back"] { grid-column: 3; grid-row: 1 / -1; border-left: 1px solid var(--wa-line); }
+    .ts-look-b > .ts-run[data-group="on"] { grid-row: 1 / -1; border-bottom: 0; border-right: 1px solid var(--wa-line); }
+    .ts-look-b > .ts-look-rest ~ .ts-run[data-group="on"] { grid-row: 2 / -1; }
+    .ts-look-b > .ts-run[data-group="back"] { grid-column: 3; grid-row: 1 / -1; }
     .ts-look-b > .ts-look-rest ~ .ts-run[data-group="back"] { grid-row: 2 / -1; }
   }
   /* A run of the Look card: its title, then its parts. */
