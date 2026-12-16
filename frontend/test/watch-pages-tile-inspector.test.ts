@@ -454,7 +454,7 @@ describe("the top card", () => {
     expect(top).toEqual(["entity", "tap", "icon", "iconColor", "color", "arrange"]);
     const rest = partIds(cards(text));
     for (const id of top) expect(rest, id).not.toContain(id);
-    for (const [id, title] of [["entity", "Controls"], ["tap", "Tap"], ["icon", "Icon"], ["iconColor", "Icon color"], ["color", "Tile color"], ["arrange", "Inside the tile"]] as const) {
+    for (const [id, title] of [["entity", "Device"], ["tap", "When tapped"], ["icon", "Icon"], ["iconColor", "Icon color"], ["color", "Tile color"], ["arrange", "Inside the tile"]] as const) {
       expect(part(text, id)).toMatch(new RegExp(`<section class="ts-sec ts-top-part" data-part=${id} aria-label=${title}>\\s*<div class="ts-top-lab">`));
     }
   });

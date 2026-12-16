@@ -375,7 +375,7 @@ describe("the inspector's groups", () => {
     expect(text).not.toContain("ts-grp-d");
     expect(text).not.toContain("data-part=size");
     expect(text).toContain(`data-part=arrange aria-label=Layout`);
-    expect(text).toContain("<h4>Visible when</h4>");
+    expect(text).toContain("<h4>Show it</h4>");
     // A light has nothing of its own kind: no kind card.
     expect(text).not.toContain(`class="ts-kind"`);
   });

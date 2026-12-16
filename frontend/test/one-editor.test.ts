@@ -245,7 +245,7 @@ describe("the lines under each picture", () => {
   });
 
   it("titles the inspector's Tile on chips by what a click does, and a kind the screen cannot draw by the kind that does", () => {
-    expect(TILE_ON_TEXT).toBe("Tile on");
+    expect(TILE_ON_TEXT).toBe("Show on");
     expect(tileOnChipTitle("watch", true, true)).toBe("On the watch. Click to take it off the watch.");
     expect(tileOnChipTitle("iphone", false, true)).toBe("Not on the iPhone. Click to put it there.");
     expect(tileOnChipTitle("watch", false, false)).toBe("iPhone only. The watch cannot draw this kind of tile.");

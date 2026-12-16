@@ -190,7 +190,7 @@ describe("what the tile controls", () => {
   it("names the entity by its friendly name, its area and its id, on a row that a click changes", () => {
     const text = flat(inspector(editor(hallPage(), DIMMER)));
     const shows = text.slice(text.indexOf(`data-part=entity`));
-    expect(shows).toContain(`<div class="ts-top-lab"><span>Controls</span></div>`);
+    expect(shows).toContain(`<div class="ts-top-lab"><span>Device</span></div>`);
     expect(shows).toContain(`<div class="ts-entity-pick">`);
     expect(shows).toMatch(/<button type="button" class="ent-pick"[^>]*>.*<span class="ent-name">Smart Plug Dimmer<\/span>\s*<span class="ent-area">Office<\/span>\s*<span class="ent-id mono">light\.smart_plug_dimmer<\/span>/s);
     // A tile always shows an entity, so its row has no x.
@@ -254,13 +254,13 @@ describe("the Watch and iPhone chips", () => {
   it("stand in the head, right after the Name, with no line saying a tile is the same on every device", () => {
     const el = editor(hallPage(), DIMMER);
     const text = flat(inspector(el));
-    const on = text.indexOf(`<div class="pe-tile-screens" role="group" aria-label=Tile on>`);
+    const on = text.indexOf(`<div class="pe-tile-screens" role="group" aria-label=Show on>`);
     expect(on).toBeGreaterThan(-1);
     expect(on).toBeGreaterThan(text.indexOf(`aria-label="Name"`));
     expect(on).toBeLessThan(text.indexOf(`class="ts-head-side"`));
     expect(text.slice(text.indexOf(`<section class="ts-grp" data-group=where `))).not.toContain("pe-tile-screens");
     const line = text.slice(on);
-    expect(line).toContain(`<span class="lt-lead">Tile on</span>`);
+    expect(line).toContain(`<span class="lt-lead">Show on</span>`);
     expect([...line.matchAll(/<span class="lt-name">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(["Watch", "iPhone"]);
     expect(text).not.toContain("Same on every device");
     expect(text).not.toContain("ts-head-applies");

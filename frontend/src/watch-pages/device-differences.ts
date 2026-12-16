@@ -43,7 +43,7 @@ export function screenTitleWord(screen: WatchScreen, phone?: DevicePlatform | nu
 }
 
 /** The words in front of the inspector's Watch and iPhone chips. */
-export const TILE_ON_TEXT = "Tile on";
+export const TILE_ON_TEXT = "Show on";
 
 /** "Watch only" or "iPhone only": a tile on that screen alone, as its badge
  * on the picture and a locked chip's tooltip say it. */

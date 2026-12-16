@@ -275,7 +275,7 @@ describe("the inspector over several tiles", () => {
     expect(text).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: Hold and slide.</p>`);
     // Size is not drawn for a page's tile even alone (the stage sizes it),
     // so the line never names it.
-    expect(text).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: Visible when.</p>`);
+    expect(text).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: Show it.</p>`);
     // State icons and colors are per state of one entity.
     expect(text).toContain("State icons and colors: shown when one tile is picked.");
     expect(text).not.toContain(`class="ts-state-row`);

@@ -1872,7 +1872,7 @@ describe("the two pictures", () => {
     const { el, page, screens, call } = both("T-RIGHT");
     const line = () => call("renderTileScreens", page(), tileIn(page(), "T-RIGHT"));
     const first = flat(line());
-    expect(first).toContain(`<span class="lt-lead">Tile on</span>`);
+    expect(first).toContain(`<span class="lt-lead">Show on</span>`);
     expect([...first.matchAll(/<span class="lt-name">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(["Watch", "iPhone"]);
     // Both ticked, the watch's in its device's color, as the device strip draws it.
     expect(first.match(/aria-checked=true/g)?.length).toBe(2);

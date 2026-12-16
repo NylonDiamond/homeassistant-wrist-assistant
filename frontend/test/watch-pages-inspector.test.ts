@@ -345,7 +345,7 @@ describe("the tile's cards", () => {
     expect(head).not.toContain("Same on every device");
     expect(head).not.toContain("pe-screen-sw");
     const tileOn = head.slice(head.indexOf(`<div class="pe-tile-screens"`), head.indexOf(`<div class="ts-head-side">`));
-    expect(tileOn).toContain(`<span class="lt-lead">Tile on</span>`);
+    expect(tileOn).toContain(`<span class="lt-lead">Show on</span>`);
     expect([...tileOn.matchAll(/<span class="lt-name">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(["Watch", "iPhone"]);
     // Both ticked: a light shows on the watch and on the iPhone.
     expect(tileOn.match(/aria-checked=true/g)?.length).toBe(2);
@@ -377,7 +377,7 @@ describe("the tile's cards", () => {
     expect(group(body, "does")).toContain("data-part=tapAnimation ");
     expect(body).not.toContain(`class="ts-kind"`);
     // No Size: dragging the tile or its corner on the stage moves and sizes it.
-    expect(titles(group(body, "where"))).toEqual(["Visible when"]);
+    expect(titles(group(body, "where"))).toEqual(["Show it"]);
     // Inside the tile, in the top card: the looks beside the live tile.
     const layout = text.slice(text.indexOf("data-part=arrange"), text.indexOf(`<div class="ts-cards"`));
     expect(layout).toContain("aria-label=Look");
@@ -476,7 +476,7 @@ describe("the tile's cards", () => {
   it("head every section the same calm way: its title in sentence case, no badge, no fold", () => {
     const text = flat(inspector(editor(hallPage(), DIMMER)));
     const body = text.slice(text.indexOf(`<div class="ts-cards"`));
-    for (const title of ["Icon", "When it is off", "Glow", "Background", "Border", "Name", "State", "Hold and slide", "Visible when"]) {
+    for (const title of ["Icon", "When it is off", "Glow", "Background", "Border", "Name", "State", "Hold and slide", "Show it"]) {
       const c = card(body, title);
       expect(c, title).toMatch(new RegExp(`^<section class="ts-sec" data-part=\\w+ aria-label=${title}>\\s*<div class="ts-sec-h"><h4>${title}</h4>`));
       expect(c, title).not.toContain(`class="swatch"`);
@@ -492,7 +492,7 @@ describe("the tile's cards", () => {
     const text = flat(inspector(editor(hallPage(), DIMMER)));
     const top = text.slice(text.indexOf(`<section class="ts-top" `), text.indexOf(`<div class="ts-cards"`));
     expect(top).not.toContain("<h4>");
-    expect([...top.matchAll(/<div class="ts-top-lab">(?:<[^>]*>)*?<span>([^<]+)<\/span><\/div>/g)].map((m) => m[1])).toEqual(["Controls", "Tap", "Icon", "Icon color", "Tile color", "Inside the tile"]);
+    expect([...top.matchAll(/<div class="ts-top-lab">(?:<[^>]*>)*?<span>([^<]+)<\/span><\/div>/g)].map((m) => m[1])).toEqual(["Device", "When tapped", "Icon", "Icon color", "Tile color", "Inside the tile"]);
   });
 
   it("keep one badge table: Content for what the tile is about, Look, Extras, States, Tap and Position", () => {
@@ -634,7 +634,7 @@ describe("the inspector with several tiles picked", () => {
     // the group's grey line names; the line never names Size, which one
     // tile alone does not show either.
     expect(text).not.toContain("<h4>Size");
-    expect(text).toMatch(/<p class="hint keep ts-picked-off">Shown when one tile is picked: Visible when[^<]*\.<\/p>/);
+    expect(text).toMatch(/<p class="hint keep ts-picked-off">Shown when one tile is picked: Show it[^<]*\.<\/p>/);
     expect(text).not.toMatch(/ts-picked-off">[^<]*Size/);
   });
 

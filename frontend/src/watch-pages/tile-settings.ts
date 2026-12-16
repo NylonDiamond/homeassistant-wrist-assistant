@@ -1132,10 +1132,10 @@ const PART_TITLES: Readonly<Partial<Record<TileInspectorPart, string>>> = {
   whenOff: "When it is off",
   tapAnimation: "Tap animation",
   text: "Name",
-  visibility: "Visible when",
+  visibility: "Show it",
   arrange: "Layout",
-  entity: "Controls",
-  tap: "Tap",
+  entity: "Device",
+  tap: "When tapped",
   ask: "Ask first",
   action: "Hold and slide",
 };
@@ -1522,7 +1522,7 @@ function renderPart(host: TileSettingsHost, part: TileInspectorPart, changed: bo
 }
 
 /** The parts whose one row names them already, so they need no heading. */
-const HEADLESS_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["tapAnimation"]);
+const HEADLESS_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["tapAnimation", "background"]);
 
 /** The parts of the top card and of the Look card's lead that are one large
  * row: the title on the left, the control after (`renderTopPart`). */
@@ -1709,7 +1709,8 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
       ${slideOpen ? html`<div id="ts-fold-slide">${slide.map((p) => renderPart(host, p, changedOf(p), ex, "none"))}</div>` : nothing}
     </section>`;
 
-  return html`<div class="ts-root ts-insp">
+  const own = tileOwnColor(host);
+  return html`<div class="ts-root ts-insp" style=${own === undefined ? "" : `--ts-tile:${own}`}>
     ${topCard}
     <div class="ts-cards">
       ${lookCard}
@@ -3094,7 +3095,7 @@ function renderShowTile(host: TileSettingsHost): TemplateResult {
     host.requestUpdate();
   };
   return html`<div class="ts-sub">
-    <div class="ts-stack">${segField<WatchShowTileMode>("Show tile", mode, SHOW_TILE_CHOICES, (v) => pick(v), { titles: SHOW_TILE_TITLES })}</div>
+    <div class="ts-stack">${segField<WatchShowTileMode>("Show it", mode, SHOW_TILE_CHOICES, (v) => pick(v), { titles: SHOW_TILE_TITLES })}</div>
     ${mode === "always"
       ? html`<div class="hint ts-under">The ${hostDeviceNoun(host)} always shows this tile.</div>`
       : mode === "on"
@@ -4116,7 +4117,7 @@ function renderOnRows(host: TileSettingsHost, parts: readonly TileInspectorPart[
     <div class="ts-row ts-row-h" aria-hidden="true"><span></span><span></span><span>Style</span><span>Color</span><span>Size</span><span></span></div>
     ${rows.map(draw)}
     ${state?.empty === true ? html`<p class="hint keep ts-rows-none">${watchStateEmptyText()}</p>` : nothing}
-    ${state === undefined ? nothing : resetRow(host, "state", "State")}
+    ${state === undefined ? nothing : resetRow(host, "state", "Status")}
   </fieldset>`;
 }
 
@@ -4542,15 +4543,23 @@ const BACKGROUND_READ = {
   size: (t: WatchPageTile) => watchTileBackgroundSettings(t).size,
 };
 
+/** The picked tile's own color as One Look fills a tile with it, for what
+ * the inspector draws in it (the pattern thumbs, the Look card's light).
+ * Undefined while the picked tiles differ in color, and for a tile with no
+ * color to read. */
+function tileOwnColor(host: TileSettingsHost): string | undefined {
+  if (host.domainStyle === true || pickedMixed(host, (t) => watchTileIconSettings(t).color)) return undefined;
+  const own = oneLookOwnGlyph(watchColorEnds(watchTileIconSettings(host.tile).color ?? kindDefaults(host).color)?.from);
+  return own === undefined ? undefined : oneLookHex(oneLookDeepenForWhite(own));
+}
+
 function renderBackground(host: TileSettingsHost): TemplateResult {
   const g = watchTileBackgroundSettings(host.tile);
   const reset = (key: string) => resetValue("background", key);
   // The pattern's thumbs stand on the tile's own color, as One Look fills it,
   // so a thumb shows the pattern as the tile will. Picked tiles that differ
   // in color, and a tile with none, get the neutral ground.
-  const own = pickedMixed(host, (t) => watchTileIconSettings(t).color) ? undefined
-    : oneLookOwnGlyph(watchColorEnds(watchTileIconSettings(host.tile).color ?? kindDefaults(host).color)?.from);
-  const ground = own === undefined ? PATTERN_GROUND : oneLookHex(oneLookDeepenForWhite(own));
+  const ground = tileOwnColor(host) ?? PATTERN_GROUND;
   return html`
     <div class="ts-short">${shortPictureRow(host, "pattern", "Pattern", "backgroundPattern", g.pattern, setWatchTilePattern, {
       picture: (v) => patternSwatch(v, ground), size: "thumb", read: BACKGROUND_READ.pattern, tryName: "Pattern",
@@ -5058,6 +5067,58 @@ export const tileSettingsStyles = css`
   .ts-kind > .ts-sec + .ts-sec { padding-top: 10px; border-top: 1px solid var(--wa-line); }
   .ts-kind > :not(.ts-sec-h):not(.ts-sec) { margin: 2px 0 10px; }
   .ts-dot { display: block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ts-blue); }
+  /* The inspector's finish. The Look card carries the picked tile's color
+     (\`--ts-tile\`, \`tileOwnColor\`) as a soft light from its top left corner,
+     and the mark of its heading is that color. Boxes and segments are wells
+     pressed into the card, and what is picked stands raised on them. Things
+     move only as an answer to a touch: a press goes in, a switch lands with
+     a small spring, what More opens slides in. None of it moves under
+     reduced motion. Plan: app repo docs/panel_simple_editor_plan_2026-12.md,
+     step 7. */
+  .ts-insp { --ts-tile: var(--wa-accent); --ts-spring: cubic-bezier(.3, 1.45, .5, 1); --ts-well: inset 0 1px 2px rgba(0, 0, 0, .16); }
+  .ts-insp .ts-grp, .ts-insp > .ts-top { box-shadow: var(--wa-shadow-card, 0 1px 2px rgba(0, 0, 0, .12)), inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent); }
+  .ts-insp .ts-grp.ts-look {
+    background: radial-gradient(120% 340px at 0% 0%, color-mix(in srgb, var(--ts-tile) 16%, transparent), transparent 72%), var(--wa-card);
+    border-color: color-mix(in srgb, var(--ts-tile) 22%, var(--wa-line));
+  }
+  .ts-insp .ts-grp.ts-look > .ts-grp-h::before { width: 4px; height: 14px; background: var(--ts-tile); box-shadow: 0 0 12px color-mix(in srgb, var(--ts-tile) 75%, transparent); }
+  .ts-insp .ts-grp.ts-look > .ts-grp-h .ts-grp-t { font-size: 13.5px; }
+  .ts-insp :is(input[type=text], input[type=number], select, textarea):not(:focus-visible) { box-shadow: var(--ts-well); }
+  .ts-insp :is(input[type=text], input[type=number], select, textarea) { transition: border-color .15s ease-out, box-shadow .15s ease-out; }
+  .ts-insp :is(input[type=text], input[type=number], select, textarea):hover:not(:disabled):not(:focus-visible) { border-color: color-mix(in srgb, var(--wa-ink) 30%, var(--wa-line-strong)); }
+  .ts-insp :is(.seg.wide, .pc-seg) { background: var(--wa-field); box-shadow: inset 0 0 0 1px var(--wa-line-strong), var(--ts-well); }
+  .ts-insp .seg.wide button.on, .ts-insp .pc-opt.pc-seg-opt.on, .ts-insp .ts-groups .pc-opt.pc-seg-opt.on {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .32), inset 0 1px 0 color-mix(in srgb, #fff 12%, transparent); outline: 0;
+  }
+  .ts-insp :is(.seg.wide button, .pc-opt.pc-seg-opt) { transition: background-color .15s ease-out, color .15s ease-out; }
+  .ts-insp .ts-groups .pc-field:not(.pc-size-swatch):not(.pc-size-map):not(.pc-size-thumb) .pc-group {
+    border-color: transparent; background: var(--wa-field); box-shadow: inset 0 0 0 1px var(--wa-line-strong), var(--ts-well);
+  }
+  .ts-insp .ts-groups .pc-field:not(.pc-size-swatch):not(.pc-size-map):not(.pc-size-thumb) .pc-opt.on {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .32), inset 0 1px 0 color-mix(in srgb, #fff 12%, transparent);
+  }
+  /* What is picked among pictures stands in the tile's own light. */
+  .ts-insp .pc-size-thumb .pc-opt.on { border-color: color-mix(in srgb, var(--ts-tile) 70%, var(--wa-ink)); background: color-mix(in srgb, var(--ts-tile) 12%, transparent); }
+  .ts-insp .pc-size-thumb .pc-opt.on .pc-pic { box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 22%, transparent), 0 8px 18px -8px var(--ts-tile); }
+  .ts-insp .ts-st.on .ts-st-face { box-shadow: 0 8px 18px -8px var(--ts-tile); }
+  /* A press goes in, and comes back with a small spring. */
+  .ts-insp :is(.pc-opt, .ts-st, .ts-well, .ts-row-more, .ts-fold-btn) { transition: transform .2s var(--ts-spring), background-color .15s ease-out, border-color .15s ease-out; }
+  .ts-insp :is(.pc-opt, .ts-st, .ts-well):active:not(:disabled) { transform: scale(.96); transition-duration: .06s; }
+  .ts-insp .ts-swatch { transition: transform .2s var(--ts-spring), box-shadow .15s ease-out; }
+  .ts-insp .ts-swatch:active:not(:disabled) { transform: scale(.9); transition-duration: .06s; }
+  .ts-insp input[type=checkbox]::after { transition: transform .26s var(--ts-spring); }
+  .ts-insp input[type=checkbox]:active:not(:disabled)::after { transform: scaleX(1.18); }
+  .ts-insp input[type=checkbox]:checked:active:not(:disabled)::after { transform: translateX(12px) scaleX(1.18); }
+  /* What a press opens slides in under it. */
+  .ts-insp :is(.ts-row-x, .ts-states-strip, .ts-state-part) { animation: ts-reveal .22s ease-out; }
+  @keyframes ts-reveal { from { opacity: 0; transform: translateY(-5px); } }
+  @media (prefers-reduced-motion: reduce) {
+    .ts-insp :is(.pc-opt, .ts-st, .ts-well, .ts-swatch, .ts-row-more, .ts-fold-btn), .ts-insp input[type=checkbox]::after { transition: none; }
+    .ts-insp :is(.pc-opt, .ts-st, .ts-well, .ts-swatch):active:not(:disabled) { transform: none; }
+    .ts-insp input[type=checkbox]:active:not(:disabled)::after { transform: none; }
+    .ts-insp input[type=checkbox]:checked:active:not(:disabled)::after { transform: translateX(14px); }
+    .ts-insp :is(.ts-row-x, .ts-states-strip, .ts-state-part) { animation: none; }
+  }
   /* What is on the tile: a row for each part. Wide, one line under the
      headings Style, Color and Size; narrow, the name and the size on one
      line and the style and the color under them. */
