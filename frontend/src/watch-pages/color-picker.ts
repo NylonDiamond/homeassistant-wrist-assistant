@@ -147,8 +147,8 @@ export function swatchRow(
       const on = sameWatchColor(current, value);
       const name = ends.from === ends.to ? ends.from : `Gradient from ${ends.from} to ${ends.to}`;
       const tryIt = trial === undefined ? nothing : () => trial.swatch(value, name);
-      return html`<button type="button" class="ts-swatch ${on ? "on" : ""} ${folded.has(i) ? "ts-more" : ""}" aria-pressed=${on ? "true" : "false"}
-        title=${name} aria-label=${name}
+      return html`<button type="button" class="ts-swatch ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"}
+        title=${name} aria-label=${name} data-fold=${folded.has(i) ? "" : nothing}
         style=${`--sw:linear-gradient(135deg, ${ends.from}, ${ends.to})`}
         @pointerenter=${tryIt} @focus=${tryIt}
         @click=${() => { pick(value); trial?.end(); }}></button>`;

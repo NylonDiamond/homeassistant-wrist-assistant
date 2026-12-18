@@ -1394,7 +1394,8 @@ describe("the Live strip", () => {
 });
 
 describe("the Live preview switch", () => {
-  const tools = (text: string): string => text.slice(text.indexOf(`<div class="stage-tools pe-dock"`));
+  // The dock is one floating bar now (pe-fbar): its states, zoom and switches.
+  const tools = (text: string): string => text.slice(text.indexOf(`<div class="stage-tools pe-dock pe-fbar"`));
 
   it("is a switch in the stage's dock with an instant hint, off by default, saying what off draws", () => {
     const { el, body } = editor();
@@ -1423,7 +1424,7 @@ describe("the Live preview switch", () => {
     expect(css).toMatch(/\.pe-state-chips\s*\{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto/);
     expect(css).not.toMatch(/\.pe-state-chips\s*\{[^}]*flex-wrap: wrap/);
     expect(rule(css, ".vchip.vpill.pe-states")).toContain("height: 32px");
-    expect(rule(css, "button.pe-state-chip")).toContain("flex: none");
+    expect(css).toMatch(/\n\s*button\.pe-state-chip\s*\{[^}]*flex: none/);
     // A mouse wheel scrolls the chips across while they overflow.
     const text = editor("T-RIGHT").body();
     expect(text).toMatch(/<div class="pe-state-chips" role="group" aria-label=[^>]*@wheel=/);

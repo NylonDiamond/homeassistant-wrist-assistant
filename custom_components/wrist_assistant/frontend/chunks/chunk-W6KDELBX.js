@@ -1,4 +1,4 @@
-import{c as h}from"./chunk-TIDKM3SG.js";import{kh as l}from"./chunk-YYQLKL2J.js";import{b as p,f as n,i as r}from"./chunk-6ZDBXU6B.js";var g="Hidden here",f="Not shared";function w(e){let o=e.add,d=o===void 0?e.change:void 0,a=o===void 0||e.strip!==!0?r:n`<li class="hl-line hl-new"><button type="button" class="hl-new-btn" title=${o.title} @click=${o.onClick}>
+import{c as h}from"./chunk-LIXU7HJL.js";import{kh as l}from"./chunk-YYQLKL2J.js";import{b as p,f as n,i as r}from"./chunk-6ZDBXU6B.js";var g="Hidden here",f="Not shared";function w(e){let o=e.add,d=o===void 0?e.change:void 0,a=o===void 0||e.strip!==!0?r:n`<li class="hl-line hl-new"><button type="button" class="hl-new-btn" title=${o.title} @click=${o.onClick}>
         <span class="hl-new-ic" aria-hidden="true">${l("plus")}</span><span>${o.label}</span></button></li>`;return n`<section class="hl-group" data-group=${e.key} aria-label=${e.title} style=${`--h:${e.hue}`}>
     <div class="hl-head">
       <h3 class="hl-title">${e.title}</h3>

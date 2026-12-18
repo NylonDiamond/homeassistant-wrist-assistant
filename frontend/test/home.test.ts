@@ -421,11 +421,14 @@ describe("the shell's and Home's look", () => {
     expect(title).toContain("letter-spacing");
   });
 
-  it("shows every word: no ellipsis anywhere on Home, a long name or fact wraps instead", () => {
+  it("shows every word: a long fact wraps, and only a device row's name keeps to one line", () => {
     const text = homeStyles.cssText;
-    expect(text).not.toContain("text-overflow");
     const rule = (sel: string) => text.slice(text.indexOf(sel), text.indexOf("}", text.indexOf(sel)));
-    for (const sel of [".hb-row-name {", ".hb-row-sub {", ".hb-facts {", ".hb-name h2 {", ".hb-person-name {", ".hb-door-l {"]) {
+    // The device list is one line a device (Jesse, 2026-12-18, mock A2): its
+    // name ends in an ellipsis there, and the row's title holds all of it.
+    expect(rule(".hb-row-name {")).toContain("text-overflow: ellipsis");
+    expect(text.split("text-overflow").length - 1).toBe(2);
+    for (const sel of [".hb-row-sub {", ".hb-facts {", ".hb-name h2 {", ".hb-person-name {", ".hb-door-l {"]) {
       expect(rule(sel), sel).toContain("overflow-wrap: anywhere");
     }
   });

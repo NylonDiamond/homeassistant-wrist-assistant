@@ -46,7 +46,7 @@ describe("Home's page", () => {
   it("is a device browser: the side bar of devices, and the picked device beside it", () => {
     expect(home).toContain(`<aside class="hb-side" aria-label="Devices">`);
     expect(home).toContain("const pick = own?.owner ?? homePickOf(devices, this.homePick, (id) => this.ownerOf(id));");
-    expect(home).toContain("${all ? this.renderHomeAll() : this.renderHomeDetail(row, column ?? [], own)}");
+    expect(home).toContain("${all ? this.renderHomeAll() : this.renderHomeDetail(row, column ?? [], own, this.renderDeviceHero(row, groups, elapsed))}");
     expect(method("  private renderHomeAllRow(")).toContain(`<span class="hb-row-name">All devices</span>`);
     // All devices leads the side bar, under the title and + Pair (plan step 6).
     expect(home.indexOf("${this.renderHomeAllRow(devices.length)}")).toBeLessThan(home.indexOf("${groups.map("));
@@ -126,7 +126,9 @@ describe("Home's device rows", () => {
   it("marks a watch that could not use the last save in red, and an asleep one in grey with how long", () => {
     expect(row).toContain(`const state = gone ? "" : asleep ? "asleep" : rejected ? "rejected" : d.sync;`);
     expect(row).toContain("syncRowWords(device)");
-    expect(row).toContain(`<span class="hb-asleep">\${asleepRowWords(device)}</span>`);
+    // One line a row: the asleep words go in its tip, with what it holds.
+    expect(row).toContain("asleep ? `${homeRowSub(d.kind, held, undefined, this.homePageCount(d))}, ${asleepRowWords(device)}`");
+    expect(row).toContain(`<span class="hb-row-word \${word.tone}">\${word.text}</span>`);
   });
 });
 
@@ -152,7 +154,7 @@ describe("Home's picked device", () => {
     expect(hero).toContain("<h2>${row.name}</h2>");
     expect(hero).toContain("${whose} · ${facts}");
     expect(hero).not.toContain("hb-call");
-    expect(home).toContain("hero: this.renderDeviceHero(row, groups, elapsed),");
+    expect(home).toContain("this.renderDeviceHero(row, groups, elapsed))}");
   });
 
   it("slides a newly picked device in, unless the person asks for less motion", () => {
@@ -263,7 +265,7 @@ describe("Home's picked device", () => {
     expect(hero).toContain("@click=${moreRun(askRemove)}>${uiIcon(\"delete\")}<span>Remove device…</span></button>");
     expect(hero.indexOf("Copy device address")).toBeLessThan(hero.indexOf("Remove device…</span></button>`}"));
     expect(detail).toContain("@click=${() => void this.forgetDeviceNow(ownerId)}");
-    expect(detail).toContain("${this.deviceForgetAsk ? ask : gone ? goneNote : nothing}");
+    expect(detail).toContain(`\${this.deviceForgetAsk ? html\`<h3 class="hb-ask-h">Remove “\${row.name}”?</h3>\${ask}\` : gone ? goneNote : nothing}`);
   });
 
   it("renames the device through the integration, from its ··· menu, for everyone", () => {

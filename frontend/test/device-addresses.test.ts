@@ -350,10 +350,9 @@ describe("the panel's wiring", () => {
     expect(detail).not.toContain(`row.kind === "watch" && !this.deviceForgetAsk`);
     expect(detail).not.toContain("ADDRESSES_BUTTON");
     expect(SOURCE).not.toContain("ADDRESSES_BUTTON");
-    // Under the part's head and its transient info, over the lineup.
-    expect(detail.indexOf(`<div class="hb-ctop">`)).toBeLessThan(detail.indexOf("${addresses}"));
-    expect(detail.indexOf(`html\`<div class="hb-info">`)).toBeLessThan(detail.indexOf("${addresses}"));
-    expect(detail.indexOf("${addresses}")).toBeLessThan(detail.indexOf("${body}"));
+    // On What's on it, over the lineup; the transient info is drawn above.
+    expect(detail.indexOf(`html\`<div class="hb-info">`)).toBeGreaterThan(-1);
+    expect(detail).toContain("html`${addresses}${this.renderHomeLineup(row)}`");
     expect(detail).toContain("renaming || this.deviceForgetAsk || gone ? html`<div class=\"hb-info\">");
   });
 

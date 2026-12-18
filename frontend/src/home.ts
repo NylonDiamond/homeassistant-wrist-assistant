@@ -967,7 +967,7 @@ export const homeStyles = css`
        wait first, so a pointer passing over it does not open it. */
     .hb .hb-side:is(:hover, :focus-within) {
       flex-basis: 280px; max-width: 280px; margin-right: -204px; z-index: 30;
-      box-shadow: inset -1px 0 0 var(--wa-line), 18px 0 40px -12px rgb(0 0 0 / .55);
+      box-shadow: inset -1px 0 0 var(--wa-line), var(--wa-shadow-pop);
       transition: flex-basis .22s cubic-bezier(.2, .8, .2, 1) .1s, max-width .22s cubic-bezier(.2, .8, .2, 1) .1s,
         margin-right .22s cubic-bezier(.2, .8, .2, 1) .1s, box-shadow .22s ease .1s;
     }

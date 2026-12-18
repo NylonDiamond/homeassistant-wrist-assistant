@@ -5130,7 +5130,7 @@ export const tileSettingsStyles = css`
   .ts-top .ts-swatches { gap: 7px; }
   .ts-top .ts-swatch { width: 24px; height: 24px; }
   /* The fold: the swatches after the first ones wait behind More colors. */
-  .ts-swatches:not([data-more]) > .ts-swatch.ts-more { display: none; }
+  .ts-swatches:not([data-more]) > .ts-swatch[data-fold] { display: none; }
   button.ts-more-btn {
     align-self: center; height: 26px; padding: 0 8px; border: 0; border-radius: 999px; background: none; cursor: pointer;
     font: inherit; font-size: 13px; font-weight: 600; color: var(--wa-primary-text, var(--wa-green)); white-space: nowrap;
