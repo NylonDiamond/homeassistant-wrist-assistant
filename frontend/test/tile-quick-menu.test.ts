@@ -11,6 +11,7 @@ import {
   tileQuickMenuDomain,
   tileQuickMenuSets,
   tileQuickMenuTypeName,
+  sameEntityMenu,
   withEntityMenuOf,
 } from "../src/watch-menus/tile-quick-menu.js";
 import { addWatchMenuOverride, watchMenuOverrideIds, watchMenuSlots, watchMenusDefaults } from "../src/watch-menus/model.js";
@@ -69,5 +70,13 @@ describe("the Quick menu box", () => {
     expect(ringPlaceAt(-60, 60)).toBe("bottomLeft");
     expect(ringPlaceAt(-70, -50)).toBe("topLeft");
     expect(ringPlaceAt(10, 10)).toBeUndefined();
+  });
+
+  it("sameEntityMenu tells whether two menus give the entity the same own menu", () => {
+    const base = watchMenusDefaults();
+    const own = addWatchMenuOverride(base, "light.desk");
+    expect(sameEntityMenu(base, base, "light.desk")).toBe(true);
+    expect(sameEntityMenu(base, own, "light.desk")).toBe(false);
+    expect(sameEntityMenu(own, withEntityMenuOf(base, own, "light.desk"), "light.desk")).toBe(true);
   });
 });

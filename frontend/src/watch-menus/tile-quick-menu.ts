@@ -147,6 +147,15 @@ export function withEntityMenuOf(document: MenusDocument, from: MenusDocument, e
   return withWatchMenuSlots(document, ref, structuredClone(watchMenuSlots(from, ref)));
 }
 
+/** Whether two menus hold the same own menu for `entityId`, or both none. */
+export function sameEntityMenu(a: MenusDocument, b: MenusDocument, entityId: string): boolean {
+  const has = (d: MenusDocument) => watchMenuOverrideIds(d).includes(entityId);
+  if (has(a) !== has(b)) return false;
+  if (!has(a)) return true;
+  const ref: MenuListRef = { list: "entity", entityId };
+  return JSON.stringify(watchMenuSlots(a, ref)) === JSON.stringify(watchMenuSlots(b, ref));
+}
+
 /** A list of names in words: "A", "A and B", "A, B and C". */
 function andList(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? "";
@@ -230,21 +239,37 @@ export class QuickMenuEdits {
     }, (err: unknown) => failed(libraryErrorText(err))).finally(() => this.reading.delete(key));
   }
 
-  /** Apply `change` to the menu for `entityId`. Whether it changed it. */
-  edit(set: TileQuickMenuSet, entityId: string, change: (d: MenusDocument) => MenusDocument): boolean {
+  /** Apply `change` to the menu of `shown`, and give every other menu of
+   * `sets` the same own menu for `entityId` (Jesse, 2026-12-17: a chip per
+   * menu sent his edit to Chen's devices, not his iPhone). Whether anything
+   * changed. Nothing changes while a menu of `sets` is still being read. */
+  editEvery(sets: readonly TileQuickMenuSet[], shown: TileQuickMenuSet, entityId: string, change: (d: MenusDocument) => MenusDocument): boolean {
     if (this.saving) return false;
-    const key = QuickMenuEdits.keyOf(set);
-    const document = this.documentOf(set);
-    if (document === undefined) return false;
-    const next = change(document);
+    const documents = sets.map((s) => this.documentOf(s));
+    // `sets` is made again on every draw, so the shown one is found by key.
+    const at = sets.findIndex((s) => QuickMenuEdits.keyOf(s) === QuickMenuEdits.keyOf(shown));
+    if (at < 0 || documents.some((d) => d === undefined)) return false;
+    const next = change(documents[at]!);
+    let any = false;
+    sets.forEach((set, i) => {
+      const document = documents[i]!;
+      const want = i === at ? next : withEntityMenuOf(document, next, entityId);
+      if (i !== at && sameEntityMenu(document, want, entityId)) return;
+      if (this.put(set, entityId, document, want)) any = true;
+    });
+    if (any) this.changed();
+    return any;
+  }
+
+  private put(set: TileQuickMenuSet, entityId: string, document: MenusDocument, next: MenusDocument): boolean {
     if (next === document) return false;
+    const key = QuickMenuEdits.keyOf(set);
     const was = this.pending.get(key);
     const base = was?.base ?? (set.menuId === undefined ? undefined : this.held.get(key)?.revision);
     if (set.menuId !== undefined && base === undefined) return false;
     const entities = new Set(was?.entities ?? []);
     entities.add(entityId);
     this.pending.set(key, { menuId: set.menuId, owners: [...set.owners], document: next, base, entities });
-    this.changed();
     return true;
   }
 
@@ -333,8 +358,6 @@ export class WaTileQuickMenu extends LitElement {
   @property({ attribute: false }) statusPagesKnown = false;
   @property({ attribute: false }) httpLibrary: "held" | "empty" | undefined = undefined;
 
-  /** The menu set picked by its menu id ("" for the app's own menu). */
-  @state() private picked: string | undefined;
   @state() private note: string | undefined;
   @state() private selected: string | undefined;
 
@@ -369,19 +392,27 @@ export class WaTileQuickMenu extends LitElement {
   }
 
   protected override updated(): void {
-    const menuId = this.shownSet()?.menuId;
-    if (menuId === undefined || this.hass === undefined) return;
-    const known = this.library === undefined ? undefined : libraryMenu(this.library, menuId)?.revision;
-    quickMenuEdits.follow(this.hass, menuId, known, (text) => { this.note = text; });
+    const hass = this.hass;
+    if (hass === undefined) return;
+    for (const set of this.sets()) {
+      if (set.menuId === undefined) continue;
+      const known = this.library === undefined ? undefined : libraryMenu(this.library, set.menuId)?.revision;
+      quickMenuEdits.follow(hass, set.menuId, known, (text) => { this.note = text; });
+    }
   }
 
   private sets(): TileQuickMenuSet[] {
     return tileQuickMenuSets(this.library, this.owners);
   }
 
+  /** The menu drawn: the first of the page's devices' menus that gives the
+   * entity its own menu, else the first. Every edit goes to all of them. */
   private shownSet(): TileQuickMenuSet | undefined {
     const sets = this.sets();
-    return sets.find((s) => (s.menuId ?? "") === this.picked) ?? sets[0];
+    return sets.find((s) => {
+      const d = quickMenuEdits.documentOf(s);
+      return d !== undefined && watchMenuOverrideIds(d).includes(this.entityId);
+    }) ?? sets[0];
   }
 
   private documentOf(set: TileQuickMenuSet): MenusDocument | undefined {
@@ -390,7 +421,7 @@ export class WaTileQuickMenu extends LitElement {
 
   private edit(set: TileQuickMenuSet, change: (d: MenusDocument) => MenusDocument): boolean {
     this.note = undefined;
-    return quickMenuEdits.edit(set, this.entityId, change);
+    return quickMenuEdits.editEvery(this.sets(), set, this.entityId, change);
   }
 
   // ── drawing ────────────────────────────────────────────────────────────
@@ -427,17 +458,7 @@ export class WaTileQuickMenu extends LitElement {
     const set = this.shownSet() ?? sets[0]!;
     const document = this.documentOf(set);
     const typeName = tileQuickMenuTypeName(entityId);
-    const chips = sets.length < 2 ? nothing : html`<div class="qm-sets" role="radiogroup" aria-label="Menu to edit">
-        ${sets.map((s) => {
-          const on = s === set;
-          const who = s.owners.length === 1 ? ownerNames(s.owners, this.devices)[0] ?? "1 device" : `${s.owners.length} devices`;
-          return html`<button type="button" class="qm-set ${on ? "on" : ""}" role="radio" aria-checked=${on ? "true" : "false"}
-            @click=${() => { this.picked = s.menuId ?? ""; this.selected = undefined; }}>
-            <b>${s.name}</b><small>${who}</small></button>`;
-        })}
-      </div>
-      <p class="qm-line">Your devices use ${sets.length} menus. Pick one to edit.</p>`;
-    if (document === undefined) return html`${chips}<p class="qm-line">Reading the menu…</p>`;
+    if (document === undefined || sets.some((s) => quickMenuEdits.documentOf(s) === undefined)) return html`<p class="qm-line">Reading the menu…</p>`;
     const own = watchMenuOverrideIds(document).includes(entityId);
     const ref: MenuListRef = { list: "entity", entityId };
     const slots = own ? watchMenuSlots(document, ref) : watchMenuEffectiveSlots(document, tileQuickMenuDomain(entityId));
@@ -448,11 +469,13 @@ export class WaTileQuickMenu extends LitElement {
     });
     const host = this.viewHost(set, document);
     const slot = own && this.selected !== undefined ? slots.find((s) => sameId(watchMenuSlotId(s), this.selected)) : undefined;
-    const names = ownerNames(set.owners, this.devices);
+    const names = ownerNames(sets.flatMap((s) => s.owners), this.devices);
     const entityName = this.entityName();
-    const otherDoc = (s: TileQuickMenuSet) => (s.menuId === undefined ? undefined : quickMenuEdits.documentOf(s));
-    const other = own ? undefined : sets.find((s) => s !== set && otherDoc(s) !== undefined && watchMenuOverrideIds(otherDoc(s)!).includes(entityId));
-    return html`${chips}
+    // Devices whose menu does not hold this one yet, from before every edit
+    // went to all of them.
+    const behind = sets.filter((s) => !sameEntityMenu(quickMenuEdits.documentOf(s)!, document, entityId));
+    const behindNames = ownerNames(behind.flatMap((s) => s.owners), this.devices);
+    return html`
       <div class="qm-mode">${mode}</div>
       <div class="qm-grid ${own ? "own" : "type"}">
         ${this.renderRing(set, document, slots, own)}
@@ -465,16 +488,18 @@ export class WaTileQuickMenu extends LitElement {
           <p class="qm-line">Shows on every tile of ${entityName}${names.length === 0 ? "" : html`, on ${andList(names)}`}.</p>
           <button type="button" class="pe-btn" @click=${() => { this.edit(set, (d) => removeWatchMenuOverride(d, entityId)); this.selected = undefined; }}>
             ${uiIcon("undo")}<span>Back to the ${typeName.toLowerCase()}</span></button>
-        </div>`
+        </div>
+        ${behind.length === 0 ? nothing : html`<div class="qm-foot qm-behind">
+          <p class="qm-line warn">${behindNames.length === 0 ? "Some devices" : andList(behindNames)} still ${behindNames.length === 1 ? "uses" : "use"} the ${typeName.toLowerCase()} for it.</p>
+          <button type="button" class="pe-btn pe-go" @click=${() => this.edit(set, (d) => d)}>
+            ${uiIcon("duplicate")}<span>Use it there too</span></button>
+        </div>`}`
       : html`
-        <p class="qm-line">${tileQuickMenuDomain(entityId) === "all" ? `This tile uses the All menu` : `Every ${typeName.replace(/ menu$/, "").toLowerCase()} uses the ${typeName.toLowerCase()}`}. It is part of ${set.name}${names.length === 0 ? "" : html`, on ${andList(names)}`}.</p>
+        <p class="qm-line">${tileQuickMenuDomain(entityId) === "all" ? `This tile uses the All menu` : `Every ${typeName.replace(/ menu$/, "").toLowerCase()} uses the ${typeName.toLowerCase()}`}.${sets.length === 1 ? html` It is part of ${set.name}${names.length === 0 ? "" : html`, on ${andList(names)}`}.` : nothing}</p>
         <div class="qm-acts">
           <button type="button" class="pe-btn pe-go" @click=${() => this.edit(set, (d) => addWatchMenuOverride(d, entityId))}>
             ${uiIcon("plus")}<span>Give it its own menu</span></button>
-          ${other?.menuId === undefined ? nothing : html`<button type="button" class="pe-btn"
-            @click=${() => this.edit(set, (d) => withEntityMenuOf(d, otherDoc(other)!, entityId))}>
-            ${uiIcon("duplicate")}<span>Copy from ${other.name}</span></button>`}
-          ${set.menuId === undefined ? nothing : html`<button type="button" class="pe-btn"
+          ${set.menuId === undefined || sets.length > 1 ? nothing : html`<button type="button" class="pe-btn"
             @click=${() => { navigatePanel(undefined, libraryItemPath("menus", set.menuId!)); }}>
             ${uiIcon("radial")}<span>Edit the ${typeName.toLowerCase()}</span></button>`}
         </div>`}
@@ -681,17 +706,6 @@ export class WaTileQuickMenu extends LitElement {
     .qm-line { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--wa-muted); }
     .qm-line.warn { color: var(--wa-amber); }
     .qm-mode .field { padding: 0; }
-    .qm-sets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 2px; }
-    .qm-set {
-      display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 10px;
-      border: 1px solid var(--wa-line); border-radius: 10px; background: transparent; color: var(--wa-ink);
-      font: inherit; text-align: left; cursor: pointer;
-    }
-    .qm-set b { font-size: 12.5px; font-weight: 600; }
-    .qm-set small { font-size: 11.5px; color: var(--wa-muted); }
-    .qm-set.on { background: var(--wa-sel-bg); border-color: var(--wa-sel-ring); }
-    .qm-set:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-    .qm-sets + .qm-line { margin: 2px 0 10px; }
 
     .qm-grid { display: grid; grid-template-columns: var(--ring, 236px) minmax(0, 1fr); gap: 14px; align-items: center; margin-top: 10px; }
     @container (max-width: 470px) {
