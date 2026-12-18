@@ -238,6 +238,8 @@ export const PAGE_INSPECTOR_WIDTH_KEY = "wrist-assistant-panel.pages.inspector-w
 /** The narrowest the settings column is dragged to, and the least the
  * stage keeps beside it, CSS px. */
 export const PAGE_INSPECTOR_MIN = 340;
+/** The settings column's width until its gutter is dragged. */
+export const PAGE_INSPECTOR_WIDTH = 480;
 export const PAGE_STAGE_MIN = 420;
 
 /** The settings column's width as last dragged, or undefined for the

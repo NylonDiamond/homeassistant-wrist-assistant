@@ -1,7 +1,8 @@
 // The tile inspector's head (`tile-head.ts`): Device names the entity by its
-// friendly name, area and id; the head holds the way back, the Name and the
-// Show on chips; the top card's foot holds how many parts are changed with
-// Reset all, then the tile's actions; Copy look and Paste look;
+// friendly name, area and id; the head holds the way back with how many parts
+// are changed and Reset all, the tile's picture, the Name and the Show on
+// chips; the side card's foot holds the tile's actions; Copy look and Paste
+// look;
 // and the selected tile on the stage and the settings talking to each other,
 // a row under the pointer lighting its part of the tile and a press on a part
 // of the tile going to its section.
@@ -16,7 +17,7 @@ import type { TileSettingsHost } from "../src/watch-pages/editor-host.js";
 import { libraryDraftKey } from "../src/library/item-mode.js";
 import { forgetWatchPagesDraft, takeWatchPagesRecord } from "../src/watch-pages/kept.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
-import { TILE_INSPECTOR_PARTS } from "../src/watch-pages/tile-settings.js";
+import { TILE_INSPECTOR_PARTS, setTileTab } from "../src/watch-pages/tile-settings.js";
 import {
   STATE_BAR_CARD_TITLE,
   TILE_HEAD_GOES_TO,
@@ -147,21 +148,27 @@ function inspector(el: Editor): unknown {
   return el.renderInspector(page, tile, [page]);
 }
 
-/** The head's markup, from its row to the top card's first part, or to the
- * cards on a tile with no part up there. */
+/** The head's markup, from its way back to the Device row under it, or to
+ * the tabs' panel on a tile with no Device row. */
 function head(el: Editor): string {
   const text = flat(inspector(el));
-  const from = text.indexOf(`<div class="ts-head ts-root"`);
+  const from = text.indexOf(`<div class="ts-head ts-root`);
+  if (from < 0) throw new Error("no head");
   const part = text.indexOf(`<section class="ts-sec ts-top-part"`, from);
-  return text.slice(from, part >= 0 ? part : text.indexOf(`<div class="ts-cards">`, from));
+  return text.slice(from, part >= 0 ? part : text.indexOf(`<div class="ts-tab-panel"`, from));
 }
 
-/** The top card's foot: the changed line and the tile's actions, its last row. */
+/** The side card's foot: the tile's actions, its last row. */
 function foot(el: Editor): string {
   const text = flat(inspector(el));
   const from = text.indexOf(`<div class="ts-head-side ts-head-foot"`);
   if (from < 0) throw new Error("no foot");
-  return text.slice(from, text.indexOf(`<div class="ts-cards">`, from));
+  return text.slice(from);
+}
+
+/** Open the tab `tab` of the side card on the editor's selected tile. */
+function openTab(el: Editor, tab: Parameters<typeof setTileTab>[2]): void {
+  setTileTab(el["uiState"] as Map<string, unknown>, el.selectedTileId!, tab);
 }
 
 function hostOf(el: Editor): TileSettingsHost {
@@ -212,30 +219,34 @@ describe("what the tile controls", () => {
 });
 
 describe("the head's row", () => {
-  it("draws the way back, the Name and the Show on chips, and no changed line, actions or facts", () => {
+  it("draws the way back with the changed line, the tile's picture, the Name and the Show on chips, and no actions or facts", () => {
     const text = head(editor(hallPage(), DIMMER));
-    const order = [`class="pe-path-back"`, `aria-label="Name"`, "pe-tile-screens"].map((m) => text.indexOf(m));
+    const order = [`class="pe-path-back"`, `class="ts-head-changed"`, `class="ts-head-pic"`, `aria-label="Name"`, "pe-tile-screens"].map((m) => text.indexOf(m));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    for (const gone of ["ts-head-changed", "pe-strip-dup", "pe-strip-copy", "pe-strip-paste", "pe-strip-del", "ts-pill", "ts-head-pills", "pe-head-pic"]) expect(text, gone).not.toContain(gone);
+    expect(text).toContain("Back to page</button>");
+    for (const gone of ["pe-strip-dup", "pe-strip-copy", "pe-strip-paste", "pe-strip-del", "ts-pill", "ts-head-pills", "pe-head-pic"]) expect(text, gone).not.toContain(gone);
   });
 
-  it("leaves the changed line, then Duplicate, Copy look, Paste look and Delete, to the top card's foot, after its last part", () => {
+  it("leaves Duplicate, Copy look, Paste look and Delete tile to the side card's foot, after the tab's last part", () => {
     const el = editor(hallPage(), DIMMER);
     const text = foot(el);
-    const order = [`class="ts-head-changed"`, "pe-strip-dup", "pe-strip-copy", "pe-strip-paste", "pe-strip-del pe-del-tile"].map((m) => text.indexOf(m));
+    const order = ["pe-strip-dup", "pe-strip-copy", "pe-strip-paste", "pe-strip-del pe-del-tile"].map((m) => text.indexOf(m));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(text).toContain(">Delete tile</button>");
+    expect(text).not.toContain("ts-head-changed");
     const all = flat(inspector(el));
-    const top = all.slice(all.indexOf(`<section class="ts-top" `), all.indexOf(`<div class="ts-cards">`));
-    expect(top.indexOf(`class="ts-head-side ts-head-foot"`)).toBeGreaterThan(top.lastIndexOf(`<section class="ts-sec `));
+    expect(all.indexOf(`class="ts-head-side ts-head-foot"`)).toBeGreaterThan(all.lastIndexOf(`<section class="ts-sec `));
+    expect(all.indexOf(`class="ts-head-side ts-head-foot"`)).toBeGreaterThan(all.indexOf(`<div class="ts-tab-panel"`));
   });
 
-  it("stands above the top card's parts", () => {
+  it("stands above the Device row and the tabs", () => {
     const text = flat(inspector(editor(hallPage(), DIMMER)));
-    const top = text.slice(text.indexOf(`<section class="ts-top" `));
-    expect(top.indexOf(`class="ts-head ts-root"`)).toBeGreaterThan(-1);
-    expect(top.indexOf(`class="ts-head ts-root"`)).toBeLessThan(top.indexOf("data-part=entity"));
+    const top = text.slice(text.indexOf(`<section class="ts-top ts-tab-head" `));
+    expect(top.indexOf(`class="ts-head ts-root`)).toBeGreaterThan(-1);
+    expect(top.indexOf(`class="ts-head ts-root`)).toBeLessThan(top.indexOf("data-part=entity"));
+    expect(top.indexOf("data-part=entity")).toBeLessThan(top.indexOf(`<div class="ts-tabs"`));
   });
 
   it("presses Delete through the page editor, for the tile it is on", () => {
@@ -273,12 +284,13 @@ describe("going to a setting", () => {
 describe("the Watch and iPhone chips", () => {
   it("stand in the head, right after the Name, with no line saying a tile is the same on every device", () => {
     const el = editor(hallPage(), DIMMER);
+    openTab(el, "more");
     const text = flat(inspector(el));
     const on = text.indexOf(`<div class="pe-tile-screens" role="group" aria-label=Show on>`);
     expect(on).toBeGreaterThan(-1);
     expect(on).toBeGreaterThan(text.indexOf(`aria-label="Name"`));
     expect(on).toBeLessThan(text.indexOf(`data-part=entity `));
-    // Only the head holds them: not Show it, not the foot, not the cards.
+    // Only the head holds them: not When it shows, not the foot, not the tabs.
     expect(text.indexOf(`data-part=visibility `)).toBeGreaterThan(on);
     expect(text.slice(text.indexOf(`data-part=entity `))).not.toContain("pe-tile-screens");
     const line = text.slice(on);
@@ -294,13 +306,15 @@ describe("the Watch and iPhone chips", () => {
 });
 
 describe("the head's changed line", () => {
-  it("counts the parts the groups count, then Reset all, which is off at the defaults", () => {
+  it("counts the parts the groups count, then Reset all, in the head's path row, both left out at the defaults", () => {
     const plain = editor(hallPage(), DIMMER);
     expect(tileHeadChangedCount(hostOf(plain))).toBe(0);
-    expect(foot(plain)).toMatch(/<div class="ts-head-changed">\s*<button type="button" class="link ts-reset-btn" \?disabled=true/);
+    expect(head(plain)).toMatch(/<div class="ts-head-changed">\s*<\/div>/);
+    expect(head(plain)).not.toContain("ts-reset-btn");
     const changed = editor(hallPage({ borderStyle: "line", iconSizeOverride: 30 } as Partial<WatchPageTile>), DIMMER);
     expect(tileHeadChangedCount(hostOf(changed))).toBe(2);
-    expect(foot(changed)).toMatch(/<i aria-hidden="true"><\/i><span>2 changed<\/span>\s*<button type="button" class="link ts-reset-btn" \?disabled=false[^>]*>Reset all<\/button>/);
+    const path = head(changed);
+    expect(path.slice(path.indexOf(`<div class="ts-head-path">`), path.indexOf(`<div class="ts-head-pic-row">`))).toMatch(/<i aria-hidden="true"><\/i><span>2 changed<\/span>\s*<button type="button" class="link ts-reset-btn" \?disabled=false[^>]*>Reset all<\/button>/);
   });
 });
 
@@ -510,13 +524,16 @@ describe("Copy look and Paste look", () => {
   }) as WatchPage;
   const pasteOf = (text: string): string => text.slice(text.indexOf("pe-strip-paste"), text.indexOf(">Paste look<"));
 
-  it("has Paste look off until a look is copied, then on, on any tile of the page", () => {
+  it("has Paste look hidden and off until a look is copied, then shown and on, on any tile of the page", () => {
     const el = editor(twoLights(), DIMMER);
+    expect(pasteOf(foot(el))).toContain("?hidden=true");
     expect(pasteOf(foot(el))).toContain("?disabled=true");
     expect(pasteOf(foot(el))).toContain("title=Copy a tile's look first");
     press(inspector(el), "pe-strip-copy");
+    expect(pasteOf(foot(el))).toContain("?hidden=false");
     expect(pasteOf(foot(el))).toContain("?disabled=false");
     el.selectedTileId = OTHER;
+    expect(pasteOf(foot(el))).toContain("?hidden=false");
     expect(pasteOf(foot(el))).toContain("?disabled=false");
   });
 
@@ -536,3 +553,4 @@ describe("Copy look and Paste look", () => {
     expect(el.currentPage()).toBe(before);
   });
 });
+

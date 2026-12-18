@@ -245,12 +245,12 @@ describe("picture choices", () => {
     expect(patterns.length).toBeGreaterThan(15);
     expect(row(text)).toContain(`<span class="pc-label">Show less</span>`);
     // Weight and Design: one row of buttons each, no "Aa" chips, each
-    // button's words in what it picks, short where the name is long, the
+    // button's words in what it picks, spelled out but for Semibold, the
     // full name its tooltip and accessible name.
     expect(text).not.toContain(`class="pc-aa"`);
     const weight = text.slice(text.indexOf(`aria-label=Weight`), text.indexOf(`aria-label=Design`));
     expect([...weight.matchAll(/aria-label=([A-Za-z]+) data-value/g)].map((m) => m[1])).toEqual(["Light", "Regular", "Medium", "Semibold", "Bold"]);
-    expect([...weight.matchAll(/<span class="pc-seg-w" style=[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Light", "Reg", "Med", "Semi", "Bold"]);
+    expect([...weight.matchAll(/<span class="pc-seg-w" style=[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Light", "Regular", "Medium", "Semi", "Bold"]);
     expect(weight).toMatch(/aria-label=Bold data-value=bold title=Bold[\s\S]*?<span class="pc-seg-w" style=font-family:[^;]*;font-weight:700>Bold<\/span>/);
     const design = text.slice(text.indexOf(`aria-label=Design`));
     expect(design).toMatch(/aria-label=Serif data-value=serif title=Serif[\s\S]*?<span class="pc-seg-w" style=font-family:ui-serif/);
@@ -403,9 +403,9 @@ describe("the inspector's groups", () => {
     expect(text).not.toContain("ts-grp-d");
     expect(text).not.toContain("data-part=size");
     expect(text).toContain(`data-part=arrange aria-label=Layout`);
-    // Tap animation and Show it are rows of the top card.
+    // Tap animation and When it shows are rows of the top card.
     expect(text).toContain(`<section class="ts-sec ts-top-rows" data-part=tapAnimation aria-label=Tap animation>`);
-    expect(text).toContain(`<section class="ts-sec ts-top-rows" data-part=visibility aria-label=Show it>`);
+    expect(text).toContain(`<section class="ts-sec ts-top-rows" data-part=visibility aria-label=When it shows>`);
     expect(text.indexOf("data-part=tapAnimation")).toBeLessThan(text.indexOf(`class="ts-grp-t">Look`));
     // A light has nothing of its own kind: no kind card.
     expect(text).not.toContain(`class="ts-kind"`);

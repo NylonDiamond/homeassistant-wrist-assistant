@@ -139,7 +139,8 @@ describe("the server's library/item replies in the editors", () => {
     expect(draft.revision).toBe(reply.revision);
     expect(draft.document).toEqual(reply.document);
     const page = (reply.document.pages as JsonObject[])[0]!;
-    // The ticks stand in the editor bar, after the page picker.
+    // The ticks stand in the editor bar's devices pill, after the page picker.
+    e.el.barDevicesOpen = true;
     expect(flat(e.call("renderBarTicks", page))).toContain("Jesse's Watch");
     draft.apply({ ...draft.document, pages: [{ ...page, name: "Renamed" }] } as WatchPagesDocument);
     await e.call<Promise<unknown>>("save");

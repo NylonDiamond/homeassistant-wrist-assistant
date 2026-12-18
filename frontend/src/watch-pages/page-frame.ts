@@ -255,6 +255,29 @@ export const pageFrameStyles = css`
      "saves at once". The fold is always shown here, whatever the width: the
      chip row only folds itself inside the old device strip. */
   .pe-bar-on { position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
+  /* The devices pill and the chips it opens under it. */
+  .pe-bar-devs-w { position: relative; flex: none; }
+  button.pe-bar-devs {
+    display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 8px; border-radius: 999px;
+    border: 1px solid var(--wa-line-strong); background: var(--wa-field, transparent); color: var(--wa-ink); font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap;
+  }
+  button.pe-bar-devs:hover { border-color: color-mix(in srgb, var(--wa-ink) 30%, var(--wa-line-strong)); }
+  button.pe-bar-devs:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  button.pe-bar-devs.none { color: var(--wa-hue-amber, #e8b84a); }
+  button.pe-bar-devs svg.ui-icon { width: 12px; height: 12px; color: var(--wa-muted); }
+  .pe-bar-dots { display: inline-flex; }
+  .pe-bar-dots > i { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px var(--wa-bg); }
+  .pe-bar-dots > i + i { margin-left: -4px; }
+  .pe-bar-devs-back { position: fixed; inset: 0; z-index: 44; }
+  .pe-bar-on.pe-bar-devs-pop {
+    position: absolute; top: calc(100% + 8px); left: 0; z-index: 45; flex-direction: column; align-items: flex-start;
+    width: max-content; max-width: min(560px, 80vw); padding: 12px; border-radius: 14px;
+    background: var(--wa-card); box-shadow: inset 0 0 0 1px var(--wa-line-strong), var(--wa-shadow-pop);
+  }
+  .pe-bar-devs-pop .lt-ticks { flex-direction: column !important; align-items: stretch !important; gap: 8px; width: 100%; }
+  .pe-bar-devs-pop .lt-chips, .pe-bar-devs-pop wa-chip-row { flex-wrap: wrap; max-width: 100%; }
+  .pe-bar-devs-pop::before { content: "Tick each device that shows this page."; font-size: 12.5px; color: var(--wa-muted); }
+  .pe-bar-devs-pop wa-chip-row > .lt-chip.off:not(.add) { display: inline-flex; }
   .pe-bar-on .lt-ticks { flex-direction: row; align-items: center; min-width: 0; }
   .pe-bar-on .lt-lead { font-weight: 600; }
   .pe-bar-on .lt-chips { gap: 6px; }
@@ -420,6 +443,67 @@ export const pageFrameStyles = css`
 
   /* No tile selected: the page's own cards, then a quiet line saying how
      to reach a tile (a dashed hairline, muted), then Delete page. */
+  /* The page's "This page" rows (Jesse's pick A, 2026-12-17): each a tinted
+     icon, a title over what it holds, and a chevron, opening its card in
+     place with the card's own heading left out (the row says it). */
+  .pe-pg.pe-pg-list { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+  .pe-rows-h { margin: 6px 2px 0; font-size: 12px; font-weight: 650; color: var(--wa-muted); letter-spacing: .01em; }
+  .pe-rows { display: flex; flex-direction: column; gap: 4px; }
+  .pe-row { border-radius: 12px; }
+  .pe-row-name { padding: 4px 0 6px; }
+  .pe-row-name > .field.pe-page-name { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 10px; margin: 0; }
+  .pe-row-name > .field.pe-page-name > span { font-size: 13px; color: var(--wa-muted); padding-left: 4px; }
+  .pe-row-fold.open { background: color-mix(in srgb, var(--wa-ink) 3%, transparent); box-shadow: inset 0 0 0 1px var(--wa-line); }
+  button.pe-row-h {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 7px 10px; border: 0; border-radius: 12px;
+    background: none; color: var(--wa-ink); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s ease-out;
+  }
+  button.pe-row-h:hover { background: color-mix(in srgb, var(--wa-ink) 5%, transparent); }
+  button.pe-row-h:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .pe-row-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: var(--h); background: color-mix(in srgb, var(--h) 17%, transparent); }
+  .pe-row-ic svg { width: 16px; height: 16px; }
+  .pe-row-t { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .pe-row-t > b { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+  .pe-row-t > small { font-size: 12.5px; color: var(--wa-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pe-row-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ts-blue, var(--wa-hue-blue, #4c8dff)); }
+  .pe-row-ch { flex: none; color: var(--wa-muted); transition: transform .2s ease-out; }
+  .pe-row-ch svg { width: 14px; height: 14px; }
+  .pe-row-fold.open .pe-row-ch { transform: rotate(90deg); }
+  .pe-row-b { padding: 2px 12px 14px; animation: ts-reveal .18s ease-out; }
+  .pe-row-b > .ts-grp { box-shadow: none !important; background: none !important; border: 0 !important; padding: 0 !important; margin: 0; }
+  .pe-row-b > .ts-grp > .ts-grp-h { display: none; }
+  .pe-row-b > .pe-pg-devs > .ts-top-lab { display: none; }
+  .pe-pg-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 12px; padding-top: 12px; box-shadow: inset 0 1px 0 var(--wa-line); }
+  .pe-pg-end > .pe-no-tile { flex: 1; margin: 0; padding: 0; border: 0; }
+  /* Delete page looks like Delete tile: a red outlined pill. */
+  .pe-pg-end > button.pe-del-page { height: 30px; padding: 0 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--wa-need) 55%, transparent); color: var(--wa-need); background: none; font-weight: 600; }
+  .pe-pg-end > button.pe-del-page:hover { background: color-mix(in srgb, var(--wa-need) 10%, transparent); }
+  @media (prefers-reduced-motion: reduce) { .pe-row-b { animation: none; } .pe-row-ch { transition: none; } }
+  /* The page's start card and its Add a tile (Jesse's pick A, 2026-12-17). */
+  .pe-start { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; }
+  .pe-start-card {
+    display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px;
+    background: color-mix(in srgb, var(--wa-accent) 9%, var(--wa-card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-accent) 28%, var(--wa-line));
+  }
+  .pe-start-pic { position: relative; flex: none; width: 62px; height: 52px; border-radius: 13px; background: var(--wa-bg); display: grid; place-items: center; }
+  .pe-start-pic > i {
+    width: 40px; height: 28px; border-radius: 8px;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--wa-hue-amber, #e8b84a) 90%, #fff), color-mix(in srgb, var(--wa-hue-amber, #e8b84a) 55%, #000));
+  }
+  .pe-start-pic > svg { position: absolute; right: 6px; bottom: 4px; width: 18px; height: 18px; color: var(--wa-ink); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
+  .pe-start-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .pe-start-t > b { font-size: 14.5px; font-weight: 650; color: var(--wa-ink); }
+  .pe-start-t > span { font-size: 12.5px; line-height: 1.45; color: var(--wa-muted); }
+  button.pe-start-add {
+    display: flex; align-items: center; justify-content: center; gap: 8px; height: 42px; border: 0; border-radius: 12px;
+    background: var(--wa-primary-bg); color: var(--wa-primary-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: filter .15s ease-out, transform .2s cubic-bezier(.3, 1.45, .5, 1);
+  }
+  button.pe-start-add:hover:not(:disabled) { filter: brightness(1.08); }
+  button.pe-start-add:active:not(:disabled) { transform: scale(.98); }
+  button.pe-start-add:disabled { opacity: .5; cursor: default; }
+  button.pe-start-add:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  button.pe-start-add svg { width: 15px; height: 15px; }
   .pe-no-tile {
     display: flex; align-items: center; gap: 10px; margin: 12px 0 0; padding: 10px 12px;
     border: 1px dashed var(--wa-line-strong); border-radius: var(--wa-lc-r);

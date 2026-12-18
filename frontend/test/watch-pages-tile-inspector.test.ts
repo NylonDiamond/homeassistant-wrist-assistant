@@ -40,7 +40,11 @@ import {
   type TileInspectorPart,
   renderTileInspector,
   renderTileSettings,
+  setTileTab,
+  TILE_TAB_WORDS,
+  TILE_TABS,
   tileInspectorParts,
+  tileTabOfPart,
   watchTileDrawsNoIcon,
   watchTileInspectorPartChanged,
   watchTileInspectorPartReset,
@@ -246,7 +250,7 @@ describe("a section that differs from its defaults", () => {
     expect(changed(tile("light.desk", { iconTapAnimation: "bounce" }), "glow")).toBe(false);
   });
 
-  it("splits the tap: the single tap counts for When tapped, Ask before running for Ask first, the hold and slide keys for Hold and slide", () => {
+  it("splits the tap: the single tap counts for A tap, Ask before running for Ask first, the hold and slide keys for Hold and slide", () => {
     const tap = tile("light.desk", { singleTapAction: "openControl" });
     const ask = tile("light.desk", { requiresConfirmation: true });
     const slide = tile("light.desk", { holdSlideActions: { up: "toggle" } });
@@ -484,22 +488,22 @@ describe("the pictures of a choice that is not about color", () => {
 // ── the top card ─────────────────────────────────────────────────────────
 
 describe("the top card", () => {
-  it("draws its parts in order, Device, When tapped, Tap animation, Ask first and Show it, and none of them in the cards", () => {
+  it("draws its parts in order, Device, A tap, Tap animation, Ask first and When it shows, and none of them in the cards", () => {
     const text = flat(renderTileInspector(tileHost(tile("light.desk")).host));
     const top = partIds(topCard(text));
     expect(top).toEqual(["entity", "tap", "tapAnimation", "ask", "visibility"]);
     const rest = partIds(cards(text));
     for (const id of top) expect(rest, id).not.toContain(id);
-    // Device and When tapped are large, a title on the left; the rest keep their rows' own titles.
-    for (const [id, title] of [["entity", "Device"], ["tap", "When tapped"]] as const) {
+    // Device and A tap are large, a title on the left; the rest keep their rows' own titles.
+    for (const [id, title] of [["entity", "Device"], ["tap", "A tap"]] as const) {
       expect(part(text, id)).toMatch(new RegExp(`<section class="ts-sec ts-top-part" data-part=${id} aria-label=${title}>\\s*<div class="ts-top-lab">`));
     }
-    for (const [id, title] of [["tapAnimation", "Tap animation"], ["ask", "Ask first"], ["visibility", "Show it"]] as const) {
+    for (const [id, title] of [["tapAnimation", "Tap animation"], ["ask", "Ask first"], ["visibility", "When it shows"]] as const) {
       expect(part(text, id)).toMatch(new RegExp(`^<section class="ts-sec ts-top-rows" data-part=${id} aria-label=${title}>\\s*<fieldset class="ts-body"`));
     }
   });
 
-  it("stands Device beside When tapped, and leads the Look card with Tile color, Icon and Icon color each on a row, and Layout on its own", () => {
+  it("stands Device beside A tap, and leads the Look card with Tile color, Icon and Icon color each on a row, and Layout on its own", () => {
     const text = flat(renderTileInspector(tileHost(tile("light.desk")).host));
     // A row's parts, up to the first part that stands on no row of its own.
     const rows = (from: string) => from.split(`<div class="ts-top-row `).slice(1).map((r) => {
@@ -640,9 +644,9 @@ describe("the top card", () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
-  it("names the single tap When tapped, the menu's own label kept but hidden by the card", () => {
+  it("names the single tap A tap, the menu's own label kept but hidden by the card", () => {
     const tap = part(flat(renderTileInspector(tileHost(tile("light.desk")).host)), "tap");
-    expect(tap).toContain(`<div class="ts-top-lab"><span>When tapped</span></div>`);
+    expect(tap).toContain(`<div class="ts-top-lab"><span>A tap</span></div>`);
     expect(tap).toContain("<span>Single tap</span>");
   });
 });
@@ -901,5 +905,99 @@ describe("a short row of pictures", () => {
     expect(count(text, `" `)).toBe(19);
     expect(text).toContain("Show less");
     expect(count(text, ` pc-fx `)).toBe(SHORT_ROW);
+  });
+});
+
+// ── the side card's tabs ─────────────────────────────────────────────────
+
+describe("the side card's tabs", () => {
+  const tabbed = (host: TileSettingsHost, head?: unknown) => flat(renderTileInspector(host, { tabs: true, ...(head === undefined ? {} : { head: head as never }) }));
+  /** The tab row's tabs, as [tab, word, shown]. */
+  const tabRow = (text: string): [string, string, boolean][] =>
+    [...text.matchAll(/<button type="button" role="tab" class="ts-tab ([^"]*)" data-tab=(\w+)[^>]*>([^<]+)/g)].map((m) => [m[2]!, m[3]!.trim(), m[1]!.includes("on")]);
+  /** The shown tab's panel, to the foot or the end. */
+  const panel = (text: string): string => {
+    const at = text.indexOf(`<div class="ts-tab-panel"`);
+    if (at < 0) throw new Error("no panel");
+    const end = text.indexOf(`<div class="ts-head-side `, at);
+    return text.slice(at, end < 0 ? undefined : end);
+  };
+  /** Above the tabs: the head and what the tile controls. */
+  const above = (text: string): string => text.slice(text.indexOf(`<section class="ts-top ts-tab-head"`), text.indexOf(`<div class="ts-tab`));
+
+  it("names its tabs in order, the kind's by the kind, and places each part in one tab, Device in none", () => {
+    expect(TILE_TABS).toEqual(["kind", "look", "tap", "more"]);
+    expect(TILE_TAB_WORDS).toEqual({ look: "Look", tap: "When tapped", more: "More" });
+    expect(tileTabOfPart("entity")).toBeUndefined();
+    for (const [p, tab] of [["tap", "tap"], ["visibility", "more"], ["size", "more"], ["action", "tap"], ["color", "look"], ["text", "more"], ["border", "more"], ["special", "kind"]] as const) {
+      expect(tileTabOfPart(p), p).toBe(tab);
+    }
+  });
+
+  it("draws the head, then Device, above the tabs Look, When tapped and More, a light opening on Look", () => {
+    const text = tabbed(tileHost(tile("light.desk")).host, { strings: [`<div class="the-head"></div>`], values: [] });
+    expect(text).not.toContain(`<div class="ts-cards">`);
+    const top = above(text);
+    expect(top.indexOf(`class="the-head"`)).toBeGreaterThan(-1);
+    expect(top.indexOf(`class="the-head"`)).toBeLessThan(top.indexOf("data-part=entity "));
+    expect(partIds(top)).toEqual(["entity"]);
+    expect(tabRow(text)).toEqual([["look", "Look", true], ["tap", "When tapped", false], ["more", "More", false]]);
+    expect(partIds(panel(text))).toEqual(["color", "icon", "iconColor", "arrange"]);
+  });
+
+  it("draws only the shown tab's parts, the one setTileTab picks for the tile", () => {
+    const { host } = tileHost(tile("light.desk"));
+    setTileTab(host.uiState, TILE_ID, "tap");
+    const tap = tabbed(host);
+    expect(tabRow(tap).find(([, , on]) => on)?.[0]).toBe("tap");
+    // Hold and slide stands open under the tap's own parts; When it shows
+    // is More's, last.
+    expect(partIds(panel(tap))).toEqual(["tap", "tapAnimation", "ask", "action"]);
+    expect(panel(tap)).toContain(`data-group="slide"`);
+    expect(tap).not.toContain("data-part=color ");
+    setTileTab(host.uiState, TILE_ID, "more");
+    const more = tabbed(host);
+    expect(partIds(panel(more))).toEqual(["background", "border", "visibility"]);
+    expect(panel(more)).toContain(`<section class="ts-run ts-groups ts-tab-shows" aria-label="When it shows">`);
+    expect(panel(more)).toContain("data-group=on ");
+    expect(more).not.toContain("data-part=tap ");
+  });
+
+  it("opens a tab on a click, for the tile it is on", () => {
+    const { host, updates } = tileHost(tile("light.desk"));
+    fire(renderTileInspector(host, { tabs: true }), "data-tab=more");
+    expect(host.uiState.get("tile-inspector:tab")).toEqual({ tileId: TILE_ID, tab: "more" });
+    expect(updates()).toBe(1);
+    expect(panel(tabbed(host))).toContain(`data-tab=more>`);
+  });
+
+  it("opens the kind's own tab first on a tile that has one, else the tab last picked on another tile", () => {
+    const camera = tileHost(tile("camera.porch")).host;
+    const iphone = Object.create(camera, { device: { value: "iphone" } }) as TileSettingsHost;
+    setTileTab(iphone.uiState, "another tile", "more");
+    const text = tabbed(iphone);
+    expect(tabRow(text)[0]).toEqual(["kind", "Camera", true]);
+    expect(panel(text)).toContain(`data-group="kind"`);
+    expect(panel(text)).toContain("data-part=special ");
+    const light = tileHost(tile("light.desk")).host;
+    setTileTab(light.uiState, "another tile", "more");
+    expect(tabRow(tabbed(light)).find(([, , on]) => on)?.[0]).toBe("more");
+  });
+
+  it("marks a tab holding a changed part with the dot", () => {
+    const text = tabbed(tileHost(tile("light.desk", { borderStyle: "line" })).host);
+    const dotted = (tab: string) => {
+      const at = text.indexOf(`data-tab=${tab}`);
+      return text.slice(at, text.indexOf("</button>", at)).includes("ts-tab-dot");
+    };
+    expect(dotted("more")).toBe(true);
+    expect(dotted("look")).toBe(false);
+    expect(dotted("tap")).toBe(false);
+  });
+
+  it("is not drawn without the page editor asking for it", () => {
+    const text = flat(renderTileInspector(tileHost(tile("light.desk")).host));
+    expect(text).not.toContain("ts-tabs");
+    expect(text).toContain(`<div class="ts-cards">`);
   });
 });

@@ -111,7 +111,11 @@ function editor(page: JsonObject, opts: { preview?: "iphone" | "watch"; map?: bo
   const pageNow = (): WatchPage => ((el.draft as { document: WatchPagesDocument }).document.pages as WatchPage[])[0]!;
   const cards = () => flat(call("renderPageCards", pageNow(), call("editorHost", pageNow())));
   const inspector = () => flat(call("renderInspector", pageNow(), undefined, [pageNow()]));
-  return { el, call, pageNow, cards, inspector, body: () => flat(call("renderBody", owners)) };
+  // Open one of the page's "This page" rows, whose card draws only open.
+  const openRow = (key: string) => (el.uiState as Map<string, unknown>).set(`pe-page-row:${key}`, true);
+  // The page's cards with the On the watch row open, where the switch is.
+  const watchCards = () => { openRow("watch"); return cards(); };
+  return { el, call, pageNow, cards, watchCards, openRow, inspector, body: () => flat(call("renderBody", owners)) };
 }
 
 afterEach(() => forgetHomeMap());
@@ -119,15 +123,17 @@ afterEach(() => forgetHomeMap());
 describe("a map page in the inspector", () => {
   it("is named Map page in the page picker and by its switch, which is on, with no breadcrumb over the page's view", () => {
     const t = editor({ mapPage: true, items: [mapTile()] });
+    t.openRow("watch");
     const text = t.inspector();
     expect(text).not.toContain(`<div class="insp-head">`);
     expect(text).not.toContain("pe-insp-t");
-    // The page's card first, then the Map card leading the cards under it.
-    const side = text.indexOf(`<div class="pe-pg-side">`);
-    expect(text.indexOf(`<section class="ts-top pe-pg-top"`)).toBeGreaterThan(-1);
-    expect(text.indexOf(`<section class="ts-top pe-pg-top"`)).toBeLessThan(side);
-    expect(text.indexOf("<h4>Map<", side)).toBeGreaterThan(side);
-    expect(text.indexOf("<h4>Map<", side)).toBeLessThan(text.indexOf(`<section class="ts-grp pe-pg-card" data-group=watch`, side));
+    // No start card on a map page: the Map card leads, then the "This page"
+    // rows, with the switch in the open On the iPhone row.
+    expect(text).not.toContain(`<div class="pe-start">`);
+    const rows = text.indexOf(`<div class="pe-rows-h">This page</div>`);
+    expect(text.indexOf("<h4>Map<")).toBeGreaterThan(-1);
+    expect(text.indexOf("<h4>Map<")).toBeLessThan(rows);
+    expect(text.indexOf(`<div class="pe-row pe-row-fold open" data-row=watch`, rows)).toBeGreaterThan(rows);
     expect(text).toMatch(new RegExp(`class="pe-switch pe-ow-row pe-map-switch">\\s*<span class="pe-ow-t"><span class="pe-ow-l">${WATCH_MAP_PAGE_WORDS.kind}<.*?\\.checked=true`, "s"));
     expect(flat(t.call("renderPagePicker", t.pageNow(), [t.pageNow()], undefined))).toContain(`<span class="pe-bar-meta">Map page</span>`);
   });
@@ -152,19 +158,19 @@ describe("a map page in the inspector", () => {
   });
 
   it("offers the Map page switch in iPhone view only, with no Smart page switch on a map page", () => {
-    const map = editor({ mapPage: true, items: [mapTile()] }).cards();
+    const map = editor({ mapPage: true, items: [mapTile()] }).watchCards();
     expect(map).toContain("pe-map-switch");
     expect(map).toContain("ALPHA");
     expect(map).toContain(WATCH_MAP_PAGE_WORDS.switchDetail);
     expect(map).not.toContain("Fills itself from its rules");
-    const plain = editor({ items: [lampTile()] }).cards();
+    const plain = editor({ items: [lampTile()] }).watchCards();
     expect(plain).toContain("pe-map-switch");
     expect(plain).toContain("Fills itself from its rules");
-    expect(editor({ items: [lampTile()] }, { preview: "watch" }).cards()).not.toContain("pe-map-switch");
+    expect(editor({ items: [lampTile()] }, { preview: "watch" }).watchCards()).not.toContain("pe-map-switch");
   });
 
   it("greys the switch with the reason while the page has no Home map tile and the home no map", () => {
-    const text = editor({ items: [lampTile()] }, { map: false }).cards();
+    const text = editor({ items: [lampTile()] }, { map: false }).watchCards();
     expect(text).toContain(WATCH_MAP_PAGE_WORDS.noMap);
   });
 });
@@ -175,7 +181,7 @@ describe("the Map page switch", () => {
     t.call("mapSwitchPressed", t.pageNow(), true);
     expect(t.el.mapAsk).toBe(PAGE);
     expect(isMapWatchPage(t.pageNow())).toBe(false);
-    const ask = t.cards();
+    const ask = t.watchCards();
     expect(ask).toContain(WATCH_MAP_PAGE_WORDS.askTitle);
     expect(ask).toContain("This removes 1 tile.");
     t.call("applyMapPage", PAGE, true);

@@ -1,12 +1,12 @@
-// The page editor's inspector column, the complication editor's: for a tile,
-// the top card with the head (Page back to the page, the Name), the main
-// settings and a foot with the actions, then the Look card with its two runs
-// and Hold and slide, with their changed dots. With no tile selected, the
-// page's own view in the same look: the page's card (its Name, On each
-// device, a line saying how to reach a tile, and Delete page), On the watch
-// and In the page switcher under it, and the Look card beside them. None of
-// the page's own cards fold. The editor holds the page in the library, its
-// only mode.
+// The page editor's inspector column, the side card of Jesse's pick A
+// (2026-12-17): for a tile, the head (Back to page with the changed count and
+// Reset all, the tile drawn small, its Name and Show on, then what it
+// controls), the tabs Look, When tapped and More (and the kind's own tab for a
+// kind with settings), one tab's parts at a time, and a foot with the actions.
+// With no tile selected, the page's own view in one column: a start card with
+// Add a tile, then This page (the Name, then rows that each open their card in
+// place: Devices, Colors, On the watch, In the page switcher) and Delete page.
+// The editor holds the page in the library, its only mode.
 //
 // No DOM: the element's `renderInspector` is drawn to its Lit template and
 // read as text, and its buttons are pressed by calling the handler the
@@ -27,7 +27,7 @@ import { resetWatchPage } from "../src/watch-pages/page-settings-model.js";
 import { SMART_SECTION_BADGE } from "../src/watch-pages/smart-settings.js";
 import { watchPageSwitcherChanged } from "../src/watch-pages/switcher-settings.js";
 import { watchThemeDisplayName } from "../src/watch-pages/tile-new.js";
-import { watchTileSectionChanged } from "../src/watch-pages/tile-settings.js";
+import { type TileTab, setTileTab, watchTileSectionChanged } from "../src/watch-pages/tile-settings.js";
 import {
   WATCH_NAME_BADGE,
   WATCH_TILE_SECTION_BADGES,
@@ -193,6 +193,7 @@ type Editor = Record<string, unknown> & {
   refuseGesture(reason: string): void;
   selectedTileId?: string;
   inspectorCols: number;
+  uiState: Map<string, unknown>;
 };
 
 let watchSeq = 0;
@@ -231,6 +232,27 @@ function inspector(el: Editor): unknown {
   return el.renderInspector(page, tile, [page]);
 }
 
+/** The inspector of the tile `tileId` with its tab `tab` shown. */
+function tileTab(el: Editor, tab: TileTab, tileId = el.selectedTileId!): string {
+  setTileTab(el.uiState, tileId, tab);
+  return flat(inspector(el));
+}
+
+/** The tabs of the tile's side card: each one's key, whether it is shown, and its word. */
+const tabsOf = (text: string) => [...text.matchAll(/data-tab=(\w+)\s+id=ts-tab-\w+ [^>]*aria-selected=(\w+)[^>]*>([^<]+)/g)].map((m) => [m[1], m[2], m[3]]);
+
+/** The rows of the page's This page list that fold. */
+const PAGE_ROWS = ["devices", "look", "watch", "switcher"] as const;
+
+/** Open the page's rows `rows` (all of them by default), as a click on each would. */
+function openRows(el: Editor, rows: readonly string[] = PAGE_ROWS): Editor {
+  for (const row of rows) el.uiState.set(`pe-page-row:${row}`, true);
+  return el;
+}
+
+/** The page's view of `page` with every row of This page open. */
+const openPage = (page: WatchPage) => flat(inspector(openRows(editor(page))));
+
 /** One part of the Look card (`.ps-part`): from its heading to the next part. */
 function lookPart(text: string, section: "theme" | "background" | "title"): string {
   const look = card(text, "Look");
@@ -262,12 +284,12 @@ afterEach(() => {
 // ── the head ─────────────────────────────────────────────────────────────
 
 describe("the breadcrumb", () => {
-  it("reads Page to go back, at the start of the tile's head strip, the tile's name in the box after it", () => {
+  it("reads Back to page to go back, at the start of the tile's head strip, the changed count after it and the tile's name in the box under it", () => {
     const text = flat(inspector(editor(hallPage(), DIMMER)));
     // No breadcrumb head over a tile: the strip holds the path.
     expect(text).not.toContain(`<div class="insp-head">`);
     const strip = text.slice(text.indexOf(`<div class="pe-strip">`), text.indexOf(`<section class="ts-sec ts-top-part"`));
-    expect(strip).toMatch(/<div class="ts-head-path"><button type="button" class="pe-path-back" title="Back to the page's settings"[^>]*>.*?Page<\/button><\/div>/s);
+    expect(strip).toMatch(/<div class="ts-head-path"><button type="button" class="pe-path-back" title="Back to the page's settings \(Esc\)"[^>]*>.*?Back to page<\/button><div class="ts-head-changed">/s);
     expect(strip.indexOf(`class="ts-head-path"`)).toBeLessThan(strip.indexOf(`aria-label="Name"`));
     expect(strip).not.toContain("Show the page");
   });
@@ -280,27 +302,35 @@ describe("the breadcrumb", () => {
     expect(flat(inspector(el))).toContain(`<div class="insp-body pe-tile-body" data-help=on>`);
   });
 
-  it("goes back to the page's own cards from Page", () => {
+  it("goes back to the page's own view from Back to page", () => {
     // Leaving a tile ends a drag on one of its numbers, at the window.
     vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {} });
     const el = editor(hallPage(), DIMMER);
     click(inspector(el), `class="pe-path-back"`);
     expect(el.selectedTileId).toBeUndefined();
     const text = flat(inspector(el));
-    // The page's view has no head of its own: its first card is the page's.
+    // The page's view has no head of its own: the start card comes first,
+    // then the page's This page list.
     expect(text).not.toContain(`<div class="insp-head">`);
-    expect(text).toContain(`<section class="ts-top pe-pg-top" aria-label="Page">`);
+    expect(text).toMatch(/<div class="pe-page-insp">\s*<div class="pe-start">/);
+    expect(text).toContain(`<div class="pe-rows-h">This page</div>`);
     expect(text).toMatch(/<label class="field pe-page-name"><span>Name<\/span>\s*<input type="text" aria-label=Page name/);
     expect(text).not.toContain("pe-back");
     expect(text).not.toContain("pe-path-back");
-    expect(text).toContain(`<h4 class="ts-grp-t">Look</h4>`);
+    expect(text).toContain(`<b>Colors</b>`);
   });
 
-  it("has no Page | Tile switch: the page's settings show while no tile is selected", () => {
+  it("has no Page | Tile switch: the page's settings show while no tile is selected, and a tile's only tabs are its own settings'", () => {
     for (const tile of [DIMMER, undefined]) {
       const text = flat(inspector(editor(hallPage(), tile)));
       expect(text).not.toContain("insp-tabs");
-      expect(text).not.toContain(`role="tab"`);
+      if (tile === undefined) {
+        expect(text).not.toContain(`role="tab"`);
+        continue;
+      }
+      expect(text.match(/role="tablist"/g)).toEqual([`role="tablist"`]);
+      expect(text).toContain(`<div class="ts-tabs" role="tablist" aria-label="Tile settings"`);
+      expect(tabsOf(text).map((t) => t[2])).toEqual(["Look", "When tapped", "More"]);
     }
   });
 
@@ -313,16 +343,20 @@ describe("the breadcrumb", () => {
 });
 
 describe("Collapse all", () => {
-  it("is not offered for a tile: no card folds but Hold and slide, and a fold kept from before is ignored", () => {
-    storage.data[FOLD_STORE_KEY] = JSON.stringify({ "tile-settings:text": false, "tile-settings:icon": false, "tile-settings:border": false });
-    const text = flat(inspector(editor(hallPage(), DIMMER)));
-    expect(text).not.toContain("Collapse all");
-    expect(text).not.toContain("Expand all");
-    expect(text).not.toContain(`class="chev"`);
-    // The one card that folds is Hold and slide, folded at first.
-    expect(text.match(/data-open=/g)?.length).toBe(1);
-    expect(group(text, "slide")).toContain("?data-open=false");
+  it("is not offered for a tile: no part folds in any tab, Hold and slide neither, and a fold kept from before is ignored", () => {
+    storage.data[FOLD_STORE_KEY] = JSON.stringify({ "tile-settings:text": false, "tile-settings:icon": false, "tile-settings:border": false, "tile-settings:action": false });
+    const el = editor(hallPage(), DIMMER);
+    for (const tab of ["look", "tap", "more"] as const) {
+      const text = tileTab(el, tab);
+      expect(text, tab).not.toContain("Collapse all");
+      expect(text, tab).not.toContain("Expand all");
+      expect(text, tab).not.toContain(`class="chev"`);
+      expect(text, tab).not.toContain("data-open=");
+    }
+    // Hold and slide draws its pad open, under When tapped.
+    expect(group(tileTab(el, "tap"), "slide")).toContain(`<div class="ts-pad" role="group" aria-label="Hold and slide directions">`);
     // Every row and part draws its controls.
+    const text = tileTab(el, "more");
     const name = onRow(text, "name");
     expect(name).toContain("Show the name on the tile");
     expect(name).toContain("aria-label=Weight");
@@ -331,11 +365,25 @@ describe("Collapse all", () => {
     expect(group(text, "back")).toContain("id=ts-body-border");
   });
 
-  it("is gone from the page's view: its cards never fold, whatever the fold memory holds", () => {
+  it("is gone from the page's view: its rows open by their own click, whatever the fold memory holds", () => {
     storage.data[FOLD_STORE_KEY] = JSON.stringify({ "page-settings:devices": false, "page-settings:look": false, "page-settings:switcher": false, "page-settings:watch": false });
-    const text = flat(inspector(editor(hallPage())));
+    const el = editor(hallPage());
+    // Closed at first: each row says what it holds, its card not drawn.
+    let text = flat(inspector(el));
+    for (const row of PAGE_ROWS) expect(text, row).toMatch(new RegExp(`<div class="pe-row pe-row-fold " data-row=${row} [^>]*>\\s*<button type="button" class="pe-row-h" aria-expanded=false`));
+    expect(text).not.toContain("pe-row-b");
+    expect(pageTitles(text)).toEqual([]);
+    // A click on a row opens its card in place, and a second closes it.
+    click(inspector(el), "data-row=devices");
+    expect(el.uiState.get("pe-page-row:devices")).toBe(true);
+    text = flat(inspector(el));
+    expect(text).toMatch(/<div class="pe-row pe-row-fold open" data-row=devices [^>]*>\s*<button type="button" class="pe-row-h" aria-expanded=true/);
+    expect(text).toMatch(/<div class="pe-row-b"><div class="pe-pg-devs" data-sec=page-settings:devices>\s*<div class="ts-top-lab">On each device<\/div>\s*<div class="oed">/);
+    click(inspector(el), "data-row=devices");
+    expect(flat(inspector(el))).not.toContain("pe-row-b");
+    // Open, each card draws its body: the fold memory folds none of them.
+    text = flat(inspector(openRows(el)));
     for (const gone of ["Collapse all", "Expand all", `<div class="insp-head">`, "data-open=", `class="chev"`, `class="sum"`]) expect(text, gone).not.toContain(gone);
-    // Each card draws its body.
     expect(text).toMatch(/<div class="pe-pg-devs" data-sec=page-settings:devices>\s*<div class="ts-top-lab">On each device<\/div>\s*<div class="oed">/);
     const look = card(text, "Look");
     for (const section of ["theme", "background", "title"]) expect(look, section).toContain(`id=ps-body-${section}`);
@@ -344,7 +392,7 @@ describe("Collapse all", () => {
   });
 
   it("is gone from a smart page too, whose Rules cards keep their own fold and the page's own cards none", () => {
-    const el = editor(smartHall());
+    const el = openRows(editor(smartHall()));
     click(inspector(el), "<h4>Rules<");
     const folded = Object.keys(JSON.parse(storage.data[FOLD_STORE_KEY]!));
     expect(folded).toEqual(["smart:rules"]);
@@ -360,22 +408,28 @@ describe("Collapse all", () => {
 // ── the cards ────────────────────────────────────────────────────────────
 
 describe("the tile's cards", () => {
-  it("start with the top card, its head first and its foot last, then the Look card with its lead and two runs, then Hold and slide", () => {
+  it("start with the head (the way back, the tile, its Name and Show on, then what it controls), then the tabs Look, When tapped and More, one at a time, then the foot", () => {
     const el = editor(hallPage(), DIMMER);
     const text = flat(inspector(el));
-    // The top card first, lit in the tile's own color: the head, then the
-    // main settings, then the foot.
-    expect(text).toMatch(/<div class="ts-root ts-insp" style=--ts-tile:#[0-9A-F]{6}>\s*<section class="ts-top" aria-label="Main settings">\s*<div class="pe-strip">/);
-    expect(text.indexOf(`<div class="pe-strip">`)).toBeLessThan(text.indexOf(`<div class="ts-cards"`));
-    expect(text.indexOf(`<div class="ts-cards"`)).toBeLessThan(text.indexOf(`data-group="look"`));
-    const head = text.slice(text.indexOf(`<div class="ts-head ts-root"`), text.indexOf(`<section class="ts-sec ts-top-part"`));
+    // The head first, lit in the tile's own color, then the tabs, the shown
+    // tab's panel and the foot.
+    expect(text).toMatch(/<div class="ts-root ts-insp ts-tabbed" style=--ts-tile:#[0-9A-F]{6}>\s*<section class="ts-top ts-tab-head" aria-label="Tile">\s*<div class="pe-strip">/);
+    const at = [`<section class="ts-top ts-tab-head"`, `<div class="ts-tabs" role="tablist"`, `<div class="ts-tab-panel"`, `<div class="ts-head-side ts-head-foot"`].map((p) => text.indexOf(p));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(text).not.toContain(`<div class="ts-cards"`);
+    const head = text.slice(text.indexOf(`<div class="ts-head ts-root`), text.indexOf(`<section class="ts-sec ts-top-part"`));
     expect(head).not.toContain("<h4>");
-    // The path, then the Name, then the Show on chips.
-    expect(head.indexOf(`<div class="ts-head-path">`)).toBeLessThan(head.indexOf(`<span class="ts-top-lab">Name</span>`));
+    // The path with the changed count, then the tile drawn small, then the
+    // Name, then the Show on chips.
+    expect(head).toContain(`<div class="ts-head ts-root has-pic" role="group" aria-label="Tile">`);
+    expect(head.indexOf(`<div class="ts-head-path">`)).toBeLessThan(head.indexOf(`<div class="ts-head-pic"`));
+    expect(head.indexOf(`<div class="ts-head-pic"`)).toBeLessThan(head.indexOf(`<span class="ts-top-lab">Name</span>`));
+    expect(head).toMatch(/<div class="ts-head-pic" data-tile-part="tile" aria-hidden="true"><span class="pe-head-tile" style=width:\d+px;height:\d+px><div class="wp-tile/);
     expect(head).toContain(`aria-label="Name"`);
     expect(head.indexOf(`aria-label="Name"`)).toBeLessThan(head.indexOf(`<div class="pe-tile-screens"`));
-    // No picture of the tile, no facts: the selected tile on the stage is the preview.
-    for (const gone of ["pe-head-pic", "pe-head-tile", "ts-head-lead", "ts-head-mid", "ts-head-pills", "ts-pill"]) expect(head, gone).not.toContain(gone);
+    // No facts beside the picture.
+    for (const gone of ["pe-head-pic", "ts-head-lead", "ts-head-mid", "ts-head-pills", "ts-pill"]) expect(head, gone).not.toContain(gone);
     // No actions in the head: they are the foot's.
     expect(head).not.toContain("ts-head-side");
     expect(head).not.toContain("Same on every device");
@@ -385,82 +439,135 @@ describe("the tile's cards", () => {
     expect([...tileOn.matchAll(/<span class="lt-name">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(["Watch", "iPhone"]);
     // Both ticked: a light shows on the watch and on the iPhone.
     expect(tileOn.match(/aria-checked=true/g)?.length).toBe(2);
-    // What the tile controls is the top card's first row, then what a tap
-    // does, its animation, Ask first and Show it.
-    const top = text.slice(text.indexOf(`<section class="ts-top" `), text.indexOf(`<div class="ts-cards"`));
-    expect([...top.matchAll(/<section class="ts-sec ts-top-(?:part|rows)" data-part=(\w+)/g)].map((m) => m[1])).toEqual(["entity", "tap", "tapAnimation", "ask", "visibility"]);
-    expect(top.slice(top.indexOf(`data-part=entity`))).toMatch(/<div class="ts-entity-pick">.*<span class="ent-name">Smart Plug Dimmer<\/span>/s);
-    // The foot last: how many parts hold a value of their own with Reset
-    // all, then the actions.
-    const foot = top.slice(top.indexOf(`<div class="ts-head-side ts-head-foot"`));
-    expect(top.indexOf(`data-part=visibility`)).toBeLessThan(top.indexOf(`<div class="ts-head-side ts-head-foot"`));
-    expect(foot).toMatch(/<div class="ts-head-changed">.*<button type="button" class="link ts-reset-btn"[^>]*>Reset all<\/button>/s);
-    const acts = [...foot.matchAll(/<button type="button" class="ghost[^>]*>\s*([A-Z][a-z]+(?: look)?)<\/button>/gs)].map((m) => m[1]);
+    // What the tile controls closes the head, above the tabs.
+    const top = text.slice(text.indexOf(`<section class="ts-top ts-tab-head"`), text.indexOf(`<div class="ts-tabs"`));
+    expect([...top.matchAll(/<section class="ts-sec ts-top-(?:part|rows)" data-part=(\w+)/g)].map((m) => m[1])).toEqual(["entity"]);
+    expect(top).toMatch(/<div class="ts-top-row ts-top-alone ts-tab-entity"><section class="ts-sec ts-top-part" data-part=entity .*<div class="ts-entity-pick">.*<span class="ent-name">Smart Plug Dimmer<\/span>/s);
+    // The tabs: a light has nothing of its own kind, and opens on Look.
+    expect(tabsOf(text)).toEqual([["look", "true", "Look"], ["tap", "false", "When tapped"], ["more", "false", "More"]]);
+    expect(text).toContain(`<div class="ts-tab-panel" id="ts-tab-panel" role="tabpanel" aria-labelledby=ts-tab-look data-tab=look>`);
+    // The foot last: the actions, no count (it is the head's now).
+    const foot = text.slice(text.indexOf(`<div class="ts-head-side ts-head-foot"`));
+    expect(foot).not.toContain("ts-head-changed");
+    expect(foot).not.toContain(">Reset all<");
+    const acts = [...foot.matchAll(/<button type="button" class="ghost[^>]*>\s*([A-Z][a-z]+(?: look| tile)?)<\/button>/gs)].map((m) => m[1]);
     // No Hide: the chips in the head and under each picture say where it shows.
-    expect(acts).toEqual(["Duplicate", "Copy look", "Paste look", "Delete"]);
+    expect(acts).toEqual(["Duplicate", "Copy look", "Paste look", "Delete tile"]);
+    // Paste look stays hidden until a look is copied.
+    expect(foot).toMatch(/class="ghost pe-strip-paste" \?hidden=true \?disabled=true/);
     // No Find a setting: Jesse took it out on 2026-10-26.
     expect(text).not.toContain("Find a setting");
     expect(text).not.toContain("Preview as");
     expect(text).not.toContain("pe-tile-foot");
     expect(text).not.toContain("Take off");
     expect(text).not.toContain("pe-take-off");
-    const body = text.slice(text.indexOf(`<div class="ts-cards"`));
-    // No Name card any more, and the name's box is the head's alone.
-    expect(body).not.toContain("name-sec");
-    expect(body).not.toContain(`aria-label="Name"`);
-    expect(text.match(/aria-label="Name"/g)?.length).toBe(1);
-    // The cards, in their order. A light has nothing of its own kind.
-    expect(groupTitles(body)).toEqual(["Look", "Hold and slide"]);
-    expect(body).not.toContain("ts-grp-d");
-    expect(body).not.toContain(`data-group="kind"`);
-    expect(body).not.toContain(`class="ts-kind"`);
-    // The Look card: its lead (the states, the colors, the icon and the
-    // layout), then What is on the tile, then Background and effects.
-    const look = group(body, "look");
-    const lead = look.slice(look.indexOf(`<div class="ts-top ts-look-lead">`), look.indexOf(`data-group=on `));
-    expect(topLabels(lead)).toEqual(["Each state", "Tile color", "Icon", "Icon color", "Layout"]);
-    expect([...look.matchAll(/<h4 class="ts-run-t">([^<]+)/g)].map((m) => m[1])).toEqual(["What is on the tile", "Background and effects"]);
-    expect([...group(body, "on").matchAll(/data-row=([\w:]+) data-part=/g)].map((m) => m[1])).toEqual(["icon", "name", "state:valueLabel", "state:textSize", "state:bar"]);
-    const back = group(body, "back");
+    const tabs = { look: tileTab(el, "look"), tap: tileTab(el, "tap"), more: tileTab(el, "more") };
+    const panel = (t: string) => t.slice(t.indexOf(`<div class="ts-tab-panel"`), t.indexOf(`<div class="ts-head-side ts-head-foot"`));
+    for (const [tab, t] of Object.entries(tabs)) {
+      // No Name card any more, and the name's box is the head's alone.
+      expect(panel(t), tab).not.toContain("name-sec");
+      expect(panel(t), tab).not.toContain(`aria-label="Name"`);
+      expect(t.match(/aria-label="Name"/g)?.length, tab).toBe(1);
+      expect(t, tab).not.toContain("ts-grp-d");
+      expect(t, tab).not.toContain(`data-group="kind"`);
+      expect(t, tab).not.toContain(`class="ts-kind"`);
+      expect(t, tab).not.toContain("data-tab=kind");
+      // No Size: dragging the tile or its corner on the stage moves and sizes it.
+      expect(t, tab).not.toContain("data-part=size");
+      expect(t, tab).not.toContain("pe-presets");
+      expect(t, tab).not.toContain("pe-size-more");
+    }
+    // Look: the states, the colors, the icon and the layout, and no run.
+    const look = panel(tabs.look);
+    expect(look).toContain(`<div class="ts-tab-look">`);
+    expect(topLabels(look)).toEqual(["Each state", "Tile color", "Icon", "Icon color", "Layout"]);
+    expect(look).not.toContain("ts-run-t");
+    // Layout: the ready made looks, and the live tile and its tools behind
+    // Move the parts.
+    const layout = look.slice(look.indexOf("data-part=arrange"));
+    expect(layout).toContain("aria-label=Look");
+    expect(layout).toMatch(/class="ghost ts-reset-btn ts-arr-open" aria-expanded=false[^>]*>Move the parts<\/button>/);
+    // When tapped: what a tap does, its animation and Ask first, then Hold
+    // and slide with its one line of help.
+    const tap = panel(tabs.tap);
+    expect([...tap.matchAll(/<section class="ts-sec ts-top-(?:part|rows)" data-part=(\w+)/g)].map((m) => m[1])).toEqual(["tap", "tapAnimation", "ask"]);
+    expect(tap.indexOf("data-part=ask")).toBeLessThan(tap.indexOf(`data-group="slide"`));
+    expect(tap).toContain(`<p class="ts-tab-hint">Hold the tile on the watch, then slide.`);
+    expect(tap).not.toContain("data-part=visibility");
+    // More: What is on the tile, Background and effects, then When it shows.
+    const more = panel(tabs.more);
+    expect([...more.matchAll(/<h4 class="ts-run-t">([^<]+)/g)].map((m) => m[1])).toEqual(["What is on the tile", "Background and effects", "When it shows"]);
+    expect(more.indexOf(`data-group="back"`) < 0 ? more.indexOf("data-group=back") : more.indexOf(`data-group="back"`)).toBeLessThan(more.indexOf("data-part=visibility"));
+    expect([...group(more, "on").matchAll(/data-row=([\w:]+) data-part=/g)].map((m) => m[1])).toEqual(["icon", "name", "state:valueLabel", "state:textSize", "state:bar"]);
+    const back = group(more, "back");
     expect([...back.matchAll(/<section class="ts-sec" data-part=(\w+)/g)].map((m) => m[1])).toEqual(["background", "border"]);
     // The background's one row names it, so it has no heading.
     expect(titles(back)).toEqual(["Border"]);
     expect(back).not.toContain("data-part=fill ");
-    // No Size: dragging the tile or its corner on the stage moves and sizes it.
-    expect(text).not.toContain("data-part=size");
-    // Layout, in the Look card's lead: the ready made looks, and the live
-    // tile and its tools behind Move the parts.
-    const layout = lead.slice(lead.indexOf("data-part=arrange"));
-    expect(layout).toContain("aria-label=Look");
-    expect(layout).toMatch(/class="ghost ts-reset-btn ts-arr-open" aria-expanded=false[^>]*>Move the parts<\/button>/);
-    expect(text).not.toContain("pe-presets");
-    expect(text).not.toContain("pe-size-more");
   });
 
-  it("stand the top card and the other cards at the left and the Look card at the right, in CSS alone, and the inspector keeps one width with or without a tile", () => {
+  it("open on the tab picked last for that tile, else on the kind's own tab, else on the tab picked last elsewhere, else on the first", () => {
+    const el = editor(hallPage(), DIMMER);
+    const shown = (text: string) => tabsOf(text).find((t) => t[1] === "true")?.[0];
+    expect(shown(flat(inspector(el)))).toBe("look");
+    // A click on a tab shows it, and only its parts.
+    click(inspector(el), "data-tab=tap");
+    let text = flat(inspector(el));
+    expect(shown(text)).toBe("tap");
+    expect(text).toContain("data-part=tapAnimation");
+    expect(text).not.toContain(`<div class="ts-tab-look">`);
+    expect(text).not.toContain("data-group=on ");
+    // Another tile with no kind of its own opens on the tab picked last; a
+    // tile with a kind of its own, on the kind's tab.
+    const desk = { ...DIMMER_TILE, id: "C3A0E000-0000-4000-8000-0000000000C4", entityId: "light.desk", gridRow: 4 };
+    const person = { ...DIMMER_TILE, id: "C3A0E000-0000-4000-8000-0000000000C3", entityId: "person.anna", gridRow: 8 };
+    const three = editor(hallPage({ items: [DIMMER_TILE, desk, person] }), DIMMER);
+    setTileTab(three.uiState, DIMMER, "more");
+    three.selectedTileId = desk.id;
+    expect(shown(flat(inspector(three)))).toBe("more");
+    three.selectedTileId = person.id;
+    text = flat(inspector(three));
+    expect(shown(text)).toBe("kind");
+    expect(tabsOf(text)[0]![0]).toBe("kind");
+    // Back on the tile it was picked on, the tab picked there.
+    three.selectedTileId = DIMMER;
+    expect(shown(flat(inspector(three)))).toBe("more");
+    // A spacer has More alone: no tab row, just its panel.
+    text = flat(inspector(editor(hallPage(), SPACER)));
+    expect(text).not.toContain(`role="tablist"`);
+    expect(text).toContain(`<div class="ts-tab-panel" id="ts-tab-panel" role="tabpanel" aria-labelledby=ts-tab-more data-tab=more>`);
+  });
+
+  it("stand the head, the tabs, the shown tab and the foot in one column, in CSS alone, and the inspector keeps one width with or without a tile", () => {
     const css = editorCss();
-    // The cards in their reading order, each kept whole.
-    const text = flat(inspector(editor(hallPage(), DIMMER)));
-    const at = [`<section class="ts-top" `, `<div class="ts-cards">`, `<section class="ts-grp ts-look" data-group="look"`, `<section class="ts-grp ts-fold ts-groups" data-group="slide"`].map((p) => text.indexOf(p));
-    expect(at.every((i) => i >= 0)).toBe(true);
-    expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(text).not.toContain("ts-g1");
-    expect(text).not.toContain("pe-insp-col");
-    expect(text).not.toContain("data-col=");
-    // One grid: the cards are its own items, one column, then two with the
-    // Look card at the right down the whole height.
-    expect(css).toContain(".ts-cards { display: contents; }");
-    expect(css).toContain(".ts-insp { display: grid; grid-template-columns: minmax(0, 1fr);");
-    expect(css).toMatch(/@container insp \(min-width: 860px\) \{ \.ts-insp \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
-    expect(css).toContain(".ts-insp .ts-grp[data-group=\"look\"] { grid-column: 2; grid-row: 1 / -1; }");
+    // The parts in their reading order, each kept whole.
+    for (const tile of [DIMMER, SPACER]) {
+      const text = flat(inspector(editor(hallPage(), tile)));
+      const at = [`<section class="ts-top ts-tab-head"`, `<div class="ts-tab-panel"`, `<div class="ts-head-side ts-head-foot"`].map((p) => text.indexOf(p));
+      expect(at.every((i) => i >= 0), tile).toBe(true);
+      expect([...at].sort((a, b) => a - b), tile).toEqual(at);
+      expect(text).not.toContain("ts-g1");
+      expect(text).not.toContain("pe-insp-col");
+      expect(text).not.toContain("data-col=");
+      expect(text).not.toContain(`<div class="ts-cards"`);
+    }
+    // One flat column: the tab row held at the top, the foot at the bottom.
+    expect(css).toContain(".ts-insp.ts-tabbed { display: flex; flex-direction: column; align-items: stretch; gap: 0; min-height: 100%; }");
+    expect(css).toMatch(/\.ts-tabs \{ position: sticky; top: 0;/);
+    expect(css).toMatch(/\.ts-insp\.ts-tabbed > \.ts-head-foot \{ position: sticky; bottom: 0;/);
     expect(css).not.toMatch(/\.ts-groups \{ columns:/);
     expect(css).not.toContain(".ts-g3");
     expect(css).not.toContain("ts-grp-rest");
     expect(css).not.toContain("ts-grp-row");
     expect(css).not.toContain("pe-tile-on");
-    // Until the gutter is dragged (--pe-insp-col), one width with or without a tile.
-    expect(css).toMatch(/\.layout\.pe-layout\.pe-wide \{\s*grid-template-columns: minmax\(0, 1fr\) 8px var\(--pe-insp-col, clamp\(340px, max\(38%, min\(62%, 100% - 640px\)\), 2200px\)\);/);
-    // The head is the top card's and never sticks.
+    // Until the gutter is dragged (--pe-insp-col), one side card's width
+    // with or without a tile.
+    expect(css).toMatch(/\.layout\.pe-layout\.pe-wide \{\s*grid-template-columns: minmax\(0, 1fr\) 8px var\(--pe-insp-col, /);
+    for (const tile of [DIMMER, undefined]) {
+      const el = editor(hallPage(), tile) as Editor & { inspectorColumnStyle(): string };
+      expect(el.inspectorColumnStyle(), String(tile)).toBe("--pe-insp-col:clamp(340px, 480px, calc(100% - 428px))");
+    }
+    // The head never sticks.
     expect(css).not.toMatch(/\.pe-strip \{[^}]*sticky/);
   });
 
@@ -493,16 +600,18 @@ describe("the tile's cards", () => {
     }
   });
 
-  it("put the tile's look back in one step with Reset tile, keeping its name and size", () => {
+  it("put the tile's look back in one step with Reset all in the head's path row, keeping its name and size", () => {
     const page = hallPage({ items: [{
       ...DIMMER_TILE, borderStyle: "line", backgroundPattern: "dots", iconSizeOverride: 30, labelFontWeight: "bold",
       iconShadow: true, labelShadow: false, iconTapAnimation: "slide",
     }, SPACER_TILE] });
     const el = editor(page, DIMMER);
-    expect(flat(inspector(el))).toMatch(/<button type="button" class="link ts-reset-btn" \?disabled=false[^>]*>Reset all<\/button>/s);
+    // The count and Reset all stand in the path row, at the right of the way back.
+    const path = (text: string) => text.slice(text.indexOf(`<div class="ts-head-path">`), text.indexOf(`<div class="ts-head-pic-row">`));
+    expect(path(flat(inspector(el)))).toMatch(/<div class="ts-head-changed">.*<button type="button" class="link ts-reset-btn" \?disabled=false[^>]*>Reset all<\/button>/s);
     // Five parts hold a value of their own, the count the groups add up to:
     // Icon, Name, Background, Border and Tap animation.
-    expect(flat(inspector(el))).toContain(`<i aria-hidden="true"></i><span>5 changed</span>`);
+    expect(path(flat(inspector(el)))).toContain(`<i aria-hidden="true"></i><span>5 changed</span>`);
     click(inspector(el), ">Reset all</button>");
     const tile = (el.currentPage()!.items as WatchPageTile[]).find((t) => t.id === DIMMER)!;
     // The keys the phone and the watch require go back to their defaults,
@@ -516,7 +625,10 @@ describe("the tile's cards", () => {
     expect(tile.labelFontWeight).toBeUndefined();
     expect(tile.customLabel).toBe("Smart Plug Dimmer");
     expect([tile.colSpan, tile.rowSpan]).toEqual([6, 4]);
-    expect(flat(inspector(el))).toMatch(/<button type="button" class="link ts-reset-btn" \?disabled=true/);
+    // Nothing left to count or reset: the row keeps its place, empty.
+    const after = path(flat(inspector(el)));
+    expect(after).toContain(`<div class="ts-head-changed"></div>`);
+    expect(after).not.toContain("Reset all");
   });
 
   it("says why a drag on the stage was refused in the line under the bar", () => {
@@ -526,16 +638,23 @@ describe("the tile's cards", () => {
   });
 
   it("head the runs and their parts the same calm way: the title in sentence case, no badge, no fold", () => {
-    const text = flat(inspector(editor(hallPage(), DIMMER)));
-    const look = group(text, "look");
+    const el = editor(hallPage(), DIMMER);
+    const text = tileTab(el, "more");
+    const tap = tileTab(el, "tap");
     for (const title of ["What is on the tile", "Background and effects"]) {
-      expect(look, title).toContain(`<div class="ts-run-h"><h4 class="ts-run-t">${title}</h4></div>`);
+      expect(text, title).toContain(`<div class="ts-run-h"><h4 class="ts-run-t">${title}</h4></div>`);
     }
+    expect(group(tap, "slide")).toContain(`<div class="ts-run-h"><h4 class="ts-run-t">Hold and slide</h4></div>`);
     // A part under a run keeps a quiet heading of its own.
     expect(group(text, "back")).toMatch(/<section class="ts-sec" data-part=border aria-label=Border>\s*<div class="ts-sec-h"><h4>Border<\/h4><\/div>/);
-    // Each row of What is on the tile is headed by its name alone.
+    // Each row of What is on the tile is headed by its name alone, its
+    // further settings behind Options.
     expect([...group(text, "on").matchAll(/<div class="ts-row-n"[^>]*><b>([^<]+)<\/b>/g)].map((m) => m[1])).toEqual(["Icon", "Name", "Brightness", "Status", "Bar"]);
-    for (const part of [look, group(text, "slide")]) {
+    expect([...group(text, "on").matchAll(/class="link ts-row-more" aria-expanded=false[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Options", "Options", "Options", "Options", "Options"]);
+    setTileTab(el.uiState, DIMMER, "more");
+    click(inspector(el), "title=More settings of the name");
+    expect(onRow(tileTab(el, "more"), "name")).toMatch(/class="link ts-row-more" aria-expanded=true[^>]*>Hide</);
+    for (const part of [group(text, "on"), group(text, "back"), group(tap, "slide")]) {
       expect(part).not.toContain(`class="swatch"`);
       expect(part).not.toContain(`class="chev"`);
       expect(part).not.toContain("--c:");
@@ -545,16 +664,24 @@ describe("the tile's cards", () => {
     expect(css).toContain(".ts-run-t { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none;");
   });
 
-  it("head the top card's large parts and the Look card's lead by a title on the left, and the rows under them by their own, with no heading", () => {
-    const text = flat(inspector(editor(hallPage(), DIMMER)));
-    const top = text.slice(text.indexOf(`<section class="ts-top" `), text.indexOf(`<div class="ts-cards"`));
-    expect(top).not.toContain("<h4>");
-    expect(topLabels(top)).toEqual(["Device", "When tapped"]);
-    // Tap animation, Ask first and Show it: their rows name them.
-    for (const [part, title] of [["tapAnimation", "Tap animation"], ["ask", "Ask first"], ["visibility", "Show it"]]) {
-      expect(top, part).toMatch(new RegExp(`<section class="ts-sec ts-top-rows" data-part=${part} aria-label=${title}>\\s*<fieldset class="ts-body"`));
+  it("head what the tile controls, A tap and the Look tab's large parts by a title on the left, and the rows under them by their own, with no heading", () => {
+    const el = editor(hallPage(), DIMMER);
+    const panel = (t: string) => t.slice(t.indexOf(`<div class="ts-tab-panel"`), t.indexOf(`<div class="ts-head-side ts-head-foot"`));
+    const look = tileTab(el, "look");
+    const head = look.slice(look.indexOf(`<section class="ts-top ts-tab-head"`), look.indexOf(`<div class="ts-tabs"`));
+    expect(head).not.toContain("<h4>");
+    expect(topLabels(head)).toEqual(["Device"]);
+    const tap = panel(tileTab(el, "tap"));
+    const taps = tap.slice(0, tap.indexOf(`data-group="slide"`));
+    expect(taps).not.toContain("<h4>");
+    expect(topLabels(tap)).toEqual(["A tap"]);
+    // Tap animation and Ask first: their rows name them. When it shows, in
+    // More, too.
+    for (const [part, title] of [["tapAnimation", "Tap animation"], ["ask", "Ask first"]]) {
+      expect(tap, part).toMatch(new RegExp(`<section class="ts-sec ts-top-rows" data-part=${part} aria-label=${title}>\\s*<fieldset class="ts-body"`));
     }
-    const lead = group(text, "look").slice(0, group(text, "look").indexOf(`data-group=on `));
+    expect(panel(tileTab(el, "more"))).toMatch(/<section class="ts-sec ts-top-rows" data-part=visibility aria-label=When it shows>\s*<fieldset class="ts-body"/);
+    const lead = panel(look);
     expect(lead).not.toContain("<h4>");
     expect(topLabels(lead)).toEqual(["Each state", "Tile color", "Icon", "Icon color", "Layout"]);
   });
@@ -579,32 +706,49 @@ describe("the tile's cards", () => {
     expect(text).not.toContain(`aria-label="Name"`);
     expect(text).not.toContain(`class="pe-st `);
     expect(text).toContain(`<span class="ts-head-none">No entity</span>`);
-    // The Look card with Background and effects alone, with the chips in the
-    // head: a run or a card with nothing in it is not drawn, and a spacer has
-    // no Layout (it has no parts) and no Size (the stage sizes it).
-    expect(groupTitles(text)).toEqual(["Look"]);
+    // More alone, holding Background and effects, with the chips in the
+    // head: a tab, a run or a card with nothing in it is not drawn, and a
+    // spacer has no Layout (it has no parts) and no Size (the stage sizes it).
+    expect(groupTitles(text)).toEqual([]);
+    expect(text).not.toContain(`role="tablist"`);
+    expect(text).toContain(`aria-labelledby=ts-tab-more data-tab=more>`);
     expect([...text.matchAll(/<h4 class="ts-run-t">([^<]+)/g)].map((m) => m[1])).toEqual(["Background and effects"]);
     expect([...group(text, "back").matchAll(/<section class="ts-sec" data-part=(\w+)/g)].map((m) => m[1])).toEqual(["background", "border"]);
     expect(titles(group(text, "back"))).toEqual(["Border"]);
     expect(text).not.toContain("data-part=arrange");
     expect(text).toContain(`class="pe-tile-screens"`);
-    expect(text).toContain(`<div class="ts-cards">`);
+    expect(text).toContain(`<div class="ts-root ts-insp ts-tabbed"`);
   });
 });
 
 describe("the inspector with no tile", () => {
-  it("holds the page's settings: its card (the Name, On each device, the line and Delete page), then On the watch, In the page switcher and the Look card", () => {
-    const text = flat(inspector(editor(hallPage())));
-    // No head over the page's view, as a tile's has none: the page's card
-    // comes first, lit in the first color of the page's theme.
-    expect(text).not.toContain(`<div class="insp-head">`);
-    expect(text).toMatch(/<div class="pe-page-insp">\s*<div class="ts-root ts-insp pe-pg" style=--ts-tile:#[0-9A-F]{6}>\s*<section class="ts-top pe-pg-top" aria-label="Page">/);
-    const top = text.slice(text.indexOf(`<section class="ts-top pe-pg-top"`), text.indexOf(`<div class="pe-pg-side">`));
-    const order = ["aria-label=Page name", `<div class="ts-top-lab">On each device</div>`, `<div class="ts-head-side ts-head-foot pe-pg-foot"`, "Click a tile to edit it.", ">Delete page</button>"].map((p) => top.indexOf(p));
+  it("holds the page's settings: the start card, then This page (the Name, then Devices, Colors, On the watch and In the page switcher, each opening its card) and Delete page", () => {
+    const closed = flat(inspector(editor(hallPage())));
+    // No head over the page's view, as a tile's has none: the start card
+    // comes first with Add a tile, then the list, lit in the first color of
+    // the page's theme.
+    expect(closed).not.toContain(`<div class="insp-head">`);
+    expect(closed).toMatch(/<div class="pe-page-insp">\s*<div class="pe-start">\s*<div class="pe-start-card">/);
+    expect(closed).toMatch(/<div class="pe-start-t">\s*<b>Click a tile to change it<\/b>/);
+    expect(closed).toMatch(/<button type="button" class="pe-start-add" \?disabled=false[^>]*>.*<span>Add a tile<\/span><\/button>/s);
+    expect(closed).toMatch(/<div class="ts-root ts-insp pe-pg pe-pg-list" style=--ts-tile:#[0-9A-F]{6}>\s*<div class="pe-rows-h">This page<\/div>/);
+    const order = [`<div class="pe-start">`, `<div class="pe-rows-h">This page</div>`, "aria-label=Page name", ...PAGE_ROWS.map((r) => `data-row=${r} `), `<div class="pe-pg-end"`, ">Delete page</button>"].map((p) => closed.indexOf(p));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    // The other cards, each in the tile inspector's look: no badge, no fold.
-    expect(pageTitles(text)).toEqual(["On the watch", "In the page switcher", "Look"]);
+    // Each row says what it holds; closed, its card is not drawn.
+    expect([...closed.matchAll(/<span class="pe-row-t"><b>([^<]+)<\/b><small>([^<]*)<\/small>/g)].map((m) => [m[1], m[2]])).toEqual([
+      ["Devices", "On no device yet"], ["Colors", watchThemeDisplayName("neonLagoon")], ["On the watch", "Tiles you place"], ["In the page switcher", "Shown"],
+    ]);
+    expect(pageTitles(closed)).toEqual([]);
+    // The old line under the page's card is the start card's now.
+    expect(closed).not.toContain("Click a tile to edit it.");
+    expect(closed).not.toContain("pe-pg-top");
+    // Open, the cards in the rows' order, each in the tile inspector's look:
+    // no badge, no fold.
+    const text = openPage(hallPage());
+    expect(text.indexOf(`<div class="ts-top-lab">On each device</div>`)).toBeGreaterThan(text.indexOf("data-row=devices "));
+    expect(text.indexOf(`<div class="ts-top-lab">On each device</div>`)).toBeLessThan(text.indexOf("data-row=look "));
+    expect(pageTitles(text)).toEqual(["Look", "On the watch", "In the page switcher"]);
     expect(card(text, "On the watch")).toMatch(/^<section class="ts-grp pe-pg-card" data-group=watch data-sec=page-settings:watch>/);
     expect(card(text, "In the page switcher")).toMatch(/^<section class="ts-grp pe-pg-card" data-group=switcher data-sec=page-settings:switcher>/);
     expect(card(text, "Look")).toMatch(/^<section class="ts-grp ts-look pe-pg-card ps-look" data-group="look" data-sec=page-settings:look /);
@@ -619,35 +763,39 @@ describe("the inspector with no tile", () => {
     expect(text).not.toContain("Duplicate page");
   });
 
-  it("stands the page's card and the cards under it at the left and the Look card at the right, by CSS alone", () => {
-    const text = flat(inspector(editor(hallPage())));
+  it("stands the start card, This page's rows and Delete page in one column, each open row's card under its row, by CSS alone", () => {
+    const text = openPage(hallPage());
     expect(text).not.toContain("pe-insp-cols");
     expect(text).not.toContain("--pe-cols");
-    const at = [`<section class="ts-top pe-pg-top"`, `<div class="pe-pg-side">`, `<section class="ts-grp ts-look pe-pg-card`].map((p) => text.indexOf(p));
+    expect(text).not.toContain("pe-pg-side");
+    const at = [`<div class="pe-start">`, `<div class="ts-root ts-insp pe-pg pe-pg-list"`, `<div class="pe-rows">`, `<section class="ts-grp ts-look pe-pg-card`, `<div class="pe-pg-end"`].map((p) => text.indexOf(p));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(pageTitles(text.slice(at[1], at[2]))).toEqual(["On the watch", "In the page switcher"]);
+    // Each card stands in its own row's body.
+    for (const [row, title] of [["look", "Look"], ["watch", "On the watch"], ["switcher", "In the page switcher"]] as const) {
+      const body = text.slice(text.indexOf(`data-row=${row} `));
+      expect(body, row).toMatch(new RegExp(`^[^]*?<div class="pe-row-b"><section class="ts-grp [^"]*" data-group="?${row}"?[^>]*>\\s*<div class="ts-grp-h"><h4 class="ts-grp-t">${title}</h4>`));
+    }
     const css = editorCss();
-    // Narrow, one column: the page's card, the Look card, then the rest.
-    expect(css).toContain(".pe-pg > .pe-pg-top { order: 1; }");
-    expect(css).toContain(".pe-pg > .ts-grp.ts-look { order: 2; }");
-    expect(css).toMatch(/\.pe-pg > \.pe-pg-side \{ order: 3; display: flex; flex-direction: column;/);
-    // Wide, the tile inspector's two columns, the Look card at the right down the whole height.
-    expect(css).toContain("@container insp (min-width: 860px) { .pe-pg.ts-insp { grid-template-rows: auto 1fr; }");
-    expect(css).toContain(".pe-pg > .pe-pg-top { grid-column: 1; grid-row: 1; }");
-    expect(css).toContain(".pe-pg > .pe-pg-side { grid-column: 1; grid-row: 2; }");
-    expect(css).toContain(".pe-pg > .ts-grp.ts-look { grid-column: 2; grid-row: 1 / -1; }");
+    // One column, the rows' own headings saying what each card holds.
+    expect(css).toContain(".pe-pg.pe-pg-list { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }");
+    expect(css).toContain(".pe-rows { display: flex; flex-direction: column; gap: 4px; }");
+    expect(css).toContain(".pe-row-b > .ts-grp > .ts-grp-h { display: none; }");
+    expect(css).toContain(".pe-row-fold.open .pe-row-ch { transform: rotate(90deg); }");
   });
 
   it("says to add a tile on a page with none", () => {
     const text = flat(inspector(editor(hallPage({ items: [] }))));
-    expect(text).toContain("No tiles yet.");
-    expect(text).toContain("Add a tile</span></button>");
+    expect(text).toMatch(/<div class="pe-start-t">\s*<b>This page has no tiles yet<\/b>/);
+    expect(text).toMatch(/class="pe-start-add" [^>]*>.*Add a tile<\/span><\/button>/s);
+    expect(text).not.toContain("Click a tile to change it");
     expect(text).not.toContain("Click a tile to edit it.");
+    // The start card says it alone: no second line at the foot.
+    expect(text).not.toContain("pe-no-tile");
   });
 
   it("holds the Smart Page switch in On the watch with its line, and no Hidden: Hide here is each device's own", () => {
-    const el = editor(hallPage());
+    const el = openRows(editor(hallPage()));
     const watch = card(flat(inspector(el)), "On the watch");
     expect(watch).not.toContain(`<span class="pe-ow-l">Hidden</span>`);
     expect(watch).toContain(`<span class="pe-ow-l">Smart page</span><span class="pe-ow-d">Fills itself from its rules with what is on right now.</span>`);
@@ -655,16 +803,20 @@ describe("the inspector with no tile", () => {
     // The page's own rows of a smart page are not on a plain page.
     expect(watch).not.toContain("Live Updates");
     expect(watch).not.toContain("ts-grp-n");
-    // A page stored hidden wears the card's changed mark.
-    expect(card(flat(inspector(editor(hallPage({ isHidden: true })))), "On the watch")).toContain(`<h4 class="ts-grp-t">On the watch</h4><span class="ts-grp-n"><i aria-hidden="true"></i>changed</span>`);
+    expect(flat(inspector(el))).not.toContain("pe-row-dot");
+    // A page stored hidden wears the card's changed mark, and its row the dot.
+    const hidden = openPage(hallPage({ isHidden: true }));
+    expect(card(hidden, "On the watch")).toContain(`<h4 class="ts-grp-t">On the watch</h4><span class="ts-grp-n"><i aria-hidden="true"></i>changed</span>`);
+    expect(hidden).toContain(`<b>On the watch<i class="pe-row-dot" title="Not the default"></i></b>`);
   });
 
   it("on a smart page holds the Rules cards in the Rules color, and the rule's own, then the page's own with the smart rows", () => {
-    const text = flat(inspector(editor(smartHall())));
+    const text = openPage(smartHall());
     expect(text).not.toContain(`<div class="insp-head">`);
-    // The page's card first, then the Rules cards under it, then the page's own.
-    expect(text.indexOf(`<section class="ts-top pe-pg-top"`)).toBeLessThan(text.indexOf("<h4>Rules"));
-    expect(pageTitles(text)).toEqual(["Rules", "Header", "Icon and color", "State", "Text", "Border", "Action", "Size", "Background", "On the watch", "In the page switcher", "Look"]);
+    // No start card: the Rules cards first, then This page.
+    expect(text).not.toContain("pe-start");
+    expect(text.indexOf("<h4>Rules")).toBeLessThan(text.indexOf(`<div class="pe-rows-h">This page</div>`));
+    expect(pageTitles(text)).toEqual(["Rules", "Header", "Icon and color", "State", "Text", "Border", "Action", "Size", "Background", "Look", "On the watch", "In the page switcher"]);
     for (const title of ["Rules", "Header"]) {
       expect(card(text, title), title).toContain(`--c:${SMART_SECTION_BADGE.color}`);
       expect(card(text, title), title).toContain(swatch("states"));
@@ -723,7 +875,7 @@ describe("the inspector with several tiles picked", () => {
     // tile alone does not show either.
     expect(text).not.toContain("<h4>Size");
     const top = text.slice(text.indexOf(`<section class="ts-top" `), text.indexOf(`<div class="ts-cards"`));
-    expect(top).toMatch(/<p class="hint keep ts-picked-off">Shown when one tile is picked: When tapped, [^<]*Show it, Hold and slide\.<\/p>/);
+    expect(top).toMatch(/<p class="hint keep ts-picked-off">Shown when one tile is picked: A tap, [^<]*When it shows, Hold and slide\.<\/p>/);
     expect(text).not.toMatch(/ts-picked-off">[^<]*Size/);
   });
 
@@ -809,7 +961,7 @@ describe("the inspector with several tiles picked", () => {
 
 describe("the Look card", () => {
   it("reads Theme, Background and Page title, each a part under its heading with its own rows", () => {
-    const look = card(flat(inspector(editor(hallPage()))), "Look");
+    const look = card(openPage(hallPage()), "Look");
     expect([...look.matchAll(/<div class="ps-part" data-section=(\w+)>\s*<div class="ts-sub-h ps-sub-h" data-section=(\w+)>/g)].map((m) => [m[1], m[2]])).toEqual([["theme", "theme"], ["background", "background"], ["title", "title"]]);
     const headings = [...look.matchAll(/<div class="ts-sub-h ps-sub-h" data-section=(\w+)><span>([^<]+)<\/span>/g)].map((m) => [m[1], m[2]]);
     expect(headings).toEqual([["theme", "Theme"], ["background", "Background"], ["title", "Page title"]]);
@@ -822,7 +974,7 @@ describe("the Look card", () => {
   });
 
   it("draws each theme as a picture of three of its colors on its background, its name under it, the page's one picked", () => {
-    const theme = lookPart(flat(inspector(editor(hallPage()))), "theme");
+    const theme = lookPart(openPage(hallPage()), "theme");
     expect(theme).toContain(`aria-label="Page theme"`);
     const buttons = [...theme.matchAll(/<button type="button" role="radio" class="ps-theme ([^"]*)" aria-checked=(\w+) title=([^\n]+)\n\s+style=([^\s>]+)/g)];
     expect(buttons.length).toBe(10);
@@ -833,9 +985,9 @@ describe("the Look card", () => {
     expect(theme).toContain(`<span class="ps-theme-nm">${watchThemeDisplayName("neonLagoon")}</span>`);
   });
 
-  it("never folds and says no summary: a title style and a gradient theme show as its rows", () => {
+  it("never folds inside its row and says no summary: a title style and a gradient theme show as its rows", () => {
     storage.data[FOLD_STORE_KEY] = JSON.stringify({ "page-settings:look": false });
-    const look = card(flat(inspector(editor(hallPage({ pageTitleDisplayStyle: "glass", useGradientColors: true })))), "Look");
+    const look = card(openPage(hallPage({ pageTitleDisplayStyle: "glass", useGradientColors: true })), "Look");
     expect(look).toMatch(/^<section class="ts-grp ts-look pe-pg-card ps-look" data-group="look" [^>]*>\s*<div class="ts-grp-h"><h4 class="ts-grp-t">Look<\/h4>/);
     for (const gone of ["data-open=", `class="sum"`, `class="chev"`, "ts-fold"]) expect(look, gone).not.toContain(gone);
     // Its heading is a title, never a button.
@@ -850,13 +1002,13 @@ describe("the Look card", () => {
     // The page as the phone's reset leaves it: nothing to reset.
     const reset = resetWatchPage({ schemaVersion: 1, pages: [hallPage()] } as unknown as WatchPagesDocument, PAGE);
     const untouched = (reset as unknown as { pages: WatchPage[] }).pages[0]!;
-    expect(card(flat(inspector(editor(untouched))), "Look")).not.toContain("Reset page");
-    const look = card(flat(inspector(editor(hallPage({ pageTitleDisplayStyle: "glass" })))), "Look");
+    expect(card(openPage(untouched), "Look")).not.toContain("Reset page");
+    const look = card(openPage(hallPage({ pageTitleDisplayStyle: "glass" })), "Look");
     expect(look).toContain(`<span class="ps-reset">`);
     expect(look).toContain(">Reset page</button>");
     expect(look.indexOf("Reset page")).toBeGreaterThan(look.indexOf(`id=ps-body-title`));
     // A photo is something a reset changes.
-    expect(card(flat(inspector(editor({ ...untouched, backgroundImageId: "preset_waves" } as WatchPage))), "Look")).toContain(">Reset page</button>");
+    expect(card(openPage({ ...untouched, backgroundImageId: "preset_waves" } as WatchPage), "Look")).toContain(">Reset page</button>");
   });
 
   it("offers Image: the built-in photos and the library from Home Assistant, and a photo's own rows", async () => {
@@ -876,6 +1028,7 @@ describe("the Look card", () => {
     };
     const el = editor(hallPage({ backgroundImageId: "preset_waves", backgroundImageOpacity: 0.5, backgroundImageBlur: 0, backgroundImageFit: "fit" }));
     el.hass = { states: STATES, entities: {}, connection };
+    openRows(el, ["look"]);
     let text = lookPart(flat(inspector(el)), "background");
     expect(text).not.toContain("set on the phone");
     expect(text).toMatch(/aria-checked=true\s+class=on[^>]*>Image</);
@@ -938,24 +1091,32 @@ describe("the changed dot", () => {
     expect(watchTileSectionChanged(tileHost({ ...DIMMER_TILE, icon: "star.circle" }), "icon")).toBe(true);
   });
 
-  it("is drawn after a row's name and a part's title, the part's with its Reset, and counted on its card's head", () => {
+  it("is drawn after a row's name and a part's title, the part's with its Reset, marked on its tab and counted in the head", () => {
     const bold = { ...DIMMER_TILE, labelFontWeight: "bold" };
-    let text = flat(inspector(editor(hallPage({ items: [bold] }), DIMMER)));
+    const tabDots = (text: string) => tabsOf(text).filter((t) => new RegExp(`data-tab=${t[0]}\\s[^>]*>[^<]*<i class="ts-tab-dot"`).test(text)).map((t) => t[0]);
+    const path = (text: string) => text.slice(text.indexOf(`<div class="ts-head-path">`), text.indexOf(`<div class="ts-head-pic-row">`));
+    let text = tileTab(editor(hallPage({ items: [bold] }), DIMMER), "more");
     expect(onRow(text, "name")).toMatch(/<div class="ts-row-n" title=Name><b>Name<\/b><span class="ts-dot" title="Not the default"><\/span><\/div>/);
     expect(onRow(text, "icon")).not.toContain("ts-dot");
     expect(group(text, "back")).not.toContain("ts-dot");
     expect(group(text, "back")).not.toContain("ts-sec-reset");
-    expect(group(text, "look")).toContain(`<h3 class="ts-grp-t">Look</h3><span class="ts-grp-n"><i aria-hidden="true"></i>1 changed</span>`);
-    expect(group(text, "slide")).not.toContain("ts-grp-n");
+    // The Name's row is under More: that tab alone wears the dot.
+    expect(tabDots(text)).toEqual(["more"]);
+    expect(text).toContain(`>More<i class="ts-tab-dot" title="Something here is not the default" aria-label="changed"></i></button>`);
+    expect(path(text)).toContain(`<i aria-hidden="true"></i><span>1 changed</span>`);
     // A part under a run carries its Reset beside the dot.
-    text = flat(inspector(editor(hallPage({ items: [{ ...bold, borderStyle: "line" }] }), DIMMER)));
+    text = tileTab(editor(hallPage({ items: [{ ...bold, borderStyle: "line" }] }), DIMMER), "more");
     expect(group(text, "back")).toMatch(/<h4>Border<\/h4><span class="ts-dot" title="Not the default"><\/span><button type="button" class="ts-sec-reset"[^>]*>Reset<\/button>/);
-    expect(group(text, "look")).toContain(`<span class="ts-grp-n"><i aria-hidden="true"></i>2 changed</span>`);
+    expect(tabDots(text)).toEqual(["more"]);
+    expect(path(text)).toContain(`<i aria-hidden="true"></i><span>2 changed</span>`);
+    // A tap animation of the tile's own marks When tapped.
+    expect(tabDots(flat(inspector(editor(hallPage({ items: [{ ...DIMMER_TILE, iconTapAnimation: "slide" }] }), DIMMER))))).toEqual(["tap"]);
   });
 
   it("puts only that part back from its Reset, in one undo step", () => {
     const tile = { ...DIMMER_TILE, labelFontWeight: "bold", labelShadow: false, borderStyle: "line", iconSizeOverride: 30 };
     const el = editor(hallPage({ items: [tile] }), DIMMER);
+    setTileTab(el.uiState, DIMMER, "more");
     click(inspector(el), "title=Put border back to its defaults");
     const now = (el.currentPage()!.items as WatchPageTile[])[0]!;
     expect(now.borderStyle ?? "none").not.toBe("line");
@@ -971,17 +1132,17 @@ describe("the changed dot", () => {
 
   it("is counted on the Look card's head and drawn beside the heading of each part the page holds its own value in", () => {
     const dotted = (text: string) => [...card(text, "Look").matchAll(/data-section=(\w+)><span>[^<]+<\/span><span class="ps-sub-dot"/g)].map((m) => m[1]);
-    const titled = flat(inspector(editor(hallPage({ pageTitleDisplayStyle: "glass" }))));
+    const titled = openPage(hallPage({ pageTitleDisplayStyle: "glass" }));
     expect(dotted(titled)).toEqual(["title"]);
     expect(card(titled, "Look")).toContain(`<h4 class="ts-grp-t">Look</h4><span class="ts-grp-n"><i aria-hidden="true"></i>1 changed</span>`);
     // A switcher value of the page's own marks nothing: it is the menu
     // editor's now (`watchPageSwitcherChanged`).
-    const switcher = flat(inspector(editor(hallPage({ switcherText: "Hall" }))));
+    const switcher = openPage(hallPage({ switcherText: "Hall" }));
     expect(dotted(switcher)).toEqual([]);
     expect(card(switcher, "Look")).not.toContain("ts-grp-n");
     // Theme: not for the watch's fallback theme, yes for another.
-    expect(dotted(flat(inspector(editor(hallPage()))))).toEqual([]);
-    expect(dotted(flat(inspector(editor(hallPage({ themeOverride: "ember" })))))).toEqual(["theme"]);
+    expect(dotted(openPage(hallPage()))).toEqual([]);
+    expect(dotted(openPage(hallPage({ themeOverride: "ember" })))).toEqual(["theme"]);
   });
 
   it("the page's switcher and theme: not for stored defaults, yes for a value of the page's own", () => {

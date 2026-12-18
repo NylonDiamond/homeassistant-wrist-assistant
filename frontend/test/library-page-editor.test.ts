@@ -79,15 +79,22 @@ async function editor(options: { complications?: Record<string, JsonObject[]> } 
   const page = () => (draft().document.pages as JsonObject[])[0]!;
   return {
     el, ha, watch, phone, owners, call, draft, page,
-    ticks: () => flat(call("renderBarTicks", page())),
+    // The ticks sit in the bar's devices pill, opened.
+    ticks: () => { el.barDevicesOpen = true; return flat(call("renderBarTicks", page())); },
+    pill: () => { el.barDevicesOpen = false; return flat(call("renderBarTicks", page())); },
   };
 }
 
 describe("the page editor's devices, from the library", () => {
-  it("draws a tick per device in the editor bar, after Shown on, with no device locked as this one", async () => {
-    const { ticks } = await editor();
+  it("draws a tick per device in the editor bar's devices pill, after Shown on, with no device locked as this one", async () => {
+    const { ticks, pill } = await editor();
+    // Closed, the bar shows one pill with the count and no ticks.
+    const closed = pill();
+    expect(closed).toMatch(/<button type="button" class="pe-bar-devs "[^>]*aria-expanded=false/);
+    expect(closed).toContain("On 2 devices");
+    expect(closed).not.toContain("pe-bar-on");
     const hall = ticks();
-    expect(hall).toMatch(/class="pe-bar-on "[^>]*aria-label=Which devices do you want this on\?>/);
+    expect(hall).toMatch(/class="pe-bar-on pe-bar-devs-pop "[^>]*aria-label=Which devices do you want this on\?>/);
     expect(hall).toContain(`<span class="lt-lead">Shown on</span>`);
     expect(hall).toContain("Jesse's Watch");
     expect(hall).toContain("Jesse's iPhone");
@@ -111,7 +118,8 @@ describe("the page editor's devices, from the library", () => {
   });
 
   it("says to save first for a page the library does not list yet", async () => {
-    const { call } = await editor();
+    const { call, el } = await editor();
+    el.barDevicesOpen = true;
     const text = flat(call("renderBarTicks", { id: U(999), name: "New", items: [] }));
     expect(text).toContain("Save first, then tick a device to put the page there too.");
   });

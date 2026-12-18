@@ -797,6 +797,68 @@ export interface TileSettingsExtras {
   /** Set by the inspector while the Look card holds the states, so the icon's
    * look draws no rows for them. */
   statesInLook?: true;
+  /** The page editor's side card (Jesse's pick A, 2026-12-17): the settings
+   * under tabs (`TILE_TABS`), one tab at a time, rather than as cards. */
+  tabs?: true;
+}
+
+// ── the inspector's tabs ─────────────────────────────────────────────────
+
+/** A tab of the side card: the tile's own kind (a template, a camera),
+ * Look, When tapped, and More. */
+export type TileTab = "kind" | "look" | "tap" | "more";
+
+/** The tabs in their order. */
+export const TILE_TABS: readonly TileTab[] = ["kind", "look", "tap", "more"];
+
+/** Each tab's word. The kind's tab is named by the kind (`kindCardTitle`). */
+export const TILE_TAB_WORDS: Readonly<Record<Exclude<TileTab, "kind">, string>> = {
+  look: "Look",
+  tap: "When tapped",
+  more: "More",
+};
+
+/** Where each group of the inspector stands under tabs. The data the top
+ * card holds goes under When tapped, except what the tile controls, which
+ * stands in the head above the tabs. */
+const TAB_OF_GROUP: Readonly<Record<TileInspectorGroup, TileTab>> = {
+  top: "tap",
+  look: "look",
+  on: "more",
+  back: "more",
+  kind: "kind",
+  slide: "tap",
+};
+
+/** The tab a part stands in; none for the entity, which is above the tabs. */
+export function tileTabOfPart(part: TileInspectorPart): TileTab | undefined {
+  if (part === "entity") return undefined;
+  if (SHOWS_PARTS.has(part)) return "more";
+  const group = TILE_INSPECTOR_PARTS.find(([p]) => p === part)?.[1];
+  return group === undefined ? undefined : TAB_OF_GROUP[group];
+}
+
+/** When the tile shows and its size: top parts, but drawn last in More,
+ * not under the tap (the judges of 2026-12-17 never looked for them there). */
+const SHOWS_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["visibility", "size"]);
+
+/** The ui state key of the tab last picked, with the tile it was picked on. */
+const TILE_TAB_KEY = "tile-inspector:tab";
+
+/** Open `tab` on the tile `tileId` the next time the side card draws. */
+export function setTileTab(uiState: Map<string, unknown>, tileId: string, tab: TileTab): void {
+  uiState.set(TILE_TAB_KEY, { tileId, tab });
+}
+
+/** The tab shown, of `tabs`. On the tile it was picked on, the tab last
+ * picked. On another tile, the kind's own tab where the tile has one (what
+ * a template or a camera is, comes first), else the tab last picked, so a
+ * run of color changes stays on Look; else the first. */
+function shownTileTab(uiState: Map<string, unknown>, tileId: string, tabs: readonly TileTab[]): TileTab {
+  const picked = uiState.get(TILE_TAB_KEY) as { tileId: string; tab: TileTab } | undefined;
+  if (picked !== undefined && picked.tileId === tileId && tabs.includes(picked.tab)) return picked.tab;
+  if (tabs.includes("kind")) return "kind";
+  return picked !== undefined && tabs.includes(picked.tab) ? picked.tab : tabs[0]!;
 }
 
 /** The sections a page's selected tile gets in the inspector: its place and
@@ -1136,10 +1198,10 @@ const PART_TITLES: Readonly<Partial<Record<TileInspectorPart, string>>> = {
   whenOff: "When it is off",
   tapAnimation: "Tap animation",
   text: "Name",
-  visibility: "Show it",
+  visibility: "When it shows",
   arrange: "Layout",
   entity: "Device",
-  tap: "When tapped",
+  tap: "A tap",
   ask: "Ask first",
   action: "Hold and slide",
 };
@@ -1672,12 +1734,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
         ${id === "on" ? renderOnRows(host, parts, changedOf) : parts.map(small)}
       </section>`;
   };
-  const lookParts = TILE_LOOK_GROUPS.flatMap(partsOf);
-  const lookCard = lookParts.length === 0 && !TILE_LOOK_GROUPS.some((id) => hidden.has(id)) ? nothing
-    : html`<section class="ts-grp ts-look" data-group="look" aria-label=${TILE_INSPECTOR_GROUP_WORDS.look.title}>
-      <div class="ts-grp-h"><h3 class="ts-grp-t">${TILE_INSPECTOR_GROUP_WORDS.look.title}</h3>${count(lookParts)}</div>
-      <div class="ts-look-b">
-      ${lookRest(look.filter((p) => !LARGE_PARTS.has(p)))}
+  const lookLead = html`${lookRest(look.filter((p) => !LARGE_PARTS.has(p)))}
       ${lead.length === 0 ? nothing : html`<div class="ts-top ts-look-lead">
         ${states === undefined ? nothing : html`<div class="ts-top-row ts-top-alone">${renderLookStates(host, ex, states)}</div>`}
         ${lead.includes("iconColor")
@@ -1686,7 +1743,13 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
           ? html`<div class="ts-top-row ts-top-alone">${large(lead, "color")}</div><div class="ts-top-row ts-top-look">${large(lead, "icon")}</div><div class="ts-top-row ts-top-alone">${large(lead, "iconColor")}</div>`
           : lead.includes("icon") || lead.includes("color") ? html`<div class="ts-top-row ts-top-look ${photo ? "has-photo" : ""}">${large(lead, "icon")}${large(lead, "color")}</div>` : nothing}
         ${large(lead, "arrange")}
-      </div>`}
+      </div>`}`;
+  const lookParts = TILE_LOOK_GROUPS.flatMap(partsOf);
+  const lookCard = lookParts.length === 0 && !TILE_LOOK_GROUPS.some((id) => hidden.has(id)) ? nothing
+    : html`<section class="ts-grp ts-look" data-group="look" aria-label=${TILE_INSPECTOR_GROUP_WORDS.look.title}>
+      <div class="ts-grp-h"><h3 class="ts-grp-t">${TILE_INSPECTOR_GROUP_WORDS.look.title}</h3>${count(lookParts)}</div>
+      <div class="ts-look-b">
+      ${lookLead}
       ${run("on")}
       ${run("back")}
       </div>
@@ -1718,6 +1781,12 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
     </section>`;
 
   const own = tileOwnColor(host);
+  if (extras.tabs === true) {
+    return renderTabbedInspector(host, {
+      own, top, kind, slide, look, on: partsOf("on"), back: partsOf("back"), lookLead, run, large, changedOf, leftNote, hidden, ex,
+      statesOff: host.picked === undefined ? nothing : renderStateIconsOff(host),
+    });
+  }
   return html`<div class="ts-root ts-insp" style=${own === undefined ? "" : `--ts-tile:${own}`}>
     ${topCard}
     <div class="ts-cards">
@@ -1725,6 +1794,102 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
       ${kindCard}
       ${slideCard}
     </div>
+  </div>`;
+}
+
+
+/** What `renderTileInspector` hands its tabbed form: the parts of each group
+ * and the ways it draws them. */
+interface TabbedParts {
+  own: string | undefined;
+  top: readonly TileInspectorPart[];
+  kind: readonly TileInspectorPart[];
+  slide: readonly TileInspectorPart[];
+  look: readonly TileInspectorPart[];
+  on: readonly TileInspectorPart[];
+  back: readonly TileInspectorPart[];
+  lookLead: TemplateResult;
+  run: (id: "on" | "back") => TemplateResult | typeof nothing;
+  large: (parts: readonly TileInspectorPart[], p: TileInspectorPart) => TemplateResult | typeof nothing;
+  changedOf: (p: TileInspectorPart) => boolean;
+  leftNote: (ids: readonly TileInspectorGroup[]) => TemplateResult | typeof nothing;
+  hidden: ReadonlyMap<TileInspectorGroup, readonly TileInspectorPart[]>;
+  ex: TileSettingsExtras;
+  statesOff: TemplateResult | typeof nothing;
+}
+
+/**
+ * The side card of Jesse's pick A (2026-12-17): the head (the tile, its
+ * name, where it shows, what it controls), then one tab at a time. Look is
+ * the color, the icon and the layout; When tapped is the tap, the tap's
+ * animation, Ask first, when the tile shows and Hold and slide, open; More
+ * is what is on the tile and its background and border; a kind with
+ * settings of its own (a template, a camera) has its own tab, first. A tab
+ * with a setting off its default carries the blue dot. The foot (what is
+ * changed, Reset all and the tile's actions) stays under the tabs.
+ */
+function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): TemplateResult {
+  const ex = t.ex;
+  const groupsOfTab: Record<TileTab, readonly TileInspectorGroup[]> = {
+    kind: ["kind"], look: ["look"], tap: ["top", "slide"], more: ["on", "back"],
+  };
+  const partsOfTab: Record<TileTab, readonly TileInspectorPart[]> = {
+    kind: t.kind,
+    look: t.look,
+    tap: [...t.top.filter((p) => p !== "entity" && !SHOWS_PARTS.has(p)), ...t.slide],
+    more: [...t.on, ...t.back, ...t.top.filter((p) => SHOWS_PARTS.has(p))],
+  };
+  const tabs = TILE_TABS.filter((tab) => partsOfTab[tab].length > 0 || groupsOfTab[tab].some((g) => (t.hidden.get(g) ?? []).some((p) => p !== "entity")));
+  const shown = tabs.length === 0 ? undefined : shownTileTab(host.uiState, host.tileId, tabs);
+  const word = (tab: TileTab) => (tab === "kind" ? kindCardTitle(host, t.kind) : TILE_TAB_WORDS[tab]);
+  const pick = (tab: TileTab) => { setTileTab(host.uiState, host.tileId, tab); host.requestUpdate(); };
+  const onKey = (e: KeyboardEvent) => {
+    if (shown === undefined || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
+    const i = tabs.indexOf(shown);
+    const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]!;
+    const list = e.currentTarget as HTMLElement;
+    e.preventDefault();
+    pick(next);
+    requestAnimationFrame(() => list.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus());
+  };
+  const bar = tabs.length < 2 ? nothing : html`<div class="ts-tabs" role="tablist" aria-label="Tile settings" @keydown=${onKey}>
+    ${tabs.map((tab) => html`<button type="button" role="tab" class="ts-tab ${tab === shown ? "on" : ""}" data-tab=${tab}
+      id=${`ts-tab-${tab}`} aria-controls="ts-tab-panel" aria-selected=${tab === shown ? "true" : "false"} tabindex=${tab === shown ? "0" : "-1"}
+      @click=${() => pick(tab)}>${word(tab)}${partsOfTab[tab].some(t.changedOf) ? html`<i class="ts-tab-dot" title="Something here is not the default" aria-label="changed"></i>` : nothing}</button>`)}
+  </div>`;
+  const tapTab = () => {
+    const tap = partsOfTab.tap.filter((p) => t.top.includes(p));
+    return html`<div class="ts-top ts-tab-top">
+        ${tap.includes("tap") ? html`<div class="ts-top-row ts-top-alone">${t.large(tap, "tap")}</div>` : nothing}
+        ${tap.filter((p) => !LARGE_PARTS.has(p)).map((p) => renderTopRows(host, p, t.changedOf(p), ex))}
+      </div>
+      ${t.slide.length === 0 ? nothing : html`<section class="ts-run ts-groups ts-tab-slide" data-group="slide" aria-label=${TILE_INSPECTOR_GROUP_WORDS.slide.title}>
+        <div class="ts-run-h"><h4 class="ts-run-t">${TILE_INSPECTOR_GROUP_WORDS.slide.title}</h4></div>
+        <p class="ts-tab-hint">Hold the tile on the watch, then slide. Click a way to pick what it does.</p>
+        ${t.slide.map((p) => renderPart(host, p, t.changedOf(p), ex, "none"))}
+      </section>`}`;
+  };
+  const shows = t.top.filter((p) => SHOWS_PARTS.has(p));
+  const showsRun = shows.length === 0 ? nothing : html`<section class="ts-run ts-groups ts-tab-shows" aria-label="When it shows">
+      <div class="ts-run-h"><h4 class="ts-run-t">When it shows</h4></div>
+      <div class="ts-top ts-tab-top">${shows.map((p) => renderTopRows(host, p, t.changedOf(p), ex))}</div>
+    </section>`;
+  const body = shown === "kind" ? html`<section class="ts-grp ts-groups ts-tab-kind" data-group="kind">${t.kind.length === 0 ? nothing : renderKindCard(host, t.kind, t.kind.map(t.changedOf), ex)}</section>`
+    : shown === "look" ? html`<div class="ts-tab-look">${t.lookLead}${t.statesOff}</div>`
+    : shown === "tap" ? tapTab()
+    : shown === "more" ? html`${t.run("on")}${t.run("back")}${showsRun}`
+    : nothing;
+  return html`<div class="ts-root ts-insp ts-tabbed" style=${t.own === undefined ? "" : `--ts-tile:${t.own}`}>
+    <section class="ts-top ts-tab-head" aria-label="Tile">
+      ${ex.head ?? nothing}
+      ${t.top.includes("entity") ? html`<div class="ts-top-row ts-top-alone ts-tab-entity">${t.large(t.top, "entity")}</div>` : nothing}
+    </section>
+    ${bar}
+    ${shown === undefined ? nothing : html`<div class="ts-tab-panel" id="ts-tab-panel" role="tabpanel" aria-labelledby=${`ts-tab-${shown}`} data-tab=${shown}>
+      ${body}
+      ${t.leftNote(groupsOfTab[shown])}
+    </div>`}
+    ${ex.foot ?? nothing}
   </div>`;
 }
 
@@ -2846,7 +3011,7 @@ function iconSizePieces(host: TileSettingsHost): { field: TemplateResult; note: 
     commit(host, "iconSize", (d) => setWatchTileIconSize(d, host.pageId, host.tileId, v, { oneLook: looksOne }), { typing: true, ...reasonOf(reason) });
   };
   return { field: typingField(host, "iconSize", html`<div class="ts-with-link">
-      ${numberField("Icon size", shown, set, { step: 1, min: WATCH_ICON_SIZE_RANGE.min, max: top, optional: true, placeholder: mixed ? MIXED_WORD : "Auto", unit: "pt", rawTyping: true })}
+      ${numberField("Icon size", shown, set, { step: 1, min: WATCH_ICON_SIZE_RANGE.min, max: top, optional: true, placeholder: mixed ? MIXED_WORD : "Auto size", unit: "pt", rawTyping: true })}
       ${!somePicked(host, () => watchTileIconSettings(host.tile).iconSize !== undefined) ? nothing : linkButton("Auto", `Let the ${hostDeviceNoun(host)} size the icon to the tile`, () => commit(host, "iconSize", (d) => setWatchTileIconSize(d, host.pageId, host.tileId, null)))}
     </div>`, s.iconSize),
     note: html`<div class="hint ts-under">${oneLook(host) ? oneLookIconSizeHint(top) : watchIconSizeHint(s.iconSizeMax)}</div>` };
@@ -2908,7 +3073,7 @@ function namePieces(host: TileSettingsHost) {
       wrap: (body) => typingField(host, "labelColor", body),
     }),
     size: typingField(host, "fontSize", html`<div class="ts-with-link">
-      ${numberField("Font size", fontSize, setFontSize, { step: 1, min: WATCH_FONT_SIZE_RANGE.min, max: WATCH_FONT_SIZE_RANGE.max, optional: true, placeholder: sizeMixed ? MIXED_WORD : "Auto", unit: "pt", rawTyping: true })}
+      ${numberField("Font size", fontSize, setFontSize, { step: 1, min: WATCH_FONT_SIZE_RANGE.min, max: WATCH_FONT_SIZE_RANGE.max, optional: true, placeholder: sizeMixed ? MIXED_WORD : "Auto size", unit: "pt", rawTyping: true })}
       ${!somePicked(host, () => watchTileTextSettings(host.tile).fontSize !== undefined) ? nothing : linkButton("Auto", `Let the ${hostDeviceNoun(host)} size the label to the tile`, () => commit(host, "fontSize", (d) => setWatchTileFontSize(d, host.pageId, host.tileId, null)))}
     </div>`, t.fontSize),
     sizeNote: html`<div class="hint ts-under">${oneLook(host)
@@ -2957,8 +3122,11 @@ export function watchTileNamesItself(tile: WatchPageTile): boolean {
 }
 
 /** The short words a Weight or Design button carries where the full name
- * would not fit five to a row; the full name is its tooltip. */
-const AA_SHORT: Readonly<Record<string, string>> = { regular: "Reg", medium: "Med", semibold: "Semi" };
+ * would not fit five to a row; the full name is its tooltip. Only
+ * Semibold is cut now: the side card is wide enough for "Regular" and
+ * "Medium", and "Reg" and "Med" read as nothing to a newcomer (the judges
+ * of 2026-12-17). */
+const AA_SHORT: Readonly<Record<string, string>> = { semibold: "Semi" };
 
 /** A label's Weight or Design as one segmented row that never wraps, each
  * button's words drawn in its own weight or design (`style`); a stored
@@ -4116,7 +4284,7 @@ function renderOnRows(host: TileSettingsHost, parts: readonly TileInspectorPart[
             ${row.wide === true ? nothing : html`<div class="ts-row-c" data-cell="color">${row.color ?? nothing}</div>`}
             <div class="ts-row-c" data-cell="size">${row.size ?? nothing}</div>`}
         ${more.length === 0 || grey ? html`<span></span>` : html`<button type="button" class="link ts-row-more" aria-expanded=${moreOpen ? "true" : "false"}
-          title=${moreOpen ? "Fold these settings away" : `More settings of the ${row.name.toLowerCase()}`} @click=${toggle}>${moreOpen ? "Less" : "More"}</button>`}
+          title=${moreOpen ? "Fold these settings away" : `More settings of the ${row.name.toLowerCase()}`} @click=${toggle}>${moreOpen ? "Hide" : "Options"}</button>`}
       </div>
       ${colorOpen && !grey ? html`<div class="ts-row-x" data-row-x=${row.id}>${row.colorPanel}</div>` : nothing}
       ${moreOpen && !grey ? html`<div class="ts-row-x" data-row-x=${row.id}>${more}</div>` : nothing}`;
@@ -5310,4 +5478,60 @@ export const tileSettingsStyles = css`
   .ts-more-v { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* The line that stands where rows that do nothing were. */
   .ts-body .hint.ts-gone { margin: 2px 0 0; color: var(--wa-muted); font-style: normal; }
+
+  /* The side card's tabs (Jesse's pick A, 2026-12-17): one flat column, the
+     head, the tab row held at the top while the panel scrolls, the panel,
+     and the foot held at the bottom. No card inside a card. */
+  .ts-insp.ts-tabbed { display: flex; flex-direction: column; align-items: stretch; gap: 0; min-height: 100%; }
+  .ts-insp.ts-tabbed > .ts-top.ts-tab-head { box-shadow: none; background: none; border: 0; padding: 0 0 12px; gap: 12px; }
+  .ts-tab-entity { margin: 0; }
+  .ts-tabs {
+    position: sticky; top: 0; z-index: 4; display: flex; gap: 2px; margin: 0 -16px; padding: 0 12px;
+    background: var(--wa-bg); box-shadow: inset 0 -1px 0 var(--wa-line);
+  }
+  button.ts-tab {
+    position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 11px;
+    border: 0; background: none; color: var(--wa-muted); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
+    border-radius: 8px 8px 0 0; transition: color .15s ease-out;
+  }
+  button.ts-tab:hover { color: var(--wa-ink); }
+  button.ts-tab.on { color: var(--wa-ink); font-weight: 650; }
+  button.ts-tab.on::after {
+    content: ""; position: absolute; left: 9px; right: 9px; bottom: 0; height: 2px; border-radius: 2px;
+    background: var(--ts-tile, var(--wa-accent)); box-shadow: 0 0 10px color-mix(in srgb, var(--ts-tile, var(--wa-accent)) 60%, transparent);
+  }
+  button.ts-tab:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .ts-tab-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ts-blue, #4c8dff); flex: none; }
+  .ts-tab-panel { display: flex; flex-direction: column; gap: 14px; padding: 14px 0 18px; flex: 1; animation: ts-reveal .18s ease-out; }
+  .ts-tab-panel > .ts-top, .ts-tab-panel .ts-top.ts-look-lead, .ts-tab-panel > .ts-grp, .ts-tab-panel > .ts-run, .ts-tab-panel .ts-tab-look > .ts-run {
+    box-shadow: none; background: none; border: 0; padding: 0; margin: 0;
+  }
+  .ts-tab-panel .ts-run-h { margin: 6px 0 2px; }
+  .ts-tab-panel .ts-run-t { font-size: 12px; font-weight: 650; color: var(--wa-muted); letter-spacing: .01em; }
+  .ts-tab-panel > .ts-run + .ts-run { padding-top: 14px; box-shadow: inset 0 1px 0 var(--wa-line); }
+  .ts-tab-slide { padding-top: 14px !important; box-shadow: inset 0 1px 0 var(--wa-line) !important; }
+  .ts-tab-look { display: flex; flex-direction: column; gap: 14px; }
+  .ts-tab-hint { margin: 0 0 6px; font-size: 12.5px; line-height: 1.35; color: var(--wa-muted); }
+  .ts-tab-shows .ts-tab-top { padding: 0; }
+  /* Room under the last part, so the pinned foot never covers it. */
+  .ts-tab-panel { padding-bottom: 24px; }
+  .ts-tabbed .ts-arr-looks { padding-top: 4px; }
+  /* The layout's five looks on one row, small, each named under it. */
+  .ts-tabbed .ts-arr-looks .pc-group { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .ts-tabbed .ts-arr-looks .pc-opt { min-width: 0; width: auto; padding: 4px 3px 5px; }
+  .ts-tabbed .ts-arr-looks .pc-pic { width: 100%; height: 44px; }
+  .ts-tabbed .ts-arr-looks .pc-label { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Hold and slide, smaller: the tile and its four ways fit in a short block. */
+  .ts-tabbed .ts-pad-tile { width: 64px; height: 44px; font-size: 9.5px; }
+  .ts-tabbed button.ts-slide-arr { max-width: 120px; padding: 4px 6px; font-size: 11px; }
+  .ts-insp.ts-tabbed > .ts-head-foot .ts-head-acts { width: 100%; }
+  .ts-head-acts > button[hidden] { display: none; }
+  .ts-insp.ts-tabbed button.ts-row-more { margin-left: 12px; white-space: nowrap; }
+  .ts-tab-panel .ts-run-h { padding-left: 0; padding-right: 0; }
+  .ts-tab-panel > .ts-run { gap: 8px; }
+  .ts-insp.ts-tabbed > .ts-head-foot .pe-del-tile { margin-left: auto; }
+  .ts-insp.ts-tabbed > .ts-head-foot {
+    position: sticky; bottom: 0; z-index: 4; margin: auto -16px 0; padding: 10px 16px;
+    background: var(--wa-bg); box-shadow: inset 0 1px 0 var(--wa-line);
+  }
 `;

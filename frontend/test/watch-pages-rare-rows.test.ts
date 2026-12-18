@@ -4,7 +4,7 @@
 // each card of the State settings is one row with its Style, Color and Size.
 // The rare settings of a row (the icon's glow and When off, the name's design
 // and shadow, the state's shadow, the bar's border and shadow) stand under the
-// row's own More, which opens them under it and is kept in the editor's view
+// row's own Options, which opens them under it and is kept in the editor's view
 // state. The one More line of the old kind left is a Custom layout's Exact
 // place in the Look card's lead: which row carries it, when it stands open
 // because the part holds a value of its own, what it names, and how its open
@@ -147,7 +147,7 @@ function part(text: string, id: string): string {
   return text.slice(at, next < 0 ? undefined : at + 1 + next);
 }
 
-/** One row of What is on the tile, with what its More or its color well
+/** One row of What is on the tile, with what its Options or its color well
  * opened under it, up to the next row. */
 function row(text: string, id: string): string {
   const at = text.indexOf(`data-row=${id} `);
@@ -157,16 +157,17 @@ function row(text: string, id: string): string {
   return text.slice(start, next < 0 ? undefined : at + next);
 }
 
-/** What a row's More opened under it, or undefined while it is shut. */
+/** What a row's Options opened under it, or undefined while it is shut. */
 function rowMore(text: string, id: string): string | undefined {
   const r = row(text, id);
   const at = r.indexOf(`<div class="ts-row-x" data-row-x=${id}>`);
   return at < 0 ? undefined : r.slice(at);
 }
 
-/** The words on a row's More button, or undefined when it has none. */
+/** The words on a row's Options button (Hide while open), or undefined
+ * when it has none. */
 function rowMoreWords(text: string, id: string): string | undefined {
-  return /<button type="button" class="link ts-row-more"[^>]*>(More|Less)<\/button>/.exec(row(text, id))?.[1];
+  return /<button type="button" class="link ts-row-more"[^>]*>(Options|Hide)<\/button>/.exec(row(text, id))?.[1];
 }
 
 /** Each word's place in `text`, which must hold them all, in that order. */
@@ -193,11 +194,11 @@ const drawn = (t: WatchPageTile, uiState?: Map<string, unknown>) => flat(renderT
 
 // ── rare rows ────────────────────────────────────────────────────────────
 
-/** The settings with the rows' More open for `rows`, as the view state keeps it. */
+/** The settings with the rows' Options open for `rows`, as the view state keeps it. */
 const withMore = (...rows: string[]) => new Map<string, unknown>(rows.map((id) => [`tile-settings:rowMore:${id}`, true]));
 
-describe("the rare rows under each row's More", () => {
-  it("are folded at first, each row with a More of its own and no other More line in the cards", () => {
+describe("the rare rows under each row's Options", () => {
+  it("are folded at first, each row with an Options of its own and no More line in the cards", () => {
     const text = drawn(tile("light.desk", LIGHT_AS_SAVED));
     const cards = text.slice(text.indexOf(`<div class="ts-cards">`));
     expect(cards).not.toContain("ts-rare");
@@ -205,7 +206,7 @@ describe("the rare rows under each row's More", () => {
     // A tile with no layout of its own has no Exact place line either.
     expect(moreWords(text)).toBeUndefined();
     for (const id of ["icon", "name", "state:valueLabel", "state:textSize", "state:bar"]) {
-      expect(rowMoreWords(text, id), id).toBe("More");
+      expect(rowMoreWords(text, id), id).toBe("Options");
       expect(row(text, id), id).toContain(`class="link ts-row-more" aria-expanded=false`);
       expect(rowMore(text, id), id).toBeUndefined();
     }
@@ -215,12 +216,12 @@ describe("the rare rows under each row's More", () => {
     expect(row(text, "icon")).toContain("Icon size");
     expect(row(text, "icon")).toContain("<span>Glow</span>");
     expect(row(text, "icon")).toContain("<span>Shadow</span>");
-    // Tap animation is a row of the top card, under When tapped.
+    // Tap animation is a row of the top card, under A tap.
     const top = text.slice(0, text.indexOf(`<div class="ts-cards">`));
     expect(part(top, "tapAnimation")).toContain("Tap animation");
   });
 
-  it("put the name's Weight, Color and Size on its row, and Design and Name shadow under its More", () => {
+  it("put the name's Weight, Color and Size on its row, and Design and Name shadow under its Options", () => {
     const uiState = new Map<string, unknown>();
     const { host, updates } = tileHost(tile("light.desk", LIGHT_AS_SAVED), uiState);
     const before = row(flat(renderTileInspector(host)), "name");
@@ -229,7 +230,7 @@ describe("the rare rows under each row's More", () => {
     expect(updates()).toBe(1);
     expect(uiState.get("tile-settings:rowMore:name")).toBe(true);
     const text = flat(renderTileInspector(host));
-    expect(rowMoreWords(text, "name")).toBe("Less");
+    expect(rowMoreWords(text, "name")).toBe("Hide");
     expect(row(text, "name")).toContain(`class="link ts-row-more" aria-expanded=true`);
     inOrder(rowMore(text, "name")!, ["Design", "Name shadow"]);
     // Only the row asked for opens.
@@ -241,13 +242,13 @@ describe("the rare rows under each row's More", () => {
     expect(rowMore(flat(renderTileInspector(host)), "name")).toBeUndefined();
   });
 
-  it("draw each State card as one row under its name, the rest of the card under its More", () => {
+  it("draw each State card as one row under its name, the rest of the card under its Options", () => {
     const text = drawn(tile("light.desk", LIGHT_AS_SAVED), withMore("state:valueLabel", "state:textSize", "state:bar"));
     // The state text is the Status row, its size in the Size cell.
     expect(row(text, "state:textSize")).toContain("<b>Status</b>");
     expect(row(text, "state:textSize")).toContain(`data-ts-field=badgeFontSizeOverride`);
     expect(row(text, "state:textSize")).toContain(">Size</span>");
-    // The bar's style and color on its row, its border and shadow under More.
+    // The bar's style and color on its row, its border and shadow under Options.
     const bar = row(text, "state:bar");
     inOrder(bar, ["<b>Bar</b>", "Bar color", `data-row-x=state:bar`, "Bar border", "Bar shadow"]);
     expect(bar.slice(0, bar.indexOf(`data-row-x=`))).not.toContain("Bar border");
@@ -262,8 +263,8 @@ describe("the rare rows under each row's More", () => {
     // The State part's dot stands on its first row only.
     expect(row(text, "state:valueLabel")).toContain(`<b>Brightness</b><span class="ts-dot"`);
     expect(row(text, "state:bar")).not.toContain(`ts-dot`);
-    // A value of its own does not open the More it sits under.
-    expect(rowMoreWords(text, "state:bar")).toBe("More");
+    // A value of its own does not open the Options it sits under.
+    expect(rowMoreWords(text, "state:bar")).toBe("Options");
     expect(text).not.toContain("Bar border");
     expect(text.slice(text.indexOf(`<div class="ts-cards">`))).not.toContain("ts-rare");
     const opened = rowMore(drawn(changed, withMore("state:bar")), "state:bar")!;

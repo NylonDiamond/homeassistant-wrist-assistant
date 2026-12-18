@@ -263,10 +263,11 @@ describe("the page editor", () => {
   /** The element's body with the fixture's first page open in the library,
    * previewed on the watch, as markup; with `hass`, Home Assistant is there
    * to edit through. */
-  function body(hass?: Record<string, unknown>): string {
+  function body(hass?: Record<string, unknown>, openRows: readonly string[] = []): string {
     const Ctor = customElements.get("wa-page-editor") as unknown as new () => Record<string, unknown>;
     const el = new Ctor();
     if (hass !== undefined) el.hass = hass;
+    for (const row of openRows) (el.uiState as Map<string, unknown>).set(`pe-page-row:${row}`, true);
     el.owners = [owner];
     const id = (document.pages as { id: string }[])[0]!.id;
     const ref = { kind: "pages" as const, id };
@@ -286,8 +287,10 @@ describe("the page editor", () => {
     vi.stubGlobal("document", { activeElement: null });
     vi.stubGlobal("HTMLElement", (globalThis as { HTMLElement?: unknown }).HTMLElement ?? class {});
     let text: string;
+    let shut: string;
     try {
-      text = body({ states: {}, entities: {} });
+      text = body({ states: {}, entities: {} }, ["look", "watch"]);
+      shut = body({ states: {}, entities: {} });
     } finally {
       vi.unstubAllGlobals();
     }
@@ -308,11 +311,22 @@ describe("the page editor", () => {
     expect(side).not.toContain(`<div class="insp-head">`);
     expect(side).toContain(`<div class="pe-page-insp">`);
     expect(side).not.toContain(`class="sec name-sec"`);
-    // The page's card (the real name first, then the line and Delete page),
-    // then On the watch, then the Look card.
-    const order = [`<label class="field pe-page-name">`, "Click a tile to edit it.", "Delete page", `<h4 class="ts-grp-t">On the watch</h4>`, `<h4 class="ts-grp-t">Look</h4>`].map((p) => side.indexOf(p));
-    expect(order.every((i) => i > -1)).toBe(true);
+    // The start card (what to do first and Add a tile), then "This page":
+    // the real name, then its rows, the Look card and On the watch open in
+    // theirs, then Delete page last.
+    const order = [
+      `<div class="pe-start">`, "Click a tile to change it", `class="pe-start-add"`, `<div class="pe-rows-h">This page</div>`,
+      `<label class="field pe-page-name">`, `data-row=look`, `<h4 class="ts-grp-t">Look</h4>`, `data-row=watch`,
+      `<h4 class="ts-grp-t">On the watch</h4>`, "Delete page",
+    ].map((p) => side.indexOf(p));
+    expect(order.every((i) => i > -1), String(order)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
+    // Shut, a row says only its title and what it holds: its card is not drawn.
+    const shutSide = shut.slice(shut.indexOf(`<div class="column inspector card">`));
+    expect(shutSide).toContain(`data-row=watch`);
+    expect(shutSide).toContain(`<span class="pe-row-t"><b>On the watch`);
+    expect(shutSide).not.toContain(`<h4 class="ts-grp-t">On the watch</h4>`);
+    expect(shutSide).not.toContain(`<h4 class="ts-grp-t">Look</h4>`);
     expect(side).not.toContain("above the watch");
     expect(side).not.toContain("pe-page-card");
   });

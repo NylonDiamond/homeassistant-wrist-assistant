@@ -227,11 +227,17 @@ describe("the page editor in library mode", () => {
     expect(bar).toContain("Back to the Pages board");
     for (const gone of ["Add page", "tb-menus", "tb-sync", "pe-watch-picker", "Preview as", "lib-on"]) expect(bar).not.toContain(gone);
     // The devices stand in the editor bar after the page picker: "On no
-    // device yet" while it is on none, then the fold with every device.
-    // Not over the stage any more, and not in the inspector.
+    // device yet" while it is on none, then the fold with every device,
+    // inside the devices pill once it is opened. Not over the stage any
+    // more, and not in the inspector.
+    expect(flat(e.call("renderBarTicks", e.page()))).toMatch(/class="pe-bar-devs none"[\s\S]*On no device yet/);
+    e.el.barDevicesOpen = true;
     const ticks = flat(e.call("renderBarTicks", e.page()));
-    expect(ticks).toMatch(/class="pe-bar-on none"[^>]*aria-label=Which devices do you want this on\?[\s\S]*On no device yet[\s\S]*Jesse's Watch[\s\S]*Jesse's iPhone/);
+    expect(ticks).toMatch(/class="pe-bar-on pe-bar-devs-pop none"[^>]*aria-label=Which devices do you want this on\?[\s\S]*On no device yet[\s\S]*Jesse's Watch[\s\S]*Jesse's iPhone/);
     expect(ticks).not.toContain("On this watch.");
+    // Not in the page's Devices row either, opened.
+    (e.el.uiState as Map<string, unknown>).set("pe-page-row:devices", true);
+    expect(flat(e.call("renderPageCards", e.page(), undefined))).toContain(`data-row=devices`);
     expect(flat(e.call("renderPageCards", e.page(), undefined))).not.toContain("pe-bar-on");
     const body = e.body();
     expect(body).not.toContain("pe-bar-on");

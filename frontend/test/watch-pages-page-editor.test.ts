@@ -26,6 +26,7 @@ import type { NameFieldInput } from "../src/watch-pages/page-frame.js";
 import { pageDevicesText, stageHiddenReason, stageHiddenText, watchPageCopy } from "../src/watch-pages/page-editor.js";
 import {
   PAGE_INSPECTOR_MIN,
+  PAGE_INSPECTOR_WIDTH,
   PAGE_STAGE_MIN,
   PAGE_ZOOM_STEPS,
   STAGE_ZOOM_KEY,
@@ -248,13 +249,13 @@ describe("the editor bar", () => {
   /** The bar, from its start to the end of the sticky top block. */
   const barOf = (text: string): string => text.slice(text.indexOf(`<div class="wa-bar pe-bar"`), text.indexOf(`<div class="layout pe-layout`));
 
-  it("is one row over both columns: All pages, the picker, the devices, then Undo, Redo, the save status, ··· and Help", () => {
+  it("is one row over both columns: All pages, the picker, the devices pill, then Undo, Redo, the save status, ··· and Help", () => {
     const { whole } = withLibrary();
     const text = whole();
     const bar = barOf(text);
     expect(bar).toContain(`class="tb-btn tb-back pe-bar-back" title=Back to the Pages board`);
     expect(bar).toContain("<span>All pages</span>");
-    const order = [`pe-bar-back"`, `class="pe-pp"`, `class="pe-name"`, `class="pe-bar-meta"`, `class="pe-bar-on`, `class="spacer"`, `class="pe-bar-right"`, `aria-label="Undo"`, `aria-label="Redo"`, `class="pe-saved"`, `class="tb-btn tb-more"`, `pe-bar-help`]
+    const order = [`pe-bar-back"`, `class="pe-pp"`, `class="pe-name"`, `class="pe-bar-meta"`, `class="pe-bar-devs `, `class="spacer"`, `class="pe-bar-right"`, `aria-label="Undo"`, `aria-label="Redo"`, `class="pe-saved"`, `class="tb-btn tb-more"`, `pe-bar-help`]
       .map((p) => bar.indexOf(p));
     expect(order.every((i) => i > -1), String(order)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -283,10 +284,19 @@ describe("the editor bar", () => {
     expect(text).not.toContain("pe-pp-pop");
   });
 
-  it("puts Shown on after the name, ticked devices inline as checkboxes, the rest always folded, with no saves at once", () => {
-    const { whole, owners } = withLibrary();
+  it("folds the devices into one pill after the name, which opens Shown on with ticked devices as checkboxes, the rest folded, with no saves at once", () => {
+    const { el, whole, owners } = withLibrary();
+    const shut = barOf(whole());
+    // Shut: one pill saying how many devices, and no ticks.
+    expect(shut).toMatch(/<button type="button" class="pe-bar-devs " aria-expanded=false aria-haspopup="true"/);
+    expect(shut).toMatch(/<span>On \d+ devices?<\/span>/);
+    expect(shut).not.toContain(`role="checkbox"`);
+    expect(shut).not.toContain("pe-bar-devs-pop");
+    // Open: the old ticks, under the pill.
+    el.barDevicesOpen = true;
     const bar = barOf(whole());
-    expect(bar).toMatch(/<div class="pe-bar-on "[^>]*aria-label=Which devices do you want this on\?>/);
+    expect(bar).toMatch(/class="pe-bar-devs " aria-expanded=true/);
+    expect(bar).toMatch(/<div class="pe-bar-on pe-bar-devs-pop "[^>]*aria-label=Which devices do you want this on\?>/);
     expect(bar).toContain(`<span class="lt-lead">Shown on</span>`);
     expect(bar).toContain(`role="checkbox"`);
     expect(bar).toContain(owners[0]!.device_name);
@@ -714,41 +724,32 @@ describe("the stage's quiet tiles", () => {
     expect(rule(sheet(), ".pe-dock-area")).toContain("flex-direction: column");
   });
 
-  it("gives the stage the device's own width and the settings the rest, until the gutter is dragged", () => {
+  it("gives the settings one side card's width and the stage the rest, until the gutter is dragged", () => {
     const { el, body, call } = editor();
     body();
-    // Before the stage is measured: the stylesheet's default width.
-    expect(call("inspectorColumnStyle")).toBe("");
-    // Measured, the stage fills its height at 200%: it is as wide as the
-    // watch at that zoom with room round it, and the settings take the rest.
-    (el.stageFit as { heightZoom: () => number | undefined }).heightZoom = () => 2;
-    const drawing = call("stageDrawing") as { width: number; fixedWidth: number };
-    const stage = call("stageWidthFor") as number;
-    expect(stage).toBeGreaterThan(drawing.width * 2 + drawing.fixedWidth);
-    expect(stage).toBeLessThan(drawing.width * 2 + drawing.fixedWidth + 120);
     const most = `calc(100% - ${PAGE_STAGE_MIN + 8}px)`;
-    const style = `--pe-insp-col:clamp(${PAGE_INSPECTOR_MIN}px, calc(100% - ${Math.max(PAGE_STAGE_MIN, stage) + 8}px), ${most})`;
+    // One width before and after the stage is measured, whatever its zoom.
+    const style = `--pe-insp-col:clamp(${PAGE_INSPECTOR_MIN}px, ${PAGE_INSPECTOR_WIDTH}px, ${most})`;
+    expect(call("inspectorColumnStyle")).toBe(style);
+    (el.stageFit as { heightZoom: () => number | undefined }).heightZoom = () => 2;
     expect(call("inspectorColumnStyle")).toBe(style);
     expect(body()).toContain(style);
-    // A small zoom never makes the stage narrower than its least.
-    (el.stageFit as { heightZoom: () => number | undefined }).heightZoom = () => 0.5;
-    expect(call("inspectorColumnStyle")).toBe(`--pe-insp-col:clamp(${PAGE_INSPECTOR_MIN}px, calc(100% - ${PAGE_STAGE_MIN + 8}px), ${most})`);
     // A dragged width wins, as it always has.
     el.inspectorWidth = 600;
     expect(call("inspectorColumnStyle")).toBe(`--pe-insp-col:clamp(${PAGE_INSPECTOR_MIN}px, 600px, ${most})`);
     // A stacked editor has one column and no width at all.
     el.inspectorWidth = undefined;
-    el.hostWidth = 1000;
+    el.hostWidth = 760;
     expect(el.stacked).toBe(true);
     expect(call("inspectorColumnStyle")).toBe("");
-    el.hostWidth = 1200;
+    el.hostWidth = 1000;
     expect(el.stacked).toBe(false);
   });
 
-  it("stacks the stage over the settings under 1100px, by the editor's own width", () => {
+  it("stacks the stage over the settings under 800px, by the editor's own width", () => {
     const css = sheet();
-    expect(css).toMatch(/@container \(max-width: 1100px\)\s*\{\s*\.layout\.pe-layout \{ grid-template-columns: minmax\(0, 1fr\); \}/);
-    expect(css).not.toMatch(/@container \(max-width: 820px\)\s*\{\s*\.layout\.pe-layout/);
+    expect(css).toMatch(/@container \(max-width: 800px\)\s*\{\s*\.layout\.pe-layout \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+    expect(css).not.toMatch(/@container \(max-width: 1100px\)\s*\{\s*\.layout\.pe-layout/);
   });
 
   it("shows how to use the stage only while Help is on; an empty page and Watch view say so whatever Help says", () => {
