@@ -151,7 +151,7 @@ import { type DeviceSync, type HowDevice, type SendState, notOnADeviceLine, notO
 import { type DeviceCountKind, type DeviceSheetTab, type HomeDeviceRow, attentionText, copyPlainText, countWord, deviceCardTiles, deviceFacts, deviceSheetTabs, homeAddress, homeDeviceRows, homeGroupSummary, homeGroups, homePickOf, homeRowSub, homeStep, ownScreenBlurb, pendingWords, seenWords, summaryCounts, homeDevices, homeStyles, watchConfigCount, pickablePages, HOME_LIBRARY_TITLE, HOME_SHARED_SUB, HOME_SYNC_NOTE, homeLibraryScreens, NEVER_CONNECTED_TEXT, neverConnected, USER_GONE_TEXT, userGone, waitsOnlyForOwnSetup } from "./home.js";
 import { ASLEEP_NOTE, asleepRowWords, isAsleep, renderSyncPill, syncPillDevices, syncPillStyles, syncRowWords, syncShortWords, syncStateOf } from "./sync-pill.js";
 import { renderSharedTabView } from "./shared-tab/hook.js";
-import { type HomeFace, type HomeFacePicture, homeChoiceArt, homeMiniArt, homePhoneArt, homeWatchArt } from "./home-art.js";
+import { type HomeFace, type HomeFacePicture, homeChoiceArt, homePhoneArt, homeWatchArt } from "./home-art.js";
 import { gateVersion, nounFor, ownerIsAndroid, platformNoun, platformOf, generalCopy, androidHereNow } from "./device-platform.js";
 import { APP_STORE_URL, type GettingStarted, PLAY_STORE_URL, SETUP_GUIDE_URL, TROUBLESHOOTING_URL, devicesWithPages, gettingStarted } from "./getting-started.js";
 import { type QrPicture, qrPicture } from "./qr-code.js";
@@ -159,7 +159,8 @@ import { helpSheetStyles, renderHelpSheet } from "./help-sheet.js";
 import { renderTeachCard, teachStyles } from "./teach-loop.js";
 import { HOME_PATH } from "./shell.js";
 import { type DevicePart, devicePartOf, devicePartPath, deviceRouteOf, settingsGroupOf, settingsGroupPath } from "./shell.js";
-import { type DeviceColumnPick, type DeviceColumnSection, deviceColumnPicked, deviceColumnSections, deviceColumnStyles, deviceTabs, renderDevicePageTabs, renderDeviceSetNav } from "./device-column.js";
+import { type DeviceColumnPick, type DeviceColumnSection, deviceColumnSections, deviceColumnStyles, deviceTabs, renderDevicePageTabs, renderDeviceStack } from "./device-column.js";
+import { stacksStyles } from "./stacks.js";
 import { SETTINGS_GROUPS } from "./watch-settings-nav.js";
 import { type WatchAppSync, readWatchAppSync, summaryUnknown, summaryWatchAppSyncs, watchAppSyncKey } from "./watch-app-sync.js";
 import { type PickerForm, type TabMemory, browseAllTab, designAddressStep, listPageEscape, listPageLead, listPageShown, listPageState, listPageStyles, listsReady, pickTab, pickerSurfaceClass, restoreTab } from "./list-page.js";
@@ -476,7 +477,7 @@ import { homeMapOn, setHomeMapCapable } from "./home-map/store.js";
 import {
   COMPLICATIONS_PATH, type LibraryItemRef, type PanelTab, WATCH_SCREENS, WATCH_SETTINGS_SCREEN, type WatchScreen, deviceListPath, deviceScreenPath, editorKeysLive, iphoneInnerRoute, iphoneScreenOf,
   iphoneScreenPath, isPlainClick, isSaveKey, landingPath, navigatePanel, reopensDesign,
-  type BarTab, DEVICES_ALL, SHARED_PATH, barTabOfScreen, designPath, designRouteOf, devicePath, libraryItemPath, libraryRouteOf, panelUrl, redirectPath, renderTabBar, screenIdOf, shellStyles, swallowsSaveKey, tabOfRoute, tabPath, watchScreenOf, watchScreenPath, watchScreenSentence,
+  type BarTab, DEVICES_ALL, SHARED_PATH, barTabOfScreen, designPath, designRouteOf, devicePath, libraryItemPath, libraryRouteOf, panelUrl, redirectPath, renderTabBar, screenIdOf, shellStyles, swallowsSaveKey, tabOfRoute, tabPath, watchScreenOf, watchScreenPath,
   type DesignerRouteRef, designerPath, designerRouteOf,
 } from "./shell.js";
 import {
@@ -6374,7 +6375,7 @@ export class WristAssistantPanel extends LitElement {
     .dz-row.bad b { color: var(--error-color, #db4437); }
     .dz-over { margin: 4px 0 0; color: var(--error-color, #db4437); font-size: 12px; }
     .dz-needs { margin-top: 2px; }
-  `, watchSettingsStyles, watchPagesHookStyles, shellStyles, syncPillStyles, watchFrameStyles, watchPagePreviewStyles, homeStyles, addressStyles, allPagesHookStyles, watchRowStyles, headBarStyles, listPageStyles, helpSheetStyles, teachStyles, boardStyles, boardStackStyles, compBoardStyles, homeLineupStyles, homeAllStyles, deviceColumnStyles];
+  `, watchSettingsStyles, watchPagesHookStyles, shellStyles, syncPillStyles, watchFrameStyles, watchPagePreviewStyles, homeStyles, addressStyles, allPagesHookStyles, watchRowStyles, headBarStyles, listPageStyles, helpSheetStyles, teachStyles, boardStyles, boardStackStyles, compBoardStyles, homeLineupStyles, homeAllStyles, deviceColumnStyles, stacksStyles];
 
   // ── lifecycle ─────────────────────────────────────────────────────────
 
@@ -12273,6 +12274,10 @@ export class WristAssistantPanel extends LitElement {
     const kind = iphone ? "iphone" : "watch";
     if (iphone) this.rememberPhone(ownerId);
     else this.rememberWatch(ownerId);
+    const group = settingsGroupOf(this.route);
+    if (shown.id === "settings" && group && ["setup", "connection", "pairing"].includes(group)) {
+      return settingsGroupPath(ownerId, group, iphone);
+    }
     return deviceScreenPath(kind, rowHasScreen(shown, kind) ? shown : WATCH_SETTINGS_SCREEN, ownerId);
   }
 
@@ -21244,7 +21249,7 @@ export class WristAssistantPanel extends LitElement {
             <div class="hb-head-top"><h1>Devices</h1>
               <button type="button" class="home-btn" aria-label="Pair a device" title="${generalCopy("Pair a watch with a code, an iPhone with a QR code", "Pair a watch with a code, a phone with a QR code")}" @click=${() => this.openPairDialog()}>${uiIcon("plus")}<span>Pair</span></button>
             </div>
-            ${lead}${scope}
+            ${scope}
           </div>
           ${this.renderHomeAllRow(devices.length)}
           ${groups.map((g) => this.renderHomeGroup(g, all ? "" : row.id, elapsed))}
@@ -21424,7 +21429,7 @@ export class WristAssistantPanel extends LitElement {
     return html`<button type="button" class="hb-row hb-all ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"}
       style="--h:var(--wa-hue-grey)" title="Every thing in your home, and the devices it is on" @click=${() => this.openHomeAll()}>
       <span class="hb-icon hb-link-ic" aria-hidden="true">${uiIcon("grid")}</span>
-      <span class="hb-row-t"><span class="hb-row-name">All devices</span><span class="hb-row-sub">${n} ${n === 1 ? "device" : "devices"} at a glance</span></span>
+      <span class="hb-row-t"><span class="hb-row-name">All devices</span></span><span class="total">${n}</span>
     </button>`;
   }
 
@@ -21566,9 +21571,11 @@ export class WristAssistantPanel extends LitElement {
     const listOf = (kind: "pages" | "status_pages" | "menus") => kind === "menus" ? ALL_MENUS_PATH : kind === "status_pages" ? ALL_STATUS_PAGES_PATH : ALL_PAGES_PATH;
     // An iPhone app too old for pages of its own: say so, as the iPhone app
     // tab does, rather than offer pages it cannot show.
+    const initialGroup = devicePartOf(this.route) ?? "overview";
     const library = row.kind === "iphone" && phoneAwaitsUpdate(this.ownerOf(ownerId))
       ? html`<p class="hl-empty">${PHONE_PAGES_UPDATE_TEXT}</p>`
       : row.kind === "watch" || this.phonePages ? renderHomeLineup({
+      initialGroup: initialGroup === "status-pages" ? "status_pages" : initialGroup,
       hass: this.hass, ownerId, deviceName: row.name, kind: row.kind, phones: this.phonePages, icons: this.icons, iconsTick: this.iconsTick,
       ...(ownerIsAndroid(this.ownerOf(ownerId)) ? { platform: platformOf(this.ownerOf(ownerId)) } : {}),
       waitsForIphone: row.kind === "watch" && noRecordStart(this.ownerOf(ownerId)) === "wait",
@@ -21579,7 +21586,7 @@ export class WristAssistantPanel extends LitElement {
       asksFirst: firstSaveAskText(this.ownerOf(ownerId), ["pages"]) !== undefined,
       onEdit: (kind, id) => {
         // Back from the editor comes here again, and says the device's name.
-        this.editBack = { key: `${kind}:${id}:${ownerId}`, path: devicePartPath(ownerId, only ?? "overview"), label: row.name };
+        this.editBack = { key: `${kind}:${id}:${ownerId}`, path: devicePartPath(ownerId, kind === "status_pages" ? "status-pages" : kind), label: row.name };
         this.goTo(libraryItemPath(kind, id, ownerId));
       },
       // Its buttons promise add, order and hide, which only the column has.
@@ -21597,7 +21604,7 @@ export class WristAssistantPanel extends LitElement {
     }) : nothing;
     return html`<div class="hl-groups hb-lineup ${only === undefined ? "" : "only"}">
         ${only === "complications" ? nothing : library}
-        ${only === undefined || only === "complications" ? renderLineupGroup(this.homeCompGroup(row)) : nothing}
+        ${only === undefined || only === "complications" ? renderLineupGroup(this.homeCompGroup(row), initialGroup === "complications") : nothing}
       </div>`;
   }
 
@@ -21737,7 +21744,7 @@ export class WristAssistantPanel extends LitElement {
     return html`<button type="button" class="hb-row ${state} ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"}
       style=${color === undefined ? nothing : `--c:${color}`}
       title=${`${d.name}: ${gone ? USER_GONE_TEXT : syncRowWords(device)}. ${sub}`} @click=${() => this.openHomeDevice(d.id, gone)}>
-      <span class="hb-icon ${color === undefined ? "" : "tinted"}" style=${color === undefined ? nothing : `--c:${color}`} aria-hidden="true">${homeMiniArt(d.kind, held > 0)}</span>
+      <span class="hb-icon ${color === undefined ? "" : "tinted"}" style=${color === undefined ? nothing : `--c:${color}`} aria-hidden="true">${uiIcon(d.kind === "iphone" ? "phone" : "watch")}</span>
       <span class="hb-row-t"><span class="hb-row-name">${d.name}</span></span>
       ${word === undefined ? nothing : html`<span class="hb-row-word ${word.tone}">${word.text}</span>`}
     </button>`;
@@ -22005,12 +22012,18 @@ export class WristAssistantPanel extends LitElement {
       <p class="dev-small">Leave it empty to use the name the device reports.</p>
       ${this.deviceRenameError ? html`<p class="dev-err" title=${errTitle(this.deviceRenameError) ?? nothing}>${this.deviceRenameError}</p>` : nothing}
     </div>`;
-    // The Overview shows everything on the device; an old address of one part
-    // of it lands there too.
-    const part = own === undefined ? "overview" as const : undefined;
-    // A watch's addresses are in Settings, under Connection. An iPhone's
-    // Settings has no address card, so its two stay on its Overview.
-    const addresses = part === "overview" && row.kind === "iphone" && !this.deviceForgetAsk && !gone
+    const stop = this.deviceForgetAsk || gone;
+    const tabs = deviceTabs(column).map((t) => t.key === "on" ? t : {
+      ...t, path: settingsGroupPath(ownerId, t.key === "setup" ? "setup" : "overview", row.kind === "iphone"),
+    });
+    const tab = tabs.find((t) => t.on);
+    const group = settingsGroupOf(this.route);
+    const expanded = own !== undefined && (own.screen.id !== "settings"
+      || (group !== undefined && group !== "overview" && group !== "setup"));
+    // Phones with no Connection group still need the address editor on Overview.
+    const hasConnection = tabs.some((t) => t.rows.some((r) => r.key === "settings-connection"));
+    const showAddresses = hasConnection ? group === "connection" : own === undefined || group === "pairing";
+    const addresses = showAddresses && row.kind === "iphone" && !stop
       ? this.renderHomeAddresses(ownerId, ownerIsAndroid(this.ownerOf(ownerId)) ? "android" : row.kind) : nothing;
     // The screen on show's own save controls: the Settings page's, which the
     // panel draws, or the box an editor draws its own into.
@@ -22019,29 +22032,25 @@ export class WristAssistantPanel extends LitElement {
     const askRemove = () => { this.deviceForgetAsk = true; this.deviceForgetError = undefined; stopRename(); this.stopAddressEdit(); };
     const goneNote = html`<div class="hb-ask"><p><b>${USER_GONE_TEXT}.</b> Home Assistant refuses everything ${row.name} sends. Remove it here, or pair it again for someone who has a user.</p>
       <div class="dev-acts"><button class="danger" @click=${askRemove}>${uiIcon("delete")}<span>Remove device…</span></button></div></div>`;
-    const word = nounFor(row.kind, platformOf(owner ?? { device_kind: row.kind }));
-    const picked = deviceColumnPicked(column);
-    const lead = this.deviceForgetAsk || gone ? undefined : this.devicePageLead(row.kind, word, own, part);
     const href = (path: string) => panelUrl(this.route, path, globalThis.location?.pathname ?? "");
     const onGo = (path: string) => { this.pickWatch(ownerId); this.goTo(path); };
-    const tabs = deviceTabs(column);
-    const tab = tabs.find((t) => t.on);
-    const stop = this.deviceForgetAsk || gone;
-    // What's on it: the shelves. Settings and Setup: the groups down the
-    // left, the picked one's page beside them, with its name, what it is and
-    // its own save controls over it.
+    // Render settings first so search requests from other pages are consumed
+    // even when the tab was opened without a specific group.
+    const settingsScreen = own?.screen.id === "settings";
+    const body = stop || !own ? nothing : settingsScreen
+      ? this.renderSettingsPage(own.owner, row.kind === "iphone")
+      : this.renderWatchScreen(own.screen.id, own.owner);
+    const searching = settingsScreen && this.watchSettings.searching;
     const content = stop ? nothing
       : own === undefined || tab === undefined || tab.key === "on" ? html`${addresses}${this.renderHomeLineup(row)}`
-      : html`<div class="hb-set">
-          ${own.screen.id === "settings" && tab.key === "settings" ? html`<div class="hb-find">${this.watchSettings.renderSearch()}</div>` : nothing}
-          ${renderDeviceSetNav(tab, href, onGo)}
-          <div class="hb-setpane">
-            <div class="hb-ctop">
-              <div class="hb-ctitle"><h2>${picked?.label ?? tab.label}</h2>${lead === undefined ? nothing : html`<p>${lead}</p>`}</div>
-              <div class="wa-wr-end hb-cend">${ownEnd}</div>
-            </div>
-            <div class="hb-own">${own.screen.id === "settings" ? this.renderSettingsPage(own.owner, row.kind === "iphone") : this.renderWatchScreen(own.screen.id, own.owner)}</div>
-          </div>
+      : html`<div class="preferences" data-area=${tab.key}>
+          ${tab.key === "settings" ? html`<div class="stack-find" @focusin=${() => {
+            if (!settingsScreen) onGo(tab.path);
+          }}>${this.watchSettings.renderSearch()}</div>` : nothing}
+          <div class="wa-wr-end hb-cend stack-save">${ownEnd}</div>
+          ${settingsScreen ? this.watchSettings.renderNotice() : nothing}
+          ${searching ? html`<div class="hb-own results">${body}</div>`
+            : renderDeviceStack(tab, expanded, html`${addresses}${body}`, onGo)}
         </div>`;
     return html`<div class="hb-detail ${own === undefined ? "" : "own"}" data-pick=${ownerId} style=${`--c:${color}`}>
       <button type="button" class="ghost hb-back" @click=${() => { this.homeListShown = true; }}>${uiIcon("left")}<span>Devices</span></button>
@@ -22054,28 +22063,6 @@ export class WristAssistantPanel extends LitElement {
         </div>` : nothing}
       ${content}
     </div>`;
-  }
-
-  /** The line under the device page's head: what the part on show is. */
-  private devicePageLead(kind: "watch" | "iphone", word: string, own: DevicePageTab | undefined, part: DevicePart | undefined): string | undefined {
-    if (own !== undefined) {
-      if (own.screen.id === "settings") {
-        const id = settingsGroupOf(this.route) ?? this.deviceSettingsGroups(own.owner, kind)[0];
-        const g = SETTINGS_GROUPS.find((x) => x.id === id);
-        return g === undefined ? undefined : kind === "iphone" ? g.phoneBlurb ?? g.blurb : g.blurb;
-      }
-      const sentence = watchScreenSentence(own.screen, kind);
-      return sentence.charAt(0).toUpperCase() + sentence.slice(1);
-    }
-    switch (part) {
-      case "pages": return `The screens you swipe between on the ${word}, in their order.`;
-      case "status-pages": return "Lists to read at a glance, opened from a tile or a menu.";
-      case "menus": return "The quick menus, and the page switcher.";
-      case "complications": return kind === "watch" ? "What this watch's faces show." : "What the Lock Screen and Home Screen show.";
-      default: return kind === "watch"
-        ? "Everything on this watch: its pages, status pages, menus and complications."
-        : `Everything on this ${word}: its pages, status pages, menus and widgets.`;
-    }
   }
 
   /** The Settings groups a device's page has: once read, the page's own
@@ -22092,10 +22079,13 @@ export class WristAssistantPanel extends LitElement {
     const owner = this.ownerOf(ownerId);
     const word = nounFor(row.kind, platformOf(owner ?? { device_kind: row.kind }));
     const groups = this.deviceSettingsGroups(ownerId, row.kind);
+    const group = settingsGroupOf(this.route);
+    const selected = group === "setup" ? groups.find((id) => id === "connection" || id === "pairing")
+      : group && groups.includes(group) ? group : undefined;
     const pick: DeviceColumnPick = own === undefined
       ? { part: devicePartOf(this.route) ?? "overview" }
       : own.screen.id === "settings"
-        ? { settings: groups.includes(settingsGroupOf(this.route) ?? "") ? settingsGroupOf(this.route)! : groups[0] ?? "gestures" }
+        ? { settings: selected ?? groups[0] ?? "gestures" }
         : { screen: own.screen.id as "rooms" | "point" | "voice" };
     return deviceColumnSections({
       ownerId, kind: row.kind, phones: this.phonePages, word, pick,

@@ -265,9 +265,8 @@ export class WatchSettings implements ReactiveController {
   /** What the device on the page is. An iPhone gets its own settings only
    * and no notification style. */
   private device: SettingDevice = "watch";
-  /** Sections whose help is hidden. Help starts shown: this is a form people
-   * fill once, and its short titles ("Delay", "Debounce") need their line. */
-  private helpOff: ReadonlySet<string> = new Set();
+  /** Start the common groups compact. Each section keeps its help toggle. */
+  private helpOff: ReadonlySet<string> = new Set(["gestures", "navigation", "controls", "camera"]);
   /** The side panel's group on show (`watch-settings-nav.ts`). It stays
    * when the row moves to another watch, so the same settings stay in view. */
   private group = SETTINGS_GROUPS[0]!.id;
@@ -280,6 +279,10 @@ export class WatchSettings implements ReactiveController {
   /** The side panel's search. While it holds words the page shows the
    * matching settings of every group instead of one group. */
   private query = "";
+
+  get searching(): boolean {
+    return searchTerms(this.query).length > 0;
+  }
   /** Bumped by every load, so a reply that arrives after another watch was
    * picked, or after a newer load, is dropped. */
   private loadSeq = 0;
@@ -991,6 +994,7 @@ export class WatchSettings implements ReactiveController {
     if (this.onPickGroup !== undefined) {
       this.query = "";
       this.onPickGroup(id);
+      this.host.requestUpdate();
       return;
     }
     this.group = id;
@@ -1039,8 +1043,7 @@ export class WatchSettings implements ReactiveController {
       <div class="ws-top">
         ${options.inHead === true ? nothing : this.renderBar(name, options.narrow === true, elsewhere)}
         ${!one && this.isNew && options.inHead !== true ? html`<div class="ws-new" role="note">${uiIcon("info")}<span>${this.newWords?.title ?? newDeviceText(this.device, this.platform)}</span></div>` : nothing}
-        ${this.note ? html`<div class="banner ${this.note.kind} ws-note" role="alert"><span>${this.note.text}</span>
-          <button class="link" @click=${() => { this.note = undefined; this.changed(); }}>Dismiss</button></div>` : nothing}
+        ${options.column ? nothing : this.renderNotice()}
       </div>
       ${one
         ? html`<div class="ws-cols one"><div class="ws-body ws-col">
@@ -1052,6 +1055,12 @@ export class WatchSettings implements ReactiveController {
     </div>`;
     // In the device column the group list is the column's own rows.
     return options.column === true ? html`<div class="ws-in-column">${page}</div>` : page;
+  }
+
+  /** Save feedback stays above the stack even when the editor closes. */
+  renderNotice() {
+    return this.note ? html`<div class="banner ${this.note.kind} ws-note" role="alert"><span>${this.note.text}</span>
+          <button class="link" @click=${() => { this.note = undefined; this.changed(); }}>Dismiss</button></div>` : nothing;
   }
 
   /** The side panel and the cards beside it. A group whose cards are all
@@ -1130,7 +1139,7 @@ export class WatchSettings implements ReactiveController {
     if (screen === undefined || owner === undefined) return nothing;
     const path = deviceScreenPath(this.device, screen, owner);
     return html`<div class="xf-lead ws-elsewhere" data-screen=${other.screen}>${uiIcon("info")}<span>${other.text}
-      <button type="button" class="link" @click=${() => navigatePanel(undefined, path)}>Open ${screen.label}</button></span></div>`;
+      <button type="button" class="link" @click=${() => { this.query = ""; navigatePanel(undefined, path); }}>Open ${screen.label}</button></span></div>`;
   }
 
   /** Whether the page has this card to show without a search, its record's

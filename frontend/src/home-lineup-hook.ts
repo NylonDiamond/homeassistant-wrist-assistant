@@ -56,6 +56,7 @@ export interface HomeLineupInput {
   onNew?: (kind: "pages" | "status_pages") => void;
   /** Only this kind's group (`WaHomeLineup.only`). */
   only?: LibraryKind;
+  initialGroup?: string;
   /** Called once the chunk has loaded or failed, to draw again. */
   onLoaded: () => void;
 }
@@ -65,5 +66,5 @@ export function renderHomeLineup(input: HomeLineupInput): TemplateResult {
   if (!ready && !loadFailed) void loadLineup().then(input.onLoaded, input.onLoaded);
   if (!ready) return html`<p class="hl-empty">${loadFailed ? "This part of the page did not load. Reload the page to try again." : "Loading…"}</p>`;
   return html`<wa-home-lineup .hass=${input.hass} .ownerId=${input.ownerId} .deviceName=${input.deviceName} .kind=${input.kind} .platform=${input.platform} .phones=${input.phones}
-    .waitsForIphone=${input.waitsForIphone} .phoneMoves=${input.phoneMoves} .seedWaits=${input.seedWaits} .seedMayLand=${input.seedMayLand} .asksFirst=${input.asksFirst} .appVersion=${input.appVersion} .icons=${input.icons} .iconsTick=${input.iconsTick} .onEdit=${input.onEdit} .onChange=${input.onChange} .onNew=${input.onNew} .only=${input.only}></wa-home-lineup>`;
+    .waitsForIphone=${input.waitsForIphone} .phoneMoves=${input.phoneMoves} .seedWaits=${input.seedWaits} .seedMayLand=${input.seedMayLand} .asksFirst=${input.asksFirst} .appVersion=${input.appVersion} .icons=${input.icons} .iconsTick=${input.iconsTick} .onEdit=${input.onEdit} .onChange=${input.onChange} .onNew=${input.onNew} .only=${input.only} .initialGroup=${input.initialGroup}></wa-home-lineup>`;
 }

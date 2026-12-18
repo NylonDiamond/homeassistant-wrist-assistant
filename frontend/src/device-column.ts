@@ -1,13 +1,5 @@
-// A device's parts on the Devices tab (Jesse, 2026-12-18, mock A2): three
-// tabs under its name (What's on it, Settings, Setup), and in Settings and
-// Setup one row per group down the left, the picked group's page beside it.
-// Before it the parts were a column of their own between the devices and
-// the page, each row with a grey line under it, which read as one more
-// list to learn.
-//
-// The rows are worked out here without a DOM, so the tests can read which
-// device gets which part; the panel draws them with `renderDevicePageTabs`
-// and `renderDeviceSetNav`.
+// The device tabs and their expandable groups. Each open group keeps its
+// own route so links, browser history and unsaved edits use the same editor.
 
 import { css, html, nothing, type TemplateResult } from "lit";
 import { BEHAVES_GROUPS, SETTINGS_GROUPS } from "./watch-settings-nav.js";
@@ -63,8 +55,8 @@ export interface DeviceColumnInput {
 const PART_LOOK = { overview: { icon: "grid" as UiIconName, hue: "var(--wa-hue-grey)" } };
 
 const OWN_LOOK: Record<"rooms" | "point" | "voice", { icon: UiIconName; hue: string; sub: (word: string) => string }> = {
-  rooms: { icon: "home", hue: "var(--wa-hue-pink)", sub: () => "A page for each room you are in" },
-  point: { icon: "tap", hue: "var(--wa-hue-pink)", sub: () => "Point at a lamp to control it" },
+  rooms: { icon: "home", hue: "var(--wa-hue-purple)", sub: () => "A page for each room you are in" },
+  point: { icon: "guides", hue: "var(--wa-hue-pink)", sub: () => "Point at a lamp to control it" },
   voice: { icon: "mic", hue: "var(--wa-hue-red)", sub: (word) => `How the ${word} listens and speaks` },
 };
 
@@ -89,7 +81,7 @@ export function deviceColumnSections(input: DeviceColumnInput): DeviceColumnSect
     if (g === undefined || !has(id)) return undefined;
     const n = input.settingsUnsaved?.get(id) ?? 0;
     return {
-      key: `settings-${id}`, label: g.title, sub: iphone ? g.phoneSub ?? g.sub : g.sub, icon: g.icon, hue: g.color,
+      key: `settings-${id}`, label: g.title, sub: iphone ? g.phoneSub ?? g.sub : g.sub, icon: id === "controls" ? "sliders" : g.icon, hue: g.color,
       path: settingsGroupPath(ownerId, id, iphone), on: "settings" in pick && pick.settings === id,
       ...(n > 0 ? { unsaved: n } : {}),
     };
@@ -138,7 +130,7 @@ export interface DeviceTab {
   on: boolean;
   /** Unsaved changes in its rows. */
   unsaved: number;
-  /** Its rows, for the list at the left of Settings and Setup. */
+  /** Groups inside this tab. */
   rows: readonly DeviceColumnRow[];
 }
 
@@ -181,18 +173,30 @@ export function renderDevicePageTabs(tabs: readonly DeviceTab[], name: string, h
   </nav>`;
 }
 
-/** Settings and Setup: one row per group down the left, the picked group's
- * settings beside it. Each row is its icon and its name, no line under it:
- * the group's page says what it holds (Jesse, 2026-12-18, mock A2). */
-export function renderDeviceSetNav(tab: DeviceTab, href: (path: string) => string, onGo: (path: string) => void): TemplateResult {
-  return html`<nav class="dt-nav" aria-label=${tab.label}>
-    ${tab.rows.map((r) => html`<a class="dt-row ${r.on ? "on" : ""}" data-key=${r.key} href=${href(r.path)} aria-current=${r.on ? "page" : "false"}
-        style=${`--h:${r.hue}`} @click=${goLink(r.path, onGo)}>
-      <span class="dt-ic" aria-hidden="true">${uiIcon(r.icon)}</span>
-      <span class="dt-name">${r.label}</span>
-      ${unsavedBadge(r.unsaved ?? 0)}
-    </a>`)}
-  </nav>`;
+/** The overview route closes a group without losing the current tab. */
+export function renderDeviceStack(tab: DeviceTab, expanded: boolean, body: TemplateResult | typeof nothing, onGo: (path: string) => void): TemplateResult {
+  return html`<div class="stack-set">
+    ${tab.rows.map((r) => {
+      const open = expanded && r.on;
+      return html`<div class="pref" data-pref=${r.key}>
+        <button class="pref-toggle" type="button" aria-expanded=${String(open)}
+          @click=${(e: MouseEvent) => {
+            const button = e.currentTarget as HTMLButtonElement;
+            onGo(open ? tab.path : r.path);
+            if (!open) requestAnimationFrame(() => {
+              if (!button.isConnected || button.getAttribute("aria-expanded") !== "true") return;
+              const top = button.getBoundingClientRect().top;
+              if (top < 64 || top > innerHeight * .55) button.scrollIntoView({ block: "start" });
+            });
+          }}>
+          <span class="pref-art" aria-hidden="true" style=${`--tint:${r.hue}`}><span>${uiIcon(r.icon)}</span></span>
+          <span class="pref-label"><strong>${r.label}</strong><small>${r.sub}</small></span>
+          ${unsavedBadge(r.unsaved ?? 0)}${uiIcon("right")}
+        </button>
+        ${open ? html`<div class="hb-own pref-body">${body}</div>` : nothing}
+      </div>`;
+    })}
+  </div>`;
 }
 
 export const deviceColumnStyles = css`
@@ -212,25 +216,4 @@ export const deviceColumnStyles = css`
     display: grid; place-items: center; font-size: 11px; font-weight: 600;
     color: var(--wa-primary-ink); background: var(--wa-primary-bg);
   }
-  /* The groups of Settings or Setup, down the left. */
-  nav.dt-nav { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  a.dt-row {
-    display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; box-sizing: border-box;
-    border-radius: 11px; border: 1px solid transparent; text-decoration: none; color: var(--wa-soft, var(--wa-ink));
-    font-size: 14.5px; font-weight: 500; transition: background-color .15s ease;
-  }
-  a.dt-row:hover { background: var(--wa-hover); color: var(--wa-ink); }
-  a.dt-row.on {
-    color: var(--wa-ink); font-weight: 600;
-    background: color-mix(in srgb, var(--wa-primary-bg) 14%, transparent);
-    border-color: color-mix(in srgb, var(--wa-primary-bg) 40%, transparent);
-  }
-  a.dt-row:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .dt-ic {
-    width: 26px; height: 26px; flex: none; border-radius: 8px; display: grid; place-items: center;
-    color: var(--h); background: color-mix(in srgb, var(--h) 14%, transparent);
-  }
-  .dt-ic svg.ui-icon { width: 15px; height: 15px; }
-  .dt-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  @media (prefers-reduced-motion: reduce) { a.dt-row { transition: none; } }
 `;

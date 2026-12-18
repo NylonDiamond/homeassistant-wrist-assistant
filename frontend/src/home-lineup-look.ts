@@ -99,7 +99,7 @@ export const LINEUP_OWN_TAG = "Not shared";
  * a click anywhere on it, with a pencil on hover, rather than an Edit
  * button under each.
  */
-export function renderLineupGroup(g: LineupGroup): TemplateResult {
+export function renderLineupGroup(g: LineupGroup, initialOpen = false): TemplateResult {
   const add = g.add;
   // Open in, where the group has nothing to add now (an iPhone's move still
   // to come): its board, at the head's end.
@@ -107,21 +107,31 @@ export function renderLineupGroup(g: LineupGroup): TemplateResult {
   const newCard = add === undefined || g.strip !== true ? nothing
     : html`<li class="hl-line hl-new"><button type="button" class="hl-new-btn" title=${add.title} @click=${add.onClick}>
         <span class="hl-new-ic" aria-hidden="true">${uiIcon("plus")}</span><span>${add.label}</span></button></li>`;
-  return html`<section class="hl-group" data-group=${g.key} aria-label=${g.title} style=${`--h:${g.hue}`}>
-    <div class="hl-head">
-      <h3 class="hl-title">${g.title}</h3>
-      ${g.noCount === true ? nothing : html`<span class="hl-n">${g.lines.length}</span>`}
-      ${change === undefined ? nothing : html`<button type="button" class="hl-change" title=${change.title} @click=${change.onClick}>${change.label}${uiIcon("right")}</button>`}
-    </div>
-    ${g.sub === undefined ? nothing : html`<p class="hl-sub">${g.sub}</p>`}
-    ${g.under ?? nothing}
-    ${g.lines.length === 0 && g.strip !== true
-      ? html`<div class="hl-empty hl-box"><p>${g.empty}</p>${add === undefined ? nothing
-          : html`<button type="button" class="hl-add" title=${add.title} @click=${add.onClick}>${uiIcon("plus")}${add.label}</button>`}</div>`
-      : html`${g.lines.length === 0 ? html`<p class="hl-empty-line">${g.empty}</p>` : nothing}<ol class="hl-lines ${g.strip === true ? "strip" : ""}" style=${`${g.cell === undefined ? "" : `--hl-cell:${g.cell}px;`}${g.pictureBox === undefined ? "" : `--hl-pic-h:${g.pictureBox}px;`}`}
-          @dragover=${(e: DragEvent) => g.zone?.onOver(e)} @drop=${(e: DragEvent) => g.zone?.onDrop(e)}
-          >${repeat(g.lines, (line) => line.key, (line, i) => renderLine(line, i, g.strip === true && g.numbered !== false))}${newCard}</ol>`}
-  </section>`;
+  const shots = g.lines.slice(0, 3);
+  return html`<details class="collection" data-kind=${g.key} data-count=${shots.length} ?open=${initialOpen} style=${`--tint:${g.hue}`}>
+    <summary>
+      <span class="art" aria-hidden="true" inert>
+        ${shots[0]?.picture === undefined ? html`<span class="stamp">${uiIcon(g.icon)}</span>`
+          : shots.map((line) => html`<span class="piece"><span class="imprint">${line.picture}</span></span>`)}
+      </span>
+      <span class="hl-copy">
+        <span class="hl-title" role="heading" aria-level="3">${g.title}${g.noCount ? nothing : html`<span class="hl-n">${g.lines.length}</span>`}</span>
+        <span class="samples">${shots.length ? shots.map((line) => line.name).join(", ") : g.empty}</span>
+      </span>
+      <span class="turn" aria-hidden="true">${uiIcon("right")}</span>
+    </summary>
+    <section class="hl-group reveal" data-group=${g.key} aria-label=${g.title} style=${`--h:${g.hue}`}>
+      ${change === undefined ? nothing : html`<div class="hl-head"><button type="button" class="hl-change" title=${change.title} @click=${change.onClick}>${change.label}${uiIcon("right")}</button></div>`}
+      ${g.sub === undefined ? nothing : html`<p class="hl-sub">${g.sub}</p>`}
+      ${g.under ?? nothing}
+      ${g.lines.length === 0 && g.strip !== true
+        ? html`<div class="hl-empty hl-box"><p>${g.empty}</p>${add === undefined ? nothing
+            : html`<button type="button" class="hl-add" title=${add.title} @click=${add.onClick}>${uiIcon("plus")}${add.label}</button>`}</div>`
+        : html`${g.lines.length === 0 ? html`<p class="hl-empty-line">${g.empty}</p>` : nothing}<ol class="hl-lines ${g.strip === true ? "strip" : ""}" style=${`${g.cell === undefined ? "" : `--hl-cell:${g.cell}px;`}${g.pictureBox === undefined ? "" : `--hl-pic-h:${g.pictureBox}px;`}`}
+            @dragover=${(e: DragEvent) => g.zone?.onOver(e)} @drop=${(e: DragEvent) => g.zone?.onDrop(e)}
+            >${repeat(g.lines, (line) => line.key, (line, i) => renderLine(line, i, g.strip === true && g.numbered !== false))}${newCard}</ol>`}
+    </section>
+  </details>`;
 }
 
 function renderLine(line: LineupLine, index: number, numbered: boolean): TemplateResult {
@@ -290,6 +300,73 @@ export const homeLineupStyles = css`
   @media (prefers-reduced-motion: reduce) { .hl-rm { transition: none; } }
   @media (hover: none) { .hl-pen { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .hl-pen { transition: none; } }
+
+  .hl-groups:has(.collection) { gap:0; }
+  .collection { position:relative; container-type:inline-size; color:light-dark(var(--wa-ink), #f2f5fb); --stack-caption:light-dark(var(--wa-muted), #a8b0bf); }
+  .collection > summary { position:relative; display:flex; align-items:center; gap:22px; min-height:101px; padding:10px 26px 10px 20px; box-sizing:border-box; cursor:pointer; list-style:none; overflow:hidden; }
+  .collection > summary::-webkit-details-marker { display:none; }
+  .collection > summary:focus-visible { outline:2px solid light-dark(#116958, #6bd5bf); outline-offset:-3px; }
+  .collection .hl-copy { display:grid; gap:6px; flex:1; min-width:0; }
+  .collection .hl-title { display:flex; align-items:center; gap:10px; font:555 18px/1.2 var(--wa-font); letter-spacing:-.028em; }
+  .collection .hl-n { color:var(--stack-caption); font:500 13px/1.5 var(--wa-font); font-variant-numeric:tabular-nums; letter-spacing:0; }
+  .collection .samples { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 13.5px/1.45 var(--wa-font); color:var(--stack-caption); }
+  .collection .turn { display:grid; place-items:center; flex:none; color:light-dark(var(--wa-muted), #a8b0bf); }
+  .collection .turn svg { width:17px; height:17px; }
+  .collection[open] .turn { transform:rotate(90deg); }
+  .collection .art { pointer-events:none; position:relative; display:grid; place-items:center; width:100px; height:72px; flex:none; }
+  .collection .piece { grid-area:1/1; display:grid; place-items:center; border:1px solid #505561; background:#08090c; box-shadow:0 5px 9px #0005; overflow:hidden; border-radius:11px; padding:2px; }
+  .collection .imprint { display:grid; place-items:center; zoom:var(--preview-scale,.55); font-style:normal; line-height:0; }
+  .collection .piece:first-child { z-index:3; }
+  .collection .piece:nth-child(2) { z-index:2; }
+  .collection:not([data-kind=pages]):before { content:""; height:1px; background:light-dark(var(--wa-line), #30343c); position:absolute; inset:0 24px auto 142px; }
+  .collection .hl-n { padding:1px 7px; border-radius:7px; background:light-dark(var(--wa-field), #2a2e37); color:light-dark(var(--wa-soft), #c4cad5); }
+  .collection[data-count="3"] .piece:nth-child(2) { transform:translate(-21px,3px) rotate(-13deg); }
+  .collection[data-count="3"] .piece:nth-child(3) { transform:translate(21px,3px) rotate(13deg); }
+  .collection[data-count="2"] .piece:first-child { transform:translate(-13px,0) rotate(-7deg); }
+  .collection[data-count="2"] .piece:nth-child(2) { transform:translate(15px,1px) rotate(8deg); }
+  .collection[data-kind=menus] .piece { border-radius:50%; padding:1px; }
+  .collection[data-kind=menus] .imprint { zoom:.42; }
+  .collection[data-kind=complications] .imprint { zoom:.58; max-width:114px; max-height:100px; overflow:hidden; }
+  .collection[data-kind=complications] .piece { min-width:48px; min-height:44px; }
+  .collection .stamp { display:grid; place-items:center; width:42px; height:42px; border-radius:14px; color:var(--tint); background:color-mix(in srgb,var(--tint) 14%,transparent); }
+  .collection .stamp svg { width:21px; height:21px; }
+  .collection .reveal { padding:12px 18px 22px; }
+  .collection .reveal .hl-line:not(.hl-new) { background:light-dark(var(--wa-bg), #101216); }
+  .collection .reveal .hl-lines.strip { gap:10px; grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--hl-cell,136px)),1fr)); }
+  @media(hover:hover) {
+    .collection > summary:hover { background-color:light-dark(var(--wa-hover), #ffffff06); }
+    .collection > summary:hover .turn { color:light-dark(var(--wa-ink), #fff); }
+    .collection > summary:hover .piece:first-child { translate:0 -4px; }
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    .collection .piece,.collection .turn { transition:translate .22s ease,transform .2s ease; }
+  }
+
+  @container(max-width:510px) {
+    .collection > summary { padding-inline:10px 13px; gap:10px; min-height:88px; }
+    .collection .art { zoom:.74; }
+    .collection .hl-title { font-size:16px; gap:6px; }
+    .collection .samples { font-size:12px; }
+    .collection:not([data-kind=pages]):before { left:92px; }
+    .collection .reveal { padding-inline:8px; }
+  }
+  @container(max-width:510px) {
+    .collection .samples { white-space:normal; max-height:3em; }
+  }
+  @container(max-width:345px) {
+    .collection .art { zoom:.58; }
+    .collection .hl-title { font-size:15px; }
+  }
+  @media(min-width:791px) and (max-height:760px) {
+    .collection > summary { min-height:92px; padding-block:8px; }
+  }
+  .collection .hl-sub { margin:0 }
+  .collection .stamp { justify-self:center }
+  .collection .art { isolation:isolate }
+  .collection .hl-title { min-width:0; flex-wrap:wrap }
+  .collection .piece { max-width:80px; max-height:74px }
+  .collection > summary { border-radius:18px }
+  .collection .hl-head { justify-content:flex-end }
 `;
 
 /** The Devices tab's Overview (plan step 6): its head and search, then a part per

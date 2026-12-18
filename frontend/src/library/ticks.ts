@@ -31,6 +31,8 @@ import { generalCopy } from "../device-platform.js";
 
 /** What a tick row is drawn from. */
 export interface TicksInput {
+  /** Summarize longer assignment lists on library cards. */
+  compact?: boolean;
   library: Library;
   kind: LibraryKind;
   itemId: string;
@@ -226,6 +228,7 @@ export function renderTicks(input: TicksInput, onPick: (ownerId: string, on: boo
   const chips = copy === undefined ? tickChips(input) : tickChips(input).map((c) => (c.on && !c.busy ? { ...c, title: `${c.title} ${CHIP_COPY_HINT}` } : c));
   const hint = input.kind === "menus" && input.hint !== false ? (input.hint ?? "Used by") : undefined;
   return renderTickChips(chips, {
+    compact: input.compact === true,
     foldLabel: "Add to a device",
     ...(hint === undefined ? {} : { hint }),
     ...(input.note === undefined ? {} : { note: input.note }),
@@ -272,6 +275,8 @@ export function deviceCheckChips(devices: readonly DeviceCheck[]): TickChip[] {
 
 /** How a row of chips is drawn (`renderTickChips`). */
 export interface TickChipsOptions {
+  /** Summarize longer assignment lists on library cards. */
+  compact?: boolean;
   /** The fold chip's words, after the "+". */
   foldLabel: string;
   /** The words over the row (a menu's "Used by"). */
@@ -317,7 +322,7 @@ export function renderTickChips(chips: readonly TickChip[], opts: TickChipsOptio
   // The dashed "Add to this watch" chip is already the way in, so it never
   // folds and never asks for a fold of its own.
   const folds = chips.some((c) => !c.on && !c.add);
-  const row = html`<wa-chip-row class="lt-chips" role="group" aria-label=${opts.lead ?? opts.hint ?? "Devices"}>${chips.map(chip)}${folds
+  const devices = html`<wa-chip-row class="lt-chips" role="group" aria-label=${opts.lead ?? opts.hint ?? "Devices"}>${chips.map(chip)}${folds
       // Inside the chips' line, so the fold sits right after the ticked
       // chips both in the strip's row and on a library card's column.
       ? html`<details class="lt-fold" @toggle=${foldToggled}>
@@ -325,6 +330,12 @@ export function renderTickChips(chips: readonly TickChip[], opts: TickChipsOptio
       <div class="lt-fold-pop" role="group" aria-label=${opts.foldLabel}>${chips.map(chip)}</div>
     </details>`
       : nothing}</wa-chip-row>`;
+  // Keep confirmation prompts and feedback outside the disclosure.
+  const assigned = chips.filter((c) => c.on);
+  const row = opts.compact && chips.length > 3 ? html`<details class="lt-devices">
+    <summary>${assigned.length === 1 ? assigned[0]!.name : `${assigned.length} devices`}<span>Manage</span></summary>
+    ${devices}
+  </details>` : devices;
   return html`<div class="lt-ticks" @click=${(e: Event) => e.stopPropagation()}>
     ${opts.hint === undefined ? nothing : html`<span class="lt-hint">${opts.hint}</span>`}
     ${opts.lead === undefined && opts.saves === undefined ? row : html`<div class="lt-chipline">
@@ -407,6 +418,14 @@ function foldToggled(e: Event): void {
 
 /** The row's look, in the panel's tokens: the mock's chip, 22px tall. */
 export const libraryTicksStyles = css`
+  .lt-devices { width: 100%; min-width: 0; }
+  .lt-devices > summary {
+    font-size: 12px; cursor: pointer; list-style: none; display: flex; align-items: center;
+    gap: 6px; color: var(--wa-soft); padding: 8px 1px; overflow-wrap: anywhere;
+  }
+  .lt-devices > summary span { margin-left: auto; color: var(--wa-green); }
+  .lt-devices > summary::-webkit-details-marker { display: none; }
+  .lt-devices[open] > summary span { font-weight: 600; }
   .lt-ticks { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .lt-hint { font-size: 11.5px; line-height: 1.4; color: var(--wa-muted); }
   wa-chip-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }

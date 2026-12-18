@@ -120,7 +120,7 @@ describe("Home's device rows", () => {
     expect(row).toContain(`aria-pressed=\${on ? "true" : "false"}`);
     expect(row).toContain("@click=${() => this.openHomeDevice(d.id, gone)}");
     expect(row).toContain("homeRowSub(d.kind, held, heard, this.homePageCount(d))");
-    expect(row).toContain("homeMiniArt(d.kind, held > 0)");
+    expect(row).toContain(`uiIcon(d.kind === "iphone" ? "phone" : "watch")`);
   });
 
   it("marks a watch that could not use the last save in red, and an asleep one in grey with how long", () => {
@@ -198,12 +198,12 @@ describe("Home's picked device", () => {
     expect(SOURCE).not.toContain("private homeOwnGroup(");
   });
 
-  it("puts Settings and Setup as a list of groups beside the picked group's page, headed by its name", () => {
-    expect(detail).toContain("renderDeviceSetNav(tab, href, onGo)");
-    // Find a setting: once, over the groups and the group's name.
-    expect(detail).toContain(`<div class="hb-find">\${this.watchSettings.renderSearch()}</div>`);
-    expect(detail).toContain(`<h2>\${picked?.label ?? tab.label}</h2>`);
-    expect(detail).toContain(`<div class="wa-wr-end hb-cend">\${ownEnd}</div>`);
+  it("stacks Settings and Setup with one search and a persistent save bar", () => {
+    expect(detail).toContain("renderDeviceStack(tab, expanded,");
+    expect(detail).toContain(`t.key === "setup" ? "setup" : "overview"`);
+    expect(detail).toContain("this.watchSettings.renderSearch()");
+    expect(detail).toContain("this.watchSettings.renderNotice()");
+    expect(detail).toContain('<div class="wa-wr-end hb-cend stack-save">${ownEnd}</div>');
     expect(detail).toContain(`<h3 class="hb-ask-h">Remove “\${row.name}”?</h3>`);
   });
 
@@ -222,9 +222,9 @@ describe("Home's picked device", () => {
     const lineup = method("  private renderHomeLineup(row: HomeDeviceRow, only?: DevicePart) {");
     expect(lineup).toContain("this.goTo(libraryItemPath(kind, id, ownerId));");
     // The editor's way back comes to this part again, by the device's name.
-    expect(lineup).toContain(`this.editBack = { key: \`\${kind}:\${id}:\${ownerId}\`, path: devicePartPath(ownerId, only ?? "overview"), label: row.name };`);
+    expect(lineup).toContain(`this.editBack = { key: \`\${kind}:\${id}:\${ownerId}\`, path: devicePartPath(ownerId, kind === "status_pages" ? "status-pages" : kind), label: row.name };`);
     expect(lineup).toContain("onChange: (kind) => { noteBoardFocus(kind, ownerId); this.goTo(listFocusPath(listOf(kind), ownerId)); },");
-    expect(lineup).toContain(`\${only === undefined || only === "complications" ? renderLineupGroup(this.homeCompGroup(row)) : nothing}`);
+    expect(lineup).toContain(`\${only === undefined || only === "complications" ? renderLineupGroup(this.homeCompGroup(row), initialGroup === "complications") : nothing}`);
     const comps = method("  private homeCompGroup(row: HomeDeviceRow): LineupGroup {");
     expect(comps).toContain(`onClick: () => void this.openDeviceList(ownerId, "all")`);
     expect(comps).toContain(`label: "Open in Complications"`);

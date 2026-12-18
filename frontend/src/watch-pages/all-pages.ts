@@ -1376,7 +1376,7 @@ export class WaAllPages extends LitElement {
   /** A card's row of ticks: one per device. A page's watch chips count the
    * tiles a watch skips there, as the device strip over the stage does. */
   private renderCardTicks(library: Library, entry: LibraryItem, devices: readonly LinkDevice[], waiting: ReadonlySet<string>): TemplateResult {
-    return renderTicks(this.ticksInput(library, entry, devices, waiting), (ownerId, on) => void this.tick(entry, ownerId, on));
+    return renderTicks({ ...this.ticksInput(library, entry, devices, waiting), compact: true }, (ownerId, on) => void this.tick(entry, ownerId, on));
   }
 
   private renderCard(library: Library, entry: LibraryItem, devices: readonly LinkDevice[], waiting: ReadonlySet<string>): TemplateResult {

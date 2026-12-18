@@ -722,7 +722,7 @@ export function renderTabBar(input: TabBarInput): TemplateResult {
   return html`<nav class="wa-tabs" aria-label="HouseLit">
     ${input.menu ? html`<button class="wa-tabs-menu" title="Home Assistant menu" aria-label="Home Assistant menu"
       @click=${input.onMenu}>${uiIcon("menu")}</button>` : nothing}
-    <span class="wa-tabs-name">HouseLit</span>
+    <span class="wa-tabs-name"><svg class="stack-logo" aria-hidden="true" width="28" height="28" viewBox="0 0 32 32" fill="none"><path d="M3 23l13 7 13-7" stroke="#469c90" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 17l13 7 13-7" stroke="#74c7b7" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 2 1 12l15 8 15-8z" fill="#abe9d8"/><path d="M12 11l4-3 4 3v4h-8z" fill="#174843"/></svg>HouseLit</span>
     <span class="wa-tabs-list">${visibleBarTabs(current).map((tab, i, tabs) => html`${i > 0 && (tab === "home-map" || tab === "shared") && tabs[i - 1] !== "home-map" ? html`<span class="wa-tabs-sep" aria-hidden="true"></span>` : nothing}<a class="wa-tab ${tab === current ? "on" : ""}"
       href=${href(tab)} aria-current=${tab === current ? "page" : "false"}
       @click=${(e: MouseEvent) => {

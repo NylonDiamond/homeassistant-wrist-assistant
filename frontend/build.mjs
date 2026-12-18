@@ -97,7 +97,7 @@ const options = {
   sourcemap: watch ? "inline" : false,
   outdir,
   entryNames: "[name]",
-  chunkNames: "chunks/[name]-[hash]",
+  chunkNames: "chunks/stacks-[name]-[hash]",
   metafile: true,
   legalComments: "none",
   logLevel: "info",

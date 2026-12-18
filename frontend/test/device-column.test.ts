@@ -2,8 +2,9 @@
 // rows of Settings and Setup, and the addresses they link to (shell.ts).
 
 import { describe, expect, it } from "vitest";
-import { nothing } from "lit";
-import { type DeviceColumnInput, deviceColumnPicked, deviceColumnSections, deviceTabs, renderDevicePageTabs } from "../src/device-column.js";
+import { html, nothing } from "lit";
+import { flat } from "./library-editor-home.js";
+import { type DeviceColumnInput, deviceColumnPicked, deviceColumnSections, deviceTabs, renderDevicePageTabs, renderDeviceStack } from "../src/device-column.js";
 import { devicePartOf, devicePartPath, devicePath, settingsGroupOf, settingsGroupPath } from "../src/shell.js";
 import { BEHAVES_GROUPS, SETTINGS_GROUPS } from "../src/watch-settings-nav.js";
 
@@ -104,6 +105,19 @@ describe("the device page's tabs", () => {
     expect(tabs.map((t) => [t.key, t.label, t.on])).toEqual([["on", "What's on it", false], ["settings", "Settings", true], ["setup", "Setup", false]]);
     expect(tabs[1]!.path).toBe(settingsGroupPath("W1", "cameras", false));
     expect(tabs[2]!.path).toBe(settingsGroupPath("W1", "connection", false));
+  });
+
+  it("keeps every row visible and mounts only the expanded editor", () => {
+    for (const id of ["gestures", "connection", "pairing"]) {
+      const tab = deviceTabs(deviceColumnSections(input({ pick: { settings: id } }))).find((t) => t.on)!;
+      const draw = (open: boolean) => flat(renderDeviceStack(tab, open, html`<div>Editor</div>`, () => undefined));
+      const closed = draw(false);
+      const opened = draw(true);
+      for (const row of tab.rows) expect(closed).toContain(row.label);
+      expect(closed).not.toContain("<div>Editor</div>");
+      expect(opened.match(/aria-expanded=true/g)).toHaveLength(1);
+      expect(opened.match(/<div>Editor<\/div>/g)).toHaveLength(1);
+    }
   });
 
   it("light Settings for Rooms, Point control and Voice too", () => {

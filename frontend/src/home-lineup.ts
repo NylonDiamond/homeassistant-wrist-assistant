@@ -77,6 +77,7 @@ export class WaHomeLineup extends LitElement {
   /** Only this kind's group, for a part of the device's page that names one
    * (`devicePartOf`). Undefined: every group. */
   @property({ attribute: false }) only?: LibraryKind;
+  @property({ attribute: false }) initialGroup?: string;
 
   /** The line being dragged: its kind, the order when it was picked up,
    * the order it would land in now (the cards it passes move aside), and
@@ -95,7 +96,7 @@ export class WaHomeLineup extends LitElement {
   private hassNow?: HassLike;
   private hassDrawnAt = 0;
   /** The page pictures' width, fitted to the cards (`fitPictures`). */
-  private pageW = PAGE_PICTURE_MIN;
+  private pageW = 112;
   private seen?: ResizeObserver;
 
   private readonly lib = new LibraryController(this, () => this.hassNow, () => (this.ownerId === "" ? [] : [this.ownerId]));
@@ -134,7 +135,7 @@ export class WaHomeLineup extends LitElement {
       return html`<p class="hl-empty">${state === "failed" ? (this.lib.store?.readError ?? "Could not read the library.") : state === "unsupported" ? "This integration has no library to read." : "Reading the pages…"}</p>`;
     }
     const waits = this.waitsForIphone && (["pages", "status_pages", "menus"] as const).some((k) => !holdsRecord(library, this.ownerId, k));
-    return html`${waits ? renderMoveWaitOut(this.hassNow, { owner_watch_id: this.ownerId, device_name: this.deviceName, app_version: this.appVersion ?? null, owner_iphone_moves: this.phoneMoves === true, another_iphone_moves: this.phoneMoves === "another" }) : nothing}${this.seedWaits && (["pages", "status_pages", "menus"] as const).some((k) => !holdsRecord(library, this.ownerId, k)) ? html`<p class="hl-empty hl-seed-wait" role="status">${WAITING_FOR_WATCH_TEXT}</p>` : nothing}<div class="hl-groups">${lineupGroups(library, this.ownerId, this.kind, {
+    return html`${waits ? renderMoveWaitOut(this.hassNow, { owner_watch_id: this.ownerId, device_name: this.deviceName, app_version: this.appVersion ?? null, owner_iphone_moves: this.phoneMoves === true, another_iphone_moves: this.phoneMoves === "another" }) : nothing}${this.seedWaits && (["pages", "status_pages", "menus"] as const).some((k) => !holdsRecord(library, this.ownerId, k)) ? html`<p class="hl-empty hl-seed-wait" role="status">${WAITING_FOR_WATCH_TEXT}</p>` : nothing}<div class="hl-groups" style=${`--preview-scale:${62 / this.pageW}`}>${lineupGroups(library, this.ownerId, this.kind, {
       ...(this.hassNow === undefined ? {} : { hass: this.hassNow }),
       ...(this.icons === undefined ? {} : { icons: this.icons }),
       tick: this.iconsTick,
@@ -172,7 +173,7 @@ export class WaHomeLineup extends LitElement {
       onEdit: (kind, id) => this.onEdit?.(kind, id),
       onChange: (kind) => this.onChange?.(kind),
       ...(this.onNew === undefined ? {} : { onNew: this.onNew }),
-    }).filter((g) => this.only === undefined || g.key === this.only).map(renderLineupGroup)}</div>`;
+    }).filter((g) => this.only === undefined || g.key === this.only).map((g) => renderLineupGroup(g, g.key === this.initialGroup || this.only !== undefined))}</div>`;
   }
 
   /** A device's name for the words, or "this watch". */
@@ -406,8 +407,8 @@ export class WaHomeLineup extends LitElement {
   /** Size the page pictures to the cards they stand in: the cards' width
    * comes from the grid, not from the pictures, so this settles at once. */
   private fitPictures(): void {
-    const card = this.renderRoot.querySelector<HTMLElement>(".hl-lines.strip .hl-line");
-    if (card === null) return;
+    const card = this.renderRoot.querySelector<HTMLElement>(".collection[open] .hl-lines.strip .hl-line");
+    if (!card?.clientWidth) return;
     const inner = card.clientWidth - 16;
     const width = Math.max(PAGE_PICTURE_MIN, Math.min(PAGE_PICTURE_MAX, Math.floor((inner * PAGE_PICTURE_SHARE) / 4) * 4));
     if (width === this.pageW) return;

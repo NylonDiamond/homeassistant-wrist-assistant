@@ -183,7 +183,9 @@ describe("a device's lineup on Home", () => {
 
   it("draws a group as a shelf: its count, every card, a New page card last, and a tag on a hidden line", () => {
     const text = flat(renderLineupGroup(groups(JESSE).out[0]!));
-    expect(text).toContain(`<h3 class="hl-title">Pages</h3>`);
+    expect(text).toContain(`<details class="collection" data-kind=pages data-count=2`);
+    expect(text).toContain(`<span class="hl-title" role="heading" aria-level="3">Pages`);
+    expect(text.indexOf("</summary>")).toBeLessThan(text.indexOf(`data-line=${SMART}`));
     expect(text).toContain(`<span class="hl-n">2</span>`);
     expect(text).toContain(`<li class="hl-line hl-new">`);
     expect(text).not.toContain("Open in Pages");

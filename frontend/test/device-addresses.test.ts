@@ -344,8 +344,10 @@ describe("the panel's wiring", () => {
     expect(API).toContain(`type: "wrist_assistant/devices/set_addresses", watch_id: watchId, ...slots,`);
   });
 
-  it("shows an iPhone's addresses on its Overview, and a watch's in Settings under Connection, with no Addresses button", () => {
-    expect(detail).toContain(`const addresses = part === "overview" && row.kind === "iphone" && !this.deviceForgetAsk && !gone
+  it("keeps phone addresses in Connection with an Overview fallback", () => {
+    expect(detail).toContain(`const showAddresses = hasConnection ? group === "connection" : own === undefined || group === "pairing";`);
+    expect(detail).toContain("renderDeviceStack(tab, expanded, html`${addresses}${body}`, onGo)");
+    expect(detail).toContain(`const addresses = showAddresses && row.kind === "iphone" && !stop
       ? this.renderHomeAddresses(ownerId, ownerIsAndroid(this.ownerOf(ownerId)) ? "android" : row.kind) : nothing;`);
     expect(detail).not.toContain(`row.kind === "watch" && !this.deviceForgetAsk`);
     expect(detail).not.toContain("ADDRESSES_BUTTON");
@@ -479,7 +481,7 @@ describe("an iPhone's addresses on its page on Home", () => {
     expect(text).not.toContain("iPhone");
   });
 
-  it("draws the block on an iPhone's Overview, with an Android phone's own words", () => {
+  it("draws the block for an iPhone, with an Android phone's own words", () => {
     const detail = method("  private renderHomeDetail(");
     // A watch's addresses are in its Settings, under Connection, since the
     // device column (2026-12-17); an iPhone's Settings has no address card.

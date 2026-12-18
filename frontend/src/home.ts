@@ -916,30 +916,7 @@ export const homeStyles = css`
   /* The ··· at the right of the name. */
   .hb-dhero .hb-more { position: absolute; top: 4px; right: 0; }
   .hb-ask-h { margin: 0 0 8px; font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
-  /* Settings and Setup: the groups down the left, staying in view, and the
-     picked group's page beside them. */
-  .hb-set { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
-  .hb-set > nav.dt-nav { position: sticky; top: 16px; }
-  /* Find a setting: one box over the groups and the group's page, the same
-     on every group. */
-  .hb-set > .hb-find { grid-column: 1 / -1; }
-  .hb-set > .hb-find > .ws-search { max-width: 560px; }
-  .hb-setpane { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-  .hb-ctop {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
-    position: sticky; top: 0; z-index: 6; margin: 0 -8px; padding: 4px 8px 10px;
-    background: var(--wa-bg);
-  }
-  .hb-ctitle { flex: 1 1 320px; min-width: 0; }
-  .hb-ctitle h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 22px; font-weight: 600; line-height: 28px; letter-spacing: -.01em; }
-  .hb-ctitle p { margin: 4px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--wa-muted); max-width: 70ch; }
-  .hb-cend { flex: 0 1 auto; margin-left: auto; display: flex; align-items: center; gap: 8px; }
-  /* A narrower page: the groups go across the top as a row that scrolls. */
-  @container (max-width: 760px) {
-    .hb-set { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-    .hb-set > nav.dt-nav { position: static; flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 6px; }
-    .hb-set a.dt-row { flex: none; min-height: 36px; border-radius: 999px; border-color: var(--wa-line); }
-  }
+  .hb-cend { display: flex; align-items: center; gap: 8px; }
   /* A narrower window: the list of devices folds to their pictures. */
   @container hb (max-width: 1179px) and (min-width: 820px) {
     /* Folded to icons, 76px wide. The list keeps the one layout it has
