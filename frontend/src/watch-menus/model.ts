@@ -907,6 +907,65 @@ export function watchMenuEffectiveSlots(document: MenusDocument, domain: string)
   return [...watchMenuInheritedSlots(document, ref), ...slots];
 }
 
+/** The types whose list shows the Timer though no stored slot holds it
+ * (`OnOffTimerMenus` in the app), with each list's fixed number. */
+const APP_TIMER_TYPES: Readonly<Record<string, number>> = { light: 1, switch: 2, fan: 3, input_boolean: 4 };
+
+/** The types whose list shows the Tell me bell though no stored slot holds
+ * it (`TellMeMenus.lists` in the app), with each list's fixed number. */
+const APP_TELL_ME_TYPES: Readonly<Record<string, number>> = {
+  light: 1, switch: 2, fan: 3, input_boolean: 4, lock: 5, cover: 6, valve: 6, climate: 7,
+  sensor: 8, binary_sensor: 8, update: 8, zone: 8, event: 8, calendar: 8, weather: 8,
+  media_player: 9, music_hub: 9, input_number: 10, number: 10, input_select: 11, select: 11,
+  vacuum: 12, automation: 13, alarm_control_panel: 14, siren: 15, humidifier: 16, water_heater: 17,
+  timer: 18, lawn_mower: 19, counter: 20, person: 21, device_tracker: 22, todo: 23,
+};
+
+/** The bell's places, the first free one winning (`TellMeMenus.places`). */
+const APP_TELL_ME_PLACES: readonly string[] = ["bottomRight", "rightCenter", "leftCenter", "bottomLeft"];
+
+function appSlotId(prefix: string, n: number): string {
+  return `${prefix}-0000-4000-8000-${n.toString(16).toUpperCase().padStart(12, "0")}`;
+}
+
+/**
+ * The slots a tile of `type` (an entity's domain) shows when it follows its
+ * type's menu, as the app draws them (`EntityRadialConfig.effectiveSlots(for:)`):
+ * the list's own slots, the Timer at the bottom right of an on/off list
+ * saved without one, the Tell me bell in its first free place, then the All
+ * slots it takes in. The Timer and the bell are never stored; the app adds
+ * them where it draws the menu, so a panel that leaves them out draws a
+ * menu the phone does not show (Jesse, 2026-12-17). Whether each one shows
+ * for a given entity is gated on the device (no Timer without the
+ * integration's timers, no bell for an entity that offers no alerts).
+ */
+export function watchMenuShownSlots(document: MenusDocument, type: string): JsonObject[] {
+  const own = watchMenuDomain(type);
+  if (own === undefined) return watchMenuSlots(document, { list: "domain", domain: "all" });
+  const ref: MenuListRef = { list: "domain", domain: own.domain };
+  const slots = watchMenuSlots(document, ref);
+  if (own.domain === "all") return slots;
+  const inherits = watchMenuInherits(document, own.domain);
+  const all = inherits ? watchMenuSlots(document, { list: "domain", domain: "all" }) : [];
+  const shownAll = all.filter((s) => s.isVisible !== false);
+  const list = [...slots];
+  const timer = APP_TIMER_TYPES[type];
+  if (timer !== undefined && list.length > 0
+    && !shownAll.some((s) => s.position === "bottomRight")
+    && !list.some((s) => slotActionType(s) === "onOffTimer" || s.position === "bottomRight")) {
+    list.push({ action: { type: "onOffTimer" }, color: "#F09480", icon: "timer", id: appSlotId("3E4D2000", timer), isVisible: true, position: "bottomRight" });
+  }
+  const bell = APP_TELL_ME_TYPES[type];
+  if (bell !== undefined && list.length > 0 && !list.some((s) => slotActionType(s) === "tellMe")) {
+    const used = new Set([...list, ...shownAll].map((s) => s.position));
+    const place = APP_TELL_ME_PLACES.find((p) => !used.has(p));
+    if (place !== undefined) list.push({ action: { type: "tellMe" }, color: "#FFCC42", icon: "bell.fill", id: appSlotId("3E4D3000", bell), isVisible: true, position: place });
+  }
+  if (!inherits) return list;
+  const ownPlaces = new Set(list.filter((s) => s.isVisible !== false).map((s) => s.position));
+  return [...all.filter((s) => !ownPlaces.has(s.position)), ...list];
+}
+
 /** An entity gets a menu of its own, seeded from its domain's, as the phone
  * does it (the slots copied as they are). Refused for an entity that has one
  * or an id that is no entity id. */

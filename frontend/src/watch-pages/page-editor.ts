@@ -5703,7 +5703,7 @@ export class WaPageEditor extends LitElement {
     const lib = this.lib.library;
     const owners = lib === undefined ? [] : devicesFor(lib, "pages", watchPageId(page));
     return html`<wa-tile-quick-menu .hass=${this.hass} .icons=${this.memoIcons()} .entityId=${entityId}
-      .library=${lib} .store=${this.lib.store} .owners=${owners} .devices=${this.linkDevices}
+      .library=${lib} .store=${this.lib.store} .owners=${owners} .devices=${this.linkDevices} .device=${this.watchId ?? ""}
       .targets=${this.quickMenuTargets()} .catalogKnown=${this.catalog !== undefined}
       .statusPagesKnown=${this.statusPagesRecord !== undefined}
       .httpLibrary=${this.httpLibrary === undefined ? undefined : this.httpLibrary.revision > 0 ? "held" : "empty"}></wa-tile-quick-menu>`;

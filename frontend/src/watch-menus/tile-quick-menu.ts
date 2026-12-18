@@ -61,7 +61,7 @@ import {
   watchMenuActionLabel,
   scrubWatchMenuOrphanTriggers,
   watchMenuDomain,
-  watchMenuEffectiveSlots,
+  watchMenuShownSlots,
   watchMenuOverrideIds,
   watchMenuPositionLabel,
   watchMenuPositions,
@@ -145,6 +145,18 @@ export function withEntityMenuOf(document: MenusDocument, from: MenusDocument, e
   if (!watchMenuOverrideIds(from).includes(entityId)) return removeWatchMenuOverride(document, entityId);
   const ref: MenuListRef = { list: "entity", entityId };
   return withWatchMenuSlots(document, ref, structuredClone(watchMenuSlots(from, ref)));
+}
+
+/** The document with `entityId` given its own menu, seeded with the slots
+ * its tile shows now, the app's Timer and Tell me bell among them
+ * (`watchMenuShownSlots`): the panel's `addWatchMenuOverride` seeds from
+ * the stored slots only, and the app draws an own menu as stored, so those
+ * two would go missing from the tile. */
+export function withOwnMenu(document: MenusDocument, entityId: string): MenusDocument {
+  if (watchMenuOverrideIds(document).includes(entityId)) return document;
+  const seed = structuredClone(watchMenuShownSlots(document, entityDomain(entityId)));
+  if (seed.length === 0) return addWatchMenuOverride(document, entityId);
+  return withWatchMenuSlots(document, { list: "entity", entityId }, seed);
 }
 
 /** Whether two menus hold the same own menu for `entityId`, or both none. */
@@ -353,6 +365,9 @@ export class WaTileQuickMenu extends LitElement {
   /** The page's devices, by owner id. */
   @property({ attribute: false }) owners: readonly string[] = [];
   @property({ attribute: false }) devices: readonly LinkDevice[] = [];
+  /** The device the editor previews: when no menu gives the entity its own
+   * menu, the type menu drawn is this device's. */
+  @property({ attribute: false }) device = "";
   @property({ attribute: false }) targets: MenuTargets = NO_MENU_TARGETS;
   @property({ attribute: false }) catalogKnown = false;
   @property({ attribute: false }) statusPagesKnown = false;
@@ -412,7 +427,7 @@ export class WaTileQuickMenu extends LitElement {
     return sets.find((s) => {
       const d = quickMenuEdits.documentOf(s);
       return d !== undefined && watchMenuOverrideIds(d).includes(this.entityId);
-    }) ?? sets[0];
+    }) ?? sets.find((s) => s.owners.some((o) => sameId(o, this.device))) ?? sets[0];
   }
 
   private documentOf(set: TileQuickMenuSet): MenusDocument | undefined {
@@ -461,9 +476,9 @@ export class WaTileQuickMenu extends LitElement {
     if (document === undefined || sets.some((s) => quickMenuEdits.documentOf(s) === undefined)) return html`<p class="qm-line">Reading the menu…</p>`;
     const own = watchMenuOverrideIds(document).includes(entityId);
     const ref: MenuListRef = { list: "entity", entityId };
-    const slots = own ? watchMenuSlots(document, ref) : watchMenuEffectiveSlots(document, tileQuickMenuDomain(entityId));
+    const slots = own ? watchMenuSlots(document, ref) : watchMenuShownSlots(document, entityDomain(entityId));
     const mode = segField("Which menu", own ? "own" : "type", [["type", typeName], ["own", "Its own menu"]] as ["type" | "own", string][], (v) => {
-      if (v === "own") this.edit(set, (d) => addWatchMenuOverride(d, entityId));
+      if (v === "own") this.edit(set, (d) => withOwnMenu(d, entityId));
       else this.edit(set, (d) => removeWatchMenuOverride(d, entityId));
       this.selected = undefined;
     });
@@ -497,7 +512,7 @@ export class WaTileQuickMenu extends LitElement {
       : html`
         <p class="qm-line">${tileQuickMenuDomain(entityId) === "all" ? `This tile uses the All menu` : `Every ${typeName.replace(/ menu$/, "").toLowerCase()} uses the ${typeName.toLowerCase()}`}.${sets.length === 1 ? html` It is part of ${set.name}${names.length === 0 ? "" : html`, on ${andList(names)}`}.` : nothing}</p>
         <div class="qm-acts">
-          <button type="button" class="pe-btn pe-go" @click=${() => this.edit(set, (d) => addWatchMenuOverride(d, entityId))}>
+          <button type="button" class="pe-btn pe-go" @click=${() => this.edit(set, (d) => withOwnMenu(d, entityId))}>
             ${uiIcon("plus")}<span>Give it its own menu</span></button>
           ${set.menuId === undefined || sets.length > 1 ? nothing : html`<button type="button" class="pe-btn"
             @click=${() => { navigatePanel(undefined, libraryItemPath("menus", set.menuId!)); }}>

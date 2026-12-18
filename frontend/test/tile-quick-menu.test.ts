@@ -12,9 +12,10 @@ import {
   tileQuickMenuSets,
   tileQuickMenuTypeName,
   sameEntityMenu,
+  withOwnMenu,
   withEntityMenuOf,
 } from "../src/watch-menus/tile-quick-menu.js";
-import { addWatchMenuOverride, watchMenuOverrideIds, watchMenuSlots, watchMenusDefaults } from "../src/watch-menus/model.js";
+import { addWatchMenuOverride, slotActionType, watchMenuOverrideIds, watchMenuShownSlots, watchMenuSlots, watchMenusDefaults } from "../src/watch-menus/model.js";
 
 const library = libraryOf({
   pages: {},
@@ -78,5 +79,27 @@ describe("the Quick menu box", () => {
     expect(sameEntityMenu(base, base, "light.desk")).toBe(true);
     expect(sameEntityMenu(base, own, "light.desk")).toBe(false);
     expect(sameEntityMenu(own, withEntityMenuOf(base, own, "light.desk"), "light.desk")).toBe(true);
+  });
+
+  it("watchMenuShownSlots adds the Timer and the Tell me bell as the app draws them", () => {
+    const base = watchMenusDefaults();
+    const light = watchMenuShownSlots(base, "light");
+    const bell = light.find((x) => slotActionType(x) === "tellMe");
+    expect(bell?.position).toBe("rightCenter");
+    expect(light.filter((x) => slotActionType(x) === "onOffTimer")).toHaveLength(1);
+    // A list saved before the Timer shows it at the bottom right.
+    const old = watchMenuSlots(base, { list: "domain", domain: "light" }).filter((x) => slotActionType(x) !== "onOffTimer");
+    const doc = { ...base, entityRadial: { ...(base.entityRadial as object), lightSlots: old } } as typeof base;
+    const shown = watchMenuShownSlots(doc, "light");
+    expect(shown.find((x) => slotActionType(x) === "onOffTimer")?.position).toBe("bottomRight");
+    expect(shown.find((x) => slotActionType(x) === "tellMe")?.position).toBe("rightCenter");
+  });
+
+  it("withOwnMenu seeds the entity's menu with what its tile shows", () => {
+    const base = watchMenusDefaults();
+    const own = withOwnMenu(base, "light.desk");
+    const slots = watchMenuSlots(own, { list: "entity", entityId: "light.desk" });
+    expect(slots.map((x) => slotActionType(x))).toEqual(watchMenuShownSlots(base, "light").map((x) => slotActionType(x)));
+    expect(withOwnMenu(own, "light.desk")).toBe(own);
   });
 });
