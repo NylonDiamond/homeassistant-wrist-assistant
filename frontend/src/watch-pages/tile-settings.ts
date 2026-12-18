@@ -805,7 +805,7 @@ export interface TileSettingsExtras {
 // ── the inspector's tabs ─────────────────────────────────────────────────
 
 /** A tab of the side card: the tile's own kind (a template, a camera),
- * Look and When tapped. Look holds all that is drawn: the colors, the
+ * Look and Interaction. Look holds all that is drawn: the colors, the
  * icon, the layout, what is on the tile, the background and border, and
  * when the tile shows (Jesse, 2026-12-17: a More tab split the look in
  * two). */
@@ -817,11 +817,13 @@ export const TILE_TABS: readonly TileTab[] = ["kind", "look", "tap"];
 /** Each tab's word. The kind's tab is named by the kind (`kindCardTitle`). */
 export const TILE_TAB_WORDS: Readonly<Record<Exclude<TileTab, "kind">, string>> = {
   look: "Look",
-  tap: "When tapped",
+  // Jesse, 2026-12-17: Interaction, not When tapped; it holds the hold
+  // and slide and when the tap asks first, not only the tap.
+  tap: "Interaction",
 };
 
 /** Where each group of the inspector stands under tabs. The data the top
- * card holds goes under When tapped, except what the tile controls, which
+ * card holds goes under Interaction, except what the tile controls, which
  * stands in the head above the tabs. */
 const TAB_OF_GROUP: Readonly<Record<TileInspectorGroup, TileTab>> = {
   top: "tap",
@@ -1156,7 +1158,7 @@ export type TileInspectorPart = Exclude<WatchTileSettingsSection, "icon"> | "col
  * for everything else, and a header's look too, as the look it is. What is
  * on the tile is the name, the state and the icon's own look. Background and
  * effects is the ground and the border; the tap's animation stands in the top
- * card under When tapped, the tap it belongs to. The kind's card
+ * card under Interaction, the tap it belongs to. The kind's card
  * holds what the tile's own kind holds (`TILE_KIND_PARTS`: an iPhone tile's
  * task, a special task, an iPhone key, a home map's or a library tile's
  * target, a link's page, the reply of a request, and the iPhone extras of a
@@ -1838,7 +1840,7 @@ interface TabbedParts {
 /**
  * The side card of Jesse's pick A (2026-12-17): the head (the tile, its
  * name, where it shows, what it controls), then one tab at a time. Look is
- * the color, the icon and the layout; When tapped is the tap, the tap's
+ * the color, the icon and the layout; Interaction is the tap, the tap's
  * animation, Ask first, when the tile shows and Hold and slide, open; More
  * is what is on the tile and its background and border; a kind with
  * settings of its own (a template, a camera) has its own tab, first. A tab

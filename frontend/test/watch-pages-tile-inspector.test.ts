@@ -928,14 +928,14 @@ describe("the side card's tabs", () => {
 
   it("names its tabs in order, the kind's by the kind, and places each part in one tab, Device in none", () => {
     expect(TILE_TABS).toEqual(["kind", "look", "tap"]);
-    expect(TILE_TAB_WORDS).toEqual({ look: "Look", tap: "When tapped" });
+    expect(TILE_TAB_WORDS).toEqual({ look: "Look", tap: "Interaction" });
     expect(tileTabOfPart("entity")).toBeUndefined();
     for (const [p, tab] of [["tap", "tap"], ["visibility", "look"], ["size", "look"], ["action", "tap"], ["color", "look"], ["text", "look"], ["border", "look"], ["special", "kind"]] as const) {
       expect(tileTabOfPart(p), p).toBe(tab);
     }
   });
 
-  it("draws the head, then Device, above the tabs Look and When tapped, a light opening on Look, Background and effects folded", () => {
+  it("draws the head, then Device, above the tabs Look and Interaction, a light opening on Look, Background and effects folded", () => {
     const { host } = tileHost(tile("light.desk"));
     const head = { strings: [`<div class="the-head"></div>`], values: [] };
     let text = tabbed(host, head);
@@ -944,7 +944,7 @@ describe("the side card's tabs", () => {
     expect(top.indexOf(`class="the-head"`)).toBeGreaterThan(-1);
     expect(top.indexOf(`class="the-head"`)).toBeLessThan(top.indexOf("data-part=entity "));
     expect(partIds(top)).toEqual(["entity"]);
-    expect(tabRow(text)).toEqual([["look", "Look", true], ["tap", "When tapped", false]]);
+    expect(tabRow(text)).toEqual([["look", "Look", true], ["tap", "Interaction", false]]);
     // Background and effects is shut at first: its row, not its parts.
     expect(partIds(panel(text))).toEqual(["color", "icon", "iconColor", "arrange", "visibility"]);
     expect(panel(text)).toMatch(/<div class="ts-back-fold ">\s*<button type="button" class="ts-back-h" aria-expanded=false/);

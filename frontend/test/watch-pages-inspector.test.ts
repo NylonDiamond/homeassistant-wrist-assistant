@@ -1,7 +1,7 @@
 // The page editor's inspector column, the side card of Jesse's pick A
 // (2026-12-17): for a tile, the head (Back to page with the changed count and
 // Reset all, the tile drawn small, its Name and Show on, then what it
-// controls), the tabs Look and When tapped (and the kind's own tab for a kind
+// controls), the tabs Look and Interaction (and the kind's own tab for a kind
 // with settings), one tab's parts at a time, and a foot with the actions.
 // With no tile selected, the page's own view in one column: a start card with
 // Add a tile, then This page (the Name, then rows that each open their card in
@@ -340,7 +340,7 @@ describe("the breadcrumb", () => {
       }
       expect(text.match(/role="tablist"/g)).toEqual([`role="tablist"`]);
       expect(text).toContain(`<div class="ts-tabs" role="tablist" aria-label="Tile settings"`);
-      expect(tabsOf(text).map((t) => t[2])).toEqual(["Look", "When tapped"]);
+      expect(tabsOf(text).map((t) => t[2])).toEqual(["Look", "Interaction"]);
     }
   });
 
@@ -363,7 +363,7 @@ describe("Collapse all", () => {
       expect(text, tab).not.toContain(`class="chev"`);
       expect(text, tab).not.toContain("data-open=");
     }
-    // Hold and slide draws its pad open, under When tapped.
+    // Hold and slide draws its pad open, under Interaction.
     expect(group(tileTab(el, "tap"), "slide")).toContain(`<div class="ts-pad" role="group" aria-label="Hold and slide directions">`);
     // Background and effects is the one fold: shut at first, its parts not
     // drawn, and its row opens and shuts it.
@@ -431,7 +431,7 @@ describe("Collapse all", () => {
 // ── the cards ────────────────────────────────────────────────────────────
 
 describe("the tile's cards", () => {
-  it("start with the head (the way back, the tile, its Name and Show on, then what it controls), then the tabs Look and When tapped, one at a time, then the foot", () => {
+  it("start with the head (the way back, the tile, its Name and Show on, then what it controls), then the tabs Look and Interaction, one at a time, then the foot", () => {
     const el = editor(hallPage(), DIMMER);
     const text = flat(inspector(el));
     // The head first, lit in the tile's own color, then the tabs, the shown
@@ -467,7 +467,7 @@ describe("the tile's cards", () => {
     expect([...top.matchAll(/<section class="ts-sec ts-top-(?:part|rows)" data-part=(\w+)/g)].map((m) => m[1])).toEqual(["entity"]);
     expect(top).toMatch(/<div class="ts-top-row ts-top-alone ts-tab-entity"><section class="ts-sec ts-top-part" data-part=entity .*<div class="ts-entity-pick">.*<span class="ent-name">Smart Plug Dimmer<\/span>/s);
     // The tabs: a light has nothing of its own kind, and opens on Look.
-    expect(tabsOf(text)).toEqual([["look", "true", "Look"], ["tap", "false", "When tapped"]]);
+    expect(tabsOf(text)).toEqual([["look", "true", "Look"], ["tap", "false", "Interaction"]]);
     expect(text).toContain(`<div class="ts-tab-panel" id="ts-tab-panel" role="tabpanel" aria-labelledby=ts-tab-look data-tab=look>`);
     // The foot last: the actions, no count (it is the head's now).
     const foot = text.slice(text.indexOf(`<div class="ts-head-side ts-head-foot"`));
@@ -521,7 +521,7 @@ describe("the tile's cards", () => {
     const layout = look.slice(look.indexOf("data-part=arrange"));
     expect(layout).toContain("aria-label=Look");
     expect(layout).toMatch(/class="ghost ts-reset-btn ts-arr-open" aria-expanded=false[^>]*>Move the parts<\/button>/);
-    // When tapped: what a tap does, its animation and Ask first, then Hold
+    // Interaction: what a tap does, its animation and Ask first, then Hold
     // and slide with its one line of help.
     const tap = panel(tabs.tap);
     expect([...tap.matchAll(/<section class="ts-sec ts-top-(?:part|rows)" data-part=(\w+)/g)].map((m) => m[1])).toEqual(["tap", "tapAnimation", "ask"]);
@@ -1162,7 +1162,7 @@ describe("the changed dot", () => {
     expect(group(text, "back")).toMatch(/<h4>Border<\/h4><span class="ts-dot" title="Not the default"><\/span><button type="button" class="ts-sec-reset"[^>]*>Reset<\/button>/);
     expect(tabDots(text)).toEqual(["look"]);
     expect(path(text)).toContain(`<i aria-hidden="true"></i><span>2 changed</span>`);
-    // A tap animation of the tile's own marks When tapped.
+    // A tap animation of the tile's own marks Interaction.
     expect(tabDots(flat(inspector(editor(hallPage({ items: [{ ...DIMMER_TILE, iconTapAnimation: "slide" }] }), DIMMER))))).toEqual(["tap"]);
   });
 
