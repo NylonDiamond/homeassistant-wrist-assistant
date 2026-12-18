@@ -5684,5 +5684,19 @@ export const tileSettingsStyles = css`
   .ts-back-ch svg { width: 14px; height: 14px; }
   .ts-back-fold.open .ts-back-ch { transform: rotate(90deg); }
   .ts-back-fold > .ts-run > .ts-run-h { display: none; }
+  /* Open, the fold is one box: its head at the top and Pattern, Motion and
+     Border under it inside the same edge, so it is plain what folds away
+     (Jesse, 2026-12-18: the head stood apart from the boxes under it). */
+  .ts-back-fold.open {
+    gap: 0; border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--wa-ink) 3.5%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent);
+  }
+  .ts-back-fold.open > button.ts-back-h { background: none; box-shadow: none; border-radius: 14px 14px 0 0; }
+  .ts-back-fold.open > button.ts-back-h:hover { background: color-mix(in srgb, var(--wa-ink) 3%, transparent); }
+  .ts-back-fold.open > button.ts-back-h:focus-visible { box-shadow: var(--wa-ring); }
+  .ts-insp.ts-tabbed .ts-tab-panel .ts-back-fold.open > .ts-run { gap: 0; }
+  .ts-insp.ts-tabbed .ts-tab-panel .ts-back-fold.open > .ts-run .ts-sec {
+    background: none; border-radius: 0; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wa-line) 85%, transparent);
+  }
   @media (prefers-reduced-motion: reduce) { .ts-back-ch { transition: none; } }
 `;

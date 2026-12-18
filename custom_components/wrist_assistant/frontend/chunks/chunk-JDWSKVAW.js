@@ -1,36 +1,35 @@
-import{c as u}from"./chunk-IFLZQ23H.js";import{kh as s}from"./chunk-YYQLKL2J.js";import{b as h,f as a,i as l}from"./chunk-6ZDBXU6B.js";var f="Hidden here",z="Not shared";function L(e){let n=e.lines.length===0?void 0:e.add??e.change;return a`<section class="hl-group" data-group=${e.key} aria-label=${e.title} style=${`--h:${e.hue}`}>
+import{c as h}from"./chunk-K2NGCW7C.js";import{kh as l}from"./chunk-YYQLKL2J.js";import{b as p,f as n,i as r}from"./chunk-6ZDBXU6B.js";var g="Hidden here",f="Not shared";function w(e){let o=e.add,d=o===void 0?e.change:void 0,a=o===void 0||e.strip!==!0?r:n`<li class="hl-line hl-new"><button type="button" class="hl-new-btn" title=${o.title} @click=${o.onClick}>
+        <span class="hl-new-ic" aria-hidden="true">${l("plus")}</span><span>${o.label}</span></button></li>`;return n`<section class="hl-group" data-group=${e.key} aria-label=${e.title} style=${`--h:${e.hue}`}>
     <div class="hl-head">
       <h3 class="hl-title">${e.title}</h3>
-      ${e.noCount===!0?l:a`<span class="hl-n">${e.lines.length}</span>`}
-      ${n===void 0?l:a`<button type="button" class="hl-change" title=${n.title} @click=${n.onClick}>${n===e.add?s("plus"):l}${n.label}${n===e.add?l:s("right")}</button>`}
-      ${e.strip===!0&&e.lines.length>0?a`<button type="button" class="hl-all" hidden @click=${b}>
-          <span class="more">See all ${e.lines.length}</span><span class="less">Show less</span>${s("right")}</button>`:l}
+      ${e.noCount===!0?r:n`<span class="hl-n">${e.lines.length}</span>`}
+      ${d===void 0?r:n`<button type="button" class="hl-change" title=${d.title} @click=${d.onClick}>${d.label}${l("right")}</button>`}
     </div>
-    ${e.sub===void 0?l:a`<p class="hl-sub">${e.sub}</p>`}
-    ${e.under??l}
-    ${e.lines.length===0?a`<div class="hl-empty hl-box"><p>${e.empty}</p>${e.add===void 0?l:a`<button type="button" class="hl-add" title=${e.add.title} @click=${e.add.onClick}>${s("plus")}${e.add.label}</button>`}</div>`:a`<ol class="hl-lines ${e.strip===!0?"strip":""}" style=${`${e.cell===void 0?"":`--hl-cell:${e.cell}px;`}${e.pictureBox===void 0?"":`--hl-pic-h:${e.pictureBox}px;`}`}
+    ${e.sub===void 0?r:n`<p class="hl-sub">${e.sub}</p>`}
+    ${e.under??r}
+    ${e.lines.length===0&&e.strip!==!0?n`<div class="hl-empty hl-box"><p>${e.empty}</p>${o===void 0?r:n`<button type="button" class="hl-add" title=${o.title} @click=${o.onClick}>${l("plus")}${o.label}</button>`}</div>`:n`${e.lines.length===0?n`<p class="hl-empty-line">${e.empty}</p>`:r}<ol class="hl-lines ${e.strip===!0?"strip":""}" style=${`${e.cell===void 0?"":`--hl-cell:${e.cell}px;`}${e.pictureBox===void 0?"":`--hl-pic-h:${e.pictureBox}px;`}`}
           @dragover=${i=>e.zone?.onOver(i)} @drop=${i=>e.zone?.onDrop(i)}
-          >${u(e.lines,i=>i.key,(i,r)=>y(i,r,e.strip===!0&&e.numbered!==!1))}</ol>`}
-  </section>`}function b(e){let n=e.currentTarget.closest(".hl-group");n!==null&&(n.toggleAttribute("data-all"),c(n))}var v=2;function w(e,n,i){let r=Math.max(1,e)*v;return{shown:i?n:Math.min(n,r),more:n>r}}var g=new WeakSet,x=typeof ResizeObserver=="function"?new ResizeObserver(e=>{for(let n of e){let i=n.target.closest(".hl-group");i!==null&&c(i)}}):void 0;function c(e){let n=e.querySelector(":scope > .hl-lines.strip"),i=e.querySelector(":scope > .hl-head > .hl-all");if(n===null)return;let r=getComputedStyle(n).gridTemplateColumns.split(" ").filter(t=>t!==""&&t!=="none").length,o=[...n.children].filter(t=>t.classList.contains("hl-line")),{shown:d,more:p}=w(r,o.length,e.hasAttribute("data-all"));o.forEach((t,m)=>t.toggleAttribute("data-over",m>=d)),i!==null&&(i.hidden=!p)}function T(e){for(let n of e.querySelectorAll(".hl-group")){c(n);let i=n.querySelector(":scope > .hl-lines.strip");i!==null&&x!==void 0&&!g.has(i)&&(g.add(i),x.observe(i))}}function y(e,n,i){let r=e.action,o=e.drag,d=e.remove,p=["hl-line",e.hidden===!0?"hid":"",o?.on===!0?"drags":"",o?.dragging===!0?"dragging":""].filter(t=>t!=="").join(" ");return a`<li class=${p} data-line=${e.key} draggable=${o?.on===!0?"true":"false"}
-    @dragstart=${t=>o?.onStart(t)} @dragover=${t=>o?.onOver(t)}
-    @drop=${t=>o?.onDrop(t)} @dragend=${()=>o?.onEnd()}>
-    ${i?a`<span class="hl-i" aria-hidden="true">${n+1}</span>`:l}
-    ${o===void 0?l:a`<span class="hl-grip" tabindex=${o.on?"0":"-1"} role="button"
-      aria-label=${`Move ${e.name}. Alt and the arrow keys move it.`} title=${o.on?"Drag to change the order":""}
-      @keydown=${t=>o.onKey(t)}>${s("grip")}</span>`}
-    ${d===void 0?l:a`<button type="button" class="hl-rm" title=${d.title} aria-label=${d.title} ?disabled=${d.busy===!0}
-      @click=${t=>{t.stopPropagation(),d.onClick()}}>${s("close")}</button>`}
-    ${e.picture===void 0?l:a`<span class="hl-pic">${e.ink===!0?a`<span class="hl-ink">${e.picture}</span>`:e.picture}</span>`}
+          >${h(e.lines,i=>i.key,(i,s)=>u(i,s,e.strip===!0&&e.numbered!==!1))}${a}</ol>`}
+  </section>`}function u(e,o,d){let a=e.action,i=e.drag,s=e.remove,c=["hl-line",e.hidden===!0?"hid":"",i?.on===!0?"drags":"",i?.dragging===!0?"dragging":""].filter(t=>t!=="").join(" ");return n`<li class=${c} data-line=${e.key} draggable=${i?.on===!0?"true":"false"}
+    @dragstart=${t=>i?.onStart(t)} @dragover=${t=>i?.onOver(t)}
+    @drop=${t=>i?.onDrop(t)} @dragend=${()=>i?.onEnd()}>
+    ${d?n`<span class="hl-i" aria-hidden="true">${o+1}</span>`:r}
+    ${i===void 0?r:n`<span class="hl-grip" tabindex=${i.on?"0":"-1"} role="button"
+      aria-label=${`Move ${e.name}. Alt and the arrow keys move it.`} title=${i.on?"Drag to change the order":""}
+      @keydown=${t=>i.onKey(t)}>${l("grip")}</span>`}
+    ${s===void 0?r:n`<button type="button" class="hl-rm" title=${s.title} aria-label=${s.title} ?disabled=${s.busy===!0}
+      @click=${t=>{t.stopPropagation(),s.onClick()}}>${l("close")}</button>`}
+    ${e.picture===void 0?r:n`<span class="hl-pic">${e.ink===!0?n`<span class="hl-ink">${e.picture}</span>`:e.picture}</span>`}
     <span class="hl-t">
       <b class="hl-name">${e.name}</b>
-      ${e.detail===void 0&&e.hidden!==!0&&e.tag===void 0?l:a`<small class="hl-detail">
-        ${e.hidden===!0?a`<em class="hl-tag">${f}</em>`:l}
-        ${e.tag===void 0?l:a`<em class="hl-tag own">${e.tag}</em>`}
-        ${e.detail??l}</small>`}
+      ${e.detail===void 0&&e.hidden!==!0&&e.tag===void 0?r:n`<small class="hl-detail">
+        ${e.hidden===!0?n`<em class="hl-tag">${g}</em>`:r}
+        ${e.tag===void 0?r:n`<em class="hl-tag own">${e.tag}</em>`}
+        ${e.detail??r}</small>`}
     </span>
-    ${r===void 0?l:r.href!==void 0?a`<a class="hl-edit" href=${r.href} title=${r.title} aria-label=${r.title} draggable="false"
-          @click=${t=>{t.button!==0||t.metaKey||t.ctrlKey||t.shiftKey||t.altKey||(t.preventDefault(),r.onClick())}}><span class="hl-pen" aria-hidden="true">${s(r.label==="Edit"?"pencil":"right")}</span></a>`:a`<button type="button" class="hl-edit" title=${r.title} aria-label=${r.title} draggable="false" @click=${r.onClick}><span class="hl-pen" aria-hidden="true">${s(r.label==="Edit"?"pencil":"right")}</span></button>`}
-  </li>`}var D=h`
+    ${a===void 0?r:a.href!==void 0?n`<a class="hl-edit" href=${a.href} title=${a.title} aria-label=${a.title} draggable="false"
+          @click=${t=>{t.button!==0||t.metaKey||t.ctrlKey||t.shiftKey||t.altKey||(t.preventDefault(),a.onClick())}}><span class="hl-pen" aria-hidden="true">${l(a.label==="Edit"?"pencil":"right")}</span></a>`:n`<button type="button" class="hl-edit" title=${a.title} aria-label=${a.title} draggable="false" @click=${a.onClick}><span class="hl-pen" aria-hidden="true">${l(a.label==="Edit"?"pencil":"right")}</span></button>`}
+  </li>`}var v=p`
   .hl-groups { display: flex; flex-direction: column; gap: 34px; }
   .hl-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .hl-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -41,19 +40,22 @@ import{c as u}from"./chunk-IFLZQ23H.js";import{kh as s}from"./chunk-YYQLKL2J.js"
     display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; flex: none; height: 30px; padding: 0 12px 0 10px;
     border-radius: 999px; border: 1px solid var(--wa-line-strong); background: none; color: var(--wa-ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
   }
-  /* See all: at the head's far end, in the main colour's ink. */
-  .hl-all {
-    display: inline-flex; align-items: center; gap: 3px; margin-left: auto; flex: none; height: 30px; padding: 0 6px 0 10px;
-    border: 0; border-radius: 999px; background: none; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
-    color: var(--wa-primary-text, var(--wa-green));
+  /* The last card of a strip: New page and the like, as big as the cards
+     beside it, dashed, its plus in a soft disc. */
+  .hl-line.hl-new { padding: 0; border-style: dashed; border-color: var(--wa-line-strong); background: none; box-shadow: none; }
+  button.hl-new-btn {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 120px;
+    width: 100%; padding: 14px; border: 0; border-radius: inherit; background: none; cursor: pointer;
+    font: inherit; font-size: 14px; font-weight: 600; color: var(--wa-ink);
   }
-  .hl-all[hidden] { display: none; }
-  .hl-all svg { width: 14px; height: 14px; transition: transform .15s ease; }
-  .hl-all:hover { background: var(--wa-hover); }
-  .hl-all:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .hl-group:not([data-all]) .hl-all .less, .hl-group[data-all] .hl-all .more { display: none; }
-  .hl-group[data-all] .hl-all svg { transform: rotate(-90deg); }
-  .hl-line[data-over] { display: none; }
+  .hl-new-ic {
+    width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--wa-primary-bg) 18%, transparent); color: var(--wa-primary-text, var(--wa-green));
+  }
+  .hl-new-ic svg { width: 18px; height: 18px; }
+  .hl-line.hl-new:hover { border-color: var(--wa-muted); background: var(--wa-hover); }
+  button.hl-new-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .hl-empty-line { margin: -4px 0 0; font-size: 13.5px; color: var(--wa-muted); }
   .hl-change svg { width: 13px; height: 13px; }
   .hl-change:hover { background: var(--wa-hover); }
   .hl-change:focus-visible { outline: none; box-shadow: var(--wa-ring); }
@@ -155,8 +157,8 @@ import{c as u}from"./chunk-IFLZQ23H.js";import{kh as s}from"./chunk-YYQLKL2J.js"
     text-decoration: underline; text-underline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { .hl-rm { transition: none; } }
   @media (hover: none) { .hl-pen { opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .hl-pen, .hl-all svg { transition: none; } }
-`,S=h`
+  @media (prefers-reduced-motion: reduce) { .hl-pen { transition: none; } }
+`,y=p`
   .ha { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
   .ha-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
   .ha-head-t { flex: 1 1 320px; min-width: 0; }
@@ -175,4 +177,4 @@ import{c as u}from"./chunk-IFLZQ23H.js";import{kh as s}from"./chunk-YYQLKL2J.js"
   .ha-lock { display: inline-flex; color: var(--wa-muted); }
   .ha-lock svg { width: 14px; height: 14px; }
   .hb-lineup { margin-top: 4px; }
-`;export{z as a,L as b,T as c,D as d,S as e};
+`;export{f as a,w as b,v as c,y as d};

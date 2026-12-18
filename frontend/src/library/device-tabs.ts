@@ -105,17 +105,19 @@ export function noteBoardFocus(list: string, ownerId: string | undefined): void 
  * tab that never came does not open a form much later. */
 const NEW_PAGE_ASK_MS = 30_000;
 
-/** What next's New page: the watch whose form the Pages tab opens on arrival. */
-let newPageAsk: { ownerId: string; at: number } | undefined;
+/** What next's New page, and the device page's New page and New status page
+ * cards: the device whose form (or new card) the tab makes on arrival. */
+let newPageAsk: { ownerId: string; kind: "pages" | "status_pages"; at: number } | undefined;
 
-export function askNewPageOn(ownerId: string): void {
-  newPageAsk = { ownerId, at: Date.now() };
+export function askNewPageOn(ownerId: string, kind: "pages" | "status_pages" = "pages"): void {
+  newPageAsk = { ownerId, kind, at: Date.now() };
 }
 
-/** The watch New page was asked for, while the ask is fresh. */
-export function newPageAsked(): string | undefined {
+/** The device New page (or New status page) was asked for, while the ask is
+ * fresh. */
+export function newPageAsked(kind: "pages" | "status_pages" = "pages"): string | undefined {
   if (newPageAsk !== undefined && Date.now() - newPageAsk.at > NEW_PAGE_ASK_MS) newPageAsk = undefined;
-  return newPageAsk?.ownerId;
+  return newPageAsk?.kind === kind ? newPageAsk.ownerId : undefined;
 }
 
 export function takeNewPageAsked(): void {

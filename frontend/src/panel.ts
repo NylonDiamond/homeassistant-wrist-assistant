@@ -251,7 +251,7 @@ import { type BoardCell, type BoardColumn, type BoardRow, type BoardSection, COM
   SAVED_FLASH_MS, WideWatch, boardDensity, boardStackStyles, boardStyles, noteViewPick, phoneView, renderBoard, renderDensitySwitch, renderFocusBanner, renderPlainBoard, renderViewSwitch, setBoardDensity } from "./library/board.js";
 import { tickDoneText } from "./library/store.js";
 import { type LinkDevice, joinWords } from "./watch-pages/devices.js";
-import { LINEUP_OWN_TAG, type LineupGroup, type LineupLine, clipLineupRows, homeAllStyles, homeLineupStyles, renderLineupGroup } from "./home-lineup-look.js";
+import { LINEUP_OWN_TAG, type LineupGroup, type LineupLine, homeAllStyles, homeLineupStyles, renderLineupGroup } from "./home-lineup-look.js";
 import { renderHomeLineup } from "./home-lineup-hook.js";
 import { COMP_WHERE_HINTS, COMP_WHERE_ORDER, COMP_WHERE_TITLES, type CompListView, type CompWhere, compCell, compLeftOutText, compNoun,
   compBoardStyles, compGreyNote, compRowOrder, compWhere, readCompView, saveCompView } from "./complication-board.js";
@@ -7051,9 +7051,6 @@ export class WristAssistantPanel extends LitElement {
 
   protected override updated(changed: PropertyValues) {
     this.keepMenusOnScreen();
-    // The device page's shelves show two rows each (`clipLineupRows`).
-    const lineup = this.renderRoot.querySelector(".hb-lineup");
-    if (lineup !== null) clipLineupRows(lineup);
     this.followWatchRow();
     this.watchStage();
     if (changed.has("listFace")) this.followFaceHover();
@@ -21587,6 +21584,14 @@ export class WristAssistantPanel extends LitElement {
       },
       // Its buttons promise add, order and hide, which only the column has.
       onChange: (kind) => { noteBoardFocus(kind, ownerId); this.goTo(listFocusPath(listOf(kind), ownerId)); },
+      // The last card of Pages and Status pages: its board, focused on this
+      // device, makes one there at once (`askNewPageOn`).
+      onNew: (kind) => {
+        askNewPageOn(ownerId, kind);
+        this.editBack = undefined;
+        noteBoardFocus(kind, ownerId);
+        this.goTo(listFocusPath(listOf(kind), ownerId));
+      },
       onLoaded: () => this.requestUpdate(),
       ...(only === undefined || only === "complications" ? {} : { only: only === "status-pages" ? "status_pages" as const : only === "menus" ? "menus" as const : "pages" as const }),
     }) : nothing;
@@ -21640,8 +21645,18 @@ export class WristAssistantPanel extends LitElement {
       // Cards like the pages', each as wide as the widest picture.
       strip: true, numbered: false, cell: Math.round(HOME_COMP_PICTURE_H * COMPACT_WIDEST) + 18, pictureBox: HOME_COMP_PICTURE_H,
       change: { label: "Open in Complications", title: `Put ${row.kind === "watch" ? "complications" : "widgets"} on this ${word} or take them off, on the Complications tab`, onClick: () => void this.openDeviceList(ownerId, "all") },
-      add: { label: row.kind === "watch" ? "Add complications" : "Add widgets", title: `Open the Complications tab, focused on this ${word}`, onClick: () => void this.openDeviceList(ownerId, "all") },
+      // The last card: New complication, made for this device from the start.
+      add: { label: row.kind === "watch" ? "New complication" : "New widget", title: `Make a new ${row.kind === "watch" ? "complication" : "widget"} for this ${word}`, onClick: () => void this.newComplicationOn(ownerId) },
     };
+  }
+
+  /** New complication from a device's page: the Complications tab, and its
+   * New complication dialog with this device ticked. */
+  private async newComplicationOn(ownerId: string) {
+    this.goTo(COMPLICATIONS_PATH);
+    await this.updateComplete;
+    this.openNewDialog();
+    if (this.newOpen) this.newOwners = new Set([ownerId]);
   }
 
   /** Take a complication off one device from Home, as the board's box
@@ -22018,6 +22033,7 @@ export class WristAssistantPanel extends LitElement {
     const content = stop ? nothing
       : own === undefined || tab === undefined || tab.key === "on" ? html`${addresses}${this.renderHomeLineup(row)}`
       : html`<div class="hb-set">
+          ${own.screen.id === "settings" && tab.key === "settings" ? html`<div class="hb-find">${this.watchSettings.renderSearch()}</div>` : nothing}
           ${renderDeviceSetNav(tab, href, onGo)}
           <div class="hb-setpane">
             <div class="hb-ctop">

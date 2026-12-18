@@ -8,7 +8,7 @@ import { type DevicePlatform, nounFor } from "./device-platform.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import type { HassLike } from "./ha-api.js";
-import { type LineupDrag, type LineupGroup, type LineupLine, clipLineupRows, homeLineupStyles, renderLineupGroup } from "./home-lineup-look.js";
+import { type LineupDrag, type LineupGroup, type LineupLine, homeLineupStyles, renderLineupGroup } from "./home-lineup-look.js";
 import type { LibraryKind, MenuUnit } from "./library/client.js";
 import { MENU_UNIT_TITLES, holdsRecord, itemsFor, menuFor, pagesDocumentFor, sameId, type Library, type LibraryPick } from "./library/model.js";
 import { renderMenuRowPicture, renderPageRowPicture, renderStatusRowPicture, rowPictureStyles, watchPictureHeight } from "./library/row-picture.js";
@@ -58,6 +58,8 @@ export class WaHomeLineup extends LitElement {
   /** "Open in Pages" and the empty boxes' buttons: that tab's board, focused
    * on this device. */
   @property({ attribute: false }) onChange?: (kind: LibraryKind) => void;
+  /** New page and New status page: made on this device and opened. */
+  @property({ attribute: false }) onNew?: (kind: OrderedKind) => void;
   /** The device's name, for what a move or a remove says. */
   @property({ attribute: false }) deviceName = "";
   /** The watch's iPhone may still move its setup here (`LineupDraw`). */
@@ -169,6 +171,7 @@ export class WaHomeLineup extends LitElement {
       },
       onEdit: (kind, id) => this.onEdit?.(kind, id),
       onChange: (kind) => this.onChange?.(kind),
+      ...(this.onNew === undefined ? {} : { onNew: this.onNew }),
     }).filter((g) => this.only === undefined || g.key === this.only).map(renderLineupGroup)}</div>`;
   }
 
@@ -398,7 +401,6 @@ export class WaHomeLineup extends LitElement {
   protected override updated(): void {
     this.flip();
     this.fitPictures();
-    clipLineupRows(this.renderRoot);
   }
 
   /** Size the page pictures to the cards they stand in: the cards' width
@@ -470,6 +472,9 @@ export interface LineupDraw {
   appVersion?: string | null;
   onEdit: (kind: LibraryKind, id: string) => void;
   onChange: (kind: LibraryKind) => void;
+  /** New page and New status page: one made on this device and opened. With
+   * none, the last card opens the board, as Open in does. */
+  onNew?: (kind: OrderedKind) => void;
 }
 
 /** The library's three groups for one device: pages, status pages, menus. */
@@ -532,8 +537,15 @@ export function lineupGroups(library: Library, ownerId: string, kind: "watch" | 
       : draw.seedMayLand === true && !holdsRecord(library, ownerId, k) ? SEED_MAY_LAND_EMPTY_TEXT
       : none;
   /** A kind's button in its empty box: its board, on this device. */
-  const add = (k: LibraryKind, label: string, title: string): Pick<LineupGroup, "add"> =>
-    moving(k) ? {} : { add: { label, title, onClick: () => draw.onChange(k) } };
+  const add = (k: LibraryKind, label: string, title: string): Pick<LineupGroup, "add"> => {
+    if (moving(k)) return {};
+    const make = draw.onNew;
+    if (make !== undefined && (k === "pages" || k === "status_pages")) {
+      const noun = k === "pages" ? "page" : "status page";
+      return { add: { label: `New ${noun}`, title: `Make a ${noun} on this ${word} and open it`, onClick: () => make(k) } };
+    }
+    return { add: { label, title, onClick: () => draw.onChange(k) } };
+  };
   const underPages = arrange?.under?.("pages");
   const zonePages = arrange?.zone?.("pages");
   const underStatus = arrange?.under?.("status_pages");

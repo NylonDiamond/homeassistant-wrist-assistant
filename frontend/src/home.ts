@@ -920,6 +920,10 @@ export const homeStyles = css`
      picked group's page beside them. */
   .hb-set { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
   .hb-set > nav.dt-nav { position: sticky; top: 16px; }
+  /* Find a setting: one box over the groups and the group's page, the same
+     on every group. */
+  .hb-set > .hb-find { grid-column: 1 / -1; }
+  .hb-set > .hb-find > .ws-search { max-width: 560px; }
   .hb-setpane { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
   .hb-ctop {
     display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
@@ -943,7 +947,20 @@ export const homeStyles = css`
     .hb .hb-side button.hb-sleepers-btn { justify-content: center; }
     .hb .hb-side .hb-person { justify-content: center; padding: 6px 0; }
     .hb .hb-side button.hb-row { justify-content: center; padding: 4px; }
+    /* Pointed at or tabbed into, the list opens to its full width over the
+       page, names and words and all, so no device is a guess. Its place in
+       the row stays 76px wide, so the page beside it never moves. */
+    .hb .hb-side:is(:hover, :focus-within) {
+      flex-basis: 280px; max-width: 280px; margin-right: -204px; z-index: 30; align-items: stretch; padding: 14px 12px;
+      box-shadow: inset -1px 0 0 var(--wa-line), 18px 0 40px -12px rgb(0 0 0 / .55);
+      transition: flex-basis .16s ease .12s, max-width .16s ease .12s, margin-right .16s ease .12s;
+    }
+    .hb .hb-side:is(:hover, :focus-within) :is(.hb-row-t, .hb-person-sum) { display: flex; }
+    .hb .hb-side:is(:hover, :focus-within) :is(.hb-row-word, .hb-person-name, .hb-sleepers-btn > span) { display: block; }
+    .hb .hb-side:is(:hover, :focus-within) .hb-person { justify-content: flex-start; padding: 6px 10px 4px; }
+    .hb .hb-side:is(:hover, :focus-within) :is(button.hb-row, button.hb-sleepers-btn) { justify-content: flex-start; padding: 5px 10px; }
   }
+  @media (prefers-reduced-motion: reduce) { .hb .hb-side { transition: none !important; } }
   /* A phone: one pane at a time. The bare tab is the list, a device's
      address the device, with a way back. */
   @container hb (max-width: 819px) {

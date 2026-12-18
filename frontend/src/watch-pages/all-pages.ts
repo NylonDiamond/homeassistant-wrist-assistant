@@ -421,8 +421,8 @@ export class WaAllPages extends LitElement {
    * as the watch is listed and the library read. Someone who may not make a
    * page, or a watch that cannot be ticked yet, gets the top right New page. */
   private openNewPageAsked(): void {
-    if (this.embedded || this.kind !== "pages") return;
-    const asked = newPageAsked();
+    if (this.embedded || (this.kind !== "pages" && this.kind !== "status_pages")) return;
+    const asked = newPageAsked(this.kind);
     if (asked === undefined) return;
     const readState = this.lib.readState;
     if (readState === "failed" || readState === "unsupported") {
@@ -433,7 +433,9 @@ export class WaAllPages extends LitElement {
     const device = this.devices.find((d) => sameId(d.ownerId, asked));
     if (library === undefined || device === undefined) return;
     takeNewPageAsked();
-    if (!this.mayMake || this.waiting(library).has(device.ownerId)) {
+    // A status page is made at once on the device, and opened, as the
+    // focused board's own New status page does.
+    if (this.kind === "status_pages" || !this.mayMake || this.waiting(library).has(device.ownerId)) {
       void this.newPage(device);
       return;
     }

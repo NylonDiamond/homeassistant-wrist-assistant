@@ -1080,11 +1080,7 @@ export class WatchSettings implements ReactiveController {
   private renderNav(current: SettingsGroup, groups: readonly SettingsGroup[], searching: boolean) {
     const changes = this.changesByGroup();
     return html`<nav class="ws-nav" aria-label="Settings groups">
-      <label class="ws-search">${uiIcon("search")}
-        <input type="search" placeholder="Find a setting" aria-label="Find a setting" .value=${live(this.query)}
-          @input=${(e: Event) => this.search((e.target as HTMLInputElement).value)}
-          @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape" && this.query !== "") { e.preventDefault(); this.search(""); } }}>
-      </label>
+      ${this.renderSearch()}
       <div class="ws-nav-list">
         ${groups.map((g) => {
           const on = !searching && g.id === current.id;
@@ -1097,6 +1093,17 @@ export class WatchSettings implements ReactiveController {
         })}
       </div>
     </nav>`;
+  }
+
+  /** Find a setting. The device page draws it once over all of Settings,
+   * above the groups and the group's name, so it stays put from group to
+   * group (Jesse, 2026-12-18); the page's own side panel draws it otherwise. */
+  renderSearch() {
+    return html`<label class="ws-search">${uiIcon("search")}
+        <input type="search" placeholder="Find a setting" aria-label="Find a setting" .value=${live(this.query)}
+          @input=${(e: Event) => this.search((e.target as HTMLInputElement).value)}
+          @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape" && this.query !== "") { e.preventDefault(); this.search(""); } }}>
+      </label>`;
   }
 
   /** A search's cards, under the name of the group each is in. The name
@@ -1936,12 +1943,11 @@ export const watchSettingsStyles = css`
     button.ws-nav-item { min-height: 34px; box-shadow: inset 0 0 0 1px var(--wa-line); }
   }
   .ws-main { flex: 999 1 520px; }
-  /* In a device's column the groups are listed there, by name: this page
-     keeps only its search, over the cards, and its title and line are the
-     device page's own head. */
+  /* In a device's column the groups are listed there, by name, and the
+     search sits over all of it (renderSearch): this page keeps only its
+     cards, and its title and line are the device page's own head. */
   .ws-in-column { display: contents; }
-  .ws-in-column > .ws-page .ws-nav-list, .ws-in-column > .ws-page .ws-main > .ws-blurb { display: none; }
-  .ws-in-column > .ws-page .ws-nav { position: static; flex-basis: 100%; }
+  .ws-in-column > .ws-page .ws-nav, .ws-in-column > .ws-page .ws-main > .ws-blurb { display: none; }
   .ws-in-column > .ws-page .ws-split { padding-top: 0; }
   .ws-main > .ws-blurb { margin: 0 2px 2px; font-size: 14px; line-height: 1.4; color: var(--wa-muted); }
   .ws-main > button.ws-found {

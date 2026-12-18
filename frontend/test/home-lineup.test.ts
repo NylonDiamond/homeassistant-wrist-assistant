@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 
 import { libraryOf } from "../src/library/model.js";
 import { lineupGroups } from "../src/home-lineup.js";
-import { LINEUP_HIDDEN_TAG, LINEUP_OWN_TAG, renderLineupGroup, shelfCap } from "../src/home-lineup-look.js";
+import { LINEUP_HIDDEN_TAG, LINEUP_OWN_TAG, renderLineupGroup } from "../src/home-lineup-look.js";
 import type { LibraryKind } from "../src/library/client.js";
 import { SEED_MAY_LAND_EMPTY_TEXT, WAIT_FOR_IPHONE_TEXT, WAIT_WATCH_UPDATE_TEXT } from "../src/watch-settings.js";
 import { CAMERA, CHEN, CHEN_MENU, JESSE, LIGHTS, PAGE1, SMART, summary } from "./library-fixture.js";
@@ -127,10 +127,18 @@ describe("a device's lineup on Home", () => {
     expect(calls).toEqual(["change:pages", "change:status_pages", "change:menus"]);
     const text = flat(renderLineupGroup(out[2]!));
     expect(text).toContain("This iPhone uses no menu yet.");
-    expect(text).toContain(`class="hl-add"`);
+    expect(text).toContain(`class="hl-new-btn"`);
     expect(text).toContain("Pick a menu");
-    expect(text).toContain("Open in Menus");
+    expect(text).not.toContain("Open in Menus");
     expect(text).not.toContain(">Change");
+  });
+
+  it("makes New page and New status page on the device when the host can, and leaves menus to their board", () => {
+    const made: string[] = [];
+    const out = lineupGroups(libraryOf(summary()), "nobody", "watch", { onEdit: () => undefined, onChange: (k) => made.push(`change:${k}`), onNew: (k) => made.push(`new:${k}`) });
+    expect(out.map((g) => g.add!.label)).toEqual(["New page", "New status page", "Pick a menu"]);
+    for (const g of out) g.add!.onClick();
+    expect(made).toEqual(["new:pages", "new:status_pages", "change:menus"]);
   });
 
   it("says a watch waits for its iPhone where Home Assistant holds none of a kind and its iPhone may still move it", () => {
@@ -172,13 +180,13 @@ describe("a device's lineup on Home", () => {
     expect(PANEL).toContain("seedMayLand: seedMayLand(this.ownerOf(ownerId))");
   });
 
-  it("draws a group as a shelf: its count, its Add pages, See all, and a tag on a hidden line", () => {
+  it("draws a group as a shelf: its count, every card, a New page card last, and a tag on a hidden line", () => {
     const text = flat(renderLineupGroup(groups(JESSE).out[0]!));
     expect(text).toContain(`<h3 class="hl-title">Pages</h3>`);
     expect(text).toContain(`<span class="hl-n">2</span>`);
-    expect(text).toContain("Add pages");
+    expect(text).toContain(`<li class="hl-line hl-new">`);
     expect(text).not.toContain("Open in Pages");
-    expect(text).toContain(`<span class="more">See all 2</span>`);
+    expect(text).not.toContain("See all");
     expect(text).toContain(`<em class="hl-tag">${LINEUP_HIDDEN_TAG}</em>`);
     expect(text).toContain(`data-line=${SMART}`);
     expect(text).toContain(`data-line=${PAGE1}`);
@@ -195,15 +203,6 @@ describe("a device's lineup on Home", () => {
     // A screen opens on the whole card; a list's lines are not folded.
     expect(text).toContain(`aria-label=Settings`);
     expect(text).not.toContain("See all");
-  });
-});
-
-describe("a shelf's fold", () => {
-  it("shows two rows of cards, and See all only when there are more", () => {
-    expect(shelfCap(6, 12, false)).toEqual({ shown: 12, more: false });
-    expect(shelfCap(4, 23, false)).toEqual({ shown: 8, more: true });
-    expect(shelfCap(4, 23, true)).toEqual({ shown: 23, more: true });
-    expect(shelfCap(0, 3, false)).toEqual({ shown: 2, more: true });
   });
 });
 

@@ -198,6 +198,8 @@ describe("Home's picked device", () => {
 
   it("puts Settings and Setup as a list of groups beside the picked group's page, headed by its name", () => {
     expect(detail).toContain("renderDeviceSetNav(tab, href, onGo)");
+    // Find a setting: once, over the groups and the group's name.
+    expect(detail).toContain(`<div class="hb-find">\${this.watchSettings.renderSearch()}</div>`);
     expect(detail).toContain(`<h2>\${picked?.label ?? tab.label}</h2>`);
     expect(detail).toContain(`<div class="wa-wr-end hb-cend">\${ownEnd}</div>`);
     expect(detail).toContain(`<h3 class="hb-ask-h">Remove “\${row.name}”?</h3>`);
@@ -224,7 +226,8 @@ describe("Home's picked device", () => {
     const comps = method("  private homeCompGroup(row: HomeDeviceRow): LineupGroup {");
     expect(comps).toContain(`onClick: () => void this.openDeviceList(ownerId, "all")`);
     expect(comps).toContain(`label: "Open in Complications"`);
-    expect(comps).toContain(`label: row.kind === "watch" ? "Add complications" : "Add widgets"`);
+    expect(comps).toContain(`label: row.kind === "watch" ? "New complication" : "New widget"`);
+    expect(comps).toContain("onClick: () => void this.newComplicationOn(ownerId)");
     // The board focused on the device (plan step 5), after closing a design
     // open in the editor; Cards, if picked, opens on that device's tab.
     const list = method("  private async openDeviceList(");
