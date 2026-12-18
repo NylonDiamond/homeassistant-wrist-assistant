@@ -284,7 +284,7 @@ describe("going to a setting", () => {
 describe("the Watch and iPhone chips", () => {
   it("stand in the head, right after the Name, with no line saying a tile is the same on every device", () => {
     const el = editor(hallPage(), DIMMER);
-    openTab(el, "more");
+    openTab(el, "look");
     const text = flat(inspector(el));
     const on = text.indexOf(`<div class="pe-tile-screens" role="group" aria-label=Show on>`);
     expect(on).toBeGreaterThan(-1);

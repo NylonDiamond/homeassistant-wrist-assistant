@@ -805,17 +805,19 @@ export interface TileSettingsExtras {
 // ── the inspector's tabs ─────────────────────────────────────────────────
 
 /** A tab of the side card: the tile's own kind (a template, a camera),
- * Look, When tapped, and More. */
-export type TileTab = "kind" | "look" | "tap" | "more";
+ * Look and When tapped. Look holds all that is drawn: the colors, the
+ * icon, the layout, what is on the tile, the background and border, and
+ * when the tile shows (Jesse, 2026-12-17: a More tab split the look in
+ * two). */
+export type TileTab = "kind" | "look" | "tap";
 
 /** The tabs in their order. */
-export const TILE_TABS: readonly TileTab[] = ["kind", "look", "tap", "more"];
+export const TILE_TABS: readonly TileTab[] = ["kind", "look", "tap"];
 
 /** Each tab's word. The kind's tab is named by the kind (`kindCardTitle`). */
 export const TILE_TAB_WORDS: Readonly<Record<Exclude<TileTab, "kind">, string>> = {
   look: "Look",
   tap: "When tapped",
-  more: "More",
 };
 
 /** Where each group of the inspector stands under tabs. The data the top
@@ -824,8 +826,8 @@ export const TILE_TAB_WORDS: Readonly<Record<Exclude<TileTab, "kind">, string>> 
 const TAB_OF_GROUP: Readonly<Record<TileInspectorGroup, TileTab>> = {
   top: "tap",
   look: "look",
-  on: "more",
-  back: "more",
+  on: "look",
+  back: "look",
   kind: "kind",
   slide: "tap",
 };
@@ -833,18 +835,18 @@ const TAB_OF_GROUP: Readonly<Record<TileInspectorGroup, TileTab>> = {
 /** The tab a part stands in; none for the entity, which is above the tabs. */
 export function tileTabOfPart(part: TileInspectorPart): TileTab | undefined {
   if (part === "entity") return undefined;
-  if (SHOWS_PARTS.has(part)) return "more";
+  if (SHOWS_PARTS.has(part)) return "look";
   const group = TILE_INSPECTOR_PARTS.find(([p]) => p === part)?.[1];
   return group === undefined ? undefined : TAB_OF_GROUP[group];
 }
 
 /** Each tab's color and icon, on its pill when shown. */
 const TAB_HUES: Readonly<Record<TileTab, string>> = {
-  kind: "var(--wa-hue-green, #4cc38a)", look: "var(--wa-hue-orange, #f0a23b)", tap: "var(--wa-hue-blue, #5e9beb)", more: "var(--wa-hue-purple, #a78bfa)",
+  kind: "var(--wa-hue-green, #4cc38a)", look: "var(--wa-hue-orange, #f0a23b)", tap: "var(--wa-hue-blue, #5e9beb)",
 };
-const TAB_ICONS: Readonly<Record<TileTab, UiIconName>> = { kind: "content", look: "look", tap: "tap", more: "sliders" };
+const TAB_ICONS: Readonly<Record<TileTab, UiIconName>> = { kind: "content", look: "look", tap: "tap" };
 
-/** When the tile shows and its size: top parts, but drawn last in More,
+/** When the tile shows and its size: top parts, but drawn last in Look,
  * not under the tap (the judges of 2026-12-17 never looked for them there). */
 const SHOWS_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["visibility", "size"]);
 
@@ -1837,13 +1839,12 @@ interface TabbedParts {
 function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): TemplateResult {
   const ex = t.ex;
   const groupsOfTab: Record<TileTab, readonly TileInspectorGroup[]> = {
-    kind: ["kind"], look: ["look"], tap: ["top", "slide"], more: ["on", "back"],
+    kind: ["kind"], look: ["look", "on", "back"], tap: ["top", "slide"],
   };
   const partsOfTab: Record<TileTab, readonly TileInspectorPart[]> = {
     kind: t.kind,
-    look: t.look,
+    look: [...t.look, ...t.on, ...t.back, ...t.top.filter((p) => SHOWS_PARTS.has(p))],
     tap: [...t.top.filter((p) => p !== "entity" && !SHOWS_PARTS.has(p)), ...t.slide],
-    more: [...t.on, ...t.back, ...t.top.filter((p) => SHOWS_PARTS.has(p))],
   };
   const tabs = TILE_TABS.filter((tab) => partsOfTab[tab].length > 0 || groupsOfTab[tab].some((g) => (t.hidden.get(g) ?? []).some((p) => p !== "entity")));
   const shown = tabs.length === 0 ? undefined : shownTileTab(host.uiState, host.tileId, tabs);
@@ -1885,9 +1886,8 @@ function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): Template
       <div class="ts-top ts-tab-top">${shows.map((p) => renderTopRows(host, p, t.changedOf(p), ex))}</div>
     </section>`;
   const body = shown === "kind" ? html`<section class="ts-grp ts-groups ts-tab-kind" data-group="kind">${t.kind.length === 0 ? nothing : renderKindCard(host, t.kind, t.kind.map(t.changedOf), ex)}</section>`
-    : shown === "look" ? html`<div class="ts-tab-look">${t.lookLead}${t.statesOff}</div>`
+    : shown === "look" ? html`<div class="ts-tab-look">${t.lookLead}${t.statesOff}</div>${t.run("on")}${t.run("back")}${showsRun}`
     : shown === "tap" ? tapTab()
-    : shown === "more" ? html`${t.run("on")}${t.run("back")}${showsRun}`
     : nothing;
   return html`<div class="ts-root ts-insp ts-tabbed" style=${t.own === undefined ? "" : `--ts-tile:${t.own}`}>
     <section class="ts-top ts-tab-head" aria-label="Tile">
