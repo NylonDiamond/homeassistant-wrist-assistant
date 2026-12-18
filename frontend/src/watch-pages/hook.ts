@@ -126,6 +126,8 @@ export interface WatchPagesViewInput {
   menu: boolean;
   onMenu: () => void;
   onBack: () => void;
+  /** The way back's words, when it goes back to a device's page. */
+  backLabel?: string;
   /** The home keeps phone pages (`phone-pages.ts`): the editor previews on
    * an iPhone too. */
   phones?: boolean;
@@ -153,7 +155,7 @@ export function renderWatchPagesView(input: WatchPagesViewInput): TemplateResult
   return ready
     ? html`<wa-page-editor .hass=${input.hass} .owners=${input.owners}
         .icons=${input.icons} .iconsTick=${input.iconsTick} ?narrow=${input.narrow}
-        .haMenu=${input.menu} .onHaMenu=${input.onMenu} .onBack=${input.onBack}
+        .haMenu=${input.menu} .onHaMenu=${input.onMenu} .onBack=${input.onBack} .backLabel=${input.backLabel}
         .barActions=${input.actions} .phones=${input.phones === true} .libraryItem=${input.libraryItem}
         .onOpenItem=${input.onOpenItem} .onOpenBoard=${input.onOpenBoard} .onOpenDesigner=${input.onOpenDesigner}></wa-page-editor>`
     : html`<div class="wp-loading">

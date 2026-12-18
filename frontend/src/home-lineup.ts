@@ -72,6 +72,9 @@ export class WaHomeLineup extends LitElement {
   @property({ attribute: false }) asksFirst = false;
   /** The app version the device reported (`LineupDraw`). */
   @property({ attribute: false }) appVersion?: string | null;
+  /** Only this kind's group, for a part of the device's page that names one
+   * (`devicePartOf`). Undefined: every group. */
+  @property({ attribute: false }) only?: LibraryKind;
 
   /** The line being dragged: its kind, the order when it was picked up,
    * the order it would land in now (the cards it passes move aside), and
@@ -166,7 +169,7 @@ export class WaHomeLineup extends LitElement {
       },
       onEdit: (kind, id) => this.onEdit?.(kind, id),
       onChange: (kind) => this.onChange?.(kind),
-    }).map(renderLineupGroup)}</div>`;
+    }).filter((g) => this.only === undefined || g.key === this.only).map(renderLineupGroup)}</div>`;
   }
 
   /** A device's name for the words, or "this watch". */

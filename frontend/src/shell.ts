@@ -497,6 +497,45 @@ export function deviceRouteOf(route: PanelRoute | undefined): DeviceRoute | unde
   }
 }
 
+/** The parts of one device that its column lists under "What it shows", each
+ * drawn on the device's page: `/devices/<owner>/<part>`. Overview, with no
+ * part named, shows them all. */
+export type DevicePart = "overview" | "pages" | "status-pages" | "menus" | "complications";
+export const DEVICE_PARTS: readonly DevicePart[] = ["overview", "pages", "status-pages", "menus", "complications"];
+
+/** A part of one device's page (`DevicePart`). Overview is the bare device
+ * address, so old links and the new one read the same. */
+export function devicePartPath(owner: string, part: DevicePart): string {
+  return part === "overview" ? devicePath(owner) : `${devicePath(owner)}/${part}`;
+}
+
+/** The part a Devices address names after its device, or undefined for the
+ * device's bare address and every other route. "overview" is said aloud only
+ * on a narrow page, where the bare address shows the column alone. */
+export function devicePartOf(route: PanelRoute | undefined): DevicePart | undefined {
+  const path = route?.path ?? "";
+  if (!path.startsWith(`${DEVICES_PATH}/`)) return undefined;
+  const part = path.slice(DEVICES_PATH.length + 1).split("/")[1];
+  return (DEVICE_PARTS as readonly string[]).includes(part ?? "") ? part as DevicePart : undefined;
+}
+
+/** The Settings group a device's Settings address names after the device:
+ * `/settings/<owner>/<group>` (and the same under `/iphone`). Undefined with
+ * none, so the page opens on its first group. The group is not checked here:
+ * the page falls back to its first for one it does not have. */
+export function settingsGroupOf(route: PanelRoute | undefined): string | undefined {
+  const inner = iphoneInnerRoute(route) ?? route;
+  if (!isWatchSettingsRoute(inner)) return undefined;
+  const group = (inner?.path ?? "").split("/")[3];
+  return group === undefined || group === "" ? undefined : group;
+}
+
+/** One Settings group's address on one device, a watch's or an iPhone's. */
+export function settingsGroupPath(owner: string, group: string, iphone: boolean): string {
+  const path = `${WATCH_SETTINGS_PATH}/${encodeURIComponent(owner)}/${encodeURIComponent(group)}`;
+  return iphone ? `${IPHONE_PATH}${path}` : path;
+}
+
 /** One complication's address in the editor:
  * `/complications/design/<owner>/<id>`. Push it when a design opens, so
  * Back returns to the list and a reload or a shared link reopens it. */

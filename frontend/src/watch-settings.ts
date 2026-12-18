@@ -161,7 +161,7 @@ export function catalogSettings(catalog: WatchSettingsCatalog = WATCH_SETTINGS_C
 /** A pointer to a setting, built from the catalog so it never names an old
  * label: its label in quotes, then the Settings group it is under
  * (`SETTINGS_GROUPS`), as `"Run automations right away" in the watch's
- * Settings, under Controls`. */
+ * Settings, under Lights, locks and sliders`. */
 export function settingPointer(key: string, device: string, catalog: WatchSettingsCatalog = WATCH_SETTINGS_CATALOG): string {
   const section = catalog.sections.find((sec) => sec.settings.some((set) => set.key === key));
   const setting = section?.settings.find((set) => set.key === key);

@@ -487,11 +487,13 @@ describe("the side panel", () => {
     const shown = flatten(dialog().page());
     // No notification style record here: Notifications and Sounds are left out.
     const listed = templates(dialog().page(), `class="ws-nav-item`).map((t) => t.values.find((v) => typeof v === "string" && SETTINGS_GROUPS.some((g) => g.id === v)));
-    expect(listed).toEqual(["connection", "gestures", "pages", "controls", "cameras", "pairing"]);
+    expect(listed).toEqual(["gestures", "pages", "controls", "cameras", "connection", "pairing"]);
     expect(shown).toContain('aria-current=page');
-    expect(shown).toContain('<p class="ws-blurb">How your watch reaches Home Assistant.</p>');
-    expect(shown).toContain("data-sec=ws-connection");
-    for (const id of ["gestures", "navigation", "camera"]) expect(shown).not.toContain(`data-sec=ws-${id}`);
+    // Gestures is first since the device column (2026-12-17): what most
+    // people come to change, with Connection and Pairing last.
+    expect(shown).toContain('<p class="ws-blurb">What happens when you pinch, tap, pull, hold or twist.</p>');
+    expect(shown).toContain("data-sec=ws-gestures");
+    for (const id of ["connection", "navigation", "camera"]) expect(shown).not.toContain(`data-sec=ws-${id}`);
     expect(shown).not.toContain(`data-sec="ws-device"`);
   });
 
@@ -527,7 +529,7 @@ describe("the side panel", () => {
     expect(shown).toContain("data-key=cameraShowLoadingDots");
     expect(shown).not.toContain("data-key=wrapPages");
     expect(shown).not.toContain("data-key=serverMode");
-    expect(shown).toMatch(/class="ws-found"[^>]*>Pages<\/button>/);
+    expect(shown).toMatch(/class="ws-found"[^>]*>Moving between pages<\/button>/);
     expect(shown).toMatch(/class="ws-found"[^>]*>Cameras<\/button>/);
     // While it searches, no group is the current one, and the panel keeps
     // every group, not only the ones with a match.

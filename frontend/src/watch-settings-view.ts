@@ -271,6 +271,12 @@ export class WatchSettings implements ReactiveController {
   /** The side panel's group on show (`watch-settings-nav.ts`). It stays
    * when the row moves to another watch, so the same settings stay in view. */
   private group = SETTINGS_GROUPS[0]!.id;
+  /** The group the address last named (`settingsGroupOf`), so a new address
+   * opens its group once and a click inside the page is not undone. */
+  private routeGroup?: string;
+  /** In a device's column the groups are links: a pick goes through the
+   * address, which names the group (`settingsGroupPath`). */
+  private onPickGroup?: (id: string) => void;
   /** The side panel's search. While it holds words the page shows the
    * matching settings of every group instead of one group. */
   private query = "";
@@ -982,6 +988,11 @@ export class WatchSettings implements ReactiveController {
 
   /** A group picked in the side panel: it shows, and a search ends. */
   private pickGroup(id: string): void {
+    if (this.onPickGroup !== undefined) {
+      this.query = "";
+      this.onPickGroup(id);
+      return;
+    }
     this.group = id;
     this.query = "";
     this.host.requestUpdate();
@@ -1004,8 +1015,16 @@ export class WatchSettings implements ReactiveController {
    * with no watch yet, and a watch whose settings live in another home, get
    * one column instead: the note, then pairing and the client certificate.
    */
-  render(hass: HassLike, owners: readonly OwnerSummary[], options: { narrow?: boolean; inHead?: boolean } = {}): TemplateResult {
+  render(hass: HassLike, owners: readonly OwnerSummary[], options: { narrow?: boolean; inHead?: boolean; group?: string; column?: boolean; onPickGroup?: (id: string) => void } = {}): TemplateResult {
     this.hass = hass;
+    this.onPickGroup = options.onPickGroup;
+    if (options.group !== this.routeGroup) {
+      this.routeGroup = options.group;
+      if (options.group !== undefined) {
+        this.group = options.group;
+        this.query = "";
+      }
+    }
     const asked = takeSettingsSearch();
     if (asked !== undefined) this.query = asked;
     const watches = watchAppDevices(owners, this.phones);
@@ -1016,7 +1035,7 @@ export class WatchSettings implements ReactiveController {
     // both editors, and the pairing card stays.
     const elsewhere = takesSettingsFromAnotherHome(owner);
     const one = this.ownerId === undefined || elsewhere;
-    return html`<div class="ws-page">
+    const page = html`<div class="ws-page">
       <div class="ws-top">
         ${options.inHead === true ? nothing : this.renderBar(name, options.narrow === true, elsewhere)}
         ${!one && this.isNew && options.inHead !== true ? html`<div class="ws-new" role="note">${uiIcon("info")}<span>${this.newWords?.title ?? newDeviceText(this.device, this.platform)}</span></div>` : nothing}
@@ -1031,6 +1050,8 @@ export class WatchSettings implements ReactiveController {
           </div></div>`
         : this.renderSplit(hass)}
     </div>`;
+    // In the device column the group list is the column's own rows.
+    return options.column === true ? html`<div class="ws-in-column">${page}</div>` : page;
   }
 
   /** The side panel and the cards beside it. A group whose cards are all
@@ -1116,6 +1137,20 @@ export class WatchSettings implements ReactiveController {
     // `catalogFor`) is left out.
     if (WATCH_SETTINGS_CATALOG.sections.some((s) => s.id === card) && !catalogFor(this.device, undefined, this.platform).some((s) => s.id === card)) return false;
     return this.behaviorStandIn() !== null;
+  }
+
+  /** Unsaved changes per group on this device, for its column, or
+   * undefined while the page holds another device or none. */
+  changesFor(ownerId: string): ReadonlyMap<string, number> | undefined {
+    return this.ownerId === ownerId ? this.changesByGroup() : undefined;
+  }
+
+  /** The groups this device's page has, once its records are read: a group
+   * whose cards are all missing is left out. Undefined until then, or for
+   * another device. */
+  groupsFor(ownerId: string): readonly string[] | undefined {
+    if (this.ownerId !== ownerId || this.loading) return undefined;
+    return SETTINGS_GROUPS.filter((g) => g.cards.some((c) => this.hasCard(c))).map((g) => g.id);
   }
 
   /** Unsaved changes per group, for the side panel. */
@@ -1741,7 +1776,7 @@ export class WatchSettings implements ReactiveController {
         title="Go back to the copies Home Assistant holds" @click=${() => this.askDiscard()}>Discard</button>` : nothing}
       ${this.ownerId === undefined ? nothing : html`<button class="primary save ${changes > 0 ? "dirty" : ""}" ?disabled=${!canSave}
         title=${changes > 0 ? `Save (${SAVE_KEY}). Then open HouseLit on the ${this.noun} to get these settings.` : `Nothing to save (${SAVE_KEY})`}
-        @click=${() => void this.save()}>${this.saving ? "Saving…" : "Save"}</button>`}
+        @click=${() => void this.save()}>${this.saving ? "Saving…" : changes === 0 ? "Save" : `Save ${changes} ${changes === 1 ? "change" : "changes"}`}</button>`}
     </div>`;
   }
 
@@ -1901,6 +1936,13 @@ export const watchSettingsStyles = css`
     button.ws-nav-item { min-height: 34px; box-shadow: inset 0 0 0 1px var(--wa-line); }
   }
   .ws-main { flex: 999 1 520px; }
+  /* In a device's column the groups are listed there, by name: this page
+     keeps only its search, over the cards, and its title and line are the
+     device page's own head. */
+  .ws-in-column { display: contents; }
+  .ws-in-column > .ws-page .ws-nav-list, .ws-in-column > .ws-page .ws-main > .ws-blurb { display: none; }
+  .ws-in-column > .ws-page .ws-nav { position: static; flex-basis: 100%; }
+  .ws-in-column > .ws-page .ws-split { padding-top: 0; }
   .ws-main > .ws-blurb { margin: 0 2px 2px; font-size: 14px; line-height: 1.4; color: var(--wa-muted); }
   .ws-main > button.ws-found {
     align-self: flex-start; font: inherit; margin: 10px 2px 0; padding: 0; border: 0; background: none; cursor: pointer;

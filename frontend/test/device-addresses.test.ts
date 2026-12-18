@@ -344,15 +344,16 @@ describe("the panel's wiring", () => {
     expect(API).toContain(`type: "wrist_assistant/devices/set_addresses", watch_id: watchId, ...slots,`);
   });
 
-  it("shows a watch's or an iPhone's addresses under its bar all the time, with no Addresses button", () => {
-    expect(detail).toContain(`const addresses = own === undefined && !this.deviceForgetAsk && !gone ? this.renderHomeAddresses(ownerId, row.kind === "iphone" && ownerIsAndroid(this.ownerOf(ownerId)) ? "android" : row.kind) : nothing;`);
+  it("shows an iPhone's addresses on its Overview, and a watch's in Settings under Connection, with no Addresses button", () => {
+    expect(detail).toContain(`const addresses = part === "overview" && row.kind === "iphone" && !this.deviceForgetAsk && !gone
+      ? this.renderHomeAddresses(ownerId, ownerIsAndroid(this.ownerOf(ownerId)) ? "android" : row.kind) : nothing;`);
     expect(detail).not.toContain(`row.kind === "watch" && !this.deviceForgetAsk`);
     expect(detail).not.toContain("ADDRESSES_BUTTON");
     expect(SOURCE).not.toContain("ADDRESSES_BUTTON");
-    // Under the bar and its transient info, over the lineup.
-    expect(detail.indexOf(`<div class="hb-bar">`)).toBeLessThan(detail.indexOf("${addresses}"));
+    // Under the part's head and its transient info, over the lineup.
+    expect(detail.indexOf(`<div class="hb-ctop">`)).toBeLessThan(detail.indexOf("${addresses}"));
     expect(detail.indexOf(`html\`<div class="hb-info">`)).toBeLessThan(detail.indexOf("${addresses}"));
-    expect(detail.indexOf("${addresses}")).toBeLessThan(detail.indexOf("this.renderHomeLineup(row)"));
+    expect(detail.indexOf("${addresses}")).toBeLessThan(detail.indexOf("${body}"));
     expect(detail).toContain("renaming || this.deviceForgetAsk || gone ? html`<div class=\"hb-info\">");
   });
 
@@ -479,11 +480,11 @@ describe("an iPhone's addresses on its page on Home", () => {
     expect(text).not.toContain("iPhone");
   });
 
-  it("draws the block for an iPhone row as for a watch row, and keeps it off the watch Settings tab", () => {
+  it("draws the block on an iPhone's Overview, with an Android phone's own words", () => {
     const detail = method("  private renderHomeDetail(");
-    // No kind check left in front of the block: every row on Home is a
-    // watch or an iPhone, and both have a record.
-    expect(detail).toContain("this.renderHomeAddresses(ownerId, row.kind === \"iphone\" && ownerIsAndroid(this.ownerOf(ownerId)) ? \"android\" : row.kind)");
+    // A watch's addresses are in its Settings, under Connection, since the
+    // device column (2026-12-17); an iPhone's Settings has no address card.
+    expect(detail).toContain("this.renderHomeAddresses(ownerId, ownerIsAndroid(this.ownerOf(ownerId)) ? \"android\" : row.kind)");
     expect(detail).not.toMatch(/row\.kind === "watch" && !this\.deviceForgetAsk/);
     // The watch Settings page never names an iPhone for its addresses.
     const settings = readFileSync(join(__dirname, "..", "src", "watch-settings-view.ts"), "utf8");

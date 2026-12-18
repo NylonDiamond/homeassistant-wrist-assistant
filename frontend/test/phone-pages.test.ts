@@ -181,7 +181,7 @@ describe("the iPhone app's pick", () => {
   // it needed a newer app (R5-074): the overview reads the same check.
   it("the device overview says an old iPhone needs a newer app, as its tab does", () => {
     const source = readFileSync(join(__dirname, "..", "src", "panel.ts"), "utf8");
-    const at = source.indexOf("  private renderHomeLineup(row: HomeDeviceRow)");
+    const at = source.indexOf("  private renderHomeLineup(row: HomeDeviceRow, only?: DevicePart)");
     const overview = source.slice(at, source.indexOf("\n  }\n", at));
     expect(overview).toContain("phoneAwaitsUpdate(this.ownerOf(ownerId))");
     expect(overview).toContain("${PHONE_PAGES_UPDATE_TEXT}");

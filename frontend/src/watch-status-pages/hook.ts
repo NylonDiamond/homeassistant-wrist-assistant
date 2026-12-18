@@ -109,6 +109,8 @@ export interface WatchStatusPagesViewInput {
   menu: boolean;
   onMenu: () => void;
   onBack: () => void;
+  /** The way back's words, when it goes back to a device's page. */
+  backLabel?: string;
   /** The home keeps phone pages: the editor opens an iPhone too. */
   phones?: boolean;
   /** Buttons for the right of the bar. */
@@ -131,7 +133,7 @@ export function renderWatchStatusPagesView(input: WatchStatusPagesViewInput): Te
   return ready
     ? html`<wa-status-pages-editor .hass=${input.hass} .owners=${input.owners}
         .icons=${input.icons} .iconsTick=${input.iconsTick} ?narrow=${input.narrow}
-        .haMenu=${input.menu} .onHaMenu=${input.onMenu} .onBack=${input.onBack}
+        .haMenu=${input.menu} .onHaMenu=${input.onMenu} .onBack=${input.onBack} .backLabel=${input.backLabel}
         .barActions=${input.actions} .phones=${input.phones === true} .libraryItem=${input.libraryItem}
         .onOpenItem=${input.onOpenItem} .onOpenBoard=${input.onOpenBoard}></wa-status-pages-editor>`
     : html`<div class="wp-loading">

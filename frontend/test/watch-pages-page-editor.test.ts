@@ -252,7 +252,7 @@ describe("the editor bar", () => {
     const { whole } = withLibrary();
     const text = whole();
     const bar = barOf(text);
-    expect(bar).toContain(`class="tb-btn tb-back pe-bar-back" title="Back to the Pages board"`);
+    expect(bar).toContain(`class="tb-btn tb-back pe-bar-back" title=Back to the Pages board`);
     expect(bar).toContain("<span>All pages</span>");
     const order = [`pe-bar-back"`, `class="pe-pp"`, `class="pe-name"`, `class="pe-bar-meta"`, `class="pe-bar-on`, `class="spacer"`, `class="pe-bar-right"`, `aria-label="Undo"`, `aria-label="Redo"`, `class="pe-saved"`, `class="tb-btn tb-more"`, `pe-bar-help`]
       .map((p) => bar.indexOf(p));

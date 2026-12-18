@@ -291,8 +291,7 @@ describe("links into the Watch app carry the shared watch", () => {
   });
 
   it("on Home's picked device, whose own screens open on that device's own watch or iPhone", () => {
-    const detail = method("  private renderHomeDetail(");
-    expect(detail).toContain("route: this.route, ownerId, kind: row.kind, phones: this.phonePages,");
+    expect(method("  private deviceColumnFor(")).toContain("ownerId, kind: row.kind, phones: this.phonePages, word, pick,");
     expect(method("  private renderHome(own?: DevicePageTab) {")).not.toContain("watchSettings.");
   });
 });
@@ -300,10 +299,14 @@ describe("links into the Watch app carry the shared watch", () => {
 describe("the Settings page", () => {
   it("is a watch screen under the row, drawn by the panel", () => {
     expect(method("  private renderWatchScreen(")).toContain(`case "settings": return this.renderSettingsPage();`);
-    const page = method("  private renderSettingsPage() {");
+    const page = method("  private renderSettingsPage(columnOwner?: string, iphone = false) {");
     expect(page).not.toContain("is_admin");
     expect(page).toContain("if (!this.linkReady && this.owners.length === 0) {");
-    expect(page).toContain("return this.watchSettings.render(this.hass, this.owners, { narrow: this.narrow, inHead: true });");
+    expect(page).toContain("narrow: this.narrow, inHead: true,");
+    // The group on show is in the address; a pick in the device column goes
+    // to that group's address.
+    expect(page).toContain("const group = settingsGroupOf(this.route);");
+    expect(page).toContain("onPickGroup: (id: string) => this.goTo(settingsGroupPath(columnOwner, id, iphone))");
   });
 
   it("puts its save controls at the right end of the row, and gives every editor the row's box for its own", () => {

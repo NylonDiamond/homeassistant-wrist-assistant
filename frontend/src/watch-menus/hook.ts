@@ -94,6 +94,8 @@ export interface WatchMenusViewInput {
   menu: boolean;
   onMenu: () => void;
   onBack: () => void;
+  /** The way back's words, when it goes back to a device's page. */
+  backLabel?: string;
   /** The home keeps phone pages: the editor opens an iPhone too. */
   phones?: boolean;
   /** Buttons for the right of the bar. */
@@ -113,7 +115,7 @@ export function renderWatchMenusView(input: WatchMenusViewInput): TemplateResult
   return ready
     ? html`<wa-menu-editor .hass=${input.hass} .owners=${input.owners}
         .icons=${input.icons} .iconsTick=${input.iconsTick} ?narrow=${input.narrow}
-        .haMenu=${input.menu} .onHaMenu=${input.onMenu} .onBack=${input.onBack}
+        .haMenu=${input.menu} .onHaMenu=${input.onMenu} .onBack=${input.onBack} .backLabel=${input.backLabel}
         .barActions=${input.actions} .phones=${input.phones === true} .libraryItem=${input.libraryItem}></wa-menu-editor>`
     : html`<div class="wp-loading">
         <button class="tb-btn tb-back" title="Back to the Menus tab" @click=${input.onBack}>${uiIcon("left")}<span>Menus</span></button>

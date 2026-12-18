@@ -30,6 +30,8 @@ const home = method("  private renderHome(own?: DevicePageTab) {");
 const group = method("  private renderHomeGroup(");
 const row = method("  private renderHomeRow(");
 const detail = method("  private renderHomeDetail(");
+const hero = method("  private renderDeviceHero(");
+const column = method("  private deviceColumnFor(");
 const open = method("  private openHomeDevice(ownerId: string, forget = false, move = true) {");
 
 describe("Home's page", () => {
@@ -44,8 +46,9 @@ describe("Home's page", () => {
   it("is a device browser: the side bar of devices, and the picked device beside it", () => {
     expect(home).toContain(`<aside class="hb-side" aria-label="Devices">`);
     expect(home).toContain("const pick = own?.owner ?? homePickOf(devices, this.homePick, (id) => this.ownerOf(id));");
-    expect(home).toContain("${all ? this.renderHomeAll() : this.renderHomeDetail(row, devices, groups, elapsed, own)}");
-    // Overview leads the side bar, under the title and + Pair (plan step 6).
+    expect(home).toContain("${all ? this.renderHomeAll() : this.renderHomeDetail(row, column ?? [], own)}");
+    expect(method("  private renderHomeAllRow(")).toContain(`<span class="hb-row-name">All devices</span>`);
+    // All devices leads the side bar, under the title and + Pair (plan step 6).
     expect(home.indexOf("${this.renderHomeAllRow(devices.length)}")).toBeLessThan(home.indexOf("${groups.map("));
     expect(home.indexOf("<span>Pair</span>")).toBeLessThan(home.indexOf("${this.renderHomeAllRow(devices.length)}"));
     expect(home.indexOf("<span>Pair</span>")).toBeLessThan(home.indexOf("groups.map((g) => this.renderHomeGroup("));
@@ -74,7 +77,7 @@ describe("Home's page", () => {
 
   it("says on the sync chip's tooltip what the states cover: the watch app too", () => {
     expect(home).not.toContain("HOME_SYNC_NOTE");
-    expect(detail).toContain("pending === undefined ? HOME_SYNC_NOTE");
+    expect(hero).toContain("pending === undefined ? HOME_SYNC_NOTE");
   });
 
   it("judges each watch on its watch app records too, for everyone", () => {
@@ -129,10 +132,10 @@ describe("Home's device rows", () => {
 
 describe("Home's picked device", () => {
   it("draws the device on its stage with its own complications on its face", () => {
-    expect(detail).toContain("const face = gone ? undefined : this.homeFace(ownerId, row.kind);");
-    expect(detail).toContain("homeWatchArt(`pick-${row.id}`, held, row.sync, face)");
-    expect(detail).toContain("homePhoneArt(`pick-${row.id}`, held, row.sync, face)");
-    expect(detail).toContain("const held = owner?.complication_count ?? 0;");
+    expect(hero).toContain("const face = gone ? undefined : this.homeFace(ownerId, row.kind);");
+    expect(hero).toContain("homeWatchArt(`pick-${row.id}`, held, row.sync, face)");
+    expect(hero).toContain("homePhoneArt(`pick-${row.id}`, held, row.sync, face)");
+    expect(hero).toContain("const held = owner?.complication_count ?? 0;");
     const face = method("  private homeFace(ownerId: string, kind: \"watch\" | \"iphone\"): HomeFace | undefined {");
     expect(face).toContain("this.previewIsCurrent(preview, record)");
     expect(face).toContain("this.cardPictures.urlFor(key, cardPreviewAddress(ownerId, record.id, record.revision))");
@@ -144,10 +147,12 @@ describe("Home's picked device", () => {
     expect(face).toContain("widgets.length < 4");
   });
 
-  it("names the device, its owner and its sync state in its bar, with no count buttons: its lineup below lists them", () => {
-    expect(detail).toContain(`<div class="hb-stage"><div class="hb-device" style=\${\`--c:\${color}\`} aria-hidden="true">\${art}</div></div>`);
-    expect(detail).toContain("${this.deviceForgetAsk || gone ? nothing : overview}");
-    expect(detail).not.toContain("hb-call");
+  it("names the device, its owner and its sync state at the top of its column, with no count buttons", () => {
+    expect(hero).toContain(`<div class="hb-dstage"><div class="hb-device" aria-hidden="true">\${art}</div></div>`);
+    expect(hero).toContain("<h2>${row.name}</h2>");
+    expect(hero).toContain("${whose} · ${facts}");
+    expect(hero).not.toContain("hb-call");
+    expect(home).toContain("hero: this.renderDeviceHero(row, groups, elapsed),");
   });
 
   it("slides a newly picked device in, unless the person asks for less motion", () => {
@@ -163,40 +168,52 @@ describe("Home's picked device", () => {
     expect(load).toContain(`: device === "iphone" && this.phonePages ? ["pages", "status_pages"] : [];`);
   });
 
-  it("steps to the device before and after it", () => {
-    expect(detail).toContain("const next = homeStep(devices, ownerId, dir);");
-    expect(detail).toContain(`aria-label="Previous device"`);
-    expect(detail).toContain(`aria-label="Next device"`);
+  it("has no previous and next arrows: the list of devices stays in view beside the column", () => {
+    expect(detail).not.toContain(`aria-label="Previous device"`);
+    expect(hero).not.toContain(`aria-label="Next device"`);
   });
 
   it("says Not synced, in red, for a watch that could not use the last save, and Asleep in grey", () => {
-    expect(detail).toContain(`const state = asleep ? "asleep" : rejected ? "rejected" : row.sync;`);
-    expect(detail).toContain("<div class=\"hb-state ${state} ${chipIcon === undefined ? \"plain\" : \"\"}\" title=${chipTitle}>");
-    expect(detail).toContain(`<b>\${asleep ? "Asleep" : syncRowWords(device)}</b>`);
-    expect(detail).toContain("const syncSub = rejected && !asleep ? attentionText(row, undefined) : undefined;");
+    expect(hero).toContain(`const state = asleep ? "asleep" : rejected ? "rejected" : row.sync;`);
+    expect(hero).toContain(`<span class="hb-dstate \${state}" title=\${chipTitle}>`);
+    expect(hero).toContain(`const words = asleep ? "Asleep" : syncRowWords(device);`);
+    expect(hero).toContain("const syncSub = rejected && !asleep ? attentionText(row, undefined) : undefined;");
   });
 
-  it("puts the device's own screens in a row under its header, gone with its Remove step", () => {
-    expect(detail).toContain("${this.deviceForgetAsk || gone ? nothing : renderDeviceOwnRow({");
-    expect(detail).toContain("onGo: (path) => { this.pickWatch(ownerId); this.goTo(path); },");
-    expect(detail.indexOf("renderDeviceOwnRow({")).toBeLessThan(detail.indexOf("${addresses}"));
+  it("lists every part of the device in its own column, between the devices and the part on show", () => {
+    expect(detail).not.toContain("renderDeviceOwnRow(");
+    expect(home).toContain("const column = all ? undefined : this.deviceColumnFor(row, own);");
+    expect(home).toContain("onGo: (path) => { this.pickWatch(row.id); this.goTo(path); },");
+    expect(home.indexOf(`<aside class="hb-side"`)).toBeLessThan(home.indexOf(`<aside class="hb-col">`));
+    expect(home.indexOf(`<aside class="hb-col">`)).toBeLessThan(home.indexOf(`<section class="hb-main"`));
+    // A phone shows one pane at a time: the list, the column or the part.
+    expect(home).toContain(`const at = all ? "at-main" : !named ? "at-list" : own !== undefined || devicePartOf(this.route) !== undefined ? "at-main" : "at-col";`);
+    expect(column).toContain("settingsGroups: groups,");
     expect(SOURCE).not.toContain("private homeOwnGroup(");
   });
 
+  it("heads the part on show with its name and what it is, and a way back to the column on a phone", () => {
+    expect(detail).toContain(`const head = this.deviceForgetAsk ? \`Remove “\${row.name}”?\` : picked?.label ?? "Overview";`);
+    expect(detail).toContain(`<button type="button" class="ghost hb-back" @click=\${() => this.goTo(devicePath(ownerId))}>\${uiIcon("left")}<span>\${row.name}</span></button>`);
+    expect(detail).toContain(`<div class="wa-wr-end hb-cend">\${ownEnd}</div>`);
+  });
+
   it("copies the device's own address, saying so in the toast", () => {
-    expect(detail).toContain("void this.copyDeviceAddress(ownerId, row.name)");
+    expect(hero).toContain("void this.copyDeviceAddress(ownerId, row.name)");
     const copy = method("  private async copyDeviceAddress(");
     expect(copy).toContain("panelUrl(this.route, devicePath(ownerId),");
     expect(copy).toContain("await copyPlainText(url)");
   });
 
   it("lists what is on the device in its order, each line with Edit and each group with Open in (plan step 6)", () => {
-    expect(detail).toContain("own === undefined ? this.renderHomeLineup(row)");
+    expect(detail).toContain(`own === undefined ? this.renderHomeLineup(row, part === "overview" ? undefined : part)`);
     expect(detail).not.toContain("hb-doors");
-    const lineup = method("  private renderHomeLineup(row: HomeDeviceRow) {");
-    expect(lineup).toContain("onEdit: (kind, id) => this.goTo(libraryItemPath(kind, id, ownerId)),");
+    const lineup = method("  private renderHomeLineup(row: HomeDeviceRow, only?: DevicePart) {");
+    expect(lineup).toContain("this.goTo(libraryItemPath(kind, id, ownerId));");
+    // The editor's way back comes to this part again, by the device's name.
+    expect(lineup).toContain(`this.editBack = { key: \`\${kind}:\${id}:\${ownerId}\`, path: devicePartPath(ownerId, only ?? "overview"), label: row.name };`);
     expect(lineup).toContain("onChange: (kind) => { noteBoardFocus(kind, ownerId); this.goTo(listFocusPath(listOf(kind), ownerId)); },");
-    expect(lineup).toContain("${renderLineupGroup(this.homeCompGroup(row))}");
+    expect(lineup).toContain(`\${only === undefined || only === "complications" ? renderLineupGroup(this.homeCompGroup(row)) : nothing}`);
     const comps = method("  private homeCompGroup(row: HomeDeviceRow): LineupGroup {");
     expect(comps).toContain(`onClick: () => void this.openDeviceList(ownerId, "all")`);
     expect(comps).toContain(`label: "Open in Complications"`);
@@ -233,16 +250,16 @@ describe("Home's picked device", () => {
   it("offers Remove to everyone, last in the ··· menu, behind a second step", () => {
     expect(detail).not.toContain("is_admin");
     expect(detail).toContain("const askRemove = () => { this.deviceForgetAsk = true; this.deviceForgetError = undefined; stopRename(); this.stopAddressEdit(); };");
-    expect(detail).toContain("@click=${moreRun(askRemove)}>${uiIcon(\"delete\")}<span>Remove device…</span></button>");
-    expect(detail.indexOf("Copy device address")).toBeLessThan(detail.indexOf("Remove device…</span></button>`}"));
+    expect(hero).toContain("@click=${moreRun(askRemove)}>${uiIcon(\"delete\")}<span>Remove device…</span></button>");
+    expect(hero.indexOf("Copy device address")).toBeLessThan(hero.indexOf("Remove device…</span></button>`}"));
     expect(detail).toContain("@click=${() => void this.forgetDeviceNow(ownerId)}");
     expect(detail).toContain("${this.deviceForgetAsk ? ask : gone ? goneNote : nothing}");
   });
 
   it("renames the device through the integration, from its ··· menu, for everyone", () => {
     expect(detail).not.toContain("mayRename");
-    expect(detail).toContain("${!this.deviceForgetAsk && !renaming && !gone");
-    expect(detail).toContain("@click=${moreRun(() => this.startDeviceRename(ownerId))}>${uiIcon(\"note\")}<span>Rename…</span></button>");
+    expect(hero).toContain("${!this.deviceForgetAsk && !renaming && !gone");
+    expect(hero).toContain("@click=${moreRun(() => this.startDeviceRename(ownerId))}>${uiIcon(\"note\")}<span>Rename…</span></button>");
     expect(detail).toContain("void this.renameDeviceNow(ownerId);");
     expect(method("  private startDeviceRename(ownerId: string) {")).toContain(`".hb-detail input.dev-rename-in"`);
     const save = method("  private async renameDeviceNow(ownerId: string) {");
@@ -270,7 +287,7 @@ describe("Home's picked device", () => {
     const note = between(detail, "const goneNote = html`", "</div>`;");
     expect(note).toContain("${USER_GONE_TEXT}.");
     expect(note).toContain("@click=${askRemove}");
-    expect(detail).toContain("${!this.deviceForgetAsk && !renaming && !gone");
+    expect(hero).toContain("${!this.deviceForgetAsk && !renaming && !gone");
   });
 });
 

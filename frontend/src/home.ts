@@ -690,7 +690,7 @@ export const homeStyles = css`
   .hb-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .hb-person-name {
     flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere;
-    font-size: 11px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--wa-label);
+    font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--wa-ink);
   }
   .hb-person-sum { flex: 0 1 auto; min-width: 0; max-width: 62%; display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 11px; color: var(--wa-muted); text-align: right; }
   .hb-person-sum .home-dot { flex: none; }
@@ -813,8 +813,7 @@ export const homeStyles = css`
   /* The way back to the list, only where the list does not fit beside it. */
   button.hb-back { display: none; }
   @container hb (max-width: 819px) {
-    .home.hb.own .hb-side { display: none; }
-    button.hb-back { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+    .home.hb.own:not(.has-col) .hb-side { display: none; }
   }
   /* The device at the top of its page, small, so its pages and the rest it
      holds below are the page: a stage a hand wide beside its name, its sync
@@ -867,6 +866,79 @@ export const homeStyles = css`
     .hb-detail { max-width: 2200px; }
     .hb-main > .home-welcome-slot { max-width: 2200px; }
   }
+  /* ── A device's column (device-column.ts) ──
+     The list of devices, then the picked device's column with every part of
+     it by name, then the part on show. The column is the page's one bold
+     thing: the device large on a lit disc at its top. */
+  .hb.has-col { flex-wrap: nowrap; }
+  .hb.has-col .hb-side { flex: 0 0 264px; max-width: 264px; }
+  .hb-col {
+    flex: 0 0 288px; min-width: 0; box-sizing: border-box;
+    background: var(--wa-card); border-right: 1px solid var(--wa-line);
+  }
+  @container hb (min-width: 820px) {
+    .hb-col { position: sticky; top: 0; align-self: flex-start; height: 100cqh; }
+  }
+  .hb.has-col .hb-main { flex: 1 1 auto; }
+  .hb.has-col .hb-detail { max-width: 1100px; gap: 16px; }
+  .hb-dhero { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; padding-right: 30px; }
+  .hb-dstage {
+    position: relative; width: 66px; height: 66px; border-radius: 50%; box-sizing: border-box;
+    background: linear-gradient(180deg, var(--wa-stage-top) 0%, var(--wa-stage-bottom) 100%);
+    box-shadow: inset 0 0 0 1px var(--wa-line), 0 0 0 7px color-mix(in srgb, var(--wa-stage-light) 40%, transparent),
+      0 12px 24px -14px color-mix(in srgb, var(--wa-primary-bg) 55%, transparent);
+  }
+  .hb-dstage .hb-device svg.ha-art { height: 44px; }
+  .hb-dname { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .hb-dname h2 {
+    margin: 0 0 2px; font-family: var(--wa-head-font, inherit); font-size: 22px; font-weight: 500; line-height: 1.1;
+    letter-spacing: -.005em; overflow-wrap: anywhere;
+  }
+  .hb-dstate { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--wa-ink); }
+  .hb-dstate > span { color: var(--wa-muted); }
+  .hb-dstate > span b { font-weight: 500; color: var(--wa-ink); }
+  .hb-dstate i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--wa-faint); }
+  .hb-dstate.synced i { background: var(--wa-green); }
+  .hb-dstate.waiting i { background: var(--wa-amber); }
+  .hb-dstate.rejected i { background: var(--error-color); }
+  .hb-dsub { font-size: 12px; color: var(--wa-muted); }
+  .hb-dfacts { font-size: 12px; color: var(--wa-muted); overflow-wrap: anywhere; }
+  .hb-dhero .hb-more { position: absolute; top: -4px; right: -6px; }
+  /* The part on show: its name and what it is, with the screen's own save
+     controls at the right, staying in view while the part scrolls. */
+  .hb-ctop {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+    position: sticky; top: 0; z-index: 6; margin: -18px -8px 0; padding: 18px 8px 12px;
+    background: var(--wa-bg);
+  }
+  .hb-ctitle { flex: 1 1 320px; min-width: 0; }
+  .hb-ctitle h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 30px; font-weight: 500; line-height: 1.1; letter-spacing: -.01em; }
+  .hb-ctitle p { margin: 5px 0 0; font-size: 14px; line-height: 1.45; color: var(--wa-muted); max-width: 70ch; }
+  .hb-cend { flex: 0 1 auto; margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  /* A narrower page: the list of devices folds to their pictures. */
+  @container hb (max-width: 1179px) and (min-width: 820px) {
+    .hb.has-col .hb-side { flex-basis: 76px; max-width: 76px; padding: 14px 8px; gap: 10px; align-items: center; }
+    .hb.has-col .hb-side :is(.hb-head, .hb-row-t, .hb-row-dot, .hb-person-name, .hb-person-sum, .hb-person-note, .home-small) { display: none; }
+    .hb.has-col .hb-side .hb-group:not(.hb-shared) { padding: 4px; }
+    .hb.has-col .hb-side .hb-person { justify-content: center; padding: 6px 0; }
+    .hb.has-col .hb-side button.hb-row { justify-content: center; padding: 4px; }
+  }
+  /* A phone: one pane at a time. The bare tab is the list, a device's
+     address its column, a part's address the part, with a way back. */
+  @container hb (max-width: 819px) {
+    .hb.has-col { flex-wrap: wrap; }
+    .hb.has-col > * { flex: 1 1 100%; max-width: none; border: 0; }
+    .hb.has-col.at-list > :is(.hb-col, .hb-main) { display: none; }
+    .hb.has-col.at-col > :is(.hb-side, .hb-main) { display: none; }
+    .hb.has-col.at-main > :is(.hb-side, .hb-col) { display: none; }
+    .hb.has-col .hb-col { background: transparent; }
+    .hb.has-col.at-main button.hb-back { display: inline-flex; align-items: center; gap: 4px; flex: 1 1 auto; justify-content: flex-start; order: 0; }
+    .hb.has-col .hb-cend { order: 1; }
+    .hb.has-col .hb-ctitle { order: 2; flex-basis: 100%; }
+    .hb-ctitle h2 { font-size: 26px; }
+  }
+  .hb-lineup.only > .home-title { display: none; }
+
   /* The welcome, in a home with no devices yet: three numbered steps down
      the page, joined by a thin line. Install the app, pick the device on
      the lit stage, pair it. */

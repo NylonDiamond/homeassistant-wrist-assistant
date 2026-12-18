@@ -297,6 +297,9 @@ export class WaMenuEditor extends LitElement {
   @property({ attribute: false }) onHaMenu?: () => void;
   /** Back to the Menus tab. */
   @property({ attribute: false }) onBack?: () => void;
+  /** The way back's words when it goes somewhere other than the list: the
+   * device's name, when the editor was opened from that device's page. */
+  @property({ attribute: false }) backLabel?: string;
   /** The panel's own buttons for the bar's right end. */
   @property({ attribute: false }) barActions: TemplateResult | typeof nothing = nothing;
   /** The home keeps phone pages (`phone-pages.ts`): an iPhone is a device
@@ -1329,7 +1332,7 @@ export class WaMenuEditor extends LitElement {
     return html`<div class="wa-bar ${this.stacked ? "stacked" : ""}" role="toolbar" aria-label="Menu in the library">
       ${this.haMenu ? html`<button class="icon tb-icon tb-menu" title="Home Assistant menu" aria-label="Home Assistant menu"
         @click=${() => this.onHaMenu?.()}>${uiIcon("menu")}</button>` : nothing}
-      <button class="tb-btn tb-back" title="Back to the Menus tab" @click=${() => this.onBack?.()}>${uiIcon("left")}<span>Menus</span></button>
+      <button class="tb-btn tb-back" title=${this.backLabel === undefined ? "Back to the Menus tab" : `Back to ${this.backLabel}`} @click=${() => this.onBack?.()}>${uiIcon("left")}<span>${this.backLabel ?? "Menus"}</span></button>
       ${renderLibraryTag()}
       <span class="spacer"></span>
       ${this.renderTopMenu(editing ? draft : undefined)}

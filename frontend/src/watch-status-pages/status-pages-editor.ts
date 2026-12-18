@@ -223,6 +223,9 @@ export class WaStatusPagesEditor extends LitElement {
   @property({ attribute: false }) onHaMenu?: () => void;
   /** Back to the Status pages tab. */
   @property({ attribute: false }) onBack?: () => void;
+  /** The way back's words when it goes somewhere other than the list: the
+   * device's name, when the editor was opened from that device's page. */
+  @property({ attribute: false }) backLabel?: string;
   /** The panel's own buttons for the bar's right end. */
   @property({ attribute: false }) barActions: TemplateResult | typeof nothing = nothing;
   /** The home keeps phone pages (`phone-pages.ts`): an iPhone is a device
@@ -1136,7 +1139,7 @@ export class WaStatusPagesEditor extends LitElement {
     return html`<div class="wa-bar pe-bar" role="group" aria-label="Status page editor">
       ${this.haMenu ? html`<button class="icon tb-icon tb-menu" title="Home Assistant menu" aria-label="Home Assistant menu"
         @click=${() => this.onHaMenu?.()}>${uiIcon("menu")}</button>` : nothing}
-      <button type="button" class="tb-btn tb-back pe-bar-back" title="Back to the Status pages board" @click=${() => this.leave()}>${uiIcon("left")}<span>All status pages</span></button>
+      <button type="button" class="tb-btn tb-back pe-bar-back" title=${this.backLabel === undefined ? "Back to the Status pages board" : `Back to ${this.backLabel}`} @click=${() => this.leave()}>${uiIcon("left")}<span>${this.backLabel ?? "All status pages"}</span></button>
       ${page === undefined ? nothing : html`<span class="pe-bar-div" aria-hidden="true"></span>
         ${this.renderPagePicker(page)}
         ${this.renderBarTicks(page)}`}

@@ -794,6 +794,9 @@ export class WaPageEditor extends LitElement {
   @property({ attribute: false }) onHaMenu?: () => void;
   /** Back to the Pages tab. */
   @property({ attribute: false }) onBack?: () => void;
+  /** The way back's words when it goes somewhere other than the list: the
+   * device's name, when the editor was opened from that device's page. */
+  @property({ attribute: false }) backLabel?: string;
   /** The panel's own buttons for the bar's right end. */
   @property({ attribute: false }) barActions: TemplateResult | typeof nothing = nothing;
   /** The home keeps phone pages (`phone-pages.ts`): an iPhone is a device
@@ -3582,12 +3585,15 @@ export class WaPageEditor extends LitElement {
     return html`<div class="wa-bar pe-bar" role="group" aria-label="Page editor">
       ${this.haMenu ? html`<button class="icon tb-icon tb-menu" title="Home Assistant menu" aria-label="Home Assistant menu"
         @click=${() => this.onHaMenu?.()}>${uiIcon("menu")}</button>` : nothing}
-      <button type="button" class="tb-btn tb-back pe-bar-back" title="Back to the Pages board" @click=${() => this.leave()}>${uiIcon("left")}<span>All pages</span></button>
+      <button type="button" class="tb-btn tb-back pe-bar-back" title=${this.backLabel === undefined ? "Back to the Pages board" : `Back to ${this.backLabel}`} @click=${() => this.leave()}>${uiIcon("left")}<span>${this.backLabel ?? "All pages"}</span></button>
       ${page === undefined ? nothing : html`<span class="pe-bar-div" aria-hidden="true"></span>
         ${this.renderPagePicker(page, pages, owner)}
         ${this.renderBarTicks(page)}`}
       <span class="spacer"></span>
       <div class="pe-bar-right">
+        ${page === undefined || isSmartWatchPage(page) || isMapWatchPage(page) || this.editingOff(page) ? nothing
+          : html`<button type="button" class="tb-btn pe-bar-add" title="Add a tile to this page" ?disabled=${this.saving}
+              @click=${() => this.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>`}
         <span class="pe-bar-div" aria-hidden="true"></span>
         ${draft === undefined ? nothing : html`${renderUndoRedo({ canUndo: draft.canUndo, canRedo: draft.canRedo, onUndo: () => this.undo(), onRedo: () => this.redo() })}
           ${renderSaveState({ dirty: draft.dirty, saving: this.saving, reach: "A save reaches every device that has this page.", onSave: () => void this.save() })}`}
@@ -6569,6 +6575,19 @@ export class WaPageEditor extends LitElement {
       max-width: calc(100% - 6px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
       padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .22);
       background: rgba(0, 0, 0, .78); color: #fff; font-size: 10px; font-weight: 600; line-height: 14px;
+    }
+    /* Add a tile in the editor bar: always in reach, however long the page. */
+    button.tb-btn.pe-bar-add {
+      display: inline-flex; align-items: center; gap: 5px; padding: 0 12px; border-radius: 999px;
+      color: var(--wa-primary-ink); background: var(--wa-primary-bg); border-color: transparent; font-weight: 500;
+    }
+    button.tb-btn.pe-bar-add:hover:not(:disabled) { filter: brightness(1.08); }
+    button.tb-btn.pe-bar-add svg.ui-icon { width: 13px; height: 13px; }
+    /* Under a wide screen the bar is full: it keeps its place as a round +. */
+    @media (max-width: 1599px) {
+      button.tb-btn.pe-bar-add span { display: none; }
+      button.tb-btn.pe-bar-add { padding: 0; width: 32px; justify-content: center; }
+      button.tb-btn.pe-bar-add svg.ui-icon { width: 15px; height: 15px; }
     }
     /* The dashed + Add tile spot on the device, one tile's cell where a new
        tile lands: no fill, a dashed edge and words in the accent, tinted

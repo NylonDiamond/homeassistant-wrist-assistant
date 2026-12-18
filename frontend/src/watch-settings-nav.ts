@@ -27,6 +27,15 @@ export interface SettingsGroup {
   /** The same line on an iPhone or a phone, where the watch's words name
    * gestures or a wrist it does not have. */
   phoneBlurb?: string;
+  /** A few words for the group's row in a device's column, under its name:
+   * what is in it, so the row can be told from its neighbours at a glance. */
+  sub: string;
+  /** The same on an iPhone or a phone, where the watch's words name a
+   * gesture it does not have. */
+  phoneSub?: string;
+  /** An iPhone has the group too. The notification style is the watch's
+   * only, so Notifications and Sounds are not. */
+  phone: boolean;
   icon: UiIconName;
   color: string;
   cards: readonly SettingsCardId[];
@@ -34,15 +43,19 @@ export interface SettingsGroup {
 
 /** The side panel's groups, in its order. */
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
-  { id: "connection", title: "Connection", blurb: "How your watch reaches Home Assistant.", phoneBlurb: "How this device reaches Home Assistant.", icon: "globe", color: SECTION_COLOR.place, cards: ["connection"] },
-  { id: "gestures", title: "Gestures", blurb: "What happens when you pinch, tap, pull, hold or twist.", phoneBlurb: "What a pull down, a hold and the quick menu gesture do.", icon: "tap", color: SECTION_COLOR.tap, cards: ["gestures", "motion"] },
-  { id: "pages", title: "Pages", blurb: "Moving between pages, and what each page shows.", icon: "pages", color: SECTION_COLOR.numbers, cards: ["navigation"] },
-  { id: "controls", title: "Controls", blurb: "How lights, locks and sliders look and respond.", icon: "radial", color: "var(--wa-hue-blue)", cards: ["controls"] },
-  { id: "cameras", title: "Cameras", blurb: "Live video, and how often pictures update.", icon: "image", color: SECTION_COLOR.look, cards: ["camera"] },
-  { id: "notifications", title: "Notifications", blurb: "How alerts look on your wrist, and how fast they arrive.", phoneBlurb: "How alerts look, and how fast they arrive.", icon: "note", color: SECTION_COLOR.position, cards: ["notifications"] },
-  { id: "sounds", title: "Sounds", blurb: "Volume, and the sound for each action.", icon: "states", color: "var(--wa-hue-blue)", cards: ["sounds"] },
-  { id: "pairing", title: "Pairing and security", blurb: "When this device was paired, and a certificate for special setups.", icon: "lock", color: SECTION_COLOR.states, cards: ["device", "cert"] },
+  { id: "gestures", title: "Gestures", blurb: "What happens when you pinch, tap, pull, hold or twist.", phoneBlurb: "What a pull down, a hold and the quick menu gesture do.", sub: "Pinch, tap, pull, hold and twist", phoneSub: "Pull down, hold and the quick menu", phone: true, icon: "tap", color: SECTION_COLOR.tap, cards: ["gestures", "motion"] },
+  { id: "pages", title: "Moving between pages", blurb: "How you swipe between pages, and what each page shows at its top and foot.", sub: "Page dots, names and swipes", phone: true, icon: "pages", color: SECTION_COLOR.numbers, cards: ["navigation"] },
+  { id: "controls", title: "Lights, locks and sliders", blurb: "How lights, locks and sliders look and respond.", sub: "How they look and respond", phone: true, icon: "radial", color: "var(--wa-hue-blue)", cards: ["controls"] },
+  { id: "cameras", title: "Cameras", blurb: "Live video, and how often pictures update.", sub: "Live video and picture updates", phone: true, icon: "image", color: SECTION_COLOR.look, cards: ["camera"] },
+  { id: "notifications", title: "Notifications", blurb: "How alerts look on your wrist, and how fast they arrive.", phoneBlurb: "How alerts look, and how fast they arrive.", sub: "How alerts look and arrive", phone: false, icon: "note", color: SECTION_COLOR.position, cards: ["notifications"] },
+  { id: "sounds", title: "Sounds", blurb: "Volume, and the sound for each action.", sub: "Volume and the sound of each action", phone: false, icon: "states", color: "var(--wa-hue-blue)", cards: ["sounds"] },
+  { id: "connection", title: "Connection", blurb: "How your watch reaches Home Assistant.", phoneBlurb: "How this device reaches Home Assistant.", sub: "Home network and internet addresses", phoneSub: "How it reaches Home Assistant", phone: true, icon: "globe", color: SECTION_COLOR.place, cards: ["connection"] },
+  { id: "pairing", title: "Pairing and security", blurb: "When this device was paired, and a certificate for special setups.", sub: "When it was paired, and a certificate", phone: true, icon: "lock", color: SECTION_COLOR.states, cards: ["device", "cert"] },
 ];
+
+/** The groups a device's column lists under "How it behaves", before Rooms,
+ * Point control and Voice; the rest are under "Setup". */
+export const BEHAVES_GROUPS: ReadonlySet<string> = new Set(["gestures", "pages", "controls", "cameras", "notifications", "sounds"]);
 
 /** The group with this id, or the first. */
 export function settingsGroup(id: string | undefined): SettingsGroup {
