@@ -264,7 +264,7 @@ export const homeAllStyles = css`
   .ha { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
   .ha-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
   .ha-head-t { flex: 1 1 320px; min-width: 0; }
-  .ha-head-t h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 24px; font-weight: 500; letter-spacing: -.012em; color: var(--wa-ink); }
+  .ha-head-t h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 24px; font-weight: var(--wa-head-weight, 500); letter-spacing: -.012em; color: var(--wa-ink); }
   .ha-head-t p { margin: 4px 0 0; font-size: 13px; color: var(--wa-muted); }
   .ha-search { flex: 0 1 320px; }
   .ha-part { display: flex; flex-direction: column; gap: 8px; min-width: 0; position: relative; }

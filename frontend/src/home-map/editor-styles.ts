@@ -145,7 +145,7 @@ export const editorStyles = css`
   .hme-back { border: 0; background: none; color: var(--wa-muted); font: inherit; font-size: 13px; cursor: pointer; padding: 0; }
   .hme-back:hover { color: var(--wa-ink); }
   .hme-vsep { width: 1px; height: 22px; background: var(--wa-line-strong); flex: none; }
-  .hme-title { font-family: var(--wa-head-font, inherit); font-size: 19px; font-weight: 500; letter-spacing: -.01em; }
+  .hme-title { font-family: var(--wa-head-font, inherit); font-size: 19px; font-weight: var(--wa-head-weight, 500); letter-spacing: -.01em; }
   .hme-beta { font-size: 10px; border: 1px solid var(--wa-line-strong); border-radius: 8px; padding: 1px 6px; color: var(--wa-muted); letter-spacing: 0.06em; }
   .hme-flex { flex: 1 1 0; min-width: 0; }
   .hme-floor-wrap { position: relative; }

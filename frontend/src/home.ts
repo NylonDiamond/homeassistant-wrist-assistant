@@ -590,7 +590,7 @@ export const homeStyles = css`
   }
   .home-head { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px 16px; padding: 0 2px; }
   .home-head-text { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-  .home-head h1 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 32px; font-weight: 500; letter-spacing: -.012em; }
+  .home-head h1 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 32px; font-weight: var(--wa-head-weight, 500); letter-spacing: -.012em; }
   .home-lead { margin: 0; font-size: 14px; color: var(--wa-muted); }
   /* A person who is not an administrator sees only their own devices: one
      quiet line under the lead says so. */
@@ -657,12 +657,16 @@ export const homeStyles = css`
   .hb-side {
     flex: 1 1 280px; max-width: 340px; min-width: 0; box-sizing: border-box;
     display: flex; flex-direction: column; gap: 14px; padding: 22px 12px 18px;
-    background: var(--wa-bg); box-shadow: inset -1px 0 0 var(--wa-line);
+    background: var(--wa-bg);
   }
+  /* Beside a device's column the panes part by their colours alone, so a
+     picked row runs into the next pane with no line to cross. On All
+     devices the list and the page share a colour: a line parts them. */
+  .hb:not(.has-col) .hb-side { box-shadow: inset -1px 0 0 var(--wa-line); }
   .hb-head { display: flex; flex-direction: column; gap: 4px; padding: 0 8px; }
   /* The three panes' titles (Devices, the device's name, the part on show)
      share one size and one top, so they read as one line across. */
-  .hb-head h1 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: 500; letter-spacing: -.012em; line-height: 34px; }
+  .hb-head h1 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: var(--wa-head-weight, 500); letter-spacing: -.012em; line-height: 34px; }
   .hb-head .home-lead { font-size: 12px; line-height: 1.45; }
   .hb-head .home-scope { font-size: 11.5px; }
   /* The title with + Pair beside it, where a new device will appear. */
@@ -875,7 +879,7 @@ export const homeStyles = css`
   .hb.has-col .hb-side { flex: 0 0 264px; max-width: 264px; }
   .hb-col {
     flex: 0 0 288px; min-width: 0; box-sizing: border-box;
-    background: var(--wa-card); box-shadow: inset -1px 0 0 var(--wa-line);
+    background: var(--wa-card);
   }
   @container hb (min-width: 820px) {
     .hb-col { position: sticky; top: 0; align-self: flex-start; height: 100cqh; }
@@ -893,7 +897,7 @@ export const homeStyles = css`
   .hb-dstage .hb-device svg.ha-art { height: 36px; }
   .hb-dname { grid-column: 2; grid-row: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .hb-dname h2 {
-    margin: 0 0 2px; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: 500; line-height: 34px;
+    margin: 0 0 2px; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: var(--wa-head-weight, 500); line-height: 34px;
     letter-spacing: -.005em; overflow-wrap: anywhere;
   }
   .hb-dstate { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--wa-ink); }
@@ -916,7 +920,7 @@ export const homeStyles = css`
     background: var(--wa-bg);
   }
   .hb-ctitle { flex: 1 1 320px; min-width: 0; }
-  .hb-ctitle h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: 500; line-height: 34px; letter-spacing: -.012em; }
+  .hb-ctitle h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: var(--wa-head-weight, 500); line-height: 34px; letter-spacing: -.012em; }
   .hb-ctitle p { margin: 5px 0 0; font-size: 14px; line-height: 1.45; color: var(--wa-muted); max-width: 70ch; }
   .hb-cend { flex: 0 1 auto; margin-left: auto; display: flex; align-items: center; gap: 8px; }
   /* A narrower page: the list of devices folds to their pictures. */
@@ -937,6 +941,15 @@ export const homeStyles = css`
     .hb.has-col.at-main > :is(.hb-side, .hb-col) { display: none; }
     .hb.has-col .hb-col { background: transparent; box-shadow: none; }
     .hb.has-col.at-col button.dc-back { display: inline-flex; }
+    /* One pane at a time: the list takes the full width, and a picked row
+       has no pane beside it to run into, so it is a plain lit row. */
+    .hb.has-col > .hb-side.hb-side { flex: 1 1 100%; max-width: none; padding-right: 12px; }
+    .hb.hb.has-col :is(button.hb-row, a.dc-row).on {
+      margin-right: 0; width: 100%; padding-right: 10px; border-radius: 12px;
+      background: var(--wa-card);
+    }
+    .hb.hb.has-col :is(button.hb-row, a.dc-row).on::before,
+    .hb.hb.has-col :is(button.hb-row, a.dc-row).on::after { display: none; }
     .hb.has-col.at-main button.hb-back { display: inline-flex; align-items: center; gap: 4px; flex: 1 1 auto; justify-content: flex-start; order: 0; }
     .hb.has-col .hb-cend { order: 1; }
     .hb.has-col .hb-ctitle { order: 2; flex-basis: 100%; }
@@ -1054,7 +1067,7 @@ export const homeStyles = css`
     padding: 9px 10px 9px 14px; border: 1px solid var(--wa-line); border-radius: 14px; background: var(--home-card, var(--wa-card));
   }
   .hb-name { display: flex; flex-direction: column; gap: 1px; padding: 0 2px; min-width: 0; }
-  .hb-name h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 26px; font-weight: 500; letter-spacing: -.012em; line-height: 1.15; overflow-wrap: anywhere; }
+  .hb-name h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 26px; font-weight: var(--wa-head-weight, 500); letter-spacing: -.012em; line-height: 1.15; overflow-wrap: anywhere; }
   .hb-facts i { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--c); vertical-align: 1px; }
   .hb-facts { font-size: 12px; line-height: 1.45; color: var(--wa-muted); overflow-wrap: anywhere; }
   /* The sync state in a well lit in its color: a chip, its word and what it

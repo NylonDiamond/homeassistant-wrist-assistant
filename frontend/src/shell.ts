@@ -749,7 +749,7 @@ export const shellStyles = css`
     background: var(--wa-top); color: var(--wa-ink); border-bottom: 1px solid var(--wa-line);
     position: relative; z-index: 21;
   }
-  .wa-tabs-name { font-family: var(--wa-head-font, inherit); font-size: 19px; font-weight: 500; letter-spacing: -.01em; white-space: nowrap; }
+  .wa-tabs-name { font-family: var(--wa-head-font, inherit); font-size: 19px; font-weight: var(--wa-head-weight, 500); letter-spacing: -.01em; white-space: nowrap; }
   /* The tabs sit bare on the bar, and the one on screen is a filled pill. */
   .wa-tabs-list {
     display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; padding: 2px;

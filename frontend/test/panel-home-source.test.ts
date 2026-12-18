@@ -187,7 +187,10 @@ describe("Home's picked device", () => {
     expect(home.indexOf(`<aside class="hb-side"`)).toBeLessThan(home.indexOf(`<aside class="hb-col">`));
     expect(home.indexOf(`<aside class="hb-col">`)).toBeLessThan(home.indexOf(`<section class="hb-main"`));
     // A phone shows one pane at a time: the list, the column or the part.
-    expect(home).toContain(`const at = all ? "at-main" : !named ? "at-list" : own !== undefined || devicePartOf(this.route) !== undefined ? "at-main" : "at-col";`);
+    // The column's way back on a narrow page shows the list without a move
+    // of address: the bare Devices address always names the picked device.
+    expect(home).toContain("onBack: () => { this.homeListShown = true; }");
+    expect(home).toContain(`const at = this.homeListShown ? "at-list" : all ? "at-main" : !named ? "at-list" : own !== undefined || devicePartOf(this.route) !== undefined ? "at-main" : "at-col";`);
     expect(column).toContain("settingsGroups: groups,");
     expect(SOURCE).not.toContain("private homeOwnGroup(");
   });

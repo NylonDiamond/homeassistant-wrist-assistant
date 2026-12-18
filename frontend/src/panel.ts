@@ -158,7 +158,7 @@ import { type QrPicture, qrPicture } from "./qr-code.js";
 import { helpSheetStyles, renderHelpSheet } from "./help-sheet.js";
 import { renderTeachCard, teachStyles } from "./teach-loop.js";
 import { HOME_PATH } from "./shell.js";
-import { DEVICES_PATH, type DevicePart, devicePartOf, devicePartPath, deviceRouteOf, settingsGroupOf, settingsGroupPath } from "./shell.js";
+import { type DevicePart, devicePartOf, devicePartPath, deviceRouteOf, settingsGroupOf, settingsGroupPath } from "./shell.js";
 import { type DeviceColumnPick, type DeviceColumnSection, deviceColumnPicked, deviceColumnSections, deviceColumnStyles, renderDeviceColumn } from "./device-column.js";
 import { SETTINGS_GROUPS } from "./watch-settings-nav.js";
 import { type WatchAppSync, readWatchAppSync, summaryUnknown, summaryWatchAppSyncs, watchAppSyncKey } from "./watch-app-sync.js";
@@ -1710,6 +1710,11 @@ export class WristAssistantPanel extends LitElement {
   @state() private homePick?: string;
   /** Home shows "All devices" (plan step 6) rather than one device. */
   @state() private homeAll = false;
+  /** On a narrow page, the list of devices is the pane on show: the column's
+   * way back sets it. It has no address of its own, since the bare Devices
+   * address always names the picked device (`homeAddress`), so any move
+   * (another address, a pick) ends it. */
+  @state() private homeListShown = false;
   /** Home's "Find a thing", on All devices. */
   @state() private homeQuery = "";
   /** The device Home's detail showed when last drawn, so a new pick slides
@@ -2962,10 +2967,11 @@ export class WristAssistantPanel extends LitElement {
       /* A control floating over a stage (the watch editors' tool pill). */
       --wa-shadow-float: 0 10px 30px rgba(20,20,40,.10);
       --wa-ring: 0 0 0 3px color-mix(in srgb, var(--wa-accent) 30%, transparent);
-      /* Page heads and the panel's name: the app's serif. An Apple device
-         draws its own New York, any other draws the Newsreader served
-         beside the bundle (font.ts). */
-      --wa-head-font: ui-serif, "New York", "WA Newsreader", Georgia, "Times New Roman", serif;
+      /* Page heads and the panel's name: the app's own titles, Apple's
+         system font in bold (SF Pro on an Apple device, the system's own
+         sans anywhere else). The serif is only the app's setup screens. */
+      --wa-head-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, "Segoe UI", Roboto, sans-serif;
+      --wa-head-weight: 700;
       /* A card resting on the paper, and the faint lift under a button. */
       --wa-shadow-card: 0 1px 1px rgba(20,22,26,.03), 0 10px 26px -16px rgba(28,34,48,.22);
       --wa-shadow-ctl: 0 1px 2px rgba(20,22,26,.05);
@@ -6964,6 +6970,8 @@ export class WristAssistantPanel extends LitElement {
     // The Devices tab follows its address, Back and a reload included, and
     // the address names what it shows, once the device list is in.
     if ((changed.has("route") || changed.has("owners")) && listed) this.settleHomeAddress();
+    if (changed.has("route") && changed.get("route") !== undefined
+      && (changed.get("route") as PanelRoute | undefined)?.path !== this.route?.path) this.homeListShown = false;
     if (changed.has("route") && tabOfRoute(this.route) === "home" && changed.get("route") !== undefined
       && tabOfRoute(changed.get("route") as PanelRoute | undefined) !== "home" && this.owners.length > 0) {
       void this.loadOtherLists();
@@ -21225,7 +21233,7 @@ export class WristAssistantPanel extends LitElement {
     // the device's column on its own address, and a part or a screen of it
     // on that part's address.
     const named = deviceRouteOf(this.route) !== undefined || own !== undefined;
-    const at = all ? "at-main" : !named ? "at-list" : own !== undefined || devicePartOf(this.route) !== undefined ? "at-main" : "at-col";
+    const at = this.homeListShown ? "at-list" : all ? "at-main" : !named ? "at-list" : own !== undefined || devicePartOf(this.route) !== undefined ? "at-main" : "at-col";
     return html`${error}
       <div class="home hb ${own === undefined ? "" : "own"} ${column === undefined ? "" : "has-col"} ${at}">
         <aside class="hb-side" aria-label="Devices">
@@ -21243,7 +21251,7 @@ export class WristAssistantPanel extends LitElement {
           hero: this.renderDeviceHero(row, groups, elapsed),
           href: (path) => panelUrl(this.route, path, globalThis.location?.pathname ?? ""),
           onGo: (path) => { this.pickWatch(row.id); this.goTo(path); },
-          onBack: () => this.goTo(DEVICES_PATH),
+          onBack: () => { this.homeListShown = true; },
         })}</aside>`}
         <section class="hb-main" aria-label=${all ? "All devices" : row.name}>
           ${all ? this.renderHomeAll() : this.renderHomeDetail(row, column ?? [], own)}
@@ -21823,6 +21831,7 @@ export class WristAssistantPanel extends LitElement {
    * address follows with a history step of its own (`move`), so Back returns
    * to the device before; the address's own pick has already moved. */
   private openHomeDevice(ownerId: string, forget = false, move = true) {
+    if (move) this.homeListShown = false;
     const shown = move ? this.deviceOwnScreen()?.screen : undefined;
     if (shown !== undefined) this.goTo(forget ? devicePath(ownerId) : this.ownScreenPathOn(ownerId, shown));
     else if (move && tabOfRoute(this.route) === "home") this.goTo(devicePath(ownerId));
