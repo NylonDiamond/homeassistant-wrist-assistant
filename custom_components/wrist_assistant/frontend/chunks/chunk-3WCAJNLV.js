@@ -1,0 +1,413 @@
+import{A as z}from"./chunk-CM7CFPJQ.js";import{$,X as g,ga as T}from"./chunk-RUDL5MTL.js";import{j as u}from"./chunk-HRIDGKQE.js";import{Jg as y,kh as d}from"./chunk-MJEJNSUS.js";import{i as v,l as h,oa as k}from"./chunk-NX34QJCH.js";import{b as c,f as n,g as m,i as s}from"./chunk-6ZDBXU6B.js";function U(e,a,t,o,i){if(e===void 0)return[];let p=$(e,a,t)?.owners??[];return o.flatMap(r=>{if(!p.some(l=>g(l,r.ownerId)))return[];let b=T(e,r.ownerId,a),x=b.findIndex(l=>g(l.id,t));if(x<0)return[];let f={ownerId:r.ownerId,name:r.name,kind:r.kind,place:x+1,count:b.length,hidden:b[x].hidden,...r.platform===void 0?{}:{platform:r.platform}},D=i===void 0?void 0:Object.entries(i.owners).find(([l])=>g(l,r.ownerId))?.[1];return i!==void 0&&(f.sync=k(D?.[a])),[f]})}var O=400;function _(e,a,t){let o=!1,i,p;return Promise.resolve().then(()=>y(e,r=>{o||r.kind!==a||(i!==void 0&&clearTimeout(i),i=setTimeout(()=>{i=void 0,o||t()},O))})).then(r=>{o?r().catch(()=>{}):p=r},()=>{}),()=>{o=!0,i!==void 0&&clearTimeout(i),i=void 0,p?.().catch(()=>{}),p=void 0}}function P(e){let a=e%100,t=a>=11&&a<=13?"th":e%10===1?"st":e%10===2?"nd":e%10===3?"rd":"th";return`${e}${t}`}function E(e,a){let t=a==="status_pages"?"status page":"page";return e.count<=1?`Its only ${t}`:`${P(e.place)} of ${e.count} ${t}s`}function R(e){return e.sync==="delivered"?"Synced":e.sync==="waiting"?`Waiting for the ${v(e.kind,e.platform)}`:""}function F(e){return e.lines.length===0?n`<div class="oed"><p class="oed-none">On no device yet. Tick a device over the preview to put it there.</p></div>`:n`<div class="oed" role="list">
+    ${e.lines.map(a=>{let t=e.colorOf(a.ownerId),o=R(a),i=E(a,e.kind);return n`<div class="oed-row ${a.hidden?"hidden":""}" role="listitem" style=${t===void 0?"":`--dc:${t}`}>
+        <span class="oed-name"><span class="oed-glyph" aria-hidden="true">${d(a.kind==="iphone"?"phone":"watch")}</span><span class="oed-n" title=${a.name}>${a.name}</span></span>
+        ${e.onOpenBoard===void 0?n`<span class="oed-place">${i}</span>`:n`<button type="button" class="oed-place link" title=${`Open ${a.name}'s board to change the order`}
+              @click=${()=>e.onOpenBoard(a.ownerId)}>${i}</button>`}
+        ${o===""?s:n`<span class="oed-sync ${a.sync??""}">${o}</span>`}
+        ${e.kind==="status_pages"?s:n`<label class="oed-hide" title=${a.hidden?`Hidden on ${a.name}. It keeps its place there.`:`Hide it on ${a.name}. It keeps its place there.`}>
+          <span>Hide here</span>
+          <input type="checkbox" role="switch" .checked=${a.hidden} ?disabled=${e.busy}
+            @change=${p=>e.onHide(a.ownerId,p.target.checked)} />
+        </label>`}
+      </div>`})}
+  </div>`}var W=c`
+  .oed { display: flex; flex-direction: column; gap: 2px; }
+  .oed-none { margin: 2px 0; font-size: 12.5px; color: var(--wa-amber); }
+  .oed-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name hide" "place sync";
+    align-items: center; gap: 2px 10px; padding: 7px 8px; border-radius: 8px;
+  }
+  .oed-row + .oed-row { border-top: 1px solid var(--wa-line); border-radius: 0; }
+  .oed-name { grid-area: name; display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--wa-ink); }
+  .oed-glyph { display: inline-flex; width: 15px; height: 15px; color: var(--dc, var(--wa-muted)); flex: none; }
+  .oed-glyph svg { width: 15px; height: 15px; }
+  .oed-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .oed-row.hidden .oed-n { opacity: .6; }
+  .oed-place { grid-area: place; justify-self: start; font-size: 12px; color: var(--wa-muted); }
+  .oed-place.link { padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--wa-muted); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .oed-place.link:hover { color: var(--wa-ink); }
+  .oed-place.link:focus-visible { outline: none; box-shadow: var(--wa-ring); border-radius: 4px; }
+  .oed-sync { grid-area: sync; justify-self: end; font-size: 11.5px; font-weight: 600; color: var(--wa-muted); white-space: nowrap; }
+  .oed-sync.delivered { color: var(--wa-green); }
+  .oed-sync.waiting { color: var(--wa-amber); }
+  .oed-hide { grid-area: hide; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--wa-muted); cursor: pointer; white-space: nowrap; }
+`;var I=typeof navigator<"u"&&/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent),L=I?"\u2318":"Ctrl+";function S(e){return a=>{let t=a.target;a.key==="Enter"?(a.preventDefault(),e.onCommit(),t.blur()):a.key==="Escape"&&(a.preventDefault(),a.stopPropagation(),e.onCancel(),t.blur())}}var H=m`<path d="M10.8 2.7l2.5 2.5L5.6 12.9l-3.1.6.6-3.1 7.7-7.7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;function G(e){let a=e.typed??e.name;return n`<span class="pe-name" data-size=${a===""?e.placeholder:a}>
+    <input type="text" class="pe-name-in" size="1" aria-label=${e.label} title=${`${e.label}. Click to rename.`} placeholder=${e.placeholder}
+      spellcheck="false" autocomplete="off" .value=${u(a)} ?disabled=${e.disabled}
+      @input=${t=>e.onInput(t.target.value)}
+      @keydown=${S(e)}
+      @blur=${()=>e.onCommit()} />
+    <svg class="pe-name-pen" viewBox="0 0 16 16" aria-hidden="true">${H}</svg>
+  </span>`}function Q(e){let a=e.typed??e.name;return n`<label class="field pe-page-name"><span>Name</span>
+    <input type="text" aria-label=${e.label} placeholder=${e.placeholder} autocomplete="off" .value=${u(a)} ?disabled=${e.disabled}
+      @input=${t=>e.onInput(t.target.value)}
+      @keydown=${S(e)}
+      @blur=${()=>e.onCommit()} /></label>`}var C="On no device yet";function ee(e){return e.length===0?C:e.length<=2?`On ${e.join(" and ")}`:`On ${e.length} devices`}function ae(e){return n`<button type="button" class="pe-pp" aria-haspopup="dialog" aria-expanded=${e.open?"true":"false"}
+    aria-label=${e.label} title=${e.title} @click=${e.onClick}>${d("grid")}</button>`}function te(e,a){return a===void 0?n`<span class="pe-bar-meta">${e}</span>`:n`<span class="pe-bar-meta">${e} · <span title=${a}>Shared</span></span>`}function ne(e){return n`<span class="pe-bar-undo">
+    <button type="button" class="tb-btn icon pe-bar-icon" ?disabled=${!e.canUndo} title=${`Undo (${L}Z)`} aria-label="Undo"
+      @click=${e.onUndo}>${d("undo")}</button>
+    <button type="button" class="tb-btn icon pe-bar-icon" ?disabled=${!e.canRedo} title=${I?"Redo (\u21E7\u2318Z)":"Redo (Ctrl+Y)"} aria-label="Redo"
+      @click=${e.onRedo}>${d("redo")}</button>
+  </span>`}function ie(e){return!e.dirty&&!e.saving?n`<span class="pe-saved" role="status" title=${`Everything here is saved. ${e.reach}`}>${d("check")}<span>Saved</span></span>`:n`${e.saving?s:n`<span class="pe-unsaved" role="status" title="Not saved yet"><i class="pe-unsaved-dot" aria-hidden="true"></i><span>Unsaved changes</span></span>`}
+    <button type="button" class="primary save dirty pe-save" ?disabled=${e.saving}
+      title=${`Save (${L}S). ${e.reach}`} @click=${e.onSave}>${e.saving?"Saving\u2026":"Save"}</button>`}var w="wa-page-editor-help";function re(){try{return globalThis.localStorage.getItem(w)==="1"}catch{return!1}}function oe(e){try{e?globalThis.localStorage.setItem(w,"1"):globalThis.localStorage.removeItem(w)}catch{}}function pe(e,a){return n`<button type="button" class="tb-btn pe-bar-help ${e?"on":""}" aria-pressed=${e?"true":"false"} title=${e?"Hide the hints on the stage and under the settings":"Show the hints on the stage and under the settings"}
+    @click=${a}>Hints</button>`}function de(e){let a=(t,o)=>{let i=e.kind===t&&!e.duo;return n`<button type="button" class="pe-seg-btn ${i?"on":""}" aria-pressed=${i?"true":"false"}
+      title=${t==="watch"?"Preview on a watch":h("Preview on an iPhone","Preview on a phone")}
+      @click=${()=>{i||(z(t),e.onPick(t))}}>${o}</button>`};return n`<div class="pe-seg" role="group" aria-label="Preview on" title="What the page is drawn on. Nothing is changed on any device.">
+    ${a("watch","Watch")}
+    ${a("iphone",h("iPhone","Phone"))}
+    ${e.phones?n`<button type="button" class="pe-seg-btn ${e.duo?"on":""}" aria-pressed=${e.duo?"true":"false"}
+      title="${h("Side by side: a watch and an iPhone","Side by side: a watch and a phone")}" @click=${()=>{e.duo||e.onBoth()}}>Both</button>`:s}
+  </div>`}var se=c`
+  /* The editor bar (renderTopBar): one row the mock's 58px tall, All
+     pages and the page picker at the left, the devices after them, and
+     Undo, Redo, the save status, ··· and Help at the right. It wraps on a
+     narrow editor, the right-hand group keeping together. */
+  .wa-bar.pe-bar { gap: 6px 7px; min-height: 58px; padding: 6px 12px; margin-bottom: 0; }
+  /* The right cluster pushes itself to the end: a spacer would only add a gap,
+     and this bar needs every pixel to stay on one line at 1184. */
+  .wa-bar.pe-bar > .spacer { display: none; }
+  .pe-bar button.tb-btn { height: 32px; border-radius: 999px; }
+  .pe-bar button.tb-btn:has(> svg.ui-icon) { display: inline-flex; align-items: center; gap: 6px; padding: 0 11px 0 9px; }
+  .pe-bar button.tb-btn.pe-bar-back:has(> svg.ui-icon) { padding: 0 6px 0 2px; }
+  .pe-bar button.tb-btn.pe-bar-help { padding: 0 9px; }
+  .pe-bar button.tb-btn svg.ui-icon { width: 14px; height: 14px; }
+  /* All pages, Undo and Redo are quiet: no outline until the pointer is on them. */
+  .pe-bar button.tb-btn.pe-bar-back, .pe-bar button.tb-btn.icon { border-color: transparent; background: transparent; color: var(--wa-label, var(--wa-ink)); }
+  .pe-bar button.tb-btn.pe-bar-back:hover, .pe-bar button.tb-btn.icon:hover:not(:disabled) { background: var(--wa-hover); color: var(--wa-ink); }
+  .pe-bar button.tb-btn.icon { width: 34px; padding: 0; display: inline-grid; place-items: center; }
+  .pe-bar button.tb-btn.icon svg.ui-icon { width: 17px; height: 17px; }
+  .pe-bar-div { flex: none; width: 1px; height: 24px; background: var(--wa-line-strong); }
+  .pe-bar-undo { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+  .pe-bar button.tb-btn:disabled { opacity: .4; cursor: default; }
+  .pe-bar .pop-menu .row:disabled { opacity: .5; cursor: default; }
+  .pe-bar .pop-menu .row:disabled:hover { background: transparent; }
+  /* The ··· menu hangs from its own button, not the bar's right edge. */
+  .pe-top-menu { position: relative; display: inline-flex; flex: none; }
+  .pe-menu { min-width: 240px; }
+  .pe-menu-facts {
+    display: flex; flex-direction: column; gap: 2px; max-width: 320px; padding: 7px 10px 8px; margin-bottom: 3px;
+    border-bottom: 1px solid var(--wa-line); font-size: 12px; line-height: 1.35; color: var(--wa-muted); white-space: normal;
+  }
+  .pe-menu-facts > b { font-size: 12.5px; font-weight: 600; color: var(--wa-ink); }
+  .pe-bar button.tb-btn.pe-bar-help.on { background: var(--wa-sel-bg); border-color: var(--wa-sel-ring); color: var(--wa-ink); }
+  /* Saved: quiet, in green with a check. Unsaved: the words in orange
+     with a dot, and Save in blue, the bar's one loud button. */
+  .pe-saved { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 0 2px; font-size: 12.5px; color: var(--wa-green); white-space: nowrap; }
+  .pe-saved svg.ui-icon { width: 14px; height: 14px; }
+  .pe-unsaved { display: inline-flex; align-items: center; gap: 7px; flex: none; font-size: 12.5px; font-weight: 500; color: var(--wa-hue-orange); white-space: nowrap; }
+  .pe-unsaved-dot { display: block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .wa-bar.pe-bar button.primary.save.pe-save {
+    height: 32px; min-height: 32px; padding: 0 16px; border-radius: 999px; border: 0; box-shadow: none;
+    background: var(--wa-hue-blue); color: var(--wa-chip-ink); font-size: 13px; font-weight: 600; opacity: 1;
+  }
+  .wa-bar.pe-bar button.primary.save.pe-save:hover:not(:disabled) { background: color-mix(in srgb, var(--wa-hue-blue) 88%, #000); }
+  .wa-bar.pe-bar button.primary.save.pe-save:focus-visible { box-shadow: var(--wa-ring); }
+  .wa-bar.pe-bar button.primary.save.pe-save:disabled { opacity: .7; cursor: progress; }
+  /* The right cluster: always together at the bar's end, after its divider,
+     so the save state sits in the same spot whatever the page is called. */
+  .pe-bar-right { display: inline-flex; align-items: center; gap: 4px; flex: none; margin-left: auto; }
+  .pe-bar-right > .pe-bar-div { margin-right: 2px; }
+  /* The devices after the name (renderBarTicks): "Shown on", the ticked
+     chips a size up from the cards', the dashed fold with the rest, then
+     "saves at once". The fold is always shown here, whatever the width: the
+     chip row only folds itself inside the old device strip. */
+  .pe-bar-on { position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
+  /* The devices pill and the chips it opens under it. */
+  .pe-bar-devs-w { position: relative; flex: none; }
+  button.pe-bar-devs {
+    display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 8px; border-radius: 999px;
+    border: 1px solid var(--wa-line-strong); background: var(--wa-field, transparent); color: var(--wa-ink); font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap;
+  }
+  button.pe-bar-devs:hover { border-color: color-mix(in srgb, var(--wa-ink) 30%, var(--wa-line-strong)); }
+  button.pe-bar-devs:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  button.pe-bar-devs.none { color: var(--wa-hue-amber, #e8b84a); }
+  button.pe-bar-devs svg.ui-icon { width: 12px; height: 12px; color: var(--wa-muted); }
+  .pe-bar-dots { display: inline-flex; }
+  .pe-bar-dots > i { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px var(--wa-bg); }
+  .pe-bar-dots > i + i { margin-left: -4px; }
+  .pe-bar-devs-back { position: fixed; inset: 0; z-index: 44; }
+  .pe-bar-on.pe-bar-devs-pop {
+    position: absolute; top: calc(100% + 8px); left: 0; z-index: 45; flex-direction: column; align-items: flex-start;
+    width: max-content; max-width: min(560px, 80vw); padding: 12px; border-radius: 14px;
+    background: var(--wa-card); box-shadow: inset 0 0 0 1px var(--wa-line-strong), var(--wa-shadow-pop);
+  }
+  .pe-bar-devs-pop .lt-ticks { flex-direction: column !important; align-items: stretch !important; gap: 8px; width: 100%; }
+  .pe-bar-devs-pop .lt-chips, .pe-bar-devs-pop wa-chip-row { flex-wrap: wrap; max-width: 100%; }
+  .pe-bar-devs-pop::before { content: "Tick each device that shows this page."; font-size: 12.5px; color: var(--wa-muted); }
+  .pe-bar-devs-pop wa-chip-row > .lt-chip.off:not(.add) { display: inline-flex; }
+  .pe-bar-on .lt-ticks { flex-direction: row; align-items: center; min-width: 0; }
+  .pe-bar-on .lt-lead { font-weight: 600; }
+  .pe-bar-on .lt-chips { gap: 6px; }
+  .pe-bar-on .lt-chip { height: 28px; padding: 0 9px 0 7px; font-size: 12px; border-color: color-mix(in srgb, var(--dc, var(--wa-muted)) 55%, transparent); }
+  .pe-bar-on .lt-chip.add { border-color: var(--wa-line-strong); }
+  .pe-bar-on .lt-box { width: 12px; height: 12px; }
+  /* "skips 2" stays in the chip's tooltip here: the line under the stage says
+     the same in full, and the bar has no room for it at 1184. */
+  .pe-bar-on .lt-chip .lt-skips { display: none; }
+  .pe-bar-on wa-chip-row > .lt-chip.off:not(.add) { display: none; }
+  .pe-bar-on wa-chip-row > .lt-fold { display: inline-flex; }
+  .pe-bar-on .lt-fold-pop .lt-chip { height: 26px; }
+  /* An untick's question and a refusal hang under the bar, over the stage. */
+  .pe-bar-on :is(.lt-ask, .lt-note) { position: absolute; top: calc(100% + 10px); left: 0; z-index: 45; width: max-content; max-width: min(460px, 80vw); }
+  .pe-bar-on .lt-note { padding: 7px 10px; border-radius: 10px; background: var(--wa-card); box-shadow: inset 0 0 0 1px var(--wa-line-strong), var(--wa-shadow-pop); }
+  .pe-bar-on .pe-lib-hint { max-width: 280px; font-size: 12px; line-height: 1.3; color: var(--wa-muted); }
+  /* The ring says which device the editor came from; the chip's tooltip says
+     it in words. */
+  .pe-bar-on .lt-chip em.lt-viewing { display: none; }
+  /* One line wherever it can fit: a long device name gives way first, then
+     the two quiet words. Only a phone-sized editor wraps. */
+  @container (min-width: 760px) {
+    .wa-bar.pe-bar { flex-wrap: nowrap; }
+    .pe-bar-on .lt-ticks, .pe-bar-on .lt-chipline, .pe-bar-on wa-chip-row { flex-wrap: nowrap; min-width: 0; }
+    .pe-bar-on wa-chip-row > .lt-chip { flex: 0 1 auto; min-width: 46px; }
+    .pe-bar-on wa-chip-row > .lt-fold { flex: none; }
+  }
+  @container (max-width: 1040px) {
+    .pe-bar .pe-bar-meta, .pe-bar-on .lt-saves { display: none; }
+  }
+
+  /* The page switcher's small grid button, beside the name it used to hide
+     behind. */
+  .pe-pp-wrap { position: relative; flex: none; }
+  .pe-pp {
+    display: inline-grid; place-items: center; width: 30px; height: 30px; margin: 0; padding: 0;
+    border: 1px solid var(--wa-line-strong); border-radius: 9px;
+    background: var(--wa-card); color: var(--wa-label, var(--wa-ink)); cursor: pointer;
+  }
+  .pe-pp svg.ui-icon { width: 15px; height: 15px; }
+  .pe-pp:hover, .pe-pp[aria-expanded="true"] { background: var(--wa-hover); color: var(--wa-ink); }
+  .pe-pp:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  /* The popover: under the button, as wide as four cards, never past the
+     editor's edge. */
+  .pe-pp-pop {
+    position: absolute; top: calc(100% + 8px); left: 0; z-index: 40;
+    width: min(720px, calc(100cqw - 2 * var(--cf-pad, 16px))); max-height: min(72vh, 680px); overflow-y: auto;
+    display: flex; flex-direction: column; gap: 14px; padding: 16px;
+    border: 1px solid var(--wa-line-strong); border-radius: var(--wa-r-lg, 16px);
+    background: var(--wa-card); color: var(--wa-ink); box-shadow: var(--wa-shadow-pop);
+  }
+  .pe-pp-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+  .pe-pp-top > strong { font-size: 15px; }
+  .pe-pp-count { font-size: 12.5px; color: var(--wa-muted); }
+  .pe-pp-find {
+    margin-left: auto; width: 220px; max-width: 100%; min-height: 34px; padding: 0 10px;
+    border: 1px solid var(--wa-line-strong); border-radius: var(--wa-r-sm, 8px);
+    background: var(--wa-input, var(--wa-card)); color: var(--wa-ink); font: inherit; font-size: 13.5px;
+  }
+  .pe-pp-find:focus { outline: none; box-shadow: var(--wa-ring); border-color: var(--wa-sel-ring); }
+  .pe-pp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+  .pe-pp-card {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; margin: 0;
+    padding: 14px 8px 10px; border: 1px solid var(--wa-line); border-radius: 14px;
+    background: var(--wa-panel); color: var(--wa-ink); font: inherit; cursor: pointer;
+  }
+  .pe-pp-card:hover:not(:disabled) { border-color: var(--wa-accent); }
+  .pe-pp-card:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .pe-pp-card.on { border-color: var(--wa-sel-ring); background: var(--wa-sel-bg); }
+  .pe-pp-card:disabled { opacity: .55; cursor: default; }
+  .pe-pp-card-name, .pe-pp-card-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pe-pp-card-name { font-size: 13.5px; font-weight: 600; }
+  .pe-pp-card-sub { font-size: 11.5px; color: var(--wa-muted); }
+  .pe-pp-tag {
+    position: absolute; top: 7px; right: 7px; padding: 2px 7px; border-radius: 999px;
+    background: var(--wa-primary-bg); color: var(--wa-primary-ink); font-size: 10.5px; font-weight: 600;
+  }
+  .pe-pp-card.pe-pp-new { justify-content: center; min-height: 150px; border-style: dashed; background: transparent; color: var(--wa-muted); }
+  .pe-pp-card.pe-pp-new:hover:not(:disabled) { color: var(--wa-ink); }
+  .pe-pp-plus svg.ui-icon { width: 22px; height: 22px; }
+  .pe-pp-none { font-size: 13px; color: var(--wa-muted); }
+  .pe-pp-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--wa-line); }
+  .pe-pp-board { margin-left: auto; }
+
+  .pe-seg {
+    display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px;
+    background: var(--wa-field, var(--wa-panel)); border: 1px solid var(--wa-line);
+  }
+  .pe-seg-btn {
+    margin: 0; padding: 5px 14px; border: 0; border-radius: 999px; background: none; color: var(--wa-muted);
+    font: inherit; font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer;
+  }
+  .pe-seg-btn:hover { color: var(--wa-ink); }
+  .pe-seg-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .pe-seg-btn.on { background: var(--wa-seg-on, var(--wa-card)); color: var(--wa-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .35); cursor: default; }
+
+  /* The stage's foot, top to bottom: the row the picked tile's states
+     float in, and the dock, one pill that ends with Preview on (Watch,
+     iPhone, Both) beside Live preview. All in the flow, so none of them
+     covers the device. */
+  .pe-dock-area { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; min-width: 0; }
+  .pe-dock > .pe-seg { flex: none; max-width: 100%; }
+  /* The states' row keeps its height whether a tile is picked or not, so
+     picking one never moves the device or refits it. The strip floats in
+     it and stays one line (its chips scroll sideways, \`.pe-state-chips\`),
+     so it never rises over the device above it. */
+  .pe-try-slot { position: relative; align-self: stretch; height: 32px; flex: none; }
+  .pe-dock-area > .stage-tools.pe-dock {
+    position: relative; top: auto; z-index: 8; margin: 0; height: auto; min-height: 46px; width: max-content; max-width: calc(100% - 8px);
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; padding: 6px; overflow: visible;
+    border-radius: 14px; background: var(--wa-card); border: 1px solid var(--wa-line-strong);
+    box-shadow: var(--wa-shadow-float, var(--wa-shadow-pop));
+  }
+  .pe-dock .pe-zoom-pct { min-width: 50px; text-align: center; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--wa-ink); }
+
+  /* + Add tile at the top of the stage: the stage's one loud button, big
+     and in blue with a soft glow of its own color, so it is found first. */
+  .pe-stage-add {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none;
+    margin: 0; padding: 9px 20px 9px 16px; border: 0; border-radius: 999px;
+    background: var(--wa-primary-bg); color: var(--wa-primary-ink); font: inherit; font-size: 14px; font-weight: 600; line-height: 18px; cursor: pointer;
+    box-shadow: 0 4px 18px color-mix(in srgb, var(--wa-primary-bg) 35%, transparent);
+  }
+  .pe-stage-add:hover:not(:disabled) { background: color-mix(in srgb, var(--wa-primary-bg) 88%, #000); }
+  .pe-stage-add:focus-visible { outline: none; box-shadow: var(--wa-ring), 0 4px 18px color-mix(in srgb, var(--wa-primary-bg) 35%, transparent); }
+  .pe-stage-add:disabled { opacity: .5; cursor: default; box-shadow: none; }
+  .pe-stage-add svg.ui-icon { width: 16px; height: 16px; }
+
+  /* The page's own view, in the tile inspector's frame (\`.ts-insp\`): the
+     page's card, the other cards under it, the Look card beside them. A
+     narrow column stands them one under the other, the Look card second. */
+  .pe-page-insp { min-width: 0; }
+  .pe-pg > .pe-pg-top { order: 1; }
+  .pe-pg > .ts-grp.ts-look { order: 2; }
+  .pe-pg > .pe-pg-side { order: 3; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  @container insp (min-width: 860px) {
+    .pe-pg.ts-insp { grid-template-rows: auto 1fr; }
+    .pe-pg > .pe-pg-top { grid-column: 1; grid-row: 1; }
+    .pe-pg > .pe-pg-side { grid-column: 1; grid-row: 2; }
+    .pe-pg > .ts-grp.ts-look { grid-column: 2; grid-row: 1 / -1; }
+  }
+  /* The page's card: its name as a tile's, then the devices it is on. */
+  .pe-pg-top .pe-page-name { display: grid; grid-template-columns: var(--ts-top-lab) minmax(0, 1fr); align-items: center; gap: 10px; margin: 0; padding: 0; min-height: 0; }
+  .pe-pg-top .pe-page-name > span:first-child { font-size: 14px; font-weight: 500; color: var(--wa-ink); }
+  .pe-pg-top .pe-page-name > input { width: 100%; height: 40px; padding: 0 12px; font-size: 15px; font-weight: 600; border-radius: 10px; }
+  .pe-pg-devs { display: flex; flex-direction: column; min-width: 0; padding-top: 10px; border-top: 1px solid var(--wa-line); }
+  .pe-pg-devs > .ts-top-lab { min-height: 26px; }
+  /* The foot: how to reach a tile at the left, Delete page at the right. */
+  .pe-pg-foot > .pe-no-tile { flex: 1 1 200px; margin: 0; padding: 0; border: 0; border-radius: 0; }
+  .pe-pg-foot > .pe-no-tile > p { font-size: 12px; }
+  /* The other cards: each in its own hue. A plain card's rows start under
+     its heading; one that folds (a smart page's rules, a map page's map)
+     wears the same shape and keeps its chevron. */
+  .pe-pg .ts-grp[data-group="watch"] { --ts-hue: 72, 206, 190; }
+  .pe-pg .ts-grp[data-group="switcher"] { --ts-hue: 124, 140, 255; }
+  .pe-pg .ts-grp > .sec-b { margin: 8px 14px 12px; padding: 0; }
+  .pe-pg .ts-grp.ts-look > .sec-b { margin: 8px 14px 10px; }
+  .pe-pg .sec { margin: 0; border-radius: 16px; box-shadow: var(--wa-shadow-card, 0 1px 2px rgba(0, 0, 0, .12)), inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent); }
+  .pe-pg .sec-h { height: 38px; }
+  .pe-pg .sec-h::before { content: ""; display: block; flex: none; width: 3px; height: 13px; border-radius: 2px; background: var(--c); }
+  .pe-pg .sec-h h4 { font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .pe-pg .sec-h .swatch { display: none; }
+
+  /* No tile selected: the page's own cards, then a quiet line saying how
+     to reach a tile (a dashed hairline, muted), then Delete page. */
+  /* The page's "This page" rows (Jesse's pick A, 2026-12-17): each a tinted
+     icon, a title over what it holds, and a chevron, opening its card in
+     place with the card's own heading left out (the row says it). */
+  .pe-pg.pe-pg-list { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+  .pe-rows-h { margin: 6px 2px 0; font-size: 12px; font-weight: 650; color: var(--wa-muted); letter-spacing: .01em; }
+  .pe-rows { display: flex; flex-direction: column; gap: 4px; }
+  .pe-row { border-radius: 12px; }
+  .pe-row-name { padding: 4px 0 6px; }
+  .pe-row-name > .field.pe-page-name { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 10px; margin: 0; }
+  .pe-row-name > .field.pe-page-name > span { font-size: 13px; color: var(--wa-muted); padding-left: 4px; }
+  .pe-row-fold.open { background: color-mix(in srgb, var(--wa-ink) 3%, transparent); box-shadow: inset 0 0 0 1px var(--wa-line); }
+  button.pe-row-h {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 7px 10px; border: 0; border-radius: 12px;
+    background: none; color: var(--wa-ink); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s ease-out;
+  }
+  button.pe-row-h:hover { background: color-mix(in srgb, var(--wa-ink) 5%, transparent); }
+  button.pe-row-h:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .pe-row-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: var(--h); background: color-mix(in srgb, var(--h) 17%, transparent); }
+  .pe-row-ic svg { width: 16px; height: 16px; }
+  .pe-row-t { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .pe-row-t > b { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+  .pe-row-t > small { font-size: 12.5px; color: var(--wa-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pe-row-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ts-blue, var(--wa-hue-blue, #4c8dff)); }
+  .pe-row-ch { flex: none; color: var(--wa-muted); transition: transform .2s ease-out; }
+  .pe-row-ch svg { width: 14px; height: 14px; }
+  .pe-row-fold.open .pe-row-ch { transform: rotate(90deg); }
+  .pe-row-b { padding: 2px 12px 14px; animation: ts-reveal .18s ease-out; }
+  .pe-row-b > .ts-grp { box-shadow: none !important; background: none !important; border: 0 !important; padding: 0 !important; margin: 0; }
+  .pe-row-b > .ts-grp > .ts-grp-h { display: none; }
+  .pe-row-b > .pe-pg-devs > .ts-top-lab { display: none; }
+  .pe-pg-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 12px; padding-top: 12px; box-shadow: inset 0 1px 0 var(--wa-line); }
+  .pe-pg-end > .pe-no-tile { flex: 1; margin: 0; padding: 0; border: 0; }
+  /* Delete page looks like Delete tile: a red outlined pill. */
+  .pe-pg-end > button.pe-del-page { height: 30px; padding: 0 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--wa-need) 55%, transparent); color: var(--wa-need); background: none; font-weight: 600; }
+  .pe-pg-end > button.pe-del-page:hover { background: color-mix(in srgb, var(--wa-need) 10%, transparent); }
+  @media (prefers-reduced-motion: reduce) { .pe-row-b { animation: none; } .pe-row-ch { transition: none; } }
+  /* The page's start card and its Add a tile (Jesse's pick A, 2026-12-17). */
+  .pe-start { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; }
+  .pe-start-card {
+    display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px;
+    background: color-mix(in srgb, var(--wa-accent) 9%, var(--wa-card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-accent) 28%, var(--wa-line));
+  }
+  .pe-start-pic { position: relative; flex: none; width: 62px; height: 52px; border-radius: 13px; background: var(--wa-bg); display: grid; place-items: center; }
+  .pe-start-pic > i {
+    width: 40px; height: 28px; border-radius: 8px;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--wa-hue-amber, #e8b84a) 90%, #fff), color-mix(in srgb, var(--wa-hue-amber, #e8b84a) 55%, #000));
+  }
+  .pe-start-pic > svg { position: absolute; right: 6px; bottom: 4px; width: 18px; height: 18px; color: var(--wa-ink); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
+  .pe-start-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .pe-start-t > b { font-size: 14.5px; font-weight: 650; color: var(--wa-ink); }
+  .pe-start-t > span { font-size: 12.5px; line-height: 1.45; color: var(--wa-muted); }
+  button.pe-start-add {
+    display: flex; align-items: center; justify-content: center; gap: 8px; height: 42px; border: 0; border-radius: 12px;
+    background: var(--wa-primary-bg); color: var(--wa-primary-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: filter .15s ease-out, transform .2s cubic-bezier(.3, 1.45, .5, 1);
+  }
+  button.pe-start-add:hover:not(:disabled) { filter: brightness(1.08); }
+  button.pe-start-add:active:not(:disabled) { transform: scale(.98); }
+  button.pe-start-add:disabled { opacity: .5; cursor: default; }
+  button.pe-start-add:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  button.pe-start-add svg { width: 15px; height: 15px; }
+  .pe-no-tile {
+    display: flex; align-items: center; gap: 10px; margin: 12px 0 0; padding: 10px 12px;
+    border: 1px dashed var(--wa-line-strong); border-radius: var(--wa-lc-r);
+  }
+  .pe-no-tile > p { margin: 0; flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.4; color: var(--wa-muted); overflow-wrap: anywhere; }
+  .pe-no-tile-ic { display: grid; place-items: center; flex: none; color: var(--wa-muted); }
+  .pe-no-tile-ic svg { width: 16px; height: 16px; }
+  .pe-add-first { flex: none; }
+  .pe-page-acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 0; }
+  .pe-page-acts > .pe-btn { flex: 1 1 0; min-width: 0; min-height: 30px; font-size: 12.5px; white-space: normal; overflow-wrap: anywhere; }
+  .pe-page-acts > .pe-btn.pe-danger { align-self: auto; border-color: color-mix(in srgb, var(--wa-need) 55%, var(--wa-line-strong)); background: transparent; }
+  .pe-page-acts > .pe-btn.pe-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--wa-need) 10%, transparent); }
+
+  .pe-stage-top { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; flex: none; min-width: 0; }
+  /* The name in place: a plain title at rest, a faint well and a pencil
+     under the pointer, the field's own ring while typed in. The hidden copy
+     of the words sizes the box, with the pencil's room kept at its end so
+     the words beside it do not move when it shows. */
+  .pe-name {
+    position: relative; display: inline-grid; flex: 0 1 auto; min-width: 72px; max-width: 320px;
+    font-family: var(--wa-head-font, inherit); font-size: 18px; font-weight: var(--wa-head-weight, 500); letter-spacing: -.01em;
+  }
+  .pe-name::after {
+    content: attr(data-size); grid-area: 1 / 1; visibility: hidden; height: 0; overflow: hidden; white-space: pre;
+    padding: 0 27px 0 10px; border-inline: 1px solid transparent; font: inherit;
+  }
+  .wa-bar.pe-bar .pe-name > input.pe-name-in {
+    grid-area: 1 / 1; width: 100%; min-width: 0; height: 32px; min-height: 32px; margin: 0; padding: 0 20px 0 9px;
+    border: 1px solid transparent; border-radius: 7px; background: transparent; box-shadow: none;
+    color: var(--wa-ink); font: inherit; text-overflow: ellipsis; cursor: text;
+  }
+  .wa-bar.pe-bar .pe-name:hover > input.pe-name-in:not(:disabled) { background: var(--wa-hover); border-color: transparent; }
+  .wa-bar.pe-bar .pe-name > input.pe-name-in:focus,
+  .wa-bar.pe-bar .pe-name > input.pe-name-in:focus-visible { outline: none; padding-right: 9px; background: var(--wa-input, var(--wa-card)); border-color: var(--wa-sel-ring); box-shadow: var(--wa-ring); }
+  .wa-bar.pe-bar .pe-name > input.pe-name-in:disabled { opacity: 1; cursor: default; }
+  .pe-name-pen {
+    position: absolute; top: 50%; right: 6px; width: 13px; height: 13px; margin-top: -6.5px; color: var(--wa-muted);
+    opacity: 0; pointer-events: none;
+  }
+  .pe-name:hover > .pe-name-pen { opacity: 1; }
+  .pe-name:has(> input:focus) > .pe-name-pen, .pe-name:has(> input:disabled) > .pe-name-pen { opacity: 0; }
+  .pe-bar-meta { flex: none; font-size: 12px; color: var(--wa-muted); white-space: nowrap; }
+  /* The inspector's Page: Name, on the row the mock draws, over the cards. */
+  .pe-page-name { margin: 8px 0 10px; padding: 0 10px; --wa-lab: 96px; }
+  /* With Hints off, a plain hint is hidden. A warning, an error, a status, or
+     a hint marked keep (an empty list, why a setting is greyed) still shows,
+     as the complication editor's "?" does. */
+  .insp-body[data-help="off"] .hint:not(.warn):not(.err):not(.keep):not([role="status"]):not(.value-pop .hint) { display: none; }
+`;export{U as a,_ as b,F as c,W as d,G as e,Q as f,C as g,ee as h,ae as i,te as j,ne as k,ie as l,re as m,oe as n,pe as o,de as p,se as q};

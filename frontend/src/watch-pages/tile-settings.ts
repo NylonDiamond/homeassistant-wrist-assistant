@@ -800,9 +800,20 @@ export interface TileSettingsExtras {
   /** The page editor's side card (Jesse's pick A, 2026-12-17): the settings
    * under tabs (`TILE_TABS`), one tab at a time, rather than as cards. */
   tabs?: true;
+  /** The tile's Quick menu (`wa-tile-quick-menu`), the round menu its
+   * entity opens on the watch: under Interaction, above Hold and slide
+   * (Jesse, 2026-12-17). Nothing for a tile with no entity. */
+  quickMenu?: () => TemplateResult | typeof nothing;
 }
 
 // ── the inspector's tabs ─────────────────────────────────────────────────
+
+/** The Quick menu box's title and line, under Interaction. */
+export const TILE_QUICK_MENU_TITLE = "Quick menu";
+export const TILE_QUICK_MENU_HINT = "Hold the tile on the watch and slide to the middle. A round menu opens around it.";
+
+/** The line under Hold and slide, under Interaction. */
+export const TILE_SLIDE_HINT = "Hold the tile on the watch, then slide up, down, left or right. Click a way to pick what it does.";
 
 /** A tab of the side card: the tile's own kind (a template, a camera),
  * Look and Interaction. Look holds all that is drawn: the colors, the
@@ -1881,13 +1892,19 @@ function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): Template
   </div>`;
   const tapTab = () => {
     const tap = partsOfTab.tap.filter((p) => t.top.includes(p));
+    const quick = ex.quickMenu?.() ?? nothing;
     return html`<div class="ts-top ts-tab-top">
         ${tap.includes("tap") ? html`<div class="ts-top-row ts-top-alone">${t.large(tap, "tap")}</div>` : nothing}
         ${tap.filter((p) => !LARGE_PARTS.has(p)).map((p) => renderTopRows(host, p, t.changedOf(p), ex))}
       </div>
+      ${quick === nothing ? nothing : html`<section class="ts-run ts-groups ts-tab-qm" data-group="quick" aria-label=${TILE_QUICK_MENU_TITLE}>
+        <div class="ts-run-h"><h4 class="ts-run-t">${TILE_QUICK_MENU_TITLE}</h4></div>
+        <p class="ts-tab-hint">${TILE_QUICK_MENU_HINT}</p>
+        ${quick}
+      </section>`}
       ${t.slide.length === 0 ? nothing : html`<section class="ts-run ts-groups ts-tab-slide" data-group="slide" aria-label=${TILE_INSPECTOR_GROUP_WORDS.slide.title}>
         <div class="ts-run-h"><h4 class="ts-run-t">${TILE_INSPECTOR_GROUP_WORDS.slide.title}</h4></div>
-        <p class="ts-tab-hint">Hold the tile on the watch, then slide. Click a way to pick what it does.</p>
+        <p class="ts-tab-hint">${TILE_SLIDE_HINT}</p>
         ${t.slide.map((p) => renderPart(host, p, t.changedOf(p), ex, "none"))}
       </section>`}`;
   };
@@ -5559,8 +5576,9 @@ export const tileSettingsStyles = css`
   .ts-tab-panel .ts-run-h { margin: 6px 0 2px; }
   .ts-tab-panel .ts-run-t { font-size: 12px; font-weight: 650; color: var(--wa-muted); letter-spacing: .01em; }
   .ts-tab-panel > .ts-run + .ts-run { padding-top: 14px; box-shadow: inset 0 1px 0 var(--wa-line); }
-  .ts-tab-slide { padding-top: 14px !important; box-shadow: inset 0 1px 0 var(--wa-line) !important; }
+  .ts-tab-slide, .ts-tab-qm { padding-top: 14px !important; box-shadow: inset 0 1px 0 var(--wa-line) !important; }
   .ts-tab-look { display: flex; flex-direction: column; gap: 14px; }
+  .ts-tab-qm > wa-tile-quick-menu { margin-top: -2px; }
   .ts-tab-hint { margin: 0 0 6px; font-size: 12.5px; line-height: 1.35; color: var(--wa-muted); }
   .ts-tab-shows .ts-tab-top { padding: 0; }
   /* Room under the last part, so the pinned foot never covers it. */
@@ -5592,14 +5610,14 @@ export const tileSettingsStyles = css`
   .ts-tab-panel .ts-top.ts-look-lead, .ts-tab-panel > .ts-top.ts-tab-top, .ts-tab-panel .ts-tab-shows > .ts-tab-top {
     display: flex; flex-direction: column; gap: 8px;
   }
-  .ts-tab-panel .ts-look-lead > *, .ts-tab-panel .ts-tab-top > *, .ts-insp.ts-tabbed .ts-tab-panel > .ts-tab-slide,
+  .ts-tab-panel .ts-look-lead > *, .ts-tab-panel .ts-tab-top > *, .ts-insp.ts-tabbed .ts-tab-panel > .ts-tab-slide, .ts-insp.ts-tabbed .ts-tab-panel > .ts-tab-qm,
   .ts-tab-panel .ts-run[data-group="back"] .ts-sec, .ts-tab-panel .ts-run[data-group=back] .ts-sec, .ts-tab-panel > .ts-grp .ts-sec {
     margin: 0; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--wa-ink) 3.5%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent);
   }
   .ts-insp.ts-tabbed .ts-tab-panel .ts-tab-top > * { padding: 12px 14px !important; margin: 0 !important; }
   .ts-insp.ts-tabbed .ts-tab-panel .ts-tab-top > section.ts-top-rows { padding: 6px 14px !important; }
-  .ts-insp.ts-tabbed .ts-tab-panel > .ts-tab-slide { padding: 12px 14px !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent) !important; }
+  .ts-insp.ts-tabbed .ts-tab-panel > .ts-tab-slide, .ts-insp.ts-tabbed .ts-tab-panel > .ts-tab-qm { padding: 12px 14px !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent) !important; }
   .ts-tab-panel .ts-run-h { margin: 6px 2px 0; }
   .ts-tab-panel > .ts-run + .ts-run { padding-top: 0; box-shadow: none; }
   .ts-tab-panel .ts-run { display: flex; flex-direction: column; gap: 8px; }

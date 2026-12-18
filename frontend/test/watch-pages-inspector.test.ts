@@ -526,7 +526,7 @@ describe("the tile's cards", () => {
     const tap = panel(tabs.tap);
     expect([...tap.matchAll(/<section class="ts-sec ts-top-(?:part|rows)" data-part=(\w+)/g)].map((m) => m[1])).toEqual(["tap", "tapAnimation", "ask"]);
     expect(tap.indexOf("data-part=ask")).toBeLessThan(tap.indexOf(`data-group="slide"`));
-    expect(tap).toContain(`<p class="ts-tab-hint">Hold the tile on the watch, then slide.`);
+    expect(tap).toContain(`<p class="ts-tab-hint">Hold the tile on the watch, then slide up, down, left or right.`);
     expect(tap).not.toContain("data-part=visibility");
     // After the lead: What is on the tile, Background and effects, then When
     // it shows.

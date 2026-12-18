@@ -429,6 +429,8 @@ import {
   stageZoomOut,
 } from "./stage.js";
 import { STAGE_FILL_MAX, type StageFillDrawing, StageFitWatch } from "./stage-fit.js";
+import { tileHasQuickMenu } from "../watch-menus/tile-quick-menu.js";
+import type { MenuTargets } from "../watch-menus/model.js";
 
 // The entry file asks whether a page draft holds edits before it lets the
 // person leave; it cannot import this chunk to find out, so the chunk tells it.
@@ -5647,9 +5649,33 @@ export class WaPageEditor extends LitElement {
         head,
         foot: this.renderTileFootRow(page, tile),
         tabs: true,
+        quickMenu: () => this.renderQuickMenu(page, tile),
       })}
       ${this.renderResizeLoss(tile)}
     </div>`;
+  }
+
+  /** The tile's Quick menu under Interaction (`wa-tile-quick-menu`): the
+   * Entity quick menu its entity opens on the page's devices. Nothing for a
+   * tile with no entity. Never drawn on the previews. */
+  private renderQuickMenu(page: WatchPage, tile: WatchPageTile): TemplateResult | typeof nothing {
+    const entityId = tileEntityId(tile);
+    if (!tileHasQuickMenu(entityId) || isVirtualTileKind(tileKind(entityId)) || this.hass === undefined) return nothing;
+    const lib = this.lib.library;
+    const owners = lib === undefined ? [] : devicesFor(lib, "pages", watchPageId(page));
+    return html`<wa-tile-quick-menu .hass=${this.hass} .icons=${this.memoIcons()} .entityId=${entityId}
+      .library=${lib} .store=${this.lib.store} .owners=${owners} .devices=${this.linkDevices}
+      .targets=${this.quickMenuTargets()} .catalogKnown=${this.catalog !== undefined}
+      .statusPagesKnown=${this.statusPagesRecord !== undefined}
+      .httpLibrary=${this.httpLibrary === undefined ? undefined : this.httpLibrary.revision > 0 ? "held" : "empty"}></wa-tile-quick-menu>`;
+  }
+
+  /** What a quick menu slot can point at: the library's pages, and the
+   * status pages and HTTP actions the preview device knows. */
+  private quickMenuTargets(): MenuTargets {
+    const catalog = this.pickerCatalog;
+    const pages = this.lib.library === undefined ? [] : libraryItems(this.lib.library, "pages").map((p) => ({ id: p.id, name: p.name }));
+    return { pages, statusPages: catalog?.statusPages ?? [], httpActions: catalog?.httpActions ?? [] };
   }
 
   /** The selected tile on each picture, where its lit part is marked

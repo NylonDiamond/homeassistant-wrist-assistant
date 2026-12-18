@@ -43,6 +43,9 @@ import {
   setTileTab,
   openTileFoldOf,
   TILE_TAB_WORDS,
+  TILE_QUICK_MENU_HINT,
+  TILE_QUICK_MENU_TITLE,
+  TILE_SLIDE_HINT,
   TILE_TABS,
   tileInspectorParts,
   tileTabOfPart,
@@ -977,6 +980,20 @@ describe("the side card's tabs", () => {
     expect(panel(look)).toContain(`<section class="ts-run ts-groups ts-tab-shows" aria-label="When it shows">`);
     expect(panel(look)).toContain("data-group=on ");
     expect(look).not.toContain("data-part=tap ");
+  });
+
+  it("puts the Quick menu box under the tap's own parts and above Hold and slide, only when the page editor gives one", () => {
+    const { host } = tileHost(tile("light.desk"));
+    setTileTab(host.uiState, TILE_ID, "tap");
+    expect(panel(tabbed(host))).not.toContain(`data-group="quick"`);
+    const menu = { strings: [`<div class="the-menu"></div>`], values: [] };
+    const text = panel(flat(renderTileInspector(host, { tabs: true, quickMenu: () => menu as never })));
+    expect(text).toContain(`<h4 class="ts-run-t">${TILE_QUICK_MENU_TITLE}</h4>`);
+    expect(text).toContain(`<p class="ts-tab-hint">${TILE_QUICK_MENU_HINT}</p>`);
+    expect(text.indexOf("data-part=ask")).toBeLessThan(text.indexOf(`data-group="quick"`));
+    expect(text.indexOf(`class="the-menu"`)).toBeGreaterThan(text.indexOf(`data-group="quick"`));
+    expect(text.indexOf(`class="the-menu"`)).toBeLessThan(text.indexOf(`data-group="slide"`));
+    expect(text).toContain(`<p class="ts-tab-hint">${TILE_SLIDE_HINT}</p>`);
   });
 
   it("opens a tab on a click, for the tile it is on", () => {

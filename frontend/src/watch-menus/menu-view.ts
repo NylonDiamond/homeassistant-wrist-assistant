@@ -612,6 +612,7 @@ function addAt(host: MenusViewHost, ref: MenuListRef, position?: string): void {
 export {
   RING_RADIUS as MENU_RING_RADIUS,
   addAt as addMenuSlotAt,
+  renderSlotInspector as renderMenuSlotInspector,
   glyph as menuGlyph,
   listLabel as menuListLabel,
   plural as menuPlural,
