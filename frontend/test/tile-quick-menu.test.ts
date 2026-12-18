@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { libraryOf } from "../src/library/model.js";
 import "../src/watch-menus/tile-quick-menu.js";
 import {
+  ringPlaceAt,
   tileHasQuickMenu,
   tileQuickMenuDomain,
   tileQuickMenuSets,
@@ -60,5 +61,13 @@ describe("the Quick menu box", () => {
     // Gone in the edit: gone in the newer one too.
     const both = addWatchMenuOverride(theirs, "light.desk");
     expect(watchMenuOverrideIds(withEntityMenuOf(both, base, "light.desk"))).toEqual(["switch.fan"]);
+  });
+
+  it("drops a dragged slot on the nearest place by angle, and on none over the tile", () => {
+    expect(ringPlaceAt(0, -86)).toBe("topCenter");
+    expect(ringPlaceAt(80, 10)).toBe("rightCenter");
+    expect(ringPlaceAt(-60, 60)).toBe("bottomLeft");
+    expect(ringPlaceAt(-70, -50)).toBe("topLeft");
+    expect(ringPlaceAt(10, 10)).toBeUndefined();
   });
 });

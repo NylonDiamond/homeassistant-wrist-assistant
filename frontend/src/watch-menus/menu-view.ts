@@ -612,7 +612,6 @@ function addAt(host: MenusViewHost, ref: MenuListRef, position?: string): void {
 export {
   RING_RADIUS as MENU_RING_RADIUS,
   addAt as addMenuSlotAt,
-  renderSlotInspector as renderMenuSlotInspector,
   glyph as menuGlyph,
   listLabel as menuListLabel,
   plural as menuPlural,
@@ -1163,6 +1162,19 @@ export function menuWhereCells(host: Pick<MenusViewHost, "document" | "hass" | "
     if (holder !== undefined) cell.holder = { name: menuSlotName(host, holder), ...slotLook(holder) };
     return cell;
   });
+}
+
+/** A slot's parts for a smaller card than the inspector's (the page
+ * editor's Quick menu box): what its action says of itself, its own fields
+ * and skip conditions, and its Voice body when it has one. */
+export function menuSlotDetails(host: MenusViewHost, ref: MenuListRef, slot: JsonObject): { fields: TemplateResult; voice: TemplateResult | undefined; known: boolean } {
+  const raw = slotActionType(slot);
+  const spec = watchMenuAction(raw);
+  const fields = html`${spec?.description ? html`<div class="mi-desc">${spec.description}</div>` : nothing}
+    ${watchMenuActionNeedsInstances(raw) ? html`<div class="hint keep">Only for a watch with more than one Home Assistant.</div>` : nothing}
+    ${(spec?.payload ?? []).map((p) => payloadField(host, ref, slot, raw, p))}
+    ${renderSkipConditions(host, ref, slot)}`;
+  return { fields, voice: renderSlotVoiceBody(host, ref, slot), known: spec !== undefined };
 }
 
 function renderSlotInspector(host: MenusViewHost, ref: MenuListRef, slot: JsonObject): TemplateResult {
