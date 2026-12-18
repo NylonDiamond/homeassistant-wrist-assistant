@@ -239,7 +239,11 @@ export const PAGE_INSPECTOR_WIDTH_KEY = "wrist-assistant-panel.pages.inspector-w
  * stage keeps beside it, CSS px. */
 export const PAGE_INSPECTOR_MIN = 340;
 /** The settings column's width until its gutter is dragged. */
-export const PAGE_INSPECTOR_WIDTH = 480;
+export const PAGE_INSPECTOR_WIDTH = 540;
+/** The widest the settings card goes, dragged or not: past it the tabs'
+ * rows spread into wide gaps (Jesse, 2026-12-17). Its default is this
+ * width wherever the stage keeps its least beside it. */
+export const PAGE_INSPECTOR_MAX = 540;
 export const PAGE_STAGE_MIN = 420;
 
 /** The settings column's width as last dragged, or undefined for the

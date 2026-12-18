@@ -25,6 +25,7 @@ import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-
 import type { NameFieldInput } from "../src/watch-pages/page-frame.js";
 import { pageDevicesText, stageHiddenReason, stageHiddenText, watchPageCopy } from "../src/watch-pages/page-editor.js";
 import {
+  PAGE_INSPECTOR_MAX,
   PAGE_INSPECTOR_MIN,
   PAGE_INSPECTOR_WIDTH,
   PAGE_STAGE_MIN,
@@ -255,7 +256,7 @@ describe("the editor bar", () => {
     const bar = barOf(text);
     expect(bar).toContain(`class="tb-btn tb-back pe-bar-back" title=Back to the Pages board`);
     expect(bar).toContain("<span>All pages</span>");
-    const order = [`pe-bar-back"`, `class="pe-pp"`, `class="pe-name"`, `class="pe-bar-meta"`, `class="pe-bar-devs `, `class="spacer"`, `class="pe-bar-right"`, `aria-label="Undo"`, `aria-label="Redo"`, `class="pe-saved"`, `class="tb-btn tb-more"`, `pe-bar-help`]
+    const order = [`pe-bar-back"`, `class="pe-pp"`, `class="pe-name"`, `class="pe-bar-meta"`, `class="pe-bar-on pe-bar-inline `, `class="spacer"`, `class="pe-bar-right"`, `aria-label="Undo"`, `aria-label="Redo"`, `class="pe-saved"`, `class="tb-btn tb-more"`, `pe-bar-help`]
       .map((p) => bar.indexOf(p));
     expect(order.every((i) => i > -1), String(order)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -284,8 +285,14 @@ describe("the editor bar", () => {
     expect(text).not.toContain("pe-pp-pop");
   });
 
-  it("folds the devices into one pill after the name, which opens Shown on with ticked devices as checkboxes, the rest folded, with no saves at once", () => {
+  it("stands the ticked devices after the name while they fit, else folds them into one pill which opens Shown on with ticked devices as checkboxes, the rest folded, with no saves at once", () => {
     const { el, whole, owners } = withLibrary();
+    // While they fit: the ticks themselves, in the bar, and no pill.
+    const wide = barOf(whole());
+    expect(wide).toMatch(/<div class="pe-bar-on pe-bar-inline "[^>]*aria-label=Which devices do you want this on\?>/);
+    expect(wide).toContain(`role="checkbox"`);
+    expect(wide).not.toContain("pe-bar-devs");
+    el.barFold = true;
     const shut = barOf(whole());
     // Shut: one pill saying how many devices, and no ticks.
     expect(shut).toMatch(/<button type="button" class="pe-bar-devs " aria-expanded=false aria-haspopup="true"/);
@@ -735,8 +742,11 @@ describe("the stage's quiet tiles", () => {
     expect(call("inspectorColumnStyle")).toBe(style);
     expect(body()).toContain(style);
     // A dragged width wins, as it always has.
-    el.inspectorWidth = 600;
-    expect(call("inspectorColumnStyle")).toBe(`--pe-insp-col:clamp(${PAGE_INSPECTOR_MIN}px, 600px, ${most})`);
+    el.inspectorWidth = 400;
+    expect(call("inspectorColumnStyle")).toBe(`--pe-insp-col:clamp(${PAGE_INSPECTOR_MIN}px, 400px, ${most})`);
+    // Never past the widest a card goes, dragged or not.
+    el.inspectorWidth = 900;
+    expect(call("inspectorColumnStyle")).toBe(`--pe-insp-col:clamp(${PAGE_INSPECTOR_MIN}px, ${PAGE_INSPECTOR_MAX}px, ${most})`);
     // A stacked editor has one column and no width at all.
     el.inspectorWidth = undefined;
     el.hostWidth = 760;

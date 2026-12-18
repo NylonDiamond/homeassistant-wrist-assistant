@@ -40,7 +40,7 @@ import { type EntityPickSource, areaLookup, checkField, colorField, entityField,
 import { WATCH_TILE_ENTITY_DOMAINS, isWatchTileEntityChoice, setWatchTileEntity } from "./tile-entity.js";
 import { sectionCard } from "../editor-chrome.js";
 import { goToWatchHttpActions } from "../shell.js";
-import { uiIcon } from "../ui-icons.js";
+import { type UiIconName, uiIcon } from "../ui-icons.js";
 import {
   type WatchTileStylingTask,
   clearWatchTileStateOverrides,
@@ -837,6 +837,12 @@ export function tileTabOfPart(part: TileInspectorPart): TileTab | undefined {
   const group = TILE_INSPECTOR_PARTS.find(([p]) => p === part)?.[1];
   return group === undefined ? undefined : TAB_OF_GROUP[group];
 }
+
+/** Each tab's color and icon, on its pill when shown. */
+const TAB_HUES: Readonly<Record<TileTab, string>> = {
+  kind: "var(--wa-hue-green, #4cc38a)", look: "var(--wa-hue-orange, #f0a23b)", tap: "var(--wa-hue-blue, #5e9beb)", more: "var(--wa-hue-purple, #a78bfa)",
+};
+const TAB_ICONS: Readonly<Record<TileTab, UiIconName>> = { kind: "content", look: "look", tap: "tap", more: "sliders" };
 
 /** When the tile shows and its size: top parts, but drawn last in More,
  * not under the tap (the judges of 2026-12-17 never looked for them there). */
@@ -1852,10 +1858,14 @@ function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): Template
     pick(next);
     requestAnimationFrame(() => list.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus());
   };
-  const bar = tabs.length < 2 ? nothing : html`<div class="ts-tabs" role="tablist" aria-label="Tile settings" @keydown=${onKey}>
-    ${tabs.map((tab) => html`<button type="button" role="tab" class="ts-tab ${tab === shown ? "on" : ""}" data-tab=${tab}
+  // One sliding pill under the shown tab, in that tab's own color (Jesse,
+  // 2026-12-17: the tabs did not stand out).
+  const at = shown === undefined ? 0 : tabs.indexOf(shown);
+  const bar = tabs.length < 2 ? nothing : html`<div class="ts-tabs" role="tablist" aria-label="Tile settings" @keydown=${onKey}
+    style=${`--n:${tabs.length};--i:${at};--tab-h:${TAB_HUES[shown ?? "look"]}`}>
+    ${tabs.map((tab) => html`<button type="button" role="tab" class="ts-tab ${tab === shown ? "on" : ""}" data-tab=${tab} style=${`--h:${TAB_HUES[tab]}`}
       id=${`ts-tab-${tab}`} aria-controls="ts-tab-panel" aria-selected=${tab === shown ? "true" : "false"} tabindex=${tab === shown ? "0" : "-1"}
-      @click=${() => pick(tab)}>${word(tab)}${partsOfTab[tab].some(t.changedOf) ? html`<i class="ts-tab-dot" title="Something here is not the default" aria-label="changed"></i>` : nothing}</button>`)}
+      @click=${() => pick(tab)}><span class="ts-tab-ic" aria-hidden="true">${uiIcon(TAB_ICONS[tab])}</span>${word(tab)}${partsOfTab[tab].some(t.changedOf) ? html`<i class="ts-tab-dot" title="Something here is not the default" aria-label="changed"></i>` : nothing}</button>`)}
   </div>`;
   const tapTab = () => {
     const tap = partsOfTab.tap.filter((p) => t.top.includes(p));
@@ -5485,22 +5495,34 @@ export const tileSettingsStyles = css`
   .ts-insp.ts-tabbed { display: flex; flex-direction: column; align-items: stretch; gap: 0; min-height: 100%; }
   .ts-insp.ts-tabbed > .ts-top.ts-tab-head { box-shadow: none; background: none; border: 0; padding: 0 0 12px; gap: 12px; }
   .ts-tab-entity { margin: 0; }
+  /* The tabs as one segmented control: a track, the tabs at equal widths,
+     and one pill in the shown tab's color that slides under it. */
   .ts-tabs {
-    position: sticky; top: 0; z-index: 4; display: flex; gap: 2px; margin: 0 -16px; padding: 0 12px;
+    position: sticky; top: 0; z-index: 4; display: flex; margin: 0 -16px; padding: 8px 16px 10px;
     background: var(--wa-bg); box-shadow: inset 0 -1px 0 var(--wa-line);
   }
+  .ts-tabs::before {
+    content: ""; position: absolute; z-index: 0; top: 8px; bottom: 10px; left: 16px; right: 16px; border-radius: 12px;
+    background: color-mix(in srgb, var(--wa-ink) 6%, transparent); box-shadow: inset 0 0 0 1px var(--wa-line);
+  }
+  .ts-tabs::after {
+    content: ""; position: absolute; z-index: 0; top: 11px; bottom: 13px; left: 19px; width: calc((100% - 38px) / var(--n, 3)); border-radius: 9px;
+    transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .32s cubic-bezier(.3, 1.3, .5, 1), background-color .2s ease-out;
+    background: color-mix(in srgb, var(--tab-h) 24%, var(--wa-card, #1c1c1e));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tab-h) 55%, transparent), 0 2px 10px color-mix(in srgb, var(--tab-h) 22%, transparent);
+  }
   button.ts-tab {
-    position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 11px;
-    border: 0; background: none; color: var(--wa-muted); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
-    border-radius: 8px 8px 0 0; transition: color .15s ease-out;
+    position: relative; z-index: 1; flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 36px; padding: 0 6px; margin: 3px; border: 0; border-radius: 9px; background: none;
+    color: var(--wa-muted); font: inherit; font-size: 13.5px; font-weight: 550; cursor: pointer; white-space: nowrap; transition: color .15s ease-out;
   }
   button.ts-tab:hover { color: var(--wa-ink); }
   button.ts-tab.on { color: var(--wa-ink); font-weight: 650; }
-  button.ts-tab.on::after {
-    content: ""; position: absolute; left: 9px; right: 9px; bottom: 0; height: 2px; border-radius: 2px;
-    background: var(--ts-tile, var(--wa-accent)); box-shadow: 0 0 10px color-mix(in srgb, var(--ts-tile, var(--wa-accent)) 60%, transparent);
-  }
+  .ts-tab-ic { display: inline-flex; color: color-mix(in srgb, var(--h) 70%, var(--wa-muted)); }
+  .ts-tab-ic svg { width: 15px; height: 15px; }
+  button.ts-tab.on .ts-tab-ic { color: var(--h); }
   button.ts-tab:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  @media (prefers-reduced-motion: reduce) { .ts-tabs::after { transition: none; } }
   .ts-tab-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ts-blue, #4c8dff); flex: none; }
   .ts-tab-panel { display: flex; flex-direction: column; gap: 14px; padding: 14px 0 18px; flex: 1; animation: ts-reveal .18s ease-out; }
   .ts-tab-panel > .ts-top, .ts-tab-panel .ts-top.ts-look-lead, .ts-tab-panel > .ts-grp, .ts-tab-panel > .ts-run, .ts-tab-panel .ts-tab-look > .ts-run {
@@ -5533,5 +5555,58 @@ export const tileSettingsStyles = css`
   .ts-insp.ts-tabbed > .ts-head-foot {
     position: sticky; bottom: 0; z-index: 4; margin: auto -16px 0; padding: 10px 16px;
     background: var(--wa-bg); box-shadow: inset 0 1px 0 var(--wa-line);
+  }
+
+  /* Each setting in a box of its own (Jesse, 2026-12-17: the settings ran
+     together). The Look tab's rows, the tap's rows, Hold and slide, each
+     part on the tile with its options under it, and the background's. */
+  .ts-tab-panel { gap: 10px; }
+  .ts-tab-panel .ts-top.ts-look-lead, .ts-tab-panel > .ts-top.ts-tab-top, .ts-tab-panel .ts-tab-shows > .ts-tab-top {
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .ts-tab-panel .ts-look-lead > *, .ts-tab-panel .ts-tab-top > *, .ts-insp.ts-tabbed .ts-tab-panel > .ts-tab-slide,
+  .ts-tab-panel .ts-run[data-group="back"] .ts-sec, .ts-tab-panel .ts-run[data-group=back] .ts-sec, .ts-tab-panel > .ts-grp .ts-sec {
+    margin: 0; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--wa-ink) 3.5%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent);
+  }
+  .ts-insp.ts-tabbed .ts-tab-panel .ts-tab-top > * { padding: 12px 14px !important; margin: 0 !important; }
+  .ts-insp.ts-tabbed .ts-tab-panel .ts-tab-top > section.ts-top-rows { padding: 6px 14px !important; }
+  .ts-insp.ts-tabbed .ts-tab-panel > .ts-tab-slide { padding: 12px 14px !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent) !important; }
+  .ts-tab-panel .ts-run-h { margin: 6px 2px 0; }
+  .ts-tab-panel > .ts-run + .ts-run { padding-top: 0; box-shadow: none; }
+  .ts-tab-panel .ts-run { display: flex; flex-direction: column; gap: 8px; }
+  /* What is on the tile: each part a box. The name and its switch at the
+     left, then the color, the size and Options; its style under them. */
+  .ts-insp.ts-tabbed fieldset.ts-body.ts-rows { padding: 0; gap: 8px; }
+  .ts-insp.ts-tabbed .ts-row-h { display: none; }
+  .ts-insp.ts-tabbed .ts-row {
+    grid-template-columns: auto auto minmax(0, 1fr) auto minmax(0, 112px) auto;
+    grid-template-areas: "n sw . color size more" "style style style style style style";
+    column-gap: 10px; row-gap: 10px; min-height: 0; padding: 10px 12px 10px 14px; border: 0; border-radius: 14px;
+    background: color-mix(in srgb, var(--wa-ink) 3.5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent);
+  }
+  .ts-insp.ts-tabbed .ts-row:has(+ .ts-row-x) { border-radius: 14px 14px 0 0; }
+  .ts-insp.ts-tabbed .ts-row-x {
+    margin: -8px 0 0; padding: 4px 14px 12px; border-radius: 0 0 14px 14px;
+    background: color-mix(in srgb, var(--wa-ink) 3.5%, transparent); box-shadow: inset 1px 0 0 color-mix(in srgb, var(--wa-line) 85%, transparent), inset -1px 0 0 color-mix(in srgb, var(--wa-line) 85%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--wa-line) 85%, transparent);
+  }
+  .ts-insp.ts-tabbed .ts-row-n { font-size: 14px; }
+  .ts-insp.ts-tabbed .ts-row-sw:empty { display: none; }
+  .ts-insp.ts-tabbed .ts-row-c[data-cell="style"], .ts-insp.ts-tabbed .ts-row-c[data-cell="style"].wide { grid-column: 1 / -1; grid-row: 2; }
+  .ts-insp.ts-tabbed .ts-row-c:empty { display: none; }
+  .ts-insp.ts-tabbed .ts-row-off { grid-column: 3 / 6; grid-row: 1; justify-self: end; }
+  .ts-insp.ts-tabbed .ts-row-off.keep { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+  .ts-insp.ts-tabbed button.ts-row-more {
+    margin: 0; height: 30px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--wa-line-strong, var(--wa-line));
+    background: none; color: var(--wa-ink); font-size: 12.5px; font-weight: 550; text-decoration: none;
+  }
+  .ts-insp.ts-tabbed button.ts-row-more:hover { background: color-mix(in srgb, var(--wa-ink) 6%, transparent); }
+  .ts-insp.ts-tabbed button.ts-row-more[aria-expanded="true"] { border-color: color-mix(in srgb, var(--wa-hue-purple, #a78bfa) 60%, transparent); }
+  /* A narrow card: the name row wraps its controls under it. */
+  @container insp (width < 440px) {
+    .ts-insp.ts-tabbed .ts-row { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "n sw . more" "color size size size" "style style style style"; }
+    .ts-insp.ts-tabbed .ts-row-c[data-cell="style"], .ts-insp.ts-tabbed .ts-row-c[data-cell="style"].wide { grid-row: 3; }
+    button.ts-tab { font-size: 12.5px; gap: 4px; }
+    .ts-tab-ic { display: none; }
   }
 `;

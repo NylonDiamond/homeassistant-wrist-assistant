@@ -80,8 +80,8 @@ async function editor(options: { complications?: Record<string, JsonObject[]> } 
   return {
     el, ha, watch, phone, owners, call, draft, page,
     // The ticks sit in the bar's devices pill, opened.
-    ticks: () => { el.barDevicesOpen = true; return flat(call("renderBarTicks", page())); },
-    pill: () => { el.barDevicesOpen = false; return flat(call("renderBarTicks", page())); },
+    ticks: () => { el.barFold = true; el.barDevicesOpen = true; return flat(call("renderBarTicks", page())); },
+    pill: () => { el.barFold = true; el.barDevicesOpen = false; return flat(call("renderBarTicks", page())); },
   };
 }
 

@@ -914,7 +914,7 @@ describe("the side card's tabs", () => {
   const tabbed = (host: TileSettingsHost, head?: unknown) => flat(renderTileInspector(host, { tabs: true, ...(head === undefined ? {} : { head: head as never }) }));
   /** The tab row's tabs, as [tab, word, shown]. */
   const tabRow = (text: string): [string, string, boolean][] =>
-    [...text.matchAll(/<button type="button" role="tab" class="ts-tab ([^"]*)" data-tab=(\w+)[^>]*>([^<]+)/g)].map((m) => [m[2]!, m[3]!.trim(), m[1]!.includes("on")]);
+    [...text.matchAll(/<button type="button" role="tab" class="ts-tab ([^"]*)" data-tab=(\w+)[^>]*>(?:<span class="ts-tab-ic"[\s\S]*?<\/span>)?([^<]+)/g)].map((m) => [m[2]!, m[3]!.trim(), m[1]!.includes("on")]);
   /** The shown tab's panel, to the foot or the end. */
   const panel = (text: string): string => {
     const at = text.indexOf(`<div class="ts-tab-panel"`);

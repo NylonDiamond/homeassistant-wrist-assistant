@@ -411,6 +411,7 @@ import {
   loadPageInspectorWidth,
   loadStageLive,
   nearestCell,
+  PAGE_INSPECTOR_MAX,
   PAGE_INSPECTOR_MIN,
   PAGE_INSPECTOR_WIDTH,
   PAGE_STAGE_MIN,
@@ -919,6 +920,12 @@ export class WaPageEditor extends LitElement {
   @state() private untickAsk?: UntickAsk;
   /** Whether the bar's devices pill has its chips open under it. */
   @state() private barDevicesOpen = false;
+  /** Whether the bar's device chips are folded into the pill: they did not
+   * fit beside the page's whole name. */
+  @state() private barFold = false;
+  /** The width the chips took in the bar when they last stood there, so the
+   * pill unfolds only once that much room is free again. */
+  private barInlineNeed = 0;
   /** The library (`library/store.ts`): every page once, with the devices
    * that have it, read from `library/summary` and read again when any
    * device's pages change. It draws the tick row over the stage, the Pages
@@ -1300,6 +1307,7 @@ export class WaPageEditor extends LitElement {
   protected override updated(): void {
     this.placeScreenEnds();
     this.headBar.draw(this.barHost, () => this.renderTopBar(this.draft));
+    this.fitBarDevices();
     // The dragged number's field was drawn away (an undo, a merge, a folded
     // section): its drag can send no end any more.
     if (this.scrub.active && this.scrubHandle?.isConnected !== true) this.endScrub();
@@ -3377,10 +3385,17 @@ export class WaPageEditor extends LitElement {
     const lib = this.lib.library;
     const owners = lib === undefined ? [] : (libraryItem(lib, "pages", watchPageId(page))?.owners ?? []);
     const count = owners.length;
+    // The ticked devices stand in the bar as chips while they fit with the
+    // page's whole name (Jesse, 2026-12-17: "if there's room I want to see
+    // and change them easily"); where they do not, one pill folds them and
+    // a click opens them under it (`fitBarDevices`).
+    if (!this.barFold) {
+      return html`<span class="pe-bar-div" aria-hidden="true"></span>
+        <div class="pe-bar-on pe-bar-inline ${count === 0 ? "none" : ""}" role="group" aria-label=${onDevicesQuestion("pages")}>
+          ${body}${renderStripSaved(this.lib.store?.savedStamp("pages", watchPageId(page)))}
+        </div>`;
+    }
     const open = this.barDevicesOpen || this.untickAsk !== undefined;
-    // One pill for the devices (Jesse's pick A, 2026-12-17): the chips with
-    // a tick each crowded the bar and cut the page's name short. A click
-    // opens them under it, as they were, with the dashed + Add to a device.
     return html`<span class="pe-bar-div" aria-hidden="true"></span>
       <div class="pe-bar-devs-w">
         <button type="button" class="pe-bar-devs ${count === 0 ? "none" : ""}" aria-expanded=${open ? "true" : "false"} aria-haspopup="true"
@@ -4102,7 +4117,7 @@ export class WaPageEditor extends LitElement {
     if (this.stacked) return "";
     const most = `calc(100% - ${PAGE_STAGE_MIN + 8}px)`;
     const dragged = this.inspectorWidth;
-    if (dragged !== undefined) return `--pe-insp-col:clamp(${PAGE_INSPECTOR_MIN}px, ${dragged}px, ${most})`;
+    if (dragged !== undefined) return `--pe-insp-col:clamp(${PAGE_INSPECTOR_MIN}px, ${Math.min(dragged, PAGE_INSPECTOR_MAX)}px, ${most})`;
     // One side card's width (Jesse's pick A, 2026-12-17): the previews take
     // the rest, so both devices draw large side by side.
     return `--pe-insp-col:clamp(${PAGE_INSPECTOR_MIN}px, ${PAGE_INSPECTOR_WIDTH}px, ${most})`;
@@ -4123,7 +4138,7 @@ export class WaPageEditor extends LitElement {
         beginColumnDrag(e, {
           side: "right",
           base: column.getBoundingClientRect().width,
-          limits: { min: PAGE_INSPECTOR_MIN, max: Math.max(PAGE_INSPECTOR_MIN, layout.clientWidth - 8 - PAGE_STAGE_MIN) },
+          limits: { min: PAGE_INSPECTOR_MIN, max: Math.max(PAGE_INSPECTOR_MIN, Math.min(PAGE_INSPECTOR_MAX, layout.clientWidth - 8 - PAGE_STAGE_MIN)) },
           onWidth: (w) => { this.inspectorWidth = w; },
           onEnd: () => savePageInspectorWidth(this.inspectorWidth),
         });
@@ -4558,9 +4573,39 @@ export class WaPageEditor extends LitElement {
       @click=${() => this.openAddDevice()}>${words}</button>`;
   }
 
+  /**
+   * Folds the bar's device chips into the pill when they push the page's
+   * name short or run into the bar's right side, and unfolds them once the
+   * room they took is free again. The 24px between the two keeps a width
+   * near the edge from flipping back and forth.
+   */
+  private fitBarDevices(): void {
+    const bar = (this.barHost ?? this.renderRoot).querySelector<HTMLElement>(".pe-bar");
+    const right = bar?.querySelector<HTMLElement>(".pe-bar-right");
+    if (bar == null || right == null) return;
+    const edge = right.getBoundingClientRect().left;
+    if (!this.barFold) {
+      const on = bar.querySelector<HTMLElement>(".pe-bar-on.pe-bar-inline");
+      if (on === null) return;
+      const name = bar.querySelector<HTMLInputElement>(".pe-name-in");
+      const cut = name === null ? 0 : Math.max(0, name.scrollWidth - name.clientWidth);
+      const clipped = on.scrollWidth - on.clientWidth;
+      const free = edge - on.getBoundingClientRect().right;
+      if (cut > 1 || clipped > 1 || free < 8) {
+        this.barInlineNeed = on.scrollWidth + cut;
+        this.barFold = true;
+      }
+      return;
+    }
+    const pill = bar.querySelector<HTMLElement>(".pe-bar-devs-w");
+    if (pill === null || this.barDevicesOpen || this.untickAsk !== undefined) return;
+    const box = pill.getBoundingClientRect();
+    if (edge - box.right + box.width >= this.barInlineNeed + 24) this.barFold = false;
+  }
+
   /** Open the bar's "+ Add to a device" popover. */
   private openAddDevice(): void {
-    if (!this.barDevicesOpen) {
+    if (this.barFold && !this.barDevicesOpen) {
       this.barDevicesOpen = true;
       void this.updateComplete.then(() => this.openAddDevice());
       return;

@@ -239,7 +239,7 @@ function tileTab(el: Editor, tab: TileTab, tileId = el.selectedTileId!): string 
 }
 
 /** The tabs of the tile's side card: each one's key, whether it is shown, and its word. */
-const tabsOf = (text: string) => [...text.matchAll(/data-tab=(\w+)\s+id=ts-tab-\w+ [^>]*aria-selected=(\w+)[^>]*>([^<]+)/g)].map((m) => [m[1], m[2], m[3]]);
+const tabsOf = (text: string) => [...text.matchAll(/data-tab=(\w+)[^>]*?\sid=ts-tab-\w+ [^>]*aria-selected=(\w+)[^>]*>(?:<span class="ts-tab-ic"[\s\S]*?<\/span>)?([^<]+)/g)].map((m) => [m[1], m[2], m[3]]);
 
 /** The rows of the page's This page list that fold. */
 const PAGE_ROWS = ["devices", "look", "watch", "switcher"] as const;
@@ -565,7 +565,7 @@ describe("the tile's cards", () => {
     expect(css).toMatch(/\.layout\.pe-layout\.pe-wide \{\s*grid-template-columns: minmax\(0, 1fr\) 8px var\(--pe-insp-col, /);
     for (const tile of [DIMMER, undefined]) {
       const el = editor(hallPage(), tile) as Editor & { inspectorColumnStyle(): string };
-      expect(el.inspectorColumnStyle(), String(tile)).toBe("--pe-insp-col:clamp(340px, 480px, calc(100% - 428px))");
+      expect(el.inspectorColumnStyle(), String(tile)).toBe("--pe-insp-col:clamp(340px, 540px, calc(100% - 428px))");
     }
     // The head never sticks.
     expect(css).not.toMatch(/\.pe-strip \{[^}]*sticky/);
@@ -1093,7 +1093,7 @@ describe("the changed dot", () => {
 
   it("is drawn after a row's name and a part's title, the part's with its Reset, marked on its tab and counted in the head", () => {
     const bold = { ...DIMMER_TILE, labelFontWeight: "bold" };
-    const tabDots = (text: string) => tabsOf(text).filter((t) => new RegExp(`data-tab=${t[0]}\\s[^>]*>[^<]*<i class="ts-tab-dot"`).test(text)).map((t) => t[0]);
+    const tabDots = (text: string) => tabsOf(text).filter((t) => new RegExp(`data-tab=${t[0]}\\s[^>]*>(?:(?!<\\/button>)[\\s\\S])*<i class="ts-tab-dot"`).test(text)).map((t) => t[0]);
     const path = (text: string) => text.slice(text.indexOf(`<div class="ts-head-path">`), text.indexOf(`<div class="ts-head-pic-row">`));
     let text = tileTab(editor(hallPage({ items: [bold] }), DIMMER), "more");
     expect(onRow(text, "name")).toMatch(/<div class="ts-row-n" title=Name><b>Name<\/b><span class="ts-dot" title="Not the default"><\/span><\/div>/);

@@ -230,6 +230,8 @@ describe("the page editor in library mode", () => {
     // device yet" while it is on none, then the fold with every device,
     // inside the devices pill once it is opened. Not over the stage any
     // more, and not in the inspector.
+    expect(flat(e.call("renderBarTicks", e.page()))).toMatch(/class="pe-bar-on pe-bar-inline none"[\s\S]*On no device yet/);
+    e.el.barFold = true;
     expect(flat(e.call("renderBarTicks", e.page()))).toMatch(/class="pe-bar-devs none"[\s\S]*On no device yet/);
     e.el.barDevicesOpen = true;
     const ticks = flat(e.call("renderBarTicks", e.page()));
