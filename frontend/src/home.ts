@@ -656,11 +656,13 @@ export const homeStyles = css`
   /* The side bar: the head with + Pair, Overview, then every device by person. */
   .hb-side {
     flex: 1 1 280px; max-width: 340px; min-width: 0; box-sizing: border-box;
-    display: flex; flex-direction: column; gap: 16px; padding: 20px 12px 18px;
-    background: var(--wa-bg); border-right: 1px solid var(--wa-line);
+    display: flex; flex-direction: column; gap: 14px; padding: 22px 12px 18px;
+    background: var(--wa-bg); box-shadow: inset -1px 0 0 var(--wa-line);
   }
   .hb-head { display: flex; flex-direction: column; gap: 4px; padding: 0 8px; }
-  .hb-head h1 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 26px; font-weight: 500; letter-spacing: -.012em; line-height: 1.15; }
+  /* The three panes' titles (Devices, the device's name, the part on show)
+     share one size and one top, so they read as one line across. */
+  .hb-head h1 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: 500; letter-spacing: -.012em; line-height: 34px; }
   .hb-head .home-lead { font-size: 12px; line-height: 1.45; }
   .hb-head .home-scope { font-size: 11.5px; }
   /* The title with + Pair beside it, where a new device will appear. */
@@ -677,20 +679,17 @@ export const homeStyles = css`
      name in small capitals, how their devices stand, then a row each, all
      in one box. */
   .hb-group { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .hb-group:not(.hb-shared) {
-    padding: 4px 4px 6px; border-radius: 16px; border: 1px solid var(--wa-line);
-    background: var(--home-card); box-shadow: var(--wa-shadow-card, none);
-  }
-  .hb-person { display: flex; align-items: center; gap: 9px; padding: 8px 8px 6px; min-width: 0; }
+  /* Flat, as the device's column draws its groups: one look for both. */
+  .hb-person { display: flex; align-items: center; gap: 8px; padding: 6px 10px 4px; min-width: 0; }
   .hb-avatar {
-    width: 22px; height: 22px; flex: none; box-sizing: border-box; border-radius: 50%; overflow: hidden;
+    width: 18px; height: 18px; flex: none; box-sizing: border-box; border-radius: 50%; overflow: hidden;
     display: grid; place-items: center; border: 1.5px solid var(--c); background: var(--wa-field);
     font-size: 10px; font-weight: 600; color: var(--c);
   }
   .hb-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .hb-person-name {
     flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere;
-    font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--wa-ink);
+    font-size: 12.5px; font-weight: 600; letter-spacing: 0; color: var(--wa-muted);
   }
   .hb-person-sum { flex: 0 1 auto; min-width: 0; max-width: 62%; display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 11px; color: var(--wa-muted); text-align: right; }
   .hb-person-sum .home-dot { flex: none; }
@@ -700,8 +699,8 @@ export const homeStyles = css`
      its device's color from the top left. */
   button.hb-row {
     --s: var(--wa-muted);
-    display: flex; align-items: center; gap: 11px; width: 100%; box-sizing: border-box; padding: 6px 10px 6px 6px;
-    border-radius: 11px; font: inherit; text-align: left; cursor: pointer; color: var(--wa-ink);
+    display: flex; align-items: center; gap: 11px; width: 100%; min-height: 46px; box-sizing: border-box; padding: 5px 10px;
+    border-radius: 12px; font: inherit; text-align: left; cursor: pointer; color: var(--wa-ink);
     background: transparent; border: 1px solid transparent;
     transition: background-color .15s ease;
   }
@@ -714,19 +713,21 @@ export const homeStyles = css`
   .hb-asleep { color: var(--wa-faint); }
   button.hb-row:hover { background-color: var(--wa-hover); }
   button.hb-row:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  button.hb-row.on {
-    background: var(--wa-card); border: 1px solid var(--wa-primary-bg);
-    box-shadow: 0 0 0 .5px var(--wa-primary-bg), var(--home-lift);
-  }
+  /* Picked, on All devices: lit in the card colour. Beside a device's
+     column it runs into the column instead (deviceColumnStyles). */
+  button.hb-row.on { background: var(--wa-card); }
+  .hb.has-col button.hb-row.on { --join: var(--wa-card); margin-right: -12px; width: calc(100% + 12px); padding-right: 22px; }
   .hb-icon {
-    width: 38px; height: 38px; flex: none; box-sizing: border-box; border-radius: 12px;
-    display: grid; place-items: center; background: var(--wa-field); border: 1px solid var(--wa-line);
+    width: 30px; height: 30px; flex: none; box-sizing: border-box; border-radius: 8px;
+    display: grid; place-items: center; background: var(--wa-field);
   }
-  /* The device's own color (device-colors.ts) on its drawing's box. */
-  .hb-icon.tinted { border-color: color-mix(in srgb, var(--c) 60%, transparent); }
-  .hb-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .hb-row-name { font-size: 13px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
-  .hb-row-sub { font-size: 11px; line-height: 1.3; color: var(--wa-muted); overflow-wrap: anywhere; }
+  .hb-icon svg.ha-mini { width: 14px; height: auto; }
+  /* The device's own color (device-colors.ts), as a tint on its box. */
+  .hb-icon.tinted { background: color-mix(in srgb, var(--c) 16%, transparent); }
+  .hb-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .hb-row-name { font-size: 14px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
+  button.hb-row.on .hb-row-name { font-weight: 600; }
+  .hb-row-sub { font-size: 12px; line-height: 1.3; color: var(--wa-muted); overflow-wrap: anywhere; }
   .hb-row-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--s); }
   button.hb-row.on .hb-row-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--s) 22%, transparent); }
   /* The Library, the whole home's screens: rows like a device's, as links,
@@ -874,24 +875,25 @@ export const homeStyles = css`
   .hb.has-col .hb-side { flex: 0 0 264px; max-width: 264px; }
   .hb-col {
     flex: 0 0 288px; min-width: 0; box-sizing: border-box;
-    background: var(--wa-card); border-right: 1px solid var(--wa-line);
+    background: var(--wa-card); box-shadow: inset -1px 0 0 var(--wa-line);
   }
   @container hb (min-width: 820px) {
     .hb-col { position: sticky; top: 0; align-self: flex-start; height: 100cqh; }
   }
-  .hb.has-col .hb-main { flex: 1 1 auto; }
+  .hb.has-col .hb-main { flex: 1 1 auto; padding-top: 22px; }
   .hb.has-col .hb-detail { max-width: 1100px; gap: 16px; }
-  .hb-dhero { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; padding-right: 30px; }
+  .hb-dhero { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; }
   .hb-dstage {
-    position: relative; width: 66px; height: 66px; border-radius: 50%; box-sizing: border-box;
+    grid-column: 1; grid-row: 1; margin-top: -9px;
+    position: relative; width: 52px; height: 52px; border-radius: 50%; box-sizing: border-box;
     background: linear-gradient(180deg, var(--wa-stage-top) 0%, var(--wa-stage-bottom) 100%);
-    box-shadow: inset 0 0 0 1px var(--wa-line), 0 0 0 7px color-mix(in srgb, var(--wa-stage-light) 40%, transparent),
+    box-shadow: inset 0 0 0 1px var(--wa-line), 0 0 0 4px color-mix(in srgb, var(--wa-stage-light) 35%, transparent),
       0 12px 24px -14px color-mix(in srgb, var(--wa-primary-bg) 55%, transparent);
   }
-  .hb-dstage .hb-device svg.ha-art { height: 44px; }
-  .hb-dname { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .hb-dstage .hb-device svg.ha-art { height: 36px; }
+  .hb-dname { grid-column: 2; grid-row: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .hb-dname h2 {
-    margin: 0 0 2px; font-family: var(--wa-head-font, inherit); font-size: 22px; font-weight: 500; line-height: 1.1;
+    margin: 0 0 2px; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: 500; line-height: 34px;
     letter-spacing: -.005em; overflow-wrap: anywhere;
   }
   .hb-dstate { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--wa-ink); }
@@ -903,16 +905,18 @@ export const homeStyles = css`
   .hb-dstate.rejected i { background: var(--error-color); }
   .hb-dsub { font-size: 12px; color: var(--wa-muted); }
   .hb-dfacts { font-size: 12px; color: var(--wa-muted); overflow-wrap: anywhere; }
-  .hb-dhero .hb-more { position: absolute; top: -4px; right: -6px; }
+  /* The ··· sits low at the right, by the facts, so a long name keeps the line. */
+  .hb-dhero .hb-more { position: absolute; bottom: -6px; right: -6px; }
+  .hb-dname > :is(.hb-dstate, .hb-dsub, .hb-dfacts) { padding-right: 30px; }
   /* The part on show: its name and what it is, with the screen's own save
      controls at the right, staying in view while the part scrolls. */
   .hb-ctop {
     display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
-    position: sticky; top: 0; z-index: 6; margin: -18px -8px 0; padding: 18px 8px 12px;
+    position: sticky; top: 0; z-index: 6; margin: -22px -8px 0; padding: 22px 8px 12px;
     background: var(--wa-bg);
   }
   .hb-ctitle { flex: 1 1 320px; min-width: 0; }
-  .hb-ctitle h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 30px; font-weight: 500; line-height: 1.1; letter-spacing: -.01em; }
+  .hb-ctitle h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: 500; line-height: 34px; letter-spacing: -.012em; }
   .hb-ctitle p { margin: 5px 0 0; font-size: 14px; line-height: 1.45; color: var(--wa-muted); max-width: 70ch; }
   .hb-cend { flex: 0 1 auto; margin-left: auto; display: flex; align-items: center; gap: 8px; }
   /* A narrower page: the list of devices folds to their pictures. */
@@ -931,7 +935,8 @@ export const homeStyles = css`
     .hb.has-col.at-list > :is(.hb-col, .hb-main) { display: none; }
     .hb.has-col.at-col > :is(.hb-side, .hb-main) { display: none; }
     .hb.has-col.at-main > :is(.hb-side, .hb-col) { display: none; }
-    .hb.has-col .hb-col { background: transparent; }
+    .hb.has-col .hb-col { background: transparent; box-shadow: none; }
+    .hb.has-col.at-col button.dc-back { display: inline-flex; }
     .hb.has-col.at-main button.hb-back { display: inline-flex; align-items: center; gap: 4px; flex: 1 1 auto; justify-content: flex-start; order: 0; }
     .hb.has-col .hb-cend { order: 1; }
     .hb.has-col .hb-ctitle { order: 2; flex-basis: 100%; }

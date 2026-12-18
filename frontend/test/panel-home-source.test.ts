@@ -206,7 +206,8 @@ describe("Home's picked device", () => {
   });
 
   it("lists what is on the device in its order, each line with Edit and each group with Open in (plan step 6)", () => {
-    expect(detail).toContain(`own === undefined ? this.renderHomeLineup(row, part === "overview" ? undefined : part)`);
+    // The Overview shows all of it: the column has no row for one part alone.
+    expect(detail).toContain("own === undefined ? this.renderHomeLineup(row)");
     expect(detail).not.toContain("hb-doors");
     const lineup = method("  private renderHomeLineup(row: HomeDeviceRow, only?: DevicePart) {");
     expect(lineup).toContain("this.goTo(libraryItemPath(kind, id, ownerId));");

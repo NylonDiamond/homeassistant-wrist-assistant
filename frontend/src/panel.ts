@@ -158,7 +158,7 @@ import { type QrPicture, qrPicture } from "./qr-code.js";
 import { helpSheetStyles, renderHelpSheet } from "./help-sheet.js";
 import { renderTeachCard, teachStyles } from "./teach-loop.js";
 import { HOME_PATH } from "./shell.js";
-import { type DevicePart, devicePartOf, devicePartPath, deviceRouteOf, settingsGroupOf, settingsGroupPath } from "./shell.js";
+import { DEVICES_PATH, type DevicePart, devicePartOf, devicePartPath, deviceRouteOf, settingsGroupOf, settingsGroupPath } from "./shell.js";
 import { type DeviceColumnPick, type DeviceColumnSection, deviceColumnPicked, deviceColumnSections, deviceColumnStyles, renderDeviceColumn } from "./device-column.js";
 import { SETTINGS_GROUPS } from "./watch-settings-nav.js";
 import { type WatchAppSync, readWatchAppSync, summaryUnknown, summaryWatchAppSyncs, watchAppSyncKey } from "./watch-app-sync.js";
@@ -21243,6 +21243,7 @@ export class WristAssistantPanel extends LitElement {
           hero: this.renderDeviceHero(row, groups, elapsed),
           href: (path) => panelUrl(this.route, path, globalThis.location?.pathname ?? ""),
           onGo: (path) => { this.pickWatch(row.id); this.goTo(path); },
+          onBack: () => this.goTo(DEVICES_PATH),
         })}</aside>`}
         <section class="hb-main" aria-label=${all ? "All devices" : row.name}>
           ${all ? this.renderHomeAll() : this.renderHomeDetail(row, column ?? [], own)}
@@ -21960,7 +21961,9 @@ export class WristAssistantPanel extends LitElement {
       <p class="dev-small">Leave it empty to use the name the device reports.</p>
       ${this.deviceRenameError ? html`<p class="dev-err" title=${errTitle(this.deviceRenameError) ?? nothing}>${this.deviceRenameError}</p>` : nothing}
     </div>`;
-    const part = own === undefined ? devicePartOf(this.route) ?? "overview" : undefined;
+    // The Overview shows everything on the device; an old address of one part
+    // of it lands there too.
+    const part = own === undefined ? "overview" as const : undefined;
     // A watch's addresses are in Settings, under Connection. An iPhone's
     // Settings has no address card, so its two stay on its Overview.
     const addresses = part === "overview" && row.kind === "iphone" && !this.deviceForgetAsk && !gone
@@ -21977,7 +21980,7 @@ export class WristAssistantPanel extends LitElement {
     const head = this.deviceForgetAsk ? `Remove “${row.name}”?` : picked?.label ?? "Overview";
     const lead = this.deviceForgetAsk || gone ? undefined : this.devicePageLead(row.kind, word, own, part);
     const body = this.deviceForgetAsk || gone ? nothing
-      : own === undefined ? this.renderHomeLineup(row, part === "overview" ? undefined : part)
+      : own === undefined ? this.renderHomeLineup(row)
         : html`<div class="hb-own">${own.screen.id === "settings" ? this.renderSettingsPage(own.owner, row.kind === "iphone") : this.renderWatchScreen(own.screen.id, own.owner)}</div>`;
     return html`<div class="hb-detail ${own === undefined ? "" : "own"}" data-pick=${ownerId} style=${`--c:${color}`}>
       <div class="hb-ctop">
@@ -22011,7 +22014,9 @@ export class WristAssistantPanel extends LitElement {
       case "status-pages": return "Lists to read at a glance, opened from a tile or a menu.";
       case "menus": return "The quick menus, and the page switcher.";
       case "complications": return kind === "watch" ? "What this watch's faces show." : "What the Lock Screen and Home Screen show.";
-      default: return `Everything on this ${word}. Pick a part at the left to see it alone.`;
+      default: return kind === "watch"
+        ? "Everything on this watch: its pages, status pages, menus and complications."
+        : `Everything on this ${word}: its pages, status pages, menus and widgets.`;
     }
   }
 
@@ -22034,14 +22039,8 @@ export class WristAssistantPanel extends LitElement {
       : own.screen.id === "settings"
         ? { settings: groups.includes(settingsGroupOf(this.route) ?? "") ? settingsGroupOf(this.route)! : groups[0] ?? "gestures" }
         : { screen: own.screen.id as "rooms" | "point" | "voice" };
-    const counts = this.watchCounts.get(ownerId);
     return deviceColumnSections({
       ownerId, kind: row.kind, phones: this.phonePages, word, pick,
-      counts: {
-        ...(this.homePageCount(row) === undefined ? {} : { pages: this.homePageCount(row)! }),
-        ...(counts?.status_pages === undefined ? {} : { statusPages: counts.status_pages }),
-        ...(owner?.complication_count === undefined ? {} : { complications: owner.complication_count }),
-      },
       settingsGroups: groups,
       ...(this.watchSettings.changesFor(ownerId) === undefined ? {} : { settingsUnsaved: this.watchSettings.changesFor(ownerId)! }),
       ...(own === undefined ? {} : { screensUnsaved: new Set(this.unsavedNow.map((screen) => screen.id)) }),

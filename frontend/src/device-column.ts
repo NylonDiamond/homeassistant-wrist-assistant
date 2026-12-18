@@ -1,14 +1,16 @@
 // The column a device opens on the Devices tab: the device large at its top,
-// then every part of it by name, each with a short line under it, in three
-// groups (What it shows, How it behaves, Setup). A pick shows that part at
-// the right. Before it the device's own screens sat behind a row of small
+// then its Overview (everything it shows: pages, status pages, menus and
+// complications, in one place), then its Device settings and its Setup, each
+// row with a short line under it. A pick shows that part at the right, and
+// the picked row runs into it (Jesse, 2026-12-17: rows for Pages, Status
+// pages, Menus and Complications only split the Overview up). Before it the device's own screens sat behind a row of small
 // tabs under its name, and Settings was one word there with its eight groups
 // one more step away (panel review, 2026-12-17).
 //
 // The rows are worked out here without a DOM, so the tests can read which
 // device gets which part; the panel draws them with `renderDeviceColumn`.
 
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { BEHAVES_GROUPS, SETTINGS_GROUPS } from "./watch-settings-nav.js";
 import { type DevicePart, type WatchScreen, devicePartPath, iphoneScreenPath, settingsGroupPath, watchScreenPath, WATCH_SCREENS } from "./shell.js";
 import { uiIcon, type UiIconName } from "./ui-icons.js";
@@ -50,7 +52,6 @@ export interface DeviceColumnInput {
   /** "watch", "iPhone" or "phone", for the lines that name it. */
   word: string;
   pick: DeviceColumnPick;
-  counts: { pages?: number; statusPages?: number; complications?: number };
   /** The Settings groups the device's page has, once read; undefined until
    * then, when a watch lists all of them and an iPhone those it may have. */
   settingsGroups?: readonly string[];
@@ -60,13 +61,7 @@ export interface DeviceColumnInput {
   screensUnsaved?: ReadonlySet<string>;
 }
 
-const PART_LOOK: Record<DevicePart, { icon: UiIconName; hue: string }> = {
-  "overview": { icon: "grid", hue: "var(--wa-hue-grey)" },
-  "pages": { icon: "pages", hue: "var(--wa-hue-green)" },
-  "status-pages": { icon: "checklist", hue: "var(--wa-hue-yellow)" },
-  "menus": { icon: "radial", hue: "var(--wa-hue-orange)" },
-  "complications": { icon: "gauge", hue: "var(--wa-hue-blue)" },
-};
+const PART_LOOK = { overview: { icon: "grid" as UiIconName, hue: "var(--wa-hue-grey)" } };
 
 const OWN_LOOK: Record<"rooms" | "point" | "voice", { icon: UiIconName; hue: string; sub: (word: string) => string }> = {
   rooms: { icon: "home", hue: "var(--wa-hue-pink)", sub: () => "A page for each room you are in" },
@@ -79,24 +74,13 @@ export function deviceColumnSections(input: DeviceColumnInput): DeviceColumnSect
   const { ownerId, kind, word, pick } = input;
   const iphone = kind === "iphone";
   const full = !iphone || input.phones;
-  const partOn = (p: DevicePart) => "part" in pick && pick.part === p;
-  const part = (p: DevicePart, label: string, sub: string, count?: number): DeviceColumnRow => ({
-    key: p, label, sub, ...PART_LOOK[p], path: devicePartPath(ownerId, p), on: partOn(p),
-    ...(count === undefined ? {} : { count }),
-  });
-  const shows: DeviceColumnRow[] = [];
-  if (full) {
-    shows.push(part("pages", "Pages", "The screens you swipe between", input.counts.pages));
-    shows.push(part("status-pages", "Status pages", "Lists to read at a glance", input.counts.statusPages));
-    shows.push(part("menus", "Menus", "Quick menus and the page switcher"));
-  }
-  shows.push(iphone
-    ? { ...part("complications", "Widgets", "Lock Screen and Home Screen", input.counts.complications), icon: "grid" }
-    : part("complications", "Complications", "On this watch's faces", input.counts.complications));
-  const sections: DeviceColumnSection[] = [
-    { rows: [part("overview", "Overview", `Everything on this ${word}`)] },
-    { title: "What it shows", rows: shows },
-  ];
+  // Any part of the device's page lights its Overview: an old address of a
+  // single part still lands there.
+  const overview: DeviceColumnRow = {
+    key: "overview", label: "Overview", sub: overviewSub(iphone, full), ...PART_LOOK.overview,
+    path: devicePartPath(ownerId, "overview"), on: "part" in pick,
+  };
+  const sections: DeviceColumnSection[] = [{ rows: [overview] }];
   if (!full) return sections;
   const has = input.settingsGroups === undefined
     ? (id: string) => !iphone || SETTINGS_GROUPS.find((g) => g.id === id)?.phone === true
@@ -128,9 +112,15 @@ export function deviceColumnSections(input: DeviceColumnInput): DeviceColumnSect
     ...SETTINGS_GROUPS.filter((g) => BEHAVES_GROUPS.has(g.id)).slice(3).map((g) => group(g.id)),
   ].filter((r): r is DeviceColumnRow => r !== undefined);
   const setup = SETTINGS_GROUPS.filter((g) => !BEHAVES_GROUPS.has(g.id)).map((g) => group(g.id)).filter((r): r is DeviceColumnRow => r !== undefined);
-  sections.push({ title: "How it behaves", rows: behaves });
+  sections.push({ title: "Device settings", rows: behaves });
   if (setup.length > 0) sections.push({ title: "Setup", rows: setup });
   return sections;
+}
+
+/** The Overview row's line: what it holds. */
+function overviewSub(iphone: boolean, full: boolean): string {
+  if (!full) return "Its widgets";
+  return iphone ? "Everything on this iPhone" : "Everything on this watch";
 }
 
 /** The row lit in the column, for the page's head. */
@@ -148,6 +138,9 @@ export interface DeviceColumnView {
   onGo: (path: string) => void;
   /** The device's name, for the list's label. */
   name: string;
+  /** Back to the list of devices: drawn always, shown only on a narrow page,
+   * where the list and the column take turns. */
+  onBack: () => void;
 }
 
 const isPlain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
@@ -159,6 +152,7 @@ export function renderDeviceColumn(view: DeviceColumnView): TemplateResult {
     if (!r.on) view.onGo(r.path);
   };
   return html`<nav class="dc" aria-label=${`${view.name}: its parts`}>
+    <button type="button" class="ghost dc-back" @click=${() => view.onBack()}>${uiIcon("left")}<span>Devices</span></button>
     <div class="dc-hero">${view.hero}</div>
     <div class="dc-list">
       ${view.sections.map((s) => html`<section class="dc-sec" aria-label=${s.title ?? "Overview"}>
@@ -175,23 +169,47 @@ export function renderDeviceColumn(view: DeviceColumnView): TemplateResult {
   </nav>`;
 }
 
-export const deviceColumnStyles = css`
+/** The radius of a picked row's corners where it meets the next pane. */
+const JOIN = 12;
+
+/**
+ * A picked row runs into the pane at its right, in that pane's colour
+ * (`--join`), so the eye follows it over: square at its right end, flush
+ * with its pane's edge, with two inside corners curving into the edge above
+ * and below it. Each corner is a circle whose ring of shadow fills the
+ * square round it, clipped to the quarter at the edge. Shared by the
+ * device list's rows (home.ts) and the column's.
+ */
+export const joinedRowCss = (row: string) => css`
+  ${unsafeCSS(row)}.on { position: relative; z-index: 1; border-radius: ${JOIN}px 0 0 ${JOIN}px; background: var(--join); border-color: transparent; box-shadow: none; }
+  ${unsafeCSS(row)}.on::before, ${unsafeCSS(row)}.on::after {
+    content: ""; position: absolute; right: 0; width: ${JOIN * 2}px; height: ${JOIN * 2}px; border-radius: 50%;
+    box-shadow: 0 0 0 ${JOIN}px var(--join); pointer-events: none;
+  }
+  ${unsafeCSS(row)}.on::before { bottom: 100%; clip-path: inset(${JOIN}px 0 0 ${JOIN}px); }
+  ${unsafeCSS(row)}.on::after { top: 100%; clip-path: inset(0 0 ${JOIN}px ${JOIN}px); }
+`;
+
+export const deviceColumnStyles = [joinedRowCss("a.dc-row"), joinedRowCss(".hb.has-col button.hb-row"), css`
   .dc { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-  .dc-hero { flex: none; padding: 18px 16px 10px; }
+  button.dc-back { display: none; align-self: flex-start; margin: 12px 0 0 10px; gap: 4px; align-items: center; }
+  .dc-hero { flex: none; padding: 22px 16px 14px 20px; }
   .dc-list {
     flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
-    padding: 0 10px 28px; display: flex; flex-direction: column; gap: 6px;
+    padding: 2px 0 28px 10px; display: flex; flex-direction: column; gap: 6px;
   }
   .dc-sec { display: flex; flex-direction: column; gap: 1px; }
-  .dc-h { margin: 10px 10px 4px; font-size: 12.5px; font-weight: 600; color: var(--wa-muted); letter-spacing: 0; text-transform: none; }
+  .dc-h { margin: 12px 10px 4px; font-size: 12.5px; font-weight: 600; color: var(--wa-muted); letter-spacing: 0; text-transform: none; }
   a.dc-row {
-    display: flex; align-items: center; gap: 11px; min-height: 46px; padding: 5px 10px; box-sizing: border-box;
+    --join: var(--wa-bg);
+    display: flex; align-items: center; gap: 11px; min-height: 46px; padding: 5px 10px; margin-right: 10px; box-sizing: border-box;
     border-radius: 12px; text-decoration: none; color: var(--wa-ink); border: 1px solid transparent;
     transition: background-color .15s ease;
   }
   a.dc-row:hover { background: var(--wa-hover); }
   a.dc-row:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  a.dc-row.on { background: var(--wa-pick-bg); border-color: var(--wa-pick-line); }
+  /* Picked, it reaches the column's edge and runs into the page beside it. */
+  a.dc-row.on { margin-right: 0; padding-right: 20px; }
   .dc-ic {
     width: 28px; height: 28px; flex: none; border-radius: 8px; display: grid; place-items: center;
     color: var(--h); background: color-mix(in srgb, var(--h) 14%, transparent);
@@ -207,4 +225,4 @@ export const deviceColumnStyles = css`
     display: grid; place-items: center; font-size: 11px; font-weight: 600;
     color: var(--wa-primary-ink); background: var(--wa-primary-bg);
   }
-`;
+`];

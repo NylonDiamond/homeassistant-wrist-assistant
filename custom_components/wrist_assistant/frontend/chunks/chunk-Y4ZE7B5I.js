@@ -1,5 +1,5 @@
-import{d as _,h as T,i as P}from"./chunk-4CMZYPIY.js";import{Ka as u,La as B,ja as N,ka as M,la as F,pa as L,qa as x,ra as $,wa as U}from"./chunk-LTRAFVGM.js";import{b as j,e as I}from"./chunk-IWPATJOY.js";import{lh as w}from"./chunk-RDJ6ZIFZ.js";import{$a as H,Ka as C,La as W,O as D,X as z,Y as A,Z as E,_a as l,b as g,d as v,e as y,eb as O,h as k,l as S,oa as b,pa as R}from"./chunk-NX34QJCH.js";import{b as m}from"./chunk-6ZDBXU6B.js";var p=[{kind:"pages",label:"pages"},{kind:"menus",label:"menus"},{kind:"status_pages",label:"status pages"},{kind:"control_center",label:"Control Center"},{kind:"voice",label:"voice"},{kind:"behavior",label:"settings"},{kind:"rooms",label:"rooms"},{kind:"notification_style",label:"notification style"}],Y=p.filter(e=>e.kind==="pages"||e.kind==="menus"||e.kind==="status_pages"||e.kind==="behavior"||e.kind==="rooms"),J="HTTP actions",Q="voice",Z=["pages","status_pages","menus"];function K(e,n){return V(p,e,n)}function ee(e){return V(Y,e,void 0)}function V(e,n,t){let i=[],o=[],a=!1,r=(d,h)=>{let f=b(d);f==="waiting"?i.push(h):f==="delivered"&&(a=!0),R(d)&&o.push(h)};for(let d of e)r(n.get(d.kind),d.label),d.kind===Q&&r(t,J);let s=Z.some(d=>b(n.get(d))==="none");return{waiting:i,delivered:a,...o.length===0?{}:{rejected:o},...s?{noRecord:!0}:{}}}function ne(e,n){if(typeof e!="object"||e===null||typeof e.revision!="number")return;let t=e.delivered?.[n];return{revision:e.revision,delivered_revision:typeof t=="number"?t:0}}function we(e,n,t=[]){let i=new Map;for(let o of n){let a=e.owners[o]??{};i.set(o,K(new Map(Object.entries(a)),ne(e.http_actions,o)))}for(let o of t)i.set(o,ee(new Map(Object.entries(e.owners[o]??{}))));return i}function be(e){return typeof e=="object"&&e!==null&&e.code==="unknown_command"}async function xe(e){let n=await Promise.allSettled(p.map(i=>e(i.kind)));if(n.every(i=>i.status==="rejected"))return;let t=new Map;return p.forEach((i,o)=>{let a=n[o];t.set(i.kind,a.status==="fulfilled"?a.value:void 0)}),K(t)}var ie="your iPhone",te=`HouseLit ${E(z)} on the watch`;function oe(e){return A(e)?te:ie}function q(e,n,t=!1,i,o={}){let a=[...e==="waiting"?["complications"]:[],...n?.waiting??[],...o.waitsForUpdate===!0||t&&n?.noRecord===!0?[oe(i)]:[],...o.seedWaits===!0?[l]:[]],r=n?.rejected??[],s=a.length>0?"waiting":e==="synced"||n?.delivered===!0?"synced":"idle";return r.length===0?{sync:s,waitingFor:a}:{sync:s,waitingFor:a,rejected:[...r]}}var ae="Watch could not use the last save",re="iPhone could not use the last save",se="Phone could not use the last save";function G(e,n="watch",t){let i=n==="iphone"?t==="android"?se:re:ae;if(e.length===0)return i;let o=e.length===1?e[0]:`${e.slice(0,-1).join(", ")} and ${e[e.length-1]}`;return`${i} of its ${o}`}function X(e){return e.join(", ")}function ue(e){return[...e].sort().join(`
-`)}function Re(e,n,t){let i=e.map(n);return e.map((o,a)=>({id:o.owner_watch_id,name:i.filter(r=>r===i[a]).length>1?t(o):i[a],kind:o.device_kind,token:o.token,appliedToken:o.applied_token,count:o.complication_count,orphan:o.is_orphan,waitsForIphone:W(o)==="wait",waitsForUpdate:C(o),seedWaits:O(o),appVersion:y(o),...v(o)?{platform:g(o)}:{}}))}function Ce(e){return(e.rejected?.length??0)>0?de:P(e.sync)}var de="Not synced";function We(e){return e.sync==="waiting"||(e.rejected?.length??0)>0}function He(e,n){return[(e.rejected?.length??0)>0?G(e.rejected,e.kind,e.platform):void 0,e.sync==="waiting"?`Waiting for ${X(e.waitingFor)}`:void 0,n].filter(t=>t!==void 0).join(" \xB7 ")}function Oe(e,n=new Map){let t=[];for(let i of e){let o=T(i);if(o===void 0)continue;let a=D({owner_watch_id:i.id,device_kind:i.kind});if(a==="library")continue;let{sync:r,waitingFor:s,rejected:d}=q(o,n.get(i.id),a==="watch"&&i.waitsForIphone===!0,i.appVersion,{waitsForUpdate:a==="watch"&&i.waitsForUpdate===!0,seedWaits:a==="watch"&&i.seedWaits===!0}),h=d===void 0?{id:i.id,name:i.name,kind:a,sync:r,waitingFor:s}:{id:i.id,name:i.name,kind:a,sync:r,waitingFor:s,rejected:d};t.push(i.platform===void 0?h:{...h,platform:i.platform})}return[...t.filter(i=>i.kind==="watch"),...t.filter(i=>i.kind==="iphone")]}function je(e,n){if(!c(n))return 0;let t=n[e==="pages"?"pages":e==="status_pages"?"statusPages":"entities"];return Array.isArray(t)?t.filter(i=>c(i)&&!(e==="pages"&&i.isSystemPage===!0)).length:0}function Ie(e){return!c(e)||!Array.isArray(e.pages)?[]:e.pages.flatMap(n=>{if(!c(n)||n.isSystemPage===!0)return[];let t=typeof n.id=="string"?n.id:"";if(t==="")return[];let i=typeof n.name=="string"?n.name.trim():"";return[{id:t,name:i}]})}function c(e){return typeof e=="object"&&e!==null&&!Array.isArray(e)}var he={pages:"pages","status-pages":"status_pages","control-center":"control_center"};function Ne(e,n=!1){let t={kind:"list",label:"Control Center",filter:"control"},i={kind:"list",label:e==="watch"?"Complications":"Widgets",filter:"all"},o=s=>{let d=he[s.id];return d===void 0?{kind:"screen",label:s.label,screen:s}:{kind:"screen",label:s.label,screen:s,count:d}};if(e==="iphone"&&!n)return[i,t];let a=e==="iphone"?U:x.filter(s=>s.shared!==!0&&s.retired!==!0&&s.id!=="watch-complications"),r=[];for(let s of a)r.push(o(s)),s.id==="pages"&&r.push(i),s.id==="status-pages"&&r.push(t);return r.push(o($)),r}function Me(e,n){let t=new Map,i=["pages","status_pages","control_center"];if(!Object.values(e.owners).some(a=>Object.values(a).some(r=>typeof r.items=="number")))return t;for(let a of n){let r=e.owners[a]??{},s={};for(let d of i)s[d]=r[d]?.items??0;t.set(a,s)}return t}function Fe(e,n){if(e?.polling===!0)return"Online now";let t=e?.last_seen_seconds;if(typeof t=="number")return`Seen ${_(t+Math.max(0,n))}`}var Le="Shared";function $e(){return S("Kept once for the whole home. Every watch and iPhone uses them.","Kept once for the whole home. Every watch and phone uses them.")}function Ue(e=le){return x.filter(n=>n.shared===!0&&n.retired!==!0&&!L.some(t=>t.path===n.path)&&(n.capability===void 0||e(n.capability)))}function le(e){return e===j&&I()}var Be={"http-actions":"Web requests every device can run",cameras:"How each camera is framed in alerts"},Ke="On a watch, Synced and Waiting cover its complications and the whole watch app: pages, menus and settings.";function Ve(e){return e===void 0||e.polling===!0?!1:!e.app_version&&(e.applied_token===null||e.applied_token===void 0)&&typeof e.last_seen_seconds!="number"}var qe="Never connected";function Ge(e){return e?.user_gone===!0}var Xe="Its Home Assistant user was removed";function Ye(e){let n=e?.pending_changes;if(!(typeof n!="number"||n<=0))return`${n} ${n===1?"change":"changes"} to pick up`}function Je(e){return e.waitingFor.length===1&&e.waitingFor[0]===l&&(e.rejected?.length??0)===0}function Qe(e,n=0){let t=s=>e.filter(d=>d===s).length,i=t("waiting"),o=t("synced"),a=t("asleep"),r=e.length;return i>0&&n===i?{text:H,tone:"waiting"}:i>0?{text:`${i} waiting`,tone:"waiting"}:o===r?{text:"All synced",tone:"synced"}:a===r?{text:`${a} asleep`,tone:""}:a>0&&o>0?{text:`${o} synced, ${a} asleep`,tone:""}:a>0?{text:`${a} asleep`,tone:""}:{text:`${o} of ${r} synced`,tone:""}}function Ze(e,n,t,i){let o=B(e);if(o!==void 0&&"all"in o)return{pick:t.pick,all:!0};let a=e?.path??"";if(o===void 0&&!(a===N||a==="/"||a===M))return{pick:t.pick,all:t.all};if(o===void 0&&t.all)return{pick:t.pick,all:!0,rewrite:u(F)};let s=o?.owner;if(n.length===0)return{pick:s??t.pick,all:!1};let d=pe(n,s??t.pick,i);return d===void 0||d===s?{pick:d,all:!1}:{pick:d,all:!1,rewrite:u(d)}}async function en(e){try{if(navigator.clipboard?.writeText!==void 0)return await navigator.clipboard.writeText(e),!0}catch{}let n=document.createElement("textarea");n.value=e,n.setAttribute("readonly",""),n.style.cssText="position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;",document.body.append(n),n.select();try{return document.execCommand("copy")}catch{return!1}finally{n.remove()}}function nn(e,n){let t=[],i=new Set;e.forEach((a,r)=>{let s=new Set(a.owners.map(h=>h.owner_watch_id)),d=n.filter(h=>s.has(h.id));for(let h of d)i.add(h.id);d.length>0&&t.push({person:a,index:r,rows:d})});let o=n.filter(a=>!i.has(a.id));return o.length>0&&t.push({index:-1,rows:o}),t}function tn(e,n){let t=[k(g(e===void 0?{device_kind:n}:{...e,device_kind:n}))];return e?.app_version&&t.push(`App ${e.app_version}${e.app_build?` (${e.app_build})`:""}`),n==="watch"&&e?.paired_iphone_name&&e.has_iphone===!0&&t.push(`Set up by ${e.paired_iphone_name}`),t}function pe(e,n,t){if(n!==void 0&&e.some(o=>o.id===n))return n;let i;for(let o of e){let a=t(o.id),r=a?.polling===!0?0:a?.last_seen_seconds;typeof r=="number"&&(i===void 0||r<i.seconds)&&(i={id:o.id,seconds:r})}return i?.id??e[0]?.id}function on(e,n,t,i){let o=e==="watch"?n===1?"complication":"complications":n===1?"widget":"widgets";return[[i===void 0?void 0:`${i} ${i===1?"page":"pages"}`,`${n} ${o}`].filter(r=>r!==void 0).join(", "),t?.replace(/^Seen /,"")].filter(r=>r!==void 0).join(" \xB7 ")}var an=m`
+import{d as _,h as T,i as P}from"./chunk-4CMZYPIY.js";import{Ka as u,La as B,ja as N,ka as F,la as M,pa as L,qa as x,ra as $,wa as U}from"./chunk-HZFYQ7FO.js";import{b as j,e as I}from"./chunk-IWPATJOY.js";import{lh as w}from"./chunk-RDJ6ZIFZ.js";import{$a as H,Ka as C,La as W,O as D,X as z,Y as A,Z as E,_a as l,b as g,d as v,e as y,eb as O,h as k,l as S,oa as b,pa as R}from"./chunk-NX34QJCH.js";import{b as m}from"./chunk-6ZDBXU6B.js";var p=[{kind:"pages",label:"pages"},{kind:"menus",label:"menus"},{kind:"status_pages",label:"status pages"},{kind:"control_center",label:"Control Center"},{kind:"voice",label:"voice"},{kind:"behavior",label:"settings"},{kind:"rooms",label:"rooms"},{kind:"notification_style",label:"notification style"}],Y=p.filter(e=>e.kind==="pages"||e.kind==="menus"||e.kind==="status_pages"||e.kind==="behavior"||e.kind==="rooms"),J="HTTP actions",Q="voice",Z=["pages","status_pages","menus"];function K(e,n){return V(p,e,n)}function ee(e){return V(Y,e,void 0)}function V(e,n,i){let t=[],o=[],a=!1,r=(d,h)=>{let f=b(d);f==="waiting"?t.push(h):f==="delivered"&&(a=!0),R(d)&&o.push(h)};for(let d of e)r(n.get(d.kind),d.label),d.kind===Q&&r(i,J);let s=Z.some(d=>b(n.get(d))==="none");return{waiting:t,delivered:a,...o.length===0?{}:{rejected:o},...s?{noRecord:!0}:{}}}function ne(e,n){if(typeof e!="object"||e===null||typeof e.revision!="number")return;let i=e.delivered?.[n];return{revision:e.revision,delivered_revision:typeof i=="number"?i:0}}function we(e,n,i=[]){let t=new Map;for(let o of n){let a=e.owners[o]??{};t.set(o,K(new Map(Object.entries(a)),ne(e.http_actions,o)))}for(let o of i)t.set(o,ee(new Map(Object.entries(e.owners[o]??{}))));return t}function be(e){return typeof e=="object"&&e!==null&&e.code==="unknown_command"}async function xe(e){let n=await Promise.allSettled(p.map(t=>e(t.kind)));if(n.every(t=>t.status==="rejected"))return;let i=new Map;return p.forEach((t,o)=>{let a=n[o];i.set(t.kind,a.status==="fulfilled"?a.value:void 0)}),K(i)}var te="your iPhone",ie=`HouseLit ${E(z)} on the watch`;function oe(e){return A(e)?ie:te}function q(e,n,i=!1,t,o={}){let a=[...e==="waiting"?["complications"]:[],...n?.waiting??[],...o.waitsForUpdate===!0||i&&n?.noRecord===!0?[oe(t)]:[],...o.seedWaits===!0?[l]:[]],r=n?.rejected??[],s=a.length>0?"waiting":e==="synced"||n?.delivered===!0?"synced":"idle";return r.length===0?{sync:s,waitingFor:a}:{sync:s,waitingFor:a,rejected:[...r]}}var ae="Watch could not use the last save",re="iPhone could not use the last save",se="Phone could not use the last save";function G(e,n="watch",i){let t=n==="iphone"?i==="android"?se:re:ae;if(e.length===0)return t;let o=e.length===1?e[0]:`${e.slice(0,-1).join(", ")} and ${e[e.length-1]}`;return`${t} of its ${o}`}function X(e){return e.join(", ")}function ue(e){return[...e].sort().join(`
+`)}function Re(e,n,i){let t=e.map(n);return e.map((o,a)=>({id:o.owner_watch_id,name:t.filter(r=>r===t[a]).length>1?i(o):t[a],kind:o.device_kind,token:o.token,appliedToken:o.applied_token,count:o.complication_count,orphan:o.is_orphan,waitsForIphone:W(o)==="wait",waitsForUpdate:C(o),seedWaits:O(o),appVersion:y(o),...v(o)?{platform:g(o)}:{}}))}function Ce(e){return(e.rejected?.length??0)>0?de:P(e.sync)}var de="Not synced";function We(e){return e.sync==="waiting"||(e.rejected?.length??0)>0}function He(e,n){return[(e.rejected?.length??0)>0?G(e.rejected,e.kind,e.platform):void 0,e.sync==="waiting"?`Waiting for ${X(e.waitingFor)}`:void 0,n].filter(i=>i!==void 0).join(" \xB7 ")}function Oe(e,n=new Map){let i=[];for(let t of e){let o=T(t);if(o===void 0)continue;let a=D({owner_watch_id:t.id,device_kind:t.kind});if(a==="library")continue;let{sync:r,waitingFor:s,rejected:d}=q(o,n.get(t.id),a==="watch"&&t.waitsForIphone===!0,t.appVersion,{waitsForUpdate:a==="watch"&&t.waitsForUpdate===!0,seedWaits:a==="watch"&&t.seedWaits===!0}),h=d===void 0?{id:t.id,name:t.name,kind:a,sync:r,waitingFor:s}:{id:t.id,name:t.name,kind:a,sync:r,waitingFor:s,rejected:d};i.push(t.platform===void 0?h:{...h,platform:t.platform})}return[...i.filter(t=>t.kind==="watch"),...i.filter(t=>t.kind==="iphone")]}function je(e,n){if(!c(n))return 0;let i=n[e==="pages"?"pages":e==="status_pages"?"statusPages":"entities"];return Array.isArray(i)?i.filter(t=>c(t)&&!(e==="pages"&&t.isSystemPage===!0)).length:0}function Ie(e){return!c(e)||!Array.isArray(e.pages)?[]:e.pages.flatMap(n=>{if(!c(n)||n.isSystemPage===!0)return[];let i=typeof n.id=="string"?n.id:"";if(i==="")return[];let t=typeof n.name=="string"?n.name.trim():"";return[{id:i,name:t}]})}function c(e){return typeof e=="object"&&e!==null&&!Array.isArray(e)}var he={pages:"pages","status-pages":"status_pages","control-center":"control_center"};function Ne(e,n=!1){let i={kind:"list",label:"Control Center",filter:"control"},t={kind:"list",label:e==="watch"?"Complications":"Widgets",filter:"all"},o=s=>{let d=he[s.id];return d===void 0?{kind:"screen",label:s.label,screen:s}:{kind:"screen",label:s.label,screen:s,count:d}};if(e==="iphone"&&!n)return[t,i];let a=e==="iphone"?U:x.filter(s=>s.shared!==!0&&s.retired!==!0&&s.id!=="watch-complications"),r=[];for(let s of a)r.push(o(s)),s.id==="pages"&&r.push(t),s.id==="status-pages"&&r.push(i);return r.push(o($)),r}function Fe(e,n){let i=new Map,t=["pages","status_pages","control_center"];if(!Object.values(e.owners).some(a=>Object.values(a).some(r=>typeof r.items=="number")))return i;for(let a of n){let r=e.owners[a]??{},s={};for(let d of t)s[d]=r[d]?.items??0;i.set(a,s)}return i}function Me(e,n){if(e?.polling===!0)return"Online now";let i=e?.last_seen_seconds;if(typeof i=="number")return`Seen ${_(i+Math.max(0,n))}`}var Le="Shared";function $e(){return S("Kept once for the whole home. Every watch and iPhone uses them.","Kept once for the whole home. Every watch and phone uses them.")}function Ue(e=le){return x.filter(n=>n.shared===!0&&n.retired!==!0&&!L.some(i=>i.path===n.path)&&(n.capability===void 0||e(n.capability)))}function le(e){return e===j&&I()}var Be={"http-actions":"Web requests every device can run",cameras:"How each camera is framed in alerts"},Ke="On a watch, Synced and Waiting cover its complications and the whole watch app: pages, menus and settings.";function Ve(e){return e===void 0||e.polling===!0?!1:!e.app_version&&(e.applied_token===null||e.applied_token===void 0)&&typeof e.last_seen_seconds!="number"}var qe="Never connected";function Ge(e){return e?.user_gone===!0}var Xe="Its Home Assistant user was removed";function Ye(e){let n=e?.pending_changes;if(!(typeof n!="number"||n<=0))return`${n} ${n===1?"change":"changes"} to pick up`}function Je(e){return e.waitingFor.length===1&&e.waitingFor[0]===l&&(e.rejected?.length??0)===0}function Qe(e,n=0){let i=s=>e.filter(d=>d===s).length,t=i("waiting"),o=i("synced"),a=i("asleep"),r=e.length;return t>0&&n===t?{text:H,tone:"waiting"}:t>0?{text:`${t} waiting`,tone:"waiting"}:o===r?{text:"All synced",tone:"synced"}:a===r?{text:`${a} asleep`,tone:""}:a>0&&o>0?{text:`${o} synced, ${a} asleep`,tone:""}:a>0?{text:`${a} asleep`,tone:""}:{text:`${o} of ${r} synced`,tone:""}}function Ze(e,n,i,t){let o=B(e);if(o!==void 0&&"all"in o)return{pick:i.pick,all:!0};let a=e?.path??"";if(o===void 0&&!(a===N||a==="/"||a===F))return{pick:i.pick,all:i.all};if(o===void 0&&i.all)return{pick:i.pick,all:!0,rewrite:u(M)};let s=o?.owner;if(n.length===0)return{pick:s??i.pick,all:!1};let d=pe(n,s??i.pick,t);return d===void 0||d===s?{pick:d,all:!1}:{pick:d,all:!1,rewrite:u(d)}}async function en(e){try{if(navigator.clipboard?.writeText!==void 0)return await navigator.clipboard.writeText(e),!0}catch{}let n=document.createElement("textarea");n.value=e,n.setAttribute("readonly",""),n.style.cssText="position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;",document.body.append(n),n.select();try{return document.execCommand("copy")}catch{return!1}finally{n.remove()}}function nn(e,n){let i=[],t=new Set;e.forEach((a,r)=>{let s=new Set(a.owners.map(h=>h.owner_watch_id)),d=n.filter(h=>s.has(h.id));for(let h of d)t.add(h.id);d.length>0&&i.push({person:a,index:r,rows:d})});let o=n.filter(a=>!t.has(a.id));return o.length>0&&i.push({index:-1,rows:o}),i}function tn(e,n){let i=[k(g(e===void 0?{device_kind:n}:{...e,device_kind:n}))];return e?.app_version&&i.push(`App ${e.app_version}${e.app_build?` (${e.app_build})`:""}`),n==="watch"&&e?.paired_iphone_name&&e.has_iphone===!0&&i.push(`Set up by ${e.paired_iphone_name}`),i}function pe(e,n,i){if(n!==void 0&&e.some(o=>o.id===n))return n;let t;for(let o of e){let a=i(o.id),r=a?.polling===!0?0:a?.last_seen_seconds;typeof r=="number"&&(t===void 0||r<t.seconds)&&(t={id:o.id,seconds:r})}return t?.id??e[0]?.id}function on(e,n,i,t){let o=e==="watch"?n===1?"complication":"complications":n===1?"widget":"widgets";return[[t===void 0?void 0:`${t} ${t===1?"page":"pages"}`,`${n} ${o}`].filter(r=>r!==void 0).join(", "),i?.replace(/^Seen /,"")].filter(r=>r!==void 0).join(" \xB7 ")}var an=m`
   .home {
     flex: 1 1 auto; min-height: 0; overflow: auto; box-sizing: border-box;
     background: var(--wa-bg); color: var(--wa-ink);
@@ -80,11 +80,13 @@ import{d as _,h as T,i as P}from"./chunk-4CMZYPIY.js";import{Ka as u,La as B,ja 
   /* The side bar: the head with + Pair, Overview, then every device by person. */
   .hb-side {
     flex: 1 1 280px; max-width: 340px; min-width: 0; box-sizing: border-box;
-    display: flex; flex-direction: column; gap: 16px; padding: 20px 12px 18px;
-    background: var(--wa-bg); border-right: 1px solid var(--wa-line);
+    display: flex; flex-direction: column; gap: 14px; padding: 22px 12px 18px;
+    background: var(--wa-bg); box-shadow: inset -1px 0 0 var(--wa-line);
   }
   .hb-head { display: flex; flex-direction: column; gap: 4px; padding: 0 8px; }
-  .hb-head h1 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 26px; font-weight: 500; letter-spacing: -.012em; line-height: 1.15; }
+  /* The three panes' titles (Devices, the device's name, the part on show)
+     share one size and one top, so they read as one line across. */
+  .hb-head h1 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: 500; letter-spacing: -.012em; line-height: 34px; }
   .hb-head .home-lead { font-size: 12px; line-height: 1.45; }
   .hb-head .home-scope { font-size: 11.5px; }
   /* The title with + Pair beside it, where a new device will appear. */
@@ -101,20 +103,17 @@ import{d as _,h as T,i as P}from"./chunk-4CMZYPIY.js";import{Ka as u,La as B,ja 
      name in small capitals, how their devices stand, then a row each, all
      in one box. */
   .hb-group { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .hb-group:not(.hb-shared) {
-    padding: 4px 4px 6px; border-radius: 16px; border: 1px solid var(--wa-line);
-    background: var(--home-card); box-shadow: var(--wa-shadow-card, none);
-  }
-  .hb-person { display: flex; align-items: center; gap: 9px; padding: 8px 8px 6px; min-width: 0; }
+  /* Flat, as the device's column draws its groups: one look for both. */
+  .hb-person { display: flex; align-items: center; gap: 8px; padding: 6px 10px 4px; min-width: 0; }
   .hb-avatar {
-    width: 22px; height: 22px; flex: none; box-sizing: border-box; border-radius: 50%; overflow: hidden;
+    width: 18px; height: 18px; flex: none; box-sizing: border-box; border-radius: 50%; overflow: hidden;
     display: grid; place-items: center; border: 1.5px solid var(--c); background: var(--wa-field);
     font-size: 10px; font-weight: 600; color: var(--c);
   }
   .hb-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .hb-person-name {
     flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere;
-    font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--wa-ink);
+    font-size: 12.5px; font-weight: 600; letter-spacing: 0; color: var(--wa-muted);
   }
   .hb-person-sum { flex: 0 1 auto; min-width: 0; max-width: 62%; display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 11px; color: var(--wa-muted); text-align: right; }
   .hb-person-sum .home-dot { flex: none; }
@@ -124,8 +123,8 @@ import{d as _,h as T,i as P}from"./chunk-4CMZYPIY.js";import{Ka as u,La as B,ja 
      its device's color from the top left. */
   button.hb-row {
     --s: var(--wa-muted);
-    display: flex; align-items: center; gap: 11px; width: 100%; box-sizing: border-box; padding: 6px 10px 6px 6px;
-    border-radius: 11px; font: inherit; text-align: left; cursor: pointer; color: var(--wa-ink);
+    display: flex; align-items: center; gap: 11px; width: 100%; min-height: 46px; box-sizing: border-box; padding: 5px 10px;
+    border-radius: 12px; font: inherit; text-align: left; cursor: pointer; color: var(--wa-ink);
     background: transparent; border: 1px solid transparent;
     transition: background-color .15s ease;
   }
@@ -138,19 +137,21 @@ import{d as _,h as T,i as P}from"./chunk-4CMZYPIY.js";import{Ka as u,La as B,ja 
   .hb-asleep { color: var(--wa-faint); }
   button.hb-row:hover { background-color: var(--wa-hover); }
   button.hb-row:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  button.hb-row.on {
-    background: var(--wa-card); border: 1px solid var(--wa-primary-bg);
-    box-shadow: 0 0 0 .5px var(--wa-primary-bg), var(--home-lift);
-  }
+  /* Picked, on All devices: lit in the card colour. Beside a device's
+     column it runs into the column instead (deviceColumnStyles). */
+  button.hb-row.on { background: var(--wa-card); }
+  .hb.has-col button.hb-row.on { --join: var(--wa-card); margin-right: -12px; width: calc(100% + 12px); padding-right: 22px; }
   .hb-icon {
-    width: 38px; height: 38px; flex: none; box-sizing: border-box; border-radius: 12px;
-    display: grid; place-items: center; background: var(--wa-field); border: 1px solid var(--wa-line);
+    width: 30px; height: 30px; flex: none; box-sizing: border-box; border-radius: 8px;
+    display: grid; place-items: center; background: var(--wa-field);
   }
-  /* The device's own color (device-colors.ts) on its drawing's box. */
-  .hb-icon.tinted { border-color: color-mix(in srgb, var(--c) 60%, transparent); }
-  .hb-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .hb-row-name { font-size: 13px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
-  .hb-row-sub { font-size: 11px; line-height: 1.3; color: var(--wa-muted); overflow-wrap: anywhere; }
+  .hb-icon svg.ha-mini { width: 14px; height: auto; }
+  /* The device's own color (device-colors.ts), as a tint on its box. */
+  .hb-icon.tinted { background: color-mix(in srgb, var(--c) 16%, transparent); }
+  .hb-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .hb-row-name { font-size: 14px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
+  button.hb-row.on .hb-row-name { font-weight: 600; }
+  .hb-row-sub { font-size: 12px; line-height: 1.3; color: var(--wa-muted); overflow-wrap: anywhere; }
   .hb-row-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--s); }
   button.hb-row.on .hb-row-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--s) 22%, transparent); }
   /* The Library, the whole home's screens: rows like a device's, as links,
@@ -298,24 +299,25 @@ import{d as _,h as T,i as P}from"./chunk-4CMZYPIY.js";import{Ka as u,La as B,ja 
   .hb.has-col .hb-side { flex: 0 0 264px; max-width: 264px; }
   .hb-col {
     flex: 0 0 288px; min-width: 0; box-sizing: border-box;
-    background: var(--wa-card); border-right: 1px solid var(--wa-line);
+    background: var(--wa-card); box-shadow: inset -1px 0 0 var(--wa-line);
   }
   @container hb (min-width: 820px) {
     .hb-col { position: sticky; top: 0; align-self: flex-start; height: 100cqh; }
   }
-  .hb.has-col .hb-main { flex: 1 1 auto; }
+  .hb.has-col .hb-main { flex: 1 1 auto; padding-top: 22px; }
   .hb.has-col .hb-detail { max-width: 1100px; gap: 16px; }
-  .hb-dhero { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; padding-right: 30px; }
+  .hb-dhero { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; }
   .hb-dstage {
-    position: relative; width: 66px; height: 66px; border-radius: 50%; box-sizing: border-box;
+    grid-column: 1; grid-row: 1; margin-top: -9px;
+    position: relative; width: 52px; height: 52px; border-radius: 50%; box-sizing: border-box;
     background: linear-gradient(180deg, var(--wa-stage-top) 0%, var(--wa-stage-bottom) 100%);
-    box-shadow: inset 0 0 0 1px var(--wa-line), 0 0 0 7px color-mix(in srgb, var(--wa-stage-light) 40%, transparent),
+    box-shadow: inset 0 0 0 1px var(--wa-line), 0 0 0 4px color-mix(in srgb, var(--wa-stage-light) 35%, transparent),
       0 12px 24px -14px color-mix(in srgb, var(--wa-primary-bg) 55%, transparent);
   }
-  .hb-dstage .hb-device svg.ha-art { height: 44px; }
-  .hb-dname { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .hb-dstage .hb-device svg.ha-art { height: 36px; }
+  .hb-dname { grid-column: 2; grid-row: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .hb-dname h2 {
-    margin: 0 0 2px; font-family: var(--wa-head-font, inherit); font-size: 22px; font-weight: 500; line-height: 1.1;
+    margin: 0 0 2px; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: 500; line-height: 34px;
     letter-spacing: -.005em; overflow-wrap: anywhere;
   }
   .hb-dstate { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--wa-ink); }
@@ -327,16 +329,18 @@ import{d as _,h as T,i as P}from"./chunk-4CMZYPIY.js";import{Ka as u,La as B,ja 
   .hb-dstate.rejected i { background: var(--error-color); }
   .hb-dsub { font-size: 12px; color: var(--wa-muted); }
   .hb-dfacts { font-size: 12px; color: var(--wa-muted); overflow-wrap: anywhere; }
-  .hb-dhero .hb-more { position: absolute; top: -4px; right: -6px; }
+  /* The ··· sits low at the right, by the facts, so a long name keeps the line. */
+  .hb-dhero .hb-more { position: absolute; bottom: -6px; right: -6px; }
+  .hb-dname > :is(.hb-dstate, .hb-dsub, .hb-dfacts) { padding-right: 30px; }
   /* The part on show: its name and what it is, with the screen's own save
      controls at the right, staying in view while the part scrolls. */
   .hb-ctop {
     display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
-    position: sticky; top: 0; z-index: 6; margin: -18px -8px 0; padding: 18px 8px 12px;
+    position: sticky; top: 0; z-index: 6; margin: -22px -8px 0; padding: 22px 8px 12px;
     background: var(--wa-bg);
   }
   .hb-ctitle { flex: 1 1 320px; min-width: 0; }
-  .hb-ctitle h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 30px; font-weight: 500; line-height: 1.1; letter-spacing: -.01em; }
+  .hb-ctitle h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: 500; line-height: 34px; letter-spacing: -.012em; }
   .hb-ctitle p { margin: 5px 0 0; font-size: 14px; line-height: 1.45; color: var(--wa-muted); max-width: 70ch; }
   .hb-cend { flex: 0 1 auto; margin-left: auto; display: flex; align-items: center; gap: 8px; }
   /* A narrower page: the list of devices folds to their pictures. */
@@ -355,7 +359,8 @@ import{d as _,h as T,i as P}from"./chunk-4CMZYPIY.js";import{Ka as u,La as B,ja 
     .hb.has-col.at-list > :is(.hb-col, .hb-main) { display: none; }
     .hb.has-col.at-col > :is(.hb-side, .hb-main) { display: none; }
     .hb.has-col.at-main > :is(.hb-side, .hb-col) { display: none; }
-    .hb.has-col .hb-col { background: transparent; }
+    .hb.has-col .hb-col { background: transparent; box-shadow: none; }
+    .hb.has-col.at-col button.dc-back { display: inline-flex; }
     .hb.has-col.at-main button.hb-back { display: inline-flex; align-items: center; gap: 4px; flex: 1 1 auto; justify-content: flex-start; order: 0; }
     .hb.has-col .hb-cend { order: 1; }
     .hb.has-col .hb-ctitle { order: 2; flex-basis: 100%; }
@@ -610,4 +615,4 @@ import{d as _,h as T,i as P}from"./chunk-4CMZYPIY.js";import{Ka as u,La as B,ja 
     .home-pad { padding: 14px 12px 32px; }
     .home-head h1 { font-size: 22px; }
   }
-`;export{we as a,be as b,xe as c,X as d,ue as e,Re as f,Ce as g,de as h,We as i,He as j,Oe as k,je as l,Ie as m,Ne as n,Me as o,Fe as p,Le as q,$e as r,Ue as s,Be as t,Ke as u,Ve as v,qe as w,Ge as x,Xe as y,Ye as z,Je as A,Qe as B,Ze as C,en as D,nn as E,tn as F,pe as G,on as H,an as I};
+`;export{we as a,be as b,xe as c,X as d,ue as e,Re as f,Ce as g,de as h,We as i,He as j,Oe as k,je as l,Ie as m,Ne as n,Fe as o,Me as p,Le as q,$e as r,Ue as s,Be as t,Ke as u,Ve as v,qe as w,Ge as x,Xe as y,Ye as z,Je as A,Qe as B,Ze as C,en as D,nn as E,tn as F,pe as G,on as H,an as I};
