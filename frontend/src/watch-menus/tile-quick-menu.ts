@@ -8,9 +8,9 @@
 // An entity's own menu lives in the device's Entity quick menu, a library
 // menu (`entityRadial.entityOverrides[entityId]`), so it shows on every tile
 // of the entity on every device that uses that menu. The devices of one page
-// may use different menus: then a chip picks the one to edit. Edits save on
-// their own after a short pause, as the library's own saves do; a save that
-// meets a newer menu reads it again and puts this entity's menu back in.
+// may use different menus: then a chip picks the one to edit. Edits wait for
+// the page editor's Save, as the page's own do (`quickMenuEdits`); a save
+// that meets a newer menu reads it again and puts this entity's menu back in.
 //
 // Nothing here draws on the watch or iPhone previews (Jesse, 2026-12-17).
 
@@ -70,9 +70,6 @@ import {
   watchMenusDefaults,
   withWatchMenuSlots,
 } from "./model.js";
-
-/** How long after the last edit the menu is saved. */
-const SAVE_AFTER_MS = 600;
 
 /** The ring's size and where its slots sit, in pixels. */
 const RING = 236;
@@ -161,6 +158,167 @@ interface Held {
   document: MenusDocument;
 }
 
+/** One menu's edits waiting for the page's Save: on a library menu (its
+ * revision when read), or on the app's own menu of some devices, which the
+ * Save makes into a library menu for them. `entities` are the entities whose
+ * own menus changed, which a Save that meets a newer menu puts back in. */
+interface Pending {
+  menuId: string | undefined;
+  owners: readonly string[];
+  document: MenusDocument;
+  base: number | undefined;
+  entities: Set<string>;
+}
+
+/**
+ * The Quick menu's edits, kept for the page editor's Save (Jesse,
+ * 2026-12-17: an edit that saved on its own read as "nothing gets saved",
+ * since the page's Save never said anything changed). One for the panel, so
+ * edits live on when the tile card is drawn again or another tile is picked,
+ * as the page's own draft does. The Save button reads `dirty`, Save calls
+ * `save`, Discard edits calls `discard`.
+ */
+export class QuickMenuEdits {
+  private held = new Map<string, Held>();
+  private pending = new Map<string, Pending>();
+  private reading = new Set<string>();
+  private listeners = new Set<() => void>();
+  saving = false;
+
+  listen(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  private changed(): void {
+    for (const fn of [...this.listeners]) fn();
+  }
+
+  get dirty(): boolean {
+    return this.pending.size > 0;
+  }
+
+  private static keyOf(set: TileQuickMenuSet): string {
+    return set.menuId === undefined ? `app:${set.owners.map((o) => o.toUpperCase()).join(",")}` : set.menuId.toUpperCase();
+  }
+
+  /** A library menu as read, or as saved last. */
+  heldDocument(menuId: string): MenusDocument | undefined {
+    return this.held.get(menuId.toUpperCase())?.document;
+  }
+
+  /** The menu as shown now: with its edits, else as read, else the app's
+   * own. Undefined while a library menu is read. */
+  documentOf(set: TileQuickMenuSet): MenusDocument | undefined {
+    const pending = this.pending.get(QuickMenuEdits.keyOf(set));
+    if (pending !== undefined) return pending.document;
+    if (set.menuId === undefined) return watchMenusDefaults();
+    return this.heldDocument(set.menuId);
+  }
+
+  /** Read a library menu when it is not read yet, or Home Assistant holds a
+   * newer one than was read (and it has no edits waiting). */
+  follow(hass: HassLike, menuId: string, known: number | undefined, failed: (text: string) => void): void {
+    const key = menuId.toUpperCase();
+    const have = this.held.get(key);
+    if (have !== undefined && (known === undefined || have.revision >= known)) return;
+    if (this.pending.has(key) || this.saving || this.reading.has(key)) return;
+    this.reading.add(key);
+    fetchLibraryItem(hass, "menus", menuId).then((reply) => {
+      this.held.set(key, { revision: reply.revision, document: reply.document });
+      this.changed();
+    }, (err: unknown) => failed(libraryErrorText(err))).finally(() => this.reading.delete(key));
+  }
+
+  /** Apply `change` to the menu for `entityId`. Whether it changed it. */
+  edit(set: TileQuickMenuSet, entityId: string, change: (d: MenusDocument) => MenusDocument): boolean {
+    if (this.saving) return false;
+    const key = QuickMenuEdits.keyOf(set);
+    const document = this.documentOf(set);
+    if (document === undefined) return false;
+    const next = change(document);
+    if (next === document) return false;
+    const was = this.pending.get(key);
+    const base = was?.base ?? (set.menuId === undefined ? undefined : this.held.get(key)?.revision);
+    if (set.menuId !== undefined && base === undefined) return false;
+    const entities = new Set(was?.entities ?? []);
+    entities.add(entityId);
+    this.pending.set(key, { menuId: set.menuId, owners: [...set.owners], document: next, base, entities });
+    this.changed();
+    return true;
+  }
+
+  discard(): boolean {
+    if (this.saving || this.pending.size === 0) return false;
+    this.pending.clear();
+    this.changed();
+    return true;
+  }
+
+  /** Save every menu with edits. Undefined when all went, else what went
+   * wrong, in plain words; what failed keeps its edits. */
+  async save(hass: HassLike, store: LibraryStore): Promise<string | undefined> {
+    if (this.saving || this.pending.size === 0) return undefined;
+    this.saving = true;
+    this.changed();
+    const words: string[] = [];
+    try {
+      for (const [key, out] of [...this.pending]) {
+        const text = out.menuId === undefined ? await this.makeMenu(store, out) : await this.saveMenu(hass, store, key, out);
+        if (text === undefined) this.pending.delete(key);
+        else words.push(text);
+      }
+    } finally {
+      this.saving = false;
+      this.changed();
+    }
+    return words.length === 0 ? undefined : `The quick menu was not saved. ${words.join(" ")}`;
+  }
+
+  private async saveMenu(hass: HassLike, store: LibraryStore, key: string, out: Pending): Promise<string | undefined> {
+    const menuId = out.menuId!;
+    let document = out.document;
+    let base = out.base!;
+    for (let tries = 0; tries < 2; tries++) {
+      try {
+        const reply = await store.saveItem("menus", menuId, base, scrubWatchMenuOrphanTriggers(document));
+        this.held.set(key, { revision: reply.revision, document });
+        return undefined;
+      } catch (err) {
+        if (tries > 0 || libraryErrorCode(err) !== "conflict") return libraryErrorText(err);
+        // Someone saved this menu since it was read: take theirs, with the
+        // own menus edited here put back in.
+        try {
+          const fresh = await fetchLibraryItem(hass, "menus", menuId);
+          document = [...out.entities].reduce((d, entityId) => withEntityMenuOf(d, out.document, entityId), fresh.document as MenusDocument);
+          base = fresh.revision;
+          this.held.set(key, { revision: fresh.revision, document: fresh.document });
+        } catch (readErr) {
+          return libraryErrorText(readErr);
+        }
+      }
+    }
+    return undefined;
+  }
+
+  /** The devices that use no library menu get one, made of the app's own
+   * menu with the edits in it. */
+  private async makeMenu(store: LibraryStore, out: Pending): Promise<string | undefined> {
+    const [first, ...rest] = out.owners;
+    if (first === undefined) return undefined;
+    const made = await store.createMenu("entity", "Entity quick menu", newMenuSections("entity", out.document), first);
+    if (!made.ok) return made.text;
+    for (const owner of rest) {
+      const picked = await store.pickMenu(owner, "entity", made.reply.id);
+      if (!picked.ok) return picked.text;
+    }
+    return undefined;
+  }
+}
+
+/** The panel's one set of Quick menu edits. */
+export const quickMenuEdits = new QuickMenuEdits();
+
 export class WaTileQuickMenu extends LitElement {
   @property({ attribute: false }) hass?: HassLike;
   @property({ attribute: false }) icons?: IconProvider;
@@ -177,11 +335,6 @@ export class WaTileQuickMenu extends LitElement {
 
   /** The menu set picked by its menu id ("" for the app's own menu). */
   @state() private picked: string | undefined;
-  /** Each library menu as last read or saved. */
-  @state() private held = new Map<string, Held>();
-  /** Edits not saved yet, on one menu. */
-  @state() private local: { menuId: string; document: MenusDocument; base: number } | undefined;
-  @state() private saving = false;
   @state() private note: string | undefined;
   @state() private selected: string | undefined;
 
@@ -195,47 +348,31 @@ export class WaTileQuickMenu extends LitElement {
 
   private readonly uiState = new Map<string, unknown>();
   private readonly symbols = new SymbolBrowser(() => this.requestUpdate());
-  private saveTimer: ReturnType<typeof setTimeout> | undefined;
-  private reading = new Set<string>();
+  private unlisten: (() => void) | undefined;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.unlisten = quickMenuEdits.listen(() => this.requestUpdate());
+  }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.flush();
+    this.unlisten?.();
+    this.unlisten = undefined;
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("entityId") && changed.get("entityId") !== undefined) {
-      this.flush();
       this.selected = undefined;
       this.note = undefined;
     }
   }
 
   protected override updated(): void {
-    const set = this.shownSet();
-    const menuId = set?.menuId;
-    if (menuId === undefined) return;
+    const menuId = this.shownSet()?.menuId;
+    if (menuId === undefined || this.hass === undefined) return;
     const known = this.library === undefined ? undefined : libraryMenu(this.library, menuId)?.revision;
-    const have = this.held.get(menuId);
-    if (have !== undefined && (known === undefined || have.revision >= known)) return;
-    if (this.local?.menuId === menuId || this.saving) return;
-    void this.read(menuId);
-  }
-
-  private async read(menuId: string): Promise<void> {
-    const hass = this.hass;
-    if (hass === undefined || this.reading.has(menuId)) return;
-    this.reading.add(menuId);
-    try {
-      const reply = await fetchLibraryItem(hass, "menus", menuId);
-      const next = new Map(this.held);
-      next.set(menuId, { revision: reply.revision, document: reply.document });
-      this.held = next;
-    } catch (err) {
-      this.note = libraryErrorText(err);
-    } finally {
-      this.reading.delete(menuId);
-    }
+    quickMenuEdits.follow(this.hass, menuId, known, (text) => { this.note = text; });
   }
 
   private sets(): TileQuickMenuSet[] {
@@ -247,103 +384,13 @@ export class WaTileQuickMenu extends LitElement {
     return sets.find((s) => (s.menuId ?? "") === this.picked) ?? sets[0];
   }
 
-  /** The menu as it is shown now: the unsaved edits, else as read, else the
-   * app's own menu for a set with no library menu. Undefined while it is
-   * read. */
   private documentOf(set: TileQuickMenuSet): MenusDocument | undefined {
-    if (set.menuId === undefined) return watchMenusDefaults();
-    if (this.local !== undefined && sameId(this.local.menuId, set.menuId)) return this.local.document;
-    return this.held.get(set.menuId)?.document;
+    return quickMenuEdits.documentOf(set);
   }
-
-  // ── edits and saves ────────────────────────────────────────────────────
 
   private edit(set: TileQuickMenuSet, change: (d: MenusDocument) => MenusDocument): boolean {
-    const document = this.documentOf(set);
-    if (document === undefined) return false;
-    const next = change(document);
-    if (next === document) return false;
-    if (set.menuId === undefined) {
-      void this.makeMenu(set, next);
-      return true;
-    }
-    const base = this.local !== undefined && sameId(this.local.menuId, set.menuId) ? this.local.base : this.held.get(set.menuId)?.revision;
-    if (base === undefined) return false;
-    this.local = { menuId: set.menuId, document: next, base };
     this.note = undefined;
-    clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => void this.save(), SAVE_AFTER_MS);
-    return true;
-  }
-
-  /** Save now what waits for its pause. */
-  private flush(): void {
-    if (this.saveTimer === undefined) return;
-    clearTimeout(this.saveTimer);
-    this.saveTimer = undefined;
-    void this.save();
-  }
-
-  private async save(again = true): Promise<void> {
-    this.saveTimer = undefined;
-    const store = this.store;
-    const out = this.local;
-    if (store === undefined || out === undefined || this.saving) return;
-    this.saving = true;
-    try {
-      const reply = await store.saveItem("menus", out.menuId, out.base, scrubWatchMenuOrphanTriggers(out.document));
-      const next = new Map(this.held);
-      next.set(out.menuId, { revision: reply.revision, document: out.document });
-      this.held = next;
-      if (this.local === out) this.local = undefined;
-      else if (this.local !== undefined && sameId(this.local.menuId, out.menuId)) this.local = { ...this.local, base: reply.revision };
-    } catch (err) {
-      if (again && libraryErrorCode(err) === "conflict" && this.hass !== undefined) {
-        try {
-          const fresh = await fetchLibraryItem(this.hass, "menus", out.menuId);
-          const mine = this.local ?? out;
-          this.local = { menuId: out.menuId, document: withEntityMenuOf(fresh.document, mine.document, this.entityId), base: fresh.revision };
-          const next = new Map(this.held);
-          next.set(out.menuId, { revision: fresh.revision, document: fresh.document });
-          this.held = next;
-          this.saving = false;
-          await this.save(false);
-          return;
-        } catch (readErr) {
-          this.note = libraryErrorText(readErr);
-        }
-      } else {
-        this.note = libraryErrorText(err);
-      }
-      if (this.local === out) this.local = undefined;
-    } finally {
-      this.saving = false;
-    }
-    if (this.local !== undefined && this.saveTimer === undefined) this.saveTimer = setTimeout(() => void this.save(), SAVE_AFTER_MS);
-  }
-
-  /** The devices of a set that use no library menu get one, made of the
-   * app's own menu with this change in it, the first time something changes
-   * there. */
-  private async makeMenu(set: TileQuickMenuSet, document: MenusDocument): Promise<void> {
-    const store = this.store;
-    const [first, ...rest] = set.owners;
-    if (store === undefined || first === undefined || this.saving) return;
-    this.saving = true;
-    try {
-      const made = await store.createMenu("entity", "Entity quick menu", newMenuSections("entity", document), first);
-      if (!made.ok) {
-        this.note = made.text;
-        return;
-      }
-      for (const owner of rest) {
-        const picked = await store.pickMenu(owner, "entity", made.reply.id);
-        if (!picked.ok) this.note = picked.text;
-      }
-      this.picked = made.reply.id;
-    } finally {
-      this.saving = false;
-    }
+    return quickMenuEdits.edit(set, this.entityId, change);
   }
 
   // ── drawing ────────────────────────────────────────────────────────────
@@ -352,7 +399,6 @@ export class WaTileQuickMenu extends LitElement {
     const hass = this.hass;
     const icons = this.icons;
     if (hass === undefined || icons === undefined) return undefined;
-    const self = this;
     return {
       hass,
       icons,
@@ -362,7 +408,7 @@ export class WaTileQuickMenu extends LitElement {
       catalogKnown: this.catalogKnown,
       ...(this.httpLibrary === undefined ? {} : { httpLibrary: this.httpLibrary }),
       statusPagesKnown: this.statusPagesKnown,
-      get busy() { return set.menuId === undefined && self.saving; },
+      get busy() { return quickMenuEdits.saving; },
       uiState: this.uiState,
       screen: { width: 205, height: 251 },
       scale: 1,
@@ -386,7 +432,7 @@ export class WaTileQuickMenu extends LitElement {
           const on = s === set;
           const who = s.owners.length === 1 ? ownerNames(s.owners, this.devices)[0] ?? "1 device" : `${s.owners.length} devices`;
           return html`<button type="button" class="qm-set ${on ? "on" : ""}" role="radio" aria-checked=${on ? "true" : "false"}
-            @click=${() => { this.flush(); this.picked = s.menuId ?? ""; this.selected = undefined; }}>
+            @click=${() => { this.picked = s.menuId ?? ""; this.selected = undefined; }}>
             <b>${s.name}</b><small>${who}</small></button>`;
         })}
       </div>
@@ -404,8 +450,8 @@ export class WaTileQuickMenu extends LitElement {
     const slot = own && this.selected !== undefined ? slots.find((s) => sameId(watchMenuSlotId(s), this.selected)) : undefined;
     const names = ownerNames(set.owners, this.devices);
     const entityName = this.entityName();
-    const other = own ? undefined : sets.find((s) => s !== set && s.menuId !== undefined && this.held.get(s.menuId) !== undefined
-      && watchMenuOverrideIds(this.held.get(s.menuId)!.document).includes(entityId));
+    const otherDoc = (s: TileQuickMenuSet) => (s.menuId === undefined ? undefined : quickMenuEdits.documentOf(s));
+    const other = own ? undefined : sets.find((s) => s !== set && otherDoc(s) !== undefined && watchMenuOverrideIds(otherDoc(s)!).includes(entityId));
     return html`${chips}
       <div class="qm-mode">${mode}</div>
       <div class="qm-grid ${own ? "own" : "type"}">
@@ -426,10 +472,10 @@ export class WaTileQuickMenu extends LitElement {
           <button type="button" class="pe-btn pe-go" @click=${() => this.edit(set, (d) => addWatchMenuOverride(d, entityId))}>
             ${uiIcon("plus")}<span>Give it its own menu</span></button>
           ${other?.menuId === undefined ? nothing : html`<button type="button" class="pe-btn"
-            @click=${() => this.edit(set, (d) => withEntityMenuOf(d, this.held.get(other.menuId!)!.document, entityId))}>
+            @click=${() => this.edit(set, (d) => withEntityMenuOf(d, otherDoc(other)!, entityId))}>
             ${uiIcon("duplicate")}<span>Copy from ${other.name}</span></button>`}
           ${set.menuId === undefined ? nothing : html`<button type="button" class="pe-btn"
-            @click=${() => { this.flush(); navigatePanel(undefined, libraryItemPath("menus", set.menuId!)); }}>
+            @click=${() => { navigatePanel(undefined, libraryItemPath("menus", set.menuId!)); }}>
             ${uiIcon("radial")}<span>Edit the ${typeName.toLowerCase()}</span></button>`}
         </div>`}
       ${this.note === undefined ? nothing : html`<p class="qm-line warn" role="alert">${this.note}</p>`}`;

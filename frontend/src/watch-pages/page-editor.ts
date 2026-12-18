@@ -429,12 +429,19 @@ import {
   stageZoomOut,
 } from "./stage.js";
 import { STAGE_FILL_MAX, type StageFillDrawing, StageFitWatch } from "./stage-fit.js";
-import { tileHasQuickMenu } from "../watch-menus/tile-quick-menu.js";
+import { quickMenuEdits, tileHasQuickMenu } from "../watch-menus/tile-quick-menu.js";
 import type { MenuTargets } from "../watch-menus/model.js";
 
 // The entry file asks whether a page draft holds edits before it lets the
 // person leave; it cannot import this chunk to find out, so the chunk tells it.
-registerWatchPagesDrafts({ dirty: anyWatchPagesDirty, unsent: anyWatchPagesUnsent, savesDone: watchPagesSavesDone, drop: dropAllWatchPages });
+// The tile card's Quick menu edits wait for the page's Save too, so they
+// count as edits to leave (`quickMenuEdits`).
+registerWatchPagesDrafts({
+  dirty: () => anyWatchPagesDirty() || quickMenuEdits.dirty,
+  unsent: () => anyWatchPagesUnsent() || (quickMenuEdits.dirty && !quickMenuEdits.saving),
+  savesDone: watchPagesSavesDone,
+  drop: () => { quickMenuEdits.discard(); dropAllWatchPages(); },
+});
 
 // The browser's own "Leave site?" question while any kept draft holds edits.
 // The panel asks too, but it removes its listener when it is torn down (a
@@ -442,7 +449,7 @@ registerWatchPagesDrafts({ dirty: anyWatchPagesDirty, unsent: anyWatchPagesUnsen
 // until the tab closes; so the chunk keeps a listener of its own, added once.
 if (typeof window !== "undefined") {
   window.addEventListener("beforeunload", (e: BeforeUnloadEvent) => {
-    if (!anyWatchPagesDirty()) return;
+    if (!anyWatchPagesDirty() && !quickMenuEdits.dirty) return;
     e.preventDefault();
     // Safari ignores `preventDefault` here and reads `returnValue`.
     e.returnValue = "";
@@ -1152,8 +1159,15 @@ export class WaPageEditor extends LitElement {
    * element made during a save still knows of it. */
   private get saving(): boolean {
     const key = this.recordKey;
-    return key !== undefined && (keptWatchPagesDraft(key)?.saving ?? false);
+    return (key !== undefined && (keptWatchPagesDraft(key)?.saving ?? false)) || quickMenuEdits.saving;
   }
+
+  /** The page or the tile card's Quick menu holds edits for Save. */
+  private get unsaved(): boolean {
+    return (this.draft?.dirty ?? false) || quickMenuEdits.dirty;
+  }
+
+  private stopQuickMenu: (() => void) | undefined;
 
   private get busy(): boolean {
     return this.saving || this.gesture !== undefined;
@@ -1178,6 +1192,7 @@ export class WaPageEditor extends LitElement {
     super.connectedCallback();
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("pointerdown", this.onWindowPointerDown, true);
+    this.stopQuickMenu = quickMenuEdits.listen(() => this.requestUpdate());
     this.watchSize();
     this.listenForReconnect();
     // Back in the tree after a visit elsewhere: the record may have moved.
@@ -1193,6 +1208,8 @@ export class WaPageEditor extends LitElement {
     super.disconnectedCallback();
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("pointerdown", this.onWindowPointerDown, true);
+    this.stopQuickMenu?.();
+    this.stopQuickMenu = undefined;
     this.headBar.clear();
     this.sizeObserver?.disconnect();
     this.observedTop = undefined;
@@ -2185,10 +2202,26 @@ export class WaPageEditor extends LitElement {
   private discard(): void {
     if (this.saving) return;
     this.renaming = undefined;
+    const menus = quickMenuEdits.discard();
     if (this.draft?.discard()) {
       this.note = { kind: "ok", text: "Edits discarded. Undo brings them back." };
       this.requestUpdate();
+    } else if (menus) {
+      this.note = { kind: "ok", text: "Quick menu edits discarded." };
+      this.requestUpdate();
     }
+  }
+
+  /** Save the tile card's Quick menu edits (`quickMenuEdits`): after the
+   * page's own save, or alone when only they changed. */
+  private async saveQuickMenus(): Promise<void> {
+    const hass = this.hass;
+    const store = this.lib.store;
+    if (hass === undefined || store === undefined || !quickMenuEdits.dirty) return;
+    const text = await quickMenuEdits.save(hass, store);
+    if (text !== undefined) this.note = { kind: "warn", text };
+    else if (this.note === undefined) this.note = { kind: "ok", text: "Saved. The quick menu reaches its devices the next time they check." };
+    this.requestUpdate();
   }
 
   /**
@@ -2203,7 +2236,12 @@ export class WaPageEditor extends LitElement {
     // A name or number still being typed is part of what gets saved.
     this.writeTypedName();
     const draft = this.draft;
-    if (!hass || key === undefined || item === undefined || !draft || !draft.dirty || draft.saving || this.gesture) return;
+    if (!hass || key === undefined || item === undefined || !draft || draft.saving || quickMenuEdits.saving || this.gesture) return;
+    if (!draft.dirty) {
+      this.note = undefined;
+      await this.saveQuickMenus();
+      return;
+    }
     if (anyway) this.closeAsk();
     else if (watchSaveSpeakerWarning(draft.document, this.voiceDefaults, draft.base) !== undefined) {
       this.closeAsk();
@@ -2232,6 +2270,7 @@ export class WaPageEditor extends LitElement {
     }));
     if (key === this.recordKey) this.note = watchPagesSaveNote(result, this.device);
     this.saveEnded(key);
+    if (result.ok) await this.saveQuickMenus();
     // A library save reaches every device that has the page: their sync
     // words follow.
     if (result.ok) void this.readConfigSummary();
@@ -3631,7 +3670,7 @@ export class WaPageEditor extends LitElement {
               @click=${() => this.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>`}
         <span class="pe-bar-div" aria-hidden="true"></span>
         ${draft === undefined ? nothing : html`${renderUndoRedo({ canUndo: draft.canUndo, canRedo: draft.canRedo, onUndo: () => this.undo(), onRedo: () => this.redo() })}
-          ${renderSaveState({ dirty: draft.dirty, saving: this.saving, reach: "A save reaches every device that has this page.", onSave: () => void this.save() })}`}
+          ${renderSaveState({ dirty: this.unsaved, saving: this.saving, reach: "A save reaches every device that has this page.", onSave: () => void this.save() })}`}
         ${this.renderTopMenu(draft)}
         ${renderHintsButton(this.helpOn, () => { this.helpOn = !this.helpOn; setHintsOn(this.helpOn); })}
         ${this.barActions}
@@ -3681,7 +3720,7 @@ export class WaPageEditor extends LitElement {
         ${page === undefined || isSystemWatchPage(page) ? nothing : html`<button class="row pe-menu-share" role="menuitem"
           title="This page as text, to send to someone else"
           @click=${run(() => this.openShare())}>Share page…</button>`}
-        <button class="row" role="menuitem" ?disabled=${!draft.dirty || this.saving}
+        <button class="row" role="menuitem" ?disabled=${!this.unsaved || this.saving}
           title="Go back to the copy Home Assistant holds. Undo brings the edits back."
           @click=${run(() => this.discard())}>Discard edits</button>
       </div>` : nothing}
