@@ -323,6 +323,7 @@ import {
   tileHeadHasEntity,
   tileInspectorParts,
   tileTabOfPart,
+  openTileFoldOf,
   type TileInspectorPart,
   tileSettingsStyles,
   stylingEnumField,
@@ -6047,6 +6048,7 @@ export class WaPageEditor extends LitElement {
       const tab = again ? tileTabOfPart(part as TileInspectorPart) : undefined;
       if (tab === undefined || this.selectedTileId === undefined) return;
       setTileTab(this.uiState, this.selectedTileId, tab);
+      openTileFoldOf(this.uiState, part as TileInspectorPart);
       this.requestUpdate();
       void this.updateComplete.then(() => this.goToSetting(part, within, false));
       return;

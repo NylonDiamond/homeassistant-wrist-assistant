@@ -27,7 +27,7 @@ import { resetWatchPage } from "../src/watch-pages/page-settings-model.js";
 import { SMART_SECTION_BADGE } from "../src/watch-pages/smart-settings.js";
 import { watchPageSwitcherChanged } from "../src/watch-pages/switcher-settings.js";
 import { watchThemeDisplayName } from "../src/watch-pages/tile-new.js";
-import { type TileTab, setTileTab, watchTileSectionChanged } from "../src/watch-pages/tile-settings.js";
+import { type TileTab, openTileFoldOf, setTileTab, watchTileSectionChanged } from "../src/watch-pages/tile-settings.js";
 import {
   WATCH_NAME_BADGE,
   WATCH_TILE_SECTION_BADGES,
@@ -238,6 +238,16 @@ function tileTab(el: Editor, tab: TileTab, tileId = el.selectedTileId!): string 
   return flat(inspector(el));
 }
 
+/** Opens Background and effects, folded in Look at first. */
+const openBack = (el: Editor) => openTileFoldOf(el.uiState, "border");
+
+/** The folded row of Background and effects, its button alone. */
+function backRow(text: string): string {
+  const at = text.indexOf(`<button type="button" class="ts-back-h"`);
+  if (at < 0) throw new Error("no Background and effects row");
+  return text.slice(at, text.indexOf("</button>", at));
+}
+
 /** The tabs of the tile's side card: each one's key, whether it is shown, and its word. */
 const tabsOf = (text: string) => [...text.matchAll(/data-tab=(\w+)[^>]*?\sid=ts-tab-\w+ [^>]*aria-selected=(\w+)[^>]*>(?:<span class="ts-tab-ic"[\s\S]*?<\/span>)?([^<]+)/g)].map((m) => [m[1], m[2], m[3]]);
 
@@ -343,7 +353,7 @@ describe("the breadcrumb", () => {
 });
 
 describe("Collapse all", () => {
-  it("is not offered for a tile: no part folds in any tab, Hold and slide neither, and a fold kept from before is ignored", () => {
+  it("is not offered for a tile: no part folds in any tab, only Background and effects by its own row, Hold and slide neither, and a fold kept from before is ignored", () => {
     storage.data[FOLD_STORE_KEY] = JSON.stringify({ "tile-settings:text": false, "tile-settings:icon": false, "tile-settings:border": false, "tile-settings:action": false });
     const el = editor(hallPage(), DIMMER);
     for (const tab of ["look", "tap"] as const) {
@@ -355,8 +365,21 @@ describe("Collapse all", () => {
     }
     // Hold and slide draws its pad open, under When tapped.
     expect(group(tileTab(el, "tap"), "slide")).toContain(`<div class="ts-pad" role="group" aria-label="Hold and slide directions">`);
-    // Every row and part draws its controls.
-    const text = tileTab(el, "look");
+    // Background and effects is the one fold: shut at first, its parts not
+    // drawn, and its row opens and shuts it.
+    let text = tileTab(el, "look");
+    expect(backRow(text)).toContain(`aria-expanded=false`);
+    expect(text).not.toContain("data-group=back ");
+    expect(el.uiState.get("tile-inspector:back-open")).toBeUndefined();
+    click(inspector(el), `class="ts-back-h"`);
+    expect(el.uiState.get("tile-inspector:back-open")).toBe(true);
+    expect(backRow(tileTab(el, "look"))).toContain(`aria-expanded=true`);
+    click(inspector(el), `class="ts-back-h"`);
+    expect(el.uiState.has("tile-inspector:back-open")).toBe(false);
+    expect(tileTab(el, "look")).not.toContain("data-group=back ");
+    // Every row and part draws its controls, Background and effects' once open.
+    openBack(el);
+    text = tileTab(el, "look");
     const name = onRow(text, "name");
     expect(name).toContain("Show the name on the tile");
     expect(name).toContain("aria-label=Weight");
@@ -461,8 +484,16 @@ describe("the tile's cards", () => {
     expect(text).not.toContain("pe-tile-foot");
     expect(text).not.toContain("Take off");
     expect(text).not.toContain("pe-take-off");
-    const tabs = { look: tileTab(el, "look"), tap: tileTab(el, "tap") };
     const panel = (t: string) => t.slice(t.indexOf(`<div class="ts-tab-panel"`), t.indexOf(`<div class="ts-head-side ts-head-foot"`));
+    // Background and effects stands folded at first: one row between What
+    // is on the tile and When it shows, its parts not drawn.
+    const shut = panel(tileTab(el, "look"));
+    expect([...shut.matchAll(/<h4 class="ts-run-t">([^<]+)/g)].map((m) => m[1])).toEqual(["What is on the tile", "When it shows"]);
+    expect(shut.indexOf("data-group=on ")).toBeLessThan(shut.indexOf(`class="ts-back-h"`));
+    expect(shut.indexOf(`class="ts-back-h"`)).toBeLessThan(shut.indexOf("data-part=visibility"));
+    expect(shut).not.toContain("data-part=border");
+    openBack(el);
+    const tabs = { look: tileTab(el, "look"), tap: tileTab(el, "tap") };
     for (const [tab, t] of Object.entries(tabs)) {
       // No Name card any more, and the name's box is the head's alone.
       expect(panel(t), tab).not.toContain("name-sec");
@@ -641,8 +672,9 @@ describe("the tile's cards", () => {
     expect(el.note).toEqual({ kind: "warn", text: "That size would cover a tile above or beside it, so the tile kept its size." });
   });
 
-  it("head the runs and their parts the same calm way: the title in sentence case, no badge, no fold", () => {
+  it("head the runs and their parts the same calm way: the title in sentence case, no badge, no fold but Background and effects' own row", () => {
     const el = editor(hallPage(), DIMMER);
+    openBack(el);
     const text = tileTab(el, "look");
     const tap = tileTab(el, "tap");
     for (const title of ["What is on the tile", "Background and effects"]) {
@@ -706,12 +738,16 @@ describe("the tile's cards", () => {
   });
 
   it("give a spacer no Name in its head: it has no label and no entity", () => {
-    const text = flat(inspector(editor(hallPage(), SPACER)));
+    const el = editor(hallPage(), SPACER);
+    // Background and effects is folded at first, its row alone in Look.
+    expect(backRow(flat(inspector(el)))).toContain(`aria-expanded=false`);
+    openBack(el);
+    const text = flat(inspector(el));
     expect(text).not.toContain("name-sec");
     expect(text).not.toContain(`aria-label="Name"`);
     expect(text).not.toContain(`class="pe-st `);
     expect(text).toContain(`<span class="ts-head-none">No entity</span>`);
-    // Look alone, holding Background and effects, with the chips in the
+    // Look alone, holding Background and effects (opened), with the chips in the
     // head: a tab, a run or a card with nothing in it is not drawn, and a
     // spacer has no Layout (it has no parts) and no Size (the stage sizes it).
     expect(groupTitles(text)).toEqual([]);
@@ -1100,17 +1136,29 @@ describe("the changed dot", () => {
     const bold = { ...DIMMER_TILE, labelFontWeight: "bold" };
     const tabDots = (text: string) => tabsOf(text).filter((t) => new RegExp(`data-tab=${t[0]}\\s[^>]*>(?:(?!<\\/button>)[\\s\\S])*<i class="ts-tab-dot"`).test(text)).map((t) => t[0]);
     const path = (text: string) => text.slice(text.indexOf(`<div class="ts-head-path">`), text.indexOf(`<div class="ts-head-pic-row">`));
-    let text = tileTab(editor(hallPage({ items: [bold] }), DIMMER), "look");
+    let el = editor(hallPage({ items: [bold] }), DIMMER);
+    let text = tileTab(el, "look");
     expect(onRow(text, "name")).toMatch(/<div class="ts-row-n" title=Name><b>Name<\/b><span class="ts-dot" title="Not the default"><\/span><\/div>/);
     expect(onRow(text, "icon")).not.toContain("ts-dot");
+    // Background and effects, folded, wears no dot while its parts are the defaults.
+    expect(backRow(text)).not.toContain("ts-tab-dot");
+    expect(backRow(text)).toContain("<small>Pattern, motion and border</small>");
+    openBack(el);
+    text = tileTab(el, "look");
     expect(group(text, "back")).not.toContain("ts-dot");
     expect(group(text, "back")).not.toContain("ts-sec-reset");
     // The Name's row is under Look: that tab alone wears the dot.
     expect(tabDots(text)).toEqual(["look"]);
     expect(text).toContain(`>Look<i class="ts-tab-dot" title="Something here is not the default" aria-label="changed"></i></button>`);
     expect(path(text)).toContain(`<i aria-hidden="true"></i><span>1 changed</span>`);
-    // A part under a run carries its Reset beside the dot.
-    text = tileTab(editor(hallPage({ items: [{ ...bold, borderStyle: "line" }] }), DIMMER), "look");
+    // Folded, Background and effects wears the dot when a part in it is changed.
+    el = editor(hallPage({ items: [{ ...bold, borderStyle: "line" }] }), DIMMER);
+    text = tileTab(el, "look");
+    expect(backRow(text)).toContain(`<b>Background and effects<i class="ts-tab-dot" title="Something here is not the default" aria-label="changed"></i></b>`);
+    expect(backRow(text)).toContain("<small>Changed. Pattern, motion and border</small>");
+    // Open, a part under a run carries its Reset beside the dot.
+    openBack(el);
+    text = tileTab(el, "look");
     expect(group(text, "back")).toMatch(/<h4>Border<\/h4><span class="ts-dot" title="Not the default"><\/span><button type="button" class="ts-sec-reset"[^>]*>Reset<\/button>/);
     expect(tabDots(text)).toEqual(["look"]);
     expect(path(text)).toContain(`<i aria-hidden="true"></i><span>2 changed</span>`);
@@ -1122,6 +1170,7 @@ describe("the changed dot", () => {
     const tile = { ...DIMMER_TILE, labelFontWeight: "bold", labelShadow: false, borderStyle: "line", iconSizeOverride: 30 };
     const el = editor(hallPage({ items: [tile] }), DIMMER);
     setTileTab(el.uiState, DIMMER, "look");
+    openBack(el);
     click(inspector(el), "title=Put border back to its defaults");
     const now = (el.currentPage()!.items as WatchPageTile[])[0]!;
     expect(now.borderStyle ?? "none").not.toBe("line");

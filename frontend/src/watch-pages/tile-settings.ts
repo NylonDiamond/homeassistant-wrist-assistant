@@ -850,6 +850,15 @@ const TAB_ICONS: Readonly<Record<TileTab, UiIconName>> = { kind: "content", look
  * not under the tap (the judges of 2026-12-17 never looked for them there). */
 const SHOWS_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["visibility", "size"]);
 
+/** The ui state key that holds Background and effects open in Look. */
+const TILE_BACK_OPEN_KEY = "tile-inspector:back-open";
+
+/** Opens the fold that holds a part, when one does: Background and
+ * effects for its parts (`goToSetting` goes to it). */
+export function openTileFoldOf(uiState: Map<string, unknown>, part: TileInspectorPart): void {
+  if (TILE_INSPECTOR_PARTS.find(([p]) => p === part)?.[1] === "back") uiState.set(TILE_BACK_OPEN_KEY, true);
+}
+
 /** The ui state key of the tab last picked, with the tile it was picked on. */
 const TILE_TAB_KEY = "tile-inspector:tab";
 
@@ -1880,13 +1889,30 @@ function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): Template
         ${t.slide.map((p) => renderPart(host, p, t.changedOf(p), ex, "none"))}
       </section>`}`;
   };
+  // Background and effects, folded at first: less used than the rest of
+  // Look (Jesse, 2026-12-17). The row says what it holds and wears the dot
+  // when something in it is not the default.
+  const backFold = () => {
+    if (t.back.length === 0) return nothing;
+    const open = host.uiState.get(TILE_BACK_OPEN_KEY) === true;
+    const changed = t.back.some(t.changedOf);
+    const toggle = () => { if (open) host.uiState.delete(TILE_BACK_OPEN_KEY); else host.uiState.set(TILE_BACK_OPEN_KEY, true); host.requestUpdate(); };
+    return html`<div class="ts-back-fold ${open ? "open" : ""}">
+      <button type="button" class="ts-back-h" aria-expanded=${open ? "true" : "false"} @click=${toggle}>
+        <span class="ts-back-t"><b>${TILE_INSPECTOR_GROUP_WORDS.back.title}${changed ? html`<i class="ts-tab-dot" title="Something here is not the default" aria-label="changed"></i>` : nothing}</b>
+          <small>${changed ? "Changed. Pattern, motion and border" : "Pattern, motion and border"}</small></span>
+        <span class="ts-back-ch" aria-hidden="true">${uiIcon("right")}</span>
+      </button>
+      ${open ? t.run("back") : nothing}
+    </div>`;
+  };
   const shows = t.top.filter((p) => SHOWS_PARTS.has(p));
   const showsRun = shows.length === 0 ? nothing : html`<section class="ts-run ts-groups ts-tab-shows" aria-label="When it shows">
       <div class="ts-run-h"><h4 class="ts-run-t">When it shows</h4></div>
       <div class="ts-top ts-tab-top">${shows.map((p) => renderTopRows(host, p, t.changedOf(p), ex))}</div>
     </section>`;
   const body = shown === "kind" ? html`<section class="ts-grp ts-groups ts-tab-kind" data-group="kind">${t.kind.length === 0 ? nothing : renderKindCard(host, t.kind, t.kind.map(t.changedOf), ex)}</section>`
-    : shown === "look" ? html`<div class="ts-tab-look">${t.lookLead}${t.statesOff}</div>${t.run("on")}${t.run("back")}${showsRun}`
+    : shown === "look" ? html`<div class="ts-tab-look">${t.lookLead}${t.statesOff}</div>${t.run("on")}${backFold()}${showsRun}`
     : shown === "tap" ? tapTab()
     : nothing;
   return html`<div class="ts-root ts-insp ts-tabbed" style=${t.own === undefined ? "" : `--ts-tile:${t.own}`}>
@@ -5609,4 +5635,22 @@ export const tileSettingsStyles = css`
     button.ts-tab { font-size: 12.5px; gap: 4px; }
     .ts-tab-ic { display: none; }
   }
+
+  /* Background and effects, folded: one row like the page's rows. */
+  .ts-back-fold { display: flex; flex-direction: column; gap: 8px; }
+  button.ts-back-h {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 14px; border: 0; border-radius: 14px;
+    background: color-mix(in srgb, var(--wa-ink) 3.5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent);
+    color: var(--wa-ink); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s ease-out;
+  }
+  button.ts-back-h:hover { background: color-mix(in srgb, var(--wa-ink) 6%, transparent); }
+  button.ts-back-h:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .ts-back-t { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .ts-back-t > b { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+  .ts-back-t > small { font-size: 12.5px; color: var(--wa-muted); }
+  .ts-back-ch { flex: none; display: inline-flex; color: var(--wa-muted); transition: transform .2s ease-out; }
+  .ts-back-ch svg { width: 14px; height: 14px; }
+  .ts-back-fold.open .ts-back-ch { transform: rotate(90deg); }
+  .ts-back-fold > .ts-run > .ts-run-h { display: none; }
+  @media (prefers-reduced-motion: reduce) { .ts-back-ch { transition: none; } }
 `;

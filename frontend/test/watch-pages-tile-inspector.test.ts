@@ -41,6 +41,7 @@ import {
   renderTileInspector,
   renderTileSettings,
   setTileTab,
+  openTileFoldOf,
   TILE_TAB_WORDS,
   TILE_TABS,
   tileInspectorParts,
@@ -934,14 +935,26 @@ describe("the side card's tabs", () => {
     }
   });
 
-  it("draws the head, then Device, above the tabs Look and When tapped, a light opening on Look", () => {
-    const text = tabbed(tileHost(tile("light.desk")).host, { strings: [`<div class="the-head"></div>`], values: [] });
+  it("draws the head, then Device, above the tabs Look and When tapped, a light opening on Look, Background and effects folded", () => {
+    const { host } = tileHost(tile("light.desk"));
+    const head = { strings: [`<div class="the-head"></div>`], values: [] };
+    let text = tabbed(host, head);
     expect(text).not.toContain(`<div class="ts-cards">`);
     const top = above(text);
     expect(top.indexOf(`class="the-head"`)).toBeGreaterThan(-1);
     expect(top.indexOf(`class="the-head"`)).toBeLessThan(top.indexOf("data-part=entity "));
     expect(partIds(top)).toEqual(["entity"]);
     expect(tabRow(text)).toEqual([["look", "Look", true], ["tap", "When tapped", false]]);
+    // Background and effects is shut at first: its row, not its parts.
+    expect(partIds(panel(text))).toEqual(["color", "icon", "iconColor", "arrange", "visibility"]);
+    expect(panel(text)).toMatch(/<div class="ts-back-fold ">\s*<button type="button" class="ts-back-h" aria-expanded=false/);
+    // Only a part of it opens it (`goToSetting` goes to one).
+    openTileFoldOf(host.uiState, "icon");
+    expect(host.uiState.has("tile-inspector:back-open")).toBe(false);
+    openTileFoldOf(host.uiState, "background");
+    expect(host.uiState.get("tile-inspector:back-open")).toBe(true);
+    text = tabbed(host, head);
+    expect(panel(text)).toMatch(/<div class="ts-back-fold open">\s*<button type="button" class="ts-back-h" aria-expanded=true/);
     expect(partIds(panel(text))).toEqual(["color", "icon", "iconColor", "arrange", "background", "border", "visibility"]);
   });
 
@@ -956,9 +969,10 @@ describe("the side card's tabs", () => {
     expect(panel(tap)).toContain(`data-group="slide"`);
     expect(tap).not.toContain("data-part=color ");
     setTileTab(host.uiState, TILE_ID, "look");
+    openTileFoldOf(host.uiState, "border");
     const look = tabbed(host);
-    // Look's own lead, then what is on the tile, the background and When
-    // it shows, last.
+    // Look's own lead, then what is on the tile, the background (opened)
+    // and When it shows, last.
     expect(partIds(panel(look))).toEqual(["color", "icon", "iconColor", "arrange", "background", "border", "visibility"]);
     expect(panel(look)).toContain(`<section class="ts-run ts-groups ts-tab-shows" aria-label="When it shows">`);
     expect(panel(look)).toContain("data-group=on ");
