@@ -942,25 +942,42 @@ export const homeStyles = css`
   }
   /* A narrower window: the list of devices folds to their pictures. */
   @container hb (max-width: 1179px) and (min-width: 820px) {
-    .hb .hb-side { flex-basis: 76px; max-width: 76px; padding: 14px 8px; gap: 10px; align-items: center; }
-    .hb .hb-side :is(.hb-head, .hb-row-t, .hb-row-word, .hb-person-name, .hb-person-sum, .hb-person-note, .home-small, .hb-sleepers-btn > span) { display: none; }
-    .hb .hb-side button.hb-sleepers-btn { justify-content: center; }
-    .hb .hb-side .hb-person { justify-content: center; padding: 6px 0; }
-    .hb .hb-side button.hb-row { justify-content: center; padding: 4px; }
-    /* Pointed at or tabbed into, the list opens to its full width over the
-       page, names and words and all, so no device is a guess. Its place in
-       the row stays 76px wide, so the page beside it never moves. */
-    .hb .hb-side:is(:hover, :focus-within) {
-      flex-basis: 280px; max-width: 280px; margin-right: -204px; z-index: 30; align-items: stretch; padding: 14px 12px;
-      box-shadow: inset -1px 0 0 var(--wa-line), 18px 0 40px -12px rgb(0 0 0 / .55);
-      transition: flex-basis .16s ease .12s, max-width .16s ease .12s, margin-right .16s ease .12s;
+    /* Folded to icons, 76px wide. The list keeps the one layout it has
+       open, so nothing moves when it opens: each icon sits at the same
+       place both ways (its centre 38px in), the words stay on one line and
+       are only faded out, and opening only widens the box (Jesse,
+       2026-12-18: the words wrapped a letter a line while it opened). */
+    .hb .hb-side {
+      flex-basis: 76px; max-width: 76px; padding: 14px 12px; gap: 10px; overflow-x: hidden;
+      transition: flex-basis .18s ease, max-width .18s ease, margin-right .18s ease, box-shadow .18s ease;
     }
-    .hb .hb-side:is(:hover, :focus-within) :is(.hb-row-t, .hb-person-sum) { display: flex; }
-    .hb .hb-side:is(:hover, :focus-within) :is(.hb-row-word, .hb-person-name, .hb-sleepers-btn > span) { display: block; }
-    .hb .hb-side:is(:hover, :focus-within) .hb-person { justify-content: flex-start; padding: 6px 10px 4px; }
-    .hb .hb-side:is(:hover, :focus-within) :is(button.hb-row, button.hb-sleepers-btn) { justify-content: flex-start; padding: 5px 10px; }
+    .hb .hb-side :is(.hb-head, .hb-person-note, .home-small) { display: none; }
+    .hb .hb-side :is(.hb-row-name, .hb-row-sub, .hb-person-name, .hb-person-sum, .hb-sleepers-btn > span) {
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal;
+    }
+    .hb .hb-side .hb-person-sum { flex: none; max-width: none; }
+    .hb .hb-side .hb-person { padding-left: 17px; }
+    .hb .hb-side button.hb-sleepers-btn { padding-left: 19px; }
+    .hb .hb-side :is(.hb-row-t, .hb-row-word, .hb-person-name, .hb-person-sum, .hb-sleepers-btn > span) {
+      opacity: 0; transition: opacity .08s ease;
+    }
+    /* Pointed at or tabbed into, the list opens over the page to its full
+       width, names and words and all, so no device is a guess. Its place in
+       the row stays 76px wide, so the page beside it never moves. A short
+       wait first, so a pointer passing over it does not open it. */
+    .hb .hb-side:is(:hover, :focus-within) {
+      flex-basis: 280px; max-width: 280px; margin-right: -204px; z-index: 30;
+      box-shadow: inset -1px 0 0 var(--wa-line), 18px 0 40px -12px rgb(0 0 0 / .55);
+      transition: flex-basis .22s cubic-bezier(.2, .8, .2, 1) .1s, max-width .22s cubic-bezier(.2, .8, .2, 1) .1s,
+        margin-right .22s cubic-bezier(.2, .8, .2, 1) .1s, box-shadow .22s ease .1s;
+    }
+    .hb .hb-side:is(:hover, :focus-within) :is(.hb-row-t, .hb-row-word, .hb-person-name, .hb-person-sum, .hb-sleepers-btn > span) {
+      opacity: 1; transition: opacity .16s ease .16s;
+    }
   }
-  @media (prefers-reduced-motion: reduce) { .hb .hb-side { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) {
+    .hb .hb-side, .hb .hb-side :is(.hb-row-t, .hb-row-word, .hb-person-name, .hb-person-sum, .hb-sleepers-btn > span) { transition: none !important; }
+  }
   /* A phone: one pane at a time. The bare tab is the list, a device's
      address the device, with a way back. */
   @container hb (max-width: 819px) {
