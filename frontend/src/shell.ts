@@ -506,7 +506,9 @@ export const DEVICE_PARTS: readonly DevicePart[] = ["overview", "pages", "status
 /** A part of one device's page (`DevicePart`). Overview is the bare device
  * address, so old links and the new one read the same. */
 export function devicePartPath(owner: string, part: DevicePart): string {
-  return part === "overview" ? devicePath(owner) : `${devicePath(owner)}/${part}`;
+  // The Overview has an address of its own too: on a narrow page the bare
+  // address shows the column alone, so its Overview row must move somewhere.
+  return `${devicePath(owner)}/${part}`;
 }
 
 /** The part a Devices address names after its device, or undefined for the

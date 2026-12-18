@@ -83,7 +83,9 @@ describe("the Settings groups", () => {
 
 describe("the column's addresses", () => {
   it("gives each part of a device's page its own address, and reads it back", () => {
-    expect(devicePartPath("W1", "overview")).toBe(devicePath("W1"));
+    // Its own address, so the column's Overview row opens it on a narrow page.
+    expect(devicePartPath("W1", "overview")).toBe(`${devicePath("W1")}/overview`);
+    expect(devicePartOf(route(devicePartPath("W1", "overview")))).toBe("overview");
     expect(devicePartPath("W1", "status-pages")).toBe(`${devicePath("W1")}/status-pages`);
     expect(devicePartOf(route(devicePartPath("W1", "status-pages")))).toBe("status-pages");
     expect(devicePartOf(route(devicePath("W1")))).toBeUndefined();

@@ -149,7 +149,9 @@ export function renderDeviceColumn(view: DeviceColumnView): TemplateResult {
   const go = (r: DeviceColumnRow) => (e: MouseEvent) => {
     if (!isPlain(e)) return;
     e.preventDefault();
-    if (!r.on) view.onGo(r.path);
+    // A lit row still moves: Overview is lit on the device's bare address,
+    // which on a narrow page shows the column alone, not the Overview.
+    view.onGo(r.path);
   };
   return html`<nav class="dc" aria-label=${`${view.name}: its parts`}>
     <button type="button" class="ghost dc-back" @click=${() => view.onBack()}>${uiIcon("left")}<span>Devices</span></button>
