@@ -176,29 +176,31 @@ describe("Home's picked device", () => {
   it("says Not synced, in red, for a watch that could not use the last save, and Asleep in grey", () => {
     expect(hero).toContain(`const state = asleep ? "asleep" : rejected ? "rejected" : row.sync;`);
     expect(hero).toContain(`<span class="hb-dstate \${state}" title=\${chipTitle}>`);
-    expect(hero).toContain(`const words = asleep ? "Asleep" : syncRowWords(device);`);
+    expect(hero).toContain(`const words = asleep ? "Asleep" : syncShortWords(device)?.text ?? syncRowWords(device);`);
     expect(hero).toContain("const syncSub = rejected && !asleep ? attentionText(row, undefined) : undefined;");
   });
 
-  it("lists every part of the device in its own column, between the devices and the part on show", () => {
+  it("shows the device's parts as tabs over its page, beside the list of devices (mock A2, 2026-12-18)", () => {
     expect(detail).not.toContain("renderDeviceOwnRow(");
     expect(home).toContain("const column = all ? undefined : this.deviceColumnFor(row, own);");
-    expect(home).toContain("onGo: (path) => { this.pickWatch(row.id); this.goTo(path); },");
-    expect(home.indexOf(`<aside class="hb-side"`)).toBeLessThan(home.indexOf(`<aside class="hb-col">`));
-    expect(home.indexOf(`<aside class="hb-col">`)).toBeLessThan(home.indexOf(`<section class="hb-main"`));
-    // A phone shows one pane at a time: the list, the column or the part.
-    // The column's way back on a narrow page shows the list without a move
-    // of address: the bare Devices address always names the picked device.
-    expect(home).toContain("onBack: () => { this.homeListShown = true; }");
-    expect(home).toContain(`const at = this.homeListShown ? "at-list" : all ? "at-main" : !named ? "at-list" : own !== undefined || devicePartOf(this.route) !== undefined ? "at-main" : "at-col";`);
+    expect(home).not.toContain("hb-col");
+    expect(home.indexOf(`<aside class="hb-side"`)).toBeLessThan(home.indexOf(`<section class="hb-main"`));
+    // A phone shows one pane at a time: the list, or the device. The way
+    // back shows the list without a move of address: the bare Devices
+    // address always names the picked device.
+    expect(home).toContain(`const at = this.homeListShown ? "at-list" : all || named ? "at-main" : "at-list";`);
+    expect(detail).toContain("this.homeListShown = true;");
+    expect(detail).toContain("const onGo = (path: string) => { this.pickWatch(ownerId); this.goTo(path); };");
+    expect(detail).toContain("renderDevicePageTabs(tabs, row.name, href, onGo)");
     expect(column).toContain("settingsGroups: groups,");
     expect(SOURCE).not.toContain("private homeOwnGroup(");
   });
 
-  it("heads the part on show with its name and what it is, and a way back to the column on a phone", () => {
-    expect(detail).toContain(`const head = this.deviceForgetAsk ? \`Remove “\${row.name}”?\` : picked?.label ?? "Overview";`);
-    expect(detail).toContain(`<button type="button" class="ghost hb-back" @click=\${() => this.goTo(devicePath(ownerId))}>\${uiIcon("left")}<span>\${row.name}</span></button>`);
+  it("puts Settings and Setup as a list of groups beside the picked group's page, headed by its name", () => {
+    expect(detail).toContain("renderDeviceSetNav(tab, href, onGo)");
+    expect(detail).toContain(`<h2>\${picked?.label ?? tab.label}</h2>`);
     expect(detail).toContain(`<div class="wa-wr-end hb-cend">\${ownEnd}</div>`);
+    expect(detail).toContain(`<h3 class="hb-ask-h">Remove “\${row.name}”?</h3>`);
   });
 
   it("copies the device's own address, saying so in the toast", () => {
@@ -210,7 +212,8 @@ describe("Home's picked device", () => {
 
   it("lists what is on the device in its order, each line with Edit and each group with Open in (plan step 6)", () => {
     // The Overview shows all of it: the column has no row for one part alone.
-    expect(detail).toContain("own === undefined ? this.renderHomeLineup(row)");
+    expect(detail).toContain(`own === undefined || tab === undefined || tab.key === "on" ? html`);
+    expect(detail).toContain("this.renderHomeLineup(row)");
     expect(detail).not.toContain("hb-doors");
     const lineup = method("  private renderHomeLineup(row: HomeDeviceRow, only?: DevicePart) {");
     expect(lineup).toContain("this.goTo(libraryItemPath(kind, id, ownerId));");

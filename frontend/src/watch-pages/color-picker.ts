@@ -95,6 +95,10 @@ export interface ColorPickerView {
   mixed?: boolean;
   /** Pointing at a swatch or a chip tries it on the tile. */
   trial?: ColorTrial;
+  /** Show this many swatches, the picked one always among them, and a
+   * More colors button for the rest (the tile's own color, Jesse,
+   * 2026-12-18). Absent: every swatch. */
+  fold?: number;
   /** The caller's typing field around the custom box, which keeps what is
    * typed while it has focus and makes the run one undo step. */
   wrap(body: TemplateResult): TemplateResult;
@@ -124,7 +128,9 @@ export function swatchRow(
   lead: TemplateResult | typeof nothing = nothing,
   tail: TemplateResult | typeof nothing = nothing,
   trial?: ColorTrial,
+  fold?: number,
 ): TemplateResult {
+  const folded = foldedSwatches(swatches, current, fold);
   const leave = (e: Event) => {
     if (trial === undefined) return;
     // A focus move inside the row is not a leave.
@@ -135,20 +141,47 @@ export function swatchRow(
   return html`<div class="ts-swatches" role="group" aria-label=${label}
     @pointerleave=${trial === undefined ? nothing : leave} @focusout=${trial === undefined ? nothing : leave}>
     ${lead}
-    ${swatches.map((value) => {
+    ${swatches.map((value, i) => {
       const ends = watchColorEnds(value);
       if (ends === undefined) return nothing;
       const on = sameWatchColor(current, value);
       const name = ends.from === ends.to ? ends.from : `Gradient from ${ends.from} to ${ends.to}`;
       const tryIt = trial === undefined ? nothing : () => trial.swatch(value, name);
-      return html`<button type="button" class="ts-swatch ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"}
+      return html`<button type="button" class="ts-swatch ${on ? "on" : ""} ${folded.has(i) ? "ts-more" : ""}" aria-pressed=${on ? "true" : "false"}
         title=${name} aria-label=${name}
         style=${`--sw:linear-gradient(135deg, ${ends.from}, ${ends.to})`}
         @pointerenter=${tryIt} @focus=${tryIt}
         @click=${() => { pick(value); trial?.end(); }}></button>`;
     })}
+    ${folded.size === 0 ? nothing : html`<button type="button" class="ts-more-btn" aria-expanded="false" @click=${moreColors}>
+      <span class="more">${COLOR_MORE_LABEL}</span><span class="less">${COLOR_FEWER_LABEL}</span></button>`}
     ${tail}
   </div>`;
+}
+
+/** The fold's words. */
+export const COLOR_MORE_LABEL = "More colors";
+export const COLOR_FEWER_LABEL = "Fewer colors";
+
+/** The swatches a fold of `fold` hides, by index: those after the first
+ * `fold`, but never the picked one. */
+export function foldedSwatches(swatches: readonly string[], current: unknown, fold: number | undefined): Set<number> {
+  const out = new Set<number>();
+  if (fold === undefined || swatches.length <= fold + 1) return out;
+  swatches.forEach((value, i) => {
+    if (i >= fold && !sameWatchColor(current, value)) out.add(i);
+  });
+  return out;
+}
+
+/** More colors: the whole row, or its first ones again. Kept on the row
+ * itself, so a draw of the card leaves it. */
+function moreColors(e: Event): void {
+  const button = e.currentTarget as HTMLElement;
+  const row = button.closest<HTMLElement>(".ts-swatches");
+  if (row === null) return;
+  const open = row.toggleAttribute("data-more");
+  button.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
 /** The Rainbow swatch, drawn as the other swatches are. */
@@ -261,7 +294,7 @@ export function colorPickerView(v: ColorPickerView): TemplateResult {
   return html`
     ${v.label === undefined ? nothing : html`<div class="ts-sub-h"><span>${v.label}</span>${mixed ? word : nothing}</div>`}
     ${form === undefined || form.inRow === true ? nothing : colorFormField(form, mixed)}
-    <div class="ts-swatch-row">${swatchRow(v.swatchesLabel, swatches, color, v.pickSwatch, chips, tail, v.trial)}</div>
+    <div class="ts-swatch-row">${swatchRow(v.swatchesLabel, swatches, color, v.pickSwatch, chips, tail, v.trial, v.fold)}</div>
     ${note === undefined ? nothing : html`<div class="hint ts-under">${note}</div>`}
     ${v.wrap(html`<div class="ts-no-alpha ts-custom" ?hidden=${!customOn} @input=${QUIET_WHILE_HIDDEN} @change=${QUIET_WHILE_HIDDEN}>${colorField(COLOR_CUSTOM_LABEL, v.custom.shown, v.custom.pick)}</div>`)}`;
 }

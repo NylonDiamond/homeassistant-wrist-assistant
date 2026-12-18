@@ -248,7 +248,7 @@ describe("the page editor in library mode", () => {
     const preview = flat(e.call("renderPreviewOn"));
     expect(preview).toMatch(/aria-label="Preview on"[\s\S]*class="pe-seg-btn on"[^>]*>Watch<[\s\S]*class="pe-seg-btn "[^>]*>Phone</);
     const tools = flat(e.call("renderStageTools", false, false));
-    expect(tools).toMatch(/class="stage-tools pe-dock"[\s\S]*aria-label="Zoom"[\s\S]*>Fit<[\s\S]*Live preview[\s\S]*aria-label="Preview on"/);
+    expect(tools).toMatch(/class="stage-tools pe-dock pe-fbar"[\s\S]*aria-label="Zoom"[\s\S]*>Fit<[\s\S]*Live preview[\s\S]*aria-label="Preview on"/);
     expect(tools).not.toContain("46 mm");
     // The iPhone thumbnail draws the page on the home's iPhone; with the
     // watch thumbnail it is the watch again.

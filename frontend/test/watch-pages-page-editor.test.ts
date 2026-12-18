@@ -30,6 +30,7 @@ import {
   PAGE_INSPECTOR_WIDTH,
   PAGE_STAGE_MIN,
   PAGE_ZOOM_STEPS,
+  STAGE_WHOLE_KEY,
   STAGE_ZOOM_KEY,
   cellRectPx,
   stageFitZoom,
@@ -719,16 +720,34 @@ describe("the stage's quiet tiles", () => {
     expect(stage.rows).toBeGreaterThanOrEqual(30 + WATCH_TILE_DEFAULTS.tile.rowSpan);
   });
 
-  it("puts Preview on in the dock beside Live preview, under the states to try", () => {
+  it("puts the states to try, the zoom, Live preview and Preview on in one bar at the stage's foot", () => {
     const { body } = editor("T-RIGHT");
     const text = body();
+    const dock = text.indexOf(`<div class="stage-tools pe-dock pe-fbar"`);
     const at = text.indexOf(`aria-label="Preview on"`);
-    expect(at).toBeGreaterThan(text.indexOf(`<div class="pe-stage-body">`));
-    expect(text.indexOf(`<div class="pe-try-slot">`)).toBeLessThan(text.indexOf(`<div class="stage-tools pe-dock"`));
-    expect(at).toBeGreaterThan(text.indexOf(`<div class="stage-tools pe-dock"`));
+    expect(dock).toBeGreaterThan(text.indexOf(`<div class="pe-stage-body">`));
+    // The picked tile's states first, then the zoom, Live preview, Preview on.
+    const states = text.indexOf(`<div class="pe-try"`);
+    expect(states).toBeGreaterThan(dock);
+    expect(text.indexOf(`aria-label="Zoom"`)).toBeGreaterThan(states);
+    expect(text.indexOf("Live preview")).toBeGreaterThan(text.indexOf(`aria-label="Zoom"`));
     expect(at).toBeGreaterThan(text.indexOf("Live preview"));
+    expect(text).not.toContain(`<div class="pe-try-slot">`);
     expect(text.slice(text.indexOf(`<div class="pe-stage-top">`), text.indexOf(`<div class="pe-stage-body">`))).not.toContain("Preview on");
-    expect(rule(sheet(), ".pe-dock-area")).toContain("flex-direction: column");
+    // With no tile picked the states are simply absent: the zoom leads.
+    const bare = editor().body();
+    expect(bare).not.toContain(`class="pe-try"`);
+    expect(bare.slice(bare.indexOf(`<div class="stage-tools pe-dock pe-fbar"`))).toMatch(/^<div class="stage-tools pe-dock pe-fbar"[^>]*>\s*<span class="tb-zoom"/);
+    // One floating bar, sticky at the stage's foot, whose words never wrap.
+    const css = sheet();
+    expect(rule(css, ".pe-stage-area > .pe-dock-area")).toContain("position: sticky");
+    const bar = rule(css, ".pe-dock-area > .stage-tools.pe-dock.pe-fbar");
+    expect(bar).toContain("flex-wrap: nowrap");
+    expect(bar).toContain("border-radius: 18px");
+    expect(bar).toContain("padding: 7px 8px 7px 12px");
+    expect(bar).toContain("gap: 10px");
+    expect(css).toMatch(/\.pe-fbar, \.pe-fbar \* \{ white-space: nowrap; \}/);
+    expect(rule(css, ".pe-fbar .vchip.vpill b")).toContain("max-width: 180px");
   });
 
   it("gives the settings one side card's width and the stage the rest, until the gutter is dragged", () => {
@@ -1298,14 +1317,14 @@ function stateChips(strip: string): { word: string; on: boolean }[] {
 describe("the Live strip", () => {
   const stripOf = (text: string): string => {
     const at = text.indexOf(`<div class="pe-try"`);
-    return at < 0 ? "" : text.slice(at, text.indexOf(`<div class="stage-tools pe-dock"`));
+    return at < 0 ? "" : text.slice(at, text.indexOf(`<span class="tb-zoom"`, at));
   };
 
-  it("names the selected tile and lays out its entity's states over the dock, and stands there only with one tile to try", () => {
+  it("names the selected tile and lays out its entity's states first in the dock, and stands there only with one tile to try", () => {
     expect(editor().body()).not.toContain(`class="pe-try"`);
     const text = editor("T-RIGHT").body();
-    // Just over the dock, inside its area.
-    expect(text.indexOf(`<div class="pe-try"`)).toBeGreaterThan(text.indexOf(`<div class="pe-dock-area">`));
+    // First in the dock's bar.
+    expect(text.indexOf(`<div class="pe-try"`)).toBeGreaterThan(text.indexOf(`<div class="stage-tools pe-dock pe-fbar"`));
     const strip = stripOf(text);
     expect(strip).toContain(`<div class="vchip vpill`);
     expect(strip).toContain(`<b>Right</b>`);
@@ -1319,12 +1338,13 @@ describe("the Live strip", () => {
     for (const gone of ["vb-live", "vb-head", "All on", "Show live", "Show all on", "Back to live", "Testing"]) expect(strip, gone).not.toContain(gone);
     // A spacer has no entity to try a state on.
     expect(editor("T-GAP").body()).not.toContain(`class="pe-try"`);
-    // It floats in a row of its own that keeps its height with no tile
-    // picked, so picking one never moves or refits the device.
-    expect(text.indexOf(`<div class="pe-try"`)).toBeGreaterThan(text.indexOf(`<div class="pe-try-slot">`));
-    expect(rule(sheet(), ".pe-try-slot > .pe-try")).toContain("position: absolute");
-    expect(rule(sheet(), ".pe-try-slot")).toContain("height: 32px");
-    expect(editor().body()).toContain(`<div class="pe-try-slot">`);
+    // On a stage too narrow for the whole bar it floats just over it, in
+    // room the bar keeps with no tile picked too, so picking one never
+    // moves or refits the device.
+    const css = sheet();
+    const narrow = css.slice(css.indexOf("@container pe-dock (max-width: 960px)"));
+    expect(narrow).toMatch(/\.pe-dock-area > \.stage-tools\.pe-dock\.pe-fbar \{[^}]*margin-top: 46px/);
+    expect(narrow).toMatch(/\.pe-fbar > \.pe-try \{[^}]*position: absolute;/);
   });
 
   it("previews a hovered state, keeps a clicked one, never in Home Assistant's states, and leaves Live preview alone", () => {
@@ -1403,7 +1423,6 @@ describe("the Live preview switch", () => {
     expect(css).toMatch(/\.pe-state-chips\s*\{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto/);
     expect(css).not.toMatch(/\.pe-state-chips\s*\{[^}]*flex-wrap: wrap/);
     expect(rule(css, ".vchip.vpill.pe-states")).toContain("height: 32px");
-    expect(rule(css, ".pe-try-slot")).toContain("height: 32px");
     expect(rule(css, "button.pe-state-chip")).toContain("flex: none");
     // A mouse wheel scrolls the chips across while they overflow.
     const text = editor("T-RIGHT").body();
@@ -1772,6 +1791,63 @@ describe("the two pictures", () => {
     expect(text).toContain(`class="pe-device iphone"`);
     expect(text.match(/<b>Screen 1<\/b>/g)?.length).toBe(2);
     expect(text).not.toContain("Screen 2");
+  });
+
+  it("stands each picture in a frame its page scrolls inside, with Show whole page under it, then the name and the options on one line", () => {
+    const { el, body, call, kept } = both();
+    el.wholePage = false;
+    const text = body();
+    expect(text).toContain(`<div class="lib-duo pe-framed">`);
+    // The device is inside its frame, which the drag's scroll and the fade read.
+    expect(text).toMatch(/<div class="pe-frame" data-frame=watch[^>]*>\s*<div class="pe-device watch"/);
+    expect(text).toMatch(/<div class="pe-frame" data-frame=iphone[^>]*>\s*<div class="pe-device iphone"/);
+    // Under each frame: Show whole page, then the name, then the options.
+    const iphone = text.slice(text.indexOf(`data-screen-side=iphone`));
+    const button = iphone.indexOf(`class="pe-whole-btn" aria-pressed=false`);
+    expect(button).toBeGreaterThan(iphone.indexOf(`class="pe-frame"`));
+    expect(iphone.indexOf("Show whole page")).toBeGreaterThan(button);
+    expect(iphone.indexOf("pe-screen-title")).toBeGreaterThan(button);
+    const options = iphone.slice(iphone.indexOf(`<div class="pe-dopts">`));
+    expect(iphone.indexOf(`<div class="pe-dopts">`)).toBeGreaterThan(iphone.indexOf("pe-screen-title"));
+    expect(options.indexOf("Fit to screen")).toBeGreaterThan(-1);
+    expect(options.indexOf("Tile gap")).toBeGreaterThan(options.indexOf("Fit to screen"));
+    // The watch has no Tile gap, its gap is fixed.
+    const watch = text.slice(text.indexOf(`data-screen-side=watch`), text.indexOf(`data-screen-side=iphone`));
+    expect(watch).toContain("Fit to screen");
+    expect(watch).not.toContain("Tile gap");
+    // Pressed: both pictures whole, Show less, kept in this browser.
+    call("setWholePage", true);
+    const whole = body();
+    expect(whole).toContain(`<div class="lib-duo pe-whole">`);
+    expect(whole.match(/class="pe-whole-btn" aria-pressed=true/g)?.length).toBe(2);
+    expect(whole).toContain("Show less");
+    expect(whole).not.toContain("Show whole page");
+    expect(kept.get(STAGE_WHOLE_KEY)).toBe("1");
+    call("setWholePage", false);
+    expect(kept.get(STAGE_WHOLE_KEY)).toBe("0");
+    // A stacked editor scrolls as one page: its pictures are whole, with no button.
+    el.hostWidth = 760;
+    const stacked = body();
+    expect(stacked).toContain(`<div class="lib-duo ">`);
+    expect(stacked).not.toContain("pe-whole-btn");
+    el.hostWidth = 0;
+  });
+
+  it("lets a frame scroll its page, fades its foot while more is below, and keeps the button's room under a page that fits", () => {
+    const css = sheet();
+    const frame = rule(css, ".pe-layout.pe-wide .lib-duo.pe-framed .pe-frame");
+    expect(frame).toContain("overflow: hidden auto");
+    expect(frame).toContain("flex: 0 1 auto");
+    expect(rule(css, ".pe-layout.pe-wide .lib-duo.pe-framed > .lib-duo-side")).toContain("max-height: 100%");
+    expect(rule(css, ".pe-frame[data-more]")).toContain("mask-image: linear-gradient(to bottom");
+    expect(rule(css, ".lib-duo.pe-framed > .lib-duo-side:not([data-cut]) > .pe-whole-btn")).toContain("visibility: hidden");
+    expect(rule(css, ".pe-whole-btn:focus-visible")).toContain("var(--wa-ring)");
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.pe-whole-btn svg\.ui-icon \{ transition: none; \}/);
+    // The options' line: one centred line that wraps where it must.
+    const options = rule(css, ".pe-dopts");
+    expect(options).toContain("flex-wrap: wrap");
+    expect(options).toContain("gap: 8px 16px");
+    expect(options).toContain("font-size: 13.5px");
   });
 
   it("moves a tile on the iPhone picture only, with the toast the first time ever, and takes the watch's order back in one undo step", () => {

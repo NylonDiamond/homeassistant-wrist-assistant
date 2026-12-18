@@ -93,6 +93,20 @@ export function syncRowWords(d: Pick<SyncPillDevice, "sync" | "waitingFor" | "re
   }
 }
 
+/** A device's one word at the end of its row on the Devices tab (Jesse,
+ * 2026-12-18): "Up to date", "Waiting", "Not synced" or "Asleep", with its
+ * tone; nothing for a device with nothing to receive yet. The full words
+ * (`syncRowWords`) stay in the row's tip. */
+export function syncShortWords(d: Pick<SyncPillDevice, "sync" | "rejected" | "seenSeconds">): { text: string; tone: SyncPillState } | undefined {
+  const state = syncStateOf(d);
+  switch (state) {
+    case "asleep": return { text: "Asleep", tone: state };
+    case "waiting": return { text: (d.rejected?.length ?? 0) > 0 ? NOT_SYNCED_TEXT : "Waiting", tone: state };
+    case "synced": return { text: "Up to date", tone: state };
+    case "idle": return undefined;
+  }
+}
+
 /** "1 day", "15 days". */
 export function asleepDaysWords(days: number): string {
   return `${days} ${days === 1 ? "day" : "days"}`;

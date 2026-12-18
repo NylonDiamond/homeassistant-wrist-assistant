@@ -13,7 +13,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { SymbolBrowser } from "../src/symbols.js";
-import { COLOR_DEFAULT_LABEL, COLOR_RAINBOW, colorPickerView } from "../src/watch-pages/color-picker.js";
+import { COLOR_DEFAULT_LABEL, COLOR_RAINBOW, colorPickerView, foldedSwatches } from "../src/watch-pages/color-picker.js";
 import { WatchPagesDraft } from "../src/watch-pages/draft.js";
 import { NO_ICONS, type TileSettingsHost } from "../src/watch-pages/editor-host.js";
 import { findWatchPage } from "../src/watch-pages/edit.js";
@@ -500,5 +500,19 @@ describe("no card draws a picker of its own", () => {
         expect(source, `${name}: ${old}`).not.toContain(old);
       }
     }
+  });
+});
+
+describe("the swatch fold", () => {
+  const row = ["#111111", "#222222", "#333333", "#444444", "#555555", "#666666", "#777777", "#888888", "#999999", "#AAAAAA", "#BBBBBB"];
+
+  it("hides the swatches after the first ones, but never the picked one", () => {
+    expect([...foldedSwatches(row, "#222222", 8)]).toEqual([8, 9, 10]);
+    expect([...foldedSwatches(row, "#AAAAAA", 8)]).toEqual([8, 10]);
+  });
+
+  it("hides nothing without a fold, or when one more swatch would show them all", () => {
+    expect(foldedSwatches(row, undefined, undefined).size).toBe(0);
+    expect(foldedSwatches(row.slice(0, 9), undefined, 8).size).toBe(0);
   });
 });

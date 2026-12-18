@@ -149,6 +149,19 @@ export function autoScrollStep(y: number, top: number, bottom: number, edge = 48
   return 0;
 }
 
+/**
+ * `step` held so a scroll down never runs past `limit`, the farthest the box
+ * scrolls for what it holds without the drag: a dragged tile hanging below a
+ * preview's frame grows what the frame scrolls over, and the frame would
+ * otherwise follow it down for as long as the pointer stays at its foot. A
+ * box already past it (the tile still hanging there) stays where it is.
+ * Scrolling up is never held.
+ */
+export function cappedScrollStep(step: number, top: number, limit: number): number {
+  if (step <= 0) return step;
+  return Math.max(0, Math.min(step, limit - top));
+}
+
 /** The whole rows that fit in `height` pixels of screen below the grid's
  * top, at least 1. */
 export function rowsOnScreen(grid: StageGrid, height: number): number {
@@ -229,6 +242,44 @@ export function saveStageLive(on: boolean, storage: ColumnStorage | undefined = 
   } catch {
     // Private windows and full storage keep the switch for this visit only.
   }
+}
+
+/** Where the stage's Show whole page is remembered: "1" while each preview
+ * is drawn at its page's full height, "0" or nothing while each stands in a
+ * frame of a set height and scrolls inside it. */
+export const STAGE_WHOLE_KEY = "wrist-assistant-panel.pages.whole.v1";
+
+/** Whether the stage shows each page whole (Show whole page), as last
+ * pressed: off, so each preview scrolls in its frame, when never pressed or
+ * when the browser keeps nothing. */
+export function loadStageWhole(storage: ColumnStorage | undefined = browserStorage()): boolean {
+  try {
+    return storage?.getItem(STAGE_WHOLE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Remember Show whole page for the next visit. A browser that keeps
+ * nothing just forgets it. */
+export function saveStageWhole(on: boolean, storage: ColumnStorage | undefined = browserStorage()): void {
+  try {
+    storage?.setItem(STAGE_WHOLE_KEY, on ? "1" : "0");
+  } catch {
+    // Private windows and full storage keep it for this visit only.
+  }
+}
+
+/**
+ * What a preview's frame shows of its page, from the frame's scroll box (CSS
+ * pixels, as `scrollTop`, `clientHeight` and `scrollHeight` read): `cut`
+ * while the page is taller than the frame, so Show whole page has something
+ * to show, and `more` while some of it is still below the frame's foot, which
+ * fades out then. A pixel of rounding counts as nothing.
+ */
+export function frameScrollState(top: number, height: number, full: number): { cut: boolean; more: boolean } {
+  const cut = full - height > 1;
+  return { cut, more: cut && full - (top + height) > 1 };
 }
 
 /** Where the page editor's settings column width is remembered, CSS px,

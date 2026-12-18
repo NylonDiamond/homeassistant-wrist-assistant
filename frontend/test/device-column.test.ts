@@ -1,8 +1,9 @@
-// The device column on the Devices tab (device-column.ts) and the addresses
-// its rows link to (shell.ts).
+// A device's parts on the Devices tab (device-column.ts): its tabs and the
+// rows of Settings and Setup, and the addresses they link to (shell.ts).
 
 import { describe, expect, it } from "vitest";
-import { type DeviceColumnInput, deviceColumnPicked, deviceColumnSections } from "../src/device-column.js";
+import { nothing } from "lit";
+import { type DeviceColumnInput, deviceColumnPicked, deviceColumnSections, deviceTabs, renderDevicePageTabs } from "../src/device-column.js";
 import { devicePartOf, devicePartPath, devicePath, settingsGroupOf, settingsGroupPath } from "../src/shell.js";
 import { BEHAVES_GROUPS, SETTINGS_GROUPS } from "../src/watch-settings-nav.js";
 
@@ -97,13 +98,27 @@ describe("the column's addresses", () => {
   });
 });
 
-describe("the picked rows", () => {
-  it("run into the pane at their right in that pane's colour, in both columns", async () => {
-    const { deviceColumnStyles } = await import("../src/device-column.js");
-    const text = deviceColumnStyles.map((c) => c.cssText).join("\n");
-    expect(text).toContain("a.dc-row.on { position: relative;");
-    expect(text).toContain(".hb.has-col button.hb-row.on { position: relative;");
-    expect(text).toContain("background: var(--join)");
-    expect(text).not.toContain("radial-gradient");
+describe("the device page's tabs", () => {
+  it("are What's on it, Settings and Setup, each going to its lit row or its first", () => {
+    const tabs = deviceTabs(deviceColumnSections(input({ pick: { settings: "cameras" } })));
+    expect(tabs.map((t) => [t.key, t.label, t.on])).toEqual([["on", "What's on it", false], ["settings", "Settings", true], ["setup", "Setup", false]]);
+    expect(tabs[1]!.path).toBe(settingsGroupPath("W1", "cameras", false));
+    expect(tabs[2]!.path).toBe(settingsGroupPath("W1", "connection", false));
+  });
+
+  it("light Settings for Rooms, Point control and Voice too", () => {
+    const tabs = deviceTabs(deviceColumnSections(input({ pick: { screen: "voice" } })));
+    expect(tabs.find((t) => t.on)?.key).toBe("settings");
+  });
+
+  it("add up the unsaved changes of their rows", () => {
+    const tabs = deviceTabs(deviceColumnSections(input({ settingsUnsaved: new Map([["gestures", 2], ["sounds", 1]]) })));
+    expect(tabs.find((t) => t.key === "settings")?.unsaved).toBe(3);
+  });
+
+  it("are one tab for an iPhone with its widgets alone, which the page does not draw", () => {
+    const tabs = deviceTabs(deviceColumnSections(input({ kind: "iphone", phones: false, word: "iPhone" })));
+    expect(tabs.map((t) => t.key)).toEqual(["on"]);
+    expect(renderDevicePageTabs(tabs, "Phone", (p) => p, () => undefined)).toBe(nothing);
   });
 });

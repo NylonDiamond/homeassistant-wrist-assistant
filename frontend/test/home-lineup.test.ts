@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 
 import { libraryOf } from "../src/library/model.js";
 import { lineupGroups } from "../src/home-lineup.js";
-import { LINEUP_HIDDEN_TAG, LINEUP_OWN_TAG, renderLineupGroup } from "../src/home-lineup-look.js";
+import { LINEUP_HIDDEN_TAG, LINEUP_OWN_TAG, renderLineupGroup, shelfCap } from "../src/home-lineup-look.js";
 import type { LibraryKind } from "../src/library/client.js";
 import { SEED_MAY_LAND_EMPTY_TEXT, WAIT_FOR_IPHONE_TEXT, WAIT_WATCH_UPDATE_TEXT } from "../src/watch-settings.js";
 import { CAMERA, CHEN, CHEN_MENU, JESSE, LIGHTS, PAGE1, SMART, summary } from "./library-fixture.js";
@@ -116,7 +116,7 @@ describe("a device's lineup on Home", () => {
     const { out } = groups("nobody", "iphone");
     expect(out.map((g) => g.lines.length)).toEqual([0, 0, 0]);
     expect(out.map((g) => g.empty)).toEqual(["No pages on this iPhone yet.", "No status pages on this iPhone yet.", "This iPhone uses no menu yet."]);
-    expect(out[0]!.sub).toBe("in the order the iPhone swipes them");
+    expect(out[0]!.sub).toBe("What you swipe through on the iPhone, in this order.");
   });
 
   it("says where each group's button goes, and gives each empty box one button to the same board", () => {
@@ -172,11 +172,13 @@ describe("a device's lineup on Home", () => {
     expect(PANEL).toContain("seedMayLand: seedMayLand(this.ownerOf(ownerId))");
   });
 
-  it("draws a group with its count, its Open in Pages, and a tag on a hidden line", () => {
+  it("draws a group as a shelf: its count, its Add pages, See all, and a tag on a hidden line", () => {
     const text = flat(renderLineupGroup(groups(JESSE).out[0]!));
     expect(text).toContain(`<h3 class="hl-title">Pages</h3>`);
     expect(text).toContain(`<span class="hl-n">2</span>`);
-    expect(text).toContain("Open in Pages");
+    expect(text).toContain("Add pages");
+    expect(text).not.toContain("Open in Pages");
+    expect(text).toContain(`<span class="more">See all 2</span>`);
     expect(text).toContain(`<em class="hl-tag">${LINEUP_HIDDEN_TAG}</em>`);
     expect(text).toContain(`data-line=${SMART}`);
     expect(text).toContain(`data-line=${PAGE1}`);
@@ -190,6 +192,18 @@ describe("a device's lineup on Home", () => {
     expect(text).toContain(`<em class="hl-tag own">Not shared</em>`);
     expect(text).not.toContain(`class="hl-n"`);
     expect(text).toContain(`<a class="hl-edit" href=/x`);
+    // A screen opens on the whole card; a list's lines are not folded.
+    expect(text).toContain(`aria-label=Settings`);
+    expect(text).not.toContain("See all");
+  });
+});
+
+describe("a shelf's fold", () => {
+  it("shows two rows of cards, and See all only when there are more", () => {
+    expect(shelfCap(6, 12, false)).toEqual({ shown: 12, more: false });
+    expect(shelfCap(4, 23, false)).toEqual({ shown: 8, more: true });
+    expect(shelfCap(4, 23, true)).toEqual({ shown: 23, more: true });
+    expect(shelfCap(0, 3, false)).toEqual({ shown: 2, more: true });
   });
 });
 

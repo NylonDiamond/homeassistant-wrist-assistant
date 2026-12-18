@@ -662,7 +662,7 @@ export const homeStyles = css`
   /* Beside a device's column the panes part by their colours alone, so a
      picked row runs into the next pane with no line to cross. On All
      devices the list and the page share a colour: a line parts them. */
-  .hb:not(.has-col) .hb-side { box-shadow: inset -1px 0 0 var(--wa-line); }
+  .hb-side { box-shadow: inset -1px 0 0 var(--wa-line); }
   .hb-head { display: flex; flex-direction: column; gap: 4px; padding: 0 8px; }
   /* The three panes' titles (Devices, the device's name, the part on show)
      share one size and one top, so they read as one line across. */
@@ -703,7 +703,7 @@ export const homeStyles = css`
      its device's color from the top left. */
   button.hb-row {
     --s: var(--wa-muted);
-    display: flex; align-items: center; gap: 11px; width: 100%; min-height: 46px; box-sizing: border-box; padding: 5px 10px;
+    display: flex; align-items: center; gap: 11px; width: 100%; min-height: 42px; box-sizing: border-box; padding: 5px 10px;
     border-radius: 12px; font: inherit; text-align: left; cursor: pointer; color: var(--wa-ink);
     background: transparent; border: 1px solid transparent;
     transition: background-color .15s ease;
@@ -719,8 +719,10 @@ export const homeStyles = css`
   button.hb-row:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   /* Picked, on All devices: lit in the card colour. Beside a device's
      column it runs into the column instead (deviceColumnStyles). */
-  button.hb-row.on { background: var(--wa-card); }
-  .hb.has-col button.hb-row.on { --join: var(--wa-card); margin-right: -12px; width: calc(100% + 12px); padding-right: 22px; }
+  button.hb-row.on {
+    background: color-mix(in srgb, var(--wa-primary-bg) 14%, transparent);
+    border-color: color-mix(in srgb, var(--wa-primary-bg) 40%, transparent);
+  }
   .hb-icon {
     width: 30px; height: 30px; flex: none; box-sizing: border-box; border-radius: 8px;
     display: grid; place-items: center; background: var(--wa-field);
@@ -729,11 +731,25 @@ export const homeStyles = css`
   /* The device's own color (device-colors.ts), as a tint on its box. */
   .hb-icon.tinted { background: color-mix(in srgb, var(--c) 16%, transparent); }
   .hb-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .hb-row-name { font-size: 14px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
+  .hb-row-name { display: block; font-size: 14.5px; font-weight: 500; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button.hb-row.on .hb-row-name { font-weight: 600; }
   .hb-row-sub { font-size: 12px; line-height: 1.3; color: var(--wa-muted); overflow-wrap: anywhere; }
-  .hb-row-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--s); }
-  button.hb-row.on .hb-row-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--s) 22%, transparent); }
+  /* How it stands, one word at the row's end: green words when up to date,
+     a soft amber pill while it waits, grey when asleep. */
+  .hb-row-word { flex: none; font-size: 12.5px; font-weight: 500; white-space: nowrap; color: var(--wa-muted); }
+  .hb-row-word.synced { color: var(--wa-green); }
+  .hb-row-word.waiting, .hb-row-word.rejected { padding: 2px 8px; border-radius: 999px; }
+  .hb-row-word.waiting { color: var(--wa-amber); background: color-mix(in srgb, var(--wa-amber) 13%, transparent); }
+  .hb-row-word.rejected { color: var(--error-color); background: color-mix(in srgb, var(--error-color) 13%, transparent); }
+  .hb-row-word.asleep { color: var(--wa-faint); }
+  /* "3 asleep": the group's asleep devices, folded. */
+  button.hb-sleepers-btn {
+    display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; padding: 6px 10px; margin-top: 2px;
+    border: 0; border-radius: 10px; background: none; font: inherit; font-size: 13px; color: var(--wa-muted); cursor: pointer; text-align: left;
+  }
+  button.hb-sleepers-btn:hover { background: var(--wa-hover); color: var(--wa-ink); }
+  button.hb-sleepers-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  button.hb-sleepers-btn svg.ui-icon { width: 13px; height: 13px; }
   /* The Library, the whole home's screens: rows like a device's, as links,
      each glyph in its screen's hue as the watch row draws it, under a line
      that says what they are. */
@@ -752,7 +768,7 @@ export const homeStyles = css`
 
   /* The picked device. */
   .hb-main { flex: 999 1 520px; min-width: 0; box-sizing: border-box; padding: 18px clamp(16px, 3vw, 32px) 48px; container-type: inline-size; }
-  .hb-detail { max-width: 940px; margin: 0; display: flex; flex-direction: column; gap: 18px; }
+  .hb-detail { max-width: 1240px; margin: 0; display: flex; flex-direction: column; gap: 18px; }
   .hb-main > .home-welcome-slot { max-width: 940px; margin: 0 auto 18px; }
   /* Its bar: whose it is and its name, the arrows to the device before and
      after it, Rename and Remove. */
@@ -817,9 +833,6 @@ export const homeStyles = css`
   .hb-own wa-rooms-editor { overflow: visible; --rm-side-top: 76px; }
   /* The way back to the list, only where the list does not fit beside it. */
   button.hb-back { display: none; }
-  @container hb (max-width: 819px) {
-    .home.hb.own:not(.has-col) .hb-side { display: none; }
-  }
   /* The device at the top of its page, small, so its pages and the rest it
      holds below are the page: a stage a hand wide beside its name, its sync
      state and its two counts. The stage is the device standing in a soft
@@ -871,89 +884,75 @@ export const homeStyles = css`
     .hb-detail { max-width: 2200px; }
     .hb-main > .home-welcome-slot { max-width: 2200px; }
   }
-  /* ── A device's column (device-column.ts) ──
-     The list of devices, then the picked device's column with every part of
-     it by name, then the part on show. The column is the page's one bold
-     thing: the device large on a lit disc at its top. */
-  .hb.has-col { flex-wrap: nowrap; }
-  .hb.has-col .hb-side { flex: 0 0 264px; max-width: 264px; }
-  .hb-col {
-    flex: 0 0 288px; min-width: 0; box-sizing: border-box;
-    background: var(--wa-card);
-  }
-  @container hb (min-width: 820px) {
-    .hb-col { position: sticky; top: 0; align-self: flex-start; height: 100cqh; }
-  }
-  .hb.has-col .hb-main { flex: 1 1 auto; padding-top: 22px; }
-  .hb.has-col .hb-detail { max-width: 1100px; gap: 16px; }
-  .hb-dhero { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; }
+  /* ── The picked device (mock A2, 2026-12-18) ──
+     The list of devices, then the device's page: its name and how it
+     stands, three tabs (What's on it, Settings, Setup), then the tab. */
+  .hb { flex-wrap: nowrap; }
+  .hb-side { flex: 0 0 280px; max-width: 280px; }
+  .hb-main { flex: 1 1 auto; padding-top: 22px; }
+  .hb-detail { gap: 22px; }
+  .hb-dhero { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; padding-right: 40px; }
   .hb-dstage {
-    grid-column: 1; grid-row: 1; margin-top: -9px;
-    position: relative; width: 52px; height: 52px; border-radius: 50%; box-sizing: border-box;
+    grid-column: 1; grid-row: 1;
+    position: relative; width: 72px; height: 72px; border-radius: 22px; box-sizing: border-box;
     background: linear-gradient(180deg, var(--wa-stage-top) 0%, var(--wa-stage-bottom) 100%);
-    box-shadow: inset 0 0 0 1px var(--wa-line), 0 0 0 4px color-mix(in srgb, var(--wa-stage-light) 35%, transparent),
-      0 12px 24px -14px color-mix(in srgb, var(--wa-primary-bg) 55%, transparent);
+    box-shadow: inset 0 0 0 1px var(--wa-line), 0 14px 28px -18px color-mix(in srgb, var(--c) 60%, transparent);
   }
-  .hb-dstage .hb-device svg.ha-art { height: 36px; }
-  .hb-dname { grid-column: 2; grid-row: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .hb-dstage .hb-device svg.ha-art { height: 50px; }
+  .hb-dname { grid-column: 2; grid-row: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .hb-dname h2 {
-    margin: 0 0 2px; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: var(--wa-head-weight, 500); line-height: 34px;
-    letter-spacing: -.005em; overflow-wrap: anywhere;
+    margin: 0; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: 600; line-height: 34px;
+    letter-spacing: -.012em; overflow-wrap: anywhere;
   }
-  .hb-dstate { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--wa-ink); }
-  .hb-dstate > span { color: var(--wa-muted); }
+  .hb-dstate { display: flex; align-items: center; gap: 7px; font-size: 14.5px; color: var(--wa-ink); }
+  .hb-dstate > span { color: var(--wa-soft, var(--wa-ink)); }
   .hb-dstate > span b { font-weight: 500; color: var(--wa-ink); }
-  .hb-dstate i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--wa-faint); }
+  .hb-dstate i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--wa-faint); }
   .hb-dstate.synced i { background: var(--wa-green); }
   .hb-dstate.waiting i { background: var(--wa-amber); }
   .hb-dstate.rejected i { background: var(--error-color); }
-  .hb-dsub { font-size: 12px; color: var(--wa-muted); }
-  .hb-dfacts { font-size: 12px; color: var(--wa-muted); overflow-wrap: anywhere; }
-  /* The ··· sits low at the right, by the facts, so a long name keeps the line. */
-  .hb-dhero .hb-more { position: absolute; bottom: -6px; right: -6px; }
-  .hb-dname > :is(.hb-dstate, .hb-dsub, .hb-dfacts) { padding-right: 30px; }
-  /* The part on show: its name and what it is, with the screen's own save
-     controls at the right, staying in view while the part scrolls. */
+  .hb-dsub { font-size: 13.5px; color: var(--wa-muted); }
+  .hb-dfacts { font-size: 13.5px; color: var(--wa-muted); overflow-wrap: anywhere; }
+  /* The ··· at the right of the name. */
+  .hb-dhero .hb-more { position: absolute; top: 4px; right: 0; }
+  .hb-ask-h { margin: 0 0 8px; font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+  /* Settings and Setup: the groups down the left, staying in view, and the
+     picked group's page beside them. */
+  .hb-set { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+  .hb-set > nav.dt-nav { position: sticky; top: 16px; }
+  .hb-setpane { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
   .hb-ctop {
     display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
-    position: sticky; top: 0; z-index: 6; margin: -22px -8px 0; padding: 22px 8px 12px;
+    position: sticky; top: 0; z-index: 6; margin: 0 -8px; padding: 4px 8px 10px;
     background: var(--wa-bg);
   }
   .hb-ctitle { flex: 1 1 320px; min-width: 0; }
-  .hb-ctitle h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: var(--wa-head-weight, 500); line-height: 34px; letter-spacing: -.012em; }
-  .hb-ctitle p { margin: 5px 0 0; font-size: 14px; line-height: 1.45; color: var(--wa-muted); max-width: 70ch; }
+  .hb-ctitle h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 22px; font-weight: 600; line-height: 28px; letter-spacing: -.01em; }
+  .hb-ctitle p { margin: 4px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--wa-muted); max-width: 70ch; }
   .hb-cend { flex: 0 1 auto; margin-left: auto; display: flex; align-items: center; gap: 8px; }
-  /* A narrower page: the list of devices folds to their pictures. */
+  /* A narrower page: the groups go across the top as a row that scrolls. */
+  @container (max-width: 760px) {
+    .hb-set { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .hb-set > nav.dt-nav { position: static; flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 6px; }
+    .hb-set a.dt-row { flex: none; min-height: 36px; border-radius: 999px; border-color: var(--wa-line); }
+  }
+  /* A narrower window: the list of devices folds to their pictures. */
   @container hb (max-width: 1179px) and (min-width: 820px) {
-    .hb.has-col .hb-side { flex-basis: 76px; max-width: 76px; padding: 14px 8px; gap: 10px; align-items: center; }
-    .hb.has-col .hb-side :is(.hb-head, .hb-row-t, .hb-row-dot, .hb-person-name, .hb-person-sum, .hb-person-note, .home-small) { display: none; }
-    .hb.has-col .hb-side .hb-group:not(.hb-shared) { padding: 4px; }
-    .hb.has-col .hb-side .hb-person { justify-content: center; padding: 6px 0; }
-    .hb.has-col .hb-side button.hb-row { justify-content: center; padding: 4px; }
+    .hb .hb-side { flex-basis: 76px; max-width: 76px; padding: 14px 8px; gap: 10px; align-items: center; }
+    .hb .hb-side :is(.hb-head, .hb-row-t, .hb-row-word, .hb-person-name, .hb-person-sum, .hb-person-note, .home-small, .hb-sleepers-btn > span) { display: none; }
+    .hb .hb-side button.hb-sleepers-btn { justify-content: center; }
+    .hb .hb-side .hb-person { justify-content: center; padding: 6px 0; }
+    .hb .hb-side button.hb-row { justify-content: center; padding: 4px; }
   }
   /* A phone: one pane at a time. The bare tab is the list, a device's
-     address its column, a part's address the part, with a way back. */
+     address the device, with a way back. */
   @container hb (max-width: 819px) {
-    .hb.has-col { flex-wrap: wrap; }
-    .hb.has-col > * { flex: 1 1 100%; max-width: none; border: 0; }
-    .hb.has-col.at-list > :is(.hb-col, .hb-main) { display: none; }
-    .hb.has-col.at-col > :is(.hb-side, .hb-main) { display: none; }
-    .hb.has-col.at-main > :is(.hb-side, .hb-col) { display: none; }
-    .hb.has-col .hb-col { background: transparent; box-shadow: none; }
-    .hb.has-col.at-col button.dc-back { display: inline-flex; }
-    /* One pane at a time: the list takes the full width, and a picked row
-       has no pane beside it to run into, so it is a plain lit row. */
-    .hb.has-col > .hb-side.hb-side { flex: 1 1 100%; max-width: none; padding-right: 12px; }
-    .hb.hb.has-col :is(button.hb-row, a.dc-row).on {
-      margin-right: 0; width: 100%; padding-right: 10px; border-radius: 12px;
-      background: var(--wa-card);
-    }
-    .hb.hb.has-col :is(button.hb-row, a.dc-row).on::before,
-    .hb.hb.has-col :is(button.hb-row, a.dc-row).on::after { display: none; }
-    .hb.has-col.at-main button.hb-back { display: inline-flex; align-items: center; gap: 4px; flex: 1 1 auto; justify-content: flex-start; order: 0; }
-    .hb.has-col .hb-cend { order: 1; }
-    .hb.has-col .hb-ctitle { order: 2; flex-basis: 100%; }
-    .hb-ctitle h2 { font-size: 26px; }
+    .hb { flex-wrap: wrap; }
+    .hb > * { flex: 1 1 100%; max-width: none; border: 0; }
+    .hb.at-list > .hb-main { display: none; }
+    .hb.at-main > .hb-side { display: none; }
+    .hb.at-main button.hb-back { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; }
+    .hb-dname h2 { font-size: 24px; line-height: 30px; }
   }
   .hb-lineup.only > .home-title { display: none; }
 

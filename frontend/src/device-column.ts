@@ -1,16 +1,15 @@
-// The column a device opens on the Devices tab: the device large at its top,
-// then its Overview (everything it shows: pages, status pages, menus and
-// complications, in one place), then its Device settings and its Setup, each
-// row with a short line under it. A pick shows that part at the right, and
-// the picked row runs into it (Jesse, 2026-12-17: rows for Pages, Status
-// pages, Menus and Complications only split the Overview up). Before it the device's own screens sat behind a row of small
-// tabs under its name, and Settings was one word there with its eight groups
-// one more step away (panel review, 2026-12-17).
+// A device's parts on the Devices tab (Jesse, 2026-12-18, mock A2): three
+// tabs under its name (What's on it, Settings, Setup), and in Settings and
+// Setup one row per group down the left, the picked group's page beside it.
+// Before it the parts were a column of their own between the devices and
+// the page, each row with a grey line under it, which read as one more
+// list to learn.
 //
 // The rows are worked out here without a DOM, so the tests can read which
-// device gets which part; the panel draws them with `renderDeviceColumn`.
+// device gets which part; the panel draws them with `renderDevicePageTabs`
+// and `renderDeviceSetNav`.
 
-import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import { BEHAVES_GROUPS, SETTINGS_GROUPS } from "./watch-settings-nav.js";
 import { type DevicePart, type WatchScreen, devicePartPath, iphoneScreenPath, settingsGroupPath, watchScreenPath, WATCH_SCREENS } from "./shell.js";
 import { uiIcon, type UiIconName } from "./ui-icons.js";
@@ -128,103 +127,110 @@ export function deviceColumnPicked(sections: readonly DeviceColumnSection[]): De
   return sections.flatMap((s) => s.rows).find((r) => r.on);
 }
 
-export interface DeviceColumnView {
-  sections: readonly DeviceColumnSection[];
-  /** The device at the column's top: its picture, its name and how it stands. */
-  hero: unknown;
-  /** A row's address as a link, for a middle click or a new tab. */
-  href: (path: string) => string;
-  /** A plain click on a row. */
-  onGo: (path: string) => void;
-  /** The device's name, for the list's label. */
-  name: string;
-  /** Back to the list of devices: drawn always, shown only on a narrow page,
-   * where the list and the column take turns. */
-  onBack: () => void;
+/** The device page's three tabs: what is on it, its Settings, its Setup. */
+export type DeviceTabKey = "on" | "settings" | "setup";
+
+export interface DeviceTab {
+  key: DeviceTabKey;
+  label: string;
+  /** Where it goes: the lit row of its part, else its first row. */
+  path: string;
+  on: boolean;
+  /** Unsaved changes in its rows. */
+  unsaved: number;
+  /** Its rows, for the list at the left of Settings and Setup. */
+  rows: readonly DeviceColumnRow[];
+}
+
+/** The tabs over a device's page, from its sections (`deviceColumnSections`).
+ * A device with its Overview alone (an iPhone on a home without phone pages)
+ * has one tab, which the page does not draw. */
+export function deviceTabs(sections: readonly DeviceColumnSection[]): DeviceTab[] {
+  const tab = (key: DeviceTabKey, label: string, rows: readonly DeviceColumnRow[]): DeviceTab | undefined => {
+    const first = rows.find((r) => r.on) ?? rows[0];
+    if (first === undefined) return undefined;
+    return { key, label, path: first.path, on: rows.some((r) => r.on), unsaved: rows.reduce((n, r) => n + (r.unsaved ?? 0), 0), rows };
+  };
+  const on = sections.find((s) => s.title === undefined)?.rows ?? [];
+  const settings = sections.find((s) => s.title === "Device settings")?.rows ?? [];
+  const setup = sections.find((s) => s.title === "Setup")?.rows ?? [];
+  return [tab("on", "What's on it", on), tab("settings", "Settings", settings), tab("setup", "Setup", setup)]
+    .filter((t): t is DeviceTab => t !== undefined);
 }
 
 const isPlain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
-export function renderDeviceColumn(view: DeviceColumnView): TemplateResult {
-  const go = (r: DeviceColumnRow) => (e: MouseEvent) => {
-    if (!isPlain(e)) return;
-    e.preventDefault();
-    // A lit row still moves: Overview is lit on the device's bare address,
-    // which on a narrow page shows the column alone, not the Overview.
-    view.onGo(r.path);
-  };
-  return html`<nav class="dc" aria-label=${`${view.name}: its parts`}>
-    <button type="button" class="ghost dc-back" @click=${() => view.onBack()}>${uiIcon("left")}<span>Devices</span></button>
-    <div class="dc-hero">${view.hero}</div>
-    <div class="dc-list">
-      ${view.sections.map((s) => html`<section class="dc-sec" aria-label=${s.title ?? "Overview"}>
-        ${s.title === undefined ? nothing : html`<h3 class="dc-h">${s.title}</h3>`}
-        ${s.rows.map((r) => html`<a class="dc-row ${r.on ? "on" : ""}" data-key=${r.key} href=${view.href(r.path)} aria-current=${r.on ? "page" : "false"}
-            style=${`--h:${r.hue}`} @click=${go(r)}>
-          <span class="dc-ic" aria-hidden="true">${uiIcon(r.icon)}</span>
-          <span class="dc-t"><b>${r.label}</b><small>${r.sub}</small></span>
-          ${r.unsaved === undefined ? nothing : html`<span class="dc-unsaved" title=${`${r.unsaved} unsaved ${r.unsaved === 1 ? "change" : "changes"}`}>${r.unsaved}</span>`}
-          ${r.count === undefined || r.unsaved !== undefined ? nothing : html`<span class="dc-n">${r.count}</span>`}
-        </a>`)}
-      </section>`)}
-    </div>
+/** A link that moves inside the panel on a plain click and opens a new tab
+ * on a middle or modified one. */
+const goLink = (path: string, onGo: (path: string) => void) => (e: MouseEvent) => {
+  if (!isPlain(e)) return;
+  e.preventDefault();
+  onGo(path);
+};
+
+const unsavedBadge = (n: number) => n === 0 ? nothing
+  : html`<span class="dt-unsaved" title=${`${n} unsaved ${n === 1 ? "change" : "changes"}`}>${n}</span>`;
+
+/** The tabs under the device's name (Jesse, 2026-12-18: the middle column
+ * of parts became these three, so a newcomer sees one page at a time). */
+export function renderDevicePageTabs(tabs: readonly DeviceTab[], name: string, href: (path: string) => string, onGo: (path: string) => void): TemplateResult | typeof nothing {
+  if (tabs.length < 2) return nothing;
+  return html`<nav class="dt-tabs" aria-label=${`${name}: its parts`}>
+    ${tabs.map((t) => html`<a class="dt-tab ${t.on ? "on" : ""}" data-tab=${t.key} href=${href(t.path)} aria-current=${t.on ? "page" : "false"}
+      @click=${goLink(t.path, onGo)}>${t.label}${unsavedBadge(t.unsaved)}</a>`)}
   </nav>`;
 }
 
-/** The radius of a picked row's corners where it meets the next pane. */
-const JOIN = 12;
+/** Settings and Setup: one row per group down the left, the picked group's
+ * settings beside it. Each row is its icon and its name, no line under it:
+ * the group's page says what it holds (Jesse, 2026-12-18, mock A2). */
+export function renderDeviceSetNav(tab: DeviceTab, href: (path: string) => string, onGo: (path: string) => void): TemplateResult {
+  return html`<nav class="dt-nav" aria-label=${tab.label}>
+    ${tab.rows.map((r) => html`<a class="dt-row ${r.on ? "on" : ""}" data-key=${r.key} href=${href(r.path)} aria-current=${r.on ? "page" : "false"}
+        style=${`--h:${r.hue}`} @click=${goLink(r.path, onGo)}>
+      <span class="dt-ic" aria-hidden="true">${uiIcon(r.icon)}</span>
+      <span class="dt-name">${r.label}</span>
+      ${unsavedBadge(r.unsaved ?? 0)}
+    </a>`)}
+  </nav>`;
+}
 
-/**
- * A picked row runs into the pane at its right, in that pane's colour
- * (`--join`), so the eye follows it over: square at its right end, flush
- * with its pane's edge, with two inside corners curving into the edge above
- * and below it. Each corner is a circle whose ring of shadow fills the
- * square round it, clipped to the quarter at the edge. Shared by the
- * device list's rows (home.ts) and the column's.
- */
-export const joinedRowCss = (row: string) => css`
-  ${unsafeCSS(row)}.on { position: relative; z-index: 1; border-radius: ${JOIN}px 0 0 ${JOIN}px; background: var(--join); border-color: transparent; box-shadow: none; }
-  ${unsafeCSS(row)}.on::before, ${unsafeCSS(row)}.on::after {
-    content: ""; position: absolute; right: 0; width: ${JOIN * 2}px; height: ${JOIN * 2}px; border-radius: 50%;
-    box-shadow: 0 0 0 ${JOIN}px var(--join); pointer-events: none;
+export const deviceColumnStyles = css`
+  /* The three tabs: words on one line over a hairline, the picked one
+     underlined in the main colour. */
+  nav.dt-tabs { display: flex; gap: 26px; border-bottom: 1px solid var(--wa-line); overflow-x: auto; scrollbar-width: none; }
+  a.dt-tab {
+    position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 4px 0 12px; flex: none;
+    font-size: 15px; font-weight: 500; color: var(--wa-muted); text-decoration: none; white-space: nowrap;
   }
-  ${unsafeCSS(row)}.on::before { bottom: 100%; clip-path: inset(${JOIN}px 0 0 ${JOIN}px); }
-  ${unsafeCSS(row)}.on::after { top: 100%; clip-path: inset(0 0 ${JOIN}px ${JOIN}px); }
-`;
-
-export const deviceColumnStyles = [joinedRowCss("a.dc-row"), joinedRowCss(".hb.has-col button.hb-row"), css`
-  .dc { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-  button.dc-back { display: none; align-self: flex-start; margin: 12px 0 0 10px; gap: 4px; align-items: center; }
-  .dc-hero { flex: none; padding: 22px 16px 14px 20px; }
-  .dc-list {
-    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
-    padding: 2px 0 28px 10px; display: flex; flex-direction: column; gap: 6px;
-  }
-  .dc-sec { display: flex; flex-direction: column; gap: 1px; }
-  .dc-h { margin: 12px 10px 4px; font-size: 12.5px; font-weight: 600; color: var(--wa-muted); letter-spacing: 0; text-transform: none; }
-  a.dc-row {
-    --join: var(--wa-bg);
-    display: flex; align-items: center; gap: 11px; min-height: 46px; padding: 5px 10px; margin-right: 10px; box-sizing: border-box;
-    border-radius: 12px; text-decoration: none; color: var(--wa-ink); border: 1px solid transparent;
-    transition: background-color .15s ease;
-  }
-  a.dc-row:hover { background: var(--wa-hover); }
-  a.dc-row:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  /* Picked, it reaches the column's edge and runs into the page beside it. */
-  a.dc-row.on { margin-right: 0; padding-right: 20px; }
-  .dc-ic {
-    width: 28px; height: 28px; flex: none; border-radius: 8px; display: grid; place-items: center;
-    color: var(--h); background: color-mix(in srgb, var(--h) 14%, transparent);
-  }
-  .dc-ic svg.ui-icon { width: 15px; height: 15px; }
-  .dc-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .dc-t b { font-size: 14px; font-weight: 500; line-height: 1.25; }
-  a.dc-row.on .dc-t b { font-weight: 600; }
-  .dc-t small { font-size: 12px; line-height: 1.3; color: var(--wa-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dc-n { flex: none; font-size: 12px; color: var(--wa-faint); font-variant-numeric: tabular-nums; }
-  .dc-unsaved {
+  a.dt-tab:hover { color: var(--wa-ink); }
+  a.dt-tab.on { color: var(--wa-ink); font-weight: 600; }
+  a.dt-tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--wa-primary-bg); }
+  a.dt-tab:focus-visible { outline: none; box-shadow: var(--wa-ring); border-radius: 6px; }
+  .dt-unsaved {
     flex: none; min-width: 18px; height: 18px; padding: 0 6px; box-sizing: border-box; border-radius: 9px;
     display: grid; place-items: center; font-size: 11px; font-weight: 600;
     color: var(--wa-primary-ink); background: var(--wa-primary-bg);
   }
-`];
+  /* The groups of Settings or Setup, down the left. */
+  nav.dt-nav { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  a.dt-row {
+    display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; box-sizing: border-box;
+    border-radius: 11px; border: 1px solid transparent; text-decoration: none; color: var(--wa-soft, var(--wa-ink));
+    font-size: 14.5px; font-weight: 500; transition: background-color .15s ease;
+  }
+  a.dt-row:hover { background: var(--wa-hover); color: var(--wa-ink); }
+  a.dt-row.on {
+    color: var(--wa-ink); font-weight: 600;
+    background: color-mix(in srgb, var(--wa-primary-bg) 14%, transparent);
+    border-color: color-mix(in srgb, var(--wa-primary-bg) 40%, transparent);
+  }
+  a.dt-row:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .dt-ic {
+    width: 26px; height: 26px; flex: none; border-radius: 8px; display: grid; place-items: center;
+    color: var(--h); background: color-mix(in srgb, var(--h) 14%, transparent);
+  }
+  .dt-ic svg.ui-icon { width: 15px; height: 15px; }
+  .dt-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { a.dt-row { transition: none; } }
+`;

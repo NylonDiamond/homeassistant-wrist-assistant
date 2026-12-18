@@ -402,6 +402,7 @@ import type { OneLookPhotoLight } from "./one-look/glow.js";
 import {
   type StageGrid,
   autoScrollStep,
+  cappedScrollStep,
   cellAtPx,
   rowTopPx,
   withFitRows,
@@ -409,8 +410,10 @@ import {
   cellDelta,
   cellRectPx,
   draggedCorner,
+  frameScrollState,
   loadPageInspectorWidth,
   loadStageLive,
+  loadStageWhole,
   nearestCell,
   PAGE_INSPECTOR_MAX,
   PAGE_INSPECTOR_MIN,
@@ -421,6 +424,7 @@ import {
   rowsOnScreen,
   savePageInspectorWidth,
   saveStageLive,
+  saveStageWhole,
   stageFitZoom,
   stageGrid,
   stageRows,
@@ -507,6 +511,10 @@ const LOOK_STATE_H = 48;
 const WATCH_BAND_RATIO = 0.1;
 /** The room the Screen 1 mark takes beside a device, px. */
 const SCREEN_END_ROOM = 56;
+/** The room the lines under a device's frame take, px: Show whole page (30),
+ * the device's name (20) and its options' line (32), 8px apart. Fit leaves
+ * it free, so one screen of the device fills its frame. */
+const STAGE_LINES_ROOM = 106;
 const STAGE_WATCH_END_TEXT = "The mark beside the watch shows where its screen ends. The page scrolls on below it.";
 const stagePhoneEndText = (phone: string) => `The mark beside the ${phone} shows where its screen ends. The page scrolls on below it.`;
 /** How long a section gone to from the head (a fact, a part of its tile,
@@ -981,6 +989,13 @@ export class WaPageEditor extends LitElement {
   /** Draw the tiles in Home Assistant's real states (the Live switch);
    * off, every tile is drawn lit. Remembered between visits. */
   @state() private liveStates = loadStageLive();
+  /** Show whole page: each preview drawn at its page's full height, the
+   * stage scrolling, rather than standing in a frame of a set height that
+   * its page scrolls inside. One choice for both previews, remembered
+   * between visits. */
+  @state() private wholePage = loadStageWhole();
+  /** The page the pictures' frames were last drawn for. */
+  private framedPageId?: string;
   /** The settings column's width as dragged by the gutter beside it, CSS
    * px, or undefined for the default. Remembered between visits. */
   @state() private inspectorWidth = loadPageInspectorWidth();
@@ -1011,8 +1026,11 @@ export class WaPageEditor extends LitElement {
    * `stage.ts`), and a step holds only while it is open. */
   @state() private zoom: number | undefined = undefined;
   /** Fit, filling the stage's width and height both (`stage-fit.ts`, the
-   * device's size from `stageDrawing`), held while a tile is dragged. */
-  private stageFit = new StageFitWatch(this, ".pe-stage-body", () => this.stageScale, () => this.stageDrawing(), () => this.gesture !== undefined, ".lib-duo-side > :first-child");
+   * device's size from `stageDrawing`), held while a tile is dragged. No
+   * device is measured: each preview stands in a frame and its page scrolls
+   * inside it (or, shown whole, the stage scrolls), so Fit fits one screen
+   * of the device, never a long page's length. */
+  private stageFit = new StageFitWatch(this, ".pe-stage-body", () => this.stageScale, () => this.stageDrawing(), () => this.gesture !== undefined);
   /** The scale the stage was last drawn at, so a draw at a new one (a Fit
    * after a resize, a zoom step) turns the tile faces' fades off for that
    * draw: a glow growing with the zoom should not trail the window's edge. */
@@ -1326,6 +1344,7 @@ export class WaPageEditor extends LitElement {
 
   protected override updated(): void {
     this.placeScreenEnds();
+    this.markFrames();
     this.headBar.draw(this.barHost, () => this.renderTopBar(this.draft));
     this.fitBarDevices();
     // The dragged number's field was drawn away (an undo, a merge, a folded
@@ -3283,15 +3302,14 @@ export class WaPageEditor extends LitElement {
     this.flushPending();
   }
 
-  /** The box that scrolls the stage: the element itself (`:host` scrolls),
-   * else the nearest scrolling ancestor across shadow roots, else the
-   * document. The walk starts at the host: inside, the stage's own box
-   * scrolls sideways only, though the browser reports it as scrolling down
-   * too while a dragged tile hangs below it. */
-  private scroller(): HTMLElement | undefined {
-    // Beside the lists the stage scrolls in its own box; stacked, the
-    // editor or the page around it does.
-    let node: Node | null = this.renderRoot?.querySelector<HTMLElement>(".pe-stage-body") ?? this;
+  /** The box a drag on `screen`'s picture scrolls: the nearest box that
+   * scrolls down from the picture, across shadow roots, else the document.
+   * Beside the settings that is the picture's own frame while its page runs
+   * past it, else the stage's box (Show whole page); stacked, the editor or
+   * the page around it. */
+  private scroller(screen?: WatchScreen): HTMLElement | undefined {
+    let node: Node | null = (screen === undefined ? null : this.renderRoot?.querySelector<HTMLElement>(`.pe-frame[data-frame="${screen}"]`))
+      ?? this.renderRoot?.querySelector<HTMLElement>(".pe-stage-body") ?? this;
     while (node) {
       if (node instanceof HTMLElement) {
         const overflow = getComputedStyle(node).overflowY;
@@ -3314,14 +3332,17 @@ export class WaPageEditor extends LitElement {
         return;
       }
       this.scrollFrame = window.requestAnimationFrame(tick);
-      const box = this.scroller();
+      const box = this.scroller(g.screen);
       if (!box) return;
       const whole = box === document.scrollingElement;
       const rect = whole ? { top: 0, bottom: window.innerHeight } : box.getBoundingClientRect();
       // The sticky top block covers the top of the editor's own box: the
       // edge to scroll up from is under it.
       const covered = box === this ? this.topHeight : 0;
-      const step = autoScrollStep(g.clientY, Math.max(0, rect.top + covered), Math.min(window.innerHeight, rect.bottom));
+      let step = autoScrollStep(g.clientY, Math.max(0, rect.top + covered), Math.min(window.innerHeight, rect.bottom));
+      // A picture's frame scrolls no further than its device reaches.
+      const device = box.classList.contains("pe-frame") ? box.querySelector<HTMLElement>(":scope > .pe-device") : null;
+      if (device !== null) step = cappedScrollStep(step, box.scrollTop, device.offsetTop + device.offsetHeight - box.clientHeight);
       if (step === 0) return;
       const before = box.scrollTop;
       box.scrollTop += step;
@@ -4243,9 +4264,10 @@ export class WaPageEditor extends LitElement {
    * iPhone's whole phone at its half zoom, and with Side by side both, one
    * beside the other. Each frame grows evenly with the zoom (its bezel, rim
    * and crown are shares of the screen's width, `watch-frame.ts` and
-   * `phone-frame.ts`); a page that runs on below the screen draws the device
-   * taller, which `StageFitWatch` measures and fits too. The label over each device and the line under it of
-   * what that kind does otherwise are room that does not grow. A watch is
+   * `phone-frame.ts`). A page that runs on below the screen draws the device
+   * taller, and that scrolls in the device's frame, so only one screen of it
+   * is fitted. The lines under each device (Show whole page, its name, its
+   * options) are room that does not grow. A watch is
    * drawn at most at 300% of its points, an iPhone alone at 300% of its own.
    * Undefined on a stacked editor, whose stage grows with what it holds:
    * there Fit takes the width alone, as before.
@@ -4277,9 +4299,9 @@ export class WaPageEditor extends LitElement {
       fixedWidth += kinds.length === 1 ? SCREEN_END_ROOM * 2 : SCREEN_END_ROOM;
       if (screenOffChips(page, kind, this.phonePlatform).length > 0) chips = true;
     }
-    // Under each device: the title and the status line (a line and a gap
-    // each), and the chips' row when either has one.
-    const fixedHeight = 52 + (chips ? 30 : 0);
+    // Under each device: Show whole page, the title and the options' line
+    // (a line and a gap each), and the chips' row when either has one.
+    const fixedHeight = STAGE_LINES_ROOM + (chips ? 30 : 0);
     const max = kinds.includes("watch") ? STAGE_FILL_MAX : STAGE_FILL_MAX / PHONE_STAGE_ZOOM;
     return { width, height, fixedWidth, fixedHeight, max };
   }
@@ -4360,10 +4382,10 @@ export class WaPageEditor extends LitElement {
    * page's facts and the tile's Duplicate and Delete). At its top the help
    * while Help is on; in the middle the device, as large as the stage holds
    * (`stageDrawing`), with a dashed + Add tile spot where a new tile lands
-   * (`renderAddSlot`); at its foot the picked tile's states to try
-   * (`renderLiveStrip`) in a row of their own, and the dock
-   * (`renderStageTools`: the zoom, Fit, Live preview, then Preview on:
-   * Watch, iPhone, Both).
+   * (`renderAddSlot`), in a frame its page scrolls inside unless Show whole
+   * page is on (`renderLibraryStage`); at its foot one floating bar
+   * (`renderStageTools`: the picked tile's states to try, the zoom, Fit,
+   * Live preview, then Preview on: Watch, iPhone, Both).
    */
   private renderStage(
     page: WatchPage,
@@ -4458,8 +4480,7 @@ export class WaPageEditor extends LitElement {
           <button type="button" class="pe-screen-toast-x" aria-label="Close" title="Close" @click=${() => { this.screenToast = undefined; }}>${uiIcon("close")}</button>
         </div>`}
         <div class="pe-dock-area">
-          <div class="pe-try-slot">${this.renderLiveStrip(page, tile)}</div>
-          ${this.renderStageTools(headers, smart, phone)}
+          ${this.renderStageTools(headers, smart, phone, this.renderLiveStrip(page, tile))}
         </div>
       </div>
     </div>`;
@@ -4501,9 +4522,15 @@ export class WaPageEditor extends LitElement {
    * (`shownScreens`), the watch first, each one editable: a drag or a resize
    * on a picture arranges that screen only. The edited kind's picture is
    * drawn with `input`; the other's on the first device of its kind
-   * (`companionInput`). Under each picture its lines (`renderScreenLines`),
-   * and, where a kind shows no picture because no device of it shows the
-   * page, a link to add one (`renderAddKindLink`).
+   * (`companionInput`). Beside the settings each picture stands in a frame
+   * as tall as the stage leaves it, and its page scrolls inside that frame
+   * (the wheel, the trackpad, or a drag near its top or foot), fading out at
+   * the foot while more is below (`markFrames`); Show whole page under it
+   * draws every picture at its page's full height and the stage scrolls
+   * instead. Under that its lines (`renderScreenLines`), and, where a kind
+   * shows no picture because no device of it shows the page, a link to add
+   * one (`renderAddKindLink`). A stacked editor scrolls as one page, so its
+   * pictures are always whole and it has no such button.
    */
   private renderLibraryStage(
     page: WatchPage,
@@ -4523,15 +4550,67 @@ export class WaPageEditor extends LitElement {
       const w = at.screen.width * (at.scale ?? 1);
       const parts = k === "watch" ? `--pe-band:${Math.round(w * WATCH_BAND_RATIO)}px;--pe-crown:${Math.round(w * WATCH_CROWN_RATIO)}px` : nothing;
       return html`<div class="lib-duo-side ${k}" data-screen-side=${k}>
-        <div class="pe-device ${k}" style=${parts} @click=${(e: MouseEvent) => this.onDeviceClick(e, k)}>
-          ${draw(at, k)}
-          <span class="pe-screen-end" hidden title=${k === "watch" ? STAGE_WATCH_END_TEXT : stagePhoneEndText(this.phoneWord)}><i></i><b>Screen 1</b></span>
+        <div class="pe-frame" data-frame=${k} @scroll=${this.onFrameScroll}>
+          <div class="pe-device ${k}" style=${parts} @click=${(e: MouseEvent) => this.onDeviceClick(e, k)}>
+            ${draw(at, k)}
+            <span class="pe-screen-end" hidden title=${k === "watch" ? STAGE_WATCH_END_TEXT : stagePhoneEndText(this.phoneWord)}><i></i><b>Screen 1</b></span>
+          </div>
         </div>
+        ${this.stacked ? nothing : this.renderWholeButton()}
         ${this.renderScreenLines(page, at, k, shown.length > 1)}
         ${last ? missing.map((m) => this.renderAddKindLink(m)) : nothing}
       </div>`;
     };
-    return html`<div class="lib-duo">${shown.map((k, i) => side(k, i === shown.length - 1))}</div>`;
+    const mode = this.stacked ? "" : this.wholePage ? "pe-whole" : "pe-framed";
+    return html`<div class="lib-duo ${mode}">${shown.map((k, i) => side(k, i === shown.length - 1))}</div>`;
+  }
+
+  /** Show whole page under a picture's frame, or Show less while every
+   * picture is drawn whole. While framed it shows only under a frame whose
+   * page runs past it (`markFrames`), though it always keeps its room, so the
+   * frame never grows into the room it leaves and back. */
+  private renderWholeButton(): TemplateResult {
+    const whole = this.wholePage;
+    return html`<button type="button" class="pe-whole-btn" aria-pressed=${whole ? "true" : "false"}
+      title=${whole ? "Draw each preview in its frame again, its page scrolling inside" : "Draw each preview at its page's full height, and scroll the stage"}
+      @click=${() => this.setWholePage(!whole)}>${uiIcon("chevron")}<span>${whole ? "Show less" : "Show whole page"}</span></button>`;
+  }
+
+  /** Show whole page on or off, for both pictures, kept for the next visit.
+   * The selected tile is brought back into view, in its frame or the stage. */
+  private setWholePage(on: boolean): void {
+    this.wholePage = on;
+    saveStageWhole(on);
+    this.cancelGestures();
+    if (this.selectedTileId !== undefined) this.revealTile = true;
+  }
+
+  /** A picture's frame scrolled: its fade follows at once, with no draw. */
+  private onFrameScroll = (e: Event): void => {
+    const frame = e.currentTarget;
+    if (frame instanceof HTMLElement) this.markFrame(frame);
+  };
+
+  /** Each picture's frame, after a draw: whether its page runs past it (its
+   * side shows Show whole page) and whether more is below (its foot fades).
+   * Set straight on the elements, so a scroll never redraws the editor. */
+  private markFrames(): void {
+    // Another page opens at its top, not where the last one was scrolled to.
+    const page = this.currentPage();
+    const id = page === undefined ? undefined : watchPageId(page);
+    const turned = id !== this.framedPageId;
+    this.framedPageId = id;
+    for (const frame of this.renderRoot?.querySelectorAll?.<HTMLElement>(".pe-frame") ?? []) {
+      if (turned) frame.scrollTop = 0;
+      this.markFrame(frame);
+    }
+  }
+
+  private markFrame(frame: HTMLElement): void {
+    const framed = frame.closest(".lib-duo.pe-framed") !== null;
+    const { cut, more } = framed ? frameScrollState(frame.scrollTop, frame.clientHeight, frame.scrollHeight) : { cut: false, more: false };
+    frame.toggleAttribute("data-more", more);
+    frame.parentElement?.toggleAttribute("data-cut", cut);
   }
 
   /**
@@ -4550,12 +4629,13 @@ export class WaPageEditor extends LitElement {
 
   /**
    * The lines under one picture: the title, the kind and the devices of it
-   * that show the page; the status line, "Same order as the iPhone" or
+   * that show the page; then its options on one line (`.pe-dopts`): the
+   * status, "Same order as the iPhone" or
    * "Arranged differently", with "Use the iPhone's order" (one edit, so Undo
    * takes it back) under the picture last pressed on only, said while the
    * other kind is drawn or shows the page, except that two pictures in the
-   * same order show that themselves and say nothing;
-   * and "Not on the
+   * same order show that themselves and say nothing; the Fit to screen
+   * switch, and on the iPhone the Tile gap choice; and "Not on the
    * watch:" with a chip per tile Off there, a click on which puts it on, or,
    * for a kind the screen cannot draw, a grey chip saying which draws it.
    */
@@ -4585,12 +4665,19 @@ export class WaPageEditor extends LitElement {
       const document = this.draft?.document;
       if (document !== undefined && !off) this.edit(useOtherScreensOrder(document, pageId, screen));
     };
+    // The device's options on one centred line that wraps where it must:
+    // its order, Fit to screen and, on the iPhone, Tile gap.
+    const fit = this.renderFitSwitch(page, input, screen);
+    const gap = this.renderTileGapChoice(page, screen);
+    const options = status !== undefined || fit !== nothing || gap !== nothing;
     return html`<div class="pe-screen-lines">
       <span class="lib-duo-l pe-screen-title" title=${title}>${uiIcon(screen === "watch" ? "watch" : "phone")}${title}</span>
-      ${status === undefined ? nothing : html`<span class="pe-screen-status">${status.text}${useWords === undefined ? nothing : html` · <button type="button" class="link pe-screen-use" ?disabled=${off}
-        title=${`Arrange the ${screenWord(screen, this.phonePlatform)} in the ${screenWord(otherWatchScreen(screen), this.phonePlatform)}'s order. Undo takes it back.`} @click=${useOther}>${useWords}</button>`}</span>`}
-      ${this.renderFitSwitch(page, input, screen)}
-      ${this.renderTileGapChoice(page, screen)}
+      ${options ? html`<div class="pe-dopts">
+        ${status === undefined ? nothing : html`<span class="pe-screen-status">${status.text}${useWords === undefined ? nothing : html` · <button type="button" class="link pe-screen-use" ?disabled=${off}
+          title=${`Arrange the ${screenWord(screen, this.phonePlatform)} in the ${screenWord(otherWatchScreen(screen), this.phonePlatform)}'s order. Undo takes it back.`} @click=${useOther}>${useWords}</button>`}</span>`}
+        ${fit}
+        ${gap}
+      </div>` : nothing}
       ${chips.length === 0 ? nothing : html`<div class="pe-screen-off" role="group" aria-label=${screenOffLead(screen, this.phonePlatform)}>
         <span class="pe-screen-off-l">${screenOffLead(screen, this.phonePlatform)}:</span>
         ${chips.map((c) => {
@@ -4706,14 +4793,17 @@ export class WaPageEditor extends LitElement {
   }
 
   /**
-   * The stage's dock, one floating pill centred at its foot: the zoom (out,
-   * the percent, in, and Fit), Watch view on a page with headers, the Live
-   * preview switch (with an instant hint saying what off and on draw), and
-   * Preview on (`renderPreviewOn`). Fit is the
+   * The stage's dock, one floating bar centred at its foot: the picked
+   * tile's states to try (`renderLiveStrip`, absent with no tile to try),
+   * the zoom (out, the percent, in, and Fit), Watch view on a page with
+   * headers, the Live preview switch (with an instant hint saying what off
+   * and on draw), and Preview on (`renderPreviewOn`), a thin line between
+   * each group. Its words never wrap: a long tile name is cut short, and the
+   * states scroll sideways when the bar runs out of room. Fit is the
    * default and fills the stage (`stageDrawing`); a step holds until Fit or
    * the editor closes.
    */
-  private renderStageTools(headers: boolean, smart: boolean, phone = false): TemplateResult {
+  private renderStageTools(headers: boolean, smart: boolean, phone = false, states: TemplateResult | typeof nothing = nothing): TemplateResult {
     const sep = html`<span class="tb-sep" aria-hidden="true"></span>`;
     const scale = this.stageScale;
     const fitting = this.zoom === undefined;
@@ -4722,7 +4812,8 @@ export class WaPageEditor extends LitElement {
     // `PHONE_STAGE_ZOOM` of the watch's zoom.
     const shownAs = (zoom: number): string => stageZoomLabel(phone ? zoom * PHONE_STAGE_ZOOM : zoom);
     const device = phone ? this.phoneWord : "watch";
-    return html`<div class="stage-tools pe-dock" role="toolbar" aria-label="Stage tools">
+    return html`<div class="stage-tools pe-dock pe-fbar" role="toolbar" aria-label="Stage tools">
+      ${states === nothing ? nothing : html`${states}${sep}`}
       <span class="tb-zoom" role="group" aria-label="Zoom">
         <button class="tb icon pe-zoom-out" ?disabled=${scale <= stageZoomOut(scale, PAGE_ZOOM_STEPS)} aria-label="Zoom out" title="Zoom out"
           @click=${() => this.setZoom(stageZoomOut(scale, PAGE_ZOOM_STEPS))}>−</button>
@@ -4749,8 +4840,9 @@ export class WaPageEditor extends LitElement {
   }
 
   /**
-   * The picked tile's states to try, a slim row floating just over the
-   * stage's dock (it was a bar of its own under the stage): its name, then
+   * The picked tile's states to try, first in the stage's dock (it was a
+   * row of its own over the dock, and before that a bar under the stage):
+   * its name, then
    * each state its entity can take as a chip (every word a light, a lock or
    * a select can say, unknown and unavailable too), or for a number a slider
    * and its reading, for free text a reading to type, then a reset while one
@@ -4758,8 +4850,8 @@ export class WaPageEditor extends LitElement {
    * tile pictures and the rows) as if Home Assistant said so; a click keeps
    * it there until clicked again (`setTestValue`, which the inspector head's
    * state tiles can call to pin one too). Nothing is saved. Nothing at all
-   * with no tile picked, several picked, or a tile with no entity: the row
-   * only stands over the stage while it has something to try.
+   * with no tile picked, several picked, or a tile with no entity: the dock
+   * holds it only while it has something to try.
    */
   private renderLiveStrip(page: WatchPage, tile: WatchPageTile | undefined): TemplateResult | typeof nothing {
     if (tile === undefined || this.multiPicked) return nothing;
@@ -6412,9 +6504,10 @@ export class WaPageEditor extends LitElement {
     }
     .layout.pe-layout.cols-1 { flex: none; min-height: auto; overflow: visible; }
     .pe-layout.pe-wide > .column.inspector { overflow-y: auto; overscroll-behavior: contain; }
-    /* The canvas card fills its column: Preview on and the dock stay put,
-       and only the device scrolls between them, with a thin bar of its own,
-       so a long page can still be dragged down its length. The column itself
+    /* The canvas card fills its column: the dock stays put, and only the
+       devices scroll above it, each page in its own frame, or the stage with
+       Show whole page, so a long page can still be dragged down its length.
+       The column itself
        scrolls only on a screen too short for the card. The stage's body is
        as tall as the column leaves it whatever it holds (a basis of 0), so
        Fit can fill it without the drawing ever growing the box it fits. */
@@ -6436,6 +6529,46 @@ export class WaPageEditor extends LitElement {
     .pe-layout.pe-wide .lib-duo-side.iphone { padding-right: 49px; }
     .pe-layout.pe-wide .lib-duo-side:only-child { padding-inline: 49px; }
     .pe-layout.pe-wide .pe-screen-title { white-space: normal; }
+    /* Each picture stands in a frame (.pe-frame) and its page scrolls inside
+       it. Beside the settings the frame is as tall as the stage leaves it:
+       the row of pictures fills the stage's height, each side is held to
+       it, and the frame gives way to the lines under it, which keep their
+       height. Fit sizes one screen of the device to that frame
+       (STAGE_LINES_ROOM), and a zoom changes the drawing, never the frame.
+       The frame reaches into its side's room for the Screen 1 mark, so its
+       sideways clip never cuts the mark. With Show whole page each picture
+       is as tall as its page and the stage scrolls. */
+    .pe-layout.pe-wide .lib-duo.pe-framed { align-self: stretch; align-items: flex-start; }
+    .pe-layout.pe-wide .lib-duo.pe-framed > .lib-duo-side { max-height: 100%; min-height: 0; }
+    .pe-layout.pe-wide .lib-duo-side > * { flex: none; }
+    .pe-layout.pe-wide .lib-duo.pe-framed .pe-frame {
+      position: relative; flex: 0 1 auto; min-height: 160px; overflow: hidden auto; overscroll-behavior: contain;
+      scrollbar-width: thin; scrollbar-color: var(--wa-line-strong) transparent;
+    }
+    .pe-layout.pe-wide .lib-duo-side.watch > .pe-frame { margin-left: -64px; padding-left: 64px; }
+    .pe-layout.pe-wide .lib-duo-side.iphone > .pe-frame { margin-right: -64px; padding-right: 64px; }
+    .pe-layout.pe-wide .lib-duo-side:only-child > .pe-frame { margin-inline: -64px; padding-inline: 64px; }
+    /* While more of the page is below the frame's foot, the foot fades out. */
+    .pe-frame[data-more] {
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent);
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent);
+    }
+    /* Show whole page, or Show less, a quiet button under the frame. It
+       keeps its room under a frame whose page fits, so it never moves the
+       frame by coming and going. */
+    .pe-whole-btn {
+      display: inline-flex; align-items: center; gap: 6px; height: 30px; margin: 0; padding: 0 12px;
+      border: 0; border-radius: 999px; background: transparent; color: var(--wa-muted);
+      font: inherit; font-size: 13.5px; font-weight: 500; white-space: nowrap; cursor: pointer;
+    }
+    .pe-whole-btn:hover { background: var(--wa-hover); color: var(--wa-ink); }
+    .pe-whole-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+    .pe-whole-btn svg.ui-icon { width: 14px; height: 14px; transition: transform .15s ease-out; }
+    .lib-duo.pe-whole .pe-whole-btn svg.ui-icon { transform: rotate(180deg); }
+    .lib-duo.pe-framed > .lib-duo-side:not([data-cut]) > .pe-whole-btn { visibility: hidden; }
+    @media (prefers-reduced-motion: reduce) {
+      .pe-whole-btn svg.ui-icon { transition: none; }
+    }
     /* A device on the stage. The watch has band stubs that fade out, and each
        device a quiet mark on its outer side where its first screen ends, in
        place of the dashed line across the tiles. */
@@ -6524,10 +6657,10 @@ export class WaPageEditor extends LitElement {
     /* Under the pointer, or reached by keyboard. Not after a click: the
        switch keeps focus then, and the hint stayed up until a click away. */
     .pe-tip:hover::after, .pe-tip:has(:focus-visible)::after { opacity: 1; visibility: visible; }
-    /* The stage, top to bottom: the big + Add tile centred, the help while
-       Help is on, the device in the middle at the size Fit gives it
-       (filling the box, stage-fit.ts), then at the foot Preview on, the
-       picked tile's states and the dock. */
+    /* The stage, top to bottom: the help while Help is on, the devices in
+       the middle at the size Fit gives them (filling the box, stage-fit.ts),
+       each in its frame, then at the foot the dock, one bar that holds the
+       picked tile's states, the zoom, Live preview and Preview on. */
     .canvas-card.lit .stage-area.pe-stage-area { position: relative; padding: 14px 12px 14px; gap: 8px; }
     /* A phone: the watch at its fit size needs every pixel of the width. */
     @container (max-width: 460px) {
@@ -6546,9 +6679,24 @@ export class WaPageEditor extends LitElement {
     /* Under each picture: the title, the status line with its one button,
        and "Not on the watch:" with a chip per tile Off there; then, under
        the last picture, the link that adds a kind no device shows. */
-    .pe-screen-lines { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 360px; text-align: center; }
+    .pe-screen-lines { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 420px; text-align: center; }
+    .pe-screen-title { font-size: 14px; font-weight: 600; color: var(--wa-ink); }
     .pe-screen-status { font-size: 12px; line-height: 1.4; color: var(--wa-muted); }
     .pe-screen-fit { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; line-height: 1.4; cursor: pointer; }
+    /* A device's options on one centred line, wrapping only where they must:
+       each a muted label, then its control. */
+    .pe-dopts {
+      display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 16px;
+      font-size: 13.5px; line-height: 1.35; color: var(--wa-muted);
+    }
+    .pe-dopts .pe-screen-status, .pe-dopts .pe-screen-fit { font-size: 13.5px; color: var(--wa-muted); }
+    .pe-dopts .pe-screen-status button.link.pe-screen-use:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--wa-ring); }
+    .pe-dopts .pe-screen-fit:hover { color: var(--wa-ink); }
+    .pe-dopts > .seg-field { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; padding: 0; min-width: 0; }
+    .pe-dopts > .seg-field > :not(.seg) { margin: 0; font-size: 13.5px; font-weight: 400; color: var(--wa-muted); }
+    .pe-dopts > .seg-field > .seg { width: auto; flex: none; }
+    .pe-dopts > .seg-field > .seg > button { font-size: 13px; white-space: nowrap; }
+    .pe-dopts > .seg-field > .seg > button:focus-visible { outline: none; box-shadow: var(--wa-ring); }
     .pe-fit-note { margin: 0 0 10px; padding: 7px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4; color: var(--wa-muted); background: color-mix(in srgb, var(--wa-accent) 12%, transparent); }
     .pe-screen-status button.link.pe-screen-use { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--wa-accent); cursor: pointer; }
     .pe-screen-status button.link.pe-screen-use:disabled { opacity: .5; cursor: default; }
@@ -6598,22 +6746,16 @@ export class WaPageEditor extends LitElement {
        bigger than the stage (a step past Fit, or a long page). "safe": a
        watch wider or taller than the stage starts at its top left edge, so
        all of it can be scrolled to, instead of hanging off both sides. The
-       foot's padding is room for the watch's reflection (the tile's states
-       have their own row under Preview on); Fit counts it out
-       (stage-fit.ts). */
+       foot's padding keeps the lines under each device off the dock; Fit
+       counts it out (stage-fit.ts). */
     .pe-stage-body {
       display: flex; justify-content: safe center; align-items: safe center; padding: 0 4px 4px; overflow-x: auto; overflow-y: hidden;
     }
-    .canvas-card.lit .stage-area > .pe-stage-body { padding-bottom: 34px; margin-bottom: 0; }
+    .canvas-card.lit .stage-area > .pe-stage-body { padding-bottom: 14px; margin-bottom: 0; }
     .pe-stage-area > .under.pe-under {
       display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; align-self: center; max-width: 520px;
       font-size: 12px; font-weight: 400; line-height: 16px; text-align: center; color: var(--wa-hint, var(--wa-muted));
     }
-    .pe-try-slot > .pe-try {
-      position: absolute; left: 50%; bottom: 0; z-index: 9; transform: translateX(-50%);
-      width: max-content; max-width: calc(100% - 16px);
-    }
-    .pe-try > .vchip.vpill { background: var(--wa-card); box-shadow: var(--wa-shadow-float, var(--wa-shadow-pop)); }
     /* The Live preview switch, sized as the strip's button words. */
     .stage-tools .pe-switch.pe-live { gap: 7px; height: 26px; padding: 0 8px; font-size: 11.5px; font-weight: 500; white-space: nowrap; }
     /* In the lit stage's pill: a 30px control with its own outline, a small
@@ -6628,6 +6770,57 @@ export class WaPageEditor extends LitElement {
     .canvas-card.lit .stage-tools .pe-switch.pe-live > input::after { width: 12px; height: 12px; }
     .canvas-card.lit .stage-tools .pe-switch.pe-live > input:checked::after { transform: translateX(10px); }
     .canvas-card.lit .stage-tools .pe-tip::after { top: auto; bottom: calc(100% + 8px); }
+    /* The dock: one floating bar at the stage's foot, in glass. First the
+       picked tile's states, then the zoom, Watch view, Live preview and
+       Preview on, a thin line between each group. It stays on one line:
+       its words never wrap, a long tile name is cut short, and the states
+       give way first, scrolling sideways (.pe-state-chips). It sticks to
+       the foot of the window on a stacked editor, which scrolls as one
+       page. */
+    .pe-stage-area > .pe-dock-area { position: sticky; bottom: 12px; z-index: 8; container: pe-dock / inline-size; }
+    .pe-dock-area > .stage-tools.pe-dock.pe-fbar {
+      flex-wrap: nowrap; justify-content: flex-start; gap: 10px; min-height: 0; max-width: calc(100% - 16px);
+      padding: 7px 8px 7px 12px; border-radius: 18px; border: 1px solid var(--wa-line-strong);
+      background: color-mix(in srgb, var(--wa-card) 94%, transparent);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+      box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .55);
+    }
+    .pe-fbar, .pe-fbar * { white-space: nowrap; }
+    .pe-fbar > * { flex: none; }
+    .pe-fbar > .pe-try { display: flex; flex: 0 1 auto; min-width: 0; }
+    .canvas-card.lit .pe-fbar .tb-sep { flex: none; width: 1px; height: 24px; margin: 0; background: var(--wa-line-strong); }
+    .pe-fbar > .pe-try > .vchip.vpill {
+      flex: 0 1 auto; min-width: 0; height: 30px; padding: 0; gap: 8px; border: 0; border-radius: 0;
+      background: transparent; box-shadow: none; font-size: 14px;
+    }
+    .pe-fbar > .pe-try > .vchip.vpill.testing { box-shadow: none; }
+    .pe-fbar .vchip.vpill b { flex: 0 1 auto; max-width: 180px; font-weight: 600; color: var(--wa-ink); }
+    .pe-fbar .vchip.vpill .test-ctl { width: 180px; }
+    .pe-fbar button.pe-state-chip { height: 26px; padding: 0 9px; font-size: 13px; background: transparent; }
+    .pe-fbar button.pe-state-chip:hover { background: var(--wa-hover); }
+    .canvas-card.lit .pe-fbar button.tb { font-size: 13.5px; }
+    .canvas-card.lit .pe-fbar button.tb.icon { font-size: 16px; }
+    .pe-fbar .pe-zoom-pct { min-width: 46px; font-size: 13.5px; }
+    .canvas-card.lit .pe-fbar .pe-switch.pe-live { height: 30px; padding: 0 6px; border-color: transparent; font-size: 13.5px; color: var(--wa-muted); }
+    .canvas-card.lit .pe-fbar .pe-switch.pe-live:hover { color: var(--wa-ink); }
+    .pe-fbar .pe-seg-btn { padding: 6px 12px; font-size: 13.5px; }
+    .pe-fbar button:focus-visible, .pe-fbar input:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+    .canvas-card.lit .pe-fbar .pe-tip::after { font-size: 13px; }
+    /* A stage too narrow for the whole bar floats the states in a pill of
+       their own just over it, in a row the bar keeps whether a tile is
+       picked or not, so picking one never refits the device; the tile's
+       name and its chips keep their room there. Narrower still, the tools
+       wrap between their groups, never inside a word. */
+    @container pe-dock (max-width: 960px) {
+      .pe-dock-area > .stage-tools.pe-dock.pe-fbar { flex-wrap: wrap; justify-content: center; margin-top: 46px; }
+      .pe-fbar > .pe-try {
+        position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+        width: max-content; max-width: calc(100cqw - 16px); padding: 4px 10px 4px 12px; border-radius: 16px;
+        border: 1px solid var(--wa-line-strong); background: color-mix(in srgb, var(--wa-card) 94%, transparent);
+        -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 12px 30px -16px rgba(0, 0, 0, .5);
+      }
+      .pe-fbar > .pe-try + .tb-sep { display: none; }
+    }
     .vchip.vpill .val {
       flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       font-weight: 700; font-variant-numeric: tabular-nums; color: var(--wa-ink);

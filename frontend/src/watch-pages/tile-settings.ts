@@ -2934,6 +2934,9 @@ function renderTileColor(host: TileSettingsHost, defaultColor: string | undefine
     swatches,
     swatchesLabel: `${watchThemeDisplayName(theme)} colors`,
     pickSwatch: (v) => write(v),
+    // Eight first, the rest behind More colors: a newcomer sees a short
+    // row, not the theme's thirty (Jesse, 2026-12-18, mock C).
+    fold: 8,
     mixed: differ && !atDefault,
     trial: colorTrial(host, "Color", { swatch: colorEdit, default: defaultEdit }),
     default: {
@@ -5126,6 +5129,15 @@ export const tileSettingsStyles = css`
   .ts-top .ts-swatch-row { padding: 6px 0; }
   .ts-top .ts-swatches { gap: 7px; }
   .ts-top .ts-swatch { width: 24px; height: 24px; }
+  /* The fold: the swatches after the first ones wait behind More colors. */
+  .ts-swatches:not([data-more]) > .ts-swatch.ts-more { display: none; }
+  button.ts-more-btn {
+    align-self: center; height: 26px; padding: 0 8px; border: 0; border-radius: 999px; background: none; cursor: pointer;
+    font: inherit; font-size: 13px; font-weight: 600; color: var(--wa-primary-text, var(--wa-green)); white-space: nowrap;
+  }
+  button.ts-more-btn:hover { background: var(--wa-hover); }
+  button.ts-more-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .ts-swatches:not([data-more]) > button.ts-more-btn .less, .ts-swatches[data-more] > button.ts-more-btn .more { display: none; }
   /* The Solid or Gradient switch leads the swatch row, a hairline after it. */
   .ts-color-form { flex: none; }
   .ts-color-form .field { display: block; min-height: 0; padding: 0; }

@@ -8,7 +8,7 @@ import { type DevicePlatform, nounFor } from "./device-platform.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import type { HassLike } from "./ha-api.js";
-import { type LineupDrag, type LineupGroup, type LineupLine, homeLineupStyles, renderLineupGroup } from "./home-lineup-look.js";
+import { type LineupDrag, type LineupGroup, type LineupLine, clipLineupRows, homeLineupStyles, renderLineupGroup } from "./home-lineup-look.js";
 import type { LibraryKind, MenuUnit } from "./library/client.js";
 import { MENU_UNIT_TITLES, holdsRecord, itemsFor, menuFor, pagesDocumentFor, sameId, type Library, type LibraryPick } from "./library/model.js";
 import { renderMenuRowPicture, renderPageRowPicture, renderStatusRowPicture, rowPictureStyles, watchPictureHeight } from "./library/row-picture.js";
@@ -398,6 +398,7 @@ export class WaHomeLineup extends LitElement {
   protected override updated(): void {
     this.flip();
     this.fitPictures();
+    clipLineupRows(this.renderRoot);
   }
 
   /** Size the page pictures to the cards they stand in: the cards' width
@@ -543,7 +544,8 @@ export function lineupGroups(library: Library, ownerId: string, kind: "watch" | 
     return [{
       key: unit,
       name: menu.name,
-      detail: MENU_UNIT_TITLES[unit],
+      // Its kind under its name, unless the name says it already.
+      ...(menu.name.trim().toLowerCase() === MENU_UNIT_TITLES[unit].toLowerCase() ? {} : { detail: MENU_UNIT_TITLES[unit] }),
       ...(draw.onMenuPictureReady === undefined ? {} : {
         // As tall as a page's picture beside it. Only the Anywhere menu's
         // page switcher names pages.
@@ -559,7 +561,7 @@ export function lineupGroups(library: Library, ownerId: string, kind: "watch" | 
   });
   return [
     {
-      key: "pages", title: "Pages", icon: "pages", hue: "var(--wa-hue-green)", sub: `in the order the ${word} swipes them`,
+      key: "pages", title: "Pages", icon: "pages", hue: "var(--wa-hue-green)", sub: `What you swipe through on the ${word}, in this order.`,
       lines: pageLines, strip: true, empty: empty("pages", "pages", `No pages on this ${word} yet.`),
       change: { label: "Open in Pages", title: `Add, order and hide pages on this ${word}, on the Pages tab`, onClick: () => draw.onChange("pages") },
       ...add("pages", "Add pages", `Open the Pages tab, focused on this ${word}`),
@@ -567,7 +569,7 @@ export function lineupGroups(library: Library, ownerId: string, kind: "watch" | 
       ...(zonePages === undefined ? {} : { zone: zonePages }),
     },
     {
-      key: "status_pages", title: "Status pages", icon: "checklist", hue: "var(--wa-hue-yellow)",
+      key: "status_pages", title: "Status pages", icon: "checklist", hue: "var(--wa-hue-yellow)", sub: "Lists that show the state of many things at once.",
       // Cards with their pictures as big as a page's, but no numbers: a
       // status page's order shows nowhere on the device.
       lines: statusLines, strip: true, numbered: false, empty: empty("status_pages", "status pages", `No status pages on this ${word} yet.`),
@@ -576,7 +578,7 @@ export function lineupGroups(library: Library, ownerId: string, kind: "watch" | 
       ...add("status_pages", "Add status pages", `Open the Status pages tab, focused on this ${word}`),
     },
     {
-      key: "menus", title: "Menus", icon: "radial", hue: "var(--wa-hue-orange)",
+      key: "menus", title: "Menus", icon: "radial", hue: "var(--wa-hue-orange)", sub: "The round menus that open when you hold.",
       // Cards like the status pages': a menu's order means nothing.
       lines: menuLines, strip: true, numbered: false, empty: empty("menus", "menus", `This ${word} uses no menu yet.`),
       change: { label: "Open in Menus", title: `Pick the menus this ${word} uses, on the Menus tab`, onClick: () => draw.onChange("menus") },
