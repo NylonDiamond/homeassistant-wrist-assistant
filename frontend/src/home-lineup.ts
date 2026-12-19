@@ -421,7 +421,11 @@ export class WaHomeLineup extends LitElement {
       ?? this.renderRoot.querySelector<HTMLElement>(":is(.collection[open], .hl-shelf) .hl-lines.strip .hl-line");
     if (!card?.clientWidth) return;
     const inner = card.clientWidth - 16;
-    const width = Math.max(PAGE_PICTURE_MIN, Math.min(PAGE_PICTURE_MAX, Math.floor((inner * PAGE_PICTURE_SHARE) / 4) * 4));
+    // A phone's page is narrower than a watch's at one width: its picture
+    // fills the card as a watch's does, so the width asked for is the
+    // watch's that gives it.
+    const share = this.kind === "iphone" ? PAGE_PICTURE_SHARE / PHONE_PICTURE_RATIO * 0.9 : PAGE_PICTURE_SHARE;
+    const width = Math.max(PAGE_PICTURE_MIN, Math.min(PAGE_PICTURE_MAX, Math.floor((inner * share) / 4) * 4));
     if (width === this.pageW) return;
     this.pageW = width;
     this.requestUpdate();

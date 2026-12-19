@@ -265,7 +265,17 @@ export const deviceBoardStyles = css`
   }
   .db-comps { flex: 1; padding: 18px 20px 20px; }
   .db-comps .hl-shelf-h .hl-title { font-size: 18px; }
-  .db-comps .hl-shelf .hl-lines.strip { grid-template-columns: repeat(auto-fill, minmax(var(--hl-cell, 110px), 1fr)); }
+  /* Its cards in one row that scrolls sideways, their pictures smaller
+     than the pages', so the card stays as tall as Settings beside it. */
+  .db-comps .hl-shelf .hl-lines.strip {
+    display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
+    margin: 0 -6px; padding: 0 6px 6px;
+  }
+  .db-comps .hl-shelf .hl-lines.strip > .hl-line { flex: none; width: max-content; min-width: 118px; max-width: 230px; }
+  .db-comps .hl-shelf .hl-lines.strip > .hl-line.hl-new { width: 118px; }
+  .db-comps .hl-shelf .hl-lines.strip .hl-pic { zoom: .7; }
+  .db-comps .hl-shelf .hl-line.hl-new button.hl-new-btn { min-height: 100%; }
+  .db-stage .hl-shelf .hl-lines.strip { --hl-cell: 124px; }
   .db-quiet { min-width: 0; padding: 4px; border-radius: 16px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 8%, transparent); }
   .db-quiet .collection > summary { border-radius: 12px; }
 
