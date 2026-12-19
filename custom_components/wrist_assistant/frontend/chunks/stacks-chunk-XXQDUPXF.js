@@ -242,7 +242,8 @@ import{c as h}from"./stacks-chunk-7DWKWG7H.js";import{kh as s}from"./stacks-chun
   .collection .hl-head { justify-content:flex-end }
 `,k=d`
   .hl-shelf { gap: 16px; }
-  .hl-shelf-h { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .hl-shelf-h { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-width: 0; }
+  .hl-shelf-h .hl-title { margin-right: auto; }
   .hl-shelf-h .hl-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; font: 620 var(--hl-shelf-title, 20px)/1.2 var(--wa-font); letter-spacing: -.02em; }
   .hl-shelf .hl-n, .collection.hl-row .hl-n { padding: 0; border-radius: 0; background: none; color: var(--wa-faint); font: 500 14px/1 var(--wa-font); font-variant-numeric: tabular-nums; }
   button.hl-open {
