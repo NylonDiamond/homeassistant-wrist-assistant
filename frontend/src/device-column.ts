@@ -199,6 +199,162 @@ export function renderDeviceStack(tab: DeviceTab, expanded: boolean, body: Templ
   </div>`;
 }
 
+/** A device's outline for the list of devices (mock D1, Jesse, 2026-12-19):
+ * a watch with its band and crown, a phone tall with its island, so which
+ * is which shows without reading the name, the folded list too. Drawn in
+ * the current color. */
+export function deviceShape(kind: "watch" | "iphone"): TemplateResult {
+  return kind === "watch"
+    ? html`<svg class="hb-shape" viewBox="0 0 22 30" width="22" height="30" aria-hidden="true">
+        <rect x="5" y="0" width="12" height="6" rx="2" fill="currentColor" opacity=".45"/>
+        <rect x="5" y="24" width="12" height="6" rx="2" fill="currentColor" opacity=".45"/>
+        <rect x="1.5" y="4.5" width="19" height="21" rx="6" fill="var(--hb-shape-fill, transparent)" stroke="currentColor" stroke-width="2"/>
+        <rect x="20.6" y="11" width="1.6" height="5" rx=".8" fill="currentColor"/></svg>`
+    : html`<svg class="hb-shape" viewBox="0 0 18 30" width="18" height="30" aria-hidden="true">
+        <rect x="1.5" y="1" width="15" height="28" rx="4" fill="var(--hb-shape-fill, transparent)" stroke="currentColor" stroke-width="2"/>
+        <rect x="6.5" y="3.6" width="5" height="1.8" rx=".9" fill="currentColor"/></svg>`;
+}
+
+/** Every Settings row of a device, its Setup rows (Connection, Pairing and
+ * security) last: the device's page lists them as one (Jesse, 2026-12-19,
+ * mock A5, which left the Setup tab out). */
+export function deviceSettingsRows(sections: readonly DeviceColumnSection[]): DeviceColumnRow[] {
+  return sections.filter((s) => s.title !== undefined).flatMap((s) => s.rows);
+}
+
+/** The Settings card on a device's page: its name and a way to find a
+ * setting, then every group as a row in two columns, read down the left
+ * column first. A row opens its group. */
+export function renderDeviceSettingsCard(rows: readonly DeviceColumnRow[], href: (path: string) => string, onGo: (path: string) => void, onFind: () => void): TemplateResult {
+  const half = Math.ceil(rows.length / 2);
+  return html`<section class="db-card db-sets" aria-label="Settings">
+    <div class="db-h">
+      <h3>Settings</h3>
+      <button type="button" class="db-find" @click=${onFind}>${uiIcon("search")}<span>Find a setting</span></button>
+    </div>
+    <div class="db-rows" style=${`--db-rows:${Math.max(1, half)}`}>
+      ${rows.map((r, i) => html`<a class="db-set ${i === 0 || i === half ? "top" : ""}" data-set=${r.key} href=${href(r.path)} @click=${goLink(r.path, onGo)}>
+        <span class="db-ic" aria-hidden="true" style=${`--tint:${r.hue}`}>${uiIcon(r.icon)}</span>
+        <span class="db-t"><b>${r.label}</b><small>${r.sub}</small></span>
+        ${unsavedBadge(r.unsaved ?? 0)}<span class="db-go" aria-hidden="true">${uiIcon("right")}</span>
+      </a>`)}
+    </div>
+  </section>`;
+}
+
+/** The device's page (mock A5, 2026-12-19): Pages first and largest on a
+ * lit stage, then Settings as one card beside the complications or widgets,
+ * with Status pages and Menus as quiet rows under them. Each part steps
+ * down from the one before it: stage, card, outline. */
+export const deviceBoardStyles = css`
+  .db { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  .db-stage {
+    position: relative; min-width: 0; padding: 22px 24px 24px; border-radius: 22px;
+    background:
+      radial-gradient(120% 70% at 50% -10%, color-mix(in srgb, var(--wa-ink) 5%, transparent), transparent 62%),
+      linear-gradient(180deg, color-mix(in srgb, var(--wa-ink) 4%, var(--wa-card)), var(--wa-card));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wa-ink) 5%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 8%, transparent), 0 24px 48px -34px rgb(0 0 0 / .7);
+  }
+  .db-stage .hl-shelf-h .hl-title { font-size: 22px; }
+  .db-low { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
+  .db-low.solo { grid-template-columns: minmax(0, 1fr); }
+  .db-rcol { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  .db-card {
+    min-width: 0; border-radius: 18px; background: var(--wa-card);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wa-ink) 4%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 7%, transparent);
+  }
+  .db-comps { flex: 1; padding: 18px 20px 20px; }
+  .db-comps .hl-shelf-h .hl-title { font-size: 18px; }
+  .db-comps .hl-shelf .hl-lines.strip { grid-template-columns: repeat(auto-fill, minmax(var(--hl-cell, 110px), 1fr)); }
+  .db-quiet { min-width: 0; padding: 4px; border-radius: 16px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 8%, transparent); }
+  .db-quiet .collection > summary { border-radius: 12px; }
+
+  .db-sets { padding: 18px 10px 10px; }
+  .db-h { display: flex; align-items: center; gap: 12px; padding: 0 12px 12px; }
+  .db-h h3 { margin: 0; font: 620 18px/1.2 var(--wa-font); letter-spacing: -.015em; color: var(--wa-ink); }
+  button.db-find {
+    margin-left: auto; width: min(240px, 50%); display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 11px; box-sizing: border-box;
+    border: 0; border-radius: 10px; background: color-mix(in srgb, var(--wa-ink) 4%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 8%, transparent);
+    font: inherit; font-size: 13px; color: var(--wa-faint); cursor: text; text-align: left;
+  }
+  button.db-find svg { width: 14px; height: 14px; flex: none; }
+  button.db-find:hover { color: var(--wa-muted); }
+  button.db-find:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .db-rows { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--db-rows), auto); grid-auto-flow: column; column-gap: 6px; }
+  a.db-set {
+    position: relative; display: flex; align-items: center; gap: 13px; min-width: 0; padding: 11px 12px; border-radius: 12px;
+    color: var(--wa-ink); text-decoration: none;
+  }
+  a.db-set::before { content: ""; position: absolute; top: 0; left: 57px; right: 12px; height: 1px; background: color-mix(in srgb, var(--wa-ink) 7%, transparent); }
+  a.db-set.top::before { display: none; }
+  a.db-set:hover { background: var(--wa-hover); }
+  a.db-set:hover::before, a.db-set:hover + a.db-set::before { opacity: 0; }
+  a.db-set:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .db-ic {
+    flex: none; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
+    color: color-mix(in srgb, var(--tint) 85%, var(--wa-ink)); background: color-mix(in srgb, var(--tint) 14%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 16%, transparent);
+  }
+  .db-ic svg { width: 17px; height: 17px; }
+  .db-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .db-t b { font-size: 14px; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .db-t small { font-size: 12.5px; color: var(--wa-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .db-go { flex: none; display: grid; color: var(--wa-faint); }
+  .db-go svg { width: 14px; height: 14px; }
+
+  a.db-back {
+    align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px 0 8px; border-radius: 10px;
+    font-size: 13.5px; font-weight: 500; color: var(--wa-ink); text-decoration: none;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 10%, transparent);
+  }
+  a.db-back svg { width: 14px; height: 14px; }
+  a.db-back:hover { background: var(--wa-hover); }
+  a.db-back:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+
+  /* The device's head: its name large, how it stands with a check when up
+     to date, then its facts parted by thin rules. */
+  .hb-detail .hb-dname h2 { font: 640 30px/1.15 var(--wa-font); letter-spacing: -.02em; }
+  .hb-detail .hb-dname { gap: 6px; }
+  .hb-detail .hb-dstate { gap: 8px; font-size: 13.5px; }
+  .hb-detail .hb-dstate > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .hb-detail .hb-dstate > span b { font-weight: 560; color: var(--wa-ink); }
+  .hb-dseen { color: var(--wa-muted); }
+  .hb-dok {
+    flex: none; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; align-self: center;
+    color: var(--stack-mint, var(--wa-green)); background: color-mix(in srgb, var(--stack-mint, var(--wa-green)) 18%, transparent);
+  }
+  .hb-dok svg { width: 11px; height: 11px; }
+  .hb-detail .hb-dfacts { display: flex; flex-wrap: wrap; row-gap: 2px; font-size: 12.5px; color: var(--wa-faint); }
+  .hb-dfacts > span + span::before {
+    content: ""; display: inline-block; width: 1px; height: 11px; margin: 0 10px; vertical-align: -1px;
+    background: color-mix(in srgb, var(--wa-ink) 16%, transparent);
+  }
+
+  /* The list of devices (mock D1): each device's outline in its own color,
+     its kind under its name; the picked one lit grey, not green. */
+  .hb-side button.hb-row .hb-icon.hb-icon-shape {
+    background: none; color: var(--c, var(--wa-muted));
+    --hb-shape-fill: color-mix(in srgb, var(--c, var(--wa-muted)) 14%, transparent);
+  }
+  .hb-icon-shape svg.hb-shape { width: auto; height: 26px; display: block; }
+  .hb-row-kind { font-size: 11.5px; line-height: 1.25; color: var(--wa-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hb-side button.hb-row.on:not(.hb-all) {
+    background: color-mix(in srgb, var(--wa-ink) 7%, transparent);
+    border-color: color-mix(in srgb, var(--wa-ink) 11%, transparent);
+  }
+  .hb-side button.hb-row.on:not(.hb-all) .hb-row-name { color: var(--wa-ink); }
+
+  @container (max-width: 900px) {
+    .db-low { grid-template-columns: minmax(0, 1fr); }
+  }
+  @container (max-width: 610px) {
+    .db-stage { padding: 16px 14px 18px; border-radius: 18px; }
+    .db-rows { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; grid-template-rows: none; }
+    a.db-set.top:not(:first-child)::before { display: block; }
+    button.db-find { width: auto; flex: 1; }
+  }
+`;
+
 export const deviceColumnStyles = css`
   /* The three tabs: words on one line over a hairline, the picked one
      underlined in the main colour. */

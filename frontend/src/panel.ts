@@ -152,14 +152,14 @@ import { type DeviceCountKind, type DeviceSheetTab, type HomeDeviceRow, attentio
 import { ASLEEP_NOTE, asleepRowWords, isAsleep, renderSyncPill, syncPillDevices, syncPillStyles, syncRowWords, syncShortWords, syncStateOf } from "./sync-pill.js";
 import { renderSharedTabView } from "./shared-tab/hook.js";
 import { type HomeFace, type HomeFacePicture, homeChoiceArt, homePhoneArt, homeWatchArt } from "./home-art.js";
-import { gateVersion, nounFor, ownerIsAndroid, platformNoun, platformOf, generalCopy, androidHereNow } from "./device-platform.js";
+import { gateVersion, nounFor, ownerIsAndroid, platformModel, platformNoun, platformOf, generalCopy, androidHereNow } from "./device-platform.js";
 import { APP_STORE_URL, type GettingStarted, PLAY_STORE_URL, SETUP_GUIDE_URL, TROUBLESHOOTING_URL, devicesWithPages, gettingStarted } from "./getting-started.js";
 import { type QrPicture, qrPicture } from "./qr-code.js";
 import { helpSheetStyles, renderHelpSheet } from "./help-sheet.js";
 import { renderTeachCard, teachStyles } from "./teach-loop.js";
 import { HOME_PATH } from "./shell.js";
-import { type DevicePart, devicePartOf, devicePartPath, deviceRouteOf, settingsGroupOf, settingsGroupPath } from "./shell.js";
-import { type DeviceColumnPick, type DeviceColumnSection, deviceColumnSections, deviceColumnStyles, deviceTabs, renderDevicePageTabs, renderDeviceStack } from "./device-column.js";
+import { devicePartOf, devicePartPath, deviceRouteOf, settingsGroupOf, settingsGroupPath } from "./shell.js";
+import { type DeviceColumnPick, type DeviceColumnRow, type DeviceColumnSection, type DeviceTab, deviceBoardStyles, deviceColumnSections, deviceColumnStyles, deviceSettingsRows, deviceShape, renderDeviceSettingsCard, renderDeviceStack } from "./device-column.js";
 import { stacksStyles } from "./stacks.js";
 import { SETTINGS_GROUPS } from "./watch-settings-nav.js";
 import { type WatchAppSync, readWatchAppSync, summaryUnknown, summaryWatchAppSyncs, watchAppSyncKey } from "./watch-app-sync.js";
@@ -252,7 +252,7 @@ import { type BoardCell, type BoardColumn, type BoardRow, type BoardSection, COM
   SAVED_FLASH_MS, WideWatch, boardDensity, boardStackStyles, boardStyles, noteViewPick, phoneView, renderBoard, renderDensitySwitch, renderFocusBanner, renderPlainBoard, renderViewSwitch, setBoardDensity } from "./library/board.js";
 import { tickDoneText } from "./library/store.js";
 import { type LinkDevice, joinWords } from "./watch-pages/devices.js";
-import { LINEUP_OWN_TAG, type LineupGroup, type LineupLine, homeAllStyles, homeLineupStyles, renderLineupGroup } from "./home-lineup-look.js";
+import { LINEUP_OWN_TAG, type LineupGroup, type LineupLine, type LineupLook, homeAllStyles, homeLineupStyles, lineupLookStyles, renderLineupGroup } from "./home-lineup-look.js";
 import { renderHomeLineup } from "./home-lineup-hook.js";
 import { COMP_WHERE_HINTS, COMP_WHERE_ORDER, COMP_WHERE_TITLES, type CompListView, type CompWhere, compCell, compLeftOutText, compNoun,
   compBoardStyles, compGreyNote, compRowOrder, compWhere, readCompView, saveCompView } from "./complication-board.js";
@@ -6375,7 +6375,7 @@ export class WristAssistantPanel extends LitElement {
     .dz-row.bad b { color: var(--error-color, #db4437); }
     .dz-over { margin: 4px 0 0; color: var(--error-color, #db4437); font-size: 12px; }
     .dz-needs { margin-top: 2px; }
-  `, watchSettingsStyles, watchPagesHookStyles, shellStyles, syncPillStyles, watchFrameStyles, watchPagePreviewStyles, homeStyles, addressStyles, allPagesHookStyles, watchRowStyles, headBarStyles, listPageStyles, helpSheetStyles, teachStyles, boardStyles, boardStackStyles, compBoardStyles, homeLineupStyles, homeAllStyles, deviceColumnStyles, stacksStyles];
+  `, watchSettingsStyles, watchPagesHookStyles, shellStyles, syncPillStyles, watchFrameStyles, watchPagePreviewStyles, homeStyles, addressStyles, allPagesHookStyles, watchRowStyles, headBarStyles, listPageStyles, helpSheetStyles, teachStyles, boardStyles, boardStackStyles, compBoardStyles, homeLineupStyles, homeAllStyles, deviceColumnStyles, stacksStyles, lineupLookStyles, deviceBoardStyles];
 
   // ── lifecycle ─────────────────────────────────────────────────────────
 
@@ -21565,16 +21565,17 @@ export class WristAssistantPanel extends LitElement {
    * item's list as before. */
   private editBack?: { key: string; path: string; label: string };
 
-  private renderHomeLineup(row: HomeDeviceRow, only?: DevicePart) {
+  private renderHomeLineup(row: HomeDeviceRow, part?: { kinds: readonly ("pages" | "status_pages" | "menus")[]; look: LineupLook }) {
     const ownerId = row.id;
-    const word = nounFor(row.kind, platformOf(this.ownerOf(ownerId) ?? { device_kind: row.kind }));
     const listOf = (kind: "pages" | "status_pages" | "menus") => kind === "menus" ? ALL_MENUS_PATH : kind === "status_pages" ? ALL_STATUS_PAGES_PATH : ALL_PAGES_PATH;
     // An iPhone app too old for pages of its own: say so, as the iPhone app
     // tab does, rather than offer pages it cannot show.
     const initialGroup = devicePartOf(this.route) ?? "overview";
-    const library = row.kind === "iphone" && phoneAwaitsUpdate(this.ownerOf(ownerId))
-      ? html`<p class="hl-empty">${PHONE_PAGES_UPDATE_TEXT}</p>`
-      : row.kind === "watch" || this.phonePages ? renderHomeLineup({
+    if (row.kind === "iphone" && phoneAwaitsUpdate(this.ownerOf(ownerId))) {
+      return part === undefined || part.kinds.includes("pages") ? html`<p class="hl-empty">${PHONE_PAGES_UPDATE_TEXT}</p>` : nothing;
+    }
+    if (row.kind !== "watch" && !this.phonePages) return nothing;
+    return renderHomeLineup({
       initialGroup: initialGroup === "status-pages" ? "status_pages" : initialGroup,
       hass: this.hass, ownerId, deviceName: row.name, kind: row.kind, phones: this.phonePages, icons: this.icons, iconsTick: this.iconsTick,
       ...(ownerIsAndroid(this.ownerOf(ownerId)) ? { platform: platformOf(this.ownerOf(ownerId)) } : {}),
@@ -21600,12 +21601,39 @@ export class WristAssistantPanel extends LitElement {
         this.goTo(listFocusPath(listOf(kind), ownerId));
       },
       onLoaded: () => this.requestUpdate(),
-      ...(only === undefined || only === "complications" ? {} : { only: only === "status-pages" ? "status_pages" as const : only === "menus" ? "menus" as const : "pages" as const }),
-    }) : nothing;
-    return html`<div class="hl-groups hb-lineup ${only === undefined ? "" : "only"}">
-        ${only === "complications" ? nothing : library}
-        ${only === undefined || only === "complications" ? renderLineupGroup(this.homeCompGroup(row), initialGroup === "complications") : nothing}
-      </div>`;
+      ...(part === undefined ? {} : { kinds: part.kinds, look: part.look }),
+    });
+  }
+
+  /**
+   * A device's page (mock A5, Jesse, 2026-12-19), in the order that matters:
+   * its pages first and largest, on a lit stage; then its Settings as one
+   * card, beside its complications or widgets; last its status pages and
+   * menus, quiet rows that open to their cards. A home without phone pages
+   * gives an iPhone its widgets and settings alone.
+   */
+  private renderDeviceBoard(row: HomeDeviceRow, settings: readonly DeviceColumnRow[], settingsPath: string, href: (path: string) => string, onGo: (path: string) => void) {
+    const pages = this.renderHomeLineup(row, { kinds: ["pages"], look: "shelf" });
+    const rest = this.renderHomeLineup(row, { kinds: ["status_pages", "menus"], look: "row" });
+    const find = () => {
+      onGo(settingsPath);
+      const focus = (tries: number) => void this.updateComplete.then(() => {
+        const input = this.renderRoot.querySelector<HTMLInputElement>(".stack-find input");
+        if (input !== null) input.focus();
+        else if (tries > 0) requestAnimationFrame(() => focus(tries - 1));
+      });
+      focus(6);
+    };
+    return html`<div class="db">
+      ${pages === nothing ? nothing : html`<div class="db-stage">${pages}</div>`}
+      <div class="db-low ${settings.length === 0 ? "solo" : ""}">
+        ${settings.length === 0 ? nothing : renderDeviceSettingsCard(settings, href, onGo, find)}
+        <div class="db-rcol">
+          <div class="db-card db-comps">${renderLineupGroup(this.homeCompGroup(row), true, "shelf")}</div>
+          ${rest === nothing ? nothing : html`<div class="db-quiet">${rest}</div>`}
+        </div>
+      </div>
+    </div>`;
   }
 
   /** A device's complications (a watch) or widgets (an iPhone), in its own
@@ -21744,8 +21772,8 @@ export class WristAssistantPanel extends LitElement {
     return html`<button type="button" class="hb-row ${state} ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"}
       style=${color === undefined ? nothing : `--c:${color}`}
       title=${`${d.name}: ${gone ? USER_GONE_TEXT : syncRowWords(device)}. ${sub}`} @click=${() => this.openHomeDevice(d.id, gone)}>
-      <span class="hb-icon ${color === undefined ? "" : "tinted"}" style=${color === undefined ? nothing : `--c:${color}`} aria-hidden="true">${uiIcon(d.kind === "iphone" ? "phone" : "watch")}</span>
-      <span class="hb-row-t"><span class="hb-row-name">${d.name}</span></span>
+      <span class="hb-icon hb-icon-shape" style=${color === undefined ? nothing : `--c:${color}`} aria-hidden="true">${deviceShape(d.kind)}</span>
+      <span class="hb-row-t"><span class="hb-row-name">${d.name}</span><span class="hb-row-kind">${platformModel(platformOf(owner ?? { device_kind: d.kind }))}</span></span>
       ${word === undefined ? nothing : html`<span class="hb-row-word ${word.tone}">${word.text}</span>`}
     </button>`;
   }
@@ -22013,15 +22041,19 @@ export class WristAssistantPanel extends LitElement {
       ${this.deviceRenameError ? html`<p class="dev-err" title=${errTitle(this.deviceRenameError) ?? nothing}>${this.deviceRenameError}</p>` : nothing}
     </div>`;
     const stop = this.deviceForgetAsk || gone;
-    const tabs = deviceTabs(column).map((t) => t.key === "on" ? t : {
-      ...t, path: settingsGroupPath(ownerId, t.key === "setup" ? "setup" : "overview", row.kind === "iphone"),
-    });
-    const tab = tabs.find((t) => t.on);
+    // Settings and what was Setup are one list (mock A5): the board's card
+    // opens a group, and the list of every group, one open, is where it lands.
+    const settingsRows = deviceSettingsRows(column);
+    const settingsPath = settingsGroupPath(ownerId, "overview", row.kind === "iphone");
+    const tab: DeviceTab | undefined = own === undefined || settingsRows.length === 0 ? undefined : {
+      key: "settings", label: "Settings", path: settingsPath, on: true,
+      unsaved: settingsRows.reduce((n, r) => n + (r.unsaved ?? 0), 0), rows: settingsRows,
+    };
     const group = settingsGroupOf(this.route);
     const expanded = own !== undefined && (own.screen.id !== "settings"
       || (group !== undefined && group !== "overview" && group !== "setup"));
     // Phones with no Connection group still need the address editor on Overview.
-    const hasConnection = tabs.some((t) => t.rows.some((r) => r.key === "settings-connection"));
+    const hasConnection = settingsRows.some((r) => r.key === "settings-connection");
     const showAddresses = hasConnection ? group === "connection" : own === undefined || group === "pairing";
     const addresses = showAddresses && row.kind === "iphone" && !stop
       ? this.renderHomeAddresses(ownerId, ownerIsAndroid(this.ownerOf(ownerId)) ? "android" : row.kind) : nothing;
@@ -22042,11 +22074,11 @@ export class WristAssistantPanel extends LitElement {
       : this.renderWatchScreen(own.screen.id, own.owner);
     const searching = settingsScreen && this.watchSettings.searching;
     const content = stop ? nothing
-      : own === undefined || tab === undefined || tab.key === "on" ? html`${addresses}${this.renderHomeLineup(row)}`
+      : own === undefined || tab === undefined ? html`${addresses}${this.renderDeviceBoard(row, settingsRows, settingsPath, href, onGo)}`
       : html`<div class="preferences" data-area=${tab.key}>
-          ${tab.key === "settings" ? html`<div class="stack-find" @focusin=${() => {
+          <div class="stack-find" @focusin=${() => {
             if (!settingsScreen) onGo(tab.path);
-          }}>${this.watchSettings.renderSearch()}</div>` : nothing}
+          }}>${this.watchSettings.renderSearch()}</div>
           <div class="wa-wr-end hb-cend stack-save">${ownEnd}</div>
           ${settingsScreen ? this.watchSettings.renderNotice() : nothing}
           ${searching ? html`<div class="hb-own results">${body}</div>`
@@ -22055,7 +22087,12 @@ export class WristAssistantPanel extends LitElement {
     return html`<div class="hb-detail ${own === undefined ? "" : "own"}" data-pick=${ownerId} style=${`--c:${color}`}>
       <button type="button" class="ghost hb-back" @click=${() => { this.homeListShown = true; }}>${uiIcon("left")}<span>Devices</span></button>
       <div class="hb-top">${hero}</div>
-      ${stop ? nothing : renderDevicePageTabs(tabs, row.name, href, onGo)}
+      ${stop || tab === undefined ? nothing : html`<a class="db-back" href=${href(devicePartPath(ownerId, "overview"))}
+        @click=${(e: MouseEvent) => {
+          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          onGo(devicePartPath(ownerId, "overview"));
+        }}>${uiIcon("left")}<span>Overview</span></a>`}
       ${this.devicePaired === ownerId || renaming || this.deviceForgetAsk || gone ? html`<div class="hb-info">
           ${this.devicePaired === ownerId ? html`<div class="dev-paired" role="status">${uiIcon("check")}<span><b>Paired successfully.</b> ${row.name} is now on this Home Assistant.</span></div>` : nothing}
           ${renaming ? renameForm : nothing}
@@ -22114,7 +22151,7 @@ export class WristAssistantPanel extends LitElement {
     const state = asleep ? "asleep" : rejected ? "rejected" : row.sync;
     const pending = pendingWords(owner);
     const syncSub = rejected && !asleep ? attentionText(row, undefined) : undefined;
-    const facts = deviceFacts(owner, row.kind).join(" · ");
+    const facts = deviceFacts(owner, row.kind);
     const face = gone ? undefined : this.homeFace(ownerId, row.kind);
     const art = row.kind === "watch"
       ? homeWatchArt(`pick-${row.id}`, held, row.sync, face)
@@ -22146,9 +22183,9 @@ export class WristAssistantPanel extends LitElement {
       <div class="hb-dname">
         <h2>${row.name}</h2>
         ${gone ? html`<span class="hb-dstate rejected"><i aria-hidden="true"></i>${USER_GONE_TEXT}</span>`
-          : html`<span class="hb-dstate ${state}" title=${chipTitle}><i aria-hidden="true"></i><span><b>${words}.</b>${heard === undefined || asleep ? nothing : ` ${heard}.`}</span></span>
+          : html`<span class="hb-dstate ${state}" title=${chipTitle}>${state === "synced" ? html`<span class="hb-dok" aria-hidden="true">${uiIcon("check")}</span>` : html`<i aria-hidden="true"></i>`}<span><b>${words}</b>${heard === undefined || asleep ? nothing : html`<span class="hb-dseen">${heard}</span>`}</span></span>
             ${syncSub === undefined ? nothing : html`<span class="hb-dsub">${syncSub}</span>`}`}
-        <span class="hb-dfacts">${whose} · ${facts}</span>
+        <span class="hb-dfacts">${[whose, ...facts].map((f) => html`<span>${f}</span>`)}</span>
       </div>
       ${more}
     </div>`;

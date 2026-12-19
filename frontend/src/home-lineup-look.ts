@@ -92,46 +92,69 @@ export const LINEUP_HIDDEN_TAG = "Hidden here";
 /** "Not shared": a device's own screen, kept by that device alone. */
 export const LINEUP_OWN_TAG = "Not shared";
 
+/** How a group is drawn on a device's page (Jesse, 2026-12-19, mock A5):
+ * `stack`, a fold with its first pictures piled up; `shelf`, always open
+ * with its name and count over every card (Pages on its lit stage, the
+ * complications or widgets in their card); `row`, a quiet line with its
+ * name, count and names that opens to its cards (Status pages, Menus). */
+export type LineupLook = "stack" | "shelf" | "row";
+
 /**
- * One group as a shelf (Jesse, 2026-12-18): its name large, its count and a
- * line under it, then every card, and last a card like them that adds one
- * ("New page"), so making one is as plain as opening one. A card opens on
- * a click anywhere on it, with a pencil on hover, rather than an Edit
- * button under each.
+ * One group: its name, its count, then every card, and last a card like
+ * them that adds one ("New page"), so making one is as plain as opening one.
+ * A card opens on a click anywhere on it, with a pencil on hover, rather
+ * than an Edit button under each.
  */
-export function renderLineupGroup(g: LineupGroup, initialOpen = false): TemplateResult {
-  const add = g.add;
-  // Open in, where the group has nothing to add now (an iPhone's move still
-  // to come): its board, at the head's end.
-  const change = add === undefined ? g.change : undefined;
-  const newCard = add === undefined || g.strip !== true ? nothing
-    : html`<li class="hl-line hl-new"><button type="button" class="hl-new-btn" title=${add.title} @click=${add.onClick}>
-        <span class="hl-new-ic" aria-hidden="true">${uiIcon("plus")}</span><span>${add.label}</span></button></li>`;
+export function renderLineupGroup(g: LineupGroup, initialOpen = false, look: LineupLook = "stack"): TemplateResult {
+  if (look === "shelf") {
+    return html`<section class="hl-group hl-shelf" data-group=${g.key} data-kind=${g.key} aria-label=${g.title} style=${`--h:${g.hue}`}>
+      <div class="hl-shelf-h">
+        <h3 class="hl-title">${g.title}${g.noCount ? nothing : html`<span class="hl-n">${g.lines.length}</span>`}</h3>
+        ${g.change === undefined ? nothing : html`<button type="button" class="hl-open" title=${g.change.title} @click=${g.change.onClick}>${g.change.label}${uiIcon("right")}</button>`}
+      </div>
+      ${groupBody(g)}
+    </section>`;
+  }
   const shots = g.lines.slice(0, 3);
-  return html`<details class="collection" data-kind=${g.key} data-count=${shots.length} ?open=${initialOpen} style=${`--tint:${g.hue}`}>
+  const row = look === "row";
+  return html`<details class="collection ${row ? "hl-row" : ""}" data-kind=${g.key} data-count=${shots.length} ?open=${initialOpen} style=${`--tint:${g.hue}`}>
     <summary>
       <span class="art" aria-hidden="true" inert>
-        ${shots[0]?.picture === undefined ? html`<span class="stamp">${uiIcon(g.icon)}</span>`
+        ${row || shots[0]?.picture === undefined ? html`<span class="stamp">${uiIcon(g.icon)}</span>`
           : shots.map((line) => html`<span class="piece"><span class="imprint">${line.picture}</span></span>`)}
       </span>
       <span class="hl-copy">
         <span class="hl-title" role="heading" aria-level="3">${g.title}${g.noCount ? nothing : html`<span class="hl-n">${g.lines.length}</span>`}</span>
-        <span class="samples">${shots.length ? shots.map((line) => line.name).join(", ") : g.empty}</span>
+        <span class="samples">${shots.length ? g.lines.map((line) => line.name).join(", ") : g.empty}</span>
       </span>
       <span class="turn" aria-hidden="true">${uiIcon("right")}</span>
     </summary>
     <section class="hl-group reveal" data-group=${g.key} aria-label=${g.title} style=${`--h:${g.hue}`}>
-      ${change === undefined ? nothing : html`<div class="hl-head"><button type="button" class="hl-change" title=${change.title} @click=${change.onClick}>${change.label}${uiIcon("right")}</button></div>`}
-      ${g.sub === undefined ? nothing : html`<p class="hl-sub">${g.sub}</p>`}
+      ${row && g.change !== undefined ? html`<div class="hl-head"><button type="button" class="hl-open" title=${g.change.title} @click=${g.change.onClick}>${g.change.label}${uiIcon("right")}</button></div>` : nothing}
+      ${groupBody(g, !row)}
+    </section>
+  </details>`;
+}
+
+/** A group's cards: what is under its head, then every card and the one
+ * that adds; or, empty and not a strip, a box that says why. */
+function groupBody(g: LineupGroup, withSub = false): TemplateResult {
+  const add = g.add;
+  // Open in, where the group has nothing to add now (an iPhone's move still
+  // to come): its board, at the head's end.
+  const change = withSub && add === undefined ? g.change : undefined;
+  const newCard = add === undefined || g.strip !== true ? nothing
+    : html`<li class="hl-line hl-new"><button type="button" class="hl-new-btn" title=${add.title} @click=${add.onClick}>
+        <span class="hl-new-ic" aria-hidden="true">${uiIcon("plus")}</span><span>${add.label}</span></button></li>`;
+  return html`${change === undefined ? nothing : html`<div class="hl-head"><button type="button" class="hl-change" title=${change.title} @click=${change.onClick}>${change.label}${uiIcon("right")}</button></div>`}
+      ${withSub && g.sub !== undefined ? html`<p class="hl-sub">${g.sub}</p>` : nothing}
       ${g.under ?? nothing}
       ${g.lines.length === 0 && g.strip !== true
         ? html`<div class="hl-empty hl-box"><p>${g.empty}</p>${add === undefined ? nothing
             : html`<button type="button" class="hl-add" title=${add.title} @click=${add.onClick}>${uiIcon("plus")}${add.label}</button>`}</div>`
         : html`${g.lines.length === 0 ? html`<p class="hl-empty-line">${g.empty}</p>` : nothing}<ol class="hl-lines ${g.strip === true ? "strip" : ""}" style=${`${g.cell === undefined ? "" : `--hl-cell:${g.cell}px;`}${g.pictureBox === undefined ? "" : `--hl-pic-h:${g.pictureBox}px;`}`}
             @dragover=${(e: DragEvent) => g.zone?.onOver(e)} @drop=${(e: DragEvent) => g.zone?.onDrop(e)}
-            >${repeat(g.lines, (line) => line.key, (line, i) => renderLine(line, i, g.strip === true && g.numbered !== false))}${newCard}</ol>`}
-    </section>
-  </details>`;
+            >${repeat(g.lines, (line) => line.key, (line, i) => renderLine(line, i, g.strip === true && g.numbered !== false))}${newCard}</ol>`}`;
 }
 
 function renderLine(line: LineupLine, index: number, numbered: boolean): TemplateResult {
@@ -367,6 +390,44 @@ export const homeLineupStyles = css`
   .collection .piece { max-width:80px; max-height:74px }
   .collection > summary { border-radius:18px }
   .collection .hl-head { justify-content:flex-end }
+`;
+
+
+/** The shelf and row looks (`LineupLook`), drawn on a device's page as
+ * mock A5 has them (Jesse, 2026-12-19). */
+export const lineupLookStyles = css`
+  .hl-shelf { gap: 16px; }
+  .hl-shelf-h { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .hl-shelf-h .hl-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; font: 620 20px/1.2 var(--wa-font); letter-spacing: -.02em; }
+  .hl-shelf .hl-n, .collection.hl-row .hl-n { padding: 0; border-radius: 0; background: none; color: var(--wa-faint); font: 500 14px/1 var(--wa-font); font-variant-numeric: tabular-nums; }
+  button.hl-open {
+    margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px 0 10px;
+    border: 0; border-radius: 9px; background: none; font: inherit; font-size: 13px; font-weight: 500; color: var(--wa-muted); cursor: pointer;
+  }
+  button.hl-open svg { width: 13px; height: 13px; }
+  button.hl-open:hover { color: var(--wa-ink); background: var(--wa-hover); }
+  button.hl-open:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .hl-shelf .hl-lines.strip { grid-template-columns: repeat(auto-fill, minmax(var(--hl-cell, 132px), 1fr)); gap: 14px; }
+  .hl-shelf .hl-lines.strip .hl-line:not(.hl-new) {
+    background: color-mix(in srgb, var(--wa-ink) 3%, var(--wa-card)); border-color: color-mix(in srgb, var(--wa-ink) 8%, transparent);
+    box-shadow: 0 14px 26px -20px rgb(0 0 0 / .55);
+  }
+  .hl-shelf .hl-line.hl-new { border-style: solid; border-color: color-mix(in srgb, var(--wa-ink) 10%, transparent); }
+
+  .collection.hl-row > summary { min-height: 54px; gap: 12px; padding: 8px 14px 8px 12px; border-radius: 14px; }
+  .collection.hl-row .art { width: 30px; height: 30px; }
+  .collection.hl-row .stamp { width: 30px; height: 30px; border-radius: 9px; color: var(--wa-muted); background: none; box-shadow: inset 0 0 0 1px var(--wa-line-strong); }
+  .collection.hl-row .stamp svg { width: 16px; height: 16px; }
+  .collection.hl-row .hl-copy { display: flex; align-items: baseline; gap: 10px; }
+  .collection.hl-row .hl-title { flex: none; font: 560 14.5px/1.3 var(--wa-font); letter-spacing: -.01em; }
+  .collection.hl-row .samples { flex: 1; min-width: 0; font-size: 12.5px; white-space: nowrap; max-height: none; }
+  .collection.hl-row .turn svg { width: 15px; height: 15px; }
+  .collection.hl-row:before { left: 54px; right: 14px; }
+  .collection.hl-row:first-of-type:before { display: none; }
+  .collection.hl-row .reveal { padding: 2px 12px 14px; }
+  .collection.hl-row .hl-head { justify-content: flex-end; }
+  .collection.hl-row .reveal .hl-lines.strip { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--hl-cell, 120px)), 1fr)); }
+  @media (hover: hover) { .collection.hl-row > summary:hover .piece:first-child { translate: none; } }
 `;
 
 /** The Devices tab's Overview (plan step 6): its head and search, then a part per

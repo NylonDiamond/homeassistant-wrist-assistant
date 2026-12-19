@@ -120,7 +120,9 @@ describe("Home's device rows", () => {
     expect(row).toContain(`aria-pressed=\${on ? "true" : "false"}`);
     expect(row).toContain("@click=${() => this.openHomeDevice(d.id, gone)}");
     expect(row).toContain("homeRowSub(d.kind, held, heard, this.homePageCount(d))");
-    expect(row).toContain(`uiIcon(d.kind === "iphone" ? "phone" : "watch")`);
+    // Its outline says watch or phone, and its kind is under its name (mock D1).
+    expect(row).toContain("${deviceShape(d.kind)}");
+    expect(row).toContain(`<span class="hb-row-kind">\${platformModel(platformOf(owner ?? { device_kind: d.kind }))}</span>`);
   });
 
   it("marks a watch that could not use the last save in red, and an asleep one in grey with how long", () => {
@@ -182,7 +184,7 @@ describe("Home's picked device", () => {
     expect(hero).toContain("const syncSub = rejected && !asleep ? attentionText(row, undefined) : undefined;");
   });
 
-  it("shows the device's parts as tabs over its page, beside the list of devices (mock A2, 2026-12-18)", () => {
+  it("shows the device's page beside the list of devices, with no tabs (mock A5, 2026-12-19)", () => {
     expect(detail).not.toContain("renderDeviceOwnRow(");
     expect(home).toContain("const column = all ? undefined : this.deviceColumnFor(row, own);");
     expect(home).not.toContain("hb-col");
@@ -193,14 +195,17 @@ describe("Home's picked device", () => {
     expect(home).toContain(`const at = this.homeListShown ? "at-list" : all || named ? "at-main" : "at-list";`);
     expect(detail).toContain("this.homeListShown = true;");
     expect(detail).toContain("const onGo = (path: string) => { this.pickWatch(ownerId); this.goTo(path); };");
-    expect(detail).toContain("renderDevicePageTabs(tabs, row.name, href, onGo)");
+    expect(SOURCE).not.toContain("renderDevicePageTabs(");
+    // A Settings group open: a way back to the device's page over the list.
+    expect(detail).toContain(`<a class="db-back" href=\${href(devicePartPath(ownerId, "overview"))}`);
     expect(column).toContain("settingsGroups: groups,");
     expect(SOURCE).not.toContain("private homeOwnGroup(");
   });
 
-  it("stacks Settings and Setup with one search and a persistent save bar", () => {
+  it("stacks Settings and Setup as one list with one search and a persistent save bar", () => {
     expect(detail).toContain("renderDeviceStack(tab, expanded,");
-    expect(detail).toContain(`t.key === "setup" ? "setup" : "overview"`);
+    expect(detail).toContain("const settingsRows = deviceSettingsRows(column);");
+    expect(detail).toContain(`const settingsPath = settingsGroupPath(ownerId, "overview", row.kind === "iphone");`);
     expect(detail).toContain("this.watchSettings.renderSearch()");
     expect(detail).toContain("this.watchSettings.renderNotice()");
     expect(detail).toContain('<div class="wa-wr-end hb-cend stack-save">${ownEnd}</div>');
@@ -216,15 +221,23 @@ describe("Home's picked device", () => {
 
   it("lists what is on the device in its order, each line with Edit and each group with Open in (plan step 6)", () => {
     // The Overview shows all of it: the column has no row for one part alone.
-    expect(detail).toContain(`own === undefined || tab === undefined || tab.key === "on" ? html`);
-    expect(detail).toContain("this.renderHomeLineup(row)");
+    expect(detail).toContain("own === undefined || tab === undefined ? html`${addresses}${this.renderDeviceBoard(row, settingsRows, settingsPath, href, onGo)}`");
     expect(detail).not.toContain("hb-doors");
-    const lineup = method("  private renderHomeLineup(row: HomeDeviceRow, only?: DevicePart) {");
+    // Pages first on their stage, Settings beside the complications or
+    // widgets, Status pages and Menus last as quiet rows (mock A5).
+    const board = method("  private renderDeviceBoard(");
+    expect(board).toContain(`this.renderHomeLineup(row, { kinds: ["pages"], look: "shelf" })`);
+    expect(board).toContain(`this.renderHomeLineup(row, { kinds: ["status_pages", "menus"], look: "row" })`);
+    expect(board).toContain(`renderLineupGroup(this.homeCompGroup(row), true, "shelf")`);
+    expect(board).toContain("renderDeviceSettingsCard(settings, href, onGo, find)");
+    expect(board.indexOf("db-stage")).toBeLessThan(board.indexOf("renderDeviceSettingsCard("));
+    expect(board.indexOf("renderDeviceSettingsCard(")).toBeLessThan(board.indexOf("db-comps"));
+    expect(board.indexOf("db-comps")).toBeLessThan(board.indexOf("db-quiet"));
+    const lineup = method("  private renderHomeLineup(row: HomeDeviceRow, part?: {");
     expect(lineup).toContain("this.goTo(libraryItemPath(kind, id, ownerId));");
     // The editor's way back comes to this part again, by the device's name.
     expect(lineup).toContain(`this.editBack = { key: \`\${kind}:\${id}:\${ownerId}\`, path: devicePartPath(ownerId, kind === "status_pages" ? "status-pages" : kind), label: row.name };`);
     expect(lineup).toContain("onChange: (kind) => { noteBoardFocus(kind, ownerId); this.goTo(listFocusPath(listOf(kind), ownerId)); },");
-    expect(lineup).toContain(`\${only === undefined || only === "complications" ? renderLineupGroup(this.homeCompGroup(row), initialGroup === "complications") : nothing}`);
     const comps = method("  private homeCompGroup(row: HomeDeviceRow): LineupGroup {");
     expect(comps).toContain(`onClick: () => void this.openDeviceList(ownerId, "all")`);
     expect(comps).toContain(`label: "Open in Complications"`);

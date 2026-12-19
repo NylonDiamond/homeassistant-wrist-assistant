@@ -7,6 +7,7 @@ import type { DevicePlatform } from "./device-platform.js";
 import { html, type TemplateResult } from "lit";
 import type { HassLike } from "./ha-api.js";
 import type { LibraryKind } from "./library/client.js";
+import type { LineupLook } from "./home-lineup-look.js";
 import type { IconProvider } from "./renderer.js";
 import type { PhoneMoves } from "./watch-settings.js";
 
@@ -57,6 +58,10 @@ export interface HomeLineupInput {
   /** Only this kind's group (`WaHomeLineup.only`). */
   only?: LibraryKind;
   initialGroup?: string;
+  /** Only these kinds' groups (`WaHomeLineup.kinds`). */
+  kinds?: readonly LibraryKind[];
+  /** How each group is drawn (`WaHomeLineup.look`). */
+  look?: LineupLook;
   /** Called once the chunk has loaded or failed, to draw again. */
   onLoaded: () => void;
 }
@@ -66,5 +71,5 @@ export function renderHomeLineup(input: HomeLineupInput): TemplateResult {
   if (!ready && !loadFailed) void loadLineup().then(input.onLoaded, input.onLoaded);
   if (!ready) return html`<p class="hl-empty">${loadFailed ? "This part of the page did not load. Reload the page to try again." : "Loading…"}</p>`;
   return html`<wa-home-lineup .hass=${input.hass} .ownerId=${input.ownerId} .deviceName=${input.deviceName} .kind=${input.kind} .platform=${input.platform} .phones=${input.phones}
-    .waitsForIphone=${input.waitsForIphone} .phoneMoves=${input.phoneMoves} .seedWaits=${input.seedWaits} .seedMayLand=${input.seedMayLand} .asksFirst=${input.asksFirst} .appVersion=${input.appVersion} .icons=${input.icons} .iconsTick=${input.iconsTick} .onEdit=${input.onEdit} .onChange=${input.onChange} .onNew=${input.onNew} .only=${input.only} .initialGroup=${input.initialGroup}></wa-home-lineup>`;
+    .waitsForIphone=${input.waitsForIphone} .phoneMoves=${input.phoneMoves} .seedWaits=${input.seedWaits} .seedMayLand=${input.seedMayLand} .asksFirst=${input.asksFirst} .appVersion=${input.appVersion} .icons=${input.icons} .iconsTick=${input.iconsTick} .onEdit=${input.onEdit} .onChange=${input.onChange} .onNew=${input.onNew} .only=${input.only} .kinds=${input.kinds} .look=${input.look} .initialGroup=${input.initialGroup}></wa-home-lineup>`;
 }

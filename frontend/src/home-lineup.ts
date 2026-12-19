@@ -8,7 +8,7 @@ import { type DevicePlatform, nounFor } from "./device-platform.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import type { HassLike } from "./ha-api.js";
-import { type LineupDrag, type LineupGroup, type LineupLine, homeLineupStyles, renderLineupGroup } from "./home-lineup-look.js";
+import { type LineupDrag, type LineupGroup, type LineupLine, type LineupLook, homeLineupStyles, lineupLookStyles, renderLineupGroup } from "./home-lineup-look.js";
 import type { LibraryKind, MenuUnit } from "./library/client.js";
 import { MENU_UNIT_TITLES, holdsRecord, itemsFor, menuFor, pagesDocumentFor, sameId, type Library, type LibraryPick } from "./library/model.js";
 import { renderMenuRowPicture, renderPageRowPicture, renderStatusRowPicture, rowPictureStyles, watchPictureHeight } from "./library/row-picture.js";
@@ -78,6 +78,12 @@ export class WaHomeLineup extends LitElement {
    * (`devicePartOf`). Undefined: every group. */
   @property({ attribute: false }) only?: LibraryKind;
   @property({ attribute: false }) initialGroup?: string;
+  /** Only these kinds' groups, in the library's order. Undefined: every
+   * group (or `only`'s). */
+  @property({ attribute: false }) kinds?: readonly LibraryKind[];
+  /** How each group is drawn (`LineupLook`): a shelf on its own, a quiet
+   * row in a list. Undefined: the folds. */
+  @property({ attribute: false }) look?: LineupLook;
 
   /** The line being dragged: its kind, the order when it was picked up,
    * the order it would land in now (the cards it passes move aside), and
@@ -134,8 +140,11 @@ export class WaHomeLineup extends LitElement {
       const state = this.lib.readState;
       return html`<p class="hl-empty">${state === "failed" ? (this.lib.store?.readError ?? "Could not read the library.") : state === "unsupported" ? "This integration has no library to read." : "Reading the pages…"}</p>`;
     }
-    const waits = this.waitsForIphone && (["pages", "status_pages", "menus"] as const).some((k) => !holdsRecord(library, this.ownerId, k));
-    return html`${waits ? renderMoveWaitOut(this.hassNow, { owner_watch_id: this.ownerId, device_name: this.deviceName, app_version: this.appVersion ?? null, owner_iphone_moves: this.phoneMoves === true, another_iphone_moves: this.phoneMoves === "another" }) : nothing}${this.seedWaits && (["pages", "status_pages", "menus"] as const).some((k) => !holdsRecord(library, this.ownerId, k)) ? html`<p class="hl-empty hl-seed-wait" role="status">${WAITING_FOR_WATCH_TEXT}</p>` : nothing}<div class="hl-groups" style=${`--preview-scale:${62 / this.pageW}`}>${lineupGroups(library, this.ownerId, this.kind, {
+    // The page's notes go once, with its pages, when its groups are drawn in
+    // more than one place.
+    const notes = this.kinds === undefined || this.kinds.includes("pages");
+    const waits = notes && this.waitsForIphone && (["pages", "status_pages", "menus"] as const).some((k) => !holdsRecord(library, this.ownerId, k));
+    return html`${waits ? renderMoveWaitOut(this.hassNow, { owner_watch_id: this.ownerId, device_name: this.deviceName, app_version: this.appVersion ?? null, owner_iphone_moves: this.phoneMoves === true, another_iphone_moves: this.phoneMoves === "another" }) : nothing}${notes && this.seedWaits && (["pages", "status_pages", "menus"] as const).some((k) => !holdsRecord(library, this.ownerId, k)) ? html`<p class="hl-empty hl-seed-wait" role="status">${WAITING_FOR_WATCH_TEXT}</p>` : nothing}<div class="hl-groups" style=${`--preview-scale:${62 / this.pageW}`}>${lineupGroups(library, this.ownerId, this.kind, {
       ...(this.hassNow === undefined ? {} : { hass: this.hassNow }),
       ...(this.icons === undefined ? {} : { icons: this.icons }),
       tick: this.iconsTick,
@@ -173,7 +182,8 @@ export class WaHomeLineup extends LitElement {
       onEdit: (kind, id) => this.onEdit?.(kind, id),
       onChange: (kind) => this.onChange?.(kind),
       ...(this.onNew === undefined ? {} : { onNew: this.onNew }),
-    }).filter((g) => this.only === undefined || g.key === this.only).map((g) => renderLineupGroup(g, g.key === this.initialGroup || this.only !== undefined))}</div>`;
+    }).filter((g) => (this.only === undefined || g.key === this.only) && (this.kinds === undefined || (this.kinds as readonly string[]).includes(g.key)))
+      .map((g) => renderLineupGroup(g, this.look === "row" ? g.key === this.initialGroup : g.key === this.initialGroup || this.only !== undefined, this.look))}</div>`;
   }
 
   /** A device's name for the words, or "this watch". */
@@ -407,7 +417,8 @@ export class WaHomeLineup extends LitElement {
   /** Size the page pictures to the cards they stand in: the cards' width
    * comes from the grid, not from the pictures, so this settles at once. */
   private fitPictures(): void {
-    const card = this.renderRoot.querySelector<HTMLElement>(".collection[open] .hl-lines.strip .hl-line");
+    const card = this.renderRoot.querySelector<HTMLElement>(":is(.collection[open], .hl-shelf) .hl-lines.strip .hl-line:not(.hl-new)")
+      ?? this.renderRoot.querySelector<HTMLElement>(":is(.collection[open], .hl-shelf) .hl-lines.strip .hl-line");
     if (!card?.clientWidth) return;
     const inner = card.clientWidth - 16;
     const width = Math.max(PAGE_PICTURE_MIN, Math.min(PAGE_PICTURE_MAX, Math.floor((inner * PAGE_PICTURE_SHARE) / 4) * 4));
@@ -416,7 +427,7 @@ export class WaHomeLineup extends LitElement {
     this.requestUpdate();
   }
 
-  static override styles = [watchPagePreviewStyles, watchFrameStyles, statusPagesViewStyles, rowPictureStyles, libraryTicksStyles, homeLineupStyles];
+  static override styles = [watchPagePreviewStyles, watchFrameStyles, statusPagesViewStyles, rowPictureStyles, libraryTicksStyles, homeLineupStyles, lineupLookStyles];
 }
 
 /** The two kinds a device keeps in an order of its own. */

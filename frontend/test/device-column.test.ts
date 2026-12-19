@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { html, nothing } from "lit";
 import { flat } from "./library-editor-home.js";
-import { type DeviceColumnInput, deviceColumnPicked, deviceColumnSections, deviceTabs, renderDevicePageTabs, renderDeviceStack } from "../src/device-column.js";
+import { type DeviceColumnInput, deviceColumnPicked, deviceColumnSections, deviceSettingsRows, deviceTabs, renderDevicePageTabs, renderDeviceSettingsCard, renderDeviceStack } from "../src/device-column.js";
 import { devicePartOf, devicePartPath, devicePath, settingsGroupOf, settingsGroupPath } from "../src/shell.js";
 import { BEHAVES_GROUPS, SETTINGS_GROUPS } from "../src/watch-settings-nav.js";
 
@@ -134,5 +134,26 @@ describe("the device page's tabs", () => {
     const tabs = deviceTabs(deviceColumnSections(input({ kind: "iphone", phones: false, word: "iPhone" })));
     expect(tabs.map((t) => t.key)).toEqual(["on"]);
     expect(renderDevicePageTabs(tabs, "Phone", (p) => p, () => undefined)).toBe(nothing);
+  });
+});
+
+describe("the device page's Settings card (mock A5, 2026-12-19)", () => {
+  it("lists Settings with Connection and Pairing last, as one list", () => {
+    const rows = deviceSettingsRows(deviceColumnSections(input()));
+    expect(rows.map((r) => r.key).slice(-2)).toEqual(["settings-connection", "settings-pairing"]);
+    expect(rows.map((r) => r.key)).not.toContain("overview");
+  });
+
+  it("has no rows for an iPhone with its widgets alone", () => {
+    expect(deviceSettingsRows(deviceColumnSections(input({ kind: "iphone", phones: false, word: "iPhone" })))).toEqual([]);
+  });
+
+  it("draws every group as a link to it, in two columns read down the left first", () => {
+    const rows = deviceSettingsRows(deviceColumnSections(input()));
+    const drawn = flat(renderDeviceSettingsCard(rows, (p) => p, () => undefined, () => undefined));
+    for (const row of rows) expect(drawn).toContain(row.label);
+    expect(drawn).toContain(`--db-rows:${Math.ceil(rows.length / 2)}`);
+    expect(drawn).toContain("Find a setting");
+    expect(drawn.match(/db-set top/g)).toHaveLength(2);
   });
 });
