@@ -255,7 +255,9 @@ export const deviceBoardStyles = css`
       linear-gradient(180deg, color-mix(in srgb, var(--wa-ink) 4%, var(--wa-card)), var(--wa-card));
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wa-ink) 5%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 8%, transparent), 0 24px 48px -34px rgb(0 0 0 / .7);
   }
-  .db-stage .hl-shelf-h .hl-title { font-size: 22px; }
+  /* The pages' shelf is drawn inside the lineup's own root: its sizes
+     come in as properties, which cross into it. */
+  .db-stage { --hl-cell: 124px; --hl-shelf-title: 22px; }
   .db-low { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
   .db-low.solo { grid-template-columns: minmax(0, 1fr); }
   .db-rcol { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
@@ -275,7 +277,7 @@ export const deviceBoardStyles = css`
   .db-comps .hl-shelf .hl-lines.strip > .hl-line.hl-new { width: 118px; }
   .db-comps .hl-shelf .hl-lines.strip .hl-pic { zoom: .7; }
   .db-comps .hl-shelf .hl-line.hl-new button.hl-new-btn { min-height: 100%; }
-  .db-stage .hl-shelf .hl-lines.strip { --hl-cell: 124px; }
+
   .db-quiet { min-width: 0; padding: 4px; border-radius: 16px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 8%, transparent); }
   .db-quiet .collection > summary { border-radius: 12px; }
 

@@ -1,49 +1,49 @@
-import{c as h}from"./stacks-chunk-7DWKWG7H.js";import{kh as s}from"./stacks-chunk-3L7W6FJA.js";import{b as d,f as i,i as t}from"./stacks-chunk-LCNNL3CX.js";var g="Hidden here",b="Not shared";function v(e,p=!1,r="stack"){if(r==="shelf")return i`<section class="hl-group hl-shelf" data-group=${e.key} data-kind=${e.key} aria-label=${e.title} style=${`--h:${e.hue}`}>
+import{c as h}from"./stacks-chunk-7DWKWG7H.js";import{kh as s}from"./stacks-chunk-3L7W6FJA.js";import{b as d,f as i,i as n}from"./stacks-chunk-LCNNL3CX.js";var g="Hidden here",b="Not shared";function v(e,p=!1,r="stack"){if(r==="shelf")return i`<section class="hl-group hl-shelf" data-group=${e.key} data-kind=${e.key} aria-label=${e.title} style=${`--h:${e.hue}`}>
       <div class="hl-shelf-h">
-        <h3 class="hl-title">${e.title}${e.noCount?t:i`<span class="hl-n">${e.lines.length}</span>`}</h3>
-        ${e.change===void 0?t:i`<button type="button" class="hl-open" title=${e.change.title} @click=${e.change.onClick}>${e.change.label}${s("right")}</button>`}
+        <h3 class="hl-title">${e.title}${e.noCount?n:i`<span class="hl-n">${e.lines.length}</span>`}</h3>
+        ${e.change===void 0?n:i`<button type="button" class="hl-open" title=${e.change.title} @click=${e.change.onClick}>${e.change.label}${s("right")}</button>`}
       </div>
       ${x(e)}
-    </section>`;let n=e.lines.slice(0,3),a=r==="row";return i`<details class="collection ${a?"hl-row":""}" data-kind=${e.key} data-count=${n.length} ?open=${p} style=${`--tint:${e.hue}`}>
+    </section>`;let t=e.lines.slice(0,3),a=r==="row";return i`<details class="collection ${a?"hl-row":""}" data-kind=${e.key} data-count=${t.length} ?open=${p} style=${`--tint:${e.hue}`}>
     <summary>
       <span class="art" aria-hidden="true" inert>
-        ${a||n[0]?.picture===void 0?i`<span class="stamp">${s(e.icon)}</span>`:n.map(o=>i`<span class="piece"><span class="imprint">${o.picture}</span></span>`)}
+        ${a||t[0]?.picture===void 0?i`<span class="stamp">${s(e.icon)}</span>`:t.map(o=>i`<span class="piece"><span class="imprint">${o.picture}</span></span>`)}
       </span>
       <span class="hl-copy">
-        <span class="hl-title" role="heading" aria-level="3">${e.title}${e.noCount?t:i`<span class="hl-n">${e.lines.length}</span>`}</span>
-        <span class="samples">${n.length?e.lines.map(o=>o.name).join(", "):e.empty}</span>
+        <span class="hl-title" role="heading" aria-level="3">${e.title}${e.noCount?n:i`<span class="hl-n">${e.lines.length}</span>`}</span>
+        <span class="samples">${t.length?e.lines.map(o=>o.name).join(", "):e.empty}</span>
       </span>
       <span class="turn" aria-hidden="true">${s("right")}</span>
     </summary>
     <section class="hl-group reveal" data-group=${e.key} aria-label=${e.title} style=${`--h:${e.hue}`}>
-      ${a&&e.change!==void 0?i`<div class="hl-head"><button type="button" class="hl-open" title=${e.change.title} @click=${e.change.onClick}>${e.change.label}${s("right")}</button></div>`:t}
+      ${a&&e.change!==void 0?i`<div class="hl-head"><button type="button" class="hl-open" title=${e.change.title} @click=${e.change.onClick}>${e.change.label}${s("right")}</button></div>`:n}
       ${x(e,!a)}
     </section>
-  </details>`}function x(e,p=!1){let r=e.add,n=p&&r===void 0?e.change:void 0,a=r===void 0||e.strip!==!0?t:i`<li class="hl-line hl-new"><button type="button" class="hl-new-btn" title=${r.title} @click=${r.onClick}>
-        <span class="hl-new-ic" aria-hidden="true">${s("plus")}</span><span>${r.label}</span></button></li>`;return i`${n===void 0?t:i`<div class="hl-head"><button type="button" class="hl-change" title=${n.title} @click=${n.onClick}>${n.label}${s("right")}</button></div>`}
-      ${p&&e.sub!==void 0?i`<p class="hl-sub">${e.sub}</p>`:t}
-      ${e.under??t}
-      ${e.lines.length===0&&e.strip!==!0?i`<div class="hl-empty hl-box"><p>${e.empty}</p>${r===void 0?t:i`<button type="button" class="hl-add" title=${r.title} @click=${r.onClick}>${s("plus")}${r.label}</button>`}</div>`:i`${e.lines.length===0?i`<p class="hl-empty-line">${e.empty}</p>`:t}<ol class="hl-lines ${e.strip===!0?"strip":""}" style=${`${e.cell===void 0?"":`--hl-cell:${e.cell}px;`}${e.pictureBox===void 0?"":`--hl-pic-h:${e.pictureBox}px;`}`}
+  </details>`}function x(e,p=!1){let r=e.add,t=p&&r===void 0?e.change:void 0,a=r===void 0||e.strip!==!0?n:i`<li class="hl-line hl-new"><button type="button" class="hl-new-btn" title=${r.title} @click=${r.onClick}>
+        <span class="hl-new-ic" aria-hidden="true">${s("plus")}</span><span>${r.label}</span></button></li>`;return i`${t===void 0?n:i`<div class="hl-head"><button type="button" class="hl-change" title=${t.title} @click=${t.onClick}>${t.label}${s("right")}</button></div>`}
+      ${p&&e.sub!==void 0?i`<p class="hl-sub">${e.sub}</p>`:n}
+      ${e.under??n}
+      ${e.lines.length===0&&e.strip!==!0?i`<div class="hl-empty hl-box"><p>${e.empty}</p>${r===void 0?n:i`<button type="button" class="hl-add" title=${r.title} @click=${r.onClick}>${s("plus")}${r.label}</button>`}</div>`:i`${e.lines.length===0?i`<p class="hl-empty-line">${e.empty}</p>`:n}<ol class="hl-lines ${e.strip===!0?"strip":""}" style=${`${e.cell===void 0?"":`--hl-cell:${e.cell}px;`}${e.pictureBox===void 0?"":`--hl-pic-h:${e.pictureBox}px;`}`}
             @dragover=${o=>e.zone?.onOver(o)} @drop=${o=>e.zone?.onDrop(o)}
-            >${h(e.lines,o=>o.key,(o,c)=>u(o,c,e.strip===!0&&e.numbered!==!1))}${a}</ol>`}`}function u(e,p,r){let n=e.action,a=e.drag,o=e.remove,c=["hl-line",e.hidden===!0?"hid":"",a?.on===!0?"drags":"",a?.dragging===!0?"dragging":""].filter(l=>l!=="").join(" ");return i`<li class=${c} data-line=${e.key} draggable=${a?.on===!0?"true":"false"}
+            >${h(e.lines,o=>o.key,(o,c)=>u(o,c,e.strip===!0&&e.numbered!==!1))}${a}</ol>`}`}function u(e,p,r){let t=e.action,a=e.drag,o=e.remove,c=["hl-line",e.hidden===!0?"hid":"",a?.on===!0?"drags":"",a?.dragging===!0?"dragging":""].filter(l=>l!=="").join(" ");return i`<li class=${c} data-line=${e.key} draggable=${a?.on===!0?"true":"false"}
     @dragstart=${l=>a?.onStart(l)} @dragover=${l=>a?.onOver(l)}
     @drop=${l=>a?.onDrop(l)} @dragend=${()=>a?.onEnd()}>
-    ${r?i`<span class="hl-i" aria-hidden="true">${p+1}</span>`:t}
-    ${a===void 0?t:i`<span class="hl-grip" tabindex=${a.on?"0":"-1"} role="button"
+    ${r?i`<span class="hl-i" aria-hidden="true">${p+1}</span>`:n}
+    ${a===void 0?n:i`<span class="hl-grip" tabindex=${a.on?"0":"-1"} role="button"
       aria-label=${`Move ${e.name}. Alt and the arrow keys move it.`} title=${a.on?"Drag to change the order":""}
       @keydown=${l=>a.onKey(l)}>${s("grip")}</span>`}
-    ${o===void 0?t:i`<button type="button" class="hl-rm" title=${o.title} aria-label=${o.title} ?disabled=${o.busy===!0}
+    ${o===void 0?n:i`<button type="button" class="hl-rm" title=${o.title} aria-label=${o.title} ?disabled=${o.busy===!0}
       @click=${l=>{l.stopPropagation(),o.onClick()}}>${s("close")}</button>`}
-    ${e.picture===void 0?t:i`<span class="hl-pic">${e.ink===!0?i`<span class="hl-ink">${e.picture}</span>`:e.picture}</span>`}
+    ${e.picture===void 0?n:i`<span class="hl-pic">${e.ink===!0?i`<span class="hl-ink">${e.picture}</span>`:e.picture}</span>`}
     <span class="hl-t">
       <b class="hl-name">${e.name}</b>
-      ${e.detail===void 0&&e.hidden!==!0&&e.tag===void 0?t:i`<small class="hl-detail">
-        ${e.hidden===!0?i`<em class="hl-tag">${g}</em>`:t}
-        ${e.tag===void 0?t:i`<em class="hl-tag own">${e.tag}</em>`}
-        ${e.detail??t}</small>`}
+      ${e.detail===void 0&&e.hidden!==!0&&e.tag===void 0?n:i`<small class="hl-detail">
+        ${e.hidden===!0?i`<em class="hl-tag">${g}</em>`:n}
+        ${e.tag===void 0?n:i`<em class="hl-tag own">${e.tag}</em>`}
+        ${e.detail??n}</small>`}
     </span>
-    ${n===void 0?t:n.href!==void 0?i`<a class="hl-edit" href=${n.href} title=${n.title} aria-label=${n.title} draggable="false"
-          @click=${l=>{l.button!==0||l.metaKey||l.ctrlKey||l.shiftKey||l.altKey||(l.preventDefault(),n.onClick())}}><span class="hl-pen" aria-hidden="true">${s(n.label==="Edit"?"pencil":"right")}</span></a>`:i`<button type="button" class="hl-edit" title=${n.title} aria-label=${n.title} draggable="false" @click=${n.onClick}><span class="hl-pen" aria-hidden="true">${s(n.label==="Edit"?"pencil":"right")}</span></button>`}
+    ${t===void 0?n:t.href!==void 0?i`<a class="hl-edit" href=${t.href} title=${t.title} aria-label=${t.title} draggable="false"
+          @click=${l=>{l.button!==0||l.metaKey||l.ctrlKey||l.shiftKey||l.altKey||(l.preventDefault(),t.onClick())}}><span class="hl-pen" aria-hidden="true">${s(t.label==="Edit"?"pencil":"right")}</span></a>`:i`<button type="button" class="hl-edit" title=${t.title} aria-label=${t.title} draggable="false" @click=${t.onClick}><span class="hl-pen" aria-hidden="true">${s(t.label==="Edit"?"pencil":"right")}</span></button>`}
   </li>`}var y=d`
   .hl-groups { display: flex; flex-direction: column; gap: 34px; }
   .hl-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -243,7 +243,7 @@ import{c as h}from"./stacks-chunk-7DWKWG7H.js";import{kh as s}from"./stacks-chun
 `,k=d`
   .hl-shelf { gap: 16px; }
   .hl-shelf-h { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .hl-shelf-h .hl-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; font: 620 20px/1.2 var(--wa-font); letter-spacing: -.02em; }
+  .hl-shelf-h .hl-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; font: 620 var(--hl-shelf-title, 20px)/1.2 var(--wa-font); letter-spacing: -.02em; }
   .hl-shelf .hl-n, .collection.hl-row .hl-n { padding: 0; border-radius: 0; background: none; color: var(--wa-faint); font: 500 14px/1 var(--wa-font); font-variant-numeric: tabular-nums; }
   button.hl-open {
     margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px 0 10px;
