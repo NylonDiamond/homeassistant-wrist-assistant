@@ -311,12 +311,9 @@ describe("the page editor", () => {
     expect(side).not.toContain(`<div class="insp-head">`);
     expect(side).toContain(`<div class="pe-page-insp">`);
     expect(side).not.toContain(`class="sec name-sec"`);
-    // The start card (what to do first and Add a tile), then "This page":
-    // the real name, then its rows, the Look card and On the watch open in
-    // theirs, then Delete page last.
     const order = [
-      `<div class="pe-start">`, "Click a tile to change it", `class="pe-start-add"`, `<div class="pe-rows-h">This page</div>`,
-      `<label class="field pe-page-name">`, `data-row=look`, `<h4 class="ts-grp-t">Look</h4>`, `data-row=watch`,
+      `<div class="studio-heading">`, `class="pe-start-add"`, `data-row=tiles`, `data-row=layout`,
+      `data-row=look`, `<h4 class="ts-grp-t">Look</h4>`, `data-row=watch`,
       `<h4 class="ts-grp-t">On the watch</h4>`, "Delete page",
     ].map((p) => side.indexOf(p));
     expect(order.every((i) => i > -1), String(order)).toBe(true);

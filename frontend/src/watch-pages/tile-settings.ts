@@ -800,6 +800,8 @@ export interface TileSettingsExtras {
   /** The page editor's side card (Jesse's pick A, 2026-12-17): the settings
    * under tabs (`TILE_TABS`), one tab at a time, rather than as cards. */
   tabs?: true;
+  /** Two columns above a full-width effects section on large displays. */
+  splitLook?: boolean;
   /** The tile's Quick menu (`wa-tile-quick-menu`), the round menu its
    * entity opens on the watch: under Interaction, above Hold and slide
    * (Jesse, 2026-12-17). Nothing for a tile with no entity. */
@@ -863,13 +865,16 @@ const TAB_ICONS: Readonly<Record<TileTab, UiIconName>> = { kind: "content", look
  * not under the tap (the judges of 2026-12-17 never looked for them there). */
 const SHOWS_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["visibility", "size"]);
 
-/** The ui state key that holds Background and effects open in Look. */
-const TILE_BACK_OPEN_KEY = "tile-inspector:back-open";
+function lookFoldKey(section: string, wide: boolean): string {
+  return `tile-inspector:${wide ? "wide:" : ""}${section}-open`;
+}
 
-/** Opens the fold that holds a part, when one does: Background and
- * effects for its parts (`goToSetting` goes to it). */
-export function openTileFoldOf(uiState: Map<string, unknown>, part: TileInspectorPart): void {
-  if (TILE_INSPECTOR_PARTS.find(([p]) => p === part)?.[1] === "back") uiState.set(TILE_BACK_OPEN_KEY, true);
+/** A direct jump must reveal its setting even after a manual collapse. */
+export function openTileFoldOf(uiState: Map<string, unknown>, part: TileInspectorPart, wide = false): void {
+  const section = SHOWS_PARTS.has(part) ? "visibility" : TILE_INSPECTOR_PARTS.find(([p]) => p === part)?.[1];
+  if (section === "look" || section === "on" || section === "back" || section === "visibility") {
+    uiState.set(lookFoldKey(section, wide), true);
+  }
 }
 
 /** The ui state key of the tab last picked, with the tile it was picked on. */
@@ -1908,16 +1913,25 @@ function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): Template
         ${t.slide.map((p) => renderPart(host, p, t.changedOf(p), ex, "none"))}
       </section>`}`;
   };
-  // Background and effects, folded at first: less used than the rest of
-  // Look (Jesse, 2026-12-17). The row says what it holds and wears the dot
-  // when something in it is not the default.
+  const wide = ex.splitLook === true;
+  const foldState = (section: string) => {
+    const key = lookFoldKey(section, wide);
+    const initial = wide || section === "look";
+    const open = (host.uiState.get(key) ?? initial) === true;
+    const toggle = () => {
+      if (open === initial) host.uiState.set(key, !open);
+      else host.uiState.delete(key);
+      host.requestUpdate();
+    };
+    return { open, toggle };
+  };
   const backFold = () => {
     if (t.back.length === 0) return nothing;
-    const open = host.uiState.get(TILE_BACK_OPEN_KEY) === true;
+    const { open, toggle } = foldState("back");
     const changed = t.back.some(t.changedOf);
-    const toggle = () => { if (open) host.uiState.delete(TILE_BACK_OPEN_KEY); else host.uiState.set(TILE_BACK_OPEN_KEY, true); host.requestUpdate(); };
     return html`<div class="ts-back-fold ${open ? "open" : ""}">
       <button type="button" class="ts-back-h" aria-expanded=${open ? "true" : "false"} @click=${toggle}>
+        <span class="pe-row-ic" style="--h:#aa99fb" aria-hidden="true">${uiIcon("pages")}</span>
         <span class="ts-back-t"><b>${TILE_INSPECTOR_GROUP_WORDS.back.title}${changed ? html`<i class="ts-tab-dot" title="Something here is not the default" aria-label="changed"></i>` : nothing}</b>
           <small>${changed ? "Changed. Pattern, motion and border" : "Pattern, motion and border"}</small></span>
         <span class="ts-back-ch" aria-hidden="true">${uiIcon("right")}</span>
@@ -1930,8 +1944,28 @@ function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): Template
       <div class="ts-run-h"><h4 class="ts-run-t">When it shows</h4></div>
       <div class="ts-top ts-tab-top">${shows.map((p) => renderTopRows(host, p, t.changedOf(p), ex))}</div>
     </section>`;
+  const fold = (section: "look" | "on" | "visibility", label: string, icon: UiIconName, tint: string, content: TemplateResult | typeof nothing) => {
+    if (content === nothing) return nothing;
+    const { open, toggle } = foldState(section);
+    return html`<div class="design-row" data-fold=${section}>
+      <button type="button" class="design-toggle" style=${`--h:${tint}`} aria-expanded=${open ? "true" : "false"} @click=${toggle}>
+        <span class="pe-row-ic" aria-hidden="true">${uiIcon(icon)}</span>${label}${uiIcon("right")}
+      </button>
+      <div class="design-body" ?hidden=${!open}>${content}</div>
+    </div>`;
+  };
+  const renderLook = () => {
+    const color = fold("look", "Color, icon and layout", "look", "#f3bf68", html`<div class="ts-tab-look">${t.lookLead}${t.statesOff}</div>`);
+    const text = fold("on", "Text and indicators", "grid", "#8fdcca", t.run("on"));
+    const visibility = fold("visibility", "Visibility", "show", "#83b7ff", showsRun);
+    return wide ? html`<div class="design-layers">
+      ${color}
+      <div class="look-details">${text}${visibility}</div>
+      ${backFold()}
+    </div>` : html`<div class="design-layers">${color}${text}${backFold()}${visibility}</div>`;
+  };
   const body = shown === "kind" ? html`<section class="ts-grp ts-groups ts-tab-kind" data-group="kind">${t.kind.length === 0 ? nothing : renderKindCard(host, t.kind, t.kind.map(t.changedOf), ex)}</section>`
-    : shown === "look" ? html`<div class="ts-tab-look">${t.lookLead}${t.statesOff}</div>${t.run("on")}${backFold()}${showsRun}`
+    : shown === "look" ? renderLook()
     : shown === "tap" ? tapTab()
     : nothing;
   return html`<div class="ts-root ts-insp ts-tabbed" style=${t.own === undefined ? "" : `--ts-tile:${t.own}`}>

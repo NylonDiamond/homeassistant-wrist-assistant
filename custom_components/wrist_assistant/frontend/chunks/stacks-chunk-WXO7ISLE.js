@@ -1,4 +1,4 @@
-import{c as h}from"./stacks-chunk-GVCAX2KG.js";import{kh as p}from"./stacks-chunk-3L7W6FJA.js";import{b as c,f as i,i as n}from"./stacks-chunk-LCNNL3CX.js";var g="Hidden here",b="Not shared";function v(e,d=!1){let l=e.add,a=l===void 0?e.change:void 0,o=l===void 0||e.strip!==!0?n:i`<li class="hl-line hl-new"><button type="button" class="hl-new-btn" title=${l.title} @click=${l.onClick}>
+import{c as h}from"./stacks-chunk-7DWKWG7H.js";import{kh as p}from"./stacks-chunk-3L7W6FJA.js";import{b as c,f as i,i as n}from"./stacks-chunk-LCNNL3CX.js";var g="Hidden here",b="Not shared";function v(e,d=!1){let l=e.add,a=l===void 0?e.change:void 0,o=l===void 0||e.strip!==!0?n:i`<li class="hl-line hl-new"><button type="button" class="hl-new-btn" title=${l.title} @click=${l.onClick}>
         <span class="hl-new-ic" aria-hidden="true">${p("plus")}</span><span>${l.label}</span></button></li>`,s=e.lines.slice(0,3);return i`<details class="collection" data-kind=${e.key} data-count=${s.length} ?open=${d} style=${`--tint:${e.hue}`}>
     <summary>
       <span class="art" aria-hidden="true" inert>

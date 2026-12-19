@@ -185,10 +185,8 @@ describe("the page's cards on an iPhone", () => {
     el.selectedPageId = U(90);
     const page = (mine.pages as JsonObject[])[0]!;
     const text = flat(call("renderPageCards", page, undefined));
-    expect(text).toContain("Click a tile to change it");
-    // "This page": its row for the device's own settings names the iPhone.
-    // (The start card above it speaks of the stage, which may draw both.)
-    const rows = text.slice(text.indexOf(`<div class="pe-rows-h">This page</div>`));
+    expect(text).toContain("<h2>Page settings</h2>");
+    const rows = text.slice(text.indexOf(`<div class="pe-rows">`));
     expect(rows).toContain(`<span class="pe-row-t"><b>On the iPhone`);
     expect(rows).not.toContain("On the watch");
     expect(rows).not.toContain("tile on the watch");

@@ -1749,6 +1749,8 @@ describe("the two pictures", () => {
     const made = editor(selectedTileId);
     const { el } = made;
     stubBrowser(el);
+    // Layout now lives in the inspector. Restore the real renderer after stubbing browser focus.
+    delete el.renderInspector;
     const kept = new Map<string, string>();
     vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
     el.phones = true;
@@ -1784,7 +1786,7 @@ describe("the two pictures", () => {
     expect(text.indexOf(`data-screen=watch`)).toBeLessThan(text.indexOf(`data-screen=iphone`));
     expect(text).not.toContain("lib-duo-other");
     expect(text).not.toContain("lib-duo-tag");
-    expect(text).toMatch(/<span class="lib-duo-l pe-screen-title"[^>]*><svg[\s\S]*?<\/svg>Watch<\/span>/);
+    expect(text.match(/class="device-caption"/g)).toHaveLength(2);
     // Two pictures in the same order show that themselves.
     expect(text).not.toContain("pe-screen-status");
     // Each device stands in its own box, with one Screen 1 mark.
@@ -1794,7 +1796,7 @@ describe("the two pictures", () => {
     expect(text).not.toContain("Screen 2");
   });
 
-  it("stands each picture in a frame its page scrolls inside, with Show whole page under it, then the name and the options on one line", () => {
+  it("shares the Full page toggle and opens the device settings from a caption", () => {
     const { el, body, call, kept } = both();
     el.wholePage = false;
     const text = body();
@@ -1802,27 +1804,21 @@ describe("the two pictures", () => {
     // The device is inside its frame, which the drag's scroll and the fade read.
     expect(text).toMatch(/<div class="pe-frame" data-frame=watch[^>]*>\s*<div class="pe-device watch"/);
     expect(text).toMatch(/<div class="pe-frame" data-frame=iphone[^>]*>\s*<div class="pe-device iphone"/);
-    // Under each frame: Show whole page, then the name, then the options.
-    const iphone = text.slice(text.indexOf(`data-screen-side=iphone`));
-    const button = iphone.indexOf(`class="pe-whole-btn" aria-pressed=false`);
-    expect(button).toBeGreaterThan(iphone.indexOf(`class="pe-frame"`));
-    expect(iphone.indexOf("Show whole page")).toBeGreaterThan(button);
-    expect(iphone.indexOf("pe-screen-title")).toBeGreaterThan(button);
-    const options = iphone.slice(iphone.indexOf(`<div class="pe-dopts">`));
-    expect(iphone.indexOf(`<div class="pe-dopts">`)).toBeGreaterThan(iphone.indexOf("pe-screen-title"));
-    expect(options.indexOf("Fit to screen")).toBeGreaterThan(-1);
-    expect(options.indexOf("Tile gap")).toBeGreaterThan(options.indexOf("Fit to screen"));
-    // The watch has no Tile gap, its gap is fixed.
-    const watch = text.slice(text.indexOf(`data-screen-side=watch`), text.indexOf(`data-screen-side=iphone`));
+    expect(text).toContain(`class="pe-whole-btn" aria-pressed=false`);
+    expect(text).toContain(">Full page<");
+    expect(text).not.toContain("pe-dopts");
+    call("openLayout", "iphone");
+    const layout = body();
+    const watch = layout.slice(layout.indexOf("data-layout-screen=watch"), layout.indexOf("data-layout-screen=iphone"));
+    const iphone = layout.slice(layout.indexOf("data-layout-screen=iphone"));
     expect(watch).toContain("Fit to screen");
     expect(watch).not.toContain("Tile gap");
-    // Pressed: both pictures whole, Show less, kept in this browser.
+    expect(iphone.indexOf("Fit to screen")).toBeGreaterThan(-1);
+    expect(iphone.indexOf("Tile gap")).toBeGreaterThan(iphone.indexOf("Fit to screen"));
     call("setWholePage", true);
     const whole = body();
     expect(whole).toContain(`<div class="lib-duo pe-whole">`);
-    expect(whole.match(/class="pe-whole-btn" aria-pressed=true/g)?.length).toBe(2);
-    expect(whole).toContain("Show less");
-    expect(whole).not.toContain("Show whole page");
+    expect(whole.match(/class="pe-whole-btn" aria-pressed=true/g)).toHaveLength(1);
     expect(kept.get(STAGE_WHOLE_KEY)).toBe("1");
     call("setWholePage", false);
     expect(kept.get(STAGE_WHOLE_KEY)).toBe("0");
@@ -1834,16 +1830,14 @@ describe("the two pictures", () => {
     el.hostWidth = 0;
   });
 
-  it("lets a frame scroll its page, fades its foot while more is below, and keeps the button's room under a page that fits", () => {
+  it("lets a frame scroll its page, fades its foot while more is below and keeps the toolbar keyboard accessible", () => {
     const css = sheet();
     const frame = rule(css, ".pe-layout.pe-wide .lib-duo.pe-framed .pe-frame");
     expect(frame).toContain("overflow: hidden auto");
     expect(frame).toContain("flex: 0 1 auto");
     expect(rule(css, ".pe-layout.pe-wide .lib-duo.pe-framed > .lib-duo-side")).toContain("max-height: 100%");
     expect(rule(css, ".pe-frame[data-more]")).toContain("mask-image: linear-gradient(to bottom");
-    expect(rule(css, ".lib-duo.pe-framed > .lib-duo-side:not([data-cut]) > .pe-whole-btn")).toContain("visibility: hidden");
     expect(rule(css, ".pe-whole-btn:focus-visible")).toContain("var(--wa-ring)");
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.pe-whole-btn svg\.ui-icon \{ transition: none; \}/);
     // The options' line: one centred line that wraps where it must.
     const options = rule(css, ".pe-dopts");
     expect(options).toContain("flex-wrap: wrap");
@@ -1863,6 +1857,7 @@ describe("the two pictures", () => {
     expect([bottom.gridCol, bottom.gridRow]).toEqual([0, 3]);
     expect(el.screenToast).toBe("Moved on the iPhone only. The watch stays as it is.");
     expect(kept.size).toBe(1);
+    (el.openLayout as (screen: string) => void).call(el, "iphone");
     const text = body();
     expect(text).toContain("pe-screen-toast");
     expect(text).toMatch(/Arranged differently · <button type="button" class="link pe-screen-use"[^>]*>Use the watch's order<\/button>/);
@@ -1928,6 +1923,7 @@ describe("the two pictures", () => {
     call("setTileScreen", "T-RIGHT", "watch", false);
     expect(Object.keys(screens()!.watch)).not.toContain("T-RIGHT");
     expect(Object.keys(screens()!.iphone)).toContain("T-RIGHT");
+    call("openLayout", "watch");
     const text = body();
     expect(text).toContain(`<span class="pe-screen-off-l">Not on the watch:</span>`);
     expect(text).toMatch(/<button type="button" class="pe-off-chip"[^>]*data-off-tile=T-RIGHT/);

@@ -45,6 +45,7 @@
 // docs/one_library_plan_2026-10.md, step 3.
 
 import type { DesignerStartWith } from "./designer-start.js";
+import { editorStackStyles } from "./editor-stacks.js";
 import { type DevicePlatform, gateVersion, platformNoun, platformNounTitle, platformOf } from "../device-platform.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
@@ -418,6 +419,7 @@ import {
   PAGE_INSPECTOR_MAX,
   PAGE_INSPECTOR_MIN,
   PAGE_INSPECTOR_WIDTH,
+  PAGE_WIDE_WIDTH_KEY,
   PAGE_STAGE_MIN,
   pastDragThreshold,
   PAGE_ZOOM_STEPS,
@@ -511,10 +513,8 @@ const LOOK_STATE_H = 48;
 const WATCH_BAND_RATIO = 0.1;
 /** The room the Screen 1 mark takes beside a device, px. */
 const SCREEN_END_ROOM = 56;
-/** The room the lines under a device's frame take, px: Show whole page (30),
- * the device's name (20) and its options' line (32), 8px apart. Fit leaves
- * it free, so one screen of the device fills its frame. */
-const STAGE_LINES_ROOM = 106;
+/** Height reserved for the device caption and its gap. */
+const STAGE_LINES_ROOM = 44;
 const STAGE_WATCH_END_TEXT = "The mark beside the watch shows where its screen ends. The page scrolls on below it.";
 const stagePhoneEndText = (phone: string) => `The mark beside the ${phone} shows where its screen ends. The page scrolls on below it.`;
 /** How long a section gone to from the head (a fact, a part of its tile,
@@ -989,7 +989,7 @@ export class WaPageEditor extends LitElement {
   /** Draw the tiles in Home Assistant's real states (the Live switch);
    * off, every tile is drawn lit. Remembered between visits. */
   @state() private liveStates = loadStageLive();
-  /** Show whole page: each preview drawn at its page's full height, the
+  /** Full page: each preview drawn at its page's full height, the
    * stage scrolling, rather than standing in a frame of a set height that
    * its page scrolls inside. One choice for both previews, remembered
    * between visits. */
@@ -999,6 +999,7 @@ export class WaPageEditor extends LitElement {
   /** The settings column's width as dragged by the gutter beside it, CSS
    * px, or undefined for the default. Remembered between visits. */
   @state() private inspectorWidth = loadPageInspectorWidth();
+  @state() private wideInspectorWidth = loadPageInspectorWidth(undefined, PAGE_WIDE_WIDTH_KEY);
   /** Test states typed or picked in the Live strip, entity id to state: the
    * previews draw as if Home Assistant said so, Live or all on. Never saved,
    * not part of undo, dropped with another page. */
@@ -3305,7 +3306,7 @@ export class WaPageEditor extends LitElement {
   /** The box a drag on `screen`'s picture scrolls: the nearest box that
    * scrolls down from the picture, across shadow roots, else the document.
    * Beside the settings that is the picture's own frame while its page runs
-   * past it, else the stage's box (Show whole page); stacked, the editor or
+   * past it, else the stage's box (Full page); stacked, the editor or
    * the page around it. */
   private scroller(screen?: WatchScreen): HTMLElement | undefined {
     let node: Node | null = (screen === undefined ? null : this.renderRoot?.querySelector<HTMLElement>(`.pe-frame[data-frame="${screen}"]`))
@@ -3643,6 +3644,15 @@ export class WaPageEditor extends LitElement {
     return this.narrow || (this.hostWidth > 0 && this.hostWidth <= PE_STACK_WIDTH);
   }
 
+  /** Leave room for both previews beside two columns of tile controls. */
+  private get splitLook(): boolean {
+    return !this.stacked && this.hostWidth >= 2000;
+  }
+
+  private get wideInspectorLimits() {
+    return { min: 880, max: Math.min(1660, Math.floor(this.hostWidth * 0.55)) };
+  }
+
   /** Whether the page's head (`renderPageHead`) is drawn, with its way back
    * to the Pages board: a page is open and read. */
   private get headDrawn(): boolean {
@@ -3686,7 +3696,7 @@ export class WaPageEditor extends LitElement {
         ${this.renderBarTicks(page)}`}
       <span class="spacer"></span>
       <div class="pe-bar-right">
-        ${page === undefined || isSmartWatchPage(page) || isMapWatchPage(page) || this.editingOff(page) ? nothing
+        ${page === undefined || !this.editableTilePage(page) || (this.selectedTileId === undefined && !this.multiPicked) ? nothing
           : html`<button type="button" class="tb-btn pe-bar-add" title="Add a tile to this page" ?disabled=${this.saving}
               @click=${() => this.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>`}
         <span class="pe-bar-div" aria-hidden="true"></span>
@@ -3864,21 +3874,20 @@ export class WaPageEditor extends LitElement {
     const tile = page === undefined || this.selectedTileId === undefined ? undefined : this.tileOn(page, this.selectedTileId);
     // Two columns under the editor bar (the way back, the page picker, the
     // devices): the canvas card and the inspector. The editor is one screen
-    // tall and each column scrolls in its own box. Every page is reached
-    // from the picker and every tile on the stage: there is no list beside
-    // them. The inspector keeps one width whatever it shows
+    // tall and each column scrolls independently. The inspector keeps its width
     // (`PAGE_INSPECTOR_WIDTH`), until the gutter between the two is dragged,
     // and the stage takes the rest.
-    return html`<div class="layout pe-layout ${this.stacked ? "cols-1" : "pe-wide"}"
+    const stage = page ? this.renderStage(page, pages, owner, tile) : undefined;
+    return html`<div class="layout pe-layout ${this.stacked ? "cols-1" : this.splitLook ? "pe-wide split-look" : "pe-wide"}"
       style=${this.inspectorColumnStyle()}>
       <div class="column canvas">
-        ${page ? this.renderStage(page, pages, owner, tile) : html`<div class="card canvas-card pe-no-page">
+        ${stage?.canvas ?? html`<div class="card canvas-card pe-no-page">
             <p class="pe-muted">${listed.length === 0 ? "Add a page to start." : "Pick a page."}</p>
           </div>`}
       </div>
       ${this.renderGutter()}
       <div class="column inspector card">
-        ${page ? this.renderInspector(page, tile, pages) : nothing}
+        ${page ? this.renderInspector(page, tile, pages, stage?.settings) : nothing}
       </div>
     </div>`;
   }
@@ -3989,32 +3998,24 @@ export class WaPageEditor extends LitElement {
     </div>`;
   }
 
-  /** Whether the page's view leads with the start card: a page of tiles
-   * that can be edited here. A smart page and a map page keep their line. */
-  private startCardShown(page: WatchPage): boolean {
+  /** Whether the page holds manually placed tiles we can edit here. */
+  private editableTilePage(page: WatchPage): boolean {
     return !isSmartWatchPage(page) && !isMapWatchPage(page) && !this.editingOff(page);
   }
 
-  /**
-   * The first thing the page's view says (Jesse's pick A, 2026-12-17): what
-   * to do first, as a small picture of a tile under a pointer and a line,
-   * then Add a tile as the one large button. A page with no tile says so
-   * instead of asking for a click.
-   */
-  private renderStartCard(page: WatchPage): TemplateResult | typeof nothing {
-    if (!this.startCardShown(page)) return nothing;
-    const empty = watchPageTiles(page).length === 0;
-    return html`<div class="pe-start">
-      <div class="pe-start-card">
-        <span class="pe-start-pic" aria-hidden="true"><i></i>${uiIcon("tap")}</span>
-        <div class="pe-start-t">
-          <b>${empty ? "This page has no tiles yet" : "Click a tile to change it"}</b>
-          <span>${empty ? "Add one to start. You can change it after." : "On the watch or the iPhone. Pick what it controls, its look and what a tap does."}</span>
-        </div>
-      </div>
-      <button type="button" class="pe-start-add" ?disabled=${this.busy} title=${this.saving ? SAVING_TEXT : "Add a tile to this page"}
-        @click=${() => this.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>
-    </div>`;
+  private renderTileList(page: WatchPage, pages: readonly WatchPage[]): TemplateResult | typeof nothing {
+    const tiles = watchPageTiles(page);
+    const summary = tiles.length ? `${plural(tiles.length, "tile", "tiles")} · Select one to edit` : "This page has no tiles yet";
+    return this.pageRow("tiles", "grid", "#92e3c9", "Tiles", summary, html`
+      ${tiles.length === 0 ? html`<p class="pe-muted">Choose Add tile to start.</p>` : html`<div class="tile-list">
+        ${tiles.map((item) => {
+          const label = watchPreviewTileLabel(item, { states: this.hass?.states, pages, catalog: this.pickerCatalog }) || tileKindLabel(tileKind(tileEntityId(item)));
+          const color = typeof item.color === "string" && /^#[0-9a-f]{6}$/i.test(item.color) ? item.color : "var(--mint)";
+          return html`<button type="button" title=${label} @click=${() => { this.selectTile(tileIdOf(item)); this.revealTile = true; }}>
+            <i style=${`background:${color}`}></i><span>${label}</span>${uiIcon("right")}
+          </button>`;
+        })}
+      </div>`}`);
   }
 
   /** An empty page's Add a tile in the inspector, beside the line saying
@@ -4178,6 +4179,13 @@ export class WaPageEditor extends LitElement {
    */
   private inspectorColumnStyle(): string {
     if (this.stacked) return "";
+    if (this.splitLook) {
+      const { min, max } = this.wideInspectorLimits;
+      const width = Math.min(max, Math.max(min, this.wideInspectorWidth ?? Math.round(this.hostWidth * 0.44)));
+      // Grow the controls on 4K displays while keeping both columns usable.
+      const scale = Math.min(1.36, Math.max(1, width / 1200));
+      return `--pe-insp-col:${width}px;--pe-inspector-scale:${scale}`;
+    }
     const most = `calc(100% - ${PAGE_STAGE_MIN + 8}px)`;
     const dragged = this.inspectorWidth;
     if (dragged !== undefined) return `--pe-insp-col:clamp(${PAGE_INSPECTOR_MIN}px, ${Math.min(dragged, PAGE_INSPECTOR_MAX)}px, ${most})`;
@@ -4197,18 +4205,28 @@ export class WaPageEditor extends LitElement {
         const layout = bar.parentElement;
         const column = bar.nextElementSibling;
         if (layout === null || !(column instanceof HTMLElement)) return;
-        // From the width on screen, not the stored one.
+        const wide = this.splitLook;
+        // Start from the width on screen.
         beginColumnDrag(e, {
           side: "right",
           base: column.getBoundingClientRect().width,
-          limits: { min: PAGE_INSPECTOR_MIN, max: Math.max(PAGE_INSPECTOR_MIN, Math.min(PAGE_INSPECTOR_MAX, layout.clientWidth - 8 - PAGE_STAGE_MIN)) },
-          onWidth: (w) => { this.inspectorWidth = w; },
-          onEnd: () => savePageInspectorWidth(this.inspectorWidth),
+          limits: wide ? this.wideInspectorLimits : { min: PAGE_INSPECTOR_MIN, max: Math.max(PAGE_INSPECTOR_MIN, Math.min(PAGE_INSPECTOR_MAX, layout.clientWidth - 8 - PAGE_STAGE_MIN)) },
+          onWidth: (w) => {
+            if (wide) this.wideInspectorWidth = w;
+            else this.inspectorWidth = w;
+          },
+          onEnd: () => wide ? savePageInspectorWidth(this.wideInspectorWidth, undefined, PAGE_WIDE_WIDTH_KEY)
+            : savePageInspectorWidth(this.inspectorWidth),
         });
       }}
       @dblclick=${() => {
-        this.inspectorWidth = undefined;
-        savePageInspectorWidth(undefined);
+        if (this.splitLook) {
+          this.wideInspectorWidth = undefined;
+          savePageInspectorWidth(undefined, undefined, PAGE_WIDE_WIDTH_KEY);
+        } else {
+          this.inspectorWidth = undefined;
+          savePageInspectorWidth(undefined);
+        }
       }}></div>`;
   }
 
@@ -4266,8 +4284,7 @@ export class WaPageEditor extends LitElement {
    * and crown are shares of the screen's width, `watch-frame.ts` and
    * `phone-frame.ts`). A page that runs on below the screen draws the device
    * taller, and that scrolls in the device's frame, so only one screen of it
-   * is fitted. The lines under each device (Show whole page, its name, its
-   * options) are room that does not grow. A watch is
+   * is fitted. Each device reserves a fixed caption height. A watch is
    * drawn at most at 300% of its points, an iPhone alone at 300% of its own.
    * Undefined on a stacked editor, whose stage grows with what it holds:
    * there Fit takes the width alone, as before.
@@ -4280,7 +4297,6 @@ export class WaPageEditor extends LitElement {
     let width = 0;
     let height = 0;
     let fixedWidth = 16 + (kinds.length - 1) * 28;
-    let chips = false;
     for (const kind of kinds) {
       const owner = this.pictureOwnerOf(kind);
       if (kind === "iphone") {
@@ -4297,11 +4313,8 @@ export class WaPageEditor extends LitElement {
       // The Screen 1 mark on the device's outer side (one device alone keeps
       // the same room on its other side, so it stays centered).
       fixedWidth += kinds.length === 1 ? SCREEN_END_ROOM * 2 : SCREEN_END_ROOM;
-      if (screenOffChips(page, kind, this.phonePlatform).length > 0) chips = true;
     }
-    // Under each device: Show whole page, the title and the options' line
-    // (a line and a gap each), and the chips' row when either has one.
-    const fixedHeight = STAGE_LINES_ROOM + (chips ? 30 : 0);
+    const fixedHeight = STAGE_LINES_ROOM;
     const max = kinds.includes("watch") ? STAGE_FILL_MAX : STAGE_FILL_MAX / PHONE_STAGE_ZOOM;
     return { width, height, fixedWidth, fixedHeight, max };
   }
@@ -4392,7 +4405,7 @@ export class WaPageEditor extends LitElement {
     pages: readonly WatchPage[],
     owner: OwnerSummary | undefined,
     tile: WatchPageTile | undefined,
-  ): TemplateResult {
+  ): { canvas: TemplateResult; settings: TemplateResult[] } {
     // An iPhone is drawn as an iPhone, its page laid out in the pages screen's
     // pages area (`phone-frame.ts`), at half the watch's zoom so the taller
     // phone fits the same stage.
@@ -4464,7 +4477,8 @@ export class WaPageEditor extends LitElement {
     const help = !this.helpOn || smart || map || asOnWatch || empty ? undefined
       : "Click a tile to change it, Shift or Cmd-click to pick several. Drag a tile to move it, or onto another tile to swap the two; drag an edge or the corner of the selected tile to resize it. Arrow keys move the selected tile, Tab picks the next one. Hidden tiles and spacers show with a dashed edge.";
     const fold = scrolls && this.helpOn;
-    return html`<div class="card canvas-card lit pe-canvas" aria-label="Page">
+    const settings: TemplateResult[] = [];
+    const canvas = html`<div class="card canvas-card lit pe-canvas" aria-label="Page">
       <div class="stage-area pe-stage-area">
         <div class="pe-stage-top">${this.renderTryPill()}</div>
         ${status !== undefined || help !== undefined || fold ? html`<div class="under pe-under">
@@ -4473,7 +4487,7 @@ export class WaPageEditor extends LitElement {
           ${fold ? html`<span class="tail pe-fold-text">${phone ? stagePhoneEndText(this.phoneWord) : STAGE_WATCH_END_TEXT}</span>` : nothing}
         </div>` : nothing}
         <div class="pe-stage-body">
-          ${this.renderLibraryStage(page, pages, input, kind, (at, on) => smart || map || asOnWatch ? renderWatchPagePreview(at) : this.renderEditScreen(page, at, on))}
+          ${this.renderLibraryStage(page, pages, input, kind, (at, on) => smart || map || asOnWatch ? renderWatchPagePreview(at) : this.renderEditScreen(page, at, on), settings)}
         </div>
         ${this.screenToast === undefined ? nothing : html`<div class="pe-screen-toast" role="status">
           <span>${this.screenToast}</span>
@@ -4484,6 +4498,7 @@ export class WaPageEditor extends LitElement {
         </div>
       </div>
     </div>`;
+    return { canvas, settings };
   }
 
   /**
@@ -4525,10 +4540,10 @@ export class WaPageEditor extends LitElement {
    * (`companionInput`). Beside the settings each picture stands in a frame
    * as tall as the stage leaves it, and its page scrolls inside that frame
    * (the wheel, the trackpad, or a drag near its top or foot), fading out at
-   * the foot while more is below (`markFrames`); Show whole page under it
+   * the foot while more is below (`markFrames`); Full page in the toolbar
    * draws every picture at its page's full height and the stage scrolls
-   * instead. Under that its lines (`renderScreenLines`), and, where a kind
-   * shows no picture because no device of it shows the page, a link to add
+   * instead. The caption opens Layout. Where a kind
+   * has no device showing the page, offer a link to add
    * one (`renderAddKindLink`). A stacked editor scrolls as one page, so its
    * pictures are always whole and it has no such button.
    */
@@ -4538,6 +4553,7 @@ export class WaPageEditor extends LitElement {
     input: WatchPagePreviewInput,
     edited: WatchScreen,
     draw: (input: WatchPagePreviewInput, screen: WatchScreen) => TemplateResult,
+    settings: TemplateResult[],
   ): TemplateResult {
     const shown = this.shownScreens(page);
     // A kind no device of which shows the page; one Preview on hides is not.
@@ -4549,6 +4565,7 @@ export class WaPageEditor extends LitElement {
       const at = k === edited ? input : this.companionInput(this.withTriedTiles(page), pages, input, k);
       const w = at.screen.width * (at.scale ?? 1);
       const parts = k === "watch" ? `--pe-band:${Math.round(w * WATCH_BAND_RATIO)}px;--pe-crown:${Math.round(w * WATCH_CROWN_RATIO)}px` : nothing;
+      settings.push(this.renderScreenSettings(page, at, k, shown.length > 1));
       return html`<div class="lib-duo-side ${k}" data-screen-side=${k}>
         <div class="pe-frame" data-frame=${k} @scroll=${this.onFrameScroll}>
           <div class="pe-device ${k}" style=${parts} @click=${(e: MouseEvent) => this.onDeviceClick(e, k)}>
@@ -4556,8 +4573,10 @@ export class WaPageEditor extends LitElement {
             <span class="pe-screen-end" hidden title=${k === "watch" ? STAGE_WATCH_END_TEXT : stagePhoneEndText(this.phoneWord)}><i></i><b>Screen 1</b></span>
           </div>
         </div>
-        ${this.stacked ? nothing : this.renderWholeButton()}
-        ${this.renderScreenLines(page, at, k, shown.length > 1)}
+        <button type="button" class="device-caption" title=${this.screenNames(k).join(", ")}
+          aria-label=${`Layout for ${screenWord(k, this.phonePlatform)}`} @click=${() => this.openLayout(k)}>
+          ${uiIcon(k === "watch" ? "watch" : "phone")}${k === "watch" ? "Watch" : this.phoneWord}${uiIcon("sliders")}
+        </button>
         ${last ? missing.map((m) => this.renderAddKindLink(m)) : nothing}
       </div>`;
     };
@@ -4565,18 +4584,26 @@ export class WaPageEditor extends LitElement {
     return html`<div class="lib-duo ${mode}">${shown.map((k, i) => side(k, i === shown.length - 1))}</div>`;
   }
 
-  /** Show whole page under a picture's frame, or Show less while every
-   * picture is drawn whole. While framed it shows only under a frame whose
-   * page runs past it (`markFrames`), though it always keeps its room, so the
-   * frame never grows into the room it leaves and back. */
+  private async openLayout(screen: WatchScreen): Promise<void> {
+    this.addTileOpen = false;
+    this.selectTile(undefined);
+    this.editScreen = screen;
+    this.uiState.set("pe-page-row:layout", true);
+    this.requestUpdate();
+    await this.updateComplete;
+    const row = this.renderRoot?.querySelector<HTMLElement>('.pe-row[data-row="layout"]');
+    row?.querySelector<HTMLElement>(".pe-row-h")?.focus({ preventScroll: true });
+    row?.querySelector(`[data-layout-screen="${screen}"]`)?.scrollIntoView({ block: "nearest" });
+  }
+
   private renderWholeButton(): TemplateResult {
     const whole = this.wholePage;
     return html`<button type="button" class="pe-whole-btn" aria-pressed=${whole ? "true" : "false"}
       title=${whole ? "Draw each preview in its frame again, its page scrolling inside" : "Draw each preview at its page's full height, and scroll the stage"}
-      @click=${() => this.setWholePage(!whole)}>${uiIcon("chevron")}<span>${whole ? "Show less" : "Show whole page"}</span></button>`;
+      @click=${() => this.setWholePage(!whole)}><span>Full page</span></button>`;
   }
 
-  /** Show whole page on or off, for both pictures, kept for the next visit.
+  /** Full page on or off, for both pictures, kept for the next visit.
    * The selected tile is brought back into view, in its frame or the stage. */
   private setWholePage(on: boolean): void {
     this.wholePage = on;
@@ -4591,9 +4618,7 @@ export class WaPageEditor extends LitElement {
     if (frame instanceof HTMLElement) this.markFrame(frame);
   };
 
-  /** Each picture's frame, after a draw: whether its page runs past it (its
-   * side shows Show whole page) and whether more is below (its foot fades).
-   * Set straight on the elements, so a scroll never redraws the editor. */
+  /** Fade the foot of each scrollable preview while more remains below. */
   private markFrames(): void {
     // Another page opens at its top, not where the last one was scrolled to.
     const page = this.currentPage();
@@ -4608,9 +4633,8 @@ export class WaPageEditor extends LitElement {
 
   private markFrame(frame: HTMLElement): void {
     const framed = frame.closest(".lib-duo.pe-framed") !== null;
-    const { cut, more } = framed ? frameScrollState(frame.scrollTop, frame.clientHeight, frame.scrollHeight) : { cut: false, more: false };
+    const more = framed && frameScrollState(frame.scrollTop, frame.clientHeight, frame.scrollHeight).more;
     frame.toggleAttribute("data-more", more);
-    frame.parentElement?.toggleAttribute("data-cut", cut);
   }
 
   /**
@@ -4627,19 +4651,8 @@ export class WaPageEditor extends LitElement {
     this.renderRoot.querySelector<HTMLElement>(`.pe-screen[data-screen="${on}"]`)?.focus({ preventScroll: true });
   }
 
-  /**
-   * The lines under one picture: the title, the kind and the devices of it
-   * that show the page; then its options on one line (`.pe-dopts`): the
-   * status, "Same order as the iPhone" or
-   * "Arranged differently", with "Use the iPhone's order" (one edit, so Undo
-   * takes it back) under the picture last pressed on only, said while the
-   * other kind is drawn or shows the page, except that two pictures in the
-   * same order show that themselves and say nothing; the Fit to screen
-   * switch, and on the iPhone the Tile gap choice; and "Not on the
-   * watch:" with a chip per tile Off there, a click on which puts it on, or,
-   * for a kind the screen cannot draw, a grey chip saying which draws it.
-   */
-  private renderScreenLines(page: WatchPage, input: WatchPagePreviewInput, screen: WatchScreen, both: boolean): TemplateResult {
+  /** Layout shares each preview's input for fit, spacing, order and hidden tiles. */
+  private renderScreenSettings(page: WatchPage, input: WatchPagePreviewInput, screen: WatchScreen, both: boolean): TemplateResult {
     const title = screenTitleText(screen, this.screenNames(screen), this.phonePlatform);
     // Said while the other kind is drawn too, or shows the page somewhere;
     // a map page's line, how this kind draws it, always.
@@ -4670,7 +4683,7 @@ export class WaPageEditor extends LitElement {
     const fit = this.renderFitSwitch(page, input, screen);
     const gap = this.renderTileGapChoice(page, screen);
     const options = status !== undefined || fit !== nothing || gap !== nothing;
-    return html`<div class="pe-screen-lines">
+    return html`<div class="pe-screen-lines" data-layout-screen=${screen}>
       <span class="lib-duo-l pe-screen-title" title=${title}>${uiIcon(screen === "watch" ? "watch" : "phone")}${title}</span>
       ${options ? html`<div class="pe-dopts">
         ${status === undefined ? nothing : html`<span class="pe-screen-status">${status.text}${useWords === undefined ? nothing : html` · <button type="button" class="link pe-screen-use" ?disabled=${off}
@@ -4835,6 +4848,7 @@ export class WaPageEditor extends LitElement {
             @change=${(e: Event) => this.setLive((e.target as HTMLInputElement).checked)} />
           <span class="word keep">Live preview</span>
         </label>`}
+      ${this.stacked ? nothing : html`${sep}${this.renderWholeButton()}`}
       ${sep}${this.renderPreviewOn()}
     </div>`;
   }
@@ -5298,7 +5312,7 @@ export class WaPageEditor extends LitElement {
    * four groups (`renderTileCard`), which never fold. Help is the
    * editor bar's alone.
    */
-  private renderInspector(page: WatchPage, tile: WatchPageTile | undefined, pages: readonly WatchPage[]): TemplateResult {
+  private renderInspector(page: WatchPage, tile: WatchPageTile | undefined, pages: readonly WatchPage[], settings: readonly TemplateResult[] = []): TemplateResult {
     // Add a tile takes the column, whatever is selected (`add-tile.ts`).
     if (this.addTileOpen) return html`${this.renderAddTileView()}`;
     const name = watchPageName(page);
@@ -5321,7 +5335,7 @@ export class WaPageEditor extends LitElement {
     // first card is the page (`renderPageCards`).
     return html`
       <div class="insp-body pe-tile-body" data-help=${this.helpOn ? "on" : "off"}>
-        ${this.renderPageCards(page, this.editorHost(page))}
+        ${this.renderPageCards(page, this.editorHost(page), pages, settings)}
       </div>`;
   }
 
@@ -5334,13 +5348,9 @@ export class WaPageEditor extends LitElement {
    * page) and the On the watch card (`renderOnWatchCard`), a line saying how
    * to reach a tile, and Delete page.
    */
-  private renderPageCards(page: WatchPage, host: WatchPagesEditorHost | undefined): TemplateResult {
+  private renderPageCards(page: WatchPage, host: WatchPagesEditorHost | undefined, pages: readonly WatchPage[] = [], settings: readonly TemplateResult[] = []): TemplateResult {
     const id = watchPageId(page);
-    // One column (Jesse's pick A, 2026-12-17): the start card, the page's
-    // own cards for a smart or a map page, then "This page" as short rows
-    // that each say what they hold and open in place, and Delete page last.
-    // The view is lit in the first color of the page's theme, as a tile's
-    // is in the tile's own.
+    const editable = this.editableTilePage(page);
     const tint = pageLookTint(page);
     const theme = watchPageSettings(page).theme;
     const names = this.pageDeviceNames(id);
@@ -5348,20 +5358,28 @@ export class WaPageEditor extends LitElement {
     const watchWord = deviceWord(this.linkKind, this.phonePlatform);
     return html`<div class="pe-page-insp">
       ${this.lib.library === undefined ? nothing : renderLibraryWaitOuts(this.hass, this.ownerList, this.lib.library, "pages")}
-      ${this.renderStartCard(page)}
+      ${editable ? html`<div class="studio-heading">
+        <h2>Page settings</h2>
+        <button type="button" class="pe-start-add" ?disabled=${this.busy} title=${this.saving ? SAVING_TEXT : "Add a tile to this page"}
+          @click=${() => this.openAddTile()}>${uiIcon("plus")}<span>Add tile</span></button>
+      </div>` : nothing}
       <div class="ts-root ts-insp pe-pg pe-pg-list" style=${tint === undefined ? nothing : `--ts-tile:${tint}`}>
         ${this.renderRulesCard(page)}
         ${this.renderMapCard(page)}
-        <div class="pe-rows-h">This page</div>
+        ${editable ? nothing : html`<div class="pe-rows-h">This page</div>`}
         <div class="pe-rows">
-          <div class="pe-row pe-row-name">${renderNameRow(this.nameField(page))}</div>
+          ${editable && this.headDrawn ? nothing : html`<div class="pe-row pe-row-name">${renderNameRow(this.nameField(page))}</div>`}
+          ${editable ? this.renderTileList(page, pages) : nothing}
+          ${settings.length === 0 ? nothing : this.pageRow("layout", "sliders", "#b49cff", "Layout",
+            editable ? "Fit to screen and tile spacing" : "Screen options", html`<div class="settings-devices">${settings}</div>`)}
           ${this.pageRow("devices", "watch", "var(--wa-hue-blue, #5e9beb)", "Devices", devices, this.renderDevicesCard())}
-          ${host === undefined ? nothing : this.pageRow("look", "look", "var(--wa-hue-amber, #f0a23b)", "Colors", theme === "" ? "Home Assistant's colors" : watchThemeDisplayName(theme), renderPageLookCard(host), watchPageSectionChanged(page, "theme"))}
-          ${this.pageRow("watch", "sliders", "var(--wa-hue-purple, #a78bfa)", `On the ${watchWord}`, isSmartWatchPage(page) ? "Smart page: fills itself" : isMapWatchPage(page) ? "A map page" : "Tiles you place", this.renderOnWatchCard(page, host), watchPageSectionChanged(page, "page"))}
+          ${host === undefined ? nothing : this.pageRow("look", "look", "var(--wa-hue-amber, #f0a23b)", "Colors and background", theme === "" ? "Home Assistant's colors" : watchThemeDisplayName(theme), renderPageLookCard(host), watchPageSectionChanged(page, "theme"))}
+          ${this.pageRow("watch", this.linkKind === "iphone" ? "phone" : "watch", "#ff9885", `On the ${watchWord}`, isSmartWatchPage(page) ? "Smart page: fills itself" : isMapWatchPage(page) ? "A map page" : "Tiles you place", this.renderOnWatchCard(page, host), watchPageSectionChanged(page, "page"))}
           ${host === undefined ? nothing : this.pageRow("switcher", "pages", "var(--wa-hue-green, #4cc38a)", SWITCHER_SECTION_TITLE, switcherSettingsSummary(page), this.renderSwitcherCard(host), watchPageSwitcherChanged(page))}
         </div>
+        ${editable && watchPageTiles(page).length ? html`<div class="studio-tip">${uiIcon("tap")}<span>Select a tile in the preview to edit it. Drag to move it.</span></div>` : nothing}
         <div class="pe-pg-end" role="group" aria-label="The whole page">
-          ${this.startCardShown(page) ? nothing : this.renderNoTileCard(page)}
+          ${this.editableTilePage(page) ? nothing : this.renderNoTileCard(page)}
           <button type="button" class="ghost pe-strip-del pe-del-page" title="Delete the page from every device" @click=${() => this.askDelete(id)}>Delete page</button>
         </div>
       </div>
@@ -5376,8 +5394,8 @@ export class WaPageEditor extends LitElement {
   private pageRow(key: string, icon: UiIconName, hue: string, title: string, summary: string, body: TemplateResult | typeof nothing, changed = false): TemplateResult | typeof nothing {
     if (body === nothing) return nothing;
     const stateKey = `pe-page-row:${key}`;
-    const open = this.uiState.get(stateKey) === true;
-    const toggle = () => { if (open) this.uiState.delete(stateKey); else this.uiState.set(stateKey, true); this.requestUpdate(); };
+    const open = (this.uiState.get(stateKey) ?? (key === "tiles")) === true;
+    const toggle = () => { this.uiState.set(stateKey, !open); this.requestUpdate(); };
     return html`<div class="pe-row pe-row-fold ${open ? "open" : ""}" data-row=${key} style=${`--h:${hue}`}>
       <button type="button" class="pe-row-h" aria-expanded=${open ? "true" : "false"} @click=${toggle}>
         <span class="pe-row-ic" aria-hidden="true">${uiIcon(icon)}</span>
@@ -5780,6 +5798,7 @@ export class WaPageEditor extends LitElement {
         head,
         foot: this.renderTileFootRow(page, tile),
         tabs: true,
+        splitLook: this.splitLook,
         quickMenu: () => this.renderQuickMenu(page, tile),
       })}
       ${this.renderResizeLoss(tile)}
@@ -6200,12 +6219,12 @@ export class WaPageEditor extends LitElement {
     const groups = this.inspectorGroupsEl();
     const found = groups?.querySelector<HTMLElement>(`.ts-sec[data-part="${part}"]`) ?? null;
     if (groups === null) return;
-    if (found === null) {
-      // In a tab not shown: open its tab, then go once it is drawn.
+    if (found === null || found.closest?.(".design-body[hidden]")) {
+      // Reveal the tab and its section before scrolling to the control.
       const tab = again ? tileTabOfPart(part as TileInspectorPart) : undefined;
       if (tab === undefined || this.selectedTileId === undefined) return;
       setTileTab(this.uiState, this.selectedTileId, tab);
-      openTileFoldOf(this.uiState, part as TileInspectorPart);
+      openTileFoldOf(this.uiState, part as TileInspectorPart, this.splitLook);
       this.requestUpdate();
       void this.updateComplete.then(() => this.goToSetting(part, within, false));
       return;
@@ -6506,7 +6525,7 @@ export class WaPageEditor extends LitElement {
     .pe-layout.pe-wide > .column.inspector { overflow-y: auto; overscroll-behavior: contain; }
     /* The canvas card fills its column: the dock stays put, and only the
        devices scroll above it, each page in its own frame, or the stage with
-       Show whole page, so a long page can still be dragged down its length.
+       Full page, so a long page can still be dragged down its length.
        The column itself
        scrolls only on a screen too short for the card. The stage's body is
        as tall as the column leaves it whatever it holds (a basis of 0), so
@@ -6536,7 +6555,7 @@ export class WaPageEditor extends LitElement {
        height. Fit sizes one screen of the device to that frame
        (STAGE_LINES_ROOM), and a zoom changes the drawing, never the frame.
        The frame reaches into its side's room for the Screen 1 mark, so its
-       sideways clip never cuts the mark. With Show whole page each picture
+       sideways clip never cuts the mark. With Full page each picture
        is as tall as its page and the stage scrolls. */
     .pe-layout.pe-wide .lib-duo.pe-framed { align-self: stretch; align-items: flex-start; }
     .pe-layout.pe-wide .lib-duo.pe-framed > .lib-duo-side { max-height: 100%; min-height: 0; }
@@ -6553,9 +6572,7 @@ export class WaPageEditor extends LitElement {
       -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent);
       mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent);
     }
-    /* Show whole page, or Show less, a quiet button under the frame. It
-       keeps its room under a frame whose page fits, so it never moves the
-       frame by coming and going. */
+    /* Full page applies to all visible previews. */
     .pe-whole-btn {
       display: inline-flex; align-items: center; gap: 6px; height: 30px; margin: 0; padding: 0 12px;
       border: 0; border-radius: 999px; background: transparent; color: var(--wa-muted);
@@ -6563,12 +6580,6 @@ export class WaPageEditor extends LitElement {
     }
     .pe-whole-btn:hover { background: var(--wa-hover); color: var(--wa-ink); }
     .pe-whole-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-    .pe-whole-btn svg.ui-icon { width: 14px; height: 14px; transition: transform .15s ease-out; }
-    .lib-duo.pe-whole .pe-whole-btn svg.ui-icon { transform: rotate(180deg); }
-    .lib-duo.pe-framed > .lib-duo-side:not([data-cut]) > .pe-whole-btn { visibility: hidden; }
-    @media (prefers-reduced-motion: reduce) {
-      .pe-whole-btn svg.ui-icon { transition: none; }
-    }
     /* A device on the stage. The watch has band stubs that fade out, and each
        device a quiet mark on its outer side where its first screen ends, in
        place of the dashed line across the tiles. */
@@ -7181,7 +7192,7 @@ export class WaPageEditor extends LitElement {
     @container (max-width: 820px) {
       .pe-hint { display: none; }
     }
-  `, tileSettingsStyles, tileHeadStyles, specialSettingsStyles, appSettingsStyles, designerSettingsStyles, templateEditorStyles, pageSettingsStyles, addTileStyles, smartSettingsStyles, libraryModeStyles, onEachDeviceStyles, headBarStyles];
+  `, tileSettingsStyles, tileHeadStyles, specialSettingsStyles, appSettingsStyles, designerSettingsStyles, templateEditorStyles, pageSettingsStyles, addTileStyles, smartSettingsStyles, libraryModeStyles, onEachDeviceStyles, headBarStyles, editorStackStyles];
 }
 
 if (!customElements.get("wa-page-editor")) {

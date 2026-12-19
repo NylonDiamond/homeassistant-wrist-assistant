@@ -223,7 +223,9 @@ describe("the guards on the stage", () => {
   });
 
   it("draw the map over the whole iPhone page, with the reason line, and nothing to drag", () => {
-    const text = editor({ mapPage: true, items: [mapTile()] }).body();
+    const t = editor({ mapPage: true, items: [mapTile()] });
+    t.openRow("layout");
+    const text = t.body();
     expect(text).toContain(`data-map-page=${FLOOR}`);
     expect(text).toContain(WATCH_MAP_PAGE_WORDS.stage);
     expect(text).not.toContain("pe-resize");
@@ -231,7 +233,9 @@ describe("the guards on the stage", () => {
   });
 
   it("draw the watch's grid with the tile in Watch view, saying so", () => {
-    const text = editor({ mapPage: true, items: [mapTile()] }, { preview: "watch" }).body();
+    const t = editor({ mapPage: true, items: [mapTile()] }, { preview: "watch" });
+    t.openRow("layout");
+    const text = t.body();
     expect(text).not.toContain("data-map-page");
     expect(text).toContain("wp-hm-face");
     expect(text).toContain(WATCH_MAP_PAGE_WORDS.watchDifference);

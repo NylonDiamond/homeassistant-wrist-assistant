@@ -289,19 +289,19 @@ export const PAGE_INSPECTOR_WIDTH_KEY = "wrist-assistant-panel.pages.inspector-w
 /** The narrowest the settings column is dragged to, and the least the
  * stage keeps beside it, CSS px. */
 export const PAGE_INSPECTOR_MIN = 340;
+export const PAGE_WIDE_WIDTH_KEY = "wrist-assistant-panel.pages.wide-inspector-width.v1";
 /** The settings column's width until its gutter is dragged. */
-export const PAGE_INSPECTOR_WIDTH = 540;
+export const PAGE_INSPECTOR_WIDTH = 446;
 /** The widest the settings card goes, dragged or not: past it the tabs'
- * rows spread into wide gaps (Jesse, 2026-12-17). Its default is this
- * width wherever the stage keeps its least beside it. */
+ * rows spread into wide gaps (Jesse, 2026-12-17). */
 export const PAGE_INSPECTOR_MAX = 540;
 export const PAGE_STAGE_MIN = 420;
 
 /** The settings column's width as last dragged, or undefined for the
  * default (never dragged, reset, or a browser that keeps nothing). */
-export function loadPageInspectorWidth(storage: ColumnStorage | undefined = browserStorage()): number | undefined {
+export function loadPageInspectorWidth(storage: ColumnStorage | undefined = browserStorage(), key = PAGE_INSPECTOR_WIDTH_KEY): number | undefined {
   try {
-    const n = Number(storage?.getItem(PAGE_INSPECTOR_WIDTH_KEY) ?? "");
+    const n = Number(storage?.getItem(key) ?? "");
     return Number.isFinite(n) && n >= PAGE_INSPECTOR_MIN ? Math.round(n) : undefined;
   } catch {
     return undefined;
@@ -310,9 +310,9 @@ export function loadPageInspectorWidth(storage: ColumnStorage | undefined = brow
 
 /** Remember the settings column's width; undefined goes back to the
  * default. */
-export function savePageInspectorWidth(width: number | undefined, storage: ColumnStorage | undefined = browserStorage()): void {
+export function savePageInspectorWidth(width: number | undefined, storage: ColumnStorage | undefined = browserStorage(), key = PAGE_INSPECTOR_WIDTH_KEY): void {
   try {
-    storage?.setItem(PAGE_INSPECTOR_WIDTH_KEY, width === undefined ? "" : String(Math.round(width)));
+    storage?.setItem(key, width === undefined ? "" : String(Math.round(width)));
   } catch {
     // Private windows and full storage keep the width for this visit only.
   }

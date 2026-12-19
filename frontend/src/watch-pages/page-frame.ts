@@ -479,31 +479,6 @@ export const pageFrameStyles = css`
   .pe-pg-end > button.pe-del-page { height: 30px; padding: 0 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--wa-need) 55%, transparent); color: var(--wa-need); background: none; font-weight: 600; }
   .pe-pg-end > button.pe-del-page:hover { background: color-mix(in srgb, var(--wa-need) 10%, transparent); }
   @media (prefers-reduced-motion: reduce) { .pe-row-b { animation: none; } .pe-row-ch { transition: none; } }
-  /* The page's start card and its Add a tile (Jesse's pick A, 2026-12-17). */
-  .pe-start { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; }
-  .pe-start-card {
-    display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px;
-    background: color-mix(in srgb, var(--wa-accent) 9%, var(--wa-card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-accent) 28%, var(--wa-line));
-  }
-  .pe-start-pic { position: relative; flex: none; width: 62px; height: 52px; border-radius: 13px; background: var(--wa-bg); display: grid; place-items: center; }
-  .pe-start-pic > i {
-    width: 40px; height: 28px; border-radius: 8px;
-    background: linear-gradient(160deg, color-mix(in srgb, var(--wa-hue-amber, #e8b84a) 90%, #fff), color-mix(in srgb, var(--wa-hue-amber, #e8b84a) 55%, #000));
-  }
-  .pe-start-pic > svg { position: absolute; right: 6px; bottom: 4px; width: 18px; height: 18px; color: var(--wa-ink); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
-  .pe-start-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .pe-start-t > b { font-size: 14.5px; font-weight: 650; color: var(--wa-ink); }
-  .pe-start-t > span { font-size: 12.5px; line-height: 1.45; color: var(--wa-muted); }
-  button.pe-start-add {
-    display: flex; align-items: center; justify-content: center; gap: 8px; height: 42px; border: 0; border-radius: 12px;
-    background: var(--wa-primary-bg); color: var(--wa-primary-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
-    transition: filter .15s ease-out, transform .2s cubic-bezier(.3, 1.45, .5, 1);
-  }
-  button.pe-start-add:hover:not(:disabled) { filter: brightness(1.08); }
-  button.pe-start-add:active:not(:disabled) { transform: scale(.98); }
-  button.pe-start-add:disabled { opacity: .5; cursor: default; }
-  button.pe-start-add:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  button.pe-start-add svg { width: 15px; height: 15px; }
   .pe-no-tile {
     display: flex; align-items: center; gap: 10px; margin: 12px 0 0; padding: 10px 12px;
     border: 1px dashed var(--wa-line-strong); border-radius: var(--wa-lc-r);

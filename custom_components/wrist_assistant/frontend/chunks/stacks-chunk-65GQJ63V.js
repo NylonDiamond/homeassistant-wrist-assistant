@@ -1,10 +1,10 @@
-import{A as z}from"./stacks-chunk-457BCOA5.js";import{$,X as g,ga as T}from"./stacks-chunk-WNM26MCM.js";import{j as u}from"./stacks-chunk-NT7H7GQF.js";import{Jg as y,kh as d}from"./stacks-chunk-3L7W6FJA.js";import{i as v,l as h,oa as k}from"./stacks-chunk-GFPXFCFC.js";import{b as c,f as n,g as m,i as s}from"./stacks-chunk-LCNNL3CX.js";function U(e,a,t,o,i){if(e===void 0)return[];let p=$(e,a,t)?.owners??[];return o.flatMap(r=>{if(!p.some(l=>g(l,r.ownerId)))return[];let b=T(e,r.ownerId,a),x=b.findIndex(l=>g(l.id,t));if(x<0)return[];let f={ownerId:r.ownerId,name:r.name,kind:r.kind,place:x+1,count:b.length,hidden:b[x].hidden,...r.platform===void 0?{}:{platform:r.platform}},D=i===void 0?void 0:Object.entries(i.owners).find(([l])=>g(l,r.ownerId))?.[1];return i!==void 0&&(f.sync=k(D?.[a])),[f]})}var O=400;function _(e,a,t){let o=!1,i,p;return Promise.resolve().then(()=>y(e,r=>{o||r.kind!==a||(i!==void 0&&clearTimeout(i),i=setTimeout(()=>{i=void 0,o||t()},O))})).then(r=>{o?r().catch(()=>{}):p=r},()=>{}),()=>{o=!0,i!==void 0&&clearTimeout(i),i=void 0,p?.().catch(()=>{}),p=void 0}}function P(e){let a=e%100,t=a>=11&&a<=13?"th":e%10===1?"st":e%10===2?"nd":e%10===3?"rd":"th";return`${e}${t}`}function E(e,a){let t=a==="status_pages"?"status page":"page";return e.count<=1?`Its only ${t}`:`${P(e.place)} of ${e.count} ${t}s`}function R(e){return e.sync==="delivered"?"Synced":e.sync==="waiting"?`Waiting for the ${v(e.kind,e.platform)}`:""}function F(e){return e.lines.length===0?n`<div class="oed"><p class="oed-none">On no device yet. Tick a device over the preview to put it there.</p></div>`:n`<div class="oed" role="list">
-    ${e.lines.map(a=>{let t=e.colorOf(a.ownerId),o=R(a),i=E(a,e.kind);return n`<div class="oed-row ${a.hidden?"hidden":""}" role="listitem" style=${t===void 0?"":`--dc:${t}`}>
+import{A as z}from"./stacks-chunk-N6PL665B.js";import{$,X as g,ga as T}from"./stacks-chunk-WNM26MCM.js";import{j as x}from"./stacks-chunk-NT7H7GQF.js";import{Jg as y,kh as d}from"./stacks-chunk-3L7W6FJA.js";import{i as v,l as h,oa as k}from"./stacks-chunk-GFPXFCFC.js";import{b as c,f as t,g as m,i as s}from"./stacks-chunk-LCNNL3CX.js";function U(e,a,n,o,i){if(e===void 0)return[];let p=$(e,a,n)?.owners??[];return o.flatMap(r=>{if(!p.some(l=>g(l,r.ownerId)))return[];let u=T(e,r.ownerId,a),b=u.findIndex(l=>g(l.id,n));if(b<0)return[];let f={ownerId:r.ownerId,name:r.name,kind:r.kind,place:b+1,count:u.length,hidden:u[b].hidden,...r.platform===void 0?{}:{platform:r.platform}},D=i===void 0?void 0:Object.entries(i.owners).find(([l])=>g(l,r.ownerId))?.[1];return i!==void 0&&(f.sync=k(D?.[a])),[f]})}var O=400;function _(e,a,n){let o=!1,i,p;return Promise.resolve().then(()=>y(e,r=>{o||r.kind!==a||(i!==void 0&&clearTimeout(i),i=setTimeout(()=>{i=void 0,o||n()},O))})).then(r=>{o?r().catch(()=>{}):p=r},()=>{}),()=>{o=!0,i!==void 0&&clearTimeout(i),i=void 0,p?.().catch(()=>{}),p=void 0}}function P(e){let a=e%100,n=a>=11&&a<=13?"th":e%10===1?"st":e%10===2?"nd":e%10===3?"rd":"th";return`${e}${n}`}function E(e,a){let n=a==="status_pages"?"status page":"page";return e.count<=1?`Its only ${n}`:`${P(e.place)} of ${e.count} ${n}s`}function R(e){return e.sync==="delivered"?"Synced":e.sync==="waiting"?`Waiting for the ${v(e.kind,e.platform)}`:""}function F(e){return e.lines.length===0?t`<div class="oed"><p class="oed-none">On no device yet. Tick a device over the preview to put it there.</p></div>`:t`<div class="oed" role="list">
+    ${e.lines.map(a=>{let n=e.colorOf(a.ownerId),o=R(a),i=E(a,e.kind);return t`<div class="oed-row ${a.hidden?"hidden":""}" role="listitem" style=${n===void 0?"":`--dc:${n}`}>
         <span class="oed-name"><span class="oed-glyph" aria-hidden="true">${d(a.kind==="iphone"?"phone":"watch")}</span><span class="oed-n" title=${a.name}>${a.name}</span></span>
-        ${e.onOpenBoard===void 0?n`<span class="oed-place">${i}</span>`:n`<button type="button" class="oed-place link" title=${`Open ${a.name}'s board to change the order`}
+        ${e.onOpenBoard===void 0?t`<span class="oed-place">${i}</span>`:t`<button type="button" class="oed-place link" title=${`Open ${a.name}'s board to change the order`}
               @click=${()=>e.onOpenBoard(a.ownerId)}>${i}</button>`}
-        ${o===""?s:n`<span class="oed-sync ${a.sync??""}">${o}</span>`}
-        ${e.kind==="status_pages"?s:n`<label class="oed-hide" title=${a.hidden?`Hidden on ${a.name}. It keeps its place there.`:`Hide it on ${a.name}. It keeps its place there.`}>
+        ${o===""?s:t`<span class="oed-sync ${a.sync??""}">${o}</span>`}
+        ${e.kind==="status_pages"?s:t`<label class="oed-hide" title=${a.hidden?`Hidden on ${a.name}. It keeps its place there.`:`Hide it on ${a.name}. It keeps its place there.`}>
           <span>Hide here</span>
           <input type="checkbox" role="switch" .checked=${a.hidden} ?disabled=${e.busy}
             @change=${p=>e.onHide(a.ownerId,p.target.checked)} />
@@ -31,32 +31,32 @@ import{A as z}from"./stacks-chunk-457BCOA5.js";import{$,X as g,ga as T}from"./st
   .oed-sync.delivered { color: var(--wa-green); }
   .oed-sync.waiting { color: var(--wa-amber); }
   .oed-hide { grid-area: hide; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--wa-muted); cursor: pointer; white-space: nowrap; }
-`;var I=typeof navigator<"u"&&/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent),L=I?"\u2318":"Ctrl+";function S(e){return a=>{let t=a.target;a.key==="Enter"?(a.preventDefault(),e.onCommit(),t.blur()):a.key==="Escape"&&(a.preventDefault(),a.stopPropagation(),e.onCancel(),t.blur())}}var H=m`<path d="M10.8 2.7l2.5 2.5L5.6 12.9l-3.1.6.6-3.1 7.7-7.7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;function G(e){let a=e.typed??e.name;return n`<span class="pe-name" data-size=${a===""?e.placeholder:a}>
+`;var I=typeof navigator<"u"&&/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent),L=I?"\u2318":"Ctrl+";function S(e){return a=>{let n=a.target;a.key==="Enter"?(a.preventDefault(),e.onCommit(),n.blur()):a.key==="Escape"&&(a.preventDefault(),a.stopPropagation(),e.onCancel(),n.blur())}}var H=m`<path d="M10.8 2.7l2.5 2.5L5.6 12.9l-3.1.6.6-3.1 7.7-7.7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;function G(e){let a=e.typed??e.name;return t`<span class="pe-name" data-size=${a===""?e.placeholder:a}>
     <input type="text" class="pe-name-in" size="1" aria-label=${e.label} title=${`${e.label}. Click to rename.`} placeholder=${e.placeholder}
-      spellcheck="false" autocomplete="off" .value=${u(a)} ?disabled=${e.disabled}
-      @input=${t=>e.onInput(t.target.value)}
+      spellcheck="false" autocomplete="off" .value=${x(a)} ?disabled=${e.disabled}
+      @input=${n=>e.onInput(n.target.value)}
       @keydown=${S(e)}
       @blur=${()=>e.onCommit()} />
     <svg class="pe-name-pen" viewBox="0 0 16 16" aria-hidden="true">${H}</svg>
-  </span>`}function Q(e){let a=e.typed??e.name;return n`<label class="field pe-page-name"><span>Name</span>
-    <input type="text" aria-label=${e.label} placeholder=${e.placeholder} autocomplete="off" .value=${u(a)} ?disabled=${e.disabled}
-      @input=${t=>e.onInput(t.target.value)}
+  </span>`}function Q(e){let a=e.typed??e.name;return t`<label class="field pe-page-name"><span>Name</span>
+    <input type="text" aria-label=${e.label} placeholder=${e.placeholder} autocomplete="off" .value=${x(a)} ?disabled=${e.disabled}
+      @input=${n=>e.onInput(n.target.value)}
       @keydown=${S(e)}
-      @blur=${()=>e.onCommit()} /></label>`}var C="On no device yet";function ee(e){return e.length===0?C:e.length<=2?`On ${e.join(" and ")}`:`On ${e.length} devices`}function ae(e){return n`<button type="button" class="pe-pp" aria-haspopup="dialog" aria-expanded=${e.open?"true":"false"}
-    aria-label=${e.label} title=${e.title} @click=${e.onClick}>${d("grid")}</button>`}function te(e,a){return a===void 0?n`<span class="pe-bar-meta">${e}</span>`:n`<span class="pe-bar-meta">${e} · <span title=${a}>Shared</span></span>`}function ne(e){return n`<span class="pe-bar-undo">
+      @blur=${()=>e.onCommit()} /></label>`}var C="On no device yet";function ee(e){return e.length===0?C:e.length<=2?`On ${e.join(" and ")}`:`On ${e.length} devices`}function ae(e){return t`<button type="button" class="pe-pp" aria-haspopup="dialog" aria-expanded=${e.open?"true":"false"}
+    aria-label=${e.label} title=${e.title} @click=${e.onClick}>${d("grid")}</button>`}function ne(e,a){return a===void 0?t`<span class="pe-bar-meta">${e}</span>`:t`<span class="pe-bar-meta">${e} · <span title=${a}>Shared</span></span>`}function te(e){return t`<span class="pe-bar-undo">
     <button type="button" class="tb-btn icon pe-bar-icon" ?disabled=${!e.canUndo} title=${`Undo (${L}Z)`} aria-label="Undo"
       @click=${e.onUndo}>${d("undo")}</button>
     <button type="button" class="tb-btn icon pe-bar-icon" ?disabled=${!e.canRedo} title=${I?"Redo (\u21E7\u2318Z)":"Redo (Ctrl+Y)"} aria-label="Redo"
       @click=${e.onRedo}>${d("redo")}</button>
-  </span>`}function ie(e){return!e.dirty&&!e.saving?n`<span class="pe-saved" role="status" title=${`Everything here is saved. ${e.reach}`}>${d("check")}<span>Saved</span></span>`:n`${e.saving?s:n`<span class="pe-unsaved" role="status" title="Not saved yet"><i class="pe-unsaved-dot" aria-hidden="true"></i><span>Unsaved changes</span></span>`}
+  </span>`}function ie(e){return!e.dirty&&!e.saving?t`<span class="pe-saved" role="status" title=${`Everything here is saved. ${e.reach}`}>${d("check")}<span>Saved</span></span>`:t`${e.saving?s:t`<span class="pe-unsaved" role="status" title="Not saved yet"><i class="pe-unsaved-dot" aria-hidden="true"></i><span>Unsaved changes</span></span>`}
     <button type="button" class="primary save dirty pe-save" ?disabled=${e.saving}
-      title=${`Save (${L}S). ${e.reach}`} @click=${e.onSave}>${e.saving?"Saving\u2026":"Save"}</button>`}var w="wa-page-editor-help";function re(){try{return globalThis.localStorage.getItem(w)==="1"}catch{return!1}}function oe(e){try{e?globalThis.localStorage.setItem(w,"1"):globalThis.localStorage.removeItem(w)}catch{}}function pe(e,a){return n`<button type="button" class="tb-btn pe-bar-help ${e?"on":""}" aria-pressed=${e?"true":"false"} title=${e?"Hide the hints on the stage and under the settings":"Show the hints on the stage and under the settings"}
-    @click=${a}>Hints</button>`}function de(e){let a=(t,o)=>{let i=e.kind===t&&!e.duo;return n`<button type="button" class="pe-seg-btn ${i?"on":""}" aria-pressed=${i?"true":"false"}
-      title=${t==="watch"?"Preview on a watch":h("Preview on an iPhone","Preview on a phone")}
-      @click=${()=>{i||(z(t),e.onPick(t))}}>${o}</button>`};return n`<div class="pe-seg" role="group" aria-label="Preview on" title="What the page is drawn on. Nothing is changed on any device.">
+      title=${`Save (${L}S). ${e.reach}`} @click=${e.onSave}>${e.saving?"Saving\u2026":"Save"}</button>`}var w="wa-page-editor-help";function re(){try{return globalThis.localStorage.getItem(w)==="1"}catch{return!1}}function oe(e){try{e?globalThis.localStorage.setItem(w,"1"):globalThis.localStorage.removeItem(w)}catch{}}function pe(e,a){return t`<button type="button" class="tb-btn pe-bar-help ${e?"on":""}" aria-pressed=${e?"true":"false"} title=${e?"Hide the hints on the stage and under the settings":"Show the hints on the stage and under the settings"}
+    @click=${a}>Hints</button>`}function de(e){let a=(n,o)=>{let i=e.kind===n&&!e.duo;return t`<button type="button" class="pe-seg-btn ${i?"on":""}" aria-pressed=${i?"true":"false"}
+      title=${n==="watch"?"Preview on a watch":h("Preview on an iPhone","Preview on a phone")}
+      @click=${()=>{i||(z(n),e.onPick(n))}}>${o}</button>`};return t`<div class="pe-seg" role="group" aria-label="Preview on" title="What the page is drawn on. Nothing is changed on any device.">
     ${a("watch","Watch")}
     ${a("iphone",h("iPhone","Phone"))}
-    ${e.phones?n`<button type="button" class="pe-seg-btn ${e.duo?"on":""}" aria-pressed=${e.duo?"true":"false"}
+    ${e.phones?t`<button type="button" class="pe-seg-btn ${e.duo?"on":""}" aria-pressed=${e.duo?"true":"false"}
       title="${h("Side by side: a watch and an iPhone","Side by side: a watch and a phone")}" @click=${()=>{e.duo||e.onBoth()}}>Both</button>`:s}
   </div>`}var se=c`
   /* The editor bar (renderTopBar): one row the mock's 58px tall, All
@@ -337,31 +337,6 @@ import{A as z}from"./stacks-chunk-457BCOA5.js";import{$,X as g,ga as T}from"./st
   .pe-pg-end > button.pe-del-page { height: 30px; padding: 0 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--wa-need) 55%, transparent); color: var(--wa-need); background: none; font-weight: 600; }
   .pe-pg-end > button.pe-del-page:hover { background: color-mix(in srgb, var(--wa-need) 10%, transparent); }
   @media (prefers-reduced-motion: reduce) { .pe-row-b { animation: none; } .pe-row-ch { transition: none; } }
-  /* The page's start card and its Add a tile (Jesse's pick A, 2026-12-17). */
-  .pe-start { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; }
-  .pe-start-card {
-    display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px;
-    background: color-mix(in srgb, var(--wa-accent) 9%, var(--wa-card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-accent) 28%, var(--wa-line));
-  }
-  .pe-start-pic { position: relative; flex: none; width: 62px; height: 52px; border-radius: 13px; background: var(--wa-bg); display: grid; place-items: center; }
-  .pe-start-pic > i {
-    width: 40px; height: 28px; border-radius: 8px;
-    background: linear-gradient(160deg, color-mix(in srgb, var(--wa-hue-amber, #e8b84a) 90%, #fff), color-mix(in srgb, var(--wa-hue-amber, #e8b84a) 55%, #000));
-  }
-  .pe-start-pic > svg { position: absolute; right: 6px; bottom: 4px; width: 18px; height: 18px; color: var(--wa-ink); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
-  .pe-start-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .pe-start-t > b { font-size: 14.5px; font-weight: 650; color: var(--wa-ink); }
-  .pe-start-t > span { font-size: 12.5px; line-height: 1.45; color: var(--wa-muted); }
-  button.pe-start-add {
-    display: flex; align-items: center; justify-content: center; gap: 8px; height: 42px; border: 0; border-radius: 12px;
-    background: var(--wa-primary-bg); color: var(--wa-primary-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
-    transition: filter .15s ease-out, transform .2s cubic-bezier(.3, 1.45, .5, 1);
-  }
-  button.pe-start-add:hover:not(:disabled) { filter: brightness(1.08); }
-  button.pe-start-add:active:not(:disabled) { transform: scale(.98); }
-  button.pe-start-add:disabled { opacity: .5; cursor: default; }
-  button.pe-start-add:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  button.pe-start-add svg { width: 15px; height: 15px; }
   .pe-no-tile {
     display: flex; align-items: center; gap: 10px; margin: 12px 0 0; padding: 10px 12px;
     border: 1px dashed var(--wa-line-strong); border-radius: var(--wa-lc-r);
@@ -410,4 +385,4 @@ import{A as z}from"./stacks-chunk-457BCOA5.js";import{$,X as g,ga as T}from"./st
      a hint marked keep (an empty list, why a setting is greyed) still shows,
      as the complication editor's "?" does. */
   .insp-body[data-help="off"] .hint:not(.warn):not(.err):not(.keep):not([role="status"]):not(.value-pop .hint) { display: none; }
-`;export{U as a,_ as b,F as c,W as d,G as e,Q as f,C as g,ee as h,ae as i,te as j,ne as k,ie as l,re as m,oe as n,pe as o,de as p,se as q};
+`;export{U as a,_ as b,F as c,W as d,G as e,Q as f,C as g,ee as h,ae as i,ne as j,te as k,ie as l,re as m,oe as n,pe as o,de as p,se as q};

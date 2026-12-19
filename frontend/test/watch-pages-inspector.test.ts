@@ -319,15 +319,13 @@ describe("the breadcrumb", () => {
     click(inspector(el), `class="pe-path-back"`);
     expect(el.selectedTileId).toBeUndefined();
     const text = flat(inspector(el));
-    // The page's view has no head of its own: the start card comes first,
-    // then the page's This page list.
     expect(text).not.toContain(`<div class="insp-head">`);
-    expect(text).toMatch(/<div class="pe-page-insp">\s*<div class="pe-start">/);
-    expect(text).toContain(`<div class="pe-rows-h">This page</div>`);
-    expect(text).toMatch(/<label class="field pe-page-name"><span>Name<\/span>\s*<input type="text" aria-label=Page name/);
+    expect(text).toContain("<h2>Page settings</h2>");
+    expect(text).toContain(`class="tile-list"`);
+    expect(text).not.toContain(`class="field pe-page-name"`);
     expect(text).not.toContain("pe-back");
     expect(text).not.toContain("pe-path-back");
-    expect(text).toContain(`<b>Colors</b>`);
+    expect(text).toContain(`<b>Colors and background</b>`);
   });
 
   it("has no Page | Tile switch: the page's settings show while no tile is selected, and a tile's only tabs are its own settings'", () => {
@@ -353,7 +351,55 @@ describe("the breadcrumb", () => {
 });
 
 describe("Collapse all", () => {
-  it("is not offered for a tile: no part folds in any tab, only Background and effects by its own row, Hold and slide neither, and a fold kept from before is ignored", () => {
+  it("keeps wide effects and standard Look independent across editor resizes", () => {
+    const el = editor(hallPage(), DIMMER) as Editor & { inspectorColumnStyle(): string };
+    el.inspectorWidth = 395;
+    el.hostWidth = 1999;
+    const standard = el.inspectorColumnStyle();
+    expect(standard).toContain("395px");
+    expect(tileTab(el, "look")).not.toContain('class="look-details"');
+    click(inspector(el), "data-fold=look");
+
+    el.hostWidth = 2000;
+    expect(el.inspectorColumnStyle()).toContain("--pe-insp-col:880px");
+    el.hostWidth = 3750;
+    expect(el.inspectorColumnStyle()).toContain("--pe-insp-col:1650px");
+    const wide = tileTab(el, "look");
+    for (const id of ["look", "on", "visibility"]) {
+      expect(wide.split(`data-fold=${id}>`)[1]?.split("</button>")[0]).toContain("aria-expanded=true");
+    }
+    expect(wide).toContain('class="look-details"');
+    expect(backRow(wide)).toContain("aria-expanded=true");
+    expect(wide.indexOf('class="ts-back-h"')).toBeGreaterThan(wide.indexOf("data-fold=visibility"));
+    expect(wide).toContain("data-part=border");
+    click(inspector(el), 'class="ts-back-h"');
+    el.wideInspectorWidth = 1350;
+    el.hostWidth = 1920;
+    expect(el.inspectorColumnStyle()).toBe(standard);
+    expect(tileTab(el, "look")).not.toContain("data-group=back ");
+    expect(tileTab(el, "look").split("data-fold=look>")[1]?.split("</button>")[0]).toContain("aria-expanded=false");
+    el.hostWidth = 3750;
+    expect(el.inspectorColumnStyle()).toContain("--pe-insp-col:1350px");
+    expect(backRow(tileTab(el, "look"))).toContain("aria-expanded=false");
+    openTileFoldOf(el.uiState, "border", true);
+    expect(backRow(tileTab(el, "look"))).toContain("aria-expanded=true");
+  });
+
+  it("opens the first Look section by default and reveals direct jumps", () => {
+    const el = editor(hallPage(), DIMMER);
+    const expanded = (key: string) => tileTab(el, "look").split(`data-fold=${key}>`)[1]?.split("</button>")[0];
+    expect(expanded("look")).toContain("aria-expanded=true");
+    expect(expanded("on")).toContain("aria-expanded=false");
+    expect(expanded("visibility")).toContain("aria-expanded=false");
+    click(inspector(el), "data-fold=look");
+    expect(expanded("look")).toContain("aria-expanded=false");
+    openTileFoldOf(el.uiState, "color");
+    openTileFoldOf(el.uiState, "text");
+    openTileFoldOf(el.uiState, "size");
+    for (const key of ["look", "on", "visibility"]) expect(expanded(key)).toContain("aria-expanded=true");
+  });
+
+  it("keeps Look folds independent of saved controls and leaves Interaction available", () => {
     storage.data[FOLD_STORE_KEY] = JSON.stringify({ "tile-settings:text": false, "tile-settings:icon": false, "tile-settings:border": false, "tile-settings:action": false });
     const el = editor(hallPage(), DIMMER);
     for (const tab of ["look", "tap"] as const) {
@@ -365,8 +411,7 @@ describe("Collapse all", () => {
     }
     // Hold and slide draws its pad open, under Interaction.
     expect(group(tileTab(el, "tap"), "slide")).toContain(`<div class="ts-pad" role="group" aria-label="Hold and slide directions">`);
-    // Background and effects is the one fold: shut at first, its parts not
-    // drawn, and its row opens and shuts it.
+    // Background and effects renders its controls on demand.
     let text = tileTab(el, "look");
     expect(backRow(text)).toContain(`aria-expanded=false`);
     expect(text).not.toContain("data-group=back ");
@@ -391,8 +436,12 @@ describe("Collapse all", () => {
   it("is gone from the page's view: its rows open by their own click, whatever the fold memory holds", () => {
     storage.data[FOLD_STORE_KEY] = JSON.stringify({ "page-settings:devices": false, "page-settings:look": false, "page-settings:switcher": false, "page-settings:watch": false });
     const el = editor(hallPage());
-    // Closed at first: each row says what it holds, its card not drawn.
     let text = flat(inspector(el));
+    expect(text).toMatch(/data-row=tiles [^>]*>\s*<button [^>]*aria-expanded=true/);
+    expect(text).toContain(`class="tile-list"`);
+    click(inspector(el), "data-row=tiles");
+    text = flat(inspector(el));
+    expect(text).not.toContain(`class="tile-list"`);
     for (const row of PAGE_ROWS) expect(text, row).toMatch(new RegExp(`<div class="pe-row pe-row-fold " data-row=${row} [^>]*>\\s*<button type="button" class="pe-row-h" aria-expanded=false`));
     expect(text).not.toContain("pe-row-b");
     expect(pageTitles(text)).toEqual([]);
@@ -600,7 +649,7 @@ describe("the tile's cards", () => {
     expect(css).toMatch(/\.layout\.pe-layout\.pe-wide \{\s*grid-template-columns: minmax\(0, 1fr\) 8px var\(--pe-insp-col, /);
     for (const tile of [DIMMER, undefined]) {
       const el = editor(hallPage(), tile) as Editor & { inspectorColumnStyle(): string };
-      expect(el.inspectorColumnStyle(), String(tile)).toBe("--pe-insp-col:clamp(340px, 540px, calc(100% - 428px))");
+      expect(el.inspectorColumnStyle(), String(tile)).toBe("--pe-insp-col:clamp(340px, 446px, calc(100% - 428px))");
     }
     // The head never sticks.
     expect(css).not.toMatch(/\.pe-strip \{[^}]*sticky/);
@@ -763,22 +812,18 @@ describe("the tile's cards", () => {
 });
 
 describe("the inspector with no tile", () => {
-  it("holds the page's settings: the start card, then This page (the Name, then Devices, Colors, On the watch and In the page switcher, each opening its card) and Delete page", () => {
+  it("shows Tiles before the page settings and Delete page last", () => {
     const closed = flat(inspector(editor(hallPage())));
-    // No head over the page's view, as a tile's has none: the start card
-    // comes first with Add a tile, then the list, lit in the first color of
-    // the page's theme.
     expect(closed).not.toContain(`<div class="insp-head">`);
-    expect(closed).toMatch(/<div class="pe-page-insp">\s*<div class="pe-start">\s*<div class="pe-start-card">/);
-    expect(closed).toMatch(/<div class="pe-start-t">\s*<b>Click a tile to change it<\/b>/);
-    expect(closed).toMatch(/<button type="button" class="pe-start-add" \?disabled=false[^>]*>.*<span>Add a tile<\/span><\/button>/s);
-    expect(closed).toMatch(/<div class="ts-root ts-insp pe-pg pe-pg-list" style=--ts-tile:#[0-9A-F]{6}>\s*<div class="pe-rows-h">This page<\/div>/);
-    const order = [`<div class="pe-start">`, `<div class="pe-rows-h">This page</div>`, "aria-label=Page name", ...PAGE_ROWS.map((r) => `data-row=${r} `), `<div class="pe-pg-end"`, ">Delete page</button>"].map((p) => closed.indexOf(p));
+    expect(closed).toContain("<h2>Page settings</h2>");
+    expect(closed).toContain(`class="pe-start-add" ?disabled=false`);
+    expect(closed).toContain(`class="tile-list"`);
+    const order = [`<div class="studio-heading">`, "data-row=tiles ", ...PAGE_ROWS.map((r) => `data-row=${r} `), `<div class="pe-pg-end"`, ">Delete page</button>"].map((p) => closed.indexOf(p));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // Each row says what it holds; closed, its card is not drawn.
     expect([...closed.matchAll(/<span class="pe-row-t"><b>([^<]+)<\/b><small>([^<]*)<\/small>/g)].map((m) => [m[1], m[2]])).toEqual([
-      ["Devices", "On no device yet"], ["Colors", watchThemeDisplayName("neonLagoon")], ["On the watch", "Tiles you place"], ["In the page switcher", "Shown"],
+      ["Tiles", "2 tiles · Select one to edit"], ["Devices", "On no device yet"], ["Colors and background", watchThemeDisplayName("neonLagoon")], ["On the watch", "Tiles you place"], ["In the page switcher", "Shown"],
     ]);
     expect(pageTitles(closed)).toEqual([]);
     // The old line under the page's card is the start card's now.
@@ -804,12 +849,12 @@ describe("the inspector with no tile", () => {
     expect(text).not.toContain("Duplicate page");
   });
 
-  it("stands the start card, This page's rows and Delete page in one column, each open row's card under its row, by CSS alone", () => {
+  it("keeps the heading, settings rows and Delete page in one column, each open row's card under its row, by CSS alone", () => {
     const text = openPage(hallPage());
     expect(text).not.toContain("pe-insp-cols");
     expect(text).not.toContain("--pe-cols");
     expect(text).not.toContain("pe-pg-side");
-    const at = [`<div class="pe-start">`, `<div class="ts-root ts-insp pe-pg pe-pg-list"`, `<div class="pe-rows">`, `<section class="ts-grp ts-look pe-pg-card`, `<div class="pe-pg-end"`].map((p) => text.indexOf(p));
+    const at = [`<div class="studio-heading">`, `<div class="ts-root ts-insp pe-pg pe-pg-list"`, `<div class="pe-rows">`, `<section class="ts-grp ts-look pe-pg-card`, `<div class="pe-pg-end"`].map((p) => text.indexOf(p));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     // Each card stands in its own row's body.
@@ -827,8 +872,8 @@ describe("the inspector with no tile", () => {
 
   it("says to add a tile on a page with none", () => {
     const text = flat(inspector(editor(hallPage({ items: [] }))));
-    expect(text).toMatch(/<div class="pe-start-t">\s*<b>This page has no tiles yet<\/b>/);
-    expect(text).toMatch(/class="pe-start-add" [^>]*>.*Add a tile<\/span><\/button>/s);
+    expect(text).toContain("This page has no tiles yet");
+    expect(text).toContain("<span>Add tile</span>");
     expect(text).not.toContain("Click a tile to change it");
     expect(text).not.toContain("Click a tile to edit it.");
     // The start card says it alone: no second line at the foot.
