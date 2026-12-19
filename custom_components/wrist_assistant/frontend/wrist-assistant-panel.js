@@ -238,12 +238,13 @@ import{c as Or,d as vc,e as bc,f as yc,g as Xv,h as Sn,i as Zv,j as Jv,k as eb}f
   /* Its cards in one row that scrolls sideways, their pictures smaller
      than the pages', so the card stays as tall as Settings beside it. */
   .db-comps .hl-shelf .hl-lines.strip {
-    display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
+    display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
     margin: 0 -6px; padding: 0 6px 6px;
   }
-  .db-comps .hl-shelf .hl-lines.strip > .hl-line { flex: none; width: max-content; min-width: 118px; max-width: 230px; }
-  .db-comps .hl-shelf .hl-lines.strip > .hl-line.hl-new { width: 118px; }
-  .db-comps .hl-shelf .hl-lines.strip .hl-pic { zoom: .7; }
+  .db-comps .hl-shelf .hl-lines.strip > .hl-line { flex: none; width: max-content; min-width: 96px; max-width: 210px; }
+  .db-comps .hl-shelf .hl-lines.strip > .hl-line.hl-new { width: 84px; min-width: 84px; }
+  .db-comps .hl-shelf .hl-line.hl-new button.hl-new-btn { padding: 10px 6px; font-size: 13px; }
+  .db-comps .hl-shelf .hl-lines.strip .hl-pic { zoom: .62; }
   .db-comps .hl-shelf .hl-line.hl-new button.hl-new-btn { min-height: 100%; }
 
   .db-quiet { min-width: 0; padding: 4px; border-radius: 16px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 8%, transparent); }
