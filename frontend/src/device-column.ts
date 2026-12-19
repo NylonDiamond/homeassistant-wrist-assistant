@@ -222,23 +222,66 @@ export function deviceSettingsRows(sections: readonly DeviceColumnSection[]): De
   return sections.filter((s) => s.title !== undefined).flatMap((s) => s.rows);
 }
 
-/** The Settings card on a device's page: its name and a way to find a
- * setting, then every group as a row in two columns, read down the left
- * column first. A row opens its group. */
-export function renderDeviceSettingsCard(rows: readonly DeviceColumnRow[], href: (path: string) => string, onGo: (path: string) => void, onFind: () => void): TemplateResult {
+/** What the Settings card holds besides its rows: the open group, if one
+ * is, and the Settings page's own parts (save controls, notice, a search's
+ * results). */
+export interface SettingsCardOpen {
+  /** The row open under the rows, or undefined when none is. */
+  openKey?: string;
+  /** The open group's settings. */
+  body?: TemplateResult | typeof nothing;
+  /** A search's results, drawn in place of an open group. */
+  results?: TemplateResult | typeof nothing;
+  /** The save controls of the group on show. */
+  end?: TemplateResult | typeof nothing;
+  notice?: TemplateResult | typeof nothing;
+  /** Where a click on the open row goes, which shuts it: the device's page. */
+  closePath: string;
+  /** The search field gets the focus: the Settings page is opened under it. */
+  onFindFocus: () => void;
+}
+
+/** The Settings card on a device's page: its name and the search, then every
+ * group as a row in two columns, read down the left column first. A row
+ * opens its group inside the card, under the rows, on the same page (Jesse,
+ * 2026-12-19: going to another page for a setting was a bother); the open
+ * row again shuts it. */
+export function renderDeviceSettingsCard(rows: readonly DeviceColumnRow[], href: (path: string) => string, onGo: (path: string) => void, search: TemplateResult, open: SettingsCardOpen): TemplateResult {
   const half = Math.ceil(rows.length / 2);
-  return html`<section class="db-card db-sets" aria-label="Settings">
+  const go = (r: DeviceColumnRow) => (e: MouseEvent) => {
+    if (!isPlain(e)) return;
+    e.preventDefault();
+    const shut = r.key === open.openKey;
+    onGo(shut ? open.closePath : r.path);
+    if (shut) return;
+    // Bring the opened group into view when it opens far down the screen.
+    const card = (e.currentTarget as HTMLElement).closest(".db-sets");
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const box = card?.querySelector<HTMLElement>(".db-open");
+      if (box !== null && box !== undefined && box.getBoundingClientRect().top > innerHeight * 0.6) box.scrollIntoView({ block: "start", behavior: "smooth" });
+    }));
+  };
+  const showing = open.results !== undefined && open.results !== nothing ? open.results
+    : open.openKey === undefined ? undefined : open.body;
+  return html`<section class="db-card db-sets ${open.openKey === undefined ? "" : "opened"}" aria-label="Settings">
     <div class="db-h">
       <h3>Settings</h3>
-      <button type="button" class="db-find" @click=${onFind}>${uiIcon("search")}<span>Find a setting</span></button>
+      <div class="db-search stack-find" @focusin=${open.onFindFocus}>${search}</div>
+      <div class="wa-wr-end hb-cend stack-save db-save">${open.end ?? nothing}</div>
     </div>
+    ${open.notice ?? nothing}
     <div class="db-rows" style=${`--db-rows:${Math.max(1, half)}`}>
-      ${rows.map((r, i) => html`<a class="db-set ${i === 0 || i === half ? "top" : ""}" data-set=${r.key} href=${href(r.path)} @click=${goLink(r.path, onGo)}>
-        <span class="db-ic" aria-hidden="true" style=${`--tint:${r.hue}`}>${uiIcon(r.icon)}</span>
-        <span class="db-t"><b>${r.label}</b><small>${r.sub}</small></span>
-        ${unsavedBadge(r.unsaved ?? 0)}<span class="db-go" aria-hidden="true">${uiIcon("right")}</span>
-      </a>`)}
+      ${rows.map((r, i) => {
+        const on = r.key === open.openKey;
+        return html`<a class="db-set ${i === 0 || i === half ? "top" : ""} ${on ? "on" : ""}" data-set=${r.key} href=${href(on ? open.closePath : r.path)}
+          aria-expanded=${on ? "true" : "false"} @click=${go(r)}>
+          <span class="db-ic" aria-hidden="true" style=${`--tint:${r.hue}`}>${uiIcon(r.icon)}</span>
+          <span class="db-t"><b>${r.label}</b><small>${r.sub}</small></span>
+          ${unsavedBadge(r.unsaved ?? 0)}<span class="db-go" aria-hidden="true">${uiIcon("right")}</span>
+        </a>`;
+      })}
     </div>
+    ${showing === undefined ? nothing : html`<div class="db-open hb-own pref-body ${open.results !== undefined && open.results !== nothing ? "results" : ""}">${showing}</div>`}
   </section>`;
 }
 
@@ -285,14 +328,27 @@ export const deviceBoardStyles = css`
   .db-sets { padding: 18px 10px 10px; }
   .db-h { display: flex; align-items: center; gap: 12px; padding: 0 12px 12px; }
   .db-h h3 { margin: 0; font: 620 18px/1.2 var(--wa-font); letter-spacing: -.015em; color: var(--wa-ink); }
-  button.db-find {
-    margin-left: auto; width: min(240px, 50%); display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 11px; box-sizing: border-box;
-    border: 0; border-radius: 10px; background: color-mix(in srgb, var(--wa-ink) 4%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 8%, transparent);
-    font: inherit; font-size: 13px; color: var(--wa-faint); cursor: text; text-align: left;
+  .db-h { flex-wrap: wrap; }
+  .db-search { margin-left: auto; width: min(280px, 50%); min-width: 0; }
+  .db-search .ws-search { max-width: none; height: 36px; }
+  .db-save { flex: 1 1 100%; justify-content: flex-end; }
+  .db-sets > .ws-note { margin: 0 12px 10px; }
+  a.db-set.on { background: color-mix(in srgb, var(--wa-ink) 6%, transparent); }
+  a.db-set.on::before, a.db-set.on + a.db-set::before { opacity: 0; }
+  a.db-set.on .db-go { color: var(--wa-ink); }
+  a.db-set .db-go svg { transition: transform .18s ease; }
+  a.db-set.on .db-go svg { transform: rotate(90deg); }
+  /* The open group, inside the card under its rows. */
+  .db-open {
+    margin: 8px 2px 2px; padding: 16px; border-radius: 14px; scroll-margin-top: 72px;
+    background: color-mix(in srgb, var(--wa-ink) 2.5%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 7%, transparent);
   }
-  button.db-find svg { width: 14px; height: 14px; flex: none; }
-  button.db-find:hover { color: var(--wa-muted); }
-  button.db-find:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  /* A group open: Settings takes the whole width, and the complications or
+     widgets and the quiet rows go side by side under it. */
+  .db-low.open { grid-template-columns: minmax(0, 1fr); }
+  .db-low.open .db-rcol { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
+  @media (prefers-reduced-motion: reduce) { a.db-set .db-go svg { transition: none; } }
   .db-rows { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--db-rows), auto); grid-auto-flow: column; column-gap: 6px; }
   a.db-set {
     position: relative; display: flex; align-items: center; gap: 13px; min-width: 0; padding: 11px 12px; border-radius: 12px;
@@ -314,15 +370,6 @@ export const deviceBoardStyles = css`
   .db-t small { font-size: 12.5px; color: var(--wa-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .db-go { flex: none; display: grid; color: var(--wa-faint); }
   .db-go svg { width: 14px; height: 14px; }
-
-  a.db-back {
-    align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px 0 8px; border-radius: 10px;
-    font-size: 13.5px; font-weight: 500; color: var(--wa-ink); text-decoration: none;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 10%, transparent);
-  }
-  a.db-back svg { width: 14px; height: 14px; }
-  a.db-back:hover { background: var(--wa-hover); }
-  a.db-back:focus-visible { outline: none; box-shadow: var(--wa-ring); }
 
   /* The device's head: its name large, how it stands with a check when up
      to date, then its facts parted by thin rules. */
@@ -364,7 +411,8 @@ export const deviceBoardStyles = css`
     .db-stage { padding: 16px 14px 18px; border-radius: 18px; }
     .db-rows { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; grid-template-rows: none; }
     a.db-set.top:not(:first-child)::before { display: block; }
-    button.db-find { width: auto; flex: 1; }
+    .db-search { width: auto; flex: 1 1 100%; }
+    .db-low.open .db-rcol { grid-template-columns: minmax(0, 1fr); }
   }
 `;
 

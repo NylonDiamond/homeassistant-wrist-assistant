@@ -159,7 +159,7 @@ import { helpSheetStyles, renderHelpSheet } from "./help-sheet.js";
 import { renderTeachCard, teachStyles } from "./teach-loop.js";
 import { HOME_PATH } from "./shell.js";
 import { devicePartOf, devicePartPath, deviceRouteOf, settingsGroupOf, settingsGroupPath } from "./shell.js";
-import { type DeviceColumnPick, type DeviceColumnRow, type DeviceColumnSection, type DeviceTab, deviceBoardStyles, deviceColumnSections, deviceColumnStyles, deviceSettingsRows, deviceShape, renderDeviceSettingsCard, renderDeviceStack } from "./device-column.js";
+import { type DeviceColumnPick, type DeviceColumnSection, deviceBoardStyles, deviceColumnSections, deviceColumnStyles, deviceSettingsRows, deviceShape, renderDeviceSettingsCard } from "./device-column.js";
 import { stacksStyles } from "./stacks.js";
 import { SETTINGS_GROUPS } from "./watch-settings-nav.js";
 import { type WatchAppSync, readWatchAppSync, summaryUnknown, summaryWatchAppSyncs, watchAppSyncKey } from "./watch-app-sync.js";
@@ -21612,22 +21612,13 @@ export class WristAssistantPanel extends LitElement {
    * menus, quiet rows that open to their cards. A home without phone pages
    * gives an iPhone its widgets and settings alone.
    */
-  private renderDeviceBoard(row: HomeDeviceRow, settings: readonly DeviceColumnRow[], settingsPath: string, href: (path: string) => string, onGo: (path: string) => void) {
+  private renderDeviceBoard(row: HomeDeviceRow, settings: TemplateResult | typeof nothing, open: boolean) {
     const pages = this.renderHomeLineup(row, { kinds: ["pages"], look: "shelf" });
     const rest = this.renderHomeLineup(row, { kinds: ["status_pages", "menus"], look: "row" });
-    const find = () => {
-      onGo(settingsPath);
-      const focus = (tries: number) => void this.updateComplete.then(() => {
-        const input = this.renderRoot.querySelector<HTMLInputElement>(".stack-find input");
-        if (input !== null) input.focus();
-        else if (tries > 0) requestAnimationFrame(() => focus(tries - 1));
-      });
-      focus(6);
-    };
     return html`<div class="db">
       ${pages === nothing ? nothing : html`<div class="db-stage">${pages}</div>`}
-      <div class="db-low ${settings.length === 0 ? "solo" : ""}">
-        ${settings.length === 0 ? nothing : renderDeviceSettingsCard(settings, href, onGo, find)}
+      <div class="db-low ${settings === nothing ? "solo" : ""} ${open ? "open" : ""}">
+        ${settings}
         <div class="db-rcol">
           <div class="db-card db-comps">${renderLineupGroup(this.homeCompGroup(row), true, "shelf")}</div>
           ${rest === nothing ? nothing : html`<div class="db-quiet">${rest}</div>`}
@@ -22041,14 +22032,10 @@ export class WristAssistantPanel extends LitElement {
       ${this.deviceRenameError ? html`<p class="dev-err" title=${errTitle(this.deviceRenameError) ?? nothing}>${this.deviceRenameError}</p>` : nothing}
     </div>`;
     const stop = this.deviceForgetAsk || gone;
-    // Settings and what was Setup are one list (mock A5): the board's card
-    // opens a group, and the list of every group, one open, is where it lands.
+    // Settings and what was Setup are one list (mock A5), and a group opens
+    // inside the Settings card on the device's page (Jesse, 2026-12-19).
     const settingsRows = deviceSettingsRows(column);
     const settingsPath = settingsGroupPath(ownerId, "overview", row.kind === "iphone");
-    const tab: DeviceTab | undefined = own === undefined || settingsRows.length === 0 ? undefined : {
-      key: "settings", label: "Settings", path: settingsPath, on: true,
-      unsaved: settingsRows.reduce((n, r) => n + (r.unsaved ?? 0), 0), rows: settingsRows,
-    };
     const group = settingsGroupOf(this.route);
     const expanded = own !== undefined && (own.screen.id !== "settings"
       || (group !== undefined && group !== "overview" && group !== "setup"));
@@ -22073,26 +22060,23 @@ export class WristAssistantPanel extends LitElement {
       ? this.renderSettingsPage(own.owner, row.kind === "iphone")
       : this.renderWatchScreen(own.screen.id, own.owner);
     const searching = settingsScreen && this.watchSettings.searching;
+    const openKey = expanded ? settingsRows.find((r) => r.on)?.key : undefined;
+    const overviewPath = devicePartPath(ownerId, "overview");
+    const settingsCard = settingsRows.length === 0 ? nothing : renderDeviceSettingsCard(settingsRows, href, onGo, this.watchSettings.renderSearch(), {
+      ...(openKey === undefined ? {} : { openKey, body: html`${addresses}${body}` }),
+      ...(searching ? { results: body } : {}),
+      end: ownEnd,
+      ...(settingsScreen ? { notice: this.watchSettings.renderNotice() } : {}),
+      closePath: overviewPath,
+      onFindFocus: () => { if (!settingsScreen) onGo(settingsPath); },
+    });
+    // One page whatever is open: the board stays, and the address editor of
+    // an iPhone with no Connection group stays at its top.
     const content = stop ? nothing
-      : own === undefined || tab === undefined ? html`${addresses}${this.renderDeviceBoard(row, settingsRows, settingsPath, href, onGo)}`
-      : html`<div class="preferences" data-area=${tab.key}>
-          <div class="stack-find" @focusin=${() => {
-            if (!settingsScreen) onGo(tab.path);
-          }}>${this.watchSettings.renderSearch()}</div>
-          <div class="wa-wr-end hb-cend stack-save">${ownEnd}</div>
-          ${settingsScreen ? this.watchSettings.renderNotice() : nothing}
-          ${searching ? html`<div class="hb-own results">${body}</div>`
-            : renderDeviceStack(tab, expanded, html`${addresses}${body}`, onGo)}
-        </div>`;
-    return html`<div class="hb-detail ${own === undefined ? "" : "own"}" data-pick=${ownerId} style=${`--c:${color}`}>
+      : html`${openKey === undefined ? addresses : nothing}${this.renderDeviceBoard(row, settingsCard, openKey !== undefined || searching)}`;
+    return html`<div class="hb-detail" data-pick=${ownerId} style=${`--c:${color}`}>
       <button type="button" class="ghost hb-back" @click=${() => { this.homeListShown = true; }}>${uiIcon("left")}<span>Devices</span></button>
       <div class="hb-top">${hero}</div>
-      ${stop || tab === undefined ? nothing : html`<a class="db-back" href=${href(devicePartPath(ownerId, "overview"))}
-        @click=${(e: MouseEvent) => {
-          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-          e.preventDefault();
-          onGo(devicePartPath(ownerId, "overview"));
-        }}>${uiIcon("left")}<span>Overview</span></a>`}
       ${this.devicePaired === ownerId || renaming || this.deviceForgetAsk || gone ? html`<div class="hb-info">
           ${this.devicePaired === ownerId ? html`<div class="dev-paired" role="status">${uiIcon("check")}<span><b>Paired successfully.</b> ${row.name} is now on this Home Assistant.</span></div>` : nothing}
           ${renaming ? renameForm : nothing}

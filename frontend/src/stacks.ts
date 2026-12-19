@@ -55,7 +55,7 @@ export const stacksStyles = css`
   .hb-side button.hb-row.hb-all.on { background:light-dark(#e0f4ef, #203432); }
   .hb-side button.hb-row.hb-all .hb-icon { color:light-dark(var(--wa-muted), #acb7c7); background:transparent; }
   .hb-side .total { color:var(--stack-dim); font-size:13px; padding-right:6px; }
-  .hb-main .hb-detail,.hb-main .hb-detail:not(.own) { width:100%; max-width:1340px; margin-inline:0; gap:18px; }
+  .hb-main .hb-detail,.hb-main .hb-detail:not(.own) { width:100%; max-width:none; margin-inline:0; gap:18px; }
   .hb-detail .hb-dstage { background:light-dark(var(--wa-card), #1a1e25); box-shadow:inset 0 0 0 1px light-dark(var(--wa-line), #30343a); }
   .hb-detail .hb-dstate.synced i { background:var(--stack-mint); }
   .hb-detail .hb-dname h2 { font:570 28px/1.2 var(--wa-font); letter-spacing:-.04em; }

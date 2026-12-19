@@ -150,10 +150,25 @@ describe("the device page's Settings card (mock A5, 2026-12-19)", () => {
 
   it("draws every group as a link to it, in two columns read down the left first", () => {
     const rows = deviceSettingsRows(deviceColumnSections(input()));
-    const drawn = flat(renderDeviceSettingsCard(rows, (p) => p, () => undefined, () => undefined));
+    const draw = (open: { openKey?: string }) => flat(renderDeviceSettingsCard(rows, (p) => p, () => undefined, html`<input placeholder="Find a setting">`, {
+      ...open, body: html`<div>Editor</div>`, closePath: "/devices/W1", onFindFocus: () => undefined,
+    }));
+    const drawn = draw({});
     for (const row of rows) expect(drawn).toContain(row.label);
     expect(drawn).toContain(`--db-rows:${Math.ceil(rows.length / 2)}`);
     expect(drawn).toContain("Find a setting");
     expect(drawn.match(/db-set top/g)).toHaveLength(2);
+    expect(drawn).not.toContain("<div>Editor</div>");
+  });
+
+  it("opens a group inside the card, under the rows, its row linking back to the device's page", () => {
+    const rows = deviceSettingsRows(deviceColumnSections(input()));
+    const drawn = flat(renderDeviceSettingsCard(rows, (p) => p, () => undefined, html`<input>`, {
+      openKey: "settings-cameras", body: html`<div>Editor</div>`, closePath: "/devices/W1", onFindFocus: () => undefined,
+    }));
+    expect(drawn.match(/<div>Editor<\/div>/g)).toHaveLength(1);
+    expect(drawn.indexOf("<div>Editor</div>")).toBeGreaterThan(drawn.lastIndexOf("db-set"));
+    expect(drawn.match(/aria-expanded=true/g)).toHaveLength(1);
+    expect(drawn).toContain("/devices/W1");
   });
 });

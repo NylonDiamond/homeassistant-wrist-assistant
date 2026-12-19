@@ -196,19 +196,20 @@ describe("Home's picked device", () => {
     expect(detail).toContain("this.homeListShown = true;");
     expect(detail).toContain("const onGo = (path: string) => { this.pickWatch(ownerId); this.goTo(path); };");
     expect(SOURCE).not.toContain("renderDevicePageTabs(");
-    // A Settings group open: a way back to the device's page over the list.
-    expect(detail).toContain(`<a class="db-back" href=\${href(devicePartPath(ownerId, "overview"))}`);
+    // A Settings group opens inside the Settings card, on the device's page.
+    expect(detail).not.toContain("db-back");
+    expect(detail).toContain("closePath: overviewPath,");
     expect(column).toContain("settingsGroups: groups,");
     expect(SOURCE).not.toContain("private homeOwnGroup(");
   });
 
-  it("stacks Settings and Setup as one list with one search and a persistent save bar", () => {
-    expect(detail).toContain("renderDeviceStack(tab, expanded,");
+  it("lists Settings and Setup as one card with one search and a persistent save bar", () => {
+    expect(detail).toContain("renderDeviceSettingsCard(settingsRows, href, onGo, this.watchSettings.renderSearch(), {");
     expect(detail).toContain("const settingsRows = deviceSettingsRows(column);");
     expect(detail).toContain(`const settingsPath = settingsGroupPath(ownerId, "overview", row.kind === "iphone");`);
     expect(detail).toContain("this.watchSettings.renderSearch()");
     expect(detail).toContain("this.watchSettings.renderNotice()");
-    expect(detail).toContain('<div class="wa-wr-end hb-cend stack-save">${ownEnd}</div>');
+    expect(detail).toContain("end: ownEnd,");
     expect(detail).toContain(`<h3 class="hb-ask-h">Remove “\${row.name}”?</h3>`);
   });
 
@@ -221,7 +222,7 @@ describe("Home's picked device", () => {
 
   it("lists what is on the device in its order, each line with Edit and each group with Open in (plan step 6)", () => {
     // The Overview shows all of it: the column has no row for one part alone.
-    expect(detail).toContain("own === undefined || tab === undefined ? html`${addresses}${this.renderDeviceBoard(row, settingsRows, settingsPath, href, onGo)}`");
+    expect(detail).toContain("${this.renderDeviceBoard(row, settingsCard, openKey !== undefined || searching)}");
     expect(detail).not.toContain("hb-doors");
     // Pages first on their stage, Settings beside the complications or
     // widgets, Status pages and Menus last as quiet rows (mock A5).
@@ -229,9 +230,8 @@ describe("Home's picked device", () => {
     expect(board).toContain(`this.renderHomeLineup(row, { kinds: ["pages"], look: "shelf" })`);
     expect(board).toContain(`this.renderHomeLineup(row, { kinds: ["status_pages", "menus"], look: "row" })`);
     expect(board).toContain(`renderLineupGroup(this.homeCompGroup(row), true, "shelf")`);
-    expect(board).toContain("renderDeviceSettingsCard(settings, href, onGo, find)");
-    expect(board.indexOf("db-stage")).toBeLessThan(board.indexOf("renderDeviceSettingsCard("));
-    expect(board.indexOf("renderDeviceSettingsCard(")).toBeLessThan(board.indexOf("db-comps"));
+    expect(board.indexOf("db-stage")).toBeLessThan(board.indexOf("${settings}"));
+    expect(board.indexOf("${settings}")).toBeLessThan(board.indexOf("db-comps"));
     expect(board.indexOf("db-comps")).toBeLessThan(board.indexOf("db-quiet"));
     const lineup = method("  private renderHomeLineup(row: HomeDeviceRow, part?: {");
     expect(lineup).toContain("this.goTo(libraryItemPath(kind, id, ownerId));");
