@@ -125,7 +125,7 @@ describe("the tab's words", () => {
   it("count the menus in the home and say what a device uses", () => {
     expect(allMenusLead(4)).toBe("4 menus in your home. Each device uses one Anywhere menu and one Entity quick menu.");
     expect(allMenusLead(1)).toBe(`1 menu in your home. ${ALL_MENUS_LEAD}`);
-    expect(MENUS_FOOT).toBe("Click a menu to edit it. Tick a device on a card and that device uses this menu from now on; untick it and it goes back to the standard menu. New menu starts on no device yet.");
+    expect(MENUS_FOOT).toBe("Click a menu to edit it. Press the dots on a card to pick its devices: a device ticked uses this menu from now on, and unticked it goes back to the standard menu. New menu starts on no device yet.");
     expect(MENUS_BOARD_FOOT).toBe("Click a menu to edit it. Tick a box and that device uses this menu from now on; untick it and it goes back to the standard menu. Press Focus on a device to see its menus first.");
     expect(MENUS_BOARD_HINT).toBe("Each device uses one of each kind. Untick one to go back to the standard menu.");
     expect(menusDeviceFoot(PHONE_D)).toBe("Pick which menu this iPhone uses. Click a menu to edit it.");
@@ -208,8 +208,8 @@ describe("the Menus tab", () => {
     t.el.onFocus = (o: string | undefined) => { t.el.focusOwner = o; };
     show(t);
     await t.ready();
-    const cards = () => t.whole().split(`class="ap-card `).length - 1;
-    expect(t.whole()).toContain(`class="pk-tabs"`);
+    const cards = () => t.whole().split(`class="am-card `).length - 1;
+    expect(t.whole()).toContain(`class="am-tabs"`);
     expect(cards()).toBe(4);
     t.call("pickTab", CHEN);
     expect(t.el.focusOwner).toBe(CHEN);
@@ -228,15 +228,15 @@ describe("the Menus tab", () => {
     show(t);
     await t.ready();
     t.el.focusOwner = CHEN;
-    expect(t.whole()).toContain(`class="pk-tabs"`);
+    expect(t.whole()).toContain(`class="am-tabs"`);
     t.el.focusOwner = undefined;
     t.call("setFocus", CHEN);
-    expect(t.whole()).not.toContain(`class="pk-tabs"`);
+    expect(t.whole()).not.toContain(`class="am-tabs"`);
     t.call("setView", "cards");
     t.el.focusOwner = undefined;
   });
 
-  it("draws a card per menu with its name and round ticks under Used by, and no Devices, Link or Same as", async () => {
+  it("draws a card per menu with its name and its devices as dots, and no Devices, Link or Same as", async () => {
     const t = tab();
     show(t);
     await t.ready();
@@ -246,7 +246,11 @@ describe("the Menus tab", () => {
     expect(text).toContain(`<b class="ap-name">Chen's menu</b>`);
     expect(text).toContain("Anywhere menus");
     expect(text).toContain("Entity quick menus");
-    expect(text).toContain("Used by");
+    // The devices as dots and a word, pressed open into a list on the card.
+    expect(text).toContain(`<span class="md-dots"`);
+    expect(text).toContain(`class="am-on `);
+    expect(text).toContain("Not on a device");
+    expect(text).not.toContain("Used by");
     expect(text).not.toContain(" rd ");
     expect(text).toContain("New menu");
     expect(text).toContain("Search by menu or device");
@@ -307,7 +311,7 @@ describe("the Menus tab", () => {
     await t.ready();
     const text = t.whole();
     expect(text.split("<span>New menu</span>").length - 1).toBe(1);
-    const head = text.slice(text.indexOf(`<div class="ap-head">`), text.indexOf(`class="pk-surface`));
+    const head = text.slice(text.indexOf(`<div class="ap-head am-head">`), text.indexOf(`class="am-surface`));
     expect(head).toContain("<span>New menu</span>");
   });
 

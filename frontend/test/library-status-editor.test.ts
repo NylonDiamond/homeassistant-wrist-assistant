@@ -70,10 +70,18 @@ async function editor() {
 describe("the status pages editor's devices, from the library", () => {
   afterEach(resetLaterForTest);
 
-  it("draws a tick per device in the bar, Shown on, none locked, then saves at once", async () => {
-    const { call, host, page } = await editor();
+  it("draws the devices pill in the bar, and under it a tick per device, Shown on, none locked, then saves at once", async () => {
+    const { el, call, host, page } = await editor();
     expect(statusPagesOf(host().document).map((p) => p.id)).toEqual([HOUSE]);
+    // Closed: the page editor's pill, the devices' dots and how many.
+    const pill = flat(call("renderBarTicks", page()));
+    expect(pill).toContain("pe-bar-devs-w");
+    expect(pill).toContain("<span>On 2 devices</span>");
+    expect(pill).not.toContain("lt-lead");
+    // Open: the ticks under it.
+    el.barDevicesOpen = true;
     const ticks = flat(call("renderBarTicks", page()));
+    expect(ticks).toContain("pe-bar-devs-pop");
     expect(ticks).toContain(`<span class="lt-lead">Shown on</span>`);
     expect(ticks).toContain("Jesse's Watch");
     expect(ticks).toContain("Jesse's iPhone");

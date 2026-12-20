@@ -153,14 +153,18 @@ describe("the status pages editor in library mode", () => {
     expect(bar).toContain("<span>All status pages</span>");
     for (const gone of ["tb-sync", "Complications", "sp-watch-picker", "tb-saved", "Preview as", "lib-mode-tag"]) expect(bar).not.toContain(gone);
     // Left to right as on Pages, the Save in the right cluster.
-    const order = [`pe-bar-back"`, `class="pe-pp"`, `class="pe-name"`, `class="pe-bar-meta"`, `class="pe-bar-on`, `class="pe-bar-right"`, `aria-label="Undo"`, `aria-label="Redo"`, `class="pe-saved"`, `class="tb-btn tb-more"`, `pe-bar-help`]
+    const order = [`pe-bar-back"`, `class="pe-pp"`, `class="pe-name"`, `class="pe-bar-meta"`, `class="pe-bar-devs-w"`, `class="pe-bar-right"`, `aria-label="Undo"`, `aria-label="Redo"`, `class="pe-saved"`, `class="tb-btn tb-more"`, `pe-bar-help`]
       .map((p) => bar.indexOf(p));
     expect(order.every((i) => i > -1), String(order)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    // The devices are in the bar, on no device yet in plain words, never
-    // over the stage or in the Page card.
-    expect(bar).toContain(`<span class="lt-lead">On no device yet</span>`);
-    expect(bar).toMatch(/Jesse's Watch[\s\S]*Jesse's iPhone/);
+    // The devices are in the bar's pill, on no device yet in plain words,
+    // its ticks under it once opened, never over the stage or in the Page
+    // section.
+    expect(bar).toContain("<span>On no device yet</span>");
+    e.el.barDevicesOpen = true;
+    const opened = flat(e.call("renderTopBar", e.draft(), e.owners));
+    expect(opened).toContain(`<span class="lt-lead">On no device yet</span>`);
+    expect(opened).toMatch(/Jesse's Watch[\s\S]*Jesse's iPhone/);
     const stage = flat(e.call("renderStage", e.host()));
     expect(stage).not.toContain("lib-on");
     expect(stage).not.toContain("On this watch.");
@@ -174,8 +178,8 @@ describe("the status pages editor in library mode", () => {
     expect(stage).toContain("sp-add-row");
     const inspector = flat(renderStatusInspector(e.host()));
     expect(inspector).toContain("<span>Delete page</span>");
-    expect(inspector).toContain(`<span class="nm pe-insp-t">Page</span>`);
-    expect(inspector).toContain(`<label class="field pe-page-name">`);
+    // The Name in the Page section, after On each device.
+    expect(inspector).toMatch(/data-fit=sp-sec:devices[\s\S]*data-fit=sp-sec:page[\s\S]*<label class="field pe-page-name">/);
     const body = flat(e.call("renderBody"));
     expect(body).not.toContain("cf-bar");
     expect(body).not.toContain("Not on this watch");
@@ -302,24 +306,32 @@ describe("the menu editor in library mode", () => {
     const e = await menuEditor(SPARE);
     expect(e.ha.of("library/item")).toEqual([{ type: "wrist_assistant/library/item", kind: "menus", item_id: SPARE }]);
     const card = flat(renderMenusCard(e.host()));
-    expect(card.split(`class="layer me-menu-row`)).toHaveLength(3);
+    expect(card.split(`class="me-rail-row me-menu-row`)).toHaveLength(3);
     expect(card).toContain("data-menu=anywhere");
     expect(card).toContain("data-menu=switcher");
     expect(card).not.toContain("data-menu=entity");
     expect(shownMenu(e.host())).toBe("anywhere");
-    const head = flat(e.call("libraryHead", "anywhere"));
-    expect(head).toMatch(/me-lib-input[\s\S]*Spare/);
-    expect(head).toContain(">Delete</button>");
-    expect(head).not.toContain("Make a copy");
-    // The row's foot keeps the name and Delete; the devices stand in the
-    // strip under the canvas head, with a box per device.
-    expect(head).not.toContain("lt-ticks");
-    const bar = flat(e.call("renderTopBar", e.draft(), e.owners));
+    // The bar: the name in place, the kind as a tag, the devices pill.
+    let bar = flat(e.call("renderTopBar", e.draft()));
     expect(bar).toContain("Back to the Menus tab");
-    for (const gone of ["tb-pages", "tb-sync", "me-watch-picker", "Preview as", "lt-hint", "lib-on"]) expect(bar).not.toContain(gone);
-    const body = flat(e.call("renderBody", e.owners));
+    expect(bar).toMatch(/class="pe-name-in"[\s\S]*Spare/);
+    expect(bar).toMatch(/class="me-kind"[^>]*>Anywhere menu</);
+    expect(bar).toMatch(/class="pe-bar-devs none [^"]*"[\s\S]*On no device yet/);
+    expect(bar).not.toContain("Make a copy");
+    for (const gone of ["tb-pages", "tb-sync", "me-watch-picker", "Preview as", "lt-hint", "lib-on", "lt-ticks"]) expect(bar).not.toContain(gone);
+    // The pill opens the list, a check per device.
+    e.el.barMenu = "devices";
+    bar = flat(e.call("renderTopBar", e.draft()));
+    expect(bar).toMatch(/Which devices use this menu\?[\s\S]*class="md-row  [^"]*"[\s\S]*Jesse's Watch/);
+    e.el.barMenu = undefined;
+    // Delete is in the ··· menu for a menu no device uses.
+    e.el.topMenuOpen = true;
+    expect(flat(e.call("renderTopMenu", e.draft(), (e.el as unknown as { openMenu: unknown }).openMenu))).toContain("Delete menu…");
+    e.el.topMenuOpen = false;
+    const body = flat(e.call("renderBody"));
     expect(body).not.toContain("cf-bar");
-    expect(body).toMatch(/cv-head[\s\S]*lib-on over-stage none[\s\S]*Which devices should use this menu\?[\s\S]*lt-chip off [\s\S]*Jesse's Watch[\s\S]*On no device yet[\s\S]*class="stage-area/);
+    expect(body).not.toContain("cv-head");
+    expect(body).not.toContain("lib-on over-stage");
     expect(body).not.toContain("lt-hint");
     // Preview on sits in the strip over the stage, beside the size and the zoom.
     expect(body).toMatch(/class="stage-tools"[\s\S]*Preview on[\s\S]*lib-preview-thumb watch on/);
@@ -328,7 +340,7 @@ describe("the menu editor in library mode", () => {
   it("shows only an Entity quick menu's row, and opens on it", async () => {
     const e = await menuEditor(SOLO);
     const card = flat(renderMenusCard(e.host()));
-    expect(card.split(`class="layer me-menu-row`)).toHaveLength(2);
+    expect(card.split(`class="me-rail-row me-menu-row`)).toHaveLength(2);
     expect(card).toContain("data-menu=entity");
     expect(shownMenu(e.host())).toBe("entity");
   });

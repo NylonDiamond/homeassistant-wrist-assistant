@@ -33,6 +33,38 @@ export function homeMapFoldOpen(key: string): boolean {
   }
 }
 
+/** Whether a folded section was left open or shut; undefined while the
+ * person never set it, or with no storage. */
+export function homeMapFoldKept(key: string): boolean | undefined {
+  try {
+    const v = (globalThis as { localStorage?: Storage }).localStorage?.getItem(HOME_MAP_FOLD_KEY + key);
+    return v === "1" ? true : v === "0" ? false : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The side panel's sections' state for `renderFoldList` (`fit-folds.ts`):
+ * what the person opened or shut is kept in this browser, by the section's
+ * key, and read back when the editor opens again. What the fit opened is
+ * not kept.
+ */
+export class HomeMapKeptFolds extends Map<string, unknown> {
+  constructor(keys: readonly string[]) {
+    super();
+    for (const key of keys) {
+      const kept = homeMapFoldKept(key);
+      if (kept !== undefined) super.set(key, kept);
+    }
+  }
+
+  override set(key: string, value: unknown): this {
+    if (typeof value === "boolean") homeMapKeepFold(key, value);
+    return super.set(key, value);
+  }
+}
+
 /** Keep whether a folded section is open, when the browser lets it. */
 export function homeMapKeepFold(key: string, open: boolean): void {
   try {

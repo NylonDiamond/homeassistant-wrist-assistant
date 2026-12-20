@@ -166,16 +166,35 @@ function dimRows(k: StyleKey | undefined): TemplateResult | typeof nothing {
     ${slider("Exact", k)}`;
 }
 
-export function renderAnywhereLookBody(host: MenuStyleHost): TemplateResult {
+export function renderAnywhereLookBody(host: MenuStyleHost, o: { names?: boolean } = {}): TemplateResult {
   const key = (k: string) => styleKey(host, "quickAction", k);
-  const labels = key("showContextLabel");
   return html`
     ${boolPictures("Behind the ring", key("showIconBubble"), ["Solid", "Glass"], backdropPicture)}
     ${dimRows(key("backgroundDim"))}
     ${boolPictures("Buttons", key("showNeonOutline"), ["Plain", "Neon"], buttonsPicture)}
-    ${labels === undefined ? nothing : switchRow("Names under the buttons", labels.value === true, (v) => labels.set(v), labels.field.default === true,
-      "Each slot's name shows under its button.")}
+    ${o.names === false ? nothing : renderAnywhereNamesBody(host)}
     ${slider("Glow", key("glowIntensity"))}`;
+}
+
+/** The Anywhere menu's Look keys without the names under the buttons, which
+ * the editor shows in a Names section of their own. */
+export const ANYWHERE_RING_LOOK_KEYS: readonly string[] = ANYWHERE_LOOK_KEYS.filter((k) => k !== "showContextLabel");
+
+/** The names under the buttons: the editor's Names section. */
+export const ANYWHERE_NAMES_KEYS: readonly string[] = ["showContextLabel"];
+
+/** Whether each slot's name shows under its button. */
+export function renderAnywhereNamesBody(host: MenuStyleHost): TemplateResult | typeof nothing {
+  const labels = styleKey(host, "quickAction", "showContextLabel");
+  return labels === undefined ? nothing : switchRow("Names under the buttons", labels.value === true, (v) => labels.set(v), labels.field.default === true,
+    "Each slot's name shows under its button.");
+}
+
+/** The Names section's head: "Shown under buttons" or "Hidden under buttons". */
+export function anywhereNamesSummary(document: MenusDocument): string {
+  const f = field("quickAction", "showContextLabel");
+  if (f === undefined) return "";
+  return watchMenuStyleValue(document, "quickAction", f) === true ? "Shown under buttons" : "Hidden under buttons";
 }
 
 export function anywhereLookSummary(document: MenusDocument): string {
@@ -260,7 +279,9 @@ export function anywhereMotionSummary(document: MenusDocument): string {
   };
   const name = (e: string, v: string) => watchMenuEnumChoices(e).find(([o]) => o === v)?.[1] ?? v;
   const beam = read("beamStyle");
-  return `Opening ${name("EntranceStyle", read("entranceStyle")).toLowerCase()}, ${beam === "none" ? "no beam" : `${name("BeamStyle", beam).toLowerCase()} beam`}`;
+  const entrance = read("entranceStyle");
+  const opening = entrance === "none" ? "No opening motion" : `Opening ${name("EntranceStyle", entrance).toLowerCase()}`;
+  return `${opening}, ${beam === "none" ? "no beam" : `${name("BeamStyle", beam).toLowerCase()} beam`}`;
 }
 
 // ── the page switcher's Look ─────────────────────────────────────────────

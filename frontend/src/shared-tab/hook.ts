@@ -25,9 +25,9 @@ function loadSharedTab(): Promise<void> {
 export interface SharedTabViewInput {
   hass: HassLike;
   owners: readonly OwnerSummary[];
-  /** A screen's full address, so each card's Open is a real link. */
+  /** A screen's full address, so each row's link is a real one. */
   hrefOf: (path: string) => string;
-  /** A plain click on Open: go there in place. */
+  /** A plain click on a link: go there in place. */
   onOpen: (path: string) => void;
   /** Called once the chunk has loaded or failed, to draw again. */
   onLoaded: () => void;

@@ -2,9 +2,10 @@
 // editor's chrome (`editor-chrome.ts`) as the page and menu editors wear it:
 // the watch preview the canvas draws from Home Assistant's states with the
 // watch's own rules (`rules.ts`), whose rows are picked and dragged there, the
-// stage's + Add row and the rows it cannot draw right now, and the inspector:
-// a picked row's Row card, the Add a row card while a row is being added, and
-// with neither the page's own settings and its look cards.
+// stage's + Add row and the rows it cannot draw right now, and the inspector
+// in the page editor's colored sections (`watch-pages/fit-folds.ts`): a picked
+// row's section, the Add a row section while a row is being added, and with
+// neither the page's own settings and its look.
 // `<wa-status-pages-editor>` owns the draft and hands a host in on every draw;
 // nothing here keeps state of its own beyond `uiState`.
 //
@@ -18,16 +19,15 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import { browserStorage, type ColumnStorage } from "../column-split.js";
-import { sectionCard } from "../editor-chrome.js";
 import { checkField, entityField, numberField, segField, selectField, settingTitle, sliderField, symbolField, textField } from "../editors.js";
 import type { HassLike } from "../ha-api.js";
 import { SECTION_COLOR } from "../kinds.js";
 import type { EntityRef } from "../model.js";
 import type { IconProvider } from "../renderer.js";
 import type { SymbolBrowser } from "../symbols.js";
-import { type UiIconName, uiIcon } from "../ui-icons.js";
+import { uiIcon } from "../ui-icons.js";
 import { type PhonePagesLayout, isAndroidPhoneModel, renderDeviceFrame } from "../phone-frame.js";
-import { type FoldId, anySectionOpen, sectionOpen, setSectionOpen, setSectionsOpen } from "../watch-pages/fold-memory.js";
+import { type FoldSpec, foldOpen, renderFoldList } from "../watch-pages/fit-folds.js";
 import { sameWatchPagesJson } from "../watch-pages/merge.js";
 import type { JsonObject } from "../watch-pages/model.js";
 import { STAGE_ZOOM_STEPS } from "../watch-pages/stage.js";
@@ -103,9 +103,11 @@ export interface StatusPagesViewHost {
    * only, or out of the library. Without it, Delete is an edit at once, as
    * it always was. */
   deletePage?(pageId: string): void;
-  /** The first of the page's own settings in the inspector, from the editor:
-   * the Name row and the On each device card. */
-  readonly pageHead?: TemplateResult;
+  /** The page's own parts in the inspector, from the editor: the Name row
+   * (the Page section), On each device (its section, with what it says on
+   * its head while folded), and what stands over the sections (the way out
+   * of a device's wait). */
+  readonly pageParts?: StatusPageParts;
   /** The picture beside the edited stage (Side by side): drawn the same, with
    * nothing to pick or drag. */
   readonly still?: boolean;
@@ -118,6 +120,13 @@ export interface StatusPagesViewHost {
   requestUpdate(): void;
 }
 
+/** What the editor hands the page's settings. */
+export interface StatusPageParts {
+  name?: TemplateResult;
+  devices?: { body: TemplateResult; summary: TemplateResult | string };
+  top?: TemplateResult | typeof nothing;
+}
+
 type ViewState = Pick<StatusPagesViewHost, "uiState" | "document">;
 
 /** Delete a page: the host's way, which asks for one other devices have
@@ -127,7 +136,6 @@ function deletePage(host: StatusPagesViewHost, pageId: string): void {
   else host.edit((d) => removeStatusPage(d, pageId));
 }
 
-const FOLD_MODULE = "status-pages";
 const PAGE_KEY = "sp:page";
 const ROW_KEY = "sp:row";
 const ADD_KEY = "sp:add";
@@ -634,51 +642,64 @@ export function statusStageFacts(host: Pick<StatusPagesViewHost, "uiState" | "do
 
 // ── the inspector ────────────────────────────────────────────────────────
 
-function isOpen(host: Pick<StatusPagesViewHost, "uiState">, section: string): boolean {
-  return sectionOpen(host.uiState, FOLD_MODULE, section);
+/**
+ * The inspector's sections, the page editor's (`watch-pages/fit-folds.ts`):
+ * one grouped list, each section with its color square, what it holds on
+ * its head while folded, and open what fits. These are their `uiState`
+ * keys, kept for the visit as the person left them.
+ */
+export const SP_SECTION = {
+  row: "sp-sec:row",
+  add: "sp-sec:add",
+  rows: "sp-sec:rows",
+  text: "sp-sec:text",
+  more: "sp-sec:more",
+  devices: "sp-sec:devices",
+  page: "sp-sec:page",
+} as const;
+
+/** Each section's color, from the panel's hues, so light and dark both
+ * hold: the row being edited in Status pages' own hue. */
+const SP_HUE = {
+  row: "var(--wa-hue-yellow)",
+  rows: SECTION_COLOR.content,
+  text: SECTION_COLOR.look,
+  more: SECTION_COLOR.numbers,
+  devices: SECTION_COLOR.visibility,
+  page: SECTION_COLOR.place,
+} as const;
+
+/** The Page section has something to hold: the editor's Name row, or the
+ * line that says a starter page is one. */
+function hasPageSection(host: Pick<StatusPagesViewHost, "pageParts">, page: JsonObject): boolean {
+  return host.pageParts?.name !== undefined || isSystemStatusPage(page);
 }
 
-function toggle(host: Pick<StatusPagesViewHost, "uiState" | "requestUpdate">, section: string): void {
-  setSectionOpen(host.uiState, FOLD_MODULE, section, !isOpen(host, section));
-  host.requestUpdate();
+/** The sections drawn now, by key and in order, for Collapse all. */
+export function statusInspectorFolds(host: Pick<StatusPagesViewHost, "uiState" | "document" | "pageParts">): string[] {
+  if (addState(host) !== undefined) return [SP_SECTION.add];
+  const look = [SP_SECTION.rows, SP_SECTION.text, SP_SECTION.more];
+  if (selectedStatusRow(host) !== undefined) return [SP_SECTION.row, ...look];
+  const page = shownStatusPage(host);
+  return [
+    ...look,
+    ...(host.pageParts?.devices === undefined ? [] : [SP_SECTION.devices]),
+    ...(page !== undefined && hasPageSection(host, page) ? [SP_SECTION.page] : []),
+  ];
 }
 
-const BADGES: Readonly<Record<string, { color: string; icon: UiIconName }>> = {
-  row: { color: SECTION_COLOR.content, icon: "content" },
-  add: { color: SECTION_COLOR.content, icon: "plus" },
-  page: { color: SECTION_COLOR.place, icon: "text" },
-  /** The page's look in three cards: its rows in the Status pages hue, its
-   * text and the rest neutral. */
-  rows: { color: "var(--wa-hue-yellow)", icon: "checklist" },
-  text: { color: SECTION_COLOR.place, icon: "text" },
-  more: { color: SECTION_COLOR.place, icon: "look" },
-};
-
-/** The fold ids of the page's look cards, in their order. */
-const LOOK_FOLDS = ["look-rows", "look-text", "look-more"] as const;
-
-function card(host: StatusPagesViewHost, badge: keyof typeof BADGES, fold: string, title: string, body: TemplateResult, extra: { summary?: string; dot?: boolean } = {}): TemplateResult {
-  const open = isOpen(host, fold);
-  const mark = BADGES[badge]!;
-  return sectionCard({
-    color: mark.color,
-    icon: uiIcon(mark.icon),
-    title,
-    open,
-    onToggle: () => toggle(host, fold),
-    ...(extra.summary === undefined || extra.summary === "" ? {} : { summary: extra.summary }),
-    dot: extra.dot === true,
-    id: `${FOLD_MODULE}:${fold}`,
-  }, open ? body : html``);
+/** Collapse all, or Expand all while every section is folded. */
+function foldAllButton(host: StatusPagesViewHost, keys: readonly string[]): TemplateResult {
+  const anyOpen = keys.some((k) => foldOpen(host.uiState, k));
+  return html`<button class="expand" @click=${() => {
+    for (const k of keys) host.uiState.set(k, !anyOpen);
+    host.requestUpdate();
+  }}>${anyOpen ? "Collapse all" : "Expand all"}</button>`;
 }
 
-/** The cards drawn now that fold, for the inspector's Collapse all. The
- * page's Name is a plain row and never folds. */
-export function statusInspectorFolds(host: ViewState): FoldId[] {
-  if (addState(host) !== undefined) return [{ module: FOLD_MODULE, section: "add" }];
-  const look = LOOK_FOLDS.map((section) => ({ module: FOLD_MODULE, section }));
-  if (selectedStatusRow(host) !== undefined) return [{ module: FOLD_MODULE, section: "row" }, ...look];
-  return [...look, { module: FOLD_MODULE, section: "devices" }];
+/** The sections as the kit draws them, with the jump row on top. */
+function foldList(host: StatusPagesViewHost, specs: readonly (FoldSpec | typeof nothing)[], context: string): TemplateResult | typeof nothing {
+  return renderFoldList(host.uiState, specs, context, () => host.requestUpdate(), "sp-folds");
 }
 
 /** The suffix of the uiState key that holds a checklist's order. */
@@ -748,10 +769,10 @@ function entityChecklist(
   </div>`;
 }
 
-/** The Row card: the picked row's settings, as the phone's row editor has
- * them, plus the keys the phone sets only from its add lists (device
- * classes, show all states). */
-function renderRowCard(host: StatusPagesViewHost, page: JsonObject, row: JsonObject): TemplateResult {
+/** The row's section: the picked row's settings, as the phone's row editor
+ * has them, plus the keys the phone sets only from its add lists (device
+ * classes, show all states), then Move up, Move down and Remove. */
+function rowSection(host: StatusPagesViewHost, page: JsonObject, row: JsonObject): FoldSpec {
   const pageId = statusPageId(page);
   const id = statusRowId(row);
   const r = readStatusRow(row);
@@ -849,8 +870,7 @@ function renderRowCard(host: StatusPagesViewHost, page: JsonObject, row: JsonObj
   const rows = statusPageRows(page);
   const index = rows.findIndex((x) => sameStatusId(statusRowId(x), id));
   // Moving a row is a drag on the stage; these reach it from the keyboard too.
-  return html`${card(host, "row", "row", rowTypeLabel(r.rowType), body, { summary: statusRowSubtitle(row) })}
-    <div class="sp-acts">
+  const acts = html`<div class="sp-acts">
       <button type="button" class="pe-btn sp-row-up" ?disabled=${host.busy || index <= 0} title="Move this row up the page"
         @click=${() => host.edit((d) => moveStatusRow(d, pageId, id, index - 1))}>${uiIcon("up")}<span>Move up</span></button>
       <button type="button" class="pe-btn sp-row-down" ?disabled=${host.busy || index < 0 || index >= rows.length - 1} title="Move this row down the page"
@@ -858,6 +878,15 @@ function renderRowCard(host: StatusPagesViewHost, page: JsonObject, row: JsonObj
       <button type="button" class="pe-btn pe-danger" ?disabled=${host.busy} title="Remove this row from the page"
         @click=${() => host.edit((d) => removeStatusRow(d, pageId, id))}>${uiIcon("delete")}<span>Remove</span></button>
     </div>`;
+  return {
+    key: SP_SECTION.row,
+    title: rowTypeLabel(r.rowType),
+    short: "This row",
+    icon: "content",
+    hue: SP_HUE.row,
+    summary: statusRowSubtitle(row),
+    body: html`${body}${acts}`,
+  };
 }
 
 function renderStyleField(host: StatusPagesViewHost, pageId: string, page: JsonObject, field: StatusStyleField): TemplateResult {
@@ -974,57 +1003,95 @@ function weightField(c: LookChoice): TemplateResult {
 }
 
 /**
- * The page's look, in three cards with the phone's keys and values: Rows
+ * The page's look, in three sections with the phone's keys and values: Rows
  * (style, layout and icon as pictures), Text (size and font as pictures,
- * weight as a segmented control set in each weight), and More (background,
- * dividers, numbers and spacing, with the phone's controls). Reset to
- * Defaults after them puts every one back.
+ * weight as a segmented control set in each weight), and Background and
+ * spacing (background, dividers, numbers and spacing, with the phone's
+ * controls). Each says its setting on its head while folded.
  */
-function renderLookCards(host: StatusPagesViewHost, page: JsonObject): TemplateResult {
+function lookSections(host: StatusPagesViewHost, page: JsonObject): FoldSpec[] {
   const pageId = statusPageId(page);
   const pick = (key: string) => lookChoice(host, page, key);
   const [rowStyle, layout, icon] = ROWS_KEYS.map(pick);
   const [size, font, weight] = TEXT_KEYS.map(pick);
-  const summary = (cs: (LookChoice | undefined)[]) => cs.filter((c) => c !== undefined).map((c) => c.name).join(", ");
+  const summary = (cs: (LookChoice | undefined)[]) => cs.filter((c) => c !== undefined).map((c) => c.name).join(" · ");
   const rowsChanged = styleKeysChanged(page, (k) => (ROWS_KEYS as readonly string[]).includes(k));
   const textChanged = styleKeysChanged(page, (k) => (TEXT_KEYS as readonly string[]).includes(k));
   const moreChanged = styleKeysChanged(page, (k) => !PICTURE_KEYS.has(k));
-  const changed = statusPageStyleChanged(page);
-
-  const rows = card(host, "rows", "look-rows", "Rows", html`<fieldset class="sp-body sp-looks" ?disabled=${host.busy} aria-label="Rows">
-    ${rowStyle === undefined ? nothing : pictureGroup("Style", rowStyle, rowStylePicture)}
-    ${layout === undefined ? nothing : pictureGroup("Layout", layout, layoutPicture, "across")}
-    ${icon === undefined ? nothing : pictureGroup("Icon", icon, iconPicture, "inline")}
-  </fieldset>`, { summary: summary([rowStyle, layout]), dot: rowsChanged });
-
-  const text = card(host, "text", "look-text", "Text", html`<fieldset class="sp-body sp-looks" ?disabled=${host.busy} aria-label="Text">
-    ${size === undefined ? nothing : pictureGroup("Size", size, sizePicture, "type")}
-    ${font === undefined ? nothing : pictureGroup("Font", font, fontPicture, "type")}
-    ${weight === undefined ? nothing : weightField(weight)}
-  </fieldset>`, { summary: summary([size, weight, font]), dot: textChanged });
-
-  const more = card(host, "more", "look-more", "More", html`<fieldset class="sp-body" ?disabled=${host.busy} aria-label="More">
-    ${statusStyleFields().filter((f) => !PICTURE_KEYS.has(f.key)).map((f) => renderStyleField(host, pageId, page, f))}
-  </fieldset>`, { summary: moreChanged ? "Changed" : "Defaults", dot: moreChanged });
-
-  return html`${rows}${text}${more}
-    <div class="sp-acts">
-      <button type="button" class="pe-btn" ?disabled=${host.busy || !changed} title="Put the page's whole look back to the app's defaults"
-        @click=${() => host.edit((d) => resetStatusPageStyle(d, pageId))}>${uiIcon("reset")}<span>Reset to defaults</span></button>
-    </div>`;
+  const background = pick("backgroundMaterial");
+  const dividers = statusStyleFields().find((f) => f.key === "showDividers");
+  const moreSummary = [
+    background === undefined ? undefined : `${background.name} background`,
+    dividers === undefined ? undefined : statusStyleValue(page, dividers) === true ? "dividers" : "no dividers",
+  ].filter((w) => w !== undefined).join(" · ");
+  return [
+    {
+      key: SP_SECTION.rows, title: "Rows", icon: "checklist", hue: SP_HUE.rows,
+      summary: summary([rowStyle, layout]), changed: rowsChanged,
+      body: html`<fieldset class="sp-body sp-looks" ?disabled=${host.busy} aria-label="Rows">
+        ${rowStyle === undefined ? nothing : pictureGroup("Style", rowStyle, rowStylePicture)}
+        ${layout === undefined ? nothing : pictureGroup("Layout", layout, layoutPicture, "across")}
+        ${icon === undefined ? nothing : pictureGroup("Icon", icon, iconPicture, "inline")}
+      </fieldset>`,
+    },
+    {
+      key: SP_SECTION.text, title: "Text", icon: "text", hue: SP_HUE.text,
+      summary: summary([size, weight, font]), changed: textChanged,
+      body: html`<fieldset class="sp-body sp-looks" ?disabled=${host.busy} aria-label="Text">
+        ${size === undefined ? nothing : pictureGroup("Size", size, sizePicture, "type")}
+        ${font === undefined ? nothing : pictureGroup("Font", font, fontPicture, "type")}
+        ${weight === undefined ? nothing : weightField(weight)}
+      </fieldset>`,
+    },
+    {
+      key: SP_SECTION.more, title: "Background", icon: "look", hue: SP_HUE.more,
+      summary: moreSummary === "" ? (moreChanged ? "Changed" : "Defaults") : moreSummary, changed: moreChanged,
+      body: html`<fieldset class="sp-body" ?disabled=${host.busy} aria-label="Background and spacing">
+        ${statusStyleFields().filter((f) => !PICTURE_KEYS.has(f.key)).map((f) => renderStyleField(host, pageId, page, f))}
+      </fieldset>`,
+    },
+  ];
 }
 
-/** The foot of the page's settings, as on Pages: the line on reaching a row,
- * then Delete page. A starter page says what it is. */
+/** Reset to defaults: the page's whole look back to the app's, under the
+ * look's sections. */
+function resetLookButton(host: StatusPagesViewHost, page: JsonObject): TemplateResult {
+  const pageId = statusPageId(page);
+  return html`<button type="button" class="pe-btn sp-reset" ?disabled=${host.busy || !statusPageStyleChanged(page)} title="Put the page's whole look back to the app's defaults"
+    @click=${() => host.edit((d) => resetStatusPageStyle(d, pageId))}>${uiIcon("reset")}<span>Reset to defaults</span></button>`;
+}
+
+/** The Page section: the editor's Name row, and the line on a starter
+ * page. Nothing to hold, no section. */
+function pageSection(host: StatusPagesViewHost, page: JsonObject): FoldSpec | typeof nothing {
+  if (!hasPageSection(host, page)) return nothing;
+  const name = statusPageName(page);
+  return {
+    key: SP_SECTION.page, title: "Page", icon: "pencil", hue: SP_HUE.page,
+    summary: name === "" ? "No name" : name,
+    body: html`${host.pageParts?.name ?? nothing}
+      ${isSystemStatusPage(page) ? html`<div class="hint keep sp-starter">One of the app's starter pages. It is edited, put on devices and deleted like any other.</div>` : nothing}`,
+  };
+}
+
+/** On each device, as the editor draws it, in its own section. */
+function devicesSection(host: StatusPagesViewHost): FoldSpec | typeof nothing {
+  const devices = host.pageParts?.devices;
+  if (devices === undefined) return nothing;
+  return { key: SP_SECTION.devices, title: "On each device", short: "Devices", icon: "watch", hue: SP_HUE.devices, summary: devices.summary, body: devices.body };
+}
+
+/** Under the page's sections, as on Pages: the line on reaching a row, then
+ * Reset to defaults and Delete page. */
 function renderPageFoot(host: StatusPagesViewHost, page: JsonObject): TemplateResult {
   const pageId = statusPageId(page);
-  return html`${isSystemStatusPage(page) ? html`<div class="hint keep sp-starter">One of the app's starter pages. It is edited, put on devices and deleted like any other.</div>` : nothing}
-    <div class="pe-no-tile">
+  return html`<div class="pe-no-tile sp-tip">
       <span class="pe-no-tile-ic" aria-hidden="true">${uiIcon("tap")}</span>
       <p>${statusPageRows(page).length === 0 ? "No rows yet. Add entities to show in this status page." : "Click a row on the stage to edit it, or drag it to reorder."}</p>
     </div>
-    <div class="pe-page-acts">
-      <button type="button" class="pe-btn pe-danger" ?disabled=${host.busy} title="Delete this status page"
+    <div class="sp-foot" role="group" aria-label="The whole page">
+      ${resetLookButton(host, page)}
+      <button type="button" class="pe-btn pe-danger sp-del-page" ?disabled=${host.busy} title="Delete this status page"
         @click=${() => deletePage(host, pageId)}>${uiIcon("delete")}<span>Delete page</span></button>
     </div>`;
 }
@@ -1037,9 +1104,9 @@ function presetButton(host: StatusPagesViewHost, preset: StatusPagePreset, on: b
   </button>`;
 }
 
-/** The Add a row card: Entity, Group Count, Dynamic List or Header, with
+/** The Add a row section: Entity, Group Count, Dynamic List or Header, with
  * the phone's lists. */
-function renderAddCard(host: StatusPagesViewHost, page: JsonObject, state: AddState): TemplateResult {
+function renderAddCard(host: StatusPagesViewHost, page: JsonObject, state: AddState): FoldSpec {
   const set = (next: Partial<AddState>) => setAddState(host, { ...state, ...next });
   const added = host.uiState.get(ADDED_KEY);
   const kinds: [AddKind | "header", string][] = [["entity", "Entity"], ["groupCount", "Group Count"], ["dynamicList", "Dynamic List"], ["header", "Header"]];
@@ -1109,22 +1176,24 @@ function renderAddCard(host: StatusPagesViewHost, page: JsonObject, state: AddSt
       ${state.kind === "dynamicList" ? segField("Entities", state.mode, statusEnumChoices("DynamicMode") as ["all" | "specific", string][], (v) => set({ mode: v, preset: undefined, picked: [] })) : nothing}
       ${grid}${pickStep}`;
   }
-  return html`${card(host, "add", "add", "Add a row", html`<fieldset class="sp-body" ?disabled=${host.busy} aria-label="Add a row">
-    ${kindRow}${body}
-    ${typeof added === "string" ? html`<div class="hint sp-added" role="status">${added}</div>` : nothing}
-  </fieldset>`, { summary: statusPageName(page) })}
-    <div class="sp-acts">
-      <button type="button" class="pe-btn" @click=${() => setAddState(host, undefined)}>Done</button>
-    </div>`;
+  return {
+    key: SP_SECTION.add, title: "Add a row", icon: "plus", hue: SP_HUE.row, summary: statusPageName(page),
+    body: html`<fieldset class="sp-body" ?disabled=${host.busy} aria-label="Add a row">
+      ${kindRow}${body}
+      ${typeof added === "string" ? html`<div class="hint sp-added" role="status">${added}</div>` : nothing}
+    </fieldset>`,
+  };
 }
 
 /**
- * The inspector: a sticky head with Page, or the path back to it and a picked
- * row's chip and name, and Collapse all, then the cards. A picked row has its
- * Row card and the page's look cards (Rows, Text, More); adding a row, the Add
- * a row card; with neither, the page's own settings as on Pages: the editor's
- * Name row and On each device card (`pageHead`), the look cards, the line on
- * reaching a row, and Delete page.
+ * The inspector, in the page editor's colored sections (`fit-folds.ts`),
+ * open what fits, with the row of their names sticking to the column's top.
+ * With nothing picked, the page's own settings with no head: Rows, Text,
+ * Background and spacing, On each device and Page (the editor's Name row,
+ * `pageParts`), then the line on reaching a row, Reset to defaults and
+ * Delete page. A picked row has a sticky head (the path back to Page, its
+ * chip and name, Collapse all), its own section and the look's; adding a
+ * row, the head and the Add a row section, then Done.
  */
 export function renderStatusInspector(host: StatusPagesViewHost): TemplateResult {
   const page = shownStatusPage(host);
@@ -1134,27 +1203,36 @@ export function renderStatusInspector(host: StatusPagesViewHost): TemplateResult
   }
   const row = selectedStatusRow(host);
   const adding = addState(host);
-  const folds = statusInspectorFolds(host);
-  const anyOpen = anySectionOpen(host.uiState, folds);
-  let crumbs: TemplateResult;
-  let body: TemplateResult;
-  if (adding !== undefined) {
-    crumbs = html`<div class="crumbs"><button class="root" title="The page's own settings" @click=${() => deselectStatusRow(host)}>Page</button><span class="sep">›</span><span class="nm">Add a row</span></div>`;
-    body = renderAddCard(host, page, adding);
-  } else if (row !== undefined) {
-    const r = readStatusRow(row);
-    const label = r.displayName === "" ? "Display Name" : r.displayName;
-    crumbs = html`<div class="crumbs"><button class="root" title="The page's own settings" @click=${() => selectStatusRow(host, undefined)}>Page</button><span class="sep">›</span><span class="kchip" style=${`--k:${rowColor(host, row)}`}>${rowTypeLabel(r.rowType)}</span><span class="nm" title=${label}>${label}</span></div>`;
-    body = html`${renderRowCard(host, page, row)}${renderLookCards(host, page)}`;
-  } else {
-    crumbs = html`<div class="crumbs"><span class="nm pe-insp-t">Page</span></div>`;
-    body = html`${host.pageHead ?? nothing}${renderLookCards(host, page)}${renderPageFoot(host, page)}`;
+  const help = host.helpOn === true ? "on" : "off";
+  const pageId = statusPageId(page);
+  if (adding !== undefined || row !== undefined) {
+    let crumbs: TemplateResult;
+    let body: TemplateResult;
+    if (adding !== undefined) {
+      crumbs = html`<div class="crumbs"><button class="root" title="The page's own settings" @click=${() => deselectStatusRow(host)}>Page</button><span class="sep">›</span><span class="nm">Add a row</span></div>`;
+      body = html`${foldList(host, [renderAddCard(host, page, adding)], `add:${pageId}`)}
+        <div class="sp-acts">
+          <button type="button" class="pe-btn" @click=${() => setAddState(host, undefined)}>Done</button>
+        </div>`;
+    } else {
+      const picked = row!;
+      const r = readStatusRow(picked);
+      const label = r.displayName === "" ? "Display Name" : r.displayName;
+      crumbs = html`<div class="crumbs"><button class="root" title="The page's own settings" @click=${() => selectStatusRow(host, undefined)}>Page</button><span class="sep">›</span><span class="kchip" style=${`--k:${rowColor(host, picked)}`}>${rowTypeLabel(r.rowType)}</span><span class="nm" title=${label}>${label}</span></div>`;
+      body = html`${foldList(host, [rowSection(host, page, picked), ...lookSections(host, page)], `row:${statusRowId(picked)}`)}
+        <div class="sp-foot">${resetLookButton(host, page)}</div>`;
+    }
+    return html`<div class="insp-head">
+        ${crumbs}
+        ${foldAllButton(host, statusInspectorFolds(host))}
+      </div>
+      <div class="insp-body pe-page-insp sp-headed" data-help=${help}>${body}</div>`;
   }
-  return html`<div class="insp-head">
-      ${crumbs}
-      <button class="expand" @click=${() => { setSectionsOpen(host.uiState, folds, !anyOpen); host.requestUpdate(); }}>${anyOpen ? "Collapse all" : "Expand all"}</button>
-    </div>
-    <div class="insp-body pe-page-insp" data-help=${host.helpOn === true ? "on" : "off"}>${body}</div>`;
+  return html`<div class="insp-body pe-page-insp sp-page-insp" data-help=${help}>
+    ${host.pageParts?.top ?? nothing}
+    ${foldList(host, [...lookSections(host, page), devicesSection(host), pageSection(host, page)], `page:${pageId}`)}
+    ${renderPageFoot(host, page)}
+  </div>`;
 }
 
 /** Whether `findStatusPage` finds the page picked; for the editor's keys. */
@@ -1172,7 +1250,6 @@ export const statusPagesViewStyles = css`
   /* The rows the screen does not draw now, under the stage: a press picks one. */
   .sp-undrawn { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; max-width: 520px; align-self: center; }
   .sp-undrawn-l { font-size: 12px; color: var(--wa-muted); }
-  .sp-starter { margin: 12px 0 0; }
   /* A row on the edited stage: its focus, and where a drag would land. */
   .sp-w-row[tabindex]:focus-visible, .sp-w-cell[tabindex]:focus-visible, .sp-w-header[tabindex]:focus-visible { outline: 2px solid var(--sp-mark); outline-offset: 2px; border-radius: 4px; }
   .sp-w-row[draggable="true"], .sp-w-cell[draggable="true"], .sp-w-header[draggable="true"] { cursor: grab; }
@@ -1199,6 +1276,30 @@ export const statusPagesViewStyles = css`
   .sp-w-empty { margin: 40% 12px 0; text-align: center; color: rgba(255, 255, 255, .6); font-size: 12px; }
   .sp-screen { --sp-mark: color-mix(in srgb, var(--wa-accent) 55%, #fff); }
   .sp-w-row.on, .sp-w-cell.on, .sp-w-header.on { outline: 1.5px solid var(--sp-mark); outline-offset: 2px; border-radius: 4px; }
+
+  /* The inspector's sections (fit-folds.ts). Under a sticky head (a picked
+     row, an add) the row of section names sticks just below it. */
+  .sp-headed .ff-jump { top: 42px; }
+  .sp-page-insp { display: flex; flex-direction: column; gap: 10px; padding-top: 2px; }
+  .sp-headed { padding-top: 10px; }
+  .sp-folds .ff-b { padding-top: 6px; }
+  /* A pick in a section wears the section's color. */
+  .sp-folds .sp-pic.on { border-color: color-mix(in srgb, var(--h) 60%, transparent); background: color-mix(in srgb, var(--h) 13%, transparent); }
+  /* The Page section's Name: the label and the field on one line. */
+  .sp-folds .field.pe-page-name { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 10px; margin: 0; }
+  .sp-folds .field.pe-page-name > span { font-size: 13px; color: var(--wa-muted); }
+  .sp-folds .sp-starter { margin: 10px 0 0; }
+  /* On each device's dots on its head while folded. */
+  .sp-dots { display: inline-flex; flex: none; }
+  .sp-dots > i { width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 0 2px var(--sheet, var(--wa-card)); }
+  .sp-dots > i + i { margin-left: -3px; }
+  /* Under the sections: the line on reaching a row, then the page's own
+     buttons, Delete at the far end. */
+  .pe-no-tile.sp-tip { display: flex; align-items: center; gap: 10px; margin: 0; padding: 2px 6px; border: 0; background: none; }
+  .sp-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px 0 4px; }
+  .sp-foot > .sp-del-page { margin-left: auto; }
+  .sp-foot > .pe-btn.sp-del-page { border-color: color-mix(in srgb, var(--wa-need) 55%, var(--wa-line-strong)); background: transparent; }
+  .sp-headed > .sp-foot, .sp-headed > .sp-acts { padding-top: 10px; }
 
   /* The inspector's cards. A fieldset only to switch every control off at
      once while a save is out; it draws nothing of its own. */

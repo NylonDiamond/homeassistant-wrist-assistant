@@ -181,7 +181,7 @@ describe("the server's library/item replies in the editors", () => {
     const card = flat(renderMenusCard(host));
     expect(card).toContain("data-menu=anywhere");
     expect(card).not.toContain("data-menu=entity");
-    expect(flat(e.call("libraryHead", "anywhere"))).toContain(reply.name!);
+    expect(flat(e.call("renderBarName", (e.el as Record<string, unknown>).openMenu, "anywhere"))).toContain(reply.name!);
     draft.apply(setWatchMenuStyle(draft.document, "quickAction", "beamIntensity", 0.9));
     await e.call<Promise<void>>("save");
     await settle();

@@ -1,8 +1,7 @@
-// The menu editor in the complication editor's chrome, as the page editor
-// wears it: the Menus card that picks the one menu the canvas and the
-// inspector show, the labels around the watch that stand for the slots, the
-// canvas with its facts, tools, zoom and hint, and the inspector's crumbs
-// and cards. Then the watch screen itself: the ring
+// The menu editor in the page editor's frame: the rail of menus that picks
+// the one menu the canvas and the inspector show, the labels around the
+// watch that stand for the slots, the canvas with its tools, zoom, how the
+// menu opens and the hint, and the inspector's crumbs and color sections. Then the watch screen itself: the ring
 // placed on a screen of the watch's real proportions with the menu's look,
 // and the page switcher drawn from the pages record.
 
@@ -11,7 +10,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { HassLike, OwnerSummary, WatchConfigRecord } from "../src/ha-api.js";
-import { SECTION_COLOR } from "../src/kinds.js";
 import { libraryDraftKey } from "../src/library/item-mode.js";
 import { REFERENCE_CASE } from "../src/renderer.js";
 import { SymbolBrowser } from "../src/symbols.js";
@@ -29,8 +27,8 @@ import {
   MENUS_ZOOM_KEY,
   MENU_CHIP_COLOR,
   MENU_PAGE_CHIP_COLOR,
+  MENU_LINES,
   MENU_ROW_LINES,
-  MENU_SECTION_BADGES,
   MENU_PICK_NOTE,
   MENU_STAGE_HINT,
   type MenuSwitcherPage,
@@ -45,6 +43,7 @@ import {
   menuStyleChanged,
   renderMenuInspector,
   MENUS_INTRO,
+  MENUS_RAIL_NOTE,
   renderMenusCard,
   renderSlotsCard,
   saveMenusZoom,
@@ -84,6 +83,7 @@ import {
   watchMenuRingPoint,
   watchMenuSlots,
 } from "../src/watch-menus/model.js";
+import { MENU_FOLD_HUE, MENU_KIND_HUE } from "../src/watch-menus/menu-hues.js";
 import { readWatchCatalog } from "../src/watch-pages/catalog.js";
 import { WatchPagesDraft } from "../src/watch-pages/draft.js";
 import { readWatchHttpLibrary, watchCatalogWithHttpLibrary } from "../src/watch-pages/http-library.js";
@@ -136,42 +136,50 @@ function host(document: MenusDocument, switcherPages: readonly MenuSwitcherPage[
 const count = (text: string, part: string) => text.split(part).length - 1;
 
 /** The markup of one row of a list, from its opening tag to the next row's. */
-function row(text: string, attr: string, value: string, cls: string): string {
+function row(text: string, attr: string, value: string, cls: string, lead = "layer "): string {
   const at = text.search(new RegExp(`${attr}=${value}\\s`, "i"));
   if (at < 0) return "";
-  const start = text.lastIndexOf(`<div class="layer ${cls}`, at);
-  const next = text.indexOf(`<div class="layer ${cls}`, at);
+  const start = text.lastIndexOf(`<div class="${lead}${cls}`, at);
+  const next = text.indexOf(`<div class="${lead}${cls}`, at);
+  return text.slice(start, next < 0 ? undefined : next);
+}
+
+/** The markup of one settings section, from its opening tag to the next. */
+function fold(text: string, key: string): string {
+  const at = text.indexOf(`data-fit=${key} `);
+  if (at < 0) return "";
+  const start = text.lastIndexOf("<section", at);
+  const next = text.indexOf("<section class=ff", at);
   return text.slice(start, next < 0 ? undefined : next);
 }
 
 const KITCHEN: MenuSwitcherPage = { id: "a", name: "Kitchen", text: "Kitchen", icon: "house", color: "#FF0000" };
 
-describe("the Menus card", () => {
-  it("has three rows, the shown menu lit, and the canvas shows only the selected menu", () => {
+describe("the rail of menus", () => {
+  it("has three rows, each in its kind's color, the shown menu lit, and the canvas shows only the selected menu", () => {
     const h = host(DEFAULTS, [KITCHEN]);
     let card = flat(renderMenusCard(h));
-    expect(card).toContain(`<span class="lc-title">Menus</span>`);
-    expect(card).toContain("--c: var(--wa-lc-pages, #26a69a)");
-    expect(count(card, `<div class="layer me-menu-row`)).toBe(3);
+    expect(card).toContain(`<nav class="me-rail me-menus-card" aria-label="Menus" title=${MENUS_INTRO}>`);
+    expect(count(card, `<div class="me-rail-row me-menu-row`)).toBe(3);
     const at = MENUS_SECTIONS.map(([id, label]) => {
-      expect(card).toContain(`>${label}</span><span class="me-menu-count">`);
+      expect(card).toContain(`<b>${label}</b><small class="me-menu-count">`);
+      expect(row(card, "data-menu", id, "me-menu-row", "me-rail-row ")).toContain(`style=--h:${MENU_KIND_HUE[id]}\n`);
       return card.indexOf(`data-menu=${id} `);
     });
     expect(at.every((p) => p > -1)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     // The Anywhere menu is shown first, and only it is lit.
-    expect(row(card, "data-menu", "anywhere", "me-menu-row")).toMatch(/^<div class="layer me-menu-row hl"/);
-    expect(row(card, "data-menu", "switcher", "me-menu-row")).toMatch(/^<div class="layer me-menu-row "/);
-    // Each row has a small ring, its count beside its name and one plain
-    // line saying when it opens.
+    expect(row(card, "data-menu", "anywhere", "me-menu-row", "me-rail-row ")).toMatch(/^<div class="me-rail-row me-menu-row on"/);
+    expect(row(card, "data-menu", "switcher", "me-menu-row", "me-rail-row ")).toMatch(/^<div class="me-rail-row me-menu-row "/);
+    // Each row has its icon square, its count under its name, a small ring,
+    // and says when it opens in its tooltip.
+    expect(count(card, `class="me-rail-ic"`)).toBe(3);
     expect(count(card, `class="thumb me-ring-thumb"`)).toBe(3);
-    expect(card).toContain(`<span class="me-menu-count">${ANYWHERE_COUNT} slots</span>`);
-    expect(card).toContain(`<span class="me-menu-count">6 slots</span>`);
-    expect(card).toContain(`<span class="me-menu-count">1 page</span>`);
-    expect(card).toContain("<small>Opens on any screen. Your shortcuts for the whole watch.</small>");
-    expect(card).toContain("<small>Opens over a tile. Controls for that kind of thing.</small>");
-    expect(card).toContain("<small>Jumps to another page. Set how each page shows.</small>");
-    expect(Object.values(MENU_ROW_LINES).every((line) => card.includes(`<small>${line}</small>`))).toBe(true);
+    expect(card).toContain(`<small class="me-menu-count">${ANYWHERE_COUNT} slots</small>`);
+    expect(card).toContain(`<small class="me-menu-count">6 slots</small>`);
+    expect(card).toContain(`<small class="me-menu-count">1 page</small>`);
+    expect(Object.values(MENU_ROW_LINES).every((line) => card.includes(`title=${line} `))).toBe(true);
+    expect(card).toContain(`<p class="me-rail-note">${MENUS_RAIL_NOTE}</p>`);
     // One watch on the canvas, the shown menu's.
     let screen = flat(renderMenuScreen(h));
     expect(count(screen, `class="wa-watch"`)).toBe(1);
@@ -179,8 +187,8 @@ describe("the Menus card", () => {
     selectMenu(h, "switcher");
     expect(shownMenu(h)).toBe("switcher");
     card = flat(renderMenusCard(h));
-    expect(row(card, "data-menu", "switcher", "me-menu-row")).toMatch(/^<div class="layer me-menu-row hl"/);
-    expect(row(card, "data-menu", "anywhere", "me-menu-row")).toMatch(/^<div class="layer me-menu-row "/);
+    expect(row(card, "data-menu", "switcher", "me-menu-row", "me-rail-row ")).toMatch(/^<div class="me-rail-row me-menu-row on"/);
+    expect(row(card, "data-menu", "anywhere", "me-menu-row", "me-rail-row ")).toMatch(/^<div class="me-rail-row me-menu-row "/);
     screen = flat(renderMenuScreen(h));
     expect(count(screen, `class="wa-watch"`)).toBe(1);
     expect(screen).toContain("aria-label=Page switcher on the watch");
@@ -400,33 +408,62 @@ describe("the menu's look on the watch", () => {
 });
 
 describe("the inspector", () => {
-  it("names the menu with no slot selected, and shows its own settings", () => {
-    const text = flat(renderMenuInspector(host(DEFAULTS)));
-    const head = text.slice(text.indexOf(`<div class="insp-head">`), text.indexOf(`<div class="insp-body">`));
-    expect(head).toContain(`<span class="kchip" style=--k:${MENU_CHIP_COLOR}>Menu</span><span class="nm" title=Anywhere menu>Anywhere menu</span>`);
-    expect(head).toContain(">Collapse all</button>");
-    expect(text).toContain("data-sec=menu-editor:style-anywhere");
-    expect(text).toContain("data-sec=menu-editor:motion-anywhere");
-    expect(text.indexOf("<h4>Look</h4>")).toBeLessThan(text.indexOf("<h4>Motion</h4>"));
-    expect(text).toContain(`style=--c:${SECTION_COLOR.look}`);
+  const headOf = (text: string) => text.slice(text.indexOf(`<div class="insp-head me-insp-head">`), text.indexOf(`<div class="insp-body me-insp">`));
+
+  it("names the menu with no slot selected, and shows its own settings as Look, Motion, Slots and Names", () => {
+    const h = host(DEFAULTS);
+    const text = flat(renderMenuInspector(h));
+    const head = headOf(text);
+    expect(head).toContain(`<span class="kchip" style=--k:${MENU_CHIP_COLOR}>Menu</span><span class="nm" title=${MENU_LINES.anywhere}>Anywhere menu</span>`);
+    expect(head).toContain("aria-label=Open all");
+    const order = ["data-fit=mf:look ", "data-fit=mf:motion ", "data-fit=mf:slots ", "data-fit=mf:names "].map((part) => text.indexOf(part));
+    expect(order.every((p) => p > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // The row of their names on top, and each folded one says its setting.
+    expect(text).toContain(`<nav class="ff-jump" aria-label="Go to a section">`);
+    expect(count(text, "data-j=")).toBe(4);
+    expect(fold(text, "mf:look")).toContain(`style=--h:${MENU_FOLD_HUE.look}>`);
+    expect(fold(text, "mf:look")).toContain(`<span class="ff-sum">Solid, Plain buttons</span>`);
+    expect(fold(text, "mf:motion")).toContain(`<span class="ff-sum">No opening motion, no beam</span>`);
+    expect(fold(text, "mf:slots")).toContain(`<span class="ff-sum">${ANYWHERE_COUNT} of 8 filled</span>`);
+    expect(fold(text, "mf:names")).toContain(`<span class="ff-sum">Hidden under buttons</span>`);
+    // Every control is in a section: the names under the buttons moved from
+    // Look to Names.
+    expect(fold(text, "mf:look")).not.toContain(">Names under the buttons<");
+    expect(fold(text, "mf:names")).toContain(">Names under the buttons<");
+    expect(fold(text, "mf:slots").split(`class="me-slot-row `).length - 1).toBe(ANYWHERE_COUNT);
+    expect(fold(text, "mf:slots")).toContain("<span>Add a slot</span>");
     expect(text).not.toContain("name-sec");
     expect(text).toContain(`<p class="me-menu-note me-pick-note">${MENU_PICK_NOTE}</p>`);
-    expect(MENU_PICK_NOTE).toBe("Click a slot on the watch to change what it does.");
+    expect(MENU_PICK_NOTE).toBe("Click a slot on the watch, or in Slots, to change what it does.");
+    // A row of Slots selects its slot, as a label on the stage does.
+    handler(renderMenuInspector(h), `data-slot=${INFO}`, "click")({});
+    expect(h.uiState.get("me:sel:anywhere")).toBe(INFO);
   });
 
-  it("crumbs a selected slot as Menu › SLOT › name, in the slot's color, over its Name, What it does, Where, Icon and color and Shows on cards", () => {
+  it("opens and folds a section from its head, and all of them from the head's button", () => {
+    const h = host(DEFAULTS);
+    expect(fold(flat(renderMenuInspector(h)), "mf:motion")).toMatch(/^<section class=ff data-fit/);
+    handler(renderMenuInspector(h), "data-fit=mf:motion ", "click")({});
+    expect(h.uiState.get("mf:motion")).toBe(true);
+    expect(fold(flat(renderMenuInspector(h)), "mf:motion")).toMatch(/^<section class=ff open data-fit/);
+    expect(headOf(flat(renderMenuInspector(h)))).toContain("aria-label=Fold all");
+    handler(renderMenuInspector(h), "aria-label=Fold all", "click")({});
+    for (const key of ["mf:look", "mf:motion", "mf:slots", "mf:names"]) expect(h.uiState.get(key), key).toBe(false);
+  });
+
+  it("crumbs a selected slot as Menu › SLOT › name, in the slot's color, over What it does, Where, Icon and color and Shows on", () => {
     const h = host(DEFAULTS);
     h.uiState.set("me:sel:anywhere", REFRESH);
     const text = flat(renderMenuInspector(h));
-    const head = text.slice(text.indexOf(`<div class="insp-head">`), text.indexOf(`<div class="insp-body">`));
+    const head = headOf(text);
     expect(head).toContain(`<button class="root" title="Edit the menu"`);
-    expect(head).toContain(">Anywhere menu</button><span class=\"sep\">›</span><span class=\"kchip\" style=--k:#4DBFE0>Slot</span><span class=\"nm\" title=Refresh>Refresh</span>");
-    const order = [`class="sec name-sec"`, "data-sec=menu-editor:slot ", "data-sec=menu-editor:where ", "data-sec=menu-editor:look ", "data-sec=menu-editor:shows ", ">Remove</span>"]
+    expect(head).toContain(">Anywhere menu</button><span class=\"sep\">›</span><span class=\"kchip\" style=--k:#4DBFE0>Slot</span><span class=\"nm me-name\" title=Refresh. A slot is named by what it runs, else by its action.>Refresh</span>");
+    const order = ["data-fit=mf:what ", "data-fit=mf:where ", "data-fit=mf:icon ", "data-fit=mf:shows ", ">Remove</span>"]
       .map((part) => text.indexOf(part));
     expect(order.every((p) => p > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    for (const title of ["What it does", "Where", "Icon and color", "Shows on"]) expect(text, title).toContain(`<h4>${title}</h4>`);
-    expect(text).toContain(`<span class="me-name" title="A slot is named by what it runs, else by its action">Refresh</span>`);
+    for (const title of ["What it does", "Where", "Icon and color", "Shows on"]) expect(text, title).toContain(`<span class="ff-t">${title}`);
     // The slot's controls, every one kept: the action tiles, the place grid
     // and Shown, the icon and color, the types it shows over.
     for (const label of [`role="group" aria-label="Place on the ring"`, ">Shown on the watch<", "data-action=refresh", ">Icon<", ">Color<", ">Show on<", ">Remove</span>"]) {
@@ -434,49 +471,36 @@ describe("the inspector", () => {
     }
     // Escape, or the crumb, lets go of the slot.
     expect(deselectMenuSlot(h)).toBe(true);
-    expect(flat(renderMenuInspector(h))).toContain("data-sec=menu-editor:style-anywhere");
+    expect(flat(renderMenuInspector(h))).toContain("data-fit=mf:look ");
     expect(deselectMenuSlot(h)).toBe(false);
   });
 
-  it("gives each card the complication editor's badge", () => {
-    expect(MENU_SECTION_BADGES).toEqual({
-      name: { color: SECTION_COLOR.place, icon: "text" },
-      slot: { color: SECTION_COLOR.content, icon: "content" },
-      where: { color: SECTION_COLOR.position, icon: "place" },
-      look: { color: SECTION_COLOR.look, icon: "look" },
-      shows: { color: SECTION_COLOR.states, icon: "states" },
-      menu: { color: SECTION_COLOR.content, icon: "content" },
-      style: { color: SECTION_COLOR.look, icon: "look" },
-      motion: { color: SECTION_COLOR.look, icon: "radial" },
-      switcherPage: { color: SECTION_COLOR.content, icon: "watch" },
-    });
+  it("gives each section its own color and glyph", () => {
     const h = host(DEFAULTS);
     h.uiState.set("me:sel:anywhere", REFRESH);
     const text = flat(renderMenuInspector(h));
-    const card = (id: string) => text.slice(text.lastIndexOf("<section", text.indexOf(`data-sec=menu-editor:${id}`)));
-    // The colors are token names, var(...), which a pattern would read as a
-    // group, so the openings are compared as plain text.
-    expect(card("slot").startsWith(`<section class="sec" data-sec=menu-editor:slot data-open=true data-help="on" style=--c:${SECTION_COLOR.content}`)).toBe(true);
-    expect(card("look").startsWith(`<section class="sec" data-sec=menu-editor:look data-open=true data-help="on" style=--c:${SECTION_COLOR.look}`)).toBe(true);
-    expect(card("where").startsWith(`<section class="sec" data-sec=menu-editor:where data-open=true data-help="on" style=--c:${SECTION_COLOR.position}`)).toBe(true);
-    expect(card("shows").startsWith(`<section class="sec" data-sec=menu-editor:shows data-open=true data-help="on" style=--c:${SECTION_COLOR.states}`)).toBe(true);
-    expect(text).toContain(`<section class="sec name-sec" data-open="true" style=--c:${SECTION_COLOR.place}>`);
+    for (const [key, hue] of [["what", MENU_FOLD_HUE.what], ["where", MENU_FOLD_HUE.where], ["icon", MENU_FOLD_HUE.icon], ["shows", MENU_FOLD_HUE.shows]] as const) {
+      expect(text, key).toContain(`data-fit=mf:${key} style=--h:${hue}>`);
+    }
+    expect(fold(text, "mf:where")).toContain(`<span class="ff-sum">Top Left</span>`);
+    expect(fold(text, "mf:shows")).toContain(`<span class="ff-sum">Every screen</span>`);
+    expect(count(text, `<span class="ff-ic" aria-hidden="true">`)).toBe(4);
   });
 
-  it("holds the Entity quick menu's type and the switcher's style in their own cards", () => {
+  it("holds the Entity quick menu's type and slots and the switcher's look in their own sections", () => {
     const h = host(DEFAULTS);
     selectMenu(h, "entity");
     const entity = flat(renderMenuInspector(h));
-    expect(entity).toContain("data-sec=menu-editor:menu");
-    expect(entity).toContain(`style=--c:${SECTION_COLOR.content}`);
-    expect(entity).toContain("<h4>Which menu</h4>");
+    expect(entity).toContain(`data-fit=mf:which style=--h:${MENU_FOLD_HUE.which}>`);
+    expect(entity).toContain(`<span class="ff-t">Which menu`);
     expect(entity).toContain("By type");
     expect(entity).toContain(">More types<");
     expect(entity).toContain(">Fill gaps with the All menu<");
+    expect(fold(entity, "mf:slots")).toContain(`<span class="ff-sum">6 of 8 filled</span>`);
     selectMenu(h, "switcher");
     const switcher = flat(renderMenuInspector(h));
-    expect(switcher).toContain("data-sec=menu-editor:style-switcher");
-    expect(switcher).toContain("<h4>Look</h4>");
+    expect(switcher).toContain("data-fit=mf:sw-look ");
+    expect(switcher).toContain(`<span class="ff-t">Look`);
     expect(switcher).toContain(">Glow<");
     expect(switcher).toContain(">Picked page size<");
   });
@@ -539,35 +563,49 @@ describe("the menus guide", () => {
 });
 
 describe("the canvas", () => {
-  it("reads menu / watch / facts as text, with Undo and Redo, and no watch chips", () => {
-    const { body } = editor();
-    const text = body();
-    const head = text.slice(text.indexOf(`<div class="cv-head">`), text.indexOf(`<div class="stage-area`));
-    expect(head).toContain(`<span class="cv-title" title=Anywhere menu>Anywhere menu</span>`);
-    expect(head).not.toContain("tb-name-input");
-    expect(head).not.toContain("doc-chip");
-    expect(head).not.toContain("Chen's Watch");
-    // "Anywhere menu / Jesse's Watch / 8 slots · 46 mm", in that order.
-    const title = head.indexOf(">Anywhere menu</span>");
-    const watch = head.indexOf(`<span class="cv-watch">Jesse's Watch</span>`);
-    const facts = head.indexOf(`${ANYWHERE_COUNT} slots · ${REFERENCE_CASE.label}`);
-    expect(title).toBeGreaterThan(-1);
-    expect(watch).toBeGreaterThan(title);
-    expect(facts).toBeGreaterThan(watch);
-    expect(head).toContain(`aria-label="Undo"`);
-    expect(head).toContain(`aria-label="Redo"`);
-    // The hint under the watch, and no Live strip: menus have no live state.
-    expect(text).toContain(`<div class="under"><span class="tail">${MENU_STAGE_HINT}</span></div>`);
+  it("draws the watch, then how the menu opens under it, with the facts in the bar's ··· menu", () => {
+    const { el, body, whole } = editor();
+    let text = body();
+    expect(text).not.toContain(`<div class="cv-head">`);
+    expect(text).not.toContain("doc-chip");
+    // How it opens: one quiet line under the watch.
+    expect(text).toContain(`<div class="under">`);
+    expect(text).toContain(`<p class="ms-how" title=Good for: ${MENU_HOW_TO.anywhere.use}>`);
+    // The hint under the watch only with Hints on; no Live strip: menus
+    // have no live state.
+    el.hints = false;
+    expect(body()).not.toContain(`<span class="tail">${MENU_STAGE_HINT}</span>`);
+    el.hints = true;
+    text = body();
+    expect(text).toContain(`<span class="tail">${MENU_STAGE_HINT}</span>`);
+    expect(text).toContain(`Good for: ${MENU_HOW_TO.anywhere.use}</span>`);
+    el.hints = false;
     expect(text).not.toContain(`class="values-foot"`);
     // The three columns, with the gutters between them.
     expect(text).toContain(`<div class="layout pe-layout cols-3"`);
     expect(count(text, `class="gutter `)).toBe(2);
-    expect(text).toContain(`class="card lc me-menus-card"`);
+    expect(text).toContain(`<nav class="me-rail me-menus-card"`);
     // No Slots card: the slots are the labels around the watch.
     expect(text).not.toContain(`class="card lc me-slots-card"`);
     expect(text).toContain("<div class=ms-place ");
     expect(text).toContain(`<button class="tb ms-add-slot"`);
     expect(text).toContain(`<div class="column inspector card">`);
+    // The bar: back, the name, the kind, the slots, Undo and Redo, Saved.
+    let bar = whole();
+    expect(bar).toContain(`<div class="wa-bar pe-bar me-bar "`);
+    expect(bar).toContain(`<span class="me-bar-title">Anywhere menu</span>`);
+    expect(bar).toMatch(/class="me-kind"[^>]*>Anywhere menu</);
+    expect(bar).toContain(`<span class="pe-bar-meta">${ANYWHERE_COUNT} slots</span>`);
+    expect(bar).toContain(`aria-label="Undo"`);
+    expect(bar).toContain(`aria-label="Redo"`);
+    expect(bar).toContain("<span>Saved</span>");
+    expect(bar).toContain(">Hints</button>");
+    // "Anywhere menu", then "Jesse's Watch · 8 slots · 46 mm", in the ··· menu.
+    el.topMenuOpen = true;
+    bar = whole();
+    expect(bar).toContain(`<b>Anywhere menu</b><span>Jesse's Watch · ${ANYWHERE_COUNT} slots · ${REFERENCE_CASE.label}</span>`);
+    expect(bar).not.toContain("Chen's Watch");
+    el.topMenuOpen = false;
   });
 
   it("zooms the watch with the strip's buttons, and Fit goes back", () => {
@@ -578,8 +616,7 @@ describe("the canvas", () => {
     let text = body();
     expect(text).toContain(`aria-label=Zoom 150%. Back to fit`);
     expect(text).toContain(">150%</button>");
-    // The size is said in the head over the stage, not in the strip.
-    expect(text).toContain(`8 slots · ${REFERENCE_CASE.label}`);
+    // The size is said in the ··· menu, not in the strip.
     expect(text).not.toContain(`<span class="word keep">${REFERENCE_CASE.label}</span>`);
     expect(text).toContain(width(1.5));
     setZoom.call(el, 2);
@@ -639,19 +676,21 @@ describe("a click on the blank stage", () => {
 });
 
 describe("how each menu opens", () => {
-  it("says above the watch how the shown menu opens and what it is for, and the Menus card says what the page is for", () => {
+  it("says under the watch how the shown menu opens, what it is for in its tooltip or with Hints, and the rail says what the page is for", () => {
     const h = host(DEFAULTS);
     let out = flat(renderMenuHowTo(h));
-    expect(out).toContain("How it opens");
+    expect(out).toContain(`class="ms-how"`);
     expect(out).toContain(MENU_HOW_TO.anywhere.open);
-    expect(out).toContain(MENU_HOW_TO.anywhere.use);
+    expect(out).toContain(`title=Good for: ${MENU_HOW_TO.anywhere.use}`);
+    expect(out).not.toContain(`class="ms-how-use"`);
+    expect(flat(renderMenuHowTo(h, { use: true }))).toContain(`<span class="ms-how-use">Good for: ${MENU_HOW_TO.anywhere.use}</span>`);
     selectMenu(h, "entity");
     expect(flat(renderMenuHowTo(h))).toContain("Touch and hold a tile");
     selectMenu(h, "switcher");
     out = flat(renderMenuHowTo(h));
     expect(out).toContain("slide to its Pages slot");
     expect(out).not.toMatch(/pull down/i);
-    expect(flat(renderMenusCard(host(DEFAULTS)))).toContain(`<p class="me-intro">${MENUS_INTRO}</p>`);
+    expect(flat(renderMenusCard(host(DEFAULTS)))).toContain(`title=${MENUS_INTRO}`);
   });
 });
 
@@ -853,54 +892,58 @@ describe("the switcher's Pages card", () => {
 });
 
 describe("the inspector for a picked page", () => {
-  it("shows the switcher's Style with a note while no page is picked", () => {
+  it("shows the switcher's Look with a note while no page is picked", () => {
     const { h } = switcherView(PAGES);
     const text = flat(renderMenuInspector(h));
-    expect(text).toContain("data-sec=menu-editor:style-switcher");
+    expect(text).toContain("data-fit=mf:sw-look ");
     expect(text).toContain(`<p class="me-menu-note me-pick-note">${SWITCHER_PICK_NOTE}</p>`);
-    expect(text.indexOf(SWITCHER_PICK_NOTE)).toBeGreaterThan(text.indexOf("data-sec=menu-editor:style-switcher"));
-    expect(text).not.toContain("switcher-page");
+    expect(text.indexOf(SWITCHER_PICK_NOTE)).toBeGreaterThan(text.indexOf("data-fit=mf:sw-look "));
+    expect(text).not.toContain("mf:page");
     expect(SWITCHER_LINE).toBe("Each page's icon, color and name are set here: pick a page in the Pages card.");
     expect(SWITCHER_PICK_NOTE).not.toMatch(/ - |\u2013|\u2014/);
   });
 
-  it("crumbs Page switcher › PAGE › name over the page's one card, which edits the page draft", () => {
+  it("crumbs Page switcher › PAGE › name over the page's one section, which edits the page draft", () => {
     const { h, draft } = switcherView(PAGES);
     selectSwitcherPage(h, HOME);
     let text = flat(renderMenuInspector(h));
-    const head = text.slice(text.indexOf(`<div class="insp-head">`), text.indexOf(`<div class="insp-body">`));
+    const head = text.slice(text.indexOf(`<div class="insp-head me-insp-head">`), text.indexOf(`<div class="insp-body me-insp">`));
     expect(head).toContain(`<button class="root" title="The switcher's own style"`);
     expect(head).toContain(`>Page switcher</button><span class="sep">›</span><span class="kchip" style=--k:${MENU_PAGE_CHIP_COLOR}>Page</span><span class="nm" title=Home>Home</span>`);
+    // One section: no button for all of them, and no row of names.
+    expect(head).not.toContain("Open all");
+    expect(text).not.toContain("ff-jump");
     expect(MENU_PAGE_CHIP_COLOR).toBe(WATCH_PAGE_CHIP_COLOR);
-    expect(text).toContain(`<section class="sec" data-sec=menu-editor:switcher-page data-open=true data-help="on" style=--c:${SECTION_COLOR.content}>`);
-    expect(text).toContain("<h4>In the page switcher</h4>");
-    expect(text).toContain(`<span class="sum">Shown</span>`);
+    expect(text).toContain(`<section class=ff data-fit=mf:page style=--h:${MENU_FOLD_HUE.page}>`);
+    expect(text).toContain(`<span class="ff-t">In the page switcher</span>`);
+    expect(text).toContain(`<span class="ff-sum">Shown</span>`);
     expect(text).toContain(`<fieldset class="ts-body me-body" ?disabled=false`);
     // Shown by name, so the icon's rows wait for Icon.
     for (const label of [">Hidden<", ">Show as<", ">Name<", ">Color<"]) expect(text, label).toContain(label);
     expect(text).not.toContain("Automatic icon");
-    expect(text).not.toContain("style-switcher");
-    // Its rows edit the page draft, and the card and the list follow.
+    expect(text).not.toContain("mf:sw-look");
+    // Its rows edit the page draft, and the section and the list follow.
     handler(renderMenuInspector(h), ">Hidden<", "change")({ target: { checked: true } });
     expect(findWatchPage(draft.document, HOME)?.hideFromSwitcher).toBe(true);
     text = flat(renderMenuInspector(h));
-    expect(text).toContain(`<h4>In the page switcher<span class="sec-dot" aria-hidden="true"></span></h4><span class="sum">Hidden</span>`);
+    expect(text).toContain(`<span class="ff-t">In the page switcher<i class="ff-dot" title="Not the default" aria-label="changed"></i></span>`);
+    expect(text).toContain(`<span class="ff-sum">Hidden</span>`);
     expect(row(flat(renderSlotsCard(h)), "data-page", HOME, "me-page-row")).toContain(`<span class="badge">hidden</span>`);
-    // Collapse all folds the one card.
-    handler(renderMenuInspector(h), "Collapse all", "click")({});
-    expect(flat(renderMenuInspector(h))).toContain("data-sec=menu-editor:switcher-page data-open=false");
-    // The crumb's root, or Escape, goes back to the switcher's Style.
+    // Its head opens it.
+    handler(renderMenuInspector(h), "data-fit=mf:page ", "click")({});
+    expect(flat(renderMenuInspector(h))).toContain("<section class=ff open data-fit=mf:page ");
+    // The crumb's root, or Escape, goes back to the switcher's Look.
     expect(deselectMenuSlot(h)).toBe(true);
-    expect(flat(renderMenuInspector(h))).toContain("data-sec=menu-editor:style-switcher");
+    expect(flat(renderMenuInspector(h))).toContain("data-fit=mf:sw-look ");
     expect(deselectMenuSlot(h)).toBe(false);
   });
 
-  it("shows the Style while there is no page draft to edit in", () => {
+  it("shows the Look while there is no page draft to edit in", () => {
     const h = host(DEFAULTS, [KITCHEN]);
     selectMenu(h, "switcher");
     selectSwitcherPage(h, "a");
     expect(selectedSwitcherPage(h)?.id).toBe("a");
-    expect(flat(renderMenuInspector(h))).toContain("data-sec=menu-editor:style-switcher");
+    expect(flat(renderMenuInspector(h))).toContain("data-fit=mf:sw-look ");
   });
 });
 

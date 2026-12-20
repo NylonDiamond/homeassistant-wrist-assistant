@@ -3,12 +3,14 @@
 // `/library/menus/<id>`: an Anywhere menu with its style and the page
 // switcher's, or the Entity quick menu with each entity's own menu.
 //
-// It wears the complication editor's chrome (`editor-chrome.ts`) the way the
-// page editor does: the top bar, then three columns with drag gutters (the
-// Menus and Slots cards, the canvas with the shown menu on the device, and
-// the inspector). One menu at a time is in the canvas, picked in the Menus
-// card, as the complication editor shows one page. The views are
-// `menu-view.ts`.
+// It wears the page editor's frame (`watch-pages/page-frame.ts`, mock "Menu
+// editor" in docs/panel-other-pages-mocks-2026-12 in the app repo): the bar
+// (back to Menus, the switcher of menus, the name, the kind as a small tag,
+// the slot count and the devices pill, then Undo, Redo, Saved, ··· and
+// Hints), then three columns with drag gutters (a short rail of the menu
+// kinds, the canvas with the shown menu on the device, and the settings as
+// sections in their own colors, `watch-pages/fit-folds.ts`). One menu at a
+// time is in the canvas, picked in the rail. The views are `menu-view.ts`.
 //
 // The menu is read with `library/item` and kept as raw JSON in a draft
 // (`draft.ts`) under `libraryDraftKey`, with undo and redo, and saved with
@@ -22,9 +24,9 @@
 // (`watch-pages/http-library.ts`) is read when the preview device opens and
 // on a reconnect; it has no live line.
 //
-// The foot of the menu's row in the Menus card names it (and offers Delete
-// while no device uses it), and the strip under the canvas head says which
-// devices use it (a round tick each, which moves that device to this menu).
+// The bar's name renames the menu, its ··· menu deletes one no device uses,
+// and its devices pill says which devices use it, with a check each in its
+// list (`menu-device-pick.ts`), which moves that device to this menu.
 //
 // The panel loads this module on its own, with one `import()`, when it opens
 // a library menu (`hook.ts`). Nothing it imports may import `icons.ts`.
@@ -58,7 +60,7 @@ import {
 import { live } from "lit/directives/live.js";
 import { mayAddFirst, renderLibraryWaitOuts } from "../move-wait-out.js";
 import { type LinkDevice, linkDevicesOf } from "../watch-pages/devices.js";
-import { type MenuUnit, libraryErrorText } from "../library/client.js";
+import { MENU_UNITS, type MenuUnit, libraryErrorText } from "../library/client.js";
 import {
   fetchLibraryRecord,
   libraryDraftKey,
@@ -68,17 +70,16 @@ import {
   libraryOwners,
   type PreviewKind,
   previewOwner,
-  renderBarDevices,
-  renderLibraryTag,
   renderPreviewPicker,
+  renderStripSaved,
   sameLibraryItem,
   startPreviewKind,
   summaryRevision,
 } from "../library/item-mode.js";
-import { type LibraryMenu, MENU_UNIT_TITLES, libraryMenu, sameId } from "../library/model.js";
+import { type LibraryMenu, MENU_UNIT_TITLES, libraryMenu, libraryMenus, sameId } from "../library/model.js";
 import { UNDO_AFTER_TEXT } from "../delete-later.js";
 import { LibraryController } from "../library/store.js";
-import { libraryTicksStyles, renderTicks } from "../library/ticks.js";
+import { libraryTicksStyles } from "../library/ticks.js";
 import { dirtyElsewhereText } from "../watch-pages/library-editing.js";
 import { deviceColor, deviceColors } from "../device-colors.js";
 import { type IconProvider, REFERENCE_CASE, caseForScreenSize } from "../renderer.js";
@@ -137,6 +138,8 @@ import {
   type MenusViewHost,
   deselectMenuSlot,
   loadMenusZoom,
+  MENU_STAGE_HINT,
+  menuRowCount,
   menuSectionLabel,
   menuStageFacts,
   menuStageHint,
@@ -157,7 +160,11 @@ import {
   isMenuUUID,
   scrubWatchMenuOrphanTriggers,
 } from "./model.js";
-import { howToStyles } from "../screen-howto.js";
+import { fitFoldStyles, fitFolds } from "../watch-pages/fit-folds.js";
+import { hintsOn, pageFrameStyles, renderBarMeta, renderHintsButton, renderNameInPlace, renderSaveState, renderSwitcherButton, renderUndoRedo, setHintsOn } from "../watch-pages/page-frame.js";
+import { libraryItemPath, navigatePanel } from "../shell.js";
+import { MENU_KIND_HUE, MENU_KIND_ICON } from "./menu-hues.js";
+import { MENU_DEVICES_QUESTION, menuDeviceRows, menuDevicesStyles, menuDevicesWord, menuOnDevicesText, renderDeviceDots, renderMenuDevicesList } from "./menu-device-pick.js";
 import { menuStageStyles, renderMenuHowTo, renderMenuStage, renderMenuStageFoot, renderMenuStageTools } from "./menu-stage.js";
 import { watchMenusReplacedText, watchMenusSaveNote } from "./save-note.js";
 import type { MenuVoiceContext } from "./slot-voice.js";
@@ -174,13 +181,11 @@ if (typeof window !== "undefined") {
   });
 }
 
-const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-const MOD = IS_MAC ? "⌘" : "Ctrl+";
 
 /** The Menus and Slots column and the inspector, each widened by dragging
  * the gutter beside it, with the page editor's limits and defaults. */
 const ME_COLUMNS = { min: 200, max: 720, middleMin: 320 } as const;
-const ME_COLUMNS_DEFAULT: ColumnWidths = { left: 280, right: 320 };
+const ME_COLUMNS_DEFAULT: ColumnWidths = { left: 250, right: 380 };
 export const ME_COLUMNS_KEY = "wrist-assistant-panel.menus.columns.v1";
 /** What a stage click may land on and still keep the selection: anything
  * that does something itself, and the dots and page labels on the watch. */
@@ -188,9 +193,15 @@ const STAGE_KEEPS_SELECTION = "button, a, input, select, textarea, label, [role=
 /** The grid's own cost beside its three columns, CSS px: two 8px gutters and
  * the 2px gap on each side of each. */
 const ME_GRID_CHROME = 2 * 8 + 4 * 2;
-/** At or below this content width the columns stack and the top bar takes
- * two rows (the `@container` rules on `.layout.pe-layout` say the same). */
+/** At or below this content width the columns stack and the bar keeps to
+ * one short row (the `@container` rules on `.layout.pe-layout` say the same). */
 const ME_STACK_WIDTH = 820;
+
+/** What a save does, at the end of the save state's tooltips. */
+const MENU_SAVE_REACH = "A save reaches every device that uses this menu.";
+
+/** Why a menu some device uses has no Delete, in the ··· menu. */
+export const MENU_IN_USE_DELETE_TEXT = "To delete it, pick another menu for each device that uses it first.";
 
 type Note = WatchPagesNote;
 
@@ -352,6 +363,10 @@ export class WaMenuEditor extends LitElement {
   @state() private ownList?: readonly OwnerSummary[];
   /** The top bar's ··· menu is open. */
   @state() private topMenuOpen = false;
+  /** The bar's open popover: the switcher of menus or the devices list. */
+  @state() private barMenu?: "switch" | "devices";
+  /** The bar's Hints: the stage's hint and what each menu is for. */
+  @state() private hints = hintsOn();
   /** The library (`library/store.ts`): every menu once, its name and the
    * devices that use it, read from `library/summary` and read again when a
    * device's menus change. Undefined before the first read and on an
@@ -525,6 +540,7 @@ export class WaMenuEditor extends LitElement {
 
   protected override updated(): void {
     this.observeTop();
+    fitFolds(this.renderRoot.querySelector<HTMLElement>(".pe-layout > .column.inspector"), this.uiState, () => this.requestUpdate());
   }
 
   /** Measure the host, not the window: the Home Assistant sidebar changes
@@ -994,8 +1010,6 @@ export class WaMenuEditor extends LitElement {
       ...(this.phoneLayout() === undefined ? {} : { phone: this.phoneLayout() }),
       switcherPages: rows.filter((p) => !p.hidden).map(({ hidden: _, ...page }) => page),
       switcherRows: rows,
-      menuFoot: (menu) => (menu === "switcher" ? nothing : this.libraryHead(menu)),
-      menuBadge: (menu) => this.menuBadge(menu),
       ...(this.libraryUnit === undefined ? {} : { sections: librarySections(this.libraryUnit) }),
       get document() { return draft.document; },
       get targets() { return self.targets(); },
@@ -1068,27 +1082,22 @@ export class WaMenuEditor extends LitElement {
     return linkDevicesOf(this.owners.length > 0 ? this.owners : (this.ownList ?? []), this.phones);
   }
 
-  /** The menu open, for its own unit's rows: none for another unit's,
-   * before the library is read, and on an integration older than it. */
-  private libraryMenuOf(menu: MenusSection): LibraryMenu | undefined {
-    const lib = this.lib.library;
+  /** The library menu open, as the library has it now: none before the
+   * library is read, and on an integration older than it. */
+  private get openMenu(): LibraryMenu | undefined {
     const item = this.libraryItem;
-    if (item === undefined || lib === undefined) return undefined;
-    const open = libraryMenu(lib, item.id);
-    return open?.unit === menuUnitOf(menu) ? open : undefined;
+    const lib = this.lib.library;
+    return item === undefined || lib === undefined ? undefined : libraryMenu(lib, item.id);
   }
 
-  /** The badge on a menu's row in the Menus card: the menu's own name, when
-   * it has one ("Home menu"). */
-  private menuBadge(menu: MenusSection): string | undefined {
-    if (menu === "switcher") return undefined;
-    const used = this.libraryMenuOf(menu);
-    return used === undefined || used.name === MENU_UNIT_TITLES[used.unit] ? undefined : used.name;
+  /** The home's devices as the panel lists them, or as asked for here. */
+  private get allOwners(): readonly OwnerSummary[] {
+    return this.owners.length > 0 ? this.owners : (this.ownList ?? []);
   }
 
   /** The name field as typed: sent as a rename once typing stops. */
   private typeMenuName(menuId: string, value: string): void {
-    this.naming = { menuId, value };
+    this.naming = { menuId, value: value.slice(0, 80) };
     if (this.renameTimer !== undefined) clearTimeout(this.renameTimer);
     this.renameTimer = setTimeout(() => this.flushRename(), MENU_RENAME_MS);
   }
@@ -1134,95 +1143,29 @@ export class WaMenuEditor extends LitElement {
     return dirtyElsewhereText(this.linkDevices.find((d) => sameId(d.ownerId, ownerId))?.name ?? "that device");
   }
 
-  /**
-   * The foot of the menu's row in the Menus card (Jesse, 2026-10-17: with
-   * the menu, not in the inspector): the menu's name ("Home menu") and,
-   * for a menu no device uses, Delete. The devices that use it are in the
-   * strip under the canvas head (`renderStageDevices`), as in every editor.
-   * Clicks in it stop at the row, which picks the menu on a click. Nothing
-   * before the library is read.
-   */
-  private libraryHead(menu: MenusSection): TemplateResult | typeof nothing {
-    const used = this.libraryMenuOf(menu);
+  /** A check in the devices list: ticked, the device uses this menu from now
+   * on; unticked, it goes back to the standard menu of this kind. Each saves
+   * at once, with Undo in the toast. */
+  private pickDevice(used: LibraryMenu, ownerId: string, on: boolean): void {
     const store = this.lib.store;
-    if (used === undefined || store === undefined || this.recordKey === undefined) return nothing;
-    const title = MENU_UNIT_TITLES[used.unit];
-    const naming = this.naming !== undefined && sameId(this.naming.menuId, used.id) ? this.naming : undefined;
-    const note = store.noteFor("menus", used.id);
-    return html`<div class="me-lib" role="group" aria-label=${title} @click=${(e: Event) => e.stopPropagation()}>
-      <label class="me-lib-name"><span class="me-lib-h">Name</span>
-        <input type="text" class="me-lib-input" aria-label=${`${title} name`} placeholder=${title} maxlength="80"
-          .value=${live(naming?.value ?? used.name)}
-          @input=${(e: InputEvent) => this.typeMenuName(used.id, (e.target as HTMLInputElement).value)}
-          @keydown=${(e: KeyboardEvent) => {
-            if (e.key === "Enter") { e.preventDefault(); this.flushRename(); }
-            else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this.cancelRename(); }
-          }}
-          @blur=${() => this.flushRename()} />
-      </label>
-      ${this.renderLibraryDelete(used)}
-      ${note === undefined ? nothing : html`<p class="me-lib-note err" role="alert">${note}</p>`}
-      ${this.libNote === undefined ? nothing : html`<p class="me-lib-note ${this.libNote.kind}" role="status">${this.libNote.text}</p>`}
-    </div>`;
-  }
-
-  /** The menu's tick row: Used by with a round tick per device (a device
-   * uses one menu of each kind, so a tick moves that device to this menu;
-   * the ticked ones cannot be unticked). In the strip under the canvas head
-   * the question and the count say it, so the row's own words are left off
-   * there. */
-  private menuTicks(used: LibraryMenu, inBar = false): TemplateResult {
-    const store = this.lib.store!;
-    const admin = this.hass?.user?.is_admin;
-    return renderTicks({
-      library: this.lib.library!,
-      kind: "menus",
-      itemId: used.id,
-      ...(this.libraryItem?.from === undefined ? {} : { viewing: this.libraryItem.from }),
-      devices: this.linkDevices,
-      colorOf: (ownerId) => this.colorOf(ownerId),
-      pending: store.pending,
-      ...(admin === undefined ? {} : { admin }),
-      ...(inBar ? { hint: false as const } : {}),
-      locked: (ownerId) => this.menuTickLocked(ownerId),
-      under: renderLibraryWaitOuts(this.hass, this.owners.length > 0 ? this.owners : (this.ownList ?? []), this.lib.library!, "menus"),
-    }, (ownerId, on) => {
-      const device = this.linkDevices.find((d) => sameId(d.ownerId, ownerId))?.name ?? "The device";
-      // Unticked: back to the standard menu of this kind, with Undo.
-      if (!on) {
-        void store.unpickMenu(ownerId, used.unit, used.id, { device });
-        return;
-      }
-      if (!mayAddFirst(this.owners.length > 0 ? this.owners : (this.ownList ?? []), this.lib.library, ownerId, "menus")) return;
-      void store.pickMenu(ownerId, used.unit, used.id, { device });
-    });
-  }
-
-  /** The menu's devices, in the strip under the canvas head where every
-   * editor has them: how many devices use the menu, then its round ticks.
-   * Nothing before the library or the menu are read. */
-  private renderStageDevices(): TemplateResult | typeof nothing {
-    const item = this.libraryItem;
-    const lib = this.lib.library;
-    const used = item === undefined || lib === undefined ? undefined : libraryMenu(lib, item.id);
-    if (used === undefined || this.lib.store === undefined || this.draft === undefined) return nothing;
-    return renderBarDevices("menus", used.owners.length, this.menuTicks(used, true), this.lib.store?.savedStamp("menus", used.id));
-  }
-
-  /** Delete from the library, for a menu no device uses (a
-   * menu in use is refused `in_use`, so it is not offered): asked first,
-   * then the way is back to the Menus tab. */
-  private renderLibraryDelete(menu: LibraryMenu): TemplateResult | typeof nothing {
-    if (menu.owners.length > 0) {
-      return html`<p class="me-lib-hint">A save changes it on every device that uses it. To delete it, pick another menu for each of them first.</p>`;
+    if (store === undefined) return;
+    const device = this.linkDevices.find((d) => sameId(d.ownerId, ownerId))?.name ?? "The device";
+    if (!on) {
+      void store.unpickMenu(ownerId, used.unit, used.id, { device });
+      return;
     }
-    if (!this.menuDeleteAsk) {
-      return html`<button type="button" class="pe-btn pe-danger me-lib-del" ?disabled=${this.saving}
-        title=${`Delete ${menu.name}. It is on no device yet.`} @click=${() => { this.menuDeleteAsk = true; }}>Delete</button>`;
-    }
-    return html`<div class="me-lib-copy me-lib-del-ask" role="alertdialog" aria-label=${`Delete ${menu.name}?`}>
-      <span class="me-lib-hint"><b>Delete ${menu.name}?</b> It is on no device yet. ${UNDO_AFTER_TEXT}</span>
-      <button type="button" class="pe-btn pe-danger" @click=${() => this.deleteLibraryMenu(menu)}>Really delete</button>
+    if (!mayAddFirst(this.allOwners, this.lib.library, ownerId, "menus")) return;
+    void store.pickMenu(ownerId, used.unit, used.id, { device });
+  }
+
+  /** Delete, asked under the bar after the ··· menu's Delete menu, for a
+   * menu no device uses (a menu in use is refused `in_use`, so it is not
+   * offered): then the way is back to the Menus tab. */
+  private renderDeleteAsk(menu: LibraryMenu | undefined): TemplateResult | typeof nothing {
+    if (!this.menuDeleteAsk || menu === undefined || menu.owners.length > 0) return nothing;
+    return html`<div class="pe-note warn me-lib-del-ask" role="alertdialog" aria-label=${`Delete ${menu.name}?`}>
+      <span><b>Delete ${menu.name}?</b> It is on no device yet. ${UNDO_AFTER_TEXT}</span>
+      <button type="button" class="pe-btn pe-danger" ?disabled=${this.saving} @click=${() => this.deleteLibraryMenu(menu)}>Really delete</button>
       <button type="button" class="pe-btn" @click=${() => { this.menuDeleteAsk = false; }}>Cancel</button>
     </div>`;
   }
@@ -1261,6 +1204,11 @@ export class WaMenuEditor extends LitElement {
       void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(".wa-bar .tb-more")?.focus());
       return;
     }
+    if (e.key === "Escape" && this.barMenu !== undefined) {
+      e.preventDefault();
+      this.barMenu = undefined;
+      return;
+    }
     if (isTextField(path[0])) return;
     if (mod && !e.altKey && key === "z") {
       e.preventDefault();
@@ -1295,11 +1243,13 @@ export class WaMenuEditor extends LitElement {
     if (host !== undefined) deselectMenuSlot(host);
   };
 
-  /** A press anywhere outside the top bar's open ··· menu closes it. */
+  /** A press anywhere outside the bar's open ··· menu or popover closes it. */
   private onWindowPointerDown = (e: PointerEvent): void => {
-    if (!this.topMenuOpen) return;
+    if (!this.topMenuOpen && this.barMenu === undefined) return;
     const path = e.composedPath();
-    if (!path.some((n) => n instanceof HTMLElement && n.classList.contains("pe-top-menu"))) this.topMenuOpen = false;
+    const inside = (cls: string) => path.some((n) => n instanceof HTMLElement && n.classList.contains(cls));
+    if (this.topMenuOpen && !inside("pe-top-menu")) this.topMenuOpen = false;
+    if (this.barMenu !== undefined && !inside("me-bar-pop-w")) this.barMenu = undefined;
   };
 
   // ── drawing ────────────────────────────────────────────────────────────
@@ -1308,10 +1258,12 @@ export class WaMenuEditor extends LitElement {
     return html`
       <div class="pe-top">
         ${this.renderTopBar(this.draft)}
+        ${this.renderDeleteAsk(this.openMenu)}
         ${this.note ? html`<div class="pe-note ${this.note.kind}" role="status"><span>${this.note.text}</span>
           <button class="pe-link" @click=${() => { this.note = undefined; }}>Dismiss</button></div>` : nothing}
+        ${this.libNote === undefined ? nothing : html`<div class="pe-note ${this.libNote.kind}" role="status"><span>${this.libNote.text}</span></div>`}
       </div>
-      ${this.renderBody(this.watches)}
+      ${this.renderBody()}
     `;
   }
 
@@ -1321,42 +1273,189 @@ export class WaMenuEditor extends LitElement {
     return this.narrow || (this.hostWidth > 0 && this.hostWidth <= ME_STACK_WIDTH);
   }
 
-  /** The top bar: back to the Menus tab, the Library tag, then the ···
-   * menu and Save. No delivery and no way to Pages: a save reaches every
-   * device that uses the menu, each on its own. Undo and Redo are in the
-   * canvas head, the devices that use the menu in the strip under it, and
-   * Preview on in the tool strip over the stage. Two rows when stacked. */
+  private toggleHints(): void {
+    this.hints = !this.hints;
+    setHintsOn(this.hints);
+  }
+
+  /**
+   * The bar, the page editor's (mock "Menu editor"): back to the Menus tab,
+   * the switcher of menus, the name in place, the kind as a small tag in its
+   * color, how many slots, and the devices pill; then Undo, Redo, the save
+   * state, ··· and Hints. A save reaches every device that uses the menu, each
+   * on its own. On a phone it keeps to one row: the way back without its
+   * words, the devices as dots and a count, and Hints in the ··· menu.
+   */
   private renderTopBar(draft: WatchMenusDraft | undefined): TemplateResult {
-    const editing = draft !== undefined;
-    const dirty = editing && this.dirty;
-    return html`<div class="wa-bar ${this.stacked ? "stacked" : ""}" role="toolbar" aria-label="Menu in the library">
+    const used = this.openMenu;
+    const unit = used?.unit ?? this.libraryUnit;
+    const compact = this.stacked;
+    const host = draft === undefined ? undefined : this.viewHost();
+    const meta = host === undefined || unit === undefined ? undefined : menuRowCount(host, unit);
+    return html`<div class="wa-bar pe-bar me-bar ${compact ? "pe-compact" : ""}" role="toolbar" aria-label="Menu in the library">
       ${this.haMenu ? html`<button class="icon tb-icon tb-menu" title="Home Assistant menu" aria-label="Home Assistant menu"
         @click=${() => this.onHaMenu?.()}>${uiIcon("menu")}</button>` : nothing}
-      <button class="tb-btn tb-back" title=${this.backLabel === undefined ? "Back to the Menus tab" : `Back to ${this.backLabel}`} @click=${() => this.onBack?.()}>${uiIcon("left")}<span>${this.backLabel ?? "Menus"}</span></button>
-      ${renderLibraryTag()}
+      <button type="button" class="tb-btn tb-back pe-bar-back" title=${this.backLabel === undefined ? "Back to the Menus tab" : `Back to ${this.backLabel}`}
+        @click=${() => this.onBack?.()}>${uiIcon("left")}<span>${this.backLabel ?? "Menus"}</span></button>
+      <span class="pe-bar-div" aria-hidden="true"></span>
+      ${this.renderMenuSwitcher(used)}
+      ${this.renderBarName(used, unit)}
+      ${unit === undefined ? nothing : html`<span class="me-kind" style=${`--h:${MENU_KIND_HUE[unit]}`}>${MENU_UNIT_TITLES[unit]}</span>`}
+      ${meta === undefined ? nothing : renderBarMeta(meta)}
+      ${this.renderBarDevices(used)}
       <span class="spacer"></span>
-      ${this.renderTopMenu(editing ? draft : undefined)}
-      ${editing ? html`<button class="primary save ${dirty ? "dirty" : ""}" ?disabled=${!dirty || this.saving}
-          title=${dirty ? `Save (${MOD}S). A save reaches every device that uses this menu.` : `Nothing to save (${MOD}S)`}
-          @click=${() => void this.save()}>${this.saving ? "Saving…" : "Save"}</button>` : nothing}
-      ${this.barActions}
+      <div class="pe-bar-right">
+        <span class="pe-bar-div" aria-hidden="true"></span>
+        ${draft === undefined ? nothing : html`${renderUndoRedo({ canUndo: draft.canUndo, canRedo: draft.canRedo, onUndo: () => this.undo(), onRedo: () => this.redo() })}
+          ${renderSaveState({ dirty: this.dirty, saving: this.saving, reach: MENU_SAVE_REACH, onSave: () => void this.save() })}`}
+        ${this.renderTopMenu(draft, used)}
+        ${compact ? nothing : renderHintsButton(this.hints, () => this.toggleHints())}
+        ${this.barActions}
+      </div>
     </div>`;
   }
 
-  /** The ··· menu: Discard edits. */
-  private renderTopMenu(draft: WatchMenusDraft | undefined): TemplateResult | typeof nothing {
+  /** The menu's name in the bar, renamed in place (`library/menus/rename`),
+   * or the kind's title before the library is read. */
+  private renderBarName(used: LibraryMenu | undefined, unit: MenuUnit | undefined): TemplateResult {
+    if (used === undefined || this.lib.store === undefined) {
+      return html`<span class="me-bar-title">${unit === undefined ? "Menu" : MENU_UNIT_TITLES[unit]}</span>`;
+    }
+    const naming = this.naming !== undefined && sameId(this.naming.menuId, used.id) ? this.naming : undefined;
+    const title = MENU_UNIT_TITLES[used.unit];
+    return renderNameInPlace({
+      name: used.name,
+      typed: naming?.value,
+      label: `${title} name`,
+      placeholder: title,
+      disabled: false,
+      onInput: (value) => this.typeMenuName(used.id, value),
+      onCommit: () => this.flushRename(),
+      onCancel: () => this.cancelRename(),
+    });
+  }
+
+  /** The switcher's button and, open, every menu of the home by kind, each
+   * with the dots of the devices that use it. A pick opens that menu here;
+   * All menus goes back to the Menus tab. */
+  private renderMenuSwitcher(used: LibraryMenu | undefined): TemplateResult | typeof nothing {
+    const lib = this.lib.library;
+    if (lib === undefined) return nothing;
+    const open = this.barMenu === "switch";
+    const menus = libraryMenus(lib);
+    const devices = this.linkDevices;
+    return html`<span class="pe-pp-wrap me-bar-pop-w">
+      ${renderSwitcherButton({ open, title: "Open another menu", label: "Switch menu", onClick: () => { this.barMenu = open ? undefined : "switch"; } })}
+      ${open ? html`<div class="me-switch-pop" role="dialog" aria-label="Your menus">
+        ${MENU_UNITS.map((unit) => {
+          const list = menus.filter((m) => m.unit === unit);
+          if (list.length === 0) return nothing;
+          return html`<div class="me-switch-group" style=${`--h:${MENU_KIND_HUE[unit]}`}>
+            <span class="me-switch-h"><span class="me-rail-ic" aria-hidden="true">${uiIcon(MENU_KIND_ICON[unit])}</span>${MENU_UNIT_TITLES[unit]}s</span>
+            ${list.map((m) => {
+              const on = used !== undefined && sameId(m.id, used.id);
+              return html`<button type="button" class="me-switch-row ${on ? "on" : ""}" aria-current=${on ? "true" : "false"} data-menu-id=${m.id}
+                title=${on ? "Open here now" : `Open ${m.name}`} @click=${() => this.switchTo(m)}>
+                <span class="me-switch-name">${m.name}</span>
+                ${renderDeviceDots(m.owners, (o) => this.colorOf(o))}
+                <small>${menuDevicesWord(m.owners, devices)}</small>
+              </button>`;
+            })}
+          </div>`;
+        })}
+        <div class="me-switch-foot">
+          <button type="button" class="pe-btn" @click=${() => { this.barMenu = undefined; this.onBack?.(); }}>${uiIcon("grid")}<span>All menus</span></button>
+        </div>
+      </div>` : nothing}
+    </span>`;
+  }
+
+  /** Open another library menu in this editor, from the same device. The
+   * kept draft of this one stays, unsaved edits and all. */
+  private switchTo(menu: LibraryMenu): void {
+    this.barMenu = undefined;
+    if (this.libraryItem !== undefined && sameId(menu.id, this.libraryItem.id)) return;
+    navigatePanel(undefined, libraryItemPath("menus", menu.id, this.libraryItem?.from));
+  }
+
+  /** The devices pill: the dots of the devices that use the menu and "On 3
+   * devices"; open, the list with a check per device (`menu-device-pick.ts`).
+   * Nothing before the library or the menu are read. */
+  private renderBarDevices(used: LibraryMenu | undefined): TemplateResult | typeof nothing {
+    const store = this.lib.store;
+    const lib = this.lib.library;
+    if (used === undefined || store === undefined || lib === undefined || this.draft === undefined) return nothing;
+    const open = this.barMenu === "devices";
+    const count = used.owners.length;
+    const admin = this.hass?.user?.is_admin;
+    const note = store.noteFor("menus", used.id);
+    const rows = open ? menuDeviceRows({
+      library: lib,
+      kind: "menus",
+      itemId: used.id,
+      ...(this.libraryItem?.from === undefined ? {} : { viewing: this.libraryItem.from }),
+      devices: this.linkDevices,
+      colorOf: (ownerId) => this.colorOf(ownerId),
+      pending: store.pending,
+      ...(admin === undefined ? {} : { admin }),
+      locked: (ownerId) => this.menuTickLocked(ownerId),
+    }) : [];
+    return html`<span class="pe-bar-devs-w me-bar-pop-w">
+      <button type="button" class="pe-bar-devs ${count === 0 ? "none" : ""} ${note === undefined ? "" : "noted"}" aria-haspopup="dialog" aria-expanded=${open ? "true" : "false"}
+        title=${MENU_DEVICES_QUESTION} @click=${() => { this.barMenu = open ? undefined : "devices"; }}>
+        ${renderDeviceDots(used.owners, (ownerId) => this.colorOf(ownerId))}
+        <span class="pe-bar-devs-t">${menuOnDevicesText(count)}</span><b class="pe-bar-n">${count}</b>
+        ${uiIcon("down")}
+      </button>
+      ${renderStripSaved(store.savedStamp("menus", used.id))}
+      ${open ? html`<div class="me-devs-pop">${renderMenuDevicesList({
+        rows,
+        ...(note === undefined ? {} : { note }),
+        under: renderLibraryWaitOuts(this.hass, this.allOwners, lib, "menus"),
+        onPick: (ownerId, on) => this.pickDevice(used, ownerId, on),
+      })}</div>` : nothing}
+    </span>`;
+  }
+
+  /** The ··· menu: what the preview is drawn on and the shown menu's facts
+   * as a line at its top ("Jesse's Watch · 7 slots · 46 mm"), then Discard
+   * edits, Hints on a phone, and Delete menu for a menu no device uses. */
+  private renderTopMenu(draft: WatchMenusDraft | undefined, used: LibraryMenu | undefined): TemplateResult | typeof nothing {
     if (draft === undefined) return nothing;
     const open = this.topMenuOpen;
     const run = (fn: () => void) => () => { this.topMenuOpen = false; fn(); };
+    const host = open ? this.viewHost() : undefined;
+    const facts = host === undefined ? undefined : this.stageFacts(host);
     return html`<span class="side-menu pe-top-menu">
       <button class="tb-btn tb-more" aria-haspopup="menu" aria-expanded=${open ? "true" : "false"} aria-label="More actions" title="More"
         @click=${() => { this.topMenuOpen = !open; }}>···</button>
-      ${open ? html`<div class="pop-menu side-pop" role="menu" aria-label="More actions">
+      ${open ? html`<div class="pop-menu side-pop pe-menu" role="menu" aria-label="More actions">
+        ${facts === undefined ? nothing : html`<div class="pe-menu-facts" title=${facts.tip}><b>${facts.title}</b><span>${facts.line}</span></div>`}
         <button class="row" role="menuitem" ?disabled=${!this.dirty || this.saving}
           title="Go back to the copy Home Assistant holds. Undo brings the edits back."
           @click=${run(() => this.discard())}>Discard edits</button>
+        ${this.stacked ? html`<button class="row" role="menuitemcheckbox" aria-checked=${this.hints ? "true" : "false"}
+          @click=${run(() => this.toggleHints())}>${this.hints ? "Hide hints" : "Show hints"}</button>` : nothing}
+        ${used === undefined ? nothing : used.owners.length > 0
+          ? html`<p class="me-menu-why">${MENU_IN_USE_DELETE_TEXT}</p>`
+          : html`<button class="row danger me-lib-del" role="menuitem" ?disabled=${this.saving}
+              title=${`Delete ${used.name}. It is on no device yet.`} @click=${run(() => { this.menuDeleteAsk = true; })}>Delete menu…</button>`}
       </div>` : nothing}
     </span>`;
+  }
+
+  /** What the old canvas head said: the shown menu's name, the preview
+   * device's name, the menu's facts and the device's size. */
+  private stageFacts(host: MenusViewHost): { title: string; line: string; tip: string } {
+    const watches = this.watches;
+    const owner = watches.find((w) => w.owner_watch_id === this.watchId);
+    const found = caseForScreenSize(owner?.screen_size);
+    const watchCase = found ?? REFERENCE_CASE;
+    const caseLabel = host.phone === undefined ? watchCase.label : host.phone.model.label;
+    const facts = [...menuStageFacts(host), caseLabel];
+    const line = [...(owner === undefined ? [] : [watchName(owner, watches)]), ...facts].join(" · ");
+    const tip = host.phone !== undefined ? phoneSizeText(host.phone.model) : found === undefined ? `${watchCase.label}, this watch's size is not known` : facts.join(" · ");
+    return { title: menuSectionLabel(shownMenu(host)), line, tip };
   }
 
   /** A device's color (`device-colors.ts`), for its tick. */
@@ -1407,40 +1506,22 @@ export class WaMenuEditor extends LitElement {
   }
 
   /**
-   * The canvas card: the head (the shown menu's name, the preview device's
-   * name as text, the menu's facts and the device's size, then Undo and
-   * Redo), the strip of devices that use the menu, the dotted stage with
-   * the floating tool strip over the device, and the hint under it. Menus
-   * have no live state, so there is no Live strip.
+   * The canvas card: the dotted stage with the floating tool strip over the
+   * device, then under the watch one quiet line saying how the shown menu
+   * opens and, with Hints on, the hint. Menus have no live state, so there
+   * is no Live strip. The facts the old head said are in the ··· menu.
    */
-  private renderStage(host: MenusViewHost, watches: readonly OwnerSummary[]): TemplateResult {
-    const owner = watches.find((w) => w.owner_watch_id === this.watchId);
-    const found = caseForScreenSize(owner?.screen_size);
-    const watchCase = found ?? REFERENCE_CASE;
-    const caseLabel = host.phone === undefined ? watchCase.label : host.phone.model.label;
-    const facts = [...menuStageFacts(host), caseLabel];
-    const draft = this.draft;
-    const name = menuSectionLabel(shownMenu(host));
+  private renderStage(host: MenusViewHost): TemplateResult {
+    const hint = menuStageHint(host);
     return html`<div class="card canvas-card lit me-canvas" aria-label="Menu">
-      <div class="cv-head">
-        <span class="cv-title" title=${name}>${name}</span>
-        ${owner !== undefined ? html`<span class="cv-part cv-where"><span class="cv-slash" aria-hidden="true">/</span>
-          <span class="cv-watch">${watchName(owner, watches)}</span></span>` : nothing}
-        <span class="cv-part cv-what"><span class="cv-slash" aria-hidden="true">/</span>
-          <span class="cv-shape" title=${host.phone !== undefined ? phoneSizeText(host.phone.model) : found === undefined ? `${watchCase.label}, this watch's size is not known` : facts.join(" · ")}><span class="fam">${facts.join(" · ")}</span></span></span>
-        <span class="cv-acts">
-          <button class="cv-act icon undo" ?disabled=${!draft?.canUndo} title=${`Undo (${MOD}Z)`} aria-label="Undo"
-            @click=${() => this.undo()}>${uiIcon("undo")}</button>
-          <button class="cv-act icon undo" ?disabled=${!draft?.canRedo} title=${IS_MAC ? "Redo (⇧⌘Z)" : "Redo (Ctrl+Y)"} aria-label="Redo"
-            @click=${() => this.redo()}>${uiIcon("redo")}</button>
-        </span>
-      </div>
-      ${this.renderStageDevices()}
       <div class="stage-area me-stage-area" @click=${this.onStageClick}>
         ${this.renderStageTools(host)}
-        ${renderMenuHowTo(host)}
         ${renderMenuStage(host)}
-        <div class="under"><span class="tail">${menuStageHint(host)}</span>${renderMenuStageFoot(host)}</div>
+        <div class="under">
+          ${renderMenuHowTo(host, { use: this.hints })}
+          ${this.hints || hint !== MENU_STAGE_HINT ? html`<span class="tail">${hint}</span>` : nothing}
+          ${renderMenuStageFoot(host)}
+        </div>
       </div>
     </div>`;
   }
@@ -1469,7 +1550,7 @@ export class WaMenuEditor extends LitElement {
     </div>`;
   }
 
-  private renderBody(watches: readonly OwnerSummary[]): TemplateResult {
+  private renderBody(): TemplateResult {
     if (this.loading) return html`<div class="pe-empty">Loading…</div>`;
     // Only the menu's own unit is drawn, which the summary names.
     if (this.loadError === undefined && this.libraryUnit === undefined) {
@@ -1492,10 +1573,9 @@ export class WaMenuEditor extends LitElement {
     if (host === undefined) return html`<div class="pe-empty">Loading…</div>`;
     const fit = this.fittedColumns();
     const view = this.hostHeight > 0 ? `--pe-view-h:${this.hostHeight}px;` : "";
-    // The complication editor's three columns (`editor-chrome.ts`), as the
-    // page editor lays them out: the Menus and Slots cards, the canvas card,
-    // and the inspector, with a drag gutter between each pair. The editor
-    // scrolls as a whole and the side columns stick under the top bar.
+    // The page editor's three columns: the rail of menus (with the switcher's
+    // Pages under it), the canvas card, and the settings sections, with a
+    // drag gutter between each pair.
     return html`<div class="layout pe-layout ${this.stacked ? "cols-1" : "cols-3"}" style=${`--wa-left:${fit.left}px;--wa-right:${fit.right}px;${view}`}>
       <div class="column left">
         ${renderMenusCard(host)}
@@ -1503,7 +1583,7 @@ export class WaMenuEditor extends LitElement {
       </div>
       ${this.renderGutter("left")}
       <div class="column canvas">
-        ${this.renderStage(host, watches)}
+        ${this.renderStage(host)}
       </div>
       ${this.renderGutter("right")}
       <div class="column inspector card">
@@ -1512,7 +1592,7 @@ export class WaMenuEditor extends LitElement {
     </div>`;
   }
 
-  static override styles = [formStyles, chromeTokens, topBarStyles, columnStyles, leftCardStyles, rowListStyles, canvasStyles, inspectorStyles, watchFrameStyles, phoneFrameStyles, css`
+  static override styles = [formStyles, chromeTokens, topBarStyles, columnStyles, leftCardStyles, rowListStyles, canvasStyles, inspectorStyles, watchFrameStyles, phoneFrameStyles, pageFrameStyles, fitFoldStyles, css`
     /* A column; --cf-pad is the padding the sticky top block reaches
        through to sit edge to edge. */
     :host {
@@ -1553,16 +1633,72 @@ export class WaMenuEditor extends LitElement {
     .pe-muted { color: var(--wa-muted); font-size: 13px; }
     .pe-warn { color: var(--wa-amber); font-size: 13px; font-weight: 600; }
 
-    /* The bar's buttons with a glyph and words (the way back) on one line,
-       as the panel's own bar draws them. */
-    .wa-bar button.tb-btn:has(> svg.ui-icon) { display: inline-flex; align-items: center; gap: 6px; padding: 0 11px 0 9px; }
-    .wa-bar button.tb-btn svg.ui-icon { width: 14px; height: 14px; }
-    /* Stacked, the way back stays first on the first line, not under it. */
-    .wa-bar.stacked > button.tb-btn.tb-back { order: 0; }
-    .wa-bar button.tb-btn:disabled, .wa-bar button.primary.save:disabled { opacity: .45; cursor: default; }
+    /* The bar's popovers hang from their buttons. */
     .wa-bar .pop-menu .row:disabled { opacity: .5; cursor: default; }
     .wa-bar .pop-menu .row:disabled:hover { background: transparent; }
+    .wa-bar .pop-menu .row.danger { color: var(--wa-need); }
+    .me-menu-why { max-width: 260px; margin: 4px 10px 6px; font-size: 12px; line-height: 1.4; color: var(--wa-muted); white-space: normal; }
     .pe-top > .pe-note { margin: 10px var(--cf-pad, 16px) 0; }
+    .me-bar { --md-ring: var(--wa-bg); }
+    .me-bar-title { flex: 0 1 auto; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* The kind, a small tag in its own color after the name. */
+    .me-kind {
+      flex: none; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 8px;
+      background: color-mix(in srgb, var(--h) 16%, var(--wa-card)); color: color-mix(in srgb, var(--h) 62%, var(--wa-ink));
+      font-size: 12px; font-weight: 600; white-space: nowrap;
+    }
+    .me-kind::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--h); }
+    /* The devices pill: the dots, "On 3 devices", the chevron. The count
+       alone shows on a phone. */
+    button.pe-bar-devs .md-dots > i { width: 12px; height: 12px; }
+    button.pe-bar-devs.noted { border-color: color-mix(in srgb, var(--wa-need) 55%, var(--wa-line-strong)); }
+    .pe-bar-devs .pe-bar-n { display: none; }
+    .pe-bar-devs-w { display: inline-flex; align-items: center; gap: 8px; }
+    .pe-bar-devs-w > .lib-saved { font-size: 12px; }
+    .me-devs-pop { position: absolute; top: calc(100% + 8px); left: 0; z-index: 45; }
+    /* The switcher of menus: every menu of the home by kind. */
+    .me-switch-pop {
+      position: absolute; top: calc(100% + 8px); left: 0; z-index: 45; display: flex; flex-direction: column; gap: 12px;
+      width: 340px; max-width: calc(100cqw - 2 * var(--cf-pad, 16px)); max-height: min(70vh, 560px); overflow-y: auto; padding: 12px;
+      border-radius: 14px; background: var(--wa-card); color: var(--wa-ink); box-shadow: inset 0 0 0 1px var(--wa-line-strong), var(--wa-shadow-pop);
+    }
+    .me-switch-group { --md-ring: var(--wa-card); display: flex; flex-direction: column; gap: 2px; }
+    .me-switch-h { display: flex; align-items: center; gap: 8px; padding: 0 4px 6px; font-size: 12.5px; font-weight: 600; color: var(--wa-muted); }
+    .me-switch-h .me-rail-ic { width: 22px; height: 22px; border-radius: 6px; }
+    .me-switch-h .me-rail-ic svg { width: 13px; height: 13px; }
+    .me-switch-row {
+      display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; margin: 0; padding: 4px 8px;
+      border: 0; border-radius: 8px; background: none; color: var(--wa-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+    }
+    .me-switch-row:hover { background: var(--wa-hover); }
+    .me-switch-row:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+    .me-switch-row.on { background: color-mix(in srgb, var(--h) 14%, var(--wa-card)); font-weight: 600; }
+    .me-switch-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .me-switch-row small { flex: none; font-size: 11.5px; font-weight: 400; color: var(--wa-muted); }
+    .me-switch-foot { display: flex; padding-top: 10px; border-top: 1px solid var(--wa-line); }
+    /* The bar on a phone: one row, as the page editor's. */
+    .wa-bar.pe-bar.pe-compact { flex-wrap: nowrap; gap: 2px; min-height: 52px; padding: 6px 8px 6px 4px; }
+    .pe-compact .pe-bar-div, .pe-compact .pe-bar-meta, .pe-compact .me-kind { display: none; }
+    .pe-compact button.tb-btn.pe-bar-back:has(> svg.ui-icon) { width: 32px; padding: 0; justify-content: center; flex: none; }
+    .pe-compact button.tb-btn.pe-bar-back > span { display: none; }
+    .pe-compact :is(.pe-pp-wrap, .pe-bar-devs-w) { position: static; }
+    .pe-compact :is(.me-switch-pop, .me-devs-pop) { left: 8px; right: 8px; width: auto; }
+    .pe-compact .me-devs-pop .md-list { width: auto; max-width: none; }
+    .pe-compact .pe-name { flex: 1 1 auto; min-width: 40px; max-width: none; margin-left: 2px; font-size: 16.5px; }
+    .pe-compact .pe-name::after { padding: 0 8px 0 7px; }
+    .wa-bar.pe-bar.pe-compact .pe-name > input.pe-name-in { padding: 0 6px; }
+    .pe-compact .pe-name > .pe-name-pen { display: none; }
+    .pe-compact button.pe-bar-devs { flex: none; gap: 6px; padding: 0 10px 0 7px; }
+    .pe-compact .pe-bar-devs .pe-bar-devs-t { display: none; }
+    .pe-compact .pe-bar-devs .pe-bar-n { display: inline; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .pe-compact .pe-bar-right { gap: 0; margin-left: 4px; }
+    .pe-compact .pe-bar-undo { gap: 0; }
+    .pe-compact button.tb-btn.icon { width: 32px; }
+    .pe-compact .pe-saved { padding: 0 6px; }
+    .pe-compact .pe-saved > span, .pe-compact .pe-unsaved {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+    .wa-bar.pe-bar.pe-compact button.primary.save.pe-save { padding: 0 12px; margin: 0 2px; }
 
     .pe-note {
       display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 12px;
@@ -1588,14 +1724,20 @@ export class WaMenuEditor extends LitElement {
        (fitColumnWidths). */
     .layout.pe-layout { padding: 0; align-items: stretch; }
     .layout.pe-layout.cols-3 { flex: 1 1 0; min-height: 0; overflow: hidden; }
-    .pe-layout > .column.left { display: flex; flex-direction: column; gap: 8px; scrollbar-gutter: auto; }
+    .pe-layout > .column.left { display: flex; flex-direction: column; gap: 12px; scrollbar-gutter: auto; }
     .pe-layout.cols-3 > .column.left { overflow: hidden; }
-    .pe-layout.cols-3 > .column.left > .card { display: flex; flex-direction: column; min-height: 120px; }
-    .pe-layout.cols-3 > .column.left > .card:first-child { flex: 0 1 auto; max-height: 50%; }
-    .pe-layout.cols-3 > .column.left > .card:last-child { flex: 1 1 0; }
+    .pe-layout.cols-3 > .column.left > .me-rail { flex: none; }
+    .pe-layout.cols-3 > .column.left > .card { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 120px; }
     .pe-layout.cols-3 > .column.left > .card > :not(.layers) { flex: none; }
     .pe-layout.cols-3 > .column.left > .card > .layers { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
     .pe-layout.cols-3 > .column.inspector { overflow-y: auto; overscroll-behavior: contain; }
+    /* The settings: the head with the breadcrumb scrolls away, and the row
+       of the sections' names sticks to the column's top instead. */
+    .column.inspector > .insp-head.me-insp-head { position: static; outline: 0; margin-bottom: 10px; }
+    .insp-head .expand.icon { display: inline-grid; place-items: center; width: 28px; padding: 0; }
+    .insp-head .expand.icon svg.ui-icon { width: 15px; height: 15px; }
+    .me-insp { --ff-bg: var(--wa-bg); }
+    .pe-layout.cols-1 .ff-jump { top: calc(var(--pe-top-h, 0px) - var(--cf-pad, 16px)); }
     .pe-layout.cols-3 > .column.canvas { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; overscroll-behavior: contain; }
     .pe-layout.cols-3 > .column.canvas > .card { flex: none; }
     .layout.pe-layout.cols-1 { flex: none; min-height: auto; overflow: visible; }
@@ -1618,10 +1760,6 @@ export class WaMenuEditor extends LitElement {
     .column.canvas > .card.canvas-card.me-canvas { min-height: 0; flex: none; }
     /* The lit stage's edge in Menus' hue, Home's Menus door. */
     .canvas-card.me-canvas { --wa-stage-hue: var(--wa-hue-orange); }
-    /* The shown menu's name: read, not typed. */
-    .cv-head .cv-title { flex: 0 1 auto; min-width: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    /* The preview device's name in the head: a fact. */
-    .cv-head .cv-watch { min-width: 0; font-size: 12.5px; font-weight: 500; color: var(--wa-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .me-stage-area { position: relative; padding: 64px 12px 12px; gap: 10px; }
     @container (max-width: 460px) {
       .me-stage-area { padding-top: 92px; }
@@ -1632,7 +1770,7 @@ export class WaMenuEditor extends LitElement {
        of it can be scrolled to, instead of hanging off both sides. */
     .me-stage-body { display: flex; justify-content: safe center; padding: 0 4px 4px; overflow-x: auto; overflow-y: hidden; }
     .me-stage-area > .under {
-      display: flex; flex-direction: column; gap: 4px; align-self: center; max-width: 460px; text-align: center;
+      display: flex; flex-direction: column; gap: 6px; align-self: center; max-width: 460px; text-align: center;
       font-size: 11.5px; font-weight: 400; line-height: 15px; color: var(--wa-hint, var(--wa-muted));
     }
     /* The watch's size is a fact, not a menu. */
@@ -1658,23 +1796,9 @@ export class WaMenuEditor extends LitElement {
 
     :host([narrow]) { --cf-pad: 12px; }
 
-    /* The foot of the menu's row in the Menus card: the menu's name and
-       Delete (libraryHead). */
-    .me-lib { display: flex; flex-direction: column; gap: 8px; padding: 0; font-weight: 400; }
-    .me-lib-name { max-width: 420px; }
-    .me-lib-name { display: flex; flex-direction: column; gap: 4px; }
-    .me-lib-h { font-size: 11.5px; font-weight: 600; color: var(--wa-muted); }
-    .me-lib-input {
-      min-height: 32px; padding: 0 10px; border: 1px solid var(--wa-line-strong); border-radius: var(--wa-r-sm, 8px);
-      background: var(--wa-input, var(--wa-field)); color: var(--wa-ink); font: inherit; font-size: 13.5px; font-weight: 600;
-    }
-    .me-lib-input:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-    .me-lib-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-    .me-lib-hint { font-size: 11.5px; line-height: 1.4; color: var(--wa-muted); }
-    .me-lib-note { margin: 0; font-size: 12px; line-height: 1.35; color: var(--wa-muted); }
-    .me-lib-note.err { color: var(--wa-need); }
-    .me-lib-note.ok { color: var(--wa-ink); }
-  `, menuViewStyles, menuStageStyles, menuInspectorLookStyles, howToStyles, libraryTicksStyles, libraryModeStyles];
+    /* Delete's question, under the bar. */
+    .me-lib-del-ask { flex-wrap: wrap; }
+  `, menuViewStyles, menuStageStyles, menuInspectorLookStyles, libraryTicksStyles, libraryModeStyles, menuDevicesStyles];
 }
 
 if (!customElements.get("wa-menu-editor")) {

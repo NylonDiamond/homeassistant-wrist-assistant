@@ -29,7 +29,6 @@
 // tokens.
 
 import { css, html, nothing, svg, type TemplateResult } from "lit";
-import { renderHowTo } from "../screen-howto.js";
 import { generalCopy } from "../device-platform.js";
 import { uiIcon } from "../ui-icons.js";
 import { renderDeviceFrame } from "../phone-frame.js";
@@ -703,7 +702,7 @@ export function renderMenuStageFoot(host: MenusViewHost): TemplateResult | typeo
 /** How each menu opens on the watch and what it is for (InteractiveGrid:
  * a long press on empty space, a long press on a tile, and the Anywhere
  * menu's Pages slot for the switcher; a pull down from the top runs the
- * pull-down action, never the switcher), shown above the watch. */
+ * pull-down action, never the switcher), shown under the watch. */
 export const MENU_HOW_TO: Readonly<Record<"anywhere" | "entity" | "switcher", { open: string; use: string; gesture: "hold" | "tile" }>> = {
   anywhere: {
     gesture: "hold",
@@ -727,17 +726,28 @@ export const MENU_HOW_TO: Readonly<Record<"anywhere" | "entity" | "switcher", { 
   },
 };
 
-/** Above the watch: how the shown menu opens and what it is for, so a new
- * user knows what they are editing before they edit it. */
-export function renderMenuHowTo(host: Pick<MenusViewHost, "uiState">): TemplateResult {
+/** Under the watch, one quiet line (mock "Menu editor"): how the shown menu
+ * opens, so a new user knows what they are editing before they edit it.
+ * What it is for is the line's tooltip, and with the bar's Hints on a
+ * second line under it. */
+export function renderMenuHowTo(host: Pick<MenusViewHost, "uiState">, o: { use?: boolean } = {}): TemplateResult {
   const how = MENU_HOW_TO[shownMenu(host)];
-  return renderHowTo({ art: how.gesture, label: "How it opens", how: how.open, use: how.use });
+  return html`<p class="ms-how" title=${`Good for: ${how.use}`}>
+    <span class="ms-how-open">${how.open}</span>
+    ${o.use === true ? html`<span class="ms-how-use">Good for: ${how.use}</span>` : nothing}
+  </p>`;
 }
 
 // ── styles ───────────────────────────────────────────────────────────────
 
 /** The stage's rules, after `menuViewStyles` in the editor's sheet. */
 export const menuStageStyles = css`
+  /* How the shown menu opens: one quiet line under the watch. */
+  .ms-how {
+    display: flex; flex-direction: column; align-items: center; gap: 3px; max-width: 460px; margin: 0 auto;
+    font-size: 12.5px; line-height: 1.45; color: var(--wa-muted); text-align: center;
+  }
+  .ms-how-use { font-size: 11.5px; color: var(--wa-hint, var(--wa-muted)); }
   /* The watch screen's layers: the stand-in page, its veil, then the
      guide ring, the beam and the dots. Watch drawing, not panel chrome. */
   .ms-screen { isolation: isolate; }
