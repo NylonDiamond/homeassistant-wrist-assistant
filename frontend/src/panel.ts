@@ -159,7 +159,7 @@ import { helpSheetStyles, renderHelpSheet } from "./help-sheet.js";
 import { renderTeachCard, teachStyles } from "./teach-loop.js";
 import { HOME_PATH } from "./shell.js";
 import { devicePartOf, devicePartPath, deviceRouteOf, settingsGroupOf, settingsGroupPath } from "./shell.js";
-import { type DeviceColumnPick, type DeviceColumnSection, deviceBoardStyles, deviceColumnSections, deviceColumnStyles, deviceSettingsRows, deviceShape, renderDeviceSettingsCard } from "./device-column.js";
+import { type DeviceColumnPick, type DeviceColumnSection, deviceBoardStyles, deviceColumnSections, deviceColumnStyles, deviceSettingsGroups, deviceSettingsRows, deviceShape, renderDeviceSettingsCard } from "./device-column.js";
 import { stacksStyles } from "./stacks.js";
 import { SETTINGS_GROUPS } from "./watch-settings-nav.js";
 import { type WatchAppSync, readWatchAppSync, summaryUnknown, summaryWatchAppSyncs, watchAppSyncKey } from "./watch-app-sync.js";
@@ -21606,23 +21606,24 @@ export class WristAssistantPanel extends LitElement {
   }
 
   /**
-   * A device's page (mock A5, Jesse, 2026-12-19), in the order that matters:
-   * its pages first and largest, on a lit stage; then its Settings as one
-   * card, beside its complications or widgets; last its status pages and
-   * menus, quiet rows that open to their cards. A home without phone pages
-   * gives an iPhone its widgets and settings alone.
+   * A device's page (mocks A5 and A6, Jesse, 2026-12-19), the whole width,
+   * in the order that matters: its pages first and largest, on a lit stage;
+   * then its Settings as grouped lists; then its complications or widgets;
+   * last its status pages and menus, each a card of pictures. A home without
+   * phone pages gives an iPhone its widgets and settings alone.
    */
-  private renderDeviceBoard(row: HomeDeviceRow, settings: TemplateResult | typeof nothing, open: boolean) {
+  private renderDeviceBoard(row: HomeDeviceRow, settings: TemplateResult | typeof nothing) {
     const pages = this.renderHomeLineup(row, { kinds: ["pages"], look: "shelf" });
-    const rest = this.renderHomeLineup(row, { kinds: ["status_pages", "menus"], look: "row" });
+    const status = this.renderHomeLineup(row, { kinds: ["status_pages"], look: "shelf" });
+    const menus = this.renderHomeLineup(row, { kinds: ["menus"], look: "shelf" });
+    const watch = row.kind === "watch";
     return html`<div class="db">
       ${pages === nothing ? nothing : html`<div class="db-stage">${pages}</div>`}
-      <div class="db-low ${settings === nothing ? "solo" : ""} ${open ? "open" : ""}">
-        ${settings}
-        <div class="db-rcol">
-          <div class="db-card db-comps">${renderLineupGroup(this.homeCompGroup(row), true, "shelf")}</div>
-          ${rest === nothing ? nothing : html`<div class="db-quiet">${rest}</div>`}
-        </div>
+      ${settings}
+      <div class="db-lower ${watch ? "" : "three"}">
+        <div class="db-card db-pv db-comps ${watch ? "full" : ""}">${renderLineupGroup(this.homeCompGroup(row), true, "shelf")}</div>
+        ${status === nothing ? nothing : html`<div class="db-card db-pv">${status}</div>`}
+        ${menus === nothing ? nothing : html`<div class="db-card db-pv">${menus}</div>`}
       </div>
     </div>`;
   }
@@ -22062,7 +22063,7 @@ export class WristAssistantPanel extends LitElement {
     const searching = settingsScreen && this.watchSettings.searching;
     const openKey = expanded ? settingsRows.find((r) => r.on)?.key : undefined;
     const overviewPath = devicePartPath(ownerId, "overview");
-    const settingsCard = settingsRows.length === 0 ? nothing : renderDeviceSettingsCard(settingsRows, href, onGo, this.watchSettings.renderSearch(), {
+    const settingsCard = settingsRows.length === 0 ? nothing : renderDeviceSettingsCard(deviceSettingsGroups(settingsRows), href, onGo, this.watchSettings.renderSearch(), {
       ...(openKey === undefined ? {} : { openKey, body: html`${addresses}${body}` }),
       ...(searching ? { results: body } : {}),
       end: ownEnd,
@@ -22073,7 +22074,7 @@ export class WristAssistantPanel extends LitElement {
     // One page whatever is open: the board stays, and the address editor of
     // an iPhone with no Connection group stays at its top.
     const content = stop ? nothing
-      : html`${openKey === undefined ? addresses : nothing}${this.renderDeviceBoard(row, settingsCard, openKey !== undefined || searching)}`;
+      : html`${openKey === undefined ? addresses : nothing}${this.renderDeviceBoard(row, settingsCard)}`;
     return html`<div class="hb-detail" data-pick=${ownerId} style=${`--c:${color}`}>
       <button type="button" class="ghost hb-back" @click=${() => { this.homeListShown = true; }}>${uiIcon("left")}<span>Devices</span></button>
       <div class="hb-top">${hero}</div>

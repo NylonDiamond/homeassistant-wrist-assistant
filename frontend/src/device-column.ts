@@ -222,15 +222,43 @@ export function deviceSettingsRows(sections: readonly DeviceColumnSection[]): De
   return sections.filter((s) => s.title !== undefined).flatMap((s) => s.rows);
 }
 
+/** One titled group of the Settings card. */
+export interface DeviceSettingsGroup {
+  title: string;
+  rows: DeviceColumnRow[];
+}
+
+/** Which group each row goes in, by its key. */
+const GROUP_OF: Record<string, "controls" | "alerts" | "home"> = {
+  "settings-gestures": "controls", "settings-pages": "controls", "settings-controls": "controls", point: "controls",
+  "settings-notifications": "alerts", "settings-sounds": "alerts", voice: "alerts", "settings-cameras": "alerts",
+  rooms: "home", "settings-connection": "home", "settings-pairing": "home",
+};
+
+/** The Settings card's rows in three groups, as a settings app lists them
+ * (Jesse, 2026-12-19, mock A6): Controls; Alerts and sound (an iPhone, which
+ * has only Cameras there, calls it Video); Home and connection. A row of no
+ * known group joins Controls; an empty group is left out. */
+export function deviceSettingsGroups(rows: readonly DeviceColumnRow[]): DeviceSettingsGroup[] {
+  const by = { controls: [] as DeviceColumnRow[], alerts: [] as DeviceColumnRow[], home: [] as DeviceColumnRow[] };
+  for (const r of rows) by[GROUP_OF[r.key] ?? "controls"].push(r);
+  const sound = by.alerts.some((r) => r.key !== "settings-cameras");
+  return [
+    { title: "Controls", rows: by.controls },
+    { title: sound ? "Alerts and sound" : "Video", rows: by.alerts },
+    { title: "Home and connection", rows: by.home },
+  ].filter((g) => g.rows.length > 0);
+}
+
 /** What the Settings card holds besides its rows: the open group, if one
  * is, and the Settings page's own parts (save controls, notice, a search's
  * results). */
 export interface SettingsCardOpen {
-  /** The row open under the rows, or undefined when none is. */
+  /** The row open under itself, or undefined when none is. */
   openKey?: string;
   /** The open group's settings. */
   body?: TemplateResult | typeof nothing;
-  /** A search's results, drawn in place of an open group. */
+  /** A search's results, drawn under the groups in place of an open group. */
   results?: TemplateResult | typeof nothing;
   /** The save controls of the group on show. */
   end?: TemplateResult | typeof nothing;
@@ -241,28 +269,36 @@ export interface SettingsCardOpen {
   onFindFocus: () => void;
 }
 
-/** The Settings card on a device's page: its name and the search, then every
- * group as a row in two columns, read down the left column first. A row
- * opens its group inside the card, under the rows, on the same page (Jesse,
+/** The Settings card on a device's page (mock A6): its name and the search,
+ * then its groups as grouped lists, side by side as far as the width allows
+ * (three on a wide screen, then two, then one). A row opens its settings
+ * under itself, inside its group, tinted in the row's own colour (Jesse,
  * 2026-12-19: going to another page for a setting was a bother); the open
  * row again shuts it. */
-export function renderDeviceSettingsCard(rows: readonly DeviceColumnRow[], href: (path: string) => string, onGo: (path: string) => void, search: TemplateResult, open: SettingsCardOpen): TemplateResult {
-  const half = Math.ceil(rows.length / 2);
+export function renderDeviceSettingsCard(groups: readonly DeviceSettingsGroup[], href: (path: string) => string, onGo: (path: string) => void, search: TemplateResult, open: SettingsCardOpen): TemplateResult {
   const go = (r: DeviceColumnRow) => (e: MouseEvent) => {
     if (!isPlain(e)) return;
     e.preventDefault();
     const shut = r.key === open.openKey;
     onGo(shut ? open.closePath : r.path);
     if (shut) return;
-    // Bring the opened group into view when it opens far down the screen.
+    // Bring the opened settings into view when they open far down the screen.
     const card = (e.currentTarget as HTMLElement).closest(".db-sets");
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      const box = card?.querySelector<HTMLElement>(".db-open");
+      const box = card?.querySelector<HTMLElement>(".db-drw");
       if (box !== null && box !== undefined && box.getBoundingClientRect().top > innerHeight * 0.6) box.scrollIntoView({ block: "start", behavior: "smooth" });
     }));
   };
-  const showing = open.results !== undefined && open.results !== nothing ? open.results
-    : open.openKey === undefined ? undefined : open.body;
+  const searching = open.results !== undefined && open.results !== nothing;
+  const row = (r: DeviceColumnRow) => {
+    const on = r.key === open.openKey;
+    return html`<a class="db-set ${on ? "on" : ""}" data-set=${r.key} style=${`--tint:${r.hue}`} href=${href(on ? open.closePath : r.path)}
+        aria-expanded=${on ? "true" : "false"} @click=${go(r)}>
+        <span class="db-ic" aria-hidden="true">${uiIcon(r.icon)}</span>
+        <span class="db-t"><b>${r.label}</b><small>${r.sub}</small></span>
+        ${unsavedBadge(r.unsaved ?? 0)}<span class="db-go" aria-hidden="true">${uiIcon("right")}</span>
+      </a>${on && !searching ? html`<div class="db-drw hb-own pref-body" style=${`--tint:${r.hue}`}>${open.body ?? nothing}</div>` : nothing}`;
+  };
   return html`<section class="db-card db-sets ${open.openKey === undefined ? "" : "opened"}" aria-label="Settings">
     <div class="db-h">
       <h3>Settings</h3>
@@ -270,25 +306,17 @@ export function renderDeviceSettingsCard(rows: readonly DeviceColumnRow[], href:
       <div class="wa-wr-end hb-cend stack-save db-save">${open.end ?? nothing}</div>
     </div>
     ${open.notice ?? nothing}
-    <div class="db-rows" style=${`--db-rows:${Math.max(1, half)}`}>
-      ${rows.map((r, i) => {
-        const on = r.key === open.openKey;
-        return html`<a class="db-set ${i === 0 || i === half ? "top" : ""} ${on ? "on" : ""}" data-set=${r.key} href=${href(on ? open.closePath : r.path)}
-          aria-expanded=${on ? "true" : "false"} @click=${go(r)}>
-          <span class="db-ic" aria-hidden="true" style=${`--tint:${r.hue}`}>${uiIcon(r.icon)}</span>
-          <span class="db-t"><b>${r.label}</b><small>${r.sub}</small></span>
-          ${unsavedBadge(r.unsaved ?? 0)}<span class="db-go" aria-hidden="true">${uiIcon("right")}</span>
-        </a>`;
-      })}
+    <div class="db-groups">
+      ${groups.map((g) => html`<div class="db-group"><h4 class="db-glab">${g.title}</h4><div class="db-grp">${g.rows.map(row)}</div></div>`)}
     </div>
-    ${showing === undefined ? nothing : html`<div class="db-open hb-own pref-body ${open.results !== undefined && open.results !== nothing ? "results" : ""}">${showing}</div>`}
+    ${searching ? html`<div class="db-open hb-own pref-body results">${open.results}</div>` : nothing}
   </section>`;
 }
 
-/** The device's page (mock A5, 2026-12-19): Pages first and largest on a
- * lit stage, then Settings as one card beside the complications or widgets,
- * with Status pages and Menus as quiet rows under them. Each part steps
- * down from the one before it: stage, card, outline. */
+/** The device's page (mocks A5 and A6, 2026-12-19), the whole width: Pages
+ * first and largest on a lit stage, then Settings as grouped lists, then the
+ * complications or widgets, then Status pages and Menus, each a card of
+ * pictures. */
 export const deviceBoardStyles = css`
   .db { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
   .db-stage {
@@ -301,75 +329,83 @@ export const deviceBoardStyles = css`
   /* The pages' shelf is drawn inside the lineup's own root: its sizes
      come in as properties, which cross into it. */
   .db-stage { --hl-cell: 124px; --hl-shelf-title: 22px; }
-  .db-low { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
-  .db-low.solo { grid-template-columns: minmax(0, 1fr); }
-  .db-rcol { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
   .db-card {
     min-width: 0; border-radius: 18px; background: var(--wa-card);
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wa-ink) 4%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 7%, transparent);
   }
-  .db-comps { flex: 1; padding: 18px 20px 20px; }
+  /* Under Settings: the complications or widgets, then status pages and
+     menus, each a card of pictures. A watch's complications take a whole
+     row; an iPhone's few widgets share one with the other two. */
+  .db-lower { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(460px, calc(50% - 9px))), 1fr)); gap: 18px; align-items: stretch; }
+  .db-lower.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(400px, calc(33.34% - 12px))), 1fr)); }
+  .db-lower > .full { grid-column: 1 / -1; }
+  .db-pv { padding: 18px 20px 20px; }
+  .db-pv { --hl-shelf-title: 18px; }
   .db-comps .hl-shelf-h .hl-title { font-size: 18px; }
-  /* Its cards in one row that scrolls sideways, their pictures smaller
-     than the pages', so the card stays as tall as Settings beside it. */
+  /* Complications in one row that scrolls sideways, smaller than pages. */
   .db-comps .hl-shelf .hl-lines.strip {
     display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
     margin: 0 -6px; padding: 0 6px 6px;
   }
   .db-comps .hl-shelf .hl-lines.strip > .hl-line { flex: none; width: max-content; min-width: 96px; max-width: 210px; }
   .db-comps .hl-shelf .hl-lines.strip > .hl-line.hl-new { width: 84px; min-width: 84px; }
-  .db-comps .hl-shelf .hl-line.hl-new button.hl-new-btn { padding: 10px 6px; font-size: 13px; }
+  .db-comps .hl-shelf .hl-line.hl-new button.hl-new-btn { padding: 10px 6px; font-size: 13px; min-height: 100%; }
   .db-comps .hl-shelf .hl-lines.strip .hl-pic { zoom: .62; }
-  .db-comps .hl-shelf .hl-line.hl-new button.hl-new-btn { min-height: 100%; }
 
-  .db-quiet { min-width: 0; padding: 4px; border-radius: 16px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 8%, transparent); }
-  .db-quiet .collection > summary { border-radius: 12px; }
-
-  .db-sets { padding: 18px 10px 10px; }
-  .db-h { display: flex; align-items: center; gap: 12px; padding: 0 12px 12px; }
+  .db-sets { padding: 18px 20px 20px; }
+  .db-h { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 0 2px 4px; }
   .db-h h3 { margin: 0; font: 620 18px/1.2 var(--wa-font); letter-spacing: -.015em; color: var(--wa-ink); }
-  .db-h { flex-wrap: wrap; }
   .db-search { margin-left: auto; width: min(280px, 50%); min-width: 0; }
   .db-search .ws-search { max-width: none; height: 36px; }
   .db-save { flex: 1 1 100%; justify-content: flex-end; }
-  .db-sets > .ws-note { margin: 0 12px 10px; }
-  a.db-set.on { background: color-mix(in srgb, var(--wa-ink) 6%, transparent); }
-  a.db-set.on::before, a.db-set.on + a.db-set::before { opacity: 0; }
+  .db-sets > .ws-note { margin: 8px 0 4px; }
+  /* The groups: lists side by side, as many as fit at 460 px or more. */
+  .db-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 0 22px; align-items: start; }
+  .db-group { min-width: 0; }
+  .db-glab { margin: 0; padding: 16px 4px 8px; font: 560 13px/1.3 var(--wa-font); color: var(--wa-muted); }
+  .db-grp {
+    border-radius: 14px; overflow: hidden;
+    background: color-mix(in srgb, var(--wa-ink) 3%, var(--wa-card));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 7%, transparent), inset 0 1px 0 color-mix(in srgb, var(--wa-ink) 4%, transparent);
+  }
+  a.db-set {
+    position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 58px; padding: 9px 14px;
+    color: var(--wa-ink); text-decoration: none;
+  }
+  .db-grp > * + a.db-set::before { content: ""; position: absolute; top: 0; left: 56px; right: 0; height: 1px; background: color-mix(in srgb, var(--wa-ink) 7%, transparent); }
+  a.db-set:hover { background: var(--wa-hover); }
+  a.db-set:focus-visible { outline: none; box-shadow: inset var(--wa-ring); }
+  a.db-set.on { background: color-mix(in srgb, var(--tint) 14%, transparent); }
   a.db-set.on .db-go { color: var(--wa-ink); }
   a.db-set .db-go svg { transition: transform .18s ease; }
   a.db-set.on .db-go svg { transform: rotate(90deg); }
-  /* The open group, inside the card under its rows. */
+  /* A settings app's icon: a filled square of the row's colour. */
+  .db-ic {
+    flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+    color: #fff; background: var(--tint);
+    box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .18), 0 1px 2px rgb(0 0 0 / .35);
+  }
+  .db-ic svg { width: 16px; height: 16px; }
+  .db-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .db-t b { font-size: 14px; font-weight: 540; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .db-t small { font-size: 12px; color: var(--wa-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .db-go { flex: none; display: grid; color: var(--wa-faint); }
+  .db-go svg { width: 14px; height: 14px; }
+  /* The open row's settings, under it in its group, tinted its colour. */
+  .db-drw {
+    padding: 12px 14px 14px; scroll-margin-top: 72px;
+    background: color-mix(in srgb, var(--tint) 9%, var(--wa-card));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--tint) 30%, transparent), inset 0 8px 14px -12px rgb(0 0 0 / .5);
+    animation: db-drop .2s ease;
+  }
+  @keyframes db-drop { from { opacity: 0; transform: translateY(-4px); } }
+  /* A search's results, under the groups. */
   .db-open {
-    margin: 8px 2px 2px; padding: 16px; border-radius: 14px; scroll-margin-top: 72px;
+    margin-top: 14px; padding: 16px; border-radius: 14px; scroll-margin-top: 72px;
     background: color-mix(in srgb, var(--wa-ink) 2.5%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 7%, transparent);
   }
-  /* A group open: Settings takes the whole width, and the complications or
-     widgets and the quiet rows go side by side under it. */
-  .db-low.open { grid-template-columns: minmax(0, 1fr); }
-  .db-low.open .db-rcol { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
-  @media (prefers-reduced-motion: reduce) { a.db-set .db-go svg { transition: none; } }
-  .db-rows { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--db-rows), auto); grid-auto-flow: column; column-gap: 6px; }
-  a.db-set {
-    position: relative; display: flex; align-items: center; gap: 13px; min-width: 0; padding: 11px 12px; border-radius: 12px;
-    color: var(--wa-ink); text-decoration: none;
-  }
-  a.db-set::before { content: ""; position: absolute; top: 0; left: 57px; right: 12px; height: 1px; background: color-mix(in srgb, var(--wa-ink) 7%, transparent); }
-  a.db-set.top::before { display: none; }
-  a.db-set:hover { background: var(--wa-hover); }
-  a.db-set:hover::before, a.db-set:hover + a.db-set::before { opacity: 0; }
-  a.db-set:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .db-ic {
-    flex: none; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
-    color: color-mix(in srgb, var(--tint) 85%, var(--wa-ink)); background: color-mix(in srgb, var(--tint) 14%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 16%, transparent);
-  }
-  .db-ic svg { width: 17px; height: 17px; }
-  .db-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .db-t b { font-size: 14px; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .db-t small { font-size: 12.5px; color: var(--wa-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .db-go { flex: none; display: grid; color: var(--wa-faint); }
-  .db-go svg { width: 14px; height: 14px; }
+  @media (prefers-reduced-motion: reduce) { a.db-set .db-go svg { transition: none; } .db-drw { animation: none; } }
 
   /* The device's head: its name large, how it stands with a check when up
      to date, then its facts parted by thin rules. */
@@ -404,15 +440,10 @@ export const deviceBoardStyles = css`
   }
   .hb-side button.hb-row.on:not(.hb-all) .hb-row-name { color: var(--wa-ink); }
 
-  @container (max-width: 900px) {
-    .db-low { grid-template-columns: minmax(0, 1fr); }
-  }
   @container (max-width: 610px) {
     .db-stage { padding: 16px 14px 18px; border-radius: 18px; }
-    .db-rows { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; grid-template-rows: none; }
-    a.db-set.top:not(:first-child)::before { display: block; }
+    .db-sets { padding: 16px 12px 14px; }
     .db-search { width: auto; flex: 1 1 100%; }
-    .db-low.open .db-rcol { grid-template-columns: minmax(0, 1fr); }
   }
 `;
 
