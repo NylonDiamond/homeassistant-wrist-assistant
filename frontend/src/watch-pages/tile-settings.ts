@@ -5675,6 +5675,8 @@ export const tileSettingsStyles = css`
   /* The card names the layout: its looks take the whole width. */
   .ts-part[data-p=layout] .ts-top .ts-top-part { grid-template-columns: minmax(0, 1fr); }
   .ts-part[data-p=layout] .ts-top-lab { display: none; }
+  .ts-insp.ts-tabbed .ts-part[data-p=layout] .ts-arr-looks .pc-group { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+  .ts-part[data-p=layout] .ts-arr-looks .pc-pic { overflow: hidden; }
   /* A short picture row stays one line and shares the card's width. */
   .ts-part .ts-short .pc-group:has(.pc-more[aria-expanded="false"]) > .pc-opt { flex: 1 1 0; min-width: 0; }
   .ts-part .ts-short .pc-group:has(.pc-more[aria-expanded="false"]) .pc-pic { width: 100%; max-width: 46px; }
