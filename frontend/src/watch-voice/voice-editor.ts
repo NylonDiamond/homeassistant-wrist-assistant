@@ -1496,7 +1496,7 @@ export class WaVoiceEditor extends LitElement {
     <div class="ve-body">
       ${renderVoiceGroup(host, { links: this.phrasesLinks(), previewTools: this.renderPreviewTools(host, watches) })}
     </div>
-    ${fresh ? nothing : this.renderFoot(record, draft.document, draft.dirty)}`;
+    ${fresh ? nothing : html`<div class="ve-foot">${this.renderFoot(record, draft.document, draft.dirty)}</div>`}`;
   }
 
   private renderFoot(record: WatchConfigRecord, document: VoiceDocument, dirty: boolean): TemplateResult {
@@ -1605,6 +1605,28 @@ export class WaVoiceEditor extends LitElement {
     }
     /* The group's sections, one column. */
     .ve-body { flex: none; min-width: 0; margin-bottom: 14px; }
+    /* History as the last list row, as Rooms has it: its name and a chevron,
+       anything it warns of at the right. */
+    .ve-foot:not(:has(.cf-bar)) { display: none; }
+    .ve-foot {
+      min-width: 0; border-radius: 14px; overflow: clip;
+      background: var(--wa-card); border: 1px solid var(--wa-line);
+    }
+    .ve-foot .cf-bar {
+      position: static; display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; min-height: 44px;
+      margin: 0; padding: 0 14px 0 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+    }
+    .ve-foot .cf-text { flex: 0 1 auto; text-align: right; }
+    .ve-foot .cf-btn.cf-history-btn {
+      flex: 1 1 auto; display: flex; align-items: center; gap: 8px; align-self: stretch; min-height: 44px; padding: 0 14px;
+      border-radius: 0; font-size: 13.5px; font-weight: 400; text-align: left; color: var(--wa-ink); background: none;
+    }
+    .ve-foot .cf-btn.cf-history-btn::after {
+      content: ""; margin-left: auto; width: 6px; height: 6px; flex: none;
+      border: solid var(--wa-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg);
+    }
+    .ve-foot .cf-btn.cf-history-btn:hover, .ve-foot .cf-btn.cf-history-btn[aria-expanded="true"] { background: var(--wa-hover); color: var(--wa-ink); }
+    .ve-foot .cf-btn.cf-history-btn:focus-visible { box-shadow: inset var(--wa-ring); }
     :host([in-group]) { --cf-pad: 0px; }
     :host([in-group]) .pe-top { padding-bottom: 8px; }
     :host([in-group]) .pe-top:not(:has(> *)) { display: none; }

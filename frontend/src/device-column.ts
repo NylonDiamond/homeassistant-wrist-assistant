@@ -419,6 +419,9 @@ export const deviceBoardStyles = css`
     position: sticky; top: 0; z-index: 6; flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 6px;
     min-width: 0; max-width: none; min-height: 40px; box-sizing: border-box; margin: -12px -14px 6px; padding: 4px 12px 4px 14px;
     border-radius: 0; background: var(--db-drw-bg);
+    /* The drawer is a grid (pref-body), where .stack-save sits at the right
+       end; the line takes the whole width instead. */
+    justify-self: stretch; align-self: start; grid-column: 1 / -1; grid-row: auto;
     box-shadow: 0 1px 0 color-mix(in srgb, var(--tint) 14%, transparent);
     --wa-bar-words-push: auto;
     --wa-bar-saved-tick: inline-block;
