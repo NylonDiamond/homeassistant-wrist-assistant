@@ -536,10 +536,22 @@ export function renderSmartRulesCard(host: WatchPagesEditorHost): TemplateResult
   const open = isOpen(host, "rules");
   // The strip and the rule's heading hold buttons, so this card's body is no
   // fieldset; every one of them is off while a save is out by itself.
+  // No rule yet: what to do next is the whole card (Jesse, 2026-12-19: the
+  // rules are the page, and adding the first was easy to miss).
+  if (config.rules.length === 0) {
+    return html`<section class="sm-empty" aria-label="What this page shows">
+      <span class="sm-empty-ic" aria-hidden="true">${uiIcon(SMART_SECTION_BADGE.icon)}</span>
+      <h3>Pick what this page shows</h3>
+      <p>Pick a kind of thing, like lights, locks or media players. Each one gets its own tile, and the page keeps itself up to date.</p>
+      <button type="button" class="pe-btn pe-primary sm-empty-add" aria-haspopup="dialog" ?disabled=${host.busy}
+        @click=${() => openAsk(host, "add")}>${uiIcon("plus")}<span>Add what to show</span></button>
+    </section>
+    ${askOf(host) === "add" ? renderAddDomain(host, config) : nothing}`;
+  }
   const rules = sectionCard({
     color: SMART_SECTION_BADGE.color,
     icon: uiIcon(SMART_SECTION_BADGE.icon),
-    title: "Rules",
+    title: "What it shows",
     open,
     onToggle: () => { setSectionOpen(host.uiState, KEY, "rules", !open); host.requestUpdate(); },
     ...(open ? {} : { summary: rule === undefined ? smartRuleCountWords(config.rules.length) : `${smartRuleCountWords(config.rules.length)}, ${smartRuleName(rule)}` }),
@@ -549,11 +561,11 @@ export function renderSmartRulesCard(host: WatchPagesEditorHost): TemplateResult
     <div class="sm-strip" role="group" aria-label="Rules">
       ${config.rules.map((r, i) => html`<button type="button" class="pe-chip sm-chip ${i === index ? "on" : ""}" aria-pressed=${i === index ? "true" : "false"}
         title=${tileKindPlural(r.domain)} @click=${() => host.selectSmartRule(r.id)}><span class="sm-chip-glyph" aria-hidden="true">${ruleGlyph(host, r, 13)}</span>${smartRuleName(r)}</button>`)}
-      <button type="button" class="pe-chip sm-add-btn ${config.rules.length === 0 ? "first" : ""}" aria-haspopup="dialog" ?disabled=${host.busy}
-        @click=${() => openAsk(host, "add")}>${uiIcon("plus")}${W("addDomain")}</button>
+      <button type="button" class="pe-chip sm-add-btn first" aria-haspopup="dialog" ?disabled=${host.busy}
+        @click=${() => openAsk(host, "add")}>${uiIcon("plus")}Add more</button>
     </div>
     ${rule === undefined || index === undefined
-      ? html`<p class="pe-muted">${W("pickerIntro")}</p>`
+      ? html`<p class="pe-muted">Click one to change what it shows and how its tiles look.</p>`
       : renderRule(host, rule, index)}
   </div>` : html``);
   return html`${rules}
@@ -856,6 +868,18 @@ export const smartSettingsStyles = css`
   .sm-size-dims { font-size: 11px; font-weight: 400; color: var(--wa-muted); font-variant-numeric: tabular-nums; }
   .sm-add-btn { display: inline-flex; align-items: center; gap: 4px; }
   .sm-add-btn svg.ui-icon { width: 12px; height: 12px; }
+  /* The first rule to add: the card is the next step. */
+  .sm-empty {
+    display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 0 12px; padding: 26px 22px 22px; text-align: center;
+    border-radius: 18px; border: 1px dashed color-mix(in srgb, var(--wa-hue-amber, #e0a33a) 55%, transparent);
+    background: color-mix(in srgb, var(--wa-hue-amber, #e0a33a) 8%, var(--sheet, var(--wa-card)));
+  }
+  .sm-empty-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--wa-hue-amber, #e0a33a); color: #fff; }
+  .sm-empty-ic svg { width: 22px; height: 22px; }
+  .sm-empty h3 { margin: 4px 0 0; font-size: 16px; font-weight: 650; color: var(--wa-ink); }
+  .sm-empty p { margin: 0; max-width: 420px; font-size: 13px; line-height: 1.45; color: var(--wa-muted); }
+  .sm-empty-add { display: inline-flex; align-items: center; gap: 7px; margin-top: 8px; height: 40px; padding: 0 18px; font-size: 14px; }
+  .sm-empty-add svg { width: 15px; height: 15px; }
   .sm-add-btn.first { color: var(--wa-accent); border-color: color-mix(in srgb, var(--wa-accent) 50%, transparent); }
   .sm-rule-h { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 0 2px; border-top: 1px solid var(--wa-line); }
   .sm-glyph { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: #0b0b0d; }

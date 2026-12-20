@@ -5413,7 +5413,9 @@ export class WaPageEditor extends LitElement {
           // picked when it is made (the New page sheet's starts).
           !isSmartWatchPage(page) && !isMapWatchPage(page) ? nothing
             : { key: "pe-page-row:watch", title: isSmartWatchPage(page) ? AUTO_PAGE_WORDS.kind : WATCH_MAP_PAGE_WORDS.kind, icon: isSmartWatchPage(page) ? "states" : "place", hue: "#d9577a",
-              summary: isSmartWatchPage(page) ? AUTO_PAGE_WORDS.summary : "A map page",
+              // An auto page's options wait folded: its rules are what matter.
+              ...(isSmartWatchPage(page) ? { folded: true, title: "Auto page options", short: "Options" } : {}),
+              summary: isSmartWatchPage(page) ? "Updates, tile size, order" : "A map page",
               body: this.renderOnWatchCard(page, host), changed: watchPageSectionChanged(page, "page") },
         ], `page:${id}`, () => this.requestUpdate())}
         ${editable && watchPageTiles(page).length ? html`<div class="studio-tip">${uiIcon("tap")}<span>Select a tile in the preview to edit it. Drag to move it.</span></div>` : nothing}
