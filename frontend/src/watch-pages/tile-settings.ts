@@ -36,7 +36,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import type { EntityRef } from "../model.js";
-import { type EntityPickSource, areaLookup, checkField, colorField, entityField, numberField, segField, sliderField, symbolField, symbolNameSet, templateBox, textField } from "../editors.js";
+import { type EntityPickSource, areaLookup, checkField, colorField, colorWords, entityField, numberField, segField, sliderField, symbolField, symbolNameSet, templateBox, textField } from "../editors.js";
 import { WATCH_TILE_ENTITY_DOMAINS, isWatchTileEntityChoice, setWatchTileEntity } from "./tile-entity.js";
 import { sectionCard } from "../editor-chrome.js";
 import { goToWatchHttpActions } from "../shell.js";
@@ -285,7 +285,9 @@ import {
 } from "./picture-choice.js";
 import { arrangeResetEdit, renderArrangeSection } from "./arrange-card.js";
 import { iconPhotoShown, renderIconPhoto, renderIconSource } from "./icon-photo-card.js";
-import { arrangeOffered } from "./arrange-model.js";
+import { ARRANGE_LOOKS, arrangeLookOfKey, arrangeOffered } from "./arrange-model.js";
+import { normalizeTileArrange } from "./one-look/arrange.js";
+import { type FoldSpec, foldSwatch, openFold, renderFoldList } from "./fit-folds.js";
 import {
   type WatchHTTPSlideRow,
   type WatchHoldSlideRow,
@@ -865,16 +867,27 @@ const TAB_ICONS: Readonly<Record<TileTab, UiIconName>> = { kind: "content", look
  * not under the tap (the judges of 2026-12-17 never looked for them there). */
 const SHOWS_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["visibility", "size"]);
 
-function lookFoldKey(section: string, wide: boolean): string {
-  return `tile-inspector:${wide ? "wide:" : ""}${section}-open`;
+/** The tile's sections (`fit-folds.ts`), by the `uiState` key each keeps. */
+type TileFold = "color" | "icon" | "layout" | "text" | "back" | "visibility" | "tap" | "quick" | "slide";
+
+function tileFoldKey(fold: TileFold): string {
+  return `tile-fold:${fold}`;
+}
+
+/** The section a part stands in. */
+function tileFoldOfPart(part: TileInspectorPart): TileFold | undefined {
+  if (SHOWS_PARTS.has(part)) return "visibility";
+  if (part === "icon" || part === "iconColor") return "icon";
+  if (part === "arrange") return "layout";
+  if (part === "action") return "slide";
+  const group = TILE_INSPECTOR_PARTS.find(([p]) => p === part)?.[1];
+  return group === "look" ? "color" : group === "on" ? "text" : group === "back" ? "back" : group === "top" && part !== "entity" ? "tap" : undefined;
 }
 
 /** A direct jump must reveal its setting even after a manual collapse. */
-export function openTileFoldOf(uiState: Map<string, unknown>, part: TileInspectorPart, wide = false): void {
-  const section = SHOWS_PARTS.has(part) ? "visibility" : TILE_INSPECTOR_PARTS.find(([p]) => p === part)?.[1];
-  if (section === "look" || section === "on" || section === "back" || section === "visibility") {
-    uiState.set(lookFoldKey(section, wide), true);
-  }
+export function openTileFoldOf(uiState: Map<string, unknown>, part: TileInspectorPart): void {
+  const fold = tileFoldOfPart(part);
+  if (fold !== undefined) openFold(uiState, tileFoldKey(fold));
 }
 
 /** The ui state key of the tab last picked, with the tile it was picked on. */
@@ -1779,6 +1792,17 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
           : lead.includes("icon") || lead.includes("color") ? html`<div class="ts-top-row ts-top-look ${photo ? "has-photo" : ""}">${large(lead, "icon")}${large(lead, "color")}</div>` : nothing}
         ${large(lead, "arrange")}
       </div>`}`;
+  // The same, as the side card's three sections: Color (with Each state
+  // and the parts that are no large row), Icon, Layout.
+  const statesRow = states === undefined ? nothing : html`<div class="ts-top-row ts-top-alone">${renderLookStates(host, ex, states)}</div>`;
+  const rest = lookRest(look.filter((p) => !LARGE_PARTS.has(p)));
+  const lookColor = rest === nothing && statesRow === nothing && !lead.includes("color") ? nothing : html`${rest}
+      <div class="ts-top ts-look-lead">${statesRow}${lead.includes("color") ? html`<div class="ts-top-row ts-top-alone">${large(lead, "color")}</div>` : nothing}</div>`;
+  const lookIcon = !lead.includes("icon") && !lead.includes("iconColor") ? nothing : html`<div class="ts-top ts-look-lead">
+      ${lead.includes("icon") ? html`<div class="ts-top-row ts-top-look ${photo ? "has-photo" : ""}">${large(lead, "icon")}</div>` : nothing}
+      ${lead.includes("iconColor") ? html`<div class="ts-top-row ts-top-alone">${large(lead, "iconColor")}</div>` : nothing}
+    </div>`;
+  const lookLayout = !lead.includes("arrange") ? nothing : html`<div class="ts-top ts-look-lead">${large(lead, "arrange")}</div>`;
   const lookParts = TILE_LOOK_GROUPS.flatMap(partsOf);
   const lookCard = lookParts.length === 0 && !TILE_LOOK_GROUPS.some((id) => hidden.has(id)) ? nothing
     : html`<section class="ts-grp ts-look" data-group="look" aria-label=${TILE_INSPECTOR_GROUP_WORDS.look.title}>
@@ -1818,7 +1842,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
   const own = tileOwnColor(host);
   if (extras.tabs === true) {
     return renderTabbedInspector(host, {
-      own, top, kind, slide, look, on: partsOf("on"), back: partsOf("back"), lookLead, run, large, changedOf, leftNote, hidden, ex,
+      own, top, kind, slide, look, on: partsOf("on"), back: partsOf("back"), lookLead, lookColor, lookIcon, lookLayout, run, large, changedOf, leftNote, hidden, ex,
       statesOff: host.picked === undefined ? nothing : renderStateIconsOff(host),
     });
   }
@@ -1844,6 +1868,9 @@ interface TabbedParts {
   on: readonly TileInspectorPart[];
   back: readonly TileInspectorPart[];
   lookLead: TemplateResult;
+  lookColor: TemplateResult | typeof nothing;
+  lookIcon: TemplateResult | typeof nothing;
+  lookLayout: TemplateResult | typeof nothing;
   run: (id: "on" | "back") => TemplateResult | typeof nothing;
   large: (parts: readonly TileInspectorPart[], p: TileInspectorPart) => TemplateResult | typeof nothing;
   changedOf: (p: TileInspectorPart) => boolean;
@@ -1895,75 +1922,33 @@ function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): Template
       id=${`ts-tab-${tab}`} aria-controls="ts-tab-panel" aria-selected=${tab === shown ? "true" : "false"} tabindex=${tab === shown ? "0" : "-1"}
       @click=${() => pick(tab)}><span class="ts-tab-ic" aria-hidden="true">${uiIcon(TAB_ICONS[tab])}</span>${word(tab)}${partsOfTab[tab].some(t.changedOf) ? html`<i class="ts-tab-dot" title="Something here is not the default" aria-label="changed"></i>` : nothing}</button>`)}
   </div>`;
+  const lists = (specs: readonly (FoldSpec | typeof nothing)[]) => renderFoldList(host.uiState, specs, `tile:${host.tileId}:${shown ?? ""}`, () => host.requestUpdate(), "ts-folds");
   const tapTab = () => {
     const tap = partsOfTab.tap.filter((p) => t.top.includes(p));
     const quick = ex.quickMenu?.() ?? nothing;
-    return html`<div class="ts-top ts-tab-top">
+    const tapBody = tap.length === 0 ? nothing : html`<div class="ts-top ts-tab-top">
         ${tap.includes("tap") ? html`<div class="ts-top-row ts-top-alone">${t.large(tap, "tap")}</div>` : nothing}
         ${tap.filter((p) => !LARGE_PARTS.has(p)).map((p) => renderTopRows(host, p, t.changedOf(p), ex))}
-      </div>
-      ${quick === nothing ? nothing : html`<section class="ts-run ts-groups ts-tab-qm" data-group="quick" aria-label=${TILE_QUICK_MENU_TITLE}>
-        <div class="ts-run-h"><h4 class="ts-run-t">${TILE_QUICK_MENU_TITLE}</h4></div>
-        <p class="ts-tab-hint">${TILE_QUICK_MENU_HINT}</p>
-        ${quick}
-      </section>`}
-      ${t.slide.length === 0 ? nothing : html`<section class="ts-run ts-groups ts-tab-slide" data-group="slide" aria-label=${TILE_INSPECTOR_GROUP_WORDS.slide.title}>
-        <div class="ts-run-h"><h4 class="ts-run-t">${TILE_INSPECTOR_GROUP_WORDS.slide.title}</h4></div>
-        <p class="ts-tab-hint">${TILE_SLIDE_HINT}</p>
-        ${t.slide.map((p) => renderPart(host, p, t.changedOf(p), ex, "none"))}
-      </section>`}`;
-  };
-  const wide = ex.splitLook === true;
-  const foldState = (section: string) => {
-    const key = lookFoldKey(section, wide);
-    const initial = wide || section === "look";
-    const open = (host.uiState.get(key) ?? initial) === true;
-    const toggle = () => {
-      if (open === initial) host.uiState.set(key, !open);
-      else host.uiState.delete(key);
-      host.requestUpdate();
-    };
-    return { open, toggle };
-  };
-  const backFold = () => {
-    if (t.back.length === 0) return nothing;
-    const { open, toggle } = foldState("back");
-    const changed = t.back.some(t.changedOf);
-    return html`<div class="ts-back-fold ${open ? "open" : ""}">
-      <button type="button" class="ts-back-h" aria-expanded=${open ? "true" : "false"} @click=${toggle}>
-        <span class="pe-row-ic" style="--h:#aa99fb" aria-hidden="true">${uiIcon("pages")}</span>
-        <span class="ts-back-t"><b>${TILE_INSPECTOR_GROUP_WORDS.back.title}${changed ? html`<i class="ts-tab-dot" title="Something here is not the default" aria-label="changed"></i>` : nothing}</b>
-          <small>${changed ? "Changed. Pattern, motion and border" : "Pattern, motion and border"}</small></span>
-        <span class="ts-back-ch" aria-hidden="true">${uiIcon("right")}</span>
-      </button>
-      ${open ? t.run("back") : nothing}
-    </div>`;
+      </div>`;
+    return lists([
+      { key: tileFoldKey("tap"), title: "Tap", icon: "tap", hue: "#2fa56f", summary: tapSummary(host), changed: tap.some(t.changedOf), body: tapBody },
+      { key: tileFoldKey("quick"), title: TILE_QUICK_MENU_TITLE, icon: "radial", hue: "#8a6ce0", body: quick === nothing ? nothing : html`<p class="ts-tab-hint">${TILE_QUICK_MENU_HINT}</p>${quick}` },
+      { key: tileFoldKey("slide"), title: TILE_INSPECTOR_GROUP_WORDS.slide.title, short: "Slide", icon: "arrow", hue: "#d68a22", summary: holdSlideSummary(host), changed: t.slide.some(t.changedOf),
+        body: t.slide.length === 0 ? nothing : html`<p class="ts-tab-hint">${TILE_SLIDE_HINT}</p>${t.slide.map((p) => renderPart(host, p, t.changedOf(p), ex, "none"))}` },
+    ]);
   };
   const shows = t.top.filter((p) => SHOWS_PARTS.has(p));
-  const showsRun = shows.length === 0 ? nothing : html`<section class="ts-run ts-groups ts-tab-shows" aria-label="When it shows">
-      <div class="ts-run-h"><h4 class="ts-run-t">When it shows</h4></div>
-      <div class="ts-top ts-tab-top">${shows.map((p) => renderTopRows(host, p, t.changedOf(p), ex))}</div>
-    </section>`;
-  const fold = (section: "look" | "on" | "visibility", label: string, icon: UiIconName, tint: string, content: TemplateResult | typeof nothing) => {
-    if (content === nothing) return nothing;
-    const { open, toggle } = foldState(section);
-    return html`<div class="design-row" data-fold=${section}>
-      <button type="button" class="design-toggle" style=${`--h:${tint}`} aria-expanded=${open ? "true" : "false"} @click=${toggle}>
-        <span class="pe-row-ic" aria-hidden="true">${uiIcon(icon)}</span>${label}${uiIcon("right")}
-      </button>
-      <div class="design-body" ?hidden=${!open}>${content}</div>
-    </div>`;
-  };
-  const renderLook = () => {
-    const color = fold("look", "Color, icon and layout", "look", "#f3bf68", html`<div class="ts-tab-look">${t.lookLead}${t.statesOff}</div>`);
-    const text = fold("on", "Text and indicators", "grid", "#8fdcca", t.run("on"));
-    const visibility = fold("visibility", "Visibility", "show", "#83b7ff", showsRun);
-    return wide ? html`<div class="design-layers">
-      ${color}
-      <div class="look-details">${text}${visibility}</div>
-      ${backFold()}
-    </div>` : html`<div class="design-layers">${color}${text}${backFold()}${visibility}</div>`;
-  };
+  const showsBody = shows.length === 0 ? nothing : html`<div class="ts-top ts-tab-top">${shows.map((p) => renderTopRows(host, p, t.changedOf(p), ex))}</div>`;
+  const leadChanged = (ps: readonly TileInspectorPart[]) => ps.some((p) => t.look.includes(p) && t.changedOf(p));
+  const renderLook = () => lists([
+    { key: tileFoldKey("color"), title: "Color", icon: "look", hue: "#e07a35", summary: colorSummary(host), changed: leadChanged(["color", "removed", "header"]),
+      body: t.lookColor === nothing ? nothing : html`<div class="ts-tab-look">${t.lookColor}${t.statesOff}</div>` },
+    { key: tileFoldKey("icon"), title: "Icon", icon: "icon", hue: "#8a6ce0", summary: iconSummary(host), changed: leadChanged(["icon", "iconColor"]), body: t.lookIcon },
+    { key: tileFoldKey("layout"), title: "Layout", icon: "grid", hue: "#3f7fd6", summary: layoutSummary(host), changed: leadChanged(["arrange"]), body: t.lookLayout },
+    { key: tileFoldKey("text"), title: "Text and indicators", short: "Text", icon: "text", hue: "#2a9d93", summary: sectionSummary(host, "text"), changed: t.on.some(t.changedOf), body: t.run("on") },
+    { key: tileFoldKey("back"), title: TILE_INSPECTOR_GROUP_WORDS.back.title, short: "Background", icon: "layers", hue: "#d9577a", summary: t.back.some(t.changedOf) ? "Changed" : "None", changed: t.back.some(t.changedOf), body: t.run("back") },
+    { key: tileFoldKey("visibility"), title: "Visibility", icon: "show", hue: "#8e8e93", summary: showTileSummary(host) || "Always shown", changed: shows.some(t.changedOf), body: showsBody },
+  ]);
   const body = shown === "kind" ? html`<section class="ts-grp ts-groups ts-tab-kind" data-group="kind">${t.kind.length === 0 ? nothing : renderKindCard(host, t.kind, t.kind.map(t.changedOf), ex)}</section>`
     : shown === "look" ? renderLook()
     : shown === "tap" ? tapTab()
@@ -3321,6 +3306,41 @@ function shownShowTileMode(host: TileSettingsHost): { mode: WatchShowTileMode; p
   const pending = host.uiState.get(pendingKey);
   const mode: WatchShowTileMode = (pending === "when" || pending === "template") && pending !== stored ? pending : stored;
   return { mode, pendingKey };
+}
+
+/** The Color section's line while folded: the tile's color in words. */
+function colorSummary(host: TileSettingsHost): TemplateResult | string {
+  if (host.domainStyle === true) return "";
+  if (pickedMixed(host, (t) => watchTileIconSettings(t).color)) return "Mixed";
+  const stored = watchTileIconSettings(host.tile).color;
+  const own = tileOwnColor(host);
+  const ends = watchColorEnds(stored ?? kindDefaults(host).color);
+  const words = stored === undefined ? "Default" : ends?.to !== undefined && ends.to !== ends.from ? "Gradient" : (() => {
+    const w = ends?.from === undefined ? "" : colorWords(ends.from);
+    return w === "" || w.startsWith("#") ? "Your own color" : w.charAt(0).toUpperCase() + w.slice(1);
+  })();
+  return html`${own === undefined ? nothing : foldSwatch(own)}${words}`;
+}
+
+/** The Icon section's line while folded: the icon's name. */
+function iconSummary(host: TileSettingsHost): string {
+  const icon = watchTileIconSettings(host.tile).icon;
+  if (icon === undefined) return "Default";
+  if (icon === "") return "No icon";
+  const name = icon.replace(/^[a-z]+:/, "").replace(/[-_.]/g, " ");
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/** The Layout section's line while folded: the layout's name. */
+function layoutSummary(host: TileSettingsHost): string {
+  const look = arrangeLookOfKey(normalizeTileArrange(host.tile.arrange));
+  return look === "custom" ? "Your own" : ARRANGE_LOOKS.find((l) => l.id === look)?.label ?? "";
+}
+
+/** The Tap section's line while folded: what a tap does. */
+function tapSummary(host: TileSettingsHost): string {
+  if (host.domainStyle === true) return "";
+  return watchSingleTapSettings(host.tile).resolvedLabel;
 }
 
 /** The Visibility card's line while folded: the choice, with the entity of
@@ -5702,35 +5722,4 @@ export const tileSettingsStyles = css`
     .ts-tab-ic { display: none; }
   }
 
-  /* Background and effects, folded: one row like the page's rows. */
-  .ts-back-fold { display: flex; flex-direction: column; gap: 8px; }
-  button.ts-back-h {
-    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 14px; border: 0; border-radius: 14px;
-    background: color-mix(in srgb, var(--wa-ink) 3.5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent);
-    color: var(--wa-ink); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s ease-out;
-  }
-  button.ts-back-h:hover { background: color-mix(in srgb, var(--wa-ink) 6%, transparent); }
-  button.ts-back-h:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .ts-back-t { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-  .ts-back-t > b { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
-  .ts-back-t > small { font-size: 12.5px; color: var(--wa-muted); }
-  .ts-back-ch { flex: none; display: inline-flex; color: var(--wa-muted); transition: transform .2s ease-out; }
-  .ts-back-ch svg { width: 14px; height: 14px; }
-  .ts-back-fold.open .ts-back-ch { transform: rotate(90deg); }
-  .ts-back-fold > .ts-run > .ts-run-h { display: none; }
-  /* Open, the fold is one box: its head at the top and Pattern, Motion and
-     Border under it inside the same edge, so it is plain what folds away
-     (Jesse, 2026-12-18: the head stood apart from the boxes under it). */
-  .ts-back-fold.open {
-    gap: 0; border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--wa-ink) 3.5%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent);
-  }
-  .ts-back-fold.open > button.ts-back-h { background: none; box-shadow: none; border-radius: 14px 14px 0 0; }
-  .ts-back-fold.open > button.ts-back-h:hover { background: color-mix(in srgb, var(--wa-ink) 3%, transparent); }
-  .ts-back-fold.open > button.ts-back-h:focus-visible { box-shadow: var(--wa-ring); }
-  .ts-insp.ts-tabbed .ts-tab-panel .ts-back-fold.open > .ts-run { gap: 0; }
-  .ts-insp.ts-tabbed .ts-tab-panel .ts-back-fold.open > .ts-run .ts-sec {
-    background: none; border-radius: 0; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wa-line) 85%, transparent);
-  }
-  @media (prefers-reduced-motion: reduce) { .ts-back-ch { transition: none; } }
 `;

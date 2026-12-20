@@ -453,32 +453,11 @@ export const pageFrameStyles = css`
   .pe-row-name { padding: 4px 0 6px; }
   .pe-row-name > .field.pe-page-name { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 10px; margin: 0; }
   .pe-row-name > .field.pe-page-name > span { font-size: 13px; color: var(--wa-muted); padding-left: 4px; }
-  .pe-row-fold.open { background: color-mix(in srgb, var(--wa-ink) 3%, transparent); box-shadow: inset 0 0 0 1px var(--wa-line); }
-  button.pe-row-h {
-    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 7px 10px; border: 0; border-radius: 12px;
-    background: none; color: var(--wa-ink); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s ease-out;
-  }
-  button.pe-row-h:hover { background: color-mix(in srgb, var(--wa-ink) 5%, transparent); }
-  button.pe-row-h:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .pe-row-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: var(--h); background: color-mix(in srgb, var(--h) 17%, transparent); }
-  .pe-row-ic svg { width: 16px; height: 16px; }
-  .pe-row-t { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-  .pe-row-t > b { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
-  .pe-row-t > small { font-size: 12.5px; color: var(--wa-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pe-row-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ts-blue, var(--wa-hue-blue, #4c8dff)); }
-  .pe-row-ch { flex: none; color: var(--wa-muted); transition: transform .2s ease-out; }
-  .pe-row-ch svg { width: 14px; height: 14px; }
-  .pe-row-fold.open .pe-row-ch { transform: rotate(90deg); }
-  .pe-row-b { padding: 2px 12px 14px; animation: ts-reveal .18s ease-out; }
-  .pe-row-b > .ts-grp { box-shadow: none !important; background: none !important; border: 0 !important; padding: 0 !important; margin: 0; }
-  .pe-row-b > .ts-grp > .ts-grp-h { display: none; }
-  .pe-row-b > .pe-pg-devs > .ts-top-lab { display: none; }
   .pe-pg-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 12px; padding-top: 12px; box-shadow: inset 0 1px 0 var(--wa-line); }
   .pe-pg-end > .pe-no-tile { flex: 1; margin: 0; padding: 0; border: 0; }
   /* Delete page looks like Delete tile: a red outlined pill. */
   .pe-pg-end > button.pe-del-page { height: 30px; padding: 0 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--wa-need) 55%, transparent); color: var(--wa-need); background: none; font-weight: 600; }
   .pe-pg-end > button.pe-del-page:hover { background: color-mix(in srgb, var(--wa-need) 10%, transparent); }
-  @media (prefers-reduced-motion: reduce) { .pe-row-b { animation: none; } .pe-row-ch { transition: none; } }
   .pe-no-tile {
     display: flex; align-items: center; gap: 10px; margin: 12px 0 0; padding: 10px 12px;
     border: 1px dashed var(--wa-line-strong); border-radius: var(--wa-lc-r);

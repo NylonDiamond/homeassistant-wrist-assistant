@@ -46,6 +46,7 @@
 
 import type { DesignerStartWith } from "./designer-start.js";
 import { editorStackStyles } from "./editor-stacks.js";
+import { fitFoldStyles, fitFolds, foldSwatch, renderFoldList } from "./fit-folds.js";
 import { type DevicePlatform, gateVersion, platformNoun, platformNounTitle, platformOf } from "../device-platform.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
@@ -1368,6 +1369,7 @@ export class WaPageEditor extends LitElement {
       this.renderRoot.querySelector<HTMLElement>(selector)?.focus();
     }
     this.observeTop();
+    fitFolds(this.renderRoot.querySelector<HTMLElement>(".pe-layout > .column.inspector"), this.uiState, () => this.requestUpdate());
     if (this.revealTile) {
       this.revealTile = false;
       // On every picture that draws it: an added tile lands last on both.
@@ -4003,21 +4005,6 @@ export class WaPageEditor extends LitElement {
     return !isSmartWatchPage(page) && !isMapWatchPage(page) && !this.editingOff(page);
   }
 
-  private renderTileList(page: WatchPage, pages: readonly WatchPage[]): TemplateResult | typeof nothing {
-    const tiles = watchPageTiles(page);
-    const summary = tiles.length ? `${plural(tiles.length, "tile", "tiles")} · Select one to edit` : "This page has no tiles yet";
-    return this.pageRow("tiles", "grid", "#92e3c9", "Tiles", summary, html`
-      ${tiles.length === 0 ? html`<p class="pe-muted">Choose Add tile to start.</p>` : html`<div class="tile-list">
-        ${tiles.map((item) => {
-          const label = watchPreviewTileLabel(item, { states: this.hass?.states, pages, catalog: this.pickerCatalog }) || tileKindLabel(tileKind(tileEntityId(item)));
-          const color = typeof item.color === "string" && /^#[0-9a-f]{6}$/i.test(item.color) ? item.color : "var(--mint)";
-          return html`<button type="button" title=${label} @click=${() => { this.selectTile(tileIdOf(item)); this.revealTile = true; }}>
-            <i style=${`background:${color}`}></i><span>${label}</span>${uiIcon("right")}
-          </button>`;
-        })}
-      </div>`}`);
-  }
-
   /** An empty page's Add a tile in the inspector, beside the line saying
    * the page has none. */
   private renderAddFirstTile(page: WatchPage): TemplateResult {
@@ -4591,8 +4578,8 @@ export class WaPageEditor extends LitElement {
     this.uiState.set("pe-page-row:layout", true);
     this.requestUpdate();
     await this.updateComplete;
-    const row = this.renderRoot?.querySelector<HTMLElement>('.pe-row[data-row="layout"]');
-    row?.querySelector<HTMLElement>(".pe-row-h")?.focus({ preventScroll: true });
+    const row = this.renderRoot?.querySelector<HTMLElement>('.ff[data-fit="pe-page-row:layout"]');
+    row?.querySelector<HTMLElement>(".ff-h")?.focus({ preventScroll: true });
     row?.querySelector(`[data-layout-screen="${screen}"]`)?.scrollIntoView({ block: "nearest" });
   }
 
@@ -5367,42 +5354,26 @@ export class WaPageEditor extends LitElement {
         ${this.renderRulesCard(page)}
         ${this.renderMapCard(page)}
         ${editable ? nothing : html`<div class="pe-rows-h">This page</div>`}
-        <div class="pe-rows">
-          ${editable && this.headDrawn ? nothing : html`<div class="pe-row pe-row-name">${renderNameRow(this.nameField(page))}</div>`}
-          ${editable ? this.renderTileList(page, pages) : nothing}
-          ${settings.length === 0 ? nothing : this.pageRow("layout", "sliders", "#b49cff", "Layout",
-            editable ? "Fit to screen and tile spacing" : "Screen options", html`<div class="settings-devices">${settings}</div>`)}
-          ${this.pageRow("devices", "watch", "var(--wa-hue-blue, #5e9beb)", "Devices", devices, this.renderDevicesCard())}
-          ${host === undefined ? nothing : this.pageRow("look", "look", "var(--wa-hue-amber, #f0a23b)", "Colors and background", theme === "" ? "Home Assistant's colors" : watchThemeDisplayName(theme), renderPageLookCard(host), watchPageSectionChanged(page, "theme"))}
-          ${this.pageRow("watch", this.linkKind === "iphone" ? "phone" : "watch", "#ff9885", `On the ${watchWord}`, isSmartWatchPage(page) ? "Smart page: fills itself" : isMapWatchPage(page) ? "A map page" : "Tiles you place", this.renderOnWatchCard(page, host), watchPageSectionChanged(page, "page"))}
-          ${host === undefined ? nothing : this.pageRow("switcher", "pages", "var(--wa-hue-green, #4cc38a)", SWITCHER_SECTION_TITLE, switcherSettingsSummary(page), this.renderSwitcherCard(host), watchPageSwitcherChanged(page))}
-        </div>
+        ${editable && this.headDrawn ? nothing : html`<div class="pe-rows"><div class="pe-row pe-row-name">${renderNameRow(this.nameField(page))}</div></div>`}
+        ${renderFoldList(this.uiState, [
+          settings.length === 0 ? nothing : { key: "pe-page-row:layout", title: "Layout", icon: "sliders", hue: "#3f7fd6",
+            summary: editable ? "Fit to screen and tile spacing" : "Screen options", body: html`<div class="settings-devices">${settings}</div>` },
+          { key: "pe-page-row:devices", title: "Devices", icon: "watch", hue: "#8a6ce0", summary: devices, body: this.renderDevicesCard() },
+          host === undefined ? nothing : { key: "pe-page-row:look", title: "Colors and background", short: "Colors", icon: "look", hue: "#d68a22",
+            summary: html`${tint === undefined ? nothing : foldSwatch(tint)}${theme === "" ? "Home Assistant's colors" : watchThemeDisplayName(theme)}`,
+            body: renderPageLookCard(host), changed: watchPageSectionChanged(page, "theme") },
+          { key: "pe-page-row:watch", title: `On the ${watchWord}`, short: watchWord.charAt(0).toUpperCase() + watchWord.slice(1), icon: this.linkKind === "iphone" ? "phone" : "watch", hue: "#d9577a",
+            summary: isSmartWatchPage(page) ? "Smart page: fills itself" : isMapWatchPage(page) ? "A map page" : "Tiles you place",
+            body: this.renderOnWatchCard(page, host), changed: watchPageSectionChanged(page, "page") },
+          host === undefined ? nothing : { key: "pe-page-row:switcher", title: SWITCHER_SECTION_TITLE, short: "Switcher", icon: "pages", hue: "#2a9d93",
+            summary: switcherSettingsSummary(page), body: this.renderSwitcherCard(host), changed: watchPageSwitcherChanged(page) },
+        ], `page:${id}`, () => this.requestUpdate())}
         ${editable && watchPageTiles(page).length ? html`<div class="studio-tip">${uiIcon("tap")}<span>Select a tile in the preview to edit it. Drag to move it.</span></div>` : nothing}
         <div class="pe-pg-end" role="group" aria-label="The whole page">
           ${this.editableTilePage(page) ? nothing : this.renderNoTileCard(page)}
           <button type="button" class="ghost pe-strip-del pe-del-page" title="Delete the page from every device" @click=${() => this.askDelete(id)}>Delete page</button>
         </div>
       </div>
-    </div>`;
-  }
-
-  /**
-   * One row of the page's "This page" list: a tinted icon, the title, what
-   * it holds now in one line and a chevron, opening its card in place under
-   * it. Open rows stay open from page to page (`uiState`).
-   */
-  private pageRow(key: string, icon: UiIconName, hue: string, title: string, summary: string, body: TemplateResult | typeof nothing, changed = false): TemplateResult | typeof nothing {
-    if (body === nothing) return nothing;
-    const stateKey = `pe-page-row:${key}`;
-    const open = (this.uiState.get(stateKey) ?? (key === "tiles")) === true;
-    const toggle = () => { this.uiState.set(stateKey, !open); this.requestUpdate(); };
-    return html`<div class="pe-row pe-row-fold ${open ? "open" : ""}" data-row=${key} style=${`--h:${hue}`}>
-      <button type="button" class="pe-row-h" aria-expanded=${open ? "true" : "false"} @click=${toggle}>
-        <span class="pe-row-ic" aria-hidden="true">${uiIcon(icon)}</span>
-        <span class="pe-row-t"><b>${title}${changed ? html`<i class="pe-row-dot" title="Not the default"></i>` : nothing}</b><small>${summary}</small></span>
-        <span class="pe-row-ch" aria-hidden="true">${uiIcon("right")}</span>
-      </button>
-      ${open ? html`<div class="pe-row-b">${body}</div>` : nothing}
     </div>`;
   }
 
@@ -6219,12 +6190,12 @@ export class WaPageEditor extends LitElement {
     const groups = this.inspectorGroupsEl();
     const found = groups?.querySelector<HTMLElement>(`.ts-sec[data-part="${part}"]`) ?? null;
     if (groups === null) return;
-    if (found === null || found.closest?.(".design-body[hidden]")) {
+    if (found === null || found.closest?.(".ff-b[hidden]")) {
       // Reveal the tab and its section before scrolling to the control.
       const tab = again ? tileTabOfPart(part as TileInspectorPart) : undefined;
       if (tab === undefined || this.selectedTileId === undefined) return;
       setTileTab(this.uiState, this.selectedTileId, tab);
-      openTileFoldOf(this.uiState, part as TileInspectorPart, this.splitLook);
+      openTileFoldOf(this.uiState, part as TileInspectorPart);
       this.requestUpdate();
       void this.updateComplete.then(() => this.goToSetting(part, within, false));
       return;
@@ -7192,7 +7163,7 @@ export class WaPageEditor extends LitElement {
     @container (max-width: 820px) {
       .pe-hint { display: none; }
     }
-  `, tileSettingsStyles, tileHeadStyles, specialSettingsStyles, appSettingsStyles, designerSettingsStyles, templateEditorStyles, pageSettingsStyles, addTileStyles, smartSettingsStyles, libraryModeStyles, onEachDeviceStyles, headBarStyles, editorStackStyles];
+  `, tileSettingsStyles, tileHeadStyles, specialSettingsStyles, appSettingsStyles, designerSettingsStyles, templateEditorStyles, pageSettingsStyles, addTileStyles, smartSettingsStyles, libraryModeStyles, onEachDeviceStyles, headBarStyles, editorStackStyles, fitFoldStyles];
 }
 
 if (!customElements.get("wa-page-editor")) {

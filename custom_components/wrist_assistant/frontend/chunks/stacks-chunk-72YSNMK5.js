@@ -1,4 +1,4 @@
-import{A as z}from"./stacks-chunk-N6PL665B.js";import{$,X as g,ga as T}from"./stacks-chunk-WNM26MCM.js";import{j as x}from"./stacks-chunk-NT7H7GQF.js";import{Jg as y,kh as d}from"./stacks-chunk-3L7W6FJA.js";import{i as v,l as h,oa as k}from"./stacks-chunk-GFPXFCFC.js";import{b as c,f as t,g as m,i as s}from"./stacks-chunk-LCNNL3CX.js";function U(e,a,n,o,i){if(e===void 0)return[];let p=$(e,a,n)?.owners??[];return o.flatMap(r=>{if(!p.some(l=>g(l,r.ownerId)))return[];let u=T(e,r.ownerId,a),b=u.findIndex(l=>g(l.id,n));if(b<0)return[];let f={ownerId:r.ownerId,name:r.name,kind:r.kind,place:b+1,count:u.length,hidden:u[b].hidden,...r.platform===void 0?{}:{platform:r.platform}},D=i===void 0?void 0:Object.entries(i.owners).find(([l])=>g(l,r.ownerId))?.[1];return i!==void 0&&(f.sync=k(D?.[a])),[f]})}var O=400;function _(e,a,n){let o=!1,i,p;return Promise.resolve().then(()=>y(e,r=>{o||r.kind!==a||(i!==void 0&&clearTimeout(i),i=setTimeout(()=>{i=void 0,o||n()},O))})).then(r=>{o?r().catch(()=>{}):p=r},()=>{}),()=>{o=!0,i!==void 0&&clearTimeout(i),i=void 0,p?.().catch(()=>{}),p=void 0}}function P(e){let a=e%100,n=a>=11&&a<=13?"th":e%10===1?"st":e%10===2?"nd":e%10===3?"rd":"th";return`${e}${n}`}function E(e,a){let n=a==="status_pages"?"status page":"page";return e.count<=1?`Its only ${n}`:`${P(e.place)} of ${e.count} ${n}s`}function R(e){return e.sync==="delivered"?"Synced":e.sync==="waiting"?`Waiting for the ${v(e.kind,e.platform)}`:""}function F(e){return e.lines.length===0?t`<div class="oed"><p class="oed-none">On no device yet. Tick a device over the preview to put it there.</p></div>`:t`<div class="oed" role="list">
+import{A as z}from"./stacks-chunk-DAZQSNPQ.js";import{$,X as g,ga as T}from"./stacks-chunk-WNM26MCM.js";import{j as x}from"./stacks-chunk-NT7H7GQF.js";import{Jg as y,kh as d}from"./stacks-chunk-3L7W6FJA.js";import{i as v,l as h,oa as k}from"./stacks-chunk-GFPXFCFC.js";import{b as c,f as t,g as m,i as s}from"./stacks-chunk-LCNNL3CX.js";function U(e,a,n,o,i){if(e===void 0)return[];let p=$(e,a,n)?.owners??[];return o.flatMap(r=>{if(!p.some(l=>g(l,r.ownerId)))return[];let u=T(e,r.ownerId,a),b=u.findIndex(l=>g(l.id,n));if(b<0)return[];let f={ownerId:r.ownerId,name:r.name,kind:r.kind,place:b+1,count:u.length,hidden:u[b].hidden,...r.platform===void 0?{}:{platform:r.platform}},D=i===void 0?void 0:Object.entries(i.owners).find(([l])=>g(l,r.ownerId))?.[1];return i!==void 0&&(f.sync=k(D?.[a])),[f]})}var O=400;function _(e,a,n){let o=!1,i,p;return Promise.resolve().then(()=>y(e,r=>{o||r.kind!==a||(i!==void 0&&clearTimeout(i),i=setTimeout(()=>{i=void 0,o||n()},O))})).then(r=>{o?r().catch(()=>{}):p=r},()=>{}),()=>{o=!0,i!==void 0&&clearTimeout(i),i=void 0,p?.().catch(()=>{}),p=void 0}}function P(e){let a=e%100,n=a>=11&&a<=13?"th":e%10===1?"st":e%10===2?"nd":e%10===3?"rd":"th";return`${e}${n}`}function E(e,a){let n=a==="status_pages"?"status page":"page";return e.count<=1?`Its only ${n}`:`${P(e.place)} of ${e.count} ${n}s`}function R(e){return e.sync==="delivered"?"Synced":e.sync==="waiting"?`Waiting for the ${v(e.kind,e.platform)}`:""}function F(e){return e.lines.length===0?t`<div class="oed"><p class="oed-none">On no device yet. Tick a device over the preview to put it there.</p></div>`:t`<div class="oed" role="list">
     ${e.lines.map(a=>{let n=e.colorOf(a.ownerId),o=R(a),i=E(a,e.kind);return t`<div class="oed-row ${a.hidden?"hidden":""}" role="listitem" style=${n===void 0?"":`--dc:${n}`}>
         <span class="oed-name"><span class="oed-glyph" aria-hidden="true">${d(a.kind==="iphone"?"phone":"watch")}</span><span class="oed-n" title=${a.name}>${a.name}</span></span>
         ${e.onOpenBoard===void 0?t`<span class="oed-place">${i}</span>`:t`<button type="button" class="oed-place link" title=${`Open ${a.name}'s board to change the order`}
@@ -311,32 +311,11 @@ import{A as z}from"./stacks-chunk-N6PL665B.js";import{$,X as g,ga as T}from"./st
   .pe-row-name { padding: 4px 0 6px; }
   .pe-row-name > .field.pe-page-name { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 10px; margin: 0; }
   .pe-row-name > .field.pe-page-name > span { font-size: 13px; color: var(--wa-muted); padding-left: 4px; }
-  .pe-row-fold.open { background: color-mix(in srgb, var(--wa-ink) 3%, transparent); box-shadow: inset 0 0 0 1px var(--wa-line); }
-  button.pe-row-h {
-    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 7px 10px; border: 0; border-radius: 12px;
-    background: none; color: var(--wa-ink); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s ease-out;
-  }
-  button.pe-row-h:hover { background: color-mix(in srgb, var(--wa-ink) 5%, transparent); }
-  button.pe-row-h:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .pe-row-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: var(--h); background: color-mix(in srgb, var(--h) 17%, transparent); }
-  .pe-row-ic svg { width: 16px; height: 16px; }
-  .pe-row-t { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-  .pe-row-t > b { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
-  .pe-row-t > small { font-size: 12.5px; color: var(--wa-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pe-row-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ts-blue, var(--wa-hue-blue, #4c8dff)); }
-  .pe-row-ch { flex: none; color: var(--wa-muted); transition: transform .2s ease-out; }
-  .pe-row-ch svg { width: 14px; height: 14px; }
-  .pe-row-fold.open .pe-row-ch { transform: rotate(90deg); }
-  .pe-row-b { padding: 2px 12px 14px; animation: ts-reveal .18s ease-out; }
-  .pe-row-b > .ts-grp { box-shadow: none !important; background: none !important; border: 0 !important; padding: 0 !important; margin: 0; }
-  .pe-row-b > .ts-grp > .ts-grp-h { display: none; }
-  .pe-row-b > .pe-pg-devs > .ts-top-lab { display: none; }
   .pe-pg-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 12px; padding-top: 12px; box-shadow: inset 0 1px 0 var(--wa-line); }
   .pe-pg-end > .pe-no-tile { flex: 1; margin: 0; padding: 0; border: 0; }
   /* Delete page looks like Delete tile: a red outlined pill. */
   .pe-pg-end > button.pe-del-page { height: 30px; padding: 0 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--wa-need) 55%, transparent); color: var(--wa-need); background: none; font-weight: 600; }
   .pe-pg-end > button.pe-del-page:hover { background: color-mix(in srgb, var(--wa-need) 10%, transparent); }
-  @media (prefers-reduced-motion: reduce) { .pe-row-b { animation: none; } .pe-row-ch { transition: none; } }
   .pe-no-tile {
     display: flex; align-items: center; gap: 10px; margin: 12px 0 0; padding: 10px 12px;
     border: 1px dashed var(--wa-line-strong); border-radius: var(--wa-lc-r);
