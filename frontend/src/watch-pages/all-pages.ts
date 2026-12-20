@@ -1353,7 +1353,7 @@ export class WaAllPages extends LitElement {
       <span class="ap-more-mark" aria-hidden="true">${this.screensFilter === value ? uiIcon("check") : nothing}</span><span>${label}</span></button>`;
     return html`<span class="ap-more-w">
       <button type="button" class="ap-more-btn ${open || on || this.screensFilter !== "all" ? "on" : ""}" aria-haspopup="menu" aria-expanded=${open ? "true" : "false"}
-        title="More: Multi select${this.kind === "pages" ? " and which pages show" : ""}" aria-label="More"
+        title="More" aria-label="More"
         @click=${() => { this.moreOpen = !open; }}>${uiIcon("more")}</button>
       ${open ? html`<div class="ap-more-pop" role="menu" aria-label="More">
         <button type="button" class="ap-more-row" role="menuitemcheckbox" aria-checked=${on ? "true" : "false"}

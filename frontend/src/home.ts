@@ -1198,7 +1198,7 @@ export const homeStyles = css`
   .pair-head { display: flex; align-items: center; gap: 12px; padding: 18px 18px 6px 20px; flex: none; }
   .pair-chip {
     width: 40px; height: 40px; flex: none; box-sizing: border-box; border-radius: 12px; display: grid; place-items: center;
-    background: var(--pair-teal); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(0 0 0 / .18);
+    background: var(--pair-teal); color: white; box-shadow: var(--wa-shadow-ctl, none);
   }
   .pair-chip svg.ui-icon { width: 19px; height: 19px; }
   .pair-head-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }

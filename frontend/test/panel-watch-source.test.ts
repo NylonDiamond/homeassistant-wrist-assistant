@@ -90,7 +90,8 @@ describe("the watch screens under the row", () => {
   it("puts every watch screen under the Watch app row, handed the shared watch, and every iPhone app screen under its own row, handed the shared iPhone", () => {
     expect(tab).toContain("if (screen !== undefined) return this.withWatchRow(this.renderWatchScreen(screen.id, this.sharedWatch));");
     // The Home map has its own tab and draws its own bar: no row over it.
-    const homeMap = 'if (screen?.id === "home-map") return this.renderWatchScreen(screen.id, this.sharedWatch);';
+    // HTTP actions and Camera framing draw their own bar too.
+    const homeMap = 'if (screen?.id === "home-map" || screen?.id === "http-actions" || screen?.id === "cameras") return this.renderWatchScreen(screen.id, this.sharedWatch);';
     expect(tab).toContain(homeMap);
     expect(tab.indexOf(homeMap)).toBeLessThan(tab.indexOf("if (screen !== undefined) return this.withWatchRow("));
     expect(tab).toContain(`if (tab === "iphone") return this.withIphoneRow(this.renderIphoneScreen());`);
@@ -317,7 +318,8 @@ describe("the Settings page", () => {
     // The editors are drawn by one switch, for the Watch app and the iPhone
     // app alike (`renderWatchScreen`).
     const screens = method("  private renderWatchScreen(");
-    expect(screens.match(/barHost: this\.watchBarHost,/g)).toHaveLength(4);
+    // HTTP actions and Camera framing draw their own bar, so only two.
+    expect(screens.match(/barHost: this\.watchBarHost,/g)).toHaveLength(2);
   });
 
   it("follows the shared watch on every draw, once the devices are in, and leaves on any other route", () => {

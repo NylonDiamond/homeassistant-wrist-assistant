@@ -257,10 +257,11 @@ describe("the list page", () => {
     expect(page).toContain("this.openImportDialog()");
     // Search, then the small menu (Online gallery, Import), then the one
     // filled button.
-    expect(page.indexOf("this.renderPickerSearch()")).toBeLessThan(page.indexOf("cl-bring"));
-    expect(page.indexOf("cl-bring")).toBeLessThan(page.indexOf("cl-gallery"));
-    expect(page.indexOf("cl-gallery")).toBeLessThan(page.indexOf("cl-import"));
-    expect(page.indexOf("cl-import")).toBeLessThan(page.indexOf("cl-new"));
+    const at = (s: string) => page.indexOf(s);
+    expect(at("this.renderPickerSearch()")).toBeLessThan(at("cl-btn cl-bring"));
+    expect(at("cl-btn cl-bring")).toBeLessThan(at("cl-pop-row cl-gallery"));
+    expect(at("cl-pop-row cl-gallery")).toBeLessThan(at("cl-pop-row cl-import"));
+    expect(at("cl-pop-row cl-import")).toBeLessThan(at("cl-btn cl-new"));
   });
 
   it("moves Board and Cards into the tool row, for both views", () => {
