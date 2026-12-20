@@ -809,7 +809,7 @@ export const pageSettingsStyles = css`
   .pe-pg-list .oed-row { padding-top: 4px; padding-bottom: 4px; }
   .pe-pg-list .ps-part { padding-bottom: 6px; }
   .pe-pg-list .ps-part + .ps-part { padding-top: 8px; }
-  .pe-pg-list .ps-themes { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 6px; padding: 6px 0 4px; }
+  .pe-pg-list .ps-themes { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; padding: 6px 0 4px; }
   .pe-pg-list .ps-theme { gap: 4px; padding: 4px 4px 5px; font-size: 10.5px; border-radius: 10px; }
   .pe-pg-list .ps-theme-pic { height: 24px; padding: 3px; gap: 2px; border-radius: 6px; }
   .pe-pg-list .ps-theme-nm { width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; }
