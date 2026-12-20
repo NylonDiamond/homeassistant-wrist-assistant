@@ -61,7 +61,7 @@ import {
   withArrangePart,
 } from "./one-look/arrange.js";
 import type { OneLookPreviewModel } from "./one-look/render.js";
-import { pictureChoice } from "./picture-choice.js";
+import { endTileTry, pictureChoice, tryTileEdit } from "./picture-choice.js";
 import { editTile, setWatchTileArrange, watchTileArrange } from "./tile-settings-model.js";
 import { commit, moreLine, rareRow, resetButton, typed, typedNumber, typingField } from "./tile-settings.js";
 import { generalCopy } from "../device-platform.js";
@@ -266,7 +266,14 @@ export function renderArrangeSection(
   }));
   const offNotes = read.looks.filter((l) => l.off !== undefined);
   const looks = html`<div class="ts-arr-looks">${pictureChoice<ArrangeLook | "custom">("Look", value, options,
-    (v) => { if (v !== "custom") pickArrangeLook(host, v); }, { size: "large" })}</div>`;
+    (v) => { if (v !== "custom") pickArrangeLook(host, v); }, {
+      size: "large",
+      // Pointing at a look draws the tile in it, on the stage and the head.
+      trial: {
+        try: (v, label) => { if (v !== "custom") tryTileEdit(host, (d) => editTile(d, host.pageId, host.tileId, (t) => tileWithLook(t, v)), `Layout: ${label}`); },
+        end: () => endTileTry(host),
+      },
+    })}</div>`;
   const notes = html`${read.short && read.block !== undefined ? html`<div class="hint keep">${read.block}${stored !== undefined && read.current !== "icon" ? " The layout stored on it is kept but not drawn." : ""}</div>` : nothing}
     ${offNotes.length === 0 ? nothing : html`<div class="hint keep">${offNotes.map((l) => `${l.label} is off because ${l.off}.`).join(" ")}</div>`}
     ${watchNote}

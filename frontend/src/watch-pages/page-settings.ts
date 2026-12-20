@@ -22,6 +22,7 @@ import { uiIcon } from "../ui-icons.js";
 import { type TileSettingsHost, type WatchPagesEditorHost, extendHost, hostDevice, hostDeviceNoun } from "./editor-host.js";
 import { type FoldId, sectionOpen, setSectionOpen } from "./fold-memory.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isHiddenWatchPage } from "./model.js";
+import { findWatchPage } from "./edit.js";
 import {
   type WatchPageDecoration,
   type WatchPageDecorationMemory,
@@ -281,19 +282,64 @@ function body(sh: TileSettingsHost, section: WatchPageSettingSection): TemplateR
   }
 }
 
+// ── a page tried under the pointer ───────────────────────────────────────
+
+/** The page a theme under the pointer would leave, which the stage draws in
+ * place of the stored one. Kept in `uiState` only: no undo step, no save. */
+const PAGE_TRY_KEY = `${KEY}:try`;
+
+interface TriedPage {
+  document: WatchPagesDocument;
+  pageId: string;
+  page: WatchPage;
+  label: string;
+}
+
+function triedPageOf(uiState: Map<string, unknown>, document: WatchPagesDocument | undefined, pageId: string | undefined): TriedPage | undefined {
+  const t = uiState.get(PAGE_TRY_KEY) as TriedPage | undefined;
+  return t !== undefined && t.document === document && pageId !== undefined && t.pageId.toUpperCase() === pageId.toUpperCase() ? t : undefined;
+}
+
+/** The page the stage draws while a theme is pointed at, else undefined. */
+export function watchTriedPage(uiState: Map<string, unknown>, document: WatchPagesDocument | undefined, pageId: string | undefined): WatchPage | undefined {
+  return triedPageOf(uiState, document, pageId)?.page;
+}
+
+/** What the stage's pill names while a page try is on ("Theme: Forest"). */
+export function watchPageTryLabel(uiState: Map<string, unknown>, document: WatchPagesDocument | undefined, pageId: string | undefined): string | undefined {
+  return triedPageOf(uiState, document, pageId)?.label;
+}
+
+function tryPageEdit(sh: TileSettingsHost, edit: (d: WatchPagesDocument) => WatchPagesDocument, label: string): void {
+  const was = triedPageOf(sh.uiState, sh.document, sh.pageId);
+  if (was?.label === label) return;
+  const page = findWatchPage(edit(sh.document), sh.pageId);
+  if (page === undefined) return;
+  sh.uiState.set(PAGE_TRY_KEY, { document: sh.document, pageId: sh.pageId, page, label } satisfies TriedPage);
+  sh.requestUpdate();
+}
+
+function endPageTry(sh: TileSettingsHost): void {
+  if (sh.uiState.delete(PAGE_TRY_KEY)) sh.requestUpdate();
+}
+
 // ── theme ────────────────────────────────────────────────────────────────
 
 function renderTheme(sh: TileSettingsHost): TemplateResult {
   const s = watchPageSettings(sh.page);
   const roles = watchStylingTheme(s.theme)?.roles ?? {};
   return html`
-    <div class="ps-themes" role="radiogroup" aria-label="Page theme">
+    <div class="ps-themes" role="radiogroup" aria-label="Page theme"
+      @pointerleave=${() => endPageTry(sh)}
+      @focusout=${(e: FocusEvent) => { const to = e.relatedTarget; if (!(to instanceof Node && (e.currentTarget as HTMLElement).contains(to))) endPageTry(sh); }}>
       ${watchPageThemes().map((theme) => {
         const on = theme === s.theme;
         const name = watchThemeDisplayName(theme);
+        // Pointing at a theme draws the page in it on the stage.
+        const tryIt = () => { if (on) endPageTry(sh); else tryPageEdit(sh, (d) => setWatchPageTheme(d, sh.pageId, theme), `Theme: ${name}`); };
         return html`<button type="button" role="radio" class="ps-theme ${on ? "on" : ""}" aria-checked=${on ? "true" : "false"} title=${name}
-          style=${watchPageThemeSwatch(theme)}
-          @click=${() => commit(sh, "theme", (d) => setWatchPageTheme(d, sh.pageId, theme))}>
+          style=${watchPageThemeSwatch(theme)} @pointerenter=${tryIt} @focus=${tryIt}
+          @click=${() => { endPageTry(sh); commit(sh, "theme", (d) => setWatchPageTheme(d, sh.pageId, theme)); }}>
           <span class="ps-theme-pic" aria-hidden="true"><i></i><i></i><i></i></span><span class="ps-theme-nm">${name}</span></button>`;
       })}
     </div>

@@ -352,6 +352,8 @@ import {
   pageLookTint,
   renderPageLookCard,
   watchPageSectionChanged,
+  watchPageTryLabel,
+  watchTriedPage,
 } from "./page-settings.js";
 import {
   type NameFieldInput,
@@ -3911,7 +3913,9 @@ export class WaPageEditor extends LitElement {
     // tall and each column scrolls independently. The inspector keeps its width
     // (`PAGE_INSPECTOR_WIDTH`), until the gutter between the two is dragged,
     // and the stage takes the rest.
-    const stage = page ? this.renderStage(page, pages, owner, tile) : undefined;
+    // A theme pointed at in the page's settings draws the stage in it.
+    const drawnPage = page === undefined ? undefined : watchTriedPage(this.uiState, document, this.selectedPageId) ?? page;
+    const stage = drawnPage ? this.renderStage(drawnPage, pages, owner, tile) : undefined;
     const sheet = page !== undefined && this.sheetOn(page);
     const columns = this.stacked ? "cols-1" : this.splitLook ? "pe-wide split-look" : "pe-wide";
     return html`<div class="layout pe-layout ${columns}${sheet ? " pe-sheeted" : ""}"
@@ -4530,7 +4534,7 @@ export class WaPageEditor extends LitElement {
    * pointer through.
    */
   private renderTryPill(): TemplateResult | typeof nothing {
-    const label = watchTryLabel(this.uiState, this.draft?.document);
+    const label = watchTryLabel(this.uiState, this.draft?.document) ?? watchPageTryLabel(this.uiState, this.draft?.document, this.selectedPageId);
     return label === undefined ? nothing : html`<div class="pe-try-pill" role="status">${uiIcon("show")}<span>Previewing ${label} · click to keep</span></div>`;
   }
 
