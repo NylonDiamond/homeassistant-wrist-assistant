@@ -834,9 +834,9 @@ export const shellStyles = css`
       scrollbar-width: none; border-radius: 0; margin-inline: -16px; padding-inline: 12px;
     }
     .wa-tabs-list::-webkit-scrollbar { display: none; }
-    .wa-tabs-list[data-more-end] { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
-    .wa-tabs-list[data-more-start] { mask-image: linear-gradient(to right, transparent, #000 40px); }
-    .wa-tabs-list[data-more-start][data-more-end] { mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+    .wa-tabs-list[data-more-end] { mask-image: linear-gradient(to right, currentColor calc(100% - 40px), transparent); }
+    .wa-tabs-list[data-more-start] { mask-image: linear-gradient(to right, transparent, currentColor 40px); }
+    .wa-tabs-list[data-more-start][data-more-end] { mask-image: linear-gradient(to right, transparent, currentColor 40px, currentColor calc(100% - 40px), transparent); }
     a.wa-tab { flex: none; padding: 0 10px; }
     a.wa-tab svg.ui-icon { display: none; }
     .wa-tabs-sep { display: none; }

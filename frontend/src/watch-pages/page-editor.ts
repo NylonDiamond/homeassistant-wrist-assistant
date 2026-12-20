@@ -3715,7 +3715,7 @@ export class WaPageEditor extends LitElement {
     // its sign, and Hints in the ··· menu. Add a tile is in the settings
     // sheet and the page's settings there.
     const compact = this.stacked && this.barHost === undefined;
-    return html`<div class="wa-bar pe-bar ${compact ? "pe-compact" : ""}" role="group" aria-label="Page editor">
+    return html`<div class="wa-bar pe-bar${compact ? " pe-compact" : ""}" role="group" aria-label="Page editor">
       ${this.haMenu ? html`<button class="icon tb-icon tb-menu" title="Home Assistant menu" aria-label="Home Assistant menu"
         @click=${() => this.onHaMenu?.()}>${uiIcon("menu")}</button>` : nothing}
       <button type="button" class="tb-btn tb-back pe-bar-back" title=${this.backLabel === undefined ? "Back to the Pages board" : `Back to ${this.backLabel}`} @click=${() => this.leave()}>${uiIcon("left")}<span>${this.backLabel ?? "All pages"}</span></button>
@@ -3915,7 +3915,8 @@ export class WaPageEditor extends LitElement {
     // and the stage takes the rest.
     const stage = page ? this.renderStage(page, pages, owner, tile) : undefined;
     const sheet = page !== undefined && this.sheetOn(page);
-    return html`<div class="layout pe-layout ${this.stacked ? "cols-1" : this.splitLook ? "pe-wide split-look" : "pe-wide"} ${sheet ? "pe-sheeted" : ""}"
+    const columns = this.stacked ? "cols-1" : this.splitLook ? "pe-wide split-look" : "pe-wide";
+    return html`<div class="layout pe-layout ${columns}${sheet ? " pe-sheeted" : ""}"
       style=${this.inspectorColumnStyle()}>
       <div class="column canvas">
         ${stage?.canvas ?? html`<div class="card canvas-card pe-no-page">
@@ -3923,7 +3924,7 @@ export class WaPageEditor extends LitElement {
           </div>`}
       </div>
       ${this.renderGutter()}
-      <div class="column inspector card" role=${sheet ? "dialog" : nothing} aria-label=${sheet ? "Tile settings" : nothing}>
+      <div class="column inspector card">
         ${sheet && page !== undefined ? this.renderSheetBar(page, tile) : nothing}
         ${page ? this.renderInspector(page, tile, pages, stage?.settings) : nothing}
       </div>

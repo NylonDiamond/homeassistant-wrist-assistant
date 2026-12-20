@@ -1244,12 +1244,61 @@ describe("the stacked layout", () => {
     expect(stacked).toMatch(/position:\s*static/);
     expect(stacked).toMatch(/max-height:\s*none/);
     // Beside the watch nothing sticks either: each part scrolls in its own box.
-    // (Its edge fades, ::before and ::after, still stick inside its box.)
-    expect(css).not.toMatch(/\.column\.inspector\s*\{[^}]*position:\s*sticky/);
+    // (Its edge fades, ::before and ::after, still stick inside its box.) The
+    // one sticky inspector is a phone's settings sheet, a tile picked, which
+    // sits under the stage and leaves it room above (the next test).
+    const sheetRule = /\.layout\.pe-layout\.cols-1\.pe-sheeted > \.column\.inspector\s*\{[^}]*\}/g;
+    expect(css).toMatch(sheetRule);
+    expect(css.replace(sheetRule, "")).not.toMatch(/\.column\.inspector\s*\{[^}]*position:\s*sticky/);
     expect(editor().body()).toContain(`<div class="layout pe-layout pe-wide"`);
     // Wide, the stage and the settings with a gutter to drag between them;
     // the settings at their default width until it is dragged.
     expect(rule(css, ".layout.pe-layout.pe-wide")).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) 8px var\(--pe-insp-col, clamp\(/);
+  });
+});
+
+describe("the editor on a phone", () => {
+  /** A one column editor, as Home Assistant's narrow flag makes it. */
+  const phone = (tileId?: string) => {
+    const e = editor(tileId);
+    e.el.narrow = true;
+    return e;
+  };
+
+  it("puts a picked tile's settings in a sheet over the stage, with the tile, the tiles either side and Close in its bar", () => {
+    const tileId = "T-LEFT";
+    const { body, el } = phone(tileId);
+    const text = body();
+    expect(text).toContain(`<div class="layout pe-layout cols-1 pe-sheeted"`);
+    const bar = text.slice(text.indexOf(`<div class="pe-sheet-bar"`));
+    expect(bar).toMatch(/class="pe-sheet-grab" aria-label="?Make the settings taller/);
+    expect(bar).toContain(`aria-label="The tile before"`);
+    expect(bar).toContain(`aria-label="The tile after"`);
+    expect(bar).toContain(`aria-label="Close"`);
+    // Taller once pulled up; no tile, no sheet: the page's settings stay
+    // under the stage.
+    el.sheetFull = true;
+    expect(body()).toMatch(/aria-label="?Make the settings shorter/);
+    el.selectedTileId = undefined;
+    expect(body()).toContain(`<div class="layout pe-layout cols-1"`);
+    expect(body()).not.toContain("pe-sheet-bar");
+  });
+
+  it("keeps the wide editor's settings beside the stage, with no sheet", () => {
+    const tileId = "T-LEFT";
+    const text = editor(tileId).body();
+    expect(text).not.toContain("pe-sheeted");
+    expect(text).not.toContain("pe-sheet-bar");
+  });
+
+  it("draws the editor bar as one row: no words on the way back, the devices as a count, Hints in the ··· menu", () => {
+    const e = phone();
+    const text = flat((e.el.renderTopBar as (d: unknown) => unknown).call(e.el, (e.el as { draft: unknown }).draft));
+    expect(text).toContain(`<div class="wa-bar pe-bar pe-compact"`);
+    expect(text).not.toContain("pe-bar-help");
+    expect(text).not.toContain("pe-bar-add");
+    e.el.topMenuOpen = true;
+    expect(flat((e.el.renderTopBar as (d: unknown) => unknown).call(e.el, (e.el as { draft: unknown }).draft))).toContain("pe-menu-hints");
   });
 });
 
