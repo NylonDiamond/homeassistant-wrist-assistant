@@ -1,4 +1,4 @@
-import{c as h}from"./stacks-chunk-K4JSSLBM.js";import{kh as s}from"./stacks-chunk-3L7W6FJA.js";import{b as d,f as i,i as n}from"./stacks-chunk-LCNNL3CX.js";var g="Hidden here",b="Not shared";function v(e,p=!1,r="stack"){if(r==="shelf")return i`<section class="hl-group hl-shelf" data-group=${e.key} data-kind=${e.key} aria-label=${e.title} style=${`--h:${e.hue}`}>
+import{c as h}from"./stacks-chunk-3HVUC56S.js";import{kh as s}from"./stacks-chunk-3L7W6FJA.js";import{b as d,f as i,i as n}from"./stacks-chunk-LCNNL3CX.js";var g="Hidden here",b="Not shared";function v(e,p=!1,r="stack"){if(r==="shelf")return i`<section class="hl-group hl-shelf" data-group=${e.key} data-kind=${e.key} aria-label=${e.title} style=${`--h:${e.hue}`}>
       <div class="hl-shelf-h">
         <h3 class="hl-title">${e.title}${e.noCount?n:i`<span class="hl-n">${e.lines.length}</span>`}</h3>
         ${e.change===void 0?n:i`<button type="button" class="hl-open" title=${e.change.title} @click=${e.change.onClick}>${e.change.label}${s("right")}</button>`}

@@ -517,6 +517,9 @@ const SHEET_HALF = 0.56;
 const SHEET_HALF_MIN = 280;
 /** The gap over the sheet, its top margin in `editorStackStyles`. */
 const SHEET_GAP = 12;
+/** Room left under the picked tile when the sheet is half up: above the
+ * sheet the stage shows that tile and little else (Jesse, 2026-12-19). */
+const SHEET_TILE_ROOM = 14;
 const LOOK_STATE_H = 48;
 /** The watch's band stubs on the stage, each as a share of its screen's width. */
 const WATCH_BAND_RATIO = 0.1;
@@ -5829,10 +5832,17 @@ export class WaPageEditor extends LitElement {
   }
 
   /** The sheet's half and full heights, CSS px, from the editor's. Full
-   * reaches up to the bar, less the gap the sheet keeps over the stage. */
+   * reaches up to the bar, less the gap the sheet keeps over the stage.
+   * Half leaves the picked tile in sight under the bar and no more (the tile
+   * is brought up there, `followSheet`); with no tile, Add a tile, it is a
+   * share of the editor. */
   private sheetHeights(): { half: number; full: number } {
     const full = Math.max(SHEET_HALF_MIN, this.clientHeight - this.topHeight - SHEET_GAP);
-    return { half: Math.min(full, Math.max(SHEET_HALF_MIN, Math.round(this.clientHeight * SHEET_HALF))), full };
+    const id = this.addTileOpen ? undefined : this.selectedTileId;
+    const tile = id === undefined ? null : this.tileButton(id);
+    const tileH = tile === null ? 0 : Math.ceil(tile.getBoundingClientRect().height);
+    const half = tileH > 0 ? full - tileH - SHEET_TILE_ROOM : Math.round(this.clientHeight * SHEET_HALF);
+    return { half: Math.min(full, Math.max(SHEET_HALF_MIN, half)), full };
   }
 
   /** Close the sheet: Add a tile closes, else the tile is let go. */
@@ -5940,7 +5950,8 @@ export class WaPageEditor extends LitElement {
     this.sheetTileShown = id;
     if (id === undefined) return;
     const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
-    requestAnimationFrame(() => this.tileButton(id)?.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" }));
+    // Up under the bar, where the half sheet leaves it room.
+    requestAnimationFrame(() => this.tileButton(id)?.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" }));
   }
 
   /** The tile's Quick menu under Interaction (`wa-tile-quick-menu`): the
