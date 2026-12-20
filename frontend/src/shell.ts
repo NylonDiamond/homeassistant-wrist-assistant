@@ -830,7 +830,7 @@ export const shellStyles = css`
     nav.wa-tabs::after { content: ""; order: 1; flex: 0 0 100%; height: 0; margin: 0; }
     .wa-tabs-list { order: 2; }
     .wa-tabs-list {
-      flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain;
+      flex: 1 1 0; min-width: 0; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain;
       scrollbar-width: none; border-radius: 0; margin-inline: -16px; padding-inline: 12px;
     }
     .wa-tabs-list::-webkit-scrollbar { display: none; }

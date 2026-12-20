@@ -112,7 +112,7 @@ export const stacksStyles = css`
     nav.wa-tabs a.wa-tab svg.ui-icon { display:none; }
   }
   @media(max-width:479px) {
-    nav.wa-tabs .wa-tabs-list { display:flex; gap:2px; justify-content:center; }
+    nav.wa-tabs .wa-tabs-list { display:flex; gap:2px; justify-content:flex-start; flex-wrap:nowrap; overflow-x:auto; margin-inline:-9px; padding-inline:7px; }
     nav.wa-tabs a.wa-tab { padding:0 6px; height:34px; font-size:12px; }
     nav.wa-tabs { padding:6px 9px; gap:1px; }
     nav.wa-tabs .stack-logo { width:22px; }

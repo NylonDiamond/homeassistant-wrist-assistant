@@ -140,7 +140,10 @@ export const editorStackStyles = css`
   .pe-compact :is(.pe-pp-wrap, .pe-bar-devs-w) { position: static; }
   .pe-compact .pe-pp-pop { left: 8px; right: 8px; width: auto; }
   .pe-compact .pe-bar-on.pe-bar-devs-pop { left: 8px; right: 8px; width: auto; max-width: none; }
-  .pe-compact .pe-name { flex: 1 1 auto; min-width: 40px; max-width: none; margin-left: 2px; font-size: 17px; }
+  .pe-compact .pe-name { flex: 1 1 auto; min-width: 40px; max-width: none; margin-left: 2px; font-size: 16.5px; }
+  .pe-compact .pe-name::after { padding: 0 8px 0 7px; }
+  .wa-bar.pe-bar.pe-compact .pe-name > input.pe-name-in { padding: 0 6px; }
+  .pe-compact .pe-name > .pe-name-pen { display: none; }
   .pe-compact button.pe-bar-devs { flex: none; gap: 6px; padding: 0 10px 0 7px; }
   .pe-bar-n { font-weight: 600; font-variant-numeric: tabular-nums; }
   .pe-compact .pe-bar-right { gap: 0; margin-left: 4px; }

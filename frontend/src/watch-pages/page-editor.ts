@@ -515,6 +515,8 @@ const SHEET_TILE_BOX = { width: 60, height: 40 } as const;
  * least it is: the stage keeps the rest. */
 const SHEET_HALF = 0.56;
 const SHEET_HALF_MIN = 280;
+/** The gap over the sheet, its top margin in `editorStackStyles`. */
+const SHEET_GAP = 12;
 const LOOK_STATE_H = 48;
 /** The watch's band stubs on the stage, each as a share of its screen's width. */
 const WATCH_BAND_RATIO = 0.1;
@@ -5826,9 +5828,10 @@ export class WaPageEditor extends LitElement {
     return this.selectedTileId !== undefined && this.tileOn(page, this.selectedTileId) !== undefined;
   }
 
-  /** The sheet's half and full heights, CSS px, from the editor's. */
+  /** The sheet's half and full heights, CSS px, from the editor's. Full
+   * reaches up to the bar, less the gap the sheet keeps over the stage. */
   private sheetHeights(): { half: number; full: number } {
-    const full = Math.max(SHEET_HALF_MIN, this.clientHeight - this.topHeight);
+    const full = Math.max(SHEET_HALF_MIN, this.clientHeight - this.topHeight - SHEET_GAP);
     return { half: Math.min(full, Math.max(SHEET_HALF_MIN, Math.round(this.clientHeight * SHEET_HALF))), full };
   }
 
