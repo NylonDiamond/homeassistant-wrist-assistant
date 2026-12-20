@@ -954,6 +954,9 @@ export const boardStyles = css`
     box-shadow: -12px 0 12px var(--wa-card);
   }
   .bd-more[hidden] { display: none; }
+  /* On a phone the counts sit close under the names: the button goes up to
+     the dots' line, over the column it points past, so no count is covered. */
+  @media (max-width: 600px) { .bd-more { bottom: auto; top: 8px; } }
   .bd-more:hover { background: var(--wa-hover); }
   .bd-more:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   wa-board-frame[fades] .bd-head-scroll, wa-board-frame[fades] .bd-scroll {
