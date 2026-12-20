@@ -2244,9 +2244,11 @@ export class WaAllPages extends LitElement {
     .ap-tools .bd-view { padding: 3px; border-radius: 11px; }
     .ap-tools .bd-view-opt { height: 28px; padding: 0 11px; border-radius: 8px; font-size: 12.5px; }
     .ap-tools .bd-view-opt.on { background: light-dark(#d2eee7, #28443f); color: light-dark(#14594a, #b7f6e4); }
-    .ap-tabs { flex: 1 1 320px; min-width: 0; display: flex; align-items: center; gap: 6px; }
+    .ap-tabs { flex: 1 1 320px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    /* The amber "not on a device" chip goes under them when the chips
+       would keep less than 300px. */
     .ap-chips {
-      flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+      flex: 1 1 300px; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
       -webkit-mask: linear-gradient(90deg, #000 92%, transparent); mask: linear-gradient(90deg, #000 92%, transparent);
     }
     .ap-chips::-webkit-scrollbar { display: none; }
