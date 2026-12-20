@@ -5664,6 +5664,12 @@ export const tileSettingsStyles = css`
   .ts-insp.ts-tabbed .ts-part :is(.ts-look-lead > *, .ts-run .ts-sec, .ts-row) + :is(*) { border-top: 1px solid color-mix(in srgb, var(--wa-line) 70%, transparent) !important; }
   .ts-insp.ts-tabbed .ts-part .ts-row-x { border-top: 0 !important; padding-top: 0 !important; }
   .ts-part .ts-run-h { display: none; }
+  .ts-insp.ts-tabbed .ts-part :is(.ts-top-row, .ts-sec, .ts-top-part) { background: none !important; box-shadow: none !important; border-radius: 0; }
+  /* Pictures smaller in a card: the pattern, the motion, the border. */
+  .ts-part .ts-run :is(.pc-size-tile, .pc-size-thumb) .pc-pic { width: 46px; height: 30px; border-radius: 7px; }
+  .ts-part .ts-run .pc-opt { padding: 3px 3px 4px; }
+  .ts-part .ts-run .pc-label { font-size: 11px; }
+  .ts-part .ts-run .ts-sub, .ts-part .ts-run .ts-sub-h { margin-top: 4px; }
   /* The card names the icon and the name: their rows need not. */
   .ts-insp.ts-tabbed .ts-part:is([data-p=icon], [data-p=name]) .ts-row-n > b { display: none; }
   .ts-part .ts-look-lead > .ts-top-row { grid-template-columns: minmax(0, 1fr); }
