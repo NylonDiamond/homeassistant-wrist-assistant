@@ -1059,9 +1059,9 @@ export class WaPageEditor extends LitElement {
    * and the settings stack. Zero before the first measurement. */
   @state() private hostWidth = 0;
   private sizeObserver?: ResizeObserver;
-  /** Watches the tile's head for the pinned tile bar (`watchPinned`). */
-  private pinObserver?: IntersectionObserver;
-  private pinnedHead?: HTMLElement;
+  /** The scroll listener of the pinned tile bar (`watchPinned`). */
+  private pinListening = false;
+  private onPinScroll?: () => void;
   /** The sticky block at the top (the bar and a note under it) the observer
    * measures, and its height: written to `--pe-top-h` on the host for the
    * sticky columns under it, and kept here for the drag's auto-scroll. */
@@ -1237,9 +1237,9 @@ export class WaPageEditor extends LitElement {
     this.stopQuickMenu = undefined;
     this.headBar.clear();
     this.sizeObserver?.disconnect();
-    this.pinObserver?.disconnect();
-    this.pinObserver = undefined;
-    this.pinnedHead = undefined;
+    if (this.onPinScroll !== undefined) document.removeEventListener("scroll", this.onPinScroll, { capture: true });
+    this.onPinScroll = undefined;
+    this.pinListening = false;
     this.observedTop = undefined;
     if (this.findFlash !== undefined) clearTimeout(this.findFlash.timer);
     this.findFlash = undefined;
@@ -5804,21 +5804,29 @@ export class WaPageEditor extends LitElement {
     </button>`;
   }
 
-  /** Show the pinned tile bar while the head is out of sight under the top
-   * bar. One observer, moved to the head drawn now. */
+  /** Show the pinned tile bar while the head's tile is out of sight under
+   * the top bar. Any scroll counts (the page scrolls in Home Assistant's own
+   * view, outside this element), read once a frame. */
   private watchPinned(): void {
-    // The head's tile, or the head when it has none: once that is gone, the bar shows.
-    const head = !this.stacked ? null
-      : this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-tab-head .ts-head-pic") ?? this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-tab-head");
-    if (head === this.pinnedHead) return;
-    this.pinObserver?.disconnect();
-    this.pinnedHead = head ?? undefined;
-    if (head === null || typeof IntersectionObserver === "undefined") return;
-    this.pinObserver = new IntersectionObserver(([entry]) => {
-      const pin = this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-pinned");
-      pin?.classList.toggle("on", entry !== undefined && !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0) + this.topHeight);
-    }, { rootMargin: `-${Math.max(0, this.topHeight)}px 0px 0px 0px` });
-    this.pinObserver.observe(head);
+    if (!this.stacked || this.pinListening) { this.placePin(); return; }
+    this.pinListening = true;
+    let queued = false;
+    this.onPinScroll = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; this.placePin(); });
+    };
+    document.addEventListener("scroll", this.onPinScroll, { capture: true, passive: true });
+    this.placePin();
+  }
+
+  private placePin(): void {
+    const pin = this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-pinned");
+    if (pin === null) return;
+    const head = this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-tab-head .ts-head-pic") ?? this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-tab-head");
+    const top = this.renderRoot.querySelector<HTMLElement>(".pe-top");
+    const line = top?.getBoundingClientRect().bottom ?? 0;
+    pin.classList.toggle("on", head !== null && head.getBoundingClientRect().bottom < line);
   }
 
   /** The tile's Quick menu under Interaction (`wa-tile-quick-menu`): the
