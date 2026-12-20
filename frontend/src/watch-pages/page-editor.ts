@@ -5789,7 +5789,7 @@ export class WaPageEditor extends LitElement {
   /**
    * On a one column editor (a phone), the bar that keeps the picked tile in
    * sight while its settings scroll: the live tile, small, and its name. It
-   * shows once the head has scrolled under the top bar (`watchPinned`); a
+   * shows once the head's tile has scrolled under the top bar (`watchPinned`); a
    * click on it goes back up to the head.
    */
   private renderPinnedTile(page: WatchPage, tile: WatchPageTile): TemplateResult {
@@ -5807,7 +5807,9 @@ export class WaPageEditor extends LitElement {
   /** Show the pinned tile bar while the head is out of sight under the top
    * bar. One observer, moved to the head drawn now. */
   private watchPinned(): void {
-    const head = this.stacked ? this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-tab-head") : null;
+    // The head's tile, or the head when it has none: once that is gone, the bar shows.
+    const head = !this.stacked ? null
+      : this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-tab-head .ts-head-pic") ?? this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-tab-head");
     if (head === this.pinnedHead) return;
     this.pinObserver?.disconnect();
     this.pinnedHead = head ?? undefined;
