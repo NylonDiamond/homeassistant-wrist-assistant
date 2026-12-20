@@ -443,7 +443,7 @@ export const pageFrameStyles = css`
 
   /* No tile selected: the page's own cards, then a quiet line saying how
      to reach a tile (a dashed hairline, muted), then Delete page. */
-  /* The page's settings are one fold list (`fit-folds.ts`); a page that is
+  /* The page's settings are one fold list (fit-folds.ts); a page that is
      not edited tile by tile keeps its name row above it. */
   .pe-pg.pe-pg-list { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
   .pe-rows-h { margin: 6px 2px 0; font-size: 12px; font-weight: 650; color: var(--wa-muted); letter-spacing: .01em; }
