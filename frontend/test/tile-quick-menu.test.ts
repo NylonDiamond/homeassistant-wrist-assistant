@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { libraryOf } from "../src/library/model.js";
 import "../src/watch-menus/tile-quick-menu.js";
 import {
+  QuickMenuEdits,
+  type TileQuickMenuSet,
   ringPlaceAt,
   tileHasQuickMenu,
   tileQuickMenuDomain,
@@ -15,7 +17,19 @@ import {
   withOwnMenu,
   withEntityMenuOf,
 } from "../src/watch-menus/tile-quick-menu.js";
-import { addWatchMenuOverride, slotActionType, watchMenuOverrideIds, watchMenuShownSlots, watchMenuSlots, watchMenusDefaults } from "../src/watch-menus/model.js";
+import {
+  type MenuListRef,
+  type MenusDocument,
+  addWatchMenuOverride,
+  removeWatchMenuOverride,
+  removeWatchMenuSlot,
+  slotActionType,
+  watchMenuOverrideIds,
+  watchMenuShownSlots,
+  watchMenuSlotId,
+  watchMenuSlots,
+  watchMenusDefaults,
+} from "../src/watch-menus/model.js";
 
 const library = libraryOf({
   pages: {},
@@ -101,5 +115,74 @@ describe("the Quick menu box", () => {
     const slots = watchMenuSlots(own, { list: "entity", entityId: "light.desk" });
     expect(slots.map((x) => slotActionType(x))).toEqual(watchMenuShownSlots(base, "light").map((x) => slotActionType(x)));
     expect(withOwnMenu(own, "light.desk")).toBe(own);
+  });
+});
+
+// Four library menus the page's devices use, read through a stand-in socket:
+// M-MINE gives the desk lamp an own menu, M-SAME the same one, M-CHEN an own
+// menu of its own (one slot fewer, set in the Menus tab), M-TYPE none.
+describe("an edit in the Quick menu box", () => {
+  const entityId = "light.desk";
+  const ref: MenuListRef = { list: "entity", entityId };
+  const mine = withOwnMenu(watchMenusDefaults(), entityId);
+  const mineSlots = watchMenuSlots(mine, ref);
+  const chen = removeWatchMenuSlot(mine, ref, watchMenuSlotId(mineSlots[mineSlots.length - 1]!));
+  const documents: Record<string, MenusDocument> = { "M-MINE": mine, "M-SAME": structuredClone(mine), "M-CHEN": chen, "M-TYPE": watchMenusDefaults() };
+  const hass = {
+    connection: { sendMessagePromise: async (m: { item_id: string }) => ({ revision: 1, document: structuredClone(documents[m.item_id]) }) },
+  } as never;
+  const sets: TileQuickMenuSet[] = [
+    { menuId: "M-MINE", name: "Jesse's menu", owners: ["A"] },
+    { menuId: "M-SAME", name: "Kitchen menu", owners: ["B"] },
+    { menuId: "M-CHEN", name: "Chen's menu", owners: ["C"] },
+    { menuId: "M-TYPE", name: "Standard Entity quick menu", owners: ["D"] },
+  ];
+  const shown = sets[0]!;
+
+  async function read(): Promise<QuickMenuEdits> {
+    const edits = new QuickMenuEdits();
+    for (const set of sets) edits.follow(hass, set.menuId!, undefined, (text) => { throw new Error(text); });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (const set of sets) expect(edits.documentOf(set)).toBeDefined();
+    return edits;
+  }
+
+  const dropFirst = (d: MenusDocument) => removeWatchMenuSlot(d, ref, watchMenuSlotId(watchMenuSlots(d, ref)[0]!));
+
+  it("leaves a device's different own menu as it is, and names it", async () => {
+    const edits = await read();
+    expect(edits.ownElsewhere(sets, shown, entityId).map((s) => s.menuId)).toEqual(["M-CHEN"]);
+    expect(edits.editEvery(sets, shown, entityId, dropFirst)).toBe(true);
+    const after = edits.documentOf(shown)!;
+    expect(watchMenuSlots(after, ref)).toHaveLength(mineSlots.length - 1);
+    // The same own menu and the type menu follow the edit: one menu for the page.
+    expect(sameEntityMenu(edits.documentOf(sets[1]!)!, after, entityId)).toBe(true);
+    expect(sameEntityMenu(edits.documentOf(sets[3]!)!, after, entityId)).toBe(true);
+    // Chen's own menu is not touched.
+    expect(sameEntityMenu(edits.documentOf(sets[2]!)!, chen, entityId)).toBe(true);
+    expect(edits.ownElsewhere(sets, shown, entityId).map((s) => s.menuId)).toEqual(["M-CHEN"]);
+    // A second edit still leaves it alone.
+    edits.editEvery(sets, shown, entityId, dropFirst);
+    expect(sameEntityMenu(edits.documentOf(sets[2]!)!, chen, entityId)).toBe(true);
+  });
+
+  it("makes a different own menu the same once the person says so", async () => {
+    const edits = await read();
+    edits.editEvery(sets, shown, entityId, dropFirst);
+    expect(edits.editEvery(sets, shown, entityId, (d) => d, true)).toBe(true);
+    const after = edits.documentOf(shown)!;
+    for (const set of sets) expect(sameEntityMenu(edits.documentOf(set)!, after, entityId)).toBe(true);
+    expect(edits.ownElsewhere(sets, shown, entityId)).toEqual([]);
+    // From then on it follows every edit.
+    edits.editEvery(sets, shown, entityId, dropFirst);
+    expect(sameEntityMenu(edits.documentOf(sets[2]!)!, edits.documentOf(shown)!, entityId)).toBe(true);
+  });
+
+  it("going back to the type menu leaves a different own menu too", async () => {
+    const edits = await read();
+    edits.editEvery(sets, shown, entityId, (d) => removeWatchMenuOverride(d, entityId));
+    expect(watchMenuOverrideIds(edits.documentOf(shown)!)).not.toContain(entityId);
+    expect(watchMenuOverrideIds(edits.documentOf(sets[1]!)!)).not.toContain(entityId);
+    expect(sameEntityMenu(edits.documentOf(sets[2]!)!, chen, entityId)).toBe(true);
   });
 });

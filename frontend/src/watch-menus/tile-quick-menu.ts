@@ -251,19 +251,38 @@ export class QuickMenuEdits {
     }, (err: unknown) => failed(libraryErrorText(err))).finally(() => this.reading.delete(key));
   }
 
-  /** Apply `change` to the menu of `shown`, and give every other menu of
-   * `sets` the same own menu for `entityId` (Jesse, 2026-12-17: a chip per
-   * menu sent his edit to Chen's devices, not his iPhone). Whether anything
-   * changed. Nothing changes while a menu of `sets` is still being read. */
-  editEvery(sets: readonly TileQuickMenuSet[], shown: TileQuickMenuSet, entityId: string, change: (d: MenusDocument) => MenusDocument): boolean {
+  /** The menus of `sets` that give `entityId` an own menu other than the one
+   * `shown` gives it (or `shown` gives it none): an edit leaves these as they
+   * are unless the person asks for them too. Empty while a menu is read. */
+  ownElsewhere(sets: readonly TileQuickMenuSet[], shown: TileQuickMenuSet, entityId: string): TileQuickMenuSet[] {
+    const mine = this.documentOf(shown);
+    if (mine === undefined) return [];
+    const key = QuickMenuEdits.keyOf(shown);
+    return sets.filter((s) => {
+      if (QuickMenuEdits.keyOf(s) === key) return false;
+      const d = this.documentOf(s);
+      return d !== undefined && watchMenuOverrideIds(d).includes(entityId) && !sameEntityMenu(d, mine, entityId);
+    });
+  }
+
+  /** Apply `change` to the menu of `shown`, and give the other menus of
+   * `sets` the same own menu for `entityId`: one menu for every device of
+   * the page (Jesse, 2026-12-17: a chip per menu sent his edit to Chen's
+   * devices, not his iPhone). A menu that gives the entity an own menu of
+   * its own, set in the Menus tab, is left as it is unless `alsoOwn`: the
+   * person said yes to making it the same. Whether anything changed.
+   * Nothing changes while a menu of `sets` is still being read. */
+  editEvery(sets: readonly TileQuickMenuSet[], shown: TileQuickMenuSet, entityId: string, change: (d: MenusDocument) => MenusDocument, alsoOwn = false): boolean {
     if (this.saving) return false;
     const documents = sets.map((s) => this.documentOf(s));
     // `sets` is made again on every draw, so the shown one is found by key.
     const at = sets.findIndex((s) => QuickMenuEdits.keyOf(s) === QuickMenuEdits.keyOf(shown));
     if (at < 0 || documents.some((d) => d === undefined)) return false;
+    const keep = alsoOwn ? new Set<string>() : new Set(this.ownElsewhere(sets, shown, entityId).map((s) => QuickMenuEdits.keyOf(s)));
     const next = change(documents[at]!);
     let any = false;
     sets.forEach((set, i) => {
+      if (keep.has(QuickMenuEdits.keyOf(set))) return;
       const document = documents[i]!;
       const want = i === at ? next : withEntityMenuOf(document, next, entityId);
       if (i !== at && sameEntityMenu(document, want, entityId)) return;
@@ -420,23 +439,29 @@ export class WaTileQuickMenu extends LitElement {
     return tileQuickMenuSets(this.library, this.owners);
   }
 
-  /** The menu drawn: the first of the page's devices' menus that gives the
-   * entity its own menu, else the first. Every edit goes to all of them. */
+  /** The menu drawn: the previewed device's when it gives the entity its own
+   * menu, else the first of the page's devices' menus that does, else the
+   * previewed device's, else the first. An edit goes to every menu that
+   * holds the same as this one or the type menu; one with an own menu of
+   * its own waits for "Make them the same too". */
   private shownSet(): TileQuickMenuSet | undefined {
     const sets = this.sets();
-    return sets.find((s) => {
+    const hasOwn = (s: TileQuickMenuSet) => {
       const d = quickMenuEdits.documentOf(s);
       return d !== undefined && watchMenuOverrideIds(d).includes(this.entityId);
-    }) ?? sets.find((s) => s.owners.some((o) => sameId(o, this.device))) ?? sets[0];
+    };
+    const mine = sets.find((s) => s.owners.some((o) => sameId(o, this.device)));
+    if (mine !== undefined && hasOwn(mine)) return mine;
+    return sets.find(hasOwn) ?? mine ?? sets[0];
   }
 
   private documentOf(set: TileQuickMenuSet): MenusDocument | undefined {
     return quickMenuEdits.documentOf(set);
   }
 
-  private edit(set: TileQuickMenuSet, change: (d: MenusDocument) => MenusDocument): boolean {
+  private edit(set: TileQuickMenuSet, change: (d: MenusDocument) => MenusDocument, alsoOwn = false): boolean {
     this.note = undefined;
-    return quickMenuEdits.editEvery(this.sets(), set, this.entityId, change);
+    return quickMenuEdits.editEvery(this.sets(), set, this.entityId, change, alsoOwn);
   }
 
   // ── drawing ────────────────────────────────────────────────────────────
@@ -484,11 +509,18 @@ export class WaTileQuickMenu extends LitElement {
     });
     const host = this.viewHost(set, document);
     const slot = own && this.selected !== undefined ? slots.find((s) => sameId(watchMenuSlotId(s), this.selected)) : undefined;
-    const names = ownerNames(sets.flatMap((s) => s.owners), this.devices);
+    // The devices that show what this box shows.
+    const alike = sets.filter((s) => sameEntityMenu(quickMenuEdits.documentOf(s)!, document, entityId));
+    const names = ownerNames(alike.flatMap((s) => s.owners), this.devices);
     const entityName = this.entityName();
-    // Devices whose menu does not hold this one yet, from before every edit
+    // Devices with an own menu of their own for it, set in the Menus tab: an
+    // edit here leaves them as they are until the person says to.
+    const elsewhere = quickMenuEdits.ownElsewhere(sets, set, entityId);
+    const elsewhereNames = ownerNames(elsewhere.flatMap((s) => s.owners), this.devices);
+    const elsewhereOne = elsewhereNames.length === 1;
+    // Devices that still use the type menu for it, from before every edit
     // went to all of them.
-    const behind = sets.filter((s) => !sameEntityMenu(quickMenuEdits.documentOf(s)!, document, entityId));
+    const behind = sets.filter((s) => !alike.includes(s) && !elsewhere.includes(s));
     const behindNames = ownerNames(behind.flatMap((s) => s.owners), this.devices);
     return html`
       <div class="qm-mode">${mode}</div>
@@ -508,7 +540,8 @@ export class WaTileQuickMenu extends LitElement {
           <p class="qm-line warn">${behindNames.length === 0 ? "Some devices" : andList(behindNames)} still ${behindNames.length === 1 ? "uses" : "use"} the ${typeName.toLowerCase()} for it.</p>
           <button type="button" class="pe-btn pe-go" @click=${() => this.edit(set, (d) => d)}>
             ${uiIcon("duplicate")}<span>Use it there too</span></button>
-        </div>`}`
+        </div>`}
+        ${this.renderElsewhere(set, elsewhere, elsewhereNames, elsewhereOne)}`
       : html`
         <p class="qm-line">${tileQuickMenuDomain(entityId) === "all" ? `This tile uses the All menu` : `Every ${typeName.replace(/ menu$/, "").toLowerCase()} uses the ${typeName.toLowerCase()}`}.${sets.length === 1 ? html` It is part of ${set.name}${names.length === 0 ? "" : html`, on ${andList(names)}`}.` : nothing}</p>
         <div class="qm-acts">
@@ -517,8 +550,21 @@ export class WaTileQuickMenu extends LitElement {
           ${set.menuId === undefined || sets.length > 1 ? nothing : html`<button type="button" class="pe-btn"
             @click=${() => { navigatePanel(undefined, libraryItemPath("menus", set.menuId!)); }}>
             ${uiIcon("radial")}<span>Edit the ${typeName.toLowerCase()}</span></button>`}
-        </div>`}
+        </div>
+        ${this.renderElsewhere(set, elsewhere, elsewhereNames, elsewhereOne)}`}
       ${this.note === undefined ? nothing : html`<p class="qm-line warn" role="alert">${this.note}</p>`}`;
+  }
+
+  /** The notice for devices with an own menu of their own for the entity:
+   * named, left as they are, and one button that makes them the same. */
+  private renderElsewhere(set: TileQuickMenuSet, elsewhere: readonly TileQuickMenuSet[], names: readonly string[], one: boolean): TemplateResult | typeof nothing {
+    if (elsewhere.length === 0) return nothing;
+    const who = names.length === 0 ? "Some devices have their" : `${andList(names)} ${one ? "has its" : "have their"}`;
+    return html`<div class="qm-foot qm-behind qm-elsewhere">
+      <p class="qm-line warn">${who} own menu for this. Your edits leave ${one ? "it as it is" : "them as they are"}.</p>
+      <button type="button" class="pe-btn" @click=${() => this.edit(set, (d) => d, true)}>
+        ${uiIcon("duplicate")}<span>${one ? "Make it the same too" : "Make them the same too"}</span></button>
+    </div>`;
   }
 
   private entityName(): string {

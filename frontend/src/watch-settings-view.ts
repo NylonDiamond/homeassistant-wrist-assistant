@@ -1498,12 +1498,13 @@ export class WatchSettings implements ReactiveController {
   ) {
     const n = row.tiles.length;
     // Up to five side by side; on a narrow column five or more go three to a
-    // line. A sixth (a stored value the catalog does not list) halves the row.
+    // line and four go two to a line, so no name is cut inside a word. A
+    // sixth (a stored value the catalog does not list) halves the row.
     const cols = n <= 5 ? n : Math.ceil(n / 2);
-    const narrow = n >= 5 ? 3 : n;
+    const narrow = n >= 5 ? 3 : n === 4 ? 2 : n;
     return html`<div class="ws-tile-row" data-key=${row.key}>
       <div class="ws-head">${this.glyph("ws-ic", row.icon, 14)}${settingTitle(row.label, row.value, row.def, (v) => set(v), row.name)}${row.help ? html`<div class="hint">${row.help}</div>` : nothing}</div>
-      <div class="ws-tiles" role="group" aria-label=${row.label} data-n=${n} style=${`--cols:${cols};--cols-narrow:${narrow}`}>
+      <div class="ws-tiles" role="group" aria-label=${row.label} data-n=${n} data-narrow=${narrow} style=${`--cols:${cols};--cols-narrow:${narrow}`}>
         ${row.tiles.map((t) => this.renderTile(t, set))}
       </div>
     </div>`;
@@ -2034,13 +2035,20 @@ export const watchSettingsStyles = css`
   }
   @container xfer (max-width: 440px) {
     .ws-tiles { grid-template-columns: repeat(var(--cols-narrow, 3), minmax(0, 1fr)); margin-left: 0; }
-    .ws-row > .field:not(.check) > :not(:first-child) { width: 160px; }
-    /* A smaller picture here, so the title keeps some room. */
-    .ws-row.has-demo { grid-template-columns: 26px minmax(0, 1fr) 44px auto; }
+    /* A narrow column (a phone) has no room for the title and a menu side by
+       side: the title would break inside its words and the menu would cut
+       its own text. The menu goes on its own line under the title and its
+       help, at the row's full width. A switch stays at the right. */
+    .ws-row > .field:not(.check) > :not(:first-child) {
+      grid-column: 2 / -1; grid-row: 3; justify-self: stretch; width: auto; max-width: none; margin-top: 8px;
+    }
+    /* A smaller picture here, beside the title, so the title keeps some room. */
+    .ws-row.has-demo { grid-template-columns: 26px minmax(0, 1fr) 44px; }
     .ws-row.has-demo > .ws-demo-box, .ws-row.has-demo > .ws-demo-box svg.ws-demo { width: 44px; height: 44px; }
-    /* The picture and the menu leave the title little room: the help goes
-       under all three, at the row's full width. */
-    .ws-row.has-demo > .hint { grid-column: 2 / -1; grid-row: 3; margin-top: 2px; }
+    .ws-row.has-demo > .field:not(.check) > :not(:first-child) { grid-column: 2 / -1; }
+    /* A switch is small: it stays at the right, beside the picture. */
+    .ws-row.has-demo:has(> .field.check) { grid-template-columns: 26px minmax(0, 1fr) 44px auto; }
+    .ws-row.has-demo > .field.check > :not(:first-child) { grid-column: 4; }
   }
   button.ws-tile {
     --ws-tile-bg: var(--wa-field);
@@ -2078,6 +2086,12 @@ export const watchSettingsStyles = css`
   button.ws-tile:has(> .ws-tile-glyph.demo) > .ws-tile-glyph { margin-bottom: 3px; }
   @container xfer (max-width: 440px) {
     .ws-tile-glyph.demo, .ws-tile-glyph svg.ws-demo { width: 48px; height: 48px; }
+    /* Three tiles to a line on a narrow column leave no room for a picture
+       beside a name: the picture goes over the name, as a moving picture
+       does, so no name is cut. */
+    .ws-tiles[data-narrow="3"] > button.ws-tile { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; row-gap: 3px; padding: 8px 6px; }
+    .ws-tiles[data-narrow="3"] > button.ws-tile > * { grid-column: 1; grid-row: auto; text-align: center; }
+    .ws-tiles[data-narrow="3"] > button.ws-tile > .ws-tile-name:last-child { grid-row: auto; }
   }
   .ws-body > button.ws-retry, .ws-body > button.ws-start { align-self: flex-start; }
   /* The addresses row: its title and help like any row's, the two lines or

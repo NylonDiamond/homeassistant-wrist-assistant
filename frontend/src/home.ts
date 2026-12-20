@@ -928,7 +928,18 @@ export const homeStyles = css`
       flex-basis: 76px; max-width: 76px; padding: 14px 12px; gap: 10px; overflow-x: hidden;
       transition: flex-basis .18s ease, max-width .18s ease, margin-right .18s ease, box-shadow .18s ease;
     }
-    .hb .hb-side :is(.hb-head, .hb-person-note, .home-small) { display: none; }
+    .hb .hb-side :is(.hb-person-note, .home-small) { display: none; }
+    /* The head folds to + Pair alone, a round button where the icons are,
+       so a new person finds it with the list folded too. It keeps that one
+       look when the list opens, so it never moves under the pointer. */
+    .hb .hb-side .hb-head { display: flex; padding: 0; }
+    .hb .hb-side .hb-head > :not(.hb-head-top), .hb .hb-side .hb-head-top > h1 { display: none; }
+    .hb .hb-side .hb-head-top { width: 52px; justify-content: center; }
+    .hb .hb-side .hb-head-top .home-btn, .hb .hb-side .hb-head-top .home-btn:hover:not(:disabled) {
+      flex: none; width: 36px; height: 36px; padding: 0; gap: 0; border-radius: 50%; justify-content: center;
+    }
+    .hb .hb-side .hb-head-top .home-btn > span { display: none; }
+    .hb .hb-side .hb-head-top .home-btn svg.ui-icon { width: 16px; height: 16px; }
     .hb .hb-side :is(.hb-row-name, .hb-row-sub, .hb-person-name, .hb-person-sum, .hb-sleepers-btn > span) {
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal;
     }
