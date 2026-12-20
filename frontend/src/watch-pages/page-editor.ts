@@ -5950,8 +5950,17 @@ export class WaPageEditor extends LitElement {
     this.sheetTileShown = id;
     if (id === undefined) return;
     const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
-    // Up under the bar, where the half sheet leaves it room.
-    requestAnimationFrame(() => this.tileButton(id)?.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" }));
+    // Up under the bar, where the half sheet leaves it room. The editor is
+    // scrolled itself: scrollIntoView also slid the whole page up in Safari
+    // on an iPhone, taking the panel's tabs off the top and leaving a blank
+    // under the sheet (Jesse, 2026-12-19).
+    requestAnimationFrame(() => {
+      const tile = this.tileButton(id);
+      const bar = this.renderRoot.querySelector<HTMLElement>(".pe-top");
+      if (tile === null || bar === null) return;
+      const by = tile.getBoundingClientRect().top - bar.getBoundingClientRect().bottom - 4;
+      if (Math.abs(by) >= 1) this.scrollBy({ top: by, behavior: reduced ? "auto" : "smooth" });
+    });
   }
 
   /** The tile's Quick menu under Interaction (`wa-tile-quick-menu`): the
