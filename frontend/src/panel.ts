@@ -477,7 +477,7 @@ import { homeMapOn, setHomeMapCapable } from "./home-map/store.js";
 import {
   COMPLICATIONS_PATH, type LibraryItemRef, type PanelTab, WATCH_SCREENS, WATCH_SETTINGS_SCREEN, type WatchScreen, deviceListPath, deviceScreenPath, editorKeysLive, iphoneInnerRoute, iphoneScreenOf,
   iphoneScreenPath, isPlainClick, isSaveKey, landingPath, navigatePanel, reopensDesign,
-  type BarTab, DEVICES_ALL, SHARED_PATH, barTabOfScreen, designPath, designRouteOf, devicePath, libraryItemPath, libraryRouteOf, panelUrl, redirectPath, renderTabBar, screenIdOf, shellStyles, swallowsSaveKey, tabOfRoute, tabPath, watchScreenOf, watchScreenPath,
+  type BarTab, DEVICES_ALL, SHARED_PATH, barTabOfScreen, designPath, designRouteOf, devicePath, libraryItemPath, libraryRouteOf, panelUrl, redirectPath, renderTabBar, fitTabBar, screenIdOf, shellStyles, swallowsSaveKey, tabOfRoute, tabPath, watchScreenOf, watchScreenPath,
   type DesignerRouteRef, designerPath, designerRouteOf,
 } from "./shell.js";
 import {
@@ -7051,6 +7051,7 @@ export class WristAssistantPanel extends LitElement {
   }
 
   protected override updated(changed: PropertyValues) {
+    fitTabBar(this.renderRoot.querySelector<HTMLElement>("nav.wa-tabs"));
     this.keepMenusOnScreen();
     this.followWatchRow();
     this.watchStage();

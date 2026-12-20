@@ -735,6 +735,37 @@ export function renderTabBar(input: TabBarInput): TemplateResult {
   </nav>`;
 }
 
+/** The tab rows already slid to their tab, by the address of the tab. */
+const tabBarShown = new WeakMap<HTMLElement, string>();
+
+/** On a phone the tabs are one line that slides (`shellStyles`): slide the
+ * tab on screen into view when it changes, and mark each edge that has more
+ * tabs behind it, so the stylesheet fades it. Safe to call after every draw:
+ * a row is only slid when its tab changed, and its listeners are added once. */
+export function fitTabBar(nav: HTMLElement | null | undefined): void {
+  const list = nav?.querySelector<HTMLElement>(".wa-tabs-list");
+  if (list == null) return;
+  if (!tabBarShown.has(list)) {
+    tabBarShown.set(list, "");
+    list.addEventListener("scroll", () => markTabEdges(list), { passive: true });
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => markTabEdges(list)).observe(list);
+  }
+  const on = list.querySelector<HTMLElement>("a.wa-tab.on");
+  const key = on?.getAttribute("href") ?? "";
+  if (on !== null && tabBarShown.get(list) !== key && list.scrollWidth > list.clientWidth + 1) {
+    tabBarShown.set(list, key);
+    const left = on.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft;
+    list.scrollLeft = Math.max(0, left - (list.clientWidth - on.offsetWidth) / 2);
+  }
+  markTabEdges(list);
+}
+
+function markTabEdges(list: HTMLElement): void {
+  const scrolls = list.scrollWidth > list.clientWidth + 1;
+  list.toggleAttribute("data-more-start", scrolls && list.scrollLeft > 2);
+  list.toggleAttribute("data-more-end", scrolls && list.scrollLeft + list.clientWidth < list.scrollWidth - 2);
+}
+
 /** The orange dot that marks unsaved work, on the Home tab and on each
  * screen of the Watch app row. A screen reader hears it as words. */
 export function unsavedDot(): TemplateResult {
@@ -785,19 +816,28 @@ export const shellStyles = css`
   button.wa-tabs-help:hover { background: var(--wa-hover); }
   button.wa-tabs-help:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   button.wa-tabs-help svg.ui-icon { width: 15px; height: 15px; }
-  /* A phone: the name on top, then the tabs and Help on one line under it.
-     The empty ::after is the line break, a full width item of no height, so
-     the rows carry their own margins instead of a row gap counted twice.
-     Help keeps only its sign, and the tabs wrap onto a second line if the
-     screen cannot hold them all: sliding sideways hid Complications behind
-     the edge with nothing to say it was there (2026-10-23). */
+  /* A phone: the name, Waiting and Help on top, then the tabs on one line
+     under it. The empty ::after is the line break, a full width item of no
+     height, so the rows carry their own margins instead of a row gap counted
+     twice. The tabs slide sideways rather than wrap (Jesse, 2026-12-19: a
+     second line held Shared alone). Sliding once hid Complications behind
+     the edge with nothing to say it was there (2026-10-23), so an edge with
+     more behind it fades out (fitTabBar marks it), and the tab on screen is
+     slid into view. */
   @media (max-width: 480px) {
     nav.wa-tabs { row-gap: 0; padding-block: 3px; }
     nav.wa-tabs > * { margin-block: 3px; }
     nav.wa-tabs::after { content: ""; order: 1; flex: 0 0 100%; height: 0; margin: 0; }
     .wa-tabs-list { order: 2; }
-    .wa-tabs-list { flex: 1 1 0; min-width: 0; flex-wrap: wrap; }
-    a.wa-tab { flex: none; padding: 0 8px; }
+    .wa-tabs-list {
+      flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain;
+      scrollbar-width: none; border-radius: 0; margin-inline: -16px; padding-inline: 12px;
+    }
+    .wa-tabs-list::-webkit-scrollbar { display: none; }
+    .wa-tabs-list[data-more-end] { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+    .wa-tabs-list[data-more-start] { mask-image: linear-gradient(to right, transparent, #000 40px); }
+    .wa-tabs-list[data-more-start][data-more-end] { mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+    a.wa-tab { flex: none; padding: 0 10px; }
     a.wa-tab svg.ui-icon { display: none; }
     .wa-tabs-sep { display: none; }
     button.wa-tabs-help { width: 28px; padding: 0; justify-content: center; flex: none; }

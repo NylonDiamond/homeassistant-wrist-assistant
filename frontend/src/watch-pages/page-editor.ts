@@ -509,8 +509,12 @@ const ARRANGE_LOOK_H = 44;
 const LOOK_STATE_W = 84;
 /** The box the side card's head draws the selected tile in, CSS px. */
 const HEAD_TILE_BOX = { width: 112, height: 84 } as const;
-/** The pinned tile bar's tile, on a one column editor. */
-const PIN_TILE_BOX = { width: 60, height: 40 } as const;
+/** The settings sheet's tile, in its bar, on a one column editor. */
+const SHEET_TILE_BOX = { width: 60, height: 40 } as const;
+/** The settings sheet's half height, as a share of the editor's, and the
+ * least it is: the stage keeps the rest. */
+const SHEET_HALF = 0.56;
+const SHEET_HALF_MIN = 280;
 const LOOK_STATE_H = 48;
 /** The watch's band stubs on the stage, each as a share of its screen's width. */
 const WATCH_BAND_RATIO = 0.1;
@@ -1059,9 +1063,13 @@ export class WaPageEditor extends LitElement {
    * and the settings stack. Zero before the first measurement. */
   @state() private hostWidth = 0;
   private sizeObserver?: ResizeObserver;
-  /** The scroll listener of the pinned tile bar (`watchPinned`). */
-  private pinListening = false;
-  private onPinScroll?: () => void;
+  /** The settings sheet (a phone, a tile picked) pulled up to the bar. */
+  @state() private sheetFull = false;
+  /** The tile the sheet last brought into view on the stage. */
+  private sheetTileShown: string | undefined;
+  /** When the sheet's last drag ended, so the click that follows it on the
+   * grabber does not also toggle the height. */
+  private sheetDragEnd = 0;
   /** The sticky block at the top (the bar and a note under it) the observer
    * measures, and its height: written to `--pe-top-h` on the host for the
    * sticky columns under it, and kept here for the drag's auto-scroll. */
@@ -1237,9 +1245,6 @@ export class WaPageEditor extends LitElement {
     this.stopQuickMenu = undefined;
     this.headBar.clear();
     this.sizeObserver?.disconnect();
-    if (this.onPinScroll !== undefined) document.removeEventListener("scroll", this.onPinScroll, { capture: true });
-    this.onPinScroll = undefined;
-    this.pinListening = false;
     this.observedTop = undefined;
     if (this.findFlash !== undefined) clearTimeout(this.findFlash.timer);
     this.findFlash = undefined;
@@ -1378,7 +1383,7 @@ export class WaPageEditor extends LitElement {
     }
     this.observeTop();
     fitFolds(this.renderRoot.querySelector<HTMLElement>(".pe-layout > .column.inspector"), this.uiState, () => this.requestUpdate());
-    this.watchPinned();
+    this.followSheet();
     if (this.revealTile) {
       this.revealTile = false;
       // On every picture that draws it: an added tile lands last on both.
@@ -3476,7 +3481,9 @@ export class WaPageEditor extends LitElement {
         <button type="button" class="pe-bar-devs ${count === 0 ? "none" : ""}" aria-expanded=${open ? "true" : "false"} aria-haspopup="true"
           title="Which devices show this page" @click=${() => { this.barDevicesOpen = !open; if (open) this.untickAsk = undefined; }}>
           <span class="pe-bar-dots" aria-hidden="true">${owners.slice(0, 5).map((o) => html`<i style=${`background:${this.colorOf(o) ?? "var(--wa-muted)"}`}></i>`)}</span>
-          <span>${count === 0 ? ON_NO_DEVICE_TEXT : `On ${plural(count, "device", "devices")}`}</span>${uiIcon("down")}
+          ${this.stacked && this.barHost === undefined
+            ? html`<span class="pe-bar-n" aria-label=${count === 0 ? ON_NO_DEVICE_TEXT : `On ${plural(count, "device", "devices")}`}>${count}</span>`
+            : html`<span>${count === 0 ? ON_NO_DEVICE_TEXT : `On ${plural(count, "device", "devices")}`}</span>${uiIcon("down")}`}
         </button>
         ${open ? html`<div class="pe-bar-devs-back" @click=${() => { this.barDevicesOpen = false; this.untickAsk = undefined; }}></div>
           <div class="pe-bar-on pe-bar-devs-pop ${count === 0 ? "none" : ""}" role="group" aria-label=${onDevicesQuestion("pages")}>
@@ -3698,7 +3705,12 @@ export class WaPageEditor extends LitElement {
     const pages = document === undefined ? [] : watchPagesOf(this.contextPages(document));
     // The picker's thumbnails are drawn at the edited picture's size.
     const owner = this.pictureOwnerOf(this.previewKind);
-    return html`<div class="wa-bar pe-bar" role="group" aria-label="Page editor">
+    // A phone keeps the bar to one row (Jesse, 2026-12-19): the way back
+    // without its words, the devices as dots and a count, the save state as
+    // its sign, and Hints in the ··· menu. Add a tile is in the settings
+    // sheet and the page's settings there.
+    const compact = this.stacked && this.barHost === undefined;
+    return html`<div class="wa-bar pe-bar ${compact ? "pe-compact" : ""}" role="group" aria-label="Page editor">
       ${this.haMenu ? html`<button class="icon tb-icon tb-menu" title="Home Assistant menu" aria-label="Home Assistant menu"
         @click=${() => this.onHaMenu?.()}>${uiIcon("menu")}</button>` : nothing}
       <button type="button" class="tb-btn tb-back pe-bar-back" title=${this.backLabel === undefined ? "Back to the Pages board" : `Back to ${this.backLabel}`} @click=${() => this.leave()}>${uiIcon("left")}<span>${this.backLabel ?? "All pages"}</span></button>
@@ -3707,17 +3719,22 @@ export class WaPageEditor extends LitElement {
         ${this.renderBarTicks(page)}`}
       <span class="spacer"></span>
       <div class="pe-bar-right">
-        ${page === undefined || !this.editableTilePage(page) || (this.selectedTileId === undefined && !this.multiPicked) ? nothing
+        ${compact || page === undefined || !this.editableTilePage(page) || (this.selectedTileId === undefined && !this.multiPicked) ? nothing
           : html`<button type="button" class="tb-btn pe-bar-add" title="Add a tile to this page" ?disabled=${this.saving}
               @click=${() => this.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>`}
         <span class="pe-bar-div" aria-hidden="true"></span>
         ${draft === undefined ? nothing : html`${renderUndoRedo({ canUndo: draft.canUndo, canRedo: draft.canRedo, onUndo: () => this.undo(), onRedo: () => this.redo() })}
           ${renderSaveState({ dirty: this.unsaved, saving: this.saving, reach: "A save reaches every device that has this page.", onSave: () => void this.save() })}`}
         ${this.renderTopMenu(draft)}
-        ${renderHintsButton(this.helpOn, () => { this.helpOn = !this.helpOn; setHintsOn(this.helpOn); })}
+        ${compact ? nothing : renderHintsButton(this.helpOn, () => this.toggleHints())}
         ${this.barActions}
       </div>
     </div>`;
+  }
+
+  private toggleHints(): void {
+    this.helpOn = !this.helpOn;
+    setHintsOn(this.helpOn);
   }
 
   /**
@@ -3765,6 +3782,8 @@ export class WaPageEditor extends LitElement {
         <button class="row" role="menuitem" ?disabled=${!this.unsaved || this.saving}
           title="Go back to the copy Home Assistant holds. Undo brings the edits back."
           @click=${run(() => this.discard())}>Discard edits</button>
+        ${this.stacked && this.barHost === undefined ? html`<button class="row pe-menu-hints" role="menuitemcheckbox" aria-checked=${this.helpOn ? "true" : "false"}
+          title="Hints on the stage and under the settings" @click=${run(() => this.toggleHints())}>${this.helpOn ? "Hide hints" : "Show hints"}</button>` : nothing}
       </div>` : nothing}
     </span>`;
   }
@@ -3828,6 +3847,7 @@ export class WaPageEditor extends LitElement {
         }
         const box = entry.contentRect;
         if (Math.abs(box.width - this.hostWidth) >= 1) this.hostWidth = box.width;
+        this.style.setProperty("--pe-host-h", `${this.clientHeight}px`);
       }
     });
     this.sizeObserver.observe(this);
@@ -3889,7 +3909,8 @@ export class WaPageEditor extends LitElement {
     // (`PAGE_INSPECTOR_WIDTH`), until the gutter between the two is dragged,
     // and the stage takes the rest.
     const stage = page ? this.renderStage(page, pages, owner, tile) : undefined;
-    return html`<div class="layout pe-layout ${this.stacked ? "cols-1" : this.splitLook ? "pe-wide split-look" : "pe-wide"}"
+    const sheet = page !== undefined && this.sheetOn(page);
+    return html`<div class="layout pe-layout ${this.stacked ? "cols-1" : this.splitLook ? "pe-wide split-look" : "pe-wide"} ${sheet ? "pe-sheeted" : ""}"
       style=${this.inspectorColumnStyle()}>
       <div class="column canvas">
         ${stage?.canvas ?? html`<div class="card canvas-card pe-no-page">
@@ -3897,7 +3918,8 @@ export class WaPageEditor extends LitElement {
           </div>`}
       </div>
       ${this.renderGutter()}
-      <div class="column inspector card">
+      <div class="column inspector card" role=${sheet ? "dialog" : nothing} aria-label=${sheet ? "Tile settings" : nothing}>
+        ${sheet && page !== undefined ? this.renderSheetBar(page, tile) : nothing}
         ${page ? this.renderInspector(page, tile, pages, stage?.settings) : nothing}
       </div>
     </div>`;
@@ -4721,6 +4743,11 @@ export class WaPageEditor extends LitElement {
     const bar = (this.barHost ?? this.renderRoot).querySelector<HTMLElement>(".pe-bar");
     const right = bar?.querySelector<HTMLElement>(".pe-bar-right");
     if (bar == null || right == null) return;
+    // A phone's one row has no room for the chips.
+    if (bar.classList.contains("pe-compact")) {
+      if (!this.barFold) this.barFold = true;
+      return;
+    }
     const edge = right.getBoundingClientRect().left;
     if (!this.barFold) {
       const on = bar.querySelector<HTMLElement>(".pe-bar-on.pe-bar-inline");
@@ -5780,53 +5807,137 @@ export class WaPageEditor extends LitElement {
         tabs: true,
         splitLook: this.splitLook,
         quickMenu: () => this.renderQuickMenu(page, tile),
-        ...(this.stacked ? { pinned: this.renderPinnedTile(page, tile) } : {}),
       })}
       ${this.renderResizeLoss(tile)}
     </div>`;
   }
 
+  // ── the settings sheet (a phone) ───────────────────────────────────────
+
   /**
-   * On a one column editor (a phone), the bar that keeps the picked tile in
-   * sight while its settings scroll: the live tile, small, and its name. It
-   * shows once the head's tile has scrolled under the top bar (`watchPinned`); a
-   * click on it goes back up to the head.
+   * Whether the settings are a sheet over the stage (Jesse's pick B,
+   * 2026-12-19): on a one column editor while a tile, a pick of several or
+   * Add a tile is open. The stage stays in sight above it, so a change shows
+   * on the tile at once; the page's own settings stay under the stage.
    */
-  private renderPinnedTile(page: WatchPage, tile: WatchPageTile): TemplateResult {
-    const name = watchPreviewTileLabel(tile, { states: this.hass?.states, pages: this.draft === undefined ? [] : watchPagesOf(this.draft.document), catalog: this.pickerCatalog })
-      || tileKindLabel(tileKind(tileEntityId(tile)));
-    return html`<button type="button" class="pe-pin" title="Back to the tile's head" @click=${(e: Event) => {
-      const head = (e.currentTarget as HTMLElement).closest(".ts-root")?.querySelector<HTMLElement>(".ts-tab-head");
-      head?.scrollIntoView({ block: "start", behavior: "smooth" });
-    }}>
-      <span class="pe-pin-pic" aria-hidden="true">${this.renderLookStateFace(page, tile, undefined, PIN_TILE_BOX)}</span>
-      <span class="pe-pin-name">${name}</span>
-    </button>`;
+  private sheetOn(page: WatchPage): boolean {
+    if (!this.stacked || this.barHost !== undefined) return false;
+    if (this.addTileOpen) return true;
+    return this.selectedTileId !== undefined && this.tileOn(page, this.selectedTileId) !== undefined;
   }
 
-  /** Show the pinned tile bar while the head's tile is out of sight under
-   * the top bar. Any scroll counts (the page scrolls in Home Assistant's own
-   * view, outside this element), read once a frame. */
-  private watchPinned(): void {
-    if (!this.stacked || this.pinListening) { this.placePin(); return; }
-    this.pinListening = true;
-    let queued = false;
-    this.onPinScroll = () => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(() => { queued = false; this.placePin(); });
+  /** The sheet's half and full heights, CSS px, from the editor's. */
+  private sheetHeights(): { half: number; full: number } {
+    const full = Math.max(SHEET_HALF_MIN, this.clientHeight - this.topHeight);
+    return { half: Math.min(full, Math.max(SHEET_HALF_MIN, Math.round(this.clientHeight * SHEET_HALF))), full };
+  }
+
+  /** Close the sheet: Add a tile closes, else the tile is let go. */
+  private closeSheet(): void {
+    this.sheetFull = false;
+    if (this.addTileOpen) this.addTileOpen = false;
+    else this.selectTile(undefined);
+  }
+
+  /**
+   * The sheet's bar, which stays at its top while the settings scroll: the
+   * grabber (a press makes the sheet taller or shorter, a drag moves it and
+   * a drag down closes it), then the tile, small and live, with its name,
+   * Add a tile, the tiles before and after it in reading order, and Close.
+   */
+  private renderSheetBar(page: WatchPage, tile: WatchPageTile | undefined): TemplateResult {
+    const adding = this.addTileOpen;
+    const picked = this.multiPicked ? this.pickedIds(page) : [];
+    const one = !adding && picked.length < 2 ? tile : undefined;
+    const ids = one === undefined ? [] : this.readingIds(page);
+    const at = one === undefined ? -1 : ids.findIndex((id) => sameWatchId(id, tileIdOf(one)));
+    const name = adding ? "Add a tile"
+      : picked.length >= 2 ? plural(picked.length, "tile", "tiles")
+      : one === undefined ? ""
+      : watchPreviewTileLabel(one, { states: this.hass?.states, pages: this.draft === undefined ? [] : watchPagesOf(this.draft.document), catalog: this.pickerCatalog })
+        || tileKindLabel(tileKind(tileEntityId(one)));
+    const step = (by: number) => {
+      const next = ids[at + by];
+      if (next !== undefined) this.selectTile(next);
     };
-    document.addEventListener("scroll", this.onPinScroll, { capture: true, passive: true });
-    this.placePin();
+    const full = this.sheetFull;
+    return html`<div class="pe-sheet-bar" @pointerdown=${this.onSheetGrab}>
+      <button type="button" class="pe-sheet-grab" aria-label=${full ? "Make the settings shorter" : "Make the settings taller"}
+        title=${full ? "Shorter, to see the page" : "Taller, for more settings"}
+        @click=${() => { if (Date.now() - this.sheetDragEnd > 300) this.sheetFull = !full; }}><i aria-hidden="true"></i></button>
+      <div class="pe-sheet-row">
+        ${one === undefined ? nothing : html`<span class="pe-pin-pic" aria-hidden="true">${this.renderLookStateFace(page, one, undefined, SHEET_TILE_BOX)}</span>`}
+        <b class="pe-sheet-name">${name}</b>
+        ${adding || !this.editableTilePage(page) ? nothing : html`<button type="button" class="pe-sheet-btn pe-sheet-add" title="Add a tile to this page" aria-label="Add a tile"
+          ?disabled=${this.saving} @click=${() => this.openAddTile()}>${uiIcon("plus")}</button>`}
+        ${at < 0 ? nothing : html`<button type="button" class="pe-sheet-btn" title="The tile before" aria-label="The tile before"
+            ?disabled=${at <= 0} @click=${() => step(-1)}>${uiIcon("left")}</button>
+          <button type="button" class="pe-sheet-btn" title="The tile after" aria-label="The tile after"
+            ?disabled=${at >= ids.length - 1} @click=${() => step(1)}>${uiIcon("right")}</button>`}
+        <button type="button" class="pe-sheet-btn pe-sheet-close" title=${adding ? "Close Add a tile" : "Back to the page (Esc)"} aria-label="Close"
+          @click=${() => this.closeSheet()}>${uiIcon("close")}</button>
+      </div>
+    </div>`;
   }
 
-  private placePin(): void {
-    const pin = this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-pinned");
-    if (pin === null) return;
-    const head = this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-tab-head .ts-head-pic") ?? this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-tab-head");
-    const top = this.renderRoot.querySelector<HTMLElement>(".pe-top");
-    const line = top?.getBoundingClientRect().bottom ?? 0;
-    pin.classList.toggle("on", head !== null && head.getBoundingClientRect().bottom < line);
+  /** A press on the sheet's bar, away from its buttons (the grabber
+   * aside), drags the sheet. Let go, it settles at half or full height, or
+   * closes when dragged well under half. */
+  private onSheetGrab = (e: PointerEvent): void => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    const target = e.target as Element;
+    if (target.closest("button:not(.pe-sheet-grab)") !== null) return;
+    const sheet = (e.currentTarget as HTMLElement).closest<HTMLElement>(".column.inspector");
+    if (sheet === null) return;
+    const startY = e.clientY;
+    const startH = sheet.getBoundingClientRect().height;
+    const { half, full } = this.sheetHeights();
+    let moved = false;
+    const move = (m: PointerEvent) => {
+      if (m.pointerId !== e.pointerId) return;
+      const dy = m.clientY - startY;
+      if (!moved && Math.abs(dy) < 6) return;
+      moved = true;
+      sheet.classList.add("dragging");
+      sheet.style.height = `${Math.round(Math.max(96, Math.min(full, startH - dy)))}px`;
+    };
+    const end = (u: PointerEvent) => {
+      if (u.pointerId !== e.pointerId) return;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      if (!moved) return;
+      this.sheetDragEnd = Date.now();
+      const height = sheet.getBoundingClientRect().height;
+      sheet.classList.remove("dragging");
+      sheet.style.removeProperty("height");
+      if (u.type === "pointercancel") return;
+      if (height < half * 0.62) this.closeSheet();
+      else this.sheetFull = height > (half + full) / 2;
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  };
+
+  /**
+   * After a draw: say on the host whether the sheet is up and how tall, for
+   * its rules and for the scroll padding that keeps a tile brought into view
+   * clear of it, and bring a newly picked tile into view above it.
+   */
+  private followSheet(): void {
+    const page = this.currentPage();
+    const on = page !== undefined && this.sheetOn(page);
+    const { half, full } = this.sheetHeights();
+    this.toggleAttribute("sheeted", on);
+    this.style.setProperty("--pe-sheet-h", `${this.sheetFull ? full : half}px`);
+    if (!on) this.sheetFull = false;
+    const id = on && !this.addTileOpen ? this.selectedTileId : undefined;
+    if (id === this.sheetTileShown) return;
+    this.sheetTileShown = id;
+    if (id === undefined) return;
+    const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+    requestAnimationFrame(() => this.tileButton(id)?.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" }));
   }
 
   /** The tile's Quick menu under Interaction (`wa-tile-quick-menu`): the

@@ -76,22 +76,80 @@ export const editorStackStyles = css`
   .split-look .ts-folds .ff { break-inside: avoid; }
   .split-look .ts-tab-head .ts-tab-entity { max-width: 100%; }
   .split-look .ts-insp.ts-tabbed .ts-head-foot { margin-top: 14px; }
-  /* One column (a phone): the picked tile stays in sight under the top bar
-     once its head has scrolled away, and the jump row sticks under it. */
-  .ts-pinned { position: sticky; top: calc(var(--pe-top-h, 0px) - var(--cf-pad, 16px)); z-index: 6; height: 0; margin: 0; }
-  .ts-pinned > .pe-pin {
-    position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 10px;
-    border: 1px solid var(--edge); border-top: 0; border-radius: 0 0 16px 16px; background: color-mix(in srgb, var(--sheet) 94%, transparent);
-    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 10px 22px rgb(0 0 0 / .28);
-    color: var(--wa-ink); font: 600 15px/1.2 var(--wa-font); text-align: left; cursor: pointer;
-    opacity: 0; transform: translateY(-8px); pointer-events: none; transition: opacity .18s ease-out, transform .18s ease-out;
+  /* One column (a phone): a picked tile's settings are a sheet over the
+     stage (Jesse's pick B, 2026-12-19), half the editor tall or pulled up to
+     the bar. It sticks to the foot of the editor, which still scrolls as one
+     page, so the stage scrolls above it, and the editor's scroll padding
+     keeps a tile brought into view clear of it (followSheet). */
+  :host([sheeted]) { scroll-padding-bottom: calc(var(--pe-sheet-h, 0px) + 12px); }
+  .layout.pe-layout.cols-1.pe-sheeted { flex: 1 0 auto; grid-template-rows: minmax(0, 1fr) auto; row-gap: 0; }
+  .layout.pe-layout.cols-1.pe-sheeted > .column.inspector {
+    position: sticky; bottom: calc(-1 * var(--cf-pad, 16px)); z-index: 9;
+    height: var(--pe-sheet-h, 60vh); max-height: none; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+    margin: 12px calc(-1 * var(--cf-pad, 16px)) calc(-1 * var(--cf-pad, 16px)); padding: 0 var(--cf-pad, 16px);
+    border: 1px solid var(--edge); border-bottom: 0; border-radius: 22px 22px 0 0;
+    background: light-dark(var(--wa-bg), #111419); box-shadow: 0 -22px 44px -14px rgb(0 0 0 / .6);
+    transition: height .26s cubic-bezier(.2, .8, .2, 1);
+    animation: pe-sheet-in .26s cubic-bezier(.2, .8, .2, 1);
   }
-  .ts-pinned.on > .pe-pin { opacity: 1; transform: none; pointer-events: auto; }
-  .pe-pin-pic { flex: none; display: grid; place-items: center; width: 60px; height: 40px; }
-  .pe-pin-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .pe-pin:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .layout.pe-layout.cols-1.pe-sheeted > .column.inspector.dragging { transition: none; }
+  @keyframes pe-sheet-in { from { transform: translateY(42%); opacity: .3; } }
+  .pe-sheet-bar {
+    position: sticky; top: 0; z-index: 6; margin: 0 calc(-1 * var(--cf-pad, 16px)); padding: 0 10px 8px 12px;
+    background: light-dark(var(--wa-bg), #111419); border-bottom: 1px solid var(--edge);
+    touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+  }
+  .pe-sheet-grab { display: block; width: 100%; height: 20px; margin: 0; padding: 0; border: 0; background: none; cursor: grab; }
+  .pe-sheet-grab > i { display: block; width: 40px; height: 5px; margin: 7px auto 0; border-radius: 3px; background: var(--wa-line-strong); }
+  .pe-sheet-grab:focus-visible { outline: none; }
+  .pe-sheet-grab:focus-visible > i { box-shadow: var(--wa-ring); }
+  .pe-sheet-row { display: flex; align-items: center; gap: 6px; min-height: 42px; }
+  .pe-sheet-row > .pe-pin-pic { flex: none; display: grid; place-items: center; width: 60px; height: 40px; }
+  .pe-sheet-name {
+    flex: 1 1 auto; min-width: 0; margin-left: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font: 600 16px/1.2 var(--wa-font); letter-spacing: -.01em; color: var(--wa-ink);
+  }
+  .pe-sheet-btn {
+    flex: none; display: grid; place-items: center; width: 34px; height: 34px; margin: 0; padding: 0; border-radius: 50%;
+    border: 1px solid var(--edge); background: var(--sheet); color: var(--wa-label, var(--wa-ink)); cursor: pointer;
+  }
+  .pe-sheet-btn svg.ui-icon { width: 15px; height: 15px; }
+  .pe-sheet-btn:hover:not(:disabled) { background: var(--wa-hover); color: var(--wa-ink); }
+  .pe-sheet-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .pe-sheet-btn:disabled { opacity: .35; cursor: default; }
+  .pe-sheet-btn.pe-sheet-add { background: var(--mint); border-color: transparent; color: light-dark(#fff, #123129); }
+  .pe-sheet-btn.pe-sheet-add:hover:not(:disabled) { background: var(--mint); filter: brightness(1.08); }
+  /* In the sheet its bar shows the tile and closes it: the head keeps the
+     name, the devices and what is changed. The stage's dock waits under it. */
+  .pe-sheeted .pe-tile-insp .pe-path-back, .pe-sheeted .pe-tile-insp .ts-head-pic { display: none; }
+  .pe-layout.pe-sheeted .pe-tile-body { padding: 12px 0 0; }
+  .pe-sheeted .pe-stage-area > .pe-dock-area { display: none; }
   .pe-layout.cols-1 .ff-jump { top: calc(var(--pe-top-h, 0px) - var(--cf-pad, 16px)); }
-  .pe-layout.cols-1 .ts-root:has(> .ts-pinned) .ff-jump { top: calc(var(--pe-top-h, 0px) - var(--cf-pad, 16px) + 58px); }
-  @media (prefers-reduced-motion: reduce) { .ts-pinned > .pe-pin { transition: none; } }
+  .pe-layout.cols-1.pe-sheeted .ff-jump { top: 70px; }
+  @media (prefers-reduced-motion: reduce) {
+    .layout.pe-layout.cols-1.pe-sheeted > .column.inspector { transition: none; animation: none; }
+  }
+
+  /* The editor bar on a phone: one row. The way back is its arrow, the
+     devices are dots and a count, the save state is its check or Save, and
+     the two popovers hang from the bar's edges, not their buttons. */
+  .wa-bar.pe-bar.pe-compact { flex-wrap: nowrap; gap: 2px; min-height: 52px; padding: 6px 8px 6px 4px; }
+  .pe-compact .pe-bar-div, .pe-compact .pe-bar-meta { display: none; }
+  .pe-compact button.tb-btn.pe-bar-back:has(> svg.ui-icon) { width: 32px; padding: 0; justify-content: center; flex: none; }
+  .pe-compact button.tb-btn.pe-bar-back > span { display: none; }
+  .pe-compact :is(.pe-pp-wrap, .pe-bar-devs-w) { position: static; }
+  .pe-compact .pe-pp-pop { left: 8px; right: 8px; width: auto; }
+  .pe-compact .pe-bar-on.pe-bar-devs-pop { left: 8px; right: 8px; width: auto; max-width: none; }
+  .pe-compact .pe-name { flex: 1 1 auto; min-width: 40px; max-width: none; margin-left: 2px; font-size: 17px; }
+  .pe-compact button.pe-bar-devs { flex: none; gap: 6px; padding: 0 10px 0 7px; }
+  .pe-bar-n { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pe-compact .pe-bar-right { gap: 0; margin-left: 4px; }
+  .pe-compact .pe-bar-undo { gap: 0; }
+  .pe-compact button.tb-btn.icon { width: 32px; }
+  .pe-compact .pe-saved { padding: 0 6px; }
+  .pe-compact .pe-saved > span, .pe-compact .pe-unsaved {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .wa-bar.pe-bar.pe-compact button.primary.save.pe-save { padding: 0 12px; margin: 0 2px; }
   .pe-layout.split-look .lib-duo.pe-framed { gap: clamp(25px, 3vw, 100px); }
 `;
