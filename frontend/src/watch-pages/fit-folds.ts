@@ -138,6 +138,13 @@ export function fitFolds(scroller: HTMLElement | null, uiState: Map<string, unkn
   const sig = `${wrap.dataset.fitCtx ?? ""}|${secs.map((s) => s.dataset.fit).join(",")}|${scroller.clientHeight}`;
   if (fitted.get(scroller) === sig) return;
   fitted.set(scroller, sig);
+  // Some sections draw their content a moment later (the round quick menu,
+  // a picture): look once more then, and fit again if the column now scrolls.
+  setTimeout(() => {
+    if (fitted.get(scroller) !== sig || scroller.scrollHeight <= scroller.clientHeight + 1) return;
+    fitted.delete(scroller);
+    fitFolds(scroller, uiState, requestUpdate);
+  }, 600);
   // A column that does not scroll on its own (one column on a narrow
   // screen) has no room to fit: the first section opens.
   const scrolls = getComputedStyle(scroller).overflowY;
