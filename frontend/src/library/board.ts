@@ -1219,4 +1219,60 @@ export const boardStackStyles = css`
   @media (max-width: 640px) {
     :host([embedded]) .bd-frame, .bd-fixed .bd-frame.bd-frame { --bd-col-w: 78px; --bd-min-first: 150px; --bd-first-track: 150px; --bd-col-track: minmax(78px, 1fr); --bd-first-w: 150px; --bd-cell-w: auto; }
   }
+
+  /* All devices only (the new look, 2026-12): each table in one rounded
+     card; a device's head is its colour dot, its name and its count, with
+     Focus as a small icon beside the count; a box is a filled colour dot
+     with a tick when the thing is on that device, an empty dashed ring in
+     the device's colour when it is not. Still a real checkbox button. The
+     tabs' own boards keep their look. Clip, not hidden, so the heads still
+     stick under the tab bar. */
+  :host([embedded]) wa-board-frame.bd-frame, .bd-fixed wa-board-frame.bd-frame {
+    --bd-ground: var(--wa-card);
+    border: 1px solid var(--wa-line); border-radius: 18px; background: var(--wa-card); overflow: clip;
+  }
+  :host([embedded]) .bd-frame .bd-pin, .bd-fixed .bd-frame .bd-pin { box-shadow: none; }
+  :host([embedded]) .bd-frame .bd-hthing, .bd-fixed .bd-frame .bd-hthing { padding: 12px 14px 10px; font-size: 12.5px; color: var(--wa-ink); opacity: .8; }
+  :host([embedded]) .bd-frame .bd-hcol, .bd-fixed .bd-frame .bd-hcol {
+    justify-content: flex-start; gap: 4px; padding: 12px 4px 10px; margin-bottom: 0; border-bottom: 0;
+  }
+  :host([embedded]) .bd-frame .bd-hcol::before, .bd-fixed .bd-frame .bd-hcol::before {
+    content: ""; flex: none; width: 10px; height: 10px; margin-bottom: 2px; border-radius: 50%; background: var(--dc, var(--wa-muted));
+  }
+  :host([embedded]) .bd-frame .bd-col-glyph, .bd-fixed .bd-frame .bd-col-glyph { display: none; }
+  :host([embedded]) .bd-frame .bd-col-sub, .bd-fixed .bd-frame .bd-col-sub { gap: 2px; margin-top: auto; font-size: 11.5px; }
+  /* Focus: the crosshair alone, faint until the head is pointed at. Its
+     name stays for a screen reader (aria-label). */
+  :host([embedded]) .bd-frame .bd-focus-pill:not(.on), .bd-fixed .bd-frame .bd-focus-pill:not(.on) {
+    width: 20px; height: 20px; padding: 0; justify-content: center; border: 0; border-radius: 50%;
+    color: var(--wa-muted); opacity: .6;
+  }
+  :host([embedded]) .bd-frame .bd-focus-pill:not(.on) span, .bd-fixed .bd-frame .bd-focus-pill:not(.on) span { display: none; }
+  :host([embedded]) .bd-frame .bd-hcol:hover .bd-focus-pill, .bd-fixed .bd-frame .bd-hcol:hover .bd-focus-pill,
+  :host([embedded]) .bd-frame .bd-focus-pill:focus-visible, .bd-fixed .bd-frame .bd-focus-pill:focus-visible { opacity: 1; color: var(--wa-ink); }
+  :host([embedded]) .bd-frame .bd-thing-in, .bd-fixed .bd-frame .bd-thing-in { padding-left: 12px; }
+  :host([embedded]) .bd-frame .bd-sect-body:last-of-type > .bd-row:last-child > *,
+  .bd-fixed .bd-frame tbody:last-of-type > .bd-row:last-child > * { border-bottom: 0; }
+  :host([embedded]) .bd-frame .bd-box, .bd-fixed .bd-frame .bd-box { width: 34px; height: 34px; border-radius: 50%; }
+  :host([embedded]) .bd-frame .bd-box:hover:not(.stuck):not(.busy), .bd-fixed .bd-frame .bd-box:hover:not(.stuck):not(.busy) { background: none; }
+  :host([embedded]) .bd-frame .bd-box:focus-visible, .bd-fixed .bd-frame .bd-box:focus-visible { box-shadow: var(--wa-ring); }
+  :host([embedded]) .bd-frame .bd-mark, .bd-fixed .bd-frame .bd-mark {
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 1.5px dashed color-mix(in srgb, var(--dc, var(--wa-muted)) 45%, transparent);
+    transition: border-color .12s ease-out, box-shadow .12s ease-out;
+  }
+  :host([embedded]) .bd-frame .bd-box:hover:not(.stuck):not(.busy):not(.ticked) .bd-mark,
+  .bd-fixed .bd-frame .bd-box:hover:not(.stuck):not(.busy):not(.ticked) .bd-mark { border-color: var(--dc, var(--wa-muted)); }
+  :host([embedded]) .bd-frame .bd-box.ticked .bd-mark, .bd-fixed .bd-frame .bd-box.ticked .bd-mark {
+    border: 0; background: var(--dc, var(--wa-accent));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--dc, var(--wa-accent)) 18%, transparent);
+  }
+  /* The tick in the filled chip's ink: dark on the dark skin's bright
+     colours, white on the light skin's deep ones. */
+  :host([embedded]) .bd-frame .bd-mark .lt-tick, .bd-fixed .bd-frame .bd-mark .lt-tick { width: 14px; height: 14px; stroke: var(--wa-chip-ink, var(--wa-card)); stroke-width: 2.6; }
+  /* A used menu's dot: the colour ringed in the card's, as before. */
+  :host([embedded]) .bd-frame .bd-box.ticked.rd .bd-mark, .bd-fixed .bd-frame .bd-box.ticked.rd .bd-mark {
+    border: 2px solid var(--dc, var(--wa-accent));
+    box-shadow: inset 0 0 0 4px var(--wa-card), 0 0 0 4px color-mix(in srgb, var(--dc, var(--wa-accent)) 18%, transparent);
+  }
 `;

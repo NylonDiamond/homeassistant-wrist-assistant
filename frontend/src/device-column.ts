@@ -301,7 +301,7 @@ export function renderDeviceSettingsCard(groups: readonly DeviceSettingsGroup[],
         <span class="db-ic" aria-hidden="true">${uiIcon(r.icon)}</span>
         <span class="db-t"><b>${r.label}</b><small>${r.sub}</small></span>
         ${unsavedBadge(r.unsaved ?? 0)}<span class="db-go" aria-hidden="true">${uiIcon("right")}</span>
-      </a>${on && !searching ? html`<div class="db-drw hb-own pref-body" style=${`--tint:${r.hue}`}>
+      </a>${on && !searching ? html`<div class="db-drw hb-own pref-body" style=${`--tint:${r.hue}`} data-drw=${r.key}>
         <div class="wa-wr-end hb-cend stack-save db-save db-drw-bar">${open.end ?? nothing}</div>${open.body ?? nothing}</div>` : nothing}`;
   };
   return html`<section class="db-card db-sets ${open.openKey === undefined ? "" : "opened"}" aria-label="Settings">
@@ -396,24 +396,44 @@ export const deviceBoardStyles = css`
   .db-t small { font-size: 12px; color: var(--wa-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .db-go { flex: none; display: grid; color: var(--wa-faint); }
   .db-go svg { width: 14px; height: 14px; }
-  /* The open row's settings, under it in its group, tinted its colour. */
+  /* The open row's settings, under it in its group, tinted its colour. A
+     light hue (the gold of Pairing and security) washes the ground far more
+     at the same share, so it takes less. */
   .db-drw {
     padding: 12px 14px 14px; scroll-margin-top: 72px;
-    --db-drw-bg: color-mix(in srgb, var(--tint) 11%, var(--wa-card));
+    --db-drw-mix: 11%;
+    --db-drw-bg: color-mix(in srgb, var(--tint) var(--db-drw-mix), var(--wa-card));
     background: var(--db-drw-bg);
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--tint) 30%, transparent), inset 0 8px 14px -12px rgb(0 0 0 / .5);
     animation: db-drop .2s ease;
   }
-  /* The drawer's save bar stays in sight at the top while its settings
-     scroll, on the drawer's own tint. */
-  .db-drw-bar {
-    position: sticky; top: 0; z-index: 6; flex: none; margin: -12px -14px 8px; padding: 6px 14px;
-    background: var(--db-drw-bg);
-    box-shadow: 0 1px 0 color-mix(in srgb, var(--tint) 18%, transparent);
+  .db-drw[data-drw="settings-pairing"] { --db-drw-mix: 5%; }
+  /* The save line (mock 4, 2026-12-19): one slim line at the top of the open
+     group that stays in sight while its settings scroll, on the group's own
+     ground. "Saved 28 days ago" with a green tick at the left (an amber dot
+     and the count while something changed), undo, redo and ··· at the
+     right, and Save only while there is something to save. The screens hand
+     in the same pieces as anywhere; the line sets the bar's hooks
+     (\`headBarStyles\`), which reach into an editor's own box. */
+  .db-drw > .db-drw-bar {
+    position: sticky; top: 0; z-index: 6; flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+    min-width: 0; max-width: none; min-height: 40px; box-sizing: border-box; margin: -12px -14px 6px; padding: 4px 12px 4px 14px;
+    border-radius: 0; background: var(--db-drw-bg);
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--tint) 14%, transparent);
+    --wa-bar-words-push: auto;
+    --wa-bar-saved-tick: inline-block;
+    --wa-bar-saved-ink: var(--stack-mint, var(--wa-green));
+    --wa-bar-idle-save: none;
+    --wa-bar-icon-line: transparent;
+    --wa-bar-icon-ground: transparent;
   }
+  .db-drw > .db-drw-bar > .wa-bar.in-head { flex: 1 1 auto; min-width: 0; }
+  .db-drw > .db-drw-bar .wa-head-bar { display: block; flex: 1 1 auto; min-width: 0; }
   /* The settings inside draw on the drawer's tint, not on boxes of their
      own; the room, point and voice editors have a page colour of their own. */
   .db-drw > :is(wa-rooms-editor, wa-voice-editor) { background: transparent; }
+  /* Rooms and Point control start right under the save line. */
+  .db-drw > wa-rooms-editor { padding-top: 6px; padding-bottom: 0; }
   /* Their own page colour, which their sticky top and foot draw with, is
      the drawer's. */
   .db-drw { --wa-bg: var(--db-drw-bg); }

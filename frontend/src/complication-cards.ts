@@ -6,6 +6,7 @@
 import { type CustomComplicationConfig, cornerHasContent } from "./model.js";
 import type { PickerListRow, PickerTab } from "./pickerRows.js";
 import { isShelvedRow } from "./pickerRows.js";
+import type { UiIconName } from "./ui-icons.js";
 
 /** What a card with nothing on it says, in its dashed slot. */
 export const EMPTY_DESIGN_TEXT = "Empty, no layers";
@@ -187,4 +188,75 @@ export function queueAfterFailure(run: readonly (readonly [string, boolean])[], 
 export function deviceStripNote(input: { queued: number; on: number }): string {
   if (input.queued > 0) return input.queued === 1 ? "1 change waits for Save" : `${input.queued} changes wait for Save`;
   return input.on === 0 ? "On no device yet. Changes here apply at once" : "Changes here apply at once";
+}
+
+// ── the list page's new look (mock "Complications tab") ─────────────────
+
+/** One option of the Shape menu or the Shape segment: All, a shape, or the
+ * control, with how many cards it would show. */
+export interface ShapeChoice<F extends string> {
+  key: F | "all" | "control";
+  label: string;
+  count: number;
+}
+
+/**
+ * What the Shape menu and the Shape segment offer: All, the shapes with
+ * something behind them, then the control when anything has one. The one
+ * already chosen stays whatever its count, or picking it would be a choice
+ * that vanishes.
+ */
+export function shapeChoices<F extends string>(
+  filter: F | "all" | "control",
+  shapes: readonly { key: F; label: string; count: number }[],
+  total: number,
+  controls: number,
+): ShapeChoice<F>[] {
+  return [
+    { key: "all", label: "All", count: total },
+    ...shapes.filter((s) => s.count > 0 || s.key === filter),
+    ...(controls > 0 || filter === "control" ? [{ key: "control" as const, label: "Control", count: controls }] : []),
+  ];
+}
+
+/** The amber chip at the end of the device chips. */
+export function shelfChipText(count: number): string {
+  return `${count} not on a device`;
+}
+
+/** The words beside a card's device dots: the one device's name, "2
+ * devices", or "Not on a device". */
+export function cardDevicesWord(names: readonly string[]): string {
+  if (names.length === 0) return "Not on a device";
+  return names.length === 1 ? names[0]! : `${names.length} devices`;
+}
+
+/** A shape group's color: the shape's own hue, grey for the iPhone app's
+ * old presets and for a design with no shape yet. */
+export function shapeHue(key: string): string {
+  return key === "app" || key === "none" ? "var(--wa-hue-grey)" : `var(--wa-shape-${key}, var(--wa-hue-grey))`;
+}
+
+const SHAPE_ICONS: Readonly<Record<string, UiIconName>> = {
+  rectangular: "shape",
+  circular: "clock",
+  corner: "gauge",
+  inline: "text",
+  small: "thumbSmall",
+  medium: "thumbMedium",
+  large: "thumbLarge",
+  xlarge: "thumbLarge",
+  control: "sliders",
+  app: "phone",
+};
+
+/** The glyph in a shape group's colored square. */
+export function shapeHeadIcon(key: string): UiIconName {
+  return SHAPE_ICONS[key] ?? "shape";
+}
+
+/** The small words after a shape group's title: "11 · Watch and iPhone Lock
+ * Screen", or the count alone. */
+export function shapeHeadLine(count: number, where: string | undefined): string {
+  return where === undefined ? `${count}` : `${count} · ${where}`;
 }

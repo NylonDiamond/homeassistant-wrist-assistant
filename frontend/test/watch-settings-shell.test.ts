@@ -1002,6 +1002,9 @@ describe("Home's Pair a device dialog card", () => {
     expect(card.choosing).toBe(true);
     const shown = flatten(card.render({ bare: true }));
     expect(shown).toContain("What are you pairing?");
+    // The question is the dialog head's to say: kept for a screen reader only.
+    expect(shown).toContain(`class="ws-pair-title ws-pair-ask"`);
+    expect(shown).toContain(`class="ws-pair-ic"`);
     expect(shown).toContain("<b>Watch</b>");
     expect(shown).toContain("<b>Phone</b>");
     expect(shown).not.toContain("ws-pair-code");

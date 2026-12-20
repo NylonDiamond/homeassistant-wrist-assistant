@@ -784,7 +784,8 @@ describe("the list, the stage and the inspector", () => {
   it("draw the picked room on the stage, and its targets only in the open point control", () => {
     const h = host(behavior());
     const folded = flat(renderRoomsBody(h));
-    for (const s of ["What the watch opens in Kitchen", "Preview", "Click a room to see what the watch opens there.", "Remove Kitchen"]) {
+    // The preview opens under the picked room's row, not as a card of its own.
+    for (const s of ["What the watch opens in Kitchen", "rm-pv", "Click a room to see what the watch opens there.", "Remove Kitchen"]) {
       expect(folded).toContain(s);
     }
     // Point control is its own tab now: nothing of it on Rooms.
@@ -941,7 +942,7 @@ describe("the Rooms tab explains itself", () => {
   it("never says the device switches while the switch is off", () => {
     const off = host(behavior({ roomAutoSwitchEnabled: false, roomQuickJumpEnabled: false, topSectionDoubleTapAction: "Disabled", handGestureAction: "Refresh" }));
     expect(off.view.switching).toBe(false);
-    expect(switchingLine(off)).toBe("Room pages are off. Turn on Switch pages by room to use the pages below.");
+    expect(switchingLine(off)).toBe("Off: the pages below wait until it is on.");
     // Nothing reads the list, so it folds to one line; opened, it says why.
     const text = flat(renderRoomsBody(off));
     expect(text).toContain(foldedListLine(off, listedRooms(off)));

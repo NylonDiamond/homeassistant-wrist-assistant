@@ -3,30 +3,33 @@
 // the bar; this file only draws and turns a change into the writes the
 // phone makes for it (`model.ts`).
 //
-// The page reads top to bottom as rules, with the watch beside them:
+// The page is one column of small titles over rounded inner lists, the rows
+// parted by hairlines, as the device page's other settings groups are:
 //
-// - Switching: one line that says what Rooms does, the sensor (Change opens
-//   its field and what it reads now), Switch pages by room and When. Never
-//   the room the sensor names now: it moves as you walk and the page jumped
-//   with it, and the watch only acts on it while its app is open. With no sensor picked it is a Start here card instead: the
-//   Bermuda pitch and the sensor field.
-// - The rules: "When I walk into" a room, "the watch opens" a page. One row
-//   per room (`listedRooms`), grouped by Home Assistant's floors when it has
-//   them, each with its page's thumbnail and a page picker, then Anywhere
-//   else (the fallback page), then a fold with the areas not listed yet and
-//   the add-by-name field.
-// - Point control, folded: the picked room's things to point at, and the
-//   Tap to Toggle and Live tile switches.
-// - Beside them a sticky lit stage: the watch drawing the picked room's page
-//   (`renderWatchPagePreview`, from the watch's pages record). Under 1000px
-//   it goes under the rules, in the one column.
+// - How it works: three small numbered steps in a row, until Got it.
+// - Switching: one list. Switch pages by room with what it does under it,
+//   When while it is on, then the room sensor (Change opens its field and
+//   what it reads now). Never the room the sensor names now: it moves as you
+//   walk and the page jumped with it, and the watch only acts on it while its
+//   app is open. With no sensor picked it is Start here instead: the Bermuda
+//   pitch and the sensor field.
+// - When I walk into: one row per room (`listedRooms`), grouped by Home
+//   Assistant's floors when it has them, each with its page picker and a
+//   chevron. The picked room's page shows under its row, drawn on the watch
+//   (`renderWatchPagePreview`, from the watch's pages record). Then Anywhere
+//   else (the fallback page), then a row that opens the areas not listed yet
+//   and the add-by-name field.
+// - History, the editor's own (`foot`), as the last row.
+//
+// Point control is the same record's other tab: a note on where the room
+// comes from, the picked room's things to point at, then Every room (how you
+// aim and two switches).
 //
 // On a home that is not the watch's main house (`home`), the gestures and the
 // point control switches and aim are the main house's: one line says so in place of
 // them, and the switch is Switch automatically, which is this home's own.
 
 import { css, html, nothing, svg, type TemplateResult } from "lit";
-import { litOutline } from "../editor-chrome.js";
 import { checkField, entityField, textField } from "../editors.js";
 import type { HassLike } from "../ha-api.js";
 import type { EntityRef } from "../model.js";
@@ -35,7 +38,7 @@ import { uiIcon } from "../ui-icons.js";
 import { renderWatchFrame } from "../watch-frame.js";
 import { type PhonePagesLayout, phonePagesScreen, renderPhoneFrame } from "../phone-frame.js";
 import { type RoomsEditorMode, switchRoomsMode } from "./hook.js";
-import { type WatchPage, type WatchPagesDocument, watchPageId, watchPageName, watchPagesOf } from "../watch-pages/model.js";
+import { type WatchPage, type WatchPagesDocument, watchPageId, watchPagesOf } from "../watch-pages/model.js";
 import { renderWatchPagePreview, watchScreenBackground } from "../watch-pages/preview.js";
 import {
   type BehaviorDocument,
@@ -137,6 +140,9 @@ export interface RoomsViewHost {
   titleJump?: boolean;
   /** Open this phone's Settings at the double-tap. */
   openSettings?(): void;
+  /** The editor's History and its dialogs, drawn as the last row of the
+   * last list. Absent before the first save. */
+  foot?: TemplateResult;
 }
 
 /** A phone: an iPhone or an Android phone, which both have the double-tap
@@ -151,9 +157,10 @@ function screenOf(host: Pick<RoomsViewHost, "phoneLayout" | "screen">): { width:
   return host.phoneLayout === undefined ? (host.screen ?? DEFAULT_SCREEN) : phonePagesScreen(host.phoneLayout);
 }
 
-/** The Rooms hue, Home's Rooms door: the card outlines, the icon chips, the
- * picked row's edge and the stage's edge. */
-const ROOMS_HUE = "var(--wa-hue-pink)";
+/** The Rooms hue, the device page's Rooms row: the steps' numbers, the
+ * picked row's tint and the changed dots. Point control wears its own. */
+const ROOMS_HUE = "var(--wa-hue-purple)";
+const POINT_HUE = "var(--wa-hue-pink)";
 
 /** The 46 mm watch's screen, when the watch has not said its own. */
 const DEFAULT_SCREEN = { width: 208, height: 248 };
@@ -335,7 +342,7 @@ function addRoomNamed(host: RoomsViewHost, name: string): void {
   pick(host, key);
 }
 
-// ── the switching card ────────────────────────────────────────────────────────────
+// ── the switching list ───────────────────────────────────────────────────
 
 /** The switch that turns room switching on: Switch pages by room on the main
  * house, Switch automatically on any other home. */
@@ -351,9 +358,10 @@ function renderSensorField(host: RoomsViewHost): TemplateResult {
   }, "rooms:sensor", { clearable: true })}</div>`;
 }
 
-/** Switch pages by room (or Switch automatically on another home), then
- * When under a hairline while it is on. */
-function renderSwitching(host: RoomsViewHost): TemplateResult {
+/** Switch pages by room (or Switch automatically on another home) as a row
+ * with what it does under it, then When while it is on: rows of the list
+ * they sit in. */
+function renderSwitching(host: RoomsViewHost, dirty: TemplateResult | typeof nothing = nothing): TemplateResult {
   const home = host.home === true;
   const on = switchingOn(host);
   const label = home ? HOME_AUTO_SWITCH_LABEL : "Switch pages by room";
@@ -363,35 +371,38 @@ function renderSwitching(host: RoomsViewHost): TemplateResult {
   };
   const triggers = ROOM_RULES.switching.triggers;
   const help = triggers.find((t) => t.value === host.view.trigger)?.help ?? "";
-  return html`<div class="rm-status-switch">${checkField(label, on, set)}</div>
+  return html`<div class="rm-li rm-li-switch rm-status-switch">${checkField(label, on, set)}<span class="rm-li-sub rm-now ${on ? "" : "off"}">${switchingLine(host)}${dirty}</span></div>
     ${home ? (isPhone(host)
-      ? html`<p class="rm-help rm-status-wide rm-main-house rm-phone-jump">
+      ? html`<div class="rm-li rm-li-note rm-main-house rm-phone-jump">
           <span>${host.titleJump === true ? HOME_ROOMS_PHONE_JUMP_TEXT : HOME_ROOMS_PHONE_TEXT}</span>
           ${host.openSettings === undefined ? nothing : html`<button type="button" class="rm-btn rm-small" @click=${() => host.openSettings?.()}>Open Settings</button>`}
-        </p>`
-      : html`<p class="rm-help rm-status-wide rm-main-house">${host.wear === true ? HOME_ROOMS_MAIN_HOUSE_WEAR_TEXT : HOME_ROOMS_MAIN_HOUSE_TEXT}</p>`)
-      : on ? html`<div class="rm-when rm-status-wide">
-        <span class="rm-when-l" id="rm-when-l">Switch</span>
-        <div class="seg rm-seg" role="radiogroup" aria-labelledby="rm-when-l">
-          ${triggers.map((t) => {
-            const picked = t.value === host.view.trigger;
-            return html`<button type="button" role="radio" aria-checked=${picked ? "true" : "false"} class=${picked ? "on" : ""} ?disabled=${host.busy}
-              @click=${() => { if (!host.busy && !picked) host.write(triggerWrites(host.document, t.value as RoomTrigger)); }}>${t.label}</button>`;
-          })}
+        </div>`
+      : html`<div class="rm-li rm-li-note rm-main-house">${host.wear === true ? HOME_ROOMS_MAIN_HOUSE_WEAR_TEXT : HOME_ROOMS_MAIN_HOUSE_TEXT}</div>`)
+      : on ? html`<div class="rm-li rm-when">
+        <span class="rm-li-l" id="rm-when-l">Switch</span>
+        <div class="rm-li-v">
+          <div class="seg rm-seg" role="radiogroup" aria-labelledby="rm-when-l">
+            ${triggers.map((t) => {
+              const picked = t.value === host.view.trigger;
+              return html`<button type="button" role="radio" aria-checked=${picked ? "true" : "false"} class=${picked ? "on" : ""} ?disabled=${host.busy}
+                @click=${() => { if (!host.busy && !picked) host.write(triggerWrites(host.document, t.value as RoomTrigger)); }}>${t.label}</button>`;
+            })}
+          </div>
+          <span class="rm-li-sub">${help}</span>
         </div>
-        <span class="rm-when-help">${help}</span>
       </div>` : nothing}`;
 }
 
-/** The top line: what the device does now. A switch that is off never
- * reads as on, and a switch by Room Jump never reads as automatic. */
+/** The line under the switch: what the device does now. A switch that is
+ * off never reads as on, and a switch by Room Jump never reads as
+ * automatic. */
 export function switchingLine(host: RoomsViewHost): string {
   const device = deviceWord(host);
   if (!switchingOn(host)) {
     if (isPhone(host) && host.titleJump === true) return `${HOME_AUTO_SWITCH_LABEL} is off, so the ${device} changes pages only when you double-tap the page title.`;
     return host.home === true
       ? `${HOME_AUTO_SWITCH_LABEL} is off, so the ${device} does not change pages when you walk in.`
-      : "Room pages are off. Turn on Switch pages by room to use the pages below.";
+      : "Off: the pages below wait until it is on.";
   }
   if (host.home === true || host.view.trigger === "Automatic") return `The ${device} opens a room's page when the room sensor says you walked in.`;
   return `The ${device} opens the page of the room you are in when you ask it to.`;
@@ -430,54 +441,55 @@ export function foldedListLine(host: RoomsViewHost, listed: readonly RoomListEnt
 
 const STATUS_KEYS = [ROOM_KEYS.sensor, ROOM_KEYS.autoSwitch, ROOM_KEYS.legacyQuickJump, ROOM_KEYS.topSectionDoubleTap, ROOM_KEYS.handGesture];
 
-/** The card at the top: where you are and what the watch shows, or, with no
- * sensor picked, Start here. */
+/** The list at the top: the switch, then the room sensor with Change; with
+ * no sensor picked, Start here instead. */
 function renderStatusCard(host: RoomsViewHost): TemplateResult {
   const { view } = host;
   const dirty = dirtyDot(anyDirty(host, STATUS_KEYS));
   if (view.sensor === "") {
-    return html`<section class="rm-card rm-lit rm-start" aria-label="Start here">
-      <span class="rm-eyebrow">Start here${dirty}</span>
-      <h3 class="rm-start-title">Tell the ${deviceWord(host)} which room you are in</h3>
-      <p class="rm-pitch">${bermudaPitch(deviceWord(host))}</p>
-      <div class="rm-start-row">
-        ${renderSensorField(host)}
-        <a class="rm-btn rm-bermuda-link" href=${BERMUDA_URL} target="_blank" rel="noopener noreferrer">Get Bermuda</a>
+    return html`<section class="rm-card rm-start" aria-label="Start here">
+      <h4 class="rm-h rm-start-h">Start here${dirty}</h4>
+      <div class="rm-list">
+        <div class="rm-li rm-li-block rm-start-body">
+          <b class="rm-start-title">Tell the ${deviceWord(host)} which room you are in</b>
+          <p class="rm-pitch">${bermudaPitch(deviceWord(host))}</p>
+          <div class="rm-start-row">
+            ${renderSensorField(host)}
+            <a class="rm-btn rm-bermuda-link" href=${BERMUDA_URL} target="_blank" rel="noopener noreferrer">Get Bermuda</a>
+          </div>
+          <p class="rm-help">${withBermudaLink(noSensorText(deviceWord(host)))}</p>
+        </div>
+        ${renderSwitching(host)}
       </div>
-      <p class="rm-help">${withBermudaLink(noSensorText(deviceWord(host)))}</p>
-      <div class="rm-start-switch">${renderSwitching(host)}</div>
     </section>`;
   }
   const changing = isOpen(host, "sensorOpen");
   const bermuda = isBermudaSensor(host.hass, view.sensor);
   const reading = sensorReading(host.hass, view.sensor, deviceWord(host));
-  return html`<section class="rm-card rm-lit rm-status" aria-label="Switch pages by room">
-    <span class="rm-ichip" aria-hidden="true">${uiIcon("home")}</span>
-    <div class="rm-status-text">
-      <p class="rm-now ${switchingOn(host) ? "" : "off"}">${switchingLine(host)}${dirty}</p>
-      <div class="rm-sensor-line">
-        ${bermuda
-          ? html`<span class="rm-bermuda-ok">${uiIcon("check")}<span>${nameOf(host.hass, view.sensor)}, a Bermuda sensor</span></span>`
-          : html`<span class="rm-sensor-name">${nameOf(host.hass, view.sensor)}.</span>
-            <span class="rm-sensor-hint"><a href=${BERMUDA_URL} target="_blank" rel="noopener noreferrer">Bermuda</a> works best.</span>`}
-        <button type="button" class="rm-btn rm-small" aria-expanded=${changing ? "true" : "false"}
+  return html`<section class="rm-card rm-status" aria-label="Switch pages by room">
+    <div class="rm-list">
+      ${renderSwitching(host, dirty)}
+      <div class="rm-li rm-sensor-row">
+        <span class="rm-li-l">Room sensor</span>
+        <span class="rm-li-v rm-sensor-line">
+          <b class="rm-sensor-name">${nameOf(host.hass, view.sensor)}</b>
+          ${bermuda
+            ? html`<small class="rm-bermuda-ok">${uiIcon("check")}<span>Bermuda sensor</span></small>`
+            : html`<small class="rm-sensor-hint"><a href=${BERMUDA_URL} target="_blank" rel="noopener noreferrer">Bermuda</a> works best.</small>`}
+        </span>
+        <button type="button" class="rm-btn rm-small rm-change" aria-expanded=${changing ? "true" : "false"}
           @click=${() => flip(host, "sensorOpen", changing)}>${changing ? "Done" : "Change"}</button>
       </div>
+      ${!changing && reading.tone === "warn" ? html`<div class="rm-li rm-li-block"><div class="rm-reading"><i class="rm-dot warn" aria-hidden="true"></i><span>${reading.line}</span></div></div>` : nothing}
+      ${changing ? html`<div class="rm-li rm-li-block rm-sensor-edit">
+        ${renderSensorField(host)}
+        <div class="rm-reading"><i class="rm-dot ${reading.tone}" aria-hidden="true"></i><span>${reading.line}</span></div>
+      </div>` : nothing}
     </div>
-    ${!changing && reading.tone === "warn" ? html`<div class="rm-reading rm-status-wide"><i class="rm-dot warn" aria-hidden="true"></i><span>${reading.line}</span></div>` : nothing}
-    ${changing ? html`<div class="rm-sensor-edit rm-status-wide">
-      ${renderSensorField(host)}
-      <div class="rm-reading"><i class="rm-dot ${reading.tone}" aria-hidden="true"></i><span>${reading.line}</span></div>
-    </div>` : nothing}
-    ${renderSwitching(host)}
   </section>`;
 }
 
 // ── the rules ────────────────────────────────────────────────────────────
-
-/** The thumbnail beside a page picker: one screen of the page, small. An
- * empty box when there is no page to draw, so the pickers line up. */
-const THUMB_SCALE = 0.16;
 
 /** The screen's height in pixels at a scale: the picture of a page shows one
  * screen of it, what the watch opens on, and no more. */
@@ -485,19 +497,14 @@ function screenHeightPx(host: RoomsViewHost, scale: number): number {
   return Math.round(screenOf(host).height * scale * 100) / 100;
 }
 
-/** A phone's pictures: the whole phone is far taller than a watch, so
+/** A phone's picture: the whole phone is far taller than a watch, so
  * smaller. */
-const PHONE_THUMB_SCALE = 0.06;
-const PHONE_STAGE_SCALE = 0.58;
-const PHONE_STAGE_SCALE_NARROW = 0.5;
-
-function thumbScale(host: RoomsViewHost): number {
-  return host.phoneLayout === undefined ? THUMB_SCALE : PHONE_THUMB_SCALE;
-}
+const PHONE_STAGE_SCALE = 0.5;
+const PHONE_STAGE_SCALE_NARROW = 0.44;
 
 function stageScale(host: RoomsViewHost): number {
   if (host.phoneLayout !== undefined) return host.narrow === true ? PHONE_STAGE_SCALE_NARROW : PHONE_STAGE_SCALE;
-  return host.narrow === true ? 1 : STAGE_SCALE;
+  return host.narrow === true ? STAGE_SCALE_NARROW : STAGE_SCALE;
 }
 
 /** What a picture of a page is drawn in: the phone, else nothing extra. */
@@ -505,21 +512,8 @@ function phoneInput(host: RoomsViewHost): { phone?: PhonePagesLayout } {
   return host.phoneLayout === undefined ? {} : { phone: host.phoneLayout };
 }
 
-function renderPageThumb(host: RoomsViewHost, stored: string): TemplateResult {
-  const page = watchPageFor(host, stored);
-  const screen = screenOf(host);
-  const scale = thumbScale(host);
-  const phone = host.phoneLayout;
-  // A phone's empty box is the phone's whole shape, so the pickers line up.
-  const box = phone === undefined ? { width: screen.width, height: screen.height } : phone.model.screen;
-  const size = `--rm-screen-h: ${screenHeightPx(host, scale)}px; --rm-thumb-w: ${Math.round(box.width * scale)}px; --rm-thumb-h: ${Math.round(box.height * scale)}px`;
-  if (page === undefined) return html`<span class="rm-thumb empty ${phone === undefined ? "" : "phone"}" aria-hidden="true" style=${size}></span>`;
-  return html`<span class="rm-thumb ${phone === undefined ? "" : "phone"}" aria-hidden="true" title=${watchPageName(page)} style=${size}>${renderWatchPagePreview({
-    page, pages: [page], screen, states: host.hass.states, ...(host.icons ? { icons: host.icons } : {}), scale, ...phoneInput(host),
-    ...(host.appVersion === undefined ? {} : { appVersion: host.appVersion }),
-  })}</span>`;
-}
-
+/** One room: its name, the page it opens, and a chevron that turns while its
+ * preview shows under it. */
 function renderRuleRow(host: RoomsViewHost, room: RoomListEntry, on: boolean): TemplateResult {
   const stored = roomPage(host.view, room.key);
   const value = pageValue(host.pages, stored);
@@ -532,22 +526,22 @@ function renderRuleRow(host: RoomsViewHost, room: RoomListEntry, on: boolean): T
     if (removal.size > 0) host.write(removal);
     host.requestUpdate();
   };
-  return html`<li class="rm-row ${on ? "on" : ""}" @click=${() => pick(host, room.key)}>
+  return html`<li class="rm-li rm-row ${on ? "on" : ""}" @click=${() => pick(host, room.key)}>
     <span class="rm-row-room">
       <button type="button" class="rm-row-name" aria-pressed=${on ? "true" : "false"} title=${`Show this room on the ${deviceWord(host)}`}
         @click=${(e: Event) => { e.stopPropagation(); pick(host, room.key); }}>${room.name}</button>
     </span>
-    <span class="rm-arrow" aria-hidden="true">${uiIcon("arrow")}</span>
     <span class="rm-row-page">
-      ${renderPageThumb(host, stored)}
       ${pageSelect(`Page for ${room.name}`, value, pageOptions(host, host.pages, value, [["", "No page"]]), (v) => {
         host.write(roomPageWrites(host.document, room.key, v));
         pick(host, room.key);
       }, host.busy)}
     </span>
-    <span class="rm-row-end">${removable ? html`<button type="button" class="rm-row-x" aria-label=${`Remove ${room.name}`} ?disabled=${host.busy}
-      title="Take this room off: its page and its things to point at go. Undo brings them back." @click=${remove}>${uiIcon("close")}</button>` : nothing}</span>
-  </li>`;
+    ${removable ? html`<button type="button" class="rm-row-x" aria-label=${`Remove ${room.name}`} ?disabled=${host.busy}
+      title="Take this room off: its page and its things to point at go. Undo brings them back." @click=${remove}>${uiIcon("close")}</button>` : nothing}
+    <span class="rm-row-chev" aria-hidden="true">${uiIcon("right")}</span>
+  </li>
+  ${on ? html`<li class="rm-li rm-pv">${renderPreview(host, room)}</li>` : nothing}`;
 }
 
 function renderAddRoom(host: RoomsViewHost, listed: readonly RoomListEntry[]): TemplateResult {
@@ -572,21 +566,22 @@ function renderAddRoom(host: RoomsViewHost, listed: readonly RoomListEntry[]): T
 function renderFallbackRow(host: RoomsViewHost): TemplateResult {
   const fallback = fallbackChoice(host.view.fallback);
   const value = fallback === "first" ? "" : fallback === "stay" ? STAY_ON_CURRENT_PAGE : pageValue(host.pages, host.view.fallback);
-  return html`<div class="rm-row rm-else">
+  return html`<div class="rm-li rm-row rm-else">
     <span class="rm-row-room">
       <b class="rm-else-name">Anywhere else</b>
       <span class="rm-row-sub">A room with no page, or when the room cannot be told</span>
     </span>
-    <span class="rm-arrow" aria-hidden="true">${uiIcon("arrow")}</span>
     <span class="rm-row-page">
-      ${renderPageThumb(host, fallback === "page" ? host.view.fallback : "")}
       ${pageSelect("Page anywhere else", value, pageOptions(host, host.pages, value, [[STAY_ON_CURRENT_PAGE, FALLBACK_LABELS.stay], ["", FALLBACK_LABELS.first]]),
         (v) => host.write(fallbackWrites(v)), host.busy)}
     </span>
-    <span class="rm-row-end"></span>
+    <span class="rm-row-chev blank" aria-hidden="true"></span>
   </div>`;
 }
 
+/** When I walk into: a small title over one list, a row per room grouped by
+ * floor, the picked room's preview under its row, Anywhere else, then the
+ * areas not listed yet as the last row. */
 function renderRulesCard(host: RoomsViewHost, listed: readonly RoomListEntry[], picked: RoomListEntry | undefined): TemplateResult {
   const areas = offeredAreas(host);
   const groups = roomGroups(listed, host.floors);
@@ -594,34 +589,35 @@ function renderRulesCard(host: RoomsViewHost, listed: readonly RoomListEntry[], 
   const moreLabel = areas.length === 0 ? "Add a room" : `${areas.length} more ${areas.length === 1 ? "area" : "areas"} in Home Assistant`;
   const off = !switchingOn(host);
   const folded = listUnused(host) && listed.length > 0 && !isOpen(host, "listOpen");
+  const device = deviceWord(host);
   return html`<section class="rm-card rm-rules ${off ? "off" : ""}" aria-label="Room pages">
-    <div class="rm-rules-head">
-      <span class="rm-cap">When I walk into${dirtyDot(anyDirty(host, [ROOM_KEYS.mappings, ROOM_KEYS.fallback]))}</span>
-      <span class="rm-cap rm-cap-page">the ${deviceWord(host)} opens</span>
-    </div>
-    ${folded ? html`<button type="button" class="rm-fold rm-folded" aria-expanded="false" @click=${() => flip(host, "listOpen", false)}>
-        <span class="rm-chev" aria-hidden="true">${uiIcon("right")}</span><span>${foldedListLine(host, listed)}</span>
-      </button>` : html`${off ? html`<p class="rm-off-note"><i class="rm-dot" aria-hidden="true"></i><span>${rulesOffLine(host)}</span></p>` : nothing}
-    ${listed.length === 0
-      ? html`<div class="rm-none">
-          <b>${host.roomsState === "loading" ? "Reading your rooms" : "No rooms yet"}</b>
-          <span>${host.roomsState === "loading" ? "The areas and what the room sensor reported." : areas.length > 0 ? "Pick an area below, or type a name." : "Type a room's name below."}</span>
-        </div>`
-      : groups.map((g) => html`<div class="rm-group" role="group" aria-label=${g.name === "" ? "Rooms" : g.name}>
-          ${g.name === "" ? nothing : html`<span class="rm-floor">${g.name}</span>`}
-          <ul class="rm-rows">${g.rooms.map((r) => renderRuleRow(host, r, r.key === picked?.key))}</ul>
-        </div>`)}
-    ${renderFallbackRow(host)}`}
-    <button type="button" class="rm-fold" aria-expanded=${moreOpen ? "true" : "false"} @click=${() => flip(host, "moreOpen", moreOpen)}>
-      <span class="rm-chev" aria-hidden="true">${uiIcon("right")}</span>${moreLabel}
-    </button>
-    ${moreOpen ? html`<div class="rm-more">
-      ${areas.length > 0 ? html`<div class="rm-areas">
-        ${areas.map((a) => html`<button type="button" class="rm-area" title=${`Add ${a.name} to your rooms`} @click=${() => addRoomNamed(host, a.name)}>+ ${a.name}</button>`)}
-        <span class="rm-help rm-areas-help">Click one to give it a page.</span>
+    <h4 class="rm-h">When I walk into${dirtyDot(anyDirty(host, [ROOM_KEYS.mappings, ROOM_KEYS.fallback]))}</h4>
+    ${!folded && off ? html`<p class="rm-note rm-off-note">${rulesOffLine(host)}</p>` : nothing}
+    <div class="rm-list" role="group" aria-label=${`When I walk into a room, the ${device} opens`}>
+      ${folded ? html`<button type="button" class="rm-li rm-fold rm-folded" aria-expanded="false" @click=${() => flip(host, "listOpen", false)}>
+          <span>${foldedListLine(host, listed)}</span><span class="rm-chev" aria-hidden="true">${uiIcon("right")}</span>
+        </button>` : html`
+      ${listed.length === 0
+        ? html`<div class="rm-li rm-li-block rm-none">
+            <b>${host.roomsState === "loading" ? "Reading your rooms" : "No rooms yet"}</b>
+            <span>${host.roomsState === "loading" ? "The areas and what the room sensor reported." : `Add a room and give it a page. When you walk in, the ${device} opens that page.`}</span>
+          </div>`
+        : groups.map((g) => html`<div class="rm-group" role="group" aria-label=${g.name === "" ? "Rooms" : g.name}>
+            ${g.name === "" ? nothing : html`<span class="rm-li rm-floor">${g.name}</span>`}
+            <ul class="rm-rows">${g.rooms.map((r) => renderRuleRow(host, r, r.key === picked?.key))}</ul>
+          </div>`)}
+      ${renderFallbackRow(host)}`}
+      <button type="button" class="rm-li rm-fold" aria-expanded=${moreOpen ? "true" : "false"} @click=${() => flip(host, "moreOpen", moreOpen)}>
+        <span>${moreLabel}</span><span class="rm-chev" aria-hidden="true">${uiIcon("right")}</span>
+      </button>
+      ${moreOpen ? html`<div class="rm-li rm-li-block rm-more">
+        ${areas.length > 0 ? html`<div class="rm-areas">
+          ${areas.map((a) => html`<button type="button" class="rm-area" title=${`Add ${a.name} to your rooms`} @click=${() => addRoomNamed(host, a.name)}>+ ${a.name}</button>`)}
+          <span class="rm-help rm-areas-help">Click one to give it a page.</span>
+        </div>` : nothing}
+        ${renderAddRoom(host, listed)}
       </div>` : nothing}
-      ${renderAddRoom(host, listed)}
-    </div>` : nothing}
+    </div>
   </section>`;
 }
 
@@ -741,71 +737,75 @@ function renderTarget(host: RoomsViewHost, roomKey: string, zones: readonly Poin
 /** How to read a heading, kept out of the card and in the tooltip. */
 export const HEADING_HELP_DETAIL = "The easy way to measure a heading is with an iPhone: in HouseLit, open the watch's Rooms page, pick the room and the device, stand where you point from, hold the iPhone flat with its top edge toward the device and choose Set Direction. On the watch, stand in the same place, open Heading from the point control of a room with no targets, face the target and type the number it shows. The number is the device's direction.";
 
+/** The picked room's things to point at, as rows of Point control's list:
+ * the head row with Add a thing, a row per thing, then the field to add one. */
 function renderTargets(host: RoomsViewHost, room: RoomListEntry): TemplateResult {
   const { view } = host;
   const adding = host.uiState.get(`adding:${room.key}`) === true;
-  const head = (zones: number) => html`<div class="rm-sub-h">
-    <span>Things to point at</span>
-    ${view.zones.ok ? html`<button type="button" class="lc-btn rm-add-thing" ?disabled=${host.busy} aria-expanded=${adding ? "true" : "false"}
+  const head = (zones: number, line: TemplateResult | typeof nothing) => html`<div class="rm-li rm-things">
+    <span class="rm-li-t"><span>Things to point at</span>${line}</span>
+    ${view.zones.ok ? html`<button type="button" class="rm-btn rm-small rm-add-thing" ?disabled=${host.busy} aria-expanded=${adding ? "true" : "false"}
       @click=${() => { host.uiState.set(`adding:${room.key}`, !adding); host.requestUpdate(); }}>${adding && zones > 0 ? "Done" : "+ Add a thing"}</button>` : nothing}
   </div>`;
-  if (!view.zones.ok) return html`${head(0)}<p class="rm-help warn">${ZONES_UNREADABLE_TEXT}</p>`;
+  if (!view.zones.ok) return head(0, html`<span class="rm-li-sub warn">${ZONES_UNREADABLE_TEXT}</span>`);
   const zones = roomZones(view.zones.rooms, room.key);
   const addKey = `rooms:target-add:${room.key}`;
-  return html`${head(zones.length)}
-    ${zones.length === 0 && !adding ? html`<p class="rm-help">None yet. Add a lamp or a switch you point the ${deviceWord(host)} at in this room.</p>` : nothing}
-    ${zones.map((_, i) => renderTarget(host, room.key, zones, i))}
-    ${adding ? html`<div class="rm-stack rm-add-target">${entityField({ hass: host.hass }, "Add a thing", refOf(host.hass, ""), (ref) => {
+  const none = zones.length === 0 && !adding
+    ? html`<span class="rm-li-sub">None yet. Add a lamp or a switch you point the ${deviceWord(host)} at in this room.</span>` : nothing;
+  return html`${head(zones.length, none)}
+    ${zones.map((_, i) => html`<div class="rm-li rm-li-block">${renderTarget(host, room.key, zones, i)}</div>`)}
+    ${adding ? html`<div class="rm-li rm-li-block"><div class="rm-stack rm-add-target">${entityField({ hass: host.hass }, "Add a thing", refOf(host.hass, ""), (ref) => {
       const id = ref.entityId.trim();
       if (id === "" || host.busy || zones.some((z) => z.entityId === id)) return;
       const writes = roomZonesWrites(host.document, room.key, [...zones, { entityId: id, centerHeading: 0, label: friendlyNameFromId(id) }]);
       if (writes !== undefined) host.write(writes);
       host.uiState.set(`adding:${room.key}`, false);
-    }, addKey, { domain: POINT_CONTROL_DOMAINS, clearable: false })}</div>` : nothing}
-    ${zones.length > 0 ? html`<p class="rm-help" title=${HEADING_HELP_DETAIL}>Heading is degrees clockwise from north. Drag the dial or type it.</p>` : nothing}`;
+    }, addKey, { domain: POINT_CONTROL_DOMAINS, clearable: false })}</div></div>` : nothing}
+    ${zones.length > 0 ? html`<div class="rm-li rm-li-note" title=${HEADING_HELP_DETAIL}>Heading is degrees clockwise from north. Drag the dial or type it.</div>` : nothing}`;
 }
 
 // ── Point control ────────────────────────────────────────────────────────
 
-/** One switch with its line under it. */
+/** One switch as a row, its line under its label. */
 function switchRow(label: string, on: boolean, line: string, set: (v: boolean) => void): TemplateResult {
-  return html`<div class="rm-switch">${checkField(label, on, set)}<p class="rm-help">${line}</p></div>`;
+  return html`<div class="rm-li rm-li-switch rm-switch">${checkField(label, on, set)}<span class="rm-li-sub">${line}</span></div>`;
 }
 
 /** The label over the aim choice. */
 export const AIM_LABEL = "How you aim";
 
-/** Raise Wrist or Point Finger, with the picked one's detail under it. */
+/** Raise Wrist or Point Finger as a row, with the picked one's detail under
+ * the choice. */
 function renderAim(host: RoomsViewHost): TemplateResult {
   const { options } = ROOM_RULES.pointControl.aim;
   const detail = options.find((o) => o.value === host.view.aim)?.detail ?? "";
-  return html`<div class="rm-when rm-aim">
-    <span class="rm-when-l" id="rm-aim-l">${AIM_LABEL}</span>
-    <div class="seg rm-seg" role="radiogroup" aria-labelledby="rm-aim-l">
-      ${options.map((o) => {
-        const picked = o.value === host.view.aim;
-        return html`<button type="button" role="radio" aria-checked=${picked ? "true" : "false"} class=${picked ? "on" : ""} ?disabled=${host.busy}
-          @click=${() => { if (!host.busy && !picked) host.write(aimWrites(o.value)); }}>${o.label}</button>`;
-      })}
+  return html`<div class="rm-li rm-when rm-aim">
+    <span class="rm-li-l" id="rm-aim-l">${AIM_LABEL}</span>
+    <div class="rm-li-v">
+      <div class="seg rm-seg" role="radiogroup" aria-labelledby="rm-aim-l">
+        ${options.map((o) => {
+          const picked = o.value === host.view.aim;
+          return html`<button type="button" role="radio" aria-checked=${picked ? "true" : "false"} class=${picked ? "on" : ""} ?disabled=${host.busy}
+            @click=${() => { if (!host.busy && !picked) host.write(aimWrites(o.value)); }}>${o.label}</button>`;
+        })}
+      </div>
+      <span class="rm-li-sub">${detail}</span>
     </div>
-    <span class="rm-when-help">${detail}</span>
   </div>`;
 }
 
+/** How you aim and the two switches: rows of the Every room list. */
 function renderPointSwitches(host: RoomsViewHost): TemplateResult {
   const { view } = host;
   const values: Record<string, boolean> = { [ROOM_KEYS.tapToToggle]: view.tapToToggle, [ROOM_KEYS.liveTile]: view.liveTile };
-  return html`<div class="rm-point-switches" title="One value for every point control tile on this watch.">
-    <div class="rm-sub-h"><span>Every room</span></div>
-    ${renderAim(host)}
+  return html`${renderAim(host)}
     ${ROOM_RULES.pointControl.switches.map((s) => {
       const on = values[s.key] ?? s.absent;
       return switchRow(s.label, on, on ? s.onDetail : s.offDetail, (v) => { if (!host.busy) host.write(pointSwitchWrites(s.key, v)); });
-    })}
-  </div>`;
+    })}`;
 }
 
-/** Point control's line while folded: how many things in how many rooms. */
+/** Point control's count: how many things in how many rooms. */
 export function pointSummary(view: Pick<RoomsView, "zones">): string {
   if (!view.zones.ok) return "The stored targets cannot be read.";
   const counts = view.zones.rooms.map(([, zones]) => zones.length).filter((n) => n > 0);
@@ -819,52 +819,59 @@ function openMode(host: RoomsViewHost, mode: RoomsEditorMode): void {
   else switchRoomsMode(mode);
 }
 
-/** The line under Point control's title: where the room comes from. */
+/** The note at the top of Point control: where the room comes from. */
 export function pointSensorLine(host: RoomsViewHost): string {
   const device = deviceWord(host);
   if (host.view.sensor === "") return `Pick a room sensor in Rooms first, so the ${device} knows which room you are in.`;
   return `The ${device} knows the room from the room sensor in Rooms: ${nameOf(host.hass, host.view.sensor)}.`;
 }
 
-/** Point control's own tab: the room's things to point at and, on a
- * watch's main home, how every room aims. The room sensor and the rooms are
- * Rooms', named here with a way there. */
+/** The editor's History, handed in, as the last row of a list. */
+function footRow(host: RoomsViewHost): TemplateResult | typeof nothing {
+  return host.foot === undefined ? nothing : html`<div class="rm-li rm-foot">${host.foot}</div>`;
+}
+
+/** Point control's own tab: one muted line on where the room comes from,
+ * then a list with the room and its things to point at, then on a watch's
+ * main home Every room: how you aim and the two switches. History is the
+ * last row. The room sensor and the rooms are Rooms', named here with a way
+ * there. */
 function renderPointPage(host: RoomsViewHost, listed: readonly RoomListEntry[], picked: RoomListEntry | undefined): TemplateResult {
   const home = host.home === true;
-  const keys = home ? [ROOM_KEYS.zones] : [ROOM_KEYS.zones, ROOM_KEYS.aim, ROOM_KEYS.tapToToggle, ROOM_KEYS.liveTile];
+  const device = deviceWord(host);
   const roomLabel = (r: RoomListEntry): string => {
     const line = roomPointLine(host, r);
     return line === "" ? r.name : `${r.name}, ${line}`;
   };
-  return html`<section class="rm-card rm-lit rm-point rm-point-page" aria-label="Point control">
-    <div class="rm-point-intro">
-      <span class="rm-ichip" aria-hidden="true">${uiIcon("tap")}</span>
-      <div class="rm-status-text">
-        <p class="rm-now">Point the ${deviceWord(host)} at a lamp or a switch to control it.${dirtyDot(anyDirty(host, keys))}</p>
-        <div class="rm-sensor-line">
-          <span class=${host.view.sensor === "" ? "rm-warn" : ""}>${pointSensorLine(host)}</span>
-          <button type="button" class="rm-btn rm-small" @click=${() => openMode(host, "rooms")}>Open Rooms</button>
-        </div>
-        <span class="rm-point-sub">${pointSummary(host.view)}</span>
-      </div>
-    </div>
-    <div class="rm-point-body">
+  return html`<section class="rm-card rm-point rm-point-page" aria-label="Point control">
+    <p class="rm-note rm-point-note">
+      <span class=${host.view.sensor === "" ? "rm-warn" : ""}>${pointSensorLine(host)}</span>
+      <button type="button" class="rm-link" @click=${() => openMode(host, "rooms")}>Open Rooms</button>
+    </p>
+    <div class="rm-list" role="group" aria-label=${`Point the ${device} at a lamp or a switch to control it.`}>
       ${picked === undefined
-        ? html`<p class="rm-help">Add a room in Rooms first, then the things you point at in it.</p>`
-        : html`<label class="rm-point-room">
-            <span>Room</span>
+        ? html`<div class="rm-li rm-li-note">Add a room in Rooms first, then the things you point at in it.</div>`
+        : html`<div class="rm-li rm-point-room">
+            <span class="rm-li-l">Room${dirtyDot(anyDirty(host, [ROOM_KEYS.zones]))}</span>
             ${pageSelect("Room for point control", picked.key, listed.map((r): [string, string] => [r.key, roomLabel(r)]), (v) => pick(host, v), false)}
-          </label>
+            <span class="rm-li-end rm-point-sub">${pointSummary(host.view)}</span>
+          </div>
           ${renderTargets(host, picked)}`}
-      ${home ? nothing : renderPointSwitches(host)}
+      ${home ? footRow(host) : nothing}
     </div>
+    ${home ? nothing : html`<h4 class="rm-h">Every room${dirtyDot(anyDirty(host, [ROOM_KEYS.aim, ROOM_KEYS.tapToToggle, ROOM_KEYS.liveTile]))}</h4>
+      <div class="rm-list rm-point-switches" title=${`One value for every point control tile on this ${device}.`}>
+        ${renderPointSwitches(host)}
+        ${footRow(host)}
+      </div>`}
   </section>`;
 }
 
-// ── the stage ────────────────────────────────────────────────────────────
+// ── the preview ──────────────────────────────────────────────────────────
 
-/** The watch's size on the stage, in pixels per point. */
-const STAGE_SCALE = 1.15;
+/** The watch's size in the preview, in pixels per point. */
+const STAGE_SCALE = 0.9;
+const STAGE_SCALE_NARROW = 0.8;
 
 /** The watch showing a page: the page itself when the watch's pages are at
  * hand, else a plain screen with its name, or `blank` when there is none. */
@@ -897,33 +904,19 @@ function renderRoomWatch(host: RoomsViewHost, stored: string, blank: string): Te
   return renderWatchFrame(screen, scale, plain, name === "" ? "Watch" : `Watch showing ${name}`);
 }
 
-/** The sticky stage beside the rules: the picked room's page on the watch. */
-function renderStage(host: RoomsViewHost, room: RoomListEntry | undefined): TemplateResult {
+/** Under the picked room's row: the page it opens, drawn on the watch. */
+function renderPreview(host: RoomsViewHost, room: RoomListEntry): TemplateResult {
   const scale = stageScale(host);
-  if (room === undefined) {
-    return html`<div class="card canvas-card lit rm-canvas" aria-label="Preview">
-      <div class="rm-stage-head"><span class="rm-eyebrow">Preview</span><b class="rm-stage-title">No rooms yet</b></div>
-      <div class="stage-area rm-stage-area rm-empty">
-        <div class="rm-empty-watch" aria-hidden="true">${uiIcon("home")}</div>
-        <span class="rm-empty-text">Add a room and give it a page. When you walk in, the ${deviceWord(host)} opens that page.</span>
-      </div>
-    </div>`;
-  }
+  const device = deviceWord(host);
   const stored = roomPage(host.view, room.key);
   // A room with no page opens Anywhere else: that page when it is one.
   const fallback = host.view.fallback;
   const shown = stored !== "" ? stored : fallbackChoice(fallback) === "page" ? fallback : "";
-  const note = stored !== "" ? "" : shown !== "" ? `No page for this room, so the ${deviceWord(host)} opens Anywhere else.` : "";
-  return html`<div class="card canvas-card lit rm-canvas" aria-label=${`What the ${deviceWord(host)} opens in ${room.name}`}>
-    <div class="rm-stage-head">
-      <span class="rm-eyebrow">Preview</span>
-      <b class="rm-stage-title">${room.name}</b>
-      ${note === "" ? nothing : html`<span class="rm-stage-note">${note}</span>`}
-    </div>
-    <div class="stage-area rm-stage-area">
-      <div class="rm-stage-body" style=${`--rm-screen-h: ${screenHeightPx(host, scale)}px`}>${renderRoomWatch(host, shown, `No page for this room. The ${deviceWord(host)} uses Anywhere else.`)}</div>
-    </div>
-    <p class="rm-stage-foot">Click a room to see what the ${deviceWord(host)} opens there.</p>
+  const note = stored !== "" ? "" : shown !== "" ? `No page for this room, so the ${device} opens Anywhere else.` : "";
+  return html`<div class="rm-pv-in" role="group" aria-label=${`What the ${device} opens in ${room.name}`}>
+    ${note === "" ? nothing : html`<span class="rm-pv-note">${note}</span>`}
+    <div class="rm-pv-body" style=${`--rm-screen-h: ${screenHeightPx(host, scale)}px`}>${renderRoomWatch(host, shown, `No page for this room. The ${device} uses Anywhere else.`)}</div>
+    <span class="rm-pv-foot">Click a room to see what the ${device} opens there.</span>
   </div>`;
 }
 
@@ -970,54 +963,83 @@ export function introSteps(host: Pick<RoomsViewHost, "phone" | "android">): stri
   ];
 }
 
+/** How it works: three small numbered steps in a row, and Got it. */
 function renderIntro(host: RoomsViewHost): TemplateResult | typeof nothing {
   if (!introShown(host)) return nothing;
-  return html`<section class="rm-intro" aria-label="How Rooms works">
-    <span class="rm-eyebrow rm-intro-head">How it works</span>
+  return html`<section class="rm-intro" aria-label="How it works">
     <ol class="rm-steps">
       ${introSteps(host).map((step, i) => html`<li class="rm-step"><span class="rm-step-n" aria-hidden="true">${i + 1}</span><span>${step}</span></li>`)}
     </ol>
-    <button type="button" class="rm-btn rm-small rm-intro-x" @click=${() => hideIntro(host)}>Got it</button>
+    <button type="button" class="rm-intro-x" @click=${() => hideIntro(host)}>Got it</button>
   </section>`;
 }
 
-/** The whole body: the rules in the main column, the stage beside them. */
+/** The whole body, one column: How it works, the switch and the sensor,
+ * When I walk into, then History. Point control is the same record's other
+ * tab. */
 export function renderRoomsBody(host: RoomsViewHost): TemplateResult {
   const listed = listedRooms(host);
   const picked = pickedRoom(host, listed);
-  const hues = `--wa-stage-hue: ${ROOMS_HUE}; --rm-hue: ${ROOMS_HUE}`;
+  const hue = host.mode === "point" ? POINT_HUE : ROOMS_HUE;
+  const hues = `--wa-stage-hue: ${hue}; --rm-hue: ${hue}`;
   if (host.mode === "point") {
-    return html`<div class="rm-layout rm-layout-point" style=${hues}>
-      <div class="rm-cell rm-cell-status">${renderPointPage(host, listed, picked)}</div>
-    </div>`;
+    return html`<div class="rm-layout rm-layout-point" style=${hues}>${renderPointPage(host, listed, picked)}</div>`;
   }
   return html`<div class="rm-layout" style=${hues}>
-    <div class="rm-cell rm-cell-status">${renderIntro(host)}${renderStatusCard(host)}</div>
-    <div class="rm-cell rm-cell-rules">${renderRulesCard(host, listed, picked)}</div>
-    <aside class="rm-side column canvas" aria-label="Preview">${renderStage(host, picked)}</aside>
+    ${renderIntro(host)}
+    ${renderStatusCard(host)}
+    ${renderRulesCard(host, listed, picked)}
+    ${host.foot === undefined ? nothing : html`<div class="rm-list rm-foot-list">${footRow(host)}</div>`}
   </div>`;
 }
 
 export const roomsViewStyles = css`
-  /* A main column of rules and a sticky stage beside it, the page no wider
-     than 1240px, at the left under the device's tabs. Under 1000px one column:
-     the stage goes under the rules, before point control, and scrolls with
-     the page. */
+  /* One column of small titles over rounded inner lists, on the ground of
+     whatever holds it (the device page's open group, with its faint tint).
+     Rows are parted by hairlines: the label at the left, the control at the
+     right. */
   .rm-layout {
-    width: 100%; max-width: 1240px; margin: 0 0 14px;
-    display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto auto 1fr;
-    column-gap: 16px; row-gap: 14px; align-items: start;
+    --rm-list-bg: var(--wa-card);
+    --rm-list-line: color-mix(in srgb, var(--wa-ink) 9%, transparent);
+    width: 100%; max-width: 860px; margin: 0 0 14px;
+    display: flex; flex-direction: column; gap: 12px;
   }
-  .rm-cell { min-width: 0; }
-  .rm-cell-status { grid-column: 1; grid-row: 1; }
-  .rm-cell-rules { grid-column: 1; grid-row: 2; }
-  .rm-layout-point { grid-template-columns: minmax(0, 820px); }
-  .rm-side { grid-column: 2; grid-row: 1 / span 3; position: sticky; top: var(--rm-side-top, 12px); min-width: 0; }
-  @container (max-width: 1000px) {
-    .rm-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-    .rm-cell-status, .rm-cell-rules, .rm-side { grid-column: 1; grid-row: auto; }
-    .rm-side { position: static; }
+  .rm-card { min-width: 0; display: flex; flex-direction: column; gap: 6px; color: var(--wa-ink); }
+  .rm-h { margin: 4px 2px 0; display: flex; align-items: center; font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--wa-soft); }
+  .rm-note { margin: 0 2px; font-size: 12.5px; line-height: 1.45; color: var(--wa-muted); overflow-wrap: anywhere; }
+  .rm-warn { color: var(--wa-amber); }
+  button.rm-link {
+    padding: 0; border: 0; background: none; font: inherit; color: var(--wa-accent); cursor: pointer; border-radius: 4px;
   }
+  button.rm-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+  button.rm-link:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+
+  /* The inner list: rounded, its rows parted by hairlines. Every row wears
+     the hairline over it; the first row's is pulled under the list's edge. */
+  .rm-list {
+    min-width: 0; border-radius: 14px; overflow: clip; background: var(--rm-list-bg);
+    border: 1px solid var(--rm-list-line);
+  }
+  .rm-list > :first-child { margin-top: -1px; }
+  .rm-li {
+    position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 8px 12px; min-width: 0; min-height: 46px;
+    padding: 9px 14px; border-top: 1px solid var(--rm-list-line); font-size: 13.5px; line-height: 1.35; color: var(--wa-ink);
+  }
+  .rm-li-l { flex: 0 0 auto; min-width: 0; display: inline-flex; align-items: center; overflow-wrap: anywhere; }
+  .rm-li-v { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .rm-li-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .rm-li-sub { font-size: 12px; line-height: 1.4; color: var(--wa-muted); overflow-wrap: anywhere; }
+  .rm-li-sub.warn { color: var(--wa-amber); }
+  .rm-li-end { margin-left: auto; flex: none; font-size: 12.5px; color: var(--wa-soft); text-align: right; }
+  .rm-li-block { display: block; }
+  .rm-li-note { font-size: 12.5px; line-height: 1.45; color: var(--wa-muted); overflow-wrap: anywhere; }
+  .rm-li-note.rm-phone-jump { flex-wrap: wrap; }
+  /* A switch row: the label, its line under it, the switch at the right. */
+  .rm-li.rm-li-switch { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; }
+  .rm-li-switch > .field.check { display: contents; }
+  .rm-li-switch > .field.check > :first-child { grid-column: 1; grid-row: 1; min-width: 0; font-size: 13.5px; color: var(--wa-ink); }
+  .rm-li-switch > .field.check > input { grid-column: 2; grid-row: 1 / span 2; align-self: center; justify-self: end; }
+  .rm-li-switch > .rm-li-sub { grid-column: 1; grid-row: 2; }
 
   /* Help is one plain line: muted, never italic. */
   .rm-help { margin: 2px 0 8px; font-size: 12px; line-height: 1.45; font-style: normal; color: var(--wa-muted); overflow-wrap: anywhere; }
@@ -1026,39 +1048,28 @@ export const roomsViewStyles = css`
   .rm-help code, .rm-card code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   .rm-stack .field { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 2px 0; }
   .rm-stack .field.entity-field > :not(:first-child) { grid-column: 1; }
-  .rm-card .field :is(input[type=text], input[type=number], select) {
+  .rm-layout .field :is(input[type=text], input[type=number], select) {
     height: 30px; min-height: 30px; padding: 0 9px; font-size: 13px; border-radius: 9px;
     border-color: var(--wa-line-strong); background-color: var(--wa-field);
   }
-  .rm-card .field .ent-box input[type=text] { padding-left: 32px; padding-right: 30px; }
-  .rm-card .field.check { grid-template-columns: minmax(0, 1fr) auto; min-height: 30px; padding: 0; font-size: 13px; gap: 10px; }
-  .rm-card .field.check > span { color: var(--wa-ink); font-size: 13px; }
+  .rm-layout .field .ent-box input[type=text] { padding-left: 32px; padding-right: 30px; }
+  .rm-layout .field.check { grid-template-columns: minmax(0, 1fr) auto; min-height: 30px; padding: 0; font-size: 13px; gap: 10px; }
+  .rm-layout .field.check > span { color: var(--wa-ink); font-size: 13.5px; }
   /* A picked entity wraps its name, id and state rather than cutting them
      short; the box grows a line instead. */
-  .rm-card .ent-chosen { height: auto; min-height: 28px; }
-  .rm-card button.ent-pick { flex-wrap: wrap; row-gap: 0; padding-top: 3px; padding-bottom: 3px; }
-  .rm-card .ent-pick :is(.ent-name, .ent-id, .ent-state) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; max-width: none; }
-  .rm-card .ent-pick .ent-id { flex: 0 1 auto; }
+  .rm-layout .ent-chosen { height: auto; min-height: 28px; }
+  .rm-layout button.ent-pick { flex-wrap: wrap; row-gap: 0; padding-top: 3px; padding-bottom: 3px; }
+  .rm-layout .ent-pick :is(.ent-name, .ent-id, .ent-state) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; max-width: none; }
+  .rm-layout .ent-pick .ent-id { flex: 0 1 auto; }
   .rm-dirty { display: inline-block; width: 7px; height: 7px; margin-left: 7px; vertical-align: middle; border-radius: 50%; background: var(--rm-hue); }
 
-  /* The cards: plain, the Rooms hue only on the lit outline of the card at
-     the top, the icon chip and the picked row's edge. */
-  .rm-card {
-    border-radius: var(--wa-lc-r, 16px); background: var(--wa-card); border: 1px solid var(--wa-line); color: var(--wa-ink);
-  }
-  .rm-card.rm-lit { --c: var(--rm-hue); --lo-fill: var(--wa-card); --lo-mid: var(--wa-card-mid); ${litOutline} }
-  /* The hue stays on the outline: the controls inside are neutral. */
-  .rm-card.rm-lit > * { --c: var(--wa-accent); }
-  .rm-eyebrow { font-size: 11px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--wa-muted); }
-  .rm-start .rm-eyebrow { color: var(--rm-hue); }
-  .rm-cap { font-size: 11px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--wa-soft); }
   /* Every button and link button: a visible one pixel outline, neutral. */
   .rm-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex: none;
-    height: 32px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+    height: 30px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer;
     text-decoration: none; color: var(--wa-ink); background: transparent; border: 1px solid var(--wa-line-strong);
   }
-  .rm-btn.rm-small { height: 24px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 400; color: var(--wa-soft); }
+  .rm-btn.rm-small { height: 26px; padding: 0 10px; font-size: 12px; }
   .rm-btn:hover:not(:disabled) { background: var(--wa-hover); }
   .rm-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   .rm-btn:disabled { opacity: .45; cursor: default; }
@@ -1070,107 +1081,90 @@ export const roomsViewStyles = css`
   select.rm-select:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   select.rm-select:disabled { opacity: .45; cursor: default; }
 
-  /* Switching: the chip, the line and the sensor, the switch at the
-     right end, When under a hairline. */
-  .rm-status {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
-    column-gap: 16px; row-gap: 12px; padding: 16px 18px;
-  }
-  .rm-ichip {
-    width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center;
-    border: 1px solid var(--rm-hue); color: var(--rm-hue);
-  }
-  .rm-ichip svg.ui-icon { width: 18px; height: 18px; stroke-width: 2; }
-  .rm-status-text { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-  .rm-now { margin: 0; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
-  .rm-now b { font-weight: 600; }
-  .rm-sensor-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--wa-muted); }
-  .rm-sensor-name, .rm-sensor-hint { overflow-wrap: anywhere; }
-  .rm-bermuda-ok { display: inline-flex; align-items: center; gap: 6px; color: var(--wa-green); overflow-wrap: anywhere; }
-  .rm-bermuda-ok svg.ui-icon { width: 13px; height: 13px; flex: none; stroke-width: 2.4; }
-  .rm-status-switch { min-width: 0; }
-  .rm-status > .rm-status-switch { grid-column: 3; grid-row: 1; }
-  .rm-status-wide { grid-column: 1 / -1; }
-  .rm-status > .rm-help.rm-main-house { margin: 0; }
-  .rm-help.rm-phone-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-  .rm-sensor-edit { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--wa-line); }
-  .rm-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-top: 12px; border-top: 1px solid var(--wa-line); }
-  .rm-when-l { font-size: 12px; color: var(--wa-muted); }
-  .seg.rm-seg { flex: 0 1 auto; max-width: 100%; height: auto; min-height: 30px; flex-wrap: wrap; }
+  /* The switch and the sensor. */
+  .rm-now.off { color: var(--wa-muted); }
+  .rm-sensor-row .rm-li-l { flex-basis: 140px; color: var(--wa-ink); }
+  .rm-sensor-line { gap: 1px; }
+  .rm-sensor-name { font-weight: 500; overflow-wrap: anywhere; }
+  .rm-sensor-line > small { font-size: 12px; color: var(--wa-muted); overflow-wrap: anywhere; }
+  .rm-bermuda-ok { display: inline-flex; align-items: center; gap: 5px; }
+  .rm-bermuda-ok svg.ui-icon { width: 12px; height: 12px; flex: none; stroke-width: 2.4; color: var(--wa-green); }
+  .rm-sensor-edit { display: flex; flex-direction: column; gap: 4px; }
+  .rm-when { flex-wrap: wrap; align-items: flex-start; }
+  .rm-when > .rm-li-l { flex-basis: 140px; padding-top: 6px; }
+  .rm-when > .rm-li-v { flex: 1 1 220px; gap: 5px; }
+  .seg.rm-seg { flex: 0 1 auto; align-self: flex-start; max-width: 100%; height: auto; min-height: 30px; flex-wrap: wrap; }
   .seg.rm-seg button { min-height: 26px; padding: 3px 11px; font-size: 12px; font-weight: 500; letter-spacing: 0; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; text-align: center; }
   .seg.rm-seg button:disabled { opacity: .45; cursor: default; }
-  .rm-when-help { flex: 1 1 220px; min-width: 0; font-size: 12px; line-height: 1.4; color: var(--wa-muted); overflow-wrap: anywhere; }
-  @container (max-width: 560px) {
-    .rm-status { grid-template-columns: auto minmax(0, 1fr); }
-    .rm-status > .rm-status-switch { grid-column: 1 / -1; grid-row: auto; }
-  }
   .rm-reading { display: flex; align-items: flex-start; gap: 8px; margin: 2px 0; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
   .rm-dot { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--wa-line-strong); }
   .rm-dot.ok { background: var(--wa-green); }
   .rm-dot.warn { background: var(--wa-amber); }
+  @container (max-width: 560px) {
+    .rm-sensor-row { flex-wrap: wrap; }
+    .rm-sensor-row .rm-li-l, .rm-when > .rm-li-l { flex-basis: 100%; padding-top: 0; }
+    .rm-sensor-row > .rm-li-v { flex-basis: calc(100% - 90px); }
+  }
 
-  .rm-now.off { color: var(--wa-soft); }
-  /* How it works: three numbered steps in one row, closed for good by Got it. */
-  .rm-intro {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 8px;
-    margin-bottom: 14px; padding: 12px 14px 12px 16px; border-radius: var(--wa-lc-r, 16px);
-    border: 1px dashed var(--wa-line-strong); background: var(--wa-panel);
+  /* How it works: three small numbered steps in a row, and Got it. */
+  .rm-intro { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+  ol.rm-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .rm-step {
+    display: flex; align-items: flex-start; gap: 8px; padding: 9px 10px; border-radius: 12px;
+    font-size: 12.5px; line-height: 1.4; color: var(--wa-soft); overflow-wrap: anywhere;
+    background: var(--rm-list-bg); box-shadow: inset 0 0 0 1px var(--rm-list-line);
   }
-  .rm-intro-head { grid-column: 1; }
-  .rm-intro-x { grid-column: 2; grid-row: 1; }
-  ol.rm-steps { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .rm-step { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; line-height: 1.45; color: var(--wa-ink); overflow-wrap: anywhere; }
   .rm-step-n {
-    flex: none; width: 22px; height: 22px; border-radius: 999px; display: grid; place-items: center;
-    font-size: 12px; font-weight: 600; color: var(--rm-hue); border: 1px solid var(--rm-hue);
+    flex: none; width: 20px; height: 20px; border-radius: 999px; display: grid; place-items: center;
+    font-size: 11px; font-weight: 600; color: var(--wa-ink); background: color-mix(in srgb, var(--rm-hue) 32%, var(--rm-list-bg));
   }
-  @container (max-width: 640px) { ol.rm-steps { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+  button.rm-intro-x {
+    align-self: start; padding: 4px 6px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 12px;
+    color: var(--wa-muted); cursor: pointer; white-space: nowrap;
+  }
+  button.rm-intro-x:hover { color: var(--wa-ink); background: var(--wa-hover); }
+  button.rm-intro-x:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  @container (max-width: 640px) {
+    .rm-intro { grid-template-columns: minmax(0, 1fr); }
+    ol.rm-steps { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    button.rm-intro-x { justify-self: end; }
+  }
 
   /* Start here: no sensor picked yet. */
-  .rm-start { display: flex; flex-direction: column; gap: 10px; padding: 18px; }
-  .rm-start-title { margin: 0; font-size: 18px; font-weight: 500; letter-spacing: -.015em; text-transform: none; color: var(--wa-ink); overflow-wrap: anywhere; }
-  .rm-pitch { margin: 0; max-width: 640px; font-size: 13px; line-height: 1.5; color: var(--wa-soft); overflow-wrap: anywhere; }
+  .rm-start-h { color: var(--rm-hue); }
+  .rm-start-body { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; padding-bottom: 12px; }
+  .rm-start-title { font-size: 15px; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+  .rm-pitch { margin: 0; max-width: 640px; font-size: 12.5px; line-height: 1.5; color: var(--wa-soft); overflow-wrap: anywhere; }
   .rm-start-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
-  .rm-start-row > .rm-stack { flex: 1 1 280px; min-width: 0; }
+  .rm-start-row > .rm-stack { flex: 1 1 260px; min-width: 0; }
   .rm-start-row > .rm-bermuda-link { margin-bottom: 2px; }
-  .rm-start > .rm-help { margin: 0; }
-  .rm-start-switch { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--wa-line); }
+  .rm-start-body > .rm-help { margin: 0; }
 
-  /* The rules: a head of two small capitals, the floors, a row per room. */
-  .rm-rules { display: flex; flex-direction: column; overflow: hidden; }
-  .rm-rules-head { display: flex; align-items: baseline; gap: 10px; padding: 14px 16px 8px; }
-  .rm-rules-head > .rm-cap:first-child { flex: 1; }
+  /* When I walk into: a row per room, its page picker and a chevron. */
   .rm-group { display: flex; flex-direction: column; }
-  /* Switching off: the rooms dim, still there to edit, and one line says why. */
-  .rm-off-note { display: flex; align-items: flex-start; gap: 8px; margin: 0 16px 6px; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.45; color: var(--wa-soft); background: var(--wa-panel); overflow-wrap: anywhere; }
-  .rm-off-note .rm-dot { margin-top: 5px; }
+  .rm-off-note { color: var(--wa-soft); }
   .rm-rules.off :is(.rm-group, .rm-else) { opacity: .55; transition: opacity .15s ease; }
   .rm-rules.off :is(.rm-group, .rm-else):is(:hover, :focus-within) { opacity: 1; }
-  .rm-floor { padding: 8px 16px 4px; font-size: 11.5px; color: var(--wa-faint); overflow-wrap: anywhere; }
+  .rm-li.rm-floor { min-height: 0; padding-top: 7px; padding-bottom: 5px; font-size: 11.5px; color: var(--wa-faint); overflow-wrap: anywhere; }
   ul.rm-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .rm-row {
-    display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 16px; cursor: pointer;
-    transition: background-color .15s ease;
-  }
+  li.rm-row { cursor: pointer; transition: background-color .15s ease; }
   li.rm-row:hover { background: var(--wa-hover); }
-  li.rm-row.on { background: var(--wa-raise); box-shadow: inset 2px 0 0 var(--rm-hue); }
-  /* On the raised and hovered fills the controls' outline is lifted, so it
-     stays visible. */
-  li.rm-row:is(.on, :hover) :is(select.rm-select, button.rm-row-x) { border-color: color-mix(in srgb, var(--wa-ink) 26%, var(--wa-raise)); }
-  .rm-row-room { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
+  li.rm-row.on { background: color-mix(in srgb, var(--rm-hue) 9%, var(--rm-list-bg)); }
+  li.rm-row:is(.on, :hover) :is(select.rm-select, button.rm-row-x) { border-color: color-mix(in srgb, var(--wa-ink) 26%, var(--rm-list-bg)); }
+  .rm-row-room { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
   button.rm-row-name {
-    padding: 0; border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 500; text-align: left;
+    padding: 0; border: 0; background: transparent; font: inherit; font-size: 13.5px; font-weight: 500; text-align: left;
     color: var(--wa-ink); cursor: pointer; overflow-wrap: anywhere; border-radius: 4px;
   }
   button.rm-row-name:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   .rm-row-sub { flex-basis: 100%; font-size: 12px; line-height: 1.35; color: var(--wa-muted); overflow-wrap: anywhere; }
-  .rm-arrow { flex: none; display: inline-flex; color: var(--wa-faint); }
-  .rm-arrow svg.ui-icon { width: 16px; height: 16px; }
-  .rm-row-page { flex: 0 0 260px; min-width: 0; display: flex; align-items: center; gap: 8px; }
-  .rm-row-page > select.rm-select { flex: 1 1 auto; }
-  .rm-row-end { flex: 0 0 26px; display: flex; justify-content: flex-end; }
+  .rm-row-page { flex: 0 1 220px; min-width: 0; display: flex; justify-content: flex-end; }
+  .rm-row-page > select.rm-select { flex: 0 1 auto; width: auto; }
+  .rm-row-chev { flex: none; width: 14px; display: inline-flex; color: var(--wa-faint); transition: transform .15s ease; }
+  .rm-row-chev svg.ui-icon { width: 13px; height: 13px; }
+  li.rm-row.on .rm-row-chev { transform: rotate(90deg); color: var(--wa-ink); }
   button.rm-row-x {
-    width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 999px; cursor: pointer;
+    flex: none; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 999px; cursor: pointer;
     color: var(--wa-muted); background: transparent; border: 1px solid var(--wa-line-strong); opacity: 0;
   }
   li.rm-row:hover button.rm-row-x, li.rm-row:focus-within button.rm-row-x, li.rm-row.on button.rm-row-x { opacity: 1; }
@@ -1179,40 +1173,28 @@ export const roomsViewStyles = css`
   button.rm-row-x:focus-visible { outline: none; opacity: 1; box-shadow: var(--wa-ring); }
   button.rm-row-x:disabled { cursor: default; }
   button.rm-row-x svg.ui-icon { width: 12px; height: 12px; }
-  .rm-else { margin-top: 6px; padding-top: 12px; padding-bottom: 12px; cursor: default; border-top: 1px solid var(--wa-line); background: var(--wa-panel); }
-  .rm-else-name { font-size: 14px; font-weight: 500; }
-  /* One screen of the page, small, beside each picker; an empty box when
-     there is none. */
-  .rm-thumb { flex: none; display: block; width: var(--rm-thumb-w); }
-  .rm-thumb .wa-watch { margin: 0; }
-  .rm-thumb.empty { height: var(--rm-screen-h); border-radius: 6px; border: 1px dashed var(--wa-line-strong); }
-  .rm-thumb.phone { width: auto; min-width: var(--rm-thumb-w); }
-  .rm-thumb.phone.empty { height: var(--rm-thumb-h); border-radius: 7px; }
-  :is(.rm-stage-body, .rm-thumb) .wa-watch > .wp-screen { max-height: var(--rm-screen-h); }
-  :is(.rm-stage-body, .rm-thumb) .wa-phone-area > .wp-screen { max-height: var(--rm-screen-h); overflow: hidden; }
-  :is(.rm-stage-body, .rm-thumb) .wp-fold { display: none; }
-  @container (max-width: 640px) {
-    .rm-row { flex-wrap: wrap; row-gap: 8px; }
-    .rm-row-room { flex-basis: calc(100% - 40px); }
-    .rm-arrow { display: none; }
-    .rm-row-page { flex: 1 1 auto; }
-    .rm-row-end { order: 0; }
-    .rm-row > .rm-row-room { order: -1; }
+  .rm-else { cursor: default; }
+  .rm-else-name { font-size: 13.5px; font-weight: 500; }
+  @container (max-width: 520px) {
+    .rm-row { flex-wrap: wrap; row-gap: 6px; }
+    .rm-row-room { flex-basis: calc(100% - 70px); }
+    .rm-row-page { flex: 1 1 auto; order: 3; justify-content: flex-start; }
   }
-  .rm-none { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; }
-  .rm-none b { font-size: 13px; font-weight: 600; }
+  .rm-none { display: flex; flex-direction: column; gap: 3px; }
+  .rm-none b { font-size: 13.5px; font-weight: 600; }
   .rm-none span { font-size: 12px; line-height: 1.45; color: var(--wa-muted); }
-  /* The fold under the rules: the areas not listed yet and the name field. */
+  /* A row that opens more: the areas not listed yet, or the folded list. */
   button.rm-fold {
-    display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 16px; font: inherit; font-size: 12.5px;
-    text-align: left; cursor: pointer; color: var(--wa-muted); background: transparent; border: 0; border-top: 1px solid var(--wa-line);
+    width: 100%; margin: 0; border-left: 0; border-right: 0; border-bottom: 0; font: inherit; font-size: 13.5px; text-align: left;
+    cursor: pointer; color: var(--wa-soft); background: transparent;
   }
+  button.rm-fold > span:first-child { flex: 1 1 auto; min-width: 0; }
   button.rm-fold:hover { background: var(--wa-hover); color: var(--wa-ink); }
-  button.rm-fold:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .rm-chev { display: inline-flex; flex: none; transition: transform .15s ease; }
-  .rm-chev svg.ui-icon { width: 12px; height: 12px; stroke-width: 2.2; }
+  button.rm-fold:focus-visible { outline: none; box-shadow: inset var(--wa-ring); }
+  .rm-chev { display: inline-flex; flex: none; color: var(--wa-faint); transition: transform .15s ease; }
+  .rm-chev svg.ui-icon { width: 13px; height: 13px; }
   [aria-expanded="true"] > .rm-chev { transform: rotate(90deg); }
-  .rm-more { display: flex; flex-direction: column; gap: 10px; padding: 0 16px 14px; }
+  .rm-more { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; padding-bottom: 12px; }
   .rm-areas { display: flex; flex-wrap: wrap; gap: 6px; }
   .rm-areas-help { width: 100%; margin: 2px 0 0; }
   button.rm-area {
@@ -1229,28 +1211,32 @@ export const roomsViewStyles = css`
   .rm-add-room input:focus-visible { outline: none; border-color: var(--wa-accent); box-shadow: var(--wa-ring); }
   .rm-more > .rm-help { margin: -4px 0 0; }
 
-  /* Point control's own tab: the line and where the room comes from, then
-     the picked room's targets and the switches. */
-  .rm-point-intro { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-items: start; padding: 16px 18px 6px; }
-  .rm-point-page .rm-point-body { padding: 4px 18px 16px; }
-  .rm-warn { color: var(--wa-amber); }
-  button.rm-folded { border-top: 0; color: var(--wa-soft); }
-  .rm-point-sub { font-size: 12px; color: var(--wa-muted); overflow-wrap: anywhere; }
-  .rm-point-body { display: flex; flex-direction: column; padding: 2px 16px 14px 38px; }
-  @container (max-width: 560px) { .rm-point-body { padding-left: 16px; } }
-  .rm-point-room { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--wa-muted); }
-  .rm-point-room > select.rm-select { flex: 0 1 260px; }
-  .rm-sub-h { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; font-size: 12px; color: var(--wa-muted); }
-  .rm-sub-h > span { flex: 1; }
-  .rm-sub-h button.lc-btn { height: 26px; font-size: 12px; font-weight: 500; border: 1px solid var(--wa-line-strong); background: transparent; }
-  .rm-switch { margin-top: 6px; }
+  /* The picked room's preview, under its row: one screen of its page. */
+  .rm-li.rm-pv { display: block; padding: 12px 14px 10px; background: color-mix(in srgb, var(--rm-hue) 4%, var(--rm-list-bg)); }
+  .rm-pv-in { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .rm-pv-note { font-size: 12px; line-height: 1.4; color: var(--wa-muted); text-align: center; overflow-wrap: anywhere; }
+  .rm-pv-body { display: flex; justify-content: center; max-width: 100%; }
+  .rm-pv-body .wa-watch { margin: 0; }
+  .rm-pv-body .wa-watch > .wp-screen { max-height: var(--rm-screen-h); }
+  .rm-pv-body .wa-phone-area > .wp-screen { max-height: var(--rm-screen-h); overflow: hidden; }
+  .rm-pv-body .wp-fold { display: none; }
+  .rm-pv-foot { font-size: 11.5px; line-height: 1.4; color: var(--wa-faint); text-align: center; overflow-wrap: anywhere; }
+  /* A plain watch screen: the page's name, or why there is none, on the
+     watch's black. */
+  .wp-screen.rm-screen { display: grid; place-items: center; padding: 20px; text-align: center; }
+  .wp-screen.rm-screen span { font-size: 15px; font-weight: 600; color: var(--wa-face-muted); overflow-wrap: anywhere; }
+  .wp-screen.rm-screen.blank span { font-size: 13px; font-weight: 500; line-height: 1.4; }
+
+  /* Point control: the room, its things, then Every room. */
+  .rm-point-note { display: block; }
+  .rm-point-note > button.rm-link { margin-left: 4px; }
+  .rm-point-room { flex-wrap: wrap; }
+  .rm-point-room > .rm-li-l { flex-basis: 140px; }
+  .rm-point-room > select.rm-select { flex: 0 1 240px; }
+  .rm-things .rm-li-t > span:first-child { color: var(--wa-ink); }
   .rm-switch .rm-help { margin: 0 0 4px; }
-  .rm-point-switches { margin-top: 8px; padding-top: 2px; border-top: 1px solid var(--wa-line); }
-  .rm-when.rm-aim { padding-top: 4px; border-top: 0; }
-  .rm-target {
-    display: grid; grid-template-columns: 64px minmax(0, 1fr) 28px; gap: 10px; align-items: start;
-    margin: 8px 0; padding: 10px; border: 1px solid var(--wa-line); border-radius: var(--wa-r-md, 12px); background: var(--wa-field);
-  }
+  .rm-aim > .rm-li-l { flex-basis: 140px; }
+  .rm-target { display: grid; grid-template-columns: 64px minmax(0, 1fr) 28px; gap: 10px; align-items: start; }
   .rm-target-fields { min-width: 0; }
   .rm-dial { width: 64px; height: 64px; touch-action: none; cursor: grab; display: block; border-radius: 50%; }
   .rm-dial:active { cursor: grabbing; }
@@ -1263,7 +1249,7 @@ export const roomsViewStyles = css`
   .rm-dial-tip { fill: var(--wa-ink); }
   .rm-dial-hub { fill: var(--wa-ink); }
   .rm-heading-box { display: inline-flex; align-items: center; gap: 6px; }
-  .rm-card .rm-heading-box input { width: 72px; }
+  .rm-layout .rm-heading-box input { width: 72px; }
   .rm-compass { font-size: 12px; color: var(--wa-muted); white-space: nowrap; }
   .rm-remove {
     width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 8px;
@@ -1272,29 +1258,28 @@ export const roomsViewStyles = css`
   .rm-remove:hover:not(:disabled) { background: var(--wa-panel); color: var(--wa-ink); }
   .rm-remove:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   .rm-remove svg.ui-icon { width: 13px; height: 13px; }
-  .rm-add-target { margin: 4px 0 8px; }
-
-  /* The stage: the lit card (the watch editors' recipe, its edge in the
-     Rooms hue), the picked room over the watch, one line at its foot. */
-  .column.canvas.rm-side { gap: 0; }
-  .column.canvas > .card.canvas-card.rm-canvas { min-height: 0; flex: none; }
-  .rm-stage-head { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px 0; }
-  .rm-stage-title { font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
-  .rm-stage-note { font-size: 12px; line-height: 1.4; color: var(--wa-muted); overflow-wrap: anywhere; }
-  .canvas-card.lit .stage-area.rm-stage-area { flex: none; align-items: center; justify-content: center; padding: 18px 12px 24px; }
-  .canvas-card.lit .stage-area > .rm-stage-body { display: flex; justify-content: center; max-width: 100%; padding-bottom: 32px; }
-  .rm-stage-foot { margin: 0; padding: 0 16px 16px; font-size: 12px; line-height: 1.45; color: var(--wa-muted); overflow-wrap: anywhere; }
-  /* A plain watch screen: the page's name, or why there is none, on the
-     watch's black. */
-  .wp-screen.rm-screen { display: grid; place-items: center; padding: 20px; text-align: center; }
-  .wp-screen.rm-screen span { font-size: 15px; font-weight: 600; color: var(--wa-face-muted); overflow-wrap: anywhere; }
-  .wp-screen.rm-screen.blank span { font-size: 13px; font-weight: 500; line-height: 1.4; }
-  /* No rooms yet: a dashed watch and one line. */
-  .canvas-card.lit .stage-area.rm-empty { flex-direction: column; gap: 18px; padding: 24px 20px 40px; text-align: center; }
-  .rm-empty-watch {
-    width: 180px; height: 218px; border-radius: 50px; display: grid; place-items: center;
-    border: 1.5px dashed var(--wa-line-strong); color: var(--wa-stage-hue);
+  @container (max-width: 520px) {
+    .rm-point-room > .rm-li-l, .rm-aim > .rm-li-l { flex-basis: 100%; }
+    .rm-point-room > .rm-li-end { margin-left: 0; text-align: left; }
   }
-  .rm-empty-watch svg.ui-icon { width: 42px; height: 42px; stroke-width: 1.6; }
-  .rm-empty-text { max-width: 280px; font-size: 13px; line-height: 1.5; color: var(--wa-muted); }
+
+  /* History, the editor's own, as the last row: its name at the left and a
+     chevron, anything it warns of at the right. */
+  .rm-foot:not(:has(.cf-bar)), .rm-foot-list:not(:has(.cf-bar)) { display: none; }
+  .rm-li.rm-foot { display: block; padding: 0; }
+  .rm-foot .cf-bar {
+    position: static; display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; min-height: 44px;
+    margin: 0; padding: 0 14px 0 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  }
+  .rm-foot .cf-text { flex: 0 1 auto; text-align: right; }
+  .rm-foot .cf-btn.cf-history-btn {
+    flex: 1 1 auto; display: flex; align-items: center; gap: 8px; align-self: stretch; min-height: 44px; padding: 0 14px;
+    border-radius: 0; font-size: 13.5px; font-weight: 400; text-align: left; color: var(--wa-ink); background: none;
+  }
+  .rm-foot .cf-btn.cf-history-btn::after {
+    content: ""; margin-left: auto; width: 6px; height: 6px; flex: none;
+    border: solid var(--wa-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg);
+  }
+  .rm-foot .cf-btn.cf-history-btn:hover, .rm-foot .cf-btn.cf-history-btn[aria-expanded="true"] { background: var(--wa-hover); color: var(--wa-ink); }
+  .rm-foot .cf-btn.cf-history-btn:focus-visible { box-shadow: inset var(--wa-ring); }
 `;

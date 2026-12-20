@@ -139,25 +139,44 @@ describe("the HTTP actions screen, shared by every watch", () => {
     return { el, bar: barOf(flat((el.render as () => unknown).call(el))) };
   }
 
-  it("has no watch picker and no way back, and says it is shared", () => {
-    const { bar } = shared();
+  it("has no watch picker, goes back to Shared, and says in ··· that it is shared, with the way to Camera framing", () => {
+    const { el, bar } = shared();
     expect(bar).toContain(`class="wa-bar`);
-    expect(bar).toContain("Shared by every watch and phone.");
-    expect(bar).not.toContain("tb-back");
+    expect(bar).toContain("tb-back");
+    expect(bar).toContain("<span>Shared</span>");
+    expect(bar).toContain(">HTTP actions</h2>");
     expect(bar).not.toContain(">Complications</span>");
     expect(bar).not.toMatch(/watch-picker/);
     expect(bar).not.toContain(`class="help"`);
+    el.topMenuOpen = true;
+    const open = barOf(flat((el.render as () => unknown).call(el)));
+    expect(open).toContain("Shared by every watch and phone.");
+    expect(open).toContain(">Camera framing</button>");
   });
 
-  it("says in its foot only what a first save does and the size: when it was saved and who has it are the header's", () => {
+  it("says the count and the size in the bar, the waiting state as a tag, and when it was saved and who has it in ···", () => {
     const { el } = shared();
-    const foot = (record: Record<string, unknown>) => flat((el.renderFoot as (r: unknown, d: unknown) => unknown).call(el, record, { document: { actions: [] } }));
+    const meta = flat((el.renderBarMeta as (d: unknown) => unknown).call(el, { document: { actions: [] } }));
+    expect(meta).toContain("0 actions · ");
+    expect(meta).toMatch(/of \d/);
     const saved = { revision: 3, hash: null, updated_at: new Date(Date.now() - 5 * 60_000).toISOString(), updated_by: "panel", handed_over: [], delivered: { "shared-w1": 3 } };
-    const text = foot(saved);
-    expect(text).toContain(`class="ha-foot"`);
-    expect(text).toMatch(/of \d/);
-    for (const said of ["Saved here", "5 min ago", "Waiting for", "ha-foot-dot"]) expect(text).not.toContain(said);
-    expect(foot({ ...saved, revision: 0 })).toContain("Not saved yet. The first save makes the library.");
+    el.record = saved;
+    const tag = flat((el.renderWaitTag as () => unknown).call(el));
+    expect(tag).toContain("Waiting for the watch");
+    expect(tag).toContain("Chen's Watch");
+    el.topMenuOpen = true;
+    const menu = (record: Record<string, unknown>) => {
+      el.record = record;
+      return flat((el.renderTopMenu as (d: unknown, c: boolean) => unknown).call(el, undefined, false));
+    };
+    const text = menu(saved);
+    expect(text).toContain("Saved ");
+    expect(text).toContain("saved here");
+    expect(text).toContain("Synced: Jesse's Watch.");
+    expect(menu({ ...saved, revision: 0 })).toContain("Not saved yet. The first save makes the library.");
+    // Every watch has it: no tag.
+    el.record = { ...saved, delivered: { "shared-w1": 3, "shared-w2": 3 } };
+    expect(flat((el.renderWaitTag as () => unknown).call(el))).toBe("");
   });
 
   it("takes no watch from the panel", () => {

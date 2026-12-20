@@ -164,7 +164,7 @@ import { stacksStyles } from "./stacks.js";
 import { SETTINGS_GROUPS } from "./watch-settings-nav.js";
 import { type WatchAppSync, readWatchAppSync, summaryUnknown, summaryWatchAppSyncs, watchAppSyncKey } from "./watch-app-sync.js";
 import { type PickerForm, type TabMemory, browseAllTab, designAddressStep, listPageEscape, listPageLead, listPageShown, listPageState, listPageStyles, listsReady, pickTab, pickerSurfaceClass, restoreTab } from "./list-page.js";
-import { COMP_SEARCH_PLACEHOLDER, EMPTY_DESIGN_TEXT, type DesignSearchText, deleteEmptyAsk, deleteEmptyDone, designSearchText, designTextMatches, deviceStripNote, foldShelf, isEmptyDesign, queueAfterFailure, queueDeviceTick, queueOrder, shelfFoldCount } from "./complication-cards.js";
+import { COMP_SEARCH_PLACEHOLDER, EMPTY_DESIGN_TEXT, type DesignSearchText, cardDevicesWord, deleteEmptyAsk, deleteEmptyDone, designSearchText, designTextMatches, deviceStripNote, foldShelf, isEmptyDesign, queueAfterFailure, queueDeviceTick, queueOrder, shapeChoices, shapeHeadIcon, shapeHeadLine, shapeHue, shelfChipText, shelfFoldCount, splitPickerTabs } from "./complication-cards.js";
 import { askNewPageOn, deviceTabsStyles, focusedOnBoard, noteBoardFocus, renderDeviceTabs, tabIcon } from "./library/device-tabs.js";
 import { compile, deriveDataSources, elementKeys, keyFor, mergeSplitRenders, parseValueDocument, splitDocuments, type Compiled } from "./compiler.js";
 import {
@@ -12395,7 +12395,6 @@ export class WristAssistantPanel extends LitElement {
       // every watch, so it is handed no watch and follows none.
       case "http-actions": return renderWatchHttpActionsView({
         hass: this.hass, owners: this.owners, narrow: this.narrow, icons: this.icons, iconsTick: this.iconsTick,
-        barHost: this.watchBarHost,
         onLoaded: () => this.requestUpdate(),
       });
       // A watch's complications are its column on the Complications board
@@ -12410,7 +12409,6 @@ export class WristAssistantPanel extends LitElement {
       case "cameras": return renderWatchCamerasView({
         hass: this.hass, narrow: this.narrow,
         devices: this.myTestDevices(),
-        barHost: this.watchBarHost,
         onLoaded: () => this.requestUpdate(),
       });
       // The Home map, on `/home-map`: the home's map editor, handed no watch
@@ -12618,7 +12616,9 @@ export class WristAssistantPanel extends LitElement {
     // follows it.
     const screen = watchScreenOf(this.route);
     // The Home map has its own tab and draws its own bar, so no row over it.
-    if (screen?.id === "home-map") return this.renderWatchScreen(screen.id, this.sharedWatch);
+    // HTTP actions and Camera framing draw their own bar too, as the editors
+    // do: back to Shared, the name, the save state and ···.
+    if (screen?.id === "home-map" || screen?.id === "http-actions" || screen?.id === "cameras") return this.renderWatchScreen(screen.id, this.sharedWatch);
     if (screen !== undefined) return this.withWatchRow(this.renderWatchScreen(screen.id, this.sharedWatch));
     // Worked out again on this draw: the bar and the stage share the one reading.
     this.frameLayout = undefined;
@@ -13679,15 +13679,7 @@ export class WristAssistantPanel extends LitElement {
    */
   private renderPickerShapes(rows: readonly PickerRow[], offered: readonly FamilyKind[]) {
     const filter = this.pickerFilter;
-    const controls = rows.filter((r) => r.open.item.kind === "record" && hasControlOf(r.open.item.record)).length;
-    const shapes = offered
-      .map((f) => ({ key: f, label: familyTitle(f), count: rows.filter((r) => familiesOfItem(r.open.item).includes(f)).length }))
-      .filter((o) => o.count > 0 || o.key === filter);
-    const options = [
-      { key: "all" as const, label: "All", count: rows.length },
-      ...shapes,
-      ...(controls > 0 || filter === "control" ? [{ key: "control" as const, label: "Control", count: controls }] : []),
-    ];
+    const options = this.pickerShapeChoices(rows, offered);
     return html`<label class="pk-shape">
       <span class="pk-shape-lead">Shape</span>
       <select aria-label="Show one shape" .value=${filter}
@@ -13695,6 +13687,154 @@ export class WristAssistantPanel extends LitElement {
         ${options.map((o) => html`<option value=${o.key} ?selected=${o.key === filter}>${o.label} (${o.count})</option>`)}
       </select>
     </label>`;
+  }
+
+  /** The Shape menu's and the Shape segment's options (`shapeChoices`),
+   * counted over what the tab and the search have left. */
+  private pickerShapeChoices(rows: readonly PickerRow[], offered: readonly FamilyKind[]) {
+    const controls = rows.filter((r) => r.open.item.kind === "record" && hasControlOf(r.open.item.record)).length;
+    const shapes = offered.map((f) => ({ key: f, label: familyTitle(f), count: rows.filter((r) => familiesOfItem(r.open.item).includes(f)).length }));
+    return shapeChoices<FamilyKind>(this.pickerFilter, shapes, rows.length, controls);
+  }
+
+  // ── the list page's tool row (mock "Complications tab") ───────────────
+
+  /** The page's one tool row: Cards or Board, the shape as a segment, All
+   * and every device as a chip with its color and count, the designs on no
+   * device in amber, then ··· with Preview and Multi select. The dialog over
+   * the editor keeps its own head. */
+  private renderListTools(tabs: readonly PickerTab[], current: string, searched: readonly PickerRow[]) {
+    return html`<div class="cl-tools">
+      ${renderViewSwitch(phoneView("complications", this.compView), (v) => this.setCompView(v), "complications")}
+      ${this.ownerBusy ? nothing : html`${this.renderListShapes(searched, this.tabFamilies(current))}
+        ${this.renderListChips(tabs, current)}
+        ${this.renderListMore()}`}
+    </div>`;
+  }
+
+  /** The shape as a segment: All shapes, then the shapes this tab can show.
+   * The count of each is in its tooltip. */
+  private renderListShapes(rows: readonly PickerRow[], offered: readonly FamilyKind[]) {
+    const filter = this.pickerFilter;
+    return html`<div class="cl-seg cl-shapes" role="group" aria-label="Show one shape">
+      ${this.pickerShapeChoices(rows, offered).map((o) => {
+        const on = o.key === filter;
+        return html`<button type="button" class="cl-seg-opt ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"}
+          title=${`${o.key === "all" ? "Every shape" : o.label}: ${o.count}`}
+          @click=${() => { this.pickerFilter = o.key; }}>${o.key === "all" ? "All shapes" : o.label}</button>`;
+      })}
+    </div>`;
+  }
+
+  /** All, the devices as chips in their colors with their counts, "+N more"
+   * for the devices with nothing on them, and the designs on no device as
+   * an amber chip at the end. Still tabs: the grid is their panel. */
+  private renderListChips(tabs: readonly PickerTab[], current: string) {
+    const row = splitPickerTabs(tabs, current);
+    const chip = (tab: PickerTab, label: string, amber = false) => {
+      const on = tab.key === current;
+      const device = tab.kind !== "all" && tab.kind !== "library";
+      return html`<button type="button" role="tab" class="cl-chip ${amber ? "amber" : ""} ${on ? "on" : ""}" id=${`pk-tab-${tab.key}`}
+        aria-selected=${on ? "true" : "false"} aria-controls="pk-tabpanel" style=${device ? this.deviceStyle(tab.key) : nothing}
+        @click=${() => this.pickPickerTab(tab.key)}>${device ? html`<i class="cl-chip-dot" aria-hidden="true"></i>` : nothing}<span class="cl-chip-name">${label}</span>${amber ? nothing : html`<b class="cl-chip-n">${tab.count}</b>`}</button>`;
+    };
+    const open = this.secMenu === "cl-devs";
+    return html`<div class="cl-tabs" role="tablist" aria-label="Devices">
+      <div class="cl-chips">
+        ${row.all === undefined ? nothing : chip(row.all, "All")}
+        ${row.shown.map((tab) => chip(tab, tab.label))}
+      </div>
+      ${row.more.length === 0 ? nothing : html`<span class="cl-pop-w" role="presentation" data-sec-menu="cl-devs"
+        @keydown=${(e: KeyboardEvent) => this.listMenuKey(e, "cl-devs")}>
+        <button type="button" class="cl-chip" aria-haspopup="menu" aria-expanded=${open ? "true" : "false"}
+          title="The devices with nothing on them" @click=${() => this.toggleSecMenu("cl-devs", !open)}>+${row.more.length} more${uiIcon("chevron")}</button>
+        ${open ? html`<div class="pop-menu cl-pop" role="menu" aria-label="The devices with nothing on them">
+          ${row.more.map((tab) => html`<button type="button" class="row cl-pop-row" role="menuitem" style=${this.deviceStyle(tab.key)}
+            @click=${() => { this.toggleSecMenu("cl-devs", false); this.pickPickerTab(tab.key); }}>
+            <i class="cl-chip-dot" aria-hidden="true"></i><span>${tab.label}</span><b class="cl-chip-n">${tab.count}</b></button>`)}
+        </div>` : nothing}
+      </span>`}
+      ${row.shelf === undefined ? nothing : chip(row.shelf, shelfChipText(row.shelf.count), true)}
+    </div>`;
+  }
+
+  /** ···: how a card draws its picture (In a face or Close up), and Multi
+   * select. Lit while picking, so the mode is never hidden. */
+  private renderListMore() {
+    const open = this.secMenu === "cl-more";
+    const bare = this.pickerBare;
+    const picking = this.pickerSelecting;
+    const tick = (on: boolean) => (on ? html`<span class="cl-pop-tick">${uiIcon("check")}</span>` : nothing);
+    return html`<span class="cl-pop-w cl-more" data-sec-menu="cl-more" @keydown=${(e: KeyboardEvent) => this.listMenuKey(e, "cl-more")}>
+      <button type="button" class="cl-icon-btn ${open || picking ? "on" : ""}" aria-haspopup="menu" aria-expanded=${open ? "true" : "false"}
+        title="Preview and Multi select" aria-label="Preview and Multi select" @click=${() => this.toggleSecMenu("cl-more", !open)}>${uiIcon("more")}</button>
+      ${open ? html`<div class="pop-menu cl-pop" role="menu" aria-label="Preview and Multi select">
+        <span class="cl-pop-h">Preview</span>
+        <button type="button" class="row cl-pop-row" role="menuitemradio" aria-checked=${bare ? "false" : "true"}
+          title="Draw each complication where it sits on its device"
+          @click=${() => this.setPickerBare(false)}>${uiIcon("watch")}<span>In a face</span>${tick(!bare)}</button>
+        <button type="button" class="row cl-pop-row" role="menuitemradio" aria-checked=${bare ? "true" : "false"}
+          title="Draw the complication on its own, large, with no device round it"
+          @click=${() => this.setPickerBare(true)}>${uiIcon("expand")}<span>Close up</span>${tick(bare)}</button>
+        <span class="pop-sep" role="separator"></span>
+        <button type="button" class="row cl-pop-row" role="menuitemcheckbox" aria-checked=${picking ? "true" : "false"} ?disabled=${this.saving}
+          title=${picking ? "Back to opening one card at a time" : "Pick several cards and act on them together"}
+          @click=${() => { this.toggleSecMenu("cl-more", false); this.setPickerSelecting(!picking); }}>${uiIcon("checklist")}<span>Multi select</span>${tick(picking)}</button>
+      </div>` : nothing}
+    </span>`;
+  }
+
+  /** Escape in one of the list page's small menus shuts it, and nothing else. */
+  private listMenuKey(e: KeyboardEvent, id: string) {
+    if (e.key !== "Escape" || this.secMenu !== id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.toggleSecMenu(id, false);
+  }
+
+  /** A press on a list page card: anywhere but its own buttons opens it (or,
+   * while picking, picks it). Its buttons do their own thing. */
+  private listCardClick(e: Event, hit: () => void) {
+    const from = e.target instanceof Element ? e.target : undefined;
+    if (from?.closest("button, a, input, label, .pk-dup-menu, .pk-card-acts") != null) return;
+    hit();
+  }
+
+  /** A list page card's foot: the devices the design is on as small
+   * overlapping dots in their colors, then the one device's name, "2
+   * devices", or "Not on a device" in amber, and a chevron. A press on the
+   * dots opens the card's Devices menu. */
+  private renderListCardFoot(row: PickerRow, cardKey: string, hit: (() => void) | undefined) {
+    const seen = new Set<string>();
+    const placed = row.copies.filter((c) => {
+      if (seen.has(c.ownerId) || deviceKindOf(this.ownerOf(c.ownerId)) === "library") return false;
+      seen.add(c.ownerId);
+      return true;
+    });
+    const hidden = (c: PickerCopy<PickerItem>) => {
+      const rec = c.item.kind === "record" ? this.recordAt(c.ownerId, c.id) : undefined;
+      return rec !== undefined && this.rowHidden(rec);
+    };
+    const word = cardDevicesWord(placed.map((c) => this.ownerName(c.ownerId)));
+    const title = placed.length === 0
+      ? "On no device yet"
+      : `On ${placed.map((c) => (hidden(c) ? `${this.ownerName(c.ownerId)} (hidden from its list)` : this.ownerName(c.ownerId))).join(", ")}`;
+    const inner = html`${placed.length === 0 ? nothing : html`<span class="cl-dots" aria-hidden="true">${placed.slice(0, 5).map((c) =>
+      html`<i class=${hidden(c) ? "hid" : ""} style=${`background:${this.deviceColorOf(c.ownerId) ?? "var(--wa-muted)"}`}></i>`)}</span>`}
+      <span class="cl-on-t ${placed.length === 0 ? "none" : ""}">${word}</span>`;
+    const menu = this.pickerDupFor === cardKey;
+    return html`<div class="cl-card-foot">
+      ${row.open.item.kind === "record"
+        ? html`<button type="button" class="cl-on ${menu ? "open" : ""}" data-dup=${cardKey} aria-expanded=${menu ? "true" : "false"}
+            title=${`${title}. Change the devices.`} aria-label=${`Devices for ${row.name}: ${word}`} ?disabled=${this.saving}
+            @click=${() => {
+              if (this.pickerSelecting) hit?.();
+              else if (menu) this.closePickerDup();
+              else this.openPickerDup(cardKey);
+            }}>${inner}</button>`
+        : html`<span class="cl-on" title=${title}>${inner}</span>`}
+      <span class="cl-go" aria-hidden="true">${uiIcon("right")}</span>
+    </div>`;
   }
 
   /**
@@ -13877,9 +14017,14 @@ export class WristAssistantPanel extends LitElement {
    * and the foot are the same in both. The page has no title of its own (the
    * page's heading is it) and no Close, and its foot leaves New and Import to
    * the page's head; Escape there closes the Devices menu, then picking.
+   *
+   * The page draws its own tool row (`renderListTools`), its shape groups
+   * under colored heads and its cards with their devices as dots (mock
+   * "Complications tab"); the dialog keeps the look it had.
    */
   private renderPickerSurface(form: PickerForm) {
     const page = form === "page";
+    this.pickerPageForm = page;
     const d = this.draft;
     const devices = this.pickerDevices();
     const people = this.people();
@@ -13917,20 +14062,17 @@ export class WristAssistantPanel extends LitElement {
         : filter !== "all"
           ? `Nothing here has a ${familyTitle(filter)} shape.`
           : nothingOnText(tabs.find((t) => t.key === tab)?.kind ?? "all", ownerIsAndroid(this.ownerOf(tab)));
-    const top = html`<div class="pk-head">
-        ${page ? nothing : html`<h2>Your complications <span class="pk-head-count">${all.length}</span></h2>`}
-        ${page ? html`${renderViewSwitch(phoneView("complications", this.compView), (v) => this.setCompView(v), "complications")}
-          <span class="pk-vsep" aria-hidden="true"></span>` : nothing}
+    // The page's search is in the page's head, beside Gallery and import.
+    const top = page
+      ? html`${this.renderListTools(tabs, tab, searched)}
+        ${this.pickerSelecting ? this.renderPickerBar() : nothing}`
+      : html`<div class="pk-head">
+        <h2>Your complications <span class="pk-head-count">${all.length}</span></h2>
         ${this.ownerBusy ? nothing : this.renderPickerLook()}
         ${this.ownerBusy ? nothing : this.renderPickerSelect()}
         ${this.ownerBusy ? nothing : this.renderPickerShapes(searched, this.tabFamilies(tab))}
-        <label class="pk-search">
-          ${uiIcon("search")}
-          <input type="search" class="pk-search-input" .value=${this.pickerQuery}
-            placeholder=${this.narrow ? "Search" : COMP_SEARCH_PLACEHOLDER} aria-label="Search complications"
-            @input=${(e: Event) => { this.pickerQuery = (e.target as HTMLInputElement).value; }} />
-        </label>
-        ${page ? nothing : html`<button class="icon" title="Close" aria-label="Close" @click=${() => this.closePicker()}>${uiIcon("close")}</button>`}
+        ${this.renderPickerSearch()}
+        <button class="icon" title="Close" aria-label="Close" @click=${() => this.closePicker()}>${uiIcon("close")}</button>
       </div>
       ${this.ownerBusy ? nothing : this.renderPickerTabs(tabs, tab)}
       ${this.pickerSelecting ? this.renderPickerBar() : nothing}`;
@@ -13952,6 +14094,21 @@ export class WristAssistantPanel extends LitElement {
           @close=${() => this.pickerClosed()}
           @cancel=${this.pickerCancel}
           @click=${this.pickerBackdrop}>${inner}</dialog>`;
+  }
+
+  /** Whether the surface being drawn is the list page rather than the
+   * dialog, for the groups and cards under it. Set as each draw starts. */
+  private pickerPageForm = false;
+
+  /** The search field: in the dialog's head, and in the list page's head for
+   * both of its views. One query, so it holds across Cards and Board. */
+  private renderPickerSearch() {
+    return html`<label class="pk-search">
+      ${uiIcon("search")}
+      <input type="search" class="pk-search-input" .value=${this.pickerQuery}
+        placeholder=${this.narrow ? "Search" : COMP_SEARCH_PLACEHOLDER} aria-label="Search complications"
+        @input=${(e: Event) => { this.pickerQuery = (e.target as HTMLInputElement).value; }} />
+    </label>`;
   }
 
   /** Escape on the list page, which has no dialog to catch it: the Devices
@@ -14192,15 +14349,27 @@ export class WristAssistantPanel extends LitElement {
         groups.sort((a, b) => shapeGroupRank(order, a.key) - shapeGroupRank(order, b.key));
       }
     }
+    // On the list page each shape gets the Menus tab's head: a square in the
+    // shape's color with its glyph, the name, how many and where it goes,
+    // then a thin line in the same color.
+    const page = this.pickerPageForm;
     return html`<div class="pk-boxes">
       ${groups.map((group) => html`<section class="pk-box" aria-label=${group.label}
         data-where=${at === ALL_DEVICES ? shapeDevicesTag(group.key)?.where ?? nothing : nothing}>
-        <div class="pk-box-top">
+        ${page
+          ? html`<div class="cl-ghead" style=${`--h:${shapeHue(group.key)}`}>
+            ${this.renderShapePick(group.rows, at)}
+            <span class="cl-ghead-ic" aria-hidden="true">${uiIcon(shapeHeadIcon(group.key))}</span>
+            <h2 class="cl-ghead-t">${group.label}</h2>
+            <small class="cl-ghead-n">${shapeHeadLine(group.rows.length + (group.unsaved ? 1 : 0), at === ALL_DEVICES ? shapeDevicesTag(group.key)?.text : undefined)}</small>
+            <span class="cl-ghead-line" aria-hidden="true"></span>
+          </div>`
+          : html`<div class="pk-box-top">
           ${this.renderShapePick(group.rows, at)}
           <span class="pk-box-name" style=${group.key === "app" || group.key === "none" ? nothing : `--sh:var(--wa-shape-${group.key})`}>${group.label}</span>
           <span class="pk-box-count">${group.rows.length + (group.unsaved ? 1 : 0)}</span>
           ${at === ALL_DEVICES ? this.renderShapeDevicesTag(group.key) : nothing}
-        </div>
+        </div>`}
         <div class="pk-grid" data-shape=${group.key}>
           ${group.rows.map((row) => this.renderPickerCard(row, at))}
           ${group.unsaved && unsaved ? this.renderUnsavedCard(unsaved) : nothing}
@@ -14652,6 +14821,7 @@ export class WristAssistantPanel extends LitElement {
           </button>
         </div>
         ${this.pickerNote === row.key ? html`<div class="pk-note">${item.title}</div>` : nothing}
+        ${this.pickerPageForm ? this.renderListCardFoot(row, cardKey, undefined) : nothing}
       </div>`;
     }
     const drawn = copy.item.record;
@@ -14713,9 +14883,12 @@ export class WristAssistantPanel extends LitElement {
     const togglePick = () => this.pickMany(pickKeys, !picked);
     const hit = () => { if (picking) togglePick(); else void this.openFromPicker(row, actOn); };
     const doing = picking ? (picked ? `Let ${recName} go` : `Pick ${recName}`) : "Open this complication";
+    // On the list page the whole card opens it, and its foot is the devices
+    // as dots (`renderListCardFoot`) in place of a chip each.
+    const page = this.pickerPageForm;
     return html`<div class="pk-card ${hidden ? "dim" : ""} ${menu ? "dup-on" : ""} ${shelved ? "shelved" : ""} ${blank ? "blank" : ""}
       ${picking ? "picking" : ""} ${picked ? "picked" : ""}"
-      aria-current=${open ? "true" : "false"}>
+      aria-current=${open ? "true" : "false"} @click=${page ? (e: Event) => this.listCardClick(e, hit) : nothing}>
       <div class="pk-card-top">
         ${picking
           ? html`<input type="checkbox" class="pk-card-pick" .checked=${picked} aria-label=${doing}
@@ -14755,7 +14928,7 @@ export class WristAssistantPanel extends LitElement {
         </span>
         ${menu ? this.renderPickerDupMenu(row, family, cardKey) : nothing}
       </div>
-      ${all && !(blank && shelved) ? this.renderPickerCardDevices(row) : nothing}
+      ${page ? this.renderListCardFoot(row, cardKey, hit) : all && !(blank && shelved) ? this.renderPickerCardDevices(row) : nothing}
     </div>`;
   }
 
@@ -15563,8 +15736,9 @@ export class WristAssistantPanel extends LitElement {
    * The Complications tab with nothing open: every complication in the home,
    * as a page.
    *
-   * The title, how many there are, and New, Import and the online gallery at
-   * the top right; under them the Browse dialog's own surface, drawn in the
+   * The title, how many there are, and at the right the search, Gallery and
+   * import (a small menu: Online gallery, Import) and New complication, the
+   * one filled button; under them the Browse dialog's own surface, drawn in the
    * page (`renderPickerSurface("page")`), on the device tab this browser
    * last used. A home with nothing in it yet gets the old start page instead,
    * which is a better first step than an empty grid: what this is, a shape
@@ -15605,6 +15779,7 @@ export class WristAssistantPanel extends LitElement {
     const focus = this.compFocus();
     const view = phoneView("complications", this.compView);
     const board = view === "board" || focusedOnBoard("complications", focus);
+    const gallery = this.secMenu === "cl-gallery";
     return html`<div class="cl-page"><div class="cl-wrap">
       <div class="cl-head">
         <div class="cl-head-text">
@@ -15613,14 +15788,23 @@ export class WristAssistantPanel extends LitElement {
         </div>
         <div class="cl-acts">
           ${this.compBoardSaved ? html`<span class="bd-saved" role="status">${uiIcon("check")}<span>Saved</span></span>` : nothing}
+          ${this.renderPickerSearch()}
+          <span class="cl-pop-w" data-sec-menu="cl-gallery" @keydown=${(e: KeyboardEvent) => this.listMenuKey(e, "cl-gallery")}>
+            <button class="cl-btn cl-bring" aria-haspopup="menu" aria-expanded=${gallery ? "true" : "false"}
+              title="Bring in a complication from the online gallery or one somebody shared"
+              @click=${() => this.toggleSecMenu("cl-gallery", !gallery)}><span>Gallery and import</span>${uiIcon("chevron")}</button>
+            ${gallery ? html`<div class="pop-menu cl-pop" role="menu" aria-label="Gallery and import">
+              <a class="row cl-pop-row cl-gallery" role="menuitem" href=${GALLERY_PAGE} target="_blank" rel="noopener"
+                title="Ready-made complications from other people"
+                @click=${() => this.toggleSecMenu("cl-gallery", false)}>${uiIcon("globe")}<span>Online gallery</span></a>
+              <button type="button" class="row cl-pop-row cl-import" role="menuitem" ?disabled=${full}
+                title=${full ? "Every device is full. Delete a complication first." : "Paste a complication somebody shared"}
+                @click=${() => { this.toggleSecMenu("cl-gallery", false); this.openImportDialog(); }}>${uiIcon("download")}<span>Import</span></button>
+            </div>` : nothing}
+          </span>
           <button class="cl-btn cl-new" ?disabled=${full || this.ownerBusy}
             title=${full ? "Every device is full. Delete a complication first." : "Make a new complication"}
             @click=${() => this.openNewDialog()}>${uiIcon("plus")}<span>New complication</span></button>
-          <a class="cl-btn cl-gallery" href=${GALLERY_PAGE} target="_blank" rel="noopener"
-            title="Ready-made complications from other people">${uiIcon("globe")}<span>Online gallery</span></a>
-          <button class="cl-btn cl-import" ?disabled=${full}
-            title=${full ? "Every device is full. Delete a complication first." : "Paste a complication somebody shared"}
-            @click=${() => this.openImportDialog()}>${uiIcon("download")}<span>Import</span></button>
         </div>
       </div>
       ${state === "loading" ? html`<p class="cl-loading">Loading…</p>` : board ? this.renderCompBoard(focus) : this.renderPickerSurface("page")}
@@ -15712,17 +15896,13 @@ export class WristAssistantPanel extends LitElement {
     const query = this.pickerQuery.trim().toLocaleLowerCase();
     const items = this.compBoardItems(query);
     const columns = this.compBoardColumns(devices);
-    // The Cards view's box and toolbar row, as the Pages tab's two views share
-    // one, so switching view moves nothing but what is inside.
+    // The Cards view's tool row, as the Menus tab's two views share one, so
+    // switching view moves nothing but what is inside. The search is in the
+    // page's head for both.
     const surface = (body: unknown) => html`<div class="pk-surface pk-page on-board" role="region" aria-label="Your complications">
-      <div class="pk-pin"><div class="pk-head">
+      <div class="pk-pin"><div class="cl-tools">
         ${renderViewSwitch("board", (v) => this.setCompView(v), "complications")}
         ${renderDensitySwitch(boardDensity(), (d) => { setBoardDensity(d); this.requestUpdate(); })}
-        <label class="pk-search">
-          ${uiIcon("search")}
-          <input type="search" class="pk-search-input" .value=${this.pickerQuery} placeholder=${COMP_SEARCH_PLACEHOLDER} aria-label="Search complications"
-            @input=${(e: Event) => { this.pickerQuery = (e.target as HTMLInputElement).value; }} />
-        </label>
       </div></div>
       <div class="pk-body">${body}</div>
     </div>`;
@@ -21441,10 +21621,14 @@ export class WristAssistantPanel extends LitElement {
     return this.watchCounts.get(d.id)?.pages ?? (this.deviceCounts?.owner === d.id ? this.deviceCounts.counts.pages : undefined);
   }
 
+  /** Which of Pages, Status pages and Menus All devices shows. */
+  @state() private homeAllShow: "pages" | "status_pages" | "menus" = "pages";
+
   /**
-   * The Devices tab with Overview picked (plan step 6): the boards as one table,
-   * under one search. Pages, status pages and menus are their tabs' own
-   * boards, drawn without their heads (`embedded`); then the
+   * The Devices tab with All devices picked (plan step 6): the boards as one
+   * table, under one search. Pages, status pages and menus are their tabs' own
+   * boards, drawn without their heads (`embedded`), one at a time as the
+   * head's segment picks; then the
    * complications; then what is on every device, with a lock in each box;
    * then each device's own screens, with Open. A tick saves at once, as on
    * the tabs; a column head opens that tab's board focused on the device.
@@ -21462,24 +21646,46 @@ export class WristAssistantPanel extends LitElement {
         ${tab === undefined ? nothing : html`<button type="button" class="hl-change" title=${`Open the ${title} tab`} @click=${() => this.goTo(tab)}>Open tab${uiIcon("right")}</button>`}</div>
       ${body}
     </section>`;
+    // Pages, Status pages and Menus: one table at a time, picked in the
+    // head's segment. All three stay drawn, the others hidden, so a switch
+    // keeps each board as it was; the link over the table opens its tab.
+    const boards = [
+      { key: "pages", label: "Pages", tab: ALL_PAGES_PATH },
+      { key: "status_pages", label: "Status pages", tab: ALL_STATUS_PAGES_PATH },
+      { key: "menus", label: "Menus", tab: ALL_MENUS_PATH },
+    ] as const;
+    const show = this.homeAllShow;
+    const board = (key: typeof show, body: unknown) => {
+      const { label, tab } = boards.find((b) => b.key === key)!;
+      return html`<section class="ha-part ha-board" aria-label=${label} ?hidden=${show !== key}>
+        <div class="ha-board-head"><button type="button" class="ha-open" title=${`Open the ${label} tab`} @click=${() => this.goTo(tab)}>Open in ${label}${uiIcon("right")}</button></div>
+        ${body}
+      </section>`;
+    };
     return html`<div class="ha">
       <div class="ha-head">
-        <div class="ha-head-t"><h2>Overview</h2><p>Every thing in your home, and the devices it is on. A tick saves at once. Press Focus on a device to change its order.</p></div>
-        <label class="pk-search ha-search">
-          ${uiIcon("search")}
-          <input type="search" class="pk-search-input" .value=${q} placeholder="Find a thing" aria-label="Find a thing"
-            @input=${(e: Event) => { this.homeQuery = (e.target as HTMLInputElement).value; }} />
-        </label>
+        <div class="ha-head-t"><h2>All devices</h2><p>Every thing in your home, and the devices it is on. A tick saves at once.</p></div>
+        <div class="ha-tools">
+          <div class="ha-seg" role="group" aria-label="Show">
+            ${boards.map((b) => html`<button type="button" class="ha-seg-opt ${show === b.key ? "on" : ""}" aria-pressed=${show === b.key ? "true" : "false"}
+              @click=${() => { this.homeAllShow = b.key; }}>${b.label}</button>`)}
+          </div>
+          <label class="pk-search ha-search">
+            ${uiIcon("search")}
+            <input type="search" class="pk-search-input" .value=${q} placeholder="Find a thing" aria-label="Find a thing"
+              @input=${(e: Event) => { this.homeQuery = (e.target as HTMLInputElement).value; }} />
+          </label>
+        </div>
       </div>
-      ${part("Pages", renderAllPagesView({ ...common, kind: "pages",
+      ${board("pages", renderAllPagesView({ ...common, kind: "pages",
         onOpenLibrary: (kind, id, from) => this.goTo(libraryItemPath(kind, id, from)),
-        onFocus: (ownerId) => this.goTo(listFocusPath(ALL_PAGES_PATH, ownerId)) }), ALL_PAGES_PATH)}
-      ${part("Status pages", renderAllPagesView({ ...common, kind: "status_pages",
+        onFocus: (ownerId) => this.goTo(listFocusPath(ALL_PAGES_PATH, ownerId)) }))}
+      ${board("status_pages", renderAllPagesView({ ...common, kind: "status_pages",
         onOpenLibrary: (kind, id, from) => this.goTo(libraryItemPath(kind, id, from)),
-        onFocus: (ownerId) => this.goTo(listFocusPath(ALL_STATUS_PAGES_PATH, ownerId)) }), ALL_STATUS_PAGES_PATH)}
-      ${part("Menus", renderAllMenusView({ ...common,
+        onFocus: (ownerId) => this.goTo(listFocusPath(ALL_STATUS_PAGES_PATH, ownerId)) }))}
+      ${board("menus", renderAllMenusView({ ...common,
         onOpenLibrary: (id, from) => this.goTo(libraryItemPath("menus", id, from)),
-        onFocus: (ownerId) => this.goTo(listFocusPath(ALL_MENUS_PATH, ownerId)) }), ALL_MENUS_PATH)}
+        onFocus: (ownerId) => this.goTo(listFocusPath(ALL_MENUS_PATH, ownerId)) }))}
       ${part("Complications and widgets", html`<div class="bd-fixed">${this.renderCompBoardAll(q)}</div>`, COMPLICATIONS_PATH)}
       ${part(HOME_LIBRARY_TITLE, this.renderHomeAllShared(q))}
       ${part("Each device's own", this.renderHomeAllOwn(q))}

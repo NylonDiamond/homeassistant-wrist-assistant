@@ -3,11 +3,14 @@
 // it. One library for the whole home: the screen is handed no watch and
 // follows none, and says so on its bar.
 //
-// It wears the complication editor's chrome (`editor-chrome.ts`) for its bar
-// and its foot, and between them is laid out like a desktop HTTP client: the
-// collection on the left (the actions and one Globals row) beside a drag
-// gutter, and one main pane with the picked action's request over its
-// response, or the Globals table. The views are `view.ts`.
+// It wears the page editor's bar (`watch-pages/page-frame.ts`): back to
+// Shared, the name, how many actions and the size, the waiting state as a
+// small tag, then undo, redo, the save state, ··· and Hints. Under it three
+// columns (the gaps board's screen 1): the collection on the left (the
+// actions and one Globals row) beside a drag gutter, the picked action's
+// request over its reply in the middle, and the request's settings as colour
+// sections on the right (`fit-folds.ts`); or the Globals table. The views
+// are `view.ts`.
 //
 // The host pattern: the library read with
 // `http_actions/get` and kept as raw JSON in a draft (`draft.ts`) with undo
@@ -30,9 +33,13 @@ import { gateVersion } from "../device-platform.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { type ColumnWidths, beginColumnDrag, clampColumnWidth, loadColumnWidths, saveColumnWidths } from "../column-split.js";
-import { chromeTokens, columnStyles, inspectorStyles, leftCardStyles, rowListStyles, topBarStyles } from "../editor-chrome.js";
+import { chromeTokens, columnStyles, inspectorStyles, topBarStyles } from "../editor-chrome.js";
 import { formStyles } from "../form-styles.js";
-import { HeadBar, headBarStyles, renderHeadStatus } from "../head-bar.js";
+import { HeadBar, headBarStyles } from "../head-bar.js";
+import { SHARED_PATH, navigatePanel } from "../shell.js";
+import { WATCH_CAMERAS_PATH } from "../watch-cameras/hook.js";
+import { fitFoldStyles, fitFolds } from "../watch-pages/fit-folds.js";
+import { hintsOn, pageFrameStyles, renderHintsButton, renderSaveState, renderUndoRedo, setHintsOn } from "../watch-pages/page-frame.js";
 import { type HassLike, type HttpActionsRecord, type OwnerSummary, fetchHttpActions, fetchOwners, saveHttpActions, testHttpAction } from "../ha-api.js";
 import type { IconProvider } from "../renderer.js";
 import { agoWords } from "../send-state.js";
@@ -70,12 +77,14 @@ import {
 } from "./model.js";
 import { httpActionsKeptText, httpActionsSaveNote } from "./save-note.js";
 import {
+  HTTP_REVEAL_KEY,
   type HttpActionsViewHost,
   addHttpActionTo,
   closeHttpLook,
   httpActionsViewStyles,
   renderHttpList,
   renderHttpMain,
+  renderHttpSide,
 } from "./view.js";
 
 registerWatchHttpActionsDrafts({ dirty: httpActionsDirty, drop: dropHttpActionsDraft });
@@ -91,8 +100,8 @@ if (typeof window !== "undefined") {
 /** How often the screen asks whether every watch has collected a save. */
 const DELIVERY_POLL_MS = 15_000;
 
-const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-const MOD = IS_MAC ? "⌘" : "Ctrl+";
+/** What a save reaches, for the save state's tooltips. */
+const HTTP_SAVE_REACH = "A save reaches every device the next time it checks.";
 
 /** The collection pane, widened by dragging the gutter beside it. The main
  * pane takes the rest and never goes below `middleMin`. Only `left` is read;
@@ -103,6 +112,12 @@ export const HA_COLUMNS_KEY = "wrist-assistant-panel.http-actions.columns.v1";
 const HA_GRID_CHROME = 8;
 /** At or below this content width the panes stack. */
 const HA_STACK_WIDTH = 760;
+/** At or above this content width the settings stand in their own column
+ * on the right; below it they go under the request. */
+const HA_THREE_WIDTH = 1120;
+/** The settings column, and the gap before it. */
+const HA_SIDE_WIDTH = 400;
+const HA_SIDE_GAP = 14;
 
 /** The collection pane's width fitted beside a main pane of `middleMin`. */
 export function fitHttpListWidth(available: number, want: number): number {
@@ -197,6 +212,9 @@ export class WaHttpActionsEditor extends LitElement {
   @state() private note?: Note;
   @state() private ownList?: readonly OwnerSummary[];
   @state() private topMenuOpen = false;
+  /** The bar's Hints: the plain help lines under the settings. Off by
+   * default, one switch with the page editor's. */
+  @state() private hints = hintsOn();
   @state() private columns: ColumnWidths = { ...HA_COLUMNS_DEFAULT };
   @state() private hostWidth = 0;
   private ownListAsked = false;
@@ -285,6 +303,25 @@ export class WaHttpActionsEditor extends LitElement {
   protected override updated(): void {
     this.headBar.draw(this.barHost, () => this.renderTopBar(this.draft));
     this.observeTop();
+    fitFolds(this.foldScroller(), this.uiState, () => this.requestUpdate());
+    this.revealSection();
+  }
+
+  /** What scrolls the settings: their own column when it stands on the
+   * right, else the column they share with the request. */
+  private foldScroller(): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>(this.wide || this.stacked ? ".ha-side-col" : ".ha-work");
+  }
+
+  /** A jump to a section (the Auth button on the header Auth wrote) brings
+   * it into view once it is drawn open. */
+  private revealSection(): void {
+    const key = this.uiState.get(HTTP_REVEAL_KEY);
+    if (typeof key !== "string") return;
+    this.uiState.delete(HTTP_REVEAL_KEY);
+    const section = this.renderRoot.querySelector<HTMLElement>(`.ha-folds .ff[data-fit="${CSS.escape(key)}"]`);
+    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    section?.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
   }
 
   private watchSize(): void {
@@ -534,6 +571,7 @@ export class WaHttpActionsEditor extends LitElement {
     if (e.key === "Escape" && this.topMenuOpen) {
       e.preventDefault();
       this.topMenuOpen = false;
+      void this.updateComplete.then(() => this.headBar.query<HTMLElement>(this.renderRoot, ".wa-bar .tb-more")?.focus());
       return;
     }
     if (e.key === "Escape" && closeHttpLook(this.lookHost())) {
@@ -584,45 +622,97 @@ export class WaHttpActionsEditor extends LitElement {
     return this.narrow || (this.hostWidth > 0 && this.hostWidth <= HA_STACK_WIDTH);
   }
 
+  /** Wide enough for the settings to stand in a column of their own. */
+  private get wide(): boolean {
+    return !this.stacked && this.hostWidth >= HA_THREE_WIDTH;
+  }
+
+  private toggleHints(): void {
+    this.hints = !this.hints;
+    setHintsOn(this.hints);
+  }
+
+  /** "5 actions · 2.4 KB of 262 KB": how many and the size, the size in
+   * amber once it nears the limit. */
+  private renderBarMeta(draft: HttpActionsDraft | undefined): TemplateResult | typeof nothing {
+    if (draft === undefined) return nothing;
+    const count = httpActionList(draft.document).length;
+    const budget = httpActionsBudget(draft.document);
+    return html`<span class="pe-bar-meta ha-bar-meta">${count} ${count === 1 ? "action" : "actions"} · <span class=${budget.near ? "ha-near" : ""}
+      title=${budget.near ? "Near the size Home Assistant keeps for the library" : "The library's size, and the most it can hold"}>${kb(budget.size)} of ${kb(budget.limit)}</span></span>`;
+  }
+
+  /**
+   * The bar, the page editor's (the gaps board's screen 1): back to Shared,
+   * the name, how many actions and the size, "Waiting for the watch" while a
+   * watch has still to collect the save, then Undo, Redo, the save state,
+   * ··· and Hints. On a phone it keeps to one row: the way back without its
+   * words, and Hints in the ··· menu. In the panel's header (`barHost`) the
+   * row there already holds the way back and the name, so the bar keeps the
+   * rest.
+   */
   private renderTopBar(draft: HttpActionsDraft | undefined): TemplateResult {
     const editing = draft !== undefined;
-    const dirty = editing && this.dirty;
-    // In the panel's header the screen's name is its tab's: what is left
-    // of the title is that the library is every watch's.
     const inHead = this.barHost !== undefined;
-    return html`<div class="wa-bar ${inHead ? "in-head" : this.stacked ? "stacked" : ""}" role="toolbar" aria-label="HTTP actions">
-      ${inHead
-        ? html`<span class="tb-note">${httpActionsSharedText()}</span>`
-        : html`<span class="ha-title"><b>HTTP actions</b><span class="ha-shared">${httpActionsSharedText()}</span></span>`}
+    const compact = !inHead && this.stacked;
+    const right = html`${editing ? html`${renderUndoRedo({ canUndo: draft.canUndo, canRedo: draft.canRedo, onUndo: () => this.undo(), onRedo: () => this.redo() })}
+        ${renderSaveState({ dirty: this.dirty, saving: this.saving, reach: HTTP_SAVE_REACH, onSave: () => void this.save() })}` : nothing}
+      ${this.renderTopMenu(draft, compact)}
+      ${compact || !editing ? nothing : renderHintsButton(this.hints, () => this.toggleHints())}`;
+    const look = inHead ? "in-head" : `pe-bar ha-bar ${compact ? "pe-compact" : ""}`;
+    if (inHead) {
+      return html`<div class="wa-bar ${look}" role="toolbar" aria-label="HTTP actions">
+        ${this.renderBarMeta(draft)}${this.renderWaitTag()}${right}
+      </div>`;
+    }
+    return html`<div class="wa-bar ${look}" role="toolbar" aria-label="HTTP actions">
+      <button type="button" class="tb-btn tb-back pe-bar-back" title="Back to Shared"
+        @click=${() => this.goBack()}>${uiIcon("left")}<span>Shared</span></button>
+      <span class="pe-bar-div" aria-hidden="true"></span>
+      <h2 class="ha-bar-name">HTTP actions</h2>
+      ${this.renderBarMeta(draft)}
+      ${this.renderWaitTag()}
       <span class="spacer"></span>
-      ${inHead && editing ? renderHeadStatus({ newWatch: false, dirty, saved: this.renderSaved() }) : nothing}
-      ${this.renderSyncPill()}
-      ${editing ? html`<span class="side-menu pe-top-menu">
-          <button class="tb-btn tb-more" aria-haspopup="menu" aria-expanded=${this.topMenuOpen ? "true" : "false"} aria-label="More actions" title="More"
-            @click=${() => { this.topMenuOpen = !this.topMenuOpen; }}>···</button>
-          ${this.topMenuOpen ? html`<div class="pop-menu side-pop" role="menu" aria-label="More actions">
-            <button class="row" role="menuitem" ?disabled=${!dirty || this.saving}
-              title="Go back to the copy Home Assistant holds. Undo brings the edits back."
-              @click=${() => { this.topMenuOpen = false; this.discard(); }}>Discard edits</button>
-          </div>` : nothing}
-        </span>
-        <button class="cv-act icon undo" ?disabled=${!draft.canUndo} title=${`Undo (${MOD}Z)`} aria-label="Undo" @click=${() => this.undo()}>${uiIcon("undo")}</button>
-        <button class="cv-act icon undo" ?disabled=${!draft.canRedo} title=${IS_MAC ? "Redo (⇧⌘Z)" : "Redo (Ctrl+Y)"} aria-label="Redo" @click=${() => this.redo()}>${uiIcon("redo")}</button>
-        <button class="primary save ${dirty ? "dirty" : ""}" ?disabled=${!dirty || this.saving}
-          title=${dirty ? `Save (${MOD}S). A save reaches every device the next time it checks.` : `Nothing to save (${MOD}S)`}
-          @click=${() => void this.save()}>${this.saving ? "Saving…" : "Save"}</button>
-        ${inHead ? nothing : html`<span class="tb-saved" title=${dirty ? "Unsaved changes" : ""}>${this.renderSaved()}</span>`}` : nothing}
+      <div class="pe-bar-right">
+        <span class="pe-bar-div" aria-hidden="true"></span>
+        ${right}
+      </div>
     </div>`;
   }
 
-  /** "Saved 3 min ago", with who saved it and the revision in its tooltip:
-   * the one place the screen says when the library was saved. */
-  private renderSaved(): TemplateResult | typeof nothing {
+  private goBack(): void {
+    navigatePanel(undefined, SHARED_PATH);
+  }
+
+  /** The ··· menu: what the bar has no room for. When the library was saved
+   * and by whom, who has it, the other Shared screen, Discard edits, and on
+   * a phone Hints. */
+  private renderTopMenu(draft: HttpActionsDraft | undefined, compact: boolean): TemplateResult {
+    const dirty = draft !== undefined && this.dirty;
     const record = this.record;
-    const text = this.savedText();
-    if (record === undefined || text === "") return nothing;
-    const by = httpActionsSavedBy(record, this.allOwners);
-    return html`<span title=${`Revision ${record.revision}, ${by}`}>${text}</span>`;
+    const saved = this.savedText();
+    const delivery = record === undefined || this.unsupported ? undefined : httpActionsDelivery(record, this.watches);
+    const close = () => { this.topMenuOpen = false; };
+    return html`<span class="pe-top-menu">
+      <button type="button" class="tb-btn tb-more" aria-haspopup="menu" aria-expanded=${this.topMenuOpen ? "true" : "false"} aria-label="More" title="More"
+        @click=${() => { this.topMenuOpen = !this.topMenuOpen; }}>···</button>
+      ${this.topMenuOpen ? html`<div class="pop-menu side-pop pe-menu" role="menu" aria-label="More">
+        <div class="pe-menu-facts">
+          <b>${httpActionsSharedText()}</b>
+          ${saved === "" || record === undefined ? html`<span>Not saved yet. The first save makes the library.</span>`
+            : html`<span title=${`Revision ${record.revision}`}>${saved}, ${httpActionsSavedBy(record, this.allOwners)}.</span>`}
+          ${delivery === undefined || delivery.waiting.length === 0 ? nothing : html`<span class="ha-wait-words">Waiting: ${delivery.waiting.join(", ")}. ${WAITING_HELP_TEXT}</span>`}
+          ${delivery === undefined || delivery.collected.length === 0 ? nothing : html`<span>${COLLECTED_PILL_TEXT}: ${delivery.collected.join(", ")}.</span>`}
+        </div>
+        <button class="row" role="menuitem" title="How each camera's picture is cut in alerts"
+          @click=${() => { close(); navigatePanel(undefined, WATCH_CAMERAS_PATH); }}>Camera framing</button>
+        ${draft === undefined ? nothing : html`<button class="row" role="menuitem" ?disabled=${!dirty || this.saving}
+          title="Go back to the copy Home Assistant holds. Undo brings the edits back."
+          @click=${() => { close(); this.discard(); }}>Discard edits</button>`}
+        ${compact && draft !== undefined ? html`<button class="row" role="menuitemcheckbox" aria-checked=${this.hints ? "true" : "false"}
+          @click=${() => { close(); this.toggleHints(); }}>${this.hints ? "Hide hints" : "Show hints"}</button>` : nothing}
+      </div>` : nothing}
+    </span>`;
   }
 
   private savedText(): string {
@@ -632,22 +722,23 @@ export class WaHttpActionsEditor extends LitElement {
     return when ? `Saved ${when}` : "Saved";
   }
 
-  private renderSyncPill(): TemplateResult | typeof nothing {
+  /** "Waiting for the watch", a small amber tag while a watch has still to
+   * collect the save; who, in its tooltip. Nothing once every watch has it. */
+  private renderWaitTag(): TemplateResult | typeof nothing {
     const record = this.record;
     if (record === undefined || record.revision <= 0 || this.unsupported) return nothing;
     const { collected, waiting } = httpActionsDelivery(record, this.watches);
-    if (collected.length === 0 && waiting.length === 0) return nothing;
-    const title = [waiting.length > 0 ? `Waiting: ${waiting.join(", ")}. ${WAITING_HELP_TEXT}` : "", collected.length > 0 ? `Synced: ${collected.join(", ")}.` : ""].filter((s) => s !== "").join(" ");
-    return html`<span class="tb-sync ${waiting.length === 0 ? "ok" : "warn"}" title=${title}>
-      <i class="tb-dot" aria-hidden="true"></i><span class="tb-sync-l">${waiting.length === 0 ? COLLECTED_PILL_TEXT : WAITING_PILL_TEXT}</span>
-    </span>`;
+    if (waiting.length === 0) return nothing;
+    const title = [`Waiting: ${waiting.join(", ")}. ${WAITING_HELP_TEXT}`, collected.length > 0 ? `${COLLECTED_PILL_TEXT}: ${collected.join(", ")}.` : ""].filter((t) => t !== "").join(" ");
+    return html`<span class="ha-wait-tag" role="status" title=${title}>${WAITING_PILL_TEXT}</span>`;
   }
 
   // ── the panes ──────────────────────────────────────────────────────────
 
   private listWidth(): number {
     if (this.hostWidth > 0 && this.hostWidth <= HA_STACK_WIDTH) return this.columns.left;
-    return fitHttpListWidth(this.hostWidth - HA_GRID_CHROME, this.columns.left);
+    const side = this.wide ? HA_SIDE_WIDTH + HA_SIDE_GAP : 0;
+    return fitHttpListWidth(this.hostWidth - HA_GRID_CHROME - side, this.columns.left);
   }
 
   private renderGutter(): TemplateResult {
@@ -688,32 +779,23 @@ export class WaHttpActionsEditor extends LitElement {
       </div></div>`;
     }
     const certs = httpActionList(draft.document).filter((a) => a.presentsClientCertificate === true).length;
+    const side = renderHttpSide(host);
+    const work = this.stacked ? "ha-w1" : this.wide ? "ha-w3" : "ha-w2";
     return html`${certs === 0 ? nothing : html`<p class="ha-cert-line">${certs === 1 ? "An action asks" : `${certs} actions ask`} for a client certificate. ${HTTP_ACTIONS_CLIENT_CERT_TEXT}</p>`}
+    ${record.revision <= 0 ? html`<p class="ha-first">Not saved yet. The first save makes the library.</p>` : nothing}
     <div class="layout pe-layout ha-two ${this.stacked ? "cols-1" : ""}" style=${`--wa-left:${this.listWidth()}px`}>
       <div class="column left">
         ${renderHttpList(host)}
       </div>
       ${this.renderGutter()}
-      <div class="column card ha-main">
-        ${renderHttpMain(host)}
+      <div class="column ha-work ${work} ${side === nothing ? "ha-no-side" : ""}">
+        <div class="ha-main">${renderHttpMain(host)}</div>
+        ${side === nothing ? nothing : html`<div class="ha-side-col" data-help=${this.hints ? "on" : "off"}>${side}</div>`}
       </div>
-    </div>
-    ${this.renderFoot(record, draft)}`;
-  }
-
-  private renderFoot(record: HttpActionsRecord, draft: HttpActionsDraft): TemplateResult {
-    const budget = httpActionsBudget(draft.document);
-    // When it was saved, by whom, and which watches have it are the
-    // header's to say (`renderSaved`, the sync pill); the foot only says
-    // what a first save does, then the size.
-    return html`<div class="ha-foot" role="status">
-      ${record.revision <= 0 ? html`<span>Not saved yet. The first save makes the library.</span>` : nothing}
-      <span class="spacer"></span>
-      <span class="pe-muted ${budget.near ? "ha-near" : ""}">${kb(budget.size)} of ${kb(budget.limit)}</span>
     </div>`;
   }
 
-  static override styles = [formStyles, chromeTokens, topBarStyles, columnStyles, leftCardStyles, rowListStyles, inspectorStyles, css`
+  static override styles = [formStyles, chromeTokens, topBarStyles, columnStyles, inspectorStyles, pageFrameStyles, fitFoldStyles, css`
     :host {
       display: flex;
       flex-direction: column;
@@ -738,20 +820,34 @@ export class WaHttpActionsEditor extends LitElement {
       padding: 0 0 10px;
       background: var(--wa-bg);
     }
-    .ha-title { display: inline-flex; align-items: baseline; gap: 10px; min-width: 0; padding-left: 4px; }
-    .ha-title b { font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--wa-muted); white-space: nowrap; }
-    .ha-shared { font-size: 13px; color: var(--wa-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .pe-muted { color: var(--wa-muted); font-size: 13px; }
-    .wa-bar button.tb-btn:disabled, .wa-bar button.primary.save:disabled { opacity: .45; cursor: default; }
-    .wa-bar .pop-menu .row:disabled { opacity: .5; cursor: default; }
-    .wa-bar .pop-menu .row:disabled:hover { background: transparent; }
-    .wa-bar button.cv-act {
-      display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 999px;
-      border: 1px solid var(--wa-line-strong); background: transparent; color: var(--wa-ink); cursor: pointer;
+    /* The bar: the page editor's, with the screen's name in its place. */
+    .ha-bar-name { flex: 0 1 auto; min-width: 0; margin: 0; padding: 0 6px; font-size: 18px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ha-bar-meta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .ha-wait-tag {
+      flex: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border-radius: 8px;
+      background: var(--wa-amber-bg, color-mix(in srgb, var(--wa-amber) 16%, var(--wa-card)));
+      color: var(--wa-amber); font-size: 12px; font-weight: 600; white-space: nowrap;
     }
-    .wa-bar button.cv-act:disabled { opacity: .4; cursor: default; }
-    .wa-bar button.cv-act:hover:not(:disabled) { background: var(--wa-hover); }
-    .wa-bar .tb-saved { font-size: 12px; color: var(--wa-muted); white-space: nowrap; }
+    .ha-wait-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .pe-menu-facts .ha-wait-words { color: var(--wa-amber); }
+    .wa-bar .pop-menu { right: 0; left: auto; }
+    .wa-bar.in-head .pe-bar-meta { font-size: 12px; color: var(--wa-muted); }
+    /* On a phone: the way back without its words, the name alone. */
+    .pe-compact .pe-bar-div, .pe-compact .ha-bar-meta, .pe-compact .ha-wait-tag { display: none; }
+    .wa-bar.pe-bar.pe-compact { flex-wrap: nowrap; gap: 2px; min-height: 52px; padding: 6px 8px 6px 4px; }
+    .pe-compact button.tb-btn.pe-bar-back:has(> svg.ui-icon) { width: 32px; padding: 0; justify-content: center; flex: none; }
+    .pe-compact button.tb-btn.pe-bar-back > span { display: none; }
+    .pe-compact .ha-bar-name { flex: 1 1 auto; font-size: 16.5px; padding: 0 4px; }
+    .pe-compact .pe-bar-right { gap: 0; margin-left: 4px; }
+    .pe-compact .pe-bar-undo { gap: 0; }
+    .pe-compact button.tb-btn.icon { width: 32px; }
+    .pe-compact .pe-saved { padding: 0 6px; }
+    .pe-compact .pe-saved > span, .pe-compact .pe-unsaved {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+    .wa-bar.pe-bar.pe-compact button.primary.save.pe-save { padding: 0 12px; margin: 0 2px; }
+    .pe-bar button.tb-btn.tb-more { width: 32px; padding: 0; display: inline-grid; place-items: center; letter-spacing: .04em; }
     .pe-top > .pe-note { margin: 10px var(--cf-pad, 16px) 0; }
     .pe-note {
       display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 12px;
@@ -775,32 +871,50 @@ export class WaHttpActionsEditor extends LitElement {
       flex: none; margin: 0 0 10px; padding: 8px 12px; font-size: 13px;
       border: 1px solid var(--wa-amber-line); border-radius: var(--wa-r-md, 12px);
     }
-    /* Two panes, as a desktop HTTP client lays itself out: the collection
-       on the left and the request over its response on the right, together
-       exactly as tall as the screen leaves them, each scrolling inside. */
+    .ha-first { flex: none; margin: 0 2px 10px; font-size: 12.5px; color: var(--wa-muted); }
+    /* Three columns: the list, the request over its reply, the settings.
+       Together exactly as tall as the screen leaves them, each scrolling
+       inside. */
     .layout.pe-layout.ha-two {
-      grid-template-columns: var(--wa-left, 260px) 8px minmax(0, 1fr);
-      flex: 1 1 0; min-height: 460px; overflow: hidden; padding: 0; margin-bottom: 10px;
+      grid-template-columns: var(--wa-left, 270px) 8px minmax(0, 1fr);
+      flex: 1 1 0; min-height: 460px; overflow: hidden; padding: 0;
     }
     .ha-two > .column { min-width: 0; }
-    .ha-two > .column.left { display: flex; flex-direction: column; min-height: 0; overflow: hidden; scrollbar-gutter: auto; }
-    .ha-two > .column.ha-main {
-      display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 0; scrollbar-gutter: auto;
-      border-radius: var(--wa-lc-r, 10px);
-    }
-    /* Stacked: the list first, then the main pane full width, and the page
-       scrolls as one. */
+    .ha-two > .column.left { display: flex; flex-direction: column; min-height: 0; overflow: hidden; scrollbar-gutter: auto; padding-right: 6px; }
+    .ha-two > .column.ha-work { display: grid; min-height: 0; padding: 0 0 0 6px; scrollbar-gutter: auto; }
+    .ha-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .ha-side-col { min-width: 0; --ff-bg: var(--wa-bg); }
+    /* Wide: the settings in their own column on the right. */
+    .ha-work.ha-w3 { grid-template-columns: minmax(0, 1fr) ${HA_SIDE_WIDTH}px; column-gap: ${HA_SIDE_GAP}px; overflow: hidden; }
+    .ha-work.ha-w3.ha-no-side { grid-template-columns: minmax(0, 1fr); }
+    .ha-work.ha-w3 > .ha-main { overflow: hidden; }
+    .ha-work.ha-w3 > .ha-side-col { overflow-y: auto; min-height: 0; scrollbar-width: thin; padding-bottom: 12px; }
+    /* Between: the settings under the request, the reply last, one scroll. */
+    .ha-work.ha-w2 { grid-template-columns: minmax(0, 1fr); align-content: start; row-gap: 12px; overflow-y: auto; }
+    .ha-work.ha-w2 > .ha-main { display: contents; }
+    .ha-work.ha-w2 > .ha-main > .ha-main-in { display: contents; }
+    .ha-work.ha-w2 .ha-titlerow, .ha-work.ha-w2 .ha-reqbar, .ha-work.ha-w2 .ha-barnote { order: 0; }
+    .ha-work.ha-w2 > .ha-side-col { order: 1; }
+    .ha-work.ha-w2 .ha-resp { order: 2; flex: none; min-height: 220px; max-height: 70vh; }
+    .ha-work.ha-w2.ha-no-side > .ha-main, .ha-work.ha-w2.ha-no-side > .ha-main > .ha-main-in { display: flex; }
+    .ha-work.ha-w2 .ha-reqbar, .ha-work.ha-w2 .ha-titlerow { padding-bottom: 0; }
+    /* Stacked: the list first, then the request, the settings, the reply,
+       and the page scrolls as one. */
     .layout.pe-layout.ha-two.cols-1 {
-      grid-template-columns: minmax(0, 1fr); flex: none; min-height: auto; overflow: visible; row-gap: 10px;
+      grid-template-columns: minmax(0, 1fr); flex: none; min-height: auto; overflow: visible; row-gap: 12px;
     }
     .ha-two.cols-1 > .gutter { display: none; }
-    .ha-two.cols-1 > .column { overflow: visible; }
+    .ha-two.cols-1 > .column { overflow: visible; padding: 0; }
     .layout.ha-two.cols-1 > .column.left { order: 1; }
-    .layout.ha-two.cols-1 > .column.ha-main { order: 2; }
+    .layout.ha-two.cols-1 > .column.ha-work { order: 2; }
+    .ha-work.ha-w1 { grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
+    .ha-work.ha-w1 > .ha-main, .ha-work.ha-w1 > .ha-main > .ha-main-in { display: contents; }
+    .ha-work.ha-w1 > .ha-side-col { order: 1; }
+    .ha-work.ha-w1 .ha-resp { order: 2; flex: none; }
+    .ha-work.ha-w1.ha-no-side > .ha-main, .ha-work.ha-w1.ha-no-side > .ha-main > .ha-main-in { display: flex; }
     .ha-two.cols-1 .ha-list-card { max-height: none; }
     .ha-two.cols-1 .ha-items { overflow: visible; }
-    .ha-two.cols-1 .ha-req, .ha-two.cols-1 .ha-resp { flex: none; }
-    .ha-two.cols-1 .ha-tabbody, .ha-two.cols-1 .ha-scroll { overflow: visible; }
+    .ha-two.cols-1 .ha-scroll { overflow: visible; }
     .ha-two.cols-1 .ha-resp-body { overflow: visible; }
     .ha-two.cols-1 pre.ha-snippet { max-height: 320px; overflow: auto; }
     .pe-btn {
@@ -814,11 +928,6 @@ export class WaHttpActionsEditor extends LitElement {
     .pe-btn.pe-primary { border-color: transparent; background: var(--wa-primary-bg); color: var(--wa-primary-ink); }
     .pe-btn.pe-primary:hover:not(:disabled) { background: var(--wa-primary-bg); filter: brightness(1.1); }
     .pe-btn.pe-danger { color: var(--wa-need); }
-    .ha-foot {
-      flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; font-size: 12.5px;
-      border: 1px solid var(--wa-line); border-radius: var(--wa-r-md, 12px); background: var(--wa-card);
-    }
-    .ha-foot .spacer { flex: 1; }
     .ha-near { color: var(--wa-amber); }
     :host([narrow]) { --cf-pad: 12px; }
   `, httpActionsViewStyles, headBarStyles];

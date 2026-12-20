@@ -3,7 +3,7 @@
 // on no device fold, and the device ticks an editor holds until Save.
 
 import { describe, expect, it } from "vitest";
-import { COMP_SEARCH_PLACEHOLDER, EMPTY_DESIGN_TEXT, deleteEmptyAsk, deleteEmptyDone, designSearchText, designTextMatches, deviceStripNote, foldShelf, isEmptyDesign, queueAfterFailure, queueDeviceTick, queueOrder, shelfFoldCount, splitPickerTabs } from "../src/complication-cards.js";
+import { COMP_SEARCH_PLACEHOLDER, EMPTY_DESIGN_TEXT, cardDevicesWord, deleteEmptyAsk, deleteEmptyDone, designSearchText, designTextMatches, deviceStripNote, foldShelf, isEmptyDesign, queueAfterFailure, queueDeviceTick, queueOrder, shapeChoices, shapeHeadIcon, shapeHeadLine, shapeHue, shelfChipText, shelfFoldCount, splitPickerTabs } from "../src/complication-cards.js";
 import { newConfig } from "../src/model.js";
 import type { PickerListRow, PickerTab } from "../src/pickerRows.js";
 import { LIBRARY_OWNER_ID } from "../src/version.js";
@@ -168,5 +168,47 @@ describe("the device ticks that wait for Save", () => {
     expect(deviceStripNote({ queued: 0, on: 0 })).toBe("On no device yet. Changes here apply at once");
     expect(deviceStripNote({ queued: 1, on: 2 })).toBe("1 change waits for Save");
     expect(deviceStripNote({ queued: 3, on: 2 })).toBe("3 changes wait for Save");
+  });
+});
+
+// The list page's new look (mock "Complications tab"): the Shape segment's
+// options, the amber chip, a card's devices word and the shape heads.
+describe("the list page's look", () => {
+  it("offers All, the shapes with something behind them, the one picked, and Control when anything has one", () => {
+    const shapes = [
+      { key: "rectangular", label: "Rectangular", count: 3 },
+      { key: "circular", label: "Circular", count: 0 },
+      { key: "corner", label: "Corner", count: 0 },
+    ];
+    expect(shapeChoices("all", shapes, 3, 0).map((o) => o.key)).toEqual(["all", "rectangular"]);
+    expect(shapeChoices("corner", shapes, 3, 0).map((o) => o.key)).toEqual(["all", "rectangular", "corner"]);
+    expect(shapeChoices("all", shapes, 4, 1).map((o) => o.key)).toEqual(["all", "rectangular", "control"]);
+    expect(shapeChoices("control", shapes, 3, 0).at(-1)).toEqual({ key: "control", label: "Control", count: 0 });
+    expect(shapeChoices("all", shapes, 3, 0)[0]).toEqual({ key: "all", label: "All", count: 3 });
+  });
+
+  it("says how many are on no device in the amber chip", () => {
+    expect(shelfChipText(20)).toBe("20 not on a device");
+  });
+
+  it("names the one device, counts several, and says when it is on none", () => {
+    expect(cardDevicesWord([])).toBe("Not on a device");
+    expect(cardDevicesWord(["Chen Watch"])).toBe("Chen Watch");
+    expect(cardDevicesWord(["Apple Watch", "Jesse Apple Watch"])).toBe("2 devices");
+  });
+
+  it("colors a shape head by the shape, grey for the old presets and no shape", () => {
+    expect(shapeHue("rectangular")).toBe("var(--wa-shape-rectangular, var(--wa-hue-grey))");
+    expect(shapeHue("app")).toBe("var(--wa-hue-grey)");
+    expect(shapeHue("none")).toBe("var(--wa-hue-grey)");
+    expect(shapeHeadIcon("rectangular")).toBe("shape");
+    expect(shapeHeadIcon("circular")).toBe("clock");
+    expect(shapeHeadIcon("whatever")).toBe("shape");
+  });
+
+  it("counts a shape head, then says where the shape goes", () => {
+    expect(shapeHeadLine(11, "Watch and iPhone Lock Screen")).toBe("11 · Watch and iPhone Lock Screen");
+    expect(shapeHeadLine(3, undefined)).toBe("3");
+    for (const line of [shelfChipText(2), cardDevicesWord([]), shapeHeadLine(2, "Watch")]) expect(line).not.toMatch(/ - |–|—/);
   });
 });

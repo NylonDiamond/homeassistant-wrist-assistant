@@ -336,17 +336,20 @@ export class ClientCertCard {
     this.update();
   }
 
+  /** The card as the Pairing and security group draws it: a small title
+   * over one list (Certificate, For, the file, its passphrase and Upload),
+   * and what it is for as a muted note under the list. */
   render(hass?: HassLike) {
     if (hass) this.hass = hass;
-    return html`<section class="sec ws-cert" data-sec="ws-cert" data-open="true" data-help="on" style=${`--c:${CERT_LOOK.color}`}>
+    const forRow = this.unsupported ? nothing : this.renderUserMenu();
+    const note = forRow === nothing ? CLIENT_CERT_HELP : `${CLIENT_CERT_HELP} ${clientCertForHint()}`;
+    return html`<section class="sec ws-cert ws-plain" data-sec="ws-cert" data-open="true" data-help="on" style=${`--c:${CERT_LOOK.color}`}>
       <div class="sec-h pinned">
-        <span class="swatch">${uiIcon(CERT_LOOK.icon)}</span>
         <span class="tt"><h4>${CLIENT_CERT_TITLE}</h4></span>
       </div>
       <div class="sec-b">
-        <div class="hint keep">${CLIENT_CERT_HELP}</div>
-        ${this.unsupported ? nothing : this.renderUserMenu()}
-        ${this.renderBody()}
+        ${this.renderBody(forRow)}
+        <div class="hint keep ws-plain-note">${note}</div>
       </div>
     </section>`;
   }
@@ -354,17 +357,16 @@ export class ClientCertCard {
   /** "For", for an administrator: whose certificate the card shows, the
    * people the pairing card offers, starting on the administrator at the
    * card. Left out for anyone else, with one person to choose from, or when
-   * the list could not be read. Kept outside
-   * the body so a person whose status cannot be read can be swapped for
-   * another. */
+   * the list could not be read. Kept apart from the status so a person whose
+   * status cannot be read can be swapped for another. Its line is the
+   * card's note. */
   private renderUserMenu() {
     const fixedName = this.fixedName();
     if (this.fixed !== undefined && fixedName !== undefined) {
       const you = this.fixed.id === this.hass?.user?.id ? " (you)" : "";
       return html`<div class="field readout ws-cert-user"><span>${CLIENT_CERT_FOR_TITLE}</span>
           <div class="readout-v ws-cert-for">${fixedName}${you}</div>
-        </div>
-        <div class="hint keep">${clientCertForHint()}</div>`;
+        </div>`;
     }
     const users = this.users;
     if (users === undefined || users.length < 2) return nothing;
@@ -374,49 +376,59 @@ export class ClientCertCard {
           @change=${(e: Event) => this.pickUser((e.target as HTMLSelectElement).value)}>
           ${picked === undefined ? html`<option value="" disabled selected>${PAIR_USER_PLACEHOLDER}</option>` : nothing}
           ${users.map((u) => html`<option value=${u.id} ?selected=${u.id === picked}>${u.label}</option>`)}
-        </select></label>
-      <div class="hint keep">${clientCertForHint()}</div>`;
+        </select></label>`;
   }
 
-  private renderBody() {
+  /** The list: what is held, For, then Replace and Remove or the form; what
+   * went wrong or through under it. */
+  private renderBody(forRow: ReturnType<ClientCertCard["renderUserMenu"]>) {
     if (this.unsupported) return html`<div class="hint warn">${CLIENT_CERT_UPDATE_TEXT}</div>`;
     if (this.readError !== undefined) {
-      return html`<div class="hint err" role="alert">${this.readError}</div>
+      return html`${forRow === nothing ? nothing : html`<div class="ws-plain-list">${forRow}</div>`}
+        <div class="hint err" role="alert">${this.readError}</div>
         <button class="small ws-cert-retry" ?disabled=${this.reading} @click=${() => void this.read()}>Try again</button>`;
     }
-    if (this.status === undefined) return html`<div class="hint">${this.reading ? "Reading…" : ""}</div>`;
+    if (this.status === undefined) {
+      return html`<div class="ws-plain-list">
+        <div class="field readout"><span>Certificate</span><div class="readout-v">${this.reading ? "Reading…" : ""}</div></div>
+        ${forRow}
+      </div>`;
+    }
     const view = clientCertView(this.status);
     const busy = this.busy !== undefined;
-    return html`<div class="field readout"><span>Status</span>
-        <div class="readout-v ws-cert-state ${view.installed ? "on" : ""}"><i class="ws-cert-dot" aria-hidden="true"></i>${view.state}</div>
+    return html`<div class="ws-plain-list">
+        <div class="field readout"><span>Certificate</span>
+          <div class="readout-v ws-cert-state ${view.installed ? "on" : ""}"><i class="ws-cert-dot" aria-hidden="true"></i>${view.state}</div>
+        </div>
+        ${view.fingerprint === undefined ? nothing : html`<div class="field readout"><span>Fingerprint</span>
+          <div class="readout-v mono ws-cert-fp" title=${view.fingerprint.full}>${view.fingerprint.short}</div>
+        </div>`}
+        ${view.added === undefined ? nothing : html`<div class="field readout"><span>Added</span>
+          <div class="readout-v ws-cert-added">${view.added}</div>
+        </div>`}
+        ${forRow}
+        ${view.installed && this.askRemove
+          ? html`<div class="ws-cert-ask" role="alert">
+              <span>${clientCertRemoveAsk(this.otherName())}</span>
+              <button type="button" class="small danger" ?disabled=${busy} @click=${() => void this.remove()}>${this.busy === "remove" ? "Removing…" : "Remove"}</button>
+              <button type="button" class="small" ?disabled=${busy} @click=${() => { this.askRemove = false; this.update(); }}>Keep</button>
+            </div>`
+          : view.installed && !this.replacing
+          ? html`<div class="row-acts ws-cert-acts">
+              <button type="button" class="small" ?disabled=${busy} title="Upload another certificate in place of this one"
+                @click=${() => this.setReplacing(true)}>Replace</button>
+              <button type="button" class="small danger" ?disabled=${busy}
+                @click=${() => { this.askRemove = true; this.error = undefined; this.done = false; this.update(); }}>Remove</button>
+            </div>`
+          : nothing}
+        ${!view.installed || this.replacing ? this.renderForm(view.installed) : nothing}
       </div>
-      ${view.fingerprint === undefined ? nothing : html`<div class="field readout"><span>Fingerprint</span>
-        <div class="readout-v mono ws-cert-fp" title=${view.fingerprint.full}>${view.fingerprint.short}</div>
-      </div>`}
-      ${view.added === undefined ? nothing : html`<div class="field readout"><span>Added</span>
-        <div class="readout-v ws-cert-added">${view.added}</div>
-      </div>`}
-      ${view.installed && this.askRemove
-        ? html`<div class="ws-cert-ask" role="alert">
-            <span>${clientCertRemoveAsk(this.otherName())}</span>
-            <button type="button" class="small danger" ?disabled=${busy} @click=${() => void this.remove()}>${this.busy === "remove" ? "Removing…" : "Remove"}</button>
-            <button type="button" class="small" ?disabled=${busy} @click=${() => { this.askRemove = false; this.update(); }}>Keep</button>
-          </div>`
-        : view.installed && !this.replacing
-        ? html`<div class="row-acts ws-cert-acts">
-            <button type="button" class="small" ?disabled=${busy} title="Upload another certificate in place of this one"
-              @click=${() => this.setReplacing(true)}>Replace</button>
-            <button type="button" class="small danger" ?disabled=${busy}
-              @click=${() => { this.askRemove = true; this.error = undefined; this.done = false; this.update(); }}>Remove</button>
-          </div>`
-        : nothing}
-      ${!view.installed || this.replacing ? this.renderForm(view.installed) : nothing}
       ${this.error === undefined ? nothing : html`<div class="hint err" role="alert">${this.error}</div>`}
       ${this.done ? html`<div class="hint keep ws-cert-done" role="status">${clientCertSavedNote(this.otherName())}</div>` : nothing}`;
   }
 
-  /** The file, its passphrase and Upload. `replacing`: a certificate is held,
-   * so the form can be put away again. */
+  /** The file, its passphrase and Upload, as rows. `replacing`: a
+   * certificate is held, so the form can be put away again. */
   private renderForm(replacing: boolean) {
     const file = this.file;
     const busy = this.busy !== undefined;
@@ -424,7 +436,7 @@ export class ClientCertCard {
     return html`<div class="field ws-cert-file"><span>File</span>
         <div class="row-acts">
           <button type="button" class="small" ?disabled=${busy} title="Choose a .p12 or .pfx file from this device"
-            @click=${(e: Event) => (e.currentTarget as HTMLElement).parentElement?.querySelector<HTMLInputElement>("input[type=file]")?.click()}>Choose a file</button>
+            @click=${(e: Event) => (e.currentTarget as HTMLElement).parentElement?.querySelector<HTMLInputElement>("input[type=file]")?.click()}>${uiIcon("note")}<span>Choose a file</span></button>
           <input type="file" hidden accept=${CLIENT_CERT_ACCEPT} @change=${(e: Event) => void this.pick(e.target as HTMLInputElement)} />
           <span class="readout-v ws-cert-name">${file === undefined ? "No file chosen" : file.name}</span>
         </div>
@@ -439,36 +451,76 @@ export class ClientCertCard {
             void this.upload();
           }} />
       </label>
-      <div class="row-acts ws-cert-acts">
+      <div class="row-acts ws-cert-acts ws-cert-send">
+        ${replacing ? html`<button type="button" class="small" ?disabled=${busy} @click=${() => this.setReplacing(false)}>Cancel</button>` : nothing}
         <button type="button" class="small primary" ?disabled=${!ready}
           title=${ready ? clientCertUploadTitle(this.otherName()) : "Choose a .p12 file first"}
           @click=${() => void this.upload()}>${this.busy === "upload" ? "Uploading…" : "Upload"}</button>
-        ${replacing ? html`<button type="button" class="small" ?disabled=${busy} @click=${() => this.setReplacing(false)}>Cancel</button>` : nothing}
       </div>`;
   }
 }
 
-/** The card's own rules, added to the Settings page's sheet. */
+/** The card's own rules, added to the Settings page's sheet, and the look
+ * the Pairing and security group's two cards share (`ws-plain`, This watch
+ * is the other): a small title in sentence case over one rounded inner
+ * list, a label at the left of each row and its value or control at the
+ * right, hairlines between the rows, and the long words as a muted note
+ * under the list. */
 export const clientCertStyles = css`
-  .ws-cert .readout-v.ws-cert-state { display: flex; align-items: center; gap: 7px; color: var(--wa-muted); }
+  .ws-body > section.sec.ws-plain, section.sec.ws-plain {
+    --wa-col: 0px; margin: 0; padding: 0; overflow: visible; background: none; border: 0; border-radius: 0; box-shadow: none;
+  }
+  .ws-body > section.sec.ws-plain + section.sec.ws-plain { margin-top: 14px; padding-top: 0; border-top: 0; }
+  .sec.ws-plain > .sec-h { height: auto; margin: 0; padding: 0 2px 6px; cursor: default; }
+  .sec.ws-plain > .sec-h:hover { background: none; }
+  .sec.ws-plain > .sec-h h4 { font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--wa-soft); }
+  .sec.ws-plain > .sec-b { padding: 0; }
+  .ws-plain-list {
+    border-radius: 14px; overflow: clip; background: var(--wa-card);
+    border: 1px solid color-mix(in srgb, var(--wa-ink) 9%, transparent);
+  }
+  .sec.ws-plain .ws-plain-list > * {
+    box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 6px 14px;
+    min-height: 44px; margin: 0; padding: 8px 14px; font-size: 13.5px;
+  }
+  .sec.ws-plain .ws-plain-list > * + * { border-top: 1px solid color-mix(in srgb, var(--wa-ink) 9%, transparent); }
+  .sec.ws-plain .ws-plain-list > .field > span:first-child { flex: 0 1 auto; padding: 0; font-size: 13.5px; line-height: 1.35; color: var(--wa-ink); }
+  .sec.ws-plain .ws-plain-list > .field > .readout-v {
+    flex: 0 1 auto; min-width: 0; padding: 0; font-size: 13px; line-height: 1.4; text-align: right; color: var(--wa-ink);
+  }
+  .sec.ws-plain .sec-b > .hint.ws-plain-note,
+  .sec.ws-plain .sec-b > .hint { margin: 6px 2px 0; padding: 0; font-size: 12px; line-height: 1.45; font-style: normal; color: var(--wa-muted); }
+  .sec.ws-plain .sec-b > .hint.err { color: var(--error-color, var(--wa-need)); }
+  .sec.ws-plain .sec-b > .hint.warn { color: var(--wa-amber); }
+  .sec.ws-plain .sec-b > button.ws-cert-retry { margin: 8px 2px 0; }
+
+  .ws-cert .readout-v.ws-cert-state { display: flex; align-items: center; justify-content: flex-end; gap: 7px; color: var(--wa-muted); }
   .ws-cert .readout-v.ws-cert-state.on { color: var(--wa-ink); }
   /* The one spot of colour: a dot, lit while a certificate is held. */
   .ws-cert-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--wa-line-strong); }
   .ws-cert-state.on .ws-cert-dot { background: var(--wa-hue-green); }
-  .ws-cert .readout-v.ws-cert-fp { color: var(--wa-ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .02em; cursor: default; }
-  .ws-cert .ws-cert-file .row-acts { flex-wrap: nowrap; }
-  .ws-cert .ws-cert-file .row-acts > button { flex: none; }
-  .ws-cert .readout-v.ws-cert-name { padding: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ws-cert .readout-v.ws-cert-fp { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .02em; cursor: default; }
+  .ws-cert .ws-cert-user > select { flex: 0 1 240px; min-width: 0; }
+  /* The file: its name, muted, then Choose a file at the right end. */
+  .ws-cert .ws-cert-file .row-acts { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap; gap: 10px; margin: 0; }
+  .ws-cert .ws-cert-file .row-acts > button { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+  .ws-cert .ws-cert-file .row-acts > button svg.ui-icon { width: 13px; height: 13px; }
+  .ws-cert .ws-cert-file .ws-cert-name { order: -1; min-width: 0; font-size: 12.5px; color: var(--wa-muted); overflow-wrap: anywhere; }
   .ws-cert .ws-cert-pass input[type=password] {
-    width: 100%; min-width: 0; box-sizing: border-box; height: 28px; min-height: 28px; padding: 0 9px;
+    flex: 0 1 260px; width: 260px; min-width: 0; box-sizing: border-box; height: 30px; min-height: 30px; padding: 0 10px;
     font: inherit; font-size: 13px; font-weight: 500; color: var(--wa-ink);
-    border: 1px solid var(--wa-line-strong); border-radius: 8px; background-color: var(--wa-field);
+    border: 1px solid var(--wa-line-strong); border-radius: 9px; background-color: var(--wa-field);
     transition: border-color .12s ease-out, box-shadow .12s ease-out;
   }
   .ws-cert .ws-cert-pass input[type=password]:hover:not(:disabled) { border-color: color-mix(in srgb, var(--wa-ink) 34%, var(--wa-card)); }
   .ws-cert .ws-cert-pass input[type=password]:focus-visible { outline: none; border-color: var(--wa-accent); box-shadow: var(--wa-ring); }
   .ws-cert .ws-cert-pass input[type=password]::placeholder { color: color-mix(in srgb, var(--wa-muted) 70%, transparent); }
-  .ws-cert .ws-cert-acts { margin: 6px 0 2px; }
-  .ws-cert-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0 4px; font-size: 12px; color: var(--wa-ink); }
+  /* Upload, Replace and Remove sit at the right end of their row. */
+  .sec.ws-plain .ws-plain-list > .row-acts.ws-cert-acts { justify-content: flex-end; flex-wrap: wrap; }
+  .sec.ws-plain .ws-plain-list > .ws-cert-ask { flex-wrap: wrap; justify-content: flex-end; font-size: 12.5px; color: var(--wa-ink); }
   .ws-cert-ask > span { flex: 1 1 100%; }
+  @container (max-width: 440px) {
+    .ws-plain-list > :is(.ws-cert-pass, .ws-cert-user) { flex-wrap: wrap; }
+    .ws-cert .ws-cert-pass input[type=password], .ws-cert .ws-cert-user > select { flex: 1 1 100%; width: 100%; }
+  }
 `;
