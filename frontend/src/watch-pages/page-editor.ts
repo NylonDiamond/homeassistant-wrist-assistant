@@ -478,7 +478,16 @@ const MOD = IS_MAC ? "⌘" : "Ctrl+";
  * card is one column wide (`PAGE_INSPECTOR_WIDTH`), it stays beside the
  * stage down to here: stacked, a click on a tile opened settings out of
  * sight below it (the judges of 2026-12-17, at a 1100px window). */
+/** The least gap between two devices side by side on the stage, CSS px. */
+const DUO_GAP = 28;
 const PE_STACK_WIDTH = 800;
+/** From this width up to the wide look (2000px) the tile's settings take
+ * half the editor (Jesse's pick B, 2026-12-20), and the stage keeps at
+ * least `PE_ROOMY_STAGE_MIN`. The dragged width has its own key, since a
+ * width saved for the narrow card would pin this one narrow. */
+const PE_ROOMY_WIDTH = 1200;
+const PE_ROOMY_STAGE_MIN = 520;
+const PE_ROOMY_WIDTH_KEY = "wrist-assistant-panel.pages.roomy-inspector-width.v1";
 
 /** The picked tiles' row thumbnails' box, CSS px: the complication editor's
  * layer thumbs. */
@@ -1032,6 +1041,7 @@ export class WaPageEditor extends LitElement {
    * px, or undefined for the default. Remembered between visits. */
   @state() private inspectorWidth = loadPageInspectorWidth();
   @state() private wideInspectorWidth = loadPageInspectorWidth(undefined, PAGE_WIDE_WIDTH_KEY);
+  @state() private roomyInspectorWidth = loadPageInspectorWidth(undefined, PE_ROOMY_WIDTH_KEY);
   /** Test states typed or picked in the Live strip, entity id to state: the
    * previews draw as if Home Assistant said so, Live or all on. Never saved,
    * not part of undo, dropped with another page. */
@@ -3729,7 +3739,20 @@ export class WaPageEditor extends LitElement {
   }
 
   private get wideInspectorLimits() {
-    return { min: 880, max: Math.min(1660, Math.floor(this.hostWidth * 0.55)) };
+    return { min: 880, max: Math.min(2200, Math.floor(this.hostWidth * 0.58)) };
+  }
+
+  /** A screen from a laptop's width up to the wide look, on a page whose
+   * tiles are edited: the tile's settings take half of it, so the tile to
+   * drag on stands beside what it does and how it looks, or over them. */
+  private get roomyLook(): boolean {
+    if (this.stacked || this.splitLook || this.hostWidth < PE_ROOMY_WIDTH) return false;
+    const page = this.currentPage();
+    return page !== undefined && this.editableTilePage(page);
+  }
+
+  private get roomyInspectorLimits() {
+    return { min: PAGE_INSPECTOR_WIDTH, max: Math.max(PAGE_INSPECTOR_WIDTH, Math.floor(this.hostWidth - 8 - PE_ROOMY_STAGE_MIN)) };
   }
 
   /** Whether the page's head (`renderPageHead`) is drawn, with its way back
@@ -3975,7 +3998,7 @@ export class WaPageEditor extends LitElement {
     const sheet = page !== undefined && this.sheetOn(page);
     const columns = this.stacked ? "cols-1" : this.splitLook ? "pe-wide split-look" : "pe-wide";
     return html`<div class="layout pe-layout ${columns}${sheet ? " pe-sheeted" : ""}${sheet && this.sheetPeeking ? " pe-peek" : ""}"
-      style=${this.inspectorColumnStyle()}>
+      style=${`${this.inspectorColumnStyle()}${this.duoGapStyle()}`} @pointerdown=${this.onLayoutPress} @keydown=${this.onLayoutKey}>
       <div class="column canvas">
         ${page === undefined ? nothing : this.renderPageBar(page, stage?.settings ?? [])}
         ${stage?.canvas ?? html`<div class="card canvas-card pe-no-page">
@@ -4264,10 +4287,17 @@ export class WaPageEditor extends LitElement {
     if (this.stacked) return "";
     if (this.splitLook) {
       const { min, max } = this.wideInspectorLimits;
-      const width = Math.min(max, Math.max(min, this.wideInspectorWidth ?? Math.round(this.hostWidth * 0.44)));
+      const width = Math.min(max, Math.max(min, this.wideInspectorWidth ?? Math.round(this.hostWidth * 0.5)));
       // Grow the controls on 4K displays while keeping both columns usable.
       const scale = Math.min(1.36, Math.max(1, width / 1200));
       return `--pe-insp-col:${width}px;--pe-inspector-scale:${scale}`;
+    }
+    if (this.roomyLook) {
+      const { min, max } = this.roomyInspectorLimits;
+      // Half at a laptop's width, a little more where both devices still
+      // draw large beside it.
+      const share = 0.5 + 0.06 * Math.min(1, Math.max(0, (this.hostWidth - PE_ROOMY_WIDTH) / 420));
+      return `--pe-insp-col:${Math.min(max, Math.max(min, this.roomyInspectorWidth ?? Math.round(this.hostWidth * share)))}px`;
     }
     const most = `calc(100% - ${PAGE_STAGE_MIN + 8}px)`;
     const dragged = this.inspectorWidth;
@@ -4275,6 +4305,14 @@ export class WaPageEditor extends LitElement {
     // One side card's width (Jesse's pick A, 2026-12-17): the previews take
     // the rest, so both devices draw large side by side.
     return `--pe-insp-col:clamp(${PAGE_INSPECTOR_MIN}px, ${PAGE_INSPECTOR_WIDTH}px, ${most})`;
+  }
+
+  /** The gap between two devices side by side, as `--pe-duo-gap`: the 28px
+   * `stageDrawing` counts, and up to 64px more of the width the fitted
+   * stage has left. Empty until the stage is measured. */
+  private duoGapStyle(): string {
+    const spare = this.stageFit.spareWidth(this.stageScale);
+    return spare === undefined ? "" : `;--pe-duo-gap:${Math.round(DUO_GAP + Math.min(64, Math.max(0, spare)))}px`;
   }
 
   /** The gutter between the stage and the settings: dragged, it sets the
@@ -4289,16 +4327,20 @@ export class WaPageEditor extends LitElement {
         const column = bar.nextElementSibling;
         if (layout === null || !(column instanceof HTMLElement)) return;
         const wide = this.splitLook;
+        const roomy = this.roomyLook;
         // Start from the width on screen.
         beginColumnDrag(e, {
           side: "right",
           base: column.getBoundingClientRect().width,
-          limits: wide ? this.wideInspectorLimits : { min: PAGE_INSPECTOR_MIN, max: Math.max(PAGE_INSPECTOR_MIN, Math.min(PAGE_INSPECTOR_MAX, layout.clientWidth - 8 - PAGE_STAGE_MIN)) },
+          limits: wide ? this.wideInspectorLimits : roomy ? this.roomyInspectorLimits
+            : { min: PAGE_INSPECTOR_MIN, max: Math.max(PAGE_INSPECTOR_MIN, Math.min(PAGE_INSPECTOR_MAX, layout.clientWidth - 8 - PAGE_STAGE_MIN)) },
           onWidth: (w) => {
             if (wide) this.wideInspectorWidth = w;
+            else if (roomy) this.roomyInspectorWidth = w;
             else this.inspectorWidth = w;
           },
           onEnd: () => wide ? savePageInspectorWidth(this.wideInspectorWidth, undefined, PAGE_WIDE_WIDTH_KEY)
+            : roomy ? savePageInspectorWidth(this.roomyInspectorWidth, undefined, PE_ROOMY_WIDTH_KEY)
             : savePageInspectorWidth(this.inspectorWidth),
         });
       }}
@@ -4306,6 +4348,9 @@ export class WaPageEditor extends LitElement {
         if (this.splitLook) {
           this.wideInspectorWidth = undefined;
           savePageInspectorWidth(undefined, undefined, PAGE_WIDE_WIDTH_KEY);
+        } else if (this.roomyLook) {
+          this.roomyInspectorWidth = undefined;
+          savePageInspectorWidth(undefined, undefined, PE_ROOMY_WIDTH_KEY);
         } else {
           this.inspectorWidth = undefined;
           savePageInspectorWidth(undefined);
@@ -4379,7 +4424,9 @@ export class WaPageEditor extends LitElement {
     const kinds: PreviewKind[] = this.shownScreens(page);
     let width = 0;
     let height = 0;
-    let fixedWidth = 16 + (kinds.length - 1) * 28;
+    // Each frame stands a few pixels past its side of the pair, so two
+    // side by side keep 16px more, or a stage held by its width scrolls.
+    let fixedWidth = 16 + (kinds.length - 1) * (DUO_GAP + 16);
     for (const kind of kinds) {
       const owner = this.pictureOwnerOf(kind);
       if (kind === "iphone") {
@@ -4602,7 +4649,7 @@ export class WaPageEditor extends LitElement {
     if (watchTryLabel(this.uiState, this.draft?.document) !== undefined || watchPageTryLabel(this.uiState, this.draft?.document, this.selectedPageId) !== undefined) return nothing;
     return html`<div class="pe-coach" role="note">
       <span class="pe-coach-ic" aria-hidden="true">${uiIcon("tap")}</span>
-      <span>Click a tile to edit it. Drag it to move it.</span>
+      <span>${this.stacked ? "Tap a tile to edit it." : "Click a tile to edit it. Drag it to move it."}</span>
       <button type="button" class="pe-coach-x" aria-label="Close" title="Close" @click=${() => this.endCoach()}>${uiIcon("close")}</button>
     </div>`;
   }
@@ -5483,6 +5530,22 @@ export class WaPageEditor extends LitElement {
    * rest: each device, the order and Fit to screen, the page switcher, an
    * auto or map page's options, Reset page and Delete page.
    */
+  /** More opens over the stage beside the settings: a press outside the
+   * page bar closes it. */
+  private readonly onLayoutPress = (e: PointerEvent): void => {
+    if (this.pageTray !== "more" || this.stacked) return;
+    const inBar = e.composedPath().some((n) => n instanceof HTMLElement && n.classList.contains("pe-pbar-w"));
+    if (!inBar) this.pageTray = undefined;
+  };
+
+  /** Escape closes the page bar's open button. */
+  private readonly onLayoutKey = (e: KeyboardEvent): void => {
+    if (e.key !== "Escape" || this.pageTray === undefined) return;
+    if (!e.composedPath().some((n) => n instanceof HTMLElement && n.classList.contains("pe-pbar-w"))) return;
+    e.stopPropagation();
+    this.pageTray = undefined;
+  };
+
   private renderPageBar(page: WatchPage, settings: readonly TemplateResult[]): TemplateResult {
     const host = this.editorHost(page);
     const open = this.pageTray;

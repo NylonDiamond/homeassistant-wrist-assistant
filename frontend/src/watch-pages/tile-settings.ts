@@ -5747,22 +5747,39 @@ export const tileSettingsStyles = css`
   .ts-bench-fields { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .ts-bench-fields .ts-head { padding: 0; }
   .ts-bench-fields .ts-head-row { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
-  .ts-bench-lab { margin: 0 0 4px; font-size: 12px; color: var(--wa-muted); }
+  .ts-bench-fields .ts-head-row > *, .ts-bench-fields .ts-head .ts-head-f { flex: none; }
+  .ts-bench-lab { margin: 0; min-height: 0; }
+  .ts-part[data-p=bench] { --ts-top-lab: 60px; }
+  .ts-insp.ts-tabbed .ts-part[data-p=bench] .ts-top-lab { min-height: 0; font-size: 12.5px; font-weight: 500; color: var(--wa-muted); }
+  .ts-bench > .ts-arr-side { container: benchside / inline-size; }
+  .ts-insp.ts-tabbed .ts-part[data-p=bench] .ts-bench-fields .ts-top-part { align-items: center; }
+  .ts-bench .ts-arr-how { text-align: center; }
+  .ts-bench > .ts-bench-ed .pe-state-chips { flex-wrap: wrap; overflow: visible; }
   .ts-insp.ts-tabbed .ts-part[data-p=bench] .ts-arr-looks .pc-group { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .ts-part[data-p=bench] .ts-arr-looks .pc-pic { overflow: hidden; }
-  @container tsb (min-width: 600px) and (max-width: 899.9px) {
+  .ts-insp.ts-tabbed .ts-part[data-p=bench] .ts-arr-looks .pc-size-large .pc-pic { display: grid; place-items: center; width: 100%; height: auto; min-height: 28px; overflow: hidden; }
+  .ts-insp.ts-tabbed .ts-part[data-p=bench] .ts-arr-looks { padding-top: 0; }
+  /* The looks are drawn 76px wide: five of them in one row draw smaller
+     where the card is narrow. */
+  @container benchside (width < 470px) { .ts-arr-looks .pe-head-tile { zoom: .86; } }
+  @container benchside (width < 400px) { .ts-arr-looks .pe-head-tile { zoom: .72; } }
+  @container benchside (width < 340px) { .ts-arr-looks .pe-head-tile { zoom: .58; } }
+  .ts-insp.ts-tabbed .ts-part[data-p=bench] .ts-arr-looks .pc-opt { min-width: 0; width: auto; }
+  @container tsb (min-width: 560px) and (max-width: 899.9px) {
     .ts-top .ts-arr.ts-bench { display: grid; grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr); gap: 12px 16px; align-items: start; }
     .ts-bench > .ts-bench-ed { grid-column: 1; grid-row: 1 / span 4; }
     .ts-bench > :not(.ts-bench-ed) { grid-column: 2; }
   }
   @container tsb (min-width: 900px) {
-    .ts-insp.ts-tabbed.ts-benched { grid-template-columns: minmax(340px, 2fr) minmax(0, 3.4fr); }
+    .ts-insp.ts-tabbed.ts-benched { grid-template-columns: clamp(340px, 34%, 420px) minmax(0, 1fr); }
     .ts-insp.ts-tabbed.ts-benched > .ts-top.ts-tab-head { grid-column: 1; grid-row: 1; position: sticky; top: 0; align-self: start; }
     .ts-insp.ts-tabbed.ts-benched > .ts-tab-panel { grid-column: 2; grid-row: 1; padding-top: 0; }
     .ts-insp.ts-tabbed.ts-benched > .ts-head-foot { grid-column: 1 / -1; }
   }
-  @container tsb (min-width: 1500px) {
-    .ts-insp.ts-tabbed.ts-benched { grid-template-columns: minmax(380px, 460px) minmax(0, 1fr); }
+  /* A photo icon in a narrow card: its label goes over its rows. */
+  @container part (width < 400px) {
+    .ts-insp.ts-tabbed .ts-part .ts-top-look.has-photo .ts-top-part[data-part=icon] { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .ts-insp.ts-tabbed .ts-part .ts-top-look.has-photo .ts-top-part[data-part=icon] > .ts-top-lab { min-height: 0; }
+    .ts-insp.ts-tabbed .ts-part .ts-ph > .field { grid-template-columns: 52px minmax(0, 1fr); }
   }
   /* What it does: Tap with when the tile shows, and beside it one line each
      for the Quick menu and Hold and slide. Their editors open under both. */
@@ -5779,7 +5796,7 @@ export const tileSettingsStyles = css`
   button.ts-does-edit { flex: none; height: 30px; padding: 0 12px; border-radius: 9px; font: 560 12.5px var(--wa-font); }
   .ts-does-x { grid-column: 1 / -1; min-width: 0; padding: 12px 14px; border-radius: 14px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent); }
   /* How it looks: the cards pack by height, no gaps under a short one. */
-  .ts-benched .ts-parts { display: block; columns: 300px auto; column-gap: 10px; }
+  .ts-benched .ts-parts { display: block; columns: 310px auto; column-gap: 10px; }
   .ts-benched .ts-parts > .ts-part { break-inside: avoid; margin: 0 0 10px; }
   /* A narrow card: the name row wraps its controls under it. */
   @container insp (width < 440px) {

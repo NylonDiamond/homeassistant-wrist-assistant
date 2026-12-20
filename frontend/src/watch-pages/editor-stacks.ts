@@ -6,7 +6,7 @@ export const editorStackStyles = css`
    border: 1px solid var(--edge); box-shadow: none; border-radius: 22px; }
   .pe-layout .pe-canvas:before,.pe-layout .pe-canvas:after { display: none; }
   .pe-layout .pe-stage-area { background: none!important; }
-  .pe-layout.pe-wide .lib-duo.pe-framed { align-items: center; gap: clamp(24px,5vw,92px); }
+  .pe-layout.pe-wide .lib-duo.pe-framed { align-items: center; gap: var(--pe-duo-gap, clamp(24px,5vw,92px)); }
   .pe-layout .pe-stage-body .lib-duo-side { gap: 8px; }
   .pe-layout button.device-caption,.studio-heading button { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--sub); background: var(--sheet); border: 1px solid var(--edge); border-radius: 11px; font: 500 13px var(--wa-font); padding: 8px 13px; cursor: pointer; }
   .device-caption svg.ui-icon,.studio-heading svg.ui-icon { width: 15px; height: 15px; }
@@ -158,7 +158,7 @@ export const editorStackStyles = css`
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   .wa-bar.pe-bar.pe-compact button.primary.save.pe-save { padding: 0 12px; margin: 0 2px; }
-  .pe-layout.split-look .lib-duo.pe-framed { gap: clamp(25px, 3vw, 100px); }
+  .pe-layout.split-look .lib-duo.pe-framed { gap: var(--pe-duo-gap, clamp(25px, 3vw, 100px)); }
 
   /* The page bar (Jesse's pick B, 2026-12-20): the page's own settings sit
      over the page, so the right side is the tile's alone. A press on a
@@ -167,8 +167,23 @@ export const editorStackStyles = css`
   .pe-pbar { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 8px 10px 8px 14px; }
   .pb-me { flex: none; display: inline-flex; align-items: center; gap: 8px; font: 620 13.5px/1.2 var(--wa-font); color: var(--wa-ink); white-space: nowrap; }
   .pb-me svg.ui-icon { width: 16px; height: 16px; color: var(--wa-muted); }
-  .pb-btns { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
-  .pb-btns::-webkit-scrollbar { display: none; }
+  .pe-pbar-w { container: pbar / inline-size; }
+  .pb-btns { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 2px; margin: -2px; }
+  /* A narrow stage: the bar keeps its four buttons on one line. */
+  @container pbar (width < 640px) {
+    .pe-pbar .pb-me > span { display: none; }
+    .pe-pbar .pb-v { max-width: 104px; }
+    .pe-pbar .pb-ch { display: none; }
+    .pe-pbar button.pb-btn { padding-inline: 9px; }
+  }
+  /* A phone: the names alone, with the theme's color, so the bar is one line. */
+  @container pbar (width < 430px) {
+    .pe-pbar .pb-btns { flex-wrap: nowrap; }
+    .pe-pbar .pb-btn:not([data-tray=more]) .pb-l { color: var(--wa-ink); }
+    .pe-pbar .pb-btn:not([data-tray=more], [data-tray=theme]) .pb-v { display: none; }
+    .pe-pbar .pb-btn[data-tray=theme] .pb-v { max-width: 14px; font-size: 0; gap: 0; text-overflow: clip; }
+    .pe-pbar button.pb-btn { padding-inline: 10px; gap: 6px; }
+  }
   button.pb-btn {
     flex: none; display: inline-flex; align-items: center; gap: 7px; height: 34px; margin: 0; padding: 0 9px 0 11px; border-radius: 10px;
     border: 1px solid var(--edge); background: var(--sheet); color: var(--wa-ink); font: 500 13px/1 var(--wa-font); white-space: nowrap; cursor: pointer;
@@ -186,7 +201,13 @@ export const editorStackStyles = css`
   .pb-set { display: flex; flex-direction: column; gap: 10px; }
   .pb-set .ps-part { min-width: 0; }
   .pb-set .ps-reset { align-self: flex-end; }
-  .pb-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; align-items: start; }
+  .pb-tray .pb-more.pe-pg-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px; align-items: start; }
+  /* Beside the settings, More opens over the stage: it is long, and a
+     stage pushed down by it would draw both devices small. */
+  .pe-layout.pe-wide .pe-pbar-w { position: relative; z-index: 9; }
+  .pe-layout.pe-wide .pe-pbar-w:has(> .pb-tray[data-tray=more]) { border-radius: 16px 16px 0 0; }
+  .pe-layout.pe-wide .pb-tray[data-tray=more] { position: absolute; left: -1px; right: -1px; top: 100%; max-height: min(72vh, 700px);
+    border: 1px solid var(--edge); border-radius: 0 0 16px 16px; background: light-dark(var(--wa-bg), #141920); box-shadow: 0 30px 54px -18px rgb(0 0 0 / .8); }
   .pb-card { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-radius: 14px;
     background: color-mix(in srgb, var(--wa-ink) 3.5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent); }
   .pb-card-h { margin: 0; font: 620 13.5px/1.2 var(--wa-font); color: var(--wa-ink); }
@@ -203,7 +224,7 @@ export const editorStackStyles = css`
   .pe-pick-pic > i { border-radius: 7px; background: color-mix(in srgb, var(--wa-ink) 16%, transparent); }
   .pe-pick-pic > i:first-child { background: var(--ts-tile, #c9962a); box-shadow: 0 0 0 2px light-dark(#fff, #000), 0 0 0 3.5px var(--wa-ink); }
   .pe-pick.empty .pe-pick-pic > i:first-child { background: none; box-shadow: inset 0 0 0 1.5px var(--wa-muted); border-style: dashed; }
-  .pe-pick-h { margin: 6px 0 0; font: 640 22px/1.2 var(--wa-font); letter-spacing: -.015em; color: var(--wa-ink); }
+  .pe-pick-h { text-transform: none; margin: 6px 0 0; font: 640 22px/1.2 var(--wa-font); letter-spacing: -.015em; color: var(--wa-ink); }
   .pe-pick-p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--wa-muted); }
   button.pe-pick-add {
     display: inline-flex; align-items: center; gap: 8px; height: 42px; margin: 6px 0 0; padding: 0 18px; border: 0; border-radius: 12px;
