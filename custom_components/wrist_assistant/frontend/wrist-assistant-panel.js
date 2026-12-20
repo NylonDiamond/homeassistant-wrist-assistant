@@ -286,21 +286,24 @@ import{c as Or,d as vc,e as bc,f as yc,g as Xv,h as $n,i as Zv,j as Jv,k as eb}f
   /* The open row's settings, under it in its group, tinted its colour. */
   .db-drw {
     padding: 12px 14px 14px; scroll-margin-top: 72px;
-    background: color-mix(in srgb, var(--tint) 11%, var(--wa-card));
+    --db-drw-bg: color-mix(in srgb, var(--tint) 11%, var(--wa-card));
+    background: var(--db-drw-bg);
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--tint) 30%, transparent), inset 0 8px 14px -12px rgb(0 0 0 / .5);
     animation: db-drop .2s ease;
   }
   /* The drawer's save bar stays in sight at the top while its settings
      scroll, on the drawer's own tint. */
   .db-drw-bar {
-    position: sticky; top: 0; z-index: 6; flex: none; margin: -12px -14px 10px; padding: 8px 14px;
-    background: color-mix(in srgb, var(--tint) 11%, var(--wa-card));
+    position: sticky; top: 0; z-index: 6; flex: none; margin: -12px -14px 8px; padding: 6px 14px;
+    background: var(--db-drw-bg);
     box-shadow: 0 1px 0 color-mix(in srgb, var(--tint) 18%, transparent);
   }
-  .db-drw-bar:not(:has(button, .wa-head-bar > *)) { display: none; }
   /* The settings inside draw on the drawer's tint, not on boxes of their
      own; the room, point and voice editors have a page colour of their own. */
   .db-drw > :is(wa-rooms-editor, wa-voice-editor) { background: transparent; }
+  /* Their own page colour, which their sticky top and foot draw with, is
+     the drawer's. */
+  .db-drw { --wa-bg: var(--db-drw-bg); }
   .db-drw .ws-top { background: transparent; }
   .db-drw .ws-body > section.sec { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 2px; }
   .db-drw .ws-body > section.sec + section.sec { border-top: 1px solid color-mix(in srgb, var(--tint) 22%, transparent); margin-top: 8px; padding-top: 6px; }
