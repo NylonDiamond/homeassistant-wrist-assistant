@@ -35,7 +35,7 @@ describe("libraryOf", () => {
   it("lists every item once in the summary's order, with names and details", () => {
     const lib = libraryOf(summary());
     expect(lib.pages.map((p) => p.name)).toEqual(["Lights", "Camera", "New Page 1", "Smart", "Untitled page"]);
-    expect(lib.pages.map((p) => p.detail)).toEqual(["11 tiles", "4 tiles", "1 tile", "Smart page", "0 tiles"]);
+    expect(lib.pages.map((p) => p.detail)).toEqual(["11 tiles", "4 tiles", "1 tile", "Auto page", "0 tiles"]);
     expect(lib.pages.find((p) => p.id === SMART)?.smart).toBe(true);
     expect(lib.statusPages.map((p) => [p.name, p.detail, p.starter])).toEqual([["Lights", "1 row", true], ["Doors", "2 rows", false]]);
   });
@@ -145,7 +145,7 @@ describe("row words", () => {
 
   it("puts the detail and the devices in a row's meta, hidden first", () => {
     const [smart, page1] = itemsFor(lib, JESSE, "pages");
-    expect(pickMetaText(smart!, JESSE, DEVICES)).toBe("Smart page · only here");
+    expect(pickMetaText(smart!, JESSE, DEVICES)).toBe("Auto page · only here");
     expect(pickMetaText(page1!, JESSE, DEVICES)).toBe("1 tile · hidden here");
     expect(pickMetaText(itemsFor(lib, PHONE, "pages")[0]!, PHONE, DEVICES)).toBe("1 tile · also on Jesse Apple Watch");
   });

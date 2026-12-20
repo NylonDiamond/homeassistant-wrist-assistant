@@ -274,7 +274,7 @@ describe("the smart page rows", () => {
     const s = setup(smartPage([]));
     expect(flatten(renderSmartPageRows(s.host))).not.toContain("Live Updates");
     const body = flatten(renderSmartPageBody(s.host));
-    expect(body).toMatch(/^<fieldset class="ts-body" id="sm-body-page" \?disabled=false aria-label=Smart page>/);
+    expect(body).toMatch(/^<fieldset class="ts-body" id="sm-body-page" \?disabled=false aria-label=Auto page>/);
     expect(body).not.toContain("<section");
     expect(renderSmartPageBody(setup(plainPage(1)).host)).toBe(nothing);
   });
@@ -361,7 +361,9 @@ describe("the rule strip", () => {
 describe("Add entities", () => {
   it("lists the presets with the added ones off and checked, and a pick adds, resolves, selects and closes", () => {
     const s = setup(smartPage([LIGHTS]));
-    click(renderSmartRulesCard(s.host), W("addDomain"));
+    // With a rule on the page, the add chip after the strip reads Add more.
+    expect(flatten(renderSmartRulesCard(s.host))).toMatch(/sm-add-btn first"[^>]*>[\s\S]*?Add more<\/button>/);
+    click(renderSmartRulesCard(s.host), "Add more</button>");
     const dialog = flatten(renderSmartRulesCard(s.host));
     expect(dialog).toContain(`<h3 id="sm-add-title">${W("addDomain")}</h3>`);
     expect(dialog).toContain(W("pickerIntro"));
@@ -385,6 +387,26 @@ describe("Add entities", () => {
     // One undo step.
     s.draft.undo();
     expect(s.config()!.rules).toHaveLength(1);
+  });
+
+  it("with no rule yet, the card is the next step: Pick what this page shows, and Add what to show opens the same dialog", () => {
+    const s = setup(smartPage([]));
+    const card = flatten(renderSmartRulesCard(s.host));
+    expect(card).toContain(`<section class="sm-empty" aria-label="What this page shows">`);
+    expect(card).toContain("<h3>Pick what this page shows</h3>");
+    expect(card).toContain("<span>Add what to show</span></button>");
+    // No strip and no Rules card while there is nothing to pick.
+    expect(card).not.toContain("sm-strip");
+    expect(card).not.toContain("sm-add-btn");
+    expect(card).not.toContain("sm-add-title");
+    click(renderSmartRulesCard(s.host), "Add what to show");
+    const dialog = flatten(renderSmartRulesCard(s.host));
+    expect(dialog).toContain(`<h3 id="sm-add-title">${W("addDomain")}</h3>`);
+    click(renderSmartRulesCard(s.host), ">Lights<");
+    expect(s.config()!.rules.map((r) => r.domain)).toEqual(["light"]);
+    const after = flatten(renderSmartRulesCard(s.host));
+    expect(after).not.toContain("sm-empty");
+    expect(after).toContain("What it shows");
   });
 
   it("colors a preset with its domain's role in the page's theme", () => {
@@ -796,12 +818,12 @@ describe("the settings' folds", () => {
 describe("the stage of a smart page", () => {
   const screen = { width: 184, height: 224 };
 
-  it("reads Smart page, the rule count and the watch's title", () => {
+  it("reads Auto page, the rule count and the watch's title", () => {
     const doors = { ...DOORS, resolvedEntityIds: ["binary_sensor.front_door", "binary_sensor.hall_window"] };
-    expect(smartStageFacts(smartPage([LIGHTS, doors]), STATES)).toEqual(["Smart page", "2 rules", "3 Active"]);
+    expect(smartStageFacts(smartPage([LIGHTS, doors]), STATES)).toEqual(["Auto page", "2 rules", "3 Active"]);
     // The watch counts a rule's title share from its resolved list only.
-    expect(smartStageFacts(smartPage([LIGHTS, DOORS]), STATES)).toEqual(["Smart page", "2 rules", "2 Lights On"]);
-    expect(smartStageFacts(smartPage([LIGHTS]), STATES)).toEqual(["Smart page", "1 rule", "2 Lights On"]);
+    expect(smartStageFacts(smartPage([LIGHTS, DOORS]), STATES)).toEqual(["Auto page", "2 rules", "2 Lights On"]);
+    expect(smartStageFacts(smartPage([LIGHTS]), STATES)).toEqual(["Auto page", "1 rule", "2 Lights On"]);
     expect(smartStageFacts(plainPage(1), STATES)).toBeUndefined();
   });
 

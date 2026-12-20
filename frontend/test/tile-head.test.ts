@@ -17,7 +17,7 @@ import type { TileSettingsHost } from "../src/watch-pages/editor-host.js";
 import { libraryDraftKey } from "../src/library/item-mode.js";
 import { forgetWatchPagesDraft, takeWatchPagesRecord } from "../src/watch-pages/kept.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
-import { TILE_INSPECTOR_PARTS, setTileTab } from "../src/watch-pages/tile-settings.js";
+import { TILE_INSPECTOR_PARTS } from "../src/watch-pages/tile-settings.js";
 import {
   STATE_BAR_CARD_TITLE,
   TILE_HEAD_GOES_TO,
@@ -149,7 +149,7 @@ function inspector(el: Editor): unknown {
 }
 
 /** The head's markup, from its way back to the Device row under it, or to
- * the tabs' panel on a tile with no Device row. */
+ * the list of sections on a tile with no Device row. */
 function head(el: Editor): string {
   const text = flat(inspector(el));
   const from = text.indexOf(`<div class="ts-head ts-root`);
@@ -164,11 +164,6 @@ function foot(el: Editor): string {
   const from = text.indexOf(`<div class="ts-head-side ts-head-foot"`);
   if (from < 0) throw new Error("no foot");
   return text.slice(from);
-}
-
-/** Open the tab `tab` of the side card on the editor's selected tile. */
-function openTab(el: Editor, tab: Parameters<typeof setTileTab>[2]): void {
-  setTileTab(el["uiState"] as Map<string, unknown>, el.selectedTileId!, tab);
 }
 
 function hostOf(el: Editor): TileSettingsHost {
@@ -228,7 +223,7 @@ describe("the head's row", () => {
     for (const gone of ["pe-strip-dup", "pe-strip-copy", "pe-strip-paste", "pe-strip-del", "ts-pill", "ts-head-pills", "pe-head-pic"]) expect(text, gone).not.toContain(gone);
   });
 
-  it("leaves Duplicate, Copy look, Paste look and Delete tile to the side card's foot, after the tab's last part", () => {
+  it("leaves Duplicate, Copy look, Paste look and Delete tile to the side card's foot, after the last section", () => {
     const el = editor(hallPage(), DIMMER);
     const text = foot(el);
     const order = ["pe-strip-dup", "pe-strip-copy", "pe-strip-paste", "pe-strip-del pe-del-tile"].map((m) => text.indexOf(m));
@@ -241,12 +236,15 @@ describe("the head's row", () => {
     expect(all.indexOf(`class="ts-head-side ts-head-foot"`)).toBeGreaterThan(all.indexOf(`<div class="ts-tab-panel"`));
   });
 
-  it("stands above the Device row and the tabs", () => {
+  it("stands above the Device row and the list of sections", () => {
     const text = flat(inspector(editor(hallPage(), DIMMER)));
     const top = text.slice(text.indexOf(`<section class="ts-top ts-tab-head" `));
     expect(top.indexOf(`class="ts-head ts-root`)).toBeGreaterThan(-1);
     expect(top.indexOf(`class="ts-head ts-root`)).toBeLessThan(top.indexOf("data-part=entity"));
-    expect(top.indexOf("data-part=entity")).toBeLessThan(top.indexOf(`<div class="ts-tabs"`));
+    expect(top.indexOf(`<div class="ts-tab-panel" data-tab="all">`)).toBeGreaterThan(-1);
+    expect(top.indexOf("data-part=entity")).toBeLessThan(top.indexOf(`<div class="ts-tab-panel" data-tab="all">`));
+    expect(top.indexOf("data-part=entity")).toBeLessThan(top.indexOf(`<div class="ff-wrap ts-folds"`));
+    expect(text).not.toContain(`class="ts-tabs"`);
   });
 
   it("presses Delete through the page editor, for the tile it is on", () => {
@@ -284,13 +282,12 @@ describe("going to a setting", () => {
 describe("the Watch and iPhone chips", () => {
   it("stand in the head, right after the Name, with no line saying a tile is the same on every device", () => {
     const el = editor(hallPage(), DIMMER);
-    openTab(el, "look");
     const text = flat(inspector(el));
     const on = text.indexOf(`<div class="pe-tile-screens" role="group" aria-label=Show on>`);
     expect(on).toBeGreaterThan(-1);
     expect(on).toBeGreaterThan(text.indexOf(`aria-label="Name"`));
     expect(on).toBeLessThan(text.indexOf(`data-part=entity `));
-    // Only the head holds them: not When it shows, not the foot, not the tabs.
+    // Only the head holds them: not When it shows, not the foot, not the sections.
     expect(text.indexOf(`data-part=visibility `)).toBeGreaterThan(on);
     expect(text.slice(text.indexOf(`data-part=entity `))).not.toContain("pe-tile-screens");
     const line = text.slice(on);

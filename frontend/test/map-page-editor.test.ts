@@ -121,20 +121,25 @@ function editor(page: JsonObject, opts: { preview?: "iphone" | "watch"; map?: bo
 afterEach(() => forgetHomeMap());
 
 describe("a map page in the inspector", () => {
-  it("is named Map page in the page picker and by its switch, which is on, with no breadcrumb over the page's view", () => {
+  it("is named Map page in the page picker and by its section, which holds Make it a normal page, with no breadcrumb over the page's view", () => {
     const t = editor({ mapPage: true, items: [mapTile()] });
     t.openRow("watch");
     const text = t.inspector();
     expect(text).not.toContain(`<div class="insp-head">`);
     expect(text).not.toContain("pe-insp-t");
     // No start card on a map page: the Map card leads, then the "This page"
-    // rows, with the switch in the open On the iPhone row.
+    // rows, with the open Map page section among them.
     expect(text).not.toContain(`<div class="pe-start">`);
     const rows = text.indexOf(`<div class="pe-rows-h">This page</div>`);
     expect(text.indexOf("<h4>Map<")).toBeGreaterThan(-1);
     expect(text.indexOf("<h4>Map<")).toBeLessThan(rows);
-    expect(text.indexOf(`<section class=ff open data-fit=pe-page-row:watch`, rows)).toBeGreaterThan(rows);
-    expect(text).toMatch(new RegExp(`class="pe-switch pe-ow-row pe-map-switch">\\s*<span class="pe-ow-t"><span class="pe-ow-l">${WATCH_MAP_PAGE_WORDS.kind}<.*?\\.checked=true`, "s"));
+    const section = text.indexOf(`<section class=ff open data-fit=pe-page-row:watch`, rows);
+    expect(section).toBeGreaterThan(rows);
+    const rest = text.slice(section);
+    expect(rest).toMatch(new RegExp(`^<section class=ff open data-fit=pe-page-row:watch[^>]*>\\s*<button type="button" class="ff-h" aria-expanded=true[\\s\\S]*?<span class="ff-t">${WATCH_MAP_PAGE_WORDS.kind}</span>\\s*<span class="ff-sum">A map page</span>`));
+    expect(rest).toContain(">Make it a normal page</button>");
+    // The switch is gone: a page is made a map page from the New page sheet.
+    expect(text).not.toContain("pe-map-switch");
     expect(flat(t.call("renderPagePicker", t.pageNow(), [t.pageNow()], undefined))).toContain(`<span class="pe-bar-meta">Map page</span>`);
   });
 
@@ -157,33 +162,29 @@ describe("a map page in the inspector", () => {
     expect(editor({ items: [mapTile()] }).cards()).not.toContain("On the watch</div>");
   });
 
-  it("offers the Map page switch in iPhone view only, with no Smart page switch on a map page", () => {
+  it("has no Map page or Smart page switch in page settings: a map page keeps its section on either device, a page of tiles none", () => {
     const map = editor({ mapPage: true, items: [mapTile()] }).watchCards();
-    expect(map).toContain("pe-map-switch");
-    expect(map).toContain("ALPHA");
-    expect(map).toContain(WATCH_MAP_PAGE_WORDS.switchDetail);
+    expect(map).not.toContain("pe-map-switch");
     expect(map).not.toContain("Fills itself from its rules");
-    const plain = editor({ items: [lampTile()] }).watchCards();
-    expect(plain).toContain("pe-map-switch");
-    expect(plain).toContain("Fills itself from its rules");
-    expect(editor({ items: [lampTile()] }, { preview: "watch" }).watchCards()).not.toContain("pe-map-switch");
-  });
-
-  it("greys the switch with the reason while the page has no Home map tile and the home no map", () => {
-    const text = editor({ items: [lampTile()] }, { map: false }).watchCards();
-    expect(text).toContain(WATCH_MAP_PAGE_WORDS.noMap);
+    expect(map).toContain(">Make it a normal page</button>");
+    const watch = editor({ mapPage: true, items: [mapTile()] }, { preview: "watch" }).watchCards();
+    expect(watch).toContain("data-fit=pe-page-row:watch");
+    expect(watch).toContain(">Make it a normal page</button>");
+    for (const plain of [editor({ items: [lampTile()] }).watchCards(), editor({ items: [lampTile()] }, { preview: "watch" }).watchCards()]) {
+      expect(plain).not.toContain("pe-page-row:watch");
+      expect(plain).not.toContain("pe-map-switch");
+      expect(plain).not.toContain("Fills itself from its rules");
+      expect(plain).not.toContain("Make it a normal page");
+    }
   });
 });
 
-describe("the Map page switch", () => {
-  it("on a page with other tiles asks first, then keeps the Home map tile alone", () => {
+describe("making a map page and back", () => {
+  it("on a page with other tiles waits for a yes, then keeps the Home map tile alone", () => {
     const t = editor({ items: [lampTile(), mapTile({ gridRow: 4, colSpan: 6 })] });
     t.call("mapSwitchPressed", t.pageNow(), true);
     expect(t.el.mapAsk).toBe(PAGE);
     expect(isMapWatchPage(t.pageNow())).toBe(false);
-    const ask = t.watchCards();
-    expect(ask).toContain(WATCH_MAP_PAGE_WORDS.askTitle);
-    expect(ask).toContain("This removes 1 tile.");
     t.call("applyMapPage", PAGE, true);
     expect(isMapWatchPage(t.pageNow())).toBe(true);
     expect(watchPageTiles(t.pageNow()).map((x) => x.id)).toEqual([MAP_TILE]);

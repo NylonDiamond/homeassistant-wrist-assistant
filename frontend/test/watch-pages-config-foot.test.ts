@@ -311,21 +311,30 @@ describe("the page editor", () => {
     expect(side).not.toContain(`<div class="insp-head">`);
     expect(side).toContain(`<div class="pe-page-insp">`);
     expect(side).not.toContain(`class="sec name-sec"`);
+    // The switcher's one line stands above the sections.
     const order = [
-      `<div class="studio-heading">`, `class="pe-start-add"`, `data-fit=pe-page-row:layout`,
-      `data-fit=pe-page-row:look`, `<h4 class="ts-grp-t">Look</h4>`, `data-fit=pe-page-row:watch`,
-      `<h4 class="ts-grp-t">On the watch</h4>`, "Delete page",
+      `<div class="studio-heading">`, `class="pe-start-add"`, `<div class="sw-line"`, `data-fit=pe-page-row:layout`,
+      `data-fit=pe-page-row:look`, `<h4 class="ts-grp-t">Look</h4>`, "Delete page",
     ].map((p) => side.indexOf(p));
     expect(order.every((i) => i > -1), String(order)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
+    // A page of tiles has no section for its kind: no On the watch, no Smart
+    // or Auto page switch, and no In the page switcher section.
+    expect(side).not.toContain("pe-page-row:watch");
+    expect(side).not.toContain("On the watch");
+    expect(side).not.toContain("Smart Page");
+    expect(side).not.toContain("Auto page");
+    expect(side).not.toContain("pe-page-row:switcher");
     // No list of tiles: a tile is picked in the preview.
     expect(side).not.toContain("tile-list");
     // Shut, a section says its title and what it holds; its card is drawn
     // hidden, so the column can measure it when it fits the sections.
     const shutSide = shut.slice(shut.indexOf(`<div class="column inspector card">`));
-    expect(shutSide).toContain(`<section class=ff data-fit=pe-page-row:watch`);
-    expect(shutSide).toContain(`<span class="ff-t">On the watch`);
-    expect(shutSide).toMatch(/data-fit=pe-page-row:watch[^>]*>\s*<button type="button" class="ff-h" aria-expanded=false/);
+    expect(shutSide).toContain(`<section class=ff data-fit=pe-page-row:look`);
+    expect(shutSide).toContain(`<span class="ff-t">Colors and background`);
+    expect(shutSide).toMatch(/data-fit=pe-page-row:look[^>]*>\s*<button type="button" class="ff-h" aria-expanded=false/);
+    // Its card is drawn all the same, under the shut head.
+    expect(shutSide).toMatch(/data-fit=pe-page-row:look[\s\S]*?<div class="ff-b" \?hidden=>[\s\S]*?<h4 class="ts-grp-t">Look<\/h4>/);
     expect(side).not.toContain("above the watch");
     expect(side).not.toContain("pe-page-card");
   });

@@ -480,7 +480,7 @@ describe("the inspector", () => {
     h.uiState.set("me:sel:anywhere", REFRESH);
     const text = flat(renderMenuInspector(h));
     for (const [key, hue] of [["what", MENU_FOLD_HUE.what], ["where", MENU_FOLD_HUE.where], ["icon", MENU_FOLD_HUE.icon], ["shows", MENU_FOLD_HUE.shows]] as const) {
-      expect(text, key).toContain(`data-fit=mf:${key} style=--h:${hue}>`);
+      expect(text, key).toContain(`data-fit=mf:${key} data-folded= style=--h:${hue}>`);
     }
     expect(fold(text, "mf:where")).toContain(`<span class="ff-sum">Top Left</span>`);
     expect(fold(text, "mf:shows")).toContain(`<span class="ff-sum">Every screen</span>`);
@@ -491,7 +491,7 @@ describe("the inspector", () => {
     const h = host(DEFAULTS);
     selectMenu(h, "entity");
     const entity = flat(renderMenuInspector(h));
-    expect(entity).toContain(`data-fit=mf:which style=--h:${MENU_FOLD_HUE.which}>`);
+    expect(entity).toContain(`data-fit=mf:which data-folded= style=--h:${MENU_FOLD_HUE.which}>`);
     expect(entity).toContain(`<span class="ff-t">Which menu`);
     expect(entity).toContain("By type");
     expect(entity).toContain(">More types<");
@@ -914,7 +914,7 @@ describe("the inspector for a picked page", () => {
     expect(head).not.toContain("Open all");
     expect(text).not.toContain("ff-jump");
     expect(MENU_PAGE_CHIP_COLOR).toBe(WATCH_PAGE_CHIP_COLOR);
-    expect(text).toContain(`<section class=ff data-fit=mf:page style=--h:${MENU_FOLD_HUE.page}>`);
+    expect(text).toContain(`<section class=ff data-fit=mf:page data-folded= style=--h:${MENU_FOLD_HUE.page}>`);
     expect(text).toContain(`<span class="ff-t">In the page switcher</span>`);
     expect(text).toContain(`<span class="ff-sum">Shown</span>`);
     expect(text).toContain(`<fieldset class="ts-body me-body" ?disabled=false`);

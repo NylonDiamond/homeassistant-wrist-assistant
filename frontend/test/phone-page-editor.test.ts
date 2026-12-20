@@ -27,6 +27,11 @@ const flat = (v: unknown): string => {
   return typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? String(v) : "";
 };
 
+// The page's settings ask for the focused field (`document.activeElement`),
+// which Node has no document for.
+(globalThis as { document?: unknown }).document ??= { activeElement: null };
+(globalThis as { HTMLElement?: unknown }).HTMLElement ??= class {};
+
 const U = (n: number) => `5A17E000-0000-4000-8000-${n.toString(16).toUpperCase().padStart(12, "0")}`;
 const HALL = U(1), YARD = U(2), DEN = U(3), S_ONE = U(11);
 const tile = (n: number, entityId: string) => ({ id: U(100 + n), entityId, gridCol: 0, gridRow: n * 3, colSpan: 6, rowSpan: 3 });
@@ -180,14 +185,16 @@ describe("the stage on an iPhone", () => {
 
 describe("the page's cards on an iPhone", () => {
   it("name the iPhone, not the watch", () => {
-    const mine: WatchPagesDocument = { schemaVersion: 1, pages: [{ id: U(90), name: "Mine", items: [tile(1, "light.a")] }] };
+    // Left out of the switcher, the switcher's line says where the page stays.
+    const mine: WatchPagesDocument = { schemaVersion: 1, pages: [{ id: U(90), name: "Mine", hideFromSwitcher: true, items: [tile(1, "light.a")] }] };
     const { el, call } = phoneEditor(mine);
     el.selectedPageId = U(90);
     const page = (mine.pages as JsonObject[])[0]!;
-    const text = flat(call("renderPageCards", page, undefined));
+    const text = flat(call("renderPageCards", page, call("editorHost", page)));
     expect(text).toContain("<h2>Page settings</h2>");
-    const rows = text.slice(text.indexOf(`<div class="ff-list">`));
-    expect(rows).toContain(`<span class="ff-t">On the iPhone`);
+    const rows = text.slice(text.indexOf(`<div class="sw-line"`));
+    expect(rows).toContain("Left out. The page stays on the iPhone.");
+    expect(rows).not.toContain("on the watch");
     expect(rows).not.toContain("On the watch");
     expect(rows).not.toContain("tile on the watch");
   });

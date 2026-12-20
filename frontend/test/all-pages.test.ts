@@ -43,12 +43,12 @@ describe("the cards", () => {
     expect(shownItems(lib(), "status_pages").map((e) => e.name)).toEqual(["Lights", "Doors"]);
   });
 
-  it("say their tiles, Smart page, their rows, and starter", () => {
+  it("say their tiles, Auto page, their rows, and starter", () => {
     const l = lib();
     const detail = (kind: "pages" | "status_pages", id: string) => cardDetail(shownItems(l, kind).find((e) => e.id === id)!);
     expect(detail("pages", LIGHTS)).toBe("11 tiles");
     expect(detail("pages", PAGE1)).toBe("1 tile");
-    expect(detail("pages", SMART)).toBe("Smart page");
+    expect(detail("pages", SMART)).toBe("Auto page");
     expect(detail("status_pages", STARTER)).toBe("1 row · starter");
     expect(detail("status_pages", DOORS)).toBe("2 rows");
   });
