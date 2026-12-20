@@ -224,7 +224,10 @@ export const fitFoldStyles = css`
   }
   .ff { position: relative; min-width: 0; scroll-margin-top: 46px; }
   .ff + .ff { border-top: 1px solid var(--edge, var(--wa-line)); }
-  .ff.open { background: color-mix(in srgb, var(--h) 9%, var(--sheet, var(--wa-card))); }
+  /* Open: the head keeps the section's color, the body only a hint of it. */
+  .ff.open { background: color-mix(in srgb, var(--h) 2.5%, var(--sheet, var(--wa-card))); }
+  .ff.open > button.ff-h { background: color-mix(in srgb, var(--h) 11%, var(--sheet, var(--wa-card))); }
+  .ff.open > button.ff-h:hover { background: color-mix(in srgb, var(--h) 14%, var(--sheet, var(--wa-card))); }
   .ff.open + .ff, .ff + .ff.open { border-top-color: color-mix(in srgb, var(--h) 22%, var(--edge, var(--wa-line))); }
   button.ff-h {
     display: flex; align-items: center; gap: 13px; width: 100%; min-height: 56px; padding: 10px 16px 10px 14px;
@@ -249,13 +252,13 @@ export const fitFoldStyles = css`
   .ff-ch { flex: none; display: inline-flex; color: var(--sub, var(--wa-muted)); transition: transform .2s ease-out; }
   .ff-ch svg { width: 15px; height: 15px; }
   .ff.open .ff-ch { transform: rotate(90deg); color: color-mix(in srgb, var(--h) 70%, var(--wa-ink)); }
-  .ff-b { padding: 0 14px 16px; min-width: 0; animation: ts-reveal .18s ease-out; }
+  .ff-b { padding: 10px 14px 16px; min-width: 0; animation: ts-reveal .18s ease-out; }
   .ff-b[hidden] { display: none; }
   /* What a section holds stands on its tint: no card of its own. */
   .ff-b :is(.ts-top, .ts-sec, .ts-top-row, .ts-grp, .ts-run) { background: transparent !important; box-shadow: none !important; border-color: transparent !important; }
   .ff-b .ts-run-h, .ff-b > .ts-grp > .ts-grp-h, .ff-b > .pe-pg-devs > .ts-top-lab { display: none; }
-  .ff-b :is(.ts-top-row, .ts-sec) + :is(.ts-top-row, .ts-sec) { border-top: 1px solid color-mix(in srgb, var(--h) 16%, transparent) !important; border-radius: 0; }
+  .ff-b :is(.ts-top-row, .ts-sec) + :is(.ts-top-row, .ts-sec) { border-top: 1px solid var(--edge, var(--wa-line)) !important; border-radius: 0; }
   /* The page's Layout: one well per screen, in the section's tint. */
-  .ff-b .settings-devices .pe-screen-lines { background: color-mix(in srgb, var(--h) 9%, light-dark(#fff, #12151a)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--h) 16%, transparent); }
+  .ff-b .settings-devices .pe-screen-lines { background: color-mix(in srgb, var(--h) 3%, light-dark(#fff, #12151a)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--h) 10%, var(--edge, var(--wa-line))); }
   @media (prefers-reduced-motion: reduce) { .ff-b { animation: none; } .ff-ch, .ff-j { transition: none; } }
 `;
