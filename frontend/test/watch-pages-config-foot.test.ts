@@ -263,11 +263,11 @@ describe("the page editor", () => {
   /** The element's body with the fixture's first page open in the library,
    * previewed on the watch, as markup; with `hass`, Home Assistant is there
    * to edit through. */
-  function body(hass?: Record<string, unknown>, openRows: readonly string[] = []): string {
+  function body(hass?: Record<string, unknown>, tray?: "theme" | "background" | "title" | "more"): string {
     const Ctor = customElements.get("wa-page-editor") as unknown as new () => Record<string, unknown>;
     const el = new Ctor();
     if (hass !== undefined) el.hass = hass;
-    for (const row of openRows) (el.uiState as Map<string, unknown>).set(`pe-page-row:${row}`, true);
+    if (tray !== undefined) el.pageTray = tray;
     el.owners = [owner];
     const id = (document.pages as { id: string }[])[0]!.id;
     const ref = { kind: "pages" as const, id };
@@ -282,61 +282,56 @@ describe("the page editor", () => {
     return flat(draw.call(el, [owner]));
   }
 
-  it("draws the page's own settings in the inspector with no tile selected, and none over the watch", () => {
+  it("draws the page's own settings in the bar over the stage, and none in the inspector, which says to click a tile", () => {
     // The page's fields ask for the focused one; Node has no document.
     vi.stubGlobal("document", { activeElement: null });
     vi.stubGlobal("HTMLElement", (globalThis as { HTMLElement?: unknown }).HTMLElement ?? class {});
-    let text: string;
     let shut: string;
+    let more: string;
+    let theme: string;
     try {
-      text = body({ states: {}, entities: {} }, ["look", "watch"]);
       shut = body({ states: {}, entities: {} });
+      more = body({ states: {}, entities: {} }, "more");
+      theme = body({ states: {}, entities: {} }, "theme");
     } finally {
       vi.unstubAllGlobals();
     }
-    const canvas = text.indexOf(`<div class="column canvas">`);
-    const inspector = text.indexOf(`<div class="column inspector card">`);
+    const canvas = shut.indexOf(`<div class="column canvas">`);
+    const inspector = shut.indexOf(`<div class="column inspector card">`);
     expect(canvas).toBeGreaterThan(-1);
     expect(inspector).toBeGreaterThan(canvas);
-    // In the canvas card: the stage alone, with no head (the editor bar over
-    // both columns holds the page's name, devices and edit buttons) and no
-    // page strip.
-    const card = text.slice(canvas, inspector);
+    // In the canvas column: the page bar, then the stage, with no head (the
+    // editor bar over both columns holds the page's name, devices and edit
+    // buttons) and no page strip.
+    const card = shut.slice(canvas, inspector);
     expect(card).not.toContain(`<div class="cv-head">`);
-    expect(card).toContain(`<div class="stage-area pe-stage-area">`);
     expect(card).not.toContain("pe-pstrip");
     expect(card).not.toContain(`class="sec name-sec"`);
-    const side = text.slice(inspector);
-    // No head: the page's card is the inspector's first.
-    expect(side).not.toContain(`<div class="insp-head">`);
-    expect(side).toContain(`<div class="pe-page-insp">`);
-    expect(side).not.toContain(`class="sec name-sec"`);
-    // The switcher's one line stands above the sections.
-    const order = [
-      `<div class="studio-heading">`, `class="pe-start-add"`, `<div class="sw-line"`, `data-fit=pe-page-row:layout`,
-      `data-fit=pe-page-row:look`, `<h4 class="ts-grp-t">Look</h4>`, "Delete page",
-    ].map((p) => side.indexOf(p));
+    const order = [`<div class="pe-pbar-w">`, "data-tray=theme", "data-tray=background", "data-tray=title", "data-tray=more", `<div class="stage-area pe-stage-area">`].map((p) => card.indexOf(p));
     expect(order.every((i) => i > -1), String(order)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
-    // A page of tiles has no section for its kind: no On the watch, no Smart
-    // or Auto page switch, and no In the page switcher section.
-    expect(side).not.toContain("pe-page-row:watch");
-    expect(side).not.toContain("On the watch");
-    expect(side).not.toContain("Smart Page");
-    expect(side).not.toContain("Auto page");
-    expect(side).not.toContain("pe-page-row:switcher");
-    // No list of tiles: a tile is picked in the preview.
-    expect(side).not.toContain("tile-list");
-    // Shut, a section says its title and what it holds; its card is drawn
-    // hidden, so the column can measure it when it fits the sections.
-    const shutSide = shut.slice(shut.indexOf(`<div class="column inspector card">`));
-    expect(shutSide).toContain(`<section class=ff data-fit=pe-page-row:look`);
-    expect(shutSide).toContain(`<span class="ff-t">Colors and background`);
-    expect(shutSide).toMatch(/data-fit=pe-page-row:look[^>]*>\s*<button type="button" class="ff-h" aria-expanded=false/);
-    // Its card is drawn all the same, under the shut head.
-    expect(shutSide).toMatch(/data-fit=pe-page-row:look[\s\S]*?<div class="ff-b" \?hidden=>[\s\S]*?<h4 class="ts-grp-t">Look<\/h4>/);
-    expect(side).not.toContain("above the watch");
-    expect(side).not.toContain("pe-page-card");
+    // Shut, the bar holds no tray.
+    expect(card).not.toContain(`id="pb-tray"`);
+    expect(card).not.toContain("Delete page");
+    // The inspector: no head, no page settings, the words to click a tile.
+    const side = shut.slice(inspector);
+    expect(side).not.toContain(`<div class="insp-head">`);
+    expect(side).toContain(`<div class="pe-page-insp">`);
+    expect(side).toContain("pe-pick");
+    for (const gone of [`class="sec name-sec"`, "pe-page-row:", "studio-heading", "pe-start-add", "sw-line", "Delete page", "tile-list", "above the watch", "pe-page-card"]) {
+      expect(side, gone).not.toContain(gone);
+    }
+    // More, open: the switcher's one line, then Delete page last, in the
+    // canvas column. A page of tiles has no card for its kind.
+    const moreCard = more.slice(more.indexOf(`<div class="column canvas">`), more.indexOf(`<div class="column inspector card">`));
+    const inMore = [`id="pb-tray" data-tray=more`, `<div class="sw-line"`, "Delete page", `<div class="stage-area pe-stage-area">`].map((p) => moreCard.indexOf(p));
+    expect(inMore.every((i) => i > -1), String(inMore)).toBe(true);
+    expect([...inMore].sort((x, y) => x - y)).toEqual(inMore);
+    for (const gone of ["pb-kind", "On the watch", "Smart Page", "Auto page"]) expect(moreCard, gone).not.toContain(gone);
+    // Theme, open: its own rows alone.
+    const themeCard = theme.slice(theme.indexOf(`<div class="column canvas">`), theme.indexOf(`<div class="column inspector card">`));
+    expect(themeCard).toMatch(/id="pb-tray" data-tray=theme[\s\S]*?class="ps-part" data-section=theme/);
+    expect(themeCard).not.toContain("Delete page");
   });
 
   it("wears the complication editor's chrome, with no settings left under the watch", () => {

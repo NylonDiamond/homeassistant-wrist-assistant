@@ -190,8 +190,9 @@ describe("the page's cards on an iPhone", () => {
     const { el, call } = phoneEditor(mine);
     el.selectedPageId = U(90);
     const page = (mine.pages as JsonObject[])[0]!;
-    const text = flat(call("renderPageCards", page, call("editorHost", page)));
-    expect(text).toContain("<h2>Page settings</h2>");
+    // The switcher's line is under More in the page bar.
+    const text = flat(call("renderPageTray", page, call("editorHost", page), "more", []));
+    expect(text).toContain(`<div class="sw-line"`);
     const rows = text.slice(text.indexOf(`<div class="sw-line"`));
     expect(rows).toContain("Left out. The page stays on the iPhone.");
     expect(rows).not.toContain("on the watch");

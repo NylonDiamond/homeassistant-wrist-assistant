@@ -1471,7 +1471,10 @@ describe("the Live preview switch", () => {
     // The chips scroll sideways in a pill as tall as its row, rather than
     // wrap to a second line that rises out of the row.
     expect(css).toMatch(/\.pe-state-chips\s*\{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto/);
-    expect(css).not.toMatch(/\.pe-state-chips\s*\{[^}]*flex-wrap: wrap/);
+    expect(css).not.toMatch(/(?<!\.ts-bench-ed )\.pe-state-chips\s*\{[^}]*flex-wrap: wrap/);
+    // Under the tile at the top of its settings there is no row to rise
+    // out of, so there the chips wrap.
+    expect(css).toMatch(/\.ts-bench > \.ts-bench-ed \.pe-state-chips\s*\{[^}]*flex-wrap: wrap/);
     expect(rule(css, ".vchip.vpill.pe-states")).toContain("height: 32px");
     expect(css).toMatch(/\n\s*button\.pe-state-chip\s*\{[^}]*flex: none/);
     // A mouse wheel scrolls the chips across while they overflow.
@@ -1855,10 +1858,13 @@ describe("the two pictures", () => {
     expect(text).toMatch(/<div class="pe-frame" data-frame=iphone[^>]*>\s*<div class="pe-device iphone"/);
     expect(text).toContain(`class="pe-whole-btn" aria-pressed=false`);
     expect(text).toContain(">Full page<");
-    // The Layout section is shut until a caption opens it (its card is drawn hidden).
-    expect(text).toMatch(/<section class=ff data-fit=pe-page-row:layout[\s\S]*?<div class="ff-b" \?hidden=true>[\s\S]*?pe-dopts/);
+    // Each device's options are under More in the page bar, shut until a
+    // caption opens it.
+    expect(text).not.toContain(`id="pb-tray"`);
+    expect(text).not.toContain("data-layout-screen");
     call("openLayout", "iphone");
-    expect(body()).toMatch(/<section class=ff open data-fit=pe-page-row:layout/);
+    expect(el.pageTray).toBe("more");
+    expect(body()).toMatch(/id="pb-tray" data-tray=more[\s\S]*?pb-lay[\s\S]*?data-layout-screen=watch/);
     const layout = body();
     const watch = layout.slice(layout.indexOf("data-layout-screen=watch"), layout.indexOf("data-layout-screen=iphone"));
     const iphone = layout.slice(layout.indexOf("data-layout-screen=iphone"));
@@ -1907,7 +1913,9 @@ describe("the two pictures", () => {
     const bottom = (page().items as WatchPageTile[]).find((t) => t.id === "T-BOTTOM")!;
     expect([bottom.gridCol, bottom.gridRow]).toEqual([0, 3]);
     expect(el.screenToast).toBe("Moved on the iPhone only. The watch stays as it is.");
-    expect(kept.size).toBe(1);
+    // That the toast was shown, and that the stage's note on how to pick a
+    // tile is done with (the press picked one).
+    expect(kept.size).toBe(2);
     (el.openLayout as (screen: string) => void).call(el, "iphone");
     const text = body();
     expect(text).toContain("pe-screen-toast");

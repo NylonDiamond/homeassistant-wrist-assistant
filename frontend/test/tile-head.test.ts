@@ -214,12 +214,17 @@ describe("what the tile controls", () => {
 });
 
 describe("the head's row", () => {
-  it("draws the way back with the changed line, the tile's picture, the Name and the Show on chips, and no actions or facts", () => {
+  it("draws the changed line, the Name and the Show on chips, with no picture of its own, way back, actions or facts", () => {
     const text = head(editor(hallPage(), DIMMER));
-    const order = [`class="pe-path-back"`, `class="ts-head-changed"`, `class="ts-head-pic"`, `aria-label="Name"`, "pe-tile-screens"].map((m) => text.indexOf(m));
+    const order = [`class="ts-head-changed"`, `aria-label="Name"`, "pe-tile-screens"].map((m) => text.indexOf(m));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(text).toContain("Back to page</button>");
+    // The tile to drag on stands over the head (the Layout part leads the
+    // settings), so the head draws no small one.
+    expect(text).not.toContain("ts-head-pic");
+    // The right side is always the tile, so there is no page to go back to.
+    expect(text).not.toContain("pe-path-back");
+    expect(text).not.toContain("Back to page");
     for (const gone of ["pe-strip-dup", "pe-strip-copy", "pe-strip-paste", "pe-strip-del", "ts-pill", "ts-head-pills", "pe-head-pic"]) expect(text, gone).not.toContain(gone);
   });
 

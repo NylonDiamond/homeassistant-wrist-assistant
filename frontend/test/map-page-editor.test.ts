@@ -111,35 +111,38 @@ function editor(page: JsonObject, opts: { preview?: "iphone" | "watch"; map?: bo
   const pageNow = (): WatchPage => ((el.draft as { document: WatchPagesDocument }).document.pages as WatchPage[])[0]!;
   const cards = () => flat(call("renderPageCards", pageNow(), call("editorHost", pageNow())));
   const inspector = () => flat(call("renderInspector", pageNow(), undefined, [pageNow()]));
-  // Open one of the page's "This page" rows, whose card draws only open.
-  const openRow = (key: string) => (el.uiState as Map<string, unknown>).set(`pe-page-row:${key}`, true);
-  // The page's cards with the On the watch row open, where the switch is.
-  const watchCards = () => { openRow("watch"); return cards(); };
-  return { el, call, pageNow, cards, watchCards, openRow, inspector, body: () => flat(call("renderBody", owners)) };
+  // What More in the page bar holds: each device, the screens' options, the
+  // switcher, and a map or auto page's own card.
+  const more = () => flat(call("renderPageTray", pageNow(), call("editorHost", pageNow()), "more", []));
+  // More open, for the whole editor's draw.
+  const openMore = () => { el.pageTray = "more"; };
+  return { el, call, pageNow, cards, more, openMore, inspector, body: () => flat(call("renderBody", owners)) };
 }
 
 afterEach(() => forgetHomeMap());
 
 describe("a map page in the inspector", () => {
-  it("is named Map page in the page picker and by its section, which holds Make it a normal page, with no breadcrumb over the page's view", () => {
+  it("is named Map page in the page picker and by its card under More, which holds Make it a normal page, with no breadcrumb over the page's view", () => {
     const t = editor({ mapPage: true, items: [mapTile()] });
-    t.openRow("watch");
     const text = t.inspector();
     expect(text).not.toContain(`<div class="insp-head">`);
     expect(text).not.toContain("pe-insp-t");
-    // No start card on a map page: the Map card leads, then the "This page"
-    // rows, with the open Map page section among them.
+    // The right side of a map page is its Map card alone: no start card, no
+    // "This page" rows and no words to click a tile.
     expect(text).not.toContain(`<div class="pe-start">`);
-    const rows = text.indexOf(`<div class="pe-rows-h">This page</div>`);
+    expect(text).not.toContain("pe-rows-h");
+    expect(text).not.toContain("pe-pick");
     expect(text.indexOf("<h4>Map<")).toBeGreaterThan(-1);
-    expect(text.indexOf("<h4>Map<")).toBeLessThan(rows);
-    const section = text.indexOf(`<section class=ff open data-fit=pe-page-row:watch`, rows);
-    expect(section).toBeGreaterThan(rows);
-    const rest = text.slice(section);
-    expect(rest).toMatch(new RegExp(`^<section class=ff open data-fit=pe-page-row:watch[^>]*>\\s*<button type="button" class="ff-h" aria-expanded=true[\\s\\S]*?<span class="ff-t">${WATCH_MAP_PAGE_WORDS.kind}</span>\\s*<span class="ff-sum">A map page</span>`));
+    // The page's kind is a card under More in the page bar.
+    const more = t.more();
+    const kind = more.indexOf("pb-kind");
+    expect(kind).toBeGreaterThan(-1);
+    const rest = more.slice(kind);
+    expect(rest).toContain(`<h4 class="pb-card-h">${WATCH_MAP_PAGE_WORDS.kind}</h4>`);
     expect(rest).toContain(">Make it a normal page</button>");
     // The switch is gone: a page is made a map page from the New page sheet.
     expect(text).not.toContain("pe-map-switch");
+    expect(more).not.toContain("pe-map-switch");
     expect(flat(t.call("renderPagePicker", t.pageNow(), [t.pageNow()], undefined))).toContain(`<span class="pe-bar-meta">Map page</span>`);
   });
 
@@ -155,23 +158,22 @@ describe("a map page in the inspector", () => {
     expect(text).toContain("Look");
     expect(text).toContain("Room names");
     expect(text).not.toContain("Tap lights");
-    expect(text).toContain(WATCH_MAP_PAGE_WORDS.stage);
   });
 
   it("has no Map card on a normal page", () => {
     expect(editor({ items: [mapTile()] }).cards()).not.toContain("On the watch</div>");
   });
 
-  it("has no Map page or Smart page switch in page settings: a map page keeps its section on either device, a page of tiles none", () => {
-    const map = editor({ mapPage: true, items: [mapTile()] }).watchCards();
+  it("has no Map page or Smart page switch under More: a map page keeps its card on either device, a page of tiles none", () => {
+    const map = editor({ mapPage: true, items: [mapTile()] }).more();
     expect(map).not.toContain("pe-map-switch");
     expect(map).not.toContain("Fills itself from its rules");
     expect(map).toContain(">Make it a normal page</button>");
-    const watch = editor({ mapPage: true, items: [mapTile()] }, { preview: "watch" }).watchCards();
-    expect(watch).toContain("data-fit=pe-page-row:watch");
+    const watch = editor({ mapPage: true, items: [mapTile()] }, { preview: "watch" }).more();
+    expect(watch).toContain("pb-kind");
     expect(watch).toContain(">Make it a normal page</button>");
-    for (const plain of [editor({ items: [lampTile()] }).watchCards(), editor({ items: [lampTile()] }, { preview: "watch" }).watchCards()]) {
-      expect(plain).not.toContain("pe-page-row:watch");
+    for (const plain of [editor({ items: [lampTile()] }).more(), editor({ items: [lampTile()] }, { preview: "watch" }).more()]) {
+      expect(plain).not.toContain("pb-kind");
       expect(plain).not.toContain("pe-map-switch");
       expect(plain).not.toContain("Fills itself from its rules");
       expect(plain).not.toContain("Make it a normal page");
@@ -225,7 +227,7 @@ describe("the guards on the stage", () => {
 
   it("draw the map over the whole iPhone page, with the reason line, and nothing to drag", () => {
     const t = editor({ mapPage: true, items: [mapTile()] });
-    t.openRow("layout");
+    t.openMore();
     const text = t.body();
     expect(text).toContain(`data-map-page=${FLOOR}`);
     expect(text).toContain(WATCH_MAP_PAGE_WORDS.stage);
@@ -235,7 +237,7 @@ describe("the guards on the stage", () => {
 
   it("draw the watch's grid with the tile in Watch view, saying so", () => {
     const t = editor({ mapPage: true, items: [mapTile()] }, { preview: "watch" });
-    t.openRow("layout");
+    t.openMore();
     const text = t.body();
     expect(text).not.toContain("data-map-page");
     expect(text).toContain("wp-hm-face");

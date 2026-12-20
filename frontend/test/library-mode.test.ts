@@ -241,10 +241,12 @@ describe("the page editor in library mode", () => {
     const ticks = flat(e.call("renderBarTicks", e.page()));
     expect(ticks).toMatch(/class="pe-bar-on pe-bar-devs-pop none"[^>]*aria-label=Which devices do you want this on\?[\s\S]*On no device yet[\s\S]*Jesse's Watch[\s\S]*Jesse's iPhone/);
     expect(ticks).not.toContain("On this watch.");
-    // Not in the page's Devices row either, opened.
-    (e.el.uiState as Map<string, unknown>).set("pe-page-row:devices", true);
-    expect(flat(e.call("renderPageCards", e.page(), undefined))).toContain(`data-fit=pe-page-row:devices`);
-    expect(flat(e.call("renderPageCards", e.page(), undefined))).not.toContain("pe-bar-on");
+    // Not on the right side either, nor under More in the page bar, which
+    // holds each device's own row.
+    expect(flat(e.call("renderPageCards", e.page()))).not.toContain("pe-bar-on");
+    const more = flat(e.call("renderPageTray", e.page(), undefined, "more", []));
+    expect(more).toContain("pb-devs");
+    expect(more).not.toContain("pe-bar-on");
     const body = e.body();
     expect(body).not.toContain("pe-bar-on");
     // Preview on (Watch, Phone and Both) ends the dock, after the zoom and

@@ -43,6 +43,9 @@ import {
   openTileFoldOf,
   TILE_PART_CARD_WORDS,
   TILE_QUICK_MENU_HINT,
+  TILE_DOES_TITLE,
+  TILE_LOOKS_TITLE,
+  TILE_QUICK_MENU_NOW,
   TILE_QUICK_MENU_TITLE,
   TILE_SLIDE_HINT,
   tileInspectorParts,
@@ -942,7 +945,7 @@ describe("the side card's one list", () => {
   const card = (text: string, id: string): string => {
     const at = text.indexOf(`<section class=ts-part`, text.indexOf(`data-p=${id} `) - 40);
     const next = text.indexOf(`<section class=ts-part`, at + 1);
-    return text.slice(at, next < 0 ? text.indexOf("data-fit=tile-fold:quick", at) : next);
+    return text.slice(at, next < 0 ? undefined : next);
   };
 
   it("opens the section each part stands in, and none for Device", () => {
@@ -953,14 +956,16 @@ describe("the side card's one list", () => {
     };
     expect(openedBy("entity")).toEqual([]);
     for (const [p, key] of [
-      ["tap", "tap"], ["tapAnimation", "tap"], ["ask", "tap"], ["visibility", "tap"], ["size", "tap"], ["action", "slide"],
+      ["tap", "tap"], ["tapAnimation", "tap"], ["ask", "tap"], ["visibility", "tap"], ["size", "tap"],
       ["color", "look"], ["icon", "look"], ["arrange", "look"], ["text", "look"], ["state", "look"], ["border", "look"], ["background", "look"], ["special", "kind"],
     ] as const) {
       expect(openedBy(p), p).toEqual([`tile-fold:${key}`]);
     }
+    // Hold and slide's rows open under What it does, so both open.
+    expect(openedBy("action")).toEqual(["tile-fold:slide", "tile-fold:tap"]);
   });
 
-  it("draws the head, then Device, above one list: Tap, the Look cards, Quick menu, then Hold and slide, those last two folded", () => {
+  it("draws the head, then Device, above two sections: What it does, with a line each for Quick menu and Hold and slide, then How it looks", () => {
     const { host } = tileHost(tile("light.desk"));
     const head = { strings: [`<div class="the-head"></div>`], values: [] };
     const text = listed(host, head);
@@ -971,30 +976,49 @@ describe("the side card's one list", () => {
     expect(top.indexOf(`class="the-head"`)).toBeGreaterThan(-1);
     expect(top.indexOf(`class="the-head"`)).toBeLessThan(top.indexOf("data-part=entity "));
     expect(partIds(top)).toEqual(["entity"]);
-    // Every section on screen at once, in one list the column opens whole.
+    // Both sections on screen at once, in one list the column opens whole.
+    // Two need no row of jumps over them.
     const list = panel(text);
     expect(list).toContain(`<div class="ff-wrap ts-folds" data-fit-ctx=tile:${TILE_ID} data-fit-all=1>`);
-    expect(folds(list)).toEqual(["tap", "look", "quick", "slide"]);
-    expect([...list.matchAll(/data-j=tile-fold:\w+ [^>]*>\s*<i aria-hidden="true"><\/i>([^<]+)</g)].map((m) => m[1])).toEqual(["Tap", "Look", TILE_QUICK_MENU_TITLE, "Slide"]);
-    expect(partIds(list)).toEqual(["tap", "tapAnimation", "ask", "visibility", "color", "background", "border", "icon", "iconColor", "arrange", "action"]);
-    // Tap is the column's to open; Look has no head to fold it by; Quick menu
-    // and Hold and slide wait folded, their parts drawn hidden.
-    expect(fold(list, "tap")).toMatch(/^<section class=ff wide data-fit=tile-fold:tap data-folded= [^>]*>\s*<button type="button" class="ff-h" aria-expanded=false/);
-    expect(fold(list, "look")).toMatch(/^<section class=ff open bare wide data-fit=tile-fold:look data-folded="1" [^>]*aria-label=Look>\s*<div class="ff-bare">/);
-    expect(fold(list, "look")).not.toContain(`class="ff-h"`);
-    for (const key of ["quick", "slide"]) {
-      expect(fold(list, key), key).toMatch(new RegExp(`^<section class=ff wide data-fit=tile-fold:${key} data-folded=1 [^>]*>\\s*<button type="button" class="ff-h" aria-expanded=false`));
-      expect(fold(list, key), key).toContain(`<div class="ff-b" ?hidden=true>`);
+    expect(folds(list)).toEqual(["tap", "look"]);
+    expect(list).not.toContain("data-j=");
+    expect(fold(list, "tap")).toContain(`<span class="ff-t">${TILE_DOES_TITLE}</span>`);
+    expect(fold(list, "look")).toContain(`<span class="ff-t">${TILE_LOOKS_TITLE}</span>`);
+    expect([TILE_DOES_TITLE, TILE_LOOKS_TITLE]).toEqual(["What it does", "How it looks"]);
+    // Hold and slide's own rows wait behind its Edit.
+    expect(partIds(list)).toEqual(["tap", "tapAnimation", "ask", "visibility", "color", "background", "border", "icon", "iconColor", "arrange"]);
+    // Each is the column's to open, and each has a head to fold it by.
+    for (const key of ["tap", "look"]) {
+      expect(fold(list, key), key).toMatch(new RegExp(`^<section class=ff wide data-fit=tile-fold:${key} data-folded= [^>]*>\\s*<button type="button" class="ff-h" aria-expanded=false`));
     }
-    expect(fold(list, "slide")).toContain(`<span class="ff-t">${TILE_INSPECTOR_GROUP_WORDS.slide.title}</span>`);
+    expect(list).not.toContain("ff-bare");
+    // Quick menu and Hold and slide are one line each in What it does, after
+    // the tap's card, with Edit; neither is a section of its own.
+    const does = fold(list, "tap");
+    const order = [`<div class="ts-does-card ts-does-tap">`, `<div class="ts-does-card ts-does-more">`, "data-does=quick>", "data-does=slide>"].map((m) => does.indexOf(m));
+    expect(order.every((at) => at >= 0), String(order)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(does).toContain(`<span class="ts-does-n">${TILE_QUICK_MENU_TITLE}</span>`);
+    expect(does).toContain(`<span class="ts-does-s">${TILE_QUICK_MENU_NOW}</span>`);
+    expect(does).toContain(`<span class="ts-does-n">${TILE_INSPECTOR_GROUP_WORDS.slide.title}</span>`);
+    expect([...does.matchAll(/class="ghost ts-does-edit" aria-expanded=false[^>]*>Edit<\/button>/g)]).toHaveLength(2);
+    expect(does).not.toContain("ts-does-x");
+    expect(does).not.toContain(`class="the-menu"`);
   });
 
-  it("keeps a section as the person left it, and a jump to a part opens its section again", () => {
+  it("keeps a section as the person left it, opens Hold and slide's rows by its Edit, and a jump to a part opens its section again", () => {
     const { host, updates } = tileHost(tile("light.desk"));
-    fire(renderTileInspector(host, { tabs: true }), "data-fit=tile-fold:slide ");
+    fire(renderTileInspector(host, { tabs: true }), "data-does=slide>");
     expect(host.uiState.get("tile-fold:slide")).toBe(true);
     expect(updates()).toBe(1);
-    expect(fold(listed(host), "slide")).toMatch(/^<section class=ff open wide data-fit=tile-fold:slide [^>]*>\s*<button type="button" class="ff-h" aria-expanded=true/);
+    const open = fold(panel(listed(host)), "tap");
+    expect(open).toMatch(/data-does=slide>[\s\S]*?class="ghost ts-does-edit" aria-expanded=true[^>]*>Done<\/button>/);
+    expect(open).toContain(`<section class="ts-run ts-groups ts-tab-slide ts-does-x" data-group="slide"`);
+    expect(partIds(open)).toContain("action");
+    // Done folds them away again.
+    fire(renderTileInspector(host, { tabs: true }), "data-does=slide>");
+    expect(host.uiState.get("tile-fold:slide")).toBe(false);
+    expect(partIds(fold(panel(listed(host)), "tap"))).not.toContain("action");
     fire(renderTileInspector(host, { tabs: true }), "data-fit=tile-fold:tap ");
     fire(renderTileInspector(host, { tabs: true }), "data-fit=tile-fold:tap ");
     expect(host.uiState.get("tile-fold:tap")).toBe(false);
@@ -1003,12 +1027,17 @@ describe("the side card's one list", () => {
     openTileFoldOf(host.uiState, "visibility");
     expect(host.uiState.get("tile-fold:tap")).toBe(true);
     expect(fold(listed(host), "tap")).toContain(`aria-expanded=true`);
+    // A slide's row opens its rows and the section they stand in.
+    host.uiState.set("tile-fold:tap", false);
+    openTileFoldOf(host.uiState, "action");
+    expect(partIds(fold(panel(listed(host)), "tap"))).toContain("action");
+    expect(fold(listed(host), "tap")).toContain(`aria-expanded=true`);
   });
 
-  it("holds the tap's rows and When it shows in Tap, with what a tap does on its line", () => {
+  it("holds the tap's rows and When it shows in What it does, with what a tap does on its line", () => {
     const { host } = tileHost(tile("light.desk"));
     const tap = fold(panel(listed(host)), "tap");
-    expect(tap).toContain(`<span class="ff-t">Tap</span>`);
+    expect(tap).toContain(`<span class="ff-t">${TILE_DOES_TITLE}</span>`);
     expect(tap).toContain(`<span class="ff-sum">Toggle light</span>`);
     expect(partIds(tap)).toEqual(["tap", "tapAnimation", "ask", "visibility"]);
     expect(tap).toContain(`<section class="ts-run ts-groups ts-tab-shows" aria-label="When it shows">`);
@@ -1031,25 +1060,39 @@ describe("the side card's one list", () => {
     expect(cards(listed(tileHost(tile("switch.fan")).host)).map(([, title]) => title)).toEqual(["Tile", "Icon", "Name", "Layout"]);
   });
 
-  it("puts the Quick menu section after Look and above Hold and slide, only when the page editor gives one", () => {
+  it("gives the Quick menu its line above Hold and slide's, only when the page editor gives one, and its editor under both by its Edit", () => {
     const { host } = tileHost(tile("light.desk"));
-    expect(folds(panel(listed(host, undefined, false)))).toEqual(["tap", "look", "slide"]);
+    const none = fold(panel(listed(host, undefined, false)), "tap");
+    expect(none).not.toContain("data-does=quick>");
+    expect(none).toContain("data-does=slide>");
+    const shut = fold(panel(listed(host)), "tap");
+    expect(shut.indexOf("data-does=quick>")).toBeGreaterThan(-1);
+    expect(shut.indexOf("data-does=quick>")).toBeLessThan(shut.indexOf("data-does=slide>"));
+    expect(shut).not.toContain(`class="the-menu"`);
+    expect(shut).not.toContain(TILE_QUICK_MENU_HINT);
+    // Edit opens its editor in What it does, under the two cards.
+    fire(renderTileInspector(host, { tabs: true, quickMenu: () => menu as never }), "data-does=quick>");
+    expect(host.uiState.get("tile-fold:quick")).toBe(true);
     const text = panel(listed(host));
-    const quick = fold(text, "quick");
-    expect(quick).toContain(`<span class="ff-t">${TILE_QUICK_MENU_TITLE}</span>`);
+    const quick = fold(text, "tap");
+    expect(quick).toContain(`<section class="ts-run ts-groups ts-tab-qm ts-does-x" data-group="quick"`);
+    expect(quick).toContain(`<h4 class="ts-run-t">${TILE_QUICK_MENU_TITLE}</h4>`);
     expect(quick).toContain(`<p class="ts-tab-hint">${TILE_QUICK_MENU_HINT}</p>`);
-    expect(quick).toContain(`class="the-menu"`);
-    expect(text.indexOf("data-fit=tile-fold:look ")).toBeLessThan(text.indexOf(`data-group="quick"`));
-    expect(text.indexOf(`class="the-menu"`)).toBeGreaterThan(text.indexOf(`data-group="quick"`));
-    expect(text.indexOf(`class="the-menu"`)).toBeLessThan(text.indexOf(`data-group="slide"`));
-    expect(fold(text, "slide")).toContain(`<p class="ts-tab-hint">${TILE_SLIDE_HINT}</p>`);
+    expect(quick.indexOf(`class="the-menu"`)).toBeGreaterThan(quick.indexOf(`data-group="quick"`));
+    expect(quick.indexOf(`data-group="quick"`)).toBeGreaterThan(quick.indexOf("data-does=slide>"));
+    expect(text.indexOf(`class="the-menu"`)).toBeLessThan(text.indexOf("data-fit=tile-fold:look "));
+    // Hold and slide's, open too, stands after the Quick menu's.
+    host.uiState.set("tile-fold:slide", true);
+    const both = fold(panel(listed(host)), "tap");
+    expect(both).toContain(`<p class="ts-tab-hint">${TILE_SLIDE_HINT}</p>`);
+    expect(both.indexOf(`class="the-menu"`)).toBeLessThan(both.indexOf(`data-group="slide"`));
   });
 
   it("leads with the kind's own section, titled by the kind, on a tile that has one", () => {
     const camera = tileHost(tile("camera.porch")).host;
     const iphone = Object.create(camera, { device: { value: "iphone" } }) as TileSettingsHost;
     const text = panel(listed(iphone));
-    expect(folds(text)).toEqual(["kind", "tap", "look", "quick", "slide"]);
+    expect(folds(text)).toEqual(["kind", "tap", "look"]);
     const kind = fold(text, "kind");
     expect(kind).toContain(`<span class="ff-t">Camera</span>`);
     expect(kind).toContain(`data-group="kind"`);
@@ -1065,12 +1108,14 @@ describe("the side card's one list", () => {
     const border = panel(listed(tileHost(tile("light.desk", { borderStyle: "line" })).host));
     // The border is the Tile card's.
     expect(cards(border).filter(([, , dot]) => dot).map(([id]) => id)).toEqual(["tile"]);
-    expect(border).not.toContain("ff-dot");
+    // And How it looks says so on its head.
+    expect(fold(border, "look")).toMatch(new RegExp(`<span class="ff-t">${TILE_LOOKS_TITLE}<i class="ff-dot" title="Not the default" aria-label="changed"></i></span>`));
+    expect(fold(border, "tap")).not.toContain("ff-dot");
     const icon = panel(listed(tileHost(tile("light.desk", { iconSizeOverride: 24 })).host));
     expect(cards(icon).filter(([, , dot]) => dot).map(([id]) => id)).toEqual(["icon"]);
     const ask = panel(listed(tileHost(tile("light.desk", { requiresConfirmation: true })).host));
-    expect(fold(ask, "tap")).toMatch(/<span class="ff-t">Tap<i class="ff-dot" title="Not the default" aria-label="changed"><\/i><\/span>/);
-    expect(fold(ask, "slide")).not.toContain("ff-dot");
+    expect(fold(ask, "tap")).toMatch(new RegExp(`<span class="ff-t">${TILE_DOES_TITLE}<i class="ff-dot" title="Not the default" aria-label="changed"></i></span>`));
+    expect(fold(ask, "look")).not.toContain("ff-dot");
     expect(cards(ask).some(([, , dot]) => dot)).toBe(false);
   });
 

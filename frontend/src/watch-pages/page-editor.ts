@@ -4727,15 +4727,15 @@ export class WaPageEditor extends LitElement {
   }
 
   private async openLayout(screen: WatchScreen): Promise<void> {
+    // The device's order, Fit to screen and tile gap are under More in the
+    // page bar; the tile picked stays picked.
     this.addTileOpen = false;
-    this.selectTile(undefined);
     this.editScreen = screen;
-    this.uiState.set("pe-page-row:layout", true);
-    this.requestUpdate();
+    this.pageTray = "more";
     await this.updateComplete;
-    const row = this.renderRoot?.querySelector<HTMLElement>('.ff[data-fit="pe-page-row:layout"]');
-    row?.querySelector<HTMLElement>(".ff-h")?.focus({ preventScroll: true });
-    row?.querySelector(`[data-layout-screen="${screen}"]`)?.scrollIntoView({ block: "nearest" });
+    const tray = this.renderRoot?.querySelector<HTMLElement>(".pb-tray[data-tray=more]");
+    tray?.querySelector(`[data-layout-screen="${screen}"]`)?.scrollIntoView({ block: "nearest" });
+    this.renderRoot?.querySelector<HTMLElement>("button.pb-btn[data-tray=more]")?.focus({ preventScroll: true });
   }
 
   private renderWholeButton(): TemplateResult {
@@ -5491,18 +5491,18 @@ export class WaPageEditor extends LitElement {
    * right side is always the tile, the page's own settings are the bar over
    * the stage, `renderPageBar`). A page of tiles says in large words to click
    * a tile, or, empty, what a tile is, with Add a tile. An auto page shows
-   * its rules (`renderRulesCard`), a map page its Map card (`renderMapCard`).
+   * its rules (`renderRulesCard`) and the line that a click on a tile picks
+   * its rule, a map page its Map card (`renderMapCard`).
    */
   private renderPageCards(page: WatchPage): TemplateResult {
     const editable = this.editableTilePage(page);
     const tint = pageLookTint(page);
-    const plain = !isSmartWatchPage(page) && !isMapWatchPage(page);
     return html`<div class="pe-page-insp">
       ${this.lib.library === undefined ? nothing : renderLibraryWaitOuts(this.hass, this.ownerList, this.lib.library, "pages")}
       <div class="ts-root ts-insp pe-pg pe-pg-list" style=${tint === undefined ? nothing : `--ts-tile:${tint}`}>
         ${this.renderRulesCard(page)}
         ${this.renderMapCard(page)}
-        ${editable ? this.renderPickATile(page) : plain ? this.renderNoTileCard(page) : nothing}
+        ${editable ? this.renderPickATile(page) : isMapWatchPage(page) ? nothing : this.renderNoTileCard(page)}
       </div>
     </div>`;
   }
@@ -5522,14 +5522,6 @@ export class WaPageEditor extends LitElement {
     </div>`;
   }
 
-  /**
-   * The page bar over the stage: the page's own settings, so the right side
-   * is the tile's alone. Theme, Background and Title say what each is now;
-   * a press opens it in a tray under the bar, which moves the stage down, so
-   * nothing covers the page while a theme is pointed at. More holds the
-   * rest: each device, the order and Fit to screen, the page switcher, an
-   * auto or map page's options, Reset page and Delete page.
-   */
   /** More opens over the stage beside the settings: a press outside the
    * page bar closes it. */
   private readonly onLayoutPress = (e: PointerEvent): void => {
@@ -5546,6 +5538,14 @@ export class WaPageEditor extends LitElement {
     this.pageTray = undefined;
   };
 
+  /**
+   * The page bar over the stage: the page's own settings, so the right side
+   * is the tile's alone. Theme, Background and Title say what each is now;
+   * a press opens it in a tray under the bar, which moves the stage down, so
+   * nothing covers the page while a theme is pointed at. More holds the
+   * rest: each device, the order and Fit to screen, the page switcher, an
+   * auto or map page's options, Reset page and Delete page.
+   */
   private renderPageBar(page: WatchPage, settings: readonly TemplateResult[]): TemplateResult {
     const host = this.editorHost(page);
     const open = this.pageTray;
