@@ -876,7 +876,7 @@ export const smartSettingsStyles = css`
   }
   .sm-empty-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--wa-hue-amber, #e0a33a); color: #fff; }
   .sm-empty-ic svg { width: 22px; height: 22px; }
-  .sm-empty h3 { margin: 4px 0 0; font-size: 16px; font-weight: 650; color: var(--wa-ink); }
+  .sm-empty h3 { margin: 4px 0 0; font-size: 16px; font-weight: 650; color: var(--wa-ink); text-transform: none; letter-spacing: -.01em; }
   .sm-empty p { margin: 0; max-width: 420px; font-size: 13px; line-height: 1.45; color: var(--wa-muted); }
   .sm-empty-add { display: inline-flex; align-items: center; gap: 7px; margin-top: 8px; height: 40px; padding: 0 18px; font-size: 14px; }
   .sm-empty-add svg { width: 15px; height: 15px; }
