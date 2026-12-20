@@ -285,10 +285,15 @@ import{c as Or,d as vc,e as bc,f as yc,g as Xv,h as $n,i as Zv,j as Jv,k as eb}f
   /* The open row's settings, under it in its group, tinted its colour. */
   .db-drw {
     padding: 12px 14px 14px; scroll-margin-top: 72px;
-    background: color-mix(in srgb, var(--tint) 9%, var(--wa-card));
+    background: color-mix(in srgb, var(--tint) 11%, var(--wa-card));
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--tint) 30%, transparent), inset 0 8px 14px -12px rgb(0 0 0 / .5);
     animation: db-drop .2s ease;
   }
+  /* The settings inside draw on the drawer's tint, not on boxes of their
+     own. */
+  .db-drw .ws-top { background: transparent; }
+  .db-drw .ws-body > section.sec { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 2px; }
+  .db-drw .ws-body > section.sec + section.sec { border-top: 1px solid color-mix(in srgb, var(--tint) 22%, transparent); margin-top: 8px; padding-top: 6px; }
   @keyframes db-drop { from { opacity: 0; transform: translateY(-4px); } }
   /* A search's results, under the groups. */
   .db-open {
