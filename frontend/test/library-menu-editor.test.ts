@@ -1,8 +1,8 @@
 // The menu editor's library parts, against a stand-in Home Assistant that
 // works the library as the server does (`library-editor-home.ts`), with a
-// library menu open (`library/item-mode.ts`): the menu's name at the foot of
-// its row, renamed once typing stops; a round tick per device in the strip
-// under the canvas head; and the menu's name on its row.
+// library menu open (`library/item-mode.ts`): the menu's name in the bar,
+// renamed once typing stops; and the bar's devices pill, whose list has a
+// check per device.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -78,53 +78,56 @@ async function editor(id = HOME) {
   call("followLibraryItem", ref);
   await settle();
   const host = () => call<MenusViewHost>("viewHost");
-  const head = () => flat(call("libraryHead", "anywhere"));
+  const head = () => flat(call("renderBarName", el.openMenu, "anywhere"));
   return { el, ha, watch, phone, chen, call, host, head };
 }
 
 describe("the menu editor's library menu", () => {
-  it("puts the menu's name at the foot of its row in the Menus card, and nothing of it in the inspector", async () => {
-    const { host } = await editor();
+  it("puts the menu's name in the bar, and nothing of it on the rail or in the inspector", async () => {
+    const { host, head } = await editor();
     const menus = flat(renderMenusCard(host()));
-    const rows = menus.split(`class="layer me-menu-row`);
+    const rows = menus.split(`class="me-rail-row me-menu-row`);
     expect(rows).toHaveLength(3);
-    expect(rows[1]).toContain(`class="me-lib" role="group" aria-label=Anywhere menu`);
-    expect(rows[1]).toMatch(/me-lib-input[\s\S]*Home menu/);
-    // The ticks are not in the row: they stand in the framed strip under
-    // the canvas head that asks which devices use it.
-    expect(rows[1]).not.toContain("lib-on");
-    expect(rows[1]).not.toContain("lt-chip");
-    // The page switcher has no menu of its own.
-    expect(rows[2]).not.toContain("me-lib");
+    for (const row of rows.slice(1)) {
+      expect(row).not.toContain("me-lib");
+      expect(row).not.toContain("pe-name");
+      expect(row).not.toContain("lt-chip");
+    }
+    expect(head()).toMatch(/class="pe-name-in"[\s\S]*Home menu/);
+    expect(head()).toContain("aria-label=Anywhere menu name");
     const inspector = flat(renderMenuInspector(host()));
     expect(inspector).not.toContain("me-lib");
     expect(inspector).not.toContain("me-devices");
     expect(inspector).not.toContain("<span>Devices</span>");
   });
 
-  it("draws a box per device under the canvas head, those that use it ticked, and each can be unticked", async () => {
+  it("lists every device in the bar's devices pill, those that use it ticked, and each can be unticked", async () => {
     const { call, el, host } = await editor();
-    const text = flat(call("renderStageDevices"));
-    expect(text).toContain("lib-on over-stage");
-    expect(text).not.toContain("lt-hint");
-    expect(flat(call("renderStage", host(), el.owners))).toMatch(/cv-head[\s\S]*lib-on over-stage[\s\S]*lt-chip[\s\S]*class="stage-area/);
-    // The inline chips; the fold's popover after them holds the same again.
-    const inline = text.split("<details")[0]!;
-    expect(inline.match(/lt-chip on /g)).toHaveLength(2);
-    expect(inline.match(/lt-chip off /g)).toHaveLength(1);
-    expect(inline).not.toContain(" rd ");
-    expect(text).toMatch(/lt-chip off [^>]*title=Use this menu on Chen's Watch\.[^>]*aria-disabled=false/);
-    expect(text).toMatch(/title=Jesse's iPhone uses this menu\. Untick to go back to the standard Anywhere menu\.\s+aria-checked=true aria-disabled=false/);
+    const pill = flat(call("renderBarDevices", el.openMenu));
+    expect(pill).toMatch(/class="pe-bar-devs [^"]*"[\s\S]*On 2 devices/);
+    expect(pill).not.toContain("md-list");
+    el.barMenu = "devices";
+    const text = flat(call("renderBarDevices", el.openMenu));
+    expect(text).toContain("Which devices use this menu?");
+    expect(text.match(/aria-checked=true/g)).toHaveLength(2);
+    expect(text.match(/aria-checked=false/g)).toHaveLength(1);
+    expect(text).toContain("Use this menu on Chen's Watch. It uses Chen's menu now.");
+    expect(text).toContain(">uses another<");
+    expect(text).toContain("Jesse's iPhone uses this menu. Untick to go back to the standard Anywhere menu.");
+    // The stage holds no devices of its own any more.
+    expect(flat(call("renderStage", host()))).not.toContain("lib-on");
   });
 
   it("names the page switcher's menu as the Anywhere menu's, and the Entity quick menu its own", async () => {
-    const { call } = await editor();
+    const { el, call } = await editor();
     expect(menuUnitOf("switcher")).toBe("anywhere");
-    expect(flat(call("libraryHead", "switcher"))).toMatch(/me-lib-input[\s\S]*Home menu/);
-    expect(flat(call("libraryHead", "entity"))).toBe("");
+    expect(flat(call("renderTopBar", undefined))).toMatch(/class="me-kind"[^>]*>Anywhere menu</);
+    expect(el.barMenu).toBeUndefined();
     const quick = await editor(QUICK);
-    expect(flat(quick.call("libraryHead", "entity"))).toMatch(/me-lib-input[\s\S]*Entity quick menu/);
-    expect(flat(quick.call("renderStageDevices")).split("<details")[0]!.match(/lt-chip on /g)).toHaveLength(3);
+    expect(quick.head()).toMatch(/class="pe-name-in"[\s\S]*Entity quick menu/);
+    expect(flat(quick.call("renderTopBar", undefined))).toMatch(/class="me-kind"[^>]*>Entity quick menu</);
+    quick.el.barMenu = "devices";
+    expect(flat(quick.call("renderBarDevices", quick.el.openMenu)).match(/aria-checked=true/g)).toHaveLength(3);
   });
 
   it("moves another device to this menu with library/pick", async () => {
@@ -144,15 +147,10 @@ describe("the menu editor's library menu", () => {
     forgetWatchMenusDraft(chen);
   });
 
-  it("badges the Menus card's row with the menu's own name", async () => {
-    const { host } = await editor();
-    const card = flat(renderMenusCard(host()));
-    const anywhere = card.slice(card.indexOf("data-menu=anywhere"), card.indexOf("data-menu=switcher"));
-    expect(anywhere).toMatch(/badge me-named[^>]*>Home menu</);
-    expect(anywhere).not.toContain("Also on");
-    // The Entity quick menu goes by its unit's name: no badge.
-    const quick = await editor(QUICK);
-    expect(flat(renderMenusCard(quick.host()))).not.toContain("me-named");
+  it("names the menu in the bar, with no badge on the rail", async () => {
+    const { host, head } = await editor();
+    expect(flat(renderMenusCard(host()))).not.toContain("me-named");
+    expect(head()).toContain("Home menu");
   });
 
   it("renames the menu once typing stops, trimmed, and keeps the typed name shown until it lands", async () => {
@@ -164,7 +162,7 @@ describe("the menu editor's library menu", () => {
     await settle();
     expect(ha.of("library/menus/rename").map((m) => [m.item_id, m.name])).toEqual([[HOME, "Our menu"]]);
     expect(el.naming).toBeUndefined();
-    expect(head()).toMatch(/me-lib-input[\s\S]*Our menu/);
+    expect(head()).toMatch(/class="pe-name-in"[\s\S]*Our menu/);
   });
 
   it("sends no empty name, and none that did not change", async () => {

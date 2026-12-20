@@ -138,30 +138,76 @@ export const editorStyles = css`
   .hme-seg button:focus-visible { outline: none; box-shadow: var(--wa-ring, 0 0 0 2px var(--hme-sel)); }
 
   /* ── the bar ──────────────────────────────────────────────────────── */
+  /* One row in the page editor's shape: the name and its Alpha tag, the
+     floor switcher where the page switcher sits, then the view, undo and
+     redo, Saved and the keys at the right. */
   .hme-bar {
-    min-height: 58px; display: flex; align-items: center; gap: 14px; padding: 8px 16px; flex-wrap: wrap;
+    min-height: 58px; display: flex; align-items: center; gap: 7px; padding: 8px 12px; flex-wrap: wrap;
     border-bottom: 1px solid var(--wa-line); background: var(--wa-raised);
   }
-  .hme-back { border: 0; background: none; color: var(--wa-muted); font: inherit; font-size: 13px; cursor: pointer; padding: 0; }
-  .hme-back:hover { color: var(--wa-ink); }
-  .hme-vsep { width: 1px; height: 22px; background: var(--wa-line-strong); flex: none; }
-  .hme-title { font-family: var(--wa-head-font, inherit); font-size: 19px; font-weight: var(--wa-head-weight, 500); letter-spacing: -.01em; }
-  .hme-beta { font-size: 10px; border: 1px solid var(--wa-line-strong); border-radius: 8px; padding: 1px 6px; color: var(--wa-muted); letter-spacing: 0.06em; }
+  .hme-bar svg.ui-icon { width: 15px; height: 15px; display: block; flex: none; }
+  .hme-back {
+    height: 32px; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 4px; border: 0; border-radius: 9px; background: none;
+    color: var(--wa-muted); font: inherit; font-size: 13.5px; cursor: pointer;
+  }
+  .hme-back:hover { color: var(--wa-ink); background: var(--wa-hover); }
+  .hme-back:focus-visible { outline: none; box-shadow: var(--wa-ring, 0 0 0 2px var(--hme-sel)); }
+  .hme-vsep { width: 1px; height: 24px; margin: 0 3px; background: var(--wa-line-strong); flex: none; }
+  .hme-title { padding: 0 2px 0 6px; font: 600 18px var(--wa-font, inherit); letter-spacing: -.01em; white-space: nowrap; }
+  /* Alpha: a small tag in the gold of something not finished. */
+  .hme-beta {
+    --h: var(--wa-hue-orange, #d68a22);
+    height: 26px; padding: 0 9px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; flex: none;
+    background: color-mix(in srgb, var(--h) 16%, var(--wa-card)); color: color-mix(in srgb, var(--h) 78%, var(--wa-ink));
+    font-size: 12px; font-weight: 600;
+  }
+  .hme-beta::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--h); }
   .hme-flex { flex: 1 1 0; min-width: 0; }
-  .hme-floor-wrap { position: relative; }
-  .hme-tb.hme-floor-btn { height: 38px; padding: 0 12px 0 8px; gap: 10px; }
+  .hme-floor-wrap { position: relative; min-width: 0; }
+  /* The floor switcher: a pill, its name bold and its counts after it. */
+  .hme-floor-btn {
+    height: 30px; max-width: 100%; padding: 0 10px 0 9px; display: inline-flex; align-items: center; gap: 7px;
+    border: 1px solid var(--wa-line-strong); border-radius: 999px; background: none; color: var(--wa-ink);
+    font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap;
+  }
+  .hme-floor-btn:hover { background: var(--wa-hover); }
+  .hme-floor-btn[aria-expanded="true"] { background: var(--wa-raise); }
+  .hme-floor-btn:focus-visible { outline: none; box-shadow: var(--wa-ring, 0 0 0 2px var(--hme-sel)); }
+  .hme-floor-btn > svg.ui-icon { color: var(--wa-muted); }
+  .hme-floor-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .hme-floor-line > b { font-weight: 600; }
+  .hme-floor-meta { color: var(--wa-soft); }
   .hme-floor-t { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; text-align: left; }
   .hme-floor-t > span { color: var(--wa-ink); font-weight: 600; }
   .hme-floor-t > small { color: var(--wa-faint); font-size: 11px; }
-  .hme-caret { color: var(--wa-muted); font-size: 11px; }
-  .hme-status { color: var(--wa-faint); font-size: 12px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .hme-caret { display: inline-flex; color: var(--wa-muted); }
+  .hme-caret svg.ui-icon { width: 13px; height: 13px; }
+  .hme-bar .hme-seg { margin-right: 4px; }
+  .hme-undo { display: inline-flex; flex: none; }
+  .hme-ico {
+    width: 34px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 9px; background: none;
+    color: var(--wa-soft); cursor: pointer; flex: none;
+  }
+  .hme-ico:hover:not(:disabled) { background: var(--wa-hover); color: var(--wa-ink); }
+  .hme-ico:disabled { opacity: 0.38; cursor: default; }
+  .hme-ico:focus-visible { outline: none; box-shadow: var(--wa-ring, 0 0 0 2px var(--hme-sel)); }
+  /* The keys: a round button at the end of the bar. */
+  .hme-more {
+    width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%;
+    border: 1px solid var(--wa-line-strong); background: none; color: var(--wa-soft); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .hme-more:hover, .hme-more.on { background: var(--wa-hover); color: var(--wa-ink); }
+  .hme-more:focus-visible { outline: none; box-shadow: var(--wa-ring, 0 0 0 2px var(--hme-sel)); }
+  .hme-status { color: var(--wa-faint); font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; white-space: nowrap; }
+  .hme-status.saved { color: var(--wa-hue-green, #30d158); }
+  .hme-status svg.ui-icon { width: 14px; height: 14px; }
   .hme-crumb-sep { color: var(--wa-faint); }
   .hme-title.hme-crumb { color: var(--hme-sel); }
   .hme-style-wrap { position: relative; flex: none; }
   .hme-tb.hme-style-btn { height: 34px; }
   .hme-tb.hme-style-btn.on { border-color: var(--hme-sel); }
   .hme-style-sw { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--wa-line-strong); flex: none; }
-  .hme-status-dot { width: 7px; height: 7px; border-radius: 50%; background: #30d158; }
+  .hme-status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--wa-hue-green, #30d158); }
   .hme-status.saving .hme-status-dot { background: var(--hme-amber); }
   .hme-status.waiting { color: var(--hme-amber); }
   .hme-status.waiting .hme-status-dot { background: var(--hme-amber); }
@@ -178,6 +224,7 @@ export const editorStyles = css`
      hangs from the whole bar instead, 16 px in from each side. */
   @container (max-width: 560px) {
     .hme-bar { position: relative; }
+    .hme-floor-meta { display: none; }
     .hme-floor-wrap { position: static; }
     .hme-pop { left: 16px; right: 16px; min-width: 0; max-width: none; }
   }
@@ -345,7 +392,29 @@ export const editorStyles = css`
   .hme-strip-cell.now { background: var(--hme-sel-bg); }
   .hme-strip-cell.now b { color: var(--wa-ink); }
   .hme-strip-cell small { color: var(--wa-muted); font-size: 11px; line-height: 1.3; }
-  .hme-rooms .hme-ly-end.wait { color: var(--wa-pick-ink, var(--hme-sel)); }
+  /* Something waits: amber, on a row and on the head of Rooms or Check. */
+  .hme-rooms .hme-ly-end.wait, .hme-waits { color: var(--wa-hue-orange, var(--hme-amber)); }
+
+  /* ── the side panel's sections, with nothing picked ───────────────── */
+  /* The kit is fit-folds.ts; here the jump row stands on the page and what
+     a section holds loses its own card frame. */
+  .hme-insp { --ff-bg: var(--wa-bg); }
+  .hme-side { flex: none; }
+  .hme-side .ff-b { display: flex; flex-direction: column; gap: 10px; }
+  .hme-side .ff-b[hidden] { display: none; }
+  .hme-side .ff-b > .hme-card { background: none; border: 0; box-shadow: none; padding: 0; }
+  .hme-side .ff-b > .hme-card > .hme-h { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--wa-ink); }
+  .hme-side .hme-rooms { margin: -4px -8px 0; }
+  .hme-side .hme-rooms .hme-ly-main { min-height: 34px; }
+  .hme-side .hme-rooms .hme-ly-nm { color: var(--wa-ink); font-size: 13.5px; }
+  .hme-side .hme-rooms .hme-ly-end { font-size: 12.5px; max-width: 60%; }
+  .hme-side .hme-checks { display: flex; flex-direction: column; gap: 10px; }
+  .hme-side .hme-checks .hme-fix + .hme-fix { margin-top: 0; }
+  .hme-side .hme-fix { background: none; border: 0; padding: 0; border-radius: 0; }
+  .hme-side .hme-fix + .hme-fix { padding-top: 12px; border-top: 1px solid var(--wa-line); }
+  .hme-side .hme-fix-dot { display: none; }
+  .hme-side .hme-checks .hme-hint { margin: 0; }
+  @keyframes ts-reveal { from { opacity: 0; transform: translateY(-5px); } }
   .hme-fit-foot { color: var(--wa-faint); font-size: 12px; padding: 2px 6px; }
   /* A folded card: its title and a short value, opened by a click. */
   .hme-fold > summary { cursor: pointer; list-style: none; }
@@ -357,12 +426,7 @@ export const editorStyles = css`
   .hme-fold-body { display: flex; flex-direction: column; gap: 10px; }
   /* Cards inside a folded card lose their own frame. */
   .hme-fold-cards .hme-fold-body > .hme-card { border: 0; padding: 0; background: none; }
-  .hme-tips-card { padding: 10px 16px; }
-  .hme-tips > summary { cursor: pointer; color: var(--wa-soft); font-size: 13px; list-style: none; }
-  .hme-tips > summary::-webkit-details-marker { display: none; }
-  .hme-tips > summary:hover { color: var(--wa-ink); }
-  .hme-tips[open] > summary { margin-bottom: 10px; }
-  .hme-tips[open] > summary > span { display: inline-block; transform: rotate(90deg); }
+  /* Keys and tips: the tips, then the keys. */
   .hme-tips > p + p { margin-top: 6px; }
   .hme-keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; margin: 10px 0 0; align-items: baseline; }
   .hme-keys dt { margin: 0; }

@@ -3,12 +3,15 @@
 // Anywhere menus, then Entity quick menus (mock frame 1c).
 //
 // The library is read once, through the library store every tab and editor
-// shares (`library/store.ts`). A card is a library menu with its name, its
-// slot count, its picture and a round tick per device (`library/ticks.ts`):
-// a device uses one menu of each kind, so ticking another device has it use
-// this menu from now on, and the ticked one cannot be unticked. A card opens
-// its menu in the menu editor of a device that uses it. A menu no device uses
-// can be deleted from its card. "+ New menu" in the tab's head makes a menu
+// shares (`library/store.ts`). A card is a library menu: its ring on a dotted
+// ground, its name and slot count, then the devices that use it as colored
+// dots (mock "Menus tab", docs/panel-other-pages-mocks-2026-12 in the app
+// repo). A press on the dots opens a small list on the card, a box per device
+// (`menu-devices.ts`): a device uses one menu of each kind, so ticking one has
+// it use this menu from now on, and unticking one sends it back to the
+// standard menu. The whole card opens its menu in the menu editor. A menu no
+// device uses can be deleted from its card. Each section, Anywhere menus and
+// Entity quick menus, has a head in its own color. "+ New menu" in the tab's head makes a menu
 // no device uses yet, the app's own Anywhere menu or Entity quick menu
 // (`library/menus/create`); its card shows with no device ticked, and a tick
 // puts it on a device. Nothing here saves a device's menus record.
@@ -16,7 +19,9 @@
 // The tab draws the Pages tab's board (`library/board.ts`): a row per menu,
 // in two sections, a column per device and a round dot where the device uses
 // the menu. Picking another dot moves the device to that menu, like a radio
-// button. "Cards" shows the big pictures instead. A device's Focus pill
+// button. "Cards" shows the big pictures instead. One tool row holds Cards
+// or Board, then All and a chip per device in its color with its count, then
+// the menus on no device in amber. A device's Focus pill on the board
 // focuses its column: the menus it uses first, then the rest.
 // The focus is in the address (`/all-menus/<owner>`). The panel loads this
 // file the first time the tab opens (`all-menus-hook.ts`).
@@ -34,11 +39,11 @@ import { LibraryController } from "../library/store.js";
 import { newItemDialogStyles, openNewItemDialog, renderNewItemDialog } from "../library/new-dialog.js";
 import { type BoardCell, type BoardMenuItem, type BoardRow, type BoardSection, COMPACT_PICTURE_PX, type DeviceOwnScreen, type ListView,
   WideWatch, boardColumnBlock, boardDensity, boardStackStyles, boardStyles, noteViewPick, phoneView, renderBoard, renderDensitySwitch, renderFocusBanner, renderViewSwitch, setBoardDensity } from "../library/board.js";
-import { type TicksInput, libraryTicksStyles, renderTicks, tickChips } from "../library/ticks.js";
+import { type TicksInput, libraryTicksStyles, tickChips } from "../library/ticks.js";
 import { type IconProvider, REFERENCE_CASE } from "../renderer.js";
 import { renderTeachCard, teachStyles } from "../teach-loop.js";
 import { uiIcon } from "../ui-icons.js";
-import { DeviceTabsMenu, SHELF_TAB, deviceTabsStyles, focusedOnBoard, libraryDeviceTabs, noteBoardFocus, pickShelf, renderDeviceTabs, shelfPicked } from "../library/device-tabs.js";
+import { SHELF_TAB, deviceTabsStyles, focusedOnBoard, libraryDeviceTabs, noteBoardFocus, pickShelf, shelfPicked } from "../library/device-tabs.js";
 import { ALL_FILTER, type PagesFilter, libraryEditTitle, onDeviceTitle, resolveFilter, restTitle } from "../watch-pages/all-pages-model.js";
 import { mayAddFirst, mayMakeFirst, renderLibraryWaitOuts } from "../move-wait-out.js";
 import { libraryListStyles } from "../watch-pages/library-list-styles.js";
@@ -76,6 +81,8 @@ import {
 import { copyMenuName } from "../watch-pages/library-editing.js";
 import { keptWatchMenusDraft } from "./draft.js";
 import "./menu-thumbs.js";
+import { MENU_KIND_HUE, MENU_KIND_ICON } from "./menu-hues.js";
+import { menuDeviceRows, menuDevicesStyles, menuDevicesWord, renderDeviceDots, renderMenuDevicesList } from "./menu-devices.js";
 import type { MenusDocument } from "./model.js";
 
 /** How tall a card's picture of its menu is, in CSS pixels. */
@@ -136,6 +143,12 @@ interface NewForm {
   note?: WatchPagesNote;
 }
 
+/** What a section's head says after its count: when its menus open. */
+const MENU_SECTION_WHEN: Readonly<Record<MenuUnit, string>> = {
+  anywhere: "open on any screen",
+  entity: "open over a tile",
+};
+
 /** Who uses a menu, under a Compact row's big picture. */
 function usedByText(menu: LibraryMenu, devices: readonly LinkDevice[]): string {
   const names = devices.filter((d) => menu.owners.some((o) => sameId(o, d.ownerId))).map((d) => d.name);
@@ -176,6 +189,8 @@ export class WaAllMenus extends LitElement {
   @state() private deleteAsk?: string;
   /** The menu a Duplicate is copying, while it is out. */
   @state() private copying?: string;
+  /** The card whose list of devices is open. */
+  @state() private devicesOpen?: string;
 
   private hassNow?: HassLike;
   private hassDrawnAt = 0;
@@ -202,12 +217,21 @@ export class WaAllMenus extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("pointerdown", this.onWindowPointerDown, true);
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("pointerdown", this.onWindowPointerDown, true);
   }
+
+  /** A press outside a card's open list of devices closes it. */
+  private onWindowPointerDown = (e: PointerEvent): void => {
+    if (this.devicesOpen === undefined) return;
+    const path = e.composedPath();
+    if (!path.some((n) => n instanceof HTMLElement && n.classList.contains("am-on-w"))) this.devicesOpen = undefined;
+  };
 
   protected override willUpdate(changed: PropertyValues): void {
     if (this.embedded && changed.has("searchText")) this.search = this.searchText;
@@ -215,9 +239,6 @@ export class WaAllMenus extends LitElement {
 
   /** Whether this tab is wide enough for big row pictures. */
   private roomy = new WideWatch(this);
-
-  /** "+N more" over the cards. */
-  private tabsMenu = new DeviceTabsMenu(this);
 
   private colorsFor = deviceColorsCache();
 
@@ -282,19 +303,31 @@ export class WaAllMenus extends LitElement {
     this.requestUpdate();
   }
 
+  /**
+   * The tool row's devices (mock "Menus tab"): All, then a chip per device in
+   * its color with how many menus it uses, then the menus on no device, in
+   * amber, set apart. The row scrolls sideways when the devices do not fit.
+   */
   private renderTabs(library: Library, devices: readonly LinkDevice[]): TemplateResult {
     const current = this.filterDevice()?.ownerId ?? (shelfPicked("menus") ? SHELF_TAB : ALL_FILTER);
     const menus = libraryMenus(library);
-    return renderDeviceTabs({
-      tabs: libraryDeviceTabs({
-        devices, current, total: menus.length,
-        countOf: (ownerId) => countFor(library, ownerId, "menus"),
-        shelved: menus.filter((m) => m.owners.length === 0).length,
-      }),
-      current, open: this.tabsMenu.open, onToggle: this.tabsMenu.toggle,
-      onPick: (key) => this.pickTab(key),
-      styleOf: (key) => { const color = this.colorOf(key); return color === undefined ? nothing : `--dc:${color}`; },
+    const tabs = libraryDeviceTabs({
+      devices, current, total: menus.length,
+      countOf: (ownerId) => countFor(library, ownerId, "menus"),
+      shelved: menus.filter((m) => m.owners.length === 0).length,
     });
+    const chip = (key: string, label: TemplateResult | string, count: number | undefined, extra = "") => {
+      const on = key === current;
+      const color = key === ALL_FILTER || key === SHELF_TAB ? undefined : this.colorOf(key);
+      return html`<button type="button" role="tab" class="am-chip ${extra} ${on ? "on" : ""}" id=${`pk-tab-${key}`}
+        aria-selected=${on ? "true" : "false"} aria-controls="pk-tabpanel" style=${color === undefined ? nothing : `--dc:${color}`}
+        @click=${() => this.pickTab(key)}>${color === undefined ? nothing : html`<i class="am-chip-dot" aria-hidden="true"></i>`}<span class="am-chip-name">${label}</span>${count === undefined ? nothing : html`<b class="am-chip-n">${count}</b>`}</button>`;
+    };
+    const shelf = tabs.find((t) => t.key === SHELF_TAB);
+    return html`<div class="am-tabs" role="tablist" aria-label="Devices">
+      <div class="am-chips">${tabs.filter((t) => t.key !== SHELF_TAB).map((t) => chip(t.key, t.label, t.count))}</div>
+      ${shelf === undefined ? nothing : chip(SHELF_TAB, `${shelf.count} not on a device`, undefined, "amber")}
+    </div>`;
   }
 
   /** Open a menu in the one editor, the library's, whichever devices use
@@ -451,10 +484,14 @@ export class WaAllMenus extends LitElement {
     store.deleteItemLater("menus", menu.id, `Deleted ${menu.name}.`);
   }
 
-  /** Escape closes New menu's form, then a delete question. */
+  /** Escape closes a card's list of devices, New menu's form, then a delete
+   * question. */
   private onKeyDown = (e: KeyboardEvent): void => {
     if (e.key !== "Escape") return;
-    if (this.newForm !== undefined && !this.newForm.busy) {
+    if (this.devicesOpen !== undefined) {
+      e.preventDefault();
+      this.devicesOpen = undefined;
+    } else if (this.newForm !== undefined && !this.newForm.busy) {
       e.preventDefault();
       this.newForm = undefined;
     } else if (this.deleteAsk !== undefined) {
@@ -477,32 +514,32 @@ export class WaAllMenus extends LitElement {
       ? (readState === "unsupported" ? LIBRARY_UNSUPPORTED_TEXT : readState === "failed" ? (this.lib.store?.readError ?? "Could not read the library.") : "Reading the menus…")
       : allMenusLead(libraryMenus(library).length);
     const stale = library !== undefined && readState === "failed";
-    return html`<div class="ap-page"><div class="ap-wrap">
-      <div class="ap-head">
+    return html`<div class="ap-page"><div class="ap-wrap am-wrap">
+      <div class="ap-head am-head">
         <div class="ap-head-text">
           <h1>Menus</h1>
           <p class="ap-lead">${lead}</p>
         </div>
-        ${library === undefined ? nothing : this.renderNewButton()}
+        <div class="am-head-acts">
+          ${this.renderSearch()}
+          ${library === undefined ? nothing : this.renderNewButton()}
+        </div>
       </div>
       ${this.newForm === undefined ? nothing : this.renderNewDialog(this.newForm)}
       ${this.newNote === undefined ? nothing : html`<p class="lt-line ${this.newNote.kind}" role="status">${this.newNote.text}</p>`}
       ${stale ? html`<p class="ap-warn" role="status">Could not read the library again: ${this.lib.store?.readError ?? ""} It shows as last read.</p>` : nothing}
       ${library === undefined ? nothing : renderLibraryWaitOuts(this.hassNow, this.owners, library, "menus")}
       ${library !== undefined && devices.length > 0 && libraryMenus(library).length === 0 ? this.renderTeach() : nothing}
-      <div class="pk-surface pk-page ${view === "board" ? "on-board" : ""}" role="region" aria-label="Your menus">
-        <div class="pk-pin">
-          ${this.renderHead(view)}
-          ${view === "cards" && library !== undefined && devices.length > 0 ? this.renderTabs(library, devices) : nothing}
-        </div>
-        <div class="pk-body" id=${view === "cards" ? "pk-tabpanel" : nothing} role=${view === "cards" ? "tabpanel" : nothing}>
+      <div class="am-surface ${view === "board" ? "on-board" : "on-cards"}" role="region" aria-label="Your menus">
+        ${this.renderTools(view, library, devices)}
+        <div class="am-body" id=${view === "cards" ? "pk-tabpanel" : nothing} role=${view === "cards" ? "tabpanel" : nothing}>
           ${library === undefined ? html`<p class="ap-empty">${lead}</p>`
             : devices.length === 0 ? html`<p class="ap-empty">${menusEmptyText(devices, this.search)}</p>`
             : view === "cards" ? this.renderSections(library, devices)
             : device !== undefined ? this.renderFocus(library, device, devices)
             : this.renderBoardAll(library, devices)}
         </div>
-        <div class="pk-foot"><span class="pk-foot-hint">${view === "cards" ? (this.makesOn !== undefined ? MENUS_FOOT_ON_DEVICE : MENUS_FOOT) : device === undefined ? MENUS_BOARD_FOOT : menusDeviceFoot(device)}</span></div>
+        <p class="am-foot">${view === "cards" ? (this.makesOn !== undefined ? MENUS_FOOT_ON_DEVICE : MENUS_FOOT) : device === undefined ? MENUS_BOARD_FOOT : menusDeviceFoot(device)}</p>
       </div>
     </div></div>`;
   }
@@ -521,8 +558,9 @@ export class WaAllMenus extends LitElement {
     return html`${renderLibraryWaitOuts(this.hassNow, this.owners, library, "menus")}${this.renderBoardAll(library, devices)}`;
   }
 
-  /** Cards: the menus in two sections, Anywhere menus first, each under its
-   * heading with its count. */
+  /** Cards: the menus in two sections, Anywhere menus first, each under a
+   * head in its own color: an icon, the title, how many and when it opens,
+   * then a thin line. */
   private renderSections(library: Library, devices: readonly LinkDevice[]): TemplateResult {
     const device = this.filterDevice();
     const shelf = shelfPicked("menus");
@@ -530,12 +568,16 @@ export class WaAllMenus extends LitElement {
       ? m.owners.some((o) => sameId(o, device.ownerId))
       : !shelf || m.owners.length === 0));
     const waiting = this.waiting(library);
-    return html`${menuSections(shown).map(({ unit, menus }) => html`<section class="am-section" aria-labelledby=${`am-section-${unit}`}>
-      <div class="am-section-head">
-        <h2 class="am-section-title" id=${`am-section-${unit}`}>${MENU_SECTION_TITLES[unit]} <span class="am-section-n">${menus.length}</span></h2>
+    return html`${menuSections(shown).map(({ unit, menus }) => html`<section class="am-section" aria-labelledby=${`am-section-${unit}`}
+      style=${`--h: ${MENU_KIND_HUE[unit]}`}>
+      <div class="am-ghead">
+        <span class="am-ghead-ic" aria-hidden="true">${uiIcon(MENU_KIND_ICON[unit])}</span>
+        <h2 class="am-section-title" id=${`am-section-${unit}`}>${MENU_SECTION_TITLES[unit]}</h2>
+        <small class="am-section-n">${menus.length} · ${MENU_SECTION_WHEN[unit]}</small>
+        <span class="am-ghead-line" aria-hidden="true"></span>
       </div>
       ${menus.length === 0 ? html`<p class="ap-empty">${menusEmptyText(devices, this.search, waiting, this.makeHint)}</p>`
-        : html`<div class="ap-grid" role="list">${menus.map((menu) => this.renderCard(library, menu, devices, waiting))}</div>`}
+        : html`<div class="am-grid" role="list">${menus.map((menu) => this.renderCard(library, menu, devices, waiting))}</div>`}
     </section>`)}`;
   }
 
@@ -576,17 +618,22 @@ export class WaAllMenus extends LitElement {
     });
   }
 
-  /** The head: Board or Cards, Compact or Large on the board, then the search
-   * at the right. */
-  private renderHead(view: ListView): TemplateResult {
-    return html`<div class="pk-head">
+  /** The search, at the head's right beside New menu. */
+  private renderSearch(): TemplateResult {
+    return html`<label class="pk-search am-search">
+      ${uiIcon("search")}
+      <input type="search" class="pk-search-input" .value=${this.search} placeholder="Search by menu or device" aria-label="Search menus"
+        @input=${(e: InputEvent) => { this.search = (e.target as HTMLInputElement).value; }} />
+    </label>`;
+  }
+
+  /** One tool row: Cards or Board, then on the cards All and every device
+   * as a chip with its count, and on the board Compact or Large. */
+  private renderTools(view: ListView, library: Library | undefined, devices: readonly LinkDevice[]): TemplateResult {
+    return html`<div class="am-tools">
       ${renderViewSwitch(view, (v) => this.setView(v), "menus")}
       ${view === "board" ? renderDensitySwitch(boardDensity(), (d) => { setBoardDensity(d); this.requestUpdate(); }) : nothing}
-      <label class="pk-search">
-        ${uiIcon("search")}
-        <input type="search" class="pk-search-input" .value=${this.search} placeholder="Search by menu or device" aria-label="Search menus"
-          @input=${(e: InputEvent) => { this.search = (e.target as HTMLInputElement).value; }} />
-      </label>
+      ${view === "cards" && library !== undefined && devices.length > 0 ? this.renderTabs(library, devices) : nothing}
     </div>`;
   }
 
@@ -612,29 +659,55 @@ export class WaAllMenus extends LitElement {
     };
   }
 
-  /** A card's ticks: one box per device. */
-  private renderCardTicks(library: Library, menu: LibraryMenu, devices: readonly LinkDevice[], waiting: ReadonlySet<string>): TemplateResult {
-    return renderTicks(this.ticksInput(library, menu, devices, waiting), (ownerId, on) => this.tick(menu, ownerId, on));
+  /** A card's devices: the dots of the devices that use it and a word, and
+   * pressed, a small list on the card with a check per device. Ticking one
+   * moves that device here, unticking sends it back to its standard menu. */
+  private renderCardDevices(library: Library, menu: LibraryMenu, devices: readonly LinkDevice[], waiting: ReadonlySet<string>): TemplateResult {
+    const open = this.devicesOpen === menu.id;
+    const input = this.ticksInput(library, menu, devices, waiting);
+    const note = input.note;
+    const word = menuDevicesWord(menu.owners, devices);
+    return html`<div class="am-on-w">
+      <button type="button" class="am-on ${open ? "open" : ""}" aria-expanded=${open ? "true" : "false"}
+        title=${`Which devices use ${menu.name}`}
+        @click=${(e: Event) => { e.stopPropagation(); this.devicesOpen = open ? undefined : menu.id; }}>
+        ${renderDeviceDots(menu.owners, this.colorOf)}
+        <span class="am-on-t ${menu.owners.length === 0 ? "none" : ""}">${word}</span>
+        ${note === undefined ? nothing : html`<span class="am-on-note" title=${note}>${uiIcon("info")}</span>`}
+      </button>
+      <span class="am-go" aria-hidden="true">${uiIcon("right")}</span>
+      ${open ? html`<div class="am-pop" @click=${(e: Event) => e.stopPropagation()}>
+        ${renderMenuDevicesList({
+          rows: menuDeviceRows(input),
+          ...(note === undefined ? {} : { note }),
+          onPick: (ownerId, on) => this.tick(menu, ownerId, on),
+        })}
+      </div>` : nothing}
+    </div>`;
   }
 
+  /** A card: the ring picture, then the name, how many slots, the devices
+   * and a chevron. The whole card opens the editor. */
   private renderCard(library: Library, menu: LibraryMenu, devices: readonly LinkDevice[], waiting: ReadonlySet<string>): TemplateResult {
     // On a device's tab the picture is that device's.
     const opensOn = this.filterDevice() ?? openMenuDevice(menu, devices);
     const title = libraryEditTitle(menu.name);
     const asking = this.deleteAsk === menu.id;
-    return html`<div class="ap-card ${asking ? "asking" : ""}" role="listitem" data-card=${menu.id}>
-      <div class="ap-top">
-        <button type="button" class="ap-open" title=${title} @click=${() => this.open(menu)}>
+    const none = menu.owners.length === 0;
+    return html`<div class="am-card ${none ? "none" : ""} ${asking ? "asking" : ""} ${this.devicesOpen === menu.id ? "over" : ""}"
+      role="listitem" data-card=${menu.id} title=${title} @click=${() => this.open(menu)}>
+      <div class="am-well">
+        <div class="am-pic" aria-hidden="true">${this.renderThumb(library, menu, opensOn, PIC_H)}</div>
+        ${this.renderDeleteButton(menu, "ap-del am-del")}
+      </div>
+      <div class="am-meta">
+        <button type="button" class="am-open" title=${title}>
           <b class="ap-name">${menu.name}</b>
           <small class="ap-detail">${menuDetail(menu)}</small>
         </button>
-        ${this.renderDeleteButton(menu, "ap-del")}
+        ${this.renderCardDevices(library, menu, devices, waiting)}
       </div>
-      <button type="button" class="ap-thumb" tabindex="-1" aria-hidden="true" title=${title} @click=${() => this.open(menu)}>
-        ${this.renderThumb(library, menu, opensOn, PIC_H)}
-      </button>
-      ${this.renderCardTicks(library, menu, devices, waiting)}
-      ${asking ? this.renderDeleteAsk(menu, devices) : nothing}
+      ${asking ? html`<div class="am-ask-w" @click=${(e: Event) => e.stopPropagation()}>${this.renderDeleteAsk(menu, devices)}</div>` : nothing}
     </div>`;
   }
 
@@ -787,24 +860,113 @@ export class WaAllMenus extends LitElement {
       ], device.ownerId)}`;
   }
 
-  static override styles = [listTabStyles, libraryListStyles, libraryTicksStyles, rowPictureStyles, newItemDialogStyles, boardStyles, boardStackStyles, deviceTabsStyles, teachStyles, css`
+  static override styles = [listTabStyles, libraryListStyles, libraryTicksStyles, rowPictureStyles, newItemDialogStyles, boardStyles, boardStackStyles, deviceTabsStyles, teachStyles, menuDevicesStyles, css`
     .am-teach { margin: 0 0 16px; }
     .am-teach-note { margin: 0 0 6px; font-size: 12.5px; color: var(--wa-muted); }
     :host([embedded]) { position: relative; }
     /* On the board the device heads are what stays on screen, right under
-       the tab bar, so the toolbar scrolls away (\`.bd-pin\`). */
+       the tab bar, so the tool row scrolls away (\`.bd-pin\`). */
     .ap-page { --bd-pin-top: calc(-1 * var(--ap-top, 0px)); }
-    .pk-surface.pk-page.on-board > .pk-pin { position: static; }
-    /* The menu's picture: the watch screen alone, as the Pages tab's cards
-       draw a page. */
-    .ap-thumb wa-menu-thumbs { flex: none; width: 100%; }
+    /* The head: the title and lead, then the search and New menu at the
+       right (mock "Menus tab"). */
+    .am-head-acts { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; margin-left: auto; }
+    .am-search { flex: 0 1 260px; min-width: 150px; }
+    .am-head-acts .am-new-btn { margin-left: 0; }
+    .am-surface { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; }
+    /* One tool row: Cards or Board, then the device chips. */
+    .am-tools { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .am-tools .bd-view { padding: 3px; border-radius: 11px; }
+    .am-tools .bd-view-opt { height: 28px; padding: 0 11px; border-radius: 8px; font-size: 12.5px; }
+    .am-tools .bd-view-opt.on {
+      background: light-dark(#d2eee7, #28443f); color: light-dark(#14594a, #b7f6e4);
+    }
+    .am-tabs { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; }
+    .am-chips {
+      flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+      -webkit-mask: linear-gradient(90deg, #000 92%, transparent); mask: linear-gradient(90deg, #000 92%, transparent);
+    }
+    .am-chips::-webkit-scrollbar { display: none; }
+    .am-chip {
+      flex: none; display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 10px; border-radius: 999px;
+      border: 1px solid var(--wa-line); background: var(--wa-card); color: var(--wa-muted);
+      font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer;
+    }
+    .am-chip:hover:not(.on) { background: var(--wa-hover); }
+    .am-chip:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+    .am-chip-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dc, var(--wa-muted)); }
+    .am-chip-n { font-weight: 500; color: var(--wa-muted); font-variant-numeric: tabular-nums; }
+    .am-chip.on { background: light-dark(#d2eee7, #28443f); border-color: transparent; color: light-dark(#14594a, #b7f6e4); font-weight: 600; }
+    .am-chip.on .am-chip-n { color: inherit; opacity: .8; }
+    .am-chip.amber { border-color: var(--wa-amber-line); color: var(--wa-amber); }
+    .am-chip.amber.on { background: var(--wa-amber-bg); border-color: var(--wa-amber-line); }
+    .am-body { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+    .am-foot { margin: 0; font-size: 12px; color: var(--wa-muted); }
     /* The two sections, Anywhere menus and Entity quick menus, each under
-       a small heading with its count. */
-    .am-section { display: flex; flex-direction: column; gap: 10px; }
-    .am-section + .am-section { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--wa-line); }
-    .am-section-head { display: flex; align-items: center; gap: 10px; padding: 0 2px; }
-    .am-section-title { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .01em; color: var(--wa-ink); }
-    .am-section-n { margin-left: 4px; font-weight: 500; color: var(--wa-muted); }
+       a head in its own color: an icon square, the title, the count and when
+       its menus open, then a thin line. */
+    .am-section { display: flex; flex-direction: column; gap: 12px; }
+    .am-ghead { display: flex; align-items: center; gap: 11px; padding: 0 2px; }
+    .am-ghead-ic {
+      flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+      background: var(--h); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .22);
+    }
+    .am-ghead-ic svg { width: 16px; height: 16px; }
+    .am-section-title { margin: 0; font-size: 15px; font-weight: 620; color: var(--wa-ink); }
+    .am-section-n { font-size: 13px; color: var(--wa-muted); white-space: nowrap; }
+    .am-ghead-line { flex: 1; min-width: 12px; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--h) 45%, transparent), transparent); }
+    /* The cards: the ring on a dotted ground, then the name and slot count,
+       then the devices as dots and a chevron. The whole card opens it. */
+    .am-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; align-items: start; }
+    .am-card {
+      --md-ring: var(--wa-card);
+      position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; overflow: visible;
+      border: 1px solid var(--wa-line); border-radius: 20px; background: var(--wa-card); box-shadow: var(--wa-shadow-card, none);
+      cursor: pointer; transition: border-color .12s ease-out;
+    }
+    .am-card:hover { border-color: color-mix(in srgb, var(--wa-ink) 34%, var(--wa-card)); }
+    .am-card.over { z-index: 6; }
+    .am-card.none { border-style: dashed; }
+    .am-well {
+      position: relative; display: grid; place-items: center; height: 212px; overflow: hidden; border-radius: 19px 19px 0 0;
+      border-bottom: 1px solid var(--wa-line);
+      background:
+        radial-gradient(circle, color-mix(in srgb, var(--wa-ink) 9%, transparent) .8px, transparent 1px) center / 16px 16px,
+        radial-gradient(ellipse at 50% 30%, var(--wa-card), var(--wa-bg) 80%);
+    }
+    .am-pic { display: grid; place-items: center; width: 100%; }
+    .am-pic wa-menu-thumbs { flex: none; width: 100%; }
+    .am-del { position: absolute; top: 10px; right: 10px; }
+    .am-card:hover .ap-del, .am-card:focus-within .ap-del, .am-card.asking .ap-del { opacity: 1; }
+    .am-meta { display: grid; gap: 7px; padding: 11px 14px 12px; min-width: 0; }
+    .am-open {
+      display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 0; border: 0; background: none;
+      color: inherit; font: inherit; text-align: left; cursor: pointer;
+    }
+    .am-open .ap-name { font-size: 14.5px; font-weight: 620; letter-spacing: -.01em; }
+    .am-open .ap-detail { margin-left: auto; flex: none; font-size: 12px; }
+    .am-open:focus-visible { outline: none; box-shadow: var(--wa-ring); border-radius: 6px; }
+    .am-card:hover .am-open .ap-name { text-decoration: underline; text-underline-offset: 2px; }
+    .am-on-w { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .am-on {
+      display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 26px; margin: 0 0 0 -6px; padding: 0 8px 0 6px;
+      border: 0; border-radius: 999px; background: none; color: var(--wa-muted); font: inherit; font-size: 12.5px; cursor: pointer;
+    }
+    .am-on:hover, .am-on.open { background: var(--wa-hover); }
+    .am-on:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+    .am-on-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .am-card.none .am-on-t { color: var(--wa-amber); }
+    .am-on-note { display: inline-flex; color: var(--wa-need); }
+    .am-on-note svg { width: 13px; height: 13px; }
+    .am-go { margin-left: auto; display: inline-flex; color: var(--wa-muted); }
+    .am-go svg { width: 14px; height: 14px; }
+    .am-pop { position: absolute; z-index: 8; left: -8px; top: calc(100% + 6px); }
+    .am-ask-w { padding: 0 12px 12px; cursor: default; }
+    @media (max-width: 600px) {
+      .am-head-acts { flex: 1 1 100%; }
+      .am-search { flex: 1 1 auto; }
+      .am-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+      .am-pop { left: auto; right: -8px; }
+    }
     /* "+ New menu", at the right of the tab's head, beside the lead. */
     .am-new-btn {
       display: inline-flex; align-items: center; gap: 5px; margin-left: auto; height: 30px; padding: 0 11px; border-radius: 999px;

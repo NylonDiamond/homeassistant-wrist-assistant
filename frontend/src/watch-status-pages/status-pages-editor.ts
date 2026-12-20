@@ -4,10 +4,11 @@
 //
 // It wears the same frame as the page editor (`watch-pages/page-frame.ts`), one
 // editor layout to learn: the top bar (All status pages, the switcher's grid
-// button, the name in place, "Shown on" and its chips, then Undo, Redo, Saved
-// or Save, ··· and Hints), then two columns with a drag gutter (the stage with
-// the page drawn on a watch or an iPhone from Home Assistant's states, and the
-// inspector). The views are `view.ts`.
+// button, the name in place, the devices pill with its ticks, then Undo, Redo,
+// Saved or Save, ··· and Hints), then two columns with a drag gutter (the stage
+// with the page drawn on a watch or an iPhone from Home Assistant's states,
+// and the inspector in the page editor's colored sections). The views are
+// `view.ts`.
 //
 // The item is read with `library/item` and kept as raw JSON in a draft
 // (`draft.ts`) under `libraryDraftKey`, with undo and redo, and saved with
@@ -16,9 +17,10 @@
 // device that has the page.
 //
 // Every status page lives once in the library (`library/`), and a device
-// picks from it: the bar has a tick per device (`library/pick`), On each
-// device says where it is, the switcher's popover opens the library's other
-// status pages, and Delete takes it out of the library. The rules are
+// picks from it: the bar's devices pill has a tick per device
+// (`library/pick`), On each device says where it is, the switcher's popover
+// opens the library's other status pages, and Delete takes it out of the
+// library. The rules are
 // `watch-pages/library-editing.ts`.
 //
 // The panel loads this module on its own, with one `import()` (`hook.ts`).
@@ -75,10 +77,8 @@ import {
   startSideBySide,
   summaryRevision,
 } from "../library/item-mode.js";
-import { followDeliveries, onEachDeviceLines, onEachDeviceStyles, renderOnEachDevice } from "../library/on-each-device.js";
-import { sectionCard } from "../editor-chrome.js";
-import { SECTION_COLOR } from "../kinds.js";
-import { sectionOpen, setSectionOpen } from "../watch-pages/fold-memory.js";
+import { type OnDeviceLine, followDeliveries, onEachDeviceLines, onEachDeviceStyles, renderOnEachDevice } from "../library/on-each-device.js";
+import { fitFoldStyles, fitFolds } from "../watch-pages/fit-folds.js";
 import { dirtyElsewhereText, unsavedTicksText } from "../watch-pages/library-editing.js";
 import { type UntickAsk, askUntick, tickItem } from "../watch-pages/library-editing-io.js";
 import { deviceColor, deviceColors } from "../device-colors.js";
@@ -158,6 +158,7 @@ import {
   renderStatusInspector,
   renderStatusPagePicture,
   renderStatusPageScreen,
+  type StatusPageParts,
   renderUndrawnRows,
   saveStatusPagesZoom,
   shownStatusPage,
@@ -196,6 +197,17 @@ interface HassConnectionEvents {
 
 function errText(err: unknown): string {
   return watchCommandError(err).message;
+}
+
+/** On each device's head while folded: the devices' dots, how many, and
+ * "synced" once every one has the last save ("waiting" while one has not):
+ * "3 devices · synced". */
+export function devicesSummary(lines: readonly OnDeviceLine[], colorOf: (ownerId: string) => string | undefined): TemplateResult {
+  if (lines.length === 0) return html`${ON_NO_DEVICE_TEXT}`;
+  const count = `${lines.length} ${lines.length === 1 ? "device" : "devices"}`;
+  const known = lines.every((l) => l.sync !== undefined);
+  const sync = !known ? "" : lines.every((l) => l.sync === "delivered") ? " · synced" : lines.some((l) => l.sync === "waiting") ? " · waiting" : "";
+  return html`<span class="sp-dots" aria-hidden="true">${lines.slice(0, 5).map((l) => html`<i style=${`background:${colorOf(l.ownerId) ?? "var(--wa-muted)"}`}></i>`)}</span>${count}${sync}`;
 }
 
 function errCode(err: unknown): string | undefined {
@@ -255,6 +267,8 @@ export class WaStatusPagesEditor extends LitElement {
   /** An untick of a device in the tick row that would clear Status page
    * slots there, asking under the row first (`askUntick`). */
   @state() private untickAsk?: UntickAsk;
+  /** Whether the bar's devices pill has its ticks open under it. */
+  @state() private barDevicesOpen = false;
   @state() private ownList?: readonly OwnerSummary[];
   /** The library (`library/store.ts`): every status page once, with the
    * devices that have it, read from `library/summary` and read again when
@@ -409,6 +423,8 @@ export class WaStatusPagesEditor extends LitElement {
       this.renderRoot.querySelector<HTMLElement>(selector)?.focus();
     }
     this.observeTop();
+    // Open what fits: the inspector's sections, measured in its own scroll.
+    fitFolds(this.renderRoot.querySelector<HTMLElement>(".pe-layout > .column.inspector"), this.uiState, () => this.requestUpdate());
   }
 
   private watchSize(): void {
@@ -537,6 +553,7 @@ export class WaStatusPagesEditor extends LitElement {
       this.renaming = undefined;
       this.pickerOpen = false;
       this.pickerFind = "";
+      this.barDevicesOpen = false;
     }
     void this.load(key, quiet);
   }
@@ -704,20 +721,25 @@ export class WaStatusPagesEditor extends LitElement {
       get busy() { return self.saving; },
       helpOn: this.helpOn,
       deletePage: (pageId) => this.askDelete(pageId),
-      pageHead: this.renderPageHead(),
+      pageParts: this.pageParts(),
       edit: (change, coalesce) => this.draft === draft && this.edit(change, coalesce),
       endCoalesce: () => draft.endCoalesce(),
       requestUpdate: () => this.requestUpdate(),
     };
   }
 
-  /** The first of the page's own settings: its real name, which the bar's
-   * title sets too, then On each device. */
-  private renderPageHead(): TemplateResult {
+  /** The page's own parts in the inspector: its real name for the Page
+   * section, which the bar's title sets too, On each device for its own
+   * section, and the way out of a device's wait over the sections. */
+  private pageParts(): StatusPageParts {
     const page = this.draft === undefined ? undefined : this.shownPage();
     const lib = this.lib.library;
-    return html`${page === undefined ? nothing : renderNameRow(this.nameField(page))}${this.renderDevicesCard()}
-      ${lib === undefined ? nothing : renderLibraryWaitOuts(this.hass, this.owners.length > 0 ? this.owners : (this.ownList ?? []), lib, "status_pages")}`;
+    const devices = this.devicesPart();
+    return {
+      ...(page === undefined ? {} : { name: renderNameRow(this.nameField(page)) }),
+      ...(devices === undefined ? {} : { devices }),
+      top: lib === undefined ? nothing : renderLibraryWaitOuts(this.hass, this.owners.length > 0 ? this.owners : (this.ownList ?? []), lib, "status_pages"),
+    };
   }
 
   /** The shown page, without needing a whole view host. */
@@ -787,6 +809,7 @@ export class WaStatusPagesEditor extends LitElement {
       return;
     }
     this.topMenuOpen = false;
+    this.barDevicesOpen = false;
     this.pickerOpen = true;
     this.pickerFind = "";
     this.focusAfter = ".pe-pp-find";
@@ -868,20 +891,36 @@ export class WaStatusPagesEditor extends LitElement {
 
   /**
    * The shown status page's devices in the bar, after the name and a divider,
-   * as on Pages: "Shown on", a checkbox chip per device where the page is
+   * as the page editor's pill: the devices' dots and "On 3 devices" (only the
+   * count on a narrow screen), and a click opens the tick row under it:
+   * "Shown on", a checkbox chip per device where the page is
    * (`library/pick`), "+ Add to a device", then "saves at once", since these
    * skip Save. Ticking puts the page, as saved, on that device; unsaved edits
-   * here reach it with the next save, since it is one page. Nothing before
-   * the page or the library is read.
+   * here reach it with the next save, since it is one page. An untick's
+   * question keeps it open. Nothing before the page or the library is read.
    */
   private renderBarTicks(page: JsonObject | undefined): TemplateResult | typeof nothing {
     const lib = this.lib.library;
     const item = this.libraryItem;
     if (lib === undefined || page === undefined || item === undefined) return nothing;
-    const count = libraryItem(lib, "status_pages", item.id)?.owners.length ?? 0;
+    const owners = libraryItem(lib, "status_pages", item.id)?.owners ?? [];
+    const count = owners.length;
+    const words = count === 0 ? ON_NO_DEVICE_TEXT : `On ${count} ${count === 1 ? "device" : "devices"}`;
+    const open = this.barDevicesOpen || this.untickAsk !== undefined;
+    const close = () => { this.barDevicesOpen = false; this.untickAsk = undefined; };
     return html`<span class="pe-bar-div" aria-hidden="true"></span>
-      <div class="pe-bar-on ${count === 0 ? "none" : ""}" role="group" aria-label=${onDevicesQuestion("status_pages")}>
-        ${this.statusTicksBody(page)}${renderStripSaved(this.lib.store?.savedStamp("status_pages", item.id))}
+      <div class="pe-bar-devs-w">
+        <button type="button" class="pe-bar-devs ${count === 0 ? "none" : ""}" aria-expanded=${open ? "true" : "false"} aria-haspopup="true"
+          title="Which devices show this status page" @click=${() => { if (open) close(); else this.barDevicesOpen = true; }}>
+          <span class="pe-bar-dots" aria-hidden="true">${owners.slice(0, 5).map((o) => html`<i style=${`background:${this.colorOf(o) ?? "var(--wa-muted)"}`}></i>`)}</span>
+          ${this.stacked
+            ? html`<span class="pe-bar-n" aria-label=${words}>${count}</span>`
+            : html`<span>${words}</span>${uiIcon("down")}`}
+        </button>
+        ${open ? html`<div class="pe-bar-devs-back" @click=${close}></div>
+          <div class="pe-bar-on pe-bar-devs-pop ${count === 0 ? "none" : ""}" role="group" aria-label=${onDevicesQuestion("status_pages")}>
+            ${this.statusTicksBody(page)}${renderStripSaved(this.lib.store?.savedStamp("status_pages", item.id))}
+          </div>` : nothing}
       </div>`;
   }
 
@@ -1073,6 +1112,12 @@ export class WaStatusPagesEditor extends LitElement {
       // From its find field too.
       e.preventDefault();
       this.closePicker(true);
+      return;
+    }
+    if (e.key === "Escape" && (this.barDevicesOpen || this.untickAsk !== undefined)) {
+      e.preventDefault();
+      this.barDevicesOpen = false;
+      this.untickAsk = undefined;
       return;
     }
     if (e.key === "Escape" && this.topMenuOpen) {
@@ -1385,32 +1430,23 @@ export class WaStatusPagesEditor extends LitElement {
     </div>`;
   }
 
-  /** The On each device card: each device that has the status
-   * page, its place there and whether it has the last save. Status pages
-   * have no Hide here. */
-  private renderDevicesCard(): TemplateResult | typeof nothing {
+  /** On each device, for its section: each device that has the status
+   * page, its place there and whether it has the last save, and on the
+   * section's head their dots, how many and whether all have it. Status
+   * pages have no Hide here. */
+  private devicesPart(): { body: TemplateResult; summary: TemplateResult } | undefined {
     const ref = this.libraryItem;
-    if (ref === undefined) return nothing;
-    const module = "status-pages";
-    const section = "devices";
-    const open = sectionOpen(this.uiState, module, section);
+    if (ref === undefined) return undefined;
     const lines = onEachDeviceLines(this.lib.library, "status_pages", ref.id, this.linkDevices, this.configSummary);
-    return html`<div class="sp-devices">${sectionCard({
-      color: SECTION_COLOR.place,
-      icon: uiIcon("layers"),
-      title: "On each device",
-      open,
-      onToggle: () => { setSectionOpen(this.uiState, module, section, !open); this.requestUpdate(); },
-      ...(open ? {} : { summary: lines.length === 0 ? "On no device yet" : `${lines.length} ${lines.length === 1 ? "device" : "devices"}` }),
-      id: `${module}:${section}`,
-    }, open ? renderOnEachDevice({
+    const body = html`<div class="sp-devices">${renderOnEachDevice({
       kind: "status_pages",
       lines,
       colorOf: (o) => this.colorOf(o),
       busy: false,
       onHide: () => undefined,
       ...(this.onOpenBoard === undefined ? {} : { onOpenBoard: this.onOpenBoard }),
-    }) : html``)}</div>`;
+    })}</div>`;
+    return { body, summary: devicesSummary(lines, (o) => this.colorOf(o)) };
   }
 
   private renderBody(): TemplateResult {
@@ -1543,10 +1579,16 @@ export class WaStatusPagesEditor extends LitElement {
     /* The delete question's two long answers wrap under each other. */
     .pe-ask-foot.sp-del-foot { flex-wrap: wrap; }
     :host([narrow]) { --cf-pad: 12px; }
-    /* On each device under the Name. */
-    .sp-devices { margin-bottom: 10px; }
+    /* On each device, in its section. */
+    .sp-devices { min-width: 0; }
     .pe-chip:disabled { opacity: .55; cursor: default; }
-  `, statusPagesViewStyles, libraryTicksStyles, libraryModeStyles, onEachDeviceStyles];
+    .pe-bar-n { font-weight: 600; font-variant-numeric: tabular-nums; }
+    /* One column (a phone): the inspector does not scroll on its own, so the
+       row of section names sticks under the bar instead. */
+    .pe-layout.cols-1 .ff-jump { top: calc(var(--pe-top-h, 0px) - var(--cf-pad, 16px)); }
+    .pe-layout.cols-1 .sp-headed .ff-jump { top: calc(var(--pe-top-h, 0px) - var(--cf-pad, 16px) + 42px); }
+    .pe-layout.cols-1 .ff { scroll-margin-top: calc(var(--pe-top-h, 0px) + 46px); }
+  `, statusPagesViewStyles, libraryTicksStyles, libraryModeStyles, onEachDeviceStyles, fitFoldStyles];
 }
 
 if (!customElements.get("wa-status-pages-editor")) {

@@ -22,16 +22,16 @@
 import { css, html, nothing, svg, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { browserStorage, type ColumnStorage } from "../column-split.js";
-import { sectionCard } from "../editor-chrome.js";
 import { checkField, colorField, entityField, numberField, segField, selectField, symbolField } from "../editors.js";
 import type { HassLike } from "../ha-api.js";
 import { SECTION_COLOR } from "../kinds.js";
 import type { EntityRef } from "../model.js";
 import type { IconProvider } from "../renderer.js";
 import type { SymbolBrowser } from "../symbols.js";
-import { type UiIconName, uiIcon } from "../ui-icons.js";
+import { uiIcon } from "../ui-icons.js";
 import type { PhonePagesLayout } from "../phone-frame.js";
-import { type FoldId, anySectionOpen, sectionOpen, setSectionOpen, setSectionsOpen } from "../watch-pages/fold-memory.js";
+import { type FoldSpec, foldOpen, foldSwatch, renderFoldList } from "../watch-pages/fit-folds.js";
+import { MENU_FOLD_HUE, MENU_KIND_HUE, MENU_KIND_ICON } from "./menu-hues.js";
 import type { JsonObject } from "../watch-pages/model.js";
 import { STAGE_ZOOM_STEPS } from "../watch-pages/stage.js";
 import { WATCH_NOT_IN_LIST_TEXT, WATCH_NOT_ON_IPHONE_TEXT, WATCH_NO_HTTP_ACTIONS_TEXT } from "../watch-pages/catalog.js";
@@ -90,6 +90,7 @@ import {
   watchMenuPositions,
   watchMenuReportsType,
   watchMenuRingPoint,
+  watchMenuFreePositions,
   watchMenuShowForTypes,
   watchMenuSlotEntityTypes,
   watchMenuSlotHasSkipConditions,
@@ -102,10 +103,11 @@ import {
   watchTriggerModes,
   watchTriggerTargetDomains,
 } from "./model.js";
-import { type MenuVoiceContext, menuSlotHasVoice, menuSlotVoiceChanged, menuSlotVoiceSummary, renderSlotVoiceBody } from "./slot-voice.js";
+import { type MenuVoiceContext, menuSlotVoiceChanged, menuSlotVoiceSummary, renderSlotVoiceBody } from "./slot-voice.js";
 import {
-  ANYWHERE_LOOK_KEYS,
   ANYWHERE_MOTION_KEYS,
+  ANYWHERE_NAMES_KEYS,
+  ANYWHERE_RING_LOOK_KEYS,
   MENU_TYPE_TILES,
   type MenuActionTile,
   type MenuActionTileGroup,
@@ -115,9 +117,11 @@ import {
   actionTiles,
   anywhereLookSummary,
   anywhereMotionSummary,
+  anywhereNamesSummary,
   menuStyleKeysChanged,
   renderAnywhereLookBody,
   renderAnywhereMotionBody,
+  renderAnywhereNamesBody,
   renderSwitcherLookBody,
   switchRow,
   switcherLookSummary,
@@ -172,17 +176,8 @@ export interface MenusViewHost {
   /** The host of a page's switcher settings, editing the pages draft;
    * undefined while there is no pages draft or no such page. */
   switcherSettings?(pageId: string): SwitcherSettingsHost | undefined;
-  /** The foot of a menu's row in the Menus card: which library menu this
-   * device uses for it, its name, and Make a copy for this watch (the
-   * editor's `libraryHead`; the devices that use it are in the strip under
-   * the canvas head). Absent, or nothing,
-   * before the library is read, and for the page switcher. */
-  menuFoot?(menu: MenusSection): TemplateResult | typeof nothing;
-  /** The badge on a menu's row, after its count: the library menu's own
-   * name, "Home menu". */
-  menuBadge?(menu: MenusSection): string | undefined;
-  /** The rows the Menus card shows, when not all three: one library menu
-   * edited on its own shows only its unit's (`librarySections`). */
+  /** The rows the rail of menus shows, when not all three: one library
+   * menu edited on its own shows only its unit's (`librarySections`). */
   readonly sections?: readonly MenusSection[];
   /** Apply `change` to the document as it is now: one undo step, or with
    * `coalesce` a step the next edits with the same key replace. */
@@ -226,9 +221,6 @@ export const MENU_LINES: Readonly<Record<MenusSection, string>> = {
   entity: "Opens over a tile. Each type of entity has its own menu, and an entity can have a menu of its own.",
   switcher: SWITCHER_LINE,
 };
-
-/** What the editor edits, and when a save arrives: the Menus card's line. */
-export const MENUS_CARD_LINE = "The Anywhere menu, the Entity quick menu and the page switcher. A save reaches the watch the next time it checks.";
 
 /** The hint under the watch while a menu with slots is shown. */
 export const MENU_STAGE_HINT = "Click a slot or its label to edit it. Click anywhere else for the menu's look.";
@@ -316,38 +308,7 @@ export function saveMenusZoom(scale: number | undefined, storage: ColumnStorage 
   }
 }
 
-// ── the inspector's badges ───────────────────────────────────────────────
-
-/** A card of the inspector. */
-export type MenuInspectorSection = "name" | "slot" | "where" | "look" | "shows" | "menu" | "style" | "motion" | "switcherPage";
-
-/** A section card's mark: the color it is tinted with and the glyph in its
- * badge. */
-export interface MenuSectionBadge {
-  color: string;
-  icon: UiIconName;
-}
-
-/**
- * Each inspector card's badge, in the complication editor's colors as the
- * page editor's tile cards have them (`WATCH_TILE_SECTION_BADGES`): the Name
- * card is Place grey, what a slot does and which list a menu shows are
- * Content blue, how a slot or a menu looks and moves is Look, where a slot
- * sits is Position, and the tiles an Anywhere slot shows over are States,
- * as a layer's rules are. A page's place in the switcher is Content, with
- * the watch glyph, as its chip was in the page editor's strip.
- */
-export const MENU_SECTION_BADGES: Readonly<Record<MenuInspectorSection, MenuSectionBadge>> = {
-  name: { color: SECTION_COLOR.place, icon: "text" },
-  slot: { color: SECTION_COLOR.content, icon: "content" },
-  where: { color: SECTION_COLOR.position, icon: "place" },
-  look: { color: SECTION_COLOR.look, icon: "look" },
-  shows: { color: SECTION_COLOR.states, icon: "states" },
-  menu: { color: SECTION_COLOR.content, icon: "content" },
-  style: { color: SECTION_COLOR.look, icon: "look" },
-  motion: { color: SECTION_COLOR.look, icon: "radial" },
-  switcherPage: { color: SECTION_COLOR.content, icon: "watch" },
-};
+// ── the inspector's crumbs ───────────────────────────────────────────────
 
 /** The breadcrumb chip of a menu: the Menus card's hue. */
 export const MENU_CHIP_COLOR = "#26a69a";
@@ -356,9 +317,6 @@ export const MENU_CHIP_COLOR = "#26a69a";
  * in `page-settings.ts`, which this chunk does not import: it would bring
  * the page editor's views along). */
 export const MENU_PAGE_CHIP_COLOR = SECTION_COLOR.complication;
-
-/** The fold memory's module for the inspector's cards (`fold-memory.ts`). */
-const FOLD_MODULE = "menu-editor";
 
 // ── shared bits ──────────────────────────────────────────────────────────
 
@@ -659,43 +617,40 @@ function menuThumb(host: MenusViewHost, menu: MenusSection): TemplateResult {
   return ringThumb(listDots(host, menu === "anywhere" ? ANYWHERE : entityList(host)));
 }
 
-/** What the Menus page is for, at the top of its Menus card, for someone
- * who has never opened one of these menus. */
+/** What the menus are for, for someone who has never opened one: the
+ * rail's tooltip. */
 export const MENUS_INTRO = "Round shortcut menus on your watch. Each opens with its own gesture. Pick one to see how it opens, then click its slots to choose what they do.";
 
-/** The Menus card: one row per menu, the shown one lit. A row picks the
- * menu the canvas and the inspector show. */
+/** The line under the rail of menus. */
+export const MENUS_RAIL_NOTE = "Each kind is its own menu. A device keeps one of each.";
+
+/** The rail of menus (mock "Menu editor"): one row per menu kind this item
+ * holds, each with its icon square in its own color, its name and how many
+ * slots or pages it has. A row picks the menu the canvas and the inspector
+ * show; its tooltip says when the menu opens. */
 export function renderMenusCard(host: MenusViewHost): TemplateResult {
   const shown = shownMenu(host);
-  return html`<section class="card lc me-menus-card" aria-label="Menus"
-    style=${`--c: var(--wa-lc-pages, #26a69a); --thumb-w: ${THUMB_W}px; --thumb-h: ${THUMB_H}px`}>
-    <div class="lc-head">
-      <span class="swatch">${uiIcon("radial")}</span><span class="lc-title">Menus</span>
-      <span class="lc-sub" title=${MENUS_CARD_LINE}>on the watch</span>
-    </div>
-    <p class="me-intro">${MENUS_INTRO}</p>
-    <div class="layers me-menu-list" role="list">
+  return html`<nav class="me-rail me-menus-card" aria-label="Menus" title=${MENUS_INTRO}>
+    <div class="me-rail-list me-menu-list" role="list">
       ${MENUS_SECTIONS.filter(([id]) => host.sections === undefined || host.sections.includes(id)).map(([id, label]) => {
         const on = id === shown;
         const pick = () => { if (!on) selectMenu(host, id); };
-        const named = host.menuBadge?.(id);
-        return html`<div class="layer me-menu-row ${on ? "hl" : ""}" data-menu=${id} role="listitem" tabindex="0"
-          aria-current=${on ? "true" : "false"} aria-label=${label} title=${MENU_LINES[id]}
+        return html`<div class="me-rail-row me-menu-row ${on ? "on" : ""}" data-menu=${id} role="listitem" tabindex="0"
+          aria-current=${on ? "true" : "false"} aria-label=${label} title=${MENU_ROW_LINES[id]} style=${`--h:${MENU_KIND_HUE[id]}`}
           @click=${pick}
           @keydown=${(e: KeyboardEvent) => {
             if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
             e.preventDefault();
             pick();
           }}>
-          <span class="grip" aria-hidden="true"></span>
+          <span class="me-rail-ic" aria-hidden="true">${uiIcon(MENU_KIND_ICON[id])}</span>
+          <span class="me-rail-t"><b>${label}</b><small class="me-menu-count">${menuRowCount(host, id)}</small></span>
           ${menuThumb(host, id)}
-          <span class="name"><b><span class="nm-t">${label}</span><span class="me-menu-count">${menuRowCount(host, id)}</span>${named === undefined
-            ? nothing : html`<span class="badge me-named" title=${`This device uses "${named}"`}>${named}</span>`}</b><small>${MENU_ROW_LINES[id]}</small>
-            ${host.menuFoot?.(id) ?? nothing}</span>
         </div>`;
       })}
     </div>
-  </section>`;
+    <p class="me-rail-note">${MENUS_RAIL_NOTE}</p>
+  </nav>`;
 }
 
 // ── the Slots card ───────────────────────────────────────────────────────
@@ -783,103 +738,75 @@ export function menuStageHint(host: ViewState): string {
 
 // ── the inspector ────────────────────────────────────────────────────────
 
-function isOpen(host: Pick<MenusViewHost, "uiState">, section: string): boolean {
-  return sectionOpen(host.uiState, FOLD_MODULE, section);
-}
-
-function toggle(host: Pick<MenusViewHost, "uiState" | "requestUpdate">, section: string): void {
-  setSectionOpen(host.uiState, FOLD_MODULE, section, !isOpen(host, section));
-  host.requestUpdate();
-}
-
-/** The cards drawn now that fold, for the inspector's Collapse all. */
-export function menuInspectorFolds(host: ViewState & SwitcherState & Pick<MenusViewHost, "switcherSettings">): FoldId[] {
-  if (selectedSwitcherSettings(host) !== undefined) return [{ module: FOLD_MODULE, section: "switcher-page" }];
+/** What the settings column is about now: the menu's own settings, a slot
+ * of its list, or a page picked in the switcher's Pages card. */
+function inspectorFolds(host: MenusViewHost): { context: string; specs: (FoldSpec | typeof nothing)[] } {
+  const picked = selectedSwitcherPage(host);
+  const settings = selectedSwitcherSettings(host);
+  if (picked !== undefined && settings !== undefined) return { context: `page:${picked.id}`, specs: [switcherPageFold(host, settings)] };
   const ref = shownMenuList(host);
-  const picked = ref === undefined ? undefined : selectedMenuSlot(host, ref);
-  if (picked !== undefined) {
-    return [
-      { module: FOLD_MODULE, section: "slot" },
-      { module: FOLD_MODULE, section: "where" },
-      ...(menuSlotHasVoice(picked) ? [{ module: FOLD_MODULE, section: "voice" }] : []),
-      { module: FOLD_MODULE, section: "look" },
-      ...(ref?.list === "anywhere" ? [{ module: FOLD_MODULE, section: "shows" }] : []),
-    ];
-  }
+  const slot = ref === undefined ? undefined : selectedMenuSlot(host, ref);
+  if (slot !== undefined && ref !== undefined) return { context: `slot:${watchMenuSlotId(slot)}`, specs: slotFolds(host, ref, slot) };
   const menu = shownMenu(host);
-  if (menu === "anywhere") return [{ module: FOLD_MODULE, section: "style-anywhere" }, { module: FOLD_MODULE, section: "motion-anywhere" }];
-  return [{ module: FOLD_MODULE, section: menu === "entity" ? "menu" : `style-${menu}` }];
-}
-
-/** One inspector card, in its badge's color. */
-function card(
-  host: MenusViewHost,
-  badge: MenuInspectorSection,
-  fold: string,
-  title: string,
-  body: TemplateResult,
-  extra: { summary?: string; dot?: boolean } = {},
-): TemplateResult {
-  const open = isOpen(host, fold);
-  const mark = MENU_SECTION_BADGES[badge];
-  return sectionCard({
-    color: mark.color,
-    icon: uiIcon(mark.icon),
-    title,
-    open,
-    onToggle: () => toggle(host, fold),
-    ...(extra.summary === undefined || extra.summary === "" ? {} : { summary: extra.summary }),
-    dot: extra.dot === true,
-    id: `${FOLD_MODULE}:${fold}`,
-  }, open ? body : html``);
+  return { context: `menu:${menu}`, specs: menuFolds(host, menu) };
 }
 
 /**
- * The inspector: a sticky head with the breadcrumb (the menu, then with a
- * slot selected the slot's chip in its color and its name; the menu's name
- * is the way back to its own settings) and Collapse all, then the cards. A
- * selected slot has its Name, Slot and Look cards and Remove; a page picked
- * in the switcher's Pages card has its "In the page switcher" card (the crumb
- * "Page switcher" is the way back); with neither, the menu's own: the
- * Anywhere menu's and the page switcher's Style, the Entity quick menu's
- * Menu (which type or entity it shows).
+ * The inspector (mock "Menu editor"): a head with the breadcrumb (the menu,
+ * then with a slot selected the slot's chip in its color and its name; the
+ * menu's name is the way back to its own settings) and one button that folds
+ * or opens every section, then the settings as sections in their own colors
+ * (`watch-pages/fit-folds.ts`), each saying its setting on its head while
+ * folded, with the row of their names on top. A selected slot has What it
+ * does, Where, Voice, Icon and color, Shows on and Remove; a page picked in
+ * the switcher's Pages card has In the page switcher (the crumb "Page
+ * switcher" is the way back); with neither, the menu's own: the Anywhere
+ * menu's Look, Motion, Slots and Names, the page switcher's Look, the
+ * Entity quick menu's Which menu and Slots.
  */
 export function renderMenuInspector(host: MenusViewHost): TemplateResult {
   const menu = shownMenu(host);
   const label = menuSectionLabel(menu);
   const ref = shownMenuList(host);
   const slot = ref === undefined ? undefined : selectedMenuSlot(host, ref);
-  const folds = menuInspectorFolds(host);
-  const anyOpen = anySectionOpen(host.uiState, folds);
   const picked = selectedSwitcherPage(host);
   const settings = selectedSwitcherSettings(host);
+  const { context, specs } = inspectorFolds(host);
+  const keys = specs.filter((f): f is FoldSpec => f !== nothing && f.body !== nothing).map((f) => f.key);
+  const anyOpen = keys.some((k) => foldOpen(host.uiState, k));
   let crumbs: TemplateResult;
-  let body: TemplateResult;
+  let foot: TemplateResult | typeof nothing = nothing;
   if (picked !== undefined && settings !== undefined) {
     crumbs = html`<div class="crumbs"><button class="root" title="The switcher's own style" @click=${() => selectSwitcherPage(host, undefined)}>${label}</button><span class="sep">›</span><span class="kchip" style=${`--k:${MENU_PAGE_CHIP_COLOR}`}>Page</span><span class="nm" title=${picked.name}>${picked.name}</span></div>`;
-    body = renderSwitcherPageCard(host, settings);
   } else if (slot === undefined || ref === undefined) {
-    crumbs = html`<div class="crumbs"><span class="kchip" style=${`--k:${MENU_CHIP_COLOR}`}>Menu</span><span class="nm" title=${label}>${label}</span></div>`;
-    body = renderMenuSettings(host, menu);
+    crumbs = html`<div class="crumbs"><span class="kchip" style=${`--k:${MENU_CHIP_COLOR}`}>Menu</span><span class="nm" title=${MENU_LINES[menu]}>${label}</span></div>`;
+    foot = html`<p class="me-menu-note me-pick-note">${menu === "switcher" ? SWITCHER_PICK_NOTE : MENU_PICK_NOTE}</p>`;
   } else {
     const name = menuSlotName(host, slot);
-    crumbs = html`<div class="crumbs"><button class="root" title="Edit the menu" @click=${() => select(host, ref, undefined)}>${label}</button><span class="sep">›</span><span class="kchip" style=${`--k:${slotLook(slot).color}`}>Slot</span><span class="nm" title=${name}>${name}</span></div>`;
-    body = renderSlotInspector(host, ref, slot);
+    const id = watchMenuSlotId(slot);
+    crumbs = html`<div class="crumbs"><button class="root" title="Edit the menu" @click=${() => select(host, ref, undefined)}>${label}</button><span class="sep">›</span><span class="kchip" style=${`--k:${slotLook(slot).color}`}>Slot</span><span class="nm me-name" title=${`${name}. A slot is named by what it runs, else by its action.`}>${name}</span></div>`;
+    foot = html`<div class="me-acts">
+      <button type="button" class="pe-btn pe-danger" ?disabled=${host.busy} title="Remove this slot from the menu"
+        @click=${() => host.edit((d) => removeWatchMenuSlot(d, ref, id))}>${uiIcon("delete")}<span>Remove</span></button>
+    </div>`;
   }
-  return html`<div class="insp-head">
+  return html`<div class="insp-head me-insp-head">
       ${crumbs}
-      <button class="expand" @click=${() => { setSectionsOpen(host.uiState, folds, !anyOpen); host.requestUpdate(); }}>${anyOpen ? "Collapse all" : "Expand all"}</button>
+      ${keys.length < 2 ? nothing : html`<button class="expand icon" title=${anyOpen ? "Fold every section" : "Open every section"} aria-label=${anyOpen ? "Fold all" : "Open all"}
+        @click=${() => { for (const k of keys) host.uiState.set(k, !anyOpen); host.requestUpdate(); }}>${uiIcon(anyOpen ? "foldAll" : "unfoldAll")}</button>`}
     </div>
-    <div class="insp-body">${body}</div>`;
+    <div class="insp-body me-insp">${renderFoldList(host.uiState, specs, context, () => host.requestUpdate(), "me-ff")}${foot}</div>`;
 }
 
-/** The picked page's one card: how it shows in the switcher, its rows in a
- * fieldset that switches every control off while a save is out. */
-function renderSwitcherPageCard(host: MenusViewHost, settings: SwitcherSettingsHost): TemplateResult {
+/** The picked page's one section: how it shows in the switcher, its rows in
+ * a fieldset that switches every control off while a save is out. */
+function switcherPageFold(host: MenusViewHost, settings: SwitcherSettingsHost): FoldSpec {
   const page = settings.page;
-  return card(host, "switcherPage", "switcher-page", SWITCHER_SECTION_TITLE,
-    html`<fieldset class="ts-body me-body" ?disabled=${host.busy} aria-label=${SWITCHER_SECTION_TITLE}>${renderSwitcherSettings(settings)}</fieldset>`,
-    { summary: switcherSettingsSummary(page), dot: watchPageSwitcherChanged(page) });
+  return {
+    key: "mf:page", title: SWITCHER_SECTION_TITLE, short: "Switcher", icon: "watch", hue: MENU_FOLD_HUE.page,
+    summary: switcherSettingsSummary(page), changed: watchPageSwitcherChanged(page),
+    body: html`<fieldset class="ts-body me-body" ?disabled=${host.busy} aria-label=${SWITCHER_SECTION_TITLE}>${renderSwitcherSettings(settings)}</fieldset>`,
+  };
 }
 
 // ── a slot's cards ───────────────────────────────────────────────────────
@@ -1130,19 +1057,6 @@ export function menuSlotLookChanged(slot: JsonObject): boolean {
   return look.icon !== def.icon || !sameColor(look.color, def.color);
 }
 
-/** The pinned Name card: a slot keeps no name of its own, so the name it is
- * listed by shows, read only. */
-function renderNameCard(host: MenusViewHost, slot: JsonObject): TemplateResult {
-  const mark = MENU_SECTION_BADGES.name;
-  return html`<section class="sec name-sec" data-open="true" style=${`--c:${mark.color}`}>
-    <div class="sec-h pinned">
-      <span class="swatch">${uiIcon(mark.icon)}</span>
-      <h4>Name</h4>
-      <span class="me-name" title="A slot is named by what it runs, else by its action">${menuSlotName(host, slot)}</span>
-    </div>
-  </section>`;
-}
-
 /** A place's name in sentence case, "Top right", for the Where grid's
  * words. */
 function placeWords(position: string): string {
@@ -1177,7 +1091,10 @@ export function menuSlotDetails(host: MenusViewHost, ref: MenuListRef, slot: Jso
   return { fields, voice: renderSlotVoiceBody(host, ref, slot), known: spec !== undefined };
 }
 
-function renderSlotInspector(host: MenusViewHost, ref: MenuListRef, slot: JsonObject): TemplateResult {
+/** A selected slot's sections: what it does, where it sits, its voice, its
+ * icon and color, and for an Anywhere slot the screens it shows on. Its name
+ * is in the head, read only: a slot keeps no name of its own. */
+function slotFolds(host: MenusViewHost, ref: MenuListRef, slot: JsonObject): FoldSpec[] {
   const id = watchMenuSlotId(slot);
   const raw = slotActionType(slot);
   const spec = watchMenuAction(raw);
@@ -1204,21 +1121,25 @@ function renderSlotInspector(host: MenusViewHost, ref: MenuListRef, slot: JsonOb
       (v) => { if (v !== undefined) host.edit((d) => setWatchMenuSlotColor(d, ref, id, v), `slot:${id}:color`); }, false, def?.color)}</div>
   </fieldset>`;
   const voiceBody = renderSlotVoiceBody(host, ref, slot);
-  return html`${renderNameCard(host, slot)}
-    ${card(host, "slot", "slot", "What it does", whatBody, { summary: watchMenuActionLabel(raw), dot: menuSlotActionChanged(slot, ref) })}
-    ${card(host, "where", "where", "Where", whereBody, {
-      summary: `${watchMenuPositionLabel(position)}${slot.isVisible === false ? ", hidden" : ""}`, dot: menuSlotWhereChanged(slot) })}
-    ${voiceBody === undefined ? nothing : card(host, "slot", "voice", "Voice",
-      html`<fieldset class="me-body me-voice" ?disabled=${host.busy} aria-label="Voice">${voiceBody}</fieldset>`,
-      { summary: menuSlotVoiceSummary(host, slot), dot: menuSlotVoiceChanged(slot) })}
-    ${card(host, "look", "look", "Icon and color", lookBody, { summary: look.icon, dot: menuSlotLookChanged(slot) })}
-    ${ref.list === "anywhere" ? card(host, "shows", "shows", "Shows on",
-      html`<fieldset class="me-body" ?disabled=${host.busy} aria-label="Shows on">${renderShowsOnBody(host, slot)}</fieldset>`,
-      { summary: showsOnSummary(slot), dot: menuSlotShowsOnChanged(slot) }) : nothing}
-    <div class="me-acts">
-      <button type="button" class="pe-btn pe-danger" ?disabled=${host.busy} title="Remove this slot from the menu"
-        @click=${() => host.edit((d) => removeWatchMenuSlot(d, ref, id))}>${uiIcon("delete")}<span>Remove</span></button>
-    </div>`;
+  const folds: FoldSpec[] = [
+    { key: "mf:what", title: "What it does", short: "Action", icon: "content", hue: MENU_FOLD_HUE.what,
+      summary: watchMenuActionLabel(raw), changed: menuSlotActionChanged(slot, ref), body: whatBody },
+    { key: "mf:where", title: "Where", icon: "place", hue: MENU_FOLD_HUE.where,
+      summary: `${watchMenuPositionLabel(position)}${slot.isVisible === false ? ", hidden" : ""}`, changed: menuSlotWhereChanged(slot), body: whereBody },
+  ];
+  if (voiceBody !== undefined) {
+    folds.push({ key: "mf:voice", title: "Voice", icon: "mic", hue: MENU_FOLD_HUE.voice,
+      summary: menuSlotVoiceSummary(host, slot), changed: menuSlotVoiceChanged(slot),
+      body: html`<fieldset class="me-body me-voice" ?disabled=${host.busy} aria-label="Voice">${voiceBody}</fieldset>` });
+  }
+  folds.push({ key: "mf:icon", title: "Icon and color", short: "Icon", icon: "look", hue: MENU_FOLD_HUE.icon,
+    summary: html`${foldSwatch(look.color)}<span>${look.icon}</span>`, changed: menuSlotLookChanged(slot), body: lookBody });
+  if (ref.list === "anywhere") {
+    folds.push({ key: "mf:shows", title: "Shows on", icon: "states", hue: MENU_FOLD_HUE.shows,
+      summary: showsOnSummary(slot), changed: menuSlotShowsOnChanged(slot),
+      body: html`<fieldset class="me-body" ?disabled=${host.busy} aria-label="Shows on">${renderShowsOnBody(host, slot)}</fieldset>` });
+  }
+  return folds;
 }
 
 // ── a menu's own settings ────────────────────────────────────────────────
@@ -1229,33 +1150,71 @@ export function menuStyleChanged(document: MenusDocument, section: MenuStyleSect
   return menuStyleKeysChanged(document, section, watchMenuStyleFields(section).map((f) => f.key));
 }
 
-/** The Anywhere menu's two cards: Look (what is behind the ring, how dark,
- * the buttons, the glow) and Motion (how it opens, the beam, the finger's
- * shadow). */
-function renderAnywhereStyleCards(host: MenusViewHost): TemplateResult {
-  const lookChanged = menuStyleKeysChanged(host.document, "quickAction", ANYWHERE_LOOK_KEYS);
-  const motionChanged = menuStyleKeysChanged(host.document, "quickAction", ANYWHERE_MOTION_KEYS);
-  return html`${card(host, "style", "style-anywhere", "Look", html`<fieldset class="me-body me-style" ?disabled=${host.busy} aria-label="Look">
-      ${renderAnywhereLookBody(host)}
-    </fieldset>`, { summary: anywhereLookSummary(host.document), dot: lookChanged })}
-    ${card(host, "motion", "motion-anywhere", "Motion", html`<fieldset class="me-body me-style" ?disabled=${host.busy} aria-label="Motion">
-      ${renderAnywhereMotionBody(host)}
-    </fieldset>`, { summary: anywhereMotionSummary(host.document), dot: motionChanged })}`;
+/** How many places of a list hold a slot: "7 of 8 filled". */
+function filledText(host: ViewState, ref: MenuListRef | undefined): string {
+  if (ref === undefined) return "none yet";
+  return `${watchMenuSlots(host.document, ref).length} of ${watchMenuPositions().length} filled`;
+}
+
+/** The Slots section: the list's slots, each a row that selects it, then
+ * Add a slot at the first free place. */
+function renderSlotList(host: MenusViewHost, ref: MenuListRef | undefined): TemplateResult {
+  if (ref === undefined) return html`<p class="hint keep">Add an entity in Which menu first. Its slots show here.</p>`;
+  const slots = watchMenuSlots(host.document, ref);
+  const free = watchMenuFreePositions(host.document, ref);
+  return html`<div class="me-slot-list" role="list" aria-label="Slots">
+    ${slots.length === 0 ? html`<p class="hint keep">No slot yet.</p>` : nothing}
+    ${slots.map((slot) => {
+      const id = watchMenuSlotId(slot);
+      const look = slotLook(slot);
+      const name = menuSlotName(host, slot);
+      const where = typeof slot.position === "string" ? watchMenuPositionLabel(slot.position) : "";
+      return html`<div role="listitem"><button type="button" class="me-slot-row ${slot.isVisible === false ? "off" : ""}" data-slot=${id}
+        title=${`Edit ${name}`} @click=${() => select(host, ref, id)}>
+        ${slotThumb(host, look.icon, look.color)}
+        <span class="me-slot-t"><b>${name}</b><small>${where}${slot.isVisible === false ? ", hidden" : ""}</small></span>
+        <span class="me-slot-go" aria-hidden="true">${uiIcon("right")}</span>
+      </button></div>`;
+    })}
+    <button type="button" class="pe-btn me-slot-add" ?disabled=${host.busy || free.length === 0}
+      title=${free.length === 0 ? "Every place around the ring is taken." : "Add a slot at the first free place"}
+      @click=${() => addAt(host, ref)}>${uiIcon("plus")}<span>Add a slot</span></button>
+  </div>`;
+}
+
+/** The Anywhere menu's sections: Look (what is behind the ring, how dark,
+ * the buttons, the glow), Motion (how it opens, the beam, the finger's
+ * shadow), Slots, and Names (the names under the buttons). */
+function anywhereFolds(host: MenusViewHost): FoldSpec[] {
+  return [
+    { key: "mf:look", title: "Look", icon: "look", hue: MENU_FOLD_HUE.look,
+      summary: anywhereLookSummary(host.document), changed: menuStyleKeysChanged(host.document, "quickAction", ANYWHERE_RING_LOOK_KEYS),
+      body: html`<fieldset class="me-body me-style" ?disabled=${host.busy} aria-label="Look">${renderAnywhereLookBody(host, { names: false })}</fieldset>` },
+    { key: "mf:motion", title: "Motion", icon: "radial", hue: MENU_FOLD_HUE.motion,
+      summary: anywhereMotionSummary(host.document), changed: menuStyleKeysChanged(host.document, "quickAction", ANYWHERE_MOTION_KEYS),
+      body: html`<fieldset class="me-body me-style" ?disabled=${host.busy} aria-label="Motion">${renderAnywhereMotionBody(host)}</fieldset>` },
+    { key: "mf:slots", title: "Slots", icon: "list", hue: MENU_FOLD_HUE.slots,
+      summary: filledText(host, ANYWHERE), body: renderSlotList(host, ANYWHERE) },
+    { key: "mf:names", title: "Names", icon: "text", hue: MENU_FOLD_HUE.names,
+      summary: anywhereNamesSummary(host.document), changed: menuStyleKeysChanged(host.document, "quickAction", ANYWHERE_NAMES_KEYS),
+      body: html`<fieldset class="me-body me-style" ?disabled=${host.busy} aria-label="Names">${renderAnywhereNamesBody(host)}</fieldset>` },
+  ];
 }
 
 /** The page switcher's Look: its glow and how big the picked page grows. */
-function renderSwitcherStyleCard(host: MenusViewHost): TemplateResult {
-  const changed = menuStyleKeysChanged(host.document, "pageSwitcher", SWITCHER_LOOK_KEYS);
-  return card(host, "style", "style-switcher", "Look", html`<fieldset class="me-body me-style" ?disabled=${host.busy} aria-label="Look">
-    ${renderSwitcherLookBody(host)}
-  </fieldset>`, { summary: switcherLookSummary(host.document), dot: changed });
+function switcherFolds(host: MenusViewHost): FoldSpec[] {
+  return [{
+    key: "mf:sw-look", title: "Look", icon: "look", hue: MENU_FOLD_HUE.look,
+    summary: switcherLookSummary(host.document), changed: menuStyleKeysChanged(host.document, "pageSwitcher", SWITCHER_LOOK_KEYS),
+    body: html`<fieldset class="me-body me-style" ?disabled=${host.busy} aria-label="Look">${renderSwitcherLookBody(host)}</fieldset>`,
+  }];
 }
 
-/** The Entity quick menu's Which menu card: by type or by entity; the type,
- * as tiles and a list, and whether its menu fills its gaps with the All
- * menu's slots; or the entities with a menu of their own, the one shown,
- * and a way to add one. */
-function renderEntityMenuCard(host: MenusViewHost): TemplateResult {
+/** The Entity quick menu's Which menu: by type or by entity; the type, as
+ * tiles and a list, and whether its menu fills its gaps with the All menu's
+ * slots; or the entities with a menu of their own, the one shown, and a way
+ * to add one. Then the shown list's Slots. */
+function entityFolds(host: MenusViewHost): FoldSpec[] {
   const mode = entityMode(host);
   const setMode = (v: "domain" | "entity") => {
     host.uiState.set(ENTITY_MODE_KEY, v);
@@ -1314,42 +1273,78 @@ function renderEntityMenuCard(host: MenusViewHost): TemplateResult {
       </div>
     </div>`;
   }
-  return card(host, "menu", "menu", "Which menu", html`<fieldset class="me-body me-pick" ?disabled=${host.busy} aria-label="Which menu">
-    ${modeRow}${body}
-  </fieldset>`, { summary, dot });
+  const ref = entityList(host);
+  return [
+    { key: "mf:which", title: "Which menu", short: "Which", icon: "tap", hue: MENU_FOLD_HUE.which, summary, changed: dot,
+      body: html`<fieldset class="me-body me-pick" ?disabled=${host.busy} aria-label="Which menu">${modeRow}${body}</fieldset>` },
+    { key: "mf:slots", title: "Slots", icon: "list", hue: MENU_FOLD_HUE.slots,
+      summary: filledText(host, ref), body: renderSlotList(host, ref) },
+  ];
 }
 
-/** The line under a menu's own cards that has slots. */
-export const MENU_PICK_NOTE = "Click a slot on the watch to change what it does.";
+/** The line under a menu's own sections that has slots. */
+export const MENU_PICK_NOTE = "Click a slot on the watch, or in Slots, to change what it does.";
 
-/** The shown menu's own settings, with no slot selected: what it is and its
- * cards. Which library menu it is (its name and the copy) is the foot of
- * its row in the Menus list on the left, and the devices that use it are in
- * the strip under the canvas head. */
-function renderMenuSettings(host: MenusViewHost, menu: MenusSection): TemplateResult {
-  const cards = menu === "anywhere" ? renderAnywhereStyleCards(host)
-    : menu === "switcher" ? renderSwitcherStyleCard(host)
-    : renderEntityMenuCard(host);
-  return html`<p class="me-menu-note">${MENU_LINES[menu]}</p>${cards}
-    <p class="me-menu-note me-pick-note">${menu === "switcher" ? SWITCHER_PICK_NOTE : MENU_PICK_NOTE}</p>`;
+/** The shown menu's own sections, with no slot selected. Its name is in the
+ * editor's bar, and the devices that use it in the bar's devices pill. */
+function menuFolds(host: MenusViewHost, menu: MenusSection): FoldSpec[] {
+  return menu === "anywhere" ? anywhereFolds(host) : menu === "switcher" ? switcherFolds(host) : entityFolds(host);
 }
 
 /** The views' rules, after the shared chrome and the editor's own in the
  * editor's sheet. */
 export const menuViewStyles = css`
-  /* The Menus and Slots cards: the page editor's Pages and Tiles cards. */
-  .me-menus-card > .layers, .me-slots-card > .layers { padding: 6px 8px 8px; overflow: visible; }
-  .me-intro { margin: 2px 12px 4px; font-size: 12.5px; line-height: 1.45; color: var(--wa-label); }
-  .me-menus-card > .lc-note, .me-slots-card > .lc-note { margin: 8px 12px; color: var(--wa-muted); }
-  /* A Menus row: its name and count over the line that says when it
-     opens, which wraps rather than being cut. */
-  .me-menu-row { padding-top: 6px; padding-bottom: 6px; align-items: start; }
-  .me-menu-row > .thumb { margin-top: 1px; }
-  .me-menu-row .name b { white-space: normal; flex-wrap: wrap; column-gap: 8px; row-gap: 0; }
-  .me-menu-row .name b .nm-t { white-space: normal; overflow: visible; }
-  .me-menu-row .name .me-menu-count { font-size: 12px; font-weight: 500; color: var(--wa-muted); white-space: nowrap; }
-  .me-menu-row .name small { white-space: normal; overflow: visible; line-height: 1.35; }
-  .me-menu-row .name .me-lib { margin-top: 6px; }
+  /* The switcher's Pages card, under the rail. */
+  .me-slots-card > .layers { padding: 6px 8px 8px; overflow: visible; }
+  .me-slots-card > .lc-note { margin: 8px 12px; color: var(--wa-muted); }
+  /* The rail of menus (mock "Menu editor"): one grouped list, a row per
+     kind with its icon square in its own color, the shown one tinted. */
+  .me-rail { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .me-rail-list {
+    display: flex; flex-direction: column; min-width: 0; overflow: clip;
+    background: var(--wa-card); border: 1px solid var(--wa-line); border-radius: 18px;
+  }
+  .me-rail-row { position: relative; display: flex; align-items: center; gap: 11px; min-height: 56px; padding: 9px 12px; cursor: pointer; }
+  .me-rail-row + .me-rail-row { border-top: 1px solid var(--wa-line); }
+  .me-rail-row:hover { background: color-mix(in srgb, var(--h) 7%, transparent); }
+  .me-rail-row.on { background: color-mix(in srgb, var(--h) 13%, var(--wa-card)); }
+  .me-rail-row.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--h); }
+  .me-rail-row:focus-visible { outline: none; box-shadow: inset var(--wa-ring); }
+  .me-rail-ic {
+    flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
+    background: var(--h); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(0 0 0 / .18);
+  }
+  .me-rail-ic svg { width: 16px; height: 16px; }
+  .me-rail-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .me-rail-t > b { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .me-rail-t > small { font-size: 12px; color: var(--wa-muted); white-space: nowrap; }
+  .me-rail-row > .me-ring-thumb { flex: none; display: block; width: 44px; height: 22px; border-radius: 6px; background: #000; }
+  .me-rail-row > .me-ring-thumb > svg { display: block; width: 100%; height: 100%; }
+  .me-rail-note { margin: 0; padding: 0 6px; font-size: 12px; line-height: 1.4; color: var(--wa-muted); }
+  /* A menu's Slots section: a row per slot that selects it, then Add. */
+  .me-slot-list { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .me-slot-row {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin: 0; padding: 4px 6px;
+    border: 0; border-radius: 10px; background: none; color: var(--wa-ink); font: inherit; text-align: left; cursor: pointer;
+  }
+  .me-slot-row:hover { background: color-mix(in srgb, var(--h, var(--wa-ink)) 9%, transparent); }
+  .me-slot-row:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .me-slot-row.off { opacity: .6; }
+  .me-slot-row > .me-thumb {
+    flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+    background: color-mix(in srgb, var(--c, #888) 22%, #000); box-shadow: inset 0 0 0 1.5px var(--c, transparent);
+  }
+  .me-slot-row > .me-thumb .me-thumb-glyph { display: grid; place-items: center; width: 16px; height: 16px; }
+  .me-slot-row > .me-thumb .me-thumb-glyph svg { width: 14px; height: 14px; display: block; }
+  .me-slot-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .me-slot-t > b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .me-slot-t > small { font-size: 11.5px; color: var(--wa-muted); }
+  .me-slot-go { flex: none; display: inline-flex; color: var(--wa-muted); }
+  .me-slot-go svg { width: 14px; height: 14px; }
+  .me-slot-add { align-self: flex-start; margin-top: 6px; }
+  .me-slot-add svg { width: 14px; height: 14px; }
+  .me-insp .me-acts { padding: 12px 2px 0; }
+  .me-insp > .me-menu-note { margin: 10px 4px 0; }
   .layer .acts button.icon { display: inline-grid; place-items: center; padding: 0; }
   .layer .acts button.icon:disabled { opacity: .35; cursor: default; }
   /* A slot's or a page's icon in its color, on the black well. */

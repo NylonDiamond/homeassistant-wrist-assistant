@@ -14,14 +14,21 @@
 // room.
 //
 // The side panel, on the left of the stage, and the pill follow what is
-// picked. Fit rooms (`mode-doors.ts`) stands on top of the side panel while a
-// door does not meet, and is one quiet line at its foot once every door
-// does. Nothing picked: the checklist Finish your map (`waiting.ts`): Rooms,
-// whose button draws one; Devices, whose Place devices picks the first room
-// with devices waiting, with a quiet line for the lights no lamp holds; On a
-// page, which lists each watch and iPhone with Add page (`page-step.ts`).
-// Then Rooms, one row per room with its devices on the map and waiting, and
-// the floor's card and Keys and tips, both folded. A room: the checklist's
+// picked. With something picked, Fit rooms (`mode-doors.ts`) stands on top of
+// the side panel while a door does not meet, and is one quiet line at its
+// foot once every door does. Nothing picked: one list of colour sections
+// (`fit-folds.ts`, as the page editor's settings), with a row of chips that
+// jump to them, open while there is room for them in order, the rest folded,
+// and a section the person opened or shut kept so in this browser. They are
+// Finish your map (green, while a step is left, `waiting.ts`): Rooms, whose
+// button draws one; Devices, whose Place devices picks the first room with
+// devices waiting, with a quiet line for the lights no lamp holds; On a page,
+// which lists each watch and iPhone with Add page (`page-step.ts`). Rooms
+// (blue): one row per room with its devices on the map and waiting, amber
+// while some wait. Check (amber, while there is something to fix): Fit rooms
+// and the floor's checks (`floor-checks.ts`). Floor (purple): its name and
+// what is on it. Keys and tips (grey), whose head says when every door
+// meets. A room: the checklist's
 // strip, its head, Not on the map (its waiting devices, `mode-devices.ts`),
 // On the map (its pins), then folded Furniture, Name, area and tap, Size and
 // place, Floor and walls, Doors and windows, and The scan (`mode-arrange.ts`).
@@ -54,9 +61,9 @@ import { type SVGTemplateResult, type TemplateResult, html, nothing, svg } from 
 import { homeMapPickOf, homeMapPickedPins } from "./devices-model.js";
 import { homeMapHeldPin, homeMapHeldPins, homeMapPinsOfRoom } from "./edit-ops.js";
 import { type HomeMapEditorContext, type HomeMapPart, type HomeMapViewItem, homeMapPiecePicked, homeMapRoomsPicked } from "./editor-mode.js";
-import { hmeCard, hmeFold, homeMapKeepFold } from "./editor-parts.js";
+import { HomeMapKeptFolds, homeMapKeepFold } from "./editor-parts.js";
 import { homeMapCount, homeMapOnMac, homeMapShortcut } from "./editor-view.js";
-import { homeMapFloorChecksCard } from "./floor-checks.js";
+import { homeMapFloorChecks } from "./floor-checks.js";
 import { homeMapLampPiece, homeMapPiece } from "./furniture.js";
 import { ArrangeMode, HOME_MAP_ROOM_CARD_FOLD, homeMapIsLamp } from "./mode-arrange.js";
 import { DevicesMode } from "./mode-devices.js";
@@ -75,6 +82,21 @@ import {
   homeMapWaitTotals,
 } from "./waiting.js";
 import { generalCopy } from "../device-platform.js";
+import { renderFoldList } from "../watch-pages/fit-folds.js";
+
+/** The side panel's sections with nothing picked, by their keys (Floor keeps
+ * the key its old folded card had, so its open or shut carries over). */
+export const HOME_MAP_SIDE_FOLDS = { steps: "side-steps", rooms: "side-rooms", check: "side-check", floor: "floor", tips: "side-tips" } as const;
+
+/** Each section's colour, from the panel's palette, with the mock's own as
+ * the fallback outside it. */
+const SIDE_HUE = {
+  steps: "var(--wa-hue-green, #2fa56f)",
+  rooms: "var(--wa-hue-blue, #3f7fd6)",
+  check: "var(--wa-hue-orange, #d68a22)",
+  floor: "var(--wa-hue-purple, #8a6ce0)",
+  tips: "var(--wa-hue-grey, #8e8e93)",
+} as const;
 
 /** The edit page's tools, on its tool rail. */
 export type HomeMapEditTool = "pick" | "draw" | "split" | "inner" | "door" | "window" | "opening" | "stairs" | "measure";
@@ -132,6 +154,10 @@ export class HomeMapEditPage implements HomeMapPart {
 
   /** The Draw button's list of tools is open. */
   drawOpen = false;
+
+  /** Which side panel sections are open (`renderFoldList`); the shell fits
+   * them to the column after each draw. */
+  readonly folds = new HomeMapKeptFolds(Object.values(HOME_MAP_SIDE_FOLDS));
 
   constructor() {
     this.arrange.roomDoors = (ctx, room) => this.doors.doorsCard(ctx, room);
@@ -344,7 +370,11 @@ export class HomeMapEditPage implements HomeMapPart {
 
   // ── the side panel ─────────────────────────────────────────────────────
 
+  /** Nothing picked: the sections (Fit rooms is in Check, its quiet line on
+   * the head of Keys and tips). Else Fit rooms, the cards of what is picked,
+   * and Fit rooms' quiet line. */
   inspector(ctx: HomeMapEditorContext): TemplateResult | typeof nothing {
+    if (ctx.selection === undefined && !this.picksPins(ctx)) return this.startPanel(ctx);
     return html`${this.doors.fitCard(ctx)}${this.pickedCards(ctx)}${this.doors.fitFoot(ctx)}`;
   }
 
@@ -439,11 +469,11 @@ export class HomeMapEditPage implements HomeMapPart {
   /** Finish your map: the three steps, the active one carrying its button.
    * Rooms draws one; Devices picks the first room with devices waiting, and
    * offers the loose lights; On a page lists each watch and iPhone with Add
-   * page. */
-  private checklistCard(ctx: HomeMapEditorContext): TemplateResult | typeof nothing {
+   * page. With how many steps are done, for the section's head. */
+  private checklistBody(ctx: HomeMapEditorContext): { body: TemplateResult; done: string } | undefined {
     const totals = homeMapWaitTotals(ctx.doc, this.devices.homeDevices(ctx));
     const steps = this.checklist(ctx, totals);
-    if (!this.checklistShown(ctx, steps)) return nothing;
+    if (!this.checklistShown(ctx, steps)) return undefined;
     const active = homeMapChecklistActive(steps);
     const loose = homeMapLooseLights(ctx.floor);
     const step = (st: HomeMapChecklistStep, body: TemplateResult | typeof nothing) => {
@@ -454,7 +484,7 @@ export class HomeMapEditPage implements HomeMapPart {
       </div>`;
     };
     const [rooms, devices, page] = steps as [HomeMapChecklistStep, HomeMapChecklistStep, HomeMapChecklistStep];
-    return hmeCard(HOME_MAP_CHECKLIST_TITLE, html`<div class="hme-steps">
+    const body = html`<div class="hme-steps">
       ${step(rooms, active === rooms ? html`<button type="button" class="hme-tb hme-blue" @click=${() => this.startDrawing(ctx)}>Draw a room</button>` : nothing)}
       ${step(devices, html`${active !== devices ? nothing : totals.waiting > 0
           ? html`<button type="button" class="hme-tb hme-blue" @click=${() => this.placeDevices(ctx)}>Place devices</button>`
@@ -462,7 +492,8 @@ export class HomeMapEditPage implements HomeMapPart {
         ${loose.length === 0 ? nothing : html`<span class="hme-step-quiet">${homeMapCount(loose.length, "light")} ${loose.length === 1 ? "sits" : "sit"} in no lamp.
           <button type="button" class="hme-link" title="Pick every light no lamp holds" @click=${() => ctx.select(homeMapPickOf(loose))}>Show me the loose lights</button></span>`}`)}
       ${step(page, active === page || ctx.pageStep?.addedAny === true ? this.pageRows(ctx) : nothing)}
-    </div>`, homeMapChecklistDoneWords(steps), "hme-start");
+    </div>`;
+    return { body, done: homeMapChecklistDoneWords(steps) };
   }
 
   /** On a page's rows: each watch and iPhone, what it gets, and Add page,
@@ -483,13 +514,17 @@ export class HomeMapEditPage implements HomeMapPart {
     </div>`)}</div>`;
   }
 
-  /** Rooms: each room of the floor, its devices on the map and waiting; a
-   * click picks it, and a room with no area opens its Name, area and tap. */
-  private roomsCard(ctx: HomeMapEditorContext): TemplateResult | typeof nothing {
+  /** Rooms: each room of the floor, its devices on the map and waiting (in
+   * amber while some wait); a click picks it, and a room with no area opens
+   * its Name, area and tap. With how many devices wait in all, for the
+   * section's head. Undefined for a floor with no rooms. */
+  private roomsList(ctx: HomeMapEditorContext): { body: TemplateResult; rooms: number; wait: number } | undefined {
     const floor = ctx.floor;
-    if (floor.rooms.length === 0) return nothing;
-    return hmeCard("Rooms", html`<div class="hme-ly-list">${floor.rooms.map((room) => {
+    if (floor.rooms.length === 0) return undefined;
+    let wait = 0;
+    const body = html`<div class="hme-ly-list hme-rooms">${floor.rooms.map((room) => {
       const w = this.devices.waitingIn(ctx, room);
+      wait += w.main.length;
       const hasArea = room.areaId !== undefined;
       const words = homeMapRoomCardWords({ hasArea, onMap: homeMapPinsOfRoom(floor, room.id).length, wait: w.main.length, more: w.more.length });
       const sel = { kind: "room" as const, roomId: room.id };
@@ -497,34 +532,62 @@ export class HomeMapEditPage implements HomeMapPart {
       return html`<div class="hme-ly ${hover ? "hov" : ""}" @pointerenter=${() => ctx.setHover(sel)} @pointerleave=${() => ctx.setHover(undefined)}>
         <button type="button" class="hme-ly-main" title=${hasArea ? "Pick it" : "Pick it and give it an area"}
           @click=${() => { if (!hasArea) homeMapKeepFold(HOME_MAP_ROOM_CARD_FOLD, true); ctx.select(sel); }}>
-          <span class="hme-thing-ic" aria-hidden="true"></span><span class="hme-ly-nm">${homeMapRoomName(room)}</span>
+          <span class="hme-ly-nm">${homeMapRoomName(room)}</span>
           <span class="hme-ly-end ${w.main.length > 0 ? "wait" : ""}">${words}</span></button>
       </div>`;
-    })}</div>`, String(floor.rooms.length), "hme-rooms");
+    })}</div>`;
+    return { body, rooms: floor.rooms.length, wait };
   }
 
-  /** Nothing picked: Finish your map, the floor's rooms, then the floor's
-   * card and Keys and tips, both folded. */
-  private startPanel(ctx: HomeMapEditorContext): TemplateResult {
+  /** How the editor works: the tips, then every key but the mouse's. */
+  private tipsBody(): TemplateResult {
+    return html`<div class="hme-tips">
+      <p class="hme-text">Click picks what is on top: a device, then a thing (a sofa, a TV, a desk), then the room under them. Drag it to move it.</p>
+      <p class="hme-text dim">A dragged room locks to the doors of the rooms round it. Click an amber door, then the door it should meet. Drag the round handle above a room to turn it, or a square handle on its box to resize it. Click a wall, door or window to change it.</p>
+      <p class="hme-text dim">Shift, Cmd or Ctrl and a click picks several devices; Cmd or Ctrl and a click picks several things, to colour or hide them together. Pick a room to see its devices that wait: drag one from its tray onto the plan, or click it, then click its place.</p>
+      <p class="hme-text dim">Press <kbd>?</kbd> or the ? button in the bar for every key.</p>
+      <dl class="hme-keys">
+        ${homeMapKeyGroups(homeMapOnMac()).filter((g) => g.title !== "Mouse")
+          .flatMap((g) => g.keys).map(([k, what]) => html`<dt><kbd>${k}</kbd></dt><dd>${what}</dd>`)}
+      </dl>
+    </div>`;
+  }
+
+  /** Nothing picked: the sections, each saying on its head what it holds.
+   * Finish your map while a step is left, Rooms, Check while there is
+   * something to fix, Floor, and Keys and tips. */
+  private startPanel(ctx: HomeMapEditorContext): TemplateResult | typeof nothing {
     const floor = ctx.floor;
-    return html`
-      ${this.checklistCard(ctx)}
-      ${this.roomsCard(ctx)}
-      ${homeMapFloorChecksCard(ctx)}
-      ${hmeFold("floor", "Floor", homeMapFloorName(floor), this.arrange.floorBody(ctx, floor))}
-      <section class="hme-card hme-tips-card">
-        <details class="hme-tips">
-          <summary>Keys and tips <span aria-hidden="true">›</span></summary>
-          <p class="hme-text">Click picks what is on top: a device, then a thing (a sofa, a TV, a desk), then the room under them. Drag it to move it.</p>
-          <p class="hme-text dim">A dragged room locks to the doors of the rooms round it. Click an amber door, then the door it should meet. Drag the round handle above a room to turn it, or a square handle on its box to resize it. Click a wall, door or window to change it.</p>
-          <p class="hme-text dim">Shift, Cmd or Ctrl and a click picks several devices; Cmd or Ctrl and a click picks several things, to colour or hide them together. Pick a room to see its devices that wait: drag one from its tray onto the plan, or click it, then click its place.</p>
-          <p class="hme-text dim">Press <kbd>?</kbd> or the ? button in the bar for every key.</p>
-          <dl class="hme-keys">
-            ${homeMapKeyGroups(homeMapOnMac()).filter((g) => g.title !== "Mouse")
-              .flatMap((g) => g.keys).map(([k, what]) => html`<dt><kbd>${k}</kbd></dt><dd>${what}</dd>`)}
-          </dl>
-        </details>
-      </section>`;
+    const steps = this.checklistBody(ctx);
+    const rooms = this.roomsList(ctx);
+    const checks = homeMapFloorChecks(ctx);
+    const fit = this.doors.fitSection(ctx);
+    const toFix = (checks?.count ?? 0) + fit.count;
+    const waits = (n: number) => `${n} ${n === 1 ? "waits" : "wait"}`;
+    return renderFoldList(this.folds, [
+      steps === undefined ? nothing : {
+        key: HOME_MAP_SIDE_FOLDS.steps, title: HOME_MAP_CHECKLIST_TITLE, short: "Finish", icon: "checklist", hue: SIDE_HUE.steps,
+        summary: steps.done, body: steps.body,
+      },
+      rooms === undefined ? nothing : {
+        key: HOME_MAP_SIDE_FOLDS.rooms, title: "Rooms", icon: "home", hue: SIDE_HUE.rooms,
+        summary: html`${homeMapCount(rooms.rooms, "room")}${rooms.wait === 0 ? nothing : html` · <span class="hme-waits">${waits(rooms.wait)}</span>`}`,
+        body: rooms.body,
+      },
+      toFix === 0 ? nothing : {
+        key: HOME_MAP_SIDE_FOLDS.check, title: "Check", icon: "info", hue: SIDE_HUE.check,
+        summary: html`<span class="hme-waits">${toFix} to fix</span>`,
+        body: html`${fit.card}${checks?.body ?? nothing}`,
+      },
+      {
+        key: HOME_MAP_SIDE_FOLDS.floor, title: "Floor", icon: "layers", hue: SIDE_HUE.floor,
+        summary: homeMapFloorName(floor), body: this.arrange.floorBody(ctx, floor),
+      },
+      {
+        key: HOME_MAP_SIDE_FOLDS.tips, title: "Keys and tips", short: "Keys", icon: "keyboard", hue: SIDE_HUE.tips,
+        summary: fit.met ?? "Clicks and keys", body: this.tipsBody(),
+      },
+    ], `floor:${floor.id}`, () => ctx.redraw(), "hme-side");
   }
 
   /** The lamp chooser, or the furniture picker (its scrim clear, and its

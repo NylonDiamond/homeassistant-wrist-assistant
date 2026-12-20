@@ -272,6 +272,19 @@ export class DoorMode {
     return html`<p class="hme-fit-foot" role="status">All ${met} doors meet.</p>`;
   }
 
+  /** Fit rooms for the side panel's Check section, with nothing picked: its
+   * card, how many things it has to fix (one at least while it shows), and
+   * "All 10 doors meet" while every door does, for the head of Keys and
+   * tips. */
+  fitSection(ctx: HomeMapEditorContext): { card: TemplateResult | typeof nothing; count: number; met: string | undefined } {
+    const met = this.allMet(ctx);
+    if (met !== undefined) return { card: nothing, count: 0, met: `All ${met} doors meet` };
+    const card = this.fitCard(ctx);
+    if (card === nothing) return { card, count: 0, met: undefined };
+    const floor = savedFloor(ctx);
+    return { card, count: Math.max(1, homeMapOpenDoors(homeMapDoorPairs(floor)).length + homeMapFitIssues(floor).length), met: undefined };
+  }
+
   /** Fit rooms: how many doors meet, the next thing to do, and what the scan
    * check still finds. Nothing on a floor with no doors and nothing to fix,
    * or with one room, and nothing while every door meets (`fitFoot` says

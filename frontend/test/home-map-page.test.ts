@@ -318,9 +318,10 @@ describe("the Home map editor", () => {
     expect(ha.sent.map((m) => m.type)).toEqual(["wrist_assistant/home_map/get", "wrist_assistant/library/summary", "wrist_assistant/home_map/scans"]);
     const shown = text();
     expect(shown).toContain("Home map");
-    expect(shown).toContain("ALPHA");
-    expect(shown).not.toContain("BETA");
-    expect(shown).toContain("Ground floor");
+    expect(shown).toContain('<span class="hme-beta">Alpha</span>');
+    expect(shown).not.toContain(">Beta<");
+    // The floor switcher is one pill: the floor's name, then its counts.
+    expect(shown).toContain("<b>Ground floor</b>");
     expect(shown).toContain("2 rooms · 5 devices");
     // One edit page: no mode tabs, the view switch and Home style in the bar.
     for (const tab of ["Arrange", "Shape", "Devices", "Style"]) expect(shown).not.toContain(`>${tab}</button>`);
@@ -349,11 +350,13 @@ describe("the Home map editor", () => {
     // The pins are the page's, drawn over the plan and pickable at once.
     expect(shown).not.toContain('class="hmt-pin"');
     expect(shown).toContain('class="hme-pin"');
-    // Nothing picked: Finish your map, the floor's own card and how the page
-    // works folded into Keys and tips.
+    // Nothing picked: the side panel's colour sections, Finish your map, the
+    // floor's own and how the page works in Keys and tips, with a row of
+    // chips that jump to them.
     expect(shown).toContain(">Finish your map<");
     expect(shown).toContain("Click picks what is on top");
-    expect(shown).toMatch(/<details class="hme-tips">\s*<summary>Keys and tips/);
+    expect(shown).toContain('<span class="ff-t">Keys and tips</span>');
+    expect(shown).toContain('<nav class="ff-jump" aria-label="Go to a section">');
     // The view fits the floor in the stage.
     expect(inside.view!.scale).toBeGreaterThan(50);
     // The read reaches the page editor's tiles.
@@ -1072,7 +1075,7 @@ describe("the map editor's side panel", () => {
   it("shows Finish your map with nothing picked: done, now and next, the loose lights picked from Devices, then Rooms, the floor and Keys and tips", async () => {
     const { inside, click, text } = await page();
     const shown = text();
-    expect(shown).toContain('<div class="hme-h">Finish your map<span class="hme-h-end">2 of 3 done</span></div>');
+    expect(shown).toMatch(/<span class="ff-t">Finish your map<\/span>\s*<span class="ff-sum">2 of 3 done<\/span>/);
     expect(shown).toMatch(/hme-step done[\s\S]*?<b>Rooms<\/b><span>2 rooms\.<\/span>/);
     expect(shown).toMatch(/hme-step done[\s\S]*?<b>Devices<\/b><span>5 on the map\.<\/span>/);
     expect(shown).toMatch(/hme-step now[\s\S]*?<b>On a page<\/b><span>Put the map on a page to use it each day\.<\/span>/);
@@ -1081,15 +1084,18 @@ describe("the map editor's side panel", () => {
     expect(shown).not.toContain("Lights in lamps");
     // No watch or iPhone yet: nothing to add a page to.
     expect(shown).toContain("Pair a watch or a phone first.");
-    // Rooms, each with its devices on the map.
+    // Rooms, each with its devices on the map, and how many on its head.
+    expect(shown).toMatch(/<span class="ff-t">Rooms<\/span>\s*<span class="ff-sum">2 rooms<\/span>/);
     expect(shown).toMatch(/<span class="hme-ly-nm">Living room<\/span>\s*<span class="hme-ly-end ">3 on the map<\/span>/);
     expect(shown).toMatch(/<span class="hme-ly-nm">Kitchen<\/span>\s*<span class="hme-ly-end ">2 on the map<\/span>/);
-    // The floor's card and the tips, both folded.
-    expect(shown).toMatch(/<summary class="hme-h">Floor<span class="hme-h-end">Ground floor/);
+    // The floor's section, its name on its head, then Keys and tips; in that
+    // order, each a colour section, the jump chips naming them short.
+    expect(shown).toMatch(/<span class="ff-t">Floor<\/span>\s*<span class="ff-sum">Ground floor<\/span>/);
     expect(shown).toContain("2 rooms · 6 things · 5 devices");
-    expect(shown.indexOf(">Finish your map<")).toBeLessThan(shown.indexOf("hme-card hme-rooms"));
-    expect(shown.indexOf("hme-card hme-rooms")).toBeLessThan(shown.indexOf('class="hme-h">Floor<'));
-    expect(shown.indexOf('class="hme-h">Floor<')).toBeLessThan(shown.indexOf("Keys and tips"));
+    expect(shown.indexOf("data-fit=side-steps")).toBeLessThan(shown.indexOf("data-fit=side-rooms"));
+    expect(shown.indexOf("data-fit=side-rooms")).toBeLessThan(shown.indexOf("data-fit=floor"));
+    expect(shown.indexOf("data-fit=floor")).toBeLessThan(shown.indexOf("data-fit=side-tips"));
+    for (const chip of ["Finish", "Rooms", "Floor", "Keys"]) expect(shown).toMatch(new RegExp(`<i aria-hidden="true"></i>${chip}</button>`));
     // The tip names the tray, never Add, as the way to drag a device in.
     expect(shown).not.toContain("Drag a device from Add onto the plan");
     expect(shown).toContain("drag one from its tray onto the plan");
@@ -1108,11 +1114,11 @@ describe("the map editor's side panel", () => {
     const empty: HomeMapDocument = { v: 1, floors: [{ id: FLOOR, name: "Ground floor", story: 0, rooms: [], pins: [] }] };
     const { click, text } = await page({ doc: empty, rev: 1 });
     const shown = text();
-    expect(shown).toContain('<span class="hme-h-end">0 of 3 done</span>');
+    expect(shown).toContain('<span class="ff-sum">0 of 3 done</span>');
     expect(shown).toMatch(/hme-step now[\s\S]*?<b>Rooms<\/b><span>0 rooms\.<\/span>/);
     expect(shown).toMatch(/hme-step next[\s\S]*?<b>Devices<\/b><span>Put your lights and devices on the map\.<\/span>/);
     expect(shown).not.toContain("Show me the loose lights");
-    expect(shown).not.toContain("hme-card hme-rooms");
+    expect(shown).not.toContain("data-fit=side-rooms");
     click(">Draw a room<");
     expect(text()).toContain("Click to put down the first corner");
   });
@@ -1442,6 +1448,8 @@ describe("devices first in the map editor", () => {
     expect(shown).toMatch(/hme-step now[\s\S]*?<b>Devices<\/b><span>2 devices wait in your rooms\.<\/span>/);
     expect(shown).toMatch(/<span class="hme-ly-nm">Living room<\/span>\s*<span class="hme-ly-end wait">1 waits<\/span>/);
     expect(shown).toMatch(/<span class="hme-ly-nm">Kitchen<\/span>\s*<span class="hme-ly-end wait">1 waits<\/span>/);
+    // Rooms' head says how many wait, in amber.
+    expect(shown).toMatch(/<span class="ff-sum">2 rooms · <span class="hme-waits">2 wait<\/span><\/span>/);
     click(">Place devices<");
     expect(inside.selection).toEqual({ kind: "room", roomId: LIVING });
     expect(text()).toContain("Reading lamp<small>Light · on · 78%</small>");

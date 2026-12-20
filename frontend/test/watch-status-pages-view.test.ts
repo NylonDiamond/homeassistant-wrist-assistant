@@ -3,6 +3,7 @@
 // from the states, the inspector's cards for a page, a row and an add, and
 // the edits their buttons make.
 
+import { html } from "lit";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -175,18 +176,29 @@ describe("the watch preview", () => {
 });
 
 describe("the inspector", () => {
-  it("shows the page's own settings and its look cards with nothing picked", () => {
+  it("shows the page's own settings and its look sections with nothing picked", () => {
     const h = host(CONFIGURED);
     const text = flat(renderStatusInspector(h));
-    expect(text).toContain("Page");
-    for (const title of ["Rows", "Text", "More", "Reset to defaults"]) expect(text).toContain(title);
+    // No head: the page's sections, with the row of their names on top.
+    expect(text).not.toContain(`class="insp-head"`);
+    expect(text).toContain(`aria-label="Go to a section"`);
+    for (const title of ["Rows", "Text", "Background and spacing", "Reset to defaults"]) expect(text).toContain(title);
     // Row style, layout, icon, size and font as picture buttons, weight as
     // a segmented control: every choice named and marked when picked.
     for (const label of ["Style: Pill Outline", "Layout: Two Column", "Icon: Hidden", "Size: Large", "Font: Serif", "Weight: Bold"]) expect(text).toContain(label);
     expect(text).toContain("aria-pressed");
     // The rest keep the phone's controls.
     for (const label of ["Background", "Dividers", "Round Numbers", "Spacing", "Padding"]) expect(text).toContain(label);
-    expect(statusInspectorFolds(h).map((f) => f.section)).toEqual(["look-rows", "look-text", "look-more", "devices"]);
+    // A bare host has no Name or On each device: the editor hands them in.
+    expect(statusInspectorFolds(h)).toEqual(["sp-sec:rows", "sp-sec:text", "sp-sec:more"]);
+    const withParts = { ...h, pageParts: { name: html`<b>name row</b>`, devices: { body: html`<i>devices</i>`, summary: "2 devices · synced" } } };
+    expect(statusInspectorFolds(withParts)).toEqual(["sp-sec:rows", "sp-sec:text", "sp-sec:more", "sp-sec:devices", "sp-sec:page"]);
+    const full = flat(renderStatusInspector(withParts));
+    expect(full).toMatch(/data-fit=sp-sec:rows[\s\S]*data-fit=sp-sec:text[\s\S]*data-fit=sp-sec:more[\s\S]*data-fit=sp-sec:devices[\s\S]*data-fit=sp-sec:page/);
+    // Each folded head says what the section holds.
+    expect(full).toContain("2 devices · synced");
+    expect(full).toContain("On each device");
+    expect(full).toContain("<b>name row</b>");
     expect(text).toContain("Click a row on the stage to edit it, or drag it to reorder.");
     expect(text).toContain("<span>Delete page</span>");
   });
@@ -196,6 +208,16 @@ describe("the inspector", () => {
     selectStatusRow(h, "5A7E0000-0000-4000-9000-000000000005");
     expect(selectedStatusRow(h)?.displayName).toBe("Batteries");
     const text = flat(renderStatusInspector(h));
+    // A sticky head with the way back and Collapse all, then the row's own
+    // section first and the look's after it.
+    expect(text).toContain(`class="insp-head"`);
+    // Nothing is open before the column is fitted: Expand all, then
+    // Collapse all once a section is open.
+    expect(text).toContain("Expand all");
+    h.uiState.set("sp-sec:row", true);
+    expect(flat(renderStatusInspector(h))).toContain("Collapse all");
+    expect(statusInspectorFolds(h)).toEqual(["sp-sec:row", "sp-sec:rows", "sp-sec:text", "sp-sec:more"]);
+    expect(text).toMatch(/data-fit=sp-sec:row [\s\S]*data-fit=sp-sec:rows/);
     expect(text).toContain("Group Count");
     expect(text).toContain("Max value (%)");
     expect(text).toContain("Edit Entities (2)");

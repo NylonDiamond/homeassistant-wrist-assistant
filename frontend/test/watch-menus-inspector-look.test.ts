@@ -140,17 +140,21 @@ describe("the Anywhere menu's Look and Motion", () => {
     expect([...SWITCHER_LOOK_KEYS].sort()).toEqual(watchMenuStyleFields("pageSwitcher").map((f) => f.key).sort());
   });
 
-  it("draws Look as pictures, steps and switches in plain words", () => {
+  it("draws Look as pictures, steps and switches in plain words, and the names under the buttons in Names", () => {
     const text = flat(renderMenuInspector(host(DEFAULTS).h));
-    const look = text.slice(text.indexOf("<h4>Look</h4>"), text.indexOf("<h4>Motion</h4>"));
-    expect(look).toContain(`<span class="sum">Solid, Plain buttons</span>`);
+    const look = text.slice(text.indexOf("data-fit=mf:look "), text.indexOf("data-fit=mf:motion "));
+    expect(look).toContain(`<span class="ff-sum">Solid, Plain buttons</span>`);
     for (const part of [">Behind the ring<", "aria-label=Behind the ring: Solid", "aria-label=Behind the ring: Glass", ">How dark<",
       ">Light</button>", ">Medium</button>", ">Full</button>", ">Exact<", ">Buttons<", "aria-label=Buttons: Plain", "aria-label=Buttons: Neon",
-      ">Names under the buttons<", "Each slot's name shows under its button.", ">Glow<"]) expect(look, part).toContain(part);
+      ">Glow<"]) expect(look, part).toContain(part);
+    expect(look).not.toContain(">Names under the buttons<");
+    const names = text.slice(text.indexOf("data-fit=mf:names "));
+    expect(names).toContain(`<span class="ff-sum">Hidden under buttons</span>`);
+    for (const part of [">Names under the buttons<", "Each slot's name shows under its button."]) expect(names, part).toContain(part);
     // Solid and Plain are lit at the defaults, and Full for a dim of 1.
     expect(look).toMatch(/class="mi-pic on" aria-pressed=true aria-label=Behind the ring: Solid/);
     expect(look).toMatch(/aria-checked=true\s+class=on[^>]*>Full<\/button>/);
-    expect(look).not.toContain("sec-dot");
+    expect(look).not.toContain("ff-dot");
   });
 
   it("writes the same keys: Glass, a dim step, Neon, names under the buttons", () => {
@@ -166,7 +170,10 @@ describe("the Anywhere menu's Look and Motion", () => {
     handler(renderMenuInspector(h), ">Names under the buttons<", "change")({ target: { checked: true } });
     expect(quick(doc()).showContextLabel).toBe(true);
     const text = flat(renderMenuInspector(h));
-    expect(text).toContain(`<h4>Look<span class="sec-dot" aria-hidden="true"></span></h4><span class="sum">Glass, Neon buttons</span>`);
+    expect(text).toContain(`<span class="ff-t">Look<i class="ff-dot" title="Not the default" aria-label="changed"></i></span>`);
+    expect(text).toContain(`<span class="ff-sum">Glass, Neon buttons</span>`);
+    expect(text).toContain(`<span class="ff-t">Names<i class="ff-dot" title="Not the default" aria-label="changed"></i></span>`);
+    expect(text).toContain(`<span class="ff-sum">Shown under buttons</span>`);
     expect(text).toMatch(/class="mi-pic on" aria-pressed=true aria-label=Behind the ring: Glass/);
   });
 
@@ -180,8 +187,8 @@ describe("the Anywhere menu's Look and Motion", () => {
   it("draws Motion: Opening, six beams with None first, and the beam's color and strength only with a beam", () => {
     const { h, doc } = host(DEFAULTS);
     let text = flat(renderMenuInspector(h));
-    const motion = () => text.slice(text.indexOf("<h4>Motion"));
-    expect(motion()).toContain(`<span class="sum">Opening none, no beam</span>`);
+    const motion = () => text.slice(text.indexOf("data-fit=mf:motion "), text.indexOf("data-fit=mf:slots "));
+    expect(motion()).toContain(`<span class="ff-sum">No opening motion, no beam</span>`);
     for (const word of ["Spring", "Pop", "Fade", "None"]) expect(motion(), word).toContain(`>${word}</button>`);
     const beams = [...motion().matchAll(/aria-label=Beam from your finger to the slot: (\w+)/g)].map((m) => m[1]);
     expect(beams).toEqual(["None", "Wedge", "Aurora", "Bloom", "Ripple", "Wake"]);
@@ -196,8 +203,8 @@ describe("the Anywhere menu's Look and Motion", () => {
     text = flat(renderMenuInspector(h));
     expect(motion()).toContain(">Beam color<");
     expect(motion()).toContain(">Beam strength<");
-    expect(motion()).toContain(`<span class="sum">Opening pop, bloom beam</span>`);
-    // Look stays at its defaults: each card has its own dot.
+    expect(motion()).toContain(`<span class="ff-sum">Opening pop, bloom beam</span>`);
+    // Look stays at its defaults: each section has its own dot.
     expect(menuStyleKeysChanged(doc(), "quickAction", ANYWHERE_MOTION_KEYS)).toBe(true);
     expect(menuStyleKeysChanged(doc(), "quickAction", ANYWHERE_LOOK_KEYS)).toBe(false);
   });
@@ -214,7 +221,7 @@ describe("the page switcher's Look", () => {
     const { h, doc } = host(DEFAULTS);
     selectMenu(h, "switcher");
     const text = flat(renderMenuInspector(h));
-    expect(text).toContain(`<span class="sum">Picked page 120%</span>`);
+    expect(text).toContain(`<span class="ff-sum">Picked page 120%</span>`);
     expect(text).toContain("<input type=\"range\" min=100 max=150 step=5 .value=120");
     const input = templates(renderMenuInspector(h)).find((t) => flat(t).includes("min=100 max=150") && t.strings.join("").includes("@input="))!;
     const onInput = input.values[input.strings.findIndex((s) => s.trimEnd().endsWith("@input="))] as (e: unknown) => void;
@@ -257,7 +264,7 @@ describe("a slot's What it does", () => {
     const { h } = host(DEFAULTS);
     h.uiState.set("me:sel:anywhere", SERVER);
     const text = flat(renderMenuInspector(h));
-    const what = text.slice(text.indexOf("<h4>What it does</h4>"), text.indexOf("<h4>Where</h4>"));
+    const what = text.slice(text.indexOf("data-fit=mf:what "), text.indexOf("data-fit=mf:where "));
     const headings = [...what.matchAll(/<div class="mi-act-h">([^<]*)<\/div>/g)].map((m) => m[1]);
     expect(headings).toEqual(["Go around", "Do something", "Show something"]);
     expect(what).toMatch(/class="mi-act on" aria-pressed=true \?disabled=false data-action=serverMode/);
@@ -332,13 +339,15 @@ describe("a slot's Where", () => {
     expect(cool.position).toBe("rightCenter");
   });
 
-  it("hides the slot with Shown on the watch, and marks the card", () => {
+  it("hides the slot with Shown on the watch, and marks the section", () => {
     const { h, doc } = host(DEFAULTS);
     h.uiState.set("me:sel:anywhere", INFO);
     handler(renderMenuInspector(h), ">Shown on the watch<", "change")({ target: { checked: false } });
     expect(doc()).toEqual(setWatchMenuSlotVisible(DEFAULTS, ANYWHERE, INFO, false));
     expect(menuSlotWhereChanged(slotOf(doc(), ANYWHERE, INFO))).toBe(true);
-    expect(flat(renderMenuInspector(h))).toContain(`<h4>Where<span class="sec-dot" aria-hidden="true"></span></h4><span class="sum">Right Center, hidden</span>`);
+    const text = flat(renderMenuInspector(h));
+    expect(text).toContain(`<span class="ff-t">Where<i class="ff-dot" title="Not the default" aria-label="changed"></i></span>`);
+    expect(text).toContain(`<span class="ff-sum">Right Center, hidden</span>`);
   });
 });
 
@@ -347,7 +356,7 @@ describe("a slot's Shows on", () => {
     const { h, doc } = host(DEFAULTS);
     h.uiState.set("me:sel:anywhere", INFO);
     let text = flat(renderMenuInspector(h));
-    expect(text).toContain(`<span class="sum">Every screen</span>`);
+    expect(text).toContain(`<span class="ff-sum">Every screen</span>`);
     expect(text).not.toContain(`aria-label="Entity types"`);
     handler(renderMenuInspector(h), ">Only over some tiles</button>", "click")({ currentTarget: null });
     expect(doc()).toEqual(setWatchMenuSlotEntityTypes(DEFAULTS, INFO, watchMenuShowForTypes().slice(0, 1)));
@@ -364,8 +373,8 @@ describe("a slot's Shows on", () => {
     selectMenu(h, "entity");
     h.uiState.set("me:sel:domain:light", watchMenuSlots(DEFAULTS, { list: "domain", domain: "light" })[0]!.id);
     const text = flat(renderMenuInspector(h));
-    expect(text).toContain("<h4>What it does</h4>");
-    expect(text).not.toContain("<h4>Shows on</h4>");
+    expect(text).toContain(`<span class="ff-t">What it does</span>`);
+    expect(text).not.toContain("data-fit=mf:shows ");
     expect(menuSlotActionChanged(slotOf(DEFAULTS, ANYWHERE, INFO), ANYWHERE)).toBe(false);
   });
 });

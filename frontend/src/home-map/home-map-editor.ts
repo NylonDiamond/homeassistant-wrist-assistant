@@ -7,12 +7,14 @@
 // The page is a shell round one editing part (`edit-page.ts`). The shell
 // owns:
 //
-// - the bar: ‹ Home, the title (with "› <Room> walls" while a room's walls
-//   are edited), the floor picker (each floor with its picture and counts;
-//   add, rename and delete a floor), ＋ Add (also the key A), which opens
-//   the Add dialog of devices and furniture (`add-dialog.ts`), the Flat |
-//   Model | Both view switch,
-//   Home style with a swatch of the home style's look, which opens the Home
+// - the bar, one row in the page editor's shape: ‹ Shared, the title and its
+//   Alpha tag, the floor picker as a pill where the page editor's page
+//   switcher sits (the floor's name and counts; its menu lists each floor
+//   with its picture and counts, and adds, renames and deletes a floor), then
+//   at the right the view switch, Home style, undo, redo, Saved and ?.
+//   ＋ Add (also the key A), on the plan, opens the Add dialog of devices
+//   and furniture (`add-dialog.ts`). In the bar: the Flat | Model | Both
+//   view switch, Home style with a swatch of the home style's look, which opens the Home
 //   style panel (`mode-style.ts`) over the page, closed by ✕, Escape or a
 //   click outside it, Undo and Redo (also Cmd or Ctrl Z, Shift for redo,
 //   whenever no text field has focus; every other key does nothing while
@@ -91,6 +93,8 @@ import { LitElement, type PropertyValues, type TemplateResult, html, nothing, sv
 import { property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { chromeTokens } from "../editor-chrome.js";
+import { uiIcon } from "../ui-icons.js";
+import { fitFoldStyles, fitFolds } from "../watch-pages/fit-folds.js";
 import { formStyles, rangeFill } from "../form-styles.js";
 import { type HassLike, type OwnerSummary, fetchHomeMap, fetchHomeMapIfChanged, subscribeHomeMap } from "../ha-api.js";
 import { type Library, libraryItems } from "../library/model.js";
@@ -451,6 +455,9 @@ export class WaHomeMapEditor extends LitElement {
       this.observed = stage;
     }
     this.syncSplit();
+    // Nothing picked: the side panel's sections open while the column has
+    // room for them (`fit-folds.ts`).
+    fitFolds(this.renderRoot.querySelector?.<HTMLElement>(".hme-insp") ?? null, this.page.folds, () => this.requestUpdate());
     // Draw the plan again at its new scale once the zoom rests.
     if (this.view !== undefined && this.view.scale !== this.artScale && this.zoomTimer === undefined) {
       this.zoomTimer = setTimeout(() => {
@@ -1591,14 +1598,15 @@ export class WaHomeMapEditor extends LitElement {
     const mac = homeMapOnMac();
     const look = homeStyleOf(doc).look;
     return html`<header class="hme-bar">
-      ${this.onHome === undefined ? nothing : html`<button type="button" class="hme-back" @click=${() => this.onHome?.()}>‹ Shared</button><span class="hme-vsep"></span>`}
-      <strong class="hme-title">Home map</strong><span class="hme-beta">ALPHA</span>
+      ${this.onHome === undefined ? nothing : html`<button type="button" class="hme-back" @click=${() => this.onHome?.()}>${uiIcon("left")}<span>Shared</span></button><span class="hme-vsep"></span>`}
+      <strong class="hme-title">Home map</strong><span class="hme-beta">Alpha</span>
+      <span class="hme-vsep" aria-hidden="true"></span>
       <div class="hme-floor-wrap">
-        <button type="button" class="hme-tb hme-floor-btn" aria-label="Switch floor" aria-haspopup="menu" aria-expanded=${this.floorMenu ? "true" : "false"}
+        <button type="button" class="hme-floor-btn" aria-label=${`Switch floor: ${homeMapFloorName(floor)}`} aria-haspopup="menu" aria-expanded=${this.floorMenu ? "true" : "false"}
           @click=${() => { this.floorMenu = !this.floorMenu; }}>
-          ${hmeFloorThumb(floor)}
-          <span class="hme-floor-t"><span>${homeMapFloorName(floor)}</span><small>${homeMapCount(floor.rooms.length, "room")} · ${homeMapCount(homeMapFloorDeviceCount(floor), "device")}</small></span>
-          <span class="hme-caret" aria-hidden="true">▾</span>
+          ${uiIcon("layers")}
+          <span class="hme-floor-line"><b>${homeMapFloorName(floor)}</b><span class="hme-floor-meta"> · ${homeMapCount(floor.rooms.length, "room")} · ${homeMapCount(homeMapFloorDeviceCount(floor), "device")}</span></span>
+          <span class="hme-caret" aria-hidden="true">${uiIcon("down")}</span>
         </button>
         ${this.floorMenu ? this.renderFloorMenu(doc, floor) : nothing}
       </div>
@@ -1613,16 +1621,18 @@ export class WaHomeMapEditor extends LitElement {
         ${this.renderStyleButton(look)}
         ${this.styleOpen ? this.stylePanel.panel(ctx, () => this.closeStyle()) : nothing}
       </div>
-      <button type="button" class="hme-tb hme-icon" aria-label="Undo" title=${`Undo (${mac ? "⌘Z" : "Ctrl+Z"})`} ?disabled=${!ctx.canUndo} @click=${() => this.undo()}>↶</button>
-      <button type="button" class="hme-tb hme-icon" aria-label="Redo" title=${`Redo (${mac ? "⇧⌘Z" : "Ctrl+Shift+Z"})`} ?disabled=${!ctx.canRedo} @click=${() => this.redo()}>↷</button>
-      <span class="hme-status ${state.kind}" role="status" title=${state.kind === "error" ? state.text : nothing}><span class="hme-status-dot"></span>${homeMapSaveWords(state)}</span>
+      <span class="hme-undo">
+        <button type="button" class="hme-ico" aria-label="Undo" title=${`Undo (${mac ? "⌘Z" : "Ctrl+Z"})`} ?disabled=${!ctx.canUndo} @click=${() => this.undo()}>${uiIcon("undo")}</button>
+        <button type="button" class="hme-ico" aria-label="Redo" title=${`Redo (${mac ? "⇧⌘Z" : "Ctrl+Shift+Z"})`} ?disabled=${!ctx.canRedo} @click=${() => this.redo()}>${uiIcon("redo")}</button>
+      </span>
+      <span class="hme-status ${state.kind}" role="status" title=${state.kind === "error" ? state.text : nothing}>${state.kind === "saved" ? uiIcon("check") : html`<span class="hme-status-dot"></span>`}<span class="hme-status-t">${homeMapSaveWords(state)}</span></span>
       ${this.renderKeysButton()}
     </header>`;
   }
 
   /** The bar's ?, which opens the keys overlay or closes it. */
   private renderKeysButton(): TemplateResult {
-    return html`<button type="button" class="hme-tb hme-icon hme-keys-btn ${this.keysOpen ? "on" : ""}" aria-label="Keys" aria-haspopup="dialog"
+    return html`<button type="button" class="hme-more hme-keys-btn ${this.keysOpen ? "on" : ""}" aria-label="Keys" aria-haspopup="dialog"
       aria-expanded=${this.keysOpen ? "true" : "false"} title="Every key (?)" @click=${() => (this.keysOpen ? this.closeKeys() : this.openKeys())}>?</button>`;
   }
 
@@ -2107,7 +2117,7 @@ export class WaHomeMapEditor extends LitElement {
     </div>`;
   }
 
-  static override styles = [formStyles, chromeTokens, editorStyles, homeMapAddDialogStyles];
+  static override styles = [formStyles, chromeTokens, fitFoldStyles, editorStyles, homeMapAddDialogStyles];
 }
 
 /** A cheap key for a floor drawn: the object itself, by identity. */
