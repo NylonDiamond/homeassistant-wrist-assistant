@@ -5672,6 +5672,7 @@ export const tileSettingsStyles = css`
   .ts-part .ts-run .ts-sub, .ts-part .ts-run .ts-sub-h { margin-top: 4px; }
   /* The card names the icon and the name: their rows need not. */
   .ts-insp.ts-tabbed .ts-part:is([data-p=icon], [data-p=name]) .ts-row-n { display: none; }
+  .ts-insp.ts-tabbed .ts-part[data-p=name] .ts-row-sw { grid-area: auto; grid-row: 1; grid-column: 1; }
   /* The card names the layout: its looks take the whole width. */
   .ts-part[data-p=layout] .ts-top .ts-top-part { grid-template-columns: minmax(0, 1fr); }
   .ts-part[data-p=layout] .ts-top-lab { display: none; }
