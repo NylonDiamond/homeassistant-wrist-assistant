@@ -76,5 +76,22 @@ export const editorStackStyles = css`
   .split-look .ts-folds .ff { break-inside: avoid; }
   .split-look .ts-tab-head .ts-tab-entity { max-width: 100%; }
   .split-look .ts-insp.ts-tabbed .ts-head-foot { margin-top: 14px; }
+  /* One column (a phone): the picked tile stays in sight under the top bar
+     once its head has scrolled away, and the jump row sticks under it. */
+  .ts-pinned { position: sticky; top: calc(var(--pe-top-h, 0px) - var(--cf-pad, 16px)); z-index: 6; height: 0; margin: 0; }
+  .ts-pinned > .pe-pin {
+    position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 10px;
+    border: 1px solid var(--edge); border-top: 0; border-radius: 0 0 16px 16px; background: color-mix(in srgb, var(--sheet) 94%, transparent);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 10px 22px rgb(0 0 0 / .28);
+    color: var(--wa-ink); font: 600 15px/1.2 var(--wa-font); text-align: left; cursor: pointer;
+    opacity: 0; transform: translateY(-8px); pointer-events: none; transition: opacity .18s ease-out, transform .18s ease-out;
+  }
+  .ts-pinned.on > .pe-pin { opacity: 1; transform: none; pointer-events: auto; }
+  .pe-pin-pic { flex: none; display: grid; place-items: center; width: 60px; height: 40px; }
+  .pe-pin-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .pe-pin:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .pe-layout.cols-1 .ff-jump { top: calc(var(--pe-top-h, 0px) - var(--cf-pad, 16px)); }
+  .pe-layout.cols-1 .ts-root:has(> .ts-pinned) .ff-jump { top: calc(var(--pe-top-h, 0px) - var(--cf-pad, 16px) + 58px); }
+  @media (prefers-reduced-motion: reduce) { .ts-pinned > .pe-pin { transition: none; } }
   .pe-layout.split-look .lib-duo.pe-framed { gap: clamp(25px, 3vw, 100px); }
 `;

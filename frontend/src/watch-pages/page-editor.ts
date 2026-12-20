@@ -509,6 +509,8 @@ const ARRANGE_LOOK_H = 44;
 const LOOK_STATE_W = 84;
 /** The box the side card's head draws the selected tile in, CSS px. */
 const HEAD_TILE_BOX = { width: 112, height: 84 } as const;
+/** The pinned tile bar's tile, on a one column editor. */
+const PIN_TILE_BOX = { width: 60, height: 40 } as const;
 const LOOK_STATE_H = 48;
 /** The watch's band stubs on the stage, each as a share of its screen's width. */
 const WATCH_BAND_RATIO = 0.1;
@@ -1057,6 +1059,9 @@ export class WaPageEditor extends LitElement {
    * and the settings stack. Zero before the first measurement. */
   @state() private hostWidth = 0;
   private sizeObserver?: ResizeObserver;
+  /** Watches the tile's head for the pinned tile bar (`watchPinned`). */
+  private pinObserver?: IntersectionObserver;
+  private pinnedHead?: HTMLElement;
   /** The sticky block at the top (the bar and a note under it) the observer
    * measures, and its height: written to `--pe-top-h` on the host for the
    * sticky columns under it, and kept here for the drag's auto-scroll. */
@@ -1232,6 +1237,9 @@ export class WaPageEditor extends LitElement {
     this.stopQuickMenu = undefined;
     this.headBar.clear();
     this.sizeObserver?.disconnect();
+    this.pinObserver?.disconnect();
+    this.pinObserver = undefined;
+    this.pinnedHead = undefined;
     this.observedTop = undefined;
     if (this.findFlash !== undefined) clearTimeout(this.findFlash.timer);
     this.findFlash = undefined;
@@ -1370,6 +1378,7 @@ export class WaPageEditor extends LitElement {
     }
     this.observeTop();
     fitFolds(this.renderRoot.querySelector<HTMLElement>(".pe-layout > .column.inspector"), this.uiState, () => this.requestUpdate());
+    this.watchPinned();
     if (this.revealTile) {
       this.revealTile = false;
       // On every picture that draws it: an added tile lands last on both.
@@ -5771,9 +5780,43 @@ export class WaPageEditor extends LitElement {
         tabs: true,
         splitLook: this.splitLook,
         quickMenu: () => this.renderQuickMenu(page, tile),
+        ...(this.stacked ? { pinned: this.renderPinnedTile(page, tile) } : {}),
       })}
       ${this.renderResizeLoss(tile)}
     </div>`;
+  }
+
+  /**
+   * On a one column editor (a phone), the bar that keeps the picked tile in
+   * sight while its settings scroll: the live tile, small, and its name. It
+   * shows once the head has scrolled under the top bar (`watchPinned`); a
+   * click on it goes back up to the head.
+   */
+  private renderPinnedTile(page: WatchPage, tile: WatchPageTile): TemplateResult {
+    const name = watchPreviewTileLabel(tile, { states: this.hass?.states, pages: this.draft === undefined ? [] : watchPagesOf(this.draft.document), catalog: this.pickerCatalog })
+      || tileKindLabel(tileKind(tileEntityId(tile)));
+    return html`<button type="button" class="pe-pin" title="Back to the tile's head" @click=${(e: Event) => {
+      const head = (e.currentTarget as HTMLElement).closest(".ts-root")?.querySelector<HTMLElement>(".ts-tab-head");
+      head?.scrollIntoView({ block: "start", behavior: "smooth" });
+    }}>
+      <span class="pe-pin-pic" aria-hidden="true">${this.renderLookStateFace(page, tile, undefined, PIN_TILE_BOX)}</span>
+      <span class="pe-pin-name">${name}</span>
+    </button>`;
+  }
+
+  /** Show the pinned tile bar while the head is out of sight under the top
+   * bar. One observer, moved to the head drawn now. */
+  private watchPinned(): void {
+    const head = this.stacked ? this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-tab-head") : null;
+    if (head === this.pinnedHead) return;
+    this.pinObserver?.disconnect();
+    this.pinnedHead = head ?? undefined;
+    if (head === null || typeof IntersectionObserver === "undefined") return;
+    this.pinObserver = new IntersectionObserver(([entry]) => {
+      const pin = this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-pinned");
+      pin?.classList.toggle("on", entry !== undefined && !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0) + this.topHeight);
+    }, { rootMargin: `-${Math.max(0, this.topHeight)}px 0px 0px 0px` });
+    this.pinObserver.observe(head);
   }
 
   /** The tile's Quick menu under Interaction (`wa-tile-quick-menu`): the

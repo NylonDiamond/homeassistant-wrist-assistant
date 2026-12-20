@@ -808,6 +808,9 @@ export interface TileSettingsExtras {
    * entity opens on the watch: under Interaction, above Hold and slide
    * (Jesse, 2026-12-17). Nothing for a tile with no entity. */
   quickMenu?: () => TemplateResult | typeof nothing;
+  /** A small bar with the tile that sticks to the top of a one column
+   * editor once the head has scrolled away (`.ts-pinned`). */
+  pinned?: TemplateResult;
 }
 
 // ── the inspector's tabs ─────────────────────────────────────────────────
@@ -1969,6 +1972,7 @@ function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): Template
       ${ex.head ?? nothing}
       ${t.top.includes("entity") ? html`<div class="ts-top-row ts-top-alone ts-tab-entity">${t.large(t.top, "entity")}</div>` : nothing}
     </section>
+    ${ex.pinned === undefined ? nothing : html`<div class="ts-pinned">${ex.pinned}</div>`}
     ${bar}
     ${shown === undefined ? nothing : html`<div class="ts-tab-panel" id="ts-tab-panel" role="tabpanel" aria-labelledby=${`ts-tab-${shown}`} data-tab=${shown}>
       ${body}
