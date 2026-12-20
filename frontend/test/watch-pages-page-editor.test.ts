@@ -1806,8 +1806,10 @@ describe("the two pictures", () => {
     expect(text).toMatch(/<div class="pe-frame" data-frame=iphone[^>]*>\s*<div class="pe-device iphone"/);
     expect(text).toContain(`class="pe-whole-btn" aria-pressed=false`);
     expect(text).toContain(">Full page<");
-    expect(text).not.toContain("pe-dopts");
+    // The Layout section is shut until a caption opens it (its card is drawn hidden).
+    expect(text).toMatch(/<section class=ff data-fit=pe-page-row:layout[\s\S]*?<div class="ff-b" \?hidden=true>[\s\S]*?pe-dopts/);
     call("openLayout", "iphone");
+    expect(body()).toMatch(/<section class=ff open data-fit=pe-page-row:layout/);
     const layout = body();
     const watch = layout.slice(layout.indexOf("data-layout-screen=watch"), layout.indexOf("data-layout-screen=iphone"));
     const iphone = layout.slice(layout.indexOf("data-layout-screen=iphone"));

@@ -312,18 +312,20 @@ describe("the page editor", () => {
     expect(side).toContain(`<div class="pe-page-insp">`);
     expect(side).not.toContain(`class="sec name-sec"`);
     const order = [
-      `<div class="studio-heading">`, `class="pe-start-add"`, `data-row=tiles`, `data-row=layout`,
-      `data-row=look`, `<h4 class="ts-grp-t">Look</h4>`, `data-row=watch`,
+      `<div class="studio-heading">`, `class="pe-start-add"`, `data-fit=pe-page-row:layout`,
+      `data-fit=pe-page-row:look`, `<h4 class="ts-grp-t">Look</h4>`, `data-fit=pe-page-row:watch`,
       `<h4 class="ts-grp-t">On the watch</h4>`, "Delete page",
     ].map((p) => side.indexOf(p));
     expect(order.every((i) => i > -1), String(order)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
-    // Shut, a row says only its title and what it holds: its card is not drawn.
+    // No list of tiles: a tile is picked in the preview.
+    expect(side).not.toContain("tile-list");
+    // Shut, a section says its title and what it holds; its card is drawn
+    // hidden, so the column can measure it when it fits the sections.
     const shutSide = shut.slice(shut.indexOf(`<div class="column inspector card">`));
-    expect(shutSide).toContain(`data-row=watch`);
-    expect(shutSide).toContain(`<span class="pe-row-t"><b>On the watch`);
-    expect(shutSide).not.toContain(`<h4 class="ts-grp-t">On the watch</h4>`);
-    expect(shutSide).not.toContain(`<h4 class="ts-grp-t">Look</h4>`);
+    expect(shutSide).toContain(`<section class=ff data-fit=pe-page-row:watch`);
+    expect(shutSide).toContain(`<span class="ff-t">On the watch`);
+    expect(shutSide).toMatch(/data-fit=pe-page-row:watch[^>]*>\s*<button type="button" class="ff-h" aria-expanded=false/);
     expect(side).not.toContain("above the watch");
     expect(side).not.toContain("pe-page-card");
   });

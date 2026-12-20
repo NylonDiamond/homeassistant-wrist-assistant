@@ -239,7 +239,7 @@ describe("the page editor in library mode", () => {
     expect(ticks).not.toContain("On this watch.");
     // Not in the page's Devices row either, opened.
     (e.el.uiState as Map<string, unknown>).set("pe-page-row:devices", true);
-    expect(flat(e.call("renderPageCards", e.page(), undefined))).toContain(`data-row=devices`);
+    expect(flat(e.call("renderPageCards", e.page(), undefined))).toContain(`data-fit=pe-page-row:devices`);
     expect(flat(e.call("renderPageCards", e.page(), undefined))).not.toContain("pe-bar-on");
     const body = e.body();
     expect(body).not.toContain("pe-bar-on");

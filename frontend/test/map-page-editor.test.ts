@@ -133,7 +133,7 @@ describe("a map page in the inspector", () => {
     const rows = text.indexOf(`<div class="pe-rows-h">This page</div>`);
     expect(text.indexOf("<h4>Map<")).toBeGreaterThan(-1);
     expect(text.indexOf("<h4>Map<")).toBeLessThan(rows);
-    expect(text.indexOf(`<div class="pe-row pe-row-fold open" data-row=watch`, rows)).toBeGreaterThan(rows);
+    expect(text.indexOf(`<section class=ff open data-fit=pe-page-row:watch`, rows)).toBeGreaterThan(rows);
     expect(text).toMatch(new RegExp(`class="pe-switch pe-ow-row pe-map-switch">\\s*<span class="pe-ow-t"><span class="pe-ow-l">${WATCH_MAP_PAGE_WORDS.kind}<.*?\\.checked=true`, "s"));
     expect(flat(t.call("renderPagePicker", t.pageNow(), [t.pageNow()], undefined))).toContain(`<span class="pe-bar-meta">Map page</span>`);
   });

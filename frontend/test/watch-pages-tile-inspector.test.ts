@@ -948,17 +948,19 @@ describe("the side card's tabs", () => {
     expect(top.indexOf(`class="the-head"`)).toBeLessThan(top.indexOf("data-part=entity "));
     expect(partIds(top)).toEqual(["entity"]);
     expect(tabRow(text)).toEqual([["look", "Look", true], ["tap", "Interaction", false]]);
-    // Background and effects is shut at first: its row, not its parts.
-    expect(partIds(panel(text))).toEqual(["color", "icon", "iconColor", "arrange", "visibility"]);
-    expect(panel(text)).toMatch(/<div class="ts-back-fold ">\s*<button type="button" class="ts-back-h" aria-expanded=false/);
+    // Six sections, in order; Background and effects is shut at first (its
+    // parts drawn hidden, for the column to measure).
+    expect([...panel(text).matchAll(/data-fit=tile-fold:(\w+) /g)].map((m) => m[1])).toEqual(["color", "icon", "layout", "text", "back", "visibility"]);
+    expect(partIds(panel(text))).toEqual(["color", "icon", "iconColor", "arrange", "background", "border", "visibility"]);
+    expect(panel(text)).toMatch(/<section class=ff data-fit=tile-fold:back [^>]*>\s*<button type="button" class="ff-h" aria-expanded=false/);
     // Only a part of it opens it (`goToSetting` goes to one).
     openTileFoldOf(host.uiState, "icon");
-    expect(host.uiState.has("tile-inspector:back-open")).toBe(false);
+    expect(host.uiState.has("tile-fold:back")).toBe(false);
+    expect(host.uiState.get("tile-fold:icon")).toBe(true);
     openTileFoldOf(host.uiState, "background");
-    expect(host.uiState.get("tile-inspector:back-open")).toBe(true);
+    expect(host.uiState.get("tile-fold:back")).toBe(true);
     text = tabbed(host, head);
-    expect(panel(text)).toMatch(/<div class="ts-back-fold open">\s*<button type="button" class="ts-back-h" aria-expanded=true/);
-    expect(partIds(panel(text))).toEqual(["color", "icon", "iconColor", "arrange", "background", "border", "visibility"]);
+    expect(panel(text)).toMatch(/<section class=ff open data-fit=tile-fold:back [^>]*>\s*<button type="button" class="ff-h" aria-expanded=true/);
   });
 
   it("draws only the shown tab's parts, the one setTileTab picks for the tile", () => {

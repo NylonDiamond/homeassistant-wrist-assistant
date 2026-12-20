@@ -5370,7 +5370,7 @@ export class WaPageEditor extends LitElement {
         ], `page:${id}`, () => this.requestUpdate())}
         ${editable && watchPageTiles(page).length ? html`<div class="studio-tip">${uiIcon("tap")}<span>Select a tile in the preview to edit it. Drag to move it.</span></div>` : nothing}
         <div class="pe-pg-end" role="group" aria-label="The whole page">
-          ${this.editableTilePage(page) ? nothing : this.renderNoTileCard(page)}
+          ${editable && watchPageTiles(page).length > 0 ? nothing : this.renderNoTileCard(page)}
           <button type="button" class="ghost pe-strip-del pe-del-page" title="Delete the page from every device" @click=${() => this.askDelete(id)}>Delete page</button>
         </div>
       </div>

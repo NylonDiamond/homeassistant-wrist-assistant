@@ -186,8 +186,8 @@ describe("the page's cards on an iPhone", () => {
     const page = (mine.pages as JsonObject[])[0]!;
     const text = flat(call("renderPageCards", page, undefined));
     expect(text).toContain("<h2>Page settings</h2>");
-    const rows = text.slice(text.indexOf(`<div class="pe-rows">`));
-    expect(rows).toContain(`<span class="pe-row-t"><b>On the iPhone`);
+    const rows = text.slice(text.indexOf(`<div class="ff-list">`));
+    expect(rows).toContain(`<span class="ff-t">On the iPhone`);
     expect(rows).not.toContain("On the watch");
     expect(rows).not.toContain("tile on the watch");
   });

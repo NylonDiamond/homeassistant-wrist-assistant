@@ -1932,13 +1932,24 @@ function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): Template
       </div>`;
     return lists([
       { key: tileFoldKey("tap"), title: "Tap", icon: "tap", hue: "#2fa56f", summary: tapSummary(host), changed: tap.some(t.changedOf), body: tapBody },
-      { key: tileFoldKey("quick"), title: TILE_QUICK_MENU_TITLE, icon: "radial", hue: "#8a6ce0", body: quick === nothing ? nothing : html`<p class="ts-tab-hint">${TILE_QUICK_MENU_HINT}</p>${quick}` },
+      { key: tileFoldKey("quick"), title: TILE_QUICK_MENU_TITLE, icon: "radial", hue: "#8a6ce0", body: quick === nothing ? nothing : html`<section class="ts-run ts-groups ts-tab-qm" data-group="quick" aria-label=${TILE_QUICK_MENU_TITLE}>
+        <div class="ts-run-h"><h4 class="ts-run-t">${TILE_QUICK_MENU_TITLE}</h4></div>
+        <p class="ts-tab-hint">${TILE_QUICK_MENU_HINT}</p>
+        ${quick}
+      </section>` },
       { key: tileFoldKey("slide"), title: TILE_INSPECTOR_GROUP_WORDS.slide.title, short: "Slide", icon: "arrow", hue: "#d68a22", summary: holdSlideSummary(host), changed: t.slide.some(t.changedOf),
-        body: t.slide.length === 0 ? nothing : html`<p class="ts-tab-hint">${TILE_SLIDE_HINT}</p>${t.slide.map((p) => renderPart(host, p, t.changedOf(p), ex, "none"))}` },
+        body: t.slide.length === 0 ? nothing : html`<section class="ts-run ts-groups ts-tab-slide" data-group="slide" aria-label=${TILE_INSPECTOR_GROUP_WORDS.slide.title}>
+        <div class="ts-run-h"><h4 class="ts-run-t">${TILE_INSPECTOR_GROUP_WORDS.slide.title}</h4></div>
+        <p class="ts-tab-hint">${TILE_SLIDE_HINT}</p>
+        ${t.slide.map((p) => renderPart(host, p, t.changedOf(p), ex, "none"))}
+      </section>` },
     ]);
   };
   const shows = t.top.filter((p) => SHOWS_PARTS.has(p));
-  const showsBody = shows.length === 0 ? nothing : html`<div class="ts-top ts-tab-top">${shows.map((p) => renderTopRows(host, p, t.changedOf(p), ex))}</div>`;
+  const showsBody = shows.length === 0 ? nothing : html`<section class="ts-run ts-groups ts-tab-shows" aria-label="When it shows">
+      <div class="ts-run-h"><h4 class="ts-run-t">When it shows</h4></div>
+      <div class="ts-top ts-tab-top">${shows.map((p) => renderTopRows(host, p, t.changedOf(p), ex))}</div>
+    </section>`;
   const leadChanged = (ps: readonly TileInspectorPart[]) => ps.some((p) => t.look.includes(p) && t.changedOf(p));
   const renderLook = () => lists([
     { key: tileFoldKey("color"), title: "Color", icon: "look", hue: "#e07a35", summary: colorSummary(host), changed: leadChanged(["color", "removed", "header"]),
