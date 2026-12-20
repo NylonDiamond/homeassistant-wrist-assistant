@@ -1181,7 +1181,8 @@ export class WaStatusPagesEditor extends LitElement {
    */
   private renderTopBar(draft: StatusPagesDraft | undefined): TemplateResult {
     const page = draft === undefined || this.loading || this.loadError !== undefined || this.record === undefined ? undefined : this.shownPage();
-    return html`<div class="wa-bar pe-bar" role="group" aria-label="Status page editor">
+    const compact = this.stacked;
+    return html`<div class="wa-bar pe-bar ${compact ? "pe-compact" : ""}" role="group" aria-label="Status page editor">
       ${this.haMenu ? html`<button class="icon tb-icon tb-menu" title="Home Assistant menu" aria-label="Home Assistant menu"
         @click=${() => this.onHaMenu?.()}>${uiIcon("menu")}</button>` : nothing}
       <button type="button" class="tb-btn tb-back pe-bar-back" title=${this.backLabel === undefined ? "Back to the Status pages board" : `Back to ${this.backLabel}`} @click=${() => this.leave()}>${uiIcon("left")}<span>${this.backLabel ?? "All status pages"}</span></button>
@@ -1194,7 +1195,7 @@ export class WaStatusPagesEditor extends LitElement {
         ${draft === undefined ? nothing : html`${renderUndoRedo({ canUndo: draft.canUndo, canRedo: draft.canRedo, onUndo: () => this.undo(), onRedo: () => this.redo() })}
           ${renderSaveState({ dirty: draft.dirty, saving: this.saving, reach: "A save reaches every device that has this status page.", onSave: () => void this.save() })}`}
         ${this.renderTopMenu(draft)}
-        ${renderHintsButton(this.helpOn, () => { this.helpOn = !this.helpOn; setHintsOn(this.helpOn); })}
+        ${compact ? nothing : renderHintsButton(this.helpOn, () => this.toggleHints())}
         ${this.barActions}
       </div>
     </div>`;
@@ -1300,8 +1301,16 @@ export class WaStatusPagesEditor extends LitElement {
         <button class="row" role="menuitem" ?disabled=${!this.dirty || this.saving}
           title="Go back to the copy Home Assistant holds. Undo brings the edits back."
           @click=${run(() => this.discard())}>Discard edits</button>
+        ${this.stacked ? html`<button class="row" role="menuitemcheckbox" aria-checked=${this.helpOn ? "true" : "false"}
+          @click=${run(() => this.toggleHints())}>${this.helpOn ? "Hide hints" : "Show hints"}</button>` : nothing}
       </div>` : nothing}
     </span>`;
+  }
+
+  /** Hints on or off, one switch with the page editor's. */
+  private toggleHints(): void {
+    this.helpOn = !this.helpOn;
+    setHintsOn(this.helpOn);
   }
 
   /** A device's color (`device-colors.ts`), for its glyph. */
@@ -1583,6 +1592,23 @@ export class WaStatusPagesEditor extends LitElement {
     .sp-devices { min-width: 0; }
     .pe-chip:disabled { opacity: .55; cursor: default; }
     .pe-bar-n { font-weight: 600; font-variant-numeric: tabular-nums; }
+    /* A phone: the bar keeps to one row, as the page editor's does. Hints
+       moves into ···, the back button keeps its arrow and the devices show
+       as dots and a count. */
+    .wa-bar.pe-bar.pe-compact { flex-wrap: nowrap; gap: 2px; min-height: 52px; padding: 6px 8px 6px 4px; }
+    .pe-compact .pe-bar-div, .pe-compact .pe-bar-meta { display: none; }
+    .pe-compact button.tb-btn.pe-bar-back:has(> svg.ui-icon) { width: 32px; padding: 0; justify-content: center; flex: none; }
+    .pe-compact button.tb-btn.pe-bar-back > span { display: none; }
+    .pe-compact :is(.pe-pp-wrap, .pe-bar-devs-w) { position: static; }
+    .pe-compact .pe-bar-devs-pop { left: 8px; right: 8px; width: auto; }
+    .pe-compact .pe-name { flex: 1 1 auto; min-width: 40px; max-width: none; margin-left: 2px; font-size: 16.5px; }
+    .pe-compact .pe-name::after { padding: 0 8px 0 7px; }
+    .wa-bar.pe-bar.pe-compact .pe-name > input.pe-name-in { padding: 0 6px; }
+    .pe-compact .pe-name > .pe-name-pen { display: none; }
+    .pe-compact button.pe-bar-devs { flex: none; gap: 6px; padding: 0 10px 0 7px; }
+    .pe-compact .pe-bar-right { gap: 0; margin-left: 4px; }
+    .pe-compact .pe-bar-undo { gap: 0; }
+    .pe-compact button.tb-btn.icon { width: 32px; }
     /* One column (a phone): the inspector does not scroll on its own, so the
        row of section names sticks under the bar instead. */
     .pe-layout.cols-1 .ff-jump { top: calc(var(--pe-top-h, 0px) - var(--cf-pad, 16px)); }
