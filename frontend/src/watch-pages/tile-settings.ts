@@ -822,12 +822,23 @@ export const TILE_SLIDE_HINT = "Hold the tile on the watch, then slide up, down,
 /** The kind's own section (a template, a camera): its color and icon. */
 const KIND_HUE = "var(--wa-hue-green, #4cc38a)";
 
+/** The look's cards, by the part of the tile each one changes (Jesse's pick
+ * B, 2026-12-19, `docs/panel-tile-settings-mocks-2026-12` in the app repo). */
+export const TILE_PART_CARD_WORDS = {
+  tile: "Tile",
+  icon: "Icon",
+  name: "Name",
+  value: "Value",
+  valueBar: "Value and bar",
+  layout: "Layout",
+} as const;
+
 /** When the tile shows and its size: top parts, but drawn last in Look,
  * not under the tap (the judges of 2026-12-17 never looked for them there). */
 const SHOWS_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["visibility", "size"]);
 
 /** The tile's sections (`fit-folds.ts`), by the `uiState` key each keeps. */
-type TileFold = "kind" | "color" | "icon" | "layout" | "text" | "back" | "visibility" | "tap" | "quick" | "slide";
+type TileFold = "kind" | "tap" | "look" | "quick" | "slide";
 
 function tileFoldKey(fold: TileFold): string {
   return `tile-fold:${fold}`;
@@ -835,13 +846,12 @@ function tileFoldKey(fold: TileFold): string {
 
 /** The section a part stands in. */
 function tileFoldOfPart(part: TileInspectorPart): TileFold | undefined {
-  if (SHOWS_PARTS.has(part)) return "visibility";
-  if (part === "icon" || part === "iconColor") return "icon";
-  if (part === "arrange") return "layout";
+  if (SHOWS_PARTS.has(part)) return "tap";
   if (part === "action") return "slide";
   const group = TILE_INSPECTOR_PARTS.find(([p]) => p === part)?.[1];
   if (group === "kind") return "kind";
-  return group === "look" ? "color" : group === "on" ? "text" : group === "back" ? "back" : group === "top" && part !== "entity" ? "tap" : undefined;
+  if (group === "look" || group === "on" || group === "back") return "look";
+  return group === "top" && part !== "entity" ? "tap" : undefined;
 }
 
 /** A direct jump must reveal its setting even after a manual collapse. */
@@ -1825,11 +1835,10 @@ interface TabbedParts {
  * The side card (Jesse, 2026-12-19: every setting on screen, no tabs): the
  * head (the tile, its name, where it shows, what it controls), then one list
  * of sections. A kind with settings of its own (a template, a camera) comes
- * first, then Tap, then the look (Color, Icon, Layout, Text, Background,
- * Visibility), then Quick menu and Hold and slide, folded until opened.
- * Every other section opens by itself. On a wide editor the kind, Tap and
- * the last two take the whole width and the look runs in two columns. The
- * foot (what is changed, Reset all and the tile's actions) stays under them.
+ * first, then Tap with when the tile shows under it, then the look as cards
+ * by the part of the tile (`renderPartCards`), then Quick menu and Hold and
+ * slide, folded until opened. The foot (what is changed, Reset all and the
+ * tile's actions) stays under them.
  */
 function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): TemplateResult {
   const ex = t.ex;
@@ -1844,18 +1853,13 @@ function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): Template
       <div class="ts-run-h"><h4 class="ts-run-t">When it shows</h4></div>
       <div class="ts-top ts-tab-top">${shows.map((p) => renderTopRows(host, p, t.changedOf(p), ex))}</div>
     </section>`;
-  const leadChanged = (ps: readonly TileInspectorPart[]) => ps.some((p) => t.look.includes(p) && t.changedOf(p));
   const list = renderFoldList(host.uiState, [
     { key: tileFoldKey("kind"), title: kindCardTitle(host, t.kind), icon: "content", hue: KIND_HUE, wide: true, changed: t.kind.some(t.changedOf),
       body: t.kind.length === 0 ? nothing : html`<section class="ts-grp ts-groups ts-tab-kind" data-group="kind">${renderKindCard(host, t.kind, t.kind.map(t.changedOf), ex)}</section>` },
-    { key: tileFoldKey("tap"), title: "Tap", icon: "tap", hue: "#2fa56f", wide: true, summary: tapSummary(host), changed: tap.some(t.changedOf), body: tapBody },
-    { key: tileFoldKey("color"), title: "Color", icon: "look", hue: "#e07a35", summary: colorSummary(host), changed: leadChanged(["color", "removed", "header"]),
-      body: t.lookColor === nothing ? nothing : html`<div class="ts-tab-look">${t.lookColor}${t.statesOff}</div>` },
-    { key: tileFoldKey("icon"), title: "Icon", icon: "icon", hue: "#8a6ce0", summary: iconSummary(host), changed: leadChanged(["icon", "iconColor"]), body: t.lookIcon },
-    { key: tileFoldKey("layout"), title: "Layout", icon: "grid", hue: "#3f7fd6", summary: layoutSummary(host), changed: leadChanged(["arrange"]), body: t.lookLayout },
-    { key: tileFoldKey("text"), title: "Text and indicators", short: "Text", icon: "text", hue: "#2a9d93", summary: sectionSummary(host, "text"), changed: t.on.some(t.changedOf), body: t.run("on") },
-    { key: tileFoldKey("back"), title: TILE_INSPECTOR_GROUP_WORDS.back.title, short: "Background", icon: "layers", hue: "#d9577a", summary: t.back.some(t.changedOf) ? "Changed" : "None", changed: t.back.some(t.changedOf), body: t.run("back") },
-    { key: tileFoldKey("visibility"), title: "Visibility", icon: "show", hue: "#8e8e93", summary: showTileSummary(host) || "Always shown", changed: shows.some(t.changedOf), body: showsBody },
+    { key: tileFoldKey("tap"), title: "Tap", icon: "tap", hue: "#2fa56f", wide: true, summary: tapSummary(host), changed: tap.concat(shows).some(t.changedOf),
+      body: tapBody === nothing && showsBody === nothing ? nothing : html`${tapBody}${showsBody}` },
+    { key: tileFoldKey("look"), title: "Look", icon: "look", hue: "#e07a35", wide: true, bare: true, changed: t.look.concat(t.on, t.back).some(t.changedOf),
+      body: renderPartCards(host, t) },
     { key: tileFoldKey("quick"), title: TILE_QUICK_MENU_TITLE, icon: "radial", hue: "#8a6ce0", wide: true, folded: true,
       body: quick === nothing ? nothing : html`<section class="ts-run ts-groups ts-tab-qm" data-group="quick" aria-label=${TILE_QUICK_MENU_TITLE}>
       <div class="ts-run-h"><h4 class="ts-run-t">${TILE_QUICK_MENU_TITLE}</h4></div>
@@ -1880,6 +1884,37 @@ function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): Template
     </div>
     ${ex.foot ?? nothing}
   </div>`;
+}
+
+/**
+ * The look as cards, one per part of the tile you see: Tile (its color, its
+ * background and its border), Icon, Name, Value and bar, and Layout across
+ * the whole width. Each card has a small tile drawing that marks its part.
+ * Two cards share a row where the column has room.
+ */
+function renderPartCards(host: TileSettingsHost, t: TabbedParts): TemplateResult | typeof nothing {
+  const inLook = (ps: readonly TileInspectorPart[]) => ps.some((p) => t.look.includes(p) && t.changedOf(p));
+  const onOf = (ps: readonly TileInspectorPart[]) => t.on.filter((p) => ps.includes(p));
+  const rows = (ps: readonly TileInspectorPart[]) => (ps.length === 0 ? nothing : renderOnRows(host, ps, t.changedOf));
+  const card = (id: string, title: string, changed: boolean, body: readonly (TemplateResult | typeof nothing)[], full = false) => {
+    const shown = body.filter((b) => b !== nothing);
+    return shown.length === 0 ? nothing : html`<section class=${`ts-part${full ? " full" : ""}`} data-p=${id} aria-label=${title}>
+      <h4 class="ts-part-h"><span class="ts-dia" data-p=${id} aria-hidden="true"></span><span>${title}</span>${changed ? html`<i class="ts-dot" title="Not the default"></i>` : nothing}</h4>
+      ${shown}
+    </section>`;
+  };
+  const iconRows = onOf(["iconLook", "glow", "whenOff"]);
+  const state = onOf(["state"]);
+  const hasBar = state.length > 0 && watchTileStateCards(host.tile, { oneLook: oneLook(host) }).some((c) => c.id === "bar");
+  const cards = [
+    card("tile", TILE_PART_CARD_WORDS.tile, inLook(["color", "removed", "header"]) || t.back.some(t.changedOf),
+      [t.lookColor, t.statesOff, t.back.length === 0 ? nothing : t.run("back")]),
+    card("icon", TILE_PART_CARD_WORDS.icon, inLook(["icon", "iconColor"]) || iconRows.some(t.changedOf), [t.lookIcon, rows(iconRows)]),
+    card("name", TILE_PART_CARD_WORDS.name, onOf(["text"]).some(t.changedOf), [rows(onOf(["text"]))]),
+    card("value", hasBar ? TILE_PART_CARD_WORDS.valueBar : TILE_PART_CARD_WORDS.value, state.some(t.changedOf), [rows(state)]),
+    card("layout", TILE_PART_CARD_WORDS.layout, inLook(["arrange"]), [t.lookLayout], true),
+  ].filter((c) => c !== nothing);
+  return cards.length === 0 ? nothing : html`<div class="ts-parts">${cards}</div>`;
 }
 
 // ── the inspector's head ─────────────────────────────────────────────────
@@ -3221,35 +3256,6 @@ function shownShowTileMode(host: TileSettingsHost): { mode: WatchShowTileMode; p
   const pending = host.uiState.get(pendingKey);
   const mode: WatchShowTileMode = (pending === "when" || pending === "template") && pending !== stored ? pending : stored;
   return { mode, pendingKey };
-}
-
-/** The Color section's line while folded: the tile's color in words. */
-function colorSummary(host: TileSettingsHost): TemplateResult | string {
-  if (host.domainStyle === true) return "";
-  if (pickedMixed(host, (t) => watchTileIconSettings(t).color)) return "Mixed";
-  const stored = watchTileIconSettings(host.tile).color;
-  const own = tileOwnColor(host);
-  const ends = watchColorEnds(stored ?? kindDefaults(host).color);
-  const words = stored === undefined ? "Default" : ends?.to !== undefined && ends.to !== ends.from ? "Gradient" : (() => {
-    const w = ends?.from === undefined ? "" : colorWords(ends.from);
-    return w === "" || w.startsWith("#") ? "Your own color" : w.charAt(0).toUpperCase() + w.slice(1);
-  })();
-  return html`${own === undefined ? nothing : foldSwatch(own)}${words}`;
-}
-
-/** The Icon section's line while folded: the icon's name. */
-function iconSummary(host: TileSettingsHost): string {
-  const icon = watchTileIconSettings(host.tile).icon;
-  if (icon === undefined) return "Default";
-  if (icon === "") return "No icon";
-  const name = icon.replace(/^[a-z]+:/, "").replace(/[-_.]/g, " ");
-  return name.charAt(0).toUpperCase() + name.slice(1);
-}
-
-/** The Layout section's line while folded: the layout's name. */
-function layoutSummary(host: TileSettingsHost): string {
-  const look = arrangeLookOfKey(normalizeTileArrange(host.tile.arrange));
-  return look === "custom" ? "Your own" : ARRANGE_LOOKS.find((l) => l.id === look)?.label ?? "";
 }
 
 /** The Tap section's line while folded: what a tap does. */
@@ -5629,6 +5635,42 @@ export const tileSettingsStyles = css`
   }
   .ts-insp.ts-tabbed button.ts-row-more:hover { background: color-mix(in srgb, var(--wa-ink) 6%, transparent); }
   .ts-insp.ts-tabbed button.ts-row-more[aria-expanded="true"] { border-color: color-mix(in srgb, var(--wa-hue-purple, #a78bfa) 60%, transparent); }
+  /* The look's cards, by the part of the tile (Jesse's pick B, 2026-12-19):
+     two to a row where there is room, Layout across the whole width. */
+  .ts-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px; align-items: start; }
+  .ts-part {
+    container: part / inline-size; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px 12px; border-radius: 14px;
+    background: color-mix(in srgb, var(--wa-ink) 3.5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent);
+  }
+  .ts-part.full { grid-column: 1 / -1; }
+  .ts-part-h { display: flex; align-items: center; gap: 9px; margin: 0 0 2px; font: 620 13.5px/1.2 var(--wa-font); color: var(--wa-ink); }
+  .ts-part-h > .ts-dot { margin-left: -2px; }
+  /* The small tile, its part lit. */
+  .ts-dia { position: relative; flex: none; width: 34px; height: 24px; border-radius: 6px; background: color-mix(in srgb, var(--wa-ink) 16%, var(--wa-card, #1c1c1e)); }
+  .ts-dia::before, .ts-dia::after { content: ""; position: absolute; border-radius: 2px; background: #ffd36a; }
+  .ts-dia::after { display: none; }
+  .ts-dia[data-p=tile] { background: var(--ts-tile, #e08a2e); box-shadow: 0 0 0 2px #ffd36a; }
+  .ts-dia[data-p=tile]::before { display: none; }
+  .ts-dia[data-p=icon]::before { left: 13px; top: 4px; width: 8px; height: 11px; border-radius: 4px 4px 2px 2px; }
+  .ts-dia[data-p=name]::before { left: 5px; right: 5px; bottom: 4px; height: 4px; }
+  .ts-dia[data-p=value]::before { left: 4px; top: 3px; width: 11px; height: 4px; }
+  .ts-dia[data-p=value]::after { display: block; left: 4px; right: 4px; bottom: 4px; height: 2px; }
+  .ts-dia[data-p=layout]::before { inset: 4px; background: none; border: 1.5px dashed #ffd36a; border-radius: 3px; }
+  /* Inside a card nothing gets a box of its own. */
+  .ts-part :is(.ts-top.ts-look-lead, .ts-run, fieldset.ts-body.ts-rows) { gap: 6px; padding: 0; margin: 0; background: none; box-shadow: none; border: 0; }
+  .ts-insp.ts-tabbed .ts-part :is(.ts-look-lead > *, .ts-run[data-group="back"] .ts-sec, .ts-row, .ts-row-x) {
+    padding: 6px 0 !important; margin: 0; border-radius: 0; background: none !important; box-shadow: none !important;
+  }
+  .ts-insp.ts-tabbed .ts-part :is(.ts-look-lead > *, .ts-run .ts-sec, .ts-row) + :is(*) { border-top: 1px solid color-mix(in srgb, var(--wa-line) 70%, transparent) !important; }
+  .ts-insp.ts-tabbed .ts-part .ts-row-x { border-top: 0 !important; padding-top: 0 !important; }
+  .ts-part .ts-run-h { display: none; }
+  /* The card names the icon and the name: their rows need not. */
+  .ts-insp.ts-tabbed .ts-part:is([data-p=icon], [data-p=name]) .ts-row-n > b { display: none; }
+  .ts-part .ts-look-lead > .ts-top-row { grid-template-columns: minmax(0, 1fr); }
+  @container part (width < 440px) {
+    .ts-insp.ts-tabbed .ts-row { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "n sw . more" "color size size size" "style style style style"; }
+    .ts-insp.ts-tabbed .ts-row-c[data-cell="style"], .ts-insp.ts-tabbed .ts-row-c[data-cell="style"].wide { grid-row: 3; }
+  }
   /* A narrow card: the name row wraps its controls under it. */
   @container insp (width < 440px) {
     .ts-insp.ts-tabbed .ts-row { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "n sw . more" "color size size size" "style style style style"; }

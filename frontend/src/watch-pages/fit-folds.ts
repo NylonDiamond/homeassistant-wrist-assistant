@@ -32,6 +32,8 @@ export interface FoldSpec {
   wide?: boolean;
   /** Never opened by the fit: only the person opens it. */
   folded?: boolean;
+  /** No head to fold it by: its body always shows (the tile's look cards). */
+  bare?: boolean;
   body: TemplateResult | typeof nothing;
 }
 
@@ -102,6 +104,11 @@ export function renderFoldList(
 }
 
 function renderFold(uiState: Map<string, unknown>, s: FoldSpec, requestUpdate: () => void): TemplateResult {
+  if (s.bare === true) {
+    return html`<section class=${`ff open bare${s.wide === true ? " wide" : ""}`} data-fit=${s.key} data-folded="1" style=${`--h:${s.hue}`} aria-label=${s.title}>
+      <div class="ff-bare">${s.body}</div>
+    </section>`;
+  }
   const open = foldOpen(uiState, s.key);
   const toggle = () => { uiState.set(s.key, !open); requestUpdate(); };
   return html`<section class=${`ff${open ? " open" : ""}${s.wide === true ? " wide" : ""}`} data-fit=${s.key} data-folded=${s.folded === true ? "1" : nothing} style=${`--h:${s.hue}`}>
@@ -263,6 +270,9 @@ export const fitFoldStyles = css`
   .ff.open .ff-ch { transform: rotate(90deg); color: color-mix(in srgb, var(--h) 70%, var(--wa-ink)); }
   .ff-b { padding: 10px 14px 16px; min-width: 0; animation: ts-reveal .18s ease-out; }
   .ff-b[hidden] { display: none; }
+  /* A section with no head: its body on the list's own ground. */
+  .ff.bare, .ff.bare.open { background: none; }
+  .ff-bare { padding: 12px; min-width: 0; }
   /* What a section holds stands on its tint: no card of its own. */
   .ff-b :is(.ts-top, .ts-sec, .ts-top-row, .ts-grp, .ts-run) { background: transparent !important; box-shadow: none !important; border-color: transparent !important; }
   .ff-b .ts-run-h, .ff-b > .ts-grp > .ts-grp-h, .ff-b > .pe-pg-devs > .ts-top-lab { display: none; }
