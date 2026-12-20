@@ -154,7 +154,7 @@ describe("Home's picked device", () => {
   it("names the device, its owner and its sync state at the top of its column, with no count buttons", () => {
     expect(hero).toContain(`<div class="hb-dstage"><div class="hb-device" aria-hidden="true">\${art}</div></div>`);
     expect(hero).toContain("<h2>${row.name}</h2>");
-    expect(hero).toContain("${whose} · ${facts}");
+    expect(hero).toContain("${[whose, ...facts].map((f) => html`<span>${f}</span>`)}");
     expect(hero).not.toContain("hb-call");
     expect(home).toContain("this.renderDeviceHero(row, groups, elapsed))}");
   });

@@ -117,7 +117,7 @@ export function renderLineupGroup(g: LineupGroup, initialOpen = false, look: Lin
   }
   const shots = g.lines.slice(0, 3);
   const row = look === "row";
-  return html`<details class="collection ${row ? "hl-row" : ""}" data-kind=${g.key} data-count=${shots.length} ?open=${initialOpen} style=${`--tint:${g.hue}`}>
+  return html`<details class=${row ? "collection hl-row" : "collection"} data-kind=${g.key} data-count=${shots.length} ?open=${initialOpen} style=${`--tint:${g.hue}`}>
     <summary>
       <span class="art" aria-hidden="true" inert>
         ${row || shots[0]?.picture === undefined ? html`<span class="stamp">${uiIcon(g.icon)}</span>`

@@ -346,15 +346,16 @@ describe("the panel's wiring", () => {
 
   it("keeps phone addresses in Connection with an Overview fallback", () => {
     expect(detail).toContain(`const showAddresses = hasConnection ? group === "connection" : own === undefined || group === "pairing";`);
-    expect(detail).toContain("renderDeviceStack(tab, expanded, html`${addresses}${body}`, onGo)");
+    expect(detail).toContain("{ openKey, body: html`${addresses}${body}` }");
     expect(detail).toContain(`const addresses = showAddresses && row.kind === "iphone" && !stop
       ? this.renderHomeAddresses(ownerId, ownerIsAndroid(this.ownerOf(ownerId)) ? "android" : row.kind) : nothing;`);
     expect(detail).not.toContain(`row.kind === "watch" && !this.deviceForgetAsk`);
     expect(detail).not.toContain("ADDRESSES_BUTTON");
     expect(SOURCE).not.toContain("ADDRESSES_BUTTON");
-    // On What's on it, over the lineup; the transient info is drawn above.
+    // Over the device's page while no row is open; the transient info is
+    // drawn above.
     expect(detail.indexOf(`html\`<div class="hb-info">`)).toBeGreaterThan(-1);
-    expect(detail).toContain("html`${addresses}${this.renderHomeLineup(row)}`");
+    expect(detail).toContain("html`${openKey === undefined ? addresses : nothing}${this.renderDeviceBoard(row, settingsCard)}`");
     expect(detail).toContain("renaming || this.deviceForgetAsk || gone ? html`<div class=\"hb-info\">");
   });
 

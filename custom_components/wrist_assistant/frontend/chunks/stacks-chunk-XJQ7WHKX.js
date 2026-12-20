@@ -4,7 +4,7 @@ import{c as h}from"./stacks-chunk-7DWKWG7H.js";import{kh as s}from"./stacks-chun
         ${e.change===void 0?n:i`<button type="button" class="hl-open" title=${e.change.title} @click=${e.change.onClick}>${e.change.label}${s("right")}</button>`}
       </div>
       ${x(e)}
-    </section>`;let t=e.lines.slice(0,3),a=r==="row";return i`<details class="collection ${a?"hl-row":""}" data-kind=${e.key} data-count=${t.length} ?open=${p} style=${`--tint:${e.hue}`}>
+    </section>`;let t=e.lines.slice(0,3),a=r==="row";return i`<details class=${a?"collection hl-row":"collection"} data-kind=${e.key} data-count=${t.length} ?open=${p} style=${`--tint:${e.hue}`}>
     <summary>
       <span class="art" aria-hidden="true" inert>
         ${a||t[0]?.picture===void 0?i`<span class="stamp">${s(e.icon)}</span>`:t.map(o=>i`<span class="piece"><span class="imprint">${o.picture}</span></span>`)}
