@@ -874,13 +874,16 @@ export class WaAllMenus extends LitElement {
     .am-head-acts .am-new-btn { margin-left: 0; }
     .am-surface { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; }
     /* One tool row: Cards or Board, then the device chips. */
-    .am-tools { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    /* The chips drop to a line of their own when less than 320px is left
+       beside the view switch, as on a phone, where they had squeezed to a
+       sliver between the switch and the amber chip. */
+    .am-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
     .am-tools .bd-view { padding: 3px; border-radius: 11px; }
     .am-tools .bd-view-opt { height: 28px; padding: 0 11px; border-radius: 8px; font-size: 12.5px; }
     .am-tools .bd-view-opt.on {
       background: light-dark(#d2eee7, #28443f); color: light-dark(#14594a, #b7f6e4);
     }
-    .am-tabs { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; }
+    .am-tabs { flex: 1 1 320px; min-width: 0; display: flex; align-items: center; gap: 6px; }
     .am-chips {
       flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
       -webkit-mask: linear-gradient(90deg, #000 92%, transparent); mask: linear-gradient(90deg, #000 92%, transparent);

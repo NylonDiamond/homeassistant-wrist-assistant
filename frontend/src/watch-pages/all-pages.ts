@@ -2237,11 +2237,14 @@ export class WaAllPages extends LitElement {
 
     /* One tool row, the Menus tab's: Cards or Board, then the chips. */
     .ap-surface { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-    .ap-tools { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    /* The chips drop to a line of their own when less than 320px is left
+       beside the view switch, as on a phone, where they had squeezed to a
+       sliver between the switch and the amber chip. */
+    .ap-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
     .ap-tools .bd-view { padding: 3px; border-radius: 11px; }
     .ap-tools .bd-view-opt { height: 28px; padding: 0 11px; border-radius: 8px; font-size: 12.5px; }
     .ap-tools .bd-view-opt.on { background: light-dark(#d2eee7, #28443f); color: light-dark(#14594a, #b7f6e4); }
-    .ap-tabs { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; }
+    .ap-tabs { flex: 1 1 320px; min-width: 0; display: flex; align-items: center; gap: 6px; }
     .ap-chips {
       flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
       -webkit-mask: linear-gradient(90deg, #000 92%, transparent); mask: linear-gradient(90deg, #000 92%, transparent);

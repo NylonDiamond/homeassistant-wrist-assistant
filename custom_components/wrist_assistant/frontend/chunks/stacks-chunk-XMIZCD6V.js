@@ -1,0 +1,78 @@
+import{jh as b}from"./stacks-chunk-V7FJAJ7E.js";import{b as w,f as p,i as c}from"./stacks-chunk-LCNNL3CX.js";var T="fit-folds:auto";function $(e){let t=e.get(T);return t instanceof Set?t:new Set}function H(e,t){let a=e.get(t);return typeof a=="boolean"?a:$(e).has(t)}function F(e,t){e.set(t,!0)}function L(e){return p`<span class="ff-ic" aria-hidden="true">${b(e)}</span>`}function q(e){return p`<i class="ff-sw" style=${`background:${e}`}></i>`}function A(e,t,a,r,f=""){let s=t.filter(i=>i!==c&&i.body!==c);if(s.length===0)return c;let d=(i,l)=>{let u=i.currentTarget.closest(".ff-wrap");H(e,l)||(e.set(l,!0),r()),requestAnimationFrame(()=>requestAnimationFrame(()=>{let o=typeof matchMedia=="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;u?.querySelector(`.ff[data-fit="${CSS.escape(l)}"]`)?.scrollIntoView({block:"start",behavior:o?"auto":"smooth"})}))};return p`<div class="ff-wrap ${f}" data-fit-ctx=${a}>
+    ${s.length<3?c:p`<nav class="ff-jump" aria-label="Go to a section">
+      ${s.map((i,l)=>p`<button type="button" class=${l===0?"ff-j on":"ff-j"} data-j=${i.key} style=${`--h:${i.hue}`}
+        @click=${u=>d(u,i.key)}><i aria-hidden="true"></i>${i.short??i.title}</button>`)}
+    </nav>`}
+    <div class="ff-list">${s.map(i=>E(e,i,r))}</div>
+  </div>`}function E(e,t,a){let r=H(e,t.key),f=()=>{e.set(t.key,!r),a()};return p`<section class=${r?"ff open":"ff"} data-fit=${t.key} style=${`--h:${t.hue}`}>
+    <button type="button" class="ff-h" aria-expanded=${r?"true":"false"} @click=${f}>
+      ${L(t.icon)}
+      <span class="ff-t">${t.title}${t.changed===!0?p`<i class="ff-dot" title="Not the default" aria-label="changed"></i>`:c}</span>
+      <span class="ff-sum">${t.summary??c}</span>
+      <span class="ff-ch" aria-hidden="true">${b("right")}</span>
+    </button>
+    <div class="ff-b" ?hidden=${!r}>${t.body}</div>
+  </section>`}var g=new WeakMap,y=new WeakSet;function k(e,t,a){if(e===null)return;if(!y.has(e)){if(y.add(e),typeof ResizeObserver<"u"){let o=e.clientHeight;new ResizeObserver(()=>{Math.abs(e.clientHeight-o)<2||(o=e.clientHeight,k(e,t,a))}).observe(e)}e.addEventListener("scroll",()=>j(e),{passive:!0})}let r=e.querySelector(".ff-wrap");if(r===null)return;let f=[...r.querySelectorAll(":scope > .ff-list > .ff")],s=`${r.dataset.fitCtx??""}|${f.map(o=>o.dataset.fit).join(",")}|${e.clientHeight}`;if(g.get(e)===s)return;g.set(e,s),setTimeout(()=>{g.get(e)!==s||e.scrollHeight<=e.clientHeight+1||(g.delete(e),k(e,t,a))},600);let d=getComputedStyle(e).overflowY,i=o=>t.get(o.dataset.fit??""),l=new Set;if(d!=="auto"&&d!=="scroll"){let o=f[0];o!==void 0&&i(o)===void 0&&l.add(o.dataset.fit??"")}else{let o=f.map(n=>({s:n,open:n.classList.contains("open"),body:n.querySelector(":scope > .ff-b")})),h=(n,x,v)=>{n.classList.toggle("open",v),x!==null&&(x.hidden=!v)};for(let n of o)h(n.s,n.body,i(n.s)===!0);let M=e.scrollTop,m=!1;for(let n of o)if(!(i(n.s)!==void 0||m)){if(h(n.s,n.body,!0),e.scrollHeight>e.clientHeight+1&&n!==o[0]){h(n.s,n.body,!1),m=!0;continue}l.add(n.s.dataset.fit??"")}for(let n of o)h(n.s,n.body,n.open);e.scrollTop=M}let u=$(t);u.size===l.size&&[...l].every(o=>u.has(o))||(t.set(T,l),a())}function j(e){let t=e.querySelector(".ff-wrap"),a=t?.querySelector(":scope > .ff-jump");if(t==null||a==null)return;let r=a.getBoundingClientRect().bottom+12,f=[...t.querySelectorAll(":scope > .ff-list > .ff")],s=f[0]?.dataset.fit;for(let d of f)d.getBoundingClientRect().top<=r&&(s=d.dataset.fit);e.scrollTop+e.clientHeight>=e.scrollHeight-2&&(s=f[f.length-1]?.dataset.fit??s);for(let d of a.querySelectorAll(".ff-j"))d.classList.toggle("on",d.dataset.j===s)}var I=w`
+  .ff-wrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  /* The jump row: one line of names that sticks to the column's top. */
+  .ff-jump {
+    position: sticky; top: 0; z-index: 4; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+    margin: -4px -4px 0; padding: 6px 4px 8px; background: var(--ff-bg, var(--wa-bg));
+  }
+  .ff-jump::-webkit-scrollbar { display: none; }
+  .ff-j {
+    flex: none; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px 0 10px;
+    border: 1px solid var(--edge, var(--wa-line)); border-radius: 999px; background: var(--sheet, var(--wa-card));
+    color: var(--sub, var(--wa-muted)); font: 520 12.5px var(--wa-font); cursor: pointer; white-space: nowrap;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .ff-j > i { width: 8px; height: 8px; border-radius: 50%; background: var(--h); }
+  .ff-j:hover { color: var(--wa-ink); }
+  .ff-j.on { color: var(--wa-ink); border-color: color-mix(in srgb, var(--h) 55%, transparent); background: color-mix(in srgb, var(--h) 18%, var(--sheet, var(--wa-card))); }
+  .ff-j:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+
+  /* The list: one card, its sections split by hairlines. */
+  .ff-list {
+    display: flex; flex-direction: column; min-width: 0; overflow: clip;
+    background: var(--sheet, var(--wa-card)); border: 1px solid var(--edge, var(--wa-line)); border-radius: 18px;
+  }
+  .ff { position: relative; min-width: 0; scroll-margin-top: 46px; }
+  .ff + .ff { border-top: 1px solid var(--edge, var(--wa-line)); }
+  /* Open: the head keeps the section's color, the body only a hint of it. */
+  .ff.open { background: color-mix(in srgb, var(--h) 2.5%, var(--sheet, var(--wa-card))); }
+  .ff.open > button.ff-h { background: color-mix(in srgb, var(--h) 11%, var(--sheet, var(--wa-card))); }
+  .ff.open > button.ff-h:hover { background: color-mix(in srgb, var(--h) 14%, var(--sheet, var(--wa-card))); }
+  .ff.open + .ff, .ff + .ff.open { border-top-color: color-mix(in srgb, var(--h) 22%, var(--edge, var(--wa-line))); }
+  button.ff-h {
+    display: flex; align-items: center; gap: 13px; width: 100%; min-height: 56px; padding: 10px 16px 10px 14px;
+    border: 0; background: none; color: var(--wa-ink); text-align: left; cursor: pointer; font: inherit;
+  }
+  button.ff-h:hover { background: color-mix(in srgb, var(--h) 7%, transparent); }
+  button.ff-h:focus-visible { outline: none; box-shadow: inset var(--wa-ring); border-radius: 18px; }
+  .ff-ic {
+    flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px;
+    background: var(--h); color: #fff;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(0 0 0 / .18);
+  }
+  .ff-ic svg { width: 17px; height: 17px; }
+  .ff-t { display: inline-flex; align-items: center; gap: 7px; flex: none; font: 580 14.5px/1.2 var(--wa-font); letter-spacing: -.012em; }
+  .ff-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ts-blue, var(--wa-hue-blue, #4c8dff)); }
+  .ff-sum {
+    flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 7px;
+    color: var(--sub, var(--wa-muted)); font: 450 13px var(--wa-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ff.open .ff-sum { visibility: hidden; }
+  .ff-sw { flex: none; width: 12px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .18); }
+  .ff-ch { flex: none; display: inline-flex; color: var(--sub, var(--wa-muted)); transition: transform .2s ease-out; }
+  .ff-ch svg { width: 15px; height: 15px; }
+  .ff.open .ff-ch { transform: rotate(90deg); color: color-mix(in srgb, var(--h) 70%, var(--wa-ink)); }
+  .ff-b { padding: 10px 14px 16px; min-width: 0; animation: ts-reveal .18s ease-out; }
+  .ff-b[hidden] { display: none; }
+  /* What a section holds stands on its tint: no card of its own. */
+  .ff-b :is(.ts-top, .ts-sec, .ts-top-row, .ts-grp, .ts-run) { background: transparent !important; box-shadow: none !important; border-color: transparent !important; }
+  .ff-b .ts-run-h, .ff-b > .ts-grp > .ts-grp-h, .ff-b > .pe-pg-devs > .ts-top-lab { display: none; }
+  .ff-b :is(.ts-top-row, .ts-sec) + :is(.ts-top-row, .ts-sec) { border-top: 1px solid var(--edge, var(--wa-line)) !important; border-radius: 0; }
+  /* The page's Layout: one well per screen, in the section's tint. */
+  .ff-b .settings-devices .pe-screen-lines { background: color-mix(in srgb, var(--h) 3%, light-dark(#fff, #12151a)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--h) 10%, var(--edge, var(--wa-line))); }
+  @media (prefers-reduced-motion: reduce) { .ff-b { animation: none; } .ff-ch, .ff-j { transition: none; } }
+`;export{H as a,F as b,L as c,q as d,A as e,k as f,I as g};

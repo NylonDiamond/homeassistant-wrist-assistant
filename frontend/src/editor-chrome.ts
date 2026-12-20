@@ -1217,9 +1217,11 @@ const litStageRun = css`
     /* The tools: a floating pill centred at the stage's foot, under the
        watch and its hint. It stays in the flow (moved last by order) rather
        than floating over the stage, so however it wraps on a narrow stage
-       the stage grows to hold it and it never covers the watch. */
+       the stage grows to hold it and it never covers the watch. Layer 6:
+       over the stage's own layers (up to 5), under each editor's sticky
+       bar (.pe-top, 7), which it painted over on a scrolled phone. */
     .canvas-card.lit .stage-area > .stage-tools {
-      order: 9; align-self: center; position: relative; top: auto; z-index: 8;
+      order: 9; align-self: center; position: relative; top: auto; z-index: 6;
       margin: 8px 0 0; height: auto; min-height: 40px; width: max-content; max-width: calc(100% - 8px);
       display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; row-gap: 4px; padding: 4px;
       border-radius: 14px; background: var(--wa-card); border: 1px solid var(--wa-line-strong);
