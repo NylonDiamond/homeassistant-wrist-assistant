@@ -1478,7 +1478,7 @@ describe("devices first in the map editor", () => {
     expect(phonePage.items.map((t) => t.entityId)).toEqual([`home_map.${FLOOR}`]);
     // The step is done, and the card stays to say so, with the page's link.
     shown = text();
-    expect(shown).toContain('<span class="hme-h-end">3 of 3 done</span>');
+    expect(shown).toMatch(/<span class="ff-t">Finish your map<\/span>\s*<span class="ff-sum">3 of 3 done<\/span>/);
     click("Open it");
     expect(opened).toEqual(["NEW1"]);
     // The watch gets a page with one Home map tile.

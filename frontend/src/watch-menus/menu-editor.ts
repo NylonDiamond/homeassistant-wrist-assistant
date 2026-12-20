@@ -26,7 +26,7 @@
 //
 // The bar's name renames the menu, its ··· menu deletes one no device uses,
 // and its devices pill says which devices use it, with a check each in its
-// list (`menu-devices.ts`), which moves that device to this menu.
+// list (`menu-device-pick.ts`), which moves that device to this menu.
 //
 // The panel loads this module on its own, with one `import()`, when it opens
 // a library menu (`hook.ts`). Nothing it imports may import `icons.ts`.
@@ -164,7 +164,7 @@ import { fitFoldStyles, fitFolds } from "../watch-pages/fit-folds.js";
 import { hintsOn, pageFrameStyles, renderBarMeta, renderHintsButton, renderNameInPlace, renderSaveState, renderSwitcherButton, renderUndoRedo, setHintsOn } from "../watch-pages/page-frame.js";
 import { libraryItemPath, navigatePanel } from "../shell.js";
 import { MENU_KIND_HUE, MENU_KIND_ICON } from "./menu-hues.js";
-import { MENU_DEVICES_QUESTION, menuDeviceRows, menuDevicesStyles, menuDevicesWord, menuOnDevicesText, renderDeviceDots, renderMenuDevicesList } from "./menu-devices.js";
+import { MENU_DEVICES_QUESTION, menuDeviceRows, menuDevicesStyles, menuDevicesWord, menuOnDevicesText, renderDeviceDots, renderMenuDevicesList } from "./menu-device-pick.js";
 import { menuStageStyles, renderMenuHowTo, renderMenuStage, renderMenuStageFoot, renderMenuStageTools } from "./menu-stage.js";
 import { watchMenusReplacedText, watchMenusSaveNote } from "./save-note.js";
 import type { MenuVoiceContext } from "./slot-voice.js";
@@ -1379,7 +1379,7 @@ export class WaMenuEditor extends LitElement {
   }
 
   /** The devices pill: the dots of the devices that use the menu and "On 3
-   * devices"; open, the list with a check per device (`menu-devices.ts`).
+   * devices"; open, the list with a check per device (`menu-device-pick.ts`).
    * Nothing before the library or the menu are read. */
   private renderBarDevices(used: LibraryMenu | undefined): TemplateResult | typeof nothing {
     const store = this.lib.store;

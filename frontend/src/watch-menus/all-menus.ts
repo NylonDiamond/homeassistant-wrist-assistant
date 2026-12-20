@@ -7,7 +7,7 @@
 // ground, its name and slot count, then the devices that use it as colored
 // dots (mock "Menus tab", docs/panel-other-pages-mocks-2026-12 in the app
 // repo). A press on the dots opens a small list on the card, a box per device
-// (`menu-devices.ts`): a device uses one menu of each kind, so ticking one has
+// (`menu-device-pick.ts`): a device uses one menu of each kind, so ticking one has
 // it use this menu from now on, and unticking one sends it back to the
 // standard menu. The whole card opens its menu in the menu editor. A menu no
 // device uses can be deleted from its card. Each section, Anywhere menus and
@@ -82,7 +82,7 @@ import { copyMenuName } from "../watch-pages/library-editing.js";
 import { keptWatchMenusDraft } from "./draft.js";
 import "./menu-thumbs.js";
 import { MENU_KIND_HUE, MENU_KIND_ICON } from "./menu-hues.js";
-import { menuDeviceRows, menuDevicesStyles, menuDevicesWord, renderDeviceDots, renderMenuDevicesList } from "./menu-devices.js";
+import { menuDeviceRows, menuDevicesStyles, menuDevicesWord, renderDeviceDots, renderMenuDevicesList } from "./menu-device-pick.js";
 import type { MenusDocument } from "./model.js";
 
 /** How tall a card's picture of its menu is, in CSS pixels. */
