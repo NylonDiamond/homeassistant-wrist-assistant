@@ -182,7 +182,7 @@ describe("the inspector", () => {
     // No head: the page's sections, with the row of their names on top.
     expect(text).not.toContain(`class="insp-head"`);
     expect(text).toContain(`aria-label="Go to a section"`);
-    for (const title of ["Rows", "Text", "Background and spacing", "Reset to defaults"]) expect(text).toContain(title);
+    for (const title of ["Rows", "Text", "Background", "Reset to defaults"]) expect(text).toContain(title);
     // Row style, layout, icon, size and font as picture buttons, weight as
     // a segmented control: every choice named and marked when picked.
     for (const label of ["Style: Pill Outline", "Layout: Two Column", "Icon: Hidden", "Size: Large", "Font: Serif", "Weight: Bold"]) expect(text).toContain(label);

@@ -1044,7 +1044,7 @@ function lookSections(host: StatusPagesViewHost, page: JsonObject): FoldSpec[] {
       </fieldset>`,
     },
     {
-      key: SP_SECTION.more, title: "Background and spacing", short: "Background", icon: "look", hue: SP_HUE.more,
+      key: SP_SECTION.more, title: "Background", icon: "look", hue: SP_HUE.more,
       summary: moreSummary === "" ? (moreChanged ? "Changed" : "Defaults") : moreSummary, changed: moreChanged,
       body: html`<fieldset class="sp-body" ?disabled=${host.busy} aria-label="Background and spacing">
         ${statusStyleFields().filter((f) => !PICTURE_KEYS.has(f.key)).map((f) => renderStyleField(host, pageId, page, f))}
