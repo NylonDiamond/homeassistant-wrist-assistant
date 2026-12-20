@@ -227,6 +227,14 @@ function renderWholePage(host: TileSettingsHost, look: ArrangeLook): TemplateRes
     @click=${() => askWholePage(host, look)}>Use on whole page</button></div>`;
 }
 
+/** The Layout section as the top of a tile's settings: the tile's own fields
+ * (its name, where it shows, what it controls) go under the live tile, and
+ * `thumb` is the tile drawn small for when there is no live one to drag on. */
+export interface ArrangeBench {
+  fields: TemplateResult;
+  thumb: TemplateResult | typeof nothing;
+}
+
 /**
  * The Layout section's rows: a tile's reason when it can use no look, else the
  * looks, each drawn by `lookPicture`, with Use on whole page under a look lit,
@@ -240,8 +248,14 @@ export function renderArrangeSection(
   lookPicture?: (key: string, make: (tile: WatchPageTile) => WatchPageTile) => TemplateResult | typeof nothing,
   phoneModel?: () => OneLookPreviewModel | undefined,
   states?: () => TemplateResult | typeof nothing,
+  bench?: ArrangeBench,
 ): TemplateResult {
   const tile = host.tile;
+  // At the top of the tile's settings (`bench`): the tile first, then the
+  // tile's own fields, then the looks and the part's rows.
+  const thumbWell = bench === undefined || bench.thumb === nothing ? nothing : html`<div class="ts-arr-stage ts-bench-ed"><div class="ts-arr-pic ts-bench-thumb">${bench.thumb}</div></div>`;
+  const fields = bench === undefined ? nothing : html`<div class="ts-bench-fields">${bench.fields}</div>`;
+  const layLab = bench === undefined ? nothing : html`<div class="ts-top-lab ts-bench-lab"><span>Layout</span></div>`;
   const stored = watchTileArrange(tile);
   const source = sourceOf(host);
   const read = tileLooks(source, tile);
@@ -251,7 +265,8 @@ export function renderArrangeSection(
   const watchNote = onWatch !== undefined && arrangeFreeBlock(onWatch) !== undefined
     ? html`<div class="hint keep">On the watch, this tile uses Standard, because it is too small there for this layout.</div>` : nothing;
   if (read.looks.length === 0) {
-    return html`<div class="ts-arr">
+    return html`<div class=${bench === undefined ? "ts-arr" : "ts-arr ts-bench"}>
+      ${thumbWell}${fields}
       ${read.block === undefined ? nothing : html`<div class="hint keep">${read.block}${stored === undefined ? "" : " The layout stored on it is kept but not drawn."}</div>`}
       ${oldNote}
       ${read.block !== undefined && stored !== undefined ? html`<div class="ts-arr-foot">${resetButton("Clear the stored layout", "Clear the stored layout", () => clearStored(host))}</div>` : nothing}
@@ -279,7 +294,10 @@ export function renderArrangeSection(
     ${watchNote}
     ${oldNote}`;
   const whole = value === "custom" ? nothing : renderWholePage(host, value);
-  if (read.short) return html`<div class="ts-arr">${looks}${notes}${whole}</div>`;
+  if (read.short) {
+    return bench === undefined ? html`<div class="ts-arr">${looks}${notes}${whole}</div>`
+      : html`<div class="ts-arr ts-bench">${thumbWell}${fields}<div class="ts-arr-side">${layLab}${looks}${notes}${whole}</div></div>`;
+  }
   const base = arrangeBase(host, phoneModel);
   const model = arrangeFrame(source, base === stored ? tile : { ...tile, arrange: encodeTileArrange(base) })?.model;
   // Its place stays while a drag on the stage takes the live tile away for a moment.
@@ -289,6 +307,26 @@ export function renderArrangeSection(
   // The live tile and its tools stand behind Move the parts: most tiles keep
   // a ready made look. A tile with a layout of its own shows them at once,
   // and they stay open from tile to tile once asked for.
+  if (bench !== undefined) {
+    // The tile leads, so its tools are always there. While a drag on the
+    // stage takes the live tile away, the small one keeps its place.
+    const live = picture?.() ?? nothing;
+    return html`<div class="ts-arr ts-bench">
+      <div class="ts-arr-stage ts-bench-ed">
+        <div class="ts-arr-pic">${live === nothing ? bench.thumb : live}</div>
+        ${states?.() ?? nothing}
+        <div class="hint keep ts-arr-how">${pickedHidden
+          ? `The ${PART_WORDS[picked]} is hidden. Press its eye to show it.`
+          : "Drag a part to move it. Hold Option or Alt to place it freely."}</div>
+      </div>
+      ${fields}
+      <div class="ts-arr-side">${layLab}${looks}${notes}${whole}</div>
+      <div class="ts-arr-tools">
+        ${renderPartRow(host, base, model)}
+        ${renderCustomRows(host, base, model)}
+      </div>
+    </div>`;
+  }
   const toolsOpen = value === "custom" || host.uiState.get(ARRANGE_TOOLS_KEY) === true;
   const toggleTools = () => {
     if (host.uiState.get(ARRANGE_TOOLS_KEY) === true) host.uiState.delete(ARRANGE_TOOLS_KEY);

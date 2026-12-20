@@ -46,7 +46,7 @@
 
 import type { DesignerStartWith } from "./designer-start.js";
 import { editorStackStyles } from "./editor-stacks.js";
-import { fitFoldStyles, fitFolds, foldSwatch, renderFoldList } from "./fit-folds.js";
+import { fitFoldStyles, fitFolds, foldSwatch } from "./fit-folds.js";
 import { type DevicePlatform, gateVersion, platformNoun, platformNounTitle, platformOf } from "../device-platform.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
@@ -350,7 +350,9 @@ import {
   pageSettingsStyles,
   pageCard,
   pageLookTint,
-  renderPageLookCard,
+  pageSettingSummary,
+  renderPageReset,
+  renderPageSettingBody,
   watchPageSectionChanged,
   watchPageTryLabel,
   watchTriedPage,
@@ -512,6 +514,23 @@ const LOOK_STATE_W = 84;
 const HEAD_TILE_BOX = { width: 112, height: 84 } as const;
 /** The settings sheet's tile, in its bar, on a one column editor. */
 const SHEET_TILE_BOX = { width: 60, height: 40 } as const;
+/** The tile at the top of its settings while it has no live one to drag on. */
+const BENCH_TILE_BOX = { width: 240, height: 150 } as const;
+/** The sheet as a bar at the foot only, CSS px. */
+const SHEET_PEEK = 74;
+/** The page bar's buttons, by what each opens. */
+type PageTray = "theme" | "background" | "title" | "more";
+const PAGE_TRAY_TITLES: Readonly<Record<PageTray, string>> = {
+  theme: "The page's theme",
+  background: "The page's background",
+  title: "The page's title",
+  more: "More of the page's settings",
+};
+/** Where this browser keeps that the stage's first note was read. */
+const COACH_KEY = "wa-page-editor-coach";
+function readCoachDone(): boolean {
+  try { return globalThis.localStorage?.getItem(COACH_KEY) === "1"; } catch { return false; }
+}
 /** The settings sheet's half height, as a share of the editor's, and the
  * least it is: the stage keeps the rest. */
 const SHEET_HALF = 0.56;
@@ -1071,6 +1090,16 @@ export class WaPageEditor extends LitElement {
   private sizeObserver?: ResizeObserver;
   /** The settings sheet (a phone, a tile picked) pulled up to the bar. */
   @state() private sheetFull = false;
+  /** The sheet as a bar at the foot only: the tile picked for the person
+   * when the page opened (`firstPickDue`), until they open it. */
+  @state() private sheetPeek = false;
+  /** Which of the page's settings is open under the page bar. */
+  @state() private pageTray?: PageTray;
+  /** The note on the stage that says a tile is clicked to edit it, until
+   * the first click on one (kept in this browser). */
+  @state() private coachDone = readCoachDone();
+  /** A page was just opened: its first tile is picked once it is read. */
+  private firstPickDue = false;
   /** The tile the sheet last brought into view on the stage. */
   private sheetTileShown: string | undefined;
   /** When the sheet's last drag ended, so the click that follows it on the
@@ -1420,6 +1449,19 @@ export class WaPageEditor extends LitElement {
     if (this.selectedTileId !== undefined && (page === undefined || isMapWatchPage(page) || this.tileOn(page, this.selectedTileId) === undefined)) {
       this.selectedTileId = undefined;
     }
+    // A page just opened shows its first tile's settings (Jesse, 2026-12-20:
+    // a new person sees a tile and what can be changed on it). On a phone it
+    // waits as a bar at the foot, so the page is in full view.
+    if (this.firstPickDue && page !== undefined) {
+      this.firstPickDue = false;
+      if (this.selectedTileId === undefined && this.multi.size === 0 && this.editableTilePage(page)) {
+        const first = this.readingIds(page)[0];
+        if (first !== undefined) {
+          this.selectedTileId = first;
+          this.sheetPeek = true;
+        }
+      }
+    }
     if (page !== undefined && isMapWatchPage(page) && this.multi.size > 0) this.multi = new Set();
     this.reconcilePick(page);
     // A tile that goes away (a delete, an undo) takes its pointerleave with it.
@@ -1573,9 +1615,19 @@ export class WaPageEditor extends LitElement {
   private selectTile(tileId: string | undefined): void {
     const wasMulti = this.multi.size > 0;
     if (wasMulti) this.multi = new Set();
+    // A tile picked by the person opens its settings, and the note that
+    // says how is no longer needed.
+    this.sheetPeek = false;
+    if (tileId !== undefined) this.endCoach();
     if (tileId === this.selectedTileId && !wasMulti) return;
     this.leaveTile();
     this.selectedTileId = tileId;
+  }
+
+  private endCoach(): void {
+    if (this.coachDone) return;
+    this.coachDone = true;
+    try { globalThis.localStorage?.setItem(COACH_KEY, "1"); } catch { /* a private window */ }
   }
 
   /**
@@ -1717,6 +1769,9 @@ export class WaPageEditor extends LitElement {
       const selection = keptWatchPagesSelection(key);
       this.selectedPageId = selection.pageId;
       this.selectedTileId = selection.tileId;
+      this.firstPickDue = true;
+      this.sheetPeek = false;
+      this.pageTray = undefined;
       this.multi = new Set();
       this.renaming = undefined;
       this.pickerOpen = false;
@@ -3725,7 +3780,7 @@ export class WaPageEditor extends LitElement {
         ${this.renderBarTicks(page)}`}
       <span class="spacer"></span>
       <div class="pe-bar-right">
-        ${compact || page === undefined || !this.editableTilePage(page) || (this.selectedTileId === undefined && !this.multiPicked) ? nothing
+        ${compact || page === undefined || !this.editableTilePage(page) ? nothing
           : html`<button type="button" class="tb-btn pe-bar-add" title="Add a tile to this page" ?disabled=${this.saving}
               @click=${() => this.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>`}
         <span class="pe-bar-div" aria-hidden="true"></span>
@@ -3919,9 +3974,10 @@ export class WaPageEditor extends LitElement {
     const stage = drawnPage ? this.renderStage(drawnPage, pages, owner, tile) : undefined;
     const sheet = page !== undefined && this.sheetOn(page);
     const columns = this.stacked ? "cols-1" : this.splitLook ? "pe-wide split-look" : "pe-wide";
-    return html`<div class="layout pe-layout ${columns}${sheet ? " pe-sheeted" : ""}"
+    return html`<div class="layout pe-layout ${columns}${sheet ? " pe-sheeted" : ""}${sheet && this.sheetPeeking ? " pe-peek" : ""}"
       style=${this.inspectorColumnStyle()}>
       <div class="column canvas">
+        ${page === undefined ? nothing : this.renderPageBar(page, stage?.settings ?? [])}
         ${stage?.canvas ?? html`<div class="card canvas-card pe-no-page">
             <p class="pe-muted">${listed.length === 0 ? "Add a page to start." : "Pick a page."}</p>
           </div>`}
@@ -3929,7 +3985,7 @@ export class WaPageEditor extends LitElement {
       ${this.renderGutter()}
       <div class="column inspector card">
         ${sheet && page !== undefined ? this.renderSheetBar(page, tile) : nothing}
-        ${page ? this.renderInspector(page, tile, pages, stage?.settings) : nothing}
+        ${page ? this.renderInspector(page, tile, pages) : nothing}
       </div>
     </div>`;
   }
@@ -4507,7 +4563,7 @@ export class WaPageEditor extends LitElement {
     const settings: TemplateResult[] = [];
     const canvas = html`<div class="card canvas-card lit pe-canvas" aria-label="Page">
       <div class="stage-area pe-stage-area">
-        <div class="pe-stage-top">${this.renderTryPill()}</div>
+        <div class="pe-stage-top">${this.renderTryPill()}${this.renderCoach(page)}</div>
         ${status !== undefined || help !== undefined || fold ? html`<div class="under pe-under">
           ${status !== undefined ? html`<span class="tail">${status}</span>` : nothing}
           ${help !== undefined ? html`<span class="tail pe-hint">${help}</span>` : nothing}
@@ -4537,6 +4593,18 @@ export class WaPageEditor extends LitElement {
   private renderTryPill(): TemplateResult | typeof nothing {
     const label = watchTryLabel(this.uiState, this.draft?.document) ?? watchPageTryLabel(this.uiState, this.draft?.document, this.selectedPageId);
     return label === undefined ? nothing : html`<div class="pe-try-pill" role="status">${uiIcon("show")}<span>Previewing ${label} · click to keep</span></div>`;
+  }
+
+  /** The note over the stage for someone new to it: a tile is clicked to
+   * edit it. Gone for good after the first click on a tile, or its Close. */
+  private renderCoach(page: WatchPage): TemplateResult | typeof nothing {
+    if (this.coachDone || !this.editableTilePage(page) || watchPageTiles(page).length === 0 || this.asOnWatch) return nothing;
+    if (watchTryLabel(this.uiState, this.draft?.document) !== undefined || watchPageTryLabel(this.uiState, this.draft?.document, this.selectedPageId) !== undefined) return nothing;
+    return html`<div class="pe-coach" role="note">
+      <span class="pe-coach-ic" aria-hidden="true">${uiIcon("tap")}</span>
+      <span>Click a tile to edit it. Drag it to move it.</span>
+      <button type="button" class="pe-coach-x" aria-label="Close" title="Close" @click=${() => this.endCoach()}>${uiIcon("close")}</button>
+    </div>`;
   }
 
   /** Preview on, last in the stage's dock beside Live preview
@@ -5344,7 +5412,7 @@ export class WaPageEditor extends LitElement {
    * four groups (`renderTileCard`), which never fold. Help is the
    * editor bar's alone.
    */
-  private renderInspector(page: WatchPage, tile: WatchPageTile | undefined, pages: readonly WatchPage[], settings: readonly TemplateResult[] = []): TemplateResult {
+  private renderInspector(page: WatchPage, tile: WatchPageTile | undefined, pages: readonly WatchPage[]): TemplateResult {
     // Add a tile takes the column, whatever is selected (`add-tile.ts`).
     if (this.addTileOpen) return html`${this.renderAddTileView()}`;
     const name = watchPageName(page);
@@ -5361,69 +5429,137 @@ export class WaPageEditor extends LitElement {
     }
     if (tile !== undefined) {
       return html`
-        <div class="insp-body pe-tile-body" data-help=${this.helpOn ? "on" : "off"}>${this.renderTileCard(page, tile, this.renderTileStrip(page, tile, pages))}</div>`;
+        <div class="insp-body pe-tile-body" data-help=${this.helpOn ? "on" : "off"}>${this.renderTileTop(page, tile)}${this.renderTileCard(page, tile, this.renderTileStrip(page, tile, pages))}</div>`;
     }
     // The page's own view has no head of its own, as a tile's has none: its
     // first card is the page (`renderPageCards`).
     return html`
       <div class="insp-body pe-tile-body" data-help=${this.helpOn ? "on" : "off"}>
-        ${this.renderPageCards(page, this.editorHost(page), pages, settings)}
+        ${this.renderPageCards(page)}
       </div>`;
   }
 
   /**
-   * The inspector with no tile selected: the page's own settings. First the
-   * page's real name, a plain field where people expect it (the bar's title
-   * sets the same name). On a smart page its Rules cards lead
-   * (`renderRulesCard`), on a map page its Map card (`renderMapCard`). Then
-   * the Look card (`renderPageLookCard`: Theme, Background, Page title, Reset
-   * page) and the On the watch card (`renderOnWatchCard`), a line saying how
-   * to reach a tile, and Delete page.
+   * The inspector with no tile selected (Jesse's pick B, 2026-12-20: the
+   * right side is always the tile, the page's own settings are the bar over
+   * the stage, `renderPageBar`). A page of tiles says in large words to click
+   * a tile, or, empty, what a tile is, with Add a tile. An auto page shows
+   * its rules (`renderRulesCard`), a map page its Map card (`renderMapCard`).
    */
-  private renderPageCards(page: WatchPage, host: WatchPagesEditorHost | undefined, pages: readonly WatchPage[] = [], settings: readonly TemplateResult[] = []): TemplateResult {
-    const id = watchPageId(page);
+  private renderPageCards(page: WatchPage): TemplateResult {
     const editable = this.editableTilePage(page);
     const tint = pageLookTint(page);
-    const theme = watchPageSettings(page).theme;
-    const names = this.pageDeviceNames(id);
-    const devices = names.length === 0 ? "On no device yet" : names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
-    const watchWord = deviceWord(this.linkKind, this.phonePlatform);
+    const plain = !isSmartWatchPage(page) && !isMapWatchPage(page);
     return html`<div class="pe-page-insp">
       ${this.lib.library === undefined ? nothing : renderLibraryWaitOuts(this.hass, this.ownerList, this.lib.library, "pages")}
-      ${editable ? html`<div class="studio-heading">
-        <h2>Page settings</h2>
-        <button type="button" class="pe-start-add" ?disabled=${this.busy} title=${this.saving ? SAVING_TEXT : "Add a tile to this page"}
-          @click=${() => this.openAddTile()}>${uiIcon("plus")}<span>Add tile</span></button>
-      </div>` : nothing}
       <div class="ts-root ts-insp pe-pg pe-pg-list" style=${tint === undefined ? nothing : `--ts-tile:${tint}`}>
         ${this.renderRulesCard(page)}
         ${this.renderMapCard(page)}
-        ${editable ? nothing : html`<div class="pe-rows-h">This page</div>`}
-        ${editable && this.headDrawn ? nothing : html`<div class="pe-rows"><div class="pe-row pe-row-name">${renderNameRow(this.nameField(page))}</div></div>`}
-        ${host === undefined ? nothing : this.renderSwitcherRow(host)}
-        ${renderFoldList(this.uiState, [
-          settings.length === 0 ? nothing : { key: "pe-page-row:layout", title: "Layout", icon: "sliders", hue: "#3f7fd6",
-            summary: editable ? "Fit to screen and tile spacing" : "Screen options", body: html`<div class="settings-devices">${settings}</div>` },
-          { key: "pe-page-row:devices", title: "Devices", icon: "watch", hue: "#8a6ce0", summary: devices, body: this.renderDevicesCard() },
-          host === undefined ? nothing : { key: "pe-page-row:look", title: "Colors and background", short: "Colors", icon: "look", hue: "#d68a22",
-            summary: html`${tint === undefined ? nothing : foldSwatch(tint)}${theme === "" ? "Home Assistant's colors" : watchThemeDisplayName(theme)}`,
-            body: renderPageLookCard(host), changed: watchPageSectionChanged(page, "theme") },
-          // An auto page or a map page keeps its own section, with the way
-          // back to a page of tiles. A page of tiles has none: its kind is
-          // picked when it is made (the New page sheet's starts).
-          !isSmartWatchPage(page) && !isMapWatchPage(page) ? nothing
-            : { key: "pe-page-row:watch", title: isSmartWatchPage(page) ? AUTO_PAGE_WORDS.kind : WATCH_MAP_PAGE_WORDS.kind, icon: isSmartWatchPage(page) ? "states" : "place", hue: "#d9577a",
-              // An auto page's options wait folded: its rules are what matter.
-              ...(isSmartWatchPage(page) ? { folded: true, title: "Auto page options", short: "Options" } : {}),
-              summary: isSmartWatchPage(page) ? "Updates, tile size, order" : "A map page",
-              body: this.renderOnWatchCard(page, host), changed: watchPageSectionChanged(page, "page") },
-        ], `page:${id}`, () => this.requestUpdate())}
-        ${editable && watchPageTiles(page).length ? html`<div class="studio-tip">${uiIcon("tap")}<span>Select a tile in the preview to edit it. Drag to move it.</span></div>` : nothing}
-        <div class="pe-pg-end" role="group" aria-label="The whole page">
-          ${editable && watchPageTiles(page).length > 0 ? nothing : this.renderNoTileCard(page)}
-          <button type="button" class="ghost pe-strip-del pe-del-page" title="Delete the page from every device" @click=${() => this.askDelete(id)}>Delete page</button>
+        ${editable ? this.renderPickATile(page) : plain ? this.renderNoTileCard(page) : nothing}
+      </div>
+    </div>`;
+  }
+
+  /** The right side of a page of tiles while none is picked: how to pick
+   * one, or on an empty page what a tile is, and Add a tile. */
+  private renderPickATile(page: WatchPage): TemplateResult {
+    const empty = watchPageTiles(page).length === 0;
+    return html`<div class="pe-pick ${empty ? "empty" : ""}">
+      <span class="pe-pick-pic" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <h3 class="pe-pick-h">${empty ? "This page has no tiles yet" : "Click a tile to edit it"}</h3>
+      <p class="pe-pick-p">${empty
+        ? "A tile is one button for one thing in your home: a light, a lock, a camera. Add one, then click it to change what it does and how it looks."
+        : "Its settings show here. Drag a tile to move it, or its corner to resize it. The page's own settings are in the bar over the preview."}</p>
+      <button type="button" class="pe-pick-add" ?disabled=${this.busy} title=${this.saving ? SAVING_TEXT : "Add a tile to this page"}
+        @click=${() => this.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>
+    </div>`;
+  }
+
+  /**
+   * The page bar over the stage: the page's own settings, so the right side
+   * is the tile's alone. Theme, Background and Title say what each is now;
+   * a press opens it in a tray under the bar, which moves the stage down, so
+   * nothing covers the page while a theme is pointed at. More holds the
+   * rest: each device, the order and Fit to screen, the page switcher, an
+   * auto or map page's options, Reset page and Delete page.
+   */
+  private renderPageBar(page: WatchPage, settings: readonly TemplateResult[]): TemplateResult {
+    const host = this.editorHost(page);
+    const open = this.pageTray;
+    const tint = pageLookTint(page);
+    const flip = (id: PageTray) => () => { this.pageTray = open === id ? undefined : id; };
+    const button = (id: PageTray, label: string, now: TemplateResult | string, changed: boolean) => html`<button type="button" class=${`pb-btn${open === id ? " on" : ""}`} data-tray=${id}
+        aria-expanded=${open === id ? "true" : "false"} aria-controls="pb-tray" title=${PAGE_TRAY_TITLES[id]} @click=${flip(id)}>
+        ${label === "" ? nothing : html`<span class="pb-l">${label}</span>`}<span class="pb-v">${now}</span>${changed ? html`<i class="ff-dot" title="Not the default" aria-label="changed"></i>` : nothing}
+        <span class="pb-ch" aria-hidden="true">${uiIcon("down")}</span></button>`;
+    return html`<div class="pe-pbar-w">
+      <div class="pe-pbar" role="group" aria-label="This page">
+        <span class="pb-me">${uiIcon("pages")}<span>This page</span></span>
+        <div class="pb-btns">
+          ${host === undefined ? nothing : html`
+            ${button("theme", "Theme", html`${tint === undefined ? nothing : foldSwatch(tint)}${pageSettingSummary(page, "theme")}`, watchPageSectionChanged(page, "theme"))}
+            ${button("background", "Background", pageSettingSummary(page, "background"), watchPageSectionChanged(page, "background"))}
+            ${button("title", "Title", pageSettingSummary(page, "title"), watchPageSectionChanged(page, "title"))}`}
+          ${button("more", "", "More", watchPageSectionChanged(page, "page"))}
         </div>
       </div>
+      ${open === undefined ? nothing : html`<div class="pb-tray" id="pb-tray" data-tray=${open} role="group" aria-label=${PAGE_TRAY_TITLES[open]}>
+        ${this.renderPageTray(page, host, open, settings)}
+      </div>`}
+    </div>`;
+  }
+
+  /** What the page bar's open button holds. */
+  private renderPageTray(page: WatchPage, host: WatchPagesEditorHost | undefined, tray: PageTray, settings: readonly TemplateResult[]): TemplateResult | typeof nothing {
+    const tint = pageLookTint(page);
+    const style = tint === undefined ? nothing : `--ts-tile:${tint}`;
+    if (tray !== "more") {
+      return host === undefined ? nothing : html`<div class="ts-root ts-insp pe-pg pe-pg-list pb-set" style=${style}>
+        <div class="ps-part" data-section=${tray}>${renderPageSettingBody(host, tray)}</div>
+        ${tray === "theme" ? nothing : renderPageReset(host)}
+      </div>`;
+    }
+    const id = watchPageId(page);
+    const editable = this.editableTilePage(page);
+    const options = this.renderOnWatchCard(page, host);
+    const devices = this.renderDevicesCard();
+    const card = (cls: string, title: string, body: TemplateResult | typeof nothing) => (body === nothing ? nothing
+      : html`<section class=${`pb-card ${cls}`} aria-label=${title}><h4 class="pb-card-h">${title}</h4>${body}</section>`);
+    return html`<div class="ts-root ts-insp pe-pg pe-pg-list pb-more" style=${style}>
+      ${editable && this.headDrawn ? nothing : card("pb-name", "Name", html`<div class="pe-rows"><div class="pe-row pe-row-name">${renderNameRow(this.nameField(page))}</div></div>`)}
+      ${card("pb-devs", "On each device", devices === nothing ? nothing : html`<p class="pb-note">The chips at the top put this page on a device. Hide here keeps the page on a device, but leaves it out of that device's list.</p>${devices}`)}
+      ${settings.length === 0 ? nothing : card("pb-lay", editable ? "Order, Fit to screen and tile gap" : "Screen options", html`<div class="settings-devices">${settings}</div>`)}
+      ${host === undefined ? nothing : card("pb-sw", "Page switcher", this.renderSwitcherRow(host))}
+      ${card("pb-kind", isSmartWatchPage(page) ? "Auto page options" : WATCH_MAP_PAGE_WORDS.kind, options)}
+      <div class="pb-end" role="group" aria-label="The whole page">
+        ${host === undefined ? nothing : renderPageReset(host)}
+        <button type="button" class="ghost pe-strip-del pe-del-page" title="Delete the page from every device" @click=${() => this.askDelete(id)}>Delete page</button>
+      </div>
+    </div>`;
+  }
+
+  /** The tile's name as its pictures say it, else its kind's word. */
+  private tileShownName(tile: WatchPageTile): string {
+    return watchPreviewTileLabel(tile, { states: this.hass?.states, pages: this.draft === undefined ? [] : watchPagesOf(this.draft.document), catalog: this.pickerCatalog })
+      || tileKindLabel(tileKind(tileEntityId(tile)));
+  }
+
+  /** The first line of a tile's settings: that it is a tile, its name, which
+   * one of the page's it is, and the tiles before and after it in reading
+   * order. On a phone the sheet's bar says the same (`renderSheetBar`). */
+  private renderTileTop(page: WatchPage, tile: WatchPageTile): TemplateResult {
+    const ids = this.readingIds(page);
+    const at = ids.findIndex((id) => sameWatchId(id, tileIdOf(tile)));
+    const step = (by: number) => {
+      const next = ids[at + by];
+      if (next !== undefined) this.selectTile(next);
+    };
+    return html`<div class="pe-tile-top">
+      <span class="pe-tile-kick">Tile</span>
+      <b class="pe-tile-name">${this.tileShownName(tile)}</b>
+      ${at < 0 ? nothing : html`<span class="pe-tile-of">${at + 1} of ${ids.length}</span>
+        <button type="button" class="pe-step" title="The tile before" aria-label="The tile before" ?disabled=${at <= 0} @click=${() => step(-1)}>${uiIcon("left")}</button>
+        <button type="button" class="pe-step" title="The tile after" aria-label="The tile after" ?disabled=${at >= ids.length - 1} @click=${() => step(1)}>${uiIcon("right")}</button>`}
     </div>`;
   }
 
@@ -5818,6 +5954,8 @@ export class WaPageEditor extends LitElement {
           show: (state) => { this.editingValue = undefined; this.hoverState = undefined; this.setTestValue(tileEntityId(tile), state); },
         },
         head,
+        benchHead: this.renderTileStrip(page, tile, [], true),
+        benchThumb: this.renderLookStateFace(page, tile, undefined, BENCH_TILE_BOX),
         foot: this.renderTileFootRow(page, tile),
         tabs: true,
         splitLook: this.splitLook,
@@ -5856,8 +5994,31 @@ export class WaPageEditor extends LitElement {
   }
 
   /** Close the sheet: Add a tile closes, else the tile is let go. */
+  /** The sheet is a bar at the foot: a tile was picked for the person. */
+  private get sheetPeeking(): boolean {
+    return this.sheetPeek && !this.addTileOpen && !this.multiPicked;
+  }
+
+  /** Bring the sheet up from its bar. */
+  private openSheet(): void {
+    this.sheetPeek = false;
+    this.endCoach();
+  }
+
+  /** In the sheet, go to a part of the tile's settings. */
+  private sheetJump(selector: string): void {
+    const column = this.renderRoot.querySelector<HTMLElement>(".pe-layout > .column.inspector");
+    const to = column?.querySelector<HTMLElement>(selector);
+    if (column === null || column === undefined || to === null || to === undefined) return;
+    const bar = column.querySelector<HTMLElement>(".pe-sheet-bar");
+    const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+    const top = column.scrollTop + to.getBoundingClientRect().top - column.getBoundingClientRect().top - (bar?.offsetHeight ?? 0) - 8;
+    column.scrollTo({ top: Math.max(0, top), behavior: reduced ? "auto" : "smooth" });
+  }
+
   private closeSheet(): void {
     this.sheetFull = false;
+    this.sheetPeek = false;
     if (this.addTileOpen) this.addTileOpen = false;
     else this.selectTile(undefined);
   }
@@ -5884,10 +6045,29 @@ export class WaPageEditor extends LitElement {
       if (next !== undefined) this.selectTile(next);
     };
     const full = this.sheetFull;
+    // As a bar at the foot: the tile, its name and Edit, which brings the
+    // sheet up. A press on the grabber does the same.
+    if (this.sheetPeeking && one !== undefined) {
+      return html`<div class="pe-sheet-bar peek" @pointerdown=${this.onSheetGrab}>
+        <button type="button" class="pe-sheet-grab" aria-label="Open the tile's settings" title="Open the tile's settings"
+          @click=${() => { if (Date.now() - this.sheetDragEnd > 300) this.openSheet(); }}><i aria-hidden="true"></i></button>
+        <div class="pe-sheet-row">
+          <span class="pe-pin-pic" aria-hidden="true">${this.renderLookStateFace(page, one, undefined, SHEET_TILE_BOX)}</span>
+          <b class="pe-sheet-name">${name}</b>
+          <button type="button" class="pe-sheet-edit" title="Open this tile's settings" @click=${() => this.openSheet()}>Edit</button>
+        </div>
+      </div>`;
+    }
+    const jumps: readonly (readonly [string, string])[] = one === undefined ? [] : [
+      ["The tile", ".ts-tab-head"], ["What it does", '.ff[data-fit="tile-fold:tap"]'], ["How it looks", '.ff[data-fit="tile-fold:look"]'],
+    ];
     return html`<div class="pe-sheet-bar" @pointerdown=${this.onSheetGrab}>
       <button type="button" class="pe-sheet-grab" aria-label=${full ? "Make the settings shorter" : "Make the settings taller"}
         title=${full ? "Shorter, to see the page" : "Taller, for more settings"}
         @click=${() => { if (Date.now() - this.sheetDragEnd > 300) this.sheetFull = !full; }}><i aria-hidden="true"></i></button>
+      ${jumps.length === 0 ? nothing : html`<nav class="pe-sheet-jump" aria-label="Go to a part of the settings">
+        ${jumps.map(([label, to]) => html`<button type="button" class="pe-sheet-j" @click=${() => this.sheetJump(to)}>${label}</button>`)}
+      </nav>`}
       <div class="pe-sheet-row">
         ${one === undefined ? nothing : html`<span class="pe-pin-pic" aria-hidden="true">${this.renderLookStateFace(page, one, undefined, SHEET_TILE_BOX)}</span>`}
         <b class="pe-sheet-name">${name}</b>
@@ -5935,6 +6115,14 @@ export class WaPageEditor extends LitElement {
       sheet.classList.remove("dragging");
       sheet.style.removeProperty("height");
       if (u.type === "pointercancel") return;
+      if (this.sheetPeeking) {
+        // Pulled up from the bar at the foot: open, at the height let go at.
+        if (height > SHEET_PEEK + 40) {
+          this.openSheet();
+          this.sheetFull = height > (half + full) / 2;
+        }
+        return;
+      }
       if (height < half * 0.62) this.closeSheet();
       else this.sheetFull = height > (half + full) / 2;
     };
@@ -5953,9 +6141,12 @@ export class WaPageEditor extends LitElement {
     const on = page !== undefined && this.sheetOn(page);
     const { half, full } = this.sheetHeights();
     this.toggleAttribute("sheeted", on);
-    this.style.setProperty("--pe-sheet-h", `${this.sheetFull ? full : half}px`);
+    const peek = on && this.sheetPeeking;
+    this.style.setProperty("--pe-sheet-h", `${peek ? SHEET_PEEK : this.sheetFull ? full : half}px`);
     if (!on) this.sheetFull = false;
-    const id = on && !this.addTileOpen ? this.selectedTileId : undefined;
+    // A tile waiting in the bar at the foot is not brought up: the page
+    // stays where it is until its settings are opened.
+    const id = on && !peek && !this.addTileOpen ? this.selectedTileId : undefined;
     if (id === this.sheetTileShown) return;
     this.sheetTileShown = id;
     if (id === undefined) return;
@@ -6152,13 +6343,15 @@ export class WaPageEditor extends LitElement {
    * Duplicate, Copy look, Paste look and Delete, and the group line while the
    * tile is in a group. With no host (no draft yet), the way back alone.
    */
-  private renderTileStrip(page: WatchPage, tile: WatchPageTile, _pages: readonly WatchPage[]): TemplateResult {
-    const path = html`<button type="button" class="pe-path-back" title="Back to the page's settings (Esc)" @click=${() => this.selectTile(undefined)}><span class="pe-path-sep" aria-hidden="true">${uiIcon("left")}</span>Back to page</button>`;
+  private renderTileStrip(page: WatchPage, tile: WatchPageTile, _pages: readonly WatchPage[], bench = false): TemplateResult {
+    // The line the head keeps what is changed and Reset all on.
+    const path = html``;
     const host = this.tileSettingsHost(page, tile);
-    if (host === undefined) return html`<div class="pe-strip"><div class="ts-head ts-root" role="group" aria-label="Tile"><div class="ts-head-path">${path}</div></div></div>`;
+    if (host === undefined) return html`<div class="pe-strip"><div class="ts-head ts-root" role="group" aria-label="Tile"></div></div>`;
     return html`<div class="pe-strip">${renderTileHead(host, {
       path,
-      picture: this.renderLookStateFace(page, tile, undefined, HEAD_TILE_BOX),
+      // The live tile is the picture where the Layout section leads.
+      ...(bench ? {} : { picture: this.renderLookStateFace(page, tile, undefined, HEAD_TILE_BOX) }),
       below: this.editingOff(page) ? nothing : renderTileGroupLine(host, this.groupActions),
       screens: this.editingOff(page) ? nothing : this.renderTileScreens(page, tile),
     })}</div>`;

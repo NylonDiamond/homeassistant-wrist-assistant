@@ -283,11 +283,11 @@ import {
   watchTileIn,
   weightStyle,
 } from "./picture-choice.js";
-import { arrangeResetEdit, renderArrangeSection } from "./arrange-card.js";
+import { type ArrangeBench, arrangeResetEdit, renderArrangeSection } from "./arrange-card.js";
 import { iconPhotoShown, renderIconPhoto, renderIconSource } from "./icon-photo-card.js";
 import { ARRANGE_LOOKS, arrangeLookOfKey, arrangeOffered } from "./arrange-model.js";
 import { normalizeTileArrange } from "./one-look/arrange.js";
-import { type FoldSpec, foldSwatch, openFold, renderFoldList } from "./fit-folds.js";
+import { type FoldSpec, foldOpen, foldSwatch, openFold, renderFoldList } from "./fit-folds.js";
 import {
   type WatchHTTPSlideRow,
   type WatchHoldSlideRow,
@@ -785,6 +785,14 @@ export interface TileSettingsExtras {
   arrangeStates?: () => TemplateResult | typeof nothing;
   /** The tile's head (`renderTileHead`): the first row of the top card. */
   head?: TemplateResult;
+  /** The head with no picture, for a tile whose Layout leads its settings
+   * (the live tile to drag on is the picture). With it the side card puts
+   * the tile at the top (Jesse's pick B, 2026-12-20). */
+  benchHead?: TemplateResult;
+  /** The tile drawn small, for that top while it has no live tile. */
+  benchThumb?: TemplateResult | typeof nothing;
+  /** Set by the side card: the Layout section as the tile's top. */
+  arrangeBench?: ArrangeBench;
   /** The tile's foot (`renderTileFoot`): the top card's last row, how many
    * parts are changed with Reset all, then the tile's actions. */
   foot?: TemplateResult | typeof nothing;
@@ -814,6 +822,11 @@ export interface TileSettingsExtras {
 
 /** The Quick menu box's title and line, under Interaction. */
 export const TILE_QUICK_MENU_TITLE = "Quick menu";
+/** The Quick menu's line beside Tap, while its editor is folded. */
+export const TILE_QUICK_MENU_NOW = "The round menu a hold opens";
+/** The two sections of a tile's settings. */
+export const TILE_DOES_TITLE = "What it does";
+export const TILE_LOOKS_TITLE = "How it looks";
 export const TILE_QUICK_MENU_HINT = "Hold the tile on the watch and slide to the middle. A round menu opens around it.";
 
 /** The line under Hold and slide, under Interaction. */
@@ -858,6 +871,8 @@ function tileFoldOfPart(part: TileInspectorPart): TileFold | undefined {
 export function openTileFoldOf(uiState: Map<string, unknown>, part: TileInspectorPart): void {
   const fold = tileFoldOfPart(part);
   if (fold !== undefined) openFold(uiState, tileFoldKey(fold));
+  // Hold and slide and the Quick menu open inside What it does.
+  if (fold === "slide" || fold === "quick") openFold(uiState, tileFoldKey("tap"));
 }
 
 /** The sections a page's selected tile gets in the inspector: its place and
@@ -1496,7 +1511,7 @@ function partBody(host: TileSettingsHost, part: TileInspectorPart, extras: TileS
     case "size":
       return extras.size?.body() ?? nothing;
     case "arrange":
-      return html`${extras.arrangeNote?.() ?? nothing}${renderArrangeSection(host, extras.arrangePicture, extras.arrangeLookPicture, extras.arrangePhoneModel, extras.arrangeStates)}`;
+      return html`${extras.arrangeNote?.() ?? nothing}${renderArrangeSection(host, extras.arrangePicture, extras.arrangeLookPicture, extras.arrangePhoneModel, extras.arrangeStates, extras.arrangeBench)}`;
     case "entity":
       return renderEntityShown(host, tileEntityId(host.tile));
     default:
@@ -1753,7 +1768,15 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
       ${lead.includes("icon") ? html`<div class="ts-top-row ts-top-look ${photo ? "has-photo" : ""}">${large(lead, "icon")}</div>` : nothing}
       ${lead.includes("iconColor") ? html`<div class="ts-top-row ts-top-alone">${large(lead, "iconColor")}</div>` : nothing}
     </div>`;
-  const lookLayout = !lead.includes("arrange") ? nothing : html`<div class="ts-top ts-look-lead">${large(lead, "arrange")}</div>`;
+  // The side card's top: the Layout section leads, the tile's head and what
+  // it controls under its live tile.
+  const bench = extras.tabs === true && extras.benchHead !== undefined && lead.includes("arrange");
+  const benchEx: TileSettingsExtras = !bench ? ex : { ...ex, arrangeBench: {
+    fields: html`${extras.benchHead ?? nothing}${top.includes("entity") ? html`<div class="ts-top-row ts-top-alone ts-tab-entity">${large(top, "entity")}</div>` : nothing}`,
+    thumb: extras.benchThumb ?? nothing,
+  } };
+  const lookLayout = !lead.includes("arrange") ? nothing
+    : html`<div class="ts-top ts-look-lead">${bench ? renderTopPart(host, "arrange", changedOf("arrange"), benchEx) : large(lead, "arrange")}</div>`;
   const lookParts = TILE_LOOK_GROUPS.flatMap(partsOf);
   const lookCard = lookParts.length === 0 && !TILE_LOOK_GROUPS.some((id) => hidden.has(id)) ? nothing
     : html`<section class="ts-grp ts-look" data-group="look" aria-label=${TILE_INSPECTOR_GROUP_WORDS.look.title}>
@@ -1793,7 +1816,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
   const own = tileOwnColor(host);
   if (extras.tabs === true) {
     return renderTabbedInspector(host, {
-      own, top, kind, slide, look, on: partsOf("on"), back: partsOf("back"), lookLead, lookColor, lookIcon, lookLayout, run, large, changedOf, leftNote, hidden, ex,
+      own, top, kind, slide, look, on: partsOf("on"), back: partsOf("back"), lookLead, lookColor, lookIcon, lookLayout, run, large, changedOf, leftNote, hidden, ex, bench,
       statesOff: host.picked === undefined ? nothing : renderStateIconsOff(host),
     });
   }
@@ -1828,6 +1851,8 @@ interface TabbedParts {
   leftNote: (ids: readonly TileInspectorGroup[]) => TemplateResult | typeof nothing;
   hidden: ReadonlyMap<TileInspectorGroup, readonly TileInspectorPart[]>;
   ex: TileSettingsExtras;
+  /** The Layout section leads the card, the head inside it. */
+  bench: boolean;
   statesOff: TemplateResult | typeof nothing;
 }
 
@@ -1853,30 +1878,48 @@ function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): Template
       <div class="ts-run-h"><h4 class="ts-run-t">When it shows</h4></div>
       <div class="ts-top ts-tab-top">${shows.map((p) => renderTopRows(host, p, t.changedOf(p), ex))}</div>
     </section>`;
+  // The Quick menu and Hold and slide: one line each beside Tap, saying what
+  // each does now. Edit opens the whole of it under the two cards.
+  const quickOpen = quick !== nothing && foldOpen(host.uiState, tileFoldKey("quick"));
+  const slideOpen = t.slide.length > 0 && foldOpen(host.uiState, tileFoldKey("slide"));
+  const flip = (fold: TileFold, open: boolean) => () => { host.uiState.set(tileFoldKey(fold), !open); host.requestUpdate(); };
+  const moreRow = (fold: TileFold, title: string, now: string, open: boolean) => html`<div class="ts-does-row" data-does=${fold}>
+      <span class="ts-does-n">${title}${fold === "slide" && t.slide.some(t.changedOf) ? html`<i class="ts-dot" title="Not the default"></i>` : nothing}</span>
+      <span class="ts-does-s">${now}</span>
+      <button type="button" class="ghost ts-does-edit" aria-expanded=${open ? "true" : "false"} title=${open ? `Fold ${title.toLowerCase()} away` : `Change ${title.toLowerCase()}`}
+        @click=${flip(fold, open)}>${open ? "Done" : "Edit"}</button>
+    </div>`;
+  const slideTitle = TILE_INSPECTOR_GROUP_WORDS.slide.title;
+  const does = tapBody === nothing && showsBody === nothing && quick === nothing && t.slide.length === 0 ? nothing : html`<div class="ts-does">
+      ${tapBody === nothing && showsBody === nothing ? nothing : html`<div class="ts-does-card ts-does-tap">${tapBody}${showsBody}</div>`}
+      ${quick === nothing && t.slide.length === 0 ? nothing : html`<div class="ts-does-card ts-does-more">
+        ${quick === nothing ? nothing : moreRow("quick", TILE_QUICK_MENU_TITLE, TILE_QUICK_MENU_NOW, quickOpen)}
+        ${t.slide.length === 0 ? nothing : moreRow("slide", slideTitle, holdSlideSummary(host), slideOpen)}
+      </div>`}
+      ${!quickOpen ? nothing : html`<section class="ts-run ts-groups ts-tab-qm ts-does-x" data-group="quick" aria-label=${TILE_QUICK_MENU_TITLE}>
+        <div class="ts-run-h"><h4 class="ts-run-t">${TILE_QUICK_MENU_TITLE}</h4></div>
+        <p class="ts-tab-hint">${TILE_QUICK_MENU_HINT}</p>
+        ${quick}
+      </section>`}
+      ${!slideOpen ? nothing : html`<section class="ts-run ts-groups ts-tab-slide ts-does-x" data-group="slide" aria-label=${slideTitle}>
+        <div class="ts-run-h"><h4 class="ts-run-t">${slideTitle}</h4></div>
+        <p class="ts-tab-hint">${TILE_SLIDE_HINT}</p>
+        ${t.slide.map((p) => renderPart(host, p, t.changedOf(p), ex, "none"))}
+      </section>`}
+    </div>`;
   const list = renderFoldList(host.uiState, [
     { key: tileFoldKey("kind"), title: kindCardTitle(host, t.kind), icon: "content", hue: KIND_HUE, wide: true, changed: t.kind.some(t.changedOf),
       body: t.kind.length === 0 ? nothing : html`<section class="ts-grp ts-groups ts-tab-kind" data-group="kind">${renderKindCard(host, t.kind, t.kind.map(t.changedOf), ex)}</section>` },
-    { key: tileFoldKey("tap"), title: "Tap", icon: "tap", hue: "#2fa56f", wide: true, summary: tapSummary(host), changed: tap.concat(shows).some(t.changedOf),
-      body: tapBody === nothing && showsBody === nothing ? nothing : html`${tapBody}${showsBody}` },
-    { key: tileFoldKey("look"), title: "Look", icon: "look", hue: "#e07a35", wide: true, bare: true, changed: t.look.concat(t.on, t.back).some(t.changedOf),
+    { key: tileFoldKey("tap"), title: TILE_DOES_TITLE, short: "Does", icon: "tap", hue: "#2fa56f", wide: true, summary: tapSummary(host), changed: tap.concat(shows, t.slide).some(t.changedOf),
+      body: does },
+    { key: tileFoldKey("look"), title: TILE_LOOKS_TITLE, short: "Looks", icon: "look", hue: "#e07a35", wide: true, changed: t.look.concat(t.on, t.back).some((p) => !(t.bench && p === "arrange") && t.changedOf(p)),
       body: renderPartCards(host, t) },
-    { key: tileFoldKey("quick"), title: TILE_QUICK_MENU_TITLE, icon: "radial", hue: "#8a6ce0", wide: true, folded: true,
-      body: quick === nothing ? nothing : html`<section class="ts-run ts-groups ts-tab-qm" data-group="quick" aria-label=${TILE_QUICK_MENU_TITLE}>
-      <div class="ts-run-h"><h4 class="ts-run-t">${TILE_QUICK_MENU_TITLE}</h4></div>
-      <p class="ts-tab-hint">${TILE_QUICK_MENU_HINT}</p>
-      ${quick}
-    </section>` },
-    { key: tileFoldKey("slide"), title: TILE_INSPECTOR_GROUP_WORDS.slide.title, short: "Slide", icon: "arrow", hue: "#d68a22", wide: true, folded: true, summary: holdSlideSummary(host), changed: t.slide.some(t.changedOf),
-      body: t.slide.length === 0 ? nothing : html`<section class="ts-run ts-groups ts-tab-slide" data-group="slide" aria-label=${TILE_INSPECTOR_GROUP_WORDS.slide.title}>
-      <div class="ts-run-h"><h4 class="ts-run-t">${TILE_INSPECTOR_GROUP_WORDS.slide.title}</h4></div>
-      <p class="ts-tab-hint">${TILE_SLIDE_HINT}</p>
-      ${t.slide.map((p) => renderPart(host, p, t.changedOf(p), ex, "none"))}
-    </section>` },
   ], `tile:${host.tileId}`, () => host.requestUpdate(), "ts-folds", true);
-  return html`<div class="ts-root ts-insp ts-tabbed" style=${t.own === undefined ? "" : `--ts-tile:${t.own}`}>
+  return html`<div class=${`ts-root ts-insp ts-tabbed${t.bench ? " ts-benched" : ""}`} style=${t.own === undefined ? "" : `--ts-tile:${t.own}`}>
     <section class="ts-top ts-tab-head" aria-label="Tile">
-      ${ex.head ?? nothing}
-      ${t.top.includes("entity") ? html`<div class="ts-top-row ts-top-alone ts-tab-entity">${t.large(t.top, "entity")}</div>` : nothing}
+      ${t.bench ? html`<section class="ts-part ts-bench-card" data-p="bench" aria-label=${TILE_PART_CARD_WORDS.layout}>${t.lookLayout}</section>`
+        : html`${ex.head ?? nothing}
+      ${t.top.includes("entity") ? html`<div class="ts-top-row ts-top-alone ts-tab-entity">${t.large(t.top, "entity")}</div>` : nothing}`}
     </section>
     <div class="ts-tab-panel" data-tab="all">
       ${list}
@@ -1912,7 +1955,8 @@ function renderPartCards(host: TileSettingsHost, t: TabbedParts): TemplateResult
     card("icon", TILE_PART_CARD_WORDS.icon, inLook(["icon", "iconColor"]) || iconRows.some(t.changedOf), [t.lookIcon, rows(iconRows)]),
     card("name", TILE_PART_CARD_WORDS.name, onOf(["text"]).some(t.changedOf), [rows(onOf(["text"]))]),
     card("value", hasBar ? TILE_PART_CARD_WORDS.valueBar : TILE_PART_CARD_WORDS.value, state.some(t.changedOf), [rows(state)]),
-    card("layout", TILE_PART_CARD_WORDS.layout, inLook(["arrange"]), [t.lookLayout], true),
+    // At the top of the card when it leads (`bench`).
+    t.bench ? nothing : card("layout", TILE_PART_CARD_WORDS.layout, inLook(["arrange"]), [t.lookLayout], true),
   ].filter((c) => c !== nothing);
   return cards.length === 0 ? nothing : html`<div class="ts-parts">${cards}</div>`;
 }
@@ -5686,6 +5730,57 @@ export const tileSettingsStyles = css`
     .ts-insp.ts-tabbed .ts-row { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "n sw . more" "color size size size" "style style style style"; }
     .ts-insp.ts-tabbed .ts-row-c[data-cell="style"], .ts-insp.ts-tabbed .ts-row-c[data-cell="style"].wide { grid-row: 3; }
   }
+
+  /* The tile at the top of its settings (Jesse's pick B, 2026-12-20): the
+     live tile to drag on, then its name, where it shows and what it
+     controls, its looks and the picked part's rows. Beside the settings
+     where the card is wide, over them where it is not. */
+  .ts-insp.ts-tabbed.ts-benched { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; column-gap: 16px; }
+  .ts-insp.ts-tabbed.ts-benched > .ts-top.ts-tab-head { padding-bottom: 12px; }
+  .ts-part.ts-bench-card { gap: 0; padding: 12px; }
+  .ts-part[data-p=bench] .ts-top .ts-top-part[data-part=arrange] { display: block; }
+  .ts-part[data-p=bench] .ts-top-part[data-part=arrange] > .ts-top-lab { display: none; }
+  .ts-part[data-p=bench] .ts-top-part[data-part=arrange] > fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+  .ts-top .ts-arr.ts-bench { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; }
+  .ts-bench > .ts-bench-ed .ts-arr-pic { min-height: 208px; border-radius: 12px; background-color: #000;
+    background-image: linear-gradient(rgb(255 255 255 / .04) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .04) 1px, transparent 1px); background-size: 16px 16px; }
+  .ts-bench-fields { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .ts-bench-fields .ts-head { padding: 0; }
+  .ts-bench-fields .ts-head-row { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  .ts-bench-lab { margin: 0 0 4px; font-size: 12px; color: var(--wa-muted); }
+  .ts-insp.ts-tabbed .ts-part[data-p=bench] .ts-arr-looks .pc-group { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .ts-part[data-p=bench] .ts-arr-looks .pc-pic { overflow: hidden; }
+  @container tsb (min-width: 600px) and (max-width: 899.9px) {
+    .ts-top .ts-arr.ts-bench { display: grid; grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr); gap: 12px 16px; align-items: start; }
+    .ts-bench > .ts-bench-ed { grid-column: 1; grid-row: 1 / span 4; }
+    .ts-bench > :not(.ts-bench-ed) { grid-column: 2; }
+  }
+  @container tsb (min-width: 900px) {
+    .ts-insp.ts-tabbed.ts-benched { grid-template-columns: minmax(340px, 2fr) minmax(0, 3.4fr); }
+    .ts-insp.ts-tabbed.ts-benched > .ts-top.ts-tab-head { grid-column: 1; grid-row: 1; position: sticky; top: 0; align-self: start; }
+    .ts-insp.ts-tabbed.ts-benched > .ts-tab-panel { grid-column: 2; grid-row: 1; padding-top: 0; }
+    .ts-insp.ts-tabbed.ts-benched > .ts-head-foot { grid-column: 1 / -1; }
+  }
+  @container tsb (min-width: 1500px) {
+    .ts-insp.ts-tabbed.ts-benched { grid-template-columns: minmax(380px, 460px) minmax(0, 1fr); }
+  }
+  /* What it does: Tap with when the tile shows, and beside it one line each
+     for the Quick menu and Hold and slide. Their editors open under both. */
+  .ts-does { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; align-items: start; }
+  .ts-does-card { min-width: 0; padding: 4px 12px; border-radius: 14px; background: color-mix(in srgb, var(--wa-ink) 3.5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent); }
+  .ts-insp.ts-tabbed .ts-does-card :is(.ts-top, .ts-run, .ts-tab-top) { gap: 0; padding: 0; margin: 0; background: none; box-shadow: none; border: 0; }
+  .ts-insp.ts-tabbed .ts-tab-panel .ts-does-card .ts-tab-top > * { padding: 8px 0 !important; margin: 0 !important; background: none !important; box-shadow: none !important; border-radius: 0; }
+  .ts-insp.ts-tabbed .ts-does-card .ts-tab-top > * + *, .ts-insp.ts-tabbed .ts-does-card .ts-tab-shows { border-top: 1px solid color-mix(in srgb, var(--wa-line) 70%, transparent) !important; }
+  .ts-does-card .ts-run-h { display: none; }
+  .ts-does-row { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; min-height: 44px; padding: 6px 0; }
+  .ts-does-row + .ts-does-row { border-top: 1px solid color-mix(in srgb, var(--wa-line) 70%, transparent); }
+  .ts-does-n { display: flex; align-items: center; gap: 6px; font: 600 13.5px/1.2 var(--wa-font); color: var(--wa-ink); white-space: nowrap; }
+  .ts-does-s { min-width: 0; font-size: 12.5px; line-height: 1.35; color: var(--wa-muted); overflow-wrap: anywhere; }
+  button.ts-does-edit { flex: none; height: 30px; padding: 0 12px; border-radius: 9px; font: 560 12.5px var(--wa-font); }
+  .ts-does-x { grid-column: 1 / -1; min-width: 0; padding: 12px 14px; border-radius: 14px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent); }
+  /* How it looks: the cards pack by height, no gaps under a short one. */
+  .ts-benched .ts-parts { display: block; columns: 300px auto; column-gap: 10px; }
+  .ts-benched .ts-parts > .ts-part { break-inside: avoid; margin: 0 0 10px; }
   /* A narrow card: the name row wraps its controls under it. */
   @container insp (width < 440px) {
     .ts-insp.ts-tabbed .ts-row { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "n sw . more" "color size size size" "style style style style"; }

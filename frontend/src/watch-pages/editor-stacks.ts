@@ -159,4 +159,107 @@ export const editorStackStyles = css`
   }
   .wa-bar.pe-bar.pe-compact button.primary.save.pe-save { padding: 0 12px; margin: 0 2px; }
   .pe-layout.split-look .lib-duo.pe-framed { gap: clamp(25px, 3vw, 100px); }
+
+  /* The page bar (Jesse's pick B, 2026-12-20): the page's own settings sit
+     over the page, so the right side is the tile's alone. A press on a
+     button opens it in a tray under the bar, which moves the stage down. */
+  .pe-pbar-w { flex: none; min-width: 0; margin: 0 0 10px; border: 1px solid var(--edge); border-radius: 16px; background: light-dark(var(--wa-bg), #141920); }
+  .pe-pbar { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 8px 10px 8px 14px; }
+  .pb-me { flex: none; display: inline-flex; align-items: center; gap: 8px; font: 620 13.5px/1.2 var(--wa-font); color: var(--wa-ink); white-space: nowrap; }
+  .pb-me svg.ui-icon { width: 16px; height: 16px; color: var(--wa-muted); }
+  .pb-btns { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+  .pb-btns::-webkit-scrollbar { display: none; }
+  button.pb-btn {
+    flex: none; display: inline-flex; align-items: center; gap: 7px; height: 34px; margin: 0; padding: 0 9px 0 11px; border-radius: 10px;
+    border: 1px solid var(--edge); background: var(--sheet); color: var(--wa-ink); font: 500 13px/1 var(--wa-font); white-space: nowrap; cursor: pointer;
+  }
+  button.pb-btn:hover { background: var(--wa-hover); }
+  button.pb-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  button.pb-btn.on { border-color: light-dark(#0005, #fff8); background: light-dark(#0000000d, #ffffff14); }
+  button.pb-btn[data-tray=more] { margin-left: auto; }
+  .pb-l { color: var(--wa-muted); font-size: 12.5px; }
+  .pb-v { display: inline-flex; align-items: center; gap: 6px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+  .pb-ch { display: grid; place-items: center; color: var(--wa-muted); transition: transform .16s ease; }
+  .pb-ch svg.ui-icon { width: 12px; height: 12px; }
+  button.pb-btn.on .pb-ch { transform: rotate(180deg); }
+  .pb-tray { max-height: min(46vh, 440px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 12px 14px 14px; border-top: 1px solid var(--edge); animation: ts-reveal .16s ease-out; }
+  .pb-set { display: flex; flex-direction: column; gap: 10px; }
+  .pb-set .ps-part { min-width: 0; }
+  .pb-set .ps-reset { align-self: flex-end; }
+  .pb-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 10px; align-items: start; }
+  .pb-card { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-radius: 14px;
+    background: color-mix(in srgb, var(--wa-ink) 3.5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent); }
+  .pb-card-h { margin: 0; font: 620 13.5px/1.2 var(--wa-font); color: var(--wa-ink); }
+  .pb-note { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--wa-muted); }
+  .pb-devs .pe-pg-devs > .ts-top-lab { display: none; }
+  .pb-sw .pb-card-h { display: none; }
+  .pb-more .settings-devices { display: flex; flex-direction: column; gap: 10px; }
+  .pb-end { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+  @media (prefers-reduced-motion: reduce) { .pb-tray { animation: none; } .pb-ch { transition: none; } }
+
+  /* The right side with no tile picked: how to pick one, in large words. */
+  .pe-pick { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 440px; margin: clamp(28px, 14vh, 150px) auto 28px; padding: 0 12px; text-align: center; }
+  .pe-pick-pic { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; width: 76px; height: 76px; padding: 9px; border-radius: 20px; background: light-dark(#0000000a, #000); box-shadow: inset 0 0 0 1.5px var(--wa-line-strong); }
+  .pe-pick-pic > i { border-radius: 7px; background: color-mix(in srgb, var(--wa-ink) 16%, transparent); }
+  .pe-pick-pic > i:first-child { background: var(--ts-tile, #c9962a); box-shadow: 0 0 0 2px light-dark(#fff, #000), 0 0 0 3.5px var(--wa-ink); }
+  .pe-pick.empty .pe-pick-pic > i:first-child { background: none; box-shadow: inset 0 0 0 1.5px var(--wa-muted); border-style: dashed; }
+  .pe-pick-h { margin: 6px 0 0; font: 640 22px/1.2 var(--wa-font); letter-spacing: -.015em; color: var(--wa-ink); }
+  .pe-pick-p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--wa-muted); }
+  button.pe-pick-add {
+    display: inline-flex; align-items: center; gap: 8px; height: 42px; margin: 6px 0 0; padding: 0 18px; border: 0; border-radius: 12px;
+    background: #91e2cb; color: #123129; font: 610 14.5px/1 var(--wa-font); cursor: pointer;
+  }
+  button.pe-pick-add:hover:not(:disabled) { filter: brightness(1.08); }
+  button.pe-pick-add:focus-visible { outline: 2px solid #91e2cb; outline-offset: 2px; }
+  button.pe-pick-add:disabled { opacity: .4; cursor: default; }
+  button.pe-pick-add svg.ui-icon { width: 15px; height: 15px; }
+
+  /* A tile's settings: its first line, then the tile itself beside them
+     where the column is wide (the rules by the column's width are in
+     tile-settings.ts, by the container named here). */
+  .pe-tile-insp { container: tsb / inline-size; }
+  .pe-tile-top { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 2px 10px; }
+  .pe-tile-kick { flex: none; padding: 3px 8px; border-radius: 7px; background: color-mix(in srgb, var(--mint) 16%, transparent); color: light-dark(#0b6a4b, #8fe3c2); font: 600 12px/1.2 var(--wa-font); }
+  .pe-tile-name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 640 17px/1.2 var(--wa-font); letter-spacing: -.01em; color: var(--wa-ink); }
+  .pe-tile-of { flex: none; font-size: 12.5px; color: var(--wa-muted); white-space: nowrap; }
+  button.pe-step { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: 0; padding: 0; border-radius: 9px; border: 1px solid var(--edge); background: var(--sheet); color: var(--wa-ink); cursor: pointer; }
+  button.pe-step:hover:not(:disabled) { background: var(--wa-hover); }
+  button.pe-step:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  button.pe-step:disabled { opacity: .35; cursor: default; }
+  button.pe-step svg.ui-icon { width: 14px; height: 14px; }
+  .pe-sheeted .pe-tile-top { display: none; }
+
+  /* The stage's first note, for someone new to it. */
+  .pe-coach {
+    position: absolute; z-index: 6; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; max-width: calc(100% - 24px);
+    padding: 7px 8px 7px 9px; border-radius: 13px; background: light-dark(#10141a, #f4f6f9); color: light-dark(#f4f6f9, #10141a);
+    font: 520 13.5px/1.3 var(--wa-font); box-shadow: 0 14px 32px -12px rgb(0 0 0 / .7); animation: pe-coach-in .32s cubic-bezier(.2, .8, .2, 1) .5s backwards;
+  }
+  .pe-coach-ic { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: light-dark(#f4f6f9, #10141a); color: light-dark(#10141a, #f4f6f9); }
+  .pe-coach-ic svg.ui-icon { width: 14px; height: 14px; }
+  button.pe-coach-x { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; opacity: .55; cursor: pointer; }
+  button.pe-coach-x:hover { opacity: 1; background: light-dark(#ffffff1f, #0000001a); }
+  button.pe-coach-x svg.ui-icon { width: 12px; height: 12px; }
+  @keyframes pe-coach-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+  @media (prefers-reduced-motion: reduce) { .pe-coach { animation: none; } }
+
+  /* A phone: the page bar slides sideways and keeps its buttons, the tray
+     is as wide as the screen. A tile picked for the person waits as a bar
+     at the foot (pe-peek), and the open sheet's bar goes to each part of the
+     tile's settings. */
+  .pe-layout.cols-1 .pe-pbar-w { margin-bottom: 8px; border-radius: 14px; }
+  .pe-layout.cols-1 .pe-pbar { gap: 8px; padding: 6px 8px 6px 12px; }
+  .pe-layout.cols-1 .pb-me > span { display: none; }
+  .pe-layout.cols-1 button.pb-btn[data-tray=more] { margin-left: 0; }
+  .pe-layout.cols-1 .pb-tray { max-height: 52vh; padding: 10px 10px 12px; }
+  .layout.pe-layout.cols-1.pe-sheeted.pe-peek > .column.inspector { overflow: hidden; box-shadow: 0 -12px 30px -14px rgb(0 0 0 / .6); }
+  .pe-peek .pe-sheet-bar { border-bottom: 0; cursor: pointer; }
+  .pe-peek .pe-stage-area > .pe-dock-area { display: none; }
+  button.pe-sheet-edit { flex: none; height: 36px; margin: 0; padding: 0 16px; border: 0; border-radius: 11px; background: var(--mint); color: light-dark(#fff, #123129); font: 610 14px/1 var(--wa-font); cursor: pointer; }
+  button.pe-sheet-edit:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .pe-sheet-jump { display: flex; gap: 6px; padding: 0 0 8px; overflow-x: auto; scrollbar-width: none; }
+  .pe-sheet-jump::-webkit-scrollbar { display: none; }
+  button.pe-sheet-j { flex: none; height: 30px; margin: 0; padding: 0 12px; border-radius: 9px; border: 1px solid var(--edge); background: var(--sheet); color: var(--wa-ink); font: 520 13px/1 var(--wa-font); white-space: nowrap; cursor: pointer; }
+  button.pe-sheet-j:hover { background: var(--wa-hover); }
+  button.pe-sheet-j:focus-visible { outline: none; box-shadow: var(--wa-ring); }
 `;
