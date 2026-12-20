@@ -738,7 +738,11 @@ export class WaBoardFrame extends FrameBase {
     this.toggleAttribute("fades", body.scrollLeft + body.clientWidth < body.scrollWidth - 1);
     more.hidden = past === 0;
     const words = more.querySelector(".bd-more-t");
-    if (words !== null) words.textContent = moreDevicesText(past);
+    // On a phone the button says only "+7", so it covers no column's dot;
+    // its name keeps the whole words.
+    const narrow = window.matchMedia?.("(max-width: 600px)").matches === true;
+    if (words !== null) words.textContent = narrow && past > 0 ? `+${past}` : moreDevicesText(past);
+    if (past > 0) more.setAttribute("aria-label", moreDevicesText(past)); else more.removeAttribute("aria-label");
   }
 
   /** "+2 devices": on by a screen of device columns. */
