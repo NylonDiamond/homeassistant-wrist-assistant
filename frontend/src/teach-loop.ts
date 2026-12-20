@@ -355,7 +355,7 @@ export const teachStyles = css`
   .tl-paused .tl-pause .tl-pz { display: none; }
   .tl-paused .tl-pause .tl-pl { display: block; }
   .tl-text { flex: 1 1 280px; min-width: 0; font-size: 13px; line-height: 1.45; }
-  .tl-k { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--wa-muted); margin: 0 0 6px; }
+  .tl-k { display: block; font-size: 12px; font-weight: 600; color: var(--wa-muted); margin: 0 0 6px; }
   .tl-steps { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
   .tl-step { counter-increment: tl-s; display: flex; gap: 10px; align-items: flex-start; padding: 7px 10px; border-radius: 10px; border: 1px solid transparent; color: var(--wa-muted); }
   .tl-step::before {

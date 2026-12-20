@@ -91,14 +91,14 @@ export function pagesPhoneTilesText(): string {
 }
 
 const pagesText = () => [
-  "Pages lists every page in your home, with a column for each device. Tick a box and the page is on that device: one page, the same everywhere, so an edit shows on every device that has it.",
-  "Pick a page to edit it, or make a new one. Press Focus on a device to set its order and what it hides.",
+  "Pages lists every page in your home. The dots on a card are the devices it is on: one page, the same everywhere, so an edit shows on every device that has it.",
+  "Pick a page to edit it, or make a new one. Board shows a column for each device: tick to put a page on it, or press Focus on a device to set its order and what it hides.",
   pagesPhoneTilesText(),
 ];
 
 const STATUS_PAGES_TEXT = [
   "Status pages lists every status page in your home. A status page is a read-only screen of rows that a tile or a menu slot opens.",
-  "Tick a box to put it on that device. It is the same status page on every device that has it: an edit shows on all of them. Pick one to edit it, or make a new one.",
+  "The dots on a card are the devices it is on. It is the same status page on every device that has it: an edit shows on all of them. Pick one to edit it, or make a new one. Board shows a column for each device to tick.",
 ];
 
 const MENUS_TEXT = [
@@ -320,7 +320,7 @@ export const helpSheetStyles = css`
   .hs-sec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .hs-sec-head { display: flex; align-items: center; gap: 10px; }
   .hs-sec-head .hs-title { flex: 1; }
-  .hs-title { margin: 0; font-size: 11px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--wa-ink); overflow-wrap: anywhere; }
+  .hs-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--wa-ink); overflow-wrap: anywhere; }
   .hs-n { font-size: 12px; color: var(--wa-muted); font-variant-numeric: tabular-nums; }
   .hs-n.hs-done { display: inline-flex; align-items: center; gap: 5px; }
   .hs-n.hs-done svg.ui-icon { width: 12px; height: 12px; stroke-width: 2.6; color: var(--wa-green); }

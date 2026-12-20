@@ -1,4 +1,4 @@
-// New page on the Pages tab: one sheet. A name, a tick per device (ticked as
+// New page on the Pages tab: one sheet. A name, a chip per device (ticked as
 // the last new page was), and where it starts: Empty (the default), From a
 // room, From a page, or the home's map (an ALPHA, as before). From a room
 // lists a Home Assistant area's entities with a tick each: the controls a
@@ -11,7 +11,8 @@
 // The page is made in the library (`library/item/create`), then put on each
 // ticked device, then opened in the editor. The tab holds the form and draws
 // the sheet from its own render, as it drew the New dialog; the sheet keeps
-// that dialog's look (`newItemDialogStyles`).
+// that dialog's look (`newItemDialogStyles`): numbered steps, and the
+// starts as its kind cards.
 // Spec: integration repo docs/ux-review-2026-10-31/pages-design-v4.md,
 // "Pages list", New page and From a room.
 
@@ -311,6 +312,8 @@ export interface NewPageSheetHandlers {
 /** What the sheet draws beside the form. */
 export interface NewPageSheetInput extends NewPageContext {
   devices: readonly LinkDevice[];
+  /** Each device's color (`device-colors.ts`), for its chip's dot and tint. */
+  colorOf?: (ownerId: string) => string | undefined;
   /** Why a device cannot take a page now (a watch waiting for its
    * iPhone's move), or undefined. */
   locked?: (ownerId: string) => string | undefined;
@@ -341,16 +344,42 @@ function checkRow(on: boolean, name: string, disabled: boolean, onChange: (on: b
   </label>`;
 }
 
+/** A step's numbered head, as the New menu dialog draws its steps
+ * (`library/new-dialog.ts`, whose look this sheet wears). */
+function stepHead(step: number, title: string, hint: string): TemplateResult {
+  return html`<div class="new-step-head">
+    <span class="new-step-num" aria-hidden="true">${step}</span>
+    <span class="new-step-title">${title}</span>
+    <span class="new-step-hint">${hint}</span>
+  </div>`;
+}
+
+/** The picked start's tick in its corner, an empty ring on the others. */
+function pickTick(on: boolean): TemplateResult {
+  return on
+    ? html`<span class="pick-tick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg></span>`
+    : html`<span class="pick-tick off" aria-hidden="true"></span>`;
+}
+
+/** A device as a chip: its color dot and name, filled in its color while
+ * ticked. A press flips it. */
+function deviceChip(on: boolean, d: LinkDevice, color: string | undefined, disabled: boolean, onChange: (on: boolean) => void, title?: string): TemplateResult {
+  return html`<button type="button" class="np-chip ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} data-owner=${d.ownerId}
+    title=${title ?? nothing} style=${color === undefined ? nothing : `--c:${color}`} ?disabled=${disabled} @click=${() => onChange(!on)}>
+    <i class="np-dot" aria-hidden="true"></i><span class="np-chip-n">${d.name}</span>
+  </button>`;
+}
+
 function renderDevices(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheetHandlers): TemplateResult {
   const group = (kind: LinkDevice["kind"], title: string) => {
     const list = input.devices.filter((d) => d.kind === kind);
     if (list.length === 0) return nothing;
     return html`<div class="np-group" role="group" aria-label=${title}>
       <span class="np-kind">${uiIcon(kind === "iphone" ? "phone" : "watch")}<span>${title}</span></span>
-      ${list.map((d) => {
+      <div class="np-chips">${list.map((d) => {
         const locked = input.locked?.(d.ownerId);
-        return checkRow(form.owners.some((o) => sameId(o, d.ownerId)), d.name, form.busy || locked !== undefined, (on) => h.onDevice(d.ownerId, on), locked);
-      })}
+        return deviceChip(form.owners.some((o) => sameId(o, d.ownerId)), d, input.colorOf?.(d.ownerId), form.busy || locked !== undefined, (on) => h.onDevice(d.ownerId, on), locked);
+      })}</div>
     </div>`;
   };
   return html`<div class="np-devices">${group("watch", "Watches")}${group("iphone", generalCopy("iPhones", "Phones"))}</div>`;
@@ -422,35 +451,40 @@ function renderShared(form: NewPageForm, input: NewPageSheetInput, h: NewPageShe
 export function renderNewPageSheet(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheetHandlers): TemplateResult {
   const refusal = newPageRefusal(form, input);
   const starts: NewPageStart[] = ["empty", "room", "page", "shared", "map"];
+  const devices = input.devices.length > 0;
   return html`<dialog class="new-dialog lib-new lib-new-page" aria-label="New page" @close=${() => h.onClose()}
     @cancel=${(e: Event) => { e.preventDefault(); if (!form.busy) h.onClose(); }}>
     <form class="lib-new-form" @submit=${(e: Event) => { e.preventDefault(); if (refusal === undefined && !form.busy) h.onMake(); }}>
       <div class="new-head">
         <h2>New page</h2>
+        <span class="new-head-note">${devices ? "Name it, tick its devices, pick a start." : "Name it, pick a start."}</span>
         <span class="spacer"></span>
         <button type="button" class="icon lib-new-x" title="Cancel" aria-label="Cancel" ?disabled=${form.busy} @click=${() => h.onClose()}>${uiIcon("close")}</button>
       </div>
       <div class="new-body">
         <section class="new-step step-name">
-          <div class="new-step-head"><span class="new-step-title">Name</span></div>
+          ${stepHead(1, "Name it", "The name the page's card and the device show.")}
           <input type="text" class="new-name" .value=${live(form.name)} maxlength="80" autofocus aria-label="New page name"
             ?disabled=${form.busy} @input=${(e: Event) => h.onName((e.target as HTMLInputElement).value)} />
         </section>
-        ${input.devices.length === 0 ? nothing : html`<section class="new-step np-step">
-          <div class="new-step-head"><span class="new-step-title">Show on</span>${form.ticksHint === undefined ? nothing : html`<span class="new-step-hint">${form.ticksHint}</span>`}</div>
+        ${!devices ? nothing : html`<section class="new-step np-step-devices">
+          ${stepHead(2, "Which devices", form.ticksHint ?? "The devices that show it. Change it any time.")}
           ${renderDevices(form, input, h)}
           ${input.waitOuts ?? nothing}
         </section>`}
-        <section class="new-step np-step">
-          <div class="new-step-head"><span class="new-step-title">Start</span></div>
-          <div class="np-starts" role="radiogroup" aria-label="Start">
+        <section class="new-step step-shapes">
+          ${stepHead(devices ? 3 : 2, "How it starts", "Empty, or filled for you from a room or another page.")}
+          <div class="np-starts" role="radiogroup" aria-label="How it starts">
             ${starts.map((start) => {
               const on = form.start === start;
               const off = start === "map" && input.mapFloorId === undefined;
-              return html`<button type="button" class="np-start ${on ? "on" : ""}" role="radio" aria-checked=${on ? "true" : "false"}
+              return html`<button type="button" class="shape-card np-start ${on ? "on" : ""}" role="radio" aria-checked=${on ? "true" : "false"}
                 data-start=${start} ?disabled=${form.busy || off} title=${startNote(start, input.mapRefusal)} @click=${() => h.onStart(start)}>
-                ${uiIcon(startIcon(start))}<span class="np-start-t">${START_TITLES[start]}${start === "map" ? betaPill("ALPHA") : nothing}</span>
-                <span class="np-start-n">${startNote(start, start === "map" ? input.mapRefusal : undefined)}</span>
+                ${start === "map" ? betaPill("ALPHA") : nothing}
+                <span class="shape-arts">${uiIcon(startIcon(start))}</span>
+                <span class="shape-card-name">${START_TITLES[start]}</span>
+                <span class="shape-card-note np-start-n">${startNote(start, start === "map" ? input.mapRefusal : undefined)}</span>
+                ${pickTick(on)}
               </button>`;
             })}
           </div>
@@ -477,25 +511,53 @@ export function openNewPageSheet(root: { querySelector?: (s: string) => Element 
 
 /** The sheet's own look, on top of the New dialog's. */
 export const newPageSheetStyles = css`
-  .lib-new .new-step.np-step { background: none; }
-  .np-devices { display: flex; flex-wrap: wrap; gap: 6px 24px; }
-  .np-group { display: flex; flex-direction: column; gap: 3px; min-width: 160px; }
+  /* Wider than New menu, so the five starts sit in one row. */
+  dialog.lib-new.lib-new-page { width: min(720px, calc(100vw - 32px)); }
+  /* Step 2, the devices, in blue between the name's accent and the start's green. */
+  .lib-new .new-step.np-step-devices {
+    background: color-mix(in srgb, var(--wa-hue-blue, #5e9beb) 10%, var(--wa-card));
+    border-color: color-mix(in srgb, var(--wa-hue-blue, #5e9beb) 30%, var(--wa-line));
+  }
+  .lib-new .np-step-devices .new-step-num { background: var(--wa-hue-blue, #5e9beb); }
+  .np-devices { display: flex; flex-direction: column; gap: 10px; }
+  .np-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .np-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--wa-muted); }
   .np-kind svg { width: 13px; height: 13px; }
+  /* A device chip: its dot and name, tinted in its color while ticked. */
+  .np-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .np-chip {
+    display: inline-flex; align-items: center; gap: 7px; height: 28px; max-width: 100%; box-sizing: border-box; padding: 0 12px 0 10px;
+    border-radius: 999px; border: 1px solid var(--wa-line-strong); background: var(--wa-raised, var(--wa-card)); color: var(--wa-muted);
+    font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer;
+    transition: border-color .12s ease-out, background-color .12s ease-out, color .12s ease-out;
+  }
+  .np-chip:hover:not(:disabled) { color: var(--wa-ink); border-color: color-mix(in srgb, var(--c, var(--wa-accent)) 55%, var(--wa-line-strong)); }
+  .np-chip:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .np-chip.on {
+    color: var(--wa-ink);
+    background: color-mix(in srgb, var(--c, var(--wa-accent)) 22%, var(--wa-card));
+    border-color: color-mix(in srgb, var(--c, var(--wa-accent)) 70%, transparent);
+  }
+  .np-chip:disabled { opacity: .5; cursor: default; }
+  .np-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--wa-muted)); }
+  .np-chip:not(.on) .np-dot { opacity: .6; }
+  .np-chip-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .np-check { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 2px 0 2px 2px; cursor: pointer; }
   .np-check input { margin: 0; accent-color: var(--wa-accent); }
-  .np-starts { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
-  .np-start {
-    display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 8px 9px; text-align: left; cursor: pointer;
-    font: inherit; border-radius: 12px; border: 1px solid var(--wa-line); background: var(--wa-raised, var(--wa-card)); color: var(--wa-muted);
+  /* The starts: New menu's kind cards, five even across, one height. */
+  .np-starts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .lib-new .np-start.shape-card { width: auto; min-width: 0; justify-content: flex-start; padding: 20px 6px 9px; }
+  .lib-new .np-start .shape-arts { height: 28px; }
+  .lib-new .np-start .shape-arts svg { width: 22px; height: 22px; }
+  .lib-new .np-start:disabled { opacity: .5; }
+  .np-start-n { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+  .np-start .beta-pill { position: absolute; top: 5px; left: 6px; margin-left: 0 !important; }
+  @media (max-width: 680px) {
+    .np-starts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
-  .np-start svg { width: 18px; height: 18px; }
-  .np-start:hover:not(:disabled) { border-color: var(--wa-line-strong); color: var(--wa-ink); }
-  .np-start:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .np-start.on { border-color: var(--wa-accent); background: var(--wa-sel-bg); box-shadow: 0 0 0 2px var(--wa-sel-ring); color: var(--wa-ink); }
-  .np-start:disabled { opacity: .5; cursor: default; }
-  .np-start-t { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--wa-ink); }
-  .np-start-n { font-size: 10.5px; line-height: 1.3; }
+  @media (max-width: 400px) {
+    .np-starts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
   .np-area { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--wa-muted); }
   .np-area select {
     flex: 1; min-width: 0; height: 30px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--wa-line-strong);

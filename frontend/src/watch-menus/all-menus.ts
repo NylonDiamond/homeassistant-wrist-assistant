@@ -770,7 +770,7 @@ export class WaAllMenus extends LitElement {
       focusTitle: (d) => `Show the menus ${d.name} uses first`,
       sections,
       ...(this.embedded ? {} : {
-        legend: { round: true, tick: "the menu that device uses", focus: "a device to see its menus first", saves: "Picks save at once, with Undo" },
+        legend: { round: true, tick: "The menu that device uses", focus: "See a device's menus first", saves: "Saves at once, with Undo" },
       }),
     });
   }

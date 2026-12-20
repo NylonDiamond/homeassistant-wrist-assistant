@@ -203,7 +203,10 @@ export const listPageStyles = css`
   .cl-head-text { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
   .cl-head h1 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 30px; font-weight: var(--wa-head-weight, 500); letter-spacing: -.012em; }
   .cl-lead { margin: 0; font-size: 14px; color: var(--wa-muted); }
-  .cl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+  /* Search, Gallery and import, and New on one row beside the title, as the
+     Pages tab has them; they wrap only on a phone. */
+  .cl-acts { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; margin-left: auto; }
+  .cl-acts > .cl-btn { flex: none; white-space: nowrap; }
   .cl-acts > .pk-search { flex: 0 1 260px; width: auto; min-width: 150px; max-width: none; height: 30px; }
   a.cl-btn, button.cl-btn {
     display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 30px; padding: 0 12px;
@@ -352,7 +355,7 @@ export const listPageStyles = css`
   @media (max-width: 640px) {
     .cl-page { padding: 14px 12px 32px; }
     .cl-head h1 { font-size: 22px; }
-    .cl-acts { flex: 1 1 100%; }
+    .cl-acts { flex: 1 1 100%; flex-wrap: wrap; }
     .cl-acts > .pk-search { flex: 1 1 100%; }
     .cl-acts > .cl-btn.cl-new { margin-left: auto; }
     .pk-page > .pk-pin { position: static; }

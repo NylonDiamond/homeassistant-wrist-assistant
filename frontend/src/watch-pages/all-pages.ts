@@ -784,7 +784,7 @@ export class WaAllPages extends LitElement {
     const set = (next: NewPageForm) => { this.pageForm = next; };
     const ctx = this.pageSheetContext();
     return renderNewPageSheet(form, {
-      ...ctx, devices,
+      ...ctx, devices, colorOf: this.colorOf,
       locked: (ownerId) => {
         if (!waiting.has(ownerId)) return undefined;
         const device = devices.find((d) => d.ownerId === ownerId);
@@ -1605,8 +1605,8 @@ export class WaAllPages extends LitElement {
       sections,
       ...(this.embedded ? {} : {
         legend: {
-          tick: "on that device", focus: `in a device's header to see and drag its order`, saves: "Ticks save at once, with Undo",
-          ...(this.kind === "pages" ? { eye: "hide but keep its place" } : {}),
+          tick: "On that device", focus: "See a device's order and drag it", saves: "Saves at once, with Undo",
+          ...(this.kind === "pages" ? { eye: "Hidden there, keeps its place" } : {}),
         },
       }),
       // Multi select's bar stays with the heads while a long board scrolls.
@@ -2129,7 +2129,7 @@ export class WaAllPages extends LitElement {
       display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: none;
       padding: 8px 12px; border: 1px solid var(--wa-line); border-radius: 14px; background: var(--wa-card);
     }
-    .bd-pin > .pk-bar { margin: 0 0 8px; }
+    .bd-pin > .pk-bar { margin: 8px; }
     .pk-bar-count { font-size: 12px; color: var(--wa-muted); min-width: 90px; }
     .pk-bar-said { min-width: 0; font-size: 12px; line-height: 1.4; color: var(--wa-ink); }
     .pk-bar-said.ok { color: var(--wa-ok, var(--wa-ink)); }

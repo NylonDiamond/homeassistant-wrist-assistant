@@ -417,11 +417,11 @@ describe("the Pages tab", () => {
     // The first new page: every device ticked, starting Empty.
     expect(form.owners).toEqual([CHEN, JESSE, PHONE]);
     expect(form.start).toBe("empty");
-    // One sheet: a name, a tick per device, then where it starts.
+    // One sheet: a name, a chip per device, then how it starts.
     const whole = t.whole();
     const dialog = whole.slice(whole.indexOf(`<dialog class="new-dialog lib-new lib-new-page"`), whole.indexOf("</dialog>"));
     expect(dialog).toContain("<h2>New page</h2>");
-    expect(dialog).toContain("Show on");
+    expect(dialog).toContain("Which devices");
     // There is no last new page yet, so it does not claim to follow one.
     expect(dialog).not.toContain("Ticked like your last new page.");
     expect(dialog).toContain("Jesse Apple Watch");

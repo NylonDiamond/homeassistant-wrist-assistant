@@ -156,7 +156,7 @@ export const howToStyles = css`
   .howto-art { width: 22px; height: 22px; }
   .howto-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 13px; line-height: 1.4; }
   .howto-t > b { font-weight: 600; }
-  .howto-k { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--wa-muted); }
+  .howto-k { font-size: 12px; font-weight: 600; color: var(--wa-muted); }
   .howto-use { font-size: 12.5px; color: var(--wa-label); }
   .howto-use > .howto-k { margin-right: 4px; }
 `;

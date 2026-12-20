@@ -129,15 +129,16 @@ describe("a board's column heads", () => {
 });
 
 describe("a board's legend", () => {
-  it("says what the box, Focus and the eye do, under the heads and only when asked", () => {
+  it("says what the box, Focus and the eye do, quietly, under the heads and only when asked", () => {
     expect(flat(renderBoard(input()))).not.toContain("bd-legend\"");
     const text = flat(renderBoard(input({
-      legend: { tick: "on that device", focus: "a device to order its pages", eye: "hide but keep its place", saves: "Ticks save at once, with Undo" },
+      legend: { tick: "On that device", focus: "See a device's order and drag it", eye: "Hidden there, keeps its place", saves: "Saves at once, with Undo" },
     })));
-    expect(text).toContain("on that device");
-    expect(text).toContain("<b>Focus</b> a device to order its pages");
-    expect(text).toContain("hide but keep its place");
-    expect(text).toContain("Ticks save at once, with Undo");
+    expect(text).toContain("On that device");
+    expect(text).toContain("See a device's order and drag it");
+    expect(text).not.toContain("<b>Focus</b>");
+    expect(text).toContain("Hidden there, keeps its place");
+    expect(text).toContain("Saves at once, with Undo");
     expect(text.indexOf("bd-pin")).toBeLessThan(text.indexOf("bd-legend"));
     expect(text.indexOf("bd-legend")).toBeLessThan(text.indexOf(`class="bd-scroll"`));
   });

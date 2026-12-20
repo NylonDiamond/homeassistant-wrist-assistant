@@ -1349,7 +1349,7 @@ export class WatchSettings implements ReactiveController {
     if (runs.length === 0 && lead === undefined && terms.length > 0) return undefined;
     return html`<section class="sec" data-sec=${`ws-${section.id}`} data-open="true" data-help=${help ? "on" : "off"}
       style=${look ? `--c:${look.color};--ws-hue:${look.color}` : nothing}>
-      <div class="sec-h pinned">
+      <div class="sec-h pinned ${section.title === group ? "same" : ""}">
         <span class="swatch">${uiIcon(look?.icon ?? "content")}</span>
         <span class="tt"><h4>${section.title}</h4></span>
         <button type="button" class="sec-help ${help ? "on" : ""}" aria-pressed=${help ? "true" : "false"} title=${helpLabel} aria-label=${helpLabel}
@@ -1416,7 +1416,7 @@ export class WatchSettings implements ReactiveController {
     const helpLabel = help ? `Hide the help in ${title}` : `Show help for ${title}`;
     return html`<section class="sec" data-sec="ws-connection" data-open="true" data-help=${help ? "on" : "off"}
       style=${`--c:${look.color};--ws-hue:${look.color}`}>
-      <div class="sec-h pinned">
+      <div class="sec-h pinned ${title === groupOfCard("connection")?.title ? "same" : ""}">
         <span class="swatch">${uiIcon(look.icon)}</span>
         <span class="tt"><h4>${title}</h4></span>
         <button type="button" class="sec-help ${help ? "on" : ""}" aria-pressed=${help ? "true" : "false"} title=${helpLabel} aria-label=${helpLabel}
@@ -1628,7 +1628,7 @@ export class WatchSettings implements ReactiveController {
     if (terms.length > 0 && groups.every((g) => g.runs.length === 0)) return undefined;
     return html`<section class="sec" data-sec=${`ws-${section.id}`} data-open="true" data-help=${help ? "on" : "off"}
       style=${`--c:${look.color};--ws-hue:${look.color}`}>
-      <div class="sec-h pinned">
+      <div class="sec-h pinned ${section.title === group ? "same" : ""}">
         <span class="swatch">${uiIcon(look.icon)}</span>
         <span class="tt"><h4>${section.title}</h4></span>
         <button type="button" class="sec-help ${help ? "on" : ""}" aria-pressed=${help ? "true" : "false"} title=${helpLabel} aria-label=${helpLabel}

@@ -24,7 +24,7 @@
 
 import { nounFor } from "../device-platform.js";
 import { css, html, nothing, render, svg, unsafeCSS, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from "lit";
-import { uiIcon } from "../ui-icons.js";
+import { type UiIconName, uiIcon } from "../ui-icons.js";
 import { setupMoveNeedsUpdate } from "../version.js";
 import type { LinkDevice } from "../watch-pages/devices.js";
 import { TICK_MARK, type TickAsk, type TickChip, type TickNoteKind, renderTickAsk } from "./ticks.js";
@@ -288,6 +288,9 @@ export interface BoardRow {
   /** A heading inside the section, drawn over the first of a run of rows
    * that share it (a complication's shape). */
   group?: string;
+  /** The heading's square: its colour and glyph, as the Cards view heads a
+   * shape. None when not given. */
+  groupMark?: { color: string; icon: UiIconName };
 }
 
 /** A group of rows under a heading. */
@@ -321,15 +324,15 @@ export interface BoardPeek {
 
 /** The one line under the column heads, in the host's words. */
 export interface BoardLegend {
-  /** After the box: "on that device". */
+  /** After the box: "On that device". */
   tick: string;
   /** The box is a round dot: a device uses one of these. */
   round?: boolean;
-  /** After Focus: "a device to order its pages". */
+  /** After Focus's crosshair: "See a device's order and drag it". */
   focus: string;
-  /** After the eye, on a board that has one: "hide but keep its place". */
+  /** After the eye, on a board that has one: "Hidden there, keeps its place". */
   eye?: string;
-  /** "Ticks save at once, with Undo". */
+  /** "Saves at once, with Undo". */
   saves: string;
 }
 
@@ -394,7 +397,7 @@ export function renderBoard(input: BoardInput): TemplateResult {
           ${section.rows.length === 0 && section.empty !== undefined
             ? html`<tr class="bd-none"><td colspan=${span}>${section.empty}</td></tr>`
             : section.rows.map((row, i) => html`${row.group !== undefined && row.group !== section.rows[i - 1]?.group
-              ? renderGroup(row.group, section.rows.slice(i).findIndex((r) => r.group !== row.group), section.rows.length - i, span)
+              ? renderGroup(row.group, row.groupMark, section.rows.slice(i).findIndex((r) => r.group !== row.group), section.rows.length - i, span)
               : nothing}${renderRow(row, input, focusAt, span, density)}`)}
         </tbody>`)}
       </table>
@@ -441,22 +444,18 @@ export function renderPlainBoard(input: {
   </wa-board-frame>`;
 }
 
-/** A device's glyph and name, at the top of its head. */
+/** A device's name, under its colour dot (`.bd-hcol::before`). */
 function renderHeadName(d: LinkDevice): TemplateResult {
-  return html`<span class="bd-col-top" title=${d.name}>
-    <span class="bd-col-glyph" aria-hidden="true">${uiIcon(d.kind === "iphone" ? "phone" : "watch")}</span>
-    <span class="bd-col-name">${d.name}</span>
-  </span>`;
+  return html`<span class="bd-col-top" title=${d.name}><span class="bd-col-name">${d.name}</span></span>`;
 }
 
-/** The line under the heads: what a box, Focus and the eye do, and that a
- * tick needs no Save. */
+/** The quiet line under the heads: a small key for a box, Focus and the
+ * eye, and that a tick needs no Save. */
 function renderLegend(legend: BoardLegend): TemplateResult {
-  const dot = html`<i aria-hidden="true">·</i>`;
   return html`<div class="bd-legend">
-    <span><span class="bd-legend-box ${legend.round === true ? "rd" : ""}" aria-hidden="true">${legend.round === true ? nothing : TICK_MARK}</span> ${legend.tick}</span>${dot}
-    <span>${CROSSHAIR_ICON} <b>Focus</b> ${legend.focus}</span>${dot}
-    ${legend.eye === undefined ? nothing : html`<span>${EYE_ICON} ${legend.eye}</span>${dot}`}
+    <span><span class="bd-legend-box ${legend.round === true ? "rd" : ""}" aria-hidden="true">${legend.round === true ? nothing : TICK_MARK}</span> ${legend.tick}</span>
+    <span>${CROSSHAIR_ICON} ${legend.focus}</span>
+    ${legend.eye === undefined ? nothing : html`<span>${EYE_ICON} ${legend.eye}</span>`}
     <span>${legend.saves}</span>
   </div>`;
 }
@@ -487,9 +486,9 @@ export function renderFocusBanner(banner: {
 /** A run of rows' heading: its name and how many rows it has (`ends`, the
  * index of the first row past the run, or -1 when the run reaches the
  * section's last of `left` rows). */
-function renderGroup(group: string, ends: number, left: number, span: number): TemplateResult {
+function renderGroup(group: string, mark: BoardRow["groupMark"], ends: number, left: number, span: number): TemplateResult {
   return html`<tr class="bd-group"><th colspan=${span} scope="rowgroup">
-    <span class="bd-group-t">${group} <small>${ends < 0 ? left : ends}</small></span>
+    <span class="bd-group-t">${mark === undefined ? nothing : html`<span class="bd-group-ic" style=${`--h:${mark.color}`} aria-hidden="true">${uiIcon(mark.icon)}</span>`}${group} <small>${ends < 0 ? left : ends}</small></span>
   </th></tr>`;
 }
 
@@ -877,7 +876,7 @@ export const boardStyles = css`
      the device columns share the rest, so a row's box is beside its name. */
   wa-board-frame { display: block; position: relative; min-width: 0; }
   .bd-frame {
-    --bd-ground: var(--wa-bg); --bd-col-w: 104px; --bd-min-first: 220px;
+    --bd-ground: var(--wa-card); --bd-col-w: 104px; --bd-min-first: 220px;
     --bd-first-track: minmax(0, 1fr); --bd-col-track: var(--bd-col-w);
     --bd-first-w: auto; --bd-cell-w: var(--bd-col-w);
     --bd-width-min: calc(var(--bd-min-first) + var(--bd-n, 0) * var(--bd-col-w));
@@ -892,9 +891,12 @@ export const boardStyles = css`
     .bd-frame.compact { --bd-min-first: 240px; --bd-first-track: 240px; --bd-first-w: 240px; }
   }
   .bd-frame.wide { --bd-col-w: 124px; --bd-min-first: 320px; }
+  /* Every board is one rounded card (the new look, 2026-12). Clip, not
+     hidden, so the heads still stick under the tab bar. */
+  wa-board-frame.bd-frame { border: 1px solid var(--wa-line); border-radius: 18px; background: var(--wa-card); overflow: clip; }
 
   /* The heads stay on screen while the page scrolls, under the tab bar. */
-  .bd-pin { position: sticky; top: var(--bd-pin-top, 0px); z-index: 6; background: var(--bd-ground); box-shadow: 0 6px 8px -6px rgba(0, 0, 0, .45); }
+  .bd-pin { position: sticky; top: var(--bd-pin-top, 0px); z-index: 6; background: var(--bd-ground); }
   .bd-head-scroll { overflow-x: auto; scrollbar-width: none; }
   .bd-head-scroll::-webkit-scrollbar { display: none; }
   .bd-head {
@@ -903,15 +905,17 @@ export const boardStyles = css`
     border-bottom: 1px solid var(--wa-line); background: var(--wa-card);
   }
   .bd-hthing {
-    position: sticky; left: 0; z-index: 2; display: flex; align-items: flex-end; padding: 8px 10px 10px;
-    background: var(--wa-card); font-size: 12px; font-weight: 600; color: var(--wa-muted);
+    position: sticky; left: 0; z-index: 2; display: flex; align-items: flex-end; padding: 12px 14px 10px;
+    background: var(--wa-card); font-size: 12.5px; font-weight: 600; color: var(--wa-ink); opacity: .8;
   }
+  /* A device's head: its colour dot, its name, then its count with Focus as
+     a small icon beside it. */
   .bd-hcol {
-    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; min-width: 0;
-    padding: 8px 4px 8px; box-sizing: border-box; margin-bottom: -1px; text-align: center; color: var(--wa-ink);
-    border-bottom: 3px solid color-mix(in srgb, var(--dc, var(--wa-muted)) 70%, transparent);
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; min-width: 0;
+    padding: 12px 4px 10px; box-sizing: border-box; text-align: center; color: var(--wa-ink);
   }
-  .bd-hcol.on { background: color-mix(in srgb, var(--dc, var(--wa-accent)) 14%, var(--wa-card)); border-bottom-color: var(--dc, var(--wa-muted)); }
+  .bd-hcol::before { content: ""; flex: none; width: 10px; height: 10px; margin-bottom: 2px; border-radius: 50%; background: var(--dc, var(--wa-muted)); }
+  .bd-hcol.on { background: color-mix(in srgb, var(--dc, var(--wa-accent)) 14%, var(--wa-card)); }
   .bd-i { display: block; width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .bd-i .bd-i-dot { fill: currentColor; stroke: none; }
   /* One action on every column: bring this device to the front. */
@@ -925,6 +929,14 @@ export const boardStyles = css`
   .bd-focus-pill:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   .bd-focus-pill.on { padding: 0 6px 0 9px; border-color: var(--dc, var(--wa-ink)); background: var(--dc, var(--wa-ink)); color: var(--wa-card); }
   .bd-focus-pill.on:hover { filter: brightness(1.08); }
+  /* Not focused: the crosshair alone, faint until the head is pointed at.
+     Its name stays for a screen reader (aria-label). */
+  .bd-focus-pill:not(.on) {
+    width: 20px; height: 20px; padding: 0; justify-content: center; border: 0; border-radius: 50%;
+    color: var(--wa-muted); opacity: .6;
+  }
+  .bd-focus-pill:not(.on) span { display: none; }
+  .bd-hcol:hover .bd-focus-pill, .bd-focus-pill:focus-visible { opacity: 1; color: var(--wa-ink); }
   .bd-upd {
     display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; box-sizing: border-box; flex: none;
     border-radius: 999px; font: inherit; font-size: 10.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
@@ -950,19 +962,17 @@ export const boardStyles = css`
   }
   /* What a box, Focus and the eye do, once, under the heads. */
   .bd-legend {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 30px; padding: 4px 8px; box-sizing: border-box;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 32px; padding: 6px 14px; box-sizing: border-box;
     border-bottom: 1px solid var(--wa-line); font-size: 12px; color: var(--wa-muted);
   }
   .bd-legend span { display: inline-flex; align-items: center; gap: 6px; }
-  .bd-legend i { font-style: normal; color: var(--wa-muted); opacity: .6; }
-  .bd-legend b { font-weight: 600; color: var(--wa-ink); }
-  .bd-legend .bd-i { color: var(--wa-ink); }
+  .bd-legend .bd-i { opacity: .8; }
   .bd-legend-box {
-    display: inline-grid; place-items: center; width: 14px; height: 14px; box-sizing: border-box; flex: none; border-radius: 4px;
+    display: inline-grid; place-items: center; width: 14px; height: 14px; box-sizing: border-box; flex: none; border-radius: 50%;
     background: var(--wa-muted); color: var(--wa-card);
   }
-  .bd-legend-box.rd { border-radius: 50%; box-shadow: inset 0 0 0 3px var(--wa-card), 0 0 0 1.5px var(--wa-muted); }
-  .bd-legend-box .lt-tick { display: block; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .bd-legend-box.rd { box-shadow: inset 0 0 0 3px var(--wa-card), 0 0 0 1.5px var(--wa-muted); }
+  .bd-legend-box .lt-tick { display: block; width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 
   .bd-scroll { overflow-x: auto; overflow-y: hidden; max-width: 100%; -webkit-overflow-scrolling: touch; }
   table.bd {
@@ -981,13 +991,11 @@ export const boardStyles = css`
   .bd .bd-thing { position: sticky; left: 0; z-index: 1; background: var(--bd-ground); }
   /* A long name takes two lines rather than widen its column. */
   .bd-col-top { display: inline-flex; align-items: flex-start; justify-content: center; gap: 4px; max-width: 100%; }
-  .bd-col-glyph { display: inline-flex; flex: none; margin-top: 1px; color: var(--dc, var(--wa-muted)); }
-  .bd-col-glyph svg { width: 14px; height: 14px; }
   .bd-col-name {
     min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
     overflow-wrap: anywhere; line-height: 1.25; font-weight: 600; font-size: 12.5px;
   }
-  .bd-col-sub { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--wa-muted); white-space: nowrap; }
+  .bd-col-sub { display: inline-flex; align-items: center; gap: 2px; margin-top: auto; font-size: 11.5px; color: var(--wa-muted); white-space: nowrap; }
   .bd-col-n { font-variant-numeric: tabular-nums; }
 
   .bd-sect th { padding: 14px 10px 6px; border-bottom: 1px solid var(--wa-line); background: var(--bd-ground); }
@@ -1001,8 +1009,6 @@ export const boardStyles = css`
   .bd-sect-note svg { width: 13px; height: 13px; flex: none; }
   .bd-sect-note b { font-weight: 600; color: var(--wa-ink); }
   .bd-none td { padding: 10px; font-size: 12.5px; color: var(--wa-muted); }
-  /* A run of rows of one kind inside a section (a shape): a band in small
-     capitals with room above it, so one kind ends before the next begins. */
   /* A phone shows a board only when it is focused on one device (else it
      shows Cards, \`phoneView\`): then only that device's column, so the board
      never scrolls sideways. */
@@ -1019,24 +1025,30 @@ export const boardStyles = css`
        its name. Delete is on the card, a phone's first view. */
     .bd-frame:not(.focused) .bd-row-acts { display: none; }
   }
-  .bd-group th {
-    padding: 9px 10px; background: color-mix(in srgb, var(--wa-ink) 5%, var(--bd-ground));
-    border-top: 14px solid var(--bd-ground); border-bottom: 1px solid var(--wa-line-strong);
-    box-shadow: inset 0 1px 0 var(--wa-line-strong);
+  /* A run of rows of one kind inside a section (a shape): its name in
+     sentence case after a square in its colour with its glyph, as the Cards
+     view heads a shape, with room above it so one kind ends before the next
+     begins. */
+  .bd-group th { padding: 16px 14px 8px; background: var(--bd-ground); border-bottom: 1px solid var(--wa-line); }
+  .bd-group th > * { position: sticky; left: 14px; }
+  .bd-group-t { display: inline-flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 620; color: var(--wa-ink); }
+  .bd-group-t small { font-size: 12.5px; font-weight: 500; color: var(--wa-muted); }
+  .bd-group-ic {
+    flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px;
+    background: var(--h, var(--wa-muted)); color: white; box-shadow: inset 0 1px 0 color-mix(in srgb, white 22%, transparent);
   }
-  .bd-group th > * { position: sticky; left: 10px; }
-  .bd-group-t { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--wa-ink); }
-  .bd-group-t small { margin-left: 6px; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--wa-muted); }
-  .bd-sect + .bd-group th { border-top-width: 0; }
+  .bd-group-ic svg { width: 14px; height: 14px; }
+  .bd-sect + .bd-group th { padding-top: 10px; }
 
   .bd-row > * { border-bottom: 1px solid var(--wa-line); }
+  .bd-frame tbody:last-of-type > .bd-row:last-child > * { border-bottom: 0; }
   .bd-row:hover > * { background: color-mix(in srgb, var(--wa-hover) 60%, var(--bd-ground)); }
   .bd-row:hover > .bd-cell.on, .bd-cell.on { background: color-mix(in srgb, var(--dc, var(--wa-accent)) 8%, var(--bd-ground)); }
   .bd-row.picked > .bd-thing { box-shadow: inset 3px 0 0 var(--wa-ink); }
   .bd-row.dragging { opacity: .5; }
   .bd-row.drag-over > * { box-shadow: inset 0 2px 0 var(--wa-accent); }
   .bd-row.drag-over.below > * { box-shadow: inset 0 -2px 0 var(--wa-accent); }
-  .bd-thing-in { display: flex; align-items: center; gap: 6px; padding: 6px 10px; min-width: 0; }
+  .bd-thing-in { display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 12px; min-width: 0; }
   .bd-grip { display: inline-flex; flex: none; color: var(--wa-muted); cursor: grab; }
   .bd-grip.none { visibility: hidden; }
   .bd-grip svg { width: 14px; height: 14px; }
@@ -1047,12 +1059,14 @@ export const boardStyles = css`
   .bd-pic { display: inline-flex; flex: none; }
   /* Compact: 46 px rows, 32 px pictures, a box beside each name. */
   .compact .bd-row { height: 46px; }
-  .compact .bd-thing-in { padding: 0 4px 0 2px; gap: 8px; }
+  .compact .bd-thing-in { padding: 0 4px 0 12px; gap: 8px; }
   .compact .bd-open { gap: 10px; }
   .compact .bd-pic { align-items: flex-start; justify-content: center; height: 32px; min-width: 32px; max-width: 76px; overflow: hidden; border-radius: 7px; }
   .compact .bd-pic .lr-ring { width: 32px !important; height: 32px !important; }
   .compact.bd .bd-cell { padding: 2px 4px; }
-  .compact .bd-box { width: 24px; height: 24px; }
+  .compact .bd-box { width: 30px; height: 30px; }
+  .compact .bd-mark { width: 22px; height: 22px; }
+  .compact .bd-mark .lt-tick { width: 12px; height: 12px; }
   .compact .bd-note { margin-top: 0; font-size: 10px; line-height: 1.1; }
   .bd-open {
     display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; padding: 2px; margin: 0;
@@ -1069,22 +1083,32 @@ export const boardStyles = css`
   .bd-cell-in.slots { display: inline-grid; grid-auto-flow: column; grid-template-columns: auto 16px; grid-auto-columns: 24px; }
   /* The focused column's order, beside each tick. */
   .bd-ord { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--dc, var(--wa-ink)); }
+  /* A box is a filled dot in the device's colour with a tick when the thing
+     is on that device, an empty dashed ring in that colour when it is not.
+     Still a real checkbox button. */
   .bd-box {
-    display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0;
-    border: 0; border-radius: 7px; background: none; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0;
+    border: 0; border-radius: 50%; background: none; cursor: pointer;
   }
-  .bd-box:hover:not(.stuck):not(.busy) { background: var(--wa-hover); }
   .bd-box:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   .bd-mark {
-    display: grid; place-items: center; width: 17px; height: 17px; box-sizing: border-box; border-radius: 4.5px;
-    border: 1.6px solid color-mix(in srgb, var(--dc, var(--wa-muted)) 72%, transparent);
+    display: grid; place-items: center; width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%;
+    border: 1.5px dashed color-mix(in srgb, var(--dc, var(--wa-muted)) 45%, transparent);
+    transition: border-color .12s ease-out, box-shadow .12s ease-out;
   }
-  .bd-box.rd .bd-mark { border-radius: 50%; }
-  .bd-box.ticked .bd-mark { background: var(--dc, var(--wa-accent)); border-color: var(--dc, var(--wa-accent)); }
-  /* The tick in the card's color, so it reads on the device's fill in either
-     skin, as a chip's does (\`.lt-tick\`). */
-  .bd-mark .lt-tick { display: block; width: 13px; height: 13px; fill: none; stroke: var(--wa-card); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .bd-box.ticked.rd .bd-mark { box-shadow: inset 0 0 0 3px var(--wa-card); }
+  .bd-box:hover:not(.stuck):not(.busy):not(.ticked) .bd-mark { border-color: var(--dc, var(--wa-muted)); }
+  .bd-box.ticked .bd-mark {
+    border: 0; background: var(--dc, var(--wa-accent));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--dc, var(--wa-accent)) 18%, transparent);
+  }
+  /* The tick in the filled chip's ink: dark on the dark skin's bright
+     colours, white on the light skin's deep ones. */
+  .bd-mark .lt-tick { display: block; width: 14px; height: 14px; fill: none; stroke: var(--wa-chip-ink, var(--wa-card)); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  /* A used menu's dot: the colour ringed in the card's. */
+  .bd-box.ticked.rd .bd-mark {
+    border: 2px solid var(--dc, var(--wa-accent));
+    box-shadow: inset 0 0 0 4px var(--wa-card), 0 0 0 4px color-mix(in srgb, var(--dc, var(--wa-accent)) 18%, transparent);
+  }
   .bd-box.ticked.rd { cursor: default; }
   .bd-box.dim .bd-mark { opacity: .5; }
   .bd-box.busy { opacity: .55; cursor: progress; }
@@ -1197,10 +1221,8 @@ export const boardStyles = css`
     .bd-open, .bd.wide .bd-open { gap: 8px; }
     .bd-n, .bd.wide .bd-n { font-size: 13px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: break-word; }
     .bd-col-name, .bd.wide .bd-col-name { font-size: 11.5px; }
-    .bd-col-glyph { display: none; }
-    .bd-col-sub { gap: 4px; font-size: 10.5px; }
-    .bd-focus-pill { padding: 0 6px 0 4px; font-size: 10.5px; }
-    .bd-focus-pill.on { padding: 0 4px 0 6px; }
+    .bd-col-sub { font-size: 10.5px; }
+    .bd-focus-pill.on { padding: 0 4px 0 6px; font-size: 10.5px; }
   }
 `;
 
@@ -1218,61 +1240,5 @@ export const boardStackStyles = css`
   }
   @media (max-width: 640px) {
     :host([embedded]) .bd-frame, .bd-fixed .bd-frame.bd-frame { --bd-col-w: 78px; --bd-min-first: 150px; --bd-first-track: 150px; --bd-col-track: minmax(78px, 1fr); --bd-first-w: 150px; --bd-cell-w: auto; }
-  }
-
-  /* All devices only (the new look, 2026-12): each table in one rounded
-     card; a device's head is its colour dot, its name and its count, with
-     Focus as a small icon beside the count; a box is a filled colour dot
-     with a tick when the thing is on that device, an empty dashed ring in
-     the device's colour when it is not. Still a real checkbox button. The
-     tabs' own boards keep their look. Clip, not hidden, so the heads still
-     stick under the tab bar. */
-  :host([embedded]) wa-board-frame.bd-frame, .bd-fixed wa-board-frame.bd-frame {
-    --bd-ground: var(--wa-card);
-    border: 1px solid var(--wa-line); border-radius: 18px; background: var(--wa-card); overflow: clip;
-  }
-  :host([embedded]) .bd-frame .bd-pin, .bd-fixed .bd-frame .bd-pin { box-shadow: none; }
-  :host([embedded]) .bd-frame .bd-hthing, .bd-fixed .bd-frame .bd-hthing { padding: 12px 14px 10px; font-size: 12.5px; color: var(--wa-ink); opacity: .8; }
-  :host([embedded]) .bd-frame .bd-hcol, .bd-fixed .bd-frame .bd-hcol {
-    justify-content: flex-start; gap: 4px; padding: 12px 4px 10px; margin-bottom: 0; border-bottom: 0;
-  }
-  :host([embedded]) .bd-frame .bd-hcol::before, .bd-fixed .bd-frame .bd-hcol::before {
-    content: ""; flex: none; width: 10px; height: 10px; margin-bottom: 2px; border-radius: 50%; background: var(--dc, var(--wa-muted));
-  }
-  :host([embedded]) .bd-frame .bd-col-glyph, .bd-fixed .bd-frame .bd-col-glyph { display: none; }
-  :host([embedded]) .bd-frame .bd-col-sub, .bd-fixed .bd-frame .bd-col-sub { gap: 2px; margin-top: auto; font-size: 11.5px; }
-  /* Focus: the crosshair alone, faint until the head is pointed at. Its
-     name stays for a screen reader (aria-label). */
-  :host([embedded]) .bd-frame .bd-focus-pill:not(.on), .bd-fixed .bd-frame .bd-focus-pill:not(.on) {
-    width: 20px; height: 20px; padding: 0; justify-content: center; border: 0; border-radius: 50%;
-    color: var(--wa-muted); opacity: .6;
-  }
-  :host([embedded]) .bd-frame .bd-focus-pill:not(.on) span, .bd-fixed .bd-frame .bd-focus-pill:not(.on) span { display: none; }
-  :host([embedded]) .bd-frame .bd-hcol:hover .bd-focus-pill, .bd-fixed .bd-frame .bd-hcol:hover .bd-focus-pill,
-  :host([embedded]) .bd-frame .bd-focus-pill:focus-visible, .bd-fixed .bd-frame .bd-focus-pill:focus-visible { opacity: 1; color: var(--wa-ink); }
-  :host([embedded]) .bd-frame .bd-thing-in, .bd-fixed .bd-frame .bd-thing-in { padding-left: 12px; }
-  :host([embedded]) .bd-frame .bd-sect-body:last-of-type > .bd-row:last-child > *,
-  .bd-fixed .bd-frame tbody:last-of-type > .bd-row:last-child > * { border-bottom: 0; }
-  :host([embedded]) .bd-frame .bd-box, .bd-fixed .bd-frame .bd-box { width: 34px; height: 34px; border-radius: 50%; }
-  :host([embedded]) .bd-frame .bd-box:hover:not(.stuck):not(.busy), .bd-fixed .bd-frame .bd-box:hover:not(.stuck):not(.busy) { background: none; }
-  :host([embedded]) .bd-frame .bd-box:focus-visible, .bd-fixed .bd-frame .bd-box:focus-visible { box-shadow: var(--wa-ring); }
-  :host([embedded]) .bd-frame .bd-mark, .bd-fixed .bd-frame .bd-mark {
-    width: 26px; height: 26px; border-radius: 50%;
-    border: 1.5px dashed color-mix(in srgb, var(--dc, var(--wa-muted)) 45%, transparent);
-    transition: border-color .12s ease-out, box-shadow .12s ease-out;
-  }
-  :host([embedded]) .bd-frame .bd-box:hover:not(.stuck):not(.busy):not(.ticked) .bd-mark,
-  .bd-fixed .bd-frame .bd-box:hover:not(.stuck):not(.busy):not(.ticked) .bd-mark { border-color: var(--dc, var(--wa-muted)); }
-  :host([embedded]) .bd-frame .bd-box.ticked .bd-mark, .bd-fixed .bd-frame .bd-box.ticked .bd-mark {
-    border: 0; background: var(--dc, var(--wa-accent));
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--dc, var(--wa-accent)) 18%, transparent);
-  }
-  /* The tick in the filled chip's ink: dark on the dark skin's bright
-     colours, white on the light skin's deep ones. */
-  :host([embedded]) .bd-frame .bd-mark .lt-tick, .bd-fixed .bd-frame .bd-mark .lt-tick { width: 14px; height: 14px; stroke: var(--wa-chip-ink, var(--wa-card)); stroke-width: 2.6; }
-  /* A used menu's dot: the colour ringed in the card's, as before. */
-  :host([embedded]) .bd-frame .bd-box.ticked.rd .bd-mark, .bd-fixed .bd-frame .bd-box.ticked.rd .bd-mark {
-    border: 2px solid var(--dc, var(--wa-accent));
-    box-shadow: inset 0 0 0 4px var(--wa-card), 0 0 0 4px color-mix(in srgb, var(--dc, var(--wa-accent)) 18%, transparent);
   }
 `;
