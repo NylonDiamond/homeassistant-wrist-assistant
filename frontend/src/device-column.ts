@@ -260,7 +260,8 @@ export interface SettingsCardOpen {
   body?: TemplateResult | typeof nothing;
   /** A search's results, drawn under the groups in place of an open group. */
   results?: TemplateResult | typeof nothing;
-  /** The save controls of the group on show. */
+  /** The save controls of the group on show: at the top of its drawer, or
+   * in the card's head while a search shows. */
   end?: TemplateResult | typeof nothing;
   notice?: TemplateResult | typeof nothing;
   /** Where a click on the open row goes, which shuts it: the device's page. */
@@ -290,6 +291,9 @@ export function renderDeviceSettingsCard(groups: readonly DeviceSettingsGroup[],
     }));
   };
   const searching = open.results !== undefined && open.results !== nothing;
+  // The save controls of an open row are in its drawer, at the top, so
+  // opening it does not push the card's head down (Jesse, 2026-12-19).
+  const drawerOpen = open.openKey !== undefined && !searching;
   const row = (r: DeviceColumnRow) => {
     const on = r.key === open.openKey;
     return html`<a class="db-set ${on ? "on" : ""}" data-set=${r.key} style=${`--tint:${r.hue}`} href=${href(on ? open.closePath : r.path)}
@@ -297,13 +301,14 @@ export function renderDeviceSettingsCard(groups: readonly DeviceSettingsGroup[],
         <span class="db-ic" aria-hidden="true">${uiIcon(r.icon)}</span>
         <span class="db-t"><b>${r.label}</b><small>${r.sub}</small></span>
         ${unsavedBadge(r.unsaved ?? 0)}<span class="db-go" aria-hidden="true">${uiIcon("right")}</span>
-      </a>${on && !searching ? html`<div class="db-drw hb-own pref-body" style=${`--tint:${r.hue}`}>${open.body ?? nothing}</div>` : nothing}`;
+      </a>${on && !searching ? html`<div class="db-drw hb-own pref-body" style=${`--tint:${r.hue}`}>
+        <div class="wa-wr-end hb-cend stack-save db-save db-drw-bar">${open.end ?? nothing}</div>${open.body ?? nothing}</div>` : nothing}`;
   };
   return html`<section class="db-card db-sets ${open.openKey === undefined ? "" : "opened"}" aria-label="Settings">
     <div class="db-h">
       <h3>Settings</h3>
       <div class="db-search stack-find" @focusin=${open.onFindFocus}>${search}</div>
-      <div class="wa-wr-end hb-cend stack-save db-save">${open.end ?? nothing}</div>
+      ${drawerOpen ? nothing : html`<div class="wa-wr-end hb-cend stack-save db-save">${open.end ?? nothing}</div>`}
     </div>
     ${open.notice ?? nothing}
     <div class="db-groups">
@@ -328,7 +333,7 @@ export const deviceBoardStyles = css`
   }
   /* The pages' shelf is drawn inside the lineup's own root: its sizes
      come in as properties, which cross into it. */
-  .db-stage { --hl-cell: 124px; --hl-shelf-title: 22px; }
+  .db-stage { --hl-cell: 136px; --hl-shelf-title: 22px; }
   .db-card {
     min-width: 0; border-radius: 18px; background: var(--wa-card);
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wa-ink) 4%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 7%, transparent);
@@ -340,7 +345,7 @@ export const deviceBoardStyles = css`
   .db-lower.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(400px, calc(33.34% - 12px))), 1fr)); }
   .db-lower > .full { grid-column: 1 / -1; }
   .db-pv { padding: 18px 20px 20px; }
-  .db-pv { --hl-shelf-title: 18px; }
+  .db-pv { --hl-shelf-title: 18px; --hl-cell: 150px; }
   .db-comps .hl-shelf-h .hl-title { font-size: 18px; }
   /* Complications in one row that scrolls sideways, smaller than pages. */
   .db-comps .hl-shelf .hl-lines.strip {
@@ -364,7 +369,7 @@ export const deviceBoardStyles = css`
   .db-group { min-width: 0; }
   .db-glab { margin: 0; padding: 16px 4px 8px; font: 560 13px/1.3 var(--wa-font); color: var(--wa-muted); }
   .db-grp {
-    border-radius: 14px; overflow: hidden;
+    border-radius: 14px; overflow: clip;
     background: color-mix(in srgb, var(--wa-ink) 3%, var(--wa-card));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 7%, transparent), inset 0 1px 0 color-mix(in srgb, var(--wa-ink) 4%, transparent);
   }
@@ -398,8 +403,17 @@ export const deviceBoardStyles = css`
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--tint) 30%, transparent), inset 0 8px 14px -12px rgb(0 0 0 / .5);
     animation: db-drop .2s ease;
   }
+  /* The drawer's save bar stays in sight at the top while its settings
+     scroll, on the drawer's own tint. */
+  .db-drw-bar {
+    position: sticky; top: 0; z-index: 6; flex: none; margin: -12px -14px 10px; padding: 8px 14px;
+    background: color-mix(in srgb, var(--tint) 11%, var(--wa-card));
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--tint) 18%, transparent);
+  }
+  .db-drw-bar:not(:has(button, .wa-head-bar > *)) { display: none; }
   /* The settings inside draw on the drawer's tint, not on boxes of their
-     own. */
+     own; the room, point and voice editors have a page colour of their own. */
+  .db-drw > :is(wa-rooms-editor, wa-voice-editor) { background: transparent; }
   .db-drw .ws-top { background: transparent; }
   .db-drw .ws-body > section.sec { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 2px; }
   .db-drw .ws-body > section.sec + section.sec { border-top: 1px solid color-mix(in srgb, var(--tint) 22%, transparent); margin-top: 8px; padding-top: 6px; }

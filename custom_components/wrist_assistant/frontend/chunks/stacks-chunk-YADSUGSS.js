@@ -253,7 +253,14 @@ import{c as h}from"./stacks-chunk-7DWKWG7H.js";import{kh as s}from"./stacks-chun
   button.hl-open svg { width: 13px; height: 13px; }
   button.hl-open:hover { color: var(--wa-ink); background: var(--wa-hover); }
   button.hl-open:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .hl-shelf .hl-lines.strip { grid-template-columns: repeat(auto-fill, minmax(var(--hl-cell, 132px), 1fr)); gap: 14px; }
+  /* One row of cards that scrolls sideways when they do not all fit
+     (Jesse, 2026-12-19). */
+  .hl-shelf .hl-lines.strip {
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: var(--hl-cell, 132px); gap: 14px;
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scroll-snap-type: x proximity;
+    margin: 0 -6px; padding: 2px 6px 10px;
+  }
+  .hl-shelf .hl-lines.strip > .hl-line { scroll-snap-align: start; }
   .hl-shelf .hl-lines.strip .hl-line:not(.hl-new) {
     background: color-mix(in srgb, var(--wa-ink) 3%, var(--wa-card)); border-color: color-mix(in srgb, var(--wa-ink) 8%, transparent);
     box-shadow: 0 14px 26px -20px rgb(0 0 0 / .55);
