@@ -1609,6 +1609,11 @@ export class WaStatusPagesEditor extends LitElement {
     .pe-compact .pe-bar-right { gap: 0; margin-left: 4px; }
     .pe-compact .pe-bar-undo { gap: 0; }
     .pe-compact button.tb-btn.icon { width: 32px; }
+    .pe-compact .pe-saved { padding: 0 6px; }
+    .pe-compact .pe-saved > span, .pe-compact .pe-unsaved {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+    .wa-bar.pe-bar.pe-compact button.primary.save.pe-save { padding: 0 12px; margin: 0 2px; }
     /* One column (a phone): the inspector does not scroll on its own, so the
        row of section names sticks under the bar instead. */
     .pe-layout.cols-1 .ff-jump { top: calc(var(--pe-top-h, 0px) - var(--cf-pad, 16px)); }
