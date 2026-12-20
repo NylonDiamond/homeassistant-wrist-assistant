@@ -413,12 +413,12 @@ describe("the shell's and Home's look", () => {
     expect(text).toContain("flex-wrap: wrap");
   });
 
-  it("titles Home's sections in small capitals, weight 500, spaced", () => {
+  it("titles Home's sections in sentence case, weight 600, as the rest of the panel", () => {
     const text = homeStyles.cssText;
     const title = text.slice(text.indexOf(".home-title {"), text.indexOf("}", text.indexOf(".home-title {")));
-    expect(title).toContain("font-weight: 500");
-    expect(title).toContain("text-transform: uppercase");
-    expect(title).toContain("letter-spacing");
+    expect(title).toContain("font-weight: 600");
+    expect(title).not.toContain("text-transform: uppercase");
+    expect(title).not.toContain("letter-spacing");
   });
 
   it("shows every word: a long fact wraps, and only a device row's name keeps to one line", () => {

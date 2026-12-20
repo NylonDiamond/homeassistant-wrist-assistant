@@ -989,7 +989,7 @@ const pairNextStyles = css`
   .pair-next-body { display: flex; flex-direction: column; gap: 14px; padding: 18px 16px 16px; }
   .pair-next-head h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 24px; font-weight: var(--wa-head-weight, 500); letter-spacing: -.012em; line-height: 1.2; overflow-wrap: anywhere; }
   .pair-next-head p { margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: var(--wa-muted); overflow-wrap: anywhere; }
-  .pair-next-title { margin: 4px 0 -4px; font-size: 11px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--wa-ink); }
+  .pair-next-title { margin: 4px 0 -4px; font-size: 13px; font-weight: 600; color: var(--wa-ink); }
   .pair-next-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
   .pair-next-steps li {
     display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 14px; border-radius: 14px;

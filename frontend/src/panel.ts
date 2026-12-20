@@ -15950,8 +15950,8 @@ export class WristAssistantPanel extends LitElement {
         focusTitle: (d) => `Show ${d.name}'s ${compNoun(d.kind, 2)} first`,
         sections,
         legend: {
-          tick: "on that device", focus: "a device to see its complications first", saves: "Ticks save at once, with Undo",
-          ...(device === undefined ? {} : { eye: "hide but keep it on the device" }),
+          tick: "On that device", focus: "See a device's complications first", saves: "Saves at once, with Undo",
+          ...(device === undefined ? {} : { eye: "Hidden there, kept on the device" }),
         },
       })}
       ${foot}`);
@@ -16030,6 +16030,7 @@ export class WristAssistantPanel extends LitElement {
     const { row } = it;
     const shelved = isShelvedRow(row);
     const shape = cardShapeTitle(it.family, it.control);
+    const shapeKey = it.family ?? (it.control ? "control" : "none");
     const detail = it.locked !== undefined ? `${shape} · ${it.locked.badge}` : shelved ? `${shape} · On no device yet` : shape;
     const open = focus === undefined ? row.open : row.copies.find((c) => c.ownerId === focus.ownerId) ?? row.open;
     const noteOpen = this.pickerNote === row.key;
@@ -16045,6 +16046,7 @@ export class WristAssistantPanel extends LitElement {
       },
       cells: devices.map((d) => this.compBoardCell(it, d, focus !== undefined && d.ownerId === focus.ownerId)),
       group: shape,
+      groupMark: { color: shapeHue(shapeKey), icon: shapeHeadIcon(shapeKey) },
       ...(dim ? { dim: true } : {}),
       ...(it.locked !== undefined && noteOpen ? { under: html`<p class="lt-note ok">${it.locked.title}</p>` } : {}),
       peek: () => ({ picture: this.compBoardPicture(it, open, COMP_BOARD_PEEK_W), where: this.compWhereText(row, devices) }),

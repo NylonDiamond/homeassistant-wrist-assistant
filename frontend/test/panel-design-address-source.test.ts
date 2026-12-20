@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { boardStackStyles } from "../src/library/board.js";
+import { boardStackStyles, boardStyles } from "../src/library/board.js";
 import { topBarStyles } from "../src/editor-chrome.js";
 
 const SOURCE = readFileSync(join(__dirname, "..", "src", "panel.ts"), "utf8");
@@ -92,13 +92,13 @@ describe("a board tick's Undo", () => {
 });
 
 describe("the Overview", () => {
-  it("draws its plain tables in a board's frame, with Focus as a small icon on each head", () => {
+  it("draws its plain tables in a board's frame, with Focus as a small icon on each head, as every board does", () => {
     expect(method("  private renderHomeAllTable(")).toContain("renderPlainBoard({");
     expect(SOURCE).toContain("Every thing in your home, and the devices it is on. A tick saves at once.</p>");
     expect(SOURCE).not.toContain("Click a device's name to change its order.");
     expect(boardStackStyles.cssText).toContain(".bd-fixed .bd-frame.bd-frame");
     // Focus keeps its button and its name for a screen reader; only its word goes.
-    expect(boardStackStyles.cssText).toContain(":host([embedded]) .bd-frame .bd-focus-pill:not(.on) span, .bd-fixed .bd-frame .bd-focus-pill:not(.on) span { display: none; }");
+    expect(boardStyles.cssText).toContain(".bd-focus-pill:not(.on) span { display: none; }");
   });
 });
 

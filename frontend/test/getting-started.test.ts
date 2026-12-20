@@ -284,7 +284,7 @@ describe("the Help sheet", () => {
     const h = helpScreen(at("/all-pages"));
     expect(h.name).toBe("Pages");
     expect(h.more).toBe(WATCH_PAGES_HELP_URL);
-    expect(h.text[0]).toBe("Pages lists every page in your home, with a column for each device. Tick a box and the page is on that device: one page, the same everywhere, so an edit shows on every device that has it.");
+    expect(h.text[0]).toBe("Pages lists every page in your home. The dots on a card are the devices it is on: one page, the same everywhere, so an edit shows on every device that has it.");
     expect(h.text.join(" ")).not.toMatch(/Devices|[Ll]ink/);
     expect(h.text.join(" ")).not.toMatch(/status page|info page/i);
     // The tiles only the iPhone draws, and the count on a watch's chip.

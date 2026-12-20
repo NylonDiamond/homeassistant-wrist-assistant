@@ -23,8 +23,8 @@
     "Pick one in the list to change it, or make a new one."
   ],
   "helpPages": [
-    "Pages lists every page in your home, with a column for each device. Tick a box and the page is on that device: one page, the same everywhere, so an edit shows on every device that has it.",
-    "Pick a page to edit it, or make a new one. Press Focus on a device to set its order and what it hides.",
+    "Pages lists every page in your home. The dots on a card are the devices it is on: one page, the same everywhere, so an edit shows on every device that has it.",
+    "Pick a page to edit it, or make a new one. Board shows a column for each device: tick to put a page on it, or press Focus on a device to set its order and what it hides.",
     "A few tiles, like a map or a web card, are for the phone only. A watch skips them, and its chip on the card says how many."
   ],
   "helpIphoneScreen": [

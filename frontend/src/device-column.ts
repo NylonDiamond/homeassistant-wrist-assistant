@@ -443,6 +443,55 @@ export const deviceBoardStyles = css`
   .db-drw .ws-top { background: transparent; }
   .db-drw .ws-body > section.sec { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 2px; }
   .db-drw .ws-body > section.sec + section.sec { border-top: 1px solid color-mix(in srgb, var(--tint) 22%, transparent); margin-top: 8px; padding-top: 6px; }
+  /* The save line takes no room while it has nothing to show: the settings'
+     bar with only its idle Save (which the line hides), and no editor's bar
+     in the box beside it. Lit's markers keep \`:empty\` from matching. */
+  .db-drw > .db-drw-bar:not(:has(.wa-wr-host > *)):not(:has(.ws-bar > :not(.save:disabled:not(.dirty)))) { display: none; }
+  /* The heads inside a group read like Voice's "Defaults": small, in
+     sentence case, with no mark of their own. */
+  .db-drw .ws-main > section.sec { position: relative; }
+  .db-drw .ws-main > section.sec > .sec-h {
+    height: auto; min-height: 24px; margin: 0 0 4px; padding: 0 14px; border: 0; gap: 10px;
+  }
+  .db-drw .ws-main > section.sec > .sec-h .swatch { display: none; }
+  .db-drw .ws-main > section.sec > .sec-h .tt h4 {
+    font: 600 13px/1.3 var(--wa-font); letter-spacing: 0; text-transform: none; color: var(--wa-label, var(--wa-muted));
+  }
+  .db-drw .ws-body .sec-b > .ws-group {
+    margin: 14px 0 4px; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--wa-label, var(--wa-muted));
+  }
+  .db-drw .ws-body .sec-b > .ws-group:first-child, .db-drw .ws-body .sec-b > .ns-pv + .ws-group { margin-top: 2px; }
+  /* Tips: a quiet word, not a pill. */
+  .db-sets .db-drw.pref-body .ws-main > section.sec > .sec-h button.sec-help {
+    flex: none; width: auto; height: 26px; min-height: 0; margin: 0 0 0 auto; padding: 0 2px; border: 0; border-radius: 6px;
+    display: inline-flex; align-items: center; background: none; box-shadow: none; opacity: 1;
+    font-size: 0; color: var(--wa-muted); cursor: pointer;
+  }
+  .db-sets .db-drw.pref-body .ws-main > section.sec > .sec-h button.sec-help::before { content: "Show tips"; font: 500 12px/1 var(--wa-font); }
+  .db-sets .db-drw.pref-body .ws-main > section.sec > .sec-h button.sec-help.on::before { content: "Hide tips"; }
+  .db-sets .db-drw.pref-body .ws-main > section.sec > .sec-h button.sec-help:hover { color: var(--wa-ink); background: none; }
+  .db-sets .db-drw.pref-body .ws-main > section.sec > .sec-h button.sec-help:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  /* A head that would only say the group's name again (the only one in its
+     group, or Gestures in Gestures) shows nothing but its tips, at the right
+     of the first row, so it takes no line of its own. */
+  .db-drw .ws-main > section.sec:is(:only-of-type, :has(> .sec-h.same)) > .sec-h :is(.swatch, .tt) { display: none; }
+  .db-drw .ws-main > section.sec:is(:only-of-type, :has(> .sec-h.same)) > .sec-h {
+    position: absolute; z-index: 1; top: 3px; right: 0; height: 0; min-height: 0; margin: 0; padding: 0 14px;
+    align-items: flex-start; justify-content: flex-end; overflow: visible; pointer-events: none;
+  }
+  .db-drw .ws-main > section.sec:is(:only-of-type, :has(> .sec-h.same)) > .sec-h button.sec-help { pointer-events: auto; }
+  /* The first row's help keeps clear of it. */
+  .db-drw .ws-main > section.sec:is(:only-of-type, :has(> .sec-h.same)) > .sec-b > .ws-tile-row:first-child > .ws-head { padding-right: 72px; }
+  /* A first row with its control at the right would sit under it: there the
+     tips keep a short line of their own over the rows. */
+  .db-drw .ws-main > section.sec:is(:only-of-type, :has(> .sec-h.same)):has(> .sec-b > .ws-row:not(.ws-addr-row):first-child) > .sec-h {
+    position: static; height: auto; min-height: 24px; margin: -4px 0 2px; pointer-events: auto;
+  }
+  /* Nothing to show (no tips in the group, and no title): no room at all. */
+  .db-drw .ws-main > section.sec:is(:only-of-type, :has(> .sec-h.same))[data-help="off"]:not(:has(> .sec-b .hint:not(.warn):not(.err):not(.keep):not(.value-pop .hint))) > .sec-h { display: none; }
+  /* Settings that belong together sit on a soft fill, not in a box with a
+     line of its own. */
+  .db-drw .ws-body .fgroup:has(> * + *) { background: color-mix(in srgb, var(--wa-ink) 3.5%, transparent); box-shadow: none; border-radius: 10px; }
   @keyframes db-drop { from { opacity: 0; transform: translateY(-4px); } }
   /* A search's results, under the groups. */
   .db-open {

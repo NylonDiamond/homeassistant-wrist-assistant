@@ -596,7 +596,7 @@ export const homeStyles = css`
      quiet line under the lead says so. */
   .home-scope { margin: 0; font-size: 12.5px; color: var(--wa-muted); }
   .home-head-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-  .home-title { margin: 0; font-size: 11px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--wa-ink); }
+  .home-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--wa-ink); }
   a.home-btn, button.home-btn {
     display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 32px; padding: 0 13px;
     border-radius: 999px; font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap; text-decoration: none;
