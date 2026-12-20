@@ -343,8 +343,8 @@ function renderTheme(sh: TileSettingsHost): TemplateResult {
           <span class="ps-theme-pic" aria-hidden="true"><i></i><i></i><i></i></span><span class="ps-theme-nm">${name}</span></button>`;
       })}
     </div>
-    <div class="ps-cap">This theme colours:</div>
     <div class="ps-roles" role="list" aria-label="The theme's colors">
+      <span class="ps-cap">This theme colors</span>
       ${watchPageRoleSwatches().map(({ role, label }) => html`<span class="ps-role" role="listitem" title=${`${label}: ${roles[role] ?? ""}`}>
         <i class="ps-role-sw" style=${`background:${roles[role] ?? "transparent"}`}></i><span>${label}</span></span>`)}
     </div>
@@ -794,4 +794,32 @@ export const pageSettingsStyles = css`
   .ps-upload:focus-within { box-shadow: var(--wa-ring); }
   /* Reset page, at the foot of the Look card. */
   .ps-reset { display: flex; align-items: center; min-height: 28px; padding: 8px 0 0; }
+
+  /* The page's settings, compact (Jesse, 2026-12-19: the list was too
+     tall): shorter heads, the devices' screens side by side, small theme
+     cards, segmented rows as wide as their words, and labels beside what
+     they name. */
+  .pe-pg-list button.ff-h { min-height: 46px; padding: 6px 14px 6px 12px; gap: 11px; }
+  .pe-pg-list .ff-ic { width: 28px; height: 28px; border-radius: 8px; }
+  .pe-pg-list .ff-ic svg { width: 15px; height: 15px; }
+  .pe-pg-list .ff-b { padding: 8px 14px 12px; }
+  .pe-pg-list .settings-devices { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px; }
+  .pe-pg-list .settings-devices .pe-screen-lines { padding: 10px 12px; gap: 8px; }
+  .pe-pg-list .pe-pg-devs { padding-top: 0; }
+  .pe-pg-list .oed-row { padding-top: 4px; padding-bottom: 4px; }
+  .pe-pg-list .ps-part { padding-bottom: 6px; }
+  .pe-pg-list .ps-part + .ps-part { padding-top: 8px; }
+  .pe-pg-list .ps-themes { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 6px; padding: 6px 0 4px; }
+  .pe-pg-list .ps-theme { gap: 4px; padding: 4px 4px 5px; font-size: 10.5px; border-radius: 10px; }
+  .pe-pg-list .ps-theme-pic { height: 24px; padding: 3px; gap: 2px; border-radius: 6px; }
+  .pe-pg-list .ps-theme-nm { width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; }
+  .pe-pg-list .ps-roles { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 0 8px; }
+  .pe-pg-list .ps-cap { margin: 0; font-size: 11.5px; }
+  .pe-pg-list .seg-field > .seg.wide { justify-self: start; width: max-content; max-width: 100%; }
+  .pe-pg-list .seg-field > .seg.wide > button { padding: 0 12px; }
+  .pe-pg-list .pe-ow { gap: 6px; }
+  /* The switcher's Color label on its swatches' line. */
+  .pe-pg-list .pe-switcher > .ts-sub-h { height: 0; position: relative; top: 7px; margin: 0; }
+  .pe-pg-list .pe-switcher .ts-swatch { width: 18px; height: 18px; }
+  .pe-pg-list .pe-switcher .ts-swatches { gap: 5px; }
 `;
