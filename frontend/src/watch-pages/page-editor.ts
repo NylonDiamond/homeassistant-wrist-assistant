@@ -321,10 +321,8 @@ import {
   renderHomeMapLooks,
   renderHomeMapPlace,
   renderTileInspector,
-  setTileTab,
   tileHeadHasEntity,
   tileInspectorParts,
-  tileTabOfPart,
   openTileFoldOf,
   type TileInspectorPart,
   tileSettingsStyles,
@@ -6379,10 +6377,8 @@ export class WaPageEditor extends LitElement {
     const found = groups?.querySelector<HTMLElement>(`.ts-sec[data-part="${part}"]`) ?? null;
     if (groups === null) return;
     if (found === null || found.closest?.(".ff-b[hidden]")) {
-      // Reveal the tab and its section before scrolling to the control.
-      const tab = again ? tileTabOfPart(part as TileInspectorPart) : undefined;
-      if (tab === undefined || this.selectedTileId === undefined) return;
-      setTileTab(this.uiState, this.selectedTileId, tab);
+      // Open its section before scrolling to the control.
+      if (!again || this.selectedTileId === undefined) return;
       openTileFoldOf(this.uiState, part as TileInspectorPart);
       this.requestUpdate();
       void this.updateComplete.then(() => this.goToSetting(part, within, false));

@@ -819,56 +819,15 @@ export const TILE_QUICK_MENU_HINT = "Hold the tile on the watch and slide to the
 /** The line under Hold and slide, under Interaction. */
 export const TILE_SLIDE_HINT = "Hold the tile on the watch, then slide up, down, left or right. Click a way to pick what it does.";
 
-/** A tab of the side card: the tile's own kind (a template, a camera),
- * Look and Interaction. Look holds all that is drawn: the colors, the
- * icon, the layout, what is on the tile, the background and border, and
- * when the tile shows (Jesse, 2026-12-17: a More tab split the look in
- * two). */
-export type TileTab = "kind" | "look" | "tap";
-
-/** The tabs in their order. */
-export const TILE_TABS: readonly TileTab[] = ["kind", "look", "tap"];
-
-/** Each tab's word. The kind's tab is named by the kind (`kindCardTitle`). */
-export const TILE_TAB_WORDS: Readonly<Record<Exclude<TileTab, "kind">, string>> = {
-  look: "Look",
-  // Jesse, 2026-12-17: Interaction, not When tapped; it holds the hold
-  // and slide and when the tap asks first, not only the tap.
-  tap: "Interaction",
-};
-
-/** Where each group of the inspector stands under tabs. The data the top
- * card holds goes under Interaction, except what the tile controls, which
- * stands in the head above the tabs. */
-const TAB_OF_GROUP: Readonly<Record<TileInspectorGroup, TileTab>> = {
-  top: "tap",
-  look: "look",
-  on: "look",
-  back: "look",
-  kind: "kind",
-  slide: "tap",
-};
-
-/** The tab a part stands in; none for the entity, which is above the tabs. */
-export function tileTabOfPart(part: TileInspectorPart): TileTab | undefined {
-  if (part === "entity") return undefined;
-  if (SHOWS_PARTS.has(part)) return "look";
-  const group = TILE_INSPECTOR_PARTS.find(([p]) => p === part)?.[1];
-  return group === undefined ? undefined : TAB_OF_GROUP[group];
-}
-
-/** Each tab's color and icon, on its pill when shown. */
-const TAB_HUES: Readonly<Record<TileTab, string>> = {
-  kind: "var(--wa-hue-green, #4cc38a)", look: "var(--wa-hue-orange, #f0a23b)", tap: "var(--wa-hue-blue, #5e9beb)",
-};
-const TAB_ICONS: Readonly<Record<TileTab, UiIconName>> = { kind: "content", look: "look", tap: "tap" };
+/** The kind's own section (a template, a camera): its color and icon. */
+const KIND_HUE = "var(--wa-hue-green, #4cc38a)";
 
 /** When the tile shows and its size: top parts, but drawn last in Look,
  * not under the tap (the judges of 2026-12-17 never looked for them there). */
 const SHOWS_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["visibility", "size"]);
 
 /** The tile's sections (`fit-folds.ts`), by the `uiState` key each keeps. */
-type TileFold = "color" | "icon" | "layout" | "text" | "back" | "visibility" | "tap" | "quick" | "slide";
+type TileFold = "kind" | "color" | "icon" | "layout" | "text" | "back" | "visibility" | "tap" | "quick" | "slide";
 
 function tileFoldKey(fold: TileFold): string {
   return `tile-fold:${fold}`;
@@ -881,6 +840,7 @@ function tileFoldOfPart(part: TileInspectorPart): TileFold | undefined {
   if (part === "arrange") return "layout";
   if (part === "action") return "slide";
   const group = TILE_INSPECTOR_PARTS.find(([p]) => p === part)?.[1];
+  if (group === "kind") return "kind";
   return group === "look" ? "color" : group === "on" ? "text" : group === "back" ? "back" : group === "top" && part !== "entity" ? "tap" : undefined;
 }
 
@@ -888,25 +848,6 @@ function tileFoldOfPart(part: TileInspectorPart): TileFold | undefined {
 export function openTileFoldOf(uiState: Map<string, unknown>, part: TileInspectorPart): void {
   const fold = tileFoldOfPart(part);
   if (fold !== undefined) openFold(uiState, tileFoldKey(fold));
-}
-
-/** The ui state key of the tab last picked, with the tile it was picked on. */
-const TILE_TAB_KEY = "tile-inspector:tab";
-
-/** Open `tab` on the tile `tileId` the next time the side card draws. */
-export function setTileTab(uiState: Map<string, unknown>, tileId: string, tab: TileTab): void {
-  uiState.set(TILE_TAB_KEY, { tileId, tab });
-}
-
-/** The tab shown, of `tabs`. On the tile it was picked on, the tab last
- * picked. On another tile, the kind's own tab where the tile has one (what
- * a template or a camera is, comes first), else the tab last picked, so a
- * run of color changes stays on Look; else the first. */
-function shownTileTab(uiState: Map<string, unknown>, tileId: string, tabs: readonly TileTab[]): TileTab {
-  const picked = uiState.get(TILE_TAB_KEY) as { tileId: string; tab: TileTab } | undefined;
-  if (picked !== undefined && picked.tileId === tileId && tabs.includes(picked.tab)) return picked.tab;
-  if (tabs.includes("kind")) return "kind";
-  return picked !== undefined && tabs.includes(picked.tab) ? picked.tab : tabs[0]!;
 }
 
 /** The sections a page's selected tile gets in the inspector: its place and
@@ -1881,77 +1822,33 @@ interface TabbedParts {
 }
 
 /**
- * The side card of Jesse's pick A (2026-12-17): the head (the tile, its
- * name, where it shows, what it controls), then one tab at a time. Look is
- * the color, the icon and the layout; Interaction is the tap, the tap's
- * animation, Ask first, when the tile shows and Hold and slide, open; More
- * is what is on the tile and its background and border; a kind with
- * settings of its own (a template, a camera) has its own tab, first. A tab
- * with a setting off its default carries the blue dot. The foot (what is
- * changed, Reset all and the tile's actions) stays under the tabs.
+ * The side card (Jesse, 2026-12-19: every setting on screen, no tabs): the
+ * head (the tile, its name, where it shows, what it controls), then one list
+ * of sections. A kind with settings of its own (a template, a camera) comes
+ * first, then Tap, then the look (Color, Icon, Layout, Text, Background,
+ * Visibility), then Quick menu and Hold and slide, folded until opened.
+ * Every other section opens by itself. On a wide editor the kind, Tap and
+ * the last two take the whole width and the look runs in two columns. The
+ * foot (what is changed, Reset all and the tile's actions) stays under them.
  */
 function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): TemplateResult {
   const ex = t.ex;
-  const groupsOfTab: Record<TileTab, readonly TileInspectorGroup[]> = {
-    kind: ["kind"], look: ["look", "on", "back"], tap: ["top", "slide"],
-  };
-  const partsOfTab: Record<TileTab, readonly TileInspectorPart[]> = {
-    kind: t.kind,
-    look: [...t.look, ...t.on, ...t.back, ...t.top.filter((p) => SHOWS_PARTS.has(p))],
-    tap: [...t.top.filter((p) => p !== "entity" && !SHOWS_PARTS.has(p)), ...t.slide],
-  };
-  const tabs = TILE_TABS.filter((tab) => partsOfTab[tab].length > 0 || groupsOfTab[tab].some((g) => (t.hidden.get(g) ?? []).some((p) => p !== "entity")));
-  const shown = tabs.length === 0 ? undefined : shownTileTab(host.uiState, host.tileId, tabs);
-  const word = (tab: TileTab) => (tab === "kind" ? kindCardTitle(host, t.kind) : TILE_TAB_WORDS[tab]);
-  const pick = (tab: TileTab) => { setTileTab(host.uiState, host.tileId, tab); host.requestUpdate(); };
-  const onKey = (e: KeyboardEvent) => {
-    if (shown === undefined || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
-    const i = tabs.indexOf(shown);
-    const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]!;
-    const list = e.currentTarget as HTMLElement;
-    e.preventDefault();
-    pick(next);
-    requestAnimationFrame(() => list.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus());
-  };
-  // One sliding pill under the shown tab, in that tab's own color (Jesse,
-  // 2026-12-17: the tabs did not stand out).
-  const at = shown === undefined ? 0 : tabs.indexOf(shown);
-  const bar = tabs.length < 2 ? nothing : html`<div class="ts-tabs" role="tablist" aria-label="Tile settings" @keydown=${onKey}
-    style=${`--n:${tabs.length};--i:${at};--tab-h:${TAB_HUES[shown ?? "look"]}`}>
-    ${tabs.map((tab) => html`<button type="button" role="tab" class="ts-tab ${tab === shown ? "on" : ""}" data-tab=${tab} style=${`--h:${TAB_HUES[tab]}`}
-      id=${`ts-tab-${tab}`} aria-controls="ts-tab-panel" aria-selected=${tab === shown ? "true" : "false"} tabindex=${tab === shown ? "0" : "-1"}
-      @click=${() => pick(tab)}><span class="ts-tab-ic" aria-hidden="true">${uiIcon(TAB_ICONS[tab])}</span>${word(tab)}${partsOfTab[tab].some(t.changedOf) ? html`<i class="ts-tab-dot" title="Something here is not the default" aria-label="changed"></i>` : nothing}</button>`)}
-  </div>`;
-  const lists = (specs: readonly (FoldSpec | typeof nothing)[]) => renderFoldList(host.uiState, specs, `tile:${host.tileId}:${shown ?? ""}`, () => host.requestUpdate(), "ts-folds");
-  const tapTab = () => {
-    const tap = partsOfTab.tap.filter((p) => t.top.includes(p));
-    const quick = ex.quickMenu?.() ?? nothing;
-    const tapBody = tap.length === 0 ? nothing : html`<div class="ts-top ts-tab-top">
-        ${tap.includes("tap") ? html`<div class="ts-top-row ts-top-alone">${t.large(tap, "tap")}</div>` : nothing}
-        ${tap.filter((p) => !LARGE_PARTS.has(p)).map((p) => renderTopRows(host, p, t.changedOf(p), ex))}
-      </div>`;
-    return lists([
-      { key: tileFoldKey("tap"), title: "Tap", icon: "tap", hue: "#2fa56f", summary: tapSummary(host), changed: tap.some(t.changedOf), body: tapBody },
-      { key: tileFoldKey("quick"), title: TILE_QUICK_MENU_TITLE, icon: "radial", hue: "#8a6ce0", body: quick === nothing ? nothing : html`<section class="ts-run ts-groups ts-tab-qm" data-group="quick" aria-label=${TILE_QUICK_MENU_TITLE}>
-        <div class="ts-run-h"><h4 class="ts-run-t">${TILE_QUICK_MENU_TITLE}</h4></div>
-        <p class="ts-tab-hint">${TILE_QUICK_MENU_HINT}</p>
-        ${quick}
-      </section>` },
-      { key: tileFoldKey("slide"), title: TILE_INSPECTOR_GROUP_WORDS.slide.title, short: "Slide", icon: "arrow", hue: "#d68a22", summary: holdSlideSummary(host), changed: t.slide.some(t.changedOf),
-        body: t.slide.length === 0 ? nothing : html`<section class="ts-run ts-groups ts-tab-slide" data-group="slide" aria-label=${TILE_INSPECTOR_GROUP_WORDS.slide.title}>
-        <div class="ts-run-h"><h4 class="ts-run-t">${TILE_INSPECTOR_GROUP_WORDS.slide.title}</h4></div>
-        <p class="ts-tab-hint">${TILE_SLIDE_HINT}</p>
-        ${t.slide.map((p) => renderPart(host, p, t.changedOf(p), ex, "none"))}
-      </section>` },
-    ]);
-  };
+  const tap = t.top.filter((p) => p !== "entity" && !SHOWS_PARTS.has(p));
+  const quick = ex.quickMenu?.() ?? nothing;
+  const tapBody = tap.length === 0 ? nothing : html`<div class="ts-top ts-tab-top">
+      ${tap.includes("tap") ? html`<div class="ts-top-row ts-top-alone">${t.large(tap, "tap")}</div>` : nothing}
+      ${tap.filter((p) => !LARGE_PARTS.has(p)).map((p) => renderTopRows(host, p, t.changedOf(p), ex))}
+    </div>`;
   const shows = t.top.filter((p) => SHOWS_PARTS.has(p));
   const showsBody = shows.length === 0 ? nothing : html`<section class="ts-run ts-groups ts-tab-shows" aria-label="When it shows">
       <div class="ts-run-h"><h4 class="ts-run-t">When it shows</h4></div>
       <div class="ts-top ts-tab-top">${shows.map((p) => renderTopRows(host, p, t.changedOf(p), ex))}</div>
     </section>`;
   const leadChanged = (ps: readonly TileInspectorPart[]) => ps.some((p) => t.look.includes(p) && t.changedOf(p));
-  const renderLook = () => lists([
+  const list = renderFoldList(host.uiState, [
+    { key: tileFoldKey("kind"), title: kindCardTitle(host, t.kind), icon: "content", hue: KIND_HUE, wide: true, changed: t.kind.some(t.changedOf),
+      body: t.kind.length === 0 ? nothing : html`<section class="ts-grp ts-groups ts-tab-kind" data-group="kind">${renderKindCard(host, t.kind, t.kind.map(t.changedOf), ex)}</section>` },
+    { key: tileFoldKey("tap"), title: "Tap", icon: "tap", hue: "#2fa56f", wide: true, summary: tapSummary(host), changed: tap.some(t.changedOf), body: tapBody },
     { key: tileFoldKey("color"), title: "Color", icon: "look", hue: "#e07a35", summary: colorSummary(host), changed: leadChanged(["color", "removed", "header"]),
       body: t.lookColor === nothing ? nothing : html`<div class="ts-tab-look">${t.lookColor}${t.statesOff}</div>` },
     { key: tileFoldKey("icon"), title: "Icon", icon: "icon", hue: "#8a6ce0", summary: iconSummary(host), changed: leadChanged(["icon", "iconColor"]), body: t.lookIcon },
@@ -1959,21 +1856,28 @@ function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): Template
     { key: tileFoldKey("text"), title: "Text and indicators", short: "Text", icon: "text", hue: "#2a9d93", summary: sectionSummary(host, "text"), changed: t.on.some(t.changedOf), body: t.run("on") },
     { key: tileFoldKey("back"), title: TILE_INSPECTOR_GROUP_WORDS.back.title, short: "Background", icon: "layers", hue: "#d9577a", summary: t.back.some(t.changedOf) ? "Changed" : "None", changed: t.back.some(t.changedOf), body: t.run("back") },
     { key: tileFoldKey("visibility"), title: "Visibility", icon: "show", hue: "#8e8e93", summary: showTileSummary(host) || "Always shown", changed: shows.some(t.changedOf), body: showsBody },
-  ]);
-  const body = shown === "kind" ? html`<section class="ts-grp ts-groups ts-tab-kind" data-group="kind">${t.kind.length === 0 ? nothing : renderKindCard(host, t.kind, t.kind.map(t.changedOf), ex)}</section>`
-    : shown === "look" ? renderLook()
-    : shown === "tap" ? tapTab()
-    : nothing;
+    { key: tileFoldKey("quick"), title: TILE_QUICK_MENU_TITLE, icon: "radial", hue: "#8a6ce0", wide: true, folded: true,
+      body: quick === nothing ? nothing : html`<section class="ts-run ts-groups ts-tab-qm" data-group="quick" aria-label=${TILE_QUICK_MENU_TITLE}>
+      <div class="ts-run-h"><h4 class="ts-run-t">${TILE_QUICK_MENU_TITLE}</h4></div>
+      <p class="ts-tab-hint">${TILE_QUICK_MENU_HINT}</p>
+      ${quick}
+    </section>` },
+    { key: tileFoldKey("slide"), title: TILE_INSPECTOR_GROUP_WORDS.slide.title, short: "Slide", icon: "arrow", hue: "#d68a22", wide: true, folded: true, summary: holdSlideSummary(host), changed: t.slide.some(t.changedOf),
+      body: t.slide.length === 0 ? nothing : html`<section class="ts-run ts-groups ts-tab-slide" data-group="slide" aria-label=${TILE_INSPECTOR_GROUP_WORDS.slide.title}>
+      <div class="ts-run-h"><h4 class="ts-run-t">${TILE_INSPECTOR_GROUP_WORDS.slide.title}</h4></div>
+      <p class="ts-tab-hint">${TILE_SLIDE_HINT}</p>
+      ${t.slide.map((p) => renderPart(host, p, t.changedOf(p), ex, "none"))}
+    </section>` },
+  ], `tile:${host.tileId}`, () => host.requestUpdate(), "ts-folds", true);
   return html`<div class="ts-root ts-insp ts-tabbed" style=${t.own === undefined ? "" : `--ts-tile:${t.own}`}>
     <section class="ts-top ts-tab-head" aria-label="Tile">
       ${ex.head ?? nothing}
       ${t.top.includes("entity") ? html`<div class="ts-top-row ts-top-alone ts-tab-entity">${t.large(t.top, "entity")}</div>` : nothing}
     </section>
-    ${bar}
-    ${shown === undefined ? nothing : html`<div class="ts-tab-panel" id="ts-tab-panel" role="tabpanel" aria-labelledby=${`ts-tab-${shown}`} data-tab=${shown}>
-      ${body}
-      ${t.leftNote(groupsOfTab[shown])}
-    </div>`}
+    <div class="ts-tab-panel" data-tab="all">
+      ${list}
+      ${t.leftNote(["kind", "top", "look", "on", "back", "slide"])}
+    </div>
     ${ex.foot ?? nothing}
   </div>`;
 }

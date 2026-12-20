@@ -65,7 +65,7 @@ export const editorStackStyles = css`
     scrollbar-width: thin;
   }
   .layout.pe-wide.split-look .pe-tile-body { padding: 0; }
-  .split-look .ts-tab-panel:not([data-tab=look]), .split-look .pe-page-insp {
+  .split-look .pe-page-insp {
     max-width: 790px;
     width: 100%;
     margin-inline: auto;
@@ -74,6 +74,10 @@ export const editorStackStyles = css`
   .split-look { --ff-bg: light-dark(var(--wa-bg), #111419); }
   .split-look .ts-folds .ff-list { display: block; columns: 2; column-gap: 0; column-rule: 1px solid var(--edge); }
   .split-look .ts-folds .ff { break-inside: avoid; }
+  /* The kind, Tap, Quick menu and Hold and slide take the whole width; the
+     look runs in two columns between them. */
+  .split-look .ts-folds .ff.wide { column-span: all; }
+  .split-look .ts-folds .ff.wide + .ff, .split-look .ts-folds .ff + .ff.wide { border-top: 1px solid var(--edge); }
   .split-look .ts-tab-head .ts-tab-entity { max-width: 100%; }
   .split-look .ts-insp.ts-tabbed .ts-head-foot { margin-top: 14px; }
   /* One column (a phone): a picked tile's settings are a sheet over the

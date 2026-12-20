@@ -28,6 +28,10 @@ export interface FoldSpec {
   summary?: TemplateResult | string;
   /** Something in it is not the default: the blue dot. */
   changed?: boolean;
+  /** Takes the whole width where the list runs in columns. */
+  wide?: boolean;
+  /** Never opened by the fit: only the person opens it. */
+  folded?: boolean;
   body: TemplateResult | typeof nothing;
 }
 
@@ -71,6 +75,9 @@ export function renderFoldList(
   context: string,
   requestUpdate: () => void,
   extraClass = "",
+  /** Open every section the person did not set, room or not (the tile's
+   * settings, Jesse 2026-12-19: everything on screen). */
+  openAll = false,
 ): TemplateResult | typeof nothing {
   const shown = specs.filter((s): s is FoldSpec => s !== nothing && s.body !== nothing);
   if (shown.length === 0) return nothing;
@@ -85,7 +92,7 @@ export function renderFoldList(
       wrap?.querySelector<HTMLElement>(`.ff[data-fit="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
     }));
   };
-  return html`<div class="ff-wrap ${extraClass}" data-fit-ctx=${context}>
+  return html`<div class="ff-wrap ${extraClass}" data-fit-ctx=${context} data-fit-all=${openAll ? "1" : nothing}>
     ${shown.length < 3 ? nothing : html`<nav class="ff-jump" aria-label="Go to a section">
       ${shown.map((s, i) => html`<button type="button" class=${i === 0 ? "ff-j on" : "ff-j"} data-j=${s.key} style=${`--h:${s.hue}`}
         @click=${(e: Event) => jump(e, s.key)}><i aria-hidden="true"></i>${s.short ?? s.title}</button>`)}
@@ -97,7 +104,7 @@ export function renderFoldList(
 function renderFold(uiState: Map<string, unknown>, s: FoldSpec, requestUpdate: () => void): TemplateResult {
   const open = foldOpen(uiState, s.key);
   const toggle = () => { uiState.set(s.key, !open); requestUpdate(); };
-  return html`<section class=${open ? "ff open" : "ff"} data-fit=${s.key} style=${`--h:${s.hue}`}>
+  return html`<section class=${`ff${open ? " open" : ""}${s.wide === true ? " wide" : ""}`} data-fit=${s.key} data-folded=${s.folded === true ? "1" : nothing} style=${`--h:${s.hue}`}>
     <button type="button" class="ff-h" aria-expanded=${open ? "true" : "false"} @click=${toggle}>
       ${foldIcon(s.icon)}
       <span class="ff-t">${s.title}${s.changed === true ? html`<i class="ff-dot" title="Not the default" aria-label="changed"></i>` : nothing}</span>
@@ -150,7 +157,9 @@ export function fitFolds(scroller: HTMLElement | null, uiState: Map<string, unkn
   const scrolls = getComputedStyle(scroller).overflowY;
   const own = (s: HTMLElement) => uiState.get(s.dataset.fit ?? "");
   const next = new Set<string>();
-  if (scrolls !== "auto" && scrolls !== "scroll") {
+  if (wrap.dataset.fitAll === "1") {
+    for (const s of secs) if (s.dataset.folded !== "1" && own(s) === undefined) next.add(s.dataset.fit ?? "");
+  } else if (scrolls !== "auto" && scrolls !== "scroll") {
     const first = secs[0];
     if (first !== undefined && own(first) === undefined) next.add(first.dataset.fit ?? "");
   } else {
@@ -166,7 +175,7 @@ export function fitFolds(scroller: HTMLElement | null, uiState: Map<string, unkn
     const top = scroller.scrollTop;
     let full = false;
     for (const w of was) {
-      if (own(w.s) !== undefined || full) continue;
+      if (own(w.s) !== undefined || full || w.s.dataset.folded === "1") continue;
       set(w.s, w.body, true);
       if (scroller.scrollHeight > scroller.clientHeight + 1 && w !== was[0]) {
         set(w.s, w.body, false);
