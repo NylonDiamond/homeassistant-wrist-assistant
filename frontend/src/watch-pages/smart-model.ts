@@ -588,6 +588,14 @@ export function smartConvertTileCount(document: WatchPagesDocument, pageId: stri
   return Array.isArray(page.items) ? page.items.length : 0;
 }
 
+/** What a smart page is called (Jesse, 2026-12-19: "Auto page", in place
+ * of "Smart page"), and its line. */
+export const AUTO_PAGE_WORDS = {
+  kind: "Auto page",
+  summary: "Fills itself",
+  note: "Fills itself with what is on right now, by rules you set.",
+} as const;
+
 /** Makes a page smart: the eight keys with their defaults, `items: []` and
  * `groups: []`; every other page key stays but a map page's `mapPage`.
  * Refused for a smart page. */

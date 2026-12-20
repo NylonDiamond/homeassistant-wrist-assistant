@@ -372,7 +372,7 @@ import {
   renderUndoRedo,
   setHintsOn,
 } from "./page-frame.js";
-import { type SwitcherSettingsHost, SWITCHER_SECTION_TITLE, renderSwitcherSettings, switcherSettingsSummary, watchPageSwitcherChanged } from "./switcher-settings.js";
+import { type SwitcherSettingsHost, renderSwitcherLine } from "./switcher-settings.js";
 import { watchTileKindColor } from "./tile-settings-options.js";
 import { ARRANGE_GRID, snappedArrangePart } from "./arrange-snap.js";
 import type { OneLookPreviewModel } from "./one-look/render.js";
@@ -381,13 +381,14 @@ import { specialSettingsStyles } from "./special-settings.js";
 import { watchCameraRefreshDefaults, watchDeviceSiblings, watchObjectName } from "./special-model.js";
 import { prepareWatchPagesSave, readSmartConfig } from "./smart-model.js";
 import {
+  AUTO_PAGE_WORDS,
   renderSmartPageBody,
-  renderSmartPageSwitch,
   renderSmartRulesCard,
   smartFoldIds,
   smartSelectedRuleIndex,
   smartSettingsStyles,
   smartStageFacts,
+  smartSwitchPressed,
 } from "./smart-settings.js";
 import { setWatchTileArrange, watchTileArrange } from "./tile-settings-model.js";
 import {
@@ -3951,7 +3952,7 @@ export class WaPageEditor extends LitElement {
   private renderPagePicker(page: WatchPage, pages: readonly WatchPage[], owner: OwnerSummary | undefined): TemplateResult {
     const name = watchPageName(page);
     const tiles = watchPageTiles(page).length;
-    const what = isSmartWatchPage(page) ? "Smart page" : isMapWatchPage(page) ? WATCH_MAP_PAGE_WORDS.kind : plural(tiles, "tile", "tiles");
+    const what = isSmartWatchPage(page) ? AUTO_PAGE_WORDS.kind : isMapWatchPage(page) ? WATCH_MAP_PAGE_WORDS.kind : plural(tiles, "tile", "tiles");
     const open = this.pickerOpen;
     return html`<div class="pe-pp-wrap">
         ${renderSwitcherButton({ open, title: "Pick a page to edit, or make one", label: `Switch page. Editing ${name}`, onClick: () => this.togglePicker() })}
@@ -5399,6 +5400,7 @@ export class WaPageEditor extends LitElement {
         ${this.renderMapCard(page)}
         ${editable ? nothing : html`<div class="pe-rows-h">This page</div>`}
         ${editable && this.headDrawn ? nothing : html`<div class="pe-rows"><div class="pe-row pe-row-name">${renderNameRow(this.nameField(page))}</div></div>`}
+        ${host === undefined ? nothing : this.renderSwitcherRow(host)}
         ${renderFoldList(this.uiState, [
           settings.length === 0 ? nothing : { key: "pe-page-row:layout", title: "Layout", icon: "sliders", hue: "#3f7fd6",
             summary: editable ? "Fit to screen and tile spacing" : "Screen options", body: html`<div class="settings-devices">${settings}</div>` },
@@ -5406,11 +5408,13 @@ export class WaPageEditor extends LitElement {
           host === undefined ? nothing : { key: "pe-page-row:look", title: "Colors and background", short: "Colors", icon: "look", hue: "#d68a22",
             summary: html`${tint === undefined ? nothing : foldSwatch(tint)}${theme === "" ? "Home Assistant's colors" : watchThemeDisplayName(theme)}`,
             body: renderPageLookCard(host), changed: watchPageSectionChanged(page, "theme") },
-          { key: "pe-page-row:watch", title: `On the ${watchWord}`, short: watchWord.charAt(0).toUpperCase() + watchWord.slice(1), icon: this.linkKind === "iphone" ? "phone" : "watch", hue: "#d9577a",
-            summary: isSmartWatchPage(page) ? "Smart page: fills itself" : isMapWatchPage(page) ? "A map page" : "Tiles you place",
-            body: this.renderOnWatchCard(page, host), changed: watchPageSectionChanged(page, "page") },
-          host === undefined ? nothing : { key: "pe-page-row:switcher", title: SWITCHER_SECTION_TITLE, short: "Switcher", icon: "pages", hue: "#2a9d93",
-            summary: switcherSettingsSummary(page), body: this.renderSwitcherCard(host), changed: watchPageSwitcherChanged(page) },
+          // An auto page or a map page keeps its own section, with the way
+          // back to a page of tiles. A page of tiles has none: its kind is
+          // picked when it is made (the New page sheet's starts).
+          !isSmartWatchPage(page) && !isMapWatchPage(page) ? nothing
+            : { key: "pe-page-row:watch", title: isSmartWatchPage(page) ? AUTO_PAGE_WORDS.kind : WATCH_MAP_PAGE_WORDS.kind, icon: isSmartWatchPage(page) ? "states" : "place", hue: "#d9577a",
+              summary: isSmartWatchPage(page) ? AUTO_PAGE_WORDS.summary : "A map page",
+              body: this.renderOnWatchCard(page, host), changed: watchPageSectionChanged(page, "page") },
         ], `page:${id}`, () => this.requestUpdate())}
         ${editable && watchPageTiles(page).length ? html`<div class="studio-tip">${uiIcon("tap")}<span>Select a tile in the preview to edit it. Drag to move it.</span></div>` : nothing}
         <div class="pe-pg-end" role="group" aria-label="The whole page">
@@ -5448,21 +5452,26 @@ export class WaPageEditor extends LitElement {
    * (`renderSmartPageBody`). Hide here is each device's own, on the On each
    * device card. The changed dot while the page is hidden.
    */
-  private renderOnWatchCard(page: WatchPage, host: WatchPagesEditorHost | undefined): TemplateResult {
+  private renderOnWatchCard(page: WatchPage, host: WatchPagesEditorHost | undefined): TemplateResult | typeof nothing {
     const { module, section } = PAGE_WATCH_FOLD;
     const map = isMapWatchPage(page);
+    if (host === undefined || (!map && !isSmartWatchPage(page))) return nothing;
+    const back = map
+      ? () => this.mapSwitchPressed(page, false)
+      : () => smartSwitchPressed(host, false);
     return pageCard({
-      title: `On the ${deviceWord(this.linkKind, this.phonePlatform)}`,
+      title: map ? WATCH_MAP_PAGE_WORDS.kind : AUTO_PAGE_WORDS.kind,
       group: "watch",
       dot: watchPageSectionChanged(page, "page"),
       id: `${module}:${section}`,
     }, html`<div class="pe-ow">
-      ${host === undefined ? nothing : html`
-        ${map ? nothing : renderSmartPageSwitch(host, { detail: "Fills itself from its rules with what is on right now." })}
-        ${renderSmartPageBody(host)}
-        ${this.renderMapPageSwitch(page)}`}
+      ${map ? nothing : renderSmartPageBody(host)}
+      <div class="pe-ow-back"><button type="button" class="ghost ts-reset-btn" ?disabled=${this.busy}
+        title=${map ? "Make it a page of tiles again. Undo brings the map back." : "Make it a page of tiles again. Its rules go; undo brings them back."}
+        @click=${back}>Make it a normal page</button></div>
     </div>`);
   }
+
 
   /**
    * The Fit to screen switch under a device's picture, which it changes, with
@@ -5627,17 +5636,19 @@ export class WaPageEditor extends LitElement {
     </fieldset>` : html``);
   }
 
-  /**
-   * The In the page switcher card: how this page shows in the page switcher
-   * (hidden there, its name or an icon, its text, icon and color). The menu
-   * editor drew these only on one device's Menus screen; they are the page's
-   * own keys, so the one page editor holds them now (plan step 4). The rows
-   * are `switcher-settings.ts`'s, on a host over this editor's own draft.
-   */
-  private renderSwitcherCard(host: WatchPagesEditorHost): TemplateResult {
-    const { module, section } = PAGE_SWITCHER_FOLD;
-    const page = host.page;
-    const settings: SwitcherSettingsHost = {
+  /** The page switcher's one line under the page's title
+   * (`renderSwitcherLine`), its label, icon and color opened under it. */
+  private renderSwitcherRow(host: WatchPagesEditorHost): TemplateResult {
+    const key = `pe-switcher-open:${host.pageId.toUpperCase()}`;
+    const open = this.uiState.get(key) === true;
+    return html`<div class="pe-sw-row" data-sec=${`${PAGE_SWITCHER_FOLD.module}:${PAGE_SWITCHER_FOLD.section}`}>${renderSwitcherLine(this.switcherHost(host), open, () => {
+      if (open) this.uiState.delete(key); else this.uiState.set(key, true);
+      this.requestUpdate();
+    })}</div>`;
+  }
+
+  private switcherHost(host: WatchPagesEditorHost): SwitcherSettingsHost {
+    return {
       get page() { return host.page; },
       pageId: host.pageId,
       icons: host.icons,
@@ -5652,12 +5663,6 @@ export class WaPageEditor extends LitElement {
       endCoalesce: () => host.endCoalesce(),
       requestUpdate: () => host.requestUpdate(),
     };
-    return pageCard({
-      title: SWITCHER_SECTION_TITLE,
-      group: "switcher",
-      dot: watchPageSwitcherChanged(page),
-      id: `${module}:${section}`,
-    }, html`<fieldset class="ts-body pe-switcher" ?disabled=${host.busy} aria-label=${SWITCHER_SECTION_TITLE}>${renderSwitcherSettings(settings)}</fieldset>`);
   }
 
   /**

@@ -26,6 +26,7 @@ import { type UiIconName, uiIcon } from "../ui-icons.js";
 import type { LinkDevice } from "./devices.js";
 import { newWatchPage, watchPageCopy } from "./edit.js";
 import { newMapWatchPage } from "./map-page.js";
+import { AUTO_PAGE_WORDS, convertToSmartPage } from "./smart-model.js";
 import { type WatchPage, type WatchPagesDocument, watchPageId, watchPageName } from "./model.js";
 import type { WatchPagesNote } from "./save-note.js";
 import { type WatchHassView, addNewWatchTile, watchEntityAddFromHass } from "./tile-new.js";
@@ -33,7 +34,7 @@ import { generalCopy } from "../device-platform.js";
 import { type MissingEntity, missingEntities, pageFromShare, pageShareFacts, pageShareFactsText, parsePageShare } from "./page-share.js";
 
 /** Where a new page starts. */
-export type NewPageStart = "empty" | "room" | "page" | "map" | "shared";
+export type NewPageStart = "empty" | "room" | "page" | "auto" | "map" | "shared";
 
 /** What the sheet holds while it is open. The tab owns it. */
 export interface NewPageForm {
@@ -265,6 +266,8 @@ export function newPageDocument(form: NewPageForm, ctx: NewPageContext, id: stri
     return { schemaVersion: 1, pages: [watchPageCopy(from, pageId, name)] };
   }
   let document: WatchPagesDocument = { schemaVersion: 1, pages: [newWatchPage(pageId, name)] };
+  // An auto page starts with the standard rules; the person changes them in its settings.
+  if (form.start === "auto") return convertToSmartPage(document, pageId);
   if (form.start !== "room") return document;
   const view: WatchHassView = { states: ctx.hass?.states ?? {}, ...(ctx.hass?.entities === undefined ? {} : { entities: ctx.hass.entities }) };
   for (const entityId of roomPicked(form, roomEntities(ctx.hass, form.areaId))) {
@@ -289,7 +292,7 @@ export function newPageSummary(form: NewPageForm, ctx: NewPageContext, devices: 
     const n = parsed.ok ? pageShareFacts(parsed.share, ctx.hass?.states ?? {}).tiles : 0;
     return `${name}, ${n} ${n === 1 ? "tile" : "tiles"}, ${where}`;
   }
-  return `${name}, ${form.start === "map" ? "a map page" : "a page"} ${where}`;
+  return `${name}, ${form.start === "map" ? "a map page" : form.start === "auto" ? "an auto page" : "a page"} ${where}`;
 }
 
 // ── drawing ───────────────────────────────────────────────────────────────
@@ -321,20 +324,21 @@ export interface NewPageSheetInput extends NewPageContext {
   waitOuts?: TemplateResult | typeof nothing;
 }
 
-const START_TITLES: Record<NewPageStart, string> = { empty: "Empty", room: "From a room", page: "From a page", map: "Home map", shared: "Paste a page" };
+const START_TITLES: Record<NewPageStart, string> = { empty: "Empty", room: "From a room", page: "From a page", auto: AUTO_PAGE_WORDS.kind, map: "Home map", shared: "Paste a page" };
 
 function startNote(start: NewPageStart, mapRefusal: string | undefined): string {
   switch (start) {
     case "empty": return "Add tiles yourself.";
     case "room": return "A tile for each thing in a room you tick.";
     case "page": return "A copy of a page's tiles, to change on its own.";
+    case "auto": return AUTO_PAGE_WORDS.note;
     case "map": return mapRefusal ?? "On the iPhone the whole page is your home's live map. The watch shows it as one tile.";
     case "shared": return "A page someone shared with you.";
   }
 }
 
 function startIcon(start: NewPageStart): UiIconName {
-  return start === "room" ? "home" : start === "page" ? "duplicate" : start === "map" ? "place" : start === "shared" ? "paste" : "grid";
+  return start === "room" ? "home" : start === "page" ? "duplicate" : start === "auto" ? "states" : start === "map" ? "place" : start === "shared" ? "paste" : "grid";
 }
 
 function checkRow(on: boolean, name: string, disabled: boolean, onChange: (on: boolean) => void, title?: string): TemplateResult {
@@ -450,7 +454,7 @@ function renderShared(form: NewPageForm, input: NewPageSheetInput, h: NewPageShe
  * `openNewPageSheet` once it is in the tree. */
 export function renderNewPageSheet(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheetHandlers): TemplateResult {
   const refusal = newPageRefusal(form, input);
-  const starts: NewPageStart[] = ["empty", "room", "page", "shared", "map"];
+  const starts: NewPageStart[] = ["empty", "room", "page", "shared", "auto", "map"];
   const devices = input.devices.length > 0;
   return html`<dialog class="new-dialog lib-new lib-new-page" aria-label="New page" @close=${() => h.onClose()}
     @cancel=${(e: Event) => { e.preventDefault(); if (!form.busy) h.onClose(); }}>
@@ -545,7 +549,7 @@ export const newPageSheetStyles = css`
   .np-check { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 2px 0 2px 2px; cursor: pointer; }
   .np-check input { margin: 0; accent-color: var(--wa-accent); }
   /* The starts: New menu's kind cards, five even across, one height. */
-  .np-starts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .np-starts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
   .lib-new .np-start.shape-card { width: auto; min-width: 0; justify-content: flex-start; padding: 20px 6px 9px; }
   .lib-new .np-start .shape-arts { height: 28px; }
   .lib-new .np-start .shape-arts svg { width: 22px; height: 22px; }

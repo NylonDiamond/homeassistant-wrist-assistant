@@ -98,7 +98,7 @@ function isObject(value: unknown): value is LibraryObject {
 /** The line under a page's or status page's name. */
 export function itemDetail(kind: LibraryListKind, item: LibraryObject): string {
   if (kind === "status_pages") return plural(statusPageRows(item).length, "row", "rows");
-  if (isSmartWatchPage(item as WatchPage)) return "Smart page";
+  if (isSmartWatchPage(item as WatchPage)) return "Auto page";
   if (isMapWatchPage(item as WatchPage)) return "Map page";
   return plural(watchPageTiles(item as WatchPage).length, "tile", "tiles");
 }

@@ -776,7 +776,7 @@ const EVERY_REQUIRED_KEY_TYPES: ReadonlySet<string> = new Set(["dynamicPage"]);
 /** What to do about a smart page rule the panel cannot show (no domain as
  * text, or no object at all), which the Rules card skips and so cannot
  * delete. */
-const SKIPPED_RULE_HINT = "Turn Smart page off and on.";
+const SKIPPED_RULE_HINT = "Turn Auto page off and on.";
 
 /** Whether a problem with `key` of a `typeName` object (an element of it
  * when `element`) is one with a rule the Rules card skips. */

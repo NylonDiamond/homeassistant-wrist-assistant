@@ -818,8 +818,28 @@ export const pageSettingsStyles = css`
   .pe-pg-list .seg-field > .seg.wide { justify-self: start; width: max-content; max-width: 100%; }
   .pe-pg-list .seg-field > .seg.wide > button { padding: 0 12px; }
   .pe-pg-list .pe-ow { gap: 6px; }
+  /* The page switcher as one line under the page's title. */
+  .pe-sw-row { margin: 0 0 10px; }
+  .sw-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 36px; padding: 4px 2px; }
+  .sw-line-l { font-size: 12.5px; font-weight: 600; color: var(--wa-muted); }
+  .sw-line-off { flex: 1 1 auto; font-size: 12.5px; color: var(--wa-muted); }
+  .sw-line .seg.sw-line-seg { display: inline-flex; width: auto; }
+  .sw-line .seg.sw-line-seg > button { padding: 0 12px; }
+  button.sw-line-more {
+    display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 260px; height: 28px; padding: 0 10px 0 8px;
+    border: 1px solid var(--wa-line); border-radius: 999px; background: none; color: var(--wa-ink); font: inherit; font-size: 12.5px; cursor: pointer;
+  }
+  button.sw-line-more > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  button.sw-line-more > i { flex: none; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); }
+  button.sw-line-more > i.auto { background: conic-gradient(#ff5f57, #febc2e, #28c840, #4c8dff, #a78bfa, #ff5f57); }
+  button.sw-line-more > svg { flex: none; color: var(--wa-muted); transition: transform .2s ease-out; }
+  button.sw-line-more.on > svg { transform: rotate(180deg); }
+  button.sw-line-more:hover { background: color-mix(in srgb, var(--wa-ink) 6%, transparent); }
+  .sw-line-hide { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--wa-muted); }
+  fieldset.sw-line-x { margin: 2px 0 6px; padding: 10px 12px 6px; border: 1px solid var(--wa-line); border-radius: 14px; }
+  .pe-ow-back { display: flex; padding-top: 4px; }
   /* The switcher's Color label on its swatches' line. */
-  .pe-pg-list .pe-switcher > .ts-sub-h { height: 0; position: relative; top: 7px; margin: 0; }
-  .pe-pg-list .pe-switcher .ts-swatch { width: 18px; height: 18px; }
-  .pe-pg-list .pe-switcher .ts-swatches { gap: 5px; }
+  .pe-switcher.sw-line-x > .ts-sub-h { height: 0; position: relative; top: 7px; margin: 0; }
+  .pe-switcher.sw-line-x .ts-swatch { width: 18px; height: 18px; }
+  .pe-switcher.sw-line-x .ts-swatches { gap: 5px; }
 `;

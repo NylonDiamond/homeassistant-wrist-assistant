@@ -576,7 +576,7 @@ function renderLinks(host: AddTileHost, view: AddTileView, kind: LinkKind): Temp
             @click=${() => addLink(host, view, kind, p)}>
             <span class="at-page-name">${watchPageName(p)}</span>
             ${isHiddenWatchPage(p) ? html`<span class="at-tag">Hidden</span>` : nothing}
-            ${isSmartWatchPage(p) ? html`<span class="at-tag">Smart</span>` : nothing}
+            ${isSmartWatchPage(p) ? html`<span class="at-tag">Auto</span>` : nothing}
           </button>`)}
         </div>`}
   </div>`;

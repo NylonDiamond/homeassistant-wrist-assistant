@@ -55,6 +55,7 @@ import {
   WATCH_SMART_HEADER_SIZE_RANGE,
   WATCH_SMART_PAGE_SETTERS,
   WATCH_SMART_SPAN_RANGE,
+  AUTO_PAGE_WORDS,
   addSmartRule,
   applySmartStyleStandIn,
   convertToSmartPage,
@@ -241,7 +242,7 @@ export function smartRuleCountWords(count: number): string {
 export function smartStageFacts(page: WatchPage, states: Parameters<typeof smartSyntheticPage>[1]): string[] | undefined {
   const config = readSmartConfig(page);
   if (config === undefined) return undefined;
-  return ["Smart page", smartRuleCountWords(config.rules.length), String(smartSyntheticPage(page, states).switcherText ?? "")];
+  return [AUTO_PAGE_WORDS.kind, smartRuleCountWords(config.rules.length), String(smartSyntheticPage(page, states).switcherText ?? "")];
 }
 
 function chip(label: string, on: boolean, title: string, action: () => void, extra: TemplateResult | typeof nothing = nothing): TemplateResult {
@@ -416,6 +417,8 @@ function renderConvertAsk(host: WatchPagesEditorHost): TemplateResult {
 function isOpen(host: WatchPagesEditorHost, section: string): boolean {
   return sectionOpen(host.uiState, KEY, section);
 }
+
+export { AUTO_PAGE_WORDS };
 
 /** The badge of every smart page card: the Rules color of the complication
  * editor's States card, since a rule is what decides what shows. */

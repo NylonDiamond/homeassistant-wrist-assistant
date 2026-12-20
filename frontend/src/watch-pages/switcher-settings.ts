@@ -205,10 +205,25 @@ function typingRow(host: SwitcherSettingsHost, setting: string, body: TemplateRe
  */
 export function renderSwitcherSettings(host: SwitcherSettingsHost): TemplateResult {
   dropStaleTyping(host);
+  const s = watchPageSettings(host.page);
+  const mode = s.switcherDisplayMode ?? "text";
+  const modes = WATCH_PAGE_SWITCHER_MODES.map((m) => [m, m === "icon" ? "Icon" : "Name"] as [string, string]);
+  const device = hostDeviceNoun(host);
+  const hidden = s.hideFromSwitcher;
+  return html`
+    ${checkField("Hidden", s.hideFromSwitcher, (v) => write(host, (d) => setWatchPageHideFromSwitcher(d, host.pageId, v)), false)}
+    ${s.hideFromSwitcher ? html`<div class="hint ts-under">The page stays on the ${device}. Only the switcher leaves it out.</div>` : nothing}
+    ${hidden ? nothing : segField("Show as", modes.some(([m]) => m === mode) ? mode : "text", modes, (v) =>
+      write(host, (d) => setWatchPageSwitcherDisplayMode(d, host.pageId, v)))}
+    ${switcherDetailRows(host)}`;
+}
+
+/** The switcher label with its hint, then (unless the page is hidden there)
+ * the icon rows when it shows as an icon, and the color. */
+function switcherDetailRows(host: SwitcherSettingsHost): TemplateResult {
   const page = host.page;
   const s = watchPageSettings(page);
   const mode = s.switcherDisplayMode ?? "text";
-  const modes = WATCH_PAGE_SWITCHER_MODES.map((m) => [m, m === "icon" ? "Icon" : "Name"] as [string, string]);
   const name = typeof page.name === "string" ? page.name : "";
   const setIcon = (value: string) => write(host, (d) => setWatchPageSwitcherIcon(d, host.pageId, value));
   const setColor = (value: string | undefined, typing = false) => write(host, (d) => setWatchPageSwitcherColor(d, host.pageId, value), typing);
@@ -220,10 +235,6 @@ export function renderSwitcherSettings(host: SwitcherSettingsHost): TemplateResu
   const hidden = s.hideFromSwitcher;
   const drawsIcon = mode === "icon";
   return html`
-    ${checkField("Hidden", s.hideFromSwitcher, (v) => write(host, (d) => setWatchPageHideFromSwitcher(d, host.pageId, v)), false)}
-    ${s.hideFromSwitcher ? html`<div class="hint ts-under">The page stays on the ${device}. Only the switcher leaves it out.</div>` : nothing}
-    ${hidden ? nothing : segField("Show as", modes.some(([m]) => m === mode) ? mode : "text", modes, (v) =>
-      write(host, (d) => setWatchPageSwitcherDisplayMode(d, host.pageId, v)))}
     ${typingRow(host, "switcherText", textField(SWITCHER_LABEL_TITLE, typed(host, "switcherText") ?? s.switcherText ?? "", (v) =>
       write(host, (d) => setWatchPageSwitcherText(d, host.pageId, v), true), { placeholder: name }))}
     <div class="hint keep ts-under">${SWITCHER_LABEL_HINT}</div>
@@ -244,4 +255,38 @@ export function renderSwitcherSettings(host: SwitcherSettingsHost): TemplateResu
       wrap: (body) => typingRow(host, "switcherColor", body),
     })}
     <div class="hint ts-under">Left empty, the ${device} picks the ${drawsIcon ? "icon and color" : "color"} itself.</div>`}`;
+}
+
+/**
+ * How the page shows in the page switcher as one line under the page's
+ * title (Jesse, 2026-12-19: the section was out of place): Name or Icon, a
+ * button with the page's switcher color and label that opens the label, the
+ * icon and the color under the line, and Hidden.
+ */
+export function renderSwitcherLine(host: SwitcherSettingsHost, open: boolean, toggle: () => void): TemplateResult {
+  dropStaleTyping(host);
+  const page = host.page;
+  const s = watchPageSettings(page);
+  const mode = s.switcherDisplayMode ?? "text";
+  const hidden = s.hideFromSwitcher;
+  const name = typeof page.name === "string" ? page.name : "";
+  const hex = watchCustomBoxColor(s.switcherColor);
+  const device = hostDeviceNoun(host);
+  return html`<div class="sw-line" role="group" aria-label=${SWITCHER_SECTION_TITLE}>
+    <span class="sw-line-l">In the switcher</span>
+    ${hidden ? html`<span class="sw-line-off">Left out. The page stays on the ${device}.</span>` : html`
+      <div class="seg sw-line-seg" role="radiogroup" aria-label="Show as">
+        ${WATCH_PAGE_SWITCHER_MODES.map((m) => html`<button type="button" role="radio" class=${m === mode ? "on" : ""} aria-checked=${m === mode ? "true" : "false"}
+          ?disabled=${host.busy} @click=${() => { if (m !== mode) write(host, (d) => setWatchPageSwitcherDisplayMode(d, host.pageId, m)); }}>${m === "icon" ? "Icon" : "Name"}</button>`)}
+      </div>
+      <button type="button" class="sw-line-more ${open ? "on" : ""}" aria-expanded=${open ? "true" : "false"} title="Its label, icon and color" @click=${toggle}>
+        <i class=${hex === undefined ? "auto" : ""} style=${hex === undefined ? "" : `background:${hex}`} aria-hidden="true"></i>
+        <span>${s.switcherText ?? name}</span>
+        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>`}
+    <label class="pe-switch sw-line-hide" title="Leave the page out of the page switcher"><span>Hidden</span>
+      <input type="checkbox" role="switch" .checked=${hidden} ?disabled=${host.busy}
+        @change=${(e: Event) => write(host, (d) => setWatchPageHideFromSwitcher(d, host.pageId, (e.target as HTMLInputElement).checked))} /></label>
+  </div>
+  ${open && !hidden ? html`<fieldset class="ts-body pe-switcher sw-line-x" ?disabled=${host.busy} aria-label=${SWITCHER_SECTION_TITLE}>${switcherDetailRows(host)}</fieldset>` : nothing}`;
 }
