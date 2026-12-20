@@ -443,11 +443,42 @@ export const lineupLookStyles = css`
  * their device columns line up (`boardStackStyles`). */
 export const homeAllStyles = css`
   .ha { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
-  .ha-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+  .ha-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; }
   .ha-head-t { flex: 1 1 320px; min-width: 0; }
-  .ha-head-t h2 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 24px; font-weight: var(--wa-head-weight, 500); letter-spacing: -.012em; color: var(--wa-ink); }
-  .ha-head-t p { margin: 4px 0 0; font-size: 13px; color: var(--wa-muted); }
-  .ha-search { flex: 0 1 320px; }
+  .ha-head-t h2 { margin: 0; font-size: 24px; font-weight: 650; line-height: 1.2; letter-spacing: -.02em; color: var(--wa-ink); }
+  .ha-head-t p { margin: 3px 0 0; font-size: 13px; color: var(--wa-muted); }
+  .ha-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+  .ha-search.pk-search { flex: 0 1 220px; width: 220px; min-width: 160px; max-width: none; height: 36px; border-radius: 12px; }
+  /* Pages | Status pages | Menus: one table at a time. */
+  .ha-seg {
+    display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: 11px;
+    border: 1px solid var(--wa-line); background: var(--wa-seg, var(--wa-field, var(--wa-card)));
+  }
+  .ha-seg-opt {
+    height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 12.5px;
+    color: var(--wa-muted); white-space: nowrap; cursor: pointer;
+  }
+  .ha-seg-opt:hover { color: var(--wa-ink); }
+  .ha-seg-opt.on { background: var(--wa-seg-on, var(--wa-hover)); color: var(--wa-ink); font-weight: 600; }
+  .ha-seg-opt:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .ha-board[hidden] { display: none; }
+  /* The way to the board's own tab, small, over the table; "Saved" shows at
+     this row's right. */
+  .ha-part.ha-board { gap: 6px; }
+  .ha-board-head { display: flex; align-items: center; min-height: 20px; margin-top: -12px; }
+  .ha-open {
+    display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px;
+    color: var(--wa-muted); cursor: pointer;
+  }
+  .ha-open svg { width: 12px; height: 12px; }
+  .ha-open:hover { color: var(--wa-ink); }
+  .ha-open:focus-visible { outline: none; box-shadow: var(--wa-ring); border-radius: 4px; }
+  @media (max-width: 640px) {
+    .ha-tools { width: 100%; }
+    .ha-seg { flex: 1 1 auto; }
+    .ha-seg-opt { flex: 1 1 0; padding: 0 8px; }
+    .ha-search.pk-search { flex: 1 1 100%; width: auto; }
+  }
   .ha-part { display: flex; flex-direction: column; gap: 8px; min-width: 0; position: relative; }
   .ha-part-head { display: flex; align-items: center; gap: 8px; }
   .ha-part-head h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--wa-ink); }

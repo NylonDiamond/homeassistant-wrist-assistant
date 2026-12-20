@@ -172,7 +172,7 @@ export const headBarStyles = css`
   .wa-bar.in-head .tb-sync { height: 32px; font-size: 12px; font-weight: 500; max-width: none; }
   .wa-bar.in-head .tb-status {
     display: inline-flex; align-items: center; gap: 7px; min-width: 0;
-    font-size: 12px; line-height: 1.3; color: var(--wa-muted); overflow-wrap: anywhere;
+    font-size: 12px; line-height: 1.3; color: var(--wa-bar-saved-ink, var(--wa-muted)); overflow-wrap: anywhere;
   }
   .wa-bar.in-head .tb-status .cf-saved { margin: 0; font-size: inherit; color: inherit; }
   .wa-bar.in-head .tb-status-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--wa-muted); }
@@ -180,6 +180,18 @@ export const headBarStyles = css`
   .wa-bar.in-head .tb-status:is(.new, .unsaved) .tb-status-dot { background: var(--wa-hue-orange); }
   .wa-bar.in-head .tb-status > .tb-short { display: none; }
   .wa-bar.in-head .tb-note { font-size: 12px; color: var(--wa-muted); min-width: 0; overflow-wrap: anywhere; }
+  /* Hooks for a save line that sets them (an open settings group on the
+     device page, \`device-column.ts\`): the words at the left with a tick
+     while saved, the buttons at the right, undo and redo without an
+     outline, and Save only while there is something to save. Unset, the
+     bar is as above. */
+  .wa-bar.in-head > :is(.tb-status, .tb-sync, .tb-note):not(:has(~ :is(.tb-status, .tb-sync, .tb-note))) { margin-inline-end: var(--wa-bar-words-push, 0); }
+  .wa-bar.in-head .tb-status:not(.new, .unsaved)::before {
+    content: ""; display: var(--wa-bar-saved-tick, none); flex: none; width: 4px; height: 8px; margin: -3px 2px 0 3px;
+    border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg);
+  }
+  .wa-bar.in-head button.tb-btn.icon { border-color: var(--wa-bar-icon-line, var(--wa-line-strong)); background: var(--wa-bar-icon-ground, var(--wa-card)); }
+  .wa-bar.in-head button.primary.save:not(.dirty):disabled { display: var(--wa-bar-idle-save, inline-block); }
   .wa-bar.in-head .pop-menu { z-index: 60; }
   /* A phone: the bar sits beside the watch on the first line and may take
      two lines of its own, the buttons on top and the words under them. */

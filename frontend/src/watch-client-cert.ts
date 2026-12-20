@@ -17,7 +17,7 @@ import { generalCopy } from "./device-platform.js";
 export const CLIENT_CERT_TITLE = "Client certificate";
 
 export const CLIENT_CERT_HELP =
-  "For a Home Assistant behind a reverse proxy that asks for a client certificate (mTLS). Not needed for most homes.";
+  "Only for a Home Assistant behind a proxy that asks for a client certificate (mTLS). Most homes do not need one.";
 
 /** In place of the card's body on an integration from before the panel kept
  * certificates, which does not know the commands at all. */

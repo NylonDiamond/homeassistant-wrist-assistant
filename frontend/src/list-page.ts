@@ -177,26 +177,34 @@ export function listPageLead(total: number): string {
 }
 
 /**
- * The page's look, added to the panel's sheet. The surface's own rules
- * (head, tabs, cards, foot) are the dialog's and stay in panel.ts, keyed on
- * `pk-surface`; these are only what the page form changes: no fixed height and
- * no scroll of its own, since the page scrolls, and a plain outlined card in
- * place of the dialog's frame and shadow. Every color is a panel token, so
- * the light skin reads as well as the dark one.
+ * The page's look, added to the panel's sheet (mock "Complications tab",
+ * after the Menus tab's): the head with the search, Gallery and import and
+ * New complication; one tool row; each shape under a colored head; and
+ * small cards with the picture, the name, then the devices as dots. The
+ * surface's own rules (cards, Devices menu, foot) are the dialog's and stay
+ * in panel.ts, keyed on `pk-surface`; these are only what the page form
+ * changes: no box round the list, no fixed height and no scroll of its own,
+ * since the page scrolls. Every color is a panel token, so the light skin
+ * reads as well as the dark one.
  */
 export const listPageStyles = css`
   .cl-page {
     --cl-top: clamp(20px, 4vh, 40px);
+    /* The picked chip and segment: the Menus tab's mint, from the panel's
+       own primary, so both skins have it. */
+    --cl-mint-bg: color-mix(in srgb, var(--wa-primary-bg) 26%, var(--wa-card));
+    --cl-mint-ink: color-mix(in srgb, var(--wa-primary-bg) 45%, var(--wa-ink));
     flex: 1 1 auto; min-height: 0; overflow: auto; box-sizing: border-box;
     padding: var(--cl-top) clamp(16px, 4vw, 40px) 48px;
     background: var(--wa-bg); color: var(--wa-ink);
   }
-  .cl-wrap { width: min(2200px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .cl-wrap { width: min(2200px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
   .cl-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; padding: 0 2px; }
   .cl-head-text { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
   .cl-head h1 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 30px; font-weight: var(--wa-head-weight, 500); letter-spacing: -.012em; }
   .cl-lead { margin: 0; font-size: 14px; color: var(--wa-muted); }
-  .cl-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+  .cl-acts > .pk-search { flex: 0 1 260px; width: auto; min-width: 150px; max-width: none; height: 30px; }
   a.cl-btn, button.cl-btn {
     display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 30px; padding: 0 12px;
     border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none;
@@ -206,40 +214,154 @@ export const listPageStyles = css`
   a.cl-btn:focus-visible, button.cl-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   button.cl-btn:disabled { opacity: .5; cursor: default; }
   .cl-btn svg.ui-icon { width: 14px; height: 14px; }
+  button.cl-btn[aria-expanded="true"] { background: var(--wa-hover); }
   /* The main job gets the one filled button on the page. */
   button.cl-btn.cl-new { background: var(--wa-primary-bg); color: var(--wa-primary-ink); border-color: transparent; }
   button.cl-btn.cl-new:hover:not(:disabled) { background: color-mix(in srgb, var(--wa-primary-bg) 85%, var(--wa-muted)); }
   .cl-loading { margin: 0; padding: 24px 2px; font-size: 13px; color: var(--wa-muted); }
-  .pk-surface.pk-page {
-    display: flex; flex-direction: column; min-width: 0;
-    border: 1px solid var(--wa-line-strong); border-radius: var(--wa-r-lg);
-    background: var(--wa-card); color: var(--wa-ink); box-shadow: var(--wa-shadow-card, none);
+
+  /* The page's small menus: Gallery and import, "+N more" devices, and ···. */
+  .cl-pop-w { position: relative; display: inline-flex; flex: none; }
+  .cl-pop { min-width: 190px; }
+  .cl-tabs .cl-pop { left: 0; right: auto; }
+  .cl-pop-row { display: flex; align-items: center; gap: 9px; text-decoration: none; color: inherit; }
+  .cl-pop-row svg { width: 14px; height: 14px; flex: none; color: var(--wa-muted); }
+  .cl-pop-row > span { flex: 1 1 auto; min-width: 0; }
+  .cl-pop-row .cl-chip-n { margin-left: auto; }
+  .cl-pop-tick { display: inline-flex; margin-left: 8px; }
+  .cl-pop-tick svg { color: var(--wa-ink); }
+  .cl-pop-h { padding: 6px 10px 2px; font-size: 11.5px; color: var(--wa-muted); }
+
+  /* No box round the list: the tool row, then the shapes, as on the Menus
+     tab. */
+  .pk-surface.pk-page { display: flex; flex-direction: column; gap: 18px; min-width: 0; color: var(--wa-ink); }
+  .pk-page > .pk-body { flex: none; overflow: visible; min-height: 160px; padding: 0; background: none; }
+  .pk-page > .pk-foot { padding: 4px 2px 0; border-top: 0; background: none; }
+  /* The tool row and the picking bar, pinned to the top of the page while
+     the cards scroll under them. Not on a phone, where the row wraps to
+     several lines and would leave too little room for the cards. A sticky
+     box stops at the scroller's padding, so it reaches back over the page's
+     top padding to sit on the very top edge. */
+  .pk-page > .pk-pin {
+    position: sticky; top: calc(-1 * var(--cl-top, 0px)); z-index: 3; background: var(--wa-bg);
+    display: flex; flex-direction: column; gap: 8px; margin: -6px 0 0; padding: 6px 0 8px;
   }
-  .pk-page > .pk-body { flex: none; overflow: visible; min-height: 160px; }
-  .pk-page > :first-child { border-top-left-radius: calc(var(--wa-r-lg) - 1px); border-top-right-radius: calc(var(--wa-r-lg) - 1px); }
-  .pk-page > :last-child { border-bottom-left-radius: calc(var(--wa-r-lg) - 1px); border-bottom-right-radius: calc(var(--wa-r-lg) - 1px); }
-  .pk-page .pk-head > .pk-search { margin-left: auto; }
-  /* The head, the device tabs and the picking bar, pinned to the top of the
-     page while the cards scroll under them. Not on a phone, where the tabs
-     wrap to several rows and would leave too little room for the cards.
-     A sticky box stops at the scroller's padding, so it reaches back over
-     the page's top padding to sit on the very top edge. */
-  .pk-page > .pk-pin { position: sticky; top: calc(-1 * var(--cl-top, 0px)); z-index: 3; background: var(--wa-card); }
+  .pk-page > .pk-pin .pk-bar { border-radius: 12px; border: 1px solid var(--wa-line); }
+
+  /* One tool row: Cards or Board, the shape, the device chips, then ···. */
+  .cl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
+  .cl-tools .bd-view { padding: 3px; border-radius: 11px; background: var(--wa-card); }
+  .cl-tools .bd-view-opt { height: 28px; padding: 0 11px; border-radius: 8px; font-size: 12.5px; }
+  .cl-tools .bd-view-opt.on { background: var(--cl-mint-bg); color: var(--cl-mint-ink); }
+  .cl-seg {
+    display: inline-flex; flex: none; max-width: 100%; box-sizing: border-box; gap: 2px; padding: 3px; border-radius: 11px;
+    background: var(--wa-card); border: 1px solid var(--wa-line); overflow-x: auto; scrollbar-width: none;
+  }
+  .cl-seg::-webkit-scrollbar { display: none; }
+  .cl-seg-opt {
+    flex: none; height: 28px; padding: 0 11px; border: 0; border-radius: 8px; background: none; cursor: pointer;
+    font: inherit; font-size: 12.5px; font-weight: 500; color: var(--wa-muted); white-space: nowrap;
+  }
+  .cl-seg-opt:hover:not(.on) { color: var(--wa-ink); }
+  .cl-seg-opt:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .cl-seg-opt.on { background: var(--cl-mint-bg); color: var(--cl-mint-ink); font-weight: 600; }
+  .cl-tabs { flex: 1 1 340px; min-width: 0; display: flex; align-items: center; gap: 6px; }
+  .cl-chips {
+    flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+    -webkit-mask: linear-gradient(90deg, black 92%, transparent); mask: linear-gradient(90deg, black 92%, transparent);
+  }
+  .cl-chips::-webkit-scrollbar { display: none; }
+  .cl-chip {
+    flex: none; display: inline-flex; align-items: center; gap: 7px; height: 32px; box-sizing: border-box; padding: 0 12px 0 10px; border-radius: 999px;
+    border: 1px solid var(--wa-line); background: var(--wa-card); color: var(--wa-muted);
+    font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer;
+  }
+  .cl-chip:hover:not(.on) { background: var(--wa-hover); }
+  .cl-chip:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .cl-chip svg { width: 12px; height: 12px; }
+  .cl-chip-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--dc, var(--wa-muted)); }
+  .cl-chip-n { font-weight: 500; color: var(--wa-muted); font-variant-numeric: tabular-nums; }
+  .cl-chip.on { background: var(--cl-mint-bg); border-color: transparent; color: var(--cl-mint-ink); font-weight: 600; }
+  .cl-chip.on .cl-chip-n { color: inherit; opacity: .8; }
+  .cl-chip.amber { border-color: var(--wa-amber-line); color: var(--wa-amber); }
+  .cl-chip.amber.on { background: var(--wa-amber-bg); border-color: var(--wa-amber-line); }
+  .cl-more { margin-left: auto; }
+  .cl-icon-btn {
+    display: inline-grid; place-items: center; width: 34px; height: 34px; box-sizing: border-box; padding: 0; border-radius: 11px;
+    border: 1px solid var(--wa-line); background: var(--wa-card); color: var(--wa-ink); cursor: pointer;
+  }
+  .cl-icon-btn svg { width: 16px; height: 16px; }
+  .cl-icon-btn:hover, .cl-icon-btn[aria-expanded="true"] { background: var(--wa-hover); }
+  .cl-icon-btn.on { border-color: var(--wa-line-strong); }
+  .cl-icon-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+
+  /* Each shape under the Menus tab's head: a square in the shape's color
+     with its glyph, the name, how many and where it goes, then a thin line
+     in the same color. */
+  .pk-page .pk-boxes { gap: 26px; }
+  .cl-ghead { display: flex; align-items: center; gap: 11px; min-width: 0; margin: 0 0 12px; padding: 0 2px; }
+  .cl-ghead-ic {
+    flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+    background: var(--h); color: white; box-shadow: inset 0 1px 0 color-mix(in srgb, white 22%, transparent);
+  }
+  .cl-ghead-ic svg { width: 16px; height: 16px; }
+  .cl-ghead-t { margin: 0; font-size: 15px; font-weight: 620; letter-spacing: 0; text-transform: none; color: var(--wa-ink); white-space: nowrap; }
+  .cl-ghead-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: var(--wa-muted); white-space: nowrap; }
+  .cl-ghead-line { flex: 1; min-width: 12px; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--h) 45%, transparent), transparent); }
+
+  /* Small cards, about six to a row on a wide screen: the picture on a
+     dotted ground, then the name, then the devices and a chevron. The whole
+     card opens the design. Close up keeps its own column sizes. */
+  .pk-surface.pk-page .pk-grid { grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 14px; align-items: start; }
+  .pk-surface.pk-page .pk-card { padding: 0; border-radius: 18px; cursor: pointer; }
+  .pk-surface.pk-page .pk-card > .pk-card-pic {
+    order: -1; display: grid; place-items: center; min-height: 92px; box-sizing: border-box; padding: 12px 14px;
+    border-bottom: 1px solid var(--wa-line); border-radius: 17px 17px 0 0;
+    background:
+      radial-gradient(circle, color-mix(in srgb, var(--wa-ink) 9%, transparent) .8px, transparent 1px) center / 16px 16px,
+      color-mix(in srgb, var(--wa-bg) 55%, var(--wa-card));
+  }
+  .pk-surface.pk-page .pk-card-crop { width: 100%; border-radius: 12px; }
+  .pk-surface.pk-page .pk-card > .pk-card-top { margin: 0; padding: 10px 12px 0; min-height: 20px; }
+  .pk-surface.pk-page .pk-card-name { font-size: 13.5px; font-weight: 620; letter-spacing: -.01em; }
+  .pk-surface.pk-page .pk-card:hover .pk-card-name { text-decoration: underline; text-underline-offset: 2px; }
+  .pk-surface.pk-page .pk-card > .pk-note { margin: 6px 12px 0; }
+  .pk-surface.pk-page .pk-card.blank > .pk-card-top { margin: 0; }
+  .pk-surface.pk-page .pk-card.blank .pk-card-slot { width: 100%; }
+  .pk-surface.pk-page .pk-card.shelved > .pk-card-pic { border-bottom-style: dashed; }
+  .cl-card-foot { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 10px 9px 12px; }
+  .cl-on {
+    display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 26px; margin: 0 0 0 -6px; padding: 0 8px 0 6px;
+    border: 0; border-radius: 999px; background: none; color: var(--wa-muted); font: inherit; font-size: 12.5px;
+  }
+  button.cl-on { cursor: pointer; }
+  button.cl-on:hover:not(:disabled), button.cl-on.open { background: var(--wa-hover); }
+  button.cl-on:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .cl-on-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cl-on-t.none { color: var(--wa-amber); }
+  .cl-dots { display: inline-flex; flex: none; }
+  .cl-dots > i { width: 13px; height: 13px; border-radius: 50%; box-shadow: 0 0 0 2px var(--wa-card); }
+  .cl-dots > i + i { margin-left: -4px; }
+  .cl-dots > i.hid { opacity: .45; }
+  .cl-go { margin-left: auto; display: inline-flex; flex: none; color: var(--wa-muted); }
+  .cl-go svg { width: 14px; height: 14px; }
+
   /* The editor's way back to the list leads its bar on one row or two: the
      stacked bar sends every other button to the second row. */
   header.stacked > button.tb-btn.tb-list, .wa-bar.stacked > button.tb-btn.tb-list { order: 0; }
   @media (max-width: 640px) {
     .cl-page { padding: 14px 12px 32px; }
     .cl-head h1 { font-size: 22px; }
-    .pk-page .pk-head > .pk-search { margin-left: 0; flex: 1 1 100%; }
-    .pk-page .pk-vsep { display: none; }
+    .cl-acts { flex: 1 1 100%; }
+    .cl-acts > .pk-search { flex: 1 1 100%; }
+    .cl-acts > .cl-btn.cl-new { margin-left: auto; }
     .pk-page > .pk-pin { position: static; }
-    /* The dialog's device tabs scroll sideways on a phone, to keep its fixed
-       height for the cards. The page scrolls down instead, so here they wrap
-       and nothing moves sideways. */
-    .pk-page .pk-tabs {
-      flex-wrap: wrap; overflow-x: visible;
-      -webkit-mask-image: none; mask-image: none;
-    }
+    /* The shape gets a line of its own, then the devices: both scroll
+       sideways rather than wrap. */
+    .cl-shapes { order: 2; flex: 1 1 100%; }
+    .cl-tabs { order: 3; flex: 1 1 100%; }
+    .pk-surface.pk-page .pk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .pk-surface.pk-page .pk-card { border-radius: 14px; }
+    .pk-surface.pk-page .pk-card > .pk-card-pic { border-radius: 13px 13px 0 0; padding: 10px; min-height: 76px; }
   }
 `;

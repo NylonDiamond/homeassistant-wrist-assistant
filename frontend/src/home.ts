@@ -1186,25 +1186,35 @@ export const homeStyles = css`
   .dev-rename button { height: 32px; }
   .dev-small { margin: 0; font-size: 11.5px; color: var(--wa-muted); }
   .dev-err { margin: 0; font-size: 12.5px; color: var(--error-color); }
-  /* Pair a device: the transfer dialogs' frame with Home's sheen, a head
-     with the link glyph in an outlined chip. */
+  /* Pair a device: a sheet with the link glyph in a filled teal square, a
+     sentence-case title with one line under it, and a round close button. */
   dialog.pair-dialog {
     --home-card: var(--wa-card);
     --home-lift: var(--wa-shadow-ctl, none);
-    width: min(580px, calc(100vw - 32px)); border-radius: 16px; border-color: var(--wa-line-strong);
+    --pair-teal: color-mix(in srgb, var(--wa-hue-green) 62%, var(--wa-hue-blue));
+    width: min(560px, calc(100vw - 32px)); border-radius: 22px; border-color: var(--wa-line-strong);
     background: var(--home-card); box-shadow: var(--home-lift), var(--wa-shadow-pop);
   }
-  .pair-head { display: flex; align-items: center; gap: 12px; padding: 14px 12px 14px 16px; border-bottom: 1px solid var(--wa-line); flex: none; }
+  .pair-head { display: flex; align-items: center; gap: 12px; padding: 18px 18px 6px 20px; flex: none; }
   .pair-chip {
-    width: 32px; height: 32px; flex: none; box-sizing: border-box; border-radius: 9px; display: grid; place-items: center;
-    border: 1px solid var(--wa-green); color: var(--wa-green);
+    width: 40px; height: 40px; flex: none; box-sizing: border-box; border-radius: 12px; display: grid; place-items: center;
+    background: var(--pair-teal); color: white; box-shadow: var(--wa-shadow-ctl, none);
   }
-  .pair-chip svg.ui-icon { width: 16px; height: 16px; }
-  .pair-head-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .pair-head h2 { margin: 0; font-size: 12px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; }
-  .pair-head-t > span { font-size: 12px; color: var(--wa-muted); overflow-wrap: anywhere; }
-  .pair-head > button.icon { width: 30px; height: 30px; flex: none; }
-  .pair-head > button.icon svg.ui-icon { width: 16px; height: 16px; }
+  .pair-chip svg.ui-icon { width: 19px; height: 19px; }
+  .pair-head-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .pair-head h2 { margin: 0; font-size: 19px; font-weight: 650; line-height: 1.25; letter-spacing: -.01em; color: var(--wa-ink); }
+  .pair-head-t > span { font-size: 13px; color: var(--wa-muted); overflow-wrap: anywhere; }
+  .pair-head > button.icon {
+    width: 30px; height: 30px; min-height: 0; padding: 0; flex: none; border: 0; border-radius: 50%;
+    display: grid; place-items: center; background: var(--wa-hover); color: var(--wa-muted);
+  }
+  .pair-head > button.icon:hover { color: var(--wa-ink); }
+  .pair-head > button.icon svg.ui-icon { width: 15px; height: 15px; }
+  dialog.pair-dialog > .xfer-body { --xf-pad: 12px 20px 20px; gap: 12px; }
+  @media (max-width: 640px) {
+    .pair-head { padding: 14px 12px 4px 14px; }
+    dialog.pair-dialog > .xfer-body { --xf-pad: 10px 12px 14px; }
+  }
   @media (max-width: 720px) {
     .hb-side { max-width: none; border-right: 0; border-bottom: 1px solid var(--wa-line); }
     .hb-main { padding: 16px 12px 32px; }

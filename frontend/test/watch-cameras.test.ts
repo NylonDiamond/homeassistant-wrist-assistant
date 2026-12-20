@@ -1,6 +1,7 @@
 // The Cameras screen's crop model (clamping, resizing from each corner,
-// moving, the full frame, and what a save sends), its draft, and the route it
-// answers to. The element itself is not mounted.
+// moving, the full frame, and what a save sends), its draft, the route it
+// answers to, and how the list groups the cameras. The element itself is not
+// mounted.
 
 import { afterEach, describe, expect, it } from "vitest";
 import type { CameraFraming } from "../src/ha-api.js";
@@ -13,6 +14,7 @@ import {
   rebaseCameraDraft,
   startCameraDraft,
 } from "../src/watch-cameras/draft.js";
+import { cameraGroups, framedCountText, noPictureNames } from "../src/watch-cameras/cameras-editor.js";
 import { WATCH_CAMERAS_PATH, isWatchCamerasRoute } from "../src/watch-cameras/hook.js";
 import {
   FULL_FRAME,
@@ -268,5 +270,30 @@ describe("the draft", () => {
     rebaseCameraDraft(edit, false);
     expect(cameraDraftDirty()).toBe(false);
     expect(openCameraDraft()?.edit).toEqual(edit);
+  });
+});
+
+describe("the list's groups", () => {
+  const cut = { x: 0.1, y: 0.1, w: 0.5, h: 0.5 };
+  const cams = [
+    camera({ entity_id: "camera.a", name: "A", viewport: cut }),
+    camera({ entity_id: "camera.b", name: "B" }),
+    camera({ entity_id: "camera.c", name: "C", viewport: cut }),
+    camera({ entity_id: "camera.d", name: "D" }),
+  ];
+
+  it("puts the framed first, the rest with a picture next, and every camera with no picture last, in Home Assistant's order", () => {
+    const { framed, full, none } = cameraGroups(cams, (c) => c.entity_id !== "camera.c" && c.entity_id !== "camera.d");
+    expect(framed.map((c) => c.name)).toEqual(["A"]);
+    expect(full.map((c) => c.name)).toEqual(["B"]);
+    // A framed camera with no picture is among them too.
+    expect(none.map((c) => c.name)).toEqual(["C", "D"]);
+  });
+
+  it("says how many are framed, and lists the first names with no picture", () => {
+    expect(framedCountText(cams)).toBe("2 of 4 framed");
+    expect(framedCountText([])).toBe("0 of 0 framed");
+    expect(noPictureNames(["A", "B"])).toBe("A, B");
+    expect(noPictureNames(["A", "B", "C", "D"], 2)).toBe("A, B, and 2 more");
   });
 });

@@ -1,9 +1,10 @@
 // The HTTP actions screen's views, flattened to text: the route and the
 // stand-in while the chunk loads, the collection with its method tags and
 // its Globals row, the picked action as a request (title row, request bar,
-// the tab strip and each tab, the sign-in helper, secrets dotted until
-// shown), the response under it with the paths a send found, the Globals
-// table, and that no secret reaches the console or the browser's storage.
+// the colour sections on the right and what each says on its head, the
+// sign-in helper, secrets dotted until shown), the reply under it with the
+// paths a send found, the Globals table, and that no secret reaches the
+// console or the browser's storage.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -46,8 +47,11 @@ import {
   httpTab,
   httpTestState,
   httpTestValues,
+  httpSectionKey,
+  httpSectionSummary,
   renderHttpList,
   renderHttpMain,
+  renderHttpSide,
   runHttpTest,
   secretShown,
   selectHttp,
@@ -130,6 +134,14 @@ function pressTag(tpl: unknown, mark: string): void {
 
 const typed = (value: string) => ({ target: { value }, preventDefault() {} });
 
+/** Press a section's head: the first click after its `data-fit`. */
+function pressHead(tpl: unknown, key: string): void {
+  const at = flat(tpl).indexOf(`data-fit=${key}`);
+  const hit = handlers(tpl, "click").find((c) => c.at > at);
+  if (at < 0 || hit === undefined) throw new Error(`no head for ${key}`);
+  hit.fn({ preventDefault() {}, button: 0 });
+}
+
 const NO_ICONS = { render: () => undefined, available: () => false, names: () => [] } as unknown as HttpActionsViewHost["icons"];
 
 const A = "AAAAAAAA-0000-4000-8000-000000000001";
@@ -188,10 +200,15 @@ function host(document: HttpActionsDoc = DOC, reply?: HttpActionTestReply | Erro
   return h;
 }
 
-/** The main pane with `tab` open. */
+/** The middle column and the sections beside it, as the screen draws them. */
+function pane(h: HttpActionsViewHost): unknown[] {
+  return [renderHttpMain(h), renderHttpSide(h)];
+}
+
+/** The sections with `tab` opened, as a jump to it opens it. */
 function tabText(h: ReturnType<typeof host>, tab: (typeof HTTP_TABS)[number]): string {
   setHttpTab(h, tab);
-  return flat(renderHttpMain(h));
+  return flat(renderHttpSide(h));
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -248,7 +265,8 @@ describe("the collection", () => {
     expect(list.match(/>needs setup</g)).toHaveLength(1);
     expect(list).toMatch(/class="ha-mtag m-post"[^>]*>POST</);
     expect(list).toMatch(/class="ha-mtag m-get"[^>]*>GET</);
-    expect(list).toMatch(/Globals<\/span>\s*<span class="ha-count">2</);
+    expect(list).toContain(`<b class="ha-item-name">Globals</b><small class="ha-globals-line">2 values used by every action</small>`);
+    expect(list).toContain("<small>2 · all devices</small>");
     // Not one global's value is in the list.
     expect(list).not.toContain(SECRET);
     expect(list).not.toContain("ha.local");
@@ -263,7 +281,7 @@ describe("the collection", () => {
     expect(httpMethodTag("OPTIONS")).toEqual({ text: "OPTIO", tone: "other" });
     // The request bar's method wears the same tone as the list.
     const h = host(setHttpActionMethod(DOC, A, "DELETE"));
-    expect(flat(renderHttpMain(h))).toMatch(/<select class="ha-method m-del"/);
+    expect(flat(pane(h))).toMatch(/<select class="ha-method m-del"/);
   });
 
   it("adds an action and picks it, and adds a global into the Globals table", () => {
@@ -275,7 +293,7 @@ describe("the collection", () => {
     const g = addHttpGlobalTo(h);
     expect(httpSelection(h)).toEqual({ kind: "globals" });
     expect(httpGlobalList(h.document).map(readHttpGlobal).find((x) => x.id === g)?.key).toBe("value");
-    const text = flat(renderHttpMain(h));
+    const text = flat(pane(h));
     expect(text).toContain(`data-global=${g}`);
     expect(text).toContain(".value=value");
   });
@@ -291,25 +309,29 @@ describe("the collection", () => {
 
   it("starts calm with nothing to pick", () => {
     const h = host({ actions: [], globalVariables: [], schemaVersion: 1 });
-    const text = flat(renderHttpMain(h));
+    const text = flat(pane(h));
     expect(text).toContain("No HTTP actions yet.");
     expect(text).toContain("Add an action");
-    press(renderHttpMain(h), "Add an action");
+    press(pane(h), "Add an action");
     expect(httpSelection(h)?.kind).toBe("action");
   });
 });
 
 describe("the request", () => {
-  it("draws the title row and the request bar on one line, and reaches every field through the tabs", () => {
+  it("draws the title row and the request bar on one line, and reaches every field through the sections", () => {
     const h = host();
-    const main = flat(renderHttpMain(h));
+    const main = flat(pane(h));
     expect(main).toMatch(/class="ha-name" \.value=Lights/);
     expect(main).toContain(">Duplicate</span>");
     expect(main).toContain(">Remove</span>");
     expect(main).toMatch(/<div class="ha-reqbar">\s*<div class="ha-reqbox">\s*<select class="ha-method/);
     expect(main).toMatch(/ha-url mono" \.value=\{\{haurl\}\}\/api\/lights/);
     for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) expect(main).toContain(`<option value=${method}`);
-    for (const tab of ["Headers", "Auth", "Body", "Ask on watch", "Reply value", "Settings"]) expect(main).toMatch(new RegExp(`role="tab"[^>]*>${tab}`));
+    for (const tab of ["Headers", "Auth", "Body", "Ask on watch", "Reply value", "Settings"]) expect(main).toContain(`<span class="ff-t">${tab}`);
+    // The reply is a calm panel until a send, with no upper-case head.
+    expect(main).toContain(`class="ha-resp calm"`);
+    expect(main).toContain(`<b class="ha-resp-t">Reply</b>`);
+    expect(main).not.toContain("ha-cap\"");
 
     expect(tabText(h, "headers")).toContain("X-Trace");
     expect(tabText(h, "auth")).toContain(">Bearer token</option>");
@@ -327,65 +349,58 @@ describe("the request", () => {
 
   it("keeps the icon and color in a popover off the title row", () => {
     const h = host();
-    expect(flat(renderHttpMain(h))).not.toContain("ha-look-pop");
-    pressTag(renderHttpMain(h), "ha-look-btn");
-    const text = flat(renderHttpMain(h));
+    expect(flat(pane(h))).not.toContain("ha-look-pop");
+    pressTag(pane(h), "ha-look-btn");
+    const text = flat(pane(h));
     expect(text).toContain("ha-look-pop");
     expect(text).toContain("Color");
-    press(renderHttpMain(h), "Done");
-    expect(flat(renderHttpMain(h))).not.toContain("ha-look-pop");
+    press(pane(h), "Done");
+    expect(flat(pane(h))).not.toContain("ha-look-pop");
   });
 
-  it("switches tabs from the strip, marks the open one, and remembers it for the visit", () => {
+  it("opens a section from its head or a jump, and says each setting on its head while folded", () => {
     const h = host();
     expect(httpTab(h)).toBe("headers");
-    let text = flat(renderHttpMain(h));
-    expect(text).toMatch(/role="tab" class="ha-tab on" id=ha-tab-headers\s+aria-selected=true/);
-    expect(text).toContain(`role="tablist"`);
-    expect(text).toMatch(/role="tabpanel" id="ha-tab-panel" aria-labelledby=ha-tab-headers/);
-    press(renderHttpMain(h), "Body");
+    let text = flat(renderHttpSide(h));
+    // Every section, each with its words, and the jump row's short names.
+    for (const tab of HTTP_TABS) expect(text).toContain(`data-fit=${httpSectionKey(tab)}`);
+    expect(text).toMatch(/class="ff-jump"[\s\S]*>Watch<\/button>[\s\S]*>Reply<\/button>/);
+    const lights = () => readHttpAction(findHttpAction(h.document, A)!);
+    expect(httpSectionSummary(h, lights(), "headers")).toBe("1 header");
+    expect(httpSectionSummary(h, lights(), "auth")).toBe("None");
+    expect(httpSectionSummary(h, lights(), "body")).toBe("JSON · 19 bytes");
+    expect(httpSectionSummary(h, lights(), "prompts")).toBe("1 value");
+    expect(httpSectionSummary(h, lights(), "reply")).toBe("On · JSON field");
+    expect(httpSectionSummary(h, lights(), "settings")).toBe("10 s");
+    // The dot on a section that is not the default: Body and Reply value, not Auth.
+    expect(text).toMatch(/>Body<i class="ff-dot"/);
+    expect(text).toMatch(/>Reply value<i class="ff-dot"/);
+    expect(text).not.toMatch(/>Auth<i class="ff-dot"/);
+    // A head opens and shuts its section, kept for the visit.
+    expect(h.uiState.has(httpSectionKey("body"))).toBe(false);
+    pressHead(renderHttpSide(h), httpSectionKey("body"));
+    expect(h.uiState.get(httpSectionKey("body"))).toBe(true);
+    pressHead(renderHttpSide(h), httpSectionKey("body"));
+    expect(h.uiState.get(httpSectionKey("body"))).toBe(false);
+    // A jump opens it and asks for it to be brought into view.
+    setHttpTab(h, "body");
     expect(httpTab(h)).toBe("body");
-    text = flat(renderHttpMain(h));
-    expect(text).toMatch(/id=ha-tab-body\s+aria-selected=true/);
-    expect(text).toMatch(/id=ha-tab-headers\s+aria-selected=false/);
-    expect(text).toContain("ha-tabbody tab-body");
-    // Another action opens on the same tab.
+    expect(h.uiState.get(httpSectionKey("body"))).toBe(true);
+    expect(h.uiState.get("ha:reveal")).toBe(httpSectionKey("body"));
+    // Another action keeps the sections as they were left.
     selectHttp(h, { kind: "action", id: B });
-    expect(httpTab(h)).toBe("body");
-    expect(flat(renderHttpMain(h))).toContain("ha-tabbody tab-body");
-    // So does the screen after the Globals table.
+    text = flat(renderHttpSide(h));
+    expect(text).toContain("class=ff open data-fit=ha-sec:body");
+    // The Globals table has no sections.
     selectHttp(h, { kind: "globals" });
-    selectHttp(h, { kind: "action", id: A });
-    expect(httpTab(h)).toBe("body");
-    // Counts and marks on the strip.
-    selectHttp(h, { kind: "action", id: A });
-    text = flat(renderHttpMain(h));
-    expect(text).toMatch(/>Headers<span class="ha-tab-n">1</);
-    expect(text).toMatch(/>Ask on watch<span class="ha-tab-n">1</);
-    expect(text).toMatch(/>Body<i class="ha-tab-dot"/);
-    expect(text).toMatch(/>Reply value<i class="ha-tab-dot"/);
-    expect(text).not.toMatch(/>Auth<i class="ha-tab-dot"/);
-  });
-
-  it("moves along the tab strip with the arrow keys", () => {
-    const h = host();
-    const main = renderHttpMain(h);
-    const text = flat(main);
-    const strip = handlers(main, "keydown").find((k) => text.lastIndexOf(`role="tablist"`, k.at) > text.lastIndexOf("<input", k.at))!;
-    const focusable = { querySelectorAll: () => [] };
-    strip.fn({ key: "ArrowRight", preventDefault() {}, currentTarget: focusable });
-    expect(httpTab(h)).toBe("auth");
-    strip.fn({ key: "ArrowLeft", preventDefault() {}, currentTarget: focusable });
-    strip.fn({ key: "ArrowLeft", preventDefault() {}, currentTarget: focusable });
-    expect(httpTab(h)).toBe("settings");
-    strip.fn({ key: "Home", preventDefault() {}, currentTarget: focusable });
-    expect(httpTab(h)).toBe("headers");
+    expect(flat(renderHttpSide(h))).toBe("");
   });
 
   it("offers no body on a verb with none, and a voice clip with nothing to type", () => {
     const h = host(setHttpActionMethod(DOC, A, "GET"));
     expect(tabText(h, "body")).toContain(HTTP_NO_BODY_TEXT);
-    expect(flat(renderHttpMain(h))).not.toMatch(/>Body<i class="ha-tab-dot"/);
+    expect(flat(pane(h))).not.toMatch(/>Body<i class="ff-dot"/);
+    expect(httpSectionSummary(h, readHttpAction(findHttpAction(h.document, A)!), "body")).toBe("No body");
     h.document = { ...DOC, actions: [{ ...(DOC.actions as Record<string, unknown>[])[0], bodyContentType: "audio", body: undefined }, (DOC.actions as unknown[])[1]] };
     const text = tabText(h, "body");
     expect(text).toContain(HTTP_AUDIO_TEXT);
@@ -396,26 +411,26 @@ describe("the request", () => {
   it("warns on a URL with no scheme, and on no URL at all", () => {
     const h = host();
     selectHttp(h, { kind: "action", id: B });
-    expect(flat(renderHttpMain(h))).toContain(HTTP_NO_URL_TEXT);
+    expect(flat(pane(h))).toContain(HTTP_NO_URL_TEXT);
     h.document = { ...DOC, actions: [{ ...(DOC.actions as Record<string, unknown>[])[0], url: "ha.local/api" }] };
     selectHttp(h, { kind: "action", id: A });
-    expect(flat(renderHttpMain(h))).toContain("Add http:// or https://. Without one the request will not send.");
+    expect(flat(pane(h))).toContain("Add http:// or https://. Without one the request will not send.");
   });
 
   it("dots every header value and global value until its Show is pressed", () => {
     const h = host();
-    let text = flat(renderHttpMain(h));
+    let text = flat(pane(h));
     expect(text).toMatch(/<input type=password class="mono" \.value=\{\{token\}\}/);
     expect(text).toContain(">Show</button>");
     expect(secretShown(h, "header:H1")).toBe(false);
-    press(renderHttpMain(h), "Show");
+    press(pane(h), "Show");
     expect(secretShown(h, "header:H1")).toBe(true);
-    text = flat(renderHttpMain(h));
+    text = flat(pane(h));
     expect(text).toMatch(/<input type=text class="mono" \.value=\{\{token\}\}/);
     expect(text).toContain(">Hide</button>");
 
     selectHttp(h, { kind: "globals" });
-    text = flat(renderHttpMain(h));
+    text = flat(pane(h));
     expect(text).toMatch(new RegExp(`<input type=password class="mono" \\.value=${SECRET}`));
     expect(text).not.toMatch(new RegExp(`type=text[^>]*${SECRET}`));
   });
@@ -428,7 +443,8 @@ describe("the request", () => {
     setHttpAuthOf(h, lights(), httpAuthNone("bearer"));
     expect(lights().headers.map((h) => h.id)).toEqual(["H1"]);
     expect(httpAuthOf(h, lights()).auth.kind).toBe("bearer");
-    expect(flat(renderHttpMain(h))).toMatch(/>Auth<i class="ha-tab-dot"/);
+    expect(flat(pane(h))).toMatch(/>Auth<i class="ff-dot"/);
+    expect(httpSectionSummary(h, lights(), "auth")).toBe("Bearer token");
     setHttpAuthOf(h, lights(), { ...httpAuthNone("bearer"), token: SECRET });
     expect(lights().headers[0]).toEqual({ id: HTTP_AUTH_HEADER_ID, name: "Authorization", value: `Bearer ${SECRET}` });
     // An API key under a name the reader would not know stays in the helper.
@@ -439,20 +455,20 @@ describe("the request", () => {
     // The helper's header is in the table, marked as the Auth tab's and
     // dotted, never as a box to edit there.
     setHttpTab(h, "headers");
-    const text = flat(renderHttpMain(h));
+    const text = flat(pane(h));
     expect(text).toContain("X-Trace");
     expect(text).not.toMatch(/value=X-My-Key placeholder="Name"/);
     expect(text).toMatch(/ha-auth-row[\s\S]*X-My-Key[\s\S]*••••••••[\s\S]*>Auth<\/button>/);
-    expect(text).toMatch(/>Headers<span class="ha-tab-n">2</);
-    pressTag(renderHttpMain(h), "ha-from-auth");
+    expect(httpSectionSummary(h, lights(), "headers")).toBe("2 headers");
+    pressTag(pane(h), "ha-from-auth");
     expect(httpTab(h)).toBe("auth");
   });
 
   it("adds and removes a header from the table", () => {
     const h = host();
-    press(renderHttpMain(h), "Add header");
+    press(pane(h), "Add header");
     expect(readHttpAction(findHttpAction(h.document, A)!).headers.map((x) => x.id)).toEqual(["H1", "NEW-1"]);
-    pressTag(renderHttpMain(h), "ha-remove");
+    pressTag(pane(h), "ha-remove");
     expect(readHttpAction(findHttpAction(h.document, A)!).headers.map((x) => x.id)).toEqual(["NEW-1"]);
   });
 
@@ -462,13 +478,13 @@ describe("the request", () => {
     setHttpAuthOf(h, readHttpAction(findHttpAction(h.document, A)!), { ...httpAuthNone("bearer"), token: "{{pin}}" });
     expect(readHttpAction(findHttpAction(h.document, A)!).variables.map((v) => v.key)).toEqual(["room", "pin"]);
     // Typed in the URL, the same.
-    const url = inputHandlers(renderHttpMain(h), "input", "ha-url")[0]!;
+    const url = inputHandlers(pane(h), "input", "ha-url")[0]!;
     url(typed("{{haurl}}/api/{{zone}}"));
     expect(readHttpAction(findHttpAction(h.document, A)!).variables.map((v) => v.key)).toContain("zone");
     expect(tabText(h, "prompts")).toContain("{{zone}}");
   });
 
-  it("says how {{key}} works, names the globals used, and edits the values asked for, in the Prompts tab", () => {
+  it("says how {{key}} works, names the globals used, and edits the values asked for, in Ask on watch", () => {
     const text = tabText(host(), "prompts");
     expect(text).toContain(HTTP_TOKEN_HELP);
     expect(HTTP_TOKEN_HELP).toContain("filled in from Globals");
@@ -480,7 +496,7 @@ describe("the request", () => {
     expect(text).toContain("Only these");
   });
 
-  it("picks what the reply value reads in its own tab", () => {
+  it("picks what the reply value reads in its own section", () => {
     const text = tabText(host(), "reply");
     for (const source of ["Status code", "Body text", "JSON field", "Header", "Regex"]) expect(text).toContain(`>${source}</option>`);
     expect(text).toContain("JSON path");
@@ -490,7 +506,7 @@ describe("the request", () => {
 
 describe("the response", () => {
   it("says what Send does before a send, with a box for each value asked for", () => {
-    const text = flat(renderHttpMain(host()));
+    const text = flat(pane(host()));
     expect(text).toContain(HTTP_TEST_LINE);
     expect(text).toMatch(/Test values[\s\S]*Room[\s\S]*<option value=Kitchen/);
   });
@@ -505,7 +521,7 @@ describe("the response", () => {
     expect(h.sent[0]!.globals).toEqual(DOC.globalVariables);
     expect(h.sent[0]!.values).toEqual({ room: "Kitchen" });
     expect(httpTestState(h, A).running).toBe(false);
-    let text = flat(renderHttpMain(h));
+    let text = flat(pane(h));
     expect(text).toMatch(/class="ha-status ok">HTTP 200</);
     expect(text).toContain("87 ms");
     expect(text).toContain("<code>on</code>");
@@ -515,13 +531,13 @@ describe("the response", () => {
     expect(text).toMatch(/>Paths<span class="ha-tab-n">2</);
 
     setHttpReplyTab(h, "headers");
-    text = flat(renderHttpMain(h));
+    text = flat(pane(h));
     expect(text).toContain("<code>X-Left</code><span class=\"mono ha-rval\">41</span>");
-    press(renderHttpMain(h), "Use");
+    press(pane(h), "Use");
     expect(readHttpAction(findHttpAction(h.document, A)!).reply).toEqual({ source: "header", headerName: "Content-Type" });
 
     setHttpReplyTab(h, "paths");
-    text = flat(renderHttpMain(h));
+    text = flat(pane(h));
     expect(text).toContain("<code>data.0.temp</code><span class=\"mono ha-rval\">21</span>");
   });
 
@@ -532,7 +548,7 @@ describe("the response", () => {
     expect(httpBodyShown(h, { ...REPLY, body }).text).toBe(
       `{\n  "state": "on",\n  "data": [\n    {\n      "temp": 21\n    }\n  ]\n}`,
     );
-    const drawn = flat(renderHttpMain(h));
+    const drawn = flat(pane(h));
     expect(drawn).toContain("Pretty");
     expect(drawn).toContain("Raw");
     expect(drawn).toContain("Wrap");
@@ -543,16 +559,16 @@ describe("the response", () => {
     expect(httpBodyShown(h, { ...REPLY, body }).text).toBe(body);
     h.uiState.set("ha:bwrap", false);
     expect(httpBodyWrap(h)).toBe(false);
-    expect(flat(renderHttpMain(h))).toContain("nowrap");
+    expect(flat(pane(h))).toContain("nowrap");
     // No body field: the watch's short line stands in, and says so.
     const old = host(DOC, REPLY);
     await runHttpTest(old, A);
     expect(httpBodyShown(old, REPLY).raw).toBe(REPLY.snippet);
-    expect(flat(renderHttpMain(old))).toContain("first line only");
+    expect(flat(pane(old))).toContain("first line only");
     // Not text: no text, one plain line.
     const bin = host(DOC, { ...REPLY, body: "", body_size: 2048, body_binary: true });
     await runHttpTest(bin, A);
-    expect(flat(renderHttpMain(bin))).toContain("The body is not text (2.0 KB).");
+    expect(flat(pane(bin))).toContain("The body is not text (2.0 KB).");
   });
 
   it("lets a value of the answer be clicked to read it, and shows the value at once", async () => {
@@ -560,18 +576,18 @@ describe("the response", () => {
     const leaves = [{ path: "state", value: "on" }, { path: "data.0.temp", value: "21" }, { path: "data.1.temp", value: "22.5" }];
     const h = host(DOC, { ...REPLY, value: null, body, body_size: body.length, leaves, leaves_cut: false });
     await runHttpTest(h, A);
-    const drawn = flat(renderHttpMain(h));
+    const drawn = flat(pane(h));
     expect(drawn).toContain("Click a value to use it as the reply value.");
     expect(drawn).toMatch(/j-num j-pick[^>]*title="?Use data\.1\.temp as the reply value/);
     // null has no value to read, so it is not offered.
     expect(drawn).toMatch(/<span class="?j-lit"?>null</);
     // The second item of a list is not among the first-item paths, and is picked all the same.
-    tagHandlers(renderHttpMain(h), "click", "Use data.1.temp as the reply value", ["<span"])[0]!({ preventDefault() {}, button: 0, target: null });
+    tagHandlers(pane(h), "click", "Use data.1.temp as the reply value", ["<span"])[0]!({ preventDefault() {}, button: 0, target: null });
     const action = () => readHttpAction(findHttpAction(h.document, A)!);
     expect(action().reply).toMatchObject({ source: "jsonField", jsonPath: "data.1.temp" });
     const state = () => h.uiState.get(`ha:test:${A}`) as Parameters<typeof httpLiveValue>[1];
     expect(httpLiveValue(action(), state())).toEqual({ value: "22.5", found: true, stale: false });
-    expect(flat(renderHttpMain(h))).toMatch(/j-pick on/);
+    expect(flat(pane(h))).toMatch(/j-pick on/);
     // A unit rides along; a path to nothing is not found; a path to a list needs a send.
     h.edit((d) => setHttpReplyField(d, A, "unit", "°"));
     expect(httpLiveValue(action(), state()).value).toBe("22.5°");
@@ -580,28 +596,28 @@ describe("the response", () => {
     h.edit((d) => setHttpReplyField(d, A, "jsonPath", "data"));
     expect(httpLiveValue(action(), state())).toEqual({ found: false, stale: true });
     setHttpTab(h, "reply");
-    expect(flat(renderHttpMain(h))).toContain("Send to see it");
+    expect(flat(pane(h))).toContain("Send to see it");
   });
 
   it("writes a picked path into the reply value", async () => {
     const h = host(DOC, REPLY);
     await runHttpTest(h, A);
     setHttpReplyTab(h, "paths");
-    press(renderHttpMain(h), "data.0.temp");
+    press(pane(h), "data.0.temp");
     expect(readHttpAction(findHttpAction(h.document, A)!).reply).toEqual({ source: "jsonField", jsonPath: "data.0.temp" });
-    expect(flat(renderHttpMain(h))).toMatch(/ha-path on"[^>]*>[\s\S]*?data\.0\.temp[\s\S]*?Reply value</);
+    expect(flat(pane(h))).toMatch(/ha-path on"[^>]*>[\s\S]*?data\.0\.temp[\s\S]*?Reply value</);
     setHttpTab(h, "reply");
-    expect(flat(renderHttpMain(h))).toMatch(/\.value=data\.0\.temp/);
+    expect(flat(pane(h))).toMatch(/\.value=data\.0\.temp/);
   });
 
   it("sends from the Send button and from Enter in the URL", async () => {
     const h = host(DOC, REPLY);
-    press(renderHttpMain(h), "Send");
+    press(pane(h), "Send");
     expect(httpTestState(h, A).running).toBe(true);
-    expect(flat(renderHttpMain(h))).toMatch(/ha-send busy" \?disabled=true\s+aria-busy=true[\s\S]*?>Sending…<\/button>/);
+    expect(flat(pane(h))).toMatch(/ha-send busy" \?disabled=true\s+aria-busy=true[\s\S]*?>Sending…<\/button>/);
     await tick();
     expect(h.sent).toHaveLength(1);
-    const enter = inputHandlers(renderHttpMain(h), "keydown", "ha-url")[0]!;
+    const enter = inputHandlers(pane(h), "keydown", "ha-url")[0]!;
     let prevented = false;
     enter({ key: "Enter", isComposing: false, preventDefault() { prevented = true; } });
     await tick();
@@ -616,19 +632,19 @@ describe("the response", () => {
   it("says plainly when there was no answer, or the integration cannot test", async () => {
     const none = host(DOC, { status: null, value: null, snippet: "", error: "Could not reach the server.", headers: {}, paths: [], elapsed_ms: 10_000 });
     await runHttpTest(none, A);
-    const text = flat(renderHttpMain(none));
+    const text = flat(pane(none));
     expect(text).toMatch(/class="ha-status err">No answer</);
     expect(text).toContain("Could not reach the server.");
     const old = host(DOC, Object.assign(new Error("Unknown command."), { code: "unknown_command" }));
     await runHttpTest(old, A);
-    expect(flat(renderHttpMain(old))).toContain("This version of the integration cannot test an action. Update it to test here.");
+    expect(flat(pane(old))).toContain("This version of the integration cannot test an action. Update it to test here.");
   });
 
   it("does not send an action with no URL, from the button or from Enter", async () => {
     const h = host();
     selectHttp(h, { kind: "action", id: B });
-    expect(flat(renderHttpMain(h))).toMatch(/ha-send [^"]*" \?disabled=true/);
-    inputHandlers(renderHttpMain(h), "keydown", "ha-url")[0]!({ key: "Enter", isComposing: false, preventDefault() {} });
+    expect(flat(pane(h))).toMatch(/ha-send [^"]*" \?disabled=true/);
+    inputHandlers(pane(h), "keydown", "ha-url")[0]!({ key: "Enter", isComposing: false, preventDefault() {} });
     await runHttpTest(h, B);
     expect(h.sent).toHaveLength(0);
   });
@@ -638,23 +654,23 @@ describe("the Globals table", () => {
   it("lists every global with its use, and edits two of them with no selection between", () => {
     const h = host();
     selectHttp(h, { kind: "globals" });
-    let text = flat(renderHttpMain(h));
+    let text = flat(pane(h));
     expect(text).toMatch(/role="columnheader">Key<[\s\S]*role="columnheader">Value<[\s\S]*role="columnheader">Used by</);
     expect(text).toContain(`data-global=G1`);
     expect(text).toContain(`data-global=G2`);
     expect(text).toContain("title=Used by Lights.>1 action");
-    const keys = inputHandlers(renderHttpMain(h), "input", `aria-label="Key"`);
+    const keys = inputHandlers(pane(h), "input", `aria-label="Key"`);
     expect(keys).toHaveLength(2);
     keys[0]!(typed("base_url"));
-    inputHandlers(renderHttpMain(h), "input", `aria-label="Key"`)[1]!(typed("api_token"));
+    inputHandlers(pane(h), "input", `aria-label="Key"`)[1]!(typed("api_token"));
     expect(httpGlobalList(h.document).map(readHttpGlobal).map((g) => g.key)).toEqual(["base_url", "api_token"]);
-    const values = inputHandlers(renderHttpMain(h), "input", "data-secret=global:");
+    const values = inputHandlers(pane(h), "input", "data-secret=global:");
     expect(values).toHaveLength(2);
     values[0]!(typed("http://new"));
-    inputHandlers(renderHttpMain(h), "input", "data-secret=global:")[1]!(typed("t2"));
+    inputHandlers(pane(h), "input", "data-secret=global:")[1]!(typed("t2"));
     expect(httpGlobalList(h.document).map(readHttpGlobal).map((g) => g.value)).toEqual(["http://new", "t2"]);
     expect(httpSelection(h)).toEqual({ kind: "globals" });
-    text = flat(renderHttpMain(h));
+    text = flat(pane(h));
     // No action names these keys now.
     expect(text.match(/Not used yet/g)).toHaveLength(2);
   });
@@ -662,19 +678,19 @@ describe("the Globals table", () => {
   it("keeps the key rules: one key each, and none left empty", () => {
     const h = host();
     selectHttp(h, { kind: "globals" });
-    inputHandlers(renderHttpMain(h), "input", `aria-label="Key"`)[1]!(typed("haurl"));
-    expect(flat(renderHttpMain(h)).match(/Another global has this key\. Each key must be its own\./g)).toHaveLength(2);
-    inputHandlers(renderHttpMain(h), "input", `aria-label="Key"`)[1]!(typed(""));
-    expect(flat(renderHttpMain(h))).toContain("A global needs a key before it can be saved.");
+    inputHandlers(pane(h), "input", `aria-label="Key"`)[1]!(typed("haurl"));
+    expect(flat(pane(h)).match(/Another global has this key\. Each key must be its own\./g)).toHaveLength(2);
+    inputHandlers(pane(h), "input", `aria-label="Key"`)[1]!(typed(""));
+    expect(flat(pane(h))).toContain("A global needs a key before it can be saved.");
   });
 
   it("adds a global as the table's last row and removes one", () => {
     const h = host();
     selectHttp(h, { kind: "globals" });
-    press(renderHttpMain(h), "Add global");
+    press(pane(h), "Add global");
     expect(httpGlobalList(h.document)).toHaveLength(3);
     expect(httpSelection(h)).toEqual({ kind: "globals" });
-    pressTag(renderHttpMain(h), "ha-remove");
+    pressTag(pane(h), "ha-remove");
     expect(httpGlobalList(h.document).map(readHttpGlobal).map((g) => g.id)).toEqual(["G2", "NEW-1"]);
   });
 });
@@ -691,14 +707,14 @@ describe("secrets stay in the draft", () => {
     }
     const h = host();
     setHttpAuthOf(h, readHttpAction(findHttpAction(h.document, A)!), { ...httpAuthNone("basic"), username: "me", password: SECRET });
-    press(renderHttpMain(h), "Show");
+    press(pane(h), "Show");
     for (const tab of HTTP_TABS) tabText(h, tab);
     selectHttp(h, { kind: "globals" });
-    flat(renderHttpMain(h));
+    flat(pane(h));
     flat(renderHttpList(h));
     selectHttp(h, { kind: "action", id: A });
     await runHttpTest(h, A);
-    flat(renderHttpMain(h));
+    flat(pane(h));
     const draft = new HttpActionsDraft(DOC, 1);
     draft.apply(h.document);
     await saveHttpActionsDraft(draft, { save: async () => ({ revision: 2 }), fetch: async () => ({ revision: 1 }) });

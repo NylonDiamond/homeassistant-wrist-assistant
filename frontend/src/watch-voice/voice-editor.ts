@@ -3,10 +3,11 @@
 // Assist or Speak slot falls back to, the phrase library, and the watch's own
 // speech settings (Speak even in Silent Mode, the watch voice).
 //
-// It wears the complication editor's chrome (`editor-chrome.ts`) the way the
-// menu editor does: the top bar, then three columns with drag gutters (the
-// Voice and Phrases cards, the canvas with Pick from List on the watch, and
-// the inspector), and the foot bar. The views are `voice-view.ts`.
+// It is the Voice settings group on a watch's device page: the save line
+// (drawn in the group's bar), then small sections of rows (Defaults,
+// Phrases, Watch voice), each phrase a row that opens in place with Pick
+// from List on the watch over its settings, and the foot. The views are
+// `voice-view.ts`.
 //
 // The host pattern of the menu editor (`watch-menus/menu-editor.ts`): watch
 // chips from the owners list, the record read with `watch_config/get` and
@@ -23,8 +24,8 @@
 // and "Start fresh instead" opens the same ready screen.
 //
 // The phrases and their defaults can be on several watches (`links.ts`): a
-// Devices menu on the Phrases card, also reached from the ··· menu, ticks
-// another watch to link it and unticks one to unlink it, and the card's
+// Devices menu on the Phrases section, also reached from the ··· menu, ticks
+// another watch to link it and unticks one to unlink it, and the section's
 // badge names the others. Start fresh on linked phrases asks whether it is
 // for this watch only or for all of them.
 //
@@ -36,7 +37,6 @@
 
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
-import { type ColumnWidths, beginColumnDrag, fitColumnWidths, loadColumnWidths, saveColumnWidths } from "../column-split.js";
 import {
   canvasStyles,
   chromeTokens,
@@ -95,7 +95,7 @@ import { NO_ICONS, memoIconNames, watchKeysTypeText } from "../watch-pages/edito
 import { type WatchPagesNote, linkFailuresOf, watchCommandError, withLinkFailures } from "../watch-pages/save-note.js";
 import { friendlyError } from "../friendly-error.js";
 import { restoredText } from "../revision-words.js";
-import { stageFitZoom, stageZoomIn, stageZoomLabel, stageZoomOut } from "../watch-pages/stage.js";
+import { stageZoomIn, stageZoomLabel, stageZoomOut } from "../watch-pages/stage.js";
 import { renderMoveWaitOut, renderMoveWaitOuts } from "../move-wait-out.js";
 import { START_FRESH_BUTTON, type NoRecordStart, deliveryState, followWatch, mayFirstSave, mayStart, noRecordStart, noRecordWords, offersStartFresh, phoneMovesOf, settingsWatches, waitForIphoneText, watchName } from "../watch-settings.js";
 import {
@@ -155,14 +155,10 @@ import {
 import { watchVoiceReplacedText, watchVoiceSaveNote } from "./save-note.js";
 import {
   type PhrasesCardLinks,
-  VOICE_STAGE_HINT,
   type VoiceViewHost,
   type WatchVoicesState,
   deselectVoicePhrase,
-  renderPhrasesCard,
-  renderVoiceCard,
-  renderVoiceInspector,
-  renderVoiceScreen,
+  renderVoiceGroup,
   voiceStageFacts,
   voiceViewStyles,
 } from "./voice-view.js";
@@ -183,11 +179,10 @@ const DELIVERY_POLL_MS = 15_000;
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const MOD = IS_MAC ? "⌘" : "Ctrl+";
 
-const VE_COLUMNS = { min: 200, max: 720, middleMin: 320 } as const;
-const VE_COLUMNS_DEFAULT: ColumnWidths = { left: 280, right: 340 };
-export const VE_COLUMNS_KEY = "wrist-assistant-panel.voice.columns.v1";
-const VE_GRID_CHROME = 2 * 8 + 4 * 2;
 const VE_STACK_WIDTH = 820;
+/** The preview's scale until the zoom is stepped: the watch at its own
+ * points, small enough to sit in a phrase's row. */
+const VE_PREVIEW_FIT = 1;
 
 type Note = WatchPagesNote;
 type HistoryState = "loading" | "ready" | "error" | "unsupported";
@@ -333,12 +328,10 @@ export class WaVoiceEditor extends LitElement {
   private linksSeq = 0;
   /** The phrase link id the places were last read for. */
   private linksFor?: string;
-  /** The stage's scale as stepped with the zoom buttons, undefined while it
-   * fits. */
+  /** The preview's scale as stepped with the zoom buttons, undefined while
+   * it fits. */
   @state() private zoom?: number;
-  @state() private columns: ColumnWidths = { ...VE_COLUMNS_DEFAULT };
   @state() private hostWidth = 0;
-  @state() private hostHeight = 0;
   private ownListAsked = false;
   private sizeObserver?: ResizeObserver;
   private observedTop?: HTMLElement;
@@ -415,7 +408,6 @@ export class WaVoiceEditor extends LitElement {
     if (this.barHost !== undefined) this.requestUpdate();
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("pointerdown", this.onWindowPointerDown, true);
-    this.columns = loadColumnWidths(VE_COLUMNS_KEY, VE_COLUMNS_DEFAULT, VE_COLUMNS);
     this.watchSize();
     this.listenForReconnect();
     this.loadCloud();
@@ -466,6 +458,9 @@ export class WaVoiceEditor extends LitElement {
 
   protected override updated(): void {
     this.headBar.draw(this.barHost, () => this.renderTopBar(this.draft, this.watches));
+    // In a settings group the bar is the group's save line: the group's own
+    // padding is enough around the sections.
+    this.toggleAttribute("in-group", this.barHost !== undefined);
     const dialog = this.renderRoot.querySelector<HTMLDialogElement>("dialog.pe-ask") ?? undefined;
     if (dialog !== this.shownDialog) {
       this.shownDialog = dialog;
@@ -487,7 +482,6 @@ export class WaVoiceEditor extends LitElement {
         }
         const box = entry.contentRect;
         if (Math.abs(box.width - this.hostWidth) >= 1) this.hostWidth = box.width;
-        if (Math.abs(box.height - this.hostHeight) >= 1) this.hostHeight = box.height;
       }
     });
     this.sizeObserver.observe(this);
@@ -983,15 +977,15 @@ export class WaVoiceEditor extends LitElement {
     return awaitingMove(this.owners.length > 0 ? this.owners : (this.ownList ?? []), facts);
   }
 
-  /** Open the Devices menu on the Phrases card, and read the places again
-   * for it. */
+  /** Open the Devices menu on the Phrases section, and read the places
+   * again for it. */
   private openDevices(): void {
     this.topMenuOpen = false;
     this.devicesNote = undefined;
     this.devicesOpen = true;
     if (this.watchId !== undefined) void this.loadLinks(this.watchId);
     void this.updateComplete.then(() => {
-      this.renderRoot.querySelector?.<HTMLElement>(".vo-phrases-card .pe-dev-menu")?.scrollIntoView({ block: "nearest" });
+      this.renderRoot.querySelector?.<HTMLElement>(".vo-sec-phrases .pe-dev-menu")?.scrollIntoView({ block: "nearest" });
     });
   }
 
@@ -1111,8 +1105,8 @@ export class WaVoiceEditor extends LitElement {
     if (ask !== undefined && ask.watchId === this.watchId) this.applyFresh(unlink);
   }
 
-  /** The Phrases card's badge and Devices menu, while the phrases can go on
-   * another watch. */
+  /** The Phrases section's badge and Devices menu, while the phrases can go
+   * on another watch. */
   private phrasesLinks(): PhrasesCardLinks | undefined {
     const watchId = this.watchId;
     if (watchId === undefined || !this.linksOn) return undefined;
@@ -1328,6 +1322,11 @@ export class WaVoiceEditor extends LitElement {
       ${this.shellOwnsWatch ? nothing : this.renderWatchPicker(watches)}
       ${this.barHost !== undefined && editing ? renderHeadStatus({ newWatch: this.newWatch, dirty, saved: renderConfigSaved(this.record), newWords: noRecordWords(this.shownWatch(), "voice") }) : nothing}
       ${this.renderSyncPill(editing ? draft : undefined)}
+      ${editing ? html`
+        <button class="tb-btn icon ve-undo" ?disabled=${!draft.canUndo || this.saving} title=${`Undo (${MOD}Z)`} aria-label="Undo"
+          @click=${() => this.undo()}>${uiIcon("undo")}</button>
+        <button class="tb-btn icon ve-undo" ?disabled=${!draft.canRedo || this.saving} title=${IS_MAC ? "Redo (⇧⌘Z)" : "Redo (Ctrl+Y)"} aria-label="Redo"
+          @click=${() => this.redo()}>${uiIcon("redo")}</button>` : nothing}
       ${this.renderTopMenu(editing ? draft : undefined)}
       ${editing ? html`<button class="primary save ${dirty ? "dirty" : ""}" ?disabled=${!dirty || this.saving}
           title=${dirty ? `Save (${MOD}S). A save reaches the watch the next time it checks.` : `Nothing to save (${MOD}S)`}
@@ -1371,7 +1370,7 @@ export class WaVoiceEditor extends LitElement {
   }
 
   /** The ··· menu: Discard edits; on a watch with saved voice settings,
-   * Devices (the Phrases card's menu) and Start fresh; and Start fresh
+   * Devices (the Phrases section's menu) and Start fresh; and Start fresh
    * instead while the screen waits for the iPhone. */
   private renderTopMenu(draft: WatchVoiceDraft | undefined): TemplateResult | typeof nothing {
     const start = this.canStartFresh();
@@ -1432,72 +1431,28 @@ export class WaVoiceEditor extends LitElement {
     </span>`;
   }
 
-  private fittedColumns(): ColumnWidths {
-    if (this.hostWidth > 0 && this.hostWidth <= VE_STACK_WIDTH) return this.columns;
-    return fitColumnWidths(this.hostWidth - VE_GRID_CHROME, this.columns, VE_COLUMNS);
-  }
-
-  private renderGutter(side: "left" | "right"): TemplateResult {
-    return html`<div class="gutter ${side}" role="separator" aria-orientation="vertical"
-      aria-label=${side === "left" ? "Resize the voice and phrases column" : "Resize the settings column"}
-      title="Drag to resize. Double-click to reset."
-      @pointerdown=${(e: PointerEvent) => {
-        const shown = this.fittedColumns();
-        beginColumnDrag(e, {
-          side,
-          base: side === "left" ? shown.left : shown.right,
-          limits: VE_COLUMNS,
-          onWidth: (width) => { this.columns = { ...this.columns, [side]: width }; },
-          onEnd: () => saveColumnWidths(VE_COLUMNS_KEY, this.columns),
-        });
-      }}
-      @dblclick=${() => {
-        this.columns = { ...this.columns, [side]: VE_COLUMNS_DEFAULT[side] };
-        saveColumnWidths(VE_COLUMNS_KEY, this.columns);
-      }}></div>`;
-  }
-
   private get stageScale(): number {
-    return this.zoom ?? stageFitZoom(this.narrow || this.stacked);
+    return this.zoom ?? VE_PREVIEW_FIT;
   }
 
-  private renderStage(host: VoiceViewHost, watches: readonly OwnerSummary[]): TemplateResult {
+  /** Under the open phrase's preview: the zoom, and the phrases and the
+   * watch's size. */
+  private renderPreviewTools(host: VoiceViewHost, watches: readonly OwnerSummary[]): TemplateResult {
     const owner = watches.find((w) => w.owner_watch_id === this.watchId);
-    const found = caseForScreenSize(owner?.screen_size);
-    const watchCase = found ?? REFERENCE_CASE;
+    const watchCase = caseForScreenSize(owner?.screen_size) ?? REFERENCE_CASE;
     const facts = [...voiceStageFacts(host), watchCase.label];
-    const draft = this.draft;
     const scale = this.stageScale;
-    const fit = stageFitZoom(this.narrow || this.stacked);
-    return html`<div class="card canvas-card lit ve-canvas" aria-label="Speak from List">
-      <div class="cv-head">
-        <span class="cv-title">Speak from List</span>
-        ${owner !== undefined ? html`<span class="cv-part cv-where"><span class="cv-slash" aria-hidden="true">/</span>
-          <span class="cv-watch">${watchName(owner, watches)}</span></span>` : nothing}
-        <span class="cv-part cv-what"><span class="cv-slash" aria-hidden="true">/</span>
-          <span class="cv-shape" title=${facts.join(" · ")}><span class="fam">${facts.join(" · ")}</span></span></span>
-        <span class="cv-acts">
-          <button class="cv-act icon undo" ?disabled=${!draft?.canUndo} title=${`Undo (${MOD}Z)`} aria-label="Undo"
-            @click=${() => this.undo()}>${uiIcon("undo")}</button>
-          <button class="cv-act icon undo" ?disabled=${!draft?.canRedo} title=${IS_MAC ? "Redo (⇧⌘Z)" : "Redo (Ctrl+Y)"} aria-label="Redo"
-            @click=${() => this.redo()}>${uiIcon("redo")}</button>
-        </span>
-      </div>
-      <div class="stage-area ve-stage-area">
-        <div class="stage-tools" role="toolbar" aria-label="Stage tools">
-          <span class="tb-zoom" role="group" aria-label="Zoom">
-            <button class="tb icon" ?disabled=${scale <= stageZoomOut(scale)} aria-label="Zoom out" title="Zoom out"
-              @click=${() => { this.zoom = stageZoomOut(scale); }}>−</button>
-            <button class="tb pct" aria-label=${`Zoom ${stageZoomLabel(scale)}. Back to fit`}
-              title=${`The watch at ${stageZoomLabel(scale)} of its own points. Click to fit it again (${stageZoomLabel(fit)}).`}
-              @click=${() => { this.zoom = undefined; }}>${stageZoomLabel(scale)}</button>
-            <button class="tb icon" ?disabled=${scale >= stageZoomIn(scale)} aria-label="Zoom in" title="Zoom in"
-              @click=${() => { this.zoom = stageZoomIn(scale); }}>+</button>
-          </span>
-        </div>
-        <div class="ve-stage-body">${renderVoiceScreen(host)}</div>
-        <div class="under"><span class="tail">${VOICE_STAGE_HINT}</span></div>
-      </div>
+    return html`<div class="ve-pv-tools">
+      <span class="tb-zoom" role="group" aria-label="Zoom">
+        <button class="tb icon" ?disabled=${scale <= stageZoomOut(scale)} aria-label="Zoom out" title="Zoom out"
+          @click=${() => { this.zoom = stageZoomOut(scale); }}>−</button>
+        <button class="tb pct" aria-label=${`Zoom ${stageZoomLabel(scale)}. Back to fit`}
+          title=${`The watch at ${stageZoomLabel(scale)} of its own points. Click to fit it again (${stageZoomLabel(VE_PREVIEW_FIT)}).`}
+          @click=${() => { this.zoom = undefined; }}>${stageZoomLabel(scale)}</button>
+        <button class="tb icon" ?disabled=${scale >= stageZoomIn(scale)} aria-label="Zoom in" title="Zoom in"
+          @click=${() => { this.zoom = stageZoomIn(scale); }}>+</button>
+      </span>
+      <span class="ve-pv-facts">${facts.join(" · ")}</span>
     </div>`;
   }
 
@@ -1536,25 +1491,12 @@ export class WaVoiceEditor extends LitElement {
     }
     const host = this.viewHost();
     if (host === undefined) return html`<div class="pe-empty">Loading…</div>`;
-    const fit = this.fittedColumns();
-    const view = this.hostHeight > 0 ? `--pe-view-h:${this.hostHeight}px;` : "";
     const fresh = record.revision <= 0;
     return html`${fresh && this.barHost === undefined ? renderNewWatchBanner() : nothing}
-    <div class="layout pe-layout ${this.stacked ? "cols-1" : "cols-3"}" style=${`--wa-left:${fit.left}px;--wa-right:${fit.right}px;${view}`}>
-      <div class="column left">
-        ${renderVoiceCard(host)}
-        ${renderPhrasesCard(host, this.phrasesLinks())}
-      </div>
-      ${this.renderGutter("left")}
-      <div class="column canvas">
-        ${this.renderStage(host, watches)}
-      </div>
-      ${this.renderGutter("right")}
-      <div class="column inspector card">
-        ${renderVoiceInspector(host)}
-      </div>
+    <div class="ve-body">
+      ${renderVoiceGroup(host, { links: this.phrasesLinks(), previewTools: this.renderPreviewTools(host, watches) })}
     </div>
-    ${fresh ? nothing : this.renderFoot(record, draft.document, draft.dirty)}`;
+    ${fresh ? nothing : html`<div class="ve-foot">${this.renderFoot(record, draft.document, draft.dirty)}</div>`}`;
   }
 
   private renderFoot(record: WatchConfigRecord, document: VoiceDocument, dirty: boolean): TemplateResult {
@@ -1661,31 +1603,33 @@ export class WaVoiceEditor extends LitElement {
       display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 560px;
       padding: 20px; border: 1px solid var(--wa-line); border-radius: var(--wa-r-lg, 16px); background: var(--wa-card);
     }
-    .layout.pe-layout { flex: none; min-height: auto; overflow: visible; align-items: start; padding: 0; margin-bottom: 14px; }
-    .pe-layout > .column.left, .pe-layout > .column.inspector {
-      --pe-under-top: max(0px, calc(var(--pe-top-h, 0px) - var(--cf-pad, 16px)));
-      position: sticky; top: var(--pe-under-top);
-      max-height: calc(var(--pe-view-h, calc(100dvh - 120px)) - 30px - var(--pe-under-top));
-      overflow-y: auto; overflow-x: hidden;
+    /* The group's sections, one column. */
+    .ve-body { flex: none; min-width: 0; margin-bottom: 14px; }
+    /* History as the last list row, as Rooms has it: its name and a chevron,
+       anything it warns of at the right. */
+    .ve-foot:not(:has(.cf-bar)) { display: none; }
+    .ve-foot {
+      min-width: 0; border-radius: 14px; overflow: clip;
+      background: var(--wa-card); border: 1px solid var(--wa-line);
     }
-    .pe-layout > .column.left { display: flex; flex-direction: column; gap: 8px; scrollbar-gutter: auto; }
-    .pe-layout > .column.left > .card { flex: none; }
-    .pe-layout > .column.canvas { overflow: visible; min-height: auto; }
-    @container (max-width: 820px) {
-      .layout.pe-layout { grid-template-columns: minmax(0, 1fr); }
-      .pe-layout > .gutter { display: none; }
-      /* As strong as the sticky rule, so a stacked list or inspector stops
-         sliding over the cards above it (the page editor's fix). */
-      .pe-layout > .column.left, .pe-layout > .column.canvas, .pe-layout > .column.inspector { grid-column: auto; position: static; max-height: none; overflow: visible; }
-      .pe-layout > .column.canvas { order: 1; }
-      .pe-layout > .column.inspector { order: 2; }
-      .pe-layout > .column.left { order: 3; }
+    .ve-foot .cf-bar {
+      position: static; display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; min-height: 44px;
+      margin: 0; padding: 0 14px 0 0; border: 0; border-radius: 0; background: none; box-shadow: none;
     }
-    .column.canvas > .card.canvas-card.ve-canvas { min-height: 0; flex: none; }
-    /* The lit stage's edge in Voice's hue, Home's Voice door. */
-    .canvas-card.ve-canvas { --wa-stage-hue: var(--wa-hue-red); }
-    .cv-head .cv-title { flex: 0 1 auto; min-width: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .cv-head .cv-watch { min-width: 0; font-size: 12.5px; font-weight: 500; color: var(--wa-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ve-foot .cf-text { flex: 0 1 auto; text-align: right; }
+    .ve-foot .cf-btn.cf-history-btn {
+      flex: 1 1 auto; display: flex; align-items: center; gap: 8px; align-self: stretch; min-height: 44px; padding: 0 14px;
+      border-radius: 0; font-size: 13.5px; font-weight: 400; text-align: left; color: var(--wa-ink); background: none;
+    }
+    .ve-foot .cf-btn.cf-history-btn::after {
+      content: ""; margin-left: auto; width: 6px; height: 6px; flex: none;
+      border: solid var(--wa-faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg);
+    }
+    .ve-foot .cf-btn.cf-history-btn:hover, .ve-foot .cf-btn.cf-history-btn[aria-expanded="true"] { background: var(--wa-hover); color: var(--wa-ink); }
+    .ve-foot .cf-btn.cf-history-btn:focus-visible { box-shadow: inset var(--wa-ring); }
+    :host([in-group]) { --cf-pad: 0px; }
+    :host([in-group]) .pe-top { padding-bottom: 8px; }
+    :host([in-group]) .pe-top:not(:has(> *)) { display: none; }
     .pe-chip-glyph { display: inline-flex; flex: none; color: var(--pe-person, var(--wa-muted)); }
     .pe-chip-glyph svg.ui-icon { width: 13px; height: 13px; }
     .picker > button.ve-watch-btn { max-width: 260px; }
@@ -1698,12 +1642,11 @@ export class WaVoiceEditor extends LitElement {
     .ve-watch-row[aria-checked="true"] { font-weight: 700; }
     .ve-watch-check { display: inline-flex; flex: none; width: 14px; color: var(--wa-accent); }
     .ve-watch-check svg.ui-icon { width: 14px; height: 14px; }
-    .ve-stage-area { position: relative; padding: 64px 12px 12px; gap: 10px; }
-    .ve-stage-body { display: flex; justify-content: center; padding: 0 4px 4px; overflow-x: auto; overflow-y: hidden; }
-    .ve-stage-area > .under {
-      display: flex; flex-direction: column; gap: 4px; align-self: center; max-width: 460px; text-align: center;
-      font-size: 11.5px; font-weight: 400; line-height: 15px; color: var(--wa-hint, var(--wa-muted));
-    }
+    /* Under the open phrase's preview: the zoom and the watch's facts. */
+    .ve-pv-tools { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 10px; }
+    .ve-pv-tools .tb-zoom { border-radius: 999px; box-shadow: inset 0 0 0 1px var(--wa-line-strong); }
+    .ve-pv-tools button.tb { height: 26px; }
+    .ve-pv-facts { font-size: 11.5px; color: var(--wa-faint, var(--wa-muted)); }
     .pe-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
     .pe-history > li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--wa-line); }
     .pe-history > li:first-child { border-top: 0; }

@@ -1,9 +1,12 @@
-// The HTTP actions screen's views, drawn from a host and laid out like a
-// desktop HTTP client: on the left the collection (every action with its
-// method tag, then one Globals row); in the main pane the picked action's
-// title row, its request bar (method, URL, Send), a tab strip over one tab
-// body (Headers, Auth, Body, Prompts, Reply value, Settings) and the
-// response under it; or, with Globals picked, one table of every global.
+// The HTTP actions screen's views, drawn from a host, in three columns (the
+// gaps board's screen 1, 2026-12-19): on the left the collection (every
+// action as a row with its method, then one Globals row in its own colour);
+// in the middle the picked action's title row, its request bar (method, URL,
+// Send) and the reply under it, a calm dashed panel until a send; on the
+// right the request's settings as the page editor's colour sections
+// (`fit-folds.ts`): Headers, Auth, Body, Ask on watch, Reply value and
+// Settings, each saying its setting on its head while folded. With Globals
+// picked, the middle holds one table of every global and the right is empty.
 // `<wa-http-actions-editor>` owns the draft and hands a host in on every
 // draw; nothing here keeps state of its own beyond `uiState`, which lives in
 // memory with the element (the open tab, the shown secrets, the tests).
@@ -25,7 +28,8 @@ import type { HassLike, HttpActionTestReply } from "../ha-api.js";
 import type { IconProvider } from "../renderer.js";
 import type { SymbolBrowser } from "../symbols.js";
 import { generalCopy } from "../device-platform.js";
-import { uiIcon } from "../ui-icons.js";
+import { type UiIconName, uiIcon } from "../ui-icons.js";
+import { type FoldSpec, renderFoldList } from "../watch-pages/fit-folds.js";
 import { colorBody, formatJsonBody, piecesText, prettyJson, sizeText } from "./pretty.js";
 import { type JsonObject } from "../watch-pages/model.js";
 import {
@@ -141,6 +145,10 @@ export const HTTP_LOOK_KEY = "ha:look";
 const DEFAULT_ICON = "network";
 const DEFAULT_TINT = "#CCD8E6";
 
+/** The list's colour, and the Globals row's own. */
+const HTTP_LIST_HUE = "var(--wa-hue-green)";
+const HTTP_GLOBALS_HUE = "var(--wa-hue-purple)";
+
 // ── words ────────────────────────────────────────────────────────────────
 
 export const HTTP_ACTIONS_CARD_LINE = generalCopy(
@@ -254,24 +262,37 @@ export function selectHttp(host: Picker, selection: HttpSelection | undefined): 
   host.requestUpdate();
 }
 
-// ── tabs ─────────────────────────────────────────────────────────────────
+// ── the sections ─────────────────────────────────────────────────────────
 
+/** The request's settings, each a colour section on the right (they were
+ * tabs). The names stay the tabs' so a jump to one reads as before. */
 export type HttpTab = "headers" | "auth" | "body" | "prompts" | "reply" | "settings";
 export const HTTP_TABS: readonly HttpTab[] = ["headers", "auth", "body", "prompts", "reply", "settings"];
 
-export type HttpReplyTab = "body" | "headers" | "paths";
-const REPLY_TABS: readonly HttpReplyTab[] = ["body", "headers", "paths"];
+/** Each section's `uiState` key: true or false once opened or shut. */
+export function httpSectionKey(tab: HttpTab): string {
+  return `ha-sec:${tab}`;
+}
 
-/** The request tab open, for this visit; Headers until another is picked. */
+/** The section last jumped to, for this visit; Headers until another is. */
 export function httpTab(host: Pick<HttpActionsViewHost, "uiState">): HttpTab {
   const held = host.uiState.get(TAB_KEY);
   return HTTP_TABS.includes(held as HttpTab) ? (held as HttpTab) : "headers";
 }
 
+/** Where the editor brings a section into view after the next draw. */
+export const HTTP_REVEAL_KEY = "ha:reveal";
+
+/** Open a section and bring it into view, as a jump to it does. */
 export function setHttpTab(host: Picker, tab: HttpTab): void {
   host.uiState.set(TAB_KEY, tab);
+  host.uiState.set(httpSectionKey(tab), true);
+  host.uiState.set(HTTP_REVEAL_KEY, httpSectionKey(tab));
   host.requestUpdate();
 }
+
+export type HttpReplyTab = "body" | "headers" | "paths";
+const REPLY_TABS: readonly HttpReplyTab[] = ["body", "headers", "paths"];
 
 export function httpReplyTab(host: Pick<HttpActionsViewHost, "uiState">): HttpReplyTab {
   const held = host.uiState.get(REPLY_TAB_KEY);
@@ -325,7 +346,6 @@ function tabStrip<T extends string>(label: string, idBase: string, tabs: { id: T
 }
 
 const tabCount = (n: number) => (n === 0 ? nothing : html`<span class="ha-tab-n">${n}</span>`);
-const tabDot = (on: boolean) => (on ? html`<i class="ha-tab-dot" aria-label="set"></i>` : nothing);
 
 // ── editing helpers ──────────────────────────────────────────────────────
 
@@ -506,31 +526,37 @@ function actionRow(host: HttpActionsViewHost, action: HttpAction, index: number,
   </div>`;
 }
 
-/** The left pane: every action in the stored order, + Add, and under them
- * one Globals row that opens the globals table. */
+/** The words under Globals: how many values, and that every action can use
+ * them. */
+export function httpGlobalsLine(count: number): string {
+  if (count === 0) return "Values every action can use";
+  return `${plural(count, "value", "values")} used by every action`;
+}
+
+/** The left pane, a grouped list: its head ("Actions", how many, Add),
+ * every action in the stored order as a row, and Globals last, in its own
+ * colour, which opens the globals table. */
 export function renderHttpList(host: HttpActionsViewHost): TemplateResult {
   const actions = httpActionList(host.document).map(readHttpAction);
   const globals = httpGlobalList(host.document).length;
   const selection = httpSelection(host);
   const onGlobals = selection?.kind === "globals";
   const pickGlobals = () => selectHttp(host, { kind: "globals" });
-  return html`<section class="card lc ha-list-card" aria-label="Actions" style="--c: var(--wa-lc-layers, #4a7fe8)">
-    <div class="lc-head">
-      <span class="swatch">${uiIcon("globe")}</span><span class="lc-title">Actions</span>
-      <span class="lc-sub" title=${HTTP_ACTIONS_CARD_LINE}>${actions.length}</span>
-      <span class="spacer"></span>
-      <button type="button" class="lc-btn pri ha-add" aria-label="Add an action" ?disabled=${host.busy}
+  return html`<section class="ha-list-card" aria-label="Actions" style=${`--h:${HTTP_LIST_HUE}`}>
+    <div class="ha-list-head">
+      <span class="ha-sq" aria-hidden="true">${uiIcon("globe")}</span>
+      <span class="ha-list-t" title=${HTTP_ACTIONS_CARD_LINE}><b>Actions</b><small>${actions.length} · all devices</small></span>
+      <button type="button" class="ha-list-add ha-add" aria-label="Add an action" ?disabled=${host.busy}
         title="A new action" @click=${() => addHttpActionTo(host)}>${uiIcon("plus")}<span>Add</span></button>
     </div>
     ${actions.length === 0
-      ? html`<div class="lc-note ha-list-note">No actions yet. Add one to send a request from the watch.</div>`
+      ? html`<div class="ha-list-note">No actions yet. Add one to send a request from the watch.</div>`
       : html`<div class="ha-items" role="list">${actions.map((a, i) => actionRow(host, a, i, actions.length, selection?.kind === "action" && selection.id === a.id))}</div>`}
     <div class="ha-list-foot">
       <div class="ha-item ha-globals-item ${onGlobals ? "on" : ""}" role="button" tabindex="0" aria-pressed=${onGlobals ? "true" : "false"}
-        title=${HTTP_GLOBALS_CARD_LINE} @click=${pickGlobals} @keydown=${rowKeys(pickGlobals)}>
-        <span class="ha-mtag ha-gtag" aria-hidden="true">{ }</span>
-        <span class="ha-item-name">Globals</span>
-        <span class="ha-count">${globals}</span>
+        style=${`--h:${HTTP_GLOBALS_HUE}`} title=${HTTP_GLOBALS_CARD_LINE} @click=${pickGlobals} @keydown=${rowKeys(pickGlobals)}>
+        <span class="ha-sq small" aria-hidden="true">${uiIcon("braces")}</span>
+        <span class="ha-list-t"><b class="ha-item-name">Globals</b><small class="ha-globals-line">${httpGlobalsLine(globals)}</small></span>
       </div>
     </div>
   </section>`;
@@ -627,7 +653,7 @@ function renderHeadersTab(host: HttpActionsViewHost, action: HttpAction, authHea
     ${authHeader === undefined ? nothing : html`<div class="ha-tr ha-auth-row" role="row">
       <span class="ha-td ha-ro mono" role="cell">${authHeader.name}</span>
       <span class="ha-td ha-ro" role="cell"><span class="ha-dots" aria-label="Hidden">••••••••</span></span>
-      <span class="ha-td ha-end" role="cell"><button type="button" class="ha-from-auth" title="Written by the Auth tab. Edit it there."
+      <span class="ha-td ha-end" role="cell"><button type="button" class="ha-from-auth" title="Written by Auth. Edit it there."
         @click=${() => setHttpTab(host, "auth")}>Auth</button></span>
     </div>`}
     ${rows.map((h) => html`<div class="ha-tr" role="row">
@@ -644,7 +670,7 @@ function renderHeadersTab(host: HttpActionsViewHost, action: HttpAction, authHea
 }
 
 function renderBodyTab(host: HttpActionsViewHost, action: HttpAction): TemplateResult {
-  if (!httpSendsBody(action)) return html`<p class="ha-line">${HTTP_NO_BODY_TEXT}</p>`;
+  if (!httpSendsBody(action)) return html`<p class="ha-line keep">${HTTP_NO_BODY_TEXT}</p>`;
   const type = action.bodyContentType;
   const contentType = CONTENT_TYPE[type];
   return html`<div class="ha-body-head">
@@ -654,7 +680,7 @@ function renderBodyTab(host: HttpActionsViewHost, action: HttpAction): TemplateR
         </select></label>
       ${contentType === undefined ? nothing : html`<span class="ha-line">Sends Content-Type: ${contentType}, unless a header sets one.</span>`}
     </div>
-    ${type === "audio" ? html`<p class="ha-line ha-audio">${HTTP_AUDIO_TEXT}</p>` : renderSendBody(host, action, type)}`;
+    ${type === "audio" ? html`<p class="ha-line keep ha-audio">${HTTP_AUDIO_TEXT}</p>` : renderSendBody(host, action, type)}`;
 }
 
 /** The body to send: a text box with its text colored behind it (JSON
@@ -716,7 +742,7 @@ function variableEditor(host: HttpActionsViewHost, action: HttpAction, v: HttpVa
         <textarea rows=${Math.max(2, Math.min(6, v.presetValues.length + 1))} .value=${v.presetValues.join("\n")} placeholder="One per line"
           @input=${(e: Event) => set({ presetValues: (e.target as HTMLTextAreaElement).value.split("\n") }, `v:${v.id}:presets`)}></textarea></label>
       <div class="ha-only">${switchRow("Only these", v.presetsOnly, (on) => set({ presetsOnly: on }), { disabled: quick.length === 0 && !v.presetsOnly })}
-        <span class="ha-line">${quick.length === 0 ? "Add a quick value to offer only these." : v.presetsOnly ? "The watch shows only the quick values, with no typing." : "The watch offers the quick values and lets you type too."}</span></div>
+        <span class="ha-line keep">${quick.length === 0 ? "Add a quick value to offer only these." : v.presetsOnly ? "The watch shows only the quick values, with no typing." : "The watch offers the quick values and lets you type too."}</span></div>
     </div>`}
   </div>`;
 }
@@ -731,7 +757,7 @@ function renderPromptsTab(host: HttpActionsViewHost, action: HttpAction): Templa
     ${tokens.asked.length === 0 && unused.length === 0 ? html`<p class="ha-quiet">${HTTP_PROMPTS_NONE}</p>` : nothing}
     ${httpPromptVariables(action, globals).map((v) => variableEditor(host, action, v, false))}
     ${missing.map((k) => html`<div class="ha-var" data-key=${k}><div class="ha-var-head"><code>{{${k}}}</code><span class="ha-need-mark">not set up</span>
-      <span class="ha-line">Sent as typed until it is set up.</span>
+      <span class="ha-line keep">Sent as typed until it is set up.</span>
       <button type="button" class="pe-btn ha-sm" @click=${() => editRequest(host, action.id, (d) => d)}>Ask for it on the watch</button></div></div>`)}
     ${unused.map((v) => variableEditor(host, action, v, true))}`;
 }
@@ -785,30 +811,108 @@ function bodyIsSet(action: HttpAction): boolean {
   return action.bodyContentType === "audio" || (action.body ?? "").trim() !== "";
 }
 
-function renderRequestTabs(host: HttpActionsViewHost, action: HttpAction): TemplateResult {
-  const { headerId: authHeaderId, auth } = httpAuthOf(host, action);
-  const tab = httpTab(host);
-  const asked = httpPromptVariables(action, httpGlobalKeys(host.document)).length;
-  const tabs: { id: HttpTab; label: string; extra?: TemplateResult | typeof nothing }[] = [
-    { id: "headers", label: "Headers", extra: tabCount(action.headers.length) },
-    { id: "auth", label: "Auth", extra: tabDot(auth.kind !== "none") },
-    { id: "body", label: "Body", extra: tabDot(bodyIsSet(action)) },
-    { id: "prompts", label: "Ask on watch", extra: tabCount(asked) },
-    { id: "reply", label: "Reply value", extra: tabDot(action.reply !== undefined) },
-    { id: "settings", label: "Settings" },
-  ];
-  const body = tab === "headers" ? renderHeadersTab(host, action, authHeaderId)
-    : tab === "auth" ? renderAuthTab(host, action)
-      : tab === "body" ? renderBodyTab(host, action)
-        : tab === "prompts" ? renderPromptsTab(host, action)
-          : tab === "reply" ? renderReplyTab(host, action)
-            : renderSettingsTab(host, action);
-  return html`<div class="ha-req">
-    ${tabStrip("Request", "ha-tab", tabs, tab, (t) => setHttpTab(host, t), "ha-req-tabs")}
-    <div class="ha-tabbody tab-${tab}" role="tabpanel" id="ha-tab-panel" aria-labelledby=${`ha-tab-${tab}`}>
-      <fieldset class="ha-set" ?disabled=${host.busy}>${body}</fieldset>
-    </div>
-  </div>`;
+/** Each section's look: its title, the jump row's word, its icon and its
+ * colour, from the panel's hues so light and dark both hold. */
+const HTTP_SECTIONS: Readonly<Record<HttpTab, { title: string; short?: string; icon: UiIconName; hue: string }>> = {
+  headers: { title: "Headers", icon: "list", hue: "var(--wa-hue-blue)" },
+  auth: { title: "Auth", icon: "lock", hue: "var(--wa-hue-orange)" },
+  body: { title: "Body", icon: "note", hue: "var(--wa-hue-yellow)" },
+  prompts: { title: "Ask on watch", short: "Watch", icon: "watch", hue: "var(--wa-hue-pink)" },
+  reply: { title: "Reply value", short: "Reply", icon: "arrow", hue: "var(--wa-hue-green)" },
+  settings: { title: "Settings", icon: "sliders", hue: "var(--wa-hue-grey)" },
+};
+
+/** The reply value's source as its section's head says it: "On · status code". */
+const REPLY_SUMMARY: Readonly<Partial<Record<HttpReplySource, string>>> = {
+  statusCode: "status code",
+  bodyText: "body text",
+  jsonField: "JSON field",
+  header: "header",
+  regex: "regex",
+};
+
+const BODY_LABEL: Readonly<Record<HttpBodyType, string>> = Object.fromEntries(BODY_TYPES) as Record<HttpBodyType, string>;
+
+/** What each section says on its head while folded: "None", "Empty",
+ * "Off", "On · status code", "10 s". */
+export function httpSectionSummary(host: Pick<HttpActionsViewHost, "uiState" | "document">, action: HttpAction, tab: HttpTab): string {
+  switch (tab) {
+    case "headers": {
+      const n = action.headers.length;
+      return n === 0 ? "None" : plural(n, "header", "headers");
+    }
+    case "auth": {
+      const kind = httpAuthOf(host, action).auth.kind;
+      return HTTP_AUTH_KINDS.find(([k]) => k === kind)?.[1] ?? "None";
+    }
+    case "body": {
+      if (!httpSendsBody(action)) return "No body";
+      const type = action.bodyContentType;
+      if (type === "audio") return BODY_LABEL.audio;
+      const text = action.body ?? "";
+      if (text.trim() === "") return "Empty";
+      return `${type === "none" ? "Text" : BODY_LABEL[type]} · ${sizeText(new TextEncoder().encode(text).length)}`;
+    }
+    case "prompts": {
+      const n = httpPromptVariables(action, httpGlobalKeys(host.document)).length;
+      return n === 0 ? "Off" : plural(n, "value", "values");
+    }
+    case "reply": {
+      const reply = action.reply;
+      if (reply === undefined) return "Off";
+      return `On · ${REPLY_SUMMARY[reply.source] ?? "set"}`;
+    }
+    case "settings": {
+      const seconds = action.timeout ?? HTTP_DEFAULT_TIMEOUT;
+      return `${seconds} s${action.allowsUntrustedCertificate ? " · any certificate" : ""}`;
+    }
+  }
+}
+
+/** Whether a section holds something that is not the default: the dot on
+ * its head, as the old tabs had. */
+function sectionChanged(host: HttpActionsViewHost, action: HttpAction, tab: HttpTab): boolean {
+  if (tab === "auth") return httpAuthOf(host, action).auth.kind !== "none";
+  if (tab === "body") return bodyIsSet(action);
+  if (tab === "reply") return action.reply !== undefined;
+  return false;
+}
+
+/**
+ * The right column: the picked action's request settings as colour
+ * sections, every control of the old tabs in its own section, a sticky row
+ * of their names on top. Nothing for the Globals table or an empty library.
+ */
+export function renderHttpSide(host: HttpActionsViewHost): TemplateResult | typeof nothing {
+  const s = httpSelection(host);
+  if (s?.kind !== "action") return nothing;
+  const raw = findHttpAction(host.document, s.id);
+  if (raw === undefined) return nothing;
+  const action = readHttpAction(raw);
+  const { headerId: authHeaderId } = httpAuthOf(host, action);
+  const body = (tab: HttpTab): TemplateResult => {
+    const inner = tab === "headers" ? renderHeadersTab(host, action, authHeaderId)
+      : tab === "auth" ? renderAuthTab(host, action)
+        : tab === "body" ? renderBodyTab(host, action)
+          : tab === "prompts" ? renderPromptsTab(host, action)
+            : tab === "reply" ? renderReplyTab(host, action)
+              : renderSettingsTab(host, action);
+    return html`<div class="ha-sec-b sec-${tab}"><fieldset class="ha-set" ?disabled=${host.busy}>${inner}</fieldset></div>`;
+  };
+  const specs: FoldSpec[] = HTTP_TABS.map((tab) => {
+    const look = HTTP_SECTIONS[tab];
+    return {
+      key: httpSectionKey(tab),
+      title: look.title,
+      ...(look.short === undefined ? {} : { short: look.short }),
+      icon: look.icon,
+      hue: look.hue,
+      summary: httpSectionSummary(host, action, tab),
+      changed: sectionChanged(host, action, tab),
+      body: body(tab),
+    };
+  });
+  return renderFoldList(host.uiState, specs, `ha:${action.id}`, () => host.requestUpdate(), "ha-folds");
 }
 
 // ── the response ─────────────────────────────────────────────────────────
@@ -1007,25 +1111,28 @@ function renderReplyBody(host: HttpActionsViewHost, action: HttpAction, reply: H
     <div class="ha-resp-body" role="tabpanel" id="ha-rtab-panel" aria-labelledby=${`ha-rtab-${tab}`}>${body}</div>`;
 }
 
+/** The reply under the request: a calm dashed panel that says what Send
+ * does until there is an answer, then the answer (status, time, the value
+ * the watch would show, and its body, headers and paths). */
 function renderResponse(host: HttpActionsViewHost, action: HttpAction): TemplateResult {
   const state = httpTestState(host, action.id);
   const prompts = httpPromptVariables(action, httpGlobalKeys(host.document));
   const reply = state.running ? undefined : state.reply;
   const tone = reply === undefined ? undefined : statusTone(reply);
-  return html`<section class="ha-resp" aria-label="Response">
+  const calm = reply === undefined;
+  return html`<section class="ha-resp ${calm ? "calm" : "got"}" aria-label="Reply">
     <div class="ha-resp-head" role="status">
-      <span class="ha-cap">Response</span>
-      ${reply === undefined ? nothing : html`
+      ${calm ? html`<b class="ha-resp-t">Reply</b>` : html`
         <span class="ha-status ${tone}">${reply.status === null ? "No answer" : `HTTP ${reply.status}`}</span>
         <span class="ha-ms">${reply.elapsed_ms} ms</span>
         ${action.reply === undefined ? nothing : liveValue(action, state)}`}
     </div>
     ${prompts.length === 0 ? nothing : html`<div class="ha-testvals" role="group" aria-label="Test values"><span class="ha-cap2">Test values</span>
       ${prompts.map((v) => testValueField(host, action, v, state))}</div>`}
-    ${state.running ? html`<p class="ha-quiet ha-pad">Sending…</p>`
+    ${state.running ? html`<p class="ha-quiet ha-pad ha-resp-wait">Sending…</p>`
       : state.error !== undefined ? html`<p class="ha-test-err ha-pad" role="status">${state.error}</p>`
         : reply === undefined
-          ? html`<p class="ha-quiet ha-pad">${HTTP_TEST_LINE}${httpNeedsAudio(action) ? " A test sends no voice clip." : ""}</p>`
+          ? html`<p class="ha-quiet ha-pad ha-resp-wait">${HTTP_TEST_LINE}${httpNeedsAudio(action) ? " A test sends no voice clip." : ""}</p>`
           : html`${reply.error ? html`<p class="ha-test-err ha-pad">${reply.error}</p>` : nothing}${renderReplyBody(host, action, reply)}`}
   </section>`;
 }
@@ -1034,7 +1141,6 @@ function renderActionMain(host: HttpActionsViewHost, action: HttpAction): Templa
   return html`<div class="ha-main-in" data-action=${action.id}>
     ${titleRow(host, action)}
     ${requestBar(host, action)}
-    ${renderRequestTabs(host, action)}
     ${renderResponse(host, action)}
   </div>`;
 }
@@ -1047,7 +1153,7 @@ function renderGlobalsMain(host: HttpActionsViewHost): TemplateResult {
   for (const g of globals) counts.set(g.key.trim(), (counts.get(g.key.trim()) ?? 0) + 1);
   return html`<div class="ha-main-in ha-globals">
     <div class="ha-titlerow">
-      <span class="ha-mtag ha-gtag big" aria-hidden="true">{ }</span>
+      <span class="ha-sq" style=${`--h:${HTTP_GLOBALS_HUE}`} aria-hidden="true">${uiIcon("braces")}</span>
       <h3 class="ha-h">Globals</h3><span class="ha-count">${globals.length}</span>
       <span class="ha-title-acts"></span>
     </div>
@@ -1107,18 +1213,40 @@ export const httpActionsViewStyles = css`
   .ha-test-err { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--wa-need); }
   fieldset.ha-set { margin: 0; padding: 0; border: 0; min-width: 0; display: contents; }
 
-  /* ── the collection ── */
-  .ha-list-card { display: flex; flex-direction: column; min-height: 0; max-height: 100%; }
-  .ha-list-card > .lc-head { flex: none; }
-  .ha-list-note { flex: none; margin: 4px 10px 8px; color: var(--wa-muted); }
-  .ha-items { display: flex; flex-direction: column; gap: 1px; padding: 0 6px 6px; overflow-y: auto; min-height: 0; flex: 0 1 auto; scrollbar-width: thin; }
-  .ha-item {
-    position: relative; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; border-radius: 8px;
-    cursor: pointer; user-select: none; font-size: 13px; color: var(--wa-ink); flex: none; background: var(--wa-card);
+  /* ── the collection: one grouped list, as the gaps board draws it ── */
+  .ha-list-card {
+    display: flex; flex-direction: column; min-height: 0; max-height: 100%; overflow: hidden;
+    border-radius: 18px; border: 1px solid var(--wa-line); background: var(--wa-card);
   }
-  .ha-item:hover { background: var(--wa-hover); }
-  .ha-item.on { background: var(--wa-pick-bg); box-shadow: inset 0 0 0 1px var(--wa-pick-line); }
-  .ha-item:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .ha-list-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-bottom: 1px solid var(--wa-line); }
+  .ha-sq {
+    flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px;
+    background: var(--h); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(0 0 0 / .18);
+  }
+  .ha-sq svg.ui-icon { width: 17px; height: 17px; }
+  .ha-sq.small { width: 26px; height: 26px; border-radius: 8px; }
+  .ha-sq.small svg.ui-icon { width: 15px; height: 15px; }
+  .ha-list-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
+  .ha-list-t > b { font-size: 14px; font-weight: 600; color: var(--wa-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ha-list-t > small { font-size: 12.5px; color: var(--wa-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button.ha-list-add {
+    flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 10px; border-radius: 999px;
+    border: 1px solid var(--wa-line-strong); background: var(--wa-card); color: var(--wa-ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  button.ha-list-add:hover:not(:disabled) { background: var(--wa-hover); }
+  button.ha-list-add:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  button.ha-list-add:disabled { opacity: .5; cursor: default; }
+  .ha-list-note { flex: none; padding: 12px 14px; font-size: 12.5px; color: var(--wa-muted); }
+  .ha-items { display: flex; flex-direction: column; overflow-y: auto; min-height: 0; flex: 0 1 auto; scrollbar-width: thin; }
+  .ha-item {
+    position: relative; display: flex; align-items: center; gap: 10px; min-height: 41px; padding: 0 14px;
+    cursor: pointer; user-select: none; font-size: 13.5px; color: var(--wa-ink); flex: none; background: var(--wa-card);
+    --h: var(--wa-hue-green);
+  }
+  .ha-items > .ha-item + .ha-item { border-top: 1px solid var(--wa-line); }
+  .ha-item:hover { background: color-mix(in srgb, var(--h) 6%, var(--wa-card)); }
+  .ha-item.on { background: color-mix(in srgb, var(--h) 13%, var(--wa-card)); }
+  .ha-item:focus-visible { outline: none; box-shadow: inset var(--wa-ring); }
   .ha-item-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ha-item.on .ha-item-name { font-weight: 600; }
   .ha-mtag {
@@ -1131,14 +1259,13 @@ export const httpActionsViewStyles = css`
   .m-patch { color: var(--wa-hue-yellow); }
   .m-del { color: var(--wa-hue-red); }
   .m-other { color: var(--wa-muted); }
-  .ha-gtag { color: var(--wa-hue-green); }
   .ha-need-mark { flex: none; font-size: 10.5px; font-weight: 600; color: var(--wa-amber); white-space: nowrap; }
   .ha-mark { flex: none; font-size: 10.5px; font-weight: 500; color: var(--wa-muted); white-space: nowrap; }
   /* The move buttons sit over the row's right end, on its own ground, only
      while the row is under the pointer or holds the focus, so at rest the
      name has the whole width. */
   .ha-item-acts {
-    position: absolute; right: 2px; top: 50%; transform: translateY(-50%); display: inline-flex; gap: 0;
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: inline-flex; gap: 0;
     padding-left: 6px; border-radius: 6px; background: inherit; opacity: 0; pointer-events: none;
   }
   .ha-item:is(:hover, :focus-within) .ha-item-acts { opacity: 1; pointer-events: auto; }
@@ -1146,7 +1273,9 @@ export const httpActionsViewStyles = css`
   .ha-item-acts button.icon svg.ui-icon { width: 12px; height: 12px; }
   .ha-item-acts button.icon:disabled { opacity: .3; }
   @media (hover: none) { .ha-item-acts { position: static; transform: none; opacity: 1; pointer-events: auto; } }
-  .ha-list-foot { flex: none; padding: 6px; border-top: 1px solid var(--wa-line); }
+  .ha-list-foot { flex: none; border-top: 1px solid var(--wa-line); }
+  .ha-item.ha-globals-item { gap: 12px; min-height: 56px; padding: 8px 14px; }
+  .ha-globals-item .ha-list-t > b { font-size: 13.5px; }
   .ha-count {
     flex: none; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 12px; display: inline-grid; place-items: center;
     font-size: 11px; font-weight: 600; color: var(--wa-muted); background: var(--wa-field); font-variant-numeric: tabular-nums;
@@ -1154,12 +1283,11 @@ export const httpActionsViewStyles = css`
 
   /* ── the main pane ── */
   .ha-main-in { display: flex; flex-direction: column; min-height: 0; min-width: 0; flex: 1 1 auto; container: hamain / inline-size; }
-  .ha-req, .ha-resp, .ha-tabbody, .ha-tabs, .ha-scroll { min-width: 0; }
-  .ha-titlerow { flex: none; display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 8px 12px 4px 12px; }
+  .ha-resp, .ha-tabs, .ha-scroll { min-width: 0; }
+  .ha-titlerow { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 0 12px; }
   .ha-title-acts { margin-left: auto; display: inline-flex; gap: 6px; flex: none; }
-  .ha-h { margin: 0; font-size: 15px; font-weight: 600; }
-  .ha-gtag.big { width: auto; font-size: 13px; }
-  .pe-btn.ha-sm { min-height: 28px; padding: 0 10px; font-size: 12.5px; }
+  .ha-h { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+  .pe-btn.ha-sm { min-height: 30px; padding: 0 12px; font-size: 12.5px; font-weight: 600; }
   .pe-btn.ha-sm svg.ui-icon { width: 13px; height: 13px; }
   .ha-look { position: relative; flex: none; }
   button.ha-look-btn {
@@ -1181,31 +1309,34 @@ export const httpActionsViewStyles = css`
   .ha-pop-foot { display: flex; align-items: center; gap: 8px; padding-top: 6px; }
   .ha-pop-foot .ha-line { flex: 1; }
   input.ha-name {
-    flex: 1 1 auto; min-width: 0; max-width: 520px; height: 32px; padding: 0 8px; margin-left: -4px;
-    font-size: 15px; font-weight: 600; border-color: transparent; background: transparent;
+    flex: 1 1 auto; min-width: 0; max-width: 520px; height: 36px; padding: 0 8px; margin-left: -4px;
+    font-size: 18px; font-weight: 600; letter-spacing: -.01em; border-color: transparent; background: transparent;
   }
   input.ha-name:hover:not(:disabled) { border-color: var(--wa-line-strong); }
 
-  .ha-reqbar { flex: none; display: flex; align-items: stretch; gap: 8px; padding: 4px 12px 8px; }
-  .ha-reqbox {
-    flex: 1 1 auto; min-width: 0; display: flex; align-items: stretch; height: 36px;
-    border: 1px solid var(--wa-line-strong); border-radius: 10px; background: var(--wa-input); overflow: hidden;
-  }
-  .ha-reqbox:focus-within { border-color: var(--wa-accent); box-shadow: var(--wa-ring); }
+  .ha-reqbar { flex: none; display: flex; align-items: stretch; gap: 8px; padding: 0 0 8px; }
+  /* The method and the address, each its own box, then Send. */
+  .ha-reqbox { flex: 1 1 auto; min-width: 0; display: flex; align-items: stretch; gap: 8px; height: 40px; }
   .ha-reqbox select.ha-method {
-    flex: none; width: 104px; height: 100%; border: 0; border-right: 1px solid var(--wa-line-strong); border-radius: 0;
-    background-color: transparent; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; font-weight: 700;
+    flex: none; width: 96px; height: 100%; border: 1px solid var(--wa-line-strong); border-radius: 10px;
+    background-color: var(--wa-card); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; font-weight: 700;
     padding-left: 12px;
   }
   .ha-reqbox select.ha-method option { color: var(--wa-ink); }
-  .ha-reqbox select.ha-method:focus-visible { box-shadow: none; }
   .ha-reqbox input.ha-url {
-    flex: 1 1 auto; min-width: 0; height: 100%; border: 0; border-radius: 0; background: transparent; font-size: 13px; padding: 0 12px;
+    flex: 1 1 auto; min-width: 0; height: 100%; border: 1px solid var(--wa-line-strong); border-radius: 10px;
+    background: var(--wa-input); color: var(--wa-ink); font-size: 13px; padding: 0 12px;
   }
-  .ha-reqbox input.ha-url:focus-visible { box-shadow: none; }
-  .pe-btn.ha-send { flex: none; min-width: 92px; min-height: 36px; font-weight: 600; }
+  .ha-reqbox :is(select.ha-method, input.ha-url):focus-visible { outline: none; border-color: var(--wa-sel-ring); box-shadow: var(--wa-ring); }
+  /* Send: the mint of the panel's "you are here", the screen's one loud button. */
+  .pe-btn.ha-send {
+    flex: none; min-width: 92px; min-height: 40px; border-radius: 10px; border-color: transparent; font-weight: 600;
+    background: color-mix(in srgb, var(--wa-pick-line) 55%, var(--wa-pick-ink)); color: var(--wa-bg);
+  }
+  .pe-btn.ha-send:hover:not(:disabled) { background: color-mix(in srgb, var(--wa-pick-line) 70%, var(--wa-pick-ink)); filter: none; }
+  .pe-btn.ha-send:disabled { opacity: .5; }
   .pe-btn.ha-send.busy { opacity: .75; cursor: progress; }
-  .ha-barnote { flex: none; padding: 0 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+  .ha-barnote { flex: none; padding: 0 2px 8px; display: flex; flex-direction: column; gap: 2px; }
   @container hamain (max-width: 520px) {
     .ha-reqbar { flex-wrap: wrap; }
     .ha-reqbox { flex-basis: 100%; }
@@ -1213,6 +1344,19 @@ export const httpActionsViewStyles = css`
     .ha-titlerow { flex-wrap: wrap; }
     .ha-tabs { flex-wrap: wrap; }
     button.ha-tab { padding: 0 8px; }
+    .ha-reqbox { flex-wrap: wrap; height: auto; }
+    .ha-reqbox select.ha-method, .ha-reqbox input.ha-url { height: 40px; }
+    .ha-reqbox input.ha-url { flex-basis: 100%; }
+  }
+  /* The same on a phone, where the request has no box of its own to
+     measure (the columns are one). */
+  @container (max-width: 520px) {
+    .ha-reqbar { flex-wrap: wrap; }
+    .ha-reqbox { flex-basis: 100%; flex-wrap: wrap; height: auto; }
+    .ha-reqbox select.ha-method, .ha-reqbox input.ha-url { height: 40px; }
+    .ha-reqbox input.ha-url { flex-basis: 100%; }
+    .pe-btn.ha-send { flex: 1 1 auto; }
+    .ha-titlerow { flex-wrap: wrap; }
   }
 
   .ha-tabs { flex: none; display: flex; align-items: stretch; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--wa-line); overflow-x: auto; scrollbar-width: none; }
@@ -1225,11 +1369,13 @@ export const httpActionsViewStyles = css`
   button.ha-tab.on { color: var(--wa-ink); border-bottom-color: var(--wa-ink); font-weight: 600; }
   button.ha-tab:focus-visible { outline: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--wa-accent) 60%, transparent); border-radius: 6px 6px 0 0; }
   .ha-tab-n { font-size: 11px; font-weight: 600; color: var(--wa-muted); font-variant-numeric: tabular-nums; }
-  .ha-tab-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--wa-hue-green); }
 
-  .ha-req { display: flex; flex-direction: column; min-height: 0; flex: 1 1 0; }
-  .ha-tabbody { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; }
-  .ha-tabbody > .ha-line:first-child { margin-top: -2px; }
+  /* A section's body on the right: its controls one under another. */
+  .ha-sec-b { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .ha-folds .ff-b { padding: 12px 14px 16px; }
+  /* Hints off: the plain help lines go. A warning, the line that says why
+     a section is empty, and a status stay. */
+  .ha-side-col[data-help="off"] .ha-sec-b .ha-line:not(.keep) { display: none; }
 
   /* A form in a tab: titles in a short column, controls at their own width. */
   .ha-form { --wa-lab: 92px; display: flex; flex-direction: column; gap: 4px; max-width: 520px; }
@@ -1266,7 +1412,7 @@ export const httpActionsViewStyles = css`
   .ha-tr { display: grid; grid-template-columns: var(--cols); align-items: stretch; border-top: 1px solid var(--wa-line); }
   .ha-tr:first-child { border-top: 0; }
   .ha-th { background: var(--wa-field); }
-  .ha-th > span { padding: 6px 10px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--wa-muted); }
+  .ha-th > span { padding: 6px 10px; font-size: 12px; font-weight: 600; color: var(--wa-muted); }
   .ha-td { display: flex; align-items: center; min-width: 0; min-height: 34px; border-left: 1px solid var(--wa-line); }
   .ha-td:first-child { border-left: 0; }
   .ha-td > input[type=text], .ha-td .ha-secret > input {
@@ -1333,9 +1479,15 @@ export const httpActionsViewStyles = css`
   .ha-only { display: flex; flex-direction: column; gap: 2px; padding-top: 1px; }
 
   /* ── the response ── */
-  .ha-resp { flex: 1.15 1 0; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--wa-line-strong); background: var(--wa-raised, var(--wa-card)); }
-  .ha-resp-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 38px; padding: 6px 14px; }
-  .ha-cap { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--wa-muted); }
+  /* The reply: a calm dashed panel until there is an answer, then a card. */
+  .ha-resp {
+    flex: 1 1 0; min-height: 220px; display: flex; flex-direction: column; overflow: hidden;
+    border-radius: 18px; border: 1px solid var(--wa-line); background: var(--wa-card);
+  }
+  .ha-resp.calm { border: 1px dashed var(--wa-line-strong); background: transparent; }
+  .ha-resp-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 44px; padding: 10px 18px 4px; }
+  .ha-resp-t { font-size: 13.5px; font-weight: 600; color: var(--wa-label, var(--wa-muted)); }
+  .ha-resp.calm .ha-resp-wait { margin: auto 0; padding: 18px; font-size: 13px; }
   .ha-cap2 { font-size: 11.5px; font-weight: 600; color: var(--wa-muted); }
   .ha-status {
     display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 8px; font-size: 12px; font-weight: 700;
@@ -1348,12 +1500,12 @@ export const httpActionsViewStyles = css`
   .ha-val { display: inline-flex; align-items: baseline; gap: 6px; font-size: 12.5px; min-width: 0; }
   .ha-val b { font-weight: 500; color: var(--wa-muted); font-size: 12px; }
   .ha-val code { color: var(--wa-val); overflow-wrap: anywhere; }
-  .ha-testvals { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 0 14px 8px; }
+  .ha-testvals { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 4px 18px 8px; }
   label.ha-tv { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--wa-label, var(--wa-muted)); }
   label.ha-tv input, label.ha-tv select { width: 150px; height: 28px; min-height: 28px; font-size: 12.5px; padding-top: 0; padding-bottom: 0; }
-  .ha-pad { padding: 4px 14px 12px; }
-  .ha-resp-tabs { padding: 0 8px; }
-  .ha-resp-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 10px 14px 12px; scrollbar-width: thin; }
+  .ha-pad { padding: 4px 18px 12px; }
+  .ha-resp-tabs { padding: 0 12px; }
+  .ha-resp-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 10px 18px 14px; scrollbar-width: thin; }
   pre.ha-snippet { margin: 0; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--wa-ink); }
   pre.ha-snippet.nowrap { white-space: pre; overflow-wrap: normal; }
   pre.ha-snippet .j-pick { cursor: pointer; border-radius: 3px; }
@@ -1367,7 +1519,7 @@ export const httpActionsViewStyles = css`
   pre.ha-snippet .j-str { color: var(--wa-hue-green); }
   pre.ha-snippet .j-num { color: var(--wa-hue-orange); }
   pre.ha-snippet .j-lit { color: var(--wa-hue-pink); }
-  .ha-bbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; position: sticky; top: -10px; padding: 4px 0; background: var(--wa-raised, var(--wa-card)); z-index: 1; }
+  .ha-bbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; position: sticky; top: -10px; padding: 4px 0; background: var(--wa-card); z-index: 1; }
   .ha-bseg { display: inline-flex; }
   .ha-bseg button.ha-bopt { border-radius: 0; margin-left: -1px; }
   .ha-bseg button.ha-bopt:first-child { border-radius: 5px 0 0 5px; margin-left: 0; }
@@ -1396,7 +1548,7 @@ export const httpActionsViewStyles = css`
   .ha-rrow.on .ha-use-word, .ha-rrow.on button.ha-use { color: var(--wa-green); font-weight: 600; }
 
   /* ── the globals ── */
-  .ha-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 4px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .ha-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 0 14px; display: flex; flex-direction: column; gap: 10px; }
   .ha-glead { max-width: 760px; }
 
   /* ── nothing picked ── */

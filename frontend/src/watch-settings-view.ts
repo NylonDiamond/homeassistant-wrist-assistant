@@ -1259,21 +1259,25 @@ export class WatchSettings implements ReactiveController {
   }
 
   /** The This watch card (`watch-this-device.ts`): what the panel knows
-   * about the device on the page, and what to do when it stops connecting. */
+   * about the device on the page, as a small title over one list of rows
+   * (the label at the left, its value at the right), and what to do when it
+   * stops connecting as a muted note under it. The look is the client
+   * certificate's (`ws-plain`, `clientCertStyles`). */
   private renderThisDevice(hass: HassLike) {
     const owner = this.shownOwner;
     const person = this.certOwner(hass);
     const name = person?.name ?? (person === undefined ? undefined : this.cert.nameOf(person.id));
     const rows = thisDeviceRows(owner, name);
-    return html`<section class="sec ws-device" data-sec="ws-device" data-open="true" data-help="on" style=${`--c:${SECTION_COLOR.states}`}>
+    return html`<section class="sec ws-device ws-plain" data-sec="ws-device" data-open="true" data-help="on" style=${`--c:${SECTION_COLOR.states}`}>
       <div class="sec-h pinned">
-        <span class="swatch">${uiIcon(this.device === "iphone" ? "phone" : "watch")}</span>
         <span class="tt"><h4>${thisDeviceTitle(this.device, this.platform)}</h4></span>
       </div>
       <div class="sec-b">
-        ${rows.map((r) => html`<div class="field readout"><span>${r.label}</span>
-          <div class="readout-v" title=${r.title ?? nothing}>${r.value}</div></div>`)}
-        <div class="hint keep">${thisDeviceNote(this.device, this.platform)}</div>
+        <div class="ws-plain-list">
+          ${rows.map((r) => html`<div class="field readout"><span>${r.label}</span>
+            <div class="readout-v" title=${r.title ?? nothing}>${r.value}</div></div>`)}
+        </div>
+        <div class="hint keep ws-plain-note">${thisDeviceNote(this.device, this.platform)}</div>
       </div>
     </section>`;
   }

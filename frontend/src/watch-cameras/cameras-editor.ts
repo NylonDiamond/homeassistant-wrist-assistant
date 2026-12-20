@@ -3,8 +3,11 @@
 // (`wrist_assistant/cameras/*`). The crop belongs to the camera, shared by
 // every device and person, so the screen is handed no watch and follows none.
 //
-// The iPhone app's Camera Framing screen, moved here: a card per camera with
-// its picture cut to the saved crop, and an editor for one camera with the
+// The iPhone app's Camera Framing screen, moved here, in the page editor's
+// look (the gaps board's screen 2): the cameras in groups under heads like
+// the Menus tab's, the framed ones first with a Framed badge on the picture,
+// then the rest with a picture, then the ones with no picture yet as one
+// short row that opens to list them. An editor for one camera has the
 // full still under a crop box, the stream a tap on the alert opens, whether
 // the watch opens its live view zoomed to the crop, and a test alert. Left
 // behind on the phone: its snapshot delivery probe (it tested the phone's own
@@ -22,9 +25,12 @@
 
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
-import { chromeTokens, inspectorStyles, litOutline, topBarStyles } from "../editor-chrome.js";
+import { chromeTokens, inspectorStyles, topBarStyles } from "../editor-chrome.js";
 import { formStyles } from "../form-styles.js";
 import { HeadBar, headBarStyles, renderHeadStatus } from "../head-bar.js";
+import { SHARED_PATH, navigatePanel } from "../shell.js";
+import { WATCH_HTTP_ACTIONS_PATH } from "../watch-http-actions/hook.js";
+import { pageFrameStyles, renderSaveState } from "../watch-pages/page-frame.js";
 import { type CameraFraming, type CameraViewport, type HassLike, fetchCameras, saveCameraFraming, sendCameraTest } from "../ha-api.js";
 import { SECTION_COLOR } from "../kinds.js";
 import { PictureCache } from "../picture-cache.js";
@@ -41,6 +47,7 @@ import {
   startCameraDraft,
 } from "./draft.js";
 import { type CameraTestDevice, registerWatchCamerasDrafts } from "./hook.js";
+import { type UiIconName } from "../ui-icons.js";
 import {
   CROP_CORNERS,
   type CameraEdit,
@@ -80,6 +87,33 @@ export function camerasLead(): string {
 }
 export const CAMERAS_EMPTY_TEXT = "No cameras in this Home Assistant.";
 export const CAMERAS_UPDATE_TEXT = "Update the integration to frame cameras here.";
+
+/** The cameras in the list's three groups: framed, the rest with a
+ * picture, and those with no picture yet (framed or not), each in Home
+ * Assistant's order. */
+export function cameraGroups<T extends { viewport?: CameraViewport | null }>(cameras: readonly T[], hasPicture: (camera: T) => boolean): { framed: T[]; full: T[]; none: T[] } {
+  const framed: T[] = [];
+  const full: T[] = [];
+  const none: T[] = [];
+  for (const camera of cameras) {
+    if (!hasPicture(camera)) none.push(camera);
+    else if (isFullFrame(camera.viewport)) full.push(camera);
+    else framed.push(camera);
+  }
+  return { framed, full, none };
+}
+
+/** "2 of 15 framed". */
+export function framedCountText(cameras: readonly { viewport?: CameraViewport | null }[]): string {
+  const framed = cameras.filter((c) => !isFullFrame(c.viewport)).length;
+  return `${framed} of ${cameras.length} framed`;
+}
+
+/** The No picture row's names: the first few, then "and N more". */
+export function noPictureNames(names: readonly string[], shown = NO_PICTURE_NAMES): string {
+  if (names.length <= shown) return names.join(", ");
+  return `${names.slice(0, shown).join(", ")}, and ${names.length - shown} more`;
+}
 /** What the test alert says, as the phone's test did. */
 const TEST_MESSAGE = "Motion detected";
 
@@ -92,8 +126,11 @@ const PHONE_SLOT_MIN_ASPECT = 272 / 300;
 /** One arrow key press moves the crop this far; with Shift, five times. */
 const NUDGE = 0.01;
 
-const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-const MOD = IS_MAC ? "⌘" : "Ctrl+";
+/** What a save reaches, for the save state's tooltips. */
+const CAMERA_SAVE_REACH = "The framing is the camera's, so a save reaches every device and person.";
+
+/** How many names the No picture row lists before "and N more". */
+const NO_PICTURE_NAMES = 8;
 
 type Note = { kind: "ok" | "warn" | "err"; text: string; undo?: () => void };
 
@@ -132,6 +169,11 @@ export class WaCamerasEditor extends LitElement {
   @state() private testLine?: { ok: boolean; text: string };
   /** The device the test goes to, by id; empty for every device. */
   @state() private testTo = "";
+  /** The No picture yet row is open, listing its cameras. */
+  @state() private noPictureOpen = false;
+  @state() private topMenuOpen = false;
+  @state() private hostWidth = 0;
+  private sizeObserver?: ResizeObserver;
 
   /** Each camera's full frame, by entity, held for this visit. */
   private readonly pictures = new PictureCache({
@@ -153,14 +195,39 @@ export class WaCamerasEditor extends LitElement {
     // The bar goes back into the header on the next draw.
     if (this.barHost !== undefined) this.requestUpdate();
     window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("pointerdown", this.onWindowPointerDown, true);
     this.listenForReconnect();
+    this.watchSize();
     if (this.askedOnce) void this.load(true);
   }
+
+  private watchSize(): void {
+    if (typeof ResizeObserver === "undefined") return;
+    this.sizeObserver ??= new ResizeObserver((entries) => {
+      const box = entries[0]?.contentRect;
+      if (box !== undefined && Math.abs(box.width - this.hostWidth) >= 1) this.hostWidth = box.width;
+    });
+    this.sizeObserver.observe(this);
+  }
+
+  /** A phone-sized screen: the bar keeps to one row. */
+  private get compact(): boolean {
+    return this.narrow || (this.hostWidth > 0 && this.hostWidth <= 640);
+  }
+
+  /** A press outside the ··· menu closes it. */
+  private onWindowPointerDown = (e: PointerEvent): void => {
+    if (!this.topMenuOpen) return;
+    const inside = e.composedPath().some((n) => n instanceof HTMLElement && n.classList.contains("pe-top-menu"));
+    if (!inside) this.topMenuOpen = false;
+  };
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.headBar.clear();
     window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("pointerdown", this.onWindowPointerDown, true);
+    this.sizeObserver?.disconnect();
     this.stopListeningForReconnect();
     this.endDrag?.();
     this.pictures.clear();
@@ -438,6 +505,11 @@ export class WaCamerasEditor extends LitElement {
     if (e.defaultPrevented) return;
     const path = e.composedPath();
     if (!path.includes(this) && !this.headBar.holds(path) && !nothingFocused()) return;
+    if (e.key === "Escape" && this.topMenuOpen) {
+      e.preventDefault();
+      this.topMenuOpen = false;
+      return;
+    }
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "s") {
       e.preventDefault();
       void this.save();
@@ -462,7 +534,6 @@ export class WaCamerasEditor extends LitElement {
       <div class="cm-top">
         ${this.barHost === undefined ? this.renderBar(draft, camera)
           : draft !== undefined && camera !== undefined ? html`<div class="cm-crumbline">${this.renderCrumb(camera)}</div>` : nothing}
-        <p class="cm-lead">${camerasLead()}</p>
         ${this.note ? html`<div class="cm-note ${this.note.kind}" role="status"><span>${this.note.text}</span>
           ${this.note.undo === undefined ? nothing : html`<button class="cm-link" @click=${this.note.undo}>Undo</button>`}
           <button class="cm-link" @click=${() => { this.note = undefined; }}>Dismiss</button></div>` : nothing}
@@ -471,24 +542,72 @@ export class WaCamerasEditor extends LitElement {
     `;
   }
 
+  /** "2 of 15 framed · how each picture is cut in alerts", the whole lead
+   * in its tooltip. */
+  private renderMeta(): TemplateResult | typeof nothing {
+    const cameras = this.cameras;
+    if (cameras === undefined || cameras.length === 0) return nothing;
+    return html`<span class="pe-bar-meta cm-meta" title=${camerasLead()}>${framedCountText(cameras)} · how each picture is cut in alerts</span>`;
+  }
+
+  /**
+   * The bar, the page editor's (the gaps board's screen 2). On the list:
+   * back to Shared, the name, how many are framed, ··· and Refresh pictures.
+   * With a camera open: back to every camera, its name, whether it is
+   * framed, the save state, and ··· with Discard edits. ··· also opens the
+   * other Shared screen, HTTP actions. In the panel's header the row there
+   * already holds the way back and the name, so the bar keeps the rest.
+   */
   private renderBar(draft: CameraDraft | undefined, camera: CameraFraming | undefined): TemplateResult {
     const editing = draft !== undefined && camera !== undefined;
     const dirty = editing && cameraDraftDirty();
     const inHead = this.barHost !== undefined;
-    return html`<div class="wa-bar ${inHead ? "in-head" : this.narrow ? "stacked" : ""}" role="toolbar" aria-label="Camera framing">
-      ${inHead ? nothing : html`<span class="cm-title"><b>Camera framing</b>${editing ? this.renderCrumb(camera) : nothing}</span>`}
+    const compact = !inHead && this.compact;
+    const refresh = !editing && this.cameras !== undefined && this.cameras.length > 0
+      ? html`<button class="tb-btn cm-btn cm-refresh" title="Take a new frame from every camera" aria-label="Refresh pictures"
+          @click=${() => this.refreshPictures()}>${uiIcon("reset")}<span>Refresh pictures</span></button>` : nothing;
+    const save = editing ? renderSaveState({ dirty, saving: this.saving, reach: CAMERA_SAVE_REACH, onSave: () => void this.save() }) : nothing;
+    const look = inHead ? "in-head" : `pe-bar cm-bar ${compact ? "pe-compact" : ""}`;
+    if (inHead) {
+      return html`<div class="wa-bar ${look}" role="toolbar" aria-label="Camera framing">
+        ${editing ? renderHeadStatus({ newWatch: false, dirty }) : html`<span class="tb-note" title=${camerasLead()}>${this.cameras === undefined || this.cameras.length === 0 ? nothing : framedCountText(this.cameras)}</span>`}
+        ${editing ? save : refresh}
+        ${this.renderTopMenu(editing, dirty)}
+      </div>`;
+    }
+    return html`<div class="wa-bar ${look}" role="toolbar" aria-label="Camera framing">
+      ${editing
+        ? html`<button type="button" class="tb-btn tb-back pe-bar-back" ?disabled=${this.saving || this.testing} title="Back to every camera"
+            @click=${() => this.closeCamera()}>${uiIcon("left")}<span>Cameras</span></button>`
+        : html`<button type="button" class="tb-btn tb-back pe-bar-back" title="Back to Shared"
+            @click=${() => navigatePanel(undefined, SHARED_PATH)}>${uiIcon("left")}<span>Shared</span></button>`}
+      <span class="pe-bar-div" aria-hidden="true"></span>
+      <h2 class="cm-bar-name">${editing ? camera.name : "Camera framing"}</h2>
+      ${editing ? html`<span class="pe-bar-meta cm-meta">${isFullFrame(draft.edit.viewport) ? "Full frame" : "Framed"}</span>` : this.renderMeta()}
       <span class="spacer"></span>
-      ${inHead && editing ? renderHeadStatus({ newWatch: false, dirty }) : nothing}
-      ${editing ? html`
-        <button class="cm-btn" ?disabled=${!dirty || this.saving} title="Go back to the framing Home Assistant holds"
-          @click=${() => this.discard()}>Discard edits</button>
-        <button class="primary save ${dirty ? "dirty" : ""}" ?disabled=${!dirty || this.saving}
-          title=${dirty ? `Save (${MOD}S)` : `Nothing to save (${MOD}S)`}
-          @click=${() => void this.save()}>${this.saving ? "Saving…" : "Save"}</button>
-        ${inHead ? nothing : html`<span class="tb-saved">${dirty ? "Unsaved changes" : ""}</span>`}`
-        : this.cameras !== undefined && this.cameras.length > 0 ? html`<button class="cm-btn" title="Take a new frame from every camera"
-          @click=${() => this.refreshPictures()}>${uiIcon("reset")}<span>Refresh pictures</span></button>` : nothing}
+      <div class="pe-bar-right">
+        ${editing ? html`<span class="pe-bar-div" aria-hidden="true"></span>${save}` : nothing}
+        ${this.renderTopMenu(editing, dirty)}
+        ${refresh}
+      </div>
     </div>`;
+  }
+
+  /** The ··· menu: the other Shared screen, and with a camera open,
+   * Discard edits. */
+  private renderTopMenu(editing: boolean, dirty: boolean): TemplateResult {
+    const close = () => { this.topMenuOpen = false; };
+    return html`<span class="pe-top-menu">
+      <button type="button" class="tb-btn tb-more" aria-haspopup="menu" aria-expanded=${this.topMenuOpen ? "true" : "false"} aria-label="More" title="More"
+        @click=${() => { this.topMenuOpen = !this.topMenuOpen; }}>···</button>
+      ${this.topMenuOpen ? html`<div class="pop-menu side-pop pe-menu" role="menu" aria-label="More">
+        <div class="pe-menu-facts"><b>Camera framing</b><span>${camerasLead()}</span></div>
+        ${editing ? html`<button class="row" role="menuitem" ?disabled=${!dirty || this.saving} title="Go back to the framing Home Assistant holds"
+          @click=${() => { close(); this.discard(); }}>Discard edits</button>` : nothing}
+        <button class="row" role="menuitem" title="Web requests a watch or a phone asks Home Assistant to send"
+          @click=${() => { close(); navigatePanel(undefined, WATCH_HTTP_ACTIONS_PATH); }}>HTTP actions</button>
+      </div>` : nothing}
+    </span>`;
   }
 
   /** The way back to every camera and the open camera's name. */
@@ -496,6 +615,12 @@ export class WaCamerasEditor extends LitElement {
     return html`<span class="cm-crumb">
       <button class="cm-back" ?disabled=${this.saving || this.testing} title="Back to every camera" @click=${() => this.closeCamera()}>${uiIcon("left")}<span>All cameras</span></button>
       <span class="cm-cur">${camera.name}</span></span>`;
+  }
+
+  /** Whether a camera has a picture to show: Home Assistant names one and
+   * it has not failed to load. One still on the way counts. */
+  private hasPicture(camera: CameraFraming): boolean {
+    return this.pictureAddress(camera.entity_id) !== undefined && !this.pictures.failing(camera.entity_id);
   }
 
   private renderBody(): TemplateResult {
@@ -509,21 +634,72 @@ export class WaCamerasEditor extends LitElement {
     const cameras = this.cameras;
     if (this.loading || cameras === undefined) return html`<div class="cm-calm"><div class="cm-empty">Loading…</div></div>`;
     if (cameras.length === 0) return html`<div class="cm-calm"><div class="cm-empty"><b>${CAMERAS_EMPTY_TEXT}</b></div></div>`;
-    return html`<div class="cm-grid">${cameras.map((camera) => this.renderCard(camera))}</div>`;
+    const { framed, full, none } = cameraGroups(cameras, (c) => this.hasPicture(c));
+    return html`<div class="cm-groups">
+      ${framed.length === 0 ? nothing : html`<section class="cm-group" aria-labelledby="cm-g-framed" style="--h: var(--wa-hue-green)">
+        ${this.groupHead("cm-g-framed", "check", "Framed", `${framed.length} · cut to fit the alert`)}
+        <div class="cm-grid" role="list">${framed.map((camera) => this.renderCard(camera, true))}</div>
+      </section>`}
+      ${full.length === 0 ? nothing : html`<section class="cm-group" aria-labelledby="cm-g-full" style="--h: var(--wa-hue-grey)">
+        ${this.groupHead("cm-g-full", "image", "Full frame", `${full.length} · the whole picture`)}
+        <div class="cm-grid" role="list">${full.map((camera) => this.renderCard(camera, false))}</div>
+      </section>`}
+      ${none.length === 0 ? nothing : this.renderNoPicture(none)}
+    </div>`;
   }
 
-  private renderCard(camera: CameraFraming): TemplateResult {
-    const framed = !isFullFrame(camera.viewport);
+  /** A group's head, the Menus tab's: an icon square, the title, how many
+   * and what they are, then a thin line in its colour. */
+  private groupHead(id: string, icon: UiIconName, title: string, line: string): TemplateResult {
+    return html`<div class="cm-ghead">
+      <span class="cm-ghead-ic" aria-hidden="true">${uiIcon(icon)}</span>
+      <h3 class="cm-ghead-t" id=${id}>${title}</h3>
+      <small class="cm-ghead-n">${line}</small>
+      <span class="cm-ghead-line" aria-hidden="true"></span>
+    </div>`;
+  }
+
+  private renderCard(camera: CameraFraming, framed: boolean): TemplateResult {
     const viewport = camera.viewport ?? FULL_FRAME;
     const override = camera.stream?.override ?? null;
-    return html`<button type="button" class="cm-card" data-camera=${camera.entity_id} @click=${() => this.openCamera(camera)}>
-      ${this.renderPicture(camera.entity_id, viewport, TILE_ASPECT)}
+    const sub = framed ? (camera.open_zoomed ? "Opens zoomed" : "Edit crop") : "Full frame";
+    return html`<button type="button" role="listitem" class="cm-card" data-camera=${camera.entity_id}
+      title=${framed ? (camera.open_zoomed ? "Framed, the watch opens its live view zoomed" : "Framed") : "Full frame"}
+      @click=${() => this.openCamera(camera)}>
+      <span class="cm-card-pic">
+        ${this.renderPicture(camera.entity_id, viewport, TILE_ASPECT)}
+        ${framed ? html`<span class="cm-badge"><i aria-hidden="true"></i>Framed</span>` : nothing}
+      </span>
       <span class="cm-card-text">
-        <span class="cm-card-name">${framed ? html`<i class="cm-dot" title="Framed" aria-hidden="true"></i>` : nothing}<b>${camera.name}</b></span>
-        <span class="cm-card-sub">${framed ? (camera.open_zoomed ? "Framed, watch opens zoomed" : "Framed") : "Full frame"}</span>
+        <span class="cm-card-name"><b>${camera.name}</b><small>${sub}</small></span>
         ${override === null ? nothing : html`<span class="cm-card-sub">Tap opens ${shortCameraId(override)}</span>`}
       </span>
     </button>`;
+  }
+
+  /** The cameras with no picture yet, as one row: their names and a count.
+   * It opens to list them, each still a way to frame it. */
+  private renderNoPicture(cameras: readonly CameraFraming[]): TemplateResult {
+    const open = this.noPictureOpen;
+    return html`<section class="cm-nopic ${open ? "open" : ""}" style="--h: var(--wa-hue-grey)" aria-label="No picture yet">
+      <button type="button" class="cm-nopic-h" aria-expanded=${open ? "true" : "false"} aria-controls="cm-nopic-list"
+        @click=${() => { this.noPictureOpen = !open; }}>
+        <span class="cm-ghead-ic" aria-hidden="true">${uiIcon("image")}</span>
+        <span class="cm-nopic-t"><b>No picture yet</b><small>${noPictureNames(cameras.map((c) => c.name))}</small></span>
+        <span class="cm-nopic-n">${cameras.length}</span>
+        <span class="cm-nopic-ch" aria-hidden="true">${uiIcon("right")}</span>
+      </button>
+      ${open ? html`<div class="cm-nopic-list" id="cm-nopic-list" role="list">
+        ${cameras.map((camera) => {
+          const framed = !isFullFrame(camera.viewport);
+          return html`<button type="button" role="listitem" class="cm-nopic-row" data-camera=${camera.entity_id} @click=${() => this.openCamera(camera)}>
+            <span class="cm-nopic-name">${camera.name}</span>
+            <small>${framed ? "Framed" : "Full frame"}</small>
+            <span class="cm-nopic-go" aria-hidden="true">${uiIcon("right")}</span>
+          </button>`;
+        })}
+      </div>` : nothing}
+    </section>`;
   }
 
   /** The camera's full frame cut to `viewport`, letterboxed into a well of
@@ -675,7 +851,7 @@ export class WaCamerasEditor extends LitElement {
     </figure>`;
   }
 
-  static override styles = [formStyles, chromeTokens, topBarStyles, inspectorStyles, css`
+  static override styles = [formStyles, chromeTokens, topBarStyles, inspectorStyles, pageFrameStyles, css`
     :host {
       display: flex;
       flex-direction: column;
@@ -699,8 +875,24 @@ export class WaCamerasEditor extends LitElement {
       padding: 0 0 10px;
       background: var(--wa-bg);
     }
-    .cm-title { display: inline-flex; align-items: center; gap: 10px; min-width: 0; padding-left: 4px; }
-    .cm-title > b { font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--wa-muted); white-space: nowrap; }
+    /* The bar: the page editor's, with the screen's name in its place. */
+    .cm-bar-name { flex: 0 1 auto; min-width: 0; margin: 0; padding: 0 6px; font-size: 18px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cm-meta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .pe-bar button.tb-btn.cm-refresh { border: 1px solid var(--wa-line-strong); background: var(--wa-card); color: var(--wa-ink); font-weight: 600; }
+    .pe-bar button.tb-btn.cm-refresh:hover { background: var(--wa-hover); }
+    .pe-bar button.tb-btn.tb-more { width: 32px; padding: 0; display: inline-grid; place-items: center; letter-spacing: .04em; }
+    .pe-bar .pe-bar-right { gap: 6px; }
+    /* On a phone: one row, the way back and Refresh without their words. */
+    .wa-bar.pe-bar.pe-compact { flex-wrap: nowrap; gap: 2px; min-height: 52px; padding: 6px 8px 6px 4px; }
+    .pe-compact .pe-bar-div, .pe-compact .cm-meta { display: none; }
+    .pe-compact button.tb-btn.pe-bar-back:has(> svg.ui-icon), .pe-compact button.tb-btn.cm-refresh { width: 32px; padding: 0; justify-content: center; flex: none; }
+    .pe-compact button.tb-btn.pe-bar-back > span, .pe-compact button.tb-btn.cm-refresh > span { display: none; }
+    .pe-compact .cm-bar-name { flex: 1 1 auto; font-size: 16.5px; padding: 0 4px; }
+    .pe-compact .pe-bar-right { gap: 2px; margin-left: 4px; }
+    .pe-compact .pe-saved > span, .pe-compact .pe-unsaved {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+    .wa-bar.pe-bar.pe-compact button.primary.save.pe-save { padding: 0 12px; margin: 0 2px; }
     .cm-crumb { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
     button.cm-back {
       display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px 0 4px; border-radius: 999px; cursor: pointer;
@@ -711,8 +903,7 @@ export class WaCamerasEditor extends LitElement {
     button.cm-back:disabled { opacity: .45; cursor: default; }
     .cm-cur { font-size: 14px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
     .cm-crumbline { display: flex; align-items: center; padding: 10px var(--cf-pad, 16px) 0; }
-    .wa-bar button.primary.save:disabled { opacity: .45; cursor: default; }
-    .cm-lead { margin: 10px var(--cf-pad, 16px) 0; font-size: 13px; color: var(--wa-muted); }
+    .wa-bar.in-head button.primary.save:disabled { opacity: .45; cursor: default; }
     .cm-note {
       display: flex; align-items: center; gap: 10px; margin: 10px var(--cf-pad, 16px) 0; padding: 10px 12px;
       border-radius: var(--wa-r-md, 12px); border: 1px solid var(--wa-line); background: var(--wa-card); font-size: 13px;
@@ -739,22 +930,68 @@ export class WaCamerasEditor extends LitElement {
     }
     .cm-empty > b { font-size: 15px; }
 
-    /* The list: one card per camera, the Watch app's blue on its lit
-       outline, and a green dot on a camera that is framed. */
-    .cm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; align-content: start; }
-    button.cm-card {
-      --c: var(--wa-hue-blue); --lo-fill: var(--wa-card); --lo-mid: var(--wa-card-mid);
-      display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 10px; text-align: left;
-      border-radius: var(--wa-lc-r, 10px); font: inherit; color: var(--wa-ink); cursor: pointer;
-      ${litOutline}
+    /* The list: the framed cameras, then the rest with a picture, each
+       group under a head like the Menus tab's (an icon square in its
+       colour, the title, how many, a thin line), then the cameras with no
+       picture as one row that opens. */
+    .cm-groups { display: flex; flex-direction: column; gap: 22px; padding: 4px 2px 12px; }
+    .cm-group { display: flex; flex-direction: column; gap: 12px; }
+    .cm-ghead { display: flex; align-items: center; gap: 11px; padding: 0 2px; }
+    .cm-ghead-ic {
+      flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+      background: var(--h); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .22);
     }
-    button.cm-card:hover { --lo-fill: var(--wa-hover); }
+    .cm-ghead-ic svg.ui-icon { width: 16px; height: 16px; }
+    .cm-ghead-t { margin: 0; font-size: 15px; font-weight: 620; color: var(--wa-ink); }
+    .cm-ghead-n { font-size: 13px; color: var(--wa-muted); white-space: nowrap; }
+    .cm-ghead-line { flex: 1; min-width: 12px; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--h) 45%, transparent), transparent); }
+    .cm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; align-content: start; }
+    button.cm-card {
+      display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; text-align: left;
+      border-radius: 18px; border: 1px solid var(--wa-line); background: var(--wa-card);
+      font: inherit; color: var(--wa-ink); cursor: pointer;
+    }
+    button.cm-card:hover { border-color: var(--wa-line-strong); background: var(--wa-hover); }
     button.cm-card:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-    .cm-card-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 0 2px 2px; }
+    .cm-card-pic { position: relative; display: block; }
+    .cm-card-pic > .cm-pic { border-radius: 0; }
+    .cm-badge {
+      position: absolute; left: 10px; top: 10px; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px;
+      border-radius: 8px; background: rgb(13 16 20 / .8); color: #fff; font-size: 11.5px; font-weight: 600;
+    }
+    .cm-badge > i { width: 7px; height: 7px; border-radius: 50%; background: var(--wa-hue-green); }
+    .cm-card-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 11px 14px 12px; }
     .cm-card-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .cm-card-name b { font-size: 14px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cm-card-name small { flex: none; margin-left: auto; font-size: 12.5px; color: var(--wa-muted); white-space: nowrap; }
     .cm-card-sub { font-size: 12.5px; color: var(--wa-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .cm-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--wa-green); }
+    /* No picture yet: one row with the names, that opens to list them. */
+    .cm-nopic { border-radius: 18px; border: 1px solid var(--wa-line); background: var(--wa-card); overflow: hidden; }
+    button.cm-nopic-h {
+      display: flex; align-items: center; gap: 13px; width: 100%; padding: 12px 16px 12px 14px; border: 0; background: none;
+      color: var(--wa-ink); font: inherit; text-align: left; cursor: pointer;
+    }
+    button.cm-nopic-h:hover { background: var(--wa-hover); }
+    button.cm-nopic-h:focus-visible { outline: none; box-shadow: inset var(--wa-ring); border-radius: 18px; }
+    .cm-nopic-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
+    .cm-nopic-t > b { font-size: 14px; font-weight: 600; }
+    .cm-nopic-t > small { font-size: 12.5px; color: var(--wa-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cm-nopic-n { flex: none; font-size: 12.5px; color: var(--wa-muted); font-variant-numeric: tabular-nums; }
+    .cm-nopic-ch { flex: none; display: inline-flex; color: var(--wa-muted); transition: transform .2s ease-out; }
+    .cm-nopic.open .cm-nopic-ch { transform: rotate(90deg); }
+    .cm-nopic.open .cm-nopic-t > small { display: none; }
+    .cm-nopic-list { display: flex; flex-direction: column; border-top: 1px solid var(--wa-line); }
+    button.cm-nopic-row {
+      display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 16px 0 55px; border: 0; background: none;
+      color: var(--wa-ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer;
+    }
+    button.cm-nopic-row + button.cm-nopic-row { border-top: 1px solid var(--wa-line); }
+    button.cm-nopic-row:hover { background: var(--wa-hover); }
+    button.cm-nopic-row:focus-visible { outline: none; box-shadow: inset var(--wa-ring); }
+    .cm-nopic-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    button.cm-nopic-row small { flex: none; font-size: 12px; color: var(--wa-muted); }
+    .cm-nopic-go { flex: none; display: inline-flex; color: var(--wa-muted); }
+    @media (prefers-reduced-motion: reduce) { .cm-nopic-ch { transition: none; } }
 
     /* A picture well: black, the crop centred in it, the full frame drawn
        inside the crop and clipped by it. */

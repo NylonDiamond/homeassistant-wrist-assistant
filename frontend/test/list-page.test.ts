@@ -209,9 +209,12 @@ describe("the list page's look", () => {
     expect(text).not.toContain("[dark]");
   });
 
-  it("no purple and no wash", () => {
+  it("no purple, and no wash: a gradient only in the chips' fade, a shape head's line and a card's dotted ground", () => {
     expect(text).not.toContain("purple");
-    expect(text).not.toContain("gradient");
+    const withGradient = text.split("}").filter((block) => block.includes("gradient")).map((block) => block.slice(0, block.indexOf("{")).trim().split("\n").at(-1)?.trim());
+    expect(withGradient).toEqual([".cl-chips", ".cl-ghead-line", ".pk-surface.pk-page .pk-card > .pk-card-pic"]);
+    const page = text.slice(text.indexOf(".cl-page {"), text.indexOf("}", text.indexOf(".cl-page {")));
+    expect(page).not.toContain("gradient");
   });
 
   it("draws every head button with a one pixel outline", () => {
@@ -220,27 +223,42 @@ describe("the list page's look", () => {
     expect(rule).toContain("border: 1px solid var(--wa-line-strong)");
   });
 
-  it("outlines the page's surface and lets the page scroll rather than the grid", () => {
+  it("draws no box round the list, as on the Menus tab, and lets the page scroll rather than the grid", () => {
     const sel = ".pk-surface.pk-page {";
     const rule = text.slice(text.indexOf(sel), text.indexOf("}", text.indexOf(sel)));
-    expect(rule).toContain("border: 1px solid var(--wa-line-strong)");
+    expect(rule).not.toContain("border");
+    expect(rule).not.toContain("background");
     expect(text).toContain(".pk-page > .pk-body { flex: none; overflow: visible;");
   });
 
-  it("wraps the device tabs on a phone, where the dialog's scroll sideways", () => {
+  it("gives the shape and the device chips a line each on a phone, both scrolling sideways", () => {
     const phone = text.slice(text.indexOf("@media (max-width: 640px)"));
-    const sel = ".pk-page .pk-tabs {";
-    expect(phone).toContain(sel);
-    const rule = phone.slice(phone.indexOf(sel), phone.indexOf("}", phone.indexOf(sel)));
-    expect(rule).toContain("flex-wrap: wrap");
-    expect(rule).toContain("overflow-x: visible");
-    expect(rule).toContain("mask-image: none");
+    expect(phone).toContain(".cl-shapes { order: 2; flex: 1 1 100%; }");
+    expect(phone).toContain(".cl-tabs { order: 3; flex: 1 1 100%; }");
+    expect(text).toContain("overflow-x: auto; scrollbar-width: none;");
   });
 
-  it("pins the head, the device tabs and the picking bar while the page scrolls, but not on a phone", () => {
-    expect(text).toContain(".pk-page > .pk-pin { position: sticky; top: calc(-1 * var(--cl-top, 0px)); z-index: 3; background: var(--wa-card); }");
+  it("pins the tool row and the picking bar while the page scrolls, but not on a phone", () => {
+    const sel = ".pk-page > .pk-pin {";
+    const rule = text.slice(text.indexOf(sel), text.indexOf("}", text.indexOf(sel)));
+    expect(rule).toContain("position: sticky; top: calc(-1 * var(--cl-top, 0px)); z-index: 3; background: var(--wa-bg);");
     const phone = text.slice(text.indexOf("@media (max-width: 640px)"));
     expect(phone).toContain(".pk-page > .pk-pin { position: static; }");
+  });
+
+  it("draws about six small cards to a row on a wide screen, two on a phone", () => {
+    expect(text).toContain(".pk-surface.pk-page .pk-grid { grid-template-columns: repeat(auto-fill, minmax(178px, 1fr));");
+    const phone = text.slice(text.indexOf("@media (max-width: 640px)"));
+    expect(phone).toContain(".pk-surface.pk-page .pk-grid { grid-template-columns: repeat(2, minmax(0, 1fr));");
+  });
+
+  it("says Not on a device in amber, on a card and on its chip", () => {
+    expect(text).toContain(".cl-on-t.none { color: var(--wa-amber); }");
+    expect(text).toContain(".cl-chip.amber { border-color: var(--wa-amber-line); color: var(--wa-amber); }");
+  });
+
+  it("sets no head in upper case", () => {
+    expect(text).not.toContain("text-transform: uppercase");
   });
 
   it("keys nothing on the dialog, so the dialog's frame never reaches the page", () => {

@@ -212,12 +212,22 @@ describe("a device's lineup on Home", () => {
 describe("Home's All devices", () => {
   it("stacks the tabs' own boards, embedded under one search, then complications, every-device and own parts", () => {
     const all = PANEL.slice(PANEL.indexOf("  private renderHomeAll() {"), PANEL.indexOf("  private renderHomeAllTable("));
-    const order = [`part("Pages"`, `part("Status pages"`, `part("Menus"`, `part("Complications and widgets"`, "part(HOME_LIBRARY_TITLE", `part("Each device's own"`];
+    const order = [`board("pages"`, `board("status_pages"`, `board("menus"`, `part("Complications and widgets"`, "part(HOME_LIBRARY_TITLE", `part("Each device's own"`];
     const at = order.map((p) => all.indexOf(p));
     for (const [i, n] of at.entries()) expect(n, order[i]).toBeGreaterThan(-1);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(all).toContain("embedded: true, searchText: q,");
     expect(all).toContain(`placeholder="Find a thing"`);
+  });
+
+  it("shows Pages, Status pages or Menus one at a time, picked in the head, with a way to each tab", () => {
+    const all = PANEL.slice(PANEL.indexOf("  private renderHomeAll() {"), PANEL.indexOf("  private renderHomeAllTable("));
+    expect(all).toContain("<h2>All devices</h2>");
+    expect(all).toContain(`<div class="ha-seg" role="group" aria-label="Show">`);
+    expect(all).toContain(`aria-pressed=\${show === b.key ? "true" : "false"}`);
+    expect(all).toContain("?hidden=${show !== key}");
+    expect(all).toContain("Open in ${label}");
+    for (const tab of ["ALL_PAGES_PATH", "ALL_STATUS_PAGES_PATH", "ALL_MENUS_PATH"]) expect(all).toContain(`tab: ${tab} }`);
   });
 
   it("puts a lock in every box of what is on every device, and watch only for an iPhone's Voice", () => {

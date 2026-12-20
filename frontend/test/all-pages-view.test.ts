@@ -92,14 +92,14 @@ describe("the Pages tab", () => {
     for (const gone of ["pk-tab", ">Device<", "Watches (", "Link", "Not linked", "Same as"]) expect(text).not.toContain(gone);
   });
 
-  it("filters the cards by device with a row of tabs, in the device's own order, with no order to drag", async () => {
+  it("filters the cards by device with one row of chips, in the device's own order, with no order to drag", async () => {
     const t = tab();
     t.el.onFocus = (o: string | undefined) => { t.el.focusOwner = o; };
     showCards(t);
     await t.ready();
-    expect(t.whole()).toContain(`class="pk-tabs"`);
-    expect(t.whole()).toMatch(/pk-tab-name">All<\/span>\s*<span class="pk-tab-count">5</);
-    expect(t.whole()).toMatch(/pk-tab-name">Jesse Apple Watch<\/span>\s*<span class="pk-tab-count">2</);
+    expect(t.whole()).toContain(`class="ap-tabs"`);
+    expect(t.whole()).toMatch(/ap-chip-name">All<\/span><b class="ap-chip-n">5</);
+    expect(t.whole()).toMatch(/ap-chip-name">Jesse Apple Watch<\/span><b class="ap-chip-n">2</);
     expect(cardKeys(t.whole())).toHaveLength(5);
     t.call("pickTab", JESSE);
     expect(t.el.focusOwner).toBe(JESSE);
@@ -107,8 +107,12 @@ describe("the Pages tab", () => {
     expect(cardKeys(t.whole())).toEqual([SMART, PAGE1].map((id) => id.toUpperCase()));
     expect(t.whole()).not.toContain("<table");
     expect(t.whole()).not.toContain("Drag to order");
+    // Multi select and Screens differ are in the ··· menu by the search.
+    expect(t.whole()).not.toContain("Multi select");
+    t.el.moreOpen = true;
     expect(t.whole()).toContain("Multi select");
     expect(t.whole()).toContain("Screens differ");
+    t.el.moreOpen = false;
     t.call("pickTab", "all");
     expect(t.el.focusOwner).toBeUndefined();
     expect(cardKeys(t.whole())).toHaveLength(5);
@@ -119,7 +123,8 @@ describe("the Pages tab", () => {
     t.el.onFocus = (o: string | undefined) => { t.el.focusOwner = o; };
     showCards(t);
     await t.ready();
-    expect(t.whole()).toContain("pk-tab chip");
+    expect(t.whole()).toContain("ap-chip amber");
+    expect(t.whole()).toContain(">1 not on a device<");
     t.call("pickTab", SHELF_TAB);
     expect(cardKeys(t.whole())).toEqual([LONELY.toUpperCase()]);
     // A device's tab takes over from it.
@@ -136,10 +141,10 @@ describe("the Pages tab", () => {
     t.call("pickTab", JESSE);
     t.call("setView", "board");
     expect(t.whole()).toContain("Drag to order");
-    expect(t.whole()).not.toContain(`class="pk-tabs"`);
+    expect(t.whole()).not.toContain(`class="ap-tabs"`);
     t.call("setView", "cards");
     expect(t.el.focusOwner).toBe(JESSE);
-    expect(t.whole()).toContain(`class="pk-tabs"`);
+    expect(t.whole()).toContain(`class="ap-tabs"`);
     expect(cardKeys(t.whole())).toHaveLength(2);
   });
 
@@ -150,18 +155,18 @@ describe("the Pages tab", () => {
     await t.ready();
     // The way in from a device's own screens: the view stays Cards.
     t.el.focusOwner = CHEN;
-    expect(t.whole()).toContain(`class="pk-tabs"`);
+    expect(t.whole()).toContain(`class="ap-tabs"`);
     t.el.focusOwner = undefined;
     // The Focus pill: the column, while the view kept is still Cards.
     t.call("setFocus", CHEN);
     expect(t.whole()).toContain("Drag to order");
     // Another device, from its own screens: its cards.
     t.el.focusOwner = JESSE;
-    expect(t.whole()).toContain(`class="pk-tabs"`);
+    expect(t.whole()).toContain(`class="ap-tabs"`);
     // Back to the column, then Cards: the pill's wish is over.
     t.call("setFocus", CHEN);
     t.call("setView", "cards");
-    expect(t.whole()).toContain(`class="pk-tabs"`);
+    expect(t.whole()).toContain(`class="ap-tabs"`);
   });
 
   it("draws an iPhone's tab with the iPhone's picture and a watch's with the watch's, and a card's icons still swap it", async () => {
@@ -172,7 +177,7 @@ describe("the Pages tab", () => {
     const cardOf = () => {
       const cards = t.whole();
       const card = cards.slice(cards.indexOf(`data-card=${PAGE1}`));
-      return card.slice(0, card.indexOf("lt-ticks"));
+      return card.slice(0, card.indexOf("ap-meta"));
     };
     t.call("pickTab", PHONE);
     expect(cardKeys(t.whole())).toContain(PAGE1.toUpperCase());
@@ -192,9 +197,9 @@ describe("the Pages tab", () => {
     t.call("pickTab", CHEN);
     expect(cardKeys(t.whole())).toEqual([]);
     expect(t.whole()).toContain("No pages on Chen Watch yet.");
-    // A device with nothing on it folds behind +N more until it is picked.
+    // A device with nothing on it keeps its chip in the row.
     t.call("pickTab", "all");
-    expect(t.whole()).toContain("+1 more");
+    expect(t.whole()).toMatch(/ap-chip-name">Chen Watch<\/span><b class="ap-chip-n">0</);
     t.call("startSelect");
     const lonely = (t.el.lib as { library: { pages: { id: string; name: string }[] } }).library.pages.find((e) => e.id === LONELY)!;
     t.call("pick", lonely, false);
@@ -228,7 +233,7 @@ describe("the Pages tab", () => {
     resetLaterForTest();
   });
 
-  it("reads the library once and draws a card per page with a tick per device, and no Devices, Link or Add to", async () => {
+  it("reads the library once and draws a card per page with its devices as dots, a tick per device in their list, and no Devices, Link or Add to", async () => {
     const t = tab();
     showCards(t);
     await t.ready();
@@ -238,10 +243,24 @@ describe("the Pages tab", () => {
     const text = t.whole();
     expect(text).toContain("5 pages in your home. Each watch and phone shows the pages ticked for it, and an edit shows everywhere.");
     expect(text.split(`class="ap-card `).length - 1).toBe(5);
-    expect(text).toContain("lt-chip on");
-    expect(text).toContain("lt-chip off");
-    expect(text).toContain("<em>hidden</em>");
-    expect(text).toContain("Multi select");
+    // A card's devices are dots and a word; a page on no device is dashed.
+    expect(text).toContain(`class="md-dots"`);
+    expect(text).toContain(">2 devices<");
+    expect(text).toMatch(/class="ap-card none /);
+    expect(text).toContain(`class="ap-on-t none">Not on a device<`);
+    expect(text).not.toContain("md-row");
+    expect(text).not.toContain(">Manage<");
+    // Pressed, the dots open a box per device.
+    t.el.devicesOpen = PAGE1.toUpperCase();
+    const open = t.whole();
+    expect(open).toContain("Which devices show this page?");
+    expect(open).toContain(`class="md-row on `);
+    expect(open).toMatch(/class="md-row  " role="checkbox"\s*aria-checked=false/);
+    expect(open).toContain(`<small class="md-side">hidden</small>`);
+    t.el.devicesOpen = undefined;
+    expect(text).not.toContain("Multi select");
+    t.el.moreOpen = true;
+    expect(t.whole()).toContain("Multi select");
     expect(text).toContain("Search by name");
     expect(text).toContain("Click a page to edit it. Tick a device to show the page there. The tiles are the same everywhere; the watch and the phone each arrange them.");
     for (const gone of ["ap-dev-open", ">Devices<", "Link", "Not linked", "Same as", "Add to…", "Remove from…", "Add all"]) expect(text).not.toContain(gone);
@@ -260,17 +279,21 @@ describe("the Pages tab", () => {
     const row = board.slice(board.indexOf(`data-row=${PAGE1.toUpperCase()}`));
     expect(row.slice(0, row.indexOf("</tr>"))).toContain(`title=Jesse Apple Watch skips Map and Garden: only a phone shows them.>skips 2</em>`);
     showCards(t);
-    const text = t.whole();
-    const card = text.slice(text.indexOf(`data-card=${PAGE1}`));
-    const ticks = card.slice(card.indexOf("lt-ticks"), card.indexOf("</wa-chip-row>"));
+    // The card's list of devices says it beside the watch's name.
+    const rowOf = (owner: string) => {
+      const text = t.whole();
+      const row = text.slice(text.indexOf(`data-owner=${owner}`));
+      return row.slice(0, row.indexOf("</button>"));
+    };
+    t.el.devicesOpen = PAGE1.toUpperCase();
     // Chen Watch does not hold the page, so it skips nothing.
-    expect(ticks).toContain(`Chen Watch</span></button>`);
-    const skips = `<em class="lt-skips" title=Jesse Apple Watch skips Map and Garden: only a phone shows them.>skips 2</em>`;
-    expect(ticks).toContain(`Jesse Apple Watch</span><em>hidden</em>${skips}</button>`);
-    expect(ticks).not.toMatch(/iPhone 15 Pro<\/span><em class="lt-skips"/);
+    expect(rowOf(CHEN)).not.toContain("skips");
+    const skips = `<small class="md-side warn" title=Jesse Apple Watch skips Map and Garden: only a phone shows them.>skips 2</small>`;
+    expect(rowOf(JESSE)).toContain(`<small class="md-side">hidden</small>${skips}`);
+    expect(rowOf(PHONE)).not.toContain("skips");
     // A page a watch draws whole says nothing.
-    const lights = text.slice(text.indexOf(`data-card=${LIGHTS}`));
-    expect(lights.slice(0, lights.indexOf("</wa-chip-row>"))).not.toContain("lt-skips");
+    t.el.devicesOpen = LIGHTS.toUpperCase();
+    expect(rowOf(JESSE)).not.toContain("skips");
   });
 
   it("crops a page's picture to its tiles", async () => {
@@ -568,9 +591,14 @@ describe("the Pages tab", () => {
     expect(row(PAGE1)).toContain(`<span class="ap-pics">`);
     expect(row(PAGE1).split("lr-pic").length - 1).toBeGreaterThanOrEqual(2);
     expect(row(LIGHTS)).toContain("Watch only");
-    expect(board).toContain(">Screens differ</button>");
+    // Screens differ is in the ··· menu by the search, and while it is on it
+    // shows as a chip in the tool row.
+    t.el.moreOpen = true;
+    expect(t.whole()).toContain(">Screens differ</span></button>");
+    t.el.moreOpen = false;
     t.el.screensFilter = "differ";
     board = t.whole();
+    expect(board).toContain(`class="ap-chip ap-filter-chip on" data-filter="differ"`);
     expect(board.split(`<tr class=bd-row `).length - 1).toBe(1);
     expect(board).toContain(`data-row=${PAGE1.toUpperCase()}`);
     // Cards: one picture with an icon per screen, and the line under the name.
@@ -579,9 +607,10 @@ describe("the Pages tab", () => {
     const cardOf = (id: string) => {
       const cards = t.whole();
       const card = cards.slice(cards.indexOf(`data-card=${id}`));
-      return card.slice(0, card.indexOf("lt-ticks"));
+      return card.slice(0, card.indexOf("ap-meta"));
     };
-    expect(cardOf(PAGE1)).toContain(`<small class="ap-screens">Phone arranged differently</small>`);
+    // The line is a small tag on the picture.
+    expect(cardOf(PAGE1)).toContain(`<span class="ap-tag ap-screens">Phone arranged differently</span>`);
     expect(cardOf(PAGE1)).not.toContain("ap-card-pics");
     expect(cardOf(PAGE1)).not.toContain("ap-pic-phone");
     expect(cardOf(PAGE1).match(/<button[^>]*data-card-screen=/g)).toHaveLength(2);
@@ -615,7 +644,7 @@ describe("the Pages tab", () => {
     const cardOf = () => {
       const cards = t.whole();
       const card = cards.slice(cards.indexOf(`data-card=${PAGE1}`));
-      return card.slice(0, card.indexOf("lt-ticks"));
+      return card.slice(0, card.indexOf("ap-meta"));
     };
     expect(cardOf()).not.toContain("ap-pic-phone");
     expect(cardOf()).toContain("blob:tile-photo");
@@ -624,11 +653,12 @@ describe("the Pages tab", () => {
     expect(cardOf()).toContain("blob:tile-photo");
   });
 
-  it("shows the update card once, until it is dismissed", async () => {
+  it("shows the update note once, as a small line under the head, until it is dismissed", async () => {
     const t = tab();
     showTab(t, "all");
     await t.ready();
     expect(t.whole()).toContain(twoScreensCardText());
+    expect(t.whole()).toContain(`<p class="ap-tip" role="note">`);
     dismissTwoScreensCard();
     expect(t.whole()).not.toContain(twoScreensCardText());
     // The Status pages tab never shows it.

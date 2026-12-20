@@ -1111,7 +1111,8 @@ export class WaRoomsEditor extends LitElement {
     // A new watch: the ready screen under the new watch line, with no stored
     // copy for the foot bar to tell of.
     if (record.revision <= 0) return html`${this.barHost === undefined ? renderNewWatchBanner(this.device) : nothing}${renderRoomsBody(host)}`;
-    return html`${renderRoomsBody(host)}${this.renderFoot(record, draft)}`;
+    // History is the last row of the body's last list, not a bar of its own.
+    return renderRoomsBody({ ...host, foot: this.renderFoot(record, draft) });
   }
 
   private renderFoot(record: WatchConfigRecord, draft: RoomsDraft): TemplateResult {

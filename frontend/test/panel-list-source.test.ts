@@ -44,8 +44,10 @@ describe("one picker surface, two forms", () => {
 
   it("leaves the dialog's title and Close out of the page, and gives the page its Escape", () => {
     const surface = method("  private renderPickerSurface(form: PickerForm) {");
-    expect(surface).toContain("${page ? nothing : html`<h2>Your complications");
-    expect(surface).toContain('${page ? nothing : html`<button class="icon" title="Close"');
+    // The page draws its own tool row; the dialog keeps its head.
+    expect(surface).toContain("const top = page\n      ? html`${this.renderListTools(tabs, tab, searched)}");
+    expect(surface.indexOf("this.renderListTools(")).toBeLessThan(surface.indexOf("<h2>Your complications"));
+    expect(surface.indexOf("this.renderListTools(")).toBeLessThan(surface.indexOf('<button class="icon" title="Close"'));
     expect(surface).toContain("@keydown=${this.pickerPageKey}");
     expect(surface).toContain("this.renderPickerFoot(page)");
   });
@@ -244,21 +246,27 @@ describe("the list page", () => {
     expect(start).not.toContain("startRecent");
   });
 
-  it("puts New, Gallery and Import at the head, for everyone", () => {
+  it("puts the search, Gallery and import, and New at the head, for everyone", () => {
     const page = method("  private renderListPage() {");
     expect(page).toContain("href=${GALLERY_PAGE}");
-    expect(page).toContain('<button class="cl-btn cl-import"');
+    expect(page).toContain('class="row cl-pop-row cl-import"');
     expect(page).toContain('<button class="cl-btn cl-new"');
+    expect(page).toContain("<span>Gallery and import</span>");
     expect(page).not.toContain("admin");
     expect(page).toContain("this.openNewDialog()");
     expect(page).toContain("this.openImportDialog()");
-    expect(page.indexOf("cl-new")).toBeLessThan(page.indexOf("cl-gallery"));
-    expect(page.indexOf("cl-gallery")).toBeLessThan(page.indexOf("cl-import"));
+    // Search, then the small menu (Online gallery, Import), then the one
+    // filled button.
+    const at = (s: string) => page.indexOf(s);
+    expect(at("this.renderPickerSearch()")).toBeLessThan(at("cl-btn cl-bring"));
+    expect(at("cl-btn cl-bring")).toBeLessThan(at("cl-pop-row cl-gallery"));
+    expect(at("cl-pop-row cl-gallery")).toBeLessThan(at("cl-pop-row cl-import"));
+    expect(at("cl-pop-row cl-import")).toBeLessThan(at("cl-btn cl-new"));
   });
 
-  it("moves Board and Cards into the card toolbar, for both views", () => {
+  it("moves Board and Cards into the tool row, for both views", () => {
     expect(method("  private renderListPage() {")).not.toContain("renderViewSwitch");
-    expect(method("  private renderPickerSurface(")).toContain('renderViewSwitch(phoneView("complications", this.compView)');
+    expect(method("  private renderListTools(")).toContain('renderViewSwitch(phoneView("complications", this.compView)');
     // The board says Board on a focused device too, so Cards is one click away.
     expect(method("  private renderCompBoard(")).toContain('renderViewSwitch("board", (v) => this.setCompView(v), "complications")');
   });
@@ -270,9 +278,53 @@ describe("the list page", () => {
     expect(look).not.toContain("Shape only");
   });
 
+  it("keeps Preview and Multi select in the page's ··· menu", () => {
+    const more = method("  private renderListMore() {");
+    for (const word of ["Preview", "In a face", "Close up", "Multi select"]) expect(more, word).toContain(word);
+    expect(more).toContain("this.setPickerBare(false)");
+    expect(more).toContain("this.setPickerBare(true)");
+    expect(more).toContain("this.setPickerSelecting(!picking)");
+  });
+
+  it("draws the page's tool row as one line: the view, the shape, the device chips, then ···", () => {
+    const tools = method("  private renderListTools(");
+    expect(tools.indexOf("renderViewSwitch(")).toBeLessThan(tools.indexOf("this.renderListShapes("));
+    expect(tools.indexOf("this.renderListShapes(")).toBeLessThan(tools.indexOf("this.renderListChips("));
+    expect(tools.indexOf("this.renderListChips(")).toBeLessThan(tools.indexOf("this.renderListMore()"));
+    expect(method("  private renderListShapes(")).toContain('"All shapes"');
+    const chips = method("  private renderListChips(");
+    expect(chips).toContain("splitPickerTabs(tabs, current)");
+    expect(chips).toContain("+${row.more.length} more");
+    expect(chips).toContain("shelfChipText(row.shelf.count)");
+    expect(chips).toContain('role="tab"');
+    expect(chips).toContain('aria-controls="pk-tabpanel"');
+  });
+
+  it("heads each shape like the Menus tab on the page, and keeps the dialog's caption", () => {
+    const groups = method("  private renderPickerGroups(");
+    expect(groups).toContain("const page = this.pickerPageForm;");
+    expect(groups).toContain('class="cl-ghead"');
+    expect(groups).toContain("shapeHeadLine(");
+    expect(groups).toContain('class="pk-box-top"');
+  });
+
+  it("opens a page card from anywhere on it, with its devices as dots in its foot", () => {
+    const card = method("  private renderPickerCard(");
+    expect(card).toContain("@click=${page ? (e: Event) => this.listCardClick(e, hit) : nothing}");
+    expect(card).toContain("page ? this.renderListCardFoot(row, cardKey, hit)");
+    const foot = method("  private renderListCardFoot(");
+    expect(foot).toContain("cardDevicesWord(");
+    expect(foot).toContain("this.openPickerDup(cardKey)");
+    expect(foot).toContain("data-dup=${cardKey}");
+    expect(method("  private listCardClick(")).toContain('closest("button, a, input, label, .pk-dup-menu, .pk-card-acts")');
+  });
+
   it("searches by entity on both views, with the field saying so", () => {
-    expect(method("  private renderPickerSurface(")).toContain("COMP_SEARCH_PLACEHOLDER");
-    expect(method("  private renderCompBoard(")).toContain("placeholder=${COMP_SEARCH_PLACEHOLDER}");
+    expect(method("  private renderPickerSearch() {")).toContain("COMP_SEARCH_PLACEHOLDER");
+    expect(method("  private renderPickerSurface(")).toContain("this.renderPickerSearch()");
+    // One field in the page's head, for Cards and Board both.
+    expect(method("  private renderListPage() {")).toContain("this.renderPickerSearch()");
+    expect(method("  private renderCompBoard(")).not.toContain("pk-search");
     expect(method("  private pickerMatches(")).toContain("designTextMatches(this.searchTextOf(copy.item.record), query");
   });
 

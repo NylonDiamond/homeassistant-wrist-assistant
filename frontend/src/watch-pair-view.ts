@@ -647,14 +647,16 @@ export class PairWatchCard {
     </section>`;
   }
 
-  /** "What are you pairing?": two large outlined answers, each with its
-   * glyph and one line on how it pairs, and whose a paired device is. */
+  /** "What are you pairing?": two cards in their own colour, each with its
+   * glyph in a filled square and one line on how it pairs, and whose a
+   * paired device is. In the dialog the question is for a screen reader
+   * only: the dialog's head already says it. */
   private renderChoice() {
-    return html`<h3 class="ws-pair-title">${PAIR_CHOICE_TITLE}</h3>
+    return html`<h3 class="ws-pair-title ws-pair-ask">${PAIR_CHOICE_TITLE}</h3>
       <div class="ws-pair-choices">
         ${PAIR_CHOICES.map((c, i) => html`<button type="button" class="ws-pair-choice ${c.choice}" ?autofocus=${i === 0}
             @click=${() => this.choose(c.choice)}>
-            ${uiIcon(c.choice === "iphone" ? "phone" : "watch")}<b>${c.label}</b><span>${c.line}</span></button>`)}
+            <span class="ws-pair-ic" aria-hidden="true">${uiIcon(c.choice === "iphone" ? "phone" : "watch")}</span><b>${c.label}</b><span>${c.line}</span></button>`)}
       </div>
       <p class="hint keep ws-pair-note">${pairChoiceNote(mayPairForOthers(this.hass?.user))}</p>
       <p class="hint keep ws-pair-note">${OLD_APP_PAIR_NOTE}</p>`;
@@ -1043,22 +1045,36 @@ const pairNextStyles = css`
  * The step's main action is outlined green, every other button a neutral
  * hairline or none. */
 export const pairCardStyles = css`
+  /* A step's head, in sentence case. */
   .ws-pair .ws-pair-title {
-    margin: 2px 0 12px; font-size: 11px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--wa-ink);
+    margin: 2px 0 12px; font-size: 15px; font-weight: 650; letter-spacing: -.01em; color: var(--wa-ink);
   }
+  /* In the dialog the question is said by its head: kept for a screen reader. */
+  .ws-pair.bare .ws-pair-ask {
+    position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  /* Watch and Phone: a card each, in a faint tint of its own colour, with its
+     glyph in a filled square, as the device page's group heads have. */
   .ws-pair-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; }
   .ws-pair button.ws-pair-choice {
-    display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 148px; box-sizing: border-box; padding: 16px;
-    border-radius: 14px; border: 1px solid var(--wa-line-strong); background: var(--wa-card); color: var(--wa-ink);
+    --h: var(--wa-hue-purple);
+    display: flex; flex-direction: column; align-items: flex-start; gap: 8px; box-sizing: border-box; padding: 16px;
+    border-radius: 18px; border: 1px solid var(--wa-line); color: var(--wa-ink);
+    background: color-mix(in srgb, var(--h) 7%, var(--wa-card));
     font: inherit; text-align: left; cursor: pointer; transition: border-color .12s ease-out, background-color .12s ease-out;
   }
-  .ws-pair button.ws-pair-choice:hover { border-color: var(--wa-green); background: var(--wa-hover); }
+  .ws-pair button.ws-pair-choice.iphone { --h: var(--wa-hue-blue); }
+  .ws-pair button.ws-pair-choice:hover { border-color: var(--h); background: color-mix(in srgb, var(--h) 12%, var(--wa-card)); }
   .ws-pair button.ws-pair-choice:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .ws-pair button.ws-pair-choice svg.ui-icon { width: 28px; height: 28px; margin-bottom: 4px; color: var(--wa-green); }
-  .ws-pair button.ws-pair-choice.iphone svg.ui-icon { color: var(--wa-hue-blue); }
-  .ws-pair button.ws-pair-choice b { font-size: 15px; font-weight: 500; }
-  .ws-pair button.ws-pair-choice span { font-size: 13px; line-height: 1.45; color: var(--wa-muted); overflow-wrap: anywhere; }
-  .ws-pair .hint.ws-pair-note { margin: 12px 0 0; }
+  .ws-pair .ws-pair-ic {
+    flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; margin-bottom: 4px;
+    background: var(--h); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(0 0 0 / .18);
+  }
+  .ws-pair .ws-pair-ic svg.ui-icon { width: 20px; height: 20px; }
+  .ws-pair button.ws-pair-choice b { font-size: 15px; font-weight: 650; }
+  .ws-pair button.ws-pair-choice > span:not(.ws-pair-ic) { font-size: 12.5px; line-height: 1.45; color: var(--wa-muted); overflow-wrap: anywhere; }
+  .ws-pair .hint.ws-pair-note { margin: 12px 2px 0; font-size: 12px; line-height: 1.45; color: var(--wa-muted); }
+  .ws-pair .hint.ws-pair-note + .hint.ws-pair-note { margin-top: 6px; }
   .ws-pair-foot {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--wa-line);
   }

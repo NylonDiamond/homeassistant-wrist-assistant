@@ -59,9 +59,10 @@ import {
   type VoiceViewHost,
   defaultEngineChoices,
   pickVoicePhrase,
-  renderPhrasesCard,
-  renderVoiceInspector,
+  renderPhrasesSection,
+  renderVoiceGroup,
   renderVoiceScreen,
+  renderWatchVoiceSection,
   voicePhraseColorCss,
   voicePick,
   watchVoiceOptions,
@@ -466,31 +467,39 @@ function host(document: VoiceDocument, voices: WatchVoiceInfo[] = [], voicesStat
 }
 
 describe("the views", () => {
-  it("list the phrases with Add, and say the cap", () => {
-    const card = flat(renderPhrasesCard(host(CONFIGURED)));
+  it("list the phrases as rows with Add a phrase, and say the cap", () => {
+    const card = flat(renderPhrasesSection(host(CONFIGURED)));
     expect(card).toContain("3 of 8");
-    expect(card.split(`<div class="layer vo-phrase-row`).length - 1).toBe(3);
-    expect(card).toContain(">Bedtime</span></b>");
-    expect(flat(renderPhrasesCard(host(watchVoiceDefaults())))).toContain("No phrases yet.");
+    expect(card.split(`<div class="vo-phrase `).length - 1).toBe(3);
+    expect(card).toContain("<b>Bedtime</b>");
+    expect(card).toContain("Speak from List · tap to edit");
+    expect(card).toContain("Add a phrase");
+    expect(flat(renderPhrasesSection(host(watchVoiceDefaults())))).toContain("No phrases yet.");
   });
 
-  it("show the defaults until a phrase is picked, then the phrase's cards", () => {
+  it("draw small sentence-case sections, and open a picked phrase in place with its preview", () => {
     const h = host(CONFIGURED);
     expect(voicePick(h)).toEqual({ section: "defaults" });
-    expect(flat(renderVoiceInspector(h))).toContain(">Defaults</span>");
+    const closed = flat(renderVoiceGroup(h));
+    for (const title of ["Defaults", "Phrases", "Watch voice"]) expect(closed).toContain(`<h4>${title}</h4>`);
+    expect(closed).not.toContain("Collapse all");
+    expect(closed).not.toContain(`class="vo-screen"`);
     pickVoicePhrase(h, BEDTIME);
-    const text = flat(renderVoiceInspector(h));
-    expect(text).toContain(">Phrase</span>");
-    expect(text).toContain(">Speech<");
-    expect(text).toContain(">Look<");
+    const text = flat(renderVoiceGroup(h));
+    expect(text).toContain(`aria-label="Phrase"`);
+    expect(text).toContain(">Speech</h5>");
+    expect(text).toContain(">Look</h5>");
+    expect(text).toContain(`class="vo-screen"`);
+    expect(text.split(`class="vo-screen"`).length - 1).toBe(1);
   });
 
-  it("hide a phrase's icon in its Look card unless it shows as an icon, keeping Color and the stored icon", () => {
+  it("hide a phrase's icon in its Look rows unless it shows as an icon, keeping Color and the stored icon", () => {
     const look = (id: string) => {
       const h = host(CONFIGURED);
       pickVoicePhrase(h, id);
-      const text = flat(renderVoiceInspector(h));
-      return text.slice(text.indexOf(`aria-label="Look"`));
+      const text = flat(renderPhrasesSection(h));
+      const at = text.indexOf(`aria-label="Look"`);
+      return text.slice(at, text.indexOf(`aria-label="Speech"`, at));
     };
     // Bedtime shows by its label; Dinner by its icon.
     const bedtime = look(BEDTIME);
@@ -506,8 +515,7 @@ describe("the views", () => {
 
   it("say the watch has sent no voices yet", () => {
     const h = host(CONFIGURED, [], "ready");
-    h.uiState.set("vo:pick", "watch");
-    expect(flat(renderVoiceInspector(h))).toContain(WATCH_VOICES_EMPTY_TEXT);
+    expect(flat(renderWatchVoiceSection(h))).toContain(WATCH_VOICES_EMPTY_TEXT);
   });
 
   it("draw Pick from List on the watch, a text phrase by its label", () => {
