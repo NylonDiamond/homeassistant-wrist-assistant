@@ -245,8 +245,10 @@ export const fitFoldStyles = css`
   .ff-b { padding: 0 14px 16px; min-width: 0; animation: ts-reveal .18s ease-out; }
   .ff-b[hidden] { display: none; }
   /* What a section holds stands on its tint: no card of its own. */
-  .ff-b :is(.ts-sec, .ts-top-row, .ts-grp, .ts-run) { background: transparent !important; box-shadow: none !important; border-color: transparent !important; }
+  .ff-b :is(.ts-top, .ts-sec, .ts-top-row, .ts-grp, .ts-run) { background: transparent !important; box-shadow: none !important; border-color: transparent !important; }
   .ff-b .ts-run-h, .ff-b > .ts-grp > .ts-grp-h, .ff-b > .pe-pg-devs > .ts-top-lab { display: none; }
   .ff-b :is(.ts-top-row, .ts-sec) + :is(.ts-top-row, .ts-sec) { border-top: 1px solid color-mix(in srgb, var(--h) 16%, transparent) !important; border-radius: 0; }
+  /* The page's Layout: one well per screen, in the section's tint. */
+  .ff-b .settings-devices .pe-screen-lines { background: color-mix(in srgb, var(--h) 9%, light-dark(#fff, #12151a)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--h) 16%, transparent); }
   @media (prefers-reduced-motion: reduce) { .ff-b { animation: none; } .ff-ch, .ff-j { transition: none; } }
 `;
