@@ -587,7 +587,7 @@ export class HomeMapEditPage implements HomeMapPart {
         key: HOME_MAP_SIDE_FOLDS.tips, title: "Keys and tips", short: "Keys", icon: "keyboard", hue: SIDE_HUE.tips,
         summary: fit.met ?? "Clicks and keys", body: this.tipsBody(),
       },
-    ], `floor:${floor.id}`, () => ctx.redraw(), "hme-side");
+    ], `floor:${floor.id}`, () => ctx.redraw(), "hme-folds");
   }
 
   /** The lamp chooser, or the furniture picker (its scrim clear, and its

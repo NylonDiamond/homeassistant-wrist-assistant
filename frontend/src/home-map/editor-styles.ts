@@ -399,21 +399,21 @@ export const editorStyles = css`
   /* The kit is fit-folds.ts; here the jump row stands on the page and what
      a section holds loses its own card frame. */
   .hme-insp { --ff-bg: var(--wa-bg); }
-  .hme-side { flex: none; }
-  .hme-side .ff-b { display: flex; flex-direction: column; gap: 10px; }
-  .hme-side .ff-b[hidden] { display: none; }
-  .hme-side .ff-b > .hme-card { background: none; border: 0; box-shadow: none; padding: 0; }
-  .hme-side .ff-b > .hme-card > .hme-h { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--wa-ink); }
-  .hme-side .hme-rooms { margin: -4px -8px 0; }
-  .hme-side .hme-rooms .hme-ly-main { min-height: 34px; }
-  .hme-side .hme-rooms .hme-ly-nm { color: var(--wa-ink); font-size: 13.5px; }
-  .hme-side .hme-rooms .hme-ly-end { font-size: 12.5px; max-width: 60%; }
-  .hme-side .hme-checks { display: flex; flex-direction: column; gap: 10px; }
-  .hme-side .hme-checks .hme-fix + .hme-fix { margin-top: 0; }
-  .hme-side .hme-fix { background: none; border: 0; padding: 0; border-radius: 0; }
-  .hme-side .hme-fix + .hme-fix { padding-top: 12px; border-top: 1px solid var(--wa-line); }
-  .hme-side .hme-fix-dot { display: none; }
-  .hme-side .hme-checks .hme-hint { margin: 0; }
+  .hme-folds { flex: none; }
+  .hme-folds .ff-b { display: flex; flex-direction: column; gap: 10px; }
+  .hme-folds .ff-b[hidden] { display: none; }
+  .hme-folds .ff-b > .hme-card { background: none; border: 0; box-shadow: none; padding: 0; }
+  .hme-folds .ff-b > .hme-card > .hme-h { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--wa-ink); }
+  .hme-folds .hme-rooms { margin: -4px -8px 0; }
+  .hme-folds .hme-rooms .hme-ly-main { min-height: 34px; }
+  .hme-folds .hme-rooms .hme-ly-nm { color: var(--wa-ink); font-size: 13.5px; }
+  .hme-folds .hme-rooms .hme-ly-end { font-size: 12.5px; max-width: 60%; }
+  .hme-folds .hme-checks { display: flex; flex-direction: column; gap: 10px; }
+  .hme-folds .hme-checks .hme-fix + .hme-fix { margin-top: 0; }
+  .hme-folds .hme-fix { background: none; border: 0; padding: 0; border-radius: 0; }
+  .hme-folds .hme-fix + .hme-fix { padding-top: 12px; border-top: 1px solid var(--wa-line); }
+  .hme-folds .hme-fix-dot { display: none; }
+  .hme-folds .hme-checks .hme-hint { margin: 0; }
   @keyframes ts-reveal { from { opacity: 0; transform: translateY(-5px); } }
   .hme-fit-foot { color: var(--wa-faint); font-size: 12px; padding: 2px 6px; }
   /* A folded card: its title and a short value, opened by a click. */
