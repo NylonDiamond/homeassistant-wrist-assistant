@@ -333,7 +333,7 @@ export const WATCH_PHONE_KEY_WORDS: Readonly<Record<WatchPhoneKey, { title: stri
   tileControl: {
     title: "Under your finger",
     label: "This tile is a",
-    help: "A slider sets the brightness when you slide up or down on the tile. A tap still turns the light on or off. A longer hold still opens its controls.",
+    help: "Hold a slider for a moment, then slide up or down to set the brightness. A tap still turns the light on or off. A longer hold still opens its controls.",
   },
 };
 
