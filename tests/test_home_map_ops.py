@@ -651,6 +651,25 @@ def test_an_entity_says_its_category_and_whether_it_is_hidden(env) -> None:
     assert rows["lock.side_door"]["entity_category"] is None
 
 
+def test_other_names_are_sent_only_where_there_are_some(env) -> None:
+    # No registry entry and no aliases: the key is not there at all.
+    rows = {row["id"]: row for row in env.areas.home_entities(env.hass)}
+    assert all("aliases" not in row for row in rows.values())
+    assert all("aliases" not in area for area in env.areas.home_areas(env.hass))
+    # Sorted ignoring case, trimmed, once. Home Assistant keeps a None in
+    # the set for the entity's own name: it is not a name to send.
+    env.registries.entities["light.ceiling"].aliases = {"  big light ", "Chandelier", None, "", "Chandelier"}
+    env.registries.entities["lock.side_door"].aliases = "side"
+    rows = {row["id"]: row for row in env.areas.home_entities(env.hass)}
+    assert rows["light.ceiling"]["aliases"] == ["big light", "Chandelier"]
+    assert "aliases" not in rows["lock.side_door"]
+    areas = [_area("den", "Den"), _area("kitchen", "Kitchen")]
+    areas[0].aliases = {"TV room", "the cave"}
+    listed = {area["id"]: area for area in env.areas.areas_from_registries(areas, [], lambda _device: None)}
+    assert listed["den"]["aliases"] == ["the cave", "TV room"]
+    assert "aliases" not in listed["kitchen"]
+
+
 def test_an_entitys_own_area_wins_over_its_devices(env) -> None:
     by_id = {a["id"]: a["entity_ids"] for a in env.areas.home_areas(env.hass)}
     assert "light.pendants" in by_id["kitchen"]

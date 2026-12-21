@@ -42,15 +42,20 @@ def areas_from_registries(
     ``disabled_by``), and ``device_area(device_id)`` the area
     of a device, None for none or an unknown device. An area with no
     entities is listed too, for the iPhone's area pick; an entity whose
-    area is not listed is in none.
+    area is not listed is in none. An area with other names in Home
+    Assistant (its ``aliases``) carries them as ``"aliases": [...]``, sorted;
+    an area with none has no such key. The iPhone's Assist reads them as
+    more words for the room.
     """
     members: dict[str, list[str]] = {}
     names: dict[str, str] = {}
     floors: dict[str, str | None] = {}
+    aliases: dict[str, list[str]] = {}
     for area in areas:
         members[area.id] = []
         names[area.id] = area.name
         floors[area.id] = area.floor_id
+        aliases[area.id] = _aliases(getattr(area, "aliases", None))
     for entry in entities:
         if entry.disabled_by is not None:
             continue
@@ -59,15 +64,18 @@ def areas_from_registries(
             area_id = device_area(entry.device_id)
         if area_id in members:
             members[area_id].append(entry.entity_id)
-    return [
-        {
+    rows: list[dict[str, Any]] = []
+    for area_id in sorted(members, key=lambda key: (names[key].casefold(), key)):
+        row: dict[str, Any] = {
             "id": area_id,
             "name": names[area_id],
             "floor_id": floors[area_id],
             "entity_ids": sorted(members[area_id]),
         }
-        for area_id in sorted(members, key=lambda key: (names[key].casefold(), key))
-    ]
+        if aliases[area_id]:
+            row["aliases"] = aliases[area_id]
+        rows.append(row)
+    return rows
 
 
 def floors_from_registry(floors: Iterable[Any]) -> list[dict[str, Any]]:
@@ -96,6 +104,17 @@ def floors_from_registry(floors: Iterable[Any]) -> list[dict[str, Any]]:
 def _text(value: Any) -> str | None:
     """``value`` when it is a non-empty string, else None."""
     return value if isinstance(value, str) and value else None
+
+
+def _aliases(value: Any) -> list[str]:
+    """The other names a person gave an area or an entity, sorted ignoring
+    case: every non-empty string of ``value``, trimmed, once. Anything that
+    is not a collection of strings is none (Home Assistant keeps a None in
+    an entity's set for its own name)."""
+    if not isinstance(value, (set, frozenset, list, tuple)):
+        return []
+    names = {item.strip() for item in value if isinstance(item, str) and item.strip()}
+    return sorted(names, key=lambda name: (name.casefold(), name))
 
 
 def _category(value: Any) -> str | None:
@@ -133,7 +152,10 @@ def entities_from_states(
     entity with no registry entry has None and False. Both sides read them
     for which devices wait in a room on the map (the waiting rule, app repo
     ``docs/home_map_plan_2026-10.md``, "Devices first"). Disabled entities
-    are left out, hidden ones kept.
+    are left out, hidden ones kept. An entity with other names in Home
+    Assistant (the registry entry's ``aliases``) carries them as
+    ``"aliases": [...]``, sorted; an entity with none has no such key. The
+    iPhone's Assist reads them as more words for the thing.
     """
     registry = {entry.entity_id: entry for entry in entities}
     rows: list[dict[str, Any]] = []
@@ -143,6 +165,7 @@ def entities_from_states(
         device_id = None
         category = None
         hidden = False
+        aliases: list[str] = []
         if entry is not None:
             if entry.disabled_by is not None:
                 continue
@@ -150,11 +173,12 @@ def entities_from_states(
             area_id = entry.area_id
             category = _category(getattr(entry, "entity_category", None))
             hidden = getattr(entry, "hidden_by", None) is not None
+            aliases = _aliases(getattr(entry, "aliases", None))
             if area_id is None and device_id is not None:
                 area_id = device_area(device_id)
         device = device_entry(device_id) if device_id is not None else None
         name = state.attributes.get("friendly_name")
-        rows.append({
+        row: dict[str, Any] = {
             "id": state.entity_id,
             "name": name if isinstance(name, str) and name else state.entity_id,
             "area_id": area_id,
@@ -166,7 +190,10 @@ def entities_from_states(
             "device_model": _text(device.model) if device is not None else None,
             "entity_category": category,
             "hidden": hidden,
-        })
+        }
+        if aliases:
+            row["aliases"] = aliases
+        rows.append(row)
     rows.sort(key=lambda row: (row["name"].casefold(), row["id"]))
     return rows
 

@@ -8121,8 +8121,10 @@ async def _op_areas_get(ctx: _OpContext) -> Response:
     ``home_areas.py``). ``user_name`` is the name of the Home Assistant user
     the calling device is bound to, trimmed, null for a device bound to no
     one or a user with no name: the iPhone's Assist reads "the office" as
-    the room that carries that person's name. Read only, and open to any
-    paired device.
+    the room that carries that person's name. An area or an entity with
+    other names in Home Assistant carries ``"aliases": [<str>]`` too (no key
+    for none): Assist reads them as more words for the room or the thing.
+    Read only, and open to any paired device.
     """
     user = await ctx.hass.auth.async_get_user(ctx.user_id) if ctx.user_id else None
     name = getattr(user, "name", None)
