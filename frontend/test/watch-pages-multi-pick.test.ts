@@ -275,7 +275,7 @@ describe("the inspector over several tiles", () => {
     // Hold and slide's cards, which are not drawn. Size is not drawn for a
     // page's tile even alone (the stage sizes it), so the line never names it.
     const top = text.slice(text.indexOf(`<section class="ts-top" aria-label="Main settings">`), text.indexOf(`<div class="ts-cards">`));
-    expect(top).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: A tap, Ask first, When it shows, Phone extras, Hold and slide.</p>`);
+    expect(top).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: A tap, Ask first, When it shows, Under your finger, Hold and slide.</p>`);
     expect(text).not.toContain(`data-group="slide"`);
     // The Look card names its own.
     const look = text.slice(text.indexOf(`data-group="look"`));

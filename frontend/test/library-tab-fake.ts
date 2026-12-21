@@ -5,6 +5,7 @@
 
 import type { HassLike, OwnerSummary } from "../src/ha-api.js";
 import type { LibrarySummary, MenuUnit } from "../src/library/client.js";
+import { newWatchPage } from "../src/watch-pages/edit.js";
 import type { JsonObject } from "../src/watch-pages/model.js";
 import { CHEN, JESSE, PAGE1, PHONE, summary } from "./library-fixture.js";
 
@@ -192,6 +193,19 @@ export function fakeHome(admin = true) {
       lib.picks[owner]!.menus = { ...lib.picks[owner]!.menus, [unit]: id };
       for (const o of Object.keys(lib.picks)) materialise(o);
       return { id, revisions: { [owner]: { menus: held.get(`${owner}/menus`)!.revision } } };
+    }
+    if (type === "wrist_assistant/ready_page/choices") {
+      return { rooms: [], speakers: [
+        { entity_id: "media_player.den", name: "Den", on: true },
+        { entity_id: "media_player.kitchen", name: "Kitchen", on: false },
+      ] };
+    }
+    if (type === "wrist_assistant/ready_page/build") {
+      // One small tile per thing; the real layout is `ready_page.py`'s.
+      const things = msg.entity_ids as string[];
+      if (things.length === 0) throw { code: "empty", message: "Pick at least one speaker" };
+      const items = things.map((entityId, at) => ({ id: `r${at}`, entityId, customLabel: `Thing ${at}`, gridCol: at * 4, gridRow: 0, colSpan: 4, rowSpan: 2 }));
+      return { page: { ...newWatchPage(msg.page_id as string, msg.name as string), items } };
     }
     if (type === "wrist_assistant/library/item/create") {
       // Administrators only, as Home Assistant's `require_admin`.

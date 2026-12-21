@@ -663,7 +663,7 @@ describe("the cards under the top card", () => {
     removed: "look", header: "look", color: "look", icon: "look", iconColor: "look", arrange: "look",
     text: "on", state: "on", iconLook: "on", glow: "on", whenOff: "on",
     background: "back", border: "back",
-    phoneTile: "kind", special: "kind", phone: "kind", target: "kind", opens: "kind", request: "kind", phoneExtras: "kind",
+    phoneTile: "kind", special: "kind", control: "kind", phone: "kind", target: "kind", opens: "kind", request: "kind", phoneExtras: "kind",
     action: "slide",
   };
 
@@ -698,7 +698,7 @@ describe("the cards under the top card", () => {
     // The lead and Background and effects stand as sections. Hold and slide
     // starts folded, so its part is not drawn.
     expect(partIds(cards(text))).toEqual([...of("look"), ...of("back"), ...of("kind")]);
-    expect(partIds(cards(text))).toEqual(["color", "icon", "iconColor", "arrange", "background", "border", "phoneExtras"]);
+    expect(partIds(cards(text))).toEqual(["color", "icon", "iconColor", "arrange", "background", "border", "control"]);
     // What is on the tile is rows: the icon's (its look, its glow and When it
     // is off), the name's, then a row for each State card.
     expect(of("on")).toEqual(["text", "state", "iconLook", "glow", "whenOff"]);

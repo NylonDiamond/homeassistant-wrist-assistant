@@ -2567,25 +2567,39 @@
       "controlsMinColumns": 6,
       "write": "On writes true, off removes the key. Not offered on a TV media player drawn as a remote (tile-special.json tasks.tvRemote)."
     },
-    "tileControl": {
-      "key": "tileControl",
-      "kinds": ["light", "fan", "cover", "valve", "media_player"],
-      "absent": "button",
-      "choices": [
-        {
-          "value": "button",
-          "label": "Button"
-        },
-        {
-          "value": "slider",
-          "label": "Slider"
-        }
-      ],
-      "minColumns": 3,
-      "minRows": 3,
-      "write": "Slider writes its value; Button removes the key. A tile smaller than minColumns by minRows, a light with no brightness, a fan with no speeds, a cover or valve with no position and a player with no volume to set, stays a button on the iPhone (TileSliderRules, TileSliderTarget). Not offered on a TV media player drawn as a remote."
-    },
     "note": "Tile keys only the iPhone reads (tile-devices.json keys), on the kinds both devices draw; no reset covers them. tile-special.json camera.live and tile-app.json template.lines are the other two. The watch decodes them and reads none."
+  },
+  "tileControl": {
+    "key": "tileControl",
+    "absent": "button",
+    "labels": {
+      "button": "Button",
+      "slider": "Slider",
+      "steps": "− and +",
+      "player": "Player",
+      "speaker": "Speaker in a group",
+      "search": "Search bar",
+      "favorites": "Favorites"
+    },
+    "kinds": {
+      "light": ["slider"],
+      "fan": ["slider"],
+      "cover": ["slider", "steps"],
+      "valve": ["slider", "steps"],
+      "climate": ["steps"],
+      "number": ["steps"],
+      "input_number": ["steps"],
+      "media_player": ["slider", "player", "speaker"],
+      "music_hub": ["player", "slider", "search", "favorites"]
+    },
+    "kindLabels": {
+      "cover": { "steps": "Up and down" },
+      "valve": { "steps": "Up and down" },
+      "media_player": { "slider": "Volume slider" },
+      "music_hub": { "slider": "Volume of all" }
+    },
+    "slider": { "minColumns": 3, "minRows": 3 },
+    "write": "Button removes the key, any other choice writes its value. Both devices read it (TileSliderRules, TileStepRules, TilePlayerRules, TileHubRules). A tile too small for its choice, and one whose entity has no level to set, stays a button. Not offered on a TV media player drawn as a remote."
   },
   "remap": {
     "rule": "remapKnownThemeHex(hex, to): a gradient token is remapped end by end, an end that is not known kept (normalized). #000000 and #FFFFFF stay. A hex in roleByHex maps to the target theme's roleHexes for that role. Else, for each theme in themeOrder, for each list in indexLists, a hex found in that theme's list maps to the target theme's list at the same index, when the two lists are the same length. Else the hex is not known (null) and the caller keeps it. Hexes are compared upper case with a leading #.",

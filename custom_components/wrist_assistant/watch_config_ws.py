@@ -48,6 +48,8 @@ Commands:
     wrist_assistant/library/item/save           {kind, item_id, base_revision,
                                                  document, knows_screens?}
     wrist_assistant/library/item/create         {kind, document}
+    wrist_assistant/ready_page/choices          {}
+    wrist_assistant/ready_page/build            {kind, page_id, name?, area_id?, entity_ids?}
     wrist_assistant/library/fork_page           {item_id, owner_ids, name?}
 
 (The item is ``item_id``, where the plan says ``id``: a WebSocket message's
@@ -97,6 +99,7 @@ from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN, WATCH_CONFIG_PANEL_KINDS
 from .device_lookup import paired_device_name
+from .library import new_item_id
 from .listener_relay import (
     HTTP_ACTIONS_DELIVERY,
     WATCH_CONFIG,
@@ -141,6 +144,8 @@ _CMD_LIBRARY_SUMMARY = f"{DOMAIN}/library/summary"
 _CMD_LIBRARY_ITEM = f"{DOMAIN}/library/item"
 _CMD_LIBRARY_ITEM_SAVE = f"{DOMAIN}/library/item/save"
 _CMD_LIBRARY_ITEM_CREATE = f"{DOMAIN}/library/item/create"
+_CMD_READY_PAGE_BUILD = f"{DOMAIN}/ready_page/build"
+_CMD_READY_PAGE_CHOICES = f"{DOMAIN}/ready_page/choices"
 _CMD_LIBRARY_FORK_PAGE = f"{DOMAIN}/library/fork_page"
 
 
@@ -234,6 +239,8 @@ def async_register_watch_config_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_library_item)
     websocket_api.async_register_command(hass, ws_library_item_save)
     websocket_api.async_register_command(hass, ws_library_item_create)
+    websocket_api.async_register_command(hass, ws_ready_page_choices)
+    websocket_api.async_register_command(hass, ws_ready_page_build)
     websocket_api.async_register_command(hass, ws_library_fork_page)
 
 
@@ -1241,6 +1248,63 @@ def ws_library_item_create(
         connection.send_error(msg["id"], err.code, err.message)
         return
     connection.send_result(msg["id"], result)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): _CMD_READY_PAGE_CHOICES})
+@callback
+def ws_ready_page_choices(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """The rooms and speakers a ready-made page can be made of
+    (``ready_page.ready_choices``), for New page's Music start.
+
+    Result: {"rooms": [{"id", "name", "count"}], "speakers": [{"entity_id",
+    "name", "on"}]}. Administrators only, as making a page is.
+    """
+    from .ready_page import ready_choices
+
+    connection.send_result(msg["id"], ready_choices(hass))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): _CMD_READY_PAGE_BUILD,
+        vol.Required("kind"): str,
+        vol.Required("page_id"): str,
+        vol.Optional("name"): str,
+        vol.Optional("area_id"): str,
+        vol.Optional("entity_ids"): [str],
+    }
+)
+@callback
+def ws_ready_page_build(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """A Room or Music page with every tile in its place
+    (``ready_page.build_ready_page``). Nothing is saved: the panel saves it
+    with ``library/item/create``.
+
+    Result: {"page": <the page>}. Refused ``invalid``, ``unknown_room`` and
+    ``empty``. Administrators only.
+    """
+    from .ready_page import ReadyPageError, build_ready_page
+
+    try:
+        page = build_ready_page(
+            hass,
+            msg["kind"],
+            msg["page_id"],
+            new_item_id,
+            name=msg.get("name"),
+            area_id=msg.get("area_id"),
+            entity_ids=msg.get("entity_ids"),
+        )
+    except ReadyPageError as err:
+        connection.send_error(msg["id"], err.code, err.message)
+        return
+    connection.send_result(msg["id"], {"page": page})
 
 
 @websocket_api.websocket_command(

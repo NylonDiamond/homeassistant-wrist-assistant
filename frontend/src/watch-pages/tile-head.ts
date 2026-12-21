@@ -71,6 +71,7 @@ export const TILE_HEAD_PART_OF: Readonly<Record<TileInspectorPart, TileHeadPart>
   size: "tile",
   background: "tile",
   border: "tile",
+  control: "tile",
   phoneExtras: "tile",
   phoneTile: "tile",
   special: "tile",

@@ -1,11 +1,13 @@
 // New page on the Pages tab: one sheet. A name, a chip per device (ticked as
 // the last new page was), and where it starts: Empty (the default), From a
-// room, From a page, or the home's map (an ALPHA, as before). From a room
+// room, Music, From a page, or the home's map (an ALPHA, as before). From a room
 // lists a Home Assistant area's entities with a tick each: the controls a
 // page is for tapping (lights, switches and plugs, fans, covers, locks,
 // climate, media players, scenes, scripts) start ticked, and everything else
 // sits under "More in this room", unticked, so a room with thirty sensors
-// still makes a short page. From a page copies a page's tiles and both its
+// still makes a short page. Home Assistant lays them out: lights as sliders,
+// shades with up and down, what plays (`ready-page.ts`). Music does the same
+// with the speakers ticked. From a page copies a page's tiles and both its
 // screens under new ids.
 //
 // The page is made in the library (`library/item/create`), then put on each
@@ -29,12 +31,13 @@ import { newMapWatchPage } from "./map-page.js";
 import { AUTO_PAGE_WORDS, convertToSmartPage } from "./smart-model.js";
 import { type WatchPage, type WatchPagesDocument, watchPageId, watchPageName } from "./model.js";
 import type { WatchPagesNote } from "./save-note.js";
-import { type WatchHassView, addNewWatchTile, watchEntityAddFromHass } from "./tile-new.js";
+import { type ReadyPageAsk, type ReadySpeaker, dressReadyPage } from "./ready-page.js";
+import type { WatchHassView } from "./tile-new.js";
 import { generalCopy } from "../device-platform.js";
 import { type MissingEntity, missingEntities, pageFromShare, pageShareFacts, pageShareFactsText, parsePageShare } from "./page-share.js";
 
 /** Where a new page starts. */
-export type NewPageStart = "empty" | "room" | "page" | "auto" | "map" | "shared";
+export type NewPageStart = "empty" | "room" | "music" | "page" | "auto" | "map" | "shared";
 
 /** What the sheet holds while it is open. The tab owns it. */
 export interface NewPageForm {
@@ -52,6 +55,11 @@ export interface NewPageForm {
   /** From a room: the entities ticked, or undefined while none was clicked,
    * which is the room's controls. */
   picked?: readonly string[];
+  /** Music: the home's speakers, once Home Assistant said which. */
+  speakers?: readonly ReadySpeaker[];
+  /** Music: the speakers ticked, or undefined while none was clicked, which
+   * is all of them, up to `MUSIC_SPEAKERS_MAX`. */
+  pickedSpeakers?: readonly string[];
   /** From a page: the library page it copies. */
   fromPage?: string;
   /** Paste a page: the text pasted (`page-share.ts`). */
@@ -154,6 +162,26 @@ export function tickRoomEntity(form: NewPageForm, room: RoomEntities, entityId: 
   return { ...rest, picked };
 }
 
+/** The most speakers a Music page holds (`ready_page.MAX_SPEAKERS`). */
+export const MUSIC_SPEAKERS_MAX = 12;
+
+/** The speakers a Music page is made of, in the order the sheet lists them.
+ * Before a click: those that play, else all (`ReadyPages.firstPick`). */
+export function musicPicked(form: Pick<NewPageForm, "speakers" | "pickedSpeakers">): string[] {
+  const speakers = form.speakers ?? [];
+  const all = speakers.map((s) => s.entity_id);
+  const playing = speakers.filter((s) => s.on === true).map((s) => s.entity_id);
+  const first = playing.length === 0 ? all : playing;
+  return (form.pickedSpeakers === undefined ? first : all.filter((id) => form.pickedSpeakers!.includes(id))).slice(0, MUSIC_SPEAKERS_MAX);
+}
+
+/** The form after a click on a speaker. */
+export function tickSpeaker(form: NewPageForm, entityId: string, on: boolean): NewPageForm {
+  const now = musicPicked(form);
+  const { note: _note, ...rest } = form;
+  return { ...rest, pickedSpeakers: on ? [...now.filter((id) => id !== entityId), entityId] : now.filter((id) => id !== entityId) };
+}
+
 // ── the devices, as the last new page ─────────────────────────────────────
 
 /** Where this browser remembers the devices the last new page went on. */
@@ -240,6 +268,11 @@ export function newPageRefusal(form: NewPageForm, ctx: NewPageContext): string |
     if (form.areaId === undefined) return "Pick a room.";
     if (roomPicked(form, roomEntities(ctx.hass, form.areaId)).length === 0) return "Tick something in the room.";
   }
+  if (form.start === "music") {
+    if (form.speakers === undefined) return "Looking for your speakers…";
+    if (form.speakers.length === 0) return "Home Assistant has no speaker yet.";
+    if (musicPicked(form).length === 0) return "Tick at least one speaker.";
+  }
   if (form.start === "page" && (form.fromPage === undefined || !ctx.pages.some((p) => sameId(watchPageId(p), form.fromPage!)))) return "Pick a page to start from.";
   if (form.start === "map" && ctx.mapFloorId === undefined) return ctx.mapRefusal ?? "No rooms on the map yet. Draw them on the Home map tab, or scan them with HouseLit on an iPhone Pro or iPad Pro.";
   if (form.start === "shared") {
@@ -249,9 +282,21 @@ export function newPageRefusal(form: NewPageForm, ctx: NewPageContext): string |
   return undefined;
 }
 
-/** The new page's document, holding the one page under `id`. Undefined when
- * the form is refused (`newPageRefusal`). */
-export function newPageDocument(form: NewPageForm, ctx: NewPageContext, id: string): WatchPagesDocument | undefined {
+/** What Home Assistant is asked to lay out for a Room or Music page under
+ * `id` (`fetchReadyPage`). Undefined for any other start, or when the form is
+ * refused. */
+export function newPageAsk(form: NewPageForm, ctx: NewPageContext, id: string): ReadyPageAsk | undefined {
+  if (newPageRefusal(form, ctx) !== undefined) return undefined;
+  const ask = { page_id: id.toUpperCase(), name: form.name.trim() };
+  if (form.start === "room") return { ...ask, kind: "room", area_id: form.areaId!, entity_ids: roomPicked(form, roomEntities(ctx.hass, form.areaId)) };
+  if (form.start === "music") return { ...ask, kind: "music", entity_ids: musicPicked(form) };
+  return undefined;
+}
+
+/** The new page's document, holding the one page under `id`. A Room or Music
+ * page is the one Home Assistant laid out (`laid`, `newPageAsk`). Undefined
+ * when the form is refused (`newPageRefusal`). */
+export function newPageDocument(form: NewPageForm, ctx: NewPageContext, id: string, laid?: WatchPage): WatchPagesDocument | undefined {
   if (newPageRefusal(form, ctx) !== undefined) return undefined;
   const name = form.name.trim();
   const pageId = id.toUpperCase();
@@ -265,15 +310,14 @@ export function newPageDocument(form: NewPageForm, ctx: NewPageContext, id: stri
     const from = ctx.pages.find((p) => sameId(watchPageId(p), form.fromPage!))!;
     return { schemaVersion: 1, pages: [watchPageCopy(from, pageId, name)] };
   }
-  let document: WatchPagesDocument = { schemaVersion: 1, pages: [newWatchPage(pageId, name)] };
-  // An auto page starts with the standard rules; the person changes them in its settings.
-  if (form.start === "auto") return convertToSmartPage(document, pageId);
-  if (form.start !== "room") return document;
-  const view: WatchHassView = { states: ctx.hass?.states ?? {}, ...(ctx.hass?.entities === undefined ? {} : { entities: ctx.hass.entities }) };
-  for (const entityId of roomPicked(form, roomEntities(ctx.hass, form.areaId))) {
-    document = addNewWatchTile(document, pageId, { kind: "entity", ...watchEntityAddFromHass(view, entityId) }, { last: true }).document;
+  if (form.start === "room" || form.start === "music") {
+    if (laid === undefined) return undefined;
+    const view: WatchHassView = { states: ctx.hass?.states ?? {}, ...(ctx.hass?.entities === undefined ? {} : { entities: ctx.hass.entities }) };
+    return { schemaVersion: 1, pages: [dressReadyPage(laid, view)] };
   }
-  return document;
+  const document: WatchPagesDocument = { schemaVersion: 1, pages: [newWatchPage(pageId, name)] };
+  // An auto page starts with the standard rules; the person changes them in its settings.
+  return form.start === "auto" ? convertToSmartPage(document, pageId) : document;
 }
 
 /** The footer's one line: what is missing, or what Create makes and where. */
@@ -285,7 +329,11 @@ export function newPageSummary(form: NewPageForm, ctx: NewPageContext, devices: 
   const where = on.length === 0 ? "on no device yet. Tick a device any time." : on.length === 1 ? `on ${on[0]!.name}.` : `on ${on.length} devices.`;
   if (form.start === "room") {
     const n = roomPicked(form, roomEntities(ctx.hass, form.areaId)).length;
-    return `${name}, ${n} ${n === 1 ? "tile" : "tiles"}, ${where}`;
+    return `${name}, ${n} ${n === 1 ? "thing" : "things"}, ${where}`;
+  }
+  if (form.start === "music") {
+    const n = musicPicked(form).length;
+    return `${name}, ${n} ${n === 1 ? "speaker" : "speakers"}, ${where}`;
   }
   if (form.start === "shared") {
     const parsed = parsePageShare(form.shared ?? "");
@@ -303,6 +351,8 @@ export interface NewPageSheetHandlers {
   onStart: (start: NewPageStart) => void;
   onArea: (areaId: string) => void;
   onEntity: (entityId: string, on: boolean) => void;
+  /** Music: a speaker ticked or unticked. */
+  onSpeaker: (entityId: string, on: boolean) => void;
   onFromPage: (pageId: string) => void;
   /** Paste a page: new text in the box, or a file read into it. */
   onShared: (text: string) => void;
@@ -324,12 +374,13 @@ export interface NewPageSheetInput extends NewPageContext {
   waitOuts?: TemplateResult | typeof nothing;
 }
 
-const START_TITLES: Record<NewPageStart, string> = { empty: "Empty", room: "From a room", page: "From a page", auto: AUTO_PAGE_WORDS.kind, map: "Home map", shared: "Paste a page" };
+const START_TITLES: Record<NewPageStart, string> = { empty: "Empty", room: "Room", music: "Music", page: "From a page", auto: AUTO_PAGE_WORDS.kind, map: "Home map", shared: "Paste a page" };
 
 function startNote(start: NewPageStart, mapRefusal: string | undefined): string {
   switch (start) {
     case "empty": return "Add tiles yourself.";
-    case "room": return "A tile for each thing in a room you tick.";
+    case "room": return "Everything in one room, already in place.";
+    case "music": return "What plays, your speakers and search.";
     case "page": return "A copy of a page's tiles, to change on its own.";
     case "auto": return AUTO_PAGE_WORDS.note;
     case "map": return mapRefusal ?? "On the iPhone the whole page is your home's live map. The watch shows it as one tile.";
@@ -338,7 +389,7 @@ function startNote(start: NewPageStart, mapRefusal: string | undefined): string 
 }
 
 function startIcon(start: NewPageStart): UiIconName {
-  return start === "room" ? "home" : start === "page" ? "duplicate" : start === "auto" ? "states" : start === "map" ? "place" : start === "shared" ? "paste" : "grid";
+  return start === "room" ? "home" : start === "music" ? "music" : start === "page" ? "duplicate" : start === "auto" ? "states" : start === "map" ? "place" : start === "shared" ? "paste" : "grid";
 }
 
 function checkRow(on: boolean, name: string, disabled: boolean, onChange: (on: boolean) => void, title?: string): TemplateResult {
@@ -406,6 +457,16 @@ function renderRoom(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheet
     </div>`}`;
 }
 
+function renderMusic(form: NewPageForm, h: NewPageSheetHandlers): TemplateResult {
+  if (form.speakers === undefined) return html`<p class="np-none" role="status">Looking for your speakers…</p>`;
+  if (form.speakers.length === 0) return html`<p class="np-none">Home Assistant has no speaker yet. Add one there first.</p>`;
+  const picked = new Set(musicPicked(form));
+  const full = picked.size >= MUSIC_SPEAKERS_MAX;
+  return html`<div class="np-room">
+    ${form.speakers.map((s) => checkRow(picked.has(s.entity_id), s.name, form.busy || (full && !picked.has(s.entity_id)), (on) => h.onSpeaker(s.entity_id, on), s.entity_id))}
+  </div>`;
+}
+
 function renderFromPage(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheetHandlers): TemplateResult {
   if (input.pages.length === 0) return html`<p class="np-none">Your home has no page to start from yet.</p>`;
   return html`<label class="np-area"><span>Page</span>
@@ -454,7 +515,7 @@ function renderShared(form: NewPageForm, input: NewPageSheetInput, h: NewPageShe
  * `openNewPageSheet` once it is in the tree. */
 export function renderNewPageSheet(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheetHandlers): TemplateResult {
   const refusal = newPageRefusal(form, input);
-  const starts: NewPageStart[] = ["empty", "room", "page", "shared", "auto", "map"];
+  const starts: NewPageStart[] = ["empty", "room", "music", "page", "shared", "auto", "map"];
   const devices = input.devices.length > 0;
   return html`<dialog class="new-dialog lib-new lib-new-page" aria-label="New page" @close=${() => h.onClose()}
     @cancel=${(e: Event) => { e.preventDefault(); if (!form.busy) h.onClose(); }}>
@@ -477,7 +538,7 @@ export function renderNewPageSheet(form: NewPageForm, input: NewPageSheetInput, 
           ${input.waitOuts ?? nothing}
         </section>`}
         <section class="new-step step-shapes">
-          ${stepHead(devices ? 3 : 2, "How it starts", "Empty, or filled for you from a room or another page.")}
+          ${stepHead(devices ? 3 : 2, "How it starts", "Empty, or filled for you: a room, music or another page.")}
           <div class="np-starts" role="radiogroup" aria-label="How it starts">
             ${starts.map((start) => {
               const on = form.start === start;
@@ -492,7 +553,7 @@ export function renderNewPageSheet(form: NewPageForm, input: NewPageSheetInput, 
               </button>`;
             })}
           </div>
-          ${form.start === "room" ? renderRoom(form, input, h) : form.start === "page" ? renderFromPage(form, input, h) : form.start === "shared" ? renderShared(form, input, h) : nothing}
+          ${form.start === "room" ? renderRoom(form, input, h) : form.start === "music" ? renderMusic(form, h) : form.start === "page" ? renderFromPage(form, input, h) : form.start === "shared" ? renderShared(form, input, h) : nothing}
         </section>
         ${form.note === undefined ? nothing : html`<p class="lt-line ${form.note.kind}" role="status">${form.note.text}</p>`}
       </div>
@@ -515,8 +576,8 @@ export function openNewPageSheet(root: { querySelector?: (s: string) => Element 
 
 /** The sheet's own look, on top of the New dialog's. */
 export const newPageSheetStyles = css`
-  /* Wider than New menu, so the five starts sit in one row. */
-  dialog.lib-new.lib-new-page { width: min(720px, calc(100vw - 32px)); }
+  /* Wider than New menu, so the starts sit in one row. */
+  dialog.lib-new.lib-new-page { width: min(800px, calc(100vw - 32px)); }
   /* Step 2, the devices, in blue between the name's accent and the start's green. */
   .lib-new .new-step.np-step-devices {
     background: color-mix(in srgb, var(--wa-hue-blue, #5e9beb) 10%, var(--wa-card));
@@ -548,16 +609,16 @@ export const newPageSheetStyles = css`
   .np-chip-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .np-check { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 2px 0 2px 2px; cursor: pointer; }
   .np-check input { margin: 0; accent-color: var(--wa-accent); }
-  /* The starts: New menu's kind cards, five even across, one height. */
-  .np-starts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  /* The starts: New menu's kind cards, even across, one height. */
+  .np-starts { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
   .lib-new .np-start.shape-card { width: auto; min-width: 0; justify-content: flex-start; padding: 20px 6px 9px; }
   .lib-new .np-start .shape-arts { height: 28px; }
   .lib-new .np-start .shape-arts svg { width: 22px; height: 22px; }
   .lib-new .np-start:disabled { opacity: .5; }
   .np-start-n { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
   .np-start .beta-pill { position: absolute; top: 5px; left: 6px; margin-left: 0 !important; }
-  @media (max-width: 680px) {
-    .np-starts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 760px) {
+    .np-starts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
   @media (max-width: 400px) {
     .np-starts { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -152,8 +152,14 @@ import {
   twoScreensCardDismissed,
 } from "./all-pages-screens.js";
 import { COPY_NEEDS_TWO_TEXT, type CopyForm, copyDevices, copyDialogStyles, newCopyForm, openCopyDialog, renderCopyDialog, runCopy, tickCopyForm } from "./make-copy.js";
+import { libraryErrorText } from "../library/client.js";
+import { type ReadySpeaker, fetchReadyChoices, fetchReadyPage } from "./ready-page.js";
 import {
   type NewPageForm,
+  type NewPageStart,
+  newPageAsk,
+  roomAreas,
+  tickSpeaker,
   keepNewPageDevices,
   NEW_PAGE_LAST_HINT,
   NEW_PAGE_PAIRED_HINT,
@@ -697,11 +703,26 @@ export class WaAllPages extends LitElement {
       this.pageForm = { ...form, note: { kind: "warn", text: form.name.trim() === "" ? `Give the ${cardNoun(this.kind)} a name.` : refusal } };
       return;
     }
-    const document = newPageDocument(form, ctx, newId());
-    if (document === undefined) return;
     if (!mayAddFirstToAny(this.owners, this.lib.library, form.owners, "pages")) return;
+    const id = newId();
     const { note: _dropped, ...asked } = form;
     this.pageForm = { ...asked, busy: true };
+    // Home Assistant lays a Room or Music page out.
+    const ask = newPageAsk(form, ctx, id);
+    let laid: WatchPage | undefined;
+    if (ask !== undefined && this.hassNow !== undefined) {
+      try {
+        laid = await fetchReadyPage(this.hassNow, ask);
+      } catch (err) {
+        this.pageForm = { ...form, busy: false, note: { kind: "err", text: `Not made. ${libraryErrorText(err)}` } };
+        return;
+      }
+    }
+    const document = newPageDocument(form, ctx, id, laid);
+    if (document === undefined) {
+      this.pageForm = form;
+      return;
+    }
     const made = await store.createItem("pages", document);
     if (!made.ok) {
       this.pageForm = { ...form, busy: false, note: { kind: "err", text: `Not made. ${made.text}` } };
@@ -749,6 +770,30 @@ export class WaAllPages extends LitElement {
     return { ...form, shared: text, sharedPicks: picks, name };
   }
 
+  /** Music picked: the home's speakers, asked once, and the name while it is
+   * still the one made up. */
+  private async startPage(form: NewPageForm, start: NewPageStart): Promise<void> {
+    const next = startNewPage(form, start);
+    this.pageForm = start === "music" ? this.namedAs(next, "Music") : next;
+    if (start !== "music" || next.speakers !== undefined || this.hassNow === undefined) return;
+    let speakers: readonly ReadySpeaker[] = [];
+    let note: WatchPagesNote | undefined;
+    try {
+      speakers = (await fetchReadyChoices(this.hassNow)).speakers;
+    } catch (err) {
+      note = { kind: "err", text: libraryErrorText(err) };
+    }
+    if (this.pageForm !== undefined) this.pageForm = { ...this.pageForm, speakers, ...(note === undefined ? {} : { note }) };
+  }
+
+  /** The form named `name` while its name is one the sheet made up: New Page
+   * N, Music, or a room's. */
+  private namedAs(form: NewPageForm, name: string): NewPageForm {
+    const now = form.name.trim();
+    const made = now === "" || now === this.nextCardName() || now === "Music" || roomAreas(this.hassNow).some((a) => a.name === now);
+    return made ? { ...form, name } : form;
+  }
+
   /** The devices the open copy dialog offers: those that show the page. */
   private copyHolders(form: CopyForm): LinkDevice[] {
     const library = this.lib.library;
@@ -794,12 +839,14 @@ export class WaAllPages extends LitElement {
     }, {
       onName: (name) => set({ ...form, name }),
       onDevice: (ownerId, on) => set(tickNewPageDevice(form, devices, ownerId, on)),
-      onStart: (start) => set(startNewPage(form, start)),
+      onStart: (start) => void this.startPage(form, start),
       onArea: (areaId) => {
         const { picked: _picked, ...rest } = form;
-        set({ ...rest, areaId });
+        const room = roomAreas(ctx.hass).find((a) => a.id === areaId)?.name;
+        set(room === undefined ? { ...rest, areaId } : this.namedAs({ ...rest, areaId }, room));
       },
       onEntity: (entityId, on) => set(tickRoomEntity(form, roomEntities(ctx.hass, form.areaId), entityId, on)),
+      onSpeaker: (entityId, on) => set(tickSpeaker(form, entityId, on)),
       onFromPage: (pageId) => set({ ...form, fromPage: pageId }),
       onShared: (text) => set(this.pastedPage(form, text)),
       onSharedPick: (entityId, picked) => set({ ...form, sharedPicks: { ...(form.sharedPicks ?? {}), [entityId]: picked } }),

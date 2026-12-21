@@ -381,7 +381,7 @@ describe("the inspector's groups", () => {
     expect(of("look")).toEqual(["removed", "header", "color", "icon", "iconColor", "arrange"]);
     expect(of("on")).toEqual(["text", "state", "iconLook", "glow", "whenOff"]);
     expect(of("back")).toEqual(["background", "border"]);
-    expect(of("kind")).toEqual(["phoneTile", "special", "phone", "target", "opens", "request", "phoneExtras"]);
+    expect(of("kind")).toEqual(["phoneTile", "special", "control", "phone", "target", "opens", "request", "phoneExtras"]);
     expect(of("slide")).toEqual(["action"]);
     expect([...TILE_KIND_PARTS]).toEqual(of("kind"));
     expect(TILE_INSPECTOR_GROUPS).toEqual(["top", "look", "on", "back", "kind", "slide"]);
@@ -394,7 +394,7 @@ describe("the inspector's groups", () => {
       { group: "look", parts: ["color", "icon", "iconColor", "arrange"] },
       { group: "on", parts: ["text", "state", "iconLook", "glow", "whenOff"] },
       { group: "back", parts: ["background", "border"] },
-      { group: "kind", parts: ["phoneExtras"] },
+      { group: "kind", parts: ["control"] },
       { group: "slide", parts: ["action"] },
     ]);
     // Size is the page editor's: without its rows it is not drawn.

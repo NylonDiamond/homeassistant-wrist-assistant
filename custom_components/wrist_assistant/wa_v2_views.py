@@ -228,6 +228,7 @@ from .sealed_box import (
     open_offer_secret,
     seal,
 )
+from .ready_page import ReadyPageError, build_ready_page, ready_choices
 from .starter_page import new_starter_page, starter_sections, tile_count, tile_entity_ids, tile_state
 from .wa_pair_requests import (
     OFFER_STATE_EXPIRED,
@@ -7790,6 +7791,124 @@ async def _op_home_map_page_add(ctx: _OpContext) -> Response:
     )
 
 
+# ── ready-made pages (ready_pages) ───────────────────────────────────────
+
+_READY_PAGE_STATUS = {
+    "invalid": 400,
+    "not_an_iphone": 403,
+    "unknown_room": 409,
+    "empty": 409,
+    "no_pages_record": 409,
+    "unavailable": 503,
+}
+
+
+def _ready_page_refusal(ctx: _OpContext, code: str, message: str) -> Response:
+    return ctx.signed_json(
+        {"ok": False, "error": code, "message": message},
+        status=_READY_PAGE_STATUS.get(code, 400),
+    )
+
+
+async def _op_ready_page_choices(ctx: _OpContext) -> Response:
+    """What a ready-made page can be made of (capability ``ready_pages``).
+
+    Body:  {}
+    Reply: {"ok": true, "rooms": [{"id", "name", "count"}], "speakers":
+            [{"entity_id", "name", "on"}]} (``ready_page.ready_choices``).
+    Refusal: ``not_an_iphone`` 403.
+    """
+    if not _caller_is_iphone(ctx):
+        return _ready_page_refusal(
+            ctx, "not_an_iphone", f"Only {_a_phone(ctx)} makes a page of its own."
+        )
+    return ctx.signed_json({"ok": True, **ready_choices(ctx.hass)})
+
+
+async def _op_ready_page_add(ctx: _OpContext) -> Response:
+    """An iPhone puts a ready-made page on its own pages.
+
+    Body:  {"kind": "room", "area_id": <id>} or {"kind": "music",
+            "entity_ids": [<speaker>, ...]}, each with an optional "name" and
+            "page_id", a UUID the iPhone made for this ask.
+    Reply: {"ok": true, "page_id", "already": <bool>, "revision": <the
+            iPhone's pages record revision now>, "free_plan_note": <bool>}
+    Refusal: signed {"ok": false, "error", "message"}: ``not_an_iphone`` 403,
+             ``invalid`` 400, ``unknown_room`` 409, ``empty`` 409 (the room
+             has nothing to show, or no speaker was picked),
+             ``no_pages_record`` 409 (the iPhone holds no pages yet),
+             ``unavailable`` 503; any other refusal of the store as for
+             ``watch_config_put``. A refusal changes nothing.
+
+    The page (``ready_page.build_ready_page``) is made in the library and
+    picked onto the iPhone in one change, as ``home_map_page_add`` does, so
+    its parked poll wakes with it. Asked again with the same ``page_id`` (a
+    lost reply), the page it already holds is answered with ``already``.
+    """
+    pages = getattr(ctx.domain_data, "watch_config_store", None)
+    if pages is None:
+        return _ready_page_refusal(ctx, "unavailable", "integration not ready")
+    if not _caller_is_iphone(ctx):
+        return _ready_page_refusal(
+            ctx, "not_an_iphone", f"Only {_a_phone(ctx)} makes a page of its own."
+        )
+    page_id = ctx.payload.get("page_id")
+    if page_id is None:
+        page_id = new_item_id()
+    else:
+        try:
+            page_id = str(uuid.UUID(page_id)).upper()
+        except (ValueError, AttributeError, TypeError):
+            return _ready_page_refusal(ctx, "invalid", "page_id must be a UUID")
+    owner = ctx.watch_id
+    try:
+        record = pages.get(owner, "pages")
+        if record is None:
+            return _ready_page_refusal(
+                ctx, "no_pages_record", f"This {_phone_noun(ctx)} holds no pages yet."
+            )
+        if _held_page(pages, owner, page_id) is not None:
+            return ctx.signed_json(
+                {
+                    "ok": True,
+                    "page_id": page_id,
+                    "already": True,
+                    "revision": record.revision,
+                    "free_plan_note": False,
+                }
+            )
+        page = build_ready_page(
+            ctx.hass,
+            ctx.payload.get("kind"),
+            page_id,
+            new_item_id,
+            name=ctx.payload.get("name"),
+            area_id=ctx.payload.get("area_id"),
+            entity_ids=ctx.payload.get("entity_ids"),
+        )
+        added = pages.library_add_page(
+            owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner
+        )
+        record = pages.get(owner, "pages")
+    except ReadyPageError as err:
+        return _ready_page_refusal(ctx, err.code, err.message)
+    except WatchConfigStoreError as err:
+        if err.code in _READY_PAGE_STATUS:
+            return _ready_page_refusal(ctx, err.code, err.message)
+        return _watch_config_refusal(ctx, err)
+    free_plan = record.multiple_pages is False and len(listed_page_ids(record.document)) >= 2
+    _LOGGER.info("%s added a ready-made page of %d tiles", owner, len(page["items"]))
+    return ctx.signed_json(
+        {
+            "ok": True,
+            "page_id": added["id"],
+            "already": False,
+            "revision": record.revision,
+            "free_plan_note": free_plan,
+        }
+    )
+
+
 # ── a new iPhone's starter page (starter_page) ───────────────────────────
 #
 # Magic setup (app repo ``docs/magic_setup_2026-11.md``): right after a new
@@ -8381,6 +8500,9 @@ _OP_HANDLERS: dict[str, Any] = {
     "home_map_get": _op_home_map_get,
     "home_map_put": _op_home_map_put,
     "home_map_page_add": _op_home_map_page_add,
+    # Ready-made Room and Music pages (ready_page.py).
+    "ready_page_choices": _op_ready_page_choices,
+    "ready_page_add": _op_ready_page_add,
     # A new iPhone's starter page, and the same page on its watch
     # (starter_page.py).
     "starter_page_make": _op_starter_page_make,

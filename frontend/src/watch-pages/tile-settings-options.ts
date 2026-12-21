@@ -8,6 +8,7 @@
 //
 // Plan: app repo docs/pages_in_home_assistant_step3.md ("3c build contract").
 
+import { WATCH_TILE_CONTROL_ABSENT, WATCH_TILE_SLIDER_MIN, watchSliderTarget, watchTileControl, watchTileControlFits, watchTileHasControl } from "./tile-control-model.js";
 import {
   type WatchChoice,
   type WatchSlideDirection,
@@ -56,10 +57,6 @@ import { watchTileHasStateTask } from "./styling-model.js";
 import { type WatchSpecialStates, watchSpecialTask } from "./special-model.js";
 import {
   type WatchPhoneKey,
-  WATCH_TILE_SLIDER_MIN,
-  watchSliderTarget,
-  watchTileControl,
-  watchTileIsSlider,
   WATCH_CAMERA_FULL_SCREEN_ABSENT,
   WATCH_CAMERA_TILE_STREAM_ABSENT,
   WATCH_MEDIA_CONTROLS_MIN_COLUMNS,
@@ -120,6 +117,9 @@ export type WatchTileSettingsSection =
   // all of them in one folded card at the end (`watchTileSectionsFor`).
   | "phone"
   | "phoneExtras"
+  // What the tile is under the finger (`tile-control-model.ts`), on both
+  // devices.
+  | "control"
   // The task of a kind only the iPhone draws (`phone-tiles-model.ts`): a
   // map's places, a chart's series, a text field's target, a web card's
   // address. Before Icon, titled by the kind, tagged iPhone.
@@ -141,6 +141,7 @@ export const WATCH_TILE_SETTINGS_SECTION_TITLES: Readonly<Record<WatchTileSettin
   visibility: "Visibility",
   size: "Size",
   background: "Background",
+  control: "Under your finger",
   // Drawn under the key's own title (`WATCH_PHONE_KEY_WORDS`).
   // General copy (`generalCopy`): "Phone" in every home.
   get phone() { return generalCopy("iPhone", "Phone"); },
@@ -179,6 +180,7 @@ export const WATCH_TILE_SECTION_BADGES: Readonly<Record<WatchTileSettingsSection
   state: { color: SECTION_COLOR.states, icon: "states" },
   action: { color: SECTION_COLOR.tap, icon: "tap" },
   visibility: { color: SECTION_COLOR.visibility, icon: "show" },
+  control: { color: SECTION_COLOR.tap, icon: "tap" },
   phone: { color: SECTION_COLOR.content, icon: "phone" },
   phoneExtras: { color: SECTION_COLOR.place, icon: "phone" },
   phoneTile: { color: SECTION_COLOR.content, icon: "phone" },
@@ -273,6 +275,7 @@ export function watchTileSettingsSections(tile: WatchPageTile, states?: WatchSpe
   if (watchSpecialTask(tile, states) !== undefined) out.push("special");
   out.push("icon");
   if (watchTileHasStateTask(tile)) out.push("state");
+  if (watchTileHasControl(tile, states)) out.push("control");
   out.push("text", "border", "action", "visibility", "background");
   return out;
 }
@@ -289,7 +292,7 @@ export function watchTileSectionsFor(tile: WatchPageTile, states: WatchSpecialSt
   const out = watchTileSettingsSections(tile, states);
   if (watchPhoneKeysOf(tile, states).length === 0) return out;
   if (device === "watch") return [...out, "phoneExtras"];
-  const after = ["state", "special"].map((s) => out.indexOf(s as WatchTileSettingsSection)).find((i) => i >= 0);
+  const after = ["control", "state", "special"].map((s) => out.indexOf(s as WatchTileSettingsSection)).find((i) => i >= 0);
   const at = after !== undefined ? after + 1 : Math.max(0, out.indexOf("icon"));
   return [...out.slice(0, at), "phone", ...out.slice(at)];
 }
@@ -330,25 +333,39 @@ export const WATCH_PHONE_KEY_WORDS: Readonly<Record<WatchPhoneKey, { title: stri
     label: "Artwork and controls",
     help: `Shows the album art, title and artist, with previous, play and next on tiles ${WATCH_MEDIA_CONTROLS_MIN_COLUMNS} columns and wider.`,
   },
-  tileControl: {
-    title: "Under your finger",
-    label: "This tile is a",
-    help: "Hold a slider for a moment, then slide up or down to set the level. A tap still does what it did. A longer hold still opens its controls.",
-  },
 };
 
-/** The help line of Button or Slider, in the words of the tile's kind. */
-export function watchTileSliderHelp(kind: string): string {
-  const sets: Readonly<Record<string, string>> = {
-    light: "set the brightness. A tap still turns the light on or off.",
-    fan: "set the speed. A tap still turns the fan on or off.",
-    cover: "open or close it as far as you like. A tap still does what it did.",
-    valve: "open or close it as far as you like. A tap still does what it did.",
-    media_player: "set the volume. The play button in the corner still plays and pauses, and a tap still does what it did.",
-  };
-  if (!Object.hasOwn(sets, kind)) return WATCH_PHONE_KEY_WORDS.tileControl.help;
-  return `Hold a slider for a moment, then slide up or down to ${sets[kind]} A longer hold still opens its controls.${
-    kind === "media_player" ? " A slider shows the volume in place of the artwork." : ""}`;
+/** The help line under what the tile is, in the words of its kind. */
+export function watchTileControlHelp(kind: string, control: string): string {
+  const hold = "A longer hold still opens its controls.";
+  const slide = "Hold it for a moment, then slide up or down to";
+  switch (control) {
+    case "slider": {
+      const sets: Readonly<Record<string, string>> = {
+        light: "set the brightness. A tap still turns the light on or off.",
+        fan: "set the speed. A tap still turns the fan on or off.",
+        cover: "open or close it as far as you like. A tap still does what it did.",
+        valve: "open or close it as far as you like. A tap still does what it did.",
+        media_player: "set the volume. The play button in the corner plays and pauses, and a tap still does what it did.",
+        music_hub: "set the volume of every speaker that plays. The play button in the corner plays and pauses.",
+      };
+      return `${slide} ${sets[kind] ?? "set the level."} ${hold}`;
+    }
+    case "steps":
+      return kind === "cover" || kind === "valve"
+        ? `Two buttons: one opens it, one closes it. While it moves, the same button stops it. A tap beside them still does what it did. ${hold}`
+        : `Two buttons: one step down, one step up. Some taps after each other are sent as one change. A tap beside them still does what it did. ${hold}`;
+    case "player":
+      return `Shows the artwork and what plays. A low tile has play and next, a wider one previous too, and a tall one is filled with the artwork. A tap beside the buttons still does what it did. ${hold}`;
+    case "speaker":
+      return `A tap adds this speaker to the music that plays, or takes it out. ${slide} set its volume. It plays with the speakers of the Music Hub on this page, or with the page's other speaker tiles. ${hold}`;
+    case "search":
+      return `A tap opens the Music Hub's search, for all your music services. ${hold}`;
+    case "favorites":
+      return `Shows the Music Hub's favorites. A tap on one starts it. Save them on the hub's Favorites page. ${hold}`;
+    default:
+      return "A tap runs the tile's own tap.";
+  }
 }
 
 /** The chart menu: Off, then the ranges; a stored value the panel does not
@@ -367,13 +384,14 @@ export function watchSensorChartShortNote(tile: WatchPageTile): string | undefin
   return `This tile is ${rows} ${rows === 1 ? "row" : "rows"} tall, so the ${generalCopy("iPhone", "phone")} shows no chart. Make it ${WATCH_SENSOR_CHART_MIN_ROWS} or taller.`;
 }
 
-/** The line under Button or Slider when the tile stays a button all the
- * same: too small, or an entity with no level to set. Undefined otherwise. */
-export function watchTileSliderNote(tile: WatchPageTile, entity: { state?: unknown; attributes?: Readonly<Record<string, unknown>> } | undefined): string | undefined {
-  if (watchTileControl(tile) !== "slider") return undefined;
+/** The line under what the tile is when it stays a button all the same: too
+ * small, or an entity with no level to set. Undefined otherwise. */
+export function watchTileControlNote(tile: WatchPageTile, entity: { state?: unknown; attributes?: Readonly<Record<string, unknown>> } | undefined): string | undefined {
+  const control = watchTileControl(tile);
+  if (control === WATCH_TILE_CONTROL_ABSENT) return undefined;
   const kind = tileKind(tileEntityId(tile));
   const reached = entity !== undefined && entity.state !== "unavailable" && entity.state !== "unknown";
-  if (reached && watchSliderTarget(kind, entity.state, entity.attributes) === undefined) {
+  if (control === "slider" && kind !== "music_hub" && reached && watchSliderTarget(kind, entity.state, entity.attributes) === undefined) {
     const why: Readonly<Record<string, string>> = {
       light: "This light only turns on and off",
       fan: "This fan has no speeds to set",
@@ -384,8 +402,11 @@ export function watchTileSliderNote(tile: WatchPageTile, entity: { state?: unkno
     if (Object.hasOwn(why, kind)) return `${why[kind]}, so the tile stays a button.`;
   }
   const columns = Number(tile.colSpan), rows = Number(tile.rowSpan);
-  if (!Number.isFinite(columns) || !Number.isFinite(rows) || watchTileIsSlider(tile, columns, rows)) return undefined;
-  return `This tile is too small for a slider, so it stays a button. Make it ${WATCH_TILE_SLIDER_MIN.columns} columns by ${WATCH_TILE_SLIDER_MIN.rows} rows or larger.`;
+  if (!Number.isFinite(columns) || !Number.isFinite(rows) || watchTileControlFits(control, columns, rows)) return undefined;
+  const need = control === "steps" ? "5 columns by 2 rows, or 4 by 3"
+    : control === "player" ? "6 columns by 2 rows, or 4 by 5"
+    : `${WATCH_TILE_SLIDER_MIN.columns} columns by ${WATCH_TILE_SLIDER_MIN.rows} rows`;
+  return `This tile is too small, so it stays a button. Make it ${need}, or larger.`;
 }
 
 /** The Lines menu: the range, the absent value marked as the default; a stored
@@ -447,8 +468,6 @@ export function watchPhoneKeySummary(tile: WatchPageTile, key: WatchPhoneKey): s
       return watchCameraFullScreenStream(tile) === WATCH_CAMERA_FULL_SCREEN_ABSENT ? "" : "Full screen HD";
     case "mediaArtwork":
       return watchMediaArtwork(tile) ? "On" : "";
-    case "tileControl":
-      return watchTileControl(tile) === "slider" ? "Slider" : "";
     case "sensorChart": {
       const stored = watchSensorChart(tile);
       if (stored === undefined) return "";

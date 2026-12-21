@@ -33,6 +33,7 @@
 //
 // Plan: app repo docs/pages_in_home_assistant_step3.md ("3c build contract").
 
+import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl, watchTileControlChoices } from "./tile-control-model.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import type { EntityRef } from "../model.js";
@@ -339,8 +340,8 @@ import {
   watchPhoneKeySummary,
   watchSensorChartMenu,
   watchSensorChartShortNote,
-  watchTileSliderHelp,
-  watchTileSliderNote,
+  watchTileControlHelp,
+  watchTileControlNote,
 } from "./tile-settings-options.js";
 import {
   type WatchPhoneKey,
@@ -352,10 +353,6 @@ import {
   setWatchCameraTileLive,
   setWatchCameraTileStream,
   setWatchMediaArtwork,
-  setWatchTileControl,
-  WATCH_TILE_CONTROL_ABSENT,
-  WATCH_TILE_CONTROL_CHOICES,
-  watchTileControl,
   setWatchSensorChart,
   watchCameraFullScreenStream,
   watchCameraTileLive,
@@ -1105,6 +1102,8 @@ export function watchTileSectionChanged(host: TileSettingsHost, section: WatchTi
     case "border":
     case "background":
       return taskModified(host, section);
+    case "control":
+      return watchTileControl(tile) !== WATCH_TILE_CONTROL_ABSENT;
     case "phone":
     case "phoneExtras":
       return watchPhoneKeysOf(tile, host.hass.states).some((key) => watchPhoneKeyChanged(tile, key));
@@ -1187,6 +1186,7 @@ export const TILE_INSPECTOR_PARTS: readonly (readonly [TileInspectorPart, TileIn
   ["border", "back"],
   ["phoneTile", "kind"],
   ["special", "kind"],
+  ["control", "kind"],
   ["phone", "kind"],
   ["target", "kind"],
   ["opens", "kind"],
@@ -1197,7 +1197,7 @@ export const TILE_INSPECTOR_PARTS: readonly (readonly [TileInspectorPart, TileIn
 
 /** The parts that are the tile's own kind's, drawn together as one card
  * titled by the kind (`renderKindCard`). */
-export const TILE_KIND_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["phoneTile", "special", "phone", "target", "opens", "request", "phoneExtras"]);
+export const TILE_KIND_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["phoneTile", "special", "control", "phone", "target", "opens", "request", "phoneExtras"]);
 
 /** Each group's title. The top card has none, and the kind's card is titled
  * by the kind (`kindCardTitle`). */
@@ -1456,6 +1456,8 @@ export function watchTileInspectorPartReset(host: TileSettingsHost, part: TileIn
       return keysAtDefault(host, SECTION_KEYS[part]!);
     case "visibility":
       return (d) => setWatchTileShowAlways(d, pageId, tileId);
+    case "control":
+      return (d) => setWatchTileControl(d, pageId, tileId, WATCH_TILE_CONTROL_ABSENT);
     case "state":
     case "border":
     case "background":
@@ -2061,6 +2063,10 @@ export function sectionSummary(host: TileSettingsHost, section: WatchTileSetting
     }
     case "visibility":
       return showTileSummary(host);
+    case "control": {
+      const control = watchTileControl(tile);
+      return control === WATCH_TILE_CONTROL_ABSENT ? "" : watchTileControlChoices(tileKind(tileEntityId(tile))).find((c) => c.value === control)?.label ?? "";
+    }
     case "phone":
       return watchPhoneKeysOf(tile, host.hass.states).map((key) => watchPhoneKeySummary(tile, key)).filter((s) => s !== "").join(", ");
     case "phoneExtras":
@@ -2119,6 +2125,8 @@ function sectionBody(host: TileSettingsHost, section: WatchTileSettingsSection):
       return renderBorder(host);
     case "background":
       return renderBackground(host);
+    case "control":
+      return renderControl(host);
     case "phone":
       return renderPhoneKeys(host, false);
     case "phoneExtras":
@@ -2129,6 +2137,26 @@ function sectionBody(host: TileSettingsHost, section: WatchTileSettingsSection):
     case "removed":
       return html``;
   }
+}
+
+// ── what the tile is under the finger ───────────────────────────────────
+
+/** Button, slider, two buttons or a music tile: buttons for two or three
+ * choices, a menu for more, and why a tile stays a button. */
+function renderControl(host: TileSettingsHost): TemplateResult {
+  const tile = host.tile;
+  const kind = tileKind(tileEntityId(tile));
+  const control = watchTileControl(tile);
+  const choices = watchTileControlChoices(kind);
+  const pick = (value: string) => commit(host, "tileControl", (d) => setWatchTileControl(d, host.pageId, host.tileId, value));
+  const note = isAndroidPlatform(host.platform)
+    ? "The Android app draws this tile as a button for now."
+    : watchTileControlNote(tile, host.hass.states[tileEntityId(tile)]);
+  return html`${choices.length <= 3
+    ? segField("This tile is", control, choices.map((c) => [c.value, c.label] as [string, string]), pick, { def: WATCH_TILE_CONTROL_ABSENT })
+    : menuField("This tile is", watchChoiceMenu(choices, control), pick)}
+    <div class="hint ts-under">${watchTileControlHelp(kind, control)}</div>
+    ${note === undefined ? nothing : html`<div class="hint warn ts-under" role="status">${note}</div>`}`;
 }
 
 // ── the keys only the iPhone reads ──────────────────────────────────────
@@ -2232,15 +2260,6 @@ function renderPhoneKey(host: TileSettingsHost, key: WatchPhoneKey): TemplateRes
     case "mediaArtwork":
       return html`${checkField(words.label, watchMediaArtwork(tile), (on) =>
         commit(host, key, (d) => setWatchMediaArtwork(d, host.pageId, host.tileId, on)))}${help}`;
-    case "tileControl": {
-      const note = isAndroidPlatform(host.platform)
-        ? "The Android app draws this tile as a button for now."
-        : watchTileSliderNote(tile, host.hass.states[tileEntityId(tile)]);
-      return html`${segField(words.label, watchTileControl(tile), WATCH_TILE_CONTROL_CHOICES.map((c) => [c.value, c.label] as [string, string]), (v) =>
-        commit(host, key, (d) => setWatchTileControl(d, host.pageId, host.tileId, v)), { def: WATCH_TILE_CONTROL_ABSENT })}
-        <div class="hint ts-under">${phoneWordsFor(host, watchTileSliderHelp(tileKind(tileEntityId(tile))))}</div>
-        ${note === undefined ? nothing : html`<div class="hint warn ts-under" role="status">${note}</div>`}`;
-    }
     case "sensorChart": {
       const short = watchSensorChartShortNote(tile);
       return html`${menuField(words.label, watchSensorChartMenu(tile), (v) =>

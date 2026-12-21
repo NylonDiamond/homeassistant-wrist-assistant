@@ -24,7 +24,8 @@ import { type WatchPageTile, tileEntityId, tileGeometry, tileKind, tileShowsLabe
 import { watchTileMaxIconSize } from "../tile-settings-model.js";
 import { findWatchCatalogEntry, watchLibraryTarget, type WatchCatalog } from "../catalog.js";
 import { isWatchTvRemote } from "../special-model.js";
-import { watchMediaArtwork, watchSensorChart, watchSliderTarget, watchTileIsSlider } from "../phone-keys-model.js";
+import { watchMediaArtwork, watchSensorChart } from "../phone-keys-model.js";
+import { type WatchControlRect, watchControlSymbol, watchPlayerPlaces, watchPlayerTarget, watchStepPlaces, watchStepTarget, watchTileControl, watchTileControlFits, watchTileIsSlider, watchTileSliderTarget } from "../tile-control-model.js";
 import {
   type WatchPagePreviewInput,
   type WatchSpecialLook,
@@ -1451,7 +1452,10 @@ function borderLayer(model: OneLookPreviewModel, f: OneLookTileFaceInput, active
 export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
   // On the iPhone the watch's tile at its virtual size, drawn the zoom
   // bigger (`OneLookZoom`): every point below is a virtual one.
-  const f = oneLookZoomedFace(given);
+  const zoomed = oneLookZoomedFace(given);
+  // The hub's search bar and its favorites never light with the music.
+  const part = watchTileControl(zoomed.tile);
+  const f = part === "search" || part === "favorites" ? { ...zoomed, input: { ...zoomed.input, states: {} } } : zoomed;
   const model = oneLookPreviewModel(f);
   if (model === undefined) return html`<div class="wp-tile ol-tile" style=${f.box}></div>`;
   const slider = sliderTile(f, model);
@@ -1466,11 +1470,14 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
   const glow = onPhone ? depthCss(palette, s) : undefined;
   const active = watchTilePreviewActive(f.tile, input.states);
   const fade = f.stub ? 0.7 : 1;
-  const content = html`<span class="ol-content" style=${palette.contentOpacity < 1 ? `opacity:${palette.contentOpacity}` : nothing}>
+  // Two buttons, a player, a search bar or favorites take the place of the
+  // icon and the words, on the tile's own surface.
+  const control = controlLayer(f, model);
+  const content = control !== undefined ? html`<span class="ol-content">${control}</span>` : html`<span class="ol-content" style=${palette.contentOpacity < 1 ? `opacity:${palette.contentOpacity}` : nothing}>
       ${barLayer(model, s)}
       ${f.hidden?.glyph === true ? nothing : discLayer(model, input, s)}${f.hidden?.state === true ? nothing : accessoryLayer(model, input, s)}${textLayer(model, s, f.hidden)}${f.hidden?.state === true ? nothing : bigValueLayer(model, s)}
     </span>`;
-  if (oneLookDrawsClear(model)) {
+  if (control === undefined && oneLookDrawsClear(model)) {
     // The Clear look: every part where an icon tile has it, on the graphite
     // fill an off tile has with a white hairline, in place of the tile's
     // own fill, the rim light and the under-glow. No pattern or animation
@@ -1496,8 +1503,7 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
     ${layers}
     ${glassLayers(palette, radius, s)}
     ${model.decorated ? tileUnderlay(f.tile, input, active, { width: f.width, height: f.height }, s) : nothing}
-    ${pictureLayer(model, f)}
-    ${chartLayer(model, s)}
+    ${control !== undefined ? nothing : html`${pictureLayer(model, f)}${chartLayer(model, s)}`}
     ${content}
     <span class="ol-rim" style=${`padding:${r2(rim * s)}px;background:${oneLookRimCss(palette.rimOpacity)}`}></span>
     ${onPhone ? topLightLayer(palette, s) : nothing}
@@ -1505,31 +1511,126 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
   </div>`;
 }
 
+/** The words of a control tile, in a box of its own. */
+function controlWords(rect: WatchControlRect, s: number, centred: boolean, foot: boolean, body: TemplateResult): TemplateResult {
+  return html`<span class="ol-ctl-words" style=${`${rectCss(rect, s)};align-items:${centred ? "center" : "flex-start"};justify-content:${foot ? "flex-end" : "center"};text-align:${centred ? "center" : "left"}`}>${body}</span>`;
+}
+
+/** The size a line is drawn at so it fits its room, no smaller than `least`
+ * of what it asks (`minimumScaleFactor`): a wide letter is about 0.58 of the
+ * size. */
+const fittedSize = (words: string, size: number, room: number, least: number) =>
+  size * Math.max(least, Math.min(1, room / Math.max(1, [...words].length * size * 0.58)));
+
+const wordsFont = (weight: number, size: number, s: number) => `font:${weight} ${r2(size * s)}px/1.2 ${ONE_LOOK_OWN_FAMILY}`;
+
+/** What a tile with two buttons, a player, a search bar or favorites draws
+ * in place of its icon and words (`TileStepsTile`, `TilePlayerTile`,
+ * `TileHubPartTile`). Undefined for a tile that draws as it always did, too
+ * small for its choice or with nothing to show among them. */
+function controlLayer(f: OneLookTileFaceInput, model: OneLookPreviewModel): TemplateResult | undefined {
+  const { tile, input, s } = f;
+  const control = watchTileControl(tile);
+  if (control === "button" || control === "slider" || control === "speaker") return undefined;
+  const spans = tileGeometry(tile);
+  if (!watchTileControlFits(control, spans.colSpan, spans.rowSpan)) return undefined;
+  const entityId = tileEntityId(tile);
+  const { palette } = model;
+  const { width: w, height: h } = model.layout.size;
+  const ink = palette.ink;
+  const faint = (opacity: number): OneLookInk => ({ rgb: ink.rgb, opacity });
+  const glyphInk = palette.surface === "coloured" || palette.glyphLift === true ? ink : palette.glyph;
+  const mark = (symbol: string, rect: WatchControlRect, size: number, color: OneLookInk) =>
+    glyphMark(input.icons, symbol, size, { x: rect.x + (rect.width - size) / 2, y: rect.y + (rect.height - size) / 2 }, color, s, false);
+  if (control === "steps") {
+    const entity = entityOf(input.states, entityId);
+    if (entity === undefined || model.kind.isUnavailable) return undefined;
+    const target = watchStepTarget(tileKind(entityId), entity);
+    if (target === undefined) return undefined;
+    const places = watchStepPlaces(w, h, target.isNumber);
+    const box = places.words;
+    const centred = places.arrange === "stack";
+    const value = Math.min(24, Math.max(9.5, box.height * (centred ? 0.36 : 0.42)));
+    const name = Math.min(11, Math.max(8, box.height * 0.26));
+    const icon = !centred && model.icon !== "" && box.width >= 78 ? Math.min(24, box.height * 0.5) : 0;
+    const shift = icon === 0 ? 0 : icon + h * 0.1;
+    const room = Math.max(0, box.width - shift);
+    // The value is never cut for the note: down to 0.8 beside it, else the
+    // note goes after the name, else nowhere.
+    const fitOf = (note: string) => fittedSize(target.value + note.slice(0, Math.ceil(note.length * name / value) + 1), value, room, 0.6) / value;
+    const shows = target.note !== undefined && box.width >= 78 && fitOf(target.note) >= 0.8 ? target.note : undefined;
+    const fit = fitOf(shows ?? "");
+    const hasName = model.name !== "" && box.height >= (value + name) * 1.2 - 2;
+    const both = `${model.name} · ${target.note ?? ""}`;
+    const bothSize = fittedSize(both, name, room, 0.6);
+    const under = target.note !== undefined && shows === undefined && bothSize >= name * 0.8 ? { text: both, size: bothSize } : { text: model.name, size: name };
+    const button = (side: { symbol: string; on: boolean }, rect: WatchControlRect) => {
+      const short = Math.min(rect.width, rect.height);
+      return html`<span class="ol-ctl-button" style=${`${rectCss(rect, s)};border-radius:${r2((places.arrange === "side" ? rect.height / 2 : short * 0.42) * s)}px;background:${oneLookInkCss(faint(side.on ? 0.17 : 0.07))}`}></span>${mark(side.symbol, rect, short * 0.52, faint(side.on ? 1 : 0.35))}`;
+    };
+    return html`${icon === 0 ? nothing : mark(model.icon, { x: box.x, y: box.y, width: icon, height: box.height }, icon, glyphInk)}
+      ${controlWords({ ...box, x: box.x + shift, width: room }, s, centred, false, html`
+        <span style=${`${wordsFont(600, value * fit, s)};color:${oneLookInkCss(ink)}`}>${target.value}${shows === undefined ? nothing : html`<span style=${`${wordsFont(500, name * fit, s)};color:${oneLookInkCss(palette.ink2)};margin-left:${r2(4 * s)}px`}>${shows}</span>`}</span>
+        ${hasName ? html`<span style=${`${wordsFont(500, under.size, s)};color:${oneLookInkCss(palette.ink2)}`}>${under.text}</span>` : nothing}`)}
+      ${button(target.up, places.up)}${button(target.down, places.down)}`;
+  }
+  if (control === "player") {
+    if (isWatchTvRemote(entityId, input.states)) return undefined;
+    const target = watchPlayerTarget(tile, input.states, watchPreviewTileLabel(tile, input));
+    const places = watchPlayerPlaces(w, h);
+    const big = places.arrange === "big";
+    const art = target.art?.replace(/["\\]/g, (c) => `\\${c}`);
+    const over = big && art !== undefined;
+    const front: OneLookInk = over ? { rgb: [255, 255, 255], opacity: 1 } : ink;
+    const title = big ? Math.min(15, Math.max(9.5, w * 0.085)) : Math.min(14, Math.max(9, h * 0.31));
+    const symbol = model.icon === "" ? "music.note" : watchControlSymbol(tile, model.icon);
+    const picture = art !== undefined
+      ? html`<span class="ol-ctl-art" role="img" aria-label="Album art" style=${`${rectCss(places.art, s)};border-radius:${big ? 0 : r2(places.art.width * 0.22 * s)}px;background-image:${big ? "linear-gradient(rgba(0, 0, 0, 0.05) 25%, rgba(0, 0, 0, 0.5) 60%, rgba(0, 0, 0, 0.78)), " : ""}url("${art}")`}></span>`
+      : big
+        ? (places.words.y > 12 ? mark(symbol, { x: 0, y: 0, width: w, height: places.words.y }, Math.max(10, Math.min(places.words.y * 0.6, w * 0.34)), glyphInk) : nothing)
+        : html`<span class="ol-ctl-button" style=${`${rectCss(places.art, s)};border-radius:${r2(places.art.width * 0.22 * s)}px;background:${oneLookInkCss(faint(0.14))}`}></span>${mark(symbol, places.art, places.art.width * 0.55, ink)}`;
+    return html`${picture}
+      ${controlWords(places.words, s, big, big, html`
+        <span style=${`${wordsFont(600, fittedSize(target.title, title, places.words.width, 0.85), s)};color:${oneLookInkCss(front)}`}>${target.title}</span>
+        <span style=${`${wordsFont(500, fittedSize(target.line, Math.max(7.5, title * 0.76), places.words.width, 0.85), s)};color:${over ? "rgba(255, 255, 255, 0.82)" : oneLookInkCss(palette.ink2)}`}>${target.line}</span>`)}
+      ${places.slots.map(({ button, rect }) => {
+        const play = button === "playPause", lit = play && big;
+        const name = button === "previous" ? "backward.fill" : button === "next" ? "forward.fill" : target.playing ? "pause.fill" : "play.fill";
+        const ground = lit ? "#FFFFFF" : big ? undefined : oneLookInkCss({ rgb: front.rgb, opacity: play ? 0.2 : 0.1 });
+        return html`${ground === undefined ? nothing : html`<span class="ol-acc" style=${`${rectCss(rect, s)};background:${ground}`}></span>`}
+          ${mark(name, rect, rect.width * (play ? 0.52 : big ? 0.7 : 0.5), lit ? { rgb: [0, 0, 0], opacity: 1 } : { rgb: front.rgb, opacity: play || target.hasMusic ? 1 : 0.35 })}`;
+      })}`;
+  }
+  const label = typeof tile.customLabel === "string" && tile.customLabel !== "" ? tile.customLabel : control === "search" ? "Search music" : "Favorites";
+  const text = Math.min(13, Math.max(9.5, h * 0.3));
+  const pad = Math.min(14, h * 0.34), icon = text * 1.35;
+  return html`${mark(control === "search" ? "magnifyingglass" : "star.fill", { x: pad, y: 0, width: icon, height: h }, icon, palette.ink2)}
+    ${controlWords({ x: pad + icon + h * 0.12, y: 0, width: Math.max(0, w - pad * 2 - icon - h * 0.12), height: h }, s, false, false, html`<span style=${`${wordsFont(500, text, s)};color:${oneLookInkCss(palette.ink2)}`}>${label}</span>`)}`;
+}
+
 /**
- * A tile that is its own slider on the iPhone (`TileSliderTile`): the
+ * A tile that is its own slider, on both devices (`TileSliderTile`): the
  * surface of a light that is off, whatever its kind, the level over it from
- * the bottom up (`watchSliderTarget`), the icon at the top, the level and the name at the
+ * the bottom up (`watchTileSliderTarget`), the icon at the top, the level and the name at the
  * bottom. The words are drawn two times, for the glass and for the light,
  * each cut at the light's edge. Undefined for any other tile.
  */
 function sliderTile(f: OneLookTileFaceInput, model: OneLookPreviewModel): TemplateResult | undefined {
   const { tile, input, s } = f;
-  if ((f.platform ?? f.device) !== "phone" || model.kind.placeholder || model.kind.isUnavailable) return undefined;
+  if (model.kind.isUnavailable) return undefined;
   // The tile's own size, as the app reads it, not the drawn cell's.
   const spans = tileGeometry(tile);
   if (!watchTileIsSlider(tile, spans.colSpan, spans.rowSpan)) return undefined;
   const entityId = tileEntityId(tile);
-  const entity = entityOf(input.states, entityId);
   const kind = tileKind(entityId);
-  if (entity === undefined) return undefined;
   if (kind === "media_player" && isWatchTvRemote(entityId, input.states)) return undefined;
-  const target = watchSliderTarget(kind, entity.state, entity.attributes);
+  const target = watchTileSliderTarget(tile, input.states);
   if (target === undefined) return undefined;
   // Every kind is drawn as a light is, so sliders side by side match.
   const stand = kind === "light" ? tile : { ...tile, entityId: "light.slider" };
   const off = oneLookPreviewModel({
     ...f, tile: stand,
-    input: { ...input, states: { ...input.states, [tileEntityId(stand)]: { ...entity, state: "off", attributes: { friendly_name: model.name } } } },
+    input: { ...input, states: { ...input.states, [tileEntityId(stand)]: { entity_id: tileEntityId(stand), state: "off", attributes: { friendly_name: model.name } } as unknown as HassEntityState } },
   });
   if (off === undefined) return undefined;
   const { layout, palette } = off;
@@ -1549,7 +1650,7 @@ function sliderTile(f: OneLookTileFaceInput, model: OneLookPreviewModel): Templa
   const words = (ink: OneLookInk, glyph: OneLookInk, shadow: boolean) => html`
     ${model.cutout !== undefined
       ? html`<img class="ol-slider-photo" src=${model.cutout.url} alt="" style=${rectCss({ x: (w - box) / 2, y: h * 0.1, width: box, height: box }, s)}>`
-      : glyphMark(input.icons, model.icon, box, { x: (w - box) / 2, y: h * 0.08 }, glyph, s, false)}
+      : glyphMark(input.icons, watchControlSymbol(tile, model.icon), box, { x: (w - box) / 2, y: h * 0.08 }, glyph, s, false)}
     <span class="ol-slider-words" style=${`bottom:${r2(h * 0.08 * s)}px;color:${oneLookInkCss(ink)}${shadow ? `;text-shadow:0 ${r2(0.6 * s)}px ${r2(1.2 * s)}px rgba(0, 0, 0, 0.35)` : ""}`}>
       <b style=${`font:${lit ? 600 : 400} ${r2(value * s)}px/1.2 ${ONE_LOOK_OWN_FAMILY}`}>${target.words}</b>
       ${model.name === "" ? nothing : html`<span style=${`font:500 ${r2(9 * s)}px/1.25 ${ONE_LOOK_OWN_FAMILY}`}>${model.name}</span>`}

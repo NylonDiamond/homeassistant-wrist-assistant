@@ -4797,6 +4797,12 @@ export const watchPagePreviewStyles = css`
   .ol-fill { position: absolute; left: 0; top: 0; bottom: 0; overflow: hidden; pointer-events: none; }
   .ol-fill > .ol-layer { right: auto; border-radius: 0; }
   .ol-edge { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+  /* A tile with two buttons, a player or a search bar (render.ts,
+     controlLayer). */
+  .ol-ctl-button, .ol-ctl-art { position: absolute; display: block; pointer-events: none; }
+  .ol-ctl-art { background-size: cover; background-position: center; }
+  .ol-ctl-words { position: absolute; display: flex; flex-direction: column; pointer-events: none; }
+  .ol-ctl-words > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ol-slider-edge { position: absolute; left: 0; right: 0; background: rgba(255, 255, 255, 0.55); pointer-events: none; }
   .ol-slider-photo { position: absolute; object-fit: contain; pointer-events: none; }
   .ol-slider-words { position: absolute; left: 6%; right: 6%; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }

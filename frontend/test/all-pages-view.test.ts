@@ -426,7 +426,7 @@ describe("the Pages tab", () => {
     expect(dialog).not.toContain("Ticked like your last new page.");
     expect(dialog).toContain("Jesse Apple Watch");
     expect(dialog).toContain("iPhone 15 Pro");
-    for (const start of ["Empty", "From a room", "From a page", "Home map"]) expect(dialog).toContain(start);
+    for (const start of ["Empty", "Room", "Music", "From a page", "Home map"]) expect(dialog).toContain(start);
     expect(dialog).toContain("New Page 2, a page on 3 devices.");
     // Only the iPhone: the page goes there, and the editor draws an iPhone.
     t.el.pageForm = { ...form, name: " Garage ", owners: [PHONE] };
@@ -553,11 +553,29 @@ describe("the Pages tab", () => {
     expect(dialog).toContain("More in this room");
     expect(dialog.indexOf("Kitchen temperature")).toBeGreaterThan(dialog.indexOf("More in this room"));
     expect(dialog).not.toContain("sensor.kitchen_battery");
-    expect(dialog).toContain("Kitchen, 2 tiles, on Chen Watch.");
+    expect(dialog).toContain("Kitchen, 2 things, on Chen Watch.");
     await t.call("makePage");
+    // Home Assistant lays the page out, of what is ticked.
+    expect(t.sentOf("ready_page/build")[0]).toMatchObject({ kind: "room", area_id: "kitchen", name: "Kitchen", entity_ids: ["switch.kettle", "light.kitchen"] });
     const page = (t.sentOf("library/item/create")[0]!.document as { pages: JsonObject[] }).pages[0]!;
     expect((page.items as JsonObject[]).map((i) => i.entityId)).toEqual(["switch.kettle", "light.kitchen"]);
     expect(t.sentOf("library/pick").map((m) => m.owner_id)).toEqual([CHEN]);
+  });
+
+  it("New page for music lists the speakers with what plays ticked, and makes the page of those", async () => {
+    const t = tab();
+    showTab(t, "all");
+    await t.ready();
+    t.call("toggleNew");
+    const form = t.el.pageForm as { name: string; owners: string[] };
+    t.el.pageForm = { ...form, owners: [CHEN] };
+    await t.call("startPage", t.el.pageForm, "music");
+    expect((t.el.pageForm as { name: string }).name).toBe("Music");
+    expect(t.whole()).toContain("Music, 1 speaker, on Chen Watch.");
+    await t.call("makePage");
+    expect(t.sentOf("ready_page/build")[0]).toMatchObject({ kind: "music", name: "Music", entity_ids: ["media_player.den"] });
+    const page = (t.sentOf("library/item/create")[0]!.document as { pages: JsonObject[] }).pages[0]!;
+    expect((page.items as JsonObject[]).map((i) => i.entityId)).toEqual(["media_player.den"]);
   });
 
   it("New page from a page copies its tiles under new ids", async () => {

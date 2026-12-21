@@ -406,7 +406,12 @@
     ],
     "TileControl": [
       "button",
-      "slider"
+      "slider",
+      "steps",
+      "player",
+      "speaker",
+      "search",
+      "favorites"
     ],
     "TileHistoryRange": [
       "1h",

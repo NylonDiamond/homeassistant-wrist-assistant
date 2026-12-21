@@ -72,6 +72,7 @@ from .const import (
     DOMAIN,
     HOME_MAP_CAPABILITY,
     HOME_MAP_PAGE_ADD_CAPABILITY,
+    READY_PAGES_CAPABILITY,
     HOME_MAP_SCANS_CAPABILITY,
     HTTP_ACTIONS_CAPABILITY,
     MOVE_FINISHED_CAPABILITY,
@@ -1336,6 +1337,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # The signed home_map_page_add: an iPhone puts a map page on its own
     # pages through the library. The iPhone offers it only when it sees this.
     coordinator.register_capability(HOME_MAP_PAGE_ADD_CAPABILITY)
+    # Ready-made Room and Music pages (ready_page.py): the signed
+    # ready_page_choices and ready_page_add. The iPhone offers New Page only
+    # when it sees this.
+    coordinator.register_capability(READY_PAGES_CAPABILITY)
     # Each user's client certificate (client_certificate_store.py): the
     # signed client_certificate_put, client_certificate_get and
     # client_certificate_delete ops and `client_certificate` on the delta

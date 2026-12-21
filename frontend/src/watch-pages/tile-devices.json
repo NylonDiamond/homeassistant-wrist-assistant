@@ -77,7 +77,6 @@
     "cameraTileStream": ["iphone"],
     "cameraFullScreenStream": ["iphone"],
     "sensorChart": ["iphone"],
-    "mediaArtwork": ["iphone"],
-    "tileControl": ["iphone"]
+    "mediaArtwork": ["iphone"]
   }
 }

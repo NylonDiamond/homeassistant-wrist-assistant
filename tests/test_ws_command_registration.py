@@ -75,7 +75,7 @@ _MODULES = [
 # administrator's, like every library item no device has.
 _ADMIN = {
     _MODULE.name: {"ws_gallery_key"},
-    _WATCH_CONFIG_MODULE.name: {"ws_library_item_create"},
+    _WATCH_CONFIG_MODULE.name: {"ws_library_item_create", "ws_ready_page_build", "ws_ready_page_choices"},
     _HTTP_ACTIONS_MODULE.name: {"ws_http_actions_save", "ws_http_actions_test"},
 }
 

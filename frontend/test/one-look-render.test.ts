@@ -125,7 +125,7 @@ describe("which look a picture draws", () => {
   });
 });
 
-describe("a light that is its own slider on the iPhone (TileSliderFace)", () => {
+describe("a tile that is its own slider (TileSliderFace)", () => {
   const slider = tile("light.a", { customLabel: "Kitchen", tileControl: "slider" });
 
   it("fills from the bottom to its level, and says the level on both sides of the edge", () => {
@@ -143,9 +143,9 @@ describe("a light that is its own slider on the iPhone (TileSliderFace)", () => 
     expect(out).not.toContain("ol-slider-light");
   });
 
-  it("stays a button on the watch, when too small, and for a light with no brightness", () => {
+  it("is a slider on the watch too, and stays a button when too small and for a light with no brightness", () => {
     const on = entity("light.a", "on", { brightness: 128, supported_color_modes: ["brightness"] });
-    expect(onWatch(slider, on)).not.toContain('data-ol-mode="slider"');
+    expect(onWatch(slider, on)).toContain('data-ol-mode="slider"');
     expect(onPhone({ ...slider, rowSpan: 2 }, on)).not.toContain('data-ol-mode="slider"');
     expect(onPhone(slider, entity("light.a", "on", { supported_color_modes: ["onoff"] }))).not.toContain('data-ol-mode="slider"');
     expect(onPhone(tile("light.a"), on)).not.toContain('data-ol-mode="slider"');
@@ -167,6 +167,50 @@ describe("a light that is its own slider on the iPhone (TileSliderFace)", () => 
     expect(fan).not.toContain("ol-acc");
     expect(draws("media_player.a", "paused", { volume_level: 0.35, supported_features: 4 })).not.toBe(player);
     expect(draws("cover.a", "open", { supported_features: 3 })).not.toContain('data-ol-mode="slider"');
+  });
+});
+
+describe("a tile with two buttons, a player and the hub's tiles (controlLayer)", () => {
+  const both = [onPhone, onWatch];
+  const at = (id: string, tileControl: string, colSpan: number, rowSpan: number, extra: Record<string, unknown> = {}) =>
+    tile(id, { customLabel: "Mine", tileControl, colSpan, rowSpan, ...extra });
+
+  it("draws a shade's up and down, and a thermostat's − and + with its set value", () => {
+    for (const draw of both) {
+      const shade = draw(at("cover.a", "steps", 6, 4), entity("cover.a", "open", { current_position: 40, supported_features: 15 }));
+      expect(shade).toContain("40%");
+      expect(shade.match(/ol-ctl-button/g)).toHaveLength(2);
+      const heat = draw(at("climate.a", "steps", 12, 3), entity("climate.a", "heat", { temperature: 70, current_temperature: 68, min_temp: 45, max_temp: 90 }));
+      expect(heat).toContain("70°");
+      expect(heat).toContain("Now 68°");
+      // Too small, it stays the tile it was.
+      expect(draw(at("cover.a", "steps", 3, 3), entity("cover.a", "open", { current_position: 40 }))).not.toContain("ol-ctl-button");
+    }
+  });
+
+  it("draws what a player plays, with its buttons by its shape", () => {
+    const playing = entity("media_player.a", "playing", { media_title: "Harvest Moon", media_artist: "Neil Young", entity_picture: "/api/a.jpg" });
+    for (const draw of both) {
+      const bar = draw(at("media_player.a", "player", 12, 3), playing);
+      expect(bar).toContain("Harvest Moon");
+      expect(bar).toContain("Neil Young");
+      expect(bar).toContain("ol-ctl-art");
+      expect(draw(at("media_player.a", "player", 12, 3), entity("media_player.a", "idle", {}))).toContain("Nothing playing");
+    }
+  });
+
+  it("draws the hub's search bar and its favorites by their names", () => {
+    const states = entity("media_player.a", "idle", {});
+    for (const draw of both) {
+      expect(draw(tile("music_hub.x", { tileControl: "search", colSpan: 12, rowSpan: 2 }), states)).toContain("Search music");
+      expect(draw(tile("music_hub.x", { tileControl: "favorites", colSpan: 12, rowSpan: 3 }), states)).toContain("Favorites");
+    }
+  });
+
+  it("draws a speaker out of the music as off, and one in it at its volume", () => {
+    const speaker = at("media_player.a", "speaker", 4, 5);
+    expect(onPhone(speaker, entity("media_player.a", "idle", { volume_level: 0.4 }))).toContain("Off</b>");
+    expect(onPhone(speaker, entity("media_player.a", "playing", { volume_level: 0.4 }))).toContain("40%</b>");
   });
 });
 

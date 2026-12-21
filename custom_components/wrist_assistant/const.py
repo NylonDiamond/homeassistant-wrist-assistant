@@ -384,7 +384,6 @@ PHONE_ONLY_TILE_KEYS = frozenset(
         "cameraFullScreenStream",
         "sensorChart",
         "mediaArtwork",
-        "tileControl",
     }
 )
 # `updated_by` on a record the panel saved, in place of a device's signing id.
@@ -559,6 +558,12 @@ HOME_MAP_SCANS_CAPABILITY = "home_map_scans"
 # on its own pages, made in the library as the panel's Add page makes it.
 # The iPhone offers its one tap only when it sees this.
 HOME_MAP_PAGE_ADD_CAPABILITY = "home_map_page_add"
+# What the integration advertises once it makes ready-made pages
+# (ready_page.py, app repo docs/ready_made_pages_2026-12.md): the signed
+# ready_page_choices lists the home's rooms and speakers, and ready_page_add
+# puts a Room or a Music page on an iPhone's own pages. The iPhone offers New
+# Page only when it sees this.
+READY_PAGES_CAPABILITY = "ready_pages"
 # Each Home Assistant user's client certificate for an mTLS proxy (step 4 of
 # the phone watch link removal), see client_certificate_store.py: the .p12
 # bytes, its password, its fingerprint and a revision per user. A private

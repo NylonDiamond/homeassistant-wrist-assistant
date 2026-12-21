@@ -980,7 +980,7 @@ describe("the inspector with several tiles picked", () => {
     // tile alone does not show either.
     expect(text).not.toContain("<h4>Size");
     const top = text.slice(text.indexOf(`<section class="ts-top" `), text.indexOf(`<div class="ts-cards"`));
-    expect(top).toMatch(/<p class="hint keep ts-picked-off">Shown when one tile is picked: A tap, [^<]*When it shows, Phone extras, Hold and slide\.<\/p>/);
+    expect(top).toMatch(/<p class="hint keep ts-picked-off">Shown when one tile is picked: A tap, [^<]*When it shows, Under your finger, Hold and slide\.<\/p>/);
     expect(text).not.toMatch(/ts-picked-off">[^<]*Size/);
   });
 

@@ -17,13 +17,15 @@ export type UiIconName =
   | "compact" | "expanded" | "foldAll" | "unfoldAll" | "grid" | "search" | "undo" | "redo" | "expand" | "left" | "right"
   | "braces" | "link" | "info" | "globe" | "download" | "check" | "arrow" | "paste" | "guides"
   | "checklist" | "home" | "more" | "mic" | "sliders" | "thumbSmall" | "thumbMedium" | "thumbLarge" | "menu" | "note" | "pencil"
-  | "alignLeft" | "alignCenterX" | "alignRight" | "alignTop" | "alignCenterY" | "alignBottom" | "alignCenter" | "share";
+  | "alignLeft" | "alignCenterX" | "alignRight" | "alignTop" | "alignCenterY" | "alignBottom" | "alignCenter" | "share" | "music";
 
 function shape(name: UiIconName) {
   switch (name) {
     // Layer kinds, for the add buttons and the Layers list.
     case "text":
       return svg`<path d="M5 6H19M12 6V19M9 19H15" />`;
+    case "music":
+      return svg`<path d="M9 17.5V6.5L18.5 4.5V15.5" /><circle cx="6.8" cy="17.5" r="2.2" /><circle cx="16.3" cy="15.5" r="2.2" />`;
     case "icon":
       return svg`<path d="M12 3.5L14.6 9L20.5 9.7L16.1 13.8L17.3 19.7L12 16.8L6.7 19.7L7.9 13.8L3.5 9.7L9.4 9Z" />`;
     case "gauge":
