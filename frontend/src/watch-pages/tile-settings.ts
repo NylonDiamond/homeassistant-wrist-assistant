@@ -339,6 +339,7 @@ import {
   watchPhoneKeySummary,
   watchSensorChartMenu,
   watchSensorChartShortNote,
+  watchTileSliderHelp,
   watchTileSliderNote,
 } from "./tile-settings-options.js";
 import {
@@ -2234,9 +2235,10 @@ function renderPhoneKey(host: TileSettingsHost, key: WatchPhoneKey): TemplateRes
     case "tileControl": {
       const note = isAndroidPlatform(host.platform)
         ? "The Android app draws this tile as a button for now."
-        : watchTileSliderNote(tile, host.hass.states[tileEntityId(tile)]?.attributes);
+        : watchTileSliderNote(tile, host.hass.states[tileEntityId(tile)]);
       return html`${segField(words.label, watchTileControl(tile), WATCH_TILE_CONTROL_CHOICES.map((c) => [c.value, c.label] as [string, string]), (v) =>
-        commit(host, key, (d) => setWatchTileControl(d, host.pageId, host.tileId, v)), { def: WATCH_TILE_CONTROL_ABSENT })}${help}
+        commit(host, key, (d) => setWatchTileControl(d, host.pageId, host.tileId, v)), { def: WATCH_TILE_CONTROL_ABSENT })}
+        <div class="hint ts-under">${phoneWordsFor(host, watchTileSliderHelp(tileKind(tileEntityId(tile))))}</div>
         ${note === undefined ? nothing : html`<div class="hint warn ts-under" role="status">${note}</div>`}`;
     }
     case "sensorChart": {

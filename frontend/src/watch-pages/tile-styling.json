@@ -2569,7 +2569,7 @@
     },
     "tileControl": {
       "key": "tileControl",
-      "kinds": ["light"],
+      "kinds": ["light", "fan", "cover", "valve", "media_player"],
       "absent": "button",
       "choices": [
         {
@@ -2583,7 +2583,7 @@
       ],
       "minColumns": 3,
       "minRows": 3,
-      "write": "Slider writes its value; Button removes the key. A tile smaller than minColumns by minRows, and a light that only turns on and off, stays a button on the iPhone (TileSliderRules)."
+      "write": "Slider writes its value; Button removes the key. A tile smaller than minColumns by minRows, a light with no brightness, a fan with no speeds, a cover or valve with no position and a player with no volume to set, stays a button on the iPhone (TileSliderRules, TileSliderTarget). Not offered on a TV media player drawn as a remote."
     },
     "note": "Tile keys only the iPhone reads (tile-devices.json keys), on the kinds both devices draw; no reset covers them. tile-special.json camera.live and tile-app.json template.lines are the other two. The watch decodes them and reads none."
   },

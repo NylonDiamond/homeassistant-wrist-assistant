@@ -150,6 +150,24 @@ describe("a light that is its own slider on the iPhone (TileSliderFace)", () => 
     expect(onPhone(slider, entity("light.a", "on", { supported_color_modes: ["onoff"] }))).not.toContain('data-ol-mode="slider"');
     expect(onPhone(tile("light.a"), on)).not.toContain('data-ol-mode="slider"');
   });
+
+  it("draws a fan, a shade, a valve and a player the same way, with their own words", () => {
+    const draws = (id: string, state: string, attributes: Record<string, unknown>) =>
+      onPhone(tile(id, { customLabel: "Mine", tileControl: "slider" }), entity(id, state, attributes));
+    const fan = draws("fan.a", "on", { percentage: 66, supported_features: 1 });
+    expect(fan).toContain('data-ol-mode="slider"');
+    expect(fan).toContain("clip-path:inset(34% 0 0 0)");
+    expect(fan.match(/66%<\/b>/g)).toHaveLength(2);
+    expect(draws("cover.a", "closed", { current_position: 0, supported_features: 15 })).toContain("Closed</b>");
+    expect(draws("valve.a", "open", { current_position: 100, supported_features: 15 })).toContain("Open</b>");
+    const player = draws("media_player.a", "playing", { volume_level: 0.35, supported_features: 4, friendly_name: "Kitchen" });
+    expect(player.match(/35%<\/b>/g)).toHaveLength(2);
+    expect(player).toContain("Mine");
+    expect(player).toContain('data-accessory="playPause"');
+    expect(fan).not.toContain("ol-acc");
+    expect(draws("media_player.a", "paused", { volume_level: 0.35, supported_features: 4 })).not.toBe(player);
+    expect(draws("cover.a", "open", { supported_features: 3 })).not.toContain('data-ol-mode="slider"');
+  });
 });
 
 describe("One Look's grid in a picture (OneLookGrid)", () => {

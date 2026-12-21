@@ -35,6 +35,7 @@ import {
   watchCameraTileLive,
   watchCameraTileStream,
   watchLightDims,
+  watchSliderTarget,
   watchPhoneKeyChanged,
   watchPhoneKeyKinds,
   watchPhoneKeysOf,
@@ -47,6 +48,7 @@ import {
   watchPhoneKeySummary,
   watchSensorChartMenu,
   watchTileSectionsFor,
+  watchTileSliderHelp,
   watchTileSliderNote,
 } from "../src/watch-pages/tile-settings-options.js";
 import { renderTileSettings, tileInspectorSections, tileSettingsFoldIds } from "../src/watch-pages/tile-settings.js";
@@ -193,7 +195,7 @@ describe("the rules files and the device table", () => {
     expect(watchPhoneKeyKinds("cameraFullScreenStream")).toEqual(["camera", "multicam"]);
     expect(watchPhoneKeyKinds("sensorChart")).toEqual(["sensor", "binary_sensor"]);
     expect(watchPhoneKeyKinds("mediaArtwork")).toEqual(["media_player"]);
-    expect(watchPhoneKeyKinds("tileControl")).toEqual(["light"]);
+    expect(watchPhoneKeyKinds("tileControl")).toEqual(["light", "fan", "cover", "valve", "media_player"]);
     for (const key of WATCH_PHONE_SETTING_KEYS) {
       for (const kind of watchPhoneKeyKinds(key)) expect(tileDevices(kind), `${key} on ${kind}`).toEqual(["watch", "iphone"]);
     }
@@ -203,7 +205,8 @@ describe("the rules files and the device table", () => {
     expect(watchPhoneKeysOf({ entityId: "camera.door" })).toEqual(["cameraTileLive", "cameraTileStream", "cameraFullScreenStream"]);
     expect(watchPhoneKeysOf({ entityId: GROUP })).toEqual(["cameraTileLive", "cameraTileStream", "cameraFullScreenStream"]);
     expect(watchPhoneKeysOf({ entityId: "binary_sensor.door" })).toEqual(["sensorChart"]);
-    expect(watchPhoneKeysOf({ entityId: "media_player.kitchen" })).toEqual(["mediaArtwork"]);
+    expect(watchPhoneKeysOf({ entityId: "media_player.kitchen" })).toEqual(["mediaArtwork", "tileControl"]);
+    for (const id of ["fan.a", "cover.a", "valve.a"]) expect(watchPhoneKeysOf({ entityId: id })).toEqual(["tileControl"]);
     expect(watchPhoneKeysOf({ entityId: TEMPLATE })).toEqual([]);
     expect(watchPhoneKeysOf({ entityId: "light.desk" })).toEqual(["tileControl"]);
     expect(watchPhoneKeysOf({ entityId: "switch.desk" })).toEqual([]);
@@ -482,8 +485,41 @@ describe("Button or slider", () => {
     expect(watchLightDims({ color_mode: "onoff" })).toBe(false);
     expect(watchLightDims(undefined)).toBe(true);
     expect(watchTileSliderNote({ ...light, colSpan: 6, rowSpan: 2 }, undefined)).toContain("too small for a slider");
-    expect(watchTileSliderNote({ ...light, colSpan: 6, rowSpan: 6 }, { supported_color_modes: ["onoff"] })).toContain("only turns on and off");
-    expect(watchTileSliderNote({ ...light, colSpan: 6, rowSpan: 6 }, { supported_color_modes: ["hs"] })).toBeUndefined();
+    expect(watchTileSliderNote({ ...light, colSpan: 6, rowSpan: 6 }, { state: "on", attributes: { supported_color_modes: ["onoff"] } })).toContain("only turns on and off");
+    expect(watchTileSliderNote({ ...light, colSpan: 6, rowSpan: 6 }, { state: "on", attributes: { supported_color_modes: ["hs"] } })).toBeUndefined();
+  });
+
+  it("reads what each kind sets, as the app does (TileSliderTarget)", () => {
+    const words = (kind: string, state: string, attributes: Record<string, unknown> = {}) => watchSliderTarget(kind, state, attributes)?.words;
+    expect(watchSliderTarget("light", "on", { brightness: 128 })).toEqual({ level: 50, words: "50%", quiet: false });
+    expect(words("light", "off")).toBe("Off");
+    expect(words("light", "on", { supported_color_modes: ["onoff"] })).toBeUndefined();
+    expect(words("fan", "on", { percentage: 66, supported_features: 1 })).toBe("66%");
+    expect(words("fan", "off", { percentage: 66 })).toBe("Off");
+    expect(watchSliderTarget("fan", "on", { percentage: null, percentage_step: 25 })).toEqual({ level: 25, words: "On", quiet: false });
+    expect(words("fan", "on", { supported_features: 8 })).toBeUndefined();
+    expect(words("cover", "open", { current_position: 40, supported_features: 15 })).toBe("40%");
+    expect(words("cover", "closed", { current_position: 0 })).toBe("Closed");
+    expect(words("cover", "open", { current_position: 100 })).toBe("Open");
+    expect(words("cover", "opening", { current_position: 40 })).toBe("Opening");
+    expect(words("cover", "open", { supported_features: 3 })).toBeUndefined();
+    expect(words("valve", "open", { current_position: 60 })).toBe("60%");
+    expect(watchSliderTarget("media_player", "playing", { volume_level: 0.35, supported_features: 4 })).toEqual({ level: 35, words: "35%", quiet: false, playing: true });
+    expect(watchSliderTarget("media_player", "paused", { volume_level: 0.35 })?.quiet).toBe(true);
+    expect(watchSliderTarget("media_player", "playing", { volume_level: 0.35, is_volume_muted: true })).toEqual({ level: 0, words: "Muted", quiet: false, playing: true });
+    expect(words("media_player", "off", { supported_features: 4 })).toBe("Off");
+    expect(words("media_player", "playing", { supported_features: 1 })).toBeUndefined();
+    expect(words("switch", "on")).toBeUndefined();
+  });
+
+  it("says in the kind's own words why a tile stays a button, and not while it cannot be reached", () => {
+    const big = (entityId: string) => ({ entityId, tileControl: "slider", colSpan: 6, rowSpan: 6 });
+    expect(watchTileSliderNote(big("cover.a"), { state: "open", attributes: { supported_features: 3 } })).toContain("only opens and closes");
+    expect(watchTileSliderNote(big("fan.a"), { state: "on", attributes: { supported_features: 8 } })).toContain("no speeds");
+    expect(watchTileSliderNote(big("media_player.a"), { state: "on", attributes: { supported_features: 1 } })).toContain("volume");
+    expect(watchTileSliderNote(big("media_player.a"), { state: "unavailable", attributes: {} })).toBeUndefined();
+    expect(watchTileSliderHelp("fan")).toContain("set the speed");
+    expect(watchTileSliderHelp("media_player")).toContain("in place of the artwork");
   });
 });
 

@@ -1,6 +1,6 @@
 // The tile keys only the iPhone reads, on tiles both devices draw: a live
 // camera and the stream it plays, a chart under a sensor, a media player's
-// artwork and controls, a light that is its own slider. Without any drawing:
+// artwork and controls, a tile that is its own slider. Without any drawing:
 // which tile gets which key, what each one reads as, and the setters.
 //
 // The keys are the device table's (`tile-devices.json` `keys`); each one's
@@ -74,7 +74,7 @@ export const WATCH_SENSOR_CHART_MIN_ROWS = CHART.minRows;
 /** The columns a media tile needs for the iPhone's inline controls. */
 export const WATCH_MEDIA_CONTROLS_MIN_COLUMNS = ARTWORK.controlsMinColumns;
 
-/** What a light tile is under the finger: Button (the absent one), Slider. */
+/** What a tile is under the finger: Button (the absent one), Slider. */
 export const WATCH_TILE_CONTROL_CHOICES: readonly { value: string; label: string }[] = CONTROL.choices;
 
 /** What a tile without the key is. */
@@ -86,8 +86,8 @@ export const WATCH_TILE_SLIDER_MIN = { columns: CONTROL.minColumns, rows: CONTRO
 /**
  * The phone keys this tile gets, in order: by its kind, and only keys the
  * device table gives the iPhone alone. A media player that is a TV drawn as
- * a remote (`isWatchTvRemote`) gets no artwork: neither device draws it as a
- * media tile.
+ * a remote (`isWatchTvRemote`) gets no artwork and no slider: neither device
+ * draws it as a media tile.
  */
 export function watchPhoneKeysOf(tile: WatchPageTile, states?: WatchSpecialStates): WatchPhoneKey[] {
   const entityId = tileEntityId(tile);
@@ -96,7 +96,7 @@ export function watchPhoneKeysOf(tile: WatchPageTile, states?: WatchSpecialState
     if (!r.kinds.includes(kind)) return false;
     const devices = keyDevices(r.key);
     if (devices.includes("watch") || !devices.includes("iphone")) return false;
-    return r.key !== "mediaArtwork" || !isWatchTvRemote(entityId, states);
+    return (r.key !== "mediaArtwork" && r.key !== "tileControl") || !isWatchTvRemote(entityId, states);
   }).map((r) => r.key);
 }
 
@@ -141,7 +141,8 @@ export function watchTileControl(tile: WatchPageTile): string {
 }
 
 /** Whether the tile's settings and its size make it a slider on the iPhone
- * (`TileSliderRules.isSlider`). Its light can still say no. */
+ * (`TileSliderRules.isSlider`). Its entity can still say no
+ * (`watchSliderTarget`). */
 export function watchTileIsSlider(tile: WatchPageTile, colSpan: number, rowSpan: number): boolean {
   return watchTileControl(tile) === "slider" && CONTROL.kinds.includes(tileKind(tileEntityId(tile)))
     && colSpan >= CONTROL.minColumns && rowSpan >= CONTROL.minRows;
@@ -152,6 +153,69 @@ export function watchLightDims(attributes: Readonly<Record<string, unknown>> | u
   const modes = attributes?.supported_color_modes;
   if (!Array.isArray(modes) || modes.length === 0) return attributes?.color_mode !== "onoff";
   return modes.some((m) => m !== "onoff" && m !== "unknown");
+}
+
+/** What a slider tile shows now (`TileSliderTarget`): its level, 0 to 100,
+ * its words, and whether its colour is quiet (a player that does not play). */
+export interface WatchSliderTarget {
+  level: number;
+  words: string;
+  quiet: boolean;
+  /** Whether a player that is on plays, for its play and pause button. */
+  playing?: boolean;
+}
+
+/** What the entity gives a slider to set, as the iPhone reads it
+ * (`TileSliderTarget`): a light's brightness, a fan's speed, how far a cover
+ * or valve is open, a player's volume. Undefined for one with no level (an
+ * on and off light, a fan with no speeds, a cover that only opens and
+ * closes, a player that takes no volume): its tile stays a button. */
+export function watchSliderTarget(kind: string, rawState: unknown, attributes: Readonly<Record<string, unknown>> | undefined): WatchSliderTarget | undefined {
+  const state = String(rawState ?? "").toLowerCase();
+  const a = attributes ?? {};
+  const number = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+  const features = number(a.supported_features) ?? 0;
+  const clamp = (v: number, low = 0) => Math.min(100, Math.max(low, v));
+  const at = (level: number, words: string, quiet = false): WatchSliderTarget => ({ level, words, quiet });
+  switch (kind) {
+    case "light": {
+      if (!watchLightDims(a)) return undefined;
+      if (state !== "on") return at(0, "Off");
+      const raw = number(a.brightness);
+      const level = raw !== undefined && raw > 0 ? clamp(Math.round(raw / 255 * 100), 1) : 100;
+      return at(level, `${level}%`);
+    }
+    case "fan": {
+      if (features !== 0 && (features & 1) === 0) return undefined;
+      if (state !== "on") return at(0, "Off");
+      const percent = number(a.percentage) ?? 0;
+      if (percent > 0) return at(clamp(percent), `${Math.max(1, Math.floor(clamp(percent)))}%`);
+      // On with no speed named (a preset): its lowest, and the word.
+      const step = number(a.percentage_step);
+      return at(step !== undefined && step >= 5 && step <= 100 ? 100 / Math.round(100 / step) : 1, "On");
+    }
+    case "cover":
+    case "valve": {
+      if (features !== 0 && (features & 4) === 0) return undefined;
+      const level = clamp(Math.round(number(a.current_position) ?? (state === "closed" ? 0 : 100)));
+      if (state === "opening") return at(level, "Opening");
+      if (state === "closing") return at(level, "Closing");
+      return at(level, level <= 0 ? "Closed" : level >= 100 ? "Open" : `${level}%`);
+    }
+    case "media_player": {
+      const volume = number(a.volume_level);
+      if (features !== 0 ? (features & 4) === 0 : volume === undefined) return undefined;
+      if (state === "off" || state === "standby") return at(0, "Off", true);
+      const playing = state === "playing";
+      const on = (level: number, words: string): WatchSliderTarget => ({ ...at(level, words, !playing), playing });
+      if (volume === undefined) return on(0, "On");
+      if (a.is_volume_muted === true) return on(0, "Muted");
+      const level = clamp(Math.trunc(volume * 100 + 1e-9));
+      return on(level, `${level}%`);
+    }
+    default:
+      return undefined;
+  }
 }
 
 /** Whether the tile holds a phone key of its own: one stored that reads

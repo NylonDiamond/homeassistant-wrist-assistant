@@ -57,7 +57,7 @@ import { type WatchSpecialStates, watchSpecialTask } from "./special-model.js";
 import {
   type WatchPhoneKey,
   WATCH_TILE_SLIDER_MIN,
-  watchLightDims,
+  watchSliderTarget,
   watchTileControl,
   watchTileIsSlider,
   WATCH_CAMERA_FULL_SCREEN_ABSENT,
@@ -333,9 +333,23 @@ export const WATCH_PHONE_KEY_WORDS: Readonly<Record<WatchPhoneKey, { title: stri
   tileControl: {
     title: "Under your finger",
     label: "This tile is a",
-    help: "Hold a slider for a moment, then slide up or down to set the brightness. A tap still turns the light on or off. A longer hold still opens its controls.",
+    help: "Hold a slider for a moment, then slide up or down to set the level. A tap still does what it did. A longer hold still opens its controls.",
   },
 };
+
+/** The help line of Button or Slider, in the words of the tile's kind. */
+export function watchTileSliderHelp(kind: string): string {
+  const sets: Readonly<Record<string, string>> = {
+    light: "set the brightness. A tap still turns the light on or off.",
+    fan: "set the speed. A tap still turns the fan on or off.",
+    cover: "open or close it as far as you like. A tap still does what it did.",
+    valve: "open or close it as far as you like. A tap still does what it did.",
+    media_player: "set the volume. The play button in the corner still plays and pauses, and a tap still does what it did.",
+  };
+  if (!Object.hasOwn(sets, kind)) return WATCH_PHONE_KEY_WORDS.tileControl.help;
+  return `Hold a slider for a moment, then slide up or down to ${sets[kind]} A longer hold still opens its controls.${
+    kind === "media_player" ? " A slider shows the volume in place of the artwork." : ""}`;
+}
 
 /** The chart menu: Off, then the ranges; a stored value the panel does not
  * offer is shown first, disabled (the iPhone reads it as 24 hours). */
@@ -354,10 +368,21 @@ export function watchSensorChartShortNote(tile: WatchPageTile): string | undefin
 }
 
 /** The line under Button or Slider when the tile stays a button all the
- * same: too small, or a light with no brightness. Undefined otherwise. */
-export function watchTileSliderNote(tile: WatchPageTile, attributes: Readonly<Record<string, unknown>> | undefined): string | undefined {
+ * same: too small, or an entity with no level to set. Undefined otherwise. */
+export function watchTileSliderNote(tile: WatchPageTile, entity: { state?: unknown; attributes?: Readonly<Record<string, unknown>> } | undefined): string | undefined {
   if (watchTileControl(tile) !== "slider") return undefined;
-  if (attributes !== undefined && !watchLightDims(attributes)) return "This light only turns on and off, so the tile stays a button.";
+  const kind = tileKind(tileEntityId(tile));
+  const reached = entity !== undefined && entity.state !== "unavailable" && entity.state !== "unknown";
+  if (reached && watchSliderTarget(kind, entity.state, entity.attributes) === undefined) {
+    const why: Readonly<Record<string, string>> = {
+      light: "This light only turns on and off",
+      fan: "This fan has no speeds to set",
+      cover: "This one only opens and closes",
+      valve: "This valve only opens and closes",
+      media_player: "This player does not let Home Assistant set its volume",
+    };
+    if (Object.hasOwn(why, kind)) return `${why[kind]}, so the tile stays a button.`;
+  }
   const columns = Number(tile.colSpan), rows = Number(tile.rowSpan);
   if (!Number.isFinite(columns) || !Number.isFinite(rows) || watchTileIsSlider(tile, columns, rows)) return undefined;
   return `This tile is too small for a slider, so it stays a button. Make it ${WATCH_TILE_SLIDER_MIN.columns} columns by ${WATCH_TILE_SLIDER_MIN.rows} rows or larger.`;
