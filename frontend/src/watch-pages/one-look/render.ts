@@ -20,11 +20,11 @@
 import { html, nothing, svg, type TemplateResult } from "lit";
 import type { HassEntityState } from "../../ha-api.js";
 import type { IconProvider } from "../../renderer.js";
-import { type WatchPageTile, tileEntityId, tileKind, tileShowsLabel, tileTarget } from "../model.js";
+import { type WatchPageTile, tileEntityId, tileGeometry, tileKind, tileShowsLabel, tileTarget } from "../model.js";
 import { watchTileMaxIconSize } from "../tile-settings-model.js";
 import { findWatchCatalogEntry, watchLibraryTarget, type WatchCatalog } from "../catalog.js";
 import { isWatchTvRemote } from "../special-model.js";
-import { watchMediaArtwork, watchSensorChart } from "../phone-keys-model.js";
+import { watchLightDims, watchMediaArtwork, watchSensorChart, watchTileIsSlider } from "../phone-keys-model.js";
 import {
   type WatchPagePreviewInput,
   type WatchSpecialLook,
@@ -70,6 +70,8 @@ import {
   oneLookGlyphGlowOf,
   oneLookGlyphInk,
   oneLookHex,
+  oneLookMix,
+  oneLookWhiteContrast,
   oneLookOwnGlyph,
   oneLookInkCss,
   oneLookPalette,
@@ -1451,6 +1453,8 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
   const f = oneLookZoomedFace(given);
   const model = oneLookPreviewModel(f);
   if (model === undefined) return html`<div class="wp-tile ol-tile" style=${f.box}></div>`;
+  const slider = sliderTile(f, model);
+  if (slider !== undefined) return slider;
   const { layout, palette, device } = model;
   const { input, s } = f;
   const radius = oneLookCornerRadius(oneLookMetrics(device), layout.size);
@@ -1497,6 +1501,60 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
     <span class="ol-rim" style=${`padding:${r2(rim * s)}px;background:${oneLookRimCss(palette.rimOpacity)}`}></span>
     ${onPhone ? topLightLayer(palette, s) : nothing}
     ${borderLayer(model, f, active, radius)}
+  </div>`;
+}
+
+/**
+ * A light tile that is its own slider on the iPhone (`TileSliderFace`): the
+ * surface of the tile while it is off, the light over it from the bottom up
+ * to its brightness, the icon at the top, the level and the name at the
+ * bottom. The words are drawn two times, for the glass and for the light,
+ * each cut at the light's edge. Undefined for any other tile.
+ */
+function sliderTile(f: OneLookTileFaceInput, model: OneLookPreviewModel): TemplateResult | undefined {
+  const { tile, input, s } = f;
+  if ((f.platform ?? f.device) !== "phone" || model.kind.placeholder || model.kind.isUnavailable) return undefined;
+  // The tile's own size, as the app reads it, not the drawn cell's.
+  const spans = tileGeometry(tile);
+  if (!watchTileIsSlider(tile, spans.colSpan, spans.rowSpan)) return undefined;
+  const entityId = tileEntityId(tile);
+  const entity = entityOf(input.states, entityId);
+  if (entity === undefined || !watchLightDims(entity.attributes)) return undefined;
+  const off = oneLookPreviewModel({ ...f, input: { ...input, states: { ...input.states, [entityId]: { ...entity, state: "off" } } } });
+  if (off === undefined) return undefined;
+  const { layout, palette } = off;
+  const { width: w, height: h } = layout.size;
+  const radius = oneLookCornerRadius(oneLookMetrics(off.device), layout.size);
+  const { ground } = fillLayers(off, s);
+  const lit = entity.state === "on";
+  const raw = Number(entity.attributes?.brightness);
+  const level = !lit ? 0 : Number.isFinite(raw) && raw > 0 ? Math.max(1, Math.round(raw / 255 * 100)) : 100;
+  const hue = model.palette.hue ?? off.palette.hue ?? ONE_LOOK_AMBER;
+  const foot = oneLookMix(hue, [0, 0, 0], 0.34);
+  const pale = oneLookWhiteContrast(foot) < 3;
+  const onLight: OneLookInk = { rgb: pale ? [28, 28, 30] : [255, 255, 255], opacity: 1 };
+  const side = Math.min(w, h);
+  const icon = side * 0.22, value = Math.min(13, Math.max(9, side * 0.21));
+  const box = icon * 1.35;
+  const words = (ink: OneLookInk, glyph: OneLookInk, shadow: boolean) => html`
+    ${model.cutout !== undefined
+      ? html`<img class="ol-slider-photo" src=${model.cutout.url} alt="" style=${rectCss({ x: (w - box) / 2, y: h * 0.1, width: box, height: box }, s)}>`
+      : glyphMark(input.icons, model.icon, box, { x: (w - box) / 2, y: h * 0.08 }, glyph, s, false)}
+    <span class="ol-slider-words" style=${`bottom:${r2(h * 0.08 * s)}px;color:${oneLookInkCss(ink)}${shadow ? `;text-shadow:0 ${r2(0.6 * s)}px ${r2(1.2 * s)}px rgba(0, 0, 0, 0.35)` : ""}`}>
+      <b style=${`font:${lit ? 600 : 400} ${r2(value * s)}px/1.2 ${ONE_LOOK_OWN_FAMILY}`}>${lit ? `${level}%` : "Off"}</b>
+      ${model.name === "" ? nothing : html`<span style=${`font:500 ${r2(9 * s)}px/1.25 ${ONE_LOOK_OWN_FAMILY}`}>${model.name}</span>`}
+    </span>`;
+  const cut = r2(100 - level);
+  const fade = f.stub ? 0.7 : 1;
+  return html`<div class="wp-tile ol-tile" data-ol-mode="slider"
+    style=${`${f.box}border-radius:${r2(radius * s)}px;background:${ground}${fade < 1 ? `;opacity:${fade}` : ""}`} title=${f.hint ?? nothing}>
+    ${glassLayers(palette, radius, s)}
+    ${off.decorated ? tileUnderlay(tile, input, lit, { width: f.width, height: f.height }, s) : nothing}
+    <span class="ol-content">${words(lit ? palette.ink : palette.ink2, lit ? { rgb: hue, opacity: 1 } : palette.ink2, false)}</span>
+    ${level === 0 ? nothing : html`<span class="ol-layer ol-slider-light" style=${`clip-path:inset(${cut}% 0 0 0);background:linear-gradient(${oneLookHex(oneLookMix(hue, [255, 255, 255], 0.14))}, ${oneLookHex(foot)})`}>${words(onLight, onLight, !pale)}</span>
+      ${level < 100 ? html`<span class="ol-slider-edge" style=${`top:${cut}%;height:${r2(0.8 * s)}px`}></span>` : nothing}`}
+    <span class="ol-rim" style=${`padding:${r2(oneLookMetrics(off.device).rim * s)}px;background:${oneLookRimCss(palette.rimOpacity)}`}></span>
+    ${borderLayer(off, f, lit, radius)}
   </div>`;
 }
 

@@ -125,6 +125,33 @@ describe("which look a picture draws", () => {
   });
 });
 
+describe("a light that is its own slider on the iPhone (TileSliderFace)", () => {
+  const slider = tile("light.a", { customLabel: "Kitchen", tileControl: "slider" });
+
+  it("fills from the bottom to its level, and says the level on both sides of the edge", () => {
+    const out = onPhone(slider, entity("light.a", "on", { brightness: 128, supported_color_modes: ["brightness"] }));
+    expect(out).toContain('data-ol-mode="slider"');
+    expect(out).toContain("clip-path:inset(50% 0 0 0)");
+    expect(out.match(/50%<\/b>/g)).toHaveLength(2);
+    expect(out.match(/Kitchen/g)).toHaveLength(2);
+  });
+
+  it("has no light while off, and says Off", () => {
+    const out = onPhone(slider, entity("light.a", "off", { supported_color_modes: ["brightness"] }));
+    expect(out).toContain('data-ol-mode="slider"');
+    expect(out).toContain("Off</b>");
+    expect(out).not.toContain("ol-slider-light");
+  });
+
+  it("stays a button on the watch, when too small, and for a light with no brightness", () => {
+    const on = entity("light.a", "on", { brightness: 128, supported_color_modes: ["brightness"] });
+    expect(onWatch(slider, on)).not.toContain('data-ol-mode="slider"');
+    expect(onPhone({ ...slider, rowSpan: 2 }, on)).not.toContain('data-ol-mode="slider"');
+    expect(onPhone(slider, entity("light.a", "on", { supported_color_modes: ["onoff"] }))).not.toContain('data-ol-mode="slider"');
+    expect(onPhone(tile("light.a"), on)).not.toContain('data-ol-mode="slider"');
+  });
+});
+
 describe("One Look's grid in a picture (OneLookGrid)", () => {
   it("draws a tile in from its cell on both devices, a header and a spacer keeping the whole cell", () => {
     const light = tile("light.a");

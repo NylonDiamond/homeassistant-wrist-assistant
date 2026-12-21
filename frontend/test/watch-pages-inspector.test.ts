@@ -363,7 +363,7 @@ describe("the breadcrumb", () => {
       if (tile === undefined) continue;
       expect(text).toContain(`<div class="ts-tab-panel" data-tab="all">`);
       expect(text).toContain(`<div class="ff-wrap ts-folds" data-fit-ctx=tile:${DIMMER} data-fit-all=1>`);
-      expect(tileFolds(text)).toEqual(["tap", "look"]);
+      expect(tileFolds(text)).toEqual(["kind", "tap", "look"]);
     }
   });
 
@@ -553,10 +553,10 @@ describe("the tile's cards", () => {
     expect(top).toMatch(/<div class="ts-arr-side">\s*<div class="ts-top-lab ts-bench-lab"><span>Layout<\/span><\/div>\s*<div class="ts-arr-looks">/);
     for (const gone of ["Move the parts", "ts-arr-open"]) expect(text, gone).not.toContain(gone);
     expect(top).toMatch(/<div class="ts-top-row ts-top-alone ts-tab-entity"><section class="ts-sec ts-top-part" data-part=entity .*<div class="ts-entity-pick">.*<span class="ent-name">Smart Plug Dimmer<\/span>/s);
-    // The list: a light has nothing of its own kind, so What it does leads,
-    // then How it looks.
-    expect(tileFolds(text)).toEqual(["tap", "look"]);
-    expect([...text.matchAll(/<span class="ff-t">([^<]+)</g)].map((m) => m[1])).toEqual(["What it does", "How it looks"]);
+    // The list: the light's own section (Button or slider), then What it
+    // does, then How it looks.
+    expect(tileFolds(text)).toEqual(["kind", "tap", "look"]);
+    expect([...text.matchAll(/<span class="ff-t">([^<]+)</g)].map((m) => m[1])).toEqual(["Light", "What it does", "How it looks"]);
     // The foot last: the actions, no count (it is the head's now).
     const foot = text.slice(text.indexOf(`<div class="ts-head-side ts-head-foot"`));
     expect(foot).not.toContain("ts-head-changed");
@@ -578,9 +578,7 @@ describe("the tile's cards", () => {
     expect(panel).not.toContain(`aria-label="Name"`);
     expect(text.match(/aria-label="Name"/g)?.length).toBe(1);
     expect(text).not.toContain("ts-grp-d");
-    expect(text).not.toContain(`data-group="kind"`);
-    expect(text).not.toContain(`class="ts-kind"`);
-    expect(text).not.toContain("data-fit=tile-fold:kind ");
+    expect(text).toContain("data-fit=tile-fold:kind ");
     // No Size: dragging the tile or its corner on the stage moves and sizes it.
     expect(text).not.toContain("data-part=size");
     expect(text).not.toContain("pe-presets");
@@ -617,7 +615,7 @@ describe("the tile's cards", () => {
   });
 
   it("draw the same list on every tile, the kind's own section first on a tile that has one, a section shut on one tile shut on the next", () => {
-    const desk = { ...DIMMER_TILE, id: "C3A0E000-0000-4000-8000-0000000000C4", entityId: "light.desk", gridRow: 4 };
+    const desk = { ...DIMMER_TILE, id: "C3A0E000-0000-4000-8000-0000000000C4", entityId: "switch.desk", gridRow: 4 };
     const person = { ...DIMMER_TILE, id: "C3A0E000-0000-4000-8000-0000000000C3", entityId: "person.anna", gridRow: 8 };
     const three = editor(hallPage({ items: [DIMMER_TILE, desk, person] }), DIMMER);
     click(inspector(three), "data-fit=tile-fold:tap ");
@@ -982,7 +980,7 @@ describe("the inspector with several tiles picked", () => {
     // tile alone does not show either.
     expect(text).not.toContain("<h4>Size");
     const top = text.slice(text.indexOf(`<section class="ts-top" `), text.indexOf(`<div class="ts-cards"`));
-    expect(top).toMatch(/<p class="hint keep ts-picked-off">Shown when one tile is picked: A tap, [^<]*When it shows, Hold and slide\.<\/p>/);
+    expect(top).toMatch(/<p class="hint keep ts-picked-off">Shown when one tile is picked: A tap, [^<]*When it shows, Phone extras, Hold and slide\.<\/p>/);
     expect(text).not.toMatch(/ts-picked-off">[^<]*Size/);
   });
 

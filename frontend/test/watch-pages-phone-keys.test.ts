@@ -30,12 +30,16 @@ import {
   setWatchCameraTileLive,
   setWatchCameraTileStream,
   setWatchSensorChart,
+  setWatchTileControl,
   watchCameraFullScreenStream,
   watchCameraTileLive,
   watchCameraTileStream,
+  watchLightDims,
   watchPhoneKeyChanged,
   watchPhoneKeyKinds,
   watchPhoneKeysOf,
+  watchTileControl,
+  watchTileIsSlider,
 } from "../src/watch-pages/phone-keys-model.js";
 import {
   WATCH_PHONE_EXTRAS_HINT,
@@ -43,6 +47,7 @@ import {
   watchPhoneKeySummary,
   watchSensorChartMenu,
   watchTileSectionsFor,
+  watchTileSliderNote,
 } from "../src/watch-pages/tile-settings-options.js";
 import { renderTileSettings, tileInspectorSections, tileSettingsFoldIds } from "../src/watch-pages/tile-settings.js";
 
@@ -174,6 +179,7 @@ describe("the rules files and the device table", () => {
       tileSpecial.camera.fullScreen.key,
       tileStyling.phone.sensorChart.key,
       tileStyling.phone.mediaArtwork.key,
+      tileStyling.phone.tileControl.key,
     ];
     expect([...declared].sort()).toEqual([...phoneKeys].sort());
     expect([...WATCH_PHONE_SETTING_KEYS].sort()).toEqual([...phoneKeys].sort());
@@ -187,6 +193,7 @@ describe("the rules files and the device table", () => {
     expect(watchPhoneKeyKinds("cameraFullScreenStream")).toEqual(["camera", "multicam"]);
     expect(watchPhoneKeyKinds("sensorChart")).toEqual(["sensor", "binary_sensor"]);
     expect(watchPhoneKeyKinds("mediaArtwork")).toEqual(["media_player"]);
+    expect(watchPhoneKeyKinds("tileControl")).toEqual(["light"]);
     for (const key of WATCH_PHONE_SETTING_KEYS) {
       for (const kind of watchPhoneKeyKinds(key)) expect(tileDevices(kind), `${key} on ${kind}`).toEqual(["watch", "iphone"]);
     }
@@ -198,7 +205,8 @@ describe("the rules files and the device table", () => {
     expect(watchPhoneKeysOf({ entityId: "binary_sensor.door" })).toEqual(["sensorChart"]);
     expect(watchPhoneKeysOf({ entityId: "media_player.kitchen" })).toEqual(["mediaArtwork"]);
     expect(watchPhoneKeysOf({ entityId: TEMPLATE })).toEqual([]);
-    expect(watchPhoneKeysOf({ entityId: "light.desk" })).toEqual([]);
+    expect(watchPhoneKeysOf({ entityId: "light.desk" })).toEqual(["tileControl"]);
+    expect(watchPhoneKeysOf({ entityId: "switch.desk" })).toEqual([]);
     // A TV drawn as a remote is no media tile on either device.
     expect(watchPhoneKeysOf({ entityId: "media_player.lounge_tv" }, { "media_player.lounge_tv": { state: "on", attributes: { device_class: "tv" } } })).toEqual([]);
   });
@@ -227,8 +235,10 @@ describe("the sections on each device", () => {
     expect(watchTileSectionsFor({ entityId: TEMPLATE }, {}, "iphone").slice(0, 2)).toEqual(["special", "icon"]);
     // A tile with no phone key is as before on both devices.
     for (const device of ["watch", "iphone"] as const) {
-      expect(watchTileSectionsFor({ entityId: "light.desk" }, {}, device)).toEqual(["icon", "state", "text", "border", "action", "visibility", "background"]);
+      expect(watchTileSectionsFor({ entityId: "switch.desk" }, {}, device)).toEqual(["icon", "text", "border", "action", "visibility", "background"]);
     }
+    expect(watchTileSectionsFor({ entityId: "light.desk" }, {}, "iphone")).toContain("phone");
+    expect(watchTileSectionsFor({ entityId: "light.desk" }, {}, "watch").at(-1)).toBe("phoneExtras");
   });
 
   it("let Collapse all know the watch's group starts open, as every card does", () => {
@@ -433,6 +443,47 @@ describe("Artwork", () => {
       press: (root) => check(root, "Artwork and controls", true),
       wrote: (t) => expect(t.mediaArtwork).toBe(true),
     });
+  });
+});
+
+// ── a light that is its own slider ───────────────────────────────────────
+
+describe("Button or slider", () => {
+  const doc: WatchPagesDocument = { schemaVersion: 1, pages: [{ id: PAGE, name: "Living", items: [
+    { id: TILE, entityId: "light.desk" },
+    { id: "T2", entityId: "switch.desk" },
+  ] }] };
+  const tileOf = (d: WatchPagesDocument) => ((d.pages as WatchPage[])[0]!.items as WatchPageTile[])[0]!;
+
+  it("writes slider, removes the key for button, and refuses anything else", () => {
+    const slider = setWatchTileControl(doc, PAGE, TILE, "slider");
+    expect(tileOf(slider).tileControl).toBe("slider");
+    expect(Object.hasOwn(tileOf(setWatchTileControl(slider, PAGE, TILE, "button")), "tileControl")).toBe(false);
+    expect(setWatchTileControl(doc, PAGE, TILE, "dial")).toBe(doc);
+    expect(setWatchTileControl(doc, PAGE, "T2", "slider")).toBe(doc);
+  });
+
+  it("reads as button without the key or with a value it does not know", () => {
+    expect(watchTileControl({ entityId: "light.desk" })).toBe("button");
+    expect(watchTileControl({ entityId: "light.desk", tileControl: "dial" })).toBe("button");
+    expect(watchPhoneKeyChanged({ entityId: "light.desk", tileControl: "slider" }, "tileControl")).toBe(true);
+    expect(watchPhoneKeySummary({ entityId: "light.desk", tileControl: "slider" }, "tileControl")).toBe("Slider");
+    expect(watchPhoneKeySummary({ entityId: "light.desk" }, "tileControl")).toBe("");
+  });
+
+  it("needs 3 columns by 3 rows and a light with a brightness, as the app does", () => {
+    const light = { entityId: "light.desk", tileControl: "slider" };
+    expect(watchTileIsSlider(light, 3, 3)).toBe(true);
+    expect(watchTileIsSlider(light, 2, 6)).toBe(false);
+    expect(watchTileIsSlider(light, 6, 2)).toBe(false);
+    expect(watchTileIsSlider({ entityId: "light.desk" }, 6, 6)).toBe(false);
+    expect(watchLightDims({ supported_color_modes: ["onoff"] })).toBe(false);
+    expect(watchLightDims({ supported_color_modes: ["color_temp"] })).toBe(true);
+    expect(watchLightDims({ color_mode: "onoff" })).toBe(false);
+    expect(watchLightDims(undefined)).toBe(true);
+    expect(watchTileSliderNote({ ...light, colSpan: 6, rowSpan: 2 }, undefined)).toContain("too small for a slider");
+    expect(watchTileSliderNote({ ...light, colSpan: 6, rowSpan: 6 }, { supported_color_modes: ["onoff"] })).toContain("only turns on and off");
+    expect(watchTileSliderNote({ ...light, colSpan: 6, rowSpan: 6 }, { supported_color_modes: ["hs"] })).toBeUndefined();
   });
 });
 

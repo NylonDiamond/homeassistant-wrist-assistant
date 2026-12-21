@@ -1,13 +1,13 @@
 // The tile keys only the iPhone reads, on tiles both devices draw: a live
 // camera and the stream it plays, a chart under a sensor, a media player's
-// artwork and controls. Without any drawing:
+// artwork and controls, a light that is its own slider. Without any drawing:
 // which tile gets which key, what each one reads as, and the setters.
 //
 // The keys are the device table's (`tile-devices.json` `keys`); each one's
 // rule lives in the table of the task it sits beside: `cameraTileLive`,
 // `cameraTileStream` and `cameraFullScreenStream` in `tile-special.json`
 // (`camera.live`, `camera.stream`, `camera.fullScreen`),
-// `sensorChart` and `mediaArtwork` in `tile-styling.json`
+// `sensorChart`, `mediaArtwork` and `tileControl` in `tile-styling.json`
 // (`phone`). The watch decodes them and reads none, so nothing here changes
 // what a watch shows.
 //
@@ -21,7 +21,7 @@ import { isWatchTvRemote, type WatchSpecialStates } from "./special-model.js";
 import { type WatchPageTile, type WatchPagesDocument, keyDevices, tileEntityId, tileKind } from "./model.js";
 
 /** A tile key only the iPhone reads, in the order the inspector lists them. */
-export type WatchPhoneKey = "cameraTileLive" | "cameraTileStream" | "cameraFullScreenStream" | "sensorChart" | "mediaArtwork";
+export type WatchPhoneKey = "cameraTileLive" | "cameraTileStream" | "cameraFullScreenStream" | "sensorChart" | "mediaArtwork" | "tileControl";
 
 /** One choice of the chart's range: a value of `TileHistoryRange`, or null
  * for Off (no key). */
@@ -40,9 +40,10 @@ const STREAM = tileSpecial.camera.stream as PhoneKeyRule & { absent: string; cho
 const FULL_SCREEN = tileSpecial.camera.fullScreen as PhoneKeyRule & { absent: string; choices: { value: string; label: string }[] };
 const CHART = tileStyling.phone.sensorChart as PhoneKeyRule & { choices: WatchPhoneChoice[]; minRows: number };
 const ARTWORK = tileStyling.phone.mediaArtwork as PhoneKeyRule & { absent: boolean; controlsMinColumns: number };
+const CONTROL = tileStyling.phone.tileControl as PhoneKeyRule & { absent: string; choices: { value: string; label: string }[]; minColumns: number; minRows: number };
 
 /** Every phone key's rule, in the inspector's order. */
-const RULES: readonly PhoneKeyRule[] = [LIVE, STREAM, FULL_SCREEN, CHART, ARTWORK];
+const RULES: readonly PhoneKeyRule[] = [LIVE, STREAM, FULL_SCREEN, CHART, ARTWORK, CONTROL];
 
 /** The keys the panel writes here, for the key tests. */
 export const WATCH_PHONE_SETTING_KEYS: readonly WatchPhoneKey[] = RULES.map((r) => r.key);
@@ -72,6 +73,15 @@ export const WATCH_SENSOR_CHART_MIN_ROWS = CHART.minRows;
 
 /** The columns a media tile needs for the iPhone's inline controls. */
 export const WATCH_MEDIA_CONTROLS_MIN_COLUMNS = ARTWORK.controlsMinColumns;
+
+/** What a light tile is under the finger: Button (the absent one), Slider. */
+export const WATCH_TILE_CONTROL_CHOICES: readonly { value: string; label: string }[] = CONTROL.choices;
+
+/** What a tile without the key is. */
+export const WATCH_TILE_CONTROL_ABSENT = CONTROL.absent;
+
+/** The smallest tile the iPhone draws as a slider. */
+export const WATCH_TILE_SLIDER_MIN = { columns: CONTROL.minColumns, rows: CONTROL.minRows } as const;
 
 /**
  * The phone keys this tile gets, in order: by its kind, and only keys the
@@ -123,6 +133,27 @@ export function watchMediaArtwork(tile: WatchPageTile): boolean {
   return isBool(tile.mediaArtwork) ? tile.mediaArtwork : ARTWORK.absent;
 }
 
+/** Button or slider: the stored choice, else button. A value that is not a
+ * choice reads as button, as the iPhone reads it. */
+export function watchTileControl(tile: WatchPageTile): string {
+  const stored = tile.tileControl;
+  return typeof stored === "string" && CONTROL.choices.some((c) => c.value === stored) ? stored : CONTROL.absent;
+}
+
+/** Whether the tile's settings and its size make it a slider on the iPhone
+ * (`TileSliderRules.isSlider`). Its light can still say no. */
+export function watchTileIsSlider(tile: WatchPageTile, colSpan: number, rowSpan: number): boolean {
+  return watchTileControl(tile) === "slider" && CONTROL.kinds.includes(tileKind(tileEntityId(tile)))
+    && colSpan >= CONTROL.minColumns && rowSpan >= CONTROL.minRows;
+}
+
+/** Whether a light has a level to set (`TileSliderRules.dims`). */
+export function watchLightDims(attributes: Readonly<Record<string, unknown>> | undefined): boolean {
+  const modes = attributes?.supported_color_modes;
+  if (!Array.isArray(modes) || modes.length === 0) return attributes?.color_mode !== "onoff";
+  return modes.some((m) => m !== "onoff" && m !== "unknown");
+}
+
 /** Whether the tile holds a phone key of its own: one stored that reads
  * other than its absence would. */
 export function watchPhoneKeyChanged(tile: WatchPageTile, key: WatchPhoneKey): boolean {
@@ -138,6 +169,8 @@ export function watchPhoneKeyChanged(tile: WatchPageTile, key: WatchPhoneKey): b
       return watchMediaArtwork(tile) !== ARTWORK.absent;
     case "sensorChart":
       return watchSensorChart(tile) !== undefined;
+    case "tileControl":
+      return watchTileControl(tile) !== CONTROL.absent;
   }
 }
 
@@ -181,4 +214,11 @@ export function setWatchSensorChart(document: WatchPagesDocument, pageId: string
 export function setWatchMediaArtwork(document: WatchPagesDocument, pageId: string, tileId: string, on: boolean): WatchPagesDocument {
   if (!isBool(on)) return document;
   return setKey(document, pageId, tileId, ARTWORK.key, (tile) => (offered(tile, ARTWORK.key) ? (on ? true : REMOVE) : undefined));
+}
+
+/** "Button or slider": slider writes its value, button removes the key. A
+ * value that is not a choice is refused. */
+export function setWatchTileControl(document: WatchPagesDocument, pageId: string, tileId: string, control: string): WatchPagesDocument {
+  if (!CONTROL.choices.some((c) => c.value === control)) return document;
+  return setKey(document, pageId, tileId, CONTROL.key, (tile) => (offered(tile, CONTROL.key) ? (control === CONTROL.absent ? REMOVE : control) : undefined));
 }

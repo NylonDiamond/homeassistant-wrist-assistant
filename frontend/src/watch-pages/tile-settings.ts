@@ -339,6 +339,7 @@ import {
   watchPhoneKeySummary,
   watchSensorChartMenu,
   watchSensorChartShortNote,
+  watchTileSliderNote,
 } from "./tile-settings-options.js";
 import {
   type WatchPhoneKey,
@@ -350,6 +351,10 @@ import {
   setWatchCameraTileLive,
   setWatchCameraTileStream,
   setWatchMediaArtwork,
+  setWatchTileControl,
+  WATCH_TILE_CONTROL_ABSENT,
+  WATCH_TILE_CONTROL_CHOICES,
+  watchTileControl,
   setWatchSensorChart,
   watchCameraFullScreenStream,
   watchCameraTileLive,
@@ -2226,6 +2231,14 @@ function renderPhoneKey(host: TileSettingsHost, key: WatchPhoneKey): TemplateRes
     case "mediaArtwork":
       return html`${checkField(words.label, watchMediaArtwork(tile), (on) =>
         commit(host, key, (d) => setWatchMediaArtwork(d, host.pageId, host.tileId, on)))}${help}`;
+    case "tileControl": {
+      const note = isAndroidPlatform(host.platform)
+        ? "The Android app draws this tile as a button for now."
+        : watchTileSliderNote(tile, host.hass.states[tileEntityId(tile)]?.attributes);
+      return html`${segField(words.label, watchTileControl(tile), WATCH_TILE_CONTROL_CHOICES.map((c) => [c.value, c.label] as [string, string]), (v) =>
+        commit(host, key, (d) => setWatchTileControl(d, host.pageId, host.tileId, v)), { def: WATCH_TILE_CONTROL_ABSENT })}${help}
+        ${note === undefined ? nothing : html`<div class="hint warn ts-under" role="status">${note}</div>`}`;
+    }
     case "sensorChart": {
       const short = watchSensorChartShortNote(tile);
       return html`${menuField(words.label, watchSensorChartMenu(tile), (v) =>

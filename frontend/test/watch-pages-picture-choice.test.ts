@@ -394,6 +394,7 @@ describe("the inspector's groups", () => {
       { group: "look", parts: ["color", "icon", "iconColor", "arrange"] },
       { group: "on", parts: ["text", "state", "iconLook", "glow", "whenOff"] },
       { group: "back", parts: ["background", "border"] },
+      { group: "kind", parts: ["phoneExtras"] },
       { group: "slide", parts: ["action"] },
     ]);
     // Size is the page editor's: without its rows it is not drawn.
@@ -407,7 +408,7 @@ describe("the inspector's groups", () => {
     expect(text).toContain(`<section class="ts-sec ts-top-rows" data-part=tapAnimation aria-label=Tap animation>`);
     expect(text).toContain(`<section class="ts-sec ts-top-rows" data-part=visibility aria-label=When it shows>`);
     expect(text.indexOf("data-part=tapAnimation")).toBeLessThan(text.indexOf(`class="ts-grp-t">Look`));
-    // A light has nothing of its own kind: no kind card.
-    expect(text).not.toContain(`class="ts-kind"`);
+    // A light has a card of its own kind: Button or slider, on the iPhone.
+    expect(text).toContain(`class="ts-kind"`);
   });
 });

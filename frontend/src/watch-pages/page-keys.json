@@ -404,6 +404,10 @@
       "hd",
       "sd"
     ],
+    "TileControl": [
+      "button",
+      "slider"
+    ],
     "TileHistoryRange": [
       "1h",
       "6h",
@@ -1731,6 +1735,13 @@
           "type": "bool",
           "required": false,
           "default": false
+        },
+        "tileControl": {
+          "type": "enum",
+          "enum": "TileControl",
+          "strict": false,
+          "required": false,
+          "default": "button"
         },
         "templateLines": {
           "type": "int",

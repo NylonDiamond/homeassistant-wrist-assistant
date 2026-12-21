@@ -56,6 +56,10 @@ import { watchTileHasStateTask } from "./styling-model.js";
 import { type WatchSpecialStates, watchSpecialTask } from "./special-model.js";
 import {
   type WatchPhoneKey,
+  WATCH_TILE_SLIDER_MIN,
+  watchLightDims,
+  watchTileControl,
+  watchTileIsSlider,
   WATCH_CAMERA_FULL_SCREEN_ABSENT,
   WATCH_CAMERA_TILE_STREAM_ABSENT,
   WATCH_MEDIA_CONTROLS_MIN_COLUMNS,
@@ -326,6 +330,11 @@ export const WATCH_PHONE_KEY_WORDS: Readonly<Record<WatchPhoneKey, { title: stri
     label: "Artwork and controls",
     help: `Shows the album art, title and artist, with previous, play and next on tiles ${WATCH_MEDIA_CONTROLS_MIN_COLUMNS} columns and wider.`,
   },
+  tileControl: {
+    title: "Under your finger",
+    label: "This tile is a",
+    help: "A slider sets the brightness when you slide up or down on the tile. A tap still turns the light on or off. A longer hold still opens its controls.",
+  },
 };
 
 /** The chart menu: Off, then the ranges; a stored value the panel does not
@@ -342,6 +351,16 @@ export function watchSensorChartShortNote(tile: WatchPageTile): string | undefin
   const rows = Number(tile.rowSpan);
   if (!Number.isFinite(rows) || rows >= WATCH_SENSOR_CHART_MIN_ROWS) return undefined;
   return `This tile is ${rows} ${rows === 1 ? "row" : "rows"} tall, so the ${generalCopy("iPhone", "phone")} shows no chart. Make it ${WATCH_SENSOR_CHART_MIN_ROWS} or taller.`;
+}
+
+/** The line under Button or Slider when the tile stays a button all the
+ * same: too small, or a light with no brightness. Undefined otherwise. */
+export function watchTileSliderNote(tile: WatchPageTile, attributes: Readonly<Record<string, unknown>> | undefined): string | undefined {
+  if (watchTileControl(tile) !== "slider") return undefined;
+  if (attributes !== undefined && !watchLightDims(attributes)) return "This light only turns on and off, so the tile stays a button.";
+  const columns = Number(tile.colSpan), rows = Number(tile.rowSpan);
+  if (!Number.isFinite(columns) || !Number.isFinite(rows) || watchTileIsSlider(tile, columns, rows)) return undefined;
+  return `This tile is too small for a slider, so it stays a button. Make it ${WATCH_TILE_SLIDER_MIN.columns} columns by ${WATCH_TILE_SLIDER_MIN.rows} rows or larger.`;
 }
 
 /** The Lines menu: the range, the absent value marked as the default; a stored
@@ -403,6 +422,8 @@ export function watchPhoneKeySummary(tile: WatchPageTile, key: WatchPhoneKey): s
       return watchCameraFullScreenStream(tile) === WATCH_CAMERA_FULL_SCREEN_ABSENT ? "" : "Full screen HD";
     case "mediaArtwork":
       return watchMediaArtwork(tile) ? "On" : "";
+    case "tileControl":
+      return watchTileControl(tile) === "slider" ? "Slider" : "";
     case "sensorChart": {
       const stored = watchSensorChart(tile);
       if (stored === undefined) return "";
