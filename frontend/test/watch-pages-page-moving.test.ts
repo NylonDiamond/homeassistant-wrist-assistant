@@ -1,0 +1,266 @@
+// The moving rules on a page as it is stored (`page-moving.ts`), the edit that
+// writes their places (`edit.ts`), the pointer in cells (`stage.ts`) and the
+// four looks of a whole page (`page-looks.ts`). The rules themselves have
+// their own cases in `page-moves.test.ts`.
+
+import { describe, expect, it } from "vitest";
+
+import type { HassEntityState } from "../src/ha-api.js";
+import { readyLookOf, tileWithReadyLook } from "../src/watch-pages/arrange-looks.js";
+import { setWatchTilePlaces, watchPageWithPlaces, watchTileMoveIds } from "../src/watch-pages/edit.js";
+import { fitsOnScreen } from "../src/watch-pages/fit-rows.js";
+import { type WatchPage, type WatchPageTile, type WatchPagesDocument, tileGeometry, watchPageTiles } from "../src/watch-pages/model.js";
+import { PAGE_LOOKS, pageLookChanges, pageLookOf, withPageLook } from "../src/watch-pages/page-looks.js";
+import type { MovePage, PageMove } from "../src/watch-pages/page-moves.js";
+import { dropWords, moveChanges, movePageOf, openSpots, placeAddedTiles, planMove, pullWords, withMove, withMoveScrolling } from "../src/watch-pages/page-moving.js";
+import { cellRectPx, cornerInCells, pointInCells, rowTopPx, stageGrid, withFitRows } from "../src/watch-pages/stage.js";
+import { addWatchTile } from "../src/watch-pages/tile-new.js";
+import { watchTileControl } from "../src/watch-pages/tile-control-model.js";
+
+const PAGE = "11111111-1111-4111-8111-111111111111";
+type Box = [col: number, row: number, colSpan: number, rowSpan: number];
+
+const tile = (id: string, entityId: string, [gridCol, gridRow, colSpan, rowSpan]: Box, more: object = {}) =>
+  ({ id, entityId, customLabel: id, gridCol, gridRow, colSpan, rowSpan, ...more }) as unknown as WatchPageTile;
+const documentOf = (items: unknown[], more: object = {}): WatchPagesDocument =>
+  ({ schemaVersion: 1, pages: [{ id: PAGE, name: "Hall", items, ...more }] }) as unknown as WatchPagesDocument;
+const pageIn = (document: WatchPagesDocument): WatchPage => (document.pages as WatchPage[])[0]!;
+const boxes = (page: WatchPage): Record<string, Box> =>
+  Object.fromEntries(watchPageTiles(page).map((t) => { const g = tileGeometry(t); return [String(t.id), [g.col, g.row, g.colSpan, g.rowSpan] as Box]; }));
+
+/** A and B side by side, C under them the whole width. */
+const THREE = [tile("a", "light.a", [0, 0, 6, 4]), tile("b", "light.b", [6, 0, 6, 4]), tile("c", "light.c", [0, 4, 12, 4])];
+
+describe("a page for the moving rules", () => {
+  it("carries each tile's place, kind, control and group, on this device, one screen or not", () => {
+    const states = { "light.a": { entity_id: "light.a", state: "on", attributes: { supported_color_modes: ["brightness"] } } } as unknown as Record<string, HassEntityState>;
+    const page = pageIn(documentOf([
+      tile("a", "light.a", [0, 0, 6, 4], { tileControl: "slider", groupId: "g1" }),
+      tile("s", "spacer.1", [6, 0, 6, 4], { groupId: "" }),
+    ], { watchFitToScreen: true }));
+    const on = movePageOf(page, "watch", 12, states);
+    expect(on).toEqual({ device: "watch", rows: 12, one: true, tiles: [
+      { id: "A", kind: "light", control: "slider", group: "G1", col: 0, row: 0, colSpan: 6, rowSpan: 4 },
+      { id: "S", kind: "spacer", col: 6, row: 0, colSpan: 6, rowSpan: 4 },
+    ] });
+    expect(movePageOf(page, "iphone", 30, states).one).toBe(false);
+  });
+
+  it("makes up a name for a tile with no id, or one an earlier tile has", () => {
+    const page = pageIn(documentOf([tile("a", "light.a", [0, 0, 6, 4]), { entityId: "light.x" }, tile("A", "light.y", [0, 4, 6, 4])]));
+    const ids = watchTileMoveIds(page);
+    expect(ids[0]).toBe("A");
+    expect(new Set(ids).size).toBe(3);
+    expect(ids.slice(1)).toEqual(["#1", "#2"]);
+  });
+});
+
+describe("writing the places", () => {
+  it("gives a moved tile its four numbers and leaves every other tile the very object it was", () => {
+    const document = documentOf([...THREE, "junk"], { note: "kept" });
+    const next = setWatchTilePlaces(document, PAGE, { A: { col: 6, row: 0, colSpan: 6, rowSpan: 4 }, B: { col: 0, row: 0, colSpan: 6, rowSpan: 4 }, C: { col: 0, row: 4, colSpan: 12, rowSpan: 4 } });
+    expect(boxes(pageIn(next))).toMatchObject({ a: [6, 0, 6, 4], b: [0, 0, 6, 4] });
+    const was = pageIn(document).items as unknown[], items = pageIn(next).items as unknown[];
+    expect(items[2]).toBe(was[2]);
+    expect(items[3]).toBe("junk");
+    expect(items[0]).toMatchObject({ entityId: "light.a", customLabel: "a" });
+    expect((pageIn(next) as { note?: string }).note).toBe("kept");
+  });
+
+  it("is the very document when nothing moves, a tile is unknown, or the page is", () => {
+    const document = documentOf(THREE);
+    const page = pageIn(document);
+    expect(setWatchTilePlaces(document, PAGE, { A: { col: 0, row: 0, colSpan: 6, rowSpan: 4 } })).toBe(document);
+    expect(setWatchTilePlaces(document, PAGE, { NOBODY: { col: 1, row: 1, colSpan: 1, rowSpan: 1 } })).toBe(document);
+    expect(setWatchTilePlaces(document, "other", { A: { col: 1, row: 0, colSpan: 6, rowSpan: 4 } })).toBe(document);
+    expect(watchPageWithPlaces(page, {})).toBe(page);
+  });
+});
+
+describe("a planned move", () => {
+  const on = (page: WatchPage, more: Partial<MovePage> = {}): MovePage => ({ ...movePageOf(page, "iphone", 30), ...more });
+  const document = documentOf(THREE);
+  const page = pageIn(document);
+
+  it("draws the page it would leave, and the same places go in the document", () => {
+    const swap = planMove(page, on(page), { do: "drop", id: "A", x: 9, y: 2, left: 6, top: 0 });
+    expect(swap.result.how).toBe("swap");
+    expect(boxes(swap.page)).toMatchObject({ a: [6, 0, 6, 4], b: [0, 0, 6, 4], c: [0, 4, 12, 4] });
+    expect(pageIn(withMove(document, PAGE, swap.result))).toEqual(swap.page);
+  });
+
+  it("is the page and the document as they are when it changes nothing", () => {
+    const home = planMove(page, on(page), { do: "drop", id: "A", x: 3, y: 2, left: 0, top: 0 });
+    expect(moveChanges(home.result)).toBe(false);
+    expect(home.page).toBe(page);
+    expect(withMove(document, PAGE, home.result)).toBe(document);
+    expect(moveChanges(undefined)).toBe(false);
+  });
+
+  it("made to scroll, turns the page's One screen off in the same document", () => {
+    const full = documentOf(THREE, { fitToScreen: true });
+    const p = pageIn(full);
+    const tight = on(p, { rows: 8 });
+    const pull: PageMove = { do: "pull", id: "C", side: "bottom", cols: 0, rows: 6 };
+    expect(planMove(p, tight, pull).result.full).toBe("screen");
+    const next = withMoveScrolling(full, PAGE, tight, pull)!;
+    expect(fitsOnScreen(pageIn(next), "iphone")).toBe(false);
+    expect(boxes(pageIn(next)).c).toEqual([0, 4, 12, 10]);
+    expect(withMoveScrolling(full, PAGE, tight, { do: "tidy" })).toBeUndefined();
+  });
+
+  it("says beside the pointer what a drop would do", () => {
+    const options = { ids: ["A"], keepSizes: false, key: "Option", nameOf: (id: string) => ({ B: "Lamp", C: "Fan" })[id] ?? "?" };
+    const words = (move: PageMove, more: Partial<typeof options> = {}, at = on(page)) => dropWords(planMove(page, at, move), at, { ...options, ...more });
+    expect(words({ do: "drop", id: "A", x: 9, y: 2, left: 6, top: 0 })).toBe("Swap with Lamp");
+    expect(words({ do: "drop", id: "A", x: 3, y: 2, left: 0, top: 0 })).toBe("Back where it was");
+    expect(words({ do: "drop", id: "A", x: 6, y: 8, left: 3, top: 6 })).toBe("A row of its own");
+    const two = { ids: ["A", "B"] };
+    expect(words({ do: "dropMany", ids: ["A", "B"], cols: 0, rows: 4, y: 8 }, two)).toBe("Move 2 tiles here");
+    expect(words({ do: "dropMany", ids: ["A", "B"], cols: 0, rows: 0, y: 2 }, two)).toBe("Back where it was");
+    // Option held where only a trade of sizes would do.
+    const tall = pageIn(documentOf([THREE[0]!, THREE[1]!, tile("c", "light.c", [0, 4, 6, 8])]));
+    const over = on(tall);
+    const drop = { do: "drop", id: "A", x: 3, y: 8, left: 0, top: 6 } as const;
+    expect(dropWords(planMove(tall, over, drop), over, options)).toBe("Swap with Fan");
+    expect(dropWords(planMove(tall, over, { ...drop, keepSizes: true }), over, { ...options, keepSizes: true })).toBe("No room at this size. Let go of Option to swap");
+  });
+
+  it("says the size an edge asks for, and that the screen is full", () => {
+    const words = (id: string, side: "left" | "right" | "bottom" | "corner", cols: number, rows: number, at = on(page)) =>
+      pullWords(planMove(page, at, { do: "pull", id, side, cols, rows }), at, id, side);
+    expect(words("A", "right", -2, 0)).toBe("4 of 12");
+    expect(words("C", "bottom", 0, 2)).toBe("6 tall");
+    expect(words("A", "corner", 0, 0)).toBe("6 wide, 4 tall");
+    expect(words("C", "bottom", 0, 6, on(page, { rows: 8, one: true }))).toBe("This screen is full");
+  });
+});
+
+describe("the open spots", () => {
+  const spots = (items: WatchPageTile[], one = false) => openSpots({ ...movePageOf(pageIn(documentOf(items)), "iphone", 30), one }, 500);
+
+  it("are the gaps, then the end of a page that scrolls", () => {
+    expect(spots(THREE)).toEqual([{ place: { col: 0, row: 8, colSpan: 12, rowSpan: 3 }, end: true }]);
+    const gap = spots([THREE[0]!, THREE[2]!]);
+    expect(gap[0]).toEqual({ place: { col: 6, row: 0, colSpan: 6, rowSpan: 4 } });
+    expect(gap[1]!.end).toBe(true);
+  });
+
+  it("have no end on one screen, one on an empty page, and none past the last row a page may have", () => {
+    expect(spots(THREE, true).some((s) => s.end === true)).toBe(false);
+    expect(spots([])).toEqual([{ place: { col: 0, row: 0, colSpan: 12, rowSpan: 3 }, end: true }]);
+    expect(openSpots(movePageOf(pageIn(documentOf(THREE)), "iphone", 30), 9)).toEqual([]);
+  });
+});
+
+describe("placing a new tile", () => {
+  const add = (before: WatchPagesDocument, entityId: string, id: string, options: Parameters<typeof placeAddedTiles>[5] = {}, rows = 30) => {
+    const next = addWatchTile(before, PAGE, { id, entityId } as unknown as WatchPageTile);
+    expect(next).not.toBe(before);
+    const page = pageIn(before);
+    return placeAddedTiles(page, next, pageIn(next), PAGE, movePageOf(page, "iphone", rows), options);
+  };
+
+  it("fills the gap it was opened from, and leaves the rest where it was", () => {
+    const placed = add(documentOf([THREE[0]!, THREE[2]!]), "switch.new", "n", { at: { col: 6, row: 0, colSpan: 6, rowSpan: 4 } });
+    expect(boxes(pageIn(placed.document!))).toEqual({ a: [0, 0, 6, 4], c: [0, 4, 12, 4], n: [6, 0, 6, 4] });
+  });
+
+  it("goes under the last tile from the spot at the end", () => {
+    const placed = add(documentOf(THREE), "switch.new", "n", { at: "end" });
+    expect(boxes(pageIn(placed.document!)).n![1]).toBe(8);
+  });
+
+  it("adds nothing on a full screen, and hands back the page made to scroll", () => {
+    const placed = add(documentOf([tile("a", "light.a", [0, 0, 12, 2]), tile("b", "light.b", [0, 2, 12, 2])], { fitToScreen: true }), "climate.new", "n", { at: "end" }, 4);
+    expect(placed.document).toBeUndefined();
+    expect(fitsOnScreen(pageIn(placed.scrolling!), "iphone")).toBe(false);
+    expect(boxes(pageIn(placed.scrolling!)).n![1]).toBe(4);
+  });
+
+  it("is the document as it came when nothing was added", () => {
+    const document = documentOf(THREE);
+    expect(placeAddedTiles(pageIn(document), document, pageIn(document), PAGE, movePageOf(pageIn(document), "iphone", 30)).document).toBe(document);
+  });
+});
+
+describe("the pointer in cells", () => {
+  it("is a whole number at each line between two cells, and a corner's is where a cell begins", () => {
+    const grid = stageGrid(208, 40, 1.5);
+    for (const [col, row] of [[0, 0], [3, 2], [11, 7]] as const) {
+      const box = cellRectPx(grid, { col, row, colSpan: 1, rowSpan: 1 });
+      const corner = cornerInCells(grid, box.left, box.top);
+      expect(corner.left).toBeCloseTo(col);
+      expect(corner.top).toBeCloseTo(row);
+      const line = pointInCells(grid, box.left - grid.spacing / 2, box.top - grid.spacing / 2);
+      expect(line.x).toBeCloseTo(col);
+      expect(line.y).toBeCloseTo(row);
+    }
+  });
+
+  it("reads the shorter rows of a one screen page by where each is drawn", () => {
+    const square = stageGrid(208, 40, 1.5);
+    const grid = withFitRows(square, { heights: Array.from({ length: 16 }, (_, i) => (i === 1 ? 4 : 9)), tileRow: 9 });
+    for (const row of [0, 1, 5, 12]) {
+      const at = cornerInCells(grid, grid.left, grid.top + rowTopPx(grid, row));
+      expect(at.top, String(row)).toBeCloseTo(row);
+    }
+  });
+});
+
+describe("a look for the whole page", () => {
+  const states = {
+    "light.a": { entity_id: "light.a", state: "on", attributes: { supported_color_modes: ["brightness"], brightness: 120 } },
+    "cover.b": { entity_id: "cover.b", state: "open", attributes: { supported_features: 15, current_position: 50 } },
+    "media_player.m": { entity_id: "media_player.m", state: "playing", attributes: { supported_features: 4, volume_level: 0.4 } },
+    "switch.s": { entity_id: "switch.s", state: "on", attributes: {} },
+  } as unknown as Record<string, HassEntityState>;
+  const items = [
+    tile("a", "light.a", [0, 0, 6, 4]), tile("b", "cover.b", [6, 0, 6, 4]),
+    tile("m", "media_player.m", [0, 4, 6, 4]), tile("s", "switch.s", [6, 4, 6, 4], { tileAnimation: "glow", overlayStyle: "snow" }),
+  ];
+  const document = documentOf(items);
+  const looked = (d: WatchPagesDocument, look: "sliders" | "buttons" | "color" | "calm") => withPageLook(d, PAGE, look, states);
+  const by = (d: WatchPagesDocument, id: string) => watchPageTiles(pageIn(d)).find((t) => t.id === id)!;
+
+  it("has four, in the bar's order", () => {
+    expect(PAGE_LOOKS.map((l) => l.label)).toEqual(["Sliders", "Buttons", "Color", "Calm"]);
+    expect(pageLookOf(pageIn(document), states)).toBe("buttons");
+  });
+
+  it("Sliders makes lights and shades sliders, never a player or a switch, and Buttons takes it back", () => {
+    const sliders = looked(document, "sliders");
+    expect([..."abms"].map((id) => watchTileControl(by(sliders, id)))).toEqual(["slider", "slider", "button", "button"]);
+    expect(by(sliders, "m")).toBe(items[2]);
+    expect(pageLookOf(pageIn(sliders), states)).toBe("sliders");
+    expect(looked(sliders, "sliders")).toBe(sliders);
+    expect(looked(sliders, "buttons")).toEqual(document);
+  });
+
+  it("Color is the gradient colors alone, and says every tile changes", () => {
+    const color = looked(document, "color");
+    expect(pageIn(color).useGradientColors).toBe(true);
+    expect(pageIn(color).items).toEqual(items);
+    expect(pageLookChanges(pageIn(document), "color", states)).toEqual(["a", "b", "m", "s"]);
+    expect(pageLookOf(pageIn(color), states)).toBe("color");
+    expect(pageIn(looked(color, "buttons")).useGradientColors).not.toBe(true);
+  });
+
+  it("Calm shows text only but on a player, with no effects, and another look puts the icons back", () => {
+    const calm = looked(document, "calm");
+    expect([..."abms"].map((id) => readyLookOf(by(calm, id).arrange)?.id)).toEqual(["text", "text", "standard", "text"]);
+    expect(by(calm, "s")).toMatchObject({ tileAnimation: "none", overlayStyle: "none" });
+    expect(pageLookOf(pageIn(calm), states)).toBe("calm");
+    const back = looked(calm, "buttons");
+    expect(readyLookOf(by(back, "a").arrange)?.id).toBe("standard");
+  });
+
+  it("leaves a layout somebody picked on a tile alone", () => {
+    const own = documentOf([tileWithReadyLook(items[0]!, "icon"), items[1]!]);
+    for (const look of ["calm", "buttons", "color"] as const) expect(readyLookOf(by(looked(own, look), "a").arrange)?.id, look).toBe("icon");
+  });
+
+  it("changes nothing on another page or an unknown one", () => {
+    expect(withPageLook(document, "other", "calm", states)).toBe(document);
+  });
+});

@@ -1,0 +1,703 @@
+// Moving tiles in the page editor, from the press to the edit: a tile dragged
+// over the page and dropped, an edge pulled, several tiles together, the arrow
+// keys and the size row, Add a tile, Duplicate and Delete, a full screen, the
+// page bar's One screen, Tidy up and Look, the keys, and the pick an undo
+// brings back. What a move does to the places is the rules' own
+// (`page-moves.test.ts`, `watch-pages-page-moving.test.ts`).
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { HassLike, OwnerSummary, WatchConfigRecord } from "../src/ha-api.js";
+import { libraryDraftKey } from "../src/library/item-mode.js";
+import { DROP_REST_MS } from "../src/watch-pages/editor-gestures.js";
+import type { EditorMoves, StageToast } from "../src/watch-pages/editor-moves.js";
+import { OPTION_KEY } from "../src/watch-pages/editor-shared.js";
+import { fitsOnScreen } from "../src/watch-pages/fit-rows.js";
+import { forgetWatchPagesDraft, takeWatchPagesRecord } from "../src/watch-pages/kept.js";
+import { type WatchPage, type WatchPageTile, type WatchPagesDocument, tileGeometry, watchPageTiles } from "../src/watch-pages/model.js";
+import "../src/watch-pages/page-editor.js";
+import { type StageGrid, cellRectPx, rowTopPx, stageGrid, withFitRows } from "../src/watch-pages/stage.js";
+import { WATCH_TILE_DEFAULTS, addWatchTile } from "../src/watch-pages/tile-new.js";
+
+type Box = [col: number, row: number, colSpan: number, rowSpan: number];
+type Mods = { altKey?: boolean; shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean; code?: string };
+
+const PAGE = "P-HALL";
+const tile = (id: string, entityId: string, [gridCol, gridRow, colSpan, rowSpan]: Box, more: object = {}) => ({ id, entityId, customLabel: id, gridCol, gridRow, colSpan, rowSpan, ...more });
+const documentOf = (items: unknown[], more: object = {}): WatchPagesDocument => ({ schemaVersion: 1, pages: [{ id: PAGE, name: "Hall", items, ...more }] }) as unknown as WatchPagesDocument;
+
+/** Lamp and Fan side by side, Heat under them the whole width, Door last. */
+const HALL = [
+  tile("LAMP", "light.lamp", [0, 0, 6, 4]), tile("FAN", "fan.fan", [6, 0, 6, 4]),
+  tile("HEAT", "climate.heat", [0, 4, 12, 4]), tile("DOOR", "lock.door", [0, 8, 6, 4]),
+];
+
+/** A new tile as Add a tile makes it, with its kind's plain size. */
+const newTile = (id: string, entityId: string) => ({ id, entityId, ...WATCH_TILE_DEFAULTS.tile }) as unknown as WatchPageTile;
+
+/** A template flattened to its markup, values in place. */
+const flat = (v: unknown): string => {
+  if (Array.isArray(v)) return v.map(flat).join("");
+  if (v !== null && typeof v === "object" && "strings" in v && "values" in v) {
+    const r = v as { strings: readonly string[]; values: unknown[] };
+    return r.strings.map((s, i) => s + (i < r.values.length ? flat(r.values[i]) : "")).join("");
+  }
+  if (v !== null && typeof v === "object" && "_$litDirective$" in v && "values" in v) {
+    const [items, second, third] = (v as { values: unknown[] }).values;
+    const draw = (third ?? second) as unknown;
+    if (Array.isArray(items) && typeof draw === "function") return items.map((item, i) => flat((draw as (x: unknown, i: number) => unknown)(item, i))).join("");
+    return "";
+  }
+  return typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? String(v) : "";
+};
+
+let editors = 0;
+
+/** The editor on one page of `items`, on an iPhone unless told, with a screen
+ * of the size it draws to point at, and a pointer that is never captured. */
+function editor(items: unknown[] = HALL, more: object = {}, kind: "watch" | "iphone" = "iphone") {
+  const document = documentOf(items, more);
+  const owner = { owner_watch_id: `moving-${++editors}`, device_name: "Device", device_kind: kind, paired_iphone_name: null } as unknown as OwnerSummary;
+  vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {}, requestAnimationFrame: () => 1, cancelAnimationFrame() {} });
+  const Element = ((globalThis as { HTMLElement?: unknown }).HTMLElement ?? class {}) as new () => object;
+  vi.stubGlobal("HTMLElement", Element);
+  vi.stubGlobal("HTMLInputElement", (globalThis as { HTMLInputElement?: unknown }).HTMLInputElement ?? class extends Element {});
+  vi.stubGlobal("document", { activeElement: null });
+  const kept = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+
+  const el = new (customElements.get("wa-page-editor") as unknown as new () => Record<string, unknown>)();
+  el.hass = { user: { is_admin: true }, states: {} } as unknown as HassLike;
+  el.owners = [owner];
+  const ref = { kind: "pages" as const, id: PAGE };
+  el.libraryItem = ref;
+  el.openedItem = ref;
+  el.watchId = owner.owner_watch_id;
+  el.record = { kind: "pages", revision: 4, hash: null, updated_at: new Date().toISOString(), updated_by: "panel", delivered_revision: 4, delivered_at: null, document } as unknown as WatchConfigRecord;
+  el.leaveTile = () => undefined;
+  el.renderRoot = { activeElement: null, querySelector: () => null, querySelectorAll: () => [] };
+  el.tileButton = () => null;
+  el.capture = () => undefined;
+  el.phones = kind === "iphone";
+  el.previewKind = kind;
+  forgetWatchPagesDraft(libraryDraftKey(ref));
+  takeWatchPagesRecord(libraryDraftKey(ref), document, 4);
+  el.selectedPageId = PAGE;
+
+  const call = (name: string, ...args: unknown[]) => (el[name] as (...a: unknown[]) => unknown).call(el, ...args);
+  const drawBody = el.renderInspector;
+  const body = () => {
+    // The inspector asks the page for its focus; its size row is read apart.
+    el.renderInspector = () => undefined;
+    try { return flat(call("renderBody", [owner])); } finally { el.renderInspector = drawBody; }
+  };
+  body();
+  const draft = () => el.draft as { document: WatchPagesDocument; canUndo: boolean; undo(): boolean };
+  const page = () => (draft().document.pages as WatchPage[])[0]!;
+  const boxes = (): Record<string, Box> => Object.fromEntries(watchPageTiles(page()).map((t) => { const g = tileGeometry(t); return [String(t.id), [g.col, g.row, g.colSpan, g.rowSpan] as Box]; }));
+
+  /** The stage's grid as it was last drawn, its screen at 0, 0. */
+  const grid = (): StageGrid => {
+    const geom = (el.stageGeom as Record<string, { screen: { width: number }; topInset: number; sideInset: number; fit?: never }>)[kind]!;
+    return withFitRows(stageGrid(geom.screen.width, geom.topInset, 1, geom.sideInset), geom.fit);
+  };
+  el.screenEl = () => ({ getBoundingClientRect: () => ({ left: 0, top: 0, width: (el.stageGeom as Record<string, { screen: { width: number } }>)[kind]!.screen.width, height: 800 }) });
+  /** A point of the page, in cells, in the pixels of the screen. */
+  const at = ([x, y]: readonly [number, number]) => {
+    const g = grid();
+    const row = Math.floor(y);
+    return { clientX: g.left + x * g.step - g.spacing / 2, clientY: g.top + rowTopPx(g, row) + (y - row) * (rowTopPx(g, row + 1) - rowTopPx(g, row)) - g.spacing / 2 };
+  };
+  const event = (point: object, mods: Mods = {}) => ({
+    button: 0, isPrimary: true, pointerId: 7, pointerType: "mouse", metaKey: false, ctrlKey: false, shiftKey: false, altKey: false,
+    preventDefault() {}, stopPropagation() {}, ...point, ...mods,
+  });
+  const gestures = el.gestures as { onPointerMove(e: unknown): void; onPointerUp(e: unknown): void; onHandlePointerDown(e: unknown, h: string): void; hint(): string | undefined };
+  /** Press a tile in its middle, or where told. */
+  const press = (id: string, mods: Mods & { pointerType?: string } = {}) => {
+    const [col, row, colSpan, rowSpan] = boxes()[id]!;
+    const box = cellRectPx(grid(), { col, row, colSpan, rowSpan });
+    call("onTilePointerDown", event({ ...at([col + colSpan / 2, row + rowSpan / 2]), currentTarget: { getBoundingClientRect: () => box } }, mods), id);
+  };
+  const pull = (handle: string, from: readonly [number, number]) => gestures.onHandlePointerDown(event({ ...at(from), currentTarget: null }), handle);
+  const move = (to: readonly [number, number], mods: Mods = {}) => gestures.onPointerMove(event(at(to), mods));
+  const rest = () => vi.advanceTimersByTime(DROP_REST_MS + 1);
+  const up = (to: readonly [number, number], mods: Mods = {}) => gestures.onPointerUp(event(at(to), mods));
+  const moves = el.moves as EditorMoves;
+  const toast = () => el.stageToast as StageToast | undefined;
+  const picked = () => (call("pickedIds") as string[]);
+  const node = (...classes: string[]) => Object.assign(new Element(), { tagName: "DIV", dataset: {}, getAttribute: () => null, classList: { contains: (c: string) => classes.includes(c) } });
+  /** A key from somewhere in the editor. True when the editor took it. */
+  const key = (name: string, mods: Mods = {}, from: readonly object[] = [node("pe-screen")]) => {
+    let took = false;
+    call("onKeyDown", { key: name, code: "", defaultPrevented: false, altKey: false, shiftKey: false, metaKey: false, ctrlKey: false, ...mods,
+      composedPath: () => [...from, el], preventDefault: () => { took = true; }, stopPropagation() {} });
+    return took;
+  };
+  return { el, call, body, draft, page, boxes, press, pull, move, rest, up, gestures, moves, toast, picked, node, key, Element };
+}
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("a tile dragged over the page", () => {
+  it("shows the page as the drop would leave it once the pointer rests, then trades places in one undo step", () => {
+    const e = editor();
+    const before = e.draft().document;
+    e.press("LAMP");
+    expect(e.el.selectedTileId).toBe("LAMP");
+    e.move([9, 2]);
+    // Not at once: a tile carried across the page shuffles nothing it passes.
+    expect(e.body()).not.toContain("Swap with");
+    e.rest();
+    const text = e.body();
+    expect(text).toContain(`class="pe-ghost`);
+    expect(flat((e.el.gestures as { renderOver(): unknown }).renderOver())).toMatch(/pe-carry[\s\S]*<div class="pe-tag" role="status">Swap with FAN<\/div>/);
+    expect(text).toMatch(/class="pe-tile [^"]*\blifted\b[^"]*"\s+data-tile=LAMP/);
+    // The page itself has not changed yet.
+    expect(e.draft().document).toBe(before);
+    e.up([9, 2]);
+    expect(e.boxes()).toEqual({ LAMP: [6, 0, 6, 4], FAN: [0, 0, 6, 4], HEAT: [0, 4, 12, 4], DOOR: [0, 8, 6, 4] });
+    expect(e.el.gesture).toBeUndefined();
+    expect(e.el.selectedTileId).toBe("LAMP");
+    expect(e.el.swallowTileClick).toBe(true);
+    e.draft().undo();
+    expect(e.draft().document).toBe(before);
+    expect(e.draft().canUndo).toBe(false);
+  });
+
+  it("lets go where the pointer is, not where it last rested", () => {
+    const e = editor();
+    e.press("LAMP");
+    e.move([9, 2]);
+    e.rest();
+    e.move([6, 12]);
+    e.up([6, 12]);
+    expect(e.boxes().FAN![1]).toBe(0);
+    expect(e.boxes().LAMP![1]).toBeGreaterThanOrEqual(8);
+  });
+
+  /** Door, four wide on a row of its own, held over Lamp, six wide. */
+  const uneven = () => {
+    const e = editor([HALL[0]!, HALL[1]!, tile("DOOR", "lock.door", [0, 4, 4, 3])]);
+    e.press("DOOR");
+    e.move([3, 2]);
+    e.rest();
+    return e;
+  };
+
+  it("trades sizes with the places, and offers to keep them after the drop", () => {
+    const e = uneven();
+    expect(e.gestures.hint()).toBe(`Hold ${OPTION_KEY} to keep both sizes`);
+    e.up([3, 2]);
+    expect(e.boxes()).toMatchObject({ DOOR: [0, 0, 6, 4], LAMP: [0, 4, 4, 3] });
+    expect(e.toast()).toMatchObject({ text: "Sizes went with the places", action: { label: "Keep sizes" } });
+    e.toast()!.action!.run();
+    expect(e.boxes().DOOR!.slice(2)).toEqual([4, 3]);
+    expect(e.boxes().LAMP!.slice(2)).toEqual([6, 4]);
+    // The line goes with the next change.
+    expect(e.toast()).toBeUndefined();
+  });
+
+  it("keeps both sizes with Option held, from the press of the key, not the next move", () => {
+    const e = uneven();
+    (e.gestures as unknown as { onOptionKey(e: unknown): void }).onOptionKey({ key: "Alt", type: "keydown", preventDefault() {} });
+    expect(e.gestures.hint()).toBeUndefined();
+    e.up([3, 2]);
+    expect(e.boxes().DOOR!.slice(2)).toEqual([4, 3]);
+    expect(e.boxes().LAMP!.slice(2)).toEqual([6, 4]);
+    expect(e.toast()).toBeUndefined();
+  });
+
+  it("goes between two rows, beside a tile, and into a gap", () => {
+    const line = editor();
+    line.press("DOOR");
+    line.move([6, 4]);
+    line.rest();
+    expect((line.el.gesture as { shownWords: string }).shownWords).toBe("A row of its own");
+    line.up([6, 4]);
+    expect(line.boxes().DOOR![1]).toBe(4);
+    expect(line.boxes().HEAT![1]).toBeGreaterThan(4);
+
+    const beside = editor();
+    beside.press("DOOR");
+    beside.move([0.3, 6]);
+    beside.rest();
+    expect((beside.el.gesture as { shownWords: string }).shownWords).toBe("Sit beside it");
+    beside.up([0.3, 6]);
+    expect(beside.boxes().DOOR![1]).toBe(beside.boxes().HEAT![1]);
+
+    const gap = editor();
+    gap.press("DOOR");
+    gap.move([9, 10]);
+    gap.rest();
+    expect((gap.el.gesture as { shownWords: string }).shownWords).toBe("Put it here");
+    gap.up([9, 10]);
+    expect(gap.boxes().DOOR).toEqual([6, 8, 6, 4]);
+  });
+
+  it("changes nothing dropped back where it was, after a tap, or on Escape", () => {
+    const e = editor();
+    const before = e.draft().document;
+    e.press("LAMP");
+    e.move([9, 2]);
+    e.move([3.1, 2.1]);
+    e.up([3.1, 2.1]);
+    expect(e.draft().document).toBe(before);
+    e.press("LAMP");
+    e.up([3, 2]);
+    expect(e.el.swallowTileClick).toBe(false);
+    e.press("LAMP");
+    e.move([9, 2]);
+    e.rest();
+    expect(e.key("Escape")).toBe(true);
+    expect(e.el.gesture).toBeUndefined();
+    expect(e.el.selectedTileId).toBe("LAMP");
+    expect(e.draft().document).toBe(before);
+    expect(e.draft().canUndo).toBe(false);
+  });
+
+  it("starts for a finger on the picked tile alone: elsewhere it scrolls", () => {
+    const e = editor();
+    e.press("LAMP", { pointerType: "touch" });
+    expect(e.el.gesture).toBeUndefined();
+    e.call("selectTile", "LAMP");
+    e.press("LAMP", { pointerType: "touch" });
+    expect(e.el.gesture).toBeDefined();
+    // No keyboard, no words about a key.
+    e.move([6, 6]);
+    e.rest();
+    expect(e.gestures.hint()).toBeUndefined();
+  });
+
+  it("takes along a change that comes in under it, and stops when its own tile is gone", () => {
+    const e = editor();
+    e.press("LAMP");
+    e.move([9, 2]);
+    e.rest();
+    // Fan goes, on another device: the same drop is now a free place.
+    e.call("edit", documentOf([HALL[0]!, HALL[2]!, HALL[3]!]));
+    e.up([9, 2]);
+    expect(e.boxes().LAMP).toEqual([6, 0, 6, 4]);
+    e.press("LAMP");
+    e.move([3, 2]);
+    e.call("edit", documentOf([HALL[2]!, HALL[3]!]));
+    e.move([3, 3]);
+    expect(e.el.gesture).toBeUndefined();
+    expect(e.el.note).toMatchObject({ kind: "warn", text: expect.stringContaining("changed while you were dragging") });
+  });
+
+  it("moves a group as one block, a header on its own row, and a tile with no id not at all", () => {
+    const grouped = editor([tile("A", "light.a", [0, 0, 6, 4], { groupId: "G" }), tile("B", "light.b", [6, 0, 6, 4], { groupId: "G" }), tile("C", "light.c", [0, 4, 12, 4])],
+      { groups: [{ id: "G" }] });
+    grouped.press("A");
+    grouped.move([6, 8]);
+    grouped.up([6, 8]);
+    const at = grouped.boxes();
+    expect(at.C![1]).toBe(0);
+    expect(at.A).toEqual([0, 4, 6, 4]);
+    expect(at.B).toEqual([6, 4, 6, 4]);
+    expect(watchPageTiles(grouped.page()).map((t) => t.groupId)).toEqual(["G", "G", undefined]);
+
+    const headed = editor([tile("H", "divider.1", [0, 0, 12, 2]), tile("A", "light.a", [0, 2, 12, 4])]);
+    headed.press("H");
+    headed.move([6, 6]);
+    headed.up([6, 6]);
+    expect(headed.boxes().H).toEqual([0, 4, 12, 2]);
+    // It is as wide as the page: no handles.
+    expect(headed.body()).not.toContain("pe-handle");
+  });
+});
+
+describe("an edge pulled", () => {
+  it("shows the size at the pointer and makes the neighbor give way, in one undo step", () => {
+    const e = editor();
+    e.call("selectTile", "LAMP");
+    e.pull("right", [6, 2]);
+    e.move([8, 2]);
+    expect((e.el.gesture as { shownWords: string }).shownWords).toBe("8 of 12");
+    expect(e.gestures.hint()).toBe(`Hold ${OPTION_KEY} to change only this tile`);
+    expect(e.body()).toMatch(/class="pe-tile [^"]*\bpulled\b[^"]*"\s+data-tile=LAMP/);
+    e.up([8, 2]);
+    expect(e.boxes()).toMatchObject({ LAMP: [0, 0, 8, 4], FAN: [8, 0, 4, 4], HEAT: [0, 4, 12, 4] });
+    e.draft().undo();
+    expect(e.boxes()).toMatchObject({ LAMP: [0, 0, 6, 4], FAN: [6, 0, 6, 4] });
+    expect(e.draft().canUndo).toBe(false);
+  });
+
+  it("pulls every side and the corner", () => {
+    const sides: [string, string, [number, number], [number, number], (b: Record<string, Box>) => unknown, unknown][] = [
+      ["FAN", "left", [6, 2], [4, 2], (b) => [b.FAN, b.LAMP], [[4, 0, 8, 4], [0, 0, 4, 4]]],
+      ["DOOR", "bottom", [3, 12], [3, 14], (b) => b.DOOR, [0, 8, 6, 6]],
+      ["DOOR", "bottomRight", [6, 12], [12, 13], (b) => b.DOOR, [0, 8, 12, 5]],
+    ];
+    for (const [id, handle, from, to, read, want] of sides) {
+      const e = editor();
+      e.call("selectTile", id);
+      e.pull(handle, from);
+      e.move(to);
+      e.up(to);
+      expect(read(e.boxes()), handle).toEqual(want);
+    }
+    const top = editor();
+    top.call("selectTile", "HEAT");
+    top.pull("top", [6, 4]);
+    top.move([6, 3]);
+    top.up([6, 3]);
+    expect(top.boxes().HEAT![3]).toBe(5);
+  });
+
+  it("changes only its own tile with Option", () => {
+    const e = editor();
+    e.call("selectTile", "LAMP");
+    e.pull("right", [6, 2]);
+    e.move([8, 2], { altKey: true });
+    expect(e.gestures.hint()).toBeUndefined();
+    e.up([8, 2], { altKey: true });
+    expect(e.boxes().LAMP!.slice(2)).toEqual([8, 4]);
+    expect(e.boxes().FAN!.slice(2)).toEqual([6, 4]);
+  });
+});
+
+describe("several picked tiles", () => {
+  const pair = () => {
+    const e = editor();
+    e.call("setPick", ["LAMP", "FAN"], "LAMP");
+    return e;
+  };
+
+  it("are carried by any one of them, a count on the one held, and stay picked", () => {
+    const e = pair();
+    e.press("FAN");
+    expect(e.picked()).toEqual(["LAMP", "FAN"]);
+    e.move([9, 7]);
+    e.rest();
+    const text = e.body();
+    expect(flat((e.el.gestures as { renderOver(): unknown }).renderOver())).toMatch(/<b class="pe-carry-n">2<\/b>[\s\S]*Move 2 tiles here/);
+    expect(text.match(/class="pe-tile [^"]*\blifted\b/g)).toHaveLength(2);
+    e.up([9, 7]);
+    const now = e.boxes();
+    expect(now.HEAT![1]).toBe(0);
+    expect([now.LAMP, now.FAN]).toEqual([[0, 4, 6, 4], [6, 4, 6, 4]]);
+    expect(e.picked()).toEqual(["LAMP", "FAN"]);
+    expect(e.el.selectedTileId).toBe("FAN");
+    e.draft().undo();
+    expect(e.boxes()).toMatchObject({ LAMP: [0, 0, 6, 4], HEAT: [0, 4, 12, 4] });
+    expect(e.draft().canUndo).toBe(false);
+  });
+
+  it("collapse to the tile a plain press outside the pick takes, which is carried alone", () => {
+    const e = pair();
+    e.press("DOOR");
+    expect(e.picked()).toEqual(["DOOR"]);
+    expect((e.el.gesture as { ids: string[] }).ids).toEqual(["DOOR"]);
+  });
+
+  it("start a drag for a finger on one of them, not on another tile", () => {
+    const e = pair();
+    e.press("DOOR", { pointerType: "touch" });
+    expect(e.el.gesture).toBeUndefined();
+    e.press("LAMP", { pointerType: "touch" });
+    expect((e.el.gesture as { ids: string[] }).ids).toEqual(["LAMP", "FAN"]);
+  });
+
+  it("grow together, or say that the row is full", () => {
+    const e = pair();
+    e.moves.size({ rows: 1, by: true });
+    expect([e.boxes().LAMP![3], e.boxes().FAN![3]]).toEqual([5, 5]);
+    const before = e.draft().document;
+    e.moves.size({ cols: 1, by: true });
+    expect(e.draft().document).toBe(before);
+    expect(e.toast()?.text).toBe("This row is full");
+  });
+});
+
+describe("the arrow keys and the size row", () => {
+  it("move the picked tile with an arrow and size it with Shift, each one undo step", () => {
+    const e = editor();
+    e.call("selectTile", "LAMP");
+    expect(e.key("ArrowRight")).toBe(true);
+    expect(e.boxes()).toMatchObject({ LAMP: [6, 0, 6, 4], FAN: [0, 0, 6, 4] });
+    e.draft().undo();
+    e.key("ArrowDown", { shiftKey: true });
+    expect(e.boxes().LAMP![3]).toBe(5);
+    e.draft().undo();
+    e.key("ArrowLeft", { shiftKey: true });
+    expect(e.boxes().LAMP![2]).toBe(5);
+    // A step with nowhere to go is still the editor's: the page never scrolls.
+    e.draft().undo();
+    const before = e.draft().document;
+    expect(e.key("ArrowLeft")).toBe(true);
+    expect(e.draft().document).toBe(before);
+  });
+
+  it("read the width and height of the tile, or of the edge being pulled, and take a typed number", () => {
+    const e = editor();
+    e.call("selectTile", "LAMP");
+    const row = () => flat(e.call("renderSizeRow", e.page(), e.picked()));
+    expect(row()).toMatch(/aria-label=Width[\s\S]*aria-label=Height/);
+    e.moves.size({ cols: 9 });
+    expect(e.boxes()).toMatchObject({ LAMP: [0, 0, 9, 4], FAN: [9, 0, 3, 4] });
+    // Two of different sizes: Mixed, each button one step for both.
+    e.call("setPick", ["LAMP", "FAN"], "LAMP");
+    expect(row()).toContain("placeholder=Mixed");
+    // A header is always the page's width.
+    const headed = editor([tile("H", "divider.1", [0, 0, 12, 2])]);
+    headed.call("selectTile", "H");
+    expect(flat(headed.call("renderSizeRow", headed.page(), ["H"])).match(/\?disabled=true/g)).toHaveLength(3);
+  });
+});
+
+describe("Delete, Duplicate and Add a tile", () => {
+  it("closes up behind a deleted tile, picks the nearest, and offers Undo, which brings the pick back", () => {
+    const e = editor();
+    e.call("selectTile", "FAN");
+    expect(e.key("Backspace")).toBe(true);
+    // Its row mate takes the width.
+    expect(e.boxes()).toEqual({ LAMP: [0, 0, 12, 4], HEAT: [0, 4, 12, 4], DOOR: [0, 8, 6, 4] });
+    expect(e.el.selectedTileId).not.toBe("FAN");
+    expect(e.picked()).toHaveLength(1);
+    expect(e.toast()).toMatchObject({ text: "FAN deleted from this page", action: { label: "Undo" } });
+    e.toast()!.action!.run();
+    expect(e.boxes()).toMatchObject({ LAMP: [0, 0, 6, 4], FAN: [6, 0, 6, 4] });
+    expect(e.el.selectedTileId).toBe("FAN");
+    // Forward again, and the pick is the one that was left then.
+    e.call("redo");
+    expect(e.boxes().FAN).toBeUndefined();
+    expect(e.el.selectedTileId).not.toBe("FAN");
+  });
+
+  it("keeps the line at the foot long enough to press, and shorter with no button", () => {
+    const e = editor();
+    e.call("selectTile", "FAN");
+    e.call("deleteTile");
+    vi.advanceTimersByTime(8000);
+    expect(e.toast()).toBeDefined();
+    vi.advanceTimersByTime(2000);
+    expect(e.toast()).toBeUndefined();
+    e.moves.toast("Said");
+    vi.advanceTimersByTime(3000);
+    expect(e.toast()).toBeUndefined();
+  });
+
+  it("copies a designer tile and a spacer beside themselves with Cmd+D, the size they are, out of any group", () => {
+    const e = editor([tile("GAP", "spacer.5A17E000-0000-4000-8000-0000000000AA", [0, 0, 6, 2]), tile("LAMP", "light.lamp", [0, 2, 12, 4])]);
+    e.call("selectTile", "GAP");
+    expect(e.key("d", { metaKey: true })).toBe(true);
+    const ids = watchPageTiles(e.page()).map((t) => String(t.id));
+    expect(ids).toHaveLength(3);
+    const copy = ids[2]!;
+    expect(e.el.selectedTileId).toBe(copy);
+    expect(e.boxes()[copy]!.slice(2)).toEqual([6, 2]);
+    expect(e.toast()?.text).toContain("duplicated");
+    // A second tile for the same light is no copy.
+    e.call("selectTile", "LAMP");
+    const before = e.draft().document;
+    e.key("d", { metaKey: true });
+    expect(e.draft().document).toBe(before);
+    expect(e.toast()?.text).toBe("This page already has a tile for that entity.");
+  });
+
+  it("puts a tile added from a dashed spot in that spot, and the next one where it fits", () => {
+    const e = editor([HALL[0]!, HALL[2]!]);
+    const add = (id: string, entityId: string) => {
+      const before = e.draft().document;
+      return e.moves.applyAdd(addWatchTile(before, PAGE, newTile(id, entityId)), (next, options) => e.call("edit", next, options) as boolean);
+    };
+    e.call("openAddTile", { place: { col: 6, row: 0, colSpan: 6, rowSpan: 4 } });
+    expect(add("NEW", "switch.new")).toBe(true);
+    expect(e.boxes()).toEqual({ LAMP: [0, 0, 6, 4], HEAT: [0, 4, 12, 4], NEW: [6, 0, 6, 4] });
+    add("NEXT", "switch.next");
+    expect(e.boxes().NEW![1]).toBe(0);
+    expect(Object.keys(e.boxes())).toHaveLength(4);
+  });
+});
+
+describe("a full screen", () => {
+  /** One screen, filled to its foot. */
+  const full = () => {
+    const e = editor(HALL, { fitToScreen: true });
+    e.moves.fill();
+    return e;
+  };
+
+  it("says so for a tile that wants more room, and Make it scroll makes it, in one step", () => {
+    const e = full();
+    const before = e.draft().document;
+    e.call("selectTile", "HEAT");
+    const was = e.boxes().HEAT!;
+    e.pull("bottom", [6, was[1] + was[3]]);
+    const to = [6, was[1] + was[3] + 40] as const;
+    e.move(to);
+    expect((e.el.gesture as { shownWords: string }).shownWords).toBe("This screen is full");
+    e.up(to);
+    expect(e.toast()).toMatchObject({ text: "This screen is full", action: { label: "Make it scroll" } });
+    expect(fitsOnScreen(e.page(), "iphone")).toBe(true);
+    // It grew as far as the others could give way.
+    const part = e.draft().document;
+    const run = e.toast()!.action!.run;
+    run();
+    expect(fitsOnScreen(e.page(), "iphone")).toBe(false);
+    expect(e.boxes().HEAT![3]).toBeGreaterThan(was[3] + 30);
+    // The page is another than the one it spoke of: the button does nothing.
+    const scrolled = e.draft().document;
+    run();
+    expect(e.draft().document).toBe(scrolled);
+    e.draft().undo();
+    expect(e.draft().document).toBe(part);
+    e.draft().undo();
+    expect(e.draft().document).toBe(before);
+  });
+
+  it("adds nothing until it may scroll, then adds and picks the tile", () => {
+    const e = editor([tile("A", "light.a", [0, 0, 12, 2])], { watchFitToScreen: true }, "watch");
+    for (let i = 0; i < 40 && e.toast()?.text !== "This screen is full"; i++) {
+      const d = e.draft().document;
+      e.moves.applyAdd(addWatchTile(d, PAGE, newTile(`N${i}`, `climate.n${i}`)), (next) => e.call("edit", next) as boolean);
+    }
+    const count = watchPageTiles(e.page()).length;
+    expect(e.toast()).toMatchObject({ text: "This screen is full", action: { label: "Make it scroll" } });
+    e.toast()!.action!.run();
+    expect(watchPageTiles(e.page())).toHaveLength(count + 1);
+    expect(fitsOnScreen(e.page(), "watch")).toBe(false);
+    expect(e.el.selectedTileId).toBe(`N${count - 1}`);
+  });
+});
+
+describe("the page bar", () => {
+  it("turns One screen on with the tiles giving rows until they fit, in one step, and Scrolls off again", () => {
+    const e = editor([...HALL, ...Array.from({ length: 6 }, (_, i) => tile(`T${i}`, `switch.t${i}`, [0, 12 + i * 4, 12, 4]))]);
+    const before = e.draft().document;
+    const end = () => Math.max(...Object.values(e.boxes()).map((b) => b[1] + b[3]));
+    const was = end();
+    e.moves.oneScreen(true);
+    expect(fitsOnScreen(e.page(), "iphone")).toBe(true);
+    expect(end()).toBeLessThan(was);
+    e.draft().undo();
+    expect(e.draft().document).toBe(before);
+    e.moves.oneScreen(true);
+    e.moves.oneScreen(false);
+    expect(fitsOnScreen(e.page(), "iphone")).toBe(false);
+    // Pressing the one it is already makes no step.
+    const now = e.draft().document;
+    e.moves.oneScreen(false);
+    expect(e.draft().document).toBe(now);
+  });
+
+  it("leaves a page with too much on it as it is, and offers to shrink it", () => {
+    const e = editor(Array.from({ length: 60 }, (_, i) => tile(`T${i}`, `switch.t${i}`, [0, i * 4, 12, 4])));
+    const was = e.boxes();
+    e.moves.oneScreen(true);
+    expect(fitsOnScreen(e.page(), "iphone")).toBe(false);
+    expect(e.toast()).toMatchObject({ text: "Too much for one screen", action: { label: "Shrink it" } });
+    e.toast()!.action!.run();
+    expect(fitsOnScreen(e.page(), "iphone")).toBe(true);
+    expect(e.boxes()).toEqual(was);
+  });
+
+  it("tidies only when asked, in one step, and says when there is nothing to tidy", () => {
+    const messy = editor([tile("A", "light.a", [0, 0, 5, 4]), tile("B", "light.b", [0, 7, 12, 4])]);
+    messy.moves.tidy();
+    const now = messy.boxes();
+    expect(now.B![1]).toBe(now.A![1] + now.A![3]);
+    expect(now.A![2]).toBe(12);
+    expect(messy.toast()).toBeUndefined();
+    messy.moves.tidy();
+    expect(messy.toast()?.text).toBe("Already tidy");
+  });
+
+  it("shows its four looks as this page would be in each, and keeps one with a press", () => {
+    const e = editor();
+    e.el.pageTray = "look";
+    const text = flat(e.call("renderPageBar", e.page(), []));
+    expect([...text.matchAll(/data-look=(\w+) aria-checked=(\w+)/g)].map((m) => [m[1], m[2]])).toEqual([["sliders", "false"], ["buttons", "true"], ["color", "false"], ["calm", "false"]]);
+    e.moves.look("color");
+    expect(e.page().useGradientColors).toBe(true);
+    expect(flat(e.call("renderPageBar", e.page(), []))).toContain(`<span class="pb-l">Look</span><span class="pb-v">Color</span>`);
+    e.draft().undo();
+    expect(e.draft().canUndo).toBe(false);
+  });
+
+  it("has no Look, One screen or Tidy up on a page that fills itself", () => {
+    const e = editor([], { dynamicConfig: { rules: [] } });
+    const text = flat(e.call("renderPageBar", e.page(), []));
+    expect(text).not.toContain("data-tray=look");
+    expect(text).not.toContain("Tidy up");
+    expect(text).toContain("data-tray=more");
+  });
+});
+
+describe("the keys", () => {
+  it("copy a look with Option+Cmd+C and paste it on the picked tiles with Option+Cmd+V, by the key's place on the keyboard", () => {
+    const e = editor([tile("LAMP", "light.lamp", [0, 0, 6, 4], { backgroundPattern: "dots" }), HALL[1]!, HALL[2]!]);
+    e.call("selectTile", "FAN");
+    e.key("√", { altKey: true, metaKey: true, code: "KeyV" });
+    expect(e.toast()?.text).toBe("Copy a tile's look first");
+    e.call("selectTile", "LAMP");
+    expect(e.key("ç", { altKey: true, metaKey: true, code: "KeyC" })).toBe(true);
+    e.call("setPick", ["FAN", "HEAT"], "FAN");
+    expect(e.key("√", { altKey: true, metaKey: true, code: "KeyV" })).toBe(true);
+    const [lamp, fan, heat] = watchPageTiles(e.page());
+    expect([lamp, fan, heat].map((t) => t!.backgroundPattern)).toEqual(["dots", "dots", "dots"]);
+    expect([fan!.entityId, fan!.customLabel, fan!.gridCol]).toEqual(["fan.fan", "FAN", 6]);
+    e.draft().undo();
+    expect(watchPageTiles(e.page())[1]!.backgroundPattern).toBeUndefined();
+    expect(e.draft().canUndo).toBe(false);
+  });
+
+  it("go to the picked tile after a press in its settings, but not from a slider, a menu or a list there", () => {
+    const e = editor();
+    e.call("selectTile", "LAMP");
+    const inspector = e.node("inspector");
+    vi.stubGlobal("document", { activeElement: inspector });
+    const before = e.draft().document;
+    for (const own of [
+      Object.assign(e.node(), { tagName: "SELECT" }),
+      Object.assign(e.node(), { tagName: "INPUT", type: "range" }),
+      Object.assign(e.node(), { getAttribute: (a: string) => (a === "role" ? "listbox" : null) }),
+      Object.assign(e.node(), { dataset: { ownKeys: "" } }),
+    ]) {
+      expect(e.key("ArrowRight", {}, [own, inspector])).toBe(false);
+      expect(e.key("Delete", {}, [own, inspector])).toBe(false);
+    }
+    expect(e.draft().document).toBe(before);
+    expect(e.key("ArrowRight", {}, [Object.assign(e.node(), { tagName: "BUTTON" }), inspector])).toBe(true);
+    expect(e.boxes().LAMP).toEqual([6, 0, 6, 4]);
+  });
+
+  it("step out one thing at a time with Escape: the tray, Add a tile, the pick of several, the settings, the tile", () => {
+    const e = editor();
+    e.call("setPick", ["LAMP", "FAN"], "LAMP");
+    e.el.addTileOpen = true;
+    e.el.pageTray = "look";
+    expect(e.key("Escape")).toBe(true);
+    expect(e.el.pageTray).toBeUndefined();
+    expect(e.key("Escape")).toBe(true);
+    expect(e.el.addTileOpen).toBe(false);
+    expect(e.key("Escape")).toBe(true);
+    expect(e.picked()).toEqual(["LAMP"]);
+    // From the settings, first back to the tile.
+    expect(e.key("Escape", {}, [e.node("inspector")])).toBe(true);
+    expect(e.picked()).toEqual(["LAMP"]);
+    expect(e.key("Escape")).toBe(true);
+    expect(e.picked()).toEqual([]);
+    expect(e.key("Escape")).toBe(false);
+  });
+
+  it("undo with Cmd+Z from Add a tile's search while it is empty, and leave a typed search its own", () => {
+    const e = editor();
+    e.call("selectTile", "DOOR");
+    e.call("deleteTile");
+    const Input = (globalThis as unknown as { HTMLInputElement: new () => object }).HTMLInputElement;
+    const search = Object.assign(new Input(), { tagName: "INPUT", type: "text", id: "at-search", value: "lam", isContentEditable: false, dataset: {}, getAttribute: () => null, classList: { contains: () => false } });
+    expect(e.key("z", { metaKey: true }, [search])).toBe(false);
+    expect(e.boxes().DOOR).toBeUndefined();
+    search.value = "";
+    expect(e.key("z", { metaKey: true }, [search])).toBe(true);
+    expect(e.boxes().DOOR).toEqual([0, 8, 6, 4]);
+    expect(e.el.selectedTileId).toBe("DOOR");
+  });
+});

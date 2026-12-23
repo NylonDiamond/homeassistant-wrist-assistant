@@ -187,8 +187,7 @@ export function dropWords(planned: PlannedMove, on: MovePage, options: { ids: re
   const several = options.ids.length > 1;
   if (!moveChanges(result)) {
     if (result.how === "full") return result.full === "row" ? "This row is full" : "This screen is full";
-    if (several) return planned.move.do === "dropMany" && planned.move.cols === 0 && planned.move.rows === 0 ? "Back where it was" : "No room there";
-    if (options.keepSizes && planned.move.do === "drop" && movePage(on, { ...planned.move, keepSizes: false }).how === "swap") return `No room at this size. Let go of ${options.key} to swap`;
+    if (!several && options.keepSizes && planned.move.do === "drop" && movePage(on, { ...planned.move, keepSizes: false }).how === "swap") return `No room at this size. Let go of ${options.key} to swap`;
     return "Back where it was";
   }
   if (several) return `Move ${options.ids.length} tiles here`;

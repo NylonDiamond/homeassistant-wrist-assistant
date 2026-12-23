@@ -585,7 +585,7 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   /* What just happened, at the stage's foot, with what to do about it. */
   .pe-stage-toast {
     position: absolute; z-index: 7; left: 50%; bottom: 112px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
-    max-width: calc(100% - 24px); min-height: 38px; padding: 5px 14px; border-radius: 12px; font: 520 13.5px/1.3 var(--wa-font);
+    width: max-content; max-width: calc(100% - 24px); min-height: 38px; padding: 5px 14px; border-radius: 12px; font: 520 13.5px/1.3 var(--wa-font);
   }
   .pe-stage-toast:has(> button) { padding-right: 6px; }
   .pe-stage-toast > button {
