@@ -59,7 +59,7 @@
 import type { DesignerStartWith } from "./designer-start.js";
 import { fitFolds, foldSwatch } from "./fit-folds.js";
 import { type DevicePlatform, gateVersion, platformNoun, platformNounTitle, platformOf } from "../device-platform.js";
-import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { LitElement, html, noChange, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { type HassEntityState, type HassLike, type OwnerSummary, type WatchConfigRecord, type WatchConfigSummary, fetchOwners, fetchWatchConfigSummary } from "../ha-api.js";
@@ -2472,12 +2472,26 @@ export class WaPageEditor extends LitElement {
       ${this.renderGutter()}
       <div class="column inspector card">
         ${sheet && page !== undefined ? renderSheetBar(this, page, tile) : nothing}
-        ${page ? this.renderInspector(page, tile, pages) : nothing}
+        ${page ? this.drawInspector(page, tile, pages) : nothing}
       </div>
     </div>`;
   }
 
   // ── the page picker ────────────────────────────────────────────────────
+
+  /** The settings, which stand still while a tile is carried: nothing in them
+   * can change before the drop, and drawing them at every step is most of what
+   * a step costs. Drawn once as the tile is taken up, which turns them off. */
+  private drawInspector(page: WatchPage, tile: WatchPageTile | undefined, pages: readonly WatchPage[]): TemplateResult | typeof noChange {
+    const g = this.gesture;
+    const carried = g?.kind === "move" && g.started && g.adding === undefined ? g : undefined;
+    if (carried !== undefined && carried === this.settingsHeld) return noChange;
+    this.settingsHeld = carried;
+    return this.renderInspector(page, tile, pages);
+  }
+
+  /** The carried tile the settings were last drawn for. */
+  private settingsHeld: object | undefined;
 
   /** The devices the library says have the open page, by name. */
   pageDeviceNames(): string[] {

@@ -193,6 +193,27 @@ describe("a tile dragged over the page", () => {
     expect(e.body()).toContain("pe-peek");
   });
 
+  it("draws the settings once as a tile is taken up, not at every step, and again after the drop", () => {
+    const e = editor();
+    let drawn = 0;
+    const draw = () => {
+      e.el.renderInspector = () => { drawn++; return undefined; };
+      e.call("renderBody", [e.el.owners]);
+      return drawn;
+    };
+    e.press("LAMP");
+    expect(draw()).toBe(1);
+    e.move([9, 2]);
+    expect(draw()).toBe(2);
+    e.rest();
+    draw();
+    e.move([3, 9]);
+    e.rest();
+    expect(draw()).toBe(2);
+    e.up([3, 9]);
+    expect(draw()).toBe(3);
+  });
+
   it("lets go where the pointer is, not where it last rested", () => {
     const e = editor();
     e.press("LAMP");
