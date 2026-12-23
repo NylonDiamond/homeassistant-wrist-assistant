@@ -558,7 +558,8 @@ export interface LayerValues {
 /**
  * `page` with layers of its own and each tile as `target` wants it. The tiles
  * follow the layers for the keys written, and one that has to differ keeps the
- * key for itself, so a tile added later comes out like the rest. `target` gives
+ * key for itself, so a tile added later comes out like the rest. A key a tile
+ * had for itself and that does not change stays so. `target` gives
  * a tile's wanted value of each key, read from the tile as it is shown.
  */
 export function withPageLayers(page: WatchPage, values: LayerValues, keys: readonly string[], target: (shown: WatchPageTile) => WatchPageTile): WatchPage {
@@ -578,8 +579,12 @@ export function withPageLayers(page: WatchPage, values: LayerValues, keys: reado
   const items = page.items.map((item: unknown) => {
     if (!isJsonObject(item) || tileStyleGroup(item as WatchPageTile) === undefined) return item;
     const tile = item as WatchPageTile;
-    const wanted = target(resolveTileStyles(tile, page));
-    const plain = withOwn(all.reduce((held, key) => took(held, key, wanted), tile), tileOwnKeys(tile).filter((key) => !all.includes(key)));
+    const shown = resolveTileStyles(tile, page);
+    const wanted = target(shown);
+    // What a person set on this one tile stays its own where the look leaves
+    // it as it was: a change of its kind later still offers to keep it.
+    const stays = (key: string) => !all.includes(key) || withStyleBundles([key]).every((k) => readsSame(wanted, shown, k));
+    const plain = withOwn(all.reduce((held, key) => took(held, key, wanted), tile), tileOwnKeys(tile).filter(stays));
     const drawn = resolveTileStyles(plain, layered);
     const differs = all.filter((key) => !readsSame(drawn, wanted, key));
     return differs.length === 0 ? plain : withOwn(plain, [...tileOwnKeys(plain), ...withStyleBundles(differs)]);

@@ -627,16 +627,41 @@ function mapTiles(page: WatchPage, change: (tile: JsonObject) => JsonObject): Wa
   return items === undefined ? page : { ...page, items };
 }
 
-/** Every tile's `color` and `animationColor` (not `#RAINBOW`) through `f`. */
+/** The page's looks for the whole page and for a kind of tile (`styles`)
+ * through `change`, each as a tile that holds its keys. `at` is where the look
+ * is: "page", or "kinds" and the kind. A page as a device gets it has none. */
+function mapLayers(page: WatchPage, change: (layer: JsonObject, at: readonly string[]) => JsonObject): WatchPage {
+  const styles = page.styles;
+  if (!isJsonObject(styles)) return page;
+  const values: Record<string, unknown> = {};
+  if (isJsonObject(styles.page)) values.page = change(styles.page, ["page"]);
+  if (isJsonObject(styles.kinds)) {
+    const kinds = styles.kinds;
+    const next = Object.fromEntries(Object.entries(kinds).map(([kind, layer]) => [kind, isJsonObject(layer) ? change(layer, ["kinds", kind]) : layer]));
+    if (Object.keys(kinds).some((kind) => next[kind] !== kinds[kind])) values.kinds = next;
+  }
+  const next = { ...styles, ...values };
+  return next.page === styles.page && next.kinds === styles.kinds ? page : { ...page, styles: next };
+}
+
+/** The look at `at` of a page (`mapLayers`), or nothing. */
+function layerAt(page: JsonObject, at: readonly string[]): JsonObject {
+  const found = ["styles", ...at].reduce<unknown>((from, key) => (isJsonObject(from) ? from[key] : undefined), page);
+  return isJsonObject(found) ? found : {};
+}
+
+/** Every `color` and `animationColor` (not `#RAINBOW`) through `f`, on the
+ * tiles and in the looks the page holds for them. */
 function mapTileColors(page: WatchPage, f: (color: string) => string): WatchPage {
-  return mapTiles(page, (tile) => {
+  const recolored = (held: JsonObject) => {
     const values: Record<string, unknown> = {};
     for (const key of ["color", "animationColor"]) {
-      const c = tile[key];
+      const c = held[key];
       if (typeof c === "string" && c !== RAINBOW) values[key] = f(c);
     }
-    return withValues(tile, values);
-  });
+    return withValues(held, values);
+  };
+  return mapLayers(mapTiles(page, recolored), recolored);
 }
 
 /** The tile colors a theme change remaps. */
@@ -687,7 +712,8 @@ export function setWatchPageTheme(document: WatchPagesDocument, pageId: string, 
 /**
  * The Solid or Gradient switch: `useGradientColors`, then every tile's
  * `color` and `animationColor` (not `#RAINBOW`) in that form: a solid color
- * to its gradient (`watchGradientOf`), a gradient to its first color.
+ * to its gradient (`watchGradientOf`), a gradient to its first color. So does
+ * a color set for the whole page or for a kind, where the page holds them.
  * Border, overlay, pattern and state colors stay.
  */
 export function setWatchPageGradientColors(document: WatchPagesDocument, pageId: string, on: boolean): WatchPagesDocument {
@@ -738,6 +764,8 @@ function settlePage(merged: WatchPage, base: JsonObject | undefined, local: Json
       const before = (typeof tile.id === "string" ? baseTiles.get(tile.id) : undefined) ?? {};
       return remapTileColors(tile, theme, (key) => sameWatchPagesJson(mine[key], before[key]));
     });
+    out = mapLayers(out, (layer, at) =>
+      remapTileColors(layer, theme, (key) => sameWatchPagesJson(layerAt(local, at)[key], layerAt(base, at)[key])));
     if (typeof out.backgroundColor === "string" && sameWatchPagesJson(local.backgroundColor, base.backgroundColor)) {
       out = withValues(out, { backgroundColor: remapped(out.backgroundColor, theme) });
     }
@@ -762,6 +790,8 @@ function settlePage(merged: WatchPage, base: JsonObject | undefined, local: Json
  * - Either side moved the Solid or Gradient switch: every tile's `color` and
  *   `animationColor` in the page's form, as the switch writes them. Both are
  *   no change on a page already in that form.
+ *
+ * Colors set for the whole page or a kind (`styles`) are treated like a tile's.
  *
  * Then every page loses the keys the phone's codec would not write
  * (`dropUnwrittenPageKeys`). Objects that do not change stay the same.

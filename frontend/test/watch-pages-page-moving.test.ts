@@ -10,7 +10,9 @@ import { readyLookOf, tileWithReadyLook } from "../src/watch-pages/arrange-looks
 import { setWatchTilePlaces, watchPageWithPlaces, watchTileMoveIds } from "../src/watch-pages/edit.js";
 import { fitsOnScreen } from "../src/watch-pages/fit-rows.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, tileGeometry, watchPageTiles } from "../src/watch-pages/model.js";
-import { resolveTileStyles } from "../src/watch-pages/page-styles.js";
+import { mergeWatchPages } from "../src/watch-pages/merge.js";
+import { settleMergedWatchPages } from "../src/watch-pages/page-settings-model.js";
+import { lostStyles, resolveTileStyles, shownDocument, storeShownEdit } from "../src/watch-pages/page-styles.js";
 import { PAGE_LOOKS, pageLookChanges, pageLookOf, withPageLook } from "../src/watch-pages/page-looks.js";
 import type { MovePage, PageMove } from "../src/watch-pages/page-moves.js";
 import { dropWords, moveChanges, movePageOf, openSpots, placeAddedTiles, planMove, pullWords, withMove, withMoveScrolling } from "../src/watch-pages/page-moving.js";
@@ -281,8 +283,41 @@ describe("a look for the whole page", () => {
     const calm = looked(own, "calm");
     expect(by(calm, "a").own).toEqual(["arrange"]);
     expect(readyLookOf(resolveTileStyles(by(calm, "a"), pageIn(calm)).arrange)?.id).toBe("icon");
-    expect("own" in by(looked(calm, "buttons"), "a")).toBe(false);
+    // It stays its own, so a later change of all lights offers to keep it.
+    expect(by(looked(calm, "buttons"), "a").own).toEqual(["arrange"]);
     expect(readyLookOf(by(looked(calm, "buttons"), "a").arrange)?.id).toBe("icon");
+  });
+
+  it("leaves the mark of what somebody set on one tile alone, so it is offered back after a wider change", () => {
+    const own = documentOf([{ ...tileWithReadyLook(items[0]!, "big"), own: ["arrange"] }, tile("c", "light.c", [6, 0, 6, 4])]);
+    const sliders = looked(own, "sliders");
+    expect(by(sliders, "a").own).toEqual(["arrange"]);
+    const shown = shownDocument(sliders);
+    const wider = storeShownEdit(sliders, { ...shown, pages: (shown.pages as WatchPage[]).map((p) => ({ ...p, items: watchPageTiles(p).map((t) => tileWithReadyLook(t, "left")) })) }, { level: "kind", from: "c" });
+    expect(lostStyles(sliders, wider, PAGE)).toEqual({ tiles: [{ id: "a", keys: ["arrange"] }], kinds: [] });
+    // What the look does change is no longer the tile's own.
+    const button = documentOf([{ ...items[0]!, tileControl: "button", own: ["tileControl"] }]);
+    expect("own" in by(looked(button, "sliders"), "a")).toBe(false);
+  });
+
+  it("turns the colors set for the whole page and for a kind to gradients and back, as the tiles are drawn", () => {
+    const styled = documentOf(items, { styles: { page: { color: "#FF0000" }, kinds: { light: { color: "#00FF00" } } } });
+    const drawn = (d: WatchPagesDocument, id: string) => String(resolveTileStyles(by(d, id), pageIn(d)).color);
+    const color = looked(styled, "color");
+    expect(drawn(color, "s")).toMatch(/^GRADIENT[|]/);
+    expect(drawn(color, "a")).toMatch(/^GRADIENT[|]/);
+    for (const look of ["buttons", "sliders", "calm"] as const) {
+      const solid = looked(color, look);
+      expect([drawn(solid, "s"), drawn(solid, "a")], look).toEqual(["#FF0000", "#00FF00"]);
+    }
+  });
+
+  it("does so after a merge too: one turned gradients on, the other gave all lights a color", () => {
+    const local = looked(document, "color");
+    const server = documentOf(items, { styles: { kinds: { light: { color: "#FF0000" } } } });
+    const merged = settleMergedWatchPages(document, local, server, mergeWatchPages(document, local, server));
+    expect(pageIn(merged).useGradientColors).toBe(true);
+    expect(String(resolveTileStyles(by(merged, "a"), pageIn(merged)).color)).toMatch(/^GRADIENT[|]/);
   });
 
   it("changes nothing on another page or an unknown one", () => {
