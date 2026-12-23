@@ -18,14 +18,15 @@ Two callers, one layout:
 counts the lights that are on with All off beside it, the lights that dim as
 sliders, its shades with up and down, what plays, then everything else as
 small buttons. Few things are drawn big and many are drawn small: the lights
-take the height the rest leaves of one iPhone screen (:data:`SCREEN_ROWS`).
+take the height the rest leaves of one screen (:data:`SCREEN_ROWS`).
 
 **Music**: what plays with the volume of all speakers beside it, each speaker
 (a tap adds it, a slide sets its volume), the favorites and the search bar.
 The big picture gives way as speakers are added.
 
-Both devices draw the same page: an iPhone shows it on one screen, a watch
-scrolls it.
+A page is for one kind of device (``device_kind``). Both kinds get the same
+tiles in the same order; a watch's screen has fewer rows, so what takes the
+rest of the screen is lower there, and a long page scrolls.
 
 Pure but for the last part, which reads Home Assistant's registries.
 ``tests/fixtures/ready_page/ready_page.json`` holds pages made here, and the
@@ -53,8 +54,9 @@ from .starter_page import (
     entity_label,
 )
 
-# About how many rows of the 12 column grid an iPhone shows without a scroll.
-SCREEN_ROWS = 22
+# About how many rows of the 12 column grid each kind of device shows without
+# a scroll, by ``library.DEVICE_KINDS``.
+SCREEN_ROWS = {"watch": 13, "iphone": 22}
 # At most this many lights as sliders; the rest are small buttons.
 MAX_SLIDERS = 12
 MAX_SPEAKERS = 12
@@ -357,6 +359,7 @@ def new_room_page(
     rows: Iterable[Mapping[str, Any]],
     states: Mapping[str, Mapping[str, Any]],
     new_id: Callable[[], str],
+    device_kind: str = "iphone",
 ) -> dict[str, Any]:
     """A room's page of ``rows`` (``home_entities`` rows, with ``platform``
     when known), named ``name``. ``room`` is the area's name, which leaves
@@ -406,7 +409,7 @@ def new_room_page(
     if sliders:
         light_rows = len(split_even(len(sliders), 4))
         others = page.top + 2 * len(split_even(len(shade_tiles), 2)) + (2 if players else 0) + 2 * small_rows
-        free = (SCREEN_ROWS - others) // light_rows
+        free = (SCREEN_ROWS[device_kind] - others) // light_rows
         most = 9 if light_rows == 1 else 6
         height = max(4, min(most, free))
         # One light alone is as wide as the page: tall too, it would be all
@@ -454,6 +457,7 @@ def new_music_page(
     speakers: Iterable[Mapping[str, Any]],
     state_ids: Collection[str],
     new_id: Callable[[], str],
+    device_kind: str = "iphone",
 ) -> dict[str, Any]:
     """The music page of these speakers."""
     speakers = [dict(row) for row in speakers][:MAX_SPEAKERS]
@@ -473,7 +477,8 @@ def new_music_page(
     several = len(speakers) >= 2
     speaker_row_count = len(split_even(len(speakers), 4)) if several else 0
     speaker_height = 4 if speaker_row_count == 1 else 3
-    hero = max(6, min(10, SCREEN_ROWS - 4 - 2 - speaker_row_count * speaker_height))
+    rest = SCREEN_ROWS[device_kind] - 4 - 2 - speaker_row_count * speaker_height
+    hero = max(6, min(10, rest))
     page.put(hub("player", "Music", "music.note"), 0, 9, hero)
     page.put(hub("slider", "All" if several else "Volume", "speaker.wave.2"), 9, 3, hero)
     page.top += hero
@@ -556,12 +561,16 @@ def build_ready_page(
     name: Any = None,
     area_id: Any = None,
     entity_ids: Any = None,
+    device_kind: Any = "iphone",
 ) -> dict[str, Any]:
-    """The page itself. ``kind`` ``room`` needs ``area_id``, and takes
+    """The page itself, for one kind of device (``device_kind``, ``watch`` or
+    ``iphone``). ``kind`` ``room`` needs ``area_id``, and takes
     ``entity_ids`` for a page of those things alone (else the room's own,
     :func:`room_rows`); ``music`` takes ``entity_ids``, the speakers (else
     every speaker of the home). ``name`` is the room's, or Music, when none
     is given."""
+    if not isinstance(device_kind, str) or device_kind not in SCREEN_ROWS:
+        raise ReadyPageError("invalid", "device_kind must be watch or iphone")
     from .home_areas import home_areas
 
     if name is not None and (not isinstance(name, str) or not name.strip()):
@@ -589,6 +598,7 @@ def build_ready_page(
             things,
             states,
             new_id,
+            device_kind,
         )
     if kind == "music":
         speakers = speaker_rows(rows, states)
@@ -598,6 +608,11 @@ def build_ready_page(
         if not speakers:
             raise ReadyPageError("empty", "Pick at least one speaker")
         return new_music_page(
-            page_id, name.strip() if name else MUSIC_PAGE_NAME, speakers, set(states), new_id
+            page_id,
+            name.strip() if name else MUSIC_PAGE_NAME,
+            speakers,
+            set(states),
+            new_id,
+            device_kind,
         )
     raise ReadyPageError("invalid", "kind must be room or music")

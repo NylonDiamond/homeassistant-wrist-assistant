@@ -154,7 +154,32 @@ def test_a_room_page_puts_each_thing_where_the_mock_has_it(ready) -> None:
     assert tiles["light.ceiling"]["customLabel"] == "Ceiling"
     assert page["name"] == "Living Room"
     assert page["switcherIcon"] == "sofa.fill"
-    assert _bottom(page) <= ready.SCREEN_ROWS
+    assert _bottom(page) <= ready.SCREEN_ROWS["iphone"]
+
+
+def test_a_watchs_page_has_the_same_tiles_lower_ones_where_the_screen_is_shared(ready) -> None:
+    rows, states = _home()
+    things = ready.room_rows(ROOM, rows, states)
+    speakers = ready.speaker_rows(rows, states)
+    for make in (
+        lambda **kw: ready.new_room_page("p", "R", "Living Room", things, states, _ids(), **kw),
+        lambda **kw: ready.new_music_page("p", "Music", speakers, set(states), _ids(), **kw),
+    ):
+        phone, watch = make(device_kind="iphone"), make(device_kind="watch")
+        assert phone == make(), "an iPhone's page is what every page was"
+        assert not _overlaps(watch)
+        assert [t["id"] for t in watch["items"]] == [t["id"] for t in phone["items"]]
+        assert [t["colSpan"] for t in watch["items"]] == [t["colSpan"] for t in phone["items"]]
+        assert _bottom(watch) < _bottom(phone)
+        assert all(
+            t["colSpan"] >= 3 and t["rowSpan"] >= 3
+            for t in watch["items"]
+            if t.get("tileControl") in ("slider", "speaker")
+        )
+    for bad in ("tablet", None, ["watch"]):
+        with pytest.raises(ready.ReadyPageError) as err:
+            ready.build_ready_page(None, "room", "p", lambda: "x", device_kind=bad)
+        assert err.value.code == "invalid"
 
 
 def test_the_lights_line_counts_this_pages_lights_and_all_off_turns_those_off(ready) -> None:
