@@ -229,6 +229,10 @@ def held_at_the_foot(e: Editor) -> None:
     b, t, f = e.at(".pe-handle.bottom").bounding_box(), e.box(last), e.at(".pe-frame").bounding_box()
     x, y, cell, was = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, t["h"] / e.place(last)[3], e.place(last)[3]
     foot = min(f["y"] + f["height"], e.page.viewport_size["height"]) - 8
+    # What of the page is still below the stage: the pull scrolls that first.
+    below = e.js("""(() => { const d = w.ed().renderRoot.querySelector('.pe-frame > .pe-device'); let b = d.parentElement;
+      while (b.scrollHeight <= b.clientHeight + 1 && b.parentElement) b = b.parentElement;
+      return Math.max(0, b.scrollHeight - b.clientHeight - b.scrollTop); })()""")
     e.page.mouse.move(x, y)
     e.page.mouse.down()
     e.page.mouse.move(x, max(foot, y + 40), steps=10)
@@ -237,7 +241,7 @@ def held_at_the_foot(e: Editor) -> None:
     e.wait(1500)
     first = tall()
     e.wait(800)
-    asked = was + (max(foot, y + 40) - y) / cell
+    asked = was + (max(foot, y + 40) - y + below) / cell
     e.say(tall() == first, f"a tile held at the foot still grows: {first}, then {tall()} rows")
     e.say(first <= asked + 8, f"a tile held at the foot is {first} rows, asked for {asked:.0f}")
     e.shot("held at the foot")

@@ -88,7 +88,10 @@ def test_every_key_in_the_shared_fixtures_saves(mod) -> None:  # noqa: F811
     files = sorted(folder.glob("*.json"))
     assert files
     for file in files:
-        _ok(mod, json.loads(file.read_text(encoding="utf-8"))["arrange"])
+        case = json.loads(file.read_text(encoding="utf-8"))
+        # The `strip-` cases are Standard tiles, which have no layout.
+        assert ("arrange" in case) != file.name.startswith("strip-"), file.name
+        _ok(mod, case.get("arrange"))
 
 
 def test_absent_or_null_is_default(mod) -> None:  # noqa: F811
