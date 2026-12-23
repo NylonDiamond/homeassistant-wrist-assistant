@@ -58,6 +58,7 @@ export const editorStackStyles = css`
     .pe-layout .canvas-card.lit .pe-fbar button.tb.icon { width: 26px; }
     .pe-layout .canvas-card.lit .pe-fbar .pe-switch.pe-live, .pe-layout .pe-dock-area .pe-whole-btn { padding: 0 5px; font-size: 12.5px; }
   }
+  @container pe-dock (max-width:520px){ .canvas-card.lit .pe-fbar:has(> .pe-watch-view) .device-caption > span { display: none; } }
   @container pe-dock (max-width:390px){ .canvas-card.lit .pe-fbar .device-caption > span { display: none; } }
   .pe-layout.pe-wide .lib-duo.pe-framed>.lib-duo-side { height: 100%; justify-content: center; }
   .pe-layout.pe-wide .lib-duo.pe-framed>.lib-duo-side>.pe-frame { margin-block: auto; }
@@ -235,7 +236,15 @@ export const editorStackStyles = css`
   .pb-set { display: flex; flex-direction: column; gap: 10px; }
   .pb-set .ps-part { min-width: 0; }
   .pb-set .ps-reset { align-self: flex-end; }
-  .pb-tray .pb-more.pe-pg-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px; align-items: start; }
+  .pb-tray .pb-more.pe-pg-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 10px; align-items: start; }
+  /* A setting's choices stand under its name, so none of them is cut. */
+  .pb-card { container: pbcard / inline-size; }
+  @container pbcard (max-width: 460px) {
+    .pb-tray .pb-card .ps-part .hint.ts-under { margin-left: 0; padding-left: 0; }
+    .pb-tray .pb-card .ps-part .seg-field { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+    .pb-tray .pb-card .ps-part .seg-field > .seg.wide { width: 100%; max-width: 100%; }
+    .pb-tray .pb-card .ps-part .seg-field > .seg.wide > button { padding: 0 6px; }
+  }
   .pe-layout.pe-wide button.pb-btn[data-tray=more] { margin-left: 0; }
   /* Beside the settings, More opens over the stage: it is long, and a
      stage pushed down by it would draw the device small. */

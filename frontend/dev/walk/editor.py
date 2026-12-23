@@ -71,7 +71,7 @@ def chromium() -> str | None:
 
 
 class Editor:
-    def __init__(self, playwright, base: str, query: str, *, width: int = 1440, height: int = 900, dark: bool = True, shots: Path | None = None, name: str = "", touch: bool = False):
+    def __init__(self, playwright, base: str, query: str, *, width: int = 1440, height: int = 900, dark: bool = True, shots: Path | None = None, name: str = "", touch: bool = False, until: str = "wa-page-editor .pe-screen"):
         self.browser = playwright.chromium.launch(executable_path=chromium())
         self.page = self.browser.new_context(viewport={"width": width, "height": height}, color_scheme="dark" if dark else "light", has_touch=touch).new_page()
         self.shots, self.name = shots, name
@@ -82,7 +82,7 @@ class Editor:
         self.page.on("console", lambda m: self.errors.append(f"console: {m.text[:300]}") if m.type == "error" else None)
         self.page.add_init_script(HELPERS)
         self.page.goto(f"{base}?{query}{'#dark' if dark else ''}")
-        self.page.wait_for_selector("wa-page-editor .pe-screen")
+        self.page.wait_for_selector(until)
         self.page.add_style_tag(content="#strip{display:none!important}")
         if width <= 600:
             self.js("w.ed().narrow = true")

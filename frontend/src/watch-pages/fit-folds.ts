@@ -68,7 +68,7 @@ export function foldSwatch(color: string): TemplateResult {
 
 /**
  * The sections as one grouped list, with the jump row above them when there
- * are three or more. `context` names what they belong to (the page or the
+ * are three or more (never for a list that opens every section by itself). `context` names what they belong to (the page or the
  * tile and its tab): a new context is fitted again.
  */
 export function renderFoldList(
@@ -95,7 +95,7 @@ export function renderFoldList(
     }));
   };
   return html`<div class="ff-wrap ${extraClass}" data-fit-ctx=${context} data-fit-all=${openAll ? "1" : nothing}>
-    ${shown.length < 3 ? nothing : html`<nav class="ff-jump" aria-label="Go to a section">
+    ${shown.length < 3 || openAll ? nothing : html`<nav class="ff-jump" aria-label="Go to a section">
       ${shown.map((s, i) => html`<button type="button" class=${i === 0 ? "ff-j on" : "ff-j"} data-j=${s.key} style=${`--h:${s.hue}`}
         @click=${(e: Event) => jump(e, s.key)}><i aria-hidden="true"></i>${s.short ?? s.title}</button>`)}
     </nav>`}

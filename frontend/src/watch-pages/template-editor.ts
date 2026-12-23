@@ -556,6 +556,8 @@ export class WaTemplateEditor extends LitElement {
   private openLarge(): void {
     this.querySelector<HTMLElement>(".te-d")?.showPopover();
     this.requestUpdate();
+    // Its button is gone now, and Escape has to land here, not on the page.
+    void this.updateComplete.then(() => this.querySelector<HTMLElement>(".te-large-h button")?.focus());
   }
 
   private closeLarge(): void {
@@ -617,7 +619,7 @@ export class WaTemplateEditor extends LitElement {
     const p = this.prefs;
     const viewButton = (view: TemplateCodeView, words: string) => html`<button type="button" class=${p.view === view ? "on" : ""} aria-pressed=${p.view === view ? "true" : "false"} @click=${() => this.setPrefs({ view })}>${words}</button>`;
     const chip = (key: "rows" | "format" | "wrap", words: string, title: string) => html`<button type="button" class="te-chip ${p[key] ? "on" : ""}" title=${title} aria-pressed=${p[key] ? "true" : "false"} @click=${() => this.setPrefs({ [key]: !p[key] })}>${words}</button>`;
-    return html`<div class="te-d" popover="manual" @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && large) this.closeLarge(); }}>
+    return html`<div class="te-d" popover="manual" @keydown=${(e: KeyboardEvent) => { if (e.key !== "Escape" || e.defaultPrevented || !large) return; e.preventDefault(); this.closeLarge(); }}>
       <div class="te-root">
         ${large ? html`<div class="te-large-h"><b>Template</b><button type="button" class="small" @click=${() => this.closeLarge()}>Done</button></div>` : nothing}
         <div class="te-grid">

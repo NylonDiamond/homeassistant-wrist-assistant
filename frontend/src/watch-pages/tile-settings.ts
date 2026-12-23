@@ -2020,7 +2020,7 @@ function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): Template
       body: renderPartCards(host, t) },
   ], `tile:${host.tileId}`, () => host.requestUpdate(), "ts-folds", true);
   return html`<div class=${`ts-root ts-insp ts-tabbed${t.bench ? " ts-benched" : ""}`} style=${t.own === undefined ? "" : `--ts-tile:${t.own}`}>
-    ${!t.bench && ex.head === undefined && !t.top.includes("entity") ? nothing : html`<section class="ts-top ts-tab-head" aria-label="Tile">
+    ${!t.bench && (ex.head ?? nothing) === nothing && !t.top.includes("entity") ? nothing : html`<section class="ts-top ts-tab-head" aria-label="Tile">
       ${t.bench ? html`<section class="ts-part ts-bench-card" data-p="bench" aria-label=${TILE_PART_CARD_WORDS.layout}>${t.lookLayout}</section>`
         : html`${ex.head ?? nothing}
       ${t.top.includes("entity") ? html`<div class="ts-top-row ts-top-alone ts-tab-entity">${t.large(t.top, "entity")}</div>` : nothing}`}
@@ -5899,9 +5899,8 @@ export const tileSettingsStyles = css`
     .ts-bench > :not(.ts-bench-ed) { grid-column: 2; }
   }
   /* Two columns: the Look card stays in view while what the tile does and how
-     it looks go past it. All of it is on screen, so nothing jumps to it. */
+     it looks go past it. */
   @container tsb (min-width: 780px) {
-    .ts-benched .ts-folds > .ff-jump { display: none; }
     .ts-insp.ts-tabbed.ts-benched { grid-template-columns: clamp(340px, 45%, 470px) minmax(0, 1fr); }
     .ts-insp.ts-tabbed.ts-benched > .ts-top.ts-tab-head { grid-column: 1; grid-row: 1; position: sticky; top: 0; align-self: start; }
     .ts-insp.ts-tabbed.ts-benched > .ts-tab-panel { grid-column: 2; grid-row: 1; padding-top: 0; }

@@ -2389,7 +2389,7 @@ export class WaPageEditor extends LitElement {
   private get roomyLook(): boolean {
     if (this.stacked || this.splitLook || this.hostWidth < PE_ROOMY_WIDTH) return false;
     const page = this.currentPage();
-    return page !== undefined && this.editableTilePage(page);
+    return page !== undefined && (this.editableTilePage(page) || isSmartWatchPage(page));
   }
 
   private get roomyInspectorLimits() {
@@ -2921,7 +2921,7 @@ export class WaPageEditor extends LitElement {
     }
     if (tile !== undefined) {
       return html`
-        <div class="insp-body pe-tile-body" data-help=${this.helpOn ? "on" : "off"}>${this.renderTileTop(page, tile)}${this.levels.render(page, this.renderSizeRow(page, [tileIdOf(tile)]))}${this.renderTileCard(page, tile, renderTileStrip(this, page, tile, pages))}</div>`;
+        <div class="insp-body pe-tile-body" data-help=${this.helpOn ? "on" : "off"}>${this.renderTileTop(page, tile)}${this.levels.render(page, this.renderSizeRow(page, [tileIdOf(tile)]))}${this.renderTileCard(page, tile, renderTileStrip(this, page, tile, pages, true, true))}</div>`;
     }
     // The page's own view has no head of its own, as a tile's has none: its
     // first card is the page (`renderPageCards`).
@@ -3095,7 +3095,9 @@ export class WaPageEditor extends LitElement {
     const at = ids.findIndex((id) => sameWatchId(id, tileIdOf(tile)));
     const step = (by: number) => {
       const next = ids[at + by];
-      if (next !== undefined) this.selectTile(next);
+      if (next === undefined) return;
+      this.selectTile(next);
+      this.revealTile = true;
     };
     const host = this.tileSettingsHost(page, tile);
     return html`<div class="pe-tile-top">
