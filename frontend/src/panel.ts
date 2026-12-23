@@ -246,7 +246,7 @@ import { conflictText, savedByWords, savedLine, versionLabel, versionWhen } from
 import { ScrollFades } from "./scroll-fade.js";
 import { chromeDarkValues, chromeRuns, chromeTokens, litOutline, plainOutline } from "./editor-chrome.js";
 import { DELETE_EVERY_DEVICE, DELETE_THIS_DEVICE, libraryModeStyles } from "./library/item-mode.js";
-import { UNDO_AFTER_TEXT, deleteLater, dismissLater, holdLater, laterHidden, laterKey, laterToast, laterWaiting, offerUndo, onLaterChange, sayDone, sendLaterNow, undoKeyTakesDelete, undoLater } from "./delete-later.js";
+import { UNDO_AFTER_TEXT, deleteLater, dismissLater, holdLater, laterHidden, laterKey, laterToast, laterWaiting, offerUndo, onLaterChange, runLaterAction, sayDone, sendLaterNow, undoKeyTakesDelete, undoLater } from "./delete-later.js";
 import { type TickChip, libraryTicksStyles, renderTickChips } from "./library/ticks.js";
 import { type BoardCell, type BoardColumn, type BoardRow, type BoardSection, COMPACT_PICTURE_PX, type DeviceOwnScreen,
   SAVED_FLASH_MS, WideWatch, boardDensity, boardStackStyles, boardStyles, noteViewPick, phoneView, renderBoard, renderDensitySwitch, renderFocusBanner, renderPlainBoard, renderViewSwitch, setBoardDensity } from "./library/board.js";
@@ -6777,8 +6777,8 @@ export class WristAssistantPanel extends LitElement {
    * in the row changes the address and not the screen. */
   private screenDraft(route: PanelRoute | undefined): { dirty: boolean; drop: () => void; saves?: Promise<unknown> | undefined } | undefined {
     switch (screenIdOf(route)) {
-      // A name typed in the bar saves as the field lets go of it, so these two
-      // can be dirty only because that save has not landed yet.
+      // Pages save every change by themselves, and status pages a typed name,
+      // so these two can be dirty only because that save has not landed yet.
       // A Designer tile open from its page counts with the page's drafts,
       // so one question covers both, and a yes drops both: the tile may be
       // a new one only the page draft holds.
@@ -11853,7 +11853,7 @@ export class WristAssistantPanel extends LitElement {
       ${toast.undo
         ? html`<button type="button" class="wa-toast-undo" title=${`Undo (${KEY_MOD}Z)`} @click=${() => undoLater()}>Undo</button>`
         : toast.busy === true ? nothing
-        : html`<button type="button" class="wa-toast-close" aria-label="Close" @click=${() => dismissLater()}>${uiIcon("close")}</button>`}
+        : html`${toast.action === undefined ? nothing : html`<button type="button" class="wa-toast-undo" @click=${() => runLaterAction()}>${toast.action}</button>`}<button type="button" class="wa-toast-close" aria-label="Close" @click=${() => dismissLater()}>${uiIcon("close")}</button>`}
     </div>`;
   }
 
@@ -12145,7 +12145,8 @@ export class WristAssistantPanel extends LitElement {
    * the row's order. */
   private unsavedWatchScreens(): WatchScreen[] {
     return unsavedScreens({
-      pages: watchPagesDirty(),
+      // Only what is stuck: an edit is saved a second after it is made.
+      pages: watchPagesUnsent(),
       menus: this.menusDirty(),
       "status-pages": watchStatusPagesDirty(),
       rooms: watchRoomsDirty(),

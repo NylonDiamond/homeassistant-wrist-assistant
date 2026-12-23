@@ -26,7 +26,8 @@ import { homeMapEntityAreaId } from "../home-map/devices-model.js";
 import type { DeviceKind } from "../library/client.js";
 import { type LibraryItem, sameId } from "../library/model.js";
 import { type UiIconName, uiIcon } from "../ui-icons.js";
-import type { LinkDevice } from "./devices.js";
+import { leftOutLines } from "./copy-to-kind.js";
+import { type LinkDevice, hasBothKinds, kindWord } from "./devices.js";
 import { newWatchPage, watchPageCopy } from "./edit.js";
 import { newMapWatchPage } from "./map-page.js";
 import { AUTO_PAGE_WORDS, convertToSmartPage } from "./smart-model.js";
@@ -35,17 +36,24 @@ import type { WatchPagesNote } from "./save-note.js";
 import { type ReadyPageAsk, type ReadySpeaker, dressReadyPage } from "./ready-page.js";
 import type { WatchHassView } from "./tile-new.js";
 import { generalCopy } from "../device-platform.js";
-import { type MissingEntity, missingEntities, pageFromShare, pageShareFacts, pageShareFactsText, parsePageShare } from "./page-share.js";
+import { type MissingEntity, missingEntities, pageForShare, pageFromShare, pageShareFacts, pageShareFactsText, parsePageShare } from "./page-share.js";
 
 /** Where a new page starts. */
 export type NewPageStart = "empty" | "room" | "music" | "page" | "auto" | "map" | "shared";
+
+/** What a new page is for. */
+export type NewPageFor = DeviceKind | "both";
 
 /** What the sheet holds while it is open. The tab owns it. */
 export interface NewPageForm {
   name: string;
   busy: boolean;
   note?: WatchPagesNote;
-  /** The devices ticked to show it. */
+  /** What it is for, in a home with watches and iPhones: one kind, or both,
+   * which makes two pages. Without it the ticked devices say. */
+  forKind?: NewPageFor;
+  /** The devices ticked to show it. Those of a kind it is not for are kept,
+   * for a change of `forKind`, and are not drawn or used. */
   owners: readonly string[];
   /** The line beside them that says why those are ticked. None when nothing
    * true needs saying. */
@@ -78,7 +86,9 @@ export interface NewPageForm {
  * ticks back as they were. */
 export function startNewPage(form: NewPageForm, start: NewPageStart): NewPageForm {
   if (start === form.start) return form;
-  const { ticksBeforePaste, ticksHint, ...rest } = form;
+  const { ticksBeforePaste, ticksHint, ...had } = form;
+  // Only an iPhone draws the map as a page.
+  const rest = start === "map" && had.forKind !== undefined ? { ...had, forKind: "iphone" as const } : had;
   if (start === "shared") {
     return { ...rest, start, owners: [], ticksBeforePaste: { owners: form.owners, ...(ticksHint === undefined ? {} : { hint: ticksHint }) } };
   }
@@ -86,6 +96,13 @@ export function startNewPage(form: NewPageForm, start: NewPageStart): NewPageFor
     return { ...rest, start, owners: ticksBeforePaste.owners, ...(ticksBeforePaste.hint === undefined ? {} : { ticksHint: ticksBeforePaste.hint }) };
   }
   return { ...rest, start, ...(ticksHint === undefined ? {} : { ticksHint }) };
+}
+
+/** The form for another kind of device. A map page is an iPhone's, so any
+ * other choice goes back to Empty. */
+export function newPageFor(form: NewPageForm, forKind: NewPageFor): NewPageForm {
+  const { note: _note, ...rest } = form;
+  return { ...rest, forKind, ...(form.start === "map" && forKind !== "iphone" ? { start: "empty" as const } : {}) };
 }
 
 /** The selector the tab opens the sheet by (`openNewPageSheet`). */
@@ -234,10 +251,20 @@ export const NEW_PAGE_LAST_HINT = "Ticked like your last new page.";
 /** The hint on What next's form, which ticks the watch just paired. */
 export const NEW_PAGE_PAIRED_HINT = "Ticked for the watch you just paired.";
 
+/** The same for a home with watches and iPhones, where a page is for one of
+ * them: the last new page's of each kind, and every device of a kind the last
+ * one was not for. */
+export function newPageOwnersByKind(devices: readonly LinkDevice[], kept: readonly string[] | undefined, locked?: (ownerId: string) => boolean): string[] {
+  return (["watch", "iphone"] as const).flatMap((kind) => {
+    const mine = devices.filter((d) => d.kind === kind);
+    return newPageOwners(mine, kept?.some((k) => mine.some((d) => sameId(k, d.ownerId))) === true ? kept : undefined, locked);
+  });
+}
+
 /** A new form: the name, the devices to start ticked and what to say of them,
- * Empty. */
-export function newPageForm(name: string, owners: readonly string[], ticksHint?: string): NewPageForm {
-  return { name, busy: false, owners, start: "empty", ...(ticksHint === undefined ? {} : { ticksHint }) };
+ * Empty, and the kind of device it is for in a home with both. */
+export function newPageForm(name: string, owners: readonly string[], ticksHint?: string, forKind?: NewPageFor): NewPageForm {
+  return { name, busy: false, owners, start: "empty", ...(ticksHint === undefined ? {} : { ticksHint }), ...(forKind === undefined ? {} : { forKind }) };
 }
 
 /** The form with a device ticked or unticked, in device order. */
@@ -271,13 +298,15 @@ export function newPageSource(form: Pick<NewPageForm, "fromPage">, ctx: Pick<New
 }
 
 /**
- * The kinds of device Create makes a page for, one page each, the watch
- * first: the kinds of the devices ticked. With none ticked, the kind of the
- * page it starts from, else the first kind the home has. A map page is an
- * iPhone's alone: no watch draws a map.
+ * The kinds of device Create makes a page for, one page each: what the form
+ * is for, Both the iPhone's first. A form that does not say (a home with one
+ * kind of device) goes by the devices ticked, the watch first; with none
+ * ticked, the kind of the page it starts from, else the first kind the home
+ * has. A map page is an iPhone's alone: no watch draws a map.
  */
 export function newPageKinds(form: NewPageForm, ctx: Pick<NewPageContext, "pages">, devices: readonly LinkDevice[]): DeviceKind[] {
   if (form.start === "map") return ["iphone"];
+  if (form.forKind !== undefined) return form.forKind === "both" ? ["iphone", "watch"] : [form.forKind];
   const kinds = (list: readonly LinkDevice[]) => (["watch", "iphone"] as const).filter((kind) => list.some((d) => d.kind === kind));
   const ticked = kinds(devices.filter((d) => form.owners.some((o) => sameId(o, d.ownerId))));
   if (ticked.length > 0) return ticked;
@@ -382,8 +411,8 @@ export function newPageSummary(form: NewPageForm, ctx: NewPageContext, devices: 
     return `${name}, ${n} ${n === 1 ? "tile" : "tiles"}, ${where}`;
   }
   if (form.start === "map") return `${name}, a map page ${where}`;
-  // Two kinds of device ticked: a page for each, arranged on its own.
-  if (kinds.length > 1) return `${name}, a page for the watch and one for the ${generalCopy("iPhone", "phone")}, ${where}`;
+  // Both kinds of device: a page for each, arranged on its own.
+  if (kinds.length > 1) return `${name}, a page for the watch and one for the ${kindWord("iphone", devices)}, ${where}`;
   return `${name}, ${form.start === "auto" ? "an auto page" : "a page"} ${where}`;
 }
 
@@ -391,6 +420,8 @@ export function newPageSummary(form: NewPageForm, ctx: NewPageContext, devices: 
 
 export interface NewPageSheetHandlers {
   onName: (name: string) => void;
+  /** iPhone, Watch or Both. */
+  onFor: (forKind: NewPageFor) => void;
   onDevice: (ownerId: string, on: boolean) => void;
   onStart: (start: NewPageStart) => void;
   onArea: (areaId: string) => void;
@@ -460,6 +491,18 @@ function pickTick(on: boolean): TemplateResult {
     : html`<span class="pick-tick off" aria-hidden="true"></span>`;
 }
 
+/** iPhone, Watch or Both, in a home with devices of both kinds. */
+function renderFor(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheetHandlers): TemplateResult {
+  const word = kindWord("iphone", input.devices);
+  const choices: [NewPageFor, string][] = [["iphone", word.startsWith("i") ? word : "Phone"], ["watch", "Watch"], ["both", "Both"]];
+  return html`<div class="np-for">
+      <div class="np-seg" role="radiogroup" aria-label="What the page is for">${choices.map(([kind, title]) => html`<button type="button" role="radio"
+        class=${form.forKind === kind ? "on" : ""} aria-checked=${form.forKind === kind ? "true" : "false"} data-for=${kind} ?disabled=${form.busy}
+        @click=${() => h.onFor(kind)}>${title}</button>`)}</div>
+      ${form.forKind === "both" ? html`<p class="np-none">Both makes two pages, one for each. You can change them apart.</p>` : nothing}
+    </div>`;
+}
+
 /** A device as a chip: its color dot and name, filled in its color while
  * ticked. A press flips it. */
 function deviceChip(on: boolean, d: LinkDevice, color: string | undefined, disabled: boolean, onChange: (on: boolean) => void, title?: string): TemplateResult {
@@ -470,8 +513,9 @@ function deviceChip(on: boolean, d: LinkDevice, color: string | undefined, disab
 }
 
 function renderDevices(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheetHandlers): TemplateResult {
+  const kinds = form.forKind === undefined ? undefined : newPageKinds(form, input, input.devices);
   const group = (kind: LinkDevice["kind"], title: string) => {
-    const list = input.devices.filter((d) => d.kind === kind);
+    const list = kinds?.includes(kind) === false ? [] : input.devices.filter((d) => d.kind === kind);
     if (list.length === 0) return nothing;
     return html`<div class="np-group" role="group" aria-label=${title}>
       <span class="np-kind">${uiIcon(kind === "iphone" ? "phone" : "watch")}<span>${title}</span></span>
@@ -514,8 +558,7 @@ function renderMusic(form: NewPageForm, h: NewPageSheetHandlers): TemplateResult
 /** A page's name in From a page: with its kind of device in a home that has
  * both, where a watch's page and an iPhone's may have one name. */
 function sourceName(page: NewPageSource, devices: readonly LinkDevice[]): string {
-  if (page.deviceKind === undefined || new Set(devices.map((d) => d.kind)).size < 2) return page.name;
-  return `${page.name} (${page.deviceKind === "watch" ? "watch" : generalCopy("iPhone", "phone")})`;
+  return page.deviceKind === undefined || !hasBothKinds(devices) ? page.name : `${page.name} (${kindWord(page.deviceKind, devices)})`;
 }
 
 function renderFromPage(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheetHandlers): TemplateResult {
@@ -538,6 +581,14 @@ function renderMissing(row: MissingEntity, picked: string, form: NewPageForm, h:
   </label>`;
 }
 
+/** Paste a page: what each kind the page is made for leaves out, in words. */
+function sharedLeftOut(form: NewPageForm, input: NewPageSheetInput): string[] {
+  const parsed = parsePageShare(form.shared ?? "");
+  if (!parsed.ok) return [];
+  return newPageKinds(form, input, input.devices).flatMap((kind) =>
+    leftOutLines(pageForShare(parsed.share, kind).leftOut, kind, input.devices));
+}
+
 function renderShared(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheetHandlers): TemplateResult {
   const text = form.shared ?? "";
   const parsed = text.trim() === "" ? undefined : parsePageShare(text);
@@ -554,7 +605,7 @@ function renderShared(form: NewPageForm, input: NewPageSheetInput, h: NewPageShe
     <div class="np-paste-row">
       <label class="lib-new-btn np-file">Open a file…<input type="file" accept=".json,application/json,text/plain" hidden ?disabled=${form.busy} @change=${readFile} /></label>
       ${parsed === undefined ? html`<span class="np-none">In Pages, a page's ··· has Share page.</span>`
-        : parsed.ok ? html`<span class="np-none">${pageShareFactsText(pageShareFacts(parsed.share, states))}</span>`
+        : parsed.ok ? html`<span class="np-none">${[pageShareFactsText(pageShareFacts(parsed.share, states)), ...sharedLeftOut(form, input)].join(" ")}</span>`
         : html`<span class="np-none np-bad">${parsed.error}</span>`}
     </div>
     ${missing.length === 0 ? nothing : html`<div class="np-room np-misses">
@@ -568,6 +619,7 @@ export function renderNewPageSheet(form: NewPageForm, input: NewPageSheetInput, 
   const refusal = newPageRefusal(form, input);
   const starts: NewPageStart[] = ["empty", "room", "music", "page", "shared", "auto", "map"];
   const devices = input.devices.length > 0;
+  const make = newPageKinds(form, input, input.devices).length > 1 ? "Make both pages" : "Make the page";
   return html`<dialog class="new-dialog lib-new lib-new-page" aria-label="New page" @close=${() => h.onClose()}
     @cancel=${(e: Event) => { e.preventDefault(); if (!form.busy) h.onClose(); }}>
     <form class="lib-new-form" @submit=${(e: Event) => { e.preventDefault(); if (refusal === undefined && !form.busy) h.onMake(); }}>
@@ -584,7 +636,8 @@ export function renderNewPageSheet(form: NewPageForm, input: NewPageSheetInput, 
             ?disabled=${form.busy} @input=${(e: Event) => h.onName((e.target as HTMLInputElement).value)} />
         </section>
         ${!devices ? nothing : html`<section class="new-step np-step-devices">
-          ${stepHead(2, "Which devices", form.ticksHint ?? "The devices that show it. Change it any time.")}
+          ${stepHead(2, form.forKind === undefined ? "Which devices" : "What it is for", form.ticksHint ?? "The devices that show it. Change it any time.")}
+          ${form.forKind === undefined ? nothing : renderFor(form, input, h)}
           ${renderDevices(form, input, h)}
           ${input.waitOuts ?? nothing}
         </section>`}
@@ -611,7 +664,7 @@ export function renderNewPageSheet(form: NewPageForm, input: NewPageSheetInput, 
       <div class="new-foot">
         <span class="new-count">${newPageSummary(form, input, input.devices)}</span>
         <button type="button" class="lib-new-btn" ?disabled=${form.busy} @click=${() => h.onClose()}>Cancel</button>
-        <button type="submit" class="lib-new-btn primary" ?disabled=${refusal !== undefined || form.busy} title=${refusal ?? "Make the page"}>${form.busy ? "Making…" : "Create"}</button>
+        <button type="submit" class="lib-new-btn primary" ?disabled=${refusal !== undefined || form.busy} title=${refusal ?? make}>${form.busy ? "Making…" : make}</button>
       </div>
     </form>
   </dialog>`;
@@ -639,6 +692,17 @@ export const newPageSheetStyles = css`
   .np-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .np-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--wa-muted); }
   .np-kind svg { width: 13px; height: 13px; }
+  /* iPhone, Watch or Both. */
+  .np-for { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .np-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--wa-field); box-shadow: inset 0 0 0 1px var(--wa-line-strong); }
+  .np-seg button {
+    height: 28px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: var(--wa-muted);
+    font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  }
+  .np-seg button:hover:not(:disabled) { color: var(--wa-ink); }
+  .np-seg button.on { background: var(--wa-card); color: var(--wa-ink); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .22), inset 0 0 0 1px var(--wa-line); }
+  .np-seg button:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .np-seg button:disabled { cursor: default; }
   /* A device chip: its dot and name, tinted in its color while ticked. */
   .np-chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .np-chip {

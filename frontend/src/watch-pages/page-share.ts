@@ -21,6 +21,7 @@ import { hasCssInAColor, stableStringify } from "../transfer.js";
 import { replaceQuotedEntityIds, quotedEntityIds } from "../model.js";
 import { isBuiltInPagePhoto } from "./page-photo.js";
 import type { DeviceKind } from "../library/client.js";
+import { type LeftOutTile, pageForOtherKind } from "./copy-to-kind.js";
 import { type JsonObject, type WatchPage, isJsonObject, pageAsKind, tileClass, watchPageName, watchPageTiles } from "./model.js";
 
 /** The key and version that mark the text as a shared page. */
@@ -251,6 +252,16 @@ export function pageShareFactsText(facts: PageShareFacts): string {
   return line;
 }
 
+/** The shared page's tiles for `deviceKind`, and what is left out: a page of
+ * that kind as it is, one for the other kind with the sizes that kind needs
+ * (`pageForOtherKind`), and text from when a page was for both as that kind
+ * drew it. */
+export function pageForShare(share: PageShare, deviceKind: DeviceKind): { page: WatchPage; leftOut: LeftOutTile[] } {
+  if (share.deviceKind === deviceKind) return { page: pageAsKind(share.page, deviceKind), leftOut: [] };
+  const made = pageForOtherKind(share.page, deviceKind);
+  return share.deviceKind === undefined ? { page: pageAsKind(share.page, deviceKind), leftOut: made.leftOut } : made;
+}
+
 /**
  * The shared page, ready to make here: each picked entity swapped for this
  * home's (whole values and quoted ids in templates alike), and the custom
@@ -260,7 +271,7 @@ export function pageShareFactsText(facts: PageShareFacts): string {
 export function pageFromShare(share: PageShare, picks: Readonly<Record<string, string>>, deviceKind: DeviceKind): WatchPage {
   const map = new Map<string, string>();
   for (const [from, to] of Object.entries(picks)) if (to !== "" && to !== from && ENTITY_ID_RE.test(to)) map.set(from, to);
-  const own = pageAsKind(share.page, deviceKind);
+  const own = pageForShare(share, deviceKind).page;
   const page = (map.size === 0 ? structuredClone(own) : mapStrings(own, (text) => map.get(text) ?? replaceQuotedEntityIds(text, map))) as WatchPage;
   const bg = page.backgroundImageId;
   if (typeof bg === "string" && bg.trim() !== "" && !isBuiltInPagePhoto(bg)) delete page.backgroundImageId;

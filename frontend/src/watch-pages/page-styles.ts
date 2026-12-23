@@ -82,9 +82,21 @@ export function resolveTileStyles(tile: WatchPageTile, page: WatchPage): WatchPa
   return out as WatchPageTile;
 }
 
+/** Resolved pages by the page they are of, so a list that draws on every
+ * state change works each out once. A page is never changed in place. */
+const resolved = new WeakMap<WatchPage, WatchPage>();
+
 /** The page as a device gets it, with no `styles` and no `own`. The page
  * itself when it has neither. */
 export function resolvePageStyles(page: WatchPage): WatchPage {
+  const held = resolved.get(page);
+  if (held !== undefined) return held;
+  const made = resolvePage(page);
+  if (made !== page) resolved.set(page, made);
+  return made;
+}
+
+function resolvePage(page: WatchPage): WatchPage {
   const items = Array.isArray(page.items) ? page.items : undefined;
   if (!(PAGE_STYLES_KEY in page) && items?.some((t) => isJsonObject(t) && TILE_OWN_KEY in t) !== true) return page;
   const { [PAGE_STYLES_KEY]: _styles, ...rest } = page;

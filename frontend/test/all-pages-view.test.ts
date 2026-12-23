@@ -16,20 +16,21 @@ import { forgetHomeMap, keepHomeMap, setHomeMapCapable } from "../src/home-map/s
 import { laterHidden, laterToast, resetLaterForTest, sendLaterNow, undoLater } from "../src/delete-later.js";
 
 import "../src/watch-pages/all-pages.js";
-import { pageCrop } from "../src/watch-pages/all-pages.js";
+import { pageCrop, resetPagesListForTest } from "../src/watch-pages/all-pages.js";
 import type { UntickAsk } from "../src/watch-pages/library-editing-io.js";
 import { forgetWatchPagesDraft, keptWatchPagesSelection, takeWatchPagesRecord } from "../src/watch-pages/kept.js";
 import type { JsonObject } from "../src/watch-pages/model.js";
 import { SHELF_TAB, resetDeviceTabsForTest } from "../src/library/device-tabs.js";
 import { CAMERA, CHEN, CHEN_MENU, DOORS, JESSE, LIGHTS, LONELY, PAGE1, PHONE, SMART, STARTER, SYSTEM } from "./library-fixture.js";
-import { type Msg, OWNERS, fakeHome, settle, standUp } from "./library-tab-fake.js";
+import { type Msg, OWNERS, PAGE1_PHONE, fakeHome, kindSummary, settle, standUp } from "./library-tab-fake.js";
+import type { LibrarySummary } from "../src/library/client.js";
 import type { OwnerSummary } from "../src/ha-api.js";
 import { waitingEmptyText, waitingLibraryText } from "../src/watch-pages/devices.js";
 import { resetNewPageDevicesForTest } from "../src/watch-pages/new-page-sheet.js";
 import { COPY_WARNING_TEXT } from "../src/watch-pages/make-copy.js";
 
-function tab(kind: "pages" | "status_pages" = "pages", admin = true) {
-  const home = fakeHome(admin);
+function tab(kind: "pages" | "status_pages" = "pages", admin = true, lib?: LibrarySummary) {
+  const home = fakeHome(admin, lib);
   const opened: [string, string, string | undefined][] = [];
   const library: string[][] = [];
   const t = standUp("wa-all-pages", home, {
@@ -62,6 +63,7 @@ function cardKeys(text: string): string[] {
 
 afterEach(() => {
   resetDeviceTabsForTest();
+  resetPagesListForTest();
   resetNewPageDevicesForTest();
   try {
     window.localStorage.clear();
@@ -232,7 +234,7 @@ describe("the Pages tab", () => {
     resetLaterForTest();
   });
 
-  it("reads the library once and draws a card per page with its devices as dots, a tick per device in their list, and no Devices, Link or Add to", async () => {
+  it("reads the library once and draws a card per page with where it is shown, a tick per device in that list, and no Devices, Link or Add to", async () => {
     const t = tab();
     showCards(t);
     await t.ready();
@@ -242,14 +244,14 @@ describe("the Pages tab", () => {
     const text = t.whole();
     expect(text).toContain("5 pages in your home. Each watch and phone shows the pages ticked for it, and an edit shows everywhere.");
     expect(text.split(`class="ap-card `).length - 1).toBe(5);
-    // A card's devices are dots and a word; a page on no device is dashed.
-    expect(text).toContain(`class="md-dots"`);
-    expect(text).toContain(">2 devices<");
-    expect(text).toMatch(/class="ap-card none /);
-    expect(text).toContain(`class="ap-on-t none">Not on a device<`);
+    // A card says in words where its page is; one on no device is dashed.
+    expect(text).not.toContain(`class="md-dots"`);
+    expect(text).toContain(">On 2 devices<");
+    expect(text).toMatch(/class="ap-card page none /);
+    expect(text).toContain(`class="ap-on-t none">Not shown yet<`);
     expect(text).not.toContain("md-row");
     expect(text).not.toContain(">Manage<");
-    // Pressed, the dots open a box per device.
+    // Pressed, the words open a box per device.
     t.el.devicesOpen = PAGE1.toUpperCase();
     const open = t.whole();
     expect(open).toContain("Which devices show this page?");
@@ -413,22 +415,27 @@ describe("the Pages tab", () => {
     t.call("toggleNew");
     const form = t.el.pageForm as { name: string; busy: boolean; owners: string[]; start: string };
     expect(form.name).toBe("New Page 2"); // the library's pages are counted as a device's are
-    // The first new page: every device ticked, starting Empty.
+    // The first new page: for the iPhone in a home with both, every device
+    // ticked for when it is Both or the watch, starting Empty.
+    expect((t.el.pageForm as { forKind?: string }).forKind).toBe("iphone");
     expect(form.owners).toEqual([CHEN, JESSE, PHONE]);
     expect(form.start).toBe("empty");
-    // One sheet: a name, a chip per device, then how it starts.
+    // One sheet: a name, what it is for with that kind's devices, then how
+    // it starts.
     const whole = t.whole();
     const dialog = whole.slice(whole.indexOf(`<dialog class="new-dialog lib-new lib-new-page"`), whole.indexOf("</dialog>"));
     expect(dialog).toContain("<h2>New page</h2>");
-    expect(dialog).toContain("Which devices");
+    expect(dialog).toContain("What it is for");
+    expect(dialog.match(/data-for=(\w+)/g)).toEqual(["data-for=iphone", "data-for=watch", "data-for=both"]);
     // There is no last new page yet, so it does not claim to follow one.
     expect(dialog).not.toContain("Ticked like your last new page.");
-    expect(dialog).toContain("Jesse Apple Watch");
+    expect(dialog).not.toContain("Jesse Apple Watch");
     expect(dialog).toContain("iPhone 15 Pro");
+    expect(dialog).toContain("Make the page");
     for (const start of ["Empty", "Room", "Music", "From a page", "Home map"]) expect(dialog).toContain(start);
-    expect(dialog).toContain("New Page 2, a page for the watch and one for the phone, on 3 devices.");
+    expect(dialog).toContain("New Page 2, a page on iPhone 15 Pro.");
     // Only the iPhone: the page goes there, and the editor draws an iPhone.
-    t.el.pageForm = { ...form, name: " Garage ", owners: [PHONE] };
+    t.el.pageForm = { ...form, name: " Garage " };
     expect(t.whole()).toContain("Garage, a page on iPhone 15 Pro.");
     await t.call("makePage");
     const sent = t.sentOf("library/item/create");
@@ -446,7 +453,7 @@ describe("the Pages tab", () => {
     expect(sent[0]!.device_kind).toBe("iphone");
     // The next new page is ticked like this one.
     t.call("toggleNew");
-    expect((t.el.pageForm as { owners: string[] }).owners).toEqual([PHONE]);
+    expect((t.el.pageForm as { owners: string[] }).owners).toContain(PHONE);
     expect(t.whole()).toContain("Ticked like your last new page.");
     t.call("toggleNew");
     if (was) Object.defineProperty(globalThis, "sessionStorage", was);
@@ -541,7 +548,7 @@ describe("the Pages tab", () => {
     await t.ready();
     t.call("toggleNew");
     const form = t.el.pageForm as { name: string; busy: boolean; owners: string[]; start: string };
-    t.el.pageForm = { ...form, name: "Kitchen", owners: [CHEN], start: "room" };
+    t.el.pageForm = { ...form, name: "Kitchen", forKind: "watch", owners: [CHEN], start: "room" };
     expect(t.whole()).toContain("Pick a room.");
     // Only rooms with something in them are offered.
     expect(t.whole()).toContain(">Kitchen</option>");
@@ -568,7 +575,7 @@ describe("the Pages tab", () => {
     await t.ready();
     t.call("toggleNew");
     const form = t.el.pageForm as { name: string; owners: string[] };
-    t.el.pageForm = { ...form, owners: [CHEN] };
+    t.el.pageForm = { ...form, forKind: "watch", owners: [CHEN] };
     await t.call("startPage", t.el.pageForm, "music");
     expect((t.el.pageForm as { name: string }).name).toBe("Music");
     expect(t.whole()).toContain("Music, 1 speaker, on Chen Watch.");
@@ -598,30 +605,30 @@ describe("the Pages tab", () => {
   });
 
   it("gives each page its own kind's picture, with no line about screens, watch or iPhone", async () => {
-    const t = tab();
-    t.home.lib.pages[PAGE1]!.device_kind = "iphone";
-    t.home.lib.pages[PAGE1]!.owners = [PHONE];
+    const t = tab("pages", true, kindSummary());
     showTab(t, "all");
     await t.ready();
-    const board = t.whole();
     const row = (id: string) => {
+      const board = t.whole();
       const from = board.slice(board.indexOf(`data-row=${id.toUpperCase()}`));
       return from.slice(0, from.indexOf("</th>"));
     };
-    expect(row(PAGE1)).toContain("1 tile");
-    for (const id of [PAGE1, LIGHTS]) {
-      expect(row(id).split("lr-pic").length - 1, id).toBe(1);
-      for (const gone of ["arranged differently", "Watch only", "Phone only", "off on the"]) expect(row(id)).not.toContain(gone);
-    }
-    showCards(t);
     const cardOf = (id: string) => {
       const cards = t.whole();
       const card = cards.slice(cards.indexOf(`data-card=${id}`));
       return card.slice(0, card.indexOf("ap-meta"));
     };
-    expect(cardOf(PAGE1)).toContain("ap-pic-phone");
-    expect(cardOf(LIGHTS)).not.toContain("ap-pic-phone");
-    for (const id of [PAGE1, LIGHTS]) expect(cardOf(id)).not.toContain("ap-screens");
+    for (const [id, kind] of [[PAGE1_PHONE, "iphone"], [PAGE1, "watch"], [LIGHTS, "watch"]] as const) {
+      t.call("pickKind", kind);
+      showTab(t, "all");
+      expect(row(id), id).toContain("tile");
+      expect(row(id).split("lr-pic").length - 1, id).toBe(1);
+      for (const gone of ["arranged differently", "Watch only", "Phone only", "off on the"]) expect(row(id)).not.toContain(gone);
+      showCards(t);
+      if (kind === "iphone") expect(cardOf(id)).toContain("ap-pic-phone");
+      else expect(cardOf(id)).not.toContain("ap-pic-phone");
+      expect(cardOf(id)).not.toContain("ap-screens");
+    }
   });
 
   it("draws a tile's icon photo on a watch page's card and on an iPhone page's", async () => {

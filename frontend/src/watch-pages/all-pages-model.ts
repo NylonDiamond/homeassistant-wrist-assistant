@@ -13,9 +13,9 @@
 // `all-pages.ts`, told by its `kind` which of the two it lists.
 // Plan: app repo docs/one_library_plan_2026-10.md, step 2.
 
-import type { LibraryListKind } from "../library/client.js";
-import { type Library, type LibraryItem, type LibraryPick, itemsFor, libraryItems, restFor, sameId } from "../library/model.js";
-import { type LinkDevice, deviceWord, joinWords } from "./devices.js";
+import type { DeviceKind, LibraryListKind } from "../library/client.js";
+import { type Library, type LibraryItem, type LibraryPick, itemFitsKind, itemsFor, libraryItems, restFor, sameId } from "../library/model.js";
+import { type LinkDevice, deviceWord, joinWords, kindWord, kindWords } from "./devices.js";
 import { generalCopy } from "../device-platform.js";
 
 /** What a card is: a page, or a status page. */
@@ -115,9 +115,63 @@ export function matchesSearch(name: string, search: string): boolean {
 }
 
 /** The rows the board shows: the library's items of the kind, in its
- * order, under the search. */
-export function shownItems(library: Library, kind: CardKind, search = ""): LibraryItem[] {
-  return libraryItems(library, kind).filter((e) => matchesSearch(e.name, search));
+ * order, under the search. Pages are those for `deviceKind`, when it is given. */
+export function shownItems(library: Library, kind: CardKind, search = "", deviceKind?: DeviceKind): LibraryItem[] {
+  return libraryItems(library, kind).filter((e) => itemFitsKind(e, deviceKind) && matchesSearch(e.name, search));
+}
+
+// ── iPhone or Watch ──────────────────────────────────────────────────────
+
+/** The switch's two sides, in its order. */
+export const PAGE_KINDS: readonly DeviceKind[] = ["iphone", "watch"];
+
+/** The kinds of page the Pages tab has something to show for: a device, or a
+ * page. None for a library whose pages have no kind yet (an integration older
+ * than pages for one kind), which is one list as it was. */
+export function pageKindsHere(library: Library, devices: readonly LinkDevice[]): DeviceKind[] {
+  if (library.pages.length > 0 && library.pages.every((p) => p.deviceKind === undefined)) return [];
+  return PAGE_KINDS.filter((kind) => devices.some((d) => d.kind === kind) || library.pages.some((p) => p.deviceKind === kind));
+}
+
+/** The kind of page on screen: the focused device's, else the one picked last,
+ * else the first that has a page. Undefined for one list of them all. */
+export function pageKindShown(library: Library, devices: readonly LinkDevice[], picked: DeviceKind | undefined, focused?: LinkDevice): DeviceKind | undefined {
+  const here = pageKindsHere(library, devices);
+  if (here.length === 0) return undefined;
+  if (focused !== undefined && here.includes(focused.kind)) return focused.kind;
+  if (picked !== undefined && here.includes(picked)) return picked;
+  return here.find((kind) => library.pages.some((p) => p.deviceKind === kind)) ?? here[0];
+}
+
+/** "iPhone" or "Watch", on the switch. */
+export function pageKindTitle(kind: DeviceKind, devices: readonly LinkDevice[]): string {
+  const word = kindWord(kind, devices);
+  return word.startsWith("i") ? word : word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+/** The tab over every device of the kind: "All iPhones", "All watches". */
+export function allOfKindText(kind: DeviceKind, devices: readonly LinkDevice[]): string {
+  return `All ${kindWords(kind, devices)}`;
+}
+
+/** Whether the home had pages for both kinds that were made into two: only
+ * those have one page id in both. */
+export function hasSplitPages(library: Library): boolean {
+  const watch = new Set(library.pages.filter((p) => p.deviceKind === "watch").map((p) => p.pageId.toUpperCase()));
+  return library.pages.some((p) => p.deviceKind === "iphone" && watch.has(p.pageId.toUpperCase()));
+}
+
+/** What the tab says once, over the list, in a home whose pages were split. */
+export function splitPagesText(devices: readonly LinkDevice[]): string {
+  const word = pageKindTitle("iphone", devices);
+  return `${word} and watch pages are now separate. Nothing changed on your devices.`;
+}
+
+/** The kind with no page yet: how to get one. */
+export function noPagesOfKindText(kind: DeviceKind, devices: readonly LinkDevice[], other: boolean): string {
+  const word = kindWord(kind, devices);
+  const copy = other ? `, or copy one of your ${kindWord(kind === "watch" ? "iphone" : "watch", devices)} pages` : "";
+  return `No ${word} page yet. Make one with New page${copy}.`;
 }
 
 /** A focused device: its picks in its own order, then the rest of the

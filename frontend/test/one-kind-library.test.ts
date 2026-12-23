@@ -182,7 +182,7 @@ describe("the pages New page makes", () => {
     expect(newPageKinds(form([CHEN, JESSE]), ctx, DEVICES)).toEqual(["watch"]);
     expect(newPageKinds(form([PHONE]), ctx, DEVICES)).toEqual(["iphone"]);
     expect(newPageKinds(form([PHONE, CHEN]), ctx, DEVICES)).toEqual(["watch", "iphone"]);
-    expect(newPageSummary(form([PHONE, CHEN]), ctx, DEVICES)).toBe("Garage, a page for the watch and one for the phone, on 2 devices.");
+    expect(newPageSummary(form([PHONE, CHEN]), ctx, DEVICES)).toBe("Garage, a page for the watch and one for the iPhone, on 2 devices.");
   });
 
   it("follows the page it starts from when no device is ticked, and else the home's first kind", () => {
