@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "note": "Sizes for the moving rules (page-moves.ts here, PageEditRules.swift in the app). Change it here and copy it. A cell is square: about 22 rows on an iPhone's screen and 12 or 13 on a watch's. What each field means is in test/fixtures-pages/moves/README.md.",
+  "columns": 12,
+  "lastRow": 200,
+  "lineReach": 0.42,
+  "sideReach": 0.8,
+  "sideShare": 0.2,
+  "tallForBeside": { "iphone": 4, "watch": 5 },
+  "kinds": {
+    "divider": "header", "spacer": "spacer", "designer": "designer", "light": "light", "camera": "camera", "multicam": "camera",
+    "template": "template", "map": "map", "web": "map", "chart": "chart", "text_field": "text", "home_map": "homeMap"
+  },
+  "controls": { "slider": "slider", "speaker": "slider", "steps": "steps", "player": "player", "search": "search", "favorites": "favorites" },
+  "kindControls": { "climate.steps": "climate", "water_heater.steps": "climate", "humidifier.steps": "climate", "music_hub.player": "music" },
+  "works": {
+    "slider": [{ "cols": 3, "rows": 3 }],
+    "speaker": [{ "cols": 3, "rows": 3 }],
+    "steps": [{ "cols": 5, "rows": 2 }, { "cols": 4, "rows": 3 }, { "cols": 3, "rows": 4 }],
+    "player": [{ "cols": 6, "rows": 2, "to": 2 }, { "cols": 8, "rows": 3, "to": 3 }, { "cols": 6, "rows": 4, "to": 4 }, { "cols": 4, "rows": 5 }]
+  },
+  "sizes": {
+    "iphone": {
+      "button": { "cols": 4, "rows": 2, "short": 2, "min": 2, "give": 2, "hard": 2, "max": 4, "weight": 10, "minCols": 2, "snug": 3, "perRow": 3 },
+      "light": { "cols": 4, "rows": 3, "short": 3, "min": 2, "give": 2, "hard": 2, "max": 5, "weight": 14, "minCols": 2, "snug": 3, "perRow": 3 },
+      "slider": { "cols": 4, "rows": 6, "short": 4, "min": 4, "give": 3, "hard": 3, "max": 14, "weight": 40, "minCols": 3, "snug": 3, "perRow": 3 },
+      "climate": { "cols": 12, "rows": 3, "short": 3, "min": 3, "give": 3, "hard": 2, "max": 4, "weight": 11, "minCols": 4, "snug": 6, "perRow": 2 },
+      "steps": { "cols": 6, "rows": 2, "short": 2, "min": 2, "give": 2, "hard": 2, "max": 3, "weight": 10, "minCols": 3, "snug": 5, "perRow": 2 },
+      "player": { "cols": 12, "rows": 2, "short": 2, "min": 2, "give": 2, "hard": 2, "max": 4, "weight": 10, "minCols": 4, "snug": 6, "perRow": 1 },
+      "music": { "cols": 12, "rows": 6, "short": 6, "min": 6, "give": 5, "hard": 4, "max": 10, "weight": 30, "minCols": 4, "snug": 8, "perRow": 1 },
+      "search": { "cols": 12, "rows": 2, "short": 2, "min": 2, "give": 2, "hard": 2, "max": 2, "weight": 10, "minCols": 6, "snug": 8, "perRow": 1 },
+      "favorites": { "cols": 12, "rows": 4, "short": 4, "min": 3, "give": 3, "hard": 3, "max": 6, "weight": 15, "minCols": 6, "snug": 8, "perRow": 1 },
+      "camera": { "cols": 6, "rows": 4, "short": 4, "min": 3, "give": 3, "hard": 2, "max": 10, "weight": 25, "minCols": 3, "snug": 4, "perRow": 2 },
+      "template": { "cols": 6, "rows": 4, "short": 4, "min": 2, "give": 2, "hard": 2, "max": 8, "weight": 20, "minCols": 2, "snug": 4, "perRow": 2 },
+      "map": { "cols": 12, "rows": 8, "short": 8, "min": 5, "give": 5, "hard": 4, "max": 16, "weight": 30, "minCols": 6, "snug": 8, "perRow": 1 },
+      "chart": { "cols": 12, "rows": 6, "short": 6, "min": 4, "give": 4, "hard": 3, "max": 10, "weight": 25, "minCols": 6, "snug": 8, "perRow": 1 },
+      "text": { "cols": 12, "rows": 2, "short": 2, "min": 2, "give": 2, "hard": 2, "max": 2, "weight": 10, "minCols": 6, "snug": 8, "perRow": 1 },
+      "homeMap": { "cols": 12, "rows": 6, "short": 6, "min": 4, "give": 4, "hard": 3, "max": 12, "weight": 25, "minCols": 6, "snug": 8, "perRow": 1 },
+      "spacer": { "cols": 6, "rows": 4, "short": 4, "min": 1, "give": 1, "hard": 1, "max": 4, "weight": 10, "minCols": 1, "snug": 1, "perRow": 2 },
+      "designer": { "cols": 6, "rows": 4, "short": 4, "min": 4, "give": 4, "hard": 2, "max": 4, "weight": 10, "minCols": 3, "snug": 6, "perRow": 2 },
+      "header": { "cols": 12, "rows": 1, "short": 1, "min": 1, "give": 1, "hard": 1, "max": 1, "weight": 10, "minCols": 12, "snug": 12, "perRow": 1 }
+    },
+    "watch": {
+      "button": { "cols": 6, "rows": 3, "short": 3, "min": 3, "give": 3, "hard": 2, "max": 4, "weight": 10, "minCols": 2, "snug": 4, "perRow": 2 },
+      "light": { "cols": 6, "rows": 3, "short": 3, "min": 3, "give": 3, "hard": 2, "max": 4, "weight": 10, "minCols": 2, "snug": 3, "perRow": 3 },
+      "slider": { "cols": 4, "rows": 5, "short": 5, "min": 4, "give": 4, "hard": 3, "max": 8, "weight": 40, "minCols": 3, "snug": 3, "perRow": 3 },
+      "climate": { "cols": 12, "rows": 3, "short": 3, "min": 3, "give": 3, "hard": 2, "max": 4, "weight": 10, "minCols": 5, "snug": 8, "perRow": 1 },
+      "steps": { "cols": 12, "rows": 3, "short": 3, "min": 3, "give": 3, "hard": 2, "max": 4, "weight": 10, "minCols": 3, "snug": 4, "perRow": 1 },
+      "player": { "cols": 12, "rows": 3, "short": 3, "min": 3, "give": 3, "hard": 2, "max": 4, "weight": 10, "minCols": 4, "snug": 8, "perRow": 1 },
+      "music": { "cols": 12, "rows": 6, "short": 6, "min": 5, "give": 5, "hard": 4, "max": 8, "weight": 30, "minCols": 4, "snug": 8, "perRow": 1 },
+      "search": { "cols": 12, "rows": 2, "short": 2, "min": 2, "give": 2, "hard": 2, "max": 2, "weight": 10, "minCols": 6, "snug": 8, "perRow": 1 },
+      "favorites": { "cols": 12, "rows": 4, "short": 4, "min": 3, "give": 3, "hard": 3, "max": 6, "weight": 15, "minCols": 6, "snug": 8, "perRow": 1 },
+      "camera": { "cols": 6, "rows": 4, "short": 4, "min": 3, "give": 3, "hard": 2, "max": 8, "weight": 25, "minCols": 3, "snug": 4, "perRow": 2 },
+      "template": { "cols": 6, "rows": 4, "short": 4, "min": 3, "give": 3, "hard": 2, "max": 8, "weight": 20, "minCols": 2, "snug": 4, "perRow": 2 },
+      "map": { "cols": 12, "rows": 8, "short": 8, "min": 5, "give": 5, "hard": 4, "max": 16, "weight": 30, "minCols": 6, "snug": 8, "perRow": 1 },
+      "chart": { "cols": 12, "rows": 6, "short": 6, "min": 4, "give": 4, "hard": 3, "max": 10, "weight": 25, "minCols": 6, "snug": 8, "perRow": 1 },
+      "text": { "cols": 12, "rows": 2, "short": 2, "min": 2, "give": 2, "hard": 2, "max": 2, "weight": 10, "minCols": 6, "snug": 8, "perRow": 1 },
+      "homeMap": { "cols": 12, "rows": 6, "short": 6, "min": 4, "give": 4, "hard": 3, "max": 10, "weight": 25, "minCols": 6, "snug": 8, "perRow": 1 },
+      "spacer": { "cols": 6, "rows": 4, "short": 4, "min": 1, "give": 1, "hard": 1, "max": 4, "weight": 10, "minCols": 1, "snug": 1, "perRow": 2 },
+      "designer": { "cols": 6, "rows": 4, "short": 4, "min": 4, "give": 4, "hard": 2, "max": 4, "weight": 10, "minCols": 3, "snug": 6, "perRow": 2 },
+      "header": { "cols": 12, "rows": 1, "short": 1, "min": 1, "give": 1, "hard": 1, "max": 1, "weight": 10, "minCols": 12, "snug": 12, "perRow": 1 }
+    }
+  }
+}
