@@ -17,7 +17,7 @@ import { libraryOf } from "../src/library/model.js";
 import { REFERENCE_CASE } from "../src/renderer.js";
 import { arrangePickedPart, setArrangePickedPart } from "../src/watch-pages/arrange-model.js";
 import { type WatchCatalog, readWatchCatalog } from "../src/watch-pages/catalog.js";
-import { firstFreeWatchCell, giveWatchTileId, lastFreeWatchCell } from "../src/watch-pages/edit.js";
+import { giveWatchTileId } from "../src/watch-pages/edit.js";
 import { watchKeysTypeText } from "../src/watch-pages/editor-host.js";
 import { forgetWatchPagesDraft, takeWatchPagesRecord } from "../src/watch-pages/kept.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
@@ -38,7 +38,6 @@ import {
   stageZoomLabel,
   stageZoomOut,
 } from "../src/watch-pages/stage.js";
-import { WATCH_TILE_DEFAULTS } from "../src/watch-pages/tile-new.js";
 
 /** The watch picture's grid as the stage last drew it. */
 function gridArgs(el: Record<string, unknown>): [number, number, number, number] {
@@ -649,87 +648,92 @@ describe("the stage's quiet tiles", () => {
     expect(giveWatchTileId(doc, "P-OLD", { entityId: "x.y" } as WatchPageTile).id).toBeUndefined();
   });
 
-  it("has no blue + Add tile on the stage: the dashed spot on the picture opens the dialog", () => {
+  it("has no blue + Add tile on the stage: the dashed spots on the picture open the view", () => {
     const { el, body } = editor();
     stubBrowser(el);
     const text = body();
     expect(text).not.toContain("pe-stage-add");
-    expect(text).toContain(`class="pe-add-slot"`);
+    expect(text).toContain(`class="pe-add-slot `);
     el.phones = true;
     el.previewKind = "iphone";
-    const both = body();
-    expect(both).not.toContain("pe-stage-add");
-    expect(both.match(/class="pe-add-slot"/g)).toHaveLength(1);
+    const phone = body();
+    expect(phone).not.toContain("pe-stage-add");
+    expect(phone).toContain(`class="pe-add-slot `);
   });
 
-  it("draws a dashed + Add tile spot where a new tile lands, which opens the dialog and is no tile", () => {
+  it("draws a dashed spot in every gap and at the end, which opens Add a tile for that spot and is no tile", () => {
     const { el, body, owners, draft } = editor();
     stubBrowser(el);
     const before = draft().document;
     const text = body();
-    const slot = text.match(/<button type="button" class="pe-add-slot"[^>]*>/)?.[0];
-    expect(slot).toBeDefined();
-    expect(text.match(/class="pe-add-slot"/g)).toHaveLength(1);
-    // A new 6 by 4 tile lands last, at row 6, column 2 of Hall (after Gap,
-    // the last tile), never in the gap beside Bottom: the spot sits on that
-    // cell, after the tiles in the screen's markup.
-    const { colSpan, rowSpan } = WATCH_TILE_DEFAULTS.tile;
-    expect(firstFreeWatchCell((HALL.pages as WatchPage[])[0]!, colSpan, rowSpan)).toEqual({ row: 3, col: 4 });
-    expect(lastFreeWatchCell((HALL.pages as WatchPage[])[0]!, colSpan, rowSpan)).toEqual({ row: 6, col: 2 });
+    const slots = [...text.matchAll(/<button type="button" class="pe-add-slot ([^"]*)"[^>]*style=([^\n]*)\n/g)].map((m) => ({ cls: m[1], style: m[2] }));
+    // Beside Bottom, down past Gap, and under the last tile.
+    const at = [{ col: 4, row: 3, colSpan: 8, rowSpan: 5 }, { col: 0, row: 8, colSpan: 12, rowSpan: 3 }];
     const grid = stageGrid(...gridArgs(el));
-    const box = cellRectPx(grid, { row: 6, col: 2, colSpan, rowSpan });
-    expect(slot).toContain(`left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`);
-    expect(text.indexOf(`class="pe-add-slot"`)).toBeGreaterThan(text.indexOf(`data-tile=T-LEFT`));
+    expect(slots).toHaveLength(at.length);
+    at.forEach((place, i) => {
+      const box = cellRectPx(grid, place);
+      expect(slots[i]!.style, String(i)).toContain(`left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`);
+    });
+    expect(slots.map((slot) => slot.cls)).toEqual(["", "end"]);
     // No tile: no data-tile, no pressed state, nothing a drag or a pick reads.
+    const slot = text.match(/<button type="button" class="pe-add-slot [^>]*>/)![0];
     expect(slot).not.toContain("data-tile");
     expect(slot).not.toContain("aria-pressed");
     expect(slot).not.toContain("pe-tile");
-    // A click opens the dialog and leaves the pick and the page alone; a
-    // press never reaches the screen.
+    // A click opens the view and leaves the pick and the page alone; a press
+    // never reaches the screen.
     el.selectedTileId = "T-RIGHT";
     const drawn = (el.renderBody as (w: unknown) => unknown).call(el, owners);
-    const spot = findTemplate(drawn, (t) => t.strings[0]!.includes(`class="pe-add-slot"`))!;
+    const spot = findTemplate(drawn, (t) => t.strings[0]!.includes(`class="pe-add-slot `))!;
     let stopped = 0;
     listener(spot, "pointerdown")({ stopPropagation: () => { stopped += 1; } } as unknown as Event);
     listener(spot, "click")({ stopPropagation: () => { stopped += 1; } } as unknown as Event);
     expect(stopped).toBe(2);
     expect(el.addTileOpen).toBe(true);
+    expect((el.moves as { addAt: unknown }).addAt).toEqual(at[0]);
     expect(el.selectedTileId).toBe("T-RIGHT");
     expect(draft().document).toBe(before);
     el.addTileOpen = false;
-    // An empty page draws it in the first cell.
+    // Opened from anywhere else, no spot is asked for.
+    (el.openAddTile as () => void).call(el);
+    expect((el.moves as { addAt: unknown }).addAt).toBeUndefined();
+    el.addTileOpen = false;
+    // An empty page draws one, in its first row.
     const empty = editor(undefined, { schemaVersion: 1, pages: [{ id: "P-NONE", name: "None", items: [] }] } as unknown as WatchPagesDocument);
     const emptyText = empty.body();
-    const first = cellRectPx(stageGrid(...gridArgs(empty.el)), { row: 0, col: 0, colSpan, rowSpan });
-    expect(emptyText.match(/<button type="button" class="pe-add-slot"[^>]*>/)?.[0]).toContain(`left:${first.left}px;top:${first.top}px;`);
-    // It stays while a save runs, since nothing waits for one.
+    const first = cellRectPx(stageGrid(...gridArgs(empty.el)), { row: 0, col: 0, colSpan: 12, rowSpan: 3 });
+    expect(emptyText.match(/class="pe-add-slot /g)).toHaveLength(1);
+    expect(emptyText).toContain(`left:${first.left}px;top:${first.top}px;width:${first.width}px;`);
+    // They stay while a save runs, since nothing waits for one.
     const saving = editor();
     Object.defineProperty(saving.draft(), "saving", { get: () => true });
     expect(saving.body()).toContain("pe-add-slot");
     // None on a smart page, which fills itself.
     const smart = editor(undefined, { schemaVersion: 1, pages: [{ id: "P-SMART", name: "Lights on", dynamicConfig: { rules: [] } }] } as unknown as WatchPagesDocument);
     expect(smart.body()).not.toContain("pe-add-slot");
-    // An iPhone's page has its one too.
-    el.phones = true;
-    el.previewKind = "iphone";
-    expect(body().match(/class="pe-add-slot"/g)).toHaveLength(1);
     // Hidden while a tile moves.
     expect(sheet()).toMatch(/\.pe-screen\.moving \.pe-add-slot\s*\{\s*visibility: hidden/);
-    expect(rule(sheet(), ".pe-add-slot")).toMatch(/border: 2px dashed/);
+    expect(rule(sheet(), ".pe-add-slot")).toMatch(/border: [\d.]+px dashed/);
   });
 
-  it("keeps the spot's rows on the stage, so the device grows to hold a spot below the last row", () => {
-    // One full-width tile three rows tall leaves the spot on row 3.
-    const doc = { schemaVersion: 1, pages: [{ id: "P-ONE", name: "One", items: [
+  it("keeps the last spot's rows on the stage, so the device grows to hold it below the last row, and draws none past one screen", () => {
+    const doc = (fit: boolean) => ({ schemaVersion: 1, pages: [{ id: "P-ONE", name: "One", ...(fit ? { watchFitToScreen: true } : {}), items: [
       { id: "T-ONE", entityId: "light.one", gridRow: 0, gridCol: 0, colSpan: 12, rowSpan: 30 },
-    ] }] } as unknown as WatchPagesDocument;
-    const { el } = editor(undefined, doc);
-    const page = (doc.pages as WatchPage[])[0]!;
-    const stage = (el.editStage as (p: WatchPage, i: unknown) => { rows: number; slot?: { row: number; rowSpan: number } }).call(el, page, {
-      page, pages: [page], screen: { width: 205, height: 251 }, scale: 1, states: {},
-    });
-    expect(stage.slot).toEqual({ col: 0, row: 30, colSpan: WATCH_TILE_DEFAULTS.tile.colSpan, rowSpan: WATCH_TILE_DEFAULTS.tile.rowSpan });
-    expect(stage.rows).toBeGreaterThanOrEqual(30 + WATCH_TILE_DEFAULTS.tile.rowSpan);
+    ] }] }) as unknown as WatchPagesDocument;
+    const stageOf = (document: WatchPagesDocument) => {
+      const { el } = editor(undefined, document);
+      const page = (document.pages as WatchPage[])[0]!;
+      return (el.editStage as (p: WatchPage, i: unknown, on: string) => { rows: number; spots: { place: object; end?: true }[] }).call(el, page, {
+        page, pages: [page], screen: { width: 205, height: 251 }, scale: 1, states: {},
+      }, "watch");
+    };
+    const long = stageOf(doc(false));
+    expect(long.spots).toEqual([{ place: { col: 0, row: 30, colSpan: 12, rowSpan: 3 }, end: true }]);
+    expect(long.rows).toBeGreaterThanOrEqual(33);
+    const one = stageOf(doc(true));
+    expect(one.spots).toEqual([]);
+    expect(one.rows).toBeLessThan(33);
   });
 
   it("puts the states to try, the zoom and Live preview in one bar at the stage's foot, with no device to preview on", () => {
@@ -820,10 +824,17 @@ describe("the stage's quiet tiles", () => {
     expect(screen(body())).not.toContain("pe-fades");
     expect(screen(body())).toContain("pe-fades");
     // A drag under way: none.
-    el.gesture = { kind: "move", started: true, tileId: "T-LEFT", rect: { col: 0, row: 0, colSpan: 6, rowSpan: 3 }, left: 0, top: 0 };
+    el.gesture = { kind: "move", started: true, tileId: "T-LEFT", ids: ["T-LEFT"], rect: { col: 0, row: 0, colSpan: 6, rowSpan: 3 }, grab: { x: 0, y: 0 }, words: "", shownWords: "" };
+    // The other tiles glide out of its way all the same.
+    expect(screen(body())).toContain("pe-glide");
     expect(screen(body())).not.toContain("pe-fades");
     el.gesture = undefined;
     const css = sheet();
+    // Neither for someone who asked for less motion.
+    expect(css.match(/\.pe-screen\.pe-glide/g)!.length).toBeGreaterThan(0);
+    for (const m of css.matchAll(/\.pe-screen\.pe-glide/g)) {
+      expect(css.slice(0, m.index).lastIndexOf("@media (prefers-reduced-motion: no-preference)")).toBeGreaterThan(css.slice(0, m.index).lastIndexOf("\n  }"));
+    }
     const fades = css.slice(css.indexOf("@media (prefers-reduced-motion: no-preference)"));
     expect(fades).toMatch(/^@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.pe-screen\.pe-fades \.pe-tile > :not\(\.pe-part\)/);
     const rules = fades.slice(0, fades.indexOf("}"));
@@ -1009,7 +1020,7 @@ describe("picking several tiles", () => {
       composedPath: () => [from, el], preventDefault: () => { prevented++; } });
     // In a text field Cmd+A is the field's own.
     const Input = (globalThis as unknown as { HTMLInputElement: new () => object }).HTMLInputElement;
-    call("onKeyDown", key({ metaKey: true }, Object.assign(new Input(), { tagName: "INPUT", type: "text", isContentEditable: false })));
+    call("onKeyDown", key({ metaKey: true }, Object.assign(new Input(), { tagName: "INPUT", type: "text", isContentEditable: false, classList: { contains: () => false } })));
     expect(picked()).toEqual([]);
     expect(prevented).toBe(0);
     call("onKeyDown", key({ metaKey: true }));
@@ -1058,7 +1069,7 @@ describe("picking several tiles", () => {
     expect((el.multi as ReadonlySet<string>).size).toBe(0);
   });
 
-  it("deletes every picked tile in one undo step", () => {
+  it("deletes every picked tile in one undo step, picks the nearest left, and undo brings the tiles and the pick back", () => {
     const { el, click, draft, ids, call } = picker("T-LEFT");
     click("T-BOTTOM", { metaKey: true });
     expect(draft().canUndo).toBe(false);
@@ -1066,10 +1077,14 @@ describe("picking several tiles", () => {
     expect(ids()).toEqual(["T-GAP", "T-RIGHT"]);
     call("reconcileSelection");
     expect((el.multi as ReadonlySet<string>).size).toBe(0);
-    expect(el.selectedTileId).toBeUndefined();
+    expect(el.selectedTileId).toBe("T-GAP");
+    expect((el.stageToast as { text: string }).text).toBe("2 tiles deleted");
     expect(draft().canUndo).toBe(true);
-    draft().undo();
+    call("undo");
     expect(ids()).toEqual(["T-GAP", "T-BOTTOM", "T-RIGHT", "T-LEFT"]);
+    expect([...(el.multi as ReadonlySet<string>)].sort()).toEqual(["T-BOTTOM", "T-LEFT"]);
+    expect(el.selectedTileId).toBe("T-BOTTOM");
+    expect(el.stageToast).toBeUndefined();
     expect(draft().canUndo).toBe(false);
   });
 
@@ -1088,145 +1103,25 @@ describe("picking several tiles", () => {
     expect(draft().canUndo).toBe(false);
   });
 
-  it("moves every picked tile one step, all or nothing", () => {
-    const { click, draft, call } = picker("T-BOTTOM");
-    const rows = () => Object.fromEntries((draft().document.pages as { items: { id: string; gridRow: number }[] }[])[0]!.items.map((t) => [t.id, t.gridRow]));
-    // The Gap sits right under Bottom: it goes first, so the two do not swap.
-    click("T-GAP", { metaKey: true });
-    call("nudge", "down");
-    expect(rows()).toEqual({ "T-GAP": 7, "T-BOTTOM": 4, "T-RIGHT": 0, "T-LEFT": 0 });
+  it("moves every picked tile one step with an arrow key, in one undo step", () => {
+    const { el, click, draft, call, picked } = picker("T-LEFT");
+    const places = () => Object.fromEntries((draft().document.pages as { items: { id: string; gridRow: number; gridCol: number }[] }[])[0]!.items.map((t) => [t.id, `${t.gridCol},${t.gridRow}`]));
+    const was = places();
+    click("T-RIGHT", { metaKey: true });
+    const screen = nodeOf((globalThis as unknown as { HTMLElement: new () => object }).HTMLElement, "pe-screen");
+    call("onKeyDown", keyEvent(el, "ArrowDown", screen).event);
+    const now = places();
+    // Bottom goes up over them; a watch then packs Right up where it was.
+    expect(now).toEqual({ "T-GAP": "0,6", "T-BOTTOM": "0,0", "T-RIGHT": "6,0", "T-LEFT": "0,3" });
+    expect(picked()).toEqual(["T-LEFT", "T-RIGHT"]);
     draft().undo();
+    expect(places()).toEqual(was);
     expect(draft().canUndo).toBe(false);
-    // Left is at the top already, so Bottom does not move up either.
-    click("T-LEFT");
-    click("T-BOTTOM", { metaKey: true });
+    // Nothing over the first row: nothing changes, and no step is made.
     const before = draft().document;
-    call("nudge", "up");
+    call("onKeyDown", keyEvent(el, "ArrowUp", screen).event);
     expect(draft().document).toBe(before);
     expect(draft().canUndo).toBe(false);
-  });
-
-  describe("dragged by one of them", () => {
-    type Rect = { col: number; row: number; colSpan: number; rowSpan: number };
-    type Move = {
-      tileId: string; started: boolean; left: number; top: number; rect: Rect;
-      cell?: { col: number; row: number }; outcome?: { kind: string };
-      group?: { id: string; rect: Rect }[];
-    };
-
-    /** The picker, with no screen to measure and no pointer to capture, and a
-     * plain press on a tile. */
-    function dragger(selectedTileId?: string) {
-      const made = picker(selectedTileId);
-      const { el } = made;
-      el.screenEl = () => null;
-      el.capture = () => undefined;
-      const press = (id: string, pointerType = "mouse") =>
-        made.call("onTilePointerDown", {
-          button: 0, isPrimary: true, metaKey: false, ctrlKey: false, shiftKey: false, pointerType, pointerId: 7, clientX: 5, clientY: 5,
-          currentTarget: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
-        }, id, "watch");
-      const gesture = () => el.gesture as Move | undefined;
-      /** The pointer has travelled: the grabbed tile is aimed at `cell`. */
-      const aim = (cell: { col: number; row: number }) => {
-        const g = gesture()!;
-        g.started = true;
-        g.cell = cell;
-        g.outcome = made.call("groupDropOutcome", g, cell) as Move["outcome"];
-        return g;
-      };
-      const rows = () => Object.fromEntries((made.draft().document.pages as { items: { id: string; gridRow: number; gridCol: number }[] }[])[0]!.items.map((t) => [t.id, `${t.gridCol},${t.gridRow}`]));
-      return { ...made, press, gesture, aim, rows };
-    }
-
-    it("keeps the pick on a plain press of a picked tile and takes every picked tile along", () => {
-      const { el, call, press, gesture, picked } = dragger();
-      call("selectAll");
-      press("T-BOTTOM");
-      expect(picked()).toEqual(["T-LEFT", "T-RIGHT", "T-BOTTOM", "T-GAP"]);
-      const g = gesture()!;
-      expect(g.tileId).toBe("T-BOTTOM");
-      expect(g.group).toEqual([
-        { id: "T-LEFT", rect: { col: 0, row: 0, colSpan: 6, rowSpan: 3 } },
-        { id: "T-RIGHT", rect: { col: 6, row: 0, colSpan: 6, rowSpan: 3 } },
-        { id: "T-BOTTOM", rect: { col: 0, row: 3, colSpan: 4, rowSpan: 3 } },
-        { id: "T-GAP", rect: { col: 0, row: 6, colSpan: 2, rowSpan: 2 } },
-      ]);
-      call("endGesture");
-      // A press on a tile outside the pick lets the pick go and drags it alone.
-      call("selectTile", undefined);
-      call("selectTile", "T-LEFT");
-      (el.clickTile as (i: string, e: object) => void).call(el, "T-RIGHT", { shiftKey: false, metaKey: true, ctrlKey: false });
-      press("T-GAP");
-      expect(picked()).toEqual([]);
-      expect(el.selectedTileId).toBe("T-GAP");
-      expect(gesture()!.group).toBeUndefined();
-      call("endGesture");
-    });
-
-    it("lets a finger drag a picked tile, and not one outside the pick", () => {
-      const { el, call, press, gesture } = dragger("T-LEFT");
-      (el.clickTile as (i: string, e: object) => void).call(el, "T-RIGHT", { shiftKey: false, metaKey: true, ctrlKey: false });
-      press("T-BOTTOM", "touch");
-      expect(gesture()).toBeUndefined();
-      press("T-LEFT", "touch");
-      expect(gesture()!.group?.map((m) => m.id)).toEqual(["T-LEFT", "T-RIGHT"]);
-      call("endGesture");
-      // A picked tile no longer leaves a finger to scroll.
-      expect(sheet()).not.toMatch(/\.pe-tile\.sel\.multi\s*\{[^}]*touch-action/);
-    });
-
-    it("moves every picked tile by the grabbed tile's delta, with a ghost for each, in one undo step", () => {
-      const { el, body, call, press, aim, rows, picked, draft } = dragger();
-      call("selectAll");
-      press("T-LEFT");
-      // No delta yet: the same place, no ghosts.
-      expect(aim({ col: 0, row: 0 }).outcome!.kind).toBe("same");
-      const g = aim({ col: 0, row: 2 });
-      expect(g.outcome!.kind).toBe("move");
-      g.left = 0;
-      g.top = 40;
-      const text = body();
-      expect(text.match(/class="pe-ghost ok"/g)).toHaveLength(4);
-      for (const id of ["T-LEFT", "T-RIGHT", "T-BOTTOM", "T-GAP"]) expect(text, id).toMatch(new RegExp(`class="pe-ghost ok" data-ghost-tile=${id} `));
-      // Every picked tile follows the pointer by the same shift.
-      const shifts = ["T-LEFT", "T-RIGHT", "T-BOTTOM", "T-GAP"].map((id) => {
-        const button = stageTile(text, id);
-        expect(button, id).toMatch(/class="pe-tile [^"]*\bmoving\b/);
-        return /transform:translate\(([^)]*)\)/.exec(button)?.[1];
-      });
-      expect(shifts[0]).toBeDefined();
-      expect(new Set(shifts).size).toBe(1);
-      expect(draft().canUndo).toBe(false);
-      call("onPointerUp", { pointerId: 7 });
-      expect(rows()).toEqual({ "T-GAP": "0,8", "T-BOTTOM": "0,5", "T-RIGHT": "6,2", "T-LEFT": "0,2" });
-      // The pick stays, the grabbed tile its primary; the click the drag ends
-      // with is swallowed, so it does not collapse the pick.
-      call("reconcileSelection");
-      expect(picked()).toEqual(["T-LEFT", "T-RIGHT", "T-BOTTOM", "T-GAP"]);
-      expect(el.selectedTileId).toBe("T-LEFT");
-      expect(el.swallowTileClick).toBe(true);
-      draft().undo();
-      expect(rows()).toEqual({ "T-GAP": "0,6", "T-BOTTOM": "0,3", "T-RIGHT": "6,0", "T-LEFT": "0,0" });
-      expect(draft().canUndo).toBe(false);
-    });
-
-    it("refuses a drop where a picked tile would land on one outside the pick, keeping the pick", () => {
-      const { el, body, call, press, aim, picked, draft } = dragger("T-LEFT");
-      (el.clickTile as (i: string, e: object) => void).call(el, "T-RIGHT", { shiftKey: false, metaKey: true, ctrlKey: false });
-      press("T-RIGHT");
-      // One row down puts Left on Bottom: nothing goes, and nothing swaps.
-      const g = aim({ col: 6, row: 1 });
-      expect(g.outcome!.kind).toBe("none");
-      const text = body();
-      expect(text.match(/class="pe-ghost no"/g)).toHaveLength(2);
-      expect(text).not.toContain("pe-ghost swap");
-      const before = draft().document;
-      call("onPointerUp", { pointerId: 7 });
-      expect(draft().document).toBe(before);
-      expect(picked()).toEqual(["T-LEFT", "T-RIGHT"]);
-      expect(el.selectedTileId).toBe("T-RIGHT");
-    });
   });
 
   it("offers Select all tiles in the ··· menu while the page has two tiles or more", () => {
@@ -1805,7 +1700,7 @@ describe("the one picture", () => {
   });
 
   /** The editor on a page of `kind`, in a home with an iPhone, a fresh
-   * browser storage, and no screen to measure or pointer to capture. */
+   * browser storage, and no screen to measure. */
   function pictured(kind: "watch" | "iphone", selectedTileId?: string) {
     const made = editor(selectedTileId);
     const { el } = made;
@@ -1817,21 +1712,8 @@ describe("the one picture", () => {
     el.phones = true;
     el.previewKind = kind;
     el.screenEl = () => null;
-    el.capture = () => undefined;
     const page = () => (made.draft().document.pages as WatchPage[])[0]!;
-    const press = (id: string) => made.call("onTilePointerDown", {
-      button: 0, isPrimary: true, metaKey: false, ctrlKey: false, shiftKey: false, pointerType: "mouse", pointerId: 9, clientX: 5, clientY: 5,
-      currentTarget: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
-    }, id);
-    /** Drop the pressed tile at `cell`, as a drag that travelled there. */
-    const drop = (cell: { col: number; row: number }) => {
-      const g = el.gesture as { started: boolean; cell?: object; outcome?: object };
-      g.started = true;
-      g.cell = cell;
-      g.outcome = { kind: "move", cell };
-      made.call("onPointerUp", { pointerId: 9 });
-    };
-    return { ...made, kept, page, press, drop };
+    return { ...made, kept, page };
   }
 
   it("draws the page's own kind alone, with its caption and one Screen 1 mark, and no word of the other kind", () => {
@@ -1874,15 +1756,18 @@ describe("the one picture", () => {
     expect(layout).toMatch(/id="pb-tray" data-tray=more[\s\S]*?pb-lay[\s\S]*?data-layout-screen=iphone/);
     expect(layout.match(/data-layout-screen=/g)).toHaveLength(1);
     const iphone = layout.slice(layout.indexOf("data-layout-screen=iphone"));
-    expect(iphone.indexOf("Fit to screen")).toBeGreaterThan(-1);
-    expect(iphone.indexOf("Tile gap")).toBeGreaterThan(iphone.indexOf("Fit to screen"));
+    expect(iphone).toContain("Tile gap");
+    // One screen itself is in the bar; what fits and Fill the screen stand
+    // here only while it is on.
+    expect(iphone).not.toContain("Fill the screen");
     // A watch's page has no tile gap to set.
     const watch = pictured("watch");
-    watch.body();
+    watch.call("render");
+    (watch.el.moves as { oneScreen(one: boolean): void }).oneScreen(true);
     watch.el.pageTray = "more";
     const own = watch.body();
     const lines = own.slice(own.indexOf("data-layout-screen=watch"));
-    expect(lines.slice(0, lines.indexOf("</section>"))).toContain("Fit to screen");
+    expect(lines.slice(0, lines.indexOf("</section>"))).toMatch(/pe-screen-fit-state[\s\S]*>Fill the screen</);
     expect(lines.slice(0, lines.indexOf("</section>"))).not.toContain("Tile gap");
     vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
     call("setWholePage", true);
@@ -1915,21 +1800,6 @@ describe("the one picture", () => {
     expect(options).toContain("font-size: 13.5px");
   });
 
-  it("moves a tile by its own fields on an iPhone's page as on a watch's, in one undo step, with no screens and no toast", () => {
-    for (const kind of ["watch", "iphone"] as const) {
-      const { draft, page, press, drop, body } = pictured(kind);
-      const before = draft().document;
-      press("T-BOTTOM");
-      drop({ col: 2, row: 6 });
-      const bottom = (page().items as WatchPageTile[]).find((t) => t.id === "T-BOTTOM")!;
-      expect([bottom.gridCol, bottom.gridRow]).toEqual([2, 6]);
-      expect(page()).not.toHaveProperty("screens");
-      expect(body()).not.toContain("pe-screen-toast");
-      draft().undo();
-      expect(draft().document).toBe(before);
-    }
-  });
-
   it("takes the selected tile's picture from the page's device, with the shape a resize asks for", () => {
     const { el, page } = pictured("iphone", "T-BOTTOM");
     const at = (rect: Rect): WatchPage => ({
@@ -1947,7 +1817,7 @@ describe("the one picture", () => {
     const tall = at({ col: 0, row: 20, colSpan: 6, rowSpan: 6 });
     expect(shape(wide)).toBeGreaterThan(shape(tall) * 2);
     // A resize shows while the handle moves.
-    el.gesture = { kind: "resize", started: true, tileId: "T-BOTTOM", preview: { page: wide } };
+    el.gesture = { kind: "resize", started: true, tileId: "T-BOTTOM", shown: { page: wide } };
     expect(shape(tall)).toBeCloseTo(shape(wide));
     el.gesture = undefined;
     expect(shape(tall)).toBeLessThan(shape(wide));

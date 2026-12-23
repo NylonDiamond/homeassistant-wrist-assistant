@@ -464,12 +464,12 @@ describe("Collapse all", () => {
     for (const gone of [`class="tile-list"`, "pe-page-row:", "Collapse all", "Expand all", `<div class="insp-head">`, "ps-body-", "pe-pg-devs", "sw-line"]) expect(side, gone).not.toContain(gone);
     // The bar: one button for each, all shut until one is pressed.
     const buttons = () => [...flat(pageBar(el)).matchAll(/<button type="button" class=(pb-btn(?: on)?) data-tray=(\w+)\s+aria-expanded=(\w+)/g)].map((m) => [m[2], m[1], m[3]]);
-    expect(buttons()).toEqual([["theme", "pb-btn", "false"], ["background", "pb-btn", "false"], ["title", "pb-btn", "false"], ["more", "pb-btn", "false"]]);
+    expect(buttons()).toEqual([["look", "pb-btn", "false"], ["theme", "pb-btn", "false"], ["more", "pb-btn", "false"]]);
     expect(flat(pageBar(el))).not.toContain(`class="pb-tray"`);
     // A press opens its tray under the bar, and a second closes it.
     click(pageBar(el), "data-tray=theme");
     expect(el.pageTray).toBe("theme");
-    expect(buttons()[0]).toEqual(["theme", "pb-btn on", "true"]);
+    expect(buttons()[1]).toEqual(["theme", "pb-btn on", "true"]);
     expect(flat(pageBar(el))).toMatch(/<div class="pb-tray" id="pb-tray" data-tray=theme role="group" aria-label=The page's theme>\s*<div class="ts-root ts-insp pe-pg pe-pg-list pb-set"[^>]*>\s*<div class="ps-part" data-section=theme><fieldset class="ts-body" id=ps-body-theme /);
     // One tray at a time.
     click(pageBar(el), "data-tray=more");
@@ -724,12 +724,6 @@ describe("the tile's cards", () => {
     expect(after).not.toContain("Reset all");
   });
 
-  it("says why a drag on the stage was refused in the line under the bar", () => {
-    const el = editor(hallPage(), DIMMER);
-    el.refuseGesture("That size would cover a tile above or beside it, so the tile kept its size.");
-    expect(el.note).toEqual({ kind: "warn", text: "That size would cover a tile above or beside it, so the tile kept its size." });
-  });
-
   it("head the runs and their parts the same calm way: the title in sentence case, no badge, no fold inside the Look", () => {
     const el = editor(hallPage(), DIMMER);
     // Hold and slide's editor, open under its row.
@@ -828,17 +822,18 @@ describe("the inspector with no tile", () => {
     expect(side).toContain("The page's own settings are in the bar over the preview.");
     expect(side).toContain(`class="pe-pick-add" ?disabled=false`);
     for (const gone of [`<div class="insp-head">`, "<h2>Page settings</h2>", `class="tile-list"`, "pe-start", "pe-page-row:", "sw-line", "Delete page", "pe-pg-top", "pe-pg-end", "Duplicate page", "above the watch", `<nav class="ff-jump"`]) expect(side, gone).not.toContain(gone);
-    // The bar: This page, then Theme, Background and Title, each saying what
-    // it is now, then More.
+    // The bar: This page, then Look and Theme, each saying what it is now, One
+    // screen or Scrolls, Tidy up, then More.
     const bar = flat(pageBar(el));
     expect(bar).toMatch(/^<div class="pe-pbar-w">\s*<div class="pe-pbar" role="group" aria-label="This page">\s*<span class="pb-me">.*?<span>This page<\/span><\/span>\s*<div class="pb-btns">/s);
-    expect([...bar.matchAll(/data-tray=(\w+)[^>]*>\s*(?:<span class="pb-l">([^<]+)<\/span>)?<span class="pb-v">/g)].map((m) => [m[1], m[2] ?? ""])).toEqual([["theme", "Theme"], ["background", "Background"], ["title", "Title"], ["more", ""]]);
+    expect([...bar.matchAll(/data-tray=(\w+)[^>]*>\s*(?:<span class="pb-l">([^<]+)<\/span>)?<span class="pb-v">/g)].map((m) => [m[1], m[2] ?? ""])).toEqual([["look", "Look"], ["theme", "Theme"], ["more", ""]]);
     expect(bar).toMatch(new RegExp(`<span class="pb-l">Theme</span><span class="pb-v"><i class="ff-sw" style=background:#[0-9A-F]{6}></i>${watchThemeDisplayName("neonLagoon")}</span>`));
-    expect(bar).toContain(`<span class="pb-l">Background</span><span class="pb-v">None</span>`);
+    expect(bar).toMatch(/<div class="pb-seg" role="radiogroup" aria-label="How long the page is">[\s\S]*>One screen<\/button>[\s\S]*>Scrolls<\/button>[\s\S]*<span>Tidy up<\/span><\/button>[\s\S]*data-tray=more/);
     expect(bar).toContain(`<span class="pb-v">More</span>`);
-    // More: each device, the page switcher, then the whole page's actions.
+    // More: each device, the background and the title, the page switcher, then
+    // the whole page's actions.
     const more = tray(el, "more");
-    const order = [`<section class=pb-card pb-devs `, `<section class=pb-card pb-sw `, `<div class="pb-end"`, ">Delete page</button>"].map((p) => more.indexOf(p));
+    const order = [`<section class=pb-card pb-devs `, `<section class=pb-card pb-bg `, `<section class=pb-card pb-title `, `<section class=pb-card pb-sw `, `<div class="pb-end"`, ">Delete page</button>"].map((p) => more.indexOf(p));
     expect(order.every((i) => i >= 0), String(order)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(more).not.toContain(`class="swatch"`);
@@ -847,20 +842,19 @@ describe("the inspector with no tile", () => {
     expect(more).not.toContain("Duplicate page");
   });
 
-  it("stands each tray in the page inspector's look: Theme, Background and Title one part each, More a grid of cards, by CSS alone", () => {
+  it("stands each tray in the page inspector's look: Theme one part, More a grid of cards with Background and Title among them, by CSS alone", () => {
     const el = editor(hallPage());
-    for (const id of ["theme", "background", "title"] as const) {
-      const text = tray(el, id);
-      expect(text, id).toMatch(new RegExp(`^<div class="ts-root ts-insp pe-pg pe-pg-list pb-set" style=--ts-tile:#[0-9A-F]{6}>\\s*<div class="ps-part" data-section=${id}><fieldset class="ts-body" id=ps-body-${id} `));
-      for (const gone of ["pe-insp-cols", "--pe-cols", "pe-pg-side", "ts-grp-h", "pb-card"]) expect(text, gone).not.toContain(gone);
-    }
+    const theme = tray(el, "theme");
+    expect(theme).toMatch(/^<div class="ts-root ts-insp pe-pg pe-pg-list pb-set" style=--ts-tile:#[0-9A-F]{6}>\s*<div class="ps-part" data-section=theme><fieldset class="ts-body" id=ps-body-theme /);
+    for (const gone of ["pe-insp-cols", "--pe-cols", "pe-pg-side", "ts-grp-h", "pb-card"]) expect(theme, gone).not.toContain(gone);
     const kinds = (text: string) => [...text.matchAll(/<section class=pb-card (pb-\w+) aria-label=[^>]+><h4 class="pb-card-h">([^<]+)<\/h4>/g)].map((m) => [m[1], m[2]]);
     const more = tray(el, "more");
     expect(more).toMatch(/^<div class="ts-root ts-insp pe-pg pe-pg-list pb-more" style=--ts-tile:#[0-9A-F]{6}>/);
-    expect(kinds(more)).toEqual([["pb-devs", "On each device"], ["pb-sw", "Page switcher"]]);
+    expect(kinds(more)).toEqual([["pb-devs", "On each device"], ["pb-bg", "Background"], ["pb-title", "Title"], ["pb-sw", "Page switcher"]]);
+    for (const id of ["background", "title"]) expect(more, id).toMatch(new RegExp(`<div class="ps-part" data-section="${id}"><fieldset class="ts-body" id=ps-body-${id} `));
     // An auto page's own card stands in More the same way, after its name.
     const smart = tray(editor(smartHall()), "more");
-    expect(kinds(smart)).toEqual([["pb-name", "Name"], ["pb-devs", "On each device"], ["pb-sw", "Page switcher"], ["pb-kind", "Auto page options"]]);
+    expect(kinds(smart)).toEqual([["pb-name", "Name"], ["pb-devs", "On each device"], ["pb-bg", "Background"], ["pb-title", "Title"], ["pb-sw", "Page switcher"], ["pb-kind", "Auto page options"]]);
     expect(smart).toMatch(/<h4 class="pb-card-h">Auto page options<\/h4><section class="ts-grp [^"]*" data-group="?watch"?[^>]*>\s*<div class="ts-grp-h"><h4 class="ts-grp-t">Auto page<\/h4>/);
     const css = editorCss();
     expect(css).toContain(".pe-pg.pe-pg-list { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }");
@@ -1060,18 +1054,20 @@ describe("the inspector with several tiles picked", () => {
 });
 
 describe("the page's look in the page bar", () => {
-  it("reads Theme, Background and Title, each one button of the bar with its own rows in its tray", () => {
+  it("reads Theme on a button of its own, Background and Title under More, each with its own rows", () => {
     const el = editor(hallPage());
-    for (const section of ["theme", "background", "title"] as const) {
-      const text = tray(el, section);
-      expect([...text.matchAll(/<div class="ps-part" data-section=(\w+)>/g)].map((m) => m[1]), section).toEqual([section]);
-      expect(text, section).toContain(`<fieldset class="ts-body" id=ps-body-${section}`);
-      // The button names it, so the tray has no heading of its own.
-      expect(text, section).not.toContain("ps-sub-h");
-      // How the page shows in the page switcher is More's.
-      expect(text, section).not.toContain("Switcher");
+    const sections = (text: string) => [...text.matchAll(/<div class="ps-part" data-section="?(\w+)"?>/g)].map((m) => m[1]);
+    expect(sections(tray(el, "theme"))).toEqual(["theme"]);
+    // The button names it, so the tray has no heading of its own.
+    expect(tray(el, "theme")).not.toContain("ps-sub-h");
+    // How the page shows in the page switcher is More's.
+    expect(tray(el, "theme")).not.toContain("Switcher");
+    const more = tray(el, "more");
+    expect(sections(more)).toEqual(["background", "title"]);
+    for (const section of ["theme", "background", "title"]) {
+      expect(section === "theme" ? tray(el, "theme") : more, section).toContain(`<fieldset class="ts-body" id=ps-body-${section}`);
     }
-    expect(tray(el, "background")).toContain("Decoration");
+    expect(more).toContain("Decoration");
   });
 
   it("draws each theme as a picture of three of its colors on its background, its name under it, the page's one picked", () => {
@@ -1089,36 +1085,32 @@ describe("the page's look in the page bar", () => {
   it("never folds inside its tray: a title style and a gradient theme show as its rows, and on the bar's buttons", () => {
     storage.data[FOLD_STORE_KEY] = JSON.stringify({ "page-settings:look": false });
     const el = editor(hallPage({ pageTitleDisplayStyle: "glass", useGradientColors: true }));
-    for (const section of ["theme", "background", "title"] as const) {
-      const text = tray(el, section);
+    for (const id of ["theme", "more"] as const) {
+      const text = tray(el, id);
       for (const gone of ["data-open=", `class="sum"`, `class="chev"`, "ts-fold", "ts-grp-h"]) expect(text, gone).not.toContain(gone);
-      expect(text, section).toContain(`<fieldset class="ts-body" id=ps-body-${section}`);
+      for (const section of id === "theme" ? ["theme"] : ["background", "title"]) expect(text, section).toContain(`<fieldset class="ts-body" id=ps-body-${section}`);
     }
-    // Each button says what its part is now, and wears the dot for a value
-    // of the page's own.
-    expect(flat(pageBar(el))).toContain(`<span class="pb-l">Title</span><span class="pb-v">Glass</span><i class="ff-dot" title="Not the default" aria-label="changed"></i>`);
-    expect(barDots(el)).toEqual(["theme", "title"]);
+    // A button wears the dot for a value of the page's own: Theme's, and
+    // More for the title it holds. Gradient colors are the Color look.
+    expect(barDots(el)).toEqual(["theme", "more"]);
+    expect(flat(pageBar(el))).toContain(`<span class="pb-l">Look</span><span class="pb-v">Color</span>`);
   });
 
-  it("ends Background, Title and More with Reset page only while the page holds something a reset would change, and never Theme", () => {
+  it("offers Reset page once, last under More before Delete page, only while the page holds something a reset would change", () => {
     // The page as the phone's reset leaves it: nothing to reset.
     const reset = resetWatchPage({ schemaVersion: 1, pages: [hallPage()] } as unknown as WatchPagesDocument, PAGE);
     const untouched = (reset as unknown as { pages: WatchPage[] }).pages[0]!;
-    for (const id of ["theme", "background", "title", "more"] as const) expect(tray(editor(untouched), id), id).not.toContain("Reset page");
+    for (const id of ["theme", "more"] as const) expect(tray(editor(untouched), id), id).not.toContain("Reset page");
     const el = editor(hallPage({ pageTitleDisplayStyle: "glass" }));
-    const title = tray(el, "title");
-    expect(title).toContain(`<span class="ps-reset">`);
-    expect(title).toContain(">Reset page</button>");
-    expect(title.indexOf("Reset page")).toBeGreaterThan(title.indexOf(`id=ps-body-title`));
-    expect(tray(el, "background")).toContain(">Reset page</button>");
     // A reset keeps the theme, so its tray offers none.
     expect(tray(el, "theme")).not.toContain("Reset page");
-    // Under More it stands before Delete page.
     const more = tray(el, "more");
+    expect(more).toContain(`<span class="ps-reset">`);
+    expect(more.match(/>Reset page<\/button>/g)).toHaveLength(1);
     expect(more.indexOf(">Reset page</button>")).toBeGreaterThan(more.indexOf(`<div class="pb-end"`));
     expect(more.indexOf(">Reset page</button>")).toBeLessThan(more.indexOf(">Delete page</button>"));
     // A photo is something a reset changes.
-    expect(tray(editor({ ...untouched, backgroundImageId: "preset_waves" } as WatchPage), "background")).toContain(">Reset page</button>");
+    expect(tray(editor({ ...untouched, backgroundImageId: "preset_waves" } as WatchPage), "more")).toContain(">Reset page</button>");
   });
 
   it("offers Image: the built-in photos and the library from Home Assistant, and a photo's own rows", async () => {
@@ -1248,14 +1240,15 @@ describe("the changed dot", () => {
 
   it("is drawn on the page bar's button of each part the page holds its own value in", () => {
     const dotted = (page: WatchPage) => barDots(editor(page));
-    expect(dotted(hallPage({ pageTitleDisplayStyle: "glass" }))).toEqual(["title"]);
+    // Background and Title are More's.
+    expect(dotted(hallPage({ pageTitleDisplayStyle: "glass" }))).toEqual(["more"]);
     // A switcher value of the page's own marks nothing: it is the switcher
     // line's own (`watchPageSwitcherChanged`).
     expect(dotted(hallPage({ switcherText: "Hall" }))).toEqual([]);
     // Theme: not for the watch's fallback theme, yes for another.
     expect(dotted(hallPage())).toEqual([]);
     expect(dotted(hallPage({ themeOverride: "ember" }))).toEqual(["theme"]);
-    // More: for a page stored hidden.
+    // More: for a page stored hidden too.
     expect(dotted(hallPage({ isHidden: true }))).toEqual(["more"]);
   });
 

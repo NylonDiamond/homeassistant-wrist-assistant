@@ -1631,6 +1631,59 @@ export function resizeWatchTile(
   return withPage(document, slot, closeWork(work));
 }
 
+// ── places from the moving rules ─────────────────────────────────────────
+
+/** The name each tile of a page goes by in the moving rules (`page-moves.ts`),
+ * in the page's order: its id in capitals, or one made up from its place in
+ * the list for a tile with none, or whose id an earlier tile has. */
+export function watchTileMoveIds(page: WatchPage): string[] {
+  const seen = new Set<string>();
+  return workTilesOf(page).map((tile, index) => {
+    const key = idKey(tile.id);
+    const id = key === undefined || seen.has(key) ? `#${index}` : key;
+    seen.add(id);
+    return id;
+  });
+}
+
+/** `page` with its tiles at `places`, by their names in the moving rules. A
+ * tile that moved gets all four geometry keys, every other tile stays the very
+ * object it was, however it is stored. The page itself when none moved. */
+export function watchPageWithPlaces(page: WatchPage, places: Readonly<Record<string, WatchRect>>): WatchPage {
+  if (!Array.isArray(page.items)) return page;
+  const ids = watchTileMoveIds(page);
+  let at = 0;
+  let changed = false;
+  const items = page.items.map((raw: unknown) => {
+    if (!isJsonObject(raw)) return raw;
+    const id = ids[at++]!;
+    const to = Object.hasOwn(places, id) ? places[id] : undefined;
+    const now = tileGeometry(raw);
+    if (to === undefined || (to.col === now.col && to.row === now.row && to.colSpan === now.colSpan && to.rowSpan === now.rowSpan)) return raw;
+    changed = true;
+    return { ...raw, gridCol: to.col, gridRow: to.row, colSpan: to.colSpan, rowSpan: to.rowSpan };
+  });
+  return changed ? { ...page, items } : page;
+}
+
+/** Write the places a move left (`MoveResult.places`) to a page, as one edit,
+ * and repair the groups of the tiles that moved. */
+export function setWatchTilePlaces(
+  document: WatchPagesDocument,
+  pageId: string,
+  places: Readonly<Record<string, WatchRect>>,
+  options?: WatchEditOptions,
+): WatchPagesDocument {
+  const slot = tileSlot(document, pageId);
+  if (slot === undefined) return document;
+  const page = watchPageWithPlaces(slot.page, places);
+  if (page === slot.page) return document;
+  const was = new Set(workTilesOf(slot.page));
+  const work = openWork(page);
+  repairGroups(work, groupKeysOf(work.tiles.filter((t) => !was.has(t.tile))), options);
+  return withPage(document, slot, closeWork(work));
+}
+
 // ── delete ───────────────────────────────────────────────────────────────
 
 /** Remove a tile (every tile with that id, as the phone's `removeAll`) from

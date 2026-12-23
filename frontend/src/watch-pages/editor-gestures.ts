@@ -1,46 +1,36 @@
-// The page editor's pointer gestures: a tile (or a pick of several) moved on
-// the stage, a tile resized by a handle, and a part of the selected tile
-// dragged on its live picture. From the press to the pointer up, with the
-// auto scroll and the line that says what a resize took from its tile.
+// The page editor's pointer gestures: a tile (or a pick of several) carried
+// over the page, a tile's edge or corner pulled, and a part of the selected
+// tile dragged on its live picture. From the press to the pointer up, with the
+// auto scroll, the words beside the pointer and the line that says what a
+// resize took from its tile.
 //
 // The controller holds the gesture under way. The page, the selection and the
-// undo steps stay on the element (`EditorGesturesHost`), and what a drop does
-// to the page is `edit.ts`. The pixels are `stage.ts`.
+// undo steps stay on the element (`EditorGesturesHost`). What a drop or a pull
+// does to the page is the moving rules' (`page-moves.ts`, through
+// `page-moving.ts`), asked afresh from the page as it stands at every step, so
+// a change from elsewhere that comes in under a drag is simply part of it. The
+// stage draws the page a gesture would leave (`gesturePage`); the tile that is
+// carried is drawn over the whole editor. The pixels are `stage.ts`.
 
 import { html, nothing, type TemplateResult } from "lit";
 import { uiIcon } from "../ui-icons.js";
-import {
-  type WatchCell,
-  type WatchDropOutcome,
-  type WatchRect,
-  type WatchResizeHandle,
-  type WatchResizePreview,
-  WATCH_EDITOR_MAX_ROWS,
-  canMoveWatchTilesBy,
-  dropWatchTile,
-  moveWatchTilesBy,
-  previewWatchTileResize,
-  resizeWatchTile,
-  sameWatchId,
-  watchDropOutcome,
-  watchResizeHandleRect,
-  watchTileAtCell,
-  watchTileRect,
-} from "./edit.js";
-import { type WatchPage, type WatchPageTile, type WatchPagesDocument, type WatchScreen, watchPageId, watchPageTiles } from "./model.js";
+import { type WatchRect, type WatchResizeHandle, sameWatchId, watchTileRect } from "./edit.js";
+import { type WatchPage, type WatchPageTile, type WatchScreen, watchPageId, watchPageTiles } from "./model.js";
 import { snappedArrangePart } from "./arrange-snap.js";
 import { setWatchTileArrange, watchTileArrange } from "./tile-settings-model.js";
 import { type ArrangeStageParts, arrangeFrame, arrangePickedPart, arrangeResizeNote, setArrangePickedPart } from "./arrange-model.js";
 import { ARRANGE_PARTS, type ArrangePart, type TileArrange, normalizeTileArrange, withArrangePart } from "./one-look/arrange.js";
-import { type StageGrid, autoScrollStep, cappedScrollStep, cellAtPx, withFitRows, cellDelta, cellRectPx, draggedCorner, nearestCell, pastDragThreshold, stageGrid } from "./stage.js";
-import { tileIdOf } from "./editor-shared.js";
+import type { MoveSide } from "./page-moves.js";
+import { type PlannedMove, dropWords, moveChanges, moveIdOf, planMove, pullWords } from "./page-moving.js";
+import { type StageGrid, autoScrollStep, cappedScrollStep, cellRectPx, cornerInCells, draggedCorner, pastDragThreshold, pointInCells, rowTopPx, stageGrid, withFitRows } from "./stage.js";
+import { OPTION_KEY, tileIdOf } from "./editor-shared.js";
 import type { WaPageEditor } from "./page-editor.js";
 
 /** What the gestures read and set on `<wa-page-editor>`. */
 export type EditorGesturesHost = Pick<WaPageEditor,
-  | "capture" | "closePicker" | "context" | "currentPage" | "draft" | "edit" | "editingOff"
-  | "gesture" | "icons" | "isPicked" | "multiPicked" | "note"
-  | "pickedIds" | "pressedSelected" | "previewKind" | "previewStates" | "refuseGesture"
+  | "applyMove" | "capture" | "closePicker" | "context" | "currentPage" | "draft" | "edit" | "editingOff" | "endCoach"
+  | "gesture" | "icons" | "isPicked" | "moveNames" | "movePage" | "multiPicked" | "note"
+  | "pickedIds" | "pressedSelected" | "previewKind" | "previewStates"
   | "renderRoot" | "requestUpdate" | "resizeLoss" | "revealTile" | "screenEl"
   | "selectTile" | "selectedTileId" | "stageGeom" | "swallowTileClick" | "tileOn" | "topHeight"
   | "uiState"> & HTMLElement;
@@ -48,10 +38,16 @@ export type EditorGesturesHost = Pick<WaPageEditor,
 /** How near a line, in pixels on screen, a dragged part jumps to it. */
 const ARRANGE_SNAP_PIXELS = 7;
 
+/** How long the pointer rests on a place before the page shows it, ms: a tile
+ * carried across the page does not shuffle everything it passes. */
+export const DROP_REST_MS = 90;
+
 /** A press on a tile or a resize handle, from pointer down to up. It counts as
  * a drag once it has travelled `STAGE_DRAG_THRESHOLD`. */
 interface GestureBase {
   pointerId: number;
+  /** A mouse or a pen: a key can be held, so the hints name one. */
+  keys: boolean;
   pageId: string;
   tileId: string;
   startX: number;
@@ -60,8 +56,9 @@ interface GestureBase {
   clientY: number;
   started: boolean;
   captured?: Element;
-  /** The draft's `baseVersion` when the press began. A base that moves
-   * under a gesture (a merge) makes its baseline wrong, so it is cancelled. */
+  /** The draft's `baseVersion` when the press began. A part drag writes the
+   * layout it began from, so a base that moved under it (a merge) ends it. The
+   * other gestures read the page as it stands. */
   baseVersion: number;
 }
 
@@ -69,38 +66,38 @@ export interface MoveGesture extends GestureBase {
   kind: "move";
   /** Where on the tile it was grabbed, in pixels from its top left. */
   grab: { x: number; y: number };
-  /** The tile's place when the press began. */
+  /** The grabbed tile's place when the press began: the size it is carried in. */
   rect: WatchRect;
-  /** The dragged tile's top left on the screen now, in pixels. */
-  left: number;
-  top: number;
-  cell?: WatchCell;
-  pointerTileId?: string;
-  outcome?: WatchDropOutcome;
-  /** A pick of several dragged by one of them: every picked tile with its
-   * place when the press began, the grabbed one among them. They all move by
-   * the grabbed tile's columns and rows, never swap, and go all or nothing
-   * (`moveWatchTilesBy`). Absent for a tile dragged alone. */
-  group?: { id: string; rect: WatchRect }[];
+  /** Every tile it takes along, the grabbed one among them: the pick of
+   * several it is one of, else itself. */
+  ids: string[];
+  /** Option or Alt is down: the tile keeps its size, and so does the one it
+   * trades with. */
+  keepSizes: boolean;
+  /** What a drop would do now. */
+  plan?: PlannedMove;
+  words: string;
+  /** What the stage draws: `plan`, once the pointer has rested. */
+  shown?: PlannedMove;
+  shownWords: string;
 }
 
-/** How far a drag moves the grabbed tile, in columns and rows: from its
- * place when the press began to the cell it is aimed at. */
-export function moveDelta(move: MoveGesture, cell: WatchCell): { dcols: number; drows: number } {
-  return { dcols: cell.col - move.rect.col, drows: cell.row - move.rect.row };
-}
-
-interface ResizeGesture extends GestureBase {
+export interface ResizeGesture extends GestureBase {
   kind: "resize";
   handle: WatchResizeHandle;
+  /** The tile's place when the press began. */
   startRect: WatchRect;
-  /** The page when the press began: what every preview starts from. */
-  basePage: WatchPage;
-  /** Where the press began, in pixels from the screen's top left. */
-  startLocal: { x: number; y: number };
-  /** The last rectangle the handle asked for that stays on the grid. */
-  rect: WatchRect;
-  preview?: WatchResizePreview;
+  /** Where the press began, in cells of the page. */
+  startAt: { x: number; y: number };
+  /** How far from the edge it was pressed, in pixels. */
+  off: { x: number; y: number };
+  /** Option or Alt is down: only this tile changes size. */
+  onlyThis: boolean;
+  shown?: PlannedMove;
+  shownWords: string;
+  /** Where the pulled tile is drawn, in pixels: its edge follows the pointer
+   * within half a cell of the size it will take. */
+  box?: { left: number; top: number; width: number; height: number };
 }
 
 /** A drag of the picked part of the selected tile, whose Arrangement is
@@ -124,16 +121,36 @@ interface PartGesture extends GestureBase {
 
 export type Gesture = MoveGesture | ResizeGesture | PartGesture;
 
-function sameRect(a: WatchRect, b: WatchRect): boolean {
-  return a.col === b.col && a.row === b.row && a.colSpan === b.colSpan && a.rowSpan === b.rowSpan;
+/** Which side of a tile each handle pulls, as the moving rules name it. */
+const HANDLE_SIDES: Readonly<Record<WatchResizeHandle, MoveSide>> = { left: "left", right: "right", top: "top", bottom: "bottom", bottomRight: "corner" };
+
+/** The page the stage draws while a tile is carried or pulled: as the drop
+ * would leave it. Undefined with no such gesture. */
+export function gesturePage(gesture: Gesture | undefined): WatchPage | undefined {
+  return gesture?.started === true && gesture.kind !== "part" ? gesture.shown?.page : undefined;
 }
 
-const PAGE_END_TEXT = `The page ends at row ${WATCH_EDITOR_MAX_ROWS}.`;
+/** The face of the carried tile, as the stage drew it last (`renderCarry`). */
+export interface CarriedTile {
+  face: TemplateResult;
+  width: number;
+  height: number;
+  radius: number;
+}
+
+function samePlaces(a: PlannedMove, b: PlannedMove): boolean {
+  if (a.page === b.page) return true;
+  const places = (p: PlannedMove) => (moveChanges(p.result) ? JSON.stringify(p.result.places) : "");
+  return places(a) === places(b);
+}
 
 /** The gesture under way, and the window listeners it runs on. One per element. */
 export class EditorGestures {
   gesture?: Gesture;
+  /** Drawn by the stage for `renderCarry`, while a tile is carried. */
+  carried?: CarriedTile;
   private resizeLossTimer?: ReturnType<typeof setTimeout>;
+  private restTimer?: ReturnType<typeof setTimeout>;
   private scrollFrame?: number;
   private windowArmed = false;
 
@@ -164,6 +181,8 @@ export class EditorGestures {
     window.addEventListener("pointermove", this.onPointerMove, { passive: false });
     window.addEventListener("pointerup", this.onPointerUp);
     window.addEventListener("pointercancel", this.onPointerCancel);
+    window.addEventListener("keydown", this.onOptionKey);
+    window.addEventListener("keyup", this.onOptionKey);
   }
 
   private disarmWindow(): void {
@@ -172,6 +191,8 @@ export class EditorGestures {
     window.removeEventListener("pointermove", this.onPointerMove);
     window.removeEventListener("pointerup", this.onPointerUp);
     window.removeEventListener("pointercancel", this.onPointerCancel);
+    window.removeEventListener("keydown", this.onOptionKey);
+    window.removeEventListener("keyup", this.onOptionKey);
   }
 
   capture(target: EventTarget | null, pointerId: number): Element | undefined {
@@ -195,23 +216,21 @@ export class EditorGestures {
     }
   }
 
-  /** A press on a tile. A mouse or a pen selects it and may drag it at once;
-   * pressed on one of a pick of several, it drags the whole pick. A finger
-   * drags only a selected or picked tile (the only ones with `touch-action:
+  /** A press on a tile. A mouse or a pen selects it and may carry it at once;
+   * pressed on one of a pick of several, it carries the whole pick. A finger
+   * carries only a selected or picked tile (the only ones with `touch-action:
    * none`); on any other tile it scrolls the page, and a tap selects. */
   onTilePointerDown(e: PointerEvent, tileId: string): void {
     if (e.button !== 0 || !e.isPrimary || this.host.gesture || this.host.editingOff()) return;
     // Shift, Cmd or Ctrl held: no drag, the click picks (`clickTile`).
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-    // No drag while a save is out: a conflict merges under the save, and a
-    // drag that ended on the old base would put the merged tiles back.
     const draft = this.host.draft;
     if (draft === undefined) return;
     this.host.swallowTileClick = false;
-    // A plain press on one of a pick of several keeps the pick and drags all
+    // A plain press on one of a pick of several keeps the pick and carries all
     // of it (a click without a drag still collapses it, in `clickTile`); on a
     // tile outside the pick it collapses to that tile, as a plain click does,
-    // and drags it alone. A finger drags only a picked tile.
+    // and carries it alone.
     const group = this.host.multiPicked && this.host.isPicked(tileId);
     const selected = group || (sameWatchId(tileId, this.host.selectedTileId) && !this.host.multiPicked);
     if (e.pointerType === "touch" && !selected) return;
@@ -221,17 +240,11 @@ export class EditorGestures {
     const button = e.currentTarget as HTMLElement;
     if (page === undefined || tile === undefined) return;
     if (!selected) this.host.selectTile(tileId);
-    const members = group
-      ? this.host.pickedIds(page).flatMap((id) => {
-        const t = this.host.tileOn(page, id);
-        return t === undefined ? [] : [{ id, rect: watchTileRect(t) }];
-      })
-      : [];
     const box = button.getBoundingClientRect();
-    const screen = this.host.screenEl()?.getBoundingClientRect();
     this.host.gesture = {
       kind: "move",
       pointerId: e.pointerId,
+      keys: e.pointerType !== "touch",
       pageId: watchPageId(page),
       tileId,
       startX: e.clientX,
@@ -241,11 +254,12 @@ export class EditorGestures {
       started: false,
       grab: { x: e.clientX - box.left, y: e.clientY - box.top },
       rect: watchTileRect(tile),
-      left: screen ? box.left - screen.left : 0,
-      top: screen ? box.top - screen.top : 0,
+      ids: group ? this.host.pickedIds(page) : [tileId],
+      keepSizes: e.altKey,
+      words: "",
+      shownWords: "",
       captured: this.host.capture(button, e.pointerId),
       baseVersion: draft.baseVersion,
-      ...(members.length >= 2 ? { group: members } : {}),
     };
     this.armWindow();
   }
@@ -272,6 +286,7 @@ export class EditorGestures {
     this.host.gesture = {
       kind: "part",
       pointerId: e.pointerId,
+      keys: e.pointerType !== "touch",
       pageId: watchPageId(page),
       tileId,
       startX: e.clientX,
@@ -292,22 +307,25 @@ export class EditorGestures {
     this.armWindow();
   }
 
+  /** A press on an edge or the corner of the selected tile. */
   onHandlePointerDown(e: PointerEvent, handle: WatchResizeHandle): void {
     e.stopPropagation();
     if (e.button !== 0 || !e.isPrimary || this.host.gesture || this.host.editingOff()) return;
     e.preventDefault();
     const draft = this.host.draft;
-    if (draft === undefined) return;
     const page = this.host.currentPage();
     const tileId = this.host.selectedTileId;
     const tile = page === undefined || tileId === undefined ? undefined : this.host.tileOn(page, tileId);
     const screen = this.host.screenEl();
-    if (page === undefined || tileId === undefined || tile === undefined || !screen) return;
-    const rect = screen.getBoundingClientRect();
+    const measured = screen ? this.measuredGrid(screen, this.host.previewKind) : undefined;
+    if (draft === undefined || page === undefined || tileId === undefined || tile === undefined || measured === undefined) return;
     const startRect = watchTileRect(tile);
+    const box = cellRectPx(measured.grid, startRect);
+    const local = { x: e.clientX - measured.rect.left, y: e.clientY - measured.rect.top };
     this.host.gesture = {
       kind: "resize",
       pointerId: e.pointerId,
+      keys: e.pointerType !== "touch",
       pageId: watchPageId(page),
       tileId,
       startX: e.clientX,
@@ -317,9 +335,10 @@ export class EditorGestures {
       started: false,
       handle,
       startRect,
-      basePage: page,
-      startLocal: { x: e.clientX - rect.left, y: e.clientY - rect.top },
-      rect: startRect,
+      startAt: pointInCells(measured.grid, local.x, local.y),
+      off: { x: local.x - (handle === "left" ? box.left : box.left + box.width), y: local.y - (handle === "top" ? box.top : box.top + box.height) },
+      onlyThis: e.altKey,
+      shownWords: "",
       captured: this.host.capture(e.currentTarget, e.pointerId),
       baseVersion: draft.baseVersion,
     };
@@ -335,12 +354,14 @@ export class EditorGestures {
     this.host.context.flushPending();
   };
 
-  /** Whether the draft's base moved since a gesture began. Saves are held
-   * off during gestures and reloads wait for their end, so this is the last
-   * guard: such a gesture is cancelled, never committed on the old base. */
-  private baseMoved(baseVersion: number): boolean {
+  /** Whether a change from elsewhere ended the gesture: the tile it holds is
+   * gone, or a part drag's base moved. Any other change is taken along, since
+   * a drag reads the page as it stands. */
+  private stopped(g: Gesture): boolean {
     const draft = this.host.draft;
-    if (draft !== undefined && draft.baseVersion === baseVersion) return false;
+    const page = this.host.currentPage();
+    const there = draft !== undefined && page !== undefined && sameWatchId(watchPageId(page), g.pageId) && this.host.tileOn(page, g.tileId) !== undefined;
+    if (there && (g.kind !== "part" || draft.baseVersion === g.baseVersion)) return false;
     this.cancelGestures();
     this.host.note = { kind: "warn", text: "The pages changed while you were dragging, so the drag was stopped. Try it again." };
     return true;
@@ -349,30 +370,50 @@ export class EditorGestures {
   onPointerMove = (e: PointerEvent): void => {
     const g = this.host.gesture;
     if (g && e.pointerId === g.pointerId) {
-      if (this.baseMoved(g.baseVersion)) return;
+      if (this.stopped(g)) return;
       g.clientX = e.clientX;
       g.clientY = e.clientY;
       if (g.kind === "part") g.free = e.altKey;
+      else if (g.kind === "move") g.keepSizes = e.altKey;
+      else g.onlyThis = e.altKey;
       if (!g.started) {
         if (!pastDragThreshold(e.clientX - g.startX, e.clientY - g.startY)) return;
         g.started = true;
         this.host.closePicker(false);
         // A part stays inside its tile: nothing to scroll to.
-        if (g.kind !== "part") this.startAutoScroll();
+        if (g.kind !== "part") {
+          this.host.endCoach();
+          this.startAutoScroll();
+          this.host.requestUpdate();
+        }
       }
       e.preventDefault();
       this.trackGesture();
     }
   };
 
+  /** Option or Alt pressed or let go while a tile is held: the page shows the
+   * other way at once. */
+  private onOptionKey = (e: KeyboardEvent): void => {
+    const g = this.host.gesture;
+    if (e.key !== "Alt" || g === undefined || g.kind === "part" || !g.started) return;
+    e.preventDefault();
+    const down = e.type === "keydown";
+    if (g.kind === "move") g.keepSizes = down;
+    else g.onlyThis = down;
+    if (!this.stopped(g)) this.trackGesture(true);
+  };
+
   onPointerUp = (e: PointerEvent): void => {
     const g = this.host.gesture;
     if (g && e.pointerId === g.pointerId) {
-      if (this.baseMoved(g.baseVersion)) return;
+      if (this.stopped(g)) return;
+      // Where the pointer is now, not where it last rested.
+      if (g.started && g.kind !== "part") this.trackGesture(true);
       this.endGesture();
-      if (g.started && g.kind === "move" && g.group !== undefined) {
-        // The click after this pointer up lands on a picked tile; it is the
-        // drag's, not a plain click that would collapse the pick.
+      if (g.started && g.kind === "move") {
+        // The click after this pointer up lands on the carried tile; it is the
+        // drag's, not a plain click.
         this.host.swallowTileClick = true;
         setTimeout(() => { this.host.swallowTileClick = false; }, 0);
       }
@@ -390,9 +431,9 @@ export class EditorGestures {
     this.onLostCapture(e);
   };
 
-  /** Follow the pointer: where the dragged tile is, what dropping it would
-   * do; or the rectangle a handle asks for and the page it would leave. */
-  private trackGesture(): void {
+  /** Follow the pointer: what a drop here would do, shown once the pointer has
+   * rested (`now`: at once); or the size an edge asks for. */
+  private trackGesture(now = false): void {
     const g = this.host.gesture;
     if (g?.kind === "part") {
       // The part from where it was by the pointer's travel, snapped, as the
@@ -421,39 +462,89 @@ export class EditorGestures {
     const page = this.host.currentPage();
     const measured = screen ? this.measuredGrid(screen, this.host.previewKind) : undefined;
     if (!measured || page === undefined) return;
-    const { grid, rect } = measured;
-    const local = { x: g.clientX - rect.left, y: g.clientY - rect.top };
-    if (g.kind === "move") {
-      const corner = draggedCorner(local, g.grab);
-      const size = cellRectPx(grid, g.rect);
-      // The picture stays over the screen sideways, so the card never grows
-      // a scroll bar under the drag; the cell is clamped the same way.
-      g.left = Math.max(0, Math.min(rect.width - size.width, corner.left));
-      g.top = Math.max(0, corner.top);
-      const cell = nearestCell(grid, g.left, g.top, g.rect.colSpan);
-      // No deeper than the phone's editor draws, however long the auto
-      // scroll runs.
-      g.cell = { ...cell, row: Math.min(cell.row, Math.max(0, WATCH_EDITOR_MAX_ROWS - g.rect.rowSpan)) };
-      if (g.group !== undefined) {
-        // A pick of several moves by the grabbed tile's delta; it never swaps.
-        g.pointerTileId = undefined;
-        g.outcome = this.groupDropOutcome(g, g.cell);
-        this.host.requestUpdate();
-        return;
-      }
-      const under = watchTileAtCell(page, cellAtPx(grid, local.x, local.y));
-      const underId = under === undefined ? "" : tileIdOf(under);
-      g.pointerTileId = underId !== "" && !sameWatchId(underId, g.tileId) ? underId : undefined;
-      g.outcome = watchDropOutcome(page, g.tileId, g.cell, g.pointerTileId);
-    } else {
-      const delta = cellDelta(grid, local.x - g.startLocal.x, local.y - g.startLocal.y);
-      const asked = watchResizeHandleRect(g.startRect, g.handle, delta) ?? g.rect;
-      if (g.preview === undefined || !sameRect(asked, g.rect)) {
-        g.rect = asked;
-        g.preview = previewWatchTileResize(g.basePage, g.tileId, asked, g.basePage);
-      }
+    const local = { x: g.clientX - measured.rect.left, y: g.clientY - measured.rect.top };
+    if (g.kind === "move") this.trackMove(g, page, measured.grid, local, now);
+    else this.trackResize(g, page, measured.grid, local);
+  }
+
+  private trackMove(g: MoveGesture, page: WatchPage, grid: StageGrid, local: { x: number; y: number }, now: boolean): void {
+    const on = this.host.movePage(page);
+    const id = moveIdOf(g.tileId);
+    const at = on.tiles.find((t) => t.id === id);
+    if (at === undefined) return;
+    const corner = draggedCorner(local, g.grab);
+    const held = cornerInCells(grid, corner.left, corner.top);
+    const finger = pointInCells(grid, local.x, local.y);
+    const ids = g.ids.map(moveIdOf);
+    g.plan = planMove(page, on, ids.length > 1
+      ? { do: "dropMany", ids, cols: Math.round(held.left - at.col), rows: Math.round(held.top - at.row), y: finger.y }
+      : { do: "drop", id, ...finger, ...held, ...(g.keepSizes ? { keepSizes: true } : {}) });
+    g.words = dropWords(g.plan, on, { ids, keepSizes: g.keepSizes, key: OPTION_KEY, nameOf: this.host.moveNames(page) });
+    this.placeOver();
+    if (g.shown !== undefined && g.words === g.shownWords && samePlaces(g.plan, g.shown)) {
+      this.stopRest();
+      return;
+    }
+    if (now) {
+      this.showPlan(g);
+      return;
+    }
+    // A step that asks for the same new place keeps the rest it has had.
+    if (this.restTimer !== undefined && this.resting !== undefined && this.resting.words === g.words && samePlaces(g.plan, this.resting.plan)) return;
+    this.stopRest();
+    this.resting = { plan: g.plan, words: g.words };
+    this.restTimer = setTimeout(() => {
+      this.restTimer = undefined;
+      if (this.host.gesture === g) this.showPlan(g);
+    }, DROP_REST_MS);
+  }
+
+  /** The place the pointer rests on, not shown yet. */
+  private resting?: { plan: PlannedMove; words: string };
+
+  private showPlan(g: MoveGesture): void {
+    this.stopRest();
+    if (g.plan === undefined) return;
+    g.shown = g.plan;
+    g.shownWords = g.words;
+    this.host.requestUpdate();
+  }
+
+  private stopRest(): void {
+    if (this.restTimer !== undefined) clearTimeout(this.restTimer);
+    this.restTimer = undefined;
+    this.resting = undefined;
+  }
+
+  private trackResize(g: ResizeGesture, page: WatchPage, grid: StageGrid, local: { x: number; y: number }): void {
+    const on = this.host.movePage(page);
+    const id = moveIdOf(g.tileId);
+    const side = HANDLE_SIDES[g.handle];
+    const at = pointInCells(grid, local.x, local.y);
+    const wide = side !== "top" && side !== "bottom";
+    const tall = side !== "left" && side !== "right";
+    const cols = wide ? Math.round(at.x - g.startAt.x) : 0;
+    const rows = tall ? Math.round(at.y - g.startAt.y) : 0;
+    g.shown = planMove(page, on, { do: "pull", id, side, cols, rows, ...(g.onlyThis ? { onlyThis: true } : {}) });
+    g.shownWords = pullWords(g.shown, on, id, side);
+    const place = g.shown.result.places[id];
+    if (place !== undefined) {
+      // The edge under the pointer, held within half a cell of where the tile
+      // will end.
+      const to = cellRectPx(grid, place);
+      const near = (v: number, end: number, reach: number) => Math.max(end - reach, Math.min(end + reach, v));
+      const across = grid.step / 2;
+      const down = (rowTopPx(grid, place.row + 1) - rowTopPx(grid, place.row)) / 2;
+      const x = local.x - g.off.x;
+      const y = local.y - g.off.y;
+      const left = side === "left" ? near(x, to.left, across) : to.left;
+      const right = side === "right" || side === "corner" ? near(x, to.left + to.width, across) : to.left + to.width;
+      const top = side === "top" ? near(y, to.top, down) : to.top;
+      const bottom = side === "bottom" || side === "corner" ? near(y, to.top + to.height, down) : to.top + to.height;
+      g.box = { left, top, width: Math.max(20, right - left), height: Math.max(16, bottom - top) };
     }
     this.host.requestUpdate();
+    this.placeOver();
   }
 
   private finishGesture(g: Gesture): void {
@@ -465,33 +556,18 @@ export class EditorGestures {
       return;
     }
     if (g.kind === "move") {
-      if (g.cell === undefined || g.outcome === undefined) return;
-      if (g.group !== undefined) {
-        this.finishGroupMove(document, g, g.cell, g.group);
-        return;
-      }
-      if (g.outcome.kind === "move" || g.outcome.kind === "swap") {
-        this.host.edit(dropWatchTile(document, g.pageId, g.tileId, g.cell, g.pointerTileId));
-      } else if (g.outcome.kind === "none" && g.cell.row + g.rect.rowSpan > WATCH_EDITOR_MAX_ROWS) {
-        this.host.refuseGesture(`${PAGE_END_TEXT} A tile this high cannot go that far down.`);
-      }
+      if (g.plan === undefined || !this.host.applyMove(g.plan, { offerKeep: true })) return;
+      // The pick stays, the grabbed tile its primary, brought into view.
+      if (this.host.isPicked(g.tileId)) this.host.selectedTileId = g.tileId;
+      this.host.revealTile = true;
       return;
     }
-    const preview = g.preview;
-    if (preview === undefined || sameRect(g.rect, g.startRect)) return;
-    if (preview.refused === "end") {
-      this.host.refuseGesture(`${PAGE_END_TEXT} That size would push a tile below it past the end, so the tile kept its size.`);
-      return;
-    }
-    if (preview.overlaps) {
-      this.host.refuseGesture("That size would cover a tile above or beside it, so the tile kept its size.");
-      return;
-    }
-    if (this.host.edit(resizeWatchTile(document, g.pageId, g.tileId, g.rect, { baseline: g.basePage }))) this.noteResizeLoss(g, preview.page);
+    const before = this.host.currentPage();
+    if (g.shown !== undefined && this.host.applyMove(g.shown) && before !== undefined) this.noteResizeLoss(g, before, g.shown.page);
   }
 
   /** Say what a resize took from its tile, over the tile's settings. */
-  private noteResizeLoss(g: ResizeGesture, after: WatchPage): void {
+  private noteResizeLoss(g: ResizeGesture, before: WatchPage, after: WatchPage): void {
     const model = (page: WatchPage) => {
       const tile = watchPageTiles(page).find((t) => sameWatchId(tileIdOf(t), g.tileId));
       if (tile === undefined) return undefined;
@@ -503,7 +579,7 @@ export class EditorGestures {
       }, tile)?.model;
     };
     const tile = watchPageTiles(after).find((t) => sameWatchId(tileIdOf(t), g.tileId));
-    const said = arrangeResizeNote(model(g.basePage), model(after), normalizeTileArrange(tile?.arrange));
+    const said = arrangeResizeNote(model(before), model(after), normalizeTileArrange(tile?.arrange));
     const document = this.host.draft?.document;
     if (said === undefined || document === undefined) return;
     this.host.resizeLoss = { tileId: g.tileId, text: said, document };
@@ -522,40 +598,62 @@ export class EditorGestures {
     </div></div>`;
   }
 
-  /** What dropping a pick of several would do: `same` with no delta, `move`
-   * when every picked tile may go (`canMoveWatchTilesBy`), else `none`. Never
-   * a swap. `cell` is the grabbed tile's target. */
-  groupDropOutcome(g: MoveGesture, cell: WatchCell): WatchDropOutcome {
-    const { dcols, drows } = moveDelta(g, cell);
-    if (dcols === 0 && drows === 0) return { kind: "same", cell };
-    const document = this.host.draft?.document;
-    const ids = (g.group ?? []).map((m) => m.id);
-    const ok = document !== undefined && canMoveWatchTilesBy(document, g.pageId, ids, dcols, drows);
-    return { kind: ok ? "move" : "none", cell };
+  // ── what is drawn over the editor ──────────────────────────────────────
+
+  /** The line at the stage's top while a tile is held: the key that changes
+   * what it does. Only for a mouse or a pen. */
+  hint(): string | undefined {
+    const g = this.gesture;
+    if (g === undefined || !g.started || !g.keys) return undefined;
+    if (g.kind === "resize") return g.onlyThis ? undefined : `Hold ${OPTION_KEY} to change only this tile`;
+    if (g.kind === "part" || g.ids.length > 1 || g.keepSizes) return undefined;
+    return g.shown?.result.sized === true && g.shown.result.keep !== undefined ? `Hold ${OPTION_KEY} to keep both sizes` : undefined;
   }
 
-  /** Drop a pick of several: every picked tile moved by the grabbed tile's
-   * delta, in one edit (one undo step). The pick stays, the grabbed tile its
-   * primary, brought into view. A refused drop changes nothing. */
-  private finishGroupMove(document: WatchPagesDocument, g: MoveGesture, cell: WatchCell, group: readonly { id: string; rect: WatchRect }[]): void {
-    const { dcols, drows } = moveDelta(g, cell);
-    if (dcols === 0 && drows === 0) return;
-    const next = moveWatchTilesBy(document, g.pageId, group.map((m) => m.id), dcols, drows);
-    if (next === undefined) {
-      if (group.some((m) => m.rect.row + drows + m.rect.rowSpan > WATCH_EDITOR_MAX_ROWS)) {
-        this.host.refuseGesture(`${PAGE_END_TEXT} These tiles cannot go that far down.`);
-      }
-      return;
+  /** The carried tile and the words beside the pointer, over the whole editor
+   * so nothing cuts them off. Where they stand is set on the box itself
+   * (`placeOver`), which the template never binds, so following the pointer
+   * draws nothing again. */
+  renderOver(): TemplateResult | typeof nothing {
+    const g = this.gesture;
+    if (g === undefined || !g.started || g.kind === "part") return nothing;
+    const carried = g.kind === "move" ? this.carried : undefined;
+    return html`<div class="pe-over">
+      ${carried === undefined || g.kind !== "move" ? nothing : html`<div class="pe-carry" aria-hidden="true"
+        style=${`width:${carried.width}px;height:${carried.height}px;border-radius:${carried.radius}px`}>${carried.face}${g.ids.length > 1 ? html`<b class="pe-carry-n">${g.ids.length}</b>` : nothing}</div>`}
+      ${g.shownWords === "" ? nothing : html`<div class="pe-tag" role="status">${g.shownWords}</div>`}
+    </div>`;
+  }
+
+  /** Put the carried tile and the words where the pointer is. */
+  placeOver(): void {
+    const g = this.gesture;
+    if (g === undefined || !g.started || g.kind === "part") return;
+    const over = this.host.renderRoot?.querySelector?.<HTMLElement>(".pe-over");
+    if (over == null || typeof over.getBoundingClientRect !== "function") return;
+    const box = over.getBoundingClientRect();
+    const x = g.clientX - box.left;
+    const y = g.clientY - box.top;
+    if (g.kind === "move") {
+      over.style.setProperty("--pe-cx", `${x - g.grab.x}px`);
+      over.style.setProperty("--pe-cy", `${y - g.grab.y}px`);
     }
-    if (!this.host.edit(next)) return;
-    if (this.host.isPicked(g.tileId)) this.host.selectedTileId = g.tileId;
-    this.host.revealTile = true;
+    const tag = over.querySelector<HTMLElement>(".pe-tag");
+    if (tag === null) return;
+    // Right of the pointer, left of it near the edge, over a finger.
+    const wide = tag.offsetWidth;
+    const across = x + wide + 26 > box.width ? x - wide - 16 : x + 18;
+    const down = y + (g.keys ? 16 : -64);
+    over.style.setProperty("--pe-tx", `${Math.max(6, Math.min(box.width - wide - 6, across))}px`);
+    over.style.setProperty("--pe-ty", `${Math.max(6, Math.min(box.height - 38, down))}px`);
   }
 
   endGesture(): void {
     const g = this.host.gesture;
     if (!g) return;
     this.host.gesture = undefined;
+    this.carried = undefined;
+    this.stopRest();
     this.release(g.captured, g.pointerId);
     this.stopAutoScroll();
     this.disarmWindow();

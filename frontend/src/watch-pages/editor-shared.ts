@@ -9,6 +9,9 @@ import { type TileArrange, encodeTileArrange } from "./one-look/arrange.js";
 
 export const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
+/** The key that keeps sizes while a tile is dragged, as this computer names it. */
+export const OPTION_KEY = IS_MAC ? "Option" : "Alt";
+
 /** A tile drawn large in the settings is never past this scale, so a small
  * tile does not read as a big one. */
 export const HEAD_TILE_MAX_SCALE = 3;

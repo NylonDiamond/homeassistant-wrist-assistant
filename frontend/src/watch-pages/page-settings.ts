@@ -310,7 +310,11 @@ export function watchPageTryLabel(uiState: Map<string, unknown>, document: Watch
   return triedPageOf(uiState, document, pageId)?.label;
 }
 
-function tryPageEdit(sh: TileSettingsHost, edit: (d: WatchPagesDocument) => WatchPagesDocument, label: string): void {
+/** What a try needs of its host. */
+type TryHost = Pick<WatchPagesEditorHost, "uiState" | "document" | "pageId" | "requestUpdate">;
+
+/** Draw the page as `edit` would leave it, named `label` on the stage's pill. */
+export function tryPageEdit(sh: TryHost, edit: (d: WatchPagesDocument) => WatchPagesDocument, label: string): void {
   const was = triedPageOf(sh.uiState, sh.document, sh.pageId);
   if (was?.label === label) return;
   const page = findWatchPage(edit(sh.document), sh.pageId);
@@ -319,7 +323,7 @@ function tryPageEdit(sh: TileSettingsHost, edit: (d: WatchPagesDocument) => Watc
   sh.requestUpdate();
 }
 
-function endPageTry(sh: TileSettingsHost): void {
+export function endPageTry(sh: TryHost): void {
   if (sh.uiState.delete(PAGE_TRY_KEY)) sh.requestUpdate();
 }
 

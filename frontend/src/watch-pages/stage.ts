@@ -105,6 +105,25 @@ export function cellAtPx(grid: StageGrid, x: number, y: number): WatchCell {
   return { col: Math.floor((x - grid.left) / grid.step), row: rowAtPx(grid, y - grid.top, true) };
 }
 
+/** A point in cells from the page's top left, with its fractions: the line
+ * between two rows (or columns) is a whole number, in the middle of the gap.
+ * What the moving rules take a finger as (`page-moves.ts`). */
+export function pointInCells(grid: StageGrid, x: number, y: number): { x: number; y: number } {
+  const corner = cornerInCells(grid, x + grid.spacing / 2, y + grid.spacing / 2);
+  return { x: corner.left, y: corner.top };
+}
+
+/** A tile's top left corner in cells, with its fractions: a whole number where
+ * a cell begins. */
+export function cornerInCells(grid: StageGrid, left: number, top: number): { left: number; top: number } {
+  const down = top - grid.top;
+  const across = (left - grid.left) / grid.step;
+  if (grid.fit === undefined || down < 0) return { left: across, top: down / rowStep(grid) };
+  const row = rowAtPx(grid, down, true);
+  const from = rowTopPx(grid, row);
+  return { left: across, top: row + (down - from) / (rowTopPx(grid, row + 1) - from) };
+}
+
 /** The cell nearest a dragged tile's top left corner, kept inside the grid
  * for a tile `colSpan` columns wide: rows from 0 down, columns 0 to
  * `12 - colSpan`. */

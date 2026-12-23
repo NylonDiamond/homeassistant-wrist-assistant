@@ -19,12 +19,11 @@ import { REFERENCE_CASE, caseForScreenSize } from "../renderer.js";
 import { type TestControl, testControlFor } from "../test-controls.js";
 import { uiIcon } from "../ui-icons.js";
 import { deviceWord } from "./devices.js";
-import { type WatchRect, type WatchResizeHandle, WATCH_EDITOR_MAX_ROWS, lastFreeWatchCell, sameWatchId, watchTileRect } from "./edit.js";
+import { type WatchRect, type WatchResizeHandle, WATCH_EDITOR_MAX_ROWS, sameWatchId, watchTileRect } from "./edit.js";
 import {
   type PlacedWatchTile,
   type WatchPage,
   type WatchPageTile,
-  WATCH_GRID_COLUMNS,
   isMapWatchPage,
   isSmartWatchPage,
   isVirtualTileKind,
@@ -57,7 +56,7 @@ import {
   watchTileHidden,
   watchTileSymbol,
 } from "./preview.js";
-import { WATCH_TILE_DEFAULTS, watchAddThemeOf, watchKindColor } from "./tile-new.js";
+import { watchAddThemeOf, watchKindColor } from "./tile-new.js";
 import { renderWatchClock, watchPreviewLayout, watchPreviewSideInset, watchPreviewTopInset } from "./preview.js";
 import { WATCH_CROWN_RATIO } from "../watch-frame.js";
 import { PHONE_STAGE_ZOOM, phonePagesScreen } from "../phone-frame.js";
@@ -83,25 +82,26 @@ import {
   stageZoomLabel,
   stageZoomOut,
 } from "./stage.js";
-import { WATCH_BAND_RATIO, screenTitleText, screenWord, withArrange, tileIdOf, NO_TILES_TEXT } from "./editor-shared.js";
-import { type MoveGesture, moveDelta } from "./editor-gestures.js";
+import { WATCH_BAND_RATIO, screenTitleText, screenWord, withArrange, tileIdOf, IS_MAC, NO_TILES_TEXT, OPTION_KEY } from "./editor-shared.js";
+import { type MoveGesture, type CarriedTile, type ResizeGesture, gesturePage } from "./editor-gestures.js";
+import { type OpenSpot, openSpots } from "./page-moving.js";
 import type { WaPageEditor } from "./page-editor.js";
 
 /** What the stage reads and sets on `<wa-page-editor>`. */
 export type EditorStageHost = Pick<WaPageEditor,
   | "addTileOpen" | "asOnWatch" | "barDevicesOpen" | "barFold" | "barHost" | "barInlineNeed" | "behavior"
-  | "busy" | "clickTile" | "coachDone" | "commitTestValue" | "currentPage" | "draft" | "drawnScales" | "edit"
+  | "busy" | "clickTile" | "coachDone" | "commitTestValue" | "currentPage" | "draft" | "drawnPageId" | "drawnScales" | "edit"
   | "editableTilePage" | "editingOff" | "editingValue" | "endCoach" | "framedPageId"
   | "gesture" | "gestures" | "goToHeadPart" | "hass" | "headPartAtClick" | "helpOn" | "homeMapDoc"
   | "hoverState" | "icons" | "isPicked" | "layoutArrange" | "item" | "lib" | "linkDevices" | "linkKind"
-  | "liveStates" | "memoIcons" | "multiPicked" | "narrow" | "onTilePointerDown" | "openAddTile" | "pageTray"
+  | "liveStates" | "memoIcons" | "movePage" | "multiPicked" | "narrow" | "onTilePointerDown" | "openAddTile" | "pageTray"
   | "peekStageTile" | "phoneLayoutOf" | "phonePlatform" | "phoneWord" | "phones" | "photoGlow" | "photoOn"
   | "photoOnMask" | "photoSize" | "photoUrl" | "pickTileWithNoId" | "pickerCatalog"
-  | "pictureOwnerOf" | "pressedSelected" | "previewKind" | "previewStates" | "renderFitSwitch" | "renderRoot"
+  | "pictureOwnerOf" | "pressedSelected" | "previewKind" | "previewStates" | "renderFitState" | "renderRoot"
   | "renderTileGapChoice" | "requestUpdate" | "revealTile" | "screenLookVersion" | "screenNames"
   | "scrub" | "selectTile" | "selectedPageId" | "selectedSmartRuleId" | "selectedTileId"
   | "setLive" | "setTestValue" | "setZoom" | "stacked" | "stageFit" | "stageGeom"
-  | "stageHoverTileId" | "stageScale" | "swallowTileClick" | "templateRenders" | "testStates" | "testedIds"
+  | "stageHoverTileId" | "stageScale" | "stageToast" | "closeToast" | "swallowTileClick" | "templateRenders" | "testStates" | "testedIds"
   | "tileOn" | "uiState" | "untickAsk" | "updateComplete" | "viewName" | "wholePage" | "zoom">;
 
 const STAGE_WATCH_END_TEXT = "The mark beside the watch shows where its screen ends. The page scrolls on below it.";
@@ -135,16 +135,17 @@ export function stageHiddenText(reason: StageHiddenReason): string {
 
 const HANDLES: readonly WatchResizeHandle[] = ["left", "right", "top", "bottom", "bottomRight"];
 
-/** The handles a selected tile of this size shows. A tile under two and a
- * half units across has no room for two side handles that do not cover its
- * content, so it keeps the right one (and the corner); the same for the top
- * on a short tile. Each axis keeps one handle and the corner does both. */
-function shownHandles(box: { width: number; height: number }, grid: StageGrid, dragged?: WatchResizeHandle): WatchResizeHandle[] {
-  const narrow = box.width < grid.unit * 2.5;
-  const short = box.height < grid.unit * 2.5;
-  // The handle being dragged stays, however small the tile gets: it holds
-  // the pointer capture, and losing it would end the drag.
-  return HANDLES.filter((h) => h === dragged || (!(h === "left" && narrow) && !(h === "top" && short)));
+/** The handles a selected tile shows: every side and the corner, but no left
+ * one on a tile that begins at the page's left edge, and on one a cell and a
+ * half across or less only the right one, where two would cover it; the same
+ * for the top. None on a header, which is always the page's whole width. */
+function shownHandles(tile: WatchPageTile, box: { width: number; height: number }, grid: StageGrid, dragged?: WatchResizeHandle): WatchResizeHandle[] {
+  if (tileKind(tileEntityId(tile)) === "divider") return [];
+  const noLeft = watchTileRect(tile).col === 0 || box.width < grid.unit * 1.6;
+  const noTop = box.height < grid.unit * 1.6;
+  // The handle being dragged stays, wherever the tile goes: it holds the
+  // pointer capture, and losing it would end the drag.
+  return HANDLES.filter((h) => h === dragged || (!(h === "left" && noLeft) && !(h === "top" && noTop)));
 }
 
 /** Where a tile is drawn on the edit grid: as stored, but one stored past
@@ -244,7 +245,7 @@ export function renderStage(host: EditorStageHost, page: WatchPage, pages: reado
     : empty ? NO_TILES_TEXT
     : undefined;
   const help = !host.helpOn || smart || map || asOnWatch || empty ? undefined
-    : "Click a tile to change it, Shift or Cmd-click to pick several. Drag a tile to move it, or onto another tile to swap the two; drag an edge or the corner of the selected tile to resize it. Arrow keys move the selected tile, Tab picks the next one. Hidden tiles and spacers show with a dashed edge.";
+    : `Click a tile to change it, Shift or ${IS_MAC ? "Cmd" : "Ctrl"}-click to pick several. Drag a tile to move it: onto another tile the two trade places, between two rows it gets a row of its own, at another tile's side it sits beside it. Pull an edge or the corner to resize it. Hold ${OPTION_KEY} to keep sizes. Arrow keys move the selected tile, Shift and an arrow resize it, Tab picks the next one. Hidden tiles and spacers show with a dashed edge.`;
   const fold = scrolls && host.helpOn;
   const settings: TemplateResult[] = [];
   const canvas = html`<div class="card canvas-card lit pe-canvas" aria-label="Page">
@@ -258,6 +259,7 @@ export function renderStage(host: EditorStageHost, page: WatchPage, pages: reado
       <div class="pe-stage-body">
         ${renderDevice(host, page, input, kind, smart || map || asOnWatch ? renderWatchPagePreview(input) : renderEditScreen(host, page, input, kind), settings)}
       </div>
+      ${renderStageToast(host)}
       <div class="pe-dock-area">
         ${renderStageTools(host, headers, smart, phone, renderLiveStrip(host, page, tile))}
       </div>
@@ -277,9 +279,12 @@ function renderTryPill(host: EditorStageHost): TemplateResult | typeof nothing {
   return label === undefined ? nothing : html`<div class="pe-try-pill" role="status">${uiIcon("show")}<span>Previewing ${label} · click to keep</span></div>`;
 }
 
-/** The note over the stage for someone new to it: a tile is clicked to
- * edit it. Gone for good after the first click on a tile, or its Close. */
+/** The note over the stage: while a tile is held, the key that changes what it
+ * does; else, for someone new to it, that a tile is clicked to edit it, gone
+ * for good after the first click on a tile, or its Close. */
 function renderCoach(host: EditorStageHost, page: WatchPage): TemplateResult | typeof nothing {
+  const hint = host.gestures.hint();
+  if (hint !== undefined) return html`<div class="pe-coach pe-coach-hint" role="note"><span>${hint}</span></div>`;
   if (host.coachDone || !host.editableTilePage(page) || watchPageTiles(page).length === 0 || host.asOnWatch) return nothing;
   if (watchTryLabel(host.uiState, host.draft?.document) !== undefined || watchPageTryLabel(host.uiState, host.draft?.document, host.selectedPageId) !== undefined) return nothing;
   return html`<div class="pe-coach" role="note">
@@ -287,6 +292,16 @@ function renderCoach(host: EditorStageHost, page: WatchPage): TemplateResult | t
     <span>${host.stacked ? "Tap a tile to edit it." : "Click a tile to edit it. Drag it to move it."}</span>
     <button type="button" class="pe-coach-x" aria-label="Close" title="Close" @click=${() => host.endCoach()}>${uiIcon("close")}</button>
   </div>`;
+}
+
+/** What a move or a delete just did, at the stage's foot, with the one thing
+ * to do about it (`showToast`). */
+function renderStageToast(host: EditorStageHost): TemplateResult | typeof nothing {
+  const toast = host.stageToast;
+  if (toast === undefined) return nothing;
+  const act = toast.action;
+  return html`<div class="pe-stage-toast" role="status"><span>${toast.text}</span>${act === undefined ? nothing
+    : html`<button type="button" @click=${() => { host.closeToast(); act.run(); }}>${act.label}</button>`}</div>`;
 }
 
 /**
@@ -322,8 +337,7 @@ function renderDevice(host: EditorStageHost, page: WatchPage, input: WatchPagePr
 }
 
 export async function openLayout(host: EditorStageHost): Promise<void> {
-  // Fit to screen and tile gap are under More in the
-  // page bar; the tile picked stays picked.
+  // The tile gap and how the page fits are under More in the page bar; the tile picked stays picked.
   host.addTileOpen = false;
   host.pageTray = "more";
   await host.updateComplete;
@@ -385,13 +399,13 @@ function onDeviceClick(host: EditorStageHost, e: MouseEvent): void {
   host.renderRoot.querySelector<HTMLElement>(".pe-screen")?.focus({ preventScroll: true });
 }
 
-/** The device's Layout, under More in the page bar: Fit to screen and, on an
- * iPhone, Tile gap, sharing the preview's input. A map page says what it is
+/** The device's Layout, under More in the page bar: how a one screen page
+ * fits it and, on an iPhone, Tile gap, sharing the preview's input. A map page says what it is
  * instead. */
 function renderScreenSettings(host: EditorStageHost, page: WatchPage, input: WatchPagePreviewInput, screen: WatchScreen): TemplateResult {
   const title = screenTitleText(screen, host.screenNames(screen), host.phonePlatform);
   const status = isMapWatchPage(page) ? (screen === "watch" ? WATCH_MAP_PAGE_WORDS.watchDifference : WATCH_MAP_PAGE_WORDS.phoneDifference) : undefined;
-  const fit = host.renderFitSwitch(page, input, screen);
+  const fit = host.renderFitState(page, input, screen);
   const gap = host.renderTileGapChoice(page, screen);
   const options = status !== undefined || fit !== nothing || gap !== nothing;
   return html`<div class="pe-screen-lines" data-layout-screen=${screen}>
@@ -615,78 +629,64 @@ function renderTestControl(host: EditorStageHost, id: string, name: string, s: H
   </span>`;
 }
 
-/** The page on a flat grid, with every tile a button. While a handle is
- * dragged, the page drawn is the resize's preview, so the pushed tiles move
- * live. */
-/** What the edit screen draws: the page (the resize's preview while a
- * handle is dragged), its grid, and how many rows and pixels it takes. */
+/** What the edit screen draws: the page (as the tile held over it would leave
+ * it, while one is), its grid, and how many rows and pixels it takes. */
 export function editStage(host: EditorStageHost, page: WatchPage, input: WatchPagePreviewInput, on: WatchScreen) {
   const s = input.scale ?? 1.5;
   const screen = input.screen;
   const g = host.gesture?.started ? host.gesture : undefined;
   const move = g?.kind === "move" ? g : undefined;
   const resize = g?.kind === "resize" ? g : undefined;
-  const shown = resize?.preview?.page ?? page;
+  const shown = gesturePage(g) ?? page;
   const topInset = page.fullScreen === true ? 0 : watchPreviewTopInset(input);
   const square = stageGrid(screen.width, topInset, s, watchPreviewSideInset(input));
+  const one = fitsOnScreen(page, on);
   // A Fit to screen page is edited as its device draws it. Its rows are the
   // stored page's, so they hold still under a drag and move at the drop.
-  const fit = fitsOnScreen(page, on)
+  const fit = one
     ? fitPageRows(page, square.unit / s, watchFitHeight(input, page), fitSmallestTile(on))
     : undefined;
   const grid = withFitRows(square, fit);
-  // A pick of several reaches as deep as its lowest tile moved.
-  const reach = move?.cell && move.group !== undefined
-    ? Math.max(...move.group.map((m) => m.rect.row + moveDelta(move, move.cell!).drows + m.rect.rowSpan))
-    : move?.cell ? move.cell.row + move.rect.rowSpan : resize?.preview ? resize.preview.rect.row + resize.preview.rect.rowSpan : 0;
-  // The Add tile spot, at the place a new tile would land on the stored
-  // page. Its rows are kept whether or not it is drawn just now (it hides
-  // while a tile moves or a save runs), so the device never changes height
-  // under the pointer.
-  const slot = addSlotRect(host, page);
+  // The open spots of the stored page. Their rows are kept while they hide (a
+  // tile is held), so the device never changes height under the pointer.
+  const spots = stageSpots(host, page);
+  const onScreen = rowsOnScreen(grid, screen.height * s);
+  const extent = Math.max(watchPageExtent(page), watchPageExtent(shown));
   // Never more rows than an edit may reach: a tile stored past the last
-  // row would otherwise draw a million of them.
-  const rows = Math.min(WATCH_EDITOR_MAX_ROWS, stageRows(watchPageExtent(shown), rowsOnScreen(grid, screen.height * s), Math.max(reach, slot === undefined ? 0 : slot.row + slot.rowSpan)));
+  // row would otherwise draw a million of them. One screen has no rows under
+  // its last tile to drop on.
+  const rows = Math.min(WATCH_EDITOR_MAX_ROWS, one ? Math.max(extent, onScreen) : stageRows(extent, onScreen));
   const gridHeight = rowTopPx(grid, rows) - grid.spacing;
   const height = Math.max(screen.height * s, grid.top + gridHeight);
-  return { s, screen, move, resize, shown, grid, rows, gridHeight, height, slot, scrolls: height > screen.height * s + 0.5 };
+  return { s, screen, move, resize, shown, grid, rows, gridHeight, height, spots, scrolls: height > screen.height * s + 0.5 };
+}
+
+/** The dashed spots to add a tile in (`openSpots`). None where a tile cannot be
+ * added: a smart page, a map page, or Watch view on. */
+function stageSpots(host: EditorStageHost, page: WatchPage): OpenSpot[] {
+  if (isSmartWatchPage(page) || isMapWatchPage(page) || host.editingOff(page)) return [];
+  return openSpots(host.movePage(page), WATCH_EDITOR_MAX_ROWS);
 }
 
 /**
- * Where the dashed "+ Add tile" spot sits: one plain tile's size (the app's
- * own new tile, `WATCH_TILE_DEFAULTS.tile`) after the page's last tile
- * (`lastFreeWatchCell`), which is where `addWatchTile` puts a new tile of
- * that size, so the spot shows where the
- * dialog's tile lands. Undefined where a tile cannot be added: a smart
- * page, a map page, Watch view on, or past the last row an edit may reach.
+ * The dashed spots on the edit screen: every gap between the tiles, and the
+ * end of a page that scrolls. A press on one opens Add a tile, and the tile
+ * picked there lands in it. They are no tiles: nothing on the page holds them,
+ * so they are never picked, dragged, counted or saved, and a press on one never
+ * starts a drag or clears the pick. Not drawn while a tile, an edge or a part
+ * is dragged. A press on a tile that has not moved yet leaves them, so a plain
+ * click on a tile never makes them blink.
  */
-function addSlotRect(host: EditorStageHost, page: WatchPage): WatchRect | undefined {
-  if (isSmartWatchPage(page) || isMapWatchPage(page) || host.editingOff(page)) return undefined;
-  const { colSpan, rowSpan } = WATCH_TILE_DEFAULTS.tile;
-  const cell = lastFreeWatchCell(page, colSpan, rowSpan);
-  if (cell.row + rowSpan > WATCH_EDITOR_MAX_ROWS) return undefined;
-  return { col: cell.col, row: cell.row, colSpan, rowSpan };
-}
-
-/**
- * The dashed "+ Add tile" spot on the edit screen (`addSlotRect`): one
- * tile's cell drawn in the accent, the stage's way to the Add a tile view.
- * It is no tile: nothing on the page holds it, so it is never picked,
- * dragged, counted, saved or dropped on, and a press on it never starts a
- * drag or clears the pick. Not drawn while a save runs or while a tile, an
- * edge or a part is dragged, though its rows stay (`editStage`). A
- * press on a tile that has not moved yet leaves it, so a plain click on a
- * tile never makes it blink.
- */
-function renderAddSlot(host: EditorStageHost, grid: StageGrid, slot: WatchRect | undefined): TemplateResult | typeof nothing {
-  // A smart page, a map page and Watch view have no spot (`addSlotRect`).
-  if (slot === undefined || host.gesture?.started === true) return nothing;
-  const box = cellRectPx(grid, slot);
-  const radius = Math.min(box.width, box.height) * 0.18;
-  return html`<button type="button" class="pe-add-slot" title="Add a tile here"
-    style=${`left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;border-radius:${radius}px;font-size:${Math.max(10, Math.min(15, box.height * 0.16))}px`}
-    @pointerdown=${(e: PointerEvent) => e.stopPropagation()}
-    @click=${(e: MouseEvent) => { e.stopPropagation(); host.openAddTile(); }}><b aria-hidden="true">+</b><span>Add tile</span></button>`;
+function renderAddSpots(host: EditorStageHost, grid: StageGrid, spots: readonly OpenSpot[]): TemplateResult | typeof nothing {
+  if (spots.length === 0 || host.gesture?.started === true) return nothing;
+  return html`${spots.map((spot) => {
+    const box = cellRectPx(grid, spot.place);
+    const radius = Math.min(22 * grid.scale, box.height * 0.3);
+    return html`<button type="button" class="pe-add-slot ${spot.end === true ? "end" : ""}" title="Add a tile here" aria-label="Add a tile here"
+      style=${`left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;border-radius:${radius}px`}
+      @pointerdown=${(e: PointerEvent) => e.stopPropagation()}
+      @click=${(e: MouseEvent) => { e.stopPropagation(); host.openAddTile(spot); }}>${uiIcon("plus")}${box.width > 150 ? html`<span>Add a tile</span>` : nothing}</button>`;
+  })}`;
 }
 
 /**
@@ -695,7 +695,7 @@ function renderAddSlot(host: EditorStageHost, grid: StageGrid, slot: WatchRect |
  * its parts.
  */
 function renderEditScreen(host: EditorStageHost, page: WatchPage, input: WatchPagePreviewInput, on: WatchScreen): TemplateResult {
-  const { s, screen, move, resize, shown, grid, rows, gridHeight, height, slot } = editStage(host, page, input, on);
+  const { s, screen, move, resize, shown, grid, rows, gridHeight, height, spots } = editStage(host, page, input, on);
   // The pointer arithmetic reads the grid as drawn here.
   host.stageGeom[on] = { screen, sideInset: watchPreviewSideInset(input), topInset: watchPreviewTopInset(input), fit: grid.fit };
   // The preview's own layout on the flat grid: the same side safe area and
@@ -714,11 +714,7 @@ function renderEditScreen(host: EditorStageHost, page: WatchPage, input: WatchPa
   };
   // The handles are a single tile's: a pick of several is ringed, not sized.
   const selectedPlaced = selected === undefined || host.multiPicked ? undefined : layout.tiles.find((t) => sameWatchId(t.tile.id, selected));
-  const selBox = resize?.preview
-    ? cellRectPx(grid, resize.preview.rect)
-    : selectedPlaced && !move
-      ? cellRectPx(grid, drawnRect(watchTileRect(selectedPlaced.tile)))
-      : undefined;
+  const selBox = resize?.box ?? (selectedPlaced && !move ? cellRectPx(grid, drawnRect(watchTileRect(selectedPlaced.tile))) : undefined);
   const back = previewFramedScreenLayers(input, shown, s, screen, host.photoUrl);
   // The tile faces fade from one look to the next (a color, a glow, a
   // state tried), but not while anything is dragged, a tile, an edge, a
@@ -726,9 +722,15 @@ function renderEditScreen(host: EditorStageHost, page: WatchPage, input: WatchPa
   // draw that changes the scale (a Fit after a resize, a zoom step), where
   // every glow and shadow grows at once.
   const still = host.gesture?.started !== true && !host.scrub.active && host.drawnScales[on] === s;
+  // Tiles glide to a new place, but not when the scale or the page changes,
+  // where every one of them moves at once.
+  const pageId = watchPageId(page);
+  const glides = !host.scrub.active && host.drawnScales[on] === s && host.drawnPageId === pageId;
   host.drawnScales[on] = s;
+  host.drawnPageId = pageId;
+  if (move) host.gestures.carried = carriedTile(host, move, page, input, layout.unit, grid);
   // The grid's cells show only while a tile is moved or resized.
-  return renderPreviewFrame(input, s, html`<div class="wp-screen pe-screen ${move || resize ? "moving" : ""} ${still ? "pe-fades" : ""}" tabindex="-1" role="group"
+  return renderPreviewFrame(input, s, html`<div class="wp-screen pe-screen ${move || resize ? "moving" : ""} ${still ? "pe-fades" : ""} ${glides ? "pe-glide" : ""}" tabindex="-1" role="group"
     data-screen=${on} aria-label=${`${phone ? platformNounTitle(host.phonePlatform) : "Watch"} layout of ${watchPageName(page)}`}
     style=${`width:${width}px;height:${height}px;background:${back.background}`}
     @click=${() => host.selectTile(undefined)}>
@@ -738,19 +740,19 @@ function renderEditScreen(host: EditorStageHost, page: WatchPage, input: WatchPa
     <svg class="pe-cells" width=${width} height=${gridHeight} viewBox=${`0 0 ${width} ${gridHeight}`}
       style=${`top:${grid.top}px`} aria-hidden="true"><path d=${cellsPath(grid, rows, 3 * s)} /></svg>
     ${height > screen.height * s + 0.5 ? renderWatchScreenFold(screen.height * s, phone) : nothing}
-    ${move ? renderMoveGhosts(host, move, shown, grid) : nothing}
-    ${repeat(layout.tiles, keyOf, (placed) => renderStageTile(host, placed, input, layout.unit, grid, move))}
-    ${renderAddSlot(host, grid, slot)}
-    ${selBox ? html`<div class="pe-sel ${resize?.preview?.overlaps ? "no" : ""}" aria-hidden="true"
+    ${renderAddSpots(host, grid, spots)}
+    ${renderGhosts(host, move, resize, shown, grid, input, layout.unit)}
+    ${repeat(layout.tiles, keyOf, (placed) => renderStageTile(host, placed, input, layout.unit, grid, move, resize))}
+    ${selBox && selectedPlaced ? html`<div class="pe-sel ${resize ? "pulled" : ""}" aria-hidden="true"
         style=${`left:${selBox.left}px;top:${selBox.top}px;width:${selBox.width}px;height:${selBox.height}px;${handleSizes(selBox)}`}>
-        ${repeat(shownHandles(selBox, grid, resize?.handle), (h) => h, (h) => html`<span class="pe-handle ${h}" title="Drag to resize"
+        ${repeat(shownHandles(selectedPlaced.tile, selBox, grid, resize?.handle), (h) => h, (h) => html`<span class="pe-handle ${h}" title="Drag to resize"
           @pointerdown=${(e: PointerEvent) => host.gestures.onHandlePointerDown(e, h)}
           @click=${(e: Event) => e.stopPropagation()}></span>`)}
       </div>` : nothing}
   </div>`, `${phone ? platformNounTitle(host.phonePlatform) : "Watch"} showing ${watchPageName(page)}`);
 }
 
-function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: WatchPagePreviewInput, unit: number, grid: StageGrid, move: MoveGesture | undefined): TemplateResult {
+function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: WatchPagePreviewInput, unit: number, grid: StageGrid, move: MoveGesture | undefined, resize: ResizeGesture | undefined): TemplateResult {
   const s = grid.scale;
   const { tile } = placed;
   const id = tileIdOf(tile);
@@ -758,7 +760,9 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
   // the last row is drawn pulled up and cut, as the phone's editor does.
   const stored = watchTileRect(tile);
   const drawn = drawnRect(stored);
-  const box0 = drawn === stored ? undefined : cellRectPx(grid, drawn);
+  // The tile whose edge is pulled is drawn with that edge at the pointer.
+  const pulled = resize !== undefined && sameWatchId(id, resize.tileId) ? resize.box : undefined;
+  const box0 = pulled ?? (drawn === stored ? undefined : cellRectPx(grid, drawn));
   const left = box0?.left ?? placed.x * s;
   const top = box0?.top ?? grid.top + placed.y * s;
   const width = box0?.width ?? placed.width * s;
@@ -772,18 +776,9 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
   // Tinted while it is under the pointer; not while a tile is being
   // dragged, when the ghosts say what will happen.
   const hovered = id !== "" && move === undefined && sameWatchId(id, host.stageHoverTileId);
-  const grabbed = move !== undefined && sameWatchId(id, move.tileId);
-  // A pick of several follows the pointer together: each picked tile
-  // shifts as far as the grabbed one has from its own place.
-  const follower = !grabbed && move?.group !== undefined && id !== "" && move.group.some((m) => sameWatchId(m.id, id));
-  const moving = grabbed || follower;
-  const partner = move?.outcome?.kind === "swap" && sameWatchId(id, move.outcome.targetId);
-  let shift = "";
-  if (grabbed) shift = `transform:translate(${move.left - left}px, ${move.top - top}px);`;
-  else if (follower) {
-    const from = cellRectPx(grid, drawnRect(move.rect));
-    shift = `transform:translate(${move.left - from.left}px, ${move.top - from.top}px);`;
-  }
+  // The tiles being carried stand in the page where they would land, unseen
+  // under their ghosts; the one the pointer holds is drawn over the editor.
+  const lifted = move !== undefined && move.ids.some((m) => sameWatchId(m, id));
   // A part being dragged is drawn where the pointer puts it, the tile
   // otherwise as stored, until the drop writes it.
   const partDrag = host.gesture?.kind === "part" && host.gesture.started && sameWatchId(host.gesture.tileId, id) ? host.gesture : undefined;
@@ -800,7 +795,7 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
   // the watch's, or 22 points in an iPhone's iPhone look
   // (`previewTileCornerRadius`).
   const radius = previewTileCornerRadius(input, width / s, height / s, undefined, unit) * s;
-  const box = `left:${left}px;top:${top}px;width:${width}px;height:${height}px;border-radius:${radius}px;${shift}`;
+  const box = `left:${left}px;top:${top}px;width:${width}px;height:${height}px;border-radius:${radius}px`;
   const spacer = tileKind(tileEntityId(tile)) === "spacer";
   // A tile the watch leaves out now, as Live preview draws the states: faded
   // with a dashed edge and a tag saying why, still there to be picked. Off
@@ -820,7 +815,7 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
       title=${[...names, "This tile has no id yet. Click it to give it one and edit it."].filter((t, i, all) => t !== "" && all.indexOf(t) === i).join(" · ")}
       @click=${(e: MouseEvent) => { e.stopPropagation(); host.pickTileWithNoId(tile); }}>${face}${word}${tag}</button>`;
   }
-  return html`<button type="button" class="pe-tile ${looks} ${selected ? "sel" : ""} ${hovered ? "hov" : ""} ${moving ? "moving" : ""} ${partner ? "partner" : ""} ${inMulti ? "multi" : ""}"
+  return html`<button type="button" class="pe-tile ${looks} ${selected ? "sel" : ""} ${hovered ? "hov" : ""} ${lifted ? "lifted" : ""} ${pulled ? "pulled" : ""} ${inMulti ? "multi" : ""}"
     data-tile=${id} style=${box}
     aria-label=${label !== "" && label !== kindLabel ? `${label}, ${kindLabel}` : kindLabel} aria-pressed=${selected ? "true" : "false"}
     title=${names.filter((t, i, all) => t !== "" && all.indexOf(t) === i).join(" · ")}
@@ -853,35 +848,97 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
     }}>${face}${headParts}${word}${tag}</button>`;
 }
 
-/** Where a drop would put the tile: the target place, green for a move,
- * accent for a swap with where the other tile goes, red when refused. */
-function renderMoveGhosts(host: EditorStageHost, move: MoveGesture, page: WatchPage, grid: StageGrid): TemplateResult | typeof nothing {
-  const outcome = move.outcome;
-  if (outcome === undefined || outcome.kind === "same") return nothing;
-  const box = (b: { left: number; top: number; width: number; height: number }) =>
-    `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`;
-  const kind = outcome.kind === "none" ? "no" : outcome.kind === "swap" ? "swap" : "ok";
-  if (move.group !== undefined) {
-    // One ghost per picked tile, at its own place moved by the grabbed
-    // tile's delta; held inside the columns, so a refused aim off the side
-    // never widens the card.
-    const { dcols, drows } = moveDelta(move, outcome.cell);
-    return html`${move.group.map((m) => {
-      const col = Math.max(0, Math.min(WATCH_GRID_COLUMNS - m.rect.colSpan, m.rect.col + dcols));
-      const row = Math.max(0, m.rect.row + drows);
-      return html`<div class="pe-ghost ${kind}" data-ghost-tile=${m.id} style=${box(cellRectPx(grid, { col, row, colSpan: m.rect.colSpan, rowSpan: m.rect.rowSpan }))}></div>`;
-    })}`;
-  }
-  const at = cellRectPx(grid, { ...outcome.cell, colSpan: move.rect.colSpan, rowSpan: move.rect.rowSpan });
-  let partner: TemplateResult | typeof nothing = nothing;
-  if (outcome.kind === "swap") {
-    const other = host.tileOn(page, outcome.targetId);
-    if (other !== undefined) {
-      const r = watchTileRect(other);
-      partner = html`<div class="pe-ghost swap-to" style=${box(cellRectPx(grid, { ...outcome.targetCell, colSpan: r.colSpan, rowSpan: r.rowSpan }))}></div>`;
+/** The dashes where the tiles being carried would land, and round the size a
+ * pulled tile will take. */
+function renderGhosts(host: EditorStageHost, move: MoveGesture | undefined, resize: ResizeGesture | undefined, shown: WatchPage, grid: StageGrid, input: WatchPagePreviewInput, unit: number): TemplateResult | typeof nothing {
+  const ids = move?.ids ?? (resize?.shown === undefined ? [] : [resize.tileId]);
+  return ids.length === 0 ? nothing : html`${ids.map((id) => {
+    const tile = host.tileOn(shown, id);
+    if (tile === undefined) return nothing;
+    const box = cellRectPx(grid, drawnRect(watchTileRect(tile)));
+    const radius = previewTileCornerRadius(input, box.width / grid.scale, box.height / grid.scale, undefined, unit) * grid.scale;
+    return html`<div class="pe-ghost" data-ghost-tile=${id} aria-hidden="true"
+      style=${`left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;border-radius:${radius}px`}></div>`;
+  })}`;
+}
+
+/** The carried tile's face at the size it was picked up in, for the picture
+ * over the editor (`renderOver`). */
+function carriedTile(host: EditorStageHost, move: MoveGesture, page: WatchPage, input: WatchPagePreviewInput, unit: number, grid: StageGrid): CarriedTile | undefined {
+  const tile = host.tileOn(page, move.tileId);
+  if (tile === undefined) return undefined;
+  const box = cellRectPx(grid, drawnRect(move.rect));
+  const cell = { width: box.width / grid.scale, height: box.height / grid.scale };
+  return {
+    face: renderWatchTileFace(grid.fit === undefined ? tile : fitDrawnTile(tile, cell.height, unit), cell, input, unit),
+    width: box.width,
+    height: box.height,
+    radius: previewTileCornerRadius(input, cell.width, cell.height, undefined, unit) * grid.scale,
+  };
+}
+
+// ── motion ───────────────────────────────────────────────────────────────
+
+/** Whether the system asks for less motion: then nothing here moves. */
+function lessMotion(): boolean {
+  return typeof matchMedia !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** The picture of a tile on the stage: the face inside its button, whose box
+ * keeps its own glide. */
+function tileFaces(host: Pick<EditorStageHost, "renderRoot">, id: string): HTMLElement[] {
+  const button = host.renderRoot?.querySelector?.<HTMLElement>(`.pe-tile[data-tile="${CSS.escape(id)}"]`);
+  return button == null || typeof button.animate !== "function" ? [] : [button];
+}
+
+/**
+ * A change to several tiles spreads out from one of them, `fromId`: each
+ * lights up a little later the farther it is. For an edit that writes to the
+ * picked tiles, a kind or the whole page, after it is drawn. Nothing for a
+ * reader who asks the system for less motion.
+ */
+export function rippleTiles(host: Pick<EditorStageHost, "renderRoot">, ids: readonly string[], fromId: string | undefined): void {
+  if (lessMotion() || ids.length < 2) return;
+  const middle = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  const first = tileFaces(host, fromId ?? ids[0]!)[0];
+  if (first === undefined) return;
+  const from = middle(first);
+  for (const id of ids) {
+    for (const el of tileFaces(host, id)) {
+      const at = middle(el);
+      el.animate(
+        [{ filter: "brightness(1)", scale: "1" }, { filter: "brightness(1.4)", scale: ".965", offset: 0.35 }, { filter: "brightness(1)", scale: "1" }],
+        { duration: 300, delay: Math.min(240, Math.hypot(at.x - from.x, at.y - from.y) * 0.55), easing: "ease-out" },
+      );
     }
   }
-  return html`<div class="pe-ghost ${kind}" style=${box(at)}></div>${partner}`;
+}
+
+/** Light a tile up for a moment: the one just added or copied. */
+export function flashTile(host: Pick<EditorStageHost, "renderRoot">, id: string): void {
+  if (lessMotion()) return;
+  for (const el of tileFaces(host, id)) {
+    el.animate([{ filter: "brightness(1)", scale: ".9" }, { filter: "brightness(1.5)", scale: "1.02", offset: 0.4 }, { filter: "brightness(1)", scale: "1" }], { duration: 420, easing: "ease-out" });
+  }
+}
+
+/** Let deleted tiles go with a short fade where they stood, over the others
+ * as they close up. Called before the edit, while they are still drawn. */
+export function fadeTilesOut(host: Pick<EditorStageHost, "renderRoot">, ids: readonly string[]): void {
+  if (lessMotion()) return;
+  for (const id of ids) {
+    for (const el of tileFaces(host, id)) {
+      const gone = el.cloneNode(true) as HTMLElement;
+      delete gone.dataset["tile"];
+      gone.setAttribute("aria-hidden", "true");
+      gone.tabIndex = -1;
+      gone.className = "pe-tile pe-gone";
+      el.parentElement?.append(gone);
+      const run = gone.animate([{ opacity: 1, scale: "1" }, { opacity: 0, scale: ".8" }], { duration: 150, easing: "ease-in", fill: "forwards" });
+      run.onfinish = () => gone.remove();
+      run.oncancel = () => gone.remove();
+    }
+  }
 }
 
 /**

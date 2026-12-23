@@ -22,6 +22,7 @@ import { type ArrangeStageParts, arrangePickedPart, arrangeStageParts, arrangeSt
 import { ARRANGE_PARTS, type ArrangePart, type TileArrange } from "./one-look/arrange.js";
 import { type SelectedTilePicture, HEAD_TILE_MAX_SCALE, withArrange, tileIdOf } from "./editor-shared.js";
 import { type EditorTopHost, tileActs } from "./editor-top.js";
+import { gesturePage } from "./editor-gestures.js";
 import { type EditorStageHost, renderStateChips } from "./editor-stage.js";
 import type { WaPageEditor } from "./page-editor.js";
 
@@ -130,7 +131,7 @@ export function renderTileFootRow(host: EditorTilePicturesHost, page: WatchPage,
  */
 export function selectedTilePicture(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile): SelectedTilePicture | undefined {
   const g = host.gesture;
-  const shown = g?.kind === "resize" && g.started && g.preview !== undefined ? g.preview.page : page;
+  const shown = gesturePage(g) ?? page;
   const id = tileIdOf(tile);
   const kind = host.previewKind;
   const phone = host.phoneLayoutOf(undefined, shown);

@@ -1,0 +1,216 @@
+// The moving rules (`page-moves.ts`) for a page as it is stored: a page's
+// document goes in as the tiles, the device and the rows the rules know, and
+// what a move found goes back as an edit. Pure, with no pointer and no picture.
+//
+// The stage's gestures (`editor-gestures.ts`), the arrow keys, the size row,
+// Add a tile, Delete and the page bar all move tiles through here, so the
+// panel has one set of rules, the iPhone editor's.
+
+import { type WatchEditOptions, setWatchTilePlaces, watchPageWithPlaces, watchTileMoveIds } from "./edit.js";
+import { fitsOnScreen } from "./fit-rows.js";
+import type { HassEntityState } from "../ha-api.js";
+import {
+  type MoveDirection,
+  type MoveNewTile,
+  type MovePage,
+  type MovePlace,
+  type MoveResult,
+  type MoveSide,
+  type MoveTile,
+  type PageMove,
+  makeItScroll,
+  movePage,
+  pageAfter,
+  pageGaps,
+} from "./page-moves.js";
+import { type WatchPage, type WatchPageTile, type WatchPagesDocument, type WatchScreen, WATCH_GRID_COLUMNS, WATCH_GRID_SPACING, tileEntityId, tileGeometry, tileKind, watchPageTiles } from "./model.js";
+import { setWatchPageFitToScreen } from "./page-settings-model.js";
+import { type WatchPagePreviewInput, watchFitHeight, watchPreviewSideInset } from "./preview.js";
+import { watchTileControl, watchTileHasControl } from "./tile-control-model.js";
+import { WATCH_TILE_DEFAULTS } from "./tile-new.js";
+
+/** A tile's name in the moving rules: its id in capitals. */
+export function moveIdOf(id: string): string {
+  return id.toUpperCase();
+}
+
+/** How many rows the device in the picture shows without a scroll, its rows
+ * as tall as a column is wide. */
+export function pageScreenRows(input: Pick<WatchPagePreviewInput, "screen" | "pages" | "page" | "phone" | "behavior" | "appVersion">, page: WatchPage): number {
+  const whole = { ...input, page };
+  const side = watchPreviewSideInset(whole);
+  const unit = (Math.max(1, input.screen.width - side * 2) - (WATCH_GRID_COLUMNS - 1) * WATCH_GRID_SPACING) / WATCH_GRID_COLUMNS;
+  return Math.max(1, Math.floor((watchFitHeight(whole, page) + WATCH_GRID_SPACING) / (unit + WATCH_GRID_SPACING)));
+}
+
+/** What the rules need to know of a tile besides its place. */
+function traitsOf(tile: WatchPageTile, id: string, states: Readonly<Record<string, HassEntityState>> | undefined) {
+  const control = watchTileHasControl(tile, states) ? watchTileControl(tile) : "button";
+  const group = typeof tile.groupId === "string" && tile.groupId !== "" ? tile.groupId.toUpperCase() : undefined;
+  return {
+    id,
+    kind: tileKind(tileEntityId(tile)),
+    ...(control === "button" ? {} : { control }),
+    ...(group === undefined ? {} : { group }),
+  };
+}
+
+/** The page as the rules read it. `rows` is `pageScreenRows`. */
+export function movePageOf(page: WatchPage, device: WatchScreen, rows: number, states?: Readonly<Record<string, HassEntityState>>): MovePage {
+  const ids = watchTileMoveIds(page);
+  const tiles: MoveTile[] = watchPageTiles(page).map((tile, index) => ({ ...traitsOf(tile, ids[index]!, states), ...tileGeometry(tile) }));
+  return { device, rows, one: fitsOnScreen(page, device), tiles };
+}
+
+/** Whether a move leaves the page another than it was. */
+export function moveChanges(result: MoveResult | undefined): boolean {
+  return result !== undefined && result.changed.length > 0 && result.how !== "none" && result.how !== "full";
+}
+
+/** A move on a page: its result, the page to draw and the edit to make. */
+export interface PlannedMove {
+  move: PageMove;
+  result: MoveResult;
+  /** The page as the move leaves it, or as it was when it changes nothing. */
+  page: WatchPage;
+}
+
+/** What `move` would do to `page`. */
+export function planMove(page: WatchPage, on: MovePage, move: PageMove): PlannedMove {
+  const result = movePage(on, move);
+  return { move, result, page: moveChanges(result) ? watchPageWithPlaces(page, result.places) : page };
+}
+
+/** The document after a move. The very document when it changes nothing. */
+export function withMove(document: WatchPagesDocument, pageId: string, result: MoveResult | undefined, options?: WatchEditOptions): WatchPagesDocument {
+  return result !== undefined && moveChanges(result) ? setWatchTilePlaces(document, pageId, result.places, options) : document;
+}
+
+/** "Make it scroll": the move again on the page as one that scrolls, with the
+ * page's One screen off, in one document. Undefined when the move still finds
+ * no room. */
+export function withMoveScrolling(document: WatchPagesDocument, pageId: string, on: MovePage, move: PageMove, options?: WatchEditOptions): WatchPagesDocument | undefined {
+  const result = makeItScroll(on, move);
+  if (!moveChanges(result)) return undefined;
+  return setWatchPageFitToScreen(setWatchTilePlaces(document, pageId, result.places, options), pageId, false, on.device);
+}
+
+// ── the open spots ───────────────────────────────────────────────────────
+
+/** A dashed spot on the page to add a tile in: a gap between the tiles, or
+ * the end of a page that scrolls. */
+export interface OpenSpot {
+  place: MovePlace;
+  end?: true;
+}
+
+/** How tall the spot at the end of a page is. */
+export const END_SPOT_ROWS = 3;
+
+/** The page's open spots, from the top: every gap a tile fits in, and one
+ * under the last tile while the page scrolls. One at the top of an empty page. */
+export function openSpots(on: MovePage, lastRow: number): OpenSpot[] {
+  if (on.tiles.length === 0) return [{ place: { col: 0, row: 0, colSpan: WATCH_GRID_COLUMNS, rowSpan: END_SPOT_ROWS }, end: true }];
+  const spots: OpenSpot[] = pageGaps(on).map((place) => ({ place }));
+  const end = Math.max(...on.tiles.map((t) => t.row + t.rowSpan));
+  if (!on.one && end + END_SPOT_ROWS <= lastRow) spots.push({ place: { col: 0, row: end, colSpan: WATCH_GRID_COLUMNS, rowSpan: END_SPOT_ROWS }, end: true });
+  return spots;
+}
+
+// ── adding ───────────────────────────────────────────────────────────────
+
+/** The new tile as the rules take it. A tile that came with a size of its own
+ * (a designer tile, a Home map, one taken from another page) asks for that
+ * size; a plain new one takes its kind's. */
+function newTileOf(tile: WatchPageTile, states: Readonly<Record<string, HassEntityState>> | undefined, keepSize: boolean): MoveNewTile {
+  const g = tileGeometry(tile);
+  const plain = WATCH_TILE_DEFAULTS.tile;
+  const own = keepSize || g.colSpan !== plain.colSpan || g.rowSpan !== plain.rowSpan;
+  return { ...traitsOf(tile, moveIdOf(typeof tile.id === "string" ? tile.id : ""), states), ...(own ? { colSpan: g.colSpan, rowSpan: g.rowSpan } : {}) };
+}
+
+export type AddAt = MovePlace | { x: number; y: number } | "end" | undefined;
+
+export interface PlacedAdd {
+  /** The document with the new tiles in place, or undefined when the page's
+   * one screen has no room for them. */
+  document?: WatchPagesDocument;
+  /** The same with the page made to scroll, when it is full. */
+  scrolling?: WatchPagesDocument;
+}
+
+/**
+ * Place the tiles `next` has over `before` by the moving rules: the first at
+ * `at`, the rest where they fit best, each making the room it needs. A tile
+ * the rules give no place to keeps the one it came with.
+ */
+export function placeAddedTiles(
+  before: WatchPage,
+  next: WatchPagesDocument,
+  nextPage: WatchPage,
+  pageId: string,
+  on: MovePage,
+  options: { at?: AddAt; keepSize?: boolean; states?: Readonly<Record<string, HassEntityState>> } = {},
+): PlacedAdd {
+  const had = new Set(watchTileMoveIds(before));
+  const ids = watchTileMoveIds(nextPage);
+  const added = watchPageTiles(nextPage).filter((tile, index) => !had.has(ids[index]!) && typeof tile.id === "string" && tile.id !== "");
+  if (added.length === 0) return { document: next };
+  const run = (page: MovePage): { places: Record<string, MovePlace>; full: boolean } => {
+    let now = page;
+    let places: Record<string, MovePlace> = {};
+    let at = options.at;
+    for (const tile of added) {
+      const asks = newTileOf(tile, options.states, options.keepSize === true);
+      const result = movePage(now, { do: "add", tile: asks, ...(at === undefined ? {} : { at }) });
+      at = undefined;
+      if (result.how === "full") return { places, full: true };
+      if (!moveChanges(result)) continue;
+      places = result.places;
+      now = pageAfter(now, result, asks);
+    }
+    return { places, full: false };
+  };
+  const got = run(on);
+  if (!got.full) return { document: setWatchTilePlaces(next, pageId, got.places) };
+  const wide = run({ ...on, one: false });
+  if (wide.full) return {};
+  return { scrolling: setWatchPageFitToScreen(setWatchTilePlaces(next, pageId, wide.places), pageId, false, on.device) };
+}
+
+// ── the words ────────────────────────────────────────────────────────────
+
+/** The words beside the pointer while a tile is held over the page. `key` is
+ * the key that keeps the sizes, as this computer names it. */
+export function dropWords(planned: PlannedMove, on: MovePage, options: { ids: readonly string[]; keepSizes: boolean; key: string; nameOf: (id: string) => string }): string {
+  const { result } = planned;
+  const several = options.ids.length > 1;
+  if (!moveChanges(result)) {
+    if (result.how === "full") return result.full === "row" ? "This row is full" : "This screen is full";
+    if (several) return planned.move.do === "dropMany" && planned.move.cols === 0 && planned.move.rows === 0 ? "Back where it was" : "No room there";
+    if (options.keepSizes && planned.move.do === "drop" && movePage(on, { ...planned.move, keepSizes: false }).how === "swap") return `No room at this size. Let go of ${options.key} to swap`;
+    return "Back where it was";
+  }
+  if (several) return `Move ${options.ids.length} tiles here`;
+  switch (result.how) {
+    case "swap":
+      if (result.sides === true) return `Trade sides with ${options.nameOf(result.with ?? "")}`;
+      if (result.changed.length > 2 && !options.keepSizes) return "Swap with this row";
+      return `Swap with ${options.nameOf(result.with ?? "")}`;
+    case "line": return "A row of its own";
+    case "beside": return "Sit beside it";
+    default: return "Put it here";
+  }
+}
+
+/** The words beside the pointer while an edge or the corner is pulled. */
+export function pullWords(planned: PlannedMove, on: MovePage, id: string, side: MoveSide): string {
+  if (planned.result.full === "screen") return "This screen is full";
+  const at = planned.result.places[id] ?? on.tiles.find((t) => t.id === id);
+  if (at === undefined) return "";
+  if (side === "corner") return `${at.colSpan} wide, ${at.rowSpan} tall`;
+  return side === "left" || side === "right" ? `${at.colSpan} of ${WATCH_GRID_COLUMNS}` : `${at.rowSpan} tall`;
+}
+
+/** The arrow keys' directions. */
+export const MOVE_ARROWS: Readonly<Record<string, MoveDirection>> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };

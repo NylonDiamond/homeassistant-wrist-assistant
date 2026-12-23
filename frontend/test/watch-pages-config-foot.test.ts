@@ -307,7 +307,7 @@ describe("the page editor", () => {
     expect(card).not.toContain(`<div class="cv-head">`);
     expect(card).not.toContain("pe-pstrip");
     expect(card).not.toContain(`class="sec name-sec"`);
-    const order = [`<div class="pe-pbar-w">`, "data-tray=theme", "data-tray=background", "data-tray=title", "data-tray=more", `<div class="stage-area pe-stage-area">`].map((p) => card.indexOf(p));
+    const order = [`<div class="pe-pbar-w">`, "data-tray=look", "data-tray=theme", ">One screen</button>", ">Scrolls</button>", "<span>Tidy up</span>", "data-tray=more", `<div class="stage-area pe-stage-area">`].map((p) => card.indexOf(p));
     expect(order.every((i) => i > -1), String(order)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
     // Shut, the bar holds no tray.

@@ -167,7 +167,7 @@ export function tileHeadChangedCount(watchHost: TileSettingsHost): number {
 
 /** Where the copied look is kept: across tiles and pages, until the editor
  * closes. */
-const LOOK_COPY_KEY = "tile-settings:look-copy";
+export const LOOK_COPY_KEY = "tile-settings:look-copy";
 
 /** The look keys besides the styling tasks' own: the color, the glow and the
  * dimming, the text's look, and the layout. Never the tile's icon or photo,

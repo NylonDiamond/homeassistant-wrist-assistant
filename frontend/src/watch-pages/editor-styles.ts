@@ -433,17 +433,17 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   }
   .pe-screen.moving .pe-cells { opacity: 1; }
   .pe-cells > path { fill: rgba(255, 255, 255, 0.07); }
-  /* The marks drawn on the watch's screen (selection, handles, swap) are a
-     light form of the accent: the screen is black in both skins, where the
-     light skin's own accent is too dark to see. */
-  .pe-screen { --pe-mark: color-mix(in srgb, var(--wa-accent) 55%, #fff); --pe-edge: rgba(255, 255, 255, 0.16); }
+  /* The marks drawn on the device's screen (the ring, the handles, the dashes)
+     are white: the screen is black in both skins. */
+  .pe-screen { --pe-mark: #fff; --pe-ground: #0b0e13; --pe-dash: rgba(255, 255, 255, .4); --pe-edge: rgba(255, 255, 255, 0.16); }
   /* The iPhone look puts the page on the grouped background, light in the
      light skin, so when the page has no color of its own (the ink class)
-     its marks, cells and handle rings are built from the phone's label
-     ink and ground instead. */
-  .wa-phone.ios.ink .pe-screen { --pe-mark: color-mix(in srgb, var(--wa-phone-ink, #14161a) 70%, var(--wa-accent)); }
+     its marks and cells are the phone's label ink instead. */
+  .wa-phone.ios.ink .pe-screen {
+    --pe-mark: var(--wa-phone-ink, #14161a); --pe-ground: var(--wa-phone-grouped, #f1f2f5);
+    --pe-dash: color-mix(in srgb, var(--wa-phone-ink, #14161a) 40%, transparent);
+  }
   .wa-phone.ios.ink .pe-cells > path { fill: color-mix(in srgb, var(--wa-phone-ink, #14161a) 7%, transparent); }
-  .wa-phone.ios.ink .pe-handle { box-shadow: 0 0 0 1.5px var(--wa-phone-grouped, #f1f2f5), 0 1px 3px rgba(0, 0, 0, .35); }
   /* A tile has no ground of its own: the screen draws the page's
      background (color, brightness, pattern) under it, as the watch does,
      and the face draws the tile, with no edge of the editor's own, so an
@@ -454,14 +454,12 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
     color: inherit; font: inherit; text-align: left; cursor: grab;
     touch-action: manipulation;
   }
-  .pe-tile:focus-visible { outline: none; box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--pe-mark); }
-  .pe-tile.sel { touch-action: none; box-shadow: 0 0 0 2px var(--pe-mark); z-index: 2; }
-  .pe-tile.sel:focus-visible { box-shadow: 0 0 0 2px var(--pe-mark), 0 0 0 4px #000, 0 0 0 6px var(--pe-mark); }
+  .pe-tile:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--pe-ground), 0 0 0 4px var(--pe-mark); }
+  .pe-tile.sel { touch-action: none; box-shadow: 0 0 0 2px var(--pe-ground), 0 0 0 4px var(--pe-mark); z-index: 2; }
+  .pe-tile.sel:focus-visible { box-shadow: 0 0 0 2px var(--pe-ground), 0 0 0 4.5px var(--pe-mark); }
   /* Quiet but there to pick: a spacer, which draws next to nothing, and a
      tile the watch hides now, faded, both inside a dashed edge. A tile
      with no id is picked with a click, which gives it one, and never drags. */
-  .pe-screen { --pe-dash: rgba(255, 255, 255, .4); }
-  .wa-phone.ios.ink .pe-screen { --pe-dash: color-mix(in srgb, var(--wa-phone-ink, #14161a) 40%, transparent); }
   .pe-tile.spacer::before, .pe-tile.faded::before {
     content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none;
     border: 1.5px dashed var(--pe-dash);
@@ -520,20 +518,19 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
     button.tb-btn.pe-bar-add { padding: 0; width: 32px; justify-content: center; }
     button.tb-btn.pe-bar-add svg.ui-icon { width: 15px; height: 15px; }
   }
-  /* The dashed + Add tile spot on the device, one tile's cell where a new
-     tile lands: no fill, a dashed edge and words in the accent, tinted
-     under the pointer. Over the screen's own drawing, under the selection
-     and the drag ghosts. A press on it is its own, never a tile's. */
+  /* The dashed spots to add a tile in: every gap between the tiles, and the
+     end of a page that scrolls. Under the tiles, quiet until pointed at. A
+     press on one is its own, never a tile's. */
   .pe-add-slot {
-    position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    position: absolute; z-index: 0; display: flex; align-items: center; justify-content: center; gap: 8px;
     margin: 0; padding: 0; overflow: hidden; box-sizing: border-box;
-    border: 2px dashed color-mix(in srgb, var(--wa-hue-blue) 60%, transparent); background: transparent;
-    color: color-mix(in srgb, var(--wa-hue-blue) 55%, #fff); font: inherit; font-weight: 600; line-height: 1.1; white-space: nowrap; cursor: pointer;
-    touch-action: manipulation;
+    border: 1.5px dashed color-mix(in srgb, var(--pe-mark) 26%, transparent); background: transparent;
+    color: color-mix(in srgb, var(--pe-mark) 72%, transparent); font: 500 14px/1.1 var(--wa-font); white-space: nowrap; cursor: pointer;
+    touch-action: manipulation; transition: border-color .15s, background-color .15s, color .15s;
   }
-  .pe-add-slot > b { font-size: 1.8em; font-weight: 400; line-height: 1; }
-  .pe-add-slot:hover { background: color-mix(in srgb, var(--wa-hue-blue) 12%, transparent); border-color: var(--wa-hue-blue); }
-  .pe-add-slot:focus-visible { outline: none; border-style: solid; border-color: var(--wa-hue-blue); }
+  .pe-add-slot svg.ui-icon { flex: none; width: 17px; height: 17px; }
+  .pe-add-slot:hover { background: color-mix(in srgb, var(--pe-mark) 8%, transparent); border-color: color-mix(in srgb, var(--pe-mark) 70%, transparent); color: var(--pe-mark); }
+  .pe-add-slot:focus-visible { outline: none; border-style: solid; border-color: var(--pe-mark); color: var(--pe-mark); }
   .pe-screen.moving .pe-add-slot { visibility: hidden; }
   /* The inspector's card for a pick of several: the picked tiles as rows
      (no buttons of their own), then Duplicate and Delete for all. */
@@ -554,31 +551,70 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
     background: color-mix(in srgb, var(--pe-mark) 22%, transparent);
     box-shadow: inset 0 0 0 1px var(--pe-mark);
   }
-  .pe-tile.moving { z-index: 4; opacity: .9; cursor: grabbing; box-shadow: 0 8px 22px rgba(0, 0, 0, .6), 0 0 0 2px var(--pe-mark); }
-  .pe-tile.partner { opacity: .6; box-shadow: 0 0 0 2px var(--pe-mark); }
-  .pe-ghost { position: absolute; z-index: 3; border-radius: 6px; pointer-events: none; border: 2px dashed; }
-  .pe-ghost.ok { border-color: #34c759; background: rgba(52, 199, 89, .16); }
-  .pe-ghost.swap { border-color: var(--pe-mark); background: color-mix(in srgb, var(--pe-mark) 20%, transparent); }
-  .pe-ghost.swap-to { border-color: var(--pe-mark); border-style: dotted; background: color-mix(in srgb, var(--pe-mark) 10%, transparent); }
-  .pe-ghost.no { border-color: #ff6b6b; background: rgba(255, 107, 107, .16); }
+  /* A tile held by the pointer is drawn over the editor (pe-carry); on the page
+     its place is a dashed edge. The others stand as the drop would leave
+     them, and glide there. */
+  .pe-tile.lifted { opacity: 0; box-shadow: none; }
+  .pe-tile.pulled { z-index: 3; }
+  .pe-ghost { position: absolute; z-index: 0; border-radius: 6px; pointer-events: none; border: 2px dashed color-mix(in srgb, var(--pe-mark) 55%, transparent); background: color-mix(in srgb, var(--pe-mark) 7%, transparent); }
+  .pe-tile.pe-gone { z-index: 4; pointer-events: none; }
   .pe-sel { position: absolute; z-index: 3; border-radius: 6px; pointer-events: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .pe-screen.pe-glide .pe-tile:not(.pulled), .pe-screen.pe-glide .pe-sel:not(.pulled), .pe-screen.pe-glide .pe-ghost {
+      transition: left .28s cubic-bezier(.2, .8, .3, 1), top .28s cubic-bezier(.2, .8, .3, 1), width .28s cubic-bezier(.2, .8, .3, 1), height .28s cubic-bezier(.2, .8, .3, 1);
+    }
+  }
   .pe-fold-text { font-size: 12px; }
-  .pe-sel.no { outline: 2px dashed #ff6b6b; outline-offset: 2px; background: rgba(255, 107, 107, .14); }
+  /* The carried tile and the words beside the pointer, over the whole editor,
+     where nothing cuts them off (EditorGestures.placeOver sets the places). */
+  .pe-over { position: fixed; inset: 0; z-index: 90; pointer-events: none; cursor: grabbing; }
+  .pe-carry {
+    position: absolute; left: 0; top: 0; overflow: visible; transform-origin: 0 0; opacity: .96;
+    transform: translate(var(--pe-cx, -999px), var(--pe-cy, -999px)) scale(1.03);
+    box-shadow: 0 0 0 2px #fff, 0 18px 38px rgb(0 0 0 / .55);
+  }
+  .pe-carry-n {
+    position: absolute; right: -9px; top: -9px; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px;
+    background: #fff; color: #10141a; font: 650 13px/1 var(--wa-font); box-shadow: 0 2px 8px rgb(0 0 0 / .4);
+  }
+  .pe-tag, .pe-stage-toast { background: light-dark(#10141a, #f4f6f9); color: light-dark(#f4f6f9, #10141a); box-shadow: 0 14px 32px -12px rgb(0 0 0 / .7); }
+  .pe-tag {
+    position: absolute; left: 0; top: 0; padding: 7px 11px; border-radius: 10px; font: 560 13px/1.2 var(--wa-font); white-space: nowrap;
+    transform: translate(var(--pe-tx, -999px), var(--pe-ty, -999px));
+  }
+  /* What just happened, at the stage's foot, with what to do about it. */
+  .pe-stage-toast {
+    position: absolute; z-index: 7; left: 50%; bottom: 112px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+    max-width: calc(100% - 24px); min-height: 38px; padding: 5px 14px; border-radius: 12px; font: 520 13.5px/1.3 var(--wa-font);
+  }
+  .pe-stage-toast:has(> button) { padding-right: 6px; }
+  .pe-stage-toast > button {
+    flex: none; height: 28px; margin: 0; padding: 0 11px; border: 0; border-radius: 8px; background: light-dark(#ffffff26, #0000001a); color: inherit;
+    font: 620 13px/1 var(--wa-font); white-space: nowrap; cursor: pointer;
+  }
+  .pe-stage-toast > button:hover { background: light-dark(#ffffff3d, #0000002b); }
+  .pe-stage-toast > button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+  /* With the settings sheet up, over the sheet's top edge instead. */
+  .pe-sheeted .pe-stage-toast { position: fixed; z-index: 60; bottom: auto; top: calc(var(--pe-top-h, 0px) + 12px); }
+  @media (prefers-reduced-motion: no-preference) {
+    .pe-stage-toast { animation: pe-toast-in .22s cubic-bezier(.2, .8, .3, 1); }
+    @keyframes pe-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+  }
   /* Filled grab points straddling the outline, half in and half out, so
      they cover as little of the tile as they can. */
   .pe-handle {
     position: absolute; pointer-events: auto; touch-action: none; border-radius: 3px;
-    background: var(--pe-mark); box-shadow: 0 0 0 1.5px #fff, 0 1px 3px rgba(0, 0, 0, .6);
+    background: var(--pe-mark); box-shadow: 0 0 0 2px var(--pe-ground), 0 1px 3px rgba(0, 0, 0, .6);
   }
-  /* Each handle catches the pointer a little beyond what it draws. */
-  .pe-handle::before { content: ""; position: absolute; inset: -6px; }
+  /* Each handle catches the pointer beyond what it draws. */
+  .pe-handle::before { content: ""; position: absolute; inset: -7px; }
   .pe-handle.left, .pe-handle.right { top: 50%; width: 6px; height: var(--pe-hv, 18px); margin-top: calc(var(--pe-hv, 18px) / -2); cursor: ew-resize; }
-  .pe-handle.left { left: -3px; }
-  .pe-handle.right { right: -3px; }
+  .pe-handle.left { left: -6px; }
+  .pe-handle.right { right: -6px; }
   .pe-handle.top, .pe-handle.bottom { left: 50%; width: var(--pe-hh, 18px); height: 6px; margin-left: calc(var(--pe-hh, 18px) / -2); cursor: ns-resize; }
-  .pe-handle.top { top: -3px; }
-  .pe-handle.bottom { bottom: -3px; }
-  .pe-handle.bottomRight { right: -5px; bottom: -5px; width: 10px; height: 10px; border-radius: 50%; cursor: nwse-resize; }
+  .pe-handle.top { top: -6px; }
+  .pe-handle.bottom { bottom: -6px; }
+  .pe-handle.bottomRight { right: -8px; bottom: -8px; width: 13px; height: 13px; border-radius: 50%; cursor: nwse-resize; }
 
   .pe-switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
   .pe-switch > input {

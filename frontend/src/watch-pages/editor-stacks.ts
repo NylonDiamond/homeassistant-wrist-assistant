@@ -170,10 +170,29 @@ export const editorStackStyles = css`
   .pb-me svg.ui-icon { width: 16px; height: 16px; color: var(--wa-muted); }
   .pe-pbar-w { container: pbar / inline-size; }
   .pb-btns { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 2px; margin: -2px; }
-  /* A narrow stage: the bar keeps its four buttons on one line. */
-  @container pbar (width < 640px) {
+  /* One screen or Scrolls. */
+  .pb-seg { flex: none; display: inline-flex; gap: 2px; height: 34px; padding: 2px; border-radius: 10px; background: color-mix(in srgb, var(--wa-ink) 7%, transparent); box-shadow: inset 0 0 0 1px var(--edge); }
+  .pb-seg > button { height: 30px; margin: 0; padding: 0 11px; border: 0; border-radius: 8px; background: none; color: var(--wa-muted); font: 500 13px/1 var(--wa-font); white-space: nowrap; cursor: pointer; }
+  .pb-seg > button:hover:not(.on) { color: var(--wa-ink); }
+  .pb-seg > button.on { background: light-dark(#fff, #3a3e46); color: var(--wa-ink); box-shadow: 0 1px 2px rgb(0 0 0 / .18); }
+  .pb-seg > button:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  button.pb-tidy svg.ui-icon { width: 14px; height: 14px; color: var(--wa-muted); }
+  button.pb-btn:disabled, .pb-seg > button:disabled { opacity: .45; cursor: default; }
+  /* The four looks, each as this page would be in it. */
+  .pb-looks { display: flex; flex-wrap: wrap; gap: 10px; }
+  button.pb-look {
+    flex: 1 1 96px; max-width: 150px; display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; padding: 10px 8px 9px; border-radius: 13px;
+    border: 1px solid var(--edge); background: var(--sheet); color: var(--wa-ink); font: 540 13px/1.2 var(--wa-font); cursor: pointer;
+  }
+  button.pb-look:hover { background: var(--wa-hover); }
+  button.pb-look.on { border-color: var(--wa-ink); box-shadow: inset 0 0 0 1px var(--wa-ink); }
+  button.pb-look:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  /* A narrow stage: the bar keeps to one line where it can. */
+  @container pbar (width < 760px) {
     .pe-pbar .pb-me > span { display: none; }
     .pe-pbar .pb-v { max-width: 104px; }
+    .pe-pbar .pb-btn[data-tray=theme] .pb-v { max-width: 14px; font-size: 0; gap: 0; text-overflow: clip; }
+    .pe-pbar .pb-btn[data-tray=theme] .pb-l { color: var(--wa-ink); font-size: 13px; }
     .pe-pbar .pb-ch { display: none; }
     .pe-pbar button.pb-btn { padding-inline: 9px; }
   }
@@ -182,7 +201,9 @@ export const editorStackStyles = css`
     .pe-pbar .pb-btns { flex-wrap: nowrap; }
     .pe-pbar .pb-btn:not([data-tray=more]) .pb-l { color: var(--wa-ink); }
     .pe-pbar .pb-btn:not([data-tray=more], [data-tray=theme]) .pb-v { display: none; }
-    .pe-pbar .pb-btn[data-tray=theme] .pb-v { max-width: 14px; font-size: 0; gap: 0; text-overflow: clip; }
+    .pe-pbar .pb-btn[data-tray=look] .pb-l { display: none; }
+    .pe-pbar .pb-btn[data-tray=look] .pb-v { display: inline-flex; }
+    .pe-pbar .pb-btns { overflow-x: auto; scrollbar-width: none; margin-block: -6px; padding-block: 6px; }
     .pe-pbar button.pb-btn { padding-inline: 10px; gap: 6px; }
   }
   button.pb-btn {
@@ -250,6 +271,21 @@ export const editorStackStyles = css`
   button.pe-step:disabled { opacity: .35; cursor: default; }
   button.pe-step svg.ui-icon { width: 14px; height: 14px; }
   .pe-sheeted .pe-tile-top { display: none; }
+  /* The picked tiles' size, in cells of the page. */
+  .pe-size { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 0 2px 12px; }
+  .pe-num { display: inline-flex; align-items: center; gap: 0; }
+  .pe-num > span { margin-right: 9px; font-size: 13px; color: var(--wa-muted); }
+  .pe-num > button, .pe-num > input { height: 32px; margin: 0; border: 1px solid var(--edge); background: var(--sheet); color: var(--wa-ink); font: 540 14px/1 var(--wa-font); }
+  .pe-num > button { display: grid; place-items: center; width: 34px; padding: 0; cursor: pointer; }
+  .pe-num > button:first-of-type { border-radius: 9px 0 0 9px; }
+  .pe-num > button:last-of-type { border-radius: 0 9px 9px 0; }
+  .pe-num > button > i { font-style: normal; font-size: 16px; line-height: 1; }
+  .pe-num > button svg.ui-icon { width: 13px; height: 13px; }
+  .pe-num > button:hover:not(:disabled) { background: var(--wa-hover); }
+  .pe-num > button:disabled { opacity: .4; cursor: default; }
+  .pe-num > input { width: 48px; padding: 0 4px; border-inline: 0; border-radius: 0; text-align: center; font-variant-numeric: tabular-nums; }
+  .pe-num > input::placeholder { color: var(--wa-muted); font-size: 11.5px; }
+  .pe-num > button:focus-visible, .pe-num > input:focus-visible { position: relative; outline: none; box-shadow: var(--wa-ring); }
 
   /* The stage's first note, for someone new to it. */
   .pe-coach {
@@ -257,6 +293,7 @@ export const editorStackStyles = css`
     padding: 7px 8px 7px 9px; border-radius: 13px; background: light-dark(#10141a, #f4f6f9); color: light-dark(#f4f6f9, #10141a);
     font: 520 13.5px/1.3 var(--wa-font); box-shadow: 0 14px 32px -12px rgb(0 0 0 / .7); animation: pe-coach-in .32s cubic-bezier(.2, .8, .2, 1) .5s backwards;
   }
+  .pe-coach-hint { padding: 7px 12px; animation: none; pointer-events: none; }
   .pe-coach-ic { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: light-dark(#f4f6f9, #10141a); color: light-dark(#10141a, #f4f6f9); }
   .pe-coach-ic svg.ui-icon { width: 14px; height: 14px; }
   button.pe-coach-x { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; opacity: .55; cursor: pointer; }
