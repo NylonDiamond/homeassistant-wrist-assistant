@@ -1,0 +1,21 @@
+{
+  "name": "drop free watch packs up",
+  "device": "watch",
+  "rows": 13,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "light", "control": "slider", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 4 },
+    { "id": "b", "kind": "light", "control": "slider", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 4 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 4, "colSpan": 6, "rowSpan": 3 }
+  ],
+  "move": { "do": "drop", "id": "c", "x": 9, "y": 8.3, "left": 6.1, "top": 7.2 },
+  "expected": {
+    "how": "free",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 4 },
+      "b": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 4 },
+      "c": { "col": 6, "row": 4, "colSpan": 6, "rowSpan": 3 }
+    },
+    "changed": ["c"]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "drop on a header goes to the nearest line",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 2 },
+    { "id": "h", "kind": "divider", "col": 0, "row": 2, "colSpan": 12, "rowSpan": 1 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 3, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 3, "y": 2.8, "left": 0.4, "top": 1.8 },
+  "expected": {
+    "how": "line",
+    "places": {
+      "a": { "col": 0, "row": 3, "colSpan": 12, "rowSpan": 2 },
+      "b": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+      "h": { "col": 0, "row": 2, "colSpan": 12, "rowSpan": 1 },
+      "c": { "col": 0, "row": 5, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": ["a", "b", "c"]
+  }
+}

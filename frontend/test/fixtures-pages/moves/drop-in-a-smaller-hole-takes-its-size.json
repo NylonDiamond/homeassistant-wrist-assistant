@@ -1,0 +1,21 @@
+{
+  "name": "drop in a smaller hole takes its size",
+  "device": "iphone",
+  "rows": 9,
+  "one": true,
+  "tiles": [
+    { "id": "a", "kind": "light", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 5 },
+    { "id": "b", "kind": "light", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 3 },
+    { "id": "c", "kind": "light", "col": 0, "row": 5, "colSpan": 12, "rowSpan": 3 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 9, "y": 3.8, "left": 7.4, "top": 2.9 },
+  "expected": {
+    "how": "free",
+    "places": {
+      "a": { "col": 6, "row": 3, "colSpan": 6, "rowSpan": 2 },
+      "b": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 3 },
+      "c": { "col": 0, "row": 5, "colSpan": 12, "rowSpan": 3 }
+    },
+    "changed": ["a"]
+  }
+}

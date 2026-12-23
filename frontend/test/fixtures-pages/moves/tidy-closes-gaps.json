@@ -1,0 +1,23 @@
+{
+  "name": "tidy closes gaps",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "light", "control": "slider", "col": 0, "row": 1, "colSpan": 5, "rowSpan": 5 },
+    { "id": "b", "kind": "light", "control": "slider", "col": 6, "row": 0, "colSpan": 5, "rowSpan": 6 },
+    { "id": "c", "kind": "switch", "col": 1, "row": 9, "colSpan": 4, "rowSpan": 2 },
+    { "id": "d", "kind": "switch", "col": 7, "row": 8, "colSpan": 3, "rowSpan": 3 }
+  ],
+  "move": { "do": "tidy" },
+  "expected": {
+    "how": "page",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 6 },
+      "b": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 6 },
+      "c": { "col": 0, "row": 6, "colSpan": 7, "rowSpan": 3 },
+      "d": { "col": 7, "row": 6, "colSpan": 5, "rowSpan": 3 }
+    },
+    "changed": ["a", "b", "c", "d"]
+  }
+}

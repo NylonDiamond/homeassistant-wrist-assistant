@@ -1,0 +1,29 @@
+{
+  "name": "drop many takes the whole group",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "group": "g", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "group": "g", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 2 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 },
+    { "id": "d", "kind": "switch", "col": 0, "row": 4, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": {
+    "do": "dropMany",
+    "ids": ["a"],
+    "cols": 0,
+    "rows": 3,
+    "y": 6
+  },
+  "expected": {
+    "how": "line",
+    "places": {
+      "a": { "col": 0, "row": 4, "colSpan": 6, "rowSpan": 2 },
+      "b": { "col": 6, "row": 4, "colSpan": 6, "rowSpan": 2 },
+      "c": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+      "d": { "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": ["a", "b", "c", "d"]
+  }
+}

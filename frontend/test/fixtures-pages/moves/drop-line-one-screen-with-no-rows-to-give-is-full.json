@@ -1,0 +1,24 @@
+{
+  "name": "drop line one screen with no rows to give is full",
+  "device": "iphone",
+  "rows": 6,
+  "one": true,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 2 },
+    { "id": "c", "kind": "climate", "control": "steps", "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 },
+    { "id": "d", "kind": "media_player", "control": "player", "col": 0, "row": 4, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 12.6, "y": 4.1, "left": 8, "top": 3.4 },
+  "expected": {
+    "how": "full",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 2 },
+      "b": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 2 },
+      "c": { "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 },
+      "d": { "col": 0, "row": 4, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": [],
+    "full": "screen"
+  }
+}

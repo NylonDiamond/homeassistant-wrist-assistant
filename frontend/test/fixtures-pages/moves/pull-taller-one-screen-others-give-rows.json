@@ -1,0 +1,39 @@
+{
+  "name": "pull taller one screen others give rows",
+  "device": "iphone",
+  "rows": 22,
+  "one": true,
+  "tiles": [
+    { "id": "thermostat", "kind": "climate", "control": "steps", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 3 },
+    { "id": "ceiling", "kind": "light", "control": "slider", "col": 0, "row": 3, "colSpan": 4, "rowSpan": 5 },
+    { "id": "sofa", "kind": "light", "control": "slider", "col": 4, "row": 3, "colSpan": 4, "rowSpan": 5 },
+    { "id": "shelf", "kind": "light", "control": "slider", "col": 8, "row": 3, "colSpan": 4, "rowSpan": 5 },
+    { "id": "floor", "kind": "light", "control": "slider", "col": 0, "row": 8, "colSpan": 6, "rowSpan": 5 },
+    { "id": "reading", "kind": "light", "control": "slider", "col": 6, "row": 8, "colSpan": 6, "rowSpan": 5 },
+    { "id": "left", "kind": "cover", "control": "steps", "col": 0, "row": 13, "colSpan": 6, "rowSpan": 2 },
+    { "id": "right", "kind": "cover", "control": "steps", "col": 6, "row": 13, "colSpan": 6, "rowSpan": 2 },
+    { "id": "speaker", "kind": "media_player", "control": "player", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 3 },
+    { "id": "tv", "kind": "switch", "col": 0, "row": 18, "colSpan": 4, "rowSpan": 4 },
+    { "id": "fan", "kind": "switch", "col": 4, "row": 18, "colSpan": 4, "rowSpan": 4 },
+    { "id": "window", "kind": "switch", "col": 8, "row": 18, "colSpan": 4, "rowSpan": 4 }
+  ],
+  "move": { "do": "pull", "id": "ceiling", "side": "bottom", "rows": 2 },
+  "expected": {
+    "how": "size",
+    "places": {
+      "thermostat": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 3 },
+      "ceiling": { "col": 0, "row": 3, "colSpan": 4, "rowSpan": 7 },
+      "sofa": { "col": 4, "row": 3, "colSpan": 4, "rowSpan": 7 },
+      "shelf": { "col": 8, "row": 3, "colSpan": 4, "rowSpan": 7 },
+      "floor": { "col": 0, "row": 10, "colSpan": 6, "rowSpan": 4 },
+      "reading": { "col": 6, "row": 10, "colSpan": 6, "rowSpan": 4 },
+      "left": { "col": 0, "row": 14, "colSpan": 6, "rowSpan": 2 },
+      "right": { "col": 6, "row": 14, "colSpan": 6, "rowSpan": 2 },
+      "speaker": { "col": 0, "row": 16, "colSpan": 12, "rowSpan": 3 },
+      "tv": { "col": 0, "row": 19, "colSpan": 4, "rowSpan": 3 },
+      "fan": { "col": 4, "row": 19, "colSpan": 4, "rowSpan": 3 },
+      "window": { "col": 8, "row": 19, "colSpan": 4, "rowSpan": 3 }
+    },
+    "changed": ["ceiling", "sofa", "shelf", "floor", "reading", "left", "right", "speaker", "tv", "fan", "window"]
+  }
+}

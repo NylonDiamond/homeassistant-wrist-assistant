@@ -1,0 +1,22 @@
+{
+  "name": "drop between two of a group does not part them",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "group": "g", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 3 },
+    { "id": "b", "kind": "switch", "group": "g", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 3 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 3, "colSpan": 12, "rowSpan": 3 }
+  ],
+  "move": { "do": "drop", "id": "c", "x": 5.8, "y": 1.5, "left": 1, "top": 0.7 },
+  "expected": {
+    "how": "swap",
+    "places": {
+      "a": { "col": 0, "row": 3, "colSpan": 6, "rowSpan": 3 },
+      "b": { "col": 6, "row": 3, "colSpan": 6, "rowSpan": 3 },
+      "c": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 3 }
+    },
+    "changed": ["a", "b", "c"],
+    "with": "a"
+  }
+}

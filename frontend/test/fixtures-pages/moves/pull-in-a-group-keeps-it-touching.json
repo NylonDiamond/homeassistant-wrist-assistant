@@ -1,0 +1,21 @@
+{
+  "name": "pull in a group keeps it touching",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "group": "g", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 4 },
+    { "id": "b", "kind": "switch", "group": "g", "col": 0, "row": 4, "colSpan": 6, "rowSpan": 2 },
+    { "id": "c", "kind": "switch", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 6 }
+  ],
+  "move": { "do": "pull", "id": "a", "side": "bottom", "rows": -2 },
+  "expected": {
+    "how": "none",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 4 },
+      "b": { "col": 0, "row": 4, "colSpan": 6, "rowSpan": 2 },
+      "c": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 6 }
+    },
+    "changed": []
+  }
+}

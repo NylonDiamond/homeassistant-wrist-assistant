@@ -1,0 +1,24 @@
+{
+  "name": "add in a gap",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "light", "control": "slider", "col": 0, "row": 0, "colSpan": 4, "rowSpan": 6 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 6, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": {
+    "do": "add",
+    "tile": { "id": "n", "kind": "light" },
+    "at": { "col": 4, "row": 0, "colSpan": 8, "rowSpan": 6 }
+  },
+  "expected": {
+    "how": "free",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 4, "rowSpan": 6 },
+      "b": { "col": 0, "row": 6, "colSpan": 12, "rowSpan": 2 },
+      "n": { "col": 4, "row": 0, "colSpan": 8, "rowSpan": 5 }
+    },
+    "changed": ["n"]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "drop line never cuts a group",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "group": "g", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "group": "g", "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 4, "colSpan": 6, "rowSpan": 2 },
+    { "id": "d", "kind": "switch", "col": 6, "row": 4, "colSpan": 6, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "c", "x": 6, "y": 2.1, "left": 3, "top": 1.5 },
+  "expected": {
+    "how": "swap",
+    "places": {
+      "a": { "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 },
+      "b": { "col": 0, "row": 4, "colSpan": 12, "rowSpan": 2 },
+      "c": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 2 },
+      "d": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 2 }
+    },
+    "changed": ["a", "b", "c", "d"],
+    "with": "b"
+  }
+}

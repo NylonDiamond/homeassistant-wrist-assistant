@@ -1,0 +1,19 @@
+{
+  "name": "lying on each other comes apart when moved",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 3 },
+    { "id": "b", "kind": "switch", "col": 3, "row": 1, "colSpan": 6, "rowSpan": 3 }
+  ],
+  "move": { "do": "drop", "id": "b", "x": 5, "y": 6.1, "left": 2.2, "top": 5.1 },
+  "expected": {
+    "how": "free",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 3 },
+      "b": { "col": 2, "row": 5, "colSpan": 6, "rowSpan": 3 }
+    },
+    "changed": ["b"]
+  }
+}

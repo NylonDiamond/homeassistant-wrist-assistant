@@ -1,0 +1,34 @@
+{
+  "name": "step down watch",
+  "device": "watch",
+  "rows": 13,
+  "one": false,
+  "tiles": [
+    { "id": "thermostat", "kind": "climate", "control": "steps", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 3 },
+    { "id": "ceiling", "kind": "light", "control": "slider", "col": 0, "row": 3, "colSpan": 4, "rowSpan": 4 },
+    { "id": "sofa", "kind": "light", "control": "slider", "col": 4, "row": 3, "colSpan": 4, "rowSpan": 4 },
+    { "id": "shelf", "kind": "light", "control": "slider", "col": 8, "row": 3, "colSpan": 4, "rowSpan": 4 },
+    { "id": "shade", "kind": "cover", "control": "steps", "col": 0, "row": 7, "colSpan": 12, "rowSpan": 3 },
+    { "id": "tv", "kind": "switch", "col": 0, "row": 10, "colSpan": 6, "rowSpan": 3 },
+    { "id": "fan", "kind": "switch", "col": 6, "row": 10, "colSpan": 6, "rowSpan": 3 }
+  ],
+  "move": {
+    "do": "step",
+    "ids": ["thermostat"],
+    "to": "down"
+  },
+  "expected": {
+    "how": "swap",
+    "places": {
+      "thermostat": { "col": 0, "row": 4, "colSpan": 12, "rowSpan": 3 },
+      "ceiling": { "col": 0, "row": 0, "colSpan": 4, "rowSpan": 4 },
+      "sofa": { "col": 4, "row": 0, "colSpan": 4, "rowSpan": 4 },
+      "shelf": { "col": 8, "row": 0, "colSpan": 4, "rowSpan": 4 },
+      "shade": { "col": 0, "row": 7, "colSpan": 12, "rowSpan": 3 },
+      "tv": { "col": 0, "row": 10, "colSpan": 6, "rowSpan": 3 },
+      "fan": { "col": 6, "row": 10, "colSpan": 6, "rowSpan": 3 }
+    },
+    "changed": ["thermostat", "ceiling", "sofa", "shelf"],
+    "with": "ceiling"
+  }
+}

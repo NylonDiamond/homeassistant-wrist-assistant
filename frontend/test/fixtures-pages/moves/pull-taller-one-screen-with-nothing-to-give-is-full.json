@@ -1,0 +1,20 @@
+{
+  "name": "pull taller one screen with nothing to give is full",
+  "device": "iphone",
+  "rows": 4,
+  "one": true,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "pull", "id": "a", "side": "bottom", "rows": 1 },
+  "expected": {
+    "how": "full",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+      "b": { "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": [],
+    "full": "screen"
+  }
+}

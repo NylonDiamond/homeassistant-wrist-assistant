@@ -1,0 +1,21 @@
+{
+  "name": "drop group to free room",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "group": "g", "col": 0, "row": 0, "colSpan": 4, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "group": "g", "col": 4, "row": 0, "colSpan": 4, "rowSpan": 2 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "b", "x": 9, "y": 5.2, "left": 7.6, "top": 4.3 },
+  "expected": {
+    "how": "free",
+    "places": {
+      "a": { "col": 4, "row": 4, "colSpan": 4, "rowSpan": 2 },
+      "b": { "col": 8, "row": 4, "colSpan": 4, "rowSpan": 2 },
+      "c": { "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": ["a", "b"]
+  }
+}

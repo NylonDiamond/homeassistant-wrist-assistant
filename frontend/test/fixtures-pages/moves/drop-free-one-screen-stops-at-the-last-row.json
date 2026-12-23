@@ -1,0 +1,19 @@
+{
+  "name": "drop free one screen stops at the last row",
+  "device": "iphone",
+  "rows": 10,
+  "one": true,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 4, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 4, "colSpan": 4, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 9, "y": 11.5, "left": 8, "top": 10.6 },
+  "expected": {
+    "how": "free",
+    "places": {
+      "a": { "col": 8, "row": 8, "colSpan": 4, "rowSpan": 2 },
+      "b": { "col": 0, "row": 4, "colSpan": 4, "rowSpan": 2 }
+    },
+    "changed": ["a"]
+  }
+}

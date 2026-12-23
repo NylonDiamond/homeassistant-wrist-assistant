@@ -1,0 +1,23 @@
+{
+  "name": "add one screen that is full",
+  "device": "iphone",
+  "rows": 4,
+  "one": true,
+  "tiles": [
+    { "id": "a", "kind": "media_player", "control": "player", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+    { "id": "b", "kind": "climate", "control": "steps", "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": {
+    "do": "add",
+    "tile": { "id": "n", "kind": "lock" }
+  },
+  "expected": {
+    "how": "full",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+      "b": { "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": [],
+    "full": "screen"
+  }
+}

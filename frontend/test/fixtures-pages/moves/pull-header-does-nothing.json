@@ -1,0 +1,19 @@
+{
+  "name": "pull header does nothing",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "h", "kind": "divider", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 1 },
+    { "id": "a", "kind": "switch", "col": 0, "row": 1, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "pull", "id": "h", "side": "bottom", "rows": 2 },
+  "expected": {
+    "how": "none",
+    "places": {
+      "h": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 1 },
+      "a": { "col": 0, "row": 1, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": []
+  }
+}

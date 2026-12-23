@@ -1,0 +1,26 @@
+{
+  "name": "size several one screen all or nothing",
+  "device": "iphone",
+  "rows": 7,
+  "one": true,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 },
+    { "id": "c", "kind": "light", "col": 0, "row": 4, "colSpan": 12, "rowSpan": 3 }
+  ],
+  "move": {
+    "do": "size",
+    "ids": ["a", "b"],
+    "rows": 3
+  },
+  "expected": {
+    "how": "full",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+      "b": { "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 },
+      "c": { "col": 0, "row": 4, "colSpan": 12, "rowSpan": 3 }
+    },
+    "changed": [],
+    "full": "screen"
+  }
+}

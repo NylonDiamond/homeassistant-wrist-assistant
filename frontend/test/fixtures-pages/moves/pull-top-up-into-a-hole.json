@@ -1,0 +1,19 @@
+{
+  "name": "pull top up into a hole",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 5, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "pull", "id": "b", "side": "top", "rows": -6 },
+  "expected": {
+    "how": "size",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+      "b": { "col": 0, "row": 2, "colSpan": 12, "rowSpan": 5 }
+    },
+    "changed": ["b"]
+  }
+}

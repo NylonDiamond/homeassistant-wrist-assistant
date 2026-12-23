@@ -1,0 +1,21 @@
+{
+  "name": "off the grid stays when another moves",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 8, "row": 2, "colSpan": 8, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 2 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 2, "colSpan": 8, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "b", "x": 3, "y": 4.1, "left": 1, "top": 3.4 },
+  "expected": {
+    "how": "line",
+    "places": {
+      "a": { "col": 8, "row": 0, "colSpan": 8, "rowSpan": 2 },
+      "b": { "col": 0, "row": 2, "colSpan": 6, "rowSpan": 2 },
+      "c": { "col": 0, "row": 0, "colSpan": 8, "rowSpan": 2 }
+    },
+    "changed": ["a", "b", "c"]
+  }
+}

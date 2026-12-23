@@ -1,0 +1,26 @@
+{
+  "name": "drop beside four in a row is the most",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 3, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 3, "row": 0, "colSpan": 3, "rowSpan": 2 },
+    { "id": "c", "kind": "switch", "col": 6, "row": 0, "colSpan": 3, "rowSpan": 2 },
+    { "id": "d", "kind": "switch", "col": 9, "row": 0, "colSpan": 3, "rowSpan": 2 },
+    { "id": "e", "kind": "switch", "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "e", "x": 11.8, "y": 1, "left": 2, "top": 0.6 },
+  "expected": {
+    "how": "swap",
+    "places": {
+      "a": { "col": 0, "row": 2, "colSpan": 3, "rowSpan": 2 },
+      "b": { "col": 3, "row": 2, "colSpan": 3, "rowSpan": 2 },
+      "c": { "col": 6, "row": 2, "colSpan": 3, "rowSpan": 2 },
+      "d": { "col": 9, "row": 2, "colSpan": 3, "rowSpan": 2 },
+      "e": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": ["a", "b", "c", "d", "e"],
+    "with": "d"
+  }
+}

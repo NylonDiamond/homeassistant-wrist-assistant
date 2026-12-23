@@ -1,0 +1,19 @@
+{
+  "name": "drop off the grid is pulled in",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 8, "row": 0, "colSpan": 8, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 5, "y": 4.9, "left": 1.2, "top": 4.2 },
+  "expected": {
+    "how": "free",
+    "places": {
+      "a": { "col": 1, "row": 4, "colSpan": 8, "rowSpan": 2 },
+      "b": { "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": ["a"]
+  }
+}

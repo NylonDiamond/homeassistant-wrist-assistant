@@ -1,0 +1,18 @@
+{
+  "name": "gaps scrolling",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 4, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 8, "row": 0, "colSpan": 4, "rowSpan": 2 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 2, "colSpan": 6, "rowSpan": 4 }
+  ],
+  "move": { "do": "gaps" },
+  "expected": {
+    "gaps": [
+      { "col": 4, "row": 0, "colSpan": 4, "rowSpan": 2 },
+      { "col": 6, "row": 2, "colSpan": 6, "rowSpan": 4 }
+    ]
+  }
+}

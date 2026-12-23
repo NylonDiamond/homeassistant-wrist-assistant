@@ -1,0 +1,16 @@
+{
+  "name": "gaps one screen",
+  "device": "iphone",
+  "rows": 12,
+  "one": true,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 4 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 4, "colSpan": 10, "rowSpan": 4 }
+  ],
+  "move": { "do": "gaps" },
+  "expected": {
+    "gaps": [
+      { "col": 0, "row": 8, "colSpan": 10, "rowSpan": 4 }
+    ]
+  }
+}

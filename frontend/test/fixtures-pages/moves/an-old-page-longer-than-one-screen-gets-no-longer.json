@@ -1,0 +1,25 @@
+{
+  "name": "an old page longer than one screen gets no longer",
+  "device": "iphone",
+  "rows": 22,
+  "one": true,
+  "tiles": [
+    { "id": "a", "kind": "light", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 8 },
+    { "id": "b", "kind": "light", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 8 },
+    { "id": "c", "kind": "light", "col": 0, "row": 8, "colSpan": 6, "rowSpan": 8 },
+    { "id": "d", "kind": "light", "col": 6, "row": 8, "colSpan": 6, "rowSpan": 8 },
+    { "id": "e", "kind": "light", "col": 0, "row": 16, "colSpan": 12, "rowSpan": 8 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 6, "y": 16.1, "left": 3, "top": 12 },
+  "expected": {
+    "how": "line",
+    "places": {
+      "a": { "col": 0, "row": 14, "colSpan": 12, "rowSpan": 3 },
+      "b": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 7 },
+      "c": { "col": 0, "row": 7, "colSpan": 6, "rowSpan": 7 },
+      "d": { "col": 6, "row": 7, "colSpan": 6, "rowSpan": 7 },
+      "e": { "col": 0, "row": 17, "colSpan": 12, "rowSpan": 7 }
+    },
+    "changed": ["a", "b", "c", "d", "e"]
+  }
+}

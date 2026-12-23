@@ -1,0 +1,21 @@
+{
+  "name": "drop line alone keeps its size",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 2, "row": 0, "colSpan": 6, "rowSpan": 2 },
+    { "id": "b", "kind": "light", "control": "slider", "col": 0, "row": 2, "colSpan": 12, "rowSpan": 5 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 7, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 5, "y": 7.1, "left": 2.4, "top": 6.3 },
+  "expected": {
+    "how": "line",
+    "places": {
+      "a": { "col": 2, "row": 5, "colSpan": 6, "rowSpan": 2 },
+      "b": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 5 },
+      "c": { "col": 0, "row": 7, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": ["a", "b"]
+  }
+}

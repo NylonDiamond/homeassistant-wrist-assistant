@@ -1,0 +1,26 @@
+{
+  "name": "add beside its kind",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "light", "control": "slider", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 5 },
+    { "id": "b", "kind": "light", "control": "slider", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 5 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 5, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": {
+    "do": "add",
+    "tile": { "id": "n", "kind": "light", "control": "slider" }
+  },
+  "expected": {
+    "how": "beside",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 4, "rowSpan": 5 },
+      "b": { "col": 4, "row": 0, "colSpan": 4, "rowSpan": 5 },
+      "c": { "col": 0, "row": 5, "colSpan": 12, "rowSpan": 2 },
+      "n": { "col": 8, "row": 0, "colSpan": 4, "rowSpan": 5 }
+    },
+    "changed": ["a", "b", "n"],
+    "with": "b"
+  }
+}

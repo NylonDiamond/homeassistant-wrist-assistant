@@ -1,0 +1,40 @@
+{
+  "name": "fit too much for one screen is full",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "t0", "kind": "switch", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+    { "id": "t1", "kind": "switch", "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 },
+    { "id": "t2", "kind": "switch", "col": 0, "row": 4, "colSpan": 12, "rowSpan": 2 },
+    { "id": "t3", "kind": "switch", "col": 0, "row": 6, "colSpan": 12, "rowSpan": 2 },
+    { "id": "t4", "kind": "switch", "col": 0, "row": 8, "colSpan": 12, "rowSpan": 2 },
+    { "id": "t5", "kind": "switch", "col": 0, "row": 10, "colSpan": 12, "rowSpan": 2 },
+    { "id": "t6", "kind": "switch", "col": 0, "row": 12, "colSpan": 12, "rowSpan": 2 },
+    { "id": "t7", "kind": "switch", "col": 0, "row": 14, "colSpan": 12, "rowSpan": 2 },
+    { "id": "t8", "kind": "switch", "col": 0, "row": 16, "colSpan": 12, "rowSpan": 2 },
+    { "id": "t9", "kind": "switch", "col": 0, "row": 18, "colSpan": 12, "rowSpan": 2 },
+    { "id": "t10", "kind": "switch", "col": 0, "row": 20, "colSpan": 12, "rowSpan": 2 },
+    { "id": "t11", "kind": "switch", "col": 0, "row": 22, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "fit" },
+  "expected": {
+    "how": "full",
+    "places": {
+      "t0": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+      "t1": { "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 },
+      "t2": { "col": 0, "row": 4, "colSpan": 12, "rowSpan": 2 },
+      "t3": { "col": 0, "row": 6, "colSpan": 12, "rowSpan": 2 },
+      "t4": { "col": 0, "row": 8, "colSpan": 12, "rowSpan": 2 },
+      "t5": { "col": 0, "row": 10, "colSpan": 12, "rowSpan": 2 },
+      "t6": { "col": 0, "row": 12, "colSpan": 12, "rowSpan": 2 },
+      "t7": { "col": 0, "row": 14, "colSpan": 12, "rowSpan": 2 },
+      "t8": { "col": 0, "row": 16, "colSpan": 12, "rowSpan": 2 },
+      "t9": { "col": 0, "row": 18, "colSpan": 12, "rowSpan": 2 },
+      "t10": { "col": 0, "row": 20, "colSpan": 12, "rowSpan": 2 },
+      "t11": { "col": 0, "row": 22, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": [],
+    "full": "screen"
+  }
+}

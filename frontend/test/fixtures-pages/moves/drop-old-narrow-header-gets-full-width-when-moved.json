@@ -1,0 +1,21 @@
+{
+  "name": "drop old narrow header gets full width when moved",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "h", "kind": "divider", "col": 0, "row": 0, "colSpan": 8, "rowSpan": 1 },
+    { "id": "a", "kind": "switch", "col": 0, "row": 1, "colSpan": 12, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 3, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "h", "x": 3, "y": 5.1, "left": 0.4, "top": 4.6 },
+  "expected": {
+    "how": "free",
+    "places": {
+      "h": { "col": 0, "row": 5, "colSpan": 12, "rowSpan": 1 },
+      "a": { "col": 0, "row": 1, "colSpan": 12, "rowSpan": 2 },
+      "b": { "col": 0, "row": 3, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": ["h"]
+  }
+}

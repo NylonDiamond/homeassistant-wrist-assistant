@@ -1,0 +1,24 @@
+{
+  "name": "drop swap too small to read keeps sizes",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "climate", "control": "steps", "col": 0, "row": 0, "colSpan": 8, "rowSpan": 3 },
+    { "id": "b", "kind": "switch", "col": 8, "row": 0, "colSpan": 4, "rowSpan": 3 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 3, "colSpan": 3, "rowSpan": 3 },
+    { "id": "d", "kind": "switch", "col": 3, "row": 3, "colSpan": 9, "rowSpan": 3 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 1.5, "y": 4.5, "left": -3, "top": 3 },
+  "expected": {
+    "how": "swap",
+    "places": {
+      "a": { "col": 0, "row": 3, "colSpan": 8, "rowSpan": 3 },
+      "b": { "col": 8, "row": 0, "colSpan": 4, "rowSpan": 3 },
+      "c": { "col": 0, "row": 0, "colSpan": 3, "rowSpan": 3 },
+      "d": { "col": 3, "row": 6, "colSpan": 9, "rowSpan": 3 }
+    },
+    "changed": ["a", "c", "d"],
+    "with": "c"
+  }
+}

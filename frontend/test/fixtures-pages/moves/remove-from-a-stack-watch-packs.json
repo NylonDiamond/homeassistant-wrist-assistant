@@ -1,0 +1,25 @@
+{
+  "name": "remove from a stack watch packs",
+  "device": "watch",
+  "rows": 13,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 2, "colSpan": 6, "rowSpan": 3 },
+    { "id": "c", "kind": "light", "control": "slider", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 5 },
+    { "id": "d", "kind": "switch", "col": 0, "row": 5, "colSpan": 12, "rowSpan": 3 }
+  ],
+  "move": {
+    "do": "remove",
+    "ids": ["a"]
+  },
+  "expected": {
+    "how": "page",
+    "places": {
+      "b": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 3 },
+      "c": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 5 },
+      "d": { "col": 0, "row": 5, "colSpan": 12, "rowSpan": 3 }
+    },
+    "changed": ["b"]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "drop group on a tile trades and keeps sizes",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "group": "g", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "group": "g", "col": 0, "row": 2, "colSpan": 6, "rowSpan": 2 },
+    { "id": "c", "kind": "light", "control": "slider", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 4 },
+    { "id": "d", "kind": "switch", "col": 0, "row": 4, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 9, "y": 2, "left": 6.9, "top": 1.6 },
+  "expected": {
+    "how": "swap",
+    "places": {
+      "a": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 2 },
+      "b": { "col": 6, "row": 2, "colSpan": 6, "rowSpan": 2 },
+      "c": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 4 },
+      "d": { "col": 0, "row": 4, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": ["a", "b", "c"],
+    "with": "c"
+  }
+}

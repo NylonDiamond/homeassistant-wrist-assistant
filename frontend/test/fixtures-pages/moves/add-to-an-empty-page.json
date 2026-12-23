@@ -1,0 +1,18 @@
+{
+  "name": "add to an empty page",
+  "device": "watch",
+  "rows": 13,
+  "one": false,
+  "tiles": [],
+  "move": {
+    "do": "add",
+    "tile": { "id": "n", "kind": "switch" }
+  },
+  "expected": {
+    "how": "line",
+    "places": {
+      "n": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 3 }
+    },
+    "changed": ["n"]
+  }
+}

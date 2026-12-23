@@ -1,0 +1,24 @@
+{
+  "name": "settle after a merge",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 3 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 2, "colSpan": 6, "rowSpan": 3 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 5, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": {
+    "do": "settle",
+    "first": ["b"]
+  },
+  "expected": {
+    "how": "page",
+    "places": {
+      "a": { "col": 0, "row": 5, "colSpan": 6, "rowSpan": 3 },
+      "b": { "col": 0, "row": 2, "colSpan": 6, "rowSpan": 3 },
+      "c": { "col": 0, "row": 8, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": ["a", "c"]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "drop swap with a spacer",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 2 },
+    { "id": "gap", "kind": "spacer", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 9, "y": 1, "left": 6.4, "top": 0.3 },
+  "expected": {
+    "how": "swap",
+    "places": {
+      "a": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 2 },
+      "gap": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 2 },
+      "b": { "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": ["a", "gap"],
+    "with": "gap"
+  }
+}

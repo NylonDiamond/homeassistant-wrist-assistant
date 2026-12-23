@@ -1,0 +1,21 @@
+{
+  "name": "lying on each other stays when another moves",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 2, "colSpan": 6, "rowSpan": 3 },
+    { "id": "b", "kind": "switch", "col": 3, "row": 3, "colSpan": 6, "rowSpan": 3 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "c", "x": 6, "y": 6.1, "left": 1, "top": 5.4 },
+  "expected": {
+    "how": "line",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 3 },
+      "b": { "col": 3, "row": 1, "colSpan": 6, "rowSpan": 3 },
+      "c": { "col": 0, "row": 4, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": ["a", "b", "c"]
+  }
+}

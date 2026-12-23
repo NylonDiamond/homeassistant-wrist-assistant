@@ -1,0 +1,28 @@
+{
+  "name": "drop swap with a hidden tile",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "hidden": true, "col": 6, "row": 0, "colSpan": 6, "rowSpan": 3 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 3, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 9, "y": 1.5, "left": 6.4, "top": 0.8 },
+  "expected": {
+    "how": "swap",
+    "places": {
+      "a": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 3 },
+      "b": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 2 },
+      "c": { "col": 0, "row": 3, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": ["a", "b"],
+    "with": "b",
+    "sized": true,
+    "keep": {
+      "a": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 2 },
+      "b": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 3 },
+      "c": { "col": 0, "row": 3, "colSpan": 12, "rowSpan": 2 }
+    }
+  }
+}

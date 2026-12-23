@@ -1,0 +1,21 @@
+{
+  "name": "pack watch group goes up as one",
+  "device": "watch",
+  "rows": 13,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 5 },
+    { "id": "b", "kind": "switch", "group": "g", "col": 0, "row": 7, "colSpan": 6, "rowSpan": 3 },
+    { "id": "c", "kind": "switch", "group": "g", "col": 6, "row": 7, "colSpan": 6, "rowSpan": 3 }
+  ],
+  "move": { "do": "pack" },
+  "expected": {
+    "how": "page",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 5 },
+      "b": { "col": 0, "row": 5, "colSpan": 6, "rowSpan": 3 },
+      "c": { "col": 6, "row": 5, "colSpan": 6, "rowSpan": 3 }
+    },
+    "changed": ["b", "c"]
+  }
+}

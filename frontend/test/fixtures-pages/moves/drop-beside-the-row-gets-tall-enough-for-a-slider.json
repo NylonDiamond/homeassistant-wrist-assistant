@@ -1,0 +1,24 @@
+{
+  "name": "drop beside the row gets tall enough for a slider",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "light", "control": "slider", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 5 },
+    { "id": "b", "kind": "light", "control": "slider", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 5 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 5, "colSpan": 6, "rowSpan": 2 },
+    { "id": "d", "kind": "switch", "col": 6, "row": 5, "colSpan": 6, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 0.2, "y": 6, "left": -2, "top": 4.4 },
+  "expected": {
+    "how": "beside",
+    "places": {
+      "a": { "col": 0, "row": 5, "colSpan": 4, "rowSpan": 3 },
+      "b": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 5 },
+      "c": { "col": 4, "row": 5, "colSpan": 4, "rowSpan": 2 },
+      "d": { "col": 8, "row": 5, "colSpan": 4, "rowSpan": 2 }
+    },
+    "changed": ["a", "b", "c", "d"],
+    "with": "c"
+  }
+}

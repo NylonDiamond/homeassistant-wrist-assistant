@@ -1,0 +1,18 @@
+{
+  "name": "remove the last tile",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 2 }
+  ],
+  "move": {
+    "do": "remove",
+    "ids": ["a"]
+  },
+  "expected": {
+    "how": "page",
+    "places": {},
+    "changed": []
+  }
+}

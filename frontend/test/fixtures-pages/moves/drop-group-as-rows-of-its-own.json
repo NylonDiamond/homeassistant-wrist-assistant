@@ -1,0 +1,25 @@
+{
+  "name": "drop group as rows of its own",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "group": "g", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "group": "g", "col": 0, "row": 2, "colSpan": 6, "rowSpan": 2 },
+    { "id": "c", "kind": "light", "control": "slider", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 4 },
+    { "id": "d", "kind": "switch", "col": 0, "row": 4, "colSpan": 12, "rowSpan": 2 },
+    { "id": "e", "kind": "switch", "col": 0, "row": 6, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 3, "y": 6.2, "left": 0.3, "top": 5.6 },
+  "expected": {
+    "how": "line",
+    "places": {
+      "a": { "col": 0, "row": 6, "colSpan": 6, "rowSpan": 2 },
+      "b": { "col": 0, "row": 8, "colSpan": 6, "rowSpan": 2 },
+      "c": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 4 },
+      "d": { "col": 0, "row": 4, "colSpan": 12, "rowSpan": 2 },
+      "e": { "col": 0, "row": 10, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": ["a", "b", "e"]
+  }
+}

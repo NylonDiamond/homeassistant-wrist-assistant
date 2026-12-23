@@ -1,0 +1,28 @@
+{
+  "name": "step header down",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "h", "kind": "divider", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 1 },
+    { "id": "a", "kind": "switch", "col": 0, "row": 1, "colSpan": 6, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 6, "row": 1, "colSpan": 6, "rowSpan": 2 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 3, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": {
+    "do": "step",
+    "ids": ["h"],
+    "to": "down"
+  },
+  "expected": {
+    "how": "swap",
+    "places": {
+      "h": { "col": 0, "row": 2, "colSpan": 12, "rowSpan": 1 },
+      "a": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 2 },
+      "b": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 2 },
+      "c": { "col": 0, "row": 3, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": ["h", "a", "b"],
+    "with": "a"
+  }
+}

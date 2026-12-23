@@ -1,0 +1,25 @@
+{
+  "name": "pull wider the last joins the next row of its kind",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "light", "control": "slider", "col": 0, "row": 0, "colSpan": 4, "rowSpan": 4 },
+    { "id": "b", "kind": "light", "control": "slider", "col": 4, "row": 0, "colSpan": 4, "rowSpan": 4 },
+    { "id": "c", "kind": "light", "control": "slider", "col": 8, "row": 0, "colSpan": 4, "rowSpan": 4 },
+    { "id": "d", "kind": "light", "control": "slider", "col": 0, "row": 4, "colSpan": 6, "rowSpan": 4 },
+    { "id": "e", "kind": "light", "control": "slider", "col": 6, "row": 4, "colSpan": 6, "rowSpan": 4 }
+  ],
+  "move": { "do": "pull", "id": "a", "side": "right", "cols": 4 },
+  "expected": {
+    "how": "size",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 8, "rowSpan": 4 },
+      "b": { "col": 8, "row": 0, "colSpan": 4, "rowSpan": 4 },
+      "c": { "col": 0, "row": 4, "colSpan": 4, "rowSpan": 4 },
+      "d": { "col": 4, "row": 4, "colSpan": 4, "rowSpan": 4 },
+      "e": { "col": 8, "row": 4, "colSpan": 4, "rowSpan": 4 }
+    },
+    "changed": ["a", "b", "c", "d", "e"]
+  }
+}

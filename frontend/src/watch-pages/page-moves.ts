@@ -425,6 +425,11 @@ function dropRow(C: Cells, k: number): void {
   }
 }
 
+/** The first row of each stretch of rows with the same tiles on them, from the
+ * top: one row speaks for its stretch. */
+const stretches = (C: Cells): number[] =>
+  [...new Set([0, ...C.flatMap((t) => (t === undefined ? [] : [t.r, under(t)]))])].filter((k) => k < bottomOf(C)).sort((a, z) => a - z);
+
 /** One screen gives rows back until the page fits: empty rows first, then
  * the row whose tiles have the most to spare. `safe` tiles are spared as long
  * as others have any. `gentle` never goes under what still reads well. */
@@ -432,11 +437,11 @@ function fit(b: Board, C: Cells, safe: readonly number[], gentle = false): boole
   if (!b.page.one) return true;
   if (bottomOf(C) - b.limit > LAST_ROW) { b.full = true; return false; }
   const passes: ["min" | "give" | "hard", boolean][] = gentle ? [["give", true]] : [["min", true], ["hard", true], ["hard", false]];
-  for (let end = bottomOf(C); end > b.limit; end = bottomOf(C)) {
+  while (bottomOf(C) > b.limit) {
     let best = -1, spare = 0;
     for (const [field, sparing] of passes) {
       const room = C.map((t, i) => (t === undefined ? 0 : t.h - leastRows(b, C, i, field)));
-      for (let k = 0; k < end; k++) {
+      for (const k of stretches(C)) {
         const on = present(C).filter((i) => C[i]!.r <= k && under(C[i]!) > k);
         if (sparing && on.some((i) => safe.includes(i))) continue;
         const least = on.length === 0 ? 99 : Math.min(...on.map((i) => room[i]!));
@@ -464,7 +469,7 @@ function fill(b: Board, C: Cells, safe: readonly number[], force = false): Cells
   if (!b.page.one || (!force && b.was < b.page.rows)) return C;
   for (let end = bottomOf(C); end < b.page.rows; end++) {
     let best = -1, low: [number, number] = [0, 1];
-    for (let k = 0; k < end; k++) {
+    for (const k of stretches(C)) {
       const on = present(C).filter((i) => C[i]!.r <= k && under(C[i]!) > k);
       if (on.length === 0 || on.some((i) => safe.includes(i) || !mayGrow(b, C, i) || C[i]!.h >= b.sizes[i]!.max)) continue;
       const score = on.map((i): [number, number] => [C[i]!.h, b.sizes[i]!.weight]).reduce((a, z) => (z[0] * a[1] > a[0] * z[1] ? z : a));
@@ -613,8 +618,23 @@ function beside(b: Board, C0: Cells, i: number, o: number, atRight: boolean, lea
   weights.splice(at, 0, all);
   C[i] = { ...C[o]! };
   const small = row.map((j) => Math.min(b.start[j]?.w ?? COLUMNS, b.sizes[j]!.minCols));
-  if (!spread(C, row, c, all, weights, small) || row.some((j) => tooSmall(b, j, C[j]!))) return undefined;
-  return fill(b, C, []);
+  if (!spread(C, row, c, all, weights, small)) return undefined;
+  const D = tallEnough(b, C, i);
+  return D === undefined || row.some((j) => tooSmall(b, j, D[j]!)) ? undefined : fill(b, D, []);
+}
+
+/** A tile that came where it is too low for its control (a slider in a row of
+ * small buttons) makes that row as tall as it needs. Nothing when that cannot
+ * be, or when it is too narrow. */
+function tallEnough(b: Board, C: Cells, i: number): Cells | undefined {
+  const t = C[i]!;
+  if (!tooSmall(b, i, t)) return C;
+  for (let h = t.h + 1; h <= t.h + 5; h++) {
+    if (tooSmall(b, i, { ...t, h })) continue;
+    const D = pulledTall(b, C, i, h - t.h);
+    return D[i]!.h === h ? D : undefined;
+  }
+  return undefined;
 }
 
 /** The free room around a cell, no bigger than `most`: it grows to the right,
@@ -691,7 +711,7 @@ function tradeKeeping(b: Board, C0: Cells, A: readonly number[], Z: readonly num
 }
 
 /** Tiles `A` and `Z` trade places. Two whole rows trade as they are. Two
- * tiles take each other's place and size, unless one would get too small.
+ * tiles take each other's place and size, unless one would get too narrow.
  * Groups, locked tiles and `own` (Keep sizes) keep their sizes. */
 function trade(b: Board, C: Cells, A: readonly number[], Z: readonly number[], own: boolean): MoveResult | undefined {
   const a = A[0]!, z = Z[0]!, both = [...A, ...Z], other = b.tiles[z]!.id;
@@ -706,11 +726,12 @@ function trade(b: Board, C: Cells, A: readonly number[], Z: readonly number[], o
   }
   if (A.length === 1 && Z.length === 1) {
     const s = C[a]!, t = C[z]!, same = s.w === t.w && s.h === t.h;
-    if (same || (!own && !isLocked(b, C, a) && !isLocked(b, C, z) && !tooSmall(b, a, t) && !tooSmall(b, z, s))) {
-      const D = copyOf(C);
-      D[a] = { ...t };
-      D[z] = { ...s };
-      const r = done(b, "swap", D, both, { with: other, ...(same ? {} : { sized: true }) });
+    if (same || (!own && !isLocked(b, C, a) && !isLocked(b, C, z))) {
+      const C1 = copyOf(C);
+      C1[a] = { ...t };
+      C1[z] = { ...s };
+      const D = same ? C1 : tallEnough(b, C1, a), E = D && !same ? tallEnough(b, D, z) : D;
+      const r = done(b, "swap", E, both, { with: other, ...(same ? {} : { sized: true }) });
       const keep = r === undefined || same ? undefined : keeping(true);
       if (r !== undefined) return keep === undefined ? r : { ...r, keep: keep.places };
     }
@@ -769,7 +790,7 @@ function widened(b: Board, C0: Cells, i: number, toLeft: boolean, by: number): C
     if (!toLeft) out.reverse();
     const next = present(C).filter((j) => C[j]!.r === y && !out.includes(j)).sort((a, z) => C[a]!.c - C[z]!.c || a - z), all = [...out, ...next];
     const ones = (l: readonly number[]): number[] => l.map(() => 1), small = (l: readonly number[]): number[] => l.map((j) => Math.min(C0[j]!.w, b.sizes[j]!.minCols));
-    const joins = next.length > 0 && next.every((j) => b.tiles[j]!.kind === b.tiles[out[0]!]!.kind && C[j]!.h === C[next[0]!]!.h) &&
+    const joins = next.length > 0 && next.every((j) => !isLocked(b, C, j) && b.tiles[j]!.kind === b.tiles[out[0]!]!.kind && C[j]!.h === C[next[0]!]!.h) &&
       matesOf(b, C, next[0]!).length === next.length && all.length * b.sizes[out[0]!]!.snug <= COLUMNS;
     if (joins) {
       for (const j of out) C[j] = { ...C[j]!, r: y, h: C[next[0]!]!.h };
@@ -779,7 +800,7 @@ function widened(b: Board, C0: Cells, i: number, toLeft: boolean, by: number): C
       for (const j of out) C[j]!.r = y;
       if (!spread(C, out, 0, out.length > 1 ? COLUMNS : Math.max(6, C0[out[0]!]!.w), ones(out), small(out)) || !fit(b, C, [i], true)) return "stuck";
     }
-    if (out.some((j) => tooSmall(b, j, C[j]!))) return "stuck";
+    if (all.some((j) => tooSmall(b, j, C[j]!))) return "stuck";
   }
   return isSound(b, C) ? C : "stuck";
 }
@@ -808,8 +829,9 @@ function pulledWide(b: Board, C0: Cells, i: number, toLeft: boolean, dc: number)
 
 /** The bottom edge moves by `dr` rows. Alone in its rows, the page follows.
  * In a row, a taller tile takes the row with it and what is below goes down;
- * a shorter one leaves room under it. It goes as far as it can. */
-function pulledTall(b: Board, C0: Cells, i: number, dr: number): Cells {
+ * a shorter one leaves room under it. It goes as far as it can. On one screen
+ * the rows come from the others, but not from `spare`. */
+function pulledTall(b: Board, C0: Cells, i: number, dr: number, spare: readonly number[] = []): Cells {
   if (dr < 0) {
     const most = C0[i]!.h - leastRows(b, C0, i, "hard");
     for (let by = Math.min(-dr, most); by > 0; by--) {
@@ -829,7 +851,7 @@ function pulledTall(b: Board, C0: Cells, i: number, dr: number): Cells {
       for (const j of same) if (!isLocked(b, C, j) && !(works(b, j, C[j]!.w, C[j]!.h) && !works(b, j, C[j]!.w, C[j]!.h + push))) C[j]!.h += push;
     }
     t.h += by;
-    if (!isSound(b, C) || (b.page.one && bottomOf(C) > b.limit && !fit(b, C, [i, ...same], true))) continue;
+    if (!isSound(b, C) || (b.page.one && bottomOf(C) > b.limit && !fit(b, C, [i, ...same, ...spare], true))) continue;
     return C;
   }
   return copyOf(C0);
@@ -848,11 +870,11 @@ function pulledTop(b: Board, C0: Cells, i: number, dr: number, own: boolean): Ce
       const u = { ...t, r: line - 1, h: t.h + 1 };
       if (line === 0) break;
       if (isFree(D, u, i)) D[i] = u;
-      else if (together && above.every(shorter)) {
+      else if (together && above.every(shorter) && row.every((j) => j === i || mayGrow(b, D, j))) {
         for (const j of above) D[j]!.h--;
         for (const j of row) { D[j]!.r--; D[j]!.h++; }
       } else break;
-    } else if (together && row.every(shorter)) {
+    } else if (together && row.every(shorter) && above.every((j) => mayGrow(b, D, j))) {
       for (const j of above) D[j]!.h++;
       for (const j of row) { D[j]!.r++; D[j]!.h--; }
     } else if (shorter(i)) {
@@ -951,7 +973,7 @@ function groupWide(b: Board, C0: Cells, ids: readonly number[], value: number, b
 function groupTall(b: Board, C0: Cells, ids: readonly number[], value: number, by: boolean): Cells | undefined {
   const want = (i: number): number => clamp(by ? C0[i]!.h + value : value, 1, LAST_ROW);
   let C = copyOf(C0);
-  for (const i of ids) if (want(i) !== C[i]!.h) C = pulled(b, C, i, "bottom", 0, want(i) - C[i]!.h, false);
+  for (const i of ids) if (want(i) !== C[i]!.h) C = pulledTall(b, C, i, want(i) - C[i]!.h, ids);
   return ids.some((i) => want(i) > C0[i]!.h && C[i]!.h < want(i)) ? undefined : C;
 }
 

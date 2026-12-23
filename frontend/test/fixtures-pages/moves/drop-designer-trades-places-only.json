@@ -1,0 +1,26 @@
+{
+  "name": "drop designer trades places only",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "designer", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 4 },
+    { "id": "b", "kind": "light", "control": "slider", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 4 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 4, "colSpan": 4, "rowSpan": 2 },
+    { "id": "d", "kind": "switch", "col": 4, "row": 4, "colSpan": 4, "rowSpan": 2 },
+    { "id": "e", "kind": "switch", "col": 8, "row": 4, "colSpan": 4, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 6, "y": 5, "left": 3, "top": 3.2 },
+  "expected": {
+    "how": "swap",
+    "places": {
+      "a": { "col": 4, "row": 4, "colSpan": 6, "rowSpan": 4 },
+      "b": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 4 },
+      "c": { "col": 0, "row": 4, "colSpan": 4, "rowSpan": 2 },
+      "d": { "col": 0, "row": 0, "colSpan": 4, "rowSpan": 2 },
+      "e": { "col": 8, "row": 8, "colSpan": 4, "rowSpan": 2 }
+    },
+    "changed": ["a", "d", "e"],
+    "with": "d"
+  }
+}

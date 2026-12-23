@@ -1,0 +1,21 @@
+{
+  "name": "pack watch",
+  "device": "watch",
+  "rows": 13,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 1, "colSpan": 6, "rowSpan": 3 },
+    { "id": "b", "kind": "switch", "col": 6, "row": 3, "colSpan": 6, "rowSpan": 3 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 8, "colSpan": 12, "rowSpan": 3 }
+  ],
+  "move": { "do": "pack" },
+  "expected": {
+    "how": "page",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 3 },
+      "b": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 3 },
+      "c": { "col": 0, "row": 3, "colSpan": 12, "rowSpan": 3 }
+    },
+    "changed": ["a", "b", "c"]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "tidy headers groups and designer",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "h", "kind": "divider", "col": 0, "row": 1, "colSpan": 12, "rowSpan": 1 },
+    { "id": "a", "kind": "switch", "group": "g", "col": 0, "row": 3, "colSpan": 4, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "group": "g", "col": 0, "row": 5, "colSpan": 4, "rowSpan": 2 },
+    { "id": "c", "kind": "light", "control": "slider", "col": 5, "row": 3, "colSpan": 6, "rowSpan": 5 },
+    { "id": "d", "kind": "designer", "col": 1, "row": 9, "colSpan": 6, "rowSpan": 4 },
+    { "id": "e", "kind": "switch", "col": 8, "row": 10, "colSpan": 3, "rowSpan": 2 }
+  ],
+  "move": { "do": "tidy" },
+  "expected": {
+    "how": "page",
+    "places": {
+      "h": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 1 },
+      "a": { "col": 0, "row": 1, "colSpan": 4, "rowSpan": 2 },
+      "b": { "col": 0, "row": 3, "colSpan": 4, "rowSpan": 2 },
+      "c": { "col": 4, "row": 1, "colSpan": 8, "rowSpan": 5 },
+      "d": { "col": 0, "row": 6, "colSpan": 6, "rowSpan": 4 },
+      "e": { "col": 6, "row": 6, "colSpan": 6, "rowSpan": 4 }
+    },
+    "changed": ["h", "a", "b", "c", "d", "e"]
+  }
+}

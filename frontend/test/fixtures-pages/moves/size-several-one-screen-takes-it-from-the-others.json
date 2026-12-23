@@ -1,0 +1,25 @@
+{
+  "name": "size several one screen takes it from the others",
+  "device": "iphone",
+  "rows": 10,
+  "one": true,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 },
+    { "id": "c", "kind": "light", "control": "slider", "col": 0, "row": 4, "colSpan": 12, "rowSpan": 6 }
+  ],
+  "move": {
+    "do": "size",
+    "ids": ["a", "b"],
+    "rows": 3
+  },
+  "expected": {
+    "how": "size",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 3 },
+      "b": { "col": 0, "row": 3, "colSpan": 12, "rowSpan": 3 },
+      "c": { "col": 0, "row": 6, "colSpan": 12, "rowSpan": 4 }
+    },
+    "changed": ["a", "b", "c"]
+  }
+}

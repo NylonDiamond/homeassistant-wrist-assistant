@@ -1,0 +1,25 @@
+{
+  "name": "drop swap keep sizes that would open a hole is nothing",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "light", "col": 0, "row": 0, "colSpan": 4, "rowSpan": 8 },
+    { "id": "b", "kind": "light", "col": 4, "row": 0, "colSpan": 8, "rowSpan": 8 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 8, "colSpan": 12, "rowSpan": 2 },
+    { "id": "d", "kind": "switch", "col": 0, "row": 10, "colSpan": 6, "rowSpan": 2 },
+    { "id": "e", "kind": "switch", "col": 6, "row": 10, "colSpan": 6, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "a", "keepSizes": true, "x": 3, "y": 11, "left": 1, "top": 7 },
+  "expected": {
+    "how": "none",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 4, "rowSpan": 8 },
+      "b": { "col": 4, "row": 0, "colSpan": 8, "rowSpan": 8 },
+      "c": { "col": 0, "row": 8, "colSpan": 12, "rowSpan": 2 },
+      "d": { "col": 0, "row": 10, "colSpan": 6, "rowSpan": 2 },
+      "e": { "col": 6, "row": 10, "colSpan": 6, "rowSpan": 2 }
+    },
+    "changed": []
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "drop many line keeps them as they are",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "thermostat", "kind": "climate", "control": "steps", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 3 },
+    { "id": "ceiling", "kind": "light", "control": "slider", "col": 0, "row": 3, "colSpan": 4, "rowSpan": 5 },
+    { "id": "sofa", "kind": "light", "control": "slider", "col": 4, "row": 3, "colSpan": 4, "rowSpan": 5 },
+    { "id": "shelf", "kind": "light", "control": "slider", "col": 8, "row": 3, "colSpan": 4, "rowSpan": 5 },
+    { "id": "tv", "kind": "switch", "col": 0, "row": 8, "colSpan": 6, "rowSpan": 2 },
+    { "id": "fan", "kind": "switch", "col": 6, "row": 8, "colSpan": 6, "rowSpan": 2 }
+  ],
+  "move": {
+    "do": "dropMany",
+    "ids": ["ceiling", "tv"],
+    "cols": 1,
+    "rows": -3,
+    "y": 0.4
+  },
+  "expected": {
+    "how": "line",
+    "places": {
+      "thermostat": { "col": 0, "row": 7, "colSpan": 12, "rowSpan": 3 },
+      "ceiling": { "col": 0, "row": 0, "colSpan": 4, "rowSpan": 5 },
+      "sofa": { "col": 4, "row": 10, "colSpan": 4, "rowSpan": 5 },
+      "shelf": { "col": 8, "row": 10, "colSpan": 4, "rowSpan": 5 },
+      "tv": { "col": 0, "row": 5, "colSpan": 6, "rowSpan": 2 },
+      "fan": { "col": 6, "row": 15, "colSpan": 6, "rowSpan": 2 }
+    },
+    "changed": ["thermostat", "ceiling", "sofa", "shelf", "tv", "fan"]
+  }
+}

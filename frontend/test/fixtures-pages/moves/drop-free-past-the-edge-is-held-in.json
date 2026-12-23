@@ -1,0 +1,19 @@
+{
+  "name": "drop free past the edge is held in",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 4, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 4, "colSpan": 4, "rowSpan": 2 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 12.4, "y": 3, "left": 10.9, "top": 2.2 },
+  "expected": {
+    "how": "free",
+    "places": {
+      "a": { "col": 8, "row": 2, "colSpan": 4, "rowSpan": 2 },
+      "b": { "col": 0, "row": 4, "colSpan": 4, "rowSpan": 2 }
+    },
+    "changed": ["a"]
+  }
+}

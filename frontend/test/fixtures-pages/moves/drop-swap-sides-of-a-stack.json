@@ -1,0 +1,25 @@
+{
+  "name": "drop swap sides of a stack",
+  "device": "watch",
+  "rows": 13,
+  "one": true,
+  "tiles": [
+    { "id": "a", "kind": "light", "control": "slider", "col": 0, "row": 0, "colSpan": 4, "rowSpan": 8 },
+    { "id": "b", "kind": "climate", "control": "steps", "col": 4, "row": 0, "colSpan": 8, "rowSpan": 4 },
+    { "id": "c", "kind": "climate", "control": "steps", "col": 4, "row": 4, "colSpan": 8, "rowSpan": 4 },
+    { "id": "d", "kind": "switch", "col": 0, "row": 8, "colSpan": 12, "rowSpan": 5 }
+  ],
+  "move": { "do": "drop", "id": "a", "x": 8, "y": 2, "left": 5.8, "top": -2 },
+  "expected": {
+    "how": "swap",
+    "places": {
+      "a": { "col": 8, "row": 0, "colSpan": 4, "rowSpan": 8 },
+      "b": { "col": 0, "row": 0, "colSpan": 8, "rowSpan": 4 },
+      "c": { "col": 0, "row": 4, "colSpan": 8, "rowSpan": 4 },
+      "d": { "col": 0, "row": 8, "colSpan": 12, "rowSpan": 5 }
+    },
+    "changed": ["a", "b", "c"],
+    "with": "b",
+    "sides": true
+  }
+}

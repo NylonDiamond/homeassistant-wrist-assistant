@@ -1,0 +1,20 @@
+{
+  "name": "drop swap keep sizes in one row",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "light", "col": 0, "row": 0, "colSpan": 8, "rowSpan": 4 },
+    { "id": "b", "kind": "light", "col": 8, "row": 0, "colSpan": 4, "rowSpan": 4 }
+  ],
+  "move": { "do": "drop", "id": "a", "keepSizes": true, "x": 10, "y": 2, "left": 6, "top": 0.4 },
+  "expected": {
+    "how": "swap",
+    "places": {
+      "a": { "col": 4, "row": 0, "colSpan": 8, "rowSpan": 4 },
+      "b": { "col": 0, "row": 0, "colSpan": 4, "rowSpan": 4 }
+    },
+    "changed": ["a", "b"],
+    "with": "b"
+  }
+}

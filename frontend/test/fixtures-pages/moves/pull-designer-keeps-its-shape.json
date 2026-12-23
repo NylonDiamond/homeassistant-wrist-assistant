@@ -1,0 +1,21 @@
+{
+  "name": "pull designer keeps its shape",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "designer", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 4 },
+    { "id": "b", "kind": "light", "control": "slider", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 4 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 4, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": { "do": "pull", "id": "a", "side": "right", "cols": 2 },
+  "expected": {
+    "how": "size",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 9, "rowSpan": 6 },
+      "b": { "col": 6, "row": 6, "colSpan": 6, "rowSpan": 4 },
+      "c": { "col": 0, "row": 10, "colSpan": 12, "rowSpan": 2 }
+    },
+    "changed": ["a", "b", "c"]
+  }
+}
