@@ -1,51 +1,55 @@
-// The selected tile drawn large in its settings: the Arrangement section's
-// live tile with the parts that are dragged on it, each look's card, the strip
-// of states, and the rows under the card's head and at its foot.
+// The selected tile drawn in its settings: the Look card's big tile with a
+// button over each of its parts, each look's picture, the states at the card's
+// head, and the rows under the settings' head and at their foot.
 //
 // Functions of the element (`EditorTilePicturesHost`).
 
 import { html, nothing, type TemplateResult } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import { REFERENCE_CASE, caseForScreenSize } from "../renderer.js";
 import { testControlFor } from "../test-controls.js";
 import { sameWatchId } from "./edit.js";
-import { type WatchPage, type WatchPageTile, isVirtualTileKind, tileEntityId, tileKind, tileGeometry, tileKindLabel, watchPagesOf } from "./model.js";
-import { type WatchPagePreviewInput, renderWatchTileFace, watchTileOneLookModel, watchPreviewTileLabel } from "./preview.js";
+import { type WatchPage, type WatchPageTile, isVirtualTileKind, tileEntityId, tileKind, tileGeometry, watchPagesOf } from "./model.js";
+import { type WatchPagePreviewInput, renderWatchTileFace } from "./preview.js";
 import { watchPreviewLayout, watchPreviewSideInset } from "./preview.js";
 import { phonePagesScreen } from "../phone-frame.js";
 import { renderTileFoot, renderTileHead } from "./tile-head.js";
 import { watchTriedTile } from "./picture-choice.js";
 import { renderTileGroupLine } from "./group-settings.js";
-import { ARRANGE_GRID } from "./arrange-snap.js";
-import type { OneLookPreviewModel } from "./one-look/render.js";
-import { watchTileArrange } from "./tile-settings-model.js";
-import { type ArrangeStageParts, arrangePickedPart, arrangeStageParts, arrangeStartFor } from "./arrange-model.js";
-import { ARRANGE_PARTS, type ArrangePart, type TileArrange } from "./one-look/arrange.js";
-import { type SelectedTilePicture, HEAD_TILE_MAX_SCALE, withArrange, tileIdOf } from "./editor-shared.js";
+import { ArrangeBenchTile, type FlowStage, isFlowPart, lookTileIsWide, partName } from "./arrange-bench.js";
+import { type PartAiming, arrangeAiming, partDrag, partSizeDrag, pickPart } from "./arrange-drag.js";
+import { flowZones } from "./arrange-snap.js";
+import { type ArrangeStagePart, arrangePickedPart } from "./arrange-model.js";
+import type { TileSettingsHost } from "./editor-host.js";
+import { type SelectedTilePicture, HEAD_TILE_MAX_SCALE, tileIdOf } from "./editor-shared.js";
 import { type EditorTopHost, tileActs } from "./editor-top.js";
 import { gesturePage } from "./editor-gestures.js";
-import { type EditorStageHost, renderStateChips } from "./editor-stage.js";
+import type { EditorStageHost } from "./editor-stage.js";
 import type { WaPageEditor } from "./page-editor.js";
 
 /** What the tile's pictures read on `<wa-page-editor>`. */
 export type EditorTilePicturesHost = Pick<WaPageEditor,
   | "arrangeLookPictures" | "contextPages" | "deleteTile" | "draft" | "duplicateTile" | "editingOff"
-  | "gesture" | "groupActions" | "hass" | "layoutArrange" | "multiPicked" | "onPartPointerDown"
+  | "gesture" | "groupActions" | "hass" | "hoverState" | "levels" | "liveStates" | "multiPicked"
   | "oneLookOn" | "phoneLayoutOf" | "pickerCatalog" | "pictureOwnerOf" | "previewInput" | "previewKind"
-  | "previewStates" | "screenLookVersion" | "testStates" | "tileSettingsHost"
+  | "previewStates" | "screenLookVersion" | "setTestValue" | "testStates" | "tileSettingsHost"
   | "uiState"> & EditorTopHost & EditorStageHost;
 
-/** The Arrangement section's live tile, which the parts are dragged on, is
- * larger: as large as fits this box. */
-const ARRANGE_TILE_W = 300;
-const ARRANGE_TILE_H = 150;
-/** A small tile is drawn this large at most there, so its parts can be grabbed. */
-const ARRANGE_TILE_MAX_SCALE = 6;
+/** The Look card's big tile fits this box: a wide tile over the looks, any
+ * other beside them. */
+const BIG_WIDE = { width: 320, height: 150 } as const;
+const BIG_BESIDE = { width: 150, height: 190 } as const;
+/** A small tile is drawn this large at most there. */
+const BIG_MAX_SCALE = 6;
 
-/** The shortest a part's box is drawn on screen, so a thin bar can be pressed. */
-const ARRANGE_PART_MIN_PIXELS = 12;
-/** A look's card in that section. */
-const ARRANGE_LOOK_W = 72;
-const ARRANGE_LOOK_H = 44;
+/** The shortest and narrowest a part's box is on screen, so a thin bar can be
+ * pressed. */
+const PART_MIN_PIXELS = 14;
+/** The picture of a look. */
+const LOOK_BOX = { width: 66, height: 46 } as const;
+/** A tile wider than this many times its height is drawn that wide in a look's
+ * picture, or its parts would be too small to tell apart. */
+const LOOK_WIDEST = 2.2;
 /** The box a state's tile is drawn in, in the Look card's strip of states. */
 const LOOK_STATE_W = 84;
 /** The box the side card's head draws the selected tile in, CSS px. */
@@ -53,62 +57,67 @@ const HEAD_TILE_BOX = { width: 112, height: 84 } as const;
 
 const LOOK_STATE_H = 48;
 
-const PART_WORDS: Readonly<Record<ArrangePart, string>> = { icon: "icon", name: "name", state: "state", bar: "bar", button: "button" };
-
-/** The grid a part snaps to over a tile's face, and the lines the part being
- * dragged has landed on. */
-function renderArrangeGrid(host: EditorTilePicturesHost, stage: ArrangeStageParts, s: number): TemplateResult {
-  const g = host.gesture;
-  const guides = g?.kind === "part" && g.started ? g.guides : {};
+/** The dashed places over the big tile while a part is held, the one it would
+ * go to lit. */
+function renderPartZones(stage: FlowStage, s: number, aiming: PartAiming): TemplateResult | typeof nothing {
+  if (!aiming.zones) return nothing;
   const px = (v: number) => Math.round(v * s * 100) / 100;
-  return html`<span class="pe-arr-grid" aria-hidden="true"
-    style=${`left:${px(stage.inset)}px;top:${px(stage.inset)}px;width:${px(stage.size.width)}px;height:${px(stage.size.height)}px;border-radius:${px(stage.radius)}px;background-size:calc(100% / ${ARRANGE_GRID.across}) calc(100% / ${ARRANGE_GRID.down})`}>
-    ${guides.x === undefined ? nothing : html`<i class="pe-arr-guide x" style=${`left:${px(guides.x)}px`}></i>`}
-    ${guides.y === undefined ? nothing : html`<i class="pe-arr-guide y" style=${`top:${px(guides.y)}px`}></i>`}
-  </span>`;
+  return html`${flowZones({ content: stage.content, low: stage.flow.low }).map(({ spot, rect }) => {
+    const on = aiming.spot !== undefined && (stage.flow.low ? aiming.spot[1] === spot[1] : aiming.spot === spot);
+    return html`<i class="lk-zone ${on ? (aiming.bad === true ? "bad" : "on") : ""}" aria-hidden="true"
+      style=${`left:${px(stage.inset + rect.x)}px;top:${px(stage.inset + rect.y)}px;width:${px(rect.width)}px;height:${px(rect.height)}px`}></i>`;
+  })}`;
 }
 
-/** A box over each part `stage` holds, drawn at scale `s`, on the Inside the
- * tile section's live tile: a press picks the part and drags it. */
-function renderPartBoxes(host: EditorTilePicturesHost, id: string, stage: ArrangeStageParts, s: number, base?: TileArrange): TemplateResult {
-  const g = host.gesture;
-  const picked = arrangePickedPart(host.uiState, id);
+/** A button over each part of the big tile: a press picks it and drags it, and
+ * with the focus on it the arrow keys move it. The picked one has a dot on its
+ * corner, which sizes it. */
+function renderPartBoxes(settings: TileSettingsHost, tile: WatchPageTile, bench: ArrangeBenchTile, s: number): TemplateResult {
+  const { stage } = bench;
+  const tools = settings.parts;
+  if (stage === undefined || tools === undefined) return html``;
+  const picked = arrangePickedPart(settings.uiState, settings.tileId);
   const px = (v: number) => Math.round(v * s * 100) / 100;
-  return html`${ARRANGE_PARTS.map((part) => {
-    const r = stage.parts[part];
-    if (r === undefined) return nothing;
+  // What the press works on is the tile as stored, read when it comes.
+  const press = (e: PointerEvent, make: typeof partDrag, part: ArrangeStagePart) => tools.press(e, (screen) => {
+    const draw = tools.draw();
+    return draw === undefined ? undefined : make(settings, new ArrangeBenchTile(draw), part, screen, { x: e.clientX, y: e.clientY });
+  });
+  // The bar and the button under the words, which take a press where they
+  // cross.
+  const order = [...bench.shown].sort((a, b) => Number(isFlowPart(a)) - Number(isFlowPart(b)));
+  return html`${repeat(order, (part) => part, (part) => {
+    const r = stage.parts[part]!;
+    const width = Math.max(px(r.width), PART_MIN_PIXELS), height = Math.max(px(r.height), PART_MIN_PIXELS);
+    const left = px(stage.inset + r.x + r.width / 2) - width / 2, top = px(stage.inset + r.y + r.height / 2) - height / 2;
     const on = part === picked;
-    const word = PART_WORDS[part];
-    // A thin part, the bar above all, still gets a box a pointer can press.
-    const height = Math.max(px(r.height), ARRANGE_PART_MIN_PIXELS);
-    const top = px(stage.inset + r.y + r.height / 2) - height / 2;
-    return html`<span class="pe-part ${on ? "on" : ""} ${on && g?.kind === "part" && g.started ? "dragging" : ""}" data-part=${part} aria-hidden="true"
-      title=${`Drag to move the ${word}.`}
-      style=${`left:${px(stage.inset + r.x)}px;top:${top}px;width:${px(r.width)}px;height:${height}px`}
-      @pointerdown=${(e: PointerEvent) => host.onPartPointerDown(e, id, part, { stage, scale: s, ...(base === undefined ? {} : { base }) })}></span>`;
+    const name = partName(tile, part);
+    return html`<button type="button" class="lk-part ${on ? "on" : ""}" data-p=${part} aria-pressed=${on ? "true" : "false"}
+        aria-label=${`${name}. Drag to move it, or use the arrow keys`} title=${name} ?disabled=${settings.busy}
+        style=${`left:${left}px;top:${top}px;width:${width}px;height:${height}px`}
+        @pointerdown=${(e: PointerEvent) => press(e, partDrag, part)}
+        @click=${(e: MouseEvent) => { if (e.detail === 0) pickPart(settings, part); }}></button>
+      ${on ? html`<span class="lk-size-dot" title="Drag to change its size" aria-hidden="true" style=${`left:${left + width}px;top:${top + height}px`}
+        @pointerdown=${(e: PointerEvent) => press(e, partSizeDrag, part)}></span>` : nothing}`;
   })}`;
 }
 
 /**
- * The first row of the top card (`tile-head.ts`): the way back to the page's
- * settings, the tile's Name, how many parts are changed and Reset all,
- * Duplicate, Copy look, Paste look and Delete, and the group line while the
- * tile is in a group. With no host (no draft yet), the way back alone.
+ * The first row of the top card (`tile-head.ts`): the tile's Name, and the
+ * group line while the tile is in a group. With no host (no draft yet), an
+ * empty one.
  */
 export function renderTileStrip(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile, _pages: readonly WatchPage[], bench = false): TemplateResult {
-  // The line the head keeps what is changed and Reset all on.
-  const path = html``;
   const settings = host.tileSettingsHost(page, tile);
   if (settings === undefined) return html`<div class="pe-strip"><div class="ts-head ts-root" role="group" aria-label="Tile"></div></div>`;
   return html`<div class="pe-strip">${renderTileHead(settings, {
-    path,
     // The live tile is the picture where the Layout section leads.
     ...(bench ? {} : { picture: renderLookStateFace(host, page, tile, undefined, HEAD_TILE_BOX) }),
     below: host.editingOff(page) ? nothing : renderTileGroupLine(settings, host.groupActions),
   })}</div>`;
 }
 
-/** The top card's last row: what is changed with Reset all, then
+/** The top card's last row:
  * Duplicate, Copy look, Paste look and Delete (`renderTileFoot`). */
 export function renderTileFootRow(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile): TemplateResult | typeof nothing {
   const settings = host.tileSettingsHost(page, tile);
@@ -126,8 +135,8 @@ export function renderTileFootRow(host: EditorTilePicturesHost, page: WatchPage,
 /**
  * The selected tile as the stage draws it: on the device the page is drawn
  * on, and while a resize runs in the shape the handle asks for. The tile
- * comes back with the arrangement a part drag asks for and any choice being
- * tried. Undefined for a tile with no place on the page.
+ * comes back with any choice being tried, a held part where it would land
+ * among them. Undefined for a tile with no place on the page.
  */
 export function selectedTilePicture(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile): SelectedTilePicture | undefined {
   const g = host.gesture;
@@ -145,7 +154,7 @@ export function selectedTilePicture(host: EditorTilePicturesHost, page: WatchPag
   const here = tileGeometry(placed.tile);
   const drawn = tried !== undefined
     ? { ...tried, gridCol: here.col, gridRow: here.row, colSpan: here.colSpan, rowSpan: here.rowSpan }
-    : g?.kind === "part" && sameWatchId(g.tileId, id) ? withArrange(placed.tile, g.arrange) : placed.tile;
+    : placed.tile;
   return { kind, shown, screen, phone, appVersion, layout, placed, drawn };
 }
 
@@ -162,62 +171,72 @@ export function selectedTileInput(host: EditorTilePicturesHost, page: WatchPage,
 }
 
 /**
- * The Arrangement section's live tile: the selected tile as large as fits
- * `ARRANGE_TILE_W` by `ARRANGE_TILE_H`, drawn as the stage draws it (Live
- * preview, a state tried), with its parts as boxes to pick and drag, as on
- * the stage, only larger. An iPhone tile whose size gives it a layout of few
- * parts is drawn from what it draws now (`arrangeStartFor`), so it has parts
- * to grab; nothing is written until one moves. Nothing while another drag
- * runs, or for a tile with no place.
+ * The Look card's big tile: the selected tile as the stage draws it (its live
+ * values, a state tried, a choice pointed at), larger, with a button over each
+ * of its parts. Nothing while a tile is carried or pulled on the stage, with
+ * several picked, or for a tile with no place.
  */
 export function renderArrangePicture(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile): TemplateResult | typeof nothing {
-  host.layoutArrange = undefined;
   const g = host.gesture;
   const free = host.oneLookOn() && !host.multiPicked && !host.editingOff(page)
     && !(g?.started === true && g.kind !== "part");
-  if (!free) return nothing;
-  const id = tileIdOf(tile);
-  const picture = selectedTilePicture(host, page, tile);
-  if (picture === undefined) return nothing;
+  const settings = free ? host.levels.hands(page) : undefined;
+  const picture = settings === undefined ? undefined : selectedTilePicture(host, page, tile);
+  if (settings === undefined || picture === undefined) return nothing;
   const { layout, placed, drawn } = picture;
-  const s = Math.min(ARRANGE_TILE_W / placed.width, ARRANGE_TILE_H / placed.height, ARRANGE_TILE_MAX_SCALE);
-  const input = selectedTileInput(host, page, picture, s);
   const cell = { width: placed.width, height: placed.height };
-  const start = picture.kind === "iphone" && watchTileArrange(drawn) === undefined ? arrangeStartFor(watchTileOneLookModel(drawn, cell, input, layout.unit)) : undefined;
-  const stage = arrangeStageParts(start === undefined ? drawn : withArrange(drawn, start), cell, input, layout.unit);
-  host.layoutArrange = stage === undefined ? undefined : { tileId: id, stage, scale: s, ...(start === undefined ? {} : { base: start }) };
-  return html`<span class="pe-head-tile ${stage === undefined ? "" : "arr"}" style=${`width:${Math.round(placed.width * s)}px;height:${Math.round(placed.height * s)}px`}>${
-    renderWatchTileFace(start === undefined ? drawn : withArrange(drawn, start), { width: placed.width, height: placed.height }, input, layout.unit)}${stage === undefined ? nothing : html`${renderArrangeGrid(host, stage, s)}${renderPartBoxes(host, id, stage, s, start)}`}</span>`;
+  const box = lookTileIsWide(cell) ? BIG_WIDE : BIG_BESIDE;
+  const s = Math.min(box.width / cell.width, box.height / cell.height, BIG_MAX_SCALE);
+  const bench = new ArrangeBenchTile({ tile: drawn, cell, input: selectedTileInput(host, page, picture, 1), unit: layout.unit });
+  const aiming = g?.kind === "part" && g.started ? arrangeAiming(host.uiState) : undefined;
+  return html`<span class="pe-head-tile lk-face ${aiming === undefined ? "" : "held"}" data-ghost=${aiming !== undefined && isFlowPart(aiming.part) ? aiming.part : nothing} data-w=${cell.width} data-scale=${s}
+    style=${`width:${Math.round(cell.width * s)}px;height:${Math.round(cell.height * s)}px`}>${
+    renderWatchTileFace(drawn, cell, selectedTileInput(host, page, picture, s), layout.unit)}${
+    aiming !== undefined && bench.stage !== undefined ? renderPartZones(bench.stage, s, aiming) : nothing}${
+    aiming === undefined ? renderPartBoxes(settings, tile, bench, s) : nothing}</span>`;
 }
 
-/** Under the section's live tile: the words its entity can say, to see how
- * each fits, as the states to try under the stage do and shared with them.
- * Nothing for an entity with no known set of words. */
+/** "unavailable" as the card says it. */
+const stateWords = (state: string): string => {
+  const words = state.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** At the Look card's head: the words the tile's entity can say, to see how the
+ * tile looks with each, shared with the states under the stage. Two or three
+ * stand side by side, more in a menu. Nothing for an entity with no known set of
+ * words, whose value is slid or typed under the stage. */
 export function renderArrangeStates(host: EditorTilePicturesHost, tile: WatchPageTile): TemplateResult | typeof nothing {
   const entityId = tileEntityId(tile);
   if (entityId === "" || host.multiPicked || isVirtualTileKind(tileKind(entityId))) return nothing;
-  const real = host.hass?.states?.[entityId];
-  const override = host.testStates.get(entityId);
-  const control = testControlFor(entityId, real, override);
+  const real = host.hass?.states?.[entityId]?.state;
+  const pinned = host.testStates.get(entityId);
+  const control = testControlFor(entityId, host.hass?.states?.[entityId], pinned);
   if (control.kind !== "choice") return nothing;
-  const name = watchPreviewTileLabel(tile, { states: host.previewStates(), pages: host.draft === undefined ? [] : watchPagesOf(host.draft.document), catalog: host.pickerCatalog })
-    || tileKindLabel(tileKind(entityId));
-  return renderStateChips(host, entityId, name, control.options, real?.state, override);
-}
-
-/** The tile as an iPhone draws it, with no layout of its own, for Custom to
- * start from (`arrangeStartFor`). None on a watch's page. */
-export function arrangePhoneModel(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile): OneLookPreviewModel | undefined {
-  const picture = host.previewKind === "iphone" ? selectedTilePicture(host, page, tile) : undefined;
-  if (picture === undefined) return undefined;
-  const { layout, placed, drawn } = picture;
-  return watchTileOneLookModel(drawn, { width: placed.width, height: placed.height }, selectedTileInput(host, page, picture, 1), layout.unit);
+  // Unknown looks as unavailable does.
+  const options = control.options.filter((o) => o !== "unknown" || o === real || o === pinned);
+  // With nothing kept, the previews draw a tile lit unless they follow the home.
+  const shown = pinned ?? (host.liveStates || !options.includes("on") ? real : "on");
+  const pick = (state: string) => {
+    host.hoverState = undefined;
+    host.setTestValue(entityId, state === pinned || state === "" ? undefined : state);
+  };
+  if (options.length > 3) {
+    return html`<select class="lk-state-menu" aria-label="Look at it when it is" title="Look at it when it is"
+      @change=${(e: Event) => pick((e.target as HTMLSelectElement).value)}>
+      <option value="" ?selected=${pinned === undefined}>${real === undefined ? "Now" : `Now: ${stateWords(real)}`}</option>
+      ${options.map((o) => html`<option value=${o} ?selected=${o === pinned}>${stateWords(o)}</option>`)}
+    </select>`;
+  }
+  return html`<div class="lk-states" role="group" aria-label="Look at it when it is">${options.map((o) => html`<button type="button" class=${o === shown ? "on" : ""}
+    aria-pressed=${o === shown ? "true" : "false"} title=${o === pinned ? "Kept in the previews. Click to go back to what they show" : `See the tile when it is ${stateWords(o).toLowerCase()}`}
+    @click=${() => pick(o)}>${stateWords(o)}</button>`)}</div>`;
 }
 
 /**
- * A look's card in the Layout section: the selected tile drawn small with
- * `make` over it. While a drag runs the card it drew before stands, so a
- * drag does not draw five more tiles on every move.
+ * One look in the Look card: the selected tile drawn small with `make` over
+ * it. While a drag runs the one it drew before stands, so a drag does not draw
+ * eight more tiles on every move.
  */
 export function renderArrangeLookPicture(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile, key: string, make: (tile: WatchPageTile) => WatchPageTile): TemplateResult | typeof nothing {
   const cacheKey = `${tileIdOf(tile)}:${key}`;
@@ -228,10 +247,10 @@ export function renderArrangeLookPicture(host: EditorTilePicturesHost, page: Wat
   const picture = selectedTilePicture(host, page, tile);
   if (picture === undefined) return nothing;
   const { layout, placed, drawn } = picture;
-  const s = Math.min(ARRANGE_LOOK_W / placed.width, ARRANGE_LOOK_H / placed.height, HEAD_TILE_MAX_SCALE);
+  const cell = { width: Math.min(placed.width, placed.height * LOOK_WIDEST), height: placed.height };
+  const s = Math.min(LOOK_BOX.width / cell.width, LOOK_BOX.height / cell.height, HEAD_TILE_MAX_SCALE);
   const input = selectedTileInput(host, page, picture, s);
-  const cell = { width: placed.width, height: placed.height };
-  const out = html`<span class="pe-head-tile" style=${`width:${Math.round(placed.width * s)}px;height:${Math.round(placed.height * s)}px`}>${
+  const out = html`<span class="pe-head-tile" style=${`width:${Math.round(cell.width * s)}px;height:${Math.round(cell.height * s)}px`}>${
     renderWatchTileFace(make(drawn), cell, input, layout.unit)}</span>`;
   host.arrangeLookPictures.set(cacheKey, out);
   return out;

@@ -27,7 +27,6 @@ import type { OneLookPreviewModel } from "./one-look/render.js";
 import { type OneLookRect, type OneLookSize, oneLookAccessoryHasOwnAction } from "./one-look/layout.js";
 import { oneLookCornerRadius, oneLookMetrics, oneLookZoomedRect } from "./one-look/metrics.js";
 import {
-  ARRANGE_OFFSET_RANGE,
   ARRANGE_PARTS,
   FLOW_PARTS,
   type ArrangePart,
@@ -40,7 +39,6 @@ import {
   normalizeTileArrange,
   oneLookArrangeContent,
   oneLookArrangeNative,
-  withArrangePart,
   withFlow,
 } from "./one-look/arrange.js";
 import { oneLookMeasurer } from "./one-look/measurer.js";
@@ -143,15 +141,6 @@ export function arrangePartDrawn(model: OneLookPreviewModel, part: ArrangePart):
   }
 }
 
-/** Whether a tile can have a part at all, so its row is worth showing: a bar
- * on a kind that keeps its room (an off light too), a button on a kind that
- * draws one. The other three are on every tile. */
-export function arrangePartOffered(model: OneLookPreviewModel | undefined, part: ArrangePart): boolean {
-  if (part === "bar") return model?.layout.barRect !== undefined;
-  if (part === "button") return model !== undefined && arrangePartDrawn(model, "button");
-  return true;
-}
-
 /**
  * What a resize took from a tile, in the words of the line under the bar, or
  * undefined when it took nothing. The tile is drawn from its size, so making
@@ -167,34 +156,6 @@ export function arrangeResizeNote(before: OneLookPreviewModel | undefined, after
   if (lost.length === 0) return undefined;
   const words = lost.length === 1 ? lost[0]! : `${lost.slice(0, -1).join(", ")} and ${lost[lost.length - 1]!}`;
   return `This tile is now too small to show its ${words}. Make it bigger to bring ${lost.length === 1 ? "it" : "them"} back.`;
-}
-
-/**
- * The layout Custom starts from on a tile whose size gives it a layout of few
- * parts: it keeps what the tile draws now (the icon in the middle, the name at
- * the bottom, the state at the top left), and hides what the tile does not draw, so
- * nothing appears on a small tile that it has no room for. The eyes bring a
- * part back. Undefined for a tile that has its parts in the centred layout
- * already, or that keeps its own face.
- */
-export function arrangeStartFor(model: OneLookPreviewModel | undefined): TileArrange | undefined {
-  if (model === undefined || arrangeFaceBlock(model) !== undefined || model.layout.mode === "centred") return undefined;
-  const drawn = drawnParts(model);
-  if (drawn.length === 0) return undefined;
-  // A tile with its parts in a row is thin: they start apart, as it drew them.
-  const row = model.layout.mode === "strip";
-  // A kind with a bar gets one in the centred layout, which this tile did not
-  // draw: it stays hidden until its eye brings it back.
-  const hasBar = !model.bar.fill && (model.kind.role.kind === "light" || model.kind.keepsBarRoom === true || model.kind.barLevel !== undefined);
-  return normalizeTileArrange({
-    v: 1,
-    parts: {
-      icon: drawn.includes("icon") ? { spot: row ? "ml" : "mc" } : { hidden: true },
-      name: drawn.includes("name") ? (row ? { spot: "mr", scale: 0.8 } : { spot: "bc" }) : { hidden: true },
-      state: drawn.includes("state") ? { spot: row ? "tr" : "tl" } : { hidden: true },
-      ...(hasBar ? { bar: { hidden: true } } : {}),
-    },
-  });
 }
 
 /** A ready made layout: nothing but a stored `arrange` key, so the apps draw
@@ -226,26 +187,33 @@ export function arrangeOffered(tile: WatchPageTile): boolean {
   return kind !== "divider" && kind !== "spacer" && kind !== "template" && kind !== "designer" && !isWatchRemovedTileKind(kind) && !isWatchPhoneTileKind(kind);
 }
 
-// ── the part being placed ───────────────────────────────────────────────
+// ── the part picked ──────────────────────────────────────────────────────
 //
-// The part picked is view state, kept in the page editor's `uiState` (it
-// outlives a draw, not a watch switch), by tile: the card's Part row and its
-// live tile read and write the same key.
+// View state, kept in the page editor's `uiState` by tile: what the bar under
+// the big tile is about and the arrow keys move. None until one is picked, and
+// none again once another tile is.
 
-/** Every `uiState` key the Arrange rows keep starts with this. */
+/** Every `uiState` key the Look card keeps starts with this. */
 export const ARRANGE_UI_KEY = "tile-settings:arrange";
+const PICKED_KEY = `${ARRANGE_UI_KEY}:part`;
 
-const partKey = (tileId: string) => `${ARRANGE_UI_KEY}:part:${tileId.toUpperCase()}`;
+interface PickedPart { tileId: string; part: ArrangeStagePart }
 
-/** The part being placed on a tile: Icon until another is picked. */
-export function arrangePickedPart(uiState: ReadonlyMap<string, unknown>, tileId: string): ArrangePart {
-  const v = uiState.get(partKey(tileId));
-  return typeof v === "string" && (ARRANGE_PARTS as readonly string[]).includes(v) ? (v as ArrangePart) : "icon";
+/** The part picked on a tile, or none. */
+export function arrangePickedPart(uiState: ReadonlyMap<string, unknown>, tileId: string): ArrangeStagePart | undefined {
+  const picked = uiState.get(PICKED_KEY) as PickedPart | undefined;
+  return picked !== undefined && sameWatchId(picked.tileId, tileId) ? picked.part : undefined;
 }
 
-/** Pick the part to place on a tile. */
-export function setArrangePickedPart(uiState: Map<string, unknown>, tileId: string, part: ArrangePart): void {
-  uiState.set(partKey(tileId), part);
+/** Pick a part of a tile, or let it go. */
+export function setArrangePickedPart(uiState: Map<string, unknown>, tileId: string, part: ArrangeStagePart | undefined): void {
+  if (part === undefined) uiState.delete(PICKED_KEY);
+  else uiState.set(PICKED_KEY, { tileId, part } satisfies PickedPart);
+}
+
+/** Another tile is picked: no part of the old one is. */
+export function forgetArrangePickedPart(uiState: Map<string, unknown>): void {
+  uiState.delete(PICKED_KEY);
 }
 
 // ── the parts on the stage ───────────────────────────────────────────────

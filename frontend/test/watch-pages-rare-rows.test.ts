@@ -299,46 +299,7 @@ describe("a row being typed in", () => {
   });
 });
 
-describe("the More line of a Custom layout", () => {
-  /** A tile in the Custom layout, its icon picked and at a spot of its own. */
-  const custom = (entry: Record<string, unknown> = { spot: "tr" }) => tile("light.desk", { ...LIGHT_AS_SAVED, arrange: { v: 1, parts: { icon: entry } } });
-
-  it("is the one fold left: Exact place, in the Look card's lead", () => {
-    const text = drawn(custom());
-    const arrange = part(text, "arrange");
-    expect(moreWords(arrange)).toBe("More Exact place");
-    expect(rareAround(arrange, "Across")).toMatch(/^<div class="ts-rare" \?data-shown=false>/);
-    // Layout stands in the lead, whose `ts-top` class folds the line by CSS.
-    const lead = text.indexOf(`<div class="ts-top ts-look-lead">`);
-    expect(lead).toBeGreaterThan(text.indexOf(`<div class="ts-cards">`));
-    expect(text.indexOf(`data-part=arrange `)).toBeGreaterThan(lead);
-    // No other part has a line of its kind.
-    expect(text.replace(arrange, "")).not.toContain("data-more=");
-    expect(text.replace(arrange, "")).not.toContain("ts-rare");
-  });
-
-  it("stays folded while the part holds a place of its own, so a drag never makes the rows jump", () => {
-    const arrange = part(drawn(custom({ spot: "tr", dx: 0.1 })), "arrange");
-    expect(moreWords(arrange)).toBe("More Exact place");
-    expect(rareAround(arrange, "Across")).toMatch(/^<div class="ts-rare" \?data-shown=false>/);
-  });
-
-  it("opens its rows in place, reads Fewer, and is kept in the fold memory", () => {
-    const uiState = new Map<string, unknown>();
-    const { host, updates } = tileHost(custom(), uiState);
-    fire(renderTileInspector(host), `data-more=arrange `);
-    expect(updates()).toBe(1);
-    expect(sectionOpen(uiState, MORE_FOLD_MODULE, "arrange", true)).toBe(true);
-    const arrange = part(flat(renderTileInspector(host)), "arrange");
-    expect(moreWords(arrange)).toBe("Fewer");
-    expect(arrange).toContain(`aria-expanded=true`);
-    expect(rareAround(arrange, "Across")).toMatch(/^<div class="ts-rare" \?data-shown=true>/);
-    // The open state follows the person from tile to tile.
-    expect(moreWords(part(drawn(custom(), uiState), "arrange"))).toBe("Fewer");
-    fire(renderTileInspector(host), `data-more=arrange `);
-    expect(sectionOpen(uiState, MORE_FOLD_MODULE, "arrange", true)).toBe(false);
-  });
-
+describe("the More line", () => {
   it("folds only in the top card, by CSS, and shows nowhere else", () => {
     const sheet = tileSettingsStyles.cssText;
     expect(sheet).toContain(".ts-top .ts-rare:not([data-shown]) { display: none; }");

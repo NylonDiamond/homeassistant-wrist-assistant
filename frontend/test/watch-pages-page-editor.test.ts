@@ -15,10 +15,13 @@ import type { LibrarySummary } from "../src/library/client.js";
 import { libraryDraftKey } from "../src/library/item-mode.js";
 import { libraryOf } from "../src/library/model.js";
 import { REFERENCE_CASE } from "../src/renderer.js";
-import { arrangePickedPart, setArrangePickedPart } from "../src/watch-pages/arrange-model.js";
+import { ArrangeBenchTile } from "../src/watch-pages/arrange-bench.js";
+import { partDrag } from "../src/watch-pages/arrange-drag.js";
+import { type ArrangeStagePart, arrangePickedPart, setArrangePickedPart } from "../src/watch-pages/arrange-model.js";
 import { type WatchCatalog, readWatchCatalog } from "../src/watch-pages/catalog.js";
 import { giveWatchTileId } from "../src/watch-pages/edit.js";
-import { watchKeysTypeText } from "../src/watch-pages/editor-host.js";
+import type { EditorGestures } from "../src/watch-pages/editor-gestures.js";
+import { type TileSettingsHost, watchKeysTypeText } from "../src/watch-pages/editor-host.js";
 import { forgetWatchPagesDraft, takeWatchPagesRecord } from "../src/watch-pages/kept.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import type { NameFieldInput } from "../src/watch-pages/page-frame.js";
@@ -836,7 +839,7 @@ describe("the stage's quiet tiles", () => {
       expect(css.slice(0, m.index).lastIndexOf("@media (prefers-reduced-motion: no-preference)")).toBeGreaterThan(css.slice(0, m.index).lastIndexOf("\n  }"));
     }
     const fades = css.slice(css.indexOf("@media (prefers-reduced-motion: no-preference)"));
-    expect(fades).toMatch(/^@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.pe-screen\.pe-fades \.pe-tile > :not\(\.pe-part\)/);
+    expect(fades).toMatch(/^@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.pe-screen\.pe-fades \.pe-tile > \*/);
     const rules = fades.slice(0, fades.indexOf("}"));
     for (const prop of ["background-color .25s", "filter .25s", "opacity .25s", "box-shadow .25s", "transform .25s"]) expect(rules, prop).toContain(prop);
   });
@@ -1474,7 +1477,7 @@ describe("the pickers' HTTP actions", () => {
 });
 
 
-describe("dragging a tile's own parts (Arrangement, Free)", () => {
+describe("moving a tile's own parts on the Look card", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -1494,8 +1497,9 @@ describe("dragging a tile's own parts (Arrangement, Free)", () => {
     "light.big": { entity_id: "light.big", state: "on", attributes: { brightness: 200 } },
     "light.strip": { entity_id: "light.strip", state: "on", attributes: { brightness: 200 } },
   };
-  type Arr = { v: 1; parts: Record<string, Record<string, unknown>> } | undefined;
-  type PartMove = { kind: string; part?: string; started: boolean; width?: number; height?: number; arrange?: Arr };
+  type Flow = { parts: Record<string, Record<string, unknown>>; order?: string[] };
+  type Arr = { v: 1; parts: Record<string, Record<string, unknown>>; flow?: Flow } | undefined;
+  type PartMove = { kind: string; started: boolean; shownWords?: string; drag?: { part: string }; width?: number; height?: number };
 
   /** A layout of its own, which none of the looks is. */
   const OWN = { name: { spot: "bl" } };
@@ -1515,84 +1519,140 @@ describe("dragging a tile's own parts (Arrangement, Free)", () => {
     made.body();
     const screen = nodeOf(Element, "pe-screen");
     const tileOf = (id: string) => ((made.draft().document.pages as { items: (WatchPageTile & { id: string })[] }[])[0]!.items.find((t) => t.id === id))!;
-    /** The Inside the tile section's live tile: the inspector is stubbed here,
-     * so it is drawn on its own. */
+    /** The Look card's big tile: the inspector is stubbed here, so it is drawn on
+     * its own. */
     const well = (id = selected) => flat((el.renderArrangePicture as (p: WatchPage, t: WatchPageTile) => unknown).call(el, (el.currentPage as () => WatchPage).call(el), tileOf(id)));
-    const press = (part: string, tileId = selected) => {
-      well(tileId);
+    const hostOf = (id = selected) => (el.tileSettingsHost as (p: WatchPage, t: WatchPageTile) => TileSettingsHost).call(el, (el.currentPage as () => WatchPage).call(el), tileOf(id));
+    const bench = () => new ArrangeBenchTile(hostOf().parts!.draw()!);
+    /** The big tile on screen at 200, 100, three pixels for each of its points. */
+    const SCREEN = { left: 200, top: 100, scale: 3 };
+    /** A part's middle on screen. */
+    const middle = (part: ArrangeStagePart) => {
+      const { inset, parts } = bench().stage!;
+      const r = parts[part]!;
+      return { x: SCREEN.left + (inset + r.x + r.width / 2) * SCREEN.scale, y: SCREEN.top + (inset + r.y + r.height / 2) * SCREEN.scale };
+    };
+    let at = { x: 0, y: 0 };
+    const press = (part: ArrangeStagePart, tileId = selected) => {
       let stopped = false;
-      made.call("onPartPointerDown", {
-        button: 0, isPrimary: true, metaKey: false, ctrlKey: false, shiftKey: false, pointerType: "mouse", pointerId: 7, clientX: 100, clientY: 100,
-        currentTarget: null, stopPropagation: () => { stopped = true; },
-      }, tileId, part, el.layoutArrange);
+      const draw = tileId === selected ? bench() : undefined;
+      at = draw?.stage?.parts[part] === undefined ? { x: 0, y: 0 } : middle(part);
+      (el.gestures as EditorGestures).onPartPointerDown({
+        button: 0, isPrimary: true, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, pointerType: "mouse", pointerId: 7, clientX: at.x, clientY: at.y,
+        currentTarget: null, stopPropagation: () => { stopped = true; }, preventDefault: () => undefined,
+      } as unknown as PointerEvent, tileId, () => partDrag(hostOf(), bench(), part, SCREEN, at));
       return stopped;
     };
     const pressTile = (tileId = selected) => made.call("onTilePointerDown", {
       button: 0, isPrimary: true, metaKey: false, ctrlKey: false, shiftKey: false, pointerType: "mouse", pointerId: 7, clientX: 100, clientY: 100,
       currentTarget: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
     }, tileId, "watch");
-    const move = (dx: number, dy: number) => made.call("onPointerMove", { pointerId: 7, clientX: 100 + dx, clientY: 100 + dy, preventDefault: () => undefined });
+    const move = (dx: number, dy: number, altKey = false) => made.call("onPointerMove", { pointerId: 7, clientX: at.x + dx, clientY: at.y + dy, altKey, preventDefault: () => undefined });
+    /** To a point of the tile, by shares of it. */
+    const moveTo = (x: number, y: number, altKey = false) => {
+      const { size, inset } = bench().stage!;
+      move(SCREEN.left + (inset + x * size.width) * SCREEN.scale - at.x, SCREEN.top + (inset + y * size.height) * SCREEN.scale - at.y, altKey);
+    };
     const up = () => made.call("onPointerUp", { pointerId: 7 });
-    const key = (name: string, mods: Record<string, boolean> = {}) => {
-      const k = keyEvent(el, name, screen, mods);
+    const key = (name: string, mods: Record<string, boolean> = {}, from: object = screen) => {
+      const k = keyEvent(el, name, from, mods);
       made.call("onKeyDown", k.event);
       return k.prevented();
     };
-    return { ...made, ui, tileOf, well, press, pressTile, move, up, key, gesture: () => el.gesture as PartMove | undefined };
+    return { ...made, ui, tileOf, well, bench, moveTo, press, pressTile, move, up, key, gesture: () => el.gesture as PartMove | undefined };
   }
 
-  it("draws the parts and their grid on the section's live tile, the picked one outlined, whatever the tile's layout", () => {
+  it("draws a button over each part of the big tile, the picked one outlined with a dot to size it", () => {
     for (const own of [false, true]) {
-      const { well } = stage("T-BIG", own);
-      const big = well();
-      expect(big).toContain(`class="pe-head-tile arr"`);
-      expect(big).toContain(`class="pe-arr-grid"`);
-      expect(big).toMatch(/<span class="pe-part on [^"]*" data-part=icon /);
-      expect(big).toMatch(/<span class="pe-part  [^"]*" data-part=name /);
-      expect(big).toMatch(/<span class="pe-part  [^"]*" data-part=state /);
-      expect(big).toContain("Drag to move the icon.");
+      const { well, ui } = stage("T-BIG", own);
+      expect(well()).toContain(`class="pe-head-tile lk-face `);
+      for (const part of ["icon", "name", "state"]) expect(well()).toMatch(new RegExp(`class="lk-part " data-p=${part} `));
+      expect(well()).not.toContain("lk-size-dot");
+      setArrangePickedPart(ui, "T-BIG", "icon");
+      expect(well()).toMatch(/class="lk-part on" data-p=icon /);
+      expect(well().match(/lk-size-dot/g)).toHaveLength(1);
+      // No places until a part is held.
+      expect(well()).not.toContain("lk-zone");
     }
-    expect(sheet()).toMatch(/\.pe-part\.on\s*\{[^}]*outline: 1px solid var\(--pe-mark\)/);
   });
 
   it("never draws parts on the stage's tile, with a layout of its own or not", () => {
-    expect(stageTile(stage("T-BIG").body(), "T-BIG")).not.toContain("pe-part");
-    expect(stageTile(stage("T-BIG", true).body(), "T-BIG")).not.toContain("pe-part");
+    expect(stageTile(stage("T-BIG").body(), "T-BIG")).not.toContain("lk-part");
+    expect(stageTile(stage("T-BIG", true).body(), "T-BIG")).not.toContain("lk-part");
   });
 
   it("draws no parts on the live tile with several tiles picked", () => {
     const several = stage("T-BIG", true);
     (several.el.clickTile as (i: string, e: object) => void).call(several.el, "T-STRIP", { shiftKey: false, metaKey: true, ctrlKey: false });
     several.body();
-    expect(several.well()).not.toContain("pe-part");
+    expect(several.well()).not.toContain("lk-part");
   });
 
-  it("drags the picked part, snapped, live on both tiles, and writes it once, as one undo step", () => {
-    const { el, body, well, press, move, up, gesture, tileOf, draft } = stage("T-BIG");
+  it("drags a part to a place, shown on both tiles first, and writes it once, as one undo step", () => {
+    const { el, body, well, press, moveTo, up, gesture, tileOf, draft, ui } = stage("T-BIG");
     expect(press("icon")).toBe(true);
-    const g = gesture()!;
-    expect(g.kind).toBe("part");
-    expect(g.part).toBe("icon");
+    expect(gesture()!.kind).toBe("part");
     const before = draft().document;
-    move(13, -7);
-    const first = gesture()!.arrange as Arr;
-    expect(first!.parts.icon!.spot).toMatch(/^[tmb][lcr]$/);
-    // Drawn where the pointer puts it, nothing written yet.
+    const drawn = stageTile(body(), "T-BIG");
+    moveTo(0.9, 0.05);
+    expect(gesture()!.shownWords).toBe("Put it in the top right");
+    // Drawn where it would land, the places dashed, nothing written yet.
     expect(draft().document).toBe(before);
-    expect(well()).toMatch(/class="pe-part on dragging" data-part=icon /);
-    expect(stageTile(body(), "T-BIG")).not.toContain("pe-part");
-    // Far past the tile: held inside the content box, on that side.
-    move(5000, -5000);
-    expect((gesture()!.arrange as Arr)!.parts.icon!.spot).toMatch(/r$/);
-    move(13, -7);
+    expect(well().match(/class="lk-zone /g)).toHaveLength(9);
+    expect(well()).toMatch(/class="lk-zone on"/);
+    expect(well()).toContain("data-ghost=icon");
+    expect(stageTile(body(), "T-BIG")).not.toBe(drawn);
     up();
     expect(el.gesture).toBeUndefined();
-    expect(tileOf("T-BIG").arrange).toEqual(first);
+    expect((tileOf("T-BIG").arrange as Arr)!.flow!.parts.icon).toEqual({ spot: "tr" });
+    expect(arrangePickedPart(ui, "T-BIG")).toBe("icon");
     // The tile did not move.
     expect(tileOf("T-BIG")).toMatchObject({ gridRow: 0, gridCol: 0 });
     draft().undo();
     expect(Object.hasOwn(tileOf("T-BIG"), "arrange")).toBe(false);
     expect(draft().canUndo).toBe(false);
+  });
+
+  it("hides a part let go off the tile, which then waits beside it", () => {
+    const { press, moveTo, up, gesture, tileOf, bench, ui } = stage("T-BIG");
+    press("icon");
+    moveTo(-0.6, 0.5);
+    expect(gesture()!.shownWords).toBe("Let go to hide it");
+    up();
+    expect((tileOf("T-BIG").arrange as Arr)!.flow!.parts.icon).toMatchObject({ hidden: true });
+    expect(bench().waiting).toContain("icon");
+    expect(arrangePickedPart(ui, "T-BIG")).toBeUndefined();
+  });
+
+  it("puts a part exactly where it is held with Option, pressed or let go at any time", () => {
+    const { el, press, moveTo, up, gesture, tileOf } = stage("T-BIG");
+    press("icon");
+    moveTo(0.7, 0.3);
+    expect(gesture()!.shownWords).not.toBe("Exactly here");
+    (el.gestures as unknown as { onOptionKey(e: unknown): void }).onOptionKey({ key: "Alt", type: "keydown", preventDefault: () => undefined });
+    expect(gesture()!.shownWords).toBe("Exactly here");
+    up();
+    const icon = (tileOf("T-BIG").arrange as Arr)!.flow!.parts.icon!;
+    expect(icon.spot).toBe("mc");
+    expect(icon.dx).toBeCloseTo(0.2, 1);
+    expect(icon.dy).toBeCloseTo(-0.2, 1);
+  });
+
+  it("gives a held part back on Escape and when the pointer is lost, with nothing written", () => {
+    for (const end of ["key", "lost"]) {
+      const { el, body, press, moveTo, key, draft, tileOf } = stage("T-BIG");
+      const before = draft().document;
+      const drawn = stageTile(body(), "T-BIG");
+      press("icon");
+      moveTo(0.9, 0.05);
+      if (end === "key") key("Escape");
+      else (el.gestures as unknown as { onLostCapture(e: unknown): void }).onLostCapture({ pointerId: 7 });
+      expect(el.gesture).toBeUndefined();
+      expect(draft().document).toBe(before);
+      expect(stageTile(body(), "T-BIG")).toBe(drawn);
+      expect(tileOf("T-BIG").arrange).toBeUndefined();
+      expect(el.selectedTileId).toBe("T-BIG");
+    }
   });
 
   it("draws a look's card as the tile the look makes, small, with no parts to drag", () => {
@@ -1607,7 +1667,7 @@ describe("dragging a tile's own parts (Arrangement, Free)", () => {
     }));
     expect(seen).toEqual(["T-BIG"]);
     expect(card).toContain(`class="pe-head-tile"`);
-    expect(card).not.toContain("pe-part");
+    expect(card).not.toContain("lk-part");
     // While a drag runs the card it drew stands.
     el.gesture = { started: true, kind: "part" };
     const again = draw.call(el, page, tileOf("T-BIG"), "icon", () => { throw new Error("drawn again"); });
@@ -1615,45 +1675,36 @@ describe("dragging a tile's own parts (Arrangement, Free)", () => {
     el.gesture = undefined;
   });
 
-  it("drags at the live tile's scale", () => {
-    const { el, press, move, up, tileOf } = stage("T-BIG");
-    press("icon");
-    const head = el.layoutArrange as { scale: number };
-    expect(head.scale).toBeGreaterThan(1);
-    expect((el.gesture as { scale: number }).scale).toBeCloseTo(head.scale, 5);
-    move(20, 0);
-    up();
-    expect((tileOf("T-BIG").arrange as Arr)!.parts.icon!.spot).toMatch(/^[tmb][lcr]$/);
-  });
-
-  it("keeps a part's spot when it is dragged on its own side, and a press with no travel writes nothing", () => {
-    const { ui, press, move, up, tileOf, draft } = stage("T-BIG", true);
-    setArrangePickedPart(ui, "T-BIG", "name");
-    press("name");
+  it("writes nothing for a part let go where it was, and a press alone picks it", () => {
+    const { ui, press, move, up, draft, well } = stage("T-BIG", true);
     const before = draft().document;
+    press("name");
+    move(9, 0);
     up();
     expect(draft().document).toBe(before);
-    press("name");
-    move(0, -12);
+    expect(press("state")).toBe(true);
+    expect(arrangePickedPart(ui, "T-BIG")).toBeUndefined();
     up();
-    const arrange = tileOf("T-BIG").arrange as Arr;
-    expect(arrange!.parts.name!.spot).toBe("bl");
-    expect(arrange!.parts.name!.dy).toBeLessThan(0);
+    expect(arrangePickedPart(ui, "T-BIG")).toBe("state");
+    expect(well()).toMatch(/class="lk-part on" data-p=state /);
+    expect(draft().document).toBe(before);
   });
 
-  it("picks a part with one press, which drags it too, in the card's view state as well", () => {
-    const { ui, press, up, gesture, well } = stage("T-BIG");
-    expect(press("state")).toBe(true);
-    expect((gesture() as { part?: string }).part).toBe("state");
-    expect(arrangePickedPart(ui, "T-BIG")).toBe("state");
+  it("turns a layout from before into a flow only when a part moves", () => {
+    const { press, moveTo, up, tileOf } = stage("T-BIG", true);
+    expect(tileOf("T-BIG").arrange).toEqual({ v: 1, parts: OWN });
+    press("icon");
+    moveTo(0.95, 0.05);
     up();
-    expect(arrangePickedPart(ui, "T-BIG")).toBe("state");
-    expect(well()).toMatch(/<span class="pe-part on [^"]*" data-part=state /);
+    const arrange = tileOf("T-BIG").arrange as Arr;
+    expect(arrange!.flow!.parts.icon).toMatchObject({ spot: "tr" });
+    expect(arrange!.flow!.parts.name!.spot).toBe("bl");
+    expect(arrange!.parts.icon).toMatchObject({ spot: "tr" });
   });
 
   it("leaves the stage's tile to the tile: a drag and the arrows move it, and Escape lets it go", () => {
     const { el, ui, key, tileOf, pressTile, gesture, call } = stage("T-BIG", true);
-    expect(arrangePickedPart(ui, "T-BIG")).toBe("icon");
+    setArrangePickedPart(ui, "T-BIG", "icon");
     pressTile();
     expect(gesture()!.kind).toBe("move");
     call("endGesture");
@@ -1664,14 +1715,30 @@ describe("dragging a tile's own parts (Arrangement, Free)", () => {
     expect(el.selectedTileId).toBeUndefined();
   });
 
-  it("offers the words a light can say under the live tile, a click keeping one on every picture", () => {
+  it("gives the arrows and Delete to the picked part when nothing has the focus, never to the tile", () => {
+    const { el, ui, key, tileOf, bench } = stage("T-BIG");
+    setArrangePickedPart(ui, "T-BIG", "icon");
+    expect(key("ArrowLeft", {}, el)).toBe(true);
+    expect((tileOf("T-BIG").arrange as Arr)!.flow!.parts.icon!.spot).toMatch(/l$/);
+    expect(tileOf("T-BIG").gridCol).toBe(0);
+    expect(key("Delete", {}, el)).toBe(true);
+    expect(tileOf("T-BIG")).toBeDefined();
+    expect(bench().waiting).toContain("icon");
+    // Escape lets go of a part before the tile.
+    setArrangePickedPart(ui, "T-BIG", "name");
+    expect(key("Escape", {}, el)).toBe(true);
+    expect(arrangePickedPart(ui, "T-BIG")).toBeUndefined();
+    expect(el.selectedTileId).toBe("T-BIG");
+  });
+
+  it("offers the words a light can say at the card's head, a click keeping one on every picture", () => {
     const { el, well, tileOf } = stage("T-BIG");
     const row = () => flat((el.renderArrangeStates as (t: WatchPageTile) => unknown).call(el, tileOf("T-BIG")));
-    expect(row()).toContain(`class="pe-state-chips"`);
-    for (const word of ["on", "off", "unavailable", "unknown"]) expect(row()).toContain(`>${word}`);
+    for (const word of ["On", "Off", "Unavailable"]) expect(row()).toContain(`>${word}<`);
+    expect(row()).not.toContain("Unknown");
     expect(el.testStates).toEqual(new Map());
     (el.setTestValue as (id: string, v: string) => void).call(el, "light.big", "unavailable");
-    expect(row()).toMatch(/class="pe-state-chip on"[^>]*>unavailable/);
+    expect(row()).toMatch(/class="?on"?[^>]*>Unavailable/);
     const before = well();
     (el.setTestValue as (id: string, v: string | undefined) => void).call(el, "light.big", undefined);
     expect(well()).not.toBe(before);
@@ -1680,9 +1747,9 @@ describe("dragging a tile's own parts (Arrangement, Free)", () => {
   it("offers no words for a tile with no entity or for several tiles picked", () => {
     const { el, tileOf } = stage("T-BIG");
     const row = (t: WatchPageTile) => (el.renderArrangeStates as (t: WatchPageTile) => unknown).call(el, t);
-    expect(flat(row({ id: "S", entityId: "spacer.x", colSpan: 2, rowSpan: 2 } as WatchPageTile))).not.toContain("pe-state-chips");
+    expect(flat(row({ id: "S", entityId: "spacer.x", colSpan: 2, rowSpan: 2 } as WatchPageTile))).not.toContain("lk-state");
     (el.clickTile as (i: string, e: object) => void).call(el, "T-STRIP", { shiftKey: false, metaKey: true, ctrlKey: false });
-    expect(flat(row(tileOf("T-BIG")))).not.toContain("pe-state-chips");
+    expect(flat(row(tileOf("T-BIG")))).not.toContain("lk-state");
   });
 
   it("presses on a part of another tile than the selected one do nothing", () => {

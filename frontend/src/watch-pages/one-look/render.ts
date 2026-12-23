@@ -1057,8 +1057,11 @@ function glyphMark(
   s: number,
   shadow: boolean | "lift",
   draw?: { oldPlace: boolean; extent: number },
+  /** The tile's own icon, which the Look card moves. */
+  isIcon = false,
 ): TemplateResult | typeof nothing {
   if (symbol === "" || !(box > 0)) return nothing;
+  const part = isIcon ? "icon" : nothing;
   const place = rectCss({ x: at.x, y: at.y, width: box, height: box }, s);
   const { hex, opacity } = inkParts(ink);
   const fade = opacity >= 1 ? "" : `;opacity:${Math.round(opacity * 1000) / 1000}`;
@@ -1070,14 +1073,14 @@ function glyphMark(
   if (fit === undefined) {
     if (icons !== undefined) return nothing;
     const d = r2(box * ONE_LOOK_GLYPH_INK_SHARE * 0.4 * s);
-    return html`<span class="ol-glyph" data-symbol=${symbol} style=${`${place}${fade}`}><span class="ol-dot-glyph" style=${`width:${d}px;height:${d}px;background:${hex}`}></span></span>`;
+    return html`<span class="ol-glyph" data-symbol=${symbol} style=${`${place}${fade}`} data-part=${part}><span class="ol-dot-glyph" style=${`width:${d}px;height:${d}px;background:${hex}`}></span></span>`;
   }
   const side = r2(fit.square.width * s);
   if (fit.sx === 1 && fit.sy === 1 && Math.abs(fit.square.x - (box - fit.square.width) / 2) < 0.001 && Math.abs(fit.square.y - (box - fit.square.height) / 2) < 0.001) {
-    return html`<span class="ol-glyph" data-symbol=${symbol} style=${`${place}${fade}${lift}`}>${icons?.render(name, side, hex) ?? nothing}</span>`;
+    return html`<span class="ol-glyph" data-symbol=${symbol} style=${`${place}${fade}${lift}`} data-part=${part}>${icons?.render(name, side, hex) ?? nothing}</span>`;
   }
   const stretch = Math.abs(fit.sx - 1) < 0.0005 && Math.abs(fit.sy - 1) < 0.0005 ? "" : `;transform:scale(${Math.round(fit.sx * 10000) / 10000}, ${Math.round(fit.sy * 10000) / 10000})`;
-  return html`<span class="ol-glyph" data-symbol=${symbol} style=${`${place}${fade}${lift}`}><span class="ol-glyph-ink" style=${`position:absolute;display:flex;left:${r2(fit.square.x * s)}px;top:${r2(fit.square.y * s)}px;width:${side}px;height:${side}px${stretch}`}>${icons?.render(name, side, hex) ?? nothing}</span></span>`;
+  return html`<span class="ol-glyph" data-symbol=${symbol} style=${`${place}${fade}${lift}`} data-part=${part}><span class="ol-glyph-ink" style=${`position:absolute;display:flex;left:${r2(fit.square.x * s)}px;top:${r2(fit.square.y * s)}px;width:${side}px;height:${side}px${stretch}`}>${icons?.render(name, side, hex) ?? nothing}</span></span>`;
 }
 
 /** The soft shadow under text on a coloured fill, the iPhone's only, and
@@ -1231,7 +1234,7 @@ function flowControlParts(model: OneLookPreviewModel, flow: OneLookTileFlow, ico
     return placed === undefined || words === undefined ? nothing : flowLine(part, placed, words, device, s, colour, inks.shadow ?? "");
   };
   return html`${icon === undefined || box === undefined ? nothing : picture !== undefined ? picture(icon.rect)
-    : glyphMark(icons, symbol, box.width, box, glyph === undefined ? inks.icon : { rgb: glyph, opacity: inks.icon.opacity }, s, false)}
+    : glyphMark(icons, symbol, box.width, box, glyph === undefined ? inks.icon : { rgb: glyph, opacity: inks.icon.opacity }, s, false, undefined, true)}
     ${line("state", state, inks.state)}${line("note", note, inks.note)}${line("name", name, style.nameColour ?? inks.name)}`;
 }
 
@@ -1337,8 +1340,8 @@ export function oneLookTintedOn(cutout: Pick<OneLookCutout, "url" | "on" | "onMa
   const full = k >= 1;
   const shadowCss = shadow === "" ? "" : `;filter:${shadow}`;
   const img = (src: string, style: string) => clear
-    ? html`<img class="ol-cutout clear" alt="" src=${src} style=${style} />`
-    : html`<img class="ol-cutout" alt="" src=${src} style=${style} />`;
+    ? html`<img class="ol-cutout clear" data-part="icon" alt="" src=${src} style=${style} />`
+    : html`<img class="ol-cutout" data-part="icon" alt="" src=${src} style=${style} />`;
   const off = full ? nothing : img(cutout.url, `${place}${shadowCss}`);
   const on = img(cutout.on ?? cutout.url, `${place}${full ? shadowCss : `;opacity:${a4(k)}`}`);
   if (cutout.onMask === undefined || oneLookTintIsWhite(tint.colour)) return html`${off}${on}`;
@@ -1388,7 +1391,7 @@ function cutoutLayer(model: OneLookPreviewModel, layout: OneLookLayout, cutout: 
   if (look !== undefined && glows && cutout.on === undefined) {
     const at = oneLookLightPlacement(photo, look, palette.brightness, oneLookGlowColour(palette.hue));
     const c = at.colour;
-    return html`${clearGlow}${lightSpan("aura", at.aura.rect, look.aura, c, at.aura.opacity, s)}${at.beam === undefined || look.beam === undefined ? nothing : lightSpan("beam", at.beam.rect, look.beam, c, at.beam.opacity, s)}<img class="ol-cutout${cls}" alt="" src=${cutout.url} style=${`${rectCss(photo, s)};border-radius:${r2(radius * s)}px`} />${lightSpan("emit", at.emit.rect, look.emit, c, at.emit.opacity, s)}`;
+    return html`${clearGlow}${lightSpan("aura", at.aura.rect, look.aura, c, at.aura.opacity, s)}${at.beam === undefined || look.beam === undefined ? nothing : lightSpan("beam", at.beam.rect, look.beam, c, at.beam.opacity, s)}<img class="ol-cutout${cls}" data-part="icon" alt="" src=${cutout.url} style=${`${rectCss(photo, s)};border-radius:${r2(radius * s)}px`} />${lightSpan("emit", at.emit.rect, look.emit, c, at.emit.opacity, s)}`;
   }
   let back: TemplateResult | typeof nothing = nothing;
   if (clear) back = clearGlow;
@@ -1407,7 +1410,7 @@ function cutoutLayer(model: OneLookPreviewModel, layout: OneLookLayout, cutout: 
   const place = `${rectCss(photo, s)};border-radius:${r2(radius * s)}px`;
   // A light's On photo follows the light's colour and brightness.
   if (glows && cutout.on !== undefined && model.tint !== undefined) return html`${back}${oneLookTintedOn(cutout, model.tint, place, clear, "")}`;
-  return html`${back}<img class="ol-cutout${cls}" alt="" src=${src} style=${`${place}${filter}`} />`;
+  return html`${back}<img class="ol-cutout${cls}" data-part="icon" alt="" src=${src} style=${`${place}${filter}`} />`;
 }
 
 /** The ring on a person's round photo (the apps' `personRingOpacity` and
@@ -1455,7 +1458,7 @@ function discLayer(model: OneLookPreviewModel, input: WatchPagePreviewInput, s: 
   if (model.picture === "none" && model.photo !== undefined) {
     // A faint white ring inside the round photo's edge sets it off the tile.
     const ring = `${rectCss(rect, s)};box-shadow:inset 0 0 0 ${r2(oneLookPersonRingWidth(device) * s)}px rgba(255, 255, 255, ${ONE_LOOK_PERSON_RING_OPACITY})`;
-    return html`${back}<img class="ol-photo" alt="" src=${model.photo} style=${rectCss(rect, s)} /><span class="ol-photo-ring" style=${ring}></span>`;
+    return html`${back}<img class="ol-photo" data-part="icon" alt="" src=${model.photo} style=${rectCss(rect, s)} /><span class="ol-photo-ring" data-part="icon" style=${ring}></span>`;
   }
   // Icon color wins, as Name color does, except over a picture; the
   // state's own (`stateGlyphColour`) over the tile's.
@@ -1468,7 +1471,7 @@ function discLayer(model: OneLookPreviewModel, input: WatchPagePreviewInput, s: 
   const icons = input.icons;
   const symbol = outline ? oneLookOffGlyphName(model.icon, (plain) => icons === undefined || icons.render(knownSymbol(icons, plain), 1, "#FFFFFF") !== undefined) : model.icon;
   const drawn = outline ? { rgb: ink.rgb, opacity: ink.opacity * ONE_LOOK_GLASS.offGlyphOpacity } : ink;
-  return html`${back}${glyphMark(icons, symbol, g, { x: cx - g / 2, y: cy - g / 2 }, drawn, s, model.style.glyphShadow ? true : palette.glyphLift === true && !layout.drawsDisc ? "lift" : false, { oldPlace: layout.glyphAtOldPlace, extent: layout.glyphExtent })}`;
+  return html`${back}${glyphMark(icons, symbol, g, { x: cx - g / 2, y: cy - g / 2 }, drawn, s, model.style.glyphShadow ? true : palette.glyphLift === true && !layout.drawsDisc ? "lift" : false, { oldPlace: layout.glyphAtOldPlace, extent: layout.glyphExtent }, true)}`;
 }
 
 /** A low battery's icon on calm glass (`PhoneTileLook.lowBatteryColour`). */
@@ -1786,7 +1789,7 @@ function sliderTile(f: OneLookTileFaceInput, model: OneLookPreviewModel): Templa
   const words = (ink: OneLookInk, glyph: OneLookInk, shadow: boolean) => flow !== undefined ? flowControlParts(model, flow, input.icons, symbol, s, {
     name: oneLookInkCss(ink), state: oneLookInkCss(ink), note: oneLookInkCss(ink), icon: glyph,
     ...(shadow ? { shadow: `;text-shadow:0 ${r2(0.6 * s)}px ${r2(1.2 * s)}px rgba(0, 0, 0, 0.35)` } : {}),
-  }, cutout === undefined ? undefined : (rect) => html`<img class="ol-slider-photo" src=${cutout.url} alt="" style=${rectCss(rect, s)}>`) : html`
+  }, cutout === undefined ? undefined : (rect) => html`<img class="ol-slider-photo" data-part="icon" src=${cutout.url} alt="" style=${rectCss(rect, s)}>`) : html`
     ${model.cutout !== undefined
       ? html`<img class="ol-slider-photo" src=${model.cutout.url} alt="" style=${rectCss({ x: (w - box) / 2, y: h * 0.1, width: box, height: box }, s)}>`
       : glyphMark(input.icons, symbol, box, { x: (w - box) / 2, y: h * 0.08 }, glyph, s, false)}

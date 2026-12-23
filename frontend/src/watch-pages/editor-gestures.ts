@@ -1,6 +1,6 @@
 // The page editor's pointer gestures: a tile (or a pick of several) carried
 // over the page, a tile's edge or corner pulled, and a part of the selected
-// tile dragged on its live picture. From the press to the pointer up, with the
+// tile held on the Look card's big tile (`arrange-drag.ts`). From the press to the pointer up, with the
 // auto scroll, the words beside the pointer and the line that says what a
 // resize took from its tile.
 //
@@ -16,10 +16,9 @@ import { html, nothing, type TemplateResult } from "lit";
 import { uiIcon } from "../ui-icons.js";
 import { type WatchRect, type WatchResizeHandle, sameWatchId, watchTileRect } from "./edit.js";
 import { type WatchPage, type WatchPageTile, type WatchScreen, watchPageId, watchPageTiles } from "./model.js";
-import { snappedArrangePart } from "./arrange-snap.js";
-import { setWatchTileArrange, watchTileArrange } from "./tile-settings-model.js";
-import { type ArrangeStageParts, arrangeFrame, arrangePickedPart, arrangeResizeNote, setArrangePickedPart } from "./arrange-model.js";
-import { ARRANGE_PARTS, type ArrangePart, type TileArrange, normalizeTileArrange, withArrangePart } from "./one-look/arrange.js";
+import { type PartDrag, renderCarry } from "./arrange-drag.js";
+import { arrangeFrame, arrangeResizeNote } from "./arrange-model.js";
+import { normalizeTileArrange } from "./one-look/arrange.js";
 import type { MoveSide } from "./page-moves.js";
 import { type PlannedMove, dropWords, moveChanges, moveIdOf, planMove, pullWords } from "./page-moving.js";
 import { type StageGrid, autoScrollStep, cappedScrollStep, cellRectPx, cornerInCells, draggedCorner, pastDragThreshold, pointInCells, rowTopPx, stageGrid, withFitRows } from "./stage.js";
@@ -34,9 +33,6 @@ export type EditorGesturesHost = Pick<WaPageEditor,
   | "renderRoot" | "requestUpdate" | "resizeLoss" | "revealTile" | "screenEl"
   | "selectTile" | "selectedTileId" | "stageGeom" | "swallowTileClick" | "tileOn" | "topHeight"
   | "uiState"> & HTMLElement;
-
-/** How near a line, in pixels on screen, a dragged part jumps to it. */
-const ARRANGE_SNAP_PIXELS = 7;
 
 /** How long the pointer rests on a place before the page shows it, ms: a tile
  * carried across the page does not shuffle everything it passes. */
@@ -100,23 +96,14 @@ export interface ResizeGesture extends GestureBase {
   box?: { left: number; top: number; width: number; height: number };
 }
 
-/** A drag of the picked part of the selected tile, whose Arrangement is
- * Free (`arrange-model.ts`): the part follows the pointer by shares of the
- * tile, drawn with `arrange` until the pointer up writes it, one undo step. */
+/** A press on a part of the selected tile, on the Look card's big tile. What a
+ * step does and what the drop writes are the drag's own (`arrange-drag.ts`). */
 interface PartGesture extends GestureBase {
   kind: "part";
-  part: ArrangePart;
-  /** The tile's arrangement when the press began. */
-  from: TileArrange | undefined;
-  /** The arrangement the pointer asks for now. */
-  arrange: TileArrange | undefined;
-  /** The tile's parts when the press began, and the scale they were drawn at. */
-  stage: ArrangeStageParts;
-  scale: number;
-  /** Option or Alt is down: the part goes where the pointer puts it. */
+  drag: PartDrag;
+  /** Option or Alt is down: the part goes exactly where it is held. */
   free: boolean;
-  /** The lines it has landed on now, to draw, from the face's top left. */
-  guides: { x?: number; y?: number };
+  shownWords: string;
 }
 
 export type Gesture = MoveGesture | ResizeGesture | PartGesture;
@@ -264,25 +251,20 @@ export class EditorGestures {
     this.armWindow();
   }
 
-  // ── a tile's own parts (Arrangement, Free) ─────────────────────────────
+  // ── a tile's own parts ─────────────────────────────────────────────────
 
-  /** A press on a part of the Inside the tile section's live tile: it picks
-   * the part and starts its drag, so one press does both. */
-  onPartPointerDown(e: PointerEvent, tileId: string, part: ArrangePart, at: { stage: ArrangeStageParts; scale: number; base?: TileArrange } | undefined): void {
+  /** A press on a part of the Look card's big tile, on its corner dot or on a
+   * part that waits beside the tile: one press picks it and starts its drag. */
+  onPartPointerDown(e: PointerEvent, tileId: string, make: () => PartDrag | undefined): void {
     if (e.button !== 0 || !e.isPrimary || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    if (at === undefined || this.host.multiPicked || !sameWatchId(this.host.selectedTileId, tileId)) return;
+    if (this.host.multiPicked || !sameWatchId(this.host.selectedTileId, tileId)) return;
     e.stopPropagation();
     if (this.host.gesture || this.host.editingOff()) return;
-    if (part !== arrangePickedPart(this.host.uiState, tileId)) {
-      setArrangePickedPart(this.host.uiState, tileId, part);
-      this.host.draft?.endCoalesce();
-      this.host.requestUpdate();
-    }
     const draft = this.host.draft;
     const page = this.host.currentPage();
-    const tile = page === undefined ? undefined : this.host.tileOn(page, tileId);
-    if (draft === undefined || page === undefined || tile === undefined) return;
-    const from = watchTileArrange(tile) ?? at.base;
+    if (draft === undefined || page === undefined || this.host.tileOn(page, tileId) === undefined) return;
+    const drag = make();
+    if (drag === undefined) return;
     this.host.gesture = {
       kind: "part",
       pointerId: e.pointerId,
@@ -294,14 +276,11 @@ export class EditorGestures {
       clientX: e.clientX,
       clientY: e.clientY,
       started: false,
-      part,
-      from,
-      arrange: from,
-      stage: at.stage,
-      scale: at.scale,
+      drag,
       free: e.altKey,
-      guides: {},
-      captured: this.host.capture(e.currentTarget, e.pointerId),
+      shownWords: "",
+      // The card, not the part: the part's button goes while it is held.
+      captured: this.host.capture((e.currentTarget as Element | null)?.closest?.(".lk-card") ?? e.currentTarget, e.pointerId),
       baseVersion: draft.baseVersion,
     };
     this.armWindow();
@@ -350,8 +329,8 @@ export class EditorGestures {
    * where it is and changes nothing, as on Escape. */
   private onLostCapture = (e: Event): void => {
     const pointerId = (e as PointerEvent).pointerId;
-    if (this.host.gesture?.pointerId === pointerId) this.endGesture();
-    this.host.context.flushPending();
+    if (this.host.gesture?.pointerId === pointerId) this.cancelGestures();
+    else this.host.context.flushPending();
   };
 
   /** Whether a change from elsewhere ended the gesture: the tile it holds is
@@ -380,7 +359,7 @@ export class EditorGestures {
         if (!pastDragThreshold(e.clientX - g.startX, e.clientY - g.startY)) return;
         g.started = true;
         this.host.closePicker(false);
-        // A part stays inside its tile: nothing to scroll to.
+        // A part stays by its tile: nothing to scroll to.
         if (g.kind !== "part") {
           this.host.endCoach();
           this.startAutoScroll();
@@ -392,14 +371,15 @@ export class EditorGestures {
     }
   };
 
-  /** Option or Alt pressed or let go while a tile is held: the page shows the
-   * other way at once. */
+  /** Option or Alt pressed or let go while a tile or a part is held: the page
+   * shows the other way at once. */
   private onOptionKey = (e: KeyboardEvent): void => {
     const g = this.host.gesture;
-    if (e.key !== "Alt" || g === undefined || g.kind === "part" || !g.started) return;
+    if (e.key !== "Alt" || g === undefined || !g.started) return;
     e.preventDefault();
     const down = e.type === "keydown";
-    if (g.kind === "move") g.keepSizes = down;
+    if (g.kind === "part") g.free = down;
+    else if (g.kind === "move") g.keepSizes = down;
     else g.onlyThis = down;
     if (!this.stopped(g)) this.trackGesture(true);
   };
@@ -420,7 +400,7 @@ export class EditorGestures {
       if (g.started) {
         this.host.pressedSelected = false;
         this.finishGesture(g);
-      }
+      } else if (g.kind === "part") g.drag.tap();
       this.host.context.flushPending();
     }
   };
@@ -436,25 +416,12 @@ export class EditorGestures {
   private trackGesture(now = false): void {
     const g = this.host.gesture;
     if (g?.kind === "part") {
-      // The part from where it was by the pointer's travel, snapped, as the
-      // drop writes it (`arrange-snap.ts`).
-      const drawn = g.stage.parts[g.part];
-      const native = g.stage.native[g.part];
-      if (drawn === undefined || native === undefined) return;
-      const landed = snappedArrangePart({
-        tile: g.stage.size,
-        content: g.stage.content,
-        native,
-        part: g.part,
-        entry: g.from?.parts[g.part],
-        drawn,
-        others: ARRANGE_PARTS.flatMap((p) => { const r = g.stage.parts[p]; return p === g.part || r === undefined ? [] : [r]; }),
-        threshold: ARRANGE_SNAP_PIXELS / g.scale,
-        free: g.free,
-      }, (g.clientX - g.startX) / g.scale, (g.clientY - g.startY) / g.scale);
-      g.arrange = withArrangePart(g.from, g.part, () => landed.entry);
-      g.guides = landed.guides;
-      this.host.requestUpdate();
+      const words = g.drag.to({ x: g.clientX, y: g.clientY }, g.free && g.drag.takesFree);
+      if (words !== g.shownWords) {
+        g.shownWords = words;
+        this.host.requestUpdate();
+      }
+      this.placeOver();
       return;
     }
     if (!g) return;
@@ -552,7 +519,7 @@ export class EditorGestures {
     if (document === undefined) return;
     if (g.kind === "part") {
       // The whole drag is one edit: one undo step.
-      this.host.edit(setWatchTileArrange(document, g.pageId, g.tileId, g.arrange));
+      g.drag.drop();
       return;
     }
     if (g.kind === "move") {
@@ -606,7 +573,8 @@ export class EditorGestures {
     const g = this.gesture;
     if (g === undefined || !g.started || !g.keys) return undefined;
     if (g.kind === "resize") return g.onlyThis ? undefined : `Hold ${OPTION_KEY} to change only this tile`;
-    if (g.kind === "part" || g.ids.length > 1 || g.keepSizes) return undefined;
+    if (g.kind === "part") return g.drag.takesFree && !g.free ? `Hold ${OPTION_KEY} to put it exactly here` : undefined;
+    if (g.ids.length > 1 || g.keepSizes) return undefined;
     return g.shown?.result.sized === true && g.shown.result.keep !== undefined ? `Hold ${OPTION_KEY} to keep both sizes` : undefined;
   }
 
@@ -616,11 +584,12 @@ export class EditorGestures {
    * draws nothing again. */
   renderOver(): TemplateResult | typeof nothing {
     const g = this.gesture;
-    if (g === undefined || !g.started || g.kind === "part") return nothing;
+    if (g === undefined || !g.started) return nothing;
     const carried = g.kind === "move" ? this.carried : undefined;
     return html`<div class="pe-over">
       ${carried === undefined || g.kind !== "move" ? nothing : html`<div class="pe-carry" aria-hidden="true"
         style=${`width:${carried.width}px;height:${carried.height}px;border-radius:${carried.radius}px`}>${carried.face}${g.ids.length > 1 ? html`<b class="pe-carry-n">${g.ids.length}</b>` : nothing}</div>`}
+      ${g.kind === "part" ? renderCarry(g.drag) : nothing}
       ${g.shownWords === "" ? nothing : html`<div class="pe-tag" role="status">${g.shownWords}</div>`}
     </div>`;
   }
@@ -628,7 +597,7 @@ export class EditorGestures {
   /** Put the carried tile and the words where the pointer is. */
   placeOver(): void {
     const g = this.gesture;
-    if (g === undefined || !g.started || g.kind === "part") return;
+    if (g === undefined || !g.started) return;
     const over = this.host.renderRoot?.querySelector?.<HTMLElement>(".pe-over");
     if (over == null || typeof over.getBoundingClientRect !== "function") return;
     const box = over.getBoundingClientRect();
@@ -637,6 +606,11 @@ export class EditorGestures {
     if (g.kind === "move") {
       over.style.setProperty("--pe-cx", `${x - g.grab.x}px`);
       over.style.setProperty("--pe-cy", `${y - g.grab.y}px`);
+    }
+    if (g.kind === "part" && g.drag.carry.copy !== undefined) {
+      const { grab } = g.drag.carry.copy;
+      over.style.setProperty("--pe-cx", `${x - grab.x}px`);
+      over.style.setProperty("--pe-cy", `${y - grab.y}px`);
     }
     const tag = over.querySelector<HTMLElement>(".pe-tag");
     if (tag === null) return;
@@ -663,7 +637,9 @@ export class EditorGestures {
   /** Escape, another page opened, or the element leaving the tree: every
    * gesture stops where it is and changes nothing. */
   cancelGestures(): void {
+    const g = this.host.gesture;
     this.endGesture();
+    if (g?.kind === "part") g.drag.cancel();
     this.stopAutoScroll();
     this.host.context.flushPending();
   }

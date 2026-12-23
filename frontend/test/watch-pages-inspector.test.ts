@@ -545,15 +545,13 @@ describe("the tile's cards", () => {
     expect(head).not.toContain("pe-screen-sw");
     // A page is for one kind of device: no chips for the other.
     expect(head).not.toContain("pe-tile-screens");
-    // The layout leads the head: the tile to drag with its states to try,
-    // then the strip and what the tile controls, then the ready made looks.
-    // Its tools are always open.
+    // The Look card leads the head: the strip and what the tile controls, then
+    // the tile to drag with its states to try, then the ready looks.
     const top = text.slice(text.indexOf(`<section class="ts-top ts-tab-head"`), text.indexOf(`<div class="ts-tab-panel"`));
     expect([...top.matchAll(/<section class="ts-sec ts-top-(?:part|rows)" data-part=(\w+)/g)].map((m) => m[1])).toEqual(["arrange", "entity"]);
-    const bench = [`<div class="ts-arr-stage ts-bench-ed">`, `<div class="pe-state-chips"`, `<div class="ts-bench-fields">`, `<div class="pe-strip">`, `data-part=entity `, `<div class="ts-arr-side">`, "aria-label=Look"].map((p) => top.indexOf(p));
+    const bench = [`<div class="ts-bench-fields">`, `<div class="pe-strip">`, `data-part=entity `, `<div class="lk-head">`, `<div class="lk-states"`, `<div class="lk-well `, `<div class="lk-looks"`].map((p) => top.indexOf(p));
     expect(bench.every((i) => i >= 0), String(bench)).toBe(true);
     expect([...bench].sort((a, b) => a - b)).toEqual(bench);
-    expect(top).toMatch(/<div class="ts-arr-side">\s*<div class="ts-top-lab ts-bench-lab"><span>Layout<\/span><\/div>\s*<div class="ts-arr-looks">/);
     for (const gone of ["Move the parts", "ts-arr-open"]) expect(text, gone).not.toContain(gone);
     expect(top).toMatch(/<div class="ts-top-row ts-top-alone ts-tab-entity"><section class="ts-sec ts-top-part" data-part=entity .*<div class="ts-entity-pick">.*<span class="ent-name">Smart Plug Dimmer<\/span>/s);
     // The list: the light's own section (Button or slider), then What it

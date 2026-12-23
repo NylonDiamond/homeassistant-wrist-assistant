@@ -27,7 +27,6 @@
  ["library/item-mode.ts", "${thumb(\"iphone\", \"Preview on an iPhone\")}", "${thumb(\"iphone\", \"Preview on a phone\")}"],
  ["library/new-dialog.ts", "preview === \"iphone\" ? \"iPhone\" : \"Watch\", previewNote(preview)", "preview === \"iphone\" ? \"Phone\" : \"Watch\", previewNote(preview)"],
  ["watch-pages/all-pages.ts", "is iPhone only, so ${chip.name} shows an empty page.", "is phone only, so ${chip.name} shows an empty page."],
- ["watch-pages/arrange-card.ts", "so it lands in the same place on every watch size and the iPhone.", "so it lands in the same place on every watch size and the phone."],
  ["watch-pages/make-copy.ts", "${group(\"iphone\", \"iPhones\")}", "${group(\"iphone\", \"Phones\")}"],
  ["watch-pages/new-page-sheet.ts", "${group(\"iphone\", \"iPhones\")}", "${group(\"iphone\", \"Phones\")}"],
  ["watch-pages/tile-settings.ts", "title=\"Only the iPhone reads this\">${uiIcon(\"phone\")}iPhone</span>", "title=\"Only a phone reads this\">${uiIcon(\"phone\")}Phone</span>"],

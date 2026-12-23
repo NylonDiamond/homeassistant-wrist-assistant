@@ -99,6 +99,29 @@ export function arrangementUpdateNote(
   return `Needs HouseLit ${version} on ${list}. Until then ${names.length === 1 ? "it draws" : "they draw"} the Standard layout.`;
 }
 
+/** First app version, on either device, that places a tile's parts by its
+ * layout's flow (`arrange.flow`). Not a gate: an older app draws the plainer
+ * places written beside it (`arrange.parts`). */
+export const MIN_VERSION_FOR_TILE_FLOW = "3.3.0";
+
+/** Whether an app at this version places a tile's parts by the flow. Not yet
+ * reported reads as new enough. */
+export function tileFlowFor(appVersion: string | null | undefined): boolean {
+  return oneLookAtVersion(appVersion, MIN_VERSION_FOR_TILE_FLOW);
+}
+
+/** The Look card's line about the devices whose app is older, naming them:
+ * "Kitchen Watch shows a simpler version of this look until its app is 3.3 or
+ * newer." Undefined for an empty list. */
+export function tileFlowNote(deviceNames: readonly string[]): string | undefined {
+  const names = deviceNames.filter((n) => n.trim() !== "");
+  if (names.length === 0) return undefined;
+  const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  const version = versionForCopy(MIN_VERSION_FOR_TILE_FLOW);
+  return names.length === 1 ? `${list} shows a simpler version of this look until its app is ${version} or newer.`
+    : `${list} show a simpler version of this look until their apps are ${version} or newer.`;
+}
+
 /** First app version, on either device, that draws a tile's icon photo
  * (`iconPhotoId`, app repo docs/photo_tiles_plan_2026-10.md). Not a gate: an
  * older app ignores the key and draws the tile's icon, so the Photo rows stay

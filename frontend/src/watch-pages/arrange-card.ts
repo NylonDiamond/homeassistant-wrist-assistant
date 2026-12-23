@@ -1,180 +1,66 @@
-// Where a tile's own parts sit: the Layout section of the tile inspector's
-// Text and layout group (`renderArrangeSection`). On one line, wrapping on a
-// narrow inspector: the ready made looks, each drawn with the tile itself; the
-// tile; and its tools. One click on a look writes it (`arrange-looks.ts`), and
-// Use on whole page offers it for every tile that can use it, one undo step.
+// The Look card of a tile's settings (`renderArrangeSection`): the tile drawn
+// large with its live values, whose parts are pressed and dragged right on it,
+// beside up to eight ready looks and the home's own, each drawn with this very
+// tile. Pointing at a look shows it on the page, a click writes it.
 //
-// The tile and its tools always show, whichever look the tile has: a live tile
-// with a grid, whose parts are pressed and dragged straight away and snap as
-// they move (`arrange-snap.ts`), a row of the parts, each picked by its name and
-// shown or hidden by its eye, the picked part's Spot on a 3 by 3 grid of the
-// tile's content box beside its Size, and under More a small move across and
-// down. Under the tile, the words its entity can say, to see how each fits. A
-// change leaves the look, and then no look is lit: the tile has a layout
-// of its own. Every edit is one commit of the tile key `arrange`
-// (`setWatchTileArrange`), so it goes through the draft and undo like every
-// other tile setting. The parts move only here: on the stage a drag moves the
-// tile. The part picked is kept by tile (`arrangePickedPart`).
+// Under the big tile a bar works on the part that is picked: its size, bold,
+// its turn in its stack, hide, and More for its own colors and sizes. The parts
+// the tile has and does not show wait beside it, to be dragged or clicked back.
+// Then Place freely, the same look for every tile of the kind, and Save this
+// look, which keeps the layout for the whole home (`home-looks.ts`).
 //
-// A tile whose picture fills it and a chart get no looks, only the reason. A
-// stacked or strip watch tile gets Standard and Icon only, with no tile and no
-// tools, and the renderer ignores an `arrange` key stored on any of them. An
-// iPhone tile draws its layout at any size, so it gets them all. The placement
-// math is
-// `one-look/arrange.ts`, what the rows know about the tile `arrange-model.ts`.
-// Plan: app repo docs/page_editor_calm_plan_2026-10.md, step 6.
+// Every edit is one commit of the tile key `arrange` (`writeArrange`). A layout
+// from before the flow draws as it did and is read as a flow on its first
+// change. What a tile has room for is `arrange-bench.ts`, a drag and the keys
+// `arrange-drag.ts`, where a part may go `arrange-snap.ts`, the big tile and the
+// looks' pictures `editor-tile-pictures.ts`, the looks `arrange-looks.ts`.
 //
-// The rows' rules are in `tileSettingsStyles` (tile-settings.ts), under
-// `.ts-arr`: this module imports that one, so it must not hand it values
-// that are read while the two load.
+// A tile whose picture fills it and a chart have no parts to move: the reason
+// stands here instead. The rules are in `arrange-card-styles.ts`, under `.lk-`.
 
 import { html, nothing, type TemplateResult } from "lit";
-import { numberField, sliderField } from "../editors.js";
+import { rangeFill } from "../form-styles.js";
 import type { HassEntityState } from "../ha-api.js";
-import { arrangementFor, arrangementUpdateNote } from "../version.js";
-import { type TileSettingsHost, hostDevice } from "./editor-host.js";
-import type { WatchPagesDocument, WatchPageTile } from "./model.js";
+import { arrangementFor, arrangementUpdateNote, tileFlowFor, tileFlowNote } from "../version.js";
+import { uiIcon } from "../ui-icons.js";
+import { ArrangeBenchTile, type ArrangeDraw, isFlowPart, lookTileIsWide, partName, partWords } from "./arrange-bench.js";
+import { arrangeAiming, arrangeSizing, hidePart, partDrag, partKey, pickPart, showPart, writeArrange } from "./arrange-drag.js";
+import { READY_LOOKS, readyLookOf, readyLooksFor } from "./arrange-looks.js";
 import {
   ARRANGE_UI_KEY,
   type ArrangeFrameSource,
-  type ArrangeLook,
-  ARRANGE_LOOKS,
+  type ArrangeStagePart,
   arrangeFaceBlock,
-  arrangeFreeBlock,
   arrangeFrame,
-  arrangePartDrawn,
-  arrangePartOffered,
+  arrangeFreeBlock,
   arrangePickedPart,
-  arrangeStartFor,
   setArrangePickedPart,
 } from "./arrange-model.js";
-import { type ArrangePagePlan, arrangePagePlan, tileLooks, tileWithLook } from "./arrange-looks.js";
-import {
-  ARRANGE_OFFSET_RANGE,
-  ARRANGE_SCALE_RANGE,
-  ARRANGE_SPOTS,
-  type ArrangePart,
-  type ArrangePartEntry,
-  type ArrangeSpot,
-  type TileArrange,
-  encodeTileArrange,
-  withArrangePart,
-} from "./one-look/arrange.js";
+import { type TileSettingsHost, hostDevice } from "./editor-host.js";
+import { lookKey } from "./home-looks.js";
+import type { HomeLook } from "../library/client.js";
+import { type WatchPagesDocument, type WatchPageTile, tileEntityId } from "./model.js";
+import { MIXED_WORD } from "./multi-pick.js";
+import { type TileArrange, encodeTileArrange, normalizeTileArrange } from "./one-look/arrange.js";
 import type { OneLookPreviewModel } from "./one-look/render.js";
-import { endTileTry, pictureChoice, tryTileEdit } from "./picture-choice.js";
-import { editTile, setWatchTileArrange, watchTileArrange } from "./tile-settings-model.js";
-import { commit, moreLine, rareRow, resetButton, typed, typedNumber, typingField } from "./tile-settings.js";
-import { generalCopy } from "../device-platform.js";
+import { endTileTry, tryTileEdit } from "./picture-choice.js";
+import { setWatchTileArrange, watchTileArrange, withOptional } from "./tile-settings-model.js";
+import { resetButton } from "./tile-settings.js";
 
-// ── state kept between draws ─────────────────────────────────────────────
-//
-// The part picked lives in `uiState` by tile (`arrange-model.ts`): a part
-// pressed on the live tile is the one the rows show.
-
-/** The part the card is placing: Icon until another is picked. */
-export function arrangeSelectedPart(host: TileSettingsHost): ArrangePart {
-  return arrangePickedPart(host.uiState, host.tileId);
+/** The Look card as the top of a tile's settings: the tile's own fields (its
+ * name, where it shows, what it controls) stand over it, and `thumb` is the
+ * tile drawn small for while no live one can be shown. */
+export interface ArrangeBench {
+  fields: TemplateResult;
+  thumb: TemplateResult | typeof nothing;
+  /** The dot that says the look is set here, which puts it back. */
+  mark?: TemplateResult | typeof nothing;
 }
 
-/** The question open under the looks, with the document it was asked about:
- * any other edit closes it, as its numbers no longer hold. */
-const askKey = (tileId: string) => `${ARRANGE_UI_KEY}:ask:${tileId.toUpperCase()}`;
-/** The line after a whole page edit, while that edit is the document. */
-const doneKey = (tileId: string) => `${ARRANGE_UI_KEY}:done:${tileId.toUpperCase()}`;
-
-interface ArrangeAsk { plan: ArrangePagePlan; document: WatchPagesDocument }
-interface ArrangeDone { look: ArrangeLook; count: number; document: WatchPagesDocument }
-
-/** Whether the live tile and its tools are open, for every tile: asked for
- * once, they stay while the editor is open. */
-const ARRANGE_TOOLS_KEY = `${ARRANGE_UI_KEY}:tools`;
-/** The button that opens the live tile and its tools, and the one that folds them. */
-export const ARRANGE_TOOLS_OPEN = "Move the parts";
-export const ARRANGE_TOOLS_CLOSE = "Done moving";
-
-// ── edits ────────────────────────────────────────────────────────────────
-
-function writeArrange(host: TileSettingsHost, setting: string, next: (now: TileArrange | undefined) => TileArrange | undefined, typing = false): void {
-  commit(host, `arrange:${setting}`, (d) => setWatchTileArrange(d, host.pageId, host.tileId, next(watchTileArrange(host.tile))), { typing });
-}
-
-function writePart(host: TileSettingsHost, setting: string, base: TileArrange | undefined, change: (entry: ArrangePartEntry) => ArrangePartEntry, typing = false): void {
-  const part = arrangeSelectedPart(host);
-  writeArrange(host, setting, (now) => withArrangePart(now ?? base, part, change), typing);
-}
-
-function forgetWholePage(host: TileSettingsHost): void {
-  host.uiState.delete(askKey(host.tileId));
-  host.uiState.delete(doneKey(host.tileId));
-}
-
-/** A look: it is written at once, one undo step. */
-export function pickArrangeLook(host: TileSettingsHost, look: ArrangeLook): void {
-  forgetWholePage(host);
-  host.endCoalesce();
-  const { pageId, tileId } = host;
-  commit(host, "arrange:look", (d) => editTile(d, pageId, tileId, (tile) => tileWithLook(tile, look)));
-  host.requestUpdate();
-}
-
-/**
- * The layout the tools start from: the tile's own, else on an iPhone tile whose
- * size gives it a layout of few parts, what it draws now (`arrangeStartFor`), so
- * it has parts to grab. Nothing is written until a part changes. `phoneModel` is
- * that tile as the page editor draws it on the iPhone.
- */
-function arrangeBase(host: TileSettingsHost, phoneModel?: () => OneLookPreviewModel | undefined): TileArrange | undefined {
-  const stored = watchTileArrange(host.tile);
-  if (stored !== undefined || hostDevice(host) !== "iphone") return stored;
-  return arrangeStartFor(phoneModel?.() ?? arrangeFrame(sourceOf(host), host.tile)?.model);
-}
-
-/** The Layout section's Reset: the key goes, as Standard writes it. */
+/** The look's Reset: the key goes, as Standard writes it. */
 export function arrangeResetEdit(host: TileSettingsHost): (d: WatchPagesDocument) => WatchPagesDocument {
   const { pageId, tileId } = host;
   return (d) => setWatchTileArrange(d, pageId, tileId, undefined);
-}
-
-/** Take a look or an arrangement off a tile that no longer draws it. */
-function clearStored(host: TileSettingsHost): void {
-  host.endCoalesce();
-  writeArrange(host, "reset", () => undefined);
-}
-
-/** Open the question for the whole page, its numbers read now. */
-function askWholePage(host: TileSettingsHost, look: ArrangeLook): void {
-  const ask: ArrangeAsk = { plan: arrangePagePlan(sourceOf(host), host.page, look), document: host.document };
-  host.uiState.delete(doneKey(host.tileId));
-  host.uiState.set(askKey(host.tileId), ask);
-  host.requestUpdate();
-}
-
-/** Use the look on every tile the question named: one edit, so one undo step
- * brings them all back. */
-function useOnWholePage(host: TileSettingsHost, plan: ArrangePagePlan): void {
-  const { pageId } = host;
-  host.endCoalesce();
-  host.uiState.delete(askKey(host.tileId));
-  commit(host, "arrange:page", (d) => plan.changes.reduce((next, id) => editTile(next, pageId, id, (tile) => tileWithLook(tile, plan.look)), d));
-  const done: ArrangeDone = { look: plan.look, count: plan.changes.length, document: host.document };
-  host.uiState.set(doneKey(host.tileId), done);
-  host.requestUpdate();
-}
-
-// ── the rows ─────────────────────────────────────────────────────────────
-
-const PART_LABELS: [ArrangePart, string][] = [["icon", "Icon"], ["name", "Name"], ["state", "State"], ["bar", "Bar"], ["button", "Button"]];
-const SPOT_WORDS: Readonly<Record<ArrangeSpot, string>> = {
-  tl: "Top left", tc: "Top centre", tr: "Top right",
-  ml: "Middle left", mc: "Middle", mr: "Middle right",
-  bl: "Bottom left", bc: "Bottom centre", br: "Bottom right",
-};
-const PART_WORDS: Readonly<Record<ArrangePart, string>> = { icon: "icon", name: "name", state: "state", bar: "bar", button: "button" };
-
-/** The names of the devices on the page whose app draws Standard whatever is
- * stored. */
-function tooOld(host: TileSettingsHost): string[] {
-  return (host.pickers ?? []).filter((p) => !arrangementFor(p.version ?? null)).map((p) => p.name);
 }
 
 function sourceOf(host: TileSettingsHost): ArrangeFrameSource {
@@ -185,252 +71,291 @@ function sourceOf(host: TileSettingsHost): ArrangeFrameSource {
   };
 }
 
-const lookLabel = (look: ArrangeLook) => ARRANGE_LOOKS.find((l) => l.id === look)?.label ?? look;
+const withArrange = (tile: WatchPageTile, arrange: TileArrange | undefined): WatchPageTile => withOptional(tile, "arrange", encodeTileArrange(arrange));
 
-/** "A, B and C", at most three names and then how many more. */
-function namesLine(items: readonly { name: string; why: string }[]): string {
-  const named = items.slice(0, 3).map((s) => `${s.name} (${s.why})`);
-  const more = items.length - named.length;
-  if (more > 0) return `${named.join(", ")} and ${more} more`;
-  return named.length < 2 ? named.join("") : `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`;
+// ── the looks ────────────────────────────────────────────────────────────
+
+/** The looks a tile was offered, kept while nothing they are read from
+ * changed: each is the tile laid out once. */
+const offered = new WeakMap<WatchPageTile, { on: readonly unknown[]; looks: ReturnType<typeof readyLooksFor> }>();
+
+function looksFor(host: TileSettingsHost, source: ArrangeFrameSource): ReturnType<typeof readyLooksFor> {
+  const { tile } = host;
+  const on = [host.page, source.device, source.icons, source.states?.[tileEntityId(tile)]];
+  const was = offered.get(tile);
+  if (was !== undefined && was.on.every((v, i) => v === on[i])) return was.looks;
+  const looks = readyLooksFor(source, tile);
+  offered.set(tile, { on, looks });
+  return looks;
 }
 
-/** Under the looks: Use on whole page, its question, or the line after it. */
-function renderWholePage(host: TileSettingsHost, look: ArrangeLook): TemplateResult {
-  const ask = host.uiState.get(askKey(host.tileId)) as ArrangeAsk | undefined;
-  if (ask !== undefined && ask.document === host.document && ask.plan.look === look) {
-    const { plan } = ask;
-    const close = () => { host.uiState.delete(askKey(host.tileId)); host.requestUpdate(); };
-    const n = plan.changes.length;
-    const tiles = (count: number) => (count === 1 ? "1 tile" : `${count} tiles`);
-    if (n === 0) {
-      return html`<div class="ts-arr-ask" role="status"><p>No other tile can change.</p>
-        ${plan.skipped.length === 0 ? nothing : html`<p class="sub">${namesLine(plan.skipped)}.</p>`}
-        <div class="ts-arr-ask-row"><button type="button" class="ghost ts-reset-btn" @click=${close}>Close</button></div></div>`;
+/** One look of the card. `arrange` is what a click writes; without it the
+ * cell only says what the tile has. */
+interface LookCell {
+  key: string;
+  label: string;
+  title?: string;
+  on: boolean;
+  arrange?: { layout: TileArrange | undefined };
+}
+
+/** The looks in their order: a layout of the tile's own first, the ready ones,
+ * then the home's. */
+export function arrangeLookCells(host: TileSettingsHost, looks: ReturnType<typeof readyLooksFor>): LookCell[] {
+  const mixed = lookIsMixed(host);
+  const now = mixed ? undefined : readyLookOf(host.tile.arrange);
+  const home = host.parts?.looks;
+  const own = mixed ? undefined : home?.of(host.tile.arrange);
+  const mine: LookCell[] = mixed || own !== undefined || now?.old === false ? []
+    : now !== undefined ? [{ key: "now", label: now.label, title: `${now.label}, as it was before. It stays like this until you change it`, on: true }]
+    : [{ key: "now", label: "Yours", title: "The layout this tile has now", on: true }];
+  return [
+    ...mine,
+    ...looks.map((l) => ({
+      key: l.id, label: l.label, on: now?.old === false && now.id === l.id,
+      arrange: { layout: READY_LOOKS.find((r) => r.id === l.id)?.arrange },
+    })),
+    ...(home?.list ?? []).map((l) => ({
+      key: `home:${l.id}`, label: l.name, on: own?.id === l.id, title: `${l.name}, saved in your home`, arrange: { layout: normalizeTileArrange(l.arrange) },
+    })),
+  ];
+}
+
+function renderLooks(host: TileSettingsHost, cells: readonly LookCell[], picture: ArrangeLookPicture | undefined): TemplateResult {
+  const { pageId } = host;
+  const tryLook = (cell: LookCell) => {
+    if (cell.arrange === undefined || cell.on) {
+      endTileTry(host);
+      return;
     }
-    return html`<div class="ts-arr-ask" role="group" aria-label="Use on whole page">
-      <p><b>Use ${lookLabel(look)} on ${tiles(n)}?</b></p>
-      ${plan.replaces === 0 ? nothing : html`<p class="sub">${plan.replaces === 1 ? "1 tile has a layout of its own, and this replaces it." : `${plan.replaces} tiles have a layout of their own, and this replaces them.`}</p>`}
-      ${plan.skipped.length === 0 ? nothing : html`<p class="sub">${plan.skipped.length === 1 ? "1 tile stays as it is" : `${plan.skipped.length} tiles stay as they are`}: ${namesLine(plan.skipped)}.</p>`}
-      <div class="ts-arr-ask-row">
-        <button type="button" class="primary" @click=${() => useOnWholePage(host, plan)}>Use on ${tiles(n)}</button>
-        ${html`<button type="button" class="ghost ts-reset-btn" @click=${close}>Cancel</button>`}
-      </div>
-    </div>`;
-  }
-  const done = host.uiState.get(doneKey(host.tileId)) as ArrangeDone | undefined;
-  if (done !== undefined && done.document === host.document) {
-    return html`<div class="ts-arr-done" role="status"><span>${lookLabel(done.look)} is on ${done.count === 1 ? "1 tile" : `${done.count} tiles`}.</span>
-      ${host.undoEdit === undefined ? nothing : html`<button type="button" class="ghost ts-reset-btn" @click=${() => { host.uiState.delete(doneKey(host.tileId)); host.undoEdit?.(); host.requestUpdate(); }}>Undo</button>`}</div>`;
-  }
-  return html`<div class="ts-arr-foot start"><button type="button" class="ghost ts-reset-btn" title="Use this look on every tile of this page that can use it"
-    @click=${() => askWholePage(host, look)}>Use on whole page</button></div>`;
+    const { layout } = cell.arrange;
+    tryTileEdit(host, (d) => setWatchTileArrange(d, pageId, host.tileId, layout), `Look: ${cell.label}`);
+  };
+  const pick = (cell: LookCell) => {
+    endTileTry(host);
+    if (cell.arrange === undefined || cell.on) return;
+    setArrangePickedPart(host.uiState, host.tileId, undefined);
+    const { layout } = cell.arrange;
+    if (lookIsMixed(host) && lookKey(host.tile.arrange) === lookKey(encodeTileArrange(layout))) {
+      // The look this tile has already, for the others that differ.
+      host.endCoalesce();
+      host.apply(lookTiles(host).reduce((d, t) => (typeof t.id === "string" ? setWatchTileArrange(d, pageId, t.id, layout) : d), host.document));
+    } else writeArrange(host, "look", layout);
+    host.requestUpdate();
+  };
+  const leave = (e: Event) => {
+    const to = (e as FocusEvent).relatedTarget;
+    if (e.type === "focusout" && typeof Node !== "undefined" && to instanceof Node && (e.currentTarget as HTMLElement | null)?.contains(to)) return;
+    endTileTry(host);
+  };
+  return html`<div class="lk-looks" role="group" aria-label="Looks" @pointerleave=${leave} @focusout=${leave}>${cells.map((cell) => html`<button
+      type="button" class="lk-look ${cell.on ? "on" : ""}" data-look=${cell.key} aria-pressed=${cell.on ? "true" : "false"} title=${cell.title ?? nothing} ?disabled=${host.busy}
+      @pointerenter=${(e: PointerEvent) => { if (e.pointerType !== "touch") tryLook(cell); }} @focus=${() => tryLook(cell)} @click=${() => pick(cell)}>
+      <span class="lk-pic" aria-hidden="true">${picture?.(cell.key, (t) => withArrange(t, cell.arrange === undefined ? watchTileArrange(host.tile) : cell.arrange.layout)) ?? nothing}</span>
+      <span class="lk-word">${cell.label}</span></button>`)}</div>`;
 }
 
-/** The Layout section as the top of a tile's settings: the tile's own fields
- * (its name, where it shows, what it controls) go under the live tile, and
- * `thumb` is the tile drawn small for when there is no live one to drag on. */
-export interface ArrangeBench {
-  fields: TemplateResult;
-  thumb: TemplateResult | typeof nothing;
+type ArrangeLookPicture = (key: string, make: (tile: WatchPageTile) => WatchPageTile) => TemplateResult | typeof nothing;
+
+// ── the part's bar ───────────────────────────────────────────────────────
+
+/** Said under the slider while there is no room for the size asked for. */
+const ROOM_KEY = `${ARRANGE_UI_KEY}:room`;
+interface NoRoom { part: ArrangeStagePart; layout: string | undefined; most: number }
+
+function renderSize(host: TileSettingsHost, bench: ArrangeBenchTile, part: ArrangeStagePart): TemplateResult {
+  const { asked, drawn, range } = bench.size(part);
+  const percent = Math.round((arrangeSizing(host.uiState) ?? asked) * 100);
+  const [least, most] = range.map((v) => Math.round(v * 100)) as [number, number];
+  const set = (field: HTMLInputElement, typing: boolean) => {
+    const want = Number(field.value);
+    if (field.value.trim() === "" || !Number.isFinite(want)) {
+      field.value = String(percent);
+      return;
+    }
+    const next = bench.sized(part, want / 100);
+    const got = Math.round(((isFlowPart(part) ? next?.flow?.parts[part]?.scale : next?.parts[part]?.scale) ?? 1) * 100);
+    if (want > got + 2) host.uiState.set(ROOM_KEY, { part, layout: lookKey(encodeTileArrange(next)), most: got } satisfies NoRoom);
+    else host.uiState.delete(ROOM_KEY);
+    // The handle stays where the tile has room, not where the pointer went.
+    if (got !== want) field.value = String(got);
+    writeArrange(host, `scale:${part}`, next, typing);
+    host.requestUpdate();
+  };
+  const room = host.uiState.get(ROOM_KEY) as NoRoom | undefined;
+  const full = room?.part === part && room.layout === lookKey(host.tile.arrange) ? room.most : drawn < asked - 0.02 ? Math.round(drawn * 100) : undefined;
+  const name = partWords(bench.draw.tile, part);
+  return html`<label class="lk-size"><span>Size</span>
+      <input type="range" min=${least} max=${most} step="5" .value=${String(percent)} aria-label=${`Size of ${name}`} style=${rangeFill(percent, least, most)} ?disabled=${host.busy}
+        @input=${(e: Event) => set(e.target as HTMLInputElement, true)} @change=${() => host.endCoalesce()} @dblclick=${() => writeArrange(host, "scale", bench.sized(part, 1))} />
+      <span class="lk-num"><input type="number" min=${least} max=${most} step="5" .value=${String(percent)} aria-label=${`Size of ${name} in percent`} ?disabled=${host.busy}
+        @change=${(e: Event) => set(e.target as HTMLInputElement, false)} />%</span></label>
+    ${full === undefined ? nothing : html`<p class="lk-room" role="status">There is only room for ${full}% here.</p>`}`;
+}
+
+function renderBar(host: TileSettingsHost, bench: ArrangeBenchTile): TemplateResult {
+  const { tile } = bench.draw;
+  const picked = arrangePickedPart(host.uiState, host.tileId);
+  const part = picked !== undefined && bench.shown.includes(picked) ? picked : undefined;
+  if (part === undefined) {
+    return html`<div class="lk-bar none"><span>${host.parts === undefined ? "Pick a look." : "Drag a part to move it. Click one to change it."}</span></div>`;
+  }
+  const name = partName(tile, part), words = partWords(tile, part);
+  const bold = bench.bold(part);
+  const up = bench.turned(part, -1), down = bench.turned(part, 1);
+  const button = (label: string, title: string, act: () => void, body: unknown, extra: { on?: boolean; off?: boolean } = {}) => html`<button type="button"
+    class="lk-btn ${extra.on === true ? "on" : ""}" aria-label=${label} title=${title} aria-pressed=${extra.on === undefined ? nothing : extra.on ? "true" : "false"}
+    ?disabled=${host.busy || extra.off === true} @click=${act}>${body}</button>`;
+  const last = isFlowPart(part) && bench.without(part) === undefined;
+  return html`<div class="lk-bar" role="group" aria-label=${name}>
+    <div class="lk-bar-row"><b>${name}</b>
+      ${bold === undefined ? nothing : button("Bold", bold.on ? `Draw ${words} in a normal weight` : `Draw ${words} bold`, () => writeArrange(host, "bold", bold.other), html`<span class="lk-b">B</span>`, { on: bold.on })}
+      ${up === undefined && down === undefined ? nothing : html`${button("Move up", `Put ${words} one up`, () => up !== undefined && writeArrange(host, "order", up), uiIcon("up"), { off: up === undefined })}
+        ${button("Move down", `Put ${words} one down`, () => down !== undefined && writeArrange(host, "order", down), uiIcon("down"), { off: down === undefined })}`}
+      ${button(`Hide ${words}`, last ? "The last part stays" : `Hide ${words}`, () => hidePart(host, bench, part), "Hide", { off: last })}
+      ${host.parts === undefined ? nothing : button(`More for ${words}`, `The colors and sizes of ${words}`, () => host.parts?.more(part), html`More${uiIcon("right")}`)}
+    </div>
+    ${renderSize(host, bench, part)}
+  </div>`;
+}
+
+/** The parts the tile has and does not show. A press puts one back where it
+ * stood, a drag wherever it is let go. */
+function renderWaiting(host: TileSettingsHost, bench: ArrangeBenchTile): TemplateResult | typeof nothing {
+  const { waiting } = bench;
+  if (waiting.length === 0) return nothing;
+  const { tile } = bench.draw;
+  // A key meant for the part that was just hidden must not reach the tile.
+  const keep = (e: KeyboardEvent) => {
+    if (["Delete", "Backspace", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+  return html`<div class="lk-waiting" role="group" aria-label="Not shown" @keydown=${keep}><span>Not shown</span>${waiting.map((part) => html`<button
+    type="button" class="lk-gone" data-p=${part} title=${`Click to put ${partWords(tile, part)} back, or drag it onto the tile`} ?disabled=${host.busy}
+    @pointerdown=${(e: PointerEvent) => host.parts?.press(e, (screen) => {
+      const draw = host.parts?.draw();
+      return draw === undefined ? undefined : partDrag(host, new ArrangeBenchTile(draw), part, screen, { x: e.clientX, y: e.clientY });
+    })}
+    @click=${(e: MouseEvent) => { if (e.detail === 0 || host.parts === undefined) showPart(host, bench, part); }}>${uiIcon("plus")}${partName(tile, part)}</button>`)}</div>`;
+}
+
+// ── the tools ────────────────────────────────────────────────────────────
+
+async function saveLook(host: TileSettingsHost, arrange: Record<string, unknown>, name?: string): Promise<void> {
+  const parts = host.parts;
+  const made = await parts?.looks.save(arrange, name);
+  if (made === undefined) return;
+  parts?.toast(typeof made === "string" ? made : name === undefined ? `Saved. ${made.name} is there for every tile.` : `${made.name} is back.`);
+}
+
+async function removeLook(host: TileSettingsHost, look: HomeLook): Promise<void> {
+  const parts = host.parts;
+  const failed = await parts?.looks.remove(look);
+  if (failed !== undefined) parts?.toast(failed);
+  else parts?.toast(`${look.name} is removed. Tiles that have it stay as they are.`, { label: "Undo", run: () => void saveLook(host, look.arrange, look.name) });
+}
+
+/** `bench` while the big tile is there to place its parts on. */
+function renderTools(host: TileSettingsHost, bench: ArrangeBenchTile | undefined): TemplateResult | typeof nothing {
+  const { parts } = host;
+  if (parts === undefined) return nothing;
+  const several = host.picked !== undefined;
+  const kind = several ? undefined : parts.kind();
+  const stored = encodeTileArrange(watchTileArrange(host.tile)) as Record<string, unknown> | undefined;
+  const home = parts.looks.of(host.tile.arrange);
+  const ready = readyLookOf(host.tile.arrange);
+  const mine = !several && parts.looks.supported && stored !== undefined;
+  const free = bench !== undefined && !several && bench.hold !== undefined;
+  const save = mine && home === undefined && (ready === undefined || ready.old);
+  if (!free && kind === undefined && !save && !(mine && home !== undefined)) return nothing;
+  return html`<div class="lk-tools">
+    ${!free ? nothing : html`<button type="button" class="lk-free" role="switch" aria-checked=${bench.loose ? "true" : "false"} ?disabled=${host.busy}
+      title=${bench.loose ? "Put every part back at one of the places of the tile" : "Every part stays exactly where you let it go"}
+      @click=${() => writeArrange(host, "free", bench.looseTurned)}><i aria-hidden="true"></i>Place freely</button>`}
+    ${kind === undefined ? nothing : html`<button type="button" class="lk-btn wide" ?disabled=${host.busy} title="They all get the look of this tile, and so does one you add later" @click=${() => parts.useOnKind()}>Use on all ${kind.count} ${kind.word}</button>`}
+    ${!save ? nothing : html`<button type="button" class="lk-btn wide" ?disabled=${host.busy} title="Keep this layout for every tile in your home" @click=${() => void saveLook(host, stored!)}>Save this look</button>`}
+    ${!mine || home === undefined ? nothing : html`<button type="button" class="lk-btn wide" ?disabled=${host.busy} title=${`Take ${home.name} off this list`} @click=${() => void removeLook(host, home)}>Remove ${home.name}</button>`}
+  </div>`;
+}
+
+// ── the notes ────────────────────────────────────────────────────────────
+
+function renderNotes(host: TileSettingsHost, source: ArrangeFrameSource): TemplateResult | typeof nothing {
+  const stored = watchTileArrange(host.tile);
+  if (stored === undefined) return nothing;
+  const old = (fits: (version: string | null | undefined) => boolean) => (host.pickers ?? []).filter((p) => !fits(p.version ?? null)).map((p) => p.name);
+  const line = stored.flow !== undefined ? tileFlowNote(old(tileFlowFor)) : arrangementUpdateNote(old(arrangementFor));
+  const onWatch = stored.flow === undefined && source.device === "iphone" ? arrangeFrame({ ...source, device: "watch" }, host.tile)?.model : undefined;
+  return html`${line === undefined ? nothing : html`<p class="lk-note" role="status">${line}</p>`}
+    ${onWatch === undefined || arrangeFreeBlock(onWatch) === undefined ? nothing : html`<p class="lk-note">On the watch, this tile uses Standard, because it is too small there for this layout.</p>`}`;
+}
+
+// ── the card ─────────────────────────────────────────────────────────────
+
+/** The tile to work on: as the stage draws it, or without a stage as it is laid
+ * out on its page. */
+function drawOf(host: TileSettingsHost, source: ArrangeFrameSource): ArrangeDraw | undefined {
+  if (host.parts !== undefined) return host.parts.draw();
+  const frame = arrangeFrame(source, host.tile);
+  return frame === undefined ? undefined : { tile: host.tile, cell: frame.cell, input: frame.input, unit: frame.unit };
 }
 
 /**
- * The Layout section's rows: a tile's reason when it can use no look, else the
- * looks, each drawn by `lookPicture`, with Use on whole page under a look lit,
- * then, unless the tile is too short to place its parts, the live tile the page
- * editor draws for them to be dragged on (`picture`, on a black well) and the
- * part's rows.
+ * The Look card. `picture` is the big tile, `lookPicture` one look's, `states`
+ * the words to see it with; without them (a rule's style) the looks stand alone
+ * in words. `bench` puts the card at the top of the tile's settings.
  */
 export function renderArrangeSection(
   host: TileSettingsHost,
   picture?: () => TemplateResult | typeof nothing,
-  lookPicture?: (key: string, make: (tile: WatchPageTile) => WatchPageTile) => TemplateResult | typeof nothing,
-  phoneModel?: () => OneLookPreviewModel | undefined,
+  lookPicture?: ArrangeLookPicture,
+  _phoneModel?: () => OneLookPreviewModel | undefined,
   states?: () => TemplateResult | typeof nothing,
   bench?: ArrangeBench,
 ): TemplateResult {
-  const tile = host.tile;
-  // At the top of the tile's settings (`bench`): the tile first, then the
-  // tile's own fields, then the looks and the part's rows.
-  const thumbWell = bench === undefined || bench.thumb === nothing ? nothing : html`<div class="ts-arr-stage ts-bench-ed"><div class="ts-arr-pic ts-bench-thumb">${bench.thumb}</div></div>`;
-  const fields = bench === undefined ? nothing : html`<div class="ts-bench-fields">${bench.fields}</div>`;
-  const layLab = bench === undefined ? nothing : html`<div class="ts-top-lab ts-bench-lab"><span>Layout</span></div>`;
-  const stored = watchTileArrange(tile);
   const source = sourceOf(host);
-  const read = tileLooks(source, tile);
-  const old = arrangementUpdateNote(tooOld(host));
-  const oldNote = old === undefined ? nothing : html`<div class="hint warn ts-under" role="status">${old}</div>`;
-  const onWatch = stored !== undefined && source.device === "iphone" ? arrangeFrame({ ...source, device: "watch" }, tile)?.model : undefined;
-  const watchNote = onWatch !== undefined && arrangeFreeBlock(onWatch) !== undefined
-    ? html`<div class="hint keep">On the watch, this tile uses Standard, because it is too small there for this layout.</div>` : nothing;
-  if (read.looks.length === 0) {
-    return html`<div class=${bench === undefined ? "ts-arr" : "ts-arr ts-bench"}>
-      ${thumbWell}${fields}
-      ${read.block === undefined ? nothing : html`<div class="hint keep">${read.block}${stored === undefined ? "" : " The layout stored on it is kept but not drawn."}</div>`}
-      ${oldNote}
-      ${read.block !== undefined && stored !== undefined ? html`<div class="ts-arr-foot">${resetButton("Clear the stored layout", "Clear the stored layout", () => clearStored(host))}</div>` : nothing}
-    </div>`;
-  }
-  const value = read.current;
-  const options = read.looks.map((l) => ({
-    value: l.id as ArrangeLook | "custom",
-    label: l.label,
-    ...(l.off === undefined ? {} : { disabled: true, title: `Off because ${l.off}` }),
-    picture: () => lookPicture?.(l.id, (t) => tileWithLook(t, l.id)) ?? nothing,
-  }));
-  const offNotes = read.looks.filter((l) => l.off !== undefined);
-  const looks = html`<div class="ts-arr-looks">${pictureChoice<ArrangeLook | "custom">("Look", value, options,
-    (v) => { if (v !== "custom") pickArrangeLook(host, v); }, {
-      size: "large",
-      // Pointing at a look draws the tile in it, on the stage and the head.
-      trial: {
-        try: (v, label) => { if (v !== "custom") tryTileEdit(host, (d) => editTile(d, host.pageId, host.tileId, (t) => tileWithLook(t, v)), `Layout: ${label}`); },
-        end: () => endTileTry(host),
-      },
-    })}</div>`;
-  const notes = html`${read.short && read.block !== undefined ? html`<div class="hint keep">${read.block}${stored !== undefined && read.current !== "icon" ? " The layout stored on it is kept but not drawn." : ""}</div>` : nothing}
-    ${offNotes.length === 0 ? nothing : html`<div class="hint keep">${offNotes.map((l) => `${l.label} is off because ${l.off}.`).join(" ")}</div>`}
-    ${watchNote}
-    ${oldNote}`;
-  const whole = value === "custom" ? nothing : renderWholePage(host, value);
-  if (read.short) {
-    return bench === undefined ? html`<div class="ts-arr">${looks}${notes}${whole}</div>`
-      : html`<div class="ts-arr ts-bench">${thumbWell}${fields}<div class="ts-arr-side">${layLab}${looks}${notes}${whole}</div></div>`;
-  }
-  const base = arrangeBase(host, phoneModel);
-  const model = arrangeFrame(source, base === stored ? tile : { ...tile, arrange: encodeTileArrange(base) })?.model;
-  // Its place stays while a drag on the stage takes the live tile away for a moment.
-  const well = picture === undefined ? nothing : html`<div class="ts-arr-pic">${picture()}</div>`;
-  const picked = arrangeSelectedPart(host);
-  const pickedHidden = base?.parts[picked]?.hidden === true;
-  // The live tile and its tools stand behind Move the parts: most tiles keep
-  // a ready made look. A tile with a layout of its own shows them at once,
-  // and they stay open from tile to tile once asked for.
-  if (bench !== undefined) {
-    // The tile leads, so its tools are always there. While a drag on the
-    // stage takes the live tile away, the small one keeps its place.
-    const live = picture?.() ?? nothing;
-    return html`<div class="ts-arr ts-bench">
-      <div class="ts-arr-stage ts-bench-ed">
-        <div class="ts-arr-pic">${live === nothing ? bench.thumb : live}</div>
-        ${states?.() ?? nothing}
-        <div class="hint keep ts-arr-how">${pickedHidden
-          ? `The ${PART_WORDS[picked]} is hidden. Press its eye to show it.`
-          : "Drag a part to move it. Hold Option or Alt to place it freely."}</div>
-      </div>
-      ${fields}
-      <div class="ts-arr-side">${layLab}${looks}${notes}${whole}</div>
-      <div class="ts-arr-tools">
-        ${renderPartRow(host, base, model)}
-        ${renderCustomRows(host, base, model)}
-      </div>
-    </div>`;
-  }
-  const toolsOpen = value === "custom" || host.uiState.get(ARRANGE_TOOLS_KEY) === true;
-  const toggleTools = () => {
-    if (host.uiState.get(ARRANGE_TOOLS_KEY) === true) host.uiState.delete(ARRANGE_TOOLS_KEY);
-    else host.uiState.set(ARRANGE_TOOLS_KEY, true);
-    host.requestUpdate();
-  };
-  const toolsButton = value === "custom" ? nothing
-    : html`<div class="ts-arr-foot start"><button type="button" class="ghost ts-reset-btn ts-arr-open" aria-expanded=${toolsOpen ? "true" : "false"}
-        title=${toolsOpen ? "Fold the tile and its tools away" : "Move, hide or size each part of the tile"} @click=${toggleTools}>${toolsOpen ? ARRANGE_TOOLS_CLOSE : ARRANGE_TOOLS_OPEN}</button></div>`;
-  if (!toolsOpen) return html`<div class="ts-arr"><div class="ts-arr-work"><div class="ts-arr-side">${looks}${notes}${whole}${toolsButton}</div></div></div>`;
-  return html`<div class="ts-arr">
-    <div class="ts-arr-work">
-      <div class="ts-arr-side">${looks}${notes}${whole}${toolsButton}</div>
-      <div class="ts-arr-stage">
-        ${well}
-        ${states?.() ?? nothing}
-        <div class="hint keep ts-arr-how">${pickedHidden
-          ? `The ${PART_WORDS[picked]} is hidden. Press its eye to show it.`
-          : "Drag a part to move it. Hold Option or Alt to place it freely."}</div>
-      </div>
-      <div class="ts-arr-tools">
-        ${renderPartRow(host, base, model)}
-        ${renderCustomRows(host, base, model)}
-      </div>
+  const fields = bench === undefined ? nothing : html`<div class="ts-bench-fields">${bench.fields}</div>`;
+  const looks = looksFor(host, source);
+  const stored = watchTileArrange(host.tile);
+  const several = host.picked !== undefined;
+  const head = html`<div class="lk-head"><b>${bench?.mark ?? nothing}Look${lookIsMixed(host) ? html` <em class="pc-mixed">${MIXED_WORD}</em>` : nothing}</b>${several || looks.length === 0 ? nothing : states?.() ?? nothing}</div>`;
+  if (looks.length === 0) {
+    const model = arrangeFrame(source, host.tile)?.model;
+    const reason = arrangeFaceBlock(model) ?? arrangeFreeBlock(model);
+    return html`<div class="lk-card"><div class="lk-grid flat">${fields}
+      ${bench === undefined || bench.thumb === nothing ? nothing : html`<div class="lk-well still">${bench.thumb}</div>`}
+      ${reason === undefined ? nothing : html`<p class="lk-note">${reason}${stored === undefined ? "" : " The layout stored on it is kept but not drawn."}</p>`}
+      ${reason === undefined || stored === undefined ? nothing : html`<div class="lk-tools">${resetButton("Clear the stored layout", "Clear the stored layout", () => writeArrange(host, "reset", undefined))}</div>`}
     </div></div>`;
-}
-
-const EYE = html`<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>`;
-const EYE_OFF = html`<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M3 13 13 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`;
-
-/** The parts, one button each: its name picks it, its eye shows or hides it.
- * A hidden part has nothing to click on the tile, so it is picked here. */
-function renderPartRow(host: TileSettingsHost, base: TileArrange | undefined, model: OneLookPreviewModel | undefined): TemplateResult {
-  const picked = arrangeSelectedPart(host);
-  const pick = (part: ArrangePart) => {
-    setArrangePickedPart(host.uiState, host.tileId, part);
-    host.endCoalesce();
-    host.requestUpdate();
+  }
+  host.parts?.looks.want();
+  const draw = several ? undefined : drawOf(host, source);
+  const work = draw === undefined ? undefined : new ArrangeBenchTile(draw);
+  const live = several ? nothing : picture?.() ?? nothing;
+  const shown = live === nothing ? bench?.thumb ?? nothing : live;
+  const keys = (e: KeyboardEvent) => {
+    if (work === undefined || e.metaKey || e.ctrlKey || e.altKey || !partKey(host, work, e.key, e.shiftKey)) return;
+    e.preventDefault();
+    e.stopPropagation();
   };
-  // Only the parts this tile can have. A part kept for a tile that has it no
-  // more, so its Changed mark and Reset are still in reach, stays too.
-  const parts = PART_LABELS.filter(([part]) => arrangePartOffered(model, part) || base?.parts[part] !== undefined);
-  return html`<div class="ts-arr-parts" role="group" aria-label=Part>${parts.map(([part, label]) => {
-    const entry = base?.parts[part];
-    const hidden = entry?.hidden === true;
-    const eye = html`<button type="button" class="ts-arr-eye" aria-pressed=${hidden ? "false" : "true"} aria-label=${`${hidden ? "Show" : "Hide"} the ${PART_WORDS[part]}`} title=${`${hidden ? "Show" : "Hide"} the ${PART_WORDS[part]}`}
-      @click=${() => { host.endCoalesce(); writeArrange(host, `hidden:${part}`, (now) => withArrangePart(now ?? base, part, (e) => ({ ...e, hidden: !hidden }))); }}>${hidden ? EYE_OFF : EYE}</button>`;
-    return html`<div class="ts-arr-part ${part === picked ? "on" : ""} ${hidden ? "off" : ""}">
-      <button type="button" class="ts-arr-part-name" aria-pressed=${part === picked ? "true" : "false"} @click=${() => pick(part)}>${label}${entry === undefined ? nothing : html`<i class="ts-arr-moved" title="Changed"></i>`}</button>
-      ${eye}
+  const covers = live === nothing ? undefined : work?.covers;
+  const well = shown === nothing ? nothing : html`<div class="lk-well ${live === nothing ? "still" : ""}" tabindex="-1" role="group" aria-label="This tile" @keydown=${keys}
+      @pointerdown=${(e: PointerEvent) => { if (e.target === e.currentTarget) pickPart(host, undefined); }}>${shown}
+      ${covers === undefined ? nothing : html`<p class="lk-covers" role="status">${covers.say} <button type="button" ?disabled=${host.busy} @click=${() => writeArrange(host, "fix", covers.fixed)}>Fix it</button></p>`}
     </div>`;
-  })}</div>`;
+  const shape = shown === nothing ? "none" : draw !== undefined && lookTileIsWide(draw.cell) ? "one" : "two";
+  return html`<div class="lk-card"><div class="lk-grid ${shape} ${arrangeAiming(host.uiState) === undefined && arrangeSizing(host.uiState) === undefined ? "" : "held"}">${fields}${head}
+    ${well}
+    ${work === undefined || live === nothing || work.hold === undefined ? nothing : html`<div class="lk-part-tools" @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape") keys(e); }}>${renderBar(host, work)}${renderWaiting(host, work)}</div>`}
+    ${renderLooks(host, arrangeLookCells(host, looks), lookPicture)}
+    ${renderTools(host, live === nothing ? undefined : work)}
+    ${renderNotes(host, source)}
+  </div></div>`;
 }
 
-/** The rows for the part picked. */
-function renderCustomRows(host: TileSettingsHost, base: TileArrange | undefined, model: OneLookPreviewModel | undefined): TemplateResult {
-  const part = arrangeSelectedPart(host);
-  const entry = base?.parts[part] ?? {};
-  const drawn = model === undefined ? true
-    : part === "bar" ? model.layout.barRect !== undefined
-    : part === "button" ? arrangePartDrawn(model, "button")
-    : part === "icon" ? model.layout.discRect.width > 0
-    : part === "name" ? model.layout.name.lines.length > 0
-    : model.layout.stateRect !== undefined;
-  // A spot puts the part exactly there: the move across and down (what a drag
-  // writes) goes with it. Size and Show stay.
-  const placeAt = (spot: ArrangeSpot) => writePart(host, "spot", base, (e) => {
-    const { spot: _s, dx: _x, dy: _y, ...rest } = e;
-    return { ...rest, spot };
-  });
-  const nudged = (entry.dx ?? 0) !== 0 || (entry.dy ?? 0) !== 0;
-  const percent = (axis: "dx" | "dy") => Math.round((entry[axis] ?? 0) * 1000) / 10;
-  const offset = (axis: "dx" | "dy") => {
-    const label = axis === "dx" ? "Across" : "Down";
-    const shown = typedNumber(typed(host, `arrange:${axis}`), percent(axis));
-    const set = (v: number | undefined) => writePart(host, axis, base, (e) => ({ ...e, [axis]: v === undefined ? 0 : v / 100 }), true);
-    return typingField(host, `arrange:${axis}`, numberField(label, shown, set, {
-      step: 1, min: ARRANGE_OFFSET_RANGE[0] * 100, max: ARRANGE_OFFSET_RANGE[1] * 100, unit: "%", def: 0,
-    }), percent(axis));
-  };
-  return html`<div class="ts-arr-free">
-    ${drawn ? nothing : html`<div class="hint keep">This tile draws no ${PART_WORDS[part]} now; its layout is kept for when it does.</div>`}
-    <div class="ts-arr-place">
-      <div class="field ts-arr-spot-row"><span>Spot</span>
-        <div class="ts-arr-spots" role="radiogroup" aria-label=${`Spot of the ${PART_WORDS[part]}`}>
-          ${ARRANGE_SPOTS.map((spot) => {
-            const on = entry.spot === spot;
-            const exact = on && !nudged;
-            return html`<button type="button" class="ts-arr-spot ${on ? "on" : ""}" role="radio" aria-checked=${on ? "true" : "false"}
-              title=${SPOT_WORDS[spot]} aria-label=${SPOT_WORDS[spot]}
-              @click=${() => { if (!exact) placeAt(spot); }}><span></span></button>`;
-          })}
-        </div>
-      </div>
-      ${sliderField("Size", Math.round((entry.scale ?? 1) * 100), (p) => writePart(host, "scale", base, (e) => ({ ...e, scale: p / 100 }), true), {
-        min: ARRANGE_SCALE_RANGE[0] * 100, max: ARRANGE_SCALE_RANGE[1] * 100, step: 1, def: 100, unit: "%", format: (p) => `${Math.round(p)}%`,
-      })}
-    </div>
-    ${rareRow(host, "arrange", false, html`${offset("dx")}${offset("dy")}
-      <div class="hint ts-under">Moves the ${PART_WORDS[part]} from its spot by a share of the tile's width and height, so it lands in the same place on every watch size and the ${generalCopy("iPhone", "phone")}.</div>`)}
-    <div class="ts-arr-foot between">
-      ${moreLine(host, "arrange", [{ name: "Exact place" }])}
-      <button type="button" class="ghost ts-reset-btn" title=${`Put the ${PART_WORDS[part]} back: its place, size and eye`} ?disabled=${base?.parts[part] === undefined}
-        @click=${() => writePart(host, "part-reset", base, () => ({}))}>Reset ${PART_WORDS[part]}</button>
-    </div>
-  </div>`;
-}
+/** The tiles a look goes to: the picked ones, or those of the kind or the page
+ * a change is for. */
+const lookTiles = (host: TileSettingsHost): readonly WatchPageTile[] => host.picked?.tiles ?? host.peers ?? [];
+const lookIsMixed = (host: TileSettingsHost): boolean => lookTiles(host).some((t) => lookKey(t.arrange) !== lookKey(host.tile.arrange));
