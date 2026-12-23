@@ -48,6 +48,10 @@ Commands:
     wrist_assistant/library/item/save           {kind, item_id, base_revision,
                                                  document, knows_kinds?,
                                                  knows_styles?}
+    wrist_assistant/library/page/edit           {item_id, edit_id,
+                                                 base_revision, page?, styles?,
+                                                 tiles?, add?, remove?}
+    wrist_assistant/library/subscribe           {}
     wrist_assistant/library/item/create         {kind, document, device_kind?}
     wrist_assistant/ready_page/choices          {}
     wrist_assistant/ready_page/build            {kind, page_id, name?, area_id?,
@@ -70,7 +74,10 @@ whole library with who picks what, and read and save one item in the
 library itself (``library/item``, ``library/item/save``: an item's own
 revision, compare and swap like a record save, for an item no device
 picks as much as for one many do), and make a copy of a page for some of
-the devices that use it (``library/fork_page``). A page is for one kind of
+the devices that use it (``library/fork_page``). ``library/page/edit`` changes
+a page key by key instead of saving it whole, so two people can edit one page
+at once, and ``library/subscribe`` tells of every change of an item, also of
+one no device has. A page is for one kind of
 device, a watch or an iPhone (``device_kind``), and ``library/copy_to_kind``
 makes a copy for the other. Two pages of one home can have the same page id,
 one of each kind, so these commands name a page by its key in the library
@@ -118,6 +125,7 @@ from .listener_relay import (
     HTTP_ACTIONS_DELIVERY,
     WATCH_CONFIG,
     WATCH_CONFIG_DELIVERY,
+    WATCH_LIBRARY,
     listener_relay,
 )
 from .looks_store import LooksStoreError
@@ -128,6 +136,7 @@ from .watch_config_store import (
     WatchConfigDelivery,
     WatchConfigStore,
     WatchConfigStoreError,
+    WatchLibraryChange,
     short_hash,
     template_budget_reply,
 )
@@ -159,6 +168,8 @@ _CMD_LIBRARY_DELETE = f"{DOMAIN}/library/delete"
 _CMD_LIBRARY_SUMMARY = f"{DOMAIN}/library/summary"
 _CMD_LIBRARY_ITEM = f"{DOMAIN}/library/item"
 _CMD_LIBRARY_ITEM_SAVE = f"{DOMAIN}/library/item/save"
+_CMD_LIBRARY_PAGE_EDIT = f"{DOMAIN}/library/page/edit"
+_CMD_LIBRARY_SUBSCRIBE = f"{DOMAIN}/library/subscribe"
 _CMD_LIBRARY_ITEM_CREATE = f"{DOMAIN}/library/item/create"
 _CMD_READY_PAGE_BUILD = f"{DOMAIN}/ready_page/build"
 _CMD_READY_PAGE_CHOICES = f"{DOMAIN}/ready_page/choices"
@@ -265,6 +276,8 @@ def async_register_watch_config_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_library_summary)
     websocket_api.async_register_command(hass, ws_library_item)
     websocket_api.async_register_command(hass, ws_library_item_save)
+    websocket_api.async_register_command(hass, ws_library_page_edit)
+    websocket_api.async_register_command(hass, ws_library_subscribe)
     websocket_api.async_register_command(hass, ws_library_item_create)
     websocket_api.async_register_command(hass, ws_ready_page_choices)
     websocket_api.async_register_command(hass, ws_ready_page_build)
@@ -1248,6 +1261,124 @@ def ws_library_item_save(
         # document's count is the page's.
         result = {**result, "template_budget": template_budget_reply(msg["document"], "page")}
     connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): _CMD_LIBRARY_PAGE_EDIT,
+        vol.Required("item_id"): str,
+        vol.Required("edit_id"): str,
+        vol.Required("base_revision"): int,
+        vol.Optional("page"): dict,
+        vol.Optional("styles"): dict,
+        vol.Optional("tiles"): list,
+        vol.Optional("add"): list,
+        vol.Optional("remove"): list,
+    }
+)
+@callback
+def ws_library_page_edit(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Put one editor's changes on a page, key by key, as it is by now.
+
+    Request: {item_id, edit_id: <UUID>, base_revision,
+              page?:   {"set": {key: value}, "was": {key: value}},
+              styles?: {"set": {"page"?, "kinds"?}, "was", "clear"},
+              tiles?:  [{"id", "set", "was", "own"?, "follow"?}],
+              add?:    [<tile>], remove?: [{"id"}]}
+    Result:  {"revision": <the page's>, "page": <the page as the library
+              holds it>, "clashes": [{"tile": <id> | null, "styles"?,
+              "keys", "theirs": {key: value}}], "gone": [<tile id>],
+              "kept": [<tile id>], "template_budget": {...}}
+
+    The rules are those of the signed ``page_edit`` (app repo
+    ``docs/page_editor_plan_2026-12.md``, section 4;
+    ``WatchConfigStore.library_edit_page``): there is no conflict, a key
+    somebody else changed meanwhile takes this edit's value and is named in
+    ``clashes`` with theirs. The same ``edit_id`` from the same user again
+    changes nothing. ``template_budget`` is as for ``library/item/save``.
+
+    Refused ``invalid``, ``not_found``, and ``unauthorized`` as
+    ``library/item/save`` is, since the edit reaches every device that has
+    the page.
+    """
+    store = _store(hass)
+    if store is None:
+        connection.send_error(msg["id"], "unavailable", "integration not ready")
+        return
+    if not _may_change_item(hass, connection, msg, store, "pages", msg["item_id"]):
+        return
+    user_id = getattr(getattr(connection, "user", None), "id", None)
+    try:
+        result = store.library_edit_page(msg["item_id"], msg, writer=f"panel:{user_id}")
+    except WatchConfigStoreError as err:
+        connection.send_error(msg["id"], err.code, err.message)
+        return
+    budget = template_budget_reply({"schemaVersion": 1, "pages": [result["page"]]}, "page")
+    connection.send_result(msg["id"], {**result, "template_budget": budget})
+
+
+@websocket_api.websocket_command({vol.Required("type"): _CMD_LIBRARY_SUBSCRIBE})
+@callback
+def ws_library_subscribe(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Tell an open panel the moment a library item changes, whoever changed
+    it, also one that is on no device.
+
+    Result: {"revisions": {"menus" | "pages" | "status_pages":
+                           {<item id>: <revision>}}}
+    Event:  {"kind", "item_id", "revision"}, revision 0 for an item the
+            library holds no more
+
+    The result names what the caller sees in ``library/summary``, so a change
+    while the socket was down is caught at subscribe time. Only numbers
+    travel: the panel reads the item again (``library/item``). Its own changes
+    echo back, and it passes over a revision it holds. An administrator hears
+    of everything, anyone else only of items a device they may manage has.
+    """
+    store = _store(hass)
+    if store is None:
+        connection.send_error(msg["id"], "unavailable", "integration not ready")
+        return
+
+    def _sees(kind: str, item_id: str) -> bool:
+        # The store of now: a reload may have replaced it since.
+        current = _store(hass)
+        owners = current.library_item_owners(kind, item_id) if current is not None else None
+        return owners is not None and may_take_item(hass, connection, owners)
+
+    told = {
+        kind: {item_id: revision for item_id, revision in held.items() if _sees(kind, item_id)}
+        for kind, held in store.library_revisions().items()
+    }
+    # An item that went has no devices left to ask about.
+    known = {(kind, item_id) for kind, held in told.items() for item_id in held}
+
+    @callback
+    def _on_change(change: WatchLibraryChange) -> None:
+        key = (change.kind, change.item_id)
+        if change.revision == 0:
+            if key not in known:
+                return
+            known.discard(key)
+        elif _sees(*key):
+            known.add(key)
+        else:
+            return
+        connection.send_message(
+            websocket_api.event_message(
+                msg["id"],
+                {"kind": change.kind, "item_id": change.item_id, "revision": change.revision},
+            )
+        )
+
+    # Through the relay, as for watch_config/subscribe.
+    relay = listener_relay(hass, WATCH_LIBRARY)
+    relay.follow(store)
+    connection.subscriptions[msg["id"]] = relay.add_listener(_on_change)
+    connection.send_result(msg["id"], {"revisions": told})
 
 
 @websocket_api.require_admin

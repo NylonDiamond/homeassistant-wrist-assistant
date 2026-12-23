@@ -579,6 +579,13 @@ READY_PAGES_CAPABILITY = "ready_pages"
 # make copies, and the panel copies a page to the other kind. App repo
 # docs/page_editor_plan_2026-12.md.
 PAGE_KINDS_CAPABILITY = "page_kinds"
+
+# Capability for editing a page from the iPhone, key by key: the signed ops
+# `pages_list`, `page_get`, `page_edit`, `page_create`, `page_copy`,
+# `page_remove`, `pages_arrange`, `page_tiles_make`, `looks_list`,
+# `looks_save` and `looks_delete`, for the iPhone's own pages and those of its
+# user's watches (app repo docs/page_editor_plan_2026-12.md, section 4).
+PAGE_EDIT_CAPABILITY = "page_edit"
 # Each Home Assistant user's client certificate for an mTLS proxy (step 4 of
 # the phone watch link removal), see client_certificate_store.py: the .p12
 # bytes, its password, its fingerprint and a revision per user. A private

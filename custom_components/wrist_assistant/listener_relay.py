@@ -36,11 +36,15 @@ HOME_MAP = "home_map"
 # which are not changes and have listeners of their own.
 WATCH_CONFIG_DELIVERY = "watch_config_delivery"
 HTTP_ACTIONS_DELIVERY = "http_actions_delivery"
+# The library of the watch config store: every page, status page and menu,
+# also those no device has.
+WATCH_LIBRARY = "watch_library"
 
 # The store method each relay adds its listener with.
 _ADD_METHOD = {
     WATCH_CONFIG_DELIVERY: "async_add_delivery_listener",
     HTTP_ACTIONS_DELIVERY: "async_add_delivery_listener",
+    WATCH_LIBRARY: "async_add_library_listener",
 }
 
 _ChangeT = TypeVar("_ChangeT")
@@ -100,8 +104,7 @@ class ListenerRelay(Generic[_ChangeT]):
 
 
 def listener_relay(hass: Any, name: str) -> ListenerRelay[Any]:
-    """The relay ``name`` (``COMPLICATIONS``, ``WATCH_CONFIG``, ``HOME_MAP``
-    or one of the two delivery relays), made on first use."""
+    """The relay ``name`` (one of the names above), made on first use."""
     relays: dict[str, ListenerRelay[Any]] = hass.data.setdefault(_HASS_KEY, {})
     relay = relays.get(name)
     if relay is None:

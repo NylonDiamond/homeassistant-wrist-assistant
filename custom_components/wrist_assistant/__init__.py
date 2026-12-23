@@ -73,6 +73,7 @@ from .const import (
     HOME_MAP_CAPABILITY,
     HOME_MAP_PAGE_ADD_CAPABILITY,
     READY_PAGES_CAPABILITY,
+    PAGE_EDIT_CAPABILITY,
     PAGE_KINDS_CAPABILITY,
     HOME_MAP_SCANS_CAPABILITY,
     HTTP_ACTIONS_CAPABILITY,
@@ -138,6 +139,7 @@ from .listener_relay import (
     HTTP_ACTIONS_DELIVERY,
     WATCH_CONFIG,
     WATCH_CONFIG_DELIVERY,
+    WATCH_LIBRARY,
     listener_relay,
 )
 from .notification_snapshot import NotificationSnapshotStore
@@ -1350,6 +1352,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # says "copied" rather than "shared" of a page it takes from the other
     # kind of device only when it sees this.
     coordinator.register_capability(PAGE_KINDS_CAPABILITY)
+    # Tells an iPhone it can edit its pages, and its watches' pages, key by
+    # key through the signed page ops (pages_list, page_get, page_edit, ...).
+    coordinator.register_capability(PAGE_EDIT_CAPABILITY)
     # Each user's client certificate (client_certificate_store.py): the
     # signed client_certificate_put, client_certificate_get and
     # client_certificate_delete ops and `client_certificate` on the delta
@@ -1611,6 +1616,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     listener_relay(hass, COMPLICATIONS).follow(complication_store)
     listener_relay(hass, WATCH_CONFIG).follow(watch_config_store)
     listener_relay(hass, WATCH_CONFIG_DELIVERY).follow(watch_config_store)
+    listener_relay(hass, WATCH_LIBRARY).follow(watch_config_store)
     listener_relay(hass, HTTP_ACTIONS_DELIVERY).follow(http_actions_store)
     listener_relay(hass, HOME_MAP).follow(home_map_store)
 
@@ -1931,6 +1937,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: WristAssistantConfigEnt
             listener_relay(hass, COMPLICATIONS).release()
             listener_relay(hass, WATCH_CONFIG).release()
             listener_relay(hass, WATCH_CONFIG_DELIVERY).release()
+            listener_relay(hass, WATCH_LIBRARY).release()
             listener_relay(hass, HTTP_ACTIONS_DELIVERY).release()
             listener_relay(hass, HOME_MAP).release()
     return unload_ok

@@ -90,6 +90,22 @@ def may_take_item(
     )
 
 
+def _device_shares_user(secrets: Any, device_id: str, user_id: str | None, owner: str) -> bool:
+    """Whether ``owner`` belongs to the person a device's signed op answers
+    for: the user it is bound to, or, for a device bound to nobody, another
+    unbound device of the same iPhone. No device bound to a user is ever the
+    second, so nobody with a login can reach one by claiming a phone."""
+    entry = secrets.get(owner)
+    if entry is None:
+        return False
+    if user_id is not None:
+        return entry.user_id == user_id
+    mine = secrets.get(device_id)
+    if mine is None or mine.user_id is not None or entry.user_id is not None:
+        return False
+    return (entry.owner_iphone_id or owner) == (mine.owner_iphone_id or device_id)
+
+
 def device_may_take_item(
     secrets: Any,
     device_id: str,
@@ -102,29 +118,54 @@ def device_may_take_item(
     Library, and any device bound to them. A device bound to no user has
     nobody to answer for it. It may take only what the device itself has, or
     another unbound device of the same iPhone has, since an old pair of an
-    iPhone and its watch shares a setup. No device bound to a user is ever
-    such a device, so nobody with a login can reach this by claiming a phone.
+    iPhone and its watch shares a setup (:func:`_device_shares_user`).
     """
     if is_admin_user or device_id in owners:
         return True
     if secrets is None:
         return False
-    if user_id is not None:
-        return any(
-            owner == LIBRARY_OWNER_ID
-            or ((entry := secrets.get(owner)) is not None and entry.user_id == user_id)
-            for owner in owners
-        )
-    mine = secrets.get(device_id)
-    if mine is None or mine.user_id is not None:
-        return False
-    my_phone = mine.owner_iphone_id or device_id
     return any(
-        (entry := secrets.get(owner)) is not None
-        and entry.user_id is None
-        and (entry.owner_iphone_id or owner) == my_phone
+        (user_id is not None and owner == LIBRARY_OWNER_ID)
+        or _device_shares_user(secrets, device_id, user_id, owner)
         for owner in owners
     )
+
+
+def owners_of_others(
+    secrets: Any,
+    device_id: str,
+    user_id: str | None,
+    is_admin_user: bool,
+    owners: list[str],
+) -> list[str]:
+    """Of the devices that have a library item, those that are not the person's
+    whose device signs the request: an item may be changed only when every
+    device that has it is theirs, as in the panel (``require_owner`` over all
+    of them), since the change reaches each one. None for an administrator's
+    device. A device the secret store does not know is nobody's."""
+    if is_admin_user:
+        return []
+    return [
+        owner
+        for owner in owners
+        if owner != device_id
+        and (secrets is None or not _device_shares_user(secrets, device_id, user_id, owner))
+    ]
+
+
+def device_may_change_item(
+    secrets: Any,
+    device_id: str,
+    user_id: str | None,
+    is_admin_user: bool,
+    owners: list[str],
+) -> bool:
+    """Whether a device's signed op may change a library item, which reaches
+    every device that has it (:func:`owners_of_others`). One no device has is
+    an administrator's."""
+    if not owners:
+        return is_admin_user
+    return not owners_of_others(secrets, device_id, user_id, is_admin_user, owners)
 
 
 def require_owner(

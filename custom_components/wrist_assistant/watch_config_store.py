@@ -4340,6 +4340,13 @@ class WatchConfigStore:
         }
         return out
 
+    def library_revisions(self) -> dict[str, dict[str, int]]:
+        """The revision of every library item, by kind."""
+        return {
+            kind: {item_id: item_revision(self._library, kind, item_id) for item_id in self._library[kind]}
+            for kind in sorted(LIBRARY_KINDS)
+        }
+
     def _page_info(self, kind: str, item_id: str) -> dict[str, str]:
         """What the panel is told of a page beside its content: the kind of
         device it is for, and the id those devices know it by. Nothing for
