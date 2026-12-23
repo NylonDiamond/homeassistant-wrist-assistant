@@ -1,0 +1,413 @@
+"""Walks through the page editor as a person does, and says what went wrong.
+
+    uv run --with playwright python3 dev/walk/page_walk.py [--shots FOLDER] [--only NAME]
+
+It adds devices, drops, trades, pulls, tidies, dresses and undoes, on an
+iPhone's page and on a watch's, at a wide window, a laptop's and a phone's. After
+every step no two tiles may touch, pointing may not save anything, and in the
+end undo has to give back the first page, byte for byte.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import traceback
+from pathlib import Path
+
+from editor import Editor, now, serve
+from playwright.sync_api import sync_playwright
+
+CEILING, SOFA, SHELF, FLOOR = "light.lounge_ceiling", "light.lounge_sofa_lamp", "light.lounge_shelf", "light.lounge_floor_lamp"
+CLIMATE, PLAYER, TV, FAN, WINDOW = "climate.lounge", "media_player.lounge", "switch.lounge_tv", "fan.lounge", "binary_sensor.lounge_window"
+DESK, HEATER, DOOR = "light.lounge_desk", "switch.lounge_heater", "lock.lounge_balcony"
+
+
+def open_add(e: Editor) -> None:
+    if not e.there(".at-devs"):
+        e.js("w.ed().openAddTile()")
+        e.wait()
+
+
+def close_add(e: Editor) -> None:
+    e.js("w.ed().addTileOpen = false")
+    e.wait()
+
+
+def row(e: Editor, entity: str):
+    name = e.js("window.__harness.hass().states[a]?.attributes.friendly_name", entity)
+    e.at(".at-box input").fill(name)
+    e.wait()
+    found = e.page.locator(f"wa-page-editor .at-row[aria-label^='{name}']").first
+    found.scroll_into_view_if_needed()
+    return found
+
+
+def middle(b: dict) -> tuple[float, float]:
+    return b["x"] + b["w"] / 2, b["y"] + b["h"] / 2
+
+
+def adding(e: Editor) -> None:
+    """Three devices, by a click, by Enter and by a drag."""
+    page = e.stored()
+    open_add(e)
+    e.check("add list")
+    with e.quiet("pointing at a device"):
+        row(e, DESK).hover()
+        e.wait(300)
+        e.shot("add hover")
+    with e.one_step("a click on a device"):
+        row(e, DESK).click()
+        e.wait()
+        if DESK not in e.entities() and e.there(".pe-stage-toast button"):
+            e.say("full" in e.toast(), f"adding said {e.toast()!r}")
+            e.at(".pe-stage-toast button").click()
+            e.wait()
+    e.say(DESK in e.entities(), "the desk lamp is not on the page")
+    e.check("added by a click")
+    e.at(".at-box input").fill("")
+    e.at(".at-box input").click()
+    e.page.keyboard.type("heater")
+    e.wait()
+    with e.one_step("Enter in the search"):
+        e.key("Enter")
+        e.wait()
+    e.say(HEATER in e.entities(), "the heater is not on the page")
+    e.check("added by Enter")
+    b = row(e, DOOR).bounding_box()
+    t = e.box(TV)
+    with e.one_step("a device dragged in"):
+        e.drag((b["x"] + 60, b["y"] + b["height"] / 2), (t["x"] + t["w"] / 2, t["y"] + 2), shot="drag in")
+    e.say(DOOR in e.entities(), "the door is not on the page")
+    e.check("dragged in")
+    with e.one_step("a second click takes it out"):
+        row(e, DOOR).click()
+        e.wait()
+    e.say(DOOR not in e.entities(), "the door is still on the page")
+    close_add(e)
+    e.check("three devices")
+    e.undo_all()
+    e.say(e.stored() == page, "undo of the adds is not the first page")
+
+
+def moving(e: Editor) -> None:
+    page = e.stored()
+    was_a, was_t = e.place(SOFA), e.place(TV)
+    e.carry(SOFA, *middle(e.box(TV)), shot="held over a tile")
+    e.say(e.place(TV) != was_t and e.place(SOFA)[:2] != was_a[:2], "they did not trade")
+    e.say("Keep sizes" in e.toast() or e.place(SOFA)[2:] == was_a[2:], f"no Keep sizes, only {e.toast()!r}")
+    e.check("traded")
+    if e.there(".pe-stage-toast button"):
+        with e.one_step("Keep sizes"):
+            e.at(".pe-stage-toast button").click()
+            e.wait(450)
+        e.say(e.place(SOFA)[2:] == was_a[2:], f"the size was {was_a[2:]} and is {e.place(SOFA)[2:]}")
+        e.check("kept sizes")
+    e.undo_all()
+    with e.one_step("a drop on a tile"):
+        e.carry(SOFA, *middle(e.box(TV)))
+    e.undo_all()
+    # Between two rows.
+    p, c = e.box(PLAYER), e.box(FAN)
+    with e.one_step("a drop between two rows"):
+        e.carry(FAN, p["x"] + p["w"] / 2, p["y"] - 1, shot="held between rows")
+    e.say(e.place(FAN)[2] == 12, f"no row of its own: {e.place(FAN)}")
+    e.check("a row of its own")
+    e.undo_all()
+    # Beside a tile.
+    p = e.box(CLIMATE)
+    e.carry(WINDOW, p["x"] + p["w"] - 6, p["y"] + p["h"] / 2, shot="held beside")
+    e.check("beside")
+    e.undo_all()
+    # Off the page, and Escape.
+    was = e.stored()
+    b = e.box(FAN)
+    e.carry(FAN, 6, 300, shot="held off the page")
+    e.say(e.stored() == was, "a drop off the page changed it")
+    e.drag(middle(b), middle(e.box(CEILING)), up=False)
+    e.key("Escape")
+    e.page.mouse.up()
+    e.wait()
+    e.say(e.stored() == was, "Escape did not stop the drag")
+    e.check("escaped")
+    # Option keeps the sizes.
+    e.carry(SOFA, *middle(e.box(TV)), option=True, shot="held with Option")
+    e.check("with Option")
+    e.undo_all()
+    e.say(e.stored() == page, "undo of the moves is not the first page")
+
+
+def pulling(e: Editor) -> None:
+    page = e.stored()
+    for entity, handle, cols, rows in ((CEILING, "right", 2, 0), (SOFA, "left", -1, 0), (SHELF, "left", -2, 0), (PLAYER, "bottom", 0, 2), (PLAYER, "top", 0, -1), (CLIMATE, "bottom", 0, 1), (SOFA, "bottomRight", 2, 2), (CEILING, "bottom", 0, -2), (TV, "right", 8, 0), (TV, "bottom", 0, 20)):
+        what = f"pull {handle} of {entity.split('_')[-1].split('.')[-1]}"
+        e.pull(entity, handle, cols, rows, shot=what)
+        e.check(what, shot=False)
+    e.shot("after all pulls")
+    e.undo_all()
+    e.say(e.stored() == page, "undo of the pulls is not the first page")
+
+
+def several(e: Editor) -> None:
+    page = e.stored()
+    e.pick(CEILING)
+    e.pick(SHELF, add="run")
+    e.say(e.js("w.ed().pickedIds().length") == 3, "Shift did not pick three")
+    e.check("three picked")
+    e.carry(SOFA, *middle(e.box(PLAYER)), shot="three held")
+    e.check("three moved")
+    e.key("ArrowDown", "ArrowUp")
+    e.check("three by keys", shot=False)
+    for name in ("Height more", "Height less", "Width less"):
+        b = e.at(f".pe-size button[aria-label='{name}']")
+        if b.count() and b.is_enabled():
+            b.click()
+            e.wait()
+            e.check(f"three {name}", shot=False)
+    e.undo_all()
+    e.say(e.stored() == page, "undo of three is not the first page")
+
+
+def page_bar(e: Editor) -> None:
+    page = e.stored()
+    for label in ("Scrolls", "One screen", "Scrolls"):
+        e.at(".pb-seg button", 0 if label == "One screen" else 1).click()
+        e.wait(450)
+        e.check(label)
+    e.pull(TV, "bottom", 0, 3)
+    e.check("tall in a page that scrolls", shot=False)
+    e.at(".pb-tidy").click()
+    e.wait(450)
+    e.check("tidy")
+    e.at(".pb-seg button", 0).click()
+    e.wait(450)
+    e.check("one screen again")
+    e.at(".pb-btn[data-tray=look]").click()
+    e.wait()
+    e.check("look tray")
+    for look in ("sliders", "buttons", "color", "calm"):
+        with e.quiet(f"pointing at {look}"):
+            e.at(f".pb-look[data-look={look}]").hover()
+            e.wait(300)
+            e.shot(f"try {look}")
+        e.at(f".pb-look[data-look={look}]").click()
+        e.wait(400)
+        e.check(f"look {look}")
+    e.at(".pb-btn[data-tray=look]").click()
+    e.page.mouse.move(4, 4)
+    e.undo_all()
+    e.say(e.stored() == page, "undo of the page bar is not the first page")
+
+
+def looks(e: Editor) -> None:
+    page = e.stored()
+    for entity in (CEILING, TV, CLIMATE, PLAYER):
+        e.pick(entity)
+        keys = e.js("[...w.r().querySelectorAll('.lk-look')].map((b) => b.dataset.look)")
+        e.say(len(keys) >= 3, f"{entity} has only {keys}")
+        for key in keys:
+            with e.quiet(f"pointing at {key}", 1500 if key == keys[-1] else 60):
+                e.at(f".lk-look[data-look='{key}']").hover()
+                e.wait(60)
+            e.at(f".lk-look[data-look='{key}']").click()
+            e.wait(120)
+            e.check(f"{entity} {key}", shot=False)
+        e.shot(f"looks of {entity.split('.')[0]}")
+        e.page.mouse.move(4, 4)
+        e.undo_all()
+    e.say(e.stored() == page, "undo of the looks is not the first page")
+
+
+def parts(e: Editor) -> None:
+    page = e.stored()
+    e.pick(CEILING)
+
+    def part(p: str) -> tuple[float, float]:
+        b = e.at(f".lk-part[data-p={p}]").bounding_box()
+        assert b is not None, p
+        return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+
+    e.at(".lk-part[data-p=icon]").scroll_into_view_if_needed()
+    f = e.at(".lk-face").bounding_box()
+    with e.one_step("a part moved"):
+        e.drag(part("icon"), (f["x"] + 14, f["y"] + 14), shot="part held")
+    e.check("icon at the left")
+    with e.one_step("a part stacked"):
+        x, y = part("state")
+        e.drag(part("name"), (x, y - 12), shot="part over another")
+    e.check("name over the value")
+    with e.one_step("a part put exactly there"):
+        e.drag(part("state"), (f["x"] + f["width"] * .7, f["y"] + f["height"] * .45), option=True)
+    e.check("value put freely")
+    with e.one_step("a part hidden"):
+        e.drag(part("icon"), (f["x"] - 60, f["y"] - 40), shot="part held off the tile")
+    e.say(e.there(".lk-gone[data-p=icon]"), "the icon does not wait beside the tile")
+    e.check("icon hidden")
+    with e.one_step("a part put back"):
+        e.at(".lk-gone[data-p=icon]").click()
+        e.wait()
+    e.check("icon back")
+    e.drag(part("state"), part("state"), steps=1)
+    slider = e.at(".lk-size input[type=range]")
+    slider.focus()
+    e.key(*["ArrowRight"] * 5)
+    e.check("bigger value")
+    e.at(".lk-btn[aria-label=Bold]").click() if e.there(".lk-btn[aria-label=Bold]") else None
+    e.wait()
+    e.check("bold")
+    e.undo_all()
+    e.say(e.stored() == page, "undo of the parts is not the first page")
+
+
+def levels(e: Editor) -> None:
+    page = e.stored()
+    e.pick(CEILING)
+    e.at(".lk-look[data-look=corners]").click()
+    e.wait()
+    e.pick(SOFA)
+    e.at("[data-level=kind]").click()
+    e.wait()
+    e.check("all lights")
+    with e.quiet("pointing at a look for all lights"):
+        e.at(".lk-look[data-look=left]").hover()
+        e.wait(300)
+        e.shot("try for all lights")
+    e.at(".lk-look[data-look=text]").click()
+    e.wait()
+    e.check("a look for all lights")
+    keep = e.page.locator("wa-page-editor button", has_text="Keep it")
+    if e.say(keep.count() > 0, "no Keep it for the tile that had its own"):
+        keep.first.click()
+        e.wait()
+        e.check("kept its own")
+    e.at("[data-level=page]").click()
+    e.wait()
+    e.check("whole page")
+    e.at("[data-level=tile]").click()
+    e.undo_all()
+    e.say(e.stored() == page, "undo of the levels is not the first page")
+
+
+def saving(e: Editor) -> None:
+    first = e.js("w.saved()")
+    e.pick(CEILING)
+    e.carry(CEILING, *middle(e.box(SHELF)))
+    e.saved_up()
+    e.say(e.js("w.saved().revision") > first["revision"], "the change was not saved")
+    e.check("saved by itself")
+    # Offline and back.
+    e.page.evaluate("[...document.querySelectorAll('#strip button')].find((b) => /offline/i.test(b.textContent)).click()")
+    e.carry(TV, *middle(e.box(FAN)))
+    e.wait(1800)
+    e.check("offline")
+    said = e.js("(w.ed().barHost ?? w.r()).querySelector('.pe-bar-right').textContent.replace(/\\s+/g, ' ')")
+    e.say("no connection" in said.lower(), f"offline says {said!r}")
+    e.page.evaluate("[...document.querySelectorAll('#strip button')].find((b) => /online/i.test(b.textContent)).click()")
+    e.wait(2500)
+    e.saved_up()
+    e.check("online again")
+    # Put the page back.
+    now_page = e.stored()
+    e.js("(w.ed().saveMenuOpen = true)")
+    e.wait()
+    e.shot("save menu")
+    back = e.page.locator("wa-page-editor button", has_text="Put the page back")
+    if e.say(back.count() > 0, "no Put the page back"):
+        back.first.click()
+        e.wait()
+        e.saved_up()
+        e.check("put back")
+        e.say(e.js("JSON.stringify(JSON.parse(w.saved().page).items.map((t) => [t.id, t.gridCol, t.gridRow]))") == e.js("JSON.stringify(JSON.parse(a).items.map((t) => [t.id, t.gridCol, t.gridRow]))", first["page"]), "the page is not as it was")
+        e.js("w.ed().undo()")
+        e.wait(200)
+        e.say(e.stored() == now_page, "undo of Put the page back is not the page before it")
+        e.saved_up()
+
+
+def clashing(e: Editor) -> None:
+    """Somebody else colors and moves tiles while this editor does too."""
+    e.saved_up()
+    item, pid = e.js("w.ed().libraryItem.id"), e.js("w.ed().currentPage().items.find((t) => t.entityId === a).id", CEILING)
+    tv = e.js("w.ed().currentPage().items.find((t) => t.entityId === a).id", TV)
+    revision = e.js("w.saved().revision")
+    color = e.js("w.ed().currentPage().items.find((t) => t.entityId === a).color ?? null", CEILING)
+    send = lambda tiles: e.page.evaluate("(m) => window.__harness.send(m)", {"type": "wrist_assistant/library/page/edit", "item_id": item, "edit_id": f"E{now()}", "base_revision": revision, "tiles": tiles})  # noqa: E731
+    e.pick(CEILING)
+    e.js("""(() => { const e = w.ed(), p = e.currentPage(), doc = e.draft.document; e.edit({ ...doc, pages: doc.pages.map((x) => x.id !== p.id ? x : { ...x, items: x.items.map((t) => t.id === a ? { ...t, color: "#3D8BFD" } : t) }) }); })()""", pid)
+    send([{"id": pid, "set": {"color": "#D94F70"}, "was": {"color": color}}, {"id": tv, "set": {"customLabel": "Telly"}, "was": {"customLabel": "TV"}}])
+    e.wait(2500)
+    e.saved_up()
+    e.check("two people")
+    use = e.page.locator("wa-page-editor button", has_text="Use theirs")
+    if e.say(use.count() > 0, "no Use theirs"):
+        use.first.click()
+        e.wait()
+        e.saved_up()
+        got = e.js("w.ed().currentPage().items.find((t) => t.id === a).color", pid)
+        e.say(got == "#D94F70", f"Use theirs left {got}")
+        e.check("used theirs")
+
+
+def keyboard(e: Editor) -> None:
+    page = e.stored()
+    e.pick(SOFA)
+    e.at(".pe-screen").focus()
+    for k in ("ArrowRight", "ArrowDown", "ArrowUp", "ArrowLeft", "Shift+ArrowRight", "Shift+ArrowDown", "Shift+ArrowUp", "Shift+ArrowLeft", "Tab", "Shift+Tab"):
+        e.key(k)
+        e.check(f"key {k}", shot=False)
+    n = len(e.entities())
+    e.key("Delete")
+    e.wait(400)
+    e.say(len(e.entities()) == n - 1, "Delete took nothing")
+    e.check("deleted")
+    e.key("Meta+z")
+    e.wait(400)
+    e.say(len(e.entities()) == n, "Cmd+Z did not bring the tile back")
+    e.key("Meta+a")
+    e.wait()
+    e.say(e.js("w.ed().pickedIds().length") == n, "Cmd+A did not pick all")
+    e.check("all picked")
+    e.key("Escape", "Escape")
+    e.check("let go", shot=False)
+    e.undo_all()
+    e.say(e.stored() == page, "undo of the keys is not the first page")
+
+
+WALKS = [adding, moving, pulling, several, page_bar, looks, parts, levels, keyboard, saving, clashing]
+
+
+def main() -> int:
+    ask = argparse.ArgumentParser(description=__doc__)
+    ask.add_argument("--shots", type=Path)
+    ask.add_argument("--only", action="append")
+    ask.add_argument("--kind", action="append")
+    ask.add_argument("--width", type=int, action="append")
+    ask.add_argument("--light", action="store_true")
+    args = ask.parse_args()
+    sys.stdout.reconfigure(line_buffering=True)
+    if args.shots is not None:
+        args.shots.mkdir(parents=True, exist_ok=True)
+    base = serve()
+    wrong = 0
+    with sync_playwright() as playwright:
+        for kind in args.kind or ["iphone", "watch"]:
+            for width in args.width or [1440]:
+                for walk in WALKS:
+                    if args.only and walk.__name__ not in args.only:
+                        continue
+                    began = now()
+                    e = Editor(playwright, base, f"kind={kind}&page=Lounge", width=width, height=844 if width < 600 else 900, dark=not args.light, shots=args.shots, name=f"{kind}-{width}-{walk.__name__}")
+                    try:
+                        walk(e)
+                    except Exception as error:  # noqa: BLE001 the walk goes on with the next one
+                        line = [f.lineno for f in traceback.extract_tb(error.__traceback__) if f.filename == __file__][-1]
+                        e.say(False, f"stopped at line {line}: {str(error)[:300]}")
+                    print(f"{'ok   ' if not e.failed else 'WRONG'} {e.name} {now() - began:.0f} s")
+                    wrong += len(e.failed)
+                    e.close()
+    print(f"RESULT: {wrong} wrong" if wrong else "RESULT: all well")
+    return 1 if wrong else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
