@@ -18,7 +18,8 @@ import {
 import { flushPageEdits, pageEditsStuck } from "../src/watch-pages/editor-save.js";
 import { setWatchPageName } from "../src/watch-pages/edit.js";
 import type { WatchPagesDocument } from "../src/watch-pages/model.js";
-import { watchCommandError, watchPagesSaveNote } from "../src/watch-pages/save-note.js";
+import type { WatchPagesClash } from "../src/watch-pages/merge.js";
+import { mergeNewsText, pageSaveWords, watchCommandError, watchPagesSaveNote } from "../src/watch-pages/save-note.js";
 
 function doc(...names: string[]): WatchPagesDocument {
   return { schemaVersion: 1, pages: names.map((name, i) => ({ id: `P${i + 1}`, name, items: [] })) };
@@ -212,12 +213,44 @@ describe("the words after a save", () => {
   });
 
   it("never breaks a sentence with a dash", () => {
-    const codes = ["conflict", "no_record", "invalid", "unavailable", "busy", "other"];
+    const codes = ["conflict", "no_record", "invalid", "unavailable", "busy", "offline", "not_found", "other"];
     for (const code of codes) {
       const text = watchPagesSaveNote({ ...base, ok: false, code, message: "x" })?.text;
       expect(text).toBeDefined();
       expect(text).not.toMatch(/ - |–|—/);
     }
+  });
+});
+
+describe("the words for a page that saves itself", () => {
+  it("has a short word and a sentence for each state, with no dash", () => {
+    const states = ["saved", "soon", "editing", "saving", "asking", "offline", "trouble", "refused"] as const;
+    expect(states.map((state) => pageSaveWords(state).label)).toEqual([
+      "Saved", "Saving…", "Not saved yet", "Saving…", "Not saved yet", "Not saved yet, no connection", "Not saved yet", "Not saved",
+    ]);
+    for (const state of states) expect(pageSaveWords(state).title).toMatch(/^[A-Z][^–—]*\.$/);
+    expect(pageSaveWords("refused", "Not saved: too wide.").title).toBe("Not saved: too wide.");
+    expect(states.filter((state) => pageSaveWords(state).tone === "ok")).toEqual(["saved"]);
+  });
+
+  const names: Record<string, string> = { T1: "Sofa lamp", T2: "Fan" };
+  const nameOf = (id: string) => names[id] ?? "A tile";
+  const clash = (tile: string | null, ...keys: string[]): WatchPagesClash => ({ page: "P1", tile, keys, theirs: {} }) as WatchPagesClash;
+  const say = (clashes: WatchPagesClash[], kept: { tile: string; goneOn: "local" | "server" }[] = []) =>
+    mergeNewsText({ clashes, kept: kept.map((k) => ({ page: "P1", ...k })) }, nameOf);
+
+  it("names one tile, counts more, and says moved when only places met", () => {
+    expect(say([])).toBeUndefined();
+    expect(say([clash("T1", "gridCol", "gridRow")])).toBe("Sofa lamp was moved somewhere else too. Yours is kept.");
+    expect(say([clash("T1", "gridCol"), clash("T2", "gridCol")])).toBe("2 tiles were moved somewhere else too. Yours are kept.");
+    expect(say([clash("T1", "gridCol"), clash("T1", "customLabel")])).toBe("Sofa lamp was changed somewhere else too. Yours is kept.");
+    expect(say([clash(null, "name")])).toBe("This page's settings were changed somewhere else too. Yours are kept.");
+    expect(say([clash(null, "name"), clash("T2", "color")])).toBe("This page's settings and Fan were changed somewhere else too. Yours are kept.");
+  });
+
+  it("says why a tile taken off on one side is still there", () => {
+    expect(say([], [{ tile: "T1", goneOn: "local" }])).toBe("Sofa lamp was changed somewhere else, so it is still here.");
+    expect(say([], [{ tile: "T1", goneOn: "server" }, { tile: "T2", goneOn: "server" }])).toBe("2 tiles were taken off somewhere else. Your change keeps them.");
   });
 });
 

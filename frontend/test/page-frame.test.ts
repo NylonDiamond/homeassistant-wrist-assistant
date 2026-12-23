@@ -3,7 +3,7 @@
 // wears. The two editors' bars are tested in their own files.
 
 import { describe, expect, it, vi } from "vitest";
-import { type NameFieldInput, ON_NO_DEVICE_TEXT, pageDevicesText, renderBarMeta, renderNameInPlace, renderNameRow, renderSaveState, renderSwitcherButton } from "../src/watch-pages/page-frame.js";
+import { type NameFieldInput, ON_NO_DEVICE_TEXT, pageDevicesText, renderAutosave, renderBarMeta, renderNameInPlace, renderNameRow, renderSaveState, renderSwitcherButton } from "../src/watch-pages/page-frame.js";
 
 type Tpl = { strings: readonly string[]; values: unknown[] };
 const isTpl = (v: unknown): v is Tpl => v !== null && typeof v === "object" && "strings" in v && "values" in v;
@@ -103,6 +103,23 @@ describe("the bar's other parts", () => {
     expect(state(true, false)).toMatch(/\?disabled=false[\s\S]*>Save<\/button>/);
     expect(state(true, true)).toMatch(/\?disabled=true[\s\S]*>Saving…<\/button>/);
     expect(state(true, true)).not.toContain("Unsaved changes");
+  });
+
+  it("says where a page that saves itself stands, on a button that opens what can be done", () => {
+    const words = { label: "Saved", title: "Every change is saved.", tone: "ok" as const };
+    const shut = flat(renderAutosave({ words, open: false, onToggle: () => undefined }));
+    expect(shut).toContain(`class="pe-sv ok" aria-haspopup="menu" aria-expanded=false title=Every change is saved. aria-label=Saved. Every change is saved.`);
+    expect(shut).toContain(`<span role="status">Saved</span>`);
+    expect(shut).not.toContain("Put the page back");
+    // Open with nothing changed: no Save now, and nothing to go back to.
+    const clean = flat(renderAutosave({ words, open: true, onToggle: () => undefined }));
+    expect(clean).toContain("Every change is saved.</span>");
+    expect(clean).not.toContain("Save now");
+    expect(clean).toMatch(/pe-sv-back" role="menuitem" \?disabled=true[\s\S]*It is as it was when you opened it/);
+    const held = flat(renderAutosave({ words: { label: "Not saved yet, no connection", title: "Kept here.", tone: "warn" }, open: true, onToggle: () => undefined, onNow: () => undefined, onPutBack: () => undefined }));
+    expect(held).toContain(`class="pe-sv warn"`);
+    expect(held).toContain("Save now</button>");
+    expect(held).toMatch(/pe-sv-back" role="menuitem" \?disabled=false[\s\S]*How it was when you opened it/);
   });
 
   it("says where a page is in a few words", () => {
