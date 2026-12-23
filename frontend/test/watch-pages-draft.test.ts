@@ -328,7 +328,7 @@ describe("WatchPagesDraft", () => {
       expect(draft.document).toBe(server);
     });
 
-    it("counts every move of the base, and only those", () => {
+    it("counts every page that comes in from elsewhere, and only those", () => {
       const doc = document();
       const draft = new WatchPagesDraft(doc, 3);
       expect(draft.baseVersion).toBe(0);
@@ -341,10 +341,13 @@ describe("WatchPagesDraft", () => {
       expect(draft.baseVersion).toBe(0);
       draft.rebase(withName(doc, "Theirs"), 4);
       expect(draft.baseVersion).toBe(1);
+      // Its own save moves nothing on the page, so a drag goes on over it,
+      // and neither does that save read back.
       draft.saved(draft.document, 5);
-      expect(draft.baseVersion).toBe(2);
-      draft.saved(draft.document, 1);
-      expect(draft.baseVersion).toBe(2);
+      draft.apply(withName(draft.document, "Mine again"));
+      draft.rebase(structuredClone(draft.base), 6);
+      expect(draft.revision).toBe(6);
+      expect(draft.baseVersion).toBe(1);
     });
 
     it("ignores a revision older than the draft's", () => {
@@ -641,6 +644,107 @@ describe("saveWatchPagesDraft", () => {
       expect(save).toHaveBeenCalledTimes(1);
       expect(nameOf(draft.document)).toBe("Mine");
     }
+  });
+});
+
+describe("a draft that is saved while it is edited", () => {
+  const typed = (draft: WatchPagesDraft, name: string) => draft.apply(withName(draft.document, name), { coalesce: "name" });
+
+  it("keeps typing one undo step over a save", () => {
+    const doc = document();
+    const draft = new WatchPagesDraft(doc, 1);
+    typed(draft, "Mo");
+    draft.saved(draft.document, 2);
+    expect(draft.inRun).toBe(true);
+    typed(draft, "Movie");
+    expect(draft.undoDepth).toBe(1);
+    draft.endCoalesce();
+    expect(draft.inRun).toBe(false);
+    draft.undo();
+    expect(nameOf(draft.document)).toBe("Home");
+    // What undo brought back is another page than the one saved.
+    expect(draft.dirty).toBe(true);
+  });
+
+  it("goes back to the page as it was opened over several saves, as one step", () => {
+    const doc = document();
+    const draft = new WatchPagesDraft(doc, 1);
+    expect(draft.canPutBack).toBe(false);
+    draft.apply(withName(doc, "Movie"));
+    draft.saved(draft.document, 2);
+    draft.apply(withTile(draft.document, A, { color: "#d94f70" }));
+    draft.saved(draft.document, 3);
+    // Someone else changes the other tile meanwhile: that one stays.
+    draft.rebase(withTile(draft.document, B, { color: "#5b8def" }), 4);
+    expect(draft.canPutBack).toBe(true);
+    const depth = draft.undoDepth;
+    expect(draft.putBack()).toBe(true);
+    expect(nameOf(draft.document)).toBe("Home");
+    expect(tile(draft.document, A).color).toBeUndefined();
+    expect(tile(draft.document, B).color).toBe("#5b8def");
+    expect(draft.undoDepth).toBe(depth + 1);
+    expect(draft.canPutBack).toBe(false);
+    draft.undo();
+    expect(nameOf(draft.document)).toBe("Movie");
+    expect(tile(draft.document, A).color).toBe("#d94f70");
+    draft.opened();
+    expect(draft.canPutBack).toBe(false);
+  });
+
+  it("is told of every change, and of none that is none", () => {
+    const doc = document();
+    const draft = new WatchPagesDraft(doc, 1);
+    let heard = 0;
+    const stop = draft.listen(() => { heard++; });
+    draft.apply(withName(doc, "Movie"));
+    draft.apply(draft.document);
+    draft.undo();
+    draft.redo();
+    draft.rebase(withTile(doc, B, { color: "#5b8def" }), 2);
+    expect(heard).toBe(4);
+    stop();
+    draft.undo();
+    expect(heard).toBe(4);
+  });
+
+  it("sends a direction with no entity picked yet as None, and leaves it in the editor", async () => {
+    const doc = document();
+    const draft = new WatchPagesDraft(doc, 1);
+    const picking = withTile(doc, A, { color: "#d94f70", holdSlideActions: ["up", "triggerEntity"] });
+    draft.apply(picking);
+    const sent: WatchPagesDocument[] = [];
+    const result = await saveWatchPagesDraft(draft, {
+      save: async (_base, d) => { sent.push(d); return { revision: 2 }; },
+      fetch: async () => { throw new Error("not read"); },
+    });
+    expect(result.ok).toBe(true);
+    expect(tile(sent[0]!, A).holdSlideActions).toEqual(["up", "none"]);
+    expect(tile(draft.document, A).holdSlideActions).toEqual(["up", "triggerEntity"]);
+    expect(draft.dirty).toBe(false);
+    draft.apply(withTile(draft.document, A, { holdSlideTriggerTargets: ["up", { entityId: "light.hall" }] }));
+    expect(draft.dirty).toBe(true);
+  });
+
+  it.each([
+    ["the frontend's bare number", 3],
+    ["the frontend's own reply", { type: "result", success: false, error: { code: 3, message: "Connection lost" } }],
+    ["no connection at all", 1],
+  ])("knows a lost connection by %s", async (_name, error) => {
+    const draft = new WatchPagesDraft(document(), 1);
+    draft.apply(withName(draft.document, "Movie"));
+    const result = await saveWatchPagesDraft(draft, { save: () => Promise.reject(error), fetch: () => Promise.reject(error) });
+    expect(result).toMatchObject({ ok: false, code: "offline" });
+    expect(draft.dirty).toBe(true);
+  });
+
+  it("says what both sides changed, once", () => {
+    const doc = document();
+    const draft = new WatchPagesDraft(doc, 1);
+    draft.apply(withTile(doc, A, { color: "#d94f70" }));
+    draft.rebase(withTile(doc, A, { color: "#5b8def" }), 2);
+    expect(tile(draft.document, A).color).toBe("#d94f70");
+    expect(draft.takeMergeNews()).toEqual({ clashes: [{ page: PAGE, tile: A, keys: ["color"], theirs: { color: "#5b8def" } }], kept: [] });
+    expect(draft.takeMergeNews()).toEqual({ clashes: [], kept: [] });
   });
 });
 

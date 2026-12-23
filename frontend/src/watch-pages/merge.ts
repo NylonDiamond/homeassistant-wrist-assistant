@@ -17,6 +17,7 @@
 // pages changes to a three-way merge", and "The merge keeps a reorder").
 
 import pageKeys from "./page-keys.json";
+import units from "./page-list-units.json";
 import { type JsonObject, type WatchPagesDocument, isJsonObject } from "./model.js";
 import { designerTileProblems } from "./designer-budget.js";
 import { tileGlowProblems } from "./tile-glow.js";
@@ -27,6 +28,12 @@ const PAGES_KEY = "pages";
 const ITEMS_KEY = "items";
 /** The key pages and tiles are matched by. */
 const ID_KEY = "id";
+/** A page's looks for all tiles of a kind or the whole page, and the keys a
+ * tile holds as its own (the plan's section 5). */
+const STYLES_KEY = "styles";
+const OWN_KEY = "own";
+/** Where a tile is on its page: one unit. */
+export const WATCH_PAGES_PLACE_KEYS: readonly string[] = units.place;
 
 /**
  * The tile keys that hold a map keyed by slide direction, written as a flat
@@ -34,13 +41,7 @@ const ID_KEY = "id";
  * the order up, down, left, right, but older copies hold them in any order, so
  * their order is never a change.
  */
-export const WATCH_PAGES_SLIDE_MAP_KEYS: ReadonlySet<string> = new Set([
-  "holdSlideActions",
-  "holdSlideTriggerTargets",
-  "holdSlideHTTPActionTargets",
-  "holdSlideHTTPActionShowBanner",
-  "holdSlideHTTPActionBannerSeconds",
-]);
+export const WATCH_PAGES_SLIDE_MAP_KEYS: ReadonlySet<string> = new Set(units.slides.maps);
 
 // ── equality ─────────────────────────────────────────────────────────────
 
@@ -76,6 +77,8 @@ function put(object: JsonObject, key: string, value: unknown): void {
  * - The slide map keys (`WATCH_PAGES_SLIDE_MAP_KEYS`), wherever they appear,
  *   compare as sets of (direction, value) pairs when both sides are such a
  *   map, so their pair order alone is no change.
+ * - A page's `styles` tells `null` (the default here) from a key that is not
+ *   there, and a tile's `own` compares as a set.
  */
 export function sameWatchPagesJson(lhs: unknown, rhs: unknown): boolean {
   const a = present(lhs);
@@ -104,8 +107,15 @@ export function sameWatchPagesJson(lhs: unknown, rhs: unknown): boolean {
 }
 
 /** Equality of one key's two values: `sameWatchPagesJson`, except that a
- * slide map compares as a set of pairs. */
+ * slide map compares as a set of pairs, `own` as a set of names, and a page's
+ * `styles` with `null` as a value of its own. */
 function sameKeyValue(key: string, lhs: unknown, rhs: unknown): boolean {
+  if (key === STYLES_KEY) return sameStyles(present(lhs), present(rhs));
+  if (key === OWN_KEY) {
+    const a = ownNames(lhs);
+    const b = ownNames(rhs);
+    if (a !== undefined && b !== undefined) return sameNames(a, b);
+  }
   if (WATCH_PAGES_SLIDE_MAP_KEYS.has(key)) {
     const a = slidePairs(lhs);
     const b = slidePairs(rhs);
@@ -118,6 +128,27 @@ function sameKeyValue(key: string, lhs: unknown, rhs: unknown): boolean {
     }
   }
   return sameWatchPagesJson(lhs, rhs);
+}
+
+/** Deep equality where `null` and a missing key are two things. */
+function sameStyles(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => sameStyles(v, b[i]));
+  if (!isJsonObject(a) || !isJsonObject(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && sameStyles(a[key], b[key]));
+}
+
+/** The keys an `own` list names, none when it is absent, undefined when it is
+ * no list of texts. */
+function ownNames(value: unknown): Set<string> | undefined {
+  const list = present(value);
+  if (list === undefined) return new Set();
+  return Array.isArray(list) && list.every((name) => typeof name === "string") ? new Set(list as string[]) : undefined;
+}
+
+function sameNames(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  return a.size === b.size && [...a].every((name) => b.has(name));
 }
 
 /** A slide map's pairs by direction, or undefined when the value is not a
@@ -233,6 +264,11 @@ export function mergeWatchPagesByKey(
  *   `resolvedEntityIds`, `deviceClassFilter`) are one value each.
  * - Every other value is one value, however deep: a page's `groups`, a
  *   tile's arrays, a `dynamicConfig` or `tileStyle` only one side holds.
+ * - A tile's four place keys are one unit: local's when local moved or
+ *   resized the tile, else the server's (`mergePlace`). Tiles that then lie
+ *   on each other are put right after the merge (`merge-places.ts`).
+ * - A page's `styles` merges by key inside each layer (`mergeStyles`), and a
+ *   tile's `own` goes with the key it names (`mergeOwn`).
  * - A tile's hold and slide keys merge one direction at a time, each
  *   direction's action, targets and banner settings as one unit
  *   (`mergeSlideDirections`).
@@ -385,17 +421,98 @@ function mergePage(base: JsonObject, local: JsonObject, server: JsonObject): Jso
   const merged = pickByKey(base, local, server, sameKeyValue);
   setOrRemove(merged, ITEMS_KEY, mergeList(own(base, ITEMS_KEY), own(local, ITEMS_KEY), own(server, ITEMS_KEY), mergeTile));
   mergeDynamicConfig(merged, base, local, server);
+  mergeStyles(merged, base, local, server);
   return shareWhole(merged, server, local);
 }
 
 /** One tile held by both sides: each key as `mergeWatchPagesByKey` picks it,
- * with slide maps compared as sets, then its slide directions and list
- * units. */
+ * with slide maps compared as sets, then its own keys, its place, its slide
+ * directions and its list units. */
 function mergeTile(base: JsonObject, local: JsonObject, server: JsonObject): JsonObject {
   const merged = pickByKey(base, local, server, sameKeyValue);
+  mergeOwn(merged, base, local, server);
+  mergePlace(merged, base, local, server);
   mergeSlideDirections(merged, base, local, server);
   for (const unit of WATCH_PAGES_LIST_UNITS) mergeListUnit(unit, merged, base, local, server);
   return shareWhole(merged, server, local);
+}
+
+/** Whether a side holds another value for any of `keys` than the base. */
+function movedAny(keys: readonly string[], base: JsonObject, side: JsonObject): boolean {
+  return keys.some((key) => !sameKeyValue(key, own(side, key), own(base, key)));
+}
+
+/** A tile's place, whole from one side: half of a move is no place at all. */
+function mergePlace(merged: JsonObject, base: JsonObject, local: JsonObject, server: JsonObject): void {
+  const winner = movedAny(WATCH_PAGES_PLACE_KEYS, base, local) ? local : server;
+  for (const key of WATCH_PAGES_PLACE_KEYS) setOrRemove(merged, key, present(own(winner, key)));
+}
+
+/**
+ * A tile's `own`, name by name, each name with the value of its key as one
+ * unit: local's when local changed the key or whether it is the tile's own,
+ * else the server's. So a color made the tile's own here never meets the word
+ * that the tile follows the page there. A list that cannot be read keeps the
+ * key by key result.
+ */
+function mergeOwn(merged: JsonObject, base: JsonObject, local: JsonObject, server: JsonObject): void {
+  const b = ownNames(own(base, OWN_KEY));
+  const l = ownNames(own(local, OWN_KEY));
+  const s = ownNames(own(server, OWN_KEY));
+  if (b === undefined || l === undefined || s === undefined) return;
+  const names = new Set<string>();
+  for (const name of new Set([...s, ...l, ...b])) {
+    const mine = l.has(name) !== b.has(name) || !sameKeyValue(name, own(local, name), own(base, name));
+    const theirs = s.has(name) !== b.has(name) || !sameKeyValue(name, own(server, name), own(base, name));
+    if ((mine ? l : s).has(name)) names.add(name);
+    if (mine || theirs) setOrRemove(merged, name, present(own(mine ? local : server, name)));
+  }
+  const kept = sameNames(names, s) ? present(own(server, OWN_KEY)) : sameNames(names, l) ? present(own(local, OWN_KEY)) : [...names];
+  setOrRemove(merged, OWN_KEY, names.size === 0 ? undefined : kept);
+}
+
+/** One layer of a page's looks, key by key. `null` is a value here. */
+function mergeLayer(base: unknown, local: unknown, server: unknown): JsonObject | undefined {
+  const b = isJsonObject(base) ? base : {};
+  const l = isJsonObject(local) ? local : {};
+  const s = isJsonObject(server) ? server : {};
+  const out: JsonObject = {};
+  for (const key of new Set([...Object.keys(s), ...Object.keys(l)])) {
+    const mine = Object.hasOwn(l, key) !== Object.hasOwn(b, key) || !sameStyles(own(l, key), own(b, key));
+    const side = mine ? l : s;
+    if (Object.hasOwn(side, key)) put(out, key, side[key]);
+  }
+  return Object.keys(out).length === 0 ? undefined : out;
+}
+
+/**
+ * A page's `styles`: `page`, and each group under `kinds`, key by key
+ * (`mergeLayer`). A layer left with nothing goes, and `styles` with it.
+ * Anything else in it, and a `styles` that is no object, is one value.
+ */
+function mergeStyles(merged: JsonObject, base: JsonObject, local: JsonObject, server: JsonObject): void {
+  const l = present(own(local, STYLES_KEY));
+  const s = present(own(server, STYLES_KEY));
+  if ((l !== undefined && !isJsonObject(l)) || (s !== undefined && !isJsonObject(s)) || (l === undefined && s === undefined)) return;
+  const held = present(own(base, STYLES_KEY));
+  const b = isJsonObject(held) ? held : {};
+  const mine = l ?? {};
+  const theirs = s ?? {};
+  const out = pickByKey(b, mine, theirs, (_key, x, y) => sameStyles(x, y));
+  setOrRemove(out, "page", mergeLayer(own(b, "page"), own(mine, "page"), own(theirs, "page")));
+  const groups = (side: JsonObject): JsonObject => {
+    const kinds = own(side, "kinds");
+    return isJsonObject(kinds) ? kinds : {};
+  };
+  const [bk, lk, sk] = [groups(b), groups(mine), groups(theirs)];
+  const kinds: JsonObject = {};
+  for (const kind of new Set([...Object.keys(sk), ...Object.keys(lk)])) {
+    const layer = mergeLayer(own(bk, kind), own(lk, kind), own(sk, kind));
+    if (layer !== undefined) put(kinds, kind, layer);
+  }
+  setOrRemove(out, "kinds", Object.keys(kinds).length === 0 ? undefined : kinds);
+  const whole = Object.keys(out).length === 0 ? undefined : sameStyles(out, s) ? s : sameStyles(out, l) ? l : out;
+  setOrRemove(merged, STYLES_KEY, whole);
 }
 
 /** The key of a smart page's config, of its rules, and of a rule's style. */
@@ -472,34 +589,11 @@ export interface WatchPagesListUnit {
  * is removed, and each calendar's color), and the music hub's speakers (a
  * removed speaker also leaves every preset, so the side that changed the
  * speaker list decides the presets as one value; with the list unchanged the
- * presets merge by key as before).
+ * presets merge by key as before). The table is `page-list-units.json`, which
+ * Home Assistant's own merge reads too.
  */
-export const WATCH_PAGES_LIST_UNITS: readonly WatchPagesListUnit[] = [
-  {
-    ids: "cameraGroupIds",
-    parallel: [["cameraRowWeights", 1], ["cameraFillModes", "fill"], ["cameraFillOffsetsX", 0], ["cameraFillOffsetsY", 0]],
-    keyed: [],
-    with: ["cameraGridColumns", "entityId"],
-  },
-  {
-    ids: "remoteLauncherScriptIds",
-    parallel: [["remoteLauncherLabels", ""], ["remoteLauncherIcons", "app.fill"], ["remoteLauncherColors", ""]],
-    keyed: [],
-    with: [],
-  },
-  {
-    ids: "additionalCalendarEntityIds",
-    parallel: [],
-    keyed: ["calendarSourceColors"],
-    with: ["entityId"],
-  },
-  {
-    ids: "musicHubSpeakerIds",
-    parallel: [],
-    keyed: [],
-    with: ["musicHubGroupPresets"],
-  },
-];
+export const WATCH_PAGES_LIST_UNITS: readonly WatchPagesListUnit[] = (units.lists as { ids: string; parallel: (string | number)[][]; keyed: string[]; with: string[] }[])
+  .map((unit) => ({ ...unit, parallel: unit.parallel.map(([key, pad]): [string, unknown] => [String(key), pad]) }));
 
 /** A keyed map's entries: none for an absent map, undefined when the value
  * is not an object. */
@@ -575,10 +669,10 @@ function mergeListUnit(unit: WatchPagesListUnit, merged: JsonObject, base: JsonO
 
 /** The slide map that says what each direction does; the others hang off
  * it (a trigger's target, an HTTP action's target, banner and seconds). */
-const SLIDE_ACTIONS_KEY = "holdSlideActions";
+const SLIDE_ACTIONS_KEY = units.slides.action;
 
 /** The order the phone writes a slide map's pairs in. */
-const SLIDE_DIRECTION_ORDER = ["up", "down", "left", "right"];
+const SLIDE_DIRECTION_ORDER = units.slides.order;
 
 /** A slide map's entries by direction: none for an absent or `null` map,
  * and a `null` value is no entry. Undefined when the value is not a flat
@@ -665,6 +759,184 @@ function mergeSlideDirections(merged: JsonObject, base: JsonObject, local: JsonO
 function writeSlidePairs(pairs: Map<string, unknown>): unknown[] {
   const order = [...SLIDE_DIRECTION_ORDER.filter((d) => pairs.has(d)), ...[...pairs.keys()].filter((d) => !SLIDE_DIRECTION_ORDER.includes(d)).sort()];
   return order.flatMap((d) => [d, pairs.get(d)]);
+}
+
+// ── where both sides changed one thing ───────────────────────────────────
+
+/**
+ * Something both sides changed since the base, each to another value. The
+ * merge kept local's; `theirs` is what it kept out, for "Use theirs".
+ */
+export interface WatchPagesClash {
+  /** The page's id. */
+  page: string;
+  /** The tile's id, or null for the page itself. */
+  tile: string | null;
+  /** The keys, a unit's together. A look is `styles.page.color` or
+   * `styles.kinds.light.color`. */
+  keys: string[];
+  /** The value of each key on the other side. `null` is no key, except in a
+   * look: there it is the default, and a key left out here is not there. */
+  theirs: Record<string, unknown>;
+  /** Of `keys`, those that are the tile's own on the other side. Only there
+   * when a key is the tile's own on one side alone. */
+  own?: string[];
+}
+
+/** A tile one side took off and the other changed, so the merge kept it. */
+export interface WatchPagesKeptTile {
+  page: string;
+  tile: string;
+  /** Which side took it off. */
+  goneOn: "local" | "server";
+}
+
+export interface WatchPagesMergeReport {
+  document: WatchPagesDocument;
+  clashes: WatchPagesClash[];
+  kept: WatchPagesKeptTile[];
+}
+
+function byIdOf(list: unknown): Map<string, JsonObject> {
+  return new Map(identified(present(list)) ?? []);
+}
+
+/** The keys of `styles` as paths, each with its value. */
+function stylePaths(page: JsonObject): Map<string, unknown> {
+  const out = new Map<string, unknown>();
+  const styles = own(page, STYLES_KEY);
+  if (!isJsonObject(styles)) return out;
+  const layer = (path: string, value: unknown): void => {
+    if (isJsonObject(value)) for (const [key, v] of Object.entries(value)) out.set(`${path}.${key}`, v);
+  };
+  layer(`${STYLES_KEY}.page`, own(styles, "page"));
+  const kinds = own(styles, "kinds");
+  if (isJsonObject(kinds)) for (const [kind, value] of Object.entries(kinds)) layer(`${STYLES_KEY}.kinds.${kind}`, value);
+  return out;
+}
+
+/** What `mine`, the merge as it is, holds otherwise than `theirs`, the same
+ * merge with the other side winning: only the keys both sides changed. */
+function clashOf(page: string, tile: string | null, mine: JsonObject, theirs: JsonObject): WatchPagesClash | undefined {
+  const out: WatchPagesClash = { page, tile, keys: [], theirs: {} };
+  const add = (key: string, value: unknown): void => {
+    out.keys.push(key);
+    put(out.theirs, key, value ?? null);
+  };
+  const [mineOwn, theirOwn] = tile === null ? [new Set<string>(), new Set<string>()] : [ownNames(own(mine, OWN_KEY)) ?? new Set<string>(), ownNames(own(theirs, OWN_KEY)) ?? new Set<string>()];
+  let ownDiffers = false;
+  for (const key of new Set([...Object.keys(mine), ...Object.keys(theirs), ...mineOwn, ...theirOwn])) {
+    if (key === ID_KEY || key === ITEMS_KEY || key === STYLES_KEY || key === OWN_KEY || (tile !== null && WATCH_PAGES_PLACE_KEYS.includes(key))) continue;
+    const other = mineOwn.has(key) !== theirOwn.has(key);
+    if (!other && sameKeyValue(key, own(mine, key), own(theirs, key))) continue;
+    ownDiffers ||= other;
+    add(key, own(theirs, key));
+  }
+  if (tile !== null && movedAny(WATCH_PAGES_PLACE_KEYS, mine, theirs)) {
+    for (const key of WATCH_PAGES_PLACE_KEYS) add(key, own(theirs, key));
+  }
+  if (ownDiffers) out.own = out.keys.filter((key) => theirOwn.has(key));
+  if (tile === null) {
+    const a = stylePaths(mine);
+    const b = stylePaths(theirs);
+    for (const path of new Set([...a.keys(), ...b.keys()])) {
+      if (a.has(path) === b.has(path) && sameStyles(a.get(path), b.get(path))) continue;
+      out.keys.push(path);
+      if (b.has(path)) put(out.theirs, path, b.get(path));
+    }
+  }
+  return out.keys.length === 0 ? undefined : out;
+}
+
+/**
+ * `mergeWatchPages`, with what both sides changed and the tiles it kept
+ * though one side took them off. Local's values stand; each clash carries the
+ * other side's, which `withTheirWatchPages` puts in. Pages in the merged
+ * order, the page itself before its tiles.
+ */
+export function mergeWatchPagesReport(base: WatchPagesDocument, local: WatchPagesDocument, server: WatchPagesDocument): WatchPagesMergeReport {
+  const document = mergeWatchPages(base, local, server);
+  const report: WatchPagesMergeReport = { document, clashes: [], kept: [] };
+  if (local === base) return report;
+  const turned = byIdOf(mergeWatchPages(base, server, local)[PAGES_KEY]);
+  const [bases, locals, servers] = [byIdOf(base[PAGES_KEY]), byIdOf(local[PAGES_KEY]), byIdOf(server[PAGES_KEY])];
+  for (const [id, page] of byIdOf(document[PAGES_KEY])) {
+    const [other, b, l, s] = [turned.get(id), bases.get(id), locals.get(id), servers.get(id)];
+    if (other === undefined || l === undefined || s === undefined) continue;
+    const whole = clashOf(id, null, page, other);
+    if (whole !== undefined) report.clashes.push(whole);
+    const [theirTiles, baseTiles, localTiles, serverTiles] = [byIdOf(other[ITEMS_KEY]), byIdOf(b?.[ITEMS_KEY]), byIdOf(l[ITEMS_KEY]), byIdOf(s[ITEMS_KEY])];
+    for (const [tileId, tile] of byIdOf(page[ITEMS_KEY])) {
+      const there = theirTiles.get(tileId);
+      if (localTiles.has(tileId) !== serverTiles.has(tileId)) {
+        if (baseTiles.has(tileId)) report.kept.push({ page: id, tile: tileId, goneOn: localTiles.has(tileId) ? "server" : "local" });
+        continue;
+      }
+      const clash = there === undefined ? undefined : clashOf(id, tileId, tile, there);
+      if (clash !== undefined) report.clashes.push(clash);
+    }
+  }
+  return report;
+}
+
+/** The document with the other side's values of `clashes` in it, one edit. A
+ * page or a tile that is gone meanwhile is passed over. */
+export function withTheirWatchPages(document: WatchPagesDocument, clashes: readonly WatchPagesClash[]): WatchPagesDocument {
+  const pages = own(document, PAGES_KEY);
+  if (!Array.isArray(pages)) return document;
+  let changed = false;
+  const nextPages = pages.map((page: unknown) => {
+    if (!isJsonObject(page)) return page;
+    const here = clashes.filter((clash) => clash.page === page[ID_KEY]);
+    if (here.length === 0) return page;
+    let next: JsonObject = { ...page };
+    for (const clash of here) {
+      if (clash.tile === null) {
+        next = withTheirKeys(next, clash);
+        continue;
+      }
+      const items = own(next, ITEMS_KEY);
+      if (!Array.isArray(items)) continue;
+      next[ITEMS_KEY] = items.map((tile: unknown) => (isJsonObject(tile) && tile[ID_KEY] === clash.tile ? withTheirKeys(tile, clash) : tile));
+    }
+    if (sameWatchPagesJson(next, page)) return page;
+    changed = true;
+    return next;
+  });
+  return changed ? ({ ...document, [PAGES_KEY]: nextPages } as WatchPagesDocument) : document;
+}
+
+function withTheirKeys(object: JsonObject, clash: WatchPagesClash): JsonObject {
+  const next: JsonObject = { ...object };
+  for (const key of clash.keys) {
+    if (clash.tile === null && key.startsWith(`${STYLES_KEY}.`)) setStylePath(next, key, Object.hasOwn(clash.theirs, key), own(clash.theirs, key));
+    else setOrRemove(next, key, present(own(clash.theirs, key)));
+  }
+  if (clash.own !== undefined) {
+    const names = ownNames(own(next, OWN_KEY)) ?? new Set<string>();
+    for (const key of clash.keys) {
+      if (clash.own.includes(key)) names.add(key);
+      else names.delete(key);
+    }
+    setOrRemove(next, OWN_KEY, names.size === 0 ? undefined : [...names]);
+  }
+  return next;
+}
+
+/** Sets or takes out one key of a page's looks, by its path. The page object
+ * is the caller's own copy; everything under it is copied here. */
+function setStylePath(page: JsonObject, path: string, has: boolean, value: unknown): void {
+  const parts = path.split(".").slice(1);
+  const step = (object: unknown, at: number): JsonObject | undefined => {
+    const out: JsonObject = isJsonObject(object) ? { ...object } : {};
+    const key = parts[at]!;
+    if (at === parts.length - 1) {
+      if (has) put(out, key, value);
+      else delete out[key];
+    } else setOrRemove(out, key, step(own(out, key), at + 1));
+    return Object.keys(out).length === 0 ? undefined : out;
+  };
+  setOrRemove(page, STYLES_KEY, step(own(page, STYLES_KEY), 0));
 }
 
 // ── shape check ──────────────────────────────────────────────────────────

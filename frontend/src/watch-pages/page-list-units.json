@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "note": "The keys of a tile that move together when two edits of one page meet, so a merge never takes half of a unit from each side. This file leads: the panel reads it (merge.ts) and Home Assistant reads a copy. place: where a tile is, one unit. lists: a list and the keys that go with it. ids is the list the others follow; parallel are lists with one entry for each id, each with the value a missing entry reads as; keyed are maps keyed by the id; with are more keys the side that changed the list decides. slides: the maps by direction, written flat as [direction, value, ...]. The entries of one direction in all of them are one unit, and action is the map that says what the direction does. order is the order the directions are written in.",
+  "place": ["gridCol", "gridRow", "colSpan", "rowSpan"],
+  "lists": [
+    {
+      "ids": "cameraGroupIds",
+      "parallel": [["cameraRowWeights", 1], ["cameraFillModes", "fill"], ["cameraFillOffsetsX", 0], ["cameraFillOffsetsY", 0]],
+      "keyed": [],
+      "with": ["cameraGridColumns", "entityId"]
+    },
+    {
+      "ids": "remoteLauncherScriptIds",
+      "parallel": [["remoteLauncherLabels", ""], ["remoteLauncherIcons", "app.fill"], ["remoteLauncherColors", ""]],
+      "keyed": [],
+      "with": []
+    },
+    {
+      "ids": "additionalCalendarEntityIds",
+      "parallel": [],
+      "keyed": ["calendarSourceColors"],
+      "with": ["entityId"]
+    },
+    {
+      "ids": "musicHubSpeakerIds",
+      "parallel": [],
+      "keyed": [],
+      "with": ["musicHubGroupPresets"]
+    }
+  ],
+  "slides": {
+    "action": "holdSlideActions",
+    "maps": ["holdSlideActions", "holdSlideTriggerTargets", "holdSlideHTTPActionTargets", "holdSlideHTTPActionShowBanner", "holdSlideHTTPActionBannerSeconds"],
+    "order": ["up", "down", "left", "right"]
+  }
+}

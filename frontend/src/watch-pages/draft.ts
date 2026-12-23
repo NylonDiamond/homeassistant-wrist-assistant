@@ -15,9 +15,21 @@
 
 import type { WatchConfigLinkFailure, WatchConfigTemplateBudget } from "../ha-api.js";
 import { type WatchPagesDocument, isJsonObject } from "./model.js";
-import { checkWatchPages, checkWatchPagesValues, mergeWatchPages, sameWatchPagesJson, withRequiredTileKeys } from "./merge.js";
+import {
+  type WatchPagesClash,
+  type WatchPagesKeptTile,
+  checkWatchPages,
+  checkWatchPagesValues,
+  mergeWatchPages,
+  mergeWatchPagesReport,
+  sameWatchPagesJson,
+  withRequiredTileKeys,
+} from "./merge.js";
+import { settleMergedPlaces } from "./merge-places.js";
+import type { MoveDevice } from "./page-moves.js";
 import { settleMergedWatchPages } from "./page-settings-model.js";
-import { linkFailuresOf, templateBudgetOf } from "./save-note.js";
+import { linkFailuresOf, templateBudgetOf, watchCommandError } from "./save-note.js";
+import { scrubWatchOrphanTriggers } from "./tile-settings-model.js";
 
 /** The most undo steps a draft keeps. The oldest goes first. */
 export const WATCH_PAGES_UNDO_LIMIT = 100;
@@ -31,7 +43,8 @@ export interface WatchPagesApplyOptions {
    * Edits that carry the same key one after another are one undo step: the
    * first makes the step, the rest replace the document in it. For a drag or
    * typing. The run ends at `endCoalesce()`, at an apply with another key or
-   * none, and at undo, redo, discard, rebase and save.
+   * none, and at undo, redo, discard and rebase. A save does not end it: every
+   * change is saved while the person goes on.
    */
   coalesce?: string;
 }
@@ -46,6 +59,13 @@ export class WatchPagesDraft {
   private _redo: WatchPagesDocument[] = [];
   private _coalesceKey: string | undefined;
   private _baseVersion = 0;
+  private _opened: WatchPagesDocument;
+  private _clashes: WatchPagesClash[] = [];
+  private _kept: WatchPagesKeptTile[] = [];
+  private readonly listeners = new Set<() => void>();
+  /** The kind of device the page is for, once the editor knows it: a watch's
+   * page has no empty room above a tile, so a merge packs it. */
+  device?: MoveDevice;
   private _dirty: { document: WatchPagesDocument; base: WatchPagesDocument; value: boolean } | undefined;
 
   /** A draft of `document`, which Home Assistant holds at `revision`. */
@@ -53,6 +73,18 @@ export class WatchPagesDraft {
     this._base = document;
     this._revision = revision;
     this._document = document;
+    this._opened = document;
+  }
+
+  /** Hear every change of the document, whoever made it: an edit, undo, a
+   * merge. Returns the way to stop. */
+  listen(heard: () => void): () => void {
+    this.listeners.add(heard);
+    return () => { this.listeners.delete(heard); };
+  }
+
+  private told(): void {
+    for (const heard of [...this.listeners]) heard();
   }
 
   /** The document Home Assistant holds at `revision`, as last read or saved. */
@@ -89,15 +121,25 @@ export class WatchPagesDraft {
 
   /**
    * Whether the document differs from `base` by JSON equality, so an edit
-   * undone by hand is no edit. Worked out once per pair of documents: it is
-   * read on every render.
+   * undone by hand is no edit. A hold and slide direction on Trigger entity
+   * with nothing picked yet is saved as None (`scrubWatchOrphanTriggers`) and
+   * is no edit beside that, so the page is saved while the person still looks
+   * for the entity. Worked out once per pair of documents: it is read on every
+   * render.
    */
   get dirty(): boolean {
     const cached = this._dirty;
     if (cached !== undefined && cached.document === this._document && cached.base === this._base) return cached.value;
-    const value = this._document !== this._base && !sameWatchPagesJson(this._document, this._base);
+    const value = this._document !== this._base && !sameWatchPagesJson(this._document, this._base)
+      && !sameWatchPagesJson(scrubWatchOrphanTriggers(this._document), this._base);
     this._dirty = { document: this._document, base: this._base, value };
     return value;
+  }
+
+  /** Whether an edit is still going on: typing in a field, a drag on a number
+   * (`WatchPagesApplyOptions.coalesce`). */
+  get inRun(): boolean {
+    return this._coalesceKey !== undefined;
   }
 
   /**
@@ -125,12 +167,14 @@ export class WatchPagesDraft {
         this._document = next;
       }
       this._redo = [];
+      this.told();
       return true;
     }
     this.pushUndo(this._document);
     this._redo = [];
     this._document = next;
     this._coalesceKey = key;
+    this.told();
     return true;
   }
 
@@ -138,13 +182,14 @@ export class WatchPagesDraft {
    * Makes `next` the document with no undo step of its own and redo kept:
    * for what a save sends in place of the document (`WatchPagesSaveIO.prepare`),
    * which `saved` makes the base anyway. An undo after it takes back the
-   * last edit, not the save's tidying. Ends a run of coalesced edits.
-   * Returns whether the document changed.
+   * last edit, not the save's tidying. A change ends a run of coalesced
+   * edits. Returns whether the document changed.
    */
   amend(next: WatchPagesDocument): boolean {
-    this._coalesceKey = undefined;
     if (next === this._document || sameWatchPagesJson(next, this._document)) return false;
+    this._coalesceKey = undefined;
     this._document = next;
+    this.told();
     return true;
   }
 
@@ -160,6 +205,7 @@ export class WatchPagesDraft {
     if (previous === undefined) return false;
     this._redo.push(this._document);
     this._document = previous;
+    this.told();
     return true;
   }
 
@@ -170,6 +216,7 @@ export class WatchPagesDraft {
     if (next === undefined) return false;
     this.pushUndo(this._document);
     this._document = next;
+    this.told();
     return true;
   }
 
@@ -180,11 +227,39 @@ export class WatchPagesDraft {
     return this.apply(this._base);
   }
 
+  /** The page is opened: as it is now is what `putBack` goes back to. */
+  opened(): void {
+    this._opened = this._document;
+  }
+
+  /** Whether the page is another than when it was opened. */
+  get canPutBack(): boolean {
+    return this._document !== this._opened && !sameWatchPagesJson(this._document, this._opened);
+  }
+
+  /** The page as it was when it was opened, as one step that undo takes back.
+   * What came in from elsewhere since stays, as with undo. Returns whether the
+   * document changed. */
+  putBack(): boolean {
+    this._coalesceKey = undefined;
+    return this.apply(this._opened);
+  }
+
+  /** What the merges since the last call kept out (`WatchPagesClash`) and the
+   * tiles they kept, for the words that say so. */
+  takeMergeNews(): { clashes: WatchPagesClash[]; kept: WatchPagesKeptTile[] } {
+    const news = { clashes: this._clashes, kept: this._kept };
+    this._clashes = [];
+    this._kept = [];
+    return news;
+  }
+
   /**
    * Home Assistant holds a newer document, `server` at `revision`. Every
    * document the draft holds (the current one and each undo and redo step)
    * becomes the three-way merge of itself onto `server` against the old
-   * `base` (each page then made whole by `settleMergedWatchPages`), and
+   * `base` (each page then made whole by `settleMergedWatchPages`, and tiles
+   * that came to lie on each other put right by `settleMergedPlaces`), and
    * `server` becomes the base. So the edits stay, the other side's
    * changes come in, and an undo after the rebase keeps the other side's
    * change. A merged document that is the same JSON as `server` is `server`
@@ -213,16 +288,23 @@ export class WatchPagesDraft {
     return this.mergeOnto(server, revision);
   }
 
-  /** Bumped whenever `base` moves (`rebase`, `restart`, `saved`), so a
-   * gesture that began on one base can tell the base moved under it. */
+  /** Bumped whenever another document comes in (`rebase`, `restart`), so a
+   * gesture that began before can tell the page moved under it. A save of
+   * the draft's own edits moves nothing on the page and is not counted. */
   get baseVersion(): number {
     return this._baseVersion;
   }
 
   private mergeOnto(server: WatchPagesDocument, revision: number): boolean {
+    const oldBase = this._base;
+    if (sameWatchPagesJson(server, oldBase) && this._document !== oldBase) {
+      // The same page at another revision: the draft's own save read back.
+      // Nothing on the page moves, so what is being typed or dragged goes on.
+      this._revision = revision;
+      return false;
+    }
     this._baseVersion++;
     this._coalesceKey = undefined;
-    const oldBase = this._base;
     const done = new Map<WatchPagesDocument, WatchPagesDocument>();
     const merged = (document: WatchPagesDocument): WatchPagesDocument => {
       const known = done.get(document);
@@ -233,7 +315,13 @@ export class WatchPagesDraft {
         // The key by key merge, then each page made whole again: a theme
         // change or the gradient switch rewrites every tile, which a merge
         // key by key can leave half done.
-        out = settleMergedWatchPages(oldBase, document, server, mergeWatchPages(oldBase, document, server));
+        const report = document === this._document ? mergeWatchPagesReport(oldBase, document, server) : undefined;
+        if (report !== undefined) {
+          this._clashes.push(...report.clashes);
+          this._kept.push(...report.kept);
+        }
+        out = settleMergedWatchPages(oldBase, document, server, report?.document ?? mergeWatchPages(oldBase, document, server));
+        out = settleMergedPlaces(oldBase, document, server, out, this.device);
         if (out !== server && sameWatchPagesJson(out, server)) out = server;
       }
       done.set(document, out);
@@ -259,11 +347,13 @@ export class WatchPagesDraft {
       if (index === current) keptCurrent = kept.length - 1;
     });
 
+    this._opened = merged(this._opened);
     this._undo = kept.slice(0, keptCurrent);
     this._document = kept[keptCurrent]!;
     this._redo = kept.slice(keptCurrent + 1).reverse();
     this._base = server;
     this._revision = revision;
+    this.told();
     return this._document !== before && !sameWatchPagesJson(this._document, before);
   }
 
@@ -272,15 +362,14 @@ export class WatchPagesDraft {
    * `revision`. `document` is what was sent, which is not the current
    * document when editing went on during the save; the edits made since stay
    * dirty. Undo and redo stay, so an undo after a save makes the draft dirty
-   * again. A revision older than the draft's (a newer one already came in
+   * again, and so does a run of typing or a drag, which goes on. A revision older than the draft's (a newer one already came in
    * from elsewhere) changes nothing.
    */
   saved(document: WatchPagesDocument, revision: number): void {
     if (revision < this._revision) return;
-    this._baseVersion++;
-    this._coalesceKey = undefined;
     this._base = document;
     this._revision = revision;
+    this.told();
   }
 
   /** Whether `saveWatchPagesDraft` is saving this draft now. */
@@ -310,7 +399,9 @@ export interface WatchPagesSaveIO {
   /** Reads the record Home Assistant holds now. */
   fetch(): Promise<{ revision: number; document: unknown }>;
   /** What the document is turned into before each send, as the phone's own
-   * save tidies a page before it writes it. The result, when it differs,
+   * save tidies a page before it writes it. A hold and slide direction with
+   * no entity picked yet is not this one's work: `runSave` sends it as None
+   * and leaves it in the draft, where the person may still pick one. The result, when it differs,
    * replaces the draft's document with no undo step (`amend`), so the draft
    * holds what was sent and is clean after the save, and the first undo
    * after it takes back an edit. Return the document itself for no change. */
@@ -320,7 +411,8 @@ export interface WatchPagesSaveIO {
 /**
  * How a save ended. `code` and `message` are there when it failed. The codes
  * are the server's (`conflict`, `no_record`, `invalid`, `unavailable`), any
- * other code an error carried, `unknown` for an error with none, and `busy`
+ * other code an error carried, `offline` for a connection that is down or went
+ * down on the way, `unknown` for an error with no code, and `busy`
  * when the draft was already being saved (nothing is sent then).
  * `problems` lists what `checkWatchPages` or `checkWatchPagesValues` found
  * when the draft was not sent.
@@ -349,15 +441,19 @@ export interface WatchPagesSaveResult {
  * element made for its watch, so the guard lives here and not in one view. */
 const saves = new WeakMap<WatchPagesDraft, Promise<WatchPagesSaveResult>>();
 
+/** What the frontend's connection rejects with when Home Assistant cannot be
+ * reached: 1 is no connection, 3 a lost one, bare or as the error's code. */
+const LOST_CONNECTION: ReadonlySet<unknown> = new Set([1, 3]);
+
 function errorCode(error: unknown): string {
-  const code = isJsonObject(error) || error instanceof Error ? (error as { code?: unknown }).code : undefined;
-  return typeof code === "string" && code !== "" ? code : "unknown";
+  const inner = typeof error === "object" && error !== null ? (error as { error?: unknown }).error : undefined;
+  const code = (of: unknown): unknown => (typeof of === "object" && of !== null ? (of as { code?: unknown }).code : undefined);
+  if (LOST_CONNECTION.has(error) || LOST_CONNECTION.has(code(error)) || LOST_CONNECTION.has(code(inner))) return "offline";
+  return watchCommandError(error).code ?? "unknown";
 }
 
 function errorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  const message = isJsonObject(error) ? error.message : undefined;
-  return typeof message === "string" ? message : String(error);
+  return error instanceof Error ? error.message : watchCommandError(error).message;
 }
 
 /**
@@ -410,7 +506,7 @@ async function runSave(draft: WatchPagesDraft, io: WatchPagesSaveIO): Promise<Wa
     // whole save: put each one's default back first.
     const complete = withRequiredTileKeys(draft.document);
     if (complete !== draft.document) draft.amend(complete);
-    const sent = draft.document;
+    const sent = scrubWatchOrphanTriggers(draft.document);
     const shape = checkWatchPages(sent);
     const problems = shape.length > 0 ? shape : checkWatchPagesValues(sent);
     if (problems.length > 0) return failed("invalid", problems.join(" "), problems);
