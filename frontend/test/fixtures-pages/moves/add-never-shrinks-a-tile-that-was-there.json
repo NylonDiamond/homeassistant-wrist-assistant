@@ -1,0 +1,23 @@
+{
+  "name": "add never shrinks a tile that was there",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "light", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 3 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 3, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": {
+    "do": "add",
+    "tile": { "id": "n", "kind": "light" }
+  },
+  "expected": {
+    "how": "line",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 3 },
+      "b": { "col": 0, "row": 6, "colSpan": 12, "rowSpan": 2 },
+      "n": { "col": 0, "row": 3, "colSpan": 12, "rowSpan": 3 }
+    },
+    "changed": ["b", "n"]
+  }
+}

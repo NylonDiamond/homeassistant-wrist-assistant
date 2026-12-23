@@ -1,0 +1,27 @@
+{
+  "name": "add beside a row that is only partly new is a line",
+  "device": "watch",
+  "rows": 13,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "light", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 3 },
+    { "id": "b", "kind": "light", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 3 }
+  ],
+  "move": {
+    "do": "add",
+    "tile": {
+      "id": "n",
+      "kind": "light",
+      "mates": ["b"]
+    }
+  },
+  "expected": {
+    "how": "line",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 3 },
+      "b": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 3 },
+      "n": { "col": 0, "row": 3, "colSpan": 12, "rowSpan": 3 }
+    },
+    "changed": ["n"]
+  }
+}

@@ -184,7 +184,9 @@ function anyMove(d: Dice, page: MovePage): PageMove {
     case 9: {
       const tile: MoveNewTile = { id: "new", ...d.pick([...TRAITS, { kind: "divider" }]) }, gaps = pageGaps(page);
       const at = d.pick([undefined, "end" as const, { x: d.next() * 12, y: d.next() * (end + 1) }, ...(gaps.length > 0 ? [d.pick(gaps)] : [])]);
-      return { do: "add", tile, ...(at === undefined ? {} : { at }) };
+      // Half of the time the whole page came in this visit, else one tile or none.
+      const mates = d.chance(0.5) ? page.tiles.map((x) => x.id) : d.chance(0.5) ? [t.id] : [];
+      return { do: "add", tile: { ...tile, ...(mates.length > 0 ? { mates } : {}) }, ...(at === undefined ? {} : { at }) };
     }
     case 10: return { do: "remove", ids: d.chance(0.6) ? [t.id] : someIds(d, page) };
     case 11: {

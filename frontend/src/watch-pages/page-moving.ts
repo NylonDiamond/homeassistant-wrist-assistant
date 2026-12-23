@@ -183,7 +183,8 @@ export interface PlacedAdd {
 
 /**
  * Place the tiles `next` has over `before` by the moving rules: the first at
- * `at`, the rest where they fit best, each making the room it needs. A tile
+ * `at`, the rest where they fit best, sharing rows with each other and with `mates`
+ * but with no tile that was there before those. A tile
  * the rules give no place to keeps the one it came with.
  */
 export function placeAddedTiles(
@@ -192,7 +193,7 @@ export function placeAddedTiles(
   nextPage: WatchPage,
   pageId: string,
   on: MovePage,
-  options: { at?: AddAt; keepSize?: boolean; states?: Readonly<Record<string, HassEntityState>> } = {},
+  options: { at?: AddAt; keepSize?: boolean; states?: Readonly<Record<string, HassEntityState>>; mates?: readonly string[] } = {},
 ): PlacedAdd {
   const had = new Set(watchTileMoveIds(before));
   const ids = watchTileMoveIds(nextPage);
@@ -203,14 +204,16 @@ export function placeAddedTiles(
     let now = page;
     let places: Record<string, MovePlace> = {};
     let at = options.at;
+    const mates = [...(options.mates ?? [])];
     for (const tile of added) {
-      const asks = newTileOf(tile, nextPage, options.states, options.keepSize === true);
+      const asks = { ...newTileOf(tile, nextPage, options.states, options.keepSize === true), mates: [...mates] };
       result = movePage(now, { do: "add", tile: asks, ...(at === undefined ? {} : { at }) });
       at = undefined;
       if (result.how === "full") return { places, full: true };
       if (!moveChanges(result)) continue;
       places = result.places;
       now = pageAfter(now, result, asks);
+      mates.push(asks.id);
     }
     return { places, full: false };
   };

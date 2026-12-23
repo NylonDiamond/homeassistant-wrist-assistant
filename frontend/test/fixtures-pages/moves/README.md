@@ -133,8 +133,9 @@ too small, by "taller" below. It must get all of them.
 
 **Sound**: no two tiles meet that did not meet before, and every group that hung together edge to edge still does.
 
-**Finish.** On a watch the result is packed; on one screen that was full (packed) it is filled, packed, fitted and
-packed. Then it must be sound, inside the columns, in the limit (measured on the packed page for a watch) and
+**Finish.** On a watch the result is packed, and packing alone is no change except for Close and Tidy up. On one
+screen that was full (packed) it is filled, packed, fitted and packed. Then it must be sound, inside the columns, in
+the limit (measured on the packed page for a watch) and
 another page than before. Else this way of moving counts as not possible, and the next one is tried. When all
 fail, the answer is `none`, or `full` when something failed for want of rows. Both leave every tile where it was.
 
@@ -238,8 +239,9 @@ group: one cell when free, else for up and down rows of their own at the next cu
 Size: `cols` by `short`, or the size it asks for. A header is 12 wide.
 
 - **No place given**: the first free room of its size, row by row, in the page as long as it is (to `rows` on one
-  screen): `free`. Else beside the last tile of its kind whose run has fewer than `perRow`, at the right end:
-  `beside`. Else a row of its own under the band of the last of its kind, or at the end: `line`.
+  screen): `free`. Else beside the last tile of its kind whose run has fewer than `perRow` and is all `mates`,
+  the tiles that came just before it in the same visit, at the right end: `beside`. A tile that was there before them
+  never gets smaller for it. Else a row of its own under the band of the last of its kind, or at the end: `line`.
 - **At a point**: near a cut, a row of its own there. Over a tile: beside it, on the half the finger is on, when the
   new tile's `snug` is under 6, that of all in the run too, and `count * snug <= 12` (here a run needs 2 columns for
   each); else a row of its own at the nearest cut. On free room: the hole there, no bigger than its size, else a row

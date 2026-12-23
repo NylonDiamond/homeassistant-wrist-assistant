@@ -1,0 +1,21 @@
+{
+  "name": "Watch: tidy closes bare rows",
+  "device": "watch",
+  "rows": 13,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "climate", "control": "steps", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 3 },
+    { "id": "b", "kind": "light", "col": 0, "row": 7, "colSpan": 6, "rowSpan": 3 },
+    { "id": "c", "kind": "light", "col": 6, "row": 7, "colSpan": 6, "rowSpan": 3 }
+  ],
+  "move": { "do": "tidy" },
+  "expected": {
+    "how": "page",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 3 },
+      "b": { "col": 0, "row": 3, "colSpan": 6, "rowSpan": 3 },
+      "c": { "col": 6, "row": 3, "colSpan": 6, "rowSpan": 3 }
+    },
+    "changed": ["b", "c"]
+  }
+}

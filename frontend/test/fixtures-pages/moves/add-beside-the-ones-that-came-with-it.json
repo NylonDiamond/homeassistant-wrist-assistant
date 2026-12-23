@@ -1,5 +1,5 @@
 {
-  "name": "add beside its kind",
+  "name": "add beside the ones that came with it",
   "device": "iphone",
   "rows": 22,
   "one": false,
@@ -10,7 +10,12 @@
   ],
   "move": {
     "do": "add",
-    "tile": { "id": "n", "kind": "light", "control": "slider" }
+    "tile": {
+      "id": "n",
+      "kind": "light",
+      "control": "slider",
+      "mates": ["a", "b"]
+    }
   },
   "expected": {
     "how": "beside",

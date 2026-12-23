@@ -57,6 +57,9 @@ export interface MovePage {
 export interface MoveNewTile extends MoveTraits {
   colSpan?: number;
   rowSpan?: number;
+  /** Tiles that came just before it, in the same visit. Only a row that is
+   * all theirs makes room for it: a tile that was there keeps its size. */
+  mates?: readonly string[];
 }
 
 /** Where a dragged tile is, in cells from the page's top left. The line
@@ -235,6 +238,8 @@ interface Board {
   limit: number;
   /** Set when something could not be done for want of rows. */
   full: boolean;
+  /** A button asked for the empty room to go, so packing alone is a change. */
+  closing: boolean;
 }
 
 interface BoardOptions {
@@ -243,6 +248,7 @@ interface BoardOptions {
   gone?: readonly number[];
   /** Pairs that may stay on each other; by default the pairs that are now. */
   lying?: (a: number, b: number) => boolean;
+  closing?: true;
 }
 
 function openBoard(page: MovePage, tiles: readonly (MoveTraits & Partial<MovePlace>)[], options: BoardOptions = {}): Board {
@@ -271,7 +277,7 @@ function openBoard(page: MovePage, tiles: readonly (MoveTraits & Partial<MovePla
   blockOf.forEach((b, i) => blocks[b]!.push(i));
   const was = bottomOf(start);
   return {
-    page, tiles, start, blocks, blockOf, was, full: false,
+    page, tiles, start, blocks, blockOf, was, full: false, closing: options.closing === true,
     sizes: tiles.map((t) => SIZES[page.device][moveSizeName(t)]!),
     groups: [...groups.values()].filter((g) => g.length > 1 && touching(start, g)),
     limit: page.one ? Math.max(page.rows, was) : Infinity,
@@ -554,10 +560,11 @@ function leastDown(C: Cells, ids: readonly number[], down: readonly number[]): n
 function finished(b: Board, C0: Cells, safe: readonly number[]): Cells | undefined {
   let C = C0, start = b.start;
   if (isWatch(b)) {
-    start = packed(b, b.start);
+    // Under a finger the page is packed anyway, so that alone is no move.
+    if (!b.closing) start = packed(b, b.start);
     C = packed(b, C);
     if (b.page.one) {
-      const was = bottomOf(start), tight = { ...b, limit: Math.max(b.page.rows, was) };
+      const was = bottomOf(b.closing ? packed(b, start) : start), tight = { ...b, limit: Math.max(b.page.rows, was) };
       if (was >= b.page.rows) C = packed(b, fill(b, C, safe, true));
       if (!fit(tight, C, safe)) { b.full = true; return undefined; }
       C = packed(b, C);
@@ -1006,9 +1013,10 @@ function newLine(b: Board, i: number, want: Wanted, cut: number, w = COLUMNS): C
 }
 
 /** The best place for a new tile, so that nothing placed by hand moves away:
- * the first free room for its size, else beside the last tile of its kind,
- * else a row of its own under them, or under the page. */
-function addBest(b: Board, i: number, want: Wanted): MoveResult | undefined {
+ * the first free room for its size, else beside the last tile of its kind when
+ * that row came with it (`mates`), else a row of its own under them, or under
+ * the page. */
+function addBest(b: Board, i: number, want: Wanted, mates: readonly string[] = []): MoveResult | undefined {
   const end = Math.min(LAST_ROW, b.page.one ? b.limit : bottomOf(b.start)) - want.h;
   for (let r = 0; r <= end; r++) {
     for (let c = 0; c + want.w <= COLUMNS; c++) {
@@ -1023,7 +1031,7 @@ function addBest(b: Board, i: number, want: Wanted): MoveResult | undefined {
   const kin = present(b.start).filter((j) => b.tiles[j]!.kind === b.tiles[i]!.kind).sort((a, z) => b.start[z]!.r - b.start[a]!.r || b.start[z]!.c - b.start[a]!.c || z - a);
   for (const j of kin) {
     const row = matesOf(b, b.start, j);
-    if (row.length >= b.sizes[i]!.perRow) continue;
+    if (row.length >= b.sizes[i]!.perRow || !row.every((k) => mates.includes(b.tiles[k]!.id))) continue;
     const r = done(b, "beside", beside(b, b.start, i, row[row.length - 1]!, true), [i], { with: b.tiles[row[row.length - 1]!]!.id });
     if (r !== undefined) return r;
   }
@@ -1356,7 +1364,7 @@ export function stepTiles(page: MovePage, ids: readonly string[], to: MoveDirect
 /** A new tile: at a point (dragged from the list), in a gap (a place from
  * `pageGaps`), at the end of the page, or where it fits best. */
 export function addTile(page: MovePage, tile: MoveNewTile, at?: { x: number; y: number } | MovePlace | "end"): MoveResult {
-  const i = page.tiles.length, { colSpan: _w, rowSpan: _h, ...traits } = tile, b = openBoard(page, [...page.tiles, traits]);
+  const i = page.tiles.length, { colSpan: _w, rowSpan: _h, mates, ...traits } = tile, b = openBoard(page, [...page.tiles, traits]);
   if (indexOf(page, tile.id) >= 0) return nothing(b);
   const size = moveNewSize(tile, page.device), kind = b.sizes[i]!;
   const want: Wanted = { w: size.colSpan, h: size.rowSpan, locked: tile.fixed === true || isDesigner(tile) || isHeader(tile), wide: kind.snug >= 6 };
@@ -1372,7 +1380,7 @@ export function addTile(page: MovePage, tile: MoveNewTile, at?: { x: number; y: 
       if (got !== undefined) return got;
     }
   }
-  return addBest(b, i, want) ?? nothing(b);
+  return addBest(b, i, want, mates) ?? nothing(b);
 }
 
 /** Tiles off the page: row mates share the width that comes free, and rows
@@ -1393,7 +1401,7 @@ export function removeTiles(page: MovePage, ids: readonly string[]): MoveResult 
  * the rest take it. Under the last tile of one screen the rows grow. `none`
  * when no tile there may change its size. */
 export function closeGap(page: MovePage, at: MovePlace): MoveResult {
-  const b = openBoard(page, page.tiles), C = copyOf(b.start), end = bottomOf(C);
+  const b = openBoard(page, page.tiles, { closing: true }), C = copyOf(b.start), end = bottomOf(C);
   const g: Cell = { c: whole(at.col, 0, 0), r: whole(at.row, 0, 0), w: whole(at.colSpan, 1, 1), h: whole(at.rowSpan, 1, 1) };
   if (right(g) > COLUMNS || !isFree(C, g)) return nothing(b);
   if (g.r >= end) return done(b, "page", fill(b, C, [], true), []) ?? nothing(b);
@@ -1413,7 +1421,7 @@ export function closeGap(page: MovePage, at: MovePlace): MoveResult {
 
 /** "Tidy up": whole rows, no gaps. Only ever a button. */
 export function tidyPage(page: MovePage): MoveResult {
-  const b = openBoard(page, page.tiles, { lying: () => false });
+  const b = openBoard(page, page.tiles, { lying: () => false, closing: true });
   return done(b, "page", tidied(b), []) ?? nothing(b);
 }
 
@@ -1507,6 +1515,7 @@ export function makeItScroll(page: MovePage, move: PageMove): MoveResult {
 
 /** The page after a move, to go on from. An added tile comes last. */
 export function pageAfter(page: MovePage, result: MoveResult, added?: MoveNewTile): MovePage {
-  const all: readonly (MoveTraits & Partial<MovePlace>)[] = added === undefined ? page.tiles : [...page.tiles, added];
+  const { mates: _mates, ...tile } = added ?? { id: "", kind: "" };
+  const all: readonly (MoveTraits & Partial<MovePlace>)[] = added === undefined ? page.tiles : [...page.tiles, tile];
   return { ...page, tiles: all.flatMap((t) => (Object.hasOwn(result.places, t.id) ? [{ ...t, ...result.places[t.id]! }] : [])) };
 }
