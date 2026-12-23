@@ -142,13 +142,17 @@ export class Autosave {
 
   private send(): Promise<AutosaveEnd> {
     this.stop();
-    const running = this.target.send().catch((): AutosaveEnd => "trouble").then((end) => {
-      this.running = undefined;
-      this.ended(end);
-      return end;
-    });
+    // Out before it is sent: getting it ready may change what is saved, and
+    // that is part of this save.
+    let over!: (end: AutosaveEnd) => void;
+    const running = new Promise<AutosaveEnd>((resolve) => { over = resolve; });
     this.running = running;
     this.go("saving");
+    void this.target.send().catch((): AutosaveEnd => "trouble").then((end) => {
+      this.running = undefined;
+      this.ended(end);
+      over(end);
+    });
     return running;
   }
 
