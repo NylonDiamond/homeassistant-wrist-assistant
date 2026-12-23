@@ -116,7 +116,7 @@ def test_the_four_ops_are_registered() -> None:
         and node.target.id == "_OP_HANDLERS"
     )
     pairs = {
-        key.value: value.id
+        key.value: ast.unparse(value)
         for key, value in zip(table.value.keys, table.value.values, strict=True)
         if isinstance(key, ast.Constant)
     }

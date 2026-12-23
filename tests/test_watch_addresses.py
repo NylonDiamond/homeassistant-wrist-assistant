@@ -637,7 +637,7 @@ def test_both_ops_are_in_the_dispatch_table() -> None:
         )
         if isinstance(target, ast.Name) and target.id == "_OP_HANDLERS":
             for key, value in zip(node.value.keys, node.value.values, strict=True):
-                table[key.value] = value.id
+                table[key.value] = ast.unparse(value)
     assert table["addresses_get"] == "_op_addresses_get"
     assert table["addresses_set"] == "_op_addresses_set"
 

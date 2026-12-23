@@ -429,6 +429,7 @@ def _unload_namespace(journal: _Journal, relay: types.ModuleType) -> dict[str, A
         "COMPLICATIONS": relay.COMPLICATIONS,
         "WATCH_CONFIG": relay.WATCH_CONFIG,
         "WATCH_CONFIG_DELIVERY": relay.WATCH_CONFIG_DELIVERY,
+        "WATCH_LIBRARY": relay.WATCH_LIBRARY,
         "HTTP_ACTIONS_DELIVERY": relay.HTTP_ACTIONS_DELIVERY,
         "HOME_MAP": relay.HOME_MAP,
     }
@@ -452,10 +453,15 @@ def test_unload_writes_every_store_and_lets_go_of_the_stores() -> None:
     hass = _hass_with(_runtime_data(journal))
     # The live subscriptions follow this entry's stores until it unloads.
     detach = lambda _l: (lambda: journal.append("detached"))  # noqa: E731
-    followed = types.SimpleNamespace(async_add_listener=detach, async_add_delivery_listener=detach)
+    followed = types.SimpleNamespace(
+        async_add_listener=detach,
+        async_add_delivery_listener=detach,
+        async_add_library_listener=detach,
+    )
     relay.listener_relay(hass, relay.COMPLICATIONS).follow(followed)
     relay.listener_relay(hass, relay.WATCH_CONFIG).follow(followed)
     relay.listener_relay(hass, relay.WATCH_CONFIG_DELIVERY).follow(followed)
+    relay.listener_relay(hass, relay.WATCH_LIBRARY).follow(followed)
     relay.listener_relay(hass, relay.HTTP_ACTIONS_DELIVERY).follow(followed)
     relay.listener_relay(hass, relay.HOME_MAP).follow(followed)
 
@@ -465,7 +471,7 @@ def test_unload_writes_every_store_and_lets_go_of_the_stores() -> None:
         "http_action_runner",
         "coordinator",
     }
-    assert journal.count("detached") == 5
+    assert journal.count("detached") == 6
     assert DOMAIN not in hass.data
 
 

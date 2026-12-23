@@ -134,6 +134,7 @@ _OWNER = {
         # the caller's that has it, a save writes every device that has it.
         "ws_library_item": "_may_take_item",
         "ws_library_item_save": "_may_change_item",
+        "ws_library_page_edit": "_may_change_item",
         # The iPhone app's live line: hands out nothing but revision numbers.
         "ws_watch_config_subscribe": "_may_follow_owner",
     },
@@ -147,6 +148,7 @@ _FILTERED = {
         "ws_watch_config_subscribe_delivery",
         "ws_watch_pages_places",
         "ws_library_summary",
+        "ws_library_subscribe",
     },
 }
 
@@ -413,6 +415,11 @@ def test_each_filtered_command_leaves_out_what_the_caller_may_not_manage(
     module: Path, command: str
 ) -> None:
     called = _called(_command(module, command))
+    if command == "ws_library_subscribe":
+        # Asks about items, not devices: both rules in one, for an item's
+        # devices (test_page_edit_ws.py pins what each caller hears).
+        assert "may_take_item" in called
+        return
     assert {"is_admin", "may_manage_owner"} <= called
 
 

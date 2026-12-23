@@ -852,10 +852,12 @@ def test_setup_builds_the_store_hooks_the_sweep_and_advertises() -> None:
 def _real_device_may_take_item() -> Any:
     source = _PKG_DIR / "panel_access.py"
     tree = ast.parse(source.read_text(), filename=str(source))
-    [node] = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "device_may_take_item"]
+    wanted = ("_device_shares_user", "device_may_take_item")
+    nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
+    assert len(nodes) == len(wanted)
     namespace: dict[str, Any] = {"Any": Any, "LIBRARY_OWNER_ID": "library"}
     exec(  # noqa: S102
-        compile(ast.Module(body=[node], type_ignores=[]), str(source), "exec", flags=__future__.annotations.compiler_flag, dont_inherit=True),
+        compile(ast.Module(body=nodes, type_ignores=[]), str(source), "exec", flags=__future__.annotations.compiler_flag, dont_inherit=True),
         namespace,
     )
     return namespace["device_may_take_item"]

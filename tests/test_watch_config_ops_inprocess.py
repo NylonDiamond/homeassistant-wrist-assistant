@@ -154,7 +154,8 @@ def _handlers(store_mod: Any, notif_mod: Any = None) -> dict[str, Any]:
     wanted += [
         node
         for node in ast.parse(access.read_text(), filename=str(access)).body
-        if isinstance(node, ast.FunctionDef) and node.name == "device_may_take_item"
+        if isinstance(node, ast.FunctionDef) 
+        and node.name in ("_device_shares_user", "device_may_take_item")
     ]
     code = compile(
         ast.Module(body=wanted, type_ignores=[]),

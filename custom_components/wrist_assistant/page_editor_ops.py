@@ -1,0 +1,320 @@
+"""The signed ops of the iPhone's page editor (capability ``page_edit``).
+
+An iPhone edits its own pages and the pages of its user's watches, key by
+key, in the library itself (app repo ``docs/page_editor_plan_2026-12.md``,
+section 4). Every body may name ``owner_watch_id``, one of the watches
+``phone_pages_offer`` lists; without it the pages are the iPhone's own. Every
+``page`` on the wire is the library's raw page, with ``styles`` and ``own``.
+
+============== ================================ ==============================
+op             body                             reply, beside ``ok``
+============== ================================ ==============================
+pages_list                                      pages: [{page_id, name, icon,
+                                                hidden, revision, tiles,
+                                                editable, shared_with}],
+                                                device_kind, screen_size,
+                                                app_version
+page_get       page_id, since_revision?         page, revision, device_kind,
+                                                owners, editable; or
+                                                unchanged, revision
+page_edit      page_id, edit_id, base_revision, revision, page, clashes, gone,
+               page?, styles?, tiles?, add?,    kept, pages_revision
+               remove? (:mod:`page_edit`)
+page_create    page_id, name, page?             page_id, revision, already,
+                                                pages_revision
+page_copy      page_id, new_page_id, name?,     page_id, revision, already,
+               to_owner_watch_id? | to_self?    left_out, pages_revision
+page_remove    page_id                          pages_revision
+pages_arrange  order?, hide?, show?             pages_revision
+page_tiles_make entity_ids, page_id?            tiles, with a size, no place
+looks_list                                      looks: [{id, name, arrange}]
+looks_save     name?, arrange                   looks
+looks_delete   id                               looks
+============== ================================ ==============================
+
+``revision`` is the page's own, ``pages_revision`` that of this iPhone's pages
+record, 0 for none. Asked again with the id the iPhone made (an edit, a new
+page, a copy), nothing is done twice.
+
+A refusal is ``{"ok": false, "error", "reason", "message"}`` with nothing
+written: ``not_an_iphone`` and ``not_yours`` 403, ``not_found`` 404,
+``shared_with_others`` 409 with ``owners`` (the names of the devices that are
+not this person's: a change would reach them too), ``no_pages_record`` and
+``awaiting_move`` 409, ``invalid`` 400 and ``unavailable`` 503.
+
+The handlers take the view's op context and nothing else of the views, so
+they live, and are tested, on their own.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from homeassistant.helpers import device_registry as dr
+
+from .device_lookup import paired_device_name
+from .library import new_item_id
+from .looks_store import LooksStoreError
+from .new_tile import NewTileError, make_tiles
+from .notifications import is_iphone_entry, phone_watch_ids
+from .panel_access import device_may_take_item, owners_of_others
+from .watch_config_store import WatchConfigStoreError
+
+_STATUS = {
+    "not_an_iphone": 403,
+    "not_yours": 403,
+    "not_found": 404,
+    "shared_with_others": 409,
+    "no_pages_record": 409,
+    "awaiting_move": 409,
+    "invalid": 400,
+    "unavailable": 503,
+}
+
+
+class _Refused(Exception):
+    def __init__(self, code: str, reason: str, **more: Any) -> None:
+        super().__init__(reason)
+        self.code, self.reason, self.more = code, reason, more
+
+
+class _Call:
+    """One signed ask of an iPhone: whose pages it is about, and what the
+    person whose iPhone it is may change."""
+
+    def __init__(self, ctx: Any, admin: bool) -> None:
+        self.ctx = ctx
+        self.phone: str = ctx.watch_id
+        self.store = getattr(ctx.domain_data, "watch_config_store", None)
+        self.secrets = ctx.domain_data.widget_secret_store
+        self.admin = admin
+        self.watches = frozenset(phone_watch_ids(self.secrets.all_entries, self.phone))
+        self.owner = self.device("owner_watch_id") or self.phone
+
+    def field(self, name: str) -> Any:
+        return self.ctx.payload.get(name)
+
+    def device(self, name: str) -> str | None:
+        """The watch a field names, None for no such field."""
+        watch_id = self.field(name)
+        if watch_id is None:
+            return None
+        if not isinstance(watch_id, str) or watch_id not in self.watches:
+            raise _Refused("not_yours", "That watch is not one of this phone's watches.")
+        return watch_id
+
+    def ids(self, name: str) -> list[str]:
+        """A list of page ids a field holds, empty for no such field."""
+        held = self.field(name)
+        if held is None:
+            return []
+        if not isinstance(held, list) or not all(isinstance(page_id, str) for page_id in held):
+            raise _Refused("invalid", f"{name} must be a list of page ids")
+        return held
+
+    def names(self, owners: list[str]) -> list[str]:
+        """What a person calls these devices."""
+        registry = dr.async_get(self.ctx.hass)
+        return [paired_device_name(registry, self.secrets.get(owner), owner) for owner in owners]
+
+    def others(self, owners: list[str]) -> list[str]:
+        """The devices of ``owners`` a change would reach that are not this
+        person's (``panel_access.owners_of_others``)."""
+        return owners_of_others(
+            self.secrets,
+            self.phone,
+            self.ctx.user_id,
+            self.admin,
+            [owner for owner in owners if owner not in self.watches],
+        )
+
+    def may_take(self, owners: list[str]) -> bool:
+        return device_may_take_item(self.secrets, self.phone, self.ctx.user_id, self.admin, owners)
+
+    def with_pages_revision(self, reply: dict[str, Any]) -> dict[str, Any]:
+        return {**reply, "pages_revision": self.store.pages_revision(self.phone)}
+
+
+def _op(run: Callable[[_Call], dict[str, Any]], *, looks: bool = False) -> Callable[[Any], Awaitable[Any]]:
+    """The handler of one op: who asks, then ``run``, then the signed reply.
+    ``run`` never waits, so what it reads and writes is one change."""
+
+    async def handler(ctx: Any) -> Any:
+        try:
+            store = getattr(ctx.domain_data, "looks_store" if looks else "watch_config_store", None)
+            secrets = getattr(ctx.domain_data, "widget_secret_store", None)
+            if store is None or secrets is None:
+                raise _Refused("unavailable", "integration not ready")
+            if not is_iphone_entry(secrets.get(ctx.watch_id)):
+                raise _Refused("not_an_iphone", "Only a phone edits pages from its app.")
+            user = await ctx.hass.auth.async_get_user(ctx.user_id) if ctx.user_id else None
+            reply = run(_Call(ctx, bool(user is not None and user.is_active and user.is_admin)))
+        except _Refused as err:
+            return _refusal(ctx, err.code, err.reason, **err.more)
+        except (WatchConfigStoreError, LooksStoreError) as err:
+            return _refusal(ctx, err.code, err.message)
+        except NewTileError as err:
+            return _refusal(ctx, "invalid", str(err))
+        return ctx.signed_json({"ok": True, **reply})
+
+    handler.__name__ = f"op{run.__name__}"
+    handler.__doc__ = run.__doc__
+    return handler
+
+
+def _refusal(ctx: Any, code: str, reason: str, **more: Any) -> Any:
+    return ctx.signed_json(
+        {"ok": False, "error": code, "reason": reason, "message": reason, **more},
+        status=_STATUS.get(code, 400),
+    )
+
+
+def _pages_list(call: _Call) -> dict[str, Any]:
+    """One device's pages, in its order."""
+    entry = call.secrets.get(call.owner)
+    pages = []
+    for held in call.store.device_pages(call.owner):
+        owners = held["owners"]
+        pages.append(
+            {
+                **{
+                    key: held[key]
+                    for key in ("page_id", "name", "icon", "hidden", "revision", "tiles")
+                },
+                "editable": not call.others(owners),
+                "shared_with": call.names([owner for owner in owners if owner != call.owner]),
+            }
+        )
+    return {
+        "pages": pages,
+        "device_kind": "iphone" if call.owner == call.phone else "watch",
+        "screen_size": getattr(entry, "screen_size", None),
+        "app_version": getattr(entry, "app_version", None),
+    }
+
+
+def _page_get(call: _Call) -> dict[str, Any]:
+    """One page, or that the one the editor holds is still the newest."""
+    held = call.store.device_page(call.owner, call.field("page_id"))
+    since = call.field("since_revision")
+    if isinstance(since, int) and not isinstance(since, bool) and since == held["revision"]:
+        return {"unchanged": True, "revision": since}
+    return {
+        "page": held["page"],
+        "revision": held["revision"],
+        "device_kind": held["device_kind"],
+        "owners": call.names(held["owners"]),
+        "editable": not call.others(held["owners"]),
+    }
+
+
+def _page_edit(call: _Call) -> dict[str, Any]:
+    """An editor's changes, key by key (``WatchConfigStore.library_edit_page``).
+    A watch's page is changed in the library: the watch collects it as it
+    collects a panel's save, and until then shows as not up to date."""
+    held = call.store.device_page(call.owner, call.field("page_id"))
+    if others := call.others(held["owners"]):
+        raise _Refused(
+            "shared_with_others",
+            "Somebody else has this page too.",
+            owners=call.names(others),
+        )
+    result = call.store.library_edit_page(
+        held["item_id"], call.ctx.payload, writer=call.phone, updated_by=call.phone
+    )
+    return call.with_pages_revision(result)
+
+
+def _page_create(call: _Call) -> dict[str, Any]:
+    """A new page, last on the device."""
+    return call.with_pages_revision(
+        call.store.device_page_create(
+            call.owner,
+            call.field("page_id"),
+            call.field("name"),
+            call.field("page"),
+            updated_by=call.phone,
+            may_take=call.may_take,
+        )
+    )
+
+
+def _page_copy(call: _Call) -> dict[str, Any]:
+    """A copy of a page, on the same device, another watch or this iPhone. A
+    page somebody else has too can be copied: the copy is this person's own."""
+    watch = call.device("to_owner_watch_id")
+    to_self = call.field("to_self") is True
+    if watch is not None and to_self:
+        raise _Refused("invalid", "name one device for the copy")
+    return call.with_pages_revision(
+        call.store.device_page_copy(
+            call.owner,
+            call.field("page_id"),
+            call.phone if to_self else watch or call.owner,
+            call.field("new_page_id"),
+            call.field("name"),
+            updated_by=call.phone,
+            may_take=call.may_take,
+        )
+    )
+
+
+def _page_remove(call: _Call) -> dict[str, Any]:
+    """A page off this device. Other devices keep it."""
+    call.store.device_page_remove(call.owner, call.field("page_id"), updated_by=call.phone)
+    return call.with_pages_revision({})
+
+
+def _pages_arrange(call: _Call) -> dict[str, Any]:
+    """The device's pages in another order, some hidden or shown."""
+    call.store.device_pages_arrange(
+        call.owner, call.ids("order"), call.ids("hide"), call.ids("show"), updated_by=call.phone
+    )
+    return call.with_pages_revision({})
+
+
+def _page_tiles_make(call: _Call) -> dict[str, Any]:
+    """New tiles, dressed as the panel's Add tile dresses them. Nothing is
+    stored: the editor places them and adds them with an edit. With
+    ``page_id`` they take that page's theme."""
+    page_id = call.field("page_id")
+    page = None if page_id is None else call.store.device_page(call.owner, page_id)["page"]
+    return {"tiles": make_tiles(call.ctx.hass, call.field("entity_ids"), new_item_id, page)}
+
+
+# The home's own looks for a tile (``looks_store.py``). They are the
+# household's, as in the panel, and no page depends on one.
+
+
+def _looks_list(call: _Call) -> dict[str, Any]:
+    """Every look this home kept."""
+    return {"looks": call.ctx.domain_data.looks_store.list()}
+
+
+def _looks_save(call: _Call) -> dict[str, Any]:
+    """Keep a tile's arrangement under a name."""
+    call.ctx.domain_data.looks_store.save(call.field("name"), call.field("arrange"))
+    return _looks_list(call)
+
+
+def _looks_delete(call: _Call) -> dict[str, Any]:
+    """Forget a look. A tile that has it keeps it."""
+    look_id = call.field("id")
+    if not isinstance(look_id, str):
+        raise _Refused("invalid", "id must be the id of a look")
+    call.ctx.domain_data.looks_store.delete(look_id)
+    return _looks_list(call)
+
+
+op_pages_list = _op(_pages_list)
+op_page_get = _op(_page_get)
+op_page_edit = _op(_page_edit)
+op_page_create = _op(_page_create)
+op_page_copy = _op(_page_copy)
+op_page_remove = _op(_page_remove)
+op_pages_arrange = _op(_pages_arrange)
+op_page_tiles_make = _op(_page_tiles_make)
+op_looks_list = _op(_looks_list, looks=True)
+op_looks_save = _op(_looks_save, looks=True)
+op_looks_delete = _op(_looks_delete, looks=True)

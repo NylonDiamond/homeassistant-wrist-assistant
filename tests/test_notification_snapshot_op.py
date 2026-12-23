@@ -319,7 +319,7 @@ def test_the_op_is_in_the_dispatch_table() -> None:
         and isinstance(node.target, ast.Name)
         and node.target.id == "_OP_HANDLERS"
     )
-    entries = {k.value: v.id for k, v in zip(table.keys, table.values, strict=True)}
+    entries = {k.value: ast.unparse(v) for k, v in zip(table.keys, table.values, strict=True)}
     assert entries["notification_snapshot"] == "_op_notification_snapshot"
 
 

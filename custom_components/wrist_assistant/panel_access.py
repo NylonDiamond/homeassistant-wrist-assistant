@@ -142,7 +142,8 @@ def owners_of_others(
     whose device signs the request: an item may be changed only when every
     device that has it is theirs, as in the panel (``require_owner`` over all
     of them), since the change reaches each one. None for an administrator's
-    device. A device the secret store does not know is nobody's."""
+    device. A device the secret store does not know is nobody's. An item no
+    device has is an administrator's; the caller sees to that."""
     if is_admin_user:
         return []
     return [
@@ -151,21 +152,6 @@ def owners_of_others(
         if owner != device_id
         and (secrets is None or not _device_shares_user(secrets, device_id, user_id, owner))
     ]
-
-
-def device_may_change_item(
-    secrets: Any,
-    device_id: str,
-    user_id: str | None,
-    is_admin_user: bool,
-    owners: list[str],
-) -> bool:
-    """Whether a device's signed op may change a library item, which reaches
-    every device that has it (:func:`owners_of_others`). One no device has is
-    an administrator's."""
-    if not owners:
-        return is_admin_user
-    return not owners_of_others(secrets, device_id, user_id, is_admin_user, owners)
 
 
 def require_owner(

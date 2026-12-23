@@ -89,6 +89,7 @@ except ImportError:
     # Earlier releases define it in the auth middleware module.
     from homeassistant.components.http.auth import async_user_not_allowed_do_auth
 
+from . import page_editor_ops
 from .audio_upload import MAX_UPLOAD_SIZE, async_cleanup_clips, async_save_clip
 from .bundle_ops import (
     BundleRequestError,
@@ -8521,6 +8522,18 @@ _OP_HANDLERS: dict[str, Any] = {
     # Ready-made Room and Music pages (ready_page.py).
     "ready_page_choices": _op_ready_page_choices,
     "ready_page_add": _op_ready_page_add,
+    # The iPhone's page editor (page_editor_ops.py).
+    "pages_list": page_editor_ops.op_pages_list,
+    "page_get": page_editor_ops.op_page_get,
+    "page_edit": page_editor_ops.op_page_edit,
+    "page_create": page_editor_ops.op_page_create,
+    "page_copy": page_editor_ops.op_page_copy,
+    "page_remove": page_editor_ops.op_page_remove,
+    "pages_arrange": page_editor_ops.op_pages_arrange,
+    "page_tiles_make": page_editor_ops.op_page_tiles_make,
+    "looks_list": page_editor_ops.op_looks_list,
+    "looks_save": page_editor_ops.op_looks_save,
+    "looks_delete": page_editor_ops.op_looks_delete,
     # A new iPhone's starter page, and the same page on its watch
     # (starter_page.py).
     "starter_page_make": _op_starter_page_make,
