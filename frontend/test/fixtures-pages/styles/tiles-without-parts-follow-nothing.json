@@ -1,0 +1,171 @@
+{
+  "name": "tiles without parts follow nothing",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "styles": {
+      "page": {
+        "color": "#5b8def",
+        "showLabel": false
+      },
+      "kinds": {
+        "camera": {
+          "color": "#f2b134"
+        }
+      }
+    },
+    "items": [
+      {
+        "id": "t",
+        "entityId": "template.1",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "color": "#d94f70"
+      },
+      {
+        "id": "d",
+        "entityId": "designer.1",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      },
+      {
+        "id": "h",
+        "entityId": "divider.line.light",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "own": [
+          "color"
+        ]
+      },
+      {
+        "id": "s",
+        "entityId": "spacer.1",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      },
+      {
+        "id": "pic",
+        "entityId": "camera.door",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "cameraDisplayMode": "preview"
+      },
+      {
+        "id": "many",
+        "entityId": "multicam.1",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "cameraDisplayMode": "preview"
+      },
+      {
+        "id": "icon",
+        "entityId": "camera.yard",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "cameraDisplayMode": "icon"
+      },
+      {
+        "id": "cams",
+        "entityId": "multicam.2",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "cameraDisplayMode": "icon"
+      }
+    ]
+  },
+  "resolved": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "t",
+        "entityId": "template.1",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "color": "#d94f70"
+      },
+      {
+        "id": "d",
+        "entityId": "designer.1",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      },
+      {
+        "id": "h",
+        "entityId": "divider.line.light",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      },
+      {
+        "id": "s",
+        "entityId": "spacer.1",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      },
+      {
+        "id": "pic",
+        "entityId": "camera.door",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "cameraDisplayMode": "preview"
+      },
+      {
+        "id": "many",
+        "entityId": "multicam.1",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "cameraDisplayMode": "preview"
+      },
+      {
+        "id": "icon",
+        "entityId": "camera.yard",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "cameraDisplayMode": "icon",
+        "color": "#f2b134",
+        "showLabel": false
+      },
+      {
+        "id": "cams",
+        "entityId": "multicam.2",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "cameraDisplayMode": "icon",
+        "color": "#5b8def",
+        "showLabel": false
+      }
+    ]
+  }
+}

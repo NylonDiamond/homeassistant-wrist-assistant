@@ -1,0 +1,59 @@
+{
+  "name": "null for an optional key takes it out",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "styles": {
+      "kinds": {
+        "light": {
+          "dimWhenOff": null,
+          "tileControl": null,
+          "patternScale": null
+        }
+      }
+    },
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "dimWhenOff": false,
+        "tileControl": "slider",
+        "patternScale": 2
+      },
+      {
+        "id": "shelf",
+        "entityId": "light.shelf",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      }
+    ]
+  },
+  "resolved": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      },
+      {
+        "id": "shelf",
+        "entityId": "light.shelf",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      }
+    ]
+  }
+}

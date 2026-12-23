@@ -1,0 +1,135 @@
+{
+  "name": "null in a kind is the default, not the page's",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "styles": {
+      "page": {
+        "color": "#5b8def",
+        "arrange": {
+          "v": 1,
+          "parts": {
+            "icon": {
+              "spot": "tl"
+            },
+            "state": {
+              "spot": "tr"
+            },
+            "name": {
+              "spot": "bl"
+            }
+          }
+        },
+        "glyphColorHex": "#ffffff"
+      },
+      "kinds": {
+        "light": {
+          "color": null,
+          "arrange": null
+        }
+      }
+    },
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "color": "#d94f70",
+        "arrange": {
+          "v": 1,
+          "parts": {
+            "icon": {
+              "hidden": true
+            },
+            "state": {
+              "spot": "mc",
+              "scale": 1.5
+            }
+          },
+          "flow": {
+            "parts": {
+              "icon": {
+                "hidden": true
+              },
+              "state": {
+                "spot": "mc",
+                "scale": 1.9,
+                "bold": true
+              },
+              "name": {
+                "spot": "bc"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "shelf",
+        "entityId": "light.shelf",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      },
+      {
+        "id": "tv",
+        "entityId": "switch.tv",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      }
+    ]
+  },
+  "resolved": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "glyphColorHex": "#ffffff"
+      },
+      {
+        "id": "shelf",
+        "entityId": "light.shelf",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "glyphColorHex": "#ffffff"
+      },
+      {
+        "id": "tv",
+        "entityId": "switch.tv",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "color": "#5b8def",
+        "arrange": {
+          "v": 1,
+          "parts": {
+            "icon": {
+              "spot": "tl"
+            },
+            "state": {
+              "spot": "tr"
+            },
+            "name": {
+              "spot": "bl"
+            }
+          }
+        },
+        "glyphColorHex": "#ffffff"
+      }
+    ]
+  }
+}

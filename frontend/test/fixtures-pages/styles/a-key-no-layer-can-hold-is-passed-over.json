@@ -1,0 +1,51 @@
+{
+  "name": "a key no layer can hold is passed over",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "styles": {
+      "page": {
+        "customLabel": "X",
+        "colSpan": 12,
+        "color": "#5b8def"
+      },
+      "kinds": {
+        "light": {
+          "entityId": "light.other"
+        }
+      },
+      "rooms": {
+        "den": {
+          "color": "#000000"
+        }
+      }
+    },
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "customLabel": "Sofa"
+      }
+    ]
+  },
+  "resolved": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "customLabel": "Sofa",
+        "color": "#5b8def"
+      }
+    ]
+  }
+}

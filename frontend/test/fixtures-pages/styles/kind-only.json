@@ -1,0 +1,78 @@
+{
+  "name": "kind only",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "styles": {
+      "kinds": {
+        "light": {
+          "color": "#f2b134",
+          "tileControl": "slider"
+        }
+      }
+    },
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "color": "#d94f70"
+      },
+      {
+        "id": "shelf",
+        "entityId": "light.shelf",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      },
+      {
+        "id": "tv",
+        "entityId": "switch.tv",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "color": "#d94f70"
+      }
+    ]
+  },
+  "resolved": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "color": "#f2b134",
+        "tileControl": "slider"
+      },
+      {
+        "id": "shelf",
+        "entityId": "light.shelf",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "color": "#f2b134",
+        "tileControl": "slider"
+      },
+      {
+        "id": "tv",
+        "entityId": "switch.tv",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "color": "#d94f70"
+      }
+    ]
+  }
+}

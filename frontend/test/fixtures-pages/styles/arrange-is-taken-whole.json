@@ -1,0 +1,251 @@
+{
+  "name": "arrange is taken whole",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "styles": {
+      "page": {
+        "arrange": {
+          "v": 1,
+          "parts": {
+            "icon": {
+              "hidden": true
+            },
+            "state": {
+              "spot": "mc",
+              "scale": 1.5
+            }
+          },
+          "flow": {
+            "parts": {
+              "icon": {
+                "hidden": true
+              },
+              "state": {
+                "spot": "mc",
+                "scale": 1.9,
+                "bold": true
+              },
+              "name": {
+                "spot": "bc"
+              }
+            }
+          }
+        }
+      },
+      "kinds": {
+        "light": {
+          "arrange": {
+            "v": 1,
+            "parts": {
+              "icon": {
+                "spot": "tl"
+              },
+              "state": {
+                "spot": "tr"
+              },
+              "name": {
+                "spot": "bl"
+              }
+            }
+          }
+        }
+      }
+    },
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "arrange": {
+          "v": 1,
+          "parts": {
+            "icon": {
+              "hidden": true
+            },
+            "state": {
+              "spot": "mc",
+              "scale": 1.5
+            }
+          },
+          "flow": {
+            "parts": {
+              "icon": {
+                "hidden": true
+              },
+              "state": {
+                "spot": "mc",
+                "scale": 1.9,
+                "bold": true
+              },
+              "name": {
+                "spot": "bc"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "shelf",
+        "entityId": "light.shelf",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "arrange": {
+          "v": 1,
+          "parts": {
+            "icon": {
+              "hidden": true
+            },
+            "state": {
+              "spot": "mc",
+              "scale": 1.5
+            }
+          },
+          "flow": {
+            "parts": {
+              "icon": {
+                "hidden": true
+              },
+              "state": {
+                "spot": "mc",
+                "scale": 1.9,
+                "bold": true
+              },
+              "name": {
+                "spot": "bc"
+              }
+            }
+          }
+        },
+        "own": [
+          "arrange"
+        ]
+      },
+      {
+        "id": "tv",
+        "entityId": "switch.tv",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "arrange": {
+          "v": 1,
+          "parts": {
+            "icon": {
+              "spot": "tl"
+            },
+            "state": {
+              "spot": "tr"
+            },
+            "name": {
+              "spot": "bl"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "resolved": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "arrange": {
+          "v": 1,
+          "parts": {
+            "icon": {
+              "spot": "tl"
+            },
+            "state": {
+              "spot": "tr"
+            },
+            "name": {
+              "spot": "bl"
+            }
+          }
+        }
+      },
+      {
+        "id": "shelf",
+        "entityId": "light.shelf",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "arrange": {
+          "v": 1,
+          "parts": {
+            "icon": {
+              "hidden": true
+            },
+            "state": {
+              "spot": "mc",
+              "scale": 1.5
+            }
+          },
+          "flow": {
+            "parts": {
+              "icon": {
+                "hidden": true
+              },
+              "state": {
+                "spot": "mc",
+                "scale": 1.9,
+                "bold": true
+              },
+              "name": {
+                "spot": "bc"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "tv",
+        "entityId": "switch.tv",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "arrange": {
+          "v": 1,
+          "parts": {
+            "icon": {
+              "hidden": true
+            },
+            "state": {
+              "spot": "mc",
+              "scale": 1.5
+            }
+          },
+          "flow": {
+            "parts": {
+              "icon": {
+                "hidden": true
+              },
+              "state": {
+                "spot": "mc",
+                "scale": 1.9,
+                "bold": true
+              },
+              "name": {
+                "spot": "bc"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "name": "the rest of the page stays",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "theme": "neonLagoon",
+    "fitToScreen": true,
+    "groups": [
+      {
+        "id": "g",
+        "name": "Den"
+      }
+    ],
+    "futureKey": 1,
+    "styles": {
+      "page": {
+        "color": "#5b8def"
+      }
+    },
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "groupId": "g",
+        "showWhen": null,
+        "futureKey": {
+          "a": [
+            1,
+            2
+          ]
+        }
+      }
+    ]
+  },
+  "resolved": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "theme": "neonLagoon",
+    "fitToScreen": true,
+    "groups": [
+      {
+        "id": "g",
+        "name": "Den"
+      }
+    ],
+    "futureKey": 1,
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "groupId": "g",
+        "showWhen": null,
+        "futureKey": {
+          "a": [
+            1,
+            2
+          ]
+        },
+        "color": "#5b8def"
+      }
+    ]
+  }
+}

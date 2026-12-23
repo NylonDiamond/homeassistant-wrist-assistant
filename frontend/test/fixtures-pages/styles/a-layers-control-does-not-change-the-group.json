@@ -1,0 +1,64 @@
+{
+  "name": "a layer's control does not change the group",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "styles": {
+      "kinds": {
+        "player": {
+          "tileControl": "speaker",
+          "color": "#5b8def"
+        },
+        "speaker": {
+          "tileControl": "slider",
+          "color": "#f2b134"
+        }
+      }
+    },
+    "items": [
+      {
+        "id": "tv",
+        "entityId": "media_player.tv",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      },
+      {
+        "id": "kitchen",
+        "entityId": "media_player.kitchen",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileControl": "speaker"
+      }
+    ]
+  },
+  "resolved": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "tv",
+        "entityId": "media_player.tv",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileControl": "speaker",
+        "color": "#5b8def"
+      },
+      {
+        "id": "kitchen",
+        "entityId": "media_player.kitchen",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileControl": "slider",
+        "color": "#f2b134"
+      }
+    ]
+  }
+}

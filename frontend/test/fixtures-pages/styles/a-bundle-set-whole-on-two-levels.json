@@ -1,0 +1,145 @@
+{
+  "name": "a bundle set whole on two levels",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "styles": {
+      "page": {
+        "borderStyle": "line",
+        "borderThickness": "medium",
+        "borderLineStyle": "dashed",
+        "borderColor": "#ffffff",
+        "borderGlow": 0.5,
+        "borderAnimation": "none",
+        "borderAnimationSpeed": 1,
+        "borderAnimationIntensity": 1,
+        "borderAnimationSize": 1,
+        "borderActiveOnly": false
+      },
+      "kinds": {
+        "light": {
+          "borderStyle": "none",
+          "borderThickness": "extraThin",
+          "borderLineStyle": "solid",
+          "borderColor": null,
+          "borderGlow": 0,
+          "borderAnimation": "none",
+          "borderAnimationSpeed": 1,
+          "borderAnimationIntensity": 1,
+          "borderAnimationSize": 1,
+          "borderActiveOnly": true
+        }
+      }
+    },
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "borderColor": "#d94f70",
+        "borderThickness": "thick"
+      },
+      {
+        "id": "tv",
+        "entityId": "switch.tv",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "borderStyle": "none"
+      },
+      {
+        "id": "door",
+        "entityId": "lock.door",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "borderStyle": "animate",
+        "borderThickness": "medium",
+        "borderLineStyle": "dashed",
+        "borderColor": "#d94f70",
+        "borderGlow": 0.5,
+        "borderAnimation": "pulse",
+        "borderAnimationSpeed": 1,
+        "borderAnimationIntensity": 1,
+        "borderAnimationSize": 1,
+        "borderActiveOnly": false,
+        "own": [
+          "borderStyle",
+          "borderThickness",
+          "borderLineStyle",
+          "borderColor",
+          "borderGlow",
+          "borderAnimation",
+          "borderAnimationSpeed",
+          "borderAnimationIntensity",
+          "borderAnimationSize",
+          "borderActiveOnly"
+        ]
+      }
+    ]
+  },
+  "resolved": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "borderThickness": "extraThin",
+        "borderStyle": "none",
+        "borderLineStyle": "solid",
+        "borderGlow": 0,
+        "borderAnimation": "none",
+        "borderAnimationSpeed": 1,
+        "borderAnimationIntensity": 1,
+        "borderAnimationSize": 1,
+        "borderActiveOnly": true
+      },
+      {
+        "id": "tv",
+        "entityId": "switch.tv",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "borderStyle": "line",
+        "borderThickness": "medium",
+        "borderLineStyle": "dashed",
+        "borderColor": "#ffffff",
+        "borderGlow": 0.5,
+        "borderAnimation": "none",
+        "borderAnimationSpeed": 1,
+        "borderAnimationIntensity": 1,
+        "borderAnimationSize": 1,
+        "borderActiveOnly": false
+      },
+      {
+        "id": "door",
+        "entityId": "lock.door",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "borderStyle": "animate",
+        "borderThickness": "medium",
+        "borderLineStyle": "dashed",
+        "borderColor": "#d94f70",
+        "borderGlow": 0.5,
+        "borderAnimation": "pulse",
+        "borderAnimationSpeed": 1,
+        "borderAnimationIntensity": 1,
+        "borderAnimationSize": 1,
+        "borderActiveOnly": false
+      }
+    ]
+  }
+}

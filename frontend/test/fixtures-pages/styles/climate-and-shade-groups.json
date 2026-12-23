@@ -1,0 +1,126 @@
+{
+  "name": "climate and shade groups",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "styles": {
+      "kinds": {
+        "climate": {
+          "color": "#e07a3f"
+        },
+        "shade": {
+          "tileControl": "steps"
+        }
+      }
+    },
+    "items": [
+      {
+        "id": "a",
+        "entityId": "climate.home",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      },
+      {
+        "id": "b",
+        "entityId": "water_heater.tank",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      },
+      {
+        "id": "c",
+        "entityId": "humidifier.den",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      },
+      {
+        "id": "d",
+        "entityId": "cover.left",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      },
+      {
+        "id": "e",
+        "entityId": "valve.garden",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      },
+      {
+        "id": "f",
+        "entityId": "fan.den",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      }
+    ]
+  },
+  "resolved": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "a",
+        "entityId": "climate.home",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "color": "#e07a3f"
+      },
+      {
+        "id": "b",
+        "entityId": "water_heater.tank",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "color": "#e07a3f"
+      },
+      {
+        "id": "c",
+        "entityId": "humidifier.den",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "color": "#e07a3f"
+      },
+      {
+        "id": "d",
+        "entityId": "cover.left",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileControl": "steps"
+      },
+      {
+        "id": "e",
+        "entityId": "valve.garden",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileControl": "steps"
+      },
+      {
+        "id": "f",
+        "entityId": "fan.den",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      }
+    ]
+  }
+}

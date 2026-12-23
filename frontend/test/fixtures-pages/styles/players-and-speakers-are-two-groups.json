@@ -1,0 +1,126 @@
+{
+  "name": "players and speakers are two groups",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "styles": {
+      "kinds": {
+        "player": {
+          "color": "#5b8def",
+          "tileControl": "player"
+        },
+        "speaker": {
+          "color": "#f2b134"
+        }
+      }
+    },
+    "items": [
+      {
+        "id": "tv",
+        "entityId": "media_player.tv",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      },
+      {
+        "id": "den",
+        "entityId": "media_player.den",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileControl": "slider"
+      },
+      {
+        "id": "kitchen",
+        "entityId": "media_player.kitchen",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileControl": "speaker"
+      },
+      {
+        "id": "hub",
+        "entityId": "music_hub.1",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileControl": "search",
+        "own": [
+          "tileControl"
+        ]
+      },
+      {
+        "id": "bath",
+        "entityId": "media_player.bath",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileControl": "speaker",
+        "own": [
+          "tileControl"
+        ]
+      }
+    ]
+  },
+  "resolved": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "tv",
+        "entityId": "media_player.tv",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "color": "#5b8def",
+        "tileControl": "player"
+      },
+      {
+        "id": "den",
+        "entityId": "media_player.den",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileControl": "player",
+        "color": "#5b8def"
+      },
+      {
+        "id": "kitchen",
+        "entityId": "media_player.kitchen",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileControl": "speaker",
+        "color": "#f2b134"
+      },
+      {
+        "id": "hub",
+        "entityId": "music_hub.1",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileControl": "search",
+        "color": "#5b8def"
+      },
+      {
+        "id": "bath",
+        "entityId": "media_player.bath",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileControl": "speaker",
+        "color": "#f2b134"
+      }
+    ]
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "name": "null for a required key writes its default",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "styles": {
+      "page": {
+        "tileAnimation": null,
+        "showLabel": null,
+        "stateValueLabelStyle": null,
+        "borderActiveOnly": null,
+        "iconTapAnimation": null,
+        "colorOpacity": null
+      }
+    },
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileAnimation": "aurora",
+        "showLabel": false,
+        "stateValueLabelStyle": "Pill",
+        "borderActiveOnly": false,
+        "iconTapAnimation": "bounce",
+        "colorOpacity": 0.4
+      },
+      {
+        "id": "tv",
+        "entityId": "switch.tv",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      }
+    ]
+  },
+  "resolved": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileAnimation": "none",
+        "showLabel": true,
+        "stateValueLabelStyle": "Plain",
+        "borderActiveOnly": true,
+        "iconTapAnimation": "replace",
+        "colorOpacity": 1
+      },
+      {
+        "id": "tv",
+        "entityId": "switch.tv",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileAnimation": "none",
+        "showLabel": true,
+        "stateValueLabelStyle": "Plain",
+        "borderActiveOnly": true,
+        "iconTapAnimation": "replace",
+        "colorOpacity": 1
+      }
+    ]
+  }
+}

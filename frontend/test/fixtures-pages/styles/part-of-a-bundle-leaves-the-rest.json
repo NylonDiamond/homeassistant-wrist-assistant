@@ -1,0 +1,53 @@
+{
+  "name": "part of a bundle leaves the rest",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "styles": {
+      "page": {
+        "tileAnimation": "none"
+      },
+      "kinds": {
+        "light": {
+          "backgroundPattern": "dots",
+          "patternColor": "#ffffff"
+        }
+      }
+    },
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileAnimation": "aurora",
+        "animationSpeed": 2,
+        "animationColor": "#d94f70",
+        "backgroundPattern": "none",
+        "patternOpacity": 0.5
+      }
+    ]
+  },
+  "resolved": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "sofa",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4,
+        "tileAnimation": "none",
+        "animationSpeed": 2,
+        "animationColor": "#d94f70",
+        "backgroundPattern": "dots",
+        "patternOpacity": 0.5,
+        "patternColor": "#ffffff"
+      }
+    ]
+  }
+}
