@@ -6,6 +6,7 @@
 // the two together; each has a test of the same remote page.
 
 import { tileEntityId, tileGeometry, tileKind, watchPageTiles, WATCH_GRID_SPACING, type WatchPage, type WatchPageLayout, type WatchPageTile, type WatchScreen } from "./model.js";
+import { normalizeTileArrange } from "./one-look/arrange.js";
 
 /** An empty row never goes under this share of a normal row. */
 export const FIT_EMPTY_ROW_FLOOR = 0.25;
@@ -144,7 +145,8 @@ export function fitDrawnTile(tile: WatchPageTile, height: number, natural: numbe
   if (kind === "spacer" || kind === "divider" || height >= natural * g.rowSpan + spacing * (g.rowSpan - 1) - 0.01) return tile;
   const drawn = fitDrawnRowSpan(height, natural, spacing);
   const copy: WatchPageTile = { ...tile, rowSpan: drawn, fittedCellHeight: height };
-  if (fitDropsArrange(g.rowSpan, drawn)) delete copy.arrange;
+  // A flow has places of its own on a short tile, so it stays.
+  if (fitDropsArrange(g.rowSpan, drawn) && normalizeTileArrange(tile.arrange)?.flow === undefined) delete copy.arrange;
   return copy;
 }
 

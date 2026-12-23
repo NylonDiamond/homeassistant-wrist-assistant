@@ -25,7 +25,7 @@ import { watchTileMaxIconSize } from "../tile-settings-model.js";
 import { findWatchCatalogEntry, watchLibraryTarget, type WatchCatalog } from "../catalog.js";
 import { isWatchTvRemote } from "../special-model.js";
 import { watchMediaArtwork, watchSensorChart } from "../phone-keys-model.js";
-import { type WatchControlRect, watchControlSymbol, watchPlayerPlaces, watchPlayerTarget, watchStepPlaces, watchStepTarget, watchTileControl, watchTileControlFits, watchTileIsSlider, watchTileSliderTarget } from "../tile-control-model.js";
+import { type WatchControlRect, type WatchPlayerTarget, type WatchSliderTarget, type WatchStepTarget, watchControlSymbol, watchPlayerPlaces, watchPlayerTarget, watchStepPlaces, watchStepTarget, watchTileControl, watchTileControlFits, watchTileIsSlider, watchTileSliderTarget } from "../tile-control-model.js";
 import {
   type WatchPagePreviewInput,
   type WatchSpecialLook,
@@ -110,10 +110,15 @@ import {
   resolveOneLookLayout,
 } from "./layout.js";
 import { ONE_LOOK_FONT_FAMILIES, ONE_LOOK_OWN_FAMILY, oneLookCssWeight, oneLookMeasurer, oneLookSymbolImage } from "./measurer.js";
-import { type OneLookArranged, arrangeHidesText, normalizeTileArrange, oneLookArrangeLayout } from "./arrange.js";
+import { type ArrangeAlign, type OneLookArranged, type TileArrange, arrangeHidesText, normalizeTileArrange, oneLookArrangeLayout } from "./arrange.js";
+import type { FlowPlaced } from "./arrange-flow.js";
+import {
+  type ControlFlowTile, type FlowText, type OneLookTileFlow,
+  fittedSize, flowCut, flowIconBox, flowReservedState, plainTileFlow, playerFlow, playerSizes, sliderFlow, sliderSizes, stepSizes, stepsFlow, stepWords,
+} from "./tile-flow.js";
 import { type OneLookPhotoLight, oneLookGlowColour, oneLookLightPlacement } from "./glow.js";
 import { type OneLookTint, oneLookTintIsWhite, oneLookTintOf, oneLookTintRGB8 } from "./tint.js";
-import { NO_STATE, ONE_LOOK_FRACTION_SCALE, type OneLookTextWeight, type StateFit, type StateLine, type TextMeasurer, glyphAspectOf, glyphExtentOf, oneLookFigureRuns } from "./text.js";
+import { NO_STATE, ONE_LOOK_FRACTION_SCALE, type OneLookTextWeight, OneLookTextFitter, type StateFit, type StateLine, type TextMeasurer, glyphAspectOf, glyphExtentOf, measureDesign, oneLookFigureRuns } from "./text.js";
 
 /** Which of a tile's own parts are left undrawn: the glyph (its icon or a
  * person's photo, and the glow with it), the name, and the state line. */
@@ -246,6 +251,11 @@ export interface OneLookPreviewModel {
    * where its listed parts are drawn, at what size, and which are hidden.
    * Undefined for Default, and in every other layout, which ignores it. */
   arrange?: OneLookArranged;
+  /** The tile's flow (`arrange.flow`) laid out: where its icon, name, value
+   * and note are drawn, on any size and on a tile with buttons of its own.
+   * `arrange` then holds only the bar and the button. Undefined without
+   * one, and on a tile whose picture or chart fills it. */
+  flow?: OneLookTileFlow;
   /** A light's tint from its live state (`tint.ts`): the colour its On
    * photo and its Clear look's glow take, and their level. Only for a
    * tile of the `light` domain. */
@@ -825,7 +835,12 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
     && (ks.role.kind === "light" || ks.keepsBarRoom || ks.barLevel !== undefined);
   // A short tile whose layout hides its text is only an icon: the layout gets
   // no text, and draws it centred.
-  const onlyIcon = rowSpan < ONE_LOOK_STRIP_ROWS && arrangeHidesText(normalizeTileArrange(tile.arrange));
+  const key = normalizeTileArrange(tile.arrange);
+  const onlyIcon = rowSpan < ONE_LOOK_STRIP_ROWS && arrangeHidesText(key);
+  // A flow draws on its own, over the sizes of the tile's own layout, made
+  // with the widest its level gets so an icon keeps its size with it.
+  const flows = centred && key?.flow !== undefined;
+  const flowState = ks.bigValue !== undefined && ks.stateWithoutBig !== undefined ? ks.stateWithoutBig : ks.state;
   const lightPhoto = cutout !== undefined && ks.role.kind === "light";
   const init: OneLookLayoutInputInit = {
     device,
@@ -833,14 +848,14 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
     colSpan,
     rowSpan,
     name: onlyIcon ? "" : name,
-    state: onlyIcon ? NO_STATE : ks.state,
+    state: onlyIcon ? NO_STATE : flows ? flowReservedState(flowState, ks.role.kind === "light") : ks.state,
     hasIcon: base !== "" || photo !== undefined || cutout !== undefined,
     accessory: ks.accessory,
     isChart,
-    ...(ks.bigValue === undefined || onlyIcon ? {} : { bigValue: ks.bigValue }),
+    ...(ks.bigValue === undefined || onlyIcon || flows ? {} : { bigValue: ks.bigValue }),
     centred,
     topBar: centred && reservesBar,
-    ownLayout: platform === "phone" && centred && normalizeTileArrange(tile.arrange) !== undefined,
+    ownLayout: platform === "phone" && centred && key !== undefined && !flows,
     // A cut-out photo is laid out by its own aspect, not the icon's (a wide
     // photo must not rise beside the state as a narrow bulb may).
     glyphAspect: !centred ? 1 : cutout !== undefined ? oneLookCutoutAspect(cutout.aspect) : glyphAspectOf(measurer, base),
@@ -854,7 +869,7 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
   let layout = resolveOneLookLayout(init, measurer);
   // A wide weather tile's big value that found no room: laid out again with
   // the state that stands in for it.
-  if (!onlyIcon && ks.bigValue !== undefined && layout.bigValue === undefined && ks.stateWithoutBig !== undefined && !sameLine(ks.stateWithoutBig, ks.state)) {
+  if (!onlyIcon && !flows && ks.bigValue !== undefined && layout.bigValue === undefined && ks.stateWithoutBig !== undefined && !sameLine(ks.stateWithoutBig, ks.state)) {
     const again: OneLookLayoutInputInit = { ...init, state: ks.stateWithoutBig };
     delete (again as { bigValue?: unknown }).bigValue;
     layout = resolveOneLookLayout(again, measurer);
@@ -884,7 +899,15 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
     ...(fillLevel === undefined ? {} : { fillLevel }),
   }), { isLight, active: isLitRole || ks.isOn === true || (!isLight && !ks.isCalm && !lowBattery), off: ks.isOff === true && !isLight });
   const barValue = oneLookBarValue(ks);
-  const arrange = oneLookArrangeLayout(layout, normalizeTileArrange(tile.arrange));
+  const flow = key?.flow === undefined ? undefined : controlFlowOf(f, { kind: ks, name, icon, style }, key, measurer)
+    ?? (!centred ? undefined : plainTileFlow({
+      device, size: layout.size, rowSpan, native: layout, style, name, state: ks.stateHidden ? NO_STATE : flowState,
+      isLight, topBar: reservesBar,
+      ...(!init.hasIcon ? {} : { icon: { aspect: init.glyphAspect ?? 1, ...(cutout !== undefined ? { photo: "cutout" as const } : photo !== undefined ? { photo: "person" as const } : {}) } }),
+    }, key, measurer));
+  const arrange = flow === undefined ? oneLookArrangeLayout(layout, key)
+    : flow.bar === undefined && flow.button === undefined ? undefined
+    : { ...(flow.bar === undefined ? {} : { bar: flow.bar }), ...(flow.button === undefined ? {} : { button: flow.button }) };
   // Only a light is tinted, from its live colour and brightness.
   const tint = kind === "light" && !ks.placeholder ? oneLookTintOf(entity?.attributes) : undefined;
   return {
@@ -898,8 +921,65 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
     decorated: !ks.placeholder && picture !== "camera",
     colSpan, rowSpan, layout, palette,
     ...(arrange === undefined ? {} : { arrange }),
+    ...(flow === undefined ? {} : { flow }),
     ...(tint === undefined ? {} : { tint }),
   };
+}
+
+/** What a slider tile's level is now, or undefined for a tile that draws as a
+ * button: another control, too small, a TV, or an entity with no level. */
+function sliderTargetOf(f: OneLookTileFaceInput, isUnavailable: boolean): WatchSliderTarget | undefined {
+  const { tile, input } = f;
+  if (isUnavailable) return undefined;
+  // The tile's own size, as the app reads it, not the drawn cell's.
+  const spans = tileGeometry(tile);
+  if (!watchTileIsSlider(tile, spans.colSpan, spans.rowSpan)) return undefined;
+  const entityId = tileEntityId(tile);
+  if (tileKind(entityId) === "media_player" && isWatchTvRemote(entityId, input.states)) return undefined;
+  return watchTileSliderTarget(tile, input.states);
+}
+
+/** What a tile's two buttons do now, or undefined for a tile without them. */
+function stepTargetOf(f: OneLookTileFaceInput, isUnavailable: boolean): WatchStepTarget | undefined {
+  const { tile, input } = f;
+  const spans = tileGeometry(tile);
+  if (watchTileControl(tile) !== "steps" || !watchTileControlFits("steps", spans.colSpan, spans.rowSpan)) return undefined;
+  const entityId = tileEntityId(tile);
+  const entity = entityOf(input.states, entityId);
+  return entity === undefined || isUnavailable ? undefined : watchStepTarget(tileKind(entityId), entity);
+}
+
+/** What a player tile plays, or undefined for a tile that is not one. */
+function playerTargetOf(f: OneLookTileFaceInput): WatchPlayerTarget | undefined {
+  const { tile, input } = f;
+  const spans = tileGeometry(tile);
+  if (watchTileControl(tile) !== "player" || !watchTileControlFits("player", spans.colSpan, spans.rowSpan)) return undefined;
+  return isWatchTvRemote(tileEntityId(tile), input.states) ? undefined : watchPlayerTarget(tile, input.states, watchPreviewTileLabel(tile, input));
+}
+
+/** The flow of a tile with a slider, two buttons or a player on it, or
+ * undefined for a tile that draws as a button. */
+function controlFlowOf(f: OneLookTileFaceInput, tile: { kind: OneLookKindState; name: string; icon: string; style: OneLookTileStyle }, key: TileArrange, measurer: TextMeasurer): OneLookTileFlow | undefined {
+  const control = watchTileControl(f.tile);
+  const face = (symbol: string): ControlFlowTile => ({
+    size: { width: f.width, height: f.height }, rowSpan: tileGeometry(f.tile).rowSpan, style: tile.style, device: f.device,
+    name: tile.name, symbol, aspect: glyphAspectOf(measurer, symbol),
+  });
+  if (control === "slider" || control === "speaker") {
+    const target = sliderTargetOf(f, tile.kind.isUnavailable);
+    if (target === undefined) return undefined;
+    const photo = tile.kind.placeholder ? undefined : oneLookCutoutOf(f.tile, f.input);
+    return sliderFlow(face(watchControlSymbol(f.tile, tile.icon)), target, photo === undefined ? undefined : oneLookCutoutAspect(photo.aspect), key, measurer);
+  }
+  if (control === "steps") {
+    const target = stepTargetOf(f, tile.kind.isUnavailable);
+    return target === undefined ? undefined : stepsFlow(face(tile.icon), target, key, measurer);
+  }
+  if (control === "player") {
+    const target = playerTargetOf(f);
+    return target === undefined ? undefined : playerFlow(face(tile.icon === "" ? "music.note" : watchControlSymbol(f.tile, tile.icon)), target, key, measurer);
+  }
+  return undefined;
 }
 
 // ── drawing ──────────────────────────────────────────────────────────────
@@ -1027,18 +1107,18 @@ function figureRuns(figure: string, size: number, s: number, trackingEm: number)
  * tile font (`ONE_LOOK_OWN_FAMILY`). The
  * figure is tracked as the apps track it (`nameTracking`, round four section
  * 15.2), as the fitter measured it. */
-function stateLine(state: StateFit, palette: OneLookPalette, device: OneLookDevice, s: number): TemplateResult {
+function stateLine(state: StateFit, palette: OneLookPalette, device: OneLookDevice, s: number, bold?: boolean): TemplateResult {
   const family = ONE_LOOK_OWN_FAMILY;
   const ink = oneLookInkCss(palette.ink);
   const ink2 = oneLookInkCss(palette.ink2);
   const p = state.parts;
   if (p.kind === "number") {
-    return html`<span class="ol-line"><span class="ol-figure" style=${`font:700 ${r2(state.size * s)}px/1 ${family};letter-spacing:${oneLookMetrics(device).nameTracking}em;color:${ink}`}>${figureRuns(p.figure, state.size, s, oneLookMetrics(device).nameTracking)}</span>${p.unit === undefined ? nothing
-      : html`<span class="ol-unit" style=${`font:600 ${r2(state.unitSize * s)}px/1 ${family};color:${ink};opacity:${ONE_LOOK_UNIT_OPACITY}`}>${p.unit}</span>`}${p.tail === undefined ? nothing
+    return html`<span class="ol-line"><span class="ol-figure" style=${`font:${bold === false ? 400 : 700} ${r2(state.size * s)}px/1 ${family};letter-spacing:${oneLookMetrics(device).nameTracking}em;color:${ink}`}>${figureRuns(p.figure, state.size, s, oneLookMetrics(device).nameTracking)}</span>${p.unit === undefined ? nothing
+      : html`<span class="ol-unit" style=${`font:${bold === false ? 400 : 600} ${r2(state.unitSize * s)}px/1 ${family};color:${ink};opacity:${ONE_LOOK_UNIT_OPACITY}`}>${p.unit}</span>`}${p.tail === undefined ? nothing
       : html`<span class="ol-tail" style=${`font:400 ${r2(state.tailSize * s)}px/1 ${family};color:${ink2}`}>${` ${p.tail}`}</span>`}</span>`;
   }
   const dot = p.amber === true ? ONE_LOOK_AMBER_DOT : palette.offlineMark === true ? ONE_LOOK_GLASS.offlineDotColour : undefined;
-  return html`<span class="ol-line ol-word" style=${`font:400 ${r2(state.size * s)}px/1 ${family};color:${ink2}`}>${dot !== undefined
+  return html`<span class="ol-line ol-word" style=${`font:${bold === true ? 700 : 400} ${r2(state.size * s)}px/1 ${family};color:${ink2}`}>${dot !== undefined
     ? html`<span class="ol-amber" style=${`background:${oneLookHex(dot)}`}></span>` : nothing}${p.word}</span>`;
 }
 
@@ -1061,6 +1141,7 @@ const NAME_ALIGN_CSS = { leading: ";align-items:flex-start;text-align:left", cen
  * keeps its room, so the other stays where it was. */
 function textLayer(model: OneLookPreviewModel, s: number, hidden?: TileHiddenParts): TemplateResult | typeof nothing {
   const { layout, palette, device, kind } = model;
+  if (model.flow !== undefined) return flowTextLayer(model, model.flow, s, hidden);
   const shadows = oneLookDrawsTextShadow(palette, device);
   const nameShadow = textShadow(shadows && model.style.nameShadow, s, palette);
   const stateShadow = textShadow(shadows && model.style.stateShadow, s, palette);
@@ -1090,13 +1171,77 @@ function textLayer(model: OneLookPreviewModel, s: number, hidden?: TileHiddenPar
   </span>`;
 }
 
+const FLOW_JUSTIFY: Readonly<Record<ArrangeAlign, string>> = { leading: "flex-start", center: "center", trailing: "flex-end" };
+
+/** One line of a flow at its place, cut to it when it is too wide. The name
+ * is cut in its middle, as everywhere, the rest at the end. */
+function flowLine(part: "name" | "state" | "note", placed: FlowPlaced, line: FlowText, device: OneLookDevice, s: number, colour: string, shadow: string): TemplateResult {
+  const family = part === "name" ? ONE_LOOK_FONT_FAMILIES[device][line.design] : ONE_LOOK_OWN_FAMILY;
+  const size = line.size * placed.scale;
+  const tracking = oneLookMetrics(device).nameTracking;
+  let words = line.text;
+  if (placed.cut) {
+    const measurer = measurerFor(device, undefined);
+    words = part === "name"
+      ? new OneLookTextFitter(device, measurer, undefined, { weight: line.weight, design: line.design }).midTrunc(words, size, placed.rect.width)
+      : flowCut(words, placed.rect.width, (t) => measureDesign(measurer, t, size, line.weight, line.design, tracking));
+  }
+  return html`<span class="ol-state ol-flow" data-part=${part} style=${`${rectCss(placed.rect, s)};justify-content:${FLOW_JUSTIFY[placed.align]};font:${oneLookCssWeight(line.weight)} ${r2(size * s)}px/1 ${family};letter-spacing:${tracking}em;white-space:pre;color:${colour}${shadow}`}>${words}</span>`;
+}
+
+/** A plain tile's name, value and note where its flow puts them. */
+function flowTextLayer(model: OneLookPreviewModel, flow: OneLookTileFlow, s: number, hidden?: TileHiddenParts): TemplateResult {
+  const { palette, device, style } = model;
+  const shadows = oneLookDrawsTextShadow(palette, device);
+  const nameShadow = textShadow(shadows && style.nameShadow, s, palette);
+  const stateShadow = textShadow(shadows && style.stateShadow, s, palette);
+  const { name, state, note } = flow.layout.parts;
+  const { name: nameLine, state: value, note: noteLine } = flow.texts;
+  const bold = flow.valueBold;
+  let valueLayer: TemplateResult | typeof nothing = nothing;
+  if (state !== undefined && value?.value !== undefined && hidden?.state !== true) {
+    const at = `${rectCss(state.rect, s)};justify-content:${FLOW_JUSTIFY[state.align]}`;
+    const fit = value.value;
+    // A word that is cut anyway loses its end; a number never is.
+    const shown = !state.cut || fit.parts.kind !== "word" ? fit : {
+      ...fit, parts: {
+        ...fit.parts,
+        word: flowCut(fit.parts.word, state.rect.width, (t) => measurerFor(device, undefined).width(t, fit.size * state.scale, bold === true ? "bold" : "regular", false, oneLookMetrics(device).nameTracking)),
+      },
+    };
+    valueLayer = html`<span class="ol-state ol-flow ${style.statePill ? "pill" : ""}" data-part="state" style=${`${at}${style.statePill ? `;background:rgba(0, 0, 0, ${ONE_LOOK_PILL_OPACITY})` : ""}${stateShadow}`}>${stateLine(shown, palette, device, s * state.scale, bold)}</span>`;
+  }
+  return html`${valueLayer}${note === undefined || noteLine === undefined || hidden?.state === true ? nothing
+    : flowLine("note", note, noteLine, device, s, oneLookInkCss(palette.ink2), stateShadow)}${name === undefined || nameLine === undefined || hidden?.name === true ? nothing
+    : flowLine("name", name, nameLine, device, s, model.picture === "none" && style.nameColour !== undefined ? style.nameColour : oneLookInkCss(palette.ink), nameShadow)}`;
+}
+
+/** The colours a control face draws its flow in. */
+interface FlowInks { name: string; state: string; note: string; icon: OneLookInk; shadow?: string }
+
+/** A control face's name, value and note, and its symbol, where its flow puts
+ * them. The tile's own name and icon colours win over the face's. */
+function flowControlParts(model: OneLookPreviewModel, flow: OneLookTileFlow, icons: IconProvider | undefined, symbol: string, s: number, inks: FlowInks, picture?: (rect: OneLookRect) => TemplateResult): TemplateResult {
+  const { name, state, note, icon } = flow.layout.parts;
+  const { device, style } = model;
+  const box = flowIconBox(flow);
+  const glyph = model.stateGlyphColour ?? style.glyphColour;
+  const line = (part: "name" | "state" | "note", placed: FlowPlaced | undefined, colour: string) => {
+    const words = flow.texts[part];
+    return placed === undefined || words === undefined ? nothing : flowLine(part, placed, words, device, s, colour, inks.shadow ?? "");
+  };
+  return html`${icon === undefined || box === undefined ? nothing : picture !== undefined ? picture(icon.rect)
+    : glyphMark(icons, symbol, box.width, box, glyph === undefined ? inks.icon : { rgb: glyph, opacity: inks.icon.opacity }, s, false)}
+    ${line("state", state, inks.state)}${line("note", note, inks.note)}${line("name", name, style.nameColour ?? inks.name)}`;
+}
+
 /** A weather tile's big value, right aligned in its box (disc layouts
  * only). */
 function bigValueLayer(model: OneLookPreviewModel, s: number): TemplateResult | typeof nothing {
   const { layout, palette, device } = model;
   const big = layout.bigValue;
   const rect = layout.bigRect;
-  if (big === undefined || rect === undefined) return nothing;
+  if (big === undefined || rect === undefined || model.flow !== undefined) return nothing;
   const m = oneLookLayoutMetrics(layout, device);
   const family = ONE_LOOK_OWN_FAMILY;
   const shadow = textShadow(oneLookDrawsTextShadow(palette, device) && model.style.stateShadow, s, palette);
@@ -1282,7 +1427,9 @@ function discLayer(model: OneLookPreviewModel, input: WatchPagePreviewInput, s: 
   const { palette, device } = model;
   const placed = model.arrange?.icon;
   if (placed?.hidden === true) return nothing;
-  const layout = placed === undefined ? model.layout : { ...model.layout, discRect: placed.rect, glyphSize: model.layout.glyphSize * placed.scale };
+  const flowBox = model.flow === undefined ? undefined : flowIconBox(model.flow);
+  if (model.flow !== undefined && flowBox === undefined) return nothing;
+  const layout = flowBox !== undefined ? { ...model.layout, drawsDisc: false, discRect: flowBox, glyphSize: flowBox.width } : placed === undefined ? model.layout : { ...model.layout, discRect: placed.rect, glyphSize: model.layout.glyphSize * placed.scale };
   const rect = layout.discRect;
   if (!(rect.width > 0)) return nothing;
   if (model.picture === "none" && model.cutout !== undefined) return cutoutLayer(model, layout, model.cutout, s);
@@ -1486,7 +1633,7 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
     const rimLine = oneLookClearLit(model)
       ? html`<span class="ol-layer ol-clear-rim" style=${oneLookClearRimCss(oneLookClearGlowColour(palette, model.tint), model.tint?.level ?? 1, s)}></span>`
       : nothing;
-    return html`<div class="wp-tile ol-tile clear" data-ol-mode=${layout.mode} data-ol-look="clear"
+    return html`<div class="wp-tile ol-tile clear" data-ol-mode=${model.flow === undefined ? layout.mode : "flow"} data-ol-look="clear"
       style=${`${f.box}border-radius:${r2(radius * s)}px;background:${oneLookClearGroundCss(layout.size)};box-shadow:inset 0 0 0 1px rgba(255, 255, 255, ${ONE_LOOK_CLEAR.borderOpacity})${fade < 1 ? `;opacity:${fade}` : ""}`}
       title=${f.hint ?? nothing}>
       ${glassLayers(palette, radius, s)}
@@ -1497,7 +1644,7 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
     </div>`;
   }
   const rim = oneLookMetrics(device).rim;
-  return html`<div class="wp-tile ol-tile" data-ol-mode=${layout.mode}
+  return html`<div class="wp-tile ol-tile" data-ol-mode=${model.flow === undefined ? layout.mode : "flow"}
     style=${`${f.box}border-radius:${r2(radius * s)}px;background:${ground}${glow === undefined ? "" : `;box-shadow:${glow}`}${fade < 1 ? `;opacity:${fade}` : ""}`}
     title=${f.hint ?? nothing}>
     ${layers}
@@ -1515,12 +1662,6 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
 function controlWords(rect: WatchControlRect, s: number, centred: boolean, foot: boolean, body: TemplateResult): TemplateResult {
   return html`<span class="ol-ctl-words" style=${`${rectCss(rect, s)};align-items:${centred ? "center" : "flex-start"};justify-content:${foot ? "flex-end" : "center"};text-align:${centred ? "center" : "left"}`}>${body}</span>`;
 }
-
-/** The size a line is drawn at so it fits its room, no smaller than `least`
- * of what it asks (`minimumScaleFactor`): a wide letter is about 0.58 of the
- * size. */
-const fittedSize = (words: string, size: number, room: number, least: number) =>
-  size * Math.max(least, Math.min(1, room / Math.max(1, [...words].length * size * 0.58)));
 
 const wordsFont = (weight: number, size: number, s: number) => `font:${weight} ${r2(size * s)}px/1.2 ${ONE_LOOK_OWN_FAMILY}`;
 
@@ -1543,56 +1684,56 @@ function controlLayer(f: OneLookTileFaceInput, model: OneLookPreviewModel): Temp
   const mark = (symbol: string, rect: WatchControlRect, size: number, color: OneLookInk) =>
     glyphMark(input.icons, symbol, size, { x: rect.x + (rect.width - size) / 2, y: rect.y + (rect.height - size) / 2 }, color, s, false);
   if (control === "steps") {
-    const entity = entityOf(input.states, entityId);
-    if (entity === undefined || model.kind.isUnavailable) return undefined;
-    const target = watchStepTarget(tileKind(entityId), entity);
+    const target = stepTargetOf(f, model.kind.isUnavailable);
     if (target === undefined) return undefined;
     const places = watchStepPlaces(w, h, target.isNumber);
     const box = places.words;
     const centred = places.arrange === "stack";
-    const value = Math.min(24, Math.max(9.5, box.height * (centred ? 0.36 : 0.42)));
-    const name = Math.min(11, Math.max(8, box.height * 0.26));
-    const icon = !centred && model.icon !== "" && box.width >= 78 ? Math.min(24, box.height * 0.5) : 0;
-    const shift = icon === 0 ? 0 : icon + h * 0.1;
-    const room = Math.max(0, box.width - shift);
-    // The value is never cut for the note: down to 0.8 beside it, else the
-    // note goes after the name, else nowhere.
-    const fitOf = (note: string) => fittedSize(target.value + note.slice(0, Math.ceil(note.length * name / value) + 1), value, room, 0.6) / value;
-    const shows = target.note !== undefined && box.width >= 78 && fitOf(target.note) >= 0.8 ? target.note : undefined;
-    const fit = fitOf(shows ?? "");
-    const hasName = model.name !== "" && box.height >= (value + name) * 1.2 - 2;
-    const both = `${model.name} · ${target.note ?? ""}`;
-    const bothSize = fittedSize(both, name, room, 0.6);
-    const under = target.note !== undefined && shows === undefined && bothSize >= name * 0.8 ? { text: both, size: bothSize } : { text: model.name, size: name };
+    const sizes = stepSizes(box, centred);
+    const { value, name } = sizes;
+    const { icon, shift, room, shows, fit, under } = stepWords(target, box, h, sizes, model.name, model.icon !== "");
     const button = (side: { symbol: string; on: boolean }, rect: WatchControlRect) => {
       const short = Math.min(rect.width, rect.height);
       return html`<span class="ol-ctl-button" style=${`${rectCss(rect, s)};border-radius:${r2((places.arrange === "side" ? rect.height / 2 : short * 0.42) * s)}px;background:${oneLookInkCss(faint(side.on ? 0.17 : 0.07))}`}></span>${mark(side.symbol, rect, short * 0.52, faint(side.on ? 1 : 0.35))}`;
     };
+    if (model.flow !== undefined) {
+      return html`${flowControlParts(model, model.flow, input.icons, model.icon, s, { name: oneLookInkCss(palette.ink2), state: oneLookInkCss(ink), note: oneLookInkCss(palette.ink2), icon: glyphInk })}
+        ${button(target.up, places.up)}${button(target.down, places.down)}`;
+    }
     return html`${icon === 0 ? nothing : mark(model.icon, { x: box.x, y: box.y, width: icon, height: box.height }, icon, glyphInk)}
       ${controlWords({ ...box, x: box.x + shift, width: room }, s, centred, false, html`
         <span style=${`${wordsFont(600, value * fit, s)};color:${oneLookInkCss(ink)}`}>${target.value}${shows === undefined ? nothing : html`<span style=${`${wordsFont(500, name * fit, s)};color:${oneLookInkCss(palette.ink2)};margin-left:${r2(4 * s)}px`}>${shows}</span>`}</span>
-        ${hasName ? html`<span style=${`${wordsFont(500, under.size, s)};color:${oneLookInkCss(palette.ink2)}`}>${under.text}</span>` : nothing}`)}
+        ${under !== undefined ? html`<span style=${`${wordsFont(500, under.size, s)};color:${oneLookInkCss(palette.ink2)}`}>${under.text}</span>` : nothing}`)}
       ${button(target.up, places.up)}${button(target.down, places.down)}`;
   }
   if (control === "player") {
-    if (isWatchTvRemote(entityId, input.states)) return undefined;
-    const target = watchPlayerTarget(tile, input.states, watchPreviewTileLabel(tile, input));
+    const target = playerTargetOf(f);
+    if (target === undefined) return undefined;
     const places = watchPlayerPlaces(w, h);
     const big = places.arrange === "big";
     const art = target.art?.replace(/["\\]/g, (c) => `\\${c}`);
-    const over = big && art !== undefined;
+    const flow = model.flow;
+    const over = big && art !== undefined && (flow === undefined || flow.cover === true);
     const front: OneLookInk = over ? { rgb: [255, 255, 255], opacity: 1 } : ink;
-    const title = big ? Math.min(15, Math.max(9.5, w * 0.085)) : Math.min(14, Math.max(9, h * 0.31));
+    const sizes = playerSizes(w, h, big, places.words);
     const symbol = model.icon === "" ? "music.note" : watchControlSymbol(tile, model.icon);
-    const picture = art !== undefined
+    const own = flow === undefined ? undefined : model.stateGlyphColour ?? model.style.glyphColour;
+    const cover = (rect: WatchControlRect) => html`<span class="ol-ctl-art" data-part="icon" role="img" aria-label="Album art" style=${`${rectCss(rect, s)};border-radius:${r2(rect.width * 0.22 * s)}px;background-image:url("${art}")`}></span>`;
+    const blank = (rect: WatchControlRect) => html`<span class="ol-ctl-button" data-part="icon" style=${`${rectCss(rect, s)};border-radius:${r2(rect.width * 0.22 * s)}px;background:${oneLookInkCss(faint(0.14))}`}></span>${mark(symbol, rect, rect.width * 0.55, own === undefined ? ink : { rgb: own, opacity: 1 })}`;
+    const picture = flow !== undefined && !over ? nothing : art !== undefined
       ? html`<span class="ol-ctl-art" role="img" aria-label="Album art" style=${`${rectCss(places.art, s)};border-radius:${big ? 0 : r2(places.art.width * 0.22 * s)}px;background-image:${big ? "linear-gradient(rgba(0, 0, 0, 0.05) 25%, rgba(0, 0, 0, 0.5) 60%, rgba(0, 0, 0, 0.78)), " : ""}url("${art}")`}></span>`
       : big
-        ? (places.words.y > 12 ? mark(symbol, { x: 0, y: 0, width: w, height: places.words.y }, Math.max(10, Math.min(places.words.y * 0.6, w * 0.34)), glyphInk) : nothing)
+        ? (places.words.y > 12 ? mark(symbol, { x: 0, y: 0, width: w, height: places.words.y }, sizes.symbol, glyphInk) : nothing)
         : html`<span class="ol-ctl-button" style=${`${rectCss(places.art, s)};border-radius:${r2(places.art.width * 0.22 * s)}px;background:${oneLookInkCss(faint(0.14))}`}></span>${mark(symbol, places.art, places.art.width * 0.55, ink)}`;
+    const words = flow !== undefined
+      ? flowControlParts(model, flow, input.icons, symbol, s, {
+        name: oneLookInkCss(front), state: over ? "rgba(255, 255, 255, 0.82)" : oneLookInkCss(palette.ink2), note: oneLookInkCss(palette.ink2), icon: glyphInk,
+      }, art !== undefined ? cover : big ? undefined : blank)
+      : controlWords(places.words, s, big, big, html`
+        <span style=${`${wordsFont(600, fittedSize(target.title, sizes.title, places.words.width, 0.85), s)};color:${oneLookInkCss(front)}`}>${target.title}</span>
+        <span style=${`${wordsFont(500, fittedSize(target.line, sizes.line, places.words.width, 0.85), s)};color:${over ? "rgba(255, 255, 255, 0.82)" : oneLookInkCss(palette.ink2)}`}>${target.line}</span>`);
     return html`${picture}
-      ${controlWords(places.words, s, big, big, html`
-        <span style=${`${wordsFont(600, fittedSize(target.title, title, places.words.width, 0.85), s)};color:${oneLookInkCss(front)}`}>${target.title}</span>
-        <span style=${`${wordsFont(500, fittedSize(target.line, Math.max(7.5, title * 0.76), places.words.width, 0.85), s)};color:${over ? "rgba(255, 255, 255, 0.82)" : oneLookInkCss(palette.ink2)}`}>${target.line}</span>`)}
+      ${words}
       ${places.slots.map(({ button, rect }) => {
         const play = button === "playPause", lit = play && big;
         const name = button === "previous" ? "backward.fill" : button === "next" ? "forward.fill" : target.playing ? "pause.fill" : "play.fill";
@@ -1617,15 +1758,9 @@ function controlLayer(f: OneLookTileFaceInput, model: OneLookPreviewModel): Temp
  */
 function sliderTile(f: OneLookTileFaceInput, model: OneLookPreviewModel): TemplateResult | undefined {
   const { tile, input, s } = f;
-  if (model.kind.isUnavailable) return undefined;
-  // The tile's own size, as the app reads it, not the drawn cell's.
-  const spans = tileGeometry(tile);
-  if (!watchTileIsSlider(tile, spans.colSpan, spans.rowSpan)) return undefined;
-  const entityId = tileEntityId(tile);
-  const kind = tileKind(entityId);
-  if (kind === "media_player" && isWatchTvRemote(entityId, input.states)) return undefined;
-  const target = watchTileSliderTarget(tile, input.states);
+  const target = sliderTargetOf(f, model.kind.isUnavailable);
   if (target === undefined) return undefined;
+  const kind = tileKind(tileEntityId(tile));
   // Every kind is drawn as a light is, so sliders side by side match.
   const stand = kind === "light" ? tile : { ...tile, entityId: "light.slider" };
   const off = oneLookPreviewModel({
@@ -1644,22 +1779,24 @@ function sliderTile(f: OneLookTileFaceInput, model: OneLookPreviewModel): Templa
   const foot = oneLookMix(hue, [0, 0, 0], 0.34);
   const pale = oneLookWhiteContrast(foot) < 3;
   const onLight: OneLookInk = { rgb: pale ? [28, 28, 30] : [255, 255, 255], opacity: 1 };
-  const side = Math.min(w, h);
-  const icon = side * 0.22, value = Math.min(13, Math.max(9, side * 0.21));
-  const box = icon * 1.35;
-  const words = (ink: OneLookInk, glyph: OneLookInk, shadow: boolean) => html`
+  const { icon: box, value, button: at } = sliderSizes(w, h);
+  const disc = at.width;
+  const symbol = watchControlSymbol(tile, model.icon);
+  const { flow, cutout } = model;
+  const words = (ink: OneLookInk, glyph: OneLookInk, shadow: boolean) => flow !== undefined ? flowControlParts(model, flow, input.icons, symbol, s, {
+    name: oneLookInkCss(ink), state: oneLookInkCss(ink), note: oneLookInkCss(ink), icon: glyph,
+    ...(shadow ? { shadow: `;text-shadow:0 ${r2(0.6 * s)}px ${r2(1.2 * s)}px rgba(0, 0, 0, 0.35)` } : {}),
+  }, cutout === undefined ? undefined : (rect) => html`<img class="ol-slider-photo" src=${cutout.url} alt="" style=${rectCss(rect, s)}>`) : html`
     ${model.cutout !== undefined
       ? html`<img class="ol-slider-photo" src=${model.cutout.url} alt="" style=${rectCss({ x: (w - box) / 2, y: h * 0.1, width: box, height: box }, s)}>`
-      : glyphMark(input.icons, watchControlSymbol(tile, model.icon), box, { x: (w - box) / 2, y: h * 0.08 }, glyph, s, false)}
+      : glyphMark(input.icons, symbol, box, { x: (w - box) / 2, y: h * 0.08 }, glyph, s, false)}
     <span class="ol-slider-words" style=${`bottom:${r2(h * 0.08 * s)}px;color:${oneLookInkCss(ink)}${shadow ? `;text-shadow:0 ${r2(0.6 * s)}px ${r2(1.2 * s)}px rgba(0, 0, 0, 0.35)` : ""}`}>
       <b style=${`font:${lit ? 600 : 400} ${r2(value * s)}px/1.2 ${ONE_LOOK_OWN_FAMILY}`}>${target.words}</b>
       ${model.name === "" ? nothing : html`<span style=${`font:500 ${r2(9 * s)}px/1.25 ${ONE_LOOK_OWN_FAMILY}`}>${model.name}</span>`}
     </span>`;
   // A player that is on keeps a play and pause button (`TileSliderRules.playButton`).
-  const disc = Math.min(24, Math.max(14, side * 0.27));
-  const at = { x: w - side * 0.08 - disc, y: side * 0.08 };
   const button = (ink: OneLookInk) => target.playing === undefined ? nothing : html`
-    <span class="ol-acc" data-accessory="playPause" style=${`${rectCss({ ...at, width: disc, height: disc }, s)};background:${oneLookInkCss({ rgb: ink.rgb, opacity: 0.2 })}`}></span>
+    <span class="ol-acc" data-accessory="playPause" style=${`${rectCss(at, s)};background:${oneLookInkCss({ rgb: ink.rgb, opacity: 0.2 })}`}></span>
     ${glyphMark(input.icons, target.playing ? "pause.fill" : "play.fill", disc * 0.6, { x: at.x + disc * 0.2, y: at.y + disc * 0.2 }, ink, s, false)}`;
   const cut = r2(100 - level);
   const fade = f.stub ? 0.7 : 1;

@@ -655,8 +655,9 @@ export function setWatchTileArrange(
   tileId: string,
   next: TileArrange | undefined,
 ): WatchPagesDocument {
-  const encoded = encodeTileArrange(next);
   return setKey(document, pageId, tileId, "arrange", (tile) => {
+    // Keys a newer panel or app wrote inside it stay.
+    const encoded = encodeTileArrange(next, tile.arrange);
     if (encoded === undefined) return Object.hasOwn(tile, "arrange") ? REMOVE : undefined;
     return JSON.stringify(tile.arrange) === JSON.stringify(encoded) ? undefined : encoded;
   });

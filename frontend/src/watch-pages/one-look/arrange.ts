@@ -10,6 +10,15 @@
 //     "bar":    {"spot": "bc"},
 //     "button": {"spot": "bl"}}}
 //
+// A newer key holds `flow` too, the layout with stacks (`arrange-flow.ts`):
+//
+//   "flow": {"parts": {"state": {"spot": "bl", "scale": 1.9, "bold": true},
+//                      "note": {"hidden": true}},
+//            "order": ["state", "name", "note"]}
+//
+// An app that knows `flow` draws it and reads only `bar` and `button` from
+// `parts`. An older app draws `parts`, which is always written beside it.
+//
 // Everything here is pure: reading and writing the key, and where a part
 // lands given its native rect. The iPhone and watch apps place the parts
 // with the same math, checked against the shared fixtures in
@@ -47,10 +56,33 @@ export interface ArrangePartEntry {
   hidden?: boolean;
 }
 
-/** The key as read: only parts with a change, at least one. */
+/** The parts a flow places. The note is what a value says after its number:
+ * a thermostat's "to 72°", a timer's "left". */
+export const FLOW_PARTS = ["icon", "name", "state", "note"] as const;
+export type FlowPart = (typeof FLOW_PARTS)[number];
+
+/** A part's size factor in a flow, wider than the one older apps draw. */
+export const FLOW_SCALE_RANGE: readonly [number, number] = [0.6, 2.4];
+
+/** One part in a flow. `hidden: false` is a choice of its own there: the part
+ * is never left out to make room. `bold` is for texts; absent keeps the
+ * tile's weight. */
+export interface FlowEntry extends ArrangePartEntry {
+  bold?: boolean;
+}
+
+export interface TileFlow {
+  parts: Partial<Record<FlowPart, FlowEntry>>;
+  /** The order parts at one spot stack in; absent is the tile's own. */
+  order?: FlowPart[];
+}
+
+/** The key as read: only parts with a change. Without a `flow` at least one;
+ * a flow counts with no part changed too, as it is the layout itself. */
 export interface TileArrange {
   v: 1;
   parts: Partial<Record<ArrangePart, ArrangePartEntry>>;
+  flow?: TileFlow;
 }
 
 const SPOTS: ReadonlySet<string> = new Set(ARRANGE_SPOTS);
@@ -76,6 +108,13 @@ function tidy(v: number): number {
  * is dropped, numbers are clamped to their range, defaults (no move, scale
  * 1, shown) are left out. Undefined when nothing is left. */
 export function normalizeArrangePart(raw: unknown): ArrangePartEntry | undefined {
+  const out = readPlace(raw, ARRANGE_SCALE_RANGE);
+  if (out === undefined) return undefined;
+  if (isObject(raw) && raw.hidden === true) out.hidden = true;
+  return Object.keys(out).length === 0 ? undefined : out;
+}
+
+function readPlace(raw: unknown, scales: readonly [number, number]): ArrangePartEntry | undefined {
   if (!isObject(raw)) return undefined;
   const out: ArrangePartEntry = {};
   if (typeof raw.spot === "string" && SPOTS.has(raw.spot)) out.spot = raw.spot as ArrangeSpot;
@@ -84,69 +123,251 @@ export function normalizeArrangePart(raw: unknown): ArrangePartEntry | undefined
   const dy = finite(raw.dy);
   if (dy !== undefined && tidy(clamp(dy, ARRANGE_OFFSET_RANGE)) !== 0) out.dy = tidy(clamp(dy, ARRANGE_OFFSET_RANGE));
   const scale = finite(raw.scale);
-  if (scale !== undefined && tidy(clamp(scale, ARRANGE_SCALE_RANGE)) !== 1) out.scale = tidy(clamp(scale, ARRANGE_SCALE_RANGE));
-  if (raw.hidden === true) out.hidden = true;
+  if (scale !== undefined && tidy(clamp(scale, scales)) !== 1) out.scale = tidy(clamp(scale, scales));
+  return out;
+}
+
+/** A flow part's entry read the same way, with `hidden` and `bold` kept
+ * whichever way they are set. */
+export function normalizeFlowEntry(raw: unknown): FlowEntry | undefined {
+  const out: FlowEntry | undefined = readPlace(raw, FLOW_SCALE_RANGE);
+  if (out === undefined || !isObject(raw)) return undefined;
+  if (typeof raw.hidden === "boolean") out.hidden = raw.hidden;
+  if (typeof raw.bold === "boolean") out.bold = raw.bold;
   return Object.keys(out).length === 0 ? undefined : out;
+}
+
+const FLOW_NAMES: ReadonlySet<string> = new Set(FLOW_PARTS);
+
+/** The `flow` inside the key read tolerantly, or undefined when there is
+ * none. An empty one counts: its parts stand where a flow puts them. */
+export function normalizeTileFlow(raw: unknown): TileFlow | undefined {
+  if (!isObject(raw)) return undefined;
+  const parts: TileFlow["parts"] = {};
+  const given = isObject(raw.parts) ? raw.parts : {};
+  for (const part of FLOW_PARTS) {
+    const entry = normalizeFlowEntry(given[part]);
+    if (entry !== undefined) parts[part] = entry;
+  }
+  const order = Array.isArray(raw.order) ? raw.order.filter((p, i, all): p is FlowPart => typeof p === "string" && FLOW_NAMES.has(p) && all.indexOf(p) === i) : [];
+  return { parts, ...(order.length === 0 ? {} : { order }) };
 }
 
 /**
  * The `arrange` key read tolerantly: unknown parts and keys dropped, each
  * part normalized (`normalizeArrangePart`), a part with no change dropped.
  * Undefined (Default) for anything that is not an object, a version other
- * than 1 (a newer panel's key this one cannot read), or no part left.
+ * than 1 (a newer panel's key this one cannot read), or no part and no flow
+ * left.
  */
 export function normalizeTileArrange(raw: unknown): TileArrange | undefined {
   if (!isObject(raw)) return undefined;
   if (raw.v !== undefined && raw.v !== 1) return undefined;
-  if (!isObject(raw.parts)) return undefined;
+  const flow = normalizeTileFlow(raw.flow);
+  if (!isObject(raw.parts) && flow === undefined) return undefined;
+  const given = isObject(raw.parts) ? raw.parts : {};
   const parts: Partial<Record<ArrangePart, ArrangePartEntry>> = {};
   for (const part of ARRANGE_PARTS) {
-    const entry = normalizeArrangePart(raw.parts[part]);
+    const entry = normalizeArrangePart(given[part]);
     if (entry !== undefined) parts[part] = entry;
   }
+  if (flow !== undefined) return { v: 1, parts, flow };
   return Object.keys(parts).length === 0 ? undefined : { v: 1, parts };
 }
 
-/** The key as the panel writes it, or undefined to remove it (Default):
- * the parts in their fixed order, each with its keys in a fixed order. */
-export function encodeTileArrange(arrange: TileArrange | undefined): Record<string, unknown> | undefined {
+/** What a stored object holds that this panel does not know, so a newer
+ * panel's or app's keys live through an edit here. */
+function unknownKeys(raws: readonly unknown[], known: readonly string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const raw of raws) {
+    if (!isObject(raw)) continue;
+    for (const [key, value] of Object.entries(raw)) if (!known.includes(key) && !Object.hasOwn(out, key)) out[key] = value;
+  }
+  return out;
+}
+
+const ENTRY_KEYS = ["spot", "dx", "dy", "scale", "hidden", "bold"] as const;
+
+function encodeEntry(e: FlowEntry, raws: readonly unknown[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of ENTRY_KEYS) if (e[key] !== undefined) out[key] = e[key];
+  return Object.assign(out, unknownKeys(raws, ENTRY_KEYS));
+}
+
+/**
+ * The key as the panel writes it, or undefined to remove it (Default): the
+ * parts in their fixed order, each with its keys in a fixed order. With a
+ * `flow`, the parts an older app draws are always there: the ones given, or
+ * made from the flow (`arrangeFlowFallback`) when none are, and never with two
+ * texts on one spot. `was` is the stored key an edit started from: what it or
+ * `arrange` holds that this panel does not know stays.
+ */
+export function encodeTileArrange(arrange: TileArrange | undefined, was?: unknown): Record<string, unknown> | undefined {
   const read = normalizeTileArrange(arrange);
   if (read === undefined) return undefined;
+  const raws = [arrange, isObject(was) && (was.v === undefined || was.v === 1) ? was : undefined];
+  const inside = (raw: unknown, key: string) => (isObject(raw) ? raw[key] : undefined);
+  const given = read.flow === undefined ? read.parts : fallbackBeside(read.parts, read.flow);
+  const rawParts = raws.map((r) => inside(r, "parts"));
   const parts: Record<string, unknown> = {};
   for (const part of ARRANGE_PARTS) {
-    const e = read.parts[part];
-    if (e === undefined) continue;
-    const out: Record<string, unknown> = {};
-    if (e.spot !== undefined) out.spot = e.spot;
-    if (e.dx !== undefined) out.dx = e.dx;
-    if (e.dy !== undefined) out.dy = e.dy;
-    if (e.scale !== undefined) out.scale = e.scale;
-    if (e.hidden === true) out.hidden = true;
-    parts[part] = out;
+    const e = given[part];
+    if (e !== undefined) parts[part] = encodeEntry(e, rawParts.map((r) => inside(r, part)));
   }
-  return { v: 1, parts };
+  Object.assign(parts, unknownKeys(rawParts, ARRANGE_PARTS));
+  const out: Record<string, unknown> = { v: 1, parts };
+  if (read.flow !== undefined) {
+    const rawFlows = raws.map((r) => inside(r, "flow"));
+    const rawFlowParts = rawFlows.map((r) => inside(r, "parts"));
+    const flowParts: Record<string, unknown> = {};
+    for (const part of FLOW_PARTS) {
+      const e = read.flow.parts[part];
+      if (e !== undefined) flowParts[part] = encodeEntry(e, rawFlowParts.map((r) => inside(r, part)));
+    }
+    Object.assign(flowParts, unknownKeys(rawFlowParts, FLOW_PARTS));
+    out.flow = {
+      parts: flowParts,
+      ...(read.flow.order === undefined ? {} : { order: [...read.flow.order] }),
+      ...unknownKeys(rawFlows, ["parts", "order"]),
+    };
+  }
+  return Object.assign(out, unknownKeys(raws, ["v", "parts", "flow"]));
+}
+
+// ── what an older app draws in place of a flow ───────────────────────────
+
+/** Where a part stands in the centred layout without a spot of its own. */
+const NATIVE_SPOTS = { icon: "mc", name: "bc", state: "tl" } as const satisfies Partial<Record<ArrangePart, ArrangeSpot>>;
+const STACKED = ["icon", "name", "state"] as const;
+/** How far a part that gave up its row leans back to it. */
+const FALLBACK_LEAN = 0.12;
+
+const isMoved = (e: ArrangePartEntry | undefined): boolean => (e?.dx ?? 0) !== 0 || (e?.dy ?? 0) !== 0;
+
+/** Whether an older app would draw the name on the value. */
+function textsShareASpot(parts: TileArrange["parts"]): boolean {
+  const { name, state } = parts;
+  if (name?.hidden === true || state?.hidden === true || isMoved(name) || isMoved(state)) return false;
+  return (name?.spot ?? NATIVE_SPOTS.name) === (state?.spot ?? NATIVE_SPOTS.state);
+}
+
+function fallbackBeside(parts: TileArrange["parts"], flow: TileFlow): TileArrange["parts"] {
+  if (STACKED.some((p) => parts[p] !== undefined) && !textsShareASpot(parts)) return parts;
+  const out: TileArrange["parts"] = { ...arrangeFlowFallback(flow) };
+  for (const part of ["bar", "button"] as const) if (parts[part] !== undefined) out[part] = parts[part];
+  return out;
+}
+
+/**
+ * The parts an app without `flow` draws for one: the same places and sizes as
+ * near as it can. It has no stacks, so parts of one column take a row each in
+ * the order they stand, leaning back to the row they came from; it does not
+ * shrink, so an icon over or under words is held at its own size, and at 80%
+ * with both of them. The note stays part of the value there.
+ */
+export function arrangeFlowFallback(flow: TileFlow): TileArrange["parts"] {
+  const out: TileArrange["parts"] = {};
+  const order = flow.order ?? [];
+  // The texts as the key orders them, else the value over the name.
+  const rank = (p: (typeof STACKED)[number]) => {
+    const at = order.indexOf(p);
+    return at >= 0 ? at : p === "icon" ? -1 : p === "state" ? 10 : 11;
+  };
+  const rows = "tmb";
+  const standing: { part: (typeof STACKED)[number]; row: number; col: string }[] = [];
+  for (const part of STACKED) {
+    const entry = flow.parts[part];
+    const read = normalizeArrangePart(entry);
+    if (read !== undefined) out[part] = read;
+    if (entry?.hidden === true || isMoved(entry)) continue;
+    const spot = entry?.spot ?? NATIVE_SPOTS[part];
+    standing.push({ part, row: rows.indexOf(spot[0]!), col: spot[1]! });
+  }
+  for (const col of ["l", "c", "r"]) {
+    const column = standing.filter((p) => p.col === col).sort((a, b) => a.row - b.row || rank(a.part) - rank(b.part));
+    const now = column.map((p) => p.row);
+    for (let i = 1; i < now.length; i++) now[i] = Math.max(now[i]!, now[i - 1]! + 1);
+    for (let i = now.length - 1; i >= 0; i--) now[i] = Math.min(now[i]!, i === now.length - 1 ? 2 : now[i + 1]! - 1);
+    column.forEach((p, i) => {
+      const entry = out[p.part] ?? {};
+      if (now[i] !== p.row) {
+        entry.spot = `${rows[now[i]!]!}${col}` as ArrangeSpot;
+        entry.dy = p.row > now[i]! ? FALLBACK_LEAN : -FALLBACK_LEAN;
+      }
+      const most = column.length === 1 ? undefined : column.length === 2 ? 1 : ARRANGE_SCALE_RANGE[0];
+      if (p.part === "icon" && most !== undefined && (entry.scale ?? 1) > most) {
+        if (most === 1) delete entry.scale;
+        else entry.scale = most;
+      }
+      if (Object.keys(entry).length > 0) out[p.part] = entry;
+    });
+  }
+  return out;
+}
+
+// ── changing one part ────────────────────────────────────────────────────
+
+/**
+ * `arrange` with one part of its flow changed by `change` (which gets the
+ * part's entry, `{}` when it has none). An arrangement without a flow gets
+ * one from its parts, which read the same there. What an older app draws is
+ * made again from the flow; the bar and the button stay as they are.
+ */
+export function withFlowPart(arrange: TileArrange | undefined, part: FlowPart, change: (entry: FlowEntry) => FlowEntry): TileArrange {
+  const flow = arrangeFlowOf(arrange);
+  const next = normalizeFlowEntry(change({ ...(flow.parts[part] ?? {}) }));
+  const parts = { ...flow.parts };
+  if (next === undefined) delete parts[part];
+  else parts[part] = next;
+  return withFlow(arrange, { ...flow, parts });
+}
+
+/** `arrange` with the order its parts stack in; undefined for the tile's
+ * own. */
+export function withFlowOrder(arrange: TileArrange | undefined, order: readonly FlowPart[] | undefined): TileArrange {
+  const { parts } = arrangeFlowOf(arrange);
+  return withFlow(arrange, order === undefined ? { parts } : { parts, order: [...order] });
+}
+
+/** `arrange` with this flow, and the parts an older app draws made from it. */
+export function withFlow(arrange: TileArrange | undefined, flow: TileFlow): TileArrange {
+  const read = normalizeTileFlow(flow) ?? { parts: {} };
+  const parts = arrangeFlowFallback(read);
+  for (const part of ["bar", "button"] as const) if (arrange?.parts[part] !== undefined) parts[part] = arrange.parts[part];
+  return { v: 1, parts, flow: read };
+}
+
+/** The arrangement's flow, or its parts read as one. */
+export function arrangeFlowOf(arrange: TileArrange | undefined): TileFlow {
+  if (arrange?.flow !== undefined) return arrange.flow;
+  const parts: TileFlow["parts"] = {};
+  for (const part of STACKED) if (arrange?.parts[part] !== undefined) parts[part] = { ...arrange.parts[part] };
+  return { parts };
 }
 
 /** `arrange` with one part's entry changed by `change` (which gets the
  * part's entry, `{}` when native), normalized: undefined once no part has a
- * change. */
+ * change. An arrangement with a flow changes there (`withFlowPart`), all but
+ * its bar and its button. */
 export function withArrangePart(
   arrange: TileArrange | undefined,
   part: ArrangePart,
   change: (entry: ArrangePartEntry) => ArrangePartEntry,
 ): TileArrange | undefined {
+  if (arrange?.flow !== undefined && part !== "bar" && part !== "button") return withFlowPart(arrange, part, change);
   const parts = { ...(arrange?.parts ?? {}) };
   const next = normalizeArrangePart(change({ ...(parts[part] ?? {}) }));
   if (next === undefined) delete parts[part];
   else parts[part] = next;
-  return normalizeTileArrange({ v: 1, parts });
+  return normalizeTileArrange({ v: 1, parts, ...(arrange?.flow === undefined ? {} : { flow: arrange.flow }) });
 }
 
 /** Whether the key hides the name and the state and keeps the icon. A tile
  * under 4 rows, which ignores the key in every other case, is then laid out as
- * only an icon, centred, and the key places the icon there. */
+ * only an icon, centred, and the key places the icon there. A key with a flow
+ * needs no such case: it draws on a short tile. */
 export function arrangeHidesText(arrange: TileArrange | undefined): boolean {
-  return arrange?.parts.name?.hidden === true && arrange.parts.state?.hidden === true && arrange.parts.icon?.hidden !== true;
+  return arrange?.flow === undefined && arrange?.parts.name?.hidden === true && arrange.parts.state?.hidden === true && arrange.parts.icon?.hidden !== true;
 }
 
 // ── placement ────────────────────────────────────────────────────────────
@@ -305,7 +526,7 @@ export function oneLookHeldIcon(placed: ArrangedPart, native: OneLookRect, nativ
 }
 
 export function oneLookArrangeLayout(layout: OneLookLayout, arrange: TileArrange | undefined): OneLookArranged | undefined {
-  if (arrange === undefined || layout.mode !== "centred") return undefined;
+  if (arrange === undefined || arrange.flow !== undefined || layout.mode !== "centred") return undefined;
   const content = oneLookArrangeContent(layout);
   const native = oneLookArrangeNative(layout);
   const out: OneLookArranged = {};
