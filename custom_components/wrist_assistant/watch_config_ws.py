@@ -46,7 +46,7 @@ Commands:
     wrist_assistant/library/summary             {}
     wrist_assistant/library/item                {kind, item_id}
     wrist_assistant/library/item/save           {kind, item_id, base_revision,
-                                                 document, knows_screens?}
+                                                 document, knows_kinds?}
     wrist_assistant/library/item/create         {kind, document}
     wrist_assistant/ready_page/choices          {}
     wrist_assistant/ready_page/build            {kind, page_id, name?, area_id?, entity_ids?}
@@ -1153,7 +1153,7 @@ def ws_library_item(
         vol.Required("item_id"): str,
         vol.Required("base_revision"): int,
         vol.Required("document"): dict,
-        vol.Optional("knows_screens", default=False): bool,
+        vol.Optional("knows_kinds", default=False): bool,
     }
 )
 @callback
@@ -1163,7 +1163,7 @@ def ws_library_item_save(
     """Save one library item edited in the library itself, compare and swap
     on the item's revision.
 
-    Request: {kind, item_id, base_revision, document, knows_screens?}
+    Request: {kind, item_id, base_revision, document, knows_kinds?}
     Result:  {"revision": <the item's revision>,
               "template_budget"?: {"used", "limit", "scope": "page"}}
 
@@ -1178,10 +1178,9 @@ def ws_library_item_save(
     item a device the caller may not manage has (or that no device has, for
     anyone but an administrator), since the save writes every one of them.
 
-    ``knows_screens`` is true from a panel that reads a page's ``screens``:
-    only such a panel may leave the key out of a page arranged apart on the
-    watch and the iPhone. From an older panel that save is ``invalid``
-    rather than losing the arrangement (``replace_item``).
+    ``knows_kinds`` is true from a panel that knows a page is for one kind
+    of device. From an older panel, a tab open since before that, the save of
+    a page is ``invalid`` (``replace_item``).
 
     ``template_budget``, for a page only, is the record save's count
     (:func:`ws_watch_config_save`) for the saved page alone: each device that
@@ -1199,7 +1198,7 @@ def ws_library_item_save(
             msg["item_id"],
             msg["base_revision"],
             msg["document"],
-            knows_screens=msg.get("knows_screens", False),
+            knows_kinds=msg.get("knows_kinds", False),
             may_take=lambda owners: may_take_item(hass, connection, owners),
         )
     except WatchConfigStoreError as err:
@@ -1218,6 +1217,7 @@ def ws_library_item_save(
         vol.Required("type"): _CMD_LIBRARY_ITEM_CREATE,
         vol.Required("kind"): str,
         vol.Required("document"): dict,
+        vol.Optional("device_kind"): str,
     }
 )
 @callback
@@ -1228,8 +1228,11 @@ def ws_library_item_create(
     (the Pages and Status pages tabs' New page). The panel opens it in the
     library; a tick (``library/pick``) then puts it on a device.
 
-    Request: {kind: "pages" | "status_pages", document}
-    Result:  {"id": <the page's id>, "revision": 1}
+    Request: {kind: "pages" | "status_pages", document,
+              device_kind?: "watch" | "iphone"}
+    Result:  {"id": <the item's id>, "revision": 1}
+
+    ``device_kind`` is the kind of device a page is for; a page needs it.
 
     ``document`` is a whole document of the kind holding the one new page,
     as ``library/item`` gives one back, checked as a panel save of the kind
@@ -1243,7 +1246,9 @@ def ws_library_item_create(
         connection.send_error(msg["id"], "unavailable", "integration not ready")
         return
     try:
-        result = store.library_create_item(msg["kind"], msg["document"])
+        result = store.library_create_item(
+            msg["kind"], msg["document"], msg.get("device_kind")
+        )
     except WatchConfigStoreError as err:
         connection.send_error(msg["id"], err.code, err.message)
         return

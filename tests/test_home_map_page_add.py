@@ -294,8 +294,8 @@ def test_the_page_is_the_panels_add_page_for_an_iphone(env) -> None:
     # And after the library's create, as the panel's page would be.
     create = env.loaded.library.create_item
     empty = env.loaded.library.empty_library()
-    ours = create(empty, "pages", built)
-    panels = create(empty, "pages", given["document"]["pages"][0])
+    ours = create(empty, "pages", built, device_kind="iphone")
+    panels = create(empty, "pages", given["document"]["pages"][0], device_kind="iphone")
     assert ours.library["pages"] == panels.library["pages"]
 
 
@@ -313,7 +313,10 @@ def test_the_stored_page_is_the_panels_after_create(env) -> None:
     assert reply.body["page_id"] == given["page_id"].upper()
     stored = env.pages.library_summary()["pages"][reply.body["page_id"]]["item"]
     made = env.loaded.library.create_item(
-        env.loaded.library.empty_library(), "pages", given["document"]["pages"][0]
+        env.loaded.library.empty_library(),
+        "pages",
+        given["document"]["pages"][0],
+        device_kind="iphone",
     )
     assert stored == made.library["pages"][given["page_id"].upper()]
     assert "isHidden" not in stored

@@ -29,7 +29,7 @@ import pytest
 
 from test_delta_coordinator_inprocess import _change, _poll, coordinator  # noqa: F401
 from test_delta_lean_inprocess import _RenderInfo, _const_values, _view_helpers
-from test_library_fork import LIGHTS, PHONE, _fork, _library, lib
+from test_library_fork import LIGHTS, WATCH_3, _fork, _library, lib
 from test_old_tile_designs import _device_put
 from test_watch_config_store import OWNER, _new, mod  # noqa: F401 (mod: fixture)
 from test_watch_config_ws import ROOT, env  # noqa: F401 (env: the links fixture's own)
@@ -179,6 +179,7 @@ def test_a_library_page_save_holds_the_design_to_the_budget(links) -> None:  # n
         item_id=LINKED_LIGHTS,
         base_revision=item["revision"],
         document=item["document"],
+        knows_kinds=True,
     )
     assert connection.errors == []
     saved = store.library_item("pages", LINKED_LIGHTS)
@@ -237,7 +238,7 @@ def test_a_copied_page_gives_a_designer_tile_a_new_own_id() -> None:
     library = _library()
     library["pages"][LIGHTS]["items"] = [{"id": "T1", "entityId": DESIGNER, "design": _design()}]
     library = lib.validate_library(library)
-    forked = _fork(library, [PHONE])
+    forked = _fork(library, [WATCH_3])
     (tile,) = forked.library["pages"][forked.id]["items"]
     assert tile["entityId"].startswith("designer.") and tile["entityId"] != DESIGNER
     assert tile["design"] == _design()
@@ -261,25 +262,24 @@ def test_a_copied_page_points_designer_taps_at_the_copy() -> None:
     from test_library_fork import HOME, SOLO
 
     library = _library()
-    # Solo is the iPhone's alone, Home is shared, and Lights opens itself.
+    # Solo is the third watch's alone, Home is shared, and Lights opens itself.
     library["pages"][SOLO]["items"].append({"id": "T2", "entityId": DESIGNER, "design": _opening(LIGHTS)})
     library["pages"][HOME]["items"].append(
         {"id": "T2", "entityId": "designer.AAAA0000-0000-4000-8000-000000000002", "design": _opening(LIGHTS)}
     )
-    # Lights' screens place only T1, so its designer tile is T1.
     library["pages"][LIGHTS]["items"] = [
         {"id": "T1", "entityId": "designer.AAAA0000-0000-4000-8000-000000000003", "design": _opening(LIGHTS)}
     ]
     library = lib.validate_library(library)
-    forked = _fork(library, [PHONE])
+    forked = _fork(library, [WATCH_3])
     pages = forked.library["pages"]
     assert _opened(pages[SOLO]["items"][1]["design"]) == [forked.id, forked.id]
     assert _opened(pages[forked.id]["items"][0]["design"]) == [forked.id, forked.id]
     assert _opened(pages[LIGHTS]["items"][0]["design"]) == [LIGHTS.lower(), LIGHTS]
     assert _opened(pages[HOME]["items"][1]["design"]) == [LIGHTS.lower(), LIGHTS]
-    what = [entry["what"] for entry in forked.rewritten if entry["owner_id"] == PHONE]
+    what = [entry["what"] for entry in forked.rewritten if entry["owner_id"] == WATCH_3]
     assert "Designer tile tap on Solo" in what and "Designer tile tap on Lights" in what
-    kept = [entry["what"] for entry in forked.kept if entry["owner_id"] == PHONE]
+    kept = [entry["what"] for entry in forked.kept if entry["owner_id"] == WATCH_3]
     assert any(w.startswith("Designer tile tap on Home") for w in kept)
 
 

@@ -40,17 +40,13 @@ lib = _load("library")
 
 WATCH = "watch-A"
 WATCH_2 = "watch-B"
-PHONE = "phone-1"
+WATCH_3 = "watch-C"
 HOME = "AAAAAAAA-0000-4000-8000-000000000001"
 LIGHTS = "AAAAAAAA-0000-4000-8000-000000000002"
 SOLO = "AAAAAAAA-0000-4000-8000-000000000003"
 SYSTEM = "AAAAAAAA-0000-4000-8000-0000000000FF"
 SHARED_MENU = "MENU-SHARED"
-PHONE_MENU = "MENU-PHONE"
-SCREENS = {
-    "watch": {"T1": {"col": 0, "row": 0, "colSpan": 6, "rowSpan": 4}},
-    "iphone": {"T1": {"col": 0, "row": 0, "colSpan": 12, "rowSpan": 4}},
-}
+OWN_MENU = "MENU-OWN"
 
 
 def _slot(n: int, page_id: str, position: str = "topLeft") -> dict:
@@ -70,18 +66,18 @@ def _anywhere(*slots: dict) -> dict:
 
 
 def _library() -> dict:
-    """Home links to Lights; the two watches and the iPhone all use Home
-    and Lights, the iPhone alone uses Solo, which links to Lights too. The
-    watches share one Anywhere menu with a slot for Lights; the iPhone has
-    its own, also with one. The iPhone's Settings page links to Lights."""
+    """Home links to Lights; all three watches use Home and Lights, the
+    third alone uses Solo, which links to Lights too. The first two share one
+    Anywhere menu with a slot for Lights; the third has its own, also with
+    one, and its Settings page links to Lights. An iPhone's pages are never
+    part of this: a copy stays inside one kind of device."""
     library = lib.empty_library()
     library["pages"] = {
         HOME: {"id": HOME, "name": "Home", "items": [{"id": "T1", "entityId": f"page.{LIGHTS}"}]},
         LIGHTS: {
             "id": LIGHTS,
             "name": "Lights",
-            "items": [{"id": "T1", "entityId": "light.a"}],
-            "screens": copy.deepcopy(SCREENS),
+            "items": [{"id": "T1", "entityId": "light.a", "gridCol": 0, "gridRow": 0, "colSpan": 6, "rowSpan": 4}],
         },
         SOLO: {"id": SOLO, "name": "Solo", "items": [{"id": "T1", "entityId": f"show_page.{LIGHTS}"}]},
     }
@@ -91,16 +87,16 @@ def _library() -> dict:
             "kind": "anywhere",
             "sections": _anywhere(_slot(1, LIGHTS, "top"), _slot(2, HOME, "bottom")),
         },
-        PHONE_MENU: {"name": "Phone menu", "kind": "anywhere", "sections": _anywhere(_slot(1, LIGHTS))},
+        OWN_MENU: {"name": "Own menu", "kind": "anywhere", "sections": _anywhere(_slot(1, LIGHTS))},
     }
     settings = {"id": SYSTEM, "name": "Settings", "isSystemPage": True,
                 "items": [{"id": "T9", "entityId": f"page.{LIGHTS}"}]}
     library["picks"] = {
         WATCH: {"pages": [{"id": HOME}, {"id": LIGHTS, "isHidden": True}], "menus": {"anywhere": SHARED_MENU}},
         WATCH_2: {"pages": [{"id": LIGHTS}, {"id": HOME}], "menus": {"anywhere": SHARED_MENU}},
-        PHONE: {
+        WATCH_3: {
             "pages": [{"id": SYSTEM, "page": settings}, {"id": HOME}, {"id": LIGHTS, "isHidden": False}, {"id": SOLO}],
-            "menus": {"anywhere": PHONE_MENU},
+            "menus": {"anywhere": OWN_MENU},
         },
     }
     return lib.validate_library(library)
@@ -117,8 +113,8 @@ def _what(forked: lib.Forked, owner: str, key: str = "rewritten") -> list[str]:
     return [entry["what"] for entry in getattr(forked, key) if entry["owner_id"] == owner]
 
 
-def test_the_copy_holds_the_same_content_and_screens_under_a_new_id() -> None:
-    forked = _fork(_library(), [PHONE])
+def test_the_copy_holds_the_same_content_under_a_new_id() -> None:
+    forked = _fork(_library(), [WATCH_3])
     copy_page = forked.library["pages"][forked.id]
     original = forked.library["pages"][LIGHTS]
     assert forked.id != LIGHTS and forked.id == forked.id.upper()
@@ -128,10 +124,10 @@ def test_the_copy_holds_the_same_content_and_screens_under_a_new_id() -> None:
         **original,
         "id": forked.id,
         "items": [{**original["items"][0], "id": tile["id"]}],
-        "screens": {screen: {tile["id"]: g["T1"]} for screen, g in SCREENS.items()},
     }
     assert copy_page == renamed
-    assert original["screens"] == SCREENS, "the original keeps its tile ids"
+    assert original["items"][0]["id"] == "T1", "the original keeps its tile ids"
+    assert forked.library["page_info"][forked.id] == {"device_kind": "watch", "page_id": forked.id}
     assert forked.library["item_revisions"]["pages"][forked.id] == 1
 
 
@@ -144,69 +140,61 @@ def test_the_copy_s_tiles_take_new_own_ids_as_the_panel_s_duplicate_does() -> No
         {"id": "T3", "entityId": "spacer.DEF"},
         {"entityId": "multicam.GHI"},
     ]
-    page["screens"] = {
-        "watch": {"T1": {"col": 0, "row": 0, "colSpan": 6, "rowSpan": 4}, "t2": {"col": 6, "row": 0, "colSpan": 6, "rowSpan": 4}},
-        "iphone": {"T3": {"col": 0, "row": 0, "colSpan": 3, "rowSpan": 3}},
-    }
     library = lib.validate_library(library)
-    forked = _fork(library, [PHONE])
+    forked = _fork(library, [WATCH_3])
     tiles = forked.library["pages"][forked.id]["items"]
     old = forked.library["pages"][LIGHTS]["items"]
     assert [t["entityId"] for t in old] == ["light.a", "template.ABC", "spacer.DEF", "multicam.GHI"]
     assert tiles[0]["entityId"] == "light.a", "a real entity keeps its id"
     for tile, kind, before in zip(tiles[1:], ("template", "spacer", "multicam"), old[1:]):
         assert tile["entityId"].startswith(f"{kind}.") and tile["entityId"] != before["entityId"]
-    assert "id" not in tiles[3], "a tile with no id keeps none: no screen names it"
+    assert "id" not in tiles[3], "a tile with no id keeps none"
     assert tiles[1]["template"] == "{{ 1 }}"
     ids = [t["id"] for t in tiles[:3]]
     assert not {"T1", "T2", "T3"} & set(ids) and len(set(ids)) == 3
-    screens = forked.library["pages"][forked.id]["screens"]
-    assert set(screens["watch"]) == {ids[0], ids[1]}
-    assert set(screens["iphone"]) == {ids[2]}
-    assert screens["watch"][ids[1]] == {"col": 6, "row": 0, "colSpan": 6, "rowSpan": 4}
 
 
 def test_a_name_names_the_copy_and_an_empty_one_is_refused() -> None:
-    forked = _fork(_library(), [PHONE], name="Lights (iPhone)")
-    assert forked.library["pages"][forked.id]["name"] == "Lights (iPhone)"
+    forked = _fork(_library(), [WATCH_3], name="Lights (spare)")
+    assert forked.library["pages"][forked.id]["name"] == "Lights (spare)"
     assert forked.library["pages"][LIGHTS]["name"] == "Lights"
     with pytest.raises(lib.LibraryError) as err:
-        lib.fork_page(_library(), LIGHTS, [PHONE], name="  ")
+        lib.fork_page(_library(), LIGHTS, [WATCH_3], name="  ")
     assert err.value.code == "invalid"
 
 
 def test_the_named_devices_pick_the_copy_in_the_original_s_place() -> None:
-    forked = _fork(_library(), [PHONE])
-    picks = forked.library["picks"][PHONE]["pages"]
+    forked = _fork(_library(), [WATCH_3])
+    picks = forked.library["picks"][WATCH_3]["pages"]
     assert [p["id"] for p in picks] == [SYSTEM, HOME, forked.id, SOLO]
     assert picks[2] == {"id": forked.id, "isHidden": False}
     # The others keep the original, in their own spot and with their own hide.
     assert forked.library["picks"][WATCH]["pages"] == [{"id": HOME}, {"id": LIGHTS, "isHidden": True}]
     assert forked.library["picks"][WATCH_2]["pages"] == [{"id": LIGHTS}, {"id": HOME}]
     assert lib.pickers(forked.library, "pages")[LIGHTS] == [WATCH, WATCH_2]
-    assert lib.pickers(forked.library, "pages")[forked.id] == [PHONE]
+    assert lib.pickers(forked.library, "pages")[forked.id] == [WATCH_3]
 
 
 def test_the_original_keeps_its_id_and_content() -> None:
     library = _library()
-    forked = _fork(library, [PHONE])
+    forked = _fork(library, [WATCH_3])
     assert forked.library["pages"][LIGHTS] == library["pages"][LIGHTS]
     assert forked.library["item_revisions"]["pages"][LIGHTS] == library["item_revisions"]["pages"][LIGHTS]
 
 
 def test_a_menu_only_the_named_devices_use_is_pointed_at_the_copy_in_place() -> None:
-    forked = _fork(_library(), [PHONE])
-    menu = forked.library["menus"][PHONE_MENU]
+    forked = _fork(_library(), [WATCH_3])
+    menu = forked.library["menus"][OWN_MENU]
     assert menu["sections"]["quickAction"]["slots"][0]["action"]["pageId"] == forked.id
-    assert forked.library["picks"][PHONE]["menus"] == {"anywhere": PHONE_MENU}
-    assert "menu slot Top left in Phone menu" in _what(forked, PHONE)
+    assert forked.library["picks"][WATCH_3]["menus"] == {"anywhere": OWN_MENU}
+    assert "menu slot Top left in Own menu" in _what(forked, WATCH_3)
 
 
 def test_a_shared_menu_is_copied_for_the_named_devices_only() -> None:
     library = _library()
     forked = _fork(library, [WATCH_2], names={WATCH_2: "Chen's Apple Watch"})
     fork_id = forked.library["picks"][WATCH_2]["menus"]["anywhere"]
-    assert fork_id not in (SHARED_MENU, PHONE_MENU)
+    assert fork_id not in (SHARED_MENU, OWN_MENU)
     fork = forked.library["menus"][fork_id]
     assert fork["name"] == "Chen's Apple Watch's menu"
     assert fork["kind"] == "anywhere"
@@ -221,28 +209,28 @@ def test_a_shared_menu_is_copied_for_the_named_devices_only() -> None:
 
 
 def test_page_links_on_pages_only_they_use_open_the_copy() -> None:
-    forked = _fork(_library(), [PHONE])
+    forked = _fork(_library(), [WATCH_3])
     solo = forked.library["pages"][SOLO]
     assert solo["items"][0]["entityId"] == f"show_page.{forked.id}"
-    settings = forked.library["picks"][PHONE]["pages"][0]["page"]
+    settings = forked.library["picks"][WATCH_3]["pages"][0]["page"]
     assert settings["items"][0]["entityId"] == f"page.{forked.id}"
-    assert _what(forked, PHONE) == [
-        "menu slot Top left in Phone menu",
+    assert _what(forked, WATCH_3) == [
+        "menu slot Top left in Own menu",
         "Peek page tile on Solo",
         "Go to page tile on Settings",
     ]
 
 
 def test_a_page_link_on_a_shared_page_stays_on_the_original_and_is_named() -> None:
-    forked = _fork(_library(), [PHONE])
+    forked = _fork(_library(), [WATCH_3])
     assert forked.library["pages"][HOME]["items"][0]["entityId"] == f"page.{LIGHTS}"
-    assert _what(forked, PHONE, "kept") == [
+    assert _what(forked, WATCH_3, "kept") == [
         "Go to page tile on Home still opens the original: that page is shared"
     ]
 
 
 def test_every_device_of_a_shared_page_moving_points_its_links_in_place() -> None:
-    forked = _fork(_library(), [WATCH, WATCH_2, PHONE])
+    forked = _fork(_library(), [WATCH, WATCH_2, WATCH_3])
     assert forked.library["pages"][HOME]["items"][0]["entityId"] == f"page.{forked.id}"
     # The watches' one menu now has only movers, so it is pointed in place.
     assert forked.library["picks"][WATCH]["menus"]["anywhere"] == SHARED_MENU
@@ -254,34 +242,34 @@ def test_every_device_of_a_shared_page_moving_points_its_links_in_place() -> Non
 
 
 def test_the_records_of_the_named_devices_change_and_the_others_do_not() -> None:
-    forked = _fork(_library(), [PHONE])
-    assert set(forked.touched) == {PHONE}
-    assert forked.touched[PHONE] == ["pages", "menus"]
-    record = lib.materialise(forked.library, PHONE, "pages", screen="iphone")
+    forked = _fork(_library(), [WATCH_3])
+    assert set(forked.touched) == {WATCH_3}
+    assert forked.touched[WATCH_3] == ["pages", "menus"]
+    record = lib.materialise(forked.library, WATCH_3, "pages")
     assert [p["id"] for p in record["pages"]] == [SYSTEM, HOME, forked.id, SOLO]
 
 
 def test_the_library_remembers_the_copy_for_the_named_devices() -> None:
-    forked = _fork(_library(), [PHONE])
-    assert lib.held_renames(forked.library, PHONE)["pages"] == {LIGHTS: forked.id}
+    forked = _fork(_library(), [WATCH_3])
+    assert lib.held_renames(forked.library, WATCH_3)["pages"] == {LIGHTS: forked.id}
     assert lib.held_renames(forked.library, WATCH)["pages"] == {}
 
 
 def test_ids_are_compared_ignoring_case() -> None:
-    forked = lib.fork_page(_library(), LIGHTS.lower(), [PHONE])
-    assert forked.library["picks"][PHONE]["pages"][2]["id"] == forked.id
+    forked = lib.fork_page(_library(), LIGHTS.lower(), [WATCH_3])
+    assert forked.library["picks"][WATCH_3]["pages"][2]["id"] == forked.id
 
 
 @pytest.mark.parametrize(
     ("item_id", "owners", "code"),
     [
-        ("nope", [PHONE], "not_found"),
+        ("nope", [WATCH_3], "not_found"),
         (LIGHTS, [], "invalid"),
-        (LIGHTS, "phone-1", "invalid"),
+        (LIGHTS, "watch-C", "invalid"),
         (LIGHTS, ["ghost"], "invalid"),
-        (LIGHTS, [PHONE, "ghost"], "invalid"),
+        (LIGHTS, [WATCH_3, "ghost"], "invalid"),
         (SOLO, [WATCH], "invalid"),
-        (SYSTEM, [PHONE], "not_found"),
+        (SYSTEM, [WATCH_3], "not_found"),
     ],
 )
 def test_refusals(item_id, owners, code) -> None:

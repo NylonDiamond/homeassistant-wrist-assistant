@@ -422,7 +422,11 @@ def test_the_page_is_the_panels(env, case) -> None:
     # And after the library's create, as the panel's page would be.
     create = env.loaded.library.create_item
     empty = env.loaded.library.empty_library()
-    assert create(empty, "pages", built).library["pages"] == create(empty, "pages", case["page"]).library["pages"]
+    ours, panels = (
+        create(empty, "pages", page, device_kind="iphone").library["pages"]
+        for page in (built, case["page"])
+    )
+    assert ours == panels
 
 
 @pytest.mark.parametrize("given", _FIXTURE["tiles"], ids=lambda t: t["row"]["id"])

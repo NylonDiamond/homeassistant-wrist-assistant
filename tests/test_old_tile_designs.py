@@ -121,6 +121,7 @@ def test_a_library_page_save_with_a_design_saves_without_it(links) -> None:  # n
         item_id=LIGHTS,
         base_revision=item["revision"],
         document=item["document"],
+        knows_kinds=True,
     )
     assert connection.errors == []
     assert store.library_item("pages", LIGHTS)["document"]["pages"][0]["items"] == [_tile()]

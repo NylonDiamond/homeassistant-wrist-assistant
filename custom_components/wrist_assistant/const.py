@@ -365,17 +365,12 @@ PHONE_BEHAVIOR_DECODE_KEYS = frozenset(
 # (frontend/src/watch-pages/tile-devices.json) gives `["iphone"]`.
 # tests/test_tile_devices.py keeps them equal to it.
 #
-# A page lives once in the library with a watch screen and an iPhone screen
-# (its `screens` key, app repo docs/pages_two_screens_plan_2026-11.md), and
-# `library.materialise` stamps each device's own screen into its record. A
-# page without `screens` reads with these kinds off on the watch, so a watch
-# record leaves them out, and a watch's save keeps them for the iPhone
-# (`library.WATCH_SKIPPED_TILE_KINDS` repeats the kinds; tests/test_library.py
-# keeps the two equal). The keys are never stripped: a watch ignores a key it
-# does not read.
-#
-# `screens` is the one page key the server knows by name: only the panel
-# writes it, and no record ever carries it.
+# A page in the library is for one kind of device (app repo
+# docs/page_editor_plan_2026-12.md). A watch's page never holds one of these
+# kinds: a save, a split or a copy leaves them out
+# (`library.WATCH_SKIPPED_TILE_KINDS` repeats the kinds;
+# tests/test_library_page_kinds.py keeps the two equal). The keys are never
+# stripped: a watch ignores a key it does not read.
 PHONE_ONLY_TILE_KINDS = frozenset({"map", "chart", "text_field", "web"})
 PHONE_ONLY_TILE_KEYS = frozenset(
     {
