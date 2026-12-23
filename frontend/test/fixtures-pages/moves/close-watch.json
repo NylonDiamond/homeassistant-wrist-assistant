@@ -1,0 +1,24 @@
+{
+  "name": "Watch: the lower tile of the row grows",
+  "device": "watch",
+  "rows": 13,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "light", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 4 },
+    { "id": "b", "kind": "switch", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 2 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 4, "colSpan": 12, "rowSpan": 3 }
+  ],
+  "move": {
+    "do": "close",
+    "at": { "col": 6, "row": 2, "colSpan": 6, "rowSpan": 2 }
+  },
+  "expected": {
+    "how": "page",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 4 },
+      "b": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 4 },
+      "c": { "col": 0, "row": 4, "colSpan": 12, "rowSpan": 3 }
+    },
+    "changed": ["b"]
+  }
+}

@@ -15,7 +15,7 @@ import { settleMergedWatchPages } from "../src/watch-pages/page-settings-model.j
 import { lostStyles, resolveTileStyles, shownDocument, storeShownEdit } from "../src/watch-pages/page-styles.js";
 import { PAGE_LOOKS, pageLookChanges, pageLookOf, pageLooksOffered, withPageLook } from "../src/watch-pages/page-looks.js";
 import type { MovePage, PageMove } from "../src/watch-pages/page-moves.js";
-import { type TileSize, dropWords, moveChanges, movePageOf, openSpots, placeAddedTiles, planMove, planPull, pullWords, withMove, withMoveScrolling, withTileSizes, withTilesReplaced } from "../src/watch-pages/page-moving.js";
+import { type TileSize, closingSpots, dropWords, moveChanges, movePageOf, openSpots, placeAddedTiles, planMove, planPull, pullWords, withMove, withMoveScrolling, withTileSizes, withTilesReplaced } from "../src/watch-pages/page-moving.js";
 import { cellRectPx, cornerInCells, pointInCells, rowTopPx, stageGrid, withFitRows } from "../src/watch-pages/stage.js";
 import { addWatchTile } from "../src/watch-pages/tile-new.js";
 import { watchTileControl } from "../src/watch-pages/tile-control-model.js";
@@ -173,6 +173,23 @@ describe("the open spots", () => {
     expect(spots(THREE, true).some((s) => s.end === true)).toBe(false);
     expect(spots([])).toEqual([{ place: { col: 0, row: 0, colSpan: 12, rowSpan: 3 }, end: true }]);
     expect(openSpots(movePageOf(pageIn(documentOf(THREE)), "iphone", 30), 9)).toEqual([]);
+  });
+});
+
+describe("the places that can close", () => {
+  const spots = (items: WatchPageTile[], one = false) => closingSpots({ ...movePageOf(pageIn(documentOf(items)), "iphone", 30), one });
+  const at = (item: WatchPageTile, gridCol: number, gridRow: number, colSpan: number, rowSpan: number): WatchPageTile => ({ ...item, gridCol, gridRow, colSpan, rowSpan });
+
+  it("are the gaps and the strips too small for a tile, but not the end of the page", () => {
+    expect(spots(THREE)).toEqual([]);
+    expect(spots([at(THREE[0]!, 0, 0, 5, 6), at(THREE[1]!, 5, 0, 7, 4), at(THREE[2]!, 0, 7, 12, 4)])).toEqual([
+      { place: { col: 5, row: 4, colSpan: 7, rowSpan: 3 } },
+      { place: { col: 0, row: 6, colSpan: 5, rowSpan: 1 }, small: true },
+    ]);
+  });
+
+  it("leave out one that only a tile of a fixed size is beside", () => {
+    expect(spots([{ ...at(THREE[0]!, 0, 0, 8, 4), entityId: "designer.a" }, at(THREE[1]!, 0, 4, 12, 3)])).toEqual([]);
   });
 });
 

@@ -721,6 +721,28 @@ describe("the stage's quiet tiles", () => {
     expect(rule(sheet(), ".pe-add-slot")).toMatch(/border: [\d.]+px dashed/);
   });
 
+  it("draws a minus on an empty place, which closes it in one step to undo", () => {
+    const { el, body, owners, draft } = editor();
+    stubBrowser(el);
+    const before = draft().document;
+    // Beside Bottom, and the strip too small for a tile.
+    expect([...body().matchAll(/class="pe-close-spot ([a-z]*)"/g)].map((m) => m[1]).sort()).toEqual(["", "strip"]);
+    const drawn = (el.renderBody as (w: unknown) => unknown).call(el, owners);
+    const minus = findTemplate(drawn, (t) => t.strings[0]!.includes(`class="pe-close-spot `))!;
+    let stopped = 0;
+    listener(minus, "pointerdown")({ stopPropagation: () => { stopped += 1; } } as unknown as Event);
+    listener(minus, "click")({ stopPropagation: () => { stopped += 1; } } as unknown as Event);
+    expect(stopped).toBe(2);
+    expect(draft().document).not.toBe(before);
+    expect(el.addTileOpen).not.toBe(true);
+    // The row the strip was on went with it.
+    expect(body()).not.toContain(`class="pe-close-spot `);
+    draft().undo();
+    expect(draft().document).toEqual(before);
+    const smart = editor(undefined, { schemaVersion: 1, pages: [{ id: "P-SMART", name: "Lights on", dynamicConfig: { rules: [] } }] } as unknown as WatchPagesDocument);
+    expect(smart.body()).not.toContain(`class="pe-close-spot `);
+  });
+
   it("keeps the last spot's rows on the stage, so the device grows to hold it below the last row, and draws none past one screen", () => {
     const doc = (fit: boolean) => ({ schemaVersion: 1, pages: [{ id: "P-ONE", name: "One", ...(fit ? { watchFitToScreen: true } : {}), items: [
       { id: "T-ONE", entityId: "light.one", gridRow: 0, gridCol: 0, colSpan: 12, rowSpan: 30 },

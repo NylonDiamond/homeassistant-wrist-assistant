@@ -538,6 +538,23 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   .pe-add-slot:hover { background: color-mix(in srgb, var(--pe-mark) 8%, transparent); border-color: color-mix(in srgb, var(--pe-mark) 70%, transparent); color: var(--pe-mark); }
   .pe-add-slot:focus-visible { outline: none; border-style: solid; border-color: var(--pe-mark); color: var(--pe-mark); }
   .pe-screen.moving .pe-add-slot { visibility: hidden; }
+  /* The minus of an empty place: at a dashed spot's corner, or in the middle of
+     a place too small for a tile. */
+  .pe-close-spot {
+    position: absolute; z-index: 1; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: -10px 0 0 -10px; padding: 0;
+    box-sizing: border-box; border: 0; background: transparent; cursor: pointer; touch-action: manipulation;
+  }
+  .pe-close-spot.strip { margin: 0; border: 1.5px dashed color-mix(in srgb, var(--pe-mark) 26%, transparent); }
+  .pe-close-spot i {
+    display: flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; max-height: 100%; border-radius: 50%;
+    background: #dedede; color: #1a1a1a; box-shadow: 0 1px 4px rgb(0 0 0 / .35); opacity: .75; transition: opacity .15s, transform .15s;
+  }
+  .pe-close-spot svg.ui-icon { width: 12px; height: 12px; }
+  .pe-close-spot:hover i, .pe-close-spot:focus-visible i { opacity: 1; transform: scale(1.1); }
+  .pe-close-spot:focus-visible { outline: none; }
+  .pe-close-spot:focus-visible i { box-shadow: 0 0 0 2px var(--pe-mark); }
+  button.pe-close-spot:hover:not(:disabled) { background: transparent; }
+  button.pe-close-spot.strip:hover:not(:disabled) { background: color-mix(in srgb, var(--pe-mark) 8%, transparent); border-color: color-mix(in srgb, var(--pe-mark) 70%, transparent); }
   /* The inspector's card for a pick of several: the picked tiles as rows
      (no buttons of their own), then Duplicate and Delete for all. */
   .pe-picked-list { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }

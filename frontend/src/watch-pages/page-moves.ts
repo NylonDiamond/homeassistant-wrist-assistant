@@ -82,6 +82,7 @@ export type PageMove =
   | { do: "step"; ids: readonly string[]; to: MoveDirection }
   | { do: "add"; tile: MoveNewTile; at?: { x: number; y: number } | MovePlace | "end" }
   | { do: "remove"; ids: readonly string[] }
+  | { do: "close"; at: MovePlace }
   | { do: "tidy" }
   | { do: "fit" }
   | { do: "fill" }
@@ -397,6 +398,17 @@ function spread(C: Cells, ids: readonly number[], c: number, w: number, weights:
 /** Everything from row `from` down goes `by` rows down (or up). */
 function shift(C: Cells, from: number, by: number): void {
   for (const t of C) if (t !== undefined && t.r >= from) t.r += by;
+}
+
+/** The rows from `top` to `end` that no tile is on close. Says how many. */
+function closeRows(C: Cells, top: number, end: number): number {
+  let closed = 0;
+  for (let k = end - 1; k >= top; k--) {
+    if (present(C).some((i) => C[i]!.r <= k && under(C[i]!) > k)) continue;
+    shift(C, k + 1, -1);
+    closed++;
+  }
+  return closed;
 }
 
 /** Takes a tile out: its row mates share its width, and rows it had for
@@ -829,16 +841,17 @@ function pulledWide(b: Board, C0: Cells, i: number, toLeft: boolean, dc: number)
 
 /** The bottom edge moves by `dr` rows. Alone in its rows, the page follows.
  * In a row, a taller tile takes the row with it and what is below goes down;
- * a shorter one leaves room under it. It goes as far as it can. On one screen
- * the rows come from the others, but not from `spare`. */
+ * a shorter one leaves room under it, but no row with nothing on it. It goes as
+ * far as it can. On one screen the rows come from the others, but not from
+ * `spare`. */
 function pulledTall(b: Board, C0: Cells, i: number, dr: number, spare: readonly number[] = []): Cells {
   if (dr < 0) {
     const most = C0[i]!.h - leastRows(b, C0, i, "hard");
     for (let by = Math.min(-dr, most); by > 0; by--) {
-      const C = copyOf(C0), t = C[i]!, end = under(t), solo = !present(C, i).some((j) => rowsMeet(C[j]!, t));
+      const C = copyOf(C0), t = C[i]!, end = under(t);
       t.h -= by;
-      if (solo) shift(C, end, -by);
-      if (isSound(b, C)) return solo ? fill(b, C, [i]) : C;
+      if (closeRows(C, under(t), end) > 0) fill(b, C, [i]);
+      if (isSound(b, C)) return C;
     }
     return copyOf(C0);
   }
@@ -900,7 +913,7 @@ const gcd = (a: number, z: number): number => (z === 0 ? a : gcd(z, a % z));
 
 /** A designer tile gets bigger or smaller in its own shape: 6 by 4 is 3 by 2,
  * 9 by 6 or 12 by 8, whichever is nearest. The edge pulled is the one that
- * moves. */
+ * moves, and rows a smaller one leaves with nothing on them close. */
 function inShape(b: Board, C: Cells, i: number, side: MoveSide, dc: number, dr: number): Cells {
   const t = C[i]!, unit = gcd(t.w, t.h), w = t.w / unit, h = t.h / unit;
   const byRows = side === "top" || side === "bottom" || (side === "corner" && Math.abs(dr) * t.w > Math.abs(dc) * t.h);
@@ -911,7 +924,10 @@ function inShape(b: Board, C: Cells, i: number, side: MoveSide, dc: number, dr: 
     const u = { c: side === "left" ? right(t) - w * k : t.c, r: side === "top" ? under(t) - h * k : t.r, w: w * k, h: h * k };
     u.c = clamp(u.c, 0, COLUMNS - u.w);
     const D = u.r < 0 ? C : onlyThis(b, C, i, u);
-    if (!sameCell(D[i], t)) return D;
+    if (sameCell(D[i], t)) continue;
+    const E = copyOf(D);
+    if (closeRows(E, under(E[i]!), under(t)) > 0) fill(b, E, [i]);
+    return isSound(b, E) ? E : D;
   }
   return copyOf(C);
 }
@@ -1099,6 +1115,71 @@ function tidied(b: Board): Cells | undefined {
     r += p.h;
   }
   return C;
+}
+
+// ── an empty place goes ──────────────────────────────────────────────────
+
+/** Every empty place down to row `end`, from the top: each free cell grows to
+ * the right, then down, and is taken. */
+function emptyPlaces(C0: Cells, end: number): Cell[] {
+  const C = [...C0], out: Cell[] = [];
+  for (let r = 0; r < end; r++) {
+    for (let c = 0; c < COLUMNS; c++) {
+      const t = { c, r, w: 1, h: 1 };
+      if (!isFree(C, t)) continue;
+      while (right(t) < COLUMNS && isFree(C, { ...t, w: t.w + 1 })) t.w++;
+      while (under(t) < end && isFree(C, { ...t, h: t.h + 1 })) t.h++;
+      C.push(t);
+      out.push(t);
+    }
+  }
+  return out;
+}
+
+/** How many cells no tile is on, down to the last tile. */
+const emptyCells = (C: Cells): number => sum(emptyPlaces(C, Math.min(LAST_ROW, bottomOf(C))).map((t) => t.w * t.h));
+
+/** The ways the tiles around an empty place can take it, the best first: the
+ * row it is in shares it, the tiles along one of its sides grow into it, or
+ * that part of the page is tidied. Last, only its bare rows are gone, as in
+ * `C`. */
+function* takers(b: Board, C: Cells, g: Cell): Generator<Cells | undefined> {
+  if (g.h === 0) { yield C; return; }
+  const D = copyOf(C), row: number[] = [], same = present(C).filter((i) => C[i]!.r === g.r && C[i]!.h === g.h && !isLocked(b, C, i));
+  let from = g.c, to = right(g);
+  for (let i = same.find((j) => right(C[j]!) === from); i !== undefined; i = same.find((j) => right(C[j]!) === from)) { row.unshift(i); from = C[i]!.c; }
+  for (let i = same.find((j) => C[j]!.c === to); i !== undefined; i = same.find((j) => C[j]!.c === to)) { row.push(i); to = right(C[i]!); }
+  const widths = row.map((i) => C[i]!.w);
+  if (row.length > 0 && spread(D, row, from, to - from, widths, widths)) yield D;
+
+  const along = (over: boolean, touches: (t: Cell) => boolean, grow: (t: Cell) => void): Cells | undefined => {
+    const E = copyOf(C), ids = present(C).filter((i) => {
+      const t = C[i]!;
+      return touches(t) && (over ? t.c >= g.c && right(t) <= right(g) : t.r >= g.r && under(t) <= under(g));
+    });
+    if (sum(ids.map((i) => (over ? C[i]!.w : C[i]!.h))) !== (over ? g.w : g.h) || ids.some((i) => isLocked(b, C, i))) return undefined;
+    for (const i of ids) grow(E[i]!);
+    return E;
+  };
+  yield along(true, (t) => under(t) === g.r, (t) => { t.h += g.h; });
+  yield along(false, (t) => right(t) === g.c, (t) => { t.w += g.w; });
+  yield along(false, (t) => t.c === right(g), (t) => { t.c -= g.w; t.w += g.w; });
+  yield along(true, (t) => t.r === under(g), (t) => { t.r -= g.h; t.h += g.h; });
+  yield tidiedPart(b, C, g);
+  yield C;
+}
+
+/** The part of the page between the nearest lines over and under `g`, tidied.
+ * What is under it goes along. */
+function tidiedPart(b: Board, C: Cells, g: Cell): Cells | undefined {
+  const cuts = cutsOf(b, C), top = Math.max(...cuts.filter((k) => k <= g.r)), end = Math.min(...cuts.filter((k) => k >= under(g)));
+  const part = C.map((t) => (t !== undefined && t.r >= top && t.r < end ? t : undefined));
+  const D = tidied({ ...b, page: { ...b.page, one: false }, start: part, blocks: b.blocks.filter((l) => l.some((i) => part[i] !== undefined)) });
+  const by = D === undefined ? 0 : bottomOf(D) - (end - top);
+  return D && C.map((t, i) => {
+    if (t === undefined) return undefined;
+    return D[i] !== undefined ? { ...D[i]!, r: D[i]!.r + top } : t.r >= end ? { ...t, r: t.r + by } : { ...t };
+  });
 }
 
 // ── the moves ────────────────────────────────────────────────────────────
@@ -1308,6 +1389,28 @@ export function removeTiles(page: MovePage, ids: readonly string[]): MoveResult 
   return done(b, "page", C, []) ?? { ...nothing(b, undefined), how: "page", places: placesOf(b, without(b.start, gone)) };
 }
 
+/** An empty place goes: rows with nothing on them close, and the tiles around
+ * the rest take it. Under the last tile of one screen the rows grow. `none`
+ * when no tile there may change its size. */
+export function closeGap(page: MovePage, at: MovePlace): MoveResult {
+  const b = openBoard(page, page.tiles), C = copyOf(b.start), end = bottomOf(C);
+  const g: Cell = { c: whole(at.col, 0, 0), r: whole(at.row, 0, 0), w: whole(at.colSpan, 1, 1), h: whole(at.rowSpan, 1, 1) };
+  if (right(g) > COLUMNS || !isFree(C, g)) return nothing(b);
+  if (g.r >= end) return done(b, "page", fill(b, C, [], true), []) ?? nothing(b);
+  g.h = Math.min(under(g), end) - g.r;
+  g.h -= closeRows(C, g.r, under(g));
+  const was = emptyCells(b.start);
+  for (const D of takers(b, C, g)) {
+    if (D === undefined || D.some((t, i) => t !== undefined && !sameCell(t, C[i]) && tooSmall(b, i, t))) continue;
+    if (!fit(b, fill(b, D, []), [])) continue;
+    const r = done(b, "page", D, []);
+    if (r !== undefined && emptyCells(b.tiles.map((t) => cellOf(r.places[t.id]!))) < was) return r;
+  }
+  // It is not for want of rows: another way was tried.
+  b.full = false;
+  return nothing(b);
+}
+
 /** "Tidy up": whole rows, no gaps. Only ever a button. */
 export function tidyPage(page: MovePage): MoveResult {
   const b = openBoard(page, page.tiles, { lying: () => false });
@@ -1361,20 +1464,20 @@ export function settlePage(page: MovePage, first: readonly string[], was: readon
 }
 const cellOf = (t: MovePlace): Cell => ({ c: t.col, r: t.row, w: t.colSpan, h: t.rowSpan });
 
+const isRoomy = (t: Cell): boolean => t.w >= 3 && t.h >= 2;
+const placeOf = (t: Cell): MovePlace => ({ col: t.c, row: t.r, colSpan: t.w, rowSpan: t.h });
+const allGaps = (page: MovePage, C: Cells): Cell[] => emptyPlaces(C, Math.min(LAST_ROW, page.one ? page.rows : bottomOf(C)));
+
 /** The empty places a new tile could take, from the top: 3 by 2 or more. */
 export function pageGaps(page: MovePage): MovePlace[] {
-  const C = openBoard(page, page.tiles).start, end = Math.min(LAST_ROW, page.one ? page.rows : bottomOf(C)), out: MovePlace[] = [];
-  for (let r = 0; r < end; r++) {
-    for (let c = 0; c < COLUMNS; c++) {
-      const t = { c, r, w: 1, h: 1 };
-      if (!isFree(C, t)) continue;
-      while (right(t) < COLUMNS && isFree(C, { ...t, w: t.w + 1 })) t.w++;
-      while (under(t) < end && isFree(C, { ...t, h: t.h + 1 })) t.h++;
-      C.push(t);
-      if (t.w >= 3 && t.h >= 2) out.push({ col: t.c, row: t.r, colSpan: t.w, rowSpan: t.h });
-    }
-  }
-  return out;
+  return allGaps(page, openBoard(page, page.tiles).start).filter(isRoomy).map(placeOf);
+}
+
+/** The empty places too small for a new tile, down to the last tile. They can
+ * only be closed (`closeGap`). */
+export function pageBlanks(page: MovePage): MovePlace[] {
+  const C = openBoard(page, page.tiles).start;
+  return allGaps(page, C).filter((t) => !isRoomy(t) && t.r < bottomOf(C)).map(placeOf);
 }
 
 /** Any move, from its data. */
@@ -1387,6 +1490,7 @@ export function movePage(page: MovePage, move: PageMove): MoveResult {
     case "step": return stepTiles(page, move.ids, move.to);
     case "add": return addTile(page, move.tile, move.at);
     case "remove": return removeTiles(page, move.ids);
+    case "close": return closeGap(page, move.at);
     case "tidy": return tidyPage(page);
     case "fit": return fitPage(page);
     case "fill": return fillPage(page);

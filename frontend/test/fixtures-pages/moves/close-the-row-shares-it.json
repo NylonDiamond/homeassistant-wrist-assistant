@@ -1,0 +1,24 @@
+{
+  "name": "The tiles of the row share the place",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 4, "rowSpan": 3 },
+    { "id": "b", "kind": "switch", "col": 4, "row": 0, "colSpan": 4, "rowSpan": 3 },
+    { "id": "c", "kind": "switch", "col": 0, "row": 3, "colSpan": 12, "rowSpan": 3 }
+  ],
+  "move": {
+    "do": "close",
+    "at": { "col": 8, "row": 0, "colSpan": 4, "rowSpan": 3 }
+  },
+  "expected": {
+    "how": "page",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 6, "rowSpan": 3 },
+      "b": { "col": 6, "row": 0, "colSpan": 6, "rowSpan": 3 },
+      "c": { "col": 0, "row": 3, "colSpan": 12, "rowSpan": 3 }
+    },
+    "changed": ["a", "b"]
+  }
+}

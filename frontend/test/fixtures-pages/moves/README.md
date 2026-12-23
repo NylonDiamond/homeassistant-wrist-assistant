@@ -27,7 +27,7 @@ One case to a file. `many/many.json` is a list of 240 rolled ones in the same sh
   finger after the app's own checks, absent for a button.
 - `places`: every tile after the move. `changed`: the ids whose place is another, in page order, an
   added tile last. Keys with nothing to say are left out.
-- `{ "do": "gaps" }` expects `{ "gaps": [places] }`.
+- `{ "do": "gaps" }` and `{ "do": "blanks" }` expect `{ "gaps": [places] }`.
 
 | `do` | Fields |
 | --- | --- |
@@ -38,6 +38,7 @@ One case to a file. `many/many.json` is a list of 240 rolled ones in the same sh
 | `step` | `ids`, `to` (`left`, `right`, `up`, `down`) |
 | `add` | `tile` (no place; with `colSpan`, `rowSpan` it wants that size), `at`: `{x, y}`, a gap, `"end"` or absent |
 | `remove` | `ids` |
+| `close` | `at` (a place) |
 | `tidy`, `fit`, `fill`, `pack` | |
 | `settle` | `first` (ids), `was` (tiles before the merge) |
 
@@ -205,8 +206,8 @@ the top, bottom and corner. A header and a fixed tile do nothing.
 - **Taller**: as far as there is free room under it nothing else moves. For the rest, what is under it goes down, and
   tiles that end on the same line get as much taller, unless locked or their control would stop working. On one screen
   fit gently, sparing those. Not possible: one row less, and so on.
-- **Shorter**, down to its least height by `hard`: with its rows to itself the page follows and fills. Else room stays
-  under it. One row less when it would part a group.
+- **Shorter**, down to its least height by `hard`: room stays under it, but of the rows it leaves those that no tile is
+  on any more close, and then the page fills, sparing it. One row less when it would part a group.
 - **Top edge**, a row at a time: up into free room; else, when the top is a cut and other tiles end there, the line
   moves: all tiles that end there and all that start there trade a row. Down works the same way, or the tile gets
   lower by itself. Never under anyone's least height by `hard`.
@@ -214,7 +215,7 @@ the top, bottom and corner. A header and a fixed tile do nothing.
   it. Not possible when a tile that starts higher is in the way. The top edge: only into free room.
 - **A designer tile** keeps its shape: 6 by 4 can be 3 by 2, 9 by 6, 12 by 8. The nearest to what was pulled, by the
   top and bottom edge in rows, by the left and right in columns, by the corner in the one pulled further for its size.
-  Else the next size nearer to its own. As "only this".
+  Else the next size nearer to its own. As "only this", and then the rows it leaves with no tile on them close.
 
 `how` is `size`. With `full: "screen"` it grew only part of the way.
 
@@ -251,6 +252,15 @@ On one screen the others give rows. When they cannot: `full`. "Make it scroll" i
 ## The whole page
 
 - **Remove**: take each out, then fill. Never refused. `how` is `page`, as for all of these.
+- **Close** an empty place (`at`), `none` when a tile is on it. It ends at the bottom of the page at the latest. First
+  its rows that no tile at all is on close. What is left of it is taken, by the first of these that is possible, where
+  no locked tile changes and nobody it changes gets too small: (1) the run of tiles with its top and height on both
+  sides of it: `share(run and place, their widths, their widths)`; (2) the tiles that end at its top, inside its
+  columns and together as wide, get taller; (3) those that end at its left side, inside its rows and together as tall,
+  get wider; (4) the same from its right side; (5) from under it; (6) the part between the nearest cut at or above its
+  top and the nearest at or below its bottom is tidied as below, as on a page that scrolls, and what is under it
+  follows; (7) only its bare rows are gone. Each is filled and fitted, and must leave fewer empty cells down to the
+  bottom of the page than there were. A place under the last tile of one screen: fill whatever its length was.
 - **Tidy up**: sort by the middle of the tiles. A tile joins the first row with fewer than 4 where it shares no column
   with anyone and is beside each by more than half of the lower one's height. Each row is laid from column 0: locked
   tiles and groups keep their size, the others share the rest by their widths. All get one height, at least that of
@@ -265,7 +275,8 @@ On one screen the others give rows. When they cannot: `full`. "Make it scroll" i
   are left. With nothing to settle the page is not touched. Always gives a page: when it passes the limit and cannot be
   fitted it is given with `full: "screen"`.
 - **Gaps**: from the top left, each free cell grows to the right, then down, and is taken; shown from 3 by 2. To `rows` on
-  one screen, else to the bottom of the page.
+  one screen, else to the bottom of the page. **Blanks** are the ones too small to be shown there that start above the
+  bottom of the page: they can only be closed.
 
 A hidden tile keeps its room: no rule asks whether a tile is hidden. A spacer is a tile like any other.
 

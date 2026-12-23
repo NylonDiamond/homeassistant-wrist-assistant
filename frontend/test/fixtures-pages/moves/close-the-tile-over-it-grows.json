@@ -1,0 +1,26 @@
+{
+  "name": "The bare row closes, and the tile over the place takes the rest",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "dining", "kind": "light", "control": "slider", "col": 0, "row": 0, "colSpan": 5, "rowSpan": 6 },
+    { "id": "kitchen", "kind": "light", "control": "slider", "col": 5, "row": 0, "colSpan": 7, "rowSpan": 4 },
+    { "id": "house", "kind": "light", "control": "slider", "col": 0, "row": 7, "colSpan": 6, "rowSpan": 4 },
+    { "id": "bed", "kind": "light", "control": "slider", "col": 6, "row": 7, "colSpan": 6, "rowSpan": 4 }
+  ],
+  "move": {
+    "do": "close",
+    "at": { "col": 5, "row": 4, "colSpan": 7, "rowSpan": 3 }
+  },
+  "expected": {
+    "how": "page",
+    "places": {
+      "dining": { "col": 0, "row": 0, "colSpan": 5, "rowSpan": 6 },
+      "kitchen": { "col": 5, "row": 0, "colSpan": 7, "rowSpan": 6 },
+      "house": { "col": 0, "row": 6, "colSpan": 6, "rowSpan": 4 },
+      "bed": { "col": 6, "row": 6, "colSpan": 6, "rowSpan": 4 }
+    },
+    "changed": ["kitchen", "house", "bed"]
+  }
+}

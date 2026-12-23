@@ -1,0 +1,18 @@
+{
+  "name": "The strip under the taller tile is one, the place beside it is a gap",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "dining", "kind": "light", "control": "slider", "col": 0, "row": 0, "colSpan": 5, "rowSpan": 6 },
+    { "id": "kitchen", "kind": "light", "control": "slider", "col": 5, "row": 0, "colSpan": 7, "rowSpan": 4 },
+    { "id": "house", "kind": "light", "control": "slider", "col": 0, "row": 7, "colSpan": 6, "rowSpan": 4 },
+    { "id": "bed", "kind": "light", "control": "slider", "col": 6, "row": 7, "colSpan": 6, "rowSpan": 4 }
+  ],
+  "move": { "do": "blanks" },
+  "expected": {
+    "gaps": [
+      { "col": 0, "row": 6, "colSpan": 5, "rowSpan": 1 }
+    ]
+  }
+}

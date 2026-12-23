@@ -1,0 +1,24 @@
+{
+  "name": "One screen: the row that closes goes to the other tiles",
+  "device": "iphone",
+  "rows": 7,
+  "one": true,
+  "tiles": [
+    { "id": "a", "kind": "switch", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 4, "colSpan": 6, "rowSpan": 3 },
+    { "id": "c", "kind": "switch", "col": 6, "row": 4, "colSpan": 6, "rowSpan": 3 }
+  ],
+  "move": {
+    "do": "close",
+    "at": { "col": 0, "row": 2, "colSpan": 12, "rowSpan": 2 }
+  },
+  "expected": {
+    "how": "page",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 4 },
+      "b": { "col": 0, "row": 4, "colSpan": 6, "rowSpan": 3 },
+      "c": { "col": 6, "row": 4, "colSpan": 6, "rowSpan": 3 }
+    },
+    "changed": ["a"]
+  }
+}

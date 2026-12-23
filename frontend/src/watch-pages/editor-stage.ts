@@ -85,7 +85,7 @@ import {
 } from "./stage.js";
 import { WATCH_BAND_RATIO, screenTitleText, screenWord, tileIdOf, IS_MAC, NO_TILES_TEXT, OPTION_KEY } from "./editor-shared.js";
 import { type MoveGesture, type CarriedTile, type ResizeGesture, gesturePage } from "./editor-gestures.js";
-import { type OpenSpot, moveChanges, openSpots } from "./page-moving.js";
+import { type ClosingSpot, type OpenSpot, closingSpots, moveChanges, openSpots } from "./page-moving.js";
 import type { WaPageEditor } from "./page-editor.js";
 
 /** What the stage reads and sets on `<wa-page-editor>`. */
@@ -95,7 +95,7 @@ export type EditorStageHost = Pick<WaPageEditor,
   | "editableTilePage" | "editingOff" | "editingValue" | "endCoach" | "framedPageId"
   | "gesture" | "gestures" | "goToHeadPart" | "hass" | "headPartAtClick" | "helpOn" | "homeMapDoc"
   | "hoverState" | "icons" | "isPicked" | "item" | "lib" | "linkDevices" | "linkKind"
-  | "levels" | "liveStates" | "memoIcons" | "movePage" | "multiPicked" | "narrow" | "onTilePointerDown" | "openAddTile" | "pageTray"
+  | "levels" | "liveStates" | "memoIcons" | "movePage" | "moves" | "multiPicked" | "narrow" | "onTilePointerDown" | "openAddTile" | "pageTray"
   | "peekStageTile" | "phoneLayoutOf" | "phonePlatform" | "phoneWord" | "phones" | "photoGlow" | "photoOn"
   | "photoOnMask" | "photoSize" | "photoUrl" | "pickTileWithNoId" | "pickerCatalog"
   | "pictureOwnerOf" | "pressedSelected" | "previewKind" | "previewStates" | "renderFitState" | "renderRoot"
@@ -675,6 +675,26 @@ function stageSpots(host: EditorStageHost, page: WatchPage): OpenSpot[] {
   return openSpots(host.movePage(page), WATCH_EDITOR_MAX_ROWS);
 }
 
+/** The empty places with a minus: none where a tile cannot be moved. */
+function stageClosing(host: EditorStageHost, page: WatchPage): ClosingSpot[] {
+  if (isSmartWatchPage(page) || isMapWatchPage(page) || host.editingOff(page)) return [];
+  return closingSpots(host.movePage(page));
+}
+
+/** A minus on every empty place the tiles around it can take: at the corner of
+ * a dashed spot, or in the middle of one too small for a tile, which is all
+ * button. Hidden while anything is dragged, as the spots. */
+function renderCloseSpots(host: EditorStageHost, grid: StageGrid, page: WatchPage): TemplateResult | typeof nothing {
+  if (host.gesture?.started === true) return nothing;
+  return html`${stageClosing(host, page).map(({ place, small }) => {
+    const box = cellRectPx(grid, place);
+    const at = small ? `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;border-radius:${Math.min(22 * grid.scale, box.height * 0.3)}px` : `left:${box.left}px;top:${box.top}px`;
+    return html`<button type="button" class="pe-close-spot ${small ? "strip" : ""}" title="Close this empty place" aria-label="Close this empty place" style=${at}
+      @pointerdown=${(e: PointerEvent) => e.stopPropagation()}
+      @click=${(e: MouseEvent) => { e.stopPropagation(); host.moves.close(place); }}><i>${uiIcon("minus")}</i></button>`;
+  })}`;
+}
+
 /**
  * The dashed spots on the edit screen: every gap between the tiles, and the
  * end of a page that scrolls. A press on one opens Add a tile, and the tile
@@ -752,6 +772,7 @@ function renderEditScreen(host: EditorStageHost, page: WatchPage, input: WatchPa
       style=${`top:${grid.top}px`} aria-hidden="true"><path d=${cellsPath(grid, rows, 3 * s)} /></svg>
     ${height > screen.height * s + 0.5 ? renderWatchScreenFold(screen.height * s, phone) : nothing}
     ${renderAddSpots(host, grid, spots)}
+    ${renderCloseSpots(host, grid, page)}
     ${renderGhosts(host, move, resize, shown, grid, input, layout.unit)}
     ${repeat(layout.tiles, keyOf, (placed) => renderStageTile(host, placed, input, layout.unit, grid, move, resize))}
     ${selBox && selectedPlaced ? html`<div class="pe-sel ${resize ? "pulled" : ""}" aria-hidden="true"

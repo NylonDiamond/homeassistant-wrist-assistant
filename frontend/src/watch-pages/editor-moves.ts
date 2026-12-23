@@ -522,6 +522,11 @@ export class EditorMoves {
     return withMove(next, id, planMove(now, on, { do: on.rows > from.rows ? "fill" : "fit" }).result);
   }
 
+  /** An empty place goes: the tiles around it take it. */
+  close(at: MovePlace): void {
+    this.run({ do: "close", at });
+  }
+
   tidy(): void {
     const result = this.run({ do: "tidy" });
     if (result !== undefined && !moveChanges(result) && result.full === undefined) this.toast("Already tidy");

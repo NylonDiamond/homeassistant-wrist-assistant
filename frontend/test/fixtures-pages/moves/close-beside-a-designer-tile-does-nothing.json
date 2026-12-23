@@ -1,0 +1,22 @@
+{
+  "name": "A designer tile keeps its size, so the place beside it stays",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "designer", "col": 0, "row": 0, "colSpan": 8, "rowSpan": 4 },
+    { "id": "b", "kind": "switch", "col": 0, "row": 4, "colSpan": 12, "rowSpan": 3 }
+  ],
+  "move": {
+    "do": "close",
+    "at": { "col": 8, "row": 0, "colSpan": 4, "rowSpan": 4 }
+  },
+  "expected": {
+    "how": "none",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 8, "rowSpan": 4 },
+      "b": { "col": 0, "row": 4, "colSpan": 12, "rowSpan": 3 }
+    },
+    "changed": []
+  }
+}

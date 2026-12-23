@@ -12,7 +12,7 @@ import { type TemplateResult, html, svg } from "lit";
 export type UiIconName =
   | "up" | "down" | "show" | "hide" | "duplicate" | "delete" | "close" | "reset"
   | "text" | "icon" | "gauge" | "chart" | "timeline" | "list" | "shape" | "image" | "tap" | "chartTimes" | "chartDots" | "chartGrid" | "imageTime"
-  | "grip" | "chevron" | "content" | "look" | "clock" | "states" | "place" | "layers" | "pages" | "radial" | "plus"
+  | "grip" | "chevron" | "content" | "look" | "clock" | "states" | "place" | "layers" | "pages" | "radial" | "plus" | "minus"
   | "lock" | "unlock" | "folder" | "ungroup" | "watch" | "phone" | "qr" | "keyboard"
   | "compact" | "expanded" | "foldAll" | "unfoldAll" | "grid" | "search" | "undo" | "redo" | "expand" | "left" | "right"
   | "braces" | "link" | "info" | "globe" | "download" | "check" | "arrow" | "paste" | "guides"
@@ -92,6 +92,8 @@ function shape(name: UiIconName) {
       return svg`<path d="M6 9L12 15L18 9" />`;
     case "plus":
       return svg`<path d="M12 5V19M5 12H19" />`;
+    case "minus":
+      return svg`<path d="M5 12H19" />`;
     // A live value, the way a template writes one: the Parts row's "Add a
     // value" beside its "T" for typed text.
     case "braces":

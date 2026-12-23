@@ -19,9 +19,11 @@ import {
   type MoveSide,
   type MoveTile,
   type PageMove,
+  closeGap,
   makeItScroll,
   movePage,
   pageAfter,
+  pageBlanks,
   pageGaps,
 } from "./page-moves.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, type WatchScreen, WATCH_GRID_COLUMNS, WATCH_GRID_SPACING, tileEntityId, tileGeometry, tileKind, watchPageTiles, watchPagesOf } from "./model.js";
@@ -140,6 +142,19 @@ export function openSpots(on: MovePage, lastRow: number): OpenSpot[] {
   const end = Math.max(...on.tiles.map((t) => t.row + t.rowSpan));
   if (!on.one && end + END_SPOT_ROWS <= lastRow) spots.push({ place: { col: 0, row: end, colSpan: WATCH_GRID_COLUMNS, rowSpan: END_SPOT_ROWS }, end: true });
   return spots;
+}
+
+/** An empty place the tiles around it can take, for its minus. */
+export interface ClosingSpot {
+  place: MovePlace;
+  /** Too small for a new tile: it has no dashed spot to add one in. */
+  small?: true;
+}
+
+/** The empty places that can go, the small ones too. */
+export function closingSpots(on: MovePage): ClosingSpot[] {
+  const all: ClosingSpot[] = [...pageGaps(on).map((place) => ({ place })), ...pageBlanks(on).map((place) => ({ place, small: true as const }))];
+  return all.filter((spot) => moveChanges(closeGap(on, spot.place)));
 }
 
 // ── adding ───────────────────────────────────────────────────────────────

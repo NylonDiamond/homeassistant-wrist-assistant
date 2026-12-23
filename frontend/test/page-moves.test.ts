@@ -10,6 +10,7 @@ import {
   movePage,
   moveSizeName,
   pageAfter,
+  pageBlanks,
   pageGaps,
   type MoveDirection,
   type MoveNewTile,
@@ -31,7 +32,7 @@ import table from "../src/watch-pages/page-moves.json";
 
 interface MoveCase extends MovePage {
   name: string;
-  move: PageMove | { do: "gaps" };
+  move: PageMove | { do: "gaps" } | { do: "blanks" };
   expected: MoveResult | { gaps: MovePlace[] };
 }
 
@@ -39,7 +40,9 @@ const CASES = new URL("./fixtures-pages/moves/", import.meta.url);
 const WRITE = process.env.WRITE_MOVE_CASES === "1";
 const read = <T>(name: string): T => JSON.parse(readFileSync(new URL(name, CASES), "utf8")) as T;
 const answer = ({ device, rows, one, tiles, move }: Pick<MoveCase, "device" | "rows" | "one" | "tiles" | "move">): MoveCase["expected"] =>
-  move.do === "gaps" ? { gaps: pageGaps({ device, rows, one, tiles }) } : movePage({ device, rows, one, tiles }, move);
+  move.do === "gaps" ? { gaps: pageGaps({ device, rows, one, tiles }) }
+    : move.do === "blanks" ? { gaps: pageBlanks({ device, rows, one, tiles }) }
+    : movePage({ device, rows, one, tiles }, move);
 
 /** JSON with every tile and place on a line of its own. */
 function inLines(value: unknown, pad = ""): string {
@@ -67,7 +70,7 @@ describe("the shared cases", () => {
         return;
       }
       expect(answer(c)).toEqual(c.expected);
-      if (c.move.do !== "gaps") expect(wrongs(c, c.move, c.expected as MoveResult)).toEqual([]);
+      if (c.move.do !== "gaps" && c.move.do !== "blanks") expect(wrongs(c, c.move, c.expected as MoveResult)).toEqual([]);
     });
   }
 
@@ -169,7 +172,7 @@ function someIds(d: Dice, page: MovePage): string[] {
 
 function anyMove(d: Dice, page: MovePage): PageMove {
   const t = d.pick(page.tiles), end = bottom(page.tiles);
-  switch (d.int(0, 11)) {
+  switch (d.int(0, 12)) {
     case 0: case 1: case 2: case 3: {
       const x = d.next() * 13 - 0.5, y = d.next() * (end + 4) - 0.5;
       return { do: "drop", id: t.id, x, y, left: x - d.next() * t.colSpan, top: y - d.next() * t.rowSpan, ...(d.chance(0.3) ? { keepSizes: true } : {}) };
@@ -184,6 +187,10 @@ function anyMove(d: Dice, page: MovePage): PageMove {
       return { do: "add", tile, ...(at === undefined ? {} : { at }) };
     }
     case 10: return { do: "remove", ids: d.chance(0.6) ? [t.id] : someIds(d, page) };
+    case 11: {
+      const empty = [...pageGaps(page), ...pageBlanks(page)];
+      return { do: "close", at: empty.length > 0 ? d.pick(empty) : t };
+    }
     default: return { do: d.pick(["tidy", "fit", "fill", "pack"] as const) };
   }
 }
@@ -255,7 +262,7 @@ function runMany(seed: number, count: number, messy: boolean): Map<string, numbe
 describe("any page and any move", () => {
   it("never puts tiles on each other, past the columns or past the one screen", () => {
     const hows = runMany(1, 6000, false);
-    for (const key of ["drop free", "drop line", "drop beside", "drop swap", "drop none", "dropMany free", "dropMany line", "pull size", "pull full", "size size", "size full", "step free", "step line", "step swap", "add free", "add line", "add beside", "add full", "remove page", "tidy page"]) {
+    for (const key of ["drop free", "drop line", "drop beside", "drop swap", "drop none", "dropMany free", "dropMany line", "pull size", "pull full", "size size", "size full", "step free", "step line", "step swap", "add free", "add line", "add beside", "add full", "remove page", "close page", "tidy page"]) {
       expect(hows.get(key) ?? 0, key).toBeGreaterThan(5);
     }
   });
@@ -275,6 +282,49 @@ function cleanPage(d: Dice): MovePage {
   const page = anyPage(d);
   return page.device === "watch" ? pageAfter(page, movePage(page, { do: "pack" })) : page;
 }
+
+const emptyRoom = (page: MovePage): number => {
+  const end = bottom(page.tiles);
+  let n = 0;
+  for (let row = 0; row < end; row++) for (let col = 0; col < 12; col++) if (!page.tiles.some((t) => meets(t, { col, row, colSpan: 1, rowSpan: 1 }))) n++;
+  return n;
+};
+
+describe("closing an empty place", () => {
+  it("leaves less empty room, and one after the other they all go unless a tile there keeps its size", () => {
+    const d = dice(11);
+    let closed = 0, held = 0;
+    for (let n = 0; n < 3000; n++) {
+      let page = cleanPage(d);
+      // A few edges pulled, as such places come to be.
+      for (let k = 0; k < 3; k++) page = pageAfter(page, movePage(page, { do: "pull", id: d.pick(page.tiles).id, side: "bottom", rows: d.int(-4, 3) }));
+      for (let k = 0; k < 40; k++) {
+        const next = [...pageGaps(page), ...pageBlanks(page)].filter((g) => g.row < bottom(page.tiles)).map((at) => movePage(page, { do: "close", at })).find((r) => r.how === "page");
+        if (next === undefined) break;
+        const after = pageAfter(page, next);
+        expect(emptyRoom(after), JSON.stringify({ page, next })).toBeLessThan(emptyRoom(page));
+        page = after;
+        closed += 1;
+      }
+      if (emptyRoom(page) === 0) continue;
+      held += 1;
+      if (page.tiles.some((t) => isLocked(t) || t.group !== undefined || t.control !== undefined) || page.one) continue;
+      throw new Error(`stays: ${JSON.stringify(page)}`);
+    }
+    expect(closed).toBeGreaterThan(1000);
+    expect(held).toBeGreaterThan(0);
+  });
+
+  it("a shorter tile never leaves a row with nothing on it", () => {
+    const d = dice(12);
+    const bare = (page: MovePage): number => Array.from({ length: bottom(page.tiles) }, (_, row) => row).filter((row) => !page.tiles.some((t) => t.row <= row && t.row + t.rowSpan > row)).length;
+    for (let n = 0; n < 3000; n++) {
+      const page = cleanPage(d), t = d.pick(page.tiles);
+      const r = movePage(page, { do: "pull", id: t.id, side: "bottom", rows: d.int(-5, -1) });
+      expect(bare(pageAfter(page, r)), JSON.stringify({ page, t: t.id })).toBeLessThanOrEqual(bare(page));
+    }
+  });
+});
 
 describe("a move and its way back", () => {
   it("two tiles that traded places and sizes trade back to the same page", () => {
