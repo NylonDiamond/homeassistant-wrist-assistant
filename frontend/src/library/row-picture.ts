@@ -21,6 +21,7 @@ import { type IconProvider, REFERENCE_CASE } from "../renderer.js";
 import { uiIcon } from "../ui-icons.js";
 import { NO_ICONS } from "../watch-pages/editor-host.js";
 import type { HomeMapDocument } from "../home-map/model.js";
+import type { WatchTemplateRender } from "../watch-pages/app-model.js";
 import { type WatchPage, isMapWatchPage, isSmartWatchPage, watchScreenPage } from "../watch-pages/model.js";
 import { resolvePageStyles } from "../watch-pages/page-styles.js";
 import type { OneLookPhotoLight } from "../watch-pages/one-look/glow.js";
@@ -103,6 +104,9 @@ export interface PageRowPictureInput {
   photoOnMask?: (id: string) => string | undefined;
   /** A new value draws again once more photos are in. */
   photoTick?: number;
+  /** What Home Assistant made of the page's templates
+   * (`PageTextStore.rendersOf`); without it a template tile draws "...". */
+  templates?: ReadonlyMap<string, WatchTemplateRender>;
   /** The home's map, for a map page on an iPhone, which is drawn as its
    * map (`renderMapPageArt`); without it the page's Home map tile shows. */
   homeMap?: HomeMapDocument | null;
@@ -136,7 +140,7 @@ function keptPicture(item: object, size: string, stamp: readonly unknown[], draw
 export function renderPageRowPicture(input: PageRowPictureInput): TemplateResult {
   const iphone = input.iphone === true;
   const width = input.width ?? (iphone ? ROW_PICTURE_PHONE_W : ROW_PICTURE_W);
-  const stamp = [input.states, input.icons, input.tick, input.pages, input.photoTick, input.homeMap];
+  const stamp = [input.states, input.icons, input.tick, input.pages, input.photoTick, input.homeMap, input.templates];
   const look = input.look ?? "iphone";
   const tiles = previewOneLook({ appVersion: input.appVersion }) === undefined ? "old" : "one";
   return keptPicture(input.page, `page:${iphone ? `p:${look}` : "w"}:${width}:${input.maxHeight ?? ""}:${tiles}`, stamp, () => drawPage(input, width, iphone, look));
@@ -159,6 +163,7 @@ function drawPage(input: PageRowPictureInput, width: number, iphone: boolean, lo
     page, pages: input.pages ?? [page], screen, scale: s, stateMode: "live",
     ...(input.states === undefined ? {} : { states: input.states }),
     ...(input.icons === undefined ? {} : { icons: input.icons }),
+    ...(input.templates === undefined ? {} : { templates: input.templates }),
     ...(phone === undefined ? {} : { phone }),
     ...(input.appVersion === undefined ? {} : { appVersion: input.appVersion }),
     // The tiles' icon photos; the page's own photo stays out of a row.

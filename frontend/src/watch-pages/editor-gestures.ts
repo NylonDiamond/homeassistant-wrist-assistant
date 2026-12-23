@@ -24,8 +24,8 @@ import { type PartDrag, renderCarry } from "./arrange-drag.js";
 import { arrangeFrame, arrangeResizeNote } from "./arrange-model.js";
 import { normalizeTileArrange } from "./one-look/arrange.js";
 import type { MoveSide } from "./page-moves.js";
-import { type AddAt, type PlannedMove, addWords, dropWords, moveChanges, moveIdOf, openSpots, planMove, pullWords } from "./page-moving.js";
-import { type StageGrid, autoScrollStep, cappedScrollStep, cellRectPx, cornerInCells, draggedCorner, pastDragThreshold, pointInCells, rowTopPx, stageGrid, withFitRows } from "./stage.js";
+import { type AddAt, type PlannedMove, addWords, dropWords, moveChanges, moveIdOf, openSpots, planMove, planPull, pullWords } from "./page-moving.js";
+import { type StageGrid, PULL_SCROLL_MAX, PULL_SPARE_ROWS, autoScrollStep, cappedScrollStep, cellRectPx, cornerInCells, draggedCorner, pastDragThreshold, pointInCells, pullScrollLimit, rowTopPx, stageGrid, withFitRows } from "./stage.js";
 import { OPTION_KEY, tileIdOf } from "./editor-shared.js";
 import type { WaPageEditor } from "./page-editor.js";
 
@@ -103,6 +103,10 @@ export interface ResizeGesture extends GestureBase {
   startAt: { x: number; y: number };
   /** How far from the edge it was pressed, in pixels. */
   off: { x: number; y: number };
+  /** How tall the device stood when the press began, and how far past its foot
+   * the pull may scroll, in pixels (`pullScrollLimit`). */
+  deviceHeight: number;
+  spare: number;
   /** Option or Alt is down: only this tile changes size. */
   onlyThis: boolean;
   shown?: PlannedMove;
@@ -401,6 +405,8 @@ export class EditorGestures {
       startRect,
       startAt: pointInCells(measured.grid, local.x, local.y),
       off: { x: local.x - (handle === "left" ? box.left : box.left + box.width), y: local.y - (handle === "top" ? box.top : box.top + box.height) },
+      deviceHeight: this.device()?.offsetHeight ?? 0,
+      spare: rowTopPx(measured.grid, PULL_SPARE_ROWS),
       onlyThis: e.altKey,
       shownWords: "",
       captured: this.host.capture(e.currentTarget, e.pointerId),
@@ -616,7 +622,7 @@ export class EditorGestures {
     const tall = side !== "left" && side !== "right";
     const cols = wide ? Math.round(at.x - g.startAt.x) : 0;
     const rows = tall ? Math.round(at.y - g.startAt.y) : 0;
-    g.shown = planMove(page, on, { do: "pull", id, side, cols, rows, ...(g.onlyThis ? { onlyThis: true } : {}) });
+    g.shown = planPull(page, on, { do: "pull", id, side, cols, rows, ...(g.onlyThis ? { onlyThis: true } : {}) });
     g.shownWords = pullWords(g.shown, on, id, side);
     const place = g.shown.result.places[id];
     if (place !== undefined) {
@@ -791,6 +797,11 @@ export class EditorGestures {
     return root instanceof HTMLElement ? root : undefined;
   }
 
+  /** The device on the stage, as tall as its page. */
+  private device(): HTMLElement | undefined {
+    return this.host.renderRoot?.querySelector<HTMLElement>(".pe-frame > .pe-device") ?? undefined;
+  }
+
   /** The device stands where it is while a tile is held. It is centered on the
    * stage, so a page that grows by the held tile's row would slide up under the
    * pointer, and the drop would land on another place than the one shown. */
@@ -832,10 +843,13 @@ export class EditorGestures {
       // The sticky top block covers the top of the editor's own box: the
       // edge to scroll up from is under it.
       const covered = box === this.host ? this.host.topHeight : 0;
-      let step = autoScrollStep(g.clientY, Math.max(0, rect.top + covered), Math.min(window.innerHeight, rect.bottom));
+      let step = autoScrollStep(g.clientY, Math.max(0, rect.top + covered), Math.min(window.innerHeight, rect.bottom), undefined, g.kind === "resize" ? PULL_SCROLL_MAX : undefined);
       // The device's frame scrolls no further than its device reaches.
-      const device = box.classList.contains("pe-frame") ? box.querySelector<HTMLElement>(":scope > .pe-device") : null;
-      if (device !== null) step = cappedScrollStep(step, box.scrollTop, device.offsetTop + device.offsetHeight - box.clientHeight);
+      const device = this.device();
+      const framed = device !== undefined && box.classList.contains("pe-frame");
+      const limit = (framed ? device.offsetTop + device.offsetHeight : box.scrollHeight) - box.clientHeight;
+      if (g.kind === "resize") step = cappedScrollStep(step, box.scrollTop, pullScrollLimit(limit, (device?.offsetHeight ?? g.deviceHeight) - g.deviceHeight, g.spare));
+      else if (framed) step = cappedScrollStep(step, box.scrollTop, limit);
       if (step === 0) return;
       const before = box.scrollTop;
       box.scrollTop += step;

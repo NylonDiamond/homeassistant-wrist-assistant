@@ -149,6 +149,37 @@ def pulling(e: Editor) -> None:
     e.shot("after all pulls")
     e.undo_all()
     e.say(e.stored() == page, "undo of the pulls is not the first page")
+    held_at_the_foot(e)
+    e.undo_all()
+
+
+def held_at_the_foot(e: Editor) -> None:
+    """The last tile's bottom edge, pulled to the foot of the stage and held
+    there, stops: the page grows with it and must not run away. The page is
+    made longer than the stage first, so it scrolls."""
+    last = max(e.entities(), key=lambda t: sum(e.place(t)[1::2]))
+    for _ in range(3):
+        e.pull(last, "bottom", 0, 6)
+    e.pick(last)
+    e.at(".pe-handle.bottom").scroll_into_view_if_needed()
+    b, t, f = e.at(".pe-handle.bottom").bounding_box(), e.box(last), e.at(".pe-frame").bounding_box()
+    x, y, cell, was = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, t["h"] / e.place(last)[3], e.place(last)[3]
+    foot = min(f["y"] + f["height"], e.page.viewport_size["height"]) - 8
+    e.page.mouse.move(x, y)
+    e.page.mouse.down()
+    e.page.mouse.move(x, max(foot, y + 40), steps=10)
+    # The size it would get, as the stage draws the page.
+    tall = lambda: e.js("(id => w.ed().gesture.shown.result.places[id.toUpperCase()].rowSpan)(w.ed().gesture.tileId)")
+    e.wait(1500)
+    first = tall()
+    e.wait(800)
+    asked = was + (max(foot, y + 40) - y) / cell
+    e.say(tall() == first, f"a tile held at the foot still grows: {first}, then {tall()} rows")
+    e.say(first <= asked + 8, f"a tile held at the foot is {first} rows, asked for {asked:.0f}")
+    e.shot("held at the foot")
+    e.page.mouse.up()
+    e.wait(450)
+    e.say(e.place(last)[3] == first, f"let go at {first} rows, got {e.place(last)[3]}")
 
 
 def several(e: Editor) -> None:

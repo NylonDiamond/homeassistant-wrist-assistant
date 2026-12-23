@@ -4,7 +4,7 @@
 // this browser.
 
 import { describe, expect, it } from "vitest";
-import { STAGE_WHOLE_KEY, autoScrollStep, cappedScrollStep, frameScrollState, loadStageWhole, saveStageWhole } from "../src/watch-pages/stage.js";
+import { STAGE_WHOLE_KEY, autoScrollStep, cappedScrollStep, frameScrollState, loadStageWhole, pullScrollLimit, saveStageWhole } from "../src/watch-pages/stage.js";
 
 describe("a preview frame's scroll state", () => {
   it("is not cut and has nothing more while the page fits the frame", () => {
@@ -44,6 +44,21 @@ describe("a drag's scroll in a frame", () => {
     expect(cappedScrollStep(-18, 640, 500)).toBe(-18);
     expect(cappedScrollStep(-9, 0, 0)).toBe(-9);
     expect(cappedScrollStep(0, 200, 500)).toBe(0);
+  });
+
+  it("stops a pull a few rows past the foot the page had, however long it is held there", () => {
+    // A 600px frame on an 800px page, the pointer held at its foot: every
+    // pixel scrolled makes the pulled tile, and the page, a pixel taller.
+    let top = 200;
+    let page = 800;
+    for (let frame = 0; frame < 600; frame++) {
+      const step = cappedScrollStep(6, top, pullScrollLimit(page - 600, page - 800, 52));
+      top += step;
+      page += step;
+    }
+    expect({ top, page }).toEqual({ top: 252, page: 852 });
+    // A page a pull made shorter gives no more room than it has.
+    expect(pullScrollLimit(100, -40, 52)).toBe(152);
   });
 });
 

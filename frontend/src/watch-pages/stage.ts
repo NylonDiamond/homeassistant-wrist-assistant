@@ -159,6 +159,23 @@ export function cappedScrollStep(step: number, top: number, limit: number): numb
   return Math.max(0, Math.min(step, limit - top));
 }
 
+/** How far a pull of a tile's edge may scroll past the foot the page had. */
+export const PULL_SPARE_ROWS = 6;
+/** The fastest a pull scrolls, in pixels a frame: a third of a drag's, since
+ * every row it scrolls makes the tile a row taller. */
+export const PULL_SCROLL_MAX = 6;
+
+/**
+ * The farthest a box scrolls while a tile's edge is pulled in it. The page
+ * grows with the tile, so the foot the box has now (`limit`) would run away
+ * from a pointer held near it, and take the tile down to the last row there
+ * is. It counts from the foot the page had when the pull began (`grown` is how
+ * much taller the page is since), and `spare` pixels past that.
+ */
+export function pullScrollLimit(limit: number, grown: number, spare: number): number {
+  return limit - Math.max(0, grown) + spare;
+}
+
 /** The whole rows that fit in `height` pixels of screen below the grid's
  * top, at least 1. */
 export function rowsOnScreen(grid: StageGrid, height: number): number {

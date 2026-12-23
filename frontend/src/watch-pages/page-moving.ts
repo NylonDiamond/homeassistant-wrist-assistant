@@ -6,7 +6,7 @@
 // Add a tile, Delete and the page bar all move tiles through here, so the
 // panel has one set of rules, the iPhone editor's.
 
-import { type WatchEditOptions, sameWatchId, setWatchTilePlaces, watchPageWithPlaces, watchTileMoveIds } from "./edit.js";
+import { type WatchEditOptions, WATCH_EDITOR_MAX_ROWS, sameWatchId, setWatchTilePlaces, watchPageWithPlaces, watchTileMoveIds } from "./edit.js";
 import { DESIGNER_KIND } from "./designer-budget.js";
 import { fitsOnScreen } from "./fit-rows.js";
 import type { HassEntityState } from "../ha-api.js";
@@ -88,6 +88,27 @@ export function planMove(page: WatchPage, on: MovePage, move: PageMove): Planned
 /** The document after a move. The very document when it changes nothing. */
 export function withMove(document: WatchPagesDocument, pageId: string, result: MoveResult | undefined, options?: WatchEditOptions): WatchPagesDocument {
   return result !== undefined && moveChanges(result) ? setWatchTilePlaces(document, pageId, result.places, options) : document;
+}
+
+/** `planMove` for an edge pulled down, which goes as far as the page does. The
+ * rules refuse a page that would run past its last row; a pull that asks for
+ * more stops there, rather than give the tile back the size it had. */
+export function planPull(page: WatchPage, on: MovePage, move: Extract<PageMove, { do: "pull" }>): PlannedMove {
+  const asked = planMove(page, on, move);
+  const rows = move.rows ?? 0;
+  const end = Math.max(0, ...on.tiles.map((t) => t.row + t.rowSpan));
+  if (rows <= 0 || (move.side !== "bottom" && move.side !== "corner") || on.one || end + rows <= WATCH_EDITOR_MAX_ROWS || moveChanges(asked.result)) return asked;
+  // The rows it can have run from none to some number: halve in on the last.
+  let best = planMove(page, on, { ...move, rows: 0 });
+  for (let low = 1, high = Math.min(rows, WATCH_EDITOR_MAX_ROWS); low <= high;) {
+    const middle = (low + high) >> 1;
+    const got = planMove(page, on, { ...move, rows: middle });
+    if (moveChanges(got.result)) {
+      best = got;
+      low = middle + 1;
+    } else high = middle - 1;
+  }
+  return best;
 }
 
 /** "Make it scroll": the move again on the page as one that scrolls, with the

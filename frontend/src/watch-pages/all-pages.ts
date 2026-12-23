@@ -66,6 +66,7 @@ import {
 import { renderPageRowPicture, renderStatusRowPicture, rowPictureStyles } from "../library/row-picture.js";
 import { LibraryController, type LibraryStore } from "../library/store.js";
 import { PagePhotoStore } from "./page-photo-store.js";
+import { PageTextStore } from "./page-text-store.js";
 import type { OneLookPhotoLight } from "./one-look/glow.js";
 import { type BoardCell, type BoardColumn, type BoardDrag, type BoardMenuItem, type BoardRow, type BoardSection, COMPACT_PICTURE_PX, type DeviceOwnScreen, type ListView,
   SAVED_FLASH_MS, WideWatch, boardBoxTitle, boardColumnBlock, boardDensity, boardStackStyles, boardStyles, noteViewPick, phoneView, renderBoard, renderDensitySwitch, renderFocusBanner, renderViewSwitch, setBoardDensity } from "../library/board.js";
@@ -441,6 +442,9 @@ export class WaAllPages extends LitElement {
   private readonly photoGlow = (id: string): OneLookPhotoLight | undefined => this.photos.glow(id);
   private readonly photoOn = (id: string): string | undefined => this.photos.onUrl(id);
   private readonly photoOnMask = (id: string): string | undefined => this.photos.onMask(id);
+  /** What Home Assistant makes of the pages' templates, each asked for once
+   * (`page-text-store.ts`). */
+  private readonly texts = new PageTextStore(() => this.hassNow, () => this.requestUpdate());
 
   /** Home Assistant. A new object on every state change: the pictures are
    * drawn again at most every couple of seconds for it. */
@@ -2010,6 +2014,7 @@ export class WaAllPages extends LitElement {
       photoOn: this.photoOn,
       photoOnMask: this.photoOnMask,
       photoTick: this.photoTick,
+      templates: this.texts.rendersOf(entry.item as WatchPage),
       ...(iphone ? { homeMap: this.homeMapDoc() } : {}),
     });
   }
@@ -2195,6 +2200,7 @@ export class WaAllPages extends LitElement {
         ...(appVersion === undefined ? {} : { appVersion }),
         // The tiles' icon photos, as the iPhone's picture draws them.
         photo: this.photoUrl, photoSize: this.photoSize, photoGlow: this.photoGlow, photoOn: this.photoOn, photoOnMask: this.photoOnMask,
+        templates: this.texts.rendersOf(held),
       })}</span>
     </span>`;
   }
@@ -2242,7 +2248,7 @@ export class WaAllPages extends LitElement {
       ...(this.icons === undefined ? {} : { icons: this.icons }),
       ...(appVersion === undefined ? {} : { appVersion }),
       photo: this.photoUrl, photoSize: this.photoSize, photoGlow: this.photoGlow, photoOn: this.photoOn, photoOnMask: this.photoOnMask, photoTick: this.photoTick,
-      homeMap: this.homeMapDoc(),
+      templates: this.texts.rendersOf(page), homeMap: this.homeMapDoc(),
     })}</span>`;
   }
 

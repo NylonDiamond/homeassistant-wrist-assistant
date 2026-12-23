@@ -174,6 +174,7 @@ import {
   watchScreenColor,
 } from "./preview.js";
 import { PagePhotoStore } from "./page-photo-store.js";
+import { PageTextStore } from "./page-text-store.js";
 import { watchAddThemeOf, watchKindColor } from "./tile-new.js";
 import { phonePageShowsTitle, watchPreviewLayout, watchPreviewSideInset, watchPreviewTopInset } from "./preview.js";
 import { WATCH_BEZEL_RATIO, WATCH_CROWN_RATIO, WATCH_RIM_RATIO } from "../watch-frame.js";
@@ -2240,6 +2241,10 @@ export class WaPageEditor extends LitElement {
 
   // ── copies ─────────────────────────────────────────────────────────────
 
+  /** The template texts of a copy's picture: its tiles have ids of their own,
+   * so the stage's renders are not theirs. */
+  private readonly copyTexts = new PageTextStore(() => this.hass, () => this.requestUpdate());
+
   /** Copy to my watch, or to my iPhone, for the page and for its tiles
    * (`copy-to-kind-dialog.ts`). */
   private readonly copyKind = new CopyToKindDialogs(this, () => {
@@ -2254,6 +2259,7 @@ export class WaPageEditor extends LitElement {
           page, width, maxHeight: Math.round(width * 1.42), iphone: kind === "iphone", appVersion: this.screenLookVersion(kind) ?? null,
           ...(states === undefined ? {} : { states }), ...(icons === undefined ? {} : { icons }),
           photo: this.photoUrl, photoSize: this.photoSize, photoGlow: this.photoGlow, photoOn: this.photoOn, photoOnMask: this.photoOnMask,
+          templates: this.copyTexts.rendersOf(page),
         });
       },
       onOpen: (itemId) => this.openPickedPage(itemId),

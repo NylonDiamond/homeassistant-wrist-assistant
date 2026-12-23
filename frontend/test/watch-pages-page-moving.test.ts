@@ -15,7 +15,7 @@ import { settleMergedWatchPages } from "../src/watch-pages/page-settings-model.j
 import { lostStyles, resolveTileStyles, shownDocument, storeShownEdit } from "../src/watch-pages/page-styles.js";
 import { PAGE_LOOKS, pageLookChanges, pageLookOf, withPageLook } from "../src/watch-pages/page-looks.js";
 import type { MovePage, PageMove } from "../src/watch-pages/page-moves.js";
-import { type TileSize, dropWords, moveChanges, movePageOf, openSpots, placeAddedTiles, planMove, pullWords, withMove, withMoveScrolling, withTileSizes, withTilesReplaced } from "../src/watch-pages/page-moving.js";
+import { type TileSize, dropWords, moveChanges, movePageOf, openSpots, placeAddedTiles, planMove, planPull, pullWords, withMove, withMoveScrolling, withTileSizes, withTilesReplaced } from "../src/watch-pages/page-moving.js";
 import { cellRectPx, cornerInCells, pointInCells, rowTopPx, stageGrid, withFitRows } from "../src/watch-pages/stage.js";
 import { addWatchTile } from "../src/watch-pages/tile-new.js";
 import { watchTileControl } from "../src/watch-pages/tile-control-model.js";
@@ -136,6 +136,26 @@ describe("a planned move", () => {
     expect(words("C", "bottom", 0, 2)).toBe("6 tall");
     expect(words("A", "corner", 0, 0)).toBe("6 wide, 4 tall");
     expect(words("C", "bottom", 0, 6, on(page, { rows: 8, one: true }))).toBe("This screen is full");
+  });
+
+  it("stops a pull at the page's last row rather than give the tile back its old size", () => {
+    const pull = (id: string, side: "bottom" | "corner", cols: number, rows: number, of = page) => {
+      const planned = planPull(of, on(of), { do: "pull", id, side, cols, rows });
+      return boxes(planned.page);
+    };
+    // C is the last tile: rows 4 to 200 are its own.
+    expect(pull("C", "bottom", 0, 5000).c).toEqual([0, 4, 12, 196]);
+    expect(pull("C", "bottom", 0, 192).c).toEqual([0, 4, 12, 196]);
+    expect(pull("C", "bottom", 0, 191).c).toEqual([0, 4, 12, 195]);
+    // A pushes C ahead of it, until C is at the end.
+    const pushed = pull("A", "corner", 0, 5000);
+    expect(pushed.c).toEqual([0, 196, 12, 4]);
+    expect(pushed.a).toEqual([0, 0, 6, 196]);
+    // A page on one screen keeps to its screen, and an edge pulled up asks as before.
+    const tight = on(page, { rows: 8, one: true });
+    const move = { do: "pull", id: "C", side: "bottom", cols: 0, rows: 500 } as const;
+    expect(planPull(page, tight, move)).toEqual(planMove(page, tight, move));
+    expect(pull("C", "bottom", 0, -1).c).toEqual([0, 4, 12, 3]);
   });
 });
 

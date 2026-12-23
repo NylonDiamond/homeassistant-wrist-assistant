@@ -421,6 +421,7 @@ export const editorLevelStyles = css`
   button.pe-chg-reset:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
   button.pe-chg-reset:focus-visible { outline: none; box-shadow: var(--wa-ring); border-radius: 6px; }
   .ts-dot.own { background: var(--wa-hue-green); }
-  .pe-chg-names { margin: 0; padding: 0 2px 8px; font-size: 13px; line-height: 1.45; color: var(--wa-muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  /* The gap under it is a margin: a third line would show through a padding. */
+  .pe-chg-names { margin: 0 0 8px; padding: 0 2px; font-size: 13px; line-height: 1.45; color: var(--wa-muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .pe-tile.aff:not(.sel) { box-shadow: 0 0 0 2px var(--pe-ground), 0 0 0 4px var(--wa-hue-green); }
 `;

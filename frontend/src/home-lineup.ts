@@ -14,6 +14,8 @@ import { MENU_UNIT_TITLES, holdsRecord, itemsFor, menuFor, pagesDocumentFor, sam
 import { renderMenuRowPicture, renderPageRowPicture, renderStatusRowPicture, rowPictureStyles, watchPictureHeight } from "./library/row-picture.js";
 import { LibraryController } from "./library/store.js";
 import { PagePhotoStore } from "./watch-pages/page-photo-store.js";
+import { PageTextStore } from "./watch-pages/page-text-store.js";
+import type { WatchTemplateRender } from "./watch-pages/app-model.js";
 import type { OneLookPhotoLight } from "./watch-pages/one-look/glow.js";
 import { libraryTicksStyles, renderTickAsk } from "./library/ticks.js";
 import type { IconProvider } from "./renderer.js";
@@ -118,6 +120,9 @@ export class WaHomeLineup extends LitElement {
   private readonly photoGlow = (id: string): OneLookPhotoLight | undefined => this.photos.glow(id);
   private readonly photoOn = (id: string): string | undefined => this.photos.onUrl(id);
   private readonly photoOnMask = (id: string): string | undefined => this.photos.onMask(id);
+  /** What Home Assistant makes of the pages' templates, each asked for once
+   * (`page-text-store.ts`). */
+  private readonly texts = new PageTextStore(() => this.hassNow, () => this.requestUpdate());
 
   get hass(): HassLike | undefined {
     return this.hassNow;
@@ -155,6 +160,7 @@ export class WaHomeLineup extends LitElement {
       photoOn: this.photoOn,
       photoOnMask: this.photoOnMask,
       photoTick: this.photoTick,
+      templatesOf: this.texts.rendersOf,
       pageWidth: this.pageW,
       onMenuPictureReady: () => this.requestUpdate(),
       waitsForIphone: this.waitsForIphone,
@@ -465,6 +471,8 @@ export interface LineupDraw {
   photoOn?: (id: string) => string | undefined;
   photoOnMask?: (id: string) => string | undefined;
   photoTick?: number;
+  /** What Home Assistant made of a page's templates (`PageTextStore`). */
+  templatesOf?: (page: WatchPage) => ReadonlyMap<string, WatchTemplateRender>;
   /** A watch page picture's width; an iPhone's is narrower. */
   pageWidth?: number;
   /** What the device runs, for its noun. Absent: the kind's Apple one. */
@@ -528,6 +536,7 @@ export function lineupGroups(library: Library, ownerId: string, kind: "watch" | 
       ...(draw.photoOn === undefined ? {} : { photoOn: draw.photoOn }),
       ...(draw.photoOnMask === undefined ? {} : { photoOnMask: draw.photoOnMask }),
       ...(draw.photoTick === undefined ? {} : { photoTick: draw.photoTick }),
+      ...(draw.templatesOf === undefined ? {} : { templates: draw.templatesOf(pick.entry.item as WatchPage) }),
     }),
     action: { label: "Edit", title: `Edit ${pick.entry.name}`, onClick: () => draw.onEdit("pages", pick.id) },
   }));
