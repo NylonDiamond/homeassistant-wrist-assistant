@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OwnerSummary } from "../src/ha-api.js";
 import { libraryDraftKey } from "../src/library/item-mode.js";
 import { newMenuSections } from "../src/watch-menus/all-menus-model.js";
-import { type MenusDocument, addWatchMenuOverride, watchMenuOverrideIds, watchMenusDefaults } from "../src/watch-menus/model.js";
+import { type MenusDocument, addWatchMenuOverride, removeWatchMenuOverride, watchMenuOverrideIds, watchMenusDefaults } from "../src/watch-menus/model.js";
 import { type TileQuickMenuSet, quickMenuEdits } from "../src/watch-menus/tile-quick-menu.js";
 import { AUTOSAVE_AFTER, AUTOSAVE_AGAIN, AUTOSAVE_LOOK } from "../src/watch-pages/autosave.js";
 import type { WatchPagesDraft } from "../src/watch-pages/draft.js";
@@ -22,7 +22,9 @@ import type { WatchPagesNote } from "../src/watch-pages/save-note.js";
 import { connectLibrary, libraryHome } from "./library-editor-home.js";
 
 const U = (n: number) => `1AB0E000-0000-4000-8000-${n.toString(16).toUpperCase().padStart(12, "0")}`;
-const PAGE = U(1), LAMP = U(101), FAN = U(102), SPEAK = U(103), MENU = U(9);
+const PAGE = U(1), LAMP = U(101), FAN = U(102), SPEAK = U(103);
+/** Another menu each time: the panel keeps the menus it read. */
+let MENU = U(900), menusMade = 900;
 const tile = (id: string, entityId: string, row: number): JsonObject => ({ id, entityId, gridCol: 0, gridRow: row, colSpan: 6, rowSpan: 3 });
 const HALL: JsonObject = { id: PAGE, name: "Hall", items: [tile(LAMP, "light.lamp", 0), tile(FAN, "fan.fan", 3)] };
 
@@ -107,6 +109,7 @@ function type(el: Record<string, unknown>, on: boolean): void {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  MENU = U(++menusMade);
   dropAllWatchPages();
   forgetSpeakerAsks();
 });
@@ -397,6 +400,25 @@ describe("Save now and the ways out", () => {
     expect(e.sent()).toHaveLength(1);
   });
 
+  it("a name still being typed is not called saved, and goes with every way out", async () => {
+    const e = await open();
+    Object.defineProperty(e.el, "isConnected", { value: true, configurable: true });
+    e.saves.follow();
+    const name = () => (e.sent().at(-1)?.document as { pages: JsonObject[] } | undefined)?.pages[0]!.name;
+    e.el.renaming = { pageId: PAGE, value: "Hall" };
+    expect(e.saves.words.label).toBe("Saved");
+    e.el.renaming = { pageId: PAGE, value: "Movie" };
+    expect(e.saves.words.label).toBe("Not saved yet");
+    // The tab goes to the background, or is about to close.
+    expect(flushPageEdits()).toBeDefined();
+    await land();
+    expect(name()).toBe("Movie");
+    e.el.renaming = { pageId: PAGE, value: "Movie night" };
+    e.saves.detach();
+    await pass(AUTOSAVE_AFTER);
+    expect(name()).toBe("Movie night");
+  });
+
   it("All pages waits for the last save", async () => {
     const e = await open();
     const back = vi.fn(() => expect(e.draft().dirty).toBe(false));
@@ -549,6 +571,98 @@ describe("the tile card's Quick menu", () => {
     expect(watchMenuOverrideIds(menuSaves(e)[1]!.document as MenusDocument).sort()).toEqual(["fan.fan", "light.lamp"]);
     expect(quickMenuEdits.dirty).toBe(false);
     expect(e.saves.words.label).toBe("Saved");
+    e.saves.detach();
+  });
+
+  /** The editor with the menu read, and the light given a menu of its own. */
+  async function ready() {
+    const e = await open();
+    Object.defineProperty(e.el, "isConnected", { value: true, configurable: true });
+    e.saves.follow();
+    quickMenuEdits.follow(e.ha.hass, MENU, undefined, (text) => { throw new Error(text); });
+    await land();
+    const sets = [set([e.watch])];
+    const edit = (change: (d: MenusDocument) => MenusDocument, coalesce?: string) =>
+      quickMenuEdits.editEvery(sets, sets[0]!, "light.lamp", change, false, coalesce);
+    const stored = () => watchMenuOverrideIds(menuSaves(e).at(-1)!.document as MenusDocument);
+    return { e, edit, stored };
+  }
+
+  it("is taken back by Undo among the page's own steps, also once it is saved", async () => {
+    const { e, edit, stored } = await ready();
+    edit((d) => own(d, "light.lamp"));
+    await pass(AUTOSAVE_AFTER);
+    e.change(LAMP, { customLabel: "Lamp" });
+    edit((d) => removeWatchMenuOverride(d, "light.lamp"));
+    await pass(AUTOSAVE_AFTER);
+    expect(stored()).toEqual([]);
+    e.draft().undo();
+    expect(e.tileNow(e.draft().document, LAMP).customLabel).toBe("Lamp");
+    await pass(AUTOSAVE_AFTER);
+    expect(stored()).toEqual(["light.lamp"]);
+    e.draft().undo();
+    expect(e.tileNow(e.draft().document, LAMP)).not.toHaveProperty("customLabel");
+    e.draft().undo();
+    expect(e.draft().canUndo).toBe(false);
+    await pass(AUTOSAVE_AFTER);
+    expect(stored()).toEqual([]);
+    e.draft().redo();
+    e.draft().redo();
+    await pass(AUTOSAVE_AFTER);
+    expect(stored()).toEqual(["light.lamp"]);
+    expect(e.tileNow(e.draft().document, LAMP).customLabel).toBe("Lamp");
+    e.draft().redo();
+    expect(e.draft().canRedo).toBe(false);
+    await pass(AUTOSAVE_AFTER);
+    expect(stored()).toEqual([]);
+    e.saves.detach();
+  });
+
+  it("goes back with Put the page back, and one undo brings both again", async () => {
+    const { e, edit, stored } = await ready();
+    edit((d) => own(d, "light.lamp"));
+    await pass(AUTOSAVE_AFTER);
+    expect(e.draft().canPutBack).toBe(true);
+    e.change(LAMP, { customLabel: "Lamp" });
+    await pass(AUTOSAVE_AFTER);
+    e.saves.putBack();
+    expect(e.draft().canPutBack).toBe(false);
+    await pass(AUTOSAVE_AFTER);
+    expect(stored()).toEqual([]);
+    expect(e.tileNow(e.draft().document, LAMP)).not.toHaveProperty("customLabel");
+    e.draft().undo();
+    await pass(AUTOSAVE_AFTER);
+    expect(stored()).toEqual(["light.lamp"]);
+    expect(e.tileNow(e.draft().document, LAMP).customLabel).toBe("Lamp");
+    e.draft().redo();
+    await pass(AUTOSAVE_AFTER);
+    expect(stored()).toEqual([]);
+    expect(e.tileNow(e.draft().document, LAMP)).not.toHaveProperty("customLabel");
+    e.saves.detach();
+  });
+
+  it("made for a device that had none, it is taken back in the menu that was made", async () => {
+    const { e, stored } = await ready();
+    const none = [{ menuId: undefined, name: "The app's own menu", owners: [e.watch] }];
+    quickMenuEdits.editEvery(none, none[0]!, "fan.fan", (d) => own(d, "fan.fan"));
+    await pass(AUTOSAVE_AFTER);
+    expect(e.ha.of("library/menus/create")).toHaveLength(1);
+    e.draft().undo();
+    await pass(AUTOSAVE_AFTER);
+    expect(menuSaves(e)).toHaveLength(1);
+    expect(stored()).not.toContain("fan.fan");
+    e.saves.detach();
+  });
+
+  it("undone before it is sent, it sends nothing; typing is one step", async () => {
+    const { e, edit } = await ready();
+    edit((d) => own(d, "light.lamp"), "a");
+    edit((d) => own(own(d, "light.lamp"), "light.lamp"), "a");
+    e.draft().undo();
+    expect(e.draft().canUndo).toBe(false);
+    expect(quickMenuEdits.dirty).toBe(false);
+    await pass(AUTOSAVE_AFTER * 2);
+    expect(menuSaves(e)).toHaveLength(0);
     e.saves.detach();
   });
 });

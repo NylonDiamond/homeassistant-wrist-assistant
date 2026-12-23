@@ -490,9 +490,9 @@ describe("the page picker", () => {
     const field = () => call("nameField", (el.currentPage as () => unknown).call(el)) as NameFieldInput;
     const state = () => { (el.saves as { follow(): void }).follow(); return (el.saves as { state: string }).state; };
     expect(state()).toBe("saved");
-    // Half typed, it is in the field alone.
+    // Half typed, it is in the field alone, and not saved.
     field().onInput("Hallw");
-    expect(state()).toBe("saved");
+    expect(state()).toBe("editing");
     field().onInput("Hallway");
     field().onCommit();
     expect(state()).toBe("soon");

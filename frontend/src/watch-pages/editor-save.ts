@@ -132,6 +132,10 @@ export function forgetSpeakerAsks(): void {
   askedPages.clear();
 }
 
+/** The saves of the editor on screen, for a name still being typed: it is in
+ * no draft before the field is left, so every way out writes it first. */
+let onScreen: EditorSaves | undefined;
+
 // ── for the panel's leave guards ─────────────────────────────────────────
 
 /** Whether an edit here needs the person before it can be saved, or cannot
@@ -147,6 +151,7 @@ export function pageEditsStuck(): boolean {
  * `LEAVE_WAITS` is over; undefined when there is nothing to wait for:
  * everything is saved, or what is left cannot be (`pageEditsStuck`). */
 export function flushPageEdits(): Promise<unknown> | undefined {
+  onScreen?.writeTyped();
   const out: Promise<unknown>[] = [];
   for (const [, draft] of keptWatchPagesDrafts()) {
     const save = pageSaves.get(draft);
@@ -171,6 +176,7 @@ if (typeof window !== "undefined") {
   // visit to another sidebar page), while the drafts live on in this chunk
   // until the tab closes; so it keeps a listener of its own, added once.
   window.addEventListener("beforeunload", (e: BeforeUnloadEvent) => {
+    onScreen?.writeTyped();
     if (!anyWatchPagesDirty() && !quickMenuEdits.dirty) return;
     void flushPageEdits();
     e.preventDefault();
@@ -185,7 +191,7 @@ if (typeof window !== "undefined") {
 export type EditorSavesHost = Pick<WaPageEditor,
   | "context" | "draft" | "edit" | "gesture" | "hass" | "item" | "lib" | "note" | "previewKind"
   | "record" | "recordKey" | "renderRoot" | "requestUpdate" | "saveAsk" | "scrub" | "selectedTileId" | "undo"
-  | "pageSaved" | "writeTypedName"> & HTMLElement;
+  | "nameTyped" | "pageSaved" | "writeTypedName"> & HTMLElement;
 
 const TYPED_INPUTS: ReadonlySet<string> = new Set(["text", "search", "url", "email", "password", "number", "tel", ""]);
 
@@ -220,7 +226,10 @@ export class EditorSaves {
   follow(): void {
     const { draft, hass, item, recordKey: key } = this.host;
     if (this.stopMenus === undefined && this.host.isConnected) {
+      onScreen = this;
       this.stopMenus = quickMenuEdits.listen(() => menuSave.changed());
+      // Cmd+Z and Put the page back take a quick menu's change back too.
+      quickMenuEdits.onStep = (step) => this.host.draft?.aside(step);
       menuSave.hold = () => this.holding();
       menuSave.onState = () => this.menusMoved();
     }
@@ -249,12 +258,19 @@ export class EditorSaves {
 
   /** The element is gone from the page. What it was holding back goes. */
   detach(): void {
+    this.writeTyped();
+    if (onScreen === this) onScreen = undefined;
     this.leavePage();
     this.after = undefined;
     this.stopMenus?.();
+    if (this.stopMenus !== undefined) quickMenuEdits.onStep = undefined;
     this.stopMenus = undefined;
     menuSave.hold = undefined;
     menuSave.onState = undefined;
+  }
+
+  writeTyped(): void {
+    this.host.writeTypedName();
   }
 
   private leavePage(): void {
@@ -281,7 +297,8 @@ export class EditorSaves {
   /** Where the saving stands, for the bar. */
   get state(): AutosaveState {
     const page = this.page?.auto.state ?? "saved";
-    return LOUDEST.find((state) => state === page || state === menuSave.state) ?? "saved";
+    const name: AutosaveState = this.host.nameTyped ? "editing" : "saved";
+    return LOUDEST.find((state) => state === page || state === menuSave.state || state === name) ?? "saved";
   }
 
   get words(): PageSaveWords {

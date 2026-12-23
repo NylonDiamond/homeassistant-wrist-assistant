@@ -1681,6 +1681,14 @@ export class WaPageEditor extends LitElement {
     this.saves.go(() => this.onBack?.());
   }
 
+  /** Whether a name field holds another name than the page has, which only
+   * Enter or leaving the field writes. */
+  get nameTyped(): boolean {
+    const document = this.draft?.document;
+    return this.renaming !== undefined && document !== undefined
+      && setWatchPageName(document, this.renaming.pageId, this.renaming.value) !== document;
+  }
+
   /** The typed name into the draft, one undo step. Empty, or the name it
    * already had, writes nothing and the field goes back. Whether it wrote. */
   writeTypedName(): boolean {

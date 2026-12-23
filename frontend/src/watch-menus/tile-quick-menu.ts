@@ -192,6 +192,20 @@ interface Pending {
   entities: Set<string>;
 }
 
+/** One edit of an entity's quick menu, which can be taken back and made again
+ * also once it is saved. */
+export interface QuickMenuStep {
+  back(): void;
+  again(): void;
+}
+
+/** One menu an edit changed: as it was, and as it became. */
+interface StepPart {
+  set: TileQuickMenuSet;
+  before: MenusDocument;
+  after: MenusDocument;
+}
+
 /**
  * The Quick menu's edits, saved by the page editor with the page's own
  * (`editor-save.ts`), whose bar says where both stand. One for the panel, so
@@ -204,6 +218,14 @@ export class QuickMenuEdits {
   private reading = new Set<string>();
   private listeners = new Set<() => void>();
   saving = false;
+  /** Told of every edit, so the page editor puts it among its undo steps. */
+  onStep: ((step: QuickMenuStep) => void) | undefined;
+  /** The step a run of typing goes on in (`editEvery`'s `coalesce`). */
+  private run: { key: string; parts: StepPart[] } | undefined;
+  /** The library menus made for devices that had none, by the devices' key. */
+  private made = new Map<string, string>();
+  /** Steps taken back while a menu was being made or read. */
+  private waiting: (() => boolean)[] = [];
   /** A menu is being made for devices that had none. Its id is not known yet,
    * so an edit waits for it. */
   private making = false;
@@ -214,6 +236,7 @@ export class QuickMenuEdits {
   }
 
   private changed(): void {
+    if (!this.making) this.waiting = this.waiting.filter((go) => !go());
     for (const fn of [...this.listeners]) fn();
   }
 
@@ -278,8 +301,9 @@ export class QuickMenuEdits {
    * devices, not his iPhone). A menu that gives the entity an own menu of
    * its own, set in the Menus tab, is left as it is unless `alsoOwn`: the
    * person said yes to making it the same. Whether anything changed.
-   * Nothing changes while a menu of `sets` is still being read. */
-  editEvery(sets: readonly TileQuickMenuSet[], shown: TileQuickMenuSet, entityId: string, change: (d: MenusDocument) => MenusDocument, alsoOwn = false): boolean {
+   * Nothing changes while a menu of `sets` is still being read. Edits with
+   * one `coalesce` key after another are one step to take back. */
+  editEvery(sets: readonly TileQuickMenuSet[], shown: TileQuickMenuSet, entityId: string, change: (d: MenusDocument) => MenusDocument, alsoOwn = false, coalesce?: string): boolean {
     if (this.making) return false;
     const documents = sets.map((s) => this.documentOf(s));
     // `sets` is made again on every draw, so the shown one is found by key.
@@ -287,26 +311,66 @@ export class QuickMenuEdits {
     if (at < 0 || documents.some((d) => d === undefined)) return false;
     const keep = alsoOwn ? new Set<string>() : new Set(this.ownElsewhere(sets, shown, entityId).map((s) => QuickMenuEdits.keyOf(s)));
     const next = change(documents[at]!);
-    let any = false;
+    const parts: StepPart[] = [];
     sets.forEach((set, i) => {
       if (keep.has(QuickMenuEdits.keyOf(set))) return;
       const document = documents[i]!;
       const want = i === at ? next : withEntityMenuOf(document, next, entityId);
       if (i !== at && sameEntityMenu(document, want, entityId)) return;
-      if (this.put(set, entityId, document, want)) any = true;
+      if (this.put(set, entityId, document, want)) parts.push({ set, before: document, after: want });
     });
-    if (any) this.changed();
-    return any;
+    if (parts.length === 0) return false;
+    this.noteStep(entityId, parts, coalesce);
+    this.changed();
+    return true;
+  }
+
+  /** The next edit is a step of its own. */
+  endRun(): void {
+    this.run = undefined;
+  }
+
+  private noteStep(entityId: string, parts: StepPart[], coalesce: string | undefined): void {
+    const key = coalesce === undefined ? undefined : `${entityId}|${coalesce}|${parts.map((p) => QuickMenuEdits.keyOf(p.set)).join("|")}`;
+    if (key !== undefined && this.run?.key === key) {
+      this.run.parts.forEach((part, i) => { part.after = parts[i]!.after; });
+      return;
+    }
+    this.run = key === undefined ? undefined : { key, parts };
+    const go = (to: "before" | "after") => () => {
+      this.run = undefined;
+      for (const part of parts) this.waiting.push(() => this.restore(part.set, entityId, part[to]));
+      this.changed();
+    };
+    this.onStep?.({ back: go("before"), again: go("after") });
+  }
+
+  /** Give the entity the own menu `from` gives it, or none, in the menu `was`
+   * is now. False while that menu is being read. */
+  private restore(was: TileQuickMenuSet, entityId: string, from: MenusDocument): boolean {
+    const made = was.menuId === undefined ? this.made.get(QuickMenuEdits.keyOf(was)) : undefined;
+    const set = made === undefined ? was : { ...was, menuId: made };
+    const document = this.documentOf(set);
+    if (document === undefined) return false;
+    if (!sameEntityMenu(document, from, entityId)) this.put(set, entityId, document, withEntityMenuOf(document, from, entityId));
+    return true;
   }
 
   private put(set: TileQuickMenuSet, entityId: string, document: MenusDocument, next: MenusDocument): boolean {
     if (next === document) return false;
     const key = QuickMenuEdits.keyOf(set);
+    if (set.menuId === undefined) this.made.delete(key);
     const was = this.pending.get(key);
     const base = was?.base ?? (set.menuId === undefined ? undefined : this.held.get(key)?.revision);
     if (set.menuId !== undefined && base === undefined) return false;
     const entities = new Set(was?.entities ?? []);
     entities.add(entityId);
+    // Back to what Home Assistant holds: nothing is left to save.
+    const stored = set.menuId === undefined ? watchMenusDefaults() : this.held.get(key)!.document;
+    if (!this.saving && [...entities].every((id) => sameEntityMenu(next, stored, id))) {
+      this.pending.delete(key);
+      return true;
+    }
     this.pending.set(key, { menuId: set.menuId, owners: [...set.owners], document: next, base, entities });
     return true;
   }
@@ -314,6 +378,8 @@ export class QuickMenuEdits {
   discard(): boolean {
     if (this.saving || this.pending.size === 0) return false;
     this.pending.clear();
+    this.run = undefined;
+    this.waiting = [];
     this.changed();
     return true;
   }
@@ -328,7 +394,7 @@ export class QuickMenuEdits {
     try {
       for (const [key, out] of [...this.pending]) {
         this.making = out.menuId === undefined;
-        const text = out.menuId === undefined ? await this.makeMenu(store, out) : await this.saveMenu(hass, store, key, out);
+        const text = out.menuId === undefined ? await this.makeMenu(hass, store, key, out) : await this.saveMenu(hass, store, key, out);
         this.making = false;
         const now = this.pending.get(key);
         if (text !== undefined) words.push(text);
@@ -375,11 +441,18 @@ export class QuickMenuEdits {
 
   /** The devices that use no library menu get one, made of the app's own
    * menu with the edits in it. */
-  private async makeMenu(store: LibraryStore, out: Pending): Promise<string | undefined> {
+  private async makeMenu(hass: HassLike, store: LibraryStore, key: string, out: Pending): Promise<string | undefined> {
     const [first, ...rest] = out.owners;
     if (first === undefined) return undefined;
     const made = await store.createMenu("entity", "Entity quick menu", newMenuSections("entity", out.document), first);
     if (!made.ok) return made.text;
+    this.made.set(key, made.reply.id);
+    // Read, so an undo of what was just saved has it. The tile card reads it
+    // too, should this one fail.
+    await fetchLibraryItem(hass, "menus", made.reply.id).then(
+      (reply) => { this.held.set(made.reply.id.toUpperCase(), { revision: reply.revision, document: reply.document as MenusDocument }); },
+      () => undefined,
+    );
     for (const owner of rest) {
       const picked = await store.pickMenu(owner, "entity", made.reply.id);
       if (!picked.ok) return picked.text;
@@ -480,9 +553,9 @@ export class WaTileQuickMenu extends LitElement {
     return quickMenuEdits.documentOf(set);
   }
 
-  private edit(set: TileQuickMenuSet, change: (d: MenusDocument) => MenusDocument, alsoOwn = false): boolean {
+  private edit(set: TileQuickMenuSet, change: (d: MenusDocument) => MenusDocument, alsoOwn = false, coalesce?: string): boolean {
     this.note = undefined;
-    return quickMenuEdits.editEvery(this.sets(), set, this.entityId, change, alsoOwn);
+    return quickMenuEdits.editEvery(this.sets(), set, this.entityId, change, alsoOwn, coalesce);
   }
 
   // ── drawing ────────────────────────────────────────────────────────────
@@ -505,8 +578,8 @@ export class WaTileQuickMenu extends LitElement {
       screen: { width: 205, height: 251 },
       scale: 1,
       switcherPages: [],
-      edit: (change) => this.edit(set, change),
-      endCoalesce: () => undefined,
+      edit: (change, coalesce) => this.edit(set, change, false, coalesce),
+      endCoalesce: () => quickMenuEdits.endRun(),
       requestUpdate: () => this.requestUpdate(),
     };
   }

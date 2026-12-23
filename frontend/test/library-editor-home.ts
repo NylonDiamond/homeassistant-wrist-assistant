@@ -251,6 +251,18 @@ export function libraryHome(records: Record<string, unknown>, options: LibraryHo
         menu.name = msg.name as string;
         return {};
       }
+      if (type.endsWith("library/menus/create")) {
+        const owner = msg.owner_id as string | undefined;
+        const unit = msg.unit as MenuUnit;
+        const id = `MADE-${++copies}`;
+        if (owner !== undefined) for (const menu of Object.values(menus)) if (menu.kind === unit) menu.owners = menu.owners.filter((o) => o !== owner);
+        menus[id] = { name: msg.name as string, kind: unit, owners: owner === undefined ? [] : [owner], sections: msg.sections as JsonObject };
+        if (owner !== undefined) {
+          const r = held.get(`${owner}/menus`);
+          held.set(`${owner}/menus`, { revision: (r?.revision ?? 0) + 1, document: { ...(r?.document as JsonObject | undefined), ...(msg.sections as JsonObject) } });
+        }
+        return { id, revisions: {} };
+      }
       if (type.endsWith("library/menus/copy")) {
         const owner = msg.owner_id as string;
         const unit = msg.unit as MenuUnit;

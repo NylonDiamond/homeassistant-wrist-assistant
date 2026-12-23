@@ -49,6 +49,22 @@ export interface WatchPagesApplyOptions {
   coalesce?: string;
 }
 
+/** A change made beside the page, from its editor: a quick menu of the
+ * library, which is no part of the page's document. It is a step of the
+ * page's own undo list (`WatchPagesDraft.aside`). */
+export interface WatchPagesSideStep {
+  back(): void;
+  again(): void;
+}
+
+interface SidePlace {
+  step: WatchPagesSideStep;
+  /** How many page steps there were when it was made, or taken back. */
+  at: number;
+  /** Part of the page step before it, which one undo takes back with it. */
+  joined?: boolean;
+}
+
 export class WatchPagesDraft {
   private _base: WatchPagesDocument;
   private _revision: number;
@@ -57,6 +73,13 @@ export class WatchPagesDraft {
   private _undo: WatchPagesDocument[] = [];
   /** The last entry is what redo brings back. */
   private _redo: WatchPagesDocument[] = [];
+  private _sides: SidePlace[] = [];
+  private _sidesUndone: SidePlace[] = [];
+  /** What the side steps made and taken back since the page was opened come
+   * to, for `putBack`. */
+  private _sidesSince: { step: WatchPagesSideStep; undone: boolean }[] = [];
+  /** Page steps the limit dropped, so a side step keeps its place. */
+  private _dropped = 0;
   private _coalesceKey: string | undefined;
   private _baseVersion = 0;
   private _opened: WatchPagesDocument;
@@ -106,11 +129,11 @@ export class WatchPagesDraft {
   }
 
   get canUndo(): boolean {
-    return this._undo.length > 0;
+    return this._undo.length > 0 || this._sides.length > 0;
   }
 
   get canRedo(): boolean {
-    return this._redo.length > 0;
+    return this._redo.length > 0 || this._sidesUndone.length > 0;
   }
 
   /** The document an undo brings back: how the step going on began. */
@@ -176,12 +199,12 @@ export class WatchPagesDraft {
       } else {
         this._document = next;
       }
-      this._redo = [];
+      this.dropRedo();
       this.told();
       return true;
     }
     this.pushUndo(this._document);
-    this._redo = [];
+    this.dropRedo();
     this._document = next;
     this._coalesceKey = key;
     this.told();
@@ -208,9 +231,50 @@ export class WatchPagesDraft {
     this._coalesceKey = undefined;
   }
 
+  /** A change beside the page was made: one undo step among the page's own. */
+  aside(step: WatchPagesSideStep): void {
+    this._coalesceKey = undefined;
+    this.dropRedo();
+    this.pushSide({ step, at: this.place });
+    this.sideWent(step, false);
+    this.told();
+  }
+
+  /** How many page steps there are, the dropped ones too. */
+  private get place(): number {
+    return this._dropped + this._undo.length;
+  }
+
+  private pushSide(side: SidePlace): void {
+    this._sides.push(side);
+    if (this._sides.length > WATCH_PAGES_UNDO_LIMIT) this._sides.shift();
+  }
+
+  private dropRedo(): void {
+    this._redo = [];
+    this._sidesUndone = [];
+  }
+
+  private sideWent(step: WatchPagesSideStep, undone: boolean): void {
+    const last = this._sidesSince[this._sidesSince.length - 1];
+    if (last !== undefined && last.step === step && last.undone !== undone) this._sidesSince.pop();
+    else this._sidesSince.push({ step, undone });
+  }
+
   /** Takes the last step back. Returns whether there was one. */
   undo(): boolean {
     this._coalesceKey = undefined;
+    const side = this._sides[this._sides.length - 1];
+    if (side !== undefined && side.at >= this.place) {
+      this._sides.pop();
+      this._sidesUndone.push({ ...side, at: this.place });
+      side.step.back();
+      this.sideWent(side.step, true);
+      if (side.joined !== true) {
+        this.told();
+        return true;
+      }
+    }
     const previous = this._undo.pop();
     if (previous === undefined) return false;
     this._redo.push(this._document);
@@ -222,11 +286,26 @@ export class WatchPagesDraft {
   /** Takes the last undone step again. Returns whether there was one. */
   redo(): boolean {
     this._coalesceKey = undefined;
+    if (this.redoSide(false)) {
+      this.told();
+      return true;
+    }
     const next = this._redo.pop();
     if (next === undefined) return false;
     this.pushUndo(this._document);
     this._document = next;
+    this.redoSide(true);
     this.told();
+    return true;
+  }
+
+  private redoSide(joined: boolean): boolean {
+    const side = this._sidesUndone[this._sidesUndone.length - 1];
+    if (side === undefined || side.at > this.place || (side.joined === true) !== joined) return false;
+    this._sidesUndone.pop();
+    this._sides.push({ ...side, at: this.place });
+    side.step.again();
+    this.sideWent(side.step, false);
     return true;
   }
 
@@ -240,19 +319,34 @@ export class WatchPagesDraft {
   /** The page is opened: as it is now is what `putBack` goes back to. */
   opened(): void {
     this._opened = this._document;
+    this._sidesSince = [];
   }
 
-  /** Whether the page is another than when it was opened. */
+  /** Whether the page, or something set beside it, is another than when it
+   * was opened. */
   get canPutBack(): boolean {
+    if (this._sidesSince.length > 0) return true;
     return this._document !== this._opened && !sameWatchPagesJson(this._document, this._opened);
   }
 
   /** The page as it was when it was opened, as one step that undo takes back.
-   * What came in from elsewhere since stays, as with undo. Returns whether the
-   * document changed. */
+   * What came in from elsewhere since stays, as with undo. Returns whether
+   * anything changed. */
   putBack(): boolean {
     this._coalesceKey = undefined;
-    return this.apply(this._opened);
+    const changed = this.apply(this._opened);
+    const since = this._sidesSince;
+    if (since.length === 0) return changed;
+    const all: WatchPagesSideStep = {
+      back: () => { for (const { step, undone } of since) undone ? step.back() : step.again(); },
+      again: () => { for (const { step, undone } of [...since].reverse()) undone ? step.again() : step.back(); },
+    };
+    this.dropRedo();
+    all.again();
+    this.pushSide({ step: all, at: this.place, joined: changed });
+    this._sidesSince = [];
+    this.told();
+    return true;
   }
 
   /** What the merges since the last call kept out (`WatchPagesClash`) and the
@@ -394,6 +488,7 @@ export class WatchPagesDraft {
     const current = this._undo.length;
     const kept: WatchPagesDocument[] = [];
     let keptCurrent = 0;
+    const places: number[] = [];
     timeline.forEach((document, index) => {
       const last = kept[kept.length - 1];
       if (last !== undefined && (last === document || sameWatchPagesJson(last, document))) {
@@ -404,7 +499,11 @@ export class WatchPagesDraft {
         kept.push(document);
       }
       if (index === current) keptCurrent = kept.length - 1;
+      places.push(kept.length - 1);
     });
+    const moved = (side: SidePlace): SidePlace => ({ ...side, at: this._dropped + (places[side.at - this._dropped] ?? Math.max(0, side.at - this._dropped)) });
+    this._sides = this._sides.map(moved);
+    this._sidesUndone = this._sidesUndone.map(moved);
 
     this._opened = merged(this._opened);
     this._undo = kept.slice(0, keptCurrent);
@@ -445,7 +544,9 @@ export class WatchPagesDraft {
 
   private pushUndo(document: WatchPagesDocument): void {
     this._undo.push(document);
-    if (this._undo.length > WATCH_PAGES_UNDO_LIMIT) this._undo.splice(0, this._undo.length - WATCH_PAGES_UNDO_LIMIT);
+    if (this._undo.length <= WATCH_PAGES_UNDO_LIMIT) return;
+    this._undo.shift();
+    this._dropped++;
   }
 }
 
