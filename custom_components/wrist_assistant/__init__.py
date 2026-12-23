@@ -132,7 +132,7 @@ from .home_map_ws import async_register_home_map_commands
 from .http_actions_runner import HTTPActionRunner
 from .http_actions_store import HTTPActionsStore
 from .http_actions_ws import async_register_http_actions_commands
-from .library import rename_complication
+from .library import clear_complication_page, rename_complication
 from .listener_relay import (
     COMPLICATIONS,
     HOME_MAP,
@@ -408,6 +408,29 @@ def _rename_complication_pages(
         name = document.get("name")
         saved.append(name.strip() if isinstance(name, str) and name.strip() else "Untitled")
     return saved
+
+
+def _clear_complication_page(
+    complication_store: ComplicationStore, owner: str, page_id: str
+) -> None:
+    """Make one owner's complication taps that opened a page it lost do
+    nothing (``library.clear_complication_page``), each design saved as its
+    next revision. A design the store refuses is logged and left as it was."""
+    for record in complication_store.list(owner):
+        document = clear_complication_page(record.document, page_id)
+        if document is None:
+            continue
+        try:
+            complication_store.save(
+                owner, document, base_revision=record.revision, updated_by="library"
+            )
+        except ComplicationStoreError as err:
+            _LOGGER.warning(
+                "Could not clear a page that is gone from complication %s of %s: %s",
+                record.id,
+                owner,
+                err,
+            )
 
 
 def _device_label(
@@ -1056,6 +1079,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     def _rename_pages(owner: str, renames: dict[str, str]) -> list[str]:
         return _rename_complication_pages(complication_store, owner, renames)
 
+    def _clear_page(owner: str, page_id: str) -> None:
+        _clear_complication_page(complication_store, owner, page_id)
+
     watch_config_store = WatchConfigStore(
         hass,
         is_paired=widget_secret_store.is_paired_watch,
@@ -1063,6 +1089,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         may_await_move=widget_secret_store.may_await_move,
         device_name=_device_name,
         rename_pages=_rename_pages,
+        clear_page=_clear_page,
     )
     await watch_config_store.async_load()
     # Custom complications ride the watch's long-poll: the owner's store

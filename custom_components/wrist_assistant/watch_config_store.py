@@ -1787,6 +1787,7 @@ class WatchConfigStore:
         may_await_move: PairedCheck | None = None,
         device_name: Callable[[str], str | None] | None = None,
         rename_pages: Callable[[str, dict[str, str]], list[str] | None] | None = None,
+        clear_page: Callable[[str, str], None] | None = None,
     ) -> None:
         """``is_paired`` answers whether an owner id is a paired watch in the
         secret store (an iPhone entry does not count). Setup passes
@@ -1814,13 +1815,17 @@ class WatchConfigStore:
         device's first upload of a page under an id another page holds), so
         setup can point that owner's complication taps at the new id; they
         live in another store. It may answer the names of the designs it
-        pointed there, which a Make a copy lists."""
+        pointed there, which a Make a copy lists. ``clear_page`` is told
+        ``(owner, page id)`` when an iPhone's editor took a page off a device,
+        so setup can make that device's taps that opened it do nothing. The
+        panel does that itself after its own changes."""
         self._hass = hass
         self._is_paired = is_paired
         self._is_iphone = is_iphone
         self._may_await_move = may_await_move
         self._device_name = device_name
         self._rename_pages = rename_pages
+        self._clear_page = clear_page
         # The library (library.py) and its file. Loaded after the records;
         # unreadable refuses every write of a library kind until a restart.
         self._library: dict[str, Any] = empty_library()
@@ -4789,10 +4794,20 @@ class WatchConfigStore:
             "left_out": copied.left_out,
         }
 
-    def device_page_remove(self, owner_watch_id: str, page_id: Any, *, updated_by: str) -> None:
+    def device_page_remove(
+        self,
+        owner_watch_id: str,
+        page_id: Any,
+        *,
+        updated_by: str,
+        may_change: ItemJudge | None = None,
+    ) -> None:
         """Take a page off one device. One that no device has left is deleted,
-        as :meth:`library_delete` does. Refused ``not_found`` for a page the
-        device does not have."""
+        as :meth:`library_delete` does, but for the menu slots and tiles that
+        open it in a menu or on a page ``may_change`` says no to: somebody
+        else's stay as they are. The device's complications that opened the
+        page open nothing then. Refused ``not_found`` for a page the device
+        does not have."""
         item_id = self._device_page(owner_watch_id, page_id)
         lib = pick_page(
             self._library,
@@ -4802,9 +4817,20 @@ class WatchConfigStore:
             False,
             device_kind=self._kind_of(owner_watch_id),
         ).library
+        page_id = page_id_of_item(self._library, item_id)
         if not pickers(lib, "pages")[item_id]:
-            lib = delete_item(lib, "pages", item_id, clear_tiles=True).library
+            lib = delete_item(
+                lib, "pages", item_id, clear_tiles=True, may_change=may_change
+            ).library
         self._apply_library(lib, updated_by, first=owner_watch_id, strict=True)
+        if self._clear_page is None:
+            return
+        try:
+            self._clear_page(owner_watch_id, page_id)
+        except Exception:
+            _LOGGER.exception(
+                "Could not clear page %s from the complications of %s", page_id, owner_watch_id
+            )
 
     def device_pages_arrange(
         self,

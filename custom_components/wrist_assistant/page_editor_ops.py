@@ -26,7 +26,8 @@ page_copy      page_id, new_page_id, name?,     page_id, revision, already,
                to_owner_watch_id? | to_self?    left_out, pages_revision
 page_remove    page_id                          pages_revision
 pages_arrange  order?, hide?, show?             pages_revision
-page_tiles_make entity_ids, page_id?            tiles, with a size, no place
+page_tiles_make entity_ids, page_id?, theme?,   tiles, with a size, no place
+               gradient?
 looks_list                                      looks: [{id, name, arrange}]
 looks_save     name?, arrange                   looks
 looks_delete   id                               looks
@@ -56,7 +57,7 @@ from homeassistant.helpers import device_registry as dr
 from .device_lookup import paired_device_name
 from .library import new_item_id
 from .looks_store import LooksStoreError
-from .new_tile import NewTileError, make_tiles
+from .new_tile import DEFAULT_THEME, NewTileError, make_tiles
 from .notifications import is_iphone_entry, phone_watch_ids
 from .panel_access import device_may_take_item, owners_of_others
 from .watch_config_store import WatchConfigStoreError
@@ -128,6 +129,11 @@ class _Call:
             self.admin,
             [owner for owner in owners if owner not in self.watches],
         )
+
+    def may_change(self, owners: list[str]) -> bool:
+        """Whether this person may change an item these devices have. One no
+        device has is an administrator's."""
+        return self.admin or (bool(owners) and not self.others(owners))
 
     def may_take(self, owners: list[str]) -> bool:
         return device_may_take_item(self.secrets, self.phone, self.ctx.user_id, self.admin, owners)
@@ -261,8 +267,15 @@ def _page_copy(call: _Call) -> dict[str, Any]:
 
 
 def _page_remove(call: _Call) -> dict[str, Any]:
-    """A page off this device. Other devices keep it."""
-    call.store.device_page_remove(call.owner, call.field("page_id"), updated_by=call.phone)
+    """A page off this device, and its complications that opened it open
+    nothing. Other devices keep it. One no device has left is deleted, and what
+    opened it goes from this person's own pages and menus only."""
+    call.store.device_page_remove(
+        call.owner,
+        call.field("page_id"),
+        updated_by=call.phone,
+        may_change=call.may_change,
+    )
     return call.with_pages_revision({})
 
 
@@ -276,10 +289,24 @@ def _pages_arrange(call: _Call) -> dict[str, Any]:
 
 def _page_tiles_make(call: _Call) -> dict[str, Any]:
     """New tiles, dressed as the panel's Add tile dresses them. Nothing is
-    stored: the editor places them and adds them with an edit. With
-    ``page_id`` they take that page's theme."""
+    stored: the editor places them and adds them with an edit. They take the
+    theme of the page ``page_id``. ``theme`` (a name, or ``""`` for none) and
+    ``gradient`` (whether it uses gradient colors) say what the editor
+    changed there and has not sent yet."""
     page_id = call.field("page_id")
+    theme, gradient = call.field("theme"), call.field("gradient")
+    if theme is not None and not isinstance(theme, str):
+        raise _Refused("invalid", "theme must be the name of a theme")
+    if gradient is not None and not isinstance(gradient, bool):
+        raise _Refused("invalid", "gradient must be true or false")
     page = None if page_id is None else call.store.device_page(call.owner, page_id)["page"]
+    unsent = {
+        key: value
+        for key, value in (("themeOverride", theme), ("useGradientColors", gradient))
+        if value is not None
+    }
+    if unsent:
+        page = {**(page if page is not None else {"themeOverride": DEFAULT_THEME}), **unsent}
     return {"tiles": make_tiles(call.ctx.hass, call.field("entity_ids"), new_item_id, page)}
 
 

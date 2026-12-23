@@ -1418,6 +1418,28 @@ def rename_complication(document: Any, pages: Mapping[str, str]) -> dict[str, An
     return doc if changed else None
 
 
+def clear_complication_page(document: Any, page_id: str) -> dict[str, Any] | None:
+    """A complication document with its tap, and each tap layer, that opens
+    the page ``page_id`` doing nothing: the page and its name go, and an "open
+    a page" action becomes none, as the panel clears them
+    (``clearPageFromComplication``). None when nothing in it opens the page."""
+    key = _key(page_id)
+    if not isinstance(document, dict) or key is None:
+        return None
+    doc = copy.deepcopy(document)
+    changed = False
+    for holder, action in ((doc, "tapAction"), *((tap, "action") for tap in _tap_payloads(doc))):
+        if _key(holder.get("openPageId")) != key:
+            continue
+        del holder["openPageId"]
+        holder.pop("openPageName", None)
+        held = holder.get(action)
+        if isinstance(held, dict) and held.get("type") == "openPage":
+            holder[action] = {"type": "none"}
+        changed = True
+    return doc if changed else None
+
+
 # ── folding one owner's documents into the library ───────────────────────
 
 
@@ -3025,14 +3047,22 @@ def replace_item(
 
 
 def delete_item(
-    library: Mapping[str, Any], kind: str, item_id: str, *, clear_tiles: bool = False
+    library: Mapping[str, Any],
+    kind: str,
+    item_id: str,
+    *,
+    clear_tiles: bool = False,
+    may_change: Callable[[list[str]], bool] | None = None,
 ) -> Change:
     """Delete an item from the library.
 
     A page or status page goes from every owner's picks, and every menu
     slot that opened it (Go to page or Status page) goes from every menu,
     as the panel's delete everywhere does (``clearPageFromMenus``). The
-    tiles that open it stay, as they do today, unless ``clear_tiles``. The
+    tiles that open it stay, as they do today, unless ``clear_tiles``.
+    ``may_change`` is who deletes, when that person may not change everything:
+    given the owners that pick a menu or a page, whether they may change it.
+    One they may not keeps its slot or tile, which then opens nothing. The
     caller clears complication taps itself: they live in another store. A
     menu any owner still picks is refused with ``in_use``.
 
@@ -3070,19 +3100,23 @@ def delete_item(
     for menu_id, menu in lib["menus"].items():
         if opens & set(users[menu_id]) or (half_left and not users[menu_id]):
             continue
+        if may_change is not None and not may_change(users[menu_id]):
+            continue
         for section in menu["sections"].values():
             _drop_slots(section, action, key)
     if clear_tiles:
         prefixes = _PAGE_TILE_KINDS if kind == "pages" else (_STATUS_TILE_KIND,)
+        who = pickers(lib, "pages")
         pages = [
             page
             for held_id, page in lib["pages"].items()
-            if device_kind is None or device_kind_of_item(lib, held_id) == device_kind
+            if (device_kind is None or device_kind_of_item(lib, held_id) == device_kind)
+            and (may_change is None or may_change(who[held_id]))
         ]
         for owner, held in lib["picks"].items():
             if device_kind is not None and picked_kind(library, owner) not in (None, device_kind):
                 continue
-            if owner not in opens:
+            if owner not in opens and (may_change is None or may_change([owner])):
                 pages += [p["page"] for p in held.get("pages", []) if "page" in p]
         for page in pages:
             _drop_tiles(page, prefixes, key)

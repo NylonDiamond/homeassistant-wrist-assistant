@@ -58,6 +58,12 @@ def _load(name: str) -> Any:
     return module
 
 
+def _load_library() -> Any:
+    """The pure library, without a store."""
+    with _loaded_module():
+        return sys.modules[f"{_PKG}.library"]
+
+
 @contextlib.contextmanager
 def _loaded_looks():
     """The real ``looks_store.py`` over the package's store files in memory."""
@@ -457,6 +463,103 @@ def test_order_and_hidden(env) -> None:
     assert _refused(env, "pages_arrange", owner_watch_id=WATCH, hide=HOME) == (400, "invalid")
 
 
+def test_removing_a_page_leaves_what_is_somebody_elses(env) -> None:
+    """A page only alice's iPhone has goes from the home with the tiles and
+    slots that open it on hers. Bob's dead link is his to take off."""
+    link = _tile(T2, f"page.{MINE}", 6)
+    env.store.panel_save(
+        BOBS_PHONE, "pages", _pages({"id": NEW, "name": "Bob's", "items": [_tile(T1, "light.a"), link]}),
+        base_revision=0,
+    )
+    hers = env.store.get(PHONE, "pages").document["pages"]
+    env.store.panel_save(
+        PHONE, "pages", _pages(*hers, {"id": DEN, "name": "Hers", "items": [link]}),
+        base_revision=env.store.get(PHONE, "pages").revision,
+    )
+    slot = {"id": "S1", "action": {"type": "navigateToPage", "pageId": MINE}, "position": "topLeft"}
+    menus = {
+        "schemaVersion": 1, "quickAction": {"schemaVersion": 1, "slots": [slot]},
+        "pageSwitcher": {"schemaVersion": 1}, "entityRadial": {"schemaVersion": 1},
+    }
+    for owner in (PHONE, BOBS_PHONE):
+        env.store.panel_save(owner, "menus", menus, base_revision=0)
+    assert env.store.library_summary()["picks"][PHONE]["menus"] != (
+        env.store.library_summary()["picks"][BOBS_PHONE]["menus"]
+    )
+    bobs = {kind: env.store.get(BOBS_PHONE, kind).revision for kind in ("pages", "menus")}
+
+    _ok(env, "page_remove", page_id=MINE)
+    assert MINE not in {page["page_id"] for page in env.store.library_summary()["pages"].values()}
+    assert _held(env, PHONE, DEN)["items"] == []
+    assert env.store.get(PHONE, "menus").document["quickAction"]["slots"] == []
+    assert [tile["id"] for tile in _held(env, BOBS_PHONE, NEW)["items"]] == [T1, T2]
+    assert {kind: env.store.get(BOBS_PHONE, kind).revision for kind in bobs} == bobs
+
+
+def test_removing_a_page_clears_that_devices_taps(env) -> None:
+    told = []
+    env.store._clear_page = lambda owner, page_id: told.append((owner, page_id))
+    _ok(env, "page_remove", owner_watch_id=WATCH_2, page_id=DEN.lower())
+    assert told == [(WATCH_2, DEN)], "the other watch still has it"
+    assert _refused(env, "page_remove", owner_watch_id=WATCH_2, page_id=DEN) == (404, "not_found")
+    assert len(told) == 1
+
+
+def test_a_complication_that_opened_a_page_that_is_gone_opens_nothing() -> None:
+    """Setup's side of it (``__init__.py``), over stand-in stores."""
+    library = _load_library()
+    source = (_PKG_DIR / "__init__.py").read_text()
+    [function] = [
+        node for node in ast.parse(source).body
+        if isinstance(node, ast.FunctionDef) and node.name == "_clear_complication_page"
+    ]
+    refused = type("ComplicationStoreError", (Exception,), {})
+    names = {
+        "ComplicationStore": object, "ComplicationStoreError": refused,
+        "clear_complication_page": library.clear_complication_page,
+        "_LOGGER": types.SimpleNamespace(warning=lambda *_args: warned.append(1)),
+    }
+    exec(compile(ast.Module([function], []), "__init__", "exec"), names)
+
+    def tap(page_id: str) -> dict:
+        return {"action": {"type": "openPage"}, "openPageId": page_id, "openPageName": "Den"}
+
+    opens = {
+        "name": "A", "tapAction": {"type": "openPage"}, "openPageId": DEN.lower(), "openPageName": "Den",
+        "elements": [
+            {"kind": "tap", "payload": tap(DEN)},
+            {"kind": "tap", "payload": tap(HOME)},
+            {"kind": "list", "payload": {"template": [{"kind": "tap", "payload": tap(DEN)}]}},
+        ],
+    }
+    other = {"name": "B", "tapAction": {"type": "openPage"}, "openPageId": HOME, "elements": []}
+    records = [
+        types.SimpleNamespace(id="full", document=opens, revision=1),
+        types.SimpleNamespace(id="1", document=opens, revision=4),
+        types.SimpleNamespace(id="2", document=other, revision=5),
+    ]
+    saved, warned = [], []
+
+    def save(owner: str, document: dict, *, base_revision: int, updated_by: str) -> None:
+        if base_revision == 1:
+            raise refused("no")
+        saved.append((owner, document, base_revision))
+
+    store = types.SimpleNamespace(list=lambda _owner: records, save=save)
+    names["_clear_complication_page"](store, WATCH, DEN)
+    [(owner, document, base)] = saved
+    assert (owner, base, len(warned)) == (WATCH, 4, 1)
+    nothing = {"action": {"type": "none"}}
+    assert document == {
+        "name": "A", "tapAction": {"type": "none"},
+        "elements": [
+            {"kind": "tap", "payload": nothing},
+            {"kind": "tap", "payload": tap(HOME)},
+            {"kind": "list", "payload": {"template": [{"kind": "tap", "payload": nothing}]}},
+        ],
+    }
+
+
 # ── new tiles and looks ──────────────────────────────────────────────────
 
 
@@ -482,6 +585,18 @@ def test_new_tiles_can_be_added_as_they_come(home) -> None:
     _ok(home, "page_edit", **_edit(home, page={"set": {"themeOverride": "ember"}}))
     [ember] = _ok(home, "page_tiles_make", owner_watch_id=WATCH, page_id=DEN, entity_ids=["light.a"])["tiles"]
     assert ember["color"] != tile["color"]
+
+    # A theme the editor picked and has not sent yet goes before the page's.
+    def color(**ask: Any) -> str:
+        ask = {"owner_watch_id": WATCH, "entity_ids": ["light.a"], **ask}
+        return _ok(home, "page_tiles_make", **ask)["tiles"][0]["color"]
+
+    assert color(theme="ember") == ember["color"]
+    assert color(page_id=DEN, theme="neonLagoon") == tile["color"]
+    assert color(page_id=DEN, gradient=True).startswith("GRADIENT|")
+    assert color(page_id=DEN, gradient=False) == ember["color"]
+    assert _refused(home, "page_tiles_make", entity_ids=["light.a"], theme=1) == (400, "invalid")
+    assert _refused(home, "page_tiles_make", entity_ids=["light.a"], gradient=1) == (400, "invalid")
 
 
 def test_no_tile_for_that(home) -> None:
