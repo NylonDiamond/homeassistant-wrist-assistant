@@ -74,6 +74,14 @@ class PageSave {
     if (draft.dirty) this.auto.changed();
   }
 
+  /** Send it now, for a way out. Undefined when that is of no use: there is
+   * nothing to save, Home Assistant refused this very page, or it is away. */
+  flush(): Promise<unknown> | undefined {
+    if (this.draft.saving) return this.auto.now();
+    if (!this.draft.dirty || this.auto.state === "refused" || isOffline(this.env.hass)) return undefined;
+    return this.auto.now();
+  }
+
   private async send(): Promise<AutosaveEnd> {
     const { hass, store, item, kind } = this.env;
     let result: WatchPagesSaveResult;
@@ -135,15 +143,17 @@ export function pageEditsStuck(): boolean {
   return quickMenuEdits.dirty && !quickMenuEdits.saving && !menuSave.onItsWay;
 }
 
-/** Send every edit now. Settles when each save ended or `LEAVE_WAITS` is
- * over; undefined when everything is saved. */
+/** Send every edit that can be sent now. Settles when each save ended or
+ * `LEAVE_WAITS` is over; undefined when there is nothing to wait for:
+ * everything is saved, or what is left cannot be (`pageEditsStuck`). */
 export function flushPageEdits(): Promise<unknown> | undefined {
   const out: Promise<unknown>[] = [];
   for (const [, draft] of keptWatchPagesDrafts()) {
-    const running = draft.dirty || draft.saving ? pageSaves.get(draft)?.auto.now() ?? draft.saveDone : undefined;
+    const save = pageSaves.get(draft);
+    const running = save === undefined ? draft.saveDone : save.flush();
     if (running !== undefined) out.push(running);
   }
-  if (quickMenuEdits.dirty) out.push(menuSave.now());
+  if (quickMenuEdits.dirty && (menuEnv === undefined || !isOffline(menuEnv.hass))) out.push(menuSave.now());
   return out.length === 0 ? undefined : inTime(Promise.allSettled(out));
 }
 

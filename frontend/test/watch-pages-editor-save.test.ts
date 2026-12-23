@@ -47,9 +47,16 @@ async function open(page: JsonObject = HALL) {
   connection.connected = true;
   // What the next item saves are refused with, in turn.
   const refusals: unknown[] = [];
+  // How many of the next saves land with their answer lost on the way.
+  const lost = { answers: 0 };
   const answer = connection.sendMessagePromise;
   connection.sendMessagePromise = (msg) => {
     if ((msg.type as string).endsWith("library/item/save") && refusals.length > 0) return Promise.reject(refusals.shift());
+    if ((msg.type as string).endsWith("library/item/save") && lost.answers > 0) {
+      lost.answers--;
+      connection.connected = false;
+      return answer(msg).then(() => Promise.reject({ type: "result", success: false, error: { code: 3, message: "Connection lost" } }));
+    }
     return answer(msg);
   };
   const Ctor = customElements.get("wa-page-editor") as unknown as new () => Record<string, unknown>;
@@ -81,7 +88,16 @@ async function open(page: JsonObject = HALL) {
     ha.sent.pop();
   };
   const note = () => el.note as WatchPagesNote | undefined;
-  return { ha, el, key, saves, draft, sent, change, tileNow, elsewhere, note, connection, refusals, watch };
+  return { ha, el, key, saves, draft, sent, change, tileNow, elsewhere, note, connection, refusals, lost, watch };
+}
+
+/** The line is back, as `onReconnect` hears it. */
+async function reconnect(e: Awaited<ReturnType<typeof open>>): Promise<void> {
+  e.connection.connected = true;
+  void (e.el.load as (key: string, quiet: boolean) => Promise<void>).call(e.el, e.key, true);
+  e.saves.wake();
+  await land();
+  await pass(AUTOSAVE_AFTER);
 }
 
 /** The focus is in a text field, as while the person types. */
@@ -220,6 +236,92 @@ describe("a save that does not land", () => {
   });
 });
 
+describe("a save that landed with its answer lost", () => {
+  const stored = (e: Awaited<ReturnType<typeof open>>) => ({ schemaVersion: 1, pages: [e.ha.summary().pages[PAGE]!.item] });
+  const without = (document: WatchPagesDocument, id: string): WatchPagesDocument =>
+    ({ ...document, pages: (document.pages as JsonObject[]).map((page) => ({ ...page, items: (page.items as JsonObject[]).filter((t) => t.id !== id) })) }) as WatchPagesDocument;
+
+  it("an undo made meanwhile stays, and is saved", async () => {
+    const e = await open();
+    e.lost.answers = 1;
+    e.draft().apply(without(e.draft().document, LAMP));
+    await pass(AUTOSAVE_AFTER);
+    expect(e.tileNow(stored(e), LAMP)).toBeUndefined();
+    e.draft().undo();
+    // Only Home Assistant knows whether it holds the delete.
+    expect(e.saves.words.label).toBe("Not saved yet, no connection");
+    await reconnect(e);
+    expect(e.tileNow(e.draft().document, LAMP)).toBeDefined();
+    expect(e.tileNow(stored(e), LAMP)).toBeDefined();
+    expect(e.draft().canRedo).toBe(true);
+    expect(e.saves.words.label).toBe("Saved");
+    expect(e.note()).toBeUndefined();
+  });
+
+  it("is no change by somebody else, and undo still goes back to the start", async () => {
+    const e = await open();
+    e.lost.answers = 1;
+    e.change(LAMP, { color: "#ff0000" });
+    await pass(AUTOSAVE_AFTER);
+    e.change(LAMP, { color: "#0000ff" });
+    await reconnect(e);
+    expect(e.note()).toBeUndefined();
+    expect(e.tileNow(stored(e), LAMP).color).toBe("#0000ff");
+    e.draft().undo();
+    e.draft().undo();
+    expect(e.tileNow(e.draft().document, LAMP)).not.toHaveProperty("color");
+    e.draft().redo();
+    e.draft().redo();
+    e.saves.putBack();
+    expect(e.tileNow(e.draft().document, LAMP)).not.toHaveProperty("color");
+  });
+
+  it("with somebody's change on top, takes only that change in", async () => {
+    const e = await open();
+    e.lost.answers = 1;
+    e.draft().apply(without(e.draft().document, LAMP));
+    await pass(AUTOSAVE_AFTER);
+    await e.elsewhere((d) => withTileKeys(d, FAN, { customLabel: "Theirs" }));
+    e.draft().undo();
+    await reconnect(e);
+    expect(e.tileNow(stored(e), LAMP)).toBeDefined();
+    expect(e.tileNow(stored(e), FAN).customLabel).toBe("Theirs");
+  });
+
+  it("that did not land after all is sent again, and one undone needs nothing", async () => {
+    const e = await open();
+    e.refusals.push(3);
+    e.change(LAMP, { customLabel: "Lamp" });
+    await pass(AUTOSAVE_AFTER);
+    e.draft().undo();
+    expect(e.draft().dirty).toBe(true);
+    await (e.el.load as (key: string, quiet: boolean) => Promise<void>).call(e.el, e.key, true);
+    expect(e.draft().dirty).toBe(false);
+    expect(e.saves.words.label).toBe("Saved");
+    expect(e.sent()).toHaveLength(0);
+  });
+
+  it("read back before its answer came, by a page opened again, leaves the undo alone", async () => {
+    const e = await open();
+    let answer!: () => void;
+    const send = e.connection.sendMessagePromise;
+    e.connection.sendMessagePromise = async (msg) => {
+      const reply = await send(msg);
+      if ((msg.type as string).endsWith("library/item/save")) await new Promise<void>((go) => { answer = go; });
+      return reply;
+    };
+    e.draft().apply(without(e.draft().document, LAMP));
+    await pass(AUTOSAVE_AFTER);
+    e.draft().undo();
+    await (e.el.load as (key: string) => Promise<void>).call(e.el, e.key);
+    expect(e.tileNow(e.draft().document, LAMP)).toBeDefined();
+    e.connection.sendMessagePromise = send;
+    answer();
+    await pass(AUTOSAVE_AFTER);
+    expect(e.tileNow(stored(e), LAMP)).toBeDefined();
+  });
+});
+
 describe("the speakers question", () => {
   const speaks: JsonObject = { ...HALL, items: [...(HALL.items as JsonObject[]), { ...tile(SPEAK, "speak_message.voice_hub", 6) }] };
   const noSpeakers = { speakMessageOutputMode: "configuredSpeakers" };
@@ -308,6 +410,30 @@ describe("Save now and the ways out", () => {
     // With nothing to save it goes at once.
     (e.el.leave as () => void).call(e.el);
     expect(back).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not wait for a save that cannot land, and does not send a refused page again", async () => {
+    const e = await open();
+    e.connection.connected = false;
+    e.change(LAMP, { customLabel: "Lamp" });
+    expect(flushPageEdits()).toBeUndefined();
+    e.connection.connected = true;
+    await pass(AUTOSAVE_AFTER);
+    expect(e.sent()).toHaveLength(1);
+    e.refusals.push({ code: "not_found", message: "no such item" });
+    e.change(LAMP, { customLabel: "Lam" });
+    await pass(AUTOSAVE_AFTER);
+    const gone = vi.fn();
+    e.saves.go(gone);
+    expect(gone).toHaveBeenCalledOnce();
+    expect(pageEditsStuck()).toBe(true);
+    await land();
+    expect(e.sent()).toHaveLength(1);
+    // One more change is worth a try.
+    e.change(LAMP, { customLabel: "La" });
+    expect(flushPageEdits()).toBeDefined();
+    await land();
+    expect(e.sent()).toHaveLength(2);
   });
 
   it("does not wait forever for one that never ends", async () => {

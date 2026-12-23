@@ -62,6 +62,9 @@ export class WatchPagesDraft {
   private _opened: WatchPagesDocument;
   private _clashes: WatchPagesClash[] = [];
   private _kept: WatchPagesKeptTile[] = [];
+  /** What was sent over `base` with no answer yet, or none that says whether
+   * it landed. Home Assistant may hold one of these already. */
+  private _inDoubt: WatchPagesDocument[] = [];
   private readonly listeners = new Set<() => void>();
   /** The kind of device the page is for, once the editor knows it: a watch's
    * page has no empty room above a tile, so a merge packs it. */
@@ -129,10 +132,12 @@ export class WatchPagesDraft {
    * undone by hand is no edit. A hold and slide direction on Trigger entity
    * with nothing picked yet is saved as None (`scrubWatchOrphanTriggers`) and
    * is no edit beside that, so the page is saved while the person still looks
-   * for the entity. Worked out once per pair of documents: it is read on every
-   * render.
+   * for the entity. A save in doubt keeps the draft dirty, even undone: only
+   * Home Assistant knows whether it holds it. Worked out once per pair of
+   * documents: it is read on every render.
    */
   get dirty(): boolean {
+    if (this._inDoubt.length > 0) return true;
     const cached = this._dirty;
     if (cached !== undefined && cached.document === this._document && cached.base === this._base) return cached.value;
     const value = this._document !== this._base && !sameWatchPagesJson(this._document, this._base)
@@ -280,6 +285,43 @@ export class WatchPagesDraft {
     return this.mergeOnto(server, revision);
   }
 
+  /** `document` goes out over `base` now. Until `answered` or `saved` it is in
+   * doubt: a connection lost on the way does not say whether it landed. */
+  sending(document: WatchPagesDocument): void {
+    if (!this.isInDoubt(document)) this._inDoubt.push(document);
+  }
+
+  /** Home Assistant answered that it did not take `document`. */
+  answered(document: WatchPagesDocument): void {
+    this._inDoubt = this._inDoubt.filter((sent) => !sameWatchPagesJson(sent, document));
+  }
+
+  /** Whether `document` is a save of this draft that was never answered. */
+  isInDoubt(document: WatchPagesDocument): boolean {
+    return this._inDoubt.some((sent) => sameWatchPagesJson(sent, document));
+  }
+
+  /** The record was read again and is still at the draft's revision: no save
+   * in doubt landed, unless one is out now. */
+  readSame(): void {
+    if (this._inDoubt.length === 0 || this.saving) return;
+    this._inDoubt = [];
+    this.told();
+  }
+
+  /** The save in doubt that `server` holds, with or without another change on
+   * top. Any part of it that is missing there says it did not land, or was
+   * changed since, and then the edits are merged as edits. */
+  private landed(server: WatchPagesDocument): WatchPagesDocument | undefined {
+    const exact = this._inDoubt.find((sent) => sameWatchPagesJson(sent, server));
+    if (exact !== undefined) return exact;
+    return this._inDoubt.find((sent) => {
+      if (sameWatchPagesJson(sent, this._base)) return false;
+      const { document, clashes, kept } = mergeWatchPagesReport(this._base, sent, server);
+      return clashes.length === 0 && kept.length === 0 && sameWatchPagesJson(document, server);
+    });
+  }
+
   /**
    * Home Assistant's store started over: the record was removed and uploaded
    * again, so it holds `server` at a revision lower than the draft's. A plain
@@ -301,6 +343,18 @@ export class WatchPagesDraft {
   }
 
   private mergeOnto(server: WatchPagesDocument, revision: number): boolean {
+    // The draft's own save, whose answer never came, is no change from
+    // elsewhere: it is the base the later edits and undo steps stand on.
+    const landed = this.landed(server);
+    this._inDoubt = [];
+    if (landed !== undefined) {
+      this._base = landed;
+      if (sameWatchPagesJson(landed, server)) {
+        this._revision = revision;
+        this.told();
+        return false;
+      }
+    }
     const oldBase = this._base;
     if (sameWatchPagesJson(server, oldBase) && this._document !== oldBase) {
       // The same page at another revision: the draft's own save read back.
@@ -372,6 +426,7 @@ export class WatchPagesDraft {
    */
   saved(document: WatchPagesDocument, revision: number): void {
     if (revision < this._revision) return;
+    this._inDoubt = [];
     this._base = document;
     this._revision = revision;
     this.told();
@@ -446,6 +501,9 @@ export interface WatchPagesSaveResult {
  * element made for its watch, so the guard lives here and not in one view. */
 const saves = new WeakMap<WatchPagesDraft, Promise<WatchPagesSaveResult>>();
 
+/** Ends that do not say whether Home Assistant stored what was sent. */
+const IN_DOUBT: ReadonlySet<string> = new Set(["offline", "timeout", "unknown", "unknown_error", "home_assistant_error"]);
+
 /** What the frontend's connection rejects with when Home Assistant cannot be
  * reached: 1 is no connection, 3 a lost one, bare or as the error's code. */
 const LOST_CONNECTION: ReadonlySet<unknown> = new Set([1, 3]);
@@ -518,6 +576,7 @@ async function runSave(draft: WatchPagesDraft, io: WatchPagesSaveIO): Promise<Wa
     let revision: number;
     let linkFailures: WatchConfigLinkFailure[];
     let budget: WatchConfigTemplateBudget | undefined;
+    draft.sending(sent);
     try {
       const reply = await io.save(draft.revision, sent);
       revision = reply.revision;
@@ -525,6 +584,7 @@ async function runSave(draft: WatchPagesDraft, io: WatchPagesSaveIO): Promise<Wa
       budget = templateBudgetOf(reply);
     } catch (error) {
       const code = errorCode(error);
+      if (!IN_DOUBT.has(code)) draft.answered(sent);
       if (code !== "conflict" || attempt >= WATCH_PAGES_SAVE_ATTEMPTS) return failed(code, errorMessage(error));
       let record: { revision: number; document: unknown };
       try {
@@ -539,9 +599,10 @@ async function runSave(draft: WatchPagesDraft, io: WatchPagesSaveIO): Promise<Wa
         isJsonObject(record.document);
       if (!usable) return failed("no_record", "Home Assistant holds no page config for this watch.");
       // A store that started over is a restart; a newer record a rebase.
+      // The draft's own save read back is no change from elsewhere.
+      if (!draft.isInDoubt(record.document as WatchPagesDocument)) merged = true;
       if (record.revision < draft.revision) draft.restart(record.document as WatchPagesDocument, record.revision);
       else draft.rebase(record.document as WatchPagesDocument, record.revision);
-      merged = true;
       if (!draft.dirty) return { ok: true, revision: draft.revision, merged, alreadySaved: true };
       continue;
     }

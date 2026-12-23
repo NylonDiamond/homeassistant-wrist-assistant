@@ -202,10 +202,10 @@ describe("the watch screens under the row", () => {
     for (const line of [
       // A Designer tile open from a page counts with the page's drafts, and a
       // yes drops both, so the question comes once.
-      `return { dirty: watchPagesDirty() || design, drop, saves: watchPagesSavesDone() };`,
+      `return { dirty: watchPagesDirty() || design, drop, saves: watchPagesSavesDone };`,
       `dropWatchPagesDrafts();\n          if (this.designer !== undefined) this.leaveDesigner();`,
       `case "menus": return { dirty: watchMenusDirty(), drop: dropWatchMenusDrafts };`,
-      `case "status-pages": return { dirty: watchStatusPagesDirty(), drop: dropWatchStatusPagesDrafts, saves: watchStatusPagesSavesDone() };`,
+      `case "status-pages": return { dirty: watchStatusPagesDirty(), drop: dropWatchStatusPagesDrafts, saves: watchStatusPagesSavesDone };`,
       `case "point": return { dirty: watchRoomsDirty(), drop: dropWatchRoomsDrafts };`,
       `case "voice": return { dirty: watchVoiceDirty(), drop: dropWatchVoiceDrafts };`,
       `case "http-actions": return { dirty: watchHttpActionsDirty(), drop: dropWatchHttpActionsDrafts };`,
@@ -225,7 +225,7 @@ describe("the watch screens under the row", () => {
     // the draft is still dirty. Every way off the screen waits the same way.
     const wait = method("  private saveToWaitFor(");
     expect(wait).toContain("if (screenIdOf(from) === screenIdOf(to)) return undefined;");
-    expect(wait).toContain("return kept?.dirty === true ? kept.saves : undefined;");
+    expect(wait).toContain("return kept?.dirty === true ? kept.saves?.() : undefined;");
     const go = method("  private goTo(path: string");
     expect(go.indexOf("this.saveToWaitFor(to)")).toBeLessThan(go.indexOf("this.leaveScreenFor(to)"));
     expect(go).toContain("this.goToAfterSave(path, running);");
@@ -233,7 +233,7 @@ describe("the watch screens under the row", () => {
     expect(will).toContain("this.saveToWaitFor(this.route, from)");
     expect(will).toContain("this.goToAfterSave(to, running);");
     // The move comes back through goTo, which asks if the draft is still dirty.
-    expect(method("  private goToAfterSave(")).toContain("this.goTo(to);");
+    expect(method("  private goToAfterSave(")).toContain("this.goTo(to, false, true);");
     // A link out of the panel cannot wait, so it does not ask about those saves.
     const guard = method("  private leaveGuard = ");
     expect(guard).toContain("!watchPagesUnsent()");

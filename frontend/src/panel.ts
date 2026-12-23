@@ -6775,7 +6775,7 @@ export class WristAssistantPanel extends LitElement {
   /** The unsaved work of the screen a route shows, and how to drop it. Home
    * keeps none. A watch screen's drafts are every watch's: the watch picked
    * in the row changes the address and not the screen. */
-  private screenDraft(route: PanelRoute | undefined): { dirty: boolean; drop: () => void; saves?: Promise<unknown> | undefined } | undefined {
+  private screenDraft(route: PanelRoute | undefined): { dirty: boolean; drop: () => void; saves?: () => Promise<unknown> | undefined } | undefined {
     switch (screenIdOf(route)) {
       // Pages save every change by themselves, and status pages a typed name,
       // so these two can be dirty only because that save has not landed yet.
@@ -6788,10 +6788,10 @@ export class WristAssistantPanel extends LitElement {
           dropWatchPagesDrafts();
           if (this.designer !== undefined) this.leaveDesigner();
         };
-        return { dirty: watchPagesDirty() || design, drop, saves: watchPagesSavesDone() };
+        return { dirty: watchPagesDirty() || design, drop, saves: watchPagesSavesDone };
       }
       case "menus": return { dirty: watchMenusDirty(), drop: dropWatchMenusDrafts };
-      case "status-pages": return { dirty: watchStatusPagesDirty(), drop: dropWatchStatusPagesDrafts, saves: watchStatusPagesSavesDone() };
+      case "status-pages": return { dirty: watchStatusPagesDirty(), drop: dropWatchStatusPagesDrafts, saves: watchStatusPagesSavesDone };
       case "rooms":
       case "point": return { dirty: watchRoomsDirty(), drop: dropWatchRoomsDrafts };
       case "voice": return { dirty: watchVoiceDirty(), drop: dropWatchVoiceDrafts };
@@ -6824,10 +6824,11 @@ export class WristAssistantPanel extends LitElement {
   private saveToWaitFor(to: PanelRoute | undefined, from: PanelRoute | undefined = this.route): Promise<unknown> | undefined {
     if (screenIdOf(from) === screenIdOf(to)) return undefined;
     const kept = this.screenDraft(from);
-    return kept?.dirty === true ? kept.saves : undefined;
+    return kept?.dirty === true ? kept.saves?.() : undefined;
   }
 
-  /** Make a move once `running` has ended. The newest press wins. */
+  /** Make a move once `running` has ended, landed or not: it is waited for
+   * once, and what is still not saved is asked about. The newest press wins. */
   private goToAfterSave(path: string, running: Promise<unknown>) {
     const waiting = this.moveAfterSave !== undefined;
     this.moveAfterSave = path;
@@ -6835,7 +6836,7 @@ export class WristAssistantPanel extends LitElement {
     const go = () => {
       const to = this.moveAfterSave;
       this.moveAfterSave = undefined;
-      if (to !== undefined && this.isConnected) this.goTo(to);
+      if (to !== undefined && this.isConnected) this.goTo(to, false, true);
     };
     void running.then(go, go);
   }
@@ -12292,10 +12293,11 @@ export class WristAssistantPanel extends LitElement {
     this.goTo(deviceScreenPath(kind, screen, ownerId));
   }
 
-  private goTo(path: string, replace = false) {
+  /** `waited`: the save of the screen left was waited for already. */
+  private goTo(path: string, replace = false, waited = false) {
     if (!replace) {
       const to = { prefix: this.route?.prefix ?? "", path };
-      const running = this.saveToWaitFor(to);
+      const running = waited ? undefined : this.saveToWaitFor(to);
       if (running !== undefined) {
         this.goToAfterSave(path, running);
         return;

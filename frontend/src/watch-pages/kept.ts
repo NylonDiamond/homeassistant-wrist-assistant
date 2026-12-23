@@ -44,7 +44,8 @@ export interface TakenWatchPagesRecord {
  *
  * - Nothing kept: a new draft of it.
  * - A draft at an older revision: rebased onto it, so its edits stay.
- * - A draft at the same revision: kept as it is.
+ * - A draft at the same revision: kept as it is. A save whose answer was lost
+ *   did not land then (`readSame`).
  * - A draft at a newer revision than the record: the store started over (the
  *   record was removed and uploaded again). A clean draft is replaced by a
  *   new one. A dirty one is restarted on the record (`restart`): its edits
@@ -67,7 +68,10 @@ export function takeWatchPagesRecord(
     drafts.set(watchId, fresh);
     return { draft: fresh, mergedIntoEdits: false };
   }
-  if (revision === held.revision) return { draft: held, mergedIntoEdits: false };
+  if (revision === held.revision) {
+    held.readSame();
+    return { draft: held, mergedIntoEdits: false };
+  }
   const dirty = held.dirty;
   const changed = revision < held.revision ? held.restart(document, revision) : held.rebase(document, revision);
   return { draft: held, mergedIntoEdits: dirty && changed };
