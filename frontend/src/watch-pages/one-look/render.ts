@@ -901,7 +901,7 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
   const barValue = oneLookBarValue(ks);
   const flow = key?.flow === undefined ? undefined : controlFlowOf(f, { kind: ks, name, icon, style }, key, measurer)
     ?? (!centred ? undefined : plainTileFlow({
-      device, size: layout.size, rowSpan, native: layout, style, name, state: ks.stateHidden ? NO_STATE : flowState,
+      device, zoomed: platform !== device, size: layout.size, rowSpan, native: layout, style, name, state: ks.stateHidden ? NO_STATE : flowState,
       isLight, topBar: reservesBar,
       ...(!init.hasIcon ? {} : { icon: { aspect: init.glyphAspect ?? 1, ...(cutout !== undefined ? { photo: "cutout" as const } : photo !== undefined ? { photo: "person" as const } : {}) } }),
     }, key, measurer));

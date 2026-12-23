@@ -344,7 +344,9 @@ describe("a name on two lines", () => {
       const whole = (l: typeof was, width: number) => (l.parts.name!.cut ? l.parts.name!.rect.width / width : l.parts.name!.scale);
       // A second line may keep the icon on the tile, at a smaller size for all.
       const same = Object.keys(was.parts).length === Object.keys(now.parts).length;
-      if (same && was.parts.name !== undefined && whole(now, LONG.two.width) <= whole(was, LONG.width)) throw new Error(`smaller ${w}x${h} ${low} ${name} ${state}`);
+      // Whole and smaller is better than cut.
+      const saved = was.parts.name?.cut === true && !now.parts.name!.cut;
+      if (same && !saved && was.parts.name !== undefined && whole(now, LONG.two.width) <= whole(was, LONG.width)) throw new Error(`smaller ${w}x${h} ${low} ${name} ${state}`);
       if (now.parts.state?.cut === true && was.parts.state?.cut !== true) throw new Error(`value cut ${w}x${h} ${low} ${name} ${state}`);
     }
     expect(two).toBeGreaterThan(1000);

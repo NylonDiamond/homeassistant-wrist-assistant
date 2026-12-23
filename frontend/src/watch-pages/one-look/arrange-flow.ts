@@ -331,8 +331,10 @@ function wholeAt(natural: FlowNatural, drawn: Drawn): number {
   return drawn.cut ? drawn.width / natural.width : drawn.scale;
 }
 
-/** Whether a text is better on two lines, drawn as `two`, than on one. */
+/** Whether a text is better on two lines, drawn as `two`, than on one. Whole
+ * is always better than cut. */
 function betterOnTwo(natural: FlowNatural, one: Drawn, two: Drawn): boolean {
+  if (one.cut && !two.cut) return true;
   return wholeAt(onTwo(natural), two) > wholeAt(natural, one) + 0.001;
 }
 

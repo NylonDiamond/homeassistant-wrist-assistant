@@ -178,7 +178,7 @@ iPhone the virtual watch tile's (`zoom` is what it is then drawn bigger by).
 | `frame` | The box a part placed freely starts from: T less the same padding on all sides, so its middle is T's. |
 | `low` | A short tile: three places (left, middle, right), the icon beside the words. |
 | `button` | A round button standing in C, when there is one. |
-| `parts` | Each part the tile has and the key does not hide, at scale 1: `width`, `height`; for a level `reserve`, the width of "100%"; for a text `size`, its font size; `keep` when it is never left out; for a name or a note of two words or more `two`, its size on two lines. |
+| `parts` | Each part the tile has and the key does not hide, at scale 1: `width`, `height`; for a level `reserve`, the width of "100%"; for a text `size`, its font size (a plain tile's name on an iPhone: 1.5 times that, as the tile is drawn over 1.8 times as big, so it is cut only under 6 points here, 11 on the screen); `keep` when it is never left out; for a name or a note of two words or more `two`, its size on two lines. |
 | `spots` | Where a part stands when the key gives it no spot. |
 | `order` | The order texts stack in when the key gives none. |
 
@@ -258,9 +258,9 @@ placed freely.
 
 A name or a note with `two` is poor on one line when it is cut, or drawn at
 under 88% of its k (One Look's own rule for a name). A text is better on two
-lines when it would be whole at a scale over the one line's by more than 0.001:
-that is the scale it is drawn at, or where it is cut the width it got over its
-width at scale 1.
+lines when it is whole there and cut on one, or else when it would be whole at a
+scale over the one line's by more than 0.001: that is the scale it is drawn at,
+or where it is cut the width it got over its width at scale 1.
 
 - In the first try that fits, with a poor text: the same k again with the
   poor ones on two lines, both, then the name alone, then the note alone. The
@@ -387,6 +387,7 @@ the others by their name.
 | `flow-short-big-value.json` | The Big value look on a short tile: the name, the value and the note in the middle, the value back from 190% until they fit. |
 | `flow-short-button.json` | A short tile with a fan button: all three places are in the room beside it. |
 | `flow-short-long-name.json` | A long name and a value on one line: the name shrinks to 9 points on two lines and each is cut, the value is whole. |
+| `flow-short-name-iphone.json` | An iPhone draws a tile bigger than it is laid out, so a name in a low tile gets smaller on its one line where a watch would cut it. |
 | `flow-tiny.json` | Two by two cells, which is not short: the icon over the name. |
 | `flow-bar-moved.json` | The bar moved to the bottom by the key's own parts: the texts stand over it. |
 | `flow-button-moved-iphone.json` | The fan button moved to the bottom left: the bottom row starts beside it. |

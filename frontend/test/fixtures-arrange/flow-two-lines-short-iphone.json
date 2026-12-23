@@ -49,7 +49,7 @@
       "name": {
         "width": 74.6205,
         "height": 10.44,
-        "size": 9,
+        "size": 13.5,
         "two": {
           "width": 42.6827,
           "height": 19.44,
@@ -111,11 +111,11 @@
       "icon": {
         "rect": {
           "x": 5.4055,
-          "y": 17.3651,
-          "width": 10.3159,
-          "height": 10.3159
+          "y": 16.3827,
+          "width": 12.2808,
+          "height": 12.2808
         },
-        "scale": 0.84,
+        "scale": 1,
         "spot": "ml",
         "align": "leading",
         "free": false,
@@ -123,12 +123,12 @@
       },
       "name": {
         "rect": {
-          "x": 20.7214,
-          "y": 7.7283,
-          "width": 35.8535,
-          "height": 16.3296
+          "x": 22.6863,
+          "y": 7.3177,
+          "width": 34.1274,
+          "height": 15.5435
         },
-        "scale": 0.84,
+        "scale": 0.7996,
         "spot": "ml",
         "align": "leading",
         "free": false,
@@ -137,12 +137,12 @@
       },
       "state": {
         "rect": {
-          "x": 20.7214,
-          "y": 25.5579,
-          "width": 30.0242,
-          "height": 11.76
+          "x": 22.6863,
+          "y": 24.3612,
+          "width": 34.1274,
+          "height": 13.3672
         },
-        "scale": 0.84,
+        "scale": 0.9548,
         "spot": "ml",
         "align": "leading",
         "free": false,

@@ -1,0 +1,151 @@
+{
+  "name": "flow-short-name-iphone",
+  "about": "An iPhone draws a tile bigger than it is laid out, so a name in a low tile gets smaller on its one line where a watch would cut it.",
+  "device": "iphone",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000220",
+    "entityId": "lock.front",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 4,
+    "rowSpan": 2,
+    "customLabel": "Front Door",
+    "color": "#4A90E2"
+  },
+  "states": {
+    "lock.front": {
+      "state": "locked",
+      "attributes": {}
+    }
+  },
+  "face": "plain",
+  "zoom": 1.8537,
+  "input": {
+    "tile": {
+      "width": 62.2193,
+      "height": 27.8728
+    },
+    "content": {
+      "x": 4,
+      "y": 2.2298,
+      "width": 54.2193,
+      "height": 23.4132
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 53.2193,
+      "height": 18.8728
+    },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 12.2027,
+        "height": 12.2027
+      },
+      "name": {
+        "width": 45.0229,
+        "height": 10.44,
+        "size": 13.5,
+        "two": {
+          "width": 22.173,
+          "height": 19.44,
+          "first": 1
+        }
+      },
+      "state": {
+        "width": 37.3781,
+        "height": 13.2,
+        "size": 11
+      }
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "bl"
+    },
+    "order": [
+      "name",
+      "state",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl",
+        "scale": 0.8
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "ml",
+        "dy": 0.12
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "bl"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 4,
+          "y": 7.8351,
+          "width": 12.2027,
+          "height": 12.2027
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 21.2027,
+          "y": 2.3585,
+          "width": 37.0166,
+          "height": 8.5835
+        },
+        "scale": 0.8222,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 21.2027,
+          "y": 12.442,
+          "width": 37.0166,
+          "height": 13.0723
+        },
+        "scale": 0.9903,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

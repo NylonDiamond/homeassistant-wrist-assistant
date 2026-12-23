@@ -9,7 +9,7 @@
     "gridRow": 0,
     "colSpan": 4,
     "rowSpan": 4,
-    "customLabel": "Back Yard Motion",
+    "customLabel": "Back Yard Motion Light",
     "color": "#4A90E2"
   },
   "states": {
@@ -49,11 +49,11 @@
         "height": 20.4996
       },
       "name": {
-        "width": 73.957,
+        "width": 97.2265,
         "height": 10.62,
-        "size": 9,
+        "size": 13.5,
         "two": {
-          "width": 42.3575,
+          "width": 52.5596,
           "height": 19.44,
           "first": 2
         }
@@ -106,12 +106,12 @@
     "parts": {
       "name": {
         "rect": {
-          "x": 9.9309,
-          "y": 37.1796,
-          "width": 42.3575,
-          "height": 19.44
+          "x": 5.5997,
+          "y": 37.7491,
+          "width": 51.0198,
+          "height": 18.8705
         },
-        "scale": 1,
+        "scale": 0.9707,
         "spot": "bc",
         "align": "center",
         "free": false,
@@ -121,7 +121,7 @@
       "icon": {
         "rect": {
           "x": 17.7849,
-          "y": 9.2651,
+          "y": 9.5498,
           "width": 26.6495,
           "height": 26.6495
         },

@@ -116,8 +116,15 @@ export function flowReservedState(state: StateLine, isLight: boolean): StateLine
 
 // ── a plain tile ─────────────────────────────────────────────────────────
 
+/** An iPhone draws a tile over 1.8 times the size it is laid out at, so its
+ * name may get smaller before it is cut: to 9 / 1.5 = 6 points here, 11 on the
+ * screen. */
+export const FLOW_ZOOMED_NAME = 1.5;
+
 export interface PlainFlowTile {
   device: OneLookDevice;
+  /** An iPhone draws it bigger than it is laid out here. */
+  zoomed: boolean;
   size: { width: number; height: number };
   rowSpan: number;
   /** The tile's layout without a key (made with `flowReservedState`). */
@@ -229,7 +236,8 @@ export function plainTileFlow(tile: PlainFlowTile, arrange: TileArrange, measure
     texts.name = { text: tile.name, size: m.nameSize, weight, design, ...(broken === undefined ? {} : { two: broken.lines }) };
     parts.name = {
       width: width(tile.name),
-      height: m.nameSize * (low ? ONE_LOOK_STRIP_ONE_LINE_HEIGHT : ONE_LOOK_ONE_LINE_HEIGHT), size: m.nameSize,
+      height: m.nameSize * (low ? ONE_LOOK_STRIP_ONE_LINE_HEIGHT : ONE_LOOK_ONE_LINE_HEIGHT),
+      size: m.nameSize * (tile.zoomed ? FLOW_ZOOMED_NAME : 1),
       ...(broken === undefined ? {} : { two: broken.two }),
     };
   }

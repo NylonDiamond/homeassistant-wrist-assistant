@@ -1,15 +1,15 @@
 {
   "name": "flow-two-lines-note-left-out",
   "about": "The note is left out before a name is cut that has room for two lines without it.",
-  "device": "watch",
+  "device": "iphone",
   "tile": {
     "id": "A11A0000-0000-4000-8000-000000000206",
     "entityId": "climate.hall",
     "gridCol": 0,
     "gridRow": 0,
-    "colSpan": 6,
+    "colSpan": 5,
     "rowSpan": 3,
-    "customLabel": "Back Yard Thermostat",
+    "customLabel": "Upstairs Hallway Air Conditioner",
     "color": "#4A90E2"
   },
   "states": {
@@ -25,32 +25,32 @@
     }
   },
   "face": "plain",
-  "zoom": 1,
+  "zoom": 1.8537,
   "input": {
     "tile": {
-      "width": 100.5,
-      "height": 48.75
+      "width": 79.3925,
+      "height": 45.0461
     },
     "content": {
-      "x": 5.85,
+      "x": 5.4055,
       "y": 2.25,
-      "width": 88.8,
-      "height": 44.25
+      "width": 68.5815,
+      "height": 40.5461
     },
     "frame": {
       "x": 4.5,
       "y": 4.5,
-      "width": 91.5,
-      "height": 39.75
+      "width": 70.3925,
+      "height": 36.0461
     },
     "low": true,
     "parts": {
       "name": {
-        "width": 104.9873,
+        "width": 153.6848,
         "height": 11.6,
-        "size": 10,
+        "size": 15,
         "two": {
-          "width": 55.1426,
+          "width": 79.6793,
           "height": 21.6,
           "first": 2
         }
@@ -118,12 +118,12 @@
     "parts": {
       "name": {
         "rect": {
-          "x": 5.85,
-          "y": 5.825,
-          "width": 55.1426,
-          "height": 21.6
+          "x": 5.4055,
+          "y": 5.4773,
+          "width": 68.5815,
+          "height": 18.5915
         },
-        "scale": 1,
+        "scale": 0.8607,
         "spot": "ml",
         "align": "leading",
         "free": false,
@@ -132,8 +132,8 @@
       },
       "state": {
         "rect": {
-          "x": 5.85,
-          "y": 28.925,
+          "x": 5.4055,
+          "y": 25.5688,
           "width": 20.1904,
           "height": 14
         },

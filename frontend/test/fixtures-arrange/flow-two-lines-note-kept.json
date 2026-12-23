@@ -1,15 +1,15 @@
 {
   "name": "flow-two-lines-note-kept",
   "about": "The same with the note never left out: two lines do not fit at 80%, so the name stays on one and is cut.",
-  "device": "watch",
+  "device": "iphone",
   "tile": {
     "id": "A11A0000-0000-4000-8000-000000000207",
     "entityId": "climate.hall",
     "gridCol": 0,
     "gridRow": 0,
-    "colSpan": 6,
+    "colSpan": 5,
     "rowSpan": 3,
-    "customLabel": "Back Yard Thermostat",
+    "customLabel": "Upstairs Hallway Air Conditioner",
     "color": "#4A90E2"
   },
   "states": {
@@ -25,32 +25,32 @@
     }
   },
   "face": "plain",
-  "zoom": 1,
+  "zoom": 1.8537,
   "input": {
     "tile": {
-      "width": 100.5,
-      "height": 48.75
+      "width": 79.3925,
+      "height": 45.0461
     },
     "content": {
-      "x": 5.85,
+      "x": 5.4055,
       "y": 2.25,
-      "width": 88.8,
-      "height": 44.25
+      "width": 68.5815,
+      "height": 40.5461
     },
     "frame": {
       "x": 4.5,
       "y": 4.5,
-      "width": 91.5,
-      "height": 39.75
+      "width": 70.3925,
+      "height": 36.0461
     },
     "low": true,
     "parts": {
       "name": {
-        "width": 104.9873,
+        "width": 153.6848,
         "height": 11.6,
-        "size": 10,
+        "size": 15,
         "two": {
-          "width": 55.1426,
+          "width": 79.6793,
           "height": 21.6,
           "first": 2
         }
@@ -120,12 +120,12 @@
     "parts": {
       "name": {
         "rect": {
-          "x": 5.85,
-          "y": 4.055,
-          "width": 88.8,
-          "height": 10.44
+          "x": 5.4055,
+          "y": 3.9431,
+          "width": 68.5815,
+          "height": 6.96
         },
-        "scale": 0.9,
+        "scale": 0.6,
         "spot": "ml",
         "align": "leading",
         "free": false,
@@ -133,8 +133,8 @@
       },
       "state": {
         "rect": {
-          "x": 5.85,
-          "y": 15.995,
+          "x": 5.4055,
+          "y": 12.4031,
           "width": 20.1904,
           "height": 14
         },
@@ -146,8 +146,8 @@
       },
       "note": {
         "rect": {
-          "x": 5.85,
-          "y": 31.495,
+          "x": 5.4055,
+          "y": 27.9031,
           "width": 30.4655,
           "height": 13.2
         },
