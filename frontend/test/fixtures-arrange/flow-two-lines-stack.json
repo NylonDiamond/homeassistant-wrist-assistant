@@ -1,0 +1,158 @@
+{
+  "name": "flow-two-lines-stack",
+  "about": "A tall tile with no height to spare: the icon, the value and the name get smaller together until the second line fits.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000202",
+    "entityId": "light.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 4,
+    "rowSpan": 4,
+    "customLabel": "Back Yard Motion",
+    "color": "#4A90E2"
+  },
+  "states": {
+    "light.kitchen": {
+      "state": "on",
+      "attributes": {
+        "brightness": 166,
+        "supported_color_modes": [
+          "brightness"
+        ]
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 66,
+      "height": 66
+    },
+    "content": {
+      "x": 5.94,
+      "y": 9.5,
+      "width": 54.12,
+      "height": 50.56
+    },
+    "frame": {
+      "x": 5.94,
+      "y": 5.94,
+      "width": 54.12,
+      "height": 54.12
+    },
+    "low": false,
+    "parts": {
+      "icon": {
+        "width": 23.94,
+        "height": 23.94
+      },
+      "name": {
+        "width": 73.957,
+        "height": 10.62,
+        "size": 9,
+        "two": {
+          "width": 42.3575,
+          "height": 19.44,
+          "first": 2
+        }
+      },
+      "state": {
+        "width": 27.4647,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "bl"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl",
+        "scale": 0.8
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "ml",
+        "dy": 0.12
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "bl"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 5.94,
+          "y": 9.5,
+          "width": 20.1096,
+          "height": 20.1096
+        },
+        "scale": 0.84,
+        "spot": "tl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 5.94,
+          "y": 30.4704,
+          "width": 23.0703,
+          "height": 11.76
+        },
+        "scale": 0.84,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 5.94,
+          "y": 43.7304,
+          "width": 35.5803,
+          "height": 16.3296
+        },
+        "scale": 0.84,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false,
+        "lines": 2
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

@@ -1,0 +1,145 @@
+{
+  "name": "flow-two-lines-still-cut",
+  "about": "Two lines that are too wide as well: more of the name is read, so each is cut.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-00000000020A",
+    "entityId": "light.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 4,
+    "rowSpan": 3,
+    "customLabel": "Percentage Limited Fan",
+    "color": "#4A90E2"
+  },
+  "states": {
+    "light.kitchen": {
+      "state": "on",
+      "attributes": {
+        "brightness": 166,
+        "supported_color_modes": [
+          "brightness"
+        ]
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 66,
+      "height": 48.75
+    },
+    "content": {
+      "x": 5.85,
+      "y": 2.25,
+      "width": 54.3,
+      "height": 44.25
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 57,
+      "height": 39.75
+    },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 12.2808,
+        "height": 12.2808
+      },
+      "name": {
+        "width": 100.1269,
+        "height": 10.44,
+        "size": 9,
+        "two": {
+          "width": 49.0022,
+          "height": 19.44,
+          "first": 1
+        }
+      },
+      "state": {
+        "width": 27.4647,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "tr"
+    },
+    "order": [
+      "name",
+      "state",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl"
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "tr"
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "tr"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "name": {
+        "rect": {
+          "x": 5.85,
+          "y": 14.655,
+          "width": 24.65,
+          "height": 19.44
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": true,
+        "lines": 2
+      },
+      "state": {
+        "rect": {
+          "x": 40.493,
+          "y": 19.365,
+          "width": 19.657,
+          "height": 10.0201
+        },
+        "scale": 0.7157,
+        "spot": "mr",
+        "align": "trailing",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [
+      "icon"
+    ],
+    "full": false
+  }
+}

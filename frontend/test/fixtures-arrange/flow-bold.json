@@ -58,7 +58,12 @@
       "note": {
         "width": 30.9865,
         "height": 13.2,
-        "size": 11
+        "size": 11,
+        "two": {
+          "width": 18.0445,
+          "height": 23.76,
+          "first": 1
+        }
       }
     },
     "spots": {

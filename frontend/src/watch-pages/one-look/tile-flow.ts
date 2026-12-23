@@ -18,6 +18,7 @@ import {
   ONE_LOOK_PILL_PAD_H,
   ONE_LOOK_PILL_PAD_V,
   ONE_LOOK_STRIP_ONE_LINE_HEIGHT,
+  ONE_LOOK_TWO_LINE_HEIGHT,
   oneLookAccessoryHasOwnAction,
   oneLookAccessorySize,
   oneLookBarGap,
@@ -46,6 +47,8 @@ const CONTROL_LINE = 1.2;
 /** One text of a flow, at scale 1. */
 export interface FlowText {
   text: string;
+  /** Its two lines, for where the layout has it on two. */
+  two?: readonly [string, string];
   size: number;
   weight: OneLookTextWeight;
   design: OneLookTextDesign;
@@ -129,6 +132,20 @@ export interface PlainFlowTile {
   icon?: { aspect: number; photo?: "person" | "cutout" };
 }
 
+/** A name's or a note's two lines and their size, or undefined for one word:
+ * broken between words where the wider line is narrowest, and at the later of
+ * two such places, as One Look prefers the longer first line. */
+export function flowTwoLines(text: string, size: number, width: (text: string) => number): { lines: readonly [string, string]; two: NonNullable<FlowNatural["two"]> } | undefined {
+  const words = text.split(" ").filter((w) => w !== "");
+  let best: { lines: readonly [string, string]; two: NonNullable<FlowNatural["two"]> } | undefined;
+  for (let first = words.length - 1; first >= 1; first--) {
+    const lines = [words.slice(0, first).join(" "), words.slice(first).join(" ")] as const;
+    const wide = Math.max(width(lines[0]), width(lines[1]));
+    if (best === undefined || wide < best.two.width - 0.01) best = { lines, two: { width: wide, height: 2 * size * ONE_LOOK_TWO_LINE_HEIGHT, first } };
+  }
+  return best;
+}
+
 function valueWidth(fit: StateFit, bold: boolean | undefined, m: OneLookMetrics, measurer: TextMeasurer): number {
   const p = fit.parts;
   if (p.kind === "word") return measurer.width(p.word, fit.size, bold === true ? "bold" : "regular", false, m.nameTracking) + (p.amber ? fit.size * ONE_LOOK_AMBER_DOT_EM : 0);
@@ -207,10 +224,13 @@ export function plainTileFlow(tile: PlainFlowTile, arrange: TileArrange, measure
   if (tile.name !== "" && shows(arrange, "name")) {
     const weight = weightOf(flow.parts.name, tile.style.nameWeight ?? (low ? "semibold" : "medium"));
     const design = tile.style.nameDesign;
-    texts.name = { text: tile.name, size: m.nameSize, weight, design };
+    const width = (text: string) => measureDesign(measurer, text, m.nameSize, weight, design, m.nameTracking);
+    const broken = flowTwoLines(tile.name, m.nameSize, width);
+    texts.name = { text: tile.name, size: m.nameSize, weight, design, ...(broken === undefined ? {} : { two: broken.lines }) };
     parts.name = {
-      width: measureDesign(measurer, tile.name, m.nameSize, weight, design, m.nameTracking),
+      width: width(tile.name),
       height: m.nameSize * (low ? ONE_LOOK_STRIP_ONE_LINE_HEIGHT : ONE_LOOK_ONE_LINE_HEIGHT), size: m.nameSize,
+      ...(broken === undefined ? {} : { two: broken.two }),
     };
   }
   let line = tile.state;
@@ -234,9 +254,11 @@ export function plainTileFlow(tile: PlainFlowTile, arrange: TileArrange, measure
   }
   if (line.kind === "number" && line.tail !== undefined && shows(arrange, "note")) {
     const weight = weightOf(flow.parts.note, "regular");
-    texts.note = { text: line.tail, size: m.wordSize, weight, design: "standard" };
+    const width = (text: string) => measurer.width(text, m.wordSize, weight, false, m.nameTracking);
+    const broken = flowTwoLines(line.tail, m.wordSize, width);
+    texts.note = { text: line.tail, size: m.wordSize, weight, design: "standard", ...(broken === undefined ? {} : { two: broken.lines }) };
     parts.note = {
-      width: measurer.width(line.tail, m.wordSize, weight, false, m.nameTracking), height: m.wordSize * 1.2, size: m.wordSize,
+      width: width(line.tail), height: m.wordSize * 1.2, size: m.wordSize, ...(broken === undefined ? {} : { two: broken.two }),
       ...(kept(arrange, "note") ? { keep: true } : {}),
     };
   }
@@ -331,11 +353,12 @@ function controlFlow(tile: ControlFlowTile, face: ControlFace, arrange: TileArra
     const weight = weightOf(flow.parts[part], part === "name" ? tile.style.nameWeight ?? line.weight : line.weight);
     const design = part === "name" ? tile.style.nameDesign : "standard";
     const width = (text: string) => measureDesign(measurer, text, line.size, weight, design, m.nameTracking);
-    texts[part] = { text: line.text, size: line.size, weight, design };
+    const broken = part === "state" ? undefined : flowTwoLines(line.text, line.size, width);
+    texts[part] = { text: line.text, size: line.size, weight, design, ...(broken === undefined ? {} : { two: broken.lines }) };
     parts[part] = {
       width: width(line.text), height: line.size * CONTROL_LINE, size: line.size,
       ...(part === "state" && face.widest !== undefined ? { reserve: width(face.widest) } : {}),
-      ...(kept(arrange, part) ? { keep: true } : {}),
+      ...(kept(arrange, part) ? { keep: true } : {}), ...(broken === undefined ? {} : { two: broken.two }),
     };
   }
   const input: FlowInput = {

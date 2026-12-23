@@ -1,0 +1,164 @@
+{
+  "name": "flow-two-lines-note-kept",
+  "about": "The same with the note never left out: two lines do not fit at 80%, so the name stays on one and is cut.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000207",
+    "entityId": "climate.hall",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 3,
+    "customLabel": "Back Yard Thermostat",
+    "color": "#4A90E2"
+  },
+  "states": {
+    "climate.hall": {
+      "state": "heat",
+      "attributes": {
+        "current_temperature": 71,
+        "temperature": 72,
+        "min_temp": 60,
+        "max_temp": 90,
+        "target_temp_step": 1
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 100.5,
+      "height": 48.75
+    },
+    "content": {
+      "x": 5.85,
+      "y": 2.25,
+      "width": 88.8,
+      "height": 44.25
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 91.5,
+      "height": 39.75
+    },
+    "low": true,
+    "parts": {
+      "name": {
+        "width": 104.9873,
+        "height": 11.6,
+        "size": 10,
+        "two": {
+          "width": 55.1426,
+          "height": 21.6,
+          "first": 2
+        }
+      },
+      "state": {
+        "width": 20.1904,
+        "height": 14,
+        "size": 14
+      },
+      "note": {
+        "width": 30.4655,
+        "height": 13.2,
+        "size": 11,
+        "two": {
+          "width": 17.6148,
+          "height": 23.76,
+          "first": 1
+        },
+        "keep": true
+      }
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "bl"
+    },
+    "order": [
+      "name",
+      "state",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "hidden": true
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "ml",
+        "dy": 0.12
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "hidden": true
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "bl"
+        },
+        "note": {
+          "spot": "bl",
+          "hidden": false
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "name": {
+        "rect": {
+          "x": 5.85,
+          "y": 4.055,
+          "width": 88.8,
+          "height": 10.44
+        },
+        "scale": 0.9,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": true
+      },
+      "state": {
+        "rect": {
+          "x": 5.85,
+          "y": 15.995,
+          "width": 20.1904,
+          "height": 14
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "note": {
+        "rect": {
+          "x": 5.85,
+          "y": 31.495,
+          "width": 30.4655,
+          "height": 13.2
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

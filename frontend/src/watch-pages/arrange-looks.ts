@@ -99,16 +99,21 @@ export function tileWithReadyLook(tile: WatchPageTile, look: ReadyLook): WatchPa
 }
 
 /** The looks worth showing for a tile, in their order: without one that needs
- * a part the tile does not have or has no room for, and without a second one
- * that comes out like one before it. Standard always shows, and so does the
+ * a part the tile does not have or has no room for, without one that cuts the
+ * name where another look shows it whole, on one line or two, and without a
+ * second one that comes out like one before it. A player's title changes with
+ * what plays, so its looks do not go by it. Standard always shows, and so does the
  * look on the tile now. Empty for a tile whose parts cannot move. */
 export function readyLooksFor(source: ArrangeFrameSource, tile: WatchPageTile): readonly { id: ReadyLook; label: string }[] {
   if (!arrangeOffered(tile)) return [];
   const now = readyLookOf(tile.arrange);
   const out: { id: ReadyLook; label: string }[] = [];
   const seen = new Set<string>();
-  for (const look of READY_LOOKS) {
-    const model = frameOf(source, tileWithReadyLook(tile, look.id))?.model;
+  const models = READY_LOOKS.map((look) => frameOf(source, tileWithReadyLook(tile, look.id))?.model);
+  const cutsName = models.map((model) => (model?.flow?.face === "player" ? undefined : model?.flow?.layout.parts.name?.cut));
+  const whole = cutsName.includes(false);
+  for (const [i, look] of READY_LOOKS.entries()) {
+    const model = models[i];
     if (look.id === "standard") {
       if (arrangeFaceBlock(model) !== undefined && model?.flow === undefined) {
         // A cover or a picture can still give way to a player's own parts.
@@ -125,7 +130,7 @@ export function readyLooksFor(source: ArrangeFrameSource, tile: WatchPageTile): 
       const at = drawn.parts[part]?.rect;
       return at === undefined ? "" : [part, at.x, at.y, at.width].map((v) => (typeof v === "number" ? Math.round(v) : v)).join(" ");
     }).join(",");
-    if ((missing || seen.has(picture)) && now?.id !== look.id) continue;
+    if ((missing || (whole && cutsName[i] === true) || seen.has(picture)) && now?.id !== look.id) continue;
     seen.add(picture);
     out.push({ id: look.id, label: look.label });
   }

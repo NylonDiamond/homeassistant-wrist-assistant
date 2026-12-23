@@ -1174,22 +1174,29 @@ function textLayer(model: OneLookPreviewModel, s: number, hidden?: TileHiddenPar
   </span>`;
 }
 
-const FLOW_JUSTIFY: Readonly<Record<ArrangeAlign, string>> = { leading: "flex-start", center: "center", trailing: "flex-end" };
+const FLOW_ALIGN: Readonly<Record<ArrangeAlign, string>> = { leading: "flex-start", center: "center", trailing: "flex-end" };
 
-/** One line of a flow at its place, cut to it when it is too wide. The name
- * is cut in its middle, as everywhere, the rest at the end. */
+/** One text of a flow at its place, on the lines its layout gives it, each cut
+ * to the place when it is too wide. The name is cut in its middle, as
+ * everywhere, the rest at the end. */
 function flowLine(part: "name" | "state" | "note", placed: FlowPlaced, line: FlowText, device: OneLookDevice, s: number, colour: string, shadow: string): TemplateResult {
   const family = part === "name" ? ONE_LOOK_FONT_FAMILIES[device][line.design] : ONE_LOOK_OWN_FAMILY;
   const size = line.size * placed.scale;
   const tracking = oneLookMetrics(device).nameTracking;
-  let words = line.text;
-  if (placed.cut) {
+  const fitted = (words: string): string => {
+    if (!placed.cut) return words;
     const measurer = measurerFor(device, undefined);
-    words = part === "name"
+    return part === "name"
       ? new OneLookTextFitter(device, measurer, undefined, { weight: line.weight, design: line.design }).midTrunc(words, size, placed.rect.width)
       : flowCut(words, placed.rect.width, (t) => measureDesign(measurer, t, size, line.weight, line.design, tracking));
+  };
+  const font = `font:${oneLookCssWeight(line.weight)} ${r2(size * s)}px/1 ${family};letter-spacing:${tracking}em;white-space:pre;color:${colour}${shadow}`;
+  if (placed.lines === 2 && line.two !== undefined) {
+    const high = r2((placed.rect.height / 2) * s);
+    return html`<span class="ol-state ol-flow" data-part=${part} style=${`${rectCss(placed.rect, s)};flex-direction:column;align-items:${FLOW_ALIGN[placed.align]};${font}`}>${line.two.map((words) =>
+      html`<span style=${`flex:none;height:${high}px;line-height:${high}px`}>${fitted(words)}</span>`)}</span>`;
   }
-  return html`<span class="ol-state ol-flow" data-part=${part} style=${`${rectCss(placed.rect, s)};justify-content:${FLOW_JUSTIFY[placed.align]};font:${oneLookCssWeight(line.weight)} ${r2(size * s)}px/1 ${family};letter-spacing:${tracking}em;white-space:pre;color:${colour}${shadow}`}>${words}</span>`;
+  return html`<span class="ol-state ol-flow" data-part=${part} style=${`${rectCss(placed.rect, s)};justify-content:${FLOW_ALIGN[placed.align]};${font}`}>${fitted(line.text)}</span>`;
 }
 
 /** A plain tile's name, value and note where its flow puts them. */
@@ -1203,7 +1210,7 @@ function flowTextLayer(model: OneLookPreviewModel, flow: OneLookTileFlow, s: num
   const bold = flow.valueBold;
   let valueLayer: TemplateResult | typeof nothing = nothing;
   if (state !== undefined && value?.value !== undefined && hidden?.state !== true) {
-    const at = `${rectCss(state.rect, s)};justify-content:${FLOW_JUSTIFY[state.align]}`;
+    const at = `${rectCss(state.rect, s)};justify-content:${FLOW_ALIGN[state.align]}`;
     const fit = value.value;
     // A word that is cut anyway loses its end; a number never is.
     const shown = !state.cut || fit.parts.kind !== "word" ? fit : {

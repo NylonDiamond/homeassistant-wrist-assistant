@@ -1,0 +1,170 @@
+{
+  "name": "flow-two-lines-steps-low",
+  "about": "A room too low for two lines: the name stays on one and is cut.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-00000000020E",
+    "entityId": "climate.hall",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 4,
+    "rowSpan": 3,
+    "customLabel": "Living Room",
+    "color": "#4A90E2",
+    "tileControl": "steps"
+  },
+  "states": {
+    "climate.hall": {
+      "state": "heat",
+      "attributes": {
+        "current_temperature": 71,
+        "temperature": 72,
+        "min_temp": 60,
+        "max_temp": 90,
+        "target_temp_step": 1
+      }
+    }
+  },
+  "face": "steps",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 66,
+      "height": 48.75
+    },
+    "content": {
+      "x": 7.3125,
+      "y": 2.925,
+      "width": 51.375,
+      "height": 21.45
+    },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 7.7477,
+        "height": 7.7477
+      },
+      "name": {
+        "width": 46.0184,
+        "height": 9.6,
+        "size": 8,
+        "two": {
+          "width": 22.4419,
+          "height": 17.28,
+          "first": 1
+        }
+      },
+      "state": {
+        "width": 15.4587,
+        "height": 11.4,
+        "size": 9.5
+      },
+      "note": {
+        "width": 30.5025,
+        "height": 9.6,
+        "size": 8,
+        "two": {
+          "width": 17.1428,
+          "height": 17.28,
+          "first": 1
+        }
+      }
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 57,
+      "height": 39.75
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "bl"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl",
+        "scale": 0.8
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "ml",
+        "dy": 0.12
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "bl"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 7.3125,
+          "y": 9.9311,
+          "width": 7.4378,
+          "height": 7.4378
+        },
+        "scale": 0.96,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 19.7503,
+          "y": 2.82,
+          "width": 14.8404,
+          "height": 10.944
+        },
+        "scale": 0.96,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 19.7503,
+          "y": 15.264,
+          "width": 38.9372,
+          "height": 9.216
+        },
+        "scale": 0.96,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": true
+      }
+    },
+    "dropped": [
+      "note"
+    ],
+    "full": false
+  }
+}

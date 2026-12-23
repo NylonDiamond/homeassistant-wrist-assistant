@@ -1,0 +1,155 @@
+{
+  "name": "flow-two-lines-short-iphone",
+  "about": "The same on an iPhone tile, a number with its unit under the two lines.",
+  "device": "iphone",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000201",
+    "entityId": "sensor.yard",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 4,
+    "rowSpan": 3,
+    "customLabel": "Back Yard Motion",
+    "color": "#4A90E2"
+  },
+  "states": {
+    "sensor.yard": {
+      "state": "21.4",
+      "attributes": {
+        "unit_of_measurement": "°C",
+        "device_class": "temperature"
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1.8537,
+  "input": {
+    "tile": {
+      "width": 62.2193,
+      "height": 45.0461
+    },
+    "content": {
+      "x": 5.4055,
+      "y": 2.25,
+      "width": 51.4082,
+      "height": 40.5461
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 53.2193,
+      "height": 36.0461
+    },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 12.2808,
+        "height": 12.2808
+      },
+      "name": {
+        "width": 74.6205,
+        "height": 10.44,
+        "size": 9,
+        "two": {
+          "width": 42.6827,
+          "height": 19.44,
+          "first": 2
+        }
+      },
+      "state": {
+        "width": 35.7431,
+        "height": 14,
+        "size": 14
+      }
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "bl"
+    },
+    "order": [
+      "name",
+      "state",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl",
+        "scale": 0.8
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "ml",
+        "dy": 0.12
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "bl"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 5.4055,
+          "y": 17.3651,
+          "width": 10.3159,
+          "height": 10.3159
+        },
+        "scale": 0.84,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 20.7214,
+          "y": 7.7283,
+          "width": 35.8535,
+          "height": 16.3296
+        },
+        "scale": 0.84,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false,
+        "lines": 2
+      },
+      "state": {
+        "rect": {
+          "x": 20.7214,
+          "y": 25.5579,
+          "width": 30.0242,
+          "height": 11.76
+        },
+        "scale": 0.84,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

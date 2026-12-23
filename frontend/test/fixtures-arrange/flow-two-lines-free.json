@@ -1,0 +1,157 @@
+{
+  "name": "flow-two-lines-free",
+  "about": "A name placed freely that asks for 240%: it is bigger on two lines than on one, inside the tile.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000210",
+    "entityId": "light.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 6,
+    "customLabel": "Living Room",
+    "color": "#4A90E2"
+  },
+  "states": {
+    "light.kitchen": {
+      "state": "on",
+      "attributes": {
+        "brightness": 166,
+        "supported_color_modes": [
+          "brightness"
+        ]
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 100.5,
+      "height": 100.5
+    },
+    "content": {
+      "x": 7,
+      "y": 9.5,
+      "width": 86.5,
+      "height": 84
+    },
+    "frame": {
+      "x": 7,
+      "y": 7,
+      "width": 86.5,
+      "height": 86.5
+    },
+    "low": false,
+    "parts": {
+      "icon": {
+        "width": 37.8,
+        "height": 37.8
+      },
+      "name": {
+        "width": 57.523,
+        "height": 11.8,
+        "size": 10,
+        "two": {
+          "width": 28.0523,
+          "height": 21.6,
+          "first": 1
+        }
+      },
+      "state": {
+        "width": 27.4647,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "tr"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl"
+      },
+      "name": {
+        "spot": "mc",
+        "dy": 0.12,
+        "scale": 1.5
+      },
+      "state": {
+        "spot": "tr"
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "mc",
+          "dy": 0.12,
+          "scale": 2.4
+        },
+        "state": {
+          "spot": "tr"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "name": {
+        "rect": {
+          "x": 16.5872,
+          "y": 36.39,
+          "width": 67.3255,
+          "height": 51.84
+        },
+        "scale": 2.4,
+        "spot": "mc",
+        "align": "center",
+        "free": true,
+        "cut": false,
+        "lines": 2
+      },
+      "icon": {
+        "rect": {
+          "x": 7,
+          "y": 9.5,
+          "width": 37.8,
+          "height": 37.8
+        },
+        "scale": 1,
+        "spot": "tl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 66.0353,
+          "y": 9.5,
+          "width": 27.4647,
+          "height": 14
+        },
+        "scale": 1,
+        "spot": "tr",
+        "align": "trailing",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

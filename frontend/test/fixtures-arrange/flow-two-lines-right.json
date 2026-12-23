@@ -1,0 +1,137 @@
+{
+  "name": "flow-two-lines-right",
+  "about": "Two lines at the right edge, the value over them.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-00000000020B",
+    "entityId": "light.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 4,
+    "rowSpan": 4,
+    "customLabel": "Back Yard Motion",
+    "color": "#4A90E2"
+  },
+  "states": {
+    "light.kitchen": {
+      "state": "on",
+      "attributes": {
+        "brightness": 166,
+        "supported_color_modes": [
+          "brightness"
+        ]
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 66,
+      "height": 66
+    },
+    "content": {
+      "x": 5.94,
+      "y": 9.5,
+      "width": 54.12,
+      "height": 50.56
+    },
+    "frame": {
+      "x": 5.94,
+      "y": 5.94,
+      "width": 54.12,
+      "height": 54.12
+    },
+    "low": false,
+    "parts": {
+      "name": {
+        "width": 73.957,
+        "height": 10.62,
+        "size": 9,
+        "two": {
+          "width": 42.3575,
+          "height": 19.44,
+          "first": 2
+        }
+      },
+      "state": {
+        "width": 27.4647,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "br"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "hidden": true
+      },
+      "name": {
+        "spot": "br"
+      },
+      "state": {
+        "spot": "mr",
+        "dy": 0.12
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "hidden": true
+        },
+        "name": {
+          "spot": "br"
+        },
+        "state": {
+          "spot": "br"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "state": {
+        "rect": {
+          "x": 32.5953,
+          "y": 25.12,
+          "width": 27.4647,
+          "height": 14
+        },
+        "scale": 1,
+        "spot": "br",
+        "align": "trailing",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 17.7025,
+          "y": 40.62,
+          "width": 42.3575,
+          "height": 19.44
+        },
+        "scale": 1,
+        "spot": "br",
+        "align": "trailing",
+        "free": false,
+        "cut": false,
+        "lines": 2
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

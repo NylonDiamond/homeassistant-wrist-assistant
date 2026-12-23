@@ -27,6 +27,7 @@ import {
   withFlowPart,
 } from "../src/watch-pages/one-look/arrange.js";
 import { type FlowInput, flowIsLow, flowLayout, flowOrder, flowShare } from "../src/watch-pages/one-look/arrange-flow.js";
+import { flowTwoLines } from "../src/watch-pages/one-look/tile-flow.js";
 import { oneLookMeasurer } from "../src/watch-pages/one-look/measurer.js";
 import { type WatchPagePreviewInput, renderWatchTileFace, watchTileOneLookModel } from "../src/watch-pages/preview.js";
 import { setWatchTileArrange } from "../src/watch-pages/tile-settings-model.js";
@@ -295,6 +296,74 @@ describe("the flow's math", () => {
   });
 });
 
+// ── two lines ────────────────────────────────────────────────────────────
+
+describe("a name on two lines", () => {
+  const LONG = { width: 80, height: 11, size: 9, two: { width: 42, height: 19.44, first: 1 } };
+  const named = (width: number, height: number, over: Partial<FlowInput> = {}) => room(width, height, { parts: { ...without("note"), name: LONG }, ...over });
+
+  it("is broken where its wider line is narrowest, the longer line first of two alike", () => {
+    const width = (t: string) => t.length;
+    expect(flowTwoLines("Thermostat", 10, width)).toBeUndefined();
+    expect(flowTwoLines("Living Room", 10, width)).toEqual({ lines: ["Living", "Room"], two: { width: 6, height: 21.6, first: 1 } });
+    expect(flowTwoLines("Percentage Limited Fan", 10, width)?.lines).toEqual(["Percentage", "Limited Fan"]);
+    expect(flowTwoLines("aa bb aa", 10, width)?.lines).toEqual(["aa bb", "aa"]);
+  });
+
+  it("stays on one where that holds it at 88% or more, and where it has one word", () => {
+    expect(flowLayout(named(90, 90), { parts: {} }).parts.name).toMatchObject({ scale: 1, cut: false });
+    expect(flowLayout(named(90, 90), { parts: {} }).parts.name!.lines).toBeUndefined();
+    const word = named(50, 90, { parts: { ...without("note"), name: { width: 80, height: 11, size: 9 } } });
+    expect(flowLayout(word, { parts: {} }).parts.name).toMatchObject({ scale: 1, cut: true });
+  });
+
+  it("goes on two at full size where the height is there, else the others get smaller, to 80%", () => {
+    const wide = flowLayout(named(50, 90), { parts: {} });
+    expect(wide.full).toBe(true);
+    expect(wide.parts.name).toMatchObject({ scale: 1, cut: false, lines: 2 });
+    const less = flowLayout(named(50, 58), { parts: {} });
+    expect(less.parts.name).toMatchObject({ cut: false, lines: 2 });
+    expect(less.parts.icon!.scale).toBeLessThan(1);
+    expect(less.parts.icon!.scale).toBeGreaterThanOrEqual(0.8);
+    const low = flowLayout(named(50, 48), { parts: {} });
+    expect(low.parts.name).toMatchObject({ cut: true });
+    expect(low.parts.name!.lines).toBeUndefined();
+  });
+
+  it("gives the value no less room than one line does, whatever the room and the places", () => {
+    let two = 0;
+    for (const low of [false, true]) for (let w = 40; w <= 120; w += 4) for (let h = 20; h <= 90; h += 5) for (const name of ARRANGE_SPOTS) for (const state of ARRANGE_SPOTS) {
+      const flow: TileFlow = { parts: { name: { spot: name }, state: { spot: state, scale: 1.5 } } };
+      const input = named(w, h, { low });
+      const { two: _two, ...plain } = LONG;
+      const now = flowLayout(input, flow), was = flowLayout({ ...input, parts: { ...input.parts, name: plain } }, flow);
+      // Only the note is ever left out for the second line, and there is none.
+      if (was.parts.name !== undefined) for (const part of FLOW_PARTS) if (was.parts[part] !== undefined && now.parts[part] === undefined) throw new Error(`${part} gone ${w}x${h} ${low} ${name} ${state}`);
+      if (now.parts.name?.lines !== 2) continue;
+      two += 1;
+      const whole = (l: typeof was, width: number) => (l.parts.name!.cut ? l.parts.name!.rect.width / width : l.parts.name!.scale);
+      // A second line may keep the icon on the tile, at a smaller size for all.
+      const same = Object.keys(was.parts).length === Object.keys(now.parts).length;
+      if (same && was.parts.name !== undefined && whole(now, LONG.two.width) <= whole(was, LONG.width)) throw new Error(`smaller ${w}x${h} ${low} ${name} ${state}`);
+      if (now.parts.state?.cut === true && was.parts.state?.cut !== true) throw new Error(`value cut ${w}x${h} ${low} ${name} ${state}`);
+    }
+    expect(two).toBeGreaterThan(1000);
+  });
+
+  it("leaves the note out before the name is cut", () => {
+    const input = room(50, 38, { parts: { ...without("icon"), name: LONG } });
+    const { parts, dropped } = flowLayout(input, { parts: {} });
+    expect(dropped).toEqual(["note"]);
+    expect(parts.name).toMatchObject({ cut: false, lines: 2 });
+  });
+
+  it("is drawn as two spans, and as one line where it has the width", () => {
+    const at = (c: number, r: number) => drawn({ customLabel: "Living Room", arrange: LEFT }, c, r).html();
+    expect(at(4, 3)).toMatch(/data-part="?name"?[^>]*flex-direction:column[^>]*><span[^>]*>Living<\/span><span[^>]*>Room<\/span>/);
+    expect(at(12, 3)).toMatch(/data-part="?name"?[^>]*>Living Room</);
+  });
+});
+
 // ── the ready looks ──────────────────────────────────────────────────────
 
 const STATES: Record<string, HassEntityState> = {};
@@ -362,6 +431,10 @@ describe("the eight ready looks", () => {
     expect(of({ entityId: "scene.m" }, 6, 4)).not.toContain("big");
     expect(of({ tileControl: "slider" }, 4, 6)).toContain("corners");
     expect(of({ entityId: "divider" }, 12, 1)).toEqual([]);
+    // A name of two words stands whole on two lines; one long word does not,
+    // and the looks that cut it go while another shows it whole.
+    expect(of({ customLabel: "Living Room" }, 4, 3)).toEqual(["standard", "left", "big", "top", "bigicon", "icon", "text"]);
+    expect(of({ customLabel: "Thermostat" }, 4, 3)).toEqual(["standard", "big", "icon", "text"]);
   });
 });
 

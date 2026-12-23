@@ -1,0 +1,140 @@
+{
+  "name": "flow-two-lines-steps-iphone",
+  "about": "The words' room of two buttons on an iPhone tile: the icon at 160% leaves one line no room, and two lines stand beside it.",
+  "device": "iphone",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-00000000020D",
+    "entityId": "climate.hall",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 4,
+    "rowSpan": 4,
+    "customLabel": "Living Room",
+    "color": "#4A90E2",
+    "tileControl": "steps"
+  },
+  "states": {
+    "climate.hall": {
+      "state": "heat",
+      "attributes": {
+        "current_temperature": 71,
+        "temperature": 72,
+        "min_temp": 60,
+        "max_temp": 90,
+        "target_temp_step": 1
+      }
+    }
+  },
+  "face": "steps",
+  "zoom": 1.8537,
+  "input": {
+    "tile": {
+      "width": 62.2193,
+      "height": 62.2193
+    },
+    "content": {
+      "x": 9.3329,
+      "y": 3.7332,
+      "width": 43.5535,
+      "height": 27.3765
+    },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 9.8884,
+        "height": 9.8884
+      },
+      "name": {
+        "width": 46.0184,
+        "height": 9.6,
+        "size": 8,
+        "two": {
+          "width": 22.4419,
+          "height": 17.28,
+          "first": 1
+        }
+      }
+    },
+    "frame": {
+      "x": 5.5997,
+      "y": 5.5997,
+      "width": 51.0198,
+      "height": 51.0198
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "ml"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "mc"
+      },
+      "name": {
+        "spot": "bc"
+      },
+      "state": {
+        "hidden": true
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "mc",
+          "scale": 1.6
+        },
+        "name": {
+          "spot": "bc"
+        },
+        "state": {
+          "hidden": true
+        },
+        "note": {
+          "hidden": true
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 9.478,
+          "y": 9.5107,
+          "width": 15.8214,
+          "height": 15.8214
+        },
+        "scale": 1.6,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 30.2994,
+          "y": 8.7815,
+          "width": 22.4419,
+          "height": 17.28
+        },
+        "scale": 1,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false,
+        "lines": 2
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

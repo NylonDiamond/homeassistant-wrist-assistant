@@ -1,0 +1,141 @@
+{
+  "name": "flow-two-lines-big-value",
+  "about": "The Big value look on a short tile: the value comes back from 190% as far as the name's second line asks.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000203",
+    "entityId": "light.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 3,
+    "customLabel": "Percentage Limited Fan",
+    "color": "#4A90E2"
+  },
+  "states": {
+    "light.kitchen": {
+      "state": "on",
+      "attributes": {
+        "brightness": 166,
+        "supported_color_modes": [
+          "brightness"
+        ]
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 100.5,
+      "height": 48.75
+    },
+    "content": {
+      "x": 5.85,
+      "y": 2.25,
+      "width": 88.8,
+      "height": 44.25
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 91.5,
+      "height": 39.75
+    },
+    "low": true,
+    "parts": {
+      "name": {
+        "width": 111.2521,
+        "height": 11.6,
+        "size": 10,
+        "two": {
+          "width": 54.4469,
+          "height": 21.6,
+          "first": 1
+        }
+      },
+      "state": {
+        "width": 27.4647,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "mc"
+    },
+    "order": [
+      "name",
+      "state",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "hidden": true
+      },
+      "name": {
+        "spot": "bc"
+      },
+      "state": {
+        "spot": "mc",
+        "scale": 1.5
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "hidden": true
+        },
+        "name": {
+          "spot": "bc"
+        },
+        "state": {
+          "spot": "mc",
+          "scale": 1.9
+        },
+        "note": {
+          "spot": "bc"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "name": {
+        "rect": {
+          "x": 23.0265,
+          "y": 2.675,
+          "width": 54.4469,
+          "height": 21.6
+        },
+        "scale": 1,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false,
+        "lines": 2
+      },
+      "state": {
+        "rect": {
+          "x": 30.3381,
+          "y": 25.775,
+          "width": 39.8238,
+          "height": 20.3
+        },
+        "scale": 1.45,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

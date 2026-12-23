@@ -57,7 +57,12 @@
       "note": {
         "width": 34.6299,
         "height": 10.899,
-        "size": 9.0825
+        "size": 9.0825,
+        "two": {
+          "width": 19.4625,
+          "height": 19.6182,
+          "first": 1
+        }
       }
     },
     "frame": {

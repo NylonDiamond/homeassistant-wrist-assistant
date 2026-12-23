@@ -1,6 +1,6 @@
 {
   "name": "flow-short-long-name",
-  "about": "A long name and a value on one line: the name shrinks to 9 points and is cut, the value is whole.",
+  "about": "A long name and a value on one line: the name shrinks to 9 points on two lines and each is cut, the value is whole.",
   "device": "watch",
   "tile": {
     "id": "A11A0000-0000-4000-8000-00000000011E",
@@ -49,7 +49,12 @@
       "name": {
         "width": 106.1225,
         "height": 11.6,
-        "size": 10
+        "size": 10,
+        "two": {
+          "width": 60.7262,
+          "height": 21.6,
+          "first": 1
+        }
       },
       "state": {
         "width": 35.7431,
@@ -117,15 +122,16 @@
       "name": {
         "rect": {
           "x": 21.2808,
-          "y": 10.53,
+          "y": 6.03,
           "width": 34.4761,
-          "height": 10.44
+          "height": 19.44
         },
         "scale": 0.9,
         "spot": "ml",
         "align": "leading",
         "free": false,
-        "cut": true
+        "cut": true,
+        "lines": 2
       },
       "state": {
         "rect": {

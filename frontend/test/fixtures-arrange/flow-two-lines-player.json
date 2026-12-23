@@ -1,0 +1,140 @@
+{
+  "name": "flow-two-lines-player",
+  "about": "A tall player's title on two lines, broken where the wider one is narrowest.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-00000000020F",
+    "entityId": "media_player.den",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 7,
+    "customLabel": "Den Speaker",
+    "color": "#4A90E2",
+    "tileControl": "player"
+  },
+  "states": {
+    "media_player.den": {
+      "state": "playing",
+      "attributes": {
+        "media_title": "The Long Way Home to Somewhere Quiet",
+        "media_artist": "Ona Reyes",
+        "volume_level": 0.45,
+        "supported_features": 65535
+      }
+    }
+  },
+  "face": "player",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 100.5,
+      "height": 117.75
+    },
+    "content": {
+      "x": 9.849,
+      "y": 7.035,
+      "width": 80.802,
+      "height": 75.339
+    },
+    "low": false,
+    "parts": {
+      "name": {
+        "width": 186.8908,
+        "height": 11.4,
+        "size": 9.5,
+        "two": {
+          "width": 93.2737,
+          "height": 20.52,
+          "first": 4
+        }
+      },
+      "state": {
+        "width": 37.4805,
+        "height": 9,
+        "size": 7.5
+      }
+    },
+    "frame": {
+      "x": 7,
+      "y": 7,
+      "width": 86.5,
+      "height": 103.75
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "bc",
+      "note": "bl"
+    },
+    "order": [
+      "name",
+      "state",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "hidden": true
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "ml",
+        "dy": 0.12
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "hidden": true
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "bl"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "name": {
+        "rect": {
+          "x": 9.849,
+          "y": 56.0772,
+          "width": 78.3499,
+          "height": 17.2368
+        },
+        "scale": 0.84,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false,
+        "lines": 2
+      },
+      "state": {
+        "rect": {
+          "x": 9.849,
+          "y": 74.814,
+          "width": 31.4836,
+          "height": 7.56
+        },
+        "scale": 0.84,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

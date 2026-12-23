@@ -46,7 +46,12 @@
       "name": {
         "width": 44.1216,
         "height": 11.4,
-        "size": 9.5
+        "size": 9.5,
+        "two": {
+          "width": 21.8995,
+          "height": 20.52,
+          "first": 1
+        }
       },
       "state": {
         "width": 37.4805,

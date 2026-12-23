@@ -1,0 +1,141 @@
+{
+  "name": "flow-two-lines-note-free",
+  "about": "A note placed freely on two lines.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000211",
+    "entityId": "climate.hall",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 3,
+    "rowSpan": 4,
+    "customLabel": "Hall",
+    "color": "#4A90E2"
+  },
+  "states": {
+    "climate.hall": {
+      "state": "heat",
+      "attributes": {
+        "current_temperature": 71,
+        "temperature": 72,
+        "min_temp": 60,
+        "max_temp": 90,
+        "target_temp_step": 1
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 48.75,
+      "height": 66
+    },
+    "content": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 39.75,
+      "height": 57
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 39.75,
+      "height": 57
+    },
+    "low": false,
+    "parts": {
+      "name": {
+        "width": 14.2113,
+        "height": 9.44,
+        "size": 8
+      },
+      "note": {
+        "width": 30.4655,
+        "height": 13.2,
+        "size": 11,
+        "two": {
+          "width": 17.6148,
+          "height": 23.76,
+          "first": 1
+        }
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "tl"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "hidden": true
+      },
+      "name": {
+        "spot": "tl"
+      },
+      "state": {
+        "hidden": true
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "hidden": true
+        },
+        "name": {
+          "spot": "tl"
+        },
+        "state": {
+          "hidden": true
+        },
+        "note": {
+          "spot": "mc",
+          "dy": 0.15,
+          "scale": 2.4
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "note": {
+        "rect": {
+          "x": 3.2372,
+          "y": 7.476,
+          "width": 42.2755,
+          "height": 57.024
+        },
+        "scale": 2.4,
+        "spot": "mc",
+        "align": "center",
+        "free": true,
+        "cut": false,
+        "lines": 2
+      },
+      "name": {
+        "rect": {
+          "x": 4.5,
+          "y": 4.5,
+          "width": 14.2113,
+          "height": 9.44
+        },
+        "scale": 1,
+        "spot": "tl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

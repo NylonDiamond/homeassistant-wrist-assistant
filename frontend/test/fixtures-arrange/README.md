@@ -178,11 +178,17 @@ iPhone the virtual watch tile's (`zoom` is what it is then drawn bigger by).
 | `frame` | The box a part placed freely starts from: T less the same padding on all sides, so its middle is T's. |
 | `low` | A short tile: three places (left, middle, right), the icon beside the words. |
 | `button` | A round button standing in C, when there is one. |
-| `parts` | Each part the tile has and the key does not hide, at scale 1: `width`, `height`; for a level `reserve`, the width of "100%"; for a text `size`, its font size; `keep` when it is never left out. |
+| `parts` | Each part the tile has and the key does not hide, at scale 1: `width`, `height`; for a level `reserve`, the width of "100%"; for a text `size`, its font size; `keep` when it is never left out; for a name or a note of two words or more `two`, its size on two lines. |
 | `spots` | Where a part stands when the key gives it no spot. |
 | `order` | The order texts stack in when the key gives none. |
 
 A width is measured once, at scale 1, and grows with the scale, as Inter does.
+
+`two` has the `width` of the wider line, the `height` of both (each 1.08 times
+the font size, on every tile) and `first`, how many words the first line has.
+The words are parted at spaces. The break is the one whose wider line is
+narrowest; of two within 0.01 of each other, the later. One word has no `two`
+and is never hyphenated, and a value has none.
 
 ### The math
 
@@ -215,6 +221,8 @@ placed freely.
    - A text wider than its share is drawn smaller, down to its least; still
      wider, it is cut to the share (`cut`), and its rect is as wide as the
      share.
+   - A try may have the name, the note or both on two lines: all of this then
+     goes by the `width` and `height` of `two`.
    - Down: a group is its parts with 1.5 between. The top row starts at C's
      top, the bottom row ends at C's bottom. A middle one stands in the middle
      of the room left between what is over it and under it, where those overlap
@@ -231,7 +239,8 @@ placed freely.
 5. The ladder, for a set of parts. With a the scale a part asks for: for i = 0
    to 8, k = 1 + (a - 1) * (8 - i) / 8 where a is over 1, else a. (With no part
    over 1 only the last of these.) Then k = min(a, 1) * (25 - n) / 25 for n = 1
-   to 5, or to 12 for the last set. The first try that fits is the layout.
+   to 5, or to 12 for the last set. The first try that fits is the layout,
+   unless a text is poor in it ("Two lines" below).
 6. The sets: all parts; without the note, unless it is kept or alone; without
    the icon too, unless it is kept, alone, or asked bigger than every text. The
    last of them shrinks to 52%, the ones before to 80%.
@@ -245,10 +254,42 @@ placed freely.
    is held 1.5 inside T. So `mc` with dx = x - 0.5 and dy = y - 0.5 has its
    middle at x, y of the tile. It may lie on other parts.
 
+#### Two lines
+
+A name or a note with `two` is poor on one line when it is cut, or drawn at
+under 88% of its k (One Look's own rule for a name). A text is better on two
+lines when it would be whole at a scale over the one line's by more than 0.001:
+that is the scale it is drawn at, or where it is cut the width it got over its
+width at scale 1.
+
+- In the first try that fits, with a poor text: the same k again with the
+  poor ones on two lines, both, then the name alone, then the note alone. The
+  first that fits, where each of them is better and the name is not cut, is
+  the layout.
+- Else, only when the name is cut on one line: the tries after it, down to
+  80% (n = 5) and no further, with the name on two lines. The first that fits
+  where it is better and not cut is the layout.
+- Else the first of all these that fits, is better and is still cut. Else one
+  line, as it was.
+- Before that: a k at which nothing fits is tried with the name on two lines
+  too. The first of these that fits, with the name not cut, is the layout when
+  the name is better in it than in the first try that fits on one line, or when
+  none does.
+- When all parts fit, the name is cut, and the note may be left out: the set
+  without the note is the layout if its name is on two lines and not cut.
+- A text by itself, in step 8 or 9, that is poor on one line goes on two in the
+  same room when it is better so, as big as the height lets it be up to what it
+  asks, but not under 80% of that (of 100% where it asks for more).
+
+Each line stands at the text's own side or middle of its rect, half of it high,
+and is cut by itself where it is wider than the rect: a name in its middle, a
+note at its end.
+
 `expected` holds each drawn part's `rect` (a value's is its own width, not its
 `reserve`), the `scale` it is drawn at, its `spot`, its `align`, whether it is
-`free` and whether it is `cut`; the parts `dropped` for lack of room; and
-`full`, whether every part is there at the scale the key asks for.
+`free` and whether it is `cut`, and `lines` 2 when it is on two lines; the
+parts `dropped` for lack of room; and `full`, whether every part is there at the
+scale the key asks for.
 
 ### What a plain tile puts in
 
@@ -345,7 +386,7 @@ the others by their name.
 | `flow-short-three-places.json` | The three places of a short tile: only the column of a spot counts. |
 | `flow-short-big-value.json` | The Big value look on a short tile: the name, the value and the note in the middle, the value back from 190% until they fit. |
 | `flow-short-button.json` | A short tile with a fan button: all three places are in the room beside it. |
-| `flow-short-long-name.json` | A long name and a value on one line: the name shrinks to 9 points and is cut, the value is whole. |
+| `flow-short-long-name.json` | A long name and a value on one line: the name shrinks to 9 points on two lines and each is cut, the value is whole. |
 | `flow-tiny.json` | Two by two cells, which is not short: the icon over the name. |
 | `flow-bar-moved.json` | The bar moved to the bottom by the key's own parts: the texts stand over it. |
 | `flow-button-moved-iphone.json` | The fan button moved to the bottom left: the bottom row starts beside it. |
@@ -360,6 +401,25 @@ the others by their name.
 | `flow-steps-short.json` | A small tile with two buttons: the note and the icon are left out and the name is cut. |
 | `flow-player.json` | A player's bar: its cover is the icon, the title over the artist. |
 | `flow-player-big-iphone.json` | A tall player: nine places in the room over its buttons. |
+| `flow-two-lines-short.json` | A name on two lines beside the icon of a short tile, where one line would cut it: at full size, over the value. |
+| `flow-two-lines-short-iphone.json` | The same on an iPhone tile, a number with its unit under the two lines. |
+| `flow-two-lines-stack.json` | A tall tile with no height to spare: the icon, the value and the name get smaller together until the second line fits. |
+| `flow-two-lines-big-value.json` | The Big value look on a short tile: the value comes back from 190% as far as the name's second line asks. |
+| `flow-two-lines-big-icon-iphone.json` | The Big icon look on an iPhone tile: the icon comes back from 160% for the second line. |
+| `flow-two-lines-beside-value.json` | The Corners look on a short tile: the name on two lines beside the value, which is whole. |
+| `flow-two-lines-note-left-out.json` | The note is left out before a name is cut that has room for two lines without it. |
+| `flow-two-lines-note-kept.json` | The same with the note never left out: two lines do not fit at 80%, so the name stays on one and is cut. |
+| `flow-two-lines-one-is-enough.json` | A name one line holds at 90% stays on it. |
+| `flow-two-lines-one-word.json` | One long word stays on one line, and is cut there. |
+| `flow-two-lines-still-cut.json` | Two lines that are too wide as well: more of the name is read, so each is cut. |
+| `flow-two-lines-right.json` | Two lines at the right edge, the value over them. |
+| `flow-two-lines-slider.json` | A slider tile's name on two lines. |
+| `flow-two-lines-steps-iphone.json` | The words' room of two buttons on an iPhone tile: the icon at 160% leaves one line no room, and two lines stand beside it. |
+| `flow-two-lines-steps-low.json` | A room too low for two lines: the name stays on one and is cut. |
+| `flow-two-lines-player.json` | A tall player's title on two lines, broken where the wider one is narrowest. |
+| `flow-two-lines-free.json` | A name placed freely that asks for 240%: it is bigger on two lines than on one, inside the tile. |
+| `flow-two-lines-note-free.json` | A note placed freely on two lines. |
+| `flow-two-lines-alone.json` | A name alone in a tile of three by two cells. |
 
 To rewrite them: `WA_WRITE_ARRANGE_FIXTURES=1 npx vitest run
 test/arrange-flow-fixtures.test.ts`, then read the diff.
