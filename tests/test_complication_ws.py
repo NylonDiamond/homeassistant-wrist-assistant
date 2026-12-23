@@ -193,6 +193,7 @@ def _loaded_modules():
             WATCH_CONFIG_HISTORY_LIMIT=5,
             WATCH_LIBRARY_STORAGE_KEY="wrist_assistant.library_v3",
             WATCH_LIBRARY_STORAGE_VERSION=1,
+            WATCH_LIBRARY_COPY_STORAGE_KEY="wrist_assistant.library_v3_copy",
             LOOKS_STORAGE_KEY="wrist_assistant.looks",
             LOOKS_STORAGE_VERSION=1,
             WATCH_LIBRARY_V2_STORAGE_KEY="wrist_assistant.library",

@@ -154,7 +154,11 @@ is dropped, and is never a pick, a fork or an unlink. The first start with
 the library builds it from the records, and a library from before version 3,
 whose pages were for a watch and an iPhone at once, is split once into a page
 for each (``_split_library``; its file, ``wrist_assistant.library``, is never
-written again). A page is for one kind of device now, so an edit reaches every
+written again). The index notes that split, so a library file that is gone
+later is told from a first start: the library then comes from its second copy
+(``wrist_assistant.library_v3_copy``, written a while after a change) and the
+records, which hold every device's pages as last saved
+(``_async_lost_library``, ``_recover_library``). A page is for one kind of device now, so an edit reaches every
 device of that kind that picked it, and an iPhone's copy of a watch's setup
 (``link_device``, the signed ``phone_pages_link_watch``) copies the pages once
 and picks the menus. A
@@ -207,6 +211,7 @@ from .const import (
     WATCH_CONFIG_SEED_KINDS,
     WATCH_CONFIG_STORAGE_KEY,
     WATCH_CONFIG_STORAGE_VERSION,
+    WATCH_LIBRARY_COPY_STORAGE_KEY,
     WATCH_LIBRARY_STORAGE_KEY,
     WATCH_LIBRARY_STORAGE_VERSION,
     WATCH_LIBRARY_V2_STORAGE_KEY,
@@ -240,6 +245,7 @@ from .library import (
     held_renames,
     hold_renames,
     item_revision,
+    kind_shown,
     map_back,
     materialise,
     menu_targets,
@@ -247,12 +253,14 @@ from .library import (
     move_picks,
     new_menu_name,
     page_id_of_item,
+    part_menus,
     pick_menu,
     pick_page,
     picked_ids,
     picked_kind,
     pickers,
     unpick_menu,
+    raise_item_revisions,
     rename_menu,
     rename_refs,
     replace_item,
@@ -261,6 +269,7 @@ from .library import (
     split_pages,
     stamp_item_revisions,
     stored_item_id,
+    to_own_kind,
     validate_library,
 )
 from .library import clear_menus as library_clear_menus
@@ -291,9 +300,19 @@ _COPY_LINKED_KINDS: tuple[str, ...] = tuple(LINK_UNITS)
 # library rewrote.
 _MIGRATION_WRITER = "library"
 
+# An id that begins like this is a phone's. Most phones have a plain UUID, as
+# watches do, which says nothing.
+_IPHONE_ID_PREFIX = "iphone:"
+
 _LOGGER = logging.getLogger(__name__)
 
 _SAVE_DEBOUNCE_SECONDS = 1
+# How long after a change of the library its second copy is written. Far from
+# the write of the file itself, so a power cut never meets both.
+_LIBRARY_COPY_SECONDS = 10 * 60
+# How far item revisions go up when the library is made again from an earlier
+# copy: more edits than one page gets in its life.
+_LOST_ITEM_REVISIONS = 100_000
 
 # How long a reply waits for a write it would like on disk first. Past this it
 # goes out anyway, and the delayed save finishes the job.
@@ -1788,6 +1807,7 @@ class WatchConfigStore:
         device_name: Callable[[str], str | None] | None = None,
         rename_pages: Callable[[str, dict[str, str]], list[str] | None] | None = None,
         clear_page: Callable[[str, str], None] | None = None,
+        any_paired: Callable[[], bool] | None = None,
     ) -> None:
         """``is_paired`` answers whether an owner id is a paired watch in the
         secret store (an iPhone entry does not count). Setup passes
@@ -1818,10 +1838,18 @@ class WatchConfigStore:
         pointed there, which a Make a copy lists. ``clear_page`` is told
         ``(owner, page id)`` when an iPhone's editor took a page off a device,
         so setup can make that device's taps that opened it do nothing. The
-        panel does that itself after its own changes."""
+        panel does that itself after its own changes.
+
+        ``any_paired`` answers whether the secret store knows any device at
+        all. While it knows none, no library is made (:meth:`_knows_a_device`).
+        Without it, one always is."""
         self._hass = hass
         self._is_paired = is_paired
         self._is_iphone = is_iphone
+        self._any_paired = any_paired
+        # What the owners the secret store does not know are, as far as this
+        # start could tell (:meth:`_guess_kinds`).
+        self._guessed_kinds: dict[str, str] = {}
         self._may_await_move = may_await_move
         self._device_name = device_name
         self._rename_pages = rename_pages
@@ -1838,8 +1866,17 @@ class WatchConfigStore:
         self._old_library_file: Store = _CheckedStore(
             hass, WATCH_LIBRARY_STORAGE_VERSION, WATCH_LIBRARY_V2_STORAGE_KEY
         )
+        # The library's second copy (WATCH_LIBRARY_COPY_STORAGE_KEY).
+        self._library_copy_file: Store = _CheckedStore(
+            hass, WATCH_LIBRARY_STORAGE_VERSION, WATCH_LIBRARY_COPY_STORAGE_KEY
+        )
         self._library_failed = False
         self._library_save_pending = False
+        self._library_copy_pending = False
+        # The hash of the older build's file this home's library was split
+        # from, as the index keeps it: with the library's own file gone it
+        # says that the older one is out of date, not still to be split.
+        self._split_mark: str | None = None
         # The owner order of the index as read, which the migration follows.
         self._index_order: list[str] = []
         self._listeners: list[ChangeListener] = []
@@ -1909,10 +1946,12 @@ class WatchConfigStore:
         index = await self._async_read_index_file()
         return None if index is None else index[0]
 
-    async def _async_read_index_file(self) -> tuple[list[str], int | None] | None:
-        """``(owners, saved floor)`` from the index, the floor None when there
-        is no index (0 for one written before the floor existed). ``None``
-        when it is unreadable."""
+    async def _async_read_index_file(self) -> tuple[list[str], int | None, str | None] | None:
+        """``(owners, saved floor, split mark)`` from the index, the floor None
+        when there is no index (0 for one written before the floor existed),
+        the mark None in a home that split no library (or that an older
+        build, which drops the mark, started in since). ``None`` when it is
+        unreadable."""
         try:
             data = await self._index.async_load()
         except Exception:
@@ -1923,7 +1962,7 @@ class WatchConfigStore:
             )
             return None
         if not data:
-            return [], None
+            return [], None, None
         owners = data.get("owners") if isinstance(data, dict) else None
         if not isinstance(owners, list):
             _LOGGER.error(
@@ -1936,7 +1975,8 @@ class WatchConfigStore:
         floor = data.get("revision_floor")
         if isinstance(floor, bool) or not isinstance(floor, int) or floor < 0:
             floor = 0
-        return [owner for owner in owners if isinstance(owner, str) and owner], floor
+        owners = [owner for owner in owners if isinstance(owner, str) and owner]
+        return owners, floor, _text_or_none(data.get("library_split_from"))
 
     async def async_load(self) -> None:
         """Read the index, then every owner file it names.
@@ -1950,7 +1990,7 @@ class WatchConfigStore:
         if index is None:
             self._load_failed = True
             return
-        owners, saved_floor = index
+        owners, saved_floor, self._split_mark = index
         self._index_order = list(owners)
         dropped = False
         for owner in owners:
@@ -2010,6 +2050,7 @@ class WatchConfigStore:
         # After the floor is written, so every record the library rewrites
         # gets a revision above it.
         await self._async_load_library()
+        await self._async_mark_split()
         self._drop_old_tile_designs()
         _LOGGER.debug(
             "Loaded watch config for %d owner(s), %d unreadable",
@@ -2045,16 +2086,21 @@ class WatchConfigStore:
         * Only the older build's file is there: its pages are split, once,
           into a watch's and an iPhone's (:meth:`_split_library`). That file
           is left as it is, for the way back.
+        * Its file is gone, but it was there (Home Assistant sets a file it
+          cannot parse aside, after a power cut for example): the library is
+          made again from an earlier one and the devices' records, and no
+          device changes (:meth:`_async_lost_library`).
         * Neither: a start with no library yet. :func:`migrate` builds it
           from every readable record, and each record the migration changes
           (an id taken by another device's different page, an old link token)
           is written again as a new revision.
 
         An unreadable file refuses the library's kinds until a restart, and
-        so does a library to make while the secret store knows none of the
-        owners (:meth:`_knows_an_owner`): every iPhone would be taken for a
-        watch and lose its layout. Nothing is written then, and the next
-        start tries again."""
+        so does a library to make while the secret store knows no device at
+        all (:meth:`_knows_a_device`): it came back empty, and what each owner
+        is would only be a guess. Nothing is written then, and the next start
+        tries again. An owner it does not know beside others it does is
+        guessed (:meth:`_guess_kinds`)."""
         if self._load_failed:
             return
         try:
@@ -2085,24 +2131,28 @@ class WatchConfigStore:
                 WATCH_LIBRARY_V2_STORAGE_KEY,
                 exc_info=True,
             )
-        if raw is None and not self._knows_an_owner(older):
+        lost = await self._async_lost_library(older) if raw is None else None
+        if raw is None and lost is None and not self._knows_a_device(older):
             self._library_failed = True
             _LOGGER.error(
-                "None of the devices with pages is known as a watch or an iPhone, so "
-                "their pages were not sorted by device. They are served as they are, "
-                "and pages, status pages and menus cannot be saved until Home "
-                "Assistant restarts with the paired devices back",
+                "No device is paired, so nothing says which pages are a watch's and "
+                "which an iPhone's, and they were not sorted by device. They are "
+                "served as they are, and pages, status pages and menus cannot be "
+                "saved until Home Assistant restarts with a paired device",
             )
             return
         if raw is not None:
-            self._library = split_pages(validate_library(raw), self._kind_of).library
+            held = validate_library(raw)
+            self._guess_kinds(held)
+            self._library = split_pages(held, self._kind_of).library
             if older is not None and canonical_hash(older) != self._library.get("split_from"):
-                there = validate_library(older)
-                self._library = follow_older_menus(self._library, there)
-                self._reconcile_library(there["picks"])
                 self._follow_older_build(older)
             else:
                 self._reconcile_library()
+        elif lost is not None:
+            self._library = lost
+            self._guess_kinds(lost)
+            self._recover_library(older)
         elif older is not None:
             self._split_library(older)
             self._reconcile_library()
@@ -2125,27 +2175,122 @@ class WatchConfigStore:
                     # Home Assistant logged it. A restart before a write lands
                     # makes the same library again, item ids included.
                     self._schedule_library_save()
+            self._schedule_library_copy()
 
-    def _knows_an_owner(self, older: Any) -> bool:
-        """Whether the secret store knows any of the owners the library is
-        about to be made for: those ``older``, the older build's file, has
-        picks for, or, with none, those with a record of a library kind. True
-        when there is no such owner, and for a store built with nobody to ask."""
-        if self._is_paired is None and self._is_iphone is None:
+    async def _async_mark_split(self) -> None:
+        """Note in the index which file the library was split from, once
+        (:attr:`_split_mark`)."""
+        split_from = self._library.get("split_from")
+        if self._library_failed or split_from is None or split_from == self._split_mark:
+            return
+        self._split_mark = split_from
+        try:
+            await self._index.async_save(self._serialize_index())
+        except Exception:
+            _LOGGER.exception("Could not note the split library in the watch config index")
+            self._schedule_index_save()
+
+    async def _async_lost_library(self, older: Any) -> dict[str, Any] | None:
+        """An earlier library of a home whose library file is gone, or None
+        when it never had one: the second copy, some minutes old at most, or
+        else the older build's file, split once more. That one is as old as
+        the split, so it is only for a home whose index says it was split
+        from that very file."""
+        try:
+            held = await self._library_copy_file.async_load()
+        except Exception:
+            held = None
+            _LOGGER.warning(
+                "Could not read .storage/%s, the second copy of the library",
+                WATCH_LIBRARY_COPY_STORAGE_KEY,
+                exc_info=True,
+            )
+        library = validate_library(held) if isinstance(held, dict) and held else None
+        if library is None and older is not None and self._split_mark == canonical_hash(older):
+            before = validate_library(older)
+            self._guess_kinds(before)
+            library = {
+                **split_pages(before, self._kind_of).library,
+                "split_from": self._split_mark,
+            }
+        if library is None:
+            return None
+        _LOGGER.error(
+            "The library of pages, .storage/%s, is gone. It is made again from what each "
+            "device has and from %s, and no device changes",
+            WATCH_LIBRARY_STORAGE_KEY,
+            "its second copy" if held else "the one from before pages were sorted by device",
+        )
+        return raise_item_revisions(library, _LOST_ITEM_REVISIONS)
+
+    def _recover_library(self, older: Any) -> None:
+        """Bring an earlier library (:meth:`_async_lost_library`) up to the
+        devices' records, which are what every save since left. So a menu
+        that held one thing for two devices then may be two by now
+        (:func:`library.part_menus`), and a page is the home's own by its id,
+        on a device paired since too: no record is the upload of another
+        setup, which :meth:`_reconcile_library` would give new ids."""
+        if older is not None and canonical_hash(older) != self._library.get("split_from"):
+            self._follow_older_build(older)
+        documents = {
+            owner: by_kind["menus"].document
+            for owner, by_kind in self._records.items()
+            if "menus" in by_kind
+        }
+        names = {owner: self._owner_name(owner) for owner in documents}
+        self._library = part_menus(self._library, documents, names)
+        self._reconcile_library(
+            {owner: dict.fromkeys(LIBRARY_KINDS) for owner in self._records}
+        )
+
+    def _knows_a_device(self, older: Any) -> bool:
+        """Whether the secret store knows any device while a library is to be
+        made. An empty one came back empty (it was lost), and the next start
+        may have it back; one with other devices in it never gets the old ones
+        back, so nothing waits for them. True too when there is nothing to
+        sort: no owner ``older``, the older build's file, has picks for, or,
+        with none, with a record of a library kind."""
+        if self._any_paired is None or self._any_paired():
             return True
         present = set(self._records) | self._failed_owners
-        if older is None:
-            owners = {
-                owner
-                for owner in present
-                if owner in self._failed_owners
-                or any(kind in self._records[owner] for kind in LIBRARY_KINDS)
-            }
-        else:
-            owners = present & set(validate_library(older)["picks"])
-        return not owners or any(
-            self._owner_is_paired(owner) or self._owner_is_iphone(owner) for owner in owners
+        if older is not None:
+            return not present & set(validate_library(older)["picks"])
+        return not any(
+            owner in self._failed_owners
+            or any(kind in self._records[owner] for kind in LIBRARY_KINDS)
+            for owner in present
         )
+
+    def _guess_kinds(self, library: Mapping[str, Any]) -> None:
+        """Work out what each owner is that the secret store does not know
+        (it was lost, or the device was unpaired), before the library sorts
+        its pages: an iPhone taken for a watch loses its layout. ``library``
+        is the one about to be used, of any version. In this order: the
+        pages it has there, its id, a record only a watch can have, and its
+        pages record (:func:`library.kind_shown`). Nothing said either way is
+        a watch, whose pages then are the same on both."""
+        self._guessed_kinds = {}
+        for owner in sorted({*library["picks"], *self._records, *self._failed_owners}):
+            if self._owner_is_iphone(owner) or self._owner_is_paired(owner):
+                continue
+            records = self._records.get(owner, {})
+            pages = records["pages"].document if "pages" in records else None
+            picked = picked_kind(library, owner)
+            if picked is not None:
+                kind = picked
+            elif owner.startswith(_IPHONE_ID_PREFIX):
+                kind = IPHONE_KIND
+            elif any(k in WATCH_CONFIG_KINDS - WATCH_CONFIG_PHONE_KINDS for k in records):
+                kind = WATCH_KIND
+            else:
+                kind = kind_shown(pages, owner, library if not library["page_info"] else None)
+            self._guessed_kinds[owner] = kind or WATCH_KIND
+            if picked is None and pages is not None and self._is_iphone is not None:
+                _LOGGER.warning(
+                    "%s has pages but is not paired; they are taken for %s's",
+                    owner,
+                    "an iPhone" if kind == IPHONE_KIND else "a watch",
+                )
 
     def _split_library(self, older: Any) -> None:
         """Make the library from the file of a build whose pages were for a
@@ -2155,6 +2300,7 @@ class WatchConfigStore:
         a page that did come out another way is logged, and its device gets
         it as a new revision with the old one in its history."""
         before = validate_library(older)
+        self._guess_kinds(before)
         split = split_pages(before, self._kind_of)
         self._library = {**split.library, "split_from": canonical_hash(older)}
         for owner, page_id in split_differences(before, self._library, self._kind_of):
@@ -2175,12 +2321,34 @@ class WatchConfigStore:
         )
 
     def _follow_older_build(self, older: Any) -> None:
-        """Take over what an older build, put back for a while, made and put
-        on no device. What a device has is in its record, which
-        :meth:`_reconcile_library` folded in before this."""
+        """Take over what an older build, put back for a while, did.
+
+        It read the library as it was before the split, so it put devices back
+        on menus and pages they had shared then, and wrote again the records
+        that no longer matched. What only that build wrote, with nobody
+        saving anything after it, is no wish of anyone's: this library still
+        has those records and gives them back
+        (:meth:`_rewritten_by_older_build`). Everything else is followed: the
+        menus it left each device on (:func:`library.follow_older_menus`), the
+        records people changed there (:meth:`_reconcile_library`) and what it
+        made and put on no device (:func:`library.adopt_unpicked`)."""
+        there = validate_library(older)
+        given_back, changed_too = self._rewritten_by_older_build(there)
+        noted = self._library["hashes"]
+        unchanged = {
+            owner
+            for owner, by_kind in self._records.items()
+            if "menus" in by_kind
+            and (
+                (owner, "menus") in given_back
+                or noted.get(owner, {}).get("menus") == by_kind["menus"].hash
+            )
+        }
+        self._library = follow_older_menus(self._library, there, unchanged)
+        self._reconcile_library(there["picks"], given_back)
         before = len(self._library["pages"])
         self._library = {
-            **adopt_unpicked(self._library, validate_library(older), self._kind_of),
+            **adopt_unpicked(self._library, there, self._kind_of),
             "split_from": canonical_hash(older),
         }
         _LOGGER.info(
@@ -2188,6 +2356,46 @@ class WatchConfigStore:
             "made for no device were added to the library",
             len(self._library["pages"]) - before,
         )
+        for records, words in (
+            (given_back, "They are as they were before it again"),
+            (changed_too, "They were changed there after that and stay so; what they "
+             "were before is in the history"),
+        ):
+            if records:
+                _LOGGER.warning(
+                    "The older version changed records by itself, to what devices shared "
+                    "before: %s. %s",
+                    ", ".join(f"{kind} of {self._owner_name(owner)}" for owner, kind in sorted(records)),
+                    words,
+                )
+
+    def _rewritten_by_older_build(
+        self, there: Mapping[str, Any]
+    ) -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
+        """The (owner, kind) records the older build wrote by itself since this
+        library last saw them: those nobody saved after that, and those
+        somebody did. Known from who wrote each revision since, so a record
+        whose history no longer goes back that far is in neither. ``there`` is
+        the older build's library. An owner it gave pages new ids is in the
+        second: its other records and its complications name those by now."""
+        alone: set[tuple[str, str]] = set()
+        mixed: set[tuple[str, str]] = set()
+        for owner, by_kind in self._records.items():
+            renamed = held_renames(there, owner) != held_renames(self._library, owner)
+            for kind in LIBRARY_KINDS:
+                record = by_kind.get(kind)
+                noted = self._library["revisions"].get(owner, {}).get(kind)
+                if record is None or noted is None or record.revision <= noted:
+                    continue
+                if all(entry.revision != noted for entry in record.history):
+                    continue
+                since = [entry.updated_by for entry in record.history if entry.revision > noted]
+                writers = {record.updated_by, *since}
+                if writers == {_MIGRATION_WRITER} and not renamed:
+                    alone.add((owner, kind))
+                elif _MIGRATION_WRITER in writers:
+                    mixed.add((owner, kind))
+        return alone, mixed
 
     def _drop_old_tile_designs(self) -> None:
         """Take the old tile layers (``design``) off every stored tile but a
@@ -2255,6 +2463,7 @@ class WatchConfigStore:
             if owner not in self._failed_owners
         }
         names = {owner: self._owner_name(owner) for owner in records}
+        self._guess_kinds(self._library)
         kinds = {owner: self._kind_of(owner) for owner in records}
         result = migrate(records, self._index_order, names, kinds)
         self._library = result.library
@@ -2276,7 +2485,11 @@ class WatchConfigStore:
             len(result.changed),
         )
 
-    def _reconcile_library(self, older_picks: Mapping[str, Any] | None = None) -> None:
+    def _reconcile_library(
+        self,
+        older_picks: Mapping[str, Any] | None = None,
+        given_back: Container[tuple[str, str]] = frozenset(),
+    ) -> None:
         """Fold into the library what changed in the records behind its back.
 
         An owner the library still names but no record holds (forgotten by
@@ -2297,11 +2510,28 @@ class WatchConfigStore:
         ``older_picks`` are the picks in the file of an older build that ran
         since. A device that build knew and this library does not was paired
         there, so its pages are the home's own, by id, and no upload of
-        another setup."""
+        another setup. ``given_back`` are the (owner, kind) records only that
+        build changed (:meth:`_rewritten_by_older_build`): they are not mapped
+        back either, but built again.
+
+        A known iPhone that picks a watch's pages (it was not paired when the
+        pages were sorted, and nothing told that it is one) is given iPhone
+        pages made from its own record, else no save of its pages would ever
+        be taken."""
         lib = self._library
         for owner in sorted(lib["picks"]):
             if owner not in self._records and owner not in self._failed_owners:
                 lib = library_forget(lib, owner).library
+        taken_for_watch = {
+            owner
+            for owner in lib["picks"]
+            if self._owner_is_iphone(owner)
+            and picked_kind(lib, owner) == WATCH_KIND
+            and "pages" in self._records.get(owner, {})
+        }
+        for owner in sorted(taken_for_watch):
+            lib = to_own_kind(lib, owner, IPHONE_KIND, self._kind_of)
+            _LOGGER.warning("%s is an iPhone but had a watch's pages; they are its own now", owner)
         order = list(dict.fromkeys([*self._index_order, *sorted(self._records)]))
         mapped = 0
         left: set[tuple[str, str]] = set()
@@ -2310,7 +2540,10 @@ class WatchConfigStore:
                 continue
             for kind in LIBRARY_KINDS:
                 record = self._records.get(owner, {}).get(kind)
-                if record is None or lib["hashes"].get(owner, {}).get(kind) == record.hash:
+                if record is None or (owner, kind) in given_back:
+                    continue
+                own_again = kind == "pages" and owner in taken_for_watch
+                if lib["hashes"].get(owner, {}).get(kind) == record.hash and not own_again:
                     continue
                 noted = lib["revisions"].get(owner, {}).get(kind)
                 if noted is not None and record.revision < noted:
@@ -2320,9 +2553,10 @@ class WatchConfigStore:
                         owner,
                     )
                     continue
-                first = kind not in lib["picks"].get(owner, {}) and kind not in (
-                    older_picks or {}
-                ).get(owner, {})
+                first = own_again or (
+                    kind not in lib["picks"].get(owner, {})
+                    and kind not in (older_picks or {}).get(owner, {})
+                )
                 document = record.document
                 if first:
                     renames = held_renames(lib, owner)
@@ -2394,6 +2628,21 @@ class WatchConfigStore:
             return
         self._library_save_pending = True
         self._library_file.async_delay_save(self._serialize_library, _SAVE_DEBOUNCE_SECONDS)
+        self._schedule_library_copy()
+
+    def _serialize_library_copy(self) -> dict[str, Any]:
+        self._library_copy_pending = False
+        return self._library
+
+    def _schedule_library_copy(self) -> None:
+        """Write the second copy in a while, with every change until then. One
+        already waiting is not put off, so it comes during a long session too."""
+        if self._library_copy_pending:
+            return
+        self._library_copy_pending = True
+        self._library_copy_file.async_delay_save(
+            self._serialize_library_copy, _LIBRARY_COPY_SECONDS
+        )
 
     def _set_library(self, library: dict[str, Any]) -> None:
         if library == self._library:
@@ -2617,6 +2866,8 @@ class WatchConfigStore:
         data: dict[str, Any] = {"owners": sorted(set(self._records) | self._failed_owners)}
         if self._revision_floor:
             data["revision_floor"] = self._revision_floor
+        if self._split_mark is not None:
+            data["library_split_from"] = self._split_mark
         return data
 
     def _serialize_owner(self, owner_watch_id: str) -> dict[str, Any]:
@@ -2826,6 +3077,8 @@ class WatchConfigStore:
         if self._library_save_pending:
             self._library_save_pending = False
             await self._library_file.async_save(self._serialize_library())
+        if self._library_copy_pending:
+            await self._library_copy_file.async_save(self._serialize_library_copy())
 
     def _remove_owner_file(self, owner_watch_id: str) -> None:
         """Delete one owner's file, from a synchronous caller.
@@ -2851,6 +3104,7 @@ class WatchConfigStore:
         self._records.clear()
         await self._index.async_remove()
         await self._library_file.async_remove()
+        await self._library_copy_file.async_remove()
         await self._old_library_file.async_remove()
         self._library = empty_library()
 
@@ -3669,9 +3923,15 @@ class WatchConfigStore:
 
     def _kind_of(self, owner_watch_id: str) -> str:
         """The kind of device whose pages the owner has
-        (``library.DEVICE_KINDS``): the iPhone's for an owner the secret store
-        knows as an iPhone, the watch's for any other, an unknown one too."""
-        return IPHONE_KIND if self._owner_is_iphone(owner_watch_id) else WATCH_KIND
+        (``library.DEVICE_KINDS``), as the secret store knows it. An owner it
+        does not know is what this start took it for
+        (:meth:`_guess_kinds`), else a watch."""
+        if self._owner_is_iphone(owner_watch_id):
+            return IPHONE_KIND
+        guess = self._guessed_kinds.get(owner_watch_id, WATCH_KIND)
+        if guess == IPHONE_KIND and self._owner_is_paired(owner_watch_id):
+            return WATCH_KIND
+        return guess
 
     def _check_owner_kind(self, owner_watch_id: str, kind: str) -> None:
         """Refuse a kind an iPhone may not own, for an iPhone owner."""

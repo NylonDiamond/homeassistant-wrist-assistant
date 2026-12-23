@@ -56,6 +56,7 @@ _PKG = "wa_watch_config_test_pkg"
 
 INDEX_KEY = "wrist_assistant.watch_config"
 LIBRARY_KEY = "wrist_assistant.library_v3"
+LIBRARY_COPY_KEY = "wrist_assistant.library_v3_copy"
 # The library's file from before pages were for one kind of device.
 OLD_LIBRARY_KEY = "wrist_assistant.library"
 # The real caps, not smaller test values: a 700 KiB string is cheap to build, and
@@ -227,6 +228,7 @@ def _loaded_module():
             WATCH_CONFIG_HISTORY_LIMIT=HISTORY_LIMIT,
             WATCH_LIBRARY_STORAGE_KEY=LIBRARY_KEY,
             WATCH_LIBRARY_STORAGE_VERSION=1,
+            WATCH_LIBRARY_COPY_STORAGE_KEY=LIBRARY_COPY_KEY,
             WATCH_LIBRARY_V2_STORAGE_KEY=OLD_LIBRARY_KEY,
             **TEMPLATE_CONSTS,
         )
@@ -488,8 +490,8 @@ def test_two_owners_are_isolated_in_records_and_in_files(mod):
 
     _FakeStore.writes.clear()
     _put(store, OWNER, _doc("A2"), base=1, digest=HASH_3)
-    # The page's library item changed too, in the library's own file.
-    assert [key for key in _FakeStore.writes if key != LIBRARY_KEY] == [key_a]
+    # The page's library item changed too, in the library's own files.
+    assert [k for k in _FakeStore.writes if k not in (LIBRARY_KEY, LIBRARY_COPY_KEY)] == [key_a]
     assert LIBRARY_KEY in _FakeStore.writes
     assert store.get(OTHER, "pages").document["pages"][0]["name"] == "B"
     assert store.get(OTHER, "pages").revision == 1

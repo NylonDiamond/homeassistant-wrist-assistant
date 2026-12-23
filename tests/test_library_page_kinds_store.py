@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import random
 import sys
 
 import pytest
@@ -38,6 +39,7 @@ from test_library_store import (
 )
 from test_watch_config_store import (
     _PKG,
+    LIBRARY_COPY_KEY,
     LIBRARY_KEY,
     OLD_LIBRARY_KEY,
     _FakeStore,
@@ -270,7 +272,7 @@ def test_the_split_moves_no_record_and_writes_one_new_file(env) -> None:
     store = env.store_now()
 
     assert _records(store) == before, "every record is what the device had, revision and all"
-    assert _writes() == {LIBRARY_KEY}
+    assert _writes() == {LIBRARY_KEY, LIBRARY_COPY_KEY}
     assert _bytes(_FakeStore.files[OLD_LIBRARY_KEY]) == kept, "the way back is as it was"
     assert env.renamed == [], "no complication is told of a new id"
     held = _FakeStore.files[LIBRARY_KEY]
@@ -347,7 +349,8 @@ def test_a_page_the_split_got_wrong_is_logged_and_the_old_one_is_in_the_history(
 
 def _start_with(env, paired: set[str], iphones: set[str]):
     store = env.mod.WatchConfigStore(
-        _Hass(), is_paired=lambda o: o in paired, is_iphone=lambda o: o in iphones
+        _Hass(), is_paired=lambda o: o in paired, is_iphone=lambda o: o in iphones,
+        any_paired=lambda: bool(paired | iphones),
     )
     asyncio.run(store.async_load())
     return store
@@ -358,7 +361,7 @@ def test_an_empty_secret_store_splits_nothing_and_the_next_start_does(env, caplo
     before, files = _on_disk(), _files()
     with caplog.at_level("ERROR"):
         store = _start_with(env, set(), set())
-    assert any("known as a watch or an iPhone" in r.getMessage() for r in caplog.records)
+    assert any("No device is paired" in r.getMessage() for r in caplog.records)
     assert _records(store) == before, "devices still get what they had"
     assert _files() == files, "nothing is written"
     assert store.library_diagnostics()["readable"] is False
@@ -422,6 +425,292 @@ def test_an_older_library_that_cannot_be_read_is_not_split_and_not_replaced(env)
     assert env.store_now().library_diagnostics()["readable"] is True
 
 
+def _phone_unknown(env):
+    return _start_with(env, {WATCH, WATCH_2}, set())
+
+
+def test_an_iphone_nobody_knows_keeps_its_layout(env, caplog) -> None:
+    """The secret store was lost and only the watches paired again. The
+    iPhone's own record says what it is, and it can save once it is back."""
+    phone = "0F1E2D3C-4B5A-6978-8796-A5B4C3D2E1F0"
+    older = _older_library()
+    older["picks"][phone] = older["picks"].pop(PHONE)
+    KINDS[phone] = "iphone"
+    try:
+        _leave(env.mod, older)
+    finally:
+        del KINDS[phone]
+    before = _on_disk()
+    with caplog.at_level("WARNING"):
+        store = _phone_unknown(env)
+    assert any(phone in r.getMessage() and "an iPhone" in r.getMessage() for r in caplog.records)
+    assert _records(store) == before
+    for known in (set(), {phone}):
+        store = _start_with(env, {WATCH, WATCH_2}, known)
+        assert _records(store) == before
+    record = store.get(phone, "pages")
+    assert [t["id"] for t in _page(record.document, LIGHTS)["items"]] == ["T1", "T2", "M1"]
+    document = copy.deepcopy(record.document)
+    _page(document, LIGHTS)["name"] = "Lamps"
+    store.put(phone, "pages", document, document_hash="d" * 64,
+              base_revision=record.revision, updated_by=phone)
+    assert _page(store.get(phone, "pages").document, LIGHTS)["name"] == "Lamps"
+    assert _page(store.get(WATCH, "pages").document, LIGHTS)["name"] == "Lights"
+
+
+@pytest.mark.parametrize("shared", [True, False])
+def test_an_iphone_taken_for_a_watch_gets_its_own_pages_when_it_is_back(env, shared) -> None:
+    """Its pages were the same on both, so nothing told what it is. Known
+    again, it is off the watch's pages, and its saves are taken."""
+    phone = "0F1E2D3C-4B5A-6978-8796-A5B4C3D2E1F0"
+    older = _older_library()
+    del older["picks"][PHONE]
+    older["picks"][phone] = {"pages": [{"id": HOME, "isHidden": True}, {"id": SPARE}]}
+    if not shared:
+        del older["picks"][WATCH]["pages"][0]
+    KINDS[phone] = "watch"
+    try:
+        _leave(env.mod, older)
+    finally:
+        del KINDS[phone]
+    before = _on_disk()
+    store = _phone_unknown(env)
+    assert store.library_summary()["pages"][SPARE]["device_kind"] == "watch"
+    for _ in range(2):
+        store = _start_with(env, {WATCH, WATCH_2}, {phone})
+        assert _records(store) == before
+    summary = store.library_summary()
+    held = [summary["pages"][item] for item, _page_id in _held(store, phone)]
+    assert [(p["page_id"], p["device_kind"], p["owners"]) for p in held] == [
+        (HOME, "iphone", [phone]), (SPARE, "iphone", [phone]),
+    ]
+    assert summary["pages"][SPARE]["device_kind"] == "iphone", "a page only it had is not left behind"
+    record = store.get(phone, "pages")
+    document = copy.deepcopy(record.document)
+    document["pages"][0]["name"] = "Phone home"
+    store.put(phone, "pages", document, document_hash="d" * 64,
+              base_revision=record.revision, updated_by=phone)
+    if shared:
+        assert _page(store.get(WATCH, "pages").document, HOME)["name"] == "Home"
+
+
+def test_new_devices_do_not_wait_for_old_ones_that_never_come_back(env) -> None:
+    """The secret store was lost and every device paired again under a new
+    id. The old ids are sorted by what their records say, and the new ones
+    can save."""
+    _leave(env.mod, _older_library())
+    before = _on_disk()
+    for _ in range(2):
+        store = _start_with(env, {"new-watch"}, set())
+        assert store.library_diagnostics()["readable"] is True
+        assert _records(store) == before
+    pages = store.library_summary()["pages"].values()
+    assert [(PHONE in p["owners"]) for p in pages if p["device_kind"] == "iphone"] == [True] * 3
+    store.panel_save("new-watch", "pages", {"schemaVersion": 1, "pages": []}, base_revision=0)
+
+
+# ── the library file is gone ─────────────────────────────────────────────
+
+
+def _content(store) -> dict:
+    """What every device has, without the revisions."""
+    return {
+        owner: {kind: _bytes(r.document) for kind in ("pages", "status_pages", "menus")
+                if (r := store.get(owner, kind)) is not None}
+        for owner in store.owners()
+    }
+
+
+def _lose(*, copy_too: bool = False) -> None:
+    """Home Assistant sets a file it cannot parse aside and answers None."""
+    del _FakeStore.files[LIBRARY_KEY]
+    if copy_too:
+        _FakeStore.files.pop(LIBRARY_COPY_KEY, None)
+
+
+def _own_menu(store, owner: str, page_id: str) -> None:
+    store.library_copy_menu(owner, "anywhere", f"{owner}'s own")
+    record = store.get(owner, "menus")
+    document = copy.deepcopy(record.document)
+    document["quickAction"]["slots"] = [_slot(1, page_id)]
+    store.panel_save(owner, "menus", document, base_revision=record.revision)
+
+
+@pytest.mark.parametrize("copy_too", [False, True])
+@pytest.mark.parametrize("stale", [False, True])
+@pytest.mark.parametrize("phone_too", [False, True])
+def test_a_lost_library_changes_no_device(env, caplog, copy_too, stale, phone_too) -> None:
+    """Menus that were one at the split and are two by now stay two, whatever
+    is left to make the library from: its second copy (with ``stale`` from
+    before the changes) or, without it, the file from before the split."""
+    _leave(env.mod, _older_library())
+    store = env.store_now()
+    held = copy.deepcopy(_FakeStore.files[LIBRARY_COPY_KEY])
+    _own_menu(store, WATCH, LIGHTS)
+    if phone_too:
+        record = store.get(PHONE, "menus")
+        document = copy.deepcopy(record.document)
+        document["quickAction"]["slots"] = [_slot(1, SOLO)]
+        store.panel_save(PHONE, "menus", document, base_revision=record.revision)
+    document = _doc(env, WATCH)
+    _page(document, LIGHTS)["name"] = "Lamps"
+    _save(env, WATCH, document)
+    edits = store.library_item("pages", LIGHTS)["revision"]
+    before = _records(store)
+    if stale:
+        _FakeStore.files[LIBRARY_COPY_KEY] = held
+    _lose(copy_too=copy_too)
+    with caplog.at_level("ERROR"):
+        store = env.store_now()
+    assert any("is gone" in r.getMessage() for r in caplog.records)
+    assert _records(store) == before, "revisions too: no device downloads a thing"
+    picks = store.library_summary()["picks"]
+    assert picks[WATCH]["menus"]["anywhere"] != picks[PHONE]["menus"]["anywhere"]
+    assert _item(store, WATCH, LIGHTS) == _item(store, WATCH_2, LIGHTS)
+    assert store.library_item("pages", LIGHTS)["revision"] > edits + 1000, "no editor is up to date"
+    assert env.renamed == []
+    caplog.clear()
+    files = _files()
+    assert _records(env.store_now()) == before
+    assert _files() == files and not caplog.records
+
+
+@pytest.mark.parametrize("copy_too", [False, True])
+def test_a_watch_paired_since_the_split_shares_its_pages_after_a_loss(env, copy_too) -> None:
+    """Its id is the first and the file from before the split does not know
+    it, so its page is edited since but not another page."""
+    _leave(env.mod, _older_library())
+    new = "a-watch"
+
+    def start():
+        store = env.mod.WatchConfigStore(
+            _Hass(), is_paired=lambda o: o in {WATCH, WATCH_2, new}, is_iphone=lambda o: o == PHONE,
+            rename_pages=lambda owner, pages: env.renamed.append((owner, pages)),
+        )
+        asyncio.run(store.async_load())
+        env.store = store
+        return store
+
+    start().library_pick(new, "pages", LIGHTS, on=True)
+    document = _doc(env, WATCH_2)
+    document["pages"][0]["name"] = "Lamps"
+    _save(env, WATCH_2, document)
+    before = _records(env.store)
+    _lose(copy_too=copy_too)
+    store = start()
+    assert _records(store) == before and env.renamed == []
+    assert store.library_summary()["pages"][LIGHTS]["owners"] == sorted([new, WATCH, WATCH_2])
+
+
+def test_the_second_copy_keeps_looks_and_what_no_device_has(env) -> None:
+    _leave(env.mod, _older_library())
+    store = env.store_now()
+    look = {"kinds": {"light": {"color": "#ff0000"}}}
+    store.library_edit_page(
+        LIGHTS, {"edit_id": "e", "base_revision": 0, "styles": {"set": look}}, writer="x"
+    )
+    made = store.library_copy_to_kind(SOLO, "watch", "On no device")["id"]
+    before, summary = _records(store), store.library_summary()
+    _lose()
+    store = env.store_now()
+    assert _records(store) == before
+    assert store.library_item("pages", LIGHTS)["document"]["pages"][0]["styles"] == look
+    now = store.library_summary()
+    assert made in now["pages"]
+    for owner, held in summary["picks"].items():
+        assert now["picks"][owner]["pages"] == held["pages"]
+    assert now["menus"][MENU] == {**summary["menus"][MENU], "revision": now["menus"][MENU]["revision"]}
+
+
+def test_the_second_copy_waits_and_is_not_put_off(env, monkeypatch) -> None:
+    _leave(env.mod, _older_library())
+    asked = []
+    monkeypatch.setattr(
+        _FakeStore, "async_delay_save", lambda self, _data, delay=0: asked.append((self.key, delay))
+    )
+    store = env.store_now()
+    for name in ("One", "Two"):
+        document = _doc(env, WATCH)
+        document["pages"][0]["name"] = name
+        _save(env, WATCH, document)
+    assert [delay for key, delay in asked if key == LIBRARY_COPY_KEY] == [600]
+    asyncio.run(store.async_shutdown())
+    assert _FakeStore.files[LIBRARY_COPY_KEY] == _FakeStore.files[LIBRARY_KEY]
+
+
+def test_a_library_that_was_never_written_loses_nothing_done_since(env, monkeypatch) -> None:
+    """The write of the split failed for the whole run, the records' did
+    not."""
+    _leave(env.mod, _older_library())
+    real = _FakeStore.async_delay_save
+    files = (LIBRARY_KEY, LIBRARY_COPY_KEY)
+    save = _FakeStore.async_save
+
+    async def lose(self, data) -> None:
+        if self.key not in files:
+            await save(self, data)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(_FakeStore, "async_save", lose)
+        patch.setattr(
+            _FakeStore, "async_delay_save",
+            lambda self, *a, **k: None if self.key in files else real(self, *a, **k),
+        )
+        _own_menu(env.store_now(), WATCH, LIGHTS)
+        before = _records(env.store)
+    assert LIBRARY_KEY not in _FakeStore.files
+    assert _records(env.store_now()) == before
+
+
+def test_random_changes_then_a_lost_library(env) -> None:
+    """Menus copied, edited, swapped and shared, pages edited, picked and
+    dropped: whatever a home did since, no device's record moves."""
+    for seed in range(60):
+        rng = random.Random(seed)
+        _FakeStore.files.clear()
+        env.renamed.clear()
+        _leave(env.mod, _older_library())
+        store = env.store_now()
+        copies = [copy.deepcopy(_FakeStore.files[LIBRARY_COPY_KEY])]
+        for n in range(rng.randint(1, 14)):
+            owner = rng.choice([WATCH, WATCH_2, PHONE])
+            what = rng.randint(0, 5)
+            if what == 0 and store.get(owner, "menus"):
+                store.library_copy_menu(owner, "anywhere", f"Menu {n}")
+            elif what == 1 and store.get(owner, "menus"):
+                menus = _doc(env, owner, "menus")
+                menus["quickAction"]["slots"] = [_slot(n, rng.choice([HOME, LIGHTS, SOLO]))]
+                _save(env, owner, menus, "menus")
+            elif what == 2:
+                menu = rng.choice([
+                    m for m, held in store.library_summary()["menus"].items()
+                    if held["kind"] == "anywhere"
+                ])
+                store.library_pick(owner, "menus", menu, unit="anywhere")
+            elif what == 3:
+                document = _doc(env, owner)
+                if document["pages"]:
+                    rng.choice(document["pages"])["name"] = f"Page {n}"
+                    _save(env, owner, document)
+            elif what == 4 and owner != PHONE:
+                store.library_pick(owner, "pages", rng.choice([HOME, LIGHTS, SPARE]), on=rng.random() < 0.6)
+            elif what == 5:
+                store.library_create_item(
+                    "pages",
+                    {"schemaVersion": 1, "pages": [{"id": f"NEW-{n}", "name": f"New {n}", "items": []}]},
+                    device_kind=KINDS[owner],
+                )
+            copies.append(copy.deepcopy(_FakeStore.files[LIBRARY_COPY_KEY]))
+        before = _records(store)
+        _lose(copy_too=True)
+        if rng.random() < 0.6:
+            _FakeStore.files[LIBRARY_COPY_KEY] = rng.choice(copies)
+        store = env.store_now()
+        assert _records(store) == before, seed
+        assert env.renamed == [], seed
+        assert _records(env.store_now()) == before, seed
+
+
 # ── a write that does not land ───────────────────────────────────────────
 
 
@@ -458,10 +747,11 @@ def test_a_failed_write_is_tried_again_and_a_restart_makes_the_same_library(
 # ── back to the older build, and forward again ───────────────────────────
 
 
-def _older_build_ran(env, change) -> None:
+def _older_build_ran(env, change, by_itself: tuple[str, ...] = ()) -> None:
     """The older build starts over its own library file and the records as
     they are now, and ``change`` is what it does. It knows nothing of the
-    new file."""
+    new file. The records of ``by_itself`` it wrote with nobody asking, to
+    put them in step with its library."""
     library = _FakeStore.files[OLD_LIBRARY_KEY]
     change(library)
     for owner, picks in library["picks"].items():
@@ -479,9 +769,13 @@ def _older_build_ran(env, change) -> None:
             if document == data["document"]:
                 continue
             digest = env.mod.canonical_hash(document)
+            if data["document"] is not None:
+                envelope = ("revision", "hash", "updated_at", "updated_by", "document")
+                data["history"] = [{key: data[key] for key in envelope}, *data["history"]]
             data.update(
                 document=document, hash=digest, revision=data["revision"] + 1,
-                updated_at="2026-12-02T00:00:00Z", updated_by="panel",
+                updated_at="2026-12-02T00:00:00Z",
+                updated_by="library" if owner in by_itself else "panel",
             )
             library["hashes"].setdefault(owner, {})[kind] = digest
             library["revisions"].setdefault(owner, {})[kind] = data["revision"]
@@ -588,6 +882,86 @@ def test_a_device_paired_on_the_older_build_has_the_homes_own_pages(env) -> None
         assert store.library_summary()["picks"][new]["menus"]["anywhere"] == MENU
     finally:
         del KINDS[new]
+
+
+def _parted(env) -> tuple[dict, dict]:
+    """Here the watch gets a menu of its own and its half of Lights another
+    name. What each device has, and what the older build makes of it: it reads
+    the library from before, so the watch's records become everybody's."""
+    _leave(env.mod, _older_library())
+    store = env.store_now()
+    _own_menu(store, WATCH, HOME)
+    document = _doc(env, WATCH)
+    _page(document, LIGHTS)["name"] = "Wrist"
+    _save(env, WATCH, document)
+    slots = [_slot(1, HOME)]
+    return _content(store), slots
+
+
+def test_what_the_older_build_changed_by_itself_is_put_back(env, caplog) -> None:
+    before, slots = _parted(env)
+
+    def change(library: dict) -> None:
+        library["pages"][LIGHTS]["name"] = "Wrist"
+        library["menus"][MENU]["sections"]["quickAction"]["slots"] = slots
+
+    _older_build_ran(env, change, by_itself=(PHONE,))
+    revisions = {kind: held[0] for kind, held in _on_disk()[PHONE].items()}
+    with caplog.at_level("WARNING"):
+        store = env.store_now()
+    assert _content(store) == before, "the iPhone has its own menu and page name again"
+    assert store.get(PHONE, "pages").revision > revisions["pages"], "and is told"
+    assert store.get(PHONE, "menus").revision > revisions["menus"]
+    picks = store.library_summary()["picks"]
+    assert picks[WATCH]["menus"]["anywhere"] != picks[PHONE]["menus"]["anywhere"] == MENU
+    [said] = [r.getMessage() for r in caplog.records]
+    assert "menus of Jesse's iPhone" in said
+    assert "as they were before it again" in said
+    files = _files()
+    caplog.clear()
+    env.store_now()
+    assert _files() == files and not caplog.records
+
+
+def test_what_a_person_changed_on_the_older_build_stays_and_is_named(env, caplog) -> None:
+    """The older build changed the iPhone's page by itself, then somebody
+    renamed Solo there: that record says what the person saw, so it stays."""
+    before, slots = _parted(env)
+
+    def itself(library: dict) -> None:
+        library["pages"][LIGHTS]["name"] = "Wrist"
+        library["menus"][MENU]["sections"]["quickAction"]["slots"] = slots
+
+    _older_build_ran(env, itself, by_itself=(PHONE,))
+    _older_build_ran(env, lambda library: library["pages"][SOLO].update(name="Solo 2"))
+    left = _on_disk()
+    with caplog.at_level("WARNING"):
+        store = env.store_now()
+    assert _records(store)[PHONE]["pages"] == left[PHONE]["pages"]
+    assert _page(_doc(env, PHONE), SOLO)["name"] == "Solo 2"
+    assert _content(store)[PHONE]["menus"] == before[PHONE]["menus"], "nobody touched the menu"
+    assert _content(store)[WATCH] == before[WATCH]
+    said = " ".join(r.getMessage() for r in caplog.records)
+    assert "stay so" in said and "put back" not in said
+
+
+def test_a_watch_the_older_build_took_for_new_keeps_what_it_got_there(env) -> None:
+    """That build gave its page a new id, which its complications name by
+    now, so it is not put back under the old one."""
+    _leave(env.mod, _older_library())
+    env.store_now()
+    fork = "AAAAAAAA-0000-4000-8000-0000000000C1"
+
+    def change(library: dict) -> None:
+        library["pages"][fork] = {**copy.deepcopy(library["pages"][HOME]), "id": fork}
+        library["picks"][WATCH]["pages"][0] = {"id": fork}
+        library["renames"] = {WATCH: {"pages": {HOME: fork}, "status_pages": {}}}
+
+    _older_build_ran(env, change, by_itself=(WATCH,))
+    before = _on_disk()
+    store = env.store_now()
+    assert _records(store) == before
+    assert _ids(_doc(env, WATCH)) == [fork, LIGHTS]
 
 
 def test_a_page_deleted_here_stays_deleted_when_the_older_build_never_ran(env) -> None:
@@ -883,10 +1257,10 @@ def test_a_record_that_cannot_be_folded_in_is_left_as_it_is(split, monkeypatch) 
     )
 
 
-def test_removing_the_integration_takes_both_library_files(split) -> None:
+def test_removing_the_integration_takes_every_library_file(split) -> None:
     asyncio.run(split.store.async_remove())
-    assert {LIBRARY_KEY, OLD_LIBRARY_KEY} <= set(_FakeStore.removed)
-    assert LIBRARY_KEY not in _FakeStore.files and OLD_LIBRARY_KEY not in _FakeStore.files
+    held = {LIBRARY_KEY, LIBRARY_COPY_KEY, OLD_LIBRARY_KEY}
+    assert held <= set(_FakeStore.removed) and not held & set(_FakeStore.files)
 
 
 def test_diagnostics_count_the_pages_of_each_kind(split) -> None:

@@ -1846,23 +1846,154 @@ def split_differences(
     return out
 
 
-def follow_older_menus(library: Mapping[str, Any], older: Mapping[str, Any]) -> dict[str, Any]:
+def kind_shown(
+    document: Any, owner_id: str, older: Mapping[str, Any] | None = None
+) -> str | None:
+    """The kind of device a ``pages`` document was made for, as far as the
+    document says, or None. For an owner nobody knows any more: taken for a
+    watch, an iPhone would lose its layout.
+
+    A map page or a tile only an iPhone draws says iPhone. Else, with
+    ``older``, the version 2 library the document was built from, the first
+    page that is not the same on both kinds and is here as one of them has it
+    says which."""
+    pages = _items(document, LIST_KEYS["pages"])
+    if any(_lone_kind(page) == IPHONE_KIND for page in pages if not _is_system_page(page)):
+        return IPHONE_KIND
+    here = {_key(page["id"]): _content(page) for page in pages}
+    for pick in (older or {}).get("picks", {}).get(owner_id, {}).get("pages", []):
+        page = older["pages"].get(pick["id"]) if "page" not in pick else None
+        held = here.get(_key(pick["id"]))
+        if page is None or held is None:
+            continue
+        shown = [kind for kind in DEVICE_KINDS if _same_content(stamp_page(page, kind), held)]
+        if len(shown) == 1:
+            return shown[0]
+    return None
+
+
+def to_own_kind(
+    library: Mapping[str, Any], owner_id: str, device_kind: str, kind_of: Callable[[str], str]
+) -> dict[str, Any]:
+    """``library`` with an owner that picks pages of the other kind off them:
+    a split that did not know what it is took it for the other kind. A page
+    only devices of ``device_kind`` pick becomes that kind's. Any other pick
+    goes, and the caller folds the owner's record in again as a first one,
+    which makes the page anew from what the device has."""
+    lib = copy.deepcopy(dict(library))
+    who = pickers(lib, "pages")
+    kept = []
+    for pick in lib["picks"][owner_id].get("pages", []):
+        if "page" not in pick and device_kind_of_item(lib, pick["id"]) != device_kind:
+            page_id = page_id_of_item(lib, pick["id"])
+            if find_page(lib, device_kind, page_id) is not None or any(
+                kind_of(owner) != device_kind for owner in who[pick["id"]]
+            ):
+                continue
+            lib["page_info"][pick["id"]]["device_kind"] = device_kind
+        kept.append(pick)
+    lib["picks"][owner_id]["pages"] = kept
+    return stamp_item_revisions(library, lib)
+
+
+def part_menus(
+    library: Mapping[str, Any],
+    documents: Mapping[str, Mapping[str, Any]],
+    names: Mapping[str, str],
+) -> dict[str, Any]:
+    """``library``, an earlier one than the devices' records are from, with
+    each device on a menu that holds what its ``menus`` document says
+    (``documents``, by owner). Done before the records are folded in: a
+    record does not say which menu it is, so the menu one device was given of
+    its own since would land in the one it shared before, on every device
+    that has that one.
+
+    A device whose menu holds what it has stays on it. The others go to a menu
+    that held just that already, else change their own when nobody stays on
+    it (devices that still have the same keep sharing it), else join the ones
+    that changed alike, else get a menu of their own, named with ``names``."""
+    lib = copy.deepcopy(dict(library))
+    for unit, keys in MENU_UNITS.items():
+        before = {
+            menu_id: copy.deepcopy(menu["sections"])
+            for menu_id, menu in lib["menus"].items()
+            if menu["kind"] == unit
+        }
+        left: list[tuple[str, str | None, dict[str, Any]]] = []
+        # The menus somebody has as they were, so nobody may change them.
+        settled: set[str | None] = set()
+        for owner in sorted({*lib["picks"], *documents}):
+            picked = lib["picks"].get(owner, {}).get("menus", {}).get(unit)
+            document = documents.get(owner, {})
+            sections = {k: document[k] for k in keys if isinstance(document.get(k), dict)}
+            if not sections or (picked is not None and before[picked] == sections):
+                settled.add(picked)
+                continue
+            menu_id = next((m for m, held in before.items() if held == sections), None)
+            if menu_id is None:
+                left.append((owner, picked, sections))
+                continue
+            settled.add(menu_id)
+            lib["picks"].setdefault(owner, {}).setdefault("menus", {})[unit] = menu_id
+        for owner, picked, sections in sorted(left, key=lambda entry: (entry[1] is None, entry[0])):
+            menu_id = None
+            if picked is not None:
+                if picked not in settled:
+                    lib["menus"][picked]["sections"] = copy.deepcopy(sections)
+                if lib["menus"][picked]["sections"] == sections:
+                    menu_id = picked
+            if menu_id is None:
+                menu_id = _menu_match(lib, unit, sections, None, _Links())
+            if menu_id is None:
+                menu_id = new_item_id()
+                lib["menus"][menu_id] = {
+                    "name": new_menu_name(lib, unit, names.get(owner)),
+                    "kind": unit,
+                    "sections": copy.deepcopy(sections),
+                }
+            settled.add(menu_id)
+            lib["picks"].setdefault(owner, {}).setdefault("menus", {})[unit] = menu_id
+    return stamp_item_revisions(library, lib)
+
+
+def raise_item_revisions(library: Mapping[str, Any], by: int) -> dict[str, Any]:
+    """``library`` with every item's revision ``by`` higher: more than an
+    editor can hold of a later copy of the library that was lost, so none
+    takes the page it has for the newest."""
+    lib = copy.deepcopy(dict(library))
+    for held in lib["item_revisions"].values():
+        for item_id in held:
+            held[item_id] += by
+    return lib
+
+
+def follow_older_menus(
+    library: Mapping[str, Any], older: Mapping[str, Any], unchanged: Container[str] = frozenset()
+) -> dict[str, Any]:
     """``library`` with every device on the menus an older build left it on
     (``older`` is its version 2 file, read again after a time back on that
     build). Done before the records are folded in: a record says what a menu
     holds and not which one it is, so the menu a device got of its own there
     would land in the one it shares here, on every device that has that one.
     A menu it is put on holds what the older build's does, which is what its
-    devices were sent last."""
+    devices were sent last.
+
+    A device in ``unchanged`` (nobody changed its menus there) keeps the menu
+    it has here, unless the older build made the one it left it on. That build
+    never heard of a menu made here, so it puts such a device back on the one
+    it shared before."""
     lib = copy.deepcopy(dict(library))
     index = _index(lib["menus"])
+    held_here = set(index)
     for owner, held in older["picks"].items():
         now = lib["picks"].get(owner, {}).get("menus", {})
         there = held.get("menus", {})
         if all(_key(now.get(unit)) == _key(there.get(unit)) for unit in MENU_UNITS):
             continue
-        picks: dict[str, str] = {}
+        picks: dict[str, str] = dict(now) if owner in unchanged else {}
         for unit, menu_id in there.items():
+            if unit in picks and _key(menu_id) in held_here:
+                continue
             stored = picks[unit] = index.setdefault(_key(menu_id), menu_id)
             if _key(now.get(unit)) == _key(stored):
                 continue

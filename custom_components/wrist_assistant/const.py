@@ -210,6 +210,10 @@ WATCH_CONFIG_STORAGE_VERSION = 1
 # version, the first whose pages are for one kind of device.
 WATCH_LIBRARY_STORAGE_KEY = "wrist_assistant.library_v3"
 WATCH_LIBRARY_STORAGE_VERSION = 1
+# A second copy of that file, written some minutes after it. Read only when the
+# library's own file is gone (Home Assistant sets one it cannot parse aside),
+# for what no device's record says: a page's looks and what is on no device.
+WATCH_LIBRARY_COPY_STORAGE_KEY = "wrist_assistant.library_v3_copy"
 # The library of the builds before that (versions 1 and 2), where one page
 # served a watch and an iPhone. Never written: it is the backup from before the
 # pages were split, and what such a build reads when it is put back. Keep it

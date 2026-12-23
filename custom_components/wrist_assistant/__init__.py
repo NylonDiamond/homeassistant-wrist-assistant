@@ -1090,6 +1090,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         device_name=_device_name,
         rename_pages=_rename_pages,
         clear_page=_clear_page,
+        any_paired=lambda: bool(widget_secret_store.all_watch_ids),
     )
     await watch_config_store.async_load()
     # Custom complications ride the watch's long-poll: the owner's store
