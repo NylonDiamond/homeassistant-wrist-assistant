@@ -345,6 +345,9 @@ export const editorStackStyles = css`
   .pe-layout.cols-1 .pb-tray { max-height: 52vh; padding: 10px 10px 12px; }
   .layout.pe-layout.cols-1.pe-sheeted.pe-peek > .column.inspector { overflow: hidden; box-shadow: 0 -12px 30px -14px rgb(0 0 0 / .6); }
   .pe-peek .pe-sheet-bar { border-bottom: 0; cursor: pointer; }
+  /* The device is as wide as the phone: the Screen 1 mark beside it would be
+     cut, so its line stays without the words. */
+  .pe-layout.cols-1 .pe-screen-end > b { display: none; }
   .pe-peek .pe-stage-area > .pe-dock-area { display: none; }
   button.pe-sheet-edit { flex: none; height: 36px; margin: 0; padding: 0 16px; border: 0; border-radius: 11px; background: var(--mint); color: light-dark(#fff, #123129); font: 610 14px/1 var(--wa-font); cursor: pointer; }
   button.pe-sheet-edit:focus-visible { outline: none; box-shadow: var(--wa-ring); }
