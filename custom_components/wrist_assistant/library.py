@@ -2341,6 +2341,12 @@ def create_item(
     if kind == "pages" and _is_system_page(content):
         raise LibraryError("invalid", "a system page is never a library item")
     if kind == "pages":
+        if device_kind is None:
+            raise LibraryError(
+                "invalid",
+                "a page is for one kind of device now, and this panel is older than "
+                "that: reload the panel to make one",
+            )
         _check_device_kind(device_kind)
     new_id = str(content["id"])
     if _key(new_id) in _document_index(library, kind, device_kind or WATCH_KIND):

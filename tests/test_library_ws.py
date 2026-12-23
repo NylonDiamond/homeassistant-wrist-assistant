@@ -696,6 +696,21 @@ def test_a_page_is_saved_only_by_a_panel_that_knows_its_kind(ctx) -> None:
     )["revision"] == 2
 
 
+def test_what_an_older_panel_sends_gets_past_home_assistants_own_check(ctx) -> None:
+    """A tab open since 3.2.0 sends knows_screens with every save. Home
+    Assistant refuses a key a command does not name before the command runs,
+    in words nobody can use, and would keep out its menus and status pages."""
+    known = {marker.args[0] for marker in ctx.ws.ws_library_item_save.schema}
+    assert {"kind", "item_id", "base_revision", "document", "knows_screens"} <= known
+
+
+def test_an_older_panel_is_told_to_reload_to_make_a_page(ctx) -> None:
+    page = {"id": "NEW", "name": "New", "items": []}
+    ask = {"kind": "pages", "document": {"schemaVersion": 1, "pages": [page]}}
+    [(_, code, message)] = _run(ctx, ctx.ws.ws_library_item_create, **ask).errors
+    assert code == "invalid" and "reload the panel" in message
+
+
 def test_item_save_answers_the_new_revision_and_writes_the_pickers(ctx) -> None:
     ctx.store.library_pick(WATCH_2, "pages", LIGHTS, on=True)
     before = {o: ctx.store.get(o, "pages").revision for o in (WATCH, WATCH_2)}

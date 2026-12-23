@@ -1202,6 +1202,10 @@ def ws_library_item(
         vol.Required("document"): dict,
         vol.Optional("knows_kinds", default=False): bool,
         vol.Optional("knows_styles", default=False): bool,
+        # Read no more. A tab open since before pages had a kind sends it with
+        # every save, and has to get past here to be told to reload, or to
+        # save a menu or a status page as it always could.
+        vol.Optional("knows_screens"): bool,
     }
 )
 @callback

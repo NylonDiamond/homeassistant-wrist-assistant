@@ -47,6 +47,17 @@ PHONE_HASH = "a" * 64
 CONFLICT_REVISION = re.compile(r"^stored revision is (\d+)")
 
 
+def _keep_schema(schema: dict):
+    """``websocket_api.websocket_command``: the handler as it is, with what
+    Home Assistant would check a message against as ``schema``."""
+
+    def keep(func):
+        func.schema = schema
+        return func
+
+    return keep
+
+
 class _Marker:
     """``vol.Required``: a hashable schema dict key."""
 
@@ -159,7 +170,7 @@ def env():
             async_register_command=lambda hass, func: None,
             event_message=_event_message,
             require_admin=lambda func: func,
-            websocket_command=lambda schema: (lambda func: func),
+            websocket_command=_keep_schema,
         )
         _stub("voluptuous", Required=_Marker, Optional=_Marker)
         _stub(f"{_PKG}.const", DOMAIN=DOMAIN)
