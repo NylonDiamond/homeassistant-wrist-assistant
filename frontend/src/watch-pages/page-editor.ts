@@ -31,6 +31,11 @@
 // hands its symbol provider in through `icons`, and tells of glyphs arriving
 // through `iconsTick`.
 //
+// Parts of this element are modules of their own, each a function or a
+// controller of it: the settings sheet (`editor-sheet.ts`). Each lists what
+// it reads and sets here in its host type, so a member without `private` is
+// one a part uses. The state and the undo steps stay here.
+//
 // Part 3c's two views, the tile settings and the Add tile dialog, are
 // modules of their own (`tile-settings.ts`, `add-tile.ts`) that this element
 // calls with a host (`editor-host.ts`). They draw with the panel's field rows
@@ -401,8 +406,9 @@ import {
 import { STAGE_FILL_MAX, type StageFillDrawing, StageFitWatch } from "./stage-fit.js";
 import { quickMenuEdits, tileHasQuickMenu } from "../watch-menus/tile-quick-menu.js";
 import type { MenuTargets } from "../watch-menus/model.js";
-import { FIND_FLASH_MS } from "./editor-shared.js";
+import { FIND_FLASH_MS, plural, tileIdOf } from "./editor-shared.js";
 import { pageEditorStyles } from "./editor-styles.js";
+import { followSheet, sheetOn, sheetPeeking, renderSheetBar } from "./editor-sheet.js";
 
 // The entry file asks whether a page draft holds edits before it lets the
 // person leave; it cannot import this chunk to find out, so the chunk tells it.
@@ -483,12 +489,8 @@ const ARRANGE_LOOK_H = 44;
 const LOOK_STATE_W = 84;
 /** The box the side card's head draws the selected tile in, CSS px. */
 const HEAD_TILE_BOX = { width: 112, height: 84 } as const;
-/** The settings sheet's tile, in its bar, on a one column editor. */
-const SHEET_TILE_BOX = { width: 60, height: 40 } as const;
 /** The tile at the top of its settings while it has no live one to drag on. */
 const BENCH_TILE_BOX = { width: 240, height: 150 } as const;
-/** The sheet as a bar at the foot only, CSS px. */
-const SHEET_PEEK = 74;
 /** The page bar's buttons, by what each opens. */
 type PageTray = "theme" | "background" | "title" | "more";
 const PAGE_TRAY_TITLES: Readonly<Record<PageTray, string>> = {
@@ -502,15 +504,6 @@ const COACH_KEY = "wa-page-editor-coach";
 function readCoachDone(): boolean {
   try { return globalThis.localStorage?.getItem(COACH_KEY) === "1"; } catch { return false; }
 }
-/** The settings sheet's half height, as a share of the editor's, and the
- * least it is: the stage keeps the rest. */
-const SHEET_HALF = 0.56;
-const SHEET_HALF_MIN = 280;
-/** The gap over the sheet, its top margin in `editorStackStyles`. */
-const SHEET_GAP = 12;
-/** Room left under the picked tile when the sheet is half up: above the
- * sheet the stage shows that tile and little else (Jesse, 2026-12-19). */
-const SHEET_TILE_ROOM = 14;
 const LOOK_STATE_H = 48;
 /** The watch's band stubs on the stage, each as a share of its screen's width. */
 const WATCH_BAND_RATIO = 0.1;
@@ -703,14 +696,6 @@ function errText(err: unknown): string {
 
 function errCode(err: unknown): string | undefined {
   return watchCommandError(err).code;
-}
-
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
-function tileIdOf(tile: WatchPageTile): string {
-  return typeof tile.id === "string" ? tile.id : "";
 }
 
 function sameRect(a: WatchRect, b: WatchRect): boolean {
@@ -960,7 +945,7 @@ export class WaPageEditor extends LitElement {
   private ownListAsked = false;
 
   @state() private selectedPageId?: string;
-  @state() private selectedTileId?: string;
+  @state() selectedTileId?: string;
   /** The tiles picked together (Cmd or Ctrl-click, Shift-click, Select all),
    * the complication editor's `multi`: two or more ids on the shown page, with
    * `selectedTileId` among them as the primary (the last one clicked, and the
@@ -1048,7 +1033,7 @@ export class WaPageEditor extends LitElement {
   private stageRefusal?: Note;
   /** The Add a tile view is open, in the settings column, for the selected
    * page. */
-  @state() private addTileOpen = false;
+  @state() addTileOpen = false;
   /** The Map page switch's question is open, for the page with this id: it
    * would remove the page's other tiles. */
   @state() private mapAsk?: string;
@@ -1058,10 +1043,10 @@ export class WaPageEditor extends LitElement {
   @state() private hostWidth = 0;
   private sizeObserver?: ResizeObserver;
   /** The settings sheet (a phone, a tile picked) pulled up to the bar. */
-  @state() private sheetFull = false;
+  @state() sheetFull = false;
   /** The sheet as a bar at the foot only: the tile picked for the person
    * when the page opened (`firstPickDue`), until they open it. */
-  @state() private sheetPeek = false;
+  @state() sheetPeek = false;
   /** Which of the page's settings is open under the page bar. */
   @state() private pageTray?: PageTray;
   /** The note on the stage that says a tile is clicked to edit it, until
@@ -1070,15 +1055,15 @@ export class WaPageEditor extends LitElement {
   /** A page was just opened: its first tile is picked once it is read. */
   private firstPickDue = false;
   /** The tile the sheet last brought into view on the stage. */
-  private sheetTileShown: string | undefined;
+  sheetTileShown: string | undefined;
   /** When the sheet's last drag ended, so the click that follows it on the
    * grabber does not also toggle the height. */
-  private sheetDragEnd = 0;
+  sheetDragEnd = 0;
   /** The sticky block at the top (the bar and a note under it) the observer
    * measures, and its height: written to `--pe-top-h` on the host for the
    * sticky columns under it, and kept here for the drag's auto-scroll. */
   private observedTop?: HTMLElement;
-  private topHeight = 0;
+  topHeight = 0;
 
   /** The symbol grids' state (open, searched, recent) for the modules'
    * symbol fields. Not the panel's: its changes must draw this element. */
@@ -1174,7 +1159,7 @@ export class WaPageEditor extends LitElement {
   }
 
   /** The page's draft, while there is a record to edit. */
-  private get draft(): WatchPagesDraft | undefined {
+  get draft(): WatchPagesDraft | undefined {
     const key = this.recordKey;
     if (key === undefined || this.record === undefined || this.record.revision <= 0) return undefined;
     return keptWatchPagesDraft(key);
@@ -1194,7 +1179,7 @@ export class WaPageEditor extends LitElement {
   /** Whether the page is being saved. The save belongs to the kept draft,
    * not to this element, so another page's save never shows here and an
    * element made during a save still knows of it. */
-  private get saving(): boolean {
+  get saving(): boolean {
     const key = this.recordKey;
     return (key !== undefined && (keptWatchPagesDraft(key)?.saving ?? false)) || quickMenuEdits.saving;
   }
@@ -1387,7 +1372,7 @@ export class WaPageEditor extends LitElement {
     }
     this.observeTop();
     fitFolds(this.renderRoot.querySelector<HTMLElement>(".pe-layout > .column.inspector"), this.uiState, () => this.requestUpdate());
-    this.followSheet();
+    followSheet(this);
     if (this.revealTile) {
       this.revealTile = false;
       // On every picture that draws it: an added tile lands last on both.
@@ -1473,13 +1458,13 @@ export class WaPageEditor extends LitElement {
   }
 
   /** Whether several tiles are picked together. */
-  private get multiPicked(): boolean {
+  get multiPicked(): boolean {
     return this.multi.size >= 2;
   }
 
   /** The page's tile ids in reading order, each once; tiles with no id are
    * left out, since no edit can name them. */
-  private readingIds(page: WatchPage): string[] {
+  readingIds(page: WatchPage): string[] {
     const seen = new Set<string>();
     const ids: string[] = [];
     for (const tile of tilesInReadingOrder(page)) {
@@ -1493,7 +1478,7 @@ export class WaPageEditor extends LitElement {
 
   /** The picked tiles' ids in reading order: the pick of several, else the
    * selected tile, else none. */
-  private pickedIds(page: WatchPage | undefined = this.currentPage()): string[] {
+  pickedIds(page: WatchPage | undefined = this.currentPage()): string[] {
     if (page === undefined) return [];
     if (this.multi.size === 0) {
       const id = this.selectedTileId;
@@ -1563,12 +1548,12 @@ export class WaPageEditor extends LitElement {
     this.setPick(ids, this.selectedTileId ?? ids[0]);
   }
 
-  private currentPage(): WatchPage | undefined {
+  currentPage(): WatchPage | undefined {
     const document = this.draft?.document;
     return document === undefined || this.selectedPageId === undefined ? undefined : findWatchPage(document, this.selectedPageId);
   }
 
-  private tileOn(page: WatchPage, tileId: string): WatchPageTile | undefined {
+  tileOn(page: WatchPage, tileId: string): WatchPageTile | undefined {
     return watchPageTiles(page).find((t) => sameWatchId(t.id, tileId));
   }
 
@@ -1581,7 +1566,7 @@ export class WaPageEditor extends LitElement {
   }
 
   /** Select one tile, or none; a pick of several collapses to it. */
-  private selectTile(tileId: string | undefined): void {
+  selectTile(tileId: string | undefined): void {
     const wasMulti = this.multi.size > 0;
     if (wasMulti) this.multi = new Set();
     // A tile picked by the person opens its settings, and the note that
@@ -1593,7 +1578,7 @@ export class WaPageEditor extends LitElement {
     this.selectedTileId = tileId;
   }
 
-  private endCoach(): void {
+  endCoach(): void {
     if (this.coachDone) return;
     this.coachDone = true;
     try { globalThis.localStorage?.setItem(COACH_KEY, "1"); } catch { /* a private window */ }
@@ -1621,7 +1606,7 @@ export class WaPageEditor extends LitElement {
 
   /** A tile's button, on the picture it was last pressed on where it is
    * drawn there, else on the first picture that draws it. */
-  private tileButton(tileId: string): HTMLElement | null {
+  tileButton(tileId: string): HTMLElement | null {
     const tile = `.pe-tile[data-tile="${CSS.escape(tileId)}"]`;
     return this.renderRoot.querySelector<HTMLElement>(`.pe-screen[data-screen="${this.clickedScreen}"] ${tile}`)
       ?? this.renderRoot.querySelector<HTMLElement>(tile);
@@ -2000,7 +1985,7 @@ export class WaPageEditor extends LitElement {
    * the watch's own status pages in place of the phone's list when Home
    * Assistant holds them, and the home's HTTP actions ahead of the phone's
    * (`http-library.ts`). The same object while none of them changed. */
-  private get pickerCatalog(): WatchCatalog | undefined {
+  get pickerCatalog(): WatchCatalog | undefined {
     const memo = this.pickerCatalogMemo;
     const record = this.statusPagesRecord;
     const library = this.httpLibrary;
@@ -2248,7 +2233,7 @@ export class WaPageEditor extends LitElement {
     return icons;
   }
 
-  private openAddTile(): void {
+  openAddTile(): void {
     const page = this.currentPage();
     if (this.busy || this.editingOff() || page === undefined || isSmartWatchPage(page) || isMapWatchPage(page)) return;
     this.pickerOpen = false;
@@ -3688,7 +3673,7 @@ export class WaPageEditor extends LitElement {
 
   /** Whether the editor is one column: the measured width, or Home
    * Assistant saying it is a phone. Before the first measurement it is not. */
-  private get stacked(): boolean {
+  get stacked(): boolean {
     return this.narrow || (this.hostWidth > 0 && this.hostWidth <= PE_STACK_WIDTH);
   }
 
@@ -3953,9 +3938,9 @@ export class WaPageEditor extends LitElement {
     // A theme pointed at in the page's settings draws the stage in it.
     const drawnPage = page === undefined ? undefined : watchTriedPage(this.uiState, document, this.selectedPageId) ?? page;
     const stage = drawnPage ? this.renderStage(drawnPage, pages, owner, tile) : undefined;
-    const sheet = page !== undefined && this.sheetOn(page);
+    const sheet = page !== undefined && sheetOn(this, page);
     const columns = this.stacked ? "cols-1" : this.splitLook ? "pe-wide split-look" : "pe-wide";
-    return html`<div class="layout pe-layout ${columns}${sheet ? " pe-sheeted" : ""}${sheet && this.sheetPeeking ? " pe-peek" : ""}"
+    return html`<div class="layout pe-layout ${columns}${sheet ? " pe-sheeted" : ""}${sheet && sheetPeeking(this) ? " pe-peek" : ""}"
       style=${`${this.inspectorColumnStyle()}${this.duoGapStyle()}`} @pointerdown=${this.onLayoutPress} @keydown=${this.onLayoutKey}>
       <div class="column canvas">
         ${page === undefined ? nothing : this.renderPageBar(page, stage?.settings ?? [])}
@@ -3965,7 +3950,7 @@ export class WaPageEditor extends LitElement {
       </div>
       ${this.renderGutter()}
       <div class="column inspector card">
-        ${sheet && page !== undefined ? this.renderSheetBar(page, tile) : nothing}
+        ${sheet && page !== undefined ? renderSheetBar(this, page, tile) : nothing}
         ${page ? this.renderInspector(page, tile, pages) : nothing}
       </div>
     </div>`;
@@ -4078,7 +4063,7 @@ export class WaPageEditor extends LitElement {
   }
 
   /** Whether the page holds manually placed tiles we can edit here. */
-  private editableTilePage(page: WatchPage): boolean {
+  editableTilePage(page: WatchPage): boolean {
     return !isSmartWatchPage(page) && !isMapWatchPage(page) && !this.editingOff(page);
   }
 
@@ -5985,205 +5970,6 @@ export class WaPageEditor extends LitElement {
     </div>`;
   }
 
-  // ── the settings sheet (a phone) ───────────────────────────────────────
-
-  /**
-   * Whether the settings are a sheet over the stage (Jesse's pick B,
-   * 2026-12-19): on a one column editor while a tile, a pick of several or
-   * Add a tile is open. The stage stays in sight above it, so a change shows
-   * on the tile at once; the page's own settings stay under the stage.
-   */
-  private sheetOn(page: WatchPage): boolean {
-    if (!this.stacked || this.barHost !== undefined) return false;
-    if (this.addTileOpen) return true;
-    return this.selectedTileId !== undefined && this.tileOn(page, this.selectedTileId) !== undefined;
-  }
-
-  /** The sheet's half and full heights, CSS px, from the editor's. Full
-   * reaches up to the bar, less the gap the sheet keeps over the stage.
-   * Half leaves the picked tile in sight under the bar and no more (the tile
-   * is brought up there, `followSheet`); with no tile, Add a tile, it is a
-   * share of the editor. */
-  private sheetHeights(): { half: number; full: number } {
-    const full = Math.max(SHEET_HALF_MIN, this.clientHeight - this.topHeight - SHEET_GAP);
-    const id = this.addTileOpen ? undefined : this.selectedTileId;
-    const tile = id === undefined ? null : this.tileButton(id);
-    const tileH = tile === null ? 0 : Math.ceil(tile.getBoundingClientRect().height);
-    const half = tileH > 0 ? full - tileH - SHEET_TILE_ROOM : Math.round(this.clientHeight * SHEET_HALF);
-    return { half: Math.min(full, Math.max(SHEET_HALF_MIN, half)), full };
-  }
-
-  /** Close the sheet: Add a tile closes, else the tile is let go. */
-  /** The sheet is a bar at the foot: a tile was picked for the person. */
-  private get sheetPeeking(): boolean {
-    return this.sheetPeek && !this.addTileOpen && !this.multiPicked;
-  }
-
-  /** Bring the sheet up from its bar. */
-  private openSheet(): void {
-    this.sheetPeek = false;
-    this.endCoach();
-  }
-
-  /** In the sheet, go to a part of the tile's settings. */
-  private sheetJump(selector: string): void {
-    const column = this.renderRoot.querySelector<HTMLElement>(".pe-layout > .column.inspector");
-    const to = column?.querySelector<HTMLElement>(selector);
-    if (column === null || column === undefined || to === null || to === undefined) return;
-    const bar = column.querySelector<HTMLElement>(".pe-sheet-bar");
-    const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
-    const top = column.scrollTop + to.getBoundingClientRect().top - column.getBoundingClientRect().top - (bar?.offsetHeight ?? 0) - 8;
-    column.scrollTo({ top: Math.max(0, top), behavior: reduced ? "auto" : "smooth" });
-  }
-
-  private closeSheet(): void {
-    this.sheetFull = false;
-    this.sheetPeek = false;
-    if (this.addTileOpen) this.addTileOpen = false;
-    else this.selectTile(undefined);
-  }
-
-  /**
-   * The sheet's bar, which stays at its top while the settings scroll: the
-   * grabber (a press makes the sheet taller or shorter, a drag moves it and
-   * a drag down closes it), then the tile, small and live, with its name,
-   * Add a tile, the tiles before and after it in reading order, and Close.
-   */
-  private renderSheetBar(page: WatchPage, tile: WatchPageTile | undefined): TemplateResult {
-    const adding = this.addTileOpen;
-    const picked = this.multiPicked ? this.pickedIds(page) : [];
-    const one = !adding && picked.length < 2 ? tile : undefined;
-    const ids = one === undefined ? [] : this.readingIds(page);
-    const at = one === undefined ? -1 : ids.findIndex((id) => sameWatchId(id, tileIdOf(one)));
-    const name = adding ? "Add a tile"
-      : picked.length >= 2 ? plural(picked.length, "tile", "tiles")
-      : one === undefined ? ""
-      : watchPreviewTileLabel(one, { states: this.hass?.states, pages: this.draft === undefined ? [] : watchPagesOf(this.draft.document), catalog: this.pickerCatalog })
-        || tileKindLabel(tileKind(tileEntityId(one)));
-    const step = (by: number) => {
-      const next = ids[at + by];
-      if (next !== undefined) this.selectTile(next);
-    };
-    const full = this.sheetFull;
-    // As a bar at the foot: the tile, its name and Edit, which brings the
-    // sheet up. A press on the grabber does the same.
-    if (this.sheetPeeking && one !== undefined) {
-      return html`<div class="pe-sheet-bar peek" @pointerdown=${this.onSheetGrab}>
-        <button type="button" class="pe-sheet-grab" aria-label="Open the tile's settings" title="Open the tile's settings"
-          @click=${() => { if (Date.now() - this.sheetDragEnd > 300) this.openSheet(); }}><i aria-hidden="true"></i></button>
-        <div class="pe-sheet-row">
-          <span class="pe-pin-pic" aria-hidden="true">${this.renderLookStateFace(page, one, undefined, SHEET_TILE_BOX)}</span>
-          <b class="pe-sheet-name">${name}</b>
-          <button type="button" class="pe-sheet-edit" title="Open this tile's settings" @click=${() => this.openSheet()}>Edit</button>
-        </div>
-      </div>`;
-    }
-    const jumps: readonly (readonly [string, string])[] = one === undefined ? [] : [
-      ["The tile", ".ts-tab-head"], ["What it does", '.ff[data-fit="tile-fold:tap"]'], ["How it looks", '.ff[data-fit="tile-fold:look"]'],
-    ];
-    return html`<div class="pe-sheet-bar" @pointerdown=${this.onSheetGrab}>
-      <button type="button" class="pe-sheet-grab" aria-label=${full ? "Make the settings shorter" : "Make the settings taller"}
-        title=${full ? "Shorter, to see the page" : "Taller, for more settings"}
-        @click=${() => { if (Date.now() - this.sheetDragEnd > 300) this.sheetFull = !full; }}><i aria-hidden="true"></i></button>
-      ${jumps.length === 0 ? nothing : html`<nav class="pe-sheet-jump" aria-label="Go to a part of the settings">
-        ${jumps.map(([label, to]) => html`<button type="button" class="pe-sheet-j" @click=${() => this.sheetJump(to)}>${label}</button>`)}
-      </nav>`}
-      <div class="pe-sheet-row">
-        ${one === undefined ? nothing : html`<span class="pe-pin-pic" aria-hidden="true">${this.renderLookStateFace(page, one, undefined, SHEET_TILE_BOX)}</span>`}
-        <b class="pe-sheet-name">${name}</b>
-        ${adding || !this.editableTilePage(page) ? nothing : html`<button type="button" class="pe-sheet-btn pe-sheet-add" title="Add a tile to this page" aria-label="Add a tile"
-          ?disabled=${this.saving} @click=${() => this.openAddTile()}>${uiIcon("plus")}</button>`}
-        ${at < 0 ? nothing : html`<button type="button" class="pe-sheet-btn" title="The tile before" aria-label="The tile before"
-            ?disabled=${at <= 0} @click=${() => step(-1)}>${uiIcon("left")}</button>
-          <button type="button" class="pe-sheet-btn" title="The tile after" aria-label="The tile after"
-            ?disabled=${at >= ids.length - 1} @click=${() => step(1)}>${uiIcon("right")}</button>`}
-        <button type="button" class="pe-sheet-btn pe-sheet-close" title=${adding ? "Close Add a tile" : "Back to the page (Esc)"} aria-label="Close"
-          @click=${() => this.closeSheet()}>${uiIcon("close")}</button>
-      </div>
-    </div>`;
-  }
-
-  /** A press on the sheet's bar, away from its buttons (the grabber
-   * aside), drags the sheet. Let go, it settles at half or full height, or
-   * closes when dragged well under half. */
-  private onSheetGrab = (e: PointerEvent): void => {
-    if (e.button !== 0 || !e.isPrimary) return;
-    const target = e.target as Element;
-    if (target.closest("button:not(.pe-sheet-grab)") !== null) return;
-    const sheet = (e.currentTarget as HTMLElement).closest<HTMLElement>(".column.inspector");
-    if (sheet === null) return;
-    const startY = e.clientY;
-    const startH = sheet.getBoundingClientRect().height;
-    const { half, full } = this.sheetHeights();
-    let moved = false;
-    const move = (m: PointerEvent) => {
-      if (m.pointerId !== e.pointerId) return;
-      const dy = m.clientY - startY;
-      if (!moved && Math.abs(dy) < 6) return;
-      moved = true;
-      sheet.classList.add("dragging");
-      sheet.style.height = `${Math.round(Math.max(96, Math.min(full, startH - dy)))}px`;
-    };
-    const end = (u: PointerEvent) => {
-      if (u.pointerId !== e.pointerId) return;
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", end);
-      window.removeEventListener("pointercancel", end);
-      if (!moved) return;
-      this.sheetDragEnd = Date.now();
-      const height = sheet.getBoundingClientRect().height;
-      sheet.classList.remove("dragging");
-      sheet.style.removeProperty("height");
-      if (u.type === "pointercancel") return;
-      if (this.sheetPeeking) {
-        // Pulled up from the bar at the foot: open, at the height let go at.
-        if (height > SHEET_PEEK + 40) {
-          this.openSheet();
-          this.sheetFull = height > (half + full) / 2;
-        }
-        return;
-      }
-      if (height < half * 0.62) this.closeSheet();
-      else this.sheetFull = height > (half + full) / 2;
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
-  };
-
-  /**
-   * After a draw: say on the host whether the sheet is up and how tall, for
-   * its rules and for the scroll padding that keeps a tile brought into view
-   * clear of it, and bring a newly picked tile into view above it.
-   */
-  private followSheet(): void {
-    const page = this.currentPage();
-    const on = page !== undefined && this.sheetOn(page);
-    const { half, full } = this.sheetHeights();
-    this.toggleAttribute("sheeted", on);
-    const peek = on && this.sheetPeeking;
-    this.style.setProperty("--pe-sheet-h", `${peek ? SHEET_PEEK : this.sheetFull ? full : half}px`);
-    if (!on) this.sheetFull = false;
-    // A tile waiting in the bar at the foot is not brought up: the page
-    // stays where it is until its settings are opened.
-    const id = on && !peek && !this.addTileOpen ? this.selectedTileId : undefined;
-    if (id === this.sheetTileShown) return;
-    this.sheetTileShown = id;
-    if (id === undefined) return;
-    const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
-    // Up under the bar, where the half sheet leaves it room. The editor is
-    // scrolled itself: scrollIntoView also slid the whole page up in Safari
-    // on an iPhone, taking the panel's tabs off the top and leaving a blank
-    // under the sheet (Jesse, 2026-12-19).
-    requestAnimationFrame(() => {
-      const tile = this.tileButton(id);
-      const bar = this.renderRoot.querySelector<HTMLElement>(".pe-top");
-      if (tile === null || bar === null) return;
-      const by = tile.getBoundingClientRect().top - bar.getBoundingClientRect().bottom - 4;
-      if (Math.abs(by) >= 1) this.scrollBy({ top: by, behavior: reduced ? "auto" : "smooth" });
-    });
-  }
-
   /** The tile's Quick menu under Interaction (`wa-tile-quick-menu`): the
    * Entity quick menu its entity opens on the page's devices. Nothing for a
    * tile with no entity. Never drawn on the previews. */
@@ -6552,7 +6338,7 @@ export class WaPageEditor extends LitElement {
    * states; in the state the previews show when `state` is undefined. As a
    * look's card, the one drawn before stands while a drag runs.
    */
-  private renderLookStateFace(page: WatchPage, tile: WatchPageTile, state: string | undefined, box: { width: number; height: number } = { width: LOOK_STATE_W, height: LOOK_STATE_H }): TemplateResult | typeof nothing {
+  renderLookStateFace(page: WatchPage, tile: WatchPageTile, state: string | undefined, box: { width: number; height: number } = { width: LOOK_STATE_W, height: LOOK_STATE_H }): TemplateResult | typeof nothing {
     const cacheKey = `${tileIdOf(tile)}:state:${state ?? ""}:${box.width}x${box.height}`;
     if (this.gesture?.started === true) {
       const kept = this.arrangeLookPictures.get(cacheKey);
