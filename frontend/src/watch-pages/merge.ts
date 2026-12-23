@@ -1041,8 +1041,8 @@ const UUID_FORM = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-
 const WATCH_INT_MIN = -(2 ** 31);
 const WATCH_INT_MAX = 2 ** 31 - 1;
 
-/** The types whose required keys must all be present, even those with a
- * default (`DynamicPageConfig`'s eight keys). */
+/** The types nothing is put back in (`withRequiredTileKeys`), so what misses is
+ * said: a smart page's eight keys are chosen in the panel. */
 const EVERY_REQUIRED_KEY_TYPES: ReadonlySet<string> = new Set(["dynamicPage"]);
 
 /** What to do about a smart page rule the panel cannot show (no domain as
@@ -1114,21 +1114,19 @@ function valueProblem(type: string, spec: ValueSpec, value: unknown, where: stri
 /** Every known key of an object of a `page-keys.json` type, into
  * `problems`. `where` names the object. Lists of pages and tiles are left to
  * `checkWatchPagesValues`, which names their elements. `nested` marks an
- * object reached through a key's `ref` (a music hub preset, a color rule):
- * there a required key with no `default` must be present, as the watch's
- * synthesized decoder needs it. In a smart page's `dynamicConfig` every
- * required key must be present, defaults and all: its decoder is
- * synthesized too, and reads none of them as absent. */
+ * object reached through a key's `ref` (a music hub preset, a color rule, a
+ * group's look): there every required key must be present, defaults and all,
+ * as the apps' synthesized decoders read none of them as absent. One short
+ * group makes an app read no page at all. */
 function checkObjectValues(typeName: string, object: JsonObject, where: string, problems: string[], nested = false): void {
   const keys = VALUE_TYPES.types[typeName]?.keys;
   if (keys === undefined) return;
-  const everyRequired = EVERY_REQUIRED_KEY_TYPES.has(typeName);
   for (const [key, spec] of Object.entries(keys)) {
     if (key === PAGES_KEY && typeName === "document") continue;
     if (key === ITEMS_KEY && typeName === "page") continue;
     const value = present(own(object, key));
     if (value === undefined) {
-      if (nested && spec.required === true && (everyRequired || !Object.hasOwn(spec, "default"))) {
+      if (nested && spec.required === true) {
         problems.push(`${where}: ${key} is missing.${skippedRule(typeName, key, false) ? ` ${SKIPPED_RULE_HINT}` : ""}`);
       }
       continue;
@@ -1178,8 +1176,8 @@ function tileLabel(index: number, tile: JsonObject): string {
  * same in JSON, a whole number within the watch's 32 bit `Int`, a UUID key
  * in the 8-4-4-4-12 hex form, a color one the phone writes (`""` only where
  * the key says `empty`), each element of a list or map, each direction of a
- * slide map, and inside an object entry (a music hub preset, a smart page's
- * rule) every required key that has no default. A smart page's
+ * slide map, and inside an object entry (a music hub preset, a color rule, a
+ * smart page's rule) every required key. A smart page's
  * `dynamicConfig` must hold all eight of its keys, and its rules, their
  * `tileStyle` included, are checked key by key like a tile; a rule the
  * Rules card cannot show says how to get rid of it. Keys it does not
@@ -1201,37 +1199,64 @@ export function requiredTileKeyDefault(key: string): unknown {
   return spec?.required === true && Object.hasOwn(spec, "default") ? spec.default : undefined;
 }
 
+/** An object of a `page-keys.json` type with every required key that has a
+ * default put back, in it when `itself` says so and in every object inside it.
+ * The same object when nothing was missing. */
+function withRequiredKeys(typeName: string, object: JsonObject, itself: boolean): JsonObject {
+  if (EVERY_REQUIRED_KEY_TYPES.has(typeName)) return object;
+  let next = object;
+  const set = (key: string, value: unknown) => {
+    if (next === object) next = { ...object };
+    put(next, key, value);
+  };
+  for (const [key, spec] of Object.entries(VALUE_TYPES.types[typeName]?.keys ?? {})) {
+    const value = present(own(object, key));
+    if (value === undefined) {
+      if (itself && spec.required === true && Object.hasOwn(spec, "default")) set(key, structuredClone(spec.default));
+      continue;
+    }
+    const ref = spec.ref;
+    // A page's tiles are walked by the caller.
+    if (ref === undefined || ref === "tile" || ref === "page") continue;
+    const whole = (element: unknown): unknown => (isJsonObject(element) ? withRequiredKeys(ref, element, true) : element);
+    if (Array.isArray(value)) {
+      const list = value.map(whole);
+      if (list.some((element, i) => element !== value[i])) set(key, list);
+    } else if (isJsonObject(value)) {
+      if (spec.type !== "map") {
+        const inside = whole(value);
+        if (inside !== value) set(key, inside);
+      } else if (Object.values(value).some((element) => whole(element) !== element)) {
+        set(key, Object.fromEntries(Object.entries(value).map(([name, element]) => [name, whole(element)])));
+      }
+    }
+  }
+  return next;
+}
+
 /**
  * The document with every required tile key that has a default put back
- * where a tile lacks it (absent or `null`), so the phone and the watch can
- * decode it. The same object when no tile lacks one, so a caller can tell
+ * where a tile lacks it (absent or `null`), and in the objects inside a tile
+ * and a page (a color rule, Show when, a group's look), so the phone and the
+ * watch can decode it. The same object when no tile lacks one, so a caller can tell
  * nothing changed. Run on every save (`saveWatchPagesDraft`): an edit that
  * removed such a key (Reset tile once did, on 2026-10-26) would otherwise
  * leave both devices on their last copy.
  */
 export function withRequiredTileKeys(document: WatchPagesDocument): WatchPagesDocument {
-  const keys = VALUE_TYPES.types.tile?.keys ?? {};
-  const required = Object.entries(keys).filter(([, spec]) => spec.required === true && Object.hasOwn(spec, "default"));
   const pages = own(document as unknown as JsonObject, PAGES_KEY);
   if (!Array.isArray(pages)) return document;
   let changed = false;
   const nextPages = pages.map((page: unknown) => {
     if (!isJsonObject(page)) return page;
+    let next = withRequiredKeys("page", page, false);
     const items = own(page, ITEMS_KEY);
-    if (!Array.isArray(items)) return page;
-    let pageChanged = false;
-    const nextItems = items.map((tile: unknown) => {
-      if (!isJsonObject(tile)) return tile;
-      const missing = required.filter(([key]) => present(own(tile, key)) === undefined);
-      if (missing.length === 0) return tile;
-      pageChanged = true;
-      const next: JsonObject = { ...tile };
-      for (const [key, spec] of missing) put(next, key, structuredClone(spec.default));
-      return next;
-    });
-    if (!pageChanged) return page;
-    changed = true;
-    return { ...page, [ITEMS_KEY]: nextItems };
+    if (Array.isArray(items)) {
+      const nextItems = items.map((tile: unknown) => (isJsonObject(tile) ? withRequiredKeys("tile", tile, true) : tile));
+      if (nextItems.some((tile, i) => tile !== items[i])) next = { ...next, [ITEMS_KEY]: nextItems };
+    }
+    if (next !== page) changed = true;
+    return next;
   });
   return changed ? ({ ...document, [PAGES_KEY]: nextPages } as WatchPagesDocument) : document;
 }

@@ -585,6 +585,25 @@ describe("the Pages tab", () => {
     expect((page.items as JsonObject[]).map((i) => i.entityId)).toEqual(["media_player.den"]);
   });
 
+  it("a pasted page is made whole first, and one the apps cannot read is not made", async () => {
+    const t = tab();
+    showTab(t, "all");
+    await t.ready();
+    t.call("toggleNew");
+    const rule = { id: "6F1C1E0A-0000-4000-8000-000000000003", state: "on", colorHex: "#FF0000" };
+    const paste = async (more: JsonObject) => {
+      const page = { id: "6F1C1E0A-0000-4000-8000-000000000001", name: "Hall", items: [{ id: "6F1C1E0A-0000-4000-8000-000000000002", entityId: "light.den", gridCol: 0, gridRow: 0, colSpan: 6, rowSpan: 4, stateColorRules: [rule], ...more }] };
+      t.el.pageForm = { ...(t.el.pageForm as object), name: "Hall", forKind: "watch", owners: [], start: "shared", shared: JSON.stringify({ houselitPage: 1, device: "watch", page, entities: {} }), sharedPicks: { "light.den": "light.den" }, busy: false };
+      await t.call("makePage");
+    };
+    await paste({ colSpan: "wide" });
+    expect(t.sentOf("library/item/create")).toHaveLength(0);
+    expect(t.whole()).toContain("Something in the page is not right");
+    await paste({});
+    const page = (t.sentOf("library/item/create")[0]!.document as { pages: JsonObject[] }).pages[0]!;
+    expect((page.items as JsonObject[])[0]!.stateColorRules).toEqual([{ ...rule, comparisonOperator: "eq" }]);
+  });
+
   it("New page from a page copies its tiles under new ids", async () => {
     const t = tab();
     showTab(t, "all");

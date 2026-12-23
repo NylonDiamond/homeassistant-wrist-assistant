@@ -1072,6 +1072,19 @@ describe("withRequiredTileKeys", () => {
     expect(tile.entityId).toBe("light.a");
     expect(withRequiredTileKeys(filled)).toBe(filled);
   });
+  it("does so in the objects inside a tile and a page too, which the save would else refuse", () => {
+    const id = "6F1C1E0A-0000-4000-8000-000000000002";
+    const short = doc({ id, entityId: "light.a", stateColorRules: [{ id, state: "on", colorHex: "#FF0000" }], showWhen: { entityId: "light.b", state: "on" } });
+    Object.assign((short.pages as JsonObject[])[0]!, { groups: [{ id }] });
+    const problems = checkWatchPagesValues(short).join(" ");
+    for (const key of ["comparisonOperator", "overlayStyle", "overlayColor", "backgroundPattern", "overlaySize"]) expect(problems).toContain(`${key} is missing`);
+    const filled = withRequiredTileKeys(short);
+    expect(checkWatchPagesValues(filled)).toEqual([]);
+    const page = (filled.pages as JsonObject[])[0]!;
+    expect(page.groups).toEqual([{ id, backgroundPattern: "none", overlayStyle: "none", overlayColor: "#FFFFFF", overlaySpeed: 1, overlayIntensity: 1, overlaySize: 1 }]);
+    expect((page.items as JsonObject[])[0]).toMatchObject({ stateColorRules: [{ state: "on", comparisonOperator: "eq" }], showWhen: { state: "on", comparisonOperator: "eq" } });
+    expect(withRequiredTileKeys(filled)).toBe(filled);
+  });
   it("finds nothing to put back in any shared fixture", () => {
     for (const dir of ["test/fixtures", "test/fixtures-transfer"]) {
       if (!existsSync(dir)) continue;

@@ -144,6 +144,7 @@ import { listTabStyles } from "./list-tab-styles.js";
 import { type WatchPage, isSmartWatchPage, tileLabel, watchPageName, watchPageTiles, watchPagesOf, watchScreenPage } from "./model.js";
 import { watchSkippedTileNames } from "./phone-tiles-model.js";
 import { newWatchPage, newWatchPageName } from "./edit.js";
+import { checkWatchPages, checkWatchPagesValues, withRequiredTileKeys } from "./merge.js";
 import { newMapWatchPage, watchMapPageFloorId, watchMapPageRefusal } from "./map-page.js";
 import { type HomeMapDocument } from "../home-map/model.js";
 import { homeMapRead } from "../home-map/store.js";
@@ -895,7 +896,13 @@ export class WaAllPages extends LitElement {
     }
     const document = newPageDocument(form, ctx, id, kind, laid);
     if (document === undefined) return { text: "Home Assistant is not connected." };
-    const made = await store.createItem("pages", document, kind);
+    // A pasted page can come from anywhere: a value the apps cannot read would
+    // stop every page of the device it is put on.
+    const whole = withRequiredTileKeys(document);
+    const problems = laid === undefined ? checkWatchPages(whole) : [];
+    if (laid === undefined && problems.length === 0) problems.push(...checkWatchPagesValues(whole));
+    if (problems.length > 0) return { text: `Something in the page is not right: ${problems.join(" ")}` };
+    const made = await store.createItem("pages", whole, kind);
     if (!made.ok) return { text: made.text };
     for (const ownerId of owners) await store.pick(ownerId, "pages", made.reply.id, true);
     return { id: made.reply.id };
