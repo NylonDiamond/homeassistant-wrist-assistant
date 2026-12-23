@@ -22,6 +22,7 @@ import { type ArrangeStageParts, arrangePickedPart, arrangeStageParts, arrangeSt
 import { ARRANGE_PARTS, type ArrangePart, type TileArrange } from "./one-look/arrange.js";
 import { type SelectedTilePicture, HEAD_TILE_MAX_SCALE, screenDrawnPage, withArrange, tileIdOf } from "./editor-shared.js";
 import { type EditorTopHost, tileActs } from "./editor-top.js";
+import { type EditorStageHost, renderStateChips } from "./editor-stage.js";
 import type { WaPageEditor } from "./page-editor.js";
 
 /** What the tile's pictures read on `<wa-page-editor>`. */
@@ -29,8 +30,8 @@ export type EditorTilePicturesHost = Pick<WaPageEditor,
   | "arrangeLookPictures" | "contextPages" | "deleteTile" | "draft" | "duplicateTile" | "editingOff"
   | "gesture" | "gestures" | "groupActions" | "hass" | "layoutArrange" | "multiPicked" | "onPartPointerDown"
   | "oneLookOn" | "phoneLayoutOf" | "pickerCatalog" | "pictureOwnerOf" | "previewInput" | "previewKind"
-  | "previewStates" | "renderStateChips" | "renderTileScreens" | "screenLookVersion" | "testStates"
-  | "tileSettingsHost" | "uiState"> & EditorTopHost;
+  | "previewStates" | "renderTileScreens" | "screenLookVersion" | "testStates" | "tileSettingsHost"
+  | "uiState"> & EditorTopHost & EditorStageHost;
 
 /** The Arrangement section's live tile, which the parts are dragged on, is
  * larger: as large as fits this box. */
@@ -223,7 +224,7 @@ export function renderArrangeStates(host: EditorTilePicturesHost, tile: WatchPag
   if (control.kind !== "choice") return nothing;
   const name = watchPreviewTileLabel(tile, { states: host.previewStates(), pages: host.draft === undefined ? [] : watchPagesOf(host.draft.document), catalog: host.pickerCatalog })
     || tileKindLabel(tileKind(entityId));
-  return host.renderStateChips(entityId, name, control.options, real?.state, override);
+  return renderStateChips(host, entityId, name, control.options, real?.state, override);
 }
 
 /** The tile as the iPhone's picture draws it, with no layout of its own, for

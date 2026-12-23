@@ -12,6 +12,9 @@ export const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test
  * tile does not read as a big one. */
 export const HEAD_TILE_MAX_SCALE = 3;
 
+/** The watch's band stubs on the stage, each as a share of its screen's width. */
+export const WATCH_BAND_RATIO = 0.1;
+
 /** How long a section gone to from the head (a fact, a part of its tile,
  * Hide, Change) keeps its amber wash, ms. */
 export const FIND_FLASH_MS = 1100;
@@ -63,3 +66,6 @@ export function tileIdOf(tile: WatchPageTile): string {
 }
 
 export const SAVING_TEXT = "Saving. Tiles and pages move again once the save is done.";
+
+/** An empty page's line, beside its Add a tile button. */
+export const NO_TILES_TEXT = "No tiles yet.";
