@@ -18,6 +18,8 @@ import {
   sendLaterNow,
   undoKeyTakesDelete,
   undoLater,
+  sayDone,
+  runLaterAction,
 } from "../src/delete-later.js";
 import { summaryWithout } from "../src/library/store.js";
 
@@ -144,5 +146,24 @@ describe("what a waiting delete hides", () => {
     const source = readFileSync(new URL("../src/panel.ts", import.meta.url), "utf8");
     expect(source).toContain(`if (later.has(laterKey("complications", record.id, ownerId))) continue;`);
     expect(source.indexOf("seats.push(slot);")).toBeLessThan(source.indexOf(`if (later.has(laterKey("complications"`));
+  });
+});
+
+describe("a line with a button of its own", () => {
+  afterEach(() => resetLaterForTest());
+
+  it("shows the button's word, runs it once and goes", () => {
+    let runs = 0;
+    sayDone("Your watch page is ready too.", { label: "Open it", run: () => { runs++; } });
+    expect(laterToast()).toMatchObject({ text: "Your watch page is ready too.", action: "Open it" });
+    runLaterAction();
+    runLaterAction();
+    expect(runs).toBe(1);
+    expect(laterToast()).toBeUndefined();
+  });
+
+  it("has none for a plain line", () => {
+    sayDone("Copied.");
+    expect(laterToast()?.action).toBeUndefined();
   });
 });

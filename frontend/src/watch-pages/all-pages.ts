@@ -12,21 +12,24 @@
 // docs/panel_one_board_plan_2026-10.md, step 3): a row per page, a column
 // per device, a box where the page is. A box writes at once: tick to put the
 // page on that device, untick to take it off. "Cards" in the tool row shows
-// the big pictures instead, in the Menus tab's look (mock "Pages tab",
-// docs/panel-other-pages-mocks-2026-12 in the app repo): the page on a dotted
-// ground, the name and tile count, then its devices as dots that open a box
-// per device (`all-pages-devices.ts`). The tool row is Cards or Board, then
-// All and a chip per device with its count, then what is on no device. A device's Focus pill focuses its column: that
+// the pictures instead (the page editor's mock, its pages list,
+// docs/page-kinds-mocks-2026-12 in the app repo): the name and tile count,
+// the page in a short dark well, then where it is shown, which opens a box
+// per device (`all-pages-devices.ts`), a ··· menu and Edit. The tool row is
+// iPhone or Watch, All and a chip per device with its count, what is on no
+// device, then Cards or Board. A device's Focus pill focuses its column: that
 // device's pages come first, in its own order, numbered, with a drag handle and
 // Hide here (a save of the device's own record, `all-pages-picks.ts`), then the
 // rest, each with its box to add it. The focus is in the address
 // (`/all-pages/<owner>`), never in storage, so a reload keeps it and a new
 // visit starts on every device.
 //
-// A page is for one kind of device, a watch or an iPhone, so a row or a card
-// draws the one picture that kind shows, and only devices of that kind have a
-// box. A small icon says which. New page is one sheet with the devices
-// and where it starts (`new-page-sheet.ts`); a row's "..." and a card's copy
+// A page is for one kind of device, a watch or an iPhone, and the tab lists
+// one kind at a time (`shownKind`), with only the devices of that kind; a
+// library older than that is one list, with a small icon for the kind. New page
+// is one sheet with what it is for, its devices and where it starts
+// (`new-page-sheet.ts`); Copy to my watch or iPhone makes a page of the other
+// kind (`copy-to-kind-dialog.ts`); a row's "..." and a card's copy
 // button open Make a copy (`make-copy.ts`). Plan: app repo
 // docs/pages_two_screens_plan_2026-11.md, step 3.
 //
@@ -2267,6 +2270,9 @@ export class WaAllPages extends LitElement {
     /* A board row's picture: one width for a watch's and an iPhone's. */
     .ap-row-pic { display: inline-flex; justify-content: center; }
     .ap-pic.ap-pic-phone { box-shadow: none; border-radius: 0; }
+    /* Glass tiles are drawn as on the dark page, so a small iPhone page keeps
+       it in the light skin too, as the editor's phone does. */
+    .ap-pic-phone, .ap-row-pic { --wa-phone-grouped: #0e0f11; }
     /* The icon in the corner of a card's picture: the kind of device the
        page is for. */
     .ap-kind {
@@ -2279,6 +2285,7 @@ export class WaAllPages extends LitElement {
     /* Make a copy, beside Delete: the same small button, not red. */
     .ap-del.ap-copy:hover:not(:disabled) { color: var(--wa-ink); border-color: var(--wa-line-strong); }
     .ap-card .ap-del.ap-copy:disabled { opacity: .35; }
+    @media (hover: hover) { .ap-card:not(:hover, :focus-within) .ap-del.ap-copy:disabled { opacity: 0; } }
     :host([embedded]) { position: relative; }
     /* On the board the device heads are what stays on screen, right under
        the tab bar, so the tool row scrolls away (\`.bd-pin\`). */
@@ -2532,7 +2539,7 @@ export class WaAllPages extends LitElement {
     .ap-card.page .ap-pic-phone, .ap-card.page .ap-pic-phone .lr-pic { border-radius: 14px 14px 0 0; }
     /* A watch's page in its case, which goes on past the well. */
     .ap-card.page .ap-well.watch .ap-thumb {
-      width: auto; min-height: 206px; align-content: start; padding: 14px 8px 0; border-radius: 28px; background: #000; box-shadow: 0 0 0 4px light-dark(#b9bec6, #26292f);
+      width: auto; min-height: 240px; align-content: start; padding: 14px 8px 0; border-radius: 28px; background: #000; box-shadow: 0 0 0 4px light-dark(#b9bec6, #26292f);
     }
     .ap-card.page .ap-well.watch .ap-pic { border-radius: 12px 12px 0 0; box-shadow: none; }
     .ap-card.page .ap-well-acts { right: 8px; bottom: 8px; }
@@ -2558,9 +2565,18 @@ export class WaAllPages extends LitElement {
       /* Two page cards beside each other, the switch across the line. */
       .ap-grid.pages { grid-template-columns: repeat(auto-fill, minmax(min(158px, 100%), 1fr)); }
       .ap-card.page { padding: 9px; }
+      .ap-card.page .ap-meta { gap: 0; }
+      .ap-card.page .ap-on { margin-left: -4px; padding: 0 4px; font-size: 12px; }
+      .ap-menu { width: 24px; }
       .ap-kinds { flex: 1 1 100%; }
       .ap-kind-opt { flex: 1 1 0; justify-content: center; padding: 0 8px; }
-      .ap-card.page .ap-pop { left: -8px; right: auto; }
+      .ap-tools.by-kind > .bd-view { margin-left: 0; }
+      /* A card is narrower than what it opens: a list and a menu take the
+         grid's width, right under the words or the ··· they open from. */
+      .ap-grid.pages { position: relative; }
+      .ap-card.page.over, .ap-card.page.over .ap-on-w, .ap-card.page.over .ap-menu-w { position: static; }
+      .ap-card.page .ap-pop, .ap-card.page .ap-more-pop { left: 0; right: 0; top: auto; width: auto; max-width: none; align-self: flex-start; margin-top: 32px; }
+      .ap-card.page .ap-menu-w { display: flex; }
     }
   `];
 }

@@ -242,7 +242,8 @@ export class CopyToKindDialogs implements ReactiveController {
  * (`libraryTicksStyles`). */
 export const copyToKindStyles = css`
   dialog.lib-new.lib-copy-kind { width: min(520px, calc(100vw - 32px)); }
-  .lib-copy-kind p { margin: 0; font-size: 13.5px; line-height: 1.45; }
+  .lib-copy-kind .lib-new-form { width: 100%; }
+  .lib-copy-kind p { margin: 0; font-size: 13.5px; font-weight: 400; line-height: 1.45; }
   .lib-copy-kind p.ck-left { color: var(--wa-muted); font-size: 12.5px; }
   .lib-new .new-body.ck-page { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; }
   .ck-words { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
