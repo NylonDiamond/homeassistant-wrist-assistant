@@ -234,6 +234,7 @@ from .library import (
     device_kind_of_item,
     empty_library,
     find_page,
+    follow_older_menus,
     fork_page,
     give_pages,
     held_renames,
@@ -2032,9 +2033,10 @@ class WatchConfigStore:
           save by older code after a rollback, or an owner that could not be
           read then) is mapped back as a save of that owner. When the older
           build's file is not the one this library was split from, such a
-          build has run since, so the pages, status pages and menus it made
-          and put on no device are taken over too
-          (:func:`library.adopt_unpicked`).
+          build has run since. So each device is first put on the menus that
+          build left it on (:func:`library.follow_older_menus`), and the
+          pages, status pages and menus it made and put on no device are
+          taken over too (:func:`library.adopt_unpicked`).
         * Only the older build's file is there: its pages are split, once,
           into a watch's and an iPhone's (:meth:`_split_library`). That file
           is left as it is, for the way back.
@@ -2089,9 +2091,13 @@ class WatchConfigStore:
             return
         if raw is not None:
             self._library = split_pages(validate_library(raw), self._kind_of).library
-            self._reconcile_library()
-            if older is not None:
+            if older is not None and canonical_hash(older) != self._library.get("split_from"):
+                there = validate_library(older)
+                self._library = follow_older_menus(self._library, there)
+                self._reconcile_library(there["picks"])
                 self._follow_older_build(older)
+            else:
+                self._reconcile_library()
         elif older is not None:
             self._split_library(older)
             self._reconcile_library()
@@ -2167,13 +2173,10 @@ class WatchConfigStore:
         """Take over what an older build, put back for a while, made and put
         on no device. What a device has is in its record, which
         :meth:`_reconcile_library` folded in before this."""
-        digest = canonical_hash(older)
-        if digest == self._library.get("split_from"):
-            return
         before = len(self._library["pages"])
         self._library = {
             **adopt_unpicked(self._library, validate_library(older), self._kind_of),
-            "split_from": digest,
+            "split_from": canonical_hash(older),
         }
         _LOGGER.info(
             "An older version of the integration ran since the last start; %d page(s) it "
@@ -2268,7 +2271,7 @@ class WatchConfigStore:
             len(result.changed),
         )
 
-    def _reconcile_library(self) -> None:
+    def _reconcile_library(self, older_picks: Mapping[str, Any] | None = None) -> None:
         """Fold into the library what changed in the records behind its back.
 
         An owner the library still names but no record holds (forgotten by
@@ -2284,7 +2287,12 @@ class WatchConfigStore:
         save window), so the library is the newer of the two. Then every
         record that differs from what the library now builds is written
         again, those stale ones included, but for one that could not be
-        mapped back: it stays as it is, and the next start tries again."""
+        mapped back: it stays as it is, and the next start tries again.
+
+        ``older_picks`` are the picks in the file of an older build that ran
+        since. A device that build knew and this library does not was paired
+        there, so its pages are the home's own, by id, and no upload of
+        another setup."""
         lib = self._library
         for owner in sorted(lib["picks"]):
             if owner not in self._records and owner not in self._failed_owners:
@@ -2307,7 +2315,9 @@ class WatchConfigStore:
                         owner,
                     )
                     continue
-                first = kind not in lib["picks"].get(owner, {})
+                first = kind not in lib["picks"].get(owner, {}) and kind not in (
+                    older_picks or {}
+                ).get(owner, {})
                 document = record.document
                 if first:
                     renames = held_renames(lib, owner)

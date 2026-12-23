@@ -800,3 +800,31 @@ def test_what_an_older_build_made_on_no_device_is_taken_in() -> None:
     assert lib.changed_owners(library, after) == {}
     assert lib.adopt_unpicked(after, older, KINDS.get) == after
     _invariants(after)
+
+
+def test_each_device_goes_on_the_menu_an_older_build_left_it_on() -> None:
+    library = _both()
+    own = {**_menu(_slot(1, LIGHTS)), "name": "Watch's own"}
+    older = _v2(
+        [_page(HOME)],
+        {
+            WATCH: {"pages": [{"id": HOME}], "menus": {"anywhere": "OWN"}},
+            PHONE: {"pages": [{"id": HOME}], "menus": {"anywhere": MENU}},
+            "NEW-PHONE": {"menus": {"anywhere": MENU}},
+        },
+        menus={MENU: _menu(_slot(1, HOME)), "OWN": own},
+    )
+    after = lib.follow_older_menus(library, older)
+    assert {o: p.get("menus") for o, p in after["picks"].items()} == {
+        WATCH: {"anywhere": "OWN"}, PHONE: {"anywhere": MENU}, "NEW-PHONE": {"anywhere": MENU},
+    }
+    assert after["menus"]["OWN"] == own
+    assert after["menus"][MENU]["name"] == library["menus"][MENU]["name"]
+    assert after["pages"] == library["pages"]
+    # Back on the standard menu there, so here too, and the menu stays.
+    older["picks"][PHONE].pop("menus")
+    after = lib.follow_older_menus(library, older)
+    assert after["picks"][PHONE]["menus"] == {} and MENU in after["menus"]
+    # A device the older build never knew is left as it is.
+    older["picks"].clear()
+    assert lib.follow_older_menus(library, older) == library

@@ -1808,6 +1808,32 @@ def split_differences(
     return out
 
 
+def follow_older_menus(library: Mapping[str, Any], older: Mapping[str, Any]) -> dict[str, Any]:
+    """``library`` with every device on the menus an older build left it on
+    (``older`` is its version 2 file, read again after a time back on that
+    build). Done before the records are folded in: a record says what a menu
+    holds and not which one it is, so the menu a device got of its own there
+    would land in the one it shares here, on every device that has that one.
+    A menu it is put on holds what the older build's does, which is what its
+    devices were sent last."""
+    lib = copy.deepcopy(dict(library))
+    index = _index(lib["menus"])
+    for owner, held in older["picks"].items():
+        now = lib["picks"].get(owner, {}).get("menus", {})
+        there = held.get("menus", {})
+        if all(_key(now.get(unit)) == _key(there.get(unit)) for unit in MENU_UNITS):
+            continue
+        picks: dict[str, str] = {}
+        for unit, menu_id in there.items():
+            stored = picks[unit] = index.setdefault(_key(menu_id), menu_id)
+            if _key(now.get(unit)) == _key(stored):
+                continue
+            menu = copy.deepcopy(older["menus"][menu_id])
+            lib["menus"][stored] = {**menu, "name": lib["menus"].get(stored, menu)["name"]}
+        lib["picks"].setdefault(owner, {})["menus"] = picks
+    return stamp_item_revisions(library, lib)
+
+
 def adopt_unpicked(
     library: Mapping[str, Any], older: Mapping[str, Any], kind_of: Callable[[str], str | None]
 ) -> dict[str, Any]:

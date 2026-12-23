@@ -464,15 +464,28 @@ def _older_build_ran(env, change) -> None:
     new file."""
     library = _FakeStore.files[OLD_LIBRARY_KEY]
     change(library)
-    for owner in library["picks"]:
-        document = _older_pages(library, owner)
-        data = _FakeStore.files[env.mod._owner_key(owner)]["records"]["pages"]
-        if document == data["document"]:
-            continue
-        digest = env.mod.canonical_hash(document)
-        data.update(document=document, hash=digest, revision=data["revision"] + 1, updated_by="panel")
-        library["hashes"][owner]["pages"] = digest
-        library["revisions"][owner]["pages"] = data["revision"]
+    for owner, picks in library["picks"].items():
+        documents = {"pages": _older_pages(library, owner)}
+        if "menus" in picks:
+            documents["menus"] = {
+                "schemaVersion": 1, **library["menus"][picks["menus"]["anywhere"]]["sections"],
+                "entityRadial": {"schemaVersion": 1},
+            }
+        held = _FakeStore.files.setdefault(
+            env.mod._owner_key(owner), {"owner_watch_id": owner, "records": {}}
+        )["records"]
+        for kind, document in documents.items():
+            data = held.setdefault(kind, {"revision": 70, "document": None, "history": []})
+            if document == data["document"]:
+                continue
+            digest = env.mod.canonical_hash(document)
+            data.update(
+                document=document, hash=digest, revision=data["revision"] + 1,
+                updated_at="2026-12-02T00:00:00Z", updated_by="panel",
+            )
+            library["hashes"].setdefault(owner, {})[kind] = digest
+            library["revisions"].setdefault(owner, {})[kind] = data["revision"]
+    _FakeStore.files[INDEX_KEY]["owners"] = sorted(library["picks"])
 
 
 def test_the_older_build_finds_its_library_as_it_left_it(env) -> None:
@@ -522,6 +535,59 @@ def test_an_upgrade_after_a_rollback_keeps_what_the_older_build_did(env) -> None
     store = env.store_now()
     assert new_page not in store.library_summary()["pages"]
     assert _files() == files
+
+
+def test_a_menu_an_older_build_gave_one_device_stays_that_devices(env) -> None:
+    """There the watch got a copy of the menu it shares with the iPhone, and
+    changed it. Its record says what the menu holds and not which one it is,
+    so without the older build's picks the change would reach the iPhone."""
+    _leave(env.mod, _older_library())
+    env.store_now()
+    copied = "AAAAAAAA-0000-4000-8000-0000000000B2"
+
+    def change(library: dict) -> None:
+        menu = copy.deepcopy(library["menus"][MENU])
+        menu["sections"]["quickAction"]["slots"] = [_slot(1, SOLO)]
+        library["menus"][copied] = {**menu, "name": "Watch's own"}
+        library["picks"][WATCH]["menus"] = {"anywhere": copied}
+
+    _older_build_ran(env, change)
+    before = _on_disk()
+    store = env.store_now()
+    assert _records(store) == before
+    summary = store.library_summary()
+    assert summary["picks"][WATCH]["menus"]["anywhere"] == copied
+    assert summary["picks"][PHONE]["menus"]["anywhere"] == MENU
+    files = _files()
+    env.store_now()
+    assert _files() == files
+
+
+def test_a_device_paired_on_the_older_build_has_the_homes_own_pages(env) -> None:
+    """It shares its page and menu with the others there. They changed too,
+    and it comes first in the index, so what it holds is not yet what this
+    library does."""
+    _leave(env.mod, _older_library())
+    env.store_now()
+    new = "a-watch"
+    KINDS[new] = "watch"
+
+    def change(library: dict) -> None:
+        library["pages"][HOME]["name"] = "Home, by the older build"
+        library["menus"][MENU]["sections"]["quickAction"]["slots"] = [_slot(1, HOME)]
+        library["picks"][new] = {"pages": [{"id": HOME}], "menus": {"anywhere": MENU}}
+
+    try:
+        _older_build_ran(env, change)
+        before = _on_disk()
+        store = env.store_now()
+        assert _records(store) == before
+        pages = store.library_summary()["pages"].values()
+        [home] = [p for p in pages if (p["page_id"], p["device_kind"]) == (HOME, "watch")]
+        assert home["owners"] == [new, WATCH]
+        assert store.library_summary()["picks"][new]["menus"]["anywhere"] == MENU
+    finally:
+        del KINDS[new]
 
 
 def test_a_page_deleted_here_stays_deleted_when_the_older_build_never_ran(env) -> None:
