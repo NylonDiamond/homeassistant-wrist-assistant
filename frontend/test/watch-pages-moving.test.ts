@@ -170,6 +170,29 @@ describe("a tile dragged over the page", () => {
     expect(e.draft().canUndo).toBe(false);
   });
 
+  it("keeps a phone's settings down as a bar while a tile is carried and after, and a click brings them up", () => {
+    const e = editor();
+    e.el.narrow = true;
+    e.press("LAMP");
+    e.move([9, 2]);
+    e.rest();
+    expect(e.body()).toContain("pe-sheeted pe-peek");
+    e.up([9, 2]);
+    const text = e.body();
+    expect(text).toContain("pe-peek");
+    expect(text).toMatch(/class="pe-sheet-name">LAMP<\/b>[\s\S]*Edit<\/button>/);
+    // A click on it opens them, though it is picked already.
+    e.press("LAMP");
+    e.up([9, 2]);
+    expect(e.el.pressedSelected).toBe(false);
+    e.call("clickTile", "LAMP", { shiftKey: false, metaKey: false, ctrlKey: false });
+    expect(e.body()).not.toContain("pe-peek");
+    // With them up, a drag takes them down again.
+    e.press("LAMP");
+    e.move([3, 2]);
+    expect(e.body()).toContain("pe-peek");
+  });
+
   it("lets go where the pointer is, not where it last rested", () => {
     const e = editor();
     e.press("LAMP");

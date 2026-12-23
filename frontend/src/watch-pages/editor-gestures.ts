@@ -35,7 +35,7 @@ export type EditorGesturesHost = Pick<WaPageEditor,
   | "gesture" | "icons" | "isPicked" | "moveNames" | "movePage" | "moves" | "multiPicked" | "note"
   | "pickedIds" | "pressedSelected" | "previewKind" | "previewStates"
   | "renderRoot" | "requestUpdate" | "resizeLoss" | "revealTile" | "screenEl"
-  | "selectTile" | "selectedTileId" | "stageGeom" | "swallowTileClick" | "tileOn" | "topHeight"
+  | "selectTile" | "selectedTileId" | "sheetPeek" | "stacked" | "stageGeom" | "swallowTileClick" | "tileOn" | "topHeight"
   | "uiState"> & HTMLElement;
 
 /** How long the pointer rests on a place before the page shows it, ms: a tile
@@ -220,6 +220,11 @@ export class EditorGestures {
     }
   }
 
+  /** The settings are only a bar at the foot of a phone. */
+  private sheetDown(): boolean {
+    return this.host.stacked && this.host.sheetPeek;
+  }
+
   /** A press on a tile. A mouse or a pen selects it and may carry it at once;
    * pressed on one of a pick of several, it carries the whole pick. A finger
    * carries only a selected or picked tile (the only ones with `touch-action:
@@ -238,12 +243,18 @@ export class EditorGestures {
     const group = this.host.multiPicked && this.host.isPicked(tileId);
     const selected = group || (sameWatchId(tileId, this.host.selectedTileId) && !this.host.multiPicked);
     if (e.pointerType === "touch" && !selected) return;
-    this.host.pressedSelected = selected && !group;
+    // A tile whose settings wait as a bar at the foot opens them with a click.
+    this.host.pressedSelected = selected && !group && !this.sheetDown();
     const page = this.host.currentPage();
     const tile = page === undefined ? undefined : this.host.tileOn(page, tileId);
     const button = e.currentTarget as HTMLElement;
     if (page === undefined || tile === undefined) return;
-    if (!selected) this.host.selectTile(tileId);
+    // On a phone the settings come up with the click, not under a press that
+    // may carry the tile over the page they would cover.
+    if (!selected) {
+      this.host.selectTile(tileId);
+      if (this.host.stacked) this.host.sheetPeek = true;
+    }
     const box = button.getBoundingClientRect();
     this.host.gesture = {
       kind: "move",
@@ -441,6 +452,7 @@ export class EditorGestures {
         // A part stays by its tile: nothing to scroll to.
         if (g.kind !== "part") {
           this.host.endCoach();
+          if (this.host.stacked) this.host.sheetPeek = true;
           this.holdDevice();
           this.startAutoScroll();
           this.host.requestUpdate();

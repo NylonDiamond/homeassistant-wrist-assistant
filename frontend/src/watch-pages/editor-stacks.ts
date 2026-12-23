@@ -99,7 +99,7 @@ export const editorStackStyles = css`
   :host([sheeted]) { scroll-padding-bottom: calc(var(--pe-sheet-h, 0px) + 12px); }
   /* The sheet's place is as tall as it will be from the first moment, so the
      stage can scroll the tile into view while the sheet still slides up. */
-  .layout.pe-layout.cols-1.pe-sheeted { flex: 1 0 auto; grid-template-rows: minmax(0, 1fr) calc(var(--pe-sheet-h, 60vh) + 12px - var(--cf-pad, 16px)); row-gap: 0; }
+  .layout.pe-layout.cols-1.pe-sheeted { flex: 1 0 auto; grid-template-rows: minmax(0, 1fr) calc(var(--pe-sheet-room, 60vh) + 12px - var(--cf-pad, 16px)); row-gap: 0; }
   .layout.pe-layout.cols-1.pe-sheeted > .column.inspector {
     position: sticky; bottom: calc(-1 * var(--cf-pad, 16px)); z-index: 9;
     align-self: end; height: var(--pe-sheet-h, 60vh); max-height: none; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;

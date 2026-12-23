@@ -76,8 +76,10 @@ def adding(e: Editor) -> None:
     e.check("added by Enter")
     b = row(e, DOOR).bounding_box()
     t = e.box(TV)
+    phone = e.js("w.ed().stacked")
+    # A finger scrolls the list on a phone, so nothing is dragged from it.
     with e.one_step("a device dragged in"):
-        e.drag((b["x"] + 60, b["y"] + b["height"] / 2), (t["x"] + t["w"] / 2, t["y"] + 2), shot="drag in")
+        row(e, DOOR).click() if phone else e.drag((b["x"] + 60, b["y"] + b["height"] / 2), (t["x"] + t["w"] / 2, t["y"] + 2), shot="drag in")
     e.say(DOOR in e.entities(), "the door is not on the page")
     e.check("dragged in")
     with e.one_step("a second click takes it out"):

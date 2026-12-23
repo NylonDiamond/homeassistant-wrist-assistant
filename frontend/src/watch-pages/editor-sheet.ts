@@ -66,9 +66,11 @@ function sheetHeights(host: EditorSheetHost): { half: number; full: number } {
   return { half: Math.min(full, Math.max(SHEET_HALF_MIN, half)), full };
 }
 
-/** The sheet is a bar at the foot: a tile was picked for the person. */
+/** The sheet is a bar at the foot: a tile was picked for the person, or is
+ * being carried or pulled over the page the sheet would cover. It stays one
+ * after the drop, so the page can be seen and the next tile moved. */
 export function sheetPeeking(host: EditorSheetHost): boolean {
-  return host.sheetPeek && !host.addTileOpen && !host.multiPicked;
+  return host.sheetPeek && !host.addTileOpen;
 }
 
 /** Bring the sheet up from its bar. */
@@ -111,16 +113,16 @@ export function renderSheetBar(host: EditorSheetHost, page: WatchPage, tile: Wat
   const full = host.sheetFull;
   // The tile's name to type in; a wider level, or several, only says what it is.
   const settings = one === undefined || wide !== undefined ? undefined : host.tileSettingsHost(page, one);
-  // As a bar at the foot: the tile, its name and Edit, which brings the
-  // sheet up. A press on the grabber does the same.
-  if (sheetPeeking(host) && one !== undefined) {
+  // As a bar at the foot: the tile, its name (or how many tiles) and Edit,
+  // which brings the sheet up. A press on the grabber does the same.
+  if (sheetPeeking(host)) {
     return html`<div class="pe-sheet-bar peek" @pointerdown=${(e: PointerEvent) => onSheetGrab(host, e)}>
       <button type="button" class="pe-sheet-grab" aria-label="Open the tile's settings" title="Open the tile's settings"
         @click=${() => { if (Date.now() - host.sheetDragEnd > 300) openSheet(host); }}><i aria-hidden="true"></i></button>
       <div class="pe-sheet-row">
-        <span class="pe-pin-pic" aria-hidden="true">${renderLookStateFace(host, page, one, tileStateNow(host, one), SHEET_TILE_BOX)}</span>
+        ${one === undefined ? nothing : html`<span class="pe-pin-pic" aria-hidden="true">${renderLookStateFace(host, page, one, tileStateNow(host, one), SHEET_TILE_BOX)}</span>`}
         <b class="pe-sheet-name">${name}</b>
-        <button type="button" class="pe-sheet-edit" title="Open this tile's settings" @click=${() => openSheet(host)}>Edit</button>
+        <button type="button" class="pe-sheet-edit" title=${one === undefined ? "Open their settings" : "Open this tile's settings"} @click=${() => openSheet(host)}>Edit</button>
       </div>
     </div>`;
   }
@@ -200,8 +202,15 @@ export function followSheet(host: EditorSheetHost): void {
   const { half, full } = sheetHeights(host);
   host.toggleAttribute("sheeted", on);
   const peek = on && sheetPeeking(host);
-  host.style.setProperty("--pe-sheet-h", `${peek ? SHEET_PEEK : host.sheetFull ? full : half}px`);
-  if (!on) host.sheetFull = false;
+  const height = peek ? SHEET_PEEK : host.sheetFull ? full : half;
+  host.style.setProperty("--pe-sheet-h", `${height}px`);
+  // The sheet's room under the page stays when it goes down for a drag: the
+  // page would jump under the held tile where it was scrolled to its end.
+  if (!peek || host.style.getPropertyValue("--pe-sheet-room") === "") host.style.setProperty("--pe-sheet-room", `${height}px`);
+  if (!on) {
+    host.style.removeProperty("--pe-sheet-room");
+    host.sheetFull = false;
+  }
   // A tile waiting in the bar at the foot is not brought up: the page
   // stays where it is until its settings are opened.
   const id = on && !peek && !host.addTileOpen ? host.selectedTileId : undefined;
