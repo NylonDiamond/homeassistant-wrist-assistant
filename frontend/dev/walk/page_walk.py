@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 import traceback
 from pathlib import Path
 
@@ -483,7 +484,11 @@ def new_page(e: Editor) -> None:
     e.wait(400)
     e.shot("new page for both")
     p.locator("button[type=submit]", has_text="Make both").click()
-    e.wait(1600)
+    # The harness answers as slowly as a home does, so wait for the sheet to go.
+    began = time.monotonic()
+    p.locator("form.lib-new-form").wait_for(state="detached", timeout=10000)
+    e.say(time.monotonic() - began < 6, "making both pages takes over six seconds")
+    e.wait(300)
     made = p.evaluate("window.__harness.pages().filter((x) => x.page.name === 'Den').map((x) => [x.deviceKind, x.pageId, x.page.items.length])")
     e.say(sorted(m[0] for m in made) == ["iphone", "watch"], f"Both made {made}")
     e.say(len({m[1] for m in made}) == 2, "the two pages share an id")
