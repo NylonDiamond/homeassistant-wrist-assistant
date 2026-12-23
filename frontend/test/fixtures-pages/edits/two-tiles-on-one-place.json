@@ -1,0 +1,87 @@
+{
+  "name": "both moved another tile to the same cells",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 4
+      },
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000102",
+        "entityId": "lock.door",
+        "gridCol": 0,
+        "gridRow": 4,
+        "colSpan": 6,
+        "rowSpan": 4
+      },
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000103",
+        "entityId": "media_player.tv",
+        "gridCol": 6,
+        "gridRow": 4,
+        "colSpan": 6,
+        "rowSpan": 4
+      }
+    ]
+  },
+  "edit": {
+    "tiles": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000103",
+        "set": {
+          "gridCol": 0,
+          "gridRow": 4,
+          "colSpan": 6,
+          "rowSpan": 4
+        },
+        "was": {
+          "gridCol": 6,
+          "gridRow": 4,
+          "colSpan": 6,
+          "rowSpan": 4
+        }
+      }
+    ]
+  },
+  "expected": {
+    "page": {
+      "id": "6F1C2D0E-0000-4000-8000-000000000001",
+      "name": "Home",
+      "items": [
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000101",
+          "entityId": "light.sofa",
+          "gridCol": 0,
+          "gridRow": 0,
+          "colSpan": 6,
+          "rowSpan": 4
+        },
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000102",
+          "entityId": "lock.door",
+          "gridCol": 0,
+          "gridRow": 8,
+          "colSpan": 6,
+          "rowSpan": 4
+        },
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000103",
+          "entityId": "media_player.tv",
+          "gridCol": 0,
+          "gridRow": 4,
+          "colSpan": 6,
+          "rowSpan": 4
+        }
+      ]
+    },
+    "clashes": [],
+    "gone": [],
+    "kept": []
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "name": "both changed a key of the page and of a tile",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Den",
+    "items": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 4,
+        "color": "#00ff00"
+      }
+    ],
+    "switcherIcon": "sofa"
+  },
+  "edit": {
+    "page": {
+      "set": {
+        "name": "Movie",
+        "switcherIcon": "tv"
+      },
+      "was": {
+        "name": "Home",
+        "switcherIcon": null
+      }
+    },
+    "tiles": [
+      {
+        "id": "6f1c2d0e-0000-4000-8000-000000000101",
+        "set": {
+          "color": "#d94f70"
+        },
+        "was": {
+          "color": null
+        }
+      }
+    ]
+  },
+  "expected": {
+    "page": {
+      "id": "6F1C2D0E-0000-4000-8000-000000000001",
+      "name": "Movie",
+      "items": [
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000101",
+          "entityId": "light.sofa",
+          "gridCol": 0,
+          "gridRow": 0,
+          "colSpan": 6,
+          "rowSpan": 4,
+          "color": "#d94f70"
+        }
+      ],
+      "switcherIcon": "tv"
+    },
+    "clashes": [
+      {
+        "tile": null,
+        "keys": [
+          "name"
+        ],
+        "theirs": {
+          "name": "Den"
+        }
+      },
+      {
+        "tile": null,
+        "keys": [
+          "switcherIcon"
+        ],
+        "theirs": {
+          "switcherIcon": "sofa"
+        }
+      },
+      {
+        "tile": "6f1c2d0e-0000-4000-8000-000000000101",
+        "keys": [
+          "color"
+        ],
+        "theirs": {
+          "color": "#00ff00"
+        }
+      }
+    ],
+    "gone": [],
+    "kept": []
+  }
+}

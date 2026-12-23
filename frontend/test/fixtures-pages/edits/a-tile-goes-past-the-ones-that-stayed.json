@@ -1,0 +1,72 @@
+{
+  "name": "a tile on its way down goes past the ones that stayed",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 12
+      },
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000102",
+        "entityId": "lock.door",
+        "gridCol": 3,
+        "gridRow": 2,
+        "colSpan": 6,
+        "rowSpan": 4
+      }
+    ]
+  },
+  "edit": {
+    "add": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000109",
+        "entityId": "light.new",
+        "gridCol": 8,
+        "gridRow": 0,
+        "colSpan": 4,
+        "rowSpan": 4
+      }
+    ]
+  },
+  "expected": {
+    "page": {
+      "id": "6F1C2D0E-0000-4000-8000-000000000001",
+      "name": "Home",
+      "items": [
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000101",
+          "entityId": "light.sofa",
+          "gridCol": 0,
+          "gridRow": 0,
+          "colSpan": 6,
+          "rowSpan": 12
+        },
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000102",
+          "entityId": "lock.door",
+          "gridCol": 3,
+          "gridRow": 12,
+          "colSpan": 6,
+          "rowSpan": 4
+        },
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000109",
+          "entityId": "light.new",
+          "gridCol": 8,
+          "gridRow": 0,
+          "colSpan": 4,
+          "rowSpan": 4
+        }
+      ]
+    },
+    "clashes": [],
+    "gone": [],
+    "kept": []
+  }
+}

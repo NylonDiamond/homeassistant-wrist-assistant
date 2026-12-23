@@ -1,0 +1,112 @@
+{
+  "name": "in a look null and no key are two things",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 4
+      }
+    ],
+    "styles": {
+      "page": {
+        "color": null
+      },
+      "kinds": {
+        "light": {
+          "color": "#00ff00"
+        }
+      }
+    }
+  },
+  "edit": {
+    "styles": {
+      "set": {
+        "page": {
+          "color": "#d94f70"
+        },
+        "kinds": {
+          "light": {
+            "color": null
+          },
+          "lock": {
+            "color": "#ffffff"
+          }
+        }
+      },
+      "was": {
+        "kinds": {
+          "lock": {
+            "color": "#000000"
+          }
+        }
+      }
+    }
+  },
+  "expected": {
+    "page": {
+      "id": "6F1C2D0E-0000-4000-8000-000000000001",
+      "name": "Home",
+      "items": [
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000101",
+          "entityId": "light.sofa",
+          "gridCol": 0,
+          "gridRow": 0,
+          "colSpan": 6,
+          "rowSpan": 4
+        }
+      ],
+      "styles": {
+        "page": {
+          "color": "#d94f70"
+        },
+        "kinds": {
+          "light": {
+            "color": null
+          },
+          "lock": {
+            "color": "#ffffff"
+          }
+        }
+      }
+    },
+    "clashes": [
+      {
+        "tile": null,
+        "styles": "page",
+        "keys": [
+          "color"
+        ],
+        "theirs": {
+          "color": null
+        }
+      },
+      {
+        "tile": null,
+        "styles": "light",
+        "keys": [
+          "color"
+        ],
+        "theirs": {
+          "color": "#00ff00"
+        }
+      },
+      {
+        "tile": null,
+        "styles": "lock",
+        "keys": [
+          "color"
+        ],
+        "theirs": {}
+      }
+    ],
+    "gone": [],
+    "kept": []
+  }
+}

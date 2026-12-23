@@ -1,0 +1,82 @@
+{
+  "name": "a layer with nothing left goes, and styles with it",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 4
+      }
+    ],
+    "styles": {
+      "page": {
+        "color": "#00ff00"
+      },
+      "kinds": {
+        "light": {
+          "color": "#0000ff"
+        }
+      }
+    }
+  },
+  "edit": {
+    "styles": {
+      "set": {},
+      "was": {
+        "page": {
+          "color": "#00ff00"
+        },
+        "kinds": {
+          "light": {
+            "color": "#d94f70"
+          }
+        }
+      },
+      "clear": {
+        "page": [
+          "color"
+        ],
+        "kinds": {
+          "light": [
+            "color"
+          ]
+        }
+      }
+    }
+  },
+  "expected": {
+    "page": {
+      "id": "6F1C2D0E-0000-4000-8000-000000000001",
+      "name": "Home",
+      "items": [
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000101",
+          "entityId": "light.sofa",
+          "gridCol": 0,
+          "gridRow": 0,
+          "colSpan": 6,
+          "rowSpan": 4
+        }
+      ]
+    },
+    "clashes": [
+      {
+        "tile": null,
+        "styles": "light",
+        "keys": [
+          "color"
+        ],
+        "theirs": {
+          "color": "#0000ff"
+        }
+      }
+    ],
+    "gone": [],
+    "kept": []
+  }
+}

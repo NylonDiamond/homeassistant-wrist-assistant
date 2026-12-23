@@ -1,0 +1,130 @@
+{
+  "name": "the page, its looks and its tiles in one edit",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 4
+      },
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000102",
+        "entityId": "lock.door",
+        "gridCol": 6,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 4
+      },
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000103",
+        "entityId": "media_player.tv",
+        "gridCol": 0,
+        "gridRow": 4,
+        "colSpan": 12,
+        "rowSpan": 4
+      }
+    ]
+  },
+  "edit": {
+    "page": {
+      "set": {
+        "tileGap": "none"
+      },
+      "was": {
+        "tileGap": null
+      }
+    },
+    "styles": {
+      "set": {
+        "kinds": {
+          "light": {
+            "color": "#d94f70"
+          }
+        }
+      }
+    },
+    "tiles": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000103",
+        "set": {
+          "gridCol": 0,
+          "gridRow": 8,
+          "colSpan": 12,
+          "rowSpan": 4,
+          "customLabel": "TV"
+        },
+        "was": {
+          "gridCol": 0,
+          "gridRow": 4,
+          "colSpan": 12,
+          "rowSpan": 4,
+          "customLabel": null
+        }
+      }
+    ],
+    "add": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000109",
+        "entityId": "light.new",
+        "gridCol": 0,
+        "gridRow": 4,
+        "colSpan": 12,
+        "rowSpan": 4
+      }
+    ],
+    "remove": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000102"
+      }
+    ]
+  },
+  "expected": {
+    "page": {
+      "id": "6F1C2D0E-0000-4000-8000-000000000001",
+      "name": "Home",
+      "items": [
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000101",
+          "entityId": "light.sofa",
+          "gridCol": 0,
+          "gridRow": 0,
+          "colSpan": 6,
+          "rowSpan": 4
+        },
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000103",
+          "entityId": "media_player.tv",
+          "gridCol": 0,
+          "gridRow": 8,
+          "colSpan": 12,
+          "rowSpan": 4,
+          "customLabel": "TV"
+        },
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000109",
+          "entityId": "light.new",
+          "gridCol": 0,
+          "gridRow": 4,
+          "colSpan": 12,
+          "rowSpan": 4
+        }
+      ],
+      "tileGap": "none",
+      "styles": {
+        "kinds": {
+          "light": {
+            "color": "#d94f70"
+          }
+        }
+      }
+    },
+    "clashes": [],
+    "gone": [],
+    "kept": []
+  }
+}

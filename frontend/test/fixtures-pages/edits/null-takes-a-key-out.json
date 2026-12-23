@@ -1,0 +1,65 @@
+{
+  "name": "null takes a key out, and somebody else took one out",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 4,
+        "icon": "lamp.floor",
+        "customLabel": "Sofa"
+      }
+    ]
+  },
+  "edit": {
+    "tiles": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "set": {
+          "icon": null,
+          "color": "#d94f70"
+        },
+        "was": {
+          "icon": "lamp.floor",
+          "color": "#00ff00"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "page": {
+      "id": "6F1C2D0E-0000-4000-8000-000000000001",
+      "name": "Home",
+      "items": [
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000101",
+          "entityId": "light.sofa",
+          "gridCol": 0,
+          "gridRow": 0,
+          "colSpan": 6,
+          "rowSpan": 4,
+          "customLabel": "Sofa",
+          "color": "#d94f70"
+        }
+      ]
+    },
+    "clashes": [
+      {
+        "tile": "6F1C2D0E-0000-4000-8000-000000000101",
+        "keys": [
+          "color"
+        ],
+        "theirs": {
+          "color": null
+        }
+      }
+    ],
+    "gone": [],
+    "kept": []
+  }
+}

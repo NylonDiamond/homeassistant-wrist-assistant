@@ -1,0 +1,66 @@
+{
+  "name": "a change of a tile that is gone",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000102",
+        "entityId": "lock.door",
+        "gridCol": 6,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 4
+      }
+    ]
+  },
+  "edit": {
+    "tiles": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "set": {
+          "color": "#d94f70"
+        },
+        "was": {
+          "color": null
+        }
+      },
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000102",
+        "set": {
+          "color": "#d94f70"
+        },
+        "was": {
+          "color": null
+        }
+      }
+    ],
+    "remove": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000103"
+      }
+    ]
+  },
+  "expected": {
+    "page": {
+      "id": "6F1C2D0E-0000-4000-8000-000000000001",
+      "name": "Home",
+      "items": [
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000102",
+          "entityId": "lock.door",
+          "gridCol": 6,
+          "gridRow": 0,
+          "colSpan": 6,
+          "rowSpan": 4,
+          "color": "#d94f70"
+        }
+      ]
+    },
+    "clashes": [],
+    "gone": [
+      "6F1C2D0E-0000-4000-8000-000000000101"
+    ],
+    "kept": []
+  }
+}

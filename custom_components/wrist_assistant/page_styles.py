@@ -198,15 +198,15 @@ def with_key(document: Mapping[str, Any], key: str, value: Any) -> dict[str, Any
 # ── a device's save ──────────────────────────────────────────────────────
 
 
-def _same(a: Any, b: Any) -> bool:
+def same_json(a: Any, b: Any) -> bool:
     """Whether two JSON values are the same: a missing key and ``null`` are
     one, 1 and 1.0 are one, and a number is never true or false."""
     if isinstance(a, bool) or isinstance(b, bool):
         return a is b
     if isinstance(a, Mapping) and isinstance(b, Mapping):
-        return all(_same(a.get(key), b.get(key)) for key in {*a, *b})
+        return all(same_json(a.get(key), b.get(key)) for key in {*a, *b})
     if isinstance(a, list) and isinstance(b, list):
-        return len(a) == len(b) and all(map(_same, a, b))
+        return len(a) == len(b) and all(map(same_json, a, b))
     return a == b
 
 
@@ -215,7 +215,7 @@ def _reads_same(key: str, a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
     encoder writes a default it was not sent, or leaves one out."""
     default = KEYS[key].get("default")
     one, other = a.get(key), b.get(key)
-    return _same(default if one is None else one, default if other is None else other)
+    return same_json(default if one is None else one, default if other is None else other)
 
 
 def _bundles(keys: Iterable[str]) -> list[str]:

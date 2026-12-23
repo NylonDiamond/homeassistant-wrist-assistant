@@ -1,0 +1,123 @@
+{
+  "name": "a list and the lists beside it are one unit",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "entityId": "multicam.6F1C2D0E-0000-4000-8000-000000000140",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 4,
+        "cameraGroupIds": [
+          "camera.a",
+          "camera.b",
+          "camera.c"
+        ],
+        "cameraRowWeights": [
+          1,
+          1,
+          2
+        ],
+        "cameraGridColumns": 2
+      }
+    ]
+  },
+  "edit": {
+    "tiles": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "set": {
+          "cameraGroupIds": [
+            "camera.b",
+            "camera.a"
+          ],
+          "cameraRowWeights": [
+            2,
+            1
+          ],
+          "cameraFillModes": null,
+          "cameraFillOffsetsX": null,
+          "cameraFillOffsetsY": null,
+          "cameraGridColumns": 1,
+          "entityId": "multicam.6F1C2D0E-0000-4000-8000-000000000140"
+        },
+        "was": {
+          "cameraGroupIds": [
+            "camera.a",
+            "camera.b"
+          ],
+          "cameraRowWeights": [
+            1,
+            2
+          ],
+          "cameraFillModes": null,
+          "cameraFillOffsetsX": null,
+          "cameraFillOffsetsY": null,
+          "cameraGridColumns": 1,
+          "entityId": "multicam.6F1C2D0E-0000-4000-8000-000000000140"
+        }
+      }
+    ]
+  },
+  "expected": {
+    "page": {
+      "id": "6F1C2D0E-0000-4000-8000-000000000001",
+      "name": "Home",
+      "items": [
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000101",
+          "entityId": "multicam.6F1C2D0E-0000-4000-8000-000000000140",
+          "gridCol": 0,
+          "gridRow": 0,
+          "colSpan": 6,
+          "rowSpan": 4,
+          "cameraGroupIds": [
+            "camera.b",
+            "camera.a"
+          ],
+          "cameraRowWeights": [
+            2,
+            1
+          ],
+          "cameraGridColumns": 1
+        }
+      ]
+    },
+    "clashes": [
+      {
+        "tile": "6F1C2D0E-0000-4000-8000-000000000101",
+        "keys": [
+          "cameraGroupIds",
+          "cameraRowWeights",
+          "cameraFillModes",
+          "cameraFillOffsetsX",
+          "cameraFillOffsetsY",
+          "cameraGridColumns",
+          "entityId"
+        ],
+        "theirs": {
+          "cameraGroupIds": [
+            "camera.a",
+            "camera.b",
+            "camera.c"
+          ],
+          "cameraRowWeights": [
+            1,
+            1,
+            2
+          ],
+          "cameraFillModes": null,
+          "cameraFillOffsetsX": null,
+          "cameraFillOffsetsY": null,
+          "cameraGridColumns": 2,
+          "entityId": "multicam.6F1C2D0E-0000-4000-8000-000000000140"
+        }
+      }
+    ],
+    "gone": [],
+    "kept": []
+  }
+}

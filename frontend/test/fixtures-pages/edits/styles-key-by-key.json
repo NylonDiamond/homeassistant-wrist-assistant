@@ -1,0 +1,80 @@
+{
+  "name": "looks are changed key by key",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 4
+      }
+    ],
+    "styles": {
+      "page": {
+        "color": "#00ff00"
+      },
+      "kinds": {
+        "light": {
+          "icon": "lamp.floor"
+        }
+      }
+    }
+  },
+  "edit": {
+    "styles": {
+      "set": {
+        "page": {
+          "colorOpacity": 0.5
+        },
+        "kinds": {
+          "light": {
+            "color": "#d94f70"
+          },
+          "lock": {
+            "icon": null
+          }
+        }
+      },
+      "was": {},
+      "clear": {}
+    }
+  },
+  "expected": {
+    "page": {
+      "id": "6F1C2D0E-0000-4000-8000-000000000001",
+      "name": "Home",
+      "items": [
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000101",
+          "entityId": "light.sofa",
+          "gridCol": 0,
+          "gridRow": 0,
+          "colSpan": 6,
+          "rowSpan": 4
+        }
+      ],
+      "styles": {
+        "page": {
+          "color": "#00ff00",
+          "colorOpacity": 0.5
+        },
+        "kinds": {
+          "light": {
+            "icon": "lamp.floor",
+            "color": "#d94f70"
+          },
+          "lock": {
+            "icon": null
+          }
+        }
+      }
+    },
+    "clashes": [],
+    "gone": [],
+    "kept": []
+  }
+}

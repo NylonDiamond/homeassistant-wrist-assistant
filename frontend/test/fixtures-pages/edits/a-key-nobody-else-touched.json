@@ -1,0 +1,76 @@
+{
+  "name": "a key nobody else touched",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 4,
+        "icon": "lamp.floor"
+      },
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000102",
+        "entityId": "lock.door",
+        "gridCol": 6,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 4
+      }
+    ]
+  },
+  "edit": {
+    "page": {
+      "set": {
+        "name": "Movie"
+      },
+      "was": {
+        "name": "Home"
+      }
+    },
+    "tiles": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "set": {
+          "color": "#d94f70"
+        },
+        "was": {
+          "color": null
+        }
+      }
+    ]
+  },
+  "expected": {
+    "page": {
+      "id": "6F1C2D0E-0000-4000-8000-000000000001",
+      "name": "Movie",
+      "items": [
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000101",
+          "entityId": "light.sofa",
+          "gridCol": 0,
+          "gridRow": 0,
+          "colSpan": 6,
+          "rowSpan": 4,
+          "icon": "lamp.floor",
+          "color": "#d94f70"
+        },
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000102",
+          "entityId": "lock.door",
+          "gridCol": 6,
+          "gridRow": 0,
+          "colSpan": 6,
+          "rowSpan": 4
+        }
+      ]
+    },
+    "clashes": [],
+    "gone": [],
+    "kept": []
+  }
+}

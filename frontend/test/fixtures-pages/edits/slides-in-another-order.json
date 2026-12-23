@@ -1,0 +1,75 @@
+{
+  "name": "slides in another order are the same slides",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 4,
+        "holdSlideActions": [
+          "down",
+          "toggle",
+          "up",
+          "toggle"
+        ]
+      }
+    ]
+  },
+  "edit": {
+    "tiles": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "set": {
+          "holdSlideActions": [
+            "up",
+            "toggle"
+          ],
+          "holdSlideTriggerTargets": null,
+          "holdSlideHTTPActionTargets": null,
+          "holdSlideHTTPActionShowBanner": null,
+          "holdSlideHTTPActionBannerSeconds": null
+        },
+        "was": {
+          "holdSlideActions": [
+            "up",
+            "toggle",
+            "down",
+            "toggle"
+          ],
+          "holdSlideTriggerTargets": null,
+          "holdSlideHTTPActionTargets": null,
+          "holdSlideHTTPActionShowBanner": null,
+          "holdSlideHTTPActionBannerSeconds": null
+        }
+      }
+    ]
+  },
+  "expected": {
+    "page": {
+      "id": "6F1C2D0E-0000-4000-8000-000000000001",
+      "name": "Home",
+      "items": [
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000101",
+          "entityId": "light.sofa",
+          "gridCol": 0,
+          "gridRow": 0,
+          "colSpan": 6,
+          "rowSpan": 4,
+          "holdSlideActions": [
+            "up",
+            "toggle"
+          ]
+        }
+      ]
+    },
+    "clashes": [],
+    "gone": [],
+    "kept": []
+  }
+}

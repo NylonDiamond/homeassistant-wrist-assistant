@@ -1,0 +1,61 @@
+{
+  "name": "a key that goes along with a list is alone without it",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "entityId": "multicam.6F1C2D0E-0000-4000-8000-000000000140",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 4,
+        "cameraGroupIds": [
+          "camera.a",
+          "camera.b",
+          "camera.c"
+        ],
+        "cameraGridColumns": 2
+      }
+    ]
+  },
+  "edit": {
+    "tiles": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "set": {
+          "cameraGridColumns": 3
+        },
+        "was": {
+          "cameraGridColumns": 2
+        }
+      }
+    ]
+  },
+  "expected": {
+    "page": {
+      "id": "6F1C2D0E-0000-4000-8000-000000000001",
+      "name": "Home",
+      "items": [
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000101",
+          "entityId": "multicam.6F1C2D0E-0000-4000-8000-000000000140",
+          "gridCol": 0,
+          "gridRow": 0,
+          "colSpan": 6,
+          "rowSpan": 4,
+          "cameraGroupIds": [
+            "camera.a",
+            "camera.b",
+            "camera.c"
+          ],
+          "cameraGridColumns": 3
+        }
+      ]
+    },
+    "clashes": [],
+    "gone": [],
+    "kept": []
+  }
+}
