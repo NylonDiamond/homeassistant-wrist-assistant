@@ -89,17 +89,22 @@ def test_shared_case(path: Path) -> None:
     case = json.loads(path.read_text(encoding="utf-8"))
     given = copy.deepcopy(case)
     changed = _changed(case["base"], case["page"]) if "base" in case else set()
-    # A new tile is given the keys the apps need when it is read, which the
-    # cases leave out: they are about the merge.
-    edit = pe.read_edit(case["edit"])
-    edit = pe.PageEdit(edit.page, edit.styles, edit.tiles, tuple(case["edit"].get("add", [])), edit.remove)
-    result = pe.apply_edit(case["page"], edit, changed)
+    result = pe.apply_edit(case["page"], pe.read_edit(case["edit"]), changed)
+    # A new tile is given the keys the apps need, which the cases leave out:
+    # they are about the merge.
+    there = {tile["id"].upper() for tile in case["page"]["items"]}
+    new = {tile["id"].upper() for tile in case["edit"].get("add", [])} - there
+    expected = copy.deepcopy(case["expected"])
+    expected["page"]["items"] = [
+        pk.with_required(tile) if tile["id"].upper() in new else tile
+        for tile in expected["page"]["items"]
+    ]
     assert {
         "page": result.page,
         "clashes": result.clashes,
         "gone": result.gone,
         "kept": result.kept,
-    } == case["expected"]
+    } == expected
     assert case == given, "what was given was changed"
 
 
@@ -134,11 +139,85 @@ def test_a_new_tile_gets_every_key_the_apps_need_and_no_null() -> None:
     assert tile["showLabel"] is False and result.touched == {T1}
 
 
-def test_half_a_place_keeps_the_other_half_as_the_editor_saw_it() -> None:
+def test_what_only_was_names_is_never_written() -> None:
+    """``was`` is checked against nothing, so half a unit leaves the other
+    half as it is there."""
     page = {"id": "P", "items": [_tile(T1, col=6, row=8)]}
-    result = _apply(page, {"tiles": [{"id": T1, "set": {"gridRow": 4}, "was": _place(0, 0)}]})
-    assert {key: result.page["items"][0][key] for key in pe.PLACE_KEYS} == _place(0, 4)
-    assert result.clashes[0]["theirs"] == _place(6, 8)
+    was = {"gridRow": 0, "gridCol": "left", "rowSpan": {"a": 1}}
+    result = _apply(page, {"tiles": [{"id": T1, "set": {"gridRow": 4}, "was": was}]})
+    assert {key: result.page["items"][0][key] for key in pe.PLACE_KEYS} == _place(6, 4)
+    assert result.clashes == [{"tile": T1, "keys": ["gridRow"], "theirs": {"gridRow": 8}}]
+
+
+def test_an_added_tile_that_landed_keeps_what_somebody_gave_it() -> None:
+    """The answer to the add was lost and the editor sends it once more."""
+    made = pk.with_required(_tile(T1, col=0, row=0))
+    page = _apply({"id": "P", "items": []}, {"add": [made]}).page
+    page = _apply(page, {"tiles": [{"id": T1, "set": {"color": "#ff0000", "customLabel": "Lamp"}}]}).page
+    again = _apply(page, {"add": [{**made, "id": T1.lower()}]})
+    assert (again.page, again.clashes) == (page, []), "nothing the editor sent differs"
+
+    # The editor went on with the tile before it could send it again.
+    listed = {"cameraGroupIds": ["camera.a", "camera.b"], "cameraRowWeights": [1, 2]}
+    page["items"][0] |= {**listed, "showLabel": False}
+    result = _apply(page, {"add": [{**made, "color": "#00ff00", "cameraGroupIds": ["camera.c"]}]})
+    [tile] = result.page["items"]
+    assert (tile["color"], tile["customLabel"], tile["showLabel"]) == ("#00ff00", "Lamp", True)
+    assert tile["cameraGroupIds"] == ["camera.c"] and "cameraRowWeights" not in tile
+    theirs = [clash["theirs"] for clash in result.clashes]
+    assert {"color": "#ff0000"} in theirs and {"showLabel": False} in theirs
+    assert any(held.get("cameraRowWeights") == [1, 2] for held in theirs)
+    assert result.touched == {T1}
+
+
+def _settled_by_hand(items: list[dict], fixed: set[str]) -> list[dict]:
+    """The rule in its plainest words: from the top, each tile under one that
+    was placed or that went down takes the first row below where it lies on
+    nothing."""
+    moved = [pe._place(tile) for tile in items if tile["id"] in fixed]
+    quiet: list = []
+    out = {tile["id"]: tile for tile in items}
+    rest = [(pe._place(tile), n, tile) for n, tile in enumerate(items) if tile["id"] not in fixed]
+    for place, _n, tile in sorted(rest, key=lambda entry: (entry[0].row, entry[0].col, entry[1])):
+        now = place
+        if any(now.overlaps(wall) for wall in moved):
+            while any(now.overlaps(wall) for wall in moved + quiet):
+                now = now._replace(row=now.row + 1)
+            moved.append(now)
+            out[tile["id"]] = {**tile, "gridRow": now.row}
+        else:
+            quiet.append(place)
+    return [out[tile["id"]] for tile in items]
+
+
+def test_tiles_under_a_placed_one_go_down_to_the_first_free_row() -> None:
+    rng = random.Random(3)
+    for _round in range(400):
+        items = [
+            {"id": f"T{n}", **_place(rng.randint(0, 9), rng.randint(0, 9), rng.randint(1, 6), rng.randint(1, 5))}
+            for n in range(rng.randint(1, 14))
+        ]
+        fixed = {tile["id"] for tile in items if rng.random() < 0.25}
+        assert pe._settled(items, fixed) == _settled_by_hand(items, fixed)
+
+
+def test_hundreds_of_tiles_on_one_place_take_no_time(monkeypatch) -> None:
+    """It runs on Home Assistant's event loop. Counted, as a clock would make
+    the test fail on a slow day."""
+    looked = 0
+    real = pe._Place.overlaps
+
+    def overlaps(self, other) -> bool:
+        nonlocal looked
+        looked += 1
+        return real(self, other)
+
+    monkeypatch.setattr(pe._Place, "overlaps", overlaps)
+    count = pe.MAX_TILES
+    items = [_tile(f"6F1C2D0E-0000-4000-9000-{n:012d}") for n in range(count)]
+    result = _apply({"id": "P", "items": items}, {"add": [_tile(T1)]})
+    assert sorted(tile["gridRow"] for tile in result.page["items"]) == list(range(0, 4 * count + 1, 4))
+    assert looked <= 2 * count * count
 
 
 def test_a_page_without_tiles_takes_its_first() -> None:
@@ -232,6 +311,10 @@ def _set(**keys) -> dict:
         (_set(holdSlideActions=["sideways", "toggle"]), "direction"),
         (_set(holdSlideActions=["up"]), "directions and values"),
         (_set(musicHubGroupPresets=[{"id": T2, "name": "All"}]), "speakerIds"),
+        # The apps fill in nothing inside an object, whatever its default is.
+        ({"page": {"set": {"groups": [{"id": T2}]}}}, "has no backgroundPattern"),
+        (_set(stateColorRules=[{"id": T2, "state": "on", "colorHex": "#ffffff"}]), "comparisonOperator"),
+        (_set(showWhen={"entityId": "light.a", "state": "on"}), "comparisonOperator"),
         ({"tiles": [{"id": T1, "own": ["entityId"]}]}, "own"),
         ({"tiles": [{"id": T1, "own": ["color"], "follow": ["color"]}]}, "color"),
         ({"tiles": [{"id": T1}], "remove": [{"id": T1.lower()}]}, "twice"),

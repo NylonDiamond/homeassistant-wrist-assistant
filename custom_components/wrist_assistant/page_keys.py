@@ -42,8 +42,11 @@ _COLOR_WORDS = frozenset(
 )
 # The watch's own whole numbers are 32 bits long.
 _INT_MIN, _INT_MAX = -(2**31), 2**31 - 1
-# The types whose keys must all be there, a default or not.
-_WHOLE_TYPES = frozenset({"dynamicPage"})
+# The type whose missing keys are filled in before a tile is stored
+# (:func:`with_required`). Nothing fills in those of an object inside a page or
+# a tile, and the apps decode one with a key short as no object at all, a
+# page's `groups` as no pages at all: there every such key must be sent.
+_FILLED_IN = "tile"
 
 
 def is_uuid(value: Any) -> bool:
@@ -97,11 +100,11 @@ def _one_fault(kind: str, spec: Mapping[str, Any], value: Any) -> str | None:
 
 def _object_fault(name: str, held: Mapping[str, Any]) -> str | None:
     """What is wrong inside an object of a known type, a key that must be
-    there and is not among it."""
+    there (its default does not help, :data:`_FILLED_IN`) and is not among it."""
     for key, spec in _TYPES.get(name, {}).items():
         value = held.get(key)
         if value is None:
-            if spec["required"] and (name in _WHOLE_TYPES or "default" not in spec):
+            if spec["required"] and (name != _FILLED_IN or "default" not in spec):
                 return f"has no {key}"
         elif (fault := value_fault(spec, value)) is not None:
             return f"has a {key} that {fault}"

@@ -1,0 +1,92 @@
+{
+  "name": "the group of the page links and the whole page are two layers in a clash",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "items": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "entityId": "page.6F1C2D0E-0000-4000-8000-000000000150",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 6,
+        "rowSpan": 4
+      }
+    ],
+    "styles": {
+      "page": {
+        "color": "#222222"
+      },
+      "kinds": {
+        "page": {
+          "color": "#111111"
+        }
+      }
+    }
+  },
+  "edit": {
+    "styles": {
+      "set": {
+        "page": {
+          "color": "#d94f70"
+        },
+        "kinds": {
+          "page": {
+            "color": "#00ff00"
+          }
+        }
+      },
+      "was": {}
+    }
+  },
+  "expected": {
+    "page": {
+      "id": "6F1C2D0E-0000-4000-8000-000000000001",
+      "name": "Home",
+      "items": [
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000101",
+          "entityId": "page.6F1C2D0E-0000-4000-8000-000000000150",
+          "gridCol": 0,
+          "gridRow": 0,
+          "colSpan": 6,
+          "rowSpan": 4
+        }
+      ],
+      "styles": {
+        "page": {
+          "color": "#d94f70"
+        },
+        "kinds": {
+          "page": {
+            "color": "#00ff00"
+          }
+        }
+      }
+    },
+    "clashes": [
+      {
+        "tile": null,
+        "styles": "page",
+        "keys": [
+          "color"
+        ],
+        "theirs": {
+          "color": "#222222"
+        }
+      },
+      {
+        "tile": null,
+        "styles": "kinds.page",
+        "keys": [
+          "color"
+        ],
+        "theirs": {
+          "color": "#111111"
+        }
+      }
+    ],
+    "gone": [],
+    "kept": []
+  }
+}

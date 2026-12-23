@@ -67,7 +67,7 @@
     "clashes": [
       {
         "tile": null,
-        "styles": "light",
+        "styles": "kinds.light",
         "keys": [
           "color"
         ],

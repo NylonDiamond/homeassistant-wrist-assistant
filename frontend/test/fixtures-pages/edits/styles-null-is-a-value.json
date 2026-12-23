@@ -89,7 +89,7 @@
       },
       {
         "tile": null,
-        "styles": "light",
+        "styles": "kinds.light",
         "keys": [
           "color"
         ],
@@ -99,7 +99,7 @@
       },
       {
         "tile": null,
-        "styles": "lock",
+        "styles": "kinds.lock",
         "keys": [
           "color"
         ],

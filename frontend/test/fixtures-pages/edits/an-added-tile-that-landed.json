@@ -1,5 +1,5 @@
 {
-  "name": "a tile that is added again",
+  "name": "a tile that is added again keeps what somebody gave it since",
   "page": {
     "id": "6F1C2D0E-0000-4000-8000-000000000001",
     "name": "Home",
@@ -19,7 +19,11 @@
         "gridRow": 4,
         "colSpan": 6,
         "rowSpan": 4,
-        "color": "#00ff00"
+        "color": "#00ff00",
+        "customLabel": "Reading lamp",
+        "own": [
+          "color"
+        ]
       }
     ]
   },
@@ -31,7 +35,12 @@
         "gridCol": 6,
         "gridRow": 0,
         "colSpan": 6,
-        "rowSpan": 4
+        "rowSpan": 4,
+        "customLabel": "Lamp",
+        "icon": "lightbulb",
+        "own": [
+          "icon"
+        ]
       }
     ]
   },
@@ -54,11 +63,43 @@
           "gridCol": 6,
           "gridRow": 0,
           "colSpan": 6,
-          "rowSpan": 4
+          "rowSpan": 4,
+          "color": "#00ff00",
+          "customLabel": "Lamp",
+          "own": [
+            "color",
+            "icon"
+          ],
+          "icon": "lightbulb"
         }
       ]
     },
-    "clashes": [],
+    "clashes": [
+      {
+        "tile": "6F1C2D0E-0000-4000-8000-000000000109",
+        "keys": [
+          "gridCol",
+          "gridRow",
+          "colSpan",
+          "rowSpan"
+        ],
+        "theirs": {
+          "gridCol": 0,
+          "gridRow": 4,
+          "colSpan": 6,
+          "rowSpan": 4
+        }
+      },
+      {
+        "tile": "6F1C2D0E-0000-4000-8000-000000000109",
+        "keys": [
+          "customLabel"
+        ],
+        "theirs": {
+          "customLabel": "Reading lamp"
+        }
+      }
+    ],
     "gone": [],
     "kept": []
   }

@@ -13,7 +13,8 @@ So two people can change one page at once. A key nobody else touched takes
 the new value. A key both changed takes the new value too, and the answer
 names what it replaced (a clash), for "Use theirs". Keys that only mean
 something together (a place, the lists of ``page_list_units.json``) are
-compared as one. The rules in words, and the cases that hold this file, the
+compared as one. A tile that is added again (its answer was lost) keeps what
+somebody gave it since. The rules in words, and the cases that hold this file, the
 panel and the iPhone app together, are in
 ``frontend/test/fixtures-pages/edits``.
 
@@ -27,6 +28,7 @@ from __future__ import annotations
 
 import copy
 import json
+from bisect import insort
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -113,7 +115,8 @@ class PageEdit:
 class EditResult:
     """A page after an edit. ``clashes`` names each value it replaced that
     the editor did not know of: ``{"tile", "keys", "theirs"}``, for the page's
-    looks with ``"styles"`` (``"page"`` or a kind group) too. ``gone`` are the
+    looks with ``"styles"`` too: ``"page"`` for the whole page's, ``"kinds.<group>"``
+    for a group's (there is a group named ``page``, the Go to page tiles). ``gone`` are the
     tiles it changes that are not there any more, ``kept`` the ones it
     removes that somebody changed since, and ``touched`` the ids in upper case
     of those it changed or added."""
@@ -231,16 +234,18 @@ def _read_new_tile(value: Any, where: str) -> dict[str, Any]:
         raise EditError(f"{where}.entityId must be a non-empty string")
     _refuse_values(TILE_KEYS, held, where)
     if OWN_KEY in held:
-        held[OWN_KEY] = sorted(_names(held[OWN_KEY], f"{where}.own")) or None
-    return with_required(held)
+        held[OWN_KEY] = sorted(_names(held[OWN_KEY], f"{where}.own"))
+        if not held[OWN_KEY]:
+            del held[OWN_KEY]
+    return {key: new for key, new in held.items() if new is not None}
 
 
 def read_edit(body: Mapping[str, Any]) -> PageEdit:
     """What an editor sent, checked (:class:`EditError`): its shape, that
     each value is one the apps can read, and that no key that must be there is
     taken out. ``body`` is the whole request; the parts of an edit are read
-    and the rest is not looked at. A new tile comes back with every key the
-    apps need. What a value holds inside (an arrangement, a design) is checked
+    and the rest is not looked at. A new tile comes back as it was sent, less
+    its nulls: the page gives it every key the apps need. What a value holds inside (an arrangement, a design) is checked
     with the page, by the store."""
     edit = PageEdit(
         page=_read_page(body.get("page")),
@@ -283,7 +288,7 @@ def read_new_page(value: Any, page_id: str, name: str) -> dict[str, Any]:
         _read_styles({"set": page[STYLES_KEY]})
     page["id"], page["name"] = page_id, name
     page["items"] = [
-        _read_new_tile(tile, f"page.items[{at}]")
+        with_required(_read_new_tile(tile, f"page.items[{at}]"))
         for at, tile in enumerate(_list(held.get("items"), "page.items"))
     ]
     return dict(sorted(page.items()))
@@ -319,14 +324,15 @@ def _put(held: dict[str, Any], key: str, value: Any) -> dict[str, Any]:
 
 
 def _grouped(change: Change) -> list[tuple[str, ...]]:
-    """The keys of a change in the units they are compared by. A unit takes
-    the keys only ``was`` names too: half of one is never sent, and if it is,
-    the other half stays as the editor saw it."""
+    """The keys a change sets, in the units they are compared by. An editor
+    sends a unit whole. Of one sent in part only what ``set`` names counts:
+    ``was`` is what an editor remembers, checked against nothing, so it is
+    never written."""
     left = dict.fromkeys(change.set)
     out: list[tuple[str, ...]] = []
     for keys, along in _UNITS:
         if any(key in left for key in keys):
-            mine = tuple(key for key in (*keys, *along) if key in left or key in change.was)
+            mine = tuple(key for key in (*keys, *along) if key in left)
             out.append(mine)
             for key in mine:
                 left.pop(key, None)
@@ -338,7 +344,7 @@ def _apply_tile(
 ) -> tuple[dict[str, Any], bool]:
     """One tile with its changes, and whether they moved or sized it."""
     placed = False
-    new = {**edit.change.was, **edit.change.set}
+    new = edit.change.set
     for keys in _grouped(edit.change):
         as_new = all(_same(key, tile.get(key), new[key]) for key in keys)
         if not as_new and not all(_same(key, tile.get(key), edit.change.was.get(key)) for key in keys):
@@ -352,6 +358,19 @@ def _apply_tile(
         own = {key for key in own_keys(tile) if key not in edit.follow} | set(edit.own)
         tile = _put(tile, OWN_KEY, sorted(own) or None)
     return tile, placed
+
+
+def _as_change(tile: Mapping[str, Any]) -> TileChange:
+    """A tile to add as a change of the one with its id that is there: it
+    landed before and its answer was lost, so what is there may hold what
+    somebody gave it since. With no ``was``, each key that differs is a clash
+    and one the tile to add does not have stays as it is. It says what it has
+    of a unit, though: a list without its other half is none of the two."""
+    new = {key: value for key, value in tile.items() if key not in _RESERVED_TILE_KEYS}
+    for keys, _along in _UNITS:
+        if any(key in new for key in keys):
+            new.update({key: None for key in keys if key not in new})
+    return TileChange(tile["id"], Change(new, {}), tuple(own_keys(tile)), ())
 
 
 def _apply_styles(
@@ -376,7 +395,7 @@ def _apply_styles(
                 clashes.append(
                     {
                         "tile": None,
-                        "styles": group or "page",
+                        "styles": "page" if group is None else f"kinds.{group}",
                         "keys": [key],
                         "theirs": {key: copy.deepcopy(layer[key])} if key in layer else {},
                     }
@@ -438,14 +457,16 @@ def apply_edit(
             placed.add(folded)
     for tile in edit.add:
         folded = tile["id"].upper()
+        moved = True
         if folded in index:
-            # Sent before and landed: the editor's own copy of it stands.
-            items[index[folded]] = copy.deepcopy(tile)
+            at = index[folded]
+            items[at], moved = _apply_tile(dict(items[at]), _as_change(tile), clashes)
         else:
             index[folded] = len(items)
-            items.append(copy.deepcopy(tile))
+            items.append(with_required(tile))
         touched.add(folded)
-        placed.add(folded)
+        if moved:
+            placed.add(folded)
     removed: set[str] = set()
     for tile_id in edit.remove:
         folded = tile_id.upper()
@@ -479,6 +500,10 @@ class _Place(NamedTuple):
         )
 
 
+def _top(place: _Place) -> int:
+    return place.row
+
+
 def _place(tile: Mapping[str, Any]) -> _Place:
     def whole(key: str, least: int) -> int:
         value = tile.get(key)
@@ -494,6 +519,10 @@ def _settled(items: Iterable[Any], fixed: Collection[str]) -> list[Any]:
     stay, and what they cover goes down, from the top. Tiles that lay on each
     other before, with neither of them moved, are left alone."""
     out = list(items)
+    # The tiles nothing may lie under, and with them the ones that stayed,
+    # which only a tile that goes down has to pass. That list is by row: a
+    # tile that goes down looks at each place in it once, so a page of
+    # hundreds of tiles on one spot takes no time either.
     moved: list[_Place] = []
     rest: list[tuple[_Place, int]] = []
     for at, tile in enumerate(out):
@@ -503,21 +532,21 @@ def _settled(items: Iterable[Any], fixed: Collection[str]) -> list[Any]:
             moved.append(_place(tile))
         else:
             rest.append((_place(tile), at))
-    quiet: list[_Place] = []
+    held = sorted(moved, key=_top)
     for start, at in sorted(rest, key=lambda entry: (entry[0].row, entry[0].col, entry[1])):
         now = start
-        while walls := [
-            wall.row + wall.rows
-            for wall in (*moved, *(quiet if now != start else ()))
-            if now.overlaps(wall)
-        ]:
-            now = now._replace(row=max(walls))
+        if any(start.overlaps(wall) for wall in moved):
+            for wall in held:
+                if wall.row >= now.row + now.rows:
+                    break
+                if now.overlaps(wall):
+                    now = now._replace(row=wall.row + wall.rows)
+        insort(held, now, key=_top)
         if now == start:
-            quiet.append(start)
             continue
+        moved.append(now)
         tile = dict(out[at])
         for key, value in zip(PLACE_KEYS, now, strict=True):
             tile = with_key(tile, key, value)
         out[at] = tile
-        moved.append(now)
     return out
