@@ -645,14 +645,22 @@ describe("a Designer tile's size", () => {
     expect((h.document.pages as WatchPage[])[0]).not.toHaveProperty("screens");
   });
 
-  it("is refused with the reason when the page has no room for it", () => {
-    // The tile below fills the page to its last row, so a wider one would
-    // push it past the end.
+  it("takes the width its neighbor can give when the page has no more room", () => {
+    // The tile beside it fills the page to its last row, so it stays beside it.
     const { h, tiles } = sized([{ id: "o1", entityId: "light.other", gridCol: 6, gridRow: 0, colSpan: 6, rowSpan: WATCH_EDITOR_MAX_ROWS }]);
-    const before = h.document;
     click(renderDesignerTask(h), button(wide))();
-    expect(h.document).toBe(before);
-    expect(watchTileRect(tiles()[0]!)).toEqual({ col: 0, row: 0, colSpan: 6, rowSpan: 4 });
-    expect(flatten(renderDesignerTask(h))).toContain(WATCH_DESIGNER_WORDS.noRoom);
+    const [mine, other] = tiles().map(watchTileRect);
+    expect(mine!.colSpan).toBeGreaterThan(6);
+    expect(mine!.colSpan + other!.colSpan).toBe(12);
+    expect(other).toMatchObject({ col: mine!.colSpan, row: 0, rowSpan: WATCH_EDITOR_MAX_ROWS });
+  });
+
+  it("names points on a watch page only, where the box is the watch's", () => {
+    const { h } = sized();
+    expect(flatten(renderDesignerTask(h))).toMatch(/ pt on a 46 mm watch\./);
+    Object.defineProperty(h, "device", { value: "iphone" });
+    const text = flatten(renderDesignerTask(h));
+    expect(text).toContain("6 \u00d7 4. ");
+    expect(text).not.toContain("46 mm");
   });
 });

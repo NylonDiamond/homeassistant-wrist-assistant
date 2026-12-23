@@ -6,7 +6,8 @@
 // Add a tile, Delete and the page bar all move tiles through here, so the
 // panel has one set of rules, the iPhone editor's.
 
-import { type WatchEditOptions, setWatchTilePlaces, watchPageWithPlaces, watchTileMoveIds } from "./edit.js";
+import { type WatchEditOptions, sameWatchId, setWatchTilePlaces, watchPageWithPlaces, watchTileMoveIds } from "./edit.js";
+import { DESIGNER_KIND } from "./designer-budget.js";
 import { fitsOnScreen } from "./fit-rows.js";
 import type { HassEntityState } from "../ha-api.js";
 import {
@@ -23,9 +24,9 @@ import {
   pageAfter,
   pageGaps,
 } from "./page-moves.js";
-import { type WatchPage, type WatchPageTile, type WatchPagesDocument, type WatchScreen, WATCH_GRID_COLUMNS, WATCH_GRID_SPACING, tileEntityId, tileGeometry, tileKind, watchPageTiles } from "./model.js";
+import { type WatchPage, type WatchPageTile, type WatchPagesDocument, type WatchScreen, WATCH_GRID_COLUMNS, WATCH_GRID_SPACING, tileEntityId, tileGeometry, tileKind, watchPageTiles, watchPagesOf } from "./model.js";
 import { setWatchPageFitToScreen } from "./page-settings-model.js";
-import { resolvePageStyles, resolveTileStyles } from "./page-styles.js";
+import { resolvePageStyles, resolveTileStyles, shownDocument } from "./page-styles.js";
 import { type WatchPagePreviewInput, watchFitHeight, watchPreviewSideInset } from "./preview.js";
 import { watchTileControl, watchTileHasControl } from "./tile-control-model.js";
 import { WATCH_TILE_DEFAULTS } from "./tile-new.js";
@@ -183,6 +184,121 @@ export function placeAddedTiles(
   const wide = run({ ...on, one: false });
   if (wide.full) return said;
   return { ...said, scrolling: setWatchPageFitToScreen(setWatchTilePlaces(next, pageId, wide.places), pageId, false, on.device) };
+}
+
+// ── a setting that moves tiles ───────────────────────────────────────────
+
+/** The size a setting asks for one tile: a camera's to fit its picture, a
+ * design's to fit its shape. */
+export interface TileSize {
+  id: string;
+  cols?: number;
+  rows?: number;
+}
+
+/** What else an edit in the settings does to the page's places: the sizes it
+ * asks for, or `replaced`, tiles taken out for others that take their place. */
+export interface SettingMoves {
+  sizes?: readonly TileSize[];
+  replaced?: true;
+}
+
+export interface MovedEdit {
+  /** The edit with its places. Undefined when it needs room the page's one
+   * screen does not have. */
+  document?: WatchPagesDocument;
+  /** Room ran out: `document` then has the tile grown part of the way. */
+  full?: "screen" | "row";
+  /** The same with the page made to scroll, when its screen is full. */
+  scrolling?: WatchPagesDocument;
+}
+
+/** The page with the designer tile `id` as one that takes any size. A pull of
+ * its edge keeps its shape, but a size picked by name is a shape picked too. */
+function anyShape(on: MovePage, id: string): MovePage {
+  return { ...on, tiles: on.tiles.map((t) => (t.id === id && t.kind === DESIGNER_KIND ? { ...t, kind: "template" } : t)) };
+}
+
+/** `document` with its tiles at `sizes`, one after the other, each making the
+ * room it needs. `on` is the page as `document` has it. */
+export function withTileSizes(document: WatchPagesDocument, pageId: string, on: MovePage, sizes: readonly TileSize[]): MovedEdit {
+  const run = (page: MovePage) => {
+    let now = page;
+    let next = document;
+    let full: MoveResult["full"];
+    for (const { id, cols, rows } of sizes) {
+      const result = movePage(anyShape(now, moveIdOf(id)), { do: "size", ids: [moveIdOf(id)], ...(cols === undefined ? {} : { cols }), ...(rows === undefined ? {} : { rows }) });
+      full ??= result.full;
+      if (!moveChanges(result)) continue;
+      next = withMove(next, pageId, result);
+      now = pageAfter(now, result);
+    }
+    return { document: next, ...(full === undefined ? {} : { full }) };
+  };
+  const got = run(on);
+  if (got.full !== "screen") return got;
+  return { ...got, scrolling: setWatchPageFitToScreen(run({ ...on, one: false }).document, pageId, false, on.device) };
+}
+
+/** `next`, an edit that took tiles off `before` and put others on: the first
+ * new one goes where the first of the others was, the rest beside it or where
+ * they fit. With none new, the page closes up as Delete closes it. `on` is the
+ * page as it was before. */
+export function withTilesReplaced(before: WatchPage, next: WatchPagesDocument, pageId: string, on: MovePage, states?: Readonly<Record<string, HassEntityState>>): MovedEdit {
+  const nextPage = watchPagesOf(next).find((p) => sameWatchId(p.id, pageId));
+  if (nextPage === undefined) return { document: next };
+  const kept = new Set(watchTileMoveIds(nextPage));
+  const had = new Set(watchTileMoveIds(before));
+  const gone = on.tiles.filter((t) => !kept.has(t.id));
+  const added = watchPageTiles(nextPage).find((t) => typeof t.id === "string" && !had.has(moveIdOf(t.id)));
+  if (added === undefined) return { document: withMove(next, pageId, movePage(on, { do: "remove", ids: gone.map((t) => t.id) })) };
+  const at = [...gone].sort((a, z) => a.row - z.row || a.col - z.col)[0];
+  const size = tileGeometry(added);
+  const placed = placeAddedTiles(before, next, nextPage, pageId, { ...on, tiles: on.tiles.filter((t) => kept.has(t.id)) }, {
+    ...(at === undefined ? {} : { at: { col: at.col, row: at.row, colSpan: Math.min(at.colSpan, size.colSpan), rowSpan: Math.min(at.rowSpan, size.rowSpan) } }),
+    keepSize: true,
+    ...(states === undefined ? {} : { states }),
+  });
+  const closed = (document: WatchPagesDocument | undefined) => (document === undefined ? undefined : withoutEmptyRows(document, pageId, gone));
+  const document = closed(placed.document);
+  const scrolling = closed(placed.scrolling);
+  return { ...(document === undefined ? { full: "screen" as const } : { document }), ...(scrolling === undefined ? {} : { scrolling }) };
+}
+
+/** The page with the rows `gone` tiles left wholly empty taken out. */
+function withoutEmptyRows(document: WatchPagesDocument, pageId: string, gone: readonly MovePlace[]): WatchPagesDocument {
+  const page = watchPagesOf(document).find((p) => sameWatchId(p.id, pageId));
+  if (page === undefined) return document;
+  const ids = watchTileMoveIds(page);
+  const tiles = watchPageTiles(page).map((tile, i) => ({ id: ids[i]!, ...tileGeometry(tile) }));
+  const rows = new Set(gone.flatMap((g) => Array.from({ length: g.rowSpan }, (_, i) => g.row + i)));
+  const empty = [...rows].filter((row) => !tiles.some((t) => t.row <= row && row < t.row + t.rowSpan));
+  if (empty.length === 0) return document;
+  return setWatchTilePlaces(document, pageId, Object.fromEntries(tiles.map(({ id, ...t }) => [id, { ...t, row: t.row - empty.filter((row) => row < t.row).length }])));
+}
+
+/** The device a page was last drawn on and the rows its screen shows. */
+export type PageRoom = Pick<MovePage, "device" | "rows">;
+
+const rooms = new WeakMap<object, PageRoom>();
+
+/** Keep the room of `draft`'s page, for an edit made of it away from its
+ * picture: a design started in the complication editor. */
+export function keepPageRoom(draft: object, room: PageRoom): void {
+  rooms.set(draft, { device: room.device, rows: room.rows });
+}
+
+export function keptPageRoom(draft: object): PageRoom | undefined {
+  return rooms.get(draft);
+}
+
+/** A setting's edit with its places by the moving rules. `before` is the page
+ * as it was, `on` gives any page of the document as the rules read it. */
+export function withSettingMoves(before: WatchPage, next: WatchPagesDocument, pageId: string, on: (page: WatchPage) => MovePage, moves: SettingMoves, states?: Readonly<Record<string, HassEntityState>>): MovedEdit {
+  const page = watchPagesOf(shownDocument(next)).find((p) => sameWatchId(p.id, pageId));
+  if (page === undefined) return { document: next };
+  if (moves.replaced === true) return withTilesReplaced(before, next, pageId, on(before), states);
+  return withTileSizes(next, pageId, on(page), moves.sizes ?? []);
 }
 
 // ── the words ────────────────────────────────────────────────────────────

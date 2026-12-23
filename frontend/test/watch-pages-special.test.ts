@@ -359,32 +359,24 @@ describe("refusals return the document as given", () => {
     expect(removeWatchCameraFromGroup(one, PAGE_ID, "G1", 0)).toBe(one);
   });
 
-  it("for a resize that would leave the tile over one that starts above it", () => {
-    // The camera at row 4 grows to 12 wide into a tall tile that starts at row 0.
-    const doc = documentWith(pageOf(
-      { id: "C1", entityId: "camera.a", gridCol: 0, gridRow: 4, colSpan: 6, rowSpan: 4 },
-      { id: "T1", entityId: "light.tall", gridCol: 6, gridRow: 0, colSpan: 6, rowSpan: 12 },
-      { id: "T2", entityId: "light.top", gridCol: 0, gridRow: 0, colSpan: 6, rowSpan: 4 },
-    ));
-    expect(detectWatchCameraRatios(doc, PAGE_ID, "C1", [16 / 9])).toEqual({ document: doc, refused: "overlap" });
-  });
+});
 
-  it("but not for an overlap that was there before the edit", () => {
-    // A group placed over a tile that starts above it (as an older merge
-    // did): its height and its detection still work, and an overlap with
-    // another tile is still refused.
-    const group = { id: "G1", entityId: "multicam.X", cameraGroupIds: ["camera.a", "camera.b"], cameraRowWeights: [1, 1], gridCol: 0, gridRow: 2, colSpan: 4, rowSpan: 4 };
+describe("an edit that asks for another size", () => {
+  it("changes the setting alone and says the size, so the moving rules place it", () => {
     const doc = documentWith(pageOf(
-      { id: "T1", entityId: "light.top", gridCol: 0, gridRow: 0, colSpan: 4, rowSpan: 4 },
-      group,
-      { id: "T2", entityId: "light.side", gridCol: 4, gridRow: 0, colSpan: 8, rowSpan: 12 },
+      { id: "C1", entityId: "camera.a", gridCol: 6, gridRow: 4, colSpan: 6, rowSpan: 4 },
+      { id: "T1", entityId: "light.tall", gridCol: 0, gridRow: 0, colSpan: 6, rowSpan: 12 },
+      { id: "G1", entityId: "multicam.X", cameraGroupIds: ["camera.a", "camera.b"], cameraRowWeights: [1, 1], gridCol: 0, gridRow: 12, colSpan: 4, rowSpan: 4 },
     ));
-    const lower = setWatchCameraCellWeight(doc, PAGE_ID, "G1", 0, -0.2);
-    expect(lower.refused).toBeUndefined();
-    const items = (lower.document.pages as WatchPage[])[0]!.items as Json[];
-    expect(items[1]).toMatchObject({ cameraRowWeights: [0.8, 1], rowSpan: 4 });
-    // Detection widens the group to 12 columns, over the tall tile beside it.
-    expect(detectWatchCameraRatios(doc, PAGE_ID, "G1", [16 / 9, 16 / 9]).refused).toBe("overlap");
+    const items = (d: WatchPagesDocument) => (d.pages as WatchPage[])[0]!.items as Json[];
+    const camera = detectWatchCameraRatios(doc, PAGE_ID, "C1", [16 / 9]);
+    expect(camera.size).toEqual({ id: "C1", cols: 12, rows: 7 });
+    expect(items(camera.document)[0]).toEqual({ ...items(doc)[0], cameraAspectRatio: 16 / 9 });
+    expect(items(camera.document)[1]).toBe(items(doc)[1]);
+    const taller = setWatchCameraCellWeight(doc, PAGE_ID, "G1", 0, 1);
+    expect(taller.size).toEqual({ id: "G1", rows: 6 });
+    expect(items(taller.document)[2]).toEqual({ ...items(doc)[2], cameraRowWeights: [2, 1] });
+    expect(detectWatchCameraRatios(doc, PAGE_ID, "C1", [null])).toEqual({ document: doc });
   });
 });
 
@@ -497,6 +489,12 @@ const camera = (id: string, entityId: string, col: number, row: number): Json =>
   id, entityId, cameraDisplayMode: "preview", cameraFillOffsetX: 0, cameraFillOffsetY: 0, gridCol: col, gridRow: row, colSpan: 6, rowSpan: 4,
 });
 
+/** The pairs of tiles that lie on each other. */
+const layered = (tiles: readonly WatchPageTile[]) => tiles.flatMap((a, i) => tiles.slice(0, i).filter((b) => {
+  const [p, q] = [a, b].map((t) => ({ c: Number(t.gridCol), r: Number(t.gridRow), w: Number(t.colSpan), h: Number(t.rowSpan) }));
+  return p!.c < q!.c + q!.w && q!.c < p!.c + p!.w && p!.r < q!.r + q!.h && q!.r < p!.r + p!.h;
+}).map((b) => [b.id, a.id]));
+
 describe("the camera flows", () => {
   const states = {
     "camera.front": { state: "idle", attributes: { friendly_name: "Front", entity_picture: "/api/camera_proxy/camera.front?token=1" } },
@@ -535,9 +533,7 @@ describe("the camera flows", () => {
     expect((host.uiState.get("special:detect:C1") as { text: string }).text).toMatch(/saving/);
   });
 
-  it("shows a refused detection after a merge by the new group's Detect", async () => {
-    // The new group takes the first free place, row 1, under a tile that
-    // starts at row 0; detection widens it over the tall tile beside it.
+  it("puts a new group where the first camera was, and detection gives it the width there is", async () => {
     const { draft, host, page } = draftHost(pageOf(
       { id: "L0", entityId: "light.top", gridCol: 0, gridRow: 0, colSpan: 8, rowSpan: 1 },
       { id: "T1", entityId: "light.tall", gridCol: 8, gridRow: 0, colSpan: 4, rowSpan: 12 },
@@ -545,10 +541,13 @@ describe("the camera flows", () => {
       { ...camera("C2", "camera.back", 4, 1), colSpan: 4 },
     ), "C1", pictures, states);
     const groupId = await groupWithCameras(host, ["C2"]);
-    const group = (page().items as Json[]).find((t) => t.id === groupId)!;
-    expect(group).toMatchObject({ gridCol: 0, gridRow: 1, colSpan: 4, rowSpan: 4 });
-    expect(draft.undoDepth).toBe(1);
-    expect(host.uiState.get(`tile-settings:note:${groupId!.toUpperCase()}:detect`)).toMatch(/no room/);
+    const items = page().items as WatchPageTile[];
+    const group = items.find((t) => t.id === groupId)!;
+    expect(group).toMatchObject({ gridCol: 0, gridRow: 1 });
+    expect(Number(group.colSpan)).toBeGreaterThan(4);
+    expect(layered(items)).toEqual([]);
+    // The merge, then the detection.
+    expect(draft.undoDepth).toBe(2);
   });
 
   it("counts the cameras of the result on the group button", () => {

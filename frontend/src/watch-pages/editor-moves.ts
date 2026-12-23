@@ -14,7 +14,7 @@ import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isMapWatch
 import { editPickedTiles } from "./multi-pick.js";
 import { type PageLook, pageLookChanges, pageLookOf, withPageLook } from "./page-looks.js";
 import type { MoveDirection, MovePage, MovePlace, MoveResult, PageMove } from "./page-moves.js";
-import { type AddAt, type OpenSpot, type PlannedMove, moveChanges, moveIdOf, movePageOf, pageScreenRows, placeAddedTiles, planMove, withMove, withMoveScrolling } from "./page-moving.js";
+import { type AddAt, type OpenSpot, type PlannedMove, moveChanges, moveIdOf, movePageOf, pageScreenRows, type SettingMoves, keepPageRoom, placeAddedTiles, planMove, withMove, withMoveScrolling, withSettingMoves } from "./page-moving.js";
 import { setWatchPageFitToScreen } from "./page-settings-model.js";
 import { type StyleLevel, resolvePageStyles, resolveTileStyles, shownDocument, storeShownEdit } from "./page-styles.js";
 import { LOOK_COPY_KEY, watchTileLookOf, watchTileWithLook } from "./tile-head.js";
@@ -155,6 +155,7 @@ export class EditorMoves {
     const input = host.previewInput(page, document === undefined ? [page] : watchPagesOf(host.contextPages(document)), screen, 1);
     const on = movePageOf(page, host.previewKind, pageScreenRows(input, page), states);
     this.read = { page, states, behavior: host.behavior, kind: host.previewKind, ...screen, on };
+    if (host.draft !== undefined) keepPageRoom(host.draft, on);
     return on;
   }
 
@@ -184,6 +185,19 @@ export class EditorMoves {
     else if (result.full === "row" && !changed) this.toast(FULL_ROW_TEXT);
     else if (changed && options.offerKeep === true && result.sized === true && result.keep !== undefined) this.offerKeep(pageId, result.keep);
     return changed;
+  }
+
+  /** Make a setting's edit with its places (`withSettingMoves`), one undo step,
+   * `next` as the library keeps it. A full screen says so, and offers to let
+   * the page scroll. */
+  applySetting(next: WatchPagesDocument, moves: SettingMoves, apply: (next: WatchPagesDocument) => boolean): boolean {
+    const page = this.canMove();
+    if (page === undefined) return false;
+    const moved = withSettingMoves(page, next, watchPageId(page), (p) => this.movePage(p), moves, this.host.hass?.states);
+    const done = moved.document !== undefined && apply(moved.document);
+    if (moved.full === "screen") this.full(FULL_SCREEN_TEXT, () => moved.scrolling);
+    else if (moved.full === "row" && !done) this.toast(FULL_ROW_TEXT);
+    return done;
   }
 
   private offerKeep(pageId: string, keep: Record<string, MovePlace>): void {

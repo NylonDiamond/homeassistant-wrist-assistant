@@ -7,10 +7,10 @@
 // write exactly what the phone writes (a new key at its sorted place, a
 // removed key deleted), and refuse by returning the document they were
 // given. The whole page edits (a camera group made from camera tiles, ratio
-// detection, a camera's height in a group, a group split into cameras) move
-// tiles through `edit.ts`: the resize there is the phone's push down
-// (`SpecialTileRules.resizePushingDown`), and a removed tile's groups are
-// repaired as a delete repairs them.
+// detection, a camera's height in a group, a group split into cameras) say what
+// size they ask for or which tiles they made, and the caller gives them their
+// places by the moving rules; a removed tile's groups are repaired as a delete
+// repairs them.
 //
 // Every list, word, limit and rule's data comes from `tile-special.json`,
 // the panel's own table; the settings
@@ -30,13 +30,12 @@ import {
   findWatchPage,
   firstFreeWatchCell,
   placeNewWatchTile,
-  previewWatchTileResize,
   randomWatchId,
-  resizeWatchTile,
   sameWatchId,
   watchTileRect,
 } from "./edit.js";
 import { REMOVE, editTile, isBool, sameValue, setKey, withField, withKey, withoutKey } from "./tile-settings-model.js";
+import type { TileSize } from "./page-moving.js";
 import { WATCH_TILE_DEFAULTS, watchCalendarColor, watchCapitalized, watchEntityDefaults, watchFreshTile, watchThemeSwatches } from "./tile-new.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, VIRTUAL_TILE_KINDS, WATCH_GRID_COLUMNS, isJsonObject, isSmartWatchPage, isVirtualTileKind, tileEntityId, tileKind, tileTarget } from "./model.js";
 
@@ -343,80 +342,30 @@ function newIdFrom(options: WatchEditOptions | undefined): string {
   return (options?.newId ?? randomWatchId)().toUpperCase();
 }
 
-/** Why a resize a special edit asked for was not made: the tile would still
- * overlap a tile that starts above it (the push down never moves a tile up),
- * or a tile would end past the last row. */
-export type WatchSpecialResizeRefusal = "overlap" | "end";
-
+/** A special edit that changes the tile's size too. The document has the
+ * setting alone: the caller gives the tile `size` by the moving rules, in the
+ * same step (`commitSized` in `special-settings.ts`), as every other move of
+ * the page is made. */
 export interface WatchSpecialResize {
   document: WatchPagesDocument;
-  refused?: WatchSpecialResizeRefusal;
+  size?: TileSize;
 }
 
-type Rect = { col: number; row: number; colSpan: number; rowSpan: number };
-
-function rectsOverlap(a: Rect, b: Rect): boolean {
-  return a.row < b.row + b.rowSpan && a.row + a.rowSpan > b.row && a.col < b.col + b.colSpan && a.col + a.colSpan > b.col;
-}
-
-/** The ids of the tiles of a page a tile at `rect` overlaps, itself left
- * out. */
-function overlappedIds(page: WatchPage, tileId: string, rect: Rect): string[] {
-  return (page.items as unknown[])
-    .filter((t): t is WatchPageTile => isJsonObject(t) && !sameWatchId(t.id, tileId) && rectsOverlap(rect, watchTileRect(t)))
-    .map((t) => String(t.id).toUpperCase());
-}
-
-/**
- * Change a tile's keys and resize it in one edit, as the phone does: the
- * change returns the new tile and the size to go to, then the tile keeps its
- * place (moved left when it would pass the last column) and every tile it
- * overlaps is pushed down, cascading (`resizeWatchTile`). The phone leaves
- * an overlap with a tile above in place; the panel refuses the whole edit
- * instead, keys included, and says why, but only for an overlap the edit
- * adds: a tile the resized one overlapped already before may stay under it
- * (a group the phone placed over another tile can still be sized).
- */
 function changeAndResize(
   document: WatchPagesDocument,
   pageId: string,
   tileId: string,
-  change: (tile: WatchPageTile) => { tile: WatchPageTile; colSpan?: number; rowSpan: number | undefined } | undefined,
+  change: (tile: WatchPageTile) => { tile: WatchPageTile; cols?: number; rows?: number } | undefined,
 ): WatchSpecialResize {
-  let size: { colSpan?: number; rowSpan: number | undefined } | undefined;
-  const keyed = editTile(document, pageId, tileId, (tile) => {
+  let size: TileSize | undefined;
+  const next = editTile(document, pageId, tileId, (tile) => {
     const out = change(tile);
     if (out === undefined) return tile;
-    size = out;
-    return out.tile;
+    const { tile: changed, ...asked } = out;
+    if (asked.cols !== undefined || asked.rows !== undefined) size = { id: tileId, ...asked };
+    return changed;
   });
-  if (size === undefined) return { document };
-  const page = editablePage(keyed, pageId);
-  const tile = page === undefined ? undefined : tileOn(page, tileId);
-  if (page === undefined || tile === undefined) return { document };
-  const now = watchTileRect(tile);
-  const rect = { col: now.col, row: now.row, colSpan: size.colSpan ?? now.colSpan, rowSpan: size.rowSpan ?? now.rowSpan };
-  // Even at the same size: a tile moved to column 0 pushes what it now
-  // overlaps, as the phone's resize does.
-  const preview = previewWatchTileResize(page, tileId, rect);
-  if (preview.refused !== undefined) return { document, refused: "end" };
-  const before = editablePage(document, pageId);
-  const beforeTile = before === undefined ? undefined : tileOn(before, tileId);
-  const already = before === undefined || beforeTile === undefined ? [] : overlappedIds(before, tileId, watchTileRect(beforeTile));
-  if (preview.overlaps && overlappedIds(preview.page, tileId, preview.rect).some((id) => !already.includes(id))) return { document, refused: "overlap" };
-  return { document: resizeWatchTile(keyed, pageId, tileId, rect, { keepOverlapsWith: already }) };
-}
-
-/** A resize to a size, through the push down (a suggested size). */
-export function resizeWatchSpecialTile(
-  document: WatchPagesDocument,
-  pageId: string,
-  tileId: string,
-  colSpan: number,
-  rowSpan: number,
-): WatchSpecialResize {
-  if (!Number.isInteger(colSpan) || !Number.isInteger(rowSpan) || colSpan < 1 || rowSpan < 1) return { document };
-  return changeAndResize(document, pageId, tileId, (tile) => ({ tile, colSpan: Math.min(colSpan, COLUMNS), rowSpan }));
+  return { document: next, ...(size === undefined ? {} : { size }) };
 }
 
 // ── generic setters ──────────────────────────────────────────────────────
@@ -898,13 +847,12 @@ function groupGrid(count: number, columns?: number): { columns: number; rows: nu
 }
 
 /**
- * Ratio detection with the ratios given, then the push-down resize: one ratio
+ * Ratio detection with the ratios given, and the size they ask for: one ratio
  * per camera of a group (null for a snapshot that did not load, read as
  * 1.78), one for a single camera (null: nothing changes). A group gets the
  * columns from the mean ratio, row weights `1 / ratio`, Fill for the tile and
  * every cell, the full width and the height rule; a single camera its ratio
- * and the best fit size. The tile moves to column 0 when the new width would
- * pass the last column.
+ * and the best fit size.
  */
 export function detectWatchCameraRatios(
   document: WatchPagesDocument,
@@ -914,7 +862,6 @@ export function detectWatchCameraRatios(
 ): WatchSpecialResize {
   const clean = ratios.map((r) => (typeof r === "number" && Number.isFinite(r) && r > 0 ? r : undefined));
   return changeAndResize(document, pageId, tileId, (tile) => {
-    const col = watchTileRect(tile).col;
     if (isGroup(tile)) {
       const ids = strings(tile.cameraGroupIds) ?? [];
       if (ids.length === 0) return undefined;
@@ -936,16 +883,13 @@ export function detectWatchCameraRatios(
       next = withKey(next, "cameraRowWeights", camRatios.map((r) => 1.0 / r));
       next = withKey(next, "cameraFillMode", "fill");
       next = withKey(next, "cameraFillModes", ids.map(() => "fill"));
-      if (col + width > COLUMNS) next = withKey(next, "gridCol", 0);
-      return { tile: next, colSpan: width, rowSpan: height };
+      return { tile: next, cols: width, rows: height };
     }
     if (!isCamera(tile)) return undefined;
     const ratio = clean[0];
     if (ratio === undefined) return undefined;
     const best = watchBestFitTileSize(ratio);
-    let next = withKey(tile, "cameraAspectRatio", ratio);
-    if (col + best.colSpan > COLUMNS) next = withKey(next, "gridCol", 0);
-    return { tile: next, colSpan: best.colSpan, rowSpan: best.rowSpan };
+    return { tile: withKey(tile, "cameraAspectRatio", ratio), cols: best.colSpan, rows: best.rowSpan };
   });
 }
 
@@ -1331,7 +1275,7 @@ export function centerWatchCameraCellOffset(document: WatchPagesDocument, pageId
 
 /** A camera's Height plus or minus: its weight by `delta`, at least the
  * minimum; the tile's height scaled by the new sum over the old, rounded,
- * at least 2, through the push down. Nothing without a weight. */
+ * at least 2. Nothing without a weight. */
 export function setWatchCameraCellWeight(document: WatchPagesDocument, pageId: string, tileId: string, index: number, delta: number): WatchSpecialResize {
   if (!Number.isInteger(index) || index < 0 || !Number.isFinite(delta)) return { document };
   return changeAndResize(document, pageId, tileId, (tile) => {
@@ -1343,9 +1287,8 @@ export function setWatchCameraCellWeight(document: WatchPagesDocument, pageId: s
     weights[index] = Math.max(T.multicam.weight.min, weights[index]! + delta);
     const newTotal = weights.reduce((a, b) => a + b, 0);
     const next = withKey(tile, "cameraRowWeights", weights);
-    if (!(oldTotal > 0)) return { tile: next, rowSpan: undefined };
-    const rowSpan = Math.max(T.multicam.rowSpanMin, Math.round((watchTileRect(tile).rowSpan * newTotal) / oldTotal));
-    return { tile: next, rowSpan };
+    if (!(oldTotal > 0)) return { tile: next };
+    return { tile: next, rows: Math.max(T.multicam.rowSpanMin, Math.round((watchTileRect(tile).rowSpan * newTotal) / oldTotal)) };
   });
 }
 

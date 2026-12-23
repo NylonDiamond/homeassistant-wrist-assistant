@@ -15,7 +15,7 @@ import { settleMergedWatchPages } from "../src/watch-pages/page-settings-model.j
 import { lostStyles, resolveTileStyles, shownDocument, storeShownEdit } from "../src/watch-pages/page-styles.js";
 import { PAGE_LOOKS, pageLookChanges, pageLookOf, withPageLook } from "../src/watch-pages/page-looks.js";
 import type { MovePage, PageMove } from "../src/watch-pages/page-moves.js";
-import { dropWords, moveChanges, movePageOf, openSpots, placeAddedTiles, planMove, pullWords, withMove, withMoveScrolling } from "../src/watch-pages/page-moving.js";
+import { type TileSize, dropWords, moveChanges, movePageOf, openSpots, placeAddedTiles, planMove, pullWords, withMove, withMoveScrolling, withTileSizes, withTilesReplaced } from "../src/watch-pages/page-moving.js";
 import { cellRectPx, cornerInCells, pointInCells, rowTopPx, stageGrid, withFitRows } from "../src/watch-pages/stage.js";
 import { addWatchTile } from "../src/watch-pages/tile-new.js";
 import { watchTileControl } from "../src/watch-pages/tile-control-model.js";
@@ -184,6 +184,71 @@ describe("placing a new tile", () => {
   it("is the document as it came when nothing was added", () => {
     const document = documentOf(THREE);
     expect(placeAddedTiles(pageIn(document), document, pageIn(document), PAGE, movePageOf(pageIn(document), "iphone", 30)).document).toBe(document);
+  });
+});
+
+describe("a setting that asks for a size", () => {
+  const sized = (document: WatchPagesDocument, device: "watch" | "iphone", rows: number, ...sizes: TileSize[]) =>
+    withTileSizes(document, PAGE, movePageOf(pageIn(document), device, rows), sizes);
+  const foot = (page: WatchPage) => Math.max(...Object.values(boxes(page)).map(([, row, , rows]) => row + rows));
+
+  it("never goes past the foot of a one screen page, and offers the page that scrolls", () => {
+    // A camera at the top of a full page of 22 rows, its picture 16:9.
+    const full = documentOf([tile("cam", "camera.front", [0, 0, 6, 4]), tile("a", "light.a", [6, 0, 6, 4]),
+      ...[4, 7, 10, 13, 16, 19].map((row) => tile(`r${row}`, `light.r${row}`, [0, row, 12, 3]))], { fitToScreen: true });
+    const got = sized(full, "iphone", 22, { id: "cam", cols: 12, rows: 20 });
+    expect(got.full).toBe("screen");
+    expect(foot(pageIn(got.document!))).toBeLessThanOrEqual(22);
+    expect(fitsOnScreen(pageIn(got.document!), "iphone")).toBe(true);
+    expect(fitsOnScreen(pageIn(got.scrolling!), "iphone")).toBe(false);
+    expect(boxes(pageIn(got.scrolling!)).cam).toEqual([0, 0, 12, 20]);
+  });
+
+  it("leaves no hole on a watch page when the tile gets smaller", () => {
+    const got = sized(documentOf([tile("cam", "camera.front", [0, 0, 12, 7]), tile("a", "light.a", [0, 7, 12, 3])]), "watch", 13, { id: "cam", rows: 4 });
+    expect(boxes(pageIn(got.document!))).toEqual({ cam: [0, 0, 12, 4], a: [0, 4, 12, 3] });
+    expect(got.full).toBeUndefined();
+  });
+
+  it("gives a designer tile the very shape that was picked", () => {
+    const got = sized(documentOf([tile("d", "designer.X", [0, 0, 6, 4]), tile("a", "light.a", [0, 4, 12, 3])]), "iphone", 22, { id: "d", cols: 12, rows: 12 });
+    expect(boxes(pageIn(got.document!))).toEqual({ d: [0, 0, 12, 12], a: [0, 12, 12, 3] });
+  });
+
+  it("sizes several tiles, each making its room", () => {
+    const got = sized(documentOf(THREE), "iphone", 22, { id: "a", cols: 12, rows: 6 }, { id: "c", rows: 6 });
+    const at = boxes(pageIn(got.document!));
+    expect([at.a, at.c![3]]).toEqual([[0, 0, 12, 6], 6]);
+  });
+});
+
+describe("tiles taken out for others", () => {
+  const swapped = (before: WatchPagesDocument, gone: readonly string[], made: readonly WatchPageTile[], device: "watch" | "iphone", rows = 22) => {
+    const page = pageIn(before);
+    const next = { ...before, pages: [{ ...page, items: [...watchPageTiles(page).filter((t) => !gone.includes(t.id as string)), ...made] }] } as WatchPagesDocument;
+    return withTilesReplaced(page, next, PAGE, movePageOf(page, device, rows));
+  };
+  const cams = (...ids: string[]) => ids.map((id) => tile(id, `camera.${id}`, [0, 0, 4, 4]) as unknown as WatchPageTile);
+
+  it("puts them where the others were, side by side, with no empty rows left", () => {
+    const before = documentOf([tile("a", "light.a", [0, 0, 12, 3]), tile("g", "multicam.G", [0, 3, 12, 8]), tile("b", "light.b", [0, 11, 12, 3])]);
+    for (const device of ["watch", "iphone"] as const) {
+      expect(boxes(pageIn(swapped(before, ["g"], cams("x", "y", "z"), device).document!)))
+        .toEqual({ a: [0, 0, 12, 3], x: [0, 3, 4, 4], y: [4, 3, 4, 4], z: [8, 3, 4, 4], b: [0, 7, 12, 3] });
+    }
+  });
+
+  it("closes the page up when nothing takes their place", () => {
+    const before = documentOf(THREE);
+    expect(boxes(pageIn(swapped(before, ["b"], [], "iphone").document!))).toEqual({ a: [0, 0, 12, 4], c: [0, 4, 12, 4] });
+  });
+
+  it("offers a page that scrolls when one screen has no room for them", () => {
+    const before = documentOf([tile("g", "multicam.G", [0, 0, 12, 4]), tile("b", "light.b", [0, 4, 12, 3])], { fitToScreen: true });
+    const got = swapped(before, ["g"], cams("x", "y", "z", "w", "v", "u", "t"), "iphone", 7);
+    expect(got.document).toBeUndefined();
+    expect(got.full).toBe("screen");
+    expect(Object.keys(boxes(pageIn(got.scrolling!)))).toHaveLength(8);
   });
 });
 

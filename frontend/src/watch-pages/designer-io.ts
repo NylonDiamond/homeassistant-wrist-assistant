@@ -22,15 +22,17 @@
 
 import type { HassLike } from "../ha-api.js";
 import { fetchLibraryRecord, libraryDraftKey, libraryItemIO, type LibraryItemRef } from "../library/item-mode.js";
+import { libraryItem } from "../library/model.js";
 import { libraryStore } from "../library/store.js";
 import { watchSaveSpeakerWarning } from "./app-model.js";
 import { DESIGNER_KEY, designerConfigOf, findDesignerTile, withDesignerDesign } from "./designer-tile.js";
 import { WatchPagesDraft, type WatchPagesSaveResult, saveWatchPagesDraft } from "./draft.js";
-import type { DesignerSize } from "./designer-budget.js";
-import { deleteWatchTile, findWatchPage, resizeWatchTile, watchTileRect } from "./edit.js";
+import { type DesignerSize, designerSizeOf } from "./designer-budget.js";
+import { deleteWatchTile, findWatchPage } from "./edit.js";
 import { keptWatchPagesDraft, takeWatchPagesRecord } from "./kept.js";
 import { WATCH_PAGES_PLACE_KEYS, sameWatchPagesJson } from "./merge.js";
-import { type JsonObject, type WatchPage, type WatchPageTile, type WatchPagesDocument, isJsonObject, watchPageId, watchPagesOf } from "./model.js";
+import { type JsonObject, type WatchPage, type WatchPageTile, type WatchPagesDocument, isJsonObject, watchPageExtent, watchPageId, watchPagesOf } from "./model.js";
+import { keptPageRoom, movePageOf, withTileSizes } from "./page-moving.js";
 import { watchPagesSaveNote } from "./save-note.js";
 import { prepareWatchPagesSave } from "./smart-model.js";
 
@@ -79,15 +81,23 @@ export function designerTileIsNew(itemId: string, tileId: string): boolean {
     && !hasSavedDesign(kept.base, pageIdIn(kept.base, itemId), tileId);
 }
 
-/** Give a new tile (`designerTileIsNew`) `size`, in the kept draft as
- * one page edit, keeping its place. True when it took the size; false for a
- * tile with a saved design, or when the page has no room for it. */
-export function resizeNewDesignerTile(itemId: string, tileId: string, size: DesignerSize): boolean {
+/** Give a new tile (`designerTileIsNew`) `size`, in the kept draft as one page
+ * edit, the page making the room by the moving rules. True when it took the
+ * size; false for a tile with a saved design, or when its one screen has no
+ * room for all of it. */
+export function resizeNewDesignerTile(itemId: string, tileId: string, size: DesignerSize, hass?: HassLike): boolean {
   if (!designerTileIsNew(itemId, tileId)) return false;
   const kept = keptWatchPagesDraft(libraryDraftKey(pageRef(itemId)))!;
-  const rect = watchTileRect(tileIn(kept.document, itemId, tileId)!.tile);
-  if (rect.colSpan === size.colSpan && rect.rowSpan === size.rowSpan) return true;
-  return kept.apply(resizeWatchTile(kept.document, pageIdIn(kept.document, itemId), tileId, { ...rect, colSpan: size.colSpan, rowSpan: size.rowSpan }));
+  const { page, tile } = tileIn(kept.document, itemId, tileId)!;
+  const now = designerSizeOf(tile);
+  if (now.colSpan === size.colSpan && now.rowSpan === size.rowSpan) return true;
+  // With no picture of the page since the panel opened, its screen has the
+  // rows its tiles use.
+  const library = hass === undefined ? undefined : libraryStore(hass).library;
+  const kind = library === undefined ? undefined : libraryItem(library, "pages", itemId)?.deviceKind;
+  const room = keptPageRoom(kept) ?? { device: kind ?? "watch", rows: watchPageExtent(page) };
+  const moved = withTileSizes(kept.document, pageIdIn(kept.document, itemId), movePageOf(page, room.device, room.rows, hass?.states), [{ id: tileId, cols: size.colSpan, rows: size.rowSpan }]);
+  return moved.document !== undefined && moved.full === undefined && kept.apply(moved.document);
 }
 
 /** Open a Designer tile: the kept draft's copy, else the library's read into

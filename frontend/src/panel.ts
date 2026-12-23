@@ -23368,7 +23368,7 @@ export class WristAssistantPanel extends LitElement {
     const io = await loadDesignerIO();
     const now = this.designer;
     if (now === undefined || now.tileId !== open.tileId || now.pageId !== open.pageId) return;
-    if (!io.resizeNewDesignerTile(open.pageId, open.tileId, size)) return;
+    if (!io.resizeNewDesignerTile(open.pageId, open.tileId, size, this.hass)) return;
     this.designer = { ...now, size, box: designerTileBox(size.colSpan, size.rowSpan) };
     this.recompile();
   }

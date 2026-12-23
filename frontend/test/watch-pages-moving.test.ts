@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HassLike, OwnerSummary, WatchConfigRecord } from "../src/ha-api.js";
 import { libraryDraftKey } from "../src/library/item-mode.js";
 import { DROP_REST_MS } from "../src/watch-pages/editor-gestures.js";
+import { type TileSettingsHost, applyMoved } from "../src/watch-pages/editor-host.js";
 import type { EditorMoves, StageToast } from "../src/watch-pages/editor-moves.js";
 import { OPTION_KEY } from "../src/watch-pages/editor-shared.js";
 import { fitsOnScreen } from "../src/watch-pages/fit-rows.js";
@@ -18,6 +19,7 @@ import { type WatchPage, type WatchPageTile, type WatchPagesDocument, tileGeomet
 import { setWatchPageTitleStyle } from "../src/watch-pages/page-settings-model.js";
 import "../src/watch-pages/page-editor.js";
 import { type StageGrid, cellRectPx, rowTopPx, stageGrid, withFitRows } from "../src/watch-pages/stage.js";
+import { editTile } from "../src/watch-pages/tile-settings-model.js";
 import { WATCH_TILE_DEFAULTS, addWatchTile } from "../src/watch-pages/tile-new.js";
 
 type Box = [col: number, row: number, colSpan: number, rowSpan: number];
@@ -593,6 +595,26 @@ describe("a full screen", () => {
     expect(e.draft().document).toBe(scrolled);
     e.draft().undo();
     expect(e.draft().document).toBe(part);
+    e.draft().undo();
+    expect(e.draft().document).toBe(before);
+  });
+
+  it("holds a size asked for in the settings too: the tile grows as far as there is room, and may scroll", () => {
+    const e = full();
+    const foot = () => Math.max(...Object.values(e.boxes()).map((b) => b[1] + b[3]));
+    const rows = e.moves.movePage(e.page()).rows;
+    const before = e.draft().document;
+    const host = e.call("tileSettingsHost", e.page(), watchPageTiles(e.page())[0]) as TileSettingsHost;
+    const keyed = editTile(host.document, PAGE, "LAMP", (t) => ({ ...t, cameraAspectRatio: 1.5 }));
+    expect(applyMoved(host, keyed, { sizes: [{ id: "LAMP", cols: 12, rows: 30 }] })).toBe(true);
+    expect(foot()).toBe(rows);
+    expect(watchPageTiles(e.page())[0]!.cameraAspectRatio).toBe(1.5);
+    expect(e.toast()).toMatchObject({ text: "This screen is full", action: { label: "Make it scroll" } });
+    e.toast()!.action!.run();
+    expect(e.boxes().LAMP!.slice(2)).toEqual([12, 30]);
+    expect(watchPageTiles(e.page())[0]!.cameraAspectRatio).toBe(1.5);
+    // The setting and its size are one step, the page that scrolls another.
+    e.draft().undo();
     e.draft().undo();
     expect(e.draft().document).toBe(before);
   });

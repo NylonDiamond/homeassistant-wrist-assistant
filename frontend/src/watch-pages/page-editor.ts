@@ -270,6 +270,7 @@ import { watchSize, pageTickLocked, renderBarTicks, tickPage, untickNow, renderT
 import { type AddDrag, type Gesture, EditorGestures, gesturePage } from "./editor-gestures.js";
 import { EditorMoves, type StageToast } from "./editor-moves.js";
 import type { MovePage } from "./page-moves.js";
+import type { SettingMoves } from "./page-moving.js";
 import { MOVE_ARROWS, type OpenSpot, type PlannedMove, moveChanges } from "./page-moving.js";
 import { PAGE_LOOKS, type PageLook, pageLookOf, withPageLook } from "./page-looks.js";
 import { markFrames, fitBarDevices, renderStage, setWholePage, renderStageTools, editStage, renderStageHeadParts } from "./editor-stage.js";
@@ -1533,6 +1534,13 @@ export class WaPageEditor extends LitElement {
         if (this.draft !== draft || busyNow()) return false;
         const before = draft.document;
         if (!this.edit(this.moves.keepScreen(before, storeShownEdit(before, next, store)), this.scrub.options(options))) return false;
+        this.levels.stored(before, pageNow(), store);
+        return true;
+      },
+      applyMoves: (next: WatchPagesDocument, moves: SettingMoves, options?: WatchPagesApplyOptions) => {
+        if (this.draft !== draft || busyNow()) return false;
+        const before = draft.document;
+        if (!this.moves.applySetting(storeShownEdit(before, next, store), moves, (d) => this.edit(d, this.scrub.options(options)))) return false;
         this.levels.stored(before, pageNow(), store);
         return true;
       },

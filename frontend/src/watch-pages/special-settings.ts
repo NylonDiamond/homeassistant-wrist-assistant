@@ -18,7 +18,9 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import type { EntityRef } from "../model.js";
 import { checkField, entityField, segField, sliderField, symbolField, textField } from "../editors.js";
 import { uiIcon } from "../ui-icons.js";
-import { type TileSettingsHost, extendHost, hostDevice, hostDeviceNoun } from "./editor-host.js";
+import { type TileSettingsHost, applyMoved, extendHost, hostDevice, hostDeviceNoun } from "./editor-host.js";
+import { acrossPicked } from "./multi-pick.js";
+import type { TileSize } from "./page-moving.js";
 import { type WatchPagesDocument, tileEntityId, tileKind, watchPageTiles } from "./model.js";
 import { colorPicker, commit, fieldNote, linkButton, menuField, resetButton, typed, typingField } from "./tile-settings.js";
 import { ONE_LOOK_CAMERA_PREVIEW_HINT } from "./one-look-settings.js";
@@ -46,7 +48,6 @@ import {
   removeWatchRemoteLauncher,
   resetWatchRemoteLayout,
   resetWatchSpecialTask,
-  resizeWatchSpecialTile,
   setWatchAlarmAutoSubmit,
   setWatchCalendarColor,
   setWatchCameraBorder,
@@ -139,16 +140,24 @@ function refOf(host: TileSettingsHost, entityId: string | undefined): EntityRef 
   return { entityId: id, displayName: id === "" ? "" : nameOf(host, id), domain: tileKind(id) };
 }
 
-const RESIZE_REASONS: Readonly<Record<NonNullable<WatchSpecialResize["refused"]>, string>> = {
-  overlap: "There is no room: a tile that starts above this one is in the way. Move it, then try again.",
-  end: "The page would run past its last row.",
-};
+/** An edit that asks for another size too, one step with the room the page
+ * makes for it. With several tiles picked, each of them. */
+function commitSized(host: TileSettingsHost, run: (d: WatchPagesDocument) => WatchSpecialResize): void {
+  if (host.busy) return;
+  const sizes: TileSize[] = [];
+  const next = acrossPicked(host, (d) => {
+    const made = run(d);
+    if (made.size !== undefined) sizes.push(made.size);
+    return made.document;
+  })(host.document);
+  if (next !== host.document || sizes.length > 0) applyMoved(host, next, { sizes });
+}
 
-/** A resize edit: refused with the reason by the field, else one step. */
-function commitResize(host: TileSettingsHost, setting: string, run: (d: WatchPagesDocument) => WatchSpecialResize): void {
-  const tried = run(host.document);
-  if (tried.refused !== undefined) return commit(host, setting, (d) => d, { reason: RESIZE_REASONS[tried.refused] });
-  commit(host, setting, (d) => run(d).document);
+/** An edit that takes tiles out for others, one step with their places. */
+function commitReplaced(host: TileSettingsHost, make: (d: WatchPagesDocument) => WatchPagesDocument): boolean {
+  if (host.busy) return false;
+  const next = make(host.document);
+  return next !== host.document && applyMoved(host, next, { replaced: true });
 }
 
 /** The refusal a setting's last edit was given, for rows that are not typed
@@ -536,8 +545,7 @@ export async function detectCameraRatio(host: TileSettingsHost, tileId = host.ti
   const tried = detectWatchCameraRatiosById(host.document, host.pageId, tileId, measured);
   if (tried.unmeasured !== undefined) return say("The cameras changed while the snapshots loaded, so nothing changed. Detect again.");
   if (!group && tried.missing > 0) return say("The snapshot did not load, so nothing changed.");
-  if (tried.refused !== undefined) return commit(at, "detect", (d) => d, { reason: RESIZE_REASONS[tried.refused] });
-  commit(at, "detect", (d) => detectWatchCameraRatiosById(d, host.pageId, tileId, measured).document);
+  applyMoved(host, tried.document, { sizes: tried.size === undefined ? [] : [tried.size] });
   const missing = tried.missing;
   if (group && missing > 0) say(`${missing} snapshot${missing === 1 ? "" : "s"} did not load and count${missing === 1 ? "s" : ""} as ${T.camera.detectFallbackRatio}:1.`);
   host.requestUpdate();
@@ -550,8 +558,7 @@ function renderDetect(host: TileSettingsHost, ratio: number | undefined): Templa
       <button type="button" class="pe-chip" ?disabled=${running} @click=${() => void detectCameraRatio(host)}>${ratio === undefined ? "Detect camera ratio" : "Detect again"}</button>
       ${ratio === undefined ? nothing : html`<span class="sp-faint sp-ratio">${watchRatioName(ratio)}</span>`}
     </div>
-    ${status === undefined ? nothing : html`<div class="hint" role="status">${status}</div>`}
-    ${noteOf(host, "detect")}`;
+    ${status === undefined ? nothing : html`<div class="hint" role="status">${status}</div>`}`;
 }
 
 function refreshMenu(host: TileSettingsHost, refresh: boolean | undefined): TemplateResult {
@@ -596,9 +603,9 @@ function renderCamera(host: TileSettingsHost): TemplateResult {
         ${suggestions.map((s) => {
           const on = s.colSpan === size.colSpan && s.rowSpan === size.rowSpan;
           return html`<button type="button" class="pe-chip ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"}
-            @click=${() => commitResize(host, "size", (d) => resizeWatchSpecialTile(d, ...at(host), s.colSpan, s.rowSpan))}>${s.colSpan}×${s.rowSpan}${s.bestFit ? html` <span class="sp-best">Best fit</span>` : nothing}</button>`;
+            @click=${() => commitSized(host, (d) => ({ document: d, size: { id: host.tileId, cols: s.colSpan, rows: s.rowSpan } }))}>${s.colSpan}×${s.rowSpan}${s.bestFit ? html` <span class="sp-best">Best fit</span>` : nothing}</button>`;
         })}
-      </div>${noteOf(host, "size")}`}
+      </div>`}
     ${refreshMenu(host, c.refresh)}
     ${renderGroupWith(host)}`;
 }
@@ -607,18 +614,18 @@ function renderCamera(host: TileSettingsHost): TemplateResult {
  * The open camera tile and the picked camera and group tiles become one
  * group (the phone's merge, one undo step), the group is selected, and its
  * ratios are detected (a second step, as on the phone) through a host for
- * the group, so a refusal shows by the group's Detect. Resolves once the
+ * the group, so what it says shows by the group's Detect. Resolves once the
  * detection is in; returns the group's id, or undefined when the merge was
  * refused.
  */
 export async function groupWithCameras(host: TileSettingsHost, tileIds: readonly string[]): Promise<string | undefined> {
   let groupId: string | undefined;
-  commit(host, "groupWith", (d) => {
+  const made = commitReplaced(host, (d) => {
     const out = mergeWatchCameraTiles(d, host.pageId, [host.tileId, ...tileIds]);
     groupId = out.groupId;
     return out.document;
   });
-  if (groupId === undefined) return undefined;
+  if (!made || groupId === undefined) return undefined;
   host.selectTile(groupId);
   await detectCameraRatio(hostFor(host, groupId), groupId);
   return groupId;
@@ -657,7 +664,7 @@ function renderGroupWith(host: TileSettingsHost): TemplateResult {
         })}
         <div class="ts-chips"><button type="button" class="pe-chip" ?disabled=${picked.length === 0} @click=${merge}>
           ${picked.length === 0 ? "Pick cameras to group" : `Group ${count} cameras`}</button></div>
-        <div class="hint">One tile shows them all, in page order, each camera once. A group among them keeps its place; else the new group goes to the first free place.</div>`}
+        <div class="hint">One tile shows them all, in page order, each camera once. A group among them keeps its place; else the new group goes where the first camera was.</div>`}
   </div>`;
 }
 
@@ -681,12 +688,12 @@ function renderCameraGroup(host: TileSettingsHost): TemplateResult {
   };
   const split = () => {
     let first: string | undefined;
-    commit(host, "split", (d) => {
+    const made = commitReplaced(host, (d) => {
       const out = unmergeWatchCameraGroup(d, host.pageId, host.tileId);
       first = out.tileIds[0];
       return out.document;
     });
-    if (first !== undefined) host.selectTile(first);
+    if (made && first !== undefined) host.selectTile(first);
   };
   return html`
     <div class="ts-sub-h"><span>Cameras</span></div>
@@ -708,11 +715,11 @@ function renderCameraGroup(host: TileSettingsHost): TemplateResult {
           ? nothing
           : html`<div class="field"><span>Height</span><div class="sp-stepper">
               <button type="button" class="pe-chip" aria-label="Less height for ${nameOf(host, id)}"
-                @click=${() => commitResize(host, `weight:${i}`, (d) => setWatchCameraCellWeight(d, ...at(host), i, -T.multicam.weight.step))}>−</button>
+                @click=${() => commitSized(host, (d) => setWatchCameraCellWeight(d, ...at(host), i, -T.multicam.weight.step))}>−</button>
               <span class="sp-faint">${percent}%</span>
               <button type="button" class="pe-chip" aria-label="More height for ${nameOf(host, id)}"
-                @click=${() => commitResize(host, `weight:${i}`, (d) => setWatchCameraCellWeight(d, ...at(host), i, T.multicam.weight.step))}>+</button>
-            </div></div>${noteOf(host, `weight:${i}`)}`}
+                @click=${() => commitSized(host, (d) => setWatchCameraCellWeight(d, ...at(host), i, T.multicam.weight.step))}>+</button>
+            </div></div>`}
         ${segField("Content", g.fills[i] ?? "fill", T.camera.fillModes.map((m) => [m.value, m.label] as [string, string]), (v) =>
           commit(host, `cellFill:${i}`, (d) => setWatchCameraCellFill(d, ...at(host), i, v)))}
         ${(g.fills[i] ?? "fill") === "fill"
@@ -745,7 +752,7 @@ function renderCameraGroup(host: TileSettingsHost): TemplateResult {
     <div class="hint">Detection sets the columns and each camera's height from the snapshots, full width.</div>
     ${refreshMenu(host, g.refresh)}
     <div class="ts-chips"><button type="button" class="pe-chip" @click=${split}>Split into cameras</button></div>
-    <div class="hint">The group goes; each camera gets a tile of its own at the first free place.</div>`;
+    <div class="hint">The group goes; each camera gets a tile of its own, the first where the group was.</div>`;
 }
 
 // ── Vacuum ───────────────────────────────────────────────────────────────

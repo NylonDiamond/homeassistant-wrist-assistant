@@ -28,6 +28,7 @@ import type { WatchPagesApplyOptions } from "./draft.js";
 import { sameWatchId } from "./edit.js";
 import type { HomeLooks } from "./home-looks.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, watchPagesOf } from "./model.js";
+import { type SettingMoves, movePageOf, withSettingMoves } from "./page-moving.js";
 import type { PagePhotoStore } from "./page-photo-store.js";
 import type { WatchDeviceSiblings } from "./special-model.js";
 import type { StyleLevel } from "./page-styles.js";
@@ -162,6 +163,12 @@ export interface WatchPagesEditorHost {
    * itself, whatever keys its edits carry. False when nothing changed or the
    * edit was refused (`busy`). */
   apply(next: WatchPagesDocument, options?: WatchPagesApplyOptions): boolean;
+  /** `apply` for an edit that asks for another size of a tile, or takes tiles
+   * out for others: the page makes the room by the moving rules, in the same
+   * step. A full screen says so at the stage's foot, with a way out. Absent
+   * where no device is drawn (a test): the page then scrolls as far as it has
+   * to (`applyMoved`). */
+  readonly applyMoves?: (next: WatchPagesDocument, moves: SettingMoves, options?: WatchPagesApplyOptions) => boolean;
   /** End the coalesced run, so the next edit is a step of its own. Call it
    * when a field loses focus. */
   endCoalesce(): void;
@@ -292,6 +299,15 @@ export interface AddTileHost extends WatchPagesEditorHost {
   readonly tile: WatchPageTile | undefined;
   /** Close the dialog, as Cancel or Escape does. */
   close(): void;
+}
+
+/** Make an edit that moves tiles (`WatchPagesEditorHost.applyMoves`). */
+export function applyMoved(host: WatchPagesEditorHost, next: WatchPagesDocument, moves: SettingMoves, options?: WatchPagesApplyOptions): boolean {
+  if (host.applyMoves !== undefined) return host.applyMoves(next, moves, options);
+  const states = host.hass.states;
+  const on = (page: WatchPage) => ({ ...movePageOf(page, hostDevice(host), 1, states), one: false });
+  const moved = withSettingMoves(host.page, next, host.pageId, on, moves, states);
+  return moved.document !== undefined && host.apply(moved.document, options);
 }
 
 /** The device showing the host's page: a watch unless the host names an

@@ -29,9 +29,7 @@ import {
   designerStoredTemplate,
   designerTemplateKey,
 } from "./designer-tile.js";
-import { resizeWatchTile, watchTileRect } from "./edit.js";
-import type { TileSettingsHost } from "./editor-host.js";
-import { commit, fieldNote } from "./tile-settings.js";
+import { type TileSettingsHost, applyMoved, hostDevice } from "./editor-host.js";
 
 /** The words of the card. */
 export const WATCH_DESIGNER_WORDS = {
@@ -40,7 +38,6 @@ export const WATCH_DESIGNER_WORDS = {
   noEditor: "Open this page from the Pages tab to edit its design.",
   size: "Size",
   sizeHint: "Layers stretch with the tile; text and icons keep their point sizes.",
-  noRoom: "There is no room for that size here. Move the tiles below it, then try again.",
   budget: "Budget",
   /** An empty tile's two ways to start (`DesignerStartWith`). */
   startQuestion: "How do you want to start?",
@@ -98,15 +95,10 @@ function sizePicture(size: DesignerSize): TemplateResult {
     <rect x="1" y="1" width=${size.colSpan * unit - 2} height=${size.rowSpan * unit - 2} rx="1.5" fill="var(--wa-accent)" />`}</svg>`;
 }
 
-/** Give the tile another size, keeping its place: refused with the reason when
- * the page has no room for it. */
+/** Give the tile another size: the page makes the room, as it does for the
+ * tile's corner. */
 function resize(host: TileSettingsHost, size: DesignerSize): void {
-  const next = resizeWatchTile(host.document, host.pageId, host.tileId, { ...watchTileRect(host.tile), colSpan: size.colSpan, rowSpan: size.rowSpan });
-  if (next === host.document) {
-    commit(host, "designerSize", (d) => d, { reason: WATCH_DESIGNER_WORDS.noRoom });
-    return;
-  }
-  commit(host, "designerSize", () => next);
+  if (!host.busy) applyMoved(host, host.document, { sizes: [{ id: host.tileId, cols: size.colSpan, rows: size.rowSpan }] });
 }
 
 /** The card's rows. */
@@ -147,8 +139,7 @@ export function renderDesignerTask(host: TileSettingsHost): TemplateResult {
           ${sizePicture(p)}<span>${p.colSpan} × ${p.rowSpan}</span></button>`;
       })}
     </div>
-    ${fieldNote(host, "designerSize")}
-    <div class="dz-line">${size.colSpan} × ${size.rowSpan}, ${box.width} × ${box.height} pt on a 46 mm watch. ${WATCH_DESIGNER_WORDS.sizeHint} Drag the tile's corner on the page for any other size.</div>
+    <div class="dz-line">${size.colSpan} × ${size.rowSpan}${hostDevice(host) === "iphone" ? "" : `, ${box.width} × ${box.height} pt on a 46 mm watch`}. ${WATCH_DESIGNER_WORDS.sizeHint} Drag the tile's corner on the page for any other size.</div>
     <div class="ts-sub">${WATCH_DESIGNER_WORDS.budget}</div>
     <div class="dz-facts">
       ${row("Layers", `${budget.layers} of ${DESIGNER_MAX_LAYERS}`, budget.layers > DESIGNER_MAX_LAYERS)}
