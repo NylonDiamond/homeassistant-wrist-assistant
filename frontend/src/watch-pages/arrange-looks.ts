@@ -3,15 +3,10 @@
 // before (`ARRANGE_LOOKS`) keep their names. Nothing here draws. The card is
 // `arrange-card.ts`.
 
-import { arrangeFaceBlock, arrangeFrame, arrangeOffered, ARRANGE_LOOKS, type ArrangeFrameSource, type ArrangeLook } from "./arrange-model.js";
+import { arrangeFaceBlock, arrangeFrame, arrangeOffered, ARRANGE_LOOKS, type ArrangeFrameSource } from "./arrange-model.js";
 import { type WatchPageTile } from "./model.js";
 import { type FlowPart, type TileArrange, FLOW_PARTS, encodeTileArrange, normalizeTileArrange } from "./one-look/arrange.js";
 import { withOptional } from "./tile-settings-model.js";
-
-/** The tile with one of the shapes from before on it. */
-export function tileWithLook(tile: WatchPageTile, look: ArrangeLook): WatchPageTile {
-  return withOptional(tile, "arrange", encodeTileArrange(ARRANGE_LOOKS.find((l) => l.id === look)?.arrange));
-}
 
 /** A frame on the device showing the page, or on the other one for a tile
  * that is Off on this one. */

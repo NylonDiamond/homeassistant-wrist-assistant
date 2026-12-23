@@ -1,24 +1,20 @@
 // The page editor's pointer arithmetic: pixels to cells at a scale, the grab
-// offset, the cell delta of a resize handle, the drag threshold, the auto
-// scroll, how many rows the stage draws, and where a dragged page row lands.
+// offset, the drag threshold, the auto scroll and how many rows the stage
+// draws.
 
 import { describe, expect, it } from "vitest";
 
-import { type WatchRect, listedWatchPages, moveWatchPage, watchResizeHandleRect } from "../src/watch-pages/edit.js";
 import { WATCH_GRID_SIDE_INSET, WATCH_GRID_TOP_INSET, watchPageHasHeader, watchPageLayout } from "../src/watch-pages/model.js";
 import { watchPreviewLayout } from "../src/watch-pages/preview.js";
 import {
   STAGE_SPARE_ROWS,
   autoScrollStep,
-  cellAtPx,
-  cellDelta,
   cellRectPx,
   cellsPath,
+  cornerInCells,
   draggedCorner,
-  listDropIndex,
-  listMoveIndex,
-  nearestCell,
   pastDragThreshold,
+  pointInCells,
   rowsOnScreen,
   stageGrid,
   stageRows,
@@ -81,46 +77,26 @@ describe("the stage grid", () => {
     }
   });
 
-  it("finds the cell a point is in, the gap after a cell counting as that cell", () => {
-    const grid = stageGrid(208, 0, 1);
-    expect(cellAtPx(grid, 2, 0)).toEqual({ col: 0, row: 0 });
-    expect(cellAtPx(grid, 18, 16)).toEqual({ col: 0, row: 0 });
-    expect(cellAtPx(grid, 19.3, 35)).toEqual({ col: 1, row: 2 });
+  it("reads a point in cells, the middle of the gap where one ends", () => {
+    const grid = stageGrid(208, WATCH_GRID_TOP_INSET, 1.5);
+    expect(pointInCells(grid, grid.left, grid.top).x).toBeCloseTo(grid.spacing / 2 / grid.step);
+    // Half a gap past the unit, the next cell begins.
+    const edge = pointInCells(grid, grid.left + 3 * grid.step - grid.spacing / 2, grid.top);
+    expect(edge.x).toBeCloseTo(3);
     // In the side safe area or above the grid: a cell no tile covers.
-    expect(cellAtPx(grid, 1, 0)).toEqual({ col: -1, row: 0 });
-    expect(cellAtPx(grid, -3, -3)).toEqual({ col: -1, row: -1 });
-    const inset = stageGrid(208, WATCH_GRID_TOP_INSET, 1);
-    expect(cellAtPx(inset, 3, WATCH_GRID_TOP_INSET + 1)).toEqual({ col: 0, row: 0 });
-    expect(cellAtPx(inset, 3, 10).row).toBe(-2);
+    expect(pointInCells(grid, -10, -10).x).toBeLessThan(0);
+    expect(pointInCells(grid, -10, -10).y).toBeLessThan(0);
   });
 
-  it("takes the cell nearest a dragged corner and keeps the tile inside the grid", () => {
+  it("reads a dragged corner in cells, whole where a cell begins", () => {
     const grid = stageGrid(208, WATCH_GRID_TOP_INSET, 1.5);
-    const step = grid.step;
-    const x0 = grid.left;
-    expect(nearestCell(grid, x0 + 2 * step + 0.4 * step, grid.top + 3 * step - 0.4 * step, 4)).toEqual({ col: 2, row: 3 });
-    expect(nearestCell(grid, x0 + 2 * step + 0.6 * step, grid.top + 3 * step + 0.6 * step, 4)).toEqual({ col: 3, row: 4 });
-    // A tile dropped flush with the screen's left edge still lands in column 0.
-    expect(nearestCell(grid, 0, grid.top, 4)).toEqual({ col: 0, row: 0 });
-    // Past the right edge: a 4 column tile starts no later than column 8.
-    expect(nearestCell(grid, 11 * step, grid.top, 4)).toEqual({ col: 8, row: 0 });
-    // Above the grid and left of it: row 0, column 0.
-    expect(nearestCell(grid, -40, 0, 1)).toEqual({ col: 0, row: 0 });
-    // A span out of range is read as 1 to 12.
-    expect(nearestCell(grid, 11 * step, grid.top, 20)).toEqual({ col: 0, row: 0 });
+    const at = cornerInCells(grid, grid.left + 2.4 * grid.step, grid.top + 3 * grid.step);
+    expect(at.left).toBeCloseTo(2.4);
+    expect(at.top).toBeCloseTo(3);
   });
 
   it("keeps the grab offset: the corner is the pointer less where the tile was held", () => {
     expect(draggedCorner({ x: 100, y: 80 }, { x: 12, y: 30 })).toEqual({ left: 88, top: 50 });
-  });
-
-  it("gives a handle's drag in cells for watchResizeHandleRect to round", () => {
-    const grid = stageGrid(208, WATCH_GRID_TOP_INSET, 2);
-    const delta = cellDelta(grid, grid.step * 1.4, -grid.step * 0.6);
-    expect(delta.cols).toBeCloseTo(1.4);
-    expect(delta.rows).toBeCloseTo(-0.6);
-    const start: WatchRect = { col: 2, row: 2, colSpan: 4, rowSpan: 4 };
-    expect(watchResizeHandleRect(start, "bottomRight", delta)).toEqual({ col: 2, row: 2, colSpan: 5, rowSpan: 3 });
   });
 
   it("starts a drag after four pixels of travel", () => {
@@ -177,32 +153,6 @@ describe("the rows the stage draws", () => {
     expect(round.match(/M/g)).toHaveLength(12);
     expect(round.startsWith("M5 0h9.17a3 3 0 0 1 3 3v9.17")).toBe(true);
     expect(cellsPath(grid, 0, 3)).toBe("");
-  });
-});
-
-describe("dragging a page row", () => {
-  // Three rows 40 pixels high: middles at 20, 60 and 100.
-  const middles = [20, 60, 100];
-
-  it("lands before the first row whose middle is under the pointer", () => {
-    expect(listDropIndex(middles, 5)).toBe(0);
-    expect(listDropIndex(middles, 21)).toBe(1);
-    expect(listDropIndex(middles, 70)).toBe(2);
-    expect(listDropIndex(middles, 140)).toBe(3);
-    expect(listDropIndex([], 10)).toBe(0);
-  });
-
-  it("turns the landing place into the index moveWatchPage takes", () => {
-    // Row 0 dropped under row 1 (drop 2) becomes index 1; dropped on its own
-    // place it stays.
-    expect(listMoveIndex(0, 2)).toBe(1);
-    expect(listMoveIndex(0, 0)).toBe(0);
-    expect(listMoveIndex(0, 1)).toBe(0);
-    expect(listMoveIndex(2, 0)).toBe(0);
-    expect(listMoveIndex(1, 3)).toBe(2);
-    const document = { pages: [{ id: "A" }, { id: "B" }, { id: "C" }] };
-    const moved = moveWatchPage(document, "A", listMoveIndex(0, 3));
-    expect(listedWatchPages(moved).map((p) => p.id)).toEqual(["B", "C", "A"]);
   });
 });
 

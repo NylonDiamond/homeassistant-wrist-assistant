@@ -75,7 +75,5 @@ export function tileIdOf(tile: WatchPageTile): string {
   return typeof tile.id === "string" ? tile.id : "";
 }
 
-export const SAVING_TEXT = "Saving. Tiles and pages move again once the save is done.";
-
 /** An empty page's line, beside its Add a tile button. */
 export const NO_TILES_TEXT = "No tiles yet.";

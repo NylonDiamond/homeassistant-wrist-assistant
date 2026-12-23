@@ -322,13 +322,6 @@ export function withFlowPart(arrange: TileArrange | undefined, part: FlowPart, c
   return withFlow(arrange, { ...flow, parts });
 }
 
-/** `arrange` with the order its parts stack in; undefined for the tile's
- * own. */
-export function withFlowOrder(arrange: TileArrange | undefined, order: readonly FlowPart[] | undefined): TileArrange {
-  const { parts } = arrangeFlowOf(arrange);
-  return withFlow(arrange, order === undefined ? { parts } : { parts, order: [...order] });
-}
-
 /** `arrange` with this flow, and the parts an older app draws made from it. */
 export function withFlow(arrange: TileArrange | undefined, flow: TileFlow): TileArrange {
   const read = normalizeTileFlow(flow) ?? { parts: {} };

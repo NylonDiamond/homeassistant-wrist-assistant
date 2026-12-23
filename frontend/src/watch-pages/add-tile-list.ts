@@ -150,8 +150,6 @@ export class WatchAddListCache {
   private keepKey = "";
   private hidden: ReadonlySet<string> | undefined;
   private pool: WatchAddPool | undefined;
-  private resultsFor: { pool: WatchAddPool; query: string; kind: string } | undefined;
-  private results: WatchAddCandidate[] = [];
 
   /** The pool for this input: the last one when the entity ids, their
    * friendly names, the registry objects, the page's entity ids and the
@@ -187,16 +185,6 @@ export class WatchAddListCache {
     return this.pool!;
   }
 
-  /** The rows of `pool` for a search and a kind: the last ones when all
-   * three are as they were. */
-  resultsOf(pool: WatchAddPool, query: string, kind: string): WatchAddCandidate[] {
-    const last = this.resultsFor;
-    if (last === undefined || last.pool !== pool || last.query !== query || last.kind !== kind) {
-      this.results = watchAddResults(pool.candidates, query, kind);
-      this.resultsFor = { pool, query, kind };
-    }
-    return this.results;
-  }
 }
 
 function sameItems(a: readonly unknown[], b: readonly unknown[]): boolean {

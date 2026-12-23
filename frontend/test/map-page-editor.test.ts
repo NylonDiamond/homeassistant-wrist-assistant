@@ -181,34 +181,14 @@ describe("a map page in the inspector", () => {
   });
 });
 
-describe("making a map page and back", () => {
-  it("on a page with other tiles waits for a yes, then keeps the Home map tile alone", () => {
-    const t = editor({ items: [lampTile(), mapTile({ gridRow: 4, colSpan: 6 })] });
-    t.call("mapSwitchPressed", t.pageNow(), true);
-    expect(t.el.mapAsk).toBe(PAGE);
-    expect(isMapWatchPage(t.pageNow())).toBe(false);
-    t.call("applyMapPage", PAGE, true);
-    expect(isMapWatchPage(t.pageNow())).toBe(true);
-    expect(watchPageTiles(t.pageNow()).map((x) => x.id)).toEqual([MAP_TILE]);
-    expect(watchPageTiles(t.pageNow())[0]).toMatchObject({ gridRow: 0, colSpan: 12 });
-    // One undo step brings the lamp back.
-    (t.el.draft as { undo(): boolean }).undo();
-    expect(watchPageTiles(t.pageNow()).map((x) => x.id)).toEqual([LAMP_TILE, MAP_TILE]);
-  });
-
-  it("on an empty page adds a Home map tile on the map's first floor at once", () => {
-    const t = editor({});
-    t.call("mapSwitchPressed", t.pageNow(), true);
-    expect(t.el.mapAsk).toBeUndefined();
-    expect(isMapWatchPage(t.pageNow())).toBe(true);
-    expect(watchPageTiles(t.pageNow())[0]!.entityId).toBe(`home_map.${FLOOR}`);
-  });
-
-  it("off makes a normal page that keeps its tile", () => {
+describe("back from a map page", () => {
+  it("makes a normal page that keeps its tile, in one undo step", () => {
     const t = editor({ mapPage: true, items: [mapTile()] });
-    t.call("mapSwitchPressed", t.pageNow(), false);
+    t.call("leaveMapPage", t.pageNow());
     expect(Object.hasOwn(t.pageNow(), "mapPage")).toBe(false);
     expect(watchPageTiles(t.pageNow()).map((x) => x.id)).toEqual([MAP_TILE]);
+    (t.el.draft as { undo(): boolean }).undo();
+    expect(isMapWatchPage(t.pageNow())).toBe(true);
   });
 });
 

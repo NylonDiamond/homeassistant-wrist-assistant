@@ -21,7 +21,7 @@ import { LOOK_COPY_KEY, watchTileLookOf, watchTileWithLook } from "./tile-head.j
 import { addWatchTile, watchAddRefusal } from "./tile-new.js";
 import { editTile } from "./tile-settings-model.js";
 import { fadeTilesOut, flashTile, rippleTiles } from "./editor-stage.js";
-import { plural, tileIdOf } from "./editor-shared.js";
+import { tileIdOf } from "./editor-shared.js";
 import type { WaPageEditor } from "./page-editor.js";
 
 /** What it reads and sets on `<wa-page-editor>`. */

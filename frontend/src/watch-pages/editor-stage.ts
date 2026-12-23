@@ -171,7 +171,7 @@ function handleSizes(box: { width: number; height: number }): string {
  * page's facts and the tile's Duplicate and Delete). At its top the help
  * while Help is on; in the middle the device, as large as the stage holds
  * (`stageDrawing`), with a dashed + Add tile spot where a new tile lands
- * (`renderAddSlot`), in a frame its page scrolls inside unless Show whole
+ * (`openSpots`), in a frame its page scrolls inside unless Show whole
  * page is on (`renderDevice`); at its foot one floating bar
  * (`renderStageTools`: the picked tile's states to try, the zoom, Fit and
  * Live preview).
@@ -298,7 +298,7 @@ function renderCoach(host: EditorStageHost, page: WatchPage): TemplateResult | t
 }
 
 /** What a move or a delete just did, at the stage's foot, with the one thing
- * to do about it (`showToast`). */
+ * to do about it (`EditorMoves.toast`). */
 function renderStageToast(host: EditorStageHost): TemplateResult | typeof nothing {
   const toast = host.stageToast;
   if (toast === undefined) return nothing;

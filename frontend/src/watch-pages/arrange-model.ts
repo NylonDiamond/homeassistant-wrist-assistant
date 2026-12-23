@@ -35,7 +35,6 @@ import {
   type TileArrange,
   type TileFlow,
   arrangeFlowOf,
-  encodeTileArrange,
   normalizeTileArrange,
   oneLookArrangeContent,
   oneLookArrangeNative,
@@ -172,12 +171,6 @@ export const ARRANGE_LOOKS: readonly { id: ArrangeLook; label: string; arrange: 
   { id: "corners", label: "Corners", arrange: { v: 1, parts: { icon: { spot: "tr", scale: 0.8 }, name: { spot: "bl" } } } },
   { id: "text", label: "Text only", arrange: { v: 1, parts: { icon: { hidden: true }, name: { spot: "mc" } } } },
 ];
-
-/** Which look a stored arrangement is, or "custom" when it is none of them. */
-export function arrangeLookOfKey(arrange: TileArrange | undefined): ArrangeLook | "custom" {
-  const key = JSON.stringify(encodeTileArrange(arrange));
-  return ARRANGE_LOOKS.find((l) => JSON.stringify(encodeTileArrange(l.arrange)) === key)?.id ?? "custom";
-}
 
 /** The kinds the card is offered for: every kind One Look draws with an
  * icon, a name and a state of its own (not a header, a spacer, a template,

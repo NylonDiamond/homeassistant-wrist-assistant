@@ -43,7 +43,7 @@ import { sectionCard } from "../editor-chrome.js";
 import { SECTION_COLOR } from "../kinds.js";
 import { uiIcon } from "../ui-icons.js";
 import { type TileSettingsHost, type WatchPagesEditorHost, extendHost, hostDeviceNoun } from "./editor-host.js";
-import { type FoldId, sectionOpen, setSectionOpen } from "./fold-memory.js";
+import { sectionOpen, setSectionOpen } from "./fold-memory.js";
 import type { WatchPagesApplyOptions } from "./draft.js";
 import { sameWatchId } from "./edit.js";
 import { type JsonObject, type WatchPage, type WatchPageTile, type WatchPagesDocument, isJsonObject, tileKindLabel, tileKindPlural, watchPagesOf } from "./model.js";
@@ -104,7 +104,7 @@ import {
   toggleSmartRuleDeviceClass,
   withResolvedRule,
 } from "./smart-model.js";
-import { colorPicker, commit, linkButton, menuField, reasonOf, renderTileSettings, tileSettingsFoldIds, typed, typedNumber, typingField } from "./tile-settings.js";
+import { colorPicker, commit, linkButton, menuField, reasonOf, renderTileSettings, typed, typedNumber, typingField } from "./tile-settings.js";
 import {
   type WatchSectionBadge,
   type WatchTileSettingsSection,
@@ -443,21 +443,6 @@ function fold(host: WatchPagesEditorHost, section: string, title: string, summar
 /** The tile sections a rule's style is drawn with. */
 function styleSections(rule: WatchSmartRule): WatchTileSettingsSection[] {
   return watchDomainStyleSections(smartDomainInfo(rule.domain)?.stateTask === true);
-}
-
-/** The folds the inspector's Collapse all turns on a smart page: the Rules
- * card, and the selected rule's Header and style cards. None on a page that
- * is not smart. */
-export function smartFoldIds(host: WatchPagesEditorHost): FoldId[] {
-  const config = readSmartConfig(host.page);
-  if (config === undefined) return [];
-  const ids: FoldId[] = [{ module: KEY, section: "rules" }];
-  const index = smartSelectedRuleIndex(config, host.smartRuleId);
-  const rule = index === undefined ? undefined : config.rules[index];
-  if (rule !== undefined) {
-    ids.push({ module: KEY, section: "header" }, ...tileSettingsFoldIds(smartStyleHost(host, rule.id), styleSections(rule)));
-  }
-  return ids;
 }
 
 function smartPageRows(host: WatchPagesEditorHost, config: WatchSmartConfig): TemplateResult {

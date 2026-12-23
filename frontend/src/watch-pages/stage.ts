@@ -13,7 +13,7 @@
 // Plan: app repo docs/pages_in_home_assistant_step3.md ("3b build contract").
 
 import { browserStorage, type ColumnStorage } from "../column-split.js";
-import type { WatchCell, WatchRect } from "./edit.js";
+import type { WatchRect } from "./edit.js";
 import { fitRowTop, type FitRows } from "./fit-rows.js";
 import { WATCH_GRID_COLUMNS, WATCH_GRID_SIDE_INSET, WATCH_GRID_SPACING } from "./model.js";
 
@@ -98,13 +98,6 @@ export function cellRectPx(grid: StageGrid, rect: WatchRect): { left: number; to
   };
 }
 
-/** The cell a point is in. A point in the gap after a cell counts as that
- * cell. Nothing is clamped: a point above row 0 or beside the grid gives a
- * cell no tile covers. */
-export function cellAtPx(grid: StageGrid, x: number, y: number): WatchCell {
-  return { col: Math.floor((x - grid.left) / grid.step), row: rowAtPx(grid, y - grid.top, true) };
-}
-
 /** A point in cells from the page's top left, with its fractions: the line
  * between two rows (or columns) is a whole number, in the middle of the gap.
  * What the moving rules take a finger as (`page-moves.ts`). */
@@ -124,16 +117,6 @@ export function cornerInCells(grid: StageGrid, left: number, top: number): { lef
   return { left: across, top: row + (down - from) / (rowTopPx(grid, row + 1) - from) };
 }
 
-/** The cell nearest a dragged tile's top left corner, kept inside the grid
- * for a tile `colSpan` columns wide: rows from 0 down, columns 0 to
- * `12 - colSpan`. */
-export function nearestCell(grid: StageGrid, left: number, top: number, colSpan: number): WatchCell {
-  const span = Math.max(1, Math.min(COLUMNS, Math.trunc(colSpan)));
-  const col = Math.round((left - grid.left) / grid.step);
-  const row = rowAtPx(grid, top - grid.top, false);
-  return { col: Math.max(0, Math.min(COLUMNS - span, col)), row: Math.max(0, row) };
-}
-
 /** A dragged tile's top left corner: the pointer less where on the tile it
  * was grabbed. A mouse keeps the grab; the phone centers the tile under a
  * finger, which the panel does not copy. */
@@ -142,11 +125,6 @@ export function draggedCorner(
   grab: { x: number; y: number },
 ): { left: number; top: number } {
   return { left: pointer.x - grab.x, top: pointer.y - grab.y };
-}
-
-/** A drag in pixels as cells, not rounded: `watchResizeHandleRect` rounds. */
-export function cellDelta(grid: StageGrid, dx: number, dy: number): { cols: number; rows: number } {
-  return { cols: dx / grid.step, rows: dy / rowStep(grid) };
 }
 
 /** Whether a press has travelled far enough to be a drag. */
@@ -226,17 +204,6 @@ export function cellsPath(grid: StageGrid, rows: number, radius: number): string
     y = next;
   }
   return parts.join("");
-}
-
-/**
- * Where a dragged row of a list lands: the number of rows whose middle is
- * above the pointer, 0 to `middles.length`. The line that shows it is drawn
- * above that row, or under the last.
- */
-export function listDropIndex(middles: readonly number[], y: number): number {
-  let index = 0;
-  for (const middle of middles) if (y > middle) index++;
-  return index;
 }
 
 /** Where the stage's Live switch is remembered: "1" on, "0" off. */
@@ -368,20 +335,4 @@ export function stageZoomIn(scale: number, steps: readonly number[] = STAGE_ZOOM
 /** One step out from `scale`, or `scale` when it is the smallest already. */
 export function stageZoomOut(scale: number, steps: readonly number[] = STAGE_ZOOM_STEPS): number {
   return [...steps].reverse().find((step) => step < scale - 1e-9) ?? scale;
-}
-
-/**
- * Where the page editor once remembered its zoom. It is no longer read or
- * written: the editor opens on Fit every time, and a step holds only while
- * it is open. A kept 150% (its old Fit, written by a click on a step) drew a
- * small watch in a big stage on every visit until % was clicked, long after
- * Fit had learned to fill a 4K stage. The other editors keep zooms under
- * keys of their own, never this one.
- */
-export const STAGE_ZOOM_KEY = "wrist-assistant-panel.pages.zoom.v1";
-
-/** The index a row dragged from `from` takes in the list without itself,
- * for a drop at `drop` (as `listDropIndex` gives it). */
-export function listMoveIndex(from: number, drop: number): number {
-  return drop > from ? drop - 1 : drop;
 }

@@ -16,11 +16,9 @@
 
 import { css, html, nothing, type TemplateResult } from "lit";
 import { checkField, segField, sliderField, symbolField, symbolNameSet } from "../editors.js";
-import { sectionCard } from "../editor-chrome.js";
 import { SECTION_COLOR } from "../kinds.js";
-import { uiIcon } from "../ui-icons.js";
 import { type TileSettingsHost, type WatchPagesEditorHost, extendHost, hostDevice, hostDeviceNoun } from "./editor-host.js";
-import { type FoldId, sectionOpen, setSectionOpen } from "./fold-memory.js";
+import { type FoldId } from "./fold-memory.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isHiddenWatchPage } from "./model.js";
 import { findWatchPage } from "./edit.js";
 import {
@@ -211,11 +209,6 @@ export const PAGE_DEVICES_FOLD: FoldId = Object.freeze({ module: KEY, section: "
 /** A map page's Map card's fold (`map-page.ts`): its tile's floor, room and
  * look. */
 export const PAGE_MAP_FOLD: FoldId = Object.freeze({ module: KEY, section: "map" });
-
-/** The fold the inspector's Collapse all turns for the Look card. */
-export function pageLookFoldIds(): FoldId[] {
-  return [{ module: KEY, section: "look" }];
-}
 
 /**
  * The inspector's Look card for `host.page`, in the Look hue: Theme,

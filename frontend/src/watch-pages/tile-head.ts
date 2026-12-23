@@ -25,7 +25,6 @@ import {
   tileWordsHost,
   typed,
   typingField,
-  watchTileResetEdit,
 } from "./tile-settings.js";
 import { arrangeStageParts } from "./arrange-model.js";
 import { type WatchPagePreviewInput, watchTileOneLookModel } from "./preview.js";

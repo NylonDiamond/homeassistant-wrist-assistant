@@ -1,7 +1,7 @@
 import { html, svg, nothing, type TemplateResult } from "lit";
 import type { TemplateEditorData } from "./template-editor.js";
 import { templateRows } from "./template-rows.js";
-import { type TemplateLayoutPart, type TemplateTileLayout, type TemplateLayoutItem, templateLayoutParts, templateLayoutShape, resolveTemplateLayout, alignTemplateItems } from "./template-layout.js";
+import { type TemplateLayoutPart, type TemplateTileLayout, templateLayoutParts, templateLayoutShape, resolveTemplateLayout, alignTemplateItems } from "./template-layout.js";
 import { type TemplateColorChoice, templateItemSource, templateItemCodeRange, templateItemColorChange, applyTemplateSourceChanges } from "./template-item-source.js";
 import { templateIconColor } from "./rich-text.js";
 import { templateSelectionRect, templateMarqueeSelection, type SelectionPoint } from "./template-item-selection.js";

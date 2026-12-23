@@ -10,7 +10,7 @@ import type { HassEntityState } from "../src/ha-api.js";
 import { phonePagesLayout, phonePagesScreen } from "../src/phone-frame.js";
 import { arrangeFlowStage, arrangeFlowStart, arrangeStageParts } from "../src/watch-pages/arrange-model.js";
 import { ARRANGE_LOOKS } from "../src/watch-pages/arrange-model.js";
-import { READY_LOOKS, readyLookOf, readyLooksFor, tileWithLook, tileWithReadyLook } from "../src/watch-pages/arrange-looks.js";
+import { READY_LOOKS, readyLookOf, readyLooksFor, tileWithReadyLook } from "../src/watch-pages/arrange-looks.js";
 import { fitDrawnTile } from "../src/watch-pages/fit-rows.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, watchPageTiles } from "../src/watch-pages/model.js";
 import {
@@ -24,7 +24,6 @@ import {
   normalizeTileArrange,
   withArrangePart,
   withFlow,
-  withFlowOrder,
   withFlowPart,
 } from "../src/watch-pages/one-look/arrange.js";
 import { type FlowInput, flowIsLow, flowLayout, flowOrder, flowShare } from "../src/watch-pages/one-look/arrange-flow.js";
@@ -94,9 +93,9 @@ describe("the flow in the key", () => {
     const next = withFlowPart(from, "state", () => ({ spot: "tr" }));
     expect(next.flow?.parts).toEqual({ icon: { spot: "tr" }, state: { spot: "tr" } });
     expect(next.parts.bar).toEqual({ spot: "bc" });
-    const ordered = withFlowOrder(next, ["state", "icon"]);
+    const ordered = withFlow(next, { ...next.flow!, order: ["state", "icon"] });
     expect(ordered.flow?.order).toEqual(["state", "icon"]);
-    expect(withFlowOrder(ordered, undefined).flow?.order).toBeUndefined();
+    expect(withFlow(ordered, { ...ordered.flow!, order: undefined }).flow?.order).toBeUndefined();
     // The older editor's own setter changes the flow, once there is one.
     const older = withArrangePart(ordered, "name", () => ({ spot: "ml" }));
     expect(older?.flow?.parts.name).toEqual({ spot: "ml" });
@@ -349,7 +348,7 @@ describe("the eight ready looks", () => {
   it("are read back from a tile by name, the five from before too", () => {
     const tile: WatchPageTile = { id: "T", entityId: "light.k", colSpan: 6, rowSpan: 4 };
     for (const { id, label } of READY_LOOKS) expect(readyLookOf(tileWithReadyLook(tile, id).arrange)).toEqual({ id, label, old: false });
-    for (const { id, label } of ARRANGE_LOOKS) expect(readyLookOf(tileWithLook(tile, id).arrange)).toEqual({ id, label, old: id !== "standard" });
+    for (const { id, label, arrange } of ARRANGE_LOOKS) expect(readyLookOf(arrange)).toEqual({ id, label, old: id !== "standard" });
     expect(readyLookOf({ v: 1, parts: { icon: { spot: "br" } } })).toBeUndefined();
   });
 

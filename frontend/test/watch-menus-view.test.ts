@@ -91,8 +91,10 @@ import { findWatchPage } from "../src/watch-pages/edit.js";
 import type { WatchPagesDocument } from "../src/watch-pages/model.js";
 import { WATCH_PAGE_CHIP_COLOR } from "../src/watch-pages/page-settings.js";
 import { setWatchPageHideFromSwitcher } from "../src/watch-pages/page-settings-model.js";
-import { STAGE_ZOOM_KEY } from "../src/watch-pages/stage.js";
 import type { SwitcherSettingsHost } from "../src/watch-pages/switcher-settings.js";
+
+/** The key old versions of the page editor kept its zoom under. */
+const OLD_PAGES_ZOOM_KEY = "wrist-assistant-panel.pages.zoom.v1";
 
 const DEFAULTS = JSON.parse(readFileSync(join(__dirname, "fixtures-menus", "01-defaults.json"), "utf8")) as MenusDocument;
 const ANYWHERE_COUNT = watchMenuSlots(DEFAULTS, ANYWHERE).length;
@@ -633,14 +635,14 @@ describe("the canvas", () => {
 
   it("remembers the zoom under the menus' own key, and the column widths under theirs", () => {
     expect(MENUS_ZOOM_KEY).toBe("wrist-assistant-panel.menus.zoom.v1");
-    expect(MENUS_ZOOM_KEY).not.toBe(STAGE_ZOOM_KEY);
+    expect(MENUS_ZOOM_KEY).not.toBe(OLD_PAGES_ZOOM_KEY);
     expect(ME_COLUMNS_KEY).toBe("wrist-assistant-panel.menus.columns.v1");
     const store = new Map<string, string>();
     const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } };
     expect(loadMenusZoom(storage)).toBeUndefined();
     saveMenusZoom(1.25, storage);
     expect(store.get(MENUS_ZOOM_KEY)).toBe("1.25");
-    expect(store.has(STAGE_ZOOM_KEY)).toBe(false);
+    expect(store.has(OLD_PAGES_ZOOM_KEY)).toBe(false);
     expect(loadMenusZoom(storage)).toBe(1.25);
     saveMenusZoom(undefined, storage);
     expect(loadMenusZoom(storage)).toBeUndefined();

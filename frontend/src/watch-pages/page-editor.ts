@@ -76,7 +76,6 @@ import {
   libraryDeleteText,
   libraryDeleteTitle,
   libraryDraftKey,
-  libraryItemIO,
   type LibraryItemRef,
   libraryOwners,
   type PreviewKind,
@@ -91,7 +90,7 @@ import { picksIO } from "./all-pages-io.js";
 import { type UntickAsk, clearComplicationTaps } from "./library-editing-io.js";
 import { type WatchHomeData, type WatchTemplateRender, watchMusicAssistantPresent, watchSaveSpeakerWarning, watchTemplateRowLimit } from "./app-model.js";
 import type { TemplateTilePicture } from "./template-editor.js";
-import { SCRUB_END, SCRUB_START, betaPill } from "../editors.js";
+import { SCRUB_END, SCRUB_START } from "../editors.js";
 import { watchHomeMapFloorSummary } from "./home-map-tile.js";
 import { sectionCard } from "../editor-chrome.js";
 import { HeadBar } from "../head-bar.js";
@@ -156,10 +155,9 @@ import {
   watchPageName,
   watchMapPageTile,
   watchPageTiles,
-  pagesAsKind,
   watchPagesOf,
 } from "./model.js";
-import { WATCH_MAP_PAGE_WORDS, setWatchMapPage, watchMapPageFloorId, watchMapPageRefusal, watchMapPageRemovedCount } from "./map-page.js";
+import { WATCH_MAP_PAGE_WORDS, setWatchMapPage } from "./map-page.js";
 import { setWatchPageTileGap } from "./page-settings-model.js";
 import { phoneTileGapOfPage } from "./one-look/metrics.js";
 import { fitsOnScreen, fitStateWords, fitTileNote, type FitRows } from "./fit-rows.js";
@@ -360,14 +358,6 @@ function tilesInReadingOrder(page: WatchPage): WatchPageTile[] {
 interface HassConnectionEvents {
   addEventListener?(type: "ready", listener: () => void): void;
   removeEventListener?(type: "ready", listener: () => void): void;
-}
-
-function errText(err: unknown): string {
-  return watchCommandError(err).message;
-}
-
-function errCode(err: unknown): string | undefined {
-  return watchCommandError(err).code;
 }
 
 /** Fields where keys type text: the editor's own keys stay out of them. A
@@ -642,10 +632,6 @@ export class WaPageEditor extends LitElement {
    * inside it (or, shown whole, the stage scrolls), so Fit fits one screen
    * of the device, never a long page's length. */
   stageFit = new StageFitWatch(this, ".pe-stage-body", () => this.stageScale, () => this.stageDrawing(), () => this.gesture !== undefined);
-  /** The scale the stage was last drawn at, so a draw at a new one (a Fit
-   * after a resize, a zoom step) turns the tile faces' fades off for that
-   * draw: a glow growing with the zoom should not trail the window's edge. */
-  private drawnScale?: number;
   /** The top bar's ··· menu is open. */
   @state() topMenuOpen = false;
   /** The menu under Saved is open. */
@@ -657,9 +643,6 @@ export class WaPageEditor extends LitElement {
   /** The Add a tile view is open, in the settings column, for the selected
    * page. */
   @state() addTileOpen = false;
-  /** The Map page switch's question is open, for the page with this id: it
-   * would remove the page's other tiles. */
-  @state() private mapAsk?: string;
 
   /** The host's measured content width, which decides whether the stage
    * and the settings stack. Zero before the first measurement. */
@@ -1867,7 +1850,6 @@ export class WaPageEditor extends LitElement {
     this.libraryDeleteAsk = undefined;
     this.saveAsk = false;
     this.addTileOpen = false;
-    this.mapAsk = undefined;
   }
 
   /**
@@ -3219,7 +3201,7 @@ export class WaPageEditor extends LitElement {
     const map = isMapWatchPage(page);
     if (host === undefined || (!map && !isSmartWatchPage(page))) return nothing;
     const back = map
-      ? () => this.mapSwitchPressed(page, false)
+      ? () => this.leaveMapPage(page)
       : () => smartSwitchPressed(host, false);
     return pageCard({
       title: map ? WATCH_MAP_PAGE_WORDS.kind : AUTO_PAGE_WORDS.kind,
@@ -3271,76 +3253,11 @@ export class WaPageEditor extends LitElement {
     return html`<p class="pe-fit-note" role="note">${fitTileNote(picture.kind, this.phoneWord)}</p>`;
   }
 
-  /**
-   * The Map page switch, a row of the On the iPhone card (a BETA): on, the
-   * page becomes a map page, which the iPhone draws as one live 3D map
-   * (`map-page.ts`); off, a normal page keeping its Home map tile. On asks
-   * first when it would remove other tiles. Only on an iPhone's page, and never
-   * on a smart page. It cannot be turned on while the page has no Home map
-   * tile and the home's map has no floor to add one on.
-   */
-  private renderMapPageSwitch(page: WatchPage): TemplateResult | typeof nothing {
-    if (!this.onPhone || isSmartWatchPage(page)) return nothing;
-    const map = isMapWatchPage(page);
-    const refusal = map || watchMapPageTile(page) !== undefined ? undefined : watchMapPageRefusal(this.homeMapDoc());
-    const off = this.busy || refusal !== undefined;
-    const detail = refusal ?? WATCH_MAP_PAGE_WORDS.switchDetail;
-    const asking = this.mapAsk !== undefined && sameWatchId(this.mapAsk, watchPageId(page));
-    return html`<label class="pe-switch pe-ow-row pe-map-switch">
-        <span class="pe-ow-t"><span class="pe-ow-l">${WATCH_MAP_PAGE_WORDS.kind}${betaPill("ALPHA")}</span><span class="pe-ow-d">${detail}</span></span>
-        <input type="checkbox" role="switch" .checked=${live(map)} ?disabled=${off}
-          @change=${(e: Event) => this.mapSwitchPressed(page, (e.target as HTMLInputElement).checked)} />
-      </label>
-      ${asking ? this.renderMapAsk(page) : nothing}`;
-  }
-
-  /** The Map page switch was pressed. Off makes the page a normal one at
-   * once; on does too when nothing but its Home map tile would go, and
-   * otherwise asks first. Undo brings either back. */
-  private mapSwitchPressed(page: WatchPage, on: boolean): void {
-    const id = watchPageId(page);
+  /** A map page becomes a normal one that keeps its Home map tile, one undo
+   * step. */
+  private leaveMapPage(page: WatchPage): void {
     const document = this.draft?.document;
-    if (document === undefined || this.busy) {
-      this.requestUpdate();
-      return;
-    }
-    if (on && (watchMapPageRemovedCount(document, id) ?? 0) > 0) {
-      this.mapAsk = id;
-      return;
-    }
-    this.applyMapPage(id, on);
-  }
-
-  /** Make the page a map page, or a normal one again, as one undo step. */
-  private applyMapPage(pageId: string, on: boolean): void {
-    const document = this.draft?.document;
-    if (document === undefined || this.busy) return;
-    const next = setWatchMapPage(document, pageId, on, watchMapPageFloorId(this.homeMapDoc()));
-    if (next === document) {
-      this.requestUpdate();
-      return;
-    }
-    if (on) this.selectTile(undefined);
-    this.edit(next);
-  }
-
-  /** The Map page switch's question: "This removes N tiles", as the Smart
-   * Page switch asks. */
-  private renderMapAsk(page: WatchPage): TemplateResult {
-    const id = watchPageId(page);
-    const count = this.draft === undefined ? 0 : watchMapPageRemovedCount(this.draft.document, id) ?? 0;
-    const end = (e?: Event) => {
-      this.mapAsk = undefined;
-      (e?.currentTarget as HTMLElement | undefined)?.closest?.("dialog")?.close();
-    };
-    return html`<dialog class="pe-ask pe-map-ask" aria-labelledby="pe-map-ask-title" @close=${() => { this.mapAsk = undefined; }}>
-      <h3 id="pe-map-ask-title">${WATCH_MAP_PAGE_WORDS.askTitle}</h3>
-      <p>${WATCH_MAP_PAGE_WORDS.ask(count)}</p>
-      <div class="pe-ask-foot">
-        <button type="button" class="pe-btn" @click=${(e: Event) => end(e)}>Cancel</button>
-        <button type="button" class="pe-btn pe-primary pe-danger" @click=${(e: Event) => { end(e); this.applyMapPage(id, true); }}>${WATCH_MAP_PAGE_WORDS.askConfirm}</button>
-      </div>
-    </dialog>`;
+    if (document !== undefined && !this.busy) this.edit(setWatchMapPage(document, watchPageId(page), false));
   }
 
   /**

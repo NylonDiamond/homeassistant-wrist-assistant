@@ -42,7 +42,6 @@ import type { HomeLook } from "../library/client.js";
 import { type WatchPagesDocument, type WatchPageTile, tileEntityId } from "./model.js";
 import { MIXED_WORD } from "./multi-pick.js";
 import { type TileArrange, encodeTileArrange, normalizeTileArrange } from "./one-look/arrange.js";
-import type { OneLookPreviewModel } from "./one-look/render.js";
 import { endTileTry, tryTileEdit } from "./picture-choice.js";
 import { setWatchTileArrange, watchTileArrange, withOptional } from "./tile-settings-model.js";
 import { resetButton } from "./tile-settings.js";
@@ -311,7 +310,6 @@ export function renderArrangeSection(
   host: TileSettingsHost,
   picture?: () => TemplateResult | typeof nothing,
   lookPicture?: ArrangeLookPicture,
-  _phoneModel?: () => OneLookPreviewModel | undefined,
   states?: () => TemplateResult | typeof nothing,
   bench?: ArrangeBench,
 ): TemplateResult {

@@ -15,7 +15,6 @@ import type { HassEntityState } from "../src/ha-api.js";
 import type { IconProvider } from "../src/renderer.js";
 import { SymbolBrowser } from "../src/symbols.js";
 import { type WatchPagesApplyOptions, WatchPagesDraft } from "../src/watch-pages/draft.js";
-import { WATCH_TILE_SIZE_PRESETS } from "../src/watch-pages/edit.js";
 import { checkWatchPagesValues } from "../src/watch-pages/merge.js";
 import { type TileSettingsHost, type WatchPagesEditorHost, extendHost } from "../src/watch-pages/editor-host.js";
 import type { JsonObject, WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
@@ -770,7 +769,12 @@ describe("a rule's style through the stand-in tile", () => {
     const page = WATCH_SMART.pageSizes.map((p) => p.name);
     const style = WATCH_SMART.styleSizes.map((p) => p.name);
     expect(page.filter((n) => style.includes(n))).toEqual([]);
-    expect(WATCH_SMART.styleSizes.map((p) => [p.name, p.colSpan, p.rowSpan])).toEqual(WATCH_TILE_SIZE_PRESETS.map((p) => [p.name, p.colSpan, p.rowSpan]));
+    expect(WATCH_SMART.styleSizes.map((p) => [p.name, p.colSpan, p.rowSpan])).toEqual([
+      ["Extra small", 3, 3],
+      ["Small", 4, 4],
+      ["Medium", 6, 4],
+      ["Large", 12, 4],
+    ]);
     for (const n of [...page, ...style]) expect(n).toMatch(/^[A-Z][a-z]*( [a-z]+)*$/);
   });
 });

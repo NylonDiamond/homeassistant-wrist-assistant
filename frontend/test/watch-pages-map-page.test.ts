@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 
 import type { HomeMapDocument } from "../src/home-map/model.js";
 import pageKeys from "../src/watch-pages/page-keys.json";
-import { deleteWatchPage, deleteWatchTile, dropWatchTile, findWatchPage, nudgeWatchTile, resizeWatchTile } from "../src/watch-pages/edit.js";
+import { deleteWatchTile, findWatchPage, setWatchTilePlaces } from "../src/watch-pages/edit.js";
 import { setWatchHomeMapFloor, setWatchHomeMapLook, setWatchHomeMapRoom } from "../src/watch-pages/home-map-tile.js";
 import {
   WATCH_MAP_PAGE_WORDS,
@@ -247,11 +247,10 @@ describe("the guards", () => {
     expect(addNewWatchTile(d, PAGE, { kind: "homeMap", floor: { id: FLOOR } }).refusal).toBe("mapPage");
   });
 
-  it("refuse moving, nudging, resizing and removing the map tile", () => {
+  it("refuse moving, resizing and removing the map tile", () => {
     const d = map();
-    expect(dropWatchTile(d, PAGE, MAP_TILE, { row: 3, col: 0 })).toBe(d);
-    expect(nudgeWatchTile(d, PAGE, MAP_TILE, "down")).toBe(d);
-    expect(resizeWatchTile(d, PAGE, MAP_TILE, { row: 0, col: 0, rowSpan: 3, colSpan: 6 })).toBe(d);
+    expect(setWatchTilePlaces(d, PAGE, { [MAP_TILE]: { row: 3, col: 0, rowSpan: 4, colSpan: 12 } })).toBe(d);
+    expect(setWatchTilePlaces(d, PAGE, { [MAP_TILE]: { row: 0, col: 0, rowSpan: 3, colSpan: 6 } })).toBe(d);
     expect(deleteWatchTile(d, PAGE, MAP_TILE)).toBe(d);
   });
 
@@ -269,11 +268,6 @@ describe("the guards", () => {
     const d = doc({ mapPage: true, items: [lampTile()] });
     expect(watchAddRefusal(d, PAGE, "light.other")).toBeUndefined();
     expect(deleteWatchTile(d, PAGE, LAMP_TILE)).not.toBe(d);
-  });
-
-  it("let the page be deleted", () => {
-    const d = map();
-    expect(findWatchPage(deleteWatchPage(d, PAGE), PAGE)).toBeUndefined();
   });
 });
 

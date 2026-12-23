@@ -37,11 +37,11 @@ import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl, watch
 import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import type { EntityRef } from "../model.js";
-import { type EntityPickSource, areaLookup, checkField, colorField, colorWords, entityField, numberField, segField, sliderField, symbolField, symbolNameSet, templateBox, textField } from "../editors.js";
+import { type EntityPickSource, areaLookup, checkField, colorField, entityField, numberField, segField, sliderField, symbolField, symbolNameSet, templateBox, textField } from "../editors.js";
 import { WATCH_TILE_ENTITY_DOMAINS, isWatchTileEntityChoice, setWatchTileEntity } from "./tile-entity.js";
 import { sectionCard } from "../editor-chrome.js";
 import { goToWatchHttpActions } from "../shell.js";
-import { type UiIconName, uiIcon } from "../ui-icons.js";
+import { uiIcon } from "../ui-icons.js";
 import {
   type WatchTileStylingTask,
   clearWatchTileStateOverrides,
@@ -82,7 +82,6 @@ import {
 } from "./styling-model.js";
 import { watchDecimalOptions, watchStateEmptyText, watchStylingChoices, watchStylingLabel, watchStylingReset, watchStylingSlider, watchStylingTheme, watchTitleSwatches } from "./tile-styling.js";
 import { watchPageSwatchTheme } from "./page-settings-model.js";
-import type { OneLookPreviewModel } from "./one-look/render.js";
 import { type ColorPickerView, type ColorTrial, colorPickerView } from "./color-picker.js";
 import { MIXED_WORD, acrossPicked, everyPicked, firstPicked, pickedMixed, somePicked } from "./multi-pick.js";
 import { type SettingDevice, settingPointer } from "../watch-settings.js";
@@ -191,7 +190,6 @@ import {
   watchHTTPRequestSettings,
 } from "./library-model.js";
 import {
-  type WatchChoice,
   type WatchSlideDirection,
   WATCH_FONT_SIZE_RANGE,
   WATCH_HEADER_TEXT_SIZE_RANGE,
@@ -276,7 +274,6 @@ import {
   segChoice,
   showAllCell,
   thicknessLine,
-  tilePictures,
   tileTrial,
   tryMenuField,
   tryTileEdit,
@@ -286,9 +283,8 @@ import {
 } from "./picture-choice.js";
 import { type ArrangeBench, arrangeResetEdit, renderArrangeSection } from "./arrange-card.js";
 import { iconPhotoShown, renderIconPhoto, renderIconSource } from "./icon-photo-card.js";
-import { ARRANGE_LOOKS, arrangeOffered } from "./arrange-model.js";
-import { normalizeTileArrange } from "./one-look/arrange.js";
-import { type FoldSpec, foldOpen, foldSwatch, openFold, renderFoldList } from "./fit-folds.js";
+import { arrangeOffered } from "./arrange-model.js";
+import { foldOpen, openFold, renderFoldList } from "./fit-folds.js";
 import {
   type WatchHTTPSlideRow,
   type WatchHoldSlideRow,
@@ -331,7 +327,6 @@ import {
   watchSkipValue,
   watchSwatchesInGradient,
   watchTileFallbackName,
-  watchTileSettingsSections,
   watchTileSectionsFor,
   watchTriggerEntityName,
   watchWholeRefusal,
@@ -741,9 +736,6 @@ export interface TileSettingsExtras {
   /** The tile drawn small as `make` changes it, for a look's card in the
    * Layout section; `key` names the look. Only the page editor draws it. */
   arrangeLookPicture?: (key: string, make: (tile: WatchPageTile) => WatchPageTile) => TemplateResult | typeof nothing;
-  /** The tile as the page editor draws it on the iPhone, which Custom starts
-   * from. */
-  arrangePhoneModel?: () => OneLookPreviewModel | undefined;
   /** The words the tile's entity can say, to try under the section's live tile. */
   arrangeStates?: () => TemplateResult | typeof nothing;
   /** The tile's head (`renderTileHead`): the first row of the top card. */
@@ -1565,7 +1557,7 @@ function partBody(host: TileSettingsHost, part: TileInspectorPart, extras: TileS
       return extras.size?.body() ?? nothing;
     case "arrange":
       // Its parts move on one tile, whose layout the others then get.
-      return html`${extras.arrangeNote?.() ?? nothing}${renderArrangeSection(host.alone ?? host, extras.arrangePicture, extras.arrangeLookPicture, extras.arrangePhoneModel, extras.arrangeStates, extras.arrangeBench)}`;
+      return html`${extras.arrangeNote?.() ?? nothing}${renderArrangeSection(host.alone ?? host, extras.arrangePicture, extras.arrangeLookPicture, extras.arrangeStates, extras.arrangeBench)}`;
     case "entity":
       return renderEntityShown(host, tileEntityId(host.tile));
     default:
@@ -5086,68 +5078,6 @@ export const tileSettingsStyles = css`
   .ts-ph-add > input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
   .ts-ph-add:focus-within { box-shadow: var(--wa-ring); }
 
-  /* The Layout section (\`arrange-card.ts\`): the looks and, in Custom, the
-     large live tile on a black well as wide as the section, then the rows. */
-  .ts-arr { display: flex; flex-direction: column; gap: 6px; }
-  /* The looks: as wide as the section, each card a real tile, three in a row
-     where they fit. The section's heading names them, so no title of their own. */
-  .ts-arr-looks .field.pc-field > span:first-child { display: none; }
-  .ts-arr-looks .pc-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 5px; }
-  .ts-arr-looks .pc-opt { min-width: 0; padding: 4px 4px 5px; }
-  .ts-arr-looks .pc-size-large .pc-pic { width: 100%; height: 52px; overflow: hidden; }
-  .ts-arr-looks .pc-label { font-size: 11.5px; }
-  .ts-arr-ask { display: flex; flex-direction: column; gap: 4px; padding: 10px 11px; border: 1px solid var(--wa-pick-line, var(--wa-line-strong)); border-radius: 12px; background: var(--wa-sel-bg); color: var(--wa-ink); font-size: 12.5px; line-height: 1.4; }
-  .ts-arr-ask > p { margin: 0; }
-  .ts-arr-ask > p.sub { font-size: 12px; color: var(--wa-pick-ink, var(--wa-label)); }
-  .ts-arr-ask-row { display: flex; gap: 8px; margin-top: 6px; }
-  .ts-arr-done { display: flex; align-items: center; gap: 10px; padding: 6px 7px 6px 11px; border: 1px solid var(--wa-line-strong); border-radius: 12px; background: var(--wa-panel); font-size: 12.5px; }
-  .ts-arr-done > span { flex: 1 1 auto; min-width: 0; }
-  .ts-arr-pic {
-    display: grid; place-items: center; width: 100%; min-height: 190px; margin: 0; padding: 20px;
-    border-radius: 10px; background: #000; overflow: hidden;
-  }
-  .ts-arr-free { display: flex; flex-direction: column; gap: 2px; }
-  .ts-arr-now { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--wa-label); }
-  .ts-arr-how { margin: 2px 0 0; text-align: center; }
-  .ts-arr-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px 14px; align-items: start; }
-  /* The layout's tools stand in columns by the room the Look card's lead
-     has (\`lead\`), not the whole inspector's. */
-  @container lead (min-width: 620px) {
-    .ts-arr-work { grid-template-columns: minmax(0, 1.25fr) minmax(250px, 1fr); }
-    .ts-arr-side { grid-column: 1 / -1; }
-  }
-  @container lead (min-width: 980px) {
-    .ts-arr-work { grid-template-columns: minmax(270px, 300px) minmax(0, 520px) minmax(270px, 340px); justify-content: start; }
-    .ts-arr-side { grid-column: auto; }
-  }
-  .ts-arr-side, .ts-arr-stage, .ts-arr-tools { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .ts-arr-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 5px; }
-  .ts-arr-part { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--wa-line-strong); border-radius: 10px; background: var(--wa-panel); overflow: hidden; }
-  .ts-arr-part.on { border-color: var(--wa-accent); background: var(--wa-sel-bg); }
-  .ts-arr-part.off .ts-arr-part-name { color: var(--wa-muted); }
-  .ts-arr-part button { border: 0; background: transparent; color: var(--wa-ink); cursor: pointer; font: inherit; }
-  .ts-arr-part-name { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; height: 28px; padding: 0 2px 0 8px; font-size: 12.5px !important; }
-  .ts-arr-eye { display: grid; place-items: center; flex: 0 0 28px; color: var(--wa-muted) !important; }
-  .ts-arr-eye:hover { color: var(--wa-ink) !important; }
-  .ts-arr-part.off .ts-arr-eye { color: var(--wa-label) !important; }
-  .ts-arr-part button:focus-visible { outline: none; box-shadow: inset var(--wa-ring); }
-  .ts-arr-moved { width: 5px; height: 5px; border-radius: 50%; background: var(--wa-accent); }
-  .ts-arr-place { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; padding-top: 8px; }
-  .ts-arr-place .field { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 0; min-width: 0; }
-  .ts-top .ts-arr-place .seg.wide button { flex: 1 1 auto; padding: 0 8px; white-space: nowrap; }
-  .ts-arr-spots {
-    display: grid; grid-template-columns: repeat(3, 26px); gap: 3px; padding: 3px;
-    border: 1px solid var(--wa-line-strong); border-radius: 12px;
-  }
-  .ts-arr-spot { display: grid; place-items: center; width: 26px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
-  .ts-arr-spot > span { width: 8px; height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--wa-ink) 30%, transparent); }
-  .ts-arr-spot:hover > span { background: color-mix(in srgb, var(--wa-ink) 60%, transparent); }
-  .ts-arr-spot.on { background: var(--wa-sel-bg); }
-  .ts-arr-spot.on > span { background: var(--wa-accent); }
-  .ts-arr-spot:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .ts-arr-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
-  .ts-arr-foot.start { justify-content: flex-start; }
-  .ts-arr-foot.between { justify-content: space-between; }
 
   /* The inspector's head has its own rules, \`tileHeadStyles\` in
      tile-head.ts. */
@@ -5256,22 +5186,6 @@ export const tileSettingsStyles = css`
   .ts-top .sym-field .sym-now-name { display: none; }
   .ts-top .sym-field > .sym-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; width: min(400px, 80vw); margin: 0; }
   .ts-top .sym-field > .sym-menu .ts-after { padding: 0 0 8px; }
-  /* Inside the tile: a short tile's looks on one row, Use on whole page after
-     them; on a wide inspector the looks of the others in two rows, beside the
-     tile and its tools. */
-  .ts-top .ts-arr { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-  .ts-top .ts-arr > * { flex: 1 1 100%; min-width: 0; }
-  .ts-top .ts-arr > .ts-arr-looks { flex: 0 1 auto; }
-  .ts-top .ts-arr > .ts-arr-foot.start { flex: none; }
-  .ts-top .ts-arr-looks .field.pc-field { display: block; padding: 0; }
-  .ts-top .ts-arr-looks .field.pc-field > span:first-child { display: none; }
-  .ts-top .ts-arr-looks .pc-group { display: flex; flex-wrap: wrap; gap: 6px; }
-  .ts-top .ts-arr-looks .pc-opt { padding: 4px; }
-  .ts-top .ts-arr-looks .pc-size-large .pc-pic { width: 76px; height: 50px; }
-  @container lead (min-width: 980px) {
-    .ts-top .ts-arr-side .ts-arr-looks .pc-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .ts-top .ts-arr-side .ts-arr-looks .pc-size-large .pc-pic { width: 100%; }
-  }
   /* The cards under it: as many columns as the inspector's width holds, each
      card whole, in reading order, and the inspector scrolls as one. */
   /* The cards are the inspector's own grid items. */
@@ -5604,8 +5518,6 @@ export const tileSettingsStyles = css`
     font-size: 10.5px; font-weight: 600; line-height: 1.2; color: #fff; text-align: center; text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
   }
   .ts-pad-tile > span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-  /* Its own class names, not .ts-arr: that one is the Arrangement card's,
-     whose column rule would reach the arrows. */
   button.ts-slide-arr {
     width: 100%; max-width: 150px; min-width: 0; padding: 6px 8px; border: 1px solid var(--wa-line); border-radius: 10px;
     background: var(--wa-bg, rgba(0, 0, 0, .25)); cursor: pointer; font: inherit; font-size: 11.5px; line-height: 1.25;
@@ -5676,12 +5588,6 @@ export const tileSettingsStyles = css`
   .ts-tab-shows .ts-tab-top { padding: 0; }
   /* Room under the last part, so the pinned foot never covers it. */
   .ts-tab-panel { padding-bottom: 24px; }
-  .ts-tabbed .ts-arr-looks { padding-top: 4px; }
-  /* The layout's five looks on one row, small, each named under it. */
-  .ts-tabbed .ts-arr-looks .pc-group { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-  .ts-tabbed .ts-arr-looks .pc-opt { min-width: 0; width: auto; padding: 4px 3px 5px; }
-  .ts-tabbed .ts-arr-looks .pc-pic { width: 100%; height: 44px; }
-  .ts-tabbed .ts-arr-looks .pc-label { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* Hold and slide, smaller: the tile and its four ways fit in a short block. */
   .ts-tabbed .ts-pad-tile { width: 64px; height: 44px; font-size: 9.5px; }
   .ts-tabbed button.ts-slide-arr { max-width: 120px; padding: 4px 6px; font-size: 11px; }
@@ -5782,8 +5688,6 @@ export const tileSettingsStyles = css`
   /* The card names the layout: its looks take the whole width. */
   .ts-part[data-p=layout] .ts-top .ts-top-part { grid-template-columns: minmax(0, 1fr); }
   .ts-part[data-p=layout] .ts-top-lab { display: none; }
-  .ts-insp.ts-tabbed .ts-part[data-p=layout] .ts-arr-looks .pc-group { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
-  .ts-part[data-p=layout] .ts-arr-looks .pc-pic { overflow: hidden; }
   /* A short picture row stays one line and shares the card's width. */
   .ts-part .ts-short .pc-group:has(.pc-more[aria-expanded="false"]) > .pc-opt { flex: 1 1 0; min-width: 0; }
   .ts-part .ts-short .pc-group:has(.pc-more[aria-expanded="false"]) .pc-pic { width: 100%; max-width: 46px; }
@@ -5807,34 +5711,13 @@ export const tileSettingsStyles = css`
   .ts-part[data-p=bench] .ts-top .ts-top-part[data-part=arrange] { display: block; }
   .ts-part[data-p=bench] .ts-top-part[data-part=arrange] > .ts-top-lab { display: none; }
   .ts-part[data-p=bench] .ts-top-part[data-part=arrange] > fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
-  .ts-top .ts-arr.ts-bench { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; }
-  .ts-bench > .ts-bench-ed .ts-arr-pic { min-height: 208px; border-radius: 12px; background-color: #000;
-    background-image: linear-gradient(rgb(255 255 255 / .04) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .04) 1px, transparent 1px); background-size: 16px 16px; }
   .ts-bench-fields { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .ts-bench-fields .ts-head { padding: 0; }
   .ts-bench-fields .ts-head-row { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
   .ts-bench-fields .ts-head-row > *, .ts-bench-fields .ts-head .ts-head-f { flex: none; }
-  .ts-bench-lab { margin: 0; min-height: 0; }
   .ts-part[data-p=bench] { --ts-top-lab: 60px; }
   .ts-insp.ts-tabbed .ts-part[data-p=bench] .ts-top-lab { min-height: 0; font-size: 12.5px; font-weight: 500; color: var(--wa-muted); }
-  .ts-bench > .ts-arr-side { container: benchside / inline-size; }
   .ts-insp.ts-tabbed .ts-part[data-p=bench] .ts-bench-fields .ts-top-part { align-items: center; }
-  .ts-bench .ts-arr-how { text-align: center; }
-  .ts-bench > .ts-bench-ed .pe-state-chips { flex-wrap: wrap; overflow: visible; }
-  .ts-insp.ts-tabbed .ts-part[data-p=bench] .ts-arr-looks .pc-group { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .ts-insp.ts-tabbed .ts-part[data-p=bench] .ts-arr-looks .pc-size-large .pc-pic { display: grid; place-items: center; width: 100%; height: auto; min-height: 28px; overflow: hidden; }
-  .ts-insp.ts-tabbed .ts-part[data-p=bench] .ts-arr-looks { padding-top: 0; }
-  /* The looks are drawn 76px wide: five of them in one row draw smaller
-     where the card is narrow. */
-  @container benchside (width < 470px) { .ts-arr-looks .pe-head-tile { zoom: .86; } }
-  @container benchside (width < 400px) { .ts-arr-looks .pe-head-tile { zoom: .72; } }
-  @container benchside (width < 340px) { .ts-arr-looks .pe-head-tile { zoom: .58; } }
-  .ts-insp.ts-tabbed .ts-part[data-p=bench] .ts-arr-looks .pc-opt { min-width: 0; width: auto; }
-  @container tsb (min-width: 560px) and (max-width: 779.9px) {
-    .ts-top .ts-arr.ts-bench { display: grid; grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr); gap: 12px 16px; align-items: start; }
-    .ts-bench > .ts-bench-ed { grid-column: 1; grid-row: 1 / span 4; }
-    .ts-bench > :not(.ts-bench-ed) { grid-column: 2; }
-  }
   /* Two columns: the Look card stays in view while what the tile does and how
      it looks go past it. */
   @container tsb (min-width: 780px) {

@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { moveWatchTilesBy, resizeWatchTile } from "../src/watch-pages/edit.js";
+import { setWatchTilePlaces } from "../src/watch-pages/edit.js";
 import {
   type JsonObject,
   type WatchPage,
@@ -109,9 +109,8 @@ describe("a page of one kind", () => {
 
   it("round trips unchanged when nothing is edited, and an edit writes the tile fields alone", () => {
     expect(encodeWatchPages(openWatchPages(d))).toBe(d);
-    expect(moveWatchTilesBy(d, P, [A], 0, 0)).toBe(d);
-    expect(resizeWatchTile(d, P, A, { col: 0, row: 0, colSpan: 6, rowSpan: 4 })).toBe(d);
-    const taller = resizeWatchTile(d, P, A, { col: 0, row: 0, colSpan: 6, rowSpan: 6 });
+    expect(setWatchTilePlaces(d, P, { [A]: { col: 0, row: 0, colSpan: 6, rowSpan: 4 } })).toBe(d);
+    const taller = setWatchTilePlaces(d, P, { [A]: { col: 0, row: 0, colSpan: 6, rowSpan: 6 } });
     expect(tileOf(taller, A).rowSpan).toBe(6);
     expect(Object.hasOwn(pageOf(taller), WATCH_SCREENS_KEY)).toBe(false);
   });

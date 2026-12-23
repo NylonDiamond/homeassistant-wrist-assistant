@@ -26,7 +26,7 @@ import {
 } from "../src/watch-pages/fit-rows.js";
 import { watchPageLayout, type WatchPageTile } from "../src/watch-pages/model.js";
 import { ONE_LOOK_SQUASHED_STATE_SCALE, oneLookTileStyle } from "../src/watch-pages/one-look/render.js";
-import { cellAtPx, cellDelta, cellRectPx, cellsPath, nearestCell, rowsOnScreen, rowTopPx, stageGrid, withFitRows } from "../src/watch-pages/stage.js";
+import { cellRectPx, cellsPath, cornerInCells, pointInCells, rowsOnScreen, rowTopPx, stageGrid, withFitRows } from "../src/watch-pages/stage.js";
 import { setWatchPageFitToScreen } from "../src/watch-pages/page-settings-model.js";
 
 const PAGE = "C3A0E000-0000-4000-8000-0000000000AC";
@@ -259,24 +259,23 @@ describe("the edit stage on fitted rows", () => {
     expect(box.height).toBe((10 + 2 + 5) * 2);
   });
 
-  it("finds the cell under a point, gap and all", () => {
-    expect(cellAtPx(grid, 1, 6 + 0).row).toBe(0);
-    expect(cellAtPx(grid, 1, 6 + 23).row).toBe(0);
-    expect(cellAtPx(grid, 1, 6 + 24).row).toBe(1);
-    expect(cellAtPx(grid, 1, 6 + 50).row).toBe(2);
+  it("finds the row under a point, by its height", () => {
+    const rowAt = (y: number) => Math.floor(pointInCells(grid, 1, y).y);
+    expect(rowAt(6)).toBe(0);
+    expect(rowAt(6 + 21)).toBe(0);
+    expect(rowAt(6 + 24)).toBe(1);
+    expect(rowAt(6 + 50)).toBe(2);
     // Past the known rows, at the tile row's height.
-    expect(cellAtPx(grid, 1, 6 + rowTopPx(grid, 5) + 1).row).toBe(5);
-    expect(cellAtPx(grid, 1, 0).row).toBe(-1);
+    expect(rowAt(6 + rowTopPx(grid, 5) + 1)).toBe(5);
   });
 
-  it("takes the nearest row for a dragged corner", () => {
-    expect(nearestCell(grid, 0, 6 + 11, 4).row).toBe(0);
-    expect(nearestCell(grid, 0, 6 + 13, 4).row).toBe(1);
-    expect(nearestCell(grid, 0, 0, 4).row).toBe(0);
+  it("says where a dragged corner is within a row", () => {
+    expect(cornerInCells(grid, grid.left, 6).top).toBe(0);
+    expect(cornerInCells(grid, grid.left, 6 + 12).top).toBeCloseTo(0.5);
+    expect(cornerInCells(grid, grid.left, 6 + 24).top).toBe(1);
   });
 
-  it("reads a resize in tile rows, and the screen in fitted rows", () => {
-    expect(cellDelta(grid, 0, 24).rows).toBe(1);
+  it("counts the screen in fitted rows", () => {
     expect(rowsOnScreen(grid, 6 + rowTopPx(grid, 4) - 4)).toBe(4);
   });
 

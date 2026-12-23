@@ -209,14 +209,12 @@ describe("the rows of a search", () => {
 });
 
 describe("the cache", () => {
-  it("hands back the same pool and rows when only state values moved", () => {
+  it("hands back the same pool when only state values moved", () => {
     const cache = new WatchAddListCache();
     const onPage = new Set(["light.kitchen"]);
     const pool = cache.poolFor(input({ onPage }));
-    const rows = cache.resultsOf(pool, "k", "");
     const next = cache.poolFor(input({ hass: { states: ticked(HOME), ...REGISTRIES }, onPage: new Set(onPage) }));
     expect(next).toBe(pool);
-    expect(cache.resultsOf(next, "k", "")).toBe(rows);
   });
 
   it("builds again when an entity comes or goes, or a name changes", () => {
@@ -250,15 +248,6 @@ describe("the cache", () => {
     expect(moved.candidates.find((c) => c.entityId === "light.kitchen")?.area).toBe("Galley");
   });
 
-  it("ranks again for another search or kind", () => {
-    const cache = new WatchAddListCache();
-    const pool = cache.poolFor(input());
-    const a = cache.resultsOf(pool, "k", "");
-    expect(cache.resultsOf(pool, "ki", "")).not.toBe(a);
-    const b = cache.resultsOf(pool, "ki", "Lights");
-    expect(ids(b)).toEqual(["light.kitchen"]);
-    expect(cache.resultsOf(pool, "ki", "Lights")).toBe(b);
-  });
 });
 
 describe("paging and the highlight", () => {

@@ -33,7 +33,6 @@ import {
   PAGE_STAGE_MIN,
   PAGE_ZOOM_STEPS,
   STAGE_WHOLE_KEY,
-  STAGE_ZOOM_KEY,
   cellRectPx,
   stageFitZoom,
   stageGrid,
@@ -1453,10 +1452,7 @@ describe("the Live preview switch", () => {
     // The chips scroll sideways in a pill as tall as its row, rather than
     // wrap to a second line that rises out of the row.
     expect(css).toMatch(/\.pe-state-chips\s*\{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto/);
-    expect(css).not.toMatch(/(?<!\.ts-bench-ed )\.pe-state-chips\s*\{[^}]*flex-wrap: wrap/);
-    // Under the tile at the top of its settings there is no row to rise
-    // out of, so there the chips wrap.
-    expect(css).toMatch(/\.ts-bench > \.ts-bench-ed \.pe-state-chips\s*\{[^}]*flex-wrap: wrap/);
+    expect(css).not.toMatch(/\.pe-state-chips\s*\{[^}]*flex-wrap: wrap/);
     expect(rule(css, ".vchip.vpill.pe-states")).toContain("height: 32px");
     expect(css).toMatch(/\n\s*button\.pe-state-chip\s*\{[^}]*flex: none/);
     // A mouse wheel scrolls the chips across while they overflow.
@@ -1488,7 +1484,6 @@ describe("the zoom", () => {
 
   it("opens on Fit, whatever an old visit kept, and keeps a step only while it is open", () => {
     // The old key is never read: a fresh editor fits.
-    expect(STAGE_ZOOM_KEY).toBe("wrist-assistant-panel.pages.zoom.v1");
     const { el } = editor();
     expect(el.zoom).toBeUndefined();
     (el.setZoom as (scale: number | undefined) => void).call(el, 2);

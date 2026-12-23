@@ -347,4 +347,3 @@ export function offerEvents(host: AddTileViewHost, view: AddTileView, offer: () 
     },
   };
 }
-export type OfferEvents = ReturnType<typeof offerEvents>;
