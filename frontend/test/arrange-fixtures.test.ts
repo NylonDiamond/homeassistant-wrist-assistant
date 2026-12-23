@@ -37,7 +37,7 @@ import type { OneLookRect } from "../src/watch-pages/one-look/layout.js";
 import { oneLookZoomedRect } from "../src/watch-pages/one-look/metrics.js";
 
 const dir = join(__dirname, "fixtures-arrange");
-const files = readdirSync(dir).filter((f) => f.endsWith(".json") && !f.startsWith("flow-")).sort();
+const files = readdirSync(dir).filter((f) => f.endsWith(".json") && !f.startsWith("flow-") && !f.startsWith("strip-")).sort();
 const WRITE = process.env.WA_WRITE_ARRANGE_FIXTURES === "1";
 
 interface Rect { x: number; y: number; width: number; height: number }

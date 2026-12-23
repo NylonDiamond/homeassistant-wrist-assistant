@@ -863,6 +863,7 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
     glyphIsPhoto: centred && photo !== undefined,
     glyphIsCutout: centred && cutout !== undefined,
     keepsGlyph: photo !== undefined || cutout !== undefined,
+    givesWay: !flows,
     ...(lightPhoto ? { stablePhotoState: { kind: "number", figure: "100", unit: "%" } as StateLine } : {}),
     style,
   };

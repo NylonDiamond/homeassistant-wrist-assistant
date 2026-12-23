@@ -1,0 +1,60 @@
+{
+  "name": "strip-disc",
+  "about": "A disc and its icon get smaller together.",
+  "input": {
+    "device": "watch",
+    "size": {
+      "width": 66,
+      "height": 31.5
+    },
+    "colSpan": 4,
+    "rowSpan": 2,
+    "name": "Bedrooms",
+    "state": {
+      "kind": "word",
+      "word": "Off"
+    },
+    "hasIcon": true,
+    "centred": false,
+    "accessory": "none",
+    "keepsGlyph": false,
+    "textScale": 1,
+    "nameSize": 9
+  },
+  "letters": {
+    " ": 0.26,
+    "O": 0.79,
+    "d": 0.63,
+    "e": 0.6,
+    "f": 0.38,
+    "m": 0.89,
+    "o": 0.61,
+    "r": 0.4,
+    "s": 0.54,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 3,
+      "y": 6.6135,
+      "width": 18.273,
+      "height": 18.273
+    },
+    "glyphSize": 11.6947,
+    "drawsDisc": true,
+    "text": {
+      "x": 24.273,
+      "y": 4.8749,
+      "width": 38.727,
+      "height": 21.7503
+    },
+    "nameSize": 7.8261,
+    "nameLines": [
+      "Bedrooms"
+    ],
+    "state": "Off",
+    "stateSize": 11
+  }
+}

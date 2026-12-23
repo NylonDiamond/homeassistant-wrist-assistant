@@ -1,0 +1,146 @@
+{
+  "name": "flow-gives-room-still-cut",
+  "about": "A word too long even so: the sides, the gap and the icon give all they have, then it is cut.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000905",
+    "entityId": "switch.washer",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 4,
+    "rowSpan": 2,
+    "customLabel": "Waschmaschinenraum",
+    "color": "#E0A030"
+  },
+  "states": {
+    "switch.washer": {
+      "state": "on",
+      "attributes": {}
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 66,
+      "height": 31.5
+    },
+    "content": {
+      "x": 4,
+      "y": 2.25,
+      "width": 58,
+      "height": 27
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 57,
+      "height": 22.5
+    },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 12.2808,
+        "height": 12.2808
+      },
+      "name": {
+        "width": 97.859,
+        "height": 10.44,
+        "size": 9
+      },
+      "state": {
+        "width": 14.6902,
+        "height": 13.2,
+        "size": 11
+      }
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "bl"
+    },
+    "order": [
+      "name",
+      "state",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl",
+        "scale": 0.8
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "ml",
+        "dy": 0.12
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "bl"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 3,
+          "y": 11.4517,
+          "width": 8.5966,
+          "height": 8.5966
+        },
+        "scale": 0.7,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 14.5966,
+          "y": 3.18,
+          "width": 48.4034,
+          "height": 10.44
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": true
+      },
+      "state": {
+        "rect": {
+          "x": 14.5966,
+          "y": 15.12,
+          "width": 14.6902,
+          "height": 13.2
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

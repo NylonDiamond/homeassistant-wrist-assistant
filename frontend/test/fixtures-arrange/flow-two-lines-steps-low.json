@@ -124,7 +124,7 @@
     "parts": {
       "icon": {
         "rect": {
-          "x": 7.3125,
+          "x": 5.1563,
           "y": 9.9311,
           "width": 7.4378,
           "height": 7.4378
@@ -137,7 +137,7 @@
       },
       "state": {
         "rect": {
-          "x": 19.7503,
+          "x": 16.594,
           "y": 2.82,
           "width": 14.8404,
           "height": 10.944
@@ -150,16 +150,16 @@
       },
       "name": {
         "rect": {
-          "x": 19.7503,
+          "x": 16.594,
           "y": 15.264,
-          "width": 38.9372,
+          "width": 44.1777,
           "height": 9.216
         },
         "scale": 0.96,
         "spot": "ml",
         "align": "leading",
         "free": false,
-        "cut": true
+        "cut": false
       }
     },
     "dropped": [

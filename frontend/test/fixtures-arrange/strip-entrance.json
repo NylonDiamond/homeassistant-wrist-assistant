@@ -1,0 +1,64 @@
+{
+  "name": "strip-entrance",
+  "about": "The sides and the gap beside the icon come closer together until the name is whole at its smallest size, and the icon keeps its size. The word the narrow text had no room for comes back under it.",
+  "input": {
+    "device": "watch",
+    "size": {
+      "width": 66,
+      "height": 31.5
+    },
+    "colSpan": 4,
+    "rowSpan": 2,
+    "name": "Entrance",
+    "state": {
+      "kind": "word",
+      "word": "Closed"
+    },
+    "hasIcon": true,
+    "centred": true,
+    "accessory": "none",
+    "keepsGlyph": false,
+    "textScale": 1,
+    "nameSize": 9
+  },
+  "letters": {
+    " ": 0.26,
+    "C": 0.75,
+    "E": 0.62,
+    "a": 0.58,
+    "c": 0.58,
+    "d": 0.63,
+    "e": 0.6,
+    "l": 0.27,
+    "n": 0.62,
+    "o": 0.61,
+    "r": 0.4,
+    "s": 0.54,
+    "t": 0.37,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 3.5566,
+      "y": 5.75,
+      "width": 20,
+      "height": 20
+    },
+    "glyphSize": 17,
+    "drawsDisc": false,
+    "text": {
+      "x": 27.6698,
+      "y": 4.8749,
+      "width": 34.7736,
+      "height": 21.7503
+    },
+    "nameSize": 7.8261,
+    "nameLines": [
+      "Entrance"
+    ],
+    "state": "Closed",
+    "stateSize": 10.05
+  }
+}

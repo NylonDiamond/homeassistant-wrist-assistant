@@ -1,0 +1,62 @@
+{
+  "name": "strip-one-row",
+  "about": "One row: its small icon is never made smaller.",
+  "input": {
+    "device": "watch",
+    "size": {
+      "width": 48.75,
+      "height": 14.25
+    },
+    "colSpan": 3,
+    "rowSpan": 1,
+    "name": "Entrance",
+    "state": {
+      "kind": "word",
+      "word": "Closed"
+    },
+    "hasIcon": true,
+    "centred": true,
+    "accessory": "none",
+    "keepsGlyph": false,
+    "textScale": 1,
+    "nameSize": 8
+  },
+  "letters": {
+    " ": 0.26,
+    "C": 0.75,
+    "E": 0.62,
+    "a": 0.58,
+    "c": 0.58,
+    "d": 0.63,
+    "e": 0.6,
+    "l": 0.27,
+    "n": 0.62,
+    "o": 0.61,
+    "r": 0.4,
+    "s": 0.54,
+    "t": 0.37,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 3,
+      "y": 2.565,
+      "width": 9.12,
+      "height": 9.12
+    },
+    "glyphSize": 9.12,
+    "drawsDisc": false,
+    "text": {
+      "x": 15.12,
+      "y": 3.0902,
+      "width": 30.63,
+      "height": 8.0696
+    },
+    "nameSize": 6.9565,
+    "nameLines": [
+      "Entran…"
+    ]
+  }
+}

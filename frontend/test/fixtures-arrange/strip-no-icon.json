@@ -1,0 +1,61 @@
+{
+  "name": "strip-no-icon",
+  "about": "A tile with no icon has only its sides to give.",
+  "input": {
+    "device": "watch",
+    "size": {
+      "width": 48.75,
+      "height": 48.75
+    },
+    "colSpan": 3,
+    "rowSpan": 3,
+    "name": "Esszimmer",
+    "state": {
+      "kind": "word",
+      "word": "Off"
+    },
+    "hasIcon": false,
+    "centred": true,
+    "accessory": "none",
+    "keepsGlyph": false,
+    "textScale": 1,
+    "nameSize": 9
+  },
+  "letters": {
+    " ": 0.26,
+    "E": 0.62,
+    "O": 0.79,
+    "e": 0.6,
+    "f": 0.38,
+    "i": 0.27,
+    "m": 0.89,
+    "r": 0.4,
+    "s": 0.54,
+    "z": 0.55,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 3.3575,
+      "y": 24.375,
+      "width": 0,
+      "height": 0
+    },
+    "glyphSize": 0,
+    "drawsDisc": false,
+    "text": {
+      "x": 3.3575,
+      "y": 13.4999,
+      "width": 42.035,
+      "height": 21.7503
+    },
+    "nameSize": 7.8261,
+    "nameLines": [
+      "Esszimmer"
+    ],
+    "state": "Off",
+    "stateSize": 11
+  }
+}

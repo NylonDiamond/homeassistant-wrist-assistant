@@ -312,6 +312,8 @@ interface ControlFace {
   /** The widest the value gets, for a level. */
   widest?: string;
   cover?: boolean;
+  /** Its name changes with what plays, so nothing gives way for it. */
+  still?: boolean;
   /** The parts where the face has them without a key, and the lines of its
    * words there, from top to bottom. */
   own: { icon?: OneLookRect; words: OwnWords };
@@ -372,7 +374,7 @@ function controlFlow(tile: ControlFlowTile, face: ControlFace, arrange: TileArra
   const input: FlowInput = {
     tile: tile.size, content: face.content, low: face.low, parts,
     frame: { x: inset, y: inset, width: Math.max(0, w - 2 * inset), height: Math.max(0, h - 2 * inset) },
-    ...(face.button === undefined ? {} : { button: face.button }),
+    ...(face.button === undefined ? {} : { button: face.button }), ...(face.still === true && face.low ? { still: true } : {}),
     spots: withValue(face.spots, arrange), order: face.order,
   };
   const own = {
@@ -525,7 +527,7 @@ export function playerFlow(tile: ControlFlowTile, target: WatchPlayerTarget, arr
     },
   };
   return controlFlow(tile, {
-    face: "player", content, own,
+    face: "player", content, own, still: true,
     low: !big || flowIsLow(content.width, content.height, (tile.rowSpan * content.height) / Math.max(1, h)),
     spots: big ? { icon: "mc", name: "bc", state: "bc" } : { icon: "ml", name: "ml", state: "ml" }, order: ["name", "state", "note"],
     ...(icon === undefined ? {} : { icon }), ...(cover ? { cover: true } : {}),

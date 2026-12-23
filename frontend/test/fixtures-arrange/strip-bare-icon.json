@@ -1,0 +1,62 @@
+{
+  "name": "strip-bare-icon",
+  "about": "The room round an icon with no disc goes before the icon gets smaller.",
+  "input": {
+    "device": "watch",
+    "size": {
+      "width": 66,
+      "height": 31.5
+    },
+    "colSpan": 4,
+    "rowSpan": 2,
+    "name": "Hall Lamp",
+    "state": {
+      "kind": "number",
+      "figure": "50",
+      "unit": "%"
+    },
+    "hasIcon": true,
+    "centred": true,
+    "accessory": "none",
+    "keepsGlyph": false,
+    "textScale": 1,
+    "nameSize": 9
+  },
+  "letters": {
+    "0": 0.65,
+    "5": 0.62,
+    " ": 0.26,
+    "%": 0.82,
+    "H": 0.76,
+    "L": 0.58,
+    "a": 0.58,
+    "l": 0.27,
+    "m": 0.89,
+    "p": 0.63,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 3,
+      "y": 6.3311,
+      "width": 18.8377,
+      "height": 18.8377
+    },
+    "glyphSize": 17,
+    "drawsDisc": false,
+    "text": {
+      "x": 24.8377,
+      "y": 4.4909,
+      "width": 38.1623,
+      "height": 22.5183
+    },
+    "nameSize": 7.8261,
+    "nameLines": [
+      "Hall Lamp"
+    ],
+    "state": "50%",
+    "stateSize": 14
+  }
+}

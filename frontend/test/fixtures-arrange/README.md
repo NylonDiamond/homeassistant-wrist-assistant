@@ -6,8 +6,8 @@ written by its tests; the apps copy the folder byte for byte. Each file is
 one tile with its `arrange` key and where each part lands.
 
 The key has two halves. `parts` is what an app from before `flow` draws, and
-what the first half of this page and the files without `flow-` in their name
-are about. `flow` is the layout with stacks: see "The flow" below. A key with
+what the first half of this page and the files without `flow-` or `strip-` in
+their name are about. `flow` is the layout with stacks: see "The flow" below. A key with
 a `flow` is drawn by it, and `parts` then only places the bar and the button.
 
 ## The key
@@ -177,6 +177,7 @@ iPhone the virtual watch tile's (`zoom` is what it is then drawn bigger by).
 | `content` | C, where the parts may stand. |
 | `frame` | The box a part placed freely starts from: T less the same padding on all sides, so its middle is T's. |
 | `low` | A short tile: three places (left, middle, right), the icon beside the words. |
+| `still` | A short tile whose room and icon stay as they are when its name is cut: a player's bar, whose title changes with what plays. Absent on every other. |
 | `button` | A round button standing in C, when there is one. |
 | `parts` | Each part the tile has and the key does not hide, at scale 1: `width`, `height`; for a level `reserve`, the width of "100%"; for a text `size`, its font size (a plain tile's name on an iPhone: 1.5 times that, as the tile is drawn over 1.8 times as big, so it is cut only under 6 points here, 11 on the screen); `keep` when it is never left out; for a name or a note of two words or more `two`, its size on two lines. |
 | `spots` | Where a part stands when the key gives it no spot. |
@@ -280,6 +281,27 @@ or where it is cut the width it got over its width at scale 1.
 - A text by itself, in step 8 or 9, that is poor on one line goes on two in the
   same room when it is better so, as big as the height lets it be up to what it
   asks, but not under 80% of that (of 100% where it asks for more).
+
+#### Giving way for a name
+
+A short tile (`low`, not `still`) whose name is cut in the layout all of the
+above comes to gives up spare room for it. A layout with its name whole never
+changes. The same parts, the same k and the same lines are tried again, at step
+g = 1 to 10, with the name on two lines too where it has `two`:
+
+- Steps 1 to 4: each side of C goes a quarter of the way at a time to 3 from the
+  tile's edge, and the gap between the icon and its words, and the one between
+  two places, a quarter at a time from 5 to 3. The sides move only where C is in the middle of T (within 0.01),
+  and only outward.
+- Steps 5 to 10: the icon is drawn at 95, 90, 85, 80, 75 and 70% of its k, but
+  its longer side is never made smaller than 8.5.
+- A value or a note at another place than the name keeps the width it had, so
+  the name gets the room.
+
+The first step the name is whole at is the layout. If there is none, the last
+step is, with the name cut, when that shows over 0.5 more of it. But a name with
+`two` that stands on one line for want of height, in a rect at least as wide as
+its two lines would need, leaves the layout as it was.
 
 Each line stands at the text's own side or middle of its rect, half of it high,
 and is cut by itself where it is wider than the rect: a name in its middle, a
@@ -388,6 +410,12 @@ the others by their name.
 | `flow-short-button.json` | A short tile with a fan button: all three places are in the room beside it. |
 | `flow-short-long-name.json` | A long name and a value on one line: the name shrinks to 9 points on two lines and each is cut, the value is whole. |
 | `flow-short-name-iphone.json` | An iPhone draws a tile bigger than it is laid out, so a name in a low tile gets smaller on its one line where a watch would cut it. |
+| `flow-gives-room.json` | A short tile gives up its sides and its gap, and one word is whole at 9 points. |
+| `flow-gives-room-vacuum.json` | The same on three by two cells, all three parts smaller. |
+| `flow-gives-room-level.json` | A light's level beside the name keeps its width, the name gets the room, and the icon gets smaller as far as the name needs. |
+| `flow-gives-room-icon.json` | Two words on a tile too low for two lines: the sides and the gap are not enough, so the icon comes back from 130%. |
+| `flow-gives-room-iphone.json` | The same beside a word on an iPhone tile, whose name goes down to 6 points first. |
+| `flow-gives-room-still-cut.json` | A word too long even so: all is given up, then it is cut. |
 | `flow-tiny.json` | Two by two cells, which is not short: the icon over the name. |
 | `flow-bar-moved.json` | The bar moved to the bottom by the key's own parts: the texts stand over it. |
 | `flow-button-moved-iphone.json` | The fan button moved to the bottom left: the bottom row starts beside it. |
@@ -411,12 +439,12 @@ the others by their name.
 | `flow-two-lines-note-left-out.json` | The note is left out before a name is cut that has room for two lines without it. |
 | `flow-two-lines-note-kept.json` | The same with the note never left out: two lines do not fit at 80%, so the name stays on one and is cut. |
 | `flow-two-lines-one-is-enough.json` | A name one line holds at 90% stays on it. |
-| `flow-two-lines-one-word.json` | One long word stays on one line, and is cut there. |
+| `flow-two-lines-one-word.json` | One long word stays on one line, and is cut there once the tile has given up all it can. |
 | `flow-two-lines-still-cut.json` | Two lines that are too wide as well: more of the name is read, so each is cut. |
 | `flow-two-lines-right.json` | Two lines at the right edge, the value over them. |
 | `flow-two-lines-slider.json` | A slider tile's name on two lines. |
 | `flow-two-lines-steps-iphone.json` | The words' room of two buttons on an iPhone tile: the icon at 160% leaves one line no room, and two lines stand beside it. |
-| `flow-two-lines-steps-low.json` | A room too low for two lines: the name stays on one and is cut. |
+| `flow-two-lines-steps-low.json` | A room too low for two lines: the name stays on one, and is whole there once the gap and the sides give way. |
 | `flow-two-lines-player.json` | A tall player's title on two lines, broken where the wider one is narrowest. |
 | `flow-two-lines-free.json` | A name placed freely that asks for 240%: it is bigger on two lines than on one, inside the tile. |
 | `flow-two-lines-note-free.json` | A note placed freely on two lines. |
@@ -424,3 +452,63 @@ the others by their name.
 
 To rewrite them: `WA_WRITE_ARRANGE_FIXTURES=1 npx vitest run
 test/arrange-flow-fixtures.test.ts`, then read the diff.
+
+## The strip
+
+A tile under 4 rows without a layout of its own is a strip: its icon at the left
+and its name over its value beside it. The `strip-*.json` files hold what a strip
+gives up before its name is cut. The apps lay each out by their own strip
+(`OneLookLayout`) and hold it to `expected`, within 0.001.
+
+- `input`: what the layout is given. `nameSize` is the tile's own name size,
+  `centred` false draws the icon on a disc, `keepsGlyph` says the icon is a
+  photo, `textScale` is the device's larger text.
+- `letters`: how wide each letter is, in ems, in every weight and design. A
+  text's width is the sum of its letters', each plus the tracking, times its
+  size. So no app needs its own font for these.
+- `expected`: `icon` is the box the icon is drawn in, `glyphSize` the symbol's own
+  in it, `text` the room of the name and the value, then the name's size and
+  lines, the value with its size when there is one, and the round `button`.
+
+The strip is laid out as always first. Only when that cuts the name:
+
+1. The room the name needs is its width at its smallest size, over 0.97. That is
+   the biggest of the device's floor and 72% of the name's size for one word, 80%
+   for more words on one line; on two lines, where the height lets it have them,
+   the floor, broken where the wider line is narrowest, the later of two alike.
+2. The sides come from max(4, 12% of the height) to 3, and the gap beside the icon
+   from 5 to 3, both by the same share, as far as the name needs. (By the iPhone's
+   own numbers: from max(8, 16%) to 6 and from 11 to 6.)
+3. Then the icon's box gets smaller, as far as the name needs. A bare icon is 85%
+   of its box, so first only the margin goes, then the icon shrinks with the box,
+   to 85% of 14 (of 20 by the iPhone's numbers). A disc or a photo shrinks from
+   the start, to 14 (20). An icon smaller than that already, as on one row, stays.
+4. A name too long even so has all of that and is cut. But one of two words or
+   more on one line, in room enough for the wider of its two halves, leaves the
+   tile as it was.
+5. The value is fitted again in the wider room, so it is never smaller than it
+   was. One that was left out for want of room comes back when it now fits.
+
+| File | Covers |
+| --- | --- |
+| `strip-bare-icon.json` | The room round an icon with no disc goes before the icon gets smaller. |
+| `strip-disc.json` | A disc and its icon get smaller together. |
+| `strip-entrance.json` | The sides and the gap beside the icon come closer together until the name is whole at its smallest size, and the icon keeps its size. The word the narrow text had no room for comes back under it. |
+| `strip-fits.json` | A name with room on its one line: nothing moves. |
+| `strip-garage-level.json` | A light's level stands under the name at its own size, as wide as before. |
+| `strip-half-cut.json` | The same on a narrow strip, with no room for its wider half: all is given up and more of it is read. |
+| `strip-held-to-one-line.json` | A name of three words on a strip too low for two lines, too long for one whatever is given up: there is room for each half of it, so nothing moves. |
+| `strip-iphone-numbers.json` | The iPhone's own numbers, which no tile is drawn with while an iPhone draws the watch's. |
+| `strip-large-text-cut.json` | A longer word in larger text: the name is cut with all given up, and the level stays. |
+| `strip-large-text.json` | Larger text: the smallest size is larger too, so more is given up. The level stays. |
+| `strip-long-word.json` | A word too long even so: the sides, the gap and the icon give all they have, then it is cut. |
+| `strip-no-icon.json` | A tile with no icon has only its sides to give. |
+| `strip-one-row.json` | One row: its small icon is never made smaller. |
+| `strip-photo.json` | A photo has no spare room round it, so it gets smaller as a disc does. |
+| `strip-play-button.json` | A round button keeps its size and its touch area, and stands as far from the edge as the icon. |
+| `strip-smaller-icon.json` | The icon gets smaller as far as the name needs, and no further. |
+| `strip-two-lines.json` | Two lines: the wider one is made whole. |
+| `strip-vacuum.json` | A higher strip has more at its sides to give. |
+
+To rewrite `expected`: `WA_WRITE_ARRANGE_FIXTURES=1 npx vitest run
+test/arrange-strip-fixtures.test.ts`, then read the diff.

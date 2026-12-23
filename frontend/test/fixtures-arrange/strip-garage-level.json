@@ -1,0 +1,61 @@
+{
+  "name": "strip-garage-level",
+  "about": "A light's level stands under the name at its own size, as wide as before.",
+  "input": {
+    "device": "watch",
+    "size": {
+      "width": 66,
+      "height": 48.75
+    },
+    "colSpan": 4,
+    "rowSpan": 3,
+    "name": "Garage",
+    "state": {
+      "kind": "number",
+      "figure": "100",
+      "unit": "%"
+    },
+    "hasIcon": true,
+    "centred": true,
+    "accessory": "none",
+    "keepsGlyph": false,
+    "textScale": 1,
+    "nameSize": 10
+  },
+  "letters": {
+    "0": 0.65,
+    "1": 0.42,
+    " ": 0.26,
+    "%": 0.82,
+    "G": 0.77,
+    "a": 0.58,
+    "e": 0.6,
+    "g": 0.63,
+    "r": 0.4,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 5.0816,
+      "y": 14.375,
+      "width": 20,
+      "height": 20
+    },
+    "glyphSize": 17,
+    "drawsDisc": false,
+    "text": {
+      "x": 29.5423,
+      "y": 12.6115,
+      "width": 31.3761,
+      "height": 23.527
+    },
+    "nameSize": 8.6957,
+    "nameLines": [
+      "Garage"
+    ],
+    "state": "100%",
+    "stateSize": 14
+  }
+}

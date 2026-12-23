@@ -5167,6 +5167,908 @@
         "y" : 69.310000000000002
       }
     },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C10\/phone" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 43.539900000000003,
+        "width" : 104.3651,
+        "x" : 6.9840999999999998,
+        "y" : 7.0633999999999997
+      },
+      "disc" : {
+        "height" : 35.317,
+        "width" : 35.317,
+        "x" : 6.9840999999999998,
+        "y" : 11.174799999999999
+      },
+      "drawnInk" : {
+        "height" : 22.0533,
+        "width" : 16.2498,
+        "x" : 16.517700000000001,
+        "y" : 17.824300000000001
+      },
+      "glyph" : {
+        "aspect" : 0.81969999999999998,
+        "extent" : 1.21
+      },
+      "glyphSize" : 30.019500000000001,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Entrance"
+      ],
+      "nameSize" : 13.819699999999999,
+      "radius" : 9.8033000000000001,
+      "size" : {
+        "height" : 57.666699999999999,
+        "width" : 118.33329999999999
+      },
+      "state" : null,
+      "stateSize" : 18.100000000000001,
+      "text" : {
+        "height" : 38.407699999999998,
+        "width" : 60.377499999999998,
+        "x" : 50.971699999999998,
+        "y" : 9.6295000000000002
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C10\/watch" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 23.5,
+        "width" : 58.595799999999997,
+        "x" : 3.7021000000000002,
+        "y" : 4
+      },
+      "disc" : {
+        "height" : 20,
+        "width" : 20,
+        "x" : 3.7021000000000002,
+        "y" : 5.75
+      },
+      "drawnInk" : {
+        "height" : 12.4887,
+        "width" : 9.2021999999999995,
+        "x" : 9.1010000000000009,
+        "y" : 9.5155999999999992
+      },
+      "glyph" : {
+        "aspect" : 0.81969999999999998,
+        "extent" : 1.21
+      },
+      "glyphSize" : 17,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Entrance"
+      ],
+      "nameSize" : 7.8261000000000003,
+      "radius" : 5.3550000000000004,
+      "size" : {
+        "height" : 31.5,
+        "width" : 66
+      },
+      "state" : null,
+      "stateSize" : 10.25,
+      "text" : {
+        "height" : 21.750299999999999,
+        "width" : 34.191699999999997,
+        "x" : 28.106200000000001,
+        "y" : 4.8749000000000002
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C11\/phone" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 66.879999999999995,
+        "width" : 99.004199999999997,
+        "x" : 9.6645000000000003,
+        "y" : 10.56
+      },
+      "disc" : {
+        "height" : 35.317,
+        "width" : 35.317,
+        "x" : 9.6645000000000003,
+        "y" : 26.3415
+      },
+      "drawnInk" : {
+        "height" : 13.2402,
+        "width" : 22.398900000000001,
+        "x" : 16.106999999999999,
+        "y" : 37.363300000000002
+      },
+      "glyph" : {
+        "aspect" : 1.4443999999999999,
+        "extent" : 1.2833000000000001
+      },
+      "glyphSize" : 30.019500000000001,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Vacuum"
+      ],
+      "nameSize" : 13.819699999999999,
+      "radius" : 14.960000000000001,
+      "size" : {
+        "height" : 88,
+        "width" : 118.33329999999999
+      },
+      "state" : null,
+      "stateSize" : null,
+      "text" : {
+        "height" : 16.030899999999999,
+        "width" : 55.4589,
+        "x" : 53.209899999999998,
+        "y" : 35.9846
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C11\/watch" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 37.049999999999997,
+        "width" : 55.859200000000001,
+        "x" : 5.0704000000000002,
+        "y" : 5.8499999999999996
+      },
+      "disc" : {
+        "height" : 20,
+        "width" : 20,
+        "x" : 5.0704000000000002,
+        "y" : 14.375
+      },
+      "drawnInk" : {
+        "height" : 7.4978999999999996,
+        "width" : 12.6844,
+        "x" : 8.7187999999999999,
+        "y" : 20.616599999999998
+      },
+      "glyph" : {
+        "aspect" : 1.4443999999999999,
+        "extent" : 1.2833000000000001
+      },
+      "glyphSize" : 17,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Vacuum"
+      ],
+      "nameSize" : 7.8261000000000003,
+      "radius" : 8.2874999999999996,
+      "size" : {
+        "height" : 48.75,
+        "width" : 66
+      },
+      "state" : null,
+      "stateSize" : null,
+      "text" : {
+        "height" : 9.0783000000000005,
+        "width" : 31.406300000000002,
+        "x" : 29.523299999999999,
+        "y" : 19.835899999999999
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C12\/phone" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 66.879999999999995,
+        "width" : 97.213300000000004,
+        "x" : 10.56,
+        "y" : 10.56
+      },
+      "disc" : {
+        "height" : 35.317,
+        "width" : 35.317,
+        "x" : 10.56,
+        "y" : 26.3415
+      },
+      "drawnInk" : {
+        "height" : 22.363800000000001,
+        "width" : 12.779299999999999,
+        "x" : 21.796600000000002,
+        "y" : 32.834299999999999
+      },
+      "glyph" : {
+        "aspect" : 0.69699999999999995,
+        "extent" : 1.3100000000000001
+      },
+      "glyphSize" : 30.019500000000001,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Garage"
+      ],
+      "nameSize" : 14.9214,
+      "radius" : 14.960000000000001,
+      "size" : {
+        "height" : 88,
+        "width" : 118.33329999999999
+      },
+      "state" : null,
+      "stateSize" : null,
+      "text" : {
+        "height" : 17.308900000000001,
+        "width" : 53.067,
+        "x" : 54.706299999999999,
+        "y" : 35.345599999999997
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C12\/watch" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 37.049999999999997,
+        "width" : 54.299999999999997,
+        "x" : 5.8499999999999996,
+        "y" : 5.8499999999999996
+      },
+      "disc" : {
+        "height" : 20,
+        "width" : 20,
+        "x" : 5.8499999999999996,
+        "y" : 14.375
+      },
+      "drawnInk" : {
+        "height" : 12.6646,
+        "width" : 7.2369000000000003,
+        "x" : 12.2133,
+        "y" : 18.0519
+      },
+      "glyph" : {
+        "aspect" : 0.69699999999999995,
+        "extent" : 1.3100000000000001
+      },
+      "glyphSize" : 17,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Garage"
+      ],
+      "nameSize" : 8.25,
+      "radius" : 8.2874999999999996,
+      "size" : {
+        "height" : 48.75,
+        "width" : 66
+      },
+      "state" : null,
+      "stateSize" : null,
+      "text" : {
+        "height" : 9.5700000000000003,
+        "width" : 29.300000000000001,
+        "x" : 30.850000000000001,
+        "y" : 19.59
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C13\/phone" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 43.539900000000003,
+        "width" : 107.73820000000001,
+        "x" : 5.2976000000000001,
+        "y" : 7.0633999999999997
+      },
+      "disc" : {
+        "height" : 21.0136,
+        "width" : 21.0136,
+        "x" : 5.2976000000000001,
+        "y" : 18.326499999999999
+      },
+      "drawnInk" : {
+        "height" : 14.7477,
+        "width" : 13.9049,
+        "x" : 9.2029999999999994,
+        "y" : 21.061599999999999
+      },
+      "glyph" : {
+        "aspect" : 0.92190000000000005,
+        "extent" : 1.2566999999999999
+      },
+      "glyphSize" : 21.0136,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Waschma…"
+      ],
+      "nameSize" : 13.819699999999999,
+      "radius" : 9.8033000000000001,
+      "size" : {
+        "height" : 57.666699999999999,
+        "width" : 118.33329999999999
+      },
+      "state" : null,
+      "stateSize" : 19.424399999999999,
+      "text" : {
+        "height" : 38.407699999999998,
+        "width" : 81.427000000000007,
+        "x" : 31.608699999999999,
+        "y" : 9.6295000000000002
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C13\/watch" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 23.5,
+        "width" : 60,
+        "x" : 3,
+        "y" : 4
+      },
+      "disc" : {
+        "height" : 11.9,
+        "width" : 11.9,
+        "x" : 3,
+        "y" : 9.8000000000000007
+      },
+      "drawnInk" : {
+        "height" : 8.3515999999999995,
+        "width" : 7.8742999999999999,
+        "x" : 5.2117000000000004,
+        "y" : 11.348800000000001
+      },
+      "glyph" : {
+        "aspect" : 0.92190000000000005,
+        "extent" : 1.2566999999999999
+      },
+      "glyphSize" : 11.9,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Waschm…"
+      ],
+      "nameSize" : 7.8261000000000003,
+      "radius" : 5.3550000000000004,
+      "size" : {
+        "height" : 31.5,
+        "width" : 66
+      },
+      "state" : null,
+      "stateSize" : 11,
+      "text" : {
+        "height" : 21.750299999999999,
+        "width" : 45.100000000000001,
+        "x" : 17.899999999999999,
+        "y" : 4.8749000000000002
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C14\/phone" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 43.539900000000003,
+        "width" : 107.4383,
+        "x" : 5.4474999999999998,
+        "y" : 7.0633999999999997
+      },
+      "disc" : {
+        "height" : 35.317,
+        "width" : 35.317,
+        "x" : 5.4474999999999998,
+        "y" : 11.174799999999999
+      },
+      "drawnInk" : {
+        "height" : 22.363800000000001,
+        "width" : 12.779299999999999,
+        "x" : 16.684100000000001,
+        "y" : 17.6676
+      },
+      "glyph" : {
+        "aspect" : 0.69699999999999995,
+        "extent" : 1.3100000000000001
+      },
+      "glyphSize" : 30.019500000000001,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Hall Lamp"
+      ],
+      "nameSize" : 13.819699999999999,
+      "radius" : 9.8033000000000001,
+      "size" : {
+        "height" : 57.666699999999999,
+        "width" : 118.33329999999999
+      },
+      "state" : null,
+      "stateSize" : 19.424399999999999,
+      "text" : {
+        "height" : 38.407699999999998,
+        "width" : 66.523799999999994,
+        "x" : 46.362000000000002,
+        "y" : 9.6295000000000002
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C14\/watch" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 23.5,
+        "width" : 60,
+        "x" : 3,
+        "y" : 4
+      },
+      "disc" : {
+        "height" : 19.3277,
+        "width" : 19.3277,
+        "x" : 3,
+        "y" : 6.0861999999999998
+      },
+      "drawnInk" : {
+        "height" : 12.6646,
+        "width" : 7.2369000000000003,
+        "x" : 9.0271000000000008,
+        "y" : 9.4268999999999998
+      },
+      "glyph" : {
+        "aspect" : 0.69699999999999995,
+        "extent" : 1.3100000000000001
+      },
+      "glyphSize" : 17,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Hall Lamp"
+      ],
+      "nameSize" : 7.8261000000000003,
+      "radius" : 5.3550000000000004,
+      "size" : {
+        "height" : 31.5,
+        "width" : 66
+      },
+      "state" : null,
+      "stateSize" : 11,
+      "text" : {
+        "height" : 21.750299999999999,
+        "width" : 37.6723,
+        "x" : 25.3277,
+        "y" : 4.8749000000000002
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C15\/phone" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 66.879999999999995,
+        "width" : 107.73820000000001,
+        "x" : 5.2976000000000001,
+        "y" : 10.56
+      },
+      "disc" : {
+        "height" : 29.9757,
+        "width" : 29.9757,
+        "x" : 5.2976000000000001,
+        "y" : 29.0122
+      },
+      "drawnInk" : {
+        "height" : 22.331099999999999,
+        "width" : 12.7606,
+        "x" : 13.8728,
+        "y" : 32.8506
+      },
+      "glyph" : {
+        "aspect" : 0.69699999999999995,
+        "extent" : 1.3100000000000001
+      },
+      "glyphSize" : 29.9757,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Hall Closet",
+        "Lamp"
+      ],
+      "nameSize" : 13.819699999999999,
+      "radius" : 14.960000000000001,
+      "size" : {
+        "height" : 88,
+        "width" : 118.33329999999999
+      },
+      "state" : null,
+      "stateSize" : 19.424399999999999,
+      "text" : {
+        "height" : 52.227400000000003,
+        "width" : 72.465000000000003,
+        "x" : 40.570799999999998,
+        "y" : 17.886299999999999
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C15\/watch" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 37.049999999999997,
+        "width" : 60,
+        "x" : 3,
+        "y" : 5.8499999999999996
+      },
+      "disc" : {
+        "height" : 15.963200000000001,
+        "width" : 15.963200000000001,
+        "x" : 3,
+        "y" : 16.3934
+      },
+      "drawnInk" : {
+        "height" : 11.892200000000001,
+        "width" : 6.7954999999999997,
+        "x" : 7.5667,
+        "y" : 18.4375
+      },
+      "glyph" : {
+        "aspect" : 0.69699999999999995,
+        "extent" : 1.3100000000000001
+      },
+      "glyphSize" : 15.963200000000001,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Hall Closet",
+        "Lamp"
+      ],
+      "nameSize" : 7.8261000000000003,
+      "radius" : 8.2874999999999996,
+      "size" : {
+        "height" : 48.75,
+        "width" : 66
+      },
+      "state" : null,
+      "stateSize" : 11,
+      "text" : {
+        "height" : 29.5763,
+        "width" : 41.036799999999999,
+        "x" : 21.963200000000001,
+        "y" : 9.5868000000000002
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C16\/phone" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 66.879999999999995,
+        "width" : 102.687,
+        "x" : 7.8231000000000002,
+        "y" : 10.56
+      },
+      "disc" : {
+        "height" : 35.317,
+        "width" : 35.317,
+        "x" : 7.8231000000000002,
+        "y" : 26.3415
+      },
+      "drawnInk" : {
+        "height" : 22.0533,
+        "width" : 16.2498,
+        "x" : 17.3568,
+        "y" : 32.990900000000003
+      },
+      "glyph" : {
+        "aspect" : 0.81969999999999998,
+        "extent" : 1.21
+      },
+      "glyphSize" : 30.019500000000001,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Entrance"
+      ],
+      "nameSize" : 13.819699999999999,
+      "radius" : 14.960000000000001,
+      "size" : {
+        "height" : 88,
+        "width" : 118.33329999999999
+      },
+      "state" : null,
+      "stateSize" : 18.100000000000001,
+      "text" : {
+        "height" : 38.407699999999998,
+        "width" : 60.377499999999998,
+        "x" : 50.1327,
+        "y" : 24.796099999999999
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C16\/watch" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 37.049999999999997,
+        "width" : 57.921100000000003,
+        "x" : 4.0393999999999997,
+        "y" : 5.8499999999999996
+      },
+      "disc" : {
+        "height" : 20,
+        "width" : 20,
+        "x" : 4.0393999999999997,
+        "y" : 14.375
+      },
+      "drawnInk" : {
+        "height" : 12.4887,
+        "width" : 9.2021999999999995,
+        "x" : 9.4382999999999999,
+        "y" : 18.140599999999999
+      },
+      "glyph" : {
+        "aspect" : 0.81969999999999998,
+        "extent" : 1.21
+      },
+      "glyphSize" : 17,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Entrance"
+      ],
+      "nameSize" : 7.8261000000000003,
+      "radius" : 8.2874999999999996,
+      "size" : {
+        "height" : 48.75,
+        "width" : 66
+      },
+      "state" : null,
+      "stateSize" : 10.25,
+      "text" : {
+        "height" : 21.750299999999999,
+        "width" : 34.191699999999997,
+        "x" : 27.768899999999999,
+        "y" : 13.4999
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C17\/phone" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 43.539900000000003,
+        "width" : 104.20650000000001,
+        "x" : 7.0633999999999997,
+        "y" : 7.0633999999999997
+      },
+      "disc" : {
+        "height" : 35.317,
+        "width" : 35.317,
+        "x" : 7.0633999999999997,
+        "y" : 11.174799999999999
+      },
+      "drawnInk" : {
+        "height" : 22.363800000000001,
+        "width" : 12.779299999999999,
+        "x" : 18.300000000000001,
+        "y" : 17.6676
+      },
+      "glyph" : {
+        "aspect" : 0.69699999999999995,
+        "extent" : 1.3100000000000001
+      },
+      "glyphSize" : 30.019500000000001,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Garage"
+      ],
+      "nameSize" : 15.8927,
+      "radius" : 9.8033000000000001,
+      "size" : {
+        "height" : 57.666699999999999,
+        "width" : 118.33329999999999
+      },
+      "state" : null,
+      "stateSize" : 24.721900000000002,
+      "text" : {
+        "height" : 42.168500000000002,
+        "width" : 60.060200000000002,
+        "x" : 51.209699999999998,
+        "y" : 7.7491000000000003
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C17\/watch" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 23.5,
+        "width" : 58,
+        "x" : 4,
+        "y" : 4
+      },
+      "disc" : {
+        "height" : 20,
+        "width" : 20,
+        "x" : 4,
+        "y" : 5.75
+      },
+      "drawnInk" : {
+        "height" : 12.6646,
+        "width" : 7.2369000000000003,
+        "x" : 10.363300000000001,
+        "y" : 9.4268999999999998
+      },
+      "glyph" : {
+        "aspect" : 0.69699999999999995,
+        "extent" : 1.3100000000000001
+      },
+      "glyphSize" : 17,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Garage"
+      ],
+      "nameSize" : 9,
+      "radius" : 5.3550000000000004,
+      "size" : {
+        "height" : 31.5,
+        "width" : 66
+      },
+      "state" : null,
+      "stateSize" : null,
+      "text" : {
+        "height" : 10.44,
+        "width" : 33,
+        "x" : 29,
+        "y" : 10.529999999999999
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C18\/phone" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 43.539900000000003,
+        "width" : 104.20650000000001,
+        "x" : 7.0633999999999997,
+        "y" : 7.0633999999999997
+      },
+      "disc" : {
+        "height" : 35.317,
+        "width" : 35.317,
+        "x" : 7.0633999999999997,
+        "y" : 11.174799999999999
+      },
+      "drawnInk" : {
+        "height" : 22.363800000000001,
+        "width" : 12.779299999999999,
+        "x" : 18.300000000000001,
+        "y" : 17.6676
+      },
+      "glyph" : {
+        "aspect" : 0.69699999999999995,
+        "extent" : 1.3100000000000001
+      },
+      "glyphSize" : 30.019500000000001,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Lamp"
+      ],
+      "nameSize" : 15.8927,
+      "radius" : 9.8033000000000001,
+      "size" : {
+        "height" : 57.666699999999999,
+        "width" : 118.33329999999999
+      },
+      "state" : null,
+      "stateSize" : 19.424399999999999,
+      "text" : {
+        "height" : 40.812399999999997,
+        "width" : 60.060200000000002,
+        "x" : 51.209699999999998,
+        "y" : 8.4271999999999991
+      }
+    },
+    "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10\/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C18\/watch" : {
+      "accessory" : "none",
+      "accessoryRect" : null,
+      "arranged" : {
+
+      },
+      "bar" : null,
+      "content" : {
+        "height" : 23.5,
+        "width" : 58,
+        "x" : 4,
+        "y" : 4
+      },
+      "disc" : {
+        "height" : 20,
+        "width" : 20,
+        "x" : 4,
+        "y" : 5.75
+      },
+      "drawnInk" : {
+        "height" : 12.6646,
+        "width" : 7.2369000000000003,
+        "x" : 10.363300000000001,
+        "y" : 9.4268999999999998
+      },
+      "glyph" : {
+        "aspect" : 0.69699999999999995,
+        "extent" : 1.3100000000000001
+      },
+      "glyphSize" : 17,
+      "ink" : null,
+      "mode" : "strip",
+      "nameLines" : [
+        "Lamp"
+      ],
+      "nameSize" : 9,
+      "radius" : 5.3550000000000004,
+      "size" : {
+        "height" : 31.5,
+        "width" : 66
+      },
+      "state" : null,
+      "stateSize" : 11,
+      "text" : {
+        "height" : 23.111999999999998,
+        "width" : 33,
+        "x" : 29,
+        "y" : 4.194
+      }
+    },
     "018DCC51-5530-4696-80C6-DB03D52C01AE\/3BFE6AC6-3964-4C2A-AACA-261C13742341\/phone" : {
       "accessory" : "none",
       "accessoryRect" : null,

@@ -1,0 +1,59 @@
+{
+  "name": "strip-two-lines",
+  "about": "Two lines: the wider one is made whole.",
+  "input": {
+    "device": "watch",
+    "size": {
+      "width": 66,
+      "height": 48.75
+    },
+    "colSpan": 4,
+    "rowSpan": 3,
+    "name": "Entrance Door",
+    "state": {
+      "kind": "none"
+    },
+    "hasIcon": true,
+    "centred": true,
+    "accessory": "none",
+    "keepsGlyph": false,
+    "textScale": 1,
+    "nameSize": 9
+  },
+  "letters": {
+    " ": 0.26,
+    "D": 0.74,
+    "E": 0.62,
+    "a": 0.58,
+    "c": 0.58,
+    "e": 0.6,
+    "n": 0.62,
+    "o": 0.61,
+    "r": 0.4,
+    "t": 0.37,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 3.824,
+      "y": 14.375,
+      "width": 20,
+      "height": 20
+    },
+    "glyphSize": 17,
+    "drawsDisc": false,
+    "text": {
+      "x": 27.4023,
+      "y": 15.9228,
+      "width": 34.7736,
+      "height": 16.9043
+    },
+    "nameSize": 7.8261,
+    "nameLines": [
+      "Entrance",
+      "Door"
+    ]
+  }
+}

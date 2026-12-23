@@ -283,7 +283,9 @@ describe("the flow's math", () => {
         const rects = [...Object.values(parts).map((p) => p.rect), ...(button === undefined ? [] : [button])];
         if (Object.keys(parts).length === 0) throw new Error("nothing drawn");
         for (const [i, a] of rects.entries()) {
-          if (a.x < 5.7 || a.y < 5.4 || a.x + a.width > 6.3 + w || a.y + a.height > 6.6 + h) throw new Error(`outside ${w}x${h}: ${icon} ${name} ${state} ${scale}`);
+          // A short tile may go to 3 from its edge for a name that would be cut.
+          const side = low ? 3 : 6;
+          if (a.x < side - 0.3 || a.y < 5.4 || a.x + a.width > w + 12 - side + 0.3 || a.y + a.height > 6.6 + h) throw new Error(`outside ${w}x${h}: ${icon} ${name} ${state} ${scale}`);
           if (Object.keys(parts).length === 1) continue;
           for (const b of rects.slice(i + 1)) {
             if (a.x + 0.3 < b.x + b.width && b.x + 0.3 < a.x + a.width && a.y + 0.3 < b.y + b.height && b.y + 0.3 < a.y + a.height) throw new Error(`over ${w}x${h} low ${low}: ${icon} ${name} ${state} ${scale}`);
@@ -334,7 +336,8 @@ describe("a name on two lines", () => {
     let two = 0;
     for (const low of [false, true]) for (let w = 40; w <= 120; w += 4) for (let h = 20; h <= 90; h += 5) for (const name of ARRANGE_SPOTS) for (const state of ARRANGE_SPOTS) {
       const flow: TileFlow = { parts: { name: { spot: name }, state: { spot: state, scale: 1.5 } } };
-      const input = named(w, h, { low });
+      // Nothing gives way for the name here: only the lines are compared.
+      const input = named(w, h, { low, still: true });
       const { two: _two, ...plain } = LONG;
       const now = flowLayout(input, flow), was = flowLayout({ ...input, parts: { ...input.parts, name: plain } }, flow);
       // Only the note is ever left out for the second line, and there is none.

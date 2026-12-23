@@ -186,7 +186,7 @@ export const ONE_LOOK_WATCH_TAIL_COLUMNS = 8;
 const ELLIPSIS = "…";
 
 /** Floors to a twentieth of a point, as the mock does for every fitted size. */
-function floor20(value: number): number {
+export function floor20(value: number): number {
   return Math.floor(value * 20) / 20;
 }
 
@@ -336,6 +336,35 @@ export class OneLookTextFitter {
     const size = Math.max(b * ONE_LOOK_LAST_SHARE, m.nameMin);
     if (this.nameWidth(name, size) <= room) return { size, lines: [name] };
     return { size, lines: [this.midTrunc(name, size, room)] };
+  }
+
+  /**
+   * A name whole at the smallest size `fitName` gives it, and the least room
+   * across it needs there: on two lines when they fit (`two`), broken where
+   * the wider one is narrowest and at the later of two such places, else on
+   * one. `half` is the room the wider of those two lines needs, a lone word its
+   * own. For a strip that gives way before it cuts a name.
+   */
+  wholeName(name: string, two: number | undefined, base?: number): NameFit & { room: number; half: number } {
+    const m = this.metrics;
+    const b = base ?? m.nameSize;
+    const ws = words(name);
+    const onOne = Math.max(b * (ws.length > 1 ? ONE_LOOK_LAST_SHARE : ONE_LOOK_LONE_WORD_SHARE), m.nameMin);
+    const room = this.nameWidth(name, onOne) / ONE_LOOK_AVAIL_SHARE;
+    if (ws.length === 1) return { size: onOne, lines: [name], room, half: room };
+    const size = two === undefined ? onOne : Math.min(two, m.nameMin);
+    let lines = [name];
+    let wide = Number.POSITIVE_INFINITY;
+    for (let first = ws.length - 1; first >= 1; first--) {
+      const broken = [ws.slice(0, first).join(" "), ws.slice(first).join(" ")];
+      const w = Math.max(this.nameWidth(broken[0]!, size), this.nameWidth(broken[1]!, size));
+      if (w < wide - 0.01) {
+        wide = w;
+        lines = broken;
+      }
+    }
+    const half = wide / ONE_LOOK_AVAIL_SHARE;
+    return two === undefined ? { size, lines: [name], room, half } : { size, lines, room: half, half };
   }
 
   /**

@@ -1,0 +1,67 @@
+{
+  "name": "strip-held-to-one-line",
+  "about": "A name of three words on a strip too low for two lines, too long for one whatever is given up: there is room for each half of it, so nothing moves.",
+  "input": {
+    "device": "watch",
+    "size": {
+      "width": 100.5,
+      "height": 31.5
+    },
+    "colSpan": 6,
+    "rowSpan": 2,
+    "name": "Living Room Ceiling",
+    "state": {
+      "kind": "number",
+      "figure": "50",
+      "unit": "%"
+    },
+    "hasIcon": true,
+    "centred": true,
+    "accessory": "none",
+    "keepsGlyph": false,
+    "textScale": 1,
+    "nameSize": 10
+  },
+  "letters": {
+    "0": 0.65,
+    "5": 0.62,
+    " ": 0.26,
+    "%": 0.82,
+    "C": 0.75,
+    "L": 0.58,
+    "R": 0.66,
+    "e": 0.6,
+    "g": 0.63,
+    "i": 0.27,
+    "l": 0.27,
+    "m": 0.89,
+    "n": 0.62,
+    "o": 0.61,
+    "v": 0.57,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 4,
+      "y": 5.75,
+      "width": 20,
+      "height": 20
+    },
+    "glyphSize": 17,
+    "drawsDisc": false,
+    "text": {
+      "x": 29,
+      "y": 3.9865,
+      "width": 67.5,
+      "height": 23.527
+    },
+    "nameSize": 8.6957,
+    "nameLines": [
+      "Living…Ceiling"
+    ],
+    "state": "50%",
+    "stateSize": 14
+  }
+}

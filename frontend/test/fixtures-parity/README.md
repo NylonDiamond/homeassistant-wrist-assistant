@@ -18,6 +18,10 @@ phone's own look, zoomed as the phone draws it (`OneLookZoom`).
   letter mix (digits, units and signs kept), a person's or tracker's place is
   home, away or a made up zone, a template's code is a stand in, and only the
   attributes a layout reads are kept.
+  The last page, `Names`, is made up: low tiles whose names are too long for
+  the usual room (`Entrance`, `Vacuum`, a long German word, two and three
+  words), beside some that fit, to hold how a tile gives up spare room before
+  its name is cut.
 - `tiles.json`: written by the panel (`parity-fixtures.test.ts`). Each tile the
   previews draw in One Look, by page, tile and device: its item, its grid unit,
   cell and drawn size, what it says from the panel's kind rules (name, symbol,

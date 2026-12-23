@@ -1,0 +1,67 @@
+{
+  "name": "strip-half-cut",
+  "about": "The same on a narrow strip, with no room for its wider half: all is given up and more of it is read.",
+  "input": {
+    "device": "watch",
+    "size": {
+      "width": 66,
+      "height": 31.5
+    },
+    "colSpan": 4,
+    "rowSpan": 2,
+    "name": "Hall Closet Lamp",
+    "state": {
+      "kind": "number",
+      "figure": "50",
+      "unit": "%"
+    },
+    "hasIcon": true,
+    "centred": true,
+    "accessory": "none",
+    "keepsGlyph": false,
+    "textScale": 1,
+    "nameSize": 9
+  },
+  "letters": {
+    "0": 0.65,
+    "5": 0.62,
+    " ": 0.26,
+    "%": 0.82,
+    "C": 0.75,
+    "H": 0.76,
+    "L": 0.58,
+    "a": 0.58,
+    "e": 0.6,
+    "l": 0.27,
+    "m": 0.89,
+    "o": 0.61,
+    "p": 0.63,
+    "s": 0.54,
+    "t": 0.37,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 3,
+      "y": 9.8,
+      "width": 11.9,
+      "height": 11.9
+    },
+    "glyphSize": 11.9,
+    "drawsDisc": false,
+    "text": {
+      "x": 17.9,
+      "y": 4.4909,
+      "width": 45.1,
+      "height": 22.5183
+    },
+    "nameSize": 7.8261,
+    "nameLines": [
+      "Hall…Lamp"
+    ],
+    "state": "50%",
+    "stateSize": 14
+  }
+}
