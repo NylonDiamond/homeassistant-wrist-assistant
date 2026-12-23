@@ -1185,11 +1185,27 @@ def changed_owners(
     just saved: that kind is compared against it instead, with it as the
     template."""
     out: dict[str, list[str]] = {}
+    # Building every record of every device costs far more than looking at what
+    # it is built from, and most changes are of one item.
+    other = {
+        kind: {i for i in {**before[kind], **after[kind]} if before[kind].get(i) != after[kind].get(i)}
+        for kind in LIBRARY_KINDS
+    }
+
+    def untouched(owner: str, kind: str) -> bool:
+        held = after["picks"].get(owner, {}).get(kind)
+        if before["picks"].get(owner, {}).get(kind) != held:
+            return False
+        ids = (held or {}).values() if kind == "menus" else (pick["id"] for pick in held or [])
+        return other[kind].isdisjoint(ids)
+
     for owner in sorted(set(before["picks"]) | set(after["picks"])):
         for kind in LIBRARY_KINDS:
             if saved is not None and saved[0] == owner and saved[1] == kind:
                 was: Any = saved[2]
                 now: Any = materialise(after, owner, kind, saved[2])
+            elif untouched(owner, kind):
+                continue
             else:
                 was = materialise(before, owner, kind)
                 now = materialise(after, owner, kind)
@@ -2969,7 +2985,8 @@ def replace_item(
     stored = stored_item_id(library, kind, item_id)
     if not isinstance(content, Mapping):
         raise LibraryError("invalid", "content must be an object")
-    lib = copy.deepcopy(dict(library))
+    # The editor saves about once a second: only what changes is copied.
+    lib = {**library, kind: dict(library[kind])}
     if kind == "menus":
         unit = lib["menus"][stored]["kind"]
         if set(content) != set(MENU_UNITS[unit]) or not all(
@@ -2978,8 +2995,9 @@ def replace_item(
             raise LibraryError(
                 "invalid", f"sections must hold exactly {', '.join(MENU_UNITS[unit])}"
             )
-        lib["menus"][stored]["sections"] = {
-            key: copy.deepcopy(content[key]) for key in MENU_UNITS[unit]
+        lib["menus"][stored] = {
+            **lib["menus"][stored],
+            "sections": {key: copy.deepcopy(content[key]) for key in MENU_UNITS[unit]},
         }
         return _change(library, lib)
     spelled = lib[kind][stored]["id"]

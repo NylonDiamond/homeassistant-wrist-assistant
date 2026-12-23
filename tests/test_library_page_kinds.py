@@ -828,3 +828,35 @@ def test_each_device_goes_on_the_menu_an_older_build_left_it_on() -> None:
     # A device the older build never knew is left as it is.
     older["picks"].clear()
     assert lib.follow_older_menus(library, older) == library
+
+
+def test_changed_owners_is_every_record_that_comes_out_another_way() -> None:
+    """It looks at what a record is built from before it builds one. Held here
+    against building them all, for a change of each thing one is built from."""
+    library = _both()
+    library["pages"]["NOBODYS"] = _page("NOBODYS")
+    library["page_info"]["NOBODYS"] = {"device_kind": "watch", "page_id": "NOBODYS"}
+
+    def held(change) -> dict[str, list[str]]:
+        after = copy.deepcopy(library)
+        change(after)
+        found = lib.changed_owners(library, after)
+        slow: dict[str, list[str]] = {}
+        for owner in sorted({*library["picks"], *after["picks"]}):
+            for kind in lib.LIBRARY_KINDS:
+                if lib.materialise(library, owner, kind) != lib.materialise(after, owner, kind):
+                    slow.setdefault(owner, []).append(kind)
+        assert found == slow
+        return found
+
+    assert held(lambda after: None) == {}
+    assert held(lambda after: after["pages"]["NOBODYS"].update(name="New")) == {}
+    assert held(lambda after: after["pages"][HOME].update(name="New")) == {WATCH: ["pages"]}
+    assert held(lambda after: after["menus"][MENU]["sections"]["quickAction"].update(slots=[])) == {
+        PHONE: ["menus"], WATCH: ["menus"],
+    }
+    assert held(lambda after: after["picks"][PHONE]["pages"].reverse()) == {PHONE: ["pages"]}
+    assert held(lambda after: after["picks"][WATCH]["pages"][0].update(isHidden=True)) == {WATCH: ["pages"]}
+    assert held(lambda after: after["picks"][WATCH].pop("menus")) == {WATCH: ["menus"]}
+    assert held(lambda after: after["pages"].pop(HOME)) == {WATCH: ["pages"]}
+    assert held(lambda after: after["picks"].pop(PHONE)) == {PHONE: ["pages", "menus"]}
