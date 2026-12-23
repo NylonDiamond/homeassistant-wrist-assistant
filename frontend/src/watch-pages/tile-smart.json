@@ -1457,7 +1457,7 @@
       "domains": ["binary_sensor", "light", "binary_sensor"],
       "shared": ["binary_sensor"],
       "notes": [
-        "Two rules show binary sensors. The watch draws all binary sensors with the first rule's header and style."
+        "Two rules show on/off sensors. The watch draws all on/off sensors with the first rule's header and style."
       ]
     },
     "title": "The watch's page title: allOff with no active entity; domainOn when exactly one rule has active entities (its count and displayName, an unknown domain capitalized); else active with the page's total.",

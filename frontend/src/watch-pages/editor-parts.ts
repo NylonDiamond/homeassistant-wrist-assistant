@@ -7,7 +7,7 @@ import type { ArrangeDraw } from "./arrange-bench.js";
 import type { PartDrag, PartScreen } from "./arrange-drag.js";
 import type { ArrangeStagePart } from "./arrange-model.js";
 import type { PartFocus, TilePartTools } from "./editor-host.js";
-import { styleGroupWord } from "./editor-levels.js";
+import { styleGroupWord } from "./page-styles.js";
 import { tileIdOf } from "./editor-shared.js";
 import { rippleTiles } from "./editor-stage.js";
 import { selectedTileInput, selectedTilePicture } from "./editor-tile-pictures.js";

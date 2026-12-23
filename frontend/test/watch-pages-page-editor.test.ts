@@ -618,7 +618,7 @@ describe("the stage's quiet tiles", () => {
     const text = editor().body();
     const gap = stageTile(text, "T-GAP");
     expect(gap).toMatch(/^<button type="button" class="pe-tile spacer /);
-    expect(gap).toContain(`<span class="pe-spacer-word" aria-hidden="true">Spacer</span>`);
+    expect(gap).toContain(`<span class="pe-spacer-word" aria-hidden="true">Space</span>`);
     expect(stageTile(text, "T-LEFT")).not.toContain("pe-spacer-word");
   });
 
@@ -1102,7 +1102,7 @@ describe("picking several tiles", () => {
     const all = whole();
     el.topMenuOpen = false;
     expect(all).toMatch(/class="row pe-menu-dup"[^>]*>Duplicate 2 tiles</);
-    expect(all).toContain("title=Delete 2 tiles (Delete or Backspace)");
+    expect(all).toContain("title=Remove 2 tiles (Delete or Backspace)");
     expect(text).not.toContain(`class="pe-try"`);
     // A press on the screen lets them all go.
     el.selectedTileId = "T-BOTTOM";
@@ -1119,7 +1119,7 @@ describe("picking several tiles", () => {
     call("reconcileSelection");
     expect((el.multi as ReadonlySet<string>).size).toBe(0);
     expect(el.selectedTileId).toBe("T-GAP");
-    expect((el.stageToast as { text: string }).text).toBe("2 tiles deleted");
+    expect((el.stageToast as { text: string }).text).toBe("2 tiles removed");
     expect(draft().canUndo).toBe(true);
     call("undo");
     expect(ids()).toEqual(["T-GAP", "T-BOTTOM", "T-RIGHT", "T-LEFT"]);
@@ -1306,7 +1306,7 @@ describe("the ··· menu", () => {
     // A page holds one tile per light: a second one has nowhere to go.
     const light = menu("T-BOTTOM");
     expect(light).toContain(`?disabled=true title=This page already has a tile for that entity.`);
-    expect(light).toContain(`title=Delete tile (Delete or Backspace)`);
+    expect(light).toContain(`title=Remove tile (Delete or Backspace)`);
   });
 
   it("copies a spacer onto the page and selects the copy", () => {
@@ -1891,7 +1891,7 @@ describe("the one picture", () => {
     expect(layout).toMatch(/id="pb-tray" data-tray=more[\s\S]*?pb-lay[\s\S]*?data-layout-screen=iphone/);
     expect(layout.match(/data-layout-screen=/g)).toHaveLength(1);
     const iphone = layout.slice(layout.indexOf("data-layout-screen=iphone"));
-    expect(iphone).toContain("Tile gap");
+    expect(iphone).toContain("Space between tiles");
     // One screen itself is in the bar; what fits and Fill the screen stand
     // here only while it is on.
     expect(iphone).not.toContain("Fill the screen");
@@ -1903,7 +1903,7 @@ describe("the one picture", () => {
     const own = watch.body();
     const lines = own.slice(own.indexOf("data-layout-screen=watch"));
     expect(lines.slice(0, lines.indexOf("</section>"))).toMatch(/pe-screen-fit-state[\s\S]*>Fill the screen</);
-    expect(lines.slice(0, lines.indexOf("</section>"))).not.toContain("Tile gap");
+    expect(lines.slice(0, lines.indexOf("</section>"))).not.toContain("Space between tiles");
     vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
     call("setWholePage", true);
     const whole = body();

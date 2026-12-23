@@ -1,6 +1,6 @@
 // The page editor's inspector column, the side card of Jesse's pick A
 // (2026-12-17): for a tile, the head (Back to page with the changed count and
-// Reset all, the tile drawn small, its Name and Show on, then what it
+// Reset look, the tile drawn small, its Name and Show on, then what it
 // controls), then every setting at once in one list (2026-12-19): the kind's
 // own section for a kind with settings, Tap, the Look cards by the part of the
 // tile, Quick menu and Hold and slide, and a foot with the actions.
@@ -566,10 +566,10 @@ describe("the tile's cards", () => {
     // The foot last: the actions, no count (it is the head's now).
     const foot = text.slice(text.indexOf(`<div class="ts-head-side ts-head-foot"`));
     expect(foot).not.toContain("ts-head-changed");
-    expect(foot).not.toContain(">Reset all<");
+    expect(foot).not.toContain(">Reset look<");
     const acts = [...foot.matchAll(/<button type="button" class="ghost[^>]*>\s*([A-Z][a-z]+(?: look| tile)?)<\/button>/gs)].map((m) => m[1]);
     // No Hide: the chips in the head and under each picture say where it shows.
-    expect(acts).toEqual(["Duplicate", "Copy look", "Paste look", "Delete"]);
+    expect(acts).toEqual(["Duplicate", "Copy look", "Paste look", "Remove"]);
     // Paste look stays hidden until a look is copied.
     expect(foot).toMatch(/class="ghost pe-strip-paste" \?hidden=true \?disabled=true/);
     // No Find a setting: Jesse took it out on 2026-10-26.
@@ -704,14 +704,14 @@ describe("the tile's cards", () => {
     }
   });
 
-  it("put the tile's look back in one step with Reset tile in the Change row, keeping its name and size", () => {
+  it("put the tile's look back in one step with Reset look in the Change row, keeping its name and size", () => {
     const page = hallPage({ items: [{
       ...DIMMER_TILE, borderStyle: "line", backgroundPattern: "dots", iconSizeOverride: 30, labelFontWeight: "bold",
       iconShadow: true, labelShadow: false, iconTapAnimation: "slide",
     }, SPACER_TILE] });
     const el = editor(page, DIMMER);
-    expect(changeRow(flat(inspector(el)))).toMatch(/<button type="button" class="link pe-chg-reset" \?disabled=false[^>]*>Reset tile<\/button>/);
-    click(inspector(el), ">Reset tile</button>");
+    expect(changeRow(flat(inspector(el)))).toMatch(/<button type="button" class="link pe-chg-reset" \?disabled=false[^>]*>Reset look<\/button>/);
+    click(inspector(el), ">Reset look</button>");
     const tile = (el.currentPage()!.items as WatchPageTile[]).find((t) => t.id === DIMMER)!;
     // The keys the phone and the watch require go back to their defaults,
     // never away: without one, both refuse the whole page (2026-10-26).
@@ -945,7 +945,7 @@ describe("the inspector with several tiles picked", () => {
     return el;
   }
 
-  it("is one card naming the picked tiles, with Duplicate and Delete for all of them", () => {
+  it("is one card naming the picked tiles, with Duplicate and Remove for all of them", () => {
     const el = pickedHall();
     expect([...(el.multi as ReadonlySet<string>)]).toEqual([DIMMER, SPACER]);
     const text = flat(inspector(el));
@@ -967,12 +967,12 @@ describe("the inspector with several tiles picked", () => {
     expect(rows).toEqual([DIMMER, SPACER]);
     expect(picked).toContain(`<span class="thumb pe-thumb pe-tile-thumb"`);
     expect(picked).toContain(`<span class="nm-t">Smart Plug Dimmer</span></b><small><span class="kind">Light</span>`);
-    expect(picked).toContain(`<span class="kind">Spacer</span>`);
+    expect(picked).toContain(`<span class="kind">Space</span>`);
     // A second light has nowhere to go; the spacer copies.
     expect(picked).toMatch(/class="pe-btn pe-picked-dup" \?disabled=false title=1 tile of 2 can be copied here; the rest cannot\./);
     expect(picked).toContain("<span>Duplicate 2 tiles</span>");
     expect(picked).toMatch(/class="pe-btn pe-danger pe-picked-del" \?disabled=false/);
-    expect(picked).toContain("<span>Delete 2 tiles</span>");
+    expect(picked).toContain("<span>Remove 2 tiles</span>");
     // Not the size, which the stage sets, and not what is one tile's, which
     // the grey line names; the line never names Size, which one
     // tile alone does not show either.

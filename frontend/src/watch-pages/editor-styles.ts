@@ -322,7 +322,7 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
      own: its card hangs upward over the settings, so nothing moves. */
   .pe-insp-toast { position: sticky; bottom: 12px; z-index: 12; flex: none; display: flex; justify-content: flex-end; height: 0; padding-right: 12px; }
   .pe-insp-toast > .pe-screen-toast { position: static; transform: none; align-self: flex-end; max-width: min(380px, 100%); }
-  /* The inspector's foot: Delete tile from every device. */
+  /* The inspector's foot: Remove tile from every device. */
   /* The picture keeps its size and the stage scrolls under it when it is
      bigger than the stage (a step past Fit, or a long page). "safe": a
      watch wider or taller than the stage starts at its top left edge, so

@@ -341,7 +341,7 @@ describe("the Add a tile view's order", () => {
       name("Go to page"),
       name("Peek page"),
       ">Layout<",
-      name("Spacer"),
+      name("Space"),
       name("Header"),
       ">For the whole house<",
       ...["Leaving", "Hush", "Lock Up", "Home Check"].map(name),
@@ -381,7 +381,7 @@ describe("the Add a tile view's order", () => {
     expect(tiles()).toHaveLength(1);
     expect(flatten(renderAddTile(host))).toContain('<span class="at-count" role="status">1 tile added.</span>');
     // The view stays open, and the bar names the last tile.
-    expect(flatten(renderAddTile(host))).toContain('<span class="at-last">Added a spacer.</span>');
+    expect(flatten(renderAddTile(host))).toContain('<span class="at-last">Added a space.</span>');
     handler(renderAddTile(host), WATCH_ADD_KIND_WORDS.spacer.hint, "@click=")();
     expect(tiles()).toHaveLength(2);
     expect(flatten(renderAddTile(host))).toContain('<span class="at-count" role="status">2 tiles added.</span>');
@@ -414,7 +414,7 @@ describe("the Add a tile view's order", () => {
     view.query = "whole house";
     const house = flatten(renderAddTile(host));
     for (const label of ["Leaving", "Hush", "Lock Up", "Home Check"]) expect(house).toContain(name(label));
-    expect(house).not.toContain(name("Spacer"));
+    expect(house).not.toContain(name("Space"));
   });
 
   it("is no dialog: a head with the way back to the page, its name and Done", () => {

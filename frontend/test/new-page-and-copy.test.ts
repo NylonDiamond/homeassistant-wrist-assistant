@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import { copyLines, copyNameFor, copyRefusal, newCopyForm, tickCopyForm } from "../src/watch-pages/make-copy.js";
-import { lastNewPageDevices, keepNewPageDevices, newPageOwners, resetNewPageDevicesForTest, roomAreas, roomEntities, roomPicked, tickRoomEntity, newPageForm, newPageRefusal } from "../src/watch-pages/new-page-sheet.js";
+import { lastNewPageDevices, keepNewPageDevices, newPageOwners, resetNewPageDevicesForTest, roomAreas, roomEntities, roomPicked, tickRoomEntity, newPageDocument, newPageForm, newPageRefusal } from "../src/watch-pages/new-page-sheet.js";
 import { renderTicks, CHIP_COPY_HINT } from "../src/library/ticks.js";
 import type { NewPageForm } from "../src/watch-pages/new-page-sheet.js";
 import { libraryOf } from "../src/library/model.js";
@@ -50,6 +50,16 @@ describe("New page", () => {
     form = tickRoomEntity(form, room, "light.k", false);
     expect(roomPicked(form, room)).toEqual(["scene.k", "sensor.k"]);
     expect(newPageRefusal(tickRoomEntity(tickRoomEntity(form, room, "scene.k", false), room, "sensor.k", false), { hass, pages: [] })).toBe("Tick something in the room.");
+  });
+
+  it("starts on plain black for either kind of device, as the page the iPhone makes does", () => {
+    const ctx = { hass: undefined, pages: [], mapFloorId: "ground" };
+    for (const start of ["empty", "auto", "map"] as const) {
+      for (const kind of ["watch", "iphone"] as const) {
+        const made = newPageDocument({ ...newPageForm("Den", []), start }, ctx, "5a17e000-0000-4000-8000-00000000000f", kind);
+        expect((made?.pages as Record<string, unknown>[])[0], `${start} ${kind}`).toMatchObject({ backgroundColor: "#000000", backgroundBrightness: 0.6 });
+      }
+    }
   });
 });
 

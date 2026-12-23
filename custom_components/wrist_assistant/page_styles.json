@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "How a page's styles reach its tiles (docs/page_editor_plan_2026-12.md section 5 in the app repo). This file leads. Copy it byte for byte to custom_components/wrist_assistant/page_styles.json. The rules in words, and what each field here means, are in test/fixtures-pages/styles/README.md.",
+  "note": "How a page's styles reach its tiles (docs/page_editor_plan_2026-12.md section 5 in the app repo). This file leads. Copy it byte for byte to custom_components/wrist_assistant/page_styles.json. The rules in words, and what each field here means, are in test/fixtures-pages/styles/README.md. words: what the tiles of a group are called in both editors, as in All 5 lights; a group with none is its name and tiles.",
   "keys": {
     "arrange": { "type": "json" },
     "color": { "type": "color" },
@@ -71,6 +71,21 @@
     "climate": ["climate", "water_heater", "humidifier"],
     "shade": ["cover", "valve"],
     "player": ["media_player", "music_hub"]
+  },
+  "words": {
+    "light": "lights", "shade": "shades", "climate": "thermostats", "fan": "fans", "switch": "switches", "input_boolean": "toggles",
+    "lock": "locks", "player": "players", "speaker": "speakers", "remote": "remotes", "camera": "cameras", "multicam": "camera groups",
+    "sensor": "sensors", "binary_sensor": "on/off sensors", "counter": "counters", "timer": "timers", "weather": "weather tiles",
+    "person": "people", "device_tracker": "trackers", "zone": "zones", "sun": "sun tiles",
+    "scene": "scenes", "script": "scripts", "automation": "automations", "button": "buttons", "input_button": "buttons",
+    "number": "numbers", "input_number": "numbers", "select": "choices", "input_select": "choices", "text": "text tiles", "input_text": "text tiles",
+    "date": "dates", "time": "times", "datetime": "dates and times", "input_datetime": "dates and times",
+    "vacuum": "vacuums", "lawn_mower": "lawn mowers", "alarm_control_panel": "alarms", "siren": "sirens", "update": "updates", "event": "events",
+    "image": "images", "calendar": "calendars", "todo": "to-do lists",
+    "conversation": "voice assistants", "assist_satellite": "voice assistants", "stt": "voice assistants", "tts": "voice assistants", "wake_word": "voice assistants",
+    "page": "page links", "show_page": "page peeks", "status_page": "status pages", "http_action": "HTTP actions", "webhook_inbox": "webhook inboxes",
+    "house": "house tiles", "point_control": "Point Control tiles", "assist": "Assist tiles", "speak_message": "Speak tiles",
+    "map": "maps", "chart": "charts", "text_field": "text fields", "web": "web cards", "home_map": "home maps"
   },
   "speaker": { "group": "speaker", "of": "player", "key": "tileControl", "value": "speaker" },
   "noParts": {

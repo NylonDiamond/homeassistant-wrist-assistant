@@ -1,7 +1,8 @@
-// The four looks of a whole page, in the page bar: Sliders, Buttons, Color and
-// Calm. Each is a handful of the tiles' settings kept in the page's layers
-// (`page-styles.ts`), one undo step, so a tile added later wears the look too,
-// and every one of them can be changed on a tile after.
+// The looks of a whole page, in the page bar: Sliders, Buttons and Calm, and
+// Color for a page that has it already (`pageLooksOffered`). Each is a handful
+// of the tiles' settings kept in the page's layers (`page-styles.ts`), one undo
+// step, so a tile added later wears the look too, and every one of them can be
+// changed on a tile after.
 //
 //             lights, fans, shades      layout                     colors
 //   Sliders   a slider where one fits   the text only one goes     solid
@@ -23,13 +24,20 @@ import { watchTileControl, watchTileHasControl } from "./tile-control-model.js";
 
 export type PageLook = "sliders" | "buttons" | "color" | "calm";
 
-/** The looks in the order the bar shows them. */
+/** Every look a page can wear, in the order the bar shows them. */
 export const PAGE_LOOKS: readonly { id: PageLook; label: string; title: string }[] = [
   { id: "sliders", label: "Sliders", title: "Lights, fans and shades are sliders where one fits" },
   { id: "buttons", label: "Buttons", title: "Lights, fans and shades are buttons" },
   { id: "color", label: "Color", title: "Tiles in gradient colors" },
   { id: "calm", label: "Calm", title: "Text only, no icons, no effects" },
 ];
+
+/** The looks to offer for a page that wears `worn`. The devices draw a tile as
+ * glass in one color, a gradient's first, so Color would change nothing to see.
+ * A page that has it already says so. The iPhone's editor offers the same. */
+export function pageLooksOffered(worn: PageLook | undefined): readonly (typeof PAGE_LOOKS)[number][] {
+  return PAGE_LOOKS.filter((look) => look.id !== "color" || worn === "color");
+}
 
 type States = Readonly<Record<string, HassEntityState>> | undefined;
 

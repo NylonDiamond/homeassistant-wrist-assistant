@@ -605,7 +605,7 @@ describe("add a rule", () => {
 
   it("names a rule after its preset, else its domain, in the panel's plural", () => {
     expect(smartRuleName(view(rule(R1, "binary_sensor", { deviceClassFilter: ["door"] })), TABLE)).toBe("Doors");
-    expect(smartRuleName(view(rule(R1, "binary_sensor", { deviceClassFilter: ["door", "window"] })), TABLE)).toBe("Binary sensors");
+    expect(smartRuleName(view(rule(R1, "binary_sensor", { deviceClassFilter: ["door", "window"] })), TABLE)).toBe("On/off sensors");
     expect(smartRuleName(view(rule(R1, "switch")), TABLE)).toBe("Switches");
     expect(smartRuleName(view(rule(R1, "media_player")), TABLE)).toBe("Media players");
     expect(smartRuleName(view(rule(R1, "garden_hose")), TABLE)).toBe("Garden hose");
@@ -1098,7 +1098,7 @@ describe("the layout", () => {
       { ruleIndex: 1, entityIds: ["binary_sensor.kitchen"] },
     ]);
     expect(items.map((i) => [i.customLabel ?? i.icon])).toEqual([["Doors"], ["door"], ["Doors"], ["door"]]);
-    expect(smartDuplicateDomainNote(c, TABLE)).toBe("Two rules show binary sensors. The watch draws all binary sensors with the first rule's header and style.");
+    expect(smartDuplicateDomainNote(c, TABLE)).toBe("Two rules show on/off sensors. The watch draws all on/off sensors with the first rule's header and style.");
     expect(smartDuplicateDomainNote(configOfRules([rule(R1, "light")]), TABLE)).toBeUndefined();
   });
 
@@ -1229,7 +1229,7 @@ describe("tile-smart.json", () => {
     const presets = raw.presets as Json;
     // The samples are the phone's chips; the panel names a kind with its own
     // plural (`tileKindPlural`) and a narrowed preset by its label.
-    const panelChips: Readonly<Record<string, string>> = { "Binary Sensors": "Binary sensors", Person: "People" };
+    const panelChips: Readonly<Record<string, string>> = { "Binary Sensors": "On/off sensors", Person: "People" };
     for (const s of presets.chipSamples as Json[]) {
       const r = rule(R1, s.domain as string, s.deviceClassFilter === null ? {} : { deviceClassFilter: s.deviceClassFilter });
       expect(smartRuleName(view(r))).toBe(panelChips[s.chip as string] ?? s.chip);

@@ -13,7 +13,7 @@ import { type WatchPage, type WatchPageTile, type WatchPagesDocument, tileGeomet
 import { mergeWatchPages } from "../src/watch-pages/merge.js";
 import { settleMergedWatchPages } from "../src/watch-pages/page-settings-model.js";
 import { lostStyles, resolveTileStyles, shownDocument, storeShownEdit } from "../src/watch-pages/page-styles.js";
-import { PAGE_LOOKS, pageLookChanges, pageLookOf, withPageLook } from "../src/watch-pages/page-looks.js";
+import { PAGE_LOOKS, pageLookChanges, pageLookOf, pageLooksOffered, withPageLook } from "../src/watch-pages/page-looks.js";
 import type { MovePage, PageMove } from "../src/watch-pages/page-moves.js";
 import { type TileSize, dropWords, moveChanges, movePageOf, openSpots, placeAddedTiles, planMove, planPull, pullWords, withMove, withMoveScrolling, withTileSizes, withTilesReplaced } from "../src/watch-pages/page-moving.js";
 import { cellRectPx, cornerInCells, pointInCells, rowTopPx, stageGrid, withFitRows } from "../src/watch-pages/stage.js";
@@ -314,6 +314,11 @@ describe("a look for the whole page", () => {
   it("has four, in the bar's order", () => {
     expect(PAGE_LOOKS.map((l) => l.label)).toEqual(["Sliders", "Buttons", "Color", "Calm"]);
     expect(pageLookOf(pageIn(document), states)).toBe("buttons");
+  });
+
+  it("offers Color only to a page that has it: the devices draw one color, so it changes nothing to see", () => {
+    for (const worn of [undefined, "sliders", "buttons", "calm"] as const) expect(pageLooksOffered(worn).map((l) => l.id)).toEqual(["sliders", "buttons", "calm"]);
+    expect(pageLooksOffered("color").map((l) => l.id)).toEqual(["sliders", "buttons", "color", "calm"]);
   });
 
   it("Sliders makes lights and shades sliders, never a player or a switch, and Buttons takes it back", () => {

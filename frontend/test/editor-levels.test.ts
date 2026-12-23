@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OwnerSummary, WatchConfigRecord } from "../src/ha-api.js";
 import { libraryDraftKey } from "../src/library/item-mode.js";
-import { type EditorLevels, styleGroupWord } from "../src/watch-pages/editor-levels.js";
+import type { EditorLevels } from "../src/watch-pages/editor-levels.js";
 import type { TileSettingsHost } from "../src/watch-pages/editor-host.js";
 import { forgetWatchPagesDraft, takeWatchPagesRecord } from "../src/watch-pages/kept.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
@@ -141,7 +141,7 @@ describe("what a change can be for", () => {
     el.setPick([DESK, HALL], DESK);
     el.levels.settle();
     expect(el.levels.now().level).toBe("tile");
-    expect(labels(el)).toEqual(["2 picked", "All 3 lights", "Whole page"]);
+    expect(labels(el)).toEqual(["These 2 tiles", "All 3 lights", "Whole page"]);
   });
 
   it("outlines the other tiles a change reaches", () => {
@@ -154,8 +154,9 @@ describe("what a change can be for", () => {
     expect(lit()).toEqual([false, true, true, true]);
   });
 
-  it("calls the kinds by plain words", () => {
-    expect(["light", "shade", "climate", "speaker"].map(styleGroupWord)).toEqual(["lights", "shades", "thermostats", "speakers"]);
+  it("names the kind in plain words with how many there are", () => {
+    const el = editor([tile(1, "binary_sensor.door"), tile(2, "binary_sensor.hall"), tile(3, "binary_sensor.porch"), tile(4, "switch.coffee")]);
+    expect(words(row(el))).toContain("This tile All 3 on/off sensors Whole page");
   });
 });
 
@@ -289,7 +290,7 @@ describe("the dots and Reset", () => {
     el.levels.pick("kind");
     color(el, "#00FF00");
     change(el, (d, i) => setWatchTileControl(d, PAGE, i, "slider"));
-    expect(words(row(el))).toContain("Reset all");
+    expect(words(row(el))).toContain("Reset look");
     host(el).styles!.reset();
     // The color as Default writes it, on each of them, and no layer over it.
     expect(shown(el, "color")).not.toContain("#00FF00");
@@ -354,7 +355,7 @@ describe("the settings on a wider level", () => {
     const text = flat(inspector(el));
     expect(text).toMatch(/<span class="pe-tile-kick">Changing<\/span><b class="pe-tile-name">All 3 lights<\/b>/);
     expect(text).toContain(">Desk, Hall, Kitchen</p>");
-    expect(words(inspector(el))).toContain("Each tile is");
+    expect(words(inspector(el))).toContain("Works as");
     for (const gone of [`aria-label="Name"`, "pe-strip-dup", "pe-del-tile", `aria-label="Width"`, ">This tile</span>"]) expect(text, gone).not.toContain(gone);
     expect(words(inspector(el))).toMatch(/Set on one tile at a time: [^.]*When it shows/);
   });

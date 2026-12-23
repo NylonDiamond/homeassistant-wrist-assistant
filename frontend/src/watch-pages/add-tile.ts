@@ -678,13 +678,13 @@ function otherTiles(host: AddTileViewHost, view: AddTileView): { found: FoundKin
   /** One kind's card and the list it opens, or nothing where the kind is
    * not offered or the search does not find it. */
   const spec = (key: WatchAddCardKey, group: string): Spec | undefined => {
-    const found = (w: { label: string; hint: string }) => watchAddCardFinds(view.query, w, group);
+    const found = (w: { label: string; hint: string; also?: string }) => watchAddCardFinds(view.query, w, group);
     switch (key) {
       case "spacer":
       case "header": {
         const words = WATCH_ADD_KIND_WORDS[key];
         if (!found(words)) return undefined;
-        const said = key === "spacer" ? "Added a spacer." : "Added a header line. Pick Label in its Header card to add a title.";
+        const said = key === "spacer" ? "Added a space." : "Added a header line. Pick Label in its Header card to add a title.";
         return { key, words, icon: words.icon, options: { does: { key, label: words.label, add: () => ({ kind: key }), said } } };
       }
       case "pageLink":

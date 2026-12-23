@@ -203,7 +203,7 @@ export class EditorMoves {
   private offerKeep(pageId: string, keep: Record<string, MovePlace>): void {
     const after = this.host.draft?.document;
     if (after === undefined) return;
-    this.toast("Sizes went with the places", {
+    this.toast("They took each other's size", {
       label: "Keep sizes",
       run: () => { if (this.host.draft?.document === after) this.host.edit(setWatchTilePlaces(after, pageId, keep)); },
     });
@@ -280,7 +280,7 @@ export class EditorMoves {
     // Others of the pick stay picked; with none left, the nearest tile is.
     if (gone && left.length === 0) host.selectTile(near);
     host.focusTile(left[0] ?? near);
-    this.toast(ids.length > 1 ? `${ids.length} tiles deleted` : `${name} deleted from this page`, { label: "Undo", run: () => host.undo() });
+    this.toast(ids.length > 1 ? `${ids.length} tiles removed` : `${name} removed`, { label: "Undo", run: () => host.undo() });
   }
 
   /** Why a tile cannot be copied onto its own page, or undefined when it can. */
@@ -499,7 +499,7 @@ export class EditorMoves {
       return;
     }
     this.host.requestUpdate();
-    this.toast("Too much for one screen", {
+    this.toast("This is too much for one screen", {
       label: "Shrink it",
       run: () => { if (this.host.draft?.document === document) this.host.edit(keyed(document)); },
     });

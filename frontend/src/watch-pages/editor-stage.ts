@@ -813,7 +813,7 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
   const tag = hiddenBy === undefined ? nothing : html`<span class="pe-hid-tag">${stageHiddenText(hiddenBy)}</span>`;
   // A spacer draws next to nothing on the watch: a dashed outline and its
   // word show where it is.
-  const word = spacer ? html`<span class="pe-spacer-word" aria-hidden="true">Spacer</span>` : nothing;
+  const word = spacer ? html`<span class="pe-spacer-word" aria-hidden="true">Space</span>` : nothing;
   const names = [label, kindLabel, tileEntityId(tile), hiddenBy === undefined ? "" : stageHiddenText(hiddenBy)];
   // One Add a tile only shows: the row under the pointer would put it there.
   const maybe = id !== "" && host.uiState.get(WATCH_ADD_MAYBE_KEY) === id;

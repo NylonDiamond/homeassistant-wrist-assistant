@@ -220,7 +220,7 @@ def page_bar(e: Editor) -> None:
     e.at(".pb-btn[data-tray=look]").click()
     e.wait()
     e.check("look tray")
-    for look in ("sliders", "buttons", "color", "calm"):
+    for look in ("sliders", "buttons", "calm"):
         with e.quiet(f"pointing at {look}"):
             e.at(f".pb-look[data-look={look}]").hover()
             e.wait(300)

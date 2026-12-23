@@ -241,7 +241,7 @@ describe("a tile dragged over the page", () => {
     expect(e.gestures.hint()).toBe(`Hold ${OPTION_KEY} to keep both sizes`);
     e.up([3, 2]);
     expect(e.boxes()).toMatchObject({ DOOR: [0, 0, 6, 4], LAMP: [0, 4, 4, 3] });
-    expect(e.toast()).toMatchObject({ text: "Sizes went with the places", action: { label: "Keep sizes" } });
+    expect(e.toast()).toMatchObject({ text: "They took each other's size", action: { label: "Keep sizes" } });
     e.toast()!.action!.run();
     expect(e.boxes().DOOR!.slice(2)).toEqual([4, 3]);
     expect(e.boxes().LAMP!.slice(2)).toEqual([6, 4]);
@@ -507,7 +507,7 @@ describe("Delete, Duplicate and Add a tile", () => {
     expect(e.boxes()).toEqual({ LAMP: [0, 0, 12, 4], HEAT: [0, 4, 12, 4], DOOR: [0, 8, 6, 4] });
     expect(e.el.selectedTileId).not.toBe("FAN");
     expect(e.picked()).toHaveLength(1);
-    expect(e.toast()).toMatchObject({ text: "FAN deleted from this page", action: { label: "Undo" } });
+    expect(e.toast()).toMatchObject({ text: "FAN removed", action: { label: "Undo" } });
     e.toast()!.action!.run();
     expect(e.boxes()).toMatchObject({ LAMP: [0, 0, 6, 4], FAN: [6, 0, 6, 4] });
     expect(e.el.selectedTileId).toBe("FAN");
@@ -680,7 +680,7 @@ describe("the page bar", () => {
     const was = e.boxes();
     e.moves.oneScreen(true);
     expect(fitsOnScreen(e.page(), "iphone")).toBe(false);
-    expect(e.toast()).toMatchObject({ text: "Too much for one screen", action: { label: "Shrink it" } });
+    expect(e.toast()).toMatchObject({ text: "This is too much for one screen", action: { label: "Shrink it" } });
     e.toast()!.action!.run();
     expect(fitsOnScreen(e.page(), "iphone")).toBe(true);
     expect(e.boxes()).toEqual(was);
@@ -697,14 +697,15 @@ describe("the page bar", () => {
     expect(messy.toast()?.text).toBe("Already tidy");
   });
 
-  it("shows its four looks as this page would be in each, and keeps one with a press", () => {
+  it("shows its looks as this page would be in each, keeps one with a press, and offers Color only where the page has it", () => {
     const e = editor();
     e.el.pageTray = "look";
     const text = flat(e.call("renderPageBar", e.page(), []));
-    expect([...text.matchAll(/data-look=(\w+) aria-checked=(\w+)/g)].map((m) => [m[1], m[2]])).toEqual([["sliders", "false"], ["buttons", "true"], ["color", "false"], ["calm", "false"]]);
+    expect([...text.matchAll(/data-look=(\w+) aria-checked=(\w+)/g)].map((m) => [m[1], m[2]])).toEqual([["sliders", "false"], ["buttons", "true"], ["calm", "false"]]);
     e.moves.look("color");
     expect(e.page().useGradientColors).toBe(true);
     expect(flat(e.call("renderPageBar", e.page(), []))).toContain(`<span class="pb-l">Look</span><span class="pb-v">Color</span>`);
+    expect([...flat(e.call("renderPageBar", e.page(), [])).matchAll(/data-look=(\w+) aria-checked=(\w+)/g)].map((m) => [m[1], m[2]])).toEqual([["sliders", "false"], ["buttons", "false"], ["color", "true"], ["calm", "false"]]);
     e.draft().undo();
     expect(e.draft().canUndo).toBe(false);
   });
@@ -1038,7 +1039,7 @@ describe("Add a tile", () => {
   it("offers the kinds the page's device draws, and a kind held once is taken out by its card", () => {
     const watch = adding([], {}, "watch").view().text;
     const phone = adding([], {}, "iphone").view().text;
-    for (const name of ["Go to page", "Spacer", "Header", "Hush", "Assist", "Template", "Point control", "Designer"]) {
+    for (const name of ["Go to page", "Space", "Header", "Hush", "Assist", "Template", "Point control", "Designer"]) {
       expect(watch).toContain(`class="at-kind-name">${name}`);
       expect(phone).toContain(`class="at-kind-name">${name}`);
     }

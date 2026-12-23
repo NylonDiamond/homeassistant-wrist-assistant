@@ -13,7 +13,7 @@ import type { WatchPagesApplyOptions } from "./draft.js";
 import { sameWatchId } from "./edit.js";
 import { type TilePick, type TileSettingsHost, type TileStylesHost, extendHost } from "./editor-host.js";
 import { rippleTiles } from "./editor-stage.js";
-import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isMapWatchPage, isSmartWatchPage, tileKindPlural, watchPageId, watchPageTiles } from "./model.js";
+import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isMapWatchPage, isSmartWatchPage, watchPageId, watchPageTiles } from "./model.js";
 import { acrossPicked, editPickedTiles } from "./multi-pick.js";
 import {
   type LostStyles,
@@ -27,6 +27,7 @@ import {
   lostStyles,
   shownDocument,
   storeShownEdit,
+  styleGroupWord,
   styleTargetIds,
   stylesFollow,
   stylesSetHere,
@@ -41,16 +42,6 @@ import type { WaPageEditor } from "./page-editor.js";
 export type EditorLevelsHost = Pick<WaPageEditor,
   | "currentPage" | "draft" | "edit" | "editableTilePage" | "busy" | "moves" | "pickedIds" | "renderRoot" | "requestUpdate"
   | "selectedTileId" | "storedPage" | "tileOn" | "tileSettingsHost" | "tileShownName" | "uiState" | "updateComplete">;
-
-/** What a kind's tiles are called where the kind's own word says it badly. */
-const GROUP_WORDS: Readonly<Record<string, string>> = { shade: "shades", player: "players", speaker: "speakers", climate: "thermostats" };
-
-/** The tiles of a style group in a sentence: "lights", "shades". */
-export function styleGroupWord(group: string): string {
-  const word = GROUP_WORDS[group] ?? tileKindPlural(group);
-  // An acronym keeps its capitals ("HTTP actions").
-  return /^[A-Z][A-Z]/.test(word) ? word : word.charAt(0).toLowerCase() + word.slice(1);
-}
 
 /** What a change was about, for the line that says it is done. */
 const CHANGE_WORDS: readonly (readonly [RegExp, string])[] = [
@@ -101,7 +92,7 @@ export class EditorLevels {
   private read(page: WatchPage | undefined, stored: WatchPage | undefined, hand: readonly string[]): LevelNow {
     const alone: LevelNow = {
       level: "tile", hand, ids: hand, word: undefined,
-      choices: [{ level: "tile", label: hand.length > 1 ? `${hand.length} picked` : "This tile" }],
+      choices: [{ level: "tile", label: hand.length > 1 ? `These ${hand.length} tiles` : "This tile" }],
     };
     if (page === undefined || stored === undefined || hand.length === 0 || !this.host.editableTilePage(page)) return alone;
     const groups = this.groups(stored, hand);
@@ -364,14 +355,13 @@ export class EditorLevels {
     const now = this.now(page);
     const changed = styles.here(RESET_STYLE_KEYS) || tileLooksChanged(host);
     const all = now.level !== "tile" || now.hand.length > 1;
-    const what = all ? "Reset all" : "Reset tile";
     return html`<div class="pe-chg">
       ${now.choices.length < 2 ? nothing : html`<div class="pe-chg-row"><span class="pe-chg-l">Change</span>
         <div class="pb-seg pe-chg-seg" role="radiogroup" aria-label="What a change is for">${now.choices.map(({ level, label }) => html`<button type="button" role="radio"
           class=${level === now.level ? "on" : ""} aria-checked=${level === now.level ? "true" : "false"} data-level=${level} @click=${() => this.pick(level)}>${label}</button>`)}</div></div>`}
       <div class="pe-chg-tip"><span>${this.tip(now, styles, page)}</span>${!changed ? nothing : html`<button type="button" class="link pe-chg-reset" ?disabled=${host.busy}
         title="Put the icon, color, text, state, border, background and layout back. The name, size, tap and when it shows stay. Undo brings them back."
-        @click=${() => styles.reset()}>${what}</button>`}${size}</div>
+        @click=${() => styles.reset()}>Reset look</button>`}${size}</div>
     </div>`;
   }
 
@@ -414,6 +404,9 @@ export const editorLevelStyles = css`
   .pe-chg-l { flex: none; font-size: 13px; color: var(--wa-muted); }
   .pe-chg-seg { flex: 1 1 auto; min-width: 0; max-width: 460px; }
   .pe-chg-seg > button { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* A phone: three levels in one line, whole ("All 12 on/off sensors"). */
+  @media (max-width: 480px) { .pe-chg-seg > button { padding: 0 4px; } }
+  @media (max-width: 380px) { .pe-chg-l { display: none; } }
   .pe-chg-tip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 18px; font-size: 12.5px; line-height: 1.4; color: var(--wa-muted); }
   .pe-chg-tip > span { flex: 1 1 130px; min-width: 0; }
   .pe-chg-tip .ts-dot { display: inline-block; margin-right: 6px; vertical-align: 1px; }

@@ -1,6 +1,6 @@
 // The first row of the tile inspector's top card: the tile's Name, how many
-// parts hold a value of their own with Reset all, then the tile's actions
-// (Duplicate, Copy look, Paste look, Delete).
+// parts hold a value of their own with Reset look, then the tile's actions
+// (Duplicate, Copy look, Paste look, Remove).
 //
 // The stage and the settings talk to each other. Each settings section stands
 // for a part of the tile (`TILE_HEAD_PART_OF`): hovering it lights that part of
@@ -218,7 +218,7 @@ export interface TileHeadParts {
 export interface TileFootParts {
   /** The actions before Copy look (Duplicate). */
   actions: TemplateResult | typeof nothing;
-  /** The last action (Delete). */
+  /** The last action (Remove). */
   remove: TemplateResult | typeof nothing;
 }
 
@@ -282,7 +282,7 @@ export function renderTileHead(watchHost: TileSettingsHost, parts: TileHeadParts
 
 /**
  * The last row of the top card, under its settings: the tile's actions
- * (Duplicate, Copy look, Paste look, Delete). They act on the whole tile, so
+ * (Duplicate, Copy look, Paste look, Remove). They act on the whole tile, so
  * they stand apart from the rows that set one thing.
  */
 export function renderTileFoot(watchHost: TileSettingsHost, parts: TileFootParts): TemplateResult {

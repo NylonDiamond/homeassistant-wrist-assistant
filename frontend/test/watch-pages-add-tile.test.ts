@@ -108,7 +108,7 @@ describe("the pool", () => {
     expect(byId.get("light.kitchen")).toMatchObject({ name: "Kitchen", kind: "Lights", area: "Kitchen" });
     // The device's area when the entity has none of its own.
     expect(byId.get("switch.kettle")).toMatchObject({ kind: "Switches", area: "Kitchen" });
-    expect(byId.get("binary_sensor.back_door")).toMatchObject({ kind: "Binary sensors" });
+    expect(byId.get("binary_sensor.back_door")).toMatchObject({ kind: "On/off sensors" });
     expect(byId.get("binary_sensor.back_door")?.area).toBeUndefined();
     // No friendly name: the search row's name is the id, as in the panel.
     expect(byId.get("light.no_name")?.name).toBe("light.no_name");
@@ -117,9 +117,9 @@ describe("the pool", () => {
   it("lists the kinds by name with how many can still be added", () => {
     const pool = watchAddPool(input({ onPage: new Set(["light.porch"]) }));
     expect(pool.kinds).toEqual([
-      { name: "Binary sensors", count: 1 },
       { name: "Lights", count: 2 },
       { name: "Media players", count: 1 },
+      { name: "On/off sensors", count: 1 },
       { name: "Sensors", count: 1 },
       { name: "Switches", count: 1 },
     ]);
@@ -197,7 +197,7 @@ describe("the rows of a search", () => {
 
   it("narrows to one kind", () => {
     expect(ids(watchAddResults(pool.candidates, "", "Sensors"))).toEqual(["sensor.kitchen_temperature"]);
-    expect(ids(watchAddResults(pool.candidates, "", "Binary sensors"))).toEqual(["binary_sensor.back_door"]);
+    expect(ids(watchAddResults(pool.candidates, "", "On/off sensors"))).toEqual(["binary_sensor.back_door"]);
     expect(ids(watchAddResults(pool.candidates, "kitchen", "Lights"))).toEqual(["light.kitchen"]);
   });
 
@@ -292,10 +292,10 @@ describe("paging and the highlight", () => {
 
   it("puts a kind before the devices when its name starts with what is typed and no device's does", () => {
     const rows = [{ name: "Kitchen spacer light" }] as never[];
-    expect(watchAddKindFirst("spac", ["Spacer"], rows)).toBe(true);
-    expect(watchAddKindFirst("kit", ["Spacer"], rows)).toBe(false);
-    expect(watchAddKindFirst("spac", ["Spacer"], [{ name: "Spacious room" }] as never[])).toBe(false);
-    expect(watchAddKindFirst("", ["Spacer"], [])).toBe(false);
+    expect(watchAddKindFirst("spac", ["Space"], rows)).toBe(true);
+    expect(watchAddKindFirst("kit", ["Space"], rows)).toBe(false);
+    expect(watchAddKindFirst("spac", ["Space"], [{ name: "Spacious room" }] as never[])).toBe(false);
+    expect(watchAddKindFirst("", ["Space"], [])).toBe(false);
   });
 });
 

@@ -349,7 +349,7 @@ describe("the rule strip", () => {
   it("shows the shared domain note above the strip", () => {
     const windows = ruleOf("55555555-0000-4000-8000-000000000005", "binary_sensor", { deviceClassFilter: ["window"] });
     const card = flatten(renderSmartRulesCard(setup(smartPage([DOORS, windows])).host));
-    expect(card).toContain("Two rules show binary sensors. The watch draws all binary sensors with the first rule's header and style.");
+    expect(card).toContain("Two rules show on/off sensors. The watch draws all on/off sensors with the first rule's header and style.");
   });
 
   it("draws nothing on a page that is not smart", () => {
@@ -423,7 +423,7 @@ describe("a rule's rows", () => {
     s.host.selectSmartRule(R2);
     const card = flatten(renderSmartRulesCard(s.host));
     expect(card).toContain(W("notResolved"));
-    expect(card).toContain(">Every binary sensor<");
+    expect(card).toContain(">Every on/off sensor<");
     expect(card).toContain(">Hand-picked<");
     expect(card).not.toContain(">Specific<");
     click(renderSmartRulesCard(s.host), `>${W("resolve")}<`);
@@ -453,8 +453,8 @@ describe("a rule's rows", () => {
     expect(card).toContain(W("entitiesSelectedOne"));
     expect(card).toContain("1 entity selected");
     expect(card).not.toMatch(/(^|[^0-9])1 entities selected/);
-    // Back to Every binary sensor resolves the rule from the states.
-    click(renderSmartRulesCard(s.host), ">Every binary sensor<");
+    // Back to Every on/off sensor resolves the rule from the states.
+    click(renderSmartRulesCard(s.host), ">Every on/off sensor<");
     expect(s.rule(R2).mode).toBe("all");
     expect(s.rule(R2).resolvedEntityIds).toEqual(["binary_sensor.front_door", "binary_sensor.hall_window"]);
     expect(s.rule(R2).entityIds).toEqual(["binary_sensor.front_door"]);

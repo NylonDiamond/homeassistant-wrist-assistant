@@ -271,7 +271,7 @@ import { EditorMoves, type StageToast } from "./editor-moves.js";
 import type { MovePage } from "./page-moves.js";
 import type { SettingMoves } from "./page-moving.js";
 import { MOVE_ARROWS, type OpenSpot, type PlannedMove, moveChanges } from "./page-moving.js";
-import { PAGE_LOOKS, type PageLook, pageLookOf, withPageLook } from "./page-looks.js";
+import { PAGE_LOOKS, type PageLook, pageLookOf, pageLooksOffered, withPageLook } from "./page-looks.js";
 import { markFrames, fitBarDevices, renderStage, setWholePage, renderStageTools, editStage, renderStageHeadParts } from "./editor-stage.js";
 import { EditorContext } from "./editor-context.js";
 
@@ -3023,7 +3023,7 @@ export class WaPageEditor extends LitElement {
    * is the tile's alone. On a page of tiles: Look and Theme, which say what
    * each is now and open in a tray under the bar (it moves the stage down, so
    * nothing covers the page while one is pointed at), One screen or Scrolls,
-   * and Tidy up. More holds the rest: Background, Title, the tile gap, each
+   * and Tidy up. More holds the rest: Background, Title, the space between tiles, each
    * device, the page switcher, an auto or map page's options, Reset page and
    * Delete page.
    */
@@ -3085,7 +3085,7 @@ export class WaPageEditor extends LitElement {
       ${host === undefined ? nothing : html`
         ${card("pb-bg", "Background", html`<div class="ps-part" data-section="background">${renderPageSettingBody(host, "background")}</div>`)}
         ${card("pb-title", "Title", html`<div class="ps-part" data-section="title">${renderPageSettingBody(host, "title")}</div>`)}`}
-      ${settings.length === 0 ? nothing : card("pb-lay", !editable ? "Screen options" : this.previewKind === "iphone" ? "Screen and tile gap" : "Screen", html`<div class="settings-devices">${settings}</div>`)}
+      ${settings.length === 0 ? nothing : card("pb-lay", !editable ? "Screen options" : this.previewKind === "iphone" ? "Screen and space" : "Screen", html`<div class="settings-devices">${settings}</div>`)}
       ${host === undefined ? nothing : card("pb-sw", "Page switcher", this.renderSwitcherRow(host))}
       ${card("pb-kind", isSmartWatchPage(page) ? "Auto page options" : WATCH_MAP_PAGE_WORDS.kind, options)}
       <div class="pb-end" role="group" aria-label="The whole page">
@@ -3095,7 +3095,7 @@ export class WaPageEditor extends LitElement {
     </div>`;
   }
 
-  /** The four looks, each as this page would be in it. Pointing at one draws
+  /** The looks, each as this page would be in it. Pointing at one draws
    * the page in it on the stage; a press keeps it. */
   private renderLookTray(page: WatchPage, host: WatchPagesEditorHost): TemplateResult {
     const states = this.hass?.states;
@@ -3106,7 +3106,7 @@ export class WaPageEditor extends LitElement {
     const made = (look: PageLook) => shownDocument(withPageLook(this.draft?.document ?? host.document, id, look, states));
     return html`<div class="pb-looks" role="radiogroup" aria-label="Look" @pointerleave=${() => endPageTry(host)}
       @focusout=${(e: FocusEvent) => { const to = e.relatedTarget; if (!(to instanceof Node && (e.currentTarget as HTMLElement).contains(to))) endPageTry(host); }}>
-      ${PAGE_LOOKS.map(({ id: look, label, title }) => {
+      ${pageLooksOffered(now).map(({ id: look, label, title }) => {
         const on = look === now;
         const tryIt = () => { if (on) endPageTry(host); else tryPageEdit(host, () => made(look), `Look: ${label}`); };
         return html`<button type="button" role="radio" class="pb-look ${on ? "on" : ""}" data-look=${look} aria-checked=${on ? "true" : "false"} title=${title} ?disabled=${this.busy}
@@ -3236,13 +3236,13 @@ export class WaPageEditor extends LitElement {
   }
 
   /**
-   * The Tile gap choice in an iPhone page's Layout: how far
+   * The Space between tiles choice in an iPhone page's Layout: how far
    * apart the iPhone draws this page's tiles. The watch's gap is always 3, so
    * it has no such choice. Never on a map page, which has no tiles to space.
    */
   renderTileGapChoice(page: WatchPage, screen: WatchScreen): TemplateResult | typeof nothing {
     if (screen !== "iphone" || isMapWatchPage(page)) return nothing;
-    return stylingEnumField("Tile gap", "tileGap", phoneTileGapOfPage(page), (gap) => {
+    return stylingEnumField("Space between tiles", "tileGap", phoneTileGapOfPage(page), (gap) => {
       const document = this.draft?.document;
       if (document === undefined || this.busy) return;
       const next = setWatchPageTileGap(document, watchPageId(page), gap);
@@ -3386,7 +3386,7 @@ export class WaPageEditor extends LitElement {
           ${this.copyTileWord === undefined ? nothing : html`<button class="pe-btn pe-picked-to" title="Put a copy of these tiles on a page there" @click=${() => this.copyTilesOver(ids)}>
             ${uiIcon(this.onPhone ? "watch" : "phone")}<span>${this.copyTileWord}</span></button>`}
           <button class="pe-btn pe-danger pe-picked-del" ?disabled=${off} title="Delete or Backspace" @click=${() => this.deleteTile()}>
-            ${uiIcon("delete")}<span>Delete ${n} tiles</span></button>
+            ${uiIcon("delete")}<span>Remove ${n} tiles</span></button>
         </div>
         <p class="hint">${IS_MAC ? "⌘" : "Ctrl"}-click a tile to add it or take it out, Shift-click to pick a run. Drag one to move them all together. Click one on its own to edit it alone.</p>
       </div>

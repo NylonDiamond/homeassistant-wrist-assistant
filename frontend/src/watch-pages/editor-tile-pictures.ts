@@ -122,7 +122,7 @@ export function renderTileStrip(host: EditorTilePicturesHost, page: WatchPage, t
 }
 
 /** The top card's last row:
- * Duplicate, Copy look, Paste look and Delete (`renderTileFoot`). */
+ * Duplicate, Copy look, Paste look and Remove (`renderTileFoot`). */
 export function renderTileFootRow(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile): TemplateResult | typeof nothing {
   const settings = host.tileSettingsHost(page, tile);
   if (settings === undefined) return nothing;
@@ -134,7 +134,7 @@ export function renderTileFootRow(host: EditorTilePicturesHost, page: WatchPage,
     ${id === "" || host.copyTileWord === undefined ? nothing : html`<button type="button" class="ghost pe-strip-to" title="Put a copy of the tile on a page there"
       @click=${() => host.copyTilesOver([id])}>${host.copyTileWord}</button>`}`;
   const remove = id === "" ? nothing : html`<button type="button" class="ghost pe-strip-del pe-del-tile" ?disabled=${acts.delRefusal !== undefined}
-      title=${acts.delRefusal ?? "Delete the tile (Delete or Backspace)"} @click=${() => host.deleteTile(id)}>Delete</button>`;
+      title=${acts.delRefusal ?? "Remove the tile (Delete or Backspace)"} @click=${() => host.deleteTile(id)}>Remove</button>`;
   return renderTileFoot(settings, { actions, remove });
 }
 

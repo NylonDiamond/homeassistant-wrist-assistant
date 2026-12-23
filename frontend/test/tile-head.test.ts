@@ -1,6 +1,6 @@
 // The tile inspector's head (`tile-head.ts`): Device names the entity by its
 // friendly name, area and id; the head holds the way back with how many parts
-// are changed and Reset all, the tile's picture and the Name; the side card's
+// are changed and Reset look, the tile's picture and the Name; the side card's
 // foot holds the tile's actions; Copy look and Paste look;
 // and the selected tile on the stage and the settings talking to each other,
 // a row under the pointer lighting its part of the tile and a press on a part
@@ -230,13 +230,13 @@ describe("the head's row", () => {
     for (const gone of ["pe-strip-dup", "pe-strip-copy", "pe-strip-paste", "pe-strip-del", "ts-pill", "ts-head-pills", "pe-head-pic"]) expect(text, gone).not.toContain(gone);
   });
 
-  it("leaves Duplicate, Copy look, Paste look and Delete to the side card's foot, after the last section", () => {
+  it("leaves Duplicate, Copy look, Paste look and Remove to the side card's foot, after the last section", () => {
     const el = editor(hallPage(), DIMMER);
     const text = foot(el);
     const order = ["pe-strip-dup", "pe-strip-copy", "pe-strip-paste", "pe-strip-del pe-del-tile"].map((m) => text.indexOf(m));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(text).toContain(">Delete</button>");
+    expect(text).toContain(">Remove</button>");
     expect(text).not.toContain("ts-head-changed");
     const all = flat(inspector(el));
     expect(all.indexOf(`class="ts-head-side ts-head-foot"`)).toBeGreaterThan(all.lastIndexOf(`<section class="ts-sec `));
@@ -288,7 +288,7 @@ describe("going to a setting", () => {
   });
 });
 
-describe("Reset tile", () => {
+describe("Reset look", () => {
   const row = (el: Editor) => flat((el as unknown as { levels: { render(page: WatchPage): unknown } }).levels.render(el.currentPage()!));
 
   it("stands in the Change row while the tile's look is not the default, and not for what a tap does or its name", () => {
@@ -297,7 +297,7 @@ describe("Reset tile", () => {
     expect(row(plain)).not.toContain("Reset");
     const changed = editor(hallPage({ borderStyle: "line", iconSizeOverride: 30 } as Partial<WatchPageTile>), DIMMER);
     expect(tileLooksChanged(hostOf(changed))).toBe(true);
-    expect(row(changed)).toMatch(/<button type="button" class="link pe-chg-reset" \?disabled=false[^>]*>Reset tile<\/button>/);
+    expect(row(changed)).toMatch(/<button type="button" class="link pe-chg-reset" \?disabled=false[^>]*>Reset look<\/button>/);
     // Reset leaves those, so they alone offer none.
     expect(row(editor(hallPage({ singleTapAction: "openControl", customLabel: "Desk" } as Partial<WatchPageTile>), DIMMER))).not.toContain("Reset");
   });

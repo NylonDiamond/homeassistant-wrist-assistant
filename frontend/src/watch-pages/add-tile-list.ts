@@ -340,10 +340,12 @@ export interface WatchAddKindWords {
   label: string;
   icon: string | undefined;
   hint: string;
+  /** Another word the search finds it by: what it was called before. */
+  also?: string;
 }
 
 export const WATCH_ADD_KIND_WORDS: Readonly<Record<WatchAddKindKey, WatchAddKindWords>> = {
-  spacer: { label: appName("spacer"), icon: undefined, hint: "Empty space between tiles" },
+  spacer: { label: appName("spacer"), icon: undefined, hint: "Empty space between tiles", also: "spacer" },
   header: { label: appName("divider"), icon: undefined, hint: "A line across the page, with a title if you like" },
   pageLink: { label: appName("page"), icon: WATCH_TILE_DEFAULTS.pageLink.icon, hint: "Goes to another page" },
   peekLink: { label: appName("show_page"), icon: WATCH_TILE_DEFAULTS.peekLink.icon, hint: "Opens a page over this one for a quick look" },
@@ -386,10 +388,10 @@ export function watchAddCardKeys(): WatchAddCardKey[] {
 
 /** Whether the search finds a kind: every word typed is in its name, its
  * line or its group's title. An empty search finds every kind. */
-export function watchAddCardFinds(query: string, words: { label: string; hint: string }, group: string): boolean {
+export function watchAddCardFinds(query: string, words: { label: string; hint: string; also?: string }, group: string): boolean {
   const typed = query.trim().toLowerCase().split(/\s+/).filter((w) => w !== "");
   if (typed.length === 0) return true;
-  const text = `${words.label} ${words.hint} ${group}`.toLowerCase();
+  const text = `${words.label} ${words.hint} ${words.also ?? ""} ${group}`.toLowerCase();
   return typed.every((w) => text.includes(w));
 }
 
@@ -405,7 +407,7 @@ export function watchAddOnPageText(count: number, once: boolean): string {
 export const WATCH_ADD_ON_PAGE_TEXT = "on this page";
 
 /** Whether a kind comes before the devices in a search: its name starts with
- * what is typed, and no device's does ("spac" is a spacer). */
+ * what is typed, and no device's does ("spac" is a space). */
 export function watchAddKindFirst(query: string, labels: readonly string[], results: readonly EntityChoice[]): boolean {
   const q = query.trim().toLowerCase();
   if (q === "" || !labels.some((l) => l.toLowerCase().startsWith(q))) return false;

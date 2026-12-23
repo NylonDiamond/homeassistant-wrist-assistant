@@ -749,7 +749,7 @@ export interface TileSettingsExtras {
   /** Set by the side card: the Layout section as the tile's top. */
   arrangeBench?: ArrangeBench;
   /** The tile's foot (`renderTileFoot`): the top card's last row, how many
-   * parts are changed with Reset all, then the tile's actions. */
+   * parts are changed with Reset look, then the tile's actions. */
   foot?: TemplateResult | typeof nothing;
   /** The page editor's pictures for "A different look for each state": the
    * tile drawn small in one state (in the state the previews show for
@@ -1337,10 +1337,10 @@ function partMark(host: TileSettingsHost, part: TileInspectorPart, changed: () =
   return changed() ? { own: false, title: `Put ${title} back to its default`, back } : undefined;
 }
 
-/** The parts Reset tile puts back. */
+/** The parts Reset look puts back. */
 const RESET_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>([...PICKED_PARTS, "arrange"]);
 
-/** Whether Reset tile, or Reset all on several tiles, has something to put
+/** Whether Reset look has something to put
  * back: a look set at the level, or one that is not the default. */
 export function tileLooksChanged(watchHost: TileSettingsHost): boolean {
   const host = tileWordsHost(watchHost);
@@ -1910,7 +1910,7 @@ interface TabbedParts {
  * of sections. A kind with settings of its own (a template, a camera) comes
  * first, then Tap with when the tile shows under it, then the look as cards
  * by the part of the tile (`renderPartCards`), then Quick menu and Hold and
- * slide, folded until opened. The foot (what is changed, Reset all and the
+ * slide, folded until opened. The foot (what is changed, Reset look and the
  * tile's actions) stays under them.
  */
 function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): TemplateResult {
@@ -2011,7 +2011,7 @@ function renderPartCards(host: TileSettingsHost, t: TabbedParts): TemplateResult
 
 // ── the inspector's head ─────────────────────────────────────────────────
 
-/** The look keys Reset tile removes beside the styling tasks' own resets:
+/** The look keys Reset look removes beside the styling tasks' own resets:
  * the icon's photo, size, shadow, glow, dimming, animations and per state
  * icons and colors, the label's size, weight, design, shadow and color, and the
  * arrangement. The name, whether it shows, the size, the tap and Show tile
@@ -2022,7 +2022,7 @@ const RESET_LOOK_KEYS: readonly string[] = [
 ];
 
 /**
- * Reset tile's edit: the tile's look back to its kind's defaults in one
+ * Reset look's edit: the tile's look back to its kind's defaults in one
  * step. The icon and color as Default writes them, State, Border and
  * Background as their own Resets do, and `RESET_LOOK_KEYS` removed.
  */
@@ -2182,7 +2182,7 @@ function renderControl(host: TileSettingsHost): TemplateResult {
   const note = isAndroidPlatform(host.platform)
     ? "The Android app draws this tile as a button for now."
     : watchTileControlNote(tile, host.hass.states[tileEntityId(tile)]);
-  const title = wideLevel(host) || host.picked !== undefined ? "Each tile is" : "This tile is";
+  const title = "Works as";
   return html`${choices.length <= 3
     ? mixedRow(mixed, segField(title, mixed ? "" : control, choices.map((c) => [c.value, c.label] as [string, string]), pick, mixed || host.styles !== undefined ? {} : { def: WATCH_TILE_CONTROL_ABSENT }))
     : menuField(title, mixedMenu(watchChoiceMenu(choices, control), mixed), pick)}
@@ -4928,7 +4928,7 @@ export const tileSettingsStyles = css`
   .ts-root { display: flex; flex-direction: column; }
   /* A removed kind's one line, where its tasks would be. */
   .ts-removed { margin: 6px 0 2px; }
-  /* The row under the last card: Delete tile. */
+  /* The row under the last card: Remove tile. */
   .ts-acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 0 0; }
   /* A fieldset only to switch every control off at once while a save is
      out; it draws nothing of its own. */

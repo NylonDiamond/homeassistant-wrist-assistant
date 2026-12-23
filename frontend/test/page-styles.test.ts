@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
+import { type WatchPage, type WatchPageTile, type WatchPagesDocument, VIRTUAL_TILE_KINDS } from "../src/watch-pages/model.js";
 import {
   type StyleLevel,
   RESET_STYLE_KEYS,
@@ -21,6 +21,7 @@ import {
   shownDocument,
   storeShownEdit,
   styleBundle,
+  styleGroupWord,
   styleTargetIds,
   stylesFollow,
   stylesSetHere,
@@ -60,6 +61,23 @@ describe("a page's layers", () => {
   it("knows which keys move together", () => {
     expect(styleBundle("patternColor")).toContain("backgroundPattern");
     expect(styleBundle("color")).toEqual(["color"]);
+  });
+});
+
+describe("what the tiles of a kind are called", () => {
+  const table = (name: string) => JSON.parse(readFileSync(join(__dirname, "../src/watch-pages", name), "utf8")) as Record<string, unknown>;
+  const kinds = [...(table("tile-defaults.json").addable as { domain: string }[]).map((a) => a.domain), ...Object.keys(VIRTUAL_TILE_KINDS)];
+  const groups = [...new Set(kinds.flatMap((kind) => tileStyleGroup(tile({ entityId: `${kind}.x` })) ?? [])), "speaker"];
+
+  it("has a word for every kind a page can hold", () => {
+    const named = table("page-styles.json").words as Record<string, string>;
+    expect(groups.filter((group) => !Object.hasOwn(named, group))).toEqual([]);
+  });
+
+  it("is short, plain and never a name of Home Assistant's own", () => {
+    for (const group of groups) expect(styleGroupWord(group), group).toMatch(/^(HTTP |Point Control |Assist |Speak )?[a-z][a-z/ -]{2,17}$/);
+    expect(["binary_sensor", "climate", "shade", "device_tracker", "page"].map(styleGroupWord)).toEqual(["on/off sensors", "thermostats", "shades", "trackers", "page links"]);
+    expect(styleGroupWord("new_thing")).toBe("new thing tiles");
   });
 });
 

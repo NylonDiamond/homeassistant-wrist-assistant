@@ -356,13 +356,13 @@ export function tileActs(host: EditorTopHost, page: WatchPage, tile: WatchPageTi
   const dupRefusal = many !== undefined
     ? (host.copyableCount(page, picked) > 0 ? undefined : "None of these tiles can be copied here.")
     : tile === undefined ? "Select a tile to duplicate it." : host.duplicateRefusal(page, tile);
-  const delRefusal = tile === undefined ? "Select a tile to delete it."
-    : host.busy || host.editingOff(page) ? `Turn off ${host.viewName} to delete a tile.`
+  const delRefusal = tile === undefined ? "Select a tile to remove it."
+    : host.busy || host.editingOff(page) ? `Turn off ${host.viewName} to remove a tile.`
     : undefined;
   return {
     dupLabel: many !== undefined ? `Duplicate ${many}` : "Duplicate tile",
     ...(dupRefusal === undefined ? {} : { dupRefusal }),
-    delLabel: many !== undefined ? `Delete ${many}` : "Delete tile",
+    delLabel: many !== undefined ? `Remove ${many}` : "Remove tile",
     ...(delRefusal === undefined ? {} : { delRefusal }),
   };
 }

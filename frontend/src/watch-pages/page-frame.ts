@@ -498,7 +498,7 @@ export const pageFrameStyles = css`
   .pe-row-name > .field.pe-page-name > span { font-size: 13px; color: var(--wa-muted); padding-left: 4px; }
   .pe-pg-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 12px; padding-top: 12px; box-shadow: inset 0 1px 0 var(--wa-line); }
   .pe-pg-end > .pe-no-tile { flex: 1; margin: 0; padding: 0; border: 0; }
-  /* Delete page looks like Delete tile: a red outlined pill. */
+  /* Delete page looks like Remove tile: a red outlined pill. */
   .pe-pg-end > button.pe-del-page { height: 30px; padding: 0 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--wa-need) 55%, transparent); color: var(--wa-need); background: none; font-weight: 600; }
   .pe-pg-end > button.pe-del-page:hover { background: color-mix(in srgb, var(--wa-need) 10%, transparent); }
   .pe-no-tile {

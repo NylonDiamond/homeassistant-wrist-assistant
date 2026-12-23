@@ -30,6 +30,13 @@ const GROUP_OF: ReadonlyMap<string, string> = new Map(Object.entries(table.group
 const BUNDLE_OF: ReadonlyMap<string, readonly string[]> = new Map(Object.values(table.bundles).flatMap((keys) => keys.map((key): [string, readonly string[]] => [key, keys])));
 const { speaker: SPEAKER, noParts: NO_PARTS } = table;
 
+/** The tiles of a style group in a sentence ("lights", "on/off sensors"), as
+ * the iPhone's editor says them too. */
+export function styleGroupWord(group: string): string {
+  const words: Readonly<Record<string, string>> = table.words;
+  return Object.hasOwn(words, group) ? words[group]! : `${group.replace(/_/g, " ")} tiles`;
+}
+
 /** The keys that move together with `key`, itself with them. */
 export function styleBundle(key: string): readonly string[] {
   return BUNDLE_OF.get(key) ?? [key];
