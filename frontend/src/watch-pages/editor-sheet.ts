@@ -18,7 +18,7 @@ import type { WaPageEditor } from "./page-editor.js";
 export type EditorSheetHost = Pick<WaPageEditor,
   | "addTileOpen" | "barHost" | "clientHeight" | "currentPage" | "draft" | "editableTilePage" | "endCoach"
   | "hass" | "multiPicked" | "openAddTile" | "pickedIds" | "pickerCatalog" | "readingIds" | "renderRoot"
-  | "saving" | "scrollBy" | "selectTile" | "selectedTileId" | "sheetDragEnd" | "sheetFull" | "sheetPeek"
+  | "scrollBy" | "selectTile" | "selectedTileId" | "sheetDragEnd" | "sheetFull" | "sheetPeek"
   | "sheetTileShown" | "stacked" | "style" | "tileButton" | "tileOn" | "toggleAttribute" | "topHeight"> & EditorTilePicturesHost;
 
 /** The settings sheet's tile, in its bar, on a one column editor. */
@@ -144,7 +144,7 @@ export function renderSheetBar(host: EditorSheetHost, page: WatchPage, tile: Wat
       ${one === undefined ? nothing : html`<span class="pe-pin-pic" aria-hidden="true">${renderLookStateFace(host, page, one, undefined, SHEET_TILE_BOX)}</span>`}
       <b class="pe-sheet-name">${name}</b>
       ${adding || !host.editableTilePage(page) ? nothing : html`<button type="button" class="pe-sheet-btn pe-sheet-add" title="Add a tile to this page" aria-label="Add a tile"
-        ?disabled=${host.saving} @click=${() => host.openAddTile()}>${uiIcon("plus")}</button>`}
+        @click=${() => host.openAddTile()}>${uiIcon("plus")}</button>`}
       ${at < 0 ? nothing : html`<button type="button" class="pe-sheet-btn" title="The tile before" aria-label="The tile before"
           ?disabled=${at <= 0} @click=${() => step(-1)}>${uiIcon("left")}</button>
         <button type="button" class="pe-sheet-btn" title="The tile after" aria-label="The tile after"

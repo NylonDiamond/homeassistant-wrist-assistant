@@ -105,7 +105,8 @@ import { COPY_NEEDS_TWO_TEXT, type CopyForm, copyDevices, newCopyForm, openCopyD
 import { type AddTilePictureFrame, type AddTileViewHost, renderAddTile } from "./add-tile.js";
 import type { WatchCatalog } from "./catalog.js";
 import type { WatchHttpLibrary } from "./http-library.js";
-import { type WatchPagesApplyOptions, type WatchPagesDraft, type WatchPagesSaveResult, saveWatchPagesDraft } from "./draft.js";
+import type { WatchPagesApplyOptions, WatchPagesDraft, WatchPagesSaveResult } from "./draft.js";
+import { EditorSaves, flushPageEdits, pageEditsStuck } from "./editor-save.js";
 import { type TilePick, type TileSettingsHost, type WatchPagesEditorHost, NO_ICONS, ScrubRun, extendHost, memoIconNames, watchKeysTypeText } from "./editor-host.js";
 import {
   type WatchCell,
@@ -129,13 +130,11 @@ import {
 import { registerWatchPagesDrafts } from "./hook.js";
 import {
   anyWatchPagesDirty,
-  anyWatchPagesUnsent,
   dropAllWatchPages,
   forgetWatchPagesDraft,
   keepWatchPagesSelection,
   keptWatchPagesDraft,
   keptWatchPagesSelection,
-  watchPagesSavesDone,
 } from "./kept.js";
 import {
   type PlacedWatchTile,
@@ -192,7 +191,7 @@ import {
   phoneTopRowTakesRoom,
   phonePagesScreen,
 } from "../phone-frame.js";
-import { watchCommandError, watchPagesSaveNote } from "./save-note.js";
+import { watchCommandError } from "./save-note.js";
 import {
   forgetTileSettingsNotes,
   renderHomeMapLooks,
@@ -225,7 +224,7 @@ import { type NameFieldInput, type TypedName, hintsOn, pageDevicesText, renderNa
 import { type SwitcherSettingsHost, renderSwitcherLine } from "./switcher-settings.js";
 import { sectionOpen, setSectionOpen } from "./fold-memory.js";
 import { watchCameraRefreshDefaults, watchDeviceSiblings, watchObjectName } from "./special-model.js";
-import { prepareWatchPagesSave, readSmartConfig } from "./smart-model.js";
+import { readSmartConfig } from "./smart-model.js";
 import { AUTO_PAGE_WORDS, renderSmartPageBody, renderSmartRulesCard, smartSwitchPressed } from "./smart-settings.js";
 import type { ArrangeStageParts } from "./arrange-model.js";
 import type { ArrangePart, TileArrange } from "./one-look/arrange.js";
@@ -246,7 +245,7 @@ import {
 import { STAGE_FILL_MAX, type StageFillDrawing, StageFitWatch } from "./stage-fit.js";
 import { quickMenuEdits, tileHasQuickMenu } from "../watch-menus/tile-quick-menu.js";
 import type { MenuTargets } from "../watch-menus/model.js";
-import { type Note, type SelectedTilePicture, IS_MAC, HEAD_TILE_MAX_SCALE, WATCH_BAND_RATIO, FIND_FLASH_MS, plural, tileIdOf, SAVING_TEXT, NO_TILES_TEXT } from "./editor-shared.js";
+import { type Note, type SelectedTilePicture, IS_MAC, HEAD_TILE_MAX_SCALE, WATCH_BAND_RATIO, FIND_FLASH_MS, plural, tileIdOf, NO_TILES_TEXT } from "./editor-shared.js";
 import { pageEditorStyles } from "./editor-styles.js";
 import { followSheet, sheetOn, sheetPeeking, renderSheetBar } from "./editor-sheet.js";
 import {
@@ -267,27 +266,15 @@ import { EditorContext } from "./editor-context.js";
 
 // The entry file asks whether a page draft holds edits before it lets the
 // person leave; it cannot import this chunk to find out, so the chunk tells it.
-// The tile card's Quick menu edits wait for the page's Save too, so they
-// count as edits to leave (`quickMenuEdits`).
+// The tile card's Quick menu edits are saved with the page's, so they count
+// too (`quickMenuEdits`). Edits go out by themselves, so a move away sends
+// what is left and waits for it, and only what is stuck is asked about.
 registerWatchPagesDrafts({
   dirty: () => anyWatchPagesDirty() || quickMenuEdits.dirty,
-  unsent: () => anyWatchPagesUnsent() || (quickMenuEdits.dirty && !quickMenuEdits.saving),
-  savesDone: watchPagesSavesDone,
+  unsent: pageEditsStuck,
+  savesDone: flushPageEdits,
   drop: () => { quickMenuEdits.discard(); dropAllWatchPages(); },
 });
-
-// The browser's own "Leave site?" question while any kept draft holds edits.
-// The panel asks too, but it removes its listener when it is torn down (a
-// visit to another sidebar page), while the drafts live on in this module
-// until the tab closes; so the chunk keeps a listener of its own, added once.
-if (typeof window !== "undefined") {
-  window.addEventListener("beforeunload", (e: BeforeUnloadEvent) => {
-    if (!anyWatchPagesDirty() && !quickMenuEdits.dirty) return;
-    e.preventDefault();
-    // Safari ignores `preventDefault` here and reads `returnValue`.
-    e.returnValue = "";
-  });
-}
 
 /** The keys held back while a number is dragged (`onKeyDown`). */
 const SCRUB_HELD_KEYS: ReadonlySet<string> = new Set(["Escape", "Delete", "Backspace", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
@@ -582,7 +569,7 @@ export class WaPageEditor extends LitElement {
   /** The save question (part 3f batch 2): Speak or Assist tiles that will
    * fall back to the default speakers. Worked out again at each draw from
    * the draft, so an edit made meanwhile is shown. */
-  @state() private saveAsk = false;
+  @state() saveAsk = false;
   /** Draw the page as the watch does, headers pulling the rows up. Read
    * only. */
   @state() asOnWatch = false;
@@ -639,6 +626,8 @@ export class WaPageEditor extends LitElement {
   private drawnScale?: number;
   /** The top bar's ··· menu is open. */
   @state() topMenuOpen = false;
+  /** The menu under Saved is open. */
+  @state() saveMenuOpen = false;
   /** Make a copy's dialog, open on the page (`make-copy.ts`). */
   @state() private copyForm?: CopyForm;
   /** Share page's dialog, on the page as shown (`share-page-dialog.ts`). */
@@ -714,9 +703,6 @@ export class WaPageEditor extends LitElement {
   set gesture(value: Gesture | undefined) {
     this.gestures.gesture = value;
   }
-  /** The save whose end this element waits for (its own, or one an earlier
-   * element for the same page started). */
-  private followedSave?: Promise<unknown>;
   /** A control to focus once drawn, by selector: the page picker's find
    * field when it opens, its button when it shuts. */
   private focusAfter?: string;
@@ -754,6 +740,9 @@ export class WaPageEditor extends LitElement {
 
   /** The pointer gestures on the stage (`editor-gestures.ts`). */
   readonly gestures: EditorGestures = new EditorGestures(this);
+
+  /** The saving of every change (`editor-save.ts`). */
+  readonly saves: EditorSaves = new EditorSaves(this);
 
   /** What the editor reads from Home Assistant (`editor-context.ts`). */
   readonly context: EditorContext = new EditorContext(this);
@@ -820,30 +809,19 @@ export class WaPageEditor extends LitElement {
     return this.asOnWatch && page !== undefined && watchPageHasHeader(page);
   }
 
-  /** Whether the page is being saved. The save belongs to the kept draft,
-   * not to this element, so another page's save never shows here and an
-   * element made during a save still knows of it. */
-  get saving(): boolean {
-    const key = this.recordKey;
-    return (key !== undefined && (keptWatchPagesDraft(key)?.saving ?? false)) || quickMenuEdits.saving;
-  }
-
-  /** The page or the tile card's Quick menu holds edits for Save. */
-  get unsaved(): boolean {
-    return (this.draft?.dirty ?? false) || quickMenuEdits.dirty;
-  }
-
-  private stopQuickMenu: (() => void) | undefined;
-
+  /** A tile is being moved or resized: an edit from anywhere else waits. A
+   * save out makes nothing wait, since every change is saved while the person
+   * goes on. */
   get busy(): boolean {
-    return this.saving || this.gesture !== undefined;
+    return this.gesture !== undefined;
   }
 
-  /** A change from elsewhere waits: `busy`, or a number being dragged. The
-   * drag edits (it is no gesture of `busy`), but a merge under it would be
-   * undone by its next step, and the next save would write that back. */
+  /** A change from elsewhere waits: `busy`, a number being dragged, or a
+   * save out, which merges by itself. The drag edits (it is no gesture of
+   * `busy`), but a merge under it would be undone by its next step, and the
+   * next save would write that back. */
   get holdReload(): boolean {
-    return this.busy || this.scrub.active;
+    return this.busy || this.scrub.active || (this.draft?.saving ?? false);
   }
 
   constructor() {
@@ -858,7 +836,6 @@ export class WaPageEditor extends LitElement {
     super.connectedCallback();
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("pointerdown", this.onWindowPointerDown, true);
-    this.stopQuickMenu = quickMenuEdits.listen(() => this.requestUpdate());
     watchSize(this);
     this.listenForReconnect();
     // Back in the tree after a visit elsewhere: the record may have moved.
@@ -874,8 +851,7 @@ export class WaPageEditor extends LitElement {
     super.disconnectedCallback();
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("pointerdown", this.onWindowPointerDown, true);
-    this.stopQuickMenu?.();
-    this.stopQuickMenu = undefined;
+    this.saves.detach();
     this.headBar.clear();
     this.sizeObserver?.disconnect();
     this.observedTop = undefined;
@@ -908,7 +884,7 @@ export class WaPageEditor extends LitElement {
       const item = this.item;
       if (item !== undefined) this.followLibraryItem(item);
     }
-    this.followSave();
+    this.saves.follow();
     this.reconcileSelection();
     this.closeStaleAsks();
   }
@@ -935,6 +911,7 @@ export class WaPageEditor extends LitElement {
   private onReconnect = (): void => {
     const key = this.recordKey;
     if (this.isConnected && key !== undefined) void this.load(key, true);
+    this.saves.wake();
     // Deliveries while the socket was down sent no event either.
     if (this.isConnected) void this.readConfigSummary();
     const watchId = this.watchId;
@@ -952,30 +929,23 @@ export class WaPageEditor extends LitElement {
     if (this.context.templateSignature !== undefined) this.context.scheduleTemplates(0, true);
   };
 
-  /** Follow the save of the page on screen to its end, whoever started it:
-   * an element made while a save was out shows "Saving…" and must learn when
-   * it ended. */
-  private followSave(): void {
+  /** A save of the page ended (`EditorSaves`). What was sent is what the
+   * record holds now, so it is not read again; what came in meanwhile is. */
+  pageSaved(result: WatchPagesSaveResult): void {
+    const draft = this.draft;
     const key = this.recordKey;
-    const done = key === undefined ? undefined : keptWatchPagesDraft(key)?.saveDone;
-    if (key === undefined || done === undefined || done === this.followedSave) return;
-    this.followedSave = done;
-    const ended = (): void => this.saveEnded(key);
-    void done.then(ended, ended);
-  }
-
-  /** A save ended. Read the shown page's record back (and whatever came in
-   * meanwhile); for another page, fetch what was held back while it was
-   * busy. */
-  private saveEnded(key: string): void {
-    this.requestUpdate();
-    if (!this.isConnected) return;
-    if (key === this.recordKey) {
-      this.context.reloadPending = false;
-      void this.load(key, true);
-    } else {
-      this.context.flushPending();
+    if (draft === undefined || key === undefined || this.record === undefined) return;
+    if (!result.ok) {
+      if (result.code !== "offline") void this.load(key, true);
+      return;
     }
+    this.record = { ...this.record, revision: draft.revision, document: draft.base };
+    // The save is still out until its promise settles, a moment from now.
+    void Promise.resolve(draft.saveDone).then(() => this.context.flushPending());
+    // A save reaches every device that has the page: their sync words follow.
+    void this.readConfigSummary();
+    // Which photos a page uses has moved: the delete buttons follow.
+    if (this.photos.listState !== "idle") void this.photos.refreshList();
   }
 
   /** Close a question whose subject is gone: the page the Add tile dialog
@@ -1378,6 +1348,8 @@ export class WaPageEditor extends LitElement {
       this.context.reloadPending = false;
       this.gestures.cancelGestures();
       this.note = undefined;
+      // What "Put the page back" goes back to.
+      keptWatchPagesDraft(key)?.opened();
       const selection = keptWatchPagesSelection(key);
       this.selectedPageId = selection.pageId;
       this.selectedTileId = selection.tileId;
@@ -1507,8 +1479,8 @@ export class WaPageEditor extends LitElement {
       platform: platformOf(this.ownerList.find((o) => o.owner_watch_id === this.watchId) ?? { device_kind: this.linkKind }),
       pageId,
       uiState: this.uiState,
-      // A refused edit (`busy`) changes nothing, as a drag during a save
-      // does: a save that merges must not find the document moved under it.
+      // A refused edit (`busy`) changes nothing: the drag under way began on
+      // the document as it is.
       apply: (next: WatchPagesDocument, options?: WatchPagesApplyOptions) =>
         this.draft === draft && !busyNow() && this.edit(next, this.scrub.options(options)),
       endCoalesce: () => this.draft?.endCoalesce(),
@@ -1584,96 +1556,10 @@ export class WaPageEditor extends LitElement {
     if (this.draft?.redo()) this.requestUpdate();
   }
 
-  discard(): void {
-    if (this.saving) return;
-    this.renaming = undefined;
-    const menus = quickMenuEdits.discard();
-    if (this.draft?.discard()) {
-      this.note = { kind: "ok", text: "Edits discarded. Undo brings them back." };
-      this.requestUpdate();
-    } else if (menus) {
-      this.note = { kind: "ok", text: "Quick menu edits discarded." };
-      this.requestUpdate();
-    }
-  }
-
-  /** Save the tile card's Quick menu edits (`quickMenuEdits`): after the
-   * page's own save, or alone when only they changed. */
-  private async saveQuickMenus(): Promise<void> {
-    const hass = this.hass;
-    const store = this.lib.store;
-    if (hass === undefined || store === undefined || !quickMenuEdits.dirty) return;
-    const text = await quickMenuEdits.save(hass, store);
-    if (text !== undefined) this.note = { kind: "warn", text };
-    else if (this.note === undefined) this.note = { kind: "ok", text: "Saved. The quick menu reaches its devices the next time they check." };
-    this.requestUpdate();
-  }
-
-  /**
-   * Save the draft. Speak or Assist tiles left on Choose Speakers with no
-   * speakers first ask, as the phone's save does: a warning, never a
-   * refusal. `anyway` is the answer "Save Anyway".
-   */
-  async save(anyway = false): Promise<WatchPagesSaveResult | undefined> {
-    const hass = this.hass;
-    const key = this.recordKey;
-    const item = this.item;
-    // A name or number still being typed is part of what gets saved.
-    this.writeTypedName();
-    const draft = this.draft;
-    if (!hass || key === undefined || item === undefined || !draft || draft.saving || quickMenuEdits.saving || this.gesture) return;
-    if (!draft.dirty) {
-      this.note = undefined;
-      await this.saveQuickMenus();
-      return;
-    }
-    if (anyway) this.closeAsk();
-    else if (watchSaveSpeakerWarning(draft.document, this.context.voiceDefaults, draft.base) !== undefined) {
-      this.closeAsk();
-      this.saveAsk = true;
-      return undefined;
-    }
-    this.note = undefined;
-    // A library page's save never takes it off a device: its Delete is the
-    // library's own, never an edit. A hold and slide direction left on
-    // Trigger entity with nothing picked is saved as None, as the phone
-    // saves it. Every `all` rule of a smart page the draft changed is
-    // resolved from Home Assistant's states as they are at the send (part
-    // 3f batch 3).
-    const prepare = prepareWatchPagesSave(() => draft.base, () => this.hass?.states);
-    const kind = this.previewKind;
-    const io = libraryItemIO<WatchPagesDocument>(hass, this.lib.store, item);
-    const running = saveWatchPagesDraft(draft, {
-      prepare,
-      ...io,
-      // A page still for both kinds is read as the page of this one, as it
-      // was when it was opened.
-      fetch: async () => {
-        const record = await io.fetch();
-        const document = asWatchPagesDocument(record.document);
-        return document === undefined ? record : { ...record, document: pagesAsKind(document, kind) };
-      },
-    });
-    // This element follows its own save as it would another's; the reload
-    // after it happens there (`saveEnded`).
-    this.followedSave = draft.saveDone;
-    this.requestUpdate();
-    const result = await running.catch((err: unknown) => ({
-      ok: false,
-      revision: draft.revision,
-      merged: false,
-      code: errCode(err) ?? "unknown",
-      message: errText(err),
-    }));
-    if (key === this.recordKey) this.note = watchPagesSaveNote(result, this.device);
-    this.saveEnded(key);
-    if (result.ok) await this.saveQuickMenus();
-    // A library save reaches every device that has the page: their sync
-    // words follow.
-    if (result.ok) void this.readConfigSummary();
-    // Which photos a page uses has moved: the delete buttons follow.
-    if (result.ok && this.photos.listState !== "idle") void this.photos.refreshList();
-    return result;
+  /** Save now (⌘S, and the speakers question's answer). Every change is
+   * saved by itself; this only does not wait (`EditorSaves.now`). */
+  save(anyway = false): Promise<WatchPagesSaveResult | undefined> {
+    return this.saves.now(anyway);
   }
 
   // ── the page ───────────────────────────────────────────────────────────
@@ -1687,29 +1573,21 @@ export class WaPageEditor extends LitElement {
       typed,
       label: "Page name",
       placeholder: "Page name",
-      disabled: this.saving,
+      disabled: false,
       onInput: (value) => { this.renaming = { pageId, value }; },
       onCommit: () => this.commitRename(),
       onCancel: () => { this.renaming = undefined; },
     };
   }
 
-  /** All pages. A press on it lets go of a name being typed, which starts
-   * that name's save: it goes once the save has landed, so the way out never
-   * asks about edits that are on their way. */
+  /** All pages, once the last change is saved. */
   leave(): void {
-    const running = this.saving ? this.draft?.saveDone : undefined;
-    if (running === undefined) {
-      this.onBack?.();
-      return;
-    }
-    const go = (): void => this.onBack?.();
-    void running.then(go, go);
+    this.saves.go(() => this.onBack?.());
   }
 
   /** The typed name into the draft, one undo step. Empty, or the name it
    * already had, writes nothing and the field goes back. Whether it wrote. */
-  private writeTypedName(): boolean {
+  writeTypedName(): boolean {
     const renaming = this.renaming;
     if (!renaming) return false;
     this.renaming = undefined;
@@ -1719,15 +1597,10 @@ export class WaPageEditor extends LitElement {
     return this.edit(setWatchPageName(document, renaming.pageId, renaming.value));
   }
 
-  /**
-   * Enter, or clicking away from a name field. Like the device chips, the
-   * name saves at once, and Undo steps it back: with no other edit waiting
-   * it goes straight out. With edits waiting it joins them, since a save
-   * sends the page whole, and the bar's Save says so.
-   */
+  /** Enter, or clicking away from a name field: one undo step, saved as
+   * every change is. */
   private commitRename(): void {
-    const clean = this.draft?.dirty === false;
-    if (this.writeTypedName() && clean) void this.save(true);
+    this.writeTypedName();
   }
 
   // ── the page picker ────────────────────────────────────────────────────
@@ -1753,16 +1626,15 @@ export class WaPageEditor extends LitElement {
     if (refocus) this.focusAfter = ".pe-pp";
   }
 
-  /** Open another page of the library in this editor. The open page's
-   * edits stay in its kept draft until it is opened again. The open page
-   * itself just shuts the popover. */
+  /** Open another page of the library in this editor, once this one is
+   * saved. The open page itself just shuts the popover. */
   openPickedPage(id: string): void {
     this.closePicker(false);
     if (sameId(id, this.item?.id)) {
       this.focusAfter = ".pe-pp";
       return;
     }
-    this.onOpenItem?.(id);
+    this.saves.go(() => this.onOpenItem?.(id));
   }
 
   /** Why New page and Duplicate cannot make a page now, or undefined when
@@ -1929,10 +1801,10 @@ export class WaPageEditor extends LitElement {
       <p>${libraryDeleteText(owners.length, here === undefined ? undefined : this.deviceName(here))}</p>
       <div class="pe-ask-foot">
         <button class="pe-btn" ?disabled=${busy} @click=${() => this.closeAsk()}>Cancel</button>
-        ${here === undefined || entry === undefined ? nothing : html`<button class="pe-btn pe-danger pe-del-here" ?disabled=${busy || this.saving}
+        ${here === undefined || entry === undefined ? nothing : html`<button class="pe-btn pe-danger pe-del-here" ?disabled=${busy}
           title=${`Take it off ${this.deviceName(here)} only`}
           @click=${() => { this.closeAsk(); this.tickPage(entry, here, false); }}>${DELETE_THIS_DEVICE}</button>`}
-        <button class="pe-btn pe-primary pe-danger pe-del-all" ?disabled=${busy || this.saving}
+        <button class="pe-btn pe-primary pe-danger pe-del-all" ?disabled=${busy}
           @click=${() => void this.deleteItemFromLibrary()}>${busy ? "Deleting…" : owners.length > 1 ? DELETE_EVERY_DEVICE : "Delete"}</button>
       </div>
     </dialog>`;
@@ -1996,7 +1868,7 @@ export class WaPageEditor extends LitElement {
   duplicateRefusal(page: WatchPage, tile: WatchPageTile): string | undefined {
     const document = this.draft?.document;
     if (document === undefined || tileIdOf(tile) === "") return "This tile cannot be copied.";
-    if (this.busy || this.editingOff(page)) return this.saving ? SAVING_TEXT : `Turn off ${this.viewName} to copy a tile.`;
+    if (this.busy || this.editingOff(page)) return `Turn off ${this.viewName} to copy a tile.`;
     const refusal = watchAddRefusal(document, watchPageId(page), tileEntityId(duplicateOf(tile)));
     if (refusal === undefined) return undefined;
     return refusal === "onPage" ? "This page already has a tile for that entity." : "This page takes no more tiles.";
@@ -2094,6 +1966,12 @@ export class WaPageEditor extends LitElement {
       this.closePicker(true);
       return;
     }
+    if (e.key === "Escape" && this.saveMenuOpen) {
+      e.preventDefault();
+      this.saveMenuOpen = false;
+      void this.updateComplete.then(() => this.headBar.query(this.renderRoot, ".pe-sv")?.focus());
+      return;
+    }
     if (e.key === "Escape" && this.topMenuOpen) {
       e.preventDefault();
       this.topMenuOpen = false;
@@ -2177,11 +2055,12 @@ export class WaPageEditor extends LitElement {
   /** A press anywhere outside an open menu (the page picker's popover, or
    * the top bar's ···) closes it. */
   private onWindowPointerDown = (e: PointerEvent): void => {
-    if (!this.pickerOpen && !this.topMenuOpen) return;
+    if (!this.pickerOpen && !this.topMenuOpen && !this.saveMenuOpen) return;
     const path = e.composedPath();
     const within = (...names: string[]) => path.some((n) => n instanceof HTMLElement && names.some((c) => n.classList.contains(c)));
     if (this.pickerOpen && !within("pe-pp-wrap")) this.closePicker(false);
     if (this.topMenuOpen && !within("pe-top-menu")) this.topMenuOpen = false;
+    if (this.saveMenuOpen && !within("pe-sv-w")) this.saveMenuOpen = false;
   };
 
   // ── the devices ────────────────────────────────────────────────────────
@@ -2250,6 +2129,7 @@ export class WaPageEditor extends LitElement {
       <div class="pe-top">
         ${this.barHost === undefined ? this.renderTopBar(draft) : nothing}
         ${this.note ? html`<div class="pe-note ${this.note.kind}" role="status"><span>${this.note.text}</span>
+          ${this.note.action === undefined ? nothing : html`<button class="pe-link pe-note-act" @click=${this.note.action.run}>${this.note.action.label}</button>`}
           <button class="pe-link" @click=${() => { this.note = undefined; }}>Dismiss</button></div>` : nothing}
         ${this.templateRefused.size > 0 ? html`<div class="pe-note warn" role="status"><span>Home Assistant is busy with slow templates, so some tiles keep their last value here. The preview asks again within 30 seconds.</span></div>` : nothing}
       </div>
@@ -2289,13 +2169,16 @@ export class WaPageEditor extends LitElement {
 
   /** Make a copy's dialog for the open page, with `ticked` ticked (a
    * device chip's device). The copy is made from the page Home Assistant
-   * holds, so unsaved edits are saved first. */
+   * holds, so an edit made a moment ago is saved first. */
   openCopy(ticked: readonly string[] = []): void {
     const page = this.currentPage();
     const entry = page === undefined ? undefined : this.copyEntry(page);
     if (entry === undefined) return;
     if (this.draft?.dirty === true) {
-      this.note = { kind: "warn", text: "Save first: a copy is made from the saved page." };
+      this.saves.go(() => {
+        if (this.draft?.dirty === true) this.note = { kind: "warn", text: "A copy is made from the saved page, and your last change is not saved yet." };
+        else this.openCopy(ticked);
+      });
       return;
     }
     if (entry.owners.length < 2) {
@@ -2474,7 +2357,7 @@ export class WaPageEditor extends LitElement {
   private renderAddFirstTile(page: WatchPage): TemplateResult {
     const off = this.busy || this.editingOff(page);
     return html`<button type="button" class="pe-btn pe-add-first" ?disabled=${off}
-      title=${this.saving ? SAVING_TEXT : "Add a tile to this page"} @click=${() => this.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>`;
+      title="Add a tile to this page" @click=${() => this.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>`;
   }
 
   // ── sizes and pictures ─────────────────────────────────────────────────
@@ -2927,7 +2810,7 @@ export class WaPageEditor extends LitElement {
       <p class="pe-pick-p">${empty
         ? "A tile is one button for one thing in your home: a light, a lock, a camera. Add one, then click it to change what it does and how it looks."
         : "Its settings show here. Drag a tile to move it, or its corner to resize it. The page's own settings are in the bar over the preview."}</p>
-      <button type="button" class="pe-pick-add" ?disabled=${this.busy} title=${this.saving ? SAVING_TEXT : "Add a tile to this page"}
+      <button type="button" class="pe-pick-add" ?disabled=${this.busy} title="Add a tile to this page"
         @click=${() => this.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>
     </div>`;
   }
@@ -3328,7 +3211,7 @@ export class WaPageEditor extends LitElement {
         <div class="pe-picked-acts">
           <button class="pe-btn pe-picked-dup" ?disabled=${copyable === 0} title=${dupTitle} @click=${() => this.duplicateTile()}>
             ${uiIcon("duplicate")}<span>Duplicate ${n} tiles</span></button>
-          <button class="pe-btn pe-danger pe-picked-del" ?disabled=${off} title=${this.saving ? SAVING_TEXT : "Delete or Backspace"} @click=${() => this.deleteTile()}>
+          <button class="pe-btn pe-danger pe-picked-del" ?disabled=${off} title="Delete or Backspace" @click=${() => this.deleteTile()}>
             ${uiIcon("delete")}<span>Delete ${n} tiles</span></button>
         </div>
         <p class="hint">${IS_MAC ? "⌘" : "Ctrl"}-click a tile to add it or take it out, Shift-click to pick a run. Drag one to move them all together. Click one on its own to edit it alone.</p>
@@ -3709,7 +3592,7 @@ export class WaPageEditor extends LitElement {
       return typeof name === "string" && name.trim() !== "" ? name : watchObjectName(id);
     };
     return html`<dialog class="pe-ask" aria-labelledby="pe-save-title"
-      @close=${() => { this.saveAsk = false; }}>
+      @close=${() => { if (this.saveAsk) this.saves.answered(false); }}>
       <h3 id="pe-save-title">${warning?.title ?? "Save"}</h3>
       ${warning === undefined
         ? html`<p>Every Speak and Assist tile has its speakers now.</p>`
@@ -3723,8 +3606,8 @@ export class WaPageEditor extends LitElement {
             : nothing}
           ${warning.chooseOnWatch !== undefined ? html`<p class="pe-muted">${warning.chooseOnWatch}</p>` : nothing}`}
       <div class="pe-ask-foot">
-        <button class="pe-btn" @click=${() => this.closeAsk()}>${warning?.cancel ?? "Cancel"}</button>
-        <button class="pe-btn pe-primary" @click=${() => void this.save(true)}>${warning?.saveAnyway ?? "Save"}</button>
+        <button class="pe-btn" @click=${() => this.saves.answered(false)}>${warning?.cancel ?? "Cancel"}</button>
+        <button class="pe-btn pe-primary" @click=${() => this.saves.answered(true)}>${warning?.saveAnyway ?? "Save"}</button>
       </div>
     </dialog>`;
   }

@@ -4,12 +4,16 @@
 
 import type { WatchConfigLinkFailure, WatchConfigTemplateBudget } from "../ha-api.js";
 import { type SettingDevice, deviceNoun } from "../watch-settings.js";
+import type { AutosaveState } from "./autosave.js";
 import type { WatchPagesSaveResult } from "./draft.js";
+import { type WatchPagesClash, type WatchPagesKeptTile, WATCH_PAGES_PLACE_KEYS } from "./merge.js";
 import { generalCopy } from "../device-platform.js";
 
 export interface WatchPagesNote {
   kind: "ok" | "warn" | "err";
   text: string;
+  /** The one thing to do about it, as a button after the words. */
+  action?: { label: string; run: () => void };
 }
 
 const NO_CONNECTION = "No connection to Home Assistant.";
@@ -135,6 +139,10 @@ export function watchPagesSaveNote(result: WatchPagesSaveResult, device: Setting
       if (problems.length > 0) return { kind: "err", text: `Not saved. Something in the pages is not right: ${problems.join(" ")}` };
       return { kind: "err", text: `Not saved. Home Assistant refused the pages${message === "" ? "." : `: ${message}`}` };
     }
+    case "offline":
+      return { kind: "warn", text: "Not saved yet. There is no connection to Home Assistant. Your edits are kept, and saved when it is back." };
+    case "not_found":
+      return { kind: "err", text: "Not saved. This page was deleted somewhere else. Your edits are kept here until you leave it." };
     case "not_for_iphone":
       return { kind: "err", text: `Not saved. ${notForIphoneText()}` };
     case "busy":
@@ -144,4 +152,66 @@ export function watchPagesSaveNote(result: WatchPagesSaveResult, device: Setting
     default:
       return { kind: "err", text: `Not saved${message === "" ? "." : `: ${message}`}` };
   }
+}
+
+// ── saved by itself ──────────────────────────────────────────────────────
+
+/** How the bar says where the saving stands. */
+export interface PageSaveWords {
+  label: string;
+  /** The sentence behind it, for the tooltip and the menu. */
+  title: string;
+  /** Saved, on its way, held up, or refused. */
+  tone: "ok" | "busy" | "warn" | "err";
+}
+
+/** Where the saving stands, in words. `why` is what Home Assistant refused. */
+export function pageSaveWords(state: AutosaveState, why?: string): PageSaveWords {
+  switch (state) {
+    case "saved":
+      return { label: "Saved", title: "Every change is saved.", tone: "ok" };
+    case "soon":
+    case "saving":
+      return { label: "Saving…", title: "Every change is saved by itself.", tone: "busy" };
+    case "editing":
+      return { label: "Not saved yet", title: "This is saved as soon as you are done with it.", tone: "busy" };
+    case "asking":
+      return { label: "Not saved yet", title: "This is saved with your next change, or when you leave the page.", tone: "warn" };
+    case "offline":
+      return { label: "Not saved yet, no connection", title: "Home Assistant cannot be reached. Your changes are kept here and saved when it is back. Keep this tab open.", tone: "warn" };
+    case "trouble":
+      return { label: "Not saved yet", title: "Home Assistant could not take this just now. It is tried again by itself.", tone: "warn" };
+    case "refused":
+      return { label: "Not saved", title: why ?? "Home Assistant did not take this change.", tone: "err" };
+  }
+}
+
+/** "Sofa lamp", "3 tiles". */
+function tilesText(ids: ReadonlySet<string>, nameOf: (tile: string) => string): string {
+  return ids.size === 1 ? nameOf([...ids][0]!) : `${ids.size} tiles`;
+}
+
+/**
+ * What a merge says when both sides changed one thing, or one side took off a
+ * tile the other changed; undefined when there is nothing to say. The other
+ * changes that came in need no words: they are on the page.
+ */
+export function mergeNewsText(
+  news: { clashes: readonly WatchPagesClash[]; kept: readonly WatchPagesKeptTile[] },
+  nameOf: (tile: string) => string,
+): string | undefined {
+  const out: string[] = [];
+  const tiles = new Set(news.clashes.flatMap((clash) => (clash.tile === null ? [] : [clash.tile])));
+  const page = news.clashes.some((clash) => clash.tile === null);
+  if (tiles.size > 0 || page) {
+    const moved = !page && news.clashes.every((clash) => clash.keys.every((key) => WATCH_PAGES_PLACE_KEYS.includes(key)));
+    const what = tiles.size === 0 ? "This page's settings" : page ? `This page's settings and ${tilesText(tiles, nameOf)}` : tilesText(tiles, nameOf);
+    const one = tiles.size === 1 && !page;
+    out.push(`${what} ${one ? "was" : "were"} ${moved ? "moved" : "changed"} somewhere else too. ${one ? "Yours is" : "Yours are"} kept.`);
+  }
+  const off = new Set(news.kept.filter((k) => k.goneOn === "local").map((k) => k.tile));
+  if (off.size > 0) out.push(`${tilesText(off, nameOf)} ${off.size === 1 ? "was" : "were"} changed somewhere else, so ${off.size === 1 ? "it is" : "they are"} still here.`);
+  const gone = new Set(news.kept.filter((k) => k.goneOn === "server").map((k) => k.tile));
+  if (gone.size > 0) out.push(`${tilesText(gone, nameOf)} ${gone.size === 1 ? "was" : "were"} taken off somewhere else. Your change keeps ${gone.size === 1 ? "it" : "them"}.`);
+  return out.length === 0 ? undefined : out.join(" ");
 }

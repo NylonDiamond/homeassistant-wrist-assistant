@@ -83,7 +83,7 @@ import {
   stageZoomLabel,
   stageZoomOut,
 } from "./stage.js";
-import { WATCH_BAND_RATIO, screenTitleText, screenWord, withArrange, tileIdOf, SAVING_TEXT, NO_TILES_TEXT } from "./editor-shared.js";
+import { WATCH_BAND_RATIO, screenTitleText, screenWord, withArrange, tileIdOf, NO_TILES_TEXT } from "./editor-shared.js";
 import { type MoveGesture, moveDelta } from "./editor-gestures.js";
 import type { WaPageEditor } from "./page-editor.js";
 
@@ -98,7 +98,7 @@ export type EditorStageHost = Pick<WaPageEditor,
   | "peekStageTile" | "phoneLayoutOf" | "phonePlatform" | "phoneWord" | "phones" | "photoGlow" | "photoOn"
   | "photoOnMask" | "photoSize" | "photoUrl" | "pickTileWithNoId" | "pickerCatalog"
   | "pictureOwnerOf" | "pressedSelected" | "previewKind" | "previewStates" | "renderFitSwitch" | "renderRoot"
-  | "renderTileGapChoice" | "requestUpdate" | "revealTile" | "saving" | "screenLookVersion" | "screenNames"
+  | "renderTileGapChoice" | "requestUpdate" | "revealTile" | "screenLookVersion" | "screenNames"
   | "scrub" | "selectTile" | "selectedPageId" | "selectedSmartRuleId" | "selectedTileId"
   | "setLive" | "setTestValue" | "setZoom" | "stacked" | "stageFit" | "stageGeom"
   | "stageHoverTileId" | "stageScale" | "swallowTileClick" | "templateRenders" | "testStates" | "testedIds"
@@ -680,7 +680,7 @@ function addSlotRect(host: EditorStageHost, page: WatchPage): WatchRect | undefi
  */
 function renderAddSlot(host: EditorStageHost, grid: StageGrid, slot: WatchRect | undefined): TemplateResult | typeof nothing {
   // A smart page, a map page and Watch view have no spot (`addSlotRect`).
-  if (slot === undefined || host.saving || host.gesture?.started === true) return nothing;
+  if (slot === undefined || host.gesture?.started === true) return nothing;
   const box = cellRectPx(grid, slot);
   const radius = Math.min(box.width, box.height) * 0.18;
   return html`<button type="button" class="pe-add-slot" title="Add a tile here"
@@ -728,7 +728,7 @@ function renderEditScreen(host: EditorStageHost, page: WatchPage, input: WatchPa
   const still = host.gesture?.started !== true && !host.scrub.active && host.drawnScales[on] === s;
   host.drawnScales[on] = s;
   // The grid's cells show only while a tile is moved or resized.
-  return renderPreviewFrame(input, s, html`<div class="wp-screen pe-screen ${host.saving ? "saving" : ""} ${move || resize ? "moving" : ""} ${still ? "pe-fades" : ""}" tabindex="-1" role="group"
+  return renderPreviewFrame(input, s, html`<div class="wp-screen pe-screen ${move || resize ? "moving" : ""} ${still ? "pe-fades" : ""}" tabindex="-1" role="group"
     data-screen=${on} aria-label=${`${phone ? platformNounTitle(host.phonePlatform) : "Watch"} layout of ${watchPageName(page)}`}
     style=${`width:${width}px;height:${height}px;background:${back.background}`}
     @click=${() => host.selectTile(undefined)}>
@@ -743,7 +743,7 @@ function renderEditScreen(host: EditorStageHost, page: WatchPage, input: WatchPa
     ${renderAddSlot(host, grid, slot)}
     ${selBox ? html`<div class="pe-sel ${resize?.preview?.overlaps ? "no" : ""}" aria-hidden="true"
         style=${`left:${selBox.left}px;top:${selBox.top}px;width:${selBox.width}px;height:${selBox.height}px;${handleSizes(selBox)}`}>
-        ${repeat(shownHandles(selBox, grid, resize?.handle), (h) => h, (h) => html`<span class="pe-handle ${h}" title=${host.saving ? SAVING_TEXT : "Drag to resize"}
+        ${repeat(shownHandles(selBox, grid, resize?.handle), (h) => h, (h) => html`<span class="pe-handle ${h}" title="Drag to resize"
           @pointerdown=${(e: PointerEvent) => host.gestures.onHandlePointerDown(e, h)}
           @click=${(e: Event) => e.stopPropagation()}></span>`)}
       </div>` : nothing}
@@ -823,7 +823,7 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
   return html`<button type="button" class="pe-tile ${looks} ${selected ? "sel" : ""} ${hovered ? "hov" : ""} ${moving ? "moving" : ""} ${partner ? "partner" : ""} ${inMulti ? "multi" : ""}"
     data-tile=${id} style=${box}
     aria-label=${label !== "" && label !== kindLabel ? `${label}, ${kindLabel}` : kindLabel} aria-pressed=${selected ? "true" : "false"}
-    title=${[...names, host.saving ? SAVING_TEXT : ""].filter((t, i, all) => t !== "" && all.indexOf(t) === i).join(" · ")}
+    title=${names.filter((t, i, all) => t !== "" && all.indexOf(t) === i).join(" · ")}
     @pointerdown=${(e: PointerEvent) => host.onTilePointerDown(e, id)}
     @pointerenter=${() => host.peekStageTile(id, true)}
     @pointerleave=${() => host.peekStageTile(id, false)}

@@ -42,7 +42,7 @@ import type { WaPageEditor } from "./page-editor.js";
 export type EditorContextHost = Pick<WaPageEditor,
   | "behavior" | "cameraRefresh" | "catalog" | "currentPage" | "draft" | "hass" | "holdReload" | "homeData"
   | "httpLibrary" | "isConnected" | "item" | "loadError" | "loading" | "note" | "record" | "recordKey"
-  | "previewKind" | "requestUpdate" | "statusPagesRecord" | "templateRefused" | "templateRenders" | "voiceDocument"
+  | "previewKind" | "requestUpdate" | "saves" | "statusPagesRecord" | "templateRefused" | "templateRenders" | "voiceDocument"
   | "watchId">;
 
 /** The reads, each dropped when a newer one of its kind went out. One per element. */
@@ -364,7 +364,8 @@ export class EditorContext {
     if (key === undefined || read === undefined) return;
     const document = pagesAsKind(read, this.host.previewKind);
     const taken = takeWatchPagesRecord(key, document, record.revision);
-    if (taken.mergedIntoEdits) this.host.note = { kind: "warn", text: "The pages changed elsewhere. Your edits are kept." };
+    this.host.saves.follow();
+    this.host.saves.cameIn(taken.mergedIntoEdits);
     this.host.requestUpdate();
   }
 

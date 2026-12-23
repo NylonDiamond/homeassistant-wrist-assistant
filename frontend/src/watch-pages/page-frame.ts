@@ -14,6 +14,7 @@ import { live } from "lit/directives/live.js";
 import { type PreviewKind, rememberPreview } from "../library/item-mode.js";
 import { uiIcon } from "../ui-icons.js";
 import { generalCopy } from "../device-platform.js";
+import type { PageSaveWords } from "./save-note.js";
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const MOD = IS_MAC ? "⌘" : "Ctrl+";
@@ -149,6 +150,33 @@ export function renderSaveState(o: { dirty: boolean; saving: boolean; reach: str
       title=${`Save (${MOD}S). ${o.reach}`} @click=${o.onSave}>${o.saving ? "Saving…" : "Save"}</button>`;
 }
 
+/**
+ * Where a page that saves itself stands: a quiet pill, green with a check
+ * once saved, and a button that opens what can be done about it. No Save
+ * button: `onNow` (⌘S) is in the menu while something is not saved.
+ */
+export function renderAutosave(o: {
+  words: PageSaveWords;
+  open: boolean;
+  onToggle: () => void;
+  /** Undefined while there is nothing to save. */
+  onNow?: (() => void) | undefined;
+  /** Undefined while the page is as it was when it was opened. */
+  onPutBack?: (() => void) | undefined;
+}): TemplateResult {
+  const { label, title, tone } = o.words;
+  return html`<span class="pe-sv-w">
+    <button type="button" class="pe-sv ${tone}" aria-haspopup="menu" aria-expanded=${o.open ? "true" : "false"} title=${title} aria-label=${`${label}. ${title}`}
+      @click=${o.onToggle}>${tone === "ok" ? uiIcon("check") : html`<i class="pe-sv-dot" aria-hidden="true"></i>`}<span role="status">${label}</span></button>
+    ${o.open ? html`<div class="pop-menu side-pop pe-menu pe-sv-menu" role="menu" aria-label="Saving">
+      <div class="pe-menu-facts"><span>${title}</span></div>
+      ${o.onNow === undefined ? nothing : html`<button class="row pe-sv-now" role="menuitem" title=${`${MOD}S`} @click=${o.onNow}>Save now</button>`}
+      <button class="row pe-sv-back" role="menuitem" ?disabled=${o.onPutBack === undefined} title="Undo takes this back" @click=${() => o.onPutBack?.()}>
+        <span class="pe-sv-t">Put the page back</span><small>${o.onPutBack === undefined ? "It is as it was when you opened it" : "How it was when you opened it"}</small></button>
+    </div>` : nothing}
+  </span>`;
+}
+
 const HINTS_KEY = "wa-page-editor-help";
 
 /** Whether the bar's Hints are on. Off by default. Kept in this browser only,
@@ -246,6 +274,22 @@ export const pageFrameStyles = css`
   .wa-bar.pe-bar button.primary.save.pe-save:hover:not(:disabled) { background: color-mix(in srgb, var(--wa-hue-blue) 88%, #000); }
   .wa-bar.pe-bar button.primary.save.pe-save:focus-visible { box-shadow: var(--wa-ring); }
   .wa-bar.pe-bar button.primary.save.pe-save:disabled { opacity: .7; cursor: progress; }
+  /* A page that saves itself (renderAutosave): the same words and colors as
+     Saved, but a button. */
+  .pe-sv-w { position: relative; display: inline-flex; flex: none; }
+  button.pe-sv {
+    display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 0; border-radius: 999px;
+    background: transparent; color: var(--wa-muted); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer;
+  }
+  button.pe-sv:hover, button.pe-sv[aria-expanded="true"] { background: var(--wa-hover); }
+  button.pe-sv:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  button.pe-sv svg.ui-icon { width: 14px; height: 14px; }
+  button.pe-sv.ok { color: var(--wa-green); }
+  button.pe-sv.warn { color: var(--wa-hue-orange); font-weight: 500; }
+  button.pe-sv.err { color: var(--wa-need); font-weight: 500; }
+  .pe-sv-dot { display: block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .pe-sv-menu .pe-sv-back { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+  .pe-sv-menu .pe-sv-back > small { font-size: 12px; color: var(--wa-muted); white-space: normal; text-align: start; }
   /* The right cluster: always together at the bar's end, after its divider,
      so the save state sits in the same spot whatever the page is called. */
   .pe-bar-right { display: inline-flex; align-items: center; gap: 4px; flex: none; margin-left: auto; }

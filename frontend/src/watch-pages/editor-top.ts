@@ -37,24 +37,24 @@ import {
 import { WATCH_MAP_PAGE_WORDS } from "./map-page.js";
 import { watchSkippedTileNames } from "./phone-tiles-model.js";
 import { ANDROID_PHONE_SIZE_TEXT, PHONE_SIZE_TEXT, isAndroidPhoneModel } from "../phone-frame.js";
-import { ON_NO_DEVICE_TEXT, pageDevicesText, renderBarMeta, renderHintsButton, renderNameInPlace, renderSaveState, renderSwitcherButton, renderUndoRedo, setHintsOn } from "./page-frame.js";
+import { ON_NO_DEVICE_TEXT, pageDevicesText, renderAutosave, renderBarMeta, renderHintsButton, renderNameInPlace, renderSwitcherButton, renderUndoRedo, setHintsOn } from "./page-frame.js";
 import { AUTO_PAGE_WORDS, smartStageFacts } from "./smart-settings.js";
-import { type Note, IS_MAC, plural, SAVING_TEXT } from "./editor-shared.js";
+import { type Note, IS_MAC, plural } from "./editor-shared.js";
 import type { WaPageEditor } from "./page-editor.js";
 
 /** What the top bar reads and sets on `<wa-page-editor>`. */
 export type EditorTopHost = Pick<WaPageEditor,
   | "backLabel" | "barActions" | "barDevicesOpen" | "barFold" | "barHost" | "busy" | "clientHeight"
   | "closePicker" | "colorOf" | "contextPages" | "copyEntry" | "copyableCount" | "currentPage" | "deleteTile"
-  | "deviceName" | "discard" | "duplicatePage" | "duplicateRefusal" | "duplicateTile" | "editableTilePage"
+  | "deviceName" | "duplicatePage" | "duplicateRefusal" | "duplicateTile" | "editableTilePage"
   | "editingOff" | "haMenu" | "hass" | "headDrawn" | "helpOn" | "hostWidth" | "leave" | "entry" | "item" | "lib"
   | "linkDevices" | "measureTop" | "multiPicked" | "nameField" | "newPickedPage" | "note" | "observeTop"
   | "onBack" | "onHaMenu" | "onPickerFindKey" | "onPickerGridKey" | "openAddTile" | "openCopy"
   | "openPickedPage" | "openShare" | "ownerList" | "pageDeviceNames" | "phoneLayoutOf" | "pickedIds"
   | "pickerFind" | "pickerMakeRefusal" | "pickerOpen" | "pictureOwnerOf" | "previewKind" | "previewStates"
-  | "readingIds" | "redo" | "renderPageThumb" | "save" | "saving" | "screenOf" | "selectAll"
+  | "readingIds" | "redo" | "renderPageThumb" | "save" | "saveMenuOpen" | "saves" | "screenOf" | "selectAll"
   | "selectedTileId" | "sizeObserver" | "stacked" | "style" | "tileOn" | "togglePicker" | "topMenuOpen"
-  | "undo" | "unsaved" | "untickAsk" | "viewName" | "watches"> & HTMLElement;
+  | "undo" | "untickAsk" | "viewName" | "watches"> & HTMLElement;
 
 const MOD = IS_MAC ? "⌘" : "Ctrl+";
 
@@ -208,18 +208,17 @@ export async function untickNow(host: EditorTopHost, ask: UntickAsk): Promise<vo
  * the switcher's grid button, the name in place, what the page holds and
  * Shared (`renderPagePicker`), the devices the page is on
  * (`renderBarTicks`), then a divider and the fixed right cluster: Undo and
- * Redo, the save status with Save, the ··· menu and Hints.
+ * Redo, where the saving stands, the ··· menu and Hints.
  *
- * Saving stays manual for edits: nothing else is written until Save, which
- * reaches every device that has the page; only the chips and the name go at
- * once. With nothing to save the bar says "Saved" quietly; with edits it
- * says "Unsaved changes" beside the blue Save (⌘S does the same). A refusal
- * or a warning comes back in the note under the bar, and the Choose
- * Speakers question still asks first. The preview device and the page's
- * facts (rows, the device's model), the old canvas head's Duplicate and
- * Delete for the picked tile, Select all and Discard edits are in the ···
- * menu; Duplicate page and the Pages board in the switcher's popover. Drawn
- * in every state, so a page still loading can still be left by All pages.
+ * Every change is saved by itself (`editor-save.ts`), and reaches every
+ * device that has the page. The bar says "Saved", "Saving…", or why it is not
+ * saved yet; behind it is "Put the page back". A refusal or a warning comes
+ * back in the note under the bar, and the Choose Speakers question is asked
+ * once. The preview device and the page's facts (rows, the device's model),
+ * the old canvas head's Duplicate and Delete for the picked tile and Select
+ * all are in the ··· menu; Duplicate page and the Pages board in the
+ * switcher's popover. Drawn in every state, so a page still loading can still
+ * be left by All pages.
  */
 export function renderTopBar(host: EditorTopHost, draft: WatchPagesDraft | undefined): TemplateResult {
   const page = host.headDrawn ? host.currentPage() : undefined;
@@ -242,16 +241,28 @@ export function renderTopBar(host: EditorTopHost, draft: WatchPagesDraft | undef
     <span class="spacer"></span>
     <div class="pe-bar-right">
       ${compact || page === undefined || !host.editableTilePage(page) ? nothing
-        : html`<button type="button" class="tb-btn pe-bar-add" title="Add a tile to this page" ?disabled=${host.saving}
+        : html`<button type="button" class="tb-btn pe-bar-add" title="Add a tile to this page"
             @click=${() => host.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>`}
       <span class="pe-bar-div" aria-hidden="true"></span>
       ${draft === undefined ? nothing : html`${renderUndoRedo({ canUndo: draft.canUndo, canRedo: draft.canRedo, onUndo: () => host.undo(), onRedo: () => host.redo() })}
-        ${renderSaveState({ dirty: host.unsaved, saving: host.saving, reach: "A save reaches every device that has this page.", onSave: () => void host.save() })}`}
+        ${renderSaving(host, draft)}`}
       ${renderTopMenu(host, draft)}
       ${compact ? nothing : renderHintsButton(host.helpOn, () => toggleHints(host))}
       ${host.barActions}
     </div>
   </div>`;
+}
+
+/** Saved, or where it stands, with "Put the page back" behind it. */
+function renderSaving(host: EditorTopHost, draft: WatchPagesDraft): TemplateResult {
+  const run = (fn: () => void) => () => { host.saveMenuOpen = false; fn(); };
+  return renderAutosave({
+    words: host.saves.words,
+    open: host.saveMenuOpen,
+    onToggle: () => { host.saveMenuOpen = !host.saveMenuOpen; },
+    onNow: host.saves.state === "saved" ? undefined : run(() => void host.save()),
+    onPutBack: draft.canPutBack ? run(() => host.saves.putBack()) : undefined,
+  });
 }
 
 function toggleHints(host: EditorTopHost): void {
@@ -262,8 +273,8 @@ function toggleHints(host: EditorTopHost): void {
 /**
  * The ··· menu: what the preview is drawn on and the page's facts, as a
  * line at its top ("Jesse's Watch · 4 tiles · 8 rows · 46 mm"), then
- * Select all tiles, Duplicate and Delete for the picked tile (or every
- * picked tile), and Discard edits.
+ * Select all tiles, and Duplicate and Delete for the picked tile (or every
+ * picked tile).
  */
 export function renderTopMenu(host: EditorTopHost, draft: WatchPagesDraft | undefined): TemplateResult | typeof nothing {
   if (draft === undefined) return nothing;
@@ -301,9 +312,6 @@ export function renderTopMenu(host: EditorTopHost, draft: WatchPagesDraft | unde
       ${page === undefined || isSystemWatchPage(page) ? nothing : html`<button class="row pe-menu-share" role="menuitem"
         title="This page as text, to send to someone else"
         @click=${run(() => host.openShare())}>Share page…</button>`}
-      <button class="row" role="menuitem" ?disabled=${!host.unsaved || host.saving}
-        title="Go back to the copy Home Assistant holds. Undo brings the edits back."
-        @click=${run(() => host.discard())}>Discard edits</button>
       ${host.stacked && host.barHost === undefined ? html`<button class="row pe-menu-hints" role="menuitemcheckbox" aria-checked=${host.helpOn ? "true" : "false"}
         title="Hints on the stage and under the settings" @click=${run(() => toggleHints(host))}>${host.helpOn ? "Hide hints" : "Show hints"}</button>` : nothing}
     </div>` : nothing}
@@ -343,7 +351,6 @@ export function tileActs(host: EditorTopHost, page: WatchPage, tile: WatchPageTi
     ? (host.copyableCount(page, picked) > 0 ? undefined : "None of these tiles can be copied here.")
     : tile === undefined ? "Select a tile to duplicate it." : host.duplicateRefusal(page, tile);
   const delRefusal = tile === undefined ? "Select a tile to delete it."
-    : host.saving ? SAVING_TEXT
     : host.busy || host.editingOff(page) ? `Turn off ${host.viewName} to delete a tile.`
     : undefined;
   return {

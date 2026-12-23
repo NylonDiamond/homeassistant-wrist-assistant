@@ -424,7 +424,6 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   /* Home Assistant's state now. */
   .pe-state-live { display: block; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--wa-live, #2f9e6a); }
   .pe-screen { overflow: visible; user-select: none; -webkit-user-select: none; }
-  .pe-screen.saving .pe-tile, .pe-screen.saving .pe-handle { cursor: progress; }
   .pe-screen:focus { outline: none; }
   /* The cells stay inside the screen's round bottom corners, and show only
      while a tile is moved or resized. */

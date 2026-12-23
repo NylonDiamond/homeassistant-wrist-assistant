@@ -41,7 +41,7 @@ export type EditorGesturesHost = Pick<WaPageEditor,
   | "capture" | "closePicker" | "context" | "currentPage" | "draft" | "edit" | "editingOff"
   | "gesture" | "icons" | "isPicked" | "multiPicked" | "note"
   | "pickedIds" | "pressedSelected" | "previewKind" | "previewStates" | "refuseGesture"
-  | "renderRoot" | "requestUpdate" | "resizeLoss" | "revealTile" | "saving" | "screenEl"
+  | "renderRoot" | "requestUpdate" | "resizeLoss" | "revealTile" | "screenEl"
   | "selectTile" | "selectedTileId" | "stageGeom" | "swallowTileClick" | "tileOn" | "topHeight"
   | "uiState"> & HTMLElement;
 
@@ -205,7 +205,6 @@ export class EditorGestures {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     // No drag while a save is out: a conflict merges under the save, and a
     // drag that ended on the old base would put the merged tiles back.
-    if (this.host.saving) return;
     const draft = this.host.draft;
     if (draft === undefined) return;
     this.host.swallowTileClick = false;
@@ -259,7 +258,7 @@ export class EditorGestures {
     if (e.button !== 0 || !e.isPrimary || e.metaKey || e.ctrlKey || e.shiftKey) return;
     if (at === undefined || this.host.multiPicked || !sameWatchId(this.host.selectedTileId, tileId)) return;
     e.stopPropagation();
-    if (this.host.gesture || this.host.saving || this.host.editingOff()) return;
+    if (this.host.gesture || this.host.editingOff()) return;
     if (part !== arrangePickedPart(this.host.uiState, tileId)) {
       setArrangePickedPart(this.host.uiState, tileId, part);
       this.host.draft?.endCoalesce();
@@ -298,7 +297,7 @@ export class EditorGestures {
     if (e.button !== 0 || !e.isPrimary || this.host.gesture || this.host.editingOff()) return;
     e.preventDefault();
     const draft = this.host.draft;
-    if (this.host.saving || draft === undefined) return;
+    if (draft === undefined) return;
     const page = this.host.currentPage();
     const tileId = this.host.selectedTileId;
     const tile = page === undefined || tileId === undefined ? undefined : this.host.tileOn(page, tileId);

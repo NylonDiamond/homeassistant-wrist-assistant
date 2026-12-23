@@ -8,15 +8,14 @@ import { dropWatchPagesDrafts, registerWatchPagesDrafts, watchPagesDirty, watchP
 import { saveWatchPagesDraft } from "../src/watch-pages/draft.js";
 import {
   anyWatchPagesDirty,
-  anyWatchPagesUnsent,
   dropAllWatchPages,
   forgetWatchPagesDraft,
   keepWatchPagesSelection,
   keptWatchPagesDraft,
   keptWatchPagesSelection,
   takeWatchPagesRecord,
-  watchPagesSavesDone,
 } from "../src/watch-pages/kept.js";
+import { flushPageEdits, pageEditsStuck } from "../src/watch-pages/editor-save.js";
 import { setWatchPageName } from "../src/watch-pages/edit.js";
 import type { WatchPagesDocument } from "../src/watch-pages/model.js";
 import { watchCommandError, watchPagesSaveNote } from "../src/watch-pages/save-note.js";
@@ -137,7 +136,7 @@ describe("the leave guard's probe", () => {
   });
 
   it("reaches the kept drafts the way the editor registers them", () => {
-    registerWatchPagesDrafts({ dirty: anyWatchPagesDirty, unsent: anyWatchPagesUnsent, savesDone: watchPagesSavesDone, drop: dropAllWatchPages });
+    registerWatchPagesDrafts({ dirty: anyWatchPagesDirty, unsent: pageEditsStuck, savesDone: flushPageEdits, drop: dropAllWatchPages });
     const draft = takeWatchPagesRecord("w1", doc("Home"), 1).draft;
     draft.apply(setWatchPageName(draft.document, "P1", "Kitchen"));
     expect(watchPagesDirty()).toBe(true);
@@ -152,7 +151,7 @@ describe("a move away while a save is out", () => {
   const valid = (): WatchPagesDocument => ({ schemaVersion: 1, pages: [{ id: PAGE, name: "Home", items: [] }] });
 
   function savingDraft(result: () => Promise<{ revision: number }>) {
-    registerWatchPagesDrafts({ dirty: anyWatchPagesDirty, unsent: anyWatchPagesUnsent, savesDone: watchPagesSavesDone, drop: dropAllWatchPages });
+    registerWatchPagesDrafts({ dirty: anyWatchPagesDirty, unsent: pageEditsStuck, savesDone: flushPageEdits, drop: dropAllWatchPages });
     const draft = takeWatchPagesRecord("w1", valid(), 1).draft;
     draft.apply(setWatchPageName(draft.document, PAGE, "Kitchen"));
     const running = saveWatchPagesDraft(draft, { save: result, fetch: async () => ({ revision: 1, document: doc("Home") }) });
@@ -163,23 +162,23 @@ describe("a move away while a save is out", () => {
     const { draft } = savingDraft(async () => ({ revision: 2 }));
     expect(watchPagesDirty()).toBe(true);
     expect(watchPagesUnsent()).toBe(false);
-    await watchPagesSavesDone();
+    await flushPageEdits();
     expect(draft.dirty).toBe(false);
-    expect(watchPagesSavesDone()).toBeUndefined();
+    expect(flushPageEdits()).toBeUndefined();
   });
 
   it("is asked as usual once the save has failed", async () => {
     savingDraft(async () => { throw { code: "unknown", message: "no" }; });
-    await watchPagesSavesDone();
-    expect(watchPagesSavesDone()).toBeUndefined();
+    await flushPageEdits();
+    expect(flushPageEdits()).toBeUndefined();
     expect(watchPagesUnsent()).toBe(true);
   });
 
   it("has nothing to wait for with no save out, and asks about plain edits", () => {
     const draft = takeWatchPagesRecord("w1", doc("Home"), 1).draft;
     draft.apply(setWatchPageName(draft.document, "P1", "Kitchen"));
-    expect(watchPagesSavesDone()).toBeUndefined();
-    expect(anyWatchPagesUnsent()).toBe(true);
+    expect(flushPageEdits()).toBeUndefined();
+    expect(pageEditsStuck()).toBe(true);
   });
 });
 

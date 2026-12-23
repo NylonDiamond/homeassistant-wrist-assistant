@@ -9,7 +9,7 @@
 // menu (`entityRadial.entityOverrides[entityId]`), so it shows on every tile
 // of the entity on every device that uses that menu. The devices of one page
 // may use different menus: then a chip picks the one to edit. Edits wait for
-// the page editor's Save, as the page's own do (`quickMenuEdits`); a save
+// the page editor to save them by itself, as the page's own do (`quickMenuEdits`); a save
 // that meets a newer menu reads it again and puts this entity's menu back in.
 //
 // Nothing here draws on the watch or iPhone previews (Jesse, 2026-12-17).
@@ -192,12 +192,10 @@ interface Pending {
 }
 
 /**
- * The Quick menu's edits, kept for the page editor's Save (Jesse,
- * 2026-12-17: an edit that saved on its own read as "nothing gets saved",
- * since the page's Save never said anything changed). One for the panel, so
+ * The Quick menu's edits, saved by the page editor with the page's own
+ * (`editor-save.ts`), whose bar says where both stand. One for the panel, so
  * edits live on when the tile card is drawn again or another tile is picked,
- * as the page's own draft does. The Save button reads `dirty`, Save calls
- * `save`, Discard edits calls `discard`.
+ * as the page's own draft does.
  */
 export class QuickMenuEdits {
   private held = new Map<string, Held>();
@@ -205,6 +203,9 @@ export class QuickMenuEdits {
   private reading = new Set<string>();
   private listeners = new Set<() => void>();
   saving = false;
+  /** A menu is being made for devices that had none. Its id is not known yet,
+   * so an edit waits for it. */
+  private making = false;
 
   listen(fn: () => void): () => void {
     this.listeners.add(fn);
@@ -221,6 +222,11 @@ export class QuickMenuEdits {
 
   private static keyOf(set: TileQuickMenuSet): string {
     return set.menuId === undefined ? `app:${set.owners.map((o) => o.toUpperCase()).join(",")}` : set.menuId.toUpperCase();
+  }
+
+  /** Whether an edit waits for the save that is out. */
+  get waits(): boolean {
+    return this.making;
   }
 
   /** A library menu as read, or as saved last. */
@@ -273,7 +279,7 @@ export class QuickMenuEdits {
    * person said yes to making it the same. Whether anything changed.
    * Nothing changes while a menu of `sets` is still being read. */
   editEvery(sets: readonly TileQuickMenuSet[], shown: TileQuickMenuSet, entityId: string, change: (d: MenusDocument) => MenusDocument, alsoOwn = false): boolean {
-    if (this.saving) return false;
+    if (this.making) return false;
     const documents = sets.map((s) => this.documentOf(s));
     // `sets` is made again on every draw, so the shown one is found by key.
     const at = sets.findIndex((s) => QuickMenuEdits.keyOf(s) === QuickMenuEdits.keyOf(shown));
@@ -320,11 +326,20 @@ export class QuickMenuEdits {
     const words: string[] = [];
     try {
       for (const [key, out] of [...this.pending]) {
+        this.making = out.menuId === undefined;
         const text = out.menuId === undefined ? await this.makeMenu(store, out) : await this.saveMenu(hass, store, key, out);
-        if (text === undefined) this.pending.delete(key);
-        else words.push(text);
+        this.making = false;
+        const now = this.pending.get(key);
+        if (text !== undefined) words.push(text);
+        else if (now === out) this.pending.delete(key);
+        // Edited while it was on its way: the rest goes over what was saved.
+        else if (now !== undefined) {
+          const held = this.held.get(key);
+          if (held !== undefined) this.pending.set(key, { ...now, base: held.revision, document: withMenusOf(held.document, now.document, now.entities) });
+        }
       }
     } finally {
+      this.making = false;
       this.saving = false;
       this.changed();
     }
@@ -346,7 +361,7 @@ export class QuickMenuEdits {
         // own menus edited here put back in.
         try {
           const fresh = await fetchLibraryItem(hass, "menus", menuId);
-          document = [...out.entities].reduce((d, entityId) => withEntityMenuOf(d, out.document, entityId), fresh.document as MenusDocument);
+          document = withMenusOf(fresh.document as MenusDocument, out.document, out.entities);
           base = fresh.revision;
           this.held.set(key, { revision: fresh.revision, document: fresh.document });
         } catch (readErr) {
@@ -370,6 +385,11 @@ export class QuickMenuEdits {
     }
     return undefined;
   }
+}
+
+/** `into` with the own menus of `entities` as `from` has them. */
+function withMenusOf(into: MenusDocument, from: MenusDocument, entities: ReadonlySet<string>): MenusDocument {
+  return [...entities].reduce((d, entityId) => withEntityMenuOf(d, from, entityId), into);
 }
 
 /** The panel's one set of Quick menu edits. */
@@ -479,7 +499,7 @@ export class WaTileQuickMenu extends LitElement {
       catalogKnown: this.catalogKnown,
       ...(this.httpLibrary === undefined ? {} : { httpLibrary: this.httpLibrary }),
       statusPagesKnown: this.statusPagesKnown,
-      get busy() { return quickMenuEdits.saving; },
+      get busy() { return quickMenuEdits.waits; },
       uiState: this.uiState,
       screen: { width: 205, height: 251 },
       scale: 1,

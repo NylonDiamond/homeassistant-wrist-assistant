@@ -255,7 +255,7 @@ describe("the editor bar", () => {
     const bar = barOf(text);
     expect(bar).toContain(`class="tb-btn tb-back pe-bar-back" title=Back to the Pages board`);
     expect(bar).toContain("<span>All pages</span>");
-    const order = [`pe-bar-back"`, `class="pe-pp"`, `class="pe-name"`, `class="pe-bar-meta"`, `class="pe-bar-on pe-bar-inline `, `class="spacer"`, `class="pe-bar-right"`, `aria-label="Undo"`, `aria-label="Redo"`, `class="pe-saved"`, `class="tb-btn tb-more"`, `pe-bar-help`]
+    const order = [`pe-bar-back"`, `class="pe-pp"`, `class="pe-name"`, `class="pe-bar-meta"`, `class="pe-bar-on pe-bar-inline `, `class="spacer"`, `class="pe-bar-right"`, `aria-label="Undo"`, `aria-label="Redo"`, `class="pe-sv ok"`, `class="tb-btn tb-more"`, `pe-bar-help`]
       .map((p) => bar.indexOf(p));
     expect(order.every((i) => i > -1), String(order)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -313,20 +313,31 @@ describe("the editor bar", () => {
     expect(rule(css, ".pe-bar-on wa-chip-row > .lt-fold")).toContain("display: inline-flex");
   });
 
-  it("keeps the manual save: Saved with nothing to save, Unsaved changes and Save with edits", () => {
-    const { el, whole, draft } = editor();
+  it("has no Save button: one pill says Saved, or Saving after an edit, and opens Put the page back", () => {
+    const { el, whole, draft, call } = editor();
     // Not in a document: there is no focused field to let go of.
     el.leaveTile = () => undefined;
-    const bar = () => barOf(whole());
-    expect(bar()).toMatch(/<span class="pe-saved" role="status"[^>]*><svg[\s\S]*<span>Saved<\/span>/);
+    const saves = el.saves as { follow(): void; putBack(): void };
+    // As before each draw.
+    const bar = () => { saves.follow(); return barOf(whole()); };
+    expect(bar()).toMatch(/class="pe-sv ok"[\s\S]*<span role="status">Saved<\/span>/);
     expect(bar()).not.toContain(`class="primary save`);
+    expect(bar()).not.toContain("Put the page back");
+    const opened = draft().document;
     (el.duplicateTile as (id?: string) => void).call(el, "T-GAP");
     expect(draft().canUndo).toBe(true);
     const dirty = bar();
-    expect(dirty).not.toContain(`class="pe-saved"`);
-    expect(dirty).toContain("<span>Unsaved changes</span>");
-    expect(dirty).toMatch(/class="primary save dirty pe-save" \?disabled=false[^>]*>Save<\/button>/);
-    expect(rule(sheet(), ".wa-bar.pe-bar button.primary.save.pe-save")).toContain("var(--wa-hue-blue)");
+    expect(dirty).toContain(`<span role="status">Saving…</span>`);
+    expect(dirty).not.toContain(`class="primary save`);
+    el.saveMenuOpen = true;
+    expect(bar()).toContain("Put the page back");
+    expect(bar()).toContain("How it was when you opened it");
+    saves.putBack();
+    expect(draft().document.pages).toEqual(opened.pages);
+    expect(el.note).toMatchObject({ text: "Back to how it was when you opened it.", action: { label: "Undo" } });
+    // One step, like any other.
+    call("undo");
+    expect(draft().document.pages).not.toEqual(opened.pages);
   });
 
   it("toggles Help, the same switch as the inspector's, kept in this browser", () => {
@@ -467,24 +478,26 @@ describe("the page picker", () => {
     expect((draft() as unknown as { undoDepth: number }).undoDepth).toBe(1);
   });
 
-  it("saves a new name at once with nothing else waiting, and leaves it with the other edits when there are some", () => {
+  it("saves a new name the way every change is saved, and nothing for the same name again", () => {
     const { el, call, draft } = withLibrary();
     stubBrowser(el);
     const saves: unknown[] = [];
     el.save = (anyway?: unknown) => { saves.push(anyway); return Promise.resolve(undefined); };
     const field = () => call("nameField", (el.currentPage as () => unknown).call(el)) as NameFieldInput;
+    const state = () => { (el.saves as { follow(): void }).follow(); return (el.saves as { state: string }).state; };
+    expect(state()).toBe("saved");
+    // Half typed, it is in the field alone.
+    field().onInput("Hallw");
+    expect(state()).toBe("saved");
     field().onInput("Hallway");
     field().onCommit();
-    expect(saves).toEqual([true]);
-    // The same name again writes nothing, so nothing goes out.
+    expect(state()).toBe("soon");
+    const named = draft().document;
     field().onInput("Hallway");
     field().onCommit();
-    expect(saves).toEqual([true]);
-    // Now edits wait (the name above, in this stand-in, never left): a rename joins them.
-    expect((draft() as unknown as { dirty: boolean }).dirty).toBe(true);
-    field().onInput("Hall two");
-    field().onCommit();
-    expect(saves).toEqual([true]);
+    expect(draft().document).toBe(named);
+    // Nothing goes out of turn: it has its second, with what comes after it.
+    expect(saves).toEqual([]);
   });
 
   it("makes a New page and a Duplicate in the library and opens them; only for an administrator", async () => {
@@ -689,10 +702,11 @@ describe("the stage's quiet tiles", () => {
     const emptyText = empty.body();
     const first = cellRectPx(stageGrid(...gridArgs(empty.el)), { row: 0, col: 0, colSpan, rowSpan });
     expect(emptyText.match(/<button type="button" class="pe-add-slot"[^>]*>/)?.[0]).toContain(`left:${first.left}px;top:${first.top}px;`);
-    // None while a save runs, or on a smart page, which fills itself.
+    // It stays while a save runs, since nothing waits for one.
     const saving = editor();
-    Object.defineProperty(saving.el, "saving", { get: () => true, configurable: true });
-    expect(saving.body()).not.toContain("pe-add-slot");
+    Object.defineProperty(saving.draft(), "saving", { get: () => true });
+    expect(saving.body()).toContain("pe-add-slot");
+    // None on a smart page, which fills itself.
     const smart = editor(undefined, { schemaVersion: 1, pages: [{ id: "P-SMART", name: "Lights on", dynamicConfig: { rules: [] } }] } as unknown as WatchPagesDocument);
     expect(smart.body()).not.toContain("pe-add-slot");
     // An iPhone's page has its one too.
