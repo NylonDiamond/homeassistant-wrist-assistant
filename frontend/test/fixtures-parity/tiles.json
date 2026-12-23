@@ -20186,6 +20186,2381 @@
     "radius": 14.96,
     "arranged": {}
    }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C10/watch",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "watch",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Entrance",
+    "effectActiveOnly": false,
+    "entityId": "binary_sensor.parity_90",
+    "gridCol": 0,
+    "gridRow": 0,
+    "icon": "door.left.hand.closed",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C10",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 2,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 15.25,
+   "cell": {
+    "width": 67,
+    "height": 32.5
+   },
+   "drawn": {
+    "width": 66,
+    "height": 31.5
+   },
+   "homeLook": false,
+   "model": {
+    "name": "Entrance",
+    "icon": "door.left.hand.closed",
+    "filled": true,
+    "drawnIcon": "door.left.hand.closed",
+    "state": {
+     "kind": "word",
+     "word": "Closed"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "plain"
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": true,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 9.1008,
+     "y": 9.5156,
+     "width": 9.2025,
+     "height": 12.4891
+    },
+    "mode": "strip",
+    "size": {
+     "width": 66,
+     "height": 31.5
+    },
+    "disc": {
+     "x": 3.7021,
+     "y": 5.75,
+     "width": 20,
+     "height": 20
+    },
+    "glyphSize": 17,
+    "text": {
+     "x": 28.1062,
+     "y": 4.8749,
+     "width": 34.1917,
+     "height": 21.7503
+    },
+    "nameSize": 7.8261,
+    "nameLines": [
+     "Entrance"
+    ],
+    "stateSize": 10.25,
+    "accessory": "none",
+    "content": {
+     "x": 3.7021,
+     "y": 4,
+     "width": 58.5958,
+     "height": 23.5
+    },
+    "radius": 5.355,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.8197,
+     "extent": 1.21
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C11/watch",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "watch",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Vacuum",
+    "effectActiveOnly": false,
+    "entityId": "vacuum.parity_90",
+    "gridCol": 4,
+    "gridRow": 0,
+    "icon": "robotic.vacuum",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C11",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 3,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 15.25,
+   "cell": {
+    "width": 67,
+    "height": 49.75
+   },
+   "drawn": {
+    "width": 66,
+    "height": 48.75
+   },
+   "homeLook": false,
+   "model": {
+    "name": "Vacuum",
+    "icon": "robotic.vacuum",
+    "filled": true,
+    "drawnIcon": "robotic.vacuum.fill",
+    "state": {
+     "kind": "word",
+     "word": "Docked · 100%",
+     "short": "Docked"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "plain"
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": true,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 8.7188,
+     "y": 20.6166,
+     "width": 12.6841,
+     "height": 7.4977
+    },
+    "mode": "strip",
+    "size": {
+     "width": 66,
+     "height": 48.75
+    },
+    "disc": {
+     "x": 5.0704,
+     "y": 14.375,
+     "width": 20,
+     "height": 20
+    },
+    "glyphSize": 17,
+    "text": {
+     "x": 29.5233,
+     "y": 19.8359,
+     "width": 31.4063,
+     "height": 9.0783
+    },
+    "nameSize": 7.8261,
+    "nameLines": [
+     "Vacuum"
+    ],
+    "accessory": "none",
+    "content": {
+     "x": 5.0704,
+     "y": 5.85,
+     "width": 55.8592,
+     "height": 37.05
+    },
+    "radius": 8.2875,
+    "arranged": {},
+    "glyph": {
+     "aspect": 1.4444,
+     "extent": 1.2833
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C12/watch",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "watch",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Garage",
+    "effectActiveOnly": false,
+    "entityId": "light.parity_90",
+    "gridCol": 8,
+    "gridRow": 0,
+    "icon": "lightbulb",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C12",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 3,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 15.25,
+   "cell": {
+    "width": 67,
+    "height": 49.75
+   },
+   "drawn": {
+    "width": 66,
+    "height": 48.75
+   },
+   "homeLook": false,
+   "model": {
+    "name": "Garage",
+    "icon": "lightbulb",
+    "filled": true,
+    "drawnIcon": "lightbulb.fill",
+    "state": {
+     "kind": "number",
+     "figure": "100",
+     "unit": "%"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "light",
+     "on": true,
+     "brightness": 1
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": false,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 12.2134,
+     "y": 18.0519,
+     "width": 7.2371,
+     "height": 12.6649
+    },
+    "mode": "strip",
+    "size": {
+     "width": 66,
+     "height": 48.75
+    },
+    "disc": {
+     "x": 5.85,
+     "y": 14.375,
+     "width": 20,
+     "height": 20
+    },
+    "glyphSize": 17,
+    "text": {
+     "x": 30.85,
+     "y": 19.59,
+     "width": 29.3,
+     "height": 9.57
+    },
+    "nameSize": 8.25,
+    "nameLines": [
+     "Garage"
+    ],
+    "accessory": "none",
+    "content": {
+     "x": 5.85,
+     "y": 5.85,
+     "width": 54.3,
+     "height": 37.05
+    },
+    "radius": 8.2875,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.697,
+     "extent": 1.31
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C13/watch",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "watch",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Waschmaschinenraum",
+    "effectActiveOnly": false,
+    "entityId": "switch.parity_90",
+    "gridCol": 0,
+    "gridRow": 3,
+    "icon": "washer",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C13",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 2,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 15.25,
+   "cell": {
+    "width": 67,
+    "height": 32.5
+   },
+   "drawn": {
+    "width": 66,
+    "height": 31.5
+   },
+   "homeLook": false,
+   "model": {
+    "name": "Waschmaschinenraum",
+    "icon": "washer",
+    "filled": false,
+    "drawnIcon": "washer",
+    "state": {
+     "kind": "word",
+     "word": "Off"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "plain"
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": true,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 5.2118,
+     "y": 11.3488,
+     "width": 7.8741,
+     "height": 8.3514
+    },
+    "mode": "strip",
+    "size": {
+     "width": 66,
+     "height": 31.5
+    },
+    "disc": {
+     "x": 3,
+     "y": 9.8,
+     "width": 11.9,
+     "height": 11.9
+    },
+    "glyphSize": 11.9,
+    "text": {
+     "x": 17.9,
+     "y": 4.8749,
+     "width": 45.1,
+     "height": 21.7503
+    },
+    "nameSize": 7.8261,
+    "nameLines": [
+     "Waschm…"
+    ],
+    "stateSize": 11,
+    "accessory": "none",
+    "content": {
+     "x": 3,
+     "y": 4,
+     "width": 60,
+     "height": 23.5
+    },
+    "radius": 5.355,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.9219,
+     "extent": 1.2567
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C14/watch",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "watch",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Hall Lamp",
+    "effectActiveOnly": false,
+    "entityId": "light.parity_91",
+    "gridCol": 4,
+    "gridRow": 3,
+    "icon": "lightbulb",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C14",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 2,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 15.25,
+   "cell": {
+    "width": 67,
+    "height": 32.5
+   },
+   "drawn": {
+    "width": 66,
+    "height": 31.5
+   },
+   "homeLook": false,
+   "model": {
+    "name": "Hall Lamp",
+    "icon": "lightbulb",
+    "filled": false,
+    "drawnIcon": "lightbulb",
+    "state": {
+     "kind": "word",
+     "word": "Off"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "light",
+     "on": false
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": false,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 9.0272,
+     "y": 9.4269,
+     "width": 7.2371,
+     "height": 12.6649
+    },
+    "mode": "strip",
+    "size": {
+     "width": 66,
+     "height": 31.5
+    },
+    "disc": {
+     "x": 3,
+     "y": 6.0862,
+     "width": 19.3277,
+     "height": 19.3277
+    },
+    "glyphSize": 17,
+    "text": {
+     "x": 25.3277,
+     "y": 4.8749,
+     "width": 37.6723,
+     "height": 21.7503
+    },
+    "nameSize": 7.8261,
+    "nameLines": [
+     "Hall Lamp"
+    ],
+    "stateSize": 11,
+    "accessory": "none",
+    "content": {
+     "x": 3,
+     "y": 4,
+     "width": 60,
+     "height": 23.5
+    },
+    "radius": 5.355,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.697,
+     "extent": 1.31
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C15/watch",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "watch",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Hall Closet Lamp",
+    "effectActiveOnly": false,
+    "entityId": "light.parity_92",
+    "gridCol": 8,
+    "gridRow": 3,
+    "icon": "lightbulb",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C15",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 3,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 15.25,
+   "cell": {
+    "width": 67,
+    "height": 49.75
+   },
+   "drawn": {
+    "width": 66,
+    "height": 48.75
+   },
+   "homeLook": false,
+   "model": {
+    "name": "Hall Closet Lamp",
+    "icon": "lightbulb",
+    "filled": false,
+    "drawnIcon": "lightbulb",
+    "state": {
+     "kind": "word",
+     "word": "Off"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "light",
+     "on": false
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": false,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 7.5667,
+     "y": 18.4375,
+     "width": 6.7957,
+     "height": 11.8924
+    },
+    "mode": "strip",
+    "size": {
+     "width": 66,
+     "height": 48.75
+    },
+    "disc": {
+     "x": 3,
+     "y": 16.3934,
+     "width": 15.9632,
+     "height": 15.9632
+    },
+    "glyphSize": 15.9632,
+    "text": {
+     "x": 21.9632,
+     "y": 9.5868,
+     "width": 41.0368,
+     "height": 29.5763
+    },
+    "nameSize": 7.8261,
+    "nameLines": [
+     "Hall Closet",
+     "Lamp"
+    ],
+    "stateSize": 11,
+    "accessory": "none",
+    "content": {
+     "x": 3,
+     "y": 5.85,
+     "width": 60,
+     "height": 37.05
+    },
+    "radius": 8.2875,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.697,
+     "extent": 1.31
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C16/watch",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "watch",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Entrance",
+    "effectActiveOnly": false,
+    "entityId": "binary_sensor.parity_90",
+    "gridCol": 0,
+    "gridRow": 6,
+    "icon": "door.left.hand.closed",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C16",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 3,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 15.25,
+   "cell": {
+    "width": 67,
+    "height": 49.75
+   },
+   "drawn": {
+    "width": 66,
+    "height": 48.75
+   },
+   "homeLook": false,
+   "model": {
+    "name": "Entrance",
+    "icon": "door.left.hand.closed",
+    "filled": true,
+    "drawnIcon": "door.left.hand.closed",
+    "state": {
+     "kind": "word",
+     "word": "Closed"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "plain"
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": true,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 9.4382,
+     "y": 18.1406,
+     "width": 9.2025,
+     "height": 12.4891
+    },
+    "mode": "strip",
+    "size": {
+     "width": 66,
+     "height": 48.75
+    },
+    "disc": {
+     "x": 4.0394,
+     "y": 14.375,
+     "width": 20,
+     "height": 20
+    },
+    "glyphSize": 17,
+    "text": {
+     "x": 27.7689,
+     "y": 13.4999,
+     "width": 34.1917,
+     "height": 21.7503
+    },
+    "nameSize": 7.8261,
+    "nameLines": [
+     "Entrance"
+    ],
+    "stateSize": 10.25,
+    "accessory": "none",
+    "content": {
+     "x": 4.0394,
+     "y": 5.85,
+     "width": 57.9211,
+     "height": 37.05
+    },
+    "radius": 8.2875,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.8197,
+     "extent": 1.21
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C17/watch",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "watch",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Garage",
+    "effectActiveOnly": false,
+    "entityId": "light.parity_90",
+    "gridCol": 4,
+    "gridRow": 6,
+    "icon": "lightbulb",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C17",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 2,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 15.25,
+   "cell": {
+    "width": 67,
+    "height": 32.5
+   },
+   "drawn": {
+    "width": 66,
+    "height": 31.5
+   },
+   "homeLook": false,
+   "model": {
+    "name": "Garage",
+    "icon": "lightbulb",
+    "filled": true,
+    "drawnIcon": "lightbulb.fill",
+    "state": {
+     "kind": "number",
+     "figure": "100",
+     "unit": "%"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "light",
+     "on": true,
+     "brightness": 1
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": false,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 10.3634,
+     "y": 9.4269,
+     "width": 7.2371,
+     "height": 12.6649
+    },
+    "mode": "strip",
+    "size": {
+     "width": 66,
+     "height": 31.5
+    },
+    "disc": {
+     "x": 4,
+     "y": 5.75,
+     "width": 20,
+     "height": 20
+    },
+    "glyphSize": 17,
+    "text": {
+     "x": 29,
+     "y": 10.53,
+     "width": 33,
+     "height": 10.44
+    },
+    "nameSize": 9,
+    "nameLines": [
+     "Garage"
+    ],
+    "accessory": "none",
+    "content": {
+     "x": 4,
+     "y": 4,
+     "width": 58,
+     "height": 23.5
+    },
+    "radius": 5.355,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.697,
+     "extent": 1.31
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C18/watch",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "watch",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Lamp",
+    "effectActiveOnly": false,
+    "entityId": "light.parity_91",
+    "gridCol": 8,
+    "gridRow": 6,
+    "icon": "lightbulb",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C18",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 2,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 15.25,
+   "cell": {
+    "width": 67,
+    "height": 32.5
+   },
+   "drawn": {
+    "width": 66,
+    "height": 31.5
+   },
+   "homeLook": false,
+   "model": {
+    "name": "Lamp",
+    "icon": "lightbulb",
+    "filled": false,
+    "drawnIcon": "lightbulb",
+    "state": {
+     "kind": "word",
+     "word": "Off"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "light",
+     "on": false
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": false,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 10.3634,
+     "y": 9.4269,
+     "width": 7.2371,
+     "height": 12.6649
+    },
+    "mode": "strip",
+    "size": {
+     "width": 66,
+     "height": 31.5
+    },
+    "disc": {
+     "x": 4,
+     "y": 5.75,
+     "width": 20,
+     "height": 20
+    },
+    "glyphSize": 17,
+    "text": {
+     "x": 29,
+     "y": 4.194,
+     "width": 33,
+     "height": 23.112
+    },
+    "nameSize": 9,
+    "nameLines": [
+     "Lamp"
+    ],
+    "stateSize": 11,
+    "accessory": "none",
+    "content": {
+     "x": 4,
+     "y": 4,
+     "width": 58,
+     "height": 23.5
+    },
+    "radius": 5.355,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.697,
+     "extent": 1.31
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C10/phone",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "phone",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Entrance",
+    "effectActiveOnly": false,
+    "entityId": "binary_sensor.parity_90",
+    "gridCol": 0,
+    "gridRow": 0,
+    "icon": "door.left.hand.closed",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C10",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 2,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 28.3333,
+   "cell": {
+    "width": 119.3333,
+    "height": 58.6667
+   },
+   "drawn": {
+    "width": 118.3333,
+    "height": 57.6667
+   },
+   "homeLook": true,
+   "model": {
+    "name": "Entrance",
+    "icon": "door.left.hand.closed",
+    "filled": true,
+    "drawnIcon": "door.left.hand.closed",
+    "state": {
+     "kind": "word",
+     "word": "Closed"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "plain"
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": true,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 16.5175,
+     "y": 17.8243,
+     "width": 16.2502,
+     "height": 22.0539
+    },
+    "mode": "strip",
+    "size": {
+     "width": 118.3333,
+     "height": 57.6667
+    },
+    "disc": {
+     "x": 6.9841,
+     "y": 11.1748,
+     "width": 35.3171,
+     "height": 35.3171
+    },
+    "glyphSize": 30.0195,
+    "text": {
+     "x": 50.9717,
+     "y": 9.6294,
+     "width": 60.3775,
+     "height": 38.4078
+    },
+    "nameSize": 13.8197,
+    "nameLines": [
+     "Entrance"
+    ],
+    "stateSize": 18.1,
+    "accessory": "none",
+    "content": {
+     "x": 6.9841,
+     "y": 7.0634,
+     "width": 104.3652,
+     "height": 43.5398
+    },
+    "radius": 9.8033,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.8197,
+     "extent": 1.21
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C11/phone",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "phone",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Vacuum",
+    "effectActiveOnly": false,
+    "entityId": "vacuum.parity_90",
+    "gridCol": 4,
+    "gridRow": 0,
+    "icon": "robotic.vacuum",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C11",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 3,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 28.3333,
+   "cell": {
+    "width": 119.3333,
+    "height": 89
+   },
+   "drawn": {
+    "width": 118.3333,
+    "height": 88
+   },
+   "homeLook": true,
+   "model": {
+    "name": "Vacuum",
+    "icon": "robotic.vacuum",
+    "filled": true,
+    "drawnIcon": "robotic.vacuum.fill",
+    "state": {
+     "kind": "word",
+     "word": "Docked · 100%",
+     "short": "Docked"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "plain"
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": true,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 16.107,
+     "y": 37.3631,
+     "width": 22.3983,
+     "height": 13.2399
+    },
+    "mode": "strip",
+    "size": {
+     "width": 118.3333,
+     "height": 88
+    },
+    "disc": {
+     "x": 9.6645,
+     "y": 26.3415,
+     "width": 35.3171,
+     "height": 35.3171
+    },
+    "glyphSize": 30.0195,
+    "text": {
+     "x": 53.2099,
+     "y": 35.9846,
+     "width": 55.4589,
+     "height": 16.0309
+    },
+    "nameSize": 13.8197,
+    "nameLines": [
+     "Vacuum"
+    ],
+    "accessory": "none",
+    "content": {
+     "x": 9.6645,
+     "y": 10.56,
+     "width": 99.0043,
+     "height": 66.88
+    },
+    "radius": 14.96,
+    "arranged": {},
+    "glyph": {
+     "aspect": 1.4444,
+     "extent": 1.2833
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C12/phone",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "phone",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Garage",
+    "effectActiveOnly": false,
+    "entityId": "light.parity_90",
+    "gridCol": 8,
+    "gridRow": 0,
+    "icon": "lightbulb",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C12",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 3,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 28.3333,
+   "cell": {
+    "width": 119.3333,
+    "height": 89
+   },
+   "drawn": {
+    "width": 118.3333,
+    "height": 88
+   },
+   "homeLook": true,
+   "model": {
+    "name": "Garage",
+    "icon": "lightbulb",
+    "filled": true,
+    "drawnIcon": "lightbulb.fill",
+    "state": {
+     "kind": "number",
+     "figure": "100",
+     "unit": "%"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "light",
+     "on": true,
+     "brightness": 1
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": false,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 21.7968,
+     "y": 32.8343,
+     "width": 12.7796,
+     "height": 22.3643
+    },
+    "mode": "strip",
+    "size": {
+     "width": 118.3333,
+     "height": 88
+    },
+    "disc": {
+     "x": 10.56,
+     "y": 26.3415,
+     "width": 35.3171,
+     "height": 35.3171
+    },
+    "glyphSize": 30.0195,
+    "text": {
+     "x": 54.7063,
+     "y": 35.3456,
+     "width": 53.067,
+     "height": 17.3089
+    },
+    "nameSize": 14.9215,
+    "nameLines": [
+     "Garage"
+    ],
+    "accessory": "none",
+    "content": {
+     "x": 10.56,
+     "y": 10.56,
+     "width": 97.2133,
+     "height": 66.88
+    },
+    "radius": 14.96,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.697,
+     "extent": 1.31
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C13/phone",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "phone",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Waschmaschinenraum",
+    "effectActiveOnly": false,
+    "entityId": "switch.parity_90",
+    "gridCol": 0,
+    "gridRow": 3,
+    "icon": "washer",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C13",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 2,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 28.3333,
+   "cell": {
+    "width": 119.3333,
+    "height": 58.6667
+   },
+   "drawn": {
+    "width": 118.3333,
+    "height": 57.6667
+   },
+   "homeLook": true,
+   "model": {
+    "name": "Waschmaschinenraum",
+    "icon": "washer",
+    "filled": false,
+    "drawnIcon": "washer",
+    "state": {
+     "kind": "word",
+     "word": "Off"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "plain"
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": true,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 9.2032,
+     "y": 21.0615,
+     "width": 13.9046,
+     "height": 14.7473
+    },
+    "mode": "strip",
+    "size": {
+     "width": 118.3333,
+     "height": 57.6667
+    },
+    "disc": {
+     "x": 5.2976,
+     "y": 18.3265,
+     "width": 21.0137,
+     "height": 21.0137
+    },
+    "glyphSize": 21.0137,
+    "text": {
+     "x": 31.6088,
+     "y": 9.6294,
+     "width": 81.427,
+     "height": 38.4078
+    },
+    "nameSize": 13.8197,
+    "nameLines": [
+     "Waschma…"
+    ],
+    "stateSize": 19.4244,
+    "accessory": "none",
+    "content": {
+     "x": 5.2976,
+     "y": 7.0634,
+     "width": 107.7382,
+     "height": 43.5398
+    },
+    "radius": 9.8033,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.9219,
+     "extent": 1.2567
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C14/phone",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "phone",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Hall Lamp",
+    "effectActiveOnly": false,
+    "entityId": "light.parity_91",
+    "gridCol": 4,
+    "gridRow": 3,
+    "icon": "lightbulb",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C14",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 2,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 28.3333,
+   "cell": {
+    "width": 119.3333,
+    "height": 58.6667
+   },
+   "drawn": {
+    "width": 118.3333,
+    "height": 57.6667
+   },
+   "homeLook": true,
+   "model": {
+    "name": "Hall Lamp",
+    "icon": "lightbulb",
+    "filled": false,
+    "drawnIcon": "lightbulb",
+    "state": {
+     "kind": "word",
+     "word": "Off"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "light",
+     "on": false
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": false,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 16.6843,
+     "y": 17.6676,
+     "width": 12.7796,
+     "height": 22.3643
+    },
+    "mode": "strip",
+    "size": {
+     "width": 118.3333,
+     "height": 57.6667
+    },
+    "disc": {
+     "x": 5.4475,
+     "y": 11.1748,
+     "width": 35.3171,
+     "height": 35.3171
+    },
+    "glyphSize": 30.0195,
+    "text": {
+     "x": 46.362,
+     "y": 9.6294,
+     "width": 66.5238,
+     "height": 38.4078
+    },
+    "nameSize": 13.8197,
+    "nameLines": [
+     "Hall Lamp"
+    ],
+    "stateSize": 19.4244,
+    "accessory": "none",
+    "content": {
+     "x": 5.4475,
+     "y": 7.0634,
+     "width": 107.4383,
+     "height": 43.5398
+    },
+    "radius": 9.8033,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.697,
+     "extent": 1.31
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C15/phone",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "phone",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Hall Closet Lamp",
+    "effectActiveOnly": false,
+    "entityId": "light.parity_92",
+    "gridCol": 8,
+    "gridRow": 3,
+    "icon": "lightbulb",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C15",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 3,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 28.3333,
+   "cell": {
+    "width": 119.3333,
+    "height": 89
+   },
+   "drawn": {
+    "width": 118.3333,
+    "height": 88
+   },
+   "homeLook": true,
+   "model": {
+    "name": "Hall Closet Lamp",
+    "icon": "lightbulb",
+    "filled": false,
+    "drawnIcon": "lightbulb",
+    "state": {
+     "kind": "word",
+     "word": "Off"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "light",
+     "on": false
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": false,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 13.873,
+     "y": 32.8506,
+     "width": 12.7609,
+     "height": 22.3316
+    },
+    "mode": "strip",
+    "size": {
+     "width": 118.3333,
+     "height": 88
+    },
+    "disc": {
+     "x": 5.2976,
+     "y": 29.0122,
+     "width": 29.9756,
+     "height": 29.9756
+    },
+    "glyphSize": 29.9756,
+    "text": {
+     "x": 40.5707,
+     "y": 17.8862,
+     "width": 72.4651,
+     "height": 52.2275
+    },
+    "nameSize": 13.8197,
+    "nameLines": [
+     "Hall Closet",
+     "Lamp"
+    ],
+    "stateSize": 19.4244,
+    "accessory": "none",
+    "content": {
+     "x": 5.2976,
+     "y": 10.56,
+     "width": 107.7382,
+     "height": 66.88
+    },
+    "radius": 14.96,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.697,
+     "extent": 1.31
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C16/phone",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "phone",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Entrance",
+    "effectActiveOnly": false,
+    "entityId": "binary_sensor.parity_90",
+    "gridCol": 0,
+    "gridRow": 6,
+    "icon": "door.left.hand.closed",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C16",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 3,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 28.3333,
+   "cell": {
+    "width": 119.3333,
+    "height": 89
+   },
+   "drawn": {
+    "width": 118.3333,
+    "height": 88
+   },
+   "homeLook": true,
+   "model": {
+    "name": "Entrance",
+    "icon": "door.left.hand.closed",
+    "filled": true,
+    "drawnIcon": "door.left.hand.closed",
+    "state": {
+     "kind": "word",
+     "word": "Closed"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "plain"
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": true,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 17.3565,
+     "y": 32.991,
+     "width": 16.2502,
+     "height": 22.0539
+    },
+    "mode": "strip",
+    "size": {
+     "width": 118.3333,
+     "height": 88
+    },
+    "disc": {
+     "x": 7.8231,
+     "y": 26.3415,
+     "width": 35.3171,
+     "height": 35.3171
+    },
+    "glyphSize": 30.0195,
+    "text": {
+     "x": 50.1327,
+     "y": 24.7961,
+     "width": 60.3775,
+     "height": 38.4078
+    },
+    "nameSize": 13.8197,
+    "nameLines": [
+     "Entrance"
+    ],
+    "stateSize": 18.1,
+    "accessory": "none",
+    "content": {
+     "x": 7.8231,
+     "y": 10.56,
+     "width": 102.6871,
+     "height": 66.88
+    },
+    "radius": 14.96,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.8197,
+     "extent": 1.21
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C17/phone",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "phone",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Garage",
+    "effectActiveOnly": false,
+    "entityId": "light.parity_90",
+    "gridCol": 4,
+    "gridRow": 6,
+    "icon": "lightbulb",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C17",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 2,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 28.3333,
+   "cell": {
+    "width": 119.3333,
+    "height": 58.6667
+   },
+   "drawn": {
+    "width": 118.3333,
+    "height": 57.6667
+   },
+   "homeLook": true,
+   "model": {
+    "name": "Garage",
+    "icon": "lightbulb",
+    "filled": true,
+    "drawnIcon": "lightbulb.fill",
+    "state": {
+     "kind": "number",
+     "figure": "100",
+     "unit": "%"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "light",
+     "on": true,
+     "brightness": 1
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": false,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 18.3002,
+     "y": 17.6676,
+     "width": 12.7796,
+     "height": 22.3643
+    },
+    "mode": "strip",
+    "size": {
+     "width": 118.3333,
+     "height": 57.6667
+    },
+    "disc": {
+     "x": 7.0634,
+     "y": 11.1748,
+     "width": 35.3171,
+     "height": 35.3171
+    },
+    "glyphSize": 30.0195,
+    "text": {
+     "x": 51.2098,
+     "y": 7.749,
+     "width": 60.0602,
+     "height": 42.1686
+    },
+    "nameSize": 15.8927,
+    "nameLines": [
+     "Garage"
+    ],
+    "stateSize": 24.722,
+    "accessory": "none",
+    "content": {
+     "x": 7.0634,
+     "y": 7.0634,
+     "width": 104.2065,
+     "height": 43.5398
+    },
+    "radius": 9.8033,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.697,
+     "extent": 1.31
+    }
+   }
+  },
+  {
+   "key": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10/7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C18/phone",
+   "page": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3B10",
+   "device": "phone",
+   "tile": {
+    "animationIntensity": 1,
+    "animationSize": 1,
+    "animationSpeed": 1,
+    "backgroundPattern": "none",
+    "borderActiveOnly": true,
+    "borderAnimation": "none",
+    "borderAnimationIntensity": 1,
+    "borderAnimationSize": 1,
+    "borderAnimationSpeed": 1,
+    "borderGlow": 0,
+    "borderLineStyle": "solid",
+    "borderStyle": "none",
+    "borderThickness": "extraThin",
+    "cameraDisplayMode": "icon",
+    "cameraFillOffsetX": 0,
+    "cameraFillOffsetY": 0,
+    "colSpan": 4,
+    "color": "#E9C46A",
+    "colorOpacity": 1,
+    "customLabel": "Lamp",
+    "effectActiveOnly": false,
+    "entityId": "light.parity_91",
+    "gridCol": 8,
+    "gridRow": 6,
+    "icon": "lightbulb",
+    "iconShadow": false,
+    "iconTapAnimation": "replace",
+    "id": "7B1E0C52-93A4-4F0D-8E61-2C5D9A7F3C18",
+    "labelFontWeight": "light",
+    "labelShadow": true,
+    "multiCamBorderColor": "FFFFFF",
+    "multiCamBorderEnabled": false,
+    "multiCamBorderThickness": "thin",
+    "overlayColor": "#FFFFFF",
+    "overlayIntensity": 1,
+    "overlaySize": 1,
+    "overlaySpeed": 1,
+    "overlayStyle": "none",
+    "patternOpacity": 1,
+    "rowSpan": 2,
+    "showAlbumArt": true,
+    "showLabel": true,
+    "stateBarBorder": false,
+    "stateBarColorStyle": "Tile",
+    "stateBarShadow": false,
+    "stateBarStyle": "Top",
+    "stateValueLabelStyle": "Plain",
+    "statusTextShadow": true,
+    "tileAnimation": "none"
+   },
+   "unit": 28.3333,
+   "cell": {
+    "width": 119.3333,
+    "height": 58.6667
+   },
+   "drawn": {
+    "width": 118.3333,
+    "height": 57.6667
+   },
+   "homeLook": true,
+   "model": {
+    "name": "Lamp",
+    "icon": "lightbulb",
+    "filled": false,
+    "drawnIcon": "lightbulb",
+    "state": {
+     "kind": "word",
+     "word": "Off"
+    },
+    "stateHidden": false,
+    "accessory": "none",
+    "role": {
+     "kind": "light",
+     "on": false
+    },
+    "keepsBarRoom": false,
+    "isUnavailable": false,
+    "isCalm": false,
+    "picture": "none",
+    "photo": false,
+    "chart": false
+   },
+   "panel": {
+    "drawnInk": {
+     "x": 18.3002,
+     "y": 17.6676,
+     "width": 12.7796,
+     "height": 22.3643
+    },
+    "mode": "strip",
+    "size": {
+     "width": 118.3333,
+     "height": 57.6667
+    },
+    "disc": {
+     "x": 7.0634,
+     "y": 11.1748,
+     "width": 35.3171,
+     "height": 35.3171
+    },
+    "glyphSize": 30.0195,
+    "text": {
+     "x": 51.2098,
+     "y": 8.4271,
+     "width": 60.0602,
+     "height": 40.8124
+    },
+    "nameSize": 15.8927,
+    "nameLines": [
+     "Lamp"
+    ],
+    "stateSize": 19.4244,
+    "accessory": "none",
+    "content": {
+     "x": 7.0634,
+     "y": 7.0634,
+     "width": 104.2065,
+     "height": 43.5398
+    },
+    "radius": 9.8033,
+    "arranged": {},
+    "glyph": {
+     "aspect": 0.697,
+     "extent": 1.31
+    }
+   }
   }
  ]
 }

@@ -1,0 +1,62 @@
+{
+  "name": "strip-smaller-icon",
+  "about": "The icon gets smaller as far as the name needs, and no further.",
+  "input": {
+    "device": "watch",
+    "size": {
+      "width": 66,
+      "height": 31.5
+    },
+    "colSpan": 4,
+    "rowSpan": 2,
+    "name": "Bathroom",
+    "state": {
+      "kind": "number",
+      "figure": "75",
+      "unit": "%"
+    },
+    "hasIcon": true,
+    "centred": true,
+    "accessory": "none",
+    "keepsGlyph": false,
+    "textScale": 1,
+    "nameSize": 10.5
+  },
+  "letters": {
+    "5": 0.62,
+    "7": 0.57,
+    " ": 0.26,
+    "%": 0.82,
+    "a": 0.58,
+    "h": 0.62,
+    "m": 0.89,
+    "o": 0.61,
+    "r": 0.4,
+    "t": 0.37,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 3,
+      "y": 8.8995,
+      "width": 13.701,
+      "height": 13.701
+    },
+    "glyphSize": 13.701,
+    "drawsDisc": false,
+    "text": {
+      "x": 19.701,
+      "y": 3.7343,
+      "width": 43.299,
+      "height": 24.0313
+    },
+    "nameSize": 9.1304,
+    "nameLines": [
+      "Bathroom"
+    ],
+    "state": "75%",
+    "stateSize": 14
+  }
+}

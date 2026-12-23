@@ -1,0 +1,67 @@
+{
+  "name": "strip-play-button",
+  "about": "A round button keeps its size and its touch area, and stands as far from the edge as the icon.",
+  "input": {
+    "device": "watch",
+    "size": {
+      "width": 100.5,
+      "height": 31.5
+    },
+    "colSpan": 6,
+    "rowSpan": 2,
+    "name": "Esszimmer",
+    "state": {
+      "kind": "word",
+      "word": "Off"
+    },
+    "hasIcon": true,
+    "centred": true,
+    "accessory": "playPause",
+    "keepsGlyph": false,
+    "textScale": 1,
+    "nameSize": 10
+  },
+  "letters": {
+    " ": 0.26,
+    "E": 0.62,
+    "O": 0.79,
+    "e": 0.6,
+    "f": 0.38,
+    "i": 0.27,
+    "m": 0.89,
+    "r": 0.4,
+    "s": 0.54,
+    "z": 0.55,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 3,
+      "y": 6.3528,
+      "width": 18.7945,
+      "height": 18.7945
+    },
+    "glyphSize": 17,
+    "drawsDisc": false,
+    "text": {
+      "x": 24.7945,
+      "y": 4.3705,
+      "width": 46.7055,
+      "height": 22.759
+    },
+    "nameSize": 8.6957,
+    "nameLines": [
+      "Esszimmer"
+    ],
+    "state": "Off",
+    "stateSize": 11,
+    "button": {
+      "x": 77.5,
+      "y": 5.75,
+      "width": 20,
+      "height": 20
+    }
+  }
+}

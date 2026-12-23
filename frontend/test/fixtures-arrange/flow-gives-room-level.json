@@ -1,0 +1,151 @@
+{
+  "name": "flow-gives-room-level",
+  "about": "A light's level beside the name: the level keeps the room it had, the name gets all that is given up, and the icon gets smaller as far as the name needs.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000902",
+    "entityId": "light.garage",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 5,
+    "rowSpan": 2,
+    "customLabel": "Garage",
+    "color": "#E0A030"
+  },
+  "states": {
+    "light.garage": {
+      "state": "on",
+      "attributes": {
+        "brightness": 230,
+        "supported_color_modes": [
+          "brightness"
+        ],
+        "color_mode": "brightness"
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 83.25,
+      "height": 31.5
+    },
+    "content": {
+      "x": 4,
+      "y": 2.25,
+      "width": 75.25,
+      "height": 27
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 74.25,
+      "height": 22.5
+    },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 12.2808,
+        "height": 12.2808
+      },
+      "name": {
+        "width": 34.4195,
+        "height": 11.6,
+        "size": 10
+      },
+      "state": {
+        "width": 28.1962,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "tr"
+    },
+    "order": [
+      "name",
+      "state",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl"
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "tr"
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "tr"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 3,
+          "y": 10.2236,
+          "width": 11.0527,
+          "height": 11.0527
+        },
+        "scale": 0.9,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 17.0527,
+          "y": 10.4878,
+          "width": 31.2281,
+          "height": 10.5244
+        },
+        "scale": 0.9073,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 56.5334,
+          "y": 9.8621,
+          "width": 23.7166,
+          "height": 11.7758
+        },
+        "scale": 0.8411,
+        "spot": "mr",
+        "align": "trailing",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

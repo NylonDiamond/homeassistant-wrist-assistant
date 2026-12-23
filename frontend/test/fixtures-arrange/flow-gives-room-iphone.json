@@ -1,0 +1,146 @@
+{
+  "name": "flow-gives-room-iphone",
+  "about": "The same beside a word on an iPhone tile, whose name goes down to 6 points first.",
+  "device": "iphone",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000904",
+    "entityId": "binary_sensor.entrance",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 5,
+    "rowSpan": 2,
+    "customLabel": "Entrance",
+    "color": "#E0A030"
+  },
+  "states": {
+    "binary_sensor.entrance": {
+      "state": "off",
+      "attributes": {
+        "device_class": "door"
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1.8537,
+  "input": {
+    "tile": {
+      "width": 79.3925,
+      "height": 27.8728
+    },
+    "content": {
+      "x": 4,
+      "y": 2.2298,
+      "width": 71.3925,
+      "height": 23.4132
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 70.3925,
+      "height": 18.8728
+    },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 12.2027,
+        "height": 12.2027
+      },
+      "name": {
+        "width": 42.3787,
+        "height": 11.6,
+        "size": 15
+      },
+      "state": {
+        "width": 35.5895,
+        "height": 13.2,
+        "size": 11
+      }
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "tr"
+    },
+    "order": [
+      "name",
+      "state",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl"
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "tr"
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "tr"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 3.75,
+          "y": 7.8351,
+          "width": 12.2027,
+          "height": 12.2027
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 20.4527,
+          "y": 10.4464,
+          "width": 25.5,
+          "height": 6.9799
+        },
+        "scale": 0.6017,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 50.4527,
+          "y": 9.265,
+          "width": 25.1898,
+          "height": 9.3428
+        },
+        "scale": 0.7078,
+        "spot": "mr",
+        "align": "trailing",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

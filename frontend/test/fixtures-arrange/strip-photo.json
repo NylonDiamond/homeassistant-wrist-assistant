@@ -1,0 +1,60 @@
+{
+  "name": "strip-photo",
+  "about": "A photo has no spare room round it, so it gets smaller as a disc does.",
+  "input": {
+    "device": "watch",
+    "size": {
+      "width": 66,
+      "height": 31.5
+    },
+    "colSpan": 4,
+    "rowSpan": 2,
+    "name": "Hallways",
+    "state": {
+      "kind": "word",
+      "word": "On"
+    },
+    "hasIcon": true,
+    "centred": true,
+    "accessory": "none",
+    "keepsGlyph": true,
+    "textScale": 1,
+    "nameSize": 9.5
+  },
+  "letters": {
+    " ": 0.26,
+    "H": 0.76,
+    "O": 0.79,
+    "a": 0.58,
+    "l": 0.27,
+    "n": 0.62,
+    "s": 0.54,
+    "w": 0.83,
+    "y": 0.57,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 3.0523,
+      "y": 5.75,
+      "width": 20,
+      "height": 20
+    },
+    "glyphSize": 17,
+    "drawsDisc": false,
+    "text": {
+      "x": 26.157,
+      "y": 4.6227,
+      "width": 36.7907,
+      "height": 22.2546
+    },
+    "nameSize": 8.2609,
+    "nameLines": [
+      "Hallways"
+    ],
+    "state": "On",
+    "stateSize": 11
+  }
+}

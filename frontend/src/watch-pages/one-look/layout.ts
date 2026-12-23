@@ -43,6 +43,7 @@ import {
   type StateFit,
   type StateLine,
   type TextMeasurer,
+  floor20,
 } from "./text.js";
 import { type OneLookGlyphGlow, type OneLookRGB, ONE_LOOK_NATIVE_GLOW } from "./colour.js";
 
@@ -194,6 +195,9 @@ export interface OneLookLayoutInput {
   readonly keepsGlyph: boolean;
   /** A light photo keeps a fixed value slot across brightness and Off. */
   readonly stablePhotoState?: StateLine;
+  /** A strip whose name would be cut gives up spare room first (`strip`). Off
+   * where only its sizes are read, for a layout of the tile's own. */
+  readonly givesWay: boolean;
   readonly style: OneLookTileStyle;
 }
 
@@ -218,6 +222,7 @@ export function oneLookLayoutInput(init: OneLookLayoutInputInit): OneLookLayoutI
     glyphIsPhoto: false,
     glyphIsCutout: false,
     keepsGlyph: false,
+    givesWay: true,
     style: ONE_LOOK_DEFAULT_STYLE,
     ...init,
   };
@@ -319,6 +324,14 @@ export const ONE_LOOK_ONE_LINE_HEIGHT = 1.18;
 export const ONE_LOOK_STRIP_ONE_LINE_HEIGHT = 1.16;
 /** A strip's state line height, as a share of the state's own. */
 export const ONE_LOOK_STRIP_STATE_SHARE = 0.96;
+/** How close a strip's sides, and its icon and its text, come before its name
+ * is cut. Its disc then shrinks to `oneLookTinyDiscFloor`. */
+export function oneLookStripLeastInset(device: OneLookDevice): number {
+  return device === "phone" ? 6 : 3;
+}
+export function oneLookStripLeastGap(device: OneLookDevice): number {
+  return device === "phone" ? 6 : 3;
+}
 /** Two lines on an unshrunk row may also try this share of its size. */
 export const ONE_LOOK_TWO_LINE_SHARE = 0.92;
 /** The gap kept between the text and the accessory, and the disc and it. */
@@ -504,9 +517,22 @@ export function resolveOneLookLayout(given: OneLookLayoutInput | OneLookLayoutIn
     const layout = s.mode === "stacked" ? stacked(input, fitter, s)
       : s.mode === "strip" ? strip(input, fitter, s)
       : centred(input, fitter, s);
-    if (fits(layout, fitter)) return keepScales(layout, input);
+    if (!fits(layout, fitter)) continue;
+    return keepScales(gaveWay(layout, input, fitter, s), input);
   }
   return keepScales(compact(input, fitter), input);
+}
+
+/** The strip a tile has, or with its name cut the one that gives way for it
+ * (`strip`). Only the layout chosen anyway gives way, so no tile with its name
+ * whole changes. A state that was dropped comes back when it fits now. */
+function gaveWay(layout: Unscaled, input: OneLookLayoutInput, fitter: OneLookTextFitter, s: Step): Unscaled {
+  const isWhole = (l: Unscaled) => l.name.lines.join(" ") === input.name;
+  if (layout.mode !== "strip" || !input.givesWay || isWhole(layout)) return layout;
+  const roomier = (s.withState ? [s] : [{ ...s, withState: true }, s])
+    .map((way) => strip(input, fitter, way, true))
+    .filter((l) => fits(l, fitter));
+  return roomier.find(isWhole) ?? roomier[0] ?? layout;
 }
 
 type Unscaled = Omit<OneLookLayout, "textScale" | "nameScale" | "stateScale" | "stateSize" | "glyphExtent">;
@@ -1073,12 +1099,21 @@ export function oneLookOldPlaceGlyph(given: {
 
 // Strip (the mock, under 4 rows)
 
-function strip(input: OneLookLayoutInput, fitter: OneLookTextFitter, s: Step): Unscaled {
+/**
+ * `givesWay`: a strip's name is not cut while the tile has room to spare. When
+ * it would be at its smallest size, the sides and the gap beside the icon get
+ * smaller, by as much as the name needs, then the icon's box does (a bare icon
+ * first loses only the margin round it). A name that is too long even so has
+ * all of that and is cut. But a name of two words or more that is held to one
+ * line, in room enough for each of its halves, then leaves the tile as it was.
+ */
+function strip(input: OneLookLayoutInput, fitter: OneLookTextFitter, s: Step, givesWay = false): Unscaled {
   const m = fitter.metrics;
   const w = input.size.width, h = input.size.height;
   let base = rowBase(input, m);
   const hasIcon = s.hasIcon;
   const sInset = input.device === "phone" ? Math.max(8, h * 0.16) : Math.max(4, h * 0.12);
+  let side = sInset;
 
   let box = 0;
   let glyph = 0;
@@ -1099,37 +1134,69 @@ function strip(input: OneLookLayoutInput, fitter: OneLookTextFitter, s: Step): U
       drawsDisc = false;
     }
   }
-  const lead = hasIcon ? box + m.stripGap : 0;
+  let gap = hasIcon ? m.stripGap : 0;
 
   const accessory = input.accessory;
   const accSize = oneLookAccessorySize(accessory, m, input.style.accessoryScale);
-  const avail = w - 2 * sInset - lead - (accessory === "none" ? 0 : accSize.width + ONE_LOOK_ACCESSORY_GAP);
+  let avail = w - 2 * side - box - gap - (accessory === "none" ? 0 : accSize.width + ONE_LOOK_ACCESSORY_GAP);
 
-  const state = s.withState ? fitter.fitState(input.state, avail, input.colSpan) : undefined;
-  const stateLH = (state?.lineHeight ?? 0) * ONE_LOOK_STRIP_STATE_SHARE;
+  let state = s.withState ? fitter.fitState(input.state, avail, input.colSpan) : undefined;
+  let stateLH = (state?.lineHeight ?? 0) * ONE_LOOK_STRIP_STATE_SHARE;
   if (s.shrinksNameForState === true) base = Math.max(m.nameMin, Math.min(base, (h - stateLH) / ONE_LOOK_STRIP_ONE_LINE_HEIGHT));
   let two: number | undefined;
   for (const size of twoSizes(base, m)) {
     if (h - sInset >= 2 * size * ONE_LOOK_TWO_LINE_HEIGHT + stateLH) { two = size; break; }
   }
-  const fit = input.name === "" ? emptyName(base) : clipped(fitter.fitName(input.name, avail, two, base), avail, fitter);
+  let fit = input.name === "" ? emptyName(base) : clipped(fitter.fitName(input.name, avail, two, base), avail, fitter);
+  if (givesWay) {
+    const whole = fitter.wholeName(input.name, two, base);
+    const spareSide = Math.max(0, side - oneLookStripLeastInset(input.device));
+    const spareGap = Math.max(0, gap - oneLookStripLeastGap(input.device));
+    const bare = !drawsDisc && !input.keepsGlyph;
+    const spareBox = Math.max(0, box - oneLookTinyDiscFloor(input.device) * (bare ? ONE_LOOK_BARE_GLYPH_SHARE : 1));
+    const spare = 2 * spareSide + spareGap;
+    const canBeWhole = whole.room <= avail + spare + spareBox + 0.001;
+    if (canBeWhole || whole.half > avail) {
+      const give = clamp(whole.room - avail, 0, spare + spareBox);
+      const share = spare > 0 ? Math.min(1, give / spare) : 0;
+      side -= spareSide * share;
+      gap -= spareGap * share;
+      const smaller = box - Math.max(0, give - spare);
+      glyph = bare ? Math.min(glyph, smaller) : box > 0 ? glyph * (smaller / box) : glyph;
+      box = smaller;
+      avail += give;
+      fit = canBeWhole
+        ? { size: Math.max(whole.size, Math.min(two ?? 0, floor20(whole.size * avail / whole.room))), lines: whole.lines }
+        : clipped(fitter.fitName(input.name, avail, two, base), avail, fitter);
+      // A word the narrower text had no room for comes back where there is
+      // height for it under the name.
+      const wider = s.withState ? fitter.fitState(input.state, avail, input.colSpan) : undefined;
+      const widerLH = (wider?.lineHeight ?? 0) * ONE_LOOK_STRIP_STATE_SHARE;
+      const isTwo = fit.lines.length > 1;
+      const high = isTwo ? 2 * fit.size * ONE_LOOK_TWO_LINE_HEIGHT : fit.size * ONE_LOOK_STRIP_ONE_LINE_HEIGHT;
+      if (state !== undefined || high + widerLH <= (isTwo ? h - sInset : h)) {
+        state = wider;
+        stateLH = widerLH;
+      }
+    }
+  }
   const nameLH = fit.size * (fit.lines.length > 1 ? ONE_LOOK_TWO_LINE_HEIGHT : ONE_LOOK_STRIP_ONE_LINE_HEIGHT);
   const textH = fit.lines.length * nameLH + stateLH;
 
   const accRect: OneLookRect | undefined = accessory === "none" ? undefined
-    : { x: w - sInset - accSize.width, y: (h - accSize.height) / 2, width: accSize.width, height: accSize.height };
+    : { x: w - side - accSize.width, y: (h - accSize.height) / 2, width: accSize.width, height: accSize.height };
   return {
     mode: "strip",
     size: input.size,
-    insetH: sInset,
+    insetH: side,
     insetV: sInset,
-    discRect: { x: sInset, y: (h - box) / 2, width: box, height: box },
+    discRect: { x: side, y: (h - box) / 2, width: box, height: box },
     drawsDisc,
     glyphSize: glyph,
     accessory,
     accessoryRect: accRect,
     accessoryHitRect: accRect === undefined ? undefined : hitRect(accRect, accessory, input.size, m),
-    textOrigin: { x: sInset + lead, y: (h - textH) / 2 },
+    textOrigin: { x: side + box + gap, y: (h - textH) / 2 },
     textWidth: avail,
     textHeight: textH,
     name: fit,

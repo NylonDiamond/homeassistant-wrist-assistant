@@ -1,0 +1,64 @@
+{
+  "name": "strip-iphone-numbers",
+  "about": "The iPhone's own numbers, which no tile is drawn with while an iPhone draws the watch's.",
+  "input": {
+    "device": "phone",
+    "size": {
+      "width": 118,
+      "height": 62
+    },
+    "colSpan": 4,
+    "rowSpan": 2,
+    "name": "Entrance",
+    "state": {
+      "kind": "word",
+      "word": "Closed"
+    },
+    "hasIcon": true,
+    "centred": true,
+    "accessory": "none",
+    "keepsGlyph": false,
+    "textScale": 1,
+    "nameSize": 15.5
+  },
+  "letters": {
+    " ": 0.26,
+    "C": 0.75,
+    "E": 0.62,
+    "a": 0.58,
+    "c": 0.58,
+    "d": 0.63,
+    "e": 0.6,
+    "l": 0.27,
+    "n": 0.62,
+    "o": 0.61,
+    "r": 0.4,
+    "s": 0.54,
+    "t": 0.37,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 8.5195,
+      "y": 9.92,
+      "width": 42.16,
+      "height": 42.16
+    },
+    "glyphSize": 35.836,
+    "drawsDisc": false,
+    "text": {
+      "x": 59.8932,
+      "y": 15.8872,
+      "width": 49.5872,
+      "height": 30.2256
+    },
+    "nameSize": 11.16,
+    "nameLines": [
+      "Entrance"
+    ],
+    "state": "Closed",
+    "stateSize": 14.4
+  }
+}

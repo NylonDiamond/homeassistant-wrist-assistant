@@ -1,0 +1,146 @@
+{
+  "name": "flow-gives-room-vacuum",
+  "about": "The same on a tile of three by two cells, where all three parts are smaller.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000901",
+    "entityId": "vacuum.robot",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 3,
+    "rowSpan": 2,
+    "customLabel": "Vacuum",
+    "color": "#E0A030"
+  },
+  "states": {
+    "vacuum.robot": {
+      "state": "docked",
+      "attributes": {}
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 48.75,
+      "height": 31.5
+    },
+    "content": {
+      "x": 4,
+      "y": 2.25,
+      "width": 40.75,
+      "height": 27
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 39.75,
+      "height": 22.5
+    },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 13.8159,
+        "height": 13.8159
+      },
+      "name": {
+        "width": 31.1411,
+        "height": 9.28,
+        "size": 8
+      },
+      "state": {
+        "width": 39.0968,
+        "height": 13.2,
+        "size": 11
+      }
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "bl"
+    },
+    "order": [
+      "name",
+      "state",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl",
+        "scale": 0.8
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "ml",
+        "dy": 0.12
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "bl"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 3.25,
+          "y": 9.9473,
+          "width": 11.6054,
+          "height": 11.6054
+        },
+        "scale": 0.84,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 18.3554,
+          "y": 6.5201,
+          "width": 26.1585,
+          "height": 7.7952
+        },
+        "scale": 0.84,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 18.3554,
+          "y": 15.8153,
+          "width": 27.1446,
+          "height": 9.1647
+        },
+        "scale": 0.6943,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

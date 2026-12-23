@@ -1,0 +1,65 @@
+{
+  "name": "strip-large-text-cut",
+  "about": "A longer word in larger text: the name is cut with all given up, and the level stays.",
+  "input": {
+    "device": "watch",
+    "size": {
+      "width": 83.25,
+      "height": 31.5
+    },
+    "colSpan": 5,
+    "rowSpan": 2,
+    "name": "Waschmaschine",
+    "state": {
+      "kind": "number",
+      "figure": "80",
+      "unit": "%"
+    },
+    "hasIcon": true,
+    "centred": true,
+    "accessory": "none",
+    "keepsGlyph": false,
+    "textScale": 1.3,
+    "nameSize": 10
+  },
+  "letters": {
+    "0": 0.65,
+    "8": 0.65,
+    " ": 0.26,
+    "%": 0.82,
+    "W": 1.03,
+    "a": 0.58,
+    "c": 0.58,
+    "e": 0.6,
+    "h": 0.62,
+    "i": 0.27,
+    "m": 0.89,
+    "n": 0.62,
+    "s": 0.54,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 3,
+      "y": 9.8,
+      "width": 11.9,
+      "height": 11.9
+    },
+    "glyphSize": 11.9,
+    "drawsDisc": false,
+    "text": {
+      "x": 17.9,
+      "y": 0.4575,
+      "width": 62.35,
+      "height": 30.585
+    },
+    "nameSize": 11.3043,
+    "nameLines": [
+      "Waschm…"
+    ],
+    "state": "80%",
+    "stateSize": 18.2
+  }
+}

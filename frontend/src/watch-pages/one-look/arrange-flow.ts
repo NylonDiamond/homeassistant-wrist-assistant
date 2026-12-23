@@ -42,6 +42,15 @@ export const FLOW_NAME_MIN = 9;
 export const FLOW_ONE_LINE = 0.88;
 /** How narrow a name may be cut. */
 export const FLOW_NAME_ROOM = 24;
+/** How close a short tile's sides, its icon and its words, and two places
+ * beside each other come before its name is cut, in `FLOW_GIVE_STEPS` steps;
+ * then its icon gets smaller by a twentieth at a time, to 70% and no smaller
+ * than `FLOW_GIVE_ICON` points. */
+export const FLOW_GIVE_SIDE = 3;
+export const FLOW_GIVE_GAP = 3;
+export const FLOW_GIVE_STEPS = 4;
+export const FLOW_GIVE_ICON_STEPS = 6;
+export const FLOW_GIVE_ICON = 8.5;
 /** How far the value and the note shrink alone when they are too wide. */
 export const FLOW_STATE_LEAST = 0.7;
 export const FLOW_NOTE_LEAST = 0.8;
@@ -75,6 +84,9 @@ export interface FlowInput {
   frame: OneLookRect;
   /** A short tile: three places, the icon beside the words. */
   low: boolean;
+  /** A short tile whose room and icon stay as they are when its name is cut: a
+   * player, whose title changes with what plays. */
+  still?: boolean;
   /** A round button standing in the content, which the parts keep clear of. */
   button?: OneLookRect;
   /** The parts the tile has now, hidden ones left out. */
@@ -179,11 +191,40 @@ function touches(a: OneLookRect, b: OneLookRect): boolean {
 
 type PlacedParts = Partial<Record<FlowPart, FlowPlaced>>;
 
+/** A try that fits, and what it was made with. */
+interface Try { out: PlacedParts; k: (p: FlowPart) => number; wrapped: readonly FlowPart[] }
+
+/** What a short tile gives up at step `n` of `FLOW_GIVE_STEPS` +
+ * `FLOW_GIVE_ICON_STEPS` for a name that would be cut: the room its sides
+ * leave, its gaps, and its icon's scale. */
+function given(input: FlowInput, k: (p: FlowPart) => number, n: number): Given {
+  const near = Math.min(1, n / FLOW_GIVE_STEPS);
+  const { x, width } = input.content;
+  // Only a room in the middle of the tile gets wider: beside buttons its side
+  // is theirs.
+  const inMiddle = Math.abs(input.tile.width - x - width - x) < 0.01;
+  const side = inMiddle ? Math.max(0, x - FLOW_GIVE_SIDE) * near : 0;
+  const icon = input.parts.icon;
+  const own = k("icon");
+  const least = icon === undefined ? own : Math.min(own, FLOW_GIVE_ICON / Math.max(icon.width, icon.height));
+  const share = 1 - Math.max(0, n - FLOW_GIVE_STEPS) / 20;
+  return {
+    content: { ...input.content, x: x - side, width: width + 2 * side },
+    iconGap: FLOW_ICON_GAP - (FLOW_ICON_GAP - FLOW_GIVE_GAP) * near,
+    rowGap: FLOW_ROW_GAP - (FLOW_ROW_GAP - FLOW_GIVE_GAP) * near,
+    k: (p) => (p === "icon" ? Math.max(least, own * share) : k(p)),
+  };
+}
+
+interface Given { content: OneLookRect; iconGap: number; rowGap: number; k: (p: FlowPart) => number }
+
 /** One try: every part at its scale `k`, those in `wrapped` on two lines,
- * placed, or undefined when it does not fit. */
-function attempt(input: FlowInput, groups: readonly Group[], k: (p: FlowPart) => number, wrapped: readonly FlowPart[] = []): PlacedParts | undefined {
+ * placed, or undefined when it does not fit. At step `give` of giving way for
+ * the name, the other places keep the width they had in `before`. */
+function attempt(input: FlowInput, groups: readonly Group[], asIs: (p: FlowPart) => number, wrapped: readonly FlowPart[] = [], give = 0, before?: PlacedParts): PlacedParts | undefined {
   const { low } = input;
-  let content = input.content;
+  const { k, iconGap, rowGap, ...room } = given(input, asIs, give);
+  let content = room.content;
   const button = input.button;
   if (low && button !== undefined) content = besideButton(content, button);
   const natural = (p: FlowPart): FlowNatural => (wrapped.includes(p) ? onTwo(input.parts[p]!) : input.parts[p]!);
@@ -194,12 +235,13 @@ function attempt(input: FlowInput, groups: readonly Group[], k: (p: FlowPart) =>
     let want = 0, least = 0;
     for (const p of g.texts) {
       const slot = slotOf(p);
-      want = Math.max(want, slot);
+      const had = g.texts.includes("name") ? undefined : before?.[p];
+      want = Math.max(want, had === undefined ? slot : Math.min(slot, slot * had.scale / k(p)));
       const own = slot * leastShare(p, natural(p), k(p));
       least = Math.max(least, p === "name" ? Math.min(own, FLOW_NAME_ROOM) : own);
     }
     if (!low) return [Math.max(icon, want), Math.max(icon, least)];
-    const lead = icon === 0 || g.texts.length === 0 ? icon : icon + FLOW_ICON_GAP;
+    const lead = icon === 0 || g.texts.length === 0 ? icon : icon + iconGap;
     return [lead + want, lead + least];
   };
   const limits = new Map<Group, number>();
@@ -215,7 +257,7 @@ function attempt(input: FlowInput, groups: readonly Group[], k: (p: FlowPart) =>
     const none: [number, number] = [0, 0];
     if (centre === undefined) {
       const both = left !== undefined && right !== undefined;
-      const shared = flowShare(x1 - x0 - (both ? FLOW_ROW_GAP : 0), left === undefined ? none : span(left), right === undefined ? none : span(right));
+      const shared = flowShare(x1 - x0 - (both ? rowGap : 0), left === undefined ? none : span(left), right === undefined ? none : span(right));
       if (shared === undefined) return undefined;
       if (left !== undefined) limits.set(left, shared[0]);
       if (right !== undefined) limits.set(right, shared[1]);
@@ -230,7 +272,7 @@ function attempt(input: FlowInput, groups: readonly Group[], k: (p: FlowPart) =>
         limits.set(centre, own[0]);
         continue;
       }
-      const half = Math.min(mid - x0, x1 - mid) - FLOW_ROW_GAP;
+      const half = Math.min(mid - x0, x1 - mid) - rowGap;
       const shared = flowShare(half, [c[0] / 2, c[1] / 2], [Math.max(l[0], r[0]), Math.max(l[1], r[1])]);
       if (shared === undefined) return undefined;
       limits.set(centre, shared[0] * 2);
@@ -243,7 +285,7 @@ function attempt(input: FlowInput, groups: readonly Group[], k: (p: FlowPart) =>
   for (const g of groups) {
     const icon = g.icon === undefined ? 0 : natural(g.icon).width * k(g.icon);
     if (g.icon !== undefined) sizes[g.icon] = { width: icon, height: natural(g.icon).height * k(g.icon), scale: k(g.icon), slot: icon, cut: false };
-    const room = limits.get(g)! - (low && g.icon !== undefined && g.texts.length > 0 ? icon + FLOW_ICON_GAP : 0);
+    const room = limits.get(g)! - (low && g.icon !== undefined && g.texts.length > 0 ? icon + iconGap : 0);
     for (const p of g.texts) sizes[p] = across(p, natural(p), k(p), room);
   }
   const heightOf = (g: Group): number => {
@@ -268,12 +310,12 @@ function attempt(input: FlowInput, groups: readonly Group[], k: (p: FlowPart) =>
     if (low && g.icon !== undefined) {
       const icon = sizes[g.icon]!;
       const words = g.texts.length === 0 ? 0 : Math.max(...g.texts.map((p) => sizes[p]!.slot));
-      const wide = icon.width + (words === 0 ? 0 : FLOW_ICON_GAP + words);
+      const wide = icon.width + (words === 0 ? 0 : iconGap + words);
       const x = g.col === "l" ? x0 : g.col === "r" ? x1 - wide : mid - wide / 2;
       box = [x, x + wide];
       const ix = g.col === "r" ? x + wide - icon.width : x;
       set(g.icon, ix, top + (h - icon.height) / 2);
-      const a = g.col === "r" ? x : x + icon.width + FLOW_ICON_GAP;
+      const a = g.col === "r" ? x : x + icon.width + iconGap;
       let y = top + (h - stackHeight(g.texts.map((p) => sizes[p]!.height))) / 2;
       for (const p of g.texts) {
         set(p, at(sizes[p]!.width, a, a + words), y);
@@ -414,7 +456,9 @@ function placeFree(input: FlowInput, part: FlowPart, natural: FlowNatural, entry
  * 4. A name or a note that one line would shrink under 88%, or cut, goes on
  *    two lines where it is bigger so. For a name that would be cut the others
  *    give way: they get smaller to 80%, and the note is left out.
- * 5. A tile too small even so shows its icon and one text, and at the last
+ * 5. A short tile whose name is cut even so gives up spare room for it: its
+ *    sides and its gaps, then some of its icon.
+ * 6. A tile too small even so shows its icon and one text, and at the last
  *    one part alone.
  */
 export function flowLayout(input: FlowInput, flow: TileFlow): FlowLayout {
@@ -446,7 +490,28 @@ function tried(input: FlowInput, stacked: readonly FlowPart[], asked: (p: FlowPa
     }
     return groups;
   };
-  const ladder = (parts: readonly FlowPart[], shrink: number): PlacedParts | undefined => {
+  /** A short tile's layout with the name cut, once it has given up what the
+   * name needs: the first step it is whole at, else the last, where more of
+   * the name is read. A name held to one line for want of height, in room
+   * enough for each of its halves, gives up nothing when that does not make it
+   * whole. */
+  const gaveWay = (groups: readonly Group[], tried: Try): PlacedParts => {
+    const { out, k, wrapped } = tried;
+    if (!input.low || input.still === true || out.name?.cut !== true) return out;
+    const two = input.parts.name!.two;
+    const ways = two !== undefined && !wrapped.includes("name") ? [wrapped, ["name", ...wrapped] as const] : [wrapped];
+    const last = FLOW_GIVE_STEPS + FLOW_GIVE_ICON_STEPS;
+    for (let give = 1; give <= last; give++) {
+      for (const way of ways) {
+        const placed = attempt(input, groups, k, way, give, out);
+        if (placed !== undefined && !placed.name!.cut) return placed;
+      }
+    }
+    if (two !== undefined && out.name.lines !== 2 && two.width * out.name.scale <= out.name.rect.width) return out;
+    const wide = attempt(input, groups, k, wrapped, last, out);
+    return wide !== undefined && wide.name!.rect.width > out.name.rect.width + FLOW_SLACK ? wide : out;
+  };
+  const ladder = (parts: readonly FlowPart[], shrink: number, gives = false): PlacedParts | undefined => {
     const groups = groupsOf(parts);
     const steps: ((p: FlowPart) => number)[] = [];
     for (let i = parts.some((p) => asked(p) > 1) ? 0 : FLOW_GROW_STEPS; i <= FLOW_GROW_STEPS; i++) {
@@ -471,23 +536,25 @@ function tried(input: FlowInput, stacked: readonly FlowPart[], asked: (p: FlowPa
         two !== undefined && wrapped.every((p) => betterOnTwo(input.parts[p]!, drawnOf(one[p]!), drawnOf(two[p]!)));
       if (better(early, ["name"])) return early;
       const long = name && poor("name"), wordy = note && poor("note");
-      if (!long && !wordy) return one;
-      let cut: PlacedParts | undefined;
+      const done = (tried: Try): PlacedParts => (gives ? gaveWay(groups, tried) : tried.out);
+      const asOne: Try = { out: one, k, wrapped: [] };
+      if (!long && !wordy) return done(asOne);
+      let cut: Try | undefined;
       for (const wrapped of [...(long && wordy ? [["name", "note"] as const] : []), ...(long ? [["name"] as const] : []), ...(wordy ? [["note"] as const] : [])]) {
         const two = attempt(input, groups, k, wrapped);
         if (!better(two, wrapped)) continue;
         if (two.name?.cut !== true) return two;
-        cut ??= two;
+        cut ??= { out: two, k, wrapped };
       }
       // The others get smaller only for a name that would be cut.
-      if (!long || !one.name!.cut) return cut ?? one;
+      if (!long || !one.name!.cut) return done(cut ?? asOne);
       for (const smaller of steps.slice(i + 1, soft)) {
         const two = attempt(input, groups, smaller, ["name"]);
         if (!better(two, ["name"])) continue;
         if (!two.name!.cut) return two;
-        cut ??= two;
+        cut ??= { out: two, k: smaller, wrapped: ["name"] };
       }
-      return cut ?? one;
+      return done(cut ?? asOne);
     }
     return early;
   };
@@ -509,12 +576,12 @@ function tried(input: FlowInput, stacked: readonly FlowPart[], asked: (p: FlowPa
       const whole = ladder(sets[1]!, shrinkOf(1));
       if (whole?.name?.lines === 2 && !whole.name.cut) return whole;
     }
-    return out;
+    return out.name?.cut === true ? ladder(sets[i]!, shrinkOf(i), true) ?? out : out;
   }
   // One text: the name, or the value where the key makes it the bigger.
   const text = texts.includes("name") && !(texts.includes("state") && asked("state") > asked("name")) ? "name" : texts.includes("state") ? "state" : texts[0];
   if (icon && text !== undefined && texts.length > 1) {
-    const out = ladder(["icon", text], FLOW_SHRINK_HARD);
+    const out = ladder(["icon", text], FLOW_SHRINK_HARD, true);
     if (out !== undefined) return out;
   }
   const alone: FlowPart = text === undefined || (icon && (iconLeads || input.parts.icon!.keep === true)) ? "icon" : text;

@@ -1,0 +1,60 @@
+{
+  "name": "strip-vacuum",
+  "about": "A higher strip has more at its sides to give.",
+  "input": {
+    "device": "watch",
+    "size": {
+      "width": 66,
+      "height": 48.75
+    },
+    "colSpan": 4,
+    "rowSpan": 3,
+    "name": "Vacuum",
+    "state": {
+      "kind": "word",
+      "word": "Docked"
+    },
+    "hasIcon": true,
+    "centred": true,
+    "accessory": "none",
+    "keepsGlyph": false,
+    "textScale": 1,
+    "nameSize": 9
+  },
+  "letters": {
+    " ": 0.26,
+    "D": 0.74,
+    "V": 0.73,
+    "a": 0.58,
+    "c": 0.58,
+    "d": 0.63,
+    "e": 0.6,
+    "k": 0.57,
+    "m": 0.89,
+    "o": 0.61,
+    "u": 0.62,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 4.8692,
+      "y": 14.375,
+      "width": 20,
+      "height": 20
+    },
+    "glyphSize": 17,
+    "drawsDisc": false,
+    "text": {
+      "x": 29.181,
+      "y": 19.8359,
+      "width": 31.9498,
+      "height": 9.0783
+    },
+    "nameSize": 7.8261,
+    "nameLines": [
+      "Vacuum"
+    ]
+  }
+}

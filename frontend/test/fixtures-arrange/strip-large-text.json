@@ -1,0 +1,63 @@
+{
+  "name": "strip-large-text",
+  "about": "Larger text: the smallest size is larger too, so more is given up. The level stays.",
+  "input": {
+    "device": "watch",
+    "size": {
+      "width": 83.25,
+      "height": 31.5
+    },
+    "colSpan": 5,
+    "rowSpan": 2,
+    "name": "Entrance",
+    "state": {
+      "kind": "number",
+      "figure": "80",
+      "unit": "%"
+    },
+    "hasIcon": true,
+    "centred": true,
+    "accessory": "none",
+    "keepsGlyph": false,
+    "textScale": 1.3,
+    "nameSize": 10.5
+  },
+  "letters": {
+    "0": 0.65,
+    "8": 0.65,
+    " ": 0.26,
+    "%": 0.82,
+    "E": 0.62,
+    "a": 0.58,
+    "c": 0.58,
+    "e": 0.6,
+    "n": 0.62,
+    "r": 0.4,
+    "t": 0.37,
+    "…": 0.86,
+    "default": 0.6
+  },
+  "expected": {
+    "mode": "strip",
+    "icon": {
+      "x": 3.3775,
+      "y": 5.75,
+      "width": 20,
+      "height": 20
+    },
+    "glyphSize": 17,
+    "drawsDisc": false,
+    "text": {
+      "x": 27.1325,
+      "y": 0.1297,
+      "width": 52.74,
+      "height": 31.2407
+    },
+    "nameSize": 11.8696,
+    "nameLines": [
+      "Entrance"
+    ],
+    "state": "80%",
+    "stateSize": 18.2
+  }
+}
