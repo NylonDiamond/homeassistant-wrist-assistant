@@ -56,6 +56,7 @@ import {
   type LibraryKind,
   type LibraryListKind,
   type LibraryMenuCopyReply,
+  type LibraryItemReply,
   type LibraryItemSaveReply,
   type LibraryMenuCreateReply,
   type LibraryObject,
@@ -68,8 +69,10 @@ import {
   copyLibraryPageToKind,
   createLibraryItem,
   createLibraryMenu,
+  COPY_TO_KIND_UNSUPPORTED_TEXT,
   FORK_UNSUPPORTED_TEXT,
   deleteLibraryItem,
+  fetchLibraryItem,
   fetchLibrarySummary,
   forkLibraryPage,
   libraryErrorCode,
@@ -491,8 +494,15 @@ export class LibraryStore {
 
   /** A copy of a page for the other kind of device, made once
    * (`copyLibraryPageToKind`). */
-  copyToKind(itemId: string, deviceKind: DeviceKind, options: { name?: string; ownerIds?: readonly string[] } = {}): Promise<LibraryWrite<LibraryCopyToKindReply>> {
-    return this.write(undefined, undefined, undefined, () => copyLibraryPageToKind(this.hass, itemId, deviceKind, options));
+  async copyToKind(itemId: string, deviceKind: DeviceKind, options: { name?: string; ownerIds?: readonly string[] } = {}): Promise<LibraryWrite<LibraryCopyToKindReply>> {
+    const result = await this.write(undefined, undefined, undefined, () => copyLibraryPageToKind(this.hass, itemId, deviceKind, options));
+    return !result.ok && result.code === "unknown_command" ? { ...result, text: COPY_TO_KIND_UNSUPPORTED_TEXT } : result;
+  }
+
+  /** One item as Home Assistant holds it now, whole. It throws a refusal as
+   * it came, as `saveItem` does. */
+  readItem(kind: LibraryKind, itemId: string): Promise<LibraryItemReply> {
+    return fetchLibraryItem(this.hass, kind, itemId);
   }
 
   /** Make a copy of a page for some of the devices that have it

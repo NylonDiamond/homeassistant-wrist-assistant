@@ -4,10 +4,13 @@
 // each device's complications.
 
 import type { HassLike, OwnerSummary } from "../src/ha-api.js";
-import type { LibrarySummary, MenuUnit } from "../src/library/client.js";
+import type { DeviceKind, LibrarySummary, MenuUnit } from "../src/library/client.js";
 import { newWatchPage } from "../src/watch-pages/edit.js";
 import type { JsonObject } from "../src/watch-pages/model.js";
 import { CHEN, JESSE, PAGE1, PHONE, summary } from "./library-fixture.js";
+
+/** The library's key of the iPhone's half of New Page 1 (`kindSummary`). */
+export const PAGE1_PHONE = "DDDD0000-0000-4000-8000-000000000003";
 
 export type Msg = Record<string, unknown>;
 
@@ -39,10 +42,22 @@ export const OWNERS = [
 
 const up = (id: string) => id.toUpperCase();
 
-export function fakeHome(admin = true) {
+/** The fixture's library after the update: each page for one kind, New Page 1
+ * split into the watch's, under its old key, and the iPhone's
+ * (`PAGE1_PHONE`), which both keep the page's id. */
+export function kindSummary(): LibrarySummary {
+  const s = summary();
+  for (const [id, entry] of Object.entries(s.pages)) Object.assign(entry, { page_id: id, device_kind: "watch" });
+  const both = s.pages[PAGE1]!;
+  s.pages[PAGE1_PHONE] = { item: structuredClone(both.item), owners: [PHONE], page_id: PAGE1, device_kind: "iphone" };
+  both.owners = [JESSE];
+  s.picks[PHONE]!.pages = [{ id: PAGE1_PHONE }];
+  return s;
+}
+
+export function fakeHome(admin = true, lib: LibrarySummary = summary()) {
   // A connection of its own, so each test has its own library store.
   const n = ++made;
-  const lib: LibrarySummary = summary();
   const held = new Map<string, HeldRecord>();
   const complications = new Map<string, { id: string; revision: number; document: JsonObject; deleted?: boolean }[]>();
   const sent: Msg[] = [];
@@ -113,7 +128,7 @@ export function fakeHome(admin = true) {
           return { document: { schemaVersion: 1, quickAction: {}, entityRadial: {}, pageSwitcher: {}, ...structuredClone(menu.sections) }, revision, name: menu.name };
         }
         const list = kind === "pages" ? "pages" : "statusPages";
-        return { document: { schemaVersion: 1, [list]: [structuredClone(lib[kind][key]!.item)] }, revision };
+        return { document: { schemaVersion: 1, [list]: [structuredClone(lib[kind][key]!.item)] }, revision, ...(kind === "pages" ? { name: String((lib.pages[key]!.item as JsonObject).name ?? "") } : {}) };
       }
       const document = msg.document as JsonObject;
       if (msg.base_revision !== revision) {
@@ -127,12 +142,13 @@ export function fakeHome(admin = true) {
         menu.sections = sections as JsonObject;
       } else {
         const pages = document[kind === "pages" ? "pages" : "statusPages"];
-        if (!Array.isArray(pages) || pages.length !== 1 || up(String((pages[0] as JsonObject).id)) !== up(key)) {
+        if (!Array.isArray(pages) || pages.length !== 1 || up(String((pages[0] as JsonObject).id)) !== up(lib[kind][key]!.page_id ?? key)) {
           throw { code: "invalid", message: "the document must hold this item alone" };
         }
         const { isHidden: _hidden, ...item } = structuredClone(pages[0] as JsonObject);
-        if (JSON.stringify({ ...item, id: key }) === JSON.stringify(lib[kind][key]!.item)) return { revision };
-        lib[kind][key]!.item = { ...item, id: key };
+        const id = lib[kind][key]!.page_id ?? key;
+        if (JSON.stringify({ ...item, id }) === JSON.stringify(lib[kind][key]!.item)) return { revision };
+        lib[kind][key]!.item = { ...item, id };
       }
       itemRevisions.set(`${kind}/${up(key)}`, revision + 1);
       // Every device that picks it is written again, as Home Assistant does.
@@ -217,8 +233,27 @@ export function fakeHome(admin = true) {
       const page = Array.isArray(pages) && pages.length === 1 ? (pages[0] as JsonObject) : undefined;
       const id = typeof page?.id === "string" ? page.id : "";
       if (page === undefined || id === "" || itemKeyOf(kind, id) !== undefined) throw { code: "invalid", message: "the document must hold one new page" };
-      lib[kind][id] = { item: structuredClone(page), owners: [] };
+      lib[kind][id] = { item: structuredClone(page), owners: [], ...(msg.device_kind === undefined ? {} : { device_kind: msg.device_kind as DeviceKind, page_id: id }) };
       return { id, revision: 1 };
+    }
+    if (type === "wrist_assistant/library/copy_to_kind") {
+      // The tiles go as they are; the real rules are `library.py`'s.
+      const key = itemKeyOf("pages", msg.item_id as string);
+      if (key === undefined) throw { code: "not_found", message: "no such item" };
+      const kind = msg.device_kind as DeviceKind;
+      const from = lib.pages[key]!;
+      if (from.device_kind === kind) throw { code: "wrong_kind", message: "the page is for that kind already" };
+      const id = `C0DE0000-0000-4000-8000-${String(n).padStart(6, "0")}${String(Object.keys(lib.pages).length).padStart(6, "0")}`;
+      const tiles = ((from.item as JsonObject).items ?? []) as JsonObject[];
+      const out = (t: JsonObject) => kind === "watch" && String(t.entityId).startsWith("map.");
+      const owners = sortOwners((msg.owner_ids as string[] | undefined) ?? []);
+      lib.pages[id] = {
+        item: { ...structuredClone(from.item), id, items: structuredClone(tiles.filter((t) => !out(t))), ...(typeof msg.name === "string" ? { name: msg.name } : {}) },
+        owners, device_kind: kind, page_id: id,
+      };
+      for (const o of owners) ((lib.picks[o] ??= {}).pages ??= []).push({ id });
+      for (const o of Object.keys(lib.picks)) materialise(o);
+      return { id, page_id: id, revision: 1, left_out: tiles.filter(out).map(() => ({ name: "Map", reason: "The watch cannot show this tile" })) };
     }
     if (type === "wrist_assistant/library/menus/create") {
       // A menu on no device is an administrator's. A person's own device may

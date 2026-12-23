@@ -74,6 +74,23 @@ export function deviceWord(kind: LinkDevice["kind"], platform?: DevicePlatform |
   return nounFor(kind, platform);
 }
 
+/** What the home calls its phones or its watches where a line names a kind of
+ * device: "watch", and "iPhone" unless an Android phone is one of them. */
+export function kindWord(kind: LinkDevice["kind"], devices: readonly LinkDevice[]): string {
+  const phone = devices.find((d) => d.kind === kind && d.platform !== undefined);
+  return deviceWord(kind, phone?.platform);
+}
+
+/** "watches", "iPhones" or "phones" (`kindWord`). */
+export function kindWords(kind: LinkDevice["kind"], devices: readonly LinkDevice[]): string {
+  return kind === "watch" ? "watches" : `${kindWord(kind, devices)}s`;
+}
+
+/** Whether the home has devices of both kinds, so a line has to say which. */
+export function hasBothKinds(devices: readonly LinkDevice[]): boolean {
+  return devices.some((d) => d.kind === "watch") && devices.some((d) => d.kind === "iphone");
+}
+
 /** "A, B and C". */
 export function joinWords(words: readonly string[]): string {
   if (words.length <= 1) return words[0] ?? "";

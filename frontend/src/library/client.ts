@@ -360,6 +360,10 @@ export async function forkLibraryPage(hass: HassLike, itemId: string, ownerIds: 
 /** What Make a copy says on an integration older than it. */
 export const FORK_UNSUPPORTED_TEXT = "This version of the integration cannot make a copy yet. Update it first.";
 
+/** What a copy for the other kind of device says on an integration older
+ * than pages for one kind. */
+export const COPY_TO_KIND_UNSUPPORTED_TEXT = "This version of the integration cannot copy a page to the other kind of device yet. Update it first.";
+
 /** What the tabs say on an integration older than the library. */
 export const LIBRARY_UNSUPPORTED_TEXT = "This version of the integration has no library yet. Update it first.";
 
