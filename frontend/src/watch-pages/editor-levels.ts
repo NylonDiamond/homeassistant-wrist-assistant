@@ -56,7 +56,7 @@ export function styleGroupWord(group: string): string {
 const CHANGE_WORDS: readonly (readonly [RegExp, string])[] = [
   [/^color/, "Color"], [/^arrange$/, "Look"], [/^glyphColor/, "Icon color"], [/^iconGlow$/, "Glow"], [/^icon/, "Icon"],
   [/pattern/i, "Pattern"], [/^(tileAnimation|animation|effect)/, "Effect"], [/^overlay/, "Overlay"], [/^border/, "Border"],
-  [/^(label|showLabel)/, "Name"], [/^(state|badge|status|decimal|show)/, "Value"], [/^tileControl$/, "What it is"], [/^singleTapAction$/, "Tap"], [/^requiresConfirmation$/, "Ask first"],
+  [/^(label|showLabel)/, "Name"], [/^(state|badge|status|decimal|show)/, "Value"], [/^tileControl$/, "Button or slider"], [/^singleTapAction$/, "Tap"], [/^requiresConfirmation$/, "Ask first"],
 ];
 
 function changeWord(keys: Iterable<string>): string {
@@ -233,8 +233,15 @@ export class EditorLevels {
     const spread = (next: WatchPagesDocument) => (level === "tile" ? this.spread(next, base.pageId, id, reached().ids) : next);
     const apply = (next: WatchPagesDocument, options?: WatchPagesApplyOptions) => base.apply(spread(next), options);
     const aloneStyles: TileStylesHost = extendHost(styles, { tried: () => (next: WatchPagesDocument) => styles.tried(spread(next)) });
-    const alone: TileSettingsHost = extendHost(base, { styles: () => aloneStyles, apply: () => apply });
+    const alone: TileSettingsHost = extendHost(base, { styles: () => aloneStyles, apply: () => apply, peers: () => reached().tiles });
     return host;
+  }
+
+  /** The host for what is made on the tile in hand itself (its layout), at the
+   * level a change is for. */
+  hands(page: WatchPage): TileSettingsHost | undefined {
+    const host = this.settings(page);
+    return host?.alone ?? host;
   }
 
   /** `next` with the looks changed on tile `from` on the other tiles too. */
@@ -414,6 +421,6 @@ export const editorLevelStyles = css`
   button.pe-chg-reset:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
   button.pe-chg-reset:focus-visible { outline: none; box-shadow: var(--wa-ring); border-radius: 6px; }
   .ts-dot.own { background: var(--wa-hue-green); }
-  .pe-chg-names { margin: 0; padding: 0 2px 10px; font-size: 13px; line-height: 1.45; color: var(--wa-muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .pe-chg-names { margin: 0; padding: 0 2px 8px; font-size: 13px; line-height: 1.45; color: var(--wa-muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .pe-tile.aff:not(.sel) { box-shadow: 0 0 0 2px var(--pe-ground), 0 0 0 4px var(--wa-hue-green); }
 `;

@@ -117,7 +117,7 @@ export class EditorParts {
 
   private kind(page: WatchPage, tile: WatchPageTile): { count: number; word: string } | undefined {
     const group = tileStyleGroup(tile);
-    if (group === undefined || this.host.multiPicked || this.host.editingOff(page)) return undefined;
+    if (group === undefined || this.host.multiPicked || this.host.levels.wide(page) || this.host.editingOff(page)) return undefined;
     const ids = new Set(this.kindIds(page, tile));
     const own = lookKey(tile.arrange);
     if (ids.size < 2 || watchPageTiles(page).every((t) => !ids.has(tileIdOf(t)) || lookKey(t.arrange) === own)) return undefined;
@@ -136,6 +136,8 @@ export class EditorParts {
     this.host.draft?.endCoalesce();
     if (!this.host.edit(storeShownEdit(document, next, { level: "kind", from: tileIdOf(tile) }))) return;
     this.host.moves.toast(`All ${said.count} ${said.word} have this look now`);
+    // One that had its own can have it back.
+    this.host.levels.offerKeep(document, pageId, ids);
     void this.host.updateComplete.then(() => rippleTiles(this.host, ids, tileIdOf(tile)));
   }
 }

@@ -396,7 +396,7 @@ import {
   oneLookValueStylesOff,
 } from "./one-look-settings.js";
 import { requiredTileKeyDefault } from "./merge.js";
-import { PAGE_STYLE_KEYS } from "./page-styles.js";
+import { PAGE_STYLE_KEYS, withStyleBundles } from "./page-styles.js";
 
 /** Every `uiState` key of this module starts with this. */
 const KEY = "tile-settings";
@@ -1298,6 +1298,11 @@ const ICON_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["
  * are picked. */
 export const PICKED_HIDDEN_NOTE = "Shown when one tile is picked";
 
+/** Whether the settings are those of a kind's tiles or of the whole page. */
+function wideLevel(host: TileSettingsHost): boolean {
+  return host.styles?.level === "kind" || host.styles?.level === "page";
+}
+
 /**
  * The groups and parts of the inspector while several tiles are picked: a
  * part only when every picked tile has it (`tileInspectorParts` of each) and
@@ -1320,7 +1325,7 @@ export function pickedInspectorParts(host: TileSettingsHost): {
   })));
   const kinds = new Set(pick.tiles.map((t) => tileKind(tileEntityId(t))));
   const level = host.styles?.level;
-  const wide = level === "kind" || level === "page";
+  const wide = wideLevel(host);
   // A wider level is the kind's or the page's, tiles added later with it: what
   // the tile in hand has is offered, whether or not every tile draws it now.
   const lead = tileInspectorParts(host).flatMap((g) => g.parts);
@@ -1347,9 +1352,11 @@ export function pickedInspectorParts(host: TileSettingsHost): {
 /** The looks of a part that a level can hold (`page-styles.json`). A part with
  * none is always one tile's. */
 export function partStyleKeys(part: TileInspectorPart): readonly string[] {
-  const all = part === "color" ? ["color"] : part === "icon" ? ["icon"] : part === "arrange" ? ["arrange"] : part === "control" ? ["tileControl"] : part === "phone" ? ["usePersonPhoto"]
-    : part === "state" || part === "border" || part === "background" ? Object.keys(watchStylingReset(part)) : PART_KEYS[part] ?? SECTION_KEYS[part as WatchTileSettingsSection] ?? [];
-  return all.filter((key) => Object.hasOwn(PAGE_STYLE_KEYS, key));
+  const all = part === "color" ? ["color", "colorOpacity"] : part === "icon" ? ["icon"] : part === "arrange" ? ["arrange"] : part === "control" ? ["tileControl"] : part === "phone" ? ["usePersonPhoto"]
+    : part === "state" ? [...Object.keys(watchStylingReset(part)), "decimalPlaces"]
+    : part === "border" || part === "background" ? Object.keys(watchStylingReset(part)) : PART_KEYS[part] ?? SECTION_KEYS[part as WatchTileSettingsSection] ?? [];
+  // With the ones that move together with them (a pattern and its color).
+  return withStyleBundles(all.filter((key) => Object.hasOwn(PAGE_STYLE_KEYS, key)));
 }
 
 /** The parts only a kind can hold, never the whole page. */
@@ -1362,7 +1369,9 @@ interface PartMark { own: boolean; title: string; back?: () => void }
 /** The mark of a part, or undefined for one with nothing to say: at its
  * default, or following a wider level. */
 function partMark(host: TileSettingsHost, part: TileInspectorPart, changed: () => boolean): PartMark | undefined {
-  const title = partTitle(host, part).toLowerCase();
+  // In a sentence what is under the finger is a button or a slider, and the
+  // Layout part is the Look card.
+  const title = part === "control" ? "button or slider" : part === "arrange" ? "look" : partTitle(host, part).toLowerCase();
   const reset = partResetEdit(host, part);
   const styles = host.styles;
   const keys = styles === undefined ? [] : partStyleKeys(part);
@@ -1755,7 +1764,7 @@ function renderKindCard(host: TileSettingsHost, parts: readonly TileInspectorPar
   const kind = tileKind(tileEntityId(host.tile));
   const help = TILE_KIND_HELP[kind];
   return html`<section class="ts-kind" data-kind=${kind} aria-label=${title}>
-    <div class="ts-sec-h ts-kind-h"><h4>${title}</h4><span class="ts-kind-tag">${TILE_KIND_TAG}</span>${help === undefined ? nothing
+    <div class="ts-sec-h ts-kind-h"><h4>${title}</h4>${wideLevel(host) ? nothing : html`<span class="ts-kind-tag">${host.picked === undefined ? TILE_KIND_TAG : "Every picked tile"}</span>`}${help === undefined ? nothing
       : html`<a class="ts-kind-help" href=${help} target="_blank" rel="noopener noreferrer" title=${`How to use ${title.toLowerCase()} tiles, with examples`}>Need help?</a>`}${marks}</div>
     ${parts.map((p, i) => renderPart(host, p, changed[i]!, extras, i === lead ? "none" : "sub"))}
   </section>`;
@@ -1798,7 +1807,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
     const left = ids.flatMap((id) => hidden.get(id) ?? []);
     // Two parts may share a title (the icon and the icon's look): once.
     const titles = [...new Set(left.map((p) => partTitle(host, p)))];
-    return left.length === 0 ? nothing : html`<p class="hint keep ts-picked-off">${host.styles === undefined || host.styles.level === "tile" ? PICKED_HIDDEN_NOTE : LEVEL_HIDDEN_NOTE}: ${titles.join(", ")}.</p>`;
+    return left.length === 0 ? nothing : html`<p class="hint keep ts-picked-off">${wideLevel(host) ? LEVEL_HIDDEN_NOTE : PICKED_HIDDEN_NOTE}: ${titles.join(", ")}.</p>`;
   };
   const count = (parts: readonly TileInspectorPart[]) => {
     const n = parts.filter(changedOf).length;
@@ -1868,6 +1877,7 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
   const benchEx: TileSettingsExtras = !bench ? ex : { ...ex, arrangeBench: {
     fields: html`${extras.benchHead ?? nothing}${top.includes("entity") ? html`<div class="ts-top-row ts-top-alone ts-tab-entity">${large(top, "entity")}</div>` : nothing}`,
     thumb: extras.benchThumb ?? nothing,
+    mark: markDot(host, partMark(host, "arrange", () => changedOf("arrange"))),
   } };
   const lookLayout = !lead.includes("arrange") ? nothing
     : html`<div class="ts-top ts-look-lead">${bench ? renderTopPart(host, "arrange", changedOf("arrange"), benchEx) : large(lead, "arrange")}</div>`;
@@ -2010,11 +2020,11 @@ function renderTabbedInspector(host: TileSettingsHost, t: TabbedParts): Template
       body: renderPartCards(host, t) },
   ], `tile:${host.tileId}`, () => host.requestUpdate(), "ts-folds", true);
   return html`<div class=${`ts-root ts-insp ts-tabbed${t.bench ? " ts-benched" : ""}`} style=${t.own === undefined ? "" : `--ts-tile:${t.own}`}>
-    <section class="ts-top ts-tab-head" aria-label="Tile">
+    ${!t.bench && ex.head === undefined && !t.top.includes("entity") ? nothing : html`<section class="ts-top ts-tab-head" aria-label="Tile">
       ${t.bench ? html`<section class="ts-part ts-bench-card" data-p="bench" aria-label=${TILE_PART_CARD_WORDS.layout}>${t.lookLayout}</section>`
         : html`${ex.head ?? nothing}
       ${t.top.includes("entity") ? html`<div class="ts-top-row ts-top-alone ts-tab-entity">${t.large(t.top, "entity")}</div>` : nothing}`}
-    </section>
+    </section>`}
     <div class="ts-tab-panel" data-tab="all">
       ${list}
       ${t.leftNote(["kind", "top", "look", "on", "back", "slide"])}
@@ -2228,7 +2238,7 @@ function renderControl(host: TileSettingsHost): TemplateResult {
   const note = isAndroidPlatform(host.platform)
     ? "The Android app draws this tile as a button for now."
     : watchTileControlNote(tile, host.hass.states[tileEntityId(tile)]);
-  const title = host.styles === undefined || host.styles.level === "tile" ? "This tile is" : "Each tile is";
+  const title = wideLevel(host) || host.picked !== undefined ? "Each tile is" : "This tile is";
   return html`${choices.length <= 3
     ? mixedRow(mixed, segField(title, mixed ? "" : control, choices.map((c) => [c.value, c.label] as [string, string]), pick, mixed || host.styles !== undefined ? {} : { def: WATCH_TILE_CONTROL_ABSENT }))
     : menuField(title, mixedMenu(watchChoiceMenu(choices, control), mixed), pick)}
@@ -4735,7 +4745,7 @@ function renderStateIcons(host: TileSettingsHost): TemplateResult | typeof nothi
  * grey line, when a picked tile has the card. */
 function renderStateIconsOff(host: TileSettingsHost): TemplateResult | typeof nothing {
   const has = somePicked(host, () => (watchTileStateIcons(host.tile, host.hass.states[tileEntityId(host.tile)]?.attributes)?.rows.length ?? 0) > 0);
-  return has ? html`<p class="hint keep ts-picked-off">State icons and colors: ${PICKED_HIDDEN_NOTE.toLowerCase()}.</p>` : nothing;
+  return has ? html`<p class="hint keep ts-picked-off">State icons and colors: ${(wideLevel(host) ? LEVEL_HIDDEN_NOTE : PICKED_HIDDEN_NOTE).toLowerCase()}.</p>` : nothing;
 }
 
 function renderStateIconPicker(host: TileSettingsHost, state: string, icon: string | undefined, tint: string | undefined): TemplateResult {

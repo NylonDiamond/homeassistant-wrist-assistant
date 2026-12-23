@@ -2085,7 +2085,7 @@ export class WaPageEditor extends LitElement {
     const page = this.currentPage();
     const tile = page === undefined || this.selectedTileId === undefined ? undefined : this.tileOn(page, this.selectedTileId);
     if (page === undefined || tile === undefined || this.multiPicked || arrangePickedPart(this.uiState, tileIdOf(tile)) === undefined) return false;
-    const host = this.tileSettingsHost(page, tile);
+    const host = this.levels.hands(page);
     const draw = host?.parts?.draw();
     return host !== undefined && draw !== undefined && partKey(host, new ArrangeBenchTile(draw), e.key, e.shiftKey);
   }
@@ -3369,10 +3369,10 @@ export class WaPageEditor extends LitElement {
 
   /** What only the editor draws, for the settings of several tiles: their layout
    * is made on the primary one, on its own big tile. */
-  private pickedExtras(page: WatchPage, head?: TemplateResult): TileSettingsExtras {
+  private pickedExtras(page: WatchPage): TileSettingsExtras {
     const tile = this.selectedTileId === undefined ? undefined : this.tileOn(page, this.selectedTileId);
     if (tile === undefined) return { tabs: true };
-    return { ...this.arrangeExtras(page, tile), ...(head === undefined ? {} : { benchHead: head }), tabs: true, splitLook: this.splitLook };
+    return { ...this.arrangeExtras(page, tile), benchHead: html``, benchThumb: renderLookStateFace(this, page, tile, undefined, BENCH_TILE_BOX), tabs: true, splitLook: this.splitLook };
   }
 
   /**
@@ -3382,13 +3382,14 @@ export class WaPageEditor extends LitElement {
    */
   private renderWideCard(page: WatchPage, tile: WatchPageTile, back: TemplateResult): TemplateResult {
     const host = this.levels.settings(page);
-    const names = html`<p class="pe-chg-names" title=${this.levels.names(page)}>${this.levels.names(page)}</p>`;
+    const names = this.levels.names(page);
     return html`${this.multiPicked ? html`<div class="insp-head">${back}</div>` : nothing}
       <div class="insp-body pe-tile-body" data-help=${this.helpOn ? "on" : "off"}>
         <div class="pe-tile-top"><span class="pe-tile-kick">Changing</span><b class="pe-tile-name">${this.levels.title(page) ?? this.tileShownName(tile)}</b></div>
+        <p class="pe-chg-names" title=${names}>${names}</p>
         ${this.levels.render(page)}
         <div class="pe-tile-insp pe-wide-insp" @pointerover=${this.onInspectorHover} @pointerleave=${this.onInspectorLeave}>
-          ${host === undefined ? nothing : renderTileInspector(host, this.pickedExtras(page, names))}
+          ${host === undefined ? nothing : renderTileInspector(host, this.pickedExtras(page))}
         </div>
       </div>`;
   }

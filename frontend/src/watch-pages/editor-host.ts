@@ -246,6 +246,9 @@ export interface TileSettingsHost extends WatchPagesEditorHost {
   /** The primary tile alone, for the part of the settings that is made on one
    * tile and given to all the others (its layout). Absent for one tile. */
   readonly alone?: TileSettingsHost;
+  /** On `alone`: every tile that gets what is made on it, for what differs
+   * between them now (Mixed). */
+  readonly peers?: readonly WatchPageTile[];
 }
 
 /** What the settings know of the level a change is for: this tile or the picked

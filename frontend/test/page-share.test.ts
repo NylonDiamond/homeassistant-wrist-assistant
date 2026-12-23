@@ -55,6 +55,15 @@ describe("the shared text", () => {
     if (parsed.ok) expect(parsed.share.page).toEqual(PAGE);
   });
 
+  it("gives each tile the look it has on the page, with no layers for an older home to miss", () => {
+    const styled = { ...PAGE, styles: { page: { borderStyle: "line" }, kinds: { light: { color: "#00FF00" } } }, items: [{ ...(PAGE.items as object[])[0], own: ["borderStyle"], borderStyle: "none" }, (PAGE.items as object[])[3]] } as unknown as WatchPage;
+    const page = JSON.parse(pageShareText(styled, AUTHOR)).page;
+    expect(page.items[0]).toMatchObject({ color: "#00FF00", borderStyle: "none" });
+    expect(page.items[1]).toMatchObject({ borderStyle: "line" });
+    expect(page).not.toHaveProperty("styles");
+    expect(page.items[0]).not.toHaveProperty("own");
+  });
+
   it("has a file name from the page's name", () => {
     expect(pageShareFileName(PAGE)).toBe("houselit-page-downstairs.json");
   });
