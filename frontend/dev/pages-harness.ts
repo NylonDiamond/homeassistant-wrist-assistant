@@ -1152,7 +1152,7 @@ const SCHEMAS: Record<string, { fields: Record<string, FieldType>; optional?: Re
     optional: { page: "dict", styles: "dict", tiles: "list", add: "list", remove: "list" }, admin: false,
   },
   [`${LIB}/looks`]: { fields: {}, admin: false },
-  [`${LIB}/looks/save`]: { fields: { name: "str", arrange: "dict" }, admin: false },
+  [`${LIB}/looks/save`]: { fields: { arrange: "dict" }, optional: { name: "str" }, admin: false },
   [`${LIB}/looks/delete`]: { fields: { look_id: "str" }, admin: false },
   [CMD.get]: { fields: { owner_watch_id: "str", kind: "str" }, admin: true },
   [CMD.save]: { fields: { owner_watch_id: "str", kind: "str", base_revision: "int", document: "dict" }, admin: true },
@@ -1287,7 +1287,7 @@ function answer(message: Json): unknown {
     case `${LIB}/looks`:
       return library.listLooks();
     case `${LIB}/looks/save`:
-      return library.saveLook(message.name as string, message.arrange as Json);
+      return library.saveLook(message.name as string | undefined, message.arrange as Json);
     case `${LIB}/looks/delete`:
       return library.deleteLook(message.look_id as string);
     case CMD.get: {

@@ -326,6 +326,36 @@ export async function copyLibraryPageToKind(hass: HassLike, itemId: string, devi
   });
 }
 
+/** A look the home keeps for itself: a named layout of a tile's parts, the
+ * tile key `arrange`. Deleting one changes no tile. */
+export interface HomeLook {
+  id: string;
+  name: string;
+  arrange: LibraryObject;
+}
+
+export interface HomeLooksReply {
+  looks: HomeLook[];
+}
+
+/** The home's own looks for a tile, in the order they were made. */
+export async function fetchHomeLooks(hass: HassLike) {
+  return hass.connection.sendMessagePromise<HomeLooksReply>({ type: `${LIB}/looks` });
+}
+
+/** Keep a layout as a look of the home; answers it, and all of them. Without a
+ * name Home Assistant calls it "My look 1", and so on. Refusals: `invalid` (a
+ * name another look has, one look too many), `unauthorized`. */
+export async function saveHomeLook(hass: HassLike, arrange: LibraryObject, name?: string) {
+  return hass.connection.sendMessagePromise<HomeLooksReply & { look: HomeLook }>({ type: `${LIB}/looks/save`, arrange, ...(name === undefined ? {} : { name }) });
+}
+
+/** Take one of the home's looks away, and get the rest back. Refusals:
+ * `not_found`, `unauthorized`. */
+export async function deleteHomeLook(hass: HassLike, lookId: string) {
+  return hass.connection.sendMessagePromise<HomeLooksReply>({ type: `${LIB}/looks/delete`, look_id: lookId });
+}
+
 /** One thing on a device that opened the original page and now opens its
  * copy, in Home Assistant's words: "menu slot Up in Anywhere menu". */
 export interface LibraryForkLine {

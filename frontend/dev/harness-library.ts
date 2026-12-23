@@ -408,14 +408,15 @@ export class HarnessLibrary {
     return { looks: clone(this.looks) };
   }
 
-  /** A look by its name: saved again, it takes the new layout. */
-  saveLook(name: string, arrange: Json): { looks: HarnessLook[] } {
-    const called = name.trim();
+  /** A layout kept under a name nobody took, or without one the next "My look 1". */
+  saveLook(name: string | undefined, arrange: Json): { look: HarnessLook; looks: HarnessLook[] } {
+    let called = name?.trim();
     if (called === "") fail("invalid", "name must not be empty");
-    const held = this.looks.find((look) => look.name === called);
-    if (held !== undefined) held.arrange = clone(arrange);
-    else this.looks.push({ id: this.newId(), name: called, arrange: clone(arrange) });
-    return this.listLooks();
+    for (let n = 1; called === undefined; n += 1) if (!this.looks.some((look) => look.name === `My look ${n}`)) called = `My look ${n}`;
+    if (this.looks.some((look) => look.name === called)) fail("invalid", `there is a look called ${called} already`);
+    const look = { id: this.newId(), name: called, arrange: clone(arrange) };
+    this.looks.push(look);
+    return { look: clone(look), ...this.listLooks() };
   }
 
   deleteLook(id: string): { looks: HarnessLook[] } {
