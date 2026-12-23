@@ -496,6 +496,16 @@ def test_removing_a_page_leaves_what_is_somebody_elses(env) -> None:
     assert {kind: env.store.get(BOBS_PHONE, kind).revision for kind in bobs} == bobs
 
 
+def test_a_page_goes_only_while_it_is_as_the_editor_knew_it(env) -> None:
+    revision = _ok(env, "page_get", page_id=MINE)["revision"]
+    assert _refused(env, "page_remove", page_id=MINE, if_revision=revision + 1) == (409, "changed")
+    assert _refused(env, "page_remove", page_id=MINE, if_revision="1") == (400, "invalid")
+    assert _refused(env, "page_remove", page_id=MINE, if_revision=True) == (400, "invalid")
+    assert _ok(env, "page_get", page_id=MINE)["revision"] == revision
+    _ok(env, "page_remove", page_id=MINE, if_revision=revision)
+    assert _refused(env, "page_get", page_id=MINE) == (404, "not_found")
+
+
 def test_removing_a_page_clears_that_devices_taps(env) -> None:
     told = []
     env.store._clear_page = lambda owner, page_id: told.append((owner, page_id))

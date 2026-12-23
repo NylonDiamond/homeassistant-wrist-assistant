@@ -24,7 +24,7 @@ page_create    page_id, name, page?             page_id, revision, already,
                                                 pages_revision
 page_copy      page_id, new_page_id, name?,     page_id, revision, already,
                to_owner_watch_id? | to_self?    left_out, pages_revision
-page_remove    page_id                          pages_revision
+page_remove    page_id, if_revision?            pages_revision
 pages_arrange  order?, hide?, show?             pages_revision
 page_tiles_make entity_ids, page_id?, theme?,   tiles, with a size, no place
                gradient?
@@ -41,7 +41,8 @@ A refusal is ``{"ok": false, "error", "reason", "message"}`` with nothing
 written: ``not_an_iphone`` and ``not_yours`` 403, ``not_found`` 404,
 ``shared_with_others`` 409 with ``owners`` (the names of the devices that are
 not this person's: a change would reach them too), ``no_pages_record`` and
-``awaiting_move`` 409, ``invalid`` 400 and ``unavailable`` 503.
+``awaiting_move`` 409, ``changed`` 409 (the page is not at ``if_revision`` any
+more), ``invalid`` 400 and ``unavailable`` 503.
 
 The handlers take the view's op context and nothing else of the views, so
 they live, and are tested, on their own.
@@ -69,6 +70,7 @@ _STATUS = {
     "shared_with_others": 409,
     "no_pages_record": 409,
     "awaiting_move": 409,
+    "changed": 409,
     "invalid": 400,
     "unavailable": 503,
 }
@@ -269,7 +271,14 @@ def _page_copy(call: _Call) -> dict[str, Any]:
 def _page_remove(call: _Call) -> dict[str, Any]:
     """A page off this device, and its complications that opened it open
     nothing. Other devices keep it. One no device has left is deleted, and what
-    opened it goes from this person's own pages and menus only."""
+    opened it goes from this person's own pages and menus only. With
+    ``if_revision`` only while the page is still at it: the editor takes away a
+    new page nobody did anything with, and somebody may just have."""
+    if (wanted := call.field("if_revision")) is not None:
+        if not isinstance(wanted, int) or isinstance(wanted, bool):
+            raise _Refused("invalid", "if_revision must be a revision")
+        if call.store.device_page(call.owner, call.field("page_id"))["revision"] != wanted:
+            raise _Refused("changed", "The page was changed.")
     call.store.device_page_remove(
         call.owner,
         call.field("page_id"),
