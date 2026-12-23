@@ -102,6 +102,7 @@ interface EntityEntry {
 
 const AREAS: [string, string, string | null][] = [
   ["living_room", "Living Room", "ground"],
+  ["lounge", "Lounge", "ground"],
   ["kitchen", "Kitchen", "ground"],
   ["hallway", "Hallway", "ground"],
   ["entrance", "Entrance", "ground"],

@@ -127,11 +127,17 @@ ignored by git.
   photo at 60% with some blur; Sam's first page names a photo the store does
   not have, for "Photo missing". A photo is in use while any watch's stored
   pages name it.
-- A stand-in symbol provider: a few dozen real SF Symbol names (the start of
-  the picker's catalogue and every tile icon in the fixtures), each drawn as
-  a plain mark. Its names arrive 600 ms after the page loads and the harness
-  bumps the element's `iconsTick`, as the panel does when its symbol file is
-  in. Open `pages-harness.html?noicons` for an element with no provider.
+- Alex's devices run app 3.3.0 (`?app=3.0.1` for another version), Sam's an
+  old one, so both ways a tile is drawn can be seen.
+- Two pages to look at, on Alex's iPhone and on his watch
+  (`harness-show.ts`): `?page=Lounge`, a room as people have one, and
+  `?page=Everything`, forty tiles. The Lounge has a lamp, a heater and a
+  door that are not on its page yet.
+- The panel's own symbols, from the files the build copies beside the
+  harness, and the panel's own color tokens, which the build reads from
+  `src/panel.ts`. `?standins` draws plain marks for a few dozen names, which
+  arrive 600 ms after the page loads as the panel's symbol file does.
+  `?noicons` is an element with no provider.
 - `pages-harness.html?many=3000` adds that many more entities (lights,
   switches, sensors and the rest, some of kinds the watch has no tile for),
   to try the Add tile list on a large home.
@@ -144,8 +150,7 @@ Alex's behavior record has a room sensor (`sensor.alex_room`, now
 control target. `config/area_registry/list` answers the home's areas (the
 living room with the alias Lounge), and `history/history_during_period`
 gives Alex's sensor a day of rooms. The Ultra has no behavior record, for the
-"no settings yet" state. The switches draw without their track colours here,
-since those come from the panel's own sheet.
+"no settings yet" state.
 
 ## The panel harness
 

@@ -30,11 +30,14 @@ import "../src/watch-pages/page-editor.js";
 import "../src/watch-menus/menu-editor.js";
 import "../src/watch-rooms/rooms-editor.js";
 import type { HassEntityState, HassLike, OwnerSummary } from "../src/ha-api.js";
+import { makeIconProvider } from "../src/icons.js";
+import type { IconProvider } from "../src/renderer.js";
 // The phone's menus as the app's tests write them, for `?menus`.
 import menusConfigured from "../test/fixtures-menus/02-configured.json";
 import menusDefaults from "../test/fixtures-menus/01-defaults.json";
 import { FLOORS, EXTRA_STATES, type HomeRegistries, StandInIcons, homeRegistries } from "./harness-home.js";
 import { type HarnessPage, HarnessLibrary, type Json, type WsError, clone, fail, isObject, pagesOf, sortedJson } from "./harness-library.js";
+import { SHOW_STATES, showPages } from "./harness-show.js";
 import { MISSING_PHOTO_ID, PAGE_IMAGES, SEEDED_PHOTO_ID, answerPagePhotos, seedPagePhotos } from "./harness-photos.js";
 // @ts-expect-error A module the harness build makes from the page fixtures.
 import pageFixturesModule from "harness:page-fixtures";
@@ -541,14 +544,18 @@ function owner(fields: Partial<OwnerSummary> & Pick<OwnerSummary, "owner_watch_i
   };
 }
 
+/** The app on Alex's devices: the newest, which draws every look there is.
+ * `?app=3.0.1` for another. Sam's stay on an old one. */
+const NEW_APP = new URLSearchParams(location.search).get("app") ?? "3.3.0";
+
 /** As the owners command sorts them: watches by name, then phones, then the
  * Library. Two watches named "Apple Watch" are told apart by their phones. */
 const OWNERS: OwnerSummary[] = [
-  owner({ owner_watch_id: ALEX_WATCH, device_name: "Apple Watch", paired_iphone_name: "Alex's iPhone", paired_iphone_id: ALEX_PHONE, screen_size: "208x248" }),
+  owner({ owner_watch_id: ALEX_WATCH, device_name: "Apple Watch", paired_iphone_name: "Alex's iPhone", paired_iphone_id: ALEX_PHONE, app_version: NEW_APP, screen_size: "208x248" }),
   owner({ owner_watch_id: SAM_WATCH, device_name: "Apple Watch", paired_iphone_name: "Sam's iPhone", paired_iphone_id: SAM_PHONE, screen_size: "187x223" }),
-  owner({ owner_watch_id: ULTRA_WATCH, device_name: "Apple Watch Ultra", paired_iphone_name: "Alex's iPhone", paired_iphone_id: ALEX_PHONE, screen_size: "205x251" }),
+  owner({ owner_watch_id: ULTRA_WATCH, device_name: "Apple Watch Ultra", paired_iphone_name: "Alex's iPhone", paired_iphone_id: ALEX_PHONE, app_version: NEW_APP, screen_size: "205x251" }),
   // Both iPhones run an app with phone pages, so the editor offers them.
-  owner({ owner_watch_id: ALEX_PHONE, device_kind: "iphone", device_name: "Alex's iPhone", phone_pages: true }),
+  owner({ owner_watch_id: ALEX_PHONE, device_kind: "iphone", device_name: "Alex's iPhone", app_version: NEW_APP, phone_pages: true }),
   owner({ owner_watch_id: SAM_PHONE, device_kind: "iphone", device_name: "Sam's iPhone", phone_pages: true }),
   owner({ owner_watch_id: "library", device_kind: "library", device_name: "Library", app_version: null, app_build: null }),
 ];
@@ -616,6 +623,7 @@ function seedStore(): void {
   // library photo, dimmed and blurred, on the second.
   seedPagePhotos();
   const alexPages = withSmartPage(withSpecialPage(combine("05-pages", "03-hold-and-slide", "01-entity-tiles")));
+  (alexPages.pages as Json[]).push(...showPages("watch"));
   const alex = store.put(ALEX_WATCH, "pages", withPhoto(withPhoto(alexPages, 0, "preset_aurora"), 1, SEEDED_PHOTO_ID, { backgroundImageBlur: 2, backgroundImageOpacity: 0.6 }), {
     base: 2, by: ALEX_WATCH, at: minutesAgo(40), notify: false,
   });
@@ -660,6 +668,7 @@ function seedStore(): void {
   const phonePages = combine("07-phone-tiles");
   const both = pagesOf(alex.document).find((p) => p.name === "Living room");
   if (both !== undefined) (phonePages.pages as Json[]).push(clone(both));
+  (phonePages.pages as Json[]).push(...showPages("iphone"));
   store.put(ALEX_PHONE, "pages", phonePages, { base: 0, by: ALEX_PHONE, at: minutesAgo(20), notify: false });
 
   // The library sorts what the devices hold, a page for each kind.
@@ -1060,7 +1069,7 @@ function buildStates(): Record<string, HassEntityState> {
   const states: Record<string, HassEntityState> = {};
   [...ids].sort().forEach((id, i) => { states[id] = madeUpState(id, i); });
   for (const extra of EXTRA_STATES) states[extra.entity_id] ??= extra;
-  for (const special of SPECIAL_STATES) states[special.entity_id] = special;
+  for (const special of [...SPECIAL_STATES, ...SHOW_STATES]) states[special.entity_id] = special;
   // `?many=3000` adds that many more entities, a few of kinds the watch has
   // no tile for, to try the Add tile list on a large home.
   const many = Number(new URLSearchParams(location.search).get("many") ?? 0);
@@ -1512,15 +1521,24 @@ function makeHass(): HassLike {
 }
 
 // The panel hands the element its symbol provider and bumps `iconsTick` when
-// the provider has more to draw. The stand-in's names arrive 600 ms after the
-// page loads, as the panel's symbol file does. `?noicons` in the address
-// mounts the element with no provider at all, as the harness did before.
-const noIcons = new URLSearchParams(location.search).has("noicons");
-const icons = new StandInIcons([...iconNamesIn(pageFixtures), ...SPECIAL_SYMBOLS]);
-window.setTimeout(() => {
-  icons.arrive();
+// the provider has more to draw. The harness has the panel's own, over the
+// symbol files the build put beside it. `?standins` draws plain marks for a
+// few dozen names instead, which arrive 600 ms after the page loads;
+// `?noicons` mounts the element with no provider at all.
+const noIcons = params.has("noicons");
+const iconsCame = (): void => {
   if (editor && "iconsTick" in editor) editor.iconsTick++;
-}, 600);
+};
+const icons: IconProvider = params.has("standins") ? standIns() : makeIconProvider(iconsCame);
+
+function standIns(): IconProvider {
+  const marks = new StandInIcons([...iconNamesIn(pageFixtures), ...SPECIAL_SYMBOLS]);
+  window.setTimeout(() => {
+    marks.arrive();
+    iconsCame();
+  }, 600);
+  return marks;
+}
 
 // ── the page and the strip ───────────────────────────────────────────────
 

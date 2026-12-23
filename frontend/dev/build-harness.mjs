@@ -17,7 +17,7 @@
 // name without `.json`. A fixture added to the folder is picked up on the next
 // build with no change here.
 import * as esbuild from "esbuild";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -48,6 +48,41 @@ const pageFixtures = {
   },
 };
 
+/** The panel's color tokens, out of `src/panel.ts` (its `:host` block and its
+ * `:host([dark])` block), as the `.wa-skin` the harness pages wear. Read on
+ * every build, so the harness never shows an older skin than the panel. */
+function writeSkin() {
+  const source = readFileSync(join(frontendDir, "src", "panel.ts"), "utf8");
+  const block = (head) => {
+    const at = source.indexOf(`\n    ${head} {`);
+    const end = source.indexOf("\n    }", at);
+    if (at < 0 || end < 0) throw new Error(`${head} is not in panel.ts`);
+    const body = source.slice(source.indexOf("{", at) + 1, end).replace(/\/\*[\s\S]*?\*\//g, "");
+    return body.split(";").map((line) => line.trim()).filter((line) => line.startsWith("--wa-")).map((line) => `  ${line};`).join("\n");
+  };
+  mkdirSync(join(devDir, "dist"), { recursive: true });
+  writeFileSync(join(devDir, "dist", "skin.css"), `.wa-skin {\n${block(":host")}\n}\n.wa-skin.dark {\n${block(":host([dark])")}\n}\n`);
+}
+
+/** The symbol files the integration serves beside its bundle, so the harness
+ * draws the real symbols. Without them it draws its stand-ins. */
+function copySymbols() {
+  const from = resolve(frontendDir, "..", "custom_components", "wrist_assistant", "frontend");
+  for (const name of ["symbol-icons.json.gz", "symbol-sizes.json.gz", "mdi-icons.json.gz"]) {
+    if (existsSync(join(from, name))) copyFileSync(join(from, name), join(devDir, "dist", name));
+  }
+}
+
+const skin = {
+  name: "skin",
+  setup(build) {
+    build.onStart(() => {
+      writeSkin();
+      copySymbols();
+    });
+  },
+};
+
 const report = {
   name: "report",
   setup(build) {
@@ -74,7 +109,7 @@ const options = {
   entryNames: "[name]",
   legalComments: "none",
   logLevel: "info",
-  plugins: [pageFixtures, report],
+  plugins: [pageFixtures, skin, report],
 };
 
 if (watch) {
