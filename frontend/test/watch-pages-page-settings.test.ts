@@ -16,6 +16,7 @@ import {
   resetWatchPage,
   selectWatchPageDecoration,
   setWatchPageBackgroundColor,
+  watchPageHasPlainBlack,
   setWatchPageBackgroundColorMode,
   setWatchPageBrightness,
   setWatchPageGradientColors,
@@ -204,6 +205,22 @@ describe("Color, Pattern and Animation rows", () => {
     const doc = docWith(page());
     expect(pageIn(setWatchPageBrightness(doc, PAGE, 1.234)).backgroundBrightness).toBe(1.23);
     expect(setWatchPageBrightness(doc, PAGE, 1.6)).toBe(doc);
+  });
+
+  it("black takes back a brightness that would make it a gray", () => {
+    const bright = docWith(page({ backgroundColor: "#112233", backgroundBrightness: 1.5 }));
+    expect(watchPageHasPlainBlack(pageIn(bright))).toBe(false);
+    const black = pageIn(setWatchPageBackgroundColor(bright, PAGE, "#000000"));
+    expect(black).toMatchObject({ backgroundColor: "#000000", backgroundBrightness: 0.6 });
+    expect(watchPageHasPlainBlack(black)).toBe(true);
+    // A page left as a gray before: picking black again makes it plain.
+    const gray = docWith(page({ backgroundColor: "#000000", backgroundBrightness: 1.5 }));
+    expect(watchPageHasPlainBlack(pageIn(gray))).toBe(false);
+    expect(pageIn(setWatchPageBackgroundColor(gray, PAGE, "#000000")).backgroundBrightness).toBe(0.6);
+    // Another color, and a brightness that leaves black black, keep theirs.
+    expect(pageIn(setWatchPageBackgroundColor(bright, PAGE, "#223344")).backgroundBrightness).toBe(1.5);
+    const dim = docWith(page({ backgroundColor: "#112233", backgroundBrightness: 0.9 }));
+    expect(pageIn(setWatchPageBackgroundColor(dim, PAGE, "#000000")).backgroundBrightness).toBe(0.9);
   });
 
   it("a pattern's rows need a pattern", () => {

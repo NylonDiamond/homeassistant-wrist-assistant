@@ -295,9 +295,28 @@ export function selectWatchPageDecoration(
 
 // ── Color, Pattern, Animation ────────────────────────────────────────────
 
+const setBackgroundColor = colorPageSetter("backgroundColor", "label");
+
 /** The page's background color: `#RRGGBB` (OLED is `#000000`) or a
- * gradient. */
-export const setWatchPageBackgroundColor = colorPageSetter("backgroundColor", "label");
+ * gradient. Black takes back a brightness over 1 that was set for another
+ * color: it would turn the black into a gray, and an iPhone page dark in
+ * light mode (`watchPageHasDefaultBlackBackground`). */
+export function setWatchPageBackgroundColor(document: WatchPagesDocument, pageId: string, color: string): WatchPagesDocument {
+  const next = setBackgroundColor(document, pageId, color);
+  const page = findWatchPage(next, pageId);
+  if (page === undefined || watchPageHasPlainBlack(page)) return next;
+  return typeof page.backgroundColor === "string" && normalizedHex(page.backgroundColor) === clearValue("backgroundColor")
+    ? setPageKey(next, pageId, "backgroundBrightness", () => clearValue("backgroundBrightness"))
+    : next;
+}
+
+/** Whether the page's background color is a real black: a brightness over 1
+ * makes it a gray. */
+export function watchPageHasPlainBlack(page: WatchPage): boolean {
+  const brightness = watchPageValue(page, "backgroundBrightness");
+  return typeof page.backgroundColor === "string" && normalizedHex(page.backgroundColor) === clearValue("backgroundColor")
+    && !(typeof brightness === "number" && brightness > 1);
+}
 
 /** The Solid or Gradient circle of a page palette (`backgroundColor` or
  * `pageTitleTextColor`): the stored color rewritten in that form. Nothing

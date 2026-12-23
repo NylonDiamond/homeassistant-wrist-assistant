@@ -27,6 +27,7 @@ import {
   resetWatchPage,
   selectWatchPageDecoration,
   setWatchPageBackgroundColor,
+  watchPageHasPlainBlack,
   setWatchPageColorMode,
   setWatchPageBrightness,
   setWatchPageFullScreen,
@@ -499,7 +500,7 @@ function renderBackground(sh: TileSettingsHost): TemplateResult {
     ${segment === "image" ? renderImage(sh) : nothing}
     ${segment === "color" ? html`
       <div class="ts-after">
-        <button type="button" class="pe-chip ${sameWatchColor(s.backgroundColor, "#000000") ? "on" : ""}"
+        <button type="button" class="pe-chip ${watchPageHasPlainBlack(sh.page) ? "on" : ""}"
           title=${`Pure black, best for the ${hostDeviceNoun(sh)}'s battery`} @click=${() => commit(sh, "bgColor", (d) => setWatchPageBackgroundColor(d, sh.pageId, "#000000"))}>OLED black</button>
       </div>
       ${pagePalette(sh, "bgColor", {
