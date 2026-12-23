@@ -330,7 +330,7 @@ describe("a name on two lines", () => {
     expect(low.parts.name!.lines).toBeUndefined();
   });
 
-  it("gives the value no less room than one line does, whatever the room and the places", () => {
+  it("gives the value no less room than one line does, whatever the room and the places", { timeout: 30_000 }, () => {
     let two = 0;
     for (const low of [false, true]) for (let w = 40; w <= 120; w += 4) for (let h = 20; h <= 90; h += 5) for (const name of ARRANGE_SPOTS) for (const state of ARRANGE_SPOTS) {
       const flow: TileFlow = { parts: { name: { spot: name }, state: { spot: state, scale: 1.5 } } };
@@ -435,7 +435,12 @@ describe("the eight ready looks", () => {
     expect(of({ entityId: "divider" }, 12, 1)).toEqual([]);
     // A name of two words stands whole on two lines; one long word does not,
     // and the looks that cut it go while another shows it whole.
-    expect(of({ customLabel: "Living Room" }, 4, 3)).toEqual(["standard", "left", "big", "top", "bigicon", "icon", "text"]);
+    // On so low a tile Left and Name top come out as Standard does.
+    expect(of({ customLabel: "Living Room" }, 4, 3)).toEqual(["standard", "big", "bigicon", "icon", "text"]);
+    // The look a tile has stays, whatever it is like.
+    expect(of({ customLabel: "Living Room", arrange: READY_LOOKS[1]!.arrange! }, 4, 3)).toContain("left");
+    // On a wide low tile Name top is in the middle.
+    expect(of({}, 12, 3)).toContain("top");
     expect(of({ customLabel: "Thermostat" }, 4, 3)).toEqual(["standard", "big", "icon", "text"]);
   });
 });

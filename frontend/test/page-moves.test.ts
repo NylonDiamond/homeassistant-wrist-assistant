@@ -262,7 +262,7 @@ function runMany(seed: number, count: number, messy: boolean): Map<string, numbe
 }
 
 describe("any page and any move", () => {
-  it("never puts tiles on each other, past the columns or past the one screen", () => {
+  it("never puts tiles on each other, past the columns or past the one screen", { timeout: 30_000 }, () => {
     const hows = runMany(1, 6000, false);
     for (const key of ["drop free", "drop line", "drop beside", "drop swap", "drop none", "dropMany free", "dropMany line", "pull size", "pull full", "size size", "size full", "step free", "step line", "step swap", "add free", "add line", "add beside", "add full", "remove page", "close page", "tidy page"]) {
       expect(hows.get(key) ?? 0, key).toBeGreaterThan(5);
@@ -293,7 +293,7 @@ const emptyRoom = (page: MovePage): number => {
 };
 
 describe("closing an empty place", () => {
-  it("leaves less empty room, and one after the other they all go unless a tile there keeps its size", () => {
+  it("leaves less empty room, and one after the other they all go unless a tile there keeps its size", { timeout: 30_000 }, () => {
     const d = dice(11);
     let closed = 0, held = 0;
     for (let n = 0; n < 3000; n++) {

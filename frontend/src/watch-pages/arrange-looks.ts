@@ -6,6 +6,7 @@
 import { arrangeFaceBlock, arrangeFrame, arrangeOffered, ARRANGE_LOOKS, type ArrangeFrameSource } from "./arrange-model.js";
 import { type WatchPageTile } from "./model.js";
 import { type FlowPart, type TileArrange, FLOW_PARTS, encodeTileArrange, normalizeTileArrange } from "./one-look/arrange.js";
+import { type FlowLayout, flowLayout } from "./one-look/arrange-flow.js";
 import { withOptional } from "./tile-settings-model.js";
 
 /** A frame on the device showing the page, or on the other one for a tile
@@ -98,20 +99,37 @@ export function tileWithReadyLook(tile: WatchPageTile, look: ReadyLook): WatchPa
   return withOptional(tile, "arrange", encodeTileArrange(READY_LOOKS.find((l) => l.id === look)?.arrange));
 }
 
+/** How far a part may stand from where another look has it, and still look the
+ * same, in points: across and in width, and down. Two lines the other way round
+ * are further apart than this. */
+const LIKE = { across: 8, down: 5 } as const;
+
+/** Whether two layouts come out alike: the same parts at about the same places. */
+function isLike(a: FlowLayout, b: FlowLayout): boolean {
+  return FLOW_PARTS.every((part) => {
+    const one = a.parts[part]?.rect, two = b.parts[part]?.rect;
+    if (one === undefined || two === undefined) return one === two;
+    return Math.abs(one.x - two.x) <= LIKE.across && Math.abs(one.width - two.width) <= LIKE.across && Math.abs(one.y - two.y) <= LIKE.down;
+  });
+}
+
 /** The looks worth showing for a tile, in their order: without one that needs
  * a part the tile does not have or has no room for, without one that cuts the
- * name where another look shows it whole, on one line or two, and without a
- * second one that comes out like one before it. A player's title changes with
+ * name where another look shows it whole, on one line or two, and without one
+ * that comes out like Standard or like one before it. A player's title changes with
  * what plays, so its looks do not go by it. Standard always shows, and so does the
  * look on the tile now. Empty for a tile whose parts cannot move. */
 export function readyLooksFor(source: ArrangeFrameSource, tile: WatchPageTile): readonly { id: ReadyLook; label: string }[] {
   if (!arrangeOffered(tile)) return [];
   const now = readyLookOf(tile.arrange);
   const out: { id: ReadyLook; label: string }[] = [];
-  const seen = new Set<string>();
+  const seen: FlowLayout[] = [];
   const models = READY_LOOKS.map((look) => frameOf(source, tileWithReadyLook(tile, look.id))?.model);
   const cutsName = models.map((model) => (model?.flow?.face === "player" ? undefined : model?.flow?.layout.parts.name?.cut));
   const whole = cutsName.includes(false);
+  // Every part at its own place is what Standard draws.
+  const own = models.find((model) => model?.flow !== undefined)?.flow;
+  if (own !== undefined) seen.push(flowLayout(own.input, { parts: {} }));
   for (const [i, look] of READY_LOOKS.entries()) {
     const model = models[i];
     if (look.id === "standard") {
@@ -126,12 +144,9 @@ export function readyLooksFor(source: ArrangeFrameSource, tile: WatchPageTile): 
     const asks = look.arrange!.flow!.parts;
     const wants = (part: FlowPart) => asks[part]?.hidden !== true && asks[part]?.spot !== undefined && part !== "note";
     const missing = drawn === undefined || FLOW_PARTS.some((part) => wants(part) && (drawn.parts[part] === undefined || drawn.parts[part]!.cut) && needs(look.id, part));
-    const picture = drawn === undefined ? "" : FLOW_PARTS.map((part) => {
-      const at = drawn.parts[part]?.rect;
-      return at === undefined ? "" : [part, at.x, at.y, at.width].map((v) => (typeof v === "number" ? Math.round(v) : v)).join(" ");
-    }).join(",");
-    if ((missing || (whole && cutsName[i] === true) || seen.has(picture)) && now?.id !== look.id) continue;
-    seen.add(picture);
+    const alike = drawn !== undefined && seen.some((other) => isLike(drawn, other));
+    if ((missing || (whole && cutsName[i] === true) || alike) && now?.id !== look.id) continue;
+    if (drawn !== undefined) seen.push(drawn);
     out.push({ id: look.id, label: look.label });
   }
   return out;

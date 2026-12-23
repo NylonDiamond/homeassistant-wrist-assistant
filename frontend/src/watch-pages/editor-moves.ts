@@ -75,6 +75,9 @@ export function duplicateOfTile(tile: WatchPageTile): WatchPageTile {
 export class EditorMoves {
   /** Where Add a tile was opened from: the next tile added lands there. */
   addAt: AddAt = undefined;
+  /** The tiles added since Add a tile was opened. Only they make room for the
+   * next one: a tile that was there before keeps its size. */
+  private arrivals: readonly string[] = [];
   private toastTimer?: ReturnType<typeof setTimeout>;
   /** The document each add gave way to, by the one it left: taking the tile out
    * again right after puts back all it moved. */
@@ -339,6 +342,7 @@ export class EditorMoves {
   /** Add a tile opened, from a dashed spot or not. */
   openedAt(spot: OpenSpot | undefined): void {
     this.addAt = spot === undefined ? undefined : spot.end === true ? "end" : spot.place;
+    this.arrivals = [];
   }
 
   /** The Add a tile view's edit: a tile it added goes where the view was opened
@@ -353,8 +357,9 @@ export class EditorMoves {
     if (added.length === 0) return apply(next, options);
     const at = this.addAt;
     const before = this.host.draft?.document;
-    return this.place(page, this.dressed(next, pageId, added), pageId, at === undefined ? {} : { at }, (d) => apply(d, options), (scrolled) => {
+    return this.place(page, this.dressed(next, pageId, added), pageId, { mates: this.arrivals, ...(at === undefined ? {} : { at }) }, (d) => apply(d, options), (scrolled) => {
       this.addAt = undefined;
+      this.arrivals = [...this.arrivals, ...added.map(moveIdOf)];
       this.closeToast();
       const now = this.host.draft?.document;
       if (now !== undefined && before !== undefined) this.undoAdd.set(now, { before, ids: added });
@@ -390,7 +395,7 @@ export class EditorMoves {
     const nextPage = findWatchPage(next, pageId);
     if (nextPage === undefined) return undefined;
     const states = host.hass?.states;
-    const placed = placeAddedTiles(page, next, nextPage, pageId, this.movePage(page), { ...(at === undefined ? {} : { at }), ...(states === undefined ? {} : { states }) });
+    const placed = placeAddedTiles(page, next, nextPage, pageId, this.movePage(page), { mates: this.arrivals, ...(at === undefined ? {} : { at }), ...(states === undefined ? {} : { states }) });
     const after = placed.document === undefined ? undefined : findWatchPage(placed.document, pageId);
     const there = host.tileOn(after ?? nextPage, id) ?? tile;
     return {
@@ -422,7 +427,7 @@ export class EditorMoves {
 
   /** Make the edit with the new tiles of `next` in their places. On a full
    * screen nothing is added, and the line at the foot offers to let it scroll. */
-  private place(page: WatchPage, next: WatchPagesDocument, pageId: string, how: { at?: AddAt; keepSize?: boolean },
+  private place(page: WatchPage, next: WatchPagesDocument, pageId: string, how: { at?: AddAt; keepSize?: boolean; mates?: readonly string[] },
     apply: (next: WatchPagesDocument) => boolean, then: (scrolled: boolean) => void): boolean {
     const nextPage = findWatchPage(next, pageId);
     if (nextPage === undefined) return false;
