@@ -26,8 +26,8 @@ import type { WaPageEditor } from "./page-editor.js";
 
 /** What the tile's pictures read on `<wa-page-editor>`. */
 export type EditorTilePicturesHost = Pick<WaPageEditor,
-  | "arrangeLookPictures" | "clickedScreen" | "contextPages" | "deleteTile" | "draft" | "duplicateTile"
-  | "editingOff" | "gesture" | "groupActions" | "hass" | "layoutArrange" | "multiPicked" | "onPartPointerDown"
+  | "arrangeLookPictures" | "contextPages" | "deleteTile" | "draft" | "duplicateTile" | "editingOff"
+  | "gesture" | "gestures" | "groupActions" | "hass" | "layoutArrange" | "multiPicked" | "onPartPointerDown"
   | "oneLookOn" | "phoneLayoutOf" | "pickerCatalog" | "pictureOwnerOf" | "previewInput" | "previewKind"
   | "previewStates" | "renderStateChips" | "renderTileScreens" | "screenLookVersion" | "testStates"
   | "tileSettingsHost" | "uiState"> & EditorTopHost;
@@ -135,7 +135,7 @@ export function selectedTilePicture(host: EditorTilePicturesHost, page: WatchPag
   const g = host.gesture;
   const raw = g?.kind === "resize" && g.started && g.preview !== undefined ? g.preview.page : page;
   const id = tileIdOf(tile);
-  const clicked = host.clickedScreen;
+  const clicked = host.gestures.clickedScreen;
   for (const kind of only === undefined ? [clicked, otherWatchScreen(clicked)] : [only]) {
     const owner = host.pictureOwnerOf(kind);
     const phone = kind === host.previewKind ? host.phoneLayoutOf(undefined, raw)
@@ -191,7 +191,7 @@ export function renderArrangePicture(host: EditorTilePicturesHost, page: WatchPa
   // the parts: a short watch tile keeps its row, and its iPhone tile moves.
   const id = tileIdOf(tile);
   let shown: { picture: SelectedTilePicture; input: WatchPagePreviewInput; s: number; stage: ArrangeStageParts | undefined; start: TileArrange | undefined } | undefined;
-  for (const kind of [host.clickedScreen, otherWatchScreen(host.clickedScreen)]) {
+  for (const kind of [host.gestures.clickedScreen, otherWatchScreen(host.gestures.clickedScreen)]) {
     const picture = selectedTilePicture(host, page, tile, kind);
     if (picture === undefined) continue;
     const { placed, layout, drawn } = picture;
