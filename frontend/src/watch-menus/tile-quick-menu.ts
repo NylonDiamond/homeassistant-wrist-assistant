@@ -8,9 +8,10 @@
 // An entity's own menu lives in the device's Entity quick menu, a library
 // menu (`entityRadial.entityOverrides[entityId]`), so it shows on every tile
 // of the entity on every device that uses that menu. The devices of one page
-// may use different menus: then a chip picks the one to edit. Edits wait for
-// the page editor to save them by itself, as the page's own do (`quickMenuEdits`); a save
-// that meets a newer menu reads it again and puts this entity's menu back in.
+// may use different menus: then a chip picks the one to edit. The page editor
+// saves the edits by itself, as it does the page's own (`quickMenuEdits`); a
+// save that meets a newer menu reads it again and puts this entity's menu back
+// in.
 //
 // Nothing here draws on the watch or iPhone previews (Jesse, 2026-12-17).
 
