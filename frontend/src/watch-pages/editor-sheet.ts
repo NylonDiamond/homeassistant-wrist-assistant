@@ -11,15 +11,15 @@ import { sameWatchId } from "./edit.js";
 import { type WatchPage, type WatchPageTile, tileEntityId, tileKind, tileKindLabel, watchPagesOf } from "./model.js";
 import { watchPreviewTileLabel } from "./preview.js";
 import { plural, tileIdOf } from "./editor-shared.js";
+import { type EditorTilePicturesHost, renderLookStateFace } from "./editor-tile-pictures.js";
 import type { WaPageEditor } from "./page-editor.js";
 
 /** What the sheet reads and sets on `<wa-page-editor>`. */
 export type EditorSheetHost = Pick<WaPageEditor,
   | "addTileOpen" | "barHost" | "clientHeight" | "currentPage" | "draft" | "editableTilePage" | "endCoach"
-  | "hass" | "multiPicked" | "openAddTile" | "pickedIds" | "pickerCatalog" | "readingIds"
-  | "renderLookStateFace" | "renderRoot" | "saving" | "scrollBy" | "selectTile" | "selectedTileId"
-  | "sheetDragEnd" | "sheetFull" | "sheetPeek" | "sheetTileShown" | "stacked" | "style" | "tileButton"
-  | "tileOn" | "toggleAttribute" | "topHeight">;
+  | "hass" | "multiPicked" | "openAddTile" | "pickedIds" | "pickerCatalog" | "readingIds" | "renderRoot"
+  | "saving" | "scrollBy" | "selectTile" | "selectedTileId" | "sheetDragEnd" | "sheetFull" | "sheetPeek"
+  | "sheetTileShown" | "stacked" | "style" | "tileButton" | "tileOn" | "toggleAttribute" | "topHeight"> & EditorTilePicturesHost;
 
 /** The settings sheet's tile, in its bar, on a one column editor. */
 const SHEET_TILE_BOX = { width: 60, height: 40 } as const;
@@ -124,7 +124,7 @@ export function renderSheetBar(host: EditorSheetHost, page: WatchPage, tile: Wat
       <button type="button" class="pe-sheet-grab" aria-label="Open the tile's settings" title="Open the tile's settings"
         @click=${() => { if (Date.now() - host.sheetDragEnd > 300) openSheet(host); }}><i aria-hidden="true"></i></button>
       <div class="pe-sheet-row">
-        <span class="pe-pin-pic" aria-hidden="true">${host.renderLookStateFace(page, one, undefined, SHEET_TILE_BOX)}</span>
+        <span class="pe-pin-pic" aria-hidden="true">${renderLookStateFace(host, page, one, undefined, SHEET_TILE_BOX)}</span>
         <b class="pe-sheet-name">${name}</b>
         <button type="button" class="pe-sheet-edit" title="Open this tile's settings" @click=${() => openSheet(host)}>Edit</button>
       </div>
@@ -141,7 +141,7 @@ export function renderSheetBar(host: EditorSheetHost, page: WatchPage, tile: Wat
       ${jumps.map(([label, to]) => html`<button type="button" class="pe-sheet-j" @click=${() => sheetJump(host, to)}>${label}</button>`)}
     </nav>`}
     <div class="pe-sheet-row">
-      ${one === undefined ? nothing : html`<span class="pe-pin-pic" aria-hidden="true">${host.renderLookStateFace(page, one, undefined, SHEET_TILE_BOX)}</span>`}
+      ${one === undefined ? nothing : html`<span class="pe-pin-pic" aria-hidden="true">${renderLookStateFace(host, page, one, undefined, SHEET_TILE_BOX)}</span>`}
       <b class="pe-sheet-name">${name}</b>
       ${adding || !host.editableTilePage(page) ? nothing : html`<button type="button" class="pe-sheet-btn pe-sheet-add" title="Add a tile to this page" aria-label="Add a tile"
         ?disabled=${host.saving} @click=${() => host.openAddTile()}>${uiIcon("plus")}</button>`}
