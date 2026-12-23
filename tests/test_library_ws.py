@@ -23,6 +23,7 @@ from test_watch_pages_link_ws import (  # noqa: F401 (links is a fixture)
     PHONE,
     WATCH,
     WATCH_2,
+    WATCH_3,
     _run,
     links,
 )
@@ -147,23 +148,23 @@ def test_a_refused_first_menu_makes_nothing(ctx) -> None:
 
 def test_pick_answers_the_revisions_it_wrote(ctx) -> None:
     result = _ok(
-        ctx, ctx.ws.ws_library_pick, owner_id=PHONE, kind="pages", item_id=HOME, on=True
+        ctx, ctx.ws.ws_library_pick, owner_id=WATCH_3, kind="pages", item_id=HOME, on=True
     )
-    phone = ctx.store.get(PHONE, "pages")
-    assert [p["id"] for p in phone.document["pages"]] == [HOME]
-    # Only the phone's records: Home and Doors, which Home's tile brought
-    # along. The watch, which has both, is not written.
+    other = ctx.store.get(WATCH_3, "pages")
+    assert [p["id"] for p in other.document["pages"]] == [HOME]
+    # Only that watch's records: Home and Doors, which Home's tile brought
+    # along. The first watch, which has both, is not written.
     assert result == {
         "revisions": {
-            PHONE: {
-                "status_pages": ctx.store.get(PHONE, "status_pages").revision,
-                "pages": phone.revision,
+            WATCH_3: {
+                "status_pages": ctx.store.get(WATCH_3, "status_pages").revision,
+                "pages": other.revision,
             },
         }
     }
-    off = _ok(ctx, ctx.ws.ws_library_pick, owner_id=PHONE, kind="pages", item_id=HOME, on=False)
-    assert ctx.store.get(PHONE, "pages").document["pages"] == []
-    assert set(off["revisions"]) == {PHONE}
+    off = _ok(ctx, ctx.ws.ws_library_pick, owner_id=WATCH_3, kind="pages", item_id=HOME, on=False)
+    assert ctx.store.get(WATCH_3, "pages").document["pages"] == []
+    assert set(off["revisions"]) == {WATCH_3}
 
 
 def test_pick_of_a_menu_takes_a_unit(ctx) -> None:
@@ -201,7 +202,7 @@ def test_pick_onto_a_watch_awaiting_its_move_answers_awaiting_move(ctx) -> None:
 
 def test_a_non_admin_may_pick_only_on_their_own_devices(ctx) -> None:
     assert _ok(
-        ctx, ctx.ws.ws_library_pick, ALICE, owner_id=PHONE, kind="pages", item_id=HOME, on=True
+        ctx, ctx.ws.ws_library_pick, ALICE, owner_id=WATCH_3, kind="pages", item_id=HOME, on=True
     )
     codes = _codes(
         ctx, ctx.ws.ws_library_pick, ALICE, owner_id=WATCH_2, kind="pages", item_id=HOME, on=True
@@ -262,6 +263,91 @@ def test_a_non_admin_may_start_a_device_s_menus_from_a_menu_their_watch_uses(ctx
     )
     assert ctx.store.get(PHONE, "menus").document["quickAction"]["beamStyle"] == "auroraWash"
     assert _menu_of(ctx, PHONE, "entity") not in (_menu_of(ctx, WATCH, "entity"), _menu_of(ctx, WATCH_2, "entity"))
+
+
+# ── pages of the other kind of device ────────────────────────────────────
+
+
+def test_a_page_goes_only_on_its_own_kind_of_device(ctx) -> None:
+    pick = {"owner_id": PHONE, "kind": "pages", "item_id": LIGHTS, "on": True}
+    for user in (ROOT, ALICE):
+        assert _codes(ctx, ctx.ws.ws_library_pick, user, **pick) == ["wrong_kind"]
+    assert ctx.store.get(PHONE, "pages") is None
+    # A status page is for every device.
+    assert _ok(ctx, ctx.ws.ws_library_pick, ALICE, owner_id=PHONE, kind="status_pages",
+               item_id=DOORS, on=True)
+
+
+def test_copy_to_kind_makes_the_other_kind_s_page_and_puts_it_on_the_devices(ctx) -> None:
+    watch = ctx.store.get(WATCH, "pages").revision
+    made = _ok(ctx, ctx.ws.ws_library_copy_to_kind, ALICE, item_id=HOME, device_kind="iphone",
+               name="Phone home", owner_ids=[PHONE])
+    assert set(made) == {"id", "page_id", "revision", "left_out", "revisions"}
+    assert made["revision"] == 1
+    # The iPhone has no Lights page for Home's other tile to open.
+    [left] = made["left_out"]
+    assert left["reason"] == "The iPhone does not have the page it opens"
+    assert made["page_id"] != HOME
+    [page] = ctx.store.get(PHONE, "pages").document["pages"]
+    assert (page["id"], page["name"]) == (made["page_id"], "Phone home")
+    assert [t["entityId"] for t in page["items"]] == [f"status_page.{DOORS}"]
+    held = ctx.store.library_summary()["pages"][made["id"]]
+    assert (held["device_kind"], held["page_id"], held["owners"]) == (
+        "iphone", made["page_id"], [PHONE],
+    )
+    # The status page its tile opens came along, and the reply says so.
+    assert made["revisions"] == {
+        PHONE: {
+            "status_pages": ctx.store.get(PHONE, "status_pages").revision,
+            "pages": ctx.store.get(PHONE, "pages").revision,
+        }
+    }
+    assert ctx.store.get(WATCH, "pages").revision == watch, "the page it is from is not touched"
+
+
+def test_copy_to_kind_names_the_tiles_it_left_out(ctx) -> None:
+    page = {"id": "MAP", "name": "Map", "items": [
+        {"id": "T1", "entityId": "map.home", "customLabel": "Home map"},
+        {"id": "T2", "entityId": "light.a"},
+    ]}
+    _ok(ctx, ctx.ws.ws_library_item_create, kind="pages", device_kind="iphone",
+        document={"schemaVersion": 1, "pages": [page]})
+    made = _ok(ctx, ctx.ws.ws_library_copy_to_kind, item_id="MAP", device_kind="watch")
+    [left] = made["left_out"]
+    assert left["name"] == "Home map" and left["reason"]
+    assert made["revisions"] == {}, "on no device yet"
+    [copied] = _ok(ctx, ctx.ws.ws_library_item, kind="pages", item_id=made["id"])["document"]["pages"]
+    assert [t["entityId"] for t in copied["items"]] == ["light.a"]
+
+
+@pytest.mark.parametrize(
+    ("user", "msg", "code"),
+    [
+        (ROOT, {"item_id": HOME, "device_kind": "watch"}, "wrong_kind"),
+        (ROOT, {"item_id": HOME, "device_kind": "iphone", "owner_ids": [WATCH_2]}, "wrong_kind"),
+        (ROOT, {"item_id": HOME, "device_kind": "tablet"}, "invalid"),
+        (ROOT, {"item_id": HOME, "device_kind": "iphone", "name": ""}, "invalid"),
+        (ROOT, {"item_id": "nope", "device_kind": "iphone"}, "not_found"),
+        (ROOT, {"item_id": HOME, "device_kind": "iphone", "owner_ids": ["ghost"]}, "unknown_device"),
+        # A page on no device is an administrator's to make.
+        (ALICE, {"item_id": HOME, "device_kind": "iphone"}, "unauthorized"),
+        # Bob may not read Alice's page, nor put his own on her iPhone.
+        (BOB, {"item_id": HOME, "device_kind": "iphone", "owner_ids": [WATCH_2]}, "unauthorized"),
+        (BOB, {"item_id": HOME, "device_kind": "iphone", "owner_ids": [PHONE]}, "unauthorized"),
+    ],
+)
+def test_copy_to_kind_refusals_make_nothing(ctx, user, msg, code) -> None:
+    pages = set(ctx.store.library_summary()["pages"])
+    assert _codes(ctx, ctx.ws.ws_library_copy_to_kind, user, **msg) == [code]
+    assert set(ctx.store.library_summary()["pages"]) == pages
+    assert ctx.store.get(PHONE, "pages") is None
+
+
+def test_copy_to_kind_answers_unavailable_before_the_integration_is_ready(ctx) -> None:
+    ctx.hass.data = {}
+    assert _codes(ctx, ctx.ws.ws_library_copy_to_kind, item_id=HOME, device_kind="iphone") == [
+        "unavailable"
+    ]
 
 
 # ── library/menus/create ─────────────────────────────────────────────────
@@ -337,13 +423,18 @@ def test_item_create_makes_a_page_no_device_has(ctx) -> None:
     before = ctx.store.get(WATCH, "pages").revision
     page = {"id": "NEW-PAGE", "name": "Garage", "items": []}
     document = {"schemaVersion": 1, "pages": [page]}
-    made = _ok(ctx, ctx.ws.ws_library_item_create, kind="pages", document=document)
+    made = _ok(ctx, ctx.ws.ws_library_item_create, kind="pages", document=document,
+               device_kind="iphone")
     assert made == {"id": "NEW-PAGE", "revision": 1}
     assert ctx.store.get(WATCH, "pages").revision == before, "no record is written"
     summary = _ok(ctx, ctx.ws.ws_library_summary)
-    assert summary["pages"]["NEW-PAGE"] == {"item": page, "owners": [], "revision": 1}
+    assert summary["pages"]["NEW-PAGE"] == {
+        "item": page, "owners": [], "revision": 1, "device_kind": "iphone", "page_id": "NEW-PAGE",
+    }
     read = _ok(ctx, ctx.ws.ws_library_item, kind="pages", item_id="NEW-PAGE")
-    assert read == {"document": document, "revision": 1}
+    assert read == {
+        "document": document, "revision": 1, "device_kind": "iphone", "page_id": "NEW-PAGE",
+    }
     status = {"id": "NEW-STATUS", "name": "Gates", "rows": []}
     made = _ok(ctx, ctx.ws.ws_library_item_create, kind="status_pages",
                document={"schemaVersion": 1, "statusPages": [status]})
@@ -361,7 +452,13 @@ def test_item_create_makes_a_page_no_device_has(ctx) -> None:
 )
 def test_item_create_refuses_what_is_not_one_new_page(ctx, msg) -> None:
     pages = set(ctx.store.library_summary()["pages"])
-    assert _codes(ctx, ctx.ws.ws_library_item_create, **msg) == ["invalid"]
+    assert _codes(ctx, ctx.ws.ws_library_item_create, **msg, device_kind="watch") == ["invalid"]
+    # A page with no kind of device, or one nobody has heard of, neither.
+    document = {"schemaVersion": 1, "pages": [{"id": "N", "name": "N", "items": []}]}
+    for kind in ({}, {"device_kind": "tablet"}):
+        assert _codes(ctx, ctx.ws.ws_library_item_create, kind="pages", document=document, **kind) == [
+            "invalid"
+        ]
     assert set(ctx.store.library_summary()["pages"]) == pages
 
 
@@ -388,30 +485,30 @@ def test_create_answers_unavailable_before_the_integration_is_ready(ctx) -> None
 def test_fork_page_makes_a_copy_for_the_named_device_and_says_what_moved(ctx) -> None:
     ctx.store.panel_save(WATCH, "menus", _menus(), base_revision=0)
     shared = _menu_of(ctx, WATCH)
-    ctx.store.library_pick(PHONE, "pages", LIGHTS, on=True)
-    ctx.store.library_pick(PHONE, "menus", shared, unit="anywhere")
+    ctx.store.library_pick(WATCH_3, "pages", LIGHTS, on=True)
+    ctx.store.library_pick(WATCH_3, "menus", shared, unit="anywhere")
     watch = ctx.store.get(WATCH, "pages").revision
     result = _ok(
         ctx,
         ctx.ws.ws_library_fork_page,
         ALICE,
         item_id=LIGHTS,
-        owner_ids=[PHONE],
-        name="Lights (iPhone)",
+        owner_ids=[WATCH_3],
+        name="Lights (kitchen)",
     )
     new = result["item_id"]
-    phone = ctx.store.get(PHONE, "pages")
-    assert [p["id"] for p in phone.document["pages"]] == [new]
-    assert phone.document["pages"][0]["name"] == "Lights (iPhone)"
-    menus = ctx.store.get(PHONE, "menus")
+    other = ctx.store.get(WATCH_3, "pages")
+    assert [p["id"] for p in other.document["pages"]] == [new]
+    assert other.document["pages"][0]["name"] == "Lights (kitchen)"
+    menus = ctx.store.get(WATCH_3, "menus")
     assert menus.document["quickAction"]["slots"][0]["action"]["pageId"] == new
     assert result == {
         "item_id": new,
         "rewritten": [
-            {"owner_id": PHONE, "what": f"menu slot Top left in {PHONE}'s menu, a copy of Anywhere menu"}
+            {"owner_id": WATCH_3, "what": f"menu slot Top left in {WATCH_3}'s menu, a copy of Anywhere menu"}
         ],
         "kept": [],
-        "revisions": {PHONE: {"pages": phone.revision, "menus": menus.revision}},
+        "revisions": {WATCH_3: {"pages": other.revision, "menus": menus.revision}},
         "link_failures": [],
     }
     assert ctx.store.get(WATCH, "pages").revision == watch
@@ -557,6 +654,8 @@ def test_item_answers_a_document_of_its_kind_and_its_revision(ctx) -> None:
     assert page == {
         "document": {"schemaVersion": 1, "pages": [{"id": LIGHTS, "name": "Lights", "items": []}]},
         "revision": 1,
+        "device_kind": "watch",
+        "page_id": LIGHTS,
     }
     status = _ok(ctx, ctx.ws.ws_library_item, kind="status_pages", item_id=DOORS)
     assert status["document"]["statusPages"] == [{"id": DOORS, "name": "Doors", "rows": []}]
@@ -569,31 +668,32 @@ def test_item_answers_a_document_of_its_kind_and_its_revision(ctx) -> None:
     assert _codes(ctx, ctx.ws.ws_library_item, kind="voice", item_id=LIGHTS) == ["invalid"]
 
 
-def test_item_save_without_screens_needs_a_panel_that_knows_them(ctx) -> None:
-    tile = {"colSpan": 6, "entityId": "light.a", "gridCol": 0, "gridRow": 0, "id": "T1", "rowSpan": 4}
-    page = {
-        "id": LIGHTS,
-        "name": "Lights",
-        "items": [tile],
-        "screens": {"watch": {"T1": {"col": 0, "row": 0, "colSpan": 6, "rowSpan": 4}}, "iphone": {}},
-    }
+def test_a_page_is_saved_only_by_a_panel_that_knows_its_kind(ctx) -> None:
+    """A tab open since before the split still shows both screens. It never
+    sends knows_kinds, and its save would put one kind's page on the other, so
+    it is told to reload. A status page has no kind and saves as before."""
     item = _ok(ctx, ctx.ws.ws_library_item, kind="pages", item_id=LIGHTS)
-    saved = _ok(
-        ctx,
-        ctx.ws.ws_library_item_save,
-        kind="pages",
-        item_id=LIGHTS,
-        base_revision=item["revision"],
-        document={"schemaVersion": 1, "pages": [page]},
-        knows_screens=True,
-    )
-    bare = {"schemaVersion": 1, "pages": [{k: v for k, v in page.items() if k != "screens"}]}
-    args = {"kind": "pages", "item_id": LIGHTS, "base_revision": saved["revision"], "document": bare}
-    # An older panel never sends knows_screens: its save would put the
-    # iPhone back, so it is refused.
-    assert _codes(ctx, ctx.ws.ws_library_item_save, **args) == ["invalid"]
-    after = _ok(ctx, ctx.ws.ws_library_item_save, **args, knows_screens=True)
-    assert after["revision"] == saved["revision"] + 1
+    args = {
+        "kind": "pages",
+        "item_id": LIGHTS,
+        "base_revision": item["revision"],
+        "document": item["document"],
+    }
+    item["document"]["pages"][0]["name"] = "Lamps"
+    for old in ({}, {"knows_screens": True}, {"knows_kinds": False}):
+        refused = _run(ctx, ctx.ws.ws_library_item_save, **args, **old)
+        [(_, code, message)] = refused.errors
+        assert code == "invalid" and "reload the panel" in message
+    assert ctx.store.library_item("pages", LIGHTS)["revision"] == item["revision"]
+    after = _ok(ctx, ctx.ws.ws_library_item_save, **args, knows_kinds=True)
+    assert after["revision"] == item["revision"] + 1
+
+    status = _ok(ctx, ctx.ws.ws_library_item, kind="status_pages", item_id=DOORS)
+    status["document"]["statusPages"][0]["name"] = "Gates"
+    assert _ok(
+        ctx, ctx.ws.ws_library_item_save, kind="status_pages", item_id=DOORS,
+        base_revision=status["revision"], document=status["document"],
+    )["revision"] == 2
 
 
 def test_item_save_answers_the_new_revision_and_writes_the_pickers(ctx) -> None:
@@ -608,6 +708,7 @@ def test_item_save_answers_the_new_revision_and_writes_the_pickers(ctx) -> None:
         item_id=LIGHTS,
         base_revision=item["revision"],
         document=item["document"],
+        knows_kinds=True,
     )
     assert result == {"revision": 2, "template_budget": {"used": 0, "limit": 100, "scope": "page"}}
     for owner in (WATCH, WATCH_2):
@@ -624,6 +725,7 @@ def test_item_save_answers_the_new_revision_and_writes_the_pickers(ctx) -> None:
         item_id=LIGHTS,
         base_revision=1,
         document=item["document"],
+        knows_kinds=True,
     )
     [(_, code, message)] = conflict.errors
     assert code == "conflict" and message.startswith("stored revision is 2,")
@@ -634,6 +736,7 @@ def test_item_save_answers_the_new_revision_and_writes_the_pickers(ctx) -> None:
         item_id=LIGHTS,
         base_revision=2,
         document={"schemaVersion": 1, "pages": [{"id": HOME, "name": "Home", "items": []}]},
+        knows_kinds=True,
     ) == ["invalid"]
     assert _codes(
         ctx,
@@ -642,6 +745,7 @@ def test_item_save_answers_the_new_revision_and_writes_the_pickers(ctx) -> None:
         item_id="missing",
         base_revision=1,
         document=item["document"],
+        knows_kinds=True,
     ) == ["not_found"]
 
 
@@ -651,7 +755,8 @@ def test_an_item_no_device_has_is_an_administrator_s_to_read_and_save(ctx) -> No
     assert _codes(ctx, ctx.ws.ws_library_item, ALICE, kind="pages", item_id=LIGHTS) == [
         "unauthorized"
     ]
-    save = {"kind": "pages", "item_id": LIGHTS, "base_revision": 1, "document": item["document"]}
+    save = {"kind": "pages", "item_id": LIGHTS, "base_revision": 1, "document": item["document"],
+            "knows_kinds": True}
     assert _codes(ctx, ctx.ws.ws_library_item_save, ALICE, **save) == ["unauthorized"]
     item["document"]["pages"][0]["name"] = "Spare lights"
     revision = ctx.store.get(WATCH, "pages").revision
@@ -667,7 +772,8 @@ def test_a_non_admin_reads_and_saves_only_what_their_devices_have(ctx) -> None:
     assert _codes(ctx, ctx.ws.ws_library_item, BOB, kind="pages", item_id=HOME) == ["unauthorized"]
     ctx.store.library_pick(WATCH_2, "pages", LIGHTS, on=True)
     item = ctx.store.library_item("pages", LIGHTS)
-    save = {"kind": "pages", "item_id": LIGHTS, "base_revision": 1, "document": item["document"]}
+    save = {"kind": "pages", "item_id": LIGHTS, "base_revision": 1, "document": item["document"],
+            "knows_kinds": True}
     # Bob's watch has Lights now, so Bob may read it, but a save writes
     # Alice's watch too.
     assert _ok(ctx, ctx.ws.ws_library_item, BOB, kind="pages", item_id=LIGHTS)["revision"] == 1

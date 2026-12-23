@@ -52,13 +52,14 @@ class _Devices:
 
 @pytest.fixture
 def env(ws_env):  # noqa: F811 (the imported fixture)
-    """Alice's two watches and her phone, Bob's watch and phone, and a watch
-    bound to nobody."""
+    """Alice's two watches and her phone, Bob's two watches and his phone, and
+    a watch bound to nobody."""
     devices = _Devices(
         ("watch-alice", "alice", None),
         ("watch-alice-2", "alice", None),
         ("phone-alice", "alice", None),
         ("watch-bob", "bob", None),
+        ("watch-bob-2", "bob", None),
         ("phone-bob", "bob", None),
         ("watch-legacy", None, None),
     )
@@ -153,6 +154,12 @@ def _name(e, page_id: str = PAGE, kind: str = "pages") -> str:
 
 def _ids(e, owner: str, kind: str = "pages", key: str = "pages") -> list[str]:
     return [p["id"] for p in e.watch_config.get(owner, kind).document[key]]
+
+
+def _items(e, owner: str) -> list[str]:
+    """The library's ids of the pages a device has. A page's own id is only
+    one of a kind: a watch page and an iPhone page can share it."""
+    return [pick["id"] for pick in e.watch_config.library_summary()["picks"][owner]["pages"]]
 
 
 def _untouched(e) -> None:
@@ -269,20 +276,20 @@ def test_a_tile_never_brings_another_person_s_status_page_along(env) -> None:
     own = _page("Bob page", own_id)
     own["items"] = [{"id": "T1", "entityId": f"status_page.{STATUS}"}]
     _save(env, BOB, "watch-bob", _pages(own))
-    _save(env, BOB, "phone-bob", _pages())
+    _save(env, BOB, "watch-bob-2", _pages())
     _ok(
         _run(
             env,
             env.ws.ws_library_pick,
             BOB,
             type="x",
-            owner_id="phone-bob",
+            owner_id="watch-bob-2",
             kind="pages",
             item_id=own_id,
             on=True,
         )
     )
-    assert own_id in _ids(env, "phone-bob")
+    assert own_id in _ids(env, "watch-bob-2")
     assert _owners(env, STATUS, "status_pages") == ["watch-alice"]
 
 
@@ -366,11 +373,24 @@ def test_one_person_s_two_devices_share_a_page(env) -> None:
     assert _name(env) == "Panel edit"
     assert _owners(env) == ["watch-alice", "watch-alice-2"]
 
-    _save(env, ALICE, "phone-alice", _pages())
-    document = _pages(_page("Signed edit"))
-    _signed_put(env, "phone-alice", document, _user("alice"))
+    _signed_put(env, "watch-alice", _pages(_page("Signed edit")), _user("alice"))
     assert _name(env) == "Signed edit"
-    assert _owners(env) == ["phone-alice", "watch-alice", "watch-alice-2"]
+    assert _ids(env, "watch-alice-2") == [PAGE]
+    assert env.watch_config.get("watch-alice-2", "pages").document["pages"][0]["name"] == "Signed edit"
+
+
+def test_a_phone_that_saves_a_watch_page_s_id_has_a_page_of_its_own(env) -> None:
+    """A page is for one kind of device: the same id on a phone is the
+    phone's own page, whoever's phone it is."""
+    _save(env, ALICE, "watch-alice", _pages(_page()))
+    for owner, user in (("phone-alice", "alice"), ("phone-bob", "bob")):
+        _save(env, ROOT, owner, _pages())
+        _signed_put(env, owner, _pages(_page("On the phone")), _user(user))
+        assert PAGE not in _items(env, owner)
+        _untouched(env)
+    _not_readable_by_bob(env)
+    # The second phone's page is not the first one's either.
+    assert _ids(env, "phone-alice") == [PAGE] != _ids(env, "phone-bob")
 
 
 def test_a_watch_s_own_save_edits_its_own_page(env) -> None:
@@ -395,25 +415,35 @@ def test_a_first_record_from_a_phone_s_move_joins_an_equal_copy_of_its_person(en
     alice = _user("alice")
     _signed_put(env, "phone-alice", _pages(_page()), alice)
     _signed_put(env, "watch-alice", _pages(_page()), alice)
-    assert _ids(env, "watch-alice") == [PAGE]
-    assert _owners(env) == ["phone-alice", "watch-alice"]
+    # One id, a page for each kind of device.
+    assert _ids(env, "watch-alice") == _ids(env, "phone-alice") == [PAGE]
+    assert _items(env, "watch-alice") != _items(env, "phone-alice")
+
+    _signed_put(env, "watch-alice-2", _pages(_page()), alice)
+    assert _items(env, "watch-alice-2") == _items(env, "watch-alice")
 
 
 def test_a_first_record_with_other_content_still_forks_for_its_own_person(env) -> None:
     alice = _user("alice")
-    _signed_put(env, "phone-alice", _pages(_page()), alice)
+    _signed_put(env, "watch-alice-2", _pages(_page()), alice)
     _signed_put(env, "watch-alice", _pages(_page("The watch's own")), alice)
     assert _ids(env, "watch-alice") != [PAGE]
     assert _name(env) == "Alice page"
 
 
 def test_an_old_unbound_pair_still_shares_its_setup(env) -> None:
-    """A phone and its watch paired before binding have no user to ask."""
+    """A phone's two watches paired before binding have no user to ask."""
     env.devices.add("phone-old", None)
     env.devices.add("watch-old", None, "phone-old")
+    env.devices.add("watch-old-2", None, "phone-old")
     _signed_put(env, "phone-old", _pages(_page("Old")), None)
     _signed_put(env, "watch-old", _pages(_page("Old")), None)
-    assert _owners(env) == ["phone-old", "watch-old"]
+    _signed_put(env, "watch-old-2", _pages(_page("Old")), None)
+    for owner in ("phone-old", "watch-old", "watch-old-2"):
+        assert _ids(env, owner) == [PAGE]
+    [item] = _items(env, "watch-old")
+    assert _owners(env, item) == ["watch-old", "watch-old-2"]
+    assert _owners(env, _items(env, "phone-old")[0]) == ["phone-old"]
 
 
 def test_an_unbound_device_takes_nothing_from_a_bound_one(env) -> None:
@@ -429,9 +459,9 @@ def test_an_unbound_device_takes_nothing_from_a_bound_one(env) -> None:
 OLD_PHONE_PAGE = "6F1C2D0E-0000-4000-8000-0000000000AA"
 
 
-def test_a_phone_s_own_put_hands_over_old_pages_for_the_panel_to_link(env) -> None:
+def test_a_phone_s_own_put_hands_over_old_pages_for_the_panel_to_copy(env) -> None:
     """A phone with no valid watch key signs as itself. Its old pages land in
-    its own record, and the panel can link them to a watch of the same person.
+    its own record, and the panel can copy them to a watch of the same person.
     No new op: ``watch_config_put`` already does this."""
     _save(env, ALICE, "watch-alice", _pages(_page()))
     _signed_put(env, "phone-alice", _pages(_page("Old phone page", OLD_PHONE_PAGE)), _user("alice"))
@@ -441,25 +471,26 @@ def test_a_phone_s_own_put_hands_over_old_pages_for_the_panel_to_link(env) -> No
     assert OLD_PHONE_PAGE not in _ids(env, "watch-alice")
     _untouched(env)
 
-    _ok(
+    made = _ok(
         _run(
             env,
-            env.ws.ws_library_pick,
+            env.ws.ws_library_copy_to_kind,
             ALICE,
             type="x",
-            owner_id="watch-alice",
-            kind="pages",
             item_id=OLD_PHONE_PAGE,
-            on=True,
+            device_kind="watch",
+            owner_ids=["watch-alice"],
         )
     )
-    assert OLD_PHONE_PAGE in _ids(env, "watch-alice")
-    assert sorted(_owners(env, OLD_PHONE_PAGE)) == ["phone-alice", "watch-alice"]
+    assert _ids(env, "watch-alice") == [PAGE, made["page_id"]]
+    assert _owners(env, made["id"]) == ["watch-alice"]
+    assert _owners(env, OLD_PHONE_PAGE) == ["phone-alice"]
 
 
 def test_a_phone_s_hand_over_never_writes_to_another_person_s_device(env) -> None:
     """The R5-058 rules hold: the signing id is the only owner, another
-    person's page id forks, and the panel will not link it to their watch."""
+    person's page id is a page of the phone's own, and the panel will not put
+    it on their watch."""
     _save(env, ALICE, "watch-alice", _pages(_page()))
     bob = _user("bob")
     before = copy.deepcopy(env.watch_config.get("watch-alice", "pages").document)
@@ -478,7 +509,7 @@ def test_a_phone_s_hand_over_never_writes_to_another_person_s_device(env) -> Non
 
     _untouched(env)
     assert env.watch_config.get("watch-alice", "pages").document == before
-    [forked] = _ids(env, "phone-bob")
+    [forked] = _items(env, "phone-bob")
     assert forked != PAGE
     assert _owners(env, forked) == ["phone-bob"]
 
@@ -494,7 +525,19 @@ def test_a_phone_s_hand_over_never_writes_to_another_person_s_device(env) -> Non
             on=True,
         )
     )
-    assert forked not in _ids(env, "watch-alice")
+    assert _refused(
+        _run(
+            env,
+            env.ws.ws_library_copy_to_kind,
+            BOB,
+            type="x",
+            item_id=forked,
+            device_kind="watch",
+            owner_ids=["watch-alice"],
+        )
+    )
+    assert _items(env, "watch-alice") == [PAGE]
+    _untouched(env)
 
 
 def test_a_phone_s_second_hand_over_at_base_zero_meets_the_usual_conflict(env) -> None:

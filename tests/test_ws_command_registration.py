@@ -124,6 +124,9 @@ _OWNER = {
         # (test_library_ws.py pins both).
         "ws_library_menus_create": "require_owner",
         "ws_library_fork_page": "require_owner",
+        # A copy for the other kind of device names the devices it goes on;
+        # with none, an administrator only (test_library_ws.py pins both).
+        "ws_library_copy_to_kind": "require_owner",
         "ws_library_menus_rename": "_may_change_item",
         "ws_library_menus_delete": "_may_change_item",
         "ws_library_delete": "_may_change_item",

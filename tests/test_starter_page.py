@@ -42,6 +42,7 @@ from typing import Any
 import pytest
 from platform_names import PLATFORM_HELPERS, platform_namespace
 from test_http_actions_store import FakeStore
+from test_page_images_ops import _real_device_may_take_item
 from test_page_images_store import FakeHass
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +62,7 @@ _NAMES = (
     "_starter_page_made",
     "_op_starter_page_make",
     "_starter_page_on_watch",
+    "_own_items_only",
     "_starter_watch_report",
 )
 _CONSTANTS = ("_STARTER_PAGE_STATUS", "_STARTER_REPORT_WAIT_SECONDS", "_STARTER_REPORT_POLL_SECONDS")
@@ -282,6 +284,7 @@ def _ops(loaded: Any, home: _Home, clock: _Clock) -> dict[str, Any]:
         "tile_count": sp.tile_count,
         "tile_entity_ids": sp.tile_entity_ids,
         "tile_state": sp.tile_state,
+        "device_may_take_item": _real_device_may_take_item(),
     }
     exec(code, namespace)  # noqa: S102
     return namespace
@@ -756,10 +759,12 @@ def test_the_watch_gets_the_iphones_page(env) -> None:
     reply = make(env, {"watch_id": WATCH, "page_id": page_id.lower()})
     assert reply.status == 200
     assert reply.body == {"ok": True, "made": True, "revision": record(env, WATCH).revision}
-    # One library page, both records hold it.
+    # One page id, a library page for each kind of device.
     summary = env.pages.library_summary()
-    assert list(summary["pages"]) == [page_id]
-    assert sorted(summary["pages"][page_id]["owners"]) == sorted([IPHONE, WATCH])
+    assert [page["page_id"] for page in summary["pages"].values()] == [page_id, page_id]
+    assert sorted((page["device_kind"], page["owners"]) for page in summary["pages"].values()) == [
+        ("iphone", [IPHONE]), ("watch", [WATCH]),
+    ]
     assert [p["id"] for p in record(env, WATCH).document["pages"]] == [page_id]
     assert [p["id"] for p in record(env).document["pages"]] == [page_id]
     assert [t["entityId"] for t in record(env, WATCH).document["pages"][0]["items"]] == [

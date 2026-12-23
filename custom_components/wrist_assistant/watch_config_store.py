@@ -142,7 +142,7 @@ what the phone's live line (``watch_config/subscribe`` in
 
 The library (``library.py``, app repo ``docs/one_library_plan_2026-10.md``):
 every page, status page and menu lives once, in the home's library
-(``wrist_assistant.library``), and each owner picks from it. The ``pages``,
+(``wrist_assistant.library_v3``), and each owner picks from it. The ``pages``,
 ``status_pages`` and ``menus`` records are the materialised form: built from
 the library and the owner's picks, so the apps read them as before. Every
 accepted write of one of them, by any writer, is mapped back into the
@@ -151,8 +151,13 @@ rebuilt and written as a new revision there in the same call, so an edit
 on one device reaches every device that picked the item. The records carry
 no link keys: a ``linkId`` or ``linkIds`` still in an old record or a save
 is dropped, and is never a pick, a fork or an unlink. The first start with
-the library builds it from the records. The iPhone's copy of a watch's setup
-(``link_device``, the signed ``phone_pages_link_watch``) is picks too. A
+the library builds it from the records, and a library from before version 3,
+whose pages were for a watch and an iPhone at once, is split once into a page
+for each (``_split_library``; its file, ``wrist_assistant.library``, is never
+written again). A page is for one kind of device now, so an edit reaches every
+device of that kind that picked it, and an iPhone's copy of a watch's setup
+(``link_device``, the signed ``phone_pages_link_watch``) copies the pages once
+and picks the menus. A
 watch's voice settings still link copy by copy (``page_links.py``,
 ``link_units``): the phrase library with its defaults is one unit, kept in
 step on every write (``_spread_links``), and the watch's own speech settings
@@ -175,7 +180,7 @@ import logging
 import math
 import re
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, NamedTuple
@@ -203,23 +208,28 @@ from .const import (
     WATCH_CONFIG_STORAGE_VERSION,
     WATCH_LIBRARY_STORAGE_KEY,
     WATCH_LIBRARY_STORAGE_VERSION,
+    WATCH_LIBRARY_V2_STORAGE_KEY,
 )
 from .library import (
+    DEVICE_KINDS,
     IPHONE_KIND,
     LIBRARY_KINDS,
-    LIBRARY_VERSION,
     MENU_UNITS,
     WATCH_KIND,
     LibraryError,
+    adopt_unpicked,
     changed_owners,
     copy_menu,
     copy_picks,
+    copy_to_kind,
     create_item,
     create_menu,
     delete_item,
+    device_kind_of_item,
     empty_library,
     find_page,
     fork_page,
+    give_pages,
     held_renames,
     hold_renames,
     item_revision,
@@ -233,12 +243,14 @@ from .library import (
     pick_menu,
     pick_page,
     picked_ids,
+    picked_kind,
     pickers,
     unpick_menu,
     rename_menu,
     rename_refs,
     replace_item,
     room_words,
+    split_differences,
     split_pages,
     stamp_item_revisions,
     stored_item_id,
@@ -1749,6 +1761,12 @@ class WatchConfigStore:
         self._library_file: Store = _CheckedStore(
             hass, WATCH_LIBRARY_STORAGE_VERSION, WATCH_LIBRARY_STORAGE_KEY
         )
+        # The file of the builds whose pages were for a watch and an iPhone at
+        # once. Only ever read: it is the backup from before the split, and
+        # what an older build put back reads.
+        self._old_library_file: Store = _CheckedStore(
+            hass, WATCH_LIBRARY_STORAGE_VERSION, WATCH_LIBRARY_V2_STORAGE_KEY
+        )
         self._library_failed = False
         self._library_save_pending = False
         # The owner order of the index as read, which the migration follows.
@@ -1932,17 +1950,29 @@ class WatchConfigStore:
     # it builds again.
 
     async def _async_load_library(self) -> None:
-        """Read the library, or build it from the records the first time.
+        """Read the library, or make it the first time.
 
-        A missing file means a start with no library yet: :func:`migrate`
-        builds it from every readable record, each record the migration
-        changes (an id taken by another device's different page, an old link
-        token) is written again as a new revision, and the file is written.
-        A file that exists is never migrated again; instead each record whose
-        hash is not the one the library last wrote or read for it (a save by
-        older code after a rollback, or an owner that could not be read
-        then) is mapped back as a save of that owner. An unreadable file
-        refuses the library's kinds until a restart."""
+        * Its file is there: it is read and never made again. Each record
+          whose hash is not the one the library last wrote or read for it (a
+          save by older code after a rollback, or an owner that could not be
+          read then) is mapped back as a save of that owner. When the older
+          build's file is not the one this library was split from, such a
+          build has run since, so the pages, status pages and menus it made
+          and put on no device are taken over too
+          (:func:`library.adopt_unpicked`).
+        * Only the older build's file is there: its pages are split, once,
+          into a watch's and an iPhone's (:meth:`_split_library`). That file
+          is left as it is, for the way back.
+        * Neither: a start with no library yet. :func:`migrate` builds it
+          from every readable record, and each record the migration changes
+          (an id taken by another device's different page, an old link token)
+          is written again as a new revision.
+
+        An unreadable file refuses the library's kinds until a restart, and
+        so does a library to make while the secret store knows none of the
+        owners (:meth:`_knows_an_owner`): every iPhone would be taken for a
+        watch and lose its layout. Nothing is written then, and the next
+        start tries again."""
         if self._load_failed:
             return
         try:
@@ -1955,23 +1985,126 @@ class WatchConfigStore:
                 WATCH_LIBRARY_STORAGE_KEY,
             )
             return
-        if raw is None:
-            self._migrate_library()
-        else:
-            self._library = validate_library(raw)
-            if self._library["version"] < LIBRARY_VERSION:
-                # Once: each page becomes a watch's page, an iPhone's page
-                # or both, with exactly what each device was sent.
-                self._library = split_pages(self._library, self._kind_of).library
+        older = None
+        try:
+            older = await self._old_library_file.async_load()
+        except Exception:
+            if raw is None:
+                self._library_failed = True
+                _LOGGER.exception(
+                    "Could not read .storage/%s; pages, status pages and menus "
+                    "cannot be saved until Home Assistant restarts with a readable file",
+                    WATCH_LIBRARY_V2_STORAGE_KEY,
+                )
+                return
+            _LOGGER.warning(
+                "Could not read .storage/%s, the library from before pages were for "
+                "one kind of device; it is only the way back, so nothing else changes",
+                WATCH_LIBRARY_V2_STORAGE_KEY,
+                exc_info=True,
+            )
+        if raw is None and not self._knows_an_owner(older):
+            self._library_failed = True
+            _LOGGER.error(
+                "None of the devices with pages is known as a watch or an iPhone, so "
+                "their pages were not sorted by device. They are served as they are, "
+                "and pages, status pages and menus cannot be saved until Home "
+                "Assistant restarts with the paired devices back",
+            )
+            return
+        if raw is not None:
+            self._library = split_pages(validate_library(raw), self._kind_of).library
             self._reconcile_library()
+            if older is not None:
+                self._follow_older_build(older)
+        elif older is not None:
+            self._split_library(older)
+            self._reconcile_library()
+        else:
+            self._migrate_library()
         # A home with nothing to put in a library writes no file yet.
-        changed = raw != self._library if raw is not None else self._library != empty_library()
+        changed = (
+            raw != self._library
+            if raw is not None
+            else older is not None or self._library != empty_library()
+        )
         if changed:
             try:
                 await self._library_file.async_save(self._serialize_library())
             except Exception:
                 _LOGGER.exception("Could not write the library; the debounced save retries it")
                 self._schedule_library_save()
+            else:
+                if self._library_file.write_failed:
+                    # Home Assistant logged it. A restart before a write lands
+                    # makes the same library again, item ids included.
+                    self._schedule_library_save()
+
+    def _knows_an_owner(self, older: Any) -> bool:
+        """Whether the secret store knows any of the owners the library is
+        about to be made for: those ``older``, the older build's file, has
+        picks for, or, with none, those with a record of a library kind. True
+        when there is no such owner, and for a store built with nobody to ask."""
+        if self._is_paired is None and self._is_iphone is None:
+            return True
+        present = set(self._records) | self._failed_owners
+        if older is None:
+            owners = {
+                owner
+                for owner in present
+                if owner in self._failed_owners
+                or any(kind in self._records[owner] for kind in LIBRARY_KINDS)
+            }
+        else:
+            owners = present & set(validate_library(older)["picks"])
+        return not owners or any(
+            self._owner_is_paired(owner) or self._owner_is_iphone(owner) for owner in owners
+        )
+
+    def _split_library(self, older: Any) -> None:
+        """Make the library from the file of a build whose pages were for a
+        watch and an iPhone at once (:func:`library.split_pages`): each page
+        becomes a watch's, an iPhone's or both, with exactly what each device
+        was sent and the same page id, so no record changes. That is checked:
+        a page that did come out another way is logged, and its device gets
+        it as a new revision with the old one in its history."""
+        before = validate_library(older)
+        split = split_pages(before, self._kind_of)
+        self._library = {**split.library, "split_from": canonical_hash(older)}
+        for owner, page_id in split_differences(before, self._library, self._kind_of):
+            _LOGGER.error(
+                "Sorting pages by device changed %s on %s; its earlier version is in the history",
+                f"page {page_id}" if page_id else "the list of pages",
+                owner,
+            )
+        _LOGGER.info(
+            "Sorted %d page(s) by device: %d became a page for the watch and one for the "
+            "iPhone, %d are on no device, and %d had a layout for a kind of device that "
+            "did not use them, which stays in .storage/%s",
+            len(before["pages"]),
+            len(split.halved),
+            len(split.unpicked),
+            len(split.dropped_layouts),
+            WATCH_LIBRARY_V2_STORAGE_KEY,
+        )
+
+    def _follow_older_build(self, older: Any) -> None:
+        """Take over what an older build, put back for a while, made and put
+        on no device. What a device has is in its record, which
+        :meth:`_reconcile_library` folded in before this."""
+        digest = canonical_hash(older)
+        if digest == self._library.get("split_from"):
+            return
+        before = len(self._library["pages"])
+        self._library = {
+            **adopt_unpicked(self._library, validate_library(older), self._kind_of),
+            "split_from": digest,
+        }
+        _LOGGER.info(
+            "An older version of the integration ran since the last start; %d page(s) it "
+            "made for no device were added to the library",
+            len(self._library["pages"]) - before,
+        )
 
     def _drop_old_tile_designs(self) -> None:
         """Take the old tile layers (``design``) off every stored tile but a
@@ -2075,13 +2208,15 @@ class WatchConfigStore:
         reached the disk while the library's did (a hard crash inside the
         save window), so the library is the newer of the two. Then every
         record that differs from what the library now builds is written
-        again, those stale ones included."""
+        again, those stale ones included, but for one that could not be
+        mapped back: it stays as it is, and the next start tries again."""
         lib = self._library
         for owner in sorted(lib["picks"]):
             if owner not in self._records and owner not in self._failed_owners:
                 lib = library_forget(lib, owner).library
         order = list(dict.fromkeys([*self._index_order, *sorted(self._records)]))
         mapped = 0
+        left: set[tuple[str, str]] = set()
         for owner in order:
             if owner in self._failed_owners:
                 continue
@@ -2116,24 +2251,28 @@ class WatchConfigStore:
                     )
                 except LibraryError as err:
                     _LOGGER.warning("Could not fold %s of %s into the library: %s", kind, owner, err)
+                    left.add((owner, kind))
                     continue
                 lib = hold_renames(result.library, owner, result.renamed)
                 mapped += 1
                 self._follow_renames(owner, result.renamed, _MIGRATION_WRITER)
         self._library = lib
-        self._sync_records(_MIGRATION_WRITER)
+        self._sync_records(_MIGRATION_WRITER, left)
         if mapped:
             _LOGGER.info("Folded %d record(s) changed outside the library back into it", mapped)
 
-    def _sync_records(self, updated_by: str) -> None:
+    def _sync_records(
+        self, updated_by: str, skip: Container[tuple[str, str]] = frozenset()
+    ) -> None:
         """Write again every readable record of a library kind that differs
-        from what the library builds for it, and note every record's hash."""
+        from what the library builds for it, and note every record's hash,
+        less the (owner, kind) records in ``skip``."""
         for owner in sorted(self._records):
             if owner in self._failed_owners:
                 continue
             for kind in LIBRARY_KINDS:
                 record = self._records[owner].get(kind)
-                if record is None:
+                if record is None or (owner, kind) in skip:
                     continue
                 document = materialise(self._library, owner, kind, record.document)
                 if document is not None and document != record.document:
@@ -2574,6 +2713,7 @@ class WatchConfigStore:
         self._records.clear()
         await self._index.async_remove()
         await self._library_file.async_remove()
+        await self._old_library_file.async_remove()
         self._library = empty_library()
 
     # ── change notification ────────────────────────────────────────────
@@ -3672,75 +3812,46 @@ class WatchConfigStore:
         for owner, kind, document in writes:
             self._write(owner, kind, document, updated_by)
 
-    def _link_onto(
-        self,
-        source_owner: str,
-        targets: list[str],
-        page_ids: list[str],
-        status_ids: list[str],
-        lib: dict[str, Any] | None = None,
-    ) -> tuple[dict[str, Any], dict[str, dict[str, list[str]]]]:
-        """The library with ``page_ids`` and ``status_ids`` picked by each
-        target where it does not pick them yet, appended with the source's
-        ``isHidden`` (:meth:`link_device`), and the reply's
-        ``targets``: per target the ids it did not pick before.
-        ``adopted_status_pages`` is always empty: one id is one item now, so
-        there is never a target's own copy to adopt."""
-        lib = self._library if lib is None else lib
-        reply: dict[str, dict[str, list[str]]] = {}
-        try:
-            for target in targets:
-                had_pages = picked_ids(lib, target, "pages")
-                had_status = picked_ids(lib, target, "status_pages")
-                device_kind = self._kind_of(target)
-                items = [i for p in page_ids if (i := find_page(lib, device_kind, p)) is not None]
-                lib = self._pick_all(lib, target, items, status_ids)
-                added = {
-                    "pages": [i for i in page_ids if i.upper() not in had_pages],
-                    "status_pages": [i for i in status_ids if i.upper() not in had_status],
-                }
-                for kind, ids in added.items():
-                    self._copy_hidden(lib, source_owner, target, kind, ids)
-                reply[target] = {**added, "adopted_status_pages": []}
-        except LibraryError as err:
-            raise WatchConfigLinkError(err.code, err.message) from err
-        return lib, reply
-
     @staticmethod
-    def _copy_hidden(
-        lib: dict[str, Any], source_owner: str, target: str, kind: str, ids: list[str]
-    ) -> None:
-        """Give ``target``'s picks of ``ids`` (in ``lib``, a private copy,
-        changed in place) the source's ``isHidden`` where the source's pick
-        has one."""
+    def _copy_hidden(lib: dict[str, Any], source_owner: str, target: str, ids: list[str]) -> None:
+        """Give ``target``'s picks of the status pages ``ids`` (in ``lib``, a
+        private copy, changed in place) the source's ``isHidden`` where the
+        source's pick has one."""
         wanted = {i.upper() for i in ids}
         source = {
             pick["id"].upper(): pick
-            for pick in lib["picks"].get(source_owner, {}).get(kind, [])
-            if "page" not in pick
+            for pick in lib["picks"].get(source_owner, {}).get("status_pages", [])
         }
-        for pick in lib["picks"].get(target, {}).get(kind, []):
+        for pick in lib["picks"].get(target, {}).get("status_pages", []):
             key = pick["id"].upper()
             if key in wanted and "isHidden" in source.get(key, {}):
                 pick["isHidden"] = copy.deepcopy(source[key]["isHidden"])
 
     def link_device(
-        self, source_owner: Any, target_owner: Any, *, updated_by: str
+        self,
+        source_owner: Any,
+        target_owner: Any,
+        *,
+        updated_by: str,
+        may_take: ItemJudge | None = None,
     ) -> dict[str, Any]:
         """Give one device every page of another (the iPhone's signed
-        ``phone_pages_link_watch``, "Use pages from <watch>"): the target
-        picks what the source picks.
+        ``phone_pages_link_watch``, "Use pages from <watch>").
 
-        Every page the source picks but its system pages, and every status
+        Every page the source has but its system pages, and every status
         page, appended to the target's own in the source's order with the
-        source's ``isHidden``, where the target does not pick it yet. Then,
-        for a target with no record of the kind, the source's menus (the
-        target uses the same Anywhere and Entity quick menu, so an edit of
-        either reaches both) and its rooms, copied once: the ids are the
-        same, so the rooms open the same pages. A source whose rooms live in
-        its ``behavior`` (a watch's main house) gives the room keys from
-        there. Neither is put on a watch whose iPhone may still move that
-        kind here (:meth:`_awaits_move`).
+        source's ``isHidden``, where the target does not have it yet. From a
+        watch to an iPhone (or the other way round) each page is copied once
+        under the same page id, and neither follows the other after that;
+        between two devices of one kind they share the page
+        (:func:`library.give_pages`, where ``may_take`` answers for the
+        device that asked). Then, for a target with no record of the kind,
+        the source's menus (the target uses the same Anywhere and Entity
+        quick menu, so an edit of either reaches both) and its rooms, copied
+        once: the ids are the same, so both open the target's own pages. A
+        source whose rooms live in its ``behavior`` (a watch's main house)
+        gives the room keys from there. Neither is put on a watch whose
+        iPhone may still move that kind here (:meth:`_awaits_move`).
 
         Refused, before anything is written: ``unknown_device`` (a source or
         target that is not a paired device), ``invalid``, and
@@ -3759,22 +3870,37 @@ class WatchConfigStore:
             raise WatchConfigValidationError("a device cannot be given its own pages")
         page_ids = listed_page_ids(self._document(source_owner, "pages"))
         status_ids = ids_in(self._document(source_owner, "status_pages"), "statusPages")
-        lib, reply_targets = self._link_onto(source_owner, [target_owner], page_ids, status_ids)
+        lib = self._library
         copied: list[str] = []
         seeds: dict[tuple[str, str], dict[str, Any]] = {}
         menus_doc = self._document(source_owner, "menus")
-        if (
-            menus_doc is not None
-            and lib["picks"].get(source_owner, {}).get("menus")
-            and self._document(target_owner, "menus") is None
-            and not self._awaits_move(target_owner, "menus")
-        ):
-            try:
+        had_status = picked_ids(lib, target_owner, "status_pages")
+        try:
+            if (
+                menus_doc is not None
+                and lib["picks"].get(source_owner, {}).get("menus")
+                and self._document(target_owner, "menus") is None
+                and not self._awaits_move(target_owner, "menus")
+            ):
+                # Before the pages: a page that cannot keep its id on the
+                # target is followed in the menus it has.
                 lib = copy_picks(lib, source_owner, target_owner, ["menus"]).library
-            except LibraryError as err:
-                raise WatchConfigLinkError(err.code, err.message) from err
-            seeds[(target_owner, "menus")] = without_unit_links(menus_doc)
-            copied.append("menus")
+                seeds[(target_owner, "menus")] = without_unit_links(menus_doc)
+                copied.append("menus")
+            lib = self._pick_all(lib, target_owner, [], status_ids)
+            given = give_pages(
+                lib,
+                target_owner,
+                lib["picks"].get(source_owner, {}).get("pages", []),
+                device_kind=self._kind_of(target_owner),
+                may_take=may_take,
+                owner_name=self._owner_name(target_owner),
+            )
+        except LibraryError as err:
+            raise WatchConfigLinkError(err.code, err.message) from err
+        lib = given.library
+        new_status = [i for i in status_ids if i.upper() not in had_status]
+        self._copy_hidden(lib, source_owner, target_owner, new_status)
         rooms = None
         if self._document(target_owner, "rooms") is None and not self._awaits_move(
             target_owner, "rooms"
@@ -3783,7 +3909,7 @@ class WatchConfigStore:
             if rooms is None:
                 rooms = rooms_from_behavior(self._document(source_owner, "behavior"))
             if rooms is not None:
-                rooms = without_unit_links(rooms)
+                rooms = rename_refs("rooms", without_unit_links(rooms), given.renamed)
                 self._check_owner_kind(target_owner, "rooms")
                 validate_document("rooms", rooms)
         self._apply_library(
@@ -3792,6 +3918,7 @@ class WatchConfigStore:
         if rooms is not None:
             self._write(target_owner, "rooms", rooms, updated_by)
             copied.append("rooms")
+        self._follow_renames(target_owner, {"pages": given.renamed}, updated_by)
         _LOGGER.info(
             "Put %d page(s) and %d status page(s) of %s on %s, gave %s",
             len(page_ids),
@@ -3800,7 +3927,76 @@ class WatchConfigStore:
             target_owner,
             ", ".join(copied) or "nothing else",
         )
-        return {"targets": reply_targets, "page_ids": page_ids, "copied": copied}
+        return {
+            "targets": {
+                target_owner: {
+                    "pages": given.added,
+                    "status_pages": new_status,
+                    "adopted_status_pages": [],
+                }
+            },
+            "page_ids": page_ids,
+            "copied": copied,
+        }
+
+    def library_give_page(
+        self,
+        source_owner: str,
+        target_owner: str,
+        page_id: str,
+        *,
+        updated_by: str,
+        may_take: ItemJudge | None = None,
+    ) -> None:
+        """Put one page of a device on another as :meth:`link_device` puts
+        all of them, with the status pages its tiles open: the signed
+        ``starter_page_make`` for a watch, whose page is a copy of the
+        iPhone's under the same id. Refused ``not_found`` when the source has
+        no such page, and as :meth:`library_pick` is."""
+        self._check_library()
+        target_owner = self._check_link_owner(target_owner)
+        item_id = self.library_page_of(source_owner, page_id)
+        if item_id is None:
+            raise WatchConfigLinkError("not_found", f"{source_owner} has no page {page_id}")
+        device_kind = self._kind_of(target_owner)
+        try:
+            given = give_pages(
+                self._library,
+                target_owner,
+                [{"id": item_id}],
+                device_kind=device_kind,
+                may_take=may_take,
+                owner_name=self._owner_name(target_owner),
+            )
+            status = library_reach(given.library, given.added, device_kind)[1]
+            if may_take is not None:
+                status = _takeable(given.library, "status_pages", status, may_take)
+            lib = self._pick_all(given.library, target_owner, [], status)
+        except LibraryError as err:
+            raise WatchConfigLinkError(err.code, err.message) from err
+        self._apply_library(
+            lib, updated_by, first=target_owner, strict=True, refuse_awaiting=True
+        )
+        self._follow_renames(target_owner, {"pages": given.renamed}, updated_by)
+
+    def library_page_of(self, owner_watch_id: str, page_id: Any) -> str | None:
+        """The item id of the library page a device has under ``page_id``,
+        the id its own record, its menus and its links know it by. None for a
+        page it does not have, its system pages included."""
+        if (
+            not isinstance(page_id, str)
+            or page_id.upper() not in picked_ids(self._library, owner_watch_id, "pages")
+        ):
+            return None
+        kind = picked_kind(self._library, owner_watch_id)
+        return find_page(self._library, kind, page_id) if kind is not None else None
+
+    def given_page_id(self, owner_watch_id: str, page_id: str) -> str:
+        """The id a device has a page under that it was given as ``page_id``:
+        the same, but for one that could not keep it
+        (:func:`library.give_pages`)."""
+        renames = held_renames(self._library, owner_watch_id)["pages"]
+        return next((new for old, new in renames.items() if old.upper() == page_id.upper()), page_id)
 
     def link_places(self) -> dict[str, dict[str, Any]]:
         """For each voice link id, its unit and the owners that hold it:
@@ -3933,9 +4129,11 @@ class WatchConfigStore:
     def library_summary(self) -> dict[str, Any]:
         """Every library item with the owners that pick it and its revision,
         and each owner's picks: ``{"pages": {id: {"item": page, "owners":
-        [...], "revision": n}}, "status_pages": {...}, "menus": {id: {"name",
+        [...], "revision": n, "device_kind", "page_id"}}, "status_pages": {id:
+        {"item", "owners", "revision"}}, "menus": {id: {"name",
         "kind", "sections", "owners", "revision"}}, "picks": {owner:
-        picks}}``. An item no one picks lists no owners. An owner whose file
+        picks}}``. A page's key, and the id in a pick, is its item id;
+        ``page_id`` is the one its devices know it by. An item no one picks lists no owners. An owner whose file
         could not be read is left out. The objects are copies."""
 
         def readable(owners: list[str]) -> list[str]:
@@ -3949,6 +4147,7 @@ class WatchConfigStore:
                     "item": copy.deepcopy(lib[kind][item_id]),
                     "owners": readable(owners),
                     "revision": item_revision(lib, kind, item_id),
+                    **self._page_info(kind, item_id),
                 }
                 for item_id, owners in pickers(lib, kind).items()
             }
@@ -3968,6 +4167,17 @@ class WatchConfigStore:
             if owner not in self._failed_owners
         }
         return out
+
+    def _page_info(self, kind: str, item_id: str) -> dict[str, str]:
+        """What the panel is told of a page beside its content: the kind of
+        device it is for, and the id those devices know it by. Nothing for
+        the other kinds."""
+        if kind != "pages":
+            return {}
+        return {
+            "device_kind": device_kind_of_item(self._library, item_id),
+            "page_id": page_id_of_item(self._library, item_id),
+        }
 
     def library_item_owners(self, kind: Any, item_id: Any) -> list[str] | None:
         """The owners that pick one library item, or None when the library
@@ -4001,7 +4211,7 @@ class WatchConfigStore:
         """One library item as a whole document of its kind
         (``library/item``), for the panel's editors to edit it in the
         library itself: ``{"document", "revision"}``, plus ``"name"`` for a
-        menu.
+        menu, and ``"device_kind"`` and ``"page_id"`` for a page.
 
         The document has the shape a device's record of the kind has, so the
         editors read it as they read a record: pages ``{"schemaVersion": 1,
@@ -4028,6 +4238,7 @@ class WatchConfigStore:
         return {
             "document": {"schemaVersion": 1, _KIND_LIST_KEYS[kind]: [page]},
             "revision": revision,
+            **self._page_info(kind, stored),
         }
 
     def library_save_item(
@@ -4561,6 +4772,71 @@ class WatchConfigStore:
             "link_failures": failed,
         }
 
+    def library_copy_to_kind(
+        self,
+        item_id: Any,
+        device_kind: Any,
+        name: Any = None,
+        owner_ids: Any = None,
+        *,
+        updated_by: str = WATCH_CONFIG_PANEL_WRITER,
+        may_take: ItemJudge | None = None,
+    ) -> dict[str, Any]:
+        """A copy of a page for the other kind of device ("Copy to my watch",
+        "Copy to my iPhone", ``library/copy_to_kind``), made once: a new page
+        that neither follows the original nor is followed by it
+        (:func:`library.copy_to_kind`). It goes last on each of
+        ``owner_ids``, with the status pages its tiles open (less those
+        ``may_take`` says no to), or on no device when none is named.
+
+        Refused, with nothing made: ``invalid`` (another kind, an empty
+        ``name``), ``wrong_kind`` (the page is for that kind already, or a
+        device is not of it), ``not_found``, ``unknown_device`` and
+        ``awaiting_move`` for a watch whose iPhone may still move its own
+        pages here.
+
+        Returns ``{"id": <the copy's item id>, "page_id", "revision",
+        "left_out": [{"name", "reason"}], "revisions": {owner: {kind:
+        revision}}}``."""
+        self._check_library()
+        if not isinstance(item_id, str) or not item_id:
+            raise WatchConfigValidationError("item_id is required")
+        if device_kind not in DEVICE_KINDS:
+            raise WatchConfigValidationError(
+                f"device_kind must be one of {', '.join(DEVICE_KINDS)}"
+            )
+        owner_ids = [] if owner_ids is None else owner_ids
+        if not isinstance(owner_ids, list):
+            raise WatchConfigValidationError("owner_ids must be a list of device ids")
+        owners = list(dict.fromkeys(self._check_link_owner(owner) for owner in owner_ids))
+        try:
+            copied = copy_to_kind(self._library, item_id, device_kind, name)
+            lib = copied.library
+            status = library_reach(lib, [copied.page_id], device_kind)[1] if owners else []
+            if may_take is not None:
+                status = _takeable(lib, "status_pages", status, may_take)
+            for owner in owners:
+                lib = pick_page(
+                    lib,
+                    owner,
+                    "pages",
+                    copied.id,
+                    True,
+                    status,
+                    device_kind=self._kind_of(owner),
+                ).library
+        except LibraryError as err:
+            raise WatchConfigLinkError(err.code, err.message) from err
+        written, _failed = self._apply_library(lib, updated_by, strict=True, refuse_awaiting=True)
+        _LOGGER.info("Made page %s a copy of %s for the %s", copied.id, item_id, device_kind)
+        return {
+            "id": copied.id,
+            "page_id": copied.page_id,
+            "revision": item_revision(self._library, "pages", copied.id),
+            "left_out": copied.left_out,
+            "revisions": self._revisions_of(written),
+        }
+
     def library_create_menu(
         self,
         unit: Any,
@@ -4670,6 +4946,14 @@ class WatchConfigStore:
         return {
             "readable": not (self._load_failed or self._library_failed),
             "pages": len(lib["pages"]),
+            "pages_for": {
+                device_kind: sum(
+                    1 for info in lib["page_info"].values() if info["device_kind"] == device_kind
+                )
+                for device_kind in DEVICE_KINDS
+            },
+            # Made from the file of a build whose pages were for both kinds.
+            "split": "split_from" in lib,
             "status_pages": len(lib["status_pages"]),
             "menus": len(lib["menus"]),
             "devices": len(lib["picks"]),
@@ -4838,7 +5122,12 @@ class WatchConfigStore:
                     )
 
     def move_owner(
-        self, source_owner: str, target_owner: str, *, updated_by: str
+        self,
+        source_owner: str,
+        target_owner: str,
+        *,
+        updated_by: str,
+        may_take: ItemJudge | None = None,
     ) -> list[str]:
         """Carry one watch's config onto another watch. Returns the kinds moved.
 
@@ -4877,6 +5166,13 @@ class WatchConfigStore:
         source holds a kind a phone may not own or a ``behavior`` with a key
         that is not a phone setting: a record moves whole, history and all,
         so it is never trimmed on the way (:meth:`check_move_owner`).
+
+        A page is for one kind of device, so between a watch and an iPhone the
+        target gets copies of the source's pages, once, under the same page
+        ids, in the same order (:func:`library.move_picks`, where ``may_take``
+        answers for the person moving). A ``pages`` record that changes for it
+        (a tile the watch cannot show) goes one revision on, with the one that
+        moved in its history. The source's own pages stay in the library.
         """
         if not isinstance(source_owner, str) or not source_owner:
             raise WatchConfigValidationError("source_owner_watch_id is required")
@@ -4919,9 +5215,16 @@ class WatchConfigStore:
         before_move = None
         if not self._library_failed and source_owner in self._library["picks"]:
             before_move = self._library
-            self._library = move_picks(
-                self._library, source_owner, target_owner, [k for k in whole if k in LIBRARY_KINDS]
-            ).library
+            given = move_picks(
+                self._library,
+                source_owner,
+                target_owner,
+                [k for k in whole if k in LIBRARY_KINDS],
+                device_kind=self._kind_of(target_owner),
+                may_take=may_take,
+                owner_name=self._owner_name(target_owner),
+            )
+            self._library, renamed = given.library, given.renamed
             self._schedule_library_save()
         self.forget_owner(source_owner, updated_by=updated_by)
         for kind in moved:
@@ -4930,6 +5233,7 @@ class WatchConfigStore:
             self._apply_library(self._library, updated_by, base=before_move)
             for kind in whole:
                 self._note_hash(target_owner, kind)
+            self._follow_renames(target_owner, {"pages": renamed}, updated_by)
         _LOGGER.info(
             "Moved watch config (%s) from %s to %s by %s",
             ", ".join(moved),

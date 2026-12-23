@@ -47,10 +47,13 @@ Commands:
     wrist_assistant/library/item                {kind, item_id}
     wrist_assistant/library/item/save           {kind, item_id, base_revision,
                                                  document, knows_kinds?}
-    wrist_assistant/library/item/create         {kind, document}
+    wrist_assistant/library/item/create         {kind, document, device_kind?}
     wrist_assistant/ready_page/choices          {}
-    wrist_assistant/ready_page/build            {kind, page_id, name?, area_id?, entity_ids?}
+    wrist_assistant/ready_page/build            {kind, page_id, name?, area_id?,
+                                                 entity_ids?, device_kind?}
     wrist_assistant/library/fork_page           {item_id, owner_ids, name?}
+    wrist_assistant/library/copy_to_kind        {item_id, device_kind, name?,
+                                                 owner_ids?}
 
 (The item is ``item_id``, where the plan says ``id``: a WebSocket message's
 own ``id`` is its message number.)
@@ -63,8 +66,12 @@ whole library with who picks what, and read and save one item in the
 library itself (``library/item``, ``library/item/save``: an item's own
 revision, compare and swap like a record save, for an item no device
 picks as much as for one many do), and make a copy of a page for some of
-the devices that use it (``library/fork_page``). Only a watch's voice settings still link
-watch to watch, copy by copy (``page_links.py``): ``watch_pages/link`` and
+the devices that use it (``library/fork_page``). A page is for one kind of
+device, a watch or an iPhone (``device_kind``), and ``library/copy_to_kind``
+makes a copy for the other. Two pages of one home can have the same page id,
+one of each kind, so these commands name a page by its key in the library
+(``item_id``), and say the id its devices know beside it (``page_id``). Only a
+watch's voice settings still link watch to watch, copy by copy (``page_links.py``): ``watch_pages/link`` and
 ``watch_pages/places`` serve kind ``voice`` alone and refuse pages, status
 pages and menus ``invalid``. A link's refusals add ``unknown_device``,
 ``unit_taken`` (a target with its own phrase library, unless ``replace``)
@@ -76,9 +83,10 @@ setup here, which a link made first would leave behind).
 voice picker. It is not a watch config record and has no revision.
 
 Every refusal is a WebSocket error with the store's code: ``invalid``,
-``unavailable``, ``no_record``, ``conflict``, ``not_found`` or
+``unavailable``, ``no_record``, ``conflict``, ``not_found``,
 ``not_for_iphone`` (a kind an iPhone may not own, saved or restored for an
-iPhone, see ``WATCH_CONFIG_PHONE_KINDS``), plus ``unauthorized`` for a watch
+iPhone, see ``WATCH_CONFIG_PHONE_KINDS``) or ``wrong_kind`` (a watch's page on
+an iPhone, or the other way round), plus ``unauthorized`` for a watch
 that is not the caller's (not the store's). A
 conflict's
 message always begins ``stored revision is <N>``, which is how the panel
@@ -99,7 +107,7 @@ from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN, WATCH_CONFIG_PANEL_KINDS
 from .device_lookup import paired_device_name
-from .library import new_item_id
+from .library import IPHONE_KIND, new_item_id
 from .listener_relay import (
     HTTP_ACTIONS_DELIVERY,
     WATCH_CONFIG,
@@ -147,6 +155,7 @@ _CMD_LIBRARY_ITEM_CREATE = f"{DOMAIN}/library/item/create"
 _CMD_READY_PAGE_BUILD = f"{DOMAIN}/ready_page/build"
 _CMD_READY_PAGE_CHOICES = f"{DOMAIN}/ready_page/choices"
 _CMD_LIBRARY_FORK_PAGE = f"{DOMAIN}/library/fork_page"
+_CMD_LIBRARY_COPY_TO_KIND = f"{DOMAIN}/library/copy_to_kind"
 
 
 # The kinds whose documents are a list of items, and the key holding it.
@@ -242,6 +251,7 @@ def async_register_watch_config_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_ready_page_choices)
     websocket_api.async_register_command(hass, ws_ready_page_build)
     websocket_api.async_register_command(hass, ws_library_fork_page)
+    websocket_api.async_register_command(hass, ws_library_copy_to_kind)
 
 
 @websocket_api.websocket_command(
@@ -933,7 +943,8 @@ def ws_library_pick(
     menu; it is read only then. ``revisions`` names every record written,
     which are only that device's own.
     Refused ``invalid``, ``unknown_device``, ``not_for_iphone``,
-    ``not_found``, ``no_record``, ``awaiting_move``, and ``unauthorized``
+    ``wrong_kind`` (a page for the other kind of device), ``not_found``,
+    ``no_record``, ``awaiting_move``, and ``unauthorized``
     for a device the caller may not manage, or for an item put on that no
     device the caller manages has (for anyone but an administrator).
     Taking an item off needs only the device.
@@ -1121,7 +1132,9 @@ def ws_library_item(
 
     Request: {kind: "pages" | "status_pages" | "menus", item_id}
     Result:  {"document": {...}, "revision": <the item's revision>,
-              "name"?: <a menu's name>}
+              "name"?: <a menu's name>,
+              "device_kind"?: "watch" | "iphone", "page_id"?: <a page's id
+              as its devices know it>}
 
     The document has the shape of a device's record of the kind, holding
     only this item: ``{"schemaVersion": 1, "pages": [page]}``,
@@ -1281,15 +1294,17 @@ def ws_ready_page_choices(
         vol.Optional("name"): str,
         vol.Optional("area_id"): str,
         vol.Optional("entity_ids"): [str],
+        vol.Optional("device_kind", default=IPHONE_KIND): str,
     }
 )
 @callback
 def ws_ready_page_build(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """A Room or Music page with every tile in its place
-    (``ready_page.build_ready_page``). Nothing is saved: the panel saves it
-    with ``library/item/create``.
+    """A Room or Music page with every tile in its place, laid out for the
+    kind of device it is for (``device_kind``, an iPhone when a panel older
+    than that says none; ``ready_page.build_ready_page``). Nothing is saved:
+    the panel saves it with ``library/item/create``.
 
     Result: {"page": <the page>}. Refused ``invalid``, ``unknown_room`` and
     ``empty``. Administrators only.
@@ -1305,6 +1320,7 @@ def ws_ready_page_build(
             name=msg.get("name"),
             area_id=msg.get("area_id"),
             entity_ids=msg.get("entity_ids"),
+            device_kind=msg.get("device_kind", IPHONE_KIND),
         )
     except ReadyPageError as err:
         connection.send_error(msg["id"], err.code, err.message)
@@ -1351,6 +1367,67 @@ def ws_library_fork_page(
         return
     try:
         result = store.library_fork_page(msg["item_id"], msg["owner_ids"], msg.get("name"))
+    except WatchConfigStoreError as err:
+        connection.send_error(msg["id"], err.code, err.message)
+        return
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): _CMD_LIBRARY_COPY_TO_KIND,
+        vol.Required("item_id"): str,
+        vol.Required("device_kind"): str,
+        vol.Optional("name"): str,
+        vol.Optional("owner_ids"): [str],
+    }
+)
+@callback
+def ws_library_copy_to_kind(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Copy a page for the other kind of device ("Copy to my watch", "Copy to
+    my iPhone"). Made once: the two pages never follow each other.
+
+    Request: {item_id, device_kind: "watch" | "iphone", name?,
+              owner_ids?: [device id, ...]}
+    Result:  {"id": <the copy's item id>, "page_id": <the id its devices know
+              it by>, "revision": <the copy's revision>,
+              "left_out": [{"name": "Front door map", "reason": "The watch
+              cannot show this tile"}, ...],
+              "revisions": {<owner id>: {<kind>: <revision>}}}
+
+    The copy goes last on each of ``owner_ids``, devices of that kind, or on
+    no device yet. ``left_out`` names the tiles it lacks
+    (``WatchConfigStore.library_copy_to_kind``). A page with no device is an
+    administrator's to make, as ``library/item/create`` has it. Refused
+    ``invalid``, ``wrong_kind`` (the page is for that kind already, or a
+    device named is not), ``not_found``, ``unknown_device``,
+    ``awaiting_move`` and ``unauthorized`` (a device the caller may not
+    manage, or a page none of the caller's devices has).
+    """
+    store = _store(hass)
+    if store is None:
+        connection.send_error(msg["id"], "unavailable", "integration not ready")
+        return
+    owners = msg.get("owner_ids") or []
+    if not owners and not is_admin(connection):
+        connection.send_error(
+            msg["id"], "unauthorized", "only an administrator may make a page no device has"
+        )
+        return
+    if owners and not require_owner(hass, connection, msg, *owners):
+        return
+    if not _may_take_item(hass, connection, msg, store, "pages", msg["item_id"]):
+        return
+    try:
+        result = store.library_copy_to_kind(
+            msg["item_id"],
+            msg["device_kind"],
+            msg.get("name"),
+            owners,
+            may_take=lambda held: may_take_item(hass, connection, held),
+        )
     except WatchConfigStoreError as err:
         connection.send_error(msg["id"], err.code, err.message)
         return
@@ -1480,8 +1557,10 @@ def ws_library_summary(
     """Every library item and the devices that pick it, for the Pages,
     Status pages and Menus tabs, in one read.
 
-    Result: {"pages": {<id>: {"item": <page>, "owners": [owner id, ...],
-                              "revision": <the item's revision>}},
+    Result: {"pages": {<item id>: {"item": <page>, "owners": [owner id, ...],
+                              "revision": <the item's revision>,
+                              "device_kind": "watch" | "iphone",
+                              "page_id": <the id its devices know it by>}},
              "status_pages": {<id>: {"item": <status page>, "owners": [...],
                                      "revision": <n>}},
              "menus": {<id>: {"name", "kind": "anywhere" | "entity",

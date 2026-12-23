@@ -810,7 +810,7 @@ def test_copy_picks_adds_what_the_target_lacks() -> None:
 
 def test_move_and_forget() -> None:
     library = _shared()
-    moved = lib.move_picks(library, WATCH_2, WATCH_3, ["pages", "menus"])
+    moved = lib.move_picks(library, WATCH_2, WATCH_3, ["pages", "menus"], device_kind="watch")
     assert WATCH_2 not in moved.library["picks"]
     assert moved.library["picks"][WATCH_3]["pages"] == library["picks"][WATCH_2]["pages"]
     assert "status_pages" not in moved.library["picks"][WATCH_3]
@@ -865,7 +865,7 @@ def test_renames_are_held_per_owner_and_follow_a_later_rename() -> None:
     }
     assert lib.held_renames(library, PHONE) == {"pages": {}, "status_pages": {}}
     assert lib.hold_renames(library, PHONE, {}) == library
-    moved = lib.move_picks(library, WATCH, WATCH_3, []).library
+    moved = lib.move_picks(library, WATCH, WATCH_3, [], device_kind="watch").library
     assert WATCH not in moved["renames"]
     assert lib.held_renames(moved, WATCH_3) == lib.held_renames(library, WATCH)
     assert WATCH not in lib.forget(library, WATCH).library["renames"]
@@ -886,7 +886,7 @@ def test_no_function_changes_the_library_it_is_given() -> None:
     lib.copy_to_kind(library, HOME, "iphone", "Home on the iPhone")
     lib.create_item(library, "pages", {"id": HOME, "items": []}, device_kind="iphone")
     lib.replace_item(library, "pages", HOME, {**library["pages"][HOME], "name": "X"}, knows_kinds=True)
-    lib.move_picks(library, WATCH, WATCH_3, ["pages"])
+    lib.move_picks(library, WATCH, WATCH_3, ["pages"], device_kind="watch")
     lib.forget(library, WATCH)
     _back(library, WATCH, "menus", _menus(beam="x"))
     _back(library, PHONE, "status_pages", _status(starter_name="Power"), fork_conflicts=True)

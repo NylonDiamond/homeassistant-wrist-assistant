@@ -63,6 +63,7 @@ import logging
 import math
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -6860,17 +6861,26 @@ async def _op_phone_pages_offer(ctx: _OpContext) -> Response:
     )
 
 
+def _own_items_only(ctx: _OpContext, secrets: Any) -> Callable[[list[str]], bool]:
+    """Whether a page the library holds under the id of one being copied is
+    this user's to use again (``device_may_take_item``). Their administrator's
+    right is left aside: a copy is as good, and it takes nobody's page."""
+    return lambda owners: device_may_take_item(secrets, ctx.watch_id, ctx.user_id, False, owners)
+
+
 async def _op_phone_pages_link_watch(ctx: _OpContext) -> Response:
-    """Link every page of one of the user's watches to the iPhone that signs.
+    """Give the iPhone that signs a copy of every page of one of the user's
+    watches ("Use pages from <watch>").
 
     Body:  {"watch_id": <str>}
     Reply: {"ok": true, "pages": <how many of the watch's pages the phone has>}
 
-    The phone picks what the watch picks from the home's library
-    (``WatchConfigStore.link_device``): every page of the watch but its
-    system pages, and every status page, so an edit on either reaches
-    both; and, for a kind the phone has no record of, the
-    watch's menus (the same menus from then on) and its rooms, given once.
+    A page is for one kind of device (``WatchConfigStore.link_device``), so
+    each page of the watch but its system pages is copied once, under the
+    same page id, and an edit on either never reaches the other. The phone
+    gets every status page of the watch too, and, for a kind it has no
+    record of, the watch's menus, both the same ones from then on, and its
+    rooms, given once.
     The phone's parked poll wakes with the new revisions. Refused
     ``not_an_iphone`` (403) for a watch, ``invalid_watch`` (400) for a watch
     that is not one of the phone's user's, and ``no_pages`` (400) for a watch
@@ -6922,7 +6932,9 @@ async def _op_phone_pages_link_watch(ctx: _OpContext) -> Response:
         )
     first = store.holds_no_record(ctx.watch_id, "pages")
     try:
-        result = store.link_device(watch_id, ctx.watch_id, updated_by=ctx.watch_id)
+        result = store.link_device(
+            watch_id, ctx.watch_id, updated_by=ctx.watch_id, may_take=_own_items_only(ctx, secrets)
+        )
     except WatchConfigLinkError as err:
         if err.code == "unknown_device":
             return ctx.signed_json(
@@ -8022,7 +8034,7 @@ def _starter_page_made(ctx: _OpContext, store: Any, owner: str, page: dict[str, 
 
 async def _op_starter_page_make(ctx: _OpContext) -> Response:
     """A new iPhone's starter page (capability ``starter_page``), on the
-    iPhone, or the same page on one of its user's watches.
+    iPhone, or a copy of it on one of its user's watches.
 
     Body:  {} for the iPhone itself, or {"watch_id": <id>, "page_id": <the
            page id the iPhone got>} for a watch.
@@ -8061,8 +8073,9 @@ async def _op_starter_page_make(ctx: _OpContext) -> Response:
     op made for the iPhone in this run is answered as made once its record
     is on disk.
 
-    A watch: the library page the iPhone got is picked onto the watch (one
-    page both devices share), its first pages record on disk before the 200.
+    A watch: a copy of the page the iPhone got is put on the watch, under the
+    same page id (``WatchConfigStore.library_give_page``; the two never follow
+    each other), its first pages record on disk before the 200.
     A watch holding a pages record is answered ``has_pages``, or as made
     when that record holds the page already (asked again). The page goes
     only on a watch that said it has no setup of its own
@@ -8155,8 +8168,7 @@ async def _starter_page_on_watch(ctx: _OpContext, store: Any, secrets: Any) -> R
         return _starter_page_refusal(
             ctx, "not_your_watch", f"That watch is not one of this {_phone_noun(ctx)}'s watches."
         )
-    owners = store.library_item_owners("pages", page_id)
-    if owners is None or ctx.watch_id not in owners:
+    if store.library_page_of(ctx.watch_id, page_id) is None:
         return _starter_page_refusal(
             ctx, "unknown_page", f"This {_phone_noun(ctx)} holds no page {page_id}."
         )
@@ -8173,7 +8185,7 @@ async def _starter_page_on_watch(ctx: _OpContext, store: Any, secrets: Any) -> R
             )
     # Read again after the wait: the watch's own seed may have landed.
     if not store.holds_no_record(watch_id, "pages"):
-        if _held_page(store, watch_id, page_id) is None:
+        if _held_page(store, watch_id, store.given_page_id(watch_id, page_id)) is None:
             return ctx.signed_json({"ok": True, "made": False, "reason": "has_pages"})
         # Asked again: the page is on the watch already.
         if not await store.async_ensure_saved(watch_id):
@@ -8196,7 +8208,13 @@ async def _starter_page_on_watch(ctx: _OpContext, store: Any, secrets: Any) -> R
             "That watch has not told Home Assistant about its own setup yet. Ask again in a moment.",
         )
     try:
-        store.library_pick(watch_id, "pages", page_id, on=True, updated_by=ctx.watch_id)
+        store.library_give_page(
+            ctx.watch_id,
+            watch_id,
+            page_id,
+            updated_by=ctx.watch_id,
+            may_take=_own_items_only(ctx, secrets),
+        )
     except WatchConfigStoreError as err:
         return _starter_page_store_refusal(ctx, err)
     _LOGGER.info("Put starter page %s on %s for %s", page_id, watch_id, ctx.watch_id)

@@ -384,7 +384,11 @@ def test_the_ops_and_the_capability_are_listed() -> None:
     views = base._VIEWS.read_text()
     assert '"ready_page_choices": _op_ready_page_choices,' in views
     assert '"ready_page_add": _op_ready_page_add,' in views
-    assert "register_capability(READY_PAGES_CAPABILITY)" in (base._PKG_DIR / "__init__.py").read_text()
+    init = (base._PKG_DIR / "__init__.py").read_text()
+    assert "register_capability(READY_PAGES_CAPABILITY)" in init
+    # A page is for one kind of device: what an app asks before it says so.
+    assert "register_capability(PAGE_KINDS_CAPABILITY)" in init
+    assert 'PAGE_KINDS_CAPABILITY = "page_kinds"' in (base._PKG_DIR / "const.py").read_text()
 
 
 def test_the_panels_commands_are_registered_for_administrators() -> None:

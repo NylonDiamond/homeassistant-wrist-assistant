@@ -28,12 +28,13 @@ from test_page_links_store import (  # noqa: F401 (env is a fixture)
     SYSTEM,
     WATCH,
     WATCH_2,
+    WATCH_3,
     _doc,
     _save,
     env,
 )
 
-WATCH_3 = "watch-C"
+WATCH_4 = "watch-D"
 
 
 @pytest.fixture
@@ -94,7 +95,7 @@ def _tick(ctx, units, targets) -> dict:
     return menus
 
 
-def _linked(ctx, units=("anywhere",), targets=(PHONE,)) -> dict:
+def _linked(ctx, units=("anywhere",), targets=(WATCH_3,)) -> dict:
     """The watch's menus, and each target with the pages the watch's slots
     open and the watch's menus for ``units``."""
     _menus_record(ctx)
@@ -126,7 +127,7 @@ def test_a_tick_onto_a_device_with_no_menus_starts_them_from_the_watch(ctx) -> N
 
 def test_ticking_the_same_menu_again_writes_nothing(ctx) -> None:
     _linked(ctx, units=("anywhere", "entity"))
-    _tick(ctx, ["entity", "anywhere"], [PHONE])
+    _tick(ctx, ["entity", "anywhere"], [WATCH_3])
     assert ctx.changes == []
 
 
@@ -169,18 +170,18 @@ def test_a_shared_menu_edit_reaches_the_other_and_its_own_menu_does_not(ctx) -> 
     watch["quickAction"]["beamStyle"] = "ripplePulse"
     watch["pageSwitcher"]["displayMode"] = "name"
     _save(ctx, WATCH, watch, "menus")
-    phone = _doc(ctx, PHONE, "menus")
-    assert phone["quickAction"]["beamStyle"] == "ripplePulse"
-    assert phone["pageSwitcher"]["displayMode"] == "name", "the switcher goes with it"
-    assert ctx.changes == [(WATCH, "menus"), (PHONE, "menus")], "one revision each"
-    assert ctx.store.get(PHONE, "menus").updated_by == "panel"
+    other = _doc(ctx, WATCH_3, "menus")
+    assert other["quickAction"]["beamStyle"] == "ripplePulse"
+    assert other["pageSwitcher"]["displayMode"] == "name", "the switcher goes with it"
+    assert ctx.changes == [(WATCH, "menus"), (WATCH_3, "menus")], "one revision each"
+    assert ctx.store.get(WATCH_3, "menus").updated_by == "panel"
 
     watch = _doc(ctx, WATCH, "menus")
     watch["entityRadial"]["lightInheritsAll"] = False
     ctx.changes.clear()
     _save(ctx, WATCH, watch, "menus")
     assert ctx.changes == [(WATCH, "menus")]
-    assert _doc(ctx, PHONE, "menus")["entityRadial"]["lightInheritsAll"] is True
+    assert _doc(ctx, WATCH_3, "menus")["entityRadial"]["lightInheritsAll"] is True
 
 
 def test_a_slot_added_to_a_shared_menu_brings_its_page_along(ctx) -> None:
@@ -188,26 +189,26 @@ def test_a_slot_added_to_a_shared_menu_brings_its_page_along(ctx) -> None:
     that device lacks: the page comes along, before the menu that opens
     it."""
     _linked(ctx)
-    assert SOLO not in [p["id"] for p in _doc(ctx, PHONE)["pages"]]
+    assert SOLO not in [p["id"] for p in _doc(ctx, WATCH_3)["pages"]]
     watch = _doc(ctx, WATCH, "menus")
     watch["quickAction"]["slots"].append(_slot(6, {"type": "navigateToPage", "pageId": SOLO}))
     _save(ctx, WATCH, watch, "menus")
-    phone_pages = _doc(ctx, PHONE)["pages"]
+    phone_pages = _doc(ctx, WATCH_3)["pages"]
     assert [p["id"] for p in phone_pages] == [HOME, LIGHTS, SOLO]
     assert all("linkId" not in p for p in phone_pages)
-    assert ctx.changes == [(WATCH, "menus"), (PHONE, "pages"), (PHONE, "menus")]
-    assert _doc(ctx, PHONE, "menus")["quickAction"]["slots"][-1]["action"]["pageId"] == SOLO
+    assert ctx.changes == [(WATCH, "menus"), (WATCH_3, "pages"), (WATCH_3, "menus")]
+    assert _doc(ctx, WATCH_3, "menus")["quickAction"]["slots"][-1]["action"]["pageId"] == SOLO
 
     # A slot the menu already had brings nothing again, even once the page
     # was taken off the other device: it was its own choice there.
-    phone = _doc(ctx, PHONE)
-    phone["pages"] = [p for p in phone["pages"] if p["id"] != SOLO]
-    _save(ctx, PHONE, phone)
+    other = _doc(ctx, WATCH_3)
+    other["pages"] = [p for p in other["pages"] if p["id"] != SOLO]
+    _save(ctx, WATCH_3, other)
     watch = _doc(ctx, WATCH, "menus")
     watch["quickAction"]["beamStyle"] = "ripplePulse"
     ctx.changes.clear()
     _save(ctx, WATCH, watch, "menus")
-    assert ctx.changes == [(WATCH, "menus"), (PHONE, "menus")]
+    assert ctx.changes == [(WATCH, "menus"), (WATCH_3, "menus")]
 
 
 def test_a_slot_added_to_a_shared_menu_brings_a_starter_onto_the_other(ctx) -> None:
@@ -216,14 +217,14 @@ def test_a_slot_added_to_a_shared_menu_brings_a_starter_onto_the_other(ctx) -> N
     _save(ctx, WATCH, _starter_status("Batteries", {"id": DOORS, "name": "Doors", "rows": []}),
           "status_pages")
     _linked(ctx)
-    assert [p["id"] for p in _doc(ctx, PHONE, "status_pages")["statusPages"]] == [DOORS]
+    assert [p["id"] for p in _doc(ctx, WATCH_3, "status_pages")["statusPages"]] == [DOORS]
     watch = _doc(ctx, WATCH, "menus")
     watch["quickAction"]["slots"].append(_slot(6, {"type": "showStatusPage", "pageId": STARTER}))
     _save(ctx, WATCH, watch, "menus")
-    held = _doc(ctx, PHONE, "status_pages")["statusPages"]
+    held = _doc(ctx, WATCH_3, "status_pages")["statusPages"]
     assert [p["id"] for p in held] == [DOORS, STARTER]
     assert held[1]["name"] == "Batteries" and "linkId" not in held[1]
-    assert ctx.changes == [(WATCH, "menus"), (PHONE, "status_pages"), (PHONE, "menus")]
+    assert ctx.changes == [(WATCH, "menus"), (WATCH_3, "status_pages"), (WATCH_3, "menus")]
 
 
 def test_a_status_page_saved_under_a_shared_id_is_an_edit_of_it(ctx) -> None:
@@ -232,68 +233,68 @@ def test_a_status_page_saved_under_a_shared_id_is_an_edit_of_it(ctx) -> None:
     _save(ctx, WATCH, _starter_status("Batteries", {"id": DOORS, "name": "Doors", "rows": []}),
           "status_pages")
     _linked(ctx)
-    phone = _doc(ctx, PHONE, "status_pages")
-    phone["statusPages"].append({"id": STARTER, "name": "Mine", "rows": [], "isHidden": True})
-    _save(ctx, PHONE, phone, "status_pages")
+    other = _doc(ctx, WATCH_3, "status_pages")
+    other["statusPages"].append({"id": STARTER, "name": "Mine", "rows": [], "isHidden": True})
+    _save(ctx, WATCH_3, other, "status_pages")
     assert _doc(ctx, WATCH, "status_pages")["statusPages"][1]["name"] == "Mine"
-    held = _doc(ctx, PHONE, "status_pages")["statusPages"]
-    assert held[1]["isHidden"] is True, "hidden on the phone only"
+    held = _doc(ctx, WATCH_3, "status_pages")["statusPages"]
+    assert held[1]["isHidden"] is True, "hidden on the other watch only"
     assert "isHidden" not in _doc(ctx, WATCH, "status_pages")["statusPages"][1]
 
 
 def test_a_slot_whose_page_the_other_device_already_has_brings_nothing(ctx) -> None:
-    """The phone saved a page under SOLO's id, which is an edit of SOLO, so
+    """The other watch saved a page under SOLO's id, which is an edit of SOLO, so
     it has SOLO already: the new slot writes its menus and nothing more."""
     _linked(ctx)
-    phone = _doc(ctx, PHONE)
-    phone["pages"].append({"id": SOLO, "name": "Phone's own", "items": []})
-    _save(ctx, PHONE, phone)
+    other = _doc(ctx, WATCH_3)
+    other["pages"].append({"id": SOLO, "name": "Its own", "items": []})
+    _save(ctx, WATCH_3, other)
     ctx.changes.clear()
     watch = _doc(ctx, WATCH, "menus")
     watch["quickAction"]["slots"].append(_slot(6, {"type": "navigateToPage", "pageId": SOLO}))
     _save(ctx, WATCH, watch, "menus")
-    assert ctx.changes == [(WATCH, "menus"), (PHONE, "menus")]
-    assert next(p for p in _doc(ctx, WATCH)["pages"] if p["id"] == SOLO)["name"] == "Phone's own"
-    assert _doc(ctx, PHONE, "menus")["quickAction"]["slots"][-1]["action"]["pageId"] == SOLO
+    assert ctx.changes == [(WATCH, "menus"), (WATCH_3, "menus")]
+    assert next(p for p in _doc(ctx, WATCH)["pages"] if p["id"] == SOLO)["name"] == "Its own"
+    assert _doc(ctx, WATCH_3, "menus")["quickAction"]["slots"][-1]["action"]["pageId"] == SOLO
 
 
 def test_a_device_put_and_a_restore_reach_the_other(ctx) -> None:
     _linked(ctx)
-    record = ctx.store.get(PHONE, "menus")
-    phone = copy.deepcopy(record.document)
-    phone["quickAction"]["beamStyle"] = "none"
+    record = ctx.store.get(WATCH_3, "menus")
+    other = copy.deepcopy(record.document)
+    other["quickAction"]["beamStyle"] = "none"
     ctx.store.put(
-        PHONE, "menus", phone, document_hash=HASH, base_revision=record.revision, updated_by=PHONE
+        WATCH_3, "menus", other, document_hash=HASH, base_revision=record.revision, updated_by=WATCH_3
     )
     assert _doc(ctx, WATCH, "menus")["quickAction"]["beamStyle"] == "none"
-    assert ctx.store.get(WATCH, "menus").updated_by == PHONE
+    assert ctx.store.get(WATCH, "menus").updated_by == WATCH_3
 
-    shared_revision = ctx.store.get(PHONE, "menus").history[0].revision
+    shared_revision = ctx.store.get(WATCH_3, "menus").history[0].revision
     ctx.store.restore(
-        PHONE, "menus", shared_revision, base_revision=ctx.store.get(PHONE, "menus").revision
+        WATCH_3, "menus", shared_revision, base_revision=ctx.store.get(WATCH_3, "menus").revision
     )
     assert _doc(ctx, WATCH, "menus")["quickAction"]["beamStyle"] == "auroraWash"
 
 
 def test_a_copy_for_this_watch_is_the_way_to_a_menu_of_its_own(ctx) -> None:
     menus = _linked(ctx, units=("anywhere", "entity"))
-    copied = ctx.store.library_copy_menu(PHONE, "anywhere", "Phone menu")
-    assert _picked(ctx, PHONE) == {"anywhere": copied["id"], "entity": menus["entity"]}
-    phone = _doc(ctx, PHONE, "menus")
-    phone["quickAction"]["beamStyle"] = "none"
-    phone["entityRadial"]["lightInheritsAll"] = False
+    copied = ctx.store.library_copy_menu(WATCH_3, "anywhere", "Other menu")
+    assert _picked(ctx, WATCH_3) == {"anywhere": copied["id"], "entity": menus["entity"]}
+    other = _doc(ctx, WATCH_3, "menus")
+    other["quickAction"]["beamStyle"] = "none"
+    other["entityRadial"]["lightInheritsAll"] = False
     ctx.changes.clear()
-    _save(ctx, PHONE, phone, "menus")
+    _save(ctx, WATCH_3, other, "menus")
     watch = _doc(ctx, WATCH, "menus")
-    assert watch["quickAction"]["beamStyle"] == "auroraWash", "the copy is the phone's alone"
+    assert watch["quickAction"]["beamStyle"] == "auroraWash", "the copy is the other watch's alone"
     assert watch["entityRadial"]["lightInheritsAll"] is False, "the entity menu is still shared"
-    assert ctx.changes == [(PHONE, "menus"), (WATCH, "menus")]
+    assert ctx.changes == [(WATCH_3, "menus"), (WATCH, "menus")]
 
 
 def test_forgetting_the_other_device_leaves_the_watch_s_menus_alone(ctx) -> None:
     menus = _linked(ctx, units=("anywhere", "entity"))
     revision = ctx.store.get(WATCH, "menus").revision
-    ctx.store.forget_owner(PHONE)
+    ctx.store.forget_owner(WATCH_3)
     assert ctx.store.get(WATCH, "menus").revision == revision
     assert _picked(ctx, WATCH) == menus
     assert ctx.store.library_summary()["menus"][menus["anywhere"]]["owners"] == [WATCH]
@@ -306,23 +307,23 @@ def test_ticking_another_menu_moves_the_device_off_the_first(ctx) -> None:
     ctx.store.panel_save(WATCH_2, "menus", third, base_revision=0)
     theirs = _picked(ctx, WATCH_2)["anywhere"]
     revision = ctx.store.get(WATCH, "menus").revision
-    ctx.store.library_pick(PHONE, "menus", theirs, unit="anywhere")
-    assert _doc(ctx, PHONE, "menus")["quickAction"]["beamStyle"] == "none"
+    ctx.store.library_pick(WATCH_3, "menus", theirs, unit="anywhere")
+    assert _doc(ctx, WATCH_3, "menus")["quickAction"]["beamStyle"] == "none"
     assert ctx.store.get(WATCH, "menus").revision == revision, "the watch is not written"
     summary = ctx.store.library_summary()["menus"]
     assert summary[menus["anywhere"]]["owners"] == [WATCH]
-    assert summary[theirs]["owners"] == [PHONE, WATCH_2]
+    assert summary[theirs]["owners"] == [WATCH_2, WATCH_3]
 
 
 def test_a_move_carries_the_menu_picks_to_the_new_id(ctx) -> None:
     menus = _linked(ctx)
-    phone = ctx.store.get(PHONE, "menus").revision
-    ctx.store.move_owner(WATCH, WATCH_3, updated_by="move")
-    assert _picked(ctx, WATCH_3) == menus
-    assert ctx.store.get(PHONE, "menus").revision == phone
+    other = ctx.store.get(WATCH_3, "menus").revision
+    ctx.store.move_owner(WATCH, WATCH_4, updated_by="move")
+    assert _picked(ctx, WATCH_4) == menus
+    assert ctx.store.get(WATCH_3, "menus").revision == other
     owners = ctx.store.library_summary()["menus"][menus["anywhere"]]["owners"]
-    assert owners == sorted([PHONE, WATCH_3])
-    assert _no_link_ids(ctx, WATCH_3, PHONE)
+    assert owners == sorted([WATCH_3, WATCH_4])
+    assert _no_link_ids(ctx, WATCH_4, WATCH_3)
 
 
 def test_a_record_over_its_cap_is_left_and_the_save_stands(ctx, monkeypatch) -> None:
@@ -343,8 +344,8 @@ def test_a_record_over_its_cap_is_left_and_the_save_stands(ctx, monkeypatch) -> 
         WATCH, "menus", watch, base_revision=ctx.store.get(WATCH, "menus").revision,
         link_failures=failed,
     )
-    assert failed == [PHONE]
-    assert _doc(ctx, PHONE, "menus")["quickAction"]["beamStyle"] == "auroraWash"
+    assert failed == [WATCH_3]
+    assert _doc(ctx, WATCH_3, "menus")["quickAction"]["beamStyle"] == "auroraWash"
 
 
 # ── the iPhone's copy of a watch (link_device) ───────────────────────────
@@ -359,5 +360,5 @@ def test_link_device_gives_the_target_the_source_s_menus(ctx) -> None:
     assert _picked(ctx, WATCH_2) == menus
     assert _doc(ctx, WATCH_2, "menus") == _doc(ctx, WATCH, "menus")
     summary = ctx.store.library_summary()["menus"]
-    assert summary[menus["anywhere"]]["owners"] == sorted([PHONE, WATCH, WATCH_2])
+    assert summary[menus["anywhere"]]["owners"] == sorted([WATCH_3, WATCH, WATCH_2])
     assert summary[menus["entity"]]["owners"] == sorted([WATCH, WATCH_2])

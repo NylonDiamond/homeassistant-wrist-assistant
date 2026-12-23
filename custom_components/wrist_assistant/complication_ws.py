@@ -156,7 +156,7 @@ from .list_items import (
     async_list_items,
 )
 from .listener_relay import COMPLICATIONS, listener_relay
-from .panel_access import is_admin, may_manage_owner, require_owner
+from .panel_access import is_admin, may_manage_owner, may_take_item, require_owner
 from .parts_store import PartsStore, PartsStoreError
 from .template_guard import (
     MAX_TEMPLATE_CHARS,
@@ -1707,7 +1707,10 @@ def ws_move_owner(
     watch_config_moved: list[str] = []
     try:
         watch_config_moved = watch_config_store.move_owner(
-            msg["source_owner_watch_id"], target, updated_by=updated_by
+            msg["source_owner_watch_id"],
+            target,
+            updated_by=updated_by,
+            may_take=lambda owners: may_take_item(hass, connection, owners),
         )
     except WatchConfigStoreError as err:
         _LOGGER.warning(

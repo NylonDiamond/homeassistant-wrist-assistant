@@ -1207,7 +1207,9 @@
         }
       ]
     },
-    "revision": 1
+    "revision": 1,
+    "device_kind": "watch",
+    "page_id": "5A17E000-0000-4000-8000-000000000001"
   },
   "status_pages": {
     "document": {

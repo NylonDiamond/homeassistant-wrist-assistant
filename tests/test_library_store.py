@@ -558,20 +558,20 @@ def test_a_device_forgotten_by_older_code_leaves_the_library_at_the_next_start(e
 def test_a_device_put_reaches_every_device_that_picked_the_page(env) -> None:
     store = env.store_now()
     _save(env, WATCH, _pages())
-    _share(env, [LIGHTS], [PHONE, WATCH_2])
-    record = store.get(PHONE, "pages")
+    _share(env, [LIGHTS], [WATCH_2, WATCH_3])
+    record = store.get(WATCH_2, "pages")
     sent = copy.deepcopy(record.document)
-    _page(sent, LIGHTS)["name"] = "From the phone"
+    _page(sent, LIGHTS)["name"] = "From the second watch"
     env.changes.clear()
-    put = store.put(PHONE, "pages", sent, document_hash=HASH, base_revision=record.revision,
-                    updated_by=PHONE)
+    put = store.put(WATCH_2, "pages", sent, document_hash=HASH, base_revision=record.revision,
+                    updated_by=WATCH_2)
     assert (put.hash, put.document) == (HASH, sent), "a shared page is stored as sent"
     assert put.delivered_revision == put.revision
-    for owner in (WATCH, WATCH_2):
-        assert _page(_doc(env, owner), LIGHTS)["name"] == "From the phone"
+    for owner in (WATCH, WATCH_2, WATCH_3):
+        assert _page(_doc(env, owner), LIGHTS)["name"] == "From the second watch"
         assert _no_link_keys(_doc(env, owner))
-        assert store.get(owner, "pages").updated_by == PHONE
-    assert env.changes == [(PHONE, "pages"), (WATCH, "pages"), (WATCH_2, "pages")]
+        assert store.get(owner, "pages").updated_by == WATCH_2
+    assert env.changes == [(WATCH_2, "pages"), (WATCH, "pages"), (WATCH_3, "pages")]
 
 
 def test_a_put_kept_as_sent_keeps_the_client_s_hash(env) -> None:
@@ -689,13 +689,13 @@ def test_a_restore_of_a_menus_revision_from_before_the_library_edits_the_shared_
 def test_a_restore_maps_back_as_a_save(env) -> None:
     store = env.store_now()
     _save(env, WATCH, _pages())
-    _share(env, [LIGHTS], [PHONE])
-    linked = store.get(PHONE, "pages").revision
-    phone = _doc(env, PHONE)
+    _share(env, [LIGHTS], [WATCH_2])
+    linked = store.get(WATCH_2, "pages").revision
+    phone = _doc(env, WATCH_2)
     _page(phone, LIGHTS)["name"] = "Renamed"
-    _save(env, PHONE, phone)
+    _save(env, WATCH_2, phone)
     assert _page(_doc(env, WATCH), LIGHTS)["name"] == "Renamed"
-    store.restore(PHONE, "pages", linked, base_revision=store.get(PHONE, "pages").revision)
+    store.restore(WATCH_2, "pages", linked, base_revision=store.get(WATCH_2, "pages").revision)
     assert _page(_doc(env, WATCH), LIGHTS)["name"] == "Lights"
 
 
@@ -739,14 +739,14 @@ def test_an_iphone_s_first_upload_forks_a_different_starter_and_follows_it(env) 
 def test_a_forget_drops_the_picks_and_keeps_the_items(env) -> None:
     store = env.store_now()
     _save(env, WATCH, _pages())
-    store.link_device(WATCH, PHONE, updated_by="panel")
-    phone = store.get(PHONE, "pages").revision
+    store.link_device(WATCH, WATCH_2, updated_by="panel")
+    other = store.get(WATCH_2, "pages").revision
     env.changes.clear()
     store.forget_owner(WATCH)
     summary = store.library_summary()
     assert WATCH not in summary["picks"]
-    assert summary["pages"][HOME]["owners"] == [PHONE]
-    assert store.get(PHONE, "pages").revision == phone, "the phone's record is not touched"
+    assert summary["pages"][HOME]["owners"] == [WATCH_2]
+    assert store.get(WATCH_2, "pages").revision == other, "the other watch's record is not touched"
     assert all(owner == WATCH for owner, _kind in env.changes)
     assert WATCH not in _FakeStore.files[LIBRARY_KEY]["hashes"]
 
@@ -755,16 +755,16 @@ def test_a_move_carries_the_picks_to_the_new_id(env) -> None:
     store = env.store_now()
     _save(env, WATCH, _pages())
     _save(env, WATCH, _menus(), "menus")
-    _share(env, [LIGHTS], [PHONE])
+    _share(env, [LIGHTS], [WATCH_2])
     before = store.library_summary()["picks"][WATCH]
-    phone = store.get(PHONE, "pages").revision
+    other = store.get(WATCH_2, "pages").revision
     store.move_owner(WATCH, WATCH_3, updated_by="move")
     summary = store.library_summary()
     assert WATCH not in summary["picks"]
     assert summary["picks"][WATCH_3] == before
-    assert summary["pages"][LIGHTS]["owners"] == [PHONE, WATCH_3]
+    assert summary["pages"][LIGHTS]["owners"] == [WATCH_2, WATCH_3]
     assert _no_link_keys(_doc(env, WATCH_3))
-    assert store.get(PHONE, "pages").revision == phone, "the phone's record is not touched"
+    assert store.get(WATCH_2, "pages").revision == other, "the other watch's record is not touched"
 
 
 def test_a_move_onto_a_device_that_kept_its_own_drops_the_source_s_picks(env) -> None:
@@ -785,15 +785,15 @@ def test_pick_puts_a_page_on_with_its_status_pages_and_takes_it_off(env) -> None
     store = env.store_now()
     _save(env, WATCH, _pages())
     _save(env, WATCH, _status(), "status_pages")
-    _save(env, PHONE, {"schemaVersion": 1, "pages": []})
-    result = store.library_pick(PHONE, "pages", HOME, on=True)
-    assert _ids(_doc(env, PHONE)) == [HOME]
-    assert _ids(_doc(env, PHONE, "status_pages"), "statusPages") == [DOORS], "its tile opens Doors"
-    assert set(result["revisions"]) == {PHONE}, "the watch, which has it too, is not written"
-    assert result["revisions"][PHONE]["pages"] == store.get(PHONE, "pages").revision
-    assert _no_link_keys(_doc(env, PHONE)) and _no_link_keys(_doc(env, WATCH))
-    store.library_pick(PHONE, "pages", HOME, on=False)
-    assert _doc(env, PHONE)["pages"] == []
+    _save(env, WATCH_2, {"schemaVersion": 1, "pages": []})
+    result = store.library_pick(WATCH_2, "pages", HOME, on=True)
+    assert _ids(_doc(env, WATCH_2)) == [HOME]
+    assert _ids(_doc(env, WATCH_2, "status_pages"), "statusPages") == [DOORS], "its tile opens Doors"
+    assert set(result["revisions"]) == {WATCH_2}, "the first watch, which has it too, is not written"
+    assert result["revisions"][WATCH_2]["pages"] == store.get(WATCH_2, "pages").revision
+    assert _no_link_keys(_doc(env, WATCH_2)) and _no_link_keys(_doc(env, WATCH))
+    store.library_pick(WATCH_2, "pages", HOME, on=False)
+    assert _doc(env, WATCH_2)["pages"] == []
     assert HOME in store.library_summary()["pages"], "the item stays"
 
 
@@ -949,15 +949,15 @@ def test_delete_removes_a_page_everywhere_with_its_slots_and_tiles(env) -> None:
     store = env.store_now()
     _save(env, WATCH, _pages())
     _save(env, WATCH, _menus(), "menus")
-    store.link_device(WATCH, PHONE, updated_by="panel")
+    store.link_device(WATCH, WATCH_2, updated_by="panel")
     result = store.library_delete("pages", LIGHTS)
-    for owner in (WATCH, PHONE):
+    for owner in (WATCH, WATCH_2):
         pages = _doc(env, owner)
         assert LIGHTS not in _ids(pages)
         assert [t["entityId"] for t in _page(pages, HOME)["items"]] == [f"status_page.{DOORS}"]
         slots = _doc(env, owner, "menus")["quickAction"]["slots"]
         assert [s["id"] for s in slots] == ["S2"]
-    assert set(result["revisions"]) == {WATCH, PHONE}
+    assert set(result["revisions"]) == {WATCH, WATCH_2}
     assert result["link_failures"] == []
     assert LIGHTS not in store.library_summary()["pages"]
 
@@ -990,11 +990,13 @@ def test_the_photo_sweep_keeps_what_a_library_page_no_device_picks_names(env) ->
 def test_diagnostics_count_the_library_and_name_nothing(env) -> None:
     store = env.store_now()
     _save(env, WATCH, _pages())
-    _share(env, [LIGHTS], [PHONE])
+    _share(env, [LIGHTS], [WATCH_2])
     report = store.library_diagnostics()
     assert report == {
         "readable": True,
         "pages": 2,
+        "pages_for": {"watch": 2, "iphone": 0},
+        "split": False,
         "status_pages": 0,
         "menus": 0,
         "devices": 2,
@@ -1012,15 +1014,19 @@ def test_create_item_makes_a_page_no_device_has_until_one_is_ticked(env) -> None
     before = store.get(WATCH, "pages").revision
     env.changes.clear()
     page = {"id": "new-page-1", "name": "Garage", "items": [_tile(1, "light.a")]}
-    result = store.library_create_item("pages", {"schemaVersion": 1, "pages": [page]})
+    result = store.library_create_item("pages", {"schemaVersion": 1, "pages": [page]}, "watch")
     assert result == {"id": "new-page-1", "revision": 1}
     assert env.changes == [], "no record is written"
     assert store.get(WATCH, "pages").revision == before
     entry = store.library_summary()["pages"]["new-page-1"]
-    assert entry == {"item": page, "owners": [], "revision": 1}
+    assert entry == {
+        "item": page, "owners": [], "revision": 1, "device_kind": "watch", "page_id": "new-page-1",
+    }
     assert store.library_item("pages", "new-page-1") == {
         "document": {"schemaVersion": 1, "pages": [page]},
         "revision": 1,
+        "device_kind": "watch",
+        "page_id": "new-page-1",
     }
     assert env.store_now().library_summary()["pages"]["new-page-1"]["owners"] == [], "kept"
 
@@ -1033,6 +1039,25 @@ def test_create_item_makes_a_page_no_device_has_until_one_is_ticked(env) -> None
     # A tick puts the page on a device, as any library page.
     store.library_pick(WATCH, "pages", "new-page-1", on=True)
     assert _page(_doc(env, WATCH), "new-page-1")["name"] == "Garage"
+
+
+def test_a_new_page_needs_its_kind_of_device(env) -> None:
+    """A page is for one kind of device: with none said, or another word,
+    nothing is made. One the other kind has the id of already is another
+    page, with a key of its own."""
+    store = env.store_now()
+    document = {"schemaVersion": 1, "pages": [{"id": HOME, "name": "Garage", "items": []}]}
+    for kind in (None, "tablet", 7):
+        with pytest.raises(env.mod.WatchConfigValidationError):
+            store.library_create_item("pages", document, kind)
+    assert store.library_summary()["pages"] == {}
+    watch = store.library_create_item("pages", document, "watch")["id"]
+    phone = store.library_create_item("pages", document, "iphone")["id"]
+    pages = store.library_summary()["pages"]
+    assert watch == HOME != phone and set(pages) == {watch, phone}
+    assert {i: (p["device_kind"], p["page_id"]) for i, p in pages.items()} == {
+        watch: ("watch", HOME), phone: ("iphone", HOME),
+    }
 
 
 @pytest.mark.parametrize(
@@ -1055,7 +1080,7 @@ def test_create_item_refuses_what_is_not_one_new_page(env, kind, document) -> No
     _save(env, WATCH, _status(), "status_pages")
     summary = store.library_summary()
     with pytest.raises(env.mod.WatchConfigStoreError) as err:
-        store.library_create_item(kind, document)
+        store.library_create_item(kind, document, "watch")
     assert err.value.code == "invalid"
     assert store.library_summary() == summary
 
@@ -1281,6 +1306,8 @@ def test_an_item_reads_as_a_document_of_its_kind(env) -> None:
     assert pages == {
         "document": {"schemaVersion": 1, "pages": [_page(_pages(), LIGHTS)]},
         "revision": 1,
+        "device_kind": "watch",
+        "page_id": LIGHTS,
     }
     env.mod.validate_document("pages", pages["document"], check_items=True)
     status = store.library_item("status_pages", DOORS)
@@ -1350,7 +1377,7 @@ def test_library_item_replies_are_the_ones_the_panel_reads(env) -> None:
             if kind == "menus"
             else reply["document"][{"pages": "pages", "status_pages": "statusPages"}[kind]][0]["id"]
         )
-        assert store.library_save_item(kind, item_id, reply["revision"], reply["document"]) == {
+        assert store.library_save_item(kind, item_id, reply["revision"], reply["document"], knows_kinds=True) == {
             "revision": reply["revision"]
         }, key
     assert store.revisions(WATCH) == revisions
@@ -1362,7 +1389,7 @@ def test_an_item_save_reaches_every_device_that_picks_it(env) -> None:
     history = {owner: len(store.history(owner, "pages")) for owner in (WATCH, WATCH_2)}
     item = store.library_item("pages", LIGHTS)
     item["document"]["pages"][0]["name"] = "Lamps"
-    result = store.library_save_item("pages", LIGHTS, item["revision"], item["document"])
+    result = store.library_save_item("pages", LIGHTS, item["revision"], item["document"], knows_kinds=True)
     assert result == {"revision": 2}
     assert _item_revision(store, "pages", LIGHTS) == 2
     assert sorted(env.changes) == [(WATCH, "pages"), (WATCH_2, "pages")]
@@ -1407,7 +1434,7 @@ def test_an_item_save_on_a_stale_base_is_a_conflict(env) -> None:
     store, _ = _two_watches(env)
     item = store.library_item("pages", LIGHTS)
     item["document"]["pages"][0]["name"] = "Lamps"
-    store.library_save_item("pages", LIGHTS, 1, item["document"])
+    store.library_save_item("pages", LIGHTS, 1, item["document"], knows_kinds=True)
     item["document"]["pages"][0]["name"] = "Bulbs"
     with pytest.raises(env.mod.WatchConfigStoreError) as err:
         store.library_save_item("pages", LIGHTS, 1, item["document"])
@@ -1421,7 +1448,7 @@ def test_a_stale_item_save_is_a_conflict_even_when_its_document_is_refused(env) 
     store, _ = _two_watches(env)
     item = store.library_item("pages", LIGHTS)
     item["document"]["pages"][0]["name"] = "Lamps"
-    store.library_save_item("pages", LIGHTS, 1, item["document"])
+    store.library_save_item("pages", LIGHTS, 1, item["document"], knows_kinds=True)
     for document in ({"schemaVersion": 1}, {"schemaVersion": 1, "pages": []}):
         with pytest.raises(env.mod.WatchConfigStoreError) as err:
             store.library_save_item("pages", LIGHTS, 1, document)
@@ -1465,7 +1492,7 @@ def test_an_item_save_refuses_another_item_or_shape(env) -> None:
     ]
     for kind, item_id, base, document, code in cases:
         with pytest.raises(env.mod.WatchConfigStoreError) as err:
-            store.library_save_item(kind, item_id, base, document)
+            store.library_save_item(kind, item_id, base, document, knows_kinds=True)
         assert err.value.code == code, (kind, item_id, document)
     assert env.changes == []
 
@@ -1517,19 +1544,19 @@ def test_a_library_file_from_before_item_revisions_loads_with_ones(env) -> None:
 # ── Make a copy of a page ────────────────────────────────────────────────
 
 
-def test_fork_page_gives_the_iphone_its_own_copy_and_follows_its_rooms_and_complications(env) -> None:
-    """The watch and the iPhone share Home, Lights and one menu. A copy of
-    Lights for the iPhone: the iPhone's record lists the copy where Lights
+def test_fork_page_gives_a_watch_its_own_copy_and_follows_its_rooms_and_complications(env) -> None:
+    """Two watches share Home, Lights and one menu. A copy of Lights for
+    the second: its record lists the copy where Lights
     was, its menu is its own now with the slot on the copy, its rooms and
     complications open the copy, Home's tile stays on Lights (Home is
-    shared), and the watch's records are not written."""
+    shared), and the first watch's records are not written."""
     rooms = {"schemaVersion": 1, "roomQuickJumpFallbackPageId": LIGHTS,
              "roomQuickJumpMappings": {"kitchen": LIGHTS, "hall": HOME}}
     _seed(
         env.mod,
         {
             WATCH: {"pages": _pages(), "menus": _menus()},
-            PHONE: {"pages": _pages(), "menus": _menus(), "rooms": rooms},
+            WATCH_2: {"pages": _pages(), "menus": _menus(), "rooms": rooms},
         },
     )
     told: list[tuple[str, dict]] = []
@@ -1540,45 +1567,45 @@ def test_fork_page_gives_the_iphone_its_own_copy_and_follows_its_rooms_and_compl
 
     store = env.mod.WatchConfigStore(
         _Hass(),
-        is_paired=lambda owner: owner == WATCH,
-        is_iphone=lambda owner: owner == PHONE,
+        is_paired=lambda owner: owner in {WATCH, WATCH_2},
+        is_iphone=lambda owner: False,
         device_name=NAMES.get,
         rename_pages=rename_pages,
     )
     asyncio.run(store.async_load())
     env.store = store
-    assert store.library_summary()["pages"][LIGHTS]["owners"] == [PHONE, WATCH]
+    assert store.library_summary()["pages"][LIGHTS]["owners"] == [WATCH, WATCH_2]
     watch_pages = store.get(WATCH, "pages").revision
     watch_menus = store.get(WATCH, "menus").revision
 
-    result = store.library_fork_page(LIGHTS, [PHONE], "Lights (iPhone)")
+    result = store.library_fork_page(LIGHTS, [WATCH_2], "Lights (Chen)")
 
     new = result["item_id"]
-    phone = store.get(PHONE, "pages").document
-    assert _ids(phone) == [SYSTEM, HOME, new]
-    assert _page(phone, new)["name"] == "Lights (iPhone)"
-    assert _page(phone, HOME)["items"][0]["entityId"] == f"page.{LIGHTS}"
-    menus = store.get(PHONE, "menus").document
+    second = store.get(WATCH_2, "pages").document
+    assert _ids(second) == [SYSTEM, HOME, new]
+    assert _page(second, new)["name"] == "Lights (Chen)"
+    assert _page(second, HOME)["items"][0]["entityId"] == f"page.{LIGHTS}"
+    menus = store.get(WATCH_2, "menus").document
     assert menus["quickAction"]["slots"][0]["action"]["pageId"] == new
-    assert store.get(PHONE, "rooms").document["roomQuickJumpMappings"] == {"kitchen": new, "hall": HOME}
-    assert told == [(PHONE, {LIGHTS: new})]
+    assert store.get(WATCH_2, "rooms").document["roomQuickJumpMappings"] == {"kitchen": new, "hall": HOME}
+    assert told == [(WATCH_2, {LIGHTS: new})]
     assert result["rewritten"] == [
-        {"owner_id": PHONE, "what": "menu slot Top left in Jesse's iPhone's menu, a copy of Anywhere menu"},
-        {"owner_id": PHONE, "what": "room fallback page"},
-        {"owner_id": PHONE, "what": "room kitchen"},
-        {"owner_id": PHONE, "what": "complication Lights tap"},
+        {"owner_id": WATCH_2, "what": "menu slot Top left in Chen's Apple Watch's menu, a copy of Anywhere menu"},
+        {"owner_id": WATCH_2, "what": "room fallback page"},
+        {"owner_id": WATCH_2, "what": "room kitchen"},
+        {"owner_id": WATCH_2, "what": "complication Lights tap"},
     ]
     assert result["kept"] == [
-        {"owner_id": PHONE, "what": "Go to page tile on Home still opens the original: that page is shared"}
+        {"owner_id": WATCH_2, "what": "Go to page tile on Home still opens the original: that page is shared"}
     ]
-    assert set(result["revisions"]) == {PHONE}
+    assert set(result["revisions"]) == {WATCH_2}
     assert result["link_failures"] == []
-    # The watch keeps Lights and its menu, and none of its records moved.
+    # The first watch keeps Lights and its menu, and none of its records moved.
     assert store.get(WATCH, "pages").revision == watch_pages
     assert store.get(WATCH, "menus").revision == watch_menus
     summary = store.library_summary()
     assert summary["pages"][LIGHTS]["owners"] == [WATCH]
-    assert summary["pages"][new]["owners"] == [PHONE]
+    assert summary["pages"][new]["owners"] == [WATCH_2]
 
 
 def test_fork_page_refusals(env) -> None:

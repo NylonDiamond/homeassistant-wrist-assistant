@@ -255,6 +255,19 @@ class KindCopy(NamedTuple):
     left_out: list[dict[str, str]]
 
 
+class Given(NamedTuple):
+    """:func:`give_pages`'s and :func:`move_picks`'s result: a
+    :class:`Change`, plus ``added``, the page ids the device did not have
+    before, and ``renamed``, ``{the page's id: the id this device has it
+    under}`` for a page that could not keep its id there. The caller points
+    the device's rooms and complications at those, which live elsewhere."""
+
+    library: dict[str, Any]
+    touched: dict[str, list[str]]
+    added: list[str]
+    renamed: dict[str, str]
+
+
 class Split(NamedTuple):
     """:func:`split_pages`'s result: the version 3 ``library``, and by page
     id what became of the pages, for the log and the diagnostics.
@@ -2417,7 +2430,6 @@ def fork_page(
         raise LibraryError("invalid", "name at least one device for the copy")
     owners = list(dict.fromkeys(owner_ids))
     page_id = page_id_of_item(library, stored)
-    key = _key(page_id)
     for owner in owners:
         held = library["picks"].get(owner, {})
         if not any("page" not in p and p["id"] == stored for p in held.get("pages", [])):
@@ -2433,6 +2445,30 @@ def fork_page(
         for pick in lib["picks"][owner]["pages"]:
             if "page" not in pick and pick["id"] == stored:
                 pick["id"] = new_id
+    lib, rewritten, kept = _repointed(lib, owners, page_id, new_id, names)
+    change = _change(library, lib)
+    return Forked(
+        change.library,
+        change.touched,
+        new_id,
+        [{"owner_id": o, "what": w} for o in owners for w in rewritten[o]],
+        [{"owner_id": o, "what": w} for o in owners for w in kept[o]],
+    )
+
+
+def _repointed(
+    lib: dict[str, Any],
+    owners: Sequence[str],
+    page_id: str,
+    new_id: str,
+    names: Mapping[str, str] | None,
+) -> tuple[dict[str, Any], dict[str, list[str]], dict[str, list[str]]]:
+    """``lib`` (a private copy, changed in place) with everything that opens
+    ``page_id`` on ``owners`` opening ``new_id``, the page they have in its
+    place, as :func:`fork_page` says: their menus, the pages only they use and
+    their system pages, and the id remembered for each of them. With it, what
+    was rewritten and what was kept, in words, by owner."""
+    key = _key(page_id)
     moving = set(owners)
     page_map = {page_id: new_id}
     rewritten: dict[str, list[str]] = {owner: [] for owner in owners}
@@ -2479,20 +2515,12 @@ def fork_page(
             for owner in mine:
                 kept[owner] += [f"{w} still opens the original: that page is shared" for w in words]
     for owner in owners:
-        for pick in lib["picks"][owner]["pages"]:
+        for pick in lib["picks"][owner].get("pages", []):
             if "page" in pick and (words := _tile_words(pick["page"], key)):
                 pick["page"] = rename_refs("pages", {"pages": [pick["page"]]}, page_map)["pages"][0]
                 rewritten[owner] += words
         lib = hold_renames(lib, owner, {"pages": dict(page_map)})
-
-    change = _change(library, lib)
-    return Forked(
-        change.library,
-        change.touched,
-        new_id,
-        [{"owner_id": o, "what": w} for o in owners for w in rewritten[o]],
-        [{"owner_id": o, "what": w} for o in owners for w in kept[o]],
-    )
+    return lib, rewritten, kept
 
 
 # The smallest tile that is readable, and the kinds that keep whatever size
@@ -2615,6 +2643,23 @@ def copy_to_kind(
         raise LibraryError(
             "wrong_kind", f"page {stored} is for the {_KIND_WORDS[device_kind]} already"
         )
+    page, left_out = _page_copy(library, stored, device_kind, name, keep_page_id)
+    lib = copy.deepcopy(dict(library))
+    new_id = _new_page_key(lib, device_kind, page["id"])
+    _put_page(lib, new_id, page, device_kind)
+    change = _change(library, lib)
+    return KindCopy(change.library, change.touched, new_id, page["id"], left_out)
+
+
+def _page_copy(
+    library: Mapping[str, Any],
+    stored: str,
+    device_kind: str,
+    name: str | None,
+    keep_page_id: bool,
+) -> tuple[dict[str, Any], list[dict[str, str]]]:
+    """The page :func:`copy_to_kind` makes of the item ``stored``, and what it
+    left out."""
     old_id = page_id_of_item(library, stored)
     there = _page_index(library, device_kind)
     if keep_page_id and _key(old_id) in there:
@@ -2646,11 +2691,92 @@ def copy_to_kind(
         )["pages"][0]
     if name is not None:
         page["name"] = _check_name(name)
-    lib = copy.deepcopy(dict(library))
+    return page, left_out
+
+
+def _page_for_owner(
+    lib: dict[str, Any],
+    owner_id: str,
+    device_kind: str,
+    stored: str,
+    may_take: Callable[[list[str]], bool] | None,
+    renamed: dict[str, str],
+) -> str:
+    """The item ``owner_id``, a device of ``device_kind``, can have for the
+    page ``stored`` another device has, making it in ``lib`` in place when
+    there is none:
+
+    * the page itself, when it is for this kind;
+    * the kind's own page of that id, when it has one ``may_take`` (as in
+      :func:`map_back`) lets this device have. It is an earlier copy, or the
+      other half of a page split in two;
+    * a copy under the same page id, when the kind has none
+      (:func:`copy_to_kind` with ``keep_page_id``);
+    * else a copy with ids of its own, added to ``renamed``: the page of that
+      id is another person's, and an id must never be enough to get it."""
+    if device_kind_of_item(lib, stored) == device_kind:
+        return stored
+    page_id = page_id_of_item(lib, stored)
+    half = find_page(lib, device_kind, page_id)
+    if half is not None:
+        users = pickers(lib, "pages")
+        if owner_id in users[half] or may_take is None or may_take(users[half]):
+            return half
+        own = find_page(lib, device_kind, held_renames(lib, owner_id)["pages"].get(page_id))
+        if own is not None and owner_id in users[own]:
+            return own
+    page, _left_out = _page_copy(lib, stored, device_kind, None, half is None)
+    if half is not None:
+        renamed[page_id] = page["id"]
     new_id = _new_page_key(lib, device_kind, page["id"])
     _put_page(lib, new_id, page, device_kind)
+    return new_id
+
+
+def give_pages(
+    library: Mapping[str, Any],
+    owner_id: str,
+    picks: Iterable[Mapping[str, Any]],
+    *,
+    device_kind: str,
+    may_take: Callable[[list[str]], bool] | None = None,
+    owner_name: str | None = None,
+) -> Given:
+    """Put the pages of another device's ``picks`` on ``owner_id``, a device
+    of ``device_kind``: each it does not have yet at the end of its order, in
+    the picks' order and hidden where they say so. System pages are left out.
+
+    A page for the owner's own kind is picked, and the two devices share it. A
+    page of the other kind is copied, once, under the same page id, so the
+    menus, the rooms and a repeated request that name it find it on this
+    device too; from then on the two pages never follow each other
+    (:func:`_page_for_owner`, which says when an id cannot be kept). Where one
+    could not, the owner's menus and own pages open the copy
+    (:func:`_repointed`; ``owner_name`` names a menu copied for it)."""
+    _check_device_kind(device_kind)
+    lib = copy.deepcopy(dict(library))
+    added: list[str] = []
+    renamed: dict[str, str] = {}
+    have = {_pick_key(lib, "pages", p) for p in lib["picks"].get(owner_id, {}).get("pages", [])}
+    for pick in picks:
+        if "page" in pick or _pick_key(lib, "pages", pick) in have:
+            continue
+        stored = _page_for_owner(
+            lib, owner_id, device_kind, _stored_id(lib, "pages", pick["id"]), may_take, renamed
+        )
+        page_id = page_id_of_item(lib, stored)
+        if _key(page_id) in have:
+            continue
+        have.add(_key(page_id))
+        added.append(page_id)
+        entry = {"id": stored}
+        if HIDDEN_KEY in pick:
+            entry[HIDDEN_KEY] = copy.deepcopy(pick[HIDDEN_KEY])
+        lib["picks"].setdefault(owner_id, {}).setdefault("pages", []).append(entry)
+    for old, new in renamed.items():
+        lib = _repointed(lib, [owner_id], old, new, {owner_id: owner_name or ""})[0]
     change = _change(library, lib)
-    return KindCopy(change.library, change.touched, new_id, page["id"], left_out)
+    return Given(change.library, change.touched, added, renamed)
 
 
 def rename_menu(library: Mapping[str, Any], menu_id: str, name: str) -> dict[str, Any]:
@@ -2871,16 +2997,26 @@ def copy_picks(
 
 
 def move_picks(
-    library: Mapping[str, Any], source: str, target: str, kinds: Iterable[str]
-) -> Change:
+    library: Mapping[str, Any],
+    source: str,
+    target: str,
+    kinds: Iterable[str],
+    *,
+    device_kind: str,
+    may_take: Callable[[list[str]], bool] | None = None,
+    owner_name: str | None = None,
+) -> Given:
     """Carry ``source``'s picks of ``kinds`` (the kinds whose record moved
-    whole) to ``target`` in place of its own, then forget ``source``. The two
-    are of one kind when pages are among them, which the caller checks. The
-    ids renamed for ``source`` go to ``target`` too, beside its own (its own
-    win), since its records now hold them."""
+    whole) to ``target`` in place of its own, then forget ``source``. The ids
+    renamed for ``source`` go to ``target`` too, beside its own (its own win),
+    since its records now hold them. ``device_kind`` is the target's: where
+    the source was of the other kind, the target gets the pages as
+    :func:`give_pages` gives them, each in its place in the order, and the
+    source's own stay in the library."""
     kinds = list(kinds)
     for kind in kinds:
         _check_kind(kind)
+    _check_device_kind(device_kind)
     lib = copy.deepcopy(dict(library))
     held = lib["picks"].pop(source, {})
     for kind in kinds:
@@ -2892,7 +3028,16 @@ def move_picks(
     if moved:
         mine = held_renames(lib, target)
         lib["renames"][target] = {kind: {**moved.get(kind, {}), **mine[kind]} for kind in LIST_KEYS}
-    return _change(library, lib)
+    renamed: dict[str, str] = {}
+    picks = lib["picks"].get(target, {}).get("pages", []) if "pages" in kinds else []
+    for pick in picks:
+        if "page" not in pick:
+            pick["id"] = _page_for_owner(lib, target, device_kind, pick["id"], may_take, renamed)
+    added = [page_id_of_item(lib, pick["id"]) for pick in picks if "page" not in pick]
+    for old, new in renamed.items():
+        lib = _repointed(lib, [target], old, new, {target: owner_name or ""})[0]
+    change = _change(library, lib)
+    return Given(change.library, change.touched, added, renamed)
 
 
 def clear_menus(library: Mapping[str, Any], owner_id: str) -> Change:

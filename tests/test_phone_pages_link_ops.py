@@ -24,6 +24,7 @@ import pytest
 from device_lookup_loader import paired_device_name
 from platform_names import PLATFORM_HELPERS, platform_namespace
 from test_notification_tokens import _loaded_notifications
+from test_page_images_ops import _real_device_may_take_item
 from test_watch_config_store import _Hass, _loaded_module
 
 _PKG_DIR = Path(__file__).resolve().parents[1] / "custom_components" / "wrist_assistant"
@@ -38,6 +39,7 @@ _NAMES = (
     "_home_name",
     "_op_phone_pages_offer",
     "_op_phone_pages_link_watch",
+    "_own_items_only",
     *PLATFORM_HELPERS,
 )
 
@@ -144,6 +146,7 @@ def _handlers(store_mod: Any, notif_mod: Any, registry: _DeviceRegistry) -> dict
         "phone_watch_ids": notif_mod.phone_watch_ids,
         "dr": types.SimpleNamespace(async_get=lambda _hass: registry),
         "paired_device_name": paired_device_name,
+        "device_may_take_item": _real_device_may_take_item(),
         **platform_namespace(),
     }
     exec(code, namespace)  # noqa: S102
@@ -328,7 +331,13 @@ def test_link_watch_links_every_page_and_status_page(env) -> None:
     assert phone.updated_by == PHONE
     assert all("linkId" not in p for p in phone.document["pages"])
     picks = env.store.library_summary()["picks"]
-    assert [p["id"] for p in picks[PHONE]["pages"]] == [HOME, LIGHTS], "the same library pages"
+    # The same page ids, copied once: an edit on one no longer moves the other.
+    pages = env.store.library_summary()["pages"]
+    mine = [pages[p["id"]] for p in picks[PHONE]["pages"]]
+    assert [(p["page_id"], p["device_kind"], p["owners"]) for p in mine] == [
+        (HOME, "iphone", [PHONE]), (LIGHTS, "iphone", [PHONE]),
+    ]
+    assert [p["id"] for p in picks[WATCH]["pages"]][-2:] == [HOME, LIGHTS]
     assert env.store.get(PHONE, "status_pages").document["statusPages"][0]["id"] == DOORS
     # The phone uses the watch's menus: the same library menus, no marks.
     assert env.store.get(PHONE, "menus").document == menus
@@ -345,9 +354,9 @@ def test_link_watch_refuses_a_watch_that_is_not_the_phone_s(env, watch_id) -> No
 
 
 def test_link_watch_beside_a_phone_page_under_the_same_id(env) -> None:
-    """The phone's own page under one of the watch's ids, with other
-    content, got an id of its own when it arrived: the link no longer
-    answers id_taken, it puts the watch's pages beside it."""
+    """The phone's own page under one of the watch's ids is that page for the
+    phone: a link never writes over it, and brings the watch's other pages.
+    It never answers id_taken."""
     env.store.panel_save(
         PHONE, "pages", {"schemaVersion": 1, "pages": [{"id": LIGHTS, "name": "Mine", "items": []}]},
         base_revision=0,
@@ -355,9 +364,16 @@ def test_link_watch_beside_a_phone_page_under_the_same_id(env) -> None:
     reply = _op(env, "_op_phone_pages_link_watch", {"watch_id": WATCH})
     assert (reply.status, reply.body) == (200, {"ok": True, "pages": 2})
     names = [p["name"] for p in env.store.get(PHONE, "pages").document["pages"]]
-    assert names == ["Mine", "Home", "Lights"]
-    owners = env.store.library_summary()["pages"][LIGHTS]["owners"]
-    assert owners == sorted([PHONE, WATCH])
+    assert names == ["Mine", "Home"]
+    pages = env.store.library_summary()["pages"]
+    assert sorted((p["item"]["name"], p["owners"]) for p in pages.values() if p["page_id"] == LIGHTS) == [
+        ("Lights", [WATCH]), ("Mine", [PHONE]),
+    ]
+    # Asked again, nothing changes.
+    revision = env.store.get(PHONE, "pages").revision
+    again = _op(env, "_op_phone_pages_link_watch", {"watch_id": WATCH})
+    assert again.body == {"ok": True, "pages": 2}
+    assert env.store.get(PHONE, "pages").revision == revision
 
 
 def test_a_first_link_is_on_disk_before_the_reply_and_a_later_one_keeps_the_debounce(env) -> None:

@@ -1,10 +1,10 @@
-"""In-process tests for a page's two screens inside ``WatchConfigStore``.
+"""In-process tests for what became of a page's two screens inside
+``WatchConfigStore``.
 
-The store's side of ``screens`` (``test_library_screens.py`` has the pure
-side): each owner's record is stamped with its own kind of device's screen,
-a device's put keeps the other screen, a panel save of the item reaches
-only the kind of device whose screen it changed, and a library file from
-before the screens gets them once at the next start.
+A page once held the layout of both kinds of device under ``screens``
+(``test_library_screens.py`` has how they are read). Now each kind has its
+own page: the start that splits an older library gives each device the screen
+it had, and from then on an edit of either page stays with its kind.
 """
 
 from __future__ import annotations
@@ -12,123 +12,77 @@ from __future__ import annotations
 import copy
 
 import pytest
-from test_library_store import HASH, PHONE, WATCH, WATCH_2, _doc, _Env, _save, _share
-from test_watch_config_store import LIBRARY_KEY, _FakeStore, _loaded_module
-
-PAGE = "CCCCCCCC-0000-4000-8000-000000000001"
+from test_library_page_kinds_store import (  # noqa: F401 (env is a fixture)
+    HOME,
+    LIGHTS,
+    _item,
+    _leave,
+    _older_library,
+    env,
+)
+from test_library_store import HASH, PHONE, WATCH, WATCH_2, _doc, _page
+from test_watch_config_store import LIBRARY_KEY, _FakeStore
 
 
 @pytest.fixture
-def env():
-    with _loaded_module() as mod:
-        yield _Env(mod=mod, renamed=[], awaiting=set(), changes=[], store=None)
+def store(env):  # noqa: F811 (the imported fixture)
+    """Lights on two watches and an iPhone, arranged apart, just split."""
+    _leave(env.mod, _older_library())
+    return env.store_now()
 
 
-def _tile(tile_id: str, entity_id: str, col: int, row: int, cols: int = 6, rows: int = 4) -> dict:
-    return {"colSpan": cols, "entityId": entity_id, "gridCol": col, "gridRow": row, "id": tile_id, "rowSpan": rows}
+def _lights(env, owner: str) -> list[tuple]:  # noqa: F811
+    return [
+        (t["id"], t["gridCol"], t["gridRow"], t["colSpan"])
+        for t in _page(_doc(env, owner), LIGHTS)["items"]
+    ]
 
 
-def _pages() -> dict:
-    return {
-        "schemaVersion": 1,
-        "pages": [
-            {
-                "id": PAGE,
-                "name": "Lights",
-                "items": [
-                    _tile("T1", "light.a", 0, 0),
-                    _tile("T2", "light.b", 6, 0),
-                    _tile("M1", "map.home", 0, 4, 12, 6),
-                ],
-            }
-        ],
-    }
-
-
-def _ids(document: dict) -> list[str]:
-    return [t["id"] for t in document["pages"][0]["items"]]
-
-
-def _three_devices(env):
-    store = env.store_now()
-    _save(env, WATCH, _pages())
-    _share(env, [PAGE], [WATCH_2, PHONE])
-    env.changes.clear()
-    return store
-
-
-def test_each_device_s_record_carries_its_own_screen(env) -> None:
-    _three_devices(env)
-    assert _ids(_doc(env, WATCH)) == ["T1", "T2"], "the watch never drew the map"
-    assert _ids(_doc(env, WATCH_2)) == ["T1", "T2"]
-    assert _doc(env, PHONE)["pages"] == _pages()["pages"]
+def test_each_device_s_record_carries_its_own_screen(env, store) -> None:  # noqa: F811
+    watch = [("T1", 0, 0, 6), ("T2", 6, 0, 6)]
+    assert _lights(env, WATCH) == _lights(env, WATCH_2) == watch, "the watch never drew the map"
+    assert _lights(env, PHONE) == [("T1", 0, 0, 12), ("T2", 0, 4, 3), ("M1", 0, 8, 12)]
     for owner in (WATCH, WATCH_2, PHONE):
-        assert "screens" not in _doc(env, owner)["pages"][0]
+        assert all("screens" not in page for page in _doc(env, owner)["pages"])
 
 
-def test_an_iphone_put_moves_the_iphone_only(env) -> None:
-    store = _three_devices(env)
-    watch = store.get(WATCH, "pages")
+def test_an_iphone_put_moves_the_iphone_only(env, store) -> None:  # noqa: F811
+    watch, tiles = store.get(WATCH, "pages").revision, _lights(env, WATCH)
     record = store.get(PHONE, "pages")
     sent = copy.deepcopy(record.document)
-    sent["pages"][0]["items"][0]["colSpan"] = 12
-    sent["pages"][0]["items"][1]["gridCol"] = 0
-    sent["pages"][0]["items"][1]["gridRow"] = 10
+    _page(sent, LIGHTS)["items"][0]["colSpan"] = 9
     store.put(PHONE, "pages", sent, document_hash=HASH, base_revision=record.revision, updated_by=PHONE)
-    assert store.get(WATCH, "pages").revision == watch.revision, "no watch record moves"
     assert env.changes == [(PHONE, "pages")]
-    item = store.library_item("pages", PAGE)["document"]["pages"][0]
-    assert item["screens"]["iphone"]["T1"]["colSpan"] == 12
-    assert item["screens"]["watch"]["T1"]["colSpan"] == 6
-    phone = _doc(env, PHONE)["pages"][0]["items"]
-    assert [(t["id"], t["gridRow"]) for t in phone] == [("T1", 0), ("M1", 4), ("T2", 10)]
+    assert store.get(WATCH, "pages").revision == watch, "no watch record moves"
+    assert _lights(env, WATCH) == tiles
+    held = store.library_item("pages", _item(store, PHONE, LIGHTS))["document"]["pages"][0]
+    assert held["items"][0]["colSpan"] == 9
 
 
-def test_a_watch_put_keeps_the_map_for_the_iphone(env) -> None:
-    store = _three_devices(env)
+def test_a_watch_put_keeps_the_map_for_the_iphone(env, store) -> None:  # noqa: F811
+    phone = _doc(env, PHONE)
     record = store.get(WATCH, "pages")
     sent = copy.deepcopy(record.document)
-    sent["pages"][0]["name"] = "Lights, from the watch"
+    _page(sent, LIGHTS)["name"] = "Lights, from the watch"
     store.put(WATCH, "pages", sent, document_hash=HASH, base_revision=record.revision, updated_by=WATCH)
-    phone = _doc(env, PHONE)["pages"][0]
-    assert phone["name"] == "Lights, from the watch"
-    assert _ids(_doc(env, PHONE)) == ["T1", "T2", "M1"], "the map stays on the iPhone"
+    assert _page(_doc(env, WATCH_2), LIGHTS)["name"] == "Lights, from the watch"
+    assert _doc(env, PHONE) == phone, "the iPhone's page is its own, map and name"
 
 
-def test_a_panel_save_of_the_iphone_screen_reaches_the_iphone_only(env) -> None:
-    store = _three_devices(env)
-    item = store.library_item("pages", PAGE)
-    page = item["document"]["pages"][0]
-    page["screens"] = {
-        "watch": {"T1": {"col": 0, "row": 0, "colSpan": 6, "rowSpan": 4}, "T2": {"col": 6, "row": 0, "colSpan": 6, "rowSpan": 4}},
-        "iphone": {
-            "T1": {"col": 0, "row": 0, "colSpan": 3, "rowSpan": 3},
-            "T2": {"col": 3, "row": 0, "colSpan": 3, "rowSpan": 3},
-            "M1": {"col": 6, "row": 0, "colSpan": 6, "rowSpan": 6},
-        },
-    }
-    store.library_save_item("pages", PAGE, item["revision"], item["document"])
+def test_a_panel_save_of_the_iphone_s_page_reaches_the_iphone_only(env, store) -> None:  # noqa: F811
+    item_id = _item(store, PHONE, LIGHTS)
+    item = store.library_item("pages", item_id)
+    assert (item["device_kind"], item["page_id"]) == ("iphone", LIGHTS)
+    item["document"]["pages"][0]["items"][2]["gridRow"] = 12
+    store.library_save_item("pages", item_id, item["revision"], item["document"], knows_kinds=True)
     assert env.changes == [(PHONE, "pages")]
-    phone = _doc(env, PHONE)["pages"][0]["items"]
-    assert [(t["id"], t["gridCol"], t["colSpan"]) for t in phone] == [("T1", 0, 3), ("T2", 3, 3), ("M1", 6, 6)]
-    assert "screens" not in _doc(env, PHONE)["pages"][0]
+    assert _lights(env, PHONE)[2] == ("M1", 0, 12, 12)
 
 
-def test_a_library_from_before_the_screens_gets_them_once(env) -> None:
-    store = _three_devices(env)
-    records = {owner: store.get(owner, "pages") for owner in (WATCH, WATCH_2, PHONE)}
-    raw = copy.deepcopy(_FakeStore.files[LIBRARY_KEY])
-    raw.pop("version")
-    assert "screens" not in raw["pages"][PAGE]
-    _FakeStore.files[LIBRARY_KEY] = raw
-    store = env.store_now()
+def test_the_screens_are_read_once_and_leave_the_library(env, store) -> None:  # noqa: F811
     held = _FakeStore.files[LIBRARY_KEY]
-    assert held["version"] == 2
-    assert set(held["pages"][PAGE]["screens"]["watch"]) == {"T1", "T2"}
-    assert set(held["pages"][PAGE]["screens"]["iphone"]) == {"T1", "T2", "M1"}
-    for owner, record in records.items():
-        now = store.get(owner, "pages")
-        assert (now.revision, now.document) == (record.revision, record.document), owner
+    assert all("screens" not in page for page in held["pages"].values())
     written = copy.deepcopy(held)
     env.store_now()
     assert _FakeStore.files[LIBRARY_KEY] == written, "the next start changes nothing"
+    assert [p["id"] for p in _doc(env, WATCH)["pages"]] == [HOME, LIGHTS]

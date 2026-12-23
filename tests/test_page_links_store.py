@@ -26,6 +26,7 @@ from test_watch_config_store import _Hass, _loaded_module
 
 WATCH = "watch-A"
 WATCH_2 = "watch-B"
+WATCH_3 = "watch-C"
 PHONE = "iphone:1"
 HASH = "c" * 64
 
@@ -71,7 +72,7 @@ def env():
         awaiting: set[str] = set()
         store = mod.WatchConfigStore(
             _Hass(),
-            is_paired=lambda owner: owner in {WATCH, WATCH_2},
+            is_paired=lambda owner: owner in {WATCH, WATCH_2, WATCH_3},
             is_iphone=lambda owner: owner == PHONE,
             may_await_move=lambda owner: owner in awaiting,
         )
@@ -118,24 +119,24 @@ def _no_link_keys(document: dict) -> bool:
 
 
 def test_a_tick_brings_the_status_pages_its_tiles_open_and_writes_that_device_alone(env) -> None:
-    _pick(env, [HOME], [PHONE])
-    phone = _doc(env, PHONE)
+    _pick(env, [HOME], [WATCH_3])
+    phone = _doc(env, WATCH_3)
     assert [p["id"] for p in phone["pages"]] == [HOME]
-    assert [p["id"] for p in _doc(env, PHONE, "status_pages")["statusPages"]] == [DOORS]
-    for owner in (WATCH, PHONE):
+    assert [p["id"] for p in _doc(env, WATCH_3, "status_pages")["statusPages"]] == [DOORS]
+    for owner in (WATCH, WATCH_3):
         assert _no_link_keys(_doc(env, owner))
         assert _no_link_keys(_doc(env, owner, "status_pages"))
     # The phone's status pages before its pages; the watch, which has them
     # too, is not written.
-    assert env.changes == [(PHONE, "status_pages"), (PHONE, "pages")]
+    assert env.changes == [(WATCH_3, "status_pages"), (WATCH_3, "pages")]
 
 
 def test_a_tick_appends_after_the_targets_own_pages_and_again_adds_nothing(env) -> None:
-    _save(env, PHONE, {"schemaVersion": 1, "pages": [{"id": PHONE_PAGE, "name": "Mine", "items": []}]})
-    _pick(env, [SOLO], [PHONE])
-    assert [p["id"] for p in _doc(env, PHONE)["pages"]] == [PHONE_PAGE, SOLO]
+    _save(env, WATCH_3, {"schemaVersion": 1, "pages": [{"id": PHONE_PAGE, "name": "Mine", "items": []}]})
+    _pick(env, [SOLO], [WATCH_3])
+    assert [p["id"] for p in _doc(env, WATCH_3)["pages"]] == [PHONE_PAGE, SOLO]
     env.changes.clear()
-    _pick(env, [SOLO], [PHONE])
+    _pick(env, [SOLO], [WATCH_3])
     assert env.changes == []
 
 
@@ -235,20 +236,20 @@ def test_forgetting_the_other_holder_of_a_starter_leaves_the_watch_alone(env) ->
 
 def test_a_page_tick_brings_the_starter_its_tile_opens(env) -> None:
     """A page whose tile opens a starter brings the starter along, beside a
-    different starter of the phone's own (which has an id of its own)."""
+    different starter of the watch's own (which has an id of its own)."""
     pages = _watch_pages()
     pages["pages"][3]["items"] = [_tile(1, f"status_page.{STARTER.lower()}")]
     _save(env, WATCH, pages)
     _save(env, WATCH, _with_starter("Batteries", isSystemDefault=True), "status_pages")
     _save(
         env,
-        PHONE,
+        WATCH_3,
         _own_starter({"id": PHONE_PAGE, "name": "Phone", "rows": []}, isHidden=True),
         "status_pages",
     )
-    own = _phone_status(env)[1]["id"]
-    _pick(env, [SOLO], [PHONE])
-    phone = _phone_status(env)
+    own = _doc(env, WATCH_3, "status_pages")["statusPages"][1]["id"]
+    _pick(env, [SOLO], [WATCH_3])
+    phone = _doc(env, WATCH_3, "status_pages")["statusPages"]
     assert [p["id"] for p in phone] == [PHONE_PAGE, own, STARTER]
     assert phone[2]["name"] == "Batteries" and "linkId" not in phone[2]
 
@@ -261,7 +262,7 @@ def test_another_page_under_a_taken_id_never_blocks_a_tick(env) -> None:
     [other] = _doc(env, WATCH_2)["pages"]
     assert other["id"] != LIGHTS and other["name"] == "Other"
     assert _page(_doc(env, WATCH), LIGHTS)["name"] == "Lights"
-    _pick(env, [HOME, LIGHTS], [PHONE, WATCH_2])
+    _pick(env, [HOME, LIGHTS], [WATCH_3, WATCH_2])
     assert [p["id"] for p in _doc(env, WATCH_2)["pages"]] == [other["id"], HOME, LIGHTS]
 
 
@@ -327,12 +328,12 @@ def test_link_device_copies_no_menus_onto_a_watch_awaiting_its_move(env) -> None
 # ── an edit reaches every device that has the page ───────────────────────
 
 
-def test_a_watch_edit_reaches_the_phone_keeping_its_place_and_hidden(env) -> None:
-    _pick(env, [HOME, LIGHTS], [PHONE])
-    phone = _doc(env, PHONE)
+def test_a_watch_edit_reaches_the_other_watch_keeping_its_place_and_hidden(env) -> None:
+    _pick(env, [HOME, LIGHTS], [WATCH_3])
+    phone = _doc(env, WATCH_3)
     phone["pages"] = [phone["pages"][1], {"id": PHONE_PAGE, "name": "Mine", "items": []}, phone["pages"][0]]
     phone["pages"][0]["isHidden"] = False  # LIGHTS shown on the phone
-    _save(env, PHONE, phone)
+    _save(env, WATCH_3, phone)
     env.changes.clear()
 
     watch = _doc(env, WATCH)
@@ -341,72 +342,72 @@ def test_a_watch_edit_reaches_the_phone_keeping_its_place_and_hidden(env) -> Non
     _page(watch, SOLO)["name"] = "Solo renamed"
     _save(env, WATCH, watch)
 
-    phone = _doc(env, PHONE)
+    phone = _doc(env, WATCH_3)
     assert [p["id"] for p in phone["pages"]] == [LIGHTS, PHONE_PAGE, HOME]
     assert _page(phone, HOME)["name"] == "Home renamed"
     assert len(_page(phone, LIGHTS)["items"]) == 2
     assert _page(phone, LIGHTS)["isHidden"] is False, "the phone's own isHidden stays"
     assert _page(_doc(env, WATCH), LIGHTS)["isHidden"] is True
-    assert env.changes == [(WATCH, "pages"), (PHONE, "pages")], "one revision each, no echo"
-    assert env.store.get(PHONE, "pages").updated_by == "panel"
+    assert env.changes == [(WATCH, "pages"), (WATCH_3, "pages")], "one revision each, no echo"
+    assert env.store.get(WATCH_3, "pages").updated_by == "panel"
 
 
 def test_a_device_put_reaches_the_other_device_too(env) -> None:
-    _pick(env, [SOLO], [PHONE])
-    record = env.store.get(PHONE, "pages")
+    _pick(env, [SOLO], [WATCH_3])
+    record = env.store.get(WATCH_3, "pages")
     phone = copy.deepcopy(record.document)
     phone["pages"][0]["name"] = "From the phone"
     env.changes.clear()
     env.store.put(
-        PHONE, "pages", phone, document_hash=HASH, base_revision=record.revision, updated_by=PHONE
+        WATCH_3, "pages", phone, document_hash=HASH, base_revision=record.revision, updated_by=WATCH_3
     )
     assert _page(_doc(env, WATCH), SOLO)["name"] == "From the phone"
-    assert env.store.get(WATCH, "pages").updated_by == PHONE
-    assert env.changes == [(PHONE, "pages"), (WATCH, "pages")]
+    assert env.store.get(WATCH, "pages").updated_by == WATCH_3
+    assert env.changes == [(WATCH_3, "pages"), (WATCH, "pages")]
 
 
 def test_a_change_to_a_page_only_one_device_has_wakes_no_one_else(env) -> None:
-    _pick(env, [SOLO], [PHONE])
+    _pick(env, [SOLO], [WATCH_3])
     env.changes.clear()
     watch = _doc(env, WATCH)
     _page(watch, HOME)["name"] = "Only here"
     _page(watch, SOLO)["isHidden"] = True  # per device
     _save(env, WATCH, watch)
     assert env.changes == [(WATCH, "pages")]
-    assert "isHidden" not in _page(_doc(env, PHONE), SOLO)
+    assert "isHidden" not in _page(_doc(env, WATCH_3), SOLO)
 
 
 def test_a_status_page_edit_reaches_every_device_that_has_it(env) -> None:
-    _pick(env, [HOME], [PHONE])
+    _pick(env, [HOME], [WATCH_3])
     status = _doc(env, WATCH, "status_pages")
     status["statusPages"][0]["name"] = "Front doors"
     env.changes.clear()
     _save(env, WATCH, status, "status_pages")
-    assert _doc(env, PHONE, "status_pages")["statusPages"][0]["name"] == "Front doors"
-    assert env.changes == [(WATCH, "status_pages"), (PHONE, "status_pages")]
+    assert _doc(env, WATCH_3, "status_pages")["statusPages"][0]["name"] == "Front doors"
+    assert env.changes == [(WATCH, "status_pages"), (WATCH_3, "status_pages")]
 
 
 def test_a_restore_reaches_every_device_that_has_the_page(env) -> None:
-    _pick(env, [SOLO], [PHONE])
+    _pick(env, [SOLO], [WATCH_3])
     watch = _doc(env, WATCH)
     shared_revision = env.store.get(WATCH, "pages").revision
     _page(watch, SOLO)["name"] = "Renamed"
     _save(env, WATCH, watch)
-    assert _page(_doc(env, PHONE), SOLO)["name"] == "Renamed"
+    assert _page(_doc(env, WATCH_3), SOLO)["name"] == "Renamed"
     env.store.restore(
         WATCH, "pages", shared_revision, base_revision=env.store.get(WATCH, "pages").revision
     )
-    assert _page(_doc(env, PHONE), SOLO)["name"] == "Solo"
+    assert _page(_doc(env, WATCH_3), SOLO)["name"] == "Solo"
 
 
 def test_taking_a_page_off_one_device_leaves_the_others_alone(env) -> None:
-    _pick(env, [SOLO], [PHONE, WATCH_2])
+    _pick(env, [SOLO], [WATCH_3, WATCH_2])
     revisions = {o: env.store.get(o, "pages").revision for o in (WATCH, WATCH_2)}
-    phone = _doc(env, PHONE)
+    phone = _doc(env, WATCH_3)
     phone["pages"] = []
     env.changes.clear()
-    _save(env, PHONE, phone)
-    assert env.changes == [(PHONE, "pages")]
+    _save(env, WATCH_3, phone)
+    assert env.changes == [(WATCH_3, "pages")]
     assert {o: env.store.get(o, "pages").revision for o in (WATCH, WATCH_2)} == revisions
     assert _page(_doc(env, WATCH), SOLO)["name"] == "Solo", "the page itself stays"
     # Down to one device, it still is not written.
@@ -418,20 +419,20 @@ def test_taking_a_page_off_one_device_leaves_the_others_alone(env) -> None:
 
 
 def test_forgetting_a_device_writes_nothing_on_the_others(env) -> None:
-    _pick(env, [HOME, LIGHTS], [PHONE])
+    _pick(env, [HOME, LIGHTS], [WATCH_3])
     revisions = env.store.revisions(WATCH)
     env.changes.clear()
-    assert env.store.forget_owner(PHONE) is True
+    assert env.store.forget_owner(WATCH_3) is True
     watch = _doc(env, WATCH)
     assert [p["id"] for p in watch["pages"]] == [SYSTEM, HOME, LIGHTS, SOLO], "the pages stay"
     assert env.store.revisions(WATCH) == revisions
     # Only the forget's own revision-0 announcements.
-    assert env.changes == [(PHONE, "pages"), (PHONE, "status_pages")]
+    assert env.changes == [(WATCH_3, "pages"), (WATCH_3, "status_pages")]
     assert env.store.library_summary()["pages"][HOME]["owners"] == [WATCH]
 
 
 def test_a_copy_over_its_cap_is_left_and_the_save_stands(env, monkeypatch) -> None:
-    _pick(env, [SOLO], [PHONE])
+    _pick(env, [SOLO], [WATCH_3])
     watch = _doc(env, WATCH)
     _page(watch, SOLO)["name"] = "Bigger"
     real = env.mod.validate_document
@@ -447,11 +448,11 @@ def test_a_copy_over_its_cap_is_left_and_the_save_stands(env, monkeypatch) -> No
     env.changes.clear()
     _save(env, WATCH, watch)
     assert env.changes == [(WATCH, "pages")]
-    assert _page(_doc(env, PHONE), SOLO)["name"] == "Solo"
+    assert _page(_doc(env, WATCH_3), SOLO)["name"] == "Solo"
 
 
 def test_a_save_or_restore_names_the_devices_it_could_not_keep_in_step(env, monkeypatch) -> None:
-    _pick(env, [SOLO], [PHONE, WATCH_2])
+    _pick(env, [SOLO], [WATCH_3, WATCH_2])
     real = env.mod.validate_document
 
     def capped(kind, document, **kwargs):
@@ -465,9 +466,9 @@ def test_a_save_or_restore_names_the_devices_it_could_not_keep_in_step(env, monk
             raise env.mod.WatchConfigValidationError("too big")
         return real(kind, document, **kwargs)
 
-    phone = _doc(env, PHONE)
+    phone = _doc(env, WATCH_3)
     phone["pages"].insert(0, {"id": PHONE_PAGE, "name": "Mine", "items": []})
-    _save(env, PHONE, phone)
+    _save(env, WATCH_3, phone)
     monkeypatch.setattr(env.mod, "validate_document", capped)
     watch = _doc(env, WATCH)
     _page(watch, SOLO)["name"] = "Bigger"
@@ -476,9 +477,9 @@ def test_a_save_or_restore_names_the_devices_it_could_not_keep_in_step(env, monk
         WATCH, "pages", watch, base_revision=env.store.get(WATCH, "pages").revision,
         link_failures=failed,
     ).revision
-    assert failed == [PHONE]
+    assert failed == [WATCH_3]
     assert _page(_doc(env, WATCH_2), SOLO)["name"] == "Bigger"
-    assert _page(_doc(env, PHONE), SOLO)["name"] == "Solo"
+    assert _page(_doc(env, WATCH_3), SOLO)["name"] == "Solo"
 
     # A record that takes the change is no failure.
     watch = copy.deepcopy(watch)
@@ -486,15 +487,15 @@ def test_a_save_or_restore_names_the_devices_it_could_not_keep_in_step(env, monk
     failed = []
     back = env.store.panel_save(WATCH, "pages", watch, base_revision=bigger, link_failures=failed)
     assert failed == []
-    assert _page(_doc(env, PHONE), SOLO)["name"] == "Back"
+    assert _page(_doc(env, WATCH_3), SOLO)["name"] == "Back"
 
     failed_restore: list[str] = []
     env.store.restore(
         WATCH, "pages", bigger, base_revision=back.revision, link_failures=failed_restore
     )
-    assert failed_restore == [PHONE]
+    assert failed_restore == [WATCH_3]
     assert _page(_doc(env, WATCH), SOLO)["name"] == "Bigger"
-    assert _page(_doc(env, PHONE), SOLO)["name"] == "Back"
+    assert _page(_doc(env, WATCH_3), SOLO)["name"] == "Back"
 
 
 # ── the iPhone's copy of a watch (link_device) ───────────────────────────
@@ -567,5 +568,5 @@ def test_link_device_keeps_the_hidden_marks_of_the_source(env) -> None:
 
 
 def test_link_places_names_only_voice_links(env) -> None:
-    _pick(env, [SOLO], [PHONE, WATCH_2])
+    _pick(env, [SOLO], [WATCH_3, WATCH_2])
     assert env.store.link_places() == {"voice": {}}

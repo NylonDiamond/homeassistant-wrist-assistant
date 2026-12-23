@@ -55,7 +55,9 @@ _STORE_PATH = (
 _PKG = "wa_watch_config_test_pkg"
 
 INDEX_KEY = "wrist_assistant.watch_config"
-LIBRARY_KEY = "wrist_assistant.library"
+LIBRARY_KEY = "wrist_assistant.library_v3"
+# The library's file from before pages were for one kind of device.
+OLD_LIBRARY_KEY = "wrist_assistant.library"
 # The real caps, not smaller test values: a 700 KiB string is cheap to build, and
 # testing the numbers that ship is the point. Kept equal to const.py by
 # test_the_size_caps_match_const below.
@@ -225,6 +227,7 @@ def _loaded_module():
             WATCH_CONFIG_HISTORY_LIMIT=HISTORY_LIMIT,
             WATCH_LIBRARY_STORAGE_KEY=LIBRARY_KEY,
             WATCH_LIBRARY_STORAGE_VERSION=1,
+            WATCH_LIBRARY_V2_STORAGE_KEY=OLD_LIBRARY_KEY,
             **TEMPLATE_CONSTS,
         )
 

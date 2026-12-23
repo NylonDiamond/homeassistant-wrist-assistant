@@ -191,8 +191,9 @@ def _loaded_modules():
             PHONE_BEHAVIOR_DECODE_KEYS=frozenset({"schemaVersion"}),
             WATCH_CONFIG_MAX_DOCUMENT_BYTES={"pages": 4096, "behavior": 4096},
             WATCH_CONFIG_HISTORY_LIMIT=5,
-            WATCH_LIBRARY_STORAGE_KEY="wrist_assistant.library",
+            WATCH_LIBRARY_STORAGE_KEY="wrist_assistant.library_v3",
             WATCH_LIBRARY_STORAGE_VERSION=1,
+            WATCH_LIBRARY_V2_STORAGE_KEY="wrist_assistant.library",
             **TEMPLATE_CONSTS,
         )
         # Neither series module is exercised here; complication_ws only needs

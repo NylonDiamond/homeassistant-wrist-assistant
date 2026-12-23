@@ -198,9 +198,15 @@ WATCH_CONFIG_STORAGE_KEY = "wrist_assistant.watch_config"
 WATCH_CONFIG_STORAGE_VERSION = 1
 # The home's one library of pages, status pages and menus, and each device's
 # picks from it (library.py). The watch config store keeps it beside the
-# per-device records, which are built from it.
-WATCH_LIBRARY_STORAGE_KEY = "wrist_assistant.library"
+# per-device records, which are built from it. The `v3` is the library's own
+# version, the first whose pages are for one kind of device.
+WATCH_LIBRARY_STORAGE_KEY = "wrist_assistant.library_v3"
 WATCH_LIBRARY_STORAGE_VERSION = 1
+# The library of the builds before that (versions 1 and 2), where one page
+# served a watch and an iPhone. Never written: it is the backup from before the
+# pages were split, and what such a build reads when it is put back. Keep it
+# for at least two stable releases.
+WATCH_LIBRARY_V2_STORAGE_KEY = "wrist_assistant.library"
 # The kinds a client may read and write: the page config (`GridConfiguration`
 # in the app), the watch behavior settings (`BehaviorPreferences`), the
 # library catalog (`WatchLibraryCatalog`: the phone's HTTP actions and status
@@ -559,6 +565,12 @@ HOME_MAP_PAGE_ADD_CAPABILITY = "home_map_page_add"
 # puts a Room or a Music page on an iPhone's own pages. The iPhone offers New
 # Page only when it sees this.
 READY_PAGES_CAPABILITY = "ready_pages"
+# What the integration advertises once a page in the home's library is for one
+# kind of device, a watch or an iPhone (library.py): an edit on one never
+# reaches the other, "Use pages from <watch>" and the starter page's watch half
+# make copies, and the panel copies a page to the other kind. App repo
+# docs/page_editor_plan_2026-12.md.
+PAGE_KINDS_CAPABILITY = "page_kinds"
 # Each Home Assistant user's client certificate for an mTLS proxy (step 4 of
 # the phone watch link removal), see client_certificate_store.py: the .p12
 # bytes, its password, its fingerprint and a revision per user. A private

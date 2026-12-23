@@ -73,6 +73,7 @@ from .const import (
     HOME_MAP_CAPABILITY,
     HOME_MAP_PAGE_ADD_CAPABILITY,
     READY_PAGES_CAPABILITY,
+    PAGE_KINDS_CAPABILITY,
     HOME_MAP_SCANS_CAPABILITY,
     HTTP_ACTIONS_CAPABILITY,
     MOVE_FINISHED_CAPABILITY,
@@ -1341,6 +1342,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # ready_page_choices and ready_page_add. The iPhone offers New Page only
     # when it sees this.
     coordinator.register_capability(READY_PAGES_CAPABILITY)
+    # A page is for a watch or for an iPhone, never both (library.py). An app
+    # says "copied" rather than "shared" of a page it takes from the other
+    # kind of device only when it sees this.
+    coordinator.register_capability(PAGE_KINDS_CAPABILITY)
     # Each user's client certificate (client_certificate_store.py): the
     # signed client_certificate_put, client_certificate_get and
     # client_certificate_delete ops and `client_certificate` on the delta

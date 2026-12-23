@@ -3,8 +3,8 @@
 and the link failures a save or restore names.
 
 Run as ``test_watch_config_ws.py`` runs the other watch config commands, over
-a real ``WatchConfigStore`` whose pairing checks know two watches and an
-iPhone. Only a watch's voice settings still link; pages, status pages and
+a real ``WatchConfigStore`` whose pairing checks know three watches and
+an iPhone. Only a watch's voice settings still link; pages, status pages and
 menus live in the library, so both commands refuse them, and
 ``watch_pages/link_all`` is gone. The store's own rules are in
 ``test_voice_links_store.py``; here the result shapes, the error codes and
@@ -30,6 +30,7 @@ from test_watch_config_ws import (  # noqa: F401 (env is a fixture)
 
 WATCH = "watch-A"
 WATCH_2 = "watch-B"
+WATCH_3 = "watch-C"
 PHONE = "iphone:1"
 HOME = "AAAAAAAA-0000-4000-8000-000000000001"
 LIGHTS = "AAAAAAAA-0000-4000-8000-000000000002"
@@ -42,7 +43,7 @@ def links(env):  # noqa: F811 (the imported fixture)
     awaiting: set[str] = set()
     store = env.mod.WatchConfigStore(
         env.hass,
-        is_paired=lambda owner: owner in {WATCH, WATCH_2},
+        is_paired=lambda owner: owner in {WATCH, WATCH_2, WATCH_3},
         is_iphone=lambda owner: owner == PHONE,
         may_await_move=lambda owner: owner in awaiting,
     )
@@ -50,7 +51,9 @@ def links(env):  # noqa: F811 (the imported fixture)
     env.hass.data = {
         DOMAIN: types.SimpleNamespace(
             watch_config_store=store,
-            widget_secret_store=_Secrets({WATCH: "alice", PHONE: "alice", WATCH_2: "bob"}),
+            widget_secret_store=_Secrets(
+                {WATCH: "alice", WATCH_3: "alice", PHONE: "alice", WATCH_2: "bob"}
+            ),
         )
     }
     store.panel_save(
@@ -141,7 +144,7 @@ def test_places_refuses_the_library_kinds(links, kind) -> None:
 
 
 def test_places_names_only_voice_however_much_the_devices_share(links) -> None:
-    _pick(links, HOME, [PHONE, WATCH_2])
+    _pick(links, HOME, [WATCH_2, WATCH_3])
     assert _run(links, links.ws.ws_watch_pages_places).results[1] == {"voice": {}}
     assert _run(links, links.ws.ws_watch_pages_places, kind="voice").results[1] == {"voice": {}}
 
@@ -235,21 +238,21 @@ def test_a_non_admin_may_link_voice_only_between_their_own_watches(links) -> Non
 
 
 class _Registry:
-    """A device registry before 2026.8, with the iPhone renamed."""
+    """A device registry before 2026.8, with one watch renamed."""
 
     def async_get_device(self, *, identifiers):
-        if (DOMAIN, f"watch_{PHONE}") in identifiers:
-            return types.SimpleNamespace(name_by_user="Jesse's iPhone", name="iPhone")
+        if (DOMAIN, f"watch_{WATCH_3}") in identifiers:
+            return types.SimpleNamespace(name_by_user="Kitchen watch", name="Watch")
         return None
 
 
 def test_save_and_restore_name_the_devices_that_could_not_take_it(
     links, monkeypatch
 ) -> None:
-    _pick(links, LIGHTS, [PHONE, WATCH_2])
+    _pick(links, LIGHTS, [WATCH_2, WATCH_3])
     links.hass.devices = _Registry()
     # WATCH_2 is not in the secret store: its name is null.
-    links.hass.data[DOMAIN].widget_secret_store = _Secrets({WATCH: "alice", PHONE: "alice"})
+    links.hass.data[DOMAIN].widget_secret_store = _Secrets({WATCH: "alice", WATCH_3: "alice"})
     real = links.mod.validate_document
 
     def capped(kind, document, **kwargs):
@@ -275,15 +278,15 @@ def test_save_and_restore_name_the_devices_that_could_not_take_it(
     )
     assert saved.errors == []
     failures = [
-        {"owner": PHONE, "name": "Jesse's iPhone"},
         {"owner": WATCH_2, "name": None},
+        {"owner": WATCH_3, "name": "Kitchen watch"},
     ]
     assert saved.results[1] == {
         "revision": links.store.get(WATCH, "pages").revision,
         "link_failures": failures,
         "template_budget": {"used": 0, "limit": 100, "scope": "device"},
     }
-    assert links.store.get(PHONE, "pages").document["pages"][-1]["name"] == "Lights"
+    assert links.store.get(WATCH_3, "pages").document["pages"][-1]["name"] == "Lights"
 
     restored = _run(
         links,
@@ -298,7 +301,7 @@ def test_save_and_restore_name_the_devices_that_could_not_take_it(
 
 
 def test_a_save_every_device_took_has_no_link_failures(links) -> None:
-    _pick(links, LIGHTS, [PHONE])
+    _pick(links, LIGHTS, [WATCH_3])
     record = links.store.get(WATCH, "pages")
     document = copy.deepcopy(record.document)
     document["pages"][1]["name"] = "Lamps"
@@ -311,4 +314,4 @@ def test_a_save_every_device_took_has_no_link_failures(links) -> None:
         document=document,
     )
     assert saved.results[1]["link_failures"] == []
-    assert links.store.get(PHONE, "pages").document["pages"][-1]["name"] == "Lamps"
+    assert links.store.get(WATCH_3, "pages").document["pages"][-1]["name"] == "Lamps"
