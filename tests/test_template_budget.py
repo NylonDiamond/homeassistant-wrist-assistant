@@ -195,6 +195,7 @@ def test_a_library_page_save_reply_names_the_page_s_budget(links) -> None:  # no
         item_id=LIGHTS,
         base_revision=item["revision"],
         document=item["document"],
+        knows_kinds=True,
     )
     assert connection.errors == []
     # The page alone: its one show-when text, not Home's.
