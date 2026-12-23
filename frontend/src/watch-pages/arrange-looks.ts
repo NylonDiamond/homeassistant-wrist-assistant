@@ -100,16 +100,18 @@ export function tileWithReadyLook(tile: WatchPageTile, look: ReadyLook): WatchPa
 }
 
 /** How far a part may stand from where another look has it, and still look the
- * same, in points: across and in width, and down. Two lines the other way round
- * are further apart than this. */
-const LIKE = { across: 8, down: 5 } as const;
+ * same: across and in width a share of the tile, in points no less and no more
+ * than these, and down in points. Two lines the other way round are further
+ * apart than this. */
+const LIKE = { share: 0.18, least: 8, most: 20, down: 5 } as const;
 
 /** Whether two layouts come out alike: the same parts at about the same places. */
-function isLike(a: FlowLayout, b: FlowLayout): boolean {
+function isLike(a: FlowLayout, b: FlowLayout, width: number): boolean {
+  const across = Math.min(LIKE.most, Math.max(LIKE.least, LIKE.share * width));
   return FLOW_PARTS.every((part) => {
     const one = a.parts[part]?.rect, two = b.parts[part]?.rect;
     if (one === undefined || two === undefined) return one === two;
-    return Math.abs(one.x - two.x) <= LIKE.across && Math.abs(one.width - two.width) <= LIKE.across && Math.abs(one.y - two.y) <= LIKE.down;
+    return Math.abs(one.x - two.x) <= across && Math.abs(one.width - two.width) <= across && Math.abs(one.y - two.y) <= LIKE.down;
   });
 }
 
@@ -144,7 +146,7 @@ export function readyLooksFor(source: ArrangeFrameSource, tile: WatchPageTile): 
     const asks = look.arrange!.flow!.parts;
     const wants = (part: FlowPart) => asks[part]?.hidden !== true && asks[part]?.spot !== undefined && part !== "note";
     const missing = drawn === undefined || FLOW_PARTS.some((part) => wants(part) && (drawn.parts[part] === undefined || drawn.parts[part]!.cut) && needs(look.id, part));
-    const alike = drawn !== undefined && seen.some((other) => isLike(drawn, other));
+    const alike = drawn !== undefined && seen.some((other) => isLike(drawn, other, model!.flow!.input.tile.width));
     if ((missing || (whole && cutsName[i] === true) || alike) && now?.id !== look.id) continue;
     if (drawn !== undefined) seen.push(drawn);
     out.push({ id: look.id, label: look.label });

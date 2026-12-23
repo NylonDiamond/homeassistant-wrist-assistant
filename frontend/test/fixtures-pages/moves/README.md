@@ -241,7 +241,7 @@ Size: `cols` by `short`, or the size it asks for. A header is 12 wide.
 - **No place given**: the first free room of its size, row by row, in the page as long as it is (to `rows` on one
   screen): `free`. Else beside the last tile of its kind whose run has fewer than `perRow` and is all `mates`,
   the tiles that came just before it in the same visit, at the right end: `beside`. A tile that was there before them
-  never gets smaller for it. Else a row of its own under the band of the last of its kind, or at the end: `line`.
+  never gets smaller for it. Else a row of its own under the band of the last of its kind, or at the end: `line`. A copy (`keepsWidth`) is as wide there as it asks for, and any other tile 12.
 - **At a point**: near a cut, a row of its own there. Over a tile: beside it, on the half the finger is on, when the
   new tile's `snug` is under 6, that of all in the run too, and `count * snug <= 12` (here a run needs 2 columns for
   each); else a row of its own at the nearest cut. On free room: the hole there, no bigger than its size, else a row

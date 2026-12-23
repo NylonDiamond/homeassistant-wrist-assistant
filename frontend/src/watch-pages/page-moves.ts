@@ -60,6 +60,9 @@ export interface MoveNewTile extends MoveTraits {
   /** Tiles that came just before it, in the same visit. Only a row that is
    * all theirs makes room for it: a tile that was there keeps its size. */
   mates?: readonly string[];
+  /** A copy of another tile: in a row of its own it is as wide as it asks for,
+   * and not as wide as the page. */
+  keepsWidth?: boolean;
 }
 
 /** Where a dragged tile is, in cells from the page's top left. The line
@@ -1002,13 +1005,13 @@ function groupTall(b: Board, C0: Cells, ids: readonly number[], value: number, b
 
 // ── a new tile ───────────────────────────────────────────────────────────
 
-interface Wanted { w: number; h: number; locked: boolean; wide: boolean }
+interface Wanted { w: number; h: number; locked: boolean; wide: boolean; keeps: boolean }
 
 /** A row of its own for a new tile, at `cut`. */
 function newLine(b: Board, i: number, want: Wanted, cut: number, w = COLUMNS): Cells | undefined {
   const C = copyOf(b.start);
   shift(C, cut, want.h);
-  C[i] = { c: 0, r: cut, w: want.locked ? want.w : w, h: want.h };
+  C[i] = { c: 0, r: cut, w: want.locked || want.keeps ? want.w : w, h: want.h };
   return fit(b, C, [i]) ? fill(b, C, []) : undefined;
 }
 
@@ -1364,10 +1367,10 @@ export function stepTiles(page: MovePage, ids: readonly string[], to: MoveDirect
 /** A new tile: at a point (dragged from the list), in a gap (a place from
  * `pageGaps`), at the end of the page, or where it fits best. */
 export function addTile(page: MovePage, tile: MoveNewTile, at?: { x: number; y: number } | MovePlace | "end"): MoveResult {
-  const i = page.tiles.length, { colSpan: _w, rowSpan: _h, mates, ...traits } = tile, b = openBoard(page, [...page.tiles, traits]);
+  const i = page.tiles.length, { colSpan: _w, rowSpan: _h, mates, keepsWidth, ...traits } = tile, b = openBoard(page, [...page.tiles, traits]);
   if (indexOf(page, tile.id) >= 0) return nothing(b);
   const size = moveNewSize(tile, page.device), kind = b.sizes[i]!;
-  const want: Wanted = { w: size.colSpan, h: size.rowSpan, locked: tile.fixed === true || isDesigner(tile) || isHeader(tile), wide: kind.snug >= 6 };
+  const want: Wanted = { w: size.colSpan, h: size.rowSpan, locked: tile.fixed === true || isDesigner(tile) || isHeader(tile), wide: kind.snug >= 6, keeps: keepsWidth === true };
   if (at === "end") return done(b, "line", newLine(b, i, want, bottomOf(b.start), want.wide ? COLUMNS : 6), [i]) ?? nothing(b);
   if (at !== undefined && "x" in at) return addAt(b, i, want, at.x, at.y) ?? nothing(b);
   if (at !== undefined) {
@@ -1515,7 +1518,7 @@ export function makeItScroll(page: MovePage, move: PageMove): MoveResult {
 
 /** The page after a move, to go on from. An added tile comes last. */
 export function pageAfter(page: MovePage, result: MoveResult, added?: MoveNewTile): MovePage {
-  const { mates: _mates, ...tile } = added ?? { id: "", kind: "" };
+  const { mates: _mates, keepsWidth: _keeps, ...tile } = added ?? { id: "", kind: "" };
   const all: readonly (MoveTraits & Partial<MovePlace>)[] = added === undefined ? page.tiles : [...page.tiles, tile];
   return { ...page, tiles: all.flatMap((t) => (Object.hasOwn(result.places, t.id) ? [{ ...t, ...result.places[t.id]! }] : [])) };
 }

@@ -166,7 +166,7 @@ function newTileOf(tile: WatchPageTile, page: WatchPage, states: Readonly<Record
   const g = tileGeometry(tile);
   const plain = WATCH_TILE_DEFAULTS.tile;
   const own = keepSize || g.colSpan !== plain.colSpan || g.rowSpan !== plain.rowSpan;
-  return { ...traitsOf(resolveTileStyles(tile, page), moveIdOf(typeof tile.id === "string" ? tile.id : ""), states), ...(own ? { colSpan: g.colSpan, rowSpan: g.rowSpan } : {}) };
+  return { ...traitsOf(resolveTileStyles(tile, page), moveIdOf(typeof tile.id === "string" ? tile.id : ""), states), ...(own ? { colSpan: g.colSpan, rowSpan: g.rowSpan } : {}), ...(keepSize ? { keepsWidth: true } : {}) };
 }
 
 export type AddAt = MovePlace | { x: number; y: number } | "end" | undefined;

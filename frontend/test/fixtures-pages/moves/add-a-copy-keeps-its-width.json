@@ -1,0 +1,27 @@
+{
+  "name": "add a copy keeps its width",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "a", "kind": "light", "col": 0, "row": 0, "colSpan": 4, "rowSpan": 3 },
+    { "id": "b", "kind": "light", "col": 4, "row": 0, "colSpan": 4, "rowSpan": 3 },
+    { "id": "c", "kind": "light", "col": 8, "row": 0, "colSpan": 4, "rowSpan": 3 },
+    { "id": "d", "kind": "switch", "col": 0, "row": 3, "colSpan": 12, "rowSpan": 2 }
+  ],
+  "move": {
+    "do": "add",
+    "tile": { "id": "n", "kind": "light", "colSpan": 4, "rowSpan": 3, "keepsWidth": true }
+  },
+  "expected": {
+    "how": "line",
+    "places": {
+      "a": { "col": 0, "row": 0, "colSpan": 4, "rowSpan": 3 },
+      "b": { "col": 4, "row": 0, "colSpan": 4, "rowSpan": 3 },
+      "c": { "col": 8, "row": 0, "colSpan": 4, "rowSpan": 3 },
+      "d": { "col": 0, "row": 6, "colSpan": 12, "rowSpan": 2 },
+      "n": { "col": 0, "row": 3, "colSpan": 4, "rowSpan": 3 }
+    },
+    "changed": ["d", "n"]
+  }
+}
