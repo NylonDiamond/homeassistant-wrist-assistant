@@ -109,6 +109,8 @@ def _loaded():
         _load("const")
         page_links = _load("page_links")
         _load("page_styles")
+        _load("page_keys")
+        _load("page_edit")
         library = _load("library")
         wc = _load("watch_config_store")
         starter = _load("starter_page")

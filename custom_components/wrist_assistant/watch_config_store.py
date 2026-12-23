@@ -180,6 +180,7 @@ import logging
 import math
 import re
 import time
+from collections import OrderedDict
 from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -212,14 +213,19 @@ from .const import (
 )
 from .library import (
     DEVICE_KINDS,
+    HIDDEN_KEY,
     IPHONE_KIND,
     LIBRARY_KINDS,
     MENU_UNITS,
     WATCH_KIND,
+    WATCH_SKIPPED_TILE_KINDS,
     LibraryError,
     adopt_unpicked,
+    arrange_pages,
     changed_owners,
+    copied_tiles,
     copy_menu,
+    copy_page,
     copy_picks,
     copy_to_kind,
     create_item,
@@ -272,7 +278,9 @@ from .page_links import (
     unit_links,
     without_unit_links,
 )
-from .page_styles import StylesError, check_styles, layer_values
+from .page_edit import EditError, EditResult, apply_edit, read_edit, read_new_page
+from .page_keys import is_uuid
+from .page_styles import STYLES_KEY, StylesError, check_styles, layer_values
 
 # The kinds still linked copy by copy (page_links.py): only the voice
 # settings. Pages, status pages and menus live in the library.
@@ -1673,6 +1681,38 @@ ChangeListener = Callable[[WatchConfigChange], None]
 
 
 @dataclass(frozen=True)
+class WatchLibraryChange:
+    """What a library listener receives: one library item (a page by its item
+    id) now stands at ``revision``, 0 when the library holds it no more. Only
+    the number travels, as for :class:`WatchConfigChange`."""
+
+    kind: str
+    item_id: str
+    revision: int
+
+
+LibraryListener = Callable[[WatchLibraryChange], None]
+
+
+class _EditSession(NamedTuple):
+    """The edits one writer makes of one page, as one entry in a device's
+    history: who and what, the revision the last of them left the record at,
+    and when that was."""
+
+    editor: tuple[str, str]
+    revision: int
+    at: float
+
+
+# How long after an edit the next one of the same page still belongs to it.
+_EDIT_SESSION_SECONDS = 10 * 60
+# The edits remembered by their id, so one sent again (its answer was lost)
+# changes nothing. Newest kept.
+_EDITS_REMEMBERED = 500
+_EDIT_ID_MAX_CHARS = 100
+
+
+@dataclass(frozen=True)
 class WatchConfigDelivery:
     """What a delivery listener receives: what a device holds of one owner's
     ``kind`` moved, by a delivery or an unreadable report. No revision
@@ -1708,6 +1748,16 @@ PairedCheck = Callable[[str], bool]
 # Given the owners that pick a library item, whether whoever is saving may put
 # it on a device of theirs (``panel_access.may_take_item``).
 ItemJudge = Callable[[list[str]], bool]
+
+
+def _tiles_by_id(page: Mapping[str, Any]) -> dict[str, Any]:
+    """A page's tiles by their id, in upper case."""
+    items = page.get("items")
+    return {
+        tile["id"].upper(): tile
+        for tile in (items if isinstance(items, list) else [])
+        if isinstance(tile, dict) and isinstance(tile.get("id"), str)
+    }
 
 
 def _takeable(
@@ -1790,6 +1840,16 @@ class WatchConfigStore:
         # Deliveries and unreadable reports, apart from the change listeners
         # (see the module docstring).
         self._delivery_listeners: list[DeliveryListener] = []
+        # Those of the library itself (`async_add_library_listener`).
+        self._library_listeners: list[LibraryListener] = []
+        # Edits of a page key by key (`library_edit_page`), all in memory
+        # only. What each answered, by (item, writer, edit id); for each page
+        # the revision its tiles are followed from, and each tile's last
+        # change since, by its id in upper case; the running session of each
+        # owner's pages record.
+        self._edits: OrderedDict[tuple[str, str, str], dict[str, Any]] = OrderedDict()
+        self._tile_changes: dict[str, tuple[int, dict[str, int]]] = {}
+        self._edit_sessions: dict[str, _EditSession] = {}
         # owner_watch_id → kind → record
         self._records: dict[str, dict[str, WatchConfigRecord]] = {}
         # One Store per owner, kept for the life of this instance so a forget
@@ -2321,9 +2381,55 @@ class WatchConfigStore:
         self._library_file.async_delay_save(self._serialize_library, _SAVE_DEBOUNCE_SECONDS)
 
     def _set_library(self, library: dict[str, Any]) -> None:
-        if library != self._library:
-            self._library = library
-            self._schedule_library_save()
+        if library == self._library:
+            return
+        before, self._library = self._library, library
+        self._schedule_library_save()
+        for kind in sorted(LIBRARY_KINDS):
+            for item_id in {**before[kind], **library[kind]}:
+                was = item_revision(before, kind, item_id) if item_id in before[kind] else 0
+                now = item_revision(library, kind, item_id) if item_id in library[kind] else 0
+                if was == now:
+                    continue
+                if kind == "pages":
+                    self._follow_tiles(
+                        item_id, was, now, before[kind].get(item_id), library[kind].get(item_id)
+                    )
+                self._notify_library(WatchLibraryChange(kind, item_id, now))
+
+    def _follow_tiles(
+        self,
+        item_id: str,
+        was: int,
+        now: int,
+        before: Mapping[str, Any] | None,
+        after: Mapping[str, Any] | None,
+    ) -> None:
+        """Note which tiles of a page its new revision changed, for an edit
+        that removes one somebody changed since (:meth:`_changed_since`)."""
+        if before is None or after is None or now < was:
+            self._tile_changes.pop(item_id, None)
+            return
+        held = _tiles_by_id(before)
+        _since, changes = self._tile_changes.setdefault(item_id, (was, {}))
+        tiles = _tiles_by_id(after)
+        for tile_id, tile in tiles.items():
+            if held.get(tile_id) != tile:
+                changes[tile_id] = now
+        for tile_id in changes.keys() - tiles.keys():
+            del changes[tile_id]
+
+    def _changed_since(self, item_id: str, base_revision: int) -> set[str]:
+        """The tiles of a page, by id in upper case, that changed after
+        ``base_revision``. All of them when this run cannot know (the base is
+        from before a restart), so a tile is never taken away unseen."""
+        current = item_revision(self._library, "pages", item_id)
+        if base_revision == current:
+            return set()
+        since, changes = self._tile_changes.get(item_id, (current, {}))
+        if since <= base_revision < current:
+            return {tile_id for tile_id, revision in changes.items() if revision > base_revision}
+        return set(_tiles_by_id(self._library["pages"][item_id]))
 
     def _note_hash(self, owner_watch_id: str, kind: str, *, save: bool = True) -> None:
         """Remember the hash and revision of the owner's record of a library
@@ -2410,6 +2516,7 @@ class WatchConfigStore:
         skip: frozenset[tuple[str, str]] = frozenset(),
         seeds: dict[tuple[str, str], dict[str, Any]] | None = None,
         base: dict[str, Any] | None = None,
+        editor: tuple[str, str] | None = None,
     ) -> tuple[list[tuple[str, str]], list[str]]:
         """Make ``library`` the store's and write every record it changes.
 
@@ -2430,7 +2537,8 @@ class WatchConfigStore:
         raises before anything changes; otherwise a record that cannot take
         the change is logged and left as it was, and its owner is returned
         among the failures. ``base`` is the library the change is measured
-        from, when the store's already holds it (a move). Returns ``(records
+        from, when the store's already holds it (a move). ``editor`` is who
+        edits which page key by key (:meth:`_replace`). Returns ``(records
         written, failed owners)``.
         """
         touched = changed_owners(self._library if base is None else base, library)
@@ -2466,7 +2574,7 @@ class WatchConfigStore:
         failed: list[str] = []
         for owner, kind, document in writes:
             try:
-                self._write(owner, kind, document, updated_by)
+                self._write(owner, kind, document, updated_by, editor=editor)
             except WatchConfigStoreError as err:
                 if owner not in failed:
                     failed.append(owner)
@@ -2757,6 +2865,28 @@ class WatchConfigStore:
                 self._delivery_listeners.remove(listener)
 
         return _remove
+
+    @callback
+    def async_add_library_listener(self, listener: LibraryListener) -> Callable[[], None]:
+        """Hear every library item that is made, changes or goes, also one no
+        device has, which the change listeners never hear of. The panel's
+        Library listens here (``library/subscribe``). The library holds the
+        change by then; the records it reaches are written next, in the same
+        call."""
+        self._library_listeners.append(listener)
+
+        def _remove() -> None:
+            if listener in self._library_listeners:
+                self._library_listeners.remove(listener)
+
+        return _remove
+
+    def _notify_library(self, change: WatchLibraryChange) -> None:
+        for listener in list(self._library_listeners):
+            try:
+                listener(change)
+            except Exception:
+                _LOGGER.exception("Watch library change listener failed")
 
     def _notify_delivery(self, owner_watch_id: str, kind: str) -> None:
         delivery = WatchConfigDelivery(owner_watch_id, kind)
@@ -3083,12 +3213,31 @@ class WatchConfigStore:
         document_hash: str,
         size: int,
         updated_by: str,
+        *,
+        editor: tuple[str, str] | None = None,
     ) -> None:
         """Make ``document`` the record's next revision, filing the current one
         into the history first. Every save that replaces a document, device or
-        panel, a restore included, goes through here."""
-        record.remember(record.current_as_history())
+        panel, a restore included, goes through here.
+
+        ``editor`` is ``(writer, page item)`` for an edit of a page key by key
+        (:meth:`library_edit_page`), which is saved about a second after each
+        change. Such edits, each less than ten minutes after the last with
+        nothing else saved between them, are one entry: the history keeps the
+        document from before the first."""
+        now = time.monotonic()
+        held = self._edit_sessions.pop(record.owner_watch_id, None) if record.kind == "pages" else None
+        same = (
+            held is not None
+            and held.editor == editor
+            and held.revision == record.revision
+            and now - held.at < _EDIT_SESSION_SECONDS
+        )
+        if not same:
+            record.remember(record.current_as_history())
         record.revision = self._next_revision(record.revision)
+        if editor is not None and record.kind == "pages":
+            self._edit_sessions[record.owner_watch_id] = _EditSession(editor, record.revision, now)
         record.hash = document_hash
         record.updated_at = _now_iso()
         record.updated_by = updated_by
@@ -3627,7 +3776,13 @@ class WatchConfigStore:
     # write, on the event loop, so no other write lands between them.
 
     def _write(
-        self, owner_watch_id: str, kind: str, document: dict[str, Any], updated_by: str
+        self,
+        owner_watch_id: str,
+        kind: str,
+        document: dict[str, Any],
+        updated_by: str,
+        *,
+        editor: tuple[str, str] | None = None,
     ) -> WatchConfigRecord:
         """Write a document Home Assistant made itself (a record the library
         rebuilt, a linked voice copy kept in step or its link dropped, a
@@ -3657,7 +3812,9 @@ class WatchConfigStore:
                 self._schedule_index_save()
         else:
             record = existing
-            self._replace(record, document, canonical_hash(document), size, updated_by)
+            self._replace(
+                record, document, canonical_hash(document), size, updated_by, editor=editor
+            )
         self._schedule_owner_save(owner_watch_id)
         self._notify(owner_watch_id, kind, record.revision)
         return record
@@ -4354,6 +4511,300 @@ class WatchConfigStore:
         _LOGGER.info("Saved %s %s in the library", kind, stored)
         return {"revision": item_revision(self._library, kind, stored)}
 
+    def library_edit_page(
+        self,
+        item_id: Any,
+        body: Any,
+        *,
+        writer: str,
+        updated_by: str = WATCH_CONFIG_PANEL_WRITER,
+    ) -> dict[str, Any]:
+        """Put one editor's changes on a library page as it is now, key by key
+        (:mod:`page_edit`): ``library/page/edit`` for the panel, the signed
+        ``page_edit`` for an iPhone.
+
+        ``body`` holds ``edit_id``, ``base_revision`` (the page's revision the
+        editor started from) and the parts of the edit. ``writer`` is who
+        edits, a device or a signed-in user. Reading the page, the merge and
+        every write happen in this one call on the event loop, so nothing
+        lands between them and there is no conflict to refuse: a stale base
+        only means somebody else changed the page, whose changes stay but for
+        the keys this edit sets too, which ``clashes`` names.
+
+        * The same ``edit_id`` from the same writer again changes nothing and
+          is answered as it was, with the page as it is now.
+        * A tile it removes stays, and is named in ``kept``, when it changed
+          after ``base_revision``, or when that cannot be known.
+        * Every device that has the page gets its record built again, as for
+          :meth:`library_save_item`. Nothing here says a device holds it, so
+          an iPhone's edit of a watch's page still shows as not collected.
+          The edits of one session are one entry in each device's history
+          (:meth:`_replace`).
+        * An edit that changes nothing writes nothing.
+
+        Refused, with nothing written: ``not_found``, and ``invalid`` for an
+        edit :func:`page_edit.read_edit` refuses, a tile the page's device
+        cannot show, or a page or a record that would be too large. Values
+        nobody touched are not checked, so an old fault in another tile never
+        keeps an edit out. Returns ``{"revision", "page", "clashes", "gone",
+        "kept"}``, the page as the library holds it."""
+        self._check_library()
+        _kind, stored = self._library_item_id("pages", item_id)
+        if not isinstance(body, Mapping):
+            raise WatchConfigValidationError("the edit must be an object")
+        edit_id = body.get("edit_id")
+        if not isinstance(edit_id, str) or not 0 < len(edit_id) <= _EDIT_ID_MAX_CHARS:
+            raise WatchConfigValidationError(
+                f"edit_id must be a text of at most {_EDIT_ID_MAX_CHARS} characters"
+            )
+        base_revision = _validate_base_revision(body.get("base_revision"))
+        remembered = (stored, writer, edit_id.upper())
+        if remembered not in self._edits:
+            try:
+                edit = read_edit(body)
+            except EditError as err:
+                raise WatchConfigValidationError(str(err)) from err
+            result = apply_edit(
+                self._library["pages"][stored], edit, self._changed_since(stored, base_revision)
+            )
+            self._check_edited(stored, result, styles=bool(edit.styles))
+            try:
+                change = replace_item(
+                    self._library,
+                    "pages",
+                    stored,
+                    result.page,
+                    knows_kinds=True,
+                    knows_styles=True,
+                )
+            except LibraryError as err:
+                raise WatchConfigValidationError(err.message) from err
+            if change.library != self._library:
+                self._apply_library(change.library, updated_by, strict=True, editor=(writer, stored))
+            self._edits[remembered] = {
+                "clashes": result.clashes,
+                "gone": result.gone,
+                "kept": result.kept,
+            }
+            if len(self._edits) > _EDITS_REMEMBERED:
+                self._edits.popitem(last=False)
+        return {
+            "revision": item_revision(self._library, "pages", stored),
+            "page": copy.deepcopy(self._library["pages"][stored]),
+            **copy.deepcopy(self._edits[remembered]),
+        }
+
+    def _check_edited(self, item_id: str, result: EditResult, *, styles: bool) -> None:
+        """The guard a panel save meets (:func:`validate_document` with
+        ``check_items``), for the tiles an edit changed or added and, with
+        ``styles``, the page's looks, and the cap for the whole page. It works
+        on the tiles of ``result.page`` themselves, so a tile loses its old
+        layers here as in a panel save."""
+        page = result.page
+        touched = [
+            tile for tile_id, tile in _tiles_by_id(page).items() if tile_id in result.touched
+        ]
+        self._check_tiles_for(device_kind_of_item(self._library, item_id), touched)
+        part = {"id": page["id"], "items": touched}
+        if styles and STYLES_KEY in page:
+            part[STYLES_KEY] = page[STYLES_KEY]
+        validate_document("pages", {"schemaVersion": 1, "pages": [part]}, check_items=True)
+        validate_document("pages", {"schemaVersion": 1, "pages": [page]})
+
+    @staticmethod
+    def _check_tiles_for(device_kind: str, tiles: Iterable[Mapping[str, Any]]) -> None:
+        """Refuse a tile a watch cannot show on a watch's page, which the
+        library would drop without a word."""
+        if device_kind != WATCH_KIND:
+            return
+        for tile in tiles:
+            entity_id = tile.get("entityId")
+            if isinstance(entity_id, str) and entity_id.split(".", 1)[0] in WATCH_SKIPPED_TILE_KINDS:
+                raise WatchConfigValidationError(f"a watch cannot show {entity_id}")
+
+    # ── one device's pages, for the signed page ops ────────────────────
+
+    def device_pages(self, owner_watch_id: str) -> list[dict[str, Any]]:
+        """The library pages of one device, in its order: ``{"item_id",
+        "page_id", "name", "icon", "hidden", "revision", "tiles": <how many>,
+        "owners": [every device that has it]}``. Its system pages are no
+        library pages."""
+        self._check_library()
+        self._check_available(owner_watch_id)
+        who = pickers(self._library, "pages")
+        out: list[dict[str, Any]] = []
+        for pick in self._library["picks"].get(owner_watch_id, {}).get("pages", []):
+            page = self._library["pages"].get(pick["id"]) if "page" not in pick else None
+            if page is None:
+                continue
+            out.append(
+                {
+                    "item_id": pick["id"],
+                    "page_id": page["id"],
+                    "name": page.get("name") or "Page",
+                    "icon": page.get("switcherIcon"),
+                    "hidden": pick.get(HIDDEN_KEY) is True,
+                    "revision": item_revision(self._library, "pages", pick["id"]),
+                    "tiles": len(_tiles_by_id(page)),
+                    "owners": who[pick["id"]],
+                }
+            )
+        return out
+
+    def _device_page(self, owner_watch_id: str, page_id: Any) -> str:
+        """The item id of a page a device has, refused ``not_found``."""
+        self._check_library()
+        self._check_available(owner_watch_id)
+        item_id = self.library_page_of(owner_watch_id, page_id)
+        if item_id is None:
+            raise WatchConfigLinkError("not_found", f"{owner_watch_id} has no page {page_id}")
+        return item_id
+
+    def device_page(self, owner_watch_id: str, page_id: Any) -> dict[str, Any]:
+        """One page of a device as the library holds it, ``styles`` and
+        ``own`` included: ``{"item_id", "page", "revision", "device_kind",
+        "owners"}``. Refused ``not_found`` for a page it does not have."""
+        item_id = self._device_page(owner_watch_id, page_id)
+        return {
+            "item_id": item_id,
+            "page": copy.deepcopy(self._library["pages"][item_id]),
+            "revision": item_revision(self._library, "pages", item_id),
+            "device_kind": device_kind_of_item(self._library, item_id),
+            "owners": pickers(self._library, "pages")[item_id],
+        }
+
+    def pages_revision(self, owner_watch_id: str) -> int:
+        """The revision of the owner's pages record, 0 for none."""
+        record = self._records.get(owner_watch_id, {}).get("pages")
+        return record.revision if record is not None else 0
+
+    def _made_page(self, owner_watch_id: str, page_id: Any) -> dict[str, Any] | None:
+        """The answer for a page a device was asked to make when it has it
+        already (the first answer was lost), or None. Refused ``invalid`` for
+        an id that is no UUID, which the apps could not read."""
+        if not is_uuid(page_id):
+            raise WatchConfigValidationError("the new page's id must be a UUID")
+        item_id = self.library_page_of(owner_watch_id, page_id)
+        if item_id is None:
+            return None
+        return {
+            "page_id": page_id_of_item(self._library, item_id),
+            "revision": item_revision(self._library, "pages", item_id),
+            "already": True,
+        }
+
+    def device_page_create(
+        self,
+        owner_watch_id: str,
+        page_id: Any,
+        name: Any,
+        page: Any = None,
+        *,
+        updated_by: str,
+        may_take: ItemJudge | None = None,
+    ) -> dict[str, Any]:
+        """A new page last on one device, under the id its maker chose:
+        empty, or with the content of ``page``. Asked again, it is answered
+        with ``already``. Refused as :meth:`library_add_page` is, and
+        ``invalid`` for an id that is no UUID or that another page of this
+        home has, an empty name, content the apps could not read, or a tile
+        the device cannot show. ``{"page_id", "revision": <the page's>,
+        "already"}``."""
+        owner_watch_id = self._check_holds_pages(owner_watch_id)
+        if (made := self._made_page(owner_watch_id, page_id)) is not None:
+            return made
+        if not isinstance(name, str) or not name.strip():
+            raise WatchConfigValidationError("name must be a non-empty string")
+        try:
+            content = read_new_page(page, page_id.upper(), name.strip())
+        except EditError as err:
+            raise WatchConfigValidationError(str(err)) from err
+        self._check_tiles_for(self._kind_of(owner_watch_id), content["items"])
+        self.library_add_page(
+            owner_watch_id,
+            {"schemaVersion": 1, "pages": [content]},
+            updated_by=updated_by,
+            may_take=may_take,
+        )
+        return {**self._made_page(owner_watch_id, page_id), "already": False}
+
+    def device_page_copy(
+        self,
+        owner_watch_id: str,
+        page_id: Any,
+        target_owner: str,
+        new_page_id: Any,
+        name: Any = None,
+        *,
+        updated_by: str,
+        may_take: ItemJudge | None = None,
+    ) -> dict[str, Any]:
+        """A copy of a device's page, last on ``target_owner``, which may be
+        the same device, under the id its maker chose (:func:`library.copy_page`).
+        The two never follow each other. It brings the status pages its tiles
+        open, less those ``may_take`` says no to. Asked again, it is
+        answered with ``already``.
+
+        Refused ``not_found`` for a page the device does not have, ``invalid``
+        for an id that is no UUID or that another page has, or an empty name,
+        ``no_pages_record`` for a target that holds no pages yet and
+        ``awaiting_move``. ``{"page_id", "revision", "already", "left_out":
+        [{"name", "reason"}]}``."""
+        item_id = self._device_page(owner_watch_id, page_id)
+        target_owner = self._check_holds_pages(target_owner)
+        kind = self._kind_of(target_owner)
+        if (made := self._made_page(target_owner, new_page_id)) is not None:
+            return {**made, "left_out": copied_tiles(self._library, item_id, kind)[1]}
+        try:
+            copied = copy_page(self._library, item_id, kind, new_page_id.upper(), name)
+            status = library_reach(copied.library, [copied.page_id], kind)[1]
+            if may_take is not None:
+                status = _takeable(copied.library, "status_pages", status, may_take)
+            lib = pick_page(
+                copied.library, target_owner, "pages", copied.id, True, status, device_kind=kind
+            ).library
+        except LibraryError as err:
+            raise WatchConfigLinkError(err.code, err.message) from err
+        self._apply_library(lib, updated_by, first=target_owner, strict=True, refuse_awaiting=True)
+        return {
+            **self._made_page(target_owner, new_page_id),
+            "already": False,
+            "left_out": copied.left_out,
+        }
+
+    def device_page_remove(self, owner_watch_id: str, page_id: Any, *, updated_by: str) -> None:
+        """Take a page off one device. One that no device has left is deleted,
+        as :meth:`library_delete` does. Refused ``not_found`` for a page the
+        device does not have."""
+        item_id = self._device_page(owner_watch_id, page_id)
+        lib = pick_page(
+            self._library,
+            owner_watch_id,
+            "pages",
+            item_id,
+            False,
+            device_kind=self._kind_of(owner_watch_id),
+        ).library
+        if not pickers(lib, "pages")[item_id]:
+            lib = delete_item(lib, "pages", item_id, clear_tiles=True).library
+        self._apply_library(lib, updated_by, first=owner_watch_id, strict=True)
+
+    def device_pages_arrange(
+        self,
+        owner_watch_id: str,
+        order: Iterable[str] = (),
+        hide: Iterable[str] = (),
+        show: Iterable[str] = (),
+        *,
+        updated_by: str,
+    ) -> None:
+        """One device's pages in another order, some hidden or shown
+        (:func:`library.arrange_pages`). No other device changes."""
+        self._check_library()
+        self._check_available(owner_watch_id)
+        change = arrange_pages(self._library, owner_watch_id, order, hide, show)
+        self._apply_library(change.library, updated_by, first=owner_watch_id, strict=True)
+
     def library_pick(
         self,
         owner_watch_id: Any,
@@ -4637,12 +5088,27 @@ class WatchConfigStore:
         _LOGGER.info("Made %s %s in the library", kind, created.id)
         return {"id": created.id, "revision": item_revision(self._library, kind, created.id)}
 
+    def _check_holds_pages(self, owner_watch_id: Any) -> str:
+        """An owner a new page may be added to: one that holds a pages record
+        already. Refused ``no_pages_record`` for any other, as a first record
+        made of one page alone would replace the pages the device runs."""
+        owner_watch_id = self._check_link_owner(owner_watch_id)
+        if self._document(owner_watch_id, "pages") is None or "pages" not in self._library[
+            "picks"
+        ].get(owner_watch_id, {}):
+            raise WatchConfigLinkError(
+                "no_pages_record",
+                f"{owner_watch_id} holds no pages yet; a first record is never made here",
+            )
+        return owner_watch_id
+
     def library_add_page(
         self,
         owner_watch_id: Any,
         document: Any,
         *,
         updated_by: str = WATCH_CONFIG_PANEL_WRITER,
+        may_take: ItemJudge | None = None,
     ) -> dict[str, Any]:
         """A new page made in the library and put on one device that already
         holds pages, as the panel's New page and its tick do
@@ -4654,24 +5120,23 @@ class WatchConfigStore:
         since a first record made of this page alone would replace the
         pages the device runs (the panel's ``mayMakeFirst``). A pick that is
         refused takes the new page out of the library again, so a refusal
-        leaves the library as it was.
+        leaves the library as it was. ``may_take`` limits the status pages its
+        tiles bring along, as for :meth:`library_pick`.
 
         Refused as those two are, and ``no_pages_record``. Returns ``{"id":
         <the page's id>, "revisions": {owner: {kind: revision}}}``."""
         self._check_library()
-        owner_watch_id = self._check_link_owner(owner_watch_id)
-        if self._document(owner_watch_id, "pages") is None or "pages" not in self._library[
-            "picks"
-        ].get(owner_watch_id, {}):
-            raise WatchConfigLinkError(
-                "no_pages_record",
-                f"{owner_watch_id} holds no pages yet; a first record is never made here",
-            )
+        owner_watch_id = self._check_holds_pages(owner_watch_id)
         before = self._library
         created = self.library_create_item("pages", document, self._kind_of(owner_watch_id))
         try:
             picked = self.library_pick(
-                owner_watch_id, "pages", created["id"], on=True, updated_by=updated_by
+                owner_watch_id,
+                "pages",
+                created["id"],
+                on=True,
+                updated_by=updated_by,
+                may_take=may_take,
             )
         except WatchConfigStoreError:
             self._set_library(before)
@@ -5247,8 +5712,8 @@ class WatchConfigStore:
                 may_take=may_take,
                 owner_name=self._owner_name(target_owner),
             )
-            self._library, renamed = given.library, given.renamed
-            self._schedule_library_save()
+            renamed = given.renamed
+            self._set_library(given.library)
         self.forget_owner(source_owner, updated_by=updated_by)
         for kind in moved:
             self._notify(target_owner, kind, target[kind].revision)

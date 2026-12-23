@@ -266,6 +266,29 @@ def read_edit(body: Mapping[str, Any]) -> PageEdit:
     return edit
 
 
+def read_new_page(value: Any, page_id: str, name: str) -> dict[str, Any]:
+    """A new page an editor sent whole, or None for an empty one, under its id
+    and name: checked as an edit's parts are, its tiles with every key the
+    apps need. What a page keeps for a device or for itself (hidden, a system
+    page, the screens of old) does not come along."""
+    held = _object(value, "page")
+    page = {
+        key: new
+        for key, new in held.items()
+        if new is not None and (key == STYLES_KEY or key not in RESERVED_PAGE_KEYS)
+    }
+    _refuse_values(PAGE_KEYS, page, "page")
+    if STYLES_KEY in page:
+        # Read as the change that would make it, for its values.
+        _read_styles({"set": page[STYLES_KEY]})
+    page["id"], page["name"] = page_id, name
+    page["items"] = [
+        _read_new_tile(tile, f"page.items[{at}]")
+        for at, tile in enumerate(_list(held.get("items"), "page.items"))
+    ]
+    return dict(sorted(page.items()))
+
+
 # ── putting it on a page ─────────────────────────────────────────────────
 
 

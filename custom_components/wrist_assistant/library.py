@@ -2171,6 +2171,40 @@ def pick_page(
     return _change(library, lib)
 
 
+def arrange_pages(
+    library: Mapping[str, Any],
+    owner_id: str,
+    order: Iterable[str] = (),
+    hide: Iterable[str] = (),
+    show: Iterable[str] = (),
+) -> Change:
+    """One device's pages in another order, some hidden or shown. The ids are
+    the page ids its record has (compared ignoring case). The pages in
+    ``order`` take the places those pages have now, in that order, and every
+    other one keeps its place, its system pages too. An id the device has no
+    page for is passed over: the page went while somebody dragged it. No page
+    itself changes."""
+    lib = copy.deepcopy(dict(library))
+    picks = lib["picks"].get(owner_id, {}).get("pages")
+    if not picks:
+        return _change(library, lib)
+    held = {_pick_key(lib, "pages", pick): pick for pick in picks if "page" not in pick}
+    for ids, hidden in ((hide, True), (show, False)):
+        for page_id in ids:
+            pick = held.get(_key(page_id))
+            if pick is not None and bool(pick.get(HIDDEN_KEY)) != hidden:
+                pick[HIDDEN_KEY] = hidden
+    named = [key for key in dict.fromkeys(map(_key, order)) if key in held]
+    places = iter(named)
+    lib["picks"][owner_id]["pages"] = [
+        held[next(places)]
+        if "page" not in pick and _pick_key(lib, "pages", pick) in named
+        else pick
+        for pick in picks
+    ]
+    return _change(library, lib)
+
+
 def _add_pick(lib: Mapping[str, Any], held: dict[str, Any], kind: str, stored: str) -> None:
     """Pick ``stored`` last in ``held``, in place, unless a pick there has
     its id already."""
@@ -2667,6 +2701,47 @@ def copy_to_kind(
             "wrong_kind", f"page {stored} is for the {_KIND_WORDS[device_kind]} already"
         )
     page, left_out = _page_copy(library, stored, device_kind, name, keep_page_id)
+    return _with_copy(library, page, device_kind, left_out)
+
+
+def copy_page(
+    library: Mapping[str, Any],
+    item_id: str,
+    device_kind: str,
+    page_id: str,
+    name: str | None = None,
+) -> KindCopy:
+    """A copy of a page under ``page_id``, the id its maker chose, for a device
+    of ``device_kind``: the same kind the page is for (Duplicate, "Copy to my
+    other watch") or the other (:func:`copy_to_kind`, whose rules it follows).
+    It is on no device yet. A copy for the same kind lacks nothing.
+
+    ``not_found`` for a page the library does not hold, ``invalid`` for a page
+    id that kind of device has already or an empty ``name``."""
+    _check_device_kind(device_kind)
+    stored = _stored_id(library, "pages", item_id)
+    if _key(page_id) in _page_index(library, device_kind):
+        raise LibraryError("invalid", f"the library already holds page {page_id}")
+    if device_kind_of_item(library, stored) != device_kind:
+        page, left_out = _page_copy(library, stored, device_kind, name, False, page_id)
+        return _with_copy(library, page, device_kind, left_out)
+    page = rename_refs(
+        "pages",
+        {"pages": [_with_new_tile_ids(library["pages"][stored])]},
+        {page_id_of_item(library, stored): page_id},
+    )["pages"][0]
+    if name is not None:
+        page["name"] = _check_name(name)
+    return _with_copy(library, page, device_kind, [])
+
+
+def _with_copy(
+    library: Mapping[str, Any],
+    page: dict[str, Any],
+    device_kind: str,
+    left_out: list[dict[str, str]],
+) -> KindCopy:
+    """The library with a copy that :func:`_page_copy` made in it."""
     lib = copy.deepcopy(dict(library))
     new_id = _new_page_key(lib, device_kind, page["id"])
     _put_page(lib, new_id, page, device_kind)
@@ -2674,30 +2749,26 @@ def copy_to_kind(
     return KindCopy(change.library, change.touched, new_id, page["id"], left_out)
 
 
-def _page_copy(
-    library: Mapping[str, Any],
-    stored: str,
-    device_kind: str,
-    name: str | None,
-    keep_page_id: bool,
-) -> tuple[dict[str, Any], list[dict[str, str]]]:
-    """The page :func:`copy_to_kind` makes of the item ``stored``, and what it
-    left out."""
-    old_id = page_id_of_item(library, stored)
+def copied_tiles(
+    library: Mapping[str, Any], item_id: str, device_kind: str, *, keep_page_id: bool = False
+) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """The tiles of a page a copy for ``device_kind`` takes along, as they
+    are, and what it leaves out: ``{"name", "reason"}`` each. Between two
+    devices of one kind nothing is left out."""
+    old_id = page_id_of_item(library, item_id)
     there = _page_index(library, device_kind)
-    if keep_page_id and _key(old_id) in there:
-        raise LibraryError(
-            "invalid", f"the {_KIND_WORDS[device_kind]} already has a page {old_id}"
-        )
-    page = copy.deepcopy(library["pages"][stored])
+    same_kind = device_kind_of_item(library, item_id) == device_kind
     left_out: list[dict[str, str]] = []
     tiles: list[dict[str, Any]] = []
-    items = page.get("items")
+    items = library["pages"][item_id].get("items")
     for tile in items if isinstance(items, list) else []:
         if not isinstance(tile, dict):
             continue
         kind = _tile_kind(tile)
         target = _key(tile["entityId"].partition(".")[2]) if kind in _PAGE_TILE_KINDS else None
+        if same_kind:
+            tiles.append(tile)
+            continue
         if device_kind == WATCH_KIND and kind in WATCH_SKIPPED_TILE_KINDS:
             reason = "The watch cannot show this tile"
         elif target is not None and not keep_page_id and target != _key(old_id) and target not in there:
@@ -2706,11 +2777,31 @@ def _page_copy(
             tiles.append(tile)
             continue
         left_out.append({"name": _tile_name(tile), "reason": reason})
+    return tiles, left_out
+
+
+def _page_copy(
+    library: Mapping[str, Any],
+    stored: str,
+    device_kind: str,
+    name: str | None,
+    keep_page_id: bool,
+    page_id: str | None = None,
+) -> tuple[dict[str, Any], list[dict[str, str]]]:
+    """The page :func:`copy_to_kind` makes of the item ``stored``, and what it
+    left out. ``page_id`` is the copy's, else a new one."""
+    old_id = page_id_of_item(library, stored)
+    if keep_page_id and _key(old_id) in _page_index(library, device_kind):
+        raise LibraryError(
+            "invalid", f"the {_KIND_WORDS[device_kind]} already has a page {old_id}"
+        )
+    page = copy.deepcopy(library["pages"][stored])
+    tiles, left_out = copied_tiles(library, stored, device_kind, keep_page_id=keep_page_id)
     if "items" in page:
-        page["items"] = _laid_out(tiles, page)
+        page["items"] = _laid_out(copy.deepcopy(tiles), page)
     if not keep_page_id:
         page = rename_refs(
-            "pages", {"pages": [_with_new_tile_ids(page)]}, {old_id: new_item_id()}
+            "pages", {"pages": [_with_new_tile_ids(page)]}, {old_id: page_id or new_item_id()}
         )["pages"][0]
     if name is not None:
         page["name"] = _check_name(name)

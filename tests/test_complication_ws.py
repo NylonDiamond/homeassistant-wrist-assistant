@@ -254,6 +254,8 @@ def _loaded_modules():
         # behind is asserted below.
         _load("page_links")
         _load("page_styles")
+        _load("page_keys")
+        _load("page_edit")
         _load("library")
         watch_config_mod = _load("watch_config_store")
         _load("looks_store")

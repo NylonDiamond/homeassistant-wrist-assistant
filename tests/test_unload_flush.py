@@ -151,6 +151,8 @@ def _loaded_package():
         # The watch config store's pure helpers: linked pages, the library.
         _load("page_links")
         _load("page_styles")
+        _load("page_keys")
+        _load("page_edit")
         _load("library")
         # The looks are checked as a tile's arrangement is.
         _load("watch_config_store")
