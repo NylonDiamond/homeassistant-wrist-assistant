@@ -111,6 +111,12 @@ Every other function here is for version 3. No page in it holds ``screens``;
 where one still arrives with the key (an old panel tab, a page copied as text)
 it becomes the page of the kind it is saved for (:func:`_page_for_kind`).
 
+A page can hold looks for its tiles in ``styles`` (all tiles of a kind, or the
+whole page), and a tile names in ``own`` the values it keeps for itself. Both
+are the library's alone (``page_styles.py``): a record is built with the values
+in its tiles, and a save of one leaves both as they are but for the values it
+changed, which become the tile's own.
+
 Pure, with no Home Assistant import, so it is tested on its own. Every
 function returns new objects and never changes what it is given. Ids are
 compared ignoring case (the app reads them as UUIDs) and new ones are
@@ -126,6 +132,15 @@ from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from typing import Any, NamedTuple
 
 from .page_links import link_reach
+from .page_styles import (
+    STYLES_KEY,
+    clean_styles,
+    has_styles,
+    keep_styles,
+    resolve_page,
+    resolve_tile,
+    with_key,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -393,20 +408,6 @@ def _index(held: Mapping[str, Any]) -> dict[str, str]:
     return {k: stored for stored in held if (k := _key(stored)) is not None}
 
 
-def _with_key(document: Mapping[str, Any], key: str, value: Any) -> dict[str, Any]:
-    """``document`` with ``key`` set: in its place when present, else at its
-    sorted place among the keys, as the phone's sorted-key encoder writes."""
-    if key in document:
-        return {k: (value if k == key else v) for k, v in document.items()}
-    out: dict[str, Any] = {}
-    for k, v in document.items():
-        if key not in out and k > key:
-            out[key] = value
-        out[k] = v
-    out.setdefault(key, value)
-    return out
-
-
 def _slot_lists(section: Any) -> list[list[Any]]:
     """Every slot list of a menus section: the Anywhere menu's ``slots``,
     the Entity quick menu's ``*Slots`` lists and each ``entityOverrides``
@@ -604,12 +605,20 @@ def _set_geometry(tile: Mapping[str, Any], geometry: Mapping[str, int]) -> dict[
     for name, field in _GRID_FIELDS:
         if field not in out and geometry[name] == _GRID_DEFAULTS[name]:
             continue
-        out = _with_key(out, field, geometry[name])
+        out = with_key(out, field, geometry[name])
     return out
 
 
 def stamp_page(page: Mapping[str, Any], screen: str) -> dict[str, Any]:
-    """The page as a device of the kind ``screen`` reads it, with no
+    """The page as a device of the kind ``screen`` reads it: each tile with the
+    looks its page and its kind give it (:func:`page_styles.resolve_page`),
+    then in its place (:func:`_placed`). A page with no ``styles`` keeps every
+    value it has. A copy."""
+    return _placed(resolve_page(page), screen)
+
+
+def _placed(page: Mapping[str, Any], screen: str) -> dict[str, Any]:
+    """The page with its tiles where the kind ``screen`` has them, and no
     ``screens``: what a page from before version 3 is on that kind.
 
     With ``screens``, each tile on that screen takes the screen's place and
@@ -655,8 +664,10 @@ def _page_for_kind(page: Mapping[str, Any], device_kind: str, *, strict: bool) -
     """A page as a library item of ``device_kind`` holds it: no ``screens``
     (a page that still carries the key is taken as that kind's screen has it,
     once checked, :func:`_with_checked_screens`), and on a watch page no tile
-    the watch does not draw. Its ``isHidden`` and ``linkId`` stay."""
-    return stamp_page(_with_checked_screens(page, strict=strict), device_kind)
+    the watch does not draw. Its ``isHidden`` and ``linkId`` stay, and so do its
+    ``styles`` and its tiles' ``own``, less what neither can hold (a panel's
+    save was refused for that already)."""
+    return _placed(clean_styles(_with_checked_screens(page, strict=strict)), device_kind)
 
 
 # ── a page's kind and its two ids ────────────────────────────────────────
@@ -1111,7 +1122,9 @@ def materialise(
 
     * Pages and status pages: the list is the picks in order, each the
       library item as it is with the pick's ``isHidden`` when it has one. A
-      system page is the pick's own object.
+      page's tiles have the looks its ``styles`` give them
+      (:func:`page_styles.resolve_page`); no record holds ``styles`` or
+      ``own``. A system page is the pick's own object.
       The list is built from the items, so a ``linkId`` in the template's
       list never survives.
     * Menus: ``quickAction`` and ``pageSwitcher`` from the picked Anywhere
@@ -1137,7 +1150,7 @@ def materialise(
         item = library[kind].get(pick["id"])
         if item is None:
             continue
-        page = copy.deepcopy(item)
+        page = resolve_page(item) if kind == "pages" else copy.deepcopy(item)
         if HIDDEN_KEY in pick:
             page[HIDDEN_KEY] = copy.deepcopy(pick[HIDDEN_KEY])
         out.append(page)
@@ -1155,7 +1168,7 @@ def _materialise_menus(
             continue
         for key in keys:
             if key in menu["sections"]:
-                doc = _with_key(doc, key, copy.deepcopy(menu["sections"][key]))
+                doc = with_key(doc, key, copy.deepcopy(menu["sections"][key]))
             else:
                 doc.pop(key, None)
     # A stale mark from before the library dropped them: never written.
@@ -1529,8 +1542,12 @@ def _joins(
 ) -> bool:
     """Whether ``page`` (as its own kind of device holds it) is the library
     item ``held``: an equal copy, or one that carried a link token the item
-    was met under."""
-    if _same_content(page, lib[kind][held]):
+    was met under. A device's copy of a page is the page as it is given one,
+    with the looks of its ``styles`` in its tiles."""
+    item = lib[kind][held]
+    if kind == "pages" and STYLES_KEY not in page:
+        item = resolve_page(item)
+    if _same_content(page, item):
         return True
     token = page.get(LINK_KEY)
     return (
@@ -1573,7 +1590,9 @@ def _commit_pages(
     """The owner's picks of a list kind from its document, adding or
     updating the items they name. A page is one of the owner's kind of
     device: a new one takes a key of its own when the other kind has its id
-    already (:func:`_new_page_key`)."""
+    already (:func:`_new_page_key`). A page the library holds keeps its
+    ``styles`` and each tile's ``own``, which the document cannot have
+    (:func:`page_styles.keep_styles`)."""
     index = _document_index(lib, kind, device_kind)
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -1599,9 +1618,10 @@ def _commit_pages(
                 links.forks.setdefault((kind, first), []).append(page["id"])
         elif key in own:
             spelled = lib[kind][stored]["id"]
-            lib[kind][stored] = {
-                k: (spelled if k == "id" else v) for k, v in _content(page).items()
-            }
+            content = {k: (spelled if k == "id" else v) for k, v in _content(page).items()}
+            if kind == "pages":
+                content = keep_styles(lib[kind][stored], content)
+            lib[kind][stored] = content
         token = page.get(LINK_KEY)
         if links is not None and isinstance(token, str) and token:
             links.tokens.setdefault((kind, stored), set()).add(token)
@@ -2564,15 +2584,18 @@ def _grown(tile: Mapping[str, Any], columns: int, rows: int) -> tuple[int, int]:
     return min(sizes, key=lambda size: (size[0] * size[1], size[0]))
 
 
-def _laid_out(tiles: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Copied tiles in their places on the other kind of device: each keeps
-    its place (both have 12 columns) and its size, or grows (:func:`_grown`);
+def _laid_out(tiles: Iterable[dict[str, Any]], page: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Copied tiles of ``page`` in their places on the other kind of device:
+    each keeps its place (both have 12 columns) and its size, or grows for
+    what it is drawn as there (:func:`_grown`, with the page's ``styles``);
     one that then lies on another goes down until it is free, the rows no
     tile is on close, and the list is in reading order."""
     placed: list[tuple[dict[str, int], dict[str, Any]]] = []
     held = [(_tile_geometry(tile), tile) for tile in tiles]
     for place, tile in sorted(held, key=lambda pair: (pair[0]["row"], pair[0]["col"])):
-        place["colSpan"], place["rowSpan"] = _grown(tile, place["colSpan"], place["rowSpan"])
+        place["colSpan"], place["rowSpan"] = _grown(
+            resolve_tile(tile, page), place["colSpan"], place["rowSpan"]
+        )
         place["col"] = min(place["col"], _GRID_COLUMNS - place["colSpan"])
         while under := [other for other, _tile in placed if _overlap(other, place)]:
             place["row"] = min(other["row"] + other["rowSpan"] for other in under)
@@ -2684,7 +2707,7 @@ def _page_copy(
             continue
         left_out.append({"name": _tile_name(tile), "reason": reason})
     if "items" in page:
-        page["items"] = _laid_out(tiles)
+        page["items"] = _laid_out(tiles, page)
     if not keep_page_id:
         page = rename_refs(
             "pages", {"pages": [_with_new_tile_ids(page)]}, {old_id: new_item_id()}
@@ -2798,6 +2821,7 @@ def replace_item(
     content: Mapping[str, Any],
     *,
     knows_kinds: bool = False,
+    knows_styles: bool = False,
 ) -> Change:
     """The library with one item's content replaced, as an edit of the item
     in the library itself (the panel's library mode), and what that changes
@@ -2809,7 +2833,9 @@ def replace_item(
       record save drops them. A system page is never an item. A page keeps
       its kind of device, and only a panel that ``knows_kinds`` may save one:
       a tab from before the split still shows both screens and would write
-      one kind's page as the other's, so its save is ``invalid``.
+      one kind's page as the other's, so its save is ``invalid``. So is one
+      of a page with ``styles`` from a panel that does not ``knows_styles``:
+      it draws the tiles without them and writes where nothing shows.
     * Menus: ``content`` is the menu's sections, exactly the keys of its
       unit (:data:`MENU_UNITS`), each an object. The name stays.
 
@@ -2843,6 +2869,12 @@ def replace_item(
             "invalid",
             "a page is for one kind of device now, and this panel is older than "
             "that: reload the panel to save it",
+        )
+    if kind == "pages" and not knows_styles and (has_styles(lib[kind][stored]) or has_styles(content)):
+        raise LibraryError(
+            "invalid",
+            "this page has looks for several tiles at once, and this panel is "
+            "older than that: reload the panel to save it",
         )
     page = {k: (spelled if k == "id" else v) for k, v in _content(content).items()}
     if kind == "pages":

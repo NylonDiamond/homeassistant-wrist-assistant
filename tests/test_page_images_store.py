@@ -108,6 +108,7 @@ def loaded_package():
         rules = _load_into_pkg("page_images")
         store_mod = _load_into_pkg("page_images_store")
         _load_into_pkg("page_links")
+        _load_into_pkg("page_styles")
         _load_into_pkg("library")
         wc_mod = _load_into_pkg("watch_config_store")
         yield types.SimpleNamespace(

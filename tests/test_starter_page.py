@@ -108,6 +108,7 @@ def _loaded():
         sys.modules[_PKG] = pkg
         _load("const")
         page_links = _load("page_links")
+        _load("page_styles")
         library = _load("library")
         wc = _load("watch_config_store")
         starter = _load("starter_page")

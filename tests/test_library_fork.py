@@ -36,6 +36,7 @@ def _load(name: str):
 
 
 _load("page_links")
+_load("page_styles")
 lib = _load("library")
 
 WATCH = "watch-A"

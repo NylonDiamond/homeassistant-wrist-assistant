@@ -150,6 +150,7 @@ def _loaded_package():
         _load("const")
         # The watch config store's pure helpers: linked pages, the library.
         _load("page_links")
+        _load("page_styles")
         _load("library")
         # The crop store's only import from it; the camera code needs aiohttp.
         _stub(

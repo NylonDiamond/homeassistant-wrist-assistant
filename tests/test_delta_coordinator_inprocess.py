@@ -1297,6 +1297,7 @@ def _watch_config_store(
     _stub("homeassistant.helpers.storage", Store=_NoDiskStore)
     const = _load_into_test_pkg("const")
     _load_into_test_pkg("page_links")
+    _load_into_test_pkg("page_styles")
     _load_into_test_pkg("library")
     store_module = _load_into_test_pkg("watch_config_store")
     store = store_module.WatchConfigStore(

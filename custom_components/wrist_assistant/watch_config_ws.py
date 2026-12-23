@@ -46,7 +46,8 @@ Commands:
     wrist_assistant/library/summary             {}
     wrist_assistant/library/item                {kind, item_id}
     wrist_assistant/library/item/save           {kind, item_id, base_revision,
-                                                 document, knows_kinds?}
+                                                 document, knows_kinds?,
+                                                 knows_styles?}
     wrist_assistant/library/item/create         {kind, document, device_kind?}
     wrist_assistant/ready_page/choices          {}
     wrist_assistant/ready_page/build            {kind, page_id, name?, area_id?,
@@ -1167,6 +1168,7 @@ def ws_library_item(
         vol.Required("base_revision"): int,
         vol.Required("document"): dict,
         vol.Optional("knows_kinds", default=False): bool,
+        vol.Optional("knows_styles", default=False): bool,
     }
 )
 @callback
@@ -1176,7 +1178,8 @@ def ws_library_item_save(
     """Save one library item edited in the library itself, compare and swap
     on the item's revision.
 
-    Request: {kind, item_id, base_revision, document, knows_kinds?}
+    Request: {kind, item_id, base_revision, document, knows_kinds?,
+              knows_styles?}
     Result:  {"revision": <the item's revision>,
               "template_budget"?: {"used", "limit", "scope": "page"}}
 
@@ -1193,7 +1196,9 @@ def ws_library_item_save(
 
     ``knows_kinds`` is true from a panel that knows a page is for one kind
     of device. From an older panel, a tab open since before that, the save of
-    a page is ``invalid`` (``replace_item``).
+    a page is ``invalid`` (``replace_item``). ``knows_styles`` is true from one
+    that knows a page can hold looks for several tiles (``styles``); without
+    it the save of a page that does is ``invalid`` too.
 
     ``template_budget``, for a page only, is the record save's count
     (:func:`ws_watch_config_save`) for the saved page alone: each device that
@@ -1212,6 +1217,7 @@ def ws_library_item_save(
             msg["base_revision"],
             msg["document"],
             knows_kinds=msg.get("knows_kinds", False),
+            knows_styles=msg.get("knows_styles", False),
             may_take=lambda owners: may_take_item(hass, connection, owners),
         )
     except WatchConfigStoreError as err:

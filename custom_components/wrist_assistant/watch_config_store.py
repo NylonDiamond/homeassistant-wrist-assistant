@@ -272,6 +272,7 @@ from .page_links import (
     unit_links,
     without_unit_links,
 )
+from .page_styles import StylesError, check_styles, layer_values
 
 # The kinds still linked copy by copy (page_links.py): only the voice
 # settings. Pages, status pages and menus live in the library.
@@ -892,7 +893,7 @@ def _check_pages(pages: list[Any], *, check_items: bool) -> None:
     ``entityId``, no two items in one page share an id, a tile's
     ``iconGlow`` (the glow behind its icon) has the shape the apps read
     (:func:`_check_icon_glow`), and so has its ``arrange`` (where its parts
-    sit, :func:`_check_arrange`), and its ``iconPhotoId`` is a UUID
+    sit, :func:`check_arrange`), and its ``iconPhotoId`` is a UUID
     (:func:`_check_icon_photo`) and its ``iconPhotoLook`` a string
     (:func:`_check_icon_photo_look`), and a designer tile's ``design`` keeps
     to its budget (:func:`_check_design`). A device save skips this level on purpose: a phone refused for a fault in its own old
@@ -923,7 +924,21 @@ def _check_pages(pages: list[Any], *, check_items: bool) -> None:
 
 def _check_items(page: dict[str, Any], where: str) -> None:
     """The tile level of :func:`_check_pages` for one page. ``where`` names
-    the page by index and id, so a refusal says which page to look at."""
+    the page by index and id, so a refusal says which page to look at.
+
+    Before the tiles, what the page sets for several of them at once
+    (``styles``) and each tile's ``own``: a closed shape
+    (:func:`page_styles.check_styles`), whose arrangements and glows are
+    checked as a tile's are. A device never sends either key."""
+    try:
+        check_styles(page)
+    except StylesError as err:
+        raise WatchConfigValidationError(f"{where}.{err}") from err
+    for layer, key, value in layer_values(page):
+        if value is not None and key == _ARRANGE_KEY:
+            check_arrange(value, f"{where}.{layer}")
+        elif value is not None and key == _ICON_GLOW_KEY:
+            _check_icon_glow(value, f"{where}.{layer}")
     if "items" not in page:
         return
     items = page["items"]
@@ -952,7 +967,7 @@ def _check_items(page: dict[str, Any], where: str) -> None:
             _check_icon_glow(item[_ICON_GLOW_KEY], at)
         # A null arrangement is Default, as for the glow.
         if item.get(_ARRANGE_KEY) is not None:
-            _check_arrange(item[_ARRANGE_KEY], at)
+            check_arrange(item[_ARRANGE_KEY], at)
         # A null photo is no photo, as for the glow.
         if item.get(_ICON_PHOTO_KEY) is not None:
             _check_icon_photo(item[_ICON_PHOTO_KEY], at)
@@ -1140,7 +1155,7 @@ def _is_number_in(value: Any, bounds: tuple[float, float]) -> bool:
     )
 
 
-def _check_arrange(arrange: Any, at: str) -> None:
+def check_arrange(arrange: Any, at: str) -> None:
     """The tile level's guard for one tile's ``arrange``, run only where
     :func:`_check_items` runs: a panel save or a restore, never a device save.
     ``at`` names the tile by page and index.
@@ -4250,6 +4265,7 @@ class WatchConfigStore:
         *,
         updated_by: str = WATCH_CONFIG_PANEL_WRITER,
         knows_kinds: bool = False,
+        knows_styles: bool = False,
         may_take: ItemJudge | None = None,
     ) -> dict[str, Any]:
         """Save one library item edited in the library itself
@@ -4286,6 +4302,8 @@ class WatchConfigStore:
         the other devices. An item no device picks writes no record.
         ``knows_kinds`` is a panel that knows a page is for one kind of
         device; an older one may not save a page (:func:`replace_item`).
+        ``knows_styles`` is one that knows a page can hold looks for several
+        tiles; an older one may not save a page that does.
 
         Refused ``invalid``, ``not_found`` or ``conflict``. Returns
         ``{"revision": <the item's revision>}``."""
@@ -4313,7 +4331,12 @@ class WatchConfigStore:
             content = pages[0]
         try:
             change = replace_item(
-                self._library, kind, stored, content, knows_kinds=knows_kinds
+                self._library,
+                kind,
+                stored,
+                content,
+                knows_kinds=knows_kinds,
+                knows_styles=knows_styles,
             )
         except LibraryError as err:
             raise WatchConfigValidationError(err.message) from err

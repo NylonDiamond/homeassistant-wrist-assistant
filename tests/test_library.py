@@ -31,6 +31,7 @@ def _load(name: str):
 
 
 page_links = _load("page_links")
+_load("page_styles")
 lib = _load("library")
 
 _FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
