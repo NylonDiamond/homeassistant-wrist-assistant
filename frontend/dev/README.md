@@ -4,7 +4,9 @@
 answers the watch config WebSocket commands from an in-memory store that
 follows `watch_config_ws.py` and `watch_config_store.py`: compare-and-swap
 saves, the page and tile shape guard, history of five, restore, the live
-subscribe events, and the same error codes and messages.
+subscribe events, and the same error codes and messages. Behind them is the
+home's library (`harness-library.ts`): every page once, for a watch or for an
+iPhone, as `library.py` keeps it.
 
 ## Run it
 
@@ -16,6 +18,14 @@ From `frontend/`:
 
 Then open http://localhost:8765/pages-harness.html. With `--watch`, reload the
 page after a rebuild.
+
+The editor opens one page of the library:
+
+- `?page=Living room` by name, item id or page id, the first page without it.
+- `?kind=iphone` (or `watch`) for the page of that kind.
+- `?two` for a second editor on the same page beside the first, in a frame of
+  its own as another person's browser: a save in one reaches the other as a
+  live event. The log marks its commands `[second editor]`.
 
 The build never touches the panel's bundle or `build.mjs`. `dev/dist/` is
 ignored by git.
@@ -29,8 +39,24 @@ ignored by git.
   made-up state.
 - Two iPhones whose app has phone pages, offered beside the watches: Alex's
   holds the iPhone only tiles page (`07-phone-tiles`), drawn in the iPhone
-  look; Sam's has no record.
-- The strip acts on the watch the element shows (the last `get` for `pages`):
+  look, and a Living room with the page id of the watch's Living room, as a
+  page both had before the library kept one per kind; Sam's has no record.
+- The library commands, with the keys and refusals of the contract (app repo
+  `docs/page_editor_plan_2026-12.md`, sections 3 and 4): `library/summary`,
+  `item`, `item/save` (refused without `knows_kinds`), `item/create`, `pick`
+  (`wrong_kind`), `delete`, `fork_page`, `copy_to_kind`, `page/edit` (with
+  its `clashes`, `gone` and `kept`), and `looks`, `looks/save {name,
+  arrange}`, `looks/delete {look_id}`. A write files a new `pages` record for
+  every device that has the page, with its live event. A page's `styles` and
+  a tile's `own` are kept in the library and left out of a device's record,
+  which here holds each tile's own values. Status pages and menus are not in
+  this library.
+- Page, in the strip: every page of the library with its kind, the second
+  editor, and what somebody else does to the open page ("Elsewhere"), each
+  sent as one `library/page/edit`: a new name, a tile's color, a tile moved,
+  a tile removed.
+- The iPhone, Library and delivery buttons act on the first device that has
+  the open page, and change that page where they can:
   - iPhone: rename, move a tile, reorder pages, style a page (a pattern as
     its one decoration, a title, and borders, a pattern, an effect and state
     bars on its first tiles, for the State, Border, Background and Page
@@ -136,6 +162,9 @@ the dark skin. Symbols draw as placeholders: the symbol file is not served.
     __harness.record()                       // shown watch, pages
     __harness.record("harness-watch-alex", "behavior")
     __harness.log                            // every command, reply, error, event
+    __harness.pages()                        // the library: item id, page id, kind, revision, devices
+    __harness.open(itemId)                   // open another page
+    __harness.send({type: "wrist_assistant/library/looks"})  // a command from elsewhere
     __harness.reset()                        // reseed, clear the log, fresh element
     __harness.delay(1500)                    // slow every reply (150 ms by default)
     __harness.ticks()                        // fresh hass objects handed over so far

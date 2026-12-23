@@ -4,7 +4,13 @@
 // (`custom_components/wrist_assistant/watch_config_ws.py` and
 // `watch_config_store.py`). A strip above the element plays the iPhone and
 // the server, so conflicts, live reloads, delivery and failures can be seen
-// without Home Assistant.
+// without Home Assistant. The library behind the page commands, one page per
+// kind of device, is `harness-library.ts`.
+//
+// The editor opens one page of the library: `?page=<name or id>`, with
+// `?kind=iphone` for the iPhone's of that name, else the first one. `?two`
+// opens a second editor on the same page beside it, in a frame of its own, as
+// another person's browser: its saves reach this one as live events.
 //
 // The fake server answers by message type, never by what the element happens
 // to call today. A type it does not know is refused with `unknown_command`,
@@ -28,13 +34,12 @@ import type { HassEntityState, HassLike, OwnerSummary } from "../src/ha-api.js";
 import menusConfigured from "../test/fixtures-menus/02-configured.json";
 import menusDefaults from "../test/fixtures-menus/01-defaults.json";
 import { EXTRA_STATES, type HomeRegistries, StandInIcons, homeRegistries } from "./harness-home.js";
+import { type HarnessPage, HarnessLibrary, type Json, type WsError, clone, fail, isObject, pagesOf, sortedJson } from "./harness-library.js";
 import { MISSING_PHOTO_ID, PAGE_IMAGES, SEEDED_PHOTO_ID, answerPagePhotos, seedPagePhotos } from "./harness-photos.js";
 // @ts-expect-error A module the harness build makes from the page fixtures.
 import pageFixturesModule from "harness:page-fixtures";
 // The phone's library catalog as the app's tests write it.
 import catalogFixture from "../test/fixtures-catalog/catalog.json";
-
-type Json = Record<string, unknown>;
 
 const pageFixtures = pageFixturesModule as Record<string, Json>;
 
@@ -76,25 +81,6 @@ const CMD = {
   areas: "config/area_registry/list",
   historyPeriod: "history/history_during_period",
 } as const;
-
-/** What a refusal rejects with: the `error` part of Home Assistant's result
- * message, as `sendMessagePromise` hands it over. */
-interface WsError {
-  code: string;
-  message: string;
-}
-
-function fail(code: string, message: string): never {
-  throw { code, message } satisfies WsError;
-}
-
-function clone<T>(value: T): T {
-  return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
-}
-
-function isObject(value: unknown): value is Json {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** `values` set on `target` in place, then every key of it in sorted order,
  * as the phone's encoder writes an object. */
@@ -148,14 +134,6 @@ interface StoredRecord {
 /** Compact UTF-8 JSON size, as `document_size` measures it. */
 function documentSize(document: unknown): number {
   return new TextEncoder().encode(JSON.stringify(document)).length;
-}
-
-function sortedJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(sortedJson).join(",")}]`;
-  if (isObject(value)) {
-    return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${sortedJson(value[k])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
 }
 
 /** A stable 64 hex character digest of the sorted-key JSON. Not SHA-256, as
@@ -310,6 +288,9 @@ class FakeStore {
   private listeners = new Set<(owner: string, kind: string, revision: number) => void>();
   /** One-shot: the next panel write that reaches the store is refused. */
   failNextWrite = false;
+  /** A device's pages came in, from the device or the panel: the library
+   * takes them. */
+  onPages?: (owner: string, document: Json) => void;
 
   addListener(listener: (owner: string, kind: string, revision: number) => void): () => void {
     this.listeners.add(listener);
@@ -321,7 +302,7 @@ class FakeStore {
     for (const listener of [...this.listeners]) listener(owner, kind, revision);
   }
 
-  private checkAvailable(write: boolean): void {
+  checkAvailable(write: boolean): void {
     if (write && this.failNextWrite) {
       this.failNextWrite = false;
       onHarnessChange();
@@ -391,8 +372,22 @@ class FakeStore {
       replace(record, document, opts.by, at);
     }
     markDelivered(record, record.revision, at);
-    if (opts.notify !== false) this.notify(owner, k, record.revision);
+    if (opts.notify !== false) {
+      this.notify(owner, k, record.revision);
+      if (k === "pages") this.onPages?.(owner, record.document);
+    }
     return record;
+  }
+
+  /** A record the library writes again for a device: a first one is made,
+   * equal content changes nothing. */
+  file(owner: string, document: Json): StoredRecord {
+    const existing = this.record(owner, "pages");
+    if (existing === undefined) return this.panelCreate(owner, "pages", document, false);
+    if (sortedJson(existing.document) === sortedJson(document)) return existing;
+    replace(existing, document, PANEL_WRITER, nowIso());
+    this.notify(owner, "pages", existing.revision);
+    return existing;
   }
 
   /** A record gone (the harness's No catalog switch): listeners hear
@@ -427,7 +422,7 @@ class FakeStore {
     return this.panelCommit(owner, k, existing, document as Json);
   }
 
-  private panelCreate(owner: string, kind: string, document: Json): StoredRecord {
+  private panelCreate(owner: string, kind: string, document: Json, toLibrary = true): StoredRecord {
     const record: StoredRecord = {
       revision: 1,
       hash: documentHash(document),
@@ -443,6 +438,7 @@ class FakeStore {
     if (!this.records.has(owner)) this.records.set(owner, new Map());
     this.records.get(owner)!.set(kind, record);
     this.notify(owner, kind, record.revision);
+    if (toLibrary && kind === "pages") this.onPages?.(owner, record.document);
     return record;
   }
 
@@ -474,6 +470,7 @@ class FakeStore {
   private panelCommit(owner: string, kind: string, record: StoredRecord, document: Json): StoredRecord {
     replace(record, document, PANEL_WRITER, nowIso());
     this.notify(owner, kind, record.revision);
+    if (kind === "pages") this.onPages?.(owner, record.document);
     return record;
   }
 }
@@ -558,11 +555,6 @@ const OWNERS: OwnerSummary[] = [
 
 const WATCH_IDS = OWNERS.filter((o) => o.device_kind === "watch").map((o) => o.owner_watch_id);
 
-function pagesOf(document: Json | undefined): Json[] {
-  const pages = document?.pages;
-  return Array.isArray(pages) ? (pages.filter(isObject) as Json[]) : [];
-}
-
 /** One page document from several fixtures: the first one's top-level keys,
  * every page of each in order, a page id met twice kept once. A fixture that
  * is gone is skipped with a warning rather than failing the harness. */
@@ -593,8 +585,25 @@ function pageIdByName(document: Json, name: string): string | undefined {
 
 const store = new FakeStore();
 
+/** Every page once, for a watch or for an iPhone, and who picks it. */
+const library = new HarnessLibrary((id) => {
+  const kind = OWNERS.find((o) => o.owner_watch_id === id)?.device_kind;
+  return kind === "watch" || kind === "iphone" ? kind : undefined;
+}, newPageId);
+
+/** Write `owners`' pages again from the library, each with its live event.
+ * Answers their revisions, as the library's writes do. */
+function fileOwners(owners: readonly string[]): Json {
+  return Object.fromEntries(owners.map((id) => [
+    id, { pages: store.file(id, library.documentFor(id, store.record(id, "pages")?.document)).revision },
+  ]));
+}
+
+store.onPages = (owner, document) => { fileOwners(library.absorb(owner, document)); };
+
 function seedStore(): void {
   store.records.clear();
+  library.clear();
   store.failNextWrite = false;
   const minutesAgo = (m: number) => isoAt(Date.now() - m * 60_000);
 
@@ -645,9 +654,16 @@ function seedStore(): void {
   // The Ultra has no record at all: the view's "no pages yet" state.
 
   // Alex's iPhone: its own pages, the iPhone only tiles page, drawn in the
-  // iPhone look (no behavior record, so the default look). Sam's iPhone has
-  // none.
-  store.put(ALEX_PHONE, "pages", combine("07-phone-tiles"), { base: 0, by: ALEX_PHONE, at: minutesAgo(20), notify: false });
+  // iPhone look (no behavior record, so the default look), and a Living room
+  // with the page id of the watch's, as a page both had is split in two.
+  // Sam's iPhone has none.
+  const phonePages = combine("07-phone-tiles");
+  const both = pagesOf(alex.document).find((p) => p.name === "Living room");
+  if (both !== undefined) (phonePages.pages as Json[]).push(clone(both));
+  store.put(ALEX_PHONE, "pages", phonePages, { base: 0, by: ALEX_PHONE, at: minutesAgo(20), notify: false });
+
+  // The library sorts what the devices hold, a page for each kind.
+  for (const id of [ALEX_WATCH, SAM_WATCH, ALEX_PHONE]) library.absorb(id, store.record(id, "pages")!.document);
 
   // Menus (`?menus`): Alex's iPhone sent a configured set, Sam's the
   // defaults; the Ultra has none, for "Start with the defaults".
@@ -1084,6 +1100,8 @@ interface LogEntry {
   error?: unknown;
   ms?: number;
   note?: string;
+  /** Who sent it, when it was not the first editor. */
+  by?: string;
 }
 
 const log: LogEntry[] = [];
@@ -1109,15 +1127,33 @@ const CONNECTION_LOST = { type: "result", success: false, error: { code: 3, mess
 
 type FieldType = "str" | "int" | "dict" | "list" | "bool";
 
-/** Each command's voluptuous schema, `type` and `id` aside. Extra keys are
- * refused, as `BASE_COMMAND_MESSAGE_SCHEMA` refuses them. */
-const SCHEMAS: Record<string, { fields: Record<string, FieldType>; admin: boolean }> = {
+const LIB = "wrist_assistant/library";
+
+/** Each command's voluptuous schema, `type` and `id` aside, `optional` the
+ * keys it may leave out. Extra keys are refused, as
+ * `BASE_COMMAND_MESSAGE_SCHEMA` refuses them. */
+const SCHEMAS: Record<string, { fields: Record<string, FieldType>; optional?: Record<string, FieldType>; admin: boolean }> = {
   [CMD.owners]: { fields: {}, admin: true },
-  // The library's summary, read off the stored pages, for the device ticks.
-  ["wrist_assistant/library/summary"]: { fields: {}, admin: false },
-  // One library page, read and saved on its own (library mode).
-  ["wrist_assistant/library/item"]: { fields: { kind: "str", item_id: "str" }, admin: false },
-  ["wrist_assistant/library/item/save"]: { fields: { kind: "str", item_id: "str", base_revision: "int", document: "dict", knows_screens: "bool" }, admin: false },
+  // The home's library (`harness-library.ts`): every page once, for a watch
+  // or for an iPhone, and what each device picks.
+  [`${LIB}/summary`]: { fields: {}, admin: false },
+  [`${LIB}/item`]: { fields: { kind: "str", item_id: "str" }, admin: false },
+  [`${LIB}/item/save`]: {
+    fields: { kind: "str", item_id: "str", base_revision: "int", document: "dict" },
+    optional: { knows_screens: "bool", knows_kinds: "bool", knows_styles: "bool" }, admin: false,
+  },
+  [`${LIB}/item/create`]: { fields: { kind: "str", document: "dict" }, optional: { device_kind: "str" }, admin: true },
+  [`${LIB}/pick`]: { fields: { owner_id: "str", kind: "str", item_id: "str", on: "bool" }, admin: false },
+  [`${LIB}/delete`]: { fields: { kind: "str", item_id: "str" }, admin: false },
+  [`${LIB}/fork_page`]: { fields: { item_id: "str", owner_ids: "list" }, optional: { name: "str" }, admin: false },
+  [`${LIB}/copy_to_kind`]: { fields: { item_id: "str", device_kind: "str" }, optional: { name: "str", owner_ids: "list" }, admin: false },
+  [`${LIB}/page/edit`]: {
+    fields: { item_id: "str", edit_id: "str", base_revision: "int" },
+    optional: { page: "dict", styles: "dict", tiles: "list", add: "list", remove: "list" }, admin: false,
+  },
+  [`${LIB}/looks`]: { fields: {}, admin: false },
+  [`${LIB}/looks/save`]: { fields: { name: "str", arrange: "dict" }, admin: false },
+  [`${LIB}/looks/delete`]: { fields: { look_id: "str" }, admin: false },
   [CMD.get]: { fields: { owner_watch_id: "str", kind: "str" }, admin: true },
   [CMD.save]: { fields: { owner_watch_id: "str", kind: "str", base_revision: "int", document: "dict" }, admin: true },
   [CMD.history]: { fields: { owner_watch_id: "str", kind: "str" }, admin: true },
@@ -1143,12 +1179,14 @@ function checkMessage(message: Json): void {
   const type = message.type;
   const schema = typeof type === "string" ? SCHEMAS[type] : undefined;
   if (!schema) fail("unknown_command", "Unknown command.");
+  const optional = schema.optional ?? {};
   for (const key of Object.keys(message)) {
-    if (key !== "type" && key !== "id" && !(key in schema.fields)) {
+    if (key !== "type" && key !== "id" && !(key in schema.fields) && !(key in optional)) {
       fail("invalid_format", `Message incorrectly formatted: extra keys not allowed @ data['${key}']`);
     }
   }
-  for (const [key, want] of Object.entries(schema.fields)) {
+  for (const [key, want] of Object.entries({ ...schema.fields, ...optional })) {
+    if (!(key in message) && key in optional) continue;
     if (!(key in message)) fail("invalid_format", `Message incorrectly formatted: required key not provided @ data['${key}']`);
     const value = message[key];
     const ok = want === "str" ? typeof value === "string" : want === "int" ? isInt(value)
@@ -1189,62 +1227,69 @@ function photoUsedBy(id: string): string[] {
   return out;
 }
 
-/** The server: one answer per command, by type. Throws a `WsError`. */
-/** Library pages saved in library mode, by id, kept apart from the watches'
- * records (the harness does not write them back to each watch). */
-const libraryItems = new Map<string, { document: Json; revision: number; name: string | undefined }>();
+/** A library command's `kind`: the harness's library holds pages alone. */
+function onlyPages(message: Json): void {
+  if (message.kind !== "pages") fail("not_found", `the harness's library holds no ${String(message.kind)}`);
+}
 
+/** The server: one answer per command, by type. Throws a `WsError`. */
 function answer(message: Json): unknown {
   checkMessage(message);
   const owner = message.owner_watch_id as string;
   switch (message.type) {
     case CMD.owners:
       return { owners: clone(OWNERS), max_schema_version: 10, token: 0 };
-    case "wrist_assistant/library/summary": {
-      // Every page once, with the watches whose stored pages hold it, and
-      // each watch's picks in its order. A system page is the watch's own.
-      const pages: Record<string, { item: Json; owners: string[] }> = {};
-      const picks: Json = {};
-      for (const [own, kinds] of store.records) {
-        const doc = kinds.get("pages")?.document;
-        const list = Array.isArray(doc?.pages) ? doc.pages as Json[] : [];
-        const mine: Json[] = [];
-        for (const page of list) {
-          if (typeof page.id !== "string") continue;
-          if (page.isSystemPage === true) { mine.push({ id: page.id, page: clone(page) }); continue; }
-          const { isHidden, ...item } = page;
-          const entry = (pages[page.id] ??= { item: clone(item), owners: [] });
-          entry.owners.push(own);
-          mine.push(isHidden === true ? { id: page.id, isHidden: true } : { id: page.id });
-        }
-        picks[own] = { pages: mine };
-      }
-      return { pages, status_pages: {}, menus: {}, picks };
+    case `${LIB}/summary`:
+      return library.summary();
+    case `${LIB}/item`:
+      onlyPages(message);
+      return library.item(message.item_id);
+    case `${LIB}/item/save`: {
+      onlyPages(message);
+      validateDocument("pages", message.document, true);
+      store.checkAvailable(true);
+      const { reply, owners } = library.save(message.item_id, message.base_revision as number, message.document as Json, {
+        kinds: message.knows_kinds === true, styles: message.knows_styles === true,
+      });
+      fileOwners(owners);
+      return reply;
     }
-    case "wrist_assistant/library/item": {
-      // The page as the first watch that holds it stores it, in a document
-      // holding only it; a page saved here since answers as saved.
-      const id = message.item_id as string;
-      const saved = libraryItems.get(id);
-      if (saved !== undefined) return { document: clone(saved.document), revision: saved.revision, name: saved.name };
-      for (const [, kinds] of store.records) {
-        const doc = kinds.get("pages")?.document;
-        const page = (Array.isArray(doc?.pages) ? doc.pages as Json[] : []).find((p) => p.id === id);
-        if (page === undefined || doc === undefined) continue;
-        const { isHidden: _hidden, ...item } = page;
-        return { document: { ...clone(doc), pages: [clone(item)] }, revision: 1, name: typeof page.name === "string" ? page.name : undefined };
-      }
-      fail("not_found", `No library page ${id}`);
+    case `${LIB}/item/create`: {
+      onlyPages(message);
+      validateDocument("pages", message.document, true);
+      store.checkAvailable(true);
+      return library.create(message.document as Json, message.device_kind);
     }
-    case "wrist_assistant/library/item/save": {
-      const id = message.item_id as string;
-      const now = libraryItems.get(id)?.revision ?? 1;
-      if (message.base_revision !== now) fail("conflict", `stored revision is ${now}`);
-      const document = clone(message.document as Json);
-      const page = (Array.isArray(document.pages) ? document.pages as Json[] : [])[0];
-      libraryItems.set(id, { document, revision: now + 1, name: typeof page?.name === "string" ? page.name : undefined });
-      return { revision: now + 1 };
+    case `${LIB}/pick`:
+      onlyPages(message);
+      store.checkAvailable(true);
+      return { revisions: fileOwners(library.pick(message.owner_id as string, message.item_id, message.on as boolean)) };
+    case `${LIB}/delete`:
+      onlyPages(message);
+      store.checkAvailable(true);
+      return { revisions: fileOwners(library.delete(message.item_id)), link_failures: [] };
+    case `${LIB}/fork_page`: {
+      store.checkAvailable(true);
+      const { reply, owners } = library.fork(message.item_id, message.owner_ids as string[], message.name as string | undefined);
+      return { ...reply, revisions: fileOwners(owners) };
     }
+    case `${LIB}/copy_to_kind`: {
+      store.checkAvailable(true);
+      const { reply, owners } = library.copyToKind(message.item_id, message.device_kind, message.name as string | undefined, (message.owner_ids ?? []) as string[]);
+      return { ...reply, revisions: fileOwners(owners) };
+    }
+    case `${LIB}/page/edit`: {
+      store.checkAvailable(true);
+      const { reply, owners } = library.edit(message.item_id, message);
+      fileOwners(owners);
+      return reply;
+    }
+    case `${LIB}/looks`:
+      return library.listLooks();
+    case `${LIB}/looks/save`:
+      return library.saveLook(message.name as string, message.arrange as Json);
+    case `${LIB}/looks/delete`:
+      return library.deleteLook(message.look_id as string);
     case CMD.get: {
       const record = store.get(owner, message.kind);
       if (message.kind === "pages") { shownWatchId = owner; onHarnessChange(); }
@@ -1306,10 +1351,10 @@ function answer(message: Json): unknown {
 
 /** Half the delay on the way in, the store, half on the way out. Going
  * offline in between loses the reply, as a dropped socket does. */
-async function sendMessagePromise<T>(input: Record<string, unknown>): Promise<T> {
+async function sendMessagePromise<T>(input: Record<string, unknown>, by?: string): Promise<T> {
   const message = clone(input) as Json;
   const started = performance.now();
-  const entry = addLog({ what: "command", type: String(message.type), message });
+  const entry = addLog({ what: "command", type: String(message.type), message, ...(by === undefined ? {} : { by }) });
   const finish = (fields: Partial<LogEntry>) => {
     Object.assign(entry, fields, { ms: Math.round(performance.now() - started) });
     renderLog();
@@ -1346,11 +1391,11 @@ async function sendMessagePromise<T>(input: Record<string, unknown>): Promise<T>
 
 let subscriptionSeq = 0;
 
-async function subscribeMessage<T>(callback: (message: T) => void, input: Record<string, unknown>): Promise<() => Promise<void>> {
+async function subscribeMessage<T>(callback: (message: T) => void, input: Record<string, unknown>, by?: string): Promise<() => Promise<void>> {
   const message = clone(input) as Json;
   const started = performance.now();
   const id = ++subscriptionSeq;
-  const entry = addLog({ what: "subscribe", type: String(message.type), message, note: `subscription ${id}` });
+  const entry = addLog({ what: "subscribe", type: String(message.type), message, note: `subscription ${id}`, ...(by === undefined ? {} : { by }) });
   const finish = (fields: Partial<LogEntry>) => {
     Object.assign(entry, fields, { ms: Math.round(performance.now() - started) });
     renderLog();
@@ -1406,19 +1451,35 @@ async function subscribeMessage<T>(callback: (message: T) => void, input: Record
 // `home-assistant-js-websocket` tells of a reconnect with a `ready` event on
 // the one connection object it keeps; "Go online" fires it here.
 const readyListeners = new Set<() => void>();
-const connection: HassLike["connection"] & {
+type Connection = HassLike["connection"] & {
   addEventListener(type: string, listener: () => void): void;
   removeEventListener(type: string, listener: () => void): void;
-} = {
-  sendMessagePromise,
-  subscribeMessage: subscribeMessage as HassLike["connection"]["subscribeMessage"],
-  addEventListener(type, listener) {
-    if (type === "ready") readyListeners.add(listener);
-  },
-  removeEventListener(type, listener) {
-    if (type === "ready") readyListeners.delete(listener);
-  },
 };
+
+/** A connection to the one server, `by` whom the log names. */
+function connect(by?: string): Connection {
+  return {
+    sendMessagePromise: (message) => sendMessagePromise(message, by),
+    subscribeMessage: ((callback: (message: unknown) => void, message: Record<string, unknown>) =>
+      subscribeMessage(callback, message, by)) as HassLike["connection"]["subscribeMessage"],
+    addEventListener(type, listener) {
+      if (type === "ready") readyListeners.add(listener);
+    },
+    removeEventListener(type, listener) {
+      if (type === "ready") readyListeners.delete(listener);
+    },
+  };
+}
+
+const params = new URLSearchParams(location.search);
+
+/** `?second`: this page is the second editor's frame in another harness. It
+ * is a browser of its own, so its drafts and its library are, and it talks to
+ * the server of the harness it is in. */
+const outer = params.has("second") && window.parent !== window ? window.parent.__harness : undefined;
+const connection = outer?.connect("second editor") ?? connect();
+/** The strip's changes from elsewhere: a person with no editor to see. */
+const elsewhere = connect("elsewhere");
 
 let states: Record<string, HassEntityState> = {};
 /** Made with the states on every reset, then the same objects on every
@@ -1433,6 +1494,7 @@ const HARNESS_SERVICES: Record<string, Record<string, unknown>> = {
 };
 
 function makeHass(): HassLike {
+  if (outer !== undefined) return { ...outer.hass(), connection, themes: { darkMode: dark } };
   return {
     connection,
     states,
@@ -1481,7 +1543,7 @@ try {
   // No storage here: the defaults stand.
 }
 // `#dark` in the address asks for the dark skin on a fresh browser too.
-dark = prefs.dark || location.hash.includes("dark");
+dark = params.has("second") ? params.has("dark") : prefs.dark || location.hash.includes("dark");
 
 function savePrefs(): void {
   try {
@@ -1489,6 +1551,44 @@ function savePrefs(): void {
   } catch {
     // No storage here: nothing to remember.
   }
+}
+
+/** The library page the page editor is on, by its item id. */
+let openId: string | undefined;
+
+function openItem(): HarnessPage | undefined {
+  return library.all().find((p) => p.itemId === openId);
+}
+
+/** The page the address names (`?page=`, by its name or an id, `?kind=`),
+ * else the first of the kind. */
+function addressedItem(): HarnessPage | undefined {
+  const name = params.get("page")?.toUpperCase();
+  const kind = params.get("kind");
+  const pages = library.all().filter((p) => kind === null || p.deviceKind === kind);
+  return pages.find((p) => [p.itemId, p.pageId, String(p.page.name)].some((v) => v.toUpperCase() === name)) ?? pages[0] ?? library.all()[0];
+}
+
+/** Open a page of the library in the page editor. */
+function open(itemId: string): void {
+  openId = itemId;
+  const page = document.querySelector("wa-page-editor");
+  if (page !== null) page.libraryItem = { kind: "pages", id: itemId };
+  onHarnessChange();
+}
+
+/** The second editor (`?two`, or the strip's switch): the same page in a
+ * frame beside the first. */
+let two = params.has("two");
+const secondFrame = document.createElement("iframe");
+secondFrame.id = "second";
+secondFrame.title = "Second editor";
+
+function showSecond(): void {
+  secondFrame.remove();
+  if (!two || outer !== undefined || openId === undefined) return;
+  secondFrame.src = `?${new URLSearchParams({ second: "", page: openId, ...(dark ? { dark: "" } : {}) }).toString()}`;
+  frame.after(secondFrame);
 }
 
 function mount(): void {
@@ -1528,7 +1628,8 @@ function mount(): void {
   const el = document.createElement("wa-page-editor");
   el.hass = makeHass();
   el.owners = OWNERS;
-  el.ownerId = undefined;
+  if (openId !== undefined) el.libraryItem = { kind: "pages", id: openId };
+  el.onOpenItem = open;
   // The home advertises phone pages, so the iPhones are offered too.
   el.phones = true;
   el.narrow = prefs.narrow;
@@ -1538,8 +1639,11 @@ function mount(): void {
   editor = el;
 }
 
+/** The device the strip acts on: the first that has the open page, else the
+ * last one the element read the pages of. */
 function shownWatch(): string {
-  return shownWatchId ?? WATCH_IDS.find((id) => store.record(id, "pages")) ?? WATCH_IDS[0]!;
+  const has = openId === undefined ? undefined : library.ownersOf(openId)[0];
+  return has ?? shownWatchId ?? WATCH_IDS.find((id) => store.record(id, "pages")) ?? WATCH_IDS[0]!;
 }
 
 function watchLabel(id: string): string {
@@ -1557,6 +1661,13 @@ function say(text: string): void {
 // pages, signed by the watch, delivered at once, listeners told.
 
 let renameCount = 0;
+
+/** A device's pages, the one open in the editor first. */
+function openFirst(document: Json): Json[] {
+  const id = openItem()?.pageId;
+  const pages = pagesOf(document);
+  return [...pages.filter((p) => p.id === id), ...pages.filter((p) => p.id !== id)];
+}
 
 function iphoneUpload(action: string, change: (document: Json) => string | undefined): void {
   const watch = shownWatch();
@@ -1595,16 +1706,59 @@ function newPage(document: Json | undefined): Json {
   return { ...clone(template), id: newPageId(), name: `New Page ${n}`, items: [] };
 }
 
+/** Somebody else edits the open page, over its revision now, with
+ * `library/page/edit`. */
+async function editElsewhere(what: string, change: (page: HarnessPage) => Json | undefined): Promise<void> {
+  const page = openItem();
+  const body = page === undefined ? undefined : change(page);
+  if (page === undefined || body === undefined) return say(`${what}: nothing on this page to change.`);
+  try {
+    const reply = await elsewhere.sendMessagePromise<{ revision: number }>({
+      type: `${LIB}/page/edit`, item_id: page.itemId, edit_id: newPageId(), base_revision: page.revision, ...body,
+    });
+    say(`Elsewhere: ${what}. The page is at revision ${reply.revision}.`);
+  } catch (err) {
+    say(`${what} refused: ${(err as WsError).message}`);
+  }
+}
+
+const tilesIn = (page: HarnessPage): Json[] => (Array.isArray(page.page.items) ? page.page.items.filter(isObject) : []);
+const ELSEWHERE_COLORS = ["#D94F70", "#3D8BFD", "#34A853", "#F4B400"];
+let elsewhereCount = 0;
+
+const elsewhereActions: [string, () => void][] = [
+  ["Rename the page", () => void editElsewhere("renamed the page", ({ page }) => {
+    const name = String(page.name).replace(/ \(elsewhere \d+\)$/, "");
+    return { page: { set: { name: `${name} (elsewhere ${++elsewhereCount})` }, was: { name: page.name } } };
+  })],
+  ["Color the first tile", () => void editElsewhere("colored the first tile", (held) => {
+    const tile = tilesIn(held)[0];
+    if (tile === undefined) return undefined;
+    const color = ELSEWHERE_COLORS[++elsewhereCount % ELSEWHERE_COLORS.length]!;
+    return { tiles: [{ id: tile.id, set: { color }, was: { color: tile.color ?? null } }] };
+  })],
+  ["Move the first tile down", () => void editElsewhere("moved the first tile below the others", (held) => {
+    const tile = tilesIn(held)[0];
+    if (tile === undefined || typeof tile.gridRow !== "number") return undefined;
+    const end = Math.max(...tilesIn(held).map((t) => Number(t.gridRow ?? 0) + Number(t.rowSpan ?? 1)));
+    return { tiles: [{ id: tile.id, set: { gridCol: 0, gridRow: end }, was: { gridCol: tile.gridCol, gridRow: tile.gridRow } }] };
+  })],
+  ["Remove the last tile", () => void editElsewhere("removed the last tile", (held) => {
+    const tile = tilesIn(held).at(-1);
+    return tile === undefined ? undefined : { remove: [{ id: tile.id }] };
+  })],
+];
+
 const iphoneActions: [string, () => void][] = [
   ["iPhone: rename a page", () => iphoneUpload("Rename", (doc) => {
-    const page = pagesOf(doc)[0];
+    const page = openFirst(doc)[0];
     if (!page) return undefined;
     const base = String(page.name ?? "Untitled page").replace(/ \(iPhone \d+\)$/, "");
     page.name = `${base} (iPhone ${++renameCount})`;
     return `renamed "${base}" to "${page.name}"`;
   })],
   ["iPhone: move a tile", () => iphoneUpload("Move a tile", (doc) => {
-    for (const page of pagesOf(doc)) {
+    for (const page of openFirst(doc)) {
       if (isObject(page.dynamicConfig) || !Array.isArray(page.items) || page.items.length < 2) continue;
       const items = page.items as Json[];
       const span = (t: Json) => `${t.colSpan ?? ""}x${t.rowSpan ?? ""}`;
@@ -1649,7 +1803,7 @@ const iphoneActions: [string, () => void][] = [
     // them: one decoration at a time (a pattern leaves the background black
     // at the cleared brightness, with no overlay or image keys), every key in
     // sorted order.
-    const page = pagesOf(doc).find((p) => !isObject(p.dynamicConfig) && p.isSystemPage !== true && Array.isArray(p.items) && p.items.length > 0);
+    const page = openFirst(doc).find((p) => !isObject(p.dynamicConfig) && p.isSystemPage !== true && Array.isArray(p.items) && p.items.length > 0);
     if (!page) return undefined;
     for (const key of Object.keys(page)) {
       if (/^background(Overlay|Image)/.test(key)) delete page[key];
@@ -1781,6 +1935,30 @@ catalogBox.type = "checkbox";
 catalogBox.checked = catalogOn;
 catalogBox.addEventListener("change", () => setCatalog(catalogBox.checked));
 
+const pageSelect = document.createElement("select");
+pageSelect.title = "The library's pages, each for one kind of device";
+pageSelect.addEventListener("change", () => open(pageSelect.value));
+
+function renderPages(): void {
+  const options = library.all().map((p) => {
+    const option = document.createElement("option");
+    option.value = p.itemId;
+    option.textContent = `${String(p.page.name)} (${p.deviceKind === "watch" ? "Watch" : "iPhone"})`;
+    return option;
+  });
+  pageSelect.replaceChildren(...options);
+  if (openId !== undefined) pageSelect.value = openId;
+}
+
+const twoBox = document.createElement("input");
+twoBox.type = "checkbox";
+twoBox.checked = two;
+twoBox.addEventListener("change", () => {
+  two = twoBox.checked;
+  showSecond();
+  say(two ? "A second editor on the same page, as another person's browser." : "One editor.");
+});
+
 const themeLight = button("Light", () => setDark(false));
 const themeDark = button("Dark", () => setDark(true));
 
@@ -1840,7 +2018,7 @@ function logLine(e: LogEntry): HTMLLIElement {
   li.value = e.seq;
   const type = (e.type ?? "").replace(/^wrist_assistant\//, "");
   const m = e.message ?? {};
-  const args = ["owner_watch_id", "kind", "revision", "base_revision"]
+  const args = ["owner_watch_id", "owner_id", "kind", "item_id", "device_kind", "revision", "base_revision"]
     .filter((k) => k in m)
     .map((k) => `${k === "owner_watch_id" ? "watch" : k}=${String(m[k])}`)
     .join(" ");
@@ -1848,7 +2026,7 @@ function logLine(e: LogEntry): HTMLLIElement {
   const outcome = e.error !== undefined
     ? `ERR ${String(err?.code ?? err?.error?.code)} ${String(err?.message ?? "")}`
     : e.reply !== undefined ? summarize(e.reply) : e.what === "command" || e.what === "subscribe" ? "…" : "";
-  li.textContent = `${e.what} ${type} ${args} ${outcome}${e.note ? ` (${e.note})` : ""}${e.ms !== undefined ? ` ${e.ms}ms` : ""}`;
+  li.textContent = `${e.by === undefined ? "" : `[${e.by}] `}${e.what} ${type} ${args} ${outcome}${e.note ? ` (${e.note})` : ""}${e.ms !== undefined ? ` ${e.ms}ms` : ""}`;
   if (e.error !== undefined) li.className = (err?.code === "unknown_command") ? "unknown" : "err";
   return li;
 }
@@ -1857,6 +2035,8 @@ function summarize(reply: unknown): string {
   if (!isObject(reply)) return JSON.stringify(reply);
   if (Array.isArray(reply.entries)) return `${reply.entries.length} entries`;
   if (Array.isArray(reply.owners)) return `${reply.owners.length} owners`;
+  if (isObject(reply.pages) && "picks" in reply) return `${Object.keys(reply.pages).length} pages`;
+  if (Array.isArray(reply.clashes)) return `revision=${String(reply.revision)}, ${reply.clashes.length} clashes`;
   if ("revisions" in reply) return JSON.stringify(reply.revisions);
   const parts = ["kind", "revision", "delivered_revision", "rejected_revision", "updated_by"]
     .filter((k) => k in reply)
@@ -1879,12 +2059,17 @@ function renderLog(): void {
 }
 
 function onHarnessChange(): void {
+  // The second editor's frame has no strip.
+  if (outer !== undefined) return;
+  renderPages();
   const watch = shownWatch();
   const record = store.record(watch, "pages");
   const facts = record
     ? `pages rev ${record.revision} by ${record.updated_by}, delivered ${record.delivered_revision}, rejected ${record.rejected_revision}, ${record.history.length} in history`
     : "no pages record";
-  statusEl.textContent = `Acting on ${watchLabel(watch)} [${watch}]: ${facts}. ${offline ? "OFFLINE." : "Online."}${store.failNextWrite ? " Next save fails." : ""}`;
+  const page = openItem();
+  const on = page === undefined ? "" : `"${String(page.page.name)}" for the ${page.deviceKind === "watch" ? "watch" : "iPhone"}, item ${page.itemId}, page ${page.pageId}, rev ${page.revision}. `;
+  statusEl.textContent = `${on}Acting on ${watchLabel(watch)} [${watch}]: ${facts}. ${offline ? "OFFLINE." : "Online."}${store.failNextWrite ? " Next save fails." : ""}`;
   saidEl.textContent = said;
   failBtn.classList.toggle("on", store.failNextWrite);
   offlineBtn.textContent = offline ? "Go online" : "Go offline";
@@ -1895,6 +2080,7 @@ function onHarnessChange(): void {
 
 strip.append(
   row("Harness", statusEl),
+  row("Page", pageSelect, label("Second editor", twoBox), "Elsewhere:", ...elsewhereActions.map(([text, run]) => button(text, run))),
   row("iPhone", ...iphoneActions.map(([text, run]) => button(text, run))),
   row("Library", label("Catalog", catalogBox), button("iPhone: add an HTTP action", iphoneAddsAnAction, "Publish the catalog again with one more HTTP action: a new revision and a live event.")),
   row("Server", failBtn, offlineBtn, label("Admin", adminBox), label("States tick", tickBox), button("Reset", () => reset(), "Reseed the store, clear the log, mount a fresh element.")),
@@ -1904,17 +2090,26 @@ strip.append(
 );
 
 function reset(): void {
+  if (outer !== undefined) {
+    openId = params.get("page") ?? undefined;
+    strip.hidden = true;
+    mount();
+    return;
+  }
   offline = false;
   admin = true;
   adminBox.checked = true;
   shownWatchId = undefined;
   renameCount = 0;
   log.length = 0;
+  elsewhereCount = 0;
   seedStore();
+  openId = menusMode || controlCenterMode || roomsMode ? undefined : addressedItem()?.itemId;
   states = buildStates();
   registries = withSpecialDevices(homeRegistries(states));
   mount();
   applyLayout();
+  showSecond();
   say("Store reseeded.");
   renderLog();
 }
@@ -1925,6 +2120,16 @@ declare global {
       record(watchId?: string, kind?: string): (StoredRecord & { kind: string; owner_watch_id: string }) | undefined;
       log: LogEntry[];
       reset(): void;
+      /** A copy of the library's pages, each with its item id, page id, kind
+       * and revision, and the devices that have it. */
+      pages(): (Omit<HarnessPage, "before"> & { owners: string[] })[];
+      /** Open a page of the library by its item id. */
+      open(itemId: string): void;
+      /** Send the server a command from elsewhere, as another person. */
+      send(message: Json): Promise<unknown>;
+      /** For the second editor's frame. */
+      connect(by?: string): Connection;
+      hass(): HassLike;
       /** The watch the strip acts on. */
       shownWatch(): string;
       owners: OwnerSummary[];
@@ -1944,6 +2149,11 @@ window.__harness = {
   },
   log,
   reset,
+  pages: () => library.all().map(({ before: _before, ...page }) => ({ ...clone(page), owners: library.ownersOf(page.itemId) })),
+  open,
+  send: (message) => elsewhere.sendMessagePromise(message),
+  connect,
+  hass: makeHass,
   shownWatch,
   owners: OWNERS,
   ticks: () => ticks,

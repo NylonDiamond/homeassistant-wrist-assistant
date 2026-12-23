@@ -143,8 +143,10 @@ function answer(message: Json): unknown {
       return { results: Object.fromEntries(Object.entries(templates).filter(([, t]) => t === design.template).map(([k]) => [k, { ok: true, value: answerText }])) };
     }
     case "wrist_assistant/library/item":
-      return { document: designerPage.document, revision: designerPage.revision };
+      return { document: designerPage.document, revision: designerPage.revision, device_kind: "watch", page_id: DESIGNER_PAGE };
     case "wrist_assistant/library/item/save":
+      // As Home Assistant refuses a panel from before pages were for one kind.
+      if (message.knows_kinds !== true) throw { code: "invalid", message: "this page is for one kind of device; reload the panel" };
       designerPage = { revision: designerPage.revision + 1, document: message.document as Json };
       console.info("[panel harness] page saved", designerPage);
       return { revision: designerPage.revision };
