@@ -140,7 +140,7 @@ export interface WatchPagesViewInput {
   /** Open a device's board focused on it (On each device). */
   onOpenBoard?: (ownerId: string) => void;
   /** Open a Designer tile of the page in the complication editor. */
-  onOpenDesigner?: (pageId: string, tileId: string, start?: DesignerStartWith) => void;
+  onOpenDesigner?: (itemId: string, tileId: string, start?: DesignerStartWith) => void;
   /** Called once the editor's chunk has loaded or failed, to draw again. */
   onLoaded: () => void;
 }

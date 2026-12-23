@@ -1,10 +1,10 @@
 // `<wa-page-editor>`: one page of the home's library, edited in the library
 // itself (library mode, `library/item-mode.ts`), on `/library/pages/<id>`.
 //
-// The page is drawn at a device's own size (Preview on), renamed, and its
-// tiles are moved, swapped, resized and deleted on the page, with undo, redo
-// and a save that merges when another save landed too. A save reaches every
-// device that has the page.
+// A page is for one kind of device, a watch or an iPhone (`previewKind`). It is
+// drawn at such a device's own size, renamed, and its tiles are moved, swapped,
+// resized and deleted on the page, with undo, redo and a save that merges when
+// another save landed too. A save reaches every device that has the page.
 //
 // Every edit is a function of `edit.ts` applied to a `WatchPagesDraft`
 // (`draft.ts`), which keeps the undo steps and merges a change from elsewhere
@@ -442,8 +442,7 @@ export class WaPageEditor extends LitElement {
   /** The panel's own buttons for the bar's right end. */
   @property({ attribute: false }) barActions: TemplateResult | typeof nothing = nothing;
   /** The home keeps phone pages (`phone-pages.ts`): an iPhone is a device
-   * the page can be drawn on (Preview on) and ticked on too. Off, watches
-   * only. */
+   * a page can be for and ticked on too. Off, watches only. */
   @property({ attribute: false }) phones = false;
   /** The box in the panel's Watch app header the bar is drawn in
    * (`head-bar.ts`). Without one the bar is drawn on top, as it always was. */
@@ -464,7 +463,7 @@ export class WaPageEditor extends LitElement {
   /** Open a Designer tile of the page in the complication editor, by the
    * page's library id and the tile's id. The page's draft stays kept, so the
    * editor reads the tile as it is here, saved or not. */
-  @property({ attribute: false }) onOpenDesigner?: (pageId: string, tileId: string, start?: DesignerStartWith) => void;
+  @property({ attribute: false }) onOpenDesigner?: (itemId: string, tileId: string, start?: DesignerStartWith) => void;
   private readonly headBar = new HeadBar(this);
 
   @state() watchId?: string;
@@ -738,12 +737,12 @@ export class WaPageEditor extends LitElement {
   /** A press landed on a part of the selected Free tile: the click it ends
    * with picks that part in the Arrangement section's Part row, unless it
    * became a drag. */
-  /** Each picture's grid as last drawn, for the pointer arithmetic: its
+  /** The picture's grid as last drawn, by its kind of device, for the pointer arithmetic: its
    * screen in points, its side room (the watch's side safe area, none on an
    * iPhone) and its room above on a page that is not full screen (the
    * watch's 34 for its clock, the iPhone's 4). */
   stageGeom: Partial<Record<WatchScreen, { screen: { width: number; height: number }; sideInset: number; topInset: number; fit: FitRows | undefined }>> = {};
-  /** The scale each picture was drawn at last, so a scale change draws once
+  /** The scale the picture was drawn at last, by its kind of device, so a scale change draws once
    * without the fade. */
   drawnScales: Partial<Record<WatchScreen, number>> = {};
   /** What a resize took from its tile, floating over the settings so nothing
@@ -2509,13 +2508,13 @@ export class WaPageEditor extends LitElement {
    * The app version a picture of `screen` is drawn at, which decides its
    * look (One Look or the old one): the newest of the devices of that kind
    * that show the page (`newestAppVersion`), the devices named under the
-   * picture, so a 3.1 watch picked in Preview on never draws the old look
-   * over a 3.2 watch that shows the page too. With none of that kind
+   * picture, so a 3.1 watch the page was opened from never draws the old
+   * look over a 3.2 watch that shows the page too. With none of that kind
    * showing it, the home's first device of the kind; with none of the kind
-   * at all, the Preview on device. Until the library is read, the device the
+   * at all, the device the page is drawn on (`watchId`). Until the library is read, the device the
    * picture is drawn on (`pictureOwnerOf`). The screen size follows the
    * device the title names (`pictureOwnerOf`); the catalog, the behaviour
-   * and the cameras stay the Preview on device's.
+   * and the cameras stay the device's it is drawn on.
    */
   screenLookVersion(screen: WatchScreen): string | null | undefined {
     const ref = this.item;
@@ -2716,10 +2715,10 @@ export class WaPageEditor extends LitElement {
    * else the home's first of the kind, else, as before the library is read,
    * `stageOwnerOf`. Its screen size sizes every picture of the page, the
    * stage's, the page picker's thumbnails and the inspector's tile
-   * pictures, so a page Chen's 42 mm watch is picked to preview but only
-   * Jesse's Ultra shows is drawn at the Ultra's size. The things that are
+   * pictures, so a page opened from Chen's 42 mm watch that only Jesse's
+   * Ultra shows is drawn at the Ultra's size. The things that are
    * not a picture (the catalog, the behaviour, the live states, the smart
-   * rule pick, the picks) stay the Preview on device's.
+   * rule pick, the picks) stay the device's it is drawn on (`watchId`).
    */
   pictureOwnerOf(kind: PreviewKind): OwnerSummary | undefined {
     const ref = this.item;
@@ -3452,7 +3451,8 @@ export class WaPageEditor extends LitElement {
   }
 
   /** What a quick menu slot can point at: the library's pages for this kind
-   * of device, by the id a menu knows them by, and the status pages and HTTP actions the preview device knows. */
+   * of device, by the id a menu knows them by, and the status pages and HTTP
+   * actions the preview device knows. */
   private quickMenuTargets(): MenuTargets {
     const catalog = this.pickerCatalog;
     const pages = this.lib.library === undefined ? [] : pagesOfKind(this.lib.library, this.previewKind).map((p) => ({ id: p.pageId, name: p.name }));
@@ -3620,8 +3620,8 @@ export class WaPageEditor extends LitElement {
   }
 
   /** The Add tile view, in the settings column in place of the page's or a
-   * tile's settings, so both pictures stay in view (`add-tile.ts`). Its
-   * head and body are the module's; the editor gives it the pictures' frame
+   * tile's settings, so the picture stays in view (`add-tile.ts`). Its
+   * head and body are the module's; the editor gives it the picture's frame
    * and the draft's undo. */
   private renderAddTileView(): TemplateResult | typeof nothing {
     const page = this.currentPage();

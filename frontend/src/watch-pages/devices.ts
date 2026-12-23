@@ -58,7 +58,7 @@ export function linkDevicesOf(owners: readonly OwnerSummary[], phones: boolean):
  * order, so the first name under the picture), else the home's first device
  * of that kind. Undefined with no device of the kind, or before the library
  * says who shows the page (`showing` undefined): the caller then draws on
- * the Preview on device.
+ * the device it reads from.
  */
 export function pictureOwnerId(devices: readonly LinkDevice[], kind: LinkDevice["kind"], showing: readonly string[] | undefined): string | undefined {
   if (showing === undefined) return undefined;

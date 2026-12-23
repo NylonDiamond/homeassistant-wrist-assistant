@@ -290,8 +290,9 @@ export interface LibraryItemCreateReply {
 }
 
 /** New page, or New status page: a page in the library that no device has
- * yet. A page is for one kind of device, `deviceKind`. `document` is a whole document of the kind holding the one new page,
- * as `library/item` would give it back. No record is written, so no
+ * yet. A page is for one kind of device, `deviceKind`. `document` is a whole
+ * document of the kind holding the one new page, as `library/item` would give
+ * it back. No record is written, so no
  * `watch_config/subscribe` event follows: read the summary again after it.
  * Administrators only. Refusals: `invalid` (a menu, another shape, other
  * than one page, a page with no kind, an id the library holds),

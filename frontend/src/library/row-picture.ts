@@ -169,7 +169,7 @@ function drawPage(input: PageRowPictureInput, width: number, iphone: boolean, lo
   if (phone !== undefined && input.homeMap !== undefined && isMapWatchPage(page)) {
     return html`<span class="lr-pic ph" style=${box} aria-hidden="true">${renderMapPageArt({ ...preview, homeMap: input.homeMap }, screen.width, height / s, s)}</span>`;
   }
-  // Each picture is its own screen's arrangement (`screens`).
+  // A page from before may hold a place per kind of device (`screens`).
   const layout = watchPreviewLayout(watchScreenPage(page, iphone ? "iphone" : "watch"), screen, { sideInset: watchPreviewSideInset(preview), topInset: watchPreviewTopInset(preview) });
   // Only what reaches onto the picture: a long page costs no more than a short one.
   const shown = layout.tiles.filter((t) => (layout.topInset + t.y) * s < height);

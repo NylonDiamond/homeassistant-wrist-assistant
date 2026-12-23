@@ -1208,14 +1208,12 @@ export function watchAddRefusal(document: WatchPagesDocument, pageId: string, en
 }
 
 /**
- * Add a built tile to a page: on each screen that draws it at the first
- * free place for its size, or with `last` after the screen's last tile
- * (`placeNewWatchTile`, which writes `gridRow` and
- * `gridCol`, and the page's `screens` when the two screens differ), appended
- * to `items` (made when the page has none). Refused, returning the very
- * document it was given, for every reason of `watchAddRefusal`. Only the
- * document, `pages`, the page and its `items` (and `screens`) are new
- * objects.
+ * Add a built tile to a page: at the first free place for its size, or with
+ * `last` after the page's last tile (`placeNewWatchTile`, which writes
+ * `gridRow` and `gridCol`), appended to `items` (made when the page has
+ * none). Refused, returning the very document it was given, for every reason
+ * of `watchAddRefusal`. Only the document, `pages`, the page and its `items`
+ * are new objects.
  */
 export function addWatchTile(document: WatchPagesDocument, pageId: string, tile: WatchPageTile, last = false): WatchPagesDocument {
   if (watchAddRefusal(document, pageId, tileEntityId(tile)) !== undefined) return document;
@@ -1229,8 +1227,8 @@ export function addWatchTile(document: WatchPagesDocument, pageId: string, tile:
 
 /** How `addNewWatchTile` adds. */
 export interface WatchTileAddOptions extends WatchEditOptions {
-  /** Place the tile after each screen's last tile, as the editor's Add
-   * tile does, not at the first free place. */
+  /** Place the tile after the page's last tile, as the editor's Add tile
+   * does, not at the first free place. */
   last?: boolean;
 }
 

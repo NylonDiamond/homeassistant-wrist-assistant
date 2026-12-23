@@ -26,6 +26,7 @@ import { newWatchPage, randomWatchId } from "../watch-pages/edit.js";
 import { newMapWatchPage } from "../watch-pages/map-page.js";
 import { type WatchPage, type WatchPagesDocument, isJsonObject, tileEntityId, tileKind, tileTarget, watchPageTiles } from "../watch-pages/model.js";
 import { addNewWatchTile } from "../watch-pages/tile-new.js";
+import type { HomeMapPageChoice } from "./editor-mode.js";
 import { type HomeMapDocument, type HomeMapFloor, homeMapFloorName, sameHomeMapId } from "./model.js";
 
 /** What a device's row says it gets. */
@@ -53,6 +54,19 @@ export function homeMapOnAPage(library: Pick<Library, "pages"> | undefined, doc:
     const id = tileEntityId(tile);
     return tileKind(id) === "home_map" && doc.floors.some((f) => sameHomeMapId(f.id, tileTarget(id)));
   }));
+}
+
+/** The pages a room's Tap opens menu lists, once per page id, in library
+ * order: the watch's and the iPhone's page of one id open from the same
+ * room. */
+export function homeMapPageChoices(library: Pick<Library, "pages">): HomeMapPageChoice[] {
+  const seen = new Set<string>();
+  return library.pages.flatMap((p) => {
+    const key = p.pageId.toUpperCase();
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ id: p.pageId, name: p.name }];
+  });
 }
 
 /** The name of a page Add page makes: Home map, or the floor's name on a
@@ -159,7 +173,7 @@ export class HomeMapPageStep {
     this.redraw();
     try {
       const document = homeMapPageDocument(device.kind, randomWatchId(), homeMapPageName(doc, floor), floor.id);
-      const made = await store.createItem("pages", document as unknown as LibraryObject);
+      const made = await store.createItem("pages", document as unknown as LibraryObject, device.kind);
       if (!made.ok) {
         this.notes.set(key, { kind: "err", text: `Not added. ${made.text}` });
         return;

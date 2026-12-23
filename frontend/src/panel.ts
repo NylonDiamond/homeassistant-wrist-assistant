@@ -12419,7 +12419,7 @@ export class WristAssistantPanel extends LitElement {
         // it. Only the entry may read import.meta.
         bundleUrl: import.meta.url,
         capable: this.homeMap,
-        onOpenPage: (pageId: string) => this.goTo(libraryItemPath("pages", pageId)),
+        onOpenPage: (itemId: string) => this.goTo(libraryItemPath("pages", itemId)),
         owners: this.owners,
         phones: this.phonePages,
         onLoaded: () => this.requestUpdate(),
@@ -12448,9 +12448,9 @@ export class WristAssistantPanel extends LitElement {
       onOpenItem: (id: string) => this.goTo(libraryItemPath(ref.kind, id, ref.from)),
       // It promises the order, which only the column has, whichever view is kept.
       onOpenBoard: (ownerId: string) => { noteBoardFocus(ref.kind, ownerId); this.goTo(listFocusPath(list, ownerId)); },
-      onOpenDesigner: (pageId: string, tileId: string, start?: DesignerStartWith) => {
+      onOpenDesigner: (itemId: string, tileId: string, start?: DesignerStartWith) => {
         this.designerStartWith = start === undefined || start === "blank" ? undefined : { tileId, how: start };
-        this.goTo(designerPath(pageId, tileId, ref.from));
+        this.goTo(designerPath(itemId, tileId, ref.from));
       },
     };
     if (ref.kind === "menus") return renderWatchMenusView(input);

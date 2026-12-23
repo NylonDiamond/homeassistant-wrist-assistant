@@ -334,8 +334,8 @@ export function libraryRouteOf(route: PanelRoute | undefined): LibraryItemRef | 
  * the complication editor (`designerPath`). */
 export const DESIGNER_SEGMENT = "designer";
 
-/** One Designer tile open in the complication editor, by its page's id and
- * its own. */
+/** One Designer tile open in the complication editor, by its page's id in
+ * the library and its own. */
 export interface DesignerRouteRef {
   pageId: string;
   tileId: string;

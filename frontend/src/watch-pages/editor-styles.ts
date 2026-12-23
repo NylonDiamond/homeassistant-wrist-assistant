@@ -133,26 +133,22 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   .pe-layout.pe-wide .pe-stage-area { flex: 1 1 0; min-height: 0; }
   .pe-layout.pe-wide .pe-stage-body { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
   .pe-layout.pe-wide .pe-stage-area > :not(.pe-stage-body) { flex: none; }
-  /* Beside the settings the two pictures stay in one row: Fit shrinks them
-     to the stage's width, and only the words under them could have pushed
-     one below the other. So a side narrows to its device at the least, and
-     its words wrap. */
+  /* Beside the settings Fit shrinks the picture to the stage's width. Its
+     side narrows to the device at the least, and the words under it wrap. */
   .pe-layout.pe-wide .lib-duo { flex-wrap: nowrap; justify-content: safe center; }
   .pe-layout.pe-wide .lib-duo-side { min-width: min-content; }
   /* The Screen 1 mark stands outside its device, 49px past its outer edge.
      A side holds that room, so the stage's edge never cuts the mark. */
-  .pe-layout.pe-wide .lib-duo-side.watch { padding-left: 49px; }
-  .pe-layout.pe-wide .lib-duo-side.iphone { padding-right: 49px; }
-  .pe-layout.pe-wide .lib-duo-side:only-child { padding-inline: 49px; }
+  .pe-layout.pe-wide .lib-duo-side { padding-inline: 49px; }
   .pe-layout.pe-wide .pe-screen-title { white-space: normal; }
-  /* Each picture stands in a frame (.pe-frame) and its page scrolls inside
+  /* The picture stands in a frame (.pe-frame) and its page scrolls inside
      it. Beside the settings the frame is as tall as the stage leaves it:
-     the row of pictures fills the stage's height, each side is held to
-     it, and the frame gives way to the lines under it, which keep their
+     the picture's row fills the stage's height, its side is held to it,
+     and the frame gives way to the lines under it, which keep their
      height. Fit sizes one screen of the device to that frame
      (STAGE_LINES_ROOM), and a zoom changes the drawing, never the frame.
      The frame reaches into its side's room for the Screen 1 mark, so its
-     sideways clip never cuts the mark. With Full page each picture
+     sideways clip never cuts the mark. With Full page the picture
      is as tall as its page and the stage scrolls. */
   .pe-layout.pe-wide .lib-duo.pe-framed { align-self: stretch; align-items: flex-start; }
   .pe-layout.pe-wide .lib-duo.pe-framed > .lib-duo-side { max-height: 100%; min-height: 0; }
@@ -161,9 +157,7 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
     position: relative; flex: 0 1 auto; min-height: 160px; overflow: hidden auto; overscroll-behavior: contain;
     scrollbar-width: thin; scrollbar-color: var(--wa-line-strong) transparent;
   }
-  .pe-layout.pe-wide .lib-duo-side.watch > .pe-frame { margin-left: -64px; padding-left: 64px; }
-  .pe-layout.pe-wide .lib-duo-side.iphone > .pe-frame { margin-right: -64px; padding-right: 64px; }
-  .pe-layout.pe-wide .lib-duo-side:only-child > .pe-frame { margin-inline: -64px; padding-inline: 64px; }
+  .pe-layout.pe-wide .lib-duo-side > .pe-frame { margin-inline: -64px; padding-inline: 64px; }
   /* While more of the page is below the frame's foot, the foot fades out. */
   .pe-frame[data-more] {
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent);
@@ -264,10 +258,10 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   /* Under the pointer, or reached by keyboard. Not after a click: the
      switch keeps focus then, and the hint stayed up until a click away. */
   .pe-tip:hover::after, .pe-tip:has(:focus-visible)::after { opacity: 1; visibility: visible; }
-  /* The stage, top to bottom: the help while Help is on, the devices in
-     the middle at the size Fit gives them (filling the box, stage-fit.ts),
-     each in its frame, then at the foot the dock, one bar that holds the
-     picked tile's states, the zoom, Live preview and Preview on. */
+  /* The stage, top to bottom: the help while Help is on, the device in
+     the middle at the size Fit gives it (filling the box, stage-fit.ts),
+     in its frame, then at the foot the dock, one bar that holds the
+     picked tile's states, the zoom and Live preview. */
   .canvas-card.lit .stage-area.pe-stage-area { position: relative; padding: 14px 12px 14px; gap: 8px; }
   /* A phone: the watch at its fit size needs every pixel of the width. */
   @container (max-width: 460px) {
@@ -283,9 +277,8 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   }
   .pe-try-pill > span { overflow: hidden; text-overflow: ellipsis; }
   .pe-try-pill > svg { flex: none; width: 13px; height: 13px; }
-  /* Under each picture: the title, the status line with its one button,
-     and "Not on the watch:" with a chip per tile Off there; then, under
-     the last picture, the link that adds a kind no device shows. */
+  /* The device's settings under More: its title, then Fit to screen and
+     Tile gap, or what a map page is there. */
   .pe-screen-lines { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 420px; text-align: center; }
   .pe-screen-title { font-size: 14px; font-weight: 600; color: var(--wa-ink); }
   .pe-screen-status { font-size: 12px; line-height: 1.4; color: var(--wa-muted); }
@@ -347,8 +340,8 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   .canvas-card.lit .stage-tools .pe-switch.pe-live > input:checked::after { transform: translateX(10px); }
   .canvas-card.lit .stage-tools .pe-tip::after { top: auto; bottom: calc(100% + 8px); }
   /* The dock: one floating bar at the stage's foot, in glass. First the
-     picked tile's states, then the zoom, Watch view, Live preview and
-     Preview on, a thin line between each group. It stays on one line:
+     picked tile's states, then the zoom, Watch view and Live
+     preview, a thin line between each group. It stays on one line:
      its words never wrap, a long tile name is cut short, and the states
      give way first, scrolling sideways (.pe-state-chips). It sticks to
      the foot of the window on a stacked editor, which scrolls as one

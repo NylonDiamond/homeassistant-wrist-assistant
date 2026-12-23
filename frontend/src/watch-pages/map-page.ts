@@ -59,7 +59,7 @@ export const WATCH_MAP_PAGE_WORDS = {
   watchNote: "The watch, and an iPhone app before map pages, draw the Home map tile in this look.",
   /** The Map card's line on the iPhone. */
   phoneNote: "The iPhone draws this floor or room as a live 3D map over the whole page: tap a device to run it, hold it for its controls, tap a room for its devices, two fingers to move and turn.",
-  /** The lines under each preview with Side by side. */
+  /** What the page is on its kind of device, under More in the page bar. */
   watchDifference: "The watch shows the Home map tile.",
   phoneDifference: "The whole page is the live 3D map.",
 } as const;

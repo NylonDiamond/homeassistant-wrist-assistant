@@ -203,7 +203,7 @@ export const editorStackStyles = css`
   .pb-set .ps-reset { align-self: flex-end; }
   .pb-tray .pb-more.pe-pg-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px; align-items: start; }
   /* Beside the settings, More opens over the stage: it is long, and a
-     stage pushed down by it would draw both devices small. */
+     stage pushed down by it would draw the device small. */
   .pe-layout.pe-wide .pe-pbar-w { position: relative; z-index: 9; }
   .pe-layout.pe-wide .pe-pbar-w:has(> .pb-tray[data-tray=more]) { border-radius: 16px 16px 0 0; }
   .pe-layout.pe-wide .pb-tray[data-tray=more] { position: absolute; left: -1px; right: -1px; top: 100%; max-height: min(72vh, 700px);

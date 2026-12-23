@@ -735,9 +735,8 @@ function whole(value: unknown, fallback: number, min: number): number {
 
 /** Where a tile sits in grid units, by its own fields. Placement is absolute:
  * nothing stops two tiles from overlapping, and the later one is drawn on
- * top. The fields are the watch screen's copy; a page with `screens` keeps
- * each screen's place there, so read one screen through `screenGeometry`,
- * or lay out `watchScreenPage`, whose tile fields are that screen's. */
+ * top. A page from before that holds `screens` is read as a page of one kind
+ * first (`pageAsKind`), whose tile fields are that kind's places. */
 export function tileGeometry(tile: WatchPageTile): { col: number; row: number; colSpan: number; rowSpan: number } {
   return {
     col: whole(tile.gridCol, 0, 0),

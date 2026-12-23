@@ -306,6 +306,16 @@ describe("the Home map tiles of the library's pages", () => {
     expect(homeMapOwnLookWords({ homeMapDevices: "all", homeMapGlow: false }, fixture())).toBe("Own look: every device, no glow");
   });
 
+  it("opens and saves each page by its library id, and says which kind a page is for when both kinds have one of the name", () => {
+    const tile = { id: "T1", entityId: `home_map.${FLOOR}`, colSpan: 6, rowSpan: 6 };
+    const split = { pages: {
+      X: { item: { id: "X", name: "Home", items: [tile] }, owners: [], page_id: "X", device_kind: "watch" },
+      Y: { item: { id: "X", name: "Home", items: [tile] }, owners: [], page_id: "X", device_kind: "iphone" },
+      Z: { item: { id: "Z", name: "Den", items: [tile] }, owners: [], page_id: "Z", device_kind: "iphone" },
+    } };
+    expect(homeMapTileUses(split as never, fixture()).map((u) => [u.itemId, u.pageName])).toEqual([["Z", "Den"], ["X", "Home (Watch)"], ["Y", "Home (Phone)"]]);
+  });
+
   it("takes every tile's own look away on a page, or says nothing changed", () => {
     const doc = { schemaVersion: 1, pages: [summary.pages.B.item] } as WatchPagesDocument;
     const next = homeMapPagesWithoutTileStyle(doc)!;

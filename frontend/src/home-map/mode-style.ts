@@ -184,7 +184,7 @@ export class HomeStylePanel {
     return html`<div class="hme-use">
       <i style=${`background:${homeTileGround(u.look, 0.2)}`}></i>
       <div><span>${u.pageName} · ${u.what} ${u.size}</span><small>${u.words}</small></div>
-      ${ctx.openPage === undefined ? nothing : html`<button type="button" class="hme-tb" @click=${() => ctx.openPage?.(u.pageId)}>Edit</button>`}
+      ${ctx.openPage === undefined ? nothing : html`<button type="button" class="hme-tb" @click=${() => ctx.openPage?.(u.itemId)}>Edit</button>`}
     </div>`;
   }
 
@@ -194,7 +194,7 @@ export class HomeStylePanel {
   private async useHomeStyleOnAll(ctx: HomeMapEditorContext, own: readonly HomeMapTileUse[]): Promise<void> {
     const hass = ctx.hass;
     if (hass === undefined || this.busy) return;
-    const pages = [...new Set(own.map((u) => u.pageId))];
+    const pages = [...new Set(own.map((u) => u.itemId))];
     const sure = await ctx.confirm({
       title: `Use the home style on ${homeMapCount(own.length, "tile")}?`,
       text: `Their own looks come off, so each draws the home style. ${pages.length === 1 ? "The page is" : `The ${pages.length} pages are`} saved for every watch and ${generalCopy("iPhone", "phone")} that shows ${pages.length === 1 ? "it" : "them"}. This cannot be undone here.`,
@@ -206,11 +206,11 @@ export class HomeStylePanel {
     this.message = undefined;
     ctx.redraw();
     let failed = 0;
-    for (const pageId of pages) {
+    for (const itemId of pages) {
       try {
-        const reply = await fetchLibraryItem(hass, "pages", pageId);
+        const reply = await fetchLibraryItem(hass, "pages", itemId);
         const next = homeMapPagesWithoutTileStyle(reply.document as WatchPagesDocument);
-        if (next !== undefined) await saveLibraryItem(hass, "pages", pageId, reply.revision, next as LibraryObject);
+        if (next !== undefined) await saveLibraryItem(hass, "pages", itemId, reply.revision, next as LibraryObject);
       } catch {
         failed += 1;
       }

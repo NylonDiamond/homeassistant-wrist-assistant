@@ -276,8 +276,8 @@ function commit(host: AddTileHost, view: AddTileView, add: WatchTileAdd, done: s
     host.requestUpdate();
     return false;
   }
-  // Last on every screen that draws it, as the stage's + Add tile spot
-  // shows; both pictures scroll to it once it is selected.
+  // Last on the page, as the stage's + Add tile spot shows; the picture
+  // scrolls to it once it is selected.
   const result = addNewWatchTile(host.document, host.pageId, add, { last: true });
   if (result.refusal !== undefined) {
     view.note = { tone: "err", text: watchAddRefusalText(result.refusal, name) };

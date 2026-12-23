@@ -7,8 +7,9 @@
 // again (all six look keys taken away, `withoutTileStyle`). The page is then
 // saved through the library as the page editor saves it.
 
-import type { LibrarySummary } from "../library/client.js";
-import { type WatchPage, type WatchPagesDocument, isJsonObject, tileEntityId, tileKind, tileTarget, watchPageId, watchPageName, watchPageTiles } from "../watch-pages/model.js";
+import { generalCopy } from "../device-platform.js";
+import type { DeviceKind, LibrarySummary } from "../library/client.js";
+import { type WatchPage, type WatchPagesDocument, isJsonObject, tileEntityId, tileKind, tileTarget, watchPageName, watchPageTiles } from "../watch-pages/model.js";
 import { HOME_MAP_TILE_STYLE_KEYS, tileHasOwnStyle, tileOptionsResolved, withoutTileStyle } from "./edit-ops.js";
 import { type HomeMapDocument, type HomeMapLook, type HomeMapStyle, homeMapFloorName, sameHomeMapId } from "./model.js";
 
@@ -25,7 +26,10 @@ export const HOME_MAP_LOOK_WORDS: Readonly<Record<HomeMapLook, { title: string; 
 
 /** One Home map tile of a library page. */
 export interface HomeMapTileUse {
-  pageId: string;
+  /** The page's id in the library, to open or save it by. */
+  itemId: string;
+  /** The page's name, with its kind of device when a page of the other kind
+   * has the same one. */
   pageName: string;
   tileId: string;
   /** "Home map 6×6", or the tile's room. */
@@ -58,9 +62,8 @@ export function homeMapOwnLookWords(tile: Readonly<Record<string, unknown>>, doc
 
 const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
-/** The Home map tiles of one page. */
-function usesOf(page: WatchPage, doc: HomeMapDocument | null | undefined): HomeMapTileUse[] {
-  const pageId = watchPageId(page);
+/** The Home map tiles of one page, `itemId` in the library. */
+function usesOf(itemId: string, page: WatchPage, pageName: string, doc: HomeMapDocument | null | undefined): HomeMapTileUse[] {
   return watchPageTiles(page).flatMap((tile) => {
     if (tileKind(tileEntityId(tile)) !== "home_map") return [];
     const record = tile as Readonly<Record<string, unknown>>;
@@ -72,8 +75,8 @@ function usesOf(page: WatchPage, doc: HomeMapDocument | null | undefined): HomeM
     const label = typeof tile.customLabel === "string" && tile.customLabel.trim() !== "" ? tile.customLabel.trim() : undefined;
     const what = label ?? (room?.name?.trim() ? `${room.name.trim()} only` : floor === undefined || (doc?.floors.length ?? 0) <= 1 ? "Home map" : homeMapFloorName(floor));
     return [{
-      pageId,
-      pageName: watchPageName(page),
+      itemId,
+      pageName,
       tileId: typeof tile.id === "string" ? tile.id : "",
       what,
       size,
@@ -86,12 +89,17 @@ function usesOf(page: WatchPage, doc: HomeMapDocument | null | undefined): HomeM
 
 /** Every Home map tile on the library's pages, page by page in name order. */
 export function homeMapTileUses(summary: Pick<LibrarySummary, "pages"> | undefined, doc: HomeMapDocument | null | undefined): HomeMapTileUse[] {
-  const pages = Object.values(summary?.pages ?? {})
-    .map((entry) => entry?.item)
-    .filter((item): item is WatchPage => isJsonObject(item));
+  const pages = Object.entries(summary?.pages ?? {}).flatMap(([itemId, entry]) => {
+    const page: unknown = entry?.item;
+    return isJsonObject(page) ? [{ itemId, page: page as WatchPage, name: watchPageName(page as WatchPage), kind: entry?.device_kind }] : [];
+  });
+  const kindWord = (kind: DeviceKind) => (kind === "iphone" ? generalCopy("iPhone", "Phone") : "Watch");
   return pages
-    .sort((a, b) => watchPageName(a).localeCompare(watchPageName(b)))
-    .flatMap((page) => usesOf(page, doc));
+    .sort((a, b) => a.name.localeCompare(b.name) || String(b.kind ?? "").localeCompare(String(a.kind ?? "")))
+    .flatMap(({ itemId, page, name, kind }) => {
+      const shared = kind !== undefined && pages.some((p) => p.name === name && p.kind !== undefined && p.kind !== kind);
+      return usesOf(itemId, page, shared ? `${name} (${kindWord(kind)})` : name, doc);
+    });
 }
 
 /** A library page's document with every Home map tile on it following the

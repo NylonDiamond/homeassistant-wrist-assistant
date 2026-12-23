@@ -1,5 +1,5 @@
 // The page editor's top bar: the page's name and its picker, the device chips,
-// Preview on, the hints, undo and redo, Save and the ··· menu.
+// the hints, undo and redo, Save and the ··· menu.
 //
 // Functions of the element (`EditorTopHost`), which hands the bar to the
 // panel's head (`head-bar.ts`) or draws it itself.

@@ -97,7 +97,7 @@ import { uiIcon } from "../ui-icons.js";
 import { fitFoldStyles, fitFolds } from "../watch-pages/fit-folds.js";
 import { formStyles, rangeFill } from "../form-styles.js";
 import { type HassLike, type OwnerSummary, fetchHomeMap, fetchHomeMapIfChanged, subscribeHomeMap } from "../ha-api.js";
-import { type Library, libraryItems } from "../library/model.js";
+import type { Library } from "../library/model.js";
 import type { IconProvider } from "../renderer.js";
 import { randomWatchId } from "../watch-pages/edit.js";
 import { watchCommandError } from "../watch-pages/save-note.js";
@@ -133,7 +133,7 @@ import {
   sameHomeMapSelection,
 } from "./editor-mode.js";
 import { type HomeMapDeviceEntry, homeMapDevices, homeMapTogglePick } from "./devices-model.js";
-import { HomeMapPageStep } from "./page-step.js";
+import { HomeMapPageStep, homeMapPageChoices } from "./page-step.js";
 import { hmeFloorThumb } from "./editor-parts.js";
 import { type HomeMapSaveState, HomeMapSession, homeMapUnsaved } from "./editor-session.js";
 import { editorStyles } from "./editor-styles.js";
@@ -715,12 +715,14 @@ export class WaHomeMapEditor extends LitElement {
   }
 
   /** The library's pages, for a room's Tap opens menu, from the one read
-   * the checklist's On a page follows (`page-step.ts`). A home without the
-   * library offers none. */
+   * the checklist's On a page follows (`page-step.ts`). A room names a page
+   * by its page id, which each device opens as its own kind's page: a
+   * watch's and an iPhone's page of one id are one choice. A home without
+   * the library offers none. */
   private libraryPages(): HomeMapPageChoice[] {
     const lib = this.pageStep.library;
     if (lib === undefined) return [];
-    if (this.pagesHeld?.lib !== lib) this.pagesHeld = { lib, pages: libraryItems(lib, "pages").map((p) => ({ id: p.id, name: p.name })) };
+    if (this.pagesHeld?.lib !== lib) this.pagesHeld = { lib, pages: homeMapPageChoices(lib) };
     return this.pagesHeld.pages;
   }
 
