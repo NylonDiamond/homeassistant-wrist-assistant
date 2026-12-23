@@ -5,10 +5,7 @@
 // The rare settings of a row (the icon's glow and When off, the name's design
 // and shadow, the state's shadow, the bar's border and shadow) stand under the
 // row's own Options, which opens them under it and is kept in the editor's view
-// state. The one More line of the old kind left is a Custom layout's Exact
-// place in the Look card's lead: which row carries it, when it stands open
-// because the part holds a value of its own, what it names, and how its open
-// state is kept.
+// state.
 //
 // Hold and slide is one arrow pad, in a card that starts folded: four
 // direction buttons around a small tile, and the picked direction's rows in
@@ -27,7 +24,6 @@ import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-
 import { watchHoldSlideMenus } from "../src/watch-pages/tile-settings-options.js";
 import {
   INSPECTOR_FOLD_MODULE,
-  MORE_FOLD_MODULE,
   renderTileInspector,
   slideArrowWords,
   slidePadDirection,
@@ -177,19 +173,6 @@ function inOrder(text: string, words: readonly string[]): void {
   expect([...order].sort((a, b) => a - b)).toEqual(order);
 }
 
-/** The words of a section's More line, or undefined when it has none. */
-function moreWords(text: string): string | undefined {
-  const m = /<button type="button" class="ts-more" data-more=[^>]*>\s*<span class="ts-more-w">(More|Fewer)<\/span>(?:<span class="ts-more-v">([^<]*)<\/span>)?/.exec(text);
-  return m === null ? undefined : m[2] === undefined ? m[1] : `${m[1]} ${m[2]}`;
-}
-
-/** The markup of the rare row wrapper holding `marker`, from its own tag. */
-function rareAround(text: string, marker: string): string {
-  const at = text.indexOf(marker);
-  if (at < 0) throw new Error(`no ${marker}`);
-  return text.slice(text.lastIndexOf(`<div class="ts-rare"`, at), at);
-}
-
 const drawn = (t: WatchPageTile, uiState?: Map<string, unknown>) => flat(renderTileInspector(tileHost(t, uiState).host));
 
 // ── rare rows ────────────────────────────────────────────────────────────
@@ -203,8 +186,6 @@ describe("the rare rows under each row's Options", () => {
     const cards = text.slice(text.indexOf(`<div class="ts-cards">`));
     expect(cards).not.toContain("ts-rare");
     expect(cards).not.toContain("ts-row-x");
-    // A tile with no layout of its own has no Exact place line either.
-    expect(moreWords(text)).toBeUndefined();
     for (const id of ["icon", "name", "state:valueLabel", "state:textSize", "state:bar"]) {
       expect(rowMoreWords(text, id), id).toBe("Options");
       expect(row(text, id), id).toContain(`class="link ts-row-more" aria-expanded=false`);
@@ -299,15 +280,10 @@ describe("a row being typed in", () => {
   });
 });
 
-describe("the More line", () => {
-  it("folds only in the top card, by CSS, and shows nowhere else", () => {
-    const sheet = tileSettingsStyles.cssText;
-    expect(sheet).toContain(".ts-top .ts-rare:not([data-shown]) { display: none; }");
-    expect(sheet).toMatch(/\.ts-top button\.ts-more \{/);
-    expect(sheet).toContain(".ts-rare { display: contents; }");
-    expect(sheet).toContain("button.ts-more { display: none; }");
-    expect(sheet).not.toContain("ts-groups .ts-rare");
-    expect(sheet).not.toContain("ts-groups button.ts-more");
+describe("the More line of the old kind", () => {
+  it("is gone: a row's own Options hold its rare settings", () => {
+    expect(drawn(tile("light.desk", LIGHT_AS_SAVED))).not.toMatch(/class="ts-(rare|more)"/);
+    expect(tileSettingsStyles.cssText).not.toMatch(/\.ts-rare\b|button\.ts-more\b(?!-)/);
   });
 });
 

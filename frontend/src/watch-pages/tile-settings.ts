@@ -286,7 +286,7 @@ import {
 } from "./picture-choice.js";
 import { type ArrangeBench, arrangeResetEdit, renderArrangeSection } from "./arrange-card.js";
 import { iconPhotoShown, renderIconPhoto, renderIconSource } from "./icon-photo-card.js";
-import { ARRANGE_LOOKS, arrangeLookOfKey, arrangeOffered } from "./arrange-model.js";
+import { ARRANGE_LOOKS, arrangeOffered } from "./arrange-model.js";
 import { normalizeTileArrange } from "./one-look/arrange.js";
 import { type FoldSpec, foldOpen, foldSwatch, openFold, renderFoldList } from "./fit-folds.js";
 import {
@@ -623,54 +623,6 @@ export function menuField(label: string, menu: WatchMenu, pick: (value: string) 
 /** A small text button beside a row, for a way back to a default. */
 export function linkButton(text: string, title: string, action: () => void): TemplateResult {
   return html`<button type="button" class="link ts-link" title=${title} @click=${action}>${text}</button>`;
-}
-
-// ── rare rows behind More ────────────────────────────────────────────────
-
-/** The fold memory's module for the More lines (`fold-memory.ts`). Every
- * More starts closed, so only an opened one is stored, per section. */
-export const MORE_FOLD_MODULE = "tile-settings-more";
-
-/** One rare row as its section's More line names it: its words and what it
- * holds now ("Font size", "Auto"); no value where the name says enough. */
-export interface RareRowWords {
-  name: string;
-  value?: string;
-}
-
-/** Whether a section's More is open, this visit or an earlier one. */
-function moreOpen(host: TileSettingsHost, section: string): boolean {
-  return sectionOpen(host.uiState, MORE_FOLD_MODULE, section, true);
-}
-
-/**
- * A rare row of a section, folded behind the section's More line while the
- * inspector stands fewer than four columns (pure CSS, `.ts-rare`). It is
- * shown while the More is open, and always while it holds a value of its
- * own (`changed`): a changed row never folds. The wrapper is drawn either
- * way, so a row that turns changed while it is typed in keeps its field,
- * and a row whose box is typed in counts as changed until the box is left
- * (`rareTyped`), so one cleared back to its default keeps its field too.
- */
-export function rareRow(host: TileSettingsHost, section: string, changed: boolean, body: TemplateResult | typeof nothing): TemplateResult {
-  return html`<div class="ts-rare" ?data-shown=${changed || moreOpen(host, section)}>${body}</div>`;
-}
-
-/**
- * The More line at the foot of a section: "More" and the folded rows' names
- * with their values, "Fewer" while it is open. Nothing when no row of the
- * section folds (every rare row changed, or none drawn). Shown only while
- * the inspector stands fewer than four columns (CSS); its open state is kept
- * per section across tiles and reloads (`fold-memory.ts`).
- */
-export function moreLine(host: TileSettingsHost, section: string, folded: readonly RareRowWords[]): TemplateResult | typeof nothing {
-  if (folded.length === 0) return nothing;
-  const open = moreOpen(host, section);
-  const words = folded.map((r) => (r.value === undefined ? r.name : `${r.name}: ${r.value}`)).join(", ");
-  return html`<button type="button" class="ts-more" data-more=${section} aria-expanded=${open ? "true" : "false"}
-    title=${open ? "Fold these rows away again" : `Show ${words}`}
-    @click=${() => { setSectionOpen(host.uiState, MORE_FOLD_MODULE, section, !open, true); host.requestUpdate(); }}>
-    <span class="ts-more-w">${open ? "Fewer" : "More"}</span>${open ? nothing : html`<span class="ts-more-v">${words}</span>`}</button>`;
 }
 
 // ── several tiles picked ─────────────────────────────────────────────────
@@ -5320,14 +5272,6 @@ export const tileSettingsStyles = css`
     .ts-top .ts-arr-side .ts-arr-looks .pc-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .ts-top .ts-arr-side .ts-arr-looks .pc-size-large .pc-pic { width: 100%; }
   }
-  .ts-top .ts-rare:not([data-shown]) { display: none; }
-  .ts-top button.ts-more {
-    display: flex; align-items: baseline; gap: 8px; min-width: 0; margin: 4px 0 0; padding: 4px 2px;
-    border: 0; background: none; cursor: pointer; font: inherit; font-size: 12px; text-align: left; color: var(--wa-muted);
-  }
-  .ts-top button.ts-more:hover { color: var(--wa-ink); }
-  .ts-top button.ts-more:focus-visible { outline: none; box-shadow: var(--wa-ring); border-radius: 6px; }
-
   /* The cards under it: as many columns as the inspector's width holds, each
      card whole, in reading order, and the inspector scrolls as one. */
   /* The cards are the inspector's own grid items. */
@@ -5646,11 +5590,6 @@ export const tileSettingsStyles = css`
      Reset in the groups, so it is not drawn twice. */
   .ts-groups .ts-reset { display: none; }
 
-  /* Rare rows (\`rareRow\`) and a More line (\`moreLine\`) fold only in the top
-     card's Custom layout. */
-  .ts-rare { display: contents; }
-  button.ts-more { display: none; }
-  .ts-group + .ts-rare > .ts-group, .ts-rare + .ts-group { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--wa-line); }
   /* Hold and slide as one arrow pad (\`renderHoldSlide\`): the four
      directions around a small tile on its color, each with what it does,
      quiet while it does nothing and blue while it does something; the
@@ -5685,8 +5624,6 @@ export const tileSettingsStyles = css`
     .ts-pad-tile { width: 64px; height: 44px; }
     button.ts-slide-arr { padding: 5px 4px; }
   }
-  .ts-more-w { flex: none; font-weight: 500; color: var(--ts-blue); }
-  .ts-more-v { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* The line that stands where rows that do nothing were. */
   .ts-body .hint.ts-gone { margin: 2px 0 0; color: var(--wa-muted); font-style: normal; }
 
