@@ -25,6 +25,7 @@ import {
 } from "./page-moves.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, type WatchScreen, WATCH_GRID_COLUMNS, WATCH_GRID_SPACING, tileEntityId, tileGeometry, tileKind, watchPageTiles } from "./model.js";
 import { setWatchPageFitToScreen } from "./page-settings-model.js";
+import { resolvePageStyles, resolveTileStyles } from "./page-styles.js";
 import { type WatchPagePreviewInput, watchFitHeight, watchPreviewSideInset } from "./preview.js";
 import { watchTileControl, watchTileHasControl } from "./tile-control-model.js";
 import { WATCH_TILE_DEFAULTS } from "./tile-new.js";
@@ -43,7 +44,9 @@ export function pageScreenRows(input: Pick<WatchPagePreviewInput, "screen" | "pa
   return Math.max(1, Math.floor((watchFitHeight(whole, page) + WATCH_GRID_SPACING) / (unit + WATCH_GRID_SPACING)));
 }
 
-/** What the rules need to know of a tile besides its place. */
+/** What the rules need to know of a tile besides its place. `tile` is one with
+ * the page's and its kind's looks on it: a slider set for every light makes a
+ * light as tall as a slider asks for. */
 function traitsOf(tile: WatchPageTile, id: string, states: Readonly<Record<string, HassEntityState>> | undefined) {
   const control = watchTileHasControl(tile, states) ? watchTileControl(tile) : "button";
   const group = typeof tile.groupId === "string" && tile.groupId !== "" ? tile.groupId.toUpperCase() : undefined;
@@ -58,7 +61,7 @@ function traitsOf(tile: WatchPageTile, id: string, states: Readonly<Record<strin
 /** The page as the rules read it. `rows` is `pageScreenRows`. */
 export function movePageOf(page: WatchPage, device: WatchScreen, rows: number, states?: Readonly<Record<string, HassEntityState>>): MovePage {
   const ids = watchTileMoveIds(page);
-  const tiles: MoveTile[] = watchPageTiles(page).map((tile, index) => ({ ...traitsOf(tile, ids[index]!, states), ...tileGeometry(tile) }));
+  const tiles: MoveTile[] = watchPageTiles(resolvePageStyles(page)).map((tile, index) => ({ ...traitsOf(tile, ids[index]!, states), ...tileGeometry(tile) }));
   return { device, rows, one: fitsOnScreen(page, device), tiles };
 }
 
@@ -122,11 +125,11 @@ export function openSpots(on: MovePage, lastRow: number): OpenSpot[] {
 /** The new tile as the rules take it. A tile that came with a size of its own
  * (a designer tile, a Home map, one taken from another page) asks for that
  * size; a plain new one takes its kind's. */
-function newTileOf(tile: WatchPageTile, states: Readonly<Record<string, HassEntityState>> | undefined, keepSize: boolean): MoveNewTile {
+function newTileOf(tile: WatchPageTile, page: WatchPage, states: Readonly<Record<string, HassEntityState>> | undefined, keepSize: boolean): MoveNewTile {
   const g = tileGeometry(tile);
   const plain = WATCH_TILE_DEFAULTS.tile;
   const own = keepSize || g.colSpan !== plain.colSpan || g.rowSpan !== plain.rowSpan;
-  return { ...traitsOf(tile, moveIdOf(typeof tile.id === "string" ? tile.id : ""), states), ...(own ? { colSpan: g.colSpan, rowSpan: g.rowSpan } : {}) };
+  return { ...traitsOf(resolveTileStyles(tile, page), moveIdOf(typeof tile.id === "string" ? tile.id : ""), states), ...(own ? { colSpan: g.colSpan, rowSpan: g.rowSpan } : {}) };
 }
 
 export type AddAt = MovePlace | { x: number; y: number } | "end" | undefined;
@@ -137,6 +140,8 @@ export interface PlacedAdd {
   document?: WatchPagesDocument;
   /** The same with the page made to scroll, when it is full. */
   scrolling?: WatchPagesDocument;
+  /** What the rules made of the last tile. Undefined when there was none. */
+  result?: MoveResult;
 }
 
 /**
@@ -156,13 +161,14 @@ export function placeAddedTiles(
   const ids = watchTileMoveIds(nextPage);
   const added = watchPageTiles(nextPage).filter((tile, index) => !had.has(ids[index]!) && typeof tile.id === "string" && tile.id !== "");
   if (added.length === 0) return { document: next };
+  let result: MoveResult | undefined;
   const run = (page: MovePage): { places: Record<string, MovePlace>; full: boolean } => {
     let now = page;
     let places: Record<string, MovePlace> = {};
     let at = options.at;
     for (const tile of added) {
-      const asks = newTileOf(tile, options.states, options.keepSize === true);
-      const result = movePage(now, { do: "add", tile: asks, ...(at === undefined ? {} : { at }) });
+      const asks = newTileOf(tile, nextPage, options.states, options.keepSize === true);
+      result = movePage(now, { do: "add", tile: asks, ...(at === undefined ? {} : { at }) });
       at = undefined;
       if (result.how === "full") return { places, full: true };
       if (!moveChanges(result)) continue;
@@ -172,10 +178,11 @@ export function placeAddedTiles(
     return { places, full: false };
   };
   const got = run(on);
-  if (!got.full) return { document: setWatchTilePlaces(next, pageId, got.places) };
+  const said = result === undefined ? {} : { result };
+  if (!got.full) return { document: setWatchTilePlaces(next, pageId, got.places), ...said };
   const wide = run({ ...on, one: false });
-  if (wide.full) return {};
-  return { scrolling: setWatchPageFitToScreen(setWatchTilePlaces(next, pageId, wide.places), pageId, false, on.device) };
+  if (wide.full) return said;
+  return { ...said, scrolling: setWatchPageFitToScreen(setWatchTilePlaces(next, pageId, wide.places), pageId, false, on.device) };
 }
 
 // ── the words ────────────────────────────────────────────────────────────
@@ -200,6 +207,14 @@ export function dropWords(planned: PlannedMove, on: MovePage, options: { ids: re
     case "beside": return "Sit beside it";
     default: return "Put it here";
   }
+}
+
+/** The words beside the pointer while a device is carried in from Add a tile,
+ * `result` being what a drop here would do, or undefined off the page. */
+export function addWords(result: MoveResult | undefined): string {
+  if (result === undefined) return "Drop it on the page";
+  if (result.how === "full") return "This screen is full";
+  return result.how === "line" ? "A row of its own" : result.how === "beside" ? "Sit beside it" : "Put it here";
 }
 
 /** The words beside the pointer while an edge or the corner is pulled. */

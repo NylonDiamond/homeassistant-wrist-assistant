@@ -1,4 +1,4 @@
-// The Add tile dialog's list without the dialog: which entities it offers,
+// Add a tile's list without the view: which entities it offers,
 // that it ranks with the panel's entity search, that a fresh `hass` with new
 // state values hands back the very same rows (so the list neither jumps nor
 // loses its highlight while Home Assistant ticks), the paging, the
@@ -7,13 +7,12 @@
 import { describe, expect, it } from "vitest";
 import type { HassEntityState } from "../src/ha-api.js";
 import {
-  WATCH_ADD_ADDED_TEXT,
+  WATCH_ADD_BUSY_TEXT,
+  WATCH_ADD_FULL_TEXT,
   WATCH_ADD_GROUPS,
   WATCH_ADD_GROUP_TITLES,
   WATCH_ADD_KIND_WORDS,
   WATCH_ADD_ROWS,
-  WATCH_ADD_SHELF,
-  WATCH_ADD_SHELF_MORE,
   WATCH_ADD_VIEW_WORDS,
   WATCH_APP_ADD_BUTTONS,
   WatchAddListCache,
@@ -21,17 +20,17 @@ import {
   watchAppAdd,
   watchAppAddBlockedText,
   watchAddEmptyText,
-  watchAddHighlightIndex,
+  watchAddFirstOpen,
+  watchAddKindFirst,
   watchAddCardFinds,
   watchAddMoreText,
   watchAddOnPageText,
-  watchAddShelfCount,
-  watchAddNextOpen,
   watchAddPool,
   watchAddRefusalText,
   watchAddResults,
   watchAddRowCount,
   watchAddStep,
+  watchAddStepTo,
   watchAddedCountText,
   watchLeftOutText,
 } from "../src/watch-pages/add-tile-list.js";
@@ -274,14 +273,6 @@ describe("paging and the highlight", () => {
     expect(watchAddRowCount(0, 60, -1)).toBe(0);
   });
 
-  it("keeps the highlight on its entity, else the first row", () => {
-    const rows = [{ entityId: "a.a" }, { entityId: "b.b" }, { entityId: "c.c" }] as never[];
-    expect(watchAddHighlightIndex(rows, undefined)).toBe(0);
-    expect(watchAddHighlightIndex(rows, "c.c")).toBe(2);
-    expect(watchAddHighlightIndex(rows, "gone.gone")).toBe(0);
-    expect(watchAddHighlightIndex([], "a.a")).toBe(-1);
-  });
-
   it("moves the highlight inside the list, without wrapping", () => {
     expect(watchAddStep(0, 1, 3)).toBe(1);
     expect(watchAddStep(2, 1, 3)).toBe(2);
@@ -290,12 +281,32 @@ describe("paging and the highlight", () => {
     expect(watchAddStep(-1, 1, 0)).toBe(-1);
   });
 
-  it("goes on to the next row that can still be added after an add", () => {
-    const rows = ["a.a", "b.b", "c.c", "d.d"].map((entityId) => ({ entityId })) as never[];
-    const added = new Set(["c.c"]);
-    expect(watchAddNextOpen(rows, 1, (id) => id === "b.b" || added.has(id))).toBe(3);
-    expect(watchAddNextOpen(rows, 3, (id) => id === "d.d" || added.has(id))).toBe(1);
-    expect(watchAddNextOpen(rows.slice(0, 1), 0, () => true)).toBe(0);
+  it("goes by the columns the rows stand in, up and down to the nearest, left and right one on", () => {
+    // Three to a row, then a row of two, then a wide line.
+    const boxes = [[0, 0], [100, 0], [200, 0], [0, 50], [100, 50], [0, 100]].map(([left, top], i) => ({ left: left!, top: top!, width: i === 5 ? 300 : 90 }));
+    expect(watchAddStepTo("ArrowDown", 1, boxes)).toBe(4);
+    expect(watchAddStepTo("ArrowDown", 2, boxes)).toBe(4);
+    expect(watchAddStepTo("ArrowDown", 3, boxes)).toBe(5);
+    expect(watchAddStepTo("ArrowDown", 5, boxes)).toBe(5);
+    expect(watchAddStepTo("ArrowUp", 5, boxes)).toBe(4);
+    expect(watchAddStepTo("ArrowUp", 4, boxes)).toBe(1);
+    expect(watchAddStepTo("ArrowRight", 2, boxes)).toBe(3);
+    expect(watchAddStepTo("ArrowLeft", 0, boxes)).toBe(0);
+    expect(watchAddStepTo("ArrowDown", 0, [])).toBe(-1);
+  });
+
+  it("gives Enter the first that is not on the page, and never one that is", () => {
+    const rows = ["a.a", "b.b", "c.c"].map((entityId) => ({ entityId })) as never[];
+    expect(watchAddFirstOpen(rows, new Set(["a.a"]))).toBe(1);
+    expect(watchAddFirstOpen(rows, new Set(["a.a", "b.b", "c.c"]))).toBe(-1);
+  });
+
+  it("puts a kind before the devices when its name starts with what is typed and no device's does", () => {
+    const rows = [{ name: "Kitchen spacer light" }] as never[];
+    expect(watchAddKindFirst("spac", ["Spacer"], rows)).toBe(true);
+    expect(watchAddKindFirst("kit", ["Spacer"], rows)).toBe(false);
+    expect(watchAddKindFirst("spac", ["Spacer"], [{ name: "Spacious room" }] as never[])).toBe(false);
+    expect(watchAddKindFirst("", ["Spacer"], [])).toBe(false);
   });
 });
 
@@ -329,6 +340,7 @@ describe("words", () => {
     expect(watchAddMoreText(12)).toBe("Show 12 more");
     expect(watchAddMoreText(60)).toBe("Show 60 more");
     expect(watchAddMoreText(240)).toBe("Show 60 more (240 left)");
+    expect(watchAddMoreText(46, 24)).toBe("Show 24 more (46 left)");
   });
 
   it("says why the list is empty, naming an entity that is on the page already", () => {
@@ -561,7 +573,7 @@ describe("the view's groups", () => {
   });
 
   it("say plain words, with no dash", () => {
-    for (const text of [...Object.values(WATCH_ADD_GROUP_TITLES), ...Object.values(WATCH_ADD_VIEW_WORDS), WATCH_ADD_ADDED_TEXT]) {
+    for (const text of [...Object.values(WATCH_ADD_GROUP_TITLES), ...Object.values(WATCH_ADD_VIEW_WORDS), WATCH_ADD_FULL_TEXT, WATCH_ADD_BUSY_TEXT]) {
       expect(text).not.toMatch(/[–—]| - /);
     }
     expect(WATCH_ADD_VIEW_WORDS.title).toBe("Add a tile");
@@ -596,25 +608,5 @@ describe("what a card says about the page", () => {
     expect(watchAddOnPageText(1, true)).toBe("On the page");
     expect(watchAddOnPageText(1, false)).toBe("1 on the page");
     expect(watchAddOnPageText(2, false)).toBe("2 on the page");
-    expect(WATCH_ADD_ADDED_TEXT).toBe("Added");
-  });
-});
-
-describe("the shelf of device cards", () => {
-  it("is seven cards and the card that says how many are left", () => {
-    expect(WATCH_ADD_SHELF).toBe(7);
-    expect(watchAddShelfCount(98, WATCH_ADD_SHELF, -1)).toBe(7);
-    expect(watchAddShelfCount(5, WATCH_ADD_SHELF, -1)).toBe(5);
-  });
-
-  it("draws one card left over, never a card that says 1 more", () => {
-    expect(watchAddShelfCount(8, WATCH_ADD_SHELF, -1)).toBe(8);
-    expect(watchAddShelfCount(9, WATCH_ADD_SHELF, -1)).toBe(7);
-  });
-
-  it("grows by Show more, and far enough to hold the highlighted card", () => {
-    expect(watchAddShelfCount(98, WATCH_ADD_SHELF + WATCH_ADD_SHELF_MORE, -1)).toBe(31);
-    expect(watchAddShelfCount(98, WATCH_ADD_SHELF, 40)).toBe(41);
-    expect(watchAddShelfCount(98, WATCH_ADD_SHELF, 96)).toBe(98);
   });
 });

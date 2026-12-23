@@ -1,0 +1,383 @@
+// Add a tile's devices: the home's rooms on their floors, the page's own room
+// first, and the answer to a search. Each device is a row with the tile's
+// symbol in its color, its name, and a plus, or a check once this visit has
+// added it; a click on a checked row takes the tile out again.
+//
+// The search is a combobox over all of it. Enter adds the first match and
+// clears the search for the next one; with the arrow keys on a row, Enter adds
+// that one or takes it out. While nothing is searched the arrows go by the
+// columns the rows stand in, up to the page's room and down to the last.
+
+import { type TemplateResult, html, nothing, svg } from "lit";
+import { guard } from "lit/directives/guard.js";
+import type { CameraFraming } from "../ha-api.js";
+import { uiIcon } from "../ui-icons.js";
+import {
+  type WatchAddCandidate,
+  type WatchAddPool,
+  WATCH_ADD_ON_PAGE_TEXT,
+  WATCH_ADD_ROWS,
+  WATCH_ADD_VIEW_WORDS,
+  watchAddEmptyText,
+  watchAddFirstOpen,
+  watchAddMoreText,
+  watchAddResults,
+  watchAddRowCount,
+  watchAddStepTo,
+  watchLeftOutText,
+} from "./add-tile-list.js";
+import {
+  type AddRoom,
+  type AddRooms,
+  WATCH_ADD_ROOM_MORE,
+  WATCH_ADD_ROOM_ROWS,
+  watchAddRoomCount,
+  watchAddRoomList,
+  watchAddRoomName,
+  watchAddRooms,
+  watchAddUnavailable,
+  watchPageRoom,
+} from "./add-tile-rooms.js";
+import { type AddOffer, type AddTileView, type AddTileViewHost, addOffer, addedHere, hideOffer, offerEvents, showOffer, takeOutEntity } from "./add-tile-visit.js";
+import { watchCameraRows, watchHiddenCameraIds } from "./camera-live.js";
+import { type AddTileHost, type TileSettingsHost, extendHost, hostDevice } from "./editor-host.js";
+import { parseTileColor, tileEntityId, tileInkColor, tileKind, tileKindLabel, watchPageTiles } from "./model.js";
+import { detectCameraRatio } from "./special-settings.js";
+import { watchEntityAddFromHass, watchEntityDefaults, watchEntityLabel } from "./tile-new.js";
+
+// ── a device ─────────────────────────────────────────────────────────────
+
+/** Each list of camera rows' hidden entities, built once per list so the
+ * pool cache sees the same set while nothing changed. */
+const hiddenByRows = new WeakMap<readonly CameraFraming[], { key: number; hidden: ReadonlySet<string> }>();
+
+/** A camera's other streams, left out of the list: each camera is one row,
+ * its SD stream. Undefined until the integration has listed the cameras. */
+function hiddenCameras(host: AddTileHost): ReadonlySet<string> | undefined {
+  const rows = watchCameraRows(host.hass, () => host.requestUpdate());
+  if (rows === undefined) return undefined;
+  // Built again only when the rows or the set of entities change.
+  const key = Object.keys(host.hass.states ?? {}).length;
+  const cached = hiddenByRows.get(rows);
+  if (cached !== undefined && cached.key === key) return cached.hidden;
+  const hidden = watchHiddenCameraIds(rows, host.hass.states ?? {});
+  hiddenByRows.set(rows, { key, hidden });
+  return hidden;
+}
+
+/** The name a row shows: the label the tile will store (the friendly name,
+ * else the object id made readable). */
+function rowName(c: WatchAddCandidate): string {
+  return watchEntityLabel(c.entityId, c.name === c.entityId ? undefined : c.name);
+}
+
+/** A device as something to add. On a page that has a tile of its name already
+ * the new one says its room too. */
+function deviceOffer(host: AddTileHost, c: WatchAddCandidate): AddOffer {
+  const name = rowName(c);
+  return {
+    key: c.entityId,
+    label: name,
+    name,
+    said: `Added ${name}.`,
+    add: () => {
+      const add = watchEntityAddFromHass(host.hass, c.entityId);
+      const taken = watchPageTiles(host.page).map((t) => (typeof t.customLabel === "string" ? t.customLabel : ""));
+      const own = watchAddRoomName(name, taken, c.area);
+      return { kind: "entity", ...add, ...(own === name ? {} : { friendlyName: own }) };
+    },
+    after: () => { if (tileKind(c.entityId) === "camera") detectNewCameraRatio(host, c.entityId); },
+  };
+}
+
+/** A camera just added gets its ratio and size from its snapshot, as
+ * Detect camera ratio in its Camera card does, as an undo step of its own.
+ * A snapshot that does not load leaves the tile as it was added. */
+export function detectNewCameraRatio(host: AddTileHost, entityId: string): void {
+  const tile = watchPageTiles(host.page).find((t) => tileEntityId(t) === entityId);
+  const tileId = tile?.id;
+  if (typeof tileId !== "string") return;
+  const find = () => watchPageTiles(host.page).find((t) => t.id === tileId) ?? tile!;
+  const at = extendHost<AddTileHost, Pick<TileSettingsHost, "tileId" | "tile">>(host, { tileId: () => tileId, tile: find });
+  void detectCameraRatio(at as unknown as TileSettingsHost, tileId);
+}
+
+/** The tile a row will make, small: its symbol on its color, or a dot when
+ * there is no symbol to draw. */
+function tileChip(host: AddTileHost, c: WatchAddCandidate): TemplateResult {
+  const look = watchEntityDefaults(watchEntityAddFromHass({ states: host.hass.states }, c.entityId), host.page);
+  const color = parseTileColor(look.color);
+  const ink = tileInkColor(color, "#8E8E93");
+  const px = 17;
+  const glyph = look.icon === undefined ? undefined : host.icons.render(look.icon, px, "#ffffff");
+  return html`<span class="at-chip" style=${`--k:${ink}`}>
+    <svg width=${px} height=${px} viewBox=${`0 0 ${px} ${px}`} aria-hidden="true">${glyph
+      ?? svg`<circle cx=${px / 2} cy=${px / 2} r=${px / 5} fill="#ffffff" />`}</svg>
+  </span>`;
+}
+
+// ── the list ─────────────────────────────────────────────────────────────
+
+/** One thing the keys can be on: a device, or a room's Show more. */
+type Option =
+  | { id: string; c: WatchAddCandidate }
+  | { id: string; more: () => void };
+
+/** The id of an entity's row, for `aria-activedescendant`. Entity ids are
+ * letters, digits, `_` and one dot, all fine in an id. */
+const optionId = (entityId: string): string => `at-o-${entityId}`;
+
+/** The devices as the view shows them now. */
+export interface AddDevices {
+  searching: boolean;
+  /** The search's answer, best first; none while nothing is searched. */
+  results: readonly WatchAddCandidate[];
+  pool: WatchAddPool;
+  options: readonly Option[];
+  /** The option the arrow keys are on, or -1. */
+  at: number;
+  onPage: ReadonlySet<string>;
+  body: TemplateResult;
+}
+
+/** A search's rows over the devices left to add and the page's own, ranked
+ * as one list. Made again only when the pool or the search changes. */
+const answers = new WeakMap<WatchAddPool, { query: string; kind: string; room: string | undefined; rows: WatchAddCandidate[] }>();
+
+function answerOf(pool: WatchAddPool, query: string, kind: string, room: string | undefined): WatchAddCandidate[] {
+  const held = answers.get(pool);
+  if (held !== undefined && held.query === query && held.kind === kind && held.room === room) return held.rows;
+  const rows = watchAddResults([...pool.candidates, ...pool.onPage], query, kind, room);
+  answers.set(pool, { query, kind, room, rows });
+  return rows;
+}
+
+/** The rooms of a pool, made again only when the home or the filter changed. */
+const roomLists = new WeakMap<WatchAddPool, { kind: string; room: string | undefined; floors: unknown; rooms: AddRooms; under: Map<string, string> }>();
+
+function roomsOf(pool: WatchAddPool, host: AddTileHost, kind: string, room: string | undefined): { rooms: AddRooms; under: Map<string, string> } {
+  const { floors } = host.hass;
+  const held = roomLists.get(pool);
+  if (held !== undefined && held.kind === kind && held.room === room && held.floors === floors) return held;
+  const rooms = watchAddRooms(kind === "" ? pool.candidates : pool.candidates.filter((c) => c.kind === kind), host.hass, room);
+  const made = { kind, room, floors, rooms, under: new Map(watchAddRoomList(rooms).flatMap((r) => [...toldApart(r.rows)])) };
+  roomLists.set(pool, made);
+  return made;
+}
+
+/** What tells a room's devices of one name apart: the kind, or the id where the
+ * kind is the same too. */
+function toldApart(rows: readonly WatchAddCandidate[]): Map<string, string> {
+  const byName = new Map<string, WatchAddCandidate[]>();
+  for (const c of rows) {
+    const name = rowName(c).toLowerCase();
+    byName.set(name, [...(byName.get(name) ?? []), c]);
+  }
+  const out = new Map<string, string>();
+  for (const same of byName.values()) {
+    if (same.length < 2) continue;
+    const kindOf = (c: WatchAddCandidate) => tileKindLabel(tileKind(c.entityId));
+    const kinds = new Set(same.map(kindOf));
+    for (const c of same) out.set(c.entityId, kinds.size === same.length ? kindOf(c) : c.entityId);
+  }
+  return out;
+}
+
+/** The devices, drawn. `hint` is what an empty list says in place of its own
+ * words, `""` for nothing. */
+export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (searching: boolean) => string | undefined): AddDevices {
+  const tiles = watchPageTiles(host.page);
+  const onPage = new Set(tiles.map(tileEntityId));
+  const keep = new Set(addedHere(host, view).map((a) => a.entityId));
+  const pool = view.cache.poolFor({ hass: host.hass, onPage, keep, hidden: hiddenCameras(host) });
+  view.pageRoom ??= watchPageRoom(host.page, host.hass) ?? null;
+  const roomId = view.pageRoom ?? undefined;
+  const area = roomId === undefined ? undefined : host.hass.areas?.[roomId]?.name ?? undefined;
+  const searching = view.query.trim() !== "";
+  const states = host.hass.states ?? {};
+  const options: Option[] = [];
+
+  const row = (c: WatchAddCandidate, under: string | undefined): TemplateResult => {
+    const id = optionId(c.entityId);
+    const there = onPage.has(c.entityId);
+    const hl = view.highlighted === id;
+    const name = rowName(c);
+    const gone = watchAddUnavailable(states[c.entityId]);
+    const label = [name, tileKindLabel(tileKind(c.entityId)), searching ? c.area : undefined, gone, there ? WATCH_ADD_ON_PAGE_TEXT : undefined].filter(Boolean).join(", ");
+    const on = offerEvents(host, view, () => deviceOffer(host, c), () => watchPageTiles(host.page).some((t) => tileEntityId(t) === c.entityId), () => pressDevice(host, view, c));
+    const second = gone === undefined ? under : under === undefined ? gone : `${gone} · ${under}`;
+    return html`<button type="button" role="option" tabindex="-1" id=${id} class="at-row ${hl ? "hl" : ""} ${there ? "on" : ""} ${gone === undefined ? "" : "gone"}"
+      aria-selected=${there ? "true" : "false"} aria-label=${label} title=${`${name}${c.area ? `, ${c.area}` : ""} (${c.entityId})`}
+      @mousedown=${(e: MouseEvent) => e.preventDefault()}
+      @pointerdown=${on.down} @pointermove=${on.move} @pointerleave=${on.leave} @click=${on.click}>
+      ${tileChip(host, c)}
+      <span class="at-row-t"><span class="at-row-name">${name}</span>${second === undefined ? nothing : html`<span class="at-row-sub">${second}</span>`}</span>
+      <span class="at-mark" aria-hidden="true">${uiIcon(there ? "check" : "plus")}</span>
+    </button>`;
+  };
+  const more = (id: string, left: number, step: number, where: string, press: () => void): TemplateResult => {
+    options.push({ id, more: press });
+    const words = watchAddMoreText(left, step);
+    return html`<button type="button" role="option" tabindex="-1" id=${id} class="at-more ${view.highlighted === id ? "hl" : ""}" aria-selected="false"
+      aria-label=${where === "" ? words : `${words} in ${where}`}
+      @mousedown=${(e: MouseEvent) => e.preventDefault()} @click=${press}>${words}</button>`;
+  };
+
+  // The rows are drawn again only when what they show changed: a new `hass`
+  // several times a second draws none of them, unless one lost its device.
+  const drawnFrom = (rows: readonly WatchAddCandidate[]): unknown[] => [
+    host.document, host.icons, view.highlighted, host.sheet, rows.map((c) => (watchAddUnavailable(states[c.entityId]) === undefined ? "" : c.entityId)).join(),
+  ];
+
+  let list: TemplateResult;
+  let results: readonly WatchAddCandidate[] = [];
+  let empty = false;
+  if (searching) {
+    results = answerOf(pool, view.query, view.kind, area);
+    const found = results;
+    const count = watchAddRowCount(found.length, view.shown, found.findIndex((c) => optionId(c.entityId) === view.highlighted));
+    const left = found.length - count;
+    const shown = found.slice(0, count);
+    empty = found.length === 0;
+    const showMore = () => {
+      view.shown = count + WATCH_ADD_ROWS;
+      host.requestUpdate();
+    };
+    for (const c of shown) options.push({ id: optionId(c.entityId), c });
+    list = html`<div class="at-rows wide">${guard([...drawnFrom(shown), found, count], () => shown.map((c) => row(c, c.area ? `${c.area} · ${c.entityId}` : c.entityId)))}</div>${left > 0 ? more("at-m-search", left, WATCH_ADD_ROWS, "", showMore) : nothing}`;
+  } else {
+    const { rooms, under } = roomsOf(pool, host, view.kind, roomId);
+    // A home with no rooms has one list, of all its devices.
+    const alone = rooms.page === undefined && rooms.floors.length === 0;
+    empty = alone && rooms.none === undefined;
+    const drawRoom = (room: AddRoom, floor: string | undefined, suggested = false): TemplateResult => {
+      const first = alone ? WATCH_ADD_ROOM_MORE : WATCH_ADD_ROOM_ROWS;
+      const count = watchAddRoomCount(room.rows.length, view.rooms.get(room.id) ?? first);
+      const shown = room.rows.slice(0, count);
+      const name = alone ? WATCH_ADD_VIEW_WORDS.devices : room.name;
+      for (const c of shown) options.push({ id: optionId(c.entityId), c });
+      const showMore = () => {
+        view.rooms.set(room.id, count + WATCH_ADD_ROOM_MORE);
+        host.requestUpdate();
+      };
+      const left = room.rows.length - count;
+      return html`<div class="at-room ${suggested ? "first" : ""}" role="group" aria-label=${[name, floor, suggested ? WATCH_ADD_VIEW_WORDS.suggested : undefined].filter(Boolean).join(", ")}>
+        <div class="at-room-h" aria-hidden="true"><b>${name}</b>${suggested ? html`<span>${WATCH_ADD_VIEW_WORDS.suggested}</span>` : nothing}</div>
+        <div class="at-rows">${guard([...drawnFrom(shown), room, count], () => shown.map((c) => row(c, under.get(c.entityId))))}</div>
+        ${left > 0 ? more(`at-m-${room.id}`, left, WATCH_ADD_ROOM_MORE, name, showMore) : nothing}
+      </div>`;
+    };
+    list = html`${rooms.page === undefined ? nothing : drawRoom(rooms.page, undefined, true)}
+      ${rooms.floors.map((f) => html`${f.name === undefined ? nothing : html`<div class="at-floor" aria-hidden="true">${f.name}</div>`}${f.rooms.map((r) => drawRoom(r, f.name))}`)}
+      ${rooms.none === undefined ? nothing : drawRoom(rooms.none, undefined)}`;
+  }
+  const at = options.findIndex((o) => o.id === view.highlighted);
+  const leftOut = watchLeftOutText(pool.leftOut, hostDevice(host));
+  const body = html`<section class="at-devs">
+    <div role="listbox" id="at-listbox" aria-multiselectable="true" aria-label=${WATCH_ADD_VIEW_WORDS.devices}>${list}</div>
+    ${empty && hint(searching) !== "" ? html`<div class="at-empty">${hint(searching) ?? watchAddEmptyText(view.query, view.kind, pool.candidates.length, [], pool.onPage.length, hostDevice(host))}</div>` : nothing}
+    ${leftOut === undefined || searching ? nothing : html`<div class="at-muted at-left-out">${leftOut}</div>`}
+  </section>`;
+  return { searching, results, pool, options, at, onPage, body };
+}
+
+/** A press on a device's row: added, or taken out again when it is there. */
+function pressDevice(host: AddTileViewHost, view: AddTileView, c: WatchAddCandidate): void {
+  // The page as it is now, not as drawn: a second click on a row before it was
+  // drawn as added finds it there.
+  if (watchPageTiles(host.page).some((t) => tileEntityId(t) === c.entityId)) takeOutEntity(host, view, c.entityId);
+  else addOffer(host, view, deviceOffer(host, c));
+}
+
+// ── the search ───────────────────────────────────────────────────────────
+
+/** Scroll the option the keys are on into view once it is drawn. */
+function revealOption(root: ShadowRoot | undefined): void {
+  if (root === undefined) return;
+  requestAnimationFrame(() => {
+    const id = root.querySelector("#at-search")?.getAttribute("aria-activedescendant");
+    if (id) root.getElementById(id)?.scrollIntoView({ block: "nearest" });
+  });
+}
+
+function rootOf(target: EventTarget | null): ShadowRoot | undefined {
+  const root = typeof Node !== "undefined" && target instanceof Node ? target.getRootNode() : undefined;
+  return typeof ShadowRoot !== "undefined" && root instanceof ShadowRoot ? root : undefined;
+}
+
+/** The search and the kind filter. `kinds` is the first kind the search finds
+ * besides devices, and whether it comes before them. */
+export function renderAddSearch(host: AddTileViewHost, view: AddTileView, devices: AddDevices, kinds: { first: boolean; press: (() => void) | undefined }): TemplateResult {
+  const { searching, results, options, at, onPage, pool } = devices;
+  const change = (query: string, kind: string) => {
+    hideOffer(host, view);
+    Object.assign(view, { query, kind, shown: 0, highlighted: undefined, note: undefined });
+    host.requestUpdate();
+  };
+  const step = (e: KeyboardEvent) => {
+    const root = rootOf(e.target);
+    // The rows of a search are one column; the rooms' stand in several.
+    const boxes = options.map((o, i) => (searching ? undefined : root?.getElementById(o.id)?.getBoundingClientRect()) ?? { left: 0, top: i * 50, width: 1 });
+    const next = options[at < 0 ? (e.key === "ArrowUp" ? options.length - 1 : 0) : watchAddStepTo(e.key, at, boxes)];
+    if (next === undefined) return;
+    view.highlighted = next.id;
+    view.quiet = undefined;
+    if ("c" in next && !onPage.has(next.c.entityId)) showOffer(host, view, deviceOffer(host, next.c));
+    else hideOffer(host, view);
+    host.requestUpdate();
+    revealOption(root);
+  };
+  const enter = () => {
+    const on = options[at];
+    if (on !== undefined) {
+      if ("more" in on) on.more();
+      else pressDevice(host, view, on.c);
+      return;
+    }
+    if (!searching) return;
+    const open = watchAddFirstOpen(results, onPage);
+    if (kinds.press !== undefined && (kinds.first || open < 0)) {
+      kinds.press();
+      return;
+    }
+    const c = results[open];
+    if (c === undefined || !addOffer(host, view, deviceOffer(host, c))) return;
+    // On to the next one: several are added by typing one after the other.
+    Object.assign(view, { query: "", shown: 0, highlighted: undefined, quiet: undefined });
+    host.requestUpdate();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.isComposing) return;
+    const across = !searching && at >= 0 && view.query === "" && (e.key === "ArrowLeft" || e.key === "ArrowRight");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp" || across) {
+      e.preventDefault();
+      step(e);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      // A held Enter repeats: one press, one tile.
+      if (!e.repeat) enter();
+    }
+  };
+  const chosen = view.kind !== "" && !pool.kinds.some((k) => k.name === view.kind) ? [...pool.kinds, { name: view.kind, count: 0 }] : pool.kinds;
+  return html`<div class="at-find">
+    <div class="at-box">
+      <span class="at-glass" aria-hidden="true">${uiIcon("search")}</span>
+      <input id="at-search" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint=${searching ? "done" : "search"}
+        role="combobox" aria-autocomplete="list" aria-expanded=${options.length > 0 ? "true" : "false"} aria-controls="at-listbox"
+        aria-activedescendant=${at >= 0 ? options[at]!.id : nothing} aria-label=${WATCH_ADD_VIEW_WORDS.search} aria-describedby="at-how"
+        placeholder=${WATCH_ADD_VIEW_WORDS.search}
+        .value=${view.query}
+        @input=${(e: Event) => change((e.target as HTMLInputElement).value, view.kind)}
+        @blur=${() => hideOffer(host, view)}
+        @keydown=${onKey} />
+      ${view.query === "" ? nothing : html`<button type="button" class="at-clear" aria-label="Clear the search" title="Clear the search"
+        @mousedown=${(e: MouseEvent) => e.preventDefault()} @click=${() => change("", view.kind)}>${uiIcon("close")}</button>`}
+      <span id="at-how" class="at-hide">Enter adds the first match. The arrow keys go through the list.</span>
+    </div>
+    <select class="at-filter ${view.kind === "" ? "" : "on"}" aria-label="Kind of device"
+      @change=${(e: Event) => change(view.query, (e.target as HTMLSelectElement).value)}>
+      <option value="" ?selected=${view.kind === ""}>All kinds</option>
+      ${chosen.map((k) => html`<option value=${k.name} ?selected=${view.kind === k.name}>${k.name} (${k.count})</option>`)}
+    </select>
+  </div>`;
+}

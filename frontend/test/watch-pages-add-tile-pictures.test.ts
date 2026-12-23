@@ -9,9 +9,9 @@ import { describe, expect, it } from "vitest";
 
 import type { HomeMapDocument } from "../src/home-map/model.js";
 import { WATCH_ADD_GROUPS, WATCH_ADD_KIND_WORDS, WATCH_APP_ADD_BUTTONS, WATCH_PHONE_ADD_BUTTONS, watchAddCardKeys } from "../src/watch-pages/add-tile-list.js";
-import { WATCH_ADD_SAMPLE_STATES, watchAddEntitySample, watchAddSample, watchAddSampleIsPhone } from "../src/watch-pages/add-tile-samples.js";
+import { WATCH_ADD_SAMPLE_STATES, watchAddSample, watchAddSampleIsPhone } from "../src/watch-pages/add-tile-samples.js";
 import { type WatchPage, tileEntityId, tileKind, watchPageTiles } from "../src/watch-pages/model.js";
-import { watchAddEntityId, watchEntityAddFromHass } from "../src/watch-pages/tile-new.js";
+import { watchAddEntityId } from "../src/watch-pages/tile-new.js";
 
 const MAP = JSON.parse(readFileSync(join(__dirname, "..", "..", "tests", "fixtures", "home_map", "basic.json"), "utf8")) as HomeMapDocument;
 
@@ -86,13 +86,5 @@ describe("the pictures", () => {
       const sample = watchAddSample(key, PAGE, MAP);
       for (const id of Object.keys(sample?.states ?? {})) expect(id, key).toContain("houselit_sample");
     }
-  });
-
-  it("draws a device as the tile an add of it makes, with the home's own states", () => {
-    const states = { "light.hall": { entity_id: "light.hall", state: "on", attributes: { friendly_name: "Hall" }, last_changed: "", last_updated: "" } };
-    const sample = watchAddEntitySample(PAGE, watchEntityAddFromHass({ states }, "light.hall"))!;
-    expect(tileEntityId(sample.tile)).toBe("light.hall");
-    expect(watchPageTiles(sample.page)).toHaveLength(1);
-    expect(sample.states).toEqual({});
   });
 });

@@ -1,6 +1,7 @@
-// The Add tile dialog's entity list, without any drawing: which entities can
-// still be added to a page, ranked by the panel's own entity search, filtered
-// by kind, shown a page of rows at a time, and the words the dialog says.
+// The Add a tile view's devices as a list, without any drawing: which can still
+// be added to a page, ranked by the panel's own entity search, filtered by
+// kind, and the words the view says. The rooms they stand in while nothing is
+// searched are `add-tile-rooms.ts`.
 //
 // Home Assistant hands the panel a new `hass` several times a second, each
 // with new state objects. Nothing in the list depends on a state's value, so
@@ -10,7 +11,7 @@
 // then hands back the very same arrays, and the rows neither move nor lose
 // the highlight.
 //
-// Plan: app repo docs/pages_in_home_assistant_step3.md ("3c build contract").
+// Contract: app repo docs/page_editor_plan_2026-12.md ("Add tile").
 
 import { type EntityChoice, areaLookup, entityChoices, searchEntities } from "../editors.js";
 import type { HassEntityState, HassLike } from "../ha-api.js";
@@ -66,9 +67,9 @@ export interface WatchAddPoolInput {
   };
   /** The entity ids of the page's tiles. */
   onPage: ReadonlySet<string>;
-  /** Entities added during this search: they stay in the list, marked added,
-   * until the search changes, so the row a person just used does not vanish
-   * from under the pointer. */
+  /** Entities added in this visit: they stay in the list, checked, until Done,
+   * so the row a person just used does not vanish from under the pointer and a
+   * second click on it takes the tile out again. */
   keep: ReadonlySet<string>;
   /** Entities left out of the pool: a camera's other streams
    * (`watchHiddenCameraIds`), so each camera is one row. One on the page
@@ -122,16 +123,18 @@ export function watchAddPool(input: WatchAddPoolInput): WatchAddPool {
 /**
  * The rows for a search: the pool narrowed to one kind (`""` for all), then
  * ranked by the panel's entity search (`searchEntities`) with no limit; the
- * dialog pages through them itself. An empty search keeps the pool's order,
+ * view pages through them itself. Of two that match as well, the one in `room`
+ * (the page's, by name) comes first. An empty search keeps the pool's order,
  * by name.
  */
 export function watchAddResults(
   candidates: readonly WatchAddCandidate[],
   query: string,
   kind: string,
+  room?: string,
 ): WatchAddCandidate[] {
   const pool = kind === "" ? candidates : candidates.filter((c) => c.kind === kind);
-  return searchEntities(pool, query, Number.POSITIVE_INFINITY) as WatchAddCandidate[];
+  return searchEntities(pool, query, Number.POSITIVE_INFINITY, room === undefined ? undefined : (c) => c.area === room) as WatchAddCandidate[];
 }
 
 /**
@@ -217,16 +220,6 @@ export function watchAddRowCount(total: number, shown: number, highlight: number
   return Math.min(total, Math.max(wanted, reach));
 }
 
-/** Where the highlight is: the row of the highlighted entity, else the first
- * row; -1 when there are no rows. The entity, not the place, is what is
- * kept, so a row added or removed above it does not move it to another. */
-export function watchAddHighlightIndex(results: readonly EntityChoice[], highlighted: string | undefined): number {
-  if (results.length === 0) return -1;
-  if (highlighted === undefined) return 0;
-  const at = results.findIndex((c) => c.entityId === highlighted);
-  return at < 0 ? 0 : at;
-}
-
 /** The highlight moved by `delta` rows, held inside the list (no wrap: the
  * last row of a long list is not a step away from the first). */
 export function watchAddStep(index: number, delta: number, length: number): number {
@@ -234,16 +227,29 @@ export function watchAddStep(index: number, delta: number, length: number): numb
   return Math.max(0, Math.min(length - 1, index + delta));
 }
 
-/** The row to highlight after the one at `index` was added: the next one
- * that can still be added, else the one before it, else the same row. */
-export function watchAddNextOpen(
-  results: readonly EntityChoice[],
-  index: number,
-  isAdded: (entityId: string) => boolean,
-): number {
-  for (let i = index + 1; i < results.length; i += 1) if (!isAdded(results[i]!.entityId)) return i;
-  for (let i = index - 1; i >= 0; i -= 1) if (!isAdded(results[i]!.entityId)) return i;
-  return index;
+/** Which of `boxes`, the options as they stand in their columns, an arrow key
+ * goes to from the one at `at`: left and right to the one before or after, up
+ * and down to the nearest in the row above or below. */
+export function watchAddStepTo(key: string, at: number, boxes: readonly { left: number; top: number; width: number }[]): number {
+  if (boxes.length === 0) return -1;
+  const from = boxes[at];
+  if (from === undefined) return 0;
+  if (key === "ArrowLeft" || key === "ArrowRight") return watchAddStep(at, key === "ArrowLeft" ? -1 : 1, boxes.length);
+  const down = key === "ArrowDown";
+  // Half a pixel off is the same row: a box measured on a zoomed page.
+  const past = (top: number) => (down ? top > from.top + 1 : top < from.top - 1);
+  const rows = boxes.map((b, i) => ({ b, i })).filter(({ b }) => past(b.top));
+  if (rows.length === 0) return at;
+  const next = rows.reduce((a, x) => (down ? Math.min(a, x.b.top) : Math.max(a, x.b.top)), down ? Infinity : -Infinity);
+  const middle = (b: { left: number; width: number }) => b.left + b.width / 2;
+  const off = (b: { left: number; width: number }) => Math.abs(middle(b) - middle(from));
+  return rows.filter(({ b }) => Math.abs(b.top - next) <= 1).reduce((a, x) => (off(x.b) < off(a.b) ? x : a)).i;
+}
+
+/** The device a plain Enter in the search adds: the first that is not on the
+ * page. Enter never takes one out unless the arrow keys are on it. */
+export function watchAddFirstOpen(results: readonly EntityChoice[], onPage: ReadonlySet<string>): number {
+  return results.findIndex((c) => !onPage.has(c.entityId));
 }
 
 // ── app tiles ────────────────────────────────────────────────────────────
@@ -407,36 +413,35 @@ export function watchAddOnPageText(count: number, once: boolean): string {
   return once ? "On the page" : `${count} on the page`;
 }
 
-/** What a device's card says once its tile is on the page. */
-export const WATCH_ADD_ADDED_TEXT = "Added";
+/** What a device's row says of itself to a screen reader once it is there. */
+export const WATCH_ADD_ON_PAGE_TEXT = "on this page";
 
-/** The device cards drawn before "Show more": with the card that says how
- * many are left, two rows of four. Each press shows this many more. */
-export const WATCH_ADD_SHELF = 7;
-export const WATCH_ADD_SHELF_MORE = 24;
-
-/** How many device cards to draw: the shelf, what Show more asked for, and
- * far enough to hold the highlighted one. One card left over is drawn too,
- * in the place of the card that would say so. */
-export function watchAddShelfCount(total: number, shown: number, highlight: number): number {
-  const wanted = Math.max(shown, WATCH_ADD_SHELF, highlight + 1);
-  return total - wanted <= 1 ? total : wanted;
+/** Whether a kind comes before the devices in a search: its name starts with
+ * what is typed, and no device's does ("spac" is a spacer). */
+export function watchAddKindFirst(query: string, labels: readonly string[], results: readonly EntityChoice[]): boolean {
+  const q = query.trim().toLowerCase();
+  if (q === "" || !labels.some((l) => l.toLowerCase().startsWith(q))) return false;
+  return !results.some((c) => c.name.toLowerCase().startsWith(q));
 }
 
-/** The view's own words: the bar, the two cards' titles and the search. */
+/** The tile Add a tile only shows for now: the one the row under the pointer or
+ * under the keys would add. Its id in the editor's `uiState`. */
+export const WATCH_ADD_MAYBE_KEY = "addTile:maybe";
+
+/** The view's own words: the bar, the search and the two parts' titles. */
 export const WATCH_ADD_VIEW_WORDS = {
   title: "Add a tile",
   back: "Page",
   backTitle: "Back to the page's settings",
-  start: "Click a tile to add it. Add as many as you like.",
+  start: "Click to add, or drag one onto the page",
+  startTouch: "Tap to add",
   undo: "Undo",
   done: "Done",
   devices: "Your devices",
+  suggested: "Suggested for this page",
   others: WATCH_ADD_OTHER_TITLE,
-  othersLine: "Each picture shows the tile you get",
-  search: "Search your devices by name, room or kind",
-  more: "more devices",
-  showMore: "Show more",
+  othersLine: "Links, house actions, templates and more",
+  search: "Search your home",
   noKinds: "No tile of that name.",
 } as const;
 
@@ -541,8 +546,12 @@ export function watchAddRefusalText(refusal: WatchAddRefusal, name?: string): st
   }
 }
 
-/** The words while the editor refuses every edit (a save is out). */
-export const WATCH_ADD_BUSY_TEXT = "Wait a moment: the page is being saved.";
+/** The words while the editor refuses every edit: a tile is held. */
+export const WATCH_ADD_BUSY_TEXT = "Not added: a tile is being moved. Try it again.";
+
+/** The words when the page's one screen has no room for the tile. The line at
+ * the stage's foot offers to let the page scroll. */
+export const WATCH_ADD_FULL_TEXT = "This screen is full, so it was not added.";
 
 /** The foot line: how many tiles this visit added. Empty before the first
  * add, so the foot is only the Done button until there is something to
@@ -563,8 +572,8 @@ export function watchLeftOutText(count: number, device: SettingDevice = "watch")
 }
 
 /** The "Show more" row: how many the next press adds, of how many left. */
-export function watchAddMoreText(left: number): string {
-  const next = Math.min(left, WATCH_ADD_ROWS);
+export function watchAddMoreText(left: number, step = WATCH_ADD_ROWS): string {
+  const next = Math.min(left, step);
   return next === left ? `Show ${left} more` : `Show ${next} more (${left} left)`;
 }
 

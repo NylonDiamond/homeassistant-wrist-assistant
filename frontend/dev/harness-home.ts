@@ -17,7 +17,7 @@
 // exercised.
 
 import { svg, type TemplateResult } from "lit";
-import type { HassEntityState } from "../src/ha-api.js";
+import type { HassEntityState, HassLike } from "../src/ha-api.js";
 import type { IconProvider } from "../src/renderer.js";
 import { CURATED_SYMBOLS } from "../src/symbols.js";
 
@@ -43,6 +43,7 @@ export const EXTRA_STATES: readonly HassEntityState[] = [
   state("binary_sensor.hallway_motion", "off", { friendly_name: "Hallway Motion", device_class: "motion" }),
   state("binary_sensor.kitchen_window", "on", { friendly_name: "Kitchen Window", device_class: "window" }),
   state("calendar.holidays", "off", { friendly_name: "Holidays", message: "Half term" }),
+  state("light.kitchen_strip", "unavailable", { friendly_name: "Kitchen Strip" }),
   state("camera.driveway", "streaming", { friendly_name: "Driveway", entity_picture: "" }),
 ];
 
@@ -142,6 +143,12 @@ function areaInName(objectId: string): string | undefined {
   if (objectId.includes("front_door")) return "entrance";
   return AREAS.find(([id]) => objectId.includes(id))?.[0];
 }
+
+/** The floors the areas name, as Home Assistant hands them to a panel. */
+export const FLOORS: NonNullable<HassLike["floors"]> = {
+  ground: { floor_id: "ground", name: "Ground floor", level: 0 },
+  first: { floor_id: "first", name: "First floor", level: 1 },
+};
 
 export interface HomeRegistries {
   entities: Record<string, EntityEntry>;

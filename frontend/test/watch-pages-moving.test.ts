@@ -701,3 +701,267 @@ describe("the keys", () => {
     expect(e.el.selectedTileId).toBe("DOOR");
   });
 });
+
+// ── the list of Add a tile ───────────────────────────────────────────────
+
+/** A template and what its guards hold, flattened, with the handlers in it. */
+interface Drawn { text: string; on: { event: string; at: number; run: (e?: unknown) => void }[] }
+function drawn(v: unknown, out: Drawn = { text: "", on: [] }): Drawn {
+  if (Array.isArray(v)) for (const x of v) drawn(x, out);
+  else if (v !== null && typeof v === "object" && "strings" in v && "values" in v) {
+    const r = v as { strings: readonly string[]; values: unknown[] };
+    r.strings.forEach((s, i) => {
+      out.text += s;
+      const value = r.values[i];
+      const event = /@([a-z]+)=$/.exec(s)?.[1];
+      if (event !== undefined && typeof value === "function") out.on.push({ event, at: out.text.length, run: value as () => void });
+      else if (i < r.values.length) drawn(value, out);
+    });
+  } else if (v !== null && typeof v === "object" && "_$litDirective$" in v) {
+    const draw = (v as unknown as { values: unknown[] }).values[1];
+    if (typeof draw === "function") drawn((draw as () => unknown)(), out);
+  } else if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") out.text += String(v);
+  return out;
+}
+
+const state = (entity_id: string, friendly_name: string, value = "on") => ({ entity_id, state: value, attributes: { friendly_name }, last_changed: "", last_updated: "" });
+const HOUSE = {
+  user: { is_admin: true },
+  floors: { down: { floor_id: "down", name: "Downstairs" } },
+  areas: { hall: { area_id: "hall", name: "Hall", floor_id: "down" }, kitchen: { area_id: "kitchen", name: "Kitchen", floor_id: "down" } },
+  devices: {},
+  entities: Object.fromEntries([["light.new", "hall"], ["cover.shade", "hall"], ["light.spot", "kitchen"], ["light.fan_light", "kitchen"], ["sensor.far", "kitchen"]]
+    .map(([entity_id, area_id]) => [entity_id, { entity_id, area_id }])),
+  states: Object.fromEntries([
+    state("light.lamp", "Lamp"), state("light.new", "New Light"), state("cover.shade", "Shade", "open"), state("light.spot", "Spot"),
+    state("light.fan_light", "FAN"), state("sensor.far", "Far", "unavailable"),
+  ].map((s) => [s.entity_id, s])),
+};
+
+/** The editor with Add a tile open in a home of five devices. */
+function adding(items: unknown[] = HALL, more: object = {}, kind: "watch" | "iphone" = "iphone", spot?: unknown) {
+  const e = editor(items, more, kind);
+  e.el.hass = HOUSE as unknown as HassLike;
+  e.call("openAddTile", spot);
+  const view = () => drawn(e.call("renderAddTileView"));
+  /** The handler of `event` on the row or the card named. */
+  const on = (name: string, event: string) => {
+    const { text, on: all } = view();
+    const label = text.search(new RegExp(`class="at-(row|kind)-name">${name}<`));
+    expect(label, name).toBeGreaterThan(0);
+    // A row's handlers stand before its name.
+    return all.filter((h) => h.event === event && h.at < label).pop()!.run;
+  };
+  const mouse = { pointerType: "mouse", buttons: 0 };
+  const click = (name: string) => on(name, "click")(mouse);
+  const point = (name: string) => on(name, "pointermove")(mouse);
+  const find = (query: string) => {
+    const box = view().on.find((h) => h.event === "input")!;
+    box.run({ target: { value: query } });
+  };
+  const keyIn = (key: string) => {
+    const { text, on: all } = view();
+    const at = text.indexOf('id="at-search"');
+    all.find((h) => h.event === "keydown" && h.at > at)!.run({ key, target: null, preventDefault() {} });
+  };
+  const names = () => [...view().text.matchAll(/class="at-row-name">([^<]*)</g)].map((m) => m[1]!);
+  const checked = () => [...view().text.matchAll(/class="?at-row [^>]*aria-selected=true aria-label=([^,]*)/g)].map((m) => m[1]!.replace(/"/g, ""));
+  const has = (id: string) => watchPageTiles(e.page()).some((t) => t.entityId === id);
+  const carry = (name: string, to: readonly [number, number]) => {
+    on(name, "pointerdown")({ button: 0, isPrimary: true, pointerId: 7, pointerType: "mouse", clientX: 900, clientY: 40, currentTarget: null });
+    e.move(to);
+  };
+  return { ...e, view, on, click, point, find, keyIn, names, checked, has, carry };
+}
+
+describe("Add a tile", () => {
+  it("lists the page's room first, then the others on their floors, without what the page has", () => {
+    const e = adding();
+    expect(e.names()).toEqual(["New Light", "Shade", "FAN", "Spot", "Far"]);
+    const { text } = e.view();
+    expect(text).toMatch(/Hall<\/b><span>Suggested for this page<\/span>[\s\S]*Downstairs[\s\S]*Kitchen<\/b>/);
+    expect(text).toContain('<span class="at-row-sub">Unavailable</span>');
+    e.find("lamp");
+    // The search finds what the page has too, checked.
+    expect(e.names()).toEqual(["Lamp"]);
+    expect(e.checked()).toEqual(["Lamp"]);
+  });
+
+  it("checks a row that was added, keeps it, and takes the tile out by a second click, the page as it was", () => {
+    const e = adding();
+    const before = e.boxes();
+    e.click("Shade");
+    expect(e.has("cover.shade")).toBe(true);
+    expect(e.checked()).toEqual(["Shade"]);
+    expect(e.view().text).toContain("1 tile added.");
+    e.click("Shade");
+    expect(e.boxes()).toEqual(before);
+    expect(e.checked()).toEqual([]);
+    expect(e.toast()).toMatchObject({ text: "Shade taken out again", action: { label: "Undo" } });
+    e.toast()!.action!.run();
+    expect(e.has("cover.shade")).toBe(true);
+  });
+
+  it("takes a tile out as Delete does once the page changed since", () => {
+    const e = adding();
+    e.click("Shade");
+    e.click("Spot");
+    e.click("Shade");
+    expect(e.has("cover.shade")).toBe(false);
+    expect(e.has("light.spot")).toBe(true);
+    expect(e.checked()).toEqual(["Spot"]);
+    // What was added before it is picked.
+    expect(e.picked()).toEqual([String(watchPageTiles(e.page()).find((t) => t.entityId === "light.spot")!.id)]);
+  });
+
+  it("adds the first match by Enter and clears the search, and never takes one out by it", () => {
+    const e = adding();
+    e.find("sh");
+    e.keyIn("Enter");
+    expect(e.has("cover.shade")).toBe(true);
+    expect(e.view().text).toMatch(/id="at-search"[\s\S]*\.value=(?!s)/);
+    e.find("lamp");
+    const document = e.draft().document;
+    e.keyIn("Enter");
+    expect(e.draft().document).toBe(document);
+    // A kind whose name starts with it comes before a device that only holds it.
+    e.find("spac");
+    e.keyIn("Enter");
+    expect(watchPageTiles(e.page()).some((t) => String(t.entityId).startsWith("spacer."))).toBe(true);
+  });
+
+  it("adds and takes out the row the arrow keys are on, which the page shows first", () => {
+    const e = adding();
+    e.keyIn("ArrowDown");
+    expect(e.view().text).toContain("aria-activedescendant=at-o-light.new");
+    vi.advanceTimersByTime(100);
+    expect(e.body()).toMatch(/class="pe-tile [^"]*\bmaybe\b/);
+    e.keyIn("Enter");
+    expect(e.checked()).toEqual(["New Light"]);
+    e.keyIn("Enter");
+    expect(e.checked()).toEqual([]);
+  });
+
+  it("shows where a row would land while the pointer rests on it, with no step made, and that very tile is added", () => {
+    const e = adding();
+    const before = e.draft().document;
+    e.point("Shade");
+    expect(e.body()).not.toContain("maybe");
+    vi.advanceTimersByTime(100);
+    const shown = /class="pe-tile [^"]*\bmaybe\b[^"]*"\s+data-tile=(\S+)/.exec(e.body())?.[1];
+    expect(shown).toBeDefined();
+    expect(e.body()).toContain("Previewing Shade");
+    expect(e.draft().document).toBe(before);
+    e.click("Shade");
+    expect(e.boxes()[shown!]).toBeDefined();
+    expect(e.body()).not.toContain("maybe");
+    // Off a row, the page is as it is.
+    e.on("Shade", "pointerleave")();
+    e.point("Spot");
+    vi.advanceTimersByTime(100);
+    expect(e.body()).toContain("maybe");
+    e.on("Spot", "pointerleave")();
+    vi.advanceTimersByTime(100);
+    expect(e.body()).not.toContain("maybe");
+  });
+
+  it("carries a device onto the page with the move's own preview, and drops it between the rows", () => {
+    const e = adding();
+    const before = e.draft().document;
+    e.carry("Shade", [6, 4]);
+    e.rest();
+    expect(e.body()).toContain('class="pe-ghost');
+    expect(flat((e.el.gestures as { renderOver(): unknown }).renderOver())).toMatch(/pe-carry[\s\S]*A row of its own/);
+    expect(e.draft().document).toBe(before);
+    e.up([6, 4]);
+    const shade = String(watchPageTiles(e.page()).find((t) => t.entityId === "cover.shade")!.id);
+    expect(e.boxes()[shade]![1]).toBe(4);
+    expect(e.boxes().HEAT![1]).toBeGreaterThan(4);
+    // The click that ends the drag adds nothing and takes nothing out.
+    e.click("Shade");
+    expect(e.has("cover.shade")).toBe(true);
+    e.draft().undo();
+    expect(e.draft().document).toBe(before);
+  });
+
+  it("drops a device into a dashed spot, the spot's own size, and none off the page or on Escape", () => {
+    const e = adding();
+    const before = e.draft().document;
+    // Beside Door, which is alone in its row.
+    e.carry("Spot", [9, 10]);
+    e.up([9, 10]);
+    const spot = String(watchPageTiles(e.page()).find((t) => t.entityId === "light.spot")!.id);
+    expect(e.boxes()[spot]).toEqual([6, 8, 6, 4]);
+    e.draft().undo();
+    e.carry("Spot", [30, 2]);
+    e.rest();
+    expect(flat((e.el.gestures as { renderOver(): unknown }).renderOver())).toContain("Drop it on the page");
+    e.up([30, 2]);
+    expect(e.draft().document).toBe(before);
+    e.el.swallowTileClick = false;
+    e.carry("Spot", [6, 4]);
+    e.key("Escape");
+    e.up([6, 4]);
+    expect(e.draft().document).toBe(before);
+  });
+
+  it("lets a finger scroll the list: no drag from it", () => {
+    const e = adding();
+    e.on("Spot", "pointerdown")({ button: 0, isPrimary: true, pointerId: 7, pointerType: "touch", clientX: 0, clientY: 0, currentTarget: null });
+    expect(e.el.gesture).toBeUndefined();
+  });
+
+  it("says a full screen is full, and Make it scroll adds the tile and counts it", () => {
+    const e = adding(Array.from({ length: 40 }, (_, i) => tile(`T${i}`, `light.t${i}`, [0, i * 2, 12, 2])), { fitToScreen: true });
+    e.click("Shade");
+    expect(e.has("cover.shade")).toBe(false);
+    expect(e.view().text).toContain("This screen is full, so it was not added.");
+    expect(e.toast()).toMatchObject({ text: "This screen is full", action: { label: "Make it scroll" } });
+    e.toast()!.action!.run();
+    expect(e.has("cover.shade")).toBe(true);
+    expect(e.checked()).toEqual(["Shade"]);
+    expect(e.view().text).toContain("1 tile added.");
+    expect(e.view().text).not.toContain("was not added");
+  });
+
+  it("gives a new tile the looks of the page and of its kind, and the size they ask for", () => {
+    // Every light a slider, set for the kind: nothing is written on the tile.
+    const layered = adding(HALL, { styles: { kinds: { light: { tileControl: "slider" } } } });
+    layered.click("Spot");
+    const spot = watchPageTiles(layered.page()).find((t) => t.entityId === "light.spot")!;
+    expect(spot.own).toBeUndefined();
+    expect((layered.call("currentPage") as WatchPage).items).toContainEqual(expect.objectContaining({ entityId: "light.spot", tileControl: "slider" }));
+    // A page that wears the sliders by its tiles: the new one wears them too.
+    const worn = adding([tile("LAMP", "light.lamp", [0, 0, 6, 6], { tileControl: "slider" })]);
+    worn.click("Spot");
+    expect(watchPageTiles(worn.page()).find((t) => t.entityId === "light.spot")!.tileControl).toBe("slider");
+    // And one of buttons keeps a button.
+    const plain = adding([tile("LAMP", "light.lamp", [0, 0, 6, 4])]);
+    plain.click("Spot");
+    expect(watchPageTiles(plain.page()).find((t) => t.entityId === "light.spot")!.tileControl).not.toBe("slider");
+  });
+
+  it("says the room in the name of a second tile of one name", () => {
+    const e = adding([tile("A", "light.a", [0, 0, 6, 4], { customLabel: "Spot" })]);
+    e.click("Spot");
+    expect(watchPageTiles(e.page()).find((t) => t.entityId === "light.spot")!.customLabel).toBe("Kitchen Spot");
+  });
+
+  it("offers the kinds the page's device draws, and a kind held once is taken out by its card", () => {
+    const watch = adding([], {}, "watch").view().text;
+    const phone = adding([], {}, "iphone").view().text;
+    for (const name of ["Go to page", "Spacer", "Header", "Hush", "Assist", "Template", "Point control", "Designer"]) {
+      expect(watch).toContain(`class="at-kind-name">${name}`);
+      expect(phone).toContain(`class="at-kind-name">${name}`);
+    }
+    for (const name of ["Map", "Chart", "Text field", "Web card"]) {
+      expect(watch).not.toContain(`class="at-kind-name">${name}<`);
+      expect(phone).toContain(`class="at-kind-name">${name}<`);
+    }
+    const e = adding();
+    e.click("Hush");
+    expect(e.has("house.hush")).toBe(true);
+    e.click("Hush");
+    expect(e.has("house.hush")).toBe(false);
+  });
+});

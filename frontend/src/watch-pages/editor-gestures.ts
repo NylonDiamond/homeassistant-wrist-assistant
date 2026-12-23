@@ -11,16 +11,20 @@
 // a change from elsewhere that comes in under a drag is simply part of it. The
 // stage draws the page a gesture would leave (`gesturePage`); the tile that is
 // carried is drawn over the whole editor. The pixels are `stage.ts`.
+//
+// A device dragged out of Add a tile is the same gesture with a tile that is not
+// on the page yet (`MoveGesture.adding`): over the page it shows where the add
+// would land, and the drop is the list's own add at that place.
 
 import { html, nothing, type TemplateResult } from "lit";
 import { uiIcon } from "../ui-icons.js";
-import { type WatchRect, type WatchResizeHandle, sameWatchId, watchTileRect } from "./edit.js";
+import { type WatchRect, type WatchResizeHandle, WATCH_EDITOR_MAX_ROWS, sameWatchId, watchTileRect } from "./edit.js";
 import { type WatchPage, type WatchPageTile, type WatchScreen, watchPageId, watchPageTiles } from "./model.js";
 import { type PartDrag, renderCarry } from "./arrange-drag.js";
 import { arrangeFrame, arrangeResizeNote } from "./arrange-model.js";
 import { normalizeTileArrange } from "./one-look/arrange.js";
 import type { MoveSide } from "./page-moves.js";
-import { type PlannedMove, dropWords, moveChanges, moveIdOf, planMove, pullWords } from "./page-moving.js";
+import { type AddAt, type PlannedMove, addWords, dropWords, moveChanges, moveIdOf, openSpots, planMove, pullWords } from "./page-moving.js";
 import { type StageGrid, autoScrollStep, cappedScrollStep, cellRectPx, cornerInCells, draggedCorner, pastDragThreshold, pointInCells, rowTopPx, stageGrid, withFitRows } from "./stage.js";
 import { OPTION_KEY, tileIdOf } from "./editor-shared.js";
 import type { WaPageEditor } from "./page-editor.js";
@@ -28,7 +32,7 @@ import type { WaPageEditor } from "./page-editor.js";
 /** What the gestures read and set on `<wa-page-editor>`. */
 export type EditorGesturesHost = Pick<WaPageEditor,
   | "applyMove" | "capture" | "closePicker" | "context" | "currentPage" | "draft" | "edit" | "editingOff" | "endCoach"
-  | "gesture" | "icons" | "isPicked" | "moveNames" | "movePage" | "multiPicked" | "note"
+  | "gesture" | "icons" | "isPicked" | "moveNames" | "movePage" | "moves" | "multiPicked" | "note"
   | "pickedIds" | "pressedSelected" | "previewKind" | "previewStates"
   | "renderRoot" | "requestUpdate" | "resizeLoss" | "revealTile" | "screenEl"
   | "selectTile" | "selectedTileId" | "stageGeom" | "swallowTileClick" | "tileOn" | "topHeight"
@@ -37,6 +41,15 @@ export type EditorGesturesHost = Pick<WaPageEditor,
 /** How long the pointer rests on a place before the page shows it, ms: a tile
  * carried across the page does not shuffle everything it passes. */
 export const DROP_REST_MS = 90;
+
+/** What a drag out of Add a tile asks of the list it came from. */
+export interface AddDrag {
+  /** The tile the device makes, called once the pointer has left its row.
+   * Undefined ends the drag. */
+  make: () => WatchPageTile | undefined;
+  /** Add it at a place of the page: the list's own add, as a click makes it. */
+  drop: (at: AddAt) => void;
+}
 
 /** A press on a tile or a resize handle, from pointer down to up. It counts as
  * a drag once it has travelled `STAGE_DRAG_THRESHOLD`. */
@@ -70,6 +83,9 @@ export interface MoveGesture extends GestureBase {
   /** Option or Alt is down: the tile keeps its size, and so does the one it
    * trades with. */
   keepSizes: boolean;
+  /** The tile is a new one, dragged out of Add a tile: `tile` as made, `face` as
+   * the page would draw it, and where a drop would add it. */
+  adding?: AddDrag & { tile?: WatchPageTile; face?: WatchPageTile; at?: AddAt };
   /** What a drop would do now. */
   plan?: PlannedMove;
   words: string;
@@ -125,7 +141,8 @@ export interface CarriedTile {
   radius: number;
 }
 
-function samePlaces(a: PlannedMove, b: PlannedMove): boolean {
+function samePlaces(a: PlannedMove | undefined, b: PlannedMove | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
   if (a.page === b.page) return true;
   const places = (p: PlannedMove) => (moveChanges(p.result) ? JSON.stringify(p.result.places) : "");
   return places(a) === places(b);
@@ -251,6 +268,63 @@ export class EditorGestures {
     this.armWindow();
   }
 
+  /** A press on a device of Add a tile, which carries it to the page once it has
+   * travelled. A finger scrolls the list instead, and taps to add. Whether the
+   * press may become a drag. */
+  onAddPointerDown(e: PointerEvent, adding: AddDrag): boolean {
+    if (e.button !== 0 || !e.isPrimary || e.pointerType === "touch" || this.host.gesture || this.host.editingOff()) return false;
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return false;
+    const draft = this.host.draft;
+    const page = this.host.currentPage();
+    if (draft === undefined || page === undefined || this.host.screenEl() === null) return false;
+    this.host.swallowTileClick = false;
+    this.host.gesture = {
+      kind: "move",
+      pointerId: e.pointerId,
+      keys: true,
+      pageId: watchPageId(page),
+      tileId: "",
+      startX: e.clientX,
+      startY: e.clientY,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      started: false,
+      grab: { x: 0, y: 0 },
+      rect: { col: 0, row: 0, colSpan: 1, rowSpan: 1 },
+      ids: [],
+      keepSizes: false,
+      adding: { ...adding },
+      words: "",
+      shownWords: "",
+      captured: this.host.capture(e.currentTarget, e.pointerId),
+      baseVersion: draft.baseVersion,
+    };
+    this.armWindow();
+    return true;
+  }
+
+  /** The new tile, once its drag has begun: carried by its middle, in the size
+   * it would have on the page. False when there is none to carry. */
+  private takeUp(g: MoveGesture): boolean {
+    const adding = g.adding!;
+    const tile = adding.make();
+    const id = tile === undefined ? "" : tileIdOf(tile);
+    const landing = tile === undefined || id === "" ? undefined : this.host.moves.landing(tile, undefined);
+    if (tile === undefined || landing === undefined) return false;
+    g.tileId = id;
+    g.ids = [id];
+    g.rect = watchTileRect(landing.tile);
+    adding.tile = tile;
+    adding.face = landing.tile;
+    const screen = this.host.screenEl();
+    const measured = screen ? this.measuredGrid(screen, this.host.previewKind) : undefined;
+    if (measured !== undefined) {
+      const box = cellRectPx(measured.grid, { ...g.rect, row: 0 });
+      g.grab = { x: box.width / 2, y: Math.min(box.height / 2, 40) };
+    }
+    return true;
+  }
+
   // ── a tile's own parts ─────────────────────────────────────────────────
 
   /** A press on a part of the Look card's big tile, on its corner dot or on a
@@ -339,7 +413,8 @@ export class EditorGestures {
   private stopped(g: Gesture): boolean {
     const draft = this.host.draft;
     const page = this.host.currentPage();
-    const there = draft !== undefined && page !== undefined && sameWatchId(watchPageId(page), g.pageId) && this.host.tileOn(page, g.tileId) !== undefined;
+    const there = draft !== undefined && page !== undefined && sameWatchId(watchPageId(page), g.pageId)
+      && ((g.kind === "move" && g.adding !== undefined) || this.host.tileOn(page, g.tileId) !== undefined);
     if (there && (g.kind !== "part" || draft.baseVersion === g.baseVersion)) return false;
     this.cancelGestures();
     this.host.note = { kind: "warn", text: "The pages changed while you were dragging, so the drag was stopped. Try it again." };
@@ -357,6 +432,10 @@ export class EditorGestures {
       else g.onlyThis = e.altKey;
       if (!g.started) {
         if (!pastDragThreshold(e.clientX - g.startX, e.clientY - g.startY)) return;
+        if (g.kind === "move" && g.adding !== undefined && !this.takeUp(g)) {
+          this.endGesture();
+          return;
+        }
         g.started = true;
         this.host.closePicker(false);
         // A part stays by its tile: nothing to scroll to.
@@ -430,7 +509,8 @@ export class EditorGestures {
     const measured = screen ? this.measuredGrid(screen, this.host.previewKind) : undefined;
     if (!measured || page === undefined) return;
     const local = { x: g.clientX - measured.rect.left, y: g.clientY - measured.rect.top };
-    if (g.kind === "move") this.trackMove(g, page, measured.grid, local, now);
+    if (g.kind === "move" && g.adding !== undefined) this.trackAdd(g, page, measured, local, now);
+    else if (g.kind === "move") this.trackMove(g, page, measured.grid, local, now);
     else this.trackResize(g, page, measured.grid, local);
   }
 
@@ -447,8 +527,39 @@ export class EditorGestures {
       ? { do: "dropMany", ids, cols: Math.round(held.left - at.col), rows: Math.round(held.top - at.row), y: finger.y }
       : { do: "drop", id, ...finger, ...held, ...(g.keepSizes ? { keepSizes: true } : {}) });
     g.words = dropWords(g.plan, on, { ids, keepSizes: g.keepSizes, key: OPTION_KEY, nameOf: this.host.moveNames(page) });
+    this.follow(g, now);
+  }
+
+  /** A device carried in from Add a tile: over a dashed spot it takes that spot,
+   * elsewhere over the page the place the pointer asks for, off the page none. */
+  private trackAdd(g: MoveGesture, page: WatchPage, on: { grid: StageGrid; rect: DOMRect }, local: { x: number; y: number }, now: boolean): void {
+    const adding = g.adding!;
+    // The part of the page that shows: a page that scrolls runs on under the
+    // edge of its frame.
+    const frame = this.host.renderRoot.querySelector<HTMLElement>(".pe-frame")?.getBoundingClientRect();
+    const over = (box: { left: number; top: number; width: number; height: number } | undefined) =>
+      box === undefined || (g.clientX >= box.left && g.clientX <= box.left + box.width && g.clientY >= box.top && g.clientY <= box.top + box.height);
+    if (over(on.rect) && over(frame)) {
+      const spot = openSpots(this.host.movePage(page), WATCH_EDITOR_MAX_ROWS).find((s) => {
+        const box = cellRectPx(on.grid, s.place);
+        return local.x >= box.left && local.x <= box.left + box.width && local.y >= box.top && local.y <= box.top + box.height;
+      });
+      adding.at = spot === undefined ? pointInCells(on.grid, local.x, local.y) : spot.end === true ? "end" : spot.place;
+      g.plan = this.host.moves.landing(adding.tile!, adding.at)?.plan;
+    } else {
+      delete adding.at;
+      delete g.plan;
+    }
+    g.words = addWords(g.plan?.result);
+    // Off the page nothing waits: the tiles go back at once.
+    this.follow(g, now || g.plan === undefined);
+  }
+
+  /** The held tile follows the pointer, and the page shows what a drop would do
+   * once the pointer has rested (`now`: at once). */
+  private follow(g: MoveGesture, now: boolean): void {
     this.placeOver();
-    if (g.shown !== undefined && g.words === g.shownWords && samePlaces(g.plan, g.shown)) {
+    if (g.words === g.shownWords && samePlaces(g.plan, g.shown)) {
       this.stopRest();
       return;
     }
@@ -467,12 +578,12 @@ export class EditorGestures {
   }
 
   /** The place the pointer rests on, not shown yet. */
-  private resting?: { plan: PlannedMove; words: string };
+  private resting?: { plan: PlannedMove | undefined; words: string };
 
   private showPlan(g: MoveGesture): void {
     this.stopRest();
-    if (g.plan === undefined) return;
-    g.shown = g.plan;
+    if (g.plan === undefined) delete g.shown;
+    else g.shown = g.plan;
     g.shownWords = g.words;
     this.host.requestUpdate();
   }
@@ -520,6 +631,10 @@ export class EditorGestures {
     if (g.kind === "part") {
       // The whole drag is one edit: one undo step.
       g.drag.drop();
+      return;
+    }
+    if (g.kind === "move" && g.adding !== undefined) {
+      if (g.plan !== undefined) g.adding.drop(g.adding.at);
       return;
     }
     if (g.kind === "move") {
@@ -574,7 +689,7 @@ export class EditorGestures {
     if (g === undefined || !g.started || !g.keys) return undefined;
     if (g.kind === "resize") return g.onlyThis ? undefined : `Hold ${OPTION_KEY} to change only this tile`;
     if (g.kind === "part") return g.drag.takesFree && !g.free ? `Hold ${OPTION_KEY} to put it exactly here` : undefined;
-    if (g.ids.length > 1 || g.keepSizes) return undefined;
+    if (g.adding !== undefined || g.ids.length > 1 || g.keepSizes) return undefined;
     return g.shown?.result.sized === true && g.shown.result.keep !== undefined ? `Hold ${OPTION_KEY} to keep both sizes` : undefined;
   }
 

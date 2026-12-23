@@ -249,7 +249,7 @@ describe("the Add a tile view", () => {
     expect(flatten(renderAddTile(addHost(empty).host))).not.toContain(button);
   });
 
-  it("adds the one floor at once, under Show something, and refuses it twice", () => {
+  it("adds the one floor at once, under Show something, and takes it out by a second click", () => {
     const { host, tiles } = addHost(fixture());
     const text = flatten(renderAddTile(host));
     expect(text).toContain(button);
@@ -261,8 +261,8 @@ describe("the Add a tile view", () => {
     expect(flatten(renderAddTile(host))).toContain("Added a Home map tile.");
     expect(flatten(renderAddTile(host))).toContain('<span class="at-onp">On the page</span>');
     handler(renderAddTile(host), button, "@click=")();
-    expect(tiles()).toHaveLength(1);
-    expect(flatten(renderAddTile(host))).toContain("The Home map tile is already on this page.");
+    expect(tiles()).toHaveLength(0);
+    expect(flatten(renderAddTile(host))).not.toContain('<span class="at-onp">On the page</span>');
   });
 
   it("asks which floor when the map has several with rooms, and adds the one picked", () => {

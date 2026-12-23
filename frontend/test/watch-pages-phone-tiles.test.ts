@@ -359,9 +359,10 @@ describe("the Add a tile view's order", () => {
     for (const words of [WATCH_ADD_KIND_WORDS.spacer, WATCH_ADD_KIND_WORDS.header, WATCH_ADD_KIND_WORDS.pageLink, WATCH_ADD_KIND_WORDS.peekLink, ...WATCH_APP_ADD_BUTTONS]) {
       expect(text).toContain(`<span class="at-kind-hint">${words.hint}</span>`);
     }
-    // The search box's list is closed while the box is empty.
+    // The search goes over the home's devices by room. This home has none.
     expect(text).toContain(`role="combobox" aria-autocomplete="list" aria-expanded=false aria-controls="at-listbox"`);
-    expect(text).not.toContain(`id="at-listbox"`);
+    expect(text).toContain(`role="listbox" id="at-listbox" aria-multiselectable="true"`);
+    expect(text).toContain("Home Assistant has no entity the iPhone has a tile for.");
     // The two links open their list, so they say so; the others, the
     // Designer too, add at once.
     const cards = text.split("class=at-card ").slice(1).map((c) => c.slice(0, c.indexOf("</button>")));
@@ -388,16 +389,17 @@ describe("the Add a tile view's order", () => {
     expect(flatten(renderAddTile(host))).toContain('<span class="at-onp">2 on the page</span>');
   });
 
-  it("marks a kind a page holds once as on the page, and a device as added", () => {
+  it("marks a kind a page holds once as on the page, and takes it out by a second click", () => {
     const { host, tiles } = addHost("iphone");
     expect(flatten(renderAddTile(host))).not.toContain('class="at-onp"');
     handler(renderAddTile(host), name("Hush"), "@click=")();
     expect(tiles()).toHaveLength(1);
     const text = flatten(renderAddTile(host));
     expect(text).toContain(`${name("Hush")}<span class="at-onp">On the page</span>`);
-    // A second click adds nothing.
+    // A second click takes it out again.
     handler(renderAddTile(host), name("Hush"), "@click=")();
-    expect(tiles()).toHaveLength(1);
+    expect(tiles()).toHaveLength(0);
+    expect(flatten(renderAddTile(host))).toContain('<span class="at-count" role="status"></span>');
   });
 
   it("finds kinds as well as devices from the search, and hides the groups it empties", () => {
@@ -415,7 +417,7 @@ describe("the Add a tile view's order", () => {
     expect(house).not.toContain(name("Spacer"));
   });
 
-  it("is no dialog: a bar with the way back and Done, which both end the view on the page's settings", () => {
+  it("is no dialog: a head with the way back to the page, its name and Done", () => {
     const { host } = addHost("iphone");
     const text = flatten(renderAddTile(host));
     expect(text).not.toContain("<dialog");

@@ -33,7 +33,7 @@ import type { HassEntityState, HassLike, OwnerSummary } from "../src/ha-api.js";
 // The phone's menus as the app's tests write them, for `?menus`.
 import menusConfigured from "../test/fixtures-menus/02-configured.json";
 import menusDefaults from "../test/fixtures-menus/01-defaults.json";
-import { EXTRA_STATES, type HomeRegistries, StandInIcons, homeRegistries } from "./harness-home.js";
+import { FLOORS, EXTRA_STATES, type HomeRegistries, StandInIcons, homeRegistries } from "./harness-home.js";
 import { type HarnessPage, HarnessLibrary, type Json, type WsError, clone, fail, isObject, pagesOf, sortedJson } from "./harness-library.js";
 import { MISSING_PHOTO_ID, PAGE_IMAGES, SEEDED_PHOTO_ID, answerPagePhotos, seedPagePhotos } from "./harness-photos.js";
 // @ts-expect-error A module the harness build makes from the page fixtures.
@@ -1501,6 +1501,7 @@ function makeHass(): HassLike {
     entities: registries.entities,
     devices: registries.devices,
     areas: registries.areas,
+    floors: FLOORS,
     user: { id: "harness-user", name: "Harness admin", is_admin: admin },
     language: "en",
     themes: { darkMode: dark },

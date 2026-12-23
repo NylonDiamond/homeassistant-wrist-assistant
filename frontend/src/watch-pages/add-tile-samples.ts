@@ -8,10 +8,8 @@
 // template tile has three lines of text, a Designer tile a small design, a
 // link the name of a page. They are in the picture only; the tile an add
 // makes carries none of them. A spacer and a header stand between two
-// device tiles, since alone a spacer is nothing to look at.
-//
-// A device's card is one entity tile, drawn with Home Assistant's own state
-// of it.
+// device tiles, since alone a spacer is nothing to look at. A device has no
+// picture here: the page itself shows its tile while the pointer is on it.
 
 import type { HassEntityState } from "../ha-api.js";
 import type { HomeMapDocument } from "../home-map/model.js";
@@ -36,7 +34,7 @@ import {
   watchPageTiles,
   WATCH_GRID_COLUMNS,
 } from "./model.js";
-import { type WatchEntityAdd, type WatchTileAdd, addNewWatchTile, watchEntityAddFromHass } from "./tile-new.js";
+import { type WatchTileAdd, addNewWatchTile, watchEntityAddFromHass } from "./tile-new.js";
 
 /** What a tap on a link tile opens, drawn small beside the tile. */
 export type WatchAddOpens = "page" | "peek" | "status";
@@ -285,11 +283,4 @@ export function watchAddSampleIsPhone(key: WatchAddCardKey): boolean {
 export function watchAddSample(key: WatchAddCardKey, page: WatchPage, homeMap?: HomeMapDocument | null): WatchAddSample | undefined {
   const scene = sceneOf(key, homeMap);
   return scene === undefined ? undefined : build(page, scene);
-}
-
-/** The picture of a device's card: the tile an add of the entity makes on
- * `page`, to draw with Home Assistant's own states. */
-export function watchAddEntitySample(page: WatchPage, add: WatchEntityAdd): WatchAddSample | undefined {
-  const sample = build(page, { adds: [{ kind: "entity", ...add }], subject: 0 });
-  return sample === undefined ? undefined : { ...sample, states: {} };
 }

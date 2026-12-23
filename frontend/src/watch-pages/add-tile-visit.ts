@@ -1,0 +1,340 @@
+// One visit to Add a tile: what the view remembers while it is open, and the
+// one way a device or a kind gets onto the page. A click, the Enter key and a
+// drag onto the page all end in `addOffer`; the pointer resting on a row, or the
+// arrow keys on it, show the very tile that add would make, in the place it
+// would take (`showOffer`), without a step in the history.
+//
+// What the visit added is read off the page: a tile taken back by Undo, by a
+// second click on its row or by Delete is not on it, and not counted. The rows
+// and the cards are `add-tile-devices.ts` and `add-tile.ts`.
+
+import { nothing } from "lit";
+import { AsyncDirective, directive } from "lit/async-directive.js";
+import { WATCH_ADD_BUSY_TEXT, WATCH_ADD_FULL_TEXT, WATCH_ADD_MAYBE_KEY, WatchAddListCache, watchAddRefusalText } from "./add-tile-list.js";
+import type { WatchAddSample } from "./add-tile-samples.js";
+import type { WatchLibraryKind } from "./catalog.js";
+import { deleteWatchTile, findWatchPage, sameWatchId } from "./edit.js";
+import type { AddDrag } from "./editor-gestures.js";
+import type { AddTileHost } from "./editor-host.js";
+import { type PlacedWatchTile, type WatchPage, type WatchPageTile, type WatchPagesDocument, tileEntityId, watchPageTiles } from "./model.js";
+import { endPageTry, tryPageEdit } from "./page-settings.js";
+import type { WatchPagePreviewInput } from "./preview.js";
+import { type WatchTileAdd, addNewWatchTile, newWatchTile, watchAddEntityId, watchAddRefusal } from "./tile-new.js";
+
+export type LinkKind = "pageLink" | "peekLink";
+/** Which list is open under the kind buttons: pages to link to, the
+ * iPhone's library of one kind, or the home map's floors for a Home map
+ * tile or a map page. */
+export type OpenList = LinkKind | WatchLibraryKind | "homeMap" | "mapPage";
+
+/** How the editor's pictures draw a page: where its tiles stand, and what a
+ * tile face is drawn with. */
+export interface AddTilePictureFrame {
+  layout: { tiles: readonly PlacedWatchTile[]; unit: number };
+  /** The face's input at `scale` CSS pixels a point. */
+  input(scale: number): WatchPagePreviewInput;
+}
+
+/** The view's host: the Add tile host, and what the page editor adds for the
+ * pictures, the bar and the stage beside it. Without them a card shows its
+ * kind's symbol, nothing is shown before it is added, and nothing drags. */
+export interface AddTileViewHost extends AddTileHost {
+  /** The frame the editor's pictures draw `page` in. A getter that hands
+   * back a function. */
+  readonly pictureFrame?: (page: WatchPage) => AddTilePictureFrame | undefined;
+  /** Changes whenever the same page would be drawn another way (another
+   * device, live states on or off): the pictures are drawn again then. */
+  readonly pictureKey?: string;
+  /** The draft's own undo. */
+  readonly undo?: () => void;
+  /** The view is a sheet over the page, on a narrow screen: nothing drags, and
+   * the search does not take the keys by itself. */
+  readonly sheet?: boolean;
+  /** The document with `tile` where an add would put it now, or undefined when
+   * the page has no room for it. */
+  readonly landing?: (tile: WatchPageTile) => WatchPagesDocument | undefined;
+  /** Bring a tile the page only shows for now into view. */
+  readonly reveal?: (tileId: string) => void;
+  /** Take a tile off the page again. */
+  readonly takeOut?: (tileId: string) => void;
+  /** A press on a device or a kind that may become a drag onto the page. */
+  readonly dragAdd?: (e: PointerEvent, drag: AddDrag) => void;
+  /** Whether this click only ends a drag, asked once per click. */
+  readonly dragged?: () => boolean;
+}
+
+/** What the view remembers between draws. One object, changed in place
+ * and only here and in the modules that draw it. */
+export interface AddTileView {
+  /** The page the view adds to: another page starts a fresh view. */
+  pageId: string;
+  query: string;
+  /** The kind filter's plain name, `""` for all. */
+  kind: string;
+  /** How many rows the search's answer draws. */
+  shown: number;
+  /** How many devices a room draws, by its id, once Show more was pressed. */
+  rooms: Map<string, number>;
+  /** The room the page is about, worked out once a visit, so the list does not
+   * turn round while tiles are added. Null for none. */
+  pageRoom: string | null | undefined;
+  /** The option the arrow keys are on; undefined until they are used. */
+  highlighted: string | undefined;
+  /** Which list is open under the kind buttons. */
+  links: OpenList | undefined;
+  /** What each tile this visit added is said to be, by its id, in order. */
+  said: Map<string, string>;
+  /** Why the last press added nothing, while the page is as it was then. */
+  note: { text: string; document: WatchPagesDocument } | undefined;
+  /** The card just used, which answers with a short motion. */
+  just: string | undefined;
+  /** The kinds' pictures, made again when the page's look changes. */
+  samples: Map<string, { look: string; from: unknown; sample: WatchAddSample | undefined }>;
+  /** The floor a map page waits on while its question shows. */
+  mapAsk: string | undefined;
+  /** The tile last made for a row or a card: what it shows is what it adds. */
+  made: { key: string; document: WatchPagesDocument; tile: WatchPageTile } | undefined;
+  /** What the pointer is on, and the wait before the page shows it. */
+  over: string | undefined;
+  wait: ReturnType<typeof setTimeout> | undefined;
+  /** What was just clicked: it shows nothing until the pointer has left it. */
+  quiet: string | undefined;
+  cache: WatchAddListCache;
+}
+
+export const ADD_VIEW_KEY = "addTile:view";
+/** Set when the view's body leaves the tree, which is how this module learns
+ * that it closed: the next draw is a new visit. */
+const ENDED_KEY = "addTile:ended";
+
+/** What a visit starts without, whether the page is another or not. */
+const newVisit = () => ({
+  shown: 0,
+  rooms: new Map<string, number>(),
+  pageRoom: undefined,
+  highlighted: undefined,
+  links: undefined,
+  said: new Map<string, string>(),
+  note: undefined,
+  just: undefined,
+  mapAsk: undefined,
+  made: undefined,
+  over: undefined,
+  quiet: undefined,
+});
+
+/** The view for this draw. A visit to another page starts over; a new visit
+ * to the same page keeps the kind filter (a person often comes back for one
+ * more of the same kind) and starts the rest over. */
+export function addTileView(host: AddTileHost): AddTileView {
+  let view = host.uiState.get(ADD_VIEW_KEY) as AddTileView | undefined;
+  if (view === undefined || view.pageId !== host.pageId) {
+    view = { pageId: host.pageId, query: "", kind: "", samples: new Map(), wait: undefined, cache: view?.cache ?? new WatchAddListCache(), ...newVisit() };
+    host.uiState.set(ADD_VIEW_KEY, view);
+  } else if (host.uiState.get(ENDED_KEY) === true) {
+    Object.assign(view, newVisit(), { query: "" });
+  }
+  host.uiState.delete(ENDED_KEY);
+  return view;
+}
+
+/** Marks the visit ended when the view leaves the tree (it was closed),
+ * and not when the whole editor only left and came back. The page then shows
+ * nothing that is not on it. */
+class VisitWatch extends AsyncDirective {
+  private host: AddTileHost | undefined;
+
+  render(host: AddTileHost) {
+    this.host = host;
+    return nothing;
+  }
+
+  protected override disconnected(): void {
+    const host = this.host;
+    if (host === undefined) return;
+    host.uiState.set(ENDED_KEY, true);
+    const view = host.uiState.get(ADD_VIEW_KEY) as AddTileView | undefined;
+    if (view !== undefined) hideOffer(host, view);
+  }
+
+  protected override reconnected(): void {
+    this.host?.uiState.delete(ENDED_KEY);
+  }
+}
+
+export const visitWatch = directive(VisitWatch);
+
+/** The tiles this visit added that are on the page, in the order added. */
+export function addedHere(host: AddTileHost, view: AddTileView): { id: string; entityId: string; text: string }[] {
+  const tiles = new Map(watchPageTiles(host.page).map((t) => [t.id, t]));
+  return [...view.said].flatMap(([id, text]) => {
+    const tile = tiles.get(id);
+    return tile === undefined ? [] : [{ id, entityId: tileEntityId(tile), text }];
+  });
+}
+
+export function sayWhy(host: AddTileHost, view: AddTileView, text: string): void {
+  view.note = { text, document: host.document };
+  host.requestUpdate();
+}
+
+// ── one device or kind ───────────────────────────────────────────────────
+
+/** Something the view can add. */
+export interface AddOffer {
+  /** Its own name in the view. */
+  key: string;
+  add: () => WatchTileAdd;
+  /** The name on the stage's pill while the page only shows it. */
+  label: string;
+  /** What the bar says once it is there. */
+  said: string;
+  /** Its name in "is already on this page". */
+  name?: string | undefined;
+  after?: (tileId: string) => void;
+}
+
+/** The tile an offer makes on the page as it is: made once, so the one shown
+ * under the pointer is the one a click adds. */
+function tileOf(host: AddTileHost, view: AddTileView, offer: AddOffer): WatchPageTile {
+  const { document } = host;
+  if (view.made?.key !== offer.key || view.made.document !== document) {
+    view.made = { key: offer.key, document, tile: newWatchTile(offer.add(), findWatchPage(document, host.pageId)) };
+  }
+  return view.made.tile;
+}
+
+/** Add one tile, select it, count it. False, with the reason in the bar, when
+ * nothing was added. */
+export function addOffer(host: AddTileViewHost, view: AddTileView, offer: AddOffer): boolean {
+  hideOffer(host, view);
+  // It shows its tile again once the pointer has been off it.
+  view.quiet = offer.key;
+  if (host.busy) {
+    sayWhy(host, view, WATCH_ADD_BUSY_TEXT);
+    return false;
+  }
+  const { document, pageId } = host;
+  const add = offer.add();
+  const refusal = watchAddRefusal(document, pageId, watchAddEntityId(add));
+  if (refusal !== undefined) {
+    sayWhy(host, view, watchAddRefusalText(refusal, offer.name));
+    return false;
+  }
+  const result = addNewWatchTile(document, pageId, add, { last: true, tile: tileOf(host, view, offer) });
+  const id = result.tile?.id;
+  // Before the edit: "Make it scroll", pressed later, adds this very tile.
+  if (typeof id === "string") view.said.set(id, offer.said);
+  view.made = undefined;
+  if (!host.apply(result.document)) {
+    sayWhy(host, view, WATCH_ADD_FULL_TEXT);
+    return false;
+  }
+  view.note = undefined;
+  if (typeof id === "string") host.selectTile(id);
+  host.requestUpdate();
+  if (typeof id === "string") offer.after?.(id);
+  return true;
+}
+
+/** Take the page's tile for an entity off it again. `key` is its row or card. */
+export function takeOutEntity(host: AddTileViewHost, view: AddTileView, entityId: string, key = entityId): void {
+  hideOffer(host, view);
+  const id = watchPageTiles(host.page).find((t) => tileEntityId(t) === entityId)?.id;
+  if (typeof id !== "string") return;
+  if (host.busy) {
+    sayWhy(host, view, WATCH_ADD_BUSY_TEXT);
+    return;
+  }
+  // Taken out is taken out: it is not shown again until the pointer comes back.
+  view.quiet = key;
+  view.note = undefined;
+  if (host.takeOut !== undefined) host.takeOut(id);
+  else if (host.apply(deleteWatchTile(host.document, host.pageId, id)) && sameWatchId(host.tileId, id)) host.selectTile(undefined);
+  // The one added before it is what the person goes on with.
+  const last = addedHere(host, view).pop();
+  if (last !== undefined && !host.busy) host.selectTile(last.id);
+  host.requestUpdate();
+}
+
+// ── shown before it is added ─────────────────────────────────────────────
+
+/** How long the pointer rests on a row before the page shows its tile, ms, and
+ * how long once the page shows another's: reading down the list, each follows
+ * at once. */
+const SHOW_REST_MS = 90;
+const SHOW_NEXT_MS = 25;
+/** How long the tile stays once the pointer has left, ms: the gap to the next
+ * row does not put the page back in between. */
+const HIDE_MS = 50;
+
+function showing(host: AddTileHost): boolean {
+  return host.uiState.has(WATCH_ADD_MAYBE_KEY);
+}
+
+/** Put the page back as it is. */
+export function hideOffer(host: AddTileHost, view: AddTileView): void {
+  if (view.wait !== undefined) clearTimeout(view.wait);
+  view.wait = undefined;
+  view.over = undefined;
+  if (host.uiState.delete(WATCH_ADD_MAYBE_KEY)) endPageTry(host);
+}
+
+/** Draw the page as adding it would leave it, once the pointer or the keys have
+ * rested on it. A page with no room for it stays as it is. */
+export function showOffer(host: AddTileViewHost, view: AddTileView, offer: AddOffer): void {
+  const landing = host.landing;
+  if (landing === undefined || view.over === offer.key || view.quiet === offer.key) return;
+  view.quiet = undefined;
+  view.over = offer.key;
+  if (view.wait !== undefined) clearTimeout(view.wait);
+  view.wait = setTimeout(() => {
+    view.wait = undefined;
+    if (host.uiState.delete(WATCH_ADD_MAYBE_KEY)) endPageTry(host);
+    if (host.busy || watchAddRefusal(host.document, host.pageId, watchAddEntityId(offer.add())) !== undefined) return;
+    const tile = tileOf(host, view, offer);
+    const next = landing(tile);
+    if (next === undefined || typeof tile.id !== "string") return;
+    host.uiState.set(WATCH_ADD_MAYBE_KEY, tile.id);
+    tryPageEdit(host, () => next, offer.label);
+    host.reveal?.(tile.id);
+  }, showing(host) ? SHOW_NEXT_MS : SHOW_REST_MS);
+}
+
+/** The pointer left it. */
+function leaveOffer(host: AddTileHost, view: AddTileView): void {
+  view.quiet = undefined;
+  view.over = undefined;
+  if (view.wait !== undefined) clearTimeout(view.wait);
+  view.wait = setTimeout(() => hideOffer(host, view), HIDE_MS);
+}
+
+/** The handlers of a row or a card that adds. `press` is the click itself: the
+ * add, or taking the tile out again when it is on the page (`there`). */
+export function offerEvents(host: AddTileViewHost, view: AddTileView, offer: () => AddOffer, there: () => boolean, press: () => void) {
+  return {
+    down: (e: PointerEvent) => {
+      if (there() || host.sheet === true) return;
+      host.dragAdd?.(e, {
+        make: () => {
+          hideOffer(host, view);
+          const o = offer();
+          return watchAddRefusal(host.document, host.pageId, watchAddEntityId(o.add())) === undefined ? tileOf(host, view, o) : undefined;
+        },
+        drop: () => { addOffer(host, view, offer()); },
+      });
+    },
+    // A move, not an enter: a row the list slid under a still pointer is not
+    // one the person pointed at.
+    move: (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || e.buttons !== 0 || there()) return;
+      showOffer(host, view, offer());
+    },
+    leave: () => leaveOffer(host, view),
+    click: () => {
+      if (host.dragged?.() === true) return;
+      press();
+    },
+  };
+}
+export type OfferEvents = ReturnType<typeof offerEvents>;

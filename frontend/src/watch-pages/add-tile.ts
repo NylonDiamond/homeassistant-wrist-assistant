@@ -1,87 +1,84 @@
-// The Add tile view. It stands in the editor's settings column, in place of
-// the page's or a tile's settings, so the watch and the iPhone stay in view
-// and show each new tile as it lands (the simple editor plan, step 5).
+// The Add a tile view (the page editor plan, "Add tile"). It stands in the
+// editor's settings column, or in its sheet on a narrow screen, so the page
+// stays in view and shows each new tile as it lands.
 //
-// Every device and every kind is a card: a picture, the name, one plain
-// line. The picture is the tile the card adds, drawn by the stage's own
-// tile face from a small page of its own (`add-tile-samples.ts`). First
-// "Your devices": the entity search, which finds kinds too, and a shelf of
-// device cards. Then "Other tiles" in groups named for what a tile is for:
-// Go somewhere (go to page, peek page, status page) with Layout beside it
+// At its top, which stays in view, the search, what this visit added with Undo,
+// and Done. Under it the home's devices by room (`add-tile-devices.ts`), then
+// "Other tiles": every kind that is no device, each a card with a picture of
+// the tile it adds, drawn by the stage's own tile face from a small page of its
+// own (`add-tile-samples.ts`). They stand in groups named for what a tile is
+// for: Go somewhere (go to page, peek page, status page) with Layout beside it
 // (spacer, header) as two small cards, For the whole house (Leaving, Hush,
 // Lock Up, Home Check), Do something (Assist, Speak, HTTP action, Point
 // control) and Show something (Music, Template, the Home map kinds once the
-// home has a map with a floor, Designer). Last, the "iPhone only" group: a
-// map, a chart, a text field and a web card, greyed on a watch's editor and
-// hidden on a page no iPhone picks. A kind that needs an answer first (which
-// page, which floor, which action) opens its short list under its row of
-// cards. With no catalog, one line says where the library lists come from;
-// without Music Assistant, Music is off and one line says why.
+// home has a map with a floor, Designer). Last, on an iPhone's page, the kinds
+// only the iPhone draws: a map, a chart, a text field and a web card. A kind
+// that needs an answer first (which page, which floor, which action) opens its
+// short list under its row of cards. With no catalog, one line says where the
+// library lists come from; without Music Assistant, Music is off and one line
+// says why.
 //
-// A click adds and the view stays, so a person can fill a page in one
-// visit: each add is its own undo step and selects the new tile on the
-// stage. A bar at the top that stays in view counts the adds, says the last
-// one, and holds Undo (the draft's own) and Done. The view ends with the
-// Page button, Done, Escape, or a click on a tile in the preview, which
-// opens that tile's settings (`<wa-page-editor>` does that). A Designer tile
-// and a map page end it themselves: the first needs its settings next, the
+// Every row and card is added the same three ways (`add-tile-visit.ts`): a
+// click, Enter from the search, or a drag onto the page; the page shows it in
+// its place while the pointer rests on it. The view stays open, so a person can
+// fill a page in one visit, each add an undo step of its own. It ends with
+// Done, Escape, the way back to the page, or a click on a tile in the preview,
+// which opens that tile's settings (`<wa-page-editor>` does that). A Designer
+// tile and a map page end it themselves: the first needs its settings next, the
 // second takes no more tiles.
 //
-// `addTileStyles` goes in the element's sheet last, after the shared form
-// rules and the element's own. Everything this module needs comes through
-// its host (`editor-host.ts`, and `AddTileViewHost` here for the pictures
-// and Undo); it edits only through `host.apply`. The list, the ranking, the
-// groups and the words are `add-tile-list.ts`; this file draws them and
-// keeps the view state in `host.uiState`, which outlives the draws Home
-// Assistant causes several times a second.
-//
-// Plan: app repo docs/pages_in_home_assistant_step3.md ("3c build contract")
-// and docs/panel_simple_editor_plan_2026-12.md (step 5).
+// Everything this module needs comes through its host (`AddTileViewHost`); it
+// edits only through `host.apply`. The words and the groups are
+// `add-tile-list.ts`, the rules `add-tile-styles.ts`, and the view's state is in
+// `host.uiState`, which outlives the draws Home Assistant causes several times a
+// second.
 
 import { betaPill } from "../editors.js";
-import { css, html, nothing, svg, type TemplateResult } from "lit";
-import { AsyncDirective, directive } from "lit/async-directive.js";
+import { type TemplateResult, html, nothing, svg } from "lit";
 import { guard } from "lit/directives/guard.js";
-import { watchCameraRows, watchHiddenCameraIds } from "./camera-live.js";
-import type { CameraFraming } from "../ha-api.js";
 import { goToWatchHttpActions } from "../shell.js";
 import { type UiIconName, uiIcon } from "../ui-icons.js";
 import {
-  type WatchAddCandidate,
   type WatchAddCardKey,
   type WatchAddGroupKey,
   type WatchAppAddButton,
   type WatchPhoneAddButton,
-  WATCH_ADD_ADDED_TEXT,
   WATCH_ADD_BUSY_TEXT,
   WATCH_ADD_GROUPS,
   WATCH_ADD_GROUP_TITLES,
   WATCH_ADD_KIND_WORDS,
-  WATCH_ADD_ROWS,
   WATCH_ADD_VIEW_WORDS,
   WATCH_APP_ADD_BUTTONS,
+  WATCH_DESIGNER_ADD_WORDS,
   WATCH_PHONE_ADD_BUTTONS,
-  watchPhoneLandsText,
-  watchPhoneGroupTitle,
-  WatchAddListCache,
-  watchAppAdd,
-  watchPhoneAdd,
-  watchAppAddBlockedText,
-  watchAddEmptyText,
   watchAddCardFinds,
-  watchAddHighlightIndex,
-  watchAddNextOpen,
+  watchAddKindFirst,
   watchAddOnPageText,
   watchAddRefusalText,
-  watchAddResults,
-  watchAddMoreText,
-  watchAddRowCount,
-  watchAddStep,
   watchAddedCountText,
-  watchLeftOutText,
-  WATCH_DESIGNER_ADD_WORDS,
+  watchAppAdd,
+  watchAppAddBlockedText,
+  watchPhoneAdd,
+  watchPhoneGroupTitle,
+  watchPhoneLandsText,
 } from "./add-tile-list.js";
-import { type WatchAddOpens, type WatchAddSample, watchAddEntitySample, watchAddSample } from "./add-tile-samples.js";
+import { addDevices, renderAddSearch } from "./add-tile-devices.js";
+import { type WatchAddOpens, type WatchAddSample, watchAddSample } from "./add-tile-samples.js";
+import {
+  type AddOffer,
+  type AddTileView,
+  type AddTileViewHost,
+  type LinkKind,
+  type OpenList,
+  addOffer,
+  addTileView,
+  addedHere,
+  hideOffer,
+  offerEvents,
+  sayWhy,
+  takeOutEntity,
+  visitWatch,
+} from "./add-tile-visit.js";
 import {
   type WatchCatalog,
   type WatchCatalogEntry,
@@ -101,296 +98,49 @@ import {
   watchLibraryLister,
   watchNoPhoneLibraryText,
 } from "./catalog.js";
-import { type AddTileHost, type TileSettingsHost, extendHost, hostDevice, hostDeviceNoun, watchLinkDocument } from "./editor-host.js";
+import { type AddTileHost, hostDevice, hostDeviceNoun, watchLinkDocument } from "./editor-host.js";
 import { type HomeMapFloor, homeMapFloorName } from "../home-map/model.js";
 import { WATCH_HOME_MAP_ADD_WORDS, watchHomeMapAddFloors, watchHomeMapAddedText } from "./home-map-tile.js";
 import { WATCH_MAP_PAGE_WORDS, makeWatchMapPage, watchMapPageAddRemovedCount } from "./map-page.js";
 import { DESIGNER_SIZE_PRESETS } from "./designer-budget.js";
-import { detectCameraRatio } from "./special-settings.js";
 import {
-  type PlacedWatchTile,
   type WatchPage,
   WATCH_SCREENS_KEY,
   isHiddenWatchPage,
   isSmartWatchPage,
   parseTileColor,
   tileEntityId,
-  tileKind,
-  tileKindLabel,
   tileInkColor,
+  tileKind,
   watchPageName,
   watchPageTiles,
 } from "./model.js";
 import { type WatchPagePreviewInput, renderWatchTileFace } from "./preview.js";
-import {
-  type WatchTileAdd,
-  WATCH_TILE_APP,
-  addNewWatchTile,
-  watchAddEntityId,
-  watchAddRefusal,
-  watchEntityAddFromHass,
-  watchEntityDefaults,
-  watchEntityLabel,
-  watchLinkTargetPages,
-} from "./tile-new.js";
+import { type WatchTileAdd, WATCH_TILE_APP, watchAddEntityId, watchAddRefusal, watchLinkTargetPages } from "./tile-new.js";
 
-type LinkKind = "pageLink" | "peekLink";
-/** Which list is open under the kind buttons: pages to link to, the
- * iPhone's library of one kind, or the home map's floors for a Home map
- * tile or a map page. */
-type OpenList = LinkKind | WatchLibraryKind | "homeMap" | "mapPage";
+export { detectNewCameraRatio } from "./add-tile-devices.js";
+export { addTileStyles } from "./add-tile-styles.js";
+export type { AddTilePictureFrame, AddTileViewHost } from "./add-tile-visit.js";
 
-/** How the editor's pictures draw a page: where its tiles stand, and what a
- * tile face is drawn with. */
-export interface AddTilePictureFrame {
-  layout: { tiles: readonly PlacedWatchTile[]; unit: number };
-  /** The face's input at `scale` CSS pixels a point. */
-  input(scale: number): WatchPagePreviewInput;
-}
+// ── what the cards add ───────────────────────────────────────────────────
 
-/** The view's host: the Add tile host, and what the page editor adds for
- * the pictures and the bar. Without them a card shows its kind's symbol
- * and the bar has no Undo. */
-export interface AddTileViewHost extends AddTileHost {
-  /** The frame the editor's pictures draw `page` in. A getter that hands
-   * back a function. */
-  readonly pictureFrame?: (page: WatchPage) => AddTilePictureFrame | undefined;
-  /** Changes whenever the same page would be drawn another way (another
-   * device, live states on or off): the pictures are drawn again then. */
-  readonly pictureKey?: string;
-  /** The draft's own undo. */
-  readonly undo?: () => void;
-}
-
-/** What the view remembers between draws. One object, changed in place
- * and only here. */
-interface AddTileView {
-  /** The page the view adds to: another page starts a fresh view. */
-  pageId: string;
-  query: string;
-  /** The kind filter's plain name, `""` for all. */
-  kind: string;
-  /** How many device rows the list draws. */
-  shown: number;
-  /** The row under the pointer: the picture beside the list shows its
-   * tile. Undefined is the highlighted row's. */
-  peek?: string;
-  /** The last search's rows with the page's own devices among them. */
-  found?: { pool: unknown; query: string; kind: string; rows: WatchAddCandidate[] };
-  /** The highlighted row's entity; undefined is the first row. */
-  highlighted: string | undefined;
-  /** Entities added during this search, kept in the list as "Added". */
-  keep: Set<string>;
-  /** Which list is open under the kind buttons. */
-  links: OpenList | undefined;
-  /** The tiles added in this visit, in order: each one's id and the line
-   * that says it. One taken back (Undo) is no longer on the page, and no
-   * longer counted. */
-  adds: { id: string; text: string }[];
-  /** Why the last click added nothing. */
-  note: { tone: "err"; text: string } | undefined;
-  /** The card just used, which answers with a short motion. */
-  just: string | undefined;
-  /** The kinds' pictures, made again when the page's look changes. */
-  samples: Map<string, { look: string; from: unknown; sample: WatchAddSample | undefined }>;
-  /** The floor a map page waits on while its question shows. */
-  mapAsk: string | undefined;
-  cache: WatchAddListCache;
-}
-
-const VIEW_KEY = "addTile:view";
-/** Set when the dialog's body leaves the tree, which is how this module
- * learns that the dialog closed: the next draw is a new visit. */
-const ENDED_KEY = "addTile:ended";
-
-function freshView(pageId: string, cache = new WatchAddListCache()): AddTileView {
+/** A Designer tile at the smallest size. It ends the view: the tile's settings
+ * then offer how it starts (draw it, from a complication, or a shared design).
+ * Its corner on the page sizes it. */
+function designerOffer(host: AddTileHost): AddOffer {
+  const size = { ...DESIGNER_SIZE_PRESETS[0]! };
   return {
-    pageId,
-    query: "",
-    kind: "",
-    shown: WATCH_ADD_ROWS,
-    highlighted: undefined,
-    keep: new Set(),
-    links: undefined,
-    adds: [],
-    note: undefined,
-    just: undefined,
-    samples: new Map(),
-    mapAsk: undefined,
-    cache,
+    key: "designer", label: WATCH_DESIGNER_ADD_WORDS.label, add: () => ({ kind: "designer", size }),
+    said: `Added a Designer tile, ${size.colSpan} by ${size.rowSpan}.`, after: () => host.close(),
   };
 }
 
-/** The view for this draw. A visit to another page starts over; a new visit
- * to the same page keeps the search and the filter (a person often comes
- * back for one more of the same kind) and starts the rest over. */
-function viewOf(host: AddTileHost): AddTileView {
-  let view = host.uiState.get(VIEW_KEY) as AddTileView | undefined;
-  if (view === undefined || view.pageId !== host.pageId) {
-    view = freshView(host.pageId, view?.cache);
-    host.uiState.set(VIEW_KEY, view);
-  } else if (host.uiState.get(ENDED_KEY) === true) {
-    Object.assign(view, {
-      shown: WATCH_ADD_ROWS,
-      highlighted: undefined,
-      keep: new Set<string>(),
-      links: undefined,
-      adds: [],
-      note: undefined,
-      just: undefined,
-      mapAsk: undefined,
-    });
-  }
-  host.uiState.delete(ENDED_KEY);
-  return view;
-}
-
-/** Marks the visit ended when the view leaves the tree (it was closed),
- * and not when the whole editor only left and came back. */
-class VisitWatch extends AsyncDirective {
-  private state: Map<string, unknown> | undefined;
-
-  render(state: Map<string, unknown>) {
-    this.state = state;
-    return nothing;
-  }
-
-  protected override disconnected(): void {
-    this.state?.set(ENDED_KEY, true);
-  }
-
-  protected override reconnected(): void {
-    this.state?.delete(ENDED_KEY);
-  }
-}
-
-const visitWatch = directive(VisitWatch);
-
-// ── adding ───────────────────────────────────────────────────────────────
-
-/** Add one tile, select it, count it. False, with the reason in the note,
- * when nothing was added. */
-function commit(host: AddTileHost, view: AddTileView, add: WatchTileAdd, done: string, name?: string, onAdded?: (tileId: string) => void): boolean {
-  if (host.busy) {
-    view.note = { tone: "err", text: WATCH_ADD_BUSY_TEXT };
-    host.requestUpdate();
-    return false;
-  }
-  // Last on the page, as the stage's + Add tile spot shows; the picture
-  // scrolls to it once it is selected.
-  const result = addNewWatchTile(host.document, host.pageId, add, { last: true });
-  if (result.refusal !== undefined) {
-    view.note = { tone: "err", text: watchAddRefusalText(result.refusal, name) };
-    host.requestUpdate();
-    return false;
-  }
-  if (!host.apply(result.document)) {
-    view.note = { tone: "err", text: WATCH_ADD_BUSY_TEXT };
-    host.requestUpdate();
-    return false;
-  }
-  view.note = undefined;
-  const id = result.tile?.id;
-  if (typeof id === "string") {
-    view.adds.push({ id, text: done });
-    host.selectTile(id);
-  }
-  host.requestUpdate();
-  if (typeof id === "string") onAdded?.(id);
-  return true;
-}
-
-// ── the Designer tile ────────────────────────────────────────────────────
-
-/** Add a Designer tile at the smallest size, selected, and end the view:
- * the tile's settings then offer how it starts (draw it, from a
- * complication, or a shared design). Its corner on the page sizes it. */
-function addDesigner(host: AddTileHost, view: AddTileView): void {
-  const size = { ...DESIGNER_SIZE_PRESETS[0]! };
-  commit(host, view, { kind: "designer", size }, `Added a Designer tile, ${size.colSpan} by ${size.rowSpan}.`, undefined, () => host.close());
-}
-
-/** The name a row shows: the label the tile will store (the friendly name,
- * else the object id made readable). */
-/** Each list of camera rows' hidden entities, built once per list so the
- * pool cache sees the same set while nothing changed. */
-const hiddenByRows = new WeakMap<readonly CameraFraming[], { key: number; hidden: ReadonlySet<string> }>();
-
-/** A camera's other streams, left out of the list: each camera is one row,
- * its SD stream. Undefined until the integration has listed the cameras. */
-function hiddenCameras(host: AddTileHost): ReadonlySet<string> | undefined {
-  const rows = watchCameraRows(host.hass, () => host.requestUpdate());
-  if (rows === undefined) return undefined;
-  // Built again only when the rows or the set of entities change.
-  const key = Object.keys(host.hass.states ?? {}).length;
-  const cached = hiddenByRows.get(rows);
-  if (cached !== undefined && cached.key === key) return cached.hidden;
-  const hidden = watchHiddenCameraIds(rows, host.hass.states ?? {});
-  hiddenByRows.set(rows, { key, hidden });
-  return hidden;
-}
-
-function rowName(c: WatchAddCandidate): string {
-  return watchEntityLabel(c.entityId, c.name === c.entityId ? undefined : c.name);
-}
-
-function addEntity(
-  host: AddTileHost,
-  view: AddTileView,
-  results: readonly WatchAddCandidate[],
-  index: number,
-  onPage: ReadonlySet<string>,
-): void {
-  const c = results[index];
-  if (c === undefined) return;
-  view.highlighted = c.entityId;
-  const name = rowName(c);
-  // The page as it is now, not as drawn: a second click on a row before it
-  // was drawn as added finds it there and adds nothing.
-  if (onPage.has(c.entityId) || watchPageTiles(host.page).some((t) => tileEntityId(t) === c.entityId)) {
-    view.note = { tone: "err", text: watchAddRefusalText("onPage", name) };
-    host.requestUpdate();
-    return;
-  }
-  const add: WatchTileAdd = { kind: "entity", ...watchEntityAddFromHass(host.hass, c.entityId) };
-  if (!commit(host, view, add, `Added ${name}.`, name)) return;
-  view.keep.add(c.entityId);
-  if (tileKind(c.entityId) === "camera") detectNewCameraRatio(host, c.entityId);
-  // On to the next row that can still be added, so Enter, Enter, Enter adds
-  // three in a row.
-  const next = watchAddNextOpen(results, index, (id) => id === c.entityId || onPage.has(id));
-  view.highlighted = results[next]?.entityId;
-}
-
-/** What a row says for a device the page had before the view opened. */
-const WATCH_ADD_ON_PAGE_TEXT = watchAddOnPageText(1, true);
-
-/** A search's rows over the devices left to add and the page's own, ranked
- * as one list. Made again only when the pool or the search changes. */
-function foundWithOnPage(view: AddTileView, pool: ReturnType<WatchAddListCache["poolFor"]>): WatchAddCandidate[] {
-  const held = view.found;
-  if (held !== undefined && held.pool === pool && held.query === view.query && held.kind === view.kind) return held.rows;
-  const rows = watchAddResults([...pool.candidates, ...pool.onPage], view.query, view.kind);
-  view.found = { pool, query: view.query, kind: view.kind, rows };
-  return rows;
-}
-
-/** A camera just added gets its ratio and size from its snapshot, as
- * Detect camera ratio in its Camera card does, as an undo step of its own.
- * A snapshot that does not load leaves the tile as it was added. */
-export function detectNewCameraRatio(host: AddTileHost, entityId: string): void {
-  const tile = watchPageTiles(host.page).find((t) => tileEntityId(t) === entityId);
-  const tileId = tile?.id;
-  if (typeof tileId !== "string") return;
-  const find = () => watchPageTiles(host.page).find((t) => t.id === tileId) ?? tile!;
-  const at = extendHost<AddTileHost, Pick<TileSettingsHost, "tileId" | "tile">>(host, { tileId: () => tileId, tile: find });
-  void detectCameraRatio(at as unknown as TileSettingsHost, tileId);
-}
-
-function addLink(host: AddTileHost, view: AddTileView, kind: LinkKind, target: WatchPage): void {
+function linkOffer(view: AddTileView, kind: LinkKind, target: WatchPage): AddOffer {
   const name = watchPageName(target);
-  const words = kind === "pageLink" ? `Added a Go to page tile for "${name}".` : `Added a Peek page tile for "${name}".`;
-  if (commit(host, view, { kind, page: target }, words)) view.links = undefined;
+  return {
+    key: `${kind}:${target.id}`, label: name, add: () => ({ kind, page: target }), after: () => { view.links = undefined; },
+    said: kind === "pageLink" ? `Added a Go to page tile for "${name}".` : `Added a Peek page tile for "${name}".`,
+  };
 }
 
 /** What each library list asks, and what an add of it is called. The
@@ -400,51 +150,71 @@ const LIBRARY_WORDS: Readonly<Record<WatchLibraryKind, { question: string; tile:
   statusPage: { question: "Which status page should the tile open?", tile: "a status page tile" },
 };
 
-/** Add a tile for one entry of the iPhone's library, as the phone's add
- * does: the entry's name as the label. Both kinds may repeat. */
-function addLibrary(host: AddTileHost, view: AddTileView, kind: WatchLibraryKind, entry: WatchCatalogEntry): void {
+/** A tile for one entry of the iPhone's library, as the phone's add makes it:
+ * the entry's name as the label. Both kinds may repeat. */
+function libraryOffer(view: AddTileView, kind: WatchLibraryKind, entry: WatchCatalogEntry): AddOffer {
   const add: WatchTileAdd = kind === "httpAction"
     ? { kind, action: { id: entry.id, name: entry.name } }
     : { kind, statusPage: { id: entry.id, name: entry.name } };
-  if (commit(host, view, add, `Added ${LIBRARY_WORDS[kind].tile} for "${entry.name}".`)) view.links = undefined;
+  return {
+    key: `${kind}:${entry.id}`, label: entry.name, add: () => add, said: `Added ${LIBRARY_WORDS[kind].tile} for "${entry.name}".`,
+    after: () => { view.links = undefined; },
+  };
 }
 
-/** Add one of the app's own tiles. All of them may repeat. A button that
- * cannot add (Music Hub without Music Assistant) says why instead. */
-function addApp(host: AddTileHost, view: AddTileView, button: WatchAppAddButton): void {
-  const blocked = watchAppAddBlockedText(button.key, host.musicAssistant);
-  if (blocked !== undefined) {
-    view.note = { tone: "err", text: blocked };
-    host.requestUpdate();
-    return;
-  }
-  // Leaving, Hush, Lock Up and Home Check may be on a page once each: a second add names the tile.
-  const once =
-    button.key === "leaving" || button.key === "hush" || button.key === "lockup" || button.key === "check" ? `The ${button.label} tile` : undefined;
-  commit(host, view, watchAppAdd(button.key, host.hass), button.done, once);
+/** One of the app's own tiles. Leaving, Hush, Lock Up and Home Check may be on a
+ * page once each; the others may repeat. */
+function appOffer(host: AddTileHost, button: WatchAppAddButton): AddOffer {
+  return { key: button.key, label: button.label, name: `The ${button.label} tile`, add: () => watchAppAdd(button.key, host.hass), said: button.done };
 }
 
-/** Add a Home map tile for one floor. A floor may be on a page once. */
-function addHomeMap(host: AddTileHost, view: AddTileView, floor: HomeMapFloor, floors: number): void {
-  const name = floors > 1 ? `The Home map tile for ${homeMapFloorName(floor)}` : "The Home map tile";
-  if (commit(host, view, { kind: "homeMap", floor: { id: floor.id } }, watchHomeMapAddedText(floor, floors), name)) view.links = undefined;
+/** A tile only the iPhone draws. Its cards stand on an iPhone's page alone. */
+function phoneOffer(button: WatchPhoneAddButton): AddOffer {
+  return { key: button.key, label: button.label, add: () => watchPhoneAdd(button.key), said: button.done };
+}
+
+/** A Home map tile for one floor. A floor may be on a page once. */
+function homeMapOffer(view: AddTileView, floor: HomeMapFloor, floors: number): AddOffer {
+  return {
+    key: `homeMap:${floor.id}`,
+    label: floors > 1 ? homeMapFloorName(floor) : WATCH_HOME_MAP_ADD_WORDS.label,
+    name: floors > 1 ? `The Home map tile for ${homeMapFloorName(floor)}` : "The Home map tile",
+    add: () => ({ kind: "homeMap", floor: { id: floor.id } }),
+    said: watchHomeMapAddedText(floor, floors),
+    after: () => { view.links = undefined; },
+  };
+}
+
+/** Whether an offer's tile is on the page and may be there once only: its card
+ * then takes it out again. */
+function isThere(host: AddTileHost, offer: AddOffer): boolean {
+  return watchAddRefusal(host.document, host.pageId, watchAddEntityId(offer.add())) === "onPage";
+}
+
+/** The handlers of a card or a short list's button that adds `offer`. */
+function eventsOf(host: AddTileViewHost, view: AddTileView, offer: AddOffer, after?: () => void) {
+  return offerEvents(host, view, () => offer, () => isThere(host, offer), () => {
+    if (isThere(host, offer)) takeOutEntity(host, view, watchAddEntityId(offer.add()), offer.key);
+    else if (addOffer(host, view, offer)) after?.();
+  });
+}
+
+/** One button of a short list: a page, a floor, an entry of the library. */
+function offerButton(host: AddTileViewHost, view: AddTileView, offer: AddOffer, tags: unknown): TemplateResult {
+  const on = eventsOf(host, view, offer);
+  const there = isThere(host, offer);
+  return html`<button type="button" class="at-page ${there ? "on" : ""}" aria-pressed=${there ? "true" : nothing}
+    @pointerdown=${on.down} @pointermove=${on.move} @pointerleave=${on.leave} @click=${on.click}>
+    <span class="at-page-name">${offer.label}</span>${tags}${there ? html`<span class="at-mark" aria-hidden="true">${uiIcon("check")}</span>` : nothing}
+  </button>`;
 }
 
 /** The home map's floors to pick from, when it has more than one. */
-function renderHomeMapFloors(
-  host: AddTileHost,
-  floors: readonly HomeMapFloor[],
-  question: string,
-  pick: (floor: HomeMapFloor) => void,
-): TemplateResult {
+function renderFloors(question: string, floors: readonly HomeMapFloor[], button: (floor: HomeMapFloor, tag: TemplateResult) => TemplateResult): TemplateResult {
   return html`<div class="at-links" id="at-links">
     <div class="at-sub">${question}</div>
     <div class="at-pages" role="group" aria-label="Floors">
-      ${floors.map((f) => html`<button type="button" class="at-page" ?disabled=${host.busy}
-        @click=${() => pick(f)}>
-        <span class="at-page-name">${homeMapFloorName(f)}</span>
-        <span class="at-tag">${f.rooms.length === 1 ? "1 room" : `${f.rooms.length} rooms`}</span>
-      </button>`)}
+      ${floors.map((f) => button(f, html`<span class="at-tag">${f.rooms.length === 1 ? "1 room" : `${f.rooms.length} rooms`}</span>`))}
     </div>
   </div>`;
 }
@@ -465,14 +235,12 @@ function pickMapPage(host: AddTileHost, view: AddTileView, floor: HomeMapFloor):
 function makeMapPage(host: AddTileHost, view: AddTileView, floorId: string): void {
   view.mapAsk = undefined;
   if (host.busy) {
-    view.note = { tone: "err", text: WATCH_ADD_BUSY_TEXT };
-    host.requestUpdate();
+    sayWhy(host, view, WATCH_ADD_BUSY_TEXT);
     return;
   }
   const next = makeWatchMapPage(host.document, host.pageId, floorId);
   if (next === host.document || !host.apply(next)) {
-    view.note = { tone: "err", text: WATCH_ADD_BUSY_TEXT };
-    host.requestUpdate();
+    sayWhy(host, view, WATCH_ADD_BUSY_TEXT);
     return;
   }
   view.links = undefined;
@@ -489,56 +257,15 @@ function renderMapPageAsk(host: AddTileHost, view: AddTileView, floorId: string)
     <div class="at-note err">${WATCH_MAP_PAGE_WORDS.addAsk(count)}</div>
     <div class="at-map-ask-foot">
       <button type="button" class="pe-btn" @click=${() => { view.mapAsk = undefined; host.requestUpdate(); }}>Cancel</button>
-      <button type="button" class="pe-btn pe-primary pe-danger" ?disabled=${host.busy}
+      <button type="button" class="pe-btn pe-primary pe-danger"
         @click=${() => makeMapPage(host, view, floorId)}>${WATCH_MAP_PAGE_WORDS.askConfirm}</button>
     </div>
   </div>`;
 }
 
-/** Add a tile only the iPhone draws, to an iPhone's page. */
-function addPhone(host: AddTileHost, view: AddTileView, button: WatchPhoneAddButton): void {
-  if (hostDevice(host) === "iphone") commit(host, view, watchPhoneAdd(button.key), button.done);
-}
-
 // ── drawing ──────────────────────────────────────────────────────────────
 
-/** The id of an entity's row, for `aria-activedescendant`. Entity ids are
- * letters, digits, `_` and one dot, all fine in an id. */
-function optionId(entityId: string): string {
-  return `at-o-${entityId}`;
-}
-
-/** Scroll the highlighted row into the list's view once it is drawn. */
-function revealHighlight(from: EventTarget | null): void {
-  const root = from instanceof Node ? from.getRootNode() : undefined;
-  if (!(root instanceof ShadowRoot)) return;
-  requestAnimationFrame(() => {
-    const id = root.querySelector("#at-search")?.getAttribute("aria-activedescendant");
-    if (id) root.getElementById(id)?.scrollIntoView({ block: "nearest" });
-  });
-}
-
-/** The tile a row will make, small: its symbol in its color on the watch's
- * black, or a dot when there is no symbol to draw. */
-function tileChip(host: AddTileHost, c: WatchAddCandidate): TemplateResult {
-  const look = watchEntityDefaults(watchEntityAddFromHass({ states: host.hass.states }, c.entityId), host.page);
-  const color = parseTileColor(look.color);
-  const ink = tileInkColor(color, "#8E8E93");
-  const ground =
-    color === undefined || color.kind === "rainbow"
-      ? "rgba(255, 255, 255, 0.12)"
-      : color.kind === "gradient"
-        ? `linear-gradient(135deg, color-mix(in srgb, ${color.from} 38%, transparent), color-mix(in srgb, ${color.to} 38%, transparent))`
-        : `color-mix(in srgb, ${color.hex} 30%, transparent)`;
-  const px = 16;
-  const glyph = look.icon === undefined ? undefined : host.icons.render(look.icon, px, ink);
-  return html`<span class="ent-ico at-chip" style=${`background-image:${ground.startsWith("linear") ? ground : `linear-gradient(${ground}, ${ground})`}`}>
-    <svg width=${px} height=${px} viewBox=${`0 0 ${px} ${px}`} aria-hidden="true">${glyph
-      ?? svg`<circle cx=${px / 2} cy=${px / 2} r=${px / 5} fill=${ink} />`}</svg>
-  </span>`;
-}
-
-function renderLinks(host: AddTileHost, view: AddTileView, kind: LinkKind): TemplateResult {
+function renderLinks(host: AddTileViewHost, view: AddTileView, kind: LinkKind): TemplateResult {
   const pool = watchLinkDocument(host);
   const pages = watchLinkTargetPages(pool, host.pageId, kind);
   const question = kind === "pageLink" ? "Which page should the tile open?" : "Which page should the tile peek at?";
@@ -554,12 +281,9 @@ function renderLinks(host: AddTileHost, view: AddTileView, kind: LinkKind): Temp
     ${pages.length === 0
       ? html`<div class="at-muted">${empty}</div>`
       : html`<div class="at-pages" role="group" aria-label=${kind === "pageLink" ? "Pages to go to" : "Pages to peek at"}>
-          ${pages.map((p) => html`<button type="button" class="at-page" ?disabled=${host.busy}
-            @click=${() => addLink(host, view, kind, p)}>
-            <span class="at-page-name">${watchPageName(p)}</span>
+          ${pages.map((p) => offerButton(host, view, linkOffer(view, kind, p), html`
             ${isHiddenWatchPage(p) ? html`<span class="at-tag">Hidden</span>` : nothing}
-            ${isSmartWatchPage(p) ? html`<span class="at-tag">Auto</span>` : nothing}
-          </button>`)}
+            ${isSmartWatchPage(p) ? html`<span class="at-tag">Auto</span>` : nothing}`))}
         </div>`}
   </div>`;
 }
@@ -569,7 +293,7 @@ function renderLinks(host: AddTileHost, view: AddTileView, kind: LinkKind): Temp
  * as on the phone. HTTP actions lead with the home's library, and an
  * iPhone action after them says so. Where the HTTP actions screen can add
  * one, an empty list says so and leads there. */
-function renderLibrary(host: AddTileHost, view: AddTileView, kind: WatchLibraryKind, catalog: WatchCatalog): TemplateResult {
+function renderLibrary(host: AddTileViewHost, view: AddTileView, kind: WatchLibraryKind, catalog: WatchCatalog): TemplateResult {
   const entries = watchCatalogEntries(catalog, kind);
   const words = WATCH_LIBRARY_WORDS[kind];
   // The watch's own status pages are made in Status pages, not listed by
@@ -595,13 +319,10 @@ function renderLibrary(host: AddTileHost, view: AddTileView, kind: WatchLibraryK
             const sub = watchCatalogSubtitle(kind, e);
             const warning = watchCatalogWarning(kind, e);
             const phone = kind === "httpAction" && warning === undefined && (e as WatchCatalogHTTPAction).source === "iphone";
-            return html`<button type="button" class="at-page" ?disabled=${host.busy}
-              @click=${() => addLibrary(host, view, kind, e)}>
-              <span class="at-page-name">${e.name}</span>
+            return offerButton(host, view, libraryOffer(view, kind, e), html`
               ${sub === undefined ? nothing : html`<span class="at-tag">${sub}</span>`}
               ${phone ? html`<span class="at-tag">${WATCH_ON_IPHONE_TEXT}</span>` : nothing}
-              ${warning === undefined ? nothing : html`<span class="at-tag warn">${warning}</span>`}
-            </button>`;
+              ${warning === undefined ? nothing : html`<span class="at-tag warn">${warning}</span>`}`);
           })}
         </div>`}
     ${listed === undefined ? nothing : html`<div class="at-muted">${listed}</div>`}
@@ -762,22 +483,22 @@ interface CardOptions {
   tint: string;
   /** Drawn again only when one of these changes. */
   art: { deps: unknown[]; draw: () => TemplateResult };
-  disabled: boolean;
-  onClick: () => void;
-  /** "Added" or "On the page": the card's tile is on the page and cannot
-   * be added again. */
+  /** What the card adds, or what its click does instead (open its list). */
+  does: AddOffer | (() => void);
+  disabled?: boolean;
+  /** "On the page": the tile is there and may be there once only, so a click
+   * takes it out. */
   done?: string;
   /** "2 on the page", for a kind that may repeat. */
   count?: string;
   /** The card opens a list: whether it is open. */
   expanded?: boolean;
   mini?: boolean;
+  /** Enter in the search takes this card. */
+  next?: boolean;
   pill?: TemplateResult | typeof nothing;
   why?: string | undefined;
   whyId?: string;
-  /** A device card in the search's list: its row id, its place and whether
-   * the keys are on it. */
-  option?: { id: string; label: string; highlighted: boolean };
 }
 
 /** One card: the picture in its well with the mark that says what a click
@@ -785,28 +506,23 @@ interface CardOptions {
  * short motion of the picture. */
 function card(host: AddTileViewHost, view: AddTileView, words: { label: string; hint: string }, o: CardOptions): TemplateResult {
   const mark = o.done ?? o.count ?? "";
-  const click = () => {
-    const before = view.adds.length;
-    o.onClick();
-    if (view.adds.length > before) {
-      view.just = o.id;
-      host.requestUpdate();
-    }
-  };
+  const { does } = o;
+  const on = typeof does === "function" ? undefined : eventsOf(host, view, does, () => {
+    view.just = o.id;
+    host.requestUpdate();
+  });
   const settled = () => {
     if (view.just !== o.id) return;
     view.just = undefined;
     host.requestUpdate();
   };
-  const classes = `at-card ${o.mini === true ? "mini" : ""} ${o.done !== undefined ? "done" : ""} ${view.just === o.id ? "jt" : ""} ${o.option?.highlighted === true ? "hl" : ""}`;
-  return html`<button type="button" class=${classes} style=${`--k:${o.tint}`} ?disabled=${o.disabled}
-    id=${o.option?.id ?? nothing} role=${o.option === undefined ? nothing : "option"}
-    aria-selected=${o.option === undefined ? nothing : o.option.highlighted ? "true" : "false"}
-    aria-label=${o.option?.label ?? nothing}
+  const classes = `at-card ${o.mini === true ? "mini" : ""} ${o.done !== undefined ? "done" : ""} ${view.just === o.id ? "jt" : ""} ${o.next === true ? "hl" : ""}`;
+  return html`<button type="button" class=${classes} style=${`--k:${o.tint}`} ?disabled=${o.disabled === true}
     title=${o.why ?? nothing} aria-describedby=${o.why === undefined ? nothing : (o.whyId ?? nothing)}
     aria-expanded=${o.expanded === undefined ? nothing : o.expanded ? "true" : "false"}
-    aria-controls=${o.expanded === true ? "at-links" : nothing}
-    @click=${click} @animationend=${settled}>
+    aria-controls=${o.expanded === true ? "at-links" : nothing} aria-pressed=${o.done === undefined ? nothing : "true"}
+    @pointerdown=${on?.down} @pointermove=${on?.move} @pointerleave=${on?.leave} @focusout=${on === undefined ? undefined : () => hideOffer(host, view)}
+    @click=${o.disabled === true ? () => { if (o.why !== undefined) sayWhy(host, view, o.why); } : on === undefined ? does as () => void : on.click} @animationend=${settled}>
     <span class="at-well">${guard(o.art.deps, o.art.draw)}<span class="at-plus" aria-hidden="true">${
       uiIcon(o.done !== undefined ? "check" : o.expanded !== undefined ? "chevron" : "plus")}</span></span>
     <span class="at-kind-text">
@@ -836,12 +552,15 @@ function onPageOf(host: AddTileHost, sample: WatchAddSample | undefined): { coun
   return { count, once: watchAddRefusal(host.document, host.pageId, id) === "onPage" };
 }
 
-/** The view: the bar that stays at the top of the column, then the cards.
- * The visit watch sits outside the part that changes, so swapping the body
- * for a refusal is not taken for a close. */
+
+// ── the view ─────────────────────────────────────────────────────────────
+
+/** The view: the head that stays at the top of the column, then the devices and
+ * the cards. The visit watch sits outside the part that changes, so swapping the
+ * body for a refusal is not taken for a close. */
 export function renderAddTile(host: AddTileViewHost): TemplateResult | typeof nothing {
-  const view = viewOf(host);
-  return html`${visitWatch(host.uiState)}${renderView(host, view)}`;
+  const view = addTileView(host);
+  return html`${visitWatch(host)}${renderView(host, view)}`;
 }
 
 /** An alert's role, bound so every refusal reads the same way. */
@@ -849,717 +568,266 @@ const ALERT = "alert";
 
 function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
   const words = WATCH_ADD_VIEW_WORDS;
-  // Back to the page's own settings: the Page button, Done and Escape.
+  const added = addedHere(host, view);
+  // Done and Escape leave the last tile added selected, so what comes next is
+  // its settings; the way back goes to the page's own.
   const leave = () => {
+    if (addedHere(host, view).length === 0) host.selectTile(undefined);
+    host.close();
+  };
+  const toPage = () => {
     host.selectTile(undefined);
     host.close();
   };
-  const busy = host.busy;
-  const pageTiles = watchPageTiles(host.page);
-  // An add that Undo took back is not on the page, and not counted.
-  const here = new Set(pageTiles.map((t) => t.id));
-  const alive = view.adds.filter((a) => here.has(a.id));
-  const last = alive[alive.length - 1];
-  // The line at the top says it while the editor is busy, and once it is
-  // not, the refusal no longer holds.
-  const note = view.note?.text === WATCH_ADD_BUSY_TEXT ? undefined : view.note;
-  const undo = host.undo;
-  const bar = (status: boolean) => html`<div class="insp-head at-bar">
-      <button type="button" class="pe-back" title=${words.backTitle} @click=${leave}>${uiIcon("left")}<span>${words.back}</span></button>
-      <div class="crumbs"><span class="sep">/</span><span class="nm">${words.title}</span></div>
-      ${status ? html`<div class="at-status ${last === undefined ? "" : "some"}">
-        ${last === undefined ? nothing : html`<i class="at-tick" aria-hidden="true">${uiIcon("check")}</i>`}
-        <span class="at-count" role="status">${watchAddedCountText(alive.length)}</span>
-        <span class="at-last">${last === undefined ? words.start : last.text}</span>
-        ${last === undefined || undo === undefined ? nothing : html`<button type="button" class="at-undo" ?disabled=${busy} @click=${() => undo()}>${words.undo}</button>`}
-      </div>` : html`<div class="at-status"></div>`}
-      <button type="button" class="pe-btn pe-primary at-done" @click=${leave}>${words.done}</button>
-      ${status && busy ? html`<div class="at-note" role="status">${WATCH_ADD_BUSY_TEXT}</div>` : nothing}
-      ${!status || note === undefined ? nothing : html`<div class="at-note err" role=${ALERT}><span>${note.text}</span></div>`}
+  // Escape empties the search, then shuts an open list, then ends the view. A
+  // tile held over the page is the editor's to let go of.
+  const onEscape = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || e.isComposing || host.busy) return;
+    e.preventDefault();
+    if (view.query !== "") {
+      hideOffer(host, view);
+      Object.assign(view, { query: "", shown: 0, highlighted: undefined, note: undefined });
+    } else if (view.links !== undefined || view.mapAsk !== undefined) {
+      view.links = undefined;
+      view.mapAsk = undefined;
+    } else {
+      leave();
+      return;
+    }
+    host.requestUpdate();
+  };
+  const head = (find: TemplateResult | typeof nothing) => {
+    const last = added[added.length - 1];
+    const undo = host.undo;
+    // What an edit made since answers no longer holds.
+    const note = view.note?.document === host.document ? view.note.text : undefined;
+    return html`<div class="insp-head at-bar" @keydown=${onEscape}>
+      <div class="at-top">
+        <div class="at-ttl">
+          <button type="button" class="pe-back at-from" title=${words.backTitle} @click=${toPage}>${uiIcon("left")}<span>${watchPageName(host.page) || words.back}</span></button>
+          <h2>${words.title}</h2>
+        </div>
+        <div class="at-status ${last === undefined ? "" : "some"}">
+          ${last === undefined ? nothing : html`<i class="at-tick" aria-hidden="true">${uiIcon("check")}</i>`}
+          <span class="at-count" role="status">${watchAddedCountText(added.length)}</span>
+          <span class="at-last">${last !== undefined ? last.text : find === nothing ? "" : host.sheet === true ? words.startTouch : words.start}</span>
+          ${last === undefined || undo === undefined ? nothing : html`<button type="button" class="at-undo" @click=${() => undo()}>${words.undo}</button>`}
+        </div>
+        <button type="button" class="pe-btn pe-primary at-done" @click=${leave}>${words.done}</button>
+      </div>
+      ${find}
+      ${note === undefined ? nothing : html`<div class="at-note err" role=${ALERT}><span>${note}</span></div>`}
     </div>`;
+  };
 
   // A page nothing can be added to (a smart page, say) says why and no more.
   // The spacer stands for any kind that may repeat, so only the page's own
   // reasons come back.
   const pageRefusal = watchAddRefusal(host.document, host.pageId, "spacer.");
   if (pageRefusal !== undefined) {
-    return html`${bar(false)}<div class="insp-body at-view">
+    return html`${head(nothing)}<div class="insp-body at-view" @keydown=${onEscape}>
       <div class="at-note err" role="alert">${watchAddRefusalText(pageRefusal)}</div>
     </div>`;
   }
 
-  const look = lookKeyOf(host.page);
-  const onPage = new Set(pageTiles.map(tileEntityId));
-  const pool = view.cache.poolFor({ hass: host.hass, onPage, keep: view.keep, hidden: hiddenCameras(host) });
+  // The kinds first: the search says in the devices' place that only they match.
+  const kinds = otherTiles(host, view);
+  const devices = addDevices(host, view, (searching) => (!searching || kinds.found.length === 0 ? undefined : watchAddKindFirst(view.query, kinds.found.map((k) => k.label), []) ? "" : "No device matches. The tiles that match are below."));
+  const { searching } = devices;
+  const kindFirst = searching && watchAddKindFirst(view.query, kinds.found.map((k) => k.label), devices.results);
+  const other = kinds.draw(searching && view.highlighted === undefined && (kindFirst || devices.results.every((c) => devices.onPage.has(c.entityId))));
+  const find = renderAddSearch(host, view, devices, { first: kindFirst, press: kinds.found[0]?.press });
+  const toOther = (e: Event) => {
+    const root = (e.currentTarget as HTMLElement).getRootNode() as ShadowRoot;
+    const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+    root.querySelector<HTMLElement>("#at-other")?.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+    root.querySelector<HTMLElement>("#at-other button")?.focus({ preventScroll: true });
+  };
+  return html`${head(find)}<div class="insp-body at-view" @keydown=${onEscape}>
+    ${searching ? nothing : html`<button type="button" class="at-jump" @click=${toOther}>${words.others}${uiIcon("chevron")}</button>`}
+    ${kindFirst ? other : nothing}
+    ${devices.body}
+    ${kindFirst ? nothing : other}
+  </div>`;
+}
+
+/** A kind the search finds, in the order of its cards, and what its card does. */
+interface FoundKind {
+  label: string;
+  press: () => void;
+}
+
+/** The kinds that are no device: the ones the search finds, and their cards.
+ * `draw(next)` marks the first as the one Enter takes. */
+function otherTiles(host: AddTileViewHost, view: AddTileView): { found: FoundKind[]; draw: (next: boolean) => TemplateResult | typeof nothing } {
   const searching = view.query.trim() !== "";
-  // Your devices is one big search box. The list stands under it only while
-  // there is something to list: a search, or a kind picked beside it. An
-  // empty box shows no list, so the view opens on the search and the cards.
-  const listOpen = searching || view.kind !== "";
-  // A search finds the devices on the page too, marked as on it: a device
-  // that is missing from the list reads as one the panel does not know.
-  // With no search the list is what is left to add.
-  const results = searching && pool.onPage.length > 0 ? foundWithOnPage(view, pool) : view.cache.resultsOf(pool, view.query, view.kind);
-  const hl = watchAddHighlightIndex(results, view.highlighted);
-  const count = watchAddRowCount(results.length, view.shown, hl);
-  const left = results.length - count;
-  const leftOut = watchLeftOutText(pool.leftOut, hostDevice(host));
-  const kinds = view.kind !== "" && !pool.kinds.some((k) => k.name === view.kind)
-    ? [...pool.kinds, { name: view.kind, count: 0 }]
-    : pool.kinds;
-
-  const toggleLinks = (kind: OpenList) => {
-    view.links = view.links === kind ? undefined : kind;
-    view.mapAsk = undefined;
-    host.requestUpdate();
-  };
-  const searchChanged = (query: string, kind: string) => {
-    view.query = query;
-    view.kind = kind;
-    view.shown = WATCH_ADD_ROWS;
-    view.highlighted = undefined;
-    view.peek = undefined;
-    view.note = undefined;
-    // Cards added during the last search leave the shelf now.
-    view.keep = new Set();
-    host.requestUpdate();
-  };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.isComposing || !listOpen) return;
-    const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 };
-    const step = steps[e.key];
-    if (step !== undefined) {
-      e.preventDefault();
-      const next = watchAddStep(hl, step, results.length);
-      if (next < 0) return;
-      view.highlighted = results[next]!.entityId;
-      view.peek = undefined;
-      view.shown = watchAddRowCount(results.length, view.shown, next);
-      host.requestUpdate();
-      revealHighlight(e.target);
-      return;
-    }
-    if (e.key === "Enter") {
-      e.preventDefault();
-      // A held Enter repeats: one press, one tile.
-      if (e.repeat) return;
-      if (hl >= 0) addEntity(host, view, results, hl, onPage);
-      revealHighlight(e.target);
-    }
-  };
-  // Escape shuts an open list first, then ends the view.
-  const onEscape = (e: KeyboardEvent) => {
-    if (e.key !== "Escape" || e.isComposing) return;
-    e.preventDefault();
-    if (view.links !== undefined || view.mapAsk !== undefined) {
-      view.links = undefined;
-      view.mapAsk = undefined;
-      host.requestUpdate();
-      return;
-    }
-    leave();
-  };
-  const showMore = (e: Event) => {
-    view.shown = count + WATCH_ADD_ROWS;
-    host.requestUpdate();
-    // The button may go with the press; the search keeps the keys.
-    const root = (e.currentTarget as Node).getRootNode() as ShadowRoot;
-    requestAnimationFrame(() => root.querySelector<HTMLInputElement>("#at-search")?.focus());
-  };
-
-  // ── the devices ──
-  // A list of rows under the search, as the dialog had: the tile's symbol in
-  // its color, the name, the room and the id, and the kind at the right, so
-  // two devices of one name are told apart. The rows are drawn again only
-  // when what they show moved; a new `hass` alone redraws none of them.
-  const states = host.hass.states ?? {};
-  const onPageKey = [...onPage].sort().join("\n");
-  const peekAt = (id: string | undefined) => {
-    if (view.peek === id) return;
-    view.peek = id;
-    host.requestUpdate();
-  };
-  const rows = () => results.slice(0, count).map((c, i) => {
-    const added = onPage.has(c.entityId);
-    const name = rowName(c);
-    const label = [name, c.kind, c.area, added ? "added" : undefined].filter(Boolean).join(", ");
-    return html`<button type="button" role="option" tabindex="-1" id=${optionId(c.entityId)}
-      class="ent at-row ${i === hl ? "hl" : ""} ${added ? "added" : ""}"
-      aria-selected=${i === hl ? "true" : "false"} aria-disabled=${added || busy ? "true" : "false"} aria-label=${label}
-      @mousedown=${(e: MouseEvent) => e.preventDefault()}
-      @mouseenter=${() => peekAt(c.entityId)}
-      @click=${() => addEntity(host, view, results, i, onPage)}>
-      ${tileChip(host, c)}
-      <span class="ent-main">
-        <span class="ent-name">${name}</span>
-        <span class="ent-sub">
-          ${c.area ? html`<span class="ent-area">${c.area}</span>` : nothing}
-          <span class="ent-id">${c.entityId}</span>
-        </span>
-      </span>
-      <span class="ent-right">
-        ${added
-          ? html`<span class="at-added">${uiIcon("check")}${view.keep.has(c.entityId) ? WATCH_ADD_ADDED_TEXT : WATCH_ADD_ON_PAGE_TEXT}</span>`
-          : html`<span class="ent-type">${c.kind}</span><span class="at-row-plus" aria-hidden="true">${uiIcon("plus")}</span>`}
-      </span>
-    </button>`;
-  });
-  // Beside the list, the tile the row under the pointer (else the
-  // highlighted row, else the first) will make, drawn as the device draws it.
-  const peekIndex = view.peek === undefined ? -1 : results.findIndex((c) => c.entityId === view.peek);
-  const shownRow = results[peekIndex >= 0 ? peekIndex : hl >= 0 ? hl : 0];
-  const peekPane = (() => {
-    if (shownRow === undefined) return nothing;
-    const c = shownRow;
-    const now = states[c.entityId];
-    const sample = sampleOf(view, `e:${c.entityId}`, look, now, () => watchAddEntitySample(host.page, watchEntityAddFromHass(host.hass, c.entityId)));
-    const kind = tileKindLabel(tileKind(c.entityId));
-    return html`<div class="at-peek" style=${`--k:${tintOf(sample)}`} aria-hidden="true">
-      <span class="at-well">${guard([sample, now, host.icons, host.pictureKey], () => pictureOf(host, sample, false) ?? tileChip(host, c))}</span>
-      <span class="at-peek-name">${rowName(c)}</span>
-      <span class="at-peek-sub">${c.area ? `${kind} in ${c.area}` : kind}</span>
-      <span class="at-peek-tip">${onPage.has(c.entityId) ? "This tile is on the page." : "This is the tile you get."}</span>
-    </div>`;
-  })();
-
-  // ── the other kinds ──
+  const look = lookKeyOf(host.page);
   const catalog = host.catalog;
   const floors = watchHomeMapAddFloors(host.homeMap);
   const canMapPage = watchMapPageAddRemovedCount(host.document, host.pageId) !== undefined;
   // The one app card that can be off says why under its group.
   const appBlocked = WATCH_APP_ADD_BUTTONS.map((b) => watchAppAddBlockedText(b.key, host.musicAssistant)).find((t) => t !== undefined);
+  const toggleLinks = (kind: OpenList) => {
+    view.links = view.links === kind ? undefined : kind;
+    view.mapAsk = undefined;
+    host.requestUpdate();
+  };
+
+  type Spec = { key: WatchAddCardKey; words: { label: string; hint: string }; options: Omit<CardOptions, "id" | "tint" | "art">; icon: string | undefined; list?: () => unknown };
 
   /** One kind's card and the list it opens, or nothing where the kind is
    * not offered or the search does not find it. */
-  const kindCard = (key: WatchAddCardKey, group: string, mini: boolean): unknown => {
-    const sample = sampleOf(view, key, look, key === "homeMap" || key === "mapPage" ? host.homeMap : undefined, () => watchAddSample(key, host.page, host.homeMap));
-    const art = (icon: string | undefined) => ({
-      deps: [sample, host.icons, host.pictureKey, mini],
-      draw: () => pictureOf(host, sample, mini) ?? kindChip(host, key, icon),
-    });
-    const base = { id: key, tint: tintOf(sample), mini };
+  const spec = (key: WatchAddCardKey, group: string): Spec | undefined => {
     const found = (w: { label: string; hint: string }) => watchAddCardFinds(view.query, w, group);
-    // "On the page" for a kind a page holds once, a count for the others.
-    const marks = (): { done?: string; count?: string } => {
-      const on = onPageOf(host, sample);
-      const text = watchAddOnPageText(on.count, on.once);
-      return text === "" ? {} : on.once ? { done: text } : { count: text };
-    };
     switch (key) {
       case "spacer":
       case "header": {
-        const w = WATCH_ADD_KIND_WORDS[key];
-        if (!found(w)) return nothing;
-        const done = key === "spacer" ? "Added a spacer." : "Added a header line. Pick Label in its Header card to add a title.";
-        return card(host, view, w, { ...base, ...marks(), art: art(w.icon), disabled: busy, onClick: () => commit(host, view, { kind: key }, done) });
+        const words = WATCH_ADD_KIND_WORDS[key];
+        if (!found(words)) return undefined;
+        const said = key === "spacer" ? "Added a spacer." : "Added a header line. Pick Label in its Header card to add a title.";
+        return { key, words, icon: words.icon, options: { does: { key, label: words.label, add: () => ({ kind: key }), said } } };
       }
       case "pageLink":
       case "peekLink": {
-        const w = WATCH_ADD_KIND_WORDS[key];
-        if (!found(w)) return nothing;
-        const open = view.links === key;
-        return html`${card(host, view, w, { ...base, ...marks(), art: art(w.icon), disabled: false, expanded: open, onClick: () => toggleLinks(key) })}${
-          open ? renderLinks(host, view, key) : nothing}`;
+        const words = WATCH_ADD_KIND_WORDS[key];
+        if (!found(words)) return undefined;
+        return { key, words, icon: words.icon, options: { does: () => toggleLinks(key), expanded: view.links === key }, list: () => renderLinks(host, view, key) };
       }
       case "httpAction":
       case "statusPage": {
-        const w = WATCH_ADD_KIND_WORDS[key];
-        if (catalog === undefined || !watchCatalogKnows(catalog, key) || !found(w)) return nothing;
-        const open = view.links === key;
-        return html`${card(host, view, w, { ...base, ...marks(), art: art(w.icon), disabled: false, expanded: open, onClick: () => toggleLinks(key) })}${
-          open ? renderLibrary(host, view, key, catalog) : nothing}`;
+        const words = WATCH_ADD_KIND_WORDS[key];
+        if (catalog === undefined || !watchCatalogKnows(catalog, key) || !found(words)) return undefined;
+        return { key, words, icon: words.icon, options: { does: () => toggleLinks(key), expanded: view.links === key }, list: () => renderLibrary(host, view, key, catalog) };
       }
       case "designer": {
-        const w = WATCH_DESIGNER_ADD_WORDS;
-        if (!found(w)) return nothing;
-        return card(host, view, w, { ...base, ...marks(), art: art(WATCH_TILE_APP.designer.add.icon), disabled: false, pill: betaPill(), onClick: () => addDesigner(host, view) });
+        const words = WATCH_DESIGNER_ADD_WORDS;
+        if (!found(words)) return undefined;
+        return { key, words, icon: WATCH_TILE_APP.designer.add.icon, options: { does: designerOffer(host), pill: betaPill() } };
       }
       case "homeMap": {
-        const w = WATCH_HOME_MAP_ADD_WORDS;
-        if (floors.length === 0 || !found(w)) return nothing;
+        const words = WATCH_HOME_MAP_ADD_WORDS;
+        if (floors.length === 0 || !found(words)) return undefined;
         const icon = WATCH_TILE_APP.homeMap.add.icon;
         // One floor adds at once, and a page holds it once; several open
         // the floors under the card.
-        if (floors.length === 1) {
-          const m = marks();
-          return card(host, view, w, { ...base, ...m, art: art(icon), disabled: busy || m.done !== undefined, pill: betaPill("ALPHA"), onClick: () => addHomeMap(host, view, floors[0]!, 1) });
-        }
-        const open = view.links === "homeMap";
-        const m = marks();
-        return html`${card(host, view, w, {
-          ...base, ...(m.count === undefined ? {} : { count: m.count }), art: art(icon), disabled: false, expanded: open, pill: betaPill("ALPHA"), onClick: () => toggleLinks("homeMap"),
-        })}${open ? renderHomeMapFloors(host, floors, WATCH_HOME_MAP_ADD_WORDS.question, (f) => addHomeMap(host, view, f, floors.length)) : nothing}`;
+        if (floors.length === 1) return { key, words, icon, options: { does: homeMapOffer(view, floors[0]!, 1), pill: betaPill("ALPHA") } };
+        return {
+          key, words, icon, options: { does: () => toggleLinks("homeMap"), expanded: view.links === "homeMap", pill: betaPill("ALPHA") },
+          list: () => renderFloors(words.question, floors, (f, tag) => offerButton(host, view, homeMapOffer(view, f, floors.length), tag)),
+        };
       }
       case "mapPage": {
         // The whole page becomes the map, so a page with tiles asks first.
         // A page that cannot be one (system, smart) has no card.
-        const w = { label: WATCH_MAP_PAGE_WORDS.addLabel, hint: WATCH_MAP_PAGE_WORDS.addHint };
-        if (floors.length === 0 || !canMapPage || !found(w)) return nothing;
+        const words = { label: WATCH_MAP_PAGE_WORDS.addLabel, hint: WATCH_MAP_PAGE_WORDS.addHint };
+        if (floors.length === 0 || !canMapPage || !found(words)) return undefined;
         const icon = WATCH_TILE_APP.homeMap.add.icon;
-        const ask = view.mapAsk === undefined ? nothing : renderMapPageAsk(host, view, view.mapAsk);
-        if (floors.length === 1) {
-          return html`${card(host, view, w, { ...base, art: art(icon), disabled: busy, pill: betaPill("ALPHA"), onClick: () => pickMapPage(host, view, floors[0]!) })}${ask}`;
-        }
-        const open = view.links === "mapPage";
-        return html`${card(host, view, w, { ...base, art: art(icon), disabled: false, expanded: open, pill: betaPill("ALPHA"), onClick: () => toggleLinks("mapPage") })}${
-          view.mapAsk !== undefined ? ask : open ? renderHomeMapFloors(host, floors, WATCH_MAP_PAGE_WORDS.addQuestion, (f) => pickMapPage(host, view, f)) : nothing}`;
+        if (floors.length === 1) return { key, words, icon, options: { does: () => pickMapPage(host, view, floors[0]!), pill: betaPill("ALPHA") } };
+        return {
+          key, words, icon, options: { does: () => toggleLinks("mapPage"), expanded: view.links === "mapPage", pill: betaPill("ALPHA") },
+          list: () => (view.mapAsk !== undefined ? nothing : renderFloors(WATCH_MAP_PAGE_WORDS.addQuestion, floors, (f, tag) =>
+            html`<button type="button" class="at-page" @click=${() => pickMapPage(host, view, f)}><span class="at-page-name">${homeMapFloorName(f)}</span>${tag}</button>`)),
+        };
       }
       case "map":
       case "chart":
       case "textField":
       case "web": {
         const b = WATCH_PHONE_ADD_BUTTONS.find((x) => x.key === key);
-        if (b === undefined || !found(b)) return nothing;
-        return card(host, view, b, {
-          ...base, ...marks(), art: art(b.icon), disabled: busy, onClick: () => addPhone(host, view, b),
-        });
+        return b === undefined || !found(b) ? undefined : { key, words: b, icon: b.icon, options: { does: phoneOffer(b) } };
       }
       default: {
         const b = WATCH_APP_ADD_BUTTONS.find((x) => x.key === key);
-        if (b === undefined || !found(b)) return nothing;
-        const blocked = watchAppAddBlockedText(b.key, host.musicAssistant);
-        const m = marks();
-        return card(host, view, b, {
-          ...base, ...m, art: art(b.icon), disabled: busy || blocked !== undefined || m.done !== undefined, why: blocked, whyId: "at-app-blocked", onClick: () => addApp(host, view, b),
-        });
+        if (b === undefined || !found(b)) return undefined;
+        const why = watchAppAddBlockedText(b.key, host.musicAssistant);
+        return { key, words: b, icon: b.icon, options: { does: appOffer(host, b), disabled: why !== undefined, why, whyId: "at-app-blocked" } };
       }
     }
   };
 
-  /** One group: its title, then its cards, four to a row where there is
-   * room. Nothing when the search leaves it empty. */
-  const group = (key: WatchAddGroupKey, cls: string, after: unknown = nothing): TemplateResult | typeof nothing => {
-    const title = WATCH_ADD_GROUP_TITLES[key];
-    const mini = cls === "n1";
-    const cards = (WATCH_ADD_GROUPS.find((g) => g.key === key)?.cards ?? []).map((c) => kindCard(c, title, mini)).filter((c) => c !== nothing);
-    if (cards.length === 0) return nothing;
-    return html`<div class="at-group ${cls}" role="group" aria-label=${title}>
-      <div class="at-sub">${title}</div>
-      ${mini ? html`<div class="at-stack">${cards}</div>` : cards}
-      ${after}
-    </div>`;
+  const cardOf = (s: Spec, mini: boolean, next: boolean): unknown => {
+    const { key } = s;
+    const sample = sampleOf(view, key, look, key === "homeMap" || key === "mapPage" ? host.homeMap : undefined, () => watchAddSample(key, host.page, host.homeMap));
+    // "On the page" for a kind a page holds once, a count for the others.
+    const on = key === "mapPage" ? { count: 0, once: false } : onPageOf(host, sample);
+    const text = watchAddOnPageText(on.count, on.once);
+    const marks = text === "" ? {} : on.once && typeof s.options.does !== "function" ? { done: text } : { count: text };
+    return html`${card(host, view, s.words, {
+      ...s.options, ...marks, id: key, tint: tintOf(sample), mini, next,
+      art: { deps: [sample, host.icons, host.pictureKey, mini], draw: () => pictureOf(host, sample, mini) ?? kindChip(host, key, s.icon) },
+    })}${key === "mapPage" && view.mapAsk !== undefined ? renderMapPageAsk(host, view, view.mapAsk) : nothing}${s.options.expanded === true ? s.list?.() : nothing}`;
   };
-  // Where the library lists come from, under the group that holds one.
-  const libraryNote = searching ? nothing
-    : catalog === undefined ? html`<div class="at-muted at-lib-none">${WATCH_NO_CATALOG_TEXT}</div>`
-    : catalog.noPhone === true ? noPhoneLine(watchNoPhoneLibraryText(catalog))
-    : nothing;
-  const go = group("go", searching ? "" : "n3");
-  const groups = [
-    go,
-    // Beside Go somewhere as two small cards; alone, cards like the rest.
-    group("layout", searching || go === nothing ? "" : "n1"),
-    group("house", ""),
-    group("do", "", libraryNote),
-    group("show", "", appBlocked === undefined || searching ? nothing : html`<div class="at-muted" id="at-app-blocked">${appBlocked}</div>`),
-  ];
+
   const phoneTitle = watchPhoneGroupTitle();
-  const phoneCards = hostDevice(host) !== "iphone" ? [] : WATCH_PHONE_ADD_BUTTONS.map((b) => kindCard(b.key, phoneTitle, false)).filter((c) => c !== nothing);
-  const phoneGroup = phoneCards.length === 0 ? nothing : html`<div class="at-group at-phone" role="group" aria-label=${phoneTitle}>
-      <div class="at-sub at-phone-h">${uiIcon("phone")}<span>${phoneTitle}</span></div>
-      ${phoneCards}
-      <div class="at-muted">${watchPhoneLandsText()}</div>
-    </div>`;
-  const anyKind = groups.some((g) => g !== nothing) || phoneGroup !== nothing;
+  const groups = WATCH_ADD_GROUPS.map((g) => {
+    const title = WATCH_ADD_GROUP_TITLES[g.key];
+    return { key: g.key, title, cards: g.cards.flatMap((c) => spec(c, title) ?? []) };
+  });
+  const phoneCards = hostDevice(host) !== "iphone" ? [] : WATCH_PHONE_ADD_BUTTONS.flatMap((b) => spec(b.key, phoneTitle) ?? []);
+  const all = [...groups.flatMap((g) => g.cards), ...phoneCards];
+  // The one whose name starts with what is typed is the likely one.
+  const typed = view.query.trim().toLowerCase();
+  const likely = all.find((s) => s.words.label.toLowerCase().startsWith(typed)) ?? all[0];
+  const found = !searching ? [] : (likely === undefined ? [] : [likely, ...all.filter((s) => s !== likely)]).map((s): FoundKind => {
+    const { does } = s.options;
+    return {
+      label: s.words.label,
+      press: () => {
+        if (s.options.disabled === true) {
+          if (s.options.why !== undefined) sayWhy(host, view, s.options.why);
+          return;
+        }
+        if (typeof does === "function") {
+          does();
+          return;
+        }
+        if (isThere(host, does)) sayWhy(host, view, watchAddRefusalText("onPage", does.name));
+        else if (addOffer(host, view, does)) {
+          Object.assign(view, { query: "", shown: 0, highlighted: undefined });
+          host.requestUpdate();
+        }
+      },
+    };
+  });
 
-  return html`${bar(true)}<div class="insp-body at-view ${listOpen ? "at-open" : ""}" @keydown=${onEscape}>
-    <section class="at-sec at-devs">
-      <div class="at-sec-h"><label for="at-search">${words.devices}</label></div>
-      <div class="at-find">
-        <div class="ent-box open">
-          <span class="ent-glass">${uiIcon("search")}</span>
-          <input id="at-search" type="text" autocomplete="off" spellcheck="false"
-            role="combobox" aria-autocomplete="list" aria-expanded=${listOpen ? "true" : "false"} aria-controls="at-listbox"
-            aria-activedescendant=${listOpen && hl >= 0 ? optionId(results[hl]!.entityId) : nothing}
-            placeholder=${words.search}
-            .value=${view.query}
-            @input=${(e: Event) => searchChanged((e.target as HTMLInputElement).value, view.kind)}
-            @keydown=${onKey} />
-        </div>
-        <select class="at-filter" aria-label="Kind of device"
-          @change=${(e: Event) => searchChanged(view.query, (e.target as HTMLSelectElement).value)}>
-          <option value="" ?selected=${view.kind === ""}>All kinds</option>
-          ${kinds.map((k) => html`<option value=${k.name} ?selected=${view.kind === k.name}>${k.name} (${k.count})</option>`)}
-        </select>
-      </div>
-      ${!listOpen ? nothing : html`<div class="at-pick">
-        <div class="at-list" @mouseleave=${() => peekAt(undefined)}>
-          <div role="listbox" id="at-listbox" aria-label=${words.devices}>${guard([results, count, hl, onPageKey, host.page, host.icons, busy], rows)}</div>
-          ${results.length === 0
-            ? html`<div class="at-empty">${searching && anyKind
-                // A search that finds only kinds points at them: they are below.
-                ? "No device matches. The tiles that match are below."
-                : watchAddEmptyText(view.query, view.kind, pool.candidates.length,
-                    view.query.trim() === "" ? [] : watchAddResults(pool.onPage, view.query, view.kind), pool.onPage.length, hostDevice(host))}</div>`
-            : nothing}
-          ${left > 0
-            ? html`<button type="button" class="at-more" @click=${showMore}>${watchAddMoreText(left)}</button>`
-            : nothing}
-        </div>
-        ${peekPane}
-      </div>`}
-      ${leftOut === undefined || searching || !listOpen ? nothing : html`<div class="at-muted at-left-out">${leftOut}</div>`}
-    </section>
-
-    ${anyKind ? html`<section class="at-sec at-other" aria-labelledby="at-other-h">
-      <div class="at-sec-h"><h3 class="at-other-h" id="at-other-h">${words.others}</h3><span>${words.othersLine}</span></div>
+  const draw = (next: boolean): TemplateResult | typeof nothing => {
+    if (all.length === 0) return nothing;
+    /** One group: its title, then its cards, four to a row where there is
+     * room. Nothing when the search leaves it empty. */
+    const group = (key: WatchAddGroupKey, cls: string, after: unknown = nothing): TemplateResult | typeof nothing => {
+      const g = groups.find((x) => x.key === key);
+      if (g === undefined || g.cards.length === 0) return nothing;
+      const mini = cls === "n1";
+      const cards = g.cards.map((c) => cardOf(c, mini, next && c === likely));
+      return html`<div class="at-group ${cls}" role="group" aria-label=${g.title}>
+        <div class="at-sub">${g.title}</div>
+        ${mini ? html`<div class="at-stack">${cards}</div>` : cards}
+        ${after}
+      </div>`;
+    };
+    // Where the library lists come from, under the group that holds one.
+    const libraryNote = searching ? nothing
+      : catalog === undefined ? html`<div class="at-muted at-lib-none">${WATCH_NO_CATALOG_TEXT}</div>`
+      : catalog.noPhone === true ? noPhoneLine(watchNoPhoneLibraryText(catalog))
+      : nothing;
+    const go = group("go", searching ? "" : "n3");
+    return html`<section class="at-other" id="at-other" aria-labelledby="at-other-h">
+      <div class="at-sec-h"><h3 class="at-other-h" id="at-other-h">${WATCH_ADD_VIEW_WORDS.others}</h3>${searching ? nothing : html`<span>${WATCH_ADD_VIEW_WORDS.othersLine}</span>`}</div>
       <div class="at-board">
-        ${groups}
-        ${phoneGroup}
+        ${go}
+        ${
+          // Beside Go somewhere as two small cards; alone, cards like the rest.
+          group("layout", searching || go === nothing ? "" : "n1")}
+        ${group("house", "")}
+        ${group("do", "", libraryNote)}
+        ${group("show", "", appBlocked === undefined || searching ? nothing : html`<div class="at-muted" id="at-app-blocked">${appBlocked}</div>`)}
+        ${phoneCards.length === 0 ? nothing : html`<div class="at-group at-phone" role="group" aria-label=${phoneTitle}>
+          <div class="at-sub at-phone-h">${uiIcon("phone")}<span>${phoneTitle}</span></div>
+          ${phoneCards.map((c) => cardOf(c, false, next && c === likely))}
+          <div class="at-muted">${watchPhoneLandsText()}</div>
+        </div>`}
       </div>
-    </section>` : nothing}
-  </div>`;
+    </section>`;
+  };
+  return { found, draw };
 }
-
-/** This module's rules, last in the page editor's sheet: after the shared
- * form rules and the editor's own. Prefix classes with `at-`. The view
- * stands in the settings column (`.column.inspector`, the container
- * `insp`): its bar is the column's head, which stays at the top, and its
- * cards are the column's body. */
-export const addTileStyles = css`
-  /* The bar: the way back, the view's name, what this visit added, Undo and
-     Done. A refusal takes a line of its own under them. */
-  .insp-head.at-bar { flex: none; flex-wrap: wrap; gap: 6px 10px; padding: 6px 8px 6px 10px; }
-  .at-bar .crumbs { flex: none; }
-  .at-status {
-    flex: 1 1 160px; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px;
-    font-size: 13px; color: var(--wa-muted);
-  }
-  .at-count { flex: none; font-weight: 600; color: var(--wa-ink); }
-  .at-count:empty { display: none; }
-  .at-last { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .at-tick {
-    flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
-    background: var(--at-go, #1f9d63); color: #fff;
-  }
-  .at-tick > svg.ui-icon { width: 11px; height: 11px; }
-  button.at-undo {
-    flex: none; min-height: 26px; padding: 0 8px; border: 0; border-radius: 7px; background: none;
-    font: inherit; font-size: 13px; font-weight: 600; color: var(--wa-ink); cursor: pointer;
-    text-decoration: underline; text-decoration-color: var(--wa-line-strong); text-underline-offset: 3px;
-  }
-  button.at-undo:hover:not(:disabled) { background: var(--wa-panel); }
-  button.at-undo:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  button.at-undo:disabled { opacity: .5; cursor: default; }
-  .at-bar > .pe-btn.at-done { flex: none; min-height: 30px; padding: 0 16px; }
-  .at-bar > .at-note { flex: 1 0 100%; padding: 0 2px 2px; }
-
-  /* The body: two cards on the page ground, the devices and the other
-     kinds. */
-  .insp-head.at-bar, .insp-body.at-view { --at-green: var(--wa-hue-green, #1d8455); --at-go: #1f9d63; }
-  .insp-body.at-view { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; min-width: 0; --at-cols: 4; }
-  .at-sec {
-    min-width: 0; padding: 14px 16px 18px; background: var(--wa-card);
-    border: 1px solid var(--wa-frame, var(--wa-line)); border-radius: var(--wa-lc-r, 14px);
-  }
-  .at-sec-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 12px; }
-  .at-sec-h > label, .at-sec-h > h3.at-other-h {
-    margin: 0; font-family: var(--wa-head-font, inherit); font-size: 16px; font-weight: 600; letter-spacing: -.01em;
-    text-transform: none; color: var(--wa-ink);
-  }
-  .at-sec-h > span { font-size: 12.5px; color: var(--wa-muted); }
-  .at-sec.at-other > .at-sec-h { margin-bottom: 0; }
-  .at-sub { font-size: 12.5px; font-weight: 600; color: var(--wa-soft, var(--wa-muted)); }
-  .at-muted { font-size: 12px; line-height: 1.4; color: var(--wa-muted); }
-  .at-left-out { margin-top: 12px; }
-
-  /* The search is the section's one large thing: it has the keys when the
-     view opens, and the list under it answers each letter. */
-  .at-find { display: flex; gap: 8px; min-width: 0; }
-  .at-open .at-find { margin-bottom: 10px; }
-  .at-find > .ent-box { flex: 1 1 220px; min-width: 0; }
-  .at-find > .ent-box input { height: 56px; padding-left: 50px; font-size: 17px; border-radius: 16px; color: var(--wa-ink); }
-  .at-find > .ent-box .ent-glass { left: 18px; }
-  .at-find > .ent-box .ent-glass svg { width: 20px; height: 20px; }
-  .at-find > select.at-filter { flex: 0 1 auto; height: 56px; max-width: 34%; min-width: 0; border-radius: 16px; text-overflow: ellipsis; }
-
-  /* The rows, and beside them the picture of the tile a row makes. The
-     list shows about 14 rows, then scrolls; a short answer gives its room
-     back to the cards under it. */
-  .at-find, .at-pick { max-width: 1280px; }
-  .at-pick { display: grid; grid-template-columns: minmax(0, 1fr) 250px; align-items: start; gap: 12px; min-width: 0; }
-  .at-pick > .at-list:only-child { grid-column: 1 / -1; }
-  .at-list {
-    min-height: 336px; max-height: min(660px, 62vh); overflow: auto; overscroll-behavior: contain; padding: 4px; min-width: 0;
-    border: 1px solid var(--wa-line); border-radius: 14px; background: var(--wa-raised, var(--wa-card));
-  }
-  .at-list button.ent { padding: 7px 10px; }
-  .at-list button.ent .ent-right { flex-direction: row; align-items: center; gap: 10px; max-width: 46%; }
-  .at-list button.ent .ent-type { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  /* The tile as the device draws it: its color, faint, over black, in both
-     skins, so a pale yellow symbol reads on the light one too. */
-  .at-list .ent-ico.at-chip { background-color: #0b0b0d; }
-  .at-list .ent-ico.at-chip svg { width: 16px; height: 16px; }
-  .at-list button.ent.added .ent-name, .at-list button.ent.added .ent-sub { opacity: .6; }
-  .at-added { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--at-green); white-space: nowrap; }
-  .at-added > svg.ui-icon { width: 12px; height: 12px; }
-  .at-row-plus {
-    flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
-    color: var(--wa-muted); box-shadow: inset 0 0 0 1px var(--wa-line-strong); transition: background-color .12s ease-out, color .12s ease-out;
-  }
-  .at-row-plus > svg.ui-icon { width: 12px; height: 12px; }
-  .at-list button.ent:is(:hover, .hl) .at-row-plus { background: var(--at-go); color: #fff; box-shadow: none; }
-  button.at-more {
-    display: block; width: 100%; margin-top: 2px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent;
-    font: inherit; font-size: 12.5px; font-weight: 600; color: var(--at-green); text-align: left; cursor: pointer;
-  }
-  button.at-more:hover { background: color-mix(in srgb, var(--wa-ink) 6%, transparent); }
-  .at-peek {
-    display: flex; flex-direction: column; gap: 3px; min-width: 0; height: 336px; box-sizing: border-box; padding: 7px 7px 12px;
-    border: 1px solid var(--wa-line); border-radius: 14px; background: var(--wa-raised, var(--wa-card));
-  }
-  .at-peek > .at-well { flex: 1 1 auto; height: auto; min-height: 150px; margin-bottom: 8px; }
-  .at-peek-name { padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; }
-  .at-peek-sub { padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--wa-muted); }
-  .at-peek-tip { padding: 2px 6px 0; font-size: 11.5px; color: var(--wa-soft, var(--wa-muted)); }
-
-  /* The board: four columns where there is room, two in a narrow column,
-     eight in a very wide one. A group takes four of them and lays its cards
-     on the board's own columns, so the cards of every group line up. */
-  .at-board { display: grid; grid-template-columns: repeat(var(--at-cols), minmax(0, 1fr)); gap: 0 14px; min-width: 0; }
-  .at-group {
-    grid-column: span 4; display: grid; grid-template-columns: subgrid; grid-auto-flow: row dense;
-    gap: 12px 14px; align-content: start; min-width: 0;
-  }
-  .at-group.n3 { grid-column: span 3; }
-  .at-group.n1 { grid-column: span 1; grid-template-rows: auto 1fr; }
-  .at-group.shelf { grid-column: 1 / -1; }
-  .at-group > :is(.at-sub, .at-links, .at-muted, .at-empty) { grid-column: 1 / -1; }
-  .at-group > .at-sub { margin: 18px 2px -2px; }
-  /* Layout's two small cards, one over the other beside Go somewhere. */
-  .at-stack { display: grid; grid-template-rows: 1fr 1fr; gap: 12px; min-width: 0; max-height: 250px; }
-  @container insp (max-width: 900px) {
-    .insp-body.at-view { --at-cols: 2; }
-    .at-group, .at-group.n3, .at-group.n1 { grid-column: span 2; }
-    .at-stack { grid-column: 1 / -1; grid-template-rows: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-height: none; }
-    .at-sec { padding: 12px 12px 14px; }
-  }
-  /* A narrow column: the bar says only how many, and a link's picture,
-     the widest, is a little smaller. */
-  @container insp (max-width: 620px) {
-    .at-pick { grid-template-columns: minmax(0, 1fr); }
-    .at-peek { display: none; }
-    .at-well > .at-go { zoom: .85; }
-    .at-last { display: none; }
-    .at-status { flex-basis: 110px; }
-  }
-  /* A column as narrow as a phone: smaller pictures, and the two small
-     cards one over the other. */
-  @container insp (max-width: 420px) {
-    .at-well { height: 96px; }
-    .at-well > :is(.at-pic, .at-go) { zoom: .7; }
-    .at-stack { grid-template-columns: minmax(0, 1fr); }
-  }
-  @container insp (min-width: 1700px) {
-    .insp-body.at-view { --at-cols: 8; }
-  }
-  /* A very wide column (a 4K screen): while the list is open the devices
-     stand at the left with a tall list, and the other tiles take the rest,
-     so no row runs the whole width of the screen. A lone search box keeps
-     its place over the cards. */
-  @container insp (min-width: 2100px) {
-    .insp-body.at-view.at-open { display: grid; grid-template-columns: minmax(0, 780px) minmax(0, 1fr); align-items: start; }
-    .insp-body.at-view.at-open > .at-note { grid-column: 1 / -1; }
-    .at-list { max-height: min(840px, 70vh); }
-  }
-
-  /* A card: the picture in its well, the name, one plain line. The well is
-     the watch's black in both skins, lit from above in the card's colour. */
-  button.at-card {
-    --k: #8E8E93;
-    position: relative; display: grid; grid-template-rows: auto 1fr; gap: 9px; align-content: start; min-width: 0;
-    padding: 7px 7px 12px; border: 1px solid var(--wa-line); border-radius: 18px;
-    background: var(--wa-raised, var(--wa-card)); color: var(--wa-ink); font: inherit; text-align: left; cursor: pointer;
-    transition: transform .2s cubic-bezier(.2, .9, .3, 1.2), border-color .15s ease-out, box-shadow .2s ease-out;
-  }
-  button.at-card:hover:not(:disabled) {
-    transform: translateY(-3px); border-color: color-mix(in srgb, var(--k) 55%, var(--wa-line));
-    box-shadow: 0 16px 26px -20px var(--k);
-  }
-  button.at-card:active:not(:disabled) { transform: translateY(-1px) scale(.985); }
-  button.at-card:focus-visible { outline: none; border-color: var(--wa-line-strong); box-shadow: var(--wa-ring); }
-  /* A card that is off dims its own parts; one that is on the page keeps
-     its words clear. */
-  button.at-card:disabled { cursor: default; opacity: 1; }
-  button.at-card:disabled:not(.done) > * { opacity: .5; }
-  /* The device the search's keys are on, while they are in the search. */
-  .at-devs:has(#at-search:focus-visible) button.at-card.hl { border-color: var(--wa-line-strong); box-shadow: var(--wa-ring); }
-  .at-well {
-    position: relative; height: 124px; border-radius: 13px; display: grid; place-items: center; overflow: hidden;
-    background: radial-gradient(85% 100% at 50% -12%, color-mix(in srgb, var(--k) 34%, transparent), transparent 72%), #08090a;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
-  }
-  /* The tiles' words are the watch's white in both skins, and an iPhone's
-     own tiles draw as on its dark page. */
-  .at-pic {
-    --wa-phone-ink: #f2f4f7; --wa-phone-grouped: #0e0f11; --wa-phone-glass: rgba(44, 46, 51, 0.52);
-    position: relative; display: block; flex: none; color: #fff;
-    transition: transform .26s cubic-bezier(.2, .9, .3, 1.2);
-  }
-  .at-pic-tile { position: absolute; display: block; }
-  /* A spacer draws nothing: its place is outlined. */
-  .at-pic-tile.outline::after {
-    content: ""; position: absolute; inset: 1px; border: 1.5px dashed rgba(255, 255, 255, .5); border-radius: 9px;
-  }
-  button.at-card:hover:not(:disabled) .at-pic { transform: scale(1.05); }
-  .at-plus {
-    position: absolute; right: 8px; top: 8px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
-    color: rgba(255, 255, 255, .82); background: rgba(255, 255, 255, .13); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16);
-    transition: background-color .15s ease-out, color .15s ease-out, transform .2s cubic-bezier(.2, .9, .3, 1.2);
-  }
-  .at-plus > svg.ui-icon { width: 12px; height: 12px; }
-  button.at-card:hover:not(:disabled) .at-plus { transform: scale(1.12); background: var(--at-go); color: #fff; box-shadow: none; }
-  button.at-card[aria-expanded=true] { border-color: var(--wa-sel-ring, var(--wa-line-strong)); background: var(--wa-sel-bg, var(--wa-panel)); }
-  button.at-card[aria-expanded=true] .at-plus { transform: rotate(180deg); background: var(--at-go); color: #fff; box-shadow: none; }
-  /* On the page already: the picture rests and the mark is a tick. */
-  button.at-card.done { border-color: color-mix(in srgb, var(--at-green) 50%, var(--wa-line)); }
-  button.at-card.done :is(.at-pic, .at-go, .at-kind-ico) { opacity: .5; }
-  button.at-card.done .at-plus { background: var(--at-go); color: #fff; box-shadow: none; }
-  button.at-card.done .at-kind-name { color: var(--wa-soft, var(--wa-muted)); }
-  .at-kind-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 0 6px; }
-  .at-kind-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .at-kind-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; }
-  .at-onp { flex: none; margin-left: auto; font-size: 11.5px; font-weight: 600; color: var(--at-green); white-space: nowrap; }
-  .at-kind-hint { font-size: 12px; line-height: 1.4; color: var(--wa-muted); }
-  /* Where a picture cannot be drawn: the kind's symbol on the watch's black. */
-  .at-kind-ico, .at-well > .ent-ico.at-chip {
-    width: 44px; height: 44px; border-radius: 11px; display: grid; place-items: center;
-    background: linear-gradient(rgba(255, 255, 255, .12), rgba(255, 255, 255, .12)), #0b0b0d; color: #E5E5EA;
-  }
-  .at-kind-ico > svg, .at-well > .ent-ico.at-chip > svg { width: 22px; height: 22px; display: block; }
-  .at-well > .ent-ico.at-chip { background-color: #0b0b0d; }
-
-  /* A small card: the picture beside the words. */
-  button.at-card.mini { grid-template-rows: none; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 10px; padding: 7px; }
-  button.at-card.mini .at-well { height: 100%; min-height: 80px; }
-  /* Beside the picture the words have little room: the mark goes under
-     the name, and the line keeps to three rows. */
-  button.at-card.mini .at-kind-top { flex-direction: column; align-items: flex-start; gap: 1px; }
-  button.at-card.mini .at-kind-name { max-width: 100%; }
-  button.at-card.mini .at-onp { margin-left: 0; }
-  button.at-card.mini .at-kind-hint { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-  button.at-card.mini .at-plus { right: 5px; top: 5px; width: 18px; height: 18px; }
-  button.at-card.mini .at-plus > svg.ui-icon { width: 10px; height: 10px; }
-  button.at-card.mini .at-kind-text { padding: 0 4px 0 0; }
-  button.at-card.mini .at-kind-ico { width: 32px; height: 32px; border-radius: 8px; }
-
-  /* The last card of the shelf: how many more devices there are. */
-  button.at-card.at-more-card {
-    border-style: dashed; border-color: var(--wa-line-strong); background: none; grid-template-rows: none;
-    place-content: center; justify-items: center; text-align: center; gap: 3px; min-height: 150px;
-    color: var(--wa-muted); font-size: 12.5px;
-  }
-  button.at-card.at-more-card > b { font-size: 24px; font-weight: 600; line-height: 1.1; color: var(--wa-ink); }
-  button.at-card.at-more-card > u { margin-top: 4px; text-decoration: none; font-weight: 600; color: var(--at-green); }
-  button.at-card.at-more-card:hover { transform: none; box-shadow: none; border-color: var(--at-green); }
-  .at-empty { padding: 14px 10px; font-size: 13px; color: var(--wa-muted); }
-
-  /* A link's picture: its tile, an arrow, and what it opens, drawn small. */
-  .at-go { display: flex; align-items: center; gap: 9px; transition: transform .26s cubic-bezier(.2, .9, .3, 1.2); }
-  .at-go > .at-pic { transition: none; }
-  button.at-card:hover:not(:disabled) .at-go { transform: scale(1.05); }
-  button.at-card:hover:not(:disabled) .at-go > .at-pic { transform: none; }
-  .at-arr { flex: none; position: relative; width: 15px; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, .7); }
-  .at-arr::after {
-    content: ""; position: absolute; right: -1px; top: -3px; width: 6px; height: 6px;
-    border-top: 2px solid rgba(255, 255, 255, .7); border-right: 2px solid rgba(255, 255, 255, .7); transform: rotate(45deg);
-  }
-  /* A page in a phone's frame: the kind that fills the whole page. */
-  .at-phone {
-    position: relative; display: grid; place-items: center; padding: 9px 5px 6px; border-radius: 13px; background: #000;
-    box-shadow: inset 0 0 0 1.5px #4a4e57, 0 6px 16px rgba(0, 0, 0, .5); transition: transform .26s cubic-bezier(.2, .9, .3, 1.2);
-  }
-  .at-phone::before { content: ""; position: absolute; top: 3.5px; left: 50%; width: 16px; height: 3px; margin-left: -8px; border-radius: 2px; background: #2a2d33; }
-  .at-phone > .at-pic { transition: none; border-radius: 6px; overflow: hidden; }
-  button.at-card:hover:not(:disabled) .at-phone { transform: scale(1.05); }
-  button.at-card:hover:not(:disabled) .at-phone > .at-pic { transform: none; }
-  button.at-card.done .at-phone { opacity: .5; }
-  .at-pg {
-    flex: none; position: relative; box-sizing: border-box; width: 48px; height: 78px; padding: 6px 4px; border-radius: 10px; overflow: hidden;
-    display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 13px; gap: 3px; align-content: start;
-    background: #000; box-shadow: 0 0 0 1.5px #3d4149;
-  }
-  .at-pg > i, .at-sheet > i { border-radius: 3px; background: var(--c, #3a3e46); }
-  .at-sheet {
-    position: absolute; left: 0; right: 0; bottom: 0; height: 64%; box-sizing: border-box; padding: 9px 4px 0; border-radius: 9px 9px 0 0;
-    display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 13px; gap: 3px; align-content: start;
-    background: #2c2f35; box-shadow: 0 -6px 12px rgba(0, 0, 0, .65);
-  }
-  .at-sheet::before {
-    content: ""; position: absolute; left: 50%; top: 3px; width: 14px; height: 2px; border-radius: 2px; background: #747984; transform: translateX(-50%);
-  }
-  .at-pg.ls { grid-template-columns: 1fr; grid-auto-rows: 8px; gap: 6px; padding: 10px 6px; }
-  .at-pg.ls > i { display: flex; align-items: center; gap: 4px; background: none; }
-  .at-pg.ls > i::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
-  .at-pg.ls > i::after { content: ""; flex: 1; height: 3px; border-radius: 2px; background: #555a64; }
-
-  /* A kind's short list, open under its row of cards: the pages to link
-     to, the floors, the iPhone's library. */
-  .at-links {
-    display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; min-width: 0;
-    border: 1px solid var(--wa-sel-ring, var(--wa-line-strong)); border-radius: 14px; background: var(--wa-raised, var(--wa-panel));
-  }
-  .at-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 2px 8px; max-height: 190px; overflow: auto; }
-  .at-map-ask-foot { display: flex; justify-content: flex-end; gap: 8px; }
-  button.at-page {
-    display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 10px;
-    border: 0; border-radius: 999px; background: none; color: var(--wa-ink); font: inherit; font-size: 13px;
-    text-align: left; cursor: pointer;
-  }
-  button.at-page:hover:not(:disabled) { background: color-mix(in srgb, var(--wa-accent) 14%, var(--wa-card)); }
-  button.at-page:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--wa-accent); }
-  button.at-page:disabled { opacity: .5; cursor: default; }
-  .at-page-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-  .at-tag {
-    flex: none; padding: 1px 7px; border-radius: 999px; font-size: 11px; color: var(--wa-muted);
-    background: color-mix(in srgb, var(--wa-ink) 8%, transparent);
-  }
-  .at-tag.warn { color: var(--wa-need); background: color-mix(in srgb, var(--wa-need) 12%, transparent); }
-
-  /* The "iPhone only" group, last: titled with the phone glyph; greyed
-     on a watch's editor, and on an iPhone's while an old watch holds the
-     page. */
-  .at-phone-h { display: inline-flex; align-items: center; gap: 5px; }
-  .at-phone-h > svg.ui-icon { width: 13px; height: 13px; flex: none; }
-
-  .at-note { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.4; color: var(--wa-muted); }
-  .at-note.err { color: var(--wa-need); }
-
-  /* More room: larger pictures. */
-  @container insp (min-width: 1240px) and (max-width: 1699.98px) {
-    .at-well { height: 146px; }
-    .at-well > :is(.at-pic, .at-go) { zoom: 1.18; }
-    button.at-card.mini .at-well > .at-pic { zoom: 1.5; }
-    button.at-card.mini { grid-template-columns: 132px minmax(0, 1fr); }
-  }
-  @container insp (min-width: 2300px) {
-    .at-well { height: 152px; }
-    .at-well > :is(.at-pic, .at-go) { zoom: 1.24; }
-    button.at-card.mini .at-well > .at-pic { zoom: 1.5; }
-    button.at-card.mini { grid-template-columns: 132px minmax(0, 1fr); }
-  }
-
-  /* The answer to an add: the picture goes off toward the page and comes
-     back, and the mark turns to the colour of done. Nothing else moves by
-     itself. */
-  button.at-card.jt :is(.at-pic, .at-go, .at-kind-ico) { animation: at-sent .5s cubic-bezier(.2, .9, .3, 1.2); }
-  button.at-card.jt .at-go > .at-pic { animation: none; }
-  button.at-card.jt .at-plus { animation: at-dot .45s cubic-bezier(.2, .9, .3, 1.2); }
-  .at-status.some > .at-tick { animation: at-dot .4s cubic-bezier(.2, .9, .3, 1.2); }
-  @keyframes at-sent {
-    0% { transform: scale(1.05); }
-    35% { transform: scale(.84) translateX(-8px); opacity: .5; }
-    100% { transform: none; opacity: 1; }
-  }
-  @keyframes at-dot {
-    0% { transform: scale(.5); background: var(--at-go); color: #fff; }
-    60% { transform: scale(1.25); background: var(--at-go); color: #fff; }
-    100% { transform: none; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    button.at-card, .at-pic, .at-go, .at-plus { transition: none; }
-    button.at-card:hover:not(:disabled), button.at-card:active:not(:disabled),
-    button.at-card:hover:not(:disabled) :is(.at-pic, .at-go, .at-plus) { transform: none; }
-    button.at-card.jt :is(.at-pic, .at-go, .at-kind-ico, .at-plus), .at-status.some > .at-tick { animation: none; }
-  }
-`;

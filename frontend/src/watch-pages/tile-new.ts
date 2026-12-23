@@ -1230,6 +1230,9 @@ export interface WatchTileAddOptions extends WatchEditOptions {
   /** Place the tile after the page's last tile, as the editor's Add tile
    * does, not at the first free place. */
   last?: boolean;
+  /** The tile `add` makes, when it was made already: the one Add a tile showed
+   * before it was added. */
+  tile?: WatchPageTile;
 }
 
 export interface WatchTileAddResult {
@@ -1253,7 +1256,7 @@ export function addNewWatchTile(
   const refusal = watchAddRefusal(document, pageId, watchAddEntityId(add));
   if (refusal !== undefined) return { document, refusal };
   const page = (document.pages as unknown[])[pageIndex(document, pageId)] as WatchPage;
-  const next = addWatchTile(document, pageId, newWatchTile(add, page, options), options?.last === true);
+  const next = addWatchTile(document, pageId, options?.tile ?? newWatchTile(add, page, options), options?.last === true);
   const placedOn = (next.pages as unknown[])[pageIndex(next, pageId)] as WatchPage;
   const tiles = placedOn.items as unknown[];
   return { document: next, tile: tiles[tiles.length - 1] as WatchPageTile };
