@@ -49,7 +49,7 @@ export const WATCH_MAP_PAGE_WORDS = {
   askConfirm: "Make map page",
   /** Add tile's Map page button. */
   addLabel: "Map page",
-  addHint: "The whole page is your home's live 3D map on the iPhone",
+  addHint: "The whole page is your home's live 3D map",
   addQuestion: "Which floor should the map page show?",
   /** Add tile's question on a page with tiles. */
   addAsk: (n: number) => `A map page holds only its map, so this removes ${n === 1 ? "the 1 tile" : `the ${n} tiles`} on this page. Undo brings ${n === 1 ? "it" : "them"} back.`,

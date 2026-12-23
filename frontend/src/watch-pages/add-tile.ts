@@ -186,7 +186,7 @@ function homeMapOffer(view: AddTileView, floor: HomeMapFloor, floors: number): A
 }
 
 /** Whether an offer's tile is on the page and may be there once only: its card
- * then takes it out again. */
+ * then takes it out again, when this visit added it (`takeOutEntity`). */
 function isThere(host: AddTileHost, offer: AddOffer): boolean {
   return watchAddRefusal(host.document, host.pageId, watchAddEntityId(offer.add())) === "onPage";
 }
@@ -194,7 +194,7 @@ function isThere(host: AddTileHost, offer: AddOffer): boolean {
 /** The handlers of a card or a short list's button that adds `offer`. */
 function eventsOf(host: AddTileViewHost, view: AddTileView, offer: AddOffer, after?: () => void) {
   return offerEvents(host, view, () => offer, () => isThere(host, offer), () => {
-    if (isThere(host, offer)) takeOutEntity(host, view, watchAddEntityId(offer.add()), offer.key);
+    if (isThere(host, offer)) takeOutEntity(host, view, watchAddEntityId(offer.add()), offer.name ?? offer.label, offer.key);
     else if (addOffer(host, view, offer)) after?.();
   });
 }
@@ -720,7 +720,8 @@ function otherTiles(host: AddTileViewHost, view: AddTileView): { found: FoundKin
         // The whole page becomes the map, so a page with tiles asks first.
         // A page that cannot be one (system, smart) has no card.
         const words = { label: WATCH_MAP_PAGE_WORDS.addLabel, hint: WATCH_MAP_PAGE_WORDS.addHint };
-        if (floors.length === 0 || !canMapPage || !found(words)) return undefined;
+        // A page is for one kind of device, and only an iPhone draws a map page.
+        if (hostDevice(host) !== "iphone" || floors.length === 0 || !canMapPage || !found(words)) return undefined;
         const icon = WATCH_TILE_APP.homeMap.add.icon;
         if (floors.length === 1) return { key, words, icon, options: { does: () => pickMapPage(host, view, floors[0]!), pill: betaPill("ALPHA") } };
         return {

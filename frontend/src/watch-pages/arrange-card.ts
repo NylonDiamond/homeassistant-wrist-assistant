@@ -348,7 +348,7 @@ export function renderArrangeSection(
   const shape = shown === nothing ? "none" : draw !== undefined && lookTileIsWide(draw.cell) ? "one" : "two";
   return html`<div class="lk-card"><div class="lk-grid ${shape} ${arrangeAiming(host.uiState) === undefined && arrangeSizing(host.uiState) === undefined ? "" : "held"}">${fields}${head}
     ${well}
-    ${work === undefined || live === nothing || work.hold === undefined ? nothing : html`<div class="lk-part-tools" @keydown=${(e: KeyboardEvent) => { if (e.key === "Escape") keys(e); }}>${renderBar(host, work)}${renderWaiting(host, work)}</div>`}
+    ${work === undefined || live === nothing || work.hold === undefined ? nothing : html`<div class="lk-part-tools" data-own-keys @keydown=${keys}>${renderBar(host, work)}${renderWaiting(host, work)}</div>`}
     ${renderLooks(host, arrangeLookCells(host, looks), lookPicture)}
     ${renderTools(host, live === nothing ? undefined : work)}
     ${renderNotes(host, source)}

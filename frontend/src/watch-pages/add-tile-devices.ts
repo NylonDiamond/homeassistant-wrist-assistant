@@ -281,11 +281,12 @@ export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (sear
   return { searching, results, pool, options, at, onPage, body };
 }
 
-/** A press on a device's row: added, or taken out again when it is there. */
+/** A press on a device's row: added, or taken out again when this visit added
+ * it. */
 function pressDevice(host: AddTileViewHost, view: AddTileView, c: WatchAddCandidate): void {
   // The page as it is now, not as drawn: a second click on a row before it was
   // drawn as added finds it there.
-  if (watchPageTiles(host.page).some((t) => tileEntityId(t) === c.entityId)) takeOutEntity(host, view, c.entityId);
+  if (watchPageTiles(host.page).some((t) => tileEntityId(t) === c.entityId)) takeOutEntity(host, view, c.entityId, rowName(c));
   else addOffer(host, view, deviceOffer(host, c));
 }
 

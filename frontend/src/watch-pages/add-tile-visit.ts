@@ -237,11 +237,21 @@ export function addOffer(host: AddTileViewHost, view: AddTileView, offer: AddOff
   return true;
 }
 
-/** Take the page's tile for an entity off it again. `key` is its row or card. */
-export function takeOutEntity(host: AddTileViewHost, view: AddTileView, entityId: string, key = entityId): void {
+/** Take the tile this visit added for an entity off the page again. One that
+ * was there before stays, with all that is set on it: it is picked, so the
+ * person sees where it is. `name` is what it is called, `key` its row or
+ * card. */
+export function takeOutEntity(host: AddTileViewHost, view: AddTileView, entityId: string, name: string, key = entityId): void {
   hideOffer(host, view);
   const id = watchPageTiles(host.page).find((t) => tileEntityId(t) === entityId)?.id;
   if (typeof id !== "string") return;
+  if (!addedHere(host, view).some((a) => a.id === id)) {
+    view.quiet = key;
+    host.selectTile(id);
+    host.reveal?.(id);
+    sayWhy(host, view, watchAddRefusalText("onPage", name));
+    return;
+  }
   if (host.busy) {
     sayWhy(host, view, WATCH_ADD_BUSY_TEXT);
     return;

@@ -888,6 +888,40 @@ describe("the stage's quiet tiles", () => {
     expect(rows.find((t) => t.id === "T-BOTTOM")!.gridRow).toBeGreaterThan(3);
   });
 
+  it("leaves Delete and the arrows to a box in the settings that says it reads them itself", () => {
+    const { el, call, draft } = editor();
+    el.selectedTileId = "T-LEFT";
+    const { Element } = stubBrowser(el);
+    // As with a real focus: something in the settings has it.
+    vi.stubGlobal("document", { activeElement: { shadowRoot: null } });
+    const was = draft().document;
+    const box = (own: boolean) => Object.assign(nodeOf(Element), { getAttribute: () => null, dataset: own ? { ownKeys: "" } : {} });
+    const press = (key: string, own: boolean) => {
+      const k = keyEvent(el, key, box(own));
+      const path = [box(own), nodeOf(Element, "inspector"), el];
+      call("onKeyDown", { ...k.event, composedPath: () => path });
+      return k.prevented();
+    };
+    for (const key of ["Delete", "Backspace", "ArrowDown", "ArrowRight"]) {
+      expect(press(key, true), key).toBe(false);
+      expect(draft().document, key).toBe(was);
+    }
+    // A box that does not say so gives them to the picked tile, as before.
+    expect(press("Delete", false)).toBe(true);
+    expect(draft().document).not.toBe(was);
+  });
+
+  it("keeps every key off the page while a template's large window lies over it", () => {
+    const { el, call, draft } = editor();
+    el.selectedTileId = "T-LEFT";
+    stubBrowser(el);
+    (el.renderRoot as { querySelector: unknown }).querySelector = (q: string) => (q === ".te-d:popover-open" ? {} : null);
+    const was = draft().document;
+    for (const key of ["Delete", "ArrowDown", "Tab"]) call("onKeyDown", keyEvent(el, key, el).event);
+    expect(draft().document).toBe(was);
+    expect(el.selectedTileId).toBe("T-LEFT");
+  });
+
   it("rings the tile under the pointer, and lets the ring go with its own leave", () => {
     const { el, body } = editor();
     expect(stageTile(body(), "T-RIGHT")).toContain("@pointerenter=");

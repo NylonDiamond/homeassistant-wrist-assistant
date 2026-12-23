@@ -18,6 +18,7 @@ import type { HomeMapDocument, HomeMapFloor } from "../src/home-map/model.js";
 import pageKeys from "../src/watch-pages/page-keys.json";
 import { SymbolBrowser } from "../src/symbols.js";
 import { renderAddTile } from "../src/watch-pages/add-tile.js";
+import { WATCH_MAP_PAGE_WORDS } from "../src/watch-pages/map-page.js";
 import { WatchPagesDraft } from "../src/watch-pages/draft.js";
 import { type AddTileHost, NO_ICONS, type TileSettingsHost } from "../src/watch-pages/editor-host.js";
 import { homeLengthText, homeTileArt, homeTileGround, homeTileLightsColor, homeTileTitleColor } from "../src/home-map/tile-art.js";
@@ -263,6 +264,30 @@ describe("the Add a tile view", () => {
     handler(renderAddTile(host), button, "@click=")();
     expect(tiles()).toHaveLength(0);
     expect(flatten(renderAddTile(host))).not.toContain('<span class="at-onp">On the page</span>');
+  });
+
+  it("leaves a tile that was there before the visit, and shows where it is", () => {
+    const { host, tiles } = addHost(fixture());
+    handler(renderAddTile(host), button, "@click=")();
+    const id = tiles()[0]!.id;
+    // Add a tile opened again: the tile is an older one now.
+    host.uiState.clear();
+    const picked: (string | undefined)[] = [];
+    Object.defineProperty(host, "selectTile", { value: (t: string | undefined) => { picked.push(t); }, configurable: true });
+    expect(flatten(renderAddTile(host))).toContain('<span class="at-onp">On the page</span>');
+    handler(renderAddTile(host), button, "@click=")();
+    expect(tiles().map((t) => t.id)).toEqual([id]);
+    expect(picked).toEqual([id]);
+    expect(flatten(renderAddTile(host))).toMatch(/already on this page/);
+  });
+
+  it("offers a whole page of map on an iPhone page only", () => {
+    const watch = addHost(fixture()).host;
+    Object.defineProperty(watch, "device", { value: "watch", configurable: true });
+    expect(flatten(renderAddTile(watch))).not.toContain(WATCH_MAP_PAGE_WORDS.addHint);
+    const phone = addHost(fixture()).host;
+    Object.defineProperty(phone, "device", { value: "iphone", configurable: true });
+    expect(flatten(renderAddTile(phone))).toContain(WATCH_MAP_PAGE_WORDS.addHint);
   });
 
   it("asks which floor when the map has several with rooms, and adds the one picked", () => {
