@@ -147,6 +147,15 @@ describe("an edit stored at a level", () => {
     expect(shown(moved, "B").arrange).toEqual({ v: 1, parts: { icon: { spot: "tr" } } });
   });
 
+  it("puts each key back where it is held, for a theme that turns every color", () => {
+    const tiles = [tile({ id: "a", color: "#111111" }), tile({ id: "b", color: "#111111", own: ["color"] }), tile({ id: "s", entityId: "switch.s", color: "#111111" })];
+    const held = home({ styles: { kinds: { light: { color: "#111111" } } } }, tiles);
+    const next = ["a", "b", "s"].reduce((d, id) => setWatchTileColor(d, "P", id, "#222222"), shownDocument(held));
+    const made = pageIn(storeShownEdit(held, next, { level: "held" }));
+    expect(made.styles).toEqual({ kinds: { light: { color: "#222222" } } });
+    expect((made.items as WatchPageTile[]).map((t) => [t.color, t.own])).toEqual([["#111111", undefined], ["#222222", ["color"]], ["#222222", undefined]]);
+  });
+
   it("keeps a name and a place on the tile whatever the level", () => {
     const next = edited(home(), "page", (d) => setWatchTileLabel(d, "P", "A", "Couch"));
     expect(pageIn(next).styles).toBeUndefined();

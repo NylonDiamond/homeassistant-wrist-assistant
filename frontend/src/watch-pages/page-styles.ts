@@ -195,7 +195,9 @@ function kindLayers(page: WatchPage): Record<string, Layer> {
 interface TileChange { index: number; group: string; after: WatchPageTile; keys: string[] }
 
 export interface StoreOptions {
-  level: StyleLevel;
+  /** `held`: each key where it is set now, for an edit of the page that is not
+   * about one tile's look (a theme turns the colors of every tile and layer). */
+  level: StyleLevel | "held";
   /** The tile the edit was made from. Where an edit on many tiles left them
    * different (a part moved in each one's own layout), its value is the one
    * the level takes. */
@@ -268,6 +270,7 @@ function storePage(stored: WatchPage, was: WatchPage, now: WatchPage, options: S
   });
   page = { ...page, items };
   if (changes.length === 0) return page;
+  if (options.level === "held") return withHeldChanges(page, changes);
   return options.level === "tile" ? withTileChanges(page, changes) : withLayerChanges(page, changes, options);
 }
 
@@ -295,6 +298,25 @@ function withTileChanges(page: WatchPage, changes: readonly TileChange[]): Watch
     items[index] = withOwn(tile, [...tileOwnKeys(tile), ...keys]);
   }
   return { ...page, items };
+}
+
+/** Each changed key back where it came from: a tile that keeps it, else the
+ * layer the tile follows, else the tile, with nothing marked as its own. */
+function withHeldChanges(page: WatchPage, changes: readonly TileChange[]): WatchPage {
+  const { whole, kinds } = { whole: { ...layersOf(page).whole } as Record<string, unknown>, kinds: kindLayers(page) as Record<string, Record<string, unknown>> };
+  const items = (page.items as unknown[]).slice();
+  for (const { index, group, after, keys } of changes) {
+    let tile = items[index] as WatchPageTile;
+    const own = tileOwnKeys(tile);
+    for (const key of keys) {
+      const from = own.includes(key) ? undefined : stylesFollow(page, tile, [key]);
+      if (from === undefined) tile = took(tile, key, after);
+      else if (from === "kind") kinds[group] = { ...kinds[group], [key]: structuredClone(after[key] ?? null) };
+      else whole[key] = structuredClone(after[key] ?? null);
+    }
+    items[index] = tile;
+  }
+  return withLayers({ ...page, items }, whole, kinds);
 }
 
 function withLayerChanges(page: WatchPage, changes: readonly TileChange[], options: StoreOptions): WatchPage {
@@ -522,4 +544,45 @@ export function keepLostStyles(after: WatchPagesDocument, before: WatchPagesDocu
     });
     return withLayers({ ...page, items }, layersOf(page).whole, kinds);
   });
+}
+
+// ── a look of the whole page ─────────────────────────────────────────────
+
+/** Layer values to write: a value, `null` for the key's default, or undefined
+ * to take the key off. */
+export interface LayerValues {
+  page: Readonly<Record<string, unknown>>;
+  kinds: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+}
+
+/**
+ * `page` with layers of its own and each tile as `target` wants it. The tiles
+ * follow the layers for the keys written, and one that has to differ keeps the
+ * key for itself, so a tile added later comes out like the rest. `target` gives
+ * a tile's wanted value of each key, read from the tile as it is shown.
+ */
+export function withPageLayers(page: WatchPage, values: LayerValues, keys: readonly string[], target: (shown: WatchPageTile) => WatchPageTile): WatchPage {
+  if (!Array.isArray(page.items) || isSmartWatchPage(page)) return page;
+  const merge = (held: Layer, next: Layer) => {
+    const out: Record<string, unknown> = { ...held };
+    for (const [key, value] of Object.entries(next)) {
+      if (value === undefined) delete out[key];
+      else out[key] = structuredClone(value);
+    }
+    return out;
+  };
+  const kinds: Record<string, Layer> = kindLayers(page);
+  for (const [group, next] of Object.entries(values.kinds)) kinds[group] = merge(kinds[group] ?? {}, next);
+  const layered = withLayers(page, merge(layersOf(page).whole, values.page), kinds);
+  const all = withStyleBundles(keys);
+  const items = page.items.map((item: unknown) => {
+    if (!isJsonObject(item) || tileStyleGroup(item as WatchPageTile) === undefined) return item;
+    const tile = item as WatchPageTile;
+    const wanted = target(resolveTileStyles(tile, page));
+    const plain = withOwn(all.reduce((held, key) => took(held, key, wanted), tile), tileOwnKeys(tile).filter((key) => !all.includes(key)));
+    const drawn = resolveTileStyles(plain, layered);
+    const differs = all.filter((key) => !readsSame(drawn, wanted, key));
+    return differs.length === 0 ? plain : withOwn(plain, [...tileOwnKeys(plain), ...withStyleBundles(differs)]);
+  });
+  return { ...layered, items };
 }

@@ -110,6 +110,11 @@ export class WatchPagesDraft {
     return this._redo.length > 0;
   }
 
+  /** The document an undo brings back: how the step going on began. */
+  get beforeStep(): WatchPagesDocument | undefined {
+    return this._undo[this._undo.length - 1];
+  }
+
   /** How many steps undo and redo can take. */
   get undoDepth(): number {
     return this._undo.length;

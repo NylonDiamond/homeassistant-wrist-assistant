@@ -10,6 +10,7 @@ import { readyLookOf, tileWithReadyLook } from "../src/watch-pages/arrange-looks
 import { setWatchTilePlaces, watchPageWithPlaces, watchTileMoveIds } from "../src/watch-pages/edit.js";
 import { fitsOnScreen } from "../src/watch-pages/fit-rows.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, tileGeometry, watchPageTiles } from "../src/watch-pages/model.js";
+import { resolveTileStyles } from "../src/watch-pages/page-styles.js";
 import { PAGE_LOOKS, pageLookChanges, pageLookOf, withPageLook } from "../src/watch-pages/page-looks.js";
 import type { MovePage, PageMove } from "../src/watch-pages/page-moves.js";
 import { dropWords, moveChanges, movePageOf, openSpots, placeAddedTiles, planMove, pullWords, withMove, withMoveScrolling } from "../src/watch-pages/page-moving.js";
@@ -258,6 +259,30 @@ describe("a look for the whole page", () => {
   it("leaves a layout somebody picked on a tile alone", () => {
     const own = documentOf([tileWithReadyLook(items[0]!, "icon"), items[1]!]);
     for (const look of ["calm", "buttons", "color"] as const) expect(readyLookOf(by(looked(own, look), "a").arrange)?.id, look).toBe("icon");
+  });
+
+  it("is kept in the page's layers, so a tile added later wears it", () => {
+    const later = (d: WatchPagesDocument, t: WatchPageTile) => resolveTileStyles(t, pageIn(d));
+    const lamp = tile("n", "light.new", [0, 8, 6, 4]);
+    const sliders = looked(document, "sliders");
+    expect(pageIn(sliders).styles).toEqual({ kinds: { light: { tileControl: "slider" }, fan: { tileControl: "slider" }, shade: { tileControl: "slider" } } });
+    expect(watchTileControl(later(sliders, lamp))).toBe("slider");
+    const calm = looked(sliders, "calm");
+    expect(readyLookOf(later(calm, lamp).arrange)?.id).toBe("text");
+    expect(later(calm, { ...lamp, tileAnimation: "glow" }).tileAnimation).toBe("none");
+    expect(readyLookOf(later(calm, tile("p", "media_player.new", [0, 8, 6, 4])).arrange)?.id).toBe("standard");
+    // Nothing had to keep a value for itself.
+    expect(watchPageTiles(pageIn(calm)).some((t) => "own" in t)).toBe(false);
+    expect(readyLookOf(later(looked(calm, "buttons"), lamp).arrange)?.id).toBe("standard");
+  });
+
+  it("keeps a layout picked on a tile through the layers of a look", () => {
+    const own = documentOf([tileWithReadyLook(items[0]!, "icon"), items[1]!]);
+    const calm = looked(own, "calm");
+    expect(by(calm, "a").own).toEqual(["arrange"]);
+    expect(readyLookOf(resolveTileStyles(by(calm, "a"), pageIn(calm)).arrange)?.id).toBe("icon");
+    expect("own" in by(looked(calm, "buttons"), "a")).toBe(false);
+    expect(readyLookOf(by(looked(calm, "buttons"), "a").arrange)?.id).toBe("icon");
   });
 
   it("changes nothing on another page or an unknown one", () => {
