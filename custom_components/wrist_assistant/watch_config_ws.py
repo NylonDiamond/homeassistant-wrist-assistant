@@ -55,9 +55,12 @@ Commands:
     wrist_assistant/library/fork_page           {item_id, owner_ids, name?}
     wrist_assistant/library/copy_to_kind        {item_id, device_kind, name?,
                                                  owner_ids?}
+    wrist_assistant/library/looks               {}
+    wrist_assistant/library/looks/save          {name?, arrange}
+    wrist_assistant/library/looks/delete        {look_id}
 
-(The item is ``item_id``, where the plan says ``id``: a WebSocket message's
-own ``id`` is its message number.)
+(The item is ``item_id`` and the look ``look_id``, where the plan says ``id``:
+a WebSocket message's own ``id`` is its message number.)
 
 Pages, status pages and menus live once, in the home's library
 (``library.py``), and each device picks from it; its records are built from
@@ -71,7 +74,9 @@ the devices that use it (``library/fork_page``). A page is for one kind of
 device, a watch or an iPhone (``device_kind``), and ``library/copy_to_kind``
 makes a copy for the other. Two pages of one home can have the same page id,
 one of each kind, so these commands name a page by its key in the library
-(``item_id``), and say the id its devices know beside it (``page_id``). Only a
+(``item_id``), and say the id its devices know beside it (``page_id``). The
+three ``library/looks`` commands are the home's own looks for a tile
+(``looks_store.py``), named arrangements that no page depends on. Only a
 watch's voice settings still link watch to watch, copy by copy (``page_links.py``): ``watch_pages/link`` and
 ``watch_pages/places`` serve kind ``voice`` alone and refuse pages, status
 pages and menus ``invalid``. A link's refusals add ``unknown_device``,
@@ -115,6 +120,7 @@ from .listener_relay import (
     WATCH_CONFIG_DELIVERY,
     listener_relay,
 )
+from .looks_store import LooksStoreError
 from .page_links import LINK_UNITS
 from .panel_access import is_admin, may_manage_owner, may_take_item, require_owner
 from .watch_config_store import (
@@ -127,6 +133,7 @@ from .watch_config_store import (
 )
 
 if TYPE_CHECKING:
+    from .looks_store import LooksStore
     from .watch_voices_store import WatchVoicesStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -157,6 +164,9 @@ _CMD_READY_PAGE_BUILD = f"{DOMAIN}/ready_page/build"
 _CMD_READY_PAGE_CHOICES = f"{DOMAIN}/ready_page/choices"
 _CMD_LIBRARY_FORK_PAGE = f"{DOMAIN}/library/fork_page"
 _CMD_LIBRARY_COPY_TO_KIND = f"{DOMAIN}/library/copy_to_kind"
+_CMD_LIBRARY_LOOKS = f"{DOMAIN}/library/looks"
+_CMD_LIBRARY_LOOKS_SAVE = f"{DOMAIN}/library/looks/save"
+_CMD_LIBRARY_LOOKS_DELETE = f"{DOMAIN}/library/looks/delete"
 
 
 # The kinds whose documents are a list of items, and the key holding it.
@@ -225,6 +235,13 @@ def _voices_store(hass: HomeAssistant) -> WatchVoicesStore | None:
     return getattr(domain_data, "watch_voices_store", None)
 
 
+def _looks_store(hass: HomeAssistant) -> LooksStore | None:
+    domain_data = hass.data.get(DOMAIN)
+    if domain_data is None:
+        return None
+    return getattr(domain_data, "looks_store", None)
+
+
 @callback
 def async_register_watch_config_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_watch_config_get)
@@ -253,6 +270,9 @@ def async_register_watch_config_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_ready_page_build)
     websocket_api.async_register_command(hass, ws_library_fork_page)
     websocket_api.async_register_command(hass, ws_library_copy_to_kind)
+    websocket_api.async_register_command(hass, ws_library_looks)
+    websocket_api.async_register_command(hass, ws_library_looks_save)
+    websocket_api.async_register_command(hass, ws_library_looks_delete)
 
 
 @websocket_api.websocket_command(
@@ -1638,3 +1658,88 @@ def ws_watch_voices_get(
     connection.send_result(
         msg["id"], {"voices": list(entry.voices), "updated_at": entry.updated_at}
     )
+
+
+# ── the home's own looks ─────────────────────────────────────────────────
+#
+# A look is a named arrangement of a tile's parts. Like the parts of the
+# complication editor they are the household's, so every signed-in user may
+# read, keep and delete them, and doing so changes no page. Each command
+# answers the whole list, as the iPhone's ops do.
+
+
+@websocket_api.websocket_command({vol.Required("type"): _CMD_LIBRARY_LOOKS})
+@callback
+def ws_library_looks(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Every look this home kept, the oldest first.
+
+    Result: {"looks": [{"id", "name", "arrange"}, ...]}
+    """
+    store = _looks_store(hass)
+    if store is None:
+        connection.send_error(msg["id"], "unavailable", "integration not ready")
+        return
+    connection.send_result(msg["id"], {"looks": store.list()})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): _CMD_LIBRARY_LOOKS_SAVE,
+        vol.Optional("name"): str,
+        vol.Required("arrange"): dict,
+    }
+)
+@callback
+def ws_library_looks_save(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Keep a tile's arrangement for the whole home.
+
+    Request: {name?, arrange}
+    Result:  {"look": {"id", "name", "arrange"}, "looks": [...]}
+
+    With no ``name`` it is the next free "My look 1". Refused ``invalid`` for
+    an arrangement a tile could not be saved with, a name another look has, and
+    one look too many (``LooksStore.save``).
+    """
+    store = _looks_store(hass)
+    if store is None:
+        connection.send_error(msg["id"], "unavailable", "integration not ready")
+        return
+    try:
+        look = store.save(msg.get("name"), msg["arrange"])
+    except LooksStoreError as err:
+        connection.send_error(msg["id"], err.code, err.message)
+        return
+    connection.send_result(msg["id"], {"look": look, "looks": store.list()})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): _CMD_LIBRARY_LOOKS_DELETE,
+        vol.Required("look_id"): str,
+    }
+)
+@callback
+def ws_library_looks_delete(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Forget one of the home's looks. A tile that has it keeps it.
+
+    Request: {look_id}
+    Result:  {"looks": [...]}
+
+    Refused ``not_found`` for an id this home does not have.
+    """
+    store = _looks_store(hass)
+    if store is None:
+        connection.send_error(msg["id"], "unavailable", "integration not ready")
+        return
+    try:
+        store.delete(msg["look_id"])
+    except LooksStoreError as err:
+        connection.send_error(msg["id"], err.code, err.message)
+        return
+    connection.send_result(msg["id"], {"looks": store.list()})

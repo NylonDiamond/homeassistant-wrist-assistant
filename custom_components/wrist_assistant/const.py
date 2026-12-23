@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from .http_actions_runner import HTTPActionRunner
     from .http_actions_store import HTTPActionsStore
     from .live_activities import LiveActivities
+    from .looks_store import LooksStore
     from .notification_snapshot import NotificationSnapshotStore
     from .notifications import NotificationTokenStore
     from .page_images_store import PageImagesStore
@@ -68,6 +69,9 @@ class WristAssistantData:
     # Parts: the home's saved pieces of a complication, as share text. Panel
     # only; nothing on a watch or a phone ever reads it.
     parts_store: PartsStore
+    # The home's own looks for a tile ("My look 1"), for the page editors of the
+    # panel and the iPhone.
+    looks_store: LooksStore
     # The picture each Browse card shows, taken by the panel on save. Panel
     # only, like the parts.
     card_preview_store: CardPreviewStore
@@ -186,6 +190,10 @@ GALLERY_KEY_STORAGE_VERSION = 1
 # install that has never saved a part has no file here at all.
 PARTS_STORAGE_KEY = "wrist_assistant.parts"
 PARTS_STORAGE_VERSION = 1
+# The home's own looks for a tile: named arrangements of its parts. Written on
+# the first save, like the parts.
+LOOKS_STORAGE_KEY = "wrist_assistant.looks"
+LOOKS_STORAGE_VERSION = 1
 # Card previews: the index of the PNG each Browse card shows, one per record,
 # with the pictures themselves in a folder of their own beside it.
 CARD_PREVIEW_STORAGE_KEY = "wrist_assistant.card_previews"

@@ -51,6 +51,7 @@ def links(env):  # noqa: F811 (the imported fixture)
     env.hass.data = {
         DOMAIN: types.SimpleNamespace(
             watch_config_store=store,
+            looks_store=env.hass.data[DOMAIN].looks_store,
             widget_secret_store=_Secrets(
                 {WATCH: "alice", WATCH_3: "alice", PHONE: "alice", WATCH_2: "bob"}
             ),

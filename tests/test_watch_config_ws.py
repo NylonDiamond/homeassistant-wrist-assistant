@@ -125,6 +125,19 @@ def _load_panel_access() -> types.ModuleType:
     return access
 
 
+def _load_looks() -> types.ModuleType:
+    """The real ``looks_store.py`` over the package's store and its files in
+    memory; ``watch_config_ws.py`` imports its error from it."""
+    _stub(f"{_PKG}.const", LOOKS_STORAGE_KEY="wrist_assistant.looks", LOOKS_STORAGE_VERSION=1)
+    spec = importlib.util.spec_from_file_location(
+        f"{_PKG}.looks_store", _WS_PATH.with_name("looks_store.py")
+    )
+    looks = importlib.util.module_from_spec(spec)
+    sys.modules[f"{_PKG}.looks_store"] = looks
+    spec.loader.exec_module(looks)
+    return looks
+
+
 def _stub_device_names() -> None:
     """The device registry ``watch_config_ws.py`` names devices from (a
     test hangs one on ``hass.devices``), and the real ``device_lookup.py``.
@@ -153,6 +166,7 @@ def env():
         _stub_device_names()
         relay_mod = _load_relay()
         _load_panel_access()
+        looks_mod = _load_looks()
         spec = importlib.util.spec_from_file_location(f"{_PKG}.watch_config_ws", _WS_PATH)
         ws = importlib.util.module_from_spec(spec)
         sys.modules[f"{_PKG}.watch_config_ws"] = ws
@@ -161,7 +175,9 @@ def env():
         hass = _Hass()
         store = store_mod.WatchConfigStore(hass)
         asyncio.run(store.async_load())
-        hass.data = {DOMAIN: types.SimpleNamespace(watch_config_store=store)}
+        looks = looks_mod.LooksStore(hass)
+        asyncio.run(looks.async_load())
+        hass.data = {DOMAIN: types.SimpleNamespace(watch_config_store=store, looks_store=looks)}
         yield types.SimpleNamespace(
             ws=ws, store=store, mod=store_mod, hass=hass, relay_mod=relay_mod
         )

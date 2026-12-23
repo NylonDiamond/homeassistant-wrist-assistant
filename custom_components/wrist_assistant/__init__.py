@@ -167,6 +167,7 @@ from .doorbell import Doorbells
 from .live_activities import HassHooks as LiveActivitiesHooks
 from .live_activities import LiveActivities
 from .live_watts import LiveWatts
+from .looks_store import LooksStore
 from .comfort import Comfort
 from .vacuum_view import VacuumView
 from .wa_pair_requests import PairOfferStore, PairRequestStore
@@ -1008,6 +1009,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # so it is loaded here and handed straight to the WebSocket commands.
     parts_store = PartsStore(hass)
     await parts_store.async_load()
+    # The home's own looks for a tile, for the page editors.
+    looks_store = LooksStore(hass)
+    await looks_store.async_load()
     # Card previews: one PNG per record for the panel's Browse grid. Records
     # deleted while the integration was down leave a preview behind, so the
     # sweep runs here, once, against what the store still holds.
@@ -1559,6 +1563,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         batch_snapshot_settings_store=batch_snapshot_settings_store,
         complication_store=complication_store,
         parts_store=parts_store,
+        looks_store=looks_store,
         card_preview_store=card_preview_store,
         watch_config_store=watch_config_store,
         pair_request_store=pair_request_store,
@@ -1944,6 +1949,7 @@ _DEBOUNCED_STORES = (
     "client_certificate_store",
     "watch_logs_store",
     "parts_store",
+    "looks_store",
     "card_preview_store",
     "snapshot_crop_store",
     "snapshot_stream_store",

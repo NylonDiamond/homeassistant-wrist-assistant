@@ -152,6 +152,8 @@ def _loaded_package():
         _load("page_links")
         _load("page_styles")
         _load("library")
+        # The looks are checked as a tile's arrangement is.
+        _load("watch_config_store")
         # The crop store's only import from it; the camera code needs aiohttp.
         _stub(
             f"{_PKG}.camera_stream",
@@ -179,6 +181,7 @@ _STORES = {
     "watch_voices_store": ("WatchVoicesStore", lambda s: s._schedule_save()),
     "client_certificate_store": ("ClientCertificateStore", lambda s: s._schedule_save()),
     "watch_logs_store": ("WatchLogsStore", lambda s: s._schedule_save()),
+    "looks_store": ("LooksStore", lambda s: s._schedule_save()),
     "parts_store": ("PartsStore", lambda s: s._schedule_save()),
     "card_preview_store": ("CardPreviewStore", lambda s: s._save()),
     "snapshot_crop_store": ("SnapshotCropStore", lambda s: s._schedule_save()),

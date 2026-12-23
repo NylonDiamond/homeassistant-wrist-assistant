@@ -193,6 +193,8 @@ def _loaded_modules():
             WATCH_CONFIG_HISTORY_LIMIT=5,
             WATCH_LIBRARY_STORAGE_KEY="wrist_assistant.library_v3",
             WATCH_LIBRARY_STORAGE_VERSION=1,
+            LOOKS_STORAGE_KEY="wrist_assistant.looks",
+            LOOKS_STORAGE_VERSION=1,
             WATCH_LIBRARY_V2_STORAGE_KEY="wrist_assistant.library",
             **TEMPLATE_CONSTS,
         )
@@ -254,6 +256,7 @@ def _loaded_modules():
         _load("page_styles")
         _load("library")
         watch_config_mod = _load("watch_config_store")
+        _load("looks_store")
         # The real one: the live subscriptions reach the store through it.
         _load("listener_relay")
         # The real one: who may touch which owner is what these tests check.

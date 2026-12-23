@@ -173,7 +173,13 @@ _OPEN = {
         "ws_statistics_series",
         "ws_list_items",
     },
-    _WATCH_CONFIG_MODULE.name: set(),
+    # The home's own looks for a tile: a name and where its parts sit. Keeping
+    # or deleting one changes no page.
+    _WATCH_CONFIG_MODULE.name: {
+        "ws_library_looks",
+        "ws_library_looks_save",
+        "ws_library_looks_delete",
+    },
     _PAIRING_MODULE.name: {
         "ws_pair_lookup",
         "ws_pair_confirm",

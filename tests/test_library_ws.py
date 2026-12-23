@@ -797,3 +797,43 @@ def test_the_item_commands_answer_unavailable_before_the_integration_is_ready(ct
         base_revision=1,
         document={"schemaVersion": 1, "pages": []},
     ) == ["unavailable"]
+
+
+# ── looks for several tiles, and the home's own looks ────────────────────
+
+_CORNERS = {"v": 1, "parts": {"icon": {"spot": "tl"}, "name": {"spot": "bl"}, "state": {"spot": "tr"}}}
+
+
+def test_a_page_with_looks_is_saved_by_a_panel_that_knows_them_only(ctx) -> None:
+    item = _ok(ctx, ctx.ws.ws_library_item, kind="pages", item_id=LIGHTS)
+    page = item["document"]["pages"][0]
+    page["styles"] = {"page": {"arrange": _CORNERS}}
+    save = {"kind": "pages", "item_id": LIGHTS, "base_revision": item["revision"],
+            "document": item["document"], "knows_kinds": True}
+    assert _codes(ctx, ctx.ws.ws_library_item_save, **save) == ["invalid"]
+    saved = _ok(ctx, ctx.ws.ws_library_item_save, **save, knows_styles=True)
+    held = _ok(ctx, ctx.ws.ws_library_item, kind="pages", item_id=LIGHTS)
+    assert held["document"]["pages"][0]["styles"] == page["styles"]
+    # Now also when the older panel sends the page without them.
+    del page["styles"]
+    save["base_revision"] = saved["revision"]
+    connection = _run(ctx, ctx.ws.ws_library_item_save, **save)
+    assert connection.errors[0][1] == "invalid" and "reload the panel" in connection.errors[0][2]
+
+
+def test_anyone_in_the_home_keeps_lists_and_deletes_its_looks(ctx) -> None:
+    assert _ok(ctx, ctx.ws.ws_library_looks) == {"looks": []}
+    first = _ok(ctx, ctx.ws.ws_library_looks_save, ALICE, arrange=_CORNERS)
+    look = {"id": first["look"]["id"], "name": "My look 1", "arrange": _CORNERS}
+    assert first == {"look": look, "looks": [look]}
+    second = _ok(ctx, ctx.ws.ws_library_looks_save, BOB, name="Quiet", arrange={"v": 1})
+    assert [entry["name"] for entry in second["looks"]] == ["My look 1", "Quiet"]
+    assert _ok(ctx, ctx.ws.ws_library_looks_delete, BOB, look_id=look["id"]) == {
+        "looks": [second["look"]]
+    }
+    assert _codes(ctx, ctx.ws.ws_library_looks_delete, look_id=look["id"]) == ["not_found"]
+    assert _codes(ctx, ctx.ws.ws_library_looks_save, arrange={"v": 2}) == ["invalid"]
+    ctx.hass.data = {}
+    assert _codes(ctx, ctx.ws.ws_library_looks) == ["unavailable"]
+    assert _codes(ctx, ctx.ws.ws_library_looks_save, arrange=_CORNERS) == ["unavailable"]
+    assert _codes(ctx, ctx.ws.ws_library_looks_delete, look_id="x") == ["unavailable"]
