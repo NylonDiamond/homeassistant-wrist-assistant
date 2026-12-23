@@ -50,7 +50,7 @@ export type EditorTopHost = Pick<WaPageEditor,
   | "deviceName" | "duplicatePage" | "duplicateRefusal" | "duplicateTile" | "editableTilePage"
   | "copyPageOver" | "copyPageWord" | "editingOff" | "haMenu" | "hass" | "headDrawn" | "helpOn" | "hostWidth" | "leave" | "entry" | "item" | "lib"
   | "linkDevices" | "measureTop" | "multiPicked" | "nameField" | "newPickedPage" | "note" | "observeTop"
-  | "onBack" | "onHaMenu" | "onPickerFindKey" | "onPickerGridKey" | "openAddTile" | "openCopy"
+  | "canCopyPage" | "onBack" | "onHaMenu" | "onPickerFindKey" | "onPickerGridKey" | "openAddTile" | "openCopy"
   | "openPickedPage" | "openShare" | "ownerList" | "pageDeviceNames" | "phoneLayoutOf" | "pickedIds"
   | "pickerFind" | "pickerMakeRefusal" | "pickerOpen" | "pictureOwnerOf" | "previewKind" | "previewStates"
   | "readingIds" | "redo" | "renderPageThumb" | "save" | "saveMenuOpen" | "saves" | "screenOf" | "selectAll"
@@ -161,7 +161,7 @@ function pageTicksBody(host: EditorTopHost, page: WatchPage): TemplateResult | u
     ...(admin === undefined ? {} : { admin }),
     locked: (ownerId) => pageTickLocked(host, entry.id, ownerId),
     // A right click on a ticked chip: Make a copy for that device.
-    ...(entry.owners.length < 2 ? {} : { onCopy: (ownerId: string) => host.openCopy([ownerId]) }),
+    ...(!host.canCopyPage ? {} : { onCopy: (ownerId: string) => host.openCopy([ownerId]) }),
     ...(ask === undefined ? {} : {
       ask: { ownerId: ask.ownerId, text: ask.text, onRemove: () => void untickNow(host, ask), onCancel: () => { host.untickAsk = undefined; } },
     }),
@@ -309,8 +309,8 @@ export function renderTopMenu(host: EditorTopHost, draft: WatchPagesDraft | unde
           title=${acts.delRefusal ?? `${acts.delLabel} (Delete or Backspace)`}
           @click=${run(() => host.deleteTile())}>${acts.delLabel}</button>`}
       ${page === undefined || host.copyEntry(page) === undefined ? nothing : html`<button class="row pe-menu-copy" role="menuitem"
-        ?disabled=${(host.copyEntry(page)?.owners.length ?? 0) < 2}
-        title=${(host.copyEntry(page)?.owners.length ?? 0) < 2 ? COPY_NEEDS_TWO_TEXT : "Make a copy of this page for some of its devices, to change on its own"}
+        ?disabled=${!host.canCopyPage}
+        title=${!host.canCopyPage ? COPY_NEEDS_TWO_TEXT : "Make a copy of this page for some of its devices, to change on its own"}
         @click=${run(() => host.openCopy())}>Make a copy…</button>`}
       ${page === undefined || host.copyPageWord === undefined ? nothing : html`<button class="row pe-menu-over" role="menuitem"
         title="A new page with the same tiles, arranged for that screen"

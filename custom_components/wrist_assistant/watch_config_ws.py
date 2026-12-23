@@ -1168,7 +1168,10 @@ def ws_library_item(
     Result:  {"document": {...}, "revision": <the item's revision>,
               "name"?: <a menu's name>,
               "device_kind"?: "watch" | "iphone", "page_id"?: <a page's id
-              as its devices know it>}
+              as its devices know it>, "editable"?: false}
+
+    ``editable`` is there, and false, only when the caller may read the item
+    and not save it: somebody else has it too (``_may_change_item``).
 
     The document has the shape of a device's record of the kind, holding
     only this item: ``{"schemaVersion": 1, "pages": [page]}``,
@@ -1190,6 +1193,9 @@ def ws_library_item(
     except WatchConfigStoreError as err:
         connection.send_error(msg["id"], err.code, err.message)
         return
+    owners = store.library_item_owners(msg["kind"], msg["item_id"]) or []
+    if not all(may_manage_owner(hass, connection, owner) for owner in owners):
+        result = {**result, "editable": False}
     connection.send_result(msg["id"], result)
 
 

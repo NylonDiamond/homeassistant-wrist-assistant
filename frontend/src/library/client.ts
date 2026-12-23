@@ -249,6 +249,9 @@ export interface LibraryItemReply {
   /** Pages: as in `LibraryItemEntry`. */
   device_kind?: DeviceKind;
   page_id?: string;
+  /** False when the caller may read it and not save it: somebody else has it
+   * too, and the caller is no administrator. Else not there. */
+  editable?: boolean;
 }
 
 /** What `library/item/save` answers: the item's revision now. */

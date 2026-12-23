@@ -668,6 +668,15 @@ def test_item_answers_a_document_of_its_kind_and_its_revision(ctx) -> None:
     assert _codes(ctx, ctx.ws.ws_library_item, kind="voice", item_id=LIGHTS) == ["invalid"]
 
 
+def test_reading_an_item_says_when_the_caller_may_not_save_it(ctx) -> None:
+    """Alice's page is on Bob's watch too: she reads it, and only an
+    administrator may change it for both."""
+    assert "editable" not in _ok(ctx, ctx.ws.ws_library_item, ALICE, kind="pages", item_id=LIGHTS)
+    ctx.store.library_pick(WATCH_2, "pages", LIGHTS, on=True)
+    assert _ok(ctx, ctx.ws.ws_library_item, ALICE, kind="pages", item_id=LIGHTS)["editable"] is False
+    assert "editable" not in _ok(ctx, ctx.ws.ws_library_item, kind="pages", item_id=LIGHTS)
+
+
 def test_a_page_is_saved_only_by_a_panel_that_knows_its_kind(ctx) -> None:
     """A tab open since before the split still shows both screens. It never
     sends knows_kinds, and its save would put one kind's page on the other, so

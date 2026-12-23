@@ -39,6 +39,9 @@ export interface CopyForm {
   copyName: string;
   /** The devices ticked for the copy. */
   owners: readonly string[];
+  /** Somebody else has the page too, on a device not listed here: the page
+   * stays there, so every device here may get the copy. */
+  others?: boolean;
   busy: boolean;
   note?: WatchPagesNote;
   /** Made: the copy, and what the devices open now. */
@@ -73,9 +76,9 @@ export function copyNameFor(name: string): string {
 }
 
 /** A new form, with `ticked` ticked (a device chip's device, or none). */
-export function newCopyForm(itemId: string, name: string, holders: readonly LinkDevice[], ticked: readonly string[] = []): CopyForm {
+export function newCopyForm(itemId: string, name: string, holders: readonly LinkDevice[], ticked: readonly string[] = [], others = false): CopyForm {
   const owners = holders.filter((d) => ticked.some((t) => sameId(t, d.ownerId))).map((d) => d.ownerId);
-  return { itemId, name, owners, busy: false, copyName: copyNameFor(name) };
+  return { itemId, name, owners, busy: false, copyName: copyNameFor(name), ...(others ? { others } : {}) };
 }
 
 /** The form after a tick. */
@@ -90,7 +93,7 @@ export function tickCopyForm(form: CopyForm, holders: readonly LinkDevice[], own
 /** Why Make a copy cannot run now, or undefined. */
 export function copyRefusal(form: CopyForm, holders: readonly LinkDevice[]): string | undefined {
   if (form.owners.length === 0) return "Tick the devices that get the copy.";
-  if (holders.length > 0 && holders.every((d) => form.owners.some((o) => sameId(o, d.ownerId)))) {
+  if (form.others !== true && holders.length > 0 && holders.every((d) => form.owners.some((o) => sameId(o, d.ownerId)))) {
     return `Leave ${form.name} on at least one device. To change it everywhere, just edit it.`;
   }
   if (form.copyName.trim() === "") return "Give the copy a name.";

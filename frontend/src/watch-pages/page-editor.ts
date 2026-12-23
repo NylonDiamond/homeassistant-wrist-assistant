@@ -2045,6 +2045,8 @@ export class WaPageEditor extends LitElement {
       }
     }
     const onStage = path.some((n) => n instanceof HTMLElement && n.classList.contains("pe-screen"));
+    // The template's large window lies over the page: nothing under it is meant.
+    if (this.renderRoot.querySelector(".te-d:popover-open") !== null) return;
     const free = onStage || nothingFocused();
     const forTile = (free || (inPanel && !this.addTileOpen && !readsKeys(path))) && this.selectedTileId !== undefined && !this.editingOff() && !dragging;
     if (forTile && mod && !e.shiftKey) {
@@ -2329,22 +2331,36 @@ export class WaPageEditor extends LitElement {
   /** Make a copy's dialog for the open page, with `ticked` ticked (a
    * device chip's device). The copy is made from the page Home Assistant
    * holds, so an edit made a moment ago is saved first. */
+  /** The page is on devices of other people too, and this person may not
+   * change it for them. */
+  get sharedWithOthers(): boolean {
+    return (this.record as { editable?: boolean } | undefined)?.editable === false;
+  }
+
+  /** Whether Make a copy has a device to give the copy and one to keep the
+   * page. */
+  get canCopyPage(): boolean {
+    return (this.entry?.owners.length ?? 0) >= (this.sharedWithOthers ? 1 : 2);
+  }
+
   openCopy(ticked: readonly string[] = []): void {
     const page = this.currentPage();
     const entry = page === undefined ? undefined : this.copyEntry(page);
     if (entry === undefined) return;
-    if (this.draft?.dirty === true) {
+    // A page somebody else has too takes no change here, so there is no save
+    // to wait for.
+    if (this.draft?.dirty === true && !this.sharedWithOthers) {
       this.saves.go(() => {
         if (this.draft?.dirty === true) this.note = { kind: "warn", text: "A copy is made from the saved page, and your last change is not saved yet." };
         else this.openCopy(ticked);
       });
       return;
     }
-    if (entry.owners.length < 2) {
+    if (!this.canCopyPage) {
       this.note = { kind: "warn", text: COPY_NEEDS_TWO_TEXT };
       return;
     }
-    this.copyForm = newCopyForm(entry.id, entry.name, copyDevices(entry.owners, this.linkDevices), ticked);
+    this.copyForm = newCopyForm(entry.id, entry.name, copyDevices(entry.owners, this.linkDevices), ticked, this.sharedWithOthers);
     void this.updateComplete.then(() => openCopyDialog(this.renderRoot));
   }
 
@@ -3538,7 +3554,7 @@ export class WaPageEditor extends LitElement {
     if (!tileHasQuickMenu(entityId) || isVirtualTileKind(tileKind(entityId)) || this.hass === undefined) return nothing;
     const lib = this.lib.library;
     const owners = this.entry?.owners ?? [];
-    return html`<wa-tile-quick-menu .hass=${this.hass} .icons=${this.memoIcons()} .entityId=${entityId}
+    return html`<wa-tile-quick-menu data-own-keys .hass=${this.hass} .icons=${this.memoIcons()} .entityId=${entityId}
       .library=${lib} .store=${this.lib.store} .owners=${owners} .devices=${this.linkDevices} .device=${this.watchId ?? ""}
       .targets=${this.quickMenuTargets()} .catalogKnown=${this.catalog !== undefined}
       .statusPagesKnown=${this.statusPagesRecord !== undefined}

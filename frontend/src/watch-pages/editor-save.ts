@@ -23,7 +23,7 @@ import { type WatchPagesClash, withTheirWatchPages } from "./merge.js";
 import { settleTheirPlaces } from "./merge-places.js";
 import { type WatchPagesDocument, asWatchPagesDocument, isJsonObject, pagesAsKind, tileLabel, watchPagesOf, watchPageTiles } from "./model.js";
 import type { WaPageEditor } from "./page-editor.js";
-import { type PageSaveWords, type WatchPagesNote, mergeNewsText, pageSaveWords, watchPagesSaveNote } from "./save-note.js";
+import { type PageSaveWords, type WatchPagesNote, mergeNewsText, pageSaveWords, sharedPageText, watchPagesSaveNote } from "./save-note.js";
 import { prepareWatchPagesSave } from "./smart-model.js";
 
 /** How long a way out waits for the last save, ms. The save goes on after. */
@@ -191,7 +191,7 @@ if (typeof window !== "undefined") {
 export type EditorSavesHost = Pick<WaPageEditor,
   | "context" | "draft" | "edit" | "gesture" | "hass" | "item" | "lib" | "note" | "previewKind"
   | "record" | "recordKey" | "renderRoot" | "requestUpdate" | "saveAsk" | "scrub" | "selectedTileId" | "undo"
-  | "nameTyped" | "pageSaved" | "writeTypedName"> & HTMLElement;
+  | "nameTyped" | "openCopy" | "pageSaved" | "writeTypedName"> & HTMLElement;
 
 const TYPED_INPUTS: ReadonlySet<string> = new Set(["text", "search", "url", "email", "password", "number", "tel", ""]);
 
@@ -252,7 +252,11 @@ export class EditorSaves {
     this.page = page;
     page.auto.hold = () => this.holding();
     page.auto.ask = () => this.mustAsk() && this.ask();
-    page.auto.onState = () => this.host.requestUpdate();
+    page.auto.onState = () => {
+      // An undo put the page as Home Assistant has it: nothing is refused.
+      if (page.auto.state === "saved") this.unsay();
+      this.host.requestUpdate();
+    };
     page.onEnd = (result) => this.ended(result);
   }
 
@@ -392,14 +396,32 @@ export class EditorSaves {
 
   private ended(result: WatchPagesSaveResult): void {
     const draft = this.host.draft;
-    if (this.mine !== undefined && this.host.note === this.mine && this.mine.kind === "err" && result.ok) this.host.note = undefined;
+    if (result.ok) this.unsay();
     this.host.pageSaved(result);
     const news = this.news();
-    const note = quietNote(result) ? undefined : watchPagesSaveNote(result, this.host.previewKind);
+    let note = quietNote(result) ? undefined : watchPagesSaveNote(result, this.host.previewKind);
+    if (note !== undefined && result.code === "unauthorized") note = { ...note, action: this.copyAction };
     if (news !== undefined) this.say(news);
     // A merge the news already told of, or one that touched nothing here.
     if (note !== undefined && !(news !== undefined && note.kind === "ok")) this.say(news === undefined ? note : { ...news, kind: note.kind, text: `${news.text} ${note.text}` });
     if (draft !== undefined) this.host.requestUpdate();
+  }
+
+  /** Take away what was said of a save that was refused. */
+  private unsay(): void {
+    if (this.mine !== undefined && this.host.note === this.mine && this.mine.kind === "err") this.host.note = undefined;
+  }
+
+  private get copyAction(): { label: string; run: () => void } {
+    return { label: "Make a copy", run: () => { this.host.note = undefined; this.host.openCopy(); } };
+  }
+
+  /** The page opened is one somebody else has too, and this person is no
+   * administrator: said before they change it. */
+  notYours(): void {
+    const text = sharedPageText(this.host.previewKind);
+    if (this.said.has(text) || this.host.note !== undefined) return;
+    this.say({ kind: "warn", text, action: this.copyAction });
   }
 
   /** A note in the line under the bar, once for each text. */

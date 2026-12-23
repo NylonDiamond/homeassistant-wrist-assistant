@@ -64,9 +64,9 @@ export function libraryRecord(kind: LibraryKind, reply: { document: LibraryObjec
 }
 
 /** Read one item as a record. A page says the kind of device it is for. */
-export async function fetchLibraryRecord(hass: HassLike, ref: LibraryItemRef): Promise<WatchConfigRecord & { name?: string; device_kind?: DeviceKind }> {
+export async function fetchLibraryRecord(hass: HassLike, ref: LibraryItemRef): Promise<WatchConfigRecord & { name?: string; device_kind?: DeviceKind; editable?: boolean }> {
   const reply = await fetchLibraryItem(hass, ref.kind, ref.id);
-  return { ...libraryRecord(ref.kind, reply), ...(typeof reply.name === "string" ? { name: reply.name } : {}), ...(reply.device_kind === undefined ? {} : { device_kind: reply.device_kind }) };
+  return { ...libraryRecord(ref.kind, reply), ...(typeof reply.name === "string" ? { name: reply.name } : {}), ...(reply.device_kind === undefined ? {} : { device_kind: reply.device_kind }), ...(reply.editable === false ? { editable: false } : {}) };
 }
 
 /** The save and fetch a draft's save loop runs in library mode, in the

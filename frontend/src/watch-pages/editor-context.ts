@@ -355,7 +355,7 @@ export class EditorContext {
   }
 
   /** Put a record on screen, merging it into the kept draft. */
-  private show(record: WatchConfigRecord & { device_kind?: WatchScreen }): void {
+  private show(record: WatchConfigRecord & { device_kind?: WatchScreen; editable?: boolean }): void {
     const key = this.host.recordKey;
     this.host.record = record;
     // The page can come before the library does: it says its kind too.
@@ -366,6 +366,7 @@ export class EditorContext {
     const taken = takeWatchPagesRecord(key, document, record.revision);
     this.host.saves.follow();
     this.host.saves.cameIn(taken.mergedIntoEdits);
+    if (record.editable === false) this.host.saves.notYours();
     this.host.requestUpdate();
   }
 

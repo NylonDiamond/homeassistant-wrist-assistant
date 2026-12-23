@@ -107,6 +107,11 @@ export function withLinkFailures(
   return { kind: note?.kind === "err" ? "err" : "warn", text: `${note === undefined ? "Saved." : note.text} ${text}` };
 }
 
+/** A page somebody else has too, for a person who is no administrator. */
+export function sharedPageText(device: SettingDevice): string {
+  return `Other people have this page too, so only an administrator can change it. Make a copy for your own ${deviceNoun(device)}.`;
+}
+
 /** The note after a save, or none: a plain save that went through says
  * nothing, since the toolbar's "Saved just now" already does. A note is
  * there only when it tells something more. `device` is the device whose
@@ -143,6 +148,8 @@ export function watchPagesSaveNote(result: WatchPagesSaveResult, device: Setting
       return { kind: "warn", text: "Not saved yet. There is no connection to Home Assistant. Your edits are kept, and saved when it is back." };
     case "not_found":
       return { kind: "err", text: "Not saved. This page was deleted somewhere else. Your edits are kept here until you leave it." };
+    case "unauthorized":
+      return { kind: "err", text: `Not saved. ${sharedPageText(device)}` };
     case "not_for_iphone":
       return { kind: "err", text: `Not saved. ${notForIphoneText()}` };
     case "busy":

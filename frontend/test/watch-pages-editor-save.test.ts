@@ -17,6 +17,7 @@ import { setWatchPageName } from "../src/watch-pages/edit.js";
 import { type EditorSaves, LEAVE_WAITS, flushPageEdits, forgetSpeakerAsks, pageEditsStuck } from "../src/watch-pages/editor-save.js";
 import { dropAllWatchPages, keptWatchPagesDraft } from "../src/watch-pages/kept.js";
 import type { JsonObject, WatchPagesDocument } from "../src/watch-pages/model.js";
+import { type CopyForm, copyRefusal } from "../src/watch-pages/make-copy.js";
 import "../src/watch-pages/page-editor.js";
 import type { WatchPagesNote } from "../src/watch-pages/save-note.js";
 import { connectLibrary, libraryHome } from "./library-editor-home.js";
@@ -236,6 +237,39 @@ describe("a save that does not land", () => {
     // The refusal is over, and its note with it.
     expect(e.note()).toBeUndefined();
     expect(pageEditsStuck()).toBe(false);
+  });
+});
+
+describe("a page somebody else has too", () => {
+  const refuse = { code: "unauthorized", message: "not a device paired to this user" };
+
+  it("says so when it opens, and offers a copy", async () => {
+    const e = await open();
+    const send = e.connection.sendMessagePromise;
+    e.connection.sendMessagePromise = async (msg) => {
+      const reply = await send(msg);
+      return (msg.type as string).endsWith("library/item") ? { ...(reply as object), editable: false } : reply;
+    };
+    dropAllWatchPages();
+    await (e.el.load as (key: string) => Promise<void>).call(e.el, e.key);
+    expect(e.note()).toMatchObject({ kind: "warn", text: "Other people have this page too, so only an administrator can change it. Make a copy for your own watch.", action: { label: "Make a copy" } });
+    expect(e.el.canCopyPage).toBe(true);
+    e.el.selectedPageId = PAGE;
+    e.note()!.action!.run();
+    // It stays on theirs, so the one device here may have the copy.
+    const form = { ...(e.el.copyForm as CopyForm), owners: [e.watch] };
+    expect(copyRefusal(form, [{ ownerId: e.watch } as never])).toBeUndefined();
+  });
+
+  it("a change is refused in plain words, which go when it is undone", async () => {
+    const e = await open();
+    e.refusals.push(refuse);
+    e.change(LAMP, { customLabel: "Lamp" });
+    await pass(AUTOSAVE_AFTER);
+    expect(e.note()).toMatchObject({ kind: "err", text: "Not saved. Other people have this page too, so only an administrator can change it. Make a copy for your own watch.", action: { label: "Make a copy" } });
+    e.draft().undo();
+    expect(e.saves.words.label).toBe("Saved");
+    expect(e.note()).toBeUndefined();
   });
 });
 
