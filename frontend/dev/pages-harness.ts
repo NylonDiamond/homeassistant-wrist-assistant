@@ -27,6 +27,7 @@
 // store and mounts a fresh element.
 
 import "../src/watch-pages/page-editor.js";
+import "../src/watch-pages/all-pages.js";
 import "../src/watch-menus/menu-editor.js";
 import "../src/watch-rooms/rooms-editor.js";
 import type { HassEntityState, HassLike, OwnerSummary } from "../src/ha-api.js";
@@ -80,6 +81,8 @@ const CMD = {
   render: "wrist_assistant/complications/render_values",
   configEntries: "config_entries/get",
   cloudStatus: "cloud/status",
+  // New page: a room laid out by Home Assistant (`ready_page.py`).
+  readyPage: "wrist_assistant/ready_page/build",
   // Rooms (`?rooms`): the area registry and the room sensor's states.
   areas: "config/area_registry/list",
   historyPeriod: "history/history_during_period",
@@ -1175,6 +1178,9 @@ const SCHEMAS: Record<string, { fields: Record<string, FieldType>; optional?: Re
   [`${PAGE_IMAGES}/get`]: { fields: { image_id: "str" }, admin: true },
   [`${PAGE_IMAGES}/upload`]: { fields: { data: "str" }, admin: true },
   [`${PAGE_IMAGES}/delete`]: { fields: { image_id: "str" }, admin: true },
+  [CMD.readyPage]: {
+    fields: { kind: "str", page_id: "str", name: "str", device_kind: "str", entity_ids: "list" }, optional: { area_id: "str" }, admin: true,
+  },
   [CMD.configEntries]: { fields: { domain: "str" }, admin: true },
   [CMD.cloudStatus]: { fields: {}, admin: false },
   [CMD.areas]: { fields: {}, admin: false },
@@ -1320,6 +1326,20 @@ function answer(message: Json): unknown {
       return { revision: store.restore(owner, message.kind, message.revision, message.base_revision).revision };
     case CMD.render:
       return { results: Object.fromEntries(Object.entries(message.templates as Json).map(([key, t]) => [key, renderStandIn(String(t))])) };
+    case CMD.readyPage: {
+      // Three in a row, taller on an iPhone, where the real one looks at what
+      // each thing is.
+      const rows = message.device_kind === "watch" ? 3 : 5;
+      return {
+        page: {
+          id: message.page_id, name: message.name, cols: 12, rowUnits: true,
+          items: (message.entity_ids as string[]).map((entityId, i) => ({
+            id: `EA5E0000-0000-4000-8000-${String(i).padStart(12, "0")}`, entityId,
+            gridCol: (i % 3) * 4, gridRow: Math.floor(i / 3) * rows, colSpan: 4, rowSpan: rows,
+          })),
+        },
+      };
+    }
     case CMD.configEntries:
       // Music Assistant is set up; nothing else is asked.
       return message.domain === "music_assistant"
@@ -1544,7 +1564,7 @@ function standIns(): IconProvider {
 
 const frame = document.getElementById("frame") as HTMLElement;
 const strip = document.getElementById("strip") as HTMLElement;
-let editor: HTMLElementTagNameMap["wa-page-editor"] | HTMLElementTagNameMap["wa-menu-editor"] | HTMLElementTagNameMap["wa-control-center-editor"] | HTMLElementTagNameMap["wa-rooms-editor"] | undefined;
+let editor: HTMLElementTagNameMap["wa-page-editor"] | HTMLElementTagNameMap["wa-all-pages"] | HTMLElementTagNameMap["wa-menu-editor"] | HTMLElementTagNameMap["wa-control-center-editor"] | HTMLElementTagNameMap["wa-rooms-editor"] | undefined;
 
 /** `pages-harness.html?menus` mounts the menu editor in place of the page
  * editor, on the same store. */
@@ -1553,6 +1573,9 @@ const menusMode = new URLSearchParams(location.search).has("menus");
 const controlCenterMode = new URLSearchParams(location.search).has("control-center");
 /** `pages-harness.html?rooms` mounts the Rooms editor, on the same store. */
 const roomsMode = new URLSearchParams(location.search).has("rooms");
+/** `pages-harness.html?board` mounts the Pages tab, on the same library; a
+ * page opened from it opens in the page editor, and All pages goes back. */
+let boardShown = new URLSearchParams(location.search).has("board");
 
 interface Prefs { dark: boolean; narrow: boolean; width: string }
 const prefs: Prefs = { dark: false, narrow: false, width: "full" };
@@ -1642,6 +1665,23 @@ function mount(): void {
     rooms.narrow = prefs.narrow;
     frame.append(rooms);
     editor = rooms;
+    return;
+  }
+  if (boardShown) {
+    const board = document.createElement("wa-all-pages");
+    board.kind = "pages";
+    board.hass = makeHass();
+    board.owners = OWNERS;
+    board.ownersReady = true;
+    board.phones = true;
+    board.icons = noIcons ? undefined : icons;
+    board.onOpenLibrary = (_kind, id) => {
+      boardShown = false;
+      openId = id;
+      mount();
+    };
+    frame.append(board);
+    editor = board;
     return;
   }
   const el = document.createElement("wa-page-editor");

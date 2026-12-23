@@ -84,7 +84,7 @@ class Editor:
         self.page.goto(f"{base}?{query}{'#dark' if dark else ''}")
         self.page.wait_for_selector(until)
         self.page.add_style_tag(content="#strip{display:none!important}")
-        if width <= 600:
+        if width <= 600 and self.js("w.ed() !== null"):
             self.js("w.ed().narrow = true")
         self.wait(700)
 

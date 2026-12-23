@@ -866,7 +866,7 @@ describe("the inspector with no tile", () => {
     expect(smart).toMatch(/<h4 class="pb-card-h">Auto page options<\/h4><section class="ts-grp [^"]*" data-group="?watch"?[^>]*>\s*<div class="ts-grp-h"><h4 class="ts-grp-t">Auto page<\/h4>/);
     const css = editorCss();
     expect(css).toContain(".pe-pg.pe-pg-list { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }");
-    expect(css).toContain(".pb-tray .pb-more.pe-pg-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px; align-items: start; }");
+    expect(css).toContain(".pb-tray .pb-more.pe-pg-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 10px; align-items: start; }");
     expect(css).toMatch(/\.pb-tray \{ max-height: min\(46vh, 440px\); overflow-y: auto;/);
   });
 

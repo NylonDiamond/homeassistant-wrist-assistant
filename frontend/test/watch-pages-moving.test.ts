@@ -15,6 +15,7 @@ import { OPTION_KEY } from "../src/watch-pages/editor-shared.js";
 import { fitsOnScreen } from "../src/watch-pages/fit-rows.js";
 import { forgetWatchPagesDraft, takeWatchPagesRecord } from "../src/watch-pages/kept.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, tileGeometry, watchPageTiles } from "../src/watch-pages/model.js";
+import { setWatchPageTitleStyle } from "../src/watch-pages/page-settings-model.js";
 import "../src/watch-pages/page-editor.js";
 import { type StageGrid, cellRectPx, rowTopPx, stageGrid, withFitRows } from "../src/watch-pages/stage.js";
 import { WATCH_TILE_DEFAULTS, addWatchTile } from "../src/watch-pages/tile-new.js";
@@ -585,6 +586,27 @@ describe("the page bar", () => {
     const now = e.draft().document;
     e.moves.oneScreen(false);
     expect(e.draft().document).toBe(now);
+  });
+
+  it("fits a full screen again when a title takes a row from it, in the same step, and fills it when the title goes", () => {
+    const e = editor([...HALL.slice(0, 3), tile("DOOR", "lock.door", [0, 8, 12, 4]), tile("A", "light.a", [0, 12, 12, 5]), tile("B", "light.b", [0, 17, 12, 5])], { fitToScreen: true });
+    const before = e.draft().document;
+    const end = () => Math.max(...Object.values(e.boxes()).map((b) => b[1] + b[3]));
+    const rows = () => e.moves.movePage(e.page()).rows;
+    const full = rows();
+    expect(end()).toBe(full);
+    const title = (style: string) => {
+      const was = e.draft().document;
+      e.call("edit", e.moves.keepScreen(was, setWatchPageTitleStyle(was, PAGE, style)));
+    };
+    title("pill");
+    expect(rows()).toBeLessThan(full);
+    expect(end()).toBe(rows());
+    title("none");
+    expect(end()).toBe(full);
+    e.draft().undo();
+    e.draft().undo();
+    expect(e.draft().document).toBe(before);
   });
 
   it("leaves a page with too much on it as it is, and offers to shrink it", () => {

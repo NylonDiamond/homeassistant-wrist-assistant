@@ -1532,7 +1532,7 @@ export class WaPageEditor extends LitElement {
       apply: (next: WatchPagesDocument, options?: WatchPagesApplyOptions) => {
         if (this.draft !== draft || busyNow()) return false;
         const before = draft.document;
-        if (!this.edit(storeShownEdit(before, next, store), this.scrub.options(options))) return false;
+        if (!this.edit(this.moves.keepScreen(before, storeShownEdit(before, next, store)), this.scrub.options(options))) return false;
         this.levels.stored(before, pageNow(), store);
         return true;
       },
@@ -2515,9 +2515,10 @@ export class WaPageEditor extends LitElement {
   // ── sizes and pictures ─────────────────────────────────────────────────
 
   /** The page code's screen in points: the watch's case, else the
-   * reference case; on an iPhone its pages screen's pages area. */
-  screenOf(owner: OwnerSummary | undefined): { width: number; height: number } {
-    const phone = this.phoneLayoutOf(owner);
+   * reference case; on an iPhone its pages screen's pages area, less when
+   * `page` (the shown one) has a title over it. */
+  screenOf(owner: OwnerSummary | undefined, page?: WatchPage): { width: number; height: number } {
+    const phone = this.phoneLayoutOf(owner, page);
     if (phone !== undefined) return phonePagesScreen(phone);
     return (caseForScreenSize(owner?.screen_size) ?? REFERENCE_CASE).screen;
   }

@@ -147,7 +147,7 @@ export class EditorMoves {
   movePage(page: WatchPage): MovePage {
     const host = this.host;
     const states = host.hass?.states;
-    const screen = host.screenOf(host.pictureOwnerOf(host.previewKind));
+    const screen = host.screenOf(host.pictureOwnerOf(host.previewKind), page);
     const was = this.read;
     if (was !== undefined && was.page === page && was.states === states && was.behavior === host.behavior && was.kind === host.previewKind
       && was.width === screen.width && was.height === screen.height) return was.on;
@@ -489,6 +489,23 @@ export class EditorMoves {
       label: "Shrink it",
       run: () => { if (this.host.draft?.document === document) this.host.edit(keyed(document)); },
     });
+  }
+
+  /** A setting of the page took room from its tiles, or gave some back (a title
+   * over them): a one screen page that fitted fits again, and a full one is
+   * full again, in the same step as the setting. `next` as it is otherwise. */
+  keepScreen(before: WatchPagesDocument, next: WatchPagesDocument): WatchPagesDocument {
+    const id = watchPageId(this.host.currentPage() ?? {} as WatchPage);
+    const was = findWatchPage(before, id);
+    const now = findWatchPage(next, id);
+    if (was === undefined || now === undefined || !fitsOnScreen(was, this.host.previewKind) || !fitsOnScreen(now, this.host.previewKind)) return next;
+    const on = this.movePage(now);
+    const from = this.movePage(was);
+    if (on.rows === from.rows || on.tiles.length !== from.tiles.length) return next;
+    const same = on.tiles.every((t, i) => { const f = from.tiles[i]!; return t.id === f.id && t.col === f.col && t.row === f.row && t.colSpan === f.colSpan && t.rowSpan === f.rowSpan; });
+    const foot = Math.max(0, ...from.tiles.map((t) => t.row + t.rowSpan));
+    if (!same || foot > from.rows || (on.rows > from.rows ? foot < from.rows : foot <= on.rows)) return next;
+    return withMove(next, id, planMove(now, on, { do: on.rows > from.rows ? "fill" : "fit" }).result);
   }
 
   tidy(): void {

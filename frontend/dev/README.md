@@ -27,8 +27,21 @@ The editor opens one page of the library:
   its own as another person's browser: a save in one reaches the other as a
   live event. The log marks its commands `[second editor]`.
 
+- `?board` for the Pages tab, on the same library: New page, and a click on a
+  page opens it in the editor.
+
 The build never touches the panel's bundle or `build.mjs`. `dev/dist/` is
 ignored by git.
+
+## Walk through it
+
+    uv run --with playwright python3 dev/walk/page_walk.py --width 1440 --width 900 --width 390
+
+does what a person does, in headless Chromium: adds, drops, trades, pulls,
+tidies, dresses, copies, goes offline, meets another person's change and undoes
+it all. It says what went wrong. `--shots FOLDER` keeps pictures of every step,
+`--only moving` runs one walk, `--light` the light skin. Playwright and its
+Chromium come from outside `package.json`.
 
 ## What is in it
 

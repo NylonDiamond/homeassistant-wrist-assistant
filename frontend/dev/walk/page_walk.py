@@ -373,7 +373,134 @@ def keyboard(e: Editor) -> None:
     e.say(e.stored() == page, "undo of the keys is not the first page")
 
 
-WALKS = [adding, moving, pulling, several, page_bar, looks, parts, levels, keyboard, saving, clashing]
+def copying(e: Editor) -> None:
+    """A tile, then the page, to the other kind of device."""
+    kind = e.js("w.ed().libraryItem && window.__harness.pages().find((p) => p.itemId === w.ed().libraryItem.id).deviceKind")
+    other = "watch" if kind == "iphone" else "iphone"
+    was = e.stored()
+    e.pick(CEILING)
+    open_sheet(e)
+    e.at(".pe-strip-to").click()
+    e.wait(500)
+    e.shot("where the tile goes")
+    e.at(".ck-to:enabled").click()
+    e.wait(900)
+    e.shot("tile copied")
+    e.say(e.there(".ck-done"), "the tile was not copied")
+    e.at(".ck-done ~ .new-foot button").click()
+    e.say(e.stored() == was, "copying a tile changed its page")
+    e.js("w.ed().copyPageOver()")
+    e.wait(500)
+    e.shot("copy the page")
+    e.at(".ck-make").click()
+    e.wait(900)
+    e.shot("page copied")
+    e.say(e.stored() == was, "copying the page changed it")
+    e.at(".ck-open").click()
+    e.wait(900)
+    e.say(e.js("window.__harness.pages().find((p) => p.itemId === w.ed().libraryItem.id).deviceKind") == other, f"the copy is not for {other}")
+    e.check("the copy")
+
+
+def old_features(e: Editor) -> None:
+    """Everything the editor did before opens from where it is now."""
+    page = e.stored()
+
+    def see(what: str, selector: str) -> None:
+        e.wait(450)
+        e.say(e.there(selector), f"{what} did not open")
+        e.check(what)
+
+    for tray in ("theme", "more"):
+        e.at(f".pb-btn[data-tray={tray}]").click()
+        see(f"{tray} tray", f".pb-tray[data-tray={tray}]")
+        if tray == "more":
+            for section, choice, there in (("background", "Image", "[data-section=background] :is(.ps-upload, input[type=file], button)"), ("title", "Pill", "[data-section=title]")):
+                e.page.locator(f"wa-page-editor .pb-tray [data-section={section}] .seg button", has_text=choice).first.click()
+                see(f"page {choice}", there)
+        e.at(f".pb-btn[data-tray={tray}]").click()
+    e.pick(CEILING)
+    open_sheet(e)
+    for n, what in enumerate(("Quick menu", "Hold and slide")):
+        e.at("button.ts-does-edit", n).click()
+        see(what, ".ts-does-x")
+        e.at("button.ts-does-edit", n).click()
+    e.page.locator("wa-page-editor .ts-tab-shows button, wa-page-editor .ts-does-card button", has_text="When").first.click()
+    see("Show when", ".ts-does-card input")
+    e.page.locator("wa-page-editor .ts-part[data-p=icon] button", has_text="Photo").first.click()
+    see("a photo for the icon", ".ts-part[data-p=icon]")
+    e.js("w.r().querySelector('.tb-more, .pe-more')?.click() ?? (w.ed().topMenuOpen = true)")
+    e.wait()
+    e.shot("menu")
+    e.js("w.ed().topMenuOpen = false")
+    e.undo_all()
+    e.say(e.stored() == page, "undo is not the first page")
+
+
+def special_tiles(e: Editor) -> None:
+    """Template, chart, map, camera, web and text tiles, one after another."""
+    for t in e.js("w.tiles()"):
+        e.js("w.ed().selectTile(a)", t["id"])
+        e.wait(250)
+        kind = t["entity"].split(".")[0]
+        e.say(e.js("w.r().querySelectorAll('.ff.open').length") >= 2, f"{kind} has no settings")
+        e.say(not e.there(".ff-jump"), f"{kind} has chips to jump with")
+        names = e.js("w.r().querySelectorAll('.column.inspector input[aria-label=Name]').length")
+        e.say(names <= 1, f"{kind} has its name {names} times")
+        e.check(kind)
+        if kind == "template":
+            e.page.locator("wa-page-editor button", has_text="Open large").first.click()
+            e.wait(500)
+            e.check("template large")
+            e.key("Escape")
+            e.wait()
+            e.say(e.js("w.ed().selectedTileId") == t["id"], "Escape in the large template let go of the tile")
+
+
+def auto_page(e: Editor) -> None:
+    e.check("auto page")
+    for n in range(e.page.locator("wa-page-editor .sm-rule-chip, wa-page-editor .sm-chips button").count()):
+        e.page.locator("wa-page-editor .sm-rule-chip, wa-page-editor .sm-chips button").nth(n).click()
+        e.wait(300)
+        e.check(f"rule {n + 1}", shot=n == 0)
+        if e.js("w.r().querySelector('dialog[open]') !== null"):
+            e.key("Escape")
+
+
+def new_page(e: Editor) -> None:
+    """New page for Both makes two pages, each arranged for its own screen."""
+    p = e.page
+    e.wait(900)
+    e.shot("pages")
+    p.locator("button", has_text="New page").first.click()
+    p.locator("[data-for=both]").click()
+    p.locator("[data-start=room]").click()
+    p.locator("input.new-name").fill("Den")
+    p.locator(".np-area select").select_option(label="Living Room")
+    e.wait(400)
+    e.shot("new page for both")
+    p.locator("button[type=submit]", has_text="Make both").click()
+    e.wait(1600)
+    made = p.evaluate("window.__harness.pages().filter((x) => x.page.name === 'Den').map((x) => [x.deviceKind, x.pageId, x.page.items.length])")
+    e.say(sorted(m[0] for m in made) == ["iphone", "watch"], f"Both made {made}")
+    e.say(len({m[1] for m in made}) == 2, "the two pages share an id")
+    for line in e.errors:
+        e.say(False, line)
+    e.errors.clear()
+    e.shot("made")
+
+
+def open_sheet(e: Editor) -> None:
+    """On a phone the tile's settings are a sheet: pull it all the way up."""
+    if e.js("w.ed().stacked"):
+        e.js("w.ed().sheetFull = true")
+        e.wait(450)
+
+
+WALKS = [adding, moving, pulling, several, page_bar, looks, parts, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page]
+# The walks that open another page than Lounge, or the Pages tab.
+OPENS = {"special_tiles": {"iphone": "page=iPhone extras", "watch": "page=Special tiles"}, "auto_page": {"watch": "page=Openings"}, "new_page": {"iphone": "board"}}
+SEES = {"new_page": "wa-all-pages button", "auto_page": "wa-page-editor .pe-canvas"}
 
 
 def main() -> int:
@@ -395,8 +522,11 @@ def main() -> int:
                 for walk in WALKS:
                     if args.only and walk.__name__ not in args.only:
                         continue
+                    query = OPENS.get(walk.__name__, {kind: f"kind={kind}&page=Lounge"}).get(kind)
+                    if query is None:
+                        continue
                     began = now()
-                    e = Editor(playwright, base, f"kind={kind}&page=Lounge", width=width, height=844 if width < 600 else 900, dark=not args.light, shots=args.shots, name=f"{kind}-{width}-{walk.__name__}")
+                    e = Editor(playwright, base, query, until=SEES.get(walk.__name__, "wa-page-editor .pe-screen"), width=width, height=844 if width < 600 else 900, dark=not args.light, shots=args.shots, name=f"{kind}-{width}-{walk.__name__}")
                     try:
                         walk(e)
                     except Exception as error:  # noqa: BLE001 the walk goes on with the next one
