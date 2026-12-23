@@ -42,12 +42,12 @@ import type { WaPageEditor } from "./page-editor.js";
 
 /** What the gestures read and set on `<wa-page-editor>`. */
 export type EditorGesturesHost = Pick<WaPageEditor,
-  | "capture" | "closePicker" | "currentPage" | "draft" | "edit" | "editScreen" | "editingOff"
-  | "flushPending" | "gesture" | "icons" | "isPicked" | "lib" | "libraryItem" | "libraryNamesOf"
-  | "multiPicked" | "note" | "phonePlatform" | "pickedIds" | "pressedSelected" | "previewKind"
-  | "previewStates" | "refuseGesture" | "renderRoot" | "requestUpdate" | "resizeLoss" | "revealTile"
-  | "saving" | "screenEl" | "screenToast" | "selectTile" | "selectedTileId" | "sideBySide" | "stageGeom"
-  | "swallowTileClick" | "tileOn" | "topHeight" | "uiState"> & HTMLElement;
+  | "capture" | "closePicker" | "context" | "currentPage" | "draft" | "edit" | "editScreen" | "editingOff"
+  | "gesture" | "icons" | "isPicked" | "lib" | "libraryItem" | "libraryNamesOf" | "multiPicked" | "note"
+  | "phonePlatform" | "pickedIds" | "pressedSelected" | "previewKind" | "previewStates" | "refuseGesture"
+  | "renderRoot" | "requestUpdate" | "resizeLoss" | "revealTile" | "saving" | "screenEl" | "screenToast"
+  | "selectTile" | "selectedTileId" | "sideBySide" | "stageGeom" | "swallowTileClick" | "tileOn" | "topHeight"
+  | "uiState"> & HTMLElement;
 
 /** How near a line, in pixels on screen, a dragged part jumps to it. */
 const ARRANGE_SNAP_PIXELS = 7;
@@ -387,7 +387,7 @@ export class EditorGestures {
   private onLostCapture = (e: Event): void => {
     const pointerId = (e as PointerEvent).pointerId;
     if (this.host.gesture?.pointerId === pointerId) this.endGesture();
-    this.host.flushPending();
+    this.host.context.flushPending();
   };
 
   /** Whether the draft's base moved since a gesture began. Saves are held
@@ -435,7 +435,7 @@ export class EditorGestures {
         this.host.pressedSelected = false;
         this.finishGesture(g);
       }
-      this.host.flushPending();
+      this.host.context.flushPending();
     }
   };
 
@@ -640,7 +640,7 @@ export class EditorGestures {
   cancelGestures(): void {
     this.endGesture();
     this.stopAutoScroll();
-    this.host.flushPending();
+    this.host.context.flushPending();
   }
 
   /** The box a drag on `screen`'s picture scrolls: the nearest box that

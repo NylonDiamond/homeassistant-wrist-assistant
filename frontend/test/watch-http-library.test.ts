@@ -479,7 +479,9 @@ describe("the Target card of an HTTP action tile", () => {
 });
 
 describe("the page editor reads the library", () => {
-  const source = readFileSync(join(__dirname, "..", "src", "watch-pages", "page-editor.ts"), "utf8");
+  // The element, and the module that holds its reads.
+  const source = ["page-editor.ts", "editor-context.ts"]
+    .map((file) => readFileSync(join(__dirname, "..", "src", "watch-pages", file), "utf8")).join("\n");
 
   it("on opening the preview device, which a return to the editor does too, and on a reconnect", () => {
     expect(source.match(/void this\.loadHttpLibrary\(\);/g)).toHaveLength(2);
