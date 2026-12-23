@@ -33,12 +33,14 @@ export type EditorTilePicturesHost = Pick<WaPageEditor,
   | "gesture" | "groupActions" | "hass" | "hoverState" | "levels" | "liveStates" | "multiPicked"
   | "oneLookOn" | "phoneLayoutOf" | "pickerCatalog" | "pictureOwnerOf" | "previewInput" | "previewKind"
   | "previewStates" | "screenLookVersion" | "setTestValue" | "testStates" | "tileSettingsHost"
-  | "uiState"> & EditorTopHost & EditorStageHost;
+  | "stacked" | "uiState"> & Pick<HTMLElement, "clientWidth"> & EditorTopHost & EditorStageHost;
 
 /** The Look card's big tile fits this box: a wide tile over the looks, any
  * other beside them. */
 const BIG_WIDE = { width: 320, height: 150 } as const;
 const BIG_BESIDE = { width: 150, height: 190 } as const;
+/** What stands beside that box in a phone's sheet: the paddings around it. */
+const BIG_SHEET_SIDES = 92;
 /** A small tile is drawn this large at most there. */
 const BIG_MAX_SCALE = 6;
 
@@ -190,7 +192,8 @@ export function renderArrangePicture(host: EditorTilePicturesHost, page: WatchPa
   const { layout, placed, drawn } = picture;
   const cell = { width: placed.width, height: placed.height };
   const box = lookTileIsWide(cell) ? BIG_WIDE : BIG_BESIDE;
-  const s = Math.min(box.width / cell.width, box.height / cell.height, BIG_MAX_SCALE);
+  const room = host.stacked && host.clientWidth > 0 ? host.clientWidth - BIG_SHEET_SIDES : box.width;
+  const s = Math.min(Math.min(box.width, room) / cell.width, box.height / cell.height, BIG_MAX_SCALE);
   const bench = new ArrangeBenchTile({ tile: drawn, cell, input: selectedTileInput(host, page, picture, 1), unit: layout.unit });
   const aiming = g?.kind === "part" && g.started ? arrangeAiming(host.uiState) : undefined;
   return html`<span class="pe-head-tile lk-face ${aiming === undefined ? "" : "held"}" data-ghost=${aiming !== undefined && isFlowPart(aiming.part) ? aiming.part : nothing} data-w=${cell.width} data-scale=${s}

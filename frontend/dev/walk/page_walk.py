@@ -160,6 +160,7 @@ def several(e: Editor) -> None:
     e.check("three moved")
     e.key("ArrowDown", "ArrowUp")
     e.check("three by keys", shot=False)
+    settings_up(e)
     for name in ("Height more", "Height less", "Width less"):
         b = e.at(f".pe-size button[aria-label='{name}']")
         if b.count() and b.is_enabled():
@@ -447,7 +448,7 @@ def special_tiles(e: Editor) -> None:
         kind = t["entity"].split(".")[0]
         e.say(e.js("w.r().querySelectorAll('.ff.open').length") >= 2, f"{kind} has no settings")
         e.say(not e.there(".ff-jump"), f"{kind} has chips to jump with")
-        names = e.js("w.r().querySelectorAll('.column.inspector input[aria-label=Name]').length")
+        names = e.js("[...w.r().querySelectorAll('.column.inspector input[aria-label=Name]')].filter((n) => n.offsetWidth > 0).length")
         e.say(names <= 1, f"{kind} has its name {names} times")
         e.check(kind)
         if kind == "template":
@@ -490,6 +491,13 @@ def new_page(e: Editor) -> None:
         e.say(False, line)
     e.errors.clear()
     e.shot("made")
+
+
+def settings_up(e: Editor) -> None:
+    """On a phone a drag leaves the settings as a bar at the foot, with Edit."""
+    if e.there(".pe-sheet-edit"):
+        e.at(".pe-sheet-edit").click()
+        e.wait(450)
 
 
 def open_sheet(e: Editor) -> None:
