@@ -107,6 +107,20 @@ def test_every_spot_and_the_ends_of_each_range_save(mod) -> None:  # noqa: F811
         _ok(mod, _part(hidden=value))
 
 
+def test_a_stacked_layout_saves_as_sent(mod) -> None:  # noqa: F811
+    flow = {
+        "parts": {
+            "state": {"spot": "bl", "scale": 1.9, "bold": True},
+            "note": {"hidden": True},
+            "icon": {"dx": -0.5, "dy": 0.5, "scale": 0.6},
+            "name": {"scale": 2.4, "bold": False},
+        },
+        "order": ["state", "name", "note"],
+    }
+    for held in (flow, {}, {"parts": {}}, {"order": []}):
+        _ok(mod, {"v": 1, "parts": {"state": {"spot": "ml"}}, "flow": held})
+
+
 # ── Refused ──────────────────────────────────────────────────────────────
 
 
@@ -172,6 +186,34 @@ def test_a_bad_hidden_is_refused(mod) -> None:  # noqa: F811
     message = f"{AT}.parts.icon.hidden must be true or false"
     for value in (0, 1, "true", None, [True]):
         assert _refusal(mod, _part(hidden=value)) == message
+
+
+@pytest.mark.parametrize(
+    ("flow", "said"),
+    [
+        ("stack", " must be an object"),
+        ({"gap": 1}, ' has the unknown key "gap"'),
+        ({"parts": []}, ".parts must be an object"),
+        (
+            {"parts": {"bar": {}}},
+            '.parts has the unknown part "bar"; the parts are icon, name, state and note',
+        ),
+        ({"parts": {"name": {"italic": True}}}, '.parts.name has the unknown key "italic"'),
+        ({"parts": {"name": {"bold": 1}}}, ".parts.name.bold must be true or false"),
+        ({"parts": {"name": {"scale": 2.5}}}, ".parts.name.scale must be a number from 0.6 to 2.4"),
+        ({"parts": {"name": {"scale": 0.5}}}, ".parts.name.scale must be a number from 0.6 to 2.4"),
+        *(
+            ({"order": order}, ".order must list icon, name, state, note, each at most once")
+            for order in ("state", ["bar"], ["name", "name"], [["name"]], None)
+        ),
+    ],
+)
+def test_a_bad_stacked_layout_is_refused(mod, flow, said) -> None:  # noqa: F811
+    assert _refusal(mod, {"v": 1, "parts": {}, "flow": flow}) == f"{AT}.flow{said}"
+
+
+def test_bold_is_for_a_stacked_layout_only(mod) -> None:  # noqa: F811
+    assert _refusal(mod, _part(bold=True)) == f'{AT}.parts.icon has the unknown key "bold"'
 
 
 def test_the_refusal_names_the_tile_and_the_part(mod) -> None:  # noqa: F811

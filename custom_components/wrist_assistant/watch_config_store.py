@@ -1100,7 +1100,7 @@ def _check_icon_glow(glow: Any, at: str) -> None:
 # is Default, every part in its native place.
 _ARRANGE_KEY = "arrange"
 _ARRANGE_VERSION = 1
-_ARRANGE_KEYS = ("v", "parts")
+_ARRANGE_KEYS = ("v", "parts", "flow")
 _ARRANGE_PARTS = ("icon", "name", "state", "bar", "button")
 _ARRANGE_PART_KEYS = ("spot", "dx", "dy", "scale", "hidden")
 _ARRANGE_SPOTS = ("tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br")
@@ -1108,6 +1108,13 @@ _ARRANGE_SPOTS = ("tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br")
 # size as a share of the part's native one.
 _ARRANGE_OFFSET_RANGE = (-0.5, 0.5)
 _ARRANGE_SCALE_RANGE = (0.8, 1.5)
+# The stacked layout (``flow``, frontend/test/fixtures-arrange/README.md):
+# parts at one spot stand one over the other in ``order``. ``parts`` is
+# written beside it for an app that does not know it.
+_FLOW_KEYS = ("parts", "order")
+_FLOW_PARTS = ("icon", "name", "state", "note")
+_FLOW_PART_KEYS = ("spot", "dx", "dy", "scale", "hidden", "bold")
+_FLOW_SCALE_RANGE = (0.6, 2.4)
 
 
 def _is_number_in(value: Any, bounds: tuple[float, float]) -> bool:
@@ -1130,7 +1137,10 @@ def _check_arrange(arrange: Any, at: str) -> None:
     object keyed by ``icon``, ``name``, ``state``, ``bar`` and ``button``, so at
     most five. Each part is an object with, when present, ``spot`` one of the nine spots
     (``tl`` to ``br``), ``dx`` and ``dy`` finite numbers from -0.5 to 0.5,
-    ``scale`` a finite number from 0.8 to 1.5 and ``hidden`` a bool. Any
+    ``scale`` a finite number from 0.8 to 1.5 and ``hidden`` a bool. ``flow``,
+    when present, is an object with ``parts`` of the same shape (``icon``,
+    ``name``, ``state`` and ``note``, with a ``scale`` from 0.6 to 2.4 and a
+    ``bold`` bool) and ``order``, a list of those names, each once. Any
     other key, at any level, is refused: unlike the rest of a tile, this is
     a closed shape the apps place parts by, and a key one of them does not
     know would be a setting that silently does nothing.
@@ -1145,21 +1155,60 @@ def _check_arrange(arrange: Any, at: str) -> None:
     # A JSON true would compare equal to 1 in Python; the apps read an integer.
     if isinstance(version, bool) or not isinstance(version, int) or version != _ARRANGE_VERSION:
         raise WatchConfigValidationError(f"{where}.v must be {_ARRANGE_VERSION}")
-    if "parts" not in arrange:
+    if "parts" in arrange:
+        _check_arrange_parts(
+            arrange["parts"],
+            f"{where}.parts",
+            _ARRANGE_PARTS,
+            _ARRANGE_PART_KEYS,
+            _ARRANGE_SCALE_RANGE,
+        )
+    if "flow" not in arrange:
         return
-    parts = arrange["parts"]
-    if not isinstance(parts, dict):
-        raise WatchConfigValidationError(f"{where}.parts must be an object")
-    for name, part in parts.items():
-        if name not in _ARRANGE_PARTS:
+    flow, where = arrange["flow"], f"{where}.flow"
+    if not isinstance(flow, dict):
+        raise WatchConfigValidationError(f"{where} must be an object")
+    for key in flow:
+        if key not in _FLOW_KEYS:
+            raise WatchConfigValidationError(f'{where} has the unknown key "{key}"')
+    if "parts" in flow:
+        _check_arrange_parts(
+            flow["parts"], f"{where}.parts", _FLOW_PARTS, _FLOW_PART_KEYS, _FLOW_SCALE_RANGE
+        )
+    if "order" in flow:
+        order = flow["order"]
+        if (
+            not isinstance(order, list)
+            or any(name not in _FLOW_PARTS for name in order)
+            or len(set(order)) != len(order)
+        ):
             raise WatchConfigValidationError(
-                f'{where}.parts has the unknown part "{name}"; the parts are icon, name, state, bar and button'
+                f"{where}.order must list {', '.join(_FLOW_PARTS)}, each at most once"
             )
-        at_part = f"{where}.parts.{name}"
+
+
+def _check_arrange_parts(
+    parts: Any,
+    where: str,
+    names: tuple[str, ...],
+    keys: tuple[str, ...],
+    scales: tuple[float, float],
+) -> None:
+    """The ``parts`` of an arrangement or of its flow: ``names`` may be in
+    it, each with ``keys`` and a size within ``scales``."""
+    if not isinstance(parts, dict):
+        raise WatchConfigValidationError(f"{where} must be an object")
+    for name, part in parts.items():
+        if name not in names:
+            raise WatchConfigValidationError(
+                f'{where} has the unknown part "{name}"; the parts are '
+                f"{', '.join(names[:-1])} and {names[-1]}"
+            )
+        at_part = f"{where}.{name}"
         if not isinstance(part, dict):
             raise WatchConfigValidationError(f"{at_part} must be an object")
         for key in part:
-            if key not in _ARRANGE_PART_KEYS:
+            if key not in keys:
                 raise WatchConfigValidationError(f'{at_part} has the unknown key "{key}"')
         if "spot" in part and part["spot"] not in _ARRANGE_SPOTS:
             raise WatchConfigValidationError(
@@ -1170,10 +1219,13 @@ def _check_arrange(arrange: Any, at: str) -> None:
                 raise WatchConfigValidationError(
                     f"{at_part}.{key} must be a number from -0.5 to 0.5"
                 )
-        if "scale" in part and not _is_number_in(part["scale"], _ARRANGE_SCALE_RANGE):
-            raise WatchConfigValidationError(f"{at_part}.scale must be a number from 0.8 to 1.5")
-        if "hidden" in part and not isinstance(part["hidden"], bool):
-            raise WatchConfigValidationError(f"{at_part}.hidden must be true or false")
+        if "scale" in part and not _is_number_in(part["scale"], scales):
+            raise WatchConfigValidationError(
+                f"{at_part}.scale must be a number from {scales[0]} to {scales[1]}"
+            )
+        for key in ("hidden", "bold"):
+            if key in part and not isinstance(part[key], bool):
+                raise WatchConfigValidationError(f"{at_part}.{key} must be true or false")
 
 
 # The key tile layers kept on a tile. Layers were taken out before they were
