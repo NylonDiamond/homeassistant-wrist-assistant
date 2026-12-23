@@ -13,9 +13,10 @@
 // edits still unsaved; a save that failed leaves the kept draft as it was. A
 // conflict with a save from elsewhere merges as any page edit does.
 //
-// A tile added in the page editor and not saved yet is not in the base: then
-// the page goes as the draft holds it, and the note says when other unsaved
-// edits went with it.
+// A tile added in the page editor and not saved yet is not in the base, and
+// one saved with no design yet may still take a size from its first design:
+// then the page goes as the draft holds it, and the note says when other
+// unsaved edits went with it.
 //
 // App repo docs/designer_tile_plan_2026-12.md, "Panel".
 
@@ -23,13 +24,13 @@ import type { HassLike } from "../ha-api.js";
 import { fetchLibraryRecord, libraryDraftKey, libraryItemIO, type LibraryItemRef } from "../library/item-mode.js";
 import { libraryStore } from "../library/store.js";
 import { watchSaveSpeakerWarning } from "./app-model.js";
-import { findDesignerTile, withDesignerDesign } from "./designer-tile.js";
+import { DESIGNER_KEY, designerConfigOf, findDesignerTile, withDesignerDesign } from "./designer-tile.js";
 import { WatchPagesDraft, type WatchPagesSaveResult, saveWatchPagesDraft } from "./draft.js";
 import type { DesignerSize } from "./designer-budget.js";
 import { deleteWatchTile, findWatchPage, resizeWatchTile, watchTileRect } from "./edit.js";
 import { keptWatchPagesDraft, takeWatchPagesRecord } from "./kept.js";
-import { sameWatchPagesJson } from "./merge.js";
-import { type JsonObject, type WatchPage, type WatchPageTile, type WatchPagesDocument, watchPageId, watchPagesOf } from "./model.js";
+import { WATCH_PAGES_PLACE_KEYS, sameWatchPagesJson } from "./merge.js";
+import { type JsonObject, type WatchPage, type WatchPageTile, type WatchPagesDocument, isJsonObject, watchPageId, watchPagesOf } from "./model.js";
 import { watchPagesSaveNote } from "./save-note.js";
 import { prepareWatchPagesSave } from "./smart-model.js";
 
@@ -59,19 +60,28 @@ export function designerTileNow(itemId: string, tileId: string): { page: WatchPa
   return tileIn(draft?.document, itemId, tileId);
 }
 
-/** Whether the tile is on the kept draft and not in what Home Assistant
- * holds yet: a tile just added in the page editor, whose size is still an
- * unsaved page edit and may change with its first design. */
+/** Whether Home Assistant holds a design of the tile with anything on it. The
+ * page editor saves a new tile, with its empty design, about a second after it
+ * is added, so being saved says nothing. One that cannot be read counts. */
+function hasSavedDesign(base: WatchPagesDocument | undefined, pageId: string, tileId: string): boolean {
+  const saved = base === undefined ? undefined : findDesignerTile(base, pageId, tileId);
+  if (saved === undefined || !isJsonObject(saved.tile[DESIGNER_KEY])) return false;
+  return designerConfigOf(saved.tile)?.elements.length !== 0;
+}
+
+/** Whether the tile is on the kept draft and no design of it was saved yet: a
+ * tile just added in the page editor, whose size may change with its first
+ * design. */
 export function designerTileIsNew(itemId: string, tileId: string): boolean {
   const kept = keptWatchPagesDraft(libraryDraftKey(pageRef(itemId)));
   return kept !== undefined
     && tileIn(kept.document, itemId, tileId) !== undefined
-    && tileIn(kept.base, itemId, tileId) === undefined;
+    && !hasSavedDesign(kept.base, pageIdIn(kept.base, itemId), tileId);
 }
 
 /** Give a new tile (`designerTileIsNew`) `size`, in the kept draft as
  * one page edit, keeping its place. True when it took the size; false for a
- * tile already saved, or when the page has no room for it. */
+ * tile with a saved design, or when the page has no room for it. */
 export function resizeNewDesignerTile(itemId: string, tileId: string, size: DesignerSize): boolean {
   if (!designerTileIsNew(itemId, tileId)) return false;
   const kept = keptWatchPagesDraft(libraryDraftKey(pageRef(itemId)))!;
@@ -100,9 +110,8 @@ export const DESIGNER_SAVED_OTHER_EDITS = "This tile was new, so the page was sa
 
 /**
  * What a designer save sends, from the kept draft: the page as Home Assistant
- * holds it (`base`) with only this tile's design changed, when the tile is
- * saved there; else, for a tile not saved yet, the draft's document with the
- * design, and `others` says whether it holds other unsaved edits beside the
+ * holds it (`base`) with only this tile's design changed, when a design
+ * of it is saved there; else the draft's document with the design, and `others` says whether it holds other unsaved edits beside the
  * new tile. Undefined when the draft has no such tile.
  */
 export function designerSaveDocument(
@@ -113,10 +122,12 @@ export function designerSaveDocument(
   design: JsonObject,
 ): { document: WatchPagesDocument; whole: boolean; others: boolean } | undefined {
   if (findDesignerTile(document, pageId, tileId) === undefined) return undefined;
-  if (findDesignerTile(base, pageId, tileId) !== undefined) {
+  const saved = findDesignerTile(base, pageId, tileId);
+  const same = (key: string): boolean => saved?.tile[key] === findDesignerTile(document, pageId, tileId)?.tile[key];
+  if (saved !== undefined && (hasSavedDesign(base, pageId, tileId) || WATCH_PAGES_PLACE_KEYS.every(same))) {
     return { document: withDesignerDesign(base, pageId, tileId, design), whole: false, others: false };
   }
-  const others = !sameWatchPagesJson(deleteWatchTile(document, pageId, tileId), base);
+  const others = !sameWatchPagesJson(deleteWatchTile(document, pageId, tileId), saved === undefined ? base : deleteWatchTile(base, pageId, tileId));
   return { document: withDesignerDesign(document, pageId, tileId, design), whole: true, others };
 }
 

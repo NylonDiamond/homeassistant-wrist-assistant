@@ -117,13 +117,13 @@ describe("the page editor's devices, from the library", () => {
     expect(strip.match(/<wa-chip-row/g)).toHaveLength(1);
   });
 
-  it("says to save first for a page the library does not list yet", async () => {
+  it("says when the devices show for a page the library does not list yet", async () => {
     const { call, el } = await editor();
     el.barDevicesOpen = true;
     // A page made a moment ago, whose summary has not come yet.
     el.libraryItem = { kind: "pages", id: U(999) };
     const text = flat(call("renderBarTicks", { id: U(999), name: "New", items: [] }));
-    expect(text).toContain("Save first, then tick a device to put the page there too.");
+    expect(text).toContain("The devices show here once the page is saved.");
   });
 
   it("puts a page on another device with library/pick, and takes it off again", async () => {

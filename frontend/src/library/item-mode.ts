@@ -280,8 +280,8 @@ export function renderBarDevices(kind: LibraryKind, count: number, ticks: Templa
 }
 
 /** "Saved" beside the strip for a moment after a tick's write lands
- * (`LibraryStore.savedStamp`), never on the Save button: a tick saves at
- * once, an edit waits for Save. Keyed on the stamp, so each write plays the
+ * (`LibraryStore.savedStamp`), never on the editor's own Save or Saved: a tick
+ * is a write of its own. Keyed on the stamp, so each write plays the
  * fade again; a stamp older than the flash draws nothing. */
 export function renderStripSaved(savedAt: number | undefined, now = Date.now()): TemplateResult | typeof nothing {
   if (savedAt === undefined || now - savedAt >= SAVED_FLASH_MS) return nothing;

@@ -85,16 +85,16 @@ export function pageTickLocked(host: EditorTopHost, pageId: string, ownerId: str
  * The page's devices in the editor bar, after the name and a divider:
  * "Shown on", then a checkbox chip per device the page is on, each in its
  * device's color, then the dashed "+ Add to a device" holding the others
- * (and the ticked ones again, to take one off); a tick skips Save.
+ * (and the ticked ones again, to take one off).
  * Ticking puts the page, as saved, on that device
- * (`library/pick`) at once; unticking takes it off there. Unsaved edits
- * here reach it with the next save, since it is one page. The ticks are the
+ * (`library/pick`) at once; unticking takes it off there. An edit made a
+ * moment ago reaches it with its save, since it is one page. The ticks are the
  * tick row's own (`renderTicks`): the bar only always folds the unticked
  * chips, where the device strip folded them only when they did not fit, so
  * every ticked device's color stays in view however many there are (Jesse,
  * 2026-10-26: no "On 3 devices" picker and no count rule). Nothing for a
  * system page, with no device, or before the library is read; a page the
- * library does not list yet says to save first.
+ * library does not list yet says when they show.
  */
 export function renderBarTicks(host: EditorTopHost, page: WatchPage): TemplateResult | typeof nothing {
   const body = pageTicksBody(host, page);
@@ -130,7 +130,7 @@ export function renderBarTicks(host: EditorTopHost, page: WatchPage): TemplateRe
     </div>`;
 }
 
-/** The ticks themselves, or the save-first line; undefined when there is
+/** The ticks themselves, or the line in place of them; undefined when there is
  * nothing to draw (a system page, no device, the library not read). Every
  * device of the page's kind ticks, one alone too, and none is "here". */
 function pageTicksBody(host: EditorTopHost, page: WatchPage): TemplateResult | undefined {

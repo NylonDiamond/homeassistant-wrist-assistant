@@ -57,9 +57,11 @@ export const WATCH_PAGES_HELP_URL = "https://docs.houselit.app/watch-app/pages-i
 export interface WatchPagesDraftProbe {
   /** Whether any kept draft holds edits. */
   dirty(): boolean;
-  /** Whether any kept draft holds edits with no save on its way. */
+  /** Whether an edit cannot be saved now or needs the person first. The
+   * rest is saved by itself within a second or so. */
   unsent(): boolean;
-  /** The saves out now, settled when all have ended; undefined when none is. */
+  /** Sends every edit now; settled when each save ended. Undefined when
+   * everything is saved. */
   savesDone(): Promise<unknown> | undefined;
   /** Drop every kept draft. */
   drop(): void;
@@ -78,13 +80,13 @@ export function watchPagesDirty(): boolean {
   return draftProbe?.dirty() ?? false;
 }
 
-/** The same, leaving out edits whose save is on its way, for a leave guard
- * that cannot wait for that save. */
+/** The same, leaving out edits that are saved by themselves in a moment, for
+ * a leave guard that cannot wait, and for the tabs' dots. */
 export function watchPagesUnsent(): boolean {
   return draftProbe?.unsent() ?? false;
 }
 
-/** The page saves out now, for a move away to wait for. */
+/** Send what is left of the page edits, for a move away to wait for. */
 export function watchPagesSavesDone(): Promise<unknown> | undefined {
   return draftProbe?.savesDone();
 }

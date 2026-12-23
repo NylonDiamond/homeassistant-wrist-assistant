@@ -14,9 +14,10 @@ import type { HassLike } from "../ha-api.js";
 import { type LibraryItemRef, type PreviewKind, libraryItemIO } from "../library/item-mode.js";
 import type { LibraryStore } from "../library/store.js";
 import { quickMenuEdits } from "../watch-menus/tile-quick-menu.js";
-import { watchSaveSpeakerWarning } from "./app-model.js";
+import { type WatchSaveSpeakerWarning, watchSaveSpeakerWarning } from "./app-model.js";
 import { Autosave, type AutosaveEnd, type AutosaveState } from "./autosave.js";
 import { type WatchPagesDraft, type WatchPagesSaveResult, saveWatchPagesDraft } from "./draft.js";
+import { sameWatchId } from "./edit.js";
 import { anyWatchPagesDirty, keptWatchPagesDraft, keptWatchPagesDrafts } from "./kept.js";
 import { type WatchPagesClash, withTheirWatchPages } from "./merge.js";
 import { settleTheirPlaces } from "./merge-places.js";
@@ -173,7 +174,7 @@ if (typeof window !== "undefined") {
 /** What the saves read and set on `<wa-page-editor>`. */
 export type EditorSavesHost = Pick<WaPageEditor,
   | "context" | "draft" | "edit" | "gesture" | "hass" | "item" | "lib" | "note" | "previewKind"
-  | "record" | "recordKey" | "renderRoot" | "requestUpdate" | "saveAsk" | "scrub" | "undo"
+  | "record" | "recordKey" | "renderRoot" | "requestUpdate" | "saveAsk" | "scrub" | "selectedTileId" | "undo"
   | "pageSaved" | "writeTypedName"> & HTMLElement;
 
 const TYPED_INPUTS: ReadonlySet<string> = new Set(["text", "search", "url", "email", "password", "number", "tel", ""]);
@@ -254,12 +255,17 @@ export class EditorSaves {
     page.auto.ask = undefined;
     page.auto.onState = undefined;
     page.onEnd = undefined;
+    // A question nobody answered never keeps an edit from being saved.
+    if (page.auto.state === "asking") page.auto.changed();
   }
 
-  /** An edit still going on: a drag, or text half typed. */
+  /** An edit still going on: a drag, text half typed, or a new speaker tile
+   * whose speakers are picked next. */
   private holding(): boolean {
-    const draft = this.host.draft;
-    return this.host.gesture !== undefined || this.host.scrub.active || (draft?.inRun === true && isTyping(this.host.renderRoot));
+    const { draft, gesture, scrub, selectedTileId: picked } = this.host;
+    if (gesture !== undefined || scrub.active) return true;
+    if (draft?.inRun === true && isTyping(this.host.renderRoot)) return true;
+    return picked !== undefined && this.speakerWarning()?.tiles.some((t) => sameWatchId(t.tile.id, picked)) === true;
   }
 
   /** Where the saving stands, for the bar. */
@@ -278,10 +284,14 @@ export class EditorSaves {
 
   /** Speak or Assist tiles left on Choose Speakers with no speakers: a
    * warning, never a refusal, asked once for a page. */
-  private mustAsk(): boolean {
+  private speakerWarning(): WatchSaveSpeakerWarning | undefined {
     const { draft, recordKey: key } = this.host;
-    if (draft === undefined || key === undefined || askedPages.has(key)) return false;
-    return watchSaveSpeakerWarning(draft.document, this.host.context.voiceDefaults, draft.base) !== undefined;
+    if (draft?.dirty !== true || key === undefined || askedPages.has(key)) return undefined;
+    return watchSaveSpeakerWarning(draft.document, this.host.context.voiceDefaults, draft.base);
+  }
+
+  private mustAsk(): boolean {
+    return this.speakerWarning() !== undefined;
   }
 
   private ask(): boolean {
@@ -329,7 +339,7 @@ export class EditorSaves {
   go(then: () => void): void {
     this.follow();
     this.host.writeTypedName();
-    if (this.host.draft?.dirty === true && this.mustAsk()) {
+    if (this.mustAsk()) {
       this.after = then;
       this.ask();
       return;

@@ -93,8 +93,9 @@ export function dirtyElsewhereText(name: string): string {
 }
 
 /** What the tick row says for an item not in the library yet (a new page
- * not saved). */
+ * not saved). A page is saved by itself, a status page with its Save. */
 export function unsavedTicksText(kind: LibraryListKind): string {
+  if (kind === "pages") return "The devices show here once the page is saved.";
   return `Save first, then tick a device to put the ${noun(kind)} there too.`;
 }
 

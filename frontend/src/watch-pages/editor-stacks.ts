@@ -154,7 +154,8 @@ export const editorStackStyles = css`
   .pe-compact .pe-bar-undo { gap: 0; }
   .pe-compact button.tb-btn.icon { width: 32px; }
   .pe-compact .pe-saved { padding: 0 6px; }
-  .pe-compact .pe-saved > span, .pe-compact .pe-unsaved {
+  .pe-compact button.pe-sv { width: 32px; padding: 0; justify-content: center; }
+  .pe-compact .pe-saved > span, .pe-compact .pe-sv > span, .pe-compact .pe-unsaved {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   .wa-bar.pe-bar.pe-compact button.primary.save.pe-save { padding: 0 12px; margin: 0 2px; }

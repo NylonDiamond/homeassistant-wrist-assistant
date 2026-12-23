@@ -56,7 +56,8 @@ describe("who else has an item", () => {
 
   it("says why a tick is locked", () => {
     expect(dirtyElsewhereText("Chen Watch")).toBe("Save or discard the edits on Chen Watch first.");
-    expect(unsavedTicksText("pages")).toBe("Save first, then tick a device to put the page there too.");
+    expect(unsavedTicksText("pages")).toBe("The devices show here once the page is saved.");
+    expect(unsavedTicksText("status_pages")).toBe("Save first, then tick a device to put the status page there too.");
   });
 });
 

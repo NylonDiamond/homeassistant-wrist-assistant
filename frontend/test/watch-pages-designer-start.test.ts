@@ -1,11 +1,11 @@
 // A Designer tile started from a design that already exists: one of the
 // home's saved complications, or a shared one (watch-pages/designer-start.ts).
 
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { type CustomComplicationConfig, type Element, encodeConfig, literal, newConfig, newElement, normalizeOwnership } from "../src/model.js";
 import { designerCanStartFrom, designerInlineAsRectangular, designerSizeForShape, designerStartChoices, designerStartFrom, designerStartShape } from "../src/watch-pages/designer-start.js";
-import { designerTileIsNew, resizeNewDesignerTile } from "../src/watch-pages/designer-io.js";
-import { takeWatchPagesRecord } from "../src/watch-pages/kept.js";
+import { designerSaveDocument, designerTileIsNew, resizeNewDesignerTile } from "../src/watch-pages/designer-io.js";
+import { forgetWatchPagesDraft, takeWatchPagesRecord } from "../src/watch-pages/kept.js";
 import { libraryDraftKey } from "../src/library/item-mode.js";
 import { newWatchTile } from "../src/watch-pages/tile-new.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
@@ -154,6 +154,7 @@ describe("a new tile takes the shape of its first design", () => {
   const ids = { newId: (() => { let n = 0; return () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`; })() };
   const pageId = "D0000000-0000-4000-8000-0000000000A1";
   const key = libraryDraftKey({ kind: "pages", id: pageId });
+  beforeEach(() => forgetWatchPagesDraft(key));
   const tilesOf = (doc: WatchPagesDocument) => ((doc.pages as WatchPage[])[0]!.items as WatchPageTile[]);
 
   it("resizes a tile only added in the draft, on every screen", () => {
@@ -168,8 +169,21 @@ describe("a new tile takes the shape of its first design", () => {
     expect([now.colSpan, now.rowSpan]).toEqual([12, 6]);
   });
 
-  it("leaves a saved tile as it is", () => {
+  it("still does once the page saved the empty tile by itself", () => {
     const tile = { ...newWatchTile({ kind: "designer", size: { colSpan: 6, rowSpan: 4 } }, undefined, ids), gridCol: 0, gridRow: 0 };
+    const taken = takeWatchPagesRecord(key, { schemaVersion: 1, pages: [{ id: pageId, name: "Home", items: [tile] }] }, 2);
+    const id = String(tile.id);
+    expect(designerTileIsNew(pageId, id)).toBe(true);
+    expect(resizeNewDesignerTile(pageId, id, { colSpan: 12, rowSpan: 6 })).toBe(true);
+    // The design's save then takes the size with it, and names no other edit.
+    const design = designerDesignOf(saved("rectangular"));
+    const plan = designerSaveDocument(taken.draft.base, taken.draft.document, pageId, id, design);
+    expect(plan).toMatchObject({ whole: true, others: false });
+    expect(tilesOf(plan!.document)[0]).toMatchObject({ colSpan: 12, rowSpan: 6, design });
+  });
+
+  it("leaves a tile with a saved design as it is", () => {
+    const tile = { ...newWatchTile({ kind: "designer", size: { colSpan: 6, rowSpan: 4 } }, undefined, ids), gridCol: 0, gridRow: 0, design: designerDesignOf(saved("rectangular")) };
     const taken = takeWatchPagesRecord(key, { schemaVersion: 1, pages: [{ id: pageId, name: "Home", items: [tile] }] }, 2);
     const id = String(tile.id);
     expect(designerTileIsNew(pageId, id)).toBe(false);
