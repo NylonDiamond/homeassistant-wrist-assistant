@@ -1,0 +1,146 @@
+{
+  "name": "flow-steps-short",
+  "about": "A small tile with two buttons: the note and the icon are left out and the name is cut.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-00000000012A",
+    "entityId": "climate.den",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 2,
+    "customLabel": "Thermostat",
+    "color": "#E07B2C",
+    "tileControl": "steps"
+  },
+  "states": {
+    "climate.den": {
+      "state": "heat",
+      "attributes": {
+        "current_temperature": 71,
+        "temperature": 72,
+        "min_temp": 60,
+        "max_temp": 90,
+        "target_temp_step": 1
+      }
+    }
+  },
+  "face": "steps",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 100.5,
+      "height": 31.5
+    },
+    "content": {
+      "x": 6.3,
+      "y": 2.52,
+      "width": 44.8596,
+      "height": 26.46
+    },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 11.3778,
+        "height": 11.3778
+      },
+      "name": {
+        "width": 44.4339,
+        "height": 9.828,
+        "size": 8.19
+      },
+      "state": {
+        "width": 21.5282,
+        "height": 15.876,
+        "size": 13.23
+      },
+      "note": {
+        "width": 31.2269,
+        "height": 9.828,
+        "size": 8.19
+      }
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 91.5,
+      "height": 22.5
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "tr"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl"
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "tr"
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "tr"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "state": {
+        "rect": {
+          "x": 35.3,
+          "y": 9.9022,
+          "width": 15.8596,
+          "height": 11.6957
+        },
+        "scale": 0.7367,
+        "spot": "mr",
+        "align": "trailing",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 6.3,
+          "y": 10.836,
+          "width": 24,
+          "height": 9.828
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": true
+      }
+    },
+    "dropped": [
+      "icon",
+      "note"
+    ],
+    "full": false
+  }
+}

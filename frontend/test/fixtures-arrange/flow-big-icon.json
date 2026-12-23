@@ -1,0 +1,127 @@
+{
+  "name": "flow-big-icon",
+  "about": "The Big icon look: the icon at 160% in the room over the name.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000108",
+    "entityId": "lock.front",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 6,
+    "customLabel": "Front Door",
+    "color": "#3AA35B"
+  },
+  "states": {
+    "lock.front": {
+      "state": "locked",
+      "attributes": {}
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 100.5,
+      "height": 100.5
+    },
+    "content": {
+      "x": 7,
+      "y": 7,
+      "width": 86.5,
+      "height": 86.5
+    },
+    "frame": {
+      "x": 7,
+      "y": 7,
+      "width": 86.5,
+      "height": 86.5
+    },
+    "low": false,
+    "parts": {
+      "icon": {
+        "width": 37.8,
+        "height": 37.8
+      },
+      "name": {
+        "width": 49.6006,
+        "height": 11.8,
+        "size": 10
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "tl"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "mc"
+      },
+      "name": {
+        "spot": "bc"
+      },
+      "state": {
+        "hidden": true
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "mc",
+          "scale": 1.6
+        },
+        "name": {
+          "spot": "bc"
+        },
+        "state": {
+          "hidden": true
+        },
+        "note": {
+          "hidden": true
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "name": {
+        "rect": {
+          "x": 25.4497,
+          "y": 81.7,
+          "width": 49.6006,
+          "height": 11.8
+        },
+        "scale": 1,
+        "spot": "bc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      },
+      "icon": {
+        "rect": {
+          "x": 20.01,
+          "y": 13.36,
+          "width": 60.48,
+          "height": 60.48
+        },
+        "scale": 1.6,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

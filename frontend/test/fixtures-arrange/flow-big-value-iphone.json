@@ -1,0 +1,132 @@
+{
+  "name": "flow-big-value-iphone",
+  "about": "The Big value look with room for all it asks: the value at 190%, a long name cut to the tile.",
+  "device": "iphone",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000104",
+    "entityId": "sensor.bedroom",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 9,
+    "rowSpan": 5,
+    "customLabel": "Bedroom Temperature",
+    "color": "#4A90E2"
+  },
+  "states": {
+    "sensor.bedroom": {
+      "state": "21.4",
+      "attributes": {
+        "unit_of_measurement": "°C",
+        "device_class": "temperature"
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1.8537,
+  "input": {
+    "tile": {
+      "width": 148.0855,
+      "height": 79.3925
+    },
+    "content": {
+      "x": 7,
+      "y": 7,
+      "width": 134.0855,
+      "height": 65.3925
+    },
+    "frame": {
+      "x": 7,
+      "y": 7,
+      "width": 134.0855,
+      "height": 65.3925
+    },
+    "low": false,
+    "parts": {
+      "name": {
+        "width": 105.058,
+        "height": 11.8,
+        "size": 10
+      },
+      "state": {
+        "width": 35.7431,
+        "height": 14,
+        "size": 14
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "mc"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "hidden": true
+      },
+      "name": {
+        "spot": "bc"
+      },
+      "state": {
+        "spot": "mc",
+        "scale": 1.5
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "hidden": true
+        },
+        "name": {
+          "spot": "bc"
+        },
+        "state": {
+          "spot": "mc",
+          "scale": 1.9
+        },
+        "note": {
+          "spot": "bc"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "name": {
+        "rect": {
+          "x": 21.5137,
+          "y": 60.5925,
+          "width": 105.058,
+          "height": 11.8
+        },
+        "scale": 1,
+        "spot": "bc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 40.0868,
+          "y": 19.7463,
+          "width": 67.9119,
+          "height": 26.6
+        },
+        "scale": 1.9,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

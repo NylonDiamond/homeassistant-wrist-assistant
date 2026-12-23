@@ -1,0 +1,141 @@
+{
+  "name": "flow-icon-left-out",
+  "about": "Three parts that do not fit a tiny tile at 80%: the icon is left out.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000115",
+    "entityId": "light.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 2,
+    "rowSpan": 2,
+    "customLabel": "Kitchen",
+    "color": "#E0A030"
+  },
+  "states": {
+    "light.kitchen": {
+      "state": "on",
+      "attributes": {
+        "brightness": 166,
+        "supported_color_modes": [
+          "brightness"
+        ]
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 31.5,
+      "height": 31.5
+    },
+    "content": {
+      "x": 4.5,
+      "y": 9.5,
+      "width": 22.5,
+      "height": 17.5
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 22.5,
+      "height": 22.5
+    },
+    "low": false,
+    "parts": {
+      "icon": {
+        "width": 13.8159,
+        "height": 13.8159
+      },
+      "name": {
+        "width": 25.0627,
+        "height": 8.26,
+        "size": 7
+      },
+      "state": {
+        "width": 27.4647,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "bl"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl",
+        "scale": 0.8
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "ml",
+        "dy": 0.12
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "bl"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "state": {
+        "rect": {
+          "x": 4.5,
+          "y": 9.0851,
+          "width": 17.9425,
+          "height": 9.1461
+        },
+        "scale": 0.6533,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 4.5,
+          "y": 19.7312,
+          "width": 22.0552,
+          "height": 7.2688
+        },
+        "scale": 0.88,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [
+      "icon"
+    ],
+    "full": false
+  }
+}

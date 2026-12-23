@@ -9,6 +9,9 @@
 // apps check; and the panel's layout still gives the native rects the file
 // says, and draws them where the file says, so a drift in either shows.
 //
+// The `flow-*.json` files hold the layout with stacks and have a test of their
+// own, arrange-flow-fixtures.test.ts.
+//
 // To write the computed fields after changing a file's inputs (its tile,
 // states or arrange) or the layout: WA_WRITE_ARRANGE_FIXTURES=1 npx vitest
 // run test/arrange-fixtures.test.ts, then read the diff.
@@ -34,7 +37,7 @@ import type { OneLookRect } from "../src/watch-pages/one-look/layout.js";
 import { oneLookZoomedRect } from "../src/watch-pages/one-look/metrics.js";
 
 const dir = join(__dirname, "fixtures-arrange");
-const files = readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
+const files = readdirSync(dir).filter((f) => f.endsWith(".json") && !f.startsWith("flow-")).sort();
 const WRITE = process.env.WA_WRITE_ARRANGE_FIXTURES === "1";
 
 interface Rect { x: number; y: number; width: number; height: number }

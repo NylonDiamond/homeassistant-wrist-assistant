@@ -1,0 +1,150 @@
+{
+  "name": "flow-scale-limits",
+  "about": "The smallest and the biggest size: 60% and 240%.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-00000000010F",
+    "entityId": "sensor.bedroom",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 9,
+    "rowSpan": 7,
+    "customLabel": "Bedroom Temperature",
+    "color": "#4A90E2"
+  },
+  "states": {
+    "sensor.bedroom": {
+      "state": "21.4",
+      "attributes": {
+        "unit_of_measurement": "°C",
+        "device_class": "temperature"
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 152.25,
+      "height": 117.75
+    },
+    "content": {
+      "x": 7,
+      "y": 7,
+      "width": 138.25,
+      "height": 103.75
+    },
+    "frame": {
+      "x": 7,
+      "y": 7,
+      "width": 138.25,
+      "height": 103.75
+    },
+    "low": false,
+    "parts": {
+      "icon": {
+        "width": 37.8,
+        "height": 37.8
+      },
+      "name": {
+        "width": 105.058,
+        "height": 11.8,
+        "size": 10
+      },
+      "state": {
+        "width": 35.7431,
+        "height": 14,
+        "size": 14
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "mc"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl",
+        "scale": 0.8
+      },
+      "name": {
+        "spot": "bc",
+        "scale": 1.3
+      },
+      "state": {
+        "spot": "mc",
+        "scale": 1.5
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl",
+          "scale": 0.6
+        },
+        "name": {
+          "spot": "bc",
+          "scale": 1.3
+        },
+        "state": {
+          "spot": "mc",
+          "scale": 2.4
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 7,
+          "y": 7,
+          "width": 22.68,
+          "height": 22.68
+        },
+        "scale": 0.6,
+        "spot": "tl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 7.8373,
+          "y": 95.41,
+          "width": 136.5754,
+          "height": 15.34
+        },
+        "scale": 1.3,
+        "spot": "bc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 33.2333,
+          "y": 33.655,
+          "width": 85.7834,
+          "height": 33.6
+        },
+        "scale": 2.4,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

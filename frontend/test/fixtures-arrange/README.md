@@ -2,8 +2,13 @@
 
 Shared between the Home Assistant panel and the iPhone and watch apps. The
 panel's copy (`frontend/test/fixtures-arrange/` in the integration repo) is
-written by its test; the app copies the folder byte for byte. Each file is
+written by its tests; the apps copy the folder byte for byte. Each file is
 one tile with its `arrange` key and where each part lands.
+
+The key has two halves. `parts` is what an app from before `flow` draws, and
+what the first half of this page and the files without `flow-` in their name
+are about. `flow` is the layout with stacks: see "The flow" below. A key with
+a `flow` is drawn by it, and `parts` then only places the bar and the button.
 
 ## The key
 
@@ -130,3 +135,231 @@ the key hides its name and state (`short-icon-only.json`). On the iPhone a tile
 with the key always takes the centred layout, whatever its size, and keeps it
 when its parts do not fit: the person placed them and sees them. Its glyph then
 stands at the centred layout's tiny floor (`small-tile-iphone.json`).
+
+## The flow
+
+```json
+"arrange": {"v": 1,
+  "parts": {"state": {"spot": "ml", "dy": 0.12}, "name": {"spot": "bl"}},
+  "flow": {
+    "parts": {"state": {"spot": "bl", "scale": 1.9, "bold": true},
+              "name": {"spot": "bl"},
+              "note": {"hidden": true}},
+    "order": ["state", "name", "note"]}}
+```
+
+- Parts: `icon`, `name`, `state` and `note`. The note is what a value says
+  after its number: a thermostat's "to 72°", "Now 71°" under two buttons.
+- `spot`, `dx`, `dy` read as in `parts`. `scale` is 0.6 to 2.4, default 1.
+- `hidden`: true leaves the part out. False is kept as written: that part is
+  never left out to make room. Absent, the note and the icon may be.
+- `bold`: true draws a text bold, false regular, absent as the tile has it.
+- `order`: the order parts at one spot stack in. Unknown and repeated names
+  are dropped.
+- A `flow` with no part in it counts: the tile is drawn by the flow with every
+  part where the tile puts it.
+- Keys an app does not know are kept when it writes the key again, in the key,
+  in `flow`, in both `parts` and in each entry.
+- `parts` is always written beside `flow`, for apps that do not know it, and
+  never with the name and the value on one spot ("What an older app draws").
+- With a `flow`, the key is drawn on every tile with parts: a short one, and
+  one with a slider, two buttons or a player on it. A camera's picture, album
+  art on a plain tile, and a chart still ignore it.
+
+### What goes in
+
+A file's `input`. All lengths are points of the tile as it is laid out: on the
+iPhone the virtual watch tile's (`zoom` is what it is then drawn bigger by).
+
+| Key | What it is |
+| --- | --- |
+| `tile` | T, the drawn tile. |
+| `content` | C, where the parts may stand. |
+| `frame` | The box a part placed freely starts from: T less the same padding on all sides, so its middle is T's. |
+| `low` | A short tile: three places (left, middle, right), the icon beside the words. |
+| `button` | A round button standing in C, when there is one. |
+| `parts` | Each part the tile has and the key does not hide, at scale 1: `width`, `height`; for a level `reserve`, the width of "100%"; for a text `size`, its font size; `keep` when it is never left out. |
+| `spots` | Where a part stands when the key gives it no spot. |
+| `order` | The order texts stack in when the key gives none. |
+
+A width is measured once, at scale 1, and grows with the scale, as Inter does.
+
+### The math
+
+The numbers: 1.5 between two parts of a stack, 5 between the icon and the words
+beside it, 5 between two places of one row, 1.5 from the tile's edge for a part
+placed freely.
+
+1. A part with a `dx` or a `dy` that is not 0 is placed freely (step 9). The
+   others go on.
+2. Order: the key's `order`, then what it does not name in the tile's own
+   order. The icon is first unless the key names it.
+3. Groups: parts with the same spot are one group. On a short tile the row
+   does not count: parts of one column are one group.
+4. A try gives every part a scale k and says where all land, or that they do
+   not fit:
+   - The room across of a row is C, less a button in that row: from the
+     button's edge with 5 between. The button is in the row its middle is in,
+     by thirds of T's height. On a short tile it takes its side of every group.
+   - A group wants the widest of its parts, `reserve` counting for a value. It
+     can do with less, as a text shrinks by itself: the name to 9 points and
+     then cut, to 24 wide or its own width at 9 points if that is less; the
+     value to 70% of k; the note to 80% of k. An icon does not. On a short tile
+     a group is its icon, 5, and its words.
+   - One group in a row has the whole room. A left and a right one share the
+     room less 5: each what it wants when both fit, else half each, what one
+     does not need going to the other, and neither under its least. With a
+     group in the middle, half of it and the wider of its neighbors share half
+     the room less 5, measured from C's middle to the nearer end of the room.
+     Leasts that do not fit: no fit.
+   - A text wider than its share is drawn smaller, down to its least; still
+     wider, it is cut to the share (`cut`), and its rect is as wide as the
+     share.
+   - Down: a group is its parts with 1.5 between. The top row starts at C's
+     top, the bottom row ends at C's bottom. A middle one stands in the middle
+     of the room left between what is over it and under it, where those overlap
+     it across, the button too, with 1.5 between. On a short tile every group
+     is centred down in C, and its icon and its words are centred on each other.
+   - Across: a left group starts at C's left, a right one ends at its room's
+     right, a middle one is centred on C (on the room beside the button on a
+     short tile), moved off the middle only as far as a button in its row asks.
+     In its group a text is at the left, the middle or the right by its
+     column; on a short tile the icon is left of the words, right of them in
+     the right place. The group is as wide as its widest part with `reserve`.
+   - A group higher than its room by more than 0.5, or two groups, or a group
+     and the button, on each other by more than 0.25: no fit.
+5. The ladder, for a set of parts. With a the scale a part asks for: for i = 0
+   to 8, k = 1 + (a - 1) * (8 - i) / 8 where a is over 1, else a. (With no part
+   over 1 only the last of these.) Then k = min(a, 1) * (25 - n) / 25 for n = 1
+   to 5, or to 12 for the last set. The first try that fits is the layout.
+6. The sets: all parts; without the note, unless it is kept or alone; without
+   the icon too, unless it is kept, alone, or asked bigger than every text. The
+   last of them shrinks to 52%, the ones before to 80%.
+7. Nothing fits: the icon and one text to 52%, the name, or the value where it
+   is asked bigger.
+8. Not that either: one part alone at its spot in C (beside the button on a
+   short tile), as big as C lets it be up to what it asks. It is that text, or the icon where the icon is kept or asked bigger.
+9. A free part has the scale it asks for, less only to fit T less 1.5 a side.
+   Its spot anchors it in `frame` as in step 2 of "The math" above, with its
+   drawn size (the name too), then it moves by (dx * T.width, dy * T.height) and
+   is held 1.5 inside T. So `mc` with dx = x - 0.5 and dy = y - 0.5 has its
+   middle at x, y of the tile. It may lie on other parts.
+
+`expected` holds each drawn part's `rect` (a value's is its own width, not its
+`reserve`), the `scale` it is drawn at, its `spot`, its `align`, whether it is
+`free` and whether it is `cut`; the parts `dropped` for lack of room; and
+`full`, whether every part is there at the scale the key asks for.
+
+### What a plain tile puts in
+
+- Short (`low`): under 4 rows and wider than 1.25 times its height.
+- With i = the device's inset for the tile (the `insetK` share of its short
+  side, held between `insetMin` and `insetMax`): `frame` is T less i a side. C is
+  the same on a tile that is not short. On a short one it is T less
+  max(4, 12% of the height) at the sides and min(i / 2, 8% of the height) at
+  the top and bottom.
+- The bar takes its height and gap from C's top, or from its bottom when
+  `parts.bar` puts it in the lower half. A short tile has no bar.
+- The round button stands at C's top right, on a short tile in the middle of
+  the right side, or where `parts.button` puts it. A short tile with under 36
+  left beside it draws none.
+- The icon: the ink of its symbol in the centred layout's glyph box (with
+  "100%" as a light's value, so it does not change with the level). A person's
+  photo is the whole box, and is kept.
+- The name: One Look's name size, 1.18 high on a tile that is not short, 1.16
+  on a short one, medium, or semibold on a short one, unless the tile says.
+- The value: a number at the figure size with its unit, one line of the figure
+  size high; a word at the word size, 1.2 high. A light and a value in percent
+  have `reserve`, and the height of a number. A word with a short form takes it
+  when it is wider than C.
+- The note: the word size, 1.2 high.
+- Spots: icon `mc`, name `bc`, value `tl`; on a short tile all `ml`. The note
+  is with the value. Order: value, name, note; short: name, value, note.
+
+### What a tile with buttons puts in
+
+The sizes are the ones its face has without a key, and its buttons do not move.
+A text's line is 1.2 times its size high. With w, h the tile and m the smaller:
+
+| Face | C | Short | Sizes | Spots and order |
+| --- | --- | --- | --- | --- |
+| Slider, speaker | T less 6% of w at the sides, 8% of h at the top and bottom. Its play button is `button`. | As a plain tile. | Icon box 0.297 m; value 0.21 m, 9 to 13; name 9. `reserve` is "100%". | Icon `tc`, the rest `bc`. Value, name. |
+| Two buttons | The words' box of the face. Buttons at the right: less 8% of h at its top and bottom. | Buttons at the right: yes. Else by the box, with the tile's rows times its share of the height. | With b the box's height: value 0.42 b (0.36 between two buttons), 9.5 to 24; name and note 0.26 b, 8 to 11; icon box 0.5 b, up to 24. | All `ml`, between two buttons `mc`. Value, name, note. |
+| Player, a bar | From the cover's left to the words' right, the cover's height. | Yes. | Cover: the face's; title 0.31 h, 9 to 14; artist 0.76 of the title, 7.5 or more. | All `ml`. Title, artist. |
+| Player, tall | The words' width, from 7% of m to the words' foot. | By C, as two buttons. | Title 0.085 w, 9.5 to 15; artist as above; cover the smaller of 0.55 of C's height and 0.6 of its width; no cover: the face's symbol. | Icon `mc`, the rest `bc`. Title, artist. |
+
+- The player's title is its `name`, the artist its `state`.
+- A tall player's cover fills the tile until the flow has an entry for `icon`.
+- Two buttons under a narrow box, or one over and one under the words, draw no
+  icon until the flow has an entry for `icon`.
+- The tile's name color, icon color, name weight and name design apply.
+- A slider draws its parts two times, on the glass and on the light, each cut
+  at the light's edge, at the same places.
+
+### What an older app draws
+
+`parts` made from the flow: each part's spot, move, scale (held to 0.8 to 1.5)
+and `hidden`. Parts that stand in one column take a row each, in the order they
+stand: the later ones move down, and up again from the bottom, and one that
+left its row leans back to it with a `dy` of 0.12. An icon with one text in its
+column is no bigger than 100%, with two no bigger than 80%. The note stays in
+the value's line, as that app has it. The bar and the button stay as they are.
+
+### The flow's files
+
+`flow-*.json`, with `name`, `about`, `device`, `tile`, `states` and `arrange` as
+above, `face` (`plain`, `slider`, `steps` or `player`), `zoom`, `input` and
+`expected`. They were cut without a symbol set, so every symbol is as wide as
+high. An app checks the math from the file's own `input` against `expected`,
+within 0.001. A test over the whole folder has to take these files apart from
+the others by their name.
+
+| File | Covers |
+| --- | --- |
+| `flow-left.json` | The Left look on a thermostat: the icon at the top left, the value, the name and the note in one stack at the bottom left. |
+| `flow-left-iphone.json` | The Left look on an iPhone tile: the same stack, laid out in the virtual watch tile's points. |
+| `flow-big-value.json` | The Big value look on a lit light: the value asks for 190% and comes back until 100% would fit across. |
+| `flow-big-value-iphone.json` | The Big value look with room for all it asks: the value at 190%, a long name cut to the tile. |
+| `flow-corners.json` | The Corners look with a word beside the icon: all three shrink, and the word more by itself, to no less than 70% of that. |
+| `flow-corners-iphone.json` | The Corners look on an iPhone light, under its bar. |
+| `flow-name-top.json` | The Name top look: the name over the icon over the value, so all get smaller together. |
+| `flow-big-icon.json` | The Big icon look: the icon at 160% in the room over the name. |
+| `flow-icon-only-iphone.json` | The Icon only look: one part alone in the middle, clear of the round button. |
+| `flow-text-only.json` | The Text only look beside a fan button: three texts stacked, nothing in the button's way. |
+| `flow-empty.json` | A flow with no part changed: every part at the spot a tall tile gives it, the note with the value. |
+| `flow-order.json` | An order of its own: the note over the name over the value at one spot. |
+| `flow-order-icon.json` | The icon named in the order stands between the texts of its stack. |
+| `flow-bold.json` | Bold on and off: the texts are measured in the weight they are drawn in. |
+| `flow-scale-limits.json` | The smallest and the biggest size: 60% and 240%. |
+| `flow-free.json` | An icon placed freely: its middle is at 30% across and 60% down, at the size it asks for, and the others do not make room for it. |
+| `flow-free-edge-iphone.json` | Two texts placed past the corners: each is held 1.5 points inside the tile. |
+| `flow-note-apart.json` | The note at a spot of its own, beside the icon. |
+| `flow-note-left-out.json` | No room for four parts one over the other at 80%: the note is left out. |
+| `flow-note-kept.json` | The same tile with the note never left out: the icon goes instead. |
+| `flow-icon-left-out.json` | Three parts that do not fit a tiny tile at 80%: the icon is left out. |
+| `flow-icon-kept.json` | Parts asked at 200% on a tiny tile, the icon never left out: they come back to 100%, then all three shrink together. |
+| `flow-level-keeps-room.json` | A light at 5%: its value stands in the room 100% would need, at the right edge. |
+| `flow-light-off-iphone.json` | A light that is off: its word stands where its level would, so nothing moves when it goes on. |
+| `flow-short.json` | A short tile: the icon beside the words, the name over the value there. |
+| `flow-short-iphone.json` | A short iPhone tile: every part in the middle, the icon beside the words. |
+| `flow-short-three-places.json` | The three places of a short tile: only the column of a spot counts. |
+| `flow-short-big-value.json` | The Big value look on a short tile: the name, the value and the note in the middle, the value back from 190% until they fit. |
+| `flow-short-button.json` | A short tile with a fan button: all three places are in the room beside it. |
+| `flow-short-long-name.json` | A long name and a value on one line: the name shrinks to 9 points and is cut, the value is whole. |
+| `flow-tiny.json` | Two by two cells, which is not short: the icon over the name. |
+| `flow-bar-moved.json` | The bar moved to the bottom by the key's own parts: the texts stand over it. |
+| `flow-button-moved-iphone.json` | The fan button moved to the bottom left: the bottom row starts beside it. |
+| `flow-person-photo.json` | A person's photo is the icon: the whole square, never left out. |
+| `flow-slider.json` | A slider tile: its parts at its own sizes, in its own padding. |
+| `flow-slider-iphone.json` | The Big value look on an iPhone slider. |
+| `flow-slider-short.json` | A short slider: the icon beside the words, the value over the name. |
+| `flow-speaker.json` | A speaker's slider with its play button: the top row ends beside it. |
+| `flow-steps-side.json` | Two buttons at the right: three places in the room at their left. |
+| `flow-steps-under-iphone.json` | Two buttons under the words: three places in the room over them, the icon drawn as the key names it. |
+| `flow-steps-stack.json` | A shade's buttons over and under the words: the room between them. |
+| `flow-steps-short.json` | A small tile with two buttons: the note and the icon are left out and the name is cut. |
+| `flow-player.json` | A player's bar: its cover is the icon, the title over the artist. |
+| `flow-player-big-iphone.json` | A tall player: nine places in the room over its buttons. |
+
+To rewrite them: `WA_WRITE_ARRANGE_FIXTURES=1 npx vitest run
+test/arrange-flow-fixtures.test.ts`, then read the diff.

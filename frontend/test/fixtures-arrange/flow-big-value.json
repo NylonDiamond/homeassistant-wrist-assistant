@@ -1,0 +1,135 @@
+{
+  "name": "flow-big-value",
+  "about": "The Big value look on a lit light: the value asks for 190% and comes back until 100% would fit across.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000103",
+    "entityId": "light.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 4,
+    "rowSpan": 4,
+    "customLabel": "Kitchen",
+    "color": "#E0A030"
+  },
+  "states": {
+    "light.kitchen": {
+      "state": "on",
+      "attributes": {
+        "brightness": 166,
+        "supported_color_modes": [
+          "brightness"
+        ]
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 66,
+      "height": 66
+    },
+    "content": {
+      "x": 5.94,
+      "y": 9.5,
+      "width": 54.12,
+      "height": 50.56
+    },
+    "frame": {
+      "x": 5.94,
+      "y": 5.94,
+      "width": 54.12,
+      "height": 54.12
+    },
+    "low": false,
+    "parts": {
+      "name": {
+        "width": 32.2235,
+        "height": 10.62,
+        "size": 9
+      },
+      "state": {
+        "width": 27.4647,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "mc"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "hidden": true
+      },
+      "name": {
+        "spot": "bc"
+      },
+      "state": {
+        "spot": "mc",
+        "scale": 1.5
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "hidden": true
+        },
+        "name": {
+          "spot": "bc"
+        },
+        "state": {
+          "spot": "mc",
+          "scale": 1.9
+        },
+        "note": {
+          "spot": "bc"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "name": {
+        "rect": {
+          "x": 16.8883,
+          "y": 49.44,
+          "width": 32.2235,
+          "height": 10.62
+        },
+        "scale": 1,
+        "spot": "bc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 11.4212,
+          "y": 17.7203,
+          "width": 43.1577,
+          "height": 21.9994
+        },
+        "scale": 1.5714,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

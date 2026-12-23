@@ -1,0 +1,151 @@
+{
+  "name": "flow-speaker",
+  "about": "A speaker's slider with its play button: the top row ends beside it.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000126",
+    "entityId": "media_player.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 6,
+    "customLabel": "Kitchen Speaker",
+    "color": "#D94F70",
+    "tileControl": "speaker"
+  },
+  "states": {
+    "media_player.kitchen": {
+      "state": "playing",
+      "attributes": {
+        "volume_level": 0.45,
+        "supported_features": 65535,
+        "media_title": "Slow Tide",
+        "media_artist": "Ona Reyes"
+      }
+    }
+  },
+  "face": "slider",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 100.5,
+      "height": 100.5
+    },
+    "content": {
+      "x": 6.03,
+      "y": 8.04,
+      "width": 88.44,
+      "height": 84.42
+    },
+    "low": false,
+    "parts": {
+      "icon": {
+        "width": 21.5626,
+        "height": 21.5626
+      },
+      "name": {
+        "width": 69.3624,
+        "height": 10.8,
+        "size": 9
+      },
+      "state": {
+        "width": 29.2853,
+        "height": 15.6,
+        "size": 13,
+        "reserve": 35.1856
+      }
+    },
+    "frame": {
+      "x": 7,
+      "y": 7,
+      "width": 86.5,
+      "height": 86.5
+    },
+    "spots": {
+      "icon": "tc",
+      "name": "bc",
+      "state": "bc",
+      "note": "tr"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl"
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "tr"
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "tr"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 6.03,
+          "y": 8.04,
+          "width": 21.5626,
+          "height": 21.5626
+        },
+        "scale": 1,
+        "spot": "tl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 65.1847,
+          "y": 8.04,
+          "width": 29.2853,
+          "height": 15.6
+        },
+        "scale": 1,
+        "spot": "tr",
+        "align": "trailing",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 6.03,
+          "y": 81.66,
+          "width": 69.3624,
+          "height": 10.8
+        },
+        "scale": 1,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

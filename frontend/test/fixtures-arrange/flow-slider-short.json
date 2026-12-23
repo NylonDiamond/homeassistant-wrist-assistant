@@ -1,0 +1,153 @@
+{
+  "name": "flow-slider-short",
+  "about": "A short slider: the icon beside the words, the value over the name.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000125",
+    "entityId": "light.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 3,
+    "customLabel": "Kitchen",
+    "color": "#E0A030",
+    "tileControl": "slider"
+  },
+  "states": {
+    "light.kitchen": {
+      "state": "on",
+      "attributes": {
+        "brightness": 166,
+        "supported_color_modes": [
+          "brightness"
+        ]
+      }
+    }
+  },
+  "face": "slider",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 100.5,
+      "height": 48.75
+    },
+    "content": {
+      "x": 6.03,
+      "y": 3.9,
+      "width": 88.44,
+      "height": 40.95
+    },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 10.4594,
+        "height": 10.4594
+      },
+      "name": {
+        "width": 32.2235,
+        "height": 10.8,
+        "size": 9
+      },
+      "state": {
+        "width": 22.7922,
+        "height": 12.285,
+        "size": 10.2375,
+        "reserve": 27.7086
+      }
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 91.5,
+      "height": 39.75
+    },
+    "spots": {
+      "icon": "tc",
+      "name": "bc",
+      "state": "bc",
+      "note": "bl"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl",
+        "scale": 0.8
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "ml",
+        "dy": 0.12
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "bl"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 6.03,
+          "y": 19.1453,
+          "width": 10.4594,
+          "height": 10.4594
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 21.4894,
+          "y": 12.0825,
+          "width": 22.7922,
+          "height": 12.285
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 21.4894,
+          "y": 25.8675,
+          "width": 32.2235,
+          "height": 10.8
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

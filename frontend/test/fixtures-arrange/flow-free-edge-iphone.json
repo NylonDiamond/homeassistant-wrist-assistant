@@ -1,0 +1,140 @@
+{
+  "name": "flow-free-edge-iphone",
+  "about": "Two texts placed past the corners: each is held 1.5 points inside the tile.",
+  "device": "iphone",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000111",
+    "entityId": "light.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 4,
+    "customLabel": "Kitchen",
+    "color": "#E0A030"
+  },
+  "states": {
+    "light.kitchen": {
+      "state": "on",
+      "attributes": {
+        "brightness": 166,
+        "supported_color_modes": [
+          "brightness"
+        ]
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1.8537,
+  "input": {
+    "tile": {
+      "width": 96.5658,
+      "height": 62.2193
+    },
+    "content": {
+      "x": 5.5997,
+      "y": 9.5,
+      "width": 85.3663,
+      "height": 47.1196
+    },
+    "frame": {
+      "x": 5.5997,
+      "y": 5.5997,
+      "width": 85.3663,
+      "height": 51.0198
+    },
+    "low": false,
+    "parts": {
+      "name": {
+        "width": 35.8039,
+        "height": 11.8,
+        "size": 10
+      },
+      "state": {
+        "width": 27.4647,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "mc"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "hidden": true
+      },
+      "name": {
+        "spot": "mc",
+        "dx": 0.5,
+        "dy": 0.5
+      },
+      "state": {
+        "spot": "mc",
+        "dx": -0.5,
+        "dy": -0.5,
+        "scale": 1.4
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "hidden": true
+        },
+        "name": {
+          "spot": "mc",
+          "dx": 0.5,
+          "dy": 0.5
+        },
+        "state": {
+          "spot": "mc",
+          "dx": -0.5,
+          "dy": -0.5,
+          "scale": 1.4
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "state": {
+        "rect": {
+          "x": 1.5,
+          "y": 1.5,
+          "width": 38.4506,
+          "height": 19.6
+        },
+        "scale": 1.4,
+        "spot": "mc",
+        "align": "center",
+        "free": true,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 59.2619,
+          "y": 48.9193,
+          "width": 35.8039,
+          "height": 11.8
+        },
+        "scale": 1,
+        "spot": "mc",
+        "align": "center",
+        "free": true,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

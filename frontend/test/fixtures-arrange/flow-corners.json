@@ -1,0 +1,144 @@
+{
+  "name": "flow-corners",
+  "about": "The Corners look with a word beside the icon: all three shrink, and the word more by itself, to no less than 70% of that.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000105",
+    "entityId": "lock.front",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 4,
+    "rowSpan": 4,
+    "customLabel": "Front Door",
+    "color": "#3AA35B"
+  },
+  "states": {
+    "lock.front": {
+      "state": "locked",
+      "attributes": {}
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 66,
+      "height": 66
+    },
+    "content": {
+      "x": 5.94,
+      "y": 5.94,
+      "width": 54.12,
+      "height": 54.12
+    },
+    "frame": {
+      "x": 5.94,
+      "y": 5.94,
+      "width": 54.12,
+      "height": 54.12
+    },
+    "low": false,
+    "parts": {
+      "icon": {
+        "width": 28.3,
+        "height": 28.3
+      },
+      "name": {
+        "width": 44.6405,
+        "height": 10.62,
+        "size": 9
+      },
+      "state": {
+        "width": 37.3781,
+        "height": 13.2,
+        "size": 11
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "tr"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl"
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "tr"
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "tr"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 5.94,
+          "y": 5.94,
+          "width": 24.904,
+          "height": 24.904
+        },
+        "scale": 0.88,
+        "spot": "tl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 35.844,
+          "y": 5.94,
+          "width": 24.216,
+          "height": 8.5518
+        },
+        "scale": 0.6479,
+        "spot": "tr",
+        "align": "trailing",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 5.94,
+          "y": 50.7144,
+          "width": 39.2836,
+          "height": 9.3456
+        },
+        "scale": 0.88,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

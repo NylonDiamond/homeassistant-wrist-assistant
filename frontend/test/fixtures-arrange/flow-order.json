@@ -1,0 +1,157 @@
+{
+  "name": "flow-order",
+  "about": "An order of its own: the note over the name over the value at one spot.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-00000000010C",
+    "entityId": "climate.den",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 6,
+    "customLabel": "Thermostat",
+    "color": "#E07B2C"
+  },
+  "states": {
+    "climate.den": {
+      "state": "heat",
+      "attributes": {
+        "current_temperature": 71,
+        "temperature": 72,
+        "min_temp": 60,
+        "max_temp": 90,
+        "target_temp_step": 1
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 100.5,
+      "height": 100.5
+    },
+    "content": {
+      "x": 7,
+      "y": 7,
+      "width": 86.5,
+      "height": 86.5
+    },
+    "frame": {
+      "x": 7,
+      "y": 7,
+      "width": 86.5,
+      "height": 86.5
+    },
+    "low": false,
+    "parts": {
+      "name": {
+        "width": 54.2539,
+        "height": 11.8,
+        "size": 10
+      },
+      "state": {
+        "width": 20.1904,
+        "height": 14,
+        "size": 14
+      },
+      "note": {
+        "width": 30.4655,
+        "height": 13.2,
+        "size": 11
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "bl"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "hidden": true
+      },
+      "name": {
+        "spot": "ml",
+        "dy": 0.12
+      },
+      "state": {
+        "spot": "bl"
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "hidden": true
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "bl"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      },
+      "order": [
+        "note",
+        "name",
+        "state"
+      ]
+    }
+  },
+  "expected": {
+    "parts": {
+      "note": {
+        "rect": {
+          "x": 7,
+          "y": 51.5,
+          "width": 30.4655,
+          "height": 13.2
+        },
+        "scale": 1,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 7,
+          "y": 66.2,
+          "width": 54.2539,
+          "height": 11.8
+        },
+        "scale": 1,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 7,
+          "y": 79.5,
+          "width": 20.1904,
+          "height": 14
+        },
+        "scale": 1,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

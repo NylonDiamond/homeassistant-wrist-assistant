@@ -1,0 +1,150 @@
+{
+  "name": "flow-player-big-iphone",
+  "about": "A tall player: nine places in the room over its buttons.",
+  "device": "iphone",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-00000000012C",
+    "entityId": "media_player.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 7,
+    "customLabel": "Kitchen Speaker",
+    "color": "#D94F70",
+    "tileControl": "player"
+  },
+  "states": {
+    "media_player.kitchen": {
+      "state": "playing",
+      "attributes": {
+        "volume_level": 0.45,
+        "supported_features": 65535,
+        "media_title": "Slow Tide",
+        "media_artist": "Ona Reyes"
+      }
+    }
+  },
+  "face": "player",
+  "zoom": 1.8537,
+  "input": {
+    "tile": {
+      "width": 96.5658,
+      "height": 113.739
+    },
+    "content": {
+      "x": 9.4634,
+      "y": 6.7596,
+      "width": 77.6389,
+      "height": 72.9883
+    },
+    "low": false,
+    "parts": {
+      "icon": {
+        "width": 18.7902,
+        "height": 18.7902
+      },
+      "name": {
+        "width": 44.1216,
+        "height": 11.4,
+        "size": 9.5
+      },
+      "state": {
+        "width": 37.4805,
+        "height": 9,
+        "size": 7.5
+      }
+    },
+    "frame": {
+      "x": 7,
+      "y": 7,
+      "width": 82.5658,
+      "height": 99.739
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "bc",
+      "note": "tr"
+    },
+    "order": [
+      "name",
+      "state",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl"
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "tr"
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "tr"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 9.4634,
+          "y": 6.7596,
+          "width": 18.7902,
+          "height": 18.7902
+        },
+        "scale": 1,
+        "spot": "tl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 49.6218,
+          "y": 6.7596,
+          "width": 37.4805,
+          "height": 9
+        },
+        "scale": 1,
+        "spot": "tr",
+        "align": "trailing",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 9.4634,
+          "y": 68.3479,
+          "width": 44.1216,
+          "height": 11.4
+        },
+        "scale": 1,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

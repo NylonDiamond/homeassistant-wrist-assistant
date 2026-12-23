@@ -1,0 +1,152 @@
+{
+  "name": "flow-short-iphone",
+  "about": "A short iPhone tile: every part in the middle, the icon beside the words.",
+  "device": "iphone",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-00000000011A",
+    "entityId": "light.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 3,
+    "customLabel": "Kitchen",
+    "color": "#E0A030"
+  },
+  "states": {
+    "light.kitchen": {
+      "state": "on",
+      "attributes": {
+        "brightness": 166,
+        "supported_color_modes": [
+          "brightness"
+        ]
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1.8537,
+  "input": {
+    "tile": {
+      "width": 96.5658,
+      "height": 45.0461
+    },
+    "content": {
+      "x": 5.4055,
+      "y": 2.25,
+      "width": 85.7547,
+      "height": 40.5461
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 87.5658,
+      "height": 36.0461
+    },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 12.2808,
+        "height": 12.2808
+      },
+      "name": {
+        "width": 36.4582,
+        "height": 11.6,
+        "size": 10
+      },
+      "state": {
+        "width": 27.4647,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "bc"
+    },
+    "order": [
+      "name",
+      "state",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "mc",
+        "scale": 0.8
+      },
+      "name": {
+        "spot": "tc"
+      },
+      "state": {
+        "spot": "bc"
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "mc",
+          "scale": 1.3
+        },
+        "name": {
+          "spot": "tc"
+        },
+        "state": {
+          "spot": "bc"
+        },
+        "note": {
+          "spot": "bc"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 19.5712,
+          "y": 14.5405,
+          "width": 15.965,
+          "height": 15.965
+        },
+        "scale": 1.3,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 40.5363,
+          "y": 8.9731,
+          "width": 36.4582,
+          "height": 11.6
+        },
+        "scale": 1,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 45.033,
+          "y": 22.0731,
+          "width": 27.4647,
+          "height": 14
+        },
+        "scale": 1,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

@@ -1,0 +1,149 @@
+{
+  "name": "flow-order-icon",
+  "about": "The icon named in the order stands between the texts of its stack.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-00000000010D",
+    "entityId": "lock.front",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 6,
+    "customLabel": "Front Door",
+    "color": "#3AA35B"
+  },
+  "states": {
+    "lock.front": {
+      "state": "locked",
+      "attributes": {}
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 100.5,
+      "height": 100.5
+    },
+    "content": {
+      "x": 7,
+      "y": 7,
+      "width": 86.5,
+      "height": 86.5
+    },
+    "frame": {
+      "x": 7,
+      "y": 7,
+      "width": 86.5,
+      "height": 86.5
+    },
+    "low": false,
+    "parts": {
+      "icon": {
+        "width": 37.8,
+        "height": 37.8
+      },
+      "name": {
+        "width": 49.6006,
+        "height": 11.8,
+        "size": 10
+      },
+      "state": {
+        "width": 37.3781,
+        "height": 13.2,
+        "size": 11
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "bc"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "mc",
+        "dy": 0.12,
+        "scale": 0.8
+      },
+      "name": {
+        "spot": "tc",
+        "dy": 0.12
+      },
+      "state": {
+        "spot": "bc"
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "bc"
+        },
+        "name": {
+          "spot": "bc"
+        },
+        "state": {
+          "spot": "bc"
+        }
+      },
+      "order": [
+        "name",
+        "icon",
+        "state"
+      ]
+    }
+  },
+  "expected": {
+    "parts": {
+      "name": {
+        "rect": {
+          "x": 25.4497,
+          "y": 27.7,
+          "width": 49.6006,
+          "height": 11.8
+        },
+        "scale": 1,
+        "spot": "bc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      },
+      "icon": {
+        "rect": {
+          "x": 31.35,
+          "y": 41,
+          "width": 37.8,
+          "height": 37.8
+        },
+        "scale": 1,
+        "spot": "bc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 31.561,
+          "y": 80.3,
+          "width": 37.3781,
+          "height": 13.2
+        },
+        "scale": 1,
+        "spot": "bc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

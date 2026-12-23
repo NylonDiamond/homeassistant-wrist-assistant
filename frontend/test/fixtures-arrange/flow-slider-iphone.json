@@ -1,0 +1,136 @@
+{
+  "name": "flow-slider-iphone",
+  "about": "The Big value look on an iPhone slider.",
+  "device": "iphone",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000124",
+    "entityId": "light.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 4,
+    "customLabel": "Kitchen",
+    "color": "#E0A030",
+    "tileControl": "slider"
+  },
+  "states": {
+    "light.kitchen": {
+      "state": "on",
+      "attributes": {
+        "brightness": 166,
+        "supported_color_modes": [
+          "brightness"
+        ]
+      }
+    }
+  },
+  "face": "slider",
+  "zoom": 1.8537,
+  "input": {
+    "tile": {
+      "width": 96.5658,
+      "height": 62.2193
+    },
+    "content": {
+      "x": 5.7939,
+      "y": 4.9775,
+      "width": 84.9779,
+      "height": 52.2642
+    },
+    "low": false,
+    "parts": {
+      "name": {
+        "width": 32.2235,
+        "height": 10.8,
+        "size": 9
+      },
+      "state": {
+        "width": 28.9425,
+        "height": 15.6,
+        "size": 13,
+        "reserve": 35.1856
+      }
+    },
+    "frame": {
+      "x": 5.5997,
+      "y": 5.5997,
+      "width": 85.3663,
+      "height": 51.0198
+    },
+    "spots": {
+      "icon": "tc",
+      "name": "bc",
+      "state": "bc",
+      "note": "mc"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "hidden": true
+      },
+      "name": {
+        "spot": "bc"
+      },
+      "state": {
+        "spot": "mc",
+        "scale": 1.5
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "hidden": true
+        },
+        "name": {
+          "spot": "bc"
+        },
+        "state": {
+          "spot": "mc",
+          "scale": 1.9
+        },
+        "note": {
+          "spot": "bc"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "name": {
+        "rect": {
+          "x": 32.1711,
+          "y": 46.4417,
+          "width": 32.2235,
+          "height": 10.8
+        },
+        "scale": 1,
+        "spot": "bc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 20.7875,
+          "y": 10.1396,
+          "width": 54.9908,
+          "height": 29.64
+        },
+        "scale": 1.9,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

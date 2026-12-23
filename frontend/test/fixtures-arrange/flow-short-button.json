@@ -1,0 +1,177 @@
+{
+  "name": "flow-short-button",
+  "about": "A short tile with a fan button: all three places are in the room beside it.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-00000000011D",
+    "entityId": "climate.hall",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 12,
+    "rowSpan": 3,
+    "customLabel": "Hall",
+    "color": "#E07B2C"
+  },
+  "states": {
+    "climate.hall": {
+      "state": "heat",
+      "attributes": {
+        "current_temperature": 71,
+        "temperature": 72,
+        "fan_modes": [
+          "on",
+          "auto"
+        ],
+        "fan_mode": "on",
+        "supported_features": 9
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 204,
+      "height": 48.75
+    },
+    "content": {
+      "x": 5.85,
+      "y": 2.25,
+      "width": 192.3,
+      "height": 44.25
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 195,
+      "height": 39.75
+    },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 12.2808,
+        "height": 12.2808
+      },
+      "name": {
+        "width": 18.0326,
+        "height": 11.6,
+        "size": 10
+      },
+      "state": {
+        "width": 20.1904,
+        "height": 14,
+        "size": 14
+      },
+      "note": {
+        "width": 30.4655,
+        "height": 13.2,
+        "size": 11
+      }
+    },
+    "button": {
+      "x": 178.15,
+      "y": 14.375,
+      "width": 20,
+      "height": 20
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "tr"
+    },
+    "order": [
+      "name",
+      "state",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl"
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "tr"
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "tr"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 5.85,
+          "y": 18.2346,
+          "width": 12.2808,
+          "height": 12.2808
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 23.1308,
+          "y": 11.225,
+          "width": 18.0326,
+          "height": 11.6
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "note": {
+        "rect": {
+          "x": 23.1308,
+          "y": 24.325,
+          "width": 30.4655,
+          "height": 13.2
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 152.9596,
+          "y": 17.375,
+          "width": 20.1904,
+          "height": 14
+        },
+        "scale": 1,
+        "spot": "mr",
+        "align": "trailing",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

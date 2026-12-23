@@ -1,0 +1,154 @@
+{
+  "name": "flow-bold",
+  "about": "Bold on and off: the texts are measured in the weight they are drawn in.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-00000000010E",
+    "entityId": "climate.den",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 9,
+    "rowSpan": 5,
+    "customLabel": "Thermostat",
+    "color": "#E07B2C"
+  },
+  "states": {
+    "climate.den": {
+      "state": "heat",
+      "attributes": {
+        "current_temperature": 71,
+        "temperature": 72,
+        "min_temp": 60,
+        "max_temp": 90,
+        "target_temp_step": 1
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 152.25,
+      "height": 83.25
+    },
+    "content": {
+      "x": 7,
+      "y": 7,
+      "width": 138.25,
+      "height": 69.25
+    },
+    "frame": {
+      "x": 7,
+      "y": 7,
+      "width": 138.25,
+      "height": 69.25
+    },
+    "low": false,
+    "parts": {
+      "name": {
+        "width": 56.041,
+        "height": 11.8,
+        "size": 10
+      },
+      "state": {
+        "width": 19.5751,
+        "height": 14,
+        "size": 14
+      },
+      "note": {
+        "width": 30.9865,
+        "height": 13.2,
+        "size": 11
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "tl"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "hidden": true
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "tl"
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "hidden": true
+        },
+        "name": {
+          "spot": "bl",
+          "bold": true
+        },
+        "state": {
+          "spot": "tl",
+          "bold": false
+        },
+        "note": {
+          "spot": "br",
+          "bold": true
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "state": {
+        "rect": {
+          "x": 7,
+          "y": 7,
+          "width": 19.5751,
+          "height": 14
+        },
+        "scale": 1,
+        "spot": "tl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 7,
+          "y": 64.45,
+          "width": 56.041,
+          "height": 11.8
+        },
+        "scale": 1,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "note": {
+        "rect": {
+          "x": 114.2635,
+          "y": 63.05,
+          "width": 30.9865,
+          "height": 13.2
+        },
+        "scale": 1,
+        "spot": "br",
+        "align": "trailing",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

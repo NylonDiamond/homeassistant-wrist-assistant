@@ -1,0 +1,123 @@
+{
+  "name": "flow-icon-only-iphone",
+  "about": "The Icon only look: one part alone in the middle, clear of the round button.",
+  "device": "iphone",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000109",
+    "entityId": "media_player.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 6,
+    "customLabel": "Kitchen Speaker",
+    "color": "#D94F70"
+  },
+  "states": {
+    "media_player.kitchen": {
+      "state": "playing",
+      "attributes": {
+        "volume_level": 0.45,
+        "supported_features": 65535,
+        "media_title": "Slow Tide",
+        "media_artist": "Ona Reyes"
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1.8537,
+  "input": {
+    "tile": {
+      "width": 96.5658,
+      "height": 96.5658
+    },
+    "content": {
+      "x": 7,
+      "y": 9.5,
+      "width": 82.5658,
+      "height": 80.0658
+    },
+    "frame": {
+      "x": 7,
+      "y": 7,
+      "width": 82.5658,
+      "height": 82.5658
+    },
+    "low": false,
+    "parts": {
+      "icon": {
+        "width": 37.8,
+        "height": 37.8,
+        "keep": true
+      }
+    },
+    "button": {
+      "x": 69.5658,
+      "y": 9.5,
+      "width": 20,
+      "height": 20
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "tl"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "mc",
+        "scale": 1.5
+      },
+      "name": {
+        "hidden": true
+      },
+      "state": {
+        "hidden": true
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "mc",
+          "scale": 1.7,
+          "hidden": false
+        },
+        "name": {
+          "hidden": true
+        },
+        "state": {
+          "hidden": true
+        },
+        "note": {
+          "hidden": true
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 19.4604,
+          "y": 31.4604,
+          "width": 57.645,
+          "height": 57.645
+        },
+        "scale": 1.525,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

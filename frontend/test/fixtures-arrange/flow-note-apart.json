@@ -1,0 +1,170 @@
+{
+  "name": "flow-note-apart",
+  "about": "The note at a spot of its own, beside the icon.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000112",
+    "entityId": "climate.den",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 5,
+    "customLabel": "Thermostat",
+    "color": "#E07B2C"
+  },
+  "states": {
+    "climate.den": {
+      "state": "heat",
+      "attributes": {
+        "current_temperature": 71,
+        "temperature": 72,
+        "min_temp": 60,
+        "max_temp": 90,
+        "target_temp_step": 1
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 100.5,
+      "height": 83.25
+    },
+    "content": {
+      "x": 7,
+      "y": 7,
+      "width": 86.5,
+      "height": 69.25
+    },
+    "frame": {
+      "x": 7,
+      "y": 7,
+      "width": 86.5,
+      "height": 69.25
+    },
+    "low": false,
+    "parts": {
+      "icon": {
+        "width": 37.8,
+        "height": 37.8
+      },
+      "name": {
+        "width": 54.2539,
+        "height": 11.8,
+        "size": 10
+      },
+      "state": {
+        "width": 20.1904,
+        "height": 14,
+        "size": 14
+      },
+      "note": {
+        "width": 30.4655,
+        "height": 13.2,
+        "size": 11
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "bl"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl",
+        "scale": 0.8
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "ml",
+        "dy": 0.12
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "bl"
+        },
+        "note": {
+          "spot": "tr"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 7,
+          "y": 7,
+          "width": 37.8,
+          "height": 37.8
+        },
+        "scale": 1,
+        "spot": "tl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "note": {
+        "rect": {
+          "x": 63.0345,
+          "y": 7,
+          "width": 30.4655,
+          "height": 13.2
+        },
+        "scale": 1,
+        "spot": "tr",
+        "align": "trailing",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 7,
+          "y": 48.95,
+          "width": 20.1904,
+          "height": 14
+        },
+        "scale": 1,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 7,
+          "y": 64.45,
+          "width": 54.2539,
+          "height": 11.8
+        },
+        "scale": 1,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

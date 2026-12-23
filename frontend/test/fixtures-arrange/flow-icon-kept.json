@@ -1,0 +1,159 @@
+{
+  "name": "flow-icon-kept",
+  "about": "Parts asked at 200% on a tiny tile, the icon never left out: they come back to 100%, then all three shrink together.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000116",
+    "entityId": "light.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 2,
+    "rowSpan": 3,
+    "customLabel": "Kitchen",
+    "color": "#E0A030"
+  },
+  "states": {
+    "light.kitchen": {
+      "state": "on",
+      "attributes": {
+        "brightness": 166,
+        "supported_color_modes": [
+          "brightness"
+        ]
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 31.5,
+      "height": 48.75
+    },
+    "content": {
+      "x": 4.5,
+      "y": 9.5,
+      "width": 22.5,
+      "height": 34.75
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 22.5,
+      "height": 39.75
+    },
+    "low": false,
+    "parts": {
+      "icon": {
+        "width": 10.6382,
+        "height": 10.6382,
+        "keep": true
+      },
+      "name": {
+        "width": 25.0627,
+        "height": 8.26,
+        "size": 7
+      },
+      "state": {
+        "width": 27.4647,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "bl"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl",
+        "scale": 0.8
+      },
+      "name": {
+        "spot": "bl",
+        "scale": 1.5
+      },
+      "state": {
+        "spot": "ml",
+        "dy": 0.12,
+        "scale": 1.5
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl",
+          "scale": 2,
+          "hidden": false
+        },
+        "name": {
+          "spot": "bl",
+          "scale": 2
+        },
+        "state": {
+          "spot": "bl",
+          "scale": 2
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 4.5,
+          "y": 9.5,
+          "width": 9.3616,
+          "height": 9.3616
+        },
+        "scale": 0.88,
+        "spot": "tl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 4.5,
+          "y": 26.3351,
+          "width": 17.9425,
+          "height": 9.1461
+        },
+        "scale": 0.6533,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 4.5,
+          "y": 36.9812,
+          "width": 22.0552,
+          "height": 7.2688
+        },
+        "scale": 0.88,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

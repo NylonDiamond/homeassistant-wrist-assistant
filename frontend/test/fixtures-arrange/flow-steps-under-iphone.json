@@ -1,0 +1,171 @@
+{
+  "name": "flow-steps-under-iphone",
+  "about": "Two buttons under the words: three places in the room over them, the icon drawn as the key names it.",
+  "device": "iphone",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000128",
+    "entityId": "climate.den",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 5,
+    "customLabel": "Thermostat",
+    "color": "#E07B2C",
+    "tileControl": "steps"
+  },
+  "states": {
+    "climate.den": {
+      "state": "heat",
+      "attributes": {
+        "current_temperature": 71,
+        "temperature": 72,
+        "min_temp": 60,
+        "max_temp": 90,
+        "target_temp_step": 1
+      }
+    }
+  },
+  "face": "steps",
+  "zoom": 1.8537,
+  "input": {
+    "tile": {
+      "width": 96.5658,
+      "height": 79.3925
+    },
+    "content": {
+      "x": 11.9089,
+      "y": 4.7636,
+      "width": 72.748,
+      "height": 34.9327
+    },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 12.6177,
+        "height": 12.6177
+      },
+      "name": {
+        "width": 49.2761,
+        "height": 10.899,
+        "size": 9.0825
+      },
+      "state": {
+        "width": 23.8742,
+        "height": 17.6061,
+        "size": 14.6717
+      },
+      "note": {
+        "width": 34.6299,
+        "height": 10.899,
+        "size": 9.0825
+      }
+    },
+    "frame": {
+      "x": 7,
+      "y": 7,
+      "width": 82.5658,
+      "height": 65.3925
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "bl"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl",
+        "scale": 0.8
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "ml",
+        "dy": 0.12
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "bl"
+        },
+        "note": {
+          "spot": "bl"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 11.9089,
+          "y": 17.1829,
+          "width": 10.0942,
+          "height": 10.0942
+        },
+        "scale": 0.8,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 27.0031,
+          "y": 4.9683,
+          "width": 19.0994,
+          "height": 14.0849
+        },
+        "scale": 0.8,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 27.0031,
+          "y": 20.5532,
+          "width": 39.4209,
+          "height": 8.7192
+        },
+        "scale": 0.8,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "note": {
+        "rect": {
+          "x": 27.0031,
+          "y": 30.7724,
+          "width": 27.7039,
+          "height": 8.7192
+        },
+        "scale": 0.8,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

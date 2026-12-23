@@ -1,0 +1,134 @@
+{
+  "name": "flow-steps-stack",
+  "about": "A shade's buttons over and under the words: the room between them.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000129",
+    "entityId": "cover.left",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 4,
+    "rowSpan": 7,
+    "customLabel": "Left Shade",
+    "color": "#4A90E2",
+    "tileControl": "steps"
+  },
+  "states": {
+    "cover.left": {
+      "state": "open",
+      "attributes": {
+        "current_position": 70,
+        "supported_features": 15,
+        "device_class": "shade"
+      }
+    }
+  },
+  "face": "steps",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 66,
+      "height": 117.75
+    },
+    "content": {
+      "x": 3.3,
+      "y": 38.3925,
+      "width": 59.4,
+      "height": 40.965
+    },
+    "low": true,
+    "parts": {
+      "name": {
+        "width": 53.5104,
+        "height": 12.7811,
+        "size": 10.6509
+      },
+      "state": {
+        "width": 32.3648,
+        "height": 17.6969,
+        "size": 14.7474
+      }
+    },
+    "frame": {
+      "x": 5.94,
+      "y": 5.94,
+      "width": 54.12,
+      "height": 105.87
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "mc",
+      "state": "mc",
+      "note": "mc"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "hidden": true
+      },
+      "name": {
+        "spot": "bc"
+      },
+      "state": {
+        "spot": "mc",
+        "scale": 1.5
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "hidden": true
+        },
+        "name": {
+          "spot": "bc"
+        },
+        "state": {
+          "spot": "mc",
+          "scale": 1.9
+        },
+        "note": {
+          "spot": "bc"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "state": {
+        "rect": {
+          "x": 9.5355,
+          "y": 38.9042,
+          "width": 46.929,
+          "height": 25.6605
+        },
+        "scale": 1.45,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 6.2448,
+          "y": 66.0647,
+          "width": 53.5104,
+          "height": 12.7811
+        },
+        "scale": 1,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": false
+  }
+}

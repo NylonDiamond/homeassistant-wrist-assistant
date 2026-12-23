@@ -1,0 +1,149 @@
+{
+  "name": "flow-short-three-places",
+  "about": "The three places of a short tile: only the column of a spot counts.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-00000000011B",
+    "entityId": "light.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 12,
+    "rowSpan": 3,
+    "customLabel": "Kitchen",
+    "color": "#E0A030"
+  },
+  "states": {
+    "light.kitchen": {
+      "state": "on",
+      "attributes": {
+        "brightness": 166,
+        "supported_color_modes": [
+          "brightness"
+        ]
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 204,
+      "height": 48.75
+    },
+    "content": {
+      "x": 5.85,
+      "y": 2.25,
+      "width": 192.3,
+      "height": 44.25
+    },
+    "frame": {
+      "x": 4.5,
+      "y": 4.5,
+      "width": 195,
+      "height": 39.75
+    },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 12.2808,
+        "height": 12.2808
+      },
+      "name": {
+        "width": 36.4582,
+        "height": 11.6,
+        "size": 10
+      },
+      "state": {
+        "width": 27.4647,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
+    "spots": {
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
+      "note": "br"
+    },
+    "order": [
+      "name",
+      "state",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl"
+      },
+      "name": {
+        "spot": "mc"
+      },
+      "state": {
+        "spot": "br",
+        "scale": 1.5
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "mc"
+        },
+        "state": {
+          "spot": "br",
+          "scale": 1.5
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 5.85,
+          "y": 18.2346,
+          "width": 12.2808,
+          "height": 12.2808
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 83.7709,
+          "y": 18.575,
+          "width": 36.4582,
+          "height": 11.6
+        },
+        "scale": 1,
+        "spot": "mc",
+        "align": "center",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 156.9529,
+          "y": 13.875,
+          "width": 41.1971,
+          "height": 21
+        },
+        "scale": 1.5,
+        "spot": "mr",
+        "align": "trailing",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}

@@ -1,0 +1,147 @@
+{
+  "name": "flow-level-keeps-room",
+  "about": "A light at 5%: its value stands in the room 100% would need, at the right edge.",
+  "device": "watch",
+  "tile": {
+    "id": "A11A0000-0000-4000-8000-000000000117",
+    "entityId": "light.kitchen",
+    "gridCol": 0,
+    "gridRow": 0,
+    "colSpan": 6,
+    "rowSpan": 4,
+    "customLabel": "Kitchen",
+    "color": "#E0A030"
+  },
+  "states": {
+    "light.kitchen": {
+      "state": "on",
+      "attributes": {
+        "brightness": 13,
+        "supported_color_modes": [
+          "brightness"
+        ]
+      }
+    }
+  },
+  "face": "plain",
+  "zoom": 1,
+  "input": {
+    "tile": {
+      "width": 100.5,
+      "height": 66
+    },
+    "content": {
+      "x": 5.94,
+      "y": 9.5,
+      "width": 88.62,
+      "height": 50.56
+    },
+    "frame": {
+      "x": 5.94,
+      "y": 5.94,
+      "width": 88.62,
+      "height": 54.12
+    },
+    "low": false,
+    "parts": {
+      "icon": {
+        "width": 34.52,
+        "height": 34.52
+      },
+      "name": {
+        "width": 35.8039,
+        "height": 11.8,
+        "size": 10
+      },
+      "state": {
+        "width": 18.5129,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
+    "spots": {
+      "icon": "mc",
+      "name": "bc",
+      "state": "tl",
+      "note": "tr"
+    },
+    "order": [
+      "state",
+      "name",
+      "note"
+    ]
+  },
+  "arrange": {
+    "v": 1,
+    "parts": {
+      "icon": {
+        "spot": "tl"
+      },
+      "name": {
+        "spot": "bl"
+      },
+      "state": {
+        "spot": "tr"
+      }
+    },
+    "flow": {
+      "parts": {
+        "icon": {
+          "spot": "tl"
+        },
+        "name": {
+          "spot": "bl"
+        },
+        "state": {
+          "spot": "tr"
+        }
+      }
+    }
+  },
+  "expected": {
+    "parts": {
+      "icon": {
+        "rect": {
+          "x": 5.94,
+          "y": 9.5,
+          "width": 34.52,
+          "height": 34.52
+        },
+        "scale": 1,
+        "spot": "tl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 76.0471,
+          "y": 9.5,
+          "width": 18.5129,
+          "height": 14
+        },
+        "scale": 1,
+        "spot": "tr",
+        "align": "trailing",
+        "free": false,
+        "cut": false
+      },
+      "name": {
+        "rect": {
+          "x": 5.94,
+          "y": 48.26,
+          "width": 35.8039,
+          "height": 11.8
+        },
+        "scale": 1,
+        "spot": "bl",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      }
+    },
+    "dropped": [],
+    "full": true
+  }
+}
