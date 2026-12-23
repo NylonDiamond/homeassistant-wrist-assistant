@@ -173,8 +173,8 @@ function renderSize(host: TileSettingsHost, bench: ArrangeBenchTile, part: Arran
       field.value = String(percent);
       return;
     }
-    const next = bench.sized(part, want / 100);
-    const got = Math.round(((isFlowPart(part) ? next?.flow?.parts[part]?.scale : next?.parts[part]?.scale) ?? 1) * 100);
+    const { scale, arrange: next } = bench.sized(part, want / 100);
+    const got = Math.round(scale * 100);
     if (want > got + 2) host.uiState.set(ROOM_KEY, { part, layout: lookKey(encodeTileArrange(next)), most: got } satisfies NoRoom);
     else host.uiState.delete(ROOM_KEY);
     // The handle stays where the tile has room, not where the pointer went.
@@ -187,7 +187,7 @@ function renderSize(host: TileSettingsHost, bench: ArrangeBenchTile, part: Arran
   const name = partWords(bench.draw.tile, part);
   return html`<label class="lk-size"><span>Size</span>
       <input type="range" min=${least} max=${most} step="5" .value=${String(percent)} aria-label=${`Size of ${name}`} style=${rangeFill(percent, least, most)} ?disabled=${host.busy}
-        @input=${(e: Event) => set(e.target as HTMLInputElement, true)} @change=${() => host.endCoalesce()} @dblclick=${() => writeArrange(host, "scale", bench.sized(part, 1))} />
+        @input=${(e: Event) => set(e.target as HTMLInputElement, true)} @change=${() => host.endCoalesce()} @dblclick=${() => writeArrange(host, "scale", bench.sized(part, 1).arrange)} />
       <span class="lk-num"><input type="number" min=${least} max=${most} step="5" .value=${String(percent)} aria-label=${`Size of ${name} in percent`} ?disabled=${host.busy}
         @change=${(e: Event) => set(e.target as HTMLInputElement, false)} />%</span></label>
     ${full === undefined ? nothing : html`<p class="lk-room" role="status">There is only room for ${full}% here.</p>`}`;

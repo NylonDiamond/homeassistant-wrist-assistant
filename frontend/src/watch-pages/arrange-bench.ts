@@ -176,23 +176,18 @@ export class ArrangeBenchTile {
     return { asked, drawn: this.stage?.flow.parts[part]?.scale ?? asked, range: FLOW_SCALE_RANGE };
   }
 
-  /** The layout with a part at a size, no bigger than there is room for: the
-   * number stored is one that is drawn. */
-  sized(part: ArrangeStagePart, scale: number): TileArrange | undefined {
-    const [least, most] = this.size(part).range;
+  /** A part at a size, no bigger than there is room for: the size it gets,
+   * which is one that is drawn, and the layout with it. That is the tile's own
+   * while the size stays what it was, so asking for more than fits changes
+   * nothing. */
+  sized(part: ArrangeStagePart, scale: number): { scale: number; arrange: TileArrange | undefined } {
+    const { asked, range: [least, most] } = this.size(part);
     const want = Math.round(Math.min(most, Math.max(least, scale)) * 100) / 100;
-    if (!isFlowPart(part)) return withArrangePart(this.extraBase, part, (e) => ({ ...e, scale: want }));
+    if (!isFlowPart(part)) return { scale: want, arrange: want === asked ? this.stored : withArrangePart(this.extraBase, part, (e) => ({ ...e, scale: want })) };
     const asking = (to: number) => withFlowChange(this.start, { parts: { [part]: { scale: to } } });
-    if (want <= 1) return asking(want);
-    const room = this.with(asking(want))?.flow.parts[part]?.scale ?? want;
-    return asking(Math.max(1, Math.min(want, Math.ceil(room * 100 - 0.001) / 100)));
-  }
-
-  /** How large a part can be here, or its most. */
-  most(part: ArrangeStagePart): number {
-    const [, most] = this.size(part).range;
-    const next = this.sized(part, most);
-    return (isFlowPart(part) ? next?.flow?.parts[part]?.scale : next?.parts[part]?.scale) ?? most;
+    const room = want <= 1 ? want : this.with(asking(want))?.flow.parts[part]?.scale ?? want;
+    const got = want <= 1 ? want : Math.max(1, Math.min(want, Math.ceil(room * 100 - 0.001) / 100));
+    return { scale: got, arrange: got === asked ? this.stored : asking(got) };
   }
 
   /** Whether a text is drawn bold, and the layout with it the other way. The

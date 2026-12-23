@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ARRANGE_GRID, type ArrangeSnapInput, snappedArrangePart } from "../src/watch-pages/arrange-snap.js";
+import {
+  ARRANGE_GRID, type ArrangeSnapInput, type FlowHold, flowAim, flowFits, flowIsLoose, flowPin, flowStack, flowStep, flowTidy, flowTurn, flowZones,
+  snappedArrangePart, withFlowChange,
+} from "../src/watch-pages/arrange-snap.js";
 import { arrangePartRect } from "../src/watch-pages/one-look/arrange.js";
 
 const TILE = { width: 180, height: 120 };
@@ -111,5 +114,125 @@ describe("where a dragged part lands", () => {
     expect(name(-atLeft).entry.dx).toBeUndefined();
     expect(name(500).entry.spot).toBe("br");
     expect(name(0).entry.spot).toBe("bc");
+  });
+});
+
+// ── the parts of a flow ──────────────────────────────────────────────────
+
+/** A tile of 120 by 120: the icon top left, the value over the name at the
+ * bottom left. */
+const HELD: FlowHold = {
+  size: { width: 120, height: 120 }, content: { x: 9, y: 9, width: 102, height: 102 }, low: false,
+  parts: {
+    icon: { spot: "tl", rect: { x: 9, y: 9, width: 24, height: 24 } },
+    state: { spot: "bl", rect: { x: 9, y: 80, width: 40, height: 14 } },
+    name: { spot: "bl", rect: { x: 9, y: 96, width: 60, height: 14 } },
+  },
+  name: (part) => ({ icon: "the icon", name: "the name", state: "the value", note: "the detail" })[part],
+};
+const LOW: FlowHold = {
+  ...HELD, size: { width: 160, height: 40 }, content: { x: 6, y: 4, width: 148, height: 32 }, low: true,
+  parts: {
+    icon: { spot: "tl", rect: { x: 6, y: 8, width: 24, height: 24 } },
+    name: { spot: "tl", rect: { x: 36, y: 5, width: 60, height: 14 } },
+    state: { spot: "tl", rect: { x: 36, y: 21, width: 40, height: 14 } },
+  },
+};
+
+describe("where a held part would go", () => {
+  it("has nine places, and three on a short tile", () => {
+    expect(flowZones(HELD).map((z) => z.spot)).toEqual(["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"]);
+    expect(flowZones(LOW).map((z) => z.spot)).toEqual(["ml", "mc", "mr"]);
+  });
+
+  it("goes to the place under the pointer and says it in words", () => {
+    expect(flowAim(HELD, "icon", 100, 15)).toEqual({ say: "Put it in the top right", spot: "tr", change: { parts: { icon: { spot: "tr", dx: undefined, dy: undefined } } } });
+    expect(flowAim(HELD, "icon", 60, 60).say).toBe("Put it in the middle");
+    expect(flowAim(HELD, "icon", 20, 20)).toEqual({ say: "Stays here", spot: "tl" });
+  });
+
+  it("trades with a part it is held over", () => {
+    const aim = flowAim(HELD, "icon", 40, 102);
+    expect(aim.say).toBe("Swap with the name");
+    expect(aim.change!.parts.icon).toMatchObject({ spot: "bl" });
+    expect(aim.change!.parts.name).toMatchObject({ spot: "tl" });
+    // In one stack the two trade turns, not places.
+    const turn = flowAim(HELD, "name", 20, 86);
+    expect(turn.say).toBe("Swap with the value");
+    expect(turn.change!.parts).toEqual({});
+    expect(turn.change!.order!.indexOf("name")).toBeLessThan(turn.change!.order!.indexOf("state"));
+  });
+
+  it("stacks above or under a part of the place, by where it is held", () => {
+    expect(flowAim(HELD, "icon", 30, 78).say).toBe("Above the value");
+    const under = flowAim(HELD, "icon", 30, 111);
+    expect(under.say).toBe("Under the name");
+    expect(under.change!.parts.icon).toMatchObject({ spot: "bl" });
+    // Last of its stack, the icon has to be named: a flow puts it first.
+    expect(under.change!.order!.slice(0, 3)).toEqual(["state", "name", "icon"]);
+    expect(flowAim(LOW, "state", 140, 20).say).toBe("Put it on the right");
+    expect(flowAim({ ...LOW, parts: { ...LOW.parts, icon: { spot: "tr", rect: { x: 130, y: 8, width: 24, height: 24 } } } }, "icon", 25, 38).say).toBe("Next to the name");
+  });
+
+  it("hides what is let go off the tile, but for the last part and one that waits", () => {
+    expect(flowAim(HELD, "icon", -20, 60)).toEqual({ say: "Let go to hide it", change: { parts: { icon: { hidden: true } } }, out: true });
+    expect(flowAim(HELD, "icon", -10, 60).out).toBeUndefined();
+    expect(flowAim({ ...HELD, parts: { icon: HELD.parts.icon! } }, "icon", -20, 60)).toEqual({ say: "The last part stays" });
+    expect(flowAim(HELD, "note", -20, 60)).toEqual({ say: "Drop it on the tile" });
+    expect(flowAim(HELD, "note", 100, 15).change!.parts.note).toMatchObject({ spot: "tr", hidden: false });
+  });
+
+  it("fits only when every part is still there and the held one is where it was put", () => {
+    const change = flowAim(HELD, "icon", 100, 15).change!;
+    const after = { low: false, parts: { icon: { spot: "tr" as const }, state: { spot: "bl" as const }, name: { spot: "bl" as const } } };
+    expect(flowFits(HELD, "icon", change, after)).toBe(true);
+    expect(flowFits(HELD, "icon", change, { ...after, parts: { icon: after.parts.icon, name: after.parts.name } })).toBe(false);
+    expect(flowFits(HELD, "icon", change, { ...after, parts: { ...after.parts, icon: { spot: "tl" } } })).toBe(false);
+    expect(flowFits(HELD, "icon", change, undefined)).toBe(false);
+  });
+});
+
+describe("the arrow keys on a part", () => {
+  it("go one place on, and first one turn on in a stack", () => {
+    expect(flowStep(HELD, "icon", "right")!.parts.icon).toMatchObject({ spot: "tc" });
+    expect(flowStep(HELD, "icon", "right", 1, 2)!.parts.icon).toMatchObject({ spot: "tr" });
+    expect(flowStep(HELD, "icon", "down")!.parts.icon).toMatchObject({ spot: "ml" });
+    expect(flowStep(HELD, "icon", "left")).toBeUndefined();
+    expect(flowStep(HELD, "icon", "up")).toBeUndefined();
+    const up = flowStep(HELD, "name", "up")!;
+    expect(up.parts).toEqual({});
+    expect(up.order!.indexOf("name")).toBeLessThan(up.order!.indexOf("state"));
+    expect(flowStep(HELD, "state", "up")!.parts.state).toMatchObject({ spot: "ml" });
+  });
+
+  it("move a part placed freely by points", () => {
+    const loose: FlowHold = { ...HELD, parts: { ...HELD.parts, icon: { ...HELD.parts.icon!, spot: "mc", dx: -0.325, dy: -0.325 } } };
+    expect(flowStep(loose, "icon", "right", 12)!.parts.icon).toEqual({ spot: "mc", dx: -0.225, dy: -0.325 });
+  });
+
+  it("turn a part in its stack, and none at its end", () => {
+    expect(flowStack(HELD, "bl")).toEqual(["state", "name"]);
+    expect(flowTurn(HELD, "state", 1)!.order!.indexOf("state")).toBeGreaterThan(flowTurn(HELD, "state", 1)!.order!.indexOf("name"));
+    expect(flowTurn(HELD, "state", -1)).toBeUndefined();
+    expect(flowTurn(LOW, "icon", 1)).toBeUndefined();
+  });
+});
+
+describe("Place freely", () => {
+  it("pins every part right where it is, and lets each go back to the place it is nearest to", () => {
+    const pin = flowPin(HELD);
+    expect(pin.parts.icon).toEqual({ spot: "mc", dx: -0.325, dy: -0.325 });
+    const loose: FlowHold = { ...HELD, parts: Object.fromEntries(Object.entries(HELD.parts).map(([p, v]) => [p, { ...v, ...pin.parts[p as "icon"] }])) as FlowHold["parts"] };
+    expect(flowIsLoose(HELD)).toBe(false);
+    expect(flowIsLoose(loose)).toBe(true);
+    expect(flowTidy(loose).parts.icon).toEqual({ spot: "tl", dx: undefined, dy: undefined });
+    expect(Object.keys(flowTidy(loose, ["name"]).parts)).toEqual(["name"]);
+  });
+
+  it("writes the flow and the plainer parts beside it, a key given as undefined gone", () => {
+    const a = withFlowChange(undefined, { parts: { icon: { spot: "mc", dx: 0.2 } } });
+    expect(a.flow!.parts.icon).toEqual({ spot: "mc", dx: 0.2 });
+    expect(a.parts.icon).toMatchObject({ spot: "mc", dx: 0.2 });
+    expect(withFlowChange(a, { parts: { icon: { spot: "tr", dx: undefined } } }).flow!.parts.icon).toEqual({ spot: "tr" });
   });
 });

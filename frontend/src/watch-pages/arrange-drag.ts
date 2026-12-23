@@ -318,13 +318,12 @@ export function partSizeDrag(host: TileSettingsHost, bench: ArrangeBenchTile, pa
   return {
     part, carry: {}, takesFree: false,
     to(at) {
-      const arrange = bench.sized(part, drawn * (1 + (2 * (at.x - from.x + at.y - from.y)) / reach));
-      const size = isFlowPart(part) ? arrange?.flow?.parts[part]?.scale : arrange?.parts[part]?.scale;
-      const words = `${Math.round((size ?? 1) * 100)}%`;
+      const { scale: size, arrange } = bench.sized(part, drawn * (1 + (2 * (at.x - from.x + at.y - from.y)) / reach));
+      const words = `${Math.round(size * 100)}%`;
       if (words !== shown) {
         shown = words;
         next = { arrange };
-        host.uiState.set(SIZING_KEY, size ?? 1);
+        host.uiState.set(SIZING_KEY, size);
         tryArrange(host, arrange);
       }
       return words;
