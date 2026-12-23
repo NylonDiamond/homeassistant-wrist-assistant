@@ -22,6 +22,7 @@ import { moveControlWorks, moveNewSize } from "./page-moves.js";
 import { keepTileLook, resolveTileStyles } from "./page-styles.js";
 import type { WatchPagesNote } from "./save-note.js";
 import { watchTileControl } from "./tile-control-model.js";
+import { watchOnceTile } from "./tile-new.js";
 
 const COLUMNS = 12;
 
@@ -232,21 +233,11 @@ export function pickedTiles(page: WatchPage, tileIds: readonly string[]): WatchP
   return watchPageTiles(page).filter((t) => tileIds.some((id) => sameWatchId(id, t.id)));
 }
 
-/** Tiles two of which on a page are nothing odd: a line, room, or something
- * made by hand. Any other is on a page once. */
-const MANY_ON_A_PAGE: ReadonlySet<string> = new Set(["divider", "spacer", "template", "designer", "point_control", "multicam", "music_hub"]);
-
-/** Whether a page has a tile for the same thing. */
-export function pageHasTile(page: WatchPage, tile: WatchPageTile): boolean {
-  const entityId = tileEntityId(tile);
-  return !MANY_ON_A_PAGE.has(tileKind(entityId)) && watchPageTiles(page).some((t) => tileEntityId(t).toUpperCase() === entityId.toUpperCase());
-}
-
 export interface CopiedTiles {
   page: WatchPage;
   /** The new tiles' ids, in the order they were put. */
   added: string[];
-  /** How many of the tiles the page had already. */
+  /** How many of the tiles the page had already and holds once only. */
   there: number;
   leftOut: LeftOutTile[];
 }
@@ -256,8 +247,8 @@ export interface CopiedTiles {
  * looks as the tile does on its own page: what that page's looks give it goes
  * with it, and where `target` has other looks the tile keeps its own
  * (`keepTileLook`). It has the size a new tile of its kind has there, ids of
- * its own, and no group. A tile the page has already, one the kind cannot draw,
- * and one that opens a page the kind has not are left out.
+ * its own, and no group. A tile the page has already and holds once only
+ * (`watchOnceTile`), one the kind cannot draw, and one that opens a page the kind has not are left out.
  */
 export function copyTilesToPage(source: WatchPage, tileIds: readonly string[], target: WatchPage, kind: DeviceKind, options: OtherKindOptions = {}): CopiedTiles {
   const out: CopiedTiles = { page: target, added: [], there: 0, leftOut: [] };
@@ -267,7 +258,7 @@ export function copyTilesToPage(source: WatchPage, tileIds: readonly string[], t
       out.leftOut.push({ name: nameOfTile(tile, options), why });
       continue;
     }
-    if (pageHasTile(out.page, tile)) {
+    if (watchOnceTile(out.page, tileEntityId(tile)) !== undefined) {
       out.there += 1;
       continue;
     }
@@ -291,7 +282,7 @@ export interface TileTarget {
   name: string;
   /** "On 2 watches", a device's name, or why it cannot be picked. */
   where: string;
-  /** Every tile is on it already, or it draws no tiles. */
+  /** Every tile is on it already and may be there once only. */
   off: boolean;
 }
 
@@ -311,7 +302,7 @@ export function tileTargets(library: Library, kind: DeviceKind, tiles: readonly 
   return pagesOfKind(library, kind)
     .filter((p) => !isJsonObject((p.item as WatchPage).dynamicConfig) && (p.item as WatchPage).mapPage !== true)
     .map((p) => {
-      const has = tiles.length > 0 && tiles.every((t) => pageHasTile(p.item as WatchPage, t));
+      const has = tiles.length > 0 && tiles.every((t) => watchOnceTile(p.item as WatchPage, tileEntityId(t)) !== undefined);
       return { itemId: p.id, name: p.name, off: has, where: has ? "Already there" : shownOnText(p.owners, devices) };
     });
 }

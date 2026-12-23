@@ -116,7 +116,7 @@ export const addTileStyles = css`
   .at-mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--wa-muted); }
   .at-mark > svg.ui-icon { width: 13px; height: 13px; }
   button.at-row:hover .at-mark { color: var(--wa-ink); }
-  /* On the page: a check. Pointed at, the check says a click takes it out. */
+  /* Added this visit: a check. A click takes it out. */
   button.at-row.on { border-color: color-mix(in srgb, var(--at-green) 45%, var(--wa-line)); background: color-mix(in srgb, var(--at-green) 7%, var(--wa-raised, var(--wa-card))); }
   :is(button.at-row.on, button.at-page.on) .at-mark { background: var(--at-go); color: var(--at-on-go); }
   .at-mark > svg.ui-icon.tick { width: 12px; height: 12px; }

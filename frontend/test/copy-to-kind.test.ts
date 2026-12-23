@@ -124,8 +124,18 @@ describe("tiles on a page of the other kind", () => {
     expect(tileGeometry(copy!)).toMatchObject({ col: 6, row: 0 });
   });
 
-  it("skips one that is there and one the watch cannot show", () => {
-    const made = copyTilesToPage(from, ["1", "2", "3"], there, "watch");
+  it("puts a device there again that is there already, and leaves the tile it has alone", () => {
+    const made = copyTilesToPage(from, ["3"], there, "watch");
+    const tiles = watchPageTiles(made.page);
+    expect(tiles.map(tileEntityId)).toEqual(["light.hall", "light.hall"]);
+    expect(tiles[0]).toBe(watchPageTiles(there)[0]);
+    expect(made).toMatchObject({ added: [tiles[1]!.id], there: 0 });
+    expect(new Set(tiles.map((t) => t.id)).size).toBe(2);
+  });
+
+  it("skips one a page holds once that is there, and one the watch cannot show", () => {
+    const house = tile("4", "house.hush", 0, 0);
+    const made = copyTilesToPage(page([...watchPageTiles(from).slice(0, 2), house]), ["1", "2", "4"], page([tile("9", "house.hush", 0, 0)]), "watch");
     expect(made.added).toHaveLength(1);
     expect(made).toMatchObject({ there: 1, leftOut: [{ name: "Map", why: "tile" }] });
     expect(copiedTilesText({ ok: true, itemId: "x", pageName: "Kitchen", ...made }, "3 tiles")).toBe("1 tile is on Kitchen too.");
@@ -142,12 +152,16 @@ describe("tiles on a page of the other kind", () => {
   });
 
   it("offers the kind's pages, one that has them off, and none that fills itself", () => {
-    const lib = libraryOf(kindSummary());
-    const targets = tileTargets(lib, "watch", [tile("1", "light.hall", 0, 0)], DEVICES);
+    const held = kindSummary();
+    (held.pages[LIGHTS]!.item as unknown as { items: object[] }).items.push(tile("H", "house.hush", 6, 0));
+    const lib = libraryOf(held);
+    const targets = tileTargets(lib, "watch", [tile("1", "house.hush", 0, 0)], DEVICES);
     expect(targets.map((t) => t.itemId)).not.toContain(SMART);
     expect(targets.map((t) => t.itemId)).not.toContain(PAGE1_PHONE);
     expect(targets.find((t) => t.itemId === LIGHTS)).toMatchObject({ off: true, where: "Already there" });
-    expect(tileTargets(lib, "watch", [tile("1", "light.new", 0, 0)], DEVICES).find((t) => t.itemId === LIGHTS)).toMatchObject({ off: false, where: "Chen Watch" });
+    expect(tileTargets(lib, "watch", [tile("1", "light.hall", 0, 0)], DEVICES).find((t) => t.itemId === LIGHTS)).toMatchObject({ off: false, where: "Chen Watch" });
+    // One of several can still go.
+    expect(tileTargets(lib, "watch", [tile("1", "house.hush", 0, 0), tile("2", "light.hall", 0, 0)], DEVICES).find((t) => t.itemId === LIGHTS)).toMatchObject({ off: false });
   });
 
   it("are saved on the page as it is now, and again when somebody saved in between", async () => {

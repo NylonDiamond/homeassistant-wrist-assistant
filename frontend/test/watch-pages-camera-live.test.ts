@@ -62,13 +62,13 @@ describe("the Add tile list", () => {
     expect(watchHiddenCameraIds(ROWS, { [HD]: {} }).size).toBe(0);
   });
 
-  it("drops them from the pool unless on the page or kept", () => {
+  it("drops them from the pool unless on the page", () => {
     const hass = { states: Object.fromEntries(Object.keys(states).map((id) => [id, { entity_id: id, state: "idle", attributes: {} }])) } as unknown as Parameters<typeof watchAddPool>[0]["hass"];
     const hidden = watchHiddenCameraIds(ROWS, states);
-    const ids = (onPage: string[], keep: string[]) =>
-      watchAddPool({ hass, onPage: new Set(onPage), keep: new Set(keep), hidden }).candidates.map((c) => c.entityId).sort();
-    expect(ids([], [])).toEqual(["camera.garage", SD].sort());
-    expect(ids([], [HD])).toEqual(["camera.garage", HD, SD].sort());
+    const ids = (onPage: string[]) =>
+      watchAddPool({ hass, onPage: new Set(onPage), hidden }).candidates.map((c) => c.entityId).sort();
+    expect(ids([])).toEqual(["camera.garage", SD].sort());
+    expect(ids([HD])).toEqual(["camera.garage", HD, SD].sort());
   });
 });
 

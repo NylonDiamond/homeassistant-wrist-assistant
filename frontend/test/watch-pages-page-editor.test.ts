@@ -1151,16 +1151,15 @@ describe("picking several tiles", () => {
     expect(draft().canUndo).toBe(false);
   });
 
-  it("copies the picked tiles that may be copied, in one step, and picks the copies", () => {
+  it("copies the picked tiles, in one step, and picks the copies", () => {
     const { el, click, draft, ids, call } = picker("T-GAP");
-    // A second light has nowhere to go; the spacer copies.
     click("T-BOTTOM", { metaKey: true });
     call("duplicateTile");
-    expect(ids()).toHaveLength(5);
-    const copy = ids()[4]!;
-    expect(copy).not.toBe("T-GAP");
-    expect(el.selectedTileId).toBe(copy);
-    expect((el.multi as ReadonlySet<string>).size).toBe(0);
+    expect(ids()).toHaveLength(6);
+    const copies = ids().slice(4);
+    expect(new Set(ids()).size).toBe(6);
+    expect(copies).toContain(el.selectedTileId);
+    expect(new Set(el.multi as ReadonlySet<string>)).toEqual(new Set(copies));
     draft().undo();
     expect(ids()).toHaveLength(4);
     expect(draft().canUndo).toBe(false);
@@ -1312,7 +1311,7 @@ describe("the ··· menu", () => {
     expect(menuOf(text)).toMatch(/class="row pe-menu-over"[^>]*>Copy to my iPhone…</);
   });
 
-  it("offers Duplicate and Delete for the selected tile only, and Duplicate only where the copy may go", () => {
+  it("offers Duplicate and Delete for the selected tile only, a device's too", () => {
     const menu = (id?: string) => {
       const { el, whole } = editor(id);
       el.topMenuOpen = true;
@@ -1321,13 +1320,11 @@ describe("the ··· menu", () => {
     const none = menu();
     expect(none).toContain(`?disabled=true title=Select a tile to duplicate it.`);
     expect(none).toMatch(/<button class="row pe-menu-del" role="menuitem" \?disabled=true/);
-    // A spacer may repeat on a page: it copies.
     const gap = menu("T-GAP");
     expect(gap).toContain(`?disabled=false title=Duplicate tile`);
     expect(gap).toMatch(/<button class="row pe-menu-del" role="menuitem" \?disabled=false/);
-    // A page holds one tile per light: a second one has nowhere to go.
     const light = menu("T-BOTTOM");
-    expect(light).toContain(`?disabled=true title=This page already has a tile for that entity.`);
+    expect(light).toContain(`?disabled=false title=Duplicate tile`);
     expect(light).toContain(`title=Remove tile (Delete or Backspace)`);
   });
 

@@ -290,7 +290,7 @@ export class EditorMoves {
     if (this.host.busy || this.host.editingOff(page)) return `Turn off ${this.host.viewName} to copy a tile.`;
     const refusal = watchAddRefusal(document, watchPageId(page), tileEntityId(duplicateOfTile(tile)));
     if (refusal === undefined) return undefined;
-    return refusal === "onPage" ? "This page already has a tile for that entity." : "This page takes no more tiles.";
+    return refusal === "onPage" ? "A page holds this tile once only." : "This page takes no more tiles.";
   }
 
   /** Copy the tile named, or every picked one that may be copied, onto the page

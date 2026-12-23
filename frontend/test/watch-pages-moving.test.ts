@@ -540,12 +540,46 @@ describe("Delete, Duplicate and Add a tile", () => {
     expect(e.el.selectedTileId).toBe(copy);
     expect(e.boxes()[copy]!.slice(2)).toEqual([6, 2]);
     expect(e.toast()?.text).toContain("duplicated");
-    // A second tile for the same light is no copy.
+  });
+
+  it("copies a device's tile with its look and settings under an id of its own, and picks, moves and undoes it by that id", () => {
+    const look = { color: "#112233", icon: "lamp.desk", dimWhenOff: true, tileControl: "slider", groupId: "G" };
+    const e = editor([tile("LAMP", "light.lamp", [0, 0, 6, 4], look), HALL[2]!]);
     e.call("selectTile", "LAMP");
+    const page = () => e.call("currentPage") as WatchPage;
+    expect(e.call("duplicateRefusal", page(), watchPageTiles(page())[0])).toBeUndefined();
+    const before = e.draft().document;
+    expect(e.key("d", { metaKey: true })).toBe(true);
+    const [lamp, , copy] = watchPageTiles(e.page());
+    const { groupId: _group, ...kept } = look;
+    expect(copy).toMatchObject({ entityId: "light.lamp", customLabel: "LAMP", ...kept });
+    expect(copy).not.toHaveProperty("groupId");
+    expect(copy!.id).not.toBe("LAMP");
+    const id = String(copy!.id);
+    expect(e.picked()).toEqual([id]);
+    expect(e.toast()?.text).toBe("LAMP duplicated");
+    // The look of one is its own.
+    e.call("edit", editTile(e.draft().document, PAGE, id, (t) => ({ ...t, color: "#445566" })));
+    expect(watchPageTiles(e.page()).map((t) => t.color)).toEqual(["#112233", undefined, "#445566"]);
+    expect(watchPageTiles(e.page())[0]).toBe(lamp);
+    // Delete takes the picked one, not the first of its device.
+    expect(e.key("Backspace")).toBe(true);
+    expect(watchPageTiles(e.page()).map((t) => t.id)).toEqual(["LAMP", "HEAT"]);
+    while (e.draft().canUndo) e.call("undo");
+    expect(e.draft().document).toBe(before);
+  });
+
+  it("copies several devices at once, and leaves one a page holds once", () => {
+    const e = editor([...HALL.slice(0, 2), tile("HUSH", "house.hush", [0, 4, 6, 4])]);
+    e.call("setPick", ["LAMP", "FAN", "HUSH"], "LAMP");
+    e.call("duplicateTile");
+    expect(watchPageTiles(e.page()).map((t) => t.entityId)).toEqual(["light.lamp", "fan.fan", "house.hush", "light.lamp", "fan.fan"]);
+    expect(e.toast()?.text).toBe("2 tiles duplicated");
+    e.call("selectTile", "HUSH");
     const before = e.draft().document;
     e.key("d", { metaKey: true });
     expect(e.draft().document).toBe(before);
-    expect(e.toast()?.text).toBe("This page already has a tile for that entity.");
+    expect(e.toast()?.text).toBe("A page holds this tile once only.");
   });
 
   it("puts a tile added from a dashed spot in that spot, and the next one where it fits", () => {
@@ -860,20 +894,65 @@ function adding(items: unknown[] = HALL, more: object = {}, kind: "watch" | "iph
     on(name, "pointerdown")({ button: 0, isPrimary: true, pointerId: 7, pointerType: "mouse", clientX: 900, clientY: 40, currentTarget: null });
     e.move(to);
   };
-  return { ...e, view, on, click, point, find, keyIn, names, checked, has, carry };
+  /** The view leaves the page, as when it closes. */
+  const uiEnd = () => (e.el.uiState as Map<string, unknown>).set("addTile:ended", true);
+  return { ...e, uiEnd, view, on, click, point, find, keyIn, names, checked, has, carry };
 }
 
 describe("Add a tile", () => {
-  it("lists the page's room first, then the others on their floors, without what the page has", () => {
+  it("lists the page's room first, then the others on their floors, and says which the page has", () => {
     const e = adding();
-    expect(e.names()).toEqual(["New Light", "Shade", "FAN", "Spot", "Far"]);
+    expect(e.names()).toEqual(["New Light", "Shade", "FAN", "Spot", "Far", "Lamp"]);
     const { text } = e.view();
     expect(text).toMatch(/Hall<\/b><span>Suggested for this page<\/span>[\s\S]*Downstairs[\s\S]*Kitchen<\/b>/);
     expect(text).toContain('<span class="at-row-sub">Unavailable</span>');
     e.find("lamp");
-    // The search finds what the page has too, checked.
+    // What the page has from before says so, and is not checked: its plus adds another.
     expect(e.names()).toEqual(["Lamp"]);
+    expect(e.checked()).toEqual([]);
+    expect(e.view().text).toContain('<span class="at-row-sub">On this page · light.lamp</span>');
+  });
+
+  it("adds another of a device the page has, and a second click takes out only that one", () => {
+    const e = adding();
+    const before = e.boxes();
+    const lamps = () => watchPageTiles(e.page()).filter((t) => t.entityId === "light.lamp").map((t) => String(t.id));
+    const old = watchPageTiles(e.page())[0];
+    e.point("Lamp");
+    vi.advanceTimersByTime(100);
+    expect(e.body()).toContain("Previewing Lamp");
+    e.click("Lamp");
+    expect(lamps()).toHaveLength(2);
     expect(e.checked()).toEqual(["Lamp"]);
+    expect(e.view().text).not.toContain("On this page");
+    expect(e.view().text).toContain("1 tile added.");
+    const added = lamps()[1]!;
+    expect(e.picked()).toEqual([added]);
+    // Its name needs no room: it is the same device.
+    expect(watchPageTiles(e.page()).at(-1)!.customLabel).toBe("Lamp");
+    e.click("Lamp");
+    expect(lamps()).toEqual(["LAMP"]);
+    expect(watchPageTiles(e.page())[0]).toBe(old);
+    expect(e.boxes()).toEqual(before);
+    expect(e.view().text).toContain("On this page");
+    // The next visit knows both from before, and adds a third.
+    e.click("Lamp");
+    e.el.addTileOpen = false;
+    e.uiEnd();
+    e.call("openAddTile");
+    expect(e.checked()).toEqual([]);
+    e.click("Lamp");
+    expect(lamps()).toHaveLength(3);
+    e.click("Lamp");
+    expect(lamps()).toHaveLength(2);
+  });
+
+  it("drags a second tile of a device onto the page", () => {
+    const e = adding();
+    e.carry("Lamp", [9, 10]);
+    e.up([9, 10]);
+    const lamps = watchPageTiles(e.page()).filter((t) => t.entityId === "light.lamp");
+    expect(lamps.map((t) => e.boxes()[String(t.id)])).toEqual([[0, 0, 6, 4], [6, 8, 6, 4]]);
   });
 
   it("checks a row that was added, keeps it, and takes the tile out by a second click, the page as it was", () => {
@@ -909,8 +988,12 @@ describe("Add a tile", () => {
     e.keyIn("Enter");
     expect(e.has("cover.shade")).toBe(true);
     expect(e.view().text).toMatch(/id="at-search"[\s\S]*\.value=(?!s)/);
+    // One on the page from before is added again, and only once a visit.
     e.find("lamp");
+    e.keyIn("Enter");
+    expect(watchPageTiles(e.page()).filter((t) => t.entityId === "light.lamp")).toHaveLength(2);
     const document = e.draft().document;
+    e.find("lamp");
     e.keyIn("Enter");
     expect(e.draft().document).toBe(document);
     // A kind whose name starts with it comes before a device that only holds it.

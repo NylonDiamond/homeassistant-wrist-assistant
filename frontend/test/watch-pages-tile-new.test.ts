@@ -22,7 +22,7 @@ import {
   watchAddRefusal,
   watchAddThemeOf,
   watchAddableDomain,
-  watchAddableEntityIds,
+  watchOnceTile,
   watchCalendarColor,
   watchEntityAddFromHass,
   watchEntityDefaults,
@@ -269,13 +269,6 @@ describe("what can be added", () => {
     expect(watchAddableDomain("persistent_notification.x")).toBeUndefined();
   });
 
-  it("lists entities not yet on the page with an addable domain", () => {
-    const page: WatchPage = { id: "P", items: [{ entityId: "light.a" }, { entityId: "spacer.X" }] };
-    const states = { "light.a": {}, "light.b": {}, "sun.sun": {}, "switch.c": {} };
-    expect(watchAddableEntityIds(page, states)).toEqual(["light.b", "switch.c"]);
-    expect(watchAddableEntityIds({ id: "P" }, states)).toEqual(["light.a", "light.b", "switch.c"]);
-  });
-
   it("lists link targets: not this page, not system pages, hidden only for a peek", () => {
     const document: WatchPagesDocument = {
       pages: [
@@ -342,10 +335,32 @@ describe("refusals", () => {
     expect(watchAddRefusal(document, "SS", "light.b")).toBe("systemPage");
     expect(watchAddRefusal(document, "DD", "light.b")).toBe("smartPage");
     expect(watchAddRefusal(document, "XX", "light.b")).toBe("badItems");
-    expect(watchAddRefusal(document, "AA", "light.a")).toBe("onPage");
+    expect(watchAddRefusal(document, "AA", "light.a")).toBeUndefined();
+    expect(watchAddRefusal({ pages: [{ id: "AA", items: [{ entityId: "house.hush" }] }] }, "AA", "house.hush")).toBe("onPage");
     expect(watchAddRefusal(document, "aa", "light.b")).toBeUndefined();
     expect(watchAddRefusal(document, "BB", "light.a")).toBeUndefined();
     expect(watchAddRefusal({}, "AA", "light.a")).toBe("noPage");
+  });
+
+  it("lets a device be on a page as often as a person adds it, each tile with its own id", () => {
+    let n = 0;
+    const add = (d: WatchPagesDocument) => addNewWatchTile(d, "AA", { kind: "entity", entityId: "light.a" }, { newId: () => `n-${n++}` });
+    const second = add(document);
+    const third = add(second.document);
+    expect([second.refusal, third.refusal]).toEqual([undefined, undefined]);
+    const items = (third.document.pages as WatchPage[])[0]!.items as WatchPageTile[];
+    expect(items.map((t) => [t.id, t.entityId])).toEqual([["T1", "light.a"], ["N-0", "light.a"], ["N-1", "light.a"]]);
+    expect(items[0]).toBe(((document.pages as WatchPage[])[0]!.items as WatchPageTile[])[0]);
+  });
+
+  it("holds the whole-house tiles and a floor's map once, and nothing else", () => {
+    const once = ["house.leaving", "house.hush", "house.lockup", "house.check", "home_map.F1"];
+    const many = ["light.a", "camera.a", "sensor.a", "assist.voice_hub", "speak_message.voice_hub", "http_action.A", "status_page.A", "multicam.A", "map.A", "some_new_kind.a"];
+    const page = { id: "AA", items: [...once, ...many].map((entityId) => ({ entityId })) } as unknown as WatchPage;
+    for (const id of once) expect(watchOnceTile(page, id)?.entityId, id).toBe(id);
+    for (const id of many) expect(watchOnceTile(page, id), id).toBeUndefined();
+    expect(watchOnceTile(page, "home_map.f1")?.entityId).toBe("home_map.F1");
+    expect(watchOnceTile(page, "home_map.F2")).toBeUndefined();
   });
 
   it("lets spacers, headers and links repeat", () => {
@@ -367,8 +382,8 @@ describe("refusals", () => {
     }
     const tile = newWatchHeaderTile({ newId: () => "x" });
     expect(addWatchTile(document, "SS", tile)).toBe(document);
-    const dup = newWatchEntityTile({ entityId: "light.a" }, undefined, { newId: () => "x" });
-    expect(addWatchTile(document, "AA", dup)).toBe(document);
+    const twice = { pages: [{ id: "AA", items: [{ entityId: "house.check" }] }] };
+    expect(addWatchTile(twice, "AA", newWatchEntityTile({ entityId: "house.check" }, undefined, { newId: () => "x" }))).toBe(twice);
   });
 });
 

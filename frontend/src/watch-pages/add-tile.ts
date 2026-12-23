@@ -76,7 +76,7 @@ import {
   hideOffer,
   offerEvents,
   sayWhy,
-  takeOutEntity,
+  takeOutOnce,
   visitWatch,
 } from "./add-tile-visit.js";
 import {
@@ -186,7 +186,7 @@ function homeMapOffer(view: AddTileView, floor: HomeMapFloor, floors: number): A
 }
 
 /** Whether an offer's tile is on the page and may be there once only: its card
- * then takes it out again, when this visit added it (`takeOutEntity`). */
+ * then takes it out again, when this visit added it (`takeOutOnce`). */
 function isThere(host: AddTileHost, offer: AddOffer): boolean {
   return watchAddRefusal(host.document, host.pageId, watchAddEntityId(offer.add())) === "onPage";
 }
@@ -194,7 +194,7 @@ function isThere(host: AddTileHost, offer: AddOffer): boolean {
 /** The handlers of a card or a short list's button that adds `offer`. */
 function eventsOf(host: AddTileViewHost, view: AddTileView, offer: AddOffer, after?: () => void) {
   return offerEvents(host, view, () => offer, () => isThere(host, offer), () => {
-    if (isThere(host, offer)) takeOutEntity(host, view, watchAddEntityId(offer.add()), offer.name ?? offer.label, offer.key);
+    if (isThere(host, offer)) takeOutOnce(host, view, offer);
     else if (addOffer(host, view, offer)) after?.();
   });
 }
@@ -635,7 +635,7 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
   const devices = addDevices(host, view, (searching) => (!searching || kinds.found.length === 0 ? undefined : watchAddKindFirst(view.query, kinds.found.map((k) => k.label), []) ? "" : "No device matches. The tiles that match are below."));
   const { searching } = devices;
   const kindFirst = searching && watchAddKindFirst(view.query, kinds.found.map((k) => k.label), devices.results);
-  const other = kinds.draw(searching && view.highlighted === undefined && (kindFirst || devices.results.every((c) => devices.onPage.has(c.entityId))));
+  const other = kinds.draw(searching && view.highlighted === undefined && (kindFirst || devices.results.every((c) => devices.added.has(c.entityId))));
   const find = renderAddSearch(host, view, devices, { first: kindFirst, press: kinds.found[0]?.press });
   const toOther = (e: Event) => {
     const root = (e.currentTarget as HTMLElement).getRootNode() as ShadowRoot;

@@ -6,10 +6,10 @@
 // Home Assistant hands the panel a new `hass` several times a second, each
 // with new state objects. Nothing in the list depends on a state's value, so
 // the pool is rebuilt only when what it is made of changes: the entity ids,
-// their friendly names, the registries the area comes from, the entity ids
-// on the page and the rows kept after an add (`WatchAddListCache`). A tick
-// then hands back the very same arrays, and the rows neither move nor lose
-// the highlight.
+// their friendly names and the registries the area comes from
+// (`WatchAddListCache`). A tick then hands back the very same arrays, and the
+// rows neither move nor lose the highlight. An add changes nothing either: a
+// device may be on a page more than once, so it stays in the list.
 //
 // Contract: app repo docs/page_editor_plan_2026-12.md ("Add tile").
 
@@ -42,18 +42,15 @@ export interface WatchAddCandidate extends EntityChoice {
 }
 
 /** One choice of the kind filter: its plain name and how many entities of
- * that kind can still be added. */
+ * that kind the home has. */
 export interface WatchAddKind {
   name: string;
   count: number;
 }
 
 export interface WatchAddPool {
-  /** Every entity that can still be added, and the kept rows, by name. */
+  /** Every entity that can be added, by name. */
   candidates: readonly WatchAddCandidate[];
-  /** The entities on the page already (not kept), so a search that finds
-   * only those can say so. */
-  onPage: readonly WatchAddCandidate[];
   /** The kinds among the candidates, by name. */
   kinds: readonly WatchAddKind[];
   /** Entities whose kind the watch has no tile for. */
@@ -67,13 +64,9 @@ export interface WatchAddPoolInput {
   };
   /** The entity ids of the page's tiles. */
   onPage: ReadonlySet<string>;
-  /** Entities added in this visit: they stay in the list, checked, until Done,
-   * so the row a person just used does not vanish from under the pointer and a
-   * second click on it takes the tile out again. */
-  keep: ReadonlySet<string>;
   /** Entities left out of the pool: a camera's other streams
    * (`watchHiddenCameraIds`), so each camera is one row. One on the page
-   * or kept still shows. */
+   * still shows. */
   hidden?: ReadonlySet<string>;
 }
 
@@ -83,15 +76,13 @@ function byName(a: WatchAddKind, b: WatchAddKind): number {
 
 /**
  * The pool: every entity in `states` whose domain the watch has a tile for
- * (`watchAddableDomain`) and that is not on the page yet, plus the kept
- * ones, as the panel's search builds its rows (`entityChoices`: friendly
- * name, else the id; the area from the registries; sorted by name). The
- * kinds count only what can still be added.
+ * (`watchAddableDomain`), on the page or not, as the panel's search builds its
+ * rows (`entityChoices`: friendly name, else the id; the area from the
+ * registries; sorted by name).
  */
 export function watchAddPool(input: WatchAddPoolInput): WatchAddPool {
-  const { hass, onPage, keep, hidden } = input;
+  const { hass, onPage, hidden } = input;
   const listed: Record<string, HassEntityState> = {};
-  const already: Record<string, HassEntityState> = {};
   const kindOf = new Map<string, string>();
   let leftOut = 0;
   // A frontend between connections can hand out a `hass` with no states yet.
@@ -102,22 +93,18 @@ export function watchAddPool(input: WatchAddPoolInput): WatchAddPool {
       leftOut += 1;
       continue;
     }
-    if (hidden?.has(id) === true && !onPage.has(id) && !keep.has(id)) continue;
+    if (hidden?.has(id) === true && !onPage.has(id)) continue;
     kindOf.set(id, tileKindPlural(addable.domain));
-    if (onPage.has(id) && !keep.has(id)) already[id] = state;
-    else listed[id] = state;
+    listed[id] = state;
   }
   // The lookup reads only the three registries.
   const areaOf = areaLookup(hass as HassLike);
   const withKind = (c: EntityChoice): WatchAddCandidate => ({ ...c, kind: kindOf.get(c.entityId) ?? "" });
   const candidates = entityChoices(listed, undefined, areaOf).map(withKind);
   const counts = new Map<string, number>();
-  for (const c of candidates) {
-    if (onPage.has(c.entityId)) continue;
-    counts.set(c.kind, (counts.get(c.kind) ?? 0) + 1);
-  }
+  for (const c of candidates) counts.set(c.kind, (counts.get(c.kind) ?? 0) + 1);
   const kinds = [...counts].map(([name, count]) => ({ name, count })).sort(byName);
-  return { candidates, onPage: entityChoices(already, undefined, areaOf).map(withKind), kinds, leftOut };
+  return { candidates, kinds, leftOut };
 }
 
 /**
@@ -146,14 +133,13 @@ export class WatchAddListCache {
   private ids: string[] = [];
   private names: unknown[] = [];
   private registries: readonly unknown[] = [];
-  private pageKey = "";
-  private keepKey = "";
+  private shownKey = "";
   private hidden: ReadonlySet<string> | undefined;
   private pool: WatchAddPool | undefined;
 
   /** The pool for this input: the last one when the entity ids, their
-   * friendly names, the registry objects, the page's entity ids and the
-   * kept rows are as they were. State values never count. */
+   * friendly names, the registry objects and the hidden ones the page shows
+   * are as they were. State values never count. */
   poolFor(input: WatchAddPoolInput): WatchAddPool {
     const { hass } = input;
     const ids: string[] = [];
@@ -163,12 +149,10 @@ export class WatchAddListCache {
       names.push(hass.states[id]?.attributes?.friendly_name);
     }
     const registries = [hass.entities, hass.devices, hass.areas];
-    const pageKey = [...input.onPage].sort().join("\n");
-    const keepKey = [...input.keep].sort().join("\n");
+    const shownKey = [...input.onPage].filter((id) => input.hidden?.has(id) === true).sort().join("\n");
     const same =
       this.pool !== undefined &&
-      pageKey === this.pageKey &&
-      keepKey === this.keepKey &&
+      shownKey === this.shownKey &&
       input.hidden === this.hidden &&
       sameItems(ids, this.ids) &&
       sameItems(names, this.names) &&
@@ -178,8 +162,7 @@ export class WatchAddListCache {
       this.ids = ids;
       this.names = names;
       this.registries = registries;
-      this.pageKey = pageKey;
-      this.keepKey = keepKey;
+      this.shownKey = shownKey;
       this.hidden = input.hidden;
     }
     return this.pool!;
@@ -234,10 +217,10 @@ export function watchAddStepTo(key: string, at: number, boxes: readonly { left: 
   return rows.filter(({ b }) => Math.abs(b.top - next) <= 1).reduce((a, x) => (off(x.b) < off(a.b) ? x : a)).i;
 }
 
-/** The device a plain Enter in the search adds: the first that is not on the
- * page. Enter never takes one out unless the arrow keys are on it. */
-export function watchAddFirstOpen(results: readonly EntityChoice[], onPage: ReadonlySet<string>): number {
-  return results.findIndex((c) => !onPage.has(c.entityId));
+/** The device a plain Enter in the search adds: the first this visit has not
+ * added. Enter never takes one out unless the arrow keys are on it. */
+export function watchAddFirstOpen(results: readonly EntityChoice[], added: ReadonlySet<string>): number {
+  return results.findIndex((c) => !added.has(c.entityId));
 }
 
 // ── app tiles ────────────────────────────────────────────────────────────
@@ -403,8 +386,12 @@ export function watchAddOnPageText(count: number, once: boolean): string {
   return once ? "On the page" : `${count} on the page`;
 }
 
-/** What a device's row says of itself to a screen reader once it is there. */
-export const WATCH_ADD_ON_PAGE_TEXT = "on this page";
+/** What a device's row says while the page holds a tile for it from before: its
+ * plus adds another. */
+export const WATCH_ADD_ON_PAGE_TEXT = "On this page";
+
+/** What a row this visit added says to a screen reader. */
+export const WATCH_ADD_ADDED_TEXT = "Added";
 
 /** Whether a kind comes before the devices in a search: its name starts with
  * what is typed, and no device's does ("spac" is a space). */
@@ -518,11 +505,11 @@ export function watchPhoneAdd(key: WatchPhoneAddKind): WatchTileAdd {
 // ── words ────────────────────────────────────────────────────────────────
 
 /** Why an add was refused, in plain words. `name` is what was being added,
- * for the entity already on the page. */
+ * for a tile a page holds once. */
 export function watchAddRefusalText(refusal: WatchAddRefusal, name?: string): string {
   switch (refusal) {
     case "onPage":
-      return name ? `${name} is already on this page.` : "That entity is already on this page.";
+      return name ? `${name} is already on this page.` : "That tile is already on this page.";
     case "smartPage":
       return "This page fills itself with tiles, so none can be added by hand.";
     case "mapPage":
@@ -567,34 +554,12 @@ export function watchAddMoreText(left: number, step = WATCH_ADD_ROWS): string {
   return next === left ? `Show ${left} more` : `Show ${next} more (${left} left)`;
 }
 
-/** The words when the list has no rows. `onPage` is what the same search
- * finds among the page's own entities: a person looking for a light that is
- * on the page already learns that it is, rather than that it does not
- * exist. `onPageCount` is how many addable entities the page holds, so an
- * empty pool can tell a full page from a home with nothing to add.
- * `device` is the device showing the page. */
-export function watchAddEmptyText(
-  query: string,
-  kind: string,
-  poolSize: number,
-  onPage: readonly { name: string }[] = [],
-  onPageCount?: number,
-  device: SettingDevice = "watch",
-): string {
-  if (poolSize === 0) {
-    // `onPageCount`, the entities of the pool on the page already: none at
-    // all means Home Assistant has nothing the watch has a tile for.
-    return onPageCount === 0
-      ? `Home Assistant has no entity the ${deviceNoun(device)} has a tile for.`
-      : `Every entity the ${deviceNoun(device)} has a tile for is on this page already.`;
-  }
-  if (query.trim() !== "" && onPage.length > 0) {
-    return onPage.length === 1
-      ? `${onPage[0]!.name} is already on this page.`
-      : `The ${onPage.length} entities that match are already on this page.`;
-  }
+/** The words when the list has no rows. `device` is the device showing the
+ * page. */
+export function watchAddEmptyText(query: string, kind: string, poolSize: number, device: SettingDevice = "watch"): string {
+  if (poolSize === 0) return `Home Assistant has no entity the ${deviceNoun(device)} has a tile for.`;
   // The kind's plain name is a plural ("Lights") for most kinds and not for
   // some ("Climate", "Weather"), so the words never put it in a sentence.
   if (query.trim() !== "") return kind === "" ? "Nothing matches that search." : "Nothing of that kind matches the search.";
-  return kind === "" ? "Nothing left to add." : "Nothing of that kind is left to add.";
+  return kind === "" ? "Nothing to add." : "There is nothing of that kind.";
 }

@@ -742,13 +742,24 @@ describe("adding a camera", () => {
     const loaded: string[] = [];
     Object.defineProperty(host, "loadImageSize", { value: async (url: string) => { loaded.push(url); return { width: 2560, height: 720 }; } });
     // As a click on the row does: the tile added, then the detection.
-    host.apply(addNewWatchTile(host.document, PAGE, { kind: "entity", ...watchEntityAddFromHass(host.hass, "camera.porch") }).document);
-    detectNewCameraRatio(host, "camera.porch");
+    const add = () => {
+      const added = addNewWatchTile(host.document, PAGE, { kind: "entity", ...watchEntityAddFromHass(host.hass, "camera.porch") });
+      host.apply(added.document);
+      return String(added.tile!.id);
+    };
+    detectNewCameraRatio(host, add());
     await new Promise((r) => setTimeout(r, 0));
     expect(loaded).toEqual(["/api/camera_proxy/camera.porch?token=t"]);
     const [tile] = tiles();
     expect(tile?.entityId).toBe("camera.porch");
     expect(Number(tile?.cameraAspectRatio)).toBeCloseTo(3.56, 2);
+    // The same camera again: the new tile is measured, the one from before stays.
+    Object.defineProperty(host, "loadImageSize", { value: async () => ({ width: 1600, height: 1200 }) });
+    detectNewCameraRatio(host, add());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(tiles()).toHaveLength(2);
+    expect(tiles()[0]).toBe(tile);
+    expect(Number(tiles()[1]?.cameraAspectRatio)).toBeCloseTo(1.33, 2);
   });
 });
 

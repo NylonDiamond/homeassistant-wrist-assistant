@@ -73,7 +73,7 @@ const REGISTRIES = {
 };
 
 function input(over: Partial<WatchAddPoolInput> = {}): WatchAddPoolInput {
-  return { hass: { states: HOME, ...REGISTRIES }, onPage: new Set(), keep: new Set(), ...over };
+  return { hass: { states: HOME, ...REGISTRIES }, onPage: new Set(), ...over };
 }
 
 /** A new `hass` as Home Assistant hands one over: every state a new object,
@@ -87,11 +87,12 @@ function ticked(from: Record<string, HassEntityState>): Record<string, HassEntit
 const ids = (rows: readonly { entityId: string }[]) => rows.map((r) => r.entityId);
 
 describe("the pool", () => {
-  it("offers every addable entity not on the page, by name, and counts the rest as left out", () => {
+  it("offers every addable entity, on the page or not, by name, and counts the rest as left out", () => {
     const pool = watchAddPool(input({ onPage: new Set(["light.kitchen"]) }));
     expect(ids(pool.candidates)).toEqual([
       "binary_sensor.back_door",
       "switch.kettle",
+      "light.kitchen",
       "sensor.kitchen_temperature",
       "light.no_name",
       "media_player.lounge",
@@ -99,7 +100,6 @@ describe("the pool", () => {
     ]);
     // `sun` and `group` have no tile on the watch.
     expect(pool.leftOut).toBe(2);
-    expect(ids(pool.onPage)).toEqual(["light.kitchen"]);
   });
 
   it("names each row's kind in the panel's plural, and takes the area from the registries", () => {
@@ -114,10 +114,10 @@ describe("the pool", () => {
     expect(byId.get("light.no_name")?.name).toBe("light.no_name");
   });
 
-  it("lists the kinds by name with how many can still be added", () => {
+  it("lists the kinds by name with how many the home has", () => {
     const pool = watchAddPool(input({ onPage: new Set(["light.porch"]) }));
     expect(pool.kinds).toEqual([
-      { name: "Lights", count: 2 },
+      { name: "Lights", count: 3 },
       { name: "Media players", count: 1 },
       { name: "On/off sensors", count: 1 },
       { name: "Sensors", count: 1 },
@@ -141,7 +141,6 @@ describe("the pool", () => {
         ]),
       },
       onPage: new Set(),
-      keep: new Set(),
     });
     expect(pool.kinds).toEqual([
       { name: "Dates and times", count: 1 },
@@ -162,16 +161,9 @@ describe("the pool", () => {
     expect(tileKindPlural("water_softener")).toBe("Water softener");
   });
 
-  it("keeps a row added during this search, without counting it", () => {
-    const pool = watchAddPool(input({ onPage: new Set(["light.kitchen"]), keep: new Set(["light.kitchen"]) }));
-    expect(ids(pool.candidates)).toContain("light.kitchen");
-    expect(pool.onPage).toEqual([]);
-    expect(pool.kinds.find((k) => k.name === "Lights")?.count).toBe(2);
-  });
-
   it("is empty for a home with nothing", () => {
-    const pool = watchAddPool({ hass: { states: {} }, onPage: new Set(), keep: new Set() });
-    expect(pool).toEqual({ candidates: [], onPage: [], kinds: [], leftOut: 0 });
+    const pool = watchAddPool({ hass: { states: {} }, onPage: new Set() });
+    expect(pool).toEqual({ candidates: [], kinds: [], leftOut: 0 });
   });
 });
 
@@ -203,7 +195,7 @@ describe("the rows of a search", () => {
 
   it("has no limit: the dialog pages through them itself", () => {
     const many = states(Array.from({ length: 500 }, (_, i) => st(`light.bulk_${String(i).padStart(3, "0")}`, "on")));
-    const big = watchAddPool({ hass: { states: many }, onPage: new Set(), keep: new Set() });
+    const big = watchAddPool({ hass: { states: many }, onPage: new Set() });
     expect(watchAddResults(big.candidates, "bulk", "")).toHaveLength(500);
   });
 });
@@ -230,21 +222,21 @@ describe("the cache", () => {
     expect(withLoft.candidates.find((c) => c.entityId === "light.attic")?.name).toBe("Loft");
   });
 
-  it("builds again when the page, the kept rows or a registry change", () => {
+  it("stays the same when a device is added, and builds again when a registry changes", () => {
     const cache = new WatchAddListCache();
     const pool = cache.poolFor(input());
-    const added = cache.poolFor(input({ onPage: new Set(["light.porch"]) }));
-    expect(added).not.toBe(pool);
-    const kept = cache.poolFor(input({ onPage: new Set(["light.porch"]), keep: new Set(["light.porch"]) }));
-    expect(kept).not.toBe(added);
-    expect(cache.poolFor(input({ onPage: new Set(["light.porch"]), keep: new Set(["light.porch"]) }))).toBe(kept);
+    expect(cache.poolFor(input({ onPage: new Set(["light.porch"]) }))).toBe(pool);
+    // One left out of the list shows once the page has it.
+    const hidden = new Set(["light.porch"]);
+    const without = cache.poolFor(input({ hidden }));
+    expect(ids(without.candidates)).not.toContain("light.porch");
+    expect(ids(cache.poolFor(input({ hidden, onPage: new Set(["light.porch"]) })).candidates)).toContain("light.porch");
     const areas = { kitchen: { name: "Galley" } };
     const moved = cache.poolFor(input({
       hass: { states: HOME, ...REGISTRIES, areas },
       onPage: new Set(["light.porch"]),
-      keep: new Set(["light.porch"]),
     }));
-    expect(moved).not.toBe(kept);
+    expect(moved).not.toBe(pool);
     expect(moved.candidates.find((c) => c.entityId === "light.kitchen")?.area).toBe("Galley");
   });
 
@@ -284,7 +276,7 @@ describe("paging and the highlight", () => {
     expect(watchAddStepTo("ArrowDown", 0, [])).toBe(-1);
   });
 
-  it("gives Enter the first that is not on the page, and never one that is", () => {
+  it("gives Enter the first this visit has not added, and never one it has", () => {
     const rows = ["a.a", "b.b", "c.c"].map((entityId) => ({ entityId })) as never[];
     expect(watchAddFirstOpen(rows, new Set(["a.a"]))).toBe(1);
     expect(watchAddFirstOpen(rows, new Set(["a.a", "b.b", "c.c"]))).toBe(-1);
@@ -312,7 +304,7 @@ describe("words", () => {
     for (const [code, text] of Object.entries(all)) {
       expect(watchAddRefusalText(code as WatchAddRefusal, "Kitchen")).toBe(text);
     }
-    expect(watchAddRefusalText("onPage")).toBe("That entity is already on this page.");
+    expect(watchAddRefusalText("onPage")).toBe("That tile is already on this page.");
   });
 
   it("counts the visit and the left out entities", () => {
@@ -332,15 +324,11 @@ describe("words", () => {
     expect(watchAddMoreText(46, 24)).toBe("Show 24 more (46 left)");
   });
 
-  it("says why the list is empty, naming an entity that is on the page already", () => {
-    expect(watchAddEmptyText("", "", 0)).toBe("Every entity the watch has a tile for is on this page already.");
+  it("says why the list is empty", () => {
+    expect(watchAddEmptyText("", "", 0)).toBe("Home Assistant has no entity the watch has a tile for.");
     expect(watchAddEmptyText("zz", "", 5)).toBe("Nothing matches that search.");
     expect(watchAddEmptyText("zz", "Lights", 5)).toBe("Nothing of that kind matches the search.");
-    expect(watchAddEmptyText("", "Lights", 5)).toBe("Nothing of that kind is left to add.");
-    expect(watchAddEmptyText("kitch", "", 5, [{ name: "Kitchen" }])).toBe("Kitchen is already on this page.");
-    expect(watchAddEmptyText("kitch", "", 5, [{ name: "A" }, { name: "B" }])).toBe(
-      "The 2 entities that match are already on this page.",
-    );
+    expect(watchAddEmptyText("", "Lights", 5)).toBe("There is nothing of that kind.");
   });
 
   it("never breaks a sentence with a dash", () => {
@@ -371,15 +359,9 @@ describe("the other kinds' words", () => {
 });
 
 describe("an empty list and an empty home", () => {
-  it("tells a full page from a home with nothing the watch has a tile for", () => {
-    expect(watchAddEmptyText("", "", 0, [], 0)).toBe("Home Assistant has no entity the watch has a tile for.");
-    expect(watchAddEmptyText("", "", 0, [], 3)).toBe("Every entity the watch has a tile for is on this page already.");
-    expect(watchAddEmptyText("", "", 0)).toBe("Every entity the watch has a tile for is on this page already.");
-  });
-
   it("builds an empty pool from a hass with no states yet", () => {
-    const pool = watchAddPool({ hass: { states: undefined } as never, onPage: new Set(), keep: new Set() });
-    expect(pool).toEqual({ candidates: [], onPage: [], kinds: [], leftOut: 0 });
+    const pool = watchAddPool({ hass: { states: undefined } as never, onPage: new Set() });
+    expect(pool).toEqual({ candidates: [], kinds: [], leftOut: 0 });
   });
 });
 

@@ -93,6 +93,70 @@ def adding(e: Editor) -> None:
     e.say(e.stored() == page, "undo of the adds is not the first page")
 
 
+def twice(e: Editor) -> None:
+    """A device the page has, added again, taken out again and duplicated."""
+    page = e.stored()
+    ids = lambda: [t["id"] for t in e.js("w.tiles()") if t["entity"] == SOFA]  # noqa: E731
+    first = ids()
+    open_add(e)
+    with e.quiet("pointing at a device on the page"):
+        row(e, SOFA).hover()
+        e.wait(300)
+        e.shot("on this page")
+    e.say("On this page" in row(e, SOFA).inner_text(), "the row does not say it is on the page")
+    with e.one_step("a second tile of a device"):
+        row(e, SOFA).click()
+        e.wait()
+        if ids() == first and e.there(".pe-stage-toast button"):
+            e.at(".pe-stage-toast button").click()
+            e.wait()
+    e.say(len(ids()) == 2, "the device is not there twice")
+    e.say(row(e, SOFA).get_attribute("aria-selected") == "true", "the row added is not checked")
+    e.check("there twice")
+    e.at(".at-box input").fill("")
+    e.wait()
+    e.shot("the list with one twice")
+    row(e, SOFA).click()
+    e.wait()
+    e.say(ids() == first, "a second click did not take out just the new tile")
+    e.check("taken out", shot=False)
+    close_add(e)
+
+    def alone(tile: str) -> None:
+        # On a phone the settings of the tile picked before lie over the page.
+        e.js("w.ed().selectTile(undefined)")
+        e.wait()
+        e.pick(tile)
+
+    alone(SOFA)
+    e.at(".pe-screen").focus()
+    with e.one_step("Cmd+D on a device"):
+        e.key("Meta+d")
+        e.wait()
+        if ids() == first and e.there(".pe-stage-toast button"):
+            e.at(".pe-stage-toast button").click()
+            e.wait()
+    e.say(len(ids()) == 2, f"Cmd+D made no copy: {e.toast()}")
+    copy = next(i for i in ids() if i not in first)
+    alone(copy)
+    e.say(e.js("w.ed().pickedIds()") == [copy], "a click on the copy picks another tile")
+    e.check("the copy picked")
+    e.js("w.ed().selectTile(undefined)")
+    e.wait()
+    e.carry(copy, *middle(e.box(PLAYER)), shot="the copy held")
+    e.check("the copy moved")
+    alone(copy)
+    open_sheet(e)
+    dup = e.at(".pe-strip-dup")
+    e.say(dup.is_enabled(), "Duplicate is off for a device")
+    dup.scroll_into_view_if_needed()
+    e.shot("duplicate in the tile's settings")
+    e.saved_up()
+    e.say(e.js("w.saved()")["page"].count(SOFA) >= 2, "the copy is not saved")
+    e.undo_all()
+    e.say(e.stored() == page, "undo of the second tile is not the first page")
+
+
 def moving(e: Editor) -> None:
     page = e.stored()
     was_a, was_t = e.place(SOFA), e.place(TV)
@@ -543,7 +607,7 @@ def open_sheet(e: Editor) -> None:
         e.wait(450)
 
 
-WALKS = [adding, moving, pulling, several, page_bar, looks, parts, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page]
+WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page]
 # The walks that open another page than Lounge, or the Pages tab.
 OPENS = {"special_tiles": {"iphone": "page=iPhone extras", "watch": "page=Special tiles"}, "auto_page": {"watch": "page=Openings"}, "new_page": {"iphone": "board"}}
 SEES = {"new_page": "wa-all-pages button", "auto_page": "wa-page-editor .pe-canvas"}

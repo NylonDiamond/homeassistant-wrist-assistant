@@ -242,8 +242,7 @@ describe("the Add tile list on an iPhone", () => {
   it("names the iPhone for the kinds it has no tile for", () => {
     expect(watchLeftOutText(1, "iphone")).toBe("1 entity is left out: the iPhone has no tile for its kind.");
     expect(watchLeftOutText(3, "iphone")).toBe("3 entities are left out: the iPhone has no tile for their kind.");
-    expect(watchAddEmptyText("", "", 0, [], 0, "iphone")).toBe("Home Assistant has no entity the iPhone has a tile for.");
-    expect(watchAddEmptyText("", "", 0, [], 2, "iphone")).toBe("Every entity the iPhone has a tile for is on this page already.");
+    expect(watchAddEmptyText("", "", 0, "iphone")).toBe("Home Assistant has no entity the iPhone has a tile for.");
   });
 });
 
