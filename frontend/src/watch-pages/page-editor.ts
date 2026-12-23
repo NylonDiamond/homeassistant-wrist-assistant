@@ -32,10 +32,11 @@
 // through `iconsTick`.
 //
 // Parts of this element are modules of their own, each a function or a
-// controller of it: the settings sheet (`editor-sheet.ts`) and the selected
-// tile's pictures (`editor-tile-pictures.ts`). Each lists what it reads and
-// sets here in its host type, so a member without `private` is one a part
-// uses. The state and the undo steps stay here.
+// controller of it: the settings sheet (`editor-sheet.ts`), the selected
+// tile's pictures (`editor-tile-pictures.ts`) and the top bar
+// (`editor-top.ts`). Each lists what it reads and sets here in its host type,
+// so a member without `private` is one a part uses. The state and the undo
+// steps stay here.
 //
 // Part 3c's two views, the tile settings and the Add tile dialog, are
 // modules of their own (`tile-settings.ts`, `add-tile.ts`) that this element
@@ -81,7 +82,7 @@ import { deviceColor, deviceColorsCache } from "../device-colors.js";
 import { type LibraryItem, devicesFor, libraryItem, libraryItems, pagesDocumentFor, sameId } from "../library/model.js";
 import { newestAppVersion, oneLookForEvery } from "../version.js";
 import { LibraryController } from "../library/store.js";
-import { SHOWN_ON_TEXT, type TickChip, renderTickChip, renderTicks } from "../library/ticks.js";
+import { type TickChip, renderTickChip } from "../library/ticks.js";
 import { libraryErrorText } from "../library/client.js";
 import {
   fetchLibraryRecord,
@@ -94,9 +95,7 @@ import {
   type LibraryItemRef,
   libraryOwners,
   type PreviewKind,
-  onDevicesQuestion,
   previewOwner,
-  renderStripSaved,
   sameLibraryItem,
   startPreviewKind,
   startSideBySide,
@@ -118,8 +117,7 @@ import {
   takeScreenMoveToast,
   tileOnChipTitle,
 } from "./device-differences.js";
-import { dirtyElsewhereText, unsavedTicksText } from "./library-editing.js";
-import { type UntickAsk, askUntick, clearComplicationTaps, tickItem } from "./library-editing-io.js";
+import { type UntickAsk, clearComplicationTaps } from "./library-editing-io.js";
 import {
   MUSIC_ASSISTANT_DOMAIN,
   WATCH_TEMPLATE_DEBOUNCE_MS,
@@ -150,14 +148,8 @@ import { type IconProvider, REFERENCE_CASE, caseForScreenSize } from "../rendere
 import { SymbolBrowser } from "../symbols.js";
 import { type TestControl, testControlFor } from "../test-controls.js";
 import { uiIcon } from "../ui-icons.js";
-import {
-  type SettingDevice,
-  pagesUnreadableText,
-  watchAppDevices,
-  watchName,
-  watchRecordUnreadable,
-} from "../watch-settings.js";
-import { mayAddFirst, renderLibraryWaitOuts } from "../move-wait-out.js";
+import { type SettingDevice, pagesUnreadableText, watchAppDevices, watchRecordUnreadable } from "../watch-settings.js";
+import { renderLibraryWaitOuts } from "../move-wait-out.js";
 import { type LinkDevice, deviceWord, linkDevicesOf, pictureOwnerId } from "./devices.js";
 import { pageEntityIds, pageShareFileName, pageShareText } from "./page-share.js";
 import { type SharePageForm, openSharePageDialog, renderSharePageDialog } from "./share-page-dialog.js";
@@ -231,7 +223,6 @@ import {
   type WatchPagesDocument,
   WATCH_GRID_COLUMNS,
   asWatchPagesDocument,
-  isHiddenWatchPage,
   isJsonObject,
   isMapWatchPage,
   isSmartWatchPage,
@@ -259,7 +250,6 @@ import { WATCH_MAP_PAGE_WORDS, setWatchMapPage, watchMapPageFloorId, watchMapPag
 import { setWatchPageFitToScreen, setWatchPageTileGap } from "./page-settings-model.js";
 import { phoneTileGapOfPage } from "./one-look/metrics.js";
 import { fitDrawnTile, fitPageRows, fitSmallestTile, fitsOnScreen, fitStateWords, fitTileNote, layoutOnFitRows, type FitRows } from "./fit-rows.js";
-import { watchSkippedTileNames } from "./phone-tiles-model.js";
 import {
   type WatchPagePreviewInput,
   renderMapPageArt,
@@ -290,9 +280,6 @@ import { WATCH_BEZEL_RATIO, WATCH_CROWN_RATIO, WATCH_RIM_RATIO } from "../watch-
 import {
   PHONE_BEZEL_RATIO,
   PHONE_RIM_RATIO,
-  ANDROID_PHONE_SIZE_TEXT,
-  PHONE_SIZE_TEXT,
-  isAndroidPhoneModel,
   PHONE_STAGE_ZOOM,
   type PhonePagesLayout,
   phoneModelForScreenSize,
@@ -302,7 +289,7 @@ import {
   phoneTopRowTakesRoom,
   phonePagesScreen,
 } from "../phone-frame.js";
-import { type WatchPagesNote, watchCommandError, watchPagesSaveNote } from "./save-note.js";
+import { watchCommandError, watchPagesSaveNote } from "./save-note.js";
 import {
   forgetTileSettingsNotes,
   renderHomeMapLooks,
@@ -332,28 +319,13 @@ import {
   watchPageTryLabel,
   watchTriedPage,
 } from "./page-settings.js";
-import {
-  type NameFieldInput,
-  type TypedName,
-  ON_NO_DEVICE_TEXT,
-  hintsOn,
-  pageDevicesText,
-  renderBarMeta,
-  renderHintsButton,
-  renderNameInPlace,
-  renderNameRow,
-  renderPreviewSeg,
-  renderSaveState,
-  renderSwitcherButton,
-  renderUndoRedo,
-  setHintsOn,
-} from "./page-frame.js";
+import { type NameFieldInput, type TypedName, hintsOn, pageDevicesText, renderNameRow, renderPreviewSeg } from "./page-frame.js";
 import { type SwitcherSettingsHost, renderSwitcherLine } from "./switcher-settings.js";
 import { snappedArrangePart } from "./arrange-snap.js";
 import { sectionOpen, setSectionOpen } from "./fold-memory.js";
 import { watchCameraRefreshDefaults, watchDeviceSiblings, watchObjectName } from "./special-model.js";
 import { prepareWatchPagesSave, readSmartConfig } from "./smart-model.js";
-import { AUTO_PAGE_WORDS, renderSmartPageBody, renderSmartRulesCard, smartSelectedRuleIndex, smartStageFacts, smartSwitchPressed } from "./smart-settings.js";
+import { AUTO_PAGE_WORDS, renderSmartPageBody, renderSmartRulesCard, smartSelectedRuleIndex, smartSwitchPressed } from "./smart-settings.js";
 import { setWatchTileArrange, watchTileArrange } from "./tile-settings-model.js";
 import { type ArrangeStageParts, arrangeFrame, arrangePickedPart, arrangeResizeNote, setArrangePickedPart } from "./arrange-model.js";
 import { ARRANGE_PARTS, type ArrangePart, type TileArrange, normalizeTileArrange, withArrangePart } from "./one-look/arrange.js";
@@ -395,7 +367,7 @@ import {
 import { STAGE_FILL_MAX, type StageFillDrawing, StageFitWatch } from "./stage-fit.js";
 import { quickMenuEdits, tileHasQuickMenu } from "../watch-menus/tile-quick-menu.js";
 import type { MenuTargets } from "../watch-menus/model.js";
-import { type SelectedTilePicture, HEAD_TILE_MAX_SCALE, FIND_FLASH_MS, screenDrawnPage, withArrange, plural, tileIdOf } from "./editor-shared.js";
+import { type Note, type SelectedTilePicture, IS_MAC, HEAD_TILE_MAX_SCALE, FIND_FLASH_MS, screenDrawnPage, withArrange, plural, tileIdOf, SAVING_TEXT } from "./editor-shared.js";
 import { pageEditorStyles } from "./editor-styles.js";
 import { followSheet, sheetOn, sheetPeeking, renderSheetBar } from "./editor-sheet.js";
 import {
@@ -409,6 +381,7 @@ import {
   renderArrangeStates,
   renderArrangeLookPicture,
 } from "./editor-tile-pictures.js";
+import { watchSize, pageTickLocked, renderBarTicks, tickPage, untickNow, renderTopBar, renderTopMenu, renderPagePicker } from "./editor-top.js";
 
 // The entry file asks whether a page draft holds edits before it lets the
 // person leave; it cannot import this chunk to find out, so the chunk tells it.
@@ -437,9 +410,6 @@ if (typeof window !== "undefined") {
 /** The keys held back while a number is dragged (`onKeyDown`). */
 const SCRUB_HELD_KEYS: ReadonlySet<string> = new Set(["Escape", "Delete", "Backspace", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
-const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-const MOD = IS_MAC ? "⌘" : "Ctrl+";
-
 /** At or below this content width the stage stacks over the settings, the
  * editor scrolls as one page and the top bar wraps onto more rows (the
  * `@container` rules on `.layout.pe-layout` say the same). Since the side
@@ -464,8 +434,6 @@ const THUMB_H = 22;
 /** A picked tile's picture: the tile's own face, as large as fits this box,
  * with no well around it. */
 const TILE_THUMB_H = 30;
-/** Each page card's picture in the switcher's popover, CSS px wide. */
-const CARD_THUMB_W = 76;
 /** A page's picture is at most this many times as tall as it is wide: an
  * iPhone's tall pages area shows its top. */
 const PAGE_THUMB_MAX_RATIO = 1.4;
@@ -544,8 +512,6 @@ function duplicateOf(tile: WatchPageTile): WatchPageTile {
   delete copy.groupId;
   return copy;
 }
-
-type Note = WatchPagesNote;
 
 /** A press on a tile or a resize handle, from pointer down to up. It counts as
  * a drag once it has travelled `STAGE_DRAG_THRESHOLD`. */
@@ -685,13 +651,6 @@ function drawnRect(rect: WatchRect): WatchRect {
 }
 
 const PAGE_END_TEXT = `The page ends at row ${WATCH_EDITOR_MAX_ROWS}.`;
-const SAVING_TEXT = "Saving. Tiles and pages move again once the save is done.";
-
-/** What the iPhone's picture is: its pages screen, at the size every
- * iPhone is drawn at, since the phone does not report its screen. */
-export const PHONE_FRAME_TEXT = `The iPhone's pages screen. ${PHONE_SIZE_TEXT}`;
-/** The same for an Android phone's pages screen. */
-export const ANDROID_PHONE_FRAME_TEXT = `The phone's pages screen. ${ANDROID_PHONE_SIZE_TEXT}`;
 
 /** An empty page's line, beside its Add a tile button. */
 const NO_TILES_TEXT = "No tiles yet.";
@@ -721,6 +680,8 @@ function loadImageNaturalSize(url: string): Promise<{ width: number; height: num
     image.src = url;
   });
 }
+
+export { PHONE_FRAME_TEXT, ANDROID_PHONE_FRAME_TEXT } from "./editor-top.js";
 
 export class WaPageEditor extends LitElement {
   @property({ attribute: false }) hass?: HassLike;
@@ -783,7 +744,7 @@ export class WaPageEditor extends LitElement {
   @state() private hideBusy = false;
   /** The inspector's Help: plain hints under the rows show only while it is
    * on. Off by default, kept in this browser. */
-  @state() private helpOn = hintsOn();
+  @state() helpOn = hintsOn();
   /** Library mode: the delivery numbers of every device's records, for the
    * On each device card's sync words; read on open, after each write and
    * on each delivery of pages (`followDeliveries`). */
@@ -860,15 +821,15 @@ export class WaPageEditor extends LitElement {
   private templateInterval?: number;
   @state() private loading = false;
   @state() private loadError?: string;
-  @state() private note?: Note;
+  @state() note?: Note;
   /** An untick of a device in the tick row that would clear menu slots or
    * complication taps there, asking under the row first (`askUntick`). */
-  @state() private untickAsk?: UntickAsk;
+  @state() untickAsk?: UntickAsk;
   /** Whether the bar's devices pill has its chips open under it. */
-  @state() private barDevicesOpen = false;
+  @state() barDevicesOpen = false;
   /** Whether the bar's device chips are folded into the pill: they did not
    * fit beside the page's whole name. */
-  @state() private barFold = false;
+  @state() barFold = false;
   /** The width the chips took in the bar when they last stood there, so the
    * pill unfolds only once that much room is free again. */
   private barInlineNeed = 0;
@@ -878,7 +839,7 @@ export class WaPageEditor extends LitElement {
    * card's other pages, the On each device card and the delete question.
    * Undefined before the first read and on an integration older than the
    * library, which leaves all of them off. */
-  private readonly lib = new LibraryController(this, () => this.hass, () => this.linkDevices.map((d) => d.ownerId));
+  readonly lib = new LibraryController(this, () => this.hass, () => this.linkDevices.map((d) => d.ownerId));
   /** A delete from the library is out. */
   @state() private deletingAll = false;
   /** The panel's list arrives after the panel's first draw. Until it does,
@@ -903,8 +864,8 @@ export class WaPageEditor extends LitElement {
    * step. */
   @state() private renaming?: TypedName;
   /** The page picker's popover is open, and what its find field holds. */
-  @state() private pickerOpen = false;
-  @state() private pickerFind = "";
+  @state() pickerOpen = false;
+  @state() pickerFind = "";
   /** The page picker's New page or Duplicate is making a page. */
   @state() private pickerBusy = false;
   /** The save question (part 3f batch 2): Speak or Assist tiles that will
@@ -966,7 +927,7 @@ export class WaPageEditor extends LitElement {
    * draw: a glow growing with the zoom should not trail the window's edge. */
   private drawnScale?: number;
   /** The top bar's ··· menu is open. */
-  @state() private topMenuOpen = false;
+  @state() topMenuOpen = false;
   /** Make a copy's dialog, open on the page (`make-copy.ts`). */
   @state() private copyForm?: CopyForm;
   /** Share page's dialog, on the page as shown (`share-page-dialog.ts`). */
@@ -983,8 +944,8 @@ export class WaPageEditor extends LitElement {
 
   /** The host's measured content width, which decides whether the stage
    * and the settings stack. Zero before the first measurement. */
-  @state() private hostWidth = 0;
-  private sizeObserver?: ResizeObserver;
+  @state() hostWidth = 0;
+  sizeObserver?: ResizeObserver;
   /** The settings sheet (a phone, a tile picked) pulled up to the bar. */
   @state() sheetFull = false;
   /** The sheet as a bar at the foot only: the tile picked for the person
@@ -1097,7 +1058,7 @@ export class WaPageEditor extends LitElement {
   /** The connection whose `ready` event this element listens to. */
   private readyConnection?: HassConnectionEvents;
 
-  private get watches(): OwnerSummary[] {
+  get watches(): OwnerSummary[] {
     return watchAppDevices(this.owners.length > 0 ? this.owners : (this.ownList ?? []), this.phones);
   }
 
@@ -1128,13 +1089,13 @@ export class WaPageEditor extends LitElement {
   }
 
   /** The page or the tile card's Quick menu holds edits for Save. */
-  private get unsaved(): boolean {
+  get unsaved(): boolean {
     return (this.draft?.dirty ?? false) || quickMenuEdits.dirty;
   }
 
   private stopQuickMenu: (() => void) | undefined;
 
-  private get busy(): boolean {
+  get busy(): boolean {
     return this.saving || this.gesture !== undefined;
   }
 
@@ -1158,7 +1119,7 @@ export class WaPageEditor extends LitElement {
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("pointerdown", this.onWindowPointerDown, true);
     this.stopQuickMenu = quickMenuEdits.listen(() => this.requestUpdate());
-    this.watchSize();
+    watchSize(this);
     this.listenForReconnect();
     // Back in the tree after a visit elsewhere: the record may have moved.
     if (this.openedItem !== undefined) {
@@ -1483,7 +1444,7 @@ export class WaPageEditor extends LitElement {
 
   /** Cmd or Ctrl+A, and Select all tiles in the ··· menu: every tile on the
    * shown page. One tile is a plain selection of it; none, nothing. */
-  private selectAll(): void {
+  selectAll(): void {
     const page = this.currentPage();
     if (page === undefined || isSmartWatchPage(page) || isMapWatchPage(page)) return;
     const ids = this.readingIds(page);
@@ -2185,15 +2146,15 @@ export class WaPageEditor extends LitElement {
     this.focusAfter = "#at-search";
   }
 
-  private undo(): void {
+  undo(): void {
     if (this.draft?.undo()) this.requestUpdate();
   }
 
-  private redo(): void {
+  redo(): void {
     if (this.draft?.redo()) this.requestUpdate();
   }
 
-  private discard(): void {
+  discard(): void {
     if (this.saving) return;
     this.renaming = undefined;
     const menus = quickMenuEdits.discard();
@@ -2223,7 +2184,7 @@ export class WaPageEditor extends LitElement {
    * speakers first ask, as the phone's save does: a warning, never a
    * refusal. `anyway` is the answer "Save Anyway".
    */
-  private async save(anyway = false): Promise<WatchPagesSaveResult | undefined> {
+  async save(anyway = false): Promise<WatchPagesSaveResult | undefined> {
     const hass = this.hass;
     const key = this.recordKey;
     const item = this.libraryItem;
@@ -2276,7 +2237,7 @@ export class WaPageEditor extends LitElement {
   // ── the page ───────────────────────────────────────────────────────────
 
   /** What a name field draws and calls, in the bar or in the inspector. */
-  private nameField(page: WatchPage): NameFieldInput {
+  nameField(page: WatchPage): NameFieldInput {
     const pageId = watchPageId(page);
     const typed = this.renaming !== undefined && sameWatchId(this.renaming.pageId, pageId) ? this.renaming.value : undefined;
     return {
@@ -2294,7 +2255,7 @@ export class WaPageEditor extends LitElement {
   /** All pages. A press on it lets go of a name being typed, which starts
    * that name's save: it goes once the save has landed, so the way out never
    * asks about edits that are on their way. */
-  private leave(): void {
+  leave(): void {
     const running = this.saving ? this.draft?.saveDone : undefined;
     if (running === undefined) {
       this.onBack?.();
@@ -2331,7 +2292,7 @@ export class WaPageEditor extends LitElement {
 
   /** Open the page picker's popover with its find field empty and focused,
    * or shut it. */
-  private togglePicker(): void {
+  togglePicker(): void {
     if (this.pickerOpen) {
       this.closePicker(true);
       return;
@@ -2344,7 +2305,7 @@ export class WaPageEditor extends LitElement {
 
   /** Shut the popover. `refocus` puts focus back on the picker's button
    * (Escape, a second click), where a press outside leaves it be. */
-  private closePicker(refocus: boolean): void {
+  closePicker(refocus: boolean): void {
     if (!this.pickerOpen) return;
     this.pickerOpen = false;
     if (refocus) this.focusAfter = ".pe-pp";
@@ -2353,7 +2314,7 @@ export class WaPageEditor extends LitElement {
   /** Open another page of the library in this editor. The open page's
    * edits stay in its kept draft until it is opened again. The open page
    * itself just shuts the popover. */
-  private openPickedPage(id: string): void {
+  openPickedPage(id: string): void {
     this.closePicker(false);
     if (this.libraryItem !== undefined && sameId(id, this.libraryItem.id)) {
       this.focusAfter = ".pe-pp";
@@ -2365,7 +2326,7 @@ export class WaPageEditor extends LitElement {
   /** Why New page and Duplicate cannot make a page now, or undefined when
    * they can: a page the library makes is on no device, an
    * administrator's, as on the Pages board. */
-  private pickerMakeRefusal(): string | undefined {
+  pickerMakeRefusal(): string | undefined {
     if (this.lib.store === undefined) return "The library is not read yet.";
     if (this.hass?.user?.is_admin !== true) return "Only an administrator can make a page.";
     if (this.pickerBusy) return "Making the page…";
@@ -2375,7 +2336,7 @@ export class WaPageEditor extends LitElement {
   /** The picker's New page: an empty page in the library, named as the app
    * names the next page (`newWatchPageName` over the library's pages), on
    * no device yet, then open here. */
-  private async newPickedPage(): Promise<void> {
+  async newPickedPage(): Promise<void> {
     const store = this.lib.store;
     if (store === undefined || this.pickerMakeRefusal() !== undefined) return;
     const lib = this.lib.library;
@@ -2386,7 +2347,7 @@ export class WaPageEditor extends LitElement {
   /** The picker's Duplicate: the open page as it stands here, unsaved edits
    * and all, as a new page in the library named "<name> copy", on no device
    * yet (`watchPageCopy`), then open here. */
-  private async duplicatePage(): Promise<void> {
+  async duplicatePage(): Promise<void> {
     const store = this.lib.store;
     const page = this.currentPage();
     if (store === undefined || page === undefined || this.pickerMakeRefusal() !== undefined) return;
@@ -2415,7 +2376,7 @@ export class WaPageEditor extends LitElement {
   /** Arrow keys among the popover's page cards, as they sit in its grid:
    * left and right one card, up and down one row, Up from the first row
    * back to the find field. Enter and Space are the cards' own (buttons). */
-  private onPickerGridKey(e: KeyboardEvent): void {
+  onPickerGridKey(e: KeyboardEvent): void {
     const keys: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 };
     const step = keys[e.key];
     if (step === undefined || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -2436,7 +2397,7 @@ export class WaPageEditor extends LitElement {
 
   /** The find field's keys: Down goes to the first card, Enter opens the
    * first page that matches. */
-  private onPickerFindKey(e: KeyboardEvent): void {
+  onPickerFindKey(e: KeyboardEvent): void {
     if (e.key === "ArrowDown") {
       e.preventDefault();
       this.pickerCards()[0]?.focus();
@@ -2579,7 +2540,7 @@ export class WaPageEditor extends LitElement {
   }
 
   /** How many of these tiles may be copied onto their page now. */
-  private copyableCount(page: WatchPage, ids: readonly string[]): number {
+  copyableCount(page: WatchPage, ids: readonly string[]): number {
     return ids.filter((id) => {
       const tile = this.tileOn(page, id);
       return tile !== undefined && this.duplicateRefusal(page, tile) === undefined;
@@ -2590,7 +2551,7 @@ export class WaPageEditor extends LitElement {
    * can. A page holds one tile per entity of most kinds (`watchAddRefusal`),
    * so a light's tile has nowhere to go; a spacer, a header, a template and
    * the like copy freely. */
-  private duplicateRefusal(page: WatchPage, tile: WatchPageTile): string | undefined {
+  duplicateRefusal(page: WatchPage, tile: WatchPageTile): string | undefined {
     const document = this.draft?.document;
     if (document === undefined || tileIdOf(tile) === "") return "This tile cannot be copied.";
     if (this.busy || this.editingOff(page)) return this.saving ? SAVING_TEXT : `Turn off ${this.viewName} to copy a tile.`;
@@ -3334,14 +3295,14 @@ export class WaPageEditor extends LitElement {
   // ── the devices ────────────────────────────────────────────────────────
 
   /** Every device this element may list, from the panel or read itself. */
-  private get ownerList(): readonly OwnerSummary[] {
+  get ownerList(): readonly OwnerSummary[] {
     return this.owners.length > 0 ? this.owners : (this.ownList ?? []);
   }
 
   private colorsFor = deviceColorsCache();
 
   /** A device's color (`device-colors.ts`), the one it wears on every tab. */
-  private colorOf(ownerId: string): string | undefined {
+  colorOf(ownerId: string): string | undefined {
     return deviceColor(this.colorsFor(this.ownerList), ownerId);
   }
 
@@ -3357,7 +3318,7 @@ export class WaPageEditor extends LitElement {
   }
 
   /** The name on the stage's view toggle, for the lines that point at it. */
-  private get viewName(): string {
+  get viewName(): string {
     return this.onPhone ? `${platformNounTitle(this.phonePlatform)} view` : "Watch view";
   }
 
@@ -3380,143 +3341,12 @@ export class WaPageEditor extends LitElement {
 
   /** Every device a page can be on (`devices.ts`): the Watch app's devices,
    * the watches and, on a home that keeps phone pages, the iPhones. */
-  private get linkDevices(): LinkDevice[] {
+  get linkDevices(): LinkDevice[] {
     return linkDevicesOf(this.ownerList, this.phones);
   }
 
-  private deviceName(ownerId: string): string {
+  deviceName(ownerId: string): string {
     return this.linkDevices.find((d) => sameId(d.ownerId, ownerId))?.name ?? "the other device";
-  }
-
-  // ── the library: ticks ─────────────────────────────────────────────────
-
-  /**
-   * Why a device's tick cannot be clicked: the untick of a device whose
-   * page draft in this tab holds unsaved edits, whose next save would put
-   * the page back. No device is "here": the preview device ticks as any.
-   */
-  private pageTickLocked(pageId: string, ownerId: string): string | undefined {
-    const lib = this.lib.library;
-    const on = lib !== undefined && devicesFor(lib, "pages", pageId).some((o) => sameId(o, ownerId));
-    if (on && (keptWatchPagesDraft(ownerId)?.dirty ?? false)) return dirtyElsewhereText(this.deviceName(ownerId));
-    return undefined;
-  }
-
-  /**
-   * The page's devices in the editor bar, after the name and a divider:
-   * "Shown on", then a checkbox chip per device the page is on, each in its
-   * device's color, then the dashed "+ Add to a device" holding the others
-   * (and the ticked ones again, to take one off); a tick skips Save.
-   * Ticking puts the page, as saved, on that device
-   * (`library/pick`) at once; unticking takes it off there. Unsaved edits
-   * here reach it with the next save, since it is one page. The ticks are the
-   * tick row's own (`renderTicks`): the bar only always folds the unticked
-   * chips, where the device strip folded them only when they did not fit, so
-   * every ticked device's color stays in view however many there are (Jesse,
-   * 2026-10-26: no "On 3 devices" picker and no count rule). Nothing for a
-   * system page, with no device, or before the library is read; a page the
-   * library does not list yet says to save first.
-   */
-  private renderBarTicks(page: WatchPage): TemplateResult | typeof nothing {
-    const body = this.pageTicksBody(page);
-    if (body === undefined) return nothing;
-    const lib = this.lib.library;
-    const owners = lib === undefined ? [] : (libraryItem(lib, "pages", watchPageId(page))?.owners ?? []);
-    const count = owners.length;
-    // The ticked devices stand in the bar as chips while they fit with the
-    // page's whole name (Jesse, 2026-12-17: "if there's room I want to see
-    // and change them easily"); where they do not, one pill folds them and
-    // a click opens them under it (`fitBarDevices`).
-    if (!this.barFold) {
-      return html`<span class="pe-bar-div" aria-hidden="true"></span>
-        <div class="pe-bar-on pe-bar-inline ${count === 0 ? "none" : ""}" role="group" aria-label=${onDevicesQuestion("pages")}>
-          ${body}${renderStripSaved(this.lib.store?.savedStamp("pages", watchPageId(page)))}
-        </div>`;
-    }
-    const open = this.barDevicesOpen || this.untickAsk !== undefined;
-    return html`<span class="pe-bar-div" aria-hidden="true"></span>
-      <div class="pe-bar-devs-w">
-        <button type="button" class="pe-bar-devs ${count === 0 ? "none" : ""}" aria-expanded=${open ? "true" : "false"} aria-haspopup="true"
-          title="Which devices show this page" @click=${() => { this.barDevicesOpen = !open; if (open) this.untickAsk = undefined; }}>
-          <span class="pe-bar-dots" aria-hidden="true">${owners.slice(0, 5).map((o) => html`<i style=${`background:${this.colorOf(o) ?? "var(--wa-muted)"}`}></i>`)}</span>
-          ${this.stacked && this.barHost === undefined
-            ? html`<span class="pe-bar-n" aria-label=${count === 0 ? ON_NO_DEVICE_TEXT : `On ${plural(count, "device", "devices")}`}>${count}</span>`
-            : html`<span>${count === 0 ? ON_NO_DEVICE_TEXT : `On ${plural(count, "device", "devices")}`}</span>${uiIcon("down")}`}
-        </button>
-        ${open ? html`<div class="pe-bar-devs-back" @click=${() => { this.barDevicesOpen = false; this.untickAsk = undefined; }}></div>
-          <div class="pe-bar-on pe-bar-devs-pop ${count === 0 ? "none" : ""}" role="group" aria-label=${onDevicesQuestion("pages")}>
-            ${body}${renderStripSaved(this.lib.store?.savedStamp("pages", watchPageId(page)))}
-          </div>` : nothing}
-      </div>`;
-  }
-
-  /** The ticks themselves, or the save-first line; undefined when there is
-   * nothing to draw (a system page, no device, the library not read). Every
-   * device ticks, one alone too, and none is "here". */
-  private pageTicksBody(page: WatchPage): TemplateResult | undefined {
-    const lib = this.lib.library;
-    const store = this.lib.store;
-    const devices = this.linkDevices;
-    if (lib === undefined || store === undefined || devices.length < 1 || isSystemWatchPage(page)) return undefined;
-    const entry = libraryItem(lib, "pages", watchPageId(page));
-    const admin = this.hass?.user?.is_admin;
-    if (entry === undefined) return html`<p class="pe-lib-hint">${unsavedTicksText("pages")}</p>`;
-    const note = store.noteFor("pages", entry.id);
-    const asked = this.untickAsk;
-    const ask = asked !== undefined && asked.kind === "pages" && sameId(asked.itemId, entry.id) ? asked : undefined;
-    return renderTicks({
-      library: lib,
-      kind: "pages",
-      itemId: entry.id,
-      devices,
-      lead: entry.owners.length === 0 ? ON_NO_DEVICE_TEXT : SHOWN_ON_TEXT,
-      ...(this.libraryItem?.from === undefined ? {} : { viewing: this.libraryItem.from }),
-      colorOf: (ownerId) => this.colorOf(ownerId),
-      // The page as edited here, so a map added a moment ago counts on the
-      // watch chips before it is saved.
-      skips: watchSkippedTileNames(page),
-      pending: store.pending,
-      ...(note === undefined ? {} : { note }),
-      ...(admin === undefined ? {} : { admin }),
-      locked: (ownerId) => this.pageTickLocked(entry.id, ownerId),
-      // A right click on a ticked chip: Make a copy for that device.
-      ...(entry.owners.length < 2 ? {} : { onCopy: (ownerId: string) => this.openCopy([ownerId]) }),
-      ...(ask === undefined ? {} : {
-        ask: { ownerId: ask.ownerId, text: ask.text, onRemove: () => void this.untickNow(ask), onCancel: () => { this.untickAsk = undefined; } },
-      }),
-    }, (ownerId, on) => this.tickPage(entry, ownerId, on));
-  }
-
-  /** A click on a chip of the page's tick row: a tick puts the page there
-   * at once; an untick that would clear menu slots or complication taps
-   * there asks first (`askUntick`), and otherwise takes it off at once. */
-  private tickPage(entry: LibraryItem, ownerId: string, on: boolean): void {
-    const store = this.lib.store;
-    if (store === undefined) return;
-    this.untickAsk = undefined;
-    const names = { item: entry.name, device: this.deviceName(ownerId) };
-    if (on) {
-      if (!mayAddFirst(this.ownerList, this.lib.library, ownerId, "pages")) return;
-      void tickItem(this.hass, store, ownerId, "pages", entry.id, true, names);
-      return;
-    }
-    void askUntick(this.hass, store, ownerId, "pages", entry.id, names).then((ask) => { this.untickAsk = ask; });
-  }
-
-  /** Remove under the untick's question: take the page off, then say what
-   * was cleared there. */
-  private async untickNow(ask: UntickAsk): Promise<void> {
-    const store = this.lib.store;
-    this.untickAsk = undefined;
-    if (store === undefined) return;
-    let said: Note | undefined;
-    const result = await tickItem(this.hass, store, ask.ownerId, ask.kind, ask.itemId, false, ask.names, {
-      onUndone: () => { if (said !== undefined && this.note === said) this.note = undefined; },
-    });
-    if (result.note !== undefined) {
-      said = result.note;
-      this.note = said;
-    }
   }
 
   // ── drawing ────────────────────────────────────────────────────────────
@@ -3546,7 +3376,7 @@ export class WaPageEditor extends LitElement {
 
   /** The library's entry for the page, which Make a copy forks; undefined
    * for a system page or one the library does not list yet. */
-  private copyEntry(page: WatchPage): LibraryItem | undefined {
+  copyEntry(page: WatchPage): LibraryItem | undefined {
     const lib = this.lib.library;
     if (lib === undefined || isSystemWatchPage(page)) return undefined;
     return libraryItem(lib, "pages", watchPageId(page));
@@ -3554,7 +3384,7 @@ export class WaPageEditor extends LitElement {
 
   /** Share page's dialog for the page as it is shown, unsaved edits
    * included. */
-  private openShare(): void {
+  openShare(): void {
     const page = this.currentPage();
     if (page === undefined || isSystemWatchPage(page)) return;
     const states = this.hass?.states ?? {};
@@ -3570,7 +3400,7 @@ export class WaPageEditor extends LitElement {
   /** Make a copy's dialog for the open page, with `ticked` ticked (a
    * device chip's device). The copy is made from the page Home Assistant
    * holds, so unsaved edits are saved first. */
-  private openCopy(ticked: readonly string[] = []): void {
+  openCopy(ticked: readonly string[] = []): void {
     const page = this.currentPage();
     const entry = page === undefined ? undefined : this.copyEntry(page);
     if (entry === undefined) return;
@@ -3644,191 +3474,14 @@ export class WaPageEditor extends LitElement {
 
   /** Whether the page's head (`renderPageHead`) is drawn, with its way back
    * to the Pages board: a page is open and read. */
-  private get headDrawn(): boolean {
+  get headDrawn(): boolean {
     return !this.loading && this.loadError === undefined && this.record !== undefined && this.draft !== undefined && this.currentPage() !== undefined;
-  }
-
-  /**
-   * The editor bar, the one row over the stage and the inspector (Jesse,
-   * 2026-10-26: it stands in for three, the panel's head with Shared, ···
-   * and Save, the page's head with All pages, the picker and the devices,
-   * and the canvas head with the preview device, the page's facts and the
-   * edit buttons). Left to right (mock-pages, view 2): All pages, a divider,
-   * the switcher's grid button, the name in place, what the page holds and
-   * Shared (`renderPagePicker`), the devices the page is on
-   * (`renderBarTicks`), then a divider and the fixed right cluster: Undo and
-   * Redo, the save status with Save, the ··· menu and Hints.
-   *
-   * Saving stays manual for edits: nothing else is written until Save, which
-   * reaches every device that has the page; only the chips and the name go at
-   * once. With nothing to save the bar says "Saved" quietly; with edits it
-   * says "Unsaved changes" beside the blue Save (⌘S does the same). A refusal
-   * or a warning comes back in the note under the bar, and the Choose
-   * Speakers question still asks first. The preview device and the page's
-   * facts (rows, the device's model), the old canvas head's Duplicate and
-   * Delete for the picked tile, Select all and Discard edits are in the ···
-   * menu; Duplicate page and the Pages board in the switcher's popover. Drawn
-   * in every state, so a page still loading can still be left by All pages.
-   */
-  private renderTopBar(draft: WatchPagesDraft | undefined): TemplateResult {
-    const page = this.headDrawn ? this.currentPage() : undefined;
-    const document = draft?.document;
-    const pages = document === undefined ? [] : watchPagesOf(this.contextPages(document));
-    // The picker's thumbnails are drawn at the edited picture's size.
-    const owner = this.pictureOwnerOf(this.previewKind);
-    // A phone keeps the bar to one row (Jesse, 2026-12-19): the way back
-    // without its words, the devices as dots and a count, the save state as
-    // its sign, and Hints in the ··· menu. Add a tile is in the settings
-    // sheet and the page's settings there.
-    const compact = this.stacked && this.barHost === undefined;
-    return html`<div class="wa-bar pe-bar${compact ? " pe-compact" : ""}" role="group" aria-label="Page editor">
-      ${this.haMenu ? html`<button class="icon tb-icon tb-menu" title="Home Assistant menu" aria-label="Home Assistant menu"
-        @click=${() => this.onHaMenu?.()}>${uiIcon("menu")}</button>` : nothing}
-      <button type="button" class="tb-btn tb-back pe-bar-back" title=${this.backLabel === undefined ? "Back to the Pages board" : `Back to ${this.backLabel}`} @click=${() => this.leave()}>${uiIcon("left")}<span>${this.backLabel ?? "All pages"}</span></button>
-      ${page === undefined ? nothing : html`<span class="pe-bar-div" aria-hidden="true"></span>
-        ${this.renderPagePicker(page, pages, owner)}
-        ${this.renderBarTicks(page)}`}
-      <span class="spacer"></span>
-      <div class="pe-bar-right">
-        ${compact || page === undefined || !this.editableTilePage(page) ? nothing
-          : html`<button type="button" class="tb-btn pe-bar-add" title="Add a tile to this page" ?disabled=${this.saving}
-              @click=${() => this.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>`}
-        <span class="pe-bar-div" aria-hidden="true"></span>
-        ${draft === undefined ? nothing : html`${renderUndoRedo({ canUndo: draft.canUndo, canRedo: draft.canRedo, onUndo: () => this.undo(), onRedo: () => this.redo() })}
-          ${renderSaveState({ dirty: this.unsaved, saving: this.saving, reach: "A save reaches every device that has this page.", onSave: () => void this.save() })}`}
-        ${this.renderTopMenu(draft)}
-        ${compact ? nothing : renderHintsButton(this.helpOn, () => this.toggleHints())}
-        ${this.barActions}
-      </div>
-    </div>`;
-  }
-
-  private toggleHints(): void {
-    this.helpOn = !this.helpOn;
-    setHintsOn(this.helpOn);
-  }
-
-  /**
-   * The ··· menu: what the preview is drawn on and the page's facts, as a
-   * line at its top ("Jesse's Watch · 4 tiles · 8 rows · 46 mm"), then
-   * Select all tiles, Duplicate and Delete for the picked tile (or every
-   * picked tile), and Discard edits.
-   */
-  private renderTopMenu(draft: WatchPagesDraft | undefined): TemplateResult | typeof nothing {
-    if (draft === undefined) return nothing;
-    const open = this.topMenuOpen;
-    const run = (fn: () => void) => () => { this.topMenuOpen = false; fn(); };
-    // Select all needs two tiles to make a pick of several, and a page drawn
-    // to edit.
-    const page = open ? this.currentPage() : undefined;
-    const selectable = page === undefined || isSmartWatchPage(page) || isMapWatchPage(page) || this.editingOff(page) ? 0 : this.readingIds(page).length;
-    const tile = page === undefined || this.selectedTileId === undefined ? undefined : this.tileOn(page, this.selectedTileId);
-    const owner = this.pictureOwnerOf(this.previewKind);
-    const facts = page === undefined ? undefined : this.pageFacts(page, owner);
-    const acts = page === undefined ? undefined : this.tileActs(page, tile);
-    return html`<span class="side-menu pe-top-menu">
-      <button class="tb-btn tb-more" aria-haspopup="menu" aria-expanded=${open ? "true" : "false"} aria-label="More actions" title="More"
-        @click=${() => { this.topMenuOpen = !open; }}>···</button>
-      ${open ? html`<div class="pop-menu side-pop pe-menu" role="menu" aria-label="More actions">
-        ${facts === undefined ? nothing : html`<div class="pe-menu-facts" title=${facts.title}>
-          ${facts.device === undefined ? nothing : html`<b class="pe-watch-crumb">${facts.device}</b>`}
-          <span>${facts.facts.join(" · ")}</span>
-        </div>`}
-        <button class="row pe-select-all" role="menuitem" ?disabled=${selectable < 2}
-          title=${`Pick every tile on this page (${MOD}A)`}
-          @click=${run(() => this.selectAll())}>Select all tiles</button>
-        ${acts === undefined ? nothing : html`
-          <button class="row pe-menu-dup" role="menuitem" ?disabled=${acts.dupRefusal !== undefined} title=${acts.dupRefusal ?? acts.dupLabel}
-            @click=${run(() => this.duplicateTile())}>${acts.dupLabel}</button>
-          <button class="row pe-menu-del" role="menuitem" ?disabled=${acts.delRefusal !== undefined}
-            title=${acts.delRefusal ?? `${acts.delLabel} (Delete or Backspace)`}
-            @click=${run(() => this.deleteTile())}>${acts.delLabel}</button>`}
-        ${page === undefined || this.copyEntry(page) === undefined ? nothing : html`<button class="row pe-menu-copy" role="menuitem"
-          ?disabled=${(this.copyEntry(page)?.owners.length ?? 0) < 2}
-          title=${(this.copyEntry(page)?.owners.length ?? 0) < 2 ? COPY_NEEDS_TWO_TEXT : "Make a copy of this page for some of its devices, to change on its own"}
-          @click=${run(() => this.openCopy())}>Make a copy…</button>`}
-        ${page === undefined || isSystemWatchPage(page) ? nothing : html`<button class="row pe-menu-share" role="menuitem"
-          title="This page as text, to send to someone else"
-          @click=${run(() => this.openShare())}>Share page…</button>`}
-        <button class="row" role="menuitem" ?disabled=${!this.unsaved || this.saving}
-          title="Go back to the copy Home Assistant holds. Undo brings the edits back."
-          @click=${run(() => this.discard())}>Discard edits</button>
-        ${this.stacked && this.barHost === undefined ? html`<button class="row pe-menu-hints" role="menuitemcheckbox" aria-checked=${this.helpOn ? "true" : "false"}
-          title="Hints on the stage and under the settings" @click=${run(() => this.toggleHints())}>${this.helpOn ? "Hide hints" : "Show hints"}</button>` : nothing}
-      </div>` : nothing}
-    </span>`;
-  }
-
-  /**
-   * What the preview is drawn on and the page's facts, for the ··· menu's
-   * top line: the name of the device the picture is drawn for
-   * (`pictureOwnerOf`), then "6 tiles · 16 rows · 46 mm"
-   * (a smart page names itself as the watch does, from its fill), and the
-   * longer words for its tooltip where the size needs saying.
-   */
-  private pageFacts(page: WatchPage, owner: OwnerSummary | undefined): { device?: string; facts: string[]; title: string } {
-    const phoneLayout = this.phoneLayoutOf(owner, page);
-    const phone = phoneLayout !== undefined;
-    const found = phone ? undefined : caseForScreenSize(owner?.screen_size);
-    const watchCase = found ?? REFERENCE_CASE;
-    const facts = smartStageFacts(page, this.previewStates())
-      ?? [plural(watchPageTiles(page).length, "tile", "tiles"), plural(watchPageExtent(page), "row", "rows")];
-    facts.push(phoneLayout === undefined ? watchCase.label : phoneLayout.model.label);
-    const androidPhone = phoneLayout !== undefined && isAndroidPhoneModel(phoneLayout.model);
-    if (isHiddenWatchPage(page)) facts.push(phone ? (androidPhone ? "hidden on the phone" : "hidden on the iPhone") : "hidden on the watch");
-    const title = phone ? (androidPhone ? ANDROID_PHONE_FRAME_TEXT : PHONE_FRAME_TEXT) : found === undefined ? `${watchCase.label}, this watch's size is not known` : facts.join(" · ");
-    return { ...(owner === undefined ? {} : { device: watchName(owner, this.watches) }), facts, title };
-  }
-
-  /**
-   * Duplicate and Delete for the picked tile, or for every picked tile with
-   * several, with the reason each is refused: what the canvas head's two
-   * buttons offered, now in the ··· menu.
-   */
-  tileActs(page: WatchPage, tile: WatchPageTile | undefined): { dupLabel: string; dupRefusal?: string; delLabel: string; delRefusal?: string } {
-    const picked = this.multiPicked ? this.pickedIds(page) : [];
-    const many = picked.length >= 2 ? `${picked.length} tiles` : undefined;
-    const dupRefusal = many !== undefined
-      ? (this.copyableCount(page, picked) > 0 ? undefined : "None of these tiles can be copied here.")
-      : tile === undefined ? "Select a tile to duplicate it." : this.duplicateRefusal(page, tile);
-    const delRefusal = tile === undefined ? "Select a tile to delete it."
-      : this.saving ? SAVING_TEXT
-      : this.busy || this.editingOff(page) ? `Turn off ${this.viewName} to delete a tile.`
-      : undefined;
-    return {
-      dupLabel: many !== undefined ? `Duplicate ${many}` : "Duplicate tile",
-      ...(dupRefusal === undefined ? {} : { dupRefusal }),
-      delLabel: many !== undefined ? `Delete ${many}` : "Delete tile",
-      ...(delRefusal === undefined ? {} : { delRefusal }),
-    };
-  }
-
-  // ── the columns ────────────────────────────────────────────────────────
-
-  /** Measure the host, not the window: the Home Assistant sidebar changes
-   * the editor's width without changing the window's. Its height caps the
-   * stage and the cards, which scroll on their own past it. */
-  private watchSize(): void {
-    if (typeof ResizeObserver === "undefined") return;
-    this.sizeObserver ??= new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.target !== this) {
-          this.measureTop(entry.target as HTMLElement);
-          continue;
-        }
-        const box = entry.contentRect;
-        if (Math.abs(box.width - this.hostWidth) >= 1) this.hostWidth = box.width;
-        this.style.setProperty("--pe-host-h", `${this.clientHeight}px`);
-      }
-    });
-    this.sizeObserver.observe(this);
-    this.observeTop();
   }
 
   /** Watch the sticky top block's height too. It is drawn once and kept, but
    * a reconnect starts the observer over, so this runs after every draw and
    * does nothing when the same block is watched already. */
-  private observeTop(): void {
+  observeTop(): void {
     const observer = this.sizeObserver;
     if (observer === undefined) return;
     const top = this.renderRoot?.querySelector<HTMLElement>(".pe-top") ?? undefined;
@@ -3840,7 +3493,7 @@ export class WaPageEditor extends LitElement {
 
   /** The top block's whole height, edge to edge, onto the host: no draw
    * follows, the sticky columns read it straight from CSS. */
-  private measureTop(top: HTMLElement): void {
+  measureTop(top: HTMLElement): void {
     const height = top.offsetHeight;
     if (height === this.topHeight) return;
     this.topHeight = height;
@@ -3902,92 +3555,9 @@ export class WaPageEditor extends LitElement {
   // ── the page picker ────────────────────────────────────────────────────
 
   /** The devices the library says have the page, by name. */
-  private pageDeviceNames(pageId: string): string[] {
+  pageDeviceNames(pageId: string): string[] {
     const lib = this.lib.library;
     return lib === undefined ? [] : devicesFor(lib, "pages", pageId).map((o) => this.deviceName(o));
-  }
-
-  /**
-   * The page's head in the editor bar: the small grid button that opens the
-   * switcher's popover (`renderPickerPopover`: every page in the library as a
-   * card with its picture, to open another in this editor or copy this one),
-   * the page's name as a text field in place (`renderNameInPlace`), and how
-   * many tiles it holds (which devices show it is the chips beside it).
-   */
-  private renderPagePicker(page: WatchPage, pages: readonly WatchPage[], owner: OwnerSummary | undefined): TemplateResult {
-    const name = watchPageName(page);
-    const tiles = watchPageTiles(page).length;
-    const what = isSmartWatchPage(page) ? AUTO_PAGE_WORDS.kind : isMapWatchPage(page) ? WATCH_MAP_PAGE_WORDS.kind : plural(tiles, "tile", "tiles");
-    const open = this.pickerOpen;
-    return html`<div class="pe-pp-wrap">
-        ${renderSwitcherButton({ open, title: "Pick a page to edit, or make one", label: `Switch page. Editing ${name}`, onClick: () => this.togglePicker() })}
-        ${open ? this.renderPickerPopover(page, pages, owner) : nothing}
-      </div>
-      ${renderNameInPlace(this.nameField(page))}
-      ${renderBarMeta(what)}`;
-  }
-
-  /**
-   * The switcher's popover: "Pick a page to edit" with the page count and a
-   * find field (by name), the library's pages as cards in its order, each
-   * with a watch-shaped picture, its name and the devices it is on, the open
-   * one tagged Editing, then New page; under them Duplicate for the open page
-   * and Open the Pages board.
-   */
-  private renderPickerPopover(page: WatchPage, pages: readonly WatchPage[], owner: OwnerSummary | undefined): TemplateResult {
-    const ref = this.libraryItem;
-    const openId = ref?.id ?? watchPageId(page);
-    const lib = this.lib.library;
-    const items = lib === undefined ? [] : libraryItems(lib, "pages");
-    // The open page from the draft, so its card shows the edits; in its own
-    // place, or first when the library does not list it yet (a page just made).
-    type Card = { id: string; page: WatchPage; name: string; sub: string };
-    const own: Card = {
-      id: openId, page, name: watchPageName(page),
-      sub: pageDevicesText(this.pageDeviceNames(openId)),
-    };
-    const cards: Card[] = items.map((entry) => (sameId(entry.id, openId) ? own : {
-      id: entry.id, page: entry.item as WatchPage, name: entry.name,
-      sub: pageDevicesText(entry.owners.map((o) => this.deviceName(o))),
-    }));
-    if (!cards.includes(own)) cards.unshift(own);
-    const find = this.pickerFind.trim().toLowerCase();
-    const shown = find === "" ? cards : cards.filter((c) => c.name.toLowerCase().includes(find));
-    const screen = this.screenOf(owner);
-    const makeRefusal = this.pickerMakeRefusal();
-    return html`<div class="pe-pp-pop" role="dialog" aria-label="Switch page">
-      <div class="pe-pp-top">
-        <strong>Pick a page to edit</strong>
-        <span class="pe-pp-count">${plural(cards.length, "page", "pages")}</span>
-        <input type="search" class="pe-pp-find" placeholder="Find a page" aria-label="Find a page" .value=${live(this.pickerFind)}
-          @input=${(e: Event) => { this.pickerFind = (e.target as HTMLInputElement).value; }}
-          @keydown=${(e: KeyboardEvent) => this.onPickerFindKey(e)} />
-      </div>
-      <div class="pe-pp-grid" role="group" aria-label="Pages" @keydown=${(e: KeyboardEvent) => this.onPickerGridKey(e)}>
-        ${repeat(shown, (c) => c.id.toUpperCase(), (c) => {
-          const current = sameId(c.id, openId);
-          return html`<button type="button" class="pe-pp-card ${current ? "on" : ""}" data-pick-page=${c.id}
-            aria-current=${current ? "true" : "false"} title=${current ? `Editing ${c.name}` : `Open ${c.name}`}
-            @click=${() => this.openPickedPage(c.id)}>
-            ${this.renderPageThumb(c.page, pages, screen, CARD_THUMB_W)}
-            <span class="pe-pp-card-name">${c.name}</span>
-            <span class="pe-pp-card-sub">${c.sub}</span>
-            ${current ? html`<span class="pe-pp-tag">Editing</span>` : nothing}
-          </button>`;
-        })}
-        <button type="button" class="pe-pp-card pe-pp-new" ?disabled=${makeRefusal !== undefined}
-          title=${makeRefusal ?? "An empty page in the library, on no device yet"} @click=${() => void this.newPickedPage()}>
-          <span class="pe-pp-plus" aria-hidden="true">${uiIcon("plus")}</span><span class="pe-pp-card-name">New page</span>
-        </button>
-      </div>
-      ${shown.length === 0 ? html`<p class="pe-pp-none">No page's name has "${this.pickerFind.trim()}" in it.</p>` : nothing}
-      <div class="pe-pp-foot">
-        <button type="button" class="pe-btn pe-pp-dup" ?disabled=${makeRefusal !== undefined}
-          title=${makeRefusal ?? "A copy of this page as it is now, in the library, on no device yet"}
-          @click=${() => void this.duplicatePage()}>${uiIcon("duplicate")}<span>Duplicate</span></button>
-        <button type="button" class="pe-link pe-pp-board" @click=${() => { this.closePicker(false); this.onBack?.(); }}>Open the Pages board</button>
-      </div>
-    </div>`;
   }
 
   /** The inspector's line under the page's cards with no tile selected:
@@ -4022,7 +3592,7 @@ export class WaPageEditor extends LitElement {
 
   /** The page code's screen in points: the watch's case, else the
    * reference case; on an iPhone its pages screen's pages area. */
-  private screenOf(owner: OwnerSummary | undefined): { width: number; height: number } {
+  screenOf(owner: OwnerSummary | undefined): { width: number; height: number } {
     const phone = this.phoneLayoutOf(owner);
     if (phone !== undefined) return phonePagesScreen(phone);
     return (caseForScreenSize(owner?.screen_size) ?? REFERENCE_CASE).screen;
@@ -4117,7 +3687,7 @@ export class WaPageEditor extends LitElement {
    * area only its top, `PAGE_THUMB_MAX_RATIO`): its background and the tiles
    * that reach onto it. A smart page, which fills itself, shows its glyph
    * instead. */
-  private renderPageThumb(page: WatchPage, pages: readonly WatchPage[], screen: { width: number; height: number }, width: number): TemplateResult {
+  renderPageThumb(page: WatchPage, pages: readonly WatchPage[], screen: { width: number; height: number }, width: number): TemplateResult {
     const s = width / screen.width;
     const height = Math.round(Math.min(screen.height * s, width * PAGE_THUMB_MAX_RATIO));
     const box = `width:${width}px;height:${height}px;border-radius:${Math.round(width * 0.16)}px;`;
@@ -6305,6 +5875,34 @@ export class WaPageEditor extends LitElement {
   //
   // What the `editor-*.ts` modules draw and do, under the names this element
   // and the tests that stand it up call them by.
+
+  private pageTickLocked(pageId: string, ownerId: string): string | undefined {
+    return pageTickLocked(this, pageId, ownerId);
+  }
+
+  private renderBarTicks(page: WatchPage): TemplateResult | typeof nothing {
+    return renderBarTicks(this, page);
+  }
+
+  private tickPage(entry: LibraryItem, ownerId: string, on: boolean): void {
+    tickPage(this, entry, ownerId, on);
+  }
+
+  private untickNow(ask: UntickAsk): Promise<void> {
+    return untickNow(this, ask);
+  }
+
+  private renderTopBar(draft: WatchPagesDraft | undefined): TemplateResult {
+    return renderTopBar(this, draft);
+  }
+
+  private renderTopMenu(draft: WatchPagesDraft | undefined): TemplateResult | typeof nothing {
+    return renderTopMenu(this, draft);
+  }
+
+  private renderPagePicker(page: WatchPage, pages: readonly WatchPage[], owner: OwnerSummary | undefined): TemplateResult {
+    return renderPagePicker(this, page, pages, owner);
+  }
 
   private selectedTilePicture(page: WatchPage, tile: WatchPageTile, only?: WatchScreen): SelectedTilePicture | undefined {
     return selectedTilePicture(this, page, tile, only);

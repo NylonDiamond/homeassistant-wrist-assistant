@@ -240,7 +240,7 @@ describe("a watch's own setup that may still come", () => {
   it.each([
     ["watch-pages/all-pages.ts", "mayAddFirst("],
     ["watch-pages/all-pages.ts", "mayAddFirstToAny("],
-    ["watch-pages/page-editor.ts", "mayAddFirst("],
+    ["watch-pages/editor-top.ts", "mayAddFirst("],
     ["watch-status-pages/status-pages-editor.ts", "mayAddFirst("],
     ["watch-menus/menu-editor.ts", "mayAddFirst("],
     ["watch-menus/all-menus.ts", "mayAddFirst("],

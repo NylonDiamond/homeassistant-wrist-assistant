@@ -21,6 +21,7 @@ import { watchTileArrange } from "./tile-settings-model.js";
 import { type ArrangeStageParts, arrangePickedPart, arrangeStageParts, arrangeStartFor } from "./arrange-model.js";
 import { ARRANGE_PARTS, type ArrangePart, type TileArrange } from "./one-look/arrange.js";
 import { type SelectedTilePicture, HEAD_TILE_MAX_SCALE, screenDrawnPage, withArrange, tileIdOf } from "./editor-shared.js";
+import { type EditorTopHost, tileActs } from "./editor-top.js";
 import type { WaPageEditor } from "./page-editor.js";
 
 /** What the tile's pictures read on `<wa-page-editor>`. */
@@ -29,7 +30,7 @@ export type EditorTilePicturesHost = Pick<WaPageEditor,
   | "editingOff" | "gesture" | "groupActions" | "hass" | "layoutArrange" | "multiPicked" | "onPartPointerDown"
   | "oneLookOn" | "phoneLayoutOf" | "pickerCatalog" | "pictureOwnerOf" | "previewInput" | "previewKind"
   | "previewStates" | "renderStateChips" | "renderTileScreens" | "screenLookVersion" | "testStates"
-  | "tileActs" | "tileSettingsHost" | "uiState">;
+  | "tileSettingsHost" | "uiState"> & EditorTopHost;
 
 /** The Arrangement section's live tile, which the parts are dragged on, is
  * larger: as large as fits this box. */
@@ -111,7 +112,7 @@ export function renderTileStrip(host: EditorTilePicturesHost, page: WatchPage, t
 export function renderTileFootRow(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile): TemplateResult | typeof nothing {
   const settings = host.tileSettingsHost(page, tile);
   if (settings === undefined) return nothing;
-  const acts = host.tileActs(page, tile);
+  const acts = tileActs(host, page, tile);
   const id = typeof tile.id === "string" ? tile.id : "";
   const actions = html`
     <button type="button" class="ghost pe-strip-dup" ?disabled=${acts.dupRefusal !== undefined} title=${acts.dupRefusal ?? "Duplicate the tile"}

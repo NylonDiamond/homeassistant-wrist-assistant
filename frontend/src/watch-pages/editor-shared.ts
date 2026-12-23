@@ -3,7 +3,10 @@
 
 import { type WatchPage, type WatchPageTile, isJsonObject, type WatchPageLayout, type WatchScreen, tileDrawsOn, watchScreenPage } from "./model.js";
 import type { PhonePagesLayout } from "../phone-frame.js";
+import type { WatchPagesNote } from "./save-note.js";
 import { type TileArrange, encodeTileArrange } from "./one-look/arrange.js";
+
+export const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /** A tile drawn large in the settings is never past this scale, so a small
  * tile does not read as a big one. */
@@ -12,6 +15,8 @@ export const HEAD_TILE_MAX_SCALE = 3;
 /** How long a section gone to from the head (a fact, a part of its tile,
  * Hide, Change) keeps its amber wash, ms. */
 export const FIND_FLASH_MS = 1100;
+
+export type Note = WatchPagesNote;
 
 /** The page as one picture of the stage draws it: that screen's places in
  * the tile fields (`watchScreenPage`), and only the tiles on that screen, so
@@ -56,3 +61,5 @@ export function plural(n: number, one: string, many: string): string {
 export function tileIdOf(tile: WatchPageTile): string {
   return typeof tile.id === "string" ? tile.id : "";
 }
+
+export const SAVING_TEXT = "Saving. Tiles and pages move again once the save is done.";
