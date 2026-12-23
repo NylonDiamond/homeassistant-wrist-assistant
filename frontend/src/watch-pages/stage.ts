@@ -243,13 +243,13 @@ export function listDropIndex(middles: readonly number[], y: number): number {
 export const STAGE_LIVE_KEY = "wrist-assistant-panel.pages.live.v1";
 
 /** Whether the stage draws Home Assistant's real states (Live on) rather
- * than every tile lit: as last switched, off when never switched or when
- * the browser keeps nothing. */
+ * than every tile lit: as last switched, on when never switched or when the
+ * browser keeps nothing, so the page looks as it does on the device. */
 export function loadStageLive(storage: ColumnStorage | undefined = browserStorage()): boolean {
   try {
-    return storage?.getItem(STAGE_LIVE_KEY) === "1";
+    return storage?.getItem(STAGE_LIVE_KEY) !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
 

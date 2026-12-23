@@ -10,8 +10,9 @@ import { uiIcon } from "../ui-icons.js";
 import { sameWatchId } from "./edit.js";
 import { type WatchPage, type WatchPageTile, tileEntityId, tileKind, tileKindLabel, watchPagesOf } from "./model.js";
 import { watchPreviewTileLabel } from "./preview.js";
+import { renderTileName } from "./tile-head.js";
 import { plural, tileIdOf } from "./editor-shared.js";
-import { type EditorTilePicturesHost, renderLookStateFace } from "./editor-tile-pictures.js";
+import { type EditorTilePicturesHost, renderLookStateFace, tileStateNow } from "./editor-tile-pictures.js";
 import type { WaPageEditor } from "./page-editor.js";
 
 /** What the sheet reads and sets on `<wa-page-editor>`. */
@@ -76,17 +77,6 @@ function openSheet(host: EditorSheetHost): void {
   host.endCoach();
 }
 
-/** In the sheet, go to a part of the tile's settings. */
-function sheetJump(host: EditorSheetHost, selector: string): void {
-  const column = host.renderRoot.querySelector<HTMLElement>(".pe-layout > .column.inspector");
-  const to = column?.querySelector<HTMLElement>(selector);
-  if (column === null || column === undefined || to === null || to === undefined) return;
-  const bar = column.querySelector<HTMLElement>(".pe-sheet-bar");
-  const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
-  const top = column.scrollTop + to.getBoundingClientRect().top - column.getBoundingClientRect().top - (bar?.offsetHeight ?? 0) - 8;
-  column.scrollTo({ top: Math.max(0, top), behavior: reduced ? "auto" : "smooth" });
-}
-
 /** Close the sheet: Add a tile closes, else the tile is let go. */
 function closeSheet(host: EditorSheetHost): void {
   host.sheetFull = false;
@@ -98,8 +88,8 @@ function closeSheet(host: EditorSheetHost): void {
 /**
  * The sheet's bar, which stays at its top while the settings scroll: the
  * grabber (a press makes the sheet taller or shorter, a drag moves it and
- * a drag down closes it), then the tile, small and live, with its name,
- * Add a tile, the tiles before and after it in reading order, and Close.
+ * a drag down closes it), then the tile, small and live, its name to type in,
+ * the tiles before and after it in reading order, and Close.
  */
 export function renderSheetBar(host: EditorSheetHost, page: WatchPage, tile: WatchPageTile | undefined): TemplateResult {
   const adding = host.addTileOpen;
@@ -119,6 +109,8 @@ export function renderSheetBar(host: EditorSheetHost, page: WatchPage, tile: Wat
     if (next !== undefined) host.selectTile(next);
   };
   const full = host.sheetFull;
+  // The tile's name to type in; a wider level, or several, only says what it is.
+  const settings = one === undefined || wide !== undefined ? undefined : host.tileSettingsHost(page, one);
   // As a bar at the foot: the tile, its name and Edit, which brings the
   // sheet up. A press on the grabber does the same.
   if (sheetPeeking(host) && one !== undefined) {
@@ -126,27 +118,19 @@ export function renderSheetBar(host: EditorSheetHost, page: WatchPage, tile: Wat
       <button type="button" class="pe-sheet-grab" aria-label="Open the tile's settings" title="Open the tile's settings"
         @click=${() => { if (Date.now() - host.sheetDragEnd > 300) openSheet(host); }}><i aria-hidden="true"></i></button>
       <div class="pe-sheet-row">
-        <span class="pe-pin-pic" aria-hidden="true">${renderLookStateFace(host, page, one, undefined, SHEET_TILE_BOX)}</span>
+        <span class="pe-pin-pic" aria-hidden="true">${renderLookStateFace(host, page, one, tileStateNow(host, one), SHEET_TILE_BOX)}</span>
         <b class="pe-sheet-name">${name}</b>
         <button type="button" class="pe-sheet-edit" title="Open this tile's settings" @click=${() => openSheet(host)}>Edit</button>
       </div>
     </div>`;
   }
-  const jumps: readonly (readonly [string, string])[] = one === undefined ? [] : [
-    ["The tile", ".ts-tab-head"], ["What it does", '.ff[data-fit="tile-fold:tap"]'], ["How it looks", '.ff[data-fit="tile-fold:look"]'],
-  ];
   return html`<div class="pe-sheet-bar" @pointerdown=${(e: PointerEvent) => onSheetGrab(host, e)}>
     <button type="button" class="pe-sheet-grab" aria-label=${full ? "Make the settings shorter" : "Make the settings taller"}
       title=${full ? "Shorter, to see the page" : "Taller, for more settings"}
       @click=${() => { if (Date.now() - host.sheetDragEnd > 300) host.sheetFull = !full; }}><i aria-hidden="true"></i></button>
-    ${jumps.length === 0 ? nothing : html`<nav class="pe-sheet-jump" aria-label="Go to a part of the settings">
-      ${jumps.map(([label, to]) => html`<button type="button" class="pe-sheet-j" @click=${() => sheetJump(host, to)}>${label}</button>`)}
-    </nav>`}
     <div class="pe-sheet-row">
-      ${one === undefined ? nothing : html`<span class="pe-pin-pic" aria-hidden="true">${renderLookStateFace(host, page, one, undefined, SHEET_TILE_BOX)}</span>`}
-      <b class="pe-sheet-name">${name}</b>
-      ${adding || !host.editableTilePage(page) ? nothing : html`<button type="button" class="pe-sheet-btn pe-sheet-add" title="Add a tile to this page" aria-label="Add a tile"
-        @click=${() => host.openAddTile()}>${uiIcon("plus")}</button>`}
+      ${one === undefined ? nothing : html`<span class="pe-pin-pic" aria-hidden="true">${renderLookStateFace(host, page, one, tileStateNow(host, one), SHEET_TILE_BOX)}</span>`}
+      ${(settings === undefined ? undefined : renderTileName(settings)) ?? html`<b class="pe-sheet-name">${name}</b>`}
       ${at < 0 ? nothing : html`<button type="button" class="pe-sheet-btn" title="The tile before" aria-label="The tile before"
           ?disabled=${at <= 0} @click=${() => step(-1)}>${uiIcon("left")}</button>
         <button type="button" class="pe-sheet-btn" title="The tile after" aria-label="The tile after"
@@ -163,7 +147,7 @@ export function renderSheetBar(host: EditorSheetHost, page: WatchPage, tile: Wat
 function onSheetGrab(host: EditorSheetHost, e: PointerEvent): void {
   if (e.button !== 0 || !e.isPrimary) return;
   const target = e.target as Element;
-  if (target.closest("button:not(.pe-sheet-grab)") !== null) return;
+  if (target.closest("button:not(.pe-sheet-grab), input") !== null) return;
   const sheet = (e.currentTarget as HTMLElement).closest<HTMLElement>(".column.inspector");
   if (sheet === null) return;
   const startY = e.clientY;

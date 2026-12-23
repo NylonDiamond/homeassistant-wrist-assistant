@@ -795,11 +795,11 @@ export interface TileSettingsExtras {
   /** The words the tile's entity can say, to try under the section's live tile. */
   arrangeStates?: () => TemplateResult | typeof nothing;
   /** The tile's head (`renderTileHead`): the first row of the top card. */
-  head?: TemplateResult;
+  head?: TemplateResult | typeof nothing;
   /** The head with no picture, for a tile whose Layout leads its settings
    * (the live tile to drag on is the picture). With it the side card puts
    * the tile at the top (Jesse's pick B, 2026-12-20). */
-  benchHead?: TemplateResult;
+  benchHead?: TemplateResult | typeof nothing;
   /** The tile drawn small, for that top while it has no live tile. */
   benchThumb?: TemplateResult | typeof nothing;
   /** Set by the side card: the Layout section as the tile's top. */
@@ -5861,7 +5861,11 @@ export const tileSettingsStyles = css`
      controls, its looks and the picked part's rows. Beside the settings
      where the card is wide, over them where it is not. */
   .ts-insp.ts-tabbed.ts-benched { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; column-gap: 16px; }
-  .ts-insp.ts-tabbed.ts-benched > .ts-top.ts-tab-head { padding-bottom: 12px; }
+  /* The section names the kind already. */
+  .ts-insp.ts-tabbed .ts-tab-kind .ts-kind-h > :not(.ts-kind-help), .ts-insp.ts-tabbed .ts-tab-kind .ts-kind-h:not(:has(.ts-kind-help)) { display: none; }
+  /* One frame around the Look card, not two. */
+  .pe-layout .ts-insp.ts-tabbed.ts-benched > .ts-top.ts-tab-head { padding: 0; border: 0; background: none; box-shadow: none; }
+  .ts-insp.ts-tabbed.ts-benched > .ts-tab-head > .ts-part.ts-bench-card { background: var(--sheet, var(--wa-card)); box-shadow: none; border: 1px solid var(--edge, var(--wa-line)); border-radius: 18px; padding: 14px; }
   .ts-part.ts-bench-card { gap: 0; padding: 12px; }
   .ts-part[data-p=bench] .ts-top .ts-top-part[data-part=arrange] { display: block; }
   .ts-part[data-p=bench] .ts-top-part[data-part=arrange] > .ts-top-lab { display: none; }
@@ -5889,13 +5893,16 @@ export const tileSettingsStyles = css`
   @container benchside (width < 400px) { .ts-arr-looks .pe-head-tile { zoom: .72; } }
   @container benchside (width < 340px) { .ts-arr-looks .pe-head-tile { zoom: .58; } }
   .ts-insp.ts-tabbed .ts-part[data-p=bench] .ts-arr-looks .pc-opt { min-width: 0; width: auto; }
-  @container tsb (min-width: 560px) and (max-width: 899.9px) {
+  @container tsb (min-width: 560px) and (max-width: 779.9px) {
     .ts-top .ts-arr.ts-bench { display: grid; grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr); gap: 12px 16px; align-items: start; }
     .ts-bench > .ts-bench-ed { grid-column: 1; grid-row: 1 / span 4; }
     .ts-bench > :not(.ts-bench-ed) { grid-column: 2; }
   }
-  @container tsb (min-width: 900px) {
-    .ts-insp.ts-tabbed.ts-benched { grid-template-columns: clamp(340px, 34%, 420px) minmax(0, 1fr); }
+  /* Two columns: the Look card stays in view while what the tile does and how
+     it looks go past it. All of it is on screen, so nothing jumps to it. */
+  @container tsb (min-width: 780px) {
+    .ts-benched .ts-folds > .ff-jump { display: none; }
+    .ts-insp.ts-tabbed.ts-benched { grid-template-columns: clamp(340px, 45%, 470px) minmax(0, 1fr); }
     .ts-insp.ts-tabbed.ts-benched > .ts-top.ts-tab-head { grid-column: 1; grid-row: 1; position: sticky; top: 0; align-self: start; }
     .ts-insp.ts-tabbed.ts-benched > .ts-tab-panel { grid-column: 2; grid-row: 1; padding-top: 0; }
     .ts-insp.ts-tabbed.ts-benched > .ts-head-foot { grid-column: 1 / -1; }

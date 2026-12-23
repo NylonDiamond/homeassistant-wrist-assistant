@@ -331,15 +331,20 @@ afterEach(() => {
 // ── the head ─────────────────────────────────────────────────────────────
 
 describe("the breadcrumb", () => {
-  it("has no way back in the tile's head: a line says which tile it is, then what a change is for, then the tile's name in its box", () => {
+  it("has no way back in the tile's head: a line has its picture, its name to type in and which one it is, then what a change is for", () => {
     const text = flat(inspector(editor(hallPage(), DIMMER)));
-    // No breadcrumb head over a tile: the first line says which tile it is.
+    // No breadcrumb head over a tile: the first line is its name, in a box.
     expect(text).not.toContain(`<div class="insp-head">`);
-    expect(text).toMatch(/<div class="pe-tile-top">\s*<span class="pe-tile-kick">Tile<\/span>\s*<b class="pe-tile-name">Smart Plug Dimmer<\/b>\s*<span class="pe-tile-of">1 of 2<\/span>/);
-    const strip = text.slice(text.indexOf(`<div class="pe-strip">`), text.indexOf(`<section class="ts-sec ts-top-part" data-part=entity`));
-    expect(strip).toContain(`aria-label="Name"`);
+    const top = text.slice(text.indexOf(`<div class="pe-tile-top">`), text.indexOf(`<div class="pe-chg">`));
+    expect(top).toContain(`<span class="pe-tile-pic" aria-hidden="true">`);
+    expect(top).toMatch(/<input type="text" aria-label="Name"[^>]*placeholder=Smart Plug Dimmer/);
+    expect(top).toMatch(/<span class="pe-tile-of">1 of 2<\/span>/);
+    // Once: the Look card does not say it again.
+    expect(text.match(/aria-label="Name"/g)).toHaveLength(1);
     expect(text.indexOf(`<div class="pe-tile-top">`)).toBeLessThan(text.indexOf(`<div class="pe-chg">`));
-    expect(text.indexOf(`<div class="pe-chg">`)).toBeLessThan(text.indexOf(`<div class="pe-strip">`));
+    // Its size stands on the line that says what a change is for.
+    expect(text).toMatch(/<div class="pe-chg-tip">[\s\S]*?<div class="pe-size" role="group" aria-label="Size">/);
+    expect(text.indexOf(`<div class="pe-chg">`)).toBeLessThan(text.indexOf(`<div class="ts-bench-fields">`));
     // The right side is always the tile's: nothing leads back to a page view.
     for (const gone of ["pe-path-back", "Back to page", "Show the page", "pe-back"]) expect(text, gone).not.toContain(gone);
   });
@@ -392,10 +397,10 @@ describe("Collapse all", () => {
     expect(standard).toContain("395px");
     click(inspector(el), "data-fit=tile-fold:tap ");
     expect(el.uiState.get("tile-fold:tap")).toBe(true);
-    // From 1200 a tile's settings take about half of the editor, a little
-    // more as it grows, and from 2000 half.
+    // From 1200 the stage takes a third of the editor, as much as one upright
+    // device needs, and from 2000 half.
     el.hostWidth = 1920;
-    expect(el.inspectorColumnStyle()).toContain("--pe-insp-col:1075px");
+    expect(el.inspectorColumnStyle()).toContain("--pe-insp-col:1240px");
     el.hostWidth = 2000;
     expect(el.inspectorColumnStyle()).toContain("--pe-insp-col:1000px");
     el.hostWidth = 3750;
@@ -521,7 +526,7 @@ describe("Collapse all", () => {
 // ── the cards ────────────────────────────────────────────────────────────
 
 describe("the tile's cards", () => {
-  it("start with the head (the layout to drag, the tile's Name, what it controls, then the ready made looks), then the two sections, then the foot", () => {
+  it("start with the Look card (what the tile controls, the layout to drag, then the ready made looks), then the two sections, then the foot", () => {
     const el = editor(hallPage(), DIMMER);
     const text = flat(inspector(el));
     // The head first, lit in the tile's own color, then the list and the foot.
@@ -530,13 +535,13 @@ describe("the tile's cards", () => {
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(text).not.toContain(`<div class="ts-cards"`);
-    const head = text.slice(text.indexOf(`<div class="ts-head ts-root`), text.indexOf(`<section class="ts-sec ts-top-part" data-part=entity`));
+    const head = text.slice(text.indexOf(`<section class="ts-top ts-tab-head"`), text.indexOf(`<section class="ts-sec ts-top-part" data-part=entity`));
     expect(head).not.toContain("<h4>");
-    // The Name. No picture of the tile: the layout beside the strip is the tile, live.
-    expect(head).toContain(`<div class="ts-head ts-root" role="group" aria-label="Tile">`);
+    // No Name, which stands over the card, and no picture of the tile: the
+    // layout in the card is the tile, live.
     expect(text).not.toContain("ts-head-pic");
-    expect(head).toContain(`<span class="ts-top-lab">Name</span>`);
-    expect(head).toContain(`aria-label="Name"`);
+    expect(head).not.toContain(`aria-label="Name"`);
+    expect(head).not.toContain("pe-strip");
     // No facts beside the picture.
     for (const gone of ["pe-head-pic", "ts-head-lead", "ts-head-mid", "ts-head-pills", "ts-pill"]) expect(head, gone).not.toContain(gone);
     // No actions in the head: they are the foot's.
@@ -545,11 +550,11 @@ describe("the tile's cards", () => {
     expect(head).not.toContain("pe-screen-sw");
     // A page is for one kind of device: no chips for the other.
     expect(head).not.toContain("pe-tile-screens");
-    // The Look card leads the head: the strip and what the tile controls, then
+    // The Look card leads: what the tile controls, then
     // the tile to drag with its states to try, then the ready looks.
     const top = text.slice(text.indexOf(`<section class="ts-top ts-tab-head"`), text.indexOf(`<div class="ts-tab-panel"`));
     expect([...top.matchAll(/<section class="ts-sec ts-top-(?:part|rows)" data-part=(\w+)/g)].map((m) => m[1])).toEqual(["arrange", "entity"]);
-    const bench = [`<div class="ts-bench-fields">`, `<div class="pe-strip">`, `data-part=entity `, `<div class="lk-head">`, `<div class="lk-states"`, `<div class="lk-well `, `<div class="lk-looks"`].map((p) => top.indexOf(p));
+    const bench = [`<div class="ts-bench-fields">`, `data-part=entity `, `<div class="lk-head">`, `<div class="lk-states"`, `<div class="lk-well `, `<div class="lk-looks"`].map((p) => top.indexOf(p));
     expect(bench.every((i) => i >= 0), String(bench)).toBe(true);
     expect([...bench].sort((a, b) => a - b)).toEqual(bench);
     for (const gone of ["Move the parts", "ts-arr-open"]) expect(text, gone).not.toContain(gone);
@@ -564,7 +569,7 @@ describe("the tile's cards", () => {
     expect(foot).not.toContain(">Reset all<");
     const acts = [...foot.matchAll(/<button type="button" class="ghost[^>]*>\s*([A-Z][a-z]+(?: look| tile)?)<\/button>/gs)].map((m) => m[1]);
     // No Hide: the chips in the head and under each picture say where it shows.
-    expect(acts).toEqual(["Duplicate", "Copy look", "Paste look", "Delete tile"]);
+    expect(acts).toEqual(["Duplicate", "Copy look", "Paste look", "Delete"]);
     // Paste look stays hidden until a look is copied.
     expect(foot).toMatch(/class="ghost pe-strip-paste" \?hidden=true \?disabled=true/);
     // No Find a setting: Jesse took it out on 2026-10-26.

@@ -160,6 +160,8 @@ function editor(selectedTileId?: string, document: WatchPagesDocument = HALL, st
   takeWatchPagesRecord(key, document, 4);
   el.selectedPageId = pageId;
   el.selectedTileId = selectedTileId;
+  // The note for someone new to the stage was read.
+  el.coachDone = true;
   return {
     el,
     owners,
@@ -739,23 +741,24 @@ describe("the stage's quiet tiles", () => {
     expect(one.rows).toBeLessThan(33);
   });
 
-  it("puts the states to try, the zoom and Live preview in one bar at the stage's foot, with no device to preview on", () => {
+  it("puts the states to try, the device, the zoom and Live in one bar at the stage's foot, with no device to preview on", () => {
     const { body } = editor("T-RIGHT");
     const text = body();
     const dock = text.indexOf(`<div class="stage-tools pe-dock pe-fbar"`);
     expect(dock).toBeGreaterThan(text.indexOf(`<div class="pe-stage-body">`));
-    // The picked tile's states first, then the zoom, then Live preview.
+    // The picked tile's states first, then the device, the zoom and Live.
     const states = text.indexOf(`<div class="pe-try"`);
     expect(states).toBeGreaterThan(dock);
-    expect(text.indexOf(`aria-label="Zoom"`)).toBeGreaterThan(states);
+    expect(text.indexOf(`class="tb device-caption"`)).toBeGreaterThan(states);
+    expect(text.indexOf(`aria-label="Zoom"`)).toBeGreaterThan(text.indexOf(`class="tb device-caption"`));
     expect(text.indexOf("Live preview")).toBeGreaterThan(text.indexOf(`aria-label="Zoom"`));
     // The page is for one kind of device, so there is nothing to switch.
     expect(text).not.toContain(`aria-label="Preview on"`);
     expect(text).not.toContain(`<div class="pe-try-slot">`);
-    // With no tile picked the states are simply absent: the zoom leads.
+    // With no tile picked the states are simply absent: the device leads.
     const bare = editor().body();
     expect(bare).not.toContain(`class="pe-try"`);
-    expect(bare.slice(bare.indexOf(`<div class="stage-tools pe-dock pe-fbar"`))).toMatch(/^<div class="stage-tools pe-dock pe-fbar"[^>]*>\s*<span class="tb-zoom"/);
+    expect(bare.slice(bare.indexOf(`<div class="stage-tools pe-dock pe-fbar"`))).toMatch(/^<div class="stage-tools pe-dock pe-fbar"[^>]*>\s*<button type="button" class="tb device-caption"/);
     // One floating bar, sticky at the stage's foot, whose words never wrap.
     const css = sheet();
     expect(rule(css, ".pe-stage-area > .pe-dock-area")).toContain("position: sticky");
@@ -885,7 +888,7 @@ describe("the stage's quiet tiles", () => {
     expect(rows.find((t) => t.id === "T-BOTTOM")!.gridRow).toBeGreaterThan(3);
   });
 
-  it("tints the tile under the pointer, and lets the tint go with its own leave", () => {
+  it("rings the tile under the pointer, and lets the ring go with its own leave", () => {
     const { el, body } = editor();
     expect(stageTile(body(), "T-RIGHT")).toContain("@pointerenter=");
     expect(stageTile(body(), "T-RIGHT")).toContain("@pointerleave=");
@@ -901,7 +904,9 @@ describe("the stage's quiet tiles", () => {
     expect(body()).not.toMatch(/\bhov\b/);
     const css = rule(sheet(), ".pe-tile.hov::after");
     expect(css).toContain("inset: 0");
-    expect(css).toContain("22%");
+    // A ring alone: a tint would change the colors the page is judged by.
+    expect(css).toContain("box-shadow: 0 0 0 1.5px");
+    expect(css).not.toContain("background");
   });
 });
 
@@ -1205,7 +1210,9 @@ describe("the editor on a phone", () => {
     const text = flat((e.el.renderTopBar as (d: unknown) => unknown).call(e.el, (e.el as { draft: unknown }).draft));
     expect(text).toContain(`<div class="wa-bar pe-bar pe-compact"`);
     expect(text).not.toContain("pe-bar-help");
-    expect(text).not.toContain("pe-bar-add");
+    // Add a tile is a + here, and not in the settings sheet too.
+    expect(text).toMatch(/class="tb-btn pe-bar-add"[^>]*aria-label="Add a tile"/);
+    expect(text).not.toContain("pe-bar-copy");
     e.el.topMenuOpen = true;
     expect(flat((e.el.renderTopBar as (d: unknown) => unknown).call(e.el, (e.el as { draft: unknown }).draft))).toContain("pe-menu-hints");
   });
@@ -1229,6 +1236,25 @@ describe("the ··· menu", () => {
     const bar = text.slice(0, text.indexOf(`<div class="layout pe-layout`));
     expect(bar).toContain(`aria-label="Undo"`);
     expect(bar).toContain(`aria-label="Redo"`);
+  });
+
+  it("offers the copy for the other kind of device, in the bar and the menu, only in a home that has one", () => {
+    const { el, whole } = editor();
+    el.topMenuOpen = true;
+    const word = (devices: { kind: string }[]) => {
+      Object.defineProperty(el, "linkDevices", { configurable: true, value: devices });
+      return el.copyTileWord;
+    };
+    expect(word([{ kind: "watch" }, { kind: "iphone" }])).toBe("Copy to iPhone");
+    expect(word([{ kind: "watch" }, { kind: "watch" }])).toBeUndefined();
+    delete el.linkDevices;
+    // A page the library does not list yet has nothing to copy from.
+    expect(el.copyPageWord).toBeUndefined();
+    expect(whole()).not.toContain("pe-bar-copy");
+    Object.defineProperty(el, "copyPageWord", { configurable: true, value: "Copy to my iPhone" });
+    const text = whole();
+    expect(text).toMatch(/class="tb-btn pe-bar-copy"[\s\S]*?<span>Copy to my iPhone<\/span>/);
+    expect(menuOf(text)).toMatch(/class="row pe-menu-over"[^>]*>Copy to my iPhone…</);
   });
 
   it("offers Duplicate and Delete for the selected tile only, and Duplicate only where the copy may go", () => {
@@ -1301,8 +1327,21 @@ describe("the Live strip", () => {
     // moves or refits the device.
     const css = sheet();
     const narrow = css.slice(css.indexOf("@container pe-dock (max-width: 960px)"));
-    expect(narrow).toMatch(/\.pe-dock-area > \.stage-tools\.pe-dock\.pe-fbar \{[^}]*margin-top: 46px/);
+    expect(narrow).toMatch(/\.pe-dock-area > \.stage-tools\.pe-dock\.pe-fbar \{[^}]*margin-top: 42px/);
     expect(narrow).toMatch(/\.pe-fbar > \.pe-try \{[^}]*position: absolute;/);
+  });
+
+  it("gives its line to the note for someone new, until a tile was clicked", () => {
+    const { el, body } = editor("T-RIGHT");
+    el.coachDone = false;
+    const text = body();
+    // At the stage's foot, off the device, where the states stand after.
+    expect(text.indexOf(`<div class="pe-coach" role="note">`)).toBeGreaterThan(text.indexOf(`<div class="pe-dock-area">`));
+    expect(text).toContain("Click a tile to edit it. Drag it to move it.");
+    expect(text).not.toContain(`<div class="pe-try"`);
+    el.coachDone = true;
+    expect(body()).not.toContain("pe-coach");
+    expect(body()).toContain(`<div class="pe-try"`);
   });
 
   it("previews a hovered state, keeps a clicked one, never in Home Assistant's states, and leaves Live preview alone", () => {
@@ -1355,14 +1394,14 @@ describe("the Live preview switch", () => {
   // The dock is one floating bar now (pe-fbar): its states, zoom and switches.
   const tools = (text: string): string => text.slice(text.indexOf(`<div class="stage-tools pe-dock pe-fbar"`));
 
-  it("is a switch in the stage's dock with an instant hint, off by default, saying what off draws", () => {
+  it("is a switch in the stage's dock with an instant hint, saying what off draws", () => {
     const { el, body } = editor();
     el.liveStates = false;
     const off = tools(body());
     expect(off).toContain(`<label class="pe-switch pe-live pe-tip"`);
     expect(off).toMatch(/data-tip=Live preview: off\.[^>]*everything active/);
     expect(off).toContain(`<input type="checkbox" role="switch"`);
-    expect(off).toContain("Live preview</span>");
+    expect(off).toContain(">Live</span>");
     expect(off).not.toContain("pe-live-dot");
     expect(off).not.toContain(`class="tb pe-live`);
     el.liveStates = true;
@@ -1791,7 +1830,7 @@ describe("the one picture", () => {
       expect(text).not.toContain(`data-screen=${other}`);
       expect(text).toContain(`class="pe-device ${kind}"`);
       expect(text).not.toContain(`class="pe-device ${other}"`);
-      expect(text.match(/class="device-caption"/g)).toHaveLength(1);
+      expect(text.match(/class="tb device-caption"/g)).toHaveLength(1);
       expect(text.match(/<b>Screen 1<\/b>/g)).toHaveLength(1);
       expect(text).not.toContain("Screen 2");
       for (const gone of ["Preview on", "Side by side", "Arranged differently", "pe-screen-use", "pe-off-chip", "pe-only", "pe-tile-screens", "lib-duo-other", "lib-duo-tag"]) {
@@ -1814,8 +1853,8 @@ describe("the one picture", () => {
     expect(text).not.toContain(`id="pb-tray"`);
     expect(text).not.toContain("data-layout-screen");
     const drawn = (el.renderBody as (w: unknown) => unknown).call(el, el.owners);
-    const side = findTemplate(drawn, (t) => t.strings.some((s) => s.includes(`class="device-caption"`)))!;
-    // The device's own click comes first in this template, the caption's last.
+    const side = findTemplate(drawn, (t) => t.strings.some((s) => s.includes(`class="tb device-caption"`)))!;
+    // The caption is a template of its own in the dock.
     const caption = side.strings.map((s) => s.trimEnd().endsWith("@click=")).lastIndexOf(true);
     (side.values[caption] as () => void)();
     expect(el.pageTray).toBe("more");

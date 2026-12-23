@@ -441,6 +441,7 @@ export class EditorGestures {
         // A part stays by its tile: nothing to scroll to.
         if (g.kind !== "part") {
           this.host.endCoach();
+          this.holdDevice();
           this.startAutoScroll();
           this.host.requestUpdate();
         }
@@ -743,6 +744,7 @@ export class EditorGestures {
     this.host.gesture = undefined;
     this.carried = undefined;
     this.stopRest();
+    this.letDevice();
     this.release(g.captured, g.pointerId);
     this.stopAutoScroll();
     this.disarmWindow();
@@ -776,6 +778,29 @@ export class EditorGestures {
     const root = document.scrollingElement;
     return root instanceof HTMLElement ? root : undefined;
   }
+
+  /** The device stands where it is while a tile is held. It is centered on the
+   * stage, so a page that grows by the held tile's row would slide up under the
+   * pointer, and the drop would land on another place than the one shown. */
+  private holdDevice(): void {
+    const frame = this.host.renderRoot?.querySelector<HTMLElement>(".pe-frame");
+    const held = frame?.closest(".pe-whole") ?? frame;
+    const around = held?.parentElement;
+    if (!(held instanceof HTMLElement) || around === null || around === undefined || held.closest(".pe-wide") === null) return;
+    const top = held.getBoundingClientRect().top - around.getBoundingClientRect().top + around.scrollTop - (parseFloat(getComputedStyle(around).paddingTop) || 0);
+    held.style.marginTop = `${Math.max(0, top)}px`;
+    held.style.marginBottom = "auto";
+    held.style.alignSelf = held === frame ? "" : "flex-start";
+    this.heldDevice = held;
+  }
+
+  private letDevice(): void {
+    if (this.heldDevice === undefined) return;
+    for (const name of ["margin-top", "margin-bottom", "align-self"]) this.heldDevice.style.removeProperty(name);
+    this.heldDevice = undefined;
+  }
+
+  private heldDevice: HTMLElement | undefined;
 
   /** While a tile is dragged, scroll when the pointer is near the top or the
    * bottom of the scrolling box, and follow the pointer as the page moves. */

@@ -356,11 +356,11 @@ export class EditorLevels {
   // ── the row ────────────────────────────────────────────────────────────
 
   /** The Change row under the tile's name: the levels, a line that says what the
-   * one on means, and its Reset. */
-  render(page: WatchPage): TemplateResult | typeof nothing {
+   * one on means, and its Reset. `size` stands on that line, at its end. */
+  render(page: WatchPage, size: TemplateResult | typeof nothing = nothing): TemplateResult | typeof nothing {
     const host = this.host.editableTilePage(page) ? this.settings(page) : undefined;
     const styles = host?.styles;
-    if (host === undefined || styles === undefined) return nothing;
+    if (host === undefined || styles === undefined) return size;
     const now = this.now(page);
     const changed = styles.here(RESET_STYLE_KEYS) || tileLooksChanged(host);
     const all = now.level !== "tile" || now.hand.length > 1;
@@ -371,7 +371,7 @@ export class EditorLevels {
           class=${level === now.level ? "on" : ""} aria-checked=${level === now.level ? "true" : "false"} data-level=${level} @click=${() => this.pick(level)}>${label}</button>`)}</div></div>`}
       <div class="pe-chg-tip"><span>${this.tip(now, styles, page)}</span>${!changed ? nothing : html`<button type="button" class="link pe-chg-reset" ?disabled=${host.busy}
         title="Put the icon, color, text, state, border, background and layout back. The name, size, tap and when it shows stay. Undo brings them back."
-        @click=${() => styles.reset()}>${what}</button>`}</div>
+        @click=${() => styles.reset()}>${what}</button>`}${size}</div>
     </div>`;
   }
 
@@ -414,8 +414,8 @@ export const editorLevelStyles = css`
   .pe-chg-l { flex: none; font-size: 13px; color: var(--wa-muted); }
   .pe-chg-seg { flex: 1 1 auto; min-width: 0; max-width: 460px; }
   .pe-chg-seg > button { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .pe-chg-tip { display: flex; align-items: baseline; gap: 10px; min-height: 18px; font-size: 12.5px; line-height: 1.4; color: var(--wa-muted); }
-  .pe-chg-tip > span { flex: 1 1 auto; min-width: 0; }
+  .pe-chg-tip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 18px; font-size: 12.5px; line-height: 1.4; color: var(--wa-muted); }
+  .pe-chg-tip > span { flex: 1 1 130px; min-width: 0; }
   .pe-chg-tip .ts-dot { display: inline-block; margin-right: 6px; vertical-align: 1px; }
   button.pe-chg-reset { flex: none; margin: 0; padding: 2px 4px; border: 0; background: none; color: var(--wa-accent); font: inherit; white-space: nowrap; cursor: pointer; }
   button.pe-chg-reset:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }

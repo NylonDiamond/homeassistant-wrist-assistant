@@ -29,7 +29,7 @@ import type { WaPageEditor } from "./page-editor.js";
 
 /** What the tile's pictures read on `<wa-page-editor>`. */
 export type EditorTilePicturesHost = Pick<WaPageEditor,
-  | "arrangeLookPictures" | "contextPages" | "deleteTile" | "draft" | "duplicateTile" | "editingOff"
+  | "arrangeLookPictures" | "contextPages" | "copyTileWord" | "copyTilesOver" | "deleteTile" | "draft" | "duplicateTile" | "editingOff"
   | "gesture" | "groupActions" | "hass" | "hoverState" | "levels" | "liveStates" | "multiPicked"
   | "oneLookOn" | "phoneLayoutOf" | "pickerCatalog" | "pictureOwnerOf" | "previewInput" | "previewKind"
   | "previewStates" | "screenLookVersion" | "setTestValue" | "testStates" | "tileSettingsHost"
@@ -107,14 +107,16 @@ function renderPartBoxes(settings: TileSettingsHost, tile: WatchPageTile, bench:
  * group line while the tile is in a group. With no host (no draft yet), an
  * empty one.
  */
-export function renderTileStrip(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile, _pages: readonly WatchPage[], bench = false): TemplateResult {
+export function renderTileStrip(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile, _pages: readonly WatchPage[], bench = false, namedAbove = false): TemplateResult | typeof nothing {
   const settings = host.tileSettingsHost(page, tile);
   if (settings === undefined) return html`<div class="pe-strip"><div class="ts-head ts-root" role="group" aria-label="Tile"></div></div>`;
-  return html`<div class="pe-strip">${renderTileHead(settings, {
+  const head = renderTileHead(settings, {
     // The live tile is the picture where the Layout section leads.
     ...(bench ? {} : { picture: renderLookStateFace(host, page, tile, undefined, HEAD_TILE_BOX) }),
+    namedAbove,
     below: host.editingOff(page) ? nothing : renderTileGroupLine(settings, host.groupActions),
-  })}</div>`;
+  });
+  return head === nothing ? nothing : html`<div class="pe-strip">${head}</div>`;
 }
 
 /** The top card's last row:
@@ -126,9 +128,11 @@ export function renderTileFootRow(host: EditorTilePicturesHost, page: WatchPage,
   const id = typeof tile.id === "string" ? tile.id : "";
   const actions = html`
     <button type="button" class="ghost pe-strip-dup" ?disabled=${acts.dupRefusal !== undefined} title=${acts.dupRefusal ?? "Duplicate the tile"}
-      @click=${() => host.duplicateTile()}>Duplicate</button>`;
+      @click=${() => host.duplicateTile()}>Duplicate</button>
+    ${id === "" || host.copyTileWord === undefined ? nothing : html`<button type="button" class="ghost pe-strip-to" title="Put a copy of the tile on a page there"
+      @click=${() => host.copyTilesOver([id])}>${host.copyTileWord}</button>`}`;
   const remove = id === "" ? nothing : html`<button type="button" class="ghost pe-strip-del pe-del-tile" ?disabled=${acts.delRefusal !== undefined}
-      title=${acts.delRefusal ?? "Delete the tile (Delete or Backspace)"} @click=${() => host.deleteTile(id)}>Delete tile</button>`;
+      title=${acts.delRefusal ?? "Delete the tile (Delete or Backspace)"} @click=${() => host.deleteTile(id)}>Delete</button>`;
   return renderTileFoot(settings, { actions, remove });
 }
 
@@ -254,6 +258,13 @@ export function renderArrangeLookPicture(host: EditorTilePicturesHost, page: Wat
     renderWatchTileFace(make(drawn), cell, input, layout.unit)}</span>`;
   host.arrangeLookPictures.set(cacheKey, out);
   return out;
+}
+
+/** The state the page shows a tile in now, for a small picture of it: the one
+ * Home Assistant or a try gives it, or, with Live off, none, which draws it on. */
+export function tileStateNow(host: EditorTilePicturesHost, tile: WatchPageTile): string | undefined {
+  const id = tileEntityId(tile);
+  return id === "" || !host.liveStates ? undefined : host.previewStates()?.[id]?.state;
 }
 
 /**

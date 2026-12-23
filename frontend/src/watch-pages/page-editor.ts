@@ -101,7 +101,10 @@ import { SymbolBrowser } from "../symbols.js";
 import { uiIcon } from "../ui-icons.js";
 import { type SettingDevice, pagesUnreadableText, watchAppDevices, watchRecordUnreadable } from "../watch-settings.js";
 import { renderLibraryWaitOuts } from "../move-wait-out.js";
-import { type LinkDevice, linkDevicesOf, pictureOwnerId } from "./devices.js";
+import { type LinkDevice, hasBothKinds, kindWord, linkDevicesOf, pictureOwnerId } from "./devices.js";
+import { renderPageRowPicture } from "../library/row-picture.js";
+import { copyToKindLabel, otherKind } from "./copy-to-kind.js";
+import { CopyToKindDialogs } from "./copy-to-kind-dialog.js";
 import { pageEntityIds, pageShareFileName, pageShareText } from "./page-share.js";
 import { type SharePageForm, openSharePageDialog, renderSharePageDialog } from "./share-page-dialog.js";
 import { COPY_NEEDS_TWO_TEXT, type CopyForm, copyDevices, newCopyForm, openCopyDialog, renderCopyDialog, runCopy, tickCopyForm } from "./make-copy.js";
@@ -201,7 +204,7 @@ import {
   type TileSettingsExtras,
   stylingEnumField,
 } from "./tile-settings.js";
-import { TILE_HEAD_GOES_TO, type TileHeadPart, tileHeadPartAt } from "./tile-head.js";
+import { TILE_HEAD_GOES_TO, type TileHeadPart, renderTileName, tileHeadPartAt } from "./tile-head.js";
 import { forgetTileTry } from "./picture-choice.js";
 import { type WatchGroupActions, renderPickedGroupCard } from "./group-settings.js";
 import {
@@ -256,6 +259,7 @@ import {
   renderTileStrip,
   selectedTileInput,
   renderLookStateFace,
+  tileStateNow,
   renderTileFootRow,
   selectedTilePicture,
   renderArrangePicture,
@@ -298,7 +302,7 @@ const PE_STACK_WIDTH = 800;
  * least `PE_ROOMY_STAGE_MIN`. The dragged width has its own key, since a
  * width saved for the narrow card would pin this one narrow. */
 const PE_ROOMY_WIDTH = 1200;
-const PE_ROOMY_STAGE_MIN = 520;
+const PE_ROOMY_STAGE_MIN = 440;
 const PE_ROOMY_WIDTH_KEY = "wrist-assistant-panel.pages.roomy-inspector-width.v1";
 
 /** The picked tiles' row thumbnails' box, CSS px: the complication editor's
@@ -331,10 +335,12 @@ const COACH_KEY = "wa-page-editor-coach";
 function readCoachDone(): boolean {
   try { return globalThis.localStorage?.getItem(COACH_KEY) === "1"; } catch { return false; }
 }
+/** The box of the picked tile's picture beside its name, CSS px. */
+const TOP_TILE_BOX = { width: 54, height: 38 } as const;
 /** The room the Screen 1 mark takes beside a device, px. */
 const SCREEN_END_ROOM = 56;
-/** Height reserved for the device caption and its gap. */
-const STAGE_LINES_ROOM = 44;
+/** Height left free around the device for its shadow, the frame's padding. */
+const STAGE_LINES_ROOM = 24;
 
 export { watchPageCopy };
 
@@ -2228,10 +2234,68 @@ export class WaPageEditor extends LitElement {
         onSaid: (said) => { if (this.shareForm !== undefined && said !== undefined) this.shareForm = { ...this.shareForm, said }; },
         onClose: () => { this.shareForm = undefined; },
       })}
+      ${this.copyKind.render()}
     `;
   }
 
-  // ── make a copy ────────────────────────────────────────────────────────
+  // ── copies ─────────────────────────────────────────────────────────────
+
+  /** Copy to my watch, or to my iPhone, for the page and for its tiles
+   * (`copy-to-kind-dialog.ts`). */
+  private readonly copyKind = new CopyToKindDialogs(this, () => {
+    const library = this.lib.library;
+    return {
+      store: this.lib.store, library, devices: this.linkDevices, admin: this.hass?.user?.is_admin !== false, colorOf: (o) => this.colorOf(o),
+      nameOf: (tile) => this.tileShownName(tile),
+      picture: (page, kind, width) => {
+        const states = this.hass?.states;
+        const icons = this.memoIcons();
+        return renderPageRowPicture({
+          page, width, maxHeight: Math.round(width * 1.42), iphone: kind === "iphone", appVersion: this.screenLookVersion(kind) ?? null,
+          ...(states === undefined ? {} : { states }), ...(icons === undefined ? {} : { icons }),
+          photo: this.photoUrl, photoSize: this.photoSize, photoGlow: this.photoGlow, photoOn: this.photoOn, photoOnMask: this.photoOnMask,
+        });
+      },
+      onOpen: (itemId) => this.openPickedPage(itemId),
+    };
+  });
+
+  /** "Copy to my watch", in a home that has a device of the other kind and for a
+   * page the library holds; undefined where there is nothing to do. */
+  get copyPageWord(): string | undefined {
+    const page = this.currentPage();
+    if (page === undefined || this.copyEntry(page) === undefined || !hasBothKinds(this.linkDevices)) return undefined;
+    return copyToKindLabel(otherKind(this.previewKind), this.linkDevices);
+  }
+
+  /** "Copy to watch", a tile's own. */
+  get copyTileWord(): string | undefined {
+    const page = this.currentPage();
+    if (page === undefined || !this.editableTilePage(page) || !hasBothKinds(this.linkDevices)) return undefined;
+    return `Copy to ${kindWord(otherKind(this.previewKind), this.linkDevices)}`;
+  }
+
+  /** The page's copy is made from the page Home Assistant holds, so an edit
+   * made a moment ago is saved first. */
+  copyPageOver(): void {
+    const page = this.currentPage();
+    const entry = page === undefined ? undefined : this.copyEntry(page);
+    if (entry === undefined) return;
+    if (this.draft?.dirty === true) {
+      this.saves.go(() => {
+        if (this.draft?.dirty === true) this.note = { kind: "warn", text: "A copy is made from the saved page, and your last change is not saved yet." };
+        else this.copyPageOver();
+      });
+      return;
+    }
+    this.copyKind.openPage(entry);
+  }
+
+  /** The tiles as they are shown go to a page of the other kind. */
+  copyTilesOver(ids: readonly string[]): void {
+    const page = this.currentPage();
+    if (page !== undefined) this.copyKind.openTiles(page, this.previewKind, ids);
+  }
 
   /** The library's entry for the page, which Make a copy forks; undefined
    * for a system page or one the library does not list yet. */
@@ -2398,8 +2462,9 @@ export class WaPageEditor extends LitElement {
     const columns = this.stacked ? "cols-1" : this.splitLook ? "pe-wide split-look" : "pe-wide";
     return html`<div class="layout pe-layout ${columns}${sheet ? " pe-sheeted" : ""}${sheet && sheetPeeking(this) ? " pe-peek" : ""}"
       style=${`${this.inspectorColumnStyle()}`} @pointerdown=${this.onLayoutPress} @keydown=${this.onLayoutKey}>
+      ${page === undefined || this.stacked ? nothing : this.renderPageBar(page, stage?.settings ?? [])}
       <div class="column canvas">
-        ${page === undefined ? nothing : this.renderPageBar(page, stage?.settings ?? [])}
+        ${page === undefined || !this.stacked ? nothing : this.renderPageBar(page, stage?.settings ?? [])}
         ${stage?.canvas ?? html`<div class="card canvas-card pe-no-page">
             <p class="pe-muted">${listed.length === 0 ? "Add a page to start." : "Pick a page."}</p>
           </div>`}
@@ -2609,10 +2674,10 @@ export class WaPageEditor extends LitElement {
     }
     if (this.roomyLook) {
       const { min, max } = this.roomyInspectorLimits;
-      // Half at a laptop's width, a little more where both devices still
-      // draw large beside it.
-      const share = 0.5 + 0.06 * Math.min(1, Math.max(0, (this.hostWidth - PE_ROOMY_WIDTH) / 420));
-      return `--pe-insp-col:${Math.min(max, Math.max(min, this.roomyInspectorWidth ?? Math.round(this.hostWidth * share)))}px`;
+      // The stage holds one upright device, so a third of the width draws it as
+      // large as the height allows, and the settings take what is left.
+      const stage = Math.min(720, Math.max(PE_ROOMY_STAGE_MIN, Math.round(this.hostWidth * 0.35)));
+      return `--pe-insp-col:${Math.min(max, Math.max(min, this.roomyInspectorWidth ?? Math.round(this.hostWidth - 8 - stage)))}px`;
     }
     const most = `calc(100% - ${PAGE_STAGE_MIN + 8}px)`;
     const dragged = this.inspectorWidth;
@@ -2717,8 +2782,7 @@ export class WaPageEditor extends LitElement {
    * zoom (its bezel, rim and crown are shares of the screen's width,
    * `watch-frame.ts` and `phone-frame.ts`). A page that runs on below the
    * screen draws the device taller, and that scrolls in the device's frame,
-   * so only one screen of it is fitted. The device reserves a fixed caption
-   * height. A watch is drawn at most at 300% of its points, an iPhone at 300%
+   * so only one screen of it is fitted. A watch is drawn at most at 300% of its points, an iPhone at 300%
    * of its own. Undefined on a stacked editor, whose stage grows with what it
    * holds: there Fit takes the width alone, as before.
    */
@@ -2857,7 +2921,7 @@ export class WaPageEditor extends LitElement {
     }
     if (tile !== undefined) {
       return html`
-        <div class="insp-body pe-tile-body" data-help=${this.helpOn ? "on" : "off"}>${this.renderTileTop(page, tile)}${this.levels.render(page)}${this.renderSizeRow(page, [tileIdOf(tile)])}${this.renderTileCard(page, tile, renderTileStrip(this, page, tile, pages))}</div>`;
+        <div class="insp-body pe-tile-body" data-help=${this.helpOn ? "on" : "off"}>${this.renderTileTop(page, tile)}${this.levels.render(page, this.renderSizeRow(page, [tileIdOf(tile)]))}${this.renderTileCard(page, tile, renderTileStrip(this, page, tile, pages))}</div>`;
     }
     // The page's own view has no head of its own, as a tile's has none: its
     // first card is the page (`renderPageCards`).
@@ -2903,8 +2967,8 @@ export class WaPageEditor extends LitElement {
     </div>`;
   }
 
-  /** More opens over the stage beside the settings: a press outside the
-   * page bar closes it. */
+  /** More opens over the stage and the settings: a press outside the page bar
+   * closes it. */
   private readonly onLayoutPress = (e: PointerEvent): void => {
     if (this.pageTray !== "more" || this.stacked) return;
     const inBar = e.composedPath().some((n) => n instanceof HTMLElement && n.classList.contains("pe-pbar-w"));
@@ -3023,9 +3087,9 @@ export class WaPageEditor extends LitElement {
       || tileKindLabel(tileKind(tileEntityId(tile)));
   }
 
-  /** The first line of a tile's settings: that it is a tile, its name, which
-   * one of the page's it is, and the tiles before and after it in reading
-   * order. On a phone the sheet's bar says the same (`renderSheetBar`). */
+  /** The first line of a tile's settings: its picture and its name to type in,
+   * which one of the page's it is, and the tiles before and after it in reading
+   * order. On a phone the sheet's bar holds the same (`renderSheetBar`). */
   private renderTileTop(page: WatchPage, tile: WatchPageTile): TemplateResult {
     const ids = this.readingIds(page);
     const at = ids.findIndex((id) => sameWatchId(id, tileIdOf(tile)));
@@ -3033,9 +3097,10 @@ export class WaPageEditor extends LitElement {
       const next = ids[at + by];
       if (next !== undefined) this.selectTile(next);
     };
+    const host = this.tileSettingsHost(page, tile);
     return html`<div class="pe-tile-top">
-      <span class="pe-tile-kick">Tile</span>
-      <b class="pe-tile-name">${this.tileShownName(tile)}</b>
+      <span class="pe-tile-pic" aria-hidden="true">${renderLookStateFace(this, page, tile, tileStateNow(this, tile), TOP_TILE_BOX)}</span>
+      ${(host === undefined ? undefined : renderTileName(host)) ?? html`<b class="pe-tile-name">${this.tileShownName(tile)}</b>`}
       ${at < 0 ? nothing : html`<span class="pe-tile-of">${at + 1} of ${ids.length}</span>
         <button type="button" class="pe-step" title="The tile before" aria-label="The tile before" ?disabled=${at <= 0} @click=${() => step(-1)}>${uiIcon("left")}</button>
         <button type="button" class="pe-step" title="The tile after" aria-label="The tile after" ?disabled=${at >= ids.length - 1} @click=${() => step(1)}>${uiIcon("right")}</button>`}
@@ -3331,10 +3396,9 @@ export class WaPageEditor extends LitElement {
     const name = labels.length > 0 && labels.every((l) => l === labels[0]) ? labels[0] : undefined;
     return html`<div class="pe-tile-insp pe-picked-insp">
     <div class="pe-picked-head">
-      ${this.levels.render(page)}
+      ${this.levels.render(page, this.renderSizeRow(page, ids))}
       <label class="field pe-picked-name"><span>Name</span><input type="text" readonly aria-readonly="true" .value=${name ?? ""} placeholder=${name === undefined ? "Mixed" : nothing}
         title="Each tile keeps its own name. Click one tile on its own to rename it." /></label>
-      ${this.renderSizeRow(page, ids)}
     </div>
     ${host === undefined ? nothing : renderTileInspector(host, this.pickedExtras(page))}
     <section class="sec pe-picked" data-open="true" data-help="on" style="--c: var(--wa-accent)">
@@ -3347,6 +3411,8 @@ export class WaPageEditor extends LitElement {
         <div class="pe-picked-acts">
           <button class="pe-btn pe-picked-dup" ?disabled=${copyable === 0} title=${dupTitle} @click=${() => this.duplicateTile()}>
             ${uiIcon("duplicate")}<span>Duplicate ${n} tiles</span></button>
+          ${this.copyTileWord === undefined ? nothing : html`<button class="pe-btn pe-picked-to" title="Put a copy of these tiles on a page there" @click=${() => this.copyTilesOver(ids)}>
+            ${uiIcon(this.onPhone ? "watch" : "phone")}<span>${this.copyTileWord}</span></button>`}
           <button class="pe-btn pe-danger pe-picked-del" ?disabled=${off} title="Delete or Backspace" @click=${() => this.deleteTile()}>
             ${uiIcon("delete")}<span>Delete ${n} tiles</span></button>
         </div>
@@ -3415,7 +3481,7 @@ export class WaPageEditor extends LitElement {
    * presets and the typed place on 2026-10-26, since dragging a tile or its
    * corner on the stage moves and sizes it, and the arrow keys still do.
    */
-  private renderTileCard(page: WatchPage, tile: WatchPageTile, head: TemplateResult): TemplateResult {
+  private renderTileCard(page: WatchPage, tile: WatchPageTile, head: TemplateResult | typeof nothing): TemplateResult {
     const host = this.levels.settings(page) ?? this.tileSettingsHost(page, tile);
     // The top card, then the cards of every other setting, which lay
     // themselves out by the inspector's width. A settings row under the
@@ -3428,7 +3494,7 @@ export class WaPageEditor extends LitElement {
           show: (state) => { this.editingValue = undefined; this.hoverState = undefined; this.setTestValue(tileEntityId(tile), state); },
         },
         head,
-        benchHead: renderTileStrip(this, page, tile, [], true),
+        benchHead: renderTileStrip(this, page, tile, [], true, true),
         benchThumb: renderLookStateFace(this, page, tile, undefined, BENCH_TILE_BOX),
         foot: renderTileFootRow(this, page, tile),
         tabs: true,

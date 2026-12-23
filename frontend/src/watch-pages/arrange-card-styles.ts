@@ -7,8 +7,8 @@ import { css } from "lit";
 
 export const arrangeCardStyles = css`
   .lk-card { container: lk-card / inline-size; min-width: 0; }
-  .lk-grid { display: grid; gap: 10px; grid-template: "f" "h" "s" "p" "t" "l" "n" / minmax(0, 1fr); --lk-line: var(--wa-line-strong, var(--wa-line)); }
-  .lk-grid.two { grid-template: "f f" "h h" "s l" "p p" "t t" "n n" / minmax(176px, 38%) minmax(0, 1fr); }
+  .lk-grid { display: grid; gap: 10px; grid-template: "f" "h" "s" "p" "t" "l" / minmax(0, 1fr); --lk-line: var(--wa-line-strong, var(--wa-line)); }
+  .lk-grid.two { grid-template: "f f" "h h" "s l" "p p" "t t" / minmax(166px, 38%) minmax(0, 1fr); }
   .lk-grid.flat { grid-template: none / minmax(0, 1fr); }
   .lk-grid.flat > .lk-well, .lk-grid.flat > .lk-tools { grid-area: auto; }
   .lk-grid:not(.flat) > .ts-bench-fields { grid-area: f; }
@@ -26,7 +26,7 @@ export const arrangeCardStyles = css`
   .lk-states button { height: 26px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--wa-muted); font: inherit; font-size: 12px; cursor: pointer; }
   .lk-states button:hover { color: var(--wa-ink); }
   .lk-states button.on { background: var(--wa-card); color: var(--wa-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
-  select.lk-state-menu { width: auto; max-width: 180px; height: 30px; padding: 0 8px; font-size: 12px; }
+  select.lk-state-menu { width: auto; max-width: 180px; height: 30px; padding: 0 26px 0 10px; font-size: 12px; }
 
   /* The big tile. */
   .lk-well { grid-area: s; position: relative; overflow: clip; display: grid; place-items: center; align-content: center; gap: 10px; min-width: 0; min-height: 172px; padding: 18px 12px; border-radius: 14px; background: #06080b; outline: none; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
@@ -91,16 +91,17 @@ export const arrangeCardStyles = css`
   /* The looks. */
   .lk-looks { grid-area: l; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; align-content: start; min-width: 0; }
   .lk-grid.two .lk-looks { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: 268px; overflow: hidden auto; scrollbar-width: thin; }
-  .lk-look { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; height: auto; padding: 6px 2px 5px; border: 1.5px solid transparent; border-radius: 10px; background: var(--wa-raise); color: var(--wa-muted); font: inherit; font-size: 11.5px; line-height: 1.2; cursor: pointer; }
+  .lk-look { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; height: auto; padding: 6px 2px 5px; border: 1.5px solid transparent; border-radius: 10px; background: var(--wa-raise); color: var(--wa-muted); font: inherit; font-size: 11.5px; line-height: 1.2; letter-spacing: -.01em; cursor: pointer; }
   .lk-look:hover:not(:disabled) { color: var(--wa-ink); border-color: var(--lk-line); }
   .lk-look.on { color: var(--wa-ink); border-color: var(--wa-pick-line); background: var(--wa-pick-bg); }
   .lk-look:focus-visible { outline: 2px solid var(--wa-accent); outline-offset: 1px; }
   .lk-pic { display: grid; place-items: center; width: 100%; height: 52px; border-radius: 7px; pointer-events: none; }
   .lk-pic .pe-head-tile { border-radius: 8px; background: #06080b; }
   .lk-word { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @container lk-card (width < 420px) { .lk-grid.two .lk-look { font-size: 10.5px; } .lk-grid.two .lk-looks { gap: 5px; } }
   /* Too narrow for two columns: the big tile over its looks. */
   @container lk-card (width < 340px) {
-    .lk-grid.two { grid-template: "f" "h" "s" "p" "t" "l" "n" / minmax(0, 1fr); }
+    .lk-grid.two { grid-template: "f" "h" "s" "p" "t" "l" / minmax(0, 1fr); }
     .lk-grid.two .lk-looks { grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: none; }
     .lk-pic .pe-head-tile { zoom: .84; } .lk-look { font-size: 10.5px; }
   }

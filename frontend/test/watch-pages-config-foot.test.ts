@@ -282,7 +282,7 @@ describe("the page editor", () => {
     return flat(draw.call(el, [owner]));
   }
 
-  it("draws the page's own settings in the bar over the stage, and none in the inspector, which says to click a tile", () => {
+  it("draws the page's own settings in the bar over the stage and the inspector, and none in the inspector, which says to click a tile", () => {
     // The page's fields ask for the focused one; Node has no document.
     vi.stubGlobal("document", { activeElement: null });
     vi.stubGlobal("HTMLElement", (globalThis as { HTMLElement?: unknown }).HTMLElement ?? class {});
@@ -300,10 +300,11 @@ describe("the page editor", () => {
     const inspector = shut.indexOf(`<div class="column inspector card">`);
     expect(canvas).toBeGreaterThan(-1);
     expect(inspector).toBeGreaterThan(canvas);
-    // In the canvas column: the page bar, then the stage, with no head (the
+    // Over both columns the page bar, then the stage, with no head (the
     // editor bar over both columns holds the page's name, devices and edit
     // buttons) and no page strip.
-    const card = shut.slice(canvas, inspector);
+    const card = shut.slice(shut.indexOf(`<div class="pe-pbar-w">`), inspector);
+    expect(shut.indexOf(`<div class="pe-pbar-w">`)).toBeLessThan(canvas);
     expect(card).not.toContain(`<div class="cv-head">`);
     expect(card).not.toContain("pe-pstrip");
     expect(card).not.toContain(`class="sec name-sec"`);
@@ -322,14 +323,14 @@ describe("the page editor", () => {
       expect(side, gone).not.toContain(gone);
     }
     // More, open: the switcher's one line, then Delete page last, in the
-    // canvas column. A page of tiles has no card for its kind.
-    const moreCard = more.slice(more.indexOf(`<div class="column canvas">`), more.indexOf(`<div class="column inspector card">`));
+    // page bar. A page of tiles has no card for its kind.
+    const moreCard = more.slice(more.indexOf(`<div class="pe-pbar-w">`), more.indexOf(`<div class="column inspector card">`));
     const inMore = [`id="pb-tray" data-tray=more`, `<div class="sw-line"`, "Delete page", `<div class="stage-area pe-stage-area">`].map((p) => moreCard.indexOf(p));
     expect(inMore.every((i) => i > -1), String(inMore)).toBe(true);
     expect([...inMore].sort((x, y) => x - y)).toEqual(inMore);
     for (const gone of ["pb-kind", "On the watch", "Smart Page", "Auto page"]) expect(moreCard, gone).not.toContain(gone);
     // Theme, open: its own rows alone.
-    const themeCard = theme.slice(theme.indexOf(`<div class="column canvas">`), theme.indexOf(`<div class="column inspector card">`));
+    const themeCard = theme.slice(theme.indexOf(`<div class="pe-pbar-w">`), theme.indexOf(`<div class="column inspector card">`));
     expect(themeCard).toMatch(/id="pb-tray" data-tray=theme[\s\S]*?class="ps-part" data-section=theme/);
     expect(themeCard).not.toContain("Delete page");
   });

@@ -19,6 +19,8 @@ import { formStyles } from "../form-styles.js";
 import { headBarStyles } from "../head-bar.js";
 import { sharePageDialogStyles } from "./share-page-dialog.js";
 import { copyDialogStyles } from "./make-copy.js";
+import { rowPictureStyles } from "../library/row-picture.js";
+import { copyToKindStyles } from "./copy-to-kind-dialog.js";
 import { newItemDialogStyles } from "../library/new-dialog.js";
 import { addTileStyles } from "./add-tile.js";
 import { watchPagePreviewStyles } from "./preview.js";
@@ -39,7 +41,7 @@ import { FIND_FLASH_MS } from "./editor-shared.js";
 // after and win the ties. The two modules' rules come last, so a module can
 // size its own parts of this element (its dialog, say) without outranking
 // anything.
-export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnStyles, leftCardStyles, rowListStyles, canvasStyles, inspectorStyles, watchPagePreviewStyles, watchFrameStyles, phoneFrameStyles, libraryTicksStyles, pageFrameStyles, newItemDialogStyles, copyDialogStyles, sharePageDialogStyles, arrangeCardStyles, css`
+export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnStyles, leftCardStyles, rowListStyles, canvasStyles, inspectorStyles, watchPagePreviewStyles, watchFrameStyles, phoneFrameStyles, libraryTicksStyles, pageFrameStyles, newItemDialogStyles, copyDialogStyles, copyToKindStyles, rowPictureStyles, sharePageDialogStyles, arrangeCardStyles, css`
   /* A column; --cf-pad is the padding the sticky top reaches through to
      sit edge to edge. */
   :host {
@@ -118,8 +120,12 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   .layout.pe-layout { padding: 0; align-items: stretch; isolation: isolate; }
   .layout.pe-layout.pe-wide {
     grid-template-columns: minmax(0, 1fr) 8px var(--pe-insp-col, clamp(340px, max(38%, min(62%, 100% - 640px)), 2200px)); column-gap: 0;
+    grid-template-rows: auto minmax(0, 1fr); row-gap: 0;
     flex: 1 1 0; min-height: 0; overflow: hidden;
   }
+  /* The page bar is over both, the columns under it. */
+  .layout.pe-layout.pe-wide > .pe-pbar-w { grid-column: 1 / -1; grid-row: 1; }
+  .layout.pe-layout.pe-wide > .column, .layout.pe-layout.pe-wide > .gutter { grid-row: 2; }
   .layout.pe-layout.cols-1 { flex: none; min-height: auto; overflow: visible; }
   .pe-layout.pe-wide > .column.inspector { overflow-y: auto; overscroll-behavior: contain; }
   /* The canvas card fills its column: the dock stays put, and only the
@@ -159,7 +165,11 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
     position: relative; flex: 0 1 auto; min-height: 160px; overflow: hidden auto; overscroll-behavior: contain;
     scrollbar-width: thin; scrollbar-color: var(--wa-line-strong) transparent;
   }
-  .pe-layout.pe-wide .lib-duo-side > .pe-frame { margin-inline: -64px; padding-inline: 64px; }
+  .pe-layout.pe-wide .lib-duo-side > .pe-frame { margin-inline: -64px; padding: 4px 64px 14px; }
+  /* The frame clips at its foot, so the device stands on a short shadow. */
+  .pe-layout.pe-wide .pe-frame :is(.wa-phone, .wa-watch) { box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / .05), 0 0 0 var(--pf-rim, var(--wf-rim, 3px)) var(--wa-art-case, #2b2f3d),
+    0 0 0 calc(var(--pf-rim, var(--wf-rim, 3px)) + 1px) rgb(255 255 255 / .1), 0 5px 9px 1px rgb(0 0 0 / .28); }
   /* While more of the page is below the frame's foot, the foot fades out. */
   .pe-frame[data-more] {
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent);
@@ -263,8 +273,8 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   /* The stage, top to bottom: the help while Help is on, the device in
      the middle at the size Fit gives it (filling the box, stage-fit.ts),
      in its frame, then at the foot the dock, one bar that holds the
-     picked tile's states, the zoom and Live preview. */
-  .canvas-card.lit .stage-area.pe-stage-area { position: relative; padding: 14px 12px 14px; gap: 8px; }
+     device, the picked tile's states, the zoom and Live. */
+  .canvas-card.lit .stage-area.pe-stage-area { position: relative; padding: 12px 10px 10px; gap: 4px; }
   /* A phone: the watch at its fit size needs every pixel of the width. */
   @container (max-width: 460px) {
     .canvas-card.lit .stage-area.pe-stage-area { padding-inline: 4px; }
@@ -322,7 +332,7 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   .pe-stage-body {
     display: flex; justify-content: safe center; align-items: safe center; padding: 0 4px 4px; overflow-x: auto; overflow-y: hidden;
   }
-  .canvas-card.lit .stage-area > .pe-stage-body { padding-bottom: 14px; margin-bottom: 0; }
+  .canvas-card.lit .stage-area > .pe-stage-body { padding-bottom: 4px; margin-bottom: 0; }
   .pe-stage-area > .under.pe-under {
     display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; align-self: center; max-width: 520px;
     font-size: 12px; font-weight: 400; line-height: 16px; text-align: center; color: var(--wa-hint, var(--wa-muted));
@@ -348,7 +358,7 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
      give way first, scrolling sideways (.pe-state-chips). It sticks to
      the foot of the window on a stacked editor, which scrolls as one
      page. */
-  .pe-stage-area > .pe-dock-area { position: sticky; bottom: 12px; z-index: 8; container: pe-dock / inline-size; }
+  .pe-stage-area > .pe-dock-area { position: sticky; bottom: 10px; z-index: 8; container: pe-dock / inline-size; }
   .pe-dock-area > .stage-tools.pe-dock.pe-fbar {
     flex-wrap: nowrap; justify-content: flex-start; gap: 10px; min-height: 0; max-width: calc(100% - 16px);
     padding: 7px 8px 7px 12px; border-radius: 18px; border: 1px solid var(--wa-line-strong);
@@ -383,7 +393,7 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
      name and its chips keep their room there. Narrower still, the tools
      wrap between their groups, never inside a word. */
   @container pe-dock (max-width: 960px) {
-    .pe-dock-area > .stage-tools.pe-dock.pe-fbar { flex-wrap: wrap; justify-content: center; margin-top: 46px; }
+    .pe-dock-area > .stage-tools.pe-dock.pe-fbar { flex-wrap: wrap; justify-content: center; margin-top: 42px; }
     .pe-fbar > .pe-try {
       position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
       width: max-content; max-width: calc(100cqw - 16px); padding: 4px 10px 4px 12px; border-radius: 16px;
@@ -499,8 +509,17 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   }
   button.tb-btn.pe-bar-add:hover:not(:disabled) { filter: brightness(1.08); }
   button.tb-btn.pe-bar-add svg.ui-icon { width: 13px; height: 13px; }
-  /* Under a wide screen the bar is full: it keeps its place as a round +. */
-  @media (max-width: 1599px) {
+  /* Copy to my watch, or to my iPhone: in the bar where there is room, always
+     in the menu beside it. */
+  button.tb-btn.pe-bar-copy { display: inline-flex; align-items: center; gap: 6px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--wa-line-strong); font-weight: 500; }
+  button.tb-btn.pe-bar-copy svg.ui-icon { width: 14px; height: 14px; }
+  @media (max-width: 1379px) { .pe-bar button.tb-btn.pe-bar-copy:has(> svg.ui-icon) { display: none; } }
+  /* What the page is for. */
+  .pe-bar-kind { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--mint) 15%, transparent); color: light-dark(#0b6a4b, #8fe3c2); font: 560 12.5px/1 var(--wa-font); white-space: nowrap; }
+  .pe-bar-kind svg.ui-icon { width: 14px; height: 14px; }
+  @container (max-width: 960px) { .pe-bar-kind > span { display: none; } .pe-bar-kind { padding: 0 6px; } }
+  /* On a laptop held upright the bar is full: Add a tile keeps its place as a round +. */
+  @media (max-width: 1099px) {
     button.tb-btn.pe-bar-add span { display: none; }
     button.tb-btn.pe-bar-add { padding: 0; width: 32px; justify-content: center; }
     button.tb-btn.pe-bar-add svg.ui-icon { width: 15px; height: 15px; }
@@ -530,13 +549,11 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   .pe-group-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 8px; padding: 6px 10px; border-radius: 10px; background: var(--wa-panel); font-size: 12px; color: var(--wa-muted); }
   .pe-group-words { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; }
   .pe-group-words .ui-icon { width: 14px; height: 14px; }
-  /* The tile under the pointer: a solid tint and a thin ring, the
-     complication editor's hover on a layer, so it never reads as the
-     selection's ring. */
+  /* The tile under the pointer: a thin ring. No tint, which would change the
+     colors the page is being judged by. */
   .pe-tile.hov::after {
     content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-    background: color-mix(in srgb, var(--pe-mark) 22%, transparent);
-    box-shadow: inset 0 0 0 1px var(--pe-mark);
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--pe-mark) 75%, transparent);
   }
   /* A tile held by the pointer is drawn over the editor (pe-carry); on the page
      its place is a dashed edge. The others stand as the drop would leave

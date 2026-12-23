@@ -212,15 +212,15 @@ describe("what the tile controls", () => {
 });
 
 describe("the head's row", () => {
-  it("draws the Name, with no Show on chips, picture of its own, way back, actions or facts", () => {
-    const text = head(editor(hallPage(), DIMMER));
+  it("draws the tile and its Name, with no Show on chips, way back, actions or facts", () => {
+    const all = flat(inspector(editor(hallPage(), DIMMER)));
+    const text = all.slice(all.indexOf(`<div class="pe-tile-top">`), all.indexOf(`<div class="pe-chg">`));
     expect(text).toContain(`aria-label="Name"`);
     // What is changed, and Reset, are the Change row's over the head.
     expect(text).not.toContain("changed");
     expect(text).not.toContain("Reset");
-    // The tile to drag on stands over the head (the Layout part leads the
-    // settings), so the head draws no small one.
-    expect(text).not.toContain("ts-head-pic");
+    // The tile itself, small, before the name: which one this is.
+    expect(text.indexOf("pe-tile-pic")).toBeLessThan(text.indexOf(`aria-label="Name"`));
     // A page is for one kind of device, so a tile has nothing to be off on.
     expect(text).not.toContain("pe-tile-screens");
     expect(text).not.toContain("Show on");
@@ -230,24 +230,26 @@ describe("the head's row", () => {
     for (const gone of ["pe-strip-dup", "pe-strip-copy", "pe-strip-paste", "pe-strip-del", "ts-pill", "ts-head-pills", "pe-head-pic"]) expect(text, gone).not.toContain(gone);
   });
 
-  it("leaves Duplicate, Copy look, Paste look and Delete tile to the side card's foot, after the last section", () => {
+  it("leaves Duplicate, Copy look, Paste look and Delete to the side card's foot, after the last section", () => {
     const el = editor(hallPage(), DIMMER);
     const text = foot(el);
     const order = ["pe-strip-dup", "pe-strip-copy", "pe-strip-paste", "pe-strip-del pe-del-tile"].map((m) => text.indexOf(m));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(text).toContain(">Delete tile</button>");
+    expect(text).toContain(">Delete</button>");
     expect(text).not.toContain("ts-head-changed");
     const all = flat(inspector(el));
     expect(all.indexOf(`class="ts-head-side ts-head-foot"`)).toBeGreaterThan(all.lastIndexOf(`<section class="ts-sec `));
     expect(all.indexOf(`class="ts-head-side ts-head-foot"`)).toBeGreaterThan(all.indexOf(`<div class="ts-tab-panel"`));
   });
 
-  it("stands above the Device row and the list of sections", () => {
+  it("stands above the Look card, which leads with the Device row, and the list of sections", () => {
     const text = flat(inspector(editor(hallPage(), DIMMER)));
     const top = text.slice(text.indexOf(`<section class="ts-top ts-tab-head" `));
-    expect(top.indexOf(`class="ts-head ts-root`)).toBeGreaterThan(-1);
-    expect(top.indexOf(`class="ts-head ts-root`)).toBeLessThan(top.indexOf("data-part=entity"));
+    expect(text.indexOf(`aria-label="Name"`)).toBeGreaterThan(-1);
+    expect(text.indexOf(`aria-label="Name"`)).toBeLessThan(text.indexOf(`<section class="ts-top ts-tab-head" `));
+    // Nothing between the card's top and its first row.
+    expect(top).not.toContain(`class="ts-head ts-root`);
     expect(top.indexOf(`<div class="ts-tab-panel" data-tab="all">`)).toBeGreaterThan(-1);
     expect(top.indexOf("data-part=entity")).toBeLessThan(top.indexOf(`<div class="ts-tab-panel" data-tab="all">`));
     expect(top.indexOf("data-part=entity")).toBeLessThan(top.indexOf(`<div class="ff-wrap ts-folds"`));

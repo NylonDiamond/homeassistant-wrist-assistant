@@ -248,9 +248,11 @@ export function renderStage(host: EditorStageHost, page: WatchPage, pages: reado
     : `Click a tile to change it, Shift or ${IS_MAC ? "Cmd" : "Ctrl"}-click to pick several. Drag a tile to move it: onto another tile the two trade places, between two rows it gets a row of its own, at another tile's side it sits beside it. Pull an edge or the corner to resize it. Hold ${OPTION_KEY} to keep sizes. Arrow keys move the selected tile, Shift and an arrow resize it, Tab picks the next one. Hidden tiles and spacers show with a dashed edge.`;
   const fold = scrolls && host.helpOn;
   const settings: TemplateResult[] = [];
+  // One line over the dock: the note, else the picked tile's states.
+  const coach = renderCoach(host, page);
   const canvas = html`<div class="card canvas-card lit pe-canvas" aria-label="Page">
     <div class="stage-area pe-stage-area">
-      <div class="pe-stage-top">${renderTryPill(host)}${renderCoach(host, page)}</div>
+      <div class="pe-stage-top">${renderTryPill(host)}</div>
       ${status !== undefined || help !== undefined || fold ? html`<div class="under pe-under">
         ${status !== undefined ? html`<span class="tail">${status}</span>` : nothing}
         ${help !== undefined ? html`<span class="tail pe-hint">${help}</span>` : nothing}
@@ -261,7 +263,8 @@ export function renderStage(host: EditorStageHost, page: WatchPage, pages: reado
       </div>
       ${renderStageToast(host)}
       <div class="pe-dock-area">
-        ${renderStageTools(host, headers, smart, phone, renderLiveStrip(host, page, tile))}
+        ${coach}
+        ${renderStageTools(host, headers, smart, phone, coach === nothing ? renderLiveStrip(host, page, tile) : nothing)}
       </div>
     </div>
   </div>`;
@@ -279,7 +282,7 @@ function renderTryPill(host: EditorStageHost): TemplateResult | typeof nothing {
   return label === undefined ? nothing : html`<div class="pe-try-pill" role="status">${uiIcon("show")}<span>Previewing ${label} · click to keep</span></div>`;
 }
 
-/** The note over the stage: while a tile is held, the key that changes what it
+/** The note at the stage's foot, over the dock: while a tile is held, the key that changes what it
  * does; else, for someone new to it, that a tile is clicked to edit it, gone
  * for good after the first click on a tile, or its Close. */
 function renderCoach(host: EditorStageHost, page: WatchPage): TemplateResult | typeof nothing {
@@ -310,8 +313,8 @@ function renderStageToast(host: EditorStageHost): TemplateResult | typeof nothin
  * its page scrolls inside that frame (the wheel, the trackpad, or a drag
  * near its top or foot), fading out at the foot while more is below
  * (`markFrames`); Full page in the toolbar draws it at its page's full
- * height and the stage scrolls instead. The caption opens Layout, with a link
- * to add a device while none shows the page (`renderAddKindLink`). A stacked
+ * height and the stage scrolls instead. A link to add a device stands under it
+ * while none shows the page (`renderAddKindLink`). A stacked
  * editor scrolls as one page, so its device is always whole and it has no
  * such button.
  */
@@ -328,12 +331,15 @@ function renderDevice(host: EditorStageHost, page: WatchPage, input: WatchPagePr
         <span class="pe-screen-end" hidden title=${kind === "watch" ? STAGE_WATCH_END_TEXT : stagePhoneEndText(host.phoneWord)}><i></i><b>Screen 1</b></span>
       </div>
     </div>
-    <button type="button" class="device-caption" title=${names.join(", ")}
-      aria-label=${`Layout for ${screenWord(kind, host.phonePlatform)}`} @click=${() => openLayout(host)}>
-      ${uiIcon(kind === "watch" ? "watch" : "phone")}${kind === "watch" ? "Watch" : host.phoneWord}${uiIcon("sliders")}
-    </button>
     ${host.lib.library === undefined || host.item === undefined || names.length > 0 ? nothing : renderAddKindLink(host, kind)}
   </div></div>`;
+}
+
+/** The device on the stage, first in its dock: a press opens its Layout. */
+function renderCaption(host: EditorStageHost, kind: WatchScreen): TemplateResult {
+  return html`<button type="button" class="tb device-caption" title=${`${host.screenNames(kind).join(", ") || screenWord(kind, host.phonePlatform)}. Layout`}
+    aria-label=${`Layout for ${screenWord(kind, host.phonePlatform)}`} @click=${() => openLayout(host)}>
+    ${uiIcon(kind === "watch" ? "watch" : "phone")}<span>${kind === "watch" ? "Watch" : host.phoneWord}</span></button>`;
 }
 
 export async function openLayout(host: EditorStageHost): Promise<void> {
@@ -480,7 +486,7 @@ function openAddDevice(host: EditorStageHost): void {
 /**
  * The stage's dock, one floating bar centred at its foot: the picked
  * tile's states to try (`renderLiveStrip`, absent with no tile to try),
- * the zoom (out, the percent, in, and Fit), Watch view on a page with
+ * the device, whose Layout it opens, the zoom (out, the percent, in, and Fit), Watch view on a page with
  * headers, and the Live preview switch (with an instant hint saying what
  * off and on draw), a thin line between each group. Its words never wrap: a long tile name is cut short, and the
  * states scroll sideways when the bar runs out of room. Fit is the
@@ -498,6 +504,7 @@ export function renderStageTools(host: EditorStageHost, headers: boolean, smart:
   const device = phone ? host.phoneWord : "watch";
   return html`<div class="stage-tools pe-dock pe-fbar" role="toolbar" aria-label="Stage tools">
     ${states === nothing ? nothing : html`${states}${sep}`}
+    ${renderCaption(host, phone ? "iphone" : "watch")}${sep}
     <span class="tb-zoom" role="group" aria-label="Zoom">
       <button class="tb icon pe-zoom-out" ?disabled=${scale <= stageZoomOut(scale, PAGE_ZOOM_STEPS)} aria-label="Zoom out" title="Zoom out"
         @click=${() => host.setZoom(stageZoomOut(scale, PAGE_ZOOM_STEPS))}>−</button>
@@ -517,7 +524,7 @@ export function renderStageTools(host: EditorStageHost, headers: boolean, smart:
           : "Live preview: off. Every tile is drawn on, as the page looks with everything active. Turn it on to draw the tiles with Home Assistant's real states."}>
         <input type="checkbox" role="switch" .checked=${live(host.liveStates)}
           @change=${(e: Event) => host.setLive((e.target as HTMLInputElement).checked)} />
-        <span class="word keep">Live preview</span>
+        <span class="word keep">Live</span>
       </label>`}
     ${host.stacked ? nothing : html`${sep}${renderWholeButton(host)}`}
   </div>`;

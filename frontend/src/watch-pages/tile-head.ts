@@ -211,6 +211,8 @@ export interface TileHeadParts {
   /** The tile itself, drawn small at the head's left (the page editor's side
    * card), so the settings under it read as this tile's. */
   picture?: TemplateResult | typeof nothing;
+  /** The name to type in stands over the card already (`renderTileName`). */
+  namedAbove?: boolean;
 }
 
 /** What the page editor hands the foot: the actions only it does. */
@@ -221,6 +223,30 @@ export interface TileFootParts {
   remove: TemplateResult | typeof nothing;
 }
 
+/** Whether a tile has a name of its own to type. */
+function tileNamed(host: TileSettingsHost): boolean {
+  return host.domainStyle !== true && watchTileSettingsSections(host.tile, host.hass.states).includes("text");
+}
+
+/** The tile's name to type in; empty, it shows the name the device falls back
+ * to and stores no label. */
+function nameField(host: TileSettingsHost): TemplateResult {
+  const tile = host.tile;
+  const fallback = watchTileFallbackName(tile, host.hass.states, watchPagesOf(watchLinkDocument(host)), host.catalog);
+  const label = typed(host, "label") ?? watchTileTextSettings(tile).label ?? "";
+  const set = (v: string) =>
+    commit(host, "label", (d) => setWatchTileLabel(d, host.pageId, host.tileId, v, { emptyRemoves: true }), { typing: true });
+  return typingField(host, "label", html`<input type="text" aria-label="Name" .value=${label}
+      placeholder=${fallback} title=${watchLabelNote(tile, hostDevice(host))} ?disabled=${host.busy} @input=${(e: Event) => set((e.target as HTMLInputElement).value)} />`);
+}
+
+/** The tile's name to type in, over its settings; undefined for a tile with
+ * none. */
+export function renderTileName(watchHost: TileSettingsHost): TemplateResult | undefined {
+  const host = tileWordsHost(watchHost);
+  return tileNamed(host) ? html`<div class="ts-root pe-tile-namef">${nameField(host)}</div>` : undefined;
+}
+
 /**
  * The first row of the top card: the tile's Name (for a tile with a Text
  * section; empty shows the name the watch falls back to and stores no label),
@@ -229,36 +255,28 @@ export interface TileFootParts {
  * Name would not be. Inside a `.ts-root`, so
  * the editor lets the name's box go when the selection moves.
  */
-export function renderTileHead(watchHost: TileSettingsHost, parts: TileHeadParts): TemplateResult {
+export function renderTileHead(watchHost: TileSettingsHost, parts: TileHeadParts): TemplateResult | typeof nothing {
   const host = tileWordsHost(watchHost);
   const tile = host.tile;
   const entityId = tileEntityId(tile);
   const kind = tileKind(entityId);
-  const named = host.domainStyle !== true && watchTileSettingsSections(tile, host.hass.states).includes("text");
-  let name: TemplateResult | typeof nothing = nothing;
-  if (named) {
-    const fallback = watchTileFallbackName(tile, host.hass.states, watchPagesOf(watchLinkDocument(host)), host.catalog);
-    const label = typed(host, "label") ?? watchTileTextSettings(tile).label ?? "";
-    const set = (v: string) =>
-      commit(host, "label", (d) => setWatchTileLabel(d, host.pageId, host.tileId, v, { emptyRemoves: true }), { typing: true });
-    name = html`<div class="ts-head-f ts-head-name"><span class="ts-top-lab">Name</span>${typingField(host, "label", html`<input type="text" aria-label="Name" .value=${label}
-      placeholder=${fallback} title=${watchLabelNote(tile, hostDevice(host))} ?disabled=${host.busy} @input=${(e: Event) => set((e.target as HTMLInputElement).value)} />`)}</div>`;
-  }
+  const named = tileNamed(host);
+  const name = !named || parts.namedAbove === true ? nothing
+    : html`<div class="ts-head-f ts-head-name"><span class="ts-top-lab">Name</span>${nameField(host)}</div>`;
   const what = tileHeadHasEntity(tile) ? nothing
     : html`<div class="ts-head-f ts-head-shows"><span class="ts-top-lab">Shows</span><span class="ts-head-none">${entityId === "" || kind === "spacer" || kind === "divider" ? "No entity" : tileKindLabel(kind)}</span></div>`;
   if (parts.picture !== undefined && parts.picture !== nothing) {
     return html`<div class="ts-head ts-root has-pic" role="group" aria-label="Tile">
       <div class="ts-head-pic-row">
         <div class="ts-head-pic" data-tile-part="tile" aria-hidden="true">${parts.picture}</div>
-        <div class="ts-head-fields">${name}${name === nothing ? what : nothing}</div>
+        <div class="ts-head-fields">${named ? name : what}</div>
       </div>
       ${parts.below ?? nothing}
     </div>`;
   }
+  if (named && name === nothing && (parts.below ?? nothing) === nothing) return nothing;
   return html`<div class="ts-head ts-root" role="group" aria-label="Tile">
-    <div class="ts-head-row">
-      ${name}${name === nothing ? what : nothing}
-    </div>
+    ${named && name === nothing ? nothing : html`<div class="ts-head-row">${named ? name : what}</div>`}
     ${parts.below ?? nothing}
   </div>`;
 }

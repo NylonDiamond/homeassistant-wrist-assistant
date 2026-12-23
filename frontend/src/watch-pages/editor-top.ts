@@ -35,6 +35,7 @@ import {
   watchPagesOf,
 } from "./model.js";
 import { WATCH_MAP_PAGE_WORDS } from "./map-page.js";
+import { kindWord } from "./devices.js";
 import { watchSkippedTileNames } from "./phone-tiles-model.js";
 import { ANDROID_PHONE_SIZE_TEXT, PHONE_SIZE_TEXT, isAndroidPhoneModel } from "../phone-frame.js";
 import { ON_NO_DEVICE_TEXT, pageDevicesText, renderAutosave, renderBarMeta, renderHintsButton, renderNameInPlace, renderSwitcherButton, renderUndoRedo, setHintsOn } from "./page-frame.js";
@@ -47,7 +48,7 @@ export type EditorTopHost = Pick<WaPageEditor,
   | "backLabel" | "barActions" | "barDevicesOpen" | "barFold" | "barHost" | "busy" | "clientHeight"
   | "closePicker" | "colorOf" | "contextPages" | "copyEntry" | "copyableCount" | "currentPage" | "deleteTile"
   | "deviceName" | "duplicatePage" | "duplicateRefusal" | "duplicateTile" | "editableTilePage"
-  | "editingOff" | "haMenu" | "hass" | "headDrawn" | "helpOn" | "hostWidth" | "leave" | "entry" | "item" | "lib"
+  | "copyPageOver" | "copyPageWord" | "editingOff" | "haMenu" | "hass" | "headDrawn" | "helpOn" | "hostWidth" | "leave" | "entry" | "item" | "lib"
   | "linkDevices" | "measureTop" | "multiPicked" | "nameField" | "newPickedPage" | "note" | "observeTop"
   | "onBack" | "onHaMenu" | "onPickerFindKey" | "onPickerGridKey" | "openAddTile" | "openCopy"
   | "openPickedPage" | "openShare" | "ownerList" | "pageDeviceNames" | "phoneLayoutOf" | "pickedIds"
@@ -228,8 +229,7 @@ export function renderTopBar(host: EditorTopHost, draft: WatchPagesDraft | undef
   const owner = host.pictureOwnerOf(host.previewKind);
   // A phone keeps the bar to one row (Jesse, 2026-12-19): the way back
   // without its words, the devices as dots and a count, the save state as
-  // its sign, and Hints in the ··· menu. Add a tile is in the settings
-  // sheet and the page's settings there.
+  // its sign, and Hints in the ··· menu.
   const compact = host.stacked && host.barHost === undefined;
   return html`<div class="wa-bar pe-bar${compact ? " pe-compact" : ""}" role="group" aria-label="Page editor">
     ${host.haMenu ? html`<button class="icon tb-icon tb-menu" title="Home Assistant menu" aria-label="Home Assistant menu"
@@ -240,9 +240,12 @@ export function renderTopBar(host: EditorTopHost, draft: WatchPagesDraft | undef
       ${renderBarTicks(host, page)}`}
     <span class="spacer"></span>
     <div class="pe-bar-right">
-      ${compact || page === undefined || !host.editableTilePage(page) ? nothing
-        : html`<button type="button" class="tb-btn pe-bar-add" title="Add a tile to this page"
+      ${page === undefined || !host.editableTilePage(page) ? nothing
+        : html`<button type="button" class="tb-btn pe-bar-add" title="Add a tile to this page" aria-label="Add a tile"
             @click=${() => host.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>`}
+      ${compact || page === undefined || host.copyPageWord === undefined ? nothing
+        : html`<button type="button" class="tb-btn pe-bar-copy" title="A new page with the same tiles, arranged for that screen. After that they are two pages."
+            @click=${() => host.copyPageOver()}>${uiIcon(host.previewKind === "watch" ? "phone" : "watch")}<span>${host.copyPageWord}</span></button>`}
       <span class="pe-bar-div" aria-hidden="true"></span>
       ${draft === undefined ? nothing : html`${renderUndoRedo({ canUndo: draft.canUndo, canRedo: draft.canRedo, onUndo: () => host.undo(), onRedo: () => host.redo() })}
         ${renderSaving(host, draft)}`}
@@ -309,6 +312,9 @@ export function renderTopMenu(host: EditorTopHost, draft: WatchPagesDraft | unde
         ?disabled=${(host.copyEntry(page)?.owners.length ?? 0) < 2}
         title=${(host.copyEntry(page)?.owners.length ?? 0) < 2 ? COPY_NEEDS_TWO_TEXT : "Make a copy of this page for some of its devices, to change on its own"}
         @click=${run(() => host.openCopy())}>Make a copy…</button>`}
+      ${page === undefined || host.copyPageWord === undefined ? nothing : html`<button class="row pe-menu-over" role="menuitem"
+        title="A new page with the same tiles, arranged for that screen"
+        @click=${run(() => host.copyPageOver())}>${host.copyPageWord}…</button>`}
       ${page === undefined || isSystemWatchPage(page) ? nothing : html`<button class="row pe-menu-share" role="menuitem"
         title="This page as text, to send to someone else"
         @click=${run(() => host.openShare())}>Share page…</button>`}
@@ -383,12 +389,19 @@ export function watchSize(host: EditorTopHost): void {
   host.observeTop();
 }
 
+/** "Watch", "iPhone" or "Phone": what the open page is drawn for. */
+function kindTitle(host: EditorTopHost): string {
+  const word = kindWord(host.previewKind, host.linkDevices);
+  return word.charAt(0) === "i" ? word : word.charAt(0).toUpperCase() + word.slice(1);
+}
+
 /**
  * The page's head in the editor bar: the small grid button that opens the
  * switcher's popover (`renderPickerPopover`: every page in the library as a
  * card with its picture, to open another in this editor or copy this one),
- * the page's name as a text field in place (`renderNameInPlace`), and how
- * many tiles it holds (which devices show it is the chips beside it).
+ * the page's name as a text field in place (`renderNameInPlace`), whether it
+ * is a watch's page or a phone's, and how many tiles it holds (which devices
+ * show it is the chips beside it).
  */
 export function renderPagePicker(host: EditorTopHost, page: WatchPage, pages: readonly WatchPage[], owner: OwnerSummary | undefined): TemplateResult {
   const name = watchPageName(page);
@@ -400,6 +413,7 @@ export function renderPagePicker(host: EditorTopHost, page: WatchPage, pages: re
       ${open ? renderPickerPopover(host, page, pages, owner) : nothing}
     </div>
     ${renderNameInPlace(host.nameField(page))}
+    <span class="pe-bar-kind">${uiIcon(host.previewKind === "watch" ? "watch" : "phone")}<span>${kindTitle(host)} page</span></span>
     ${renderBarMeta(what)}`;
 }
 
