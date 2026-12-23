@@ -222,8 +222,6 @@ export interface TileHeadParts {
   path?: TemplateResult | typeof nothing;
   /** Under the row: the group line, while the tile is in a group. */
   below?: TemplateResult | typeof nothing;
-  /** The Tile on chips, Watch and iPhone, right after the Name. */
-  screens?: TemplateResult | typeof nothing;
   /** The tile itself, drawn small at the head's left (the page editor's side
    * card), so the settings under it read as this tile's. */
   picture?: TemplateResult | typeof nothing;
@@ -240,7 +238,7 @@ export interface TileFootParts {
 /**
  * The first row of the top card: the tile's Name (for a tile with a Text
  * section; empty shows the name the watch falls back to and stores no label),
- * which devices it is on, how many parts are changed with Reset all, then the
+ * how many parts are changed with Reset all, then the
  * actions. A tile with no
  * entity says what it is where a Name would not be. Inside a `.ts-root`, so
  * the editor lets the name's box go when the selection moves.
@@ -262,14 +260,13 @@ export function renderTileHead(watchHost: TileSettingsHost, parts: TileHeadParts
   }
   const what = tileHeadHasEntity(tile) ? nothing
     : html`<div class="ts-head-f ts-head-shows"><span class="ts-top-lab">Shows</span><span class="ts-head-none">${entityId === "" || kind === "spacer" || kind === "divider" ? "No entity" : tileKindLabel(kind)}</span></div>`;
-  const screens = parts.screens === undefined || parts.screens === nothing ? nothing : html`<div class="ts-head-on" data-tile-part="tile">${parts.screens}</div>`;
   const path = parts.path === undefined ? nothing : html`<div class="ts-head-path">${parts.path}${renderTileChanged(host)}</div>`;
   if (parts.picture !== undefined && parts.picture !== nothing) {
     return html`<div class="ts-head ts-root has-pic" role="group" aria-label="Tile">
       ${path}
       <div class="ts-head-pic-row">
         <div class="ts-head-pic" data-tile-part="tile" aria-hidden="true">${parts.picture}</div>
-        <div class="ts-head-fields">${name}${name === nothing ? what : nothing}${screens}</div>
+        <div class="ts-head-fields">${name}${name === nothing ? what : nothing}</div>
       </div>
       ${parts.below ?? nothing}
     </div>`;
@@ -278,7 +275,6 @@ export function renderTileHead(watchHost: TileSettingsHost, parts: TileHeadParts
     <div class="ts-head-row">
       ${path}
       ${name}${name === nothing ? what : nothing}
-      ${screens}
     </div>
     ${parts.below ?? nothing}
   </div>`;
@@ -335,7 +331,6 @@ export const tileHeadStyles = css`
   .ts-head.has-pic .ts-head-f { display: flex; width: 100%; flex: none; }
   .ts-head.has-pic .ts-head-f > .ts-top-lab { display: none; }
   .ts-head.has-pic .ts-head-f input[type=text] { height: 38px; font-size: 16px; font-weight: 650; }
-  .ts-head-on { flex: none; max-width: 100%; min-width: 0; }
   .ts-head-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; margin-left: auto; }
   /* The foot: the card's last row, over a hair line, the count at the left
      and the actions at the right. */

@@ -104,7 +104,7 @@ describe("pasting on another home", () => {
   });
 
   it("swaps the picks in tiles and templates and drops custom photos", () => {
-    const page = pageFromShare(share, { "lock.front": "lock.back", "sensor.power": "sensor.energy" });
+    const page = pageFromShare(share, { "lock.front": "lock.back", "sensor.power": "sensor.energy" }, "watch");
     const items = page.items as Record<string, unknown>[];
     expect(items[3]!.entityId).toBe("lock.back");
     expect(items[2]!.templateSource).toBe("{{ states('sensor.energy') }} W, {{ '3.5' }}");
@@ -121,7 +121,7 @@ describe("pasting on another home", () => {
     const form = { ...newPageForm("Downstairs", []), start: "shared" as const, shared: pageShareText(PAGE, AUTHOR), sharedPicks: { "lock.front": "lock.back" } };
     const ctx = { hass: { states: READER } as never, pages: [] };
     expect(newPageRefusal(form, ctx)).toBeUndefined();
-    const doc = newPageDocument(form, ctx, "new-id");
+    const doc = newPageDocument(form, ctx, "new-id", "watch");
     const page = (doc?.pages as WatchPage[])[0]!;
     expect(page.id).toBe("NEW-ID");
     const items = page.items as Record<string, unknown>[];

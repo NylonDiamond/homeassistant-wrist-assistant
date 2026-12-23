@@ -34,12 +34,11 @@ import {
   randomWatchId,
   resizeWatchTile,
   sameWatchId,
-  watchScreenTileRect,
   watchTileRect,
 } from "./edit.js";
 import { REMOVE, editTile, isBool, sameValue, setKey, withField, withKey, withoutKey } from "./tile-settings-model.js";
 import { WATCH_TILE_DEFAULTS, watchCalendarColor, watchCapitalized, watchEntityDefaults, watchFreshTile, watchThemeSwatches } from "./tile-new.js";
-import { type WatchPage, type WatchPageTile, type WatchPagesDocument, type WatchScreen, VIRTUAL_TILE_KINDS, WATCH_GRID_COLUMNS, isJsonObject, isSmartWatchPage, isVirtualTileKind, tileEntityId, tileKind, tileTarget } from "./model.js";
+import { type WatchPage, type WatchPageTile, type WatchPagesDocument, VIRTUAL_TILE_KINDS, WATCH_GRID_COLUMNS, isJsonObject, isSmartWatchPage, isVirtualTileKind, tileEntityId, tileKind, tileTarget } from "./model.js";
 
 // ── the table ────────────────────────────────────────────────────────────
 
@@ -368,17 +367,6 @@ function overlappedIds(page: WatchPage, tileId: string, rect: Rect): string[] {
     .map((t) => String(t.id).toUpperCase());
 }
 
-/** `overlappedIds` on one screen's places: tiles Off there overlap nothing. */
-function overlappedIdsOn(page: WatchPage, tileId: string, rect: Rect, screen: WatchScreen): string[] {
-  return (page.items as unknown[])
-    .filter((t): t is WatchPageTile => isJsonObject(t) && !sameWatchId(t.id, tileId))
-    .filter((t) => {
-      const there = watchScreenTileRect(page, t, screen);
-      return there !== undefined && rectsOverlap(rect, there);
-    })
-    .map((t) => String(t.id).toUpperCase());
-}
-
 /**
  * Change a tile's keys and resize it in one edit, as the phone does: the
  * change returns the new tile and the size to go to, then the tile keeps its
@@ -416,34 +404,7 @@ function changeAndResize(
   const beforeTile = before === undefined ? undefined : tileOn(before, tileId);
   const already = before === undefined || beforeTile === undefined ? [] : overlappedIds(before, tileId, watchTileRect(beforeTile));
   if (preview.overlaps && overlappedIds(preview.page, tileId, preview.rect).some((id) => !already.includes(id))) return { document, refused: "overlap" };
-  const sized = resizeWatchTile(keyed, pageId, tileId, rect, { keepOverlapsWith: already });
-  return { document: alsoOnIphone(sized, document, pageId, tileId, size) };
-}
-
-/**
- * A size a tile's settings ask for is the tile's on every screen, as its
- * settings are: after the watch's resize, the iPhone's screen takes the same
- * size at its own place, pushing its own tiles down. When the iPhone cannot
- * (a new overlap there, or past the last row), it keeps the size it had.
- * Nothing more for a tile Off on the iPhone.
- */
-function alsoOnIphone(
-  document: WatchPagesDocument,
-  before: WatchPagesDocument,
-  pageId: string,
-  tileId: string,
-  size: { colSpan?: number; rowSpan: number | undefined },
-): WatchPagesDocument {
-  const page = editablePage(document, pageId);
-  const tile = page === undefined ? undefined : tileOn(page, tileId);
-  const now = page === undefined || tile === undefined ? undefined : watchScreenTileRect(page, tile, "iphone");
-  if (page === undefined || now === undefined) return document;
-  const rect = { col: now.col, row: now.row, colSpan: size.colSpan ?? now.colSpan, rowSpan: size.rowSpan ?? now.rowSpan };
-  const old = editablePage(before, pageId);
-  const oldTile = old === undefined ? undefined : tileOn(old, tileId);
-  const oldRect = old === undefined || oldTile === undefined ? undefined : watchScreenTileRect(old, oldTile, "iphone");
-  const already = old === undefined || oldRect === undefined ? [] : overlappedIdsOn(old, tileId, oldRect, "iphone");
-  return resizeWatchTile(document, pageId, tileId, rect, { keepOverlapsWith: already, screen: "iphone" });
+  return { document: resizeWatchTile(keyed, pageId, tileId, rect, { keepOverlapsWith: already }) };
 }
 
 /** A resize to a size, through the push down (a suggested size). */

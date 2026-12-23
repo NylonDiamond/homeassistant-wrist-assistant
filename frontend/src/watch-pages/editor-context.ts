@@ -34,15 +34,15 @@ import {
 import { type WatchHttpLibrary, readWatchHttpLibrary, watchCatalogWithHttpLibrary, watchHttpLibraryReadMeansNone } from "./http-library.js";
 import { voiceDocumentOfRecord, watchVoiceFallbacks } from "../watch-voice/defaults.js";
 import { takeWatchPagesRecord } from "./kept.js";
-import { asWatchPagesDocument, isJsonObject } from "./model.js";
+import { type WatchScreen, asWatchPagesDocument, isJsonObject, pagesAsKind } from "./model.js";
 import { watchCameraRefreshDefaults } from "./special-model.js";
 import type { WaPageEditor } from "./page-editor.js";
 
 /** What the reads need of `<wa-page-editor>`, and where their answers land. */
 export type EditorContextHost = Pick<WaPageEditor,
   | "behavior" | "cameraRefresh" | "catalog" | "currentPage" | "draft" | "hass" | "holdReload" | "homeData"
-  | "httpLibrary" | "isConnected" | "libraryItem" | "loadError" | "loading" | "note" | "record" | "recordKey"
-  | "requestUpdate" | "statusPagesRecord" | "templateRefused" | "templateRenders" | "voiceDocument"
+  | "httpLibrary" | "isConnected" | "item" | "loadError" | "loading" | "note" | "record" | "recordKey"
+  | "previewKind" | "requestUpdate" | "statusPagesRecord" | "templateRefused" | "templateRenders" | "voiceDocument"
   | "watchId">;
 
 /** The reads, each dropped when a newer one of its kind went out. One per element. */
@@ -318,7 +318,7 @@ export class EditorContext {
    * delivery and no earlier saves of its own. */
   async load(key: string, quiet = false): Promise<void> {
     const hass = this.host.hass;
-    const item = this.host.libraryItem;
+    const item = this.host.item;
     if (!hass || item === undefined || key !== this.host.recordKey) return;
     if (quiet && this.host.holdReload) {
       this.reloadPending = true;
@@ -355,11 +355,14 @@ export class EditorContext {
   }
 
   /** Put a record on screen, merging it into the kept draft. */
-  private show(record: WatchConfigRecord): void {
+  private show(record: WatchConfigRecord & { device_kind?: WatchScreen }): void {
     const key = this.host.recordKey;
     this.host.record = record;
-    const document = record.revision > 0 ? asWatchPagesDocument(record.document) : undefined;
-    if (key === undefined || document === undefined) return;
+    // The page can come before the library does: it says its kind too.
+    if (record.device_kind !== undefined) this.host.previewKind = record.device_kind;
+    const read = record.revision > 0 ? asWatchPagesDocument(record.document) : undefined;
+    if (key === undefined || read === undefined) return;
+    const document = pagesAsKind(read, this.host.previewKind);
     const taken = takeWatchPagesRecord(key, document, record.revision);
     if (taken.mergedIntoEdits) this.host.note = { kind: "warn", text: "The pages changed elsewhere. Your edits are kept." };
     this.host.requestUpdate();

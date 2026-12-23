@@ -14,7 +14,6 @@ import type { HassLike, OwnerSummary, WatchConfigRecord } from "../src/ha-api.js
 import type { LibrarySummary } from "../src/library/client.js";
 import { libraryDraftKey } from "../src/library/item-mode.js";
 import { libraryOf } from "../src/library/model.js";
-import type { TickChip } from "../src/library/ticks.js";
 import { REFERENCE_CASE } from "../src/renderer.js";
 import { arrangePickedPart, setArrangePickedPart } from "../src/watch-pages/arrange-model.js";
 import { type WatchCatalog, readWatchCatalog } from "../src/watch-pages/catalog.js";
@@ -41,7 +40,6 @@ import {
 } from "../src/watch-pages/stage.js";
 import { WATCH_TILE_DEFAULTS } from "../src/watch-pages/tile-new.js";
 
-/** What the edit screen's grid is built from, as the last draw left it. */
 /** The watch picture's grid as the stage last drew it. */
 function gridArgs(el: Record<string, unknown>): [number, number, number, number] {
   const geom = (el.stageGeom as Record<string, { screen: { width: number }; topInset: number; sideInset: number }>).watch!;
@@ -638,17 +636,17 @@ describe("the stage's quiet tiles", () => {
     expect(giveWatchTileId(doc, "P-OLD", { entityId: "x.y" } as WatchPageTile).id).toBeUndefined();
   });
 
-  it("has no blue + Add tile on the stage: the dashed spot on each picture opens the dialog", () => {
+  it("has no blue + Add tile on the stage: the dashed spot on the picture opens the dialog", () => {
     const { el, body } = editor();
     stubBrowser(el);
     const text = body();
     expect(text).not.toContain("pe-stage-add");
     expect(text).toContain(`class="pe-add-slot"`);
     el.phones = true;
-    el.sideBySide = true;
+    el.previewKind = "iphone";
     const both = body();
     expect(both).not.toContain("pe-stage-add");
-    expect(both.match(/class="pe-add-slot"/g)).toHaveLength(2);
+    expect(both.match(/class="pe-add-slot"/g)).toHaveLength(1);
   });
 
   it("draws a dashed + Add tile spot where a new tile lands, which opens the dialog and is no tile", () => {
@@ -697,10 +695,10 @@ describe("the stage's quiet tiles", () => {
     expect(saving.body()).not.toContain("pe-add-slot");
     const smart = editor(undefined, { schemaVersion: 1, pages: [{ id: "P-SMART", name: "Lights on", dynamicConfig: { rules: [] } }] } as unknown as WatchPagesDocument);
     expect(smart.body()).not.toContain("pe-add-slot");
-    // Side by side, both pictures are edited, and each has its own.
+    // An iPhone's page has its one too.
     el.phones = true;
-    el.sideBySide = true;
-    expect(body().match(/class="pe-add-slot"/g)).toHaveLength(2);
+    el.previewKind = "iphone";
+    expect(body().match(/class="pe-add-slot"/g)).toHaveLength(1);
     // Hidden while a tile moves.
     expect(sheet()).toMatch(/\.pe-screen\.moving \.pe-add-slot\s*\{\s*visibility: hidden/);
     expect(rule(sheet(), ".pe-add-slot")).toMatch(/border: 2px dashed/);
@@ -720,20 +718,19 @@ describe("the stage's quiet tiles", () => {
     expect(stage.rows).toBeGreaterThanOrEqual(30 + WATCH_TILE_DEFAULTS.tile.rowSpan);
   });
 
-  it("puts the states to try, the zoom, Live preview and Preview on in one bar at the stage's foot", () => {
+  it("puts the states to try, the zoom and Live preview in one bar at the stage's foot, with no device to preview on", () => {
     const { body } = editor("T-RIGHT");
     const text = body();
     const dock = text.indexOf(`<div class="stage-tools pe-dock pe-fbar"`);
-    const at = text.indexOf(`aria-label="Preview on"`);
     expect(dock).toBeGreaterThan(text.indexOf(`<div class="pe-stage-body">`));
-    // The picked tile's states first, then the zoom, Live preview, Preview on.
+    // The picked tile's states first, then the zoom, then Live preview.
     const states = text.indexOf(`<div class="pe-try"`);
     expect(states).toBeGreaterThan(dock);
     expect(text.indexOf(`aria-label="Zoom"`)).toBeGreaterThan(states);
     expect(text.indexOf("Live preview")).toBeGreaterThan(text.indexOf(`aria-label="Zoom"`));
-    expect(at).toBeGreaterThan(text.indexOf("Live preview"));
+    // The page is for one kind of device, so there is nothing to switch.
+    expect(text).not.toContain(`aria-label="Preview on"`);
     expect(text).not.toContain(`<div class="pe-try-slot">`);
-    expect(text.slice(text.indexOf(`<div class="pe-stage-top">`), text.indexOf(`<div class="pe-stage-body">`))).not.toContain("Preview on");
     // With no tile picked the states are simply absent: the zoom leads.
     const bare = editor().body();
     expect(bare).not.toContain(`class="pe-try"`);
@@ -1786,18 +1783,16 @@ describe("dragging a tile's own parts (Arrangement, Free)", () => {
   });
 });
 
-describe("the two pictures", () => {
-  type Draft = { document: WatchPagesDocument; canUndo: boolean; undo(): boolean };
+describe("the one picture", () => {
   type Rect = { col: number; row: number; colSpan: number; rowSpan: number };
-  type Screens = Record<"watch" | "iphone", Record<string, Rect>>;
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  /** The editor with both pictures drawn, a fresh browser storage for the
-   * toast, and no screen to measure or pointer to capture. */
-  function both(selectedTileId?: string) {
+  /** The editor on a page of `kind`, in a home with an iPhone, a fresh
+   * browser storage, and no screen to measure or pointer to capture. */
+  function pictured(kind: "watch" | "iphone", selectedTileId?: string) {
     const made = editor(selectedTileId);
     const { el } = made;
     stubBrowser(el);
@@ -1806,16 +1801,14 @@ describe("the two pictures", () => {
     const kept = new Map<string, string>();
     vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
     el.phones = true;
-    el.sideBySide = true;
+    el.previewKind = kind;
     el.screenEl = () => null;
     el.capture = () => undefined;
-    const draft = () => (el as unknown as { draft: Draft }).draft;
-    const page = () => (draft().document.pages as WatchPage[])[0]!;
-    const screens = () => page().screens as unknown as Screens | undefined;
-    const press = (id: string, on: "watch" | "iphone") => made.call("onTilePointerDown", {
+    const page = () => (made.draft().document.pages as WatchPage[])[0]!;
+    const press = (id: string) => made.call("onTilePointerDown", {
       button: 0, isPrimary: true, metaKey: false, ctrlKey: false, shiftKey: false, pointerType: "mouse", pointerId: 9, clientX: 5, clientY: 5,
       currentTarget: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
-    }, id, on);
+    }, id);
     /** Drop the pressed tile at `cell`, as a drag that travelled there. */
     const drop = (cell: { col: number; row: number }) => {
       const g = el.gesture as { started: boolean; cell?: object; outcome?: object };
@@ -1824,54 +1817,60 @@ describe("the two pictures", () => {
       g.outcome = { kind: "move", cell };
       made.call("onPointerUp", { pointerId: 9 });
     };
-    const clickOn = (cls: string) => {
-      const drawn = (el.renderBody as (w: unknown) => unknown).call(el, made.owners);
-      listener(findTemplate(drawn, (t) => t.strings.some((s) => s.includes(cls)))!, "click")({} as Event);
-    };
-    return { ...made, kept, draft, page, screens, press, drop, clickOn };
+    return { ...made, kept, page, press, drop };
   }
 
-  it("draws an edit screen for each kind, the watch first, with a title, and no status line while they match, and no editing or preview labels", () => {
-    const { body } = both();
-    const text = body();
-    expect(text.indexOf(`data-screen=watch`)).toBeGreaterThan(-1);
-    expect(text.indexOf(`data-screen=watch`)).toBeLessThan(text.indexOf(`data-screen=iphone`));
-    expect(text).not.toContain("lib-duo-other");
-    expect(text).not.toContain("lib-duo-tag");
-    expect(text.match(/class="device-caption"/g)).toHaveLength(2);
-    // Two pictures in the same order show that themselves.
-    expect(text).not.toContain("pe-screen-status");
-    // Each device stands in its own box, with one Screen 1 mark.
-    expect(text).toContain(`class="pe-device watch"`);
-    expect(text).toContain(`class="pe-device iphone"`);
-    expect(text.match(/<b>Screen 1<\/b>/g)?.length).toBe(2);
-    expect(text).not.toContain("Screen 2");
+  it("draws the page's own kind alone, with its caption and one Screen 1 mark, and no word of the other kind", () => {
+    for (const [kind, other] of [["watch", "iphone"], ["iphone", "watch"]] as const) {
+      const text = pictured(kind).body();
+      expect(text.match(/data-screen-side=/g)).toHaveLength(1);
+      expect(text).toContain(`data-screen=${kind}`);
+      expect(text).not.toContain(`data-screen=${other}`);
+      expect(text).toContain(`class="pe-device ${kind}"`);
+      expect(text).not.toContain(`class="pe-device ${other}"`);
+      expect(text.match(/class="device-caption"/g)).toHaveLength(1);
+      expect(text.match(/<b>Screen 1<\/b>/g)).toHaveLength(1);
+      expect(text).not.toContain("Screen 2");
+      for (const gone of ["Preview on", "Side by side", "Arranged differently", "pe-screen-use", "pe-off-chip", "pe-only", "pe-tile-screens", "lib-duo-other", "lib-duo-tag"]) {
+        expect(text, `${kind} ${gone}`).not.toContain(gone);
+      }
+    }
   });
 
-  it("shares the Full page toggle and opens the device settings from a caption", () => {
-    const { el, body, call, kept } = both();
+  it("stands in one frame with Full page, and its caption opens that device's own settings", () => {
+    const { el, body, call, kept } = pictured("iphone");
     el.wholePage = false;
     const text = body();
     expect(text).toContain(`<div class="lib-duo pe-framed">`);
     // The device is inside its frame, which the drag's scroll and the fade read.
-    expect(text).toMatch(/<div class="pe-frame" data-frame=watch[^>]*>\s*<div class="pe-device watch"/);
     expect(text).toMatch(/<div class="pe-frame" data-frame=iphone[^>]*>\s*<div class="pe-device iphone"/);
     expect(text).toContain(`class="pe-whole-btn" aria-pressed=false`);
     expect(text).toContain(">Full page<");
-    // Each device's options are under More in the page bar, shut until a
+    // The device's options are under More in the page bar, shut until the
     // caption opens it.
     expect(text).not.toContain(`id="pb-tray"`);
     expect(text).not.toContain("data-layout-screen");
-    call("openLayout", "iphone");
+    const drawn = (el.renderBody as (w: unknown) => unknown).call(el, el.owners);
+    const side = findTemplate(drawn, (t) => t.strings.some((s) => s.includes(`class="device-caption"`)))!;
+    // The device's own click comes first in this template, the caption's last.
+    const caption = side.strings.map((s) => s.trimEnd().endsWith("@click=")).lastIndexOf(true);
+    (side.values[caption] as () => void)();
     expect(el.pageTray).toBe("more");
-    expect(body()).toMatch(/id="pb-tray" data-tray=more[\s\S]*?pb-lay[\s\S]*?data-layout-screen=watch/);
     const layout = body();
-    const watch = layout.slice(layout.indexOf("data-layout-screen=watch"), layout.indexOf("data-layout-screen=iphone"));
+    expect(layout).toMatch(/id="pb-tray" data-tray=more[\s\S]*?pb-lay[\s\S]*?data-layout-screen=iphone/);
+    expect(layout.match(/data-layout-screen=/g)).toHaveLength(1);
     const iphone = layout.slice(layout.indexOf("data-layout-screen=iphone"));
-    expect(watch).toContain("Fit to screen");
-    expect(watch).not.toContain("Tile gap");
     expect(iphone.indexOf("Fit to screen")).toBeGreaterThan(-1);
     expect(iphone.indexOf("Tile gap")).toBeGreaterThan(iphone.indexOf("Fit to screen"));
+    // A watch's page has no tile gap to set.
+    const watch = pictured("watch");
+    watch.body();
+    watch.el.pageTray = "more";
+    const own = watch.body();
+    const lines = own.slice(own.indexOf("data-layout-screen=watch"));
+    expect(lines.slice(0, lines.indexOf("</section>"))).toContain("Fit to screen");
+    expect(lines.slice(0, lines.indexOf("</section>"))).not.toContain("Tile gap");
+    vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
     call("setWholePage", true);
     const whole = body();
     expect(whole).toContain(`<div class="lib-duo pe-whole">`);
@@ -1879,7 +1878,7 @@ describe("the two pictures", () => {
     expect(kept.get(STAGE_WHOLE_KEY)).toBe("1");
     call("setWholePage", false);
     expect(kept.get(STAGE_WHOLE_KEY)).toBe("0");
-    // A stacked editor scrolls as one page: its pictures are whole, with no button.
+    // A stacked editor scrolls as one page: its picture is whole, with no button.
     el.hostWidth = 760;
     const stacked = body();
     expect(stacked).toContain(`<div class="lib-duo ">`);
@@ -1902,195 +1901,41 @@ describe("the two pictures", () => {
     expect(options).toContain("font-size: 13.5px");
   });
 
-  it("moves a tile on the iPhone picture only, with the toast the first time ever, and takes the watch's order back in one undo step", () => {
-    const { el, body, draft, page, screens, press, drop, kept, clickOn } = both();
-    press("T-BOTTOM", "iphone");
-    expect((el.gesture as { screen: string }).screen).toBe("iphone");
-    // Past Gap, so the iPhone reads Bottom last.
-    drop({ col: 2, row: 6 });
-    expect(screens()!.iphone["T-BOTTOM"]).toEqual({ col: 2, row: 6, colSpan: 4, rowSpan: 3 });
-    expect(screens()!.watch["T-BOTTOM"]).toEqual({ col: 0, row: 3, colSpan: 4, rowSpan: 3 });
-    const bottom = (page().items as WatchPageTile[]).find((t) => t.id === "T-BOTTOM")!;
-    expect([bottom.gridCol, bottom.gridRow]).toEqual([0, 3]);
-    expect(el.screenToast).toBe("Moved on the iPhone only. The watch stays as it is.");
-    // That the toast was shown, and that the stage's note on how to pick a
-    // tile is done with (the press picked one).
-    expect(kept.size).toBe(2);
-    (el.openLayout as (screen: string) => void).call(el, "iphone");
-    const text = body();
-    expect(text).toContain("pe-screen-toast");
-    expect(text).toMatch(/Arranged differently · <button type="button" class="link pe-screen-use"[^>]*>Use the watch's order<\/button>/);
-    // One button: under the picture dragged on last, the iPhone's; the
-    // watch's line says Arranged differently alone.
-    expect(text).toContain(`<span class="pe-screen-status">Arranged differently</span>`);
-    expect(text.match(/class="link pe-screen-use"/g)?.length).toBe(1);
-    expect(text).not.toContain("Use the iPhone's order");
-    // Use the watch's order: the iPhone reads as the watch does again.
-    const moved = draft().document;
-    clickOn("pe-screen-use");
-    expect(draft().document).not.toBe(moved);
-    expect(body()).not.toContain("pe-screen-status");
-    draft().undo();
-    expect(draft().document).toBe(moved);
-    // Before any picture is pressed the button sits under the watch's.
-    el.editScreen = undefined;
-    const fresh = body();
-    expect(fresh.match(/class="link pe-screen-use"/g)?.length).toBe(1);
-    expect(fresh).toMatch(/Arranged differently · <button type="button" class="link pe-screen-use"[^>]*>Use the iPhone's order<\/button>/);
-    expect(fresh).not.toContain("Use the watch's order");
-    // Once per user: the next move says nothing.
-    el.screenToast = undefined;
-    press("T-BOTTOM", "watch");
-    drop({ col: 2, row: 6 });
-    expect(el.screenToast).toBeUndefined();
-    // Both screens read alike again, so the page keeps no screens.
-    expect(screens()).toBeUndefined();
-    const moved2 = (page().items as WatchPageTile[]).find((t) => t.id === "T-BOTTOM")!;
-    expect([moved2.gridCol, moved2.gridRow]).toEqual([2, 6]);
+  it("moves a tile by its own fields on an iPhone's page as on a watch's, in one undo step, with no screens and no toast", () => {
+    for (const kind of ["watch", "iphone"] as const) {
+      const { draft, page, press, drop, body } = pictured(kind);
+      const before = draft().document;
+      press("T-BOTTOM");
+      drop({ col: 2, row: 6 });
+      const bottom = (page().items as WatchPageTile[]).find((t) => t.id === "T-BOTTOM")!;
+      expect([bottom.gridCol, bottom.gridRow]).toEqual([2, 6]);
+      expect(page()).not.toHaveProperty("screens");
+      expect(body()).not.toContain("pe-screen-toast");
+      draft().undo();
+      expect(draft().document).toBe(before);
+    }
   });
 
-  it("takes the selected tile's picture from the picture being edited, with the shape a resize asks for", () => {
-    const { el, page } = both("T-BOTTOM");
-    const tile = (page().items as WatchPageTile[]).find((t) => t.id === "T-BOTTOM")!;
-    const withScreens = (iphone: Record<string, Rect>) => ({
+  it("takes the selected tile's picture from the page's device, with the shape a resize asks for", () => {
+    const { el, page } = pictured("iphone", "T-BOTTOM");
+    const at = (rect: Rect): WatchPage => ({
       ...page(),
-      screens: { watch: { "T-BOTTOM": { col: 0, row: 0, colSpan: 6, rowSpan: 4 } }, iphone },
-    }) as unknown as WatchPage;
-    const wide = withScreens({ "T-BOTTOM": { col: 0, row: 0, colSpan: 12, rowSpan: 2 } });
+      items: (page().items as WatchPageTile[]).map((t) => (t.id === "T-BOTTOM" ? { ...t, gridCol: rect.col, gridRow: rect.row, colSpan: rect.colSpan, rowSpan: rect.rowSpan } : t)),
+    });
     /** The drawn tile's width over its height. */
     const shape = (on: WatchPage): number => {
-      const { placed } = (el.selectedTilePicture as (p: WatchPage, t: WatchPageTile) => { placed: { width: number; height: number } }).call(el, on, tile);
+      const tile = (on.items as WatchPageTile[]).find((t) => t.id === "T-BOTTOM")!;
+      const { kind, placed } = (el.selectedTilePicture as (p: WatchPage, t: WatchPageTile) => { kind: string; placed: { width: number; height: number } }).call(el, on, tile);
+      expect(kind).toBe("iphone");
       return placed.width / placed.height;
     };
-    el.editScreen = "watch";
-    const onWatch = shape(wide);
-    el.editScreen = "iphone";
-    expect(shape(wide)).toBeGreaterThan(onWatch * 2);
-    // A resize on the iPhone's picture shows while the handle moves.
-    const tall = withScreens({ "T-BOTTOM": { col: 0, row: 0, colSpan: 6, rowSpan: 6 } });
-    el.gesture = { kind: "resize", started: true, screen: "iphone", tileId: "T-BOTTOM", preview: { page: wide } };
+    const wide = at({ col: 0, row: 20, colSpan: 12, rowSpan: 2 });
+    const tall = at({ col: 0, row: 20, colSpan: 6, rowSpan: 6 });
+    expect(shape(wide)).toBeGreaterThan(shape(tall) * 2);
+    // A resize shows while the handle moves.
+    el.gesture = { kind: "resize", started: true, tileId: "T-BOTTOM", preview: { page: wide } };
     expect(shape(tall)).toBeCloseTo(shape(wide));
     el.gesture = undefined;
     expect(shape(tall)).toBeLessThan(shape(wide));
-    // A tile off on the edited picture still draws, from the other one.
-    el.editScreen = "iphone";
-    expect(shape(withScreens({}))).toBeCloseTo(onWatch, 0);
-  });
-
-  it("lists a tile switched off on the watch as a chip there, which puts it back on", () => {
-    const { body, screens, call, clickOn } = both("T-RIGHT");
-    call("setTileScreen", "T-RIGHT", "watch", false);
-    expect(Object.keys(screens()!.watch)).not.toContain("T-RIGHT");
-    expect(Object.keys(screens()!.iphone)).toContain("T-RIGHT");
-    call("openLayout", "watch");
-    const text = body();
-    expect(text).toContain(`<span class="pe-screen-off-l">Not on the watch:</span>`);
-    expect(text).toMatch(/<button type="button" class="pe-off-chip"[^>]*data-off-tile=T-RIGHT/);
-    clickOn(`class="pe-off-chip"`);
-    expect(screens()?.watch["T-RIGHT"] ?? "no screens left").toBeDefined();
-    expect(body()).not.toContain("pe-off-chip");
-  });
-
-  it("asks before switching a tile off its last screen, and deletes it from every device on yes", () => {
-    const { el, page, call } = both("T-RIGHT");
-    call("setTileScreen", "T-RIGHT", "watch", false);
-    expect(el.screenOffAsk).toBeUndefined();
-    call("setTileScreen", "T-RIGHT", "iphone", false);
-    expect(el.screenOffAsk).toEqual({ tileId: "T-RIGHT", screen: "iphone" });
-    expect((page().items as WatchPageTile[]).some((t) => t.id === "T-RIGHT")).toBe(true);
-    call("deleteTile", "T-RIGHT");
-    expect((page().items as WatchPageTile[]).some((t) => t.id === "T-RIGHT")).toBe(false);
-  });
-
-  /** The tile `id` as the page holds it now. */
-  const tileIn = (page: WatchPage, id: string) => (page.items as WatchPageTile[]).find((t) => t.id === id);
-  /** The chip named `name` in a drawn Tile on line. */
-  const chipIn = (line: unknown, name: string) =>
-    findTemplate(line, (t) => t.strings.some((s) => s.includes(`class="lt-chip`)) && flat(t).includes(`<span class="lt-name">${name}</span>`))!;
-  /** Every `@click` a template binds, in order. */
-  const clicksOf = (t: Tpl) => t.strings.flatMap((s, i) => (s.trimEnd().endsWith("@click=") ? [t.values[i] as (e?: unknown) => void] : []));
-  const pressChip = (line: unknown, name: string) => listener(chipIn(line, name), "click")({ stopPropagation() {} } as unknown as Event);
-
-  it("puts a tile on or off one screen from the Tile on chips under its Name, and asks Delete or Keep before taking it off the last", () => {
-    const { el, page, screens, call } = both("T-RIGHT");
-    const line = () => call("renderTileScreens", page(), tileIn(page(), "T-RIGHT"));
-    const first = flat(line());
-    expect(first).toContain(`<span class="lt-lead">Show on</span>`);
-    expect([...first.matchAll(/<span class="lt-name">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(["Watch", "iPhone"]);
-    // Both ticked, the watch's in its device's color, as the device strip draws it.
-    expect(first.match(/aria-checked=true/g)?.length).toBe(2);
-    expect(flat(chipIn(line(), "Watch"))).toContain("--dc:var(--wa-person-");
-    pressChip(line(), "Watch");
-    expect(Object.keys(screens()!.watch)).not.toContain("T-RIGHT");
-    expect(Object.keys(screens()!.iphone)).toContain("T-RIGHT");
-    // Off: hollow and grey, with no device color, and a click puts it back.
-    const off = flat(chipIn(line(), "Watch"));
-    expect(off).toContain(`class="lt-chip off`);
-    expect(off).toContain("aria-checked=false");
-    expect(off).not.toContain("--dc:");
-    expect(off).toContain("title=Not on the watch. Click to put it there.");
-    // The iPhone is its last screen: a click asks first, in the chips' place.
-    pressChip(line(), "iPhone");
-    expect(el.screenOffAsk).toEqual({ tileId: "T-RIGHT", screen: "iphone" });
-    const ask = () => findTemplate(line(), (t) => t.strings.some((s) => s.includes("pe-screen-ask")))!;
-    expect(flat(line())).not.toContain("lt-chip");
-    expect(flat(ask())).toContain("Delete this tile? It is on no other screen.");
-    expect([...flat(ask()).matchAll(/>(Delete|Keep)<\/button>/g)].map((m) => m[1])).toEqual(["Delete", "Keep"]);
-    // Keep: nothing changes and the chips come back.
-    clicksOf(ask())[1]!();
-    expect(el.screenOffAsk).toBeUndefined();
-    expect(tileIn(page(), "T-RIGHT")).toBeDefined();
-    expect(Object.keys(screens()!.iphone)).toContain("T-RIGHT");
-    // Delete: gone from every device.
-    pressChip(line(), "iPhone");
-    clicksOf(ask())[0]!();
-    expect(el.screenOffAsk).toBeUndefined();
-    expect(tileIn(page(), "T-RIGHT")).toBeUndefined();
-  });
-
-  it("locks the Watch chip of a kind the watch cannot draw, its tooltip saying iPhone only", () => {
-    const { page, call } = both();
-    const map = { id: "T-MAP", entityId: "map.5A17E000-0000-4000-8000-0000000000BB", gridRow: 9, gridCol: 0, colSpan: 6, rowSpan: 3 } as WatchPageTile;
-    const withMap = { ...page(), items: [...(page().items as WatchPageTile[]), map] } as WatchPage;
-    const chips = call("tileScreenChips", withMap, map) as TickChip[];
-    expect(chips.map((c) => [c.label, c.on, c.next, c.stuck])).toEqual([
-      ["Watch", false, undefined, "iPhone only. The watch cannot draw this kind of tile."],
-      ["iPhone", true, false, undefined],
-    ]);
-    const watch = flat(chipIn(call("renderTileScreens", withMap, map), "Watch"));
-    expect(watch).toContain("stuck");
-    expect(watch).toContain("aria-disabled=true");
-    expect(watch).toContain("title=iPhone only. The watch cannot draw this kind of tile.");
-  });
-
-  it("badges a tile the other screen does not show in its top-right corner, on the picture that shows it, with that screen's glyph", () => {
-    const { body, call } = both("T-RIGHT");
-    expect(body()).not.toContain("pe-only");
-    call("setTileScreen", "T-RIGHT", "watch", false);
-    call("setTileScreen", "T-LEFT", "iphone", false);
-    const text = body();
-    const watchPic = text.slice(text.indexOf("data-screen=watch"), text.indexOf("data-screen=iphone"));
-    const phonePic = text.slice(text.indexOf("data-screen=iphone"));
-    /** One tile's button in a picture, up to the next tile's. */
-    const button = (pic: string, id: string) => {
-      const at = pic.indexOf(`data-tile=${id}`);
-      const next = pic.indexOf("data-tile=", at + 1);
-      return pic.slice(at, next < 0 ? undefined : next);
-    };
-    expect(watchPic.match(/class="pe-only"/g)?.length).toBe(1);
-    expect(phonePic.match(/class="pe-only"/g)?.length).toBe(1);
-    // Inside the tile's own button, so a press on it still drags the tile.
-    const left = button(watchPic, "T-LEFT");
-    expect(left).toMatch(/<span class="pe-only" data-only=watch title=Watch only aria-hidden="true"><svg class="ui-icon"[^]*?<\/svg><\/span><\/button>/);
-    expect(left).toContain("M9 6.5L9.6 3H14.4L15 6.5");
-    expect(left).toMatch(/title=[^@]*Watch only/);
-    const right = button(phonePic, "T-RIGHT");
-    expect(right).toContain(`<span class="pe-only" data-only=iphone title=iPhone only aria-hidden="true">`);
-    expect(right).toContain("M10.5 5.5H13.5");
-    // Small and half clear.
-    const css = rule(sheet(), ".pe-only");
-    expect(css).toContain("width: 14px");
-    expect(css).toContain("height: 14px");
-    expect(css).toMatch(/opacity: \.8/);
   });
 });

@@ -8,10 +8,10 @@ import { html, nothing, type TemplateResult } from "lit";
 import { REFERENCE_CASE, caseForScreenSize } from "../renderer.js";
 import { testControlFor } from "../test-controls.js";
 import { sameWatchId } from "./edit.js";
-import { type WatchPage, type WatchPageTile, isVirtualTileKind, type WatchScreen, otherWatchScreen, tileGeometry, tileEntityId, tileKind, tileKindLabel, watchPageId, watchPagesOf } from "./model.js";
+import { type WatchPage, type WatchPageTile, isVirtualTileKind, tileEntityId, tileKind, tileGeometry, tileKindLabel, watchPagesOf } from "./model.js";
 import { type WatchPagePreviewInput, renderWatchTileFace, watchTileOneLookModel, watchPreviewTileLabel } from "./preview.js";
-import { phonePageShowsTitle, watchPreviewLayout, watchPreviewSideInset } from "./preview.js";
-import { phoneModelForScreenSize, phonePageLookOf, phonePagesLayout, phoneTopRowTakesRoom, phonePagesScreen } from "../phone-frame.js";
+import { watchPreviewLayout, watchPreviewSideInset } from "./preview.js";
+import { phonePagesScreen } from "../phone-frame.js";
 import { renderTileFoot, renderTileHead } from "./tile-head.js";
 import { watchTriedTile } from "./picture-choice.js";
 import { renderTileGroupLine } from "./group-settings.js";
@@ -20,7 +20,7 @@ import type { OneLookPreviewModel } from "./one-look/render.js";
 import { watchTileArrange } from "./tile-settings-model.js";
 import { type ArrangeStageParts, arrangePickedPart, arrangeStageParts, arrangeStartFor } from "./arrange-model.js";
 import { ARRANGE_PARTS, type ArrangePart, type TileArrange } from "./one-look/arrange.js";
-import { type SelectedTilePicture, HEAD_TILE_MAX_SCALE, screenDrawnPage, withArrange, tileIdOf } from "./editor-shared.js";
+import { type SelectedTilePicture, HEAD_TILE_MAX_SCALE, withArrange, tileIdOf } from "./editor-shared.js";
 import { type EditorTopHost, tileActs } from "./editor-top.js";
 import { type EditorStageHost, renderStateChips } from "./editor-stage.js";
 import type { WaPageEditor } from "./page-editor.js";
@@ -28,9 +28,9 @@ import type { WaPageEditor } from "./page-editor.js";
 /** What the tile's pictures read on `<wa-page-editor>`. */
 export type EditorTilePicturesHost = Pick<WaPageEditor,
   | "arrangeLookPictures" | "contextPages" | "deleteTile" | "draft" | "duplicateTile" | "editingOff"
-  | "gesture" | "gestures" | "groupActions" | "hass" | "layoutArrange" | "multiPicked" | "onPartPointerDown"
+  | "gesture" | "groupActions" | "hass" | "layoutArrange" | "multiPicked" | "onPartPointerDown"
   | "oneLookOn" | "phoneLayoutOf" | "pickerCatalog" | "pictureOwnerOf" | "previewInput" | "previewKind"
-  | "previewStates" | "renderTileScreens" | "screenLookVersion" | "testStates" | "tileSettingsHost"
+  | "previewStates" | "screenLookVersion" | "testStates" | "tileSettingsHost"
   | "uiState"> & EditorTopHost & EditorStageHost;
 
 /** The Arrangement section's live tile, which the parts are dragged on, is
@@ -90,7 +90,7 @@ function renderPartBoxes(host: EditorTilePicturesHost, id: string, stage: Arrang
 
 /**
  * The first row of the top card (`tile-head.ts`): the way back to the page's
- * settings, the tile's Name, its Tile on chips, how many parts are changed and Reset all,
+ * settings, the tile's Name, how many parts are changed and Reset all,
  * Duplicate, Copy look, Paste look and Delete, and the group line while the
  * tile is in a group. With no host (no draft yet), the way back alone.
  */
@@ -104,7 +104,6 @@ export function renderTileStrip(host: EditorTilePicturesHost, page: WatchPage, t
     // The live tile is the picture where the Layout section leads.
     ...(bench ? {} : { picture: renderLookStateFace(host, page, tile, undefined, HEAD_TILE_BOX) }),
     below: host.editingOff(page) ? nothing : renderTileGroupLine(settings, host.groupActions),
-    screens: host.editingOff(page) ? nothing : host.renderTileScreens(page, tile),
   })}</div>`;
 }
 
@@ -119,49 +118,38 @@ export function renderTileFootRow(host: EditorTilePicturesHost, page: WatchPage,
     <button type="button" class="ghost pe-strip-dup" ?disabled=${acts.dupRefusal !== undefined} title=${acts.dupRefusal ?? "Duplicate the tile"}
       @click=${() => host.duplicateTile()}>Duplicate</button>`;
   const remove = id === "" ? nothing : html`<button type="button" class="ghost pe-strip-del pe-del-tile" ?disabled=${acts.delRefusal !== undefined}
-      title=${acts.delRefusal ?? "Delete the tile from every device (Delete or Backspace)"} @click=${() => host.deleteTile(id)}>Delete tile</button>`;
+      title=${acts.delRefusal ?? "Delete the tile (Delete or Backspace)"} @click=${() => host.deleteTile(id)}>Delete tile</button>`;
   return renderTileFoot(settings, { actions, remove });
 }
 
 /**
- * The selected tile as the picture being edited draws it: the picture the
- * handles are on (`clickedScreen`), or the other when the tile is not on
- * that one, on the device that picture's title names, with that screen's
- * own places (`screenDrawnPage`). While a resize runs, the shape the handle
- * asks for. The tile comes back with those places in its fields, the
- * arrangement a part drag asks for and any choice being tried. Undefined
- * for a tile with no place on either. With `only`, that picture alone.
+ * The selected tile as the stage draws it: on the device the page is drawn
+ * on, and while a resize runs in the shape the handle asks for. The tile
+ * comes back with the arrangement a part drag asks for and any choice being
+ * tried. Undefined for a tile with no place on the page.
  */
-export function selectedTilePicture(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile, only?: WatchScreen): SelectedTilePicture | undefined {
+export function selectedTilePicture(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile): SelectedTilePicture | undefined {
   const g = host.gesture;
-  const raw = g?.kind === "resize" && g.started && g.preview !== undefined ? g.preview.page : page;
+  const shown = g?.kind === "resize" && g.started && g.preview !== undefined ? g.preview.page : page;
   const id = tileIdOf(tile);
-  const clicked = host.gestures.clickedScreen;
-  for (const kind of only === undefined ? [clicked, otherWatchScreen(clicked)] : [only]) {
-    const owner = host.pictureOwnerOf(kind);
-    const phone = kind === host.previewKind ? host.phoneLayoutOf(undefined, raw)
-      : kind === "iphone" ? phonePagesLayout(phoneModelForScreenSize(owner?.screen_size, owner?.platform), { look: phonePageLookOf(undefined), titleRow: phoneTopRowTakesRoom(undefined, phonePageShowsTitle(raw)) })
-      : undefined;
-    const screen = phone !== undefined ? phonePagesScreen(phone) : (caseForScreenSize(owner?.screen_size) ?? REFERENCE_CASE).screen;
-    const appVersion = host.screenLookVersion(kind);
-    const sideInset = watchPreviewSideInset({ ...(phone === undefined ? {} : { phone }), page: raw, appVersion });
-    const shown = screenDrawnPage(raw, kind);
-    const layout = watchPreviewLayout(shown, screen, { flat: true, sideInset });
-    const placed = layout.tiles.find((t) => t.tile === tile) ?? layout.tiles.find((t) => sameWatchId(tileIdOf(t.tile), id));
-    if (placed === undefined || !(placed.width > 0 && placed.height > 0)) continue;
-    const tried = watchTriedTile(host.uiState, id);
-    const here = tileGeometry(placed.tile);
-    const drawn = tried !== undefined
-      ? { ...tried, gridCol: here.col, gridRow: here.row, colSpan: here.colSpan, rowSpan: here.rowSpan }
-      : g?.kind === "part" && sameWatchId(g.tileId, id) ? withArrange(placed.tile, g.arrange) : placed.tile;
-    return { kind, shown, screen, phone, appVersion, layout, placed, drawn };
-  }
-  return undefined;
+  const kind = host.previewKind;
+  const phone = host.phoneLayoutOf(undefined, shown);
+  const screen = phone !== undefined ? phonePagesScreen(phone) : (caseForScreenSize(host.pictureOwnerOf(kind)?.screen_size) ?? REFERENCE_CASE).screen;
+  const appVersion = host.screenLookVersion(kind);
+  const sideInset = watchPreviewSideInset({ ...(phone === undefined ? {} : { phone }), page: shown, appVersion });
+  const layout = watchPreviewLayout(shown, screen, { flat: true, sideInset });
+  const placed = layout.tiles.find((t) => t.tile === tile) ?? layout.tiles.find((t) => sameWatchId(tileIdOf(t.tile), id));
+  if (placed === undefined || !(placed.width > 0 && placed.height > 0)) return undefined;
+  const tried = watchTriedTile(host.uiState, id);
+  const here = tileGeometry(placed.tile);
+  const drawn = tried !== undefined
+    ? { ...tried, gridCol: here.col, gridRow: here.row, colSpan: here.colSpan, rowSpan: here.rowSpan }
+    : g?.kind === "part" && sameWatchId(g.tileId, id) ? withArrange(placed.tile, g.arrange) : placed.tile;
+  return { kind, shown, screen, phone, appVersion, layout, placed, drawn };
 }
 
 /** What `selectedTilePicture`'s tile is drawn with at `scale`: the stage's
- * states, symbols and renders, with that picture's page, device and look.
- * The other kind's picture reads no device settings (`companionInput`). */
+ * states, symbols and renders, with that picture's page, device and look. */
 export function selectedTileInput(host: EditorTilePicturesHost, page: WatchPage, picture: SelectedTilePicture, scale: number): WatchPagePreviewInput {
   const pages = host.draft === undefined ? [page] : watchPagesOf(host.contextPages(host.draft.document));
   const { phone: _phone, ...rest } = host.previewInput(picture.shown, pages, picture.screen, scale);
@@ -169,7 +157,6 @@ export function selectedTileInput(host: EditorTilePicturesHost, page: WatchPage,
     ...rest,
     appVersion: picture.appVersion,
     ...(picture.phone === undefined ? {} : { phone: picture.phone }),
-    ...(picture.kind === host.previewKind ? {} : { behavior: undefined }),
   };
 }
 
@@ -185,28 +172,18 @@ export function selectedTileInput(host: EditorTilePicturesHost, page: WatchPage,
 export function renderArrangePicture(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile): TemplateResult | typeof nothing {
   host.layoutArrange = undefined;
   const g = host.gesture;
-  const free = host.oneLookOn(watchPageId(page)) && !host.multiPicked && !host.editingOff(page)
+  const free = host.oneLookOn() && !host.multiPicked && !host.editingOff(page)
     && !(g?.started === true && g.kind !== "part");
   if (!free) return nothing;
-  // The picture being edited, or the other where only that one can place
-  // the parts: a short watch tile keeps its row, and its iPhone tile moves.
   const id = tileIdOf(tile);
-  let shown: { picture: SelectedTilePicture; input: WatchPagePreviewInput; s: number; stage: ArrangeStageParts | undefined; start: TileArrange | undefined } | undefined;
-  for (const kind of [host.gestures.clickedScreen, otherWatchScreen(host.gestures.clickedScreen)]) {
-    const picture = selectedTilePicture(host, page, tile, kind);
-    if (picture === undefined) continue;
-    const { placed, layout, drawn } = picture;
-    const s = Math.min(ARRANGE_TILE_W / placed.width, ARRANGE_TILE_H / placed.height, ARRANGE_TILE_MAX_SCALE);
-    const input = selectedTileInput(host, page, picture, s);
-    const cell = { width: placed.width, height: placed.height };
-    const start = kind === "iphone" && watchTileArrange(drawn) === undefined ? arrangeStartFor(watchTileOneLookModel(drawn, cell, input, layout.unit)) : undefined;
-    const stage = arrangeStageParts(start === undefined ? drawn : withArrange(drawn, start), cell, input, layout.unit);
-    if (shown === undefined || (shown.stage === undefined && stage !== undefined)) shown = { picture, input, s, stage, start };
-    if (stage !== undefined) break;
-  }
-  if (shown === undefined) return nothing;
-  const { picture, input, s, stage, start } = shown;
+  const picture = selectedTilePicture(host, page, tile);
+  if (picture === undefined) return nothing;
   const { layout, placed, drawn } = picture;
+  const s = Math.min(ARRANGE_TILE_W / placed.width, ARRANGE_TILE_H / placed.height, ARRANGE_TILE_MAX_SCALE);
+  const input = selectedTileInput(host, page, picture, s);
+  const cell = { width: placed.width, height: placed.height };
+  const start = picture.kind === "iphone" && watchTileArrange(drawn) === undefined ? arrangeStartFor(watchTileOneLookModel(drawn, cell, input, layout.unit)) : undefined;
+  const stage = arrangeStageParts(start === undefined ? drawn : withArrange(drawn, start), cell, input, layout.unit);
   host.layoutArrange = stage === undefined ? undefined : { tileId: id, stage, scale: s, ...(start === undefined ? {} : { base: start }) };
   return html`<span class="pe-head-tile ${stage === undefined ? "" : "arr"}" style=${`width:${Math.round(placed.width * s)}px;height:${Math.round(placed.height * s)}px`}>${
     renderWatchTileFace(start === undefined ? drawn : withArrange(drawn, start), { width: placed.width, height: placed.height }, input, layout.unit)}${stage === undefined ? nothing : html`${renderArrangeGrid(host, stage, s)}${renderPartBoxes(host, id, stage, s, start)}`}</span>`;
@@ -227,10 +204,10 @@ export function renderArrangeStates(host: EditorTilePicturesHost, tile: WatchPag
   return renderStateChips(host, entityId, name, control.options, real?.state, override);
 }
 
-/** The tile as the iPhone's picture draws it, with no layout of its own, for
- * Custom to start from (`arrangeStartFor`). */
+/** The tile as an iPhone draws it, with no layout of its own, for Custom to
+ * start from (`arrangeStartFor`). None on a watch's page. */
 export function arrangePhoneModel(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile): OneLookPreviewModel | undefined {
-  const picture = selectedTilePicture(host, page, tile, "iphone");
+  const picture = host.previewKind === "iphone" ? selectedTilePicture(host, page, tile) : undefined;
   if (picture === undefined) return undefined;
   const { layout, placed, drawn } = picture;
   return watchTileOneLookModel(drawn, { width: placed.width, height: placed.height }, selectedTileInput(host, page, picture, 1), layout.unit);

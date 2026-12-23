@@ -747,28 +747,22 @@ export function tileGeometry(tile: WatchPageTile): { col: number; row: number; c
   };
 }
 
-// ── screens ──────────────────────────────────────────────────────────────
+// ── a page from when it was for both kinds ───────────────────────────────
 //
-// A page is one list of tiles, and the watch and the iPhone each arrange
-// it their own way (app repo docs/pages_two_screens_plan_2026-11.md). The
-// page key `screens` holds the two arrangements, by tile id:
+// A page is for one kind of device, and its tile fields are its places. Until
+// library version 3 a page was one list of tiles that the watch and the iPhone
+// each arranged, in the page key `screens`, by tile id:
 //
 //   "screens": {"watch": {"<tileId>": {"col": 0, "row": 0, "colSpan": 6, "rowSpan": 4}},
 //               "iphone": {...}}
 //
-// A tile absent from a screen's map is Off on that screen. Only the panel
-// writes the key; Home Assistant stamps each device's screen into the tile
-// fields of the record it sends, so the apps never read it. A page without
-// the key reads as both screens equal to the tile fields, every tile on,
-// but the kinds the watch cannot draw, which are Off on the watch. The tile
-// fields stay the watch screen's copy, written in step with it, so a
-// reader that ignores `screens` still sees a sane page.
+// A tile absent from a screen's map was Off there. An integration that is not
+// updated yet, an older version in a device's history and an older shared page
+// still hold it, so it is read here, one kind at a time (`watchScreenPage`,
+// `pageAsKind`). Nothing writes it.
 
-/** A screen: how every device of one kind arranges a page. */
+/** A kind of device, as a page is drawn for it. */
 export type WatchScreen = "watch" | "iphone";
-
-/** Both screens, the watch first. */
-export const WATCH_SCREENS: readonly WatchScreen[] = ["watch", "iphone"];
 
 /** The page key that holds the two arrangements. */
 export const WATCH_SCREENS_KEY = "screens";
@@ -781,11 +775,6 @@ export interface WatchScreenRect {
   rowSpan: number;
 }
 
-/** The other screen. */
-export function otherWatchScreen(screen: WatchScreen): WatchScreen {
-  return screen === "watch" ? "iphone" : "watch";
-}
-
 /** Whether a page carries its own `screens`. Without it every screen reads
  * from the tile fields. */
 export function hasWatchPageScreens(page: WatchPage): boolean {
@@ -795,7 +784,7 @@ export function hasWatchPageScreens(page: WatchPage): boolean {
 /** One screen's map of a page, as stored: tile id to place. Empty when the
  * page has `screens` but not this screen (every tile Off there), undefined
  * when the page has no `screens` at all. */
-export function watchScreenMap(page: WatchPage, screen: WatchScreen): JsonObject | undefined {
+function watchScreenMap(page: WatchPage, screen: WatchScreen): JsonObject | undefined {
   const screens = page[WATCH_SCREENS_KEY];
   if (!isJsonObject(screens)) return undefined;
   const map = screens[screen];
@@ -804,7 +793,7 @@ export function watchScreenMap(page: WatchPage, screen: WatchScreen): JsonObject
 
 /** The key a tile has in a screen's map, without regard to case, or
  * undefined when the map does not hold it. */
-export function watchScreenKey(map: JsonObject, tileId: unknown): string | undefined {
+function watchScreenKey(map: JsonObject, tileId: unknown): string | undefined {
   if (typeof tileId !== "string" || tileId === "") return undefined;
   if (Object.hasOwn(map, tileId)) return tileId;
   const want = tileId.toUpperCase();
@@ -839,49 +828,6 @@ export function screenGeometry(page: WatchPage, tile: WatchPageTile, screen: Wat
   return key === undefined ? undefined : screenRectOf(map[key]);
 }
 
-/** Whether a tile shows on a screen (`screenGeometry` has a place for it). */
-export function tileOnScreen(page: WatchPage, tile: WatchPageTile, screen: WatchScreen): boolean {
-  return screenGeometry(page, tile, screen) !== undefined;
-}
-
-/** The tiles on a screen in its reading order: by row, then column, then
- * place in `items`. */
-export function watchScreenTiles(page: WatchPage, screen: WatchScreen): WatchPageTile[] {
-  return watchPageTiles(page)
-    .map((tile, index) => ({ tile, index, g: screenGeometry(page, tile, screen) }))
-    .filter((t): t is { tile: WatchPageTile; index: number; g: WatchScreenRect } => t.g !== undefined)
-    .sort((a, b) => a.g.row - b.g.row || a.g.col - b.g.col || a.index - b.index)
-    .map((t) => t.tile);
-}
-
-/** The tiles Off on a screen, in `items` order: what its "Not on the
- * watch" chips list. */
-export function watchTilesOffScreen(page: WatchPage, screen: WatchScreen): WatchPageTile[] {
-  return watchPageTiles(page).filter((t) => !tileOnScreen(page, t, screen));
-}
-
-/** Whether the two screens are arranged alike: the tiles on both read in
- * the same order on each, at the same sizes. Tiles on only one screen do
- * not count (they are the Off chips, not the arrangement). What "Same order
- * as the iPhone" says. */
-export function watchScreensAlike(page: WatchPage): boolean {
-  const onBoth = (t: WatchPageTile) => tileOnScreen(page, t, "watch") && tileOnScreen(page, t, "iphone");
-  const watch = watchScreenTiles(page, "watch").filter(onBoth);
-  const iphone = watchScreenTiles(page, "iphone").filter(onBoth);
-  return watch.every((t, i) => {
-    if (iphone[i] !== t) return false;
-    const a = screenGeometry(page, t, "watch")!;
-    const b = screenGeometry(page, t, "iphone")!;
-    return a.colSpan === b.colSpan && a.rowSpan === b.rowSpan;
-  });
-}
-
-/** Whether a page's screens differ, for the pages list's "Screens differ":
- * arranged apart (`watchScreensAlike`), or a tile Off on either. */
-export function watchScreensDiffer(page: WatchPage): boolean {
-  return !watchScreensAlike(page) || WATCH_SCREENS.some((s) => watchTilesOffScreen(page, s).length > 0);
-}
-
 /**
  * The page as one screen draws it, the way Home Assistant stamps a device's
  * record: each tile on the screen with that screen's place in its own
@@ -914,14 +860,39 @@ export function watchScreenPage(page: WatchPage, screen: WatchScreen): WatchPage
   return Array.isArray(page.items) ? { ...rest, items: out } : rest;
 }
 
+/**
+ * The page as a page of one kind: its places in the tile fields, no
+ * `screens`, and only tiles that kind draws, as Home Assistant splits an
+ * older page (`library.stamp_page`): in the screen's order when the page had
+ * `screens`. A page that is one already comes back itself.
+ */
+export function pageAsKind(page: WatchPage, kind: WatchScreen): WatchPage {
+  const drawn = watchScreenPage(page, kind);
+  if (!Array.isArray(drawn.items)) return drawn;
+  const items = drawn.items.filter((raw) => !isJsonObject(raw) || tileDrawsOn(raw as WatchPageTile, kind));
+  if (drawn !== page) {
+    const at = (raw: unknown) => (isJsonObject(raw) ? tileGeometry(raw as WatchPageTile) : { row: 0, col: 0 });
+    items.sort((a, b) => at(a).row - at(b).row || at(a).col - at(b).col);
+    return { ...drawn, items };
+  }
+  return items.length === drawn.items.length ? page : { ...drawn, items };
+}
+
+/** A pages document with every page as a page of one kind (`pageAsKind`):
+ * the document itself when they all are already. */
+export function pagesAsKind(document: WatchPagesDocument, kind: WatchScreen): WatchPagesDocument {
+  const pages = watchPagesOf(document);
+  const next = pages.map((p) => pageAsKind(p, kind));
+  return next.every((p, i) => p === pages[i]) ? document : { ...document, pages: next };
+}
+
 /** The rows a page uses: one past the bottom of its lowest tile. 0 for a page
- * with no tiles. With `screen`, the rows that screen uses, from its own
- * places and its tiles that show; without, the tile fields of every tile. */
-export function watchPageExtent(page: WatchPage, screen?: WatchScreen): number {
+ * with no tiles. */
+export function watchPageExtent(page: WatchPage): number {
   let rows = 0;
   for (const tile of watchPageTiles(page)) {
-    const g = screen === undefined ? tileGeometry(tile) : screenGeometry(page, tile, screen);
-    if (g !== undefined) rows = Math.max(rows, g.row + g.rowSpan);
+    const g = tileGeometry(tile);
+    rows = Math.max(rows, g.row + g.rowSpan);
   }
   return rows;
 }

@@ -90,7 +90,7 @@ export function footText(kind: CardKind, device: LinkDevice | undefined, selecti
   }
   return kind === "status_pages"
     ? "Click a status page to edit it. Tick a device to put it there."
-    : `Click a page to edit it. Tick a device to show the page there. The tiles are the same everywhere; the watch and the ${generalCopy("iPhone", "phone")} each arrange them.`;
+    : `Click a page to edit it. Tick a device to show the page there. A page is for the watch or for the ${generalCopy("iPhone", "phone")}.`;
 }
 
 /** The line under a card's name: "11 tiles", "Smart page", "1 row · starter". */
@@ -132,7 +132,7 @@ export function deviceView(library: Library, device: LinkDevice, kind: CardKind,
   return {
     device,
     picks: itemsFor(library, device.ownerId, kind).filter((p) => matchesSearch(p.entry.name, search)),
-    rest: restFor(library, device.ownerId, kind).filter((e) => matchesSearch(e.name, search)),
+    rest: restFor(library, device.ownerId, kind, device.kind).filter((e) => matchesSearch(e.name, search)),
   };
 }
 
@@ -178,6 +178,16 @@ export function movedOrder(order: readonly string[], id: string, before: string 
 export function openDevice(entry: { owners: readonly string[] }, devices: readonly LinkDevice[]): LinkDevice | undefined {
   const holders = devices.filter((d) => entry.owners.some((o) => sameId(o, d.ownerId)));
   return holders.find((d) => d.kind === "watch") ?? holders[0];
+}
+
+/** The kind of device a page is for, over its icon on a card. */
+export function forKindText(kind: LinkDevice["kind"]): string {
+  return kind === "watch" ? "A page for the watch" : `A page for the ${generalCopy("iPhone", "phone")}`;
+}
+
+/** Why a device of the other kind has no box for a page. */
+export function otherKindText(name: string, kind: LinkDevice["kind"]): string {
+  return kind === "watch" ? `${name} is for the watch` : `${name} is for the ${generalCopy("iPhone", "phone")}`;
 }
 
 /** The title of a card or a row: a click opens it in the one editor, the

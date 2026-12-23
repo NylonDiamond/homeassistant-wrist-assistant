@@ -297,7 +297,6 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
     font-size: 13.5px; line-height: 1.35; color: var(--wa-muted);
   }
   .pe-dopts .pe-screen-status, .pe-dopts .pe-screen-fit { font-size: 13.5px; color: var(--wa-muted); }
-  .pe-dopts .pe-screen-status button.link.pe-screen-use:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--wa-ring); }
   .pe-dopts .pe-screen-fit:hover { color: var(--wa-ink); }
   .pe-dopts > .seg-field { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; padding: 0; min-width: 0; }
   .pe-dopts > .seg-field > :not(.seg) { margin: 0; font-size: 13.5px; font-weight: 400; color: var(--wa-muted); }
@@ -305,20 +304,7 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   .pe-dopts > .seg-field > .seg > button { font-size: 13px; white-space: nowrap; }
   .pe-dopts > .seg-field > .seg > button:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   .pe-fit-note { margin: 0 0 10px; padding: 7px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4; color: var(--wa-muted); background: color-mix(in srgb, var(--wa-accent) 12%, transparent); }
-  .pe-screen-status button.link.pe-screen-use { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--wa-accent); cursor: pointer; }
-  .pe-screen-status button.link.pe-screen-use:disabled { opacity: .5; cursor: default; }
-  .pe-screen-off { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 5px; margin-top: 2px; font-size: 12px; }
-  .pe-screen-off-l { color: var(--wa-muted); }
-  .pe-off-chip {
-    display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border: 1px dashed var(--wa-line-strong); border-radius: 14px;
-    background: transparent; color: var(--wa-ink); font: inherit; font-size: 12px; cursor: pointer;
-  }
-  button.pe-off-chip:hover:not(:disabled) { border-style: solid; background: var(--wa-hover); }
-  button.pe-off-chip:disabled { opacity: .5; cursor: default; }
-  .pe-off-chip.grey { color: var(--wa-muted); cursor: default; border-style: solid; border-color: var(--wa-line); background: var(--wa-hover); }
-  .pe-off-chip > em { font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--wa-muted); }
   button.link.pe-add-kind { margin-top: 2px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--wa-accent); cursor: pointer; }
-  /* The one toast of a first drag or resize, over the foot of the stage. */
   .pe-screen-toast {
     position: absolute; left: 50%; bottom: 72px; z-index: 12; transform: translateX(-50%);
     display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); padding: 8px 8px 8px 14px;
@@ -331,23 +317,6 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
      own: its card hangs upward over the settings, so nothing moves. */
   .pe-insp-toast { position: sticky; bottom: 12px; z-index: 12; flex: none; display: flex; justify-content: flex-end; height: 0; padding-right: 12px; }
   .pe-insp-toast > .pe-screen-toast { position: static; transform: none; align-self: flex-end; max-width: min(380px, 100%); }
-  /* The inspector's "Tile on" line under the Name: the words, then the
-     Watch and iPhone chips, drawn by the device strip's own chip
-     (renderTickChip, libraryTicksStyles), and the question that stands in
-     for them when the last one is taken off. */
-  .pe-tile-screens { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
-  .pe-screen-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12.5px; }
-  .pe-screen-ask > span { flex: 1 1 100%; }
-  /* The badge in the top-right corner of a tile on one picture that the
-     other screen does not show: that screen's glyph, small and half
-     clear. Inside the tile's button, so a press on it still drags the
-     tile; under the selection's handles, which are drawn over the tiles. */
-  .pe-only {
-    position: absolute; top: 3px; right: 3px; z-index: 2; display: inline-grid; place-items: center;
-    width: 14px; height: 14px; border-radius: 4px; box-sizing: border-box;
-    background: rgba(0, 0, 0, .45); color: #fff; opacity: .8;
-  }
-  .pe-only svg.ui-icon { width: 11px; height: 11px; stroke-width: 2.2; }
   /* The inspector's foot: Delete tile from every device. */
   /* The picture keeps its size and the stage scrolls under it when it is
      bigger than the stage (a step past Fit, or a long page). "safe": a

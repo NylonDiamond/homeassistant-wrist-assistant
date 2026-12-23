@@ -23,13 +23,14 @@ import { live } from "lit/directives/live.js";
 import type { HassLike } from "../ha-api.js";
 import { betaPill } from "../editors.js";
 import { homeMapEntityAreaId } from "../home-map/devices-model.js";
-import { sameId } from "../library/model.js";
+import type { DeviceKind } from "../library/client.js";
+import { type LibraryItem, sameId } from "../library/model.js";
 import { type UiIconName, uiIcon } from "../ui-icons.js";
 import type { LinkDevice } from "./devices.js";
 import { newWatchPage, watchPageCopy } from "./edit.js";
 import { newMapWatchPage } from "./map-page.js";
 import { AUTO_PAGE_WORDS, convertToSmartPage } from "./smart-model.js";
-import { type WatchPage, type WatchPagesDocument, watchPageId, watchPageName } from "./model.js";
+import { type WatchPage, type WatchPagesDocument, pageAsKind } from "./model.js";
 import type { WatchPagesNote } from "./save-note.js";
 import { type ReadyPageAsk, type ReadySpeaker, dressReadyPage } from "./ready-page.js";
 import type { WatchHassView } from "./tile-new.js";
@@ -249,16 +250,55 @@ export function tickNewPageDevice(form: NewPageForm, devices: readonly LinkDevic
 
 // ── making it ─────────────────────────────────────────────────────────────
 
+/** A library page a new one can start from. */
+export type NewPageSource = Pick<LibraryItem, "id" | "name" | "item" | "deviceKind">;
+
 /** What the sheet reads to make a page. */
 export interface NewPageContext {
   hass?: Pick<HassLike, "states" | "entities" | "devices" | "areas">;
   /** The library's pages, for From a page. */
-  pages: readonly WatchPage[];
+  pages: readonly NewPageSource[];
   /** The home map's first floor with a room, for a map page; undefined
    * while the home has none. */
   mapFloorId?: string;
   /** Why a map page cannot be made, when it cannot. */
   mapRefusal?: string;
+}
+
+/** From a page: the page it copies, or undefined. */
+export function newPageSource(form: Pick<NewPageForm, "fromPage">, ctx: Pick<NewPageContext, "pages">): NewPageSource | undefined {
+  return form.fromPage === undefined ? undefined : ctx.pages.find((p) => sameId(p.id, form.fromPage!));
+}
+
+/**
+ * The kinds of device Create makes a page for, one page each, the watch
+ * first: the kinds of the devices ticked. With none ticked, the kind of the
+ * page it starts from, else the first kind the home has. A map page is an
+ * iPhone's alone: no watch draws a map.
+ */
+export function newPageKinds(form: NewPageForm, ctx: Pick<NewPageContext, "pages">, devices: readonly LinkDevice[]): DeviceKind[] {
+  if (form.start === "map") return ["iphone"];
+  const kinds = (list: readonly LinkDevice[]) => (["watch", "iphone"] as const).filter((kind) => list.some((d) => d.kind === kind));
+  const ticked = kinds(devices.filter((d) => form.owners.some((o) => sameId(o, d.ownerId))));
+  if (ticked.length > 0) return ticked;
+  if (form.start === "page") {
+    const kind = newPageSource(form, ctx)?.deviceKind;
+    if (kind !== undefined) return [kind];
+  }
+  if (form.start === "shared") {
+    const parsed = parsePageShare(form.shared ?? "");
+    if (parsed.ok && parsed.share.deviceKind !== undefined) return [parsed.share.deviceKind];
+  }
+  return [kinds(devices)[0] ?? "watch"];
+}
+
+/** From a page: whether the new page is for the other kind of device than
+ * the page it starts from, which Home Assistant copies (`copyToKind`), since
+ * it leaves out what that kind cannot draw. */
+export function newPageCrossesKind(form: NewPageForm, ctx: Pick<NewPageContext, "pages">, kind: DeviceKind): boolean {
+  if (form.start !== "page") return false;
+  const from = newPageSource(form, ctx)?.deviceKind;
+  return from !== undefined && from !== kind;
 }
 
 /** Why Create cannot run now, or undefined. */
@@ -273,7 +313,7 @@ export function newPageRefusal(form: NewPageForm, ctx: NewPageContext): string |
     if (form.speakers.length === 0) return "Home Assistant has no speaker yet.";
     if (musicPicked(form).length === 0) return "Tick at least one speaker.";
   }
-  if (form.start === "page" && (form.fromPage === undefined || !ctx.pages.some((p) => sameId(watchPageId(p), form.fromPage!)))) return "Pick a page to start from.";
+  if (form.start === "page" && (form.fromPage === undefined || newPageSource(form, ctx) === undefined)) return "Pick a page to start from.";
   if (form.start === "map" && ctx.mapFloorId === undefined) return ctx.mapRefusal ?? "No rooms on the map yet. Draw them on the Home map tab, or scan them with HouseLit on an iPhone Pro or iPad Pro.";
   if (form.start === "shared") {
     const parsed = parsePageShare(form.shared ?? "");
@@ -283,20 +323,20 @@ export function newPageRefusal(form: NewPageForm, ctx: NewPageContext): string |
 }
 
 /** What Home Assistant is asked to lay out for a Room or Music page under
- * `id` (`fetchReadyPage`). Undefined for any other start, or when the form is
- * refused. */
-export function newPageAsk(form: NewPageForm, ctx: NewPageContext, id: string): ReadyPageAsk | undefined {
+ * `id` for a kind of device (`fetchReadyPage`). Undefined for any other
+ * start, or when the form is refused. */
+export function newPageAsk(form: NewPageForm, ctx: NewPageContext, id: string, deviceKind: DeviceKind): ReadyPageAsk | undefined {
   if (newPageRefusal(form, ctx) !== undefined) return undefined;
-  const ask = { page_id: id.toUpperCase(), name: form.name.trim() };
+  const ask = { page_id: id.toUpperCase(), name: form.name.trim(), device_kind: deviceKind };
   if (form.start === "room") return { ...ask, kind: "room", area_id: form.areaId!, entity_ids: roomPicked(form, roomEntities(ctx.hass, form.areaId)) };
   if (form.start === "music") return { ...ask, kind: "music", entity_ids: musicPicked(form) };
   return undefined;
 }
 
-/** The new page's document, holding the one page under `id`. A Room or Music
- * page is the one Home Assistant laid out (`laid`, `newPageAsk`). Undefined
- * when the form is refused (`newPageRefusal`). */
-export function newPageDocument(form: NewPageForm, ctx: NewPageContext, id: string, laid?: WatchPage): WatchPagesDocument | undefined {
+/** The new page's document, holding the one page for `deviceKind` under
+ * `id`. A Room or Music page is the one Home Assistant laid out (`laid`,
+ * `newPageAsk`). Undefined when the form is refused (`newPageRefusal`). */
+export function newPageDocument(form: NewPageForm, ctx: NewPageContext, id: string, deviceKind: DeviceKind, laid?: WatchPage): WatchPagesDocument | undefined {
   if (newPageRefusal(form, ctx) !== undefined) return undefined;
   const name = form.name.trim();
   const pageId = id.toUpperCase();
@@ -304,11 +344,11 @@ export function newPageDocument(form: NewPageForm, ctx: NewPageContext, id: stri
   if (form.start === "shared") {
     const parsed = parsePageShare(form.shared ?? "");
     if (!parsed.ok) return undefined;
-    return { schemaVersion: 1, pages: [watchPageCopy(pageFromShare(parsed.share, form.sharedPicks ?? {}), pageId, name)] };
+    return { schemaVersion: 1, pages: [watchPageCopy(pageFromShare(parsed.share, form.sharedPicks ?? {}, deviceKind), pageId, name)] };
   }
   if (form.start === "page") {
-    const from = ctx.pages.find((p) => sameId(watchPageId(p), form.fromPage!))!;
-    return { schemaVersion: 1, pages: [watchPageCopy(from, pageId, name)] };
+    const from = newPageSource(form, ctx)!;
+    return { schemaVersion: 1, pages: [watchPageCopy(pageAsKind(from.item as WatchPage, deviceKind), pageId, name)] };
   }
   if (form.start === "room" || form.start === "music") {
     if (laid === undefined) return undefined;
@@ -325,7 +365,8 @@ export function newPageSummary(form: NewPageForm, ctx: NewPageContext, devices: 
   const refusal = newPageRefusal(form, ctx);
   if (refusal !== undefined) return refusal;
   const name = form.name.trim();
-  const on = devices.filter((d) => form.owners.some((o) => sameId(o, d.ownerId)));
+  const kinds = newPageKinds(form, ctx, devices);
+  const on = devices.filter((d) => kinds.includes(d.kind) && form.owners.some((o) => sameId(o, d.ownerId)));
   const where = on.length === 0 ? "on no device yet. Tick a device any time." : on.length === 1 ? `on ${on[0]!.name}.` : `on ${on.length} devices.`;
   if (form.start === "room") {
     const n = roomPicked(form, roomEntities(ctx.hass, form.areaId)).length;
@@ -340,7 +381,10 @@ export function newPageSummary(form: NewPageForm, ctx: NewPageContext, devices: 
     const n = parsed.ok ? pageShareFacts(parsed.share, ctx.hass?.states ?? {}).tiles : 0;
     return `${name}, ${n} ${n === 1 ? "tile" : "tiles"}, ${where}`;
   }
-  return `${name}, ${form.start === "map" ? "a map page" : form.start === "auto" ? "an auto page" : "a page"} ${where}`;
+  if (form.start === "map") return `${name}, a map page ${where}`;
+  // Two kinds of device ticked: a page for each, arranged on its own.
+  if (kinds.length > 1) return `${name}, a page for the watch and one for the ${generalCopy("iPhone", "phone")}, ${where}`;
+  return `${name}, ${form.start === "auto" ? "an auto page" : "a page"} ${where}`;
 }
 
 // ── drawing ───────────────────────────────────────────────────────────────
@@ -467,12 +511,19 @@ function renderMusic(form: NewPageForm, h: NewPageSheetHandlers): TemplateResult
   </div>`;
 }
 
+/** A page's name in From a page: with its kind of device in a home that has
+ * both, where a watch's page and an iPhone's may have one name. */
+function sourceName(page: NewPageSource, devices: readonly LinkDevice[]): string {
+  if (page.deviceKind === undefined || new Set(devices.map((d) => d.kind)).size < 2) return page.name;
+  return `${page.name} (${page.deviceKind === "watch" ? "watch" : generalCopy("iPhone", "phone")})`;
+}
+
 function renderFromPage(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheetHandlers): TemplateResult {
   if (input.pages.length === 0) return html`<p class="np-none">Your home has no page to start from yet.</p>`;
   return html`<label class="np-area"><span>Page</span>
     <select ?disabled=${form.busy} @change=${(e: Event) => h.onFromPage((e.target as HTMLSelectElement).value)}>
       <option value="" ?selected=${form.fromPage === undefined} disabled>Pick a page</option>
-      ${input.pages.map((p) => html`<option value=${watchPageId(p)} ?selected=${form.fromPage !== undefined && sameId(form.fromPage, watchPageId(p))}>${watchPageName(p)}</option>`)}
+      ${input.pages.map((p) => html`<option value=${p.id} ?selected=${form.fromPage !== undefined && sameId(form.fromPage, p.id)}>${sourceName(p, input.devices)}</option>`)}
     </select></label>`;
 }
 

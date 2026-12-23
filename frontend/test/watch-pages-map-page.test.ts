@@ -27,7 +27,6 @@ import { type WatchPage, type WatchPagesDocument, WATCH_MAP_PAGE_KEY, isMapWatch
 import { encodeWatchPageKeys, setWatchPageFullScreen } from "../src/watch-pages/page-settings-model.js";
 import { convertToSmartPage } from "../src/watch-pages/smart-model.js";
 import { addNewWatchTile, watchAddRefusal } from "../src/watch-pages/tile-new.js";
-import { screenOffChips, screenStatus } from "../src/watch-pages/device-differences.js";
 import { type WatchPagePreviewInput, renderMapPageArt, renderWatchPagePreview, watchPagePreviewScrolls } from "../src/watch-pages/preview.js";
 import { phonePagesLayout, phonePagesScreen } from "../src/phone-frame.js";
 import { REFERENCE_CASE } from "../src/renderer.js";
@@ -348,12 +347,5 @@ describe("the preview", () => {
     expect(flatten(renderPageRowPicture({ page: page(), homeMap: fixture() }))).not.toContain("data-map-page");
     expect(itemDetail("pages", page())).toBe("Map page");
     expect(itemDetail("pages", pageOf(doc({ items: [mapTile()] })))).toBe("1 tile");
-  });
-
-  it("says how each device draws it under each picture, with no order button", () => {
-    expect(screenStatus(page(), "watch")).toEqual({ text: "The watch shows the Home map tile." });
-    expect(screenStatus(page(), "iphone")).toEqual({ text: "The whole page is the live 3D map." });
-    expect(screenOffChips(page(), "watch")).toEqual([]);
-    expect(screenStatus(pageOf(doc({ items: [mapTile()] })), "watch")?.text).toBe("Same order as the iPhone");
   });
 });

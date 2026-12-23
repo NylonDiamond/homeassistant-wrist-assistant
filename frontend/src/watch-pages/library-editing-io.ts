@@ -8,6 +8,7 @@
 
 import { type HassLike, fetchList, saveRecord } from "../ha-api.js";
 import type { LibraryListKind, LibraryPickReply } from "../library/client.js";
+import { libraryItem } from "../library/model.js";
 import type { LibraryStore, LibraryWrite } from "../library/store.js";
 import { clearStatusPageRefCounts } from "../watch-status-pages/links-io.js";
 import { pageRefWords, untickAskText, untickNote } from "./library-editing.js";
@@ -51,6 +52,12 @@ export async function clearComplicationTaps(hass: HassLike, owners: readonly str
   if (failed.length > 0) return { kind: "warn", text: `Could not clear the deleted page from ${failed.join(", ")}: change ${failed.length === 1 ? "it" : "them"} by hand.` };
   if (taps === 0) return undefined;
   return { kind: "ok", text: `Cleared the deleted page from the tap of ${plural(taps, "complication", "complications")}.` };
+}
+
+/** The id a device's menus and complications name an item by. */
+function pageIdOf(store: LibraryStore, kind: LibraryListKind, itemId: string): string {
+  const lib = store.library ?? store.lastRead;
+  return (lib === undefined ? undefined : libraryItem(lib, kind, itemId)?.pageId) ?? itemId;
 }
 
 /** What an untick's question and note call the item and the device. */
@@ -105,9 +112,10 @@ export async function tickItem(
   // The store read the library again before the pick settled: this device
   // is off the item now, and the other devices are as they are.
   const keep = keepSlotsOf(store.library, ownerId, kind);
+  const pageId = pageIdOf(store, kind, itemId);
   const cleared = kind === "pages"
-    ? await clearPageRefCounts(hass, ownerId, [itemId], keep)
-    : await clearStatusPageRefCounts(hass, ownerId, [itemId], keep);
+    ? await clearPageRefCounts(hass, ownerId, [pageId], keep)
+    : await clearStatusPageRefCounts(hass, ownerId, [pageId], keep);
   const words = pageRefWords(cleared);
   offer(words === "" ? undefined : `Undo does not bring back ${words}.`);
   const note = names === undefined ? undefined : untickNote(names.item, names.device, cleared, cleared.failed);
@@ -147,7 +155,7 @@ export async function askUntick(
 ): Promise<UntickAsk | undefined> {
   const count = hass === undefined
     ? { slots: 0, taps: 0 }
-    : await countPageRefs(hass, ownerId, [itemId], keepSlotsOf(store.library, ownerId, kind), kind === "status_pages");
+    : await countPageRefs(hass, ownerId, [pageIdOf(store, kind, itemId)], keepSlotsOf(store.library, ownerId, kind), kind === "status_pages");
   if (count !== undefined && count.slots + count.taps === 0) {
     await tickItem(hass, store, ownerId, kind, itemId, false, names, { undo });
     return undefined;

@@ -1,7 +1,7 @@
 // Which look each picture of the page editor's stage draws: One Look or the
 // old tile look, by the newest app version among the devices of that kind
 // that show the page (the devices named under the picture), not by the one
-// device picked in Preview on.
+// device the page is drawn on.
 
 import { describe, expect, it } from "vitest";
 
@@ -12,7 +12,7 @@ import type { JsonObject, WatchPagesDocument } from "../src/watch-pages/model.js
 import "../src/watch-pages/page-editor.js";
 import { type WatchPagePreviewInput, previewOneLook } from "../src/watch-pages/preview.js";
 import { newestAppVersion } from "../src/version.js";
-import { connectLibrary, libraryHome } from "./library-editor-home.js";
+import { IPHONE_PAGE, connectLibrary, libraryHome } from "./library-editor-home.js";
 
 const U = (n: number) => `100C0000-0000-4000-8000-${n.toString(16).toUpperCase().padStart(12, "0")}`;
 const HALL = U(1);
@@ -28,11 +28,11 @@ const pagesDoc = (...pages: JsonObject[]): WatchPagesDocument => ({ schemaVersio
 let made = 0;
 
 /**
- * The page editor on Hall in the library, previewed on the old watch (3.1.0),
- * both pictures side by side. `newWatchHasHall` puts Hall on a 3.2.0 watch
- * too; the 3.2.0 iPhone always has it.
+ * The page editor on Hall in the library: the watch's, drawn on the old watch
+ * (3.1.0), or the iPhone's. `newWatchHasHall` puts the watch's Hall on a 3.2.0
+ * watch too; the 3.2.0 iPhone always has its own.
  */
-async function editor(newWatchHasHall: boolean) {
+async function editor(newWatchHasHall: boolean, kind: "watch" | "iphone" = "watch") {
   const n = ++made;
   const oldWatch = `lv-w-old-${n}`;
   const newWatch = `lv-w-new-${n}`;
@@ -47,18 +47,16 @@ async function editor(newWatchHasHall: boolean) {
     [`${oldWatch}/pages`]: pagesDoc(hall),
     [`${newWatch}/pages`]: newWatchHasHall ? pagesDoc(hall) : pagesDoc(),
     [`${phone}/pages`]: pagesDoc(hall),
-  });
+  }, { iphones: [phone] });
   const Ctor = customElements.get("wa-page-editor") as unknown as new () => Record<string, unknown>;
   const el = new Ctor();
-  const ref = { kind: "pages" as const, id: HALL };
+  const ref = { kind: "pages" as const, id: kind === "watch" ? HALL : IPHONE_PAGE(HALL) };
   el.hass = ha.hass;
   el.owners = owners;
   el.phones = true;
   el.libraryItem = ref;
   el.openedItem = ref;
-  el.watchId = oldWatch;
-  el.previewKind = "watch";
-  el.sideBySide = true;
+  el.watchId = kind === "watch" ? oldWatch : phone;
   const key = libraryDraftKey(ref);
   forgetWatchPagesDraft(key);
   el.renderInspector = () => "";
@@ -70,10 +68,7 @@ async function editor(newWatchHasHall: boolean) {
   await connectLibrary(el);
   const page = (keptWatchPagesDraft(key)!.document.pages as JsonObject[])[0]!;
   const pages = [page];
-  // The edited (watch) picture's input, and the iPhone's beside it.
-  const watchInput = call<WatchPagePreviewInput>("previewInput", page, pages, { width: 205, height: 251 }, 1);
-  const phoneInput = call<WatchPagePreviewInput>("companionInput", page, pages, watchInput, "iphone");
-  return { el, call, watchInput, phoneInput };
+  return { el, call, input: call<WatchPagePreviewInput>("previewInput", page, pages, { width: 205, height: 251 }, 1) };
 }
 
 describe("the look each picture draws", () => {
@@ -83,20 +78,26 @@ describe("the look each picture draws", () => {
     expect(newestAppVersion([])).toBeUndefined();
   });
 
-  it("draws One Look on both pictures when a 3.2.0 watch shows the page beside the 3.1.0 one picked in Preview on", async () => {
-    const { call, watchInput, phoneInput } = await editor(true);
+  it("draws One Look when a 3.2.0 watch shows the page beside the 3.1.0 one it is drawn on", async () => {
+    const { el, call, input } = await editor(true);
+    expect(el.previewKind).toBe("watch");
     expect(call("screenNames", "watch")).toEqual(["Old Watch", "Apple Watch"]);
     expect(call("screenLookVersion", "watch")).toBe("3.2.0");
-    expect(watchInput.appVersion).toBe("3.2.0");
-    expect(previewOneLook(watchInput)).toBe("watch");
-    expect(previewOneLook(phoneInput)).toBe("phone");
+    expect(input.appVersion).toBe("3.2.0");
+    expect(previewOneLook(input)).toBe("watch");
   });
 
-  it("draws the old look on the watch picture when only a 3.1.0 watch shows the page, and One Look on the iPhone's", async () => {
-    const { call, watchInput, phoneInput } = await editor(false);
+  it("draws the old look when only a 3.1.0 watch shows the page", async () => {
+    const { call, input } = await editor(false);
     expect(call("screenNames", "watch")).toEqual(["Old Watch"]);
     expect(call("screenLookVersion", "watch")).toBe("3.1.0");
-    expect(previewOneLook(watchInput)).toBeUndefined();
-    expect(previewOneLook(phoneInput)).toBe("phone");
+    expect(previewOneLook(input)).toBeUndefined();
+  });
+
+  it("draws the iPhone's page as the iPhone does, whatever the watches run", async () => {
+    const { el, call, input } = await editor(false, "iphone");
+    expect(el.previewKind).toBe("iphone");
+    expect(call("screenNames", "iphone")).toEqual(["Jesse's iPhone"]);
+    expect(previewOneLook(input)).toBe("phone");
   });
 });

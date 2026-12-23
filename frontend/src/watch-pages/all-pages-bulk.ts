@@ -92,6 +92,8 @@ export type DirtyCheck = (ownerId: string, kind: CardKind) => boolean;
 /** One item the delete takes out of the library. */
 export interface PlannedItem {
   id: string;
+  /** The id the devices' complication taps name it by. */
+  pageId: string;
   name: string;
   /** The devices that have it now, for the complication taps after. */
   owners: string[];
@@ -120,7 +122,7 @@ export function deletePlan(entries: readonly LibraryItem[], devices: readonly Li
       plan.kept.push({ name: entry.name, dirty: busy });
       continue;
     }
-    plan.items.push({ id: entry.id, name: entry.name, owners: [...entry.owners] });
+    plan.items.push({ id: entry.id, pageId: entry.pageId, name: entry.name, owners: [...entry.owners] });
     for (const o of held) holders.add(o);
   }
   plan.devices = devices.map((d) => d.ownerId).filter((id) => holders.has(id));
@@ -195,7 +197,7 @@ export async function runDelete(io: BulkIO, plan: DeletePlan, devices: readonly 
       const name = f.name ?? nameOf(devices, f.owner);
       if (!result.stuck.includes(name)) result.stuck.push(name);
     }
-    for (const o of item.owners) gone.set(o, [...(gone.get(o) ?? []), item.id]);
+    for (const o of item.owners) gone.set(o, [...(gone.get(o) ?? []), item.pageId]);
   }
   if (plan.kind === "pages") {
     for (const [ownerId, ids] of gone) {

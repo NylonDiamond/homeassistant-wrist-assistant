@@ -25,7 +25,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import "./chip-row.js";
 import { type LinkDevice, deviceWord, joinWords } from "../watch-pages/devices.js";
 import type { LibraryKind } from "./client.js";
-import { type Library, libraryItem, libraryMenu, sameId } from "./model.js";
+import { type Library, devicesForItem, libraryItem, libraryMenu, sameId } from "./model.js";
 import { type PendingPick, pendingKey } from "./store.js";
 import { generalCopy } from "../device-platform.js";
 
@@ -36,7 +36,8 @@ export interface TicksInput {
   library: Library;
   kind: LibraryKind;
   itemId: string;
-  /** Every device that can have it, in device order (`linkDevicesOf`). */
+  /** The home's devices, in device order (`linkDevicesOf`). A page's row
+   * shows those of the page's kind alone. */
   devices: readonly LinkDevice[];
   /** A device's color var (`device-colors.ts`). */
   colorOf: (ownerId: string) => string | undefined;
@@ -175,10 +176,11 @@ export function tickChips(input: TicksInput): TickChip[] {
 }
 
 function plainTickChips(input: TicksInput): TickChip[] {
-  const { library, kind, itemId, devices } = input;
+  const { library, kind, itemId } = input;
   const round = kind === "menus";
   const menu = round ? libraryMenu(library, itemId) : undefined;
   const entry = round ? undefined : libraryItem(library, kind, itemId);
+  const devices = devicesForItem(entry, input.devices);
   const owners = (round ? menu?.owners : entry?.owners) ?? [];
   const unitTitle = menu?.unit === "entity" ? "Entity quick menu" : "Anywhere menu";
   const has = (ownerId: string) => owners.some((o) => sameId(o, ownerId));

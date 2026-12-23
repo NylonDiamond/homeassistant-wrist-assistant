@@ -40,21 +40,6 @@ export const MIN_WATCH_VERSION_FOR_CHART_LOOKS: string | null = null;
  * release that draws the layer is cut. */
 export const MIN_WATCH_VERSION_FOR_CHART_TIMES_LAYER: string | null = null;
 
-/** First watch app version that skips the iPhone only tile kinds (map,
- * chart, text_field, web) instead of drawing them as grey placeholders: the
- * 3.2 release. Set ahead of that release on purpose, since the integration
- * ships first and the 3.0 watches it meets meanwhile need the note. */
-export const MIN_WATCH_VERSION_FOR_PHONE_TILES = "3.2.0";
-
-/** Whether a watch app at this version skips the iPhone only kinds. A
- * version not yet reported reads as new enough, as `deviceSupportsControls`
- * does. */
-export function watchSupportsPhoneTiles(appVersion: string | null | undefined): boolean {
-  const have = parseVersion(appVersion);
-  if (!have) return true;
-  return compareVersions(have, parseVersion(MIN_WATCH_VERSION_FOR_PHONE_TILES)!) >= 0;
-}
-
 /** First app version, on either device, that draws every tile in One Look,
  * the shared tile look of the iPhone and the watch: the 3.2 release, set
  * ahead of it because the integration ships first. An older app keeps the

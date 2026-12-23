@@ -26,61 +26,70 @@ import { watchSaveSpeakerWarning } from "./app-model.js";
 import { findDesignerTile, withDesignerDesign } from "./designer-tile.js";
 import { WatchPagesDraft, type WatchPagesSaveResult, saveWatchPagesDraft } from "./draft.js";
 import type { DesignerSize } from "./designer-budget.js";
-import { resizeDesignerTile } from "./designer-settings.js";
-import { deleteWatchTile, findWatchPage, watchScreenTileRect, watchTileRect } from "./edit.js";
+import { deleteWatchTile, findWatchPage, resizeWatchTile, watchTileRect } from "./edit.js";
 import { keptWatchPagesDraft, takeWatchPagesRecord } from "./kept.js";
 import { sameWatchPagesJson } from "./merge.js";
-import type { JsonObject, WatchPage, WatchPageTile, WatchPagesDocument } from "./model.js";
+import { type JsonObject, type WatchPage, type WatchPageTile, type WatchPagesDocument, watchPageId, watchPagesOf } from "./model.js";
 import { watchPagesSaveNote } from "./save-note.js";
 import { prepareWatchPagesSave } from "./smart-model.js";
 
-function pageRef(pageId: string): LibraryItemRef {
-  return { kind: "pages", id: pageId };
+/** The page as the library keys it, which its draft is kept under. Every
+ * `itemId` here is this id. */
+function pageRef(itemId: string): LibraryItemRef {
+  return { kind: "pages", id: itemId };
+}
+
+/** The id the page has in its own document, which every edit takes. A draft
+ * holds the one page, and an iPhone's page can have another id there than the
+ * library's (`LibraryItem.pageId`). */
+function pageIdIn(document: WatchPagesDocument, itemId: string): string {
+  const only = watchPagesOf(document);
+  return findWatchPage(document, itemId) === undefined && only.length === 1 ? watchPageId(only[0]!) : itemId;
+}
+
+/** `findDesignerTile` by the page's library id. */
+function tileIn(document: WatchPagesDocument | undefined, itemId: string, tileId: string): { page: WatchPage; tile: WatchPageTile } | undefined {
+  return document === undefined ? undefined : findDesignerTile(document, pageIdIn(document, itemId), tileId);
 }
 
 /** The page and tile as the kept draft holds them now, or undefined while
  * no draft is kept or the tile is not on it. */
-export function designerTileNow(pageId: string, tileId: string): { page: WatchPage; tile: WatchPageTile } | undefined {
-  const draft = keptWatchPagesDraft(libraryDraftKey(pageRef(pageId)));
-  return findDesignerTile(draft?.document, pageId, tileId);
+export function designerTileNow(itemId: string, tileId: string): { page: WatchPage; tile: WatchPageTile } | undefined {
+  const draft = keptWatchPagesDraft(libraryDraftKey(pageRef(itemId)));
+  return tileIn(draft?.document, itemId, tileId);
 }
 
 /** Whether the tile is on the kept draft and not in what Home Assistant
  * holds yet: a tile just added in the page editor, whose size is still an
  * unsaved page edit and may change with its first design. */
-export function designerTileIsNew(pageId: string, tileId: string): boolean {
-  const kept = keptWatchPagesDraft(libraryDraftKey(pageRef(pageId)));
+export function designerTileIsNew(itemId: string, tileId: string): boolean {
+  const kept = keptWatchPagesDraft(libraryDraftKey(pageRef(itemId)));
   return kept !== undefined
-    && findDesignerTile(kept.document, pageId, tileId) !== undefined
-    && findDesignerTile(kept.base, pageId, tileId) === undefined;
+    && tileIn(kept.document, itemId, tileId) !== undefined
+    && tileIn(kept.base, itemId, tileId) === undefined;
 }
 
-/** Give a new tile (`designerTileIsNew`) `size` on every screen, in the kept
- * draft as one page edit, keeping its place. True when it took the size;
- * false for a tile already saved, or when a screen has no room for it. */
-export function resizeNewDesignerTile(pageId: string, tileId: string, size: DesignerSize): boolean {
-  if (!designerTileIsNew(pageId, tileId)) return false;
-  const kept = keptWatchPagesDraft(libraryDraftKey(pageRef(pageId)))!;
-  const found = findDesignerTile(kept.document, pageId, tileId)!;
-  const page = findWatchPage(kept.document, pageId);
-  const rect = (page === undefined ? undefined : watchScreenTileRect(page, found.tile, "watch")) ?? watchTileRect(found.tile);
+/** Give a new tile (`designerTileIsNew`) `size`, in the kept draft as
+ * one page edit, keeping its place. True when it took the size; false for a
+ * tile already saved, or when the page has no room for it. */
+export function resizeNewDesignerTile(itemId: string, tileId: string, size: DesignerSize): boolean {
+  if (!designerTileIsNew(itemId, tileId)) return false;
+  const kept = keptWatchPagesDraft(libraryDraftKey(pageRef(itemId)))!;
+  const rect = watchTileRect(tileIn(kept.document, itemId, tileId)!.tile);
   if (rect.colSpan === size.colSpan && rect.rowSpan === size.rowSpan) return true;
-  const done = resizeDesignerTile(kept.document, pageId, tileId, { ...rect, colSpan: size.colSpan, rowSpan: size.rowSpan });
-  if (done.refusedOn !== undefined) return false;
-  kept.apply(done.document);
-  return true;
+  return kept.apply(resizeWatchTile(kept.document, pageIdIn(kept.document, itemId), tileId, { ...rect, colSpan: size.colSpan, rowSpan: size.rowSpan }));
 }
 
 /** Open a Designer tile: the kept draft's copy, else the library's read into
  * a new kept draft. Undefined when the page has no such tile. Rejects as the
  * library read does. */
-export async function openDesignerTile(hass: HassLike, pageId: string, tileId: string): Promise<{ page: WatchPage; tile: WatchPageTile } | undefined> {
-  const held = designerTileNow(pageId, tileId);
+export async function openDesignerTile(hass: HassLike, itemId: string, tileId: string): Promise<{ page: WatchPage; tile: WatchPageTile } | undefined> {
+  const held = designerTileNow(itemId, tileId);
   if (held !== undefined) return held;
-  const ref = pageRef(pageId);
+  const ref = pageRef(itemId);
   const record = await fetchLibraryRecord(hass, ref);
   const taken = takeWatchPagesRecord(libraryDraftKey(ref), record.document as WatchPagesDocument, record.revision);
-  return findDesignerTile(taken.draft.document, pageId, tileId);
+  return tileIn(taken.draft.document, itemId, tileId);
 }
 
 /** How a designer save ended: saved, or why not in words. */
@@ -116,14 +125,14 @@ export function designerSaveDocument(
  * with the page editor's prepare step. On a save that landed, the kept draft
  * is rebased onto what was saved; on any other end it is left as it was.
  */
-export async function saveDesignerTile(hass: HassLike, pageId: string, tileId: string, design: JsonObject): Promise<DesignerSaveOutcome> {
-  const ref = pageRef(pageId);
+export async function saveDesignerTile(hass: HassLike, itemId: string, tileId: string, design: JsonObject): Promise<DesignerSaveOutcome> {
+  const ref = pageRef(itemId);
   let kept = keptWatchPagesDraft(libraryDraftKey(ref));
   if (kept === undefined) {
-    await openDesignerTile(hass, pageId, tileId);
+    await openDesignerTile(hass, itemId, tileId);
     kept = keptWatchPagesDraft(libraryDraftKey(ref));
   }
-  const planned = kept === undefined ? undefined : designerSaveDocument(kept.base, kept.document, pageId, tileId, design);
+  const planned = kept === undefined ? undefined : designerSaveDocument(kept.base, kept.document, pageIdIn(kept.document, itemId), tileId, design);
   if (kept === undefined || planned === undefined) {
     return { ok: false, message: "This tile is not on its page any more, so the design has nowhere to go." };
   }
@@ -158,7 +167,7 @@ export async function saveDesignerTile(hass: HassLike, pageId: string, tileId: s
   // is an add on both sides). A kept draft dropped meanwhile starts again
   // from what was saved.
   const still = keptWatchPagesDraft(libraryDraftKey(ref));
-  still?.amend(withDesignerDesign(still.document, pageId, tileId, design));
+  still?.amend(withDesignerDesign(still.document, pageIdIn(still.document, itemId), tileId, design));
   takeWatchPagesRecord(libraryDraftKey(ref), draft.base, draft.revision);
   const notes = [planned.others ? DESIGNER_SAVED_OTHER_EDITS : undefined, note?.text].filter((t): t is string => t !== undefined);
   return notes.length === 0 ? { ok: true } : { ok: true, note: notes.join(" ") };

@@ -1,7 +1,8 @@
 // Sizes, words and small helpers that more than one part of the page editor
 // uses (`page-editor.ts` and the `editor-*.ts` modules that draw parts of it).
 
-import { type WatchPage, type WatchPageTile, isJsonObject, type WatchPageLayout, type WatchScreen, tileDrawsOn, watchScreenPage } from "./model.js";
+import { type DevicePlatform, platformNoun, platformNounTitle } from "../device-platform.js";
+import type { WatchPage, WatchPageLayout, WatchPageTile, WatchScreen } from "./model.js";
 import type { PhonePagesLayout } from "../phone-frame.js";
 import type { WatchPagesNote } from "./save-note.js";
 import { type TileArrange, encodeTileArrange } from "./one-look/arrange.js";
@@ -21,30 +22,36 @@ export const FIND_FLASH_MS = 1100;
 
 export type Note = WatchPagesNote;
 
-/** The page as one picture of the stage draws it: that screen's places in
- * the tile fields (`watchScreenPage`), and only the tiles on that screen, so
- * a kind the watch cannot draw is left out of the watch's picture (its chip
- * names it) on a page without `screens` too. A tile that needs no change is
- * the page's own object, so a click on one with no id still finds it. */
-export function screenDrawnPage(page: WatchPage, screen: WatchScreen): WatchPage {
-  const drawn = watchScreenPage(page, screen);
-  if (!Array.isArray(drawn.items)) return drawn;
-  const items = drawn.items.filter((raw) => !isJsonObject(raw) || tileDrawsOn(raw, screen));
-  return items.length === drawn.items.length ? drawn : { ...drawn, items };
+/** "watch", "iPhone" or "phone", as a sentence names the kind of device.
+ * `phone` is the phone the editor draws: an iPhone unless the device on show
+ * is an Android phone. */
+export function screenWord(screen: WatchScreen, phone?: DevicePlatform | null): string {
+  return screen === "watch" ? "watch" : platformNoun(phone === "android" ? "android" : "ios");
 }
 
-/** The selected tile in one picture of the stage, for the inspector's large
- * tiles (`selectedTilePicture`). */
+/** "Watch", "iPhone" or "Phone", as a title starts. */
+export function screenTitleWord(screen: WatchScreen, phone?: DevicePlatform | null): string {
+  return screen === "watch" ? "Watch" : platformNounTitle(phone === "android" ? "android" : "ios");
+}
+
+/** The title over a device's layout settings, after its icon: the devices
+ * that show the page ("Jesse's Watch, Chen's Watch"), or the kind while none
+ * does. */
+export function screenTitleText(screen: WatchScreen, names: readonly string[], phone?: DevicePlatform | null): string {
+  return names.length === 0 ? screenTitleWord(screen, phone) : names.join(", ");
+}
+
+/** The selected tile as the stage draws it, for the inspector's large tiles
+ * (`selectedTilePicture`). */
 export interface SelectedTilePicture {
   readonly kind: WatchScreen;
-  /** The page with that screen's places in its tile fields. */
   readonly shown: WatchPage;
   readonly screen: { width: number; height: number };
   readonly phone: PhonePagesLayout | undefined;
   readonly appVersion: string | null | undefined;
   readonly layout: WatchPageLayout;
   readonly placed: WatchPageLayout["tiles"][number];
-  /** The tile to draw: that screen's places, and any choice being tried. */
+  /** The tile to draw, with any choice being tried. */
   readonly drawn: WatchPageTile;
 }
 

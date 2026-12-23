@@ -18,7 +18,7 @@
 
 import type { ComplicationRecord } from "../ha-api.js";
 import type { LibraryListKind, MenuUnit } from "../library/client.js";
-import { type Library, hasItem, menuFor, sameId } from "../library/model.js";
+import { type Library, hasPageId, menuFor, sameId } from "../library/model.js";
 import {
   ANYWHERE,
   type MenuListRef,
@@ -67,14 +67,15 @@ export const KEEP_NO_SLOT: KeepSlot = () => false;
  * off them too. The library is the summary as read; without one nothing is
  * known about who shares what, so every slot stays (a slot left behind only
  * shows its fallback here, while one taken out of a shared menu is gone
- * everywhere).
+ * everywhere). A slot opens each device's own kind of page, so an iPhone
+ * whose page has the same page id keeps the slot too.
  */
 export function keepSlotsOf(lib: Library | undefined, ownerId: string, kind: LibraryListKind): KeepSlot {
   if (lib === undefined) return () => true;
   return (unit, pageId) => {
     const menu = menuFor(lib, ownerId, unit);
     if (menu === undefined) return false;
-    return menu.owners.some((o) => !sameId(o, ownerId) && hasItem(lib, o, kind, pageId));
+    return menu.owners.some((o) => !sameId(o, ownerId) && hasPageId(lib, o, kind, pageId));
   };
 }
 

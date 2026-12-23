@@ -223,7 +223,7 @@ describe("the status pages editor in library mode", () => {
 });
 
 describe("the page editor in library mode", () => {
-  it("edits the one page, drawn with Preview as and the ticks, and nothing of a device's own", async () => {
+  it("edits the one page, drawn on the kind of device it is for, with the ticks, and nothing of a device's own", async () => {
     const e = await pageEditor();
     expect(e.ha.of("library/item")).toEqual([{ type: "wrist_assistant/library/item", kind: "pages", item_id: SHED }]);
     expect((e.draft().document.pages as JsonObject[]).map((p) => p.id)).toEqual([SHED]);
@@ -249,20 +249,12 @@ describe("the page editor in library mode", () => {
     expect(more).not.toContain("pe-bar-on");
     const body = e.body();
     expect(body).not.toContain("pe-bar-on");
-    // Preview on (Watch, Phone and Both) ends the dock, after the zoom and
-    // Live preview. The dock has no size label.
-    const preview = flat(e.call("renderPreviewOn"));
-    expect(preview).toMatch(/aria-label="Preview on"[\s\S]*class="pe-seg-btn on"[^>]*>Watch<[\s\S]*class="pe-seg-btn "[^>]*>Phone</);
+    // The page is for one kind of device, so the dock ends with Live preview
+    // and has nothing to pick the kind with. It has no size label.
     const tools = flat(e.call("renderStageTools", false, false));
-    expect(tools).toMatch(/class="stage-tools pe-dock pe-fbar"[\s\S]*aria-label="Zoom"[\s\S]*>Fit<[\s\S]*Live preview[\s\S]*aria-label="Preview on"/);
+    expect(tools).toMatch(/class="stage-tools pe-dock pe-fbar"[\s\S]*aria-label="Zoom"[\s\S]*>Fit<[\s\S]*Live preview/);
+    expect(tools).not.toContain("Preview on");
     expect(tools).not.toContain("46 mm");
-    // The iPhone thumbnail draws the page on the home's iPhone; with the
-    // watch thumbnail it is the watch again.
-    e.call("pickPreview", "iphone");
-    expect(e.el.watchId).toBe(e.phone);
-    expect(e.el.device).toBe("iphone");
-    e.call("pickPreview", "watch");
-    expect(e.el.watchId).toBe(e.watch);
     for (const gone of ["Drag to move", "Add an empty page after the last one", "Hide Shed on the", "pe-linked", "cf-bar", "See all pages"]) {
       expect(body, gone).not.toContain(gone);
     }

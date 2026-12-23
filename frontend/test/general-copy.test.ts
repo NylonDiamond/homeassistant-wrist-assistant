@@ -40,9 +40,8 @@ import { httpActionsSharedText } from "../src/watch-http-actions/model.js";
 import { makeFirstMenuText, menusEmptyText, newMenuAdminText } from "../src/watch-menus/all-menus-model.js";
 import { phoneNoPhrasesText } from "../src/watch-menus/model.js";
 import { styleRow, styleRowOn } from "../src/watch-notification-style/model.js";
-import { watchPhoneAddedText, watchPhoneGreyedText, watchPhoneGroupTitle, watchPhoneLandsText, watchPhoneTilesBlockedText } from "../src/watch-pages/add-tile-list.js";
+import { watchPhoneGroupTitle, watchPhoneLandsText } from "../src/watch-pages/add-tile-list.js";
 import { allPagesLead, allPagesLeadLine, emptyLibraryText, emptyText, footText } from "../src/watch-pages/all-pages-model.js";
-import { noScreensDifferText, twoScreensCardText } from "../src/watch-pages/all-pages-screens.js";
 import { oneLookArtworkNote, oneLookChartNote, oneLookStateRowNote, oneLookTextShadowNote } from "../src/watch-pages/one-look-settings.js";
 import { renderPreviewSeg } from "../src/watch-pages/page-frame.js";
 import { watchWebURLNote } from "../src/watch-pages/phone-tiles-model.js";
@@ -130,9 +129,8 @@ function probes(): Record<string, unknown> {
     noPhrases: phoneNoPhrasesText(),
     // An Apple Watch's settings, the device on show not an Android one.
     webhookHelp: styleRowOn(styleRow("storedWebhookButtonSize")!, "watchos").help,
-    phoneTiles: [watchPhoneGroupTitle(), watchPhoneGreyedText(), watchPhoneLandsText(), watchPhoneAddedText(), watchPhoneTilesBlockedText({ name: "Den Watch", version: "3.1.0" })],
+    phoneTiles: [watchPhoneGroupTitle(), watchPhoneLandsText()],
     allPages: [allPagesLeadLine(), allPagesLead(3), emptyLibraryText("pages", true), footText("pages", undefined, false, "cards"), emptyText([], "")],
-    screens: [noScreensDifferText(), twoScreensCardText()],
     oneLook: [oneLookTextShadowNote(), oneLookArtworkNote(), oneLookChartNote(), oneLookStateRowNote("light", "statusTextShadow", true)],
     webNote: watchWebURLNote("ftp://example.com"),
     foldText: phoneScreenFoldText(),

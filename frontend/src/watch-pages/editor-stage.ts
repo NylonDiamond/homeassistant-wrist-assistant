@@ -12,8 +12,6 @@ import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { HassEntityState, OwnerSummary } from "../ha-api.js";
 import { watchCameraLiveEntity, watchCameraRows, watchEditorLiveCameras } from "./camera-live.js";
-import type { PreviewKind } from "../library/item-mode.js";
-import { screenOffChips, screenOffLead, screenOnlyText, screenOnlyTileIds, screenStatus, screenTitleText, screenWord } from "./device-differences.js";
 import type { WatchTemplateRender } from "./app-model.js";
 import { rangeFill } from "../form-styles.js";
 import { SECTION_COLOR } from "../kinds.js";
@@ -21,7 +19,7 @@ import { REFERENCE_CASE, caseForScreenSize } from "../renderer.js";
 import { type TestControl, testControlFor } from "../test-controls.js";
 import { uiIcon } from "../ui-icons.js";
 import { deviceWord } from "./devices.js";
-import { type WatchRect, type WatchResizeHandle, WATCH_EDITOR_MAX_ROWS, lastFreeWatchCell, sameWatchId, setTileOnScreen, useOtherScreensOrder, watchTileRect } from "./edit.js";
+import { type WatchRect, type WatchResizeHandle, WATCH_EDITOR_MAX_ROWS, lastFreeWatchCell, sameWatchId, watchTileRect } from "./edit.js";
 import {
   type PlacedWatchTile,
   type WatchPage,
@@ -31,9 +29,6 @@ import {
   isSmartWatchPage,
   isVirtualTileKind,
   type WatchScreen,
-  WATCH_SCREENS,
-  otherWatchScreen,
-  watchScreensAlike,
   tileEntityId,
   tileKind,
   tileKindLabel,
@@ -63,13 +58,12 @@ import {
   watchTileSymbol,
 } from "./preview.js";
 import { WATCH_TILE_DEFAULTS, watchAddThemeOf, watchKindColor } from "./tile-new.js";
-import { phonePageShowsTitle, renderWatchClock, watchPreviewLayout, watchPreviewSideInset, watchPreviewTopInset } from "./preview.js";
+import { renderWatchClock, watchPreviewLayout, watchPreviewSideInset, watchPreviewTopInset } from "./preview.js";
 import { WATCH_CROWN_RATIO } from "../watch-frame.js";
-import { PHONE_STAGE_ZOOM, phoneModelForScreenSize, phonePageLookOf, phonePagesLayout, phoneTopRowTakesRoom, phonePagesScreen } from "../phone-frame.js";
+import { PHONE_STAGE_ZOOM, phonePagesScreen } from "../phone-frame.js";
 import { TILE_HEAD_BOX_PARTS, tileHeadPartRects } from "./tile-head.js";
 import { watchTriedTile, watchTryLabel } from "./picture-choice.js";
 import { watchPageTryLabel } from "./page-settings.js";
-import { renderPreviewSeg } from "./page-frame.js";
 import { readSmartConfig } from "./smart-model.js";
 import { smartSelectedRuleIndex } from "./smart-settings.js";
 import {
@@ -89,7 +83,7 @@ import {
   stageZoomLabel,
   stageZoomOut,
 } from "./stage.js";
-import { WATCH_BAND_RATIO, screenDrawnPage, withArrange, tileIdOf, SAVING_TEXT, NO_TILES_TEXT } from "./editor-shared.js";
+import { WATCH_BAND_RATIO, screenTitleText, screenWord, withArrange, tileIdOf, SAVING_TEXT, NO_TILES_TEXT } from "./editor-shared.js";
 import { type MoveGesture, moveDelta } from "./editor-gestures.js";
 import type { WaPageEditor } from "./page-editor.js";
 
@@ -97,16 +91,16 @@ import type { WaPageEditor } from "./page-editor.js";
 export type EditorStageHost = Pick<WaPageEditor,
   | "addTileOpen" | "asOnWatch" | "barDevicesOpen" | "barFold" | "barHost" | "barInlineNeed" | "behavior"
   | "busy" | "clickTile" | "coachDone" | "commitTestValue" | "currentPage" | "draft" | "drawnScales" | "edit"
-  | "editScreen" | "editableTilePage" | "editingOff" | "editingValue" | "endCoach" | "framedPageId"
+  | "editableTilePage" | "editingOff" | "editingValue" | "endCoach" | "framedPageId"
   | "gesture" | "gestures" | "goToHeadPart" | "hass" | "headPartAtClick" | "helpOn" | "homeMapDoc"
-  | "hoverState" | "icons" | "isPicked" | "layoutArrange" | "lib" | "libraryItem" | "linkDevices" | "linkKind"
+  | "hoverState" | "icons" | "isPicked" | "layoutArrange" | "item" | "lib" | "linkDevices" | "linkKind"
   | "liveStates" | "memoIcons" | "multiPicked" | "narrow" | "onTilePointerDown" | "openAddTile" | "pageTray"
   | "peekStageTile" | "phoneLayoutOf" | "phonePlatform" | "phoneWord" | "phones" | "photoGlow" | "photoOn"
-  | "photoOnMask" | "photoSize" | "photoUrl" | "pickPreview" | "pickTileWithNoId" | "pickerCatalog"
+  | "photoOnMask" | "photoSize" | "photoUrl" | "pickTileWithNoId" | "pickerCatalog"
   | "pictureOwnerOf" | "pressedSelected" | "previewKind" | "previewStates" | "renderFitSwitch" | "renderRoot"
   | "renderTileGapChoice" | "requestUpdate" | "revealTile" | "saving" | "screenLookVersion" | "screenNames"
-  | "screenToast" | "scrub" | "selectTile" | "selectedPageId" | "selectedSmartRuleId" | "selectedTileId"
-  | "setLive" | "setTestValue" | "setZoom" | "sideBySide" | "stacked" | "stageFit" | "stageGeom"
+  | "scrub" | "selectTile" | "selectedPageId" | "selectedSmartRuleId" | "selectedTileId"
+  | "setLive" | "setTestValue" | "setZoom" | "stacked" | "stageFit" | "stageGeom"
   | "stageHoverTileId" | "stageScale" | "swallowTileClick" | "templateRenders" | "testStates" | "testedIds"
   | "tileOn" | "uiState" | "untickAsk" | "updateComplete" | "viewName" | "wholePage" | "zoom">;
 
@@ -176,9 +170,9 @@ function handleSizes(box: { width: number; height: number }): string {
  * while Help is on; in the middle the device, as large as the stage holds
  * (`stageDrawing`), with a dashed + Add tile spot where a new tile lands
  * (`renderAddSlot`), in a frame its page scrolls inside unless Show whole
- * page is on (`renderLibraryStage`); at its foot one floating bar
- * (`renderStageTools`: the picked tile's states to try, the zoom, Fit,
- * Live preview, then Preview on: Watch, iPhone, Both).
+ * page is on (`renderDevice`); at its foot one floating bar
+ * (`renderStageTools`: the picked tile's states to try, the zoom, Fit and
+ * Live preview).
  */
 export function renderStage(host: EditorStageHost, page: WatchPage, pages: readonly WatchPage[], owner: OwnerSummary | undefined, tile: WatchPageTile | undefined): { canvas: TemplateResult; settings: TemplateResult[] } {
   // An iPhone is drawn as an iPhone, its page laid out in the pages screen's
@@ -262,12 +256,8 @@ export function renderStage(host: EditorStageHost, page: WatchPage, pages: reado
         ${fold ? html`<span class="tail pe-fold-text">${phone ? stagePhoneEndText(host.phoneWord) : STAGE_WATCH_END_TEXT}</span>` : nothing}
       </div>` : nothing}
       <div class="pe-stage-body">
-        ${renderLibraryStage(host, page, pages, input, kind, (at, on) => smart || map || asOnWatch ? renderWatchPagePreview(at) : renderEditScreen(host, page, at, on), settings)}
+        ${renderDevice(host, page, input, kind, smart || map || asOnWatch ? renderWatchPagePreview(input) : renderEditScreen(host, page, input, kind), settings)}
       </div>
-      ${host.screenToast === undefined ? nothing : html`<div class="pe-screen-toast" role="status">
-        <span>${host.screenToast}</span>
-        <button type="button" class="pe-screen-toast-x" aria-label="Close" title="Close" @click=${() => { host.screenToast = undefined; }}>${uiIcon("close")}</button>
-      </div>`}
       <div class="pe-dock-area">
         ${renderStageTools(host, headers, smart, phone, renderLiveStrip(host, page, tile))}
       </div>
@@ -299,83 +289,57 @@ function renderCoach(host: EditorStageHost, page: WatchPage): TemplateResult | t
   </div>`;
 }
 
-/** Preview on, last in the stage's dock beside Live preview
- * (`renderPreviewSeg`): a click on the other kind of Both edits there. */
-export function renderPreviewOn(host: EditorStageHost): TemplateResult {
-  return renderPreviewSeg({
-    kind: host.previewKind,
-    duo: host.sideBySide,
-    phones: host.phones,
-    onPick: (k) => host.pickPreview(k),
-    onBoth: () => { host.sideBySide = true; },
-  });
-}
-
 /**
- * The stage's body: a picture per kind of device the page shows on
- * (`shownScreens`), the watch first, each one editable: a drag or a resize
- * on a picture arranges that screen only. The edited kind's picture is
- * drawn with `input`; the other's on the first device of its kind
- * (`companionInput`). Beside the settings each picture stands in a frame
- * as tall as the stage leaves it, and its page scrolls inside that frame
- * (the wheel, the trackpad, or a drag near its top or foot), fading out at
- * the foot while more is below (`markFrames`); Full page in the toolbar
- * draws every picture at its page's full height and the stage scrolls
- * instead. The caption opens Layout. Where a kind
- * has no device showing the page, offer a link to add
- * one (`renderAddKindLink`). A stacked editor scrolls as one page, so its
- * pictures are always whole and it has no such button.
+ * The stage's body: the page on the kind of device it is for. Beside the
+ * settings the device stands in a frame as tall as the stage leaves it, and
+ * its page scrolls inside that frame (the wheel, the trackpad, or a drag
+ * near its top or foot), fading out at the foot while more is below
+ * (`markFrames`); Full page in the toolbar draws it at its page's full
+ * height and the stage scrolls instead. The caption opens Layout, with a link
+ * to add a device while none shows the page (`renderAddKindLink`). A stacked
+ * editor scrolls as one page, so its device is always whole and it has no
+ * such button.
  */
-function renderLibraryStage(host: EditorStageHost, page: WatchPage, pages: readonly WatchPage[], input: WatchPagePreviewInput, edited: WatchScreen, draw: (input: WatchPagePreviewInput, screen: WatchScreen) => TemplateResult, settings: TemplateResult[]): TemplateResult {
-  const shown = host.gestures.shownScreens(page);
-  // A kind no device of which shows the page; one Preview on hides is not.
-  const missing = host.lib.library === undefined || host.libraryItem === undefined ? []
-    : WATCH_SCREENS.filter((k) => !shown.includes(k) && host.screenNames(k).length === 0);
-  const side = (k: WatchScreen, last: boolean) => {
-    // A picture that is no edit screen (Watch view, a smart or a map page)
-    // draws the tile being tried in the inspector too.
-    const at = k === edited ? input : companionInput(host, withTriedTiles(host, page), pages, input, k);
-    const w = at.screen.width * (at.scale ?? 1);
-    const parts = k === "watch" ? `--pe-band:${Math.round(w * WATCH_BAND_RATIO)}px;--pe-crown:${Math.round(w * WATCH_CROWN_RATIO)}px` : nothing;
-    settings.push(renderScreenSettings(host, page, at, k, shown.length > 1));
-    return html`<div class="lib-duo-side ${k}" data-screen-side=${k}>
-      <div class="pe-frame" data-frame=${k} @scroll=${(e: Event) => onFrameScroll(host, e)}>
-        <div class="pe-device ${k}" style=${parts} @click=${(e: MouseEvent) => onDeviceClick(host, e, k)}>
-          ${draw(at, k)}
-          <span class="pe-screen-end" hidden title=${k === "watch" ? STAGE_WATCH_END_TEXT : stagePhoneEndText(host.phoneWord)}><i></i><b>Screen 1</b></span>
-        </div>
-      </div>
-      <button type="button" class="device-caption" title=${host.screenNames(k).join(", ")}
-        aria-label=${`Layout for ${screenWord(k, host.phonePlatform)}`} @click=${() => openLayout(host, k)}>
-        ${uiIcon(k === "watch" ? "watch" : "phone")}${k === "watch" ? "Watch" : host.phoneWord}${uiIcon("sliders")}
-      </button>
-      ${last ? missing.map((m) => renderAddKindLink(host, m)) : nothing}
-    </div>`;
-  };
+function renderDevice(host: EditorStageHost, page: WatchPage, input: WatchPagePreviewInput, kind: WatchScreen, drawn: TemplateResult, settings: TemplateResult[]): TemplateResult {
+  const names = host.screenNames(kind);
+  const w = input.screen.width * (input.scale ?? 1);
+  const parts = kind === "watch" ? `--pe-band:${Math.round(w * WATCH_BAND_RATIO)}px;--pe-crown:${Math.round(w * WATCH_CROWN_RATIO)}px` : nothing;
+  settings.push(renderScreenSettings(host, page, input, kind));
   const mode = host.stacked ? "" : host.wholePage ? "pe-whole" : "pe-framed";
-  return html`<div class="lib-duo ${mode}">${shown.map((k, i) => side(k, i === shown.length - 1))}</div>`;
+  return html`<div class="lib-duo ${mode}"><div class="lib-duo-side ${kind}" data-screen-side=${kind}>
+    <div class="pe-frame" data-frame=${kind} @scroll=${(e: Event) => onFrameScroll(host, e)}>
+      <div class="pe-device ${kind}" style=${parts} @click=${(e: MouseEvent) => onDeviceClick(host, e)}>
+        ${drawn}
+        <span class="pe-screen-end" hidden title=${kind === "watch" ? STAGE_WATCH_END_TEXT : stagePhoneEndText(host.phoneWord)}><i></i><b>Screen 1</b></span>
+      </div>
+    </div>
+    <button type="button" class="device-caption" title=${names.join(", ")}
+      aria-label=${`Layout for ${screenWord(kind, host.phonePlatform)}`} @click=${() => openLayout(host)}>
+      ${uiIcon(kind === "watch" ? "watch" : "phone")}${kind === "watch" ? "Watch" : host.phoneWord}${uiIcon("sliders")}
+    </button>
+    ${host.lib.library === undefined || host.item === undefined || names.length > 0 ? nothing : renderAddKindLink(host, kind)}
+  </div></div>`;
 }
 
-export async function openLayout(host: EditorStageHost, screen: WatchScreen): Promise<void> {
-  // The device's order, Fit to screen and tile gap are under More in the
+export async function openLayout(host: EditorStageHost): Promise<void> {
+  // Fit to screen and tile gap are under More in the
   // page bar; the tile picked stays picked.
   host.addTileOpen = false;
-  host.editScreen = screen;
   host.pageTray = "more";
   await host.updateComplete;
   const tray = host.renderRoot?.querySelector<HTMLElement>(".pb-tray[data-tray=more]");
-  tray?.querySelector(`[data-layout-screen="${screen}"]`)?.scrollIntoView({ block: "nearest" });
+  tray?.querySelector("[data-layout-screen]")?.scrollIntoView({ block: "nearest" });
   host.renderRoot?.querySelector<HTMLElement>("button.pb-btn[data-tray=more]")?.focus({ preventScroll: true });
 }
 
 function renderWholeButton(host: EditorStageHost): TemplateResult {
   const whole = host.wholePage;
   return html`<button type="button" class="pe-whole-btn" aria-pressed=${whole ? "true" : "false"}
-    title=${whole ? "Draw each preview in its frame again, its page scrolling inside" : "Draw each preview at its page's full height, and scroll the stage"}
+    title=${whole ? "Draw the preview in its frame again, its page scrolling inside" : "Draw the preview at its page's full height, and scroll the stage"}
     @click=${() => setWholePage(host, !whole)}><span>Full page</span></button>`;
 }
 
-/** Full page on or off, for both pictures, kept for the next visit.
+/** Full page on or off, kept for the next visit.
  * The selected tile is brought back into view, in its frame or the stage. */
 export function setWholePage(host: EditorStageHost, on: boolean): void {
   host.wholePage = on;
@@ -384,13 +348,13 @@ export function setWholePage(host: EditorStageHost, on: boolean): void {
   if (host.selectedTileId !== undefined) host.revealTile = true;
 }
 
-/** A picture's frame scrolled: its fade follows at once, with no draw. */
+/** The device's frame scrolled: its fade follows at once, with no draw. */
 function onFrameScroll(host: EditorStageHost, e: Event): void {
   const frame = e.currentTarget;
   if (frame instanceof HTMLElement) markFrame(host, frame);
 }
 
-/** Fade the foot of each scrollable preview while more remains below. */
+/** Fade the foot of a scrollable preview while more remains below. */
 export function markFrames(host: EditorStageHost): void {
   // Another page opens at its top, not where the last one was scrolled to.
   const page = host.currentPage();
@@ -410,80 +374,44 @@ function markFrame(host: EditorStageHost, frame: HTMLElement): void {
 }
 
 /**
- * A click on a device that no tile took: it picks that picture and shows the
- * page's settings. The iPhone's top row and dock sit outside its screen,
+ * A click on the device that no tile took shows the page's settings. The iPhone's top row and dock sit outside its screen,
  * which is only its pages area, so the click is taken here and the screen
  * gets the focus, as a click on it would.
  */
-function onDeviceClick(host: EditorStageHost, e: MouseEvent, on: WatchScreen): void {
-  host.editScreen = on;
+function onDeviceClick(host: EditorStageHost, e: MouseEvent): void {
   const inScreen = (e.target as Element | null)?.closest?.(".pe-screen") ?? null;
   if (inScreen !== null) return;
   host.selectTile(undefined);
-  host.renderRoot.querySelector<HTMLElement>(`.pe-screen[data-screen="${on}"]`)?.focus({ preventScroll: true });
+  host.renderRoot.querySelector<HTMLElement>(".pe-screen")?.focus({ preventScroll: true });
 }
 
-/** Layout shares each preview's input for fit, spacing, order and hidden tiles. */
-function renderScreenSettings(host: EditorStageHost, page: WatchPage, input: WatchPagePreviewInput, screen: WatchScreen, both: boolean): TemplateResult {
+/** The device's Layout, under More in the page bar: Fit to screen and, on an
+ * iPhone, Tile gap, sharing the preview's input. A map page says what it is
+ * instead. */
+function renderScreenSettings(host: EditorStageHost, page: WatchPage, input: WatchPagePreviewInput, screen: WatchScreen): TemplateResult {
   const title = screenTitleText(screen, host.screenNames(screen), host.phonePlatform);
-  // Said while the other kind is drawn too, or shows the page somewhere;
-  // a map page's line, how this kind draws it, always.
-  const sameInView = both && !isMapWatchPage(page) && watchScreensAlike(page);
-  const status = !sameInView && (both || isMapWatchPage(page) || host.screenNames(otherWatchScreen(screen)).length > 0) ? screenStatus(page, screen, host.phonePlatform) : undefined;
-  // One button for the two pictures: "Use the iPhone's order" sits under
-  // the picture last pressed or dragged on (`clickedScreen`, the watch's
-  // until then); the other says "Arranged differently" alone.
-  const useWords = screen === host.gestures.clickedScreen ? status?.useOther : undefined;
-  const chips = screenOffChips(page, screen, host.phonePlatform);
-  const off = host.busy || host.editingOff(page);
-  const pageId = watchPageId(page);
-  const putOn = (tileId: string) => {
-    const document = host.draft?.document;
-    if (document === undefined || off) return;
-    if (host.edit(setTileOnScreen(document, pageId, tileId, screen, true))) {
-      host.editScreen = screen;
-      host.selectTile(tileId);
-      host.revealTile = true;
-    }
-  };
-  const useOther = () => {
-    const document = host.draft?.document;
-    if (document !== undefined && !off) host.edit(useOtherScreensOrder(document, pageId, screen));
-  };
-  // The device's options on one centred line that wraps where it must:
-  // its order, Fit to screen and, on the iPhone, Tile gap.
+  const status = isMapWatchPage(page) ? (screen === "watch" ? WATCH_MAP_PAGE_WORDS.watchDifference : WATCH_MAP_PAGE_WORDS.phoneDifference) : undefined;
   const fit = host.renderFitSwitch(page, input, screen);
   const gap = host.renderTileGapChoice(page, screen);
   const options = status !== undefined || fit !== nothing || gap !== nothing;
   return html`<div class="pe-screen-lines" data-layout-screen=${screen}>
     <span class="lib-duo-l pe-screen-title" title=${title}>${uiIcon(screen === "watch" ? "watch" : "phone")}${title}</span>
     ${options ? html`<div class="pe-dopts">
-      ${status === undefined ? nothing : html`<span class="pe-screen-status">${status.text}${useWords === undefined ? nothing : html` · <button type="button" class="link pe-screen-use" ?disabled=${off}
-        title=${`Arrange the ${screenWord(screen, host.phonePlatform)} in the ${screenWord(otherWatchScreen(screen), host.phonePlatform)}'s order. Undo takes it back.`} @click=${useOther}>${useWords}</button>`}</span>`}
+      ${status === undefined ? nothing : html`<span class="pe-screen-status">${status}</span>`}
       ${fit}
       ${gap}
     </div>` : nothing}
-    ${chips.length === 0 ? nothing : html`<div class="pe-screen-off" role="group" aria-label=${screenOffLead(screen, host.phonePlatform)}>
-      <span class="pe-screen-off-l">${screenOffLead(screen, host.phonePlatform)}:</span>
-      ${chips.map((c) => {
-        const name = watchPreviewTileLabel(c.tile, input) || tileKindLabel(tileKind(tileEntityId(c.tile)));
-        return c.canPutOn
-          ? html`<button type="button" class="pe-off-chip" ?disabled=${off} data-off-tile=${c.id} title=${`Put ${name} on the ${screenWord(screen, host.phonePlatform)}`}
-            @click=${() => putOn(c.id)}>${name}</button>`
-          : html`<span class="pe-off-chip grey" data-off-tile=${c.id} title=${`The ${screenWord(screen, host.phonePlatform)} cannot draw this kind of tile`}>${name}<em>${c.tag}</em></span>`;
-      })}
-    </div>`}
   </div>`;
 }
 
-/** "+ Add an iPhone" (or "+ Add a watch") where a kind shows no picture
- * because no device of it shows the page: it opens the bar's "+ Add to a
+/** "+ Add an iPhone" (or "+ Add a watch") while no device shows the page: it
+ * opens the bar's "+ Add to a
  * device", where the device is ticked. Nothing in a home with no device of
  * that kind. */
 function renderAddKindLink(host: EditorStageHost, screen: WatchScreen): TemplateResult | typeof nothing {
   if (!host.linkDevices.some((d) => d.kind === screen)) return nothing;
   const words = screen === "watch" ? "+ Add a watch" : host.linkDevices.some((d) => d.kind === "iphone" && d.platform !== "android") ? "+ Add an iPhone" : "+ Add a phone";
-  return html`<button type="button" class="link pe-add-kind" data-add-kind=${screen} title="Show this page on another device"
+  return html`<button type="button" class="link pe-add-kind" data-add-kind=${screen} title="Show this page on a device"
     @click=${() => openAddDevice(host)}>${words}</button>`;
 }
 
@@ -536,59 +464,11 @@ function openAddDevice(host: EditorStageHost): void {
 }
 
 /**
- * The page with each tile being tried in the inspector (`tryTileEdit`)
- * in place of the stored one, for the other kind's picture of Side by
- * side: the edited stage draws the try tile by tile, and without this the
- * picture beside it kept the stored look while the pointer rested on a
- * choice. The page itself while no try is on.
- */
-function withTriedTiles(host: EditorStageHost, page: WatchPage): WatchPage {
-  const items = Array.isArray(page.items) ? page.items : [];
-  let tried = false;
-  const drawn = items.map((item) => {
-    const id = (item as WatchPageTile | null)?.id;
-    const swap = typeof id === "string" ? watchTriedTile(host.uiState, id, host.draft?.document) : undefined;
-    if (swap === undefined) return item;
-    tried = true;
-    return swap;
-  });
-  return tried ? { ...page, items: drawn } : page;
-}
-
-/**
- * What the other kind's preview of Side by side is drawn with: the
- * edited preview's states, symbols and renders, on the screen of the
- * device its title names (`pictureOwnerOf`: the first device of that kind
- * that has the page, else the home's first of the kind, else the
- * reference one), at the zoom that kind is drawn at.
- * That device's own settings are not read: an iPhone takes its look's
- * defaults, as the phone does before its settings load.
- */
-export function companionInput(host: EditorStageHost, page: WatchPage, pages: readonly WatchPage[], input: WatchPagePreviewInput, kind: PreviewKind): WatchPagePreviewInput {
-  const owner = host.pictureOwnerOf(kind);
-  // The edited stage's own: its phone frame, its live cameras and its
-  // smart rule pick.
-  const rest: WatchPagePreviewInput = { ...input };
-  delete rest.phone;
-  delete rest.liveCameras;
-  delete rest.smart;
-  // The look of the newest device of its kind that shows the page.
-  rest.appVersion = host.screenLookVersion(kind);
-  if (kind === "iphone") {
-    const phone = phonePagesLayout(phoneModelForScreenSize(owner?.screen_size, owner?.platform), { look: phonePageLookOf(undefined), titleRow: phoneTopRowTakesRoom(undefined, phonePageShowsTitle(page)) });
-    return { ...rest, page, pages, behavior: undefined, phone, screen: phonePagesScreen(phone), scale: host.stageScale * PHONE_STAGE_ZOOM };
-  }
-  const screen = (caseForScreenSize(owner?.screen_size) ?? REFERENCE_CASE).screen;
-  return { ...rest, page, pages, behavior: undefined, screen, scale: host.stageScale };
-}
-
-/**
  * The stage's dock, one floating bar centred at its foot: the picked
  * tile's states to try (`renderLiveStrip`, absent with no tile to try),
  * the zoom (out, the percent, in, and Fit), Watch view on a page with
- * headers, the Live preview switch (with an instant hint saying what off
- * and on draw), and Preview on (`renderPreviewOn`), a thin line between
- * each group. Its words never wrap: a long tile name is cut short, and the
+ * headers, and the Live preview switch (with an instant hint saying what
+ * off and on draw), a thin line between each group. Its words never wrap: a long tile name is cut short, and the
  * states scroll sideways when the bar runs out of room. Fit is the
  * default and fills the stage (`stageDrawing`); a step holds until Fit or
  * the editor closes.
@@ -626,7 +506,6 @@ export function renderStageTools(host: EditorStageHost, headers: boolean, smart:
         <span class="word keep">Live preview</span>
       </label>`}
     ${host.stacked ? nothing : html`${sep}${renderWholeButton(host)}`}
-    ${sep}${renderPreviewOn(host)}
   </div>`;
 }
 
@@ -744,18 +623,16 @@ function renderTestControl(host: EditorStageHost, id: string, name: string, s: H
 export function editStage(host: EditorStageHost, page: WatchPage, input: WatchPagePreviewInput, on: WatchScreen) {
   const s = input.scale ?? 1.5;
   const screen = input.screen;
-  // A gesture is drawn on the picture it began on only.
-  const g = host.gesture?.started && host.gesture.screen === on ? host.gesture : undefined;
+  const g = host.gesture?.started ? host.gesture : undefined;
   const move = g?.kind === "move" ? g : undefined;
   const resize = g?.kind === "resize" ? g : undefined;
-  const raw = resize?.preview?.page ?? page;
-  const shown = screenDrawnPage(raw, on);
+  const shown = resize?.preview?.page ?? page;
   const topInset = page.fullScreen === true ? 0 : watchPreviewTopInset(input);
   const square = stageGrid(screen.width, topInset, s, watchPreviewSideInset(input));
   // A Fit to screen page is edited as its device draws it. Its rows are the
   // stored page's, so they hold still under a drag and move at the drop.
   const fit = fitsOnScreen(page, on)
-    ? fitPageRows(screenDrawnPage(page, on), square.unit / s, watchFitHeight(input, page), fitSmallestTile(on))
+    ? fitPageRows(page, square.unit / s, watchFitHeight(input, page), fitSmallestTile(on))
     : undefined;
   const grid = withFitRows(square, fit);
   // A pick of several reaches as deep as its lowest tile moved.
@@ -766,27 +643,27 @@ export function editStage(host: EditorStageHost, page: WatchPage, input: WatchPa
   // page. Its rows are kept whether or not it is drawn just now (it hides
   // while a tile moves or a save runs), so the device never changes height
   // under the pointer.
-  const slot = addSlotRect(host, page, on);
+  const slot = addSlotRect(host, page);
   // Never more rows than an edit may reach: a tile stored past the last
   // row would otherwise draw a million of them.
-  const rows = Math.min(WATCH_EDITOR_MAX_ROWS, stageRows(watchPageExtent(raw, on), rowsOnScreen(grid, screen.height * s), Math.max(reach, slot === undefined ? 0 : slot.row + slot.rowSpan)));
+  const rows = Math.min(WATCH_EDITOR_MAX_ROWS, stageRows(watchPageExtent(shown), rowsOnScreen(grid, screen.height * s), Math.max(reach, slot === undefined ? 0 : slot.row + slot.rowSpan)));
   const gridHeight = rowTopPx(grid, rows) - grid.spacing;
   const height = Math.max(screen.height * s, grid.top + gridHeight);
   return { s, screen, move, resize, shown, grid, rows, gridHeight, height, slot, scrolls: height > screen.height * s + 0.5 };
 }
 
 /**
- * Where a picture's dashed "+ Add tile" spot sits: one plain tile's size
- * (the app's own new tile, `WATCH_TILE_DEFAULTS.tile`) after the screen's
- * last tile (`lastFreeWatchCell`), which is where `addWatchTile` puts a
- * new tile of that size on that screen, so the spot shows where the
+ * Where the dashed "+ Add tile" spot sits: one plain tile's size (the app's
+ * own new tile, `WATCH_TILE_DEFAULTS.tile`) after the page's last tile
+ * (`lastFreeWatchCell`), which is where `addWatchTile` puts a new tile of
+ * that size, so the spot shows where the
  * dialog's tile lands. Undefined where a tile cannot be added: a smart
  * page, a map page, Watch view on, or past the last row an edit may reach.
  */
-function addSlotRect(host: EditorStageHost, page: WatchPage, on: WatchScreen): WatchRect | undefined {
+function addSlotRect(host: EditorStageHost, page: WatchPage): WatchRect | undefined {
   if (isSmartWatchPage(page) || isMapWatchPage(page) || host.editingOff(page)) return undefined;
   const { colSpan, rowSpan } = WATCH_TILE_DEFAULTS.tile;
-  const cell = lastFreeWatchCell(page, colSpan, rowSpan, on);
+  const cell = lastFreeWatchCell(page, colSpan, rowSpan);
   if (cell.row + rowSpan > WATCH_EDITOR_MAX_ROWS) return undefined;
   return { col: cell.col, row: cell.row, colSpan, rowSpan };
 }
@@ -813,14 +690,13 @@ function renderAddSlot(host: EditorStageHost, grid: StageGrid, slot: WatchRect |
 }
 
 /**
- * One picture's edit screen, for screen `on`: the page as that screen
- * arranges it (`screenDrawnPage`), every tile pressable and draggable
- * there. A picked tile is ringed on every picture; its handles and its
- * parts show on the picture it was pressed on (`clickedScreen`) only.
+ * The edit screen, on the kind of device `on`: the page with every tile
+ * pressable and draggable. A picked tile is ringed, with its handles and
+ * its parts.
  */
 function renderEditScreen(host: EditorStageHost, page: WatchPage, input: WatchPagePreviewInput, on: WatchScreen): TemplateResult {
   const { s, screen, move, resize, shown, grid, rows, gridHeight, height, slot } = editStage(host, page, input, on);
-  // The pointer arithmetic reads the grid as this picture drew it.
+  // The pointer arithmetic reads the grid as drawn here.
   host.stageGeom[on] = { screen, sideInset: watchPreviewSideInset(input), topInset: watchPreviewTopInset(input), fit: grid.fit };
   // The preview's own layout on the flat grid: the same side safe area and
   // unit as the watch, so each tile sits where `cellRectPx` puts its cells.
@@ -828,8 +704,7 @@ function renderEditScreen(host: EditorStageHost, page: WatchPage, input: WatchPa
   const layout = grid.fit === undefined ? flat : layoutOnFitRows(flat, grid.fit, true);
   const phone = input.phone !== undefined;
   const width = screen.width * s;
-  const handles = on === host.gestures.clickedScreen;
-  const selected = handles ? host.selectedTileId : undefined;
+  const selected = host.selectedTileId;
   const seen = new Set<string>();
   const keyOf = (placed: PlacedWatchTile): string => {
     const id = tileIdOf(placed.tile).toUpperCase();
@@ -852,8 +727,6 @@ function renderEditScreen(host: EditorStageHost, page: WatchPage, input: WatchPa
   // every glow and shadow grows at once.
   const still = host.gesture?.started !== true && !host.scrub.active && host.drawnScales[on] === s;
   host.drawnScales[on] = s;
-  // The tiles the other screen does not show wear this screen's badge.
-  const only = screenOnlyTileIds(page, on);
   // The grid's cells show only while a tile is moved or resized.
   return renderPreviewFrame(input, s, html`<div class="wp-screen pe-screen ${host.saving ? "saving" : ""} ${move || resize ? "moving" : ""} ${still ? "pe-fades" : ""}" tabindex="-1" role="group"
     data-screen=${on} aria-label=${`${phone ? platformNounTitle(host.phonePlatform) : "Watch"} layout of ${watchPageName(page)}`}
@@ -866,18 +739,18 @@ function renderEditScreen(host: EditorStageHost, page: WatchPage, input: WatchPa
       style=${`top:${grid.top}px`} aria-hidden="true"><path d=${cellsPath(grid, rows, 3 * s)} /></svg>
     ${height > screen.height * s + 0.5 ? renderWatchScreenFold(screen.height * s, phone) : nothing}
     ${move ? renderMoveGhosts(host, move, shown, grid) : nothing}
-    ${repeat(layout.tiles, keyOf, (placed) => renderStageTile(host, placed, input, layout.unit, grid, move, on, handles, only))}
+    ${repeat(layout.tiles, keyOf, (placed) => renderStageTile(host, placed, input, layout.unit, grid, move))}
     ${renderAddSlot(host, grid, slot)}
     ${selBox ? html`<div class="pe-sel ${resize?.preview?.overlaps ? "no" : ""}" aria-hidden="true"
         style=${`left:${selBox.left}px;top:${selBox.top}px;width:${selBox.width}px;height:${selBox.height}px;${handleSizes(selBox)}`}>
         ${repeat(shownHandles(selBox, grid, resize?.handle), (h) => h, (h) => html`<span class="pe-handle ${h}" title=${host.saving ? SAVING_TEXT : "Drag to resize"}
-          @pointerdown=${(e: PointerEvent) => host.gestures.onHandlePointerDown(e, h, on)}
+          @pointerdown=${(e: PointerEvent) => host.gestures.onHandlePointerDown(e, h)}
           @click=${(e: Event) => e.stopPropagation()}></span>`)}
       </div>` : nothing}
   </div>`, `${phone ? platformNounTitle(host.phonePlatform) : "Watch"} showing ${watchPageName(page)}`);
 }
 
-function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: WatchPagePreviewInput, unit: number, grid: StageGrid, move: MoveGesture | undefined, on: WatchScreen, handles: boolean, only: ReadonlySet<string> = new Set()): TemplateResult {
+function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: WatchPagePreviewInput, unit: number, grid: StageGrid, move: MoveGesture | undefined): TemplateResult {
   const s = grid.scale;
   const { tile } = placed;
   const id = tileIdOf(tile);
@@ -922,7 +795,7 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
   // `tile` keeps the rows a move and a resize read.
   const faceTile = grid.fit === undefined ? drawnTile : fitDrawnTile(drawnTile, cell.height, unit);
   const face = renderWatchTileFace(faceTile, cell, input, unit);
-  const headParts = selected && handles && !inMulti && id !== "" ? renderStageHeadParts(host, faceTile, cell, input, unit, s) : nothing;
+  const headParts = selected && !inMulti && id !== "" ? renderStageHeadParts(host, faceTile, cell, input, unit, s) : nothing;
   // The ring of a selected tile follows the tile's own corners, which are
   // the watch's, or 22 points in an iPhone's iPhone look
   // (`previewTileCornerRadius`).
@@ -937,12 +810,7 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
   // A spacer draws next to nothing on the watch: a dashed outline and its
   // word show where it is.
   const word = spacer ? html`<span class="pe-spacer-word" aria-hidden="true">Spacer</span>` : nothing;
-  // A tile the other screen does not show: a small badge in its top-right
-  // corner naming this screen, "Watch only" (`screenOnlyTileIds`).
-  const alone = id !== "" && only.has(id.toUpperCase()) ? screenOnlyText(on, host.phonePlatform) : undefined;
-  const badge = alone === undefined ? nothing
-    : html`<span class="pe-only" data-only=${on} title=${alone} aria-hidden="true">${uiIcon(on === "watch" ? "watch" : "phone")}</span>`;
-  const names = [label, kindLabel, tileEntityId(tile), hiddenBy === undefined ? "" : stageHiddenText(hiddenBy), alone ?? ""];
+  const names = [label, kindLabel, tileEntityId(tile), hiddenBy === undefined ? "" : stageHiddenText(hiddenBy)];
   const looks = `${spacer ? "spacer" : ""} ${hiddenBy === undefined ? "" : "faded"}`;
   if (id === "") {
     // A tile stored with no id: no edit can name it until it has one, which
@@ -950,18 +818,17 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
     return html`<button type="button" class="pe-tile noid ${looks}" style=${box}
       aria-label=${`${label !== "" && label !== kindLabel ? `${label}, ${kindLabel}` : kindLabel}, with no id`}
       title=${[...names, "This tile has no id yet. Click it to give it one and edit it."].filter((t, i, all) => t !== "" && all.indexOf(t) === i).join(" · ")}
-      @click=${(e: MouseEvent) => { e.stopPropagation(); host.editScreen = on; host.pickTileWithNoId(tile); }}>${face}${word}${tag}</button>`;
+      @click=${(e: MouseEvent) => { e.stopPropagation(); host.pickTileWithNoId(tile); }}>${face}${word}${tag}</button>`;
   }
   return html`<button type="button" class="pe-tile ${looks} ${selected ? "sel" : ""} ${hovered ? "hov" : ""} ${moving ? "moving" : ""} ${partner ? "partner" : ""} ${inMulti ? "multi" : ""}"
     data-tile=${id} style=${box}
     aria-label=${label !== "" && label !== kindLabel ? `${label}, ${kindLabel}` : kindLabel} aria-pressed=${selected ? "true" : "false"}
     title=${[...names, host.saving ? SAVING_TEXT : ""].filter((t, i, all) => t !== "" && all.indexOf(t) === i).join(" · ")}
-    @pointerdown=${(e: PointerEvent) => host.onTilePointerDown(e, id, on)}
+    @pointerdown=${(e: PointerEvent) => host.onTilePointerDown(e, id)}
     @pointerenter=${() => host.peekStageTile(id, true)}
     @pointerleave=${() => host.peekStageTile(id, false)}
     @click=${(e: MouseEvent) => {
       e.stopPropagation();
-      host.editScreen = on;
       if (host.swallowTileClick) {
         host.swallowTileClick = false;
         return;
@@ -983,7 +850,7 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
         return;
       }
       host.clickTile(id, e);
-    }}>${face}${headParts}${word}${tag}${badge}</button>`;
+    }}>${face}${headParts}${word}${tag}</button>`;
 }
 
 /** Where a drop would put the tile: the target place, green for a move,

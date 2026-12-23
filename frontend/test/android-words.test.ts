@@ -29,11 +29,9 @@ import {
   onTheFaceStep,
   sendState,
 } from "../src/send-state.js";
-import { screenOnlyText, screenStatus, screenMoveToastText, screenTitleWord, screenWord, tileOnChipTitle } from "../src/watch-pages/device-differences.js";
+import { screenTitleWord, screenWord } from "../src/watch-pages/editor-shared.js";
 import { deviceWord, linkDevicesOf } from "../src/watch-pages/devices.js";
-import { copyNameFor } from "../src/watch-pages/make-copy.js";
 import { wearWords } from "../src/watch-pages/app-settings.js";
-import type { WatchPage } from "../src/watch-pages/model.js";
 import { rejectedSaveText } from "../src/watch-app-sync.js";
 import {
   PAIR_OPEN_ANDROID_APP_TEXT,
@@ -136,13 +134,6 @@ describe("the device lists name an Android phone a phone", () => {
     expect(devices.map((d) => deviceWord(d.kind, d.platform))).toEqual(["watch", "watch", "iPhone", "phone"]);
   });
 
-  it("name a copy for Android phones only Phone", () => {
-    const [, , iphone, pixel] = linkDevicesOf([APPLE_WATCH, WEAR, IPHONE, PIXEL], true);
-    expect(copyNameFor("Lights", [pixel!])).toBe("Lights (Phone)");
-    expect(copyNameFor("Lights", [iphone!])).toBe("Lights (iPhone)");
-    expect(copyNameFor("Lights", [iphone!, pixel!])).toBe("Lights (iPhone)");
-  });
-
   it("say which device a page waits for", () => {
     expect(syncText({ sync: "waiting", kind: "iphone", platform: "android" })).toBe("Waiting for the phone");
     expect(syncText({ sync: "waiting", kind: "iphone" })).toBe("Waiting for the iPhone");
@@ -164,19 +155,11 @@ describe("the device lists name an Android phone a phone", () => {
 });
 
 describe("the page editor's screens on an Android phone", () => {
-  const page = { id: "P", name: "Home", items: [] } as unknown as WatchPage;
-
   it("say phone where an iPhone's say iPhone", () => {
     expect(screenWord("iphone", "android")).toBe("phone");
     expect(screenWord("iphone")).toBe("iPhone");
     expect(screenTitleWord("iphone", "android")).toBe("Phone");
-    expect(screenOnlyText("iphone", "android")).toBe("Phone only");
-    expect(screenOnlyText("iphone")).toBe("iPhone only");
-    expect(screenStatus(page, "watch", "android")).toEqual({ text: "Same order as the phone" });
-    expect(screenStatus(page, "watch")).toEqual({ text: "Same order as the iPhone" });
-    expect(tileOnChipTitle("watch", false, false, "android")).toBe("Phone only. The watch cannot draw this kind of tile.");
-    expect(screenMoveToastText("watch", [], "android")).toBe("Moved on the watch only. The phone stays as it is.");
-    expect(screenMoveToastText("watch", [])).toBe("Moved on the watch only. The iPhone stays as it is.");
+    expect(screenTitleWord("iphone")).toBe("iPhone");
   });
 });
 

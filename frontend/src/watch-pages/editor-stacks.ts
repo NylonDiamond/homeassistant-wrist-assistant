@@ -6,7 +6,7 @@ export const editorStackStyles = css`
    border: 1px solid var(--edge); box-shadow: none; border-radius: 22px; }
   .pe-layout .pe-canvas:before,.pe-layout .pe-canvas:after { display: none; }
   .pe-layout .pe-stage-area { background: none!important; }
-  .pe-layout.pe-wide .lib-duo.pe-framed { align-items: center; gap: var(--pe-duo-gap, clamp(24px,5vw,92px)); }
+  .pe-layout.pe-wide .lib-duo.pe-framed { align-items: center; gap: clamp(24px,5vw,92px); }
   .pe-layout .pe-stage-body .lib-duo-side { gap: 8px; }
   .pe-layout button.device-caption,.studio-heading button { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--sub); background: var(--sheet); border: 1px solid var(--edge); border-radius: 11px; font: 500 13px var(--wa-font); padding: 8px 13px; cursor: pointer; }
   .device-caption svg.ui-icon,.studio-heading svg.ui-icon { width: 15px; height: 15px; }
@@ -158,7 +158,7 @@ export const editorStackStyles = css`
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   .wa-bar.pe-bar.pe-compact button.primary.save.pe-save { padding: 0 12px; margin: 0 2px; }
-  .pe-layout.split-look .lib-duo.pe-framed { gap: var(--pe-duo-gap, clamp(25px, 3vw, 100px)); }
+  .pe-layout.split-look .lib-duo.pe-framed { gap: clamp(25px, 3vw, 100px); }
 
   /* The page bar (Jesse's pick B, 2026-12-20): the page's own settings sit
      over the page, so the right side is the tile's alone. A press on a

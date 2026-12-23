@@ -513,7 +513,7 @@ describe("Collapse all", () => {
 // ── the cards ────────────────────────────────────────────────────────────
 
 describe("the tile's cards", () => {
-  it("start with the head (the layout to drag, the tile's Name and Show on, what it controls, then the ready made looks), then the two sections, then the foot", () => {
+  it("start with the head (the layout to drag, the tile's Name, what it controls, then the ready made looks), then the two sections, then the foot", () => {
     const el = editor(hallPage(), DIMMER);
     const text = flat(inspector(el));
     // The head first, lit in the tile's own color, then the list and the foot.
@@ -524,24 +524,19 @@ describe("the tile's cards", () => {
     expect(text).not.toContain(`<div class="ts-cards"`);
     const head = text.slice(text.indexOf(`<div class="ts-head ts-root`), text.indexOf(`<section class="ts-sec ts-top-part" data-part=entity`));
     expect(head).not.toContain("<h4>");
-    // The changed count, then the Name, then the Show on chips. No picture
-    // of the tile: the layout beside the strip is the tile, live.
+    // The changed count, then the Name. No picture of the tile: the layout beside the strip is the tile, live.
     expect(head).toContain(`<div class="ts-head ts-root" role="group" aria-label="Tile">`);
     expect(text).not.toContain("ts-head-pic");
     expect(head.indexOf(`<div class="ts-head-path">`)).toBeLessThan(head.indexOf(`<span class="ts-top-lab">Name</span>`));
     expect(head).toContain(`aria-label="Name"`);
-    expect(head.indexOf(`aria-label="Name"`)).toBeLessThan(head.indexOf(`<div class="pe-tile-screens"`));
     // No facts beside the picture.
     for (const gone of ["pe-head-pic", "ts-head-lead", "ts-head-mid", "ts-head-pills", "ts-pill"]) expect(head, gone).not.toContain(gone);
     // No actions in the head: they are the foot's.
     expect(head).not.toContain("ts-head-side");
     expect(head).not.toContain("Same on every device");
     expect(head).not.toContain("pe-screen-sw");
-    const tileOn = head.slice(head.indexOf(`<div class="pe-tile-screens"`));
-    expect(tileOn).toContain(`<span class="lt-lead">Show on</span>`);
-    expect([...tileOn.matchAll(/<span class="lt-name">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(["Watch", "iPhone"]);
-    // Both ticked: a light shows on the watch and on the iPhone.
-    expect(tileOn.match(/aria-checked=true/g)?.length).toBe(2);
+    // A page is for one kind of device: no chips for the other.
+    expect(head).not.toContain("pe-tile-screens");
     // The layout leads the head: the tile to drag with its states to try,
     // then the strip and what the tile controls, then the ready made looks.
     // Its tools are always open.
@@ -818,7 +813,7 @@ describe("the tile's cards", () => {
     expect([...group(text, "back").matchAll(/<section class="ts-sec" data-part=(\w+)/g)].map((m) => m[1])).toEqual(["background", "border"]);
     expect(titles(group(text, "back"))).toEqual(["Border"]);
     expect(text).not.toContain("data-part=arrange");
-    expect(text).toContain(`class="pe-tile-screens"`);
+    expect(text).not.toContain("pe-tile-screens");
     // No layout to lead its head, so no bench.
     expect(text).toContain(`<div class=ts-root ts-insp ts-tabbed style=`);
     expect(text).not.toContain("ts-bench");

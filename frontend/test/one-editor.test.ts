@@ -8,23 +8,9 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HassLike, OwnerSummary } from "../src/ha-api.js";
 import { libraryOf } from "../src/library/model.js";
-import { previewLabel, previewOwner, renderPreviewPicker, renderStripSaved, startPreviewKind, startSideBySide } from "../src/library/item-mode.js";
+import { previewLabel, previewOwner, renderStripSaved, startPreviewKind, startSideBySide } from "../src/library/item-mode.js";
 import { DELIVERY_SETTLE_MS, followDeliveries, onEachDeviceLines, ordinal, placeText, syncText } from "../src/library/on-each-device.js";
-import {
-  SCREEN_TOAST_KEY,
-  TILE_ON_TEXT,
-  screenMoveToastText,
-  screenOffChips,
-  screenOffLead,
-  screenOnlyText,
-  screenOnlyTileIds,
-  screenStatus,
-  screenTitleText,
-  screenToastShown,
-  takeScreenMoveToast,
-  tileOnChipTitle,
-} from "../src/watch-pages/device-differences.js";
-import type { WatchPage } from "../src/watch-pages/model.js";
+import { screenTitleText } from "../src/watch-pages/editor-shared.js";
 import { type TickChip, renderTickChip, renderTickChips, renderTicks } from "../src/library/ticks.js";
 import { changeDevicePicks, changedPicks, unreadablePicksText } from "../src/watch-pages/all-pages-picks.js";
 import { duplicateMenuTitle, duplicatedMenuText } from "../src/watch-menus/all-menus-model.js";
@@ -170,85 +156,13 @@ describe("Side by side", () => {
     expect(previewLabel("watch", ["Jesse Apple Watch", "Chen Watch"])).toBe("Watch · Jesse Apple Watch, Chen Watch");
     expect(previewLabel("iphone", [])).toBe("Phone · on no phone yet");
   });
-
-  it("draws a third thumbnail only when asked", () => {
-    expect(flat(renderPreviewPicker("watch", () => undefined))).not.toContain("Side by side");
-    expect(flat(renderPreviewPicker("watch", () => undefined, { on: true, pick: () => undefined }))).toContain("Side by side");
-  });
 });
 
-describe("the lines under each picture", () => {
-  const at = (col: number, row: number) => ({ col, row, colSpan: 6, rowSpan: 4 });
-  const items = [
-    { id: "a", entityId: "light.desk", gridCol: 0, gridRow: 0, colSpan: 6, rowSpan: 4 },
-    { id: "b", entityId: "map.AAAA0000-0000-4000-8000-0000000000A1", gridCol: 6, gridRow: 0, colSpan: 6, rowSpan: 4 },
-    { id: "c", entityId: "web.AAAA0000-0000-4000-8000-0000000000A2", customLabel: "Garden cam", gridCol: 0, gridRow: 4, colSpan: 6, rowSpan: 4 },
-    { id: "d", entityId: "camera.door", cameraTileLive: true, gridCol: 6, gridRow: 4, colSpan: 6, rowSpan: 4 },
-    { id: "e", entityId: "sensor.temp", sensorChart: "24h", gridCol: 0, gridRow: 8, colSpan: 6, rowSpan: 4 },
-    { entityId: "light.lost", gridCol: 6, gridRow: 8, colSpan: 6, rowSpan: 4 },
-  ];
-  const plain: WatchPage = { id: "P", name: "Living", items };
-  const split: WatchPage = {
-    id: "P",
-    name: "Living",
-    items,
-    screens: {
-      watch: { a: at(0, 0), d: at(6, 0) },
-      iphone: { d: at(0, 0), a: at(6, 0), b: at(0, 4), c: at(6, 4), e: at(0, 8) },
-    },
-  };
-
+describe("the line under the page's picture", () => {
   it("names the kind and the devices of that kind that show the page", () => {
     expect(screenTitleText("watch", ["Jesse's Watch", "Chen's Watch"])).toBe("Jesse's Watch, Chen's Watch");
     expect(screenTitleText("iphone", ["Jesse's iPhone"])).toBe("Jesse's iPhone");
     expect(screenTitleText("iphone", [])).toBe("iPhone");
-  });
-
-  it("says the screens read alike, or offers the other screen's order", () => {
-    expect(screenStatus(plain, "watch")).toEqual({ text: "Same order as the iPhone" });
-    expect(screenStatus(plain, "iphone")).toEqual({ text: "Same order as the watch" });
-    expect(screenStatus(split, "watch")).toEqual({ text: "Arranged differently", useOther: "Use the iPhone's order" });
-    expect(screenStatus(split, "iphone")).toEqual({ text: "Arranged differently", useOther: "Use the watch's order" });
-    // A tile Off on one screen is a chip, not a difference of order.
-    const off: WatchPage = { ...split, screens: { watch: { a: at(0, 0), d: at(6, 0) }, iphone: { a: at(0, 0), d: at(6, 0), e: at(0, 4) } } };
-    expect(screenStatus(off, "watch")?.text).toBe("Same order as the iPhone");
-    // A smart page fills itself: no line.
-    expect(screenStatus({ id: "S", name: "Smart", dynamicConfig: { rules: [] } } as unknown as WatchPage, "watch")).toBeUndefined();
-  });
-
-  it("lists the tiles off on each screen, a kind the watch cannot draw grey with iPhone only", () => {
-    expect(screenOffLead("watch")).toBe("Not on the watch");
-    expect(screenOffLead("iphone")).toBe("Not on the iPhone");
-    // Without screens the watch leaves out only what it cannot draw.
-    expect(screenOffChips(plain, "watch").map((c) => [c.id, c.canPutOn, c.tag])).toEqual([["b", false, "iPhone only"], ["c", false, "iPhone only"]]);
-    expect(screenOffChips(plain, "iphone")).toEqual([]);
-    // With screens a tile the watch draws, switched off there, can go back on.
-    expect(screenOffChips(split, "watch").map((c) => [c.id, c.canPutOn, c.tag])).toEqual([["b", false, "iPhone only"], ["c", false, "iPhone only"], ["e", true, undefined]]);
-    expect(screenOffChips(split, "iphone")).toEqual([]);
-  });
-
-  it("badges the tiles the other screen does not show, a kind the watch cannot draw included, and no tile without an id", () => {
-    expect(screenOnlyText("watch")).toBe("Watch only");
-    expect(screenOnlyText("iphone")).toBe("iPhone only");
-    // Without screens only the kinds the watch cannot draw are the iPhone's alone.
-    expect([...screenOnlyTileIds(plain, "iphone")]).toEqual(["B", "C"]);
-    expect([...screenOnlyTileIds(plain, "watch")]).toEqual([]);
-    // With screens a tile switched off on the watch is the iPhone's alone too.
-    expect([...screenOnlyTileIds(split, "iphone")]).toEqual(["B", "C", "E"]);
-    expect([...screenOnlyTileIds(split, "watch")]).toEqual([]);
-    const watchOnly: WatchPage = { ...split, screens: { watch: { a: at(0, 0), d: at(6, 0), e: at(0, 4) }, iphone: { d: at(0, 0), b: at(0, 4) } } };
-    expect([...screenOnlyTileIds(watchOnly, "watch")]).toEqual(["A", "E"]);
-    expect([...screenOnlyTileIds(watchOnly, "iphone")]).toEqual(["B"]);
-    // A smart page fills itself and a map page is drawn whole: no badges.
-    expect(screenOnlyTileIds({ ...plain, dynamicConfig: { rules: [] } } as unknown as WatchPage, "iphone").size).toBe(0);
-    expect(screenOnlyTileIds(undefined, "iphone").size).toBe(0);
-  });
-
-  it("titles the inspector's Tile on chips by what a click does, and a kind the screen cannot draw by the kind that does", () => {
-    expect(TILE_ON_TEXT).toBe("Show on");
-    expect(tileOnChipTitle("watch", true, true)).toBe("On the watch. Click to take it off the watch.");
-    expect(tileOnChipTitle("iphone", false, true)).toBe("Not on the iPhone. Click to put it there.");
-    expect(tileOnChipTitle("watch", false, false)).toBe("iPhone only. The watch cannot draw this kind of tile.");
   });
 
   it("draws one tick chip alone exactly as a row of them draws it", () => {
@@ -260,19 +174,6 @@ describe("the lines under each picture", () => {
     expect(alone).toContain(`class="lt-chip on`);
     expect(alone).toContain(`<span class="lt-name">Watch</span>`);
     expect(flat(renderTickChips([chip], { foldLabel: "Add" }, () => undefined))).toContain(alone);
-  });
-
-  it("shows the toast once per user, naming each device of the kind when there are several", () => {
-    expect(screenMoveToastText("watch", ["Jesse's Watch"])).toBe("Moved on the watch only. The iPhone stays as it is.");
-    expect(screenMoveToastText("iphone", [])).toBe("Moved on the iPhone only. The watch stays as it is.");
-    expect(screenMoveToastText("watch", ["Jesse's Watch", "Chen's Watch"])).toBe("Moved on Jesse's Watch and Chen's Watch only. The iPhone stays as it is.");
-    const kept = new Map<string, string>();
-    const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
-    expect(screenToastShown(storage)).toBe(false);
-    expect(takeScreenMoveToast("iphone", ["Jesse's iPhone"], storage)).toBe("Moved on the iPhone only. The watch stays as it is.");
-    expect(kept.get(SCREEN_TOAST_KEY)).toBe("1");
-    expect(screenToastShown(storage)).toBe(true);
-    expect(takeScreenMoveToast("watch", [], storage)).toBeUndefined();
   });
 });
 

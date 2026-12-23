@@ -21,7 +21,7 @@ import { keyed } from "lit/directives/keyed.js";
 import type { HassLike, OwnerSummary, WatchConfigRecord } from "../ha-api.js";
 import { UNDO_AFTER_TEXT } from "../delete-later.js";
 import { isPhoneId } from "../phone-pages.js";
-import { type LibraryItemSaveReply, type LibraryKind, type LibraryObject, fetchLibraryItem, saveLibraryItem } from "./client.js";
+import { type DeviceKind, type LibraryItemSaveReply, type LibraryKind, type LibraryObject, fetchLibraryItem, saveLibraryItem } from "./client.js";
 import { type Library, libraryItem, libraryMenu } from "./model.js";
 import { SAVED_FLASH_MS } from "./board.js";
 import type { LibraryStore } from "./store.js";
@@ -63,10 +63,10 @@ export function libraryRecord(kind: LibraryKind, reply: { document: LibraryObjec
   };
 }
 
-/** Read one item as a record. */
-export async function fetchLibraryRecord(hass: HassLike, ref: LibraryItemRef): Promise<WatchConfigRecord & { name?: string }> {
+/** Read one item as a record. A page says the kind of device it is for. */
+export async function fetchLibraryRecord(hass: HassLike, ref: LibraryItemRef): Promise<WatchConfigRecord & { name?: string; device_kind?: DeviceKind }> {
   const reply = await fetchLibraryItem(hass, ref.kind, ref.id);
-  return { ...libraryRecord(ref.kind, reply), ...(typeof reply.name === "string" ? { name: reply.name } : {}) };
+  return { ...libraryRecord(ref.kind, reply), ...(typeof reply.name === "string" ? { name: reply.name } : {}), ...(reply.device_kind === undefined ? {} : { device_kind: reply.device_kind }) };
 }
 
 /** The save and fetch a draft's save loop runs in library mode, in the
@@ -197,25 +197,12 @@ function previewArt(kind: PreviewKind): TemplateResult {
     : svg`<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="1" width="10" height="18" rx="2.5"/><rect class="pv-notch" x="8" y="2.2" width="4" height="1.2" rx=".6"/></svg>`;
 }
 
-/** The watch and the iPhone together, for Side by side. */
-function sideBySideArt(): TemplateResult {
-  return svg`<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="5.5" width="7.5" height="9" rx="2.4"/><rect x="11" y="2" width="7.5" height="16" rx="2"/></svg>`;
-}
-
-/** Side by side in the picker: whether it is on, and its pick. */
-export interface SideBySidePick {
-  on: boolean;
-  pick: () => void;
-}
-
 /** The strip's "Preview on" picker: the watch and iPhone thumbnails, the
- * shown one pressed, and with `both` a third, Side by side, which draws the
- * other kind too. A pick changes what the editor draws on and nothing
+ * shown one pressed. A pick changes what the editor draws on and nothing
  * else. */
-export function renderPreviewPicker(shown: PreviewKind, onPick: (kind: PreviewKind) => void, both?: SideBySidePick): TemplateResult {
-  const duo = both?.on === true;
+export function renderPreviewPicker(shown: PreviewKind, onPick: (kind: PreviewKind) => void): TemplateResult {
   const thumb = (kind: PreviewKind, title: string) => {
-    const on = shown === kind && !duo;
+    const on = shown === kind;
     return html`<button type="button" class="lib-preview-thumb ${kind} ${on ? "on" : ""}"
       aria-pressed=${on ? "true" : "false"} title=${title} aria-label=${title}
       @click=${() => { if (!on) { rememberPreview(kind); onPick(kind); } }}>${previewArt(kind)}</button>`;
@@ -224,9 +211,6 @@ export function renderPreviewPicker(shown: PreviewKind, onPick: (kind: PreviewKi
     <span class="lib-preview-l">Preview on</span>
     ${thumb("watch", "Preview on a watch")}
     ${thumb("iphone", generalCopy("Preview on an iPhone", "Preview on a phone"))}
-    ${both === undefined ? nothing : html`<button type="button" class="lib-preview-thumb duo ${duo ? "on" : ""}"
-      aria-pressed=${duo ? "true" : "false"} title="${generalCopy("Side by side: a watch and an iPhone", "Side by side: a watch and a phone")}" aria-label="${generalCopy("Side by side: a watch and an iPhone", "Side by side: a watch and a phone")}"
-      @click=${() => { if (!duo) both.pick(); }}>${sideBySideArt()}</button>`}
   </span>`;
 }
 
@@ -321,7 +305,6 @@ export const libraryModeStyles = css`
   .lib-preview-thumb.on { color: var(--wa-accent, var(--wa-ink)); border-color: color-mix(in srgb, currentColor 45%, transparent); background: color-mix(in srgb, currentColor 14%, transparent); cursor: default; }
   .lib-preview-thumb.on svg { fill: color-mix(in srgb, currentColor 22%, transparent); }
   .lib-preview-thumb.on svg .pv-notch { fill: var(--wa-card); }
-  .lib-preview-thumb.duo { width: 30px; }
   /* Side by side: the edited preview and the other kind's, each under its
      label and over its differences line, watch first. They wrap one under
      the other when the canvas is too narrow for both. */

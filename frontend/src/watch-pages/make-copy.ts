@@ -1,8 +1,8 @@
 // Make a copy: the one way to make a page really different on some devices.
 // The dialog asks "For which devices?" with the devices that show the page,
-// the watches then the iPhones, and a name for the copy that follows the
-// ticks ("Lights (iPhone)") until it is typed over. Those devices then use
-// the copy, and the original stays on every other device under its own id
+// all of the page's one kind, and a name for the copy ("Lights (copy)").
+// Those devices then use the copy, a page of the same kind, and the original
+// stays on every other device under its own id
 // (`library/fork_page`). After it the dialog lists what Home Assistant
 // pointed at the copy on those devices (menu slots, page links,
 // complications), and what stayed on the original.
@@ -37,8 +37,6 @@ export interface CopyForm {
   name: string;
   /** The copy's name. */
   copyName: string;
-  /** Typed by hand: the ticks no longer rename it. */
-  named: boolean;
   /** The devices ticked for the copy. */
   owners: readonly string[];
   busy: boolean;
@@ -68,29 +66,25 @@ export function copyDevices(owners: readonly string[], devices: readonly LinkDev
   return [...on.filter((d) => d.kind === "watch"), ...on.filter((d) => d.kind === "iphone")];
 }
 
-/** The copy's name for the devices ticked: "Lights (iPhone)" when they are
- * all iPhones, "Lights (Watch)" when all watches, "Lights (copy)" else. */
-export function copyNameFor(name: string, ticked: readonly LinkDevice[]): string {
-  const kinds = new Set(ticked.map((d) => d.kind));
-  const android = ticked.every((d) => d.platform === "android");
-  const tag = kinds.size !== 1 ? "copy" : kinds.has("iphone") ? (android ? "Phone" : "iPhone") : "Watch";
-  return `${name} (${tag})`;
+/** The name a copy starts with. The devices it can be for are all of one
+ * kind, so the kind says nothing about it. */
+export function copyNameFor(name: string): string {
+  return `${name} (copy)`;
 }
 
 /** A new form, with `ticked` ticked (a device chip's device, or none). */
 export function newCopyForm(itemId: string, name: string, holders: readonly LinkDevice[], ticked: readonly string[] = []): CopyForm {
   const owners = holders.filter((d) => ticked.some((t) => sameId(t, d.ownerId))).map((d) => d.ownerId);
-  return { itemId, name, owners, named: false, busy: false, copyName: copyNameFor(name, holders.filter((d) => owners.includes(d.ownerId))) };
+  return { itemId, name, owners, busy: false, copyName: copyNameFor(name) };
 }
 
-/** The form after a tick: the copy renamed for the ticks unless typed. */
+/** The form after a tick. */
 export function tickCopyForm(form: CopyForm, holders: readonly LinkDevice[], ownerId: string, on: boolean): CopyForm {
   const owners = on
     ? holders.filter((d) => sameId(d.ownerId, ownerId) || form.owners.some((o) => sameId(o, d.ownerId))).map((d) => d.ownerId)
     : form.owners.filter((o) => !sameId(o, ownerId));
   const { note: _note, ...rest } = form;
-  const copyName = form.named ? form.copyName : copyNameFor(form.name, holders.filter((d) => owners.includes(d.ownerId)));
-  return { ...rest, owners, copyName };
+  return { ...rest, owners };
 }
 
 /** Why Make a copy cannot run now, or undefined. */
@@ -111,7 +105,7 @@ export function copyLines(lines: readonly { owner_id: string; what: string }[] |
   });
 }
 
-/** What the done view says first: "Lights (iPhone) is on Jesse's iPhone
+/** What the done view says first: "Lights (copy) is on Jesse's iPhone
  * now. Lights stays on the other devices." */
 export function copyDoneText(done: CopyDone, original: string): string {
   return `${done.name} is on ${joinWords(done.devices)} now. ${original} stays on the other devices.`;

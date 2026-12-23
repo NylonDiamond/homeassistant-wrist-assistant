@@ -8,7 +8,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { OwnerSummary } from "../ha-api.js";
-import { type LibraryItem, devicesFor, libraryItem, libraryItems, sameId } from "../library/model.js";
+import { type LibraryItem, devicesFor, pagesOfKind, sameId } from "../library/model.js";
 import { SHOWN_ON_TEXT, renderTicks } from "../library/ticks.js";
 import { onDevicesQuestion, renderStripSaved } from "../library/item-mode.js";
 import { dirtyElsewhereText, unsavedTicksText } from "./library-editing.js";
@@ -27,6 +27,7 @@ import {
   isMapWatchPage,
   isSmartWatchPage,
   isSystemWatchPage,
+  pageAsKind,
   watchPageExtent,
   watchPageId,
   watchPageName,
@@ -46,7 +47,7 @@ export type EditorTopHost = Pick<WaPageEditor,
   | "backLabel" | "barActions" | "barDevicesOpen" | "barFold" | "barHost" | "busy" | "clientHeight"
   | "closePicker" | "colorOf" | "contextPages" | "copyEntry" | "copyableCount" | "currentPage" | "deleteTile"
   | "deviceName" | "discard" | "duplicatePage" | "duplicateRefusal" | "duplicateTile" | "editableTilePage"
-  | "editingOff" | "haMenu" | "hass" | "headDrawn" | "helpOn" | "hostWidth" | "leave" | "lib" | "libraryItem"
+  | "editingOff" | "haMenu" | "hass" | "headDrawn" | "helpOn" | "hostWidth" | "leave" | "entry" | "item" | "lib"
   | "linkDevices" | "measureTop" | "multiPicked" | "nameField" | "newPickedPage" | "note" | "observeTop"
   | "onBack" | "onHaMenu" | "onPickerFindKey" | "onPickerGridKey" | "openAddTile" | "openCopy"
   | "openPickedPage" | "openShare" | "ownerList" | "pageDeviceNames" | "phoneLayoutOf" | "pickedIds"
@@ -98,8 +99,9 @@ export function pageTickLocked(host: EditorTopHost, pageId: string, ownerId: str
 export function renderBarTicks(host: EditorTopHost, page: WatchPage): TemplateResult | typeof nothing {
   const body = pageTicksBody(host, page);
   if (body === undefined) return nothing;
-  const lib = host.lib.library;
-  const owners = lib === undefined ? [] : (libraryItem(lib, "pages", watchPageId(page))?.owners ?? []);
+  const entry = host.entry;
+  const owners = entry?.owners ?? [];
+  const saved = renderStripSaved(entry === undefined ? undefined : host.lib.store?.savedStamp("pages", entry.id));
   const count = owners.length;
   // The ticked devices stand in the bar as chips while they fit with the
   // page's whole name (Jesse, 2026-12-17: "if there's room I want to see
@@ -108,7 +110,7 @@ export function renderBarTicks(host: EditorTopHost, page: WatchPage): TemplateRe
   if (!host.barFold) {
     return html`<span class="pe-bar-div" aria-hidden="true"></span>
       <div class="pe-bar-on pe-bar-inline ${count === 0 ? "none" : ""}" role="group" aria-label=${onDevicesQuestion("pages")}>
-        ${body}${renderStripSaved(host.lib.store?.savedStamp("pages", watchPageId(page)))}
+        ${body}${saved}
       </div>`;
   }
   const open = host.barDevicesOpen || host.untickAsk !== undefined;
@@ -123,20 +125,20 @@ export function renderBarTicks(host: EditorTopHost, page: WatchPage): TemplateRe
       </button>
       ${open ? html`<div class="pe-bar-devs-back" @click=${() => { host.barDevicesOpen = false; host.untickAsk = undefined; }}></div>
         <div class="pe-bar-on pe-bar-devs-pop ${count === 0 ? "none" : ""}" role="group" aria-label=${onDevicesQuestion("pages")}>
-          ${body}${renderStripSaved(host.lib.store?.savedStamp("pages", watchPageId(page)))}
+          ${body}${saved}
         </div>` : nothing}
     </div>`;
 }
 
 /** The ticks themselves, or the save-first line; undefined when there is
  * nothing to draw (a system page, no device, the library not read). Every
- * device ticks, one alone too, and none is "here". */
+ * device of the page's kind ticks, one alone too, and none is "here". */
 function pageTicksBody(host: EditorTopHost, page: WatchPage): TemplateResult | undefined {
   const lib = host.lib.library;
   const store = host.lib.store;
   const devices = host.linkDevices;
   if (lib === undefined || store === undefined || devices.length < 1 || isSystemWatchPage(page)) return undefined;
-  const entry = libraryItem(lib, "pages", watchPageId(page));
+  const entry = host.entry;
   const admin = host.hass?.user?.is_admin;
   if (entry === undefined) return html`<p class="pe-lib-hint">${unsavedTicksText("pages")}</p>`;
   const note = store.noteFor("pages", entry.id);
@@ -148,7 +150,7 @@ function pageTicksBody(host: EditorTopHost, page: WatchPage): TemplateResult | u
     itemId: entry.id,
     devices,
     lead: entry.owners.length === 0 ? ON_NO_DEVICE_TEXT : SHOWN_ON_TEXT,
-    ...(host.libraryItem?.from === undefined ? {} : { viewing: host.libraryItem.from }),
+    ...(host.item?.from === undefined ? {} : { viewing: host.item.from }),
     colorOf: (ownerId) => host.colorOf(ownerId),
     // The page as edited here, so a map added a moment ago counts on the
     // watch chips before it is saved.
@@ -396,25 +398,24 @@ export function renderPagePicker(host: EditorTopHost, page: WatchPage, pages: re
 
 /**
  * The switcher's popover: "Pick a page to edit" with the page count and a
- * find field (by name), the library's pages as cards in its order, each
- * with a watch-shaped picture, its name and the devices it is on, the open
+ * find field (by name), the library's pages for the same kind of device as
+ * cards in its order, each with its picture, its name and the devices it is on, the open
  * one tagged Editing, then New page; under them Duplicate for the open page
  * and Open the Pages board.
  */
 function renderPickerPopover(host: EditorTopHost, page: WatchPage, pages: readonly WatchPage[], owner: OwnerSummary | undefined): TemplateResult {
-  const ref = host.libraryItem;
-  const openId = ref?.id ?? watchPageId(page);
+  const openId = host.item?.id ?? watchPageId(page);
   const lib = host.lib.library;
-  const items = lib === undefined ? [] : libraryItems(lib, "pages");
+  const items = lib === undefined ? [] : pagesOfKind(lib, host.previewKind);
   // The open page from the draft, so its card shows the edits; in its own
   // place, or first when the library does not list it yet (a page just made).
   type Card = { id: string; page: WatchPage; name: string; sub: string };
   const own: Card = {
     id: openId, page, name: watchPageName(page),
-    sub: pageDevicesText(host.pageDeviceNames(openId)),
+    sub: pageDevicesText(host.pageDeviceNames()),
   };
   const cards: Card[] = items.map((entry) => (sameId(entry.id, openId) ? own : {
-    id: entry.id, page: entry.item as WatchPage, name: entry.name,
+    id: entry.id, page: pageAsKind(entry.item as WatchPage, host.previewKind), name: entry.name,
     sub: pageDevicesText(entry.owners.map((o) => host.deviceName(o))),
   }));
   if (!cards.includes(own)) cards.unshift(own);

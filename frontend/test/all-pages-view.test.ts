@@ -20,14 +20,12 @@ import { pageCrop } from "../src/watch-pages/all-pages.js";
 import type { UntickAsk } from "../src/watch-pages/library-editing-io.js";
 import { forgetWatchPagesDraft, keptWatchPagesSelection, takeWatchPagesRecord } from "../src/watch-pages/kept.js";
 import type { JsonObject } from "../src/watch-pages/model.js";
-import { LIBRARY_PREVIEW_KEY } from "../src/library/item-mode.js";
 import { SHELF_TAB, resetDeviceTabsForTest } from "../src/library/device-tabs.js";
 import { CAMERA, CHEN, CHEN_MENU, DOORS, JESSE, LIGHTS, LONELY, PAGE1, PHONE, SMART, STARTER, SYSTEM } from "./library-fixture.js";
 import { type Msg, OWNERS, fakeHome, settle, standUp } from "./library-tab-fake.js";
 import type { OwnerSummary } from "../src/ha-api.js";
 import { waitingEmptyText, waitingLibraryText } from "../src/watch-pages/devices.js";
 import { resetNewPageDevicesForTest } from "../src/watch-pages/new-page-sheet.js";
-import { twoScreensCardText, dismissTwoScreensCard, resetTwoScreensCardForTest } from "../src/watch-pages/all-pages-screens.js";
 import { COPY_WARNING_TEXT } from "../src/watch-pages/make-copy.js";
 
 function tab(kind: "pages" | "status_pages" = "pages", admin = true) {
@@ -65,7 +63,6 @@ function cardKeys(text: string): string[] {
 afterEach(() => {
   resetDeviceTabsForTest();
   resetNewPageDevicesForTest();
-  resetTwoScreensCardForTest();
   try {
     window.localStorage.clear();
   } catch {
@@ -107,11 +104,12 @@ describe("the Pages tab", () => {
     expect(cardKeys(t.whole())).toEqual([SMART, PAGE1].map((id) => id.toUpperCase()));
     expect(t.whole()).not.toContain("<table");
     expect(t.whole()).not.toContain("Drag to order");
-    // Multi select and Screens differ are in the ··· menu by the search.
+    // Multi select is in the ··· menu by the search.
     expect(t.whole()).not.toContain("Multi select");
     t.el.moreOpen = true;
     expect(t.whole()).toContain("Multi select");
-    expect(t.whole()).toContain("Screens differ");
+    // A page is for one kind of device: there are no screens to compare.
+    expect(t.whole()).not.toContain("Screens differ");
     t.el.moreOpen = false;
     t.call("pickTab", "all");
     expect(t.el.focusOwner).toBeUndefined();
@@ -169,7 +167,7 @@ describe("the Pages tab", () => {
     expect(t.whole()).toContain(`class="ap-tabs"`);
   });
 
-  it("draws an iPhone's tab with the iPhone's picture and a watch's with the watch's, and a card's icons still swap it", async () => {
+  it("draws an iPhone's tab with the iPhone's picture and a watch's with the watch's, with no icons to swap it", async () => {
     const t = tab();
     t.el.onFocus = (o: string | undefined) => { t.el.focusOwner = o; };
     showCards(t);
@@ -182,7 +180,8 @@ describe("the Pages tab", () => {
     t.call("pickTab", PHONE);
     expect(cardKeys(t.whole())).toContain(PAGE1.toUpperCase());
     expect(cardOf()).toContain("ap-pic-phone");
-    t.el.cardPicks = new Map([[PAGE1.toUpperCase(), "watch"]]);
+    expect(cardOf()).not.toContain("data-card-screen");
+    t.call("pickTab", JESSE);
     expect(cardOf()).not.toContain("ap-pic-phone");
   });
 
@@ -262,7 +261,7 @@ describe("the Pages tab", () => {
     t.el.moreOpen = true;
     expect(t.whole()).toContain("Multi select");
     expect(text).toContain("Search by name");
-    expect(text).toContain("Click a page to edit it. Tick a device to show the page there. The tiles are the same everywhere; the watch and the phone each arrange them.");
+    expect(text).toContain("Click a page to edit it. Tick a device to show the page there. A page is for the watch or for the phone.");
     for (const gone of ["ap-dev-open", ">Devices<", "Link", "Not linked", "Same as", "Add to…", "Remove from…", "Add all"]) expect(text).not.toContain(gone);
   });
 
@@ -427,7 +426,7 @@ describe("the Pages tab", () => {
     expect(dialog).toContain("Jesse Apple Watch");
     expect(dialog).toContain("iPhone 15 Pro");
     for (const start of ["Empty", "Room", "Music", "From a page", "Home map"]) expect(dialog).toContain(start);
-    expect(dialog).toContain("New Page 2, a page on 3 devices.");
+    expect(dialog).toContain("New Page 2, a page for the watch and one for the phone, on 3 devices.");
     // Only the iPhone: the page goes there, and the editor draws an iPhone.
     t.el.pageForm = { ...form, name: " Garage ", owners: [PHONE] };
     expect(t.whole()).toContain("Garage, a page on iPhone 15 Pro.");
@@ -443,7 +442,8 @@ describe("the Pages tab", () => {
     expect(t.el.pageForm).toBeUndefined();
     expect(t.library).toEqual([["pages", page.id]]);
     expect(t.opened).toHaveLength(0);
-    expect(held.get(LIBRARY_PREVIEW_KEY)).toBe("iphone");
+    // The page is made for the iPhone, so that is what the editor draws.
+    expect(sent[0]!.device_kind).toBe("iphone");
     // The next new page is ticked like this one.
     t.call("toggleNew");
     expect((t.el.pageForm as { owners: string[] }).owners).toEqual([PHONE]);
@@ -597,59 +597,34 @@ describe("the Pages tab", () => {
     expect(t.sentOf("library/pick")).toHaveLength(0);
   });
 
-  it("gives each page a watch and an iPhone picture and one line about its screens, and filters to Screens differ", async () => {
+  it("gives each page its own kind's picture, with no line about screens, watch or iPhone", async () => {
     const t = tab();
-    const item = t.home.lib.pages[PAGE1]!.item;
-    item.screens = { watch: { t0: { col: 0, row: 0, colSpan: 6, rowSpan: 2 } }, iphone: { t0: { col: 0, row: 0, colSpan: 12, rowSpan: 4 } } };
+    t.home.lib.pages[PAGE1]!.device_kind = "iphone";
+    t.home.lib.pages[PAGE1]!.owners = [PHONE];
     showTab(t, "all");
     await t.ready();
-    let board = t.whole();
-    const row = (id: string) => board.slice(board.indexOf(`data-row=${id.toUpperCase()}`)).slice(0, board.slice(board.indexOf(`data-row=${id.toUpperCase()}`)).indexOf("</th>"));
-    expect(row(PAGE1)).toContain("1 tile · Phone arranged differently");
-    expect(row(PAGE1)).toContain(`<span class="ap-pics">`);
-    expect(row(PAGE1).split("lr-pic").length - 1).toBeGreaterThanOrEqual(2);
-    expect(row(LIGHTS)).toContain("Watch only");
-    // Screens differ is in the ··· menu by the search, and while it is on it
-    // shows as a chip in the tool row.
-    t.el.moreOpen = true;
-    expect(t.whole()).toContain(">Screens differ</span></button>");
-    t.el.moreOpen = false;
-    t.el.screensFilter = "differ";
-    board = t.whole();
-    expect(board).toContain(`class="ap-chip ap-filter-chip on" data-filter="differ"`);
-    expect(board.split(`<tr class=bd-row `).length - 1).toBe(1);
-    expect(board).toContain(`data-row=${PAGE1.toUpperCase()}`);
-    // Cards: one picture with an icon per screen, and the line under the name.
+    const board = t.whole();
+    const row = (id: string) => {
+      const from = board.slice(board.indexOf(`data-row=${id.toUpperCase()}`));
+      return from.slice(0, from.indexOf("</th>"));
+    };
+    expect(row(PAGE1)).toContain("1 tile");
+    for (const id of [PAGE1, LIGHTS]) {
+      expect(row(id).split("lr-pic").length - 1, id).toBe(1);
+      for (const gone of ["arranged differently", "Watch only", "Phone only", "off on the"]) expect(row(id)).not.toContain(gone);
+    }
     showCards(t);
-    t.el.screensFilter = "all";
     const cardOf = (id: string) => {
       const cards = t.whole();
       const card = cards.slice(cards.indexOf(`data-card=${id}`));
       return card.slice(0, card.indexOf("ap-meta"));
     };
-    // The line is a small tag on the picture.
-    expect(cardOf(PAGE1)).toContain(`<span class="ap-tag ap-screens">Phone arranged differently</span>`);
-    expect(cardOf(PAGE1)).not.toContain("ap-card-pics");
-    expect(cardOf(PAGE1)).not.toContain("ap-pic-phone");
-    expect(cardOf(PAGE1).match(/<button[^>]*data-card-screen=/g)).toHaveLength(2);
-    // A click on an icon draws that screen, on that card alone.
-    t.el.cardPicks = new Map([[PAGE1.toUpperCase(), "iphone"]]);
     expect(cardOf(PAGE1)).toContain("ap-pic-phone");
     expect(cardOf(LIGHTS)).not.toContain("ap-pic-phone");
-    t.el.cardPicks = new Map();
-    expect(cardOf(PAGE1)).not.toContain("ap-pic-phone");
-    // A page only the watch shows: one plain icon and the watch's picture.
-    expect(cardOf(LIGHTS)).not.toContain("ap-pic-phone");
-    expect(cardOf(LIGHTS)).not.toMatch(/<button[^>]*data-card-screen=/);
-    expect(cardOf(LIGHTS).match(/data-card-screen=/g)).toHaveLength(1);
-    // Screens differ compares: both pictures, large, no icons.
-    t.el.screensFilter = "differ";
-    expect(t.whole()).toContain("ap-grid differ");
-    expect(cardOf(PAGE1)).toContain("ap-card-pics large");
-    expect(cardOf(PAGE1)).not.toContain("data-card-screen");
+    for (const id of [PAGE1, LIGHTS]) expect(cardOf(id)).not.toContain("ap-screens");
   });
 
-  it("draws a tile's icon photo on a card's watch picture and on its iPhone picture", async () => {
+  it("draws a tile's icon photo on a watch page's card and on an iPhone page's", async () => {
     const t = tab();
     const page = t.home.lib.pages[PAGE1]!.item as unknown as { items: { iconPhotoId?: string }[] };
     page.items[0]!.iconPhotoId = "photo-1";
@@ -666,25 +641,11 @@ describe("the Pages tab", () => {
     };
     expect(cardOf()).not.toContain("ap-pic-phone");
     expect(cardOf()).toContain("blob:tile-photo");
-    t.el.cardPicks = new Map([[PAGE1.toUpperCase(), "iphone"]]);
+    t.home.lib.pages[PAGE1]!.device_kind = "iphone";
+    await (t.el.lib as { store: { refresh: () => Promise<void> } }).store.refresh();
+    await settle();
     expect(cardOf()).toContain("ap-pic-phone");
     expect(cardOf()).toContain("blob:tile-photo");
-  });
-
-  it("shows the update note once, as a small line under the head, until it is dismissed", async () => {
-    const t = tab();
-    showTab(t, "all");
-    await t.ready();
-    expect(t.whole()).toContain(twoScreensCardText());
-    expect(t.whole()).toContain(`<p class="ap-tip" role="note">`);
-    dismissTwoScreensCard();
-    expect(t.whole()).not.toContain(twoScreensCardText());
-    // The Status pages tab never shows it.
-    resetTwoScreensCardForTest();
-    const s = tab("status_pages");
-    showTab(s, "all");
-    await s.ready();
-    expect(s.whole()).not.toContain(twoScreensCardText());
   });
 
   it("makes a copy of a page for some of its devices and lists what now opens the copy", async () => {
@@ -696,7 +657,7 @@ describe("the Pages tab", () => {
     t.call("openCopy", entry, [PHONE]);
     const form = t.el.copyForm as { owners: string[]; copyName: string };
     expect(form.owners).toEqual([PHONE]);
-    expect(form.copyName).toBe("New Page 1 (iPhone)");
+    expect(form.copyName).toBe("New Page 1 (copy)");
     let dialog = t.whole();
     expect(dialog).toContain("For which devices?");
     expect(dialog).toContain(COPY_WARNING_TEXT);
@@ -708,9 +669,9 @@ describe("the Pages tab", () => {
     t.el.copyForm = { ...(t.el.copyForm as object), owners: [PHONE] };
     await t.call("makeCopy");
     const sent = t.sentOf("library/fork_page");
-    expect(sent).toEqual([expect.objectContaining({ item_id: PAGE1, owner_ids: [PHONE], name: "New Page 1 (iPhone)" })]);
+    expect(sent).toEqual([expect.objectContaining({ item_id: PAGE1, owner_ids: [PHONE], name: "New Page 1 (copy)" })]);
     dialog = t.whole();
-    expect(dialog).toContain("New Page 1 (iPhone) is on iPhone 15 Pro now. New Page 1 stays on the other devices.");
+    expect(dialog).toContain("New Page 1 (copy) is on iPhone 15 Pro now. New Page 1 stays on the other devices.");
     expect(dialog).toContain("<li>iPhone 15 Pro: menu slot Up in Anywhere menu</li>");
     expect(dialog).toContain("Open the copy");
     const done = (t.el.copyForm as { done: { itemId: string } }).done;

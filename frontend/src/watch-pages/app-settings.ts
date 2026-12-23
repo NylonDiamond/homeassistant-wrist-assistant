@@ -361,7 +361,7 @@ function renderTemplate(host: TileSettingsHost): TemplateResult {
     setTitleColor: (color, typing) => commit(host, "templateTitleColor", (d) => setWatchTemplateTitleColor(d, ...at(host), color), typing ? { typing: true } : {}),
     setLayout: (layout, typing = false) => commit(host, "templateLayout", d => setWatchTemplateLayout(d, ...at(host), layout), typing ? { typing: true } : {}),
     setTaps: (areas, typing) => commit(host, "templateTaps", (d) => setWatchTemplateTaps(d, ...at(host), areas), typing ? { typing: true } : {}),
-    picture: (device, maxWidth, maxHeight) => host.templatePicture?.(device, maxWidth, maxHeight),
+    picture: (maxWidth, maxHeight) => host.templatePicture?.(maxWidth, maxHeight),
     examples,
     values: help.recipeButtons,
     helpers: html`<div class="tpl-box">${help.entitySearch}${help.asks}

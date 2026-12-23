@@ -1,8 +1,7 @@
 // The tile inspector's head (`tile-head.ts`): Device names the entity by its
 // friendly name, area and id; the head holds the way back with how many parts
-// are changed and Reset all, the tile's picture, the Name and the Show on
-// chips; the side card's foot holds the tile's actions; Copy look and Paste
-// look;
+// are changed and Reset all, the tile's picture and the Name; the side card's
+// foot holds the tile's actions; Copy look and Paste look;
 // and the selected tile on the stage and the settings talking to each other,
 // a row under the pointer lighting its part of the tile and a press on a part
 // of the tile going to its section.
@@ -214,14 +213,17 @@ describe("what the tile controls", () => {
 });
 
 describe("the head's row", () => {
-  it("draws the changed line, the Name and the Show on chips, with no picture of its own, way back, actions or facts", () => {
+  it("draws the changed line and the Name, with no Show on chips, picture of its own, way back, actions or facts", () => {
     const text = head(editor(hallPage(), DIMMER));
-    const order = [`class="ts-head-changed"`, `aria-label="Name"`, "pe-tile-screens"].map((m) => text.indexOf(m));
+    const order = [`class="ts-head-changed"`, `aria-label="Name"`].map((m) => text.indexOf(m));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     // The tile to drag on stands over the head (the Layout part leads the
     // settings), so the head draws no small one.
     expect(text).not.toContain("ts-head-pic");
+    // A page is for one kind of device, so a tile has nothing to be off on.
+    expect(text).not.toContain("pe-tile-screens");
+    expect(text).not.toContain("Show on");
     // The right side is always the tile, so there is no page to go back to.
     expect(text).not.toContain("pe-path-back");
     expect(text).not.toContain("Back to page");
@@ -281,29 +283,6 @@ describe("going to a setting", () => {
     // A part the tile does not have goes nowhere.
     go.call(el, "state");
     expect(scrolled).toEqual(["entity", "border"]);
-  });
-});
-
-describe("the Watch and iPhone chips", () => {
-  it("stand in the head, right after the Name, with no line saying a tile is the same on every device", () => {
-    const el = editor(hallPage(), DIMMER);
-    const text = flat(inspector(el));
-    const on = text.indexOf(`<div class="pe-tile-screens" role="group" aria-label=Show on>`);
-    expect(on).toBeGreaterThan(-1);
-    expect(on).toBeGreaterThan(text.indexOf(`aria-label="Name"`));
-    expect(on).toBeLessThan(text.indexOf(`data-part=entity `));
-    // Only the head holds them: not When it shows, not the foot, not the sections.
-    expect(text.indexOf(`data-part=visibility `)).toBeGreaterThan(on);
-    expect(text.slice(text.indexOf(`data-part=entity `))).not.toContain("pe-tile-screens");
-    const line = text.slice(on);
-    expect(line).toContain(`<span class="lt-lead">Show on</span>`);
-    expect([...line.matchAll(/<span class="lt-name">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(["Watch", "iPhone"]);
-    expect(text).not.toContain("Same on every device");
-    expect(text).not.toContain("ts-head-applies");
-    // A smart page fills itself, a map page is drawn whole: no chips.
-    const screens = el["renderTileScreens"] as (this: unknown, page: WatchPage, tile: WatchPageTile) => unknown;
-    const smart = { ...hallPage(), dynamicConfig: { rules: [] } } as WatchPage;
-    expect(screens.call(el, smart, (smart.items as WatchPageTile[])[0]!)).toBe(nothing);
   });
 });
 

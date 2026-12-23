@@ -1,8 +1,10 @@
 // Share a page: one page as text, to send to somebody else, and New page's
 // "Paste a page" to make a page from that text on another home.
 //
-// The text is an exact copy of the page, tiles and both screens, with a list
-// of the Home Assistant entities it names and their friendly names. Nothing
+// The text is an exact copy of the page, the kind of device it is for, and a
+// list of the Home Assistant entities it names with their friendly names.
+// Text from when a page was for both kinds still reads: the page is made for
+// the kind of device the reader picks (`pageAsKind`). Nothing
 // else leaves: no states, no photos. On the way in, every entity the reader's
 // home does not have is asked about once, with a pick of the reader's own
 // entities of that domain, and the page is made under new ids like From a
@@ -18,7 +20,8 @@
 import { hasCssInAColor, stableStringify } from "../transfer.js";
 import { replaceQuotedEntityIds, quotedEntityIds } from "../model.js";
 import { isBuiltInPagePhoto } from "./page-photo.js";
-import { type JsonObject, type WatchPage, isJsonObject, tileClass, watchPageName, watchPageTiles } from "./model.js";
+import type { DeviceKind } from "../library/client.js";
+import { type JsonObject, type WatchPage, isJsonObject, pageAsKind, tileClass, watchPageName, watchPageTiles } from "./model.js";
 
 /** The key and version that mark the text as a shared page. */
 export const PAGE_SHARE_KEY = "houselitPage";
@@ -101,13 +104,15 @@ export interface PageShare {
   /** Each entity the page names, to its friendly name on the author's home
    * ("" when it has none). */
   entities: Readonly<Record<string, string>>;
+  /** The kind of device the page is for; undefined in older text. */
+  deviceKind?: DeviceKind;
 }
 
 /** The text for one page: sorted, pretty JSON, so it reads and diffs. */
-export function pageShareText(page: WatchPage, states: StatesLike): string {
+export function pageShareText(page: WatchPage, states: StatesLike, deviceKind?: DeviceKind): string {
   const entities: Record<string, string> = {};
   for (const id of pageEntityIds(page, (id) => Object.hasOwn(states, id))) entities[id] = friendlyName(states, id);
-  return stableStringify({ [PAGE_SHARE_KEY]: PAGE_SHARE_VERSION, name: watchPageName(page), page, entities });
+  return stableStringify({ [PAGE_SHARE_KEY]: PAGE_SHARE_VERSION, name: watchPageName(page), ...(deviceKind === undefined ? {} : { device_kind: deviceKind }), page, entities });
 }
 
 /** A file name somebody will know in their downloads a week later. */
@@ -143,10 +148,12 @@ export function parsePageShare(text: string): PageShareParse {
   if (!isJsonObject(value)) return { ok: false, error: PAGE_SHARE_NOT_A_PAGE };
   let page: WatchPage | undefined;
   let entities: Record<string, string> = {};
+  let deviceKind: DeviceKind | undefined;
   if (PAGE_SHARE_KEY in value) {
     const version = value[PAGE_SHARE_KEY];
     if (typeof version !== "number" || version > PAGE_SHARE_VERSION) return { ok: false, error: "This page was shared from a newer version. Update the integration, then paste it again." };
     page = asPage(value.page);
+    if (value.device_kind === "watch" || value.device_kind === "iphone") deviceKind = value.device_kind;
     if (isJsonObject(value.entities)) {
       for (const [id, name] of Object.entries(value.entities)) if (ENTITY_ID_RE.test(id)) entities[id] = typeof name === "string" ? name : "";
     }
@@ -164,7 +171,7 @@ export function parsePageShare(text: string): PageShareParse {
     // whole id that looks like one, by its domain.
     for (const id of pageEntityIds(page, (id) => tileClass(id) === "entity")) entities[id] = "";
   }
-  return { ok: true, share: { page, entities } };
+  return { ok: true, share: { page, entities, ...(deviceKind === undefined ? {} : { deviceKind }) } };
 }
 
 /** One entity the shared page names that this home does not have. */
@@ -247,12 +254,14 @@ export function pageShareFactsText(facts: PageShareFacts): string {
 /**
  * The shared page, ready to make here: each picked entity swapped for this
  * home's (whole values and quoted ids in templates alike), and the custom
- * photos dropped. Ids are still the author's; `watchPageCopy` gives new ones.
+ * photos dropped. For `deviceKind`, what that kind of device can draw. Ids
+ * are still the author's; `watchPageCopy` gives new ones.
  */
-export function pageFromShare(share: PageShare, picks: Readonly<Record<string, string>>): WatchPage {
+export function pageFromShare(share: PageShare, picks: Readonly<Record<string, string>>, deviceKind: DeviceKind): WatchPage {
   const map = new Map<string, string>();
   for (const [from, to] of Object.entries(picks)) if (to !== "" && to !== from && ENTITY_ID_RE.test(to)) map.set(from, to);
-  const page = (map.size === 0 ? structuredClone(share.page) : mapStrings(share.page, (text) => map.get(text) ?? replaceQuotedEntityIds(text, map))) as WatchPage;
+  const own = pageAsKind(share.page, deviceKind);
+  const page = (map.size === 0 ? structuredClone(own) : mapStrings(own, (text) => map.get(text) ?? replaceQuotedEntityIds(text, map))) as WatchPage;
   const bg = page.backgroundImageId;
   if (typeof bg === "string" && bg.trim() !== "" && !isBuiltInPagePhoto(bg)) delete page.backgroundImageId;
   if (Array.isArray(page.items)) {

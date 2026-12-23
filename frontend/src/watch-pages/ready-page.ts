@@ -6,6 +6,7 @@
 // Contract: app repo docs/ready_made_pages_2026-12.md.
 
 import type { HassLike } from "../ha-api.js";
+import type { DeviceKind } from "../library/client.js";
 import { type WatchPage, type WatchPageTile, tileEntityId } from "./model.js";
 import { type WatchHassView, newWatchEntityTile, watchAddableDomain, watchEntityAddFromHass } from "./tile-new.js";
 
@@ -31,6 +32,8 @@ export interface ReadyPageAsk {
   name: string;
   area_id?: string;
   entity_ids: string[];
+  /** The kind of device it is laid out for: a watch's screen has fewer rows. */
+  device_kind: DeviceKind;
 }
 
 export async function fetchReadyChoices(hass: Pick<HassLike, "connection">): Promise<ReadyChoices> {

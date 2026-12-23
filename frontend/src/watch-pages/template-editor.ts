@@ -111,7 +111,7 @@ export interface TemplateEditorData {
   setLayout(layout: TemplateTileLayout | undefined, typing?: boolean): void;
   /** Writes the tap areas; `typing` joins a drag or typing into one undo step. */
   setTaps(areas: TemplateTapArea[], typing: boolean): void;
-  picture(device: "watch" | "iphone" | undefined, maxWidth: number, maxHeight: number): TemplateTilePicture | undefined;
+  picture(maxWidth: number, maxHeight: number): TemplateTilePicture | undefined;
   /** The guide and the examples, drawn closed at the foot. */
   examples: TemplateResult;
   /** The recipe buttons, Quick add's Values row. */
@@ -396,7 +396,7 @@ export class WaTemplateEditor extends LitElement {
   /** The one picture: the iPhone and the watch fit a template the same way
    * now, so the device the page editor shows draws it. */
   private currentPicture(): TemplateTilePicture | undefined {
-    return this.data.picture(undefined, TILE_W, TILE_H);
+    return this.data.picture(TILE_W, TILE_H);
   }
 
   /** Lights the tile's parts the caret is in, and marks parts that can be found. */

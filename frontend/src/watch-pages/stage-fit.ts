@@ -146,19 +146,6 @@ export class StageFitWatch implements ReactiveController {
     return stageFillZoom({ width: Number.POSITIVE_INFINITY, height: this.room.height }, { ...drawing, height: Math.max(drawing.height, this.drawn) }, STAGE_FILL_FLOOR);
   }
 
-  /**
-   * The width the box has left beside the drawing at `scale`, CSS pixels,
-   * or undefined when this stage does not fill or is not measured yet. Two
-   * devices stand further apart by it, so the gap between them never makes
-   * a fitted stage scroll sideways.
-   */
-  spareWidth(scale: number): number | undefined {
-    if (this.fill === undefined || this.room.width <= 0) return undefined;
-    const drawing = this.fill();
-    if (drawing === undefined) return undefined;
-    return this.room.width - (drawing.width * scale + drawing.fixedWidth);
-  }
-
   /** Ask the host to draw again for a measurement, unless measuring alone
    * has asked `CHAIN_MAX` times in a row. */
   private again(): void {

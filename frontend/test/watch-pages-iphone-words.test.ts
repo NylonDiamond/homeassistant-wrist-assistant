@@ -10,7 +10,7 @@ import { html } from "lit";
 import { describe, expect, it } from "vitest";
 
 import { SymbolBrowser } from "../src/symbols.js";
-import { watchPhoneGreyedText, watchPhoneGroupTitle, watchAddEmptyText, watchLeftOutText, watchPhoneTilesBlockedText } from "../src/watch-pages/add-tile-list.js";
+import { watchPhoneGroupTitle, watchPhoneLandsText, watchAddEmptyText, watchLeftOutText } from "../src/watch-pages/add-tile-list.js";
 import { WATCH_PHONE_TILE_STAGE_TEXT } from "../src/watch-pages/preview.js";
 import {
   type WatchCatalog,
@@ -215,10 +215,8 @@ describe("the keys only the iPhone reads", () => {
 describe("the kinds only the iPhone draws", () => {
   it("say the contract's words in the Add tile dialog and on a watch's stage", () => {
     expect(watchPhoneGroupTitle()).toBe("Phone only");
-    expect(watchPhoneGreyedText()).toBe("Shown on the phone only");
+    expect(watchPhoneLandsText()).toBe("Only the phone draws these. A watch's page cannot have them.");
     expect(WATCH_PHONE_TILE_STAGE_TEXT).toBe("Not on a watch");
-    // "iPhone only" without a hyphen, as everywhere else, and a full stop.
-    expect(watchPhoneTilesBlockedText({ name: "Den Watch", version: "3.1.0" })).toBe("Den Watch runs 3.1.0; phone only tiles need 3.2.0.");
   });
 
   it("never name the watch in their settings, on an iPhone's editor or a watch's", () => {

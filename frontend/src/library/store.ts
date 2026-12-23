@@ -48,6 +48,8 @@
 
 import { type HassLike, fetchWatchConfig, saveWatchConfig, subscribeWatchConfig } from "../ha-api.js";
 import {
+  type DeviceKind,
+  type LibraryCopyToKindReply,
   type LibraryDeleteReply,
   type LibraryForkReply,
   type LibraryItemCreateReply,
@@ -63,6 +65,7 @@ import {
   type MenuUnit,
   clearLibraryMenus,
   copyLibraryMenu,
+  copyLibraryPageToKind,
   createLibraryItem,
   createLibraryMenu,
   FORK_UNSUPPORTED_TEXT,
@@ -362,8 +365,10 @@ export class LibraryStore {
    * was, and hide it if it was hidden. Each is a save of the device's own
    * record (`changeDevicePicks`), with the app's page code loaded only now. */
   private async restorePlace(before: Library, ownerId: string, kind: LibraryListKind, itemId: string): Promise<string | undefined> {
-    const present = this.read === undefined ? [] : itemsFor(this.read, ownerId, kind).map((p) => p.id);
-    const next = placeBefore(itemsFor(before, ownerId, kind).map((p) => p.id), itemId, present);
+    // The record names its pages by page id, not by the library's.
+    const onDevice = (lib: Library) => itemsFor(lib, ownerId, kind).map((p) => p.entry.pageId);
+    const pageId = libraryItem(before, kind, itemId)?.pageId ?? itemId;
+    const next = placeBefore(onDevice(before), pageId, this.read === undefined ? [] : onDevice(this.read));
     const hidden = isHiddenOn(before, ownerId, kind, itemId);
     if (next === undefined && !hidden) return undefined;
     const { changeDevicePicks } = await import("../watch-pages/all-pages-picks.js");
@@ -373,11 +378,11 @@ export class LibraryStore {
     };
     const words: string[] = [];
     if (next !== undefined) {
-      const moved = await changeDevicePicks(io, ownerId, kind, { id: itemId, before: next });
+      const moved = await changeDevicePicks(io, ownerId, kind, { id: pageId, before: next });
       if (!moved.ok) words.push(moved.message);
     }
     if (hidden) {
-      const hid = await changeDevicePicks(io, ownerId, kind, { id: itemId, hidden: true });
+      const hid = await changeDevicePicks(io, ownerId, kind, { id: pageId, hidden: true });
       if (!hid.ok) words.push(hid.message);
     }
     await this.refresh();
@@ -479,9 +484,15 @@ export class LibraryStore {
 
   /** New page, or New status page: a page in the library, from `document`
    * (a whole document of the kind holding the one new page), that no
-   * device has until one is ticked. */
-  createItem(kind: LibraryListKind, document: LibraryObject): Promise<LibraryWrite<LibraryItemCreateReply>> {
-    return this.write(undefined, undefined, undefined, () => createLibraryItem(this.hass, kind, document));
+   * device has until one is ticked. A page is for `deviceKind`. */
+  createItem(kind: LibraryListKind, document: LibraryObject, deviceKind?: DeviceKind): Promise<LibraryWrite<LibraryItemCreateReply>> {
+    return this.write(undefined, undefined, undefined, () => createLibraryItem(this.hass, kind, document, deviceKind));
+  }
+
+  /** A copy of a page for the other kind of device, made once
+   * (`copyLibraryPageToKind`). */
+  copyToKind(itemId: string, deviceKind: DeviceKind, options: { name?: string; ownerIds?: readonly string[] } = {}): Promise<LibraryWrite<LibraryCopyToKindReply>> {
+    return this.write(undefined, undefined, undefined, () => copyLibraryPageToKind(this.hass, itemId, deviceKind, options));
   }
 
   /** Make a copy of a page for some of the devices that have it

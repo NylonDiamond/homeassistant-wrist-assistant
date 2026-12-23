@@ -8,9 +8,6 @@
 // to the page is `edit.ts`. The pixels are `stage.ts`.
 
 import { html, nothing, type TemplateResult } from "lit";
-import { takeScreenMoveToast } from "./device-differences.js";
-import { WATCH_DESIGNER_WORDS, resizeDesignerTile } from "./designer-settings.js";
-import { isDesignerTile } from "./designer-budget.js";
 import { uiIcon } from "../ui-icons.js";
 import {
   type WatchCell,
@@ -21,17 +18,16 @@ import {
   WATCH_EDITOR_MAX_ROWS,
   canMoveWatchTilesBy,
   dropWatchTile,
-  findWatchPage,
   moveWatchTilesBy,
   previewWatchTileResize,
   resizeWatchTile,
   sameWatchId,
   watchDropOutcome,
   watchResizeHandleRect,
-  watchScreenTileRect,
   watchTileAtCell,
+  watchTileRect,
 } from "./edit.js";
-import { type WatchPage, type WatchPageTile, type WatchPagesDocument, type WatchScreen, WATCH_SCREENS, watchPageId, watchPageTiles, watchScreenPage } from "./model.js";
+import { type WatchPage, type WatchPageTile, type WatchPagesDocument, type WatchScreen, watchPageId, watchPageTiles } from "./model.js";
 import { snappedArrangePart } from "./arrange-snap.js";
 import { setWatchTileArrange, watchTileArrange } from "./tile-settings-model.js";
 import { type ArrangeStageParts, arrangeFrame, arrangePickedPart, arrangeResizeNote, setArrangePickedPart } from "./arrange-model.js";
@@ -42,11 +38,11 @@ import type { WaPageEditor } from "./page-editor.js";
 
 /** What the gestures read and set on `<wa-page-editor>`. */
 export type EditorGesturesHost = Pick<WaPageEditor,
-  | "capture" | "closePicker" | "context" | "currentPage" | "draft" | "edit" | "editScreen" | "editingOff"
-  | "gesture" | "icons" | "isPicked" | "lib" | "libraryItem" | "libraryNamesOf" | "multiPicked" | "note"
-  | "phonePlatform" | "pickedIds" | "pressedSelected" | "previewKind" | "previewStates" | "refuseGesture"
-  | "renderRoot" | "requestUpdate" | "resizeLoss" | "revealTile" | "saving" | "screenEl" | "screenToast"
-  | "selectTile" | "selectedTileId" | "sideBySide" | "stageGeom" | "swallowTileClick" | "tileOn" | "topHeight"
+  | "capture" | "closePicker" | "context" | "currentPage" | "draft" | "edit" | "editingOff"
+  | "gesture" | "icons" | "isPicked" | "multiPicked" | "note"
+  | "pickedIds" | "pressedSelected" | "previewKind" | "previewStates" | "refuseGesture"
+  | "renderRoot" | "requestUpdate" | "resizeLoss" | "revealTile" | "saving" | "screenEl"
+  | "selectTile" | "selectedTileId" | "stageGeom" | "swallowTileClick" | "tileOn" | "topHeight"
   | "uiState"> & HTMLElement;
 
 /** How near a line, in pixels on screen, a dragged part jumps to it. */
@@ -63,9 +59,6 @@ interface GestureBase {
   clientX: number;
   clientY: number;
   started: boolean;
-  /** The picture the press began on: the screen the gesture arranges, and
-   * the only one that draws it. */
-  screen: WatchScreen;
   captured?: Element;
   /** The draft's `baseVersion` when the press began. A base that moves
    * under a gesture (a merge) makes its baseline wrong, so it is cancelled. */
@@ -140,7 +133,6 @@ const PAGE_END_TEXT = `The page ends at row ${WATCH_EDITOR_MAX_ROWS}.`;
 /** The gesture under way, and the window listeners it runs on. One per element. */
 export class EditorGestures {
   gesture?: Gesture;
-  private screenToastTimer?: ReturnType<typeof setTimeout>;
   private resizeLossTimer?: ReturnType<typeof setTimeout>;
   private scrollFrame?: number;
   private windowArmed = false;
@@ -149,12 +141,12 @@ export class EditorGestures {
 
   // ── pointer gestures ───────────────────────────────────────────────────
 
-  /** One picture's edit screen. */
-  screenEl(screen: WatchScreen): HTMLElement | null {
-    return this.host.renderRoot.querySelector<HTMLElement>(`.pe-screen[data-screen="${screen}"]`);
+  /** The edit screen the stage draws. */
+  screenEl(): HTMLElement | null {
+    return this.host.renderRoot.querySelector<HTMLElement>(".pe-screen");
   }
 
-  /** The grid of one picture as drawn now, measured, so a zoom or a scale
+  /** The grid as drawn now, measured, so a zoom or a scale
    * change is still read right. */
   private measuredGrid(el: HTMLElement, screen: WatchScreen): { grid: StageGrid; rect: DOMRect } | undefined {
     const rect = el.getBoundingClientRect();
@@ -164,43 +156,6 @@ export class EditorGestures {
     const scale = rect.width / geom.screen.width;
     const topInset = page.fullScreen === true ? 0 : geom.topInset;
     return { grid: withFitRows(stageGrid(geom.screen.width, topInset, scale, geom.sideInset), geom.fit), rect };
-  }
-
-  /** The picture the handles and the arrow keys are on: the one a tile was
-   * last pressed on while it is drawn, else the edited kind's. */
-  get clickedScreen(): WatchScreen {
-    const shown = this.shownScreens(this.host.currentPage());
-    return this.host.editScreen !== undefined && shown.includes(this.host.editScreen) ? this.host.editScreen : (shown[0] ?? this.host.previewKind);
-  }
-
-  /** The names of the devices of a kind that show the page. */
-  screenNames(screen: WatchScreen): string[] {
-    return this.host.libraryNamesOf(screen);
-  }
-
-  /**
-   * The pictures the stage draws, the watch first: the kind Preview on
-   * picks, or both with Both. A kind no device shows the page on gets no
-   * picture while the other kind's devices do (a link to add one stands in,
-   * `renderAddKindLink`); a page on no device yet draws what is picked.
-   */
-  shownScreens(page: WatchPage | undefined): WatchScreen[] {
-    const picked: WatchScreen[] = this.host.sideBySide ? [...WATCH_SCREENS] : [this.host.previewKind];
-    if (page === undefined || this.host.libraryItem === undefined || this.host.lib.library === undefined) return picked;
-    const has = (k: WatchScreen) => this.screenNames(k).length > 0;
-    if (!WATCH_SCREENS.some(has)) return picked;
-    const kept = picked.filter(has);
-    return kept.length > 0 ? kept : WATCH_SCREENS.filter(has);
-  }
-
-  /** After a drag or a resize that changed the page: the toast, the first
-   * time ever (`takeScreenMoveToast`), naming the devices of the kind. */
-  private toastScreenMove(screen: WatchScreen): void {
-    const text = takeScreenMoveToast(screen, this.screenNames(screen), undefined, this.host.phonePlatform);
-    if (text === undefined) return;
-    this.host.screenToast = text;
-    if (this.screenToastTimer !== undefined) clearTimeout(this.screenToastTimer);
-    this.screenToastTimer = setTimeout(() => { this.host.screenToast = undefined; }, 7000);
   }
 
   private armWindow(): void {
@@ -244,9 +199,8 @@ export class EditorGestures {
    * pressed on one of a pick of several, it drags the whole pick. A finger
    * drags only a selected or picked tile (the only ones with `touch-action:
    * none`); on any other tile it scrolls the page, and a tap selects. */
-  onTilePointerDown(e: PointerEvent, tileId: string, on: WatchScreen): void {
+  onTilePointerDown(e: PointerEvent, tileId: string): void {
     if (e.button !== 0 || !e.isPrimary || this.host.gesture || this.host.editingOff()) return;
-    this.host.editScreen = on;
     // Shift, Cmd or Ctrl held: no drag, the click picks (`clickTile`).
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     // No drag while a save is out: a conflict merges under the save, and a
@@ -268,18 +222,14 @@ export class EditorGestures {
     const button = e.currentTarget as HTMLElement;
     if (page === undefined || tile === undefined) return;
     if (!selected) this.host.selectTile(tileId);
-    const rectOn = (t: WatchPageTile) => watchScreenTileRect(page, t, on);
-    const own = rectOn(tile);
-    if (own === undefined) return;
     const members = group
       ? this.host.pickedIds(page).flatMap((id) => {
         const t = this.host.tileOn(page, id);
-        const rect = t === undefined ? undefined : rectOn(t);
-        return rect === undefined ? [] : [{ id, rect }];
+        return t === undefined ? [] : [{ id, rect: watchTileRect(t) }];
       })
       : [];
     const box = button.getBoundingClientRect();
-    const screen = this.host.screenEl(on)?.getBoundingClientRect();
+    const screen = this.host.screenEl()?.getBoundingClientRect();
     this.host.gesture = {
       kind: "move",
       pointerId: e.pointerId,
@@ -290,9 +240,8 @@ export class EditorGestures {
       clientX: e.clientX,
       clientY: e.clientY,
       started: false,
-      screen: on,
       grab: { x: e.clientX - box.left, y: e.clientY - box.top },
-      rect: own,
+      rect: watchTileRect(tile),
       left: screen ? box.left - screen.left : 0,
       top: screen ? box.top - screen.top : 0,
       captured: this.host.capture(button, e.pointerId),
@@ -331,7 +280,6 @@ export class EditorGestures {
       clientX: e.clientX,
       clientY: e.clientY,
       started: false,
-      screen: this.clickedScreen,
       part,
       from,
       arrange: from,
@@ -345,7 +293,7 @@ export class EditorGestures {
     this.armWindow();
   }
 
-  onHandlePointerDown(e: PointerEvent, handle: WatchResizeHandle, on: WatchScreen): void {
+  onHandlePointerDown(e: PointerEvent, handle: WatchResizeHandle): void {
     e.stopPropagation();
     if (e.button !== 0 || !e.isPrimary || this.host.gesture || this.host.editingOff()) return;
     e.preventDefault();
@@ -354,11 +302,10 @@ export class EditorGestures {
     const page = this.host.currentPage();
     const tileId = this.host.selectedTileId;
     const tile = page === undefined || tileId === undefined ? undefined : this.host.tileOn(page, tileId);
-    const screen = this.host.screenEl(on);
+    const screen = this.host.screenEl();
     if (page === undefined || tileId === undefined || tile === undefined || !screen) return;
     const rect = screen.getBoundingClientRect();
-    const startRect = watchScreenTileRect(page, tile, on);
-    if (startRect === undefined) return;
+    const startRect = watchTileRect(tile);
     this.host.gesture = {
       kind: "resize",
       pointerId: e.pointerId,
@@ -369,7 +316,6 @@ export class EditorGestures {
       clientX: e.clientX,
       clientY: e.clientY,
       started: false,
-      screen: on,
       handle,
       startRect,
       basePage: page,
@@ -472,9 +418,9 @@ export class EditorGestures {
       return;
     }
     if (!g) return;
-    const screen = this.host.screenEl(g.screen);
+    const screen = this.host.screenEl();
     const page = this.host.currentPage();
-    const measured = screen ? this.measuredGrid(screen, g.screen) : undefined;
+    const measured = screen ? this.measuredGrid(screen, this.host.previewKind) : undefined;
     if (!measured || page === undefined) return;
     const { grid, rect } = measured;
     const local = { x: g.clientX - rect.left, y: g.clientY - rect.top };
@@ -496,16 +442,16 @@ export class EditorGestures {
         this.host.requestUpdate();
         return;
       }
-      const under = watchTileAtCell(page, cellAtPx(grid, local.x, local.y), g.screen);
+      const under = watchTileAtCell(page, cellAtPx(grid, local.x, local.y));
       const underId = under === undefined ? "" : tileIdOf(under);
       g.pointerTileId = underId !== "" && !sameWatchId(underId, g.tileId) ? underId : undefined;
-      g.outcome = watchDropOutcome(page, g.tileId, g.cell, g.pointerTileId, g.screen);
+      g.outcome = watchDropOutcome(page, g.tileId, g.cell, g.pointerTileId);
     } else {
       const delta = cellDelta(grid, local.x - g.startLocal.x, local.y - g.startLocal.y);
       const asked = watchResizeHandleRect(g.startRect, g.handle, delta) ?? g.rect;
       if (g.preview === undefined || !sameRect(asked, g.rect)) {
         g.rect = asked;
-        g.preview = previewWatchTileResize(g.basePage, g.tileId, asked, g.basePage, g.screen);
+        g.preview = previewWatchTileResize(g.basePage, g.tileId, asked, g.basePage);
       }
     }
     this.host.requestUpdate();
@@ -526,7 +472,7 @@ export class EditorGestures {
         return;
       }
       if (g.outcome.kind === "move" || g.outcome.kind === "swap") {
-        if (this.host.edit(dropWatchTile(document, g.pageId, g.tileId, g.cell, g.pointerTileId, { screen: g.screen }))) this.toastScreenMove(g.screen);
+        this.host.edit(dropWatchTile(document, g.pageId, g.tileId, g.cell, g.pointerTileId));
       } else if (g.outcome.kind === "none" && g.cell.row + g.rect.rowSpan > WATCH_EDITOR_MAX_ROWS) {
         this.host.refuseGesture(`${PAGE_END_TEXT} A tile this high cannot go that far down.`);
       }
@@ -542,34 +488,17 @@ export class EditorGestures {
       this.host.refuseGesture("That size would cover a tile above or beside it, so the tile kept its size.");
       return;
     }
-    // A Designer tile has one size on every screen (its design has one box).
-    const designer = watchPageTiles(findWatchPage(document, g.pageId)).find((t) => sameWatchId(t.id, g.tileId));
-    if (designer !== undefined && isDesignerTile(designer)) {
-      const done = resizeDesignerTile(document, g.pageId, g.tileId, g.rect, { baseline: g.basePage, screen: g.screen });
-      if (done.refusedOn !== undefined) {
-        this.host.refuseGesture(WATCH_DESIGNER_WORDS.noRoomOn[done.refusedOn]);
-        return;
-      }
-      if (this.host.edit(done.document)) {
-        this.toastScreenMove(g.screen);
-        this.noteResizeLoss(g, preview.page);
-      }
-      return;
-    }
-    if (this.host.edit(resizeWatchTile(document, g.pageId, g.tileId, g.rect, { baseline: g.basePage, screen: g.screen }))) {
-      this.toastScreenMove(g.screen);
-      this.noteResizeLoss(g, preview.page);
-    }
+    if (this.host.edit(resizeWatchTile(document, g.pageId, g.tileId, g.rect, { baseline: g.basePage }))) this.noteResizeLoss(g, preview.page);
   }
 
   /** Say what a resize took from its tile, over the tile's settings. */
   private noteResizeLoss(g: ResizeGesture, after: WatchPage): void {
     const model = (page: WatchPage) => {
-      const tile = watchPageTiles(watchScreenPage(page, g.screen)).find((t) => sameWatchId(tileIdOf(t), g.tileId));
+      const tile = watchPageTiles(page).find((t) => sameWatchId(tileIdOf(t), g.tileId));
       if (tile === undefined) return undefined;
       const states = this.host.previewStates();
       return arrangeFrame({
-        page, pages: [page], device: g.screen,
+        page, pages: [page], device: this.host.previewKind,
         ...(states === undefined ? {} : { states }),
         ...(this.host.icons === undefined ? {} : { icons: this.host.icons }),
       }, tile)?.model;
@@ -602,7 +531,7 @@ export class EditorGestures {
     if (dcols === 0 && drows === 0) return { kind: "same", cell };
     const document = this.host.draft?.document;
     const ids = (g.group ?? []).map((m) => m.id);
-    const ok = document !== undefined && canMoveWatchTilesBy(document, g.pageId, ids, dcols, drows, g.screen);
+    const ok = document !== undefined && canMoveWatchTilesBy(document, g.pageId, ids, dcols, drows);
     return { kind: ok ? "move" : "none", cell };
   }
 
@@ -612,7 +541,7 @@ export class EditorGestures {
   private finishGroupMove(document: WatchPagesDocument, g: MoveGesture, cell: WatchCell, group: readonly { id: string; rect: WatchRect }[]): void {
     const { dcols, drows } = moveDelta(g, cell);
     if (dcols === 0 && drows === 0) return;
-    const next = moveWatchTilesBy(document, g.pageId, group.map((m) => m.id), dcols, drows, { screen: g.screen });
+    const next = moveWatchTilesBy(document, g.pageId, group.map((m) => m.id), dcols, drows);
     if (next === undefined) {
       if (group.some((m) => m.rect.row + drows + m.rect.rowSpan > WATCH_EDITOR_MAX_ROWS)) {
         this.host.refuseGesture(`${PAGE_END_TEXT} These tiles cannot go that far down.`);
@@ -620,7 +549,6 @@ export class EditorGestures {
       return;
     }
     if (!this.host.edit(next)) return;
-    this.toastScreenMove(g.screen);
     if (this.host.isPicked(g.tileId)) this.host.selectedTileId = g.tileId;
     this.host.revealTile = true;
   }
@@ -643,13 +571,12 @@ export class EditorGestures {
     this.host.context.flushPending();
   }
 
-  /** The box a drag on `screen`'s picture scrolls: the nearest box that
-   * scrolls down from the picture, across shadow roots, else the document.
-   * Beside the settings that is the picture's own frame while its page runs
-   * past it, else the stage's box (Full page); stacked, the editor or
-   * the page around it. */
-  private scroller(screen?: WatchScreen): HTMLElement | undefined {
-    let node: Node | null = (screen === undefined ? null : this.host.renderRoot?.querySelector<HTMLElement>(`.pe-frame[data-frame="${screen}"]`))
+  /** The box a drag scrolls: the nearest box that scrolls down from the
+   * device, across shadow roots, else the document. Beside the settings that
+   * is the device's own frame while its page runs past it, else the stage's
+   * box (Full page); stacked, the editor or the page around it. */
+  private scroller(): HTMLElement | undefined {
+    let node: Node | null = this.host.renderRoot?.querySelector<HTMLElement>(".pe-frame")
       ?? this.host.renderRoot?.querySelector<HTMLElement>(".pe-stage-body") ?? this.host;
     while (node) {
       if (node instanceof HTMLElement) {
@@ -673,7 +600,7 @@ export class EditorGestures {
         return;
       }
       this.scrollFrame = window.requestAnimationFrame(tick);
-      const box = this.scroller(g.screen);
+      const box = this.scroller();
       if (!box) return;
       const whole = box === document.scrollingElement;
       const rect = whole ? { top: 0, bottom: window.innerHeight } : box.getBoundingClientRect();
@@ -681,7 +608,7 @@ export class EditorGestures {
       // edge to scroll up from is under it.
       const covered = box === this.host ? this.host.topHeight : 0;
       let step = autoScrollStep(g.clientY, Math.max(0, rect.top + covered), Math.min(window.innerHeight, rect.bottom));
-      // A picture's frame scrolls no further than its device reaches.
+      // The device's frame scrolls no further than its device reaches.
       const device = box.classList.contains("pe-frame") ? box.querySelector<HTMLElement>(":scope > .pe-device") : null;
       if (device !== null) step = cappedScrollStep(step, box.scrollTop, device.offsetTop + device.offsetHeight - box.clientHeight);
       if (step === 0) return;

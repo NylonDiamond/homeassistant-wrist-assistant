@@ -31,12 +31,20 @@ export interface LibraryHomeOptions {
   complications?: Record<string, JsonObject[]>;
   /** Earlier saves (`watch_config/history_entry`), by `owner/kind/revision`. */
   history?: Record<string, JsonObject>;
+  /** The iPhones of the home, by owner id: its pages are then each for one
+   * kind of device, as library version 3 keeps them (`IPHONE_PAGE`). Without
+   * it a page has no kind, as before that version. */
+  iphones?: readonly string[];
   /** No library: an integration older than it (`unknown_command`). */
   noLibrary?: boolean;
 }
 
 const LIST_KEYS = { pages: "pages", status_pages: "statusPages" } as const;
 const UNIT_KEYS: Record<MenuUnit, readonly string[]> = { anywhere: ["quickAction", "pageSwitcher"], entity: ["entityRadial"] };
+
+/** The library's own key of an iPhone's page whose page id a watch's page has
+ * too: the watch's keeps the page id as its key. */
+export const IPHONE_PAGE = (pageId: string): string => `${pageId}-IPHONE`;
 
 /** A page as the library holds it: no Hide here, no link key. */
 function item(page: JsonObject): JsonObject {
@@ -65,11 +73,21 @@ export function libraryHome(records: Record<string, unknown>, options: LibraryHo
     const doc = (now?.document as JsonObject | undefined) ?? { schemaVersion: 1 };
     held.set(`${owner}/${kind}`, { revision: (now?.revision ?? 0) + 1, document: { ...doc, [LIST_KEYS[kind]]: list } });
   };
+  const isPhone = (owner: string) => options.iphones?.includes(owner) === true;
+  /** The library's key for the page `pageId` on `owner`. */
+  const keyFor = (owner: string, kind: "pages" | "status_pages", pageId: string): string => {
+    if (kind !== "pages" || !isPhone(owner)) return pageId;
+    const onWatch = unpicked.has(pageId) || owners().some((o) => !isPhone(o) && listOf(o, "pages").some((p) => p.id === pageId));
+    return onWatch ? IPHONE_PAGE(pageId) : pageId;
+  };
+  /** What says which kind a page is for, once pages have one. */
+  const kindKeys = (kind: "pages" | "status_pages", pageId: string, phone: boolean) =>
+    kind === "pages" && options.iphones !== undefined ? { page_id: pageId, device_kind: phone ? "iphone" as const : "watch" as const } : {};
   const owners = (): string[] => [...new Set([...held.keys()].map((at) => at.split("/")[0]!))].sort();
 
   const summary = (): LibrarySummary => {
     const out: LibrarySummary = { pages: {}, status_pages: {}, menus: {}, picks: {} };
-    for (const [id, page] of unpicked) out.pages[id] = { item: page, owners: [] };
+    for (const [id, page] of unpicked) out.pages[id] = { item: page, owners: [], ...kindKeys("pages", id, false) };
     for (const [id, page] of unpickedStatus) out.status_pages[id] = { item: page, owners: [] };
     for (const owner of owners()) {
       const picks: LibraryOwnerPicks = {};
@@ -78,13 +96,13 @@ export function libraryHome(records: Record<string, unknown>, options: LibraryHo
         if (record === undefined || record.revision <= 0) continue;
         const list = listOf(owner, kind);
         if (kind === "pages") {
-          picks.pages = list.map((p) => (p.isSystemPage === true ? { id: p.id as string, page: p } : { id: p.id as string, ...(p.isHidden === true ? { isHidden: true } : {}) }));
+          picks.pages = list.map((p) => (p.isSystemPage === true ? { id: p.id as string, page: p } : { id: keyFor(owner, kind, p.id as string), ...(p.isHidden === true ? { isHidden: true } : {}) }));
         } else {
           picks.status_pages = list.map((p) => ({ id: p.id as string }));
         }
         for (const p of list) {
           if (p.isSystemPage === true) continue;
-          const entry = (out[kind][p.id as string] ??= { item: item(p), owners: [] });
+          const entry = (out[kind][keyFor(owner, kind, p.id as string)] ??= { item: item(p), owners: [], ...kindKeys(kind, p.id as string, isPhone(owner)) });
           entry.owners.push(owner);
         }
       }
@@ -111,7 +129,7 @@ export function libraryHome(records: Record<string, unknown>, options: LibraryHo
   };
 
   /** `library/item`: the item as a whole document of its kind. */
-  const libraryItemOf = (msg: JsonObject): { document: JsonObject; revision: number; name?: string } => {
+  const libraryItemOf = (msg: JsonObject): { document: JsonObject; revision: number; name?: string; page_id?: string; device_kind?: "watch" | "iphone" } => {
     const kind = msg.kind as "pages" | "status_pages" | "menus";
     const id = msg.item_id as string;
     if (kind === "menus") {
@@ -121,7 +139,10 @@ export function libraryHome(records: Record<string, unknown>, options: LibraryHo
     }
     const entry = summary()[kind][id];
     if (entry === undefined) throw { code: "not_found", message: "no such item" };
-    return { document: { schemaVersion: 1, [LIST_KEYS[kind]]: [structuredClone(entry.item)] }, revision: revisionOf(kind, id) };
+    return {
+      document: { schemaVersion: 1, [LIST_KEYS[kind]]: [structuredClone(entry.item)] }, revision: revisionOf(kind, id),
+      ...(entry.page_id === undefined ? {} : { page_id: entry.page_id }), ...(entry.device_kind === undefined ? {} : { device_kind: entry.device_kind }),
+    };
   };
 
   /** `library/item/save`: the one item out of the document, onto every
@@ -142,11 +163,13 @@ export function libraryHome(records: Record<string, unknown>, options: LibraryHo
       }
       if (menu.owners.length === 0) menu.sections = sections;
     } else {
+      const entry = summary()[kind][id]!;
+      const pageId = entry.page_id ?? id;
       const list = document[LIST_KEYS[kind]];
-      if (!Array.isArray(list) || list.length !== 1 || (list[0] as JsonObject).id !== id) throw { code: "invalid", message: "the document must hold this item alone" };
+      if (!Array.isArray(list) || list.length !== 1 || (list[0] as JsonObject).id !== pageId) throw { code: "invalid", message: "the document must hold this item alone" };
       const page = item(list[0] as JsonObject);
-      const users = owners().filter((o) => listOf(o, kind).some((p) => p.id === id));
-      for (const owner of users) putList(owner, kind, listOf(owner, kind).map((p) => (p.id === id ? { ...page, ...(p.isHidden === true ? { isHidden: true } : {}) } : p)));
+      const users = [...entry.owners];
+      for (const owner of users) putList(owner, kind, listOf(owner, kind).map((p) => (p.id === pageId ? { ...page, ...(p.isHidden === true ? { isHidden: true } : {}) } : p)));
       if (users.length === 0) (kind === "pages" ? unpicked : unpickedStatus).set(id, page);
     }
     itemRevisions.set(`${kind}/${id}`, now + 1);
@@ -176,7 +199,8 @@ export function libraryHome(records: Record<string, unknown>, options: LibraryHo
     }
     const entry = summary()[kind][id];
     if (entry === undefined) throw { code: "not_found", message: "no such item" };
-    const list = listOf(owner, kind).filter((p) => p.id !== id);
+    if (entry.device_kind !== undefined && (entry.device_kind === "iphone") !== isPhone(owner)) throw { code: "wrong_kind", message: "a page for another kind of device" };
+    const list = listOf(owner, kind).filter((p) => p.id !== (entry.page_id ?? id));
     putList(owner, kind, msg.on === true ? [...list, structuredClone(entry.item)] : list);
     return { revisions: {} };
   };
@@ -189,10 +213,9 @@ export function libraryHome(records: Record<string, unknown>, options: LibraryHo
       delete menus[id];
       return { revisions: {}, link_failures: [] };
     }
+    const entry = summary()[kind][id];
     unpicked.delete(id);
-    for (const owner of owners()) {
-      if (listOf(owner, kind).some((p) => p.id === id)) putList(owner, kind, listOf(owner, kind).filter((p) => p.id !== id));
-    }
+    for (const owner of entry?.owners ?? []) putList(owner, kind, listOf(owner, kind).filter((p) => p.id !== (entry?.page_id ?? id)));
     return { revisions: {}, link_failures: [] };
   };
 

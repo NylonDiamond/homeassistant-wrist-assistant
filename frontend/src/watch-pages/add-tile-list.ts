@@ -14,7 +14,6 @@
 
 import { type EntityChoice, areaLookup, entityChoices, searchEntities } from "../editors.js";
 import type { HassEntityState, HassLike } from "../ha-api.js";
-import { MIN_WATCH_VERSION_FOR_PHONE_TILES, watchSupportsPhoneTiles } from "../version.js";
 import { type SettingDevice, deviceNoun } from "../watch-settings.js";
 import {
   type WatchAddRefusal,
@@ -472,18 +471,13 @@ export function watchAppAdd(key: WatchAppAddKey, hass: Pick<WatchHassView, "stat
  * Assistant (any config entry of the domain, the phone's rule, or an entity
  * of its platform): only when it is known to be missing is the button off.
  * While that is not known (still asking, or the call failed, as it can for
- * a user who is no administrator) the button stays on. A tile only the
- * iPhone draws is refused while a watch that picks the page runs an app too
- * old to skip it (`oldWatch`, from `watchPhoneTilesGroup`): that watch would
- * draw it as a grey placeholder.
+ * a user who is no administrator) the button stays on.
  */
 export function watchAppAddBlockedText(
   key: WatchAppAddKey | WatchPhoneAddKind,
   musicAssistant: boolean | undefined,
-  oldWatch?: WatchOldWatch,
 ): string | undefined {
   if (key === "musicHub" && musicAssistant === false) return WATCH_MUSIC_ASSISTANT_REQUIRED_TEXT;
-  if (isPhoneAddKey(key) && oldWatch !== undefined) return watchPhoneTilesBlockedText(oldWatch);
   return undefined;
 }
 
@@ -496,20 +490,9 @@ export function watchPhoneGroupTitle(): string {
   return generalCopy("iPhone only", "Phone only");
 }
 
-/** What each of its rows says on a watch's editor, where it is greyed. */
-export function watchPhoneGreyedText(): string {
-  return `Shown on the ${generalCopy("iPhone", "phone")} only`;
-}
-
-/** What the open group says under its rows: such a tile goes on the
- * iPhone's screen alone, Off on the watch's. */
+/** What the group says under its cards, which only an iPhone's page offers. */
 export function watchPhoneLandsText(): string {
-  return `Lands on the ${generalCopy("iPhone", "phone")} only. The watch cannot draw it.`;
-}
-
-/** What follows the line after an add of one of them. */
-export function watchPhoneAddedText(): string {
-  return `It is on the ${generalCopy("iPhone", "phone")} only.`;
+  return `Only the ${generalCopy("iPhone", "phone")} draws these. A watch's page cannot have them.`;
 }
 
 /** One button of the group: the kind, its words, the SF Symbol its new tile
@@ -532,67 +515,9 @@ export const WATCH_PHONE_ADD_BUTTONS: readonly WatchPhoneAddButton[] = [
   { key: "web", label: "Web card", icon: phoneIcon("web"), hint: "Shows a web page", done: "Added a Web card tile." },
 ];
 
-function isPhoneAddKey(key: string): key is WatchPhoneAddKind {
-  return WATCH_PHONE_ADD_BUTTONS.some((b) => b.key === key);
-}
-
 /** The add a phone button makes. */
 export function watchPhoneAdd(key: WatchPhoneAddKind): WatchTileAdd {
   return { kind: key };
-}
-
-/** A watch that picks the page and runs an app too old to skip the iPhone
- * only tiles: its name and the version it reported. */
-export interface WatchOldWatch {
-  name: string;
-  version: string;
-}
-
-/** A device that picks the page, as the group reads it. */
-export interface WatchPhoneTilesPicker {
-  kind: "watch" | "iphone";
-  name: string;
-  /** The app version it reported; null or absent when none. */
-  version?: string | null;
-}
-
-/**
- * How the group shows:
- * - `hidden`: no iPhone picks the page and none is previewed, so the kinds
- *   would show nowhere.
- * - `greyed`: listed but off, on a watch's editor (or the watch preview in
- *   library mode), so a person learns the kinds exist.
- * - `open`: on an iPhone's editor or preview. `oldWatch` is set when a watch
- *   that also picks the page runs an app below
- *   `MIN_WATCH_VERSION_FOR_PHONE_TILES`; the buttons then refuse and say so.
- */
-export interface WatchPhoneTilesGroup {
-  state: "hidden" | "greyed" | "open";
-  oldWatch?: WatchOldWatch;
-}
-
-/**
- * The group for the device the page is shown on and the devices that pick
- * the page. A watch whose version is not reported is taken as new enough
- * (`watchSupportsPhoneTiles`); of several old ones the first is named.
- */
-export function watchPhoneTilesGroup(shown: SettingDevice, pickers: readonly WatchPhoneTilesPicker[]): WatchPhoneTilesGroup {
-  const phonePicks = pickers.some((p) => p.kind === "iphone");
-  if (shown !== "iphone" && !phonePicks) return { state: "hidden" };
-  if (shown !== "iphone") return { state: "greyed" };
-  const old = pickers.find((p) => p.kind === "watch" && !watchSupportsPhoneTiles(p.version));
-  return old === undefined ? { state: "open" } : { state: "open", oldWatch: { name: old.name, version: old.version ?? "" } };
-}
-
-/** The group a host shows: the one the editor worked out, else by the
- * device alone (open on an iPhone, hidden on a watch). */
-export function watchPhoneTilesGroupOf(group: WatchPhoneTilesGroup | undefined, shown: SettingDevice): WatchPhoneTilesGroup {
-  return group ?? (shown === "iphone" ? { state: "open" } : { state: "hidden" });
-}
-
-/** "Jesse's watch runs 3.1.0; iPhone only tiles need 3.2.0." */
-export function watchPhoneTilesBlockedText(watch: WatchOldWatch): string {
-  return `${watch.name} runs ${watch.version}; ${generalCopy("iPhone", "phone")} only tiles need ${MIN_WATCH_VERSION_FOR_PHONE_TILES}.`;
 }
 
 // ── words ────────────────────────────────────────────────────────────────

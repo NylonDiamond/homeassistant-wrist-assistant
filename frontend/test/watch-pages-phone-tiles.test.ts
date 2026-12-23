@@ -1,8 +1,6 @@
 // The four tile kinds only the iPhone draws (plan phase 3): a map, a chart,
 // a text field and a web card. A new tile of each; the Add tile dialog's
-// "iPhone only" group, greyed on a watch's editor, hidden on a page no
-// iPhone picks, and refused while a picking watch runs an app too old to
-// skip them; each kind's settings card with the iPhone tag; and the stage:
+// "iPhone only" group, on an iPhone's page alone; each kind's settings card with the iPhone tag; and the stage:
 // a dashed outline with "Not on a watch" on a watch, with the other tiles
 // packed as the watch packs them, and a simple face on an iPhone.
 //
@@ -23,17 +21,12 @@ import { DEFAULT_PHONE, phonePagesLayout } from "../src/phone-frame.js";
 import { renderPageRowPicture } from "../src/library/row-picture.js";
 import { SymbolBrowser } from "../src/symbols.js";
 import { watchTemplateRequests } from "../src/watch-pages/app-model.js";
-import { MIN_WATCH_VERSION_FOR_PHONE_TILES, watchSupportsPhoneTiles } from "../src/version.js";
 import {
   WATCH_ADD_KIND_WORDS,
   WATCH_APP_ADD_BUTTONS,
   WATCH_PHONE_ADD_BUTTONS,
-  watchPhoneGreyedText,
   watchPhoneGroupTitle,
   watchAppAddBlockedText,
-  watchPhoneTilesBlockedText,
-  watchPhoneTilesGroup,
-  watchPhoneTilesGroupOf,
   WATCH_ADD_VIEW_WORDS,
 } from "../src/watch-pages/add-tile-list.js";
 import { detectNewCameraRatio, renderAddTile } from "../src/watch-pages/add-tile.js";
@@ -213,14 +206,13 @@ function tileHost(entityId: string, extra: Record<string, unknown> = {}, device?
   return { host: host as unknown as TileSettingsHost, tile: () => (host as unknown as TileSettingsHost).tile };
 }
 
-function addHost(device: "watch" | "iphone" | undefined, phoneTiles?: ReturnType<typeof watchPhoneTilesGroup>) {
+function addHost(device: "watch" | "iphone" | undefined) {
   const { draft, pageNow } = draftOf([]);
   const host = {} as Record<string, unknown>;
   Object.defineProperties(host, Object.getOwnPropertyDescriptors(baseHost(draft, pageNow, device)));
   Object.defineProperty(host, "tileId", { value: undefined });
   Object.defineProperty(host, "tile", { value: undefined });
   Object.defineProperty(host, "close", { value: () => undefined });
-  if (phoneTiles !== undefined) Object.defineProperty(host, "phoneTiles", { value: phoneTiles });
   return { host: host as unknown as AddTileHost, tiles: () => (pageNow().items as WatchPageTile[] | undefined) ?? [] };
 }
 
@@ -297,59 +289,6 @@ describe("newWatchTile for the iPhone only kinds", () => {
 
 // ── the add dialog ───────────────────────────────────────────────────────
 
-describe("the version gate", () => {
-  it("is 3.2.0, and an unreported version reads as new enough", () => {
-    expect(MIN_WATCH_VERSION_FOR_PHONE_TILES).toBe("3.2.0");
-    expect(watchSupportsPhoneTiles("3.1.0")).toBe(false);
-    expect(watchSupportsPhoneTiles("3.1.9 (4)")).toBe(false);
-    expect(watchSupportsPhoneTiles("3.2.0")).toBe(true);
-    expect(watchSupportsPhoneTiles("3.2.0-beta.1")).toBe(true);
-    expect(watchSupportsPhoneTiles("4.0")).toBe(true);
-    expect(watchSupportsPhoneTiles(null)).toBe(true);
-    expect(watchSupportsPhoneTiles(undefined)).toBe(true);
-  });
-
-  it("names the watch and both versions", () => {
-    expect(watchPhoneTilesBlockedText({ name: "Jesse's watch", version: "3.1.0" })).toBe("Jesse's watch runs 3.1.0; phone only tiles need 3.2.0.");
-    expect(watchAppAddBlockedText("map", true, { name: "Jesse's watch", version: "3.1.0" })).toBe("Jesse's watch runs 3.1.0; phone only tiles need 3.2.0.");
-    expect(watchAppAddBlockedText("web", true)).toBeUndefined();
-    // The gate is the phone kinds' alone.
-    expect(watchAppAddBlockedText("template", true, { name: "Jesse's watch", version: "3.1.0" })).toBeUndefined();
-  });
-});
-
-describe("the iPhone only group's place", () => {
-  const watch = (version: string | null, name = "Jesse's watch") => ({ kind: "watch" as const, name, version });
-  const phone = { kind: "iphone" as const, name: "Jesse's iPhone", version: "3.1.0" };
-
-  it("is hidden on a page no iPhone picks or previews", () => {
-    expect(watchPhoneTilesGroup("watch", [watch("3.2.0")])).toEqual({ state: "hidden" });
-    expect(watchPhoneTilesGroup("watch", [])).toEqual({ state: "hidden" });
-  });
-
-  it("is greyed on a watch's editor of a page an iPhone picks", () => {
-    expect(watchPhoneTilesGroup("watch", [watch("3.2.0"), phone])).toEqual({ state: "greyed" });
-    // An old watch makes no difference there: the group is off anyway.
-    expect(watchPhoneTilesGroup("watch", [watch("3.1.0"), phone])).toEqual({ state: "greyed" });
-  });
-
-  it("is open on an iPhone's editor or preview, gated by the first old watch that picks the page", () => {
-    expect(watchPhoneTilesGroup("iphone", [])).toEqual({ state: "open" });
-    expect(watchPhoneTilesGroup("iphone", [phone, watch("3.2.1")])).toEqual({ state: "open" });
-    expect(watchPhoneTilesGroup("iphone", [phone, watch(null)])).toEqual({ state: "open" });
-    expect(watchPhoneTilesGroup("iphone", [phone, watch("3.2.0", "Kid's watch"), watch("3.1.0"), watch("3.0.0", "Old one")]))
-      .toEqual({ state: "open", oldWatch: { name: "Jesse's watch", version: "3.1.0" } });
-    // An old iPhone is never gated: it draws a grey placeholder, which is accepted.
-    expect(watchPhoneTilesGroup("iphone", [{ ...phone, version: "2.9.0" }])).toEqual({ state: "open" });
-  });
-
-  it("falls back to the device alone when the editor worked nothing out", () => {
-    expect(watchPhoneTilesGroupOf(undefined, "iphone")).toEqual({ state: "open" });
-    expect(watchPhoneTilesGroupOf(undefined, "watch")).toEqual({ state: "hidden" });
-    expect(watchPhoneTilesGroupOf({ state: "greyed" }, "watch")).toEqual({ state: "greyed" });
-  });
-});
-
 describe("the Add a tile view's iPhone only group", () => {
   it("lists the four kinds under the phone glyph, last, on an iPhone's editor, each with its icon and line, and each adds its tile", () => {
     const { host, tiles } = addHost("iphone");
@@ -364,7 +303,6 @@ describe("the Add a tile view's iPhone only group", () => {
     expect(WATCH_PHONE_ADD_BUTTONS.map((b) => b.icon)).toEqual(["map.fill", "chart.xyaxis.line", "character.cursor.ibeam", "globe"]);
     for (const b of WATCH_PHONE_ADD_BUTTONS) expect(b.hint).not.toMatch(/[–—]| - /);
     expect(WATCH_PHONE_ADD_BUTTONS.map((b) => b.label)).toEqual(["Map", "Chart", "Text field", "Web card"]);
-    expect(text).not.toContain(watchPhoneGreyedText());
     // The phone glyph's body, on the group's title; each row has its tile's icon.
     const glyph = 'x="6" y="2.5" width="12" height="19"';
     expect(text.split(glyph).length - 1).toBeGreaterThanOrEqual(1);
@@ -376,30 +314,18 @@ describe("the Add a tile view's iPhone only group", () => {
     expect(flatten(renderAddTile(host))).toContain("Added a Web card tile.");
   });
 
-  it("greys the group on a watch's editor, says why, and adds nothing", () => {
-    const { host, tiles } = addHost("watch", { state: "greyed" });
-    const text = flatten(renderAddTile(host));
-    expect(text).toContain(watchPhoneGroupTitle());
-    expect(text).toContain("at-phone greyed");
-    expect(text).toContain(watchPhoneGreyedText());
-    handler(renderAddTile(host), '<span class="at-kind-name">Map</span>', "@click=")();
-    expect(tiles()).toHaveLength(0);
+  it("is not on a watch's page, which the watch alone draws", () => {
+    for (const device of ["watch", undefined] as const) {
+      const text = flatten(renderAddTile(addHost(device).host));
+      expect(text).not.toContain(watchPhoneGroupTitle());
+      for (const b of WATCH_PHONE_ADD_BUTTONS) expect(text).not.toContain(`<span class="at-kind-name">${b.label}</span>`);
+      expect(text).not.toContain("at-phone");
+    }
   });
 
-  it("hides the group on a page no iPhone picks", () => {
-    expect(flatten(renderAddTile(addHost("watch", { state: "hidden" }).host))).not.toContain(watchPhoneGroupTitle());
-    expect(flatten(renderAddTile(addHost(undefined).host))).not.toContain(watchPhoneGroupTitle());
-  });
-
-  it("refuses the kinds while a watch that picks the page is too old, naming it", () => {
-    const { host, tiles } = addHost("iphone", { state: "open", oldWatch: { name: "Jesse's watch", version: "3.1.0" } });
-    const text = flatten(renderAddTile(host));
-    expect(text).toContain("Jesse's watch runs 3.1.0; phone only tiles need 3.2.0.");
-    // Drawn as greyed as on a watch's editor, so the buttons do not look live.
-    expect(text).toContain("at-phone greyed");
-    handler(renderAddTile(host), '<span class="at-kind-name">Chart</span>', "@click=")();
-    expect(tiles()).toHaveLength(0);
-    expect(flatten(renderAddTile(host))).toContain("role=alert");
+  it("gates no kind on an app's version: only Music Assistant's kinds can be blocked", () => {
+    for (const b of WATCH_PHONE_ADD_BUTTONS) expect(watchAppAddBlockedText(b.key, false)).toBeUndefined();
+    expect(watchAppAddBlockedText("template", false)).toBeUndefined();
   });
 });
 

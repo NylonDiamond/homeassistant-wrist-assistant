@@ -19,7 +19,6 @@ import type { HomeMapDocument } from "../home-map/model.js";
 import type { IconProvider } from "../renderer.js";
 import type { SymbolBrowser } from "../symbols.js";
 import { type SettingDevice, deviceNoun } from "../watch-settings.js";
-import type { WatchPhoneTilesGroup } from "./add-tile-list.js";
 import type { WatchTemplateRender } from "./app-model.js";
 import type { WatchCatalog, WatchCatalogVoice } from "./catalog.js";
 import type { WatchPagesApplyOptions } from "./draft.js";
@@ -187,10 +186,9 @@ export interface WatchPagesEditorHost {
 export interface TileSettingsHost extends WatchPagesEditorHost {
   readonly tileId: string;
   readonly tile: WatchPageTile;
-  /** The selected template tile drawn for the template editor, for a device
-   * or the one last pressed; undefined when it has no place there. Absent
-   * where no device is drawn. */
-  readonly templatePicture?: (device: "watch" | "iphone" | undefined, maxWidth: number, maxHeight: number) => TemplateTilePicture | undefined;
+  /** The selected template tile drawn for the template editor; undefined
+   * when it has no place on the page. Absent where no device is drawn. */
+  readonly templatePicture?: (maxWidth: number, maxHeight: number) => TemplateTilePicture | undefined;
   /** Set when the tile stands in for a smart page rule's style (part 3f
    * batch 3, `smart-settings.ts`): the sections leave out every row whose
    * key a rule's `tileStyle` cannot hold (the name, the per state icons and
@@ -220,10 +218,6 @@ export interface TilePick {
 export interface AddTileHost extends WatchPagesEditorHost {
   readonly tileId: string | undefined;
   readonly tile: WatchPageTile | undefined;
-  /** How the "iPhone only" group shows (`watchPhoneTilesGroup`), from the
-   * devices that pick the page and their app versions. A getter. Absent: by
-   * the device alone (`watchPhoneTilesGroupOf`). */
-  readonly phoneTiles?: WatchPhoneTilesGroup;
   /** Close the dialog, as Cancel or Escape does. */
   close(): void;
 }

@@ -61,14 +61,11 @@ import {
   WATCH_ADD_VIEW_WORDS,
   WATCH_APP_ADD_BUTTONS,
   WATCH_PHONE_ADD_BUTTONS,
-  watchPhoneAddedText,
-  watchPhoneGreyedText,
   watchPhoneLandsText,
   watchPhoneGroupTitle,
   WatchAddListCache,
   watchAppAdd,
   watchPhoneAdd,
-  watchPhoneTilesGroupOf,
   watchAppAddBlockedText,
   watchAddEmptyText,
   watchAddCardFinds,
@@ -113,7 +110,6 @@ import { detectCameraRatio } from "./special-settings.js";
 import {
   type PlacedWatchTile,
   type WatchPage,
-  type WatchScreen,
   WATCH_SCREENS_KEY,
   isHiddenWatchPage,
   isSmartWatchPage,
@@ -156,11 +152,11 @@ export interface AddTilePictureFrame {
  * the pictures and the bar. Without them a card shows its kind's symbol
  * and the bar has no Undo. */
 export interface AddTileViewHost extends AddTileHost {
-  /** The frame the editor's pictures draw `page` in: on the screen last
-   * clicked, or on `only`. A getter that hands back a function. */
-  readonly pictureFrame?: (page: WatchPage, only?: WatchScreen) => AddTilePictureFrame | undefined;
+  /** The frame the editor's pictures draw `page` in. A getter that hands
+   * back a function. */
+  readonly pictureFrame?: (page: WatchPage) => AddTilePictureFrame | undefined;
   /** Changes whenever the same page would be drawn another way (another
-   * screen, live states on or off): the pictures are drawn again then. */
+   * device, live states on or off): the pictures are drawn again then. */
   readonly pictureKey?: string;
   /** The draft's own undo. */
   readonly undo?: () => void;
@@ -499,23 +495,9 @@ function renderMapPageAsk(host: AddTileHost, view: AddTileView, floorId: string)
   </div>`;
 }
 
-/** Add a tile only the iPhone draws. Refused on a watch's editor, where the
- * group is greyed, and while a watch that picks the page runs an app too old
- * to skip it, which the note then names. */
+/** Add a tile only the iPhone draws, to an iPhone's page. */
 function addPhone(host: AddTileHost, view: AddTileView, button: WatchPhoneAddButton): void {
-  const group = watchPhoneTilesGroupOf(host.phoneTiles, hostDevice(host));
-  if (group.state !== "open") {
-    view.note = { tone: "err", text: watchPhoneGreyedText() };
-    host.requestUpdate();
-    return;
-  }
-  const blocked = watchAppAddBlockedText(button.key, host.musicAssistant, group.oldWatch);
-  if (blocked !== undefined) {
-    view.note = { tone: "err", text: blocked };
-    host.requestUpdate();
-    return;
-  }
-  commit(host, view, watchPhoneAdd(button.key), `${button.done} ${watchPhoneAddedText()}`);
+  if (hostDevice(host) === "iphone") commit(host, view, watchPhoneAdd(button.key), button.done);
 }
 
 // ── drawing ──────────────────────────────────────────────────────────────
@@ -686,7 +668,7 @@ function sampleOf(
 /** The sample's tiles as the stage's tile face draws them, fitted in
  * `room`. Undefined when the editor gives no frame for it. */
 function drawSample(host: AddTileViewHost, sample: WatchAddSample, room: { width: number; height: number }): TemplateResult | undefined {
-  const frame = host.pictureFrame?.(sample.page, sample.iphone ? "iphone" : undefined);
+  const frame = host.pictureFrame?.(sample.page);
   const tiles = frame?.layout.tiles ?? [];
   if (frame === undefined || tiles.length === 0) return undefined;
   const left = Math.min(...tiles.map((t) => t.x));
@@ -1044,11 +1026,6 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
   const catalog = host.catalog;
   const floors = watchHomeMapAddFloors(host.homeMap);
   const canMapPage = watchMapPageAddRemovedCount(host.document, host.pageId) !== undefined;
-  const phone = watchPhoneTilesGroupOf(host.phoneTiles, hostDevice(host));
-  const phoneGreyed = phone.state === "greyed";
-  const phoneBlocked = phoneGreyed ? undefined : watchAppAddBlockedText(WATCH_PHONE_ADD_BUTTONS[0]!.key, host.musicAssistant, phone.oldWatch);
-  const phoneOff = phoneGreyed || phoneBlocked !== undefined;
-  const phoneWhy = phoneGreyed ? watchPhoneGreyedText() : phoneBlocked;
   // The one app card that can be off says why under its group.
   const appBlocked = WATCH_APP_ADD_BUTTONS.map((b) => watchAppAddBlockedText(b.key, host.musicAssistant)).find((t) => t !== undefined);
 
@@ -1134,7 +1111,7 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
         const b = WATCH_PHONE_ADD_BUTTONS.find((x) => x.key === key);
         if (b === undefined || !found(b)) return nothing;
         return card(host, view, b, {
-          ...base, ...(phoneOff ? {} : marks()), art: art(b.icon), disabled: busy || phoneOff, why: phoneWhy, whyId: "at-phone-why", onClick: () => addPhone(host, view, b),
+          ...base, ...marks(), art: art(b.icon), disabled: busy, onClick: () => addPhone(host, view, b),
         });
       }
       default: {
@@ -1177,11 +1154,11 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
     group("show", "", appBlocked === undefined || searching ? nothing : html`<div class="at-muted" id="at-app-blocked">${appBlocked}</div>`),
   ];
   const phoneTitle = watchPhoneGroupTitle();
-  const phoneCards = phone.state === "hidden" ? [] : WATCH_PHONE_ADD_BUTTONS.map((b) => kindCard(b.key, phoneTitle, false)).filter((c) => c !== nothing);
-  const phoneGroup = phoneCards.length === 0 ? nothing : html`<div class="at-group at-phone ${phoneOff ? "greyed" : ""}" role="group" aria-label=${phoneTitle}>
+  const phoneCards = hostDevice(host) !== "iphone" ? [] : WATCH_PHONE_ADD_BUTTONS.map((b) => kindCard(b.key, phoneTitle, false)).filter((c) => c !== nothing);
+  const phoneGroup = phoneCards.length === 0 ? nothing : html`<div class="at-group at-phone" role="group" aria-label=${phoneTitle}>
       <div class="at-sub at-phone-h">${uiIcon("phone")}<span>${phoneTitle}</span></div>
       ${phoneCards}
-      <div class="at-muted" id="at-phone-why">${phoneWhy ?? watchPhoneLandsText()}</div>
+      <div class="at-muted">${watchPhoneLandsText()}</div>
     </div>`;
   const anyKind = groups.some((g) => g !== nothing) || phoneGroup !== nothing;
 

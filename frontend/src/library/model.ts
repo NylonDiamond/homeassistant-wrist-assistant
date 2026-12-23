@@ -6,6 +6,12 @@
 // Pure: no element, no Home Assistant. The summary is the one source of
 // which device has what. Ids are compared ignoring case, as the server
 // compares them; owner ids too, as the device colors do.
+//
+// A page is for one kind of device. The library keys it by an id of its own
+// (`LibraryItem.id`), which ticks, saves and addresses take; devices, menus,
+// links and complications know it by its page id (`pageId`), which is unique
+// only inside a kind. So a reference is always read with the reader's kind
+// (`pageForKind`).
 // Plan: app repo docs/one_library_plan_2026-10.md, steps 2 to 4.
 
 import type { LinkDevice } from "../watch-pages/devices.js";
@@ -13,13 +19,21 @@ import { joinWords } from "../watch-pages/devices.js";
 import type { MenusDocument } from "../watch-menus/model.js";
 import { type WatchPage, type WatchPagesDocument, isMapWatchPage, isSmartWatchPage, watchPageName, watchPageTiles } from "../watch-pages/model.js";
 import { isSystemStatusPage, statusPageName, statusPageRows } from "../watch-status-pages/model.js";
-import type { LibraryKind, LibraryListKind, LibraryObject, LibraryOwnerPicks, LibrarySummary, MenuUnit } from "./client.js";
+import type { DeviceKind, LibraryKind, LibraryListKind, LibraryObject, LibraryOwnerPicks, LibrarySummary, MenuUnit } from "./client.js";
 
 /** One page or one status page of the library. */
 export interface LibraryItem {
   kind: LibraryListKind;
-  /** The id as the library keys it. */
+  /** The id as the library keys it: what every library command, a tick and
+   * the item's address take. */
   id: string;
+  /** The id devices, menus, links, widgets and complications know it by. A
+   * status page's is `id`. A page's may be another: a watch's page and an
+   * iPhone's page can have one page id, each the page of its own kind. */
+  pageId: string;
+  /** Pages: the kind of device the page is for. Undefined for a status page,
+   * and from an integration whose pages were still for both. */
+  deviceKind?: DeviceKind;
   /** The page or status page as the library holds it: what its picture
    * draws and its editor edits. */
   item: LibraryObject;
@@ -71,6 +85,8 @@ export interface Library {
     readonly pages: ReadonlyMap<string, LibraryItem>;
     readonly status_pages: ReadonlyMap<string, LibraryItem>;
     readonly menus: ReadonlyMap<string, LibraryMenu>;
+    /** The pages by device kind and page id (`pageKey`). */
+    readonly pageIds: ReadonlyMap<string, LibraryItem>;
   };
   /** Each device's picks, by upper-cased owner id. */
   readonly picks: ReadonlyMap<string, LibraryOwnerPicks>;
@@ -116,6 +132,8 @@ function entries(kind: LibraryListKind, raw: unknown): LibraryItem[] {
     return [{
       kind,
       id,
+      pageId: kind === "pages" && typeof entry.page_id === "string" && entry.page_id !== "" ? entry.page_id : id,
+      ...(kind === "pages" && (entry.device_kind === "watch" || entry.device_kind === "iphone") ? { deviceKind: entry.device_kind } : {}),
       item,
       name,
       owners: strings(entry.owners),
@@ -144,6 +162,12 @@ export const MENU_UNIT_TITLES: Readonly<Record<MenuUnit, string>> = {
   entity: "Entity quick menu",
 };
 
+/** Where `Library.index.pageIds` holds a page: its device kind, then the id
+ * devices know it by. */
+function pageKey(deviceKind: DeviceKind | undefined, pageId: string): string {
+  return `${deviceKind ?? ""}|${up(pageId)}`;
+}
+
 /** The library from one summary reply, in the summary's order. Anything
  * malformed in it is left out rather than thrown on. */
 export function libraryOf(summary: LibrarySummary): Library {
@@ -160,7 +184,7 @@ export function libraryOf(summary: LibrarySummary): Library {
     pages,
     statusPages,
     menus,
-    index: { pages: byId(pages), status_pages: byId(statusPages), menus: byId(menus) },
+    index: { pages: byId(pages), status_pages: byId(statusPages), menus: byId(menus), pageIds: new Map(pages.map((p) => [pageKey(p.deviceKind, p.pageId), p] as const)) },
     picks,
   };
 }
@@ -174,6 +198,58 @@ export function libraryItems(lib: Library, kind: LibraryListKind): readonly Libr
  * that id. */
 export function libraryItem(lib: Library, kind: LibraryListKind, id: string): LibraryItem | undefined {
   return lib.index[kind].get(up(id));
+}
+
+/** The page a device of `deviceKind` opens for `pageId`: what a menu slot, a
+ * page tile, a room, a widget or a complication there names. Undefined when
+ * no page for that kind has the id. A page with no kind (an integration
+ * whose pages were still for both) is every kind's. */
+export function pageForKind(lib: Library, deviceKind: DeviceKind, pageId: string): LibraryItem | undefined {
+  return lib.index.pageIds.get(pageKey(deviceKind, pageId)) ?? lib.index.pageIds.get(pageKey(undefined, pageId));
+}
+
+/**
+ * The page an address names (`/library/pages/<id>/<device>`). The apps know a
+ * page by its page id, so with the device's kind that is looked for first;
+ * the panel's own addresses hold the library's id. With neither, a page of
+ * any kind with that page id.
+ */
+export function addressedPage(lib: Library, id: string, deviceKind?: DeviceKind): LibraryItem | undefined {
+  return (deviceKind === undefined ? undefined : pageForKind(lib, deviceKind, id))
+    ?? libraryItem(lib, "pages", id)
+    ?? lib.pages.find((p) => sameId(p.pageId, id));
+}
+
+/** Whether a page is for devices of `deviceKind`; one with no kind is for
+ * every device. A status page always is. */
+export function itemFitsKind(entry: Pick<LibraryItem, "deviceKind">, deviceKind: DeviceKind | undefined): boolean {
+  return entry.deviceKind === undefined || deviceKind === undefined || entry.deviceKind === deviceKind;
+}
+
+/** The library's pages for one kind of device, in library order. */
+export function pagesOfKind(lib: Library, deviceKind: DeviceKind | undefined): LibraryItem[] {
+  return lib.pages.filter((p) => itemFitsKind(p, deviceKind));
+}
+
+/**
+ * The kind of device a page is drawn and offered for: its own. A page with
+ * no kind (an integration whose pages were still for both) takes the kind of
+ * the devices that have it, the watch's when both kinds do; one no device
+ * has is an iPhone's when it is a map page or the home has only iPhones, and
+ * a watch's otherwise.
+ */
+export function pageKindOf(entry: Pick<LibraryItem, "deviceKind" | "owners" | "item">, devices: readonly { ownerId: string; kind: DeviceKind }[]): DeviceKind {
+  if (entry.deviceKind !== undefined) return entry.deviceKind;
+  const on = devices.filter((d) => entry.owners.some((o) => sameId(o, d.ownerId)));
+  if (on.length > 0) return on.some((d) => d.kind === "watch") ? "watch" : "iphone";
+  const phonesOnly = devices.length > 0 && devices.every((d) => d.kind === "iphone");
+  return phonesOnly || isMapWatchPage(entry.item as WatchPage) ? "iphone" : "watch";
+}
+
+/** The devices of `devices` an item can be on: for a page, those of its
+ * kind. */
+export function devicesForItem<D extends { kind: DeviceKind }>(entry: Pick<LibraryItem, "deviceKind"> | undefined, devices: readonly D[]): D[] {
+  return entry === undefined ? [...devices] : devices.filter((d) => itemFitsKind(entry, d.kind));
 }
 
 /** One menu, or undefined. */
@@ -205,6 +281,11 @@ export function isShared(lib: Library, kind: LibraryKind, id: string): boolean {
 /** The device picks the item (a menu: uses it, for its unit). */
 export function hasItem(lib: Library, ownerId: string, kind: LibraryKind, id: string): boolean {
   return devicesFor(lib, kind, id).some((o) => sameId(o, ownerId));
+}
+
+/** The device has the page it knows as `pageId` (a status page: that id). */
+export function hasPageId(lib: Library, ownerId: string, kind: LibraryListKind, pageId: string): boolean {
+  return itemsFor(lib, ownerId, kind).some((p) => sameId(p.entry.pageId, pageId));
 }
 
 /** One device's picks as the summary has them, or undefined for a device
@@ -239,9 +320,10 @@ export function isHiddenOn(lib: Library, ownerId: string, kind: LibraryListKind,
 }
 
 /** "Not on this device": the library's pages, or status pages, the device
- * does not pick, in library order. */
-export function restFor(lib: Library, ownerId: string, kind: LibraryListKind): LibraryItem[] {
-  return libraryItems(lib, kind).filter((entry) => !entry.owners.some((o) => sameId(o, ownerId)));
+ * does not pick, in library order. With `deviceKind`, the pages of the
+ * device's kind alone: no other could go on it. */
+export function restFor(lib: Library, ownerId: string, kind: LibraryListKind, deviceKind?: DeviceKind): LibraryItem[] {
+  return libraryItems(lib, kind).filter((entry) => itemFitsKind(entry, deviceKind) && !entry.owners.some((o) => sameId(o, ownerId)));
 }
 
 /** The menu a device uses for a unit, or undefined when it uses none (no

@@ -111,21 +111,14 @@
   "webhookHelp": "How big the buttons are on webhook alerts, on your watch and your iPhone.",
   "phoneTiles": [
     "iPhone only",
-    "Shown on the iPhone only",
-    "Lands on the iPhone only. The watch cannot draw it.",
-    "It is on the iPhone only.",
-    "Den Watch runs 3.1.0; iPhone only tiles need 3.2.0."
+    "Only the iPhone draws these. A watch's page cannot have them."
   ],
   "allPages": [
     "Each watch and iPhone shows the pages ticked for it, and an edit shows everywhere.",
     "3 pages in your home. Each watch and iPhone shows the pages ticked for it, and an edit shows everywhere.",
     "Make a page once, then tick each watch or iPhone that should show it.",
-    "Click a page to edit it. Tick a device to show the page there. The tiles are the same everywhere; the watch and the iPhone each arrange them.",
+    "Click a page to edit it. Tick a device to show the page there. A page is for the watch or for the iPhone.",
     "No watch or iPhone has connected yet. Pair one on the Devices tab."
-  ],
-  "screens": [
-    "Every page is arranged the same on the watch and the iPhone.",
-    "Watch and iPhone can now be arranged apart. Nothing has changed on your devices."
   ],
   "oneLook": [
     "A soft shadow under the name on a colored tile, on the iPhone. The watch draws none.",

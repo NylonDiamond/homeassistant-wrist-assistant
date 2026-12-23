@@ -42,6 +42,10 @@ export const MENU_UNIT_SECTIONS: Readonly<Record<MenuUnit, readonly string[]>> =
   entity: ["entityRadial"],
 };
 
+/** The kind of device a page is for, in the server's words: an Android phone
+ * is `iphone`, a Wear OS watch is `watch`. */
+export type DeviceKind = "watch" | "iphone";
+
 /** A stored object, parsed JSON nothing has checked. */
 export type LibraryObject = Record<string, unknown>;
 
@@ -55,6 +59,13 @@ export interface LibraryItemEntry {
   /** The item's own revision, bumped on every change to its content.
    * Absent from an integration older than library editing. */
   revision?: number;
+  /** Pages: the kind of device the page is for. Absent from an integration
+   * whose pages were still for both. */
+  device_kind?: DeviceKind;
+  /** Pages: the id a device, a menu, a link and a complication know the page
+   * by. The library's own key is another where a watch's page and an
+   * iPhone's page have one id. */
+  page_id?: string;
 }
 
 /** One menu in the summary. `sections` holds `quickAction` and
@@ -136,7 +147,8 @@ export async function fetchLibrarySummary(hass: HassLike) {
  * the status pages its tiles open. Ticked off, the device no longer has it;
  * the item stays in the library. Refusals: `invalid`, `unknown_device`,
  * `not_for_iphone`, `not_found` (no such item), `no_record`,
- * `awaiting_move`, and `unauthorized` (a device the caller may not manage,
+ * `awaiting_move`, `wrong_kind` (a watch's page on an iPhone, or the other
+ * way round), and `unauthorized` (a device the caller may not manage,
  * or, putting one on, an item none of the caller's devices has, for anyone
  * but an administrator). */
 export async function pickLibraryItem(hass: HassLike, ownerId: string, kind: LibraryListKind, itemId: string, on: boolean) {
@@ -234,6 +246,9 @@ export interface LibraryItemReply {
   document: LibraryObject;
   revision: number;
   name?: string;
+  /** Pages: as in `LibraryItemEntry`. */
+  device_kind?: DeviceKind;
+  page_id?: string;
 }
 
 /** What `library/item/save` answers: the item's revision now. */
@@ -257,13 +272,13 @@ export async function fetchLibraryItem(hass: HassLike, kind: LibraryKind, itemId
  * Refusals: `conflict` (the item moved past `baseRevision`; the message
  * says "stored revision is N", as a record save's does), `invalid` (a bad
  * document, another item's id in it), `not_found`, `unauthorized`.
- * `knows_screens` tells Home Assistant this panel reads a page's `screens`,
- * so a page sent without the key means one with none; a save from a panel
- * older than the screens, which never sends it, is refused on a page
- * arranged apart instead of losing that arrangement. */
+ * `knows_kinds` tells Home Assistant this panel knows a page is for one kind
+ * of device, and `knows_styles` that it reads a page's `styles` and a tile's
+ * `own`; the save of a page from an older panel, a tab open since before,
+ * is refused instead of losing what that panel never saw. */
 export async function saveLibraryItem(hass: HassLike, kind: LibraryKind, itemId: string, baseRevision: number, document: LibraryObject) {
   return hass.connection.sendMessagePromise<LibraryItemSaveReply>({
-    type: `${LIB}/item/save`, kind, item_id: itemId, base_revision: baseRevision, document, knows_screens: true,
+    type: `${LIB}/item/save`, kind, item_id: itemId, base_revision: baseRevision, document, knows_kinds: true, knows_styles: true,
   });
 }
 
@@ -275,14 +290,39 @@ export interface LibraryItemCreateReply {
 }
 
 /** New page, or New status page: a page in the library that no device has
- * yet. `document` is a whole document of the kind holding the one new page,
+ * yet. A page is for one kind of device, `deviceKind`. `document` is a whole document of the kind holding the one new page,
  * as `library/item` would give it back. No record is written, so no
  * `watch_config/subscribe` event follows: read the summary again after it.
  * Administrators only. Refusals: `invalid` (a menu, another shape, other
- * than one page, an id the library holds), `unauthorized`, and
- * `unknown_command` from an integration older than it. */
-export async function createLibraryItem(hass: HassLike, kind: LibraryListKind, document: LibraryObject) {
-  return hass.connection.sendMessagePromise<LibraryItemCreateReply>({ type: `${LIB}/item/create`, kind, document });
+ * than one page, a page with no kind, an id the library holds),
+ * `unauthorized`, and `unknown_command` from an integration older than it. */
+export async function createLibraryItem(hass: HassLike, kind: LibraryListKind, document: LibraryObject, deviceKind?: DeviceKind) {
+  return hass.connection.sendMessagePromise<LibraryItemCreateReply>({
+    type: `${LIB}/item/create`, kind, document, ...(deviceKind === undefined ? {} : { device_kind: deviceKind }),
+  });
+}
+
+/** What `library/copy_to_kind` answers: the new page's library id, the id
+ * devices know it by, its revision, and each tile the other kind of device
+ * cannot draw, left out of the copy. */
+export interface LibraryCopyToKindReply {
+  id: string;
+  page_id: string;
+  revision: number;
+  left_out: { name: string; reason: string }[];
+}
+
+/** Copy to my watch, or to my iPhone: a new page for the other kind of
+ * device, made once from `itemId`; neither page follows the other after
+ * that. It goes on `ownerIds`, devices of that kind, or on none yet. `name`
+ * names it; without it the copy keeps the page's name. Refusals: `invalid`,
+ * `wrong_kind`, `not_found`, `unknown_device`, `unauthorized`. */
+export async function copyLibraryPageToKind(hass: HassLike, itemId: string, deviceKind: DeviceKind, options: { name?: string; ownerIds?: readonly string[] } = {}) {
+  return hass.connection.sendMessagePromise<LibraryCopyToKindReply>({
+    type: `${LIB}/copy_to_kind`, item_id: itemId, device_kind: deviceKind,
+    ...(options.name === undefined ? {} : { name: options.name }),
+    ...(options.ownerIds === undefined ? {} : { owner_ids: [...options.ownerIds] }),
+  });
 }
 
 /** One thing on a device that opened the original page and now opens its
@@ -302,8 +342,7 @@ export interface LibraryForkReply {
   revisions?: LibraryRevisions;
 }
 
-/** Make a copy: a new library page with the content and both screens of
- * `itemId`, which the devices `ownerIds` use in its place from now on, each
+/** Make a copy: a new library page with the content of `itemId`, which the devices `ownerIds` use in its place from now on, each
  * at the same spot in its order. What opened the original on them (menu
  * slots, page links, rooms, complications) opens the copy; a menu shared
  * with another device is copied for them. The original keeps its id and
@@ -330,6 +369,7 @@ export function libraryErrorText(err: unknown): string {
     case "unknown_command": return LIBRARY_UNSUPPORTED_TEXT;
     case "unknown_device": return "That device is not paired with this Home Assistant any more.";
     case "not_found": return "That is not in the library any more.";
+    case "wrong_kind": return "That page is for the other kind of device. Copy it to that device instead.";
     case "in_use": return "A device still uses this menu. Pick another menu for it first.";
     case "conflict": return "Someone else changed this in the meantime. It was read again.";
     case "no_record": return "No device uses this menu yet, so it cannot start this device's menus.";
