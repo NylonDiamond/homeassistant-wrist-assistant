@@ -29,15 +29,24 @@ import { oneLookCornerRadius, oneLookMetrics, oneLookZoomedRect } from "./one-lo
 import {
   ARRANGE_OFFSET_RANGE,
   ARRANGE_PARTS,
+  FLOW_PARTS,
   type ArrangePart,
+  type ArrangeSpot,
+  type FlowPart,
   type TileArrange,
+  type TileFlow,
+  arrangeFlowOf,
   encodeTileArrange,
   normalizeTileArrange,
   oneLookArrangeContent,
   oneLookArrangeNative,
   withArrangePart,
+  withFlow,
 } from "./one-look/arrange.js";
 import { oneLookMeasurer } from "./one-look/measurer.js";
+import { oneLookStateWidth } from "./one-look/text.js";
+import { type OneLookTileFlow, flowInk } from "./one-look/tile-flow.js";
+import { watchPlayerPlaces, watchStepPlaces } from "./tile-control-model.js";
 
 /** What the card reads beside the tile: the page, the states, the symbols. */
 export interface ArrangeFrameSource {
@@ -95,6 +104,8 @@ export function arrangeFrame(source: ArrangeFrameSource, tile: WatchPageTile): A
  * the centred layout places them. The words name what the tile is drawn as.
  */
 export function arrangeFreeBlock(model: OneLookPreviewModel | undefined): string | undefined {
+  // A flow places its parts on any tile it draws on.
+  if (model?.flow !== undefined) return undefined;
   const face = arrangeFaceBlock(model);
   if (face !== undefined || model === undefined) return face;
   if (model.layout.mode === "strip") return "On the watch, a tile under 4 rows keeps its parts in a row. Make it taller for more layouts.";
@@ -121,6 +132,8 @@ function drawnParts(model: OneLookPreviewModel): readonly ArrangePart[] {
  * whether the key hides it. A bar needs a level to show: an off light has none. */
 export function arrangePartDrawn(model: OneLookPreviewModel, part: ArrangePart): boolean {
   const layout = model.layout;
+  if (model.flow !== undefined && part !== "bar" && part !== "button") return model.flow.layout.parts[part] !== undefined;
+  if (part === "bar" && model.arrange?.bar?.hidden === true && model.flow !== undefined) return false;
   switch (part) {
     case "icon": return layout.discRect.width > 0;
     case "name": return layout.name.lines.length > 0;
@@ -237,6 +250,39 @@ export function setArrangePickedPart(uiState: Map<string, unknown>, tileId: stri
 
 // ── the parts on the stage ───────────────────────────────────────────────
 
+/** A part an editor can put a handle on: the note only in a flow. */
+export type ArrangeStagePart = ArrangePart | FlowPart;
+
+/** What a flow did with one part, for the editor's own words and moves. */
+export interface ArrangeStageFlowPart {
+  /** The place it stands at, its column on a short tile (`ml`, `mc`, `mr`). */
+  spot: ArrangeSpot;
+  /** What it is drawn at now, which is less than the key asks for on a tile
+   * without the room. */
+  scale: number;
+  /** Placed by its own numbers, out of every stack. */
+  free: boolean;
+  /** Drawn bold, whether or not the key says so. */
+  bold: boolean;
+}
+
+/** A flow on the stage. */
+export interface ArrangeStageFlow {
+  /** The tile has three places, not nine. */
+  low: boolean;
+  parts: Partial<Record<FlowPart, ArrangeStageFlowPart>>;
+  /** The parts the tile has and its key shows, with no room for them. */
+  dropped: readonly FlowPart[];
+  /** Every part at the size the key asks for. */
+  full: boolean;
+  /** The tile has no flow yet: these are the places it draws its parts at on
+   * its own, and what a first change starts from (`arrangeFlowStart`). */
+  standard?: true;
+  /** Two parts of which one was placed freely over the other, or over a
+   * button of the tile, or undefined. */
+  covers?: readonly [FlowPart, FlowPart | "button"];
+}
+
 /** Where a tile's parts are drawn in its cell, for the stage to outline and
  * grab them: in points, from the cell's top left. */
 export interface ArrangeStageParts {
@@ -249,10 +295,14 @@ export interface ArrangeStageParts {
   /** Each part drawn now (not hidden, and one the tile has), where it is
    * drawn, from the face's top left: the glyph's ink, the name's text, the
    * state's box. */
-  parts: Partial<Record<ArrangePart, OneLookRect>>;
-  /** The content box and the parts' native rects, which a drag places by. */
+  parts: Partial<Record<ArrangeStagePart, OneLookRect>>;
+  /** The content box and the parts' native rects, which a drag places by.
+   * With a flow the box is the room its spots stand in, and a native rect is
+   * the part at scale 1 about its middle. */
   content: OneLookRect;
-  native: Partial<Record<ArrangePart, OneLookRect>>;
+  native: Partial<Record<ArrangeStagePart, OneLookRect>>;
+  /** Set for a tile drawn by its flow. */
+  flow?: ArrangeStageFlow;
 }
 
 /** The name's box shrunk to its text, where its alignment puts the text. */
@@ -288,6 +338,7 @@ export function arrangeStageParts(tile: WatchPageTile, cell: { width: number; he
   const model = watchTileOneLookModel(tile, cell, input, unit);
   if (model === undefined || arrangeFreeBlock(model) !== undefined) return undefined;
   const layout = model.layout;
+  if (model.flow !== undefined) return flowStageParts(tile, cell, input, model, model.flow);
   const native = oneLookArrangeNative(layout);
   const parts: Partial<Record<ArrangePart, OneLookRect>> = {};
   for (const part of ARRANGE_PARTS) {
@@ -319,3 +370,175 @@ export function arrangeStageParts(tile: WatchPageTile, cell: { width: number; he
   };
 }
 
+
+/**
+ * The stage for an editor that writes a flow: every tile with parts has one,
+ * at any size and with buttons of its own. A tile without a flow gives the
+ * places it draws its parts at now, marked `standard`.
+ * Undefined for a tile whose picture or chart is all of it.
+ */
+export function arrangeFlowStage(tile: WatchPageTile, cell: { width: number; height: number }, input: WatchPagePreviewInput, unit: number): (ArrangeStageParts & { flow: ArrangeStageFlow }) | undefined {
+  if (!arrangeOffered(tile)) return undefined;
+  const model = watchTileOneLookModel(tile, cell, input, unit);
+  if (model === undefined) return undefined;
+  if (model.flow !== undefined) return flowStageParts(tile, cell, input, model, model.flow);
+  const bare = watchTileOneLookModel({ ...tile, arrange: { v: 1, parts: {}, flow: { parts: {} } } }, cell, input, unit);
+  if (bare?.flow === undefined) return undefined;
+  const stage = flowStageParts(tile, cell, input, bare, bare.flow);
+  if (bare.flow.own !== undefined) {
+    const own: ArrangeStageParts["parts"] = {};
+    const said: ArrangeStageFlow["parts"] = {};
+    for (const part of FLOW_PARTS) {
+      const rect = bare.flow.own[part];
+      if (rect === undefined) continue;
+      own[part] = oneLookZoomedRect(rect, model.zoom);
+      said[part] = { spot: bare.flow.input.spots[part], scale: 1, free: false, bold: part !== "icon" && flowDrawsBold(bare.flow, part) };
+    }
+    return { ...stage, parts: own, native: own, flow: { low: stage.flow.low, parts: said, dropped: [], full: true, standard: true } };
+  }
+  // A plain tile knows its own places; the note is in the value's line there.
+  const own = model.layout.mode === "centred" ? arrangeStageParts(tile, cell, input, unit)?.parts ?? {} : rowParts(model, bare.flow, input.phone === undefined ? "watch" : "phone");
+  const parts: ArrangeStageParts["parts"] = {};
+  const said: ArrangeStageFlow["parts"] = {};
+  for (const part of ["icon", "name", "state"] as const) {
+    const rect = own[part];
+    if (rect === undefined) continue;
+    const asked = model.arrange?.[part];
+    parts[part] = rect;
+    said[part] = {
+      spot: asked === undefined ? bare.flow.input.spots[part] : normalizeTileArrange(tile.arrange)?.parts[part]?.spot ?? bare.flow.input.spots[part],
+      scale: asked?.scale ?? 1, free: false, bold: part !== "icon" && flowDrawsBold(bare.flow, part),
+    };
+  }
+  for (const part of ["bar", "button"] as const) if (own[part] !== undefined) parts[part] = own[part];
+  return { ...stage, parts, native: parts, flow: { low: stage.flow.low, parts: said, dropped: [], full: true, standard: true } };
+}
+
+/**
+ * What a first change to a tile's layout is made on (`withFlowPart`): its
+ * flow, or the old shape it holds read as one, or for a tile with neither
+ * the parts it draws now, so a part it has no room for does not appear when
+ * another one is moved.
+ */
+export function arrangeFlowStart(tile: WatchPageTile, cell: { width: number; height: number }, input: WatchPagePreviewInput, unit: number): TileArrange | undefined {
+  const stored = normalizeTileArrange(tile.arrange);
+  if (stored?.flow !== undefined) return stored;
+  const model = watchTileOneLookModel(tile, cell, input, unit);
+  const stage = arrangeFlowStage(tile, cell, input, unit);
+  if (model === undefined || stage === undefined) return stored;
+  const bare = watchTileOneLookModel({ ...tile, arrange: { v: 1, parts: {}, flow: { parts: {} } } }, cell, input, unit)?.flow;
+  // An old shape this tile does not draw (short, or with buttons) says nothing.
+  const live = model.arrange === undefined || bare?.own !== undefined ? undefined : stored;
+  const parts: TileFlow["parts"] = { ...arrangeFlowOf(live).parts };
+  if (bare !== undefined && live === undefined) {
+    const tail = bare.face === "plain" ? model.layout.state?.parts : undefined;
+    for (const part of FLOW_PARTS) {
+      const drawn = part === "note" && bare.face === "plain" ? stage.parts.state !== undefined && tail?.kind === "number" && tail.tail !== undefined : stage.parts[part] !== undefined;
+      if (!drawn && bare.input.parts[part] !== undefined) parts[part] = { hidden: true };
+    }
+    // Only an icon: it stands in the middle, on a short tile too.
+    if (bare.input.low && stage.parts.icon !== undefined && stage.parts.name === undefined && stage.parts.state === undefined) parts.icon = { spot: "mc" };
+  }
+  const noBar = live === undefined && bare?.bar?.hidden === false && model.layout.barRect === undefined;
+  return withFlow(noBar ? { v: 1, parts: { bar: { hidden: true } } } : live, { parts });
+}
+
+/** The icon, the name and the value of a tile that keeps them in a row or a
+ * small stack: its text block's lines, one by one. */
+function rowParts(model: OneLookPreviewModel, bare: OneLookTileFlow, device: "phone" | "watch"): Partial<Record<ArrangePart, OneLookRect>> {
+  const { layout } = model;
+  const native = oneLookArrangeNative(layout);
+  const out: Partial<Record<ArrangePart, OneLookRect>> = {};
+  const box = native.icon;
+  if (box !== undefined && (model.icon !== "" || model.photo !== undefined)) {
+    const symbol = bare.input.parts.icon;
+    const ink = model.photo !== undefined || symbol === undefined ? box : flowInk(layout.glyphSize, symbol.width / symbol.height);
+    out.icon = { x: box.x + (box.width - ink.width) / 2, y: box.y + (box.height - ink.height) / 2, width: ink.width, height: ink.height };
+  }
+  const { lines, size } = layout.name;
+  const measure = oneLookMeasurer(device);
+  const { x, y } = layout.textOrigin;
+  const high = lines.length * layout.nameLineHeight;
+  if (high > 0) out.name = { x, y, width: Math.min(layout.textWidth, Math.max(...lines.map((line) => measure.width(line, size, "semibold", false, 0)))), height: high };
+  if (layout.state !== undefined && !model.kind.stateHidden) {
+    out.state = layout.stateRect ?? { x, y: y + high, width: Math.min(layout.textWidth, oneLookStateWidth(layout.state, oneLookMetrics(model.device), measure)), height: layout.stateLineHeight };
+  }
+  if (native.bar !== undefined && model.barValue !== undefined) out.bar = native.bar;
+  if (native.button !== undefined) out.button = native.button;
+  for (const [part, rect] of Object.entries(out) as [ArrangePart, OneLookRect][]) out[part] = oneLookZoomedRect(rect, model.zoom);
+  return out;
+}
+
+/** A flow's parts on the stage: every part it draws, on every tile it draws
+ * on, with the bar and the round button of a plain one. */
+function flowStageParts(tile: WatchPageTile, cell: { width: number; height: number }, input: WatchPagePreviewInput, model: OneLookPreviewModel, flow: OneLookTileFlow): ArrangeStageParts & { flow: ArrangeStageFlow } {
+  const z = model.zoom;
+  const up = (r: OneLookRect): OneLookRect => oneLookZoomedRect(r, z);
+  const parts: ArrangeStageParts["parts"] = {};
+  const native: ArrangeStageParts["native"] = {};
+  const said: ArrangeStageFlow["parts"] = {};
+  for (const part of FLOW_PARTS) {
+    const placed = flow.layout.parts[part];
+    if (placed === undefined) continue;
+    const { rect, scale } = placed;
+    parts[part] = up(rect);
+    const width = rect.width / scale, height = rect.height / scale;
+    native[part] = up({ x: rect.x + (rect.width - width) / 2, y: rect.y + (rect.height - height) / 2, width, height });
+    said[part] = { spot: placed.spot, scale, free: placed.free, bold: part !== "icon" && flowDrawsBold(flow, part) };
+  }
+  for (const part of ["bar", "button"] as const) {
+    const placed = model.arrange?.[part];
+    if (placed === undefined || placed.hidden || !arrangePartDrawn(model, part)) continue;
+    parts[part] = up(placed.rect);
+    native[part] = up(placed.rect);
+  }
+  const { size } = model.layout;
+  const covers = flowCovers(flow, model);
+  return {
+    size: { width: size.width * z, height: size.height * z },
+    radius: oneLookCornerRadius(oneLookMetrics(model.device), size) * z,
+    inset: previewTileCellInset(input, tile, cell.width, cell.height), parts, content: up(flow.input.content), native,
+    flow: {
+      low: flow.input.low, parts: said, dropped: flow.layout.dropped, full: flow.layout.full,
+      ...(covers === undefined ? {} : { covers }),
+    },
+  };
+}
+
+function flowDrawsBold(flow: OneLookTileFlow, part: "name" | "state" | "note"): boolean {
+  const text = flow.texts[part];
+  if (text === undefined) return false;
+  if (part === "state" && text.value !== undefined) return flow.valueBold ?? text.value.parts.kind === "number";
+  return text.weight === "bold" || text.weight === "semibold";
+}
+
+/** The first two things of a flow that lie on each other, which only a part
+ * placed freely can do. */
+function flowCovers(flow: OneLookTileFlow, model: OneLookPreviewModel): readonly [FlowPart, FlowPart | "button"] | undefined {
+  const placed = FLOW_PARTS.filter((part) => flow.layout.parts[part] !== undefined);
+  const buttons = flowButtons(flow, model);
+  const on = (a: OneLookRect, b: OneLookRect): boolean =>
+    a.x + COVER < b.x + b.width && b.x + COVER < a.x + a.width && a.y + COVER < b.y + b.height && b.y + COVER < a.y + a.height;
+  for (const [i, part] of placed.entries()) {
+    const own = flow.layout.parts[part]!;
+    if (own.free && buttons.some((b) => on(own.rect, b))) return [part, "button"];
+    for (const other of placed.slice(i + 1)) {
+      const its = flow.layout.parts[other]!;
+      if ((own.free || its.free) && on(own.rect, its.rect)) return [part, other];
+    }
+  }
+  return undefined;
+}
+
+/** How far two parts may run into each other before the editor says so. */
+const COVER = 1.5;
+
+function flowButtons(flow: OneLookTileFlow, model: OneLookPreviewModel): readonly OneLookRect[] {
+  const { width, height } = model.layout.size;
+  if (flow.face === "player") return watchPlayerPlaces(width, height).slots.map((s) => s.rect);
+  if (flow.face === "steps") {
+    const { up, down } = watchStepPlaces(width, height, false);
+    return [up, down];
+  }
+  return flow.input.button === undefined ? [] : [flow.input.button];
+}

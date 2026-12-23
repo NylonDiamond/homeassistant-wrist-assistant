@@ -12,7 +12,7 @@
 
 import { arrangeFaceBlock, arrangeFrame, arrangeFreeBlock, arrangeLookOfKey, arrangeOffered, ARRANGE_LOOKS, type ArrangeFrameSource, type ArrangeLook } from "./arrange-model.js";
 import { type WatchPage, type WatchPageTile, watchPageTiles } from "./model.js";
-import { arrangeHidesText, encodeTileArrange, normalizeTileArrange } from "./one-look/arrange.js";
+import { type FlowPart, type TileArrange, FLOW_PARTS, arrangeHidesText, encodeTileArrange, normalizeTileArrange } from "./one-look/arrange.js";
 import type { OneLookPreviewModel } from "./one-look/render.js";
 import { withOptional, withoutKey } from "./tile-settings-model.js";
 
@@ -149,4 +149,129 @@ export function arrangePagePlan(source: ArrangeFrameSource, page: WatchPage, loo
     if (read.current === "custom") replaces += 1;
   }
   return { look, changes, skipped, replaces };
+}
+
+// ── the eight ready looks ────────────────────────────────────────────────
+//
+// The page editor's look card. Standard is no key: a tile draws as it always
+// did. Every other look is a constant with both halves: `flow`, which an app
+// that knows it draws on any tile, and `parts`, which an older app draws, with
+// no two texts on one spot and no icon over the words. The five shapes above
+// (`ARRANGE_LOOKS`) are what tiles hold from before: they draw as they did, and
+// keep their names here.
+
+export type ReadyLook = "standard" | "left" | "big" | "corners" | "top" | "bigicon" | "icon" | "text";
+
+const HIDE = { hidden: true } as const;
+
+/** The looks in the order the card shows them. */
+export const READY_LOOKS: readonly { id: ReadyLook; label: string; arrange: TileArrange | undefined }[] = [
+  { id: "standard", label: "Standard", arrange: undefined },
+  {
+    id: "left", label: "Left", arrange: {
+      v: 1,
+      parts: { icon: { spot: "tl", scale: 0.8 }, name: { spot: "bl" }, state: { spot: "ml", dy: 0.12 } },
+      flow: { parts: { icon: { spot: "tl" }, name: { spot: "bl" }, state: { spot: "bl" }, note: { spot: "bl" } } },
+    },
+  },
+  {
+    id: "big", label: "Big value", arrange: {
+      v: 1,
+      parts: { icon: HIDE, state: { spot: "mc", scale: 1.5 } },
+      flow: { parts: { icon: HIDE, name: { spot: "bc" }, state: { spot: "mc", scale: 1.9 }, note: { spot: "bc" } } },
+    },
+  },
+  {
+    id: "corners", label: "Corners", arrange: {
+      v: 1,
+      parts: { icon: { spot: "tl" }, name: { spot: "bl" }, state: { spot: "tr" } },
+      flow: { parts: { icon: { spot: "tl" }, name: { spot: "bl" }, state: { spot: "tr" }, note: { spot: "bl" } } },
+    },
+  },
+  {
+    id: "top", label: "Name top", arrange: {
+      v: 1,
+      parts: { icon: { spot: "mc", scale: 0.8 }, name: { spot: "tc" }, state: { spot: "bc" } },
+      flow: { parts: { icon: { spot: "mc", scale: 1.3 }, name: { spot: "tc" }, state: { spot: "bc" }, note: { spot: "bc" } } },
+    },
+  },
+  {
+    id: "bigicon", label: "Big icon", arrange: {
+      v: 1,
+      parts: { icon: { spot: "tc", scale: 1.2 }, name: { spot: "bc" }, state: HIDE },
+      flow: { parts: { icon: { spot: "mc", scale: 1.6 }, name: { spot: "bc" }, state: HIDE, note: HIDE } },
+    },
+  },
+  {
+    id: "icon", label: "Icon only", arrange: {
+      v: 1,
+      parts: { icon: { spot: "mc", scale: 1.25 }, name: HIDE, state: HIDE },
+      flow: { parts: { icon: { spot: "mc", scale: 1.7, hidden: false }, name: HIDE, state: HIDE, note: HIDE } },
+    },
+  },
+  {
+    id: "text", label: "Text only", arrange: {
+      v: 1,
+      parts: { icon: HIDE, name: { spot: "bl" }, state: { spot: "ml", dy: 0.12 } },
+      flow: { parts: { icon: HIDE, name: { spot: "bl" }, state: { spot: "bl" }, note: { spot: "bl" } } },
+    },
+  },
+];
+
+const written = (arrange: TileArrange | undefined): string | undefined => JSON.stringify(encodeTileArrange(arrange));
+
+/** Which look a stored `arrange` is: one of the eight, one of the shapes from
+ * before under its name (`old`), or undefined for a layout of its own. */
+export function readyLookOf(arrange: unknown): { id: ReadyLook; label: string; old: boolean } | undefined {
+  const key = written(normalizeTileArrange(arrange));
+  const ready = READY_LOOKS.find((l) => written(l.arrange) === key);
+  if (ready !== undefined) return { id: ready.id, label: ready.label, old: false };
+  const old = ARRANGE_LOOKS.find((l) => written(l.arrange) === key);
+  return old === undefined ? undefined : { id: old.id, label: old.label, old: true };
+}
+
+/** The tile with one of the eight looks on it. */
+export function tileWithReadyLook(tile: WatchPageTile, look: ReadyLook): WatchPageTile {
+  return withOptional(tile, "arrange", encodeTileArrange(READY_LOOKS.find((l) => l.id === look)?.arrange));
+}
+
+/** The looks worth showing for a tile, in their order: without one that needs
+ * a part the tile does not have or has no room for, and without a second one
+ * that comes out like one before it. Standard always shows, and so does the
+ * look on the tile now. Empty for a tile whose parts cannot move. */
+export function readyLooksFor(source: ArrangeFrameSource, tile: WatchPageTile): readonly { id: ReadyLook; label: string }[] {
+  if (!arrangeOffered(tile)) return [];
+  const now = readyLookOf(tile.arrange);
+  const out: { id: ReadyLook; label: string }[] = [];
+  const seen = new Set<string>();
+  for (const look of READY_LOOKS) {
+    const model = frameOf(source, tileWithReadyLook(tile, look.id))?.model;
+    if (look.id === "standard") {
+      if (arrangeFaceBlock(model) !== undefined && model?.flow === undefined) {
+        // A cover or a picture can still give way to a player's own parts.
+        if (frameOf(source, tileWithReadyLook(tile, "left"))?.model?.flow === undefined) return [];
+      }
+      out.push({ id: look.id, label: look.label });
+      continue;
+    }
+    const drawn = model?.flow?.layout;
+    const asks = look.arrange!.flow!.parts;
+    const wants = (part: FlowPart) => asks[part]?.hidden !== true && asks[part]?.spot !== undefined && part !== "note";
+    const missing = drawn === undefined || FLOW_PARTS.some((part) => wants(part) && (drawn.parts[part] === undefined || drawn.parts[part]!.cut) && needs(look.id, part));
+    const picture = drawn === undefined ? "" : FLOW_PARTS.map((part) => {
+      const at = drawn.parts[part]?.rect;
+      return at === undefined ? "" : [part, at.x, at.y, at.width].map((v) => (typeof v === "number" ? Math.round(v) : v)).join(" ");
+    }).join(",");
+    if ((missing || seen.has(picture)) && now?.id !== look.id) continue;
+    seen.add(picture);
+    out.push({ id: look.id, label: look.label });
+  }
+  return out;
+}
+
+/** The parts a look is nothing without. Left, Corners and Name top still say
+ * something new on a tile with no value (a scene) or no name shown. */
+function needs(look: ReadyLook, part: FlowPart): boolean {
+  if (part === "icon") return true;
+  return look === "big" ? part === "state" : look === "text" ? part === "name" : false;
 }
