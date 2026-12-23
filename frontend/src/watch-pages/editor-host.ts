@@ -20,12 +20,17 @@ import type { IconProvider } from "../renderer.js";
 import type { SymbolBrowser } from "../symbols.js";
 import { type SettingDevice, deviceNoun } from "../watch-settings.js";
 import type { WatchTemplateRender } from "./app-model.js";
+import type { ArrangeDraw } from "./arrange-bench.js";
+import type { PartDrag, PartScreen } from "./arrange-drag.js";
+import type { ArrangeStagePart } from "./arrange-model.js";
 import type { WatchCatalog, WatchCatalogVoice } from "./catalog.js";
 import type { WatchPagesApplyOptions } from "./draft.js";
 import { sameWatchId } from "./edit.js";
+import type { HomeLooks } from "./home-looks.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, watchPagesOf } from "./model.js";
 import type { PagePhotoStore } from "./page-photo-store.js";
 import type { WatchDeviceSiblings } from "./special-model.js";
+import type { StyleLevel } from "./page-styles.js";
 import type { TemplateTilePicture } from "./template-editor.js";
 
 /** What both modules get. Built afresh for every draw; keep none of it across
@@ -182,6 +187,39 @@ export interface WatchPagesEditorHost {
   requestUpdate(): void;
 }
 
+/** Where the Look card asks the focus to go after an edit, once it is drawn:
+ * a part on the big tile, one that waits beside it, or the tile. */
+export interface PartFocus {
+  part?: ArrangeStagePart;
+  waiting?: ArrangeStagePart;
+  tile?: true;
+}
+
+/** What the Look card (`arrange-card.ts`) needs of the whole editor
+ * (`editor-parts.ts`). */
+export interface TilePartTools {
+  /** The tile as the stage draws it, a try and a resize with it. Undefined
+   * for a tile with no place on the page. */
+  draw(): ArrangeDraw | undefined;
+  /** A press on the big tile or beside it. `make` gets where the tile is on
+   * screen, and what it gives is told every move. */
+  press(e: PointerEvent, make: (screen: PartScreen) => PartDrag | undefined): void;
+  /** The parts are about to move: let them glide there. */
+  glide(): void;
+  focus(at: PartFocus): void;
+  /** The line at the stage's foot. */
+  toast(text: string, action?: { label: string; run: () => void }): void;
+  /** Go to a part's own colors and sizes. */
+  more(part: ArrangeStagePart): void;
+  /** The tiles of this one's kind on the page, when another look is on one of
+   * them: how many and what they are called ("lights"). */
+  kind(): { count: number; word: string } | undefined;
+  /** Give all of them this tile's look. */
+  useOnKind(): void;
+  /** The home's own looks. */
+  readonly looks: HomeLooks;
+}
+
 /** The tile settings' host: the selected tile, which is always on `page`. */
 export interface TileSettingsHost extends WatchPagesEditorHost {
   readonly tileId: string;
@@ -189,6 +227,9 @@ export interface TileSettingsHost extends WatchPagesEditorHost {
   /** The selected template tile drawn for the template editor; undefined
    * when it has no place on the page. Absent where no device is drawn. */
   readonly templatePicture?: (maxWidth: number, maxHeight: number) => TemplateTilePicture | undefined;
+  /** For the Look card's big tile. Absent where no whole editor is (a rule's
+   * style, a test): the card then only shows its looks and the parts' bar. */
+  readonly parts?: TilePartTools;
   /** Set when the tile stands in for a smart page rule's style (part 3f
    * batch 3, `smart-settings.ts`): the sections leave out every row whose
    * key a rule's `tileStyle` cannot hold (the name, the per state icons and
@@ -199,6 +240,34 @@ export interface TileSettingsHost extends WatchPagesEditorHost {
    * of them at once (`multi-pick.ts`). `tileId` and `tile` are then the
    * primary picked tile's, except inside `as`. Absent: one tile. */
   readonly picked?: TilePick;
+  /** What is set at the level a change is for (`editor-levels.ts`). Absent
+   * where a change has one level alone (a rule's style, a test). */
+  readonly styles?: TileStylesHost;
+  /** The primary tile alone, for the part of the settings that is made on one
+   * tile and given to all the others (its layout). Absent for one tile. */
+  readonly alone?: TileSettingsHost;
+}
+
+/** What the settings know of the level a change is for: this tile or the picked
+ * ones, every tile of their kind, or the whole page (`page-styles.ts`). */
+export interface TileStylesHost {
+  readonly level: StyleLevel;
+  /** The tiles a change reaches. A getter. */
+  readonly ids: readonly string[];
+  /** Whether one of `keys` is set at the level itself. */
+  here(keys: readonly string[]): boolean;
+  /** Whether one of `keys` comes from a wider level. */
+  follows(keys: readonly string[]): boolean;
+  /** What `keys` follow once they are taken off the level ("all lights"), or
+   * undefined for their default. */
+  over(keys: readonly string[]): string | undefined;
+  /** Take `keys` off the level, one undo step. `make` puts the host's tile at
+   * its defaults, for the tiles nothing wider speaks for. */
+  back(keys: readonly string[], make: (document: WatchPagesDocument) => WatchPagesDocument): void;
+  /** The document an edit of what is shown would leave, for a try. */
+  tried(next: WatchPagesDocument): WatchPagesDocument;
+  /** Every look off the level and the narrower ones, one undo step. */
+  reset(): void;
 }
 
 /** The tiles picked together on a tile host. */

@@ -244,6 +244,13 @@ function inspector(el: Editor): unknown {
 /** The inspector's markup as drawn now. */
 const drawn = (el: Editor) => flat(inspector(el));
 
+/** The Change row over a tile's settings (`editor-levels.ts`). */
+function changeRow(text: string): string {
+  const at = text.indexOf(`<div class="pe-chg">`);
+  if (at < 0) throw new Error("no Change row");
+  return text.slice(at, text.indexOf(`<div class="pe-strip">`, at));
+}
+
 /** One section of the tile's list (`fit-folds.ts`), from its own tag to the
  * next section's. */
 function tileFold(text: string, key: string): string {
@@ -324,14 +331,15 @@ afterEach(() => {
 // ── the head ─────────────────────────────────────────────────────────────
 
 describe("the breadcrumb", () => {
-  it("has no way back in the tile's head: a line says which tile it is, and the changed count leads the strip, the tile's name in the box after it", () => {
+  it("has no way back in the tile's head: a line says which tile it is, then what a change is for, then the tile's name in its box", () => {
     const text = flat(inspector(editor(hallPage(), DIMMER)));
     // No breadcrumb head over a tile: the first line says which tile it is.
     expect(text).not.toContain(`<div class="insp-head">`);
     expect(text).toMatch(/<div class="pe-tile-top">\s*<span class="pe-tile-kick">Tile<\/span>\s*<b class="pe-tile-name">Smart Plug Dimmer<\/b>\s*<span class="pe-tile-of">1 of 2<\/span>/);
     const strip = text.slice(text.indexOf(`<div class="pe-strip">`), text.indexOf(`<section class="ts-sec ts-top-part" data-part=entity`));
-    expect(strip).toMatch(/<div class="ts-head-path">\s*<div class="ts-head-changed">/);
-    expect(strip.indexOf(`class="ts-head-path"`)).toBeLessThan(strip.indexOf(`aria-label="Name"`));
+    expect(strip).toContain(`aria-label="Name"`);
+    expect(text.indexOf(`<div class="pe-tile-top">`)).toBeLessThan(text.indexOf(`<div class="pe-chg">`));
+    expect(text.indexOf(`<div class="pe-chg">`)).toBeLessThan(text.indexOf(`<div class="pe-strip">`));
     // The right side is always the tile's: nothing leads back to a page view.
     for (const gone of ["pe-path-back", "Back to page", "Show the page", "pe-back"]) expect(text, gone).not.toContain(gone);
   });
@@ -524,10 +532,10 @@ describe("the tile's cards", () => {
     expect(text).not.toContain(`<div class="ts-cards"`);
     const head = text.slice(text.indexOf(`<div class="ts-head ts-root`), text.indexOf(`<section class="ts-sec ts-top-part" data-part=entity`));
     expect(head).not.toContain("<h4>");
-    // The changed count, then the Name. No picture of the tile: the layout beside the strip is the tile, live.
+    // The Name. No picture of the tile: the layout beside the strip is the tile, live.
     expect(head).toContain(`<div class="ts-head ts-root" role="group" aria-label="Tile">`);
     expect(text).not.toContain("ts-head-pic");
-    expect(head.indexOf(`<div class="ts-head-path">`)).toBeLessThan(head.indexOf(`<span class="ts-top-lab">Name</span>`));
+    expect(head).toContain(`<span class="ts-top-lab">Name</span>`);
     expect(head).toContain(`aria-label="Name"`);
     // No facts beside the picture.
     for (const gone of ["pe-head-pic", "ts-head-lead", "ts-head-mid", "ts-head-pills", "ts-pill"]) expect(head, gone).not.toContain(gone);
@@ -693,19 +701,14 @@ describe("the tile's cards", () => {
     }
   });
 
-  it("put the tile's look back in one step with Reset all in the head's path row, keeping its name and size", () => {
+  it("put the tile's look back in one step with Reset tile in the Change row, keeping its name and size", () => {
     const page = hallPage({ items: [{
       ...DIMMER_TILE, borderStyle: "line", backgroundPattern: "dots", iconSizeOverride: 30, labelFontWeight: "bold",
       iconShadow: true, labelShadow: false, iconTapAnimation: "slide",
     }, SPACER_TILE] });
     const el = editor(page, DIMMER);
-    // The count and Reset all stand in the path row, at the right of the way back.
-    const path = (text: string) => text.slice(text.indexOf(`<div class="ts-head-path">`), text.indexOf(`<div class="ts-head-f ts-head-name">`));
-    expect(path(flat(inspector(el)))).toMatch(/<div class="ts-head-changed">.*<button type="button" class="link ts-reset-btn" \?disabled=false[^>]*>Reset all<\/button>/s);
-    // Five parts hold a value of their own, the count the groups add up to:
-    // Icon, Name, Background, Border and Tap animation.
-    expect(path(flat(inspector(el)))).toContain(`<i aria-hidden="true"></i><span>5 changed</span>`);
-    click(inspector(el), ">Reset all</button>");
+    expect(changeRow(flat(inspector(el)))).toMatch(/<button type="button" class="link pe-chg-reset" \?disabled=false[^>]*>Reset tile<\/button>/);
+    click(inspector(el), ">Reset tile</button>");
     const tile = (el.currentPage()!.items as WatchPageTile[]).find((t) => t.id === DIMMER)!;
     // The keys the phone and the watch require go back to their defaults,
     // never away: without one, both refuse the whole page (2026-10-26).
@@ -718,10 +721,12 @@ describe("the tile's cards", () => {
     expect(tile.labelFontWeight).toBeUndefined();
     expect(tile.customLabel).toBe("Smart Plug Dimmer");
     expect([tile.colSpan, tile.rowSpan]).toEqual([6, 4]);
-    // Nothing left to count or reset: the row keeps its place, empty.
-    const after = path(flat(inspector(el)));
-    expect(after).toContain(`<div class="ts-head-changed"></div>`);
-    expect(after).not.toContain("Reset all");
+    // Nothing left to reset: the row keeps its place.
+    expect(changeRow(flat(inspector(el)))).toContain(`<div class="pe-chg-tip">`);
+    expect(changeRow(flat(inspector(el)))).not.toContain("Reset");
+    // One undo step brings the look back.
+    (el.draft as { undo(): boolean }).undo();
+    expect((el.currentPage()!.items as WatchPageTile[])[0]).toMatchObject({ borderStyle: "line", backgroundPattern: "dots", iconSizeOverride: 30, labelFontWeight: "bold" });
   });
 
   it("head the runs and their parts the same calm way: the title in sentence case, no badge, no fold inside the Look", () => {
@@ -950,8 +955,9 @@ describe("the inspector with several tiles picked", () => {
     const secs = cards(text).filter((c) => c.startsWith(`<section class="sec `));
     expect(secs).toHaveLength(2);
     expect(secs[1]).toContain("<h4>Group<");
-    expect(text.indexOf(`<section class="ts-grp `)).toBeGreaterThan(-1);
-    expect(text.indexOf(`<section class="ts-grp `)).toBeLessThan(text.indexOf("2 tiles picked"));
+    expect(tileFolds(text)).toContain("look");
+    expect(text.indexOf("data-fit=tile-fold:look ")).toBeLessThan(text.indexOf("2 tiles picked"));
+    expect(changeRow(text.replace(`<div class="ts-root`, `<div class="pe-strip"><div class="ts-root`))).toContain("A change goes to every picked tile.");
     const picked = card(text, "2 tiles picked");
     // Each picked tile, in reading order, with its face, name and kind.
     const rows = [...picked.matchAll(/data-picked-tile=([^\s>]+)/g)].map((m) => m[1]);
@@ -965,11 +971,10 @@ describe("the inspector with several tiles picked", () => {
     expect(picked).toMatch(/class="pe-btn pe-danger pe-picked-del" \?disabled=false/);
     expect(picked).toContain("<span>Delete 2 tiles</span>");
     // Not the size, which the stage sets, and not what is one tile's, which
-    // the top card's grey line names; the line never names Size, which one
+    // the grey line names; the line never names Size, which one
     // tile alone does not show either.
     expect(text).not.toContain("<h4>Size");
-    const top = text.slice(text.indexOf(`<section class="ts-top" `), text.indexOf(`<div class="ts-cards"`));
-    expect(top).toMatch(/<p class="hint keep ts-picked-off">Shown when one tile is picked: A tap, [^<]*When it shows, Under your finger, Hold and slide\.<\/p>/);
+    expect(text).toMatch(/<p class="hint keep ts-picked-off">Shown when one tile is picked: Under your finger, A tap, [^<]*When it shows, [^<]*Hold and slide\.<\/p>/);
     expect(text).not.toMatch(/ts-picked-off">[^<]*Size/);
   });
 
@@ -1192,13 +1197,12 @@ describe("the changed dot", () => {
     expect(watchTileSectionChanged(tileHost({ ...DIMMER_TILE, icon: "star.circle" }), "icon")).toBe(true);
   });
 
-  it("is drawn after a row's name and a part's title, the part's with its Reset, marked on its card or its section's head and counted in the head", () => {
+  it("is drawn after a row's name and a part's title, each a button that puts it back, marked on its card or its section's head", () => {
     const bold = { ...DIMMER_TILE, labelFontWeight: "bold" };
     const dotted = (text: string) => partCards(text).filter(([, dot]) => dot).map(([id]) => id);
     const headDots = (text: string) => [...text.matchAll(/<span class="ff-t">([^<]+)<i class="ff-dot"/g)].map((m) => m[1]);
-    const path = (text: string) => text.slice(text.indexOf(`<div class="ts-head-path">`), text.indexOf(`<div class="ts-head-f ts-head-name">`));
     let text = drawn(editor(hallPage({ items: [bold] }), DIMMER));
-    expect(onRow(text, "name")).toMatch(/<div class="ts-row-n" title=Name><b>Name<\/b><span class="ts-dot" title="Not the default"><\/span><\/div>/);
+    expect(onRow(text, "name")).toMatch(/<div class="ts-row-n" title=Name><b>Name<\/b><button type="button" class="ts-dot ts-dot-btn" title=Put [^>]*><\/button><\/div>/);
     expect(onRow(text, "icon")).not.toContain("ts-dot");
     // Background and effects wears no dot while its parts are the defaults.
     expect(group(text, "back")).not.toContain("ts-dot");
@@ -1208,24 +1212,22 @@ describe("the changed dot", () => {
     expect(dotted(text)).toEqual(["name"]);
     expect(partCard(text, "name")).toContain(`<span>Name</span><i class="ts-dot" title="Not the default"></i></h4>`);
     expect(headDots(text)).toEqual(["How it looks"]);
-    expect(path(text)).toContain(`<i aria-hidden="true"></i><span>1 changed</span>`);
-    // A border of the tile's own marks the Tile card, and the part carries
-    // its Reset beside the dot.
+    // A border of the tile's own marks the Tile card, and the part's dot
+    // puts it back.
     text = drawn(editor(hallPage({ items: [{ ...bold, borderStyle: "line" }] }), DIMMER));
-    expect(group(text, "back")).toMatch(/<h4>Border<\/h4><span class="ts-dot" title="Not the default"><\/span><button type="button" class="ts-sec-reset"[^>]*>Reset<\/button>/);
+    expect(group(text, "back")).toMatch(/<h4>Border<\/h4><button type="button" class="ts-dot ts-dot-btn" title=Put border back to its default [^>]*><\/button>/);
     expect(dotted(text)).toEqual(["tile", "name"]);
     expect(headDots(text)).toEqual(["How it looks"]);
-    expect(path(text)).toContain(`<i aria-hidden="true"></i><span>2 changed</span>`);
     // A tap animation of the tile's own marks What it does, on its head.
     text = drawn(editor(hallPage({ items: [{ ...DIMMER_TILE, iconTapAnimation: "slide" }] }), DIMMER));
     expect(headDots(text)).toEqual(["What it does"]);
     expect(dotted(text)).toEqual([]);
   });
 
-  it("puts only that part back from its Reset, in one undo step", () => {
+  it("puts only that part back from its dot, in one undo step", () => {
     const tile = { ...DIMMER_TILE, labelFontWeight: "bold", labelShadow: false, borderStyle: "line", iconSizeOverride: 30 };
     const el = editor(hallPage({ items: [tile] }), DIMMER);
-    click(inspector(el), "title=Put border back to its defaults");
+    click(inspector(el), "title=Put border back to its default ");
     const now = (el.currentPage()!.items as WatchPageTile[])[0]!;
     expect(now.borderStyle ?? "none").not.toBe("line");
     // The other parts keep theirs, a key both devices require too.

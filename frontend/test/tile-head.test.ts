@@ -16,12 +16,11 @@ import type { TileSettingsHost } from "../src/watch-pages/editor-host.js";
 import { libraryDraftKey } from "../src/library/item-mode.js";
 import { forgetWatchPagesDraft, takeWatchPagesRecord } from "../src/watch-pages/kept.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
-import { TILE_INSPECTOR_PARTS } from "../src/watch-pages/tile-settings.js";
+import { TILE_INSPECTOR_PARTS, tileLooksChanged } from "../src/watch-pages/tile-settings.js";
 import {
   STATE_BAR_CARD_TITLE,
   TILE_HEAD_GOES_TO,
   TILE_HEAD_PART_OF,
-  tileHeadChangedCount,
   tileHeadPartAt,
   watchTileLookKeys,
   watchTileLookOf,
@@ -213,11 +212,12 @@ describe("what the tile controls", () => {
 });
 
 describe("the head's row", () => {
-  it("draws the changed line and the Name, with no Show on chips, picture of its own, way back, actions or facts", () => {
+  it("draws the Name, with no Show on chips, picture of its own, way back, actions or facts", () => {
     const text = head(editor(hallPage(), DIMMER));
-    const order = [`class="ts-head-changed"`, `aria-label="Name"`].map((m) => text.indexOf(m));
-    expect(order.every((at) => at >= 0)).toBe(true);
-    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(text).toContain(`aria-label="Name"`);
+    // What is changed, and Reset, are the Change row's over the head.
+    expect(text).not.toContain("changed");
+    expect(text).not.toContain("Reset");
     // The tile to drag on stands over the head (the Layout part leads the
     // settings), so the head draws no small one.
     expect(text).not.toContain("ts-head-pic");
@@ -286,16 +286,18 @@ describe("going to a setting", () => {
   });
 });
 
-describe("the head's changed line", () => {
-  it("counts the parts the groups count, then Reset all, in the head's path row, both left out at the defaults", () => {
+describe("Reset tile", () => {
+  const row = (el: Editor) => flat((el as unknown as { levels: { render(page: WatchPage): unknown } }).levels.render(el.currentPage()!));
+
+  it("stands in the Change row while the tile's look is not the default, and not for what a tap does or its name", () => {
     const plain = editor(hallPage(), DIMMER);
-    expect(tileHeadChangedCount(hostOf(plain))).toBe(0);
-    expect(head(plain)).toMatch(/<div class="ts-head-changed">\s*<\/div>/);
-    expect(head(plain)).not.toContain("ts-reset-btn");
+    expect(tileLooksChanged(hostOf(plain))).toBe(false);
+    expect(row(plain)).not.toContain("Reset");
     const changed = editor(hallPage({ borderStyle: "line", iconSizeOverride: 30 } as Partial<WatchPageTile>), DIMMER);
-    expect(tileHeadChangedCount(hostOf(changed))).toBe(2);
-    const path = head(changed);
-    expect(path.slice(path.indexOf(`<div class="ts-head-path">`), path.indexOf(`<div class="ts-head-pic-row">`))).toMatch(/<i aria-hidden="true"><\/i><span>2 changed<\/span>\s*<button type="button" class="link ts-reset-btn" \?disabled=false[^>]*>Reset all<\/button>/);
+    expect(tileLooksChanged(hostOf(changed))).toBe(true);
+    expect(row(changed)).toMatch(/<button type="button" class="link pe-chg-reset" \?disabled=false[^>]*>Reset tile<\/button>/);
+    // Reset leaves those, so they alone offer none.
+    expect(row(editor(hallPage({ singleTapAction: "openControl", customLabel: "Desk" } as Partial<WatchPageTile>), DIMMER))).not.toContain("Reset");
   });
 });
 

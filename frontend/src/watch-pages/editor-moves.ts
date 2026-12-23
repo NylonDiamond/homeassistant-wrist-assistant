@@ -12,10 +12,11 @@ import type { WatchPagesApplyOptions } from "./draft.js";
 import { fitsOnScreen } from "./fit-rows.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isMapWatchPage, isSmartWatchPage, tileEntityId, watchPageId, watchPageTiles, watchPagesOf } from "./model.js";
 import { editPickedTiles } from "./multi-pick.js";
-import { type PageLook, pageLookChanges, withPageLook } from "./page-looks.js";
+import { type PageLook, pageLookChanges, pageLookOf, withPageLook } from "./page-looks.js";
 import type { MoveDirection, MovePage, MovePlace, MoveResult, PageMove } from "./page-moves.js";
 import { type AddAt, type OpenSpot, type PlannedMove, moveChanges, moveIdOf, movePageOf, pageScreenRows, placeAddedTiles, planMove, withMove, withMoveScrolling } from "./page-moving.js";
 import { setWatchPageFitToScreen } from "./page-settings-model.js";
+import { type StyleLevel, resolvePageStyles, resolveTileStyles, shownDocument, storeShownEdit } from "./page-styles.js";
 import { LOOK_COPY_KEY, watchTileLookOf, watchTileWithLook } from "./tile-head.js";
 import { addWatchTile, watchAddRefusal } from "./tile-new.js";
 import { editTile } from "./tile-settings-model.js";
@@ -25,9 +26,9 @@ import type { WaPageEditor } from "./page-editor.js";
 
 /** What it reads and sets on `<wa-page-editor>`. */
 export type EditorMovesHost = Pick<WaPageEditor,
-  | "behavior" | "busy" | "contextPages" | "currentPage" | "draft" | "edit" | "editableTilePage" | "editingOff" | "focusTile" | "hass" | "multiPicked"
+  | "behavior" | "busy" | "contextPages" | "currentPage" | "draft" | "edit" | "editableTilePage" | "editingOff" | "focusTile" | "hass" | "levels" | "multiPicked"
   | "pickedIds" | "pictureOwnerOf" | "previewInput" | "previewKind" | "readingIds" | "renderRoot" | "requestUpdate" | "revealTile"
-  | "screenOf" | "selectTile" | "selectedPageId" | "selectedTileId" | "setPick" | "stageToast" | "tileButton" | "tileOn" | "tileShownName"
+  | "screenOf" | "selectTile" | "selectedPageId" | "selectedTileId" | "setPick" | "stageToast" | "storedPage" | "tileButton" | "tileOn" | "tileShownName"
   | "uiState" | "undo" | "updateComplete" | "viewName">;
 
 /** The line at the stage's foot. */
@@ -40,6 +41,19 @@ export interface StageToast {
 export interface TilesPicked {
   ids: readonly string[];
   primary: string | undefined;
+  /** What a change of theirs was for (`editor-levels.ts`). */
+  level: StyleLevel;
+}
+
+/** Where a tile not added yet would land. */
+export interface AddLanding {
+  plan: PlannedMove;
+  /** The document with the tile on its page, or the one now when the screen has
+   * no room for it. */
+  document: WatchPagesDocument;
+  /** The tile as the page would draw it: its size, and the looks the page and
+   * its kind give it. */
+  tile: WatchPageTile;
 }
 
 /** How long the line stays, ms: long enough to press its button. */
@@ -62,6 +76,9 @@ export class EditorMoves {
   /** Where Add a tile was opened from: the next tile added lands there. */
   addAt: AddAt = undefined;
   private toastTimer?: ReturnType<typeof setTimeout>;
+  /** The document each add gave way to, by the one it left: taking the tile out
+   * again right after puts back all it moved. */
+  private readonly undoAdd = new WeakMap<WatchPagesDocument, { before: WatchPagesDocument; ids: readonly string[] }>();
   /** The pick each document was left with, for an undo or a redo back to it. */
   private readonly picks = new WeakMap<WatchPagesDocument, TilesPicked>();
   private read?: { page: WatchPage; states: unknown; behavior: unknown; kind: string; width: number; height: number; on: MovePage };
@@ -107,7 +124,7 @@ export class EditorMoves {
   // ── the pick, kept with each step ──────────────────────────────────────
 
   pickNow(): TilesPicked {
-    return { ids: this.host.pickedIds(), primary: this.host.selectedTileId };
+    return { ids: this.host.pickedIds(), primary: this.host.selectedTileId, level: this.host.levels.held };
   }
 
   /** The document gave way to another: what was picked on it goes with it. */
@@ -121,7 +138,7 @@ export class EditorMoves {
     const was = this.picks.get(document);
     if (was === undefined) return undefined;
     const now = this.pickNow();
-    return sameWatchId(was.primary, now.primary) && was.ids.length === now.ids.length && was.ids.every((id) => now.ids.some((n) => sameWatchId(n, id))) ? undefined : was;
+    return was.level === now.level && sameWatchId(was.primary, now.primary) && was.ids.length === now.ids.length && was.ids.every((id) => now.ids.some((n) => sameWatchId(n, id))) ? undefined : was;
   }
 
   // ── the rules' page ────────────────────────────────────────────────────
@@ -282,7 +299,8 @@ export class EditorMoves {
         refused ??= refusal;
         continue;
       }
-      const copy = duplicateOfTile(tile);
+      // As the library keeps it, so the copy follows what the tile follows.
+      const copy = duplicateOfTile(watchPageTiles(host.storedPage() ?? page).find((t) => sameWatchId(tileIdOf(t), id)) ?? tile);
       const added = addWatchTile(next, pageId, copy);
       if (added === next) continue;
       next = added;
@@ -320,12 +338,72 @@ export class EditorMoves {
     const added = watchPageTiles(nextPage).map(tileIdOf).filter((id) => id !== "" && !had.has(moveIdOf(id)));
     if (added.length === 0) return apply(next, options);
     const at = this.addAt;
-    return this.place(page, next, pageId, at === undefined ? {} : { at }, (d) => apply(d, options), (scrolled) => {
+    const before = this.host.draft?.document;
+    return this.place(page, this.dressed(next, pageId, added), pageId, at === undefined ? {} : { at }, (d) => apply(d, options), (scrolled) => {
       this.addAt = undefined;
       this.closeToast();
+      const now = this.host.draft?.document;
+      if (now !== undefined && before !== undefined) this.undoAdd.set(now, { before, ids: added });
       if (scrolled) this.host.selectTile(added[added.length - 1]);
       this.flash(added);
     });
+  }
+
+  /** The new tiles `ids` in the look the page wears, when it wears one a new
+   * tile does not come in: the sliders, or the big numbers. Only they change. */
+  private dressed(document: WatchPagesDocument, pageId: string, ids: readonly string[]): WatchPagesDocument {
+    const page = this.host.currentPage();
+    const states = this.host.hass?.states;
+    const look = page === undefined || watchPageTiles(page).length === 0 ? undefined : pageLookOf(resolvePageStyles(page), states);
+    if (look !== "sliders" && look !== "calm") return document;
+    const worn = findWatchPage(withPageLook(document, pageId, look, states), pageId);
+    const wears = (id: string) => (worn === undefined ? undefined : watchPageTiles(worn).find((t) => sameWatchId(tileIdOf(t), id)));
+    return ids.reduce((d, id) => editTile(d, pageId, id, (tile) => wears(id) ?? tile), document);
+  }
+
+  /** Where `tile`, one not on the page, would land if it were added at `at`, by
+   * the rules that place it when it is. Undefined where none can be added. */
+  landing(tile: WatchPageTile, at: AddAt = this.addAt): AddLanding | undefined {
+    const host = this.host;
+    const page = host.currentPage();
+    const document = host.draft?.document;
+    if (page === undefined || document === undefined || !host.editableTilePage(page)) return undefined;
+    const pageId = watchPageId(page);
+    const id = tileIdOf(tile);
+    const added = addWatchTile(document, pageId, tile, true);
+    if (added === document) return undefined;
+    const next = this.dressed(added, pageId, [id]);
+    const nextPage = findWatchPage(next, pageId);
+    if (nextPage === undefined) return undefined;
+    const states = host.hass?.states;
+    const placed = placeAddedTiles(page, next, nextPage, pageId, this.movePage(page), { ...(at === undefined ? {} : { at }), ...(states === undefined ? {} : { states }) });
+    const after = placed.document === undefined ? undefined : findWatchPage(placed.document, pageId);
+    const there = host.tileOn(after ?? nextPage, id) ?? tile;
+    return {
+      plan: { move: { do: "add", tile: { id: moveIdOf(id), kind: "" } }, result: placed.result ?? { how: "none", places: {}, changed: [] }, page: after === undefined ? page : resolvePageStyles(after) },
+      document: placed.document ?? document,
+      tile: resolveTileStyles(there, after ?? nextPage),
+    };
+  }
+
+  /** Take a tile added a moment ago out again: with nothing changed since, the
+   * page is as it was before the add, else as Delete leaves it. */
+  takeOut(tileId: string): void {
+    const host = this.host;
+    const now = host.draft?.document;
+    const page = this.canMove();
+    const was = now === undefined ? undefined : this.undoAdd.get(now);
+    const tile = page === undefined ? undefined : host.tileOn(page, tileId);
+    if (was === undefined || was.ids.length !== 1 || !sameWatchId(was.ids[0], tileId) || page === undefined || tile === undefined) {
+      this.remove(tileId);
+      return;
+    }
+    const name = host.tileShownName(tile);
+    const near = this.nearest(page, [tileId]);
+    fadeTilesOut(host, [tileId]);
+    if (!host.edit(was.before)) return;
+    if (sameWatchId(host.selectedTileId, tileId)) host.selectTile(near);
+    this.toast(`${name} taken out again`, { label: "Undo", run: () => host.undo() });
   }
 
   /** Make the edit with the new tiles of `next` in their places. On a full
@@ -379,7 +457,8 @@ export class EditorMoves {
     }
     const pageId = watchPageId(page);
     const ids = this.host.pickedIds(page);
-    if (this.host.edit(editPickedTiles(document, pageId, ids, (d, id) => editTile(d, pageId, id, (tile) => watchTileWithLook(tile, look))))) this.ripple(ids);
+    const next = editPickedTiles(shownDocument(document), pageId, ids, (d, id) => editTile(d, pageId, id, (tile) => watchTileWithLook(tile, look)));
+    if (this.host.edit(storeShownEdit(document, next, { level: "tile" }))) this.ripple(ids);
   }
 
   // ── the page bar ───────────────────────────────────────────────────────
@@ -428,6 +507,8 @@ export class EditorMoves {
     const document = this.host.draft?.document;
     if (page === undefined || document === undefined) return;
     const ids = pageLookChanges(page, look, this.host.hass?.states);
-    if (this.host.edit(withPageLook(document, watchPageId(page), look, this.host.hass?.states))) this.ripple(ids);
+    if (!this.host.edit(withPageLook(document, watchPageId(page), look, this.host.hass?.states))) return;
+    this.ripple(ids);
+    this.host.levels.offerKeep(document, watchPageId(page), ids);
   }
 }

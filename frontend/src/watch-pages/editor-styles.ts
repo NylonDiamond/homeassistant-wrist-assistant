@@ -3,6 +3,8 @@
 // `<wa-page-editor>` has a shadow root of its own, so none of the panel's rules
 // reach it and these reach nothing else.
 
+import { editorLevelStyles } from "./editor-levels.js";
+import { arrangeCardStyles } from "./arrange-card-styles.js";
 import { editorStackStyles } from "./editor-stacks.js";
 import { fitFoldStyles } from "./fit-folds.js";
 import { css } from "lit";
@@ -37,7 +39,7 @@ import { FIND_FLASH_MS } from "./editor-shared.js";
 // after and win the ties. The two modules' rules come last, so a module can
 // size its own parts of this element (its dialog, say) without outranking
 // anything.
-export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnStyles, leftCardStyles, rowListStyles, canvasStyles, inspectorStyles, watchPagePreviewStyles, watchFrameStyles, phoneFrameStyles, libraryTicksStyles, pageFrameStyles, newItemDialogStyles, copyDialogStyles, sharePageDialogStyles, css`
+export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnStyles, leftCardStyles, rowListStyles, canvasStyles, inspectorStyles, watchPagePreviewStyles, watchFrameStyles, phoneFrameStyles, libraryTicksStyles, pageFrameStyles, newItemDialogStyles, copyDialogStyles, sharePageDialogStyles, arrangeCardStyles, css`
   /* A column; --cf-pad is the padding the sticky top reaches through to
      sit edge to edge. */
   :host {
@@ -473,27 +475,12 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
      Not at all for a reader who asks the system for less motion. A part
      of the face drawn new (another kind of look) still appears at once. */
   @media (prefers-reduced-motion: no-preference) {
-    .pe-screen.pe-fades .pe-tile > :not(.pe-part),
-    .pe-screen.pe-fades .pe-tile > :not(.pe-part) * {
+    .pe-screen.pe-fades .pe-tile > *,
+    .pe-screen.pe-fades .pe-tile > * * {
       transition: background-color .25s ease, color .25s ease, border-color .25s ease, fill .25s ease, stroke .25s ease,
         opacity .25s ease, filter .25s ease, box-shadow .25s ease, text-shadow .25s ease, transform .25s ease;
     }
   }
-  /* The parts of the selected tile while its Arrangement is Free: a box
-     over each, the picked one outlined thinly and dragged, the others
-     picked with a click. */
-  .pe-part { position: absolute; z-index: 1; box-sizing: border-box; border-radius: 3px; cursor: move; touch-action: none; }
-  /* The grid a part snaps to, and in amber the lines it has landed on. */
-  .pe-arr-grid {
-    position: absolute; display: block; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
-    background-image: linear-gradient(to right, rgba(255, 255, 255, .24) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, .24) 1px, transparent 1px);
-  }
-  .pe-arr-guide { position: absolute; display: block; background: rgb(255, 179, 64); }
-  .pe-arr-guide.x { top: 0; bottom: 0; width: 1px; }
-  .pe-arr-guide.y { left: 0; right: 0; height: 1px; }
-  .pe-part:hover { outline: 1px dashed var(--pe-mark); outline-offset: 1px; }
-  .pe-part.on { outline: 1px solid var(--pe-mark); outline-offset: 1px; cursor: move; touch-action: none; }
-  .pe-part.on.dragging { cursor: grabbing; }
   .pe-tile.noid { cursor: pointer; }
   .pe-spacer-word {
     position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; pointer-events: none;
@@ -689,10 +676,6 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   }
   @media (prefers-reduced-motion: reduce) { .ts-insp .pe-found { animation: none; } }
   .pe-head-tile { position: relative; display: block; flex: none; pointer-events: none; }
-  /* With Free on, the Arrangement's live tile takes presses on its parts
-     only. */
-  .pe-head-tile.arr { --pe-mark: color-mix(in srgb, var(--wa-accent) 55%, #fff); }
-  .pe-head-tile.arr > .pe-part { pointer-events: auto; }
   /* The line under the presets that opens the four boxes: where the tile
      is, behind a chevron that turns, so it reads as a disclosure. The
      text arrow it had read as a list bullet. */
@@ -785,4 +768,4 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   @container (max-width: 820px) {
     .pe-hint { display: none; }
   }
-`, tileSettingsStyles, tileHeadStyles, specialSettingsStyles, appSettingsStyles, designerSettingsStyles, templateEditorStyles, pageSettingsStyles, addTileStyles, smartSettingsStyles, libraryModeStyles, onEachDeviceStyles, headBarStyles, editorStackStyles, fitFoldStyles];
+`, tileSettingsStyles, tileHeadStyles, specialSettingsStyles, appSettingsStyles, designerSettingsStyles, templateEditorStyles, pageSettingsStyles, addTileStyles, smartSettingsStyles, libraryModeStyles, onEachDeviceStyles, headBarStyles, editorStackStyles, editorLevelStyles, fitFoldStyles];

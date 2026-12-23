@@ -107,7 +107,9 @@ export function renderSheetBar(host: EditorSheetHost, page: WatchPage, tile: Wat
   const one = !adding && picked.length < 2 ? tile : undefined;
   const ids = one === undefined ? [] : host.readingIds(page);
   const at = one === undefined ? -1 : ids.findIndex((id) => sameWatchId(id, tileIdOf(one)));
+  const wide = adding || page === undefined ? undefined : host.levels.title(page);
   const name = adding ? "Add a tile"
+    : wide !== undefined ? wide
     : picked.length >= 2 ? plural(picked.length, "tile", "tiles")
     : one === undefined ? ""
     : watchPreviewTileLabel(one, { states: host.hass?.states, pages: host.draft === undefined ? [] : watchPagesOf(host.draft.document), catalog: host.pickerCatalog })

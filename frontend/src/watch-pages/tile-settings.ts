@@ -143,7 +143,7 @@ import {
 import type { HomeMapStates } from "../home-map/model.js";
 import { homeTileArt, homeTileGround } from "../home-map/tile-art.js";
 import { homeStyleOf } from "../home-map/edit-ops.js";
-import { findWatchPage } from "./edit.js";
+import { findWatchPage, sameWatchId } from "./edit.js";
 import {
   type WatchShowWhenOperator,
   WATCH_SHOW_WHEN_OPERATORS,
@@ -396,6 +396,7 @@ import {
   oneLookValueStylesOff,
 } from "./one-look-settings.js";
 import { requiredTileKeyDefault } from "./merge.js";
+import { PAGE_STYLE_KEYS } from "./page-styles.js";
 
 /** Every `uiState` key of this module starts with this. */
 const KEY = "tile-settings";
@@ -729,6 +730,13 @@ function kindDefaults(host: TileSettingsHost): { icon: string | undefined; color
   const entityId = tileEntityId(host.tile);
   const add = watchEntityAddFromHass(host.hass as unknown as WatchHassView, entityId);
   return watchEntityDefaults(add, host.page);
+}
+
+/** What a tile's color and icon go back to where no level sets them: what Home
+ * Assistant and the page's theme give its entity. */
+export function kindStyleFallback(host: TileSettingsHost, tile: WatchPageTile): Readonly<Record<string, unknown>> {
+  const { icon, color } = kindDefaults(extendHost(host, { tile: () => tile }));
+  return { ...(icon === undefined ? {} : { icon }), ...(color === undefined ? {} : { color }) };
 }
 
 /**
@@ -1275,6 +1283,14 @@ const PICKED_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(
   "color", "iconColor", "icon", "iconLook", "glow", "whenOff", "background", "border", "text", "state", "tapAnimation",
 ]);
 
+/** What a wider level sets beside those (`editor-levels.ts`), and several picked
+ * tiles of one kind share: the layout, what a tile is under the finger, what a
+ * tap does and whether it asks first. */
+const LEVEL_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["arrange", "control", "tap", "ask"]);
+
+/** The grey line's words on a wider level. */
+export const LEVEL_HIDDEN_NOTE = "Set on one tile at a time";
+
 /** The parts the Icon and color section is split into. */
 const ICON_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["color", "iconColor", "icon", "iconLook", "glow", "whenOff", "tapAnimation"]);
 
@@ -1303,13 +1319,21 @@ export function pickedInspectorParts(host: TileSettingsHost): {
     off: (part: TileInspectorPart) => oneLook(host) && oneLookSectionOff(host.tile, ICON_PARTS.has(part) ? "icon" : part) !== undefined,
   })));
   const kinds = new Set(pick.tiles.map((t) => tileKind(tileEntityId(t))));
-  const shared = (part: TileInspectorPart): boolean =>
-    PICKED_PARTS.has(part) && (part !== "state" || kinds.size === 1)
-    && each.every((t) => t.parts.includes(part) && !t.off(part));
+  const level = host.styles?.level;
+  const wide = level === "kind" || level === "page";
+  // A wider level is the kind's or the page's, tiles added later with it: what
+  // the tile in hand has is offered, whether or not every tile draws it now.
+  const lead = tileInspectorParts(host).flatMap((g) => g.parts);
+  const first = each[Math.max(0, pick.ids.findIndex((id) => sameWatchId(id, host.tileId)))];
+  const shared = (part: TileInspectorPart): boolean => {
+    if (wide) return (PICKED_PARTS.has(part) || LEVEL_PARTS.has(part)) && lead.includes(part) && first?.off(part) !== true && (level === "kind" || !KIND_ONLY_PARTS.has(part));
+    const one = PICKED_PARTS.has(part) ? part !== "state" || kinds.size === 1 : host.styles !== undefined && LEVEL_PARTS.has(part) && kinds.size === 1;
+    return one && each.every((t) => t.parts.includes(part) && !t.off(part));
+  };
   const groups: { group: TileInspectorGroup; parts: TileInspectorPart[] }[] = [];
   const hidden = new Map<TileInspectorGroup, TileInspectorPart[]>();
   for (const group of TILE_INSPECTOR_GROUPS) {
-    const any = TILE_INSPECTOR_PARTS.filter(([p, g]) => g === group && each.some((t) => t.parts.includes(p))).map(([p]) => p);
+    const any = TILE_INSPECTOR_PARTS.filter(([p, g]) => g === group && (wide ? lead.includes(p) : each.some((t) => t.parts.includes(p)))).map(([p]) => p);
     const parts = any.filter(shared);
     if (parts.length > 0) groups.push({ group, parts });
     // The entity belongs to one tile, and is changed with one tile picked:
@@ -1320,11 +1344,71 @@ export function pickedInspectorParts(host: TileSettingsHost): {
   return { groups, hidden };
 }
 
+/** The looks of a part that a level can hold (`page-styles.json`). A part with
+ * none is always one tile's. */
+export function partStyleKeys(part: TileInspectorPart): readonly string[] {
+  const all = part === "color" ? ["color"] : part === "icon" ? ["icon"] : part === "arrange" ? ["arrange"] : part === "control" ? ["tileControl"] : part === "phone" ? ["usePersonPhoto"]
+    : part === "state" || part === "border" || part === "background" ? Object.keys(watchStylingReset(part)) : PART_KEYS[part] ?? SECTION_KEYS[part as WatchTileSettingsSection] ?? [];
+  return all.filter((key) => Object.hasOwn(PAGE_STYLE_KEYS, key));
+}
+
+/** The parts only a kind can hold, never the whole page. */
+const KIND_ONLY_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["control", "tap"]);
+
+/** What a part's dot says and does. `own`: it is set at the level the settings
+ * are on, and a press takes it off again; else it only is not the default. */
+interface PartMark { own: boolean; title: string; back?: () => void }
+
+/** The mark of a part, or undefined for one with nothing to say: at its
+ * default, or following a wider level. */
+function partMark(host: TileSettingsHost, part: TileInspectorPart, changed: () => boolean): PartMark | undefined {
+  const title = partTitle(host, part).toLowerCase();
+  const reset = partResetEdit(host, part);
+  const styles = host.styles;
+  const keys = styles === undefined ? [] : partStyleKeys(part);
+  if (styles === undefined || keys.length === 0) {
+    if (!changed()) return undefined;
+    return { own: false, title: reset === undefined ? "Not the default" : `Put ${title} back to its default`,
+      ...(reset === undefined ? {} : { back: () => { host.endCoalesce(); commit(host, `reset:${part}`, reset); } }) };
+  }
+  const back = () => { host.endCoalesce(); styles.back(keys, reset ?? ((d) => d)); };
+  if (styles.here(keys)) {
+    const over = styles.over(keys);
+    return { own: true, title: over === undefined ? `Set here. Click to put ${title} back to its default` : `Set here. Click to follow ${over} again`, back };
+  }
+  // On a wider level each tile's own looks are not the level's.
+  if (styles.level !== "tile") return undefined;
+  // What comes from a wider level is not this one's to mark, unless the part
+  // holds more that is the tile's alone (a photo, a state's icon).
+  if (styles.follows(keys) && !(PART_KEYS[part] ?? []).some((key) => !keys.includes(key) && host.tile[key] !== undefined)) return undefined;
+  return changed() ? { own: false, title: `Put ${title} back to its default`, back } : undefined;
+}
+
+/** The parts Reset tile puts back. */
+const RESET_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>([...PICKED_PARTS, "arrange"]);
+
+/** Whether Reset tile, or Reset all on several tiles, has something to put
+ * back: a look set at the level, or one that is not the default. */
+export function tileLooksChanged(watchHost: TileSettingsHost): boolean {
+  const host = tileWordsHost(watchHost);
+  return pickedInspectorParts(host).groups.flatMap((g) => g.parts)
+    .some((p) => RESET_PARTS.has(p) && partMark(host, p, () => somePicked(host, () => watchTileInspectorPartChanged(host, p))) !== undefined);
+}
+
+/** A part's dot: green where it is set at this level, blue where it only is not
+ * the default. A press puts it back. */
+function markDot(host: TileSettingsHost, mark: PartMark | undefined): TemplateResult | typeof nothing {
+  if (mark === undefined) return nothing;
+  return mark.back === undefined ? html`<span class="ts-dot" title=${mark.title}></span>`
+    : html`<button type="button" class="ts-dot ts-dot-btn${mark.own ? " own" : ""}" title=${mark.title} aria-label=${mark.title} ?disabled=${host.busy} @click=${mark.back}></button>`;
+}
+
 /** A part's Reset while several tiles are picked: made per tile when it
  * runs, so each goes back to its own defaults (its kind's color and icon),
  * or undefined when no picked tile has one. With one tile, its own. */
 function partResetEdit(host: TileSettingsHost, part: TileInspectorPart): ((d: WatchPagesDocument) => WatchPagesDocument) | undefined {
-  if (host.picked === undefined) return watchTileInspectorPartReset(host, part);
+  // Built when it runs on a level, where it is made for every tile it reaches.
+  if (host.picked === undefined && host.styles === undefined) return watchTileInspectorPartReset(host, part);
   if (!somePicked(host, () => watchTileInspectorPartReset(host, part) !== undefined)) return undefined;
   return (d) => watchTileInspectorPartReset(host, part)?.(d) ?? d;
 }
@@ -1519,7 +1603,8 @@ function partBody(host: TileSettingsHost, part: TileInspectorPart, extras: TileS
     case "size":
       return extras.size?.body() ?? nothing;
     case "arrange":
-      return html`${extras.arrangeNote?.() ?? nothing}${renderArrangeSection(host, extras.arrangePicture, extras.arrangeLookPicture, extras.arrangePhoneModel, extras.arrangeStates, extras.arrangeBench)}`;
+      // Its parts move on one tile, whose layout the others then get.
+      return html`${extras.arrangeNote?.() ?? nothing}${renderArrangeSection(host.alone ?? host, extras.arrangePicture, extras.arrangeLookPicture, extras.arrangePhoneModel, extras.arrangeStates, extras.arrangeBench)}`;
     case "entity":
       return renderEntityShown(host, tileEntityId(host.tile));
     default:
@@ -1565,10 +1650,7 @@ function phonePart(part: TileInspectorPart): boolean {
  * its control after. */
 function renderTopPart(host: TileSettingsHost, part: TileInspectorPart, changed: boolean, extras: TileSettingsExtras): TemplateResult {
   const title = partTitle(host, part);
-  const reset = changed ? partResetEdit(host, part) : undefined;
-  const dot = !changed ? nothing : reset === undefined ? html`<span class="ts-dot" title="Not the default"></span>`
-    : html`<button type="button" class="ts-dot ts-dot-btn" title=${`Put ${title.toLowerCase()} back to its default`} aria-label=${`Put ${title.toLowerCase()} back to its default`} ?disabled=${host.busy}
-        @click=${() => { host.endCoalesce(); commit(host, `reset:${part}`, reset); }}></button>`;
+  const dot = markDot(host, partMark(host, part, () => changed));
   return html`<section class="ts-sec ts-top-part" data-part=${part} aria-label=${title}>
     <div class="ts-top-lab">${dot}<span>${title}</span></div>
     <fieldset class="ts-body ts-top-b" id=${`ts-body-${part}`} ?disabled=${host.busy} aria-label=${title}>${partBody(host, part, extras)}</fieldset>
@@ -1578,6 +1660,7 @@ function renderTopPart(host: TileSettingsHost, part: TileInspectorPart, changed:
 /** The blue dot and Reset a part's heading carries while it holds a value
  * of its own. */
 function partMarks(host: TileSettingsHost, part: TileInspectorPart, changed: boolean, title: string): TemplateResult {
+  if (host.styles !== undefined) return html`${markDot(host, partMark(host, part, () => changed))}`;
   const reset = changed ? partResetEdit(host, part) : undefined;
   return html`${changed ? html`<span class="ts-dot" title="Not the default"></span>` : nothing}${reset === undefined
     ? nothing
@@ -1627,9 +1710,11 @@ export const INSPECTOR_FOLD_MODULE = "tile-inspector";
  */
 function renderTopRows(host: TileSettingsHost, part: TileInspectorPart, changed: boolean, extras: TileSettingsExtras): TemplateResult {
   const title = partTitle(host, part);
-  const reset = changed ? partResetEdit(host, part) : undefined;
+  const mark = host.styles === undefined ? undefined : partMark(host, part, () => changed);
+  const reset = changed && host.styles === undefined ? partResetEdit(host, part) : undefined;
   return html`<section class="ts-sec ts-top-rows" data-part=${part} aria-label=${title}>
     <fieldset class="ts-body" id=${`ts-body-${part}`} ?disabled=${host.busy} aria-label=${title}>${partBody(host, part, extras)}</fieldset>
+    ${mark === undefined ? nothing : html`<span class="ts-top-mark">${markDot(host, mark)}</span>`}
     ${reset === undefined ? nothing : html`<button type="button" class="ts-sec-reset ts-top-reset" title=${`Put ${title.toLowerCase()} back to its defaults`} ?disabled=${host.busy}
       @click=${() => { host.endCoalesce(); commit(host, `reset:${part}`, reset); }}>Reset</button>`}
   </section>`;
@@ -1705,14 +1790,15 @@ export function renderTileInspector(watchHost: TileSettingsHost, extras: TileSet
   if (groups.length === 0 && hidden.size === 0) return extras.head ?? nothing;
   dropStaleTyping(host);
   // A part reads as changed while any picked tile holds a value there.
-  const changedOf = (p: TileInspectorPart) => somePicked(host, () => watchTileInspectorPartChanged(host, p, p === "size" && extras.size?.changed?.() === true));
+  const other = (p: TileInspectorPart) => somePicked(host, () => watchTileInspectorPartChanged(host, p, p === "size" && extras.size?.changed?.() === true));
+  const changedOf = (p: TileInspectorPart) => (host.styles === undefined ? other(p) : partMark(host, p, () => other(p)) !== undefined);
   const partsOf = (id: TileInspectorGroup): TileInspectorPart[] => groups.find((g) => g.group === id)?.parts ?? [];
   // The grey line for the parts left out while several tiles are picked.
   const leftNote = (ids: readonly TileInspectorGroup[]) => {
     const left = ids.flatMap((id) => hidden.get(id) ?? []);
     // Two parts may share a title (the icon and the icon's look): once.
     const titles = [...new Set(left.map((p) => partTitle(host, p)))];
-    return left.length === 0 ? nothing : html`<p class="hint keep ts-picked-off">${PICKED_HIDDEN_NOTE}: ${titles.join(", ")}.</p>`;
+    return left.length === 0 ? nothing : html`<p class="hint keep ts-picked-off">${host.styles === undefined || host.styles.level === "tile" ? PICKED_HIDDEN_NOTE : LEVEL_HIDDEN_NOTE}: ${titles.join(", ")}.</p>`;
   };
   const count = (parts: readonly TileInspectorPart[]) => {
     const n = parts.filter(changedOf).length;
@@ -1981,9 +2067,6 @@ const RESET_LOOK_KEYS: readonly string[] = [
   "labelFontSizeOverride", "labelFontWeight", "labelFontDesign", "labelShadow", "labelColorHex", "arrange",
 ];
 
-/** The sections whose values Reset tile puts back. */
-const RESET_SECTIONS: readonly WatchTileSettingsSection[] = ["icon", "text", "state", "border", "background"];
-
 /**
  * Reset tile's edit: the tile's look back to its kind's defaults in one
  * step. The icon and color as Default writes them, State, Border and
@@ -1998,14 +2081,6 @@ export function watchTileResetEdit(host: TileSettingsHost): (d: WatchPagesDocume
     for (const task of ["state", "border", "background"] as const) next = resetWatchTileTask(next, pageId, tileId, task);
     return look(next);
   };
-}
-
-/** Whether Reset tile would change how the tile looks: one of its sections
- * reads as changed, or the Arrangement holds an arrangement. */
-export function watchTileResettable(host: TileSettingsHost): boolean {
-  const sections = tileInspectorSections(host);
-  if (tileArrangeShown(host) && watchTileArrange(host.tile) !== undefined) return true;
-  return RESET_SECTIONS.some((s) => sections.includes(s) && watchTileSectionChanged(host, s));
 }
 
 /** Whether the tile shows an entity of Home Assistant's: not a spacer, a
@@ -2148,15 +2223,17 @@ function renderControl(host: TileSettingsHost): TemplateResult {
   const kind = tileKind(tileEntityId(tile));
   const control = watchTileControl(tile);
   const choices = watchTileControlChoices(kind);
+  const mixed = pickedMixed(host, watchTileControl);
   const pick = (value: string) => commit(host, "tileControl", (d) => setWatchTileControl(d, host.pageId, host.tileId, value));
   const note = isAndroidPlatform(host.platform)
     ? "The Android app draws this tile as a button for now."
     : watchTileControlNote(tile, host.hass.states[tileEntityId(tile)]);
+  const title = host.styles === undefined || host.styles.level === "tile" ? "This tile is" : "Each tile is";
   return html`${choices.length <= 3
-    ? segField("This tile is", control, choices.map((c) => [c.value, c.label] as [string, string]), pick, { def: WATCH_TILE_CONTROL_ABSENT })
-    : menuField("This tile is", watchChoiceMenu(choices, control), pick)}
-    <div class="hint ts-under">${watchTileControlHelp(kind, control)}</div>
-    ${note === undefined ? nothing : html`<div class="hint warn ts-under" role="status">${note}</div>`}`;
+    ? mixedRow(mixed, segField(title, mixed ? "" : control, choices.map((c) => [c.value, c.label] as [string, string]), pick, mixed || host.styles !== undefined ? {} : { def: WATCH_TILE_CONTROL_ABSENT }))
+    : menuField(title, mixedMenu(watchChoiceMenu(choices, control), mixed), pick)}
+    ${mixed ? nothing : html`<div class="hint ts-under">${watchTileControlHelp(kind, control)}</div>`}
+    ${note === undefined || mixed ? nothing : html`<div class="hint warn ts-under" role="status">${note}</div>`}`;
 }
 
 // ── the keys only the iPhone reads ──────────────────────────────────────
@@ -3257,7 +3334,7 @@ function aaField(
 function renderSingleTap(host: TileSettingsHost): TemplateResult | typeof nothing {
   const tap = watchSingleTapMenu(host.tile);
   return tap === undefined ? nothing
-    : menuField("Single tap", tap, (v) =>
+    : menuField("Single tap", mixedMenu(tap, pickedMixed(host, (t) => t["singleTapAction"] ?? null)), (v) =>
         commit(host, "singleTap", (d) => setWatchTileSingleTap(d, host.pageId, host.tileId, v === WATCH_DEFAULT_CHOICE ? null : v)));
 }
 
@@ -3269,16 +3346,16 @@ function renderAskRows(host: TileSettingsHost, label = "Ask before running"): Te
   const tile = host.tile;
   const a = watchTileActionSettings(tile);
   const ask = html`
-    ${checkField(label, a.askBeforeRunning.value, (on) =>
+    ${checkRow(label, a.askBeforeRunning.value, pickedMixed(host, (t) => watchTileActionSettings(t).askBeforeRunning.value), (on) =>
       commit(host, "askBeforeRunning", (d) => setWatchTileAskBeforeRunning(d, host.pageId, host.tileId, on)))}
     <div class="hint ts-under">${watchAskBeforeRunningNote(tile)}
-      ${a.askBeforeRunning.stored === undefined
+      ${a.askBeforeRunning.stored === undefined || host.styles !== undefined
         ? nothing
         : linkButton("Reset", "Remove this tile's own setting", () =>
             commit(host, "askBeforeRunning", (d) => setWatchTileAskBeforeRunning(d, host.pageId, host.tileId, null)))}</div>`;
   if (host.domainStyle === true) return ask;
   return html`${ask}
-    ${a.skipConditions.shown
+    ${a.skipConditions.shown && host.picked === undefined
       ? html`<div class="ts-stack">${segField<WatchSkipChoice>("Skip conditions", watchSkipChoice(a.skipConditions.value), WATCH_SKIP_CHOICES as [WatchSkipChoice, string][], (v) =>
           commit(host, "skipConditions", (d) => setWatchTileSkipConditions(d, host.pageId, host.tileId, watchSkipValue(v))))}</div>
           <div class="hint">Skip runs the automation's actions without checking its conditions first. Default follows ${settingPointer("automationTriggerSkipConditions", hostDeviceNoun(host))}, which skips them unless it is turned off.</div>`
@@ -4384,7 +4461,8 @@ function renderOnRows(host: TileSettingsHost, parts: readonly TileInspectorPart[
     const grey = row.off === true && !cellsLeft;
     const first = !marked.has(row.part);
     marked.add(row.part);
-    const mark = first && changedOf(row.part) ? html`<span class="ts-dot" title="Not the default"></span>` : nothing;
+    const mark = !first || !changedOf(row.part) ? nothing
+      : host.styles === undefined ? html`<span class="ts-dot" title="Not the default"></span>` : markDot(host, partMark(host, row.part, () => true));
     const toggle = () => { if (moreOpen) host.uiState.delete(rowMoreKey(row.id)); else host.uiState.set(rowMoreKey(row.id), true); host.requestUpdate(); };
     return html`<div class="ts-row ${row.off === true ? "off" : ""}" data-row=${row.id} data-part=${row.part} role="group" aria-label=${row.name}>
         <div class="ts-row-sw">${row.sw ?? nothing}</div>
@@ -5169,7 +5247,9 @@ export const tileSettingsStyles = css`
   .ts-top-look.has-photo .ts-top-part[data-part="icon"] { grid-template-columns: var(--ts-top-lab) minmax(0, 1fr); }
   @container insp (min-width: 760px) and (max-width: 859.98px) { .ts-top .ts-top-part[data-part="tap"] { grid-template-columns: auto minmax(0, 1fr); } }
   .ts-top-lab { display: flex; align-items: center; gap: 6px; min-height: 36px; font-size: 14px; font-weight: 500; color: var(--wa-ink); white-space: nowrap; }
-  button.ts-dot-btn { padding: 0; border: 0; cursor: pointer; }
+  button.ts-dot-btn { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; cursor: pointer; }
+  /* A dot is small to see and easy to press. */
+  button.ts-dot-btn::after { content: ""; position: absolute; inset: -11px; }
   button.ts-dot-btn:hover:not(:disabled) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ts-blue) 30%, transparent); }
   button.ts-dot-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   .ts-top fieldset.ts-top-b { min-width: 0; margin: 0; padding: 0; border: 0; gap: 4px; }
@@ -5324,6 +5404,7 @@ export const tileSettingsStyles = css`
      column, so they line up with the large parts above them. */
   .ts-top > .ts-sec.ts-top-rows { display: flex; align-items: flex-start; gap: 8px; padding: 0; border: 0; }
   .ts-top > .ts-top-rows > fieldset.ts-body { flex: 1 1 0; min-width: 0; margin: 0; padding: 0; border: 0; gap: 4px; --wa-lab: var(--ts-top-lab); }
+  .ts-top-mark { flex: none; display: grid; place-items: center; height: 32px; }
   .ts-top > .ts-top-rows .field { column-gap: 10px; }
   .ts-top > .ts-top-rows .ts-stack .field { display: grid; grid-template-columns: var(--wa-lab) minmax(0, 1fr); align-items: center; }
   .ts-top > .ts-top-rows .ts-stack .field.entity-field > :not(:first-child) { grid-column: 2; }

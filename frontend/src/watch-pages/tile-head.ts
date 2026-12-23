@@ -22,13 +22,10 @@ import {
   type TileInspectorPart,
   commit,
   tileHeadHasEntity,
-  tileInspectorParts,
   tileWordsHost,
   typed,
   typingField,
-  watchTileInspectorPartChanged,
   watchTileResetEdit,
-  watchTileResettable,
 } from "./tile-settings.js";
 import { arrangeStageParts } from "./arrange-model.js";
 import { type WatchPagePreviewInput, watchTileOneLookModel } from "./preview.js";
@@ -154,15 +151,6 @@ export function tileHeadPartRects(tile: WatchPageTile, cell: { width: number; he
   return { inset: stage.inset, parts };
 }
 
-/** How many of the tile's parts hold a value of their own: the count the
- * groups' headings add up to. */
-export function tileHeadChangedCount(watchHost: TileSettingsHost): number {
-  const host = tileWordsHost(watchHost);
-  return tileInspectorParts(host)
-    .flatMap((g) => g.parts)
-    .filter((p) => p !== "size" && watchTileInspectorPartChanged(host, p)).length;
-}
-
 // ── Copy look and Paste look ─────────────────────────────────────────────
 
 /** Where the copied look is kept: across tiles and pages, until the editor
@@ -218,8 +206,6 @@ function renderLookActions(host: TileSettingsHost): TemplateResult {
 
 /** What the page editor hands the head: what only it draws or does. */
 export interface TileHeadParts {
-  /** The way back to the page's settings. */
-  path?: TemplateResult | typeof nothing;
   /** Under the row: the group line, while the tile is in a group. */
   below?: TemplateResult | typeof nothing;
   /** The tile itself, drawn small at the head's left (the page editor's side
@@ -238,9 +224,9 @@ export interface TileFootParts {
 /**
  * The first row of the top card: the tile's Name (for a tile with a Text
  * section; empty shows the name the watch falls back to and stores no label),
- * how many parts are changed with Reset all, then the
- * actions. A tile with no
- * entity says what it is where a Name would not be. Inside a `.ts-root`, so
+ * then the actions. How much of it is changed, and Reset, are the Change row's
+ * over it (`editor-levels.ts`). A tile with no entity says what it is where a
+ * Name would not be. Inside a `.ts-root`, so
  * the editor lets the name's box go when the selection moves.
  */
 export function renderTileHead(watchHost: TileSettingsHost, parts: TileHeadParts): TemplateResult {
@@ -260,10 +246,8 @@ export function renderTileHead(watchHost: TileSettingsHost, parts: TileHeadParts
   }
   const what = tileHeadHasEntity(tile) ? nothing
     : html`<div class="ts-head-f ts-head-shows"><span class="ts-top-lab">Shows</span><span class="ts-head-none">${entityId === "" || kind === "spacer" || kind === "divider" ? "No entity" : tileKindLabel(kind)}</span></div>`;
-  const path = parts.path === undefined ? nothing : html`<div class="ts-head-path">${parts.path}${renderTileChanged(host)}</div>`;
   if (parts.picture !== undefined && parts.picture !== nothing) {
     return html`<div class="ts-head ts-root has-pic" role="group" aria-label="Tile">
-      ${path}
       <div class="ts-head-pic-row">
         <div class="ts-head-pic" data-tile-part="tile" aria-hidden="true">${parts.picture}</div>
         <div class="ts-head-fields">${name}${name === nothing ? what : nothing}</div>
@@ -273,7 +257,6 @@ export function renderTileHead(watchHost: TileSettingsHost, parts: TileHeadParts
   }
   return html`<div class="ts-head ts-root" role="group" aria-label="Tile">
     <div class="ts-head-row">
-      ${path}
       ${name}${name === nothing ? what : nothing}
     </div>
     ${parts.below ?? nothing}
@@ -281,9 +264,8 @@ export function renderTileHead(watchHost: TileSettingsHost, parts: TileHeadParts
 }
 
 /**
- * The last row of the top card, under its settings: how many parts are
- * changed with Reset all at the left, the tile's actions (Duplicate, Copy
- * look, Paste look, Delete) at the right. They act on the whole tile, so
+ * The last row of the top card, under its settings: the tile's actions
+ * (Duplicate, Copy look, Paste look, Delete). They act on the whole tile, so
  * they stand apart from the rows that set one thing.
  */
 export function renderTileFoot(watchHost: TileSettingsHost, parts: TileFootParts): TemplateResult {
@@ -297,25 +279,10 @@ export function renderTileFoot(watchHost: TileSettingsHost, parts: TileFootParts
   </div>`;
 }
 
-/** How many parts hold a value of their own, with Reset all: the head's
- * first row, at the right of the way back, where a look over the card
- * starts (the judges of 2026-12-17 missed it in the foot). */
-function renderTileChanged(host: TileSettingsHost): TemplateResult {
-  const resettable = watchTileResettable(host);
-  const n = tileHeadChangedCount(host);
-  if (n === 0 && !resettable) return html`<div class="ts-head-changed"></div>`;
-  return html`<div class="ts-head-changed">${n === 0 ? nothing : html`<i aria-hidden="true"></i><span>${n} changed</span>`}
-      <button type="button" class="link ts-reset-btn" ?disabled=${!resettable || host.busy}
-        title=${resettable ? "Put the icon, color, text, state, border, background and layout back to their defaults. The name, size, tap and when it shows stay. Undo brings them back." : "The tile's look is at its defaults"}
-        @click=${() => { host.endCoalesce(); commit(host, "resetTile", watchTileResetEdit(host)); }}>Reset all</button>
-    </div>`;
-}
-
 /* The head's rules: one row in the top card. */
 export const tileHeadStyles = css`
   .ts-head { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; background: none; }
   .ts-head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
-  .ts-head-path { flex: 1 1 100%; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .ts-head-f { display: grid; grid-template-columns: var(--ts-top-lab) minmax(0, 1fr); align-items: center; gap: 10px; flex: 1 1 320px; min-width: 0; }
   .ts-head .ts-head-f .ts-typing { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
   .ts-head .ts-head-f input[type=text] {
@@ -332,8 +299,7 @@ export const tileHeadStyles = css`
   .ts-head.has-pic .ts-head-f > .ts-top-lab { display: none; }
   .ts-head.has-pic .ts-head-f input[type=text] { height: 38px; font-size: 16px; font-weight: 650; }
   .ts-head-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; margin-left: auto; }
-  /* The foot: the card's last row, over a hair line, the count at the left
-     and the actions at the right. */
+  /* The foot: the card's last row, over a hair line. */
   .ts-head-side.ts-head-foot {
     justify-content: space-between; margin: 2px 0 0; padding-top: 12px; border-top: 1px solid var(--wa-line); min-width: 0;
   }
@@ -342,12 +308,4 @@ export const tileHeadStyles = css`
   .ts-head-acts > button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-height: 28px; padding: 0 10px; font-size: 12.5px; border: 1px solid var(--wa-line-strong); border-radius: 999px; }
   .ts-head-acts > button svg.ui-icon { width: 15px; height: 15px; }
   .ts-head-acts > button:disabled { opacity: .45; }
-  .ts-head-changed { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--wa-muted); white-space: nowrap; }
-  .ts-head-changed > i { width: 6px; height: 6px; border-radius: 50%; background: var(--ts-blue, var(--wa-hue-blue, #4c8dff)); }
-  button.link.ts-reset-btn {
-    margin-left: 4px; padding: 2px 4px; border: 0; background: none; font: inherit; font-size: 12px;
-    color: var(--ts-blue, var(--wa-hue-blue, #4c8dff)); cursor: pointer;
-  }
-  button.link.ts-reset-btn:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
-  button.link.ts-reset-btn:disabled { opacity: .45; cursor: default; }
 `;

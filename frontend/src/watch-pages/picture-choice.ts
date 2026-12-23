@@ -281,13 +281,15 @@ export function watchTryLabel(uiState: Map<string, unknown>, document?: WatchPag
  */
 export function tryTileEdit(host: TileSettingsHost, edit: (d: WatchPagesDocument) => WatchPagesDocument, label?: string): void {
   const document = host.document;
-  const ids = host.picked?.ids ?? [host.tileId];
+  const ids = host.styles?.ids ?? host.picked?.ids ?? [host.tileId];
   // The same try again (the focus a press gives the choice pointed at)
   // draws nothing new.
   const was = host.uiState.get(TRY_KEY) as Tried | undefined;
   if (label !== undefined && was?.document === document && was.label === label && was.tiles.size === ids.length
     && ids.every((id) => was.tiles.has(id.toUpperCase()))) return;
-  const next = acrossPicked(host, edit)(document);
+  const made = acrossPicked(host, edit)(document);
+  // On a wider level every tile it reaches shows what a click would leave.
+  const next = host.styles?.tried(made) ?? made;
   const tiles = new Map<string, WatchPageTile>();
   for (const id of ids) {
     const tile = watchTileIn(next, host.pageId, id);
