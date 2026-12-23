@@ -968,8 +968,8 @@ describe("the inspector with several tiles picked", () => {
     expect(picked).toContain(`<span class="thumb pe-thumb pe-tile-thumb"`);
     expect(picked).toContain(`<span class="nm-t">Smart Plug Dimmer</span></b><small><span class="kind">Light</span>`);
     expect(picked).toContain(`<span class="kind">Space</span>`);
-    // A second light has nowhere to go; the spacer copies.
-    expect(picked).toMatch(/class="pe-btn pe-picked-dup" \?disabled=false title=1 tile of 2 can be copied here; the rest cannot\./);
+    // A light copies as the spacer does.
+    expect(picked).toMatch(/class="pe-btn pe-picked-dup" \?disabled=false title=Duplicate 2 tiles/);
     expect(picked).toContain("<span>Duplicate 2 tiles</span>");
     expect(picked).toMatch(/class="pe-btn pe-danger pe-picked-del" \?disabled=false/);
     expect(picked).toContain("<span>Remove 2 tiles</span>");

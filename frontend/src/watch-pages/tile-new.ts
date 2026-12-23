@@ -594,14 +594,6 @@ export function watchAddableDomain(entityId: string): WatchAddableDomain | undef
   return route === undefined ? undefined : { domain, name: route.name, picker: route.picker };
 }
 
-/** The entity ids among `states` (in their order) that can still be added to
- * the page: an addable domain, and no tile on the page with that exact
- * `entityId`. */
-export function watchAddableEntityIds(page: WatchPage, states: Readonly<Record<string, unknown>>): string[] {
-  const onPage = new Set(watchPageTiles(page).map(tileEntityId));
-  return Object.keys(states).filter((id) => !onPage.has(id) && watchAddableDomain(id) !== undefined);
-}
-
 /**
  * The pages a go to page link (`pageLink`) or a peek link (`peekLink`) on
  * this page may point at, in stored order: every page but this one and the
@@ -1116,33 +1108,24 @@ export function newWatchTile(add: WatchTileAdd, page: WatchPage | undefined, opt
  * - `mapPage`: the page is a map page, which holds its Home map tile alone.
  * - `badItems`: the page's `items` is there but is not a list, so an add
  *   would lose it.
- * - `onPage`: the page already holds a tile for this entity.
+ * - `onPage`: the page holds this tile already, one of the few that may be on
+ *   a page once only (`watchOnceTile`).
  */
 export type WatchAddRefusal = "noPage" | "systemPage" | "smartPage" | "mapPage" | "badItems" | "onPage";
 
-/** Kinds that may sit on a page more than once (the phone checks nothing
- * for these). */
-const REPEATABLE_KINDS: ReadonlySet<string> = new Set([
-  "spacer",
-  "divider",
-  "page",
-  "show_page",
-  "assist",
-  "speak_message",
-  "http_action",
-  // The phone's status page add never checks for a repeat.
-  "status_page",
-  // A new id each, and the phone checks nothing (`duplicatesAllowed`).
-  "template",
-  "designer",
-  "music_hub",
-  "point_control",
-  // The tiles only the iPhone draws: a new id each.
-  "map",
-  "chart",
-  "text_field",
-  "web",
-]);
+/** The kinds a page holds one of each: Leaving, Hush, Lock Up and Home Check
+ * are about the whole house, so a second says and does the very same, and a
+ * Home map tile is a whole floor. Every other tile may be on a page as often as
+ * a person likes, the same device's too. */
+const ONCE_KINDS: ReadonlySet<string> = new Set(["house", "home_map"]);
+
+/** The tile that keeps another with this entity id off the page: there, and
+ * one a page holds once. A floor's id counts in any case. */
+export function watchOnceTile(page: WatchPage, entityId: string): WatchPageTile | undefined {
+  if (!ONCE_KINDS.has(tileKind(entityId))) return undefined;
+  const id = entityId.toUpperCase();
+  return watchPageTiles(page).find((t) => tileEntityId(t).toUpperCase() === id);
+}
 
 /** The first page with this id, system pages included, with its place. */
 function pageIndex(document: WatchPagesDocument, pageId: string): number {
@@ -1188,10 +1171,8 @@ export function watchAddEntityId(add: WatchTileAdd): string {
 /**
  * Whether a tile with this entity id can be added to the page, and if not
  * why (`WatchAddRefusal`): the page must exist, be no system page, no
- * smart page and no map page, and, for an entity tile, hold no tile with the same `entityId`
- * (compared exactly, as on the phone). Spacers, headers, page links and the
- * app's assist, speak, template, music hub, point control, HTTP action and
- * status page tiles may repeat. Undefined means it can.
+ * smart page and no map page, and hold no such tile when it is one a page
+ * holds once (`watchOnceTile`). Undefined means it can.
  */
 export function watchAddRefusal(document: WatchPagesDocument, pageId: string, entityId: string): WatchAddRefusal | undefined {
   const index = pageIndex(document, pageId);
@@ -1201,10 +1182,7 @@ export function watchAddRefusal(document: WatchPagesDocument, pageId: string, en
   if (isSmartWatchPage(page)) return "smartPage";
   if (isMapWatchPage(page)) return "mapPage";
   if (page.items !== undefined && !Array.isArray(page.items)) return "badItems";
-  if (!REPEATABLE_KINDS.has(tileKind(entityId)) && watchPageTiles(page).some((t) => t.entityId === entityId)) {
-    return "onPage";
-  }
-  return undefined;
+  return watchOnceTile(page, entityId) === undefined ? undefined : "onPage";
 }
 
 /**

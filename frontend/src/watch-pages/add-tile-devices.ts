@@ -1,7 +1,9 @@
 // Add a tile's devices: the home's rooms on their floors, the page's own room
 // first, and the answer to a search. Each device is a row with the tile's
 // symbol in its color, its name, and a plus, or a check once this visit has
-// added it; a click on a checked row takes the tile out again.
+// added it; a click on a checked row takes that tile out again. A device may be
+// on a page more than once: one that is there from before says so, and its plus
+// adds another.
 //
 // The search is a combobox over all of it. Enter adds the first match and
 // clears the search for the next one; with the arrow keys on a row, Enter adds
@@ -15,6 +17,7 @@ import { uiIcon } from "../ui-icons.js";
 import {
   type WatchAddCandidate,
   type WatchAddPool,
+  WATCH_ADD_ADDED_TEXT,
   WATCH_ADD_ON_PAGE_TEXT,
   WATCH_ADD_ROWS,
   WATCH_ADD_VIEW_WORDS,
@@ -38,7 +41,7 @@ import {
   watchAddUnavailable,
   watchPageRoom,
 } from "./add-tile-rooms.js";
-import { type AddOffer, type AddTileView, type AddTileViewHost, addOffer, addedHere, hideOffer, offerEvents, showOffer, takeOutEntity } from "./add-tile-visit.js";
+import { type AddOffer, type AddTileView, type AddTileViewHost, addOffer, addedHere, addedTileId, hideOffer, offerEvents, showOffer, takeOutAdded } from "./add-tile-visit.js";
 import { watchCameraRows, watchHiddenCameraIds } from "./camera-live.js";
 import { type AddTileHost, type TileSettingsHost, extendHost, hostDevice } from "./editor-host.js";
 import { parseTileColor, tileEntityId, tileInkColor, tileKind, tileKindLabel, watchPageTiles } from "./model.js";
@@ -71,33 +74,31 @@ function rowName(c: WatchAddCandidate): string {
   return watchEntityLabel(c.entityId, c.name === c.entityId ? undefined : c.name);
 }
 
-/** A device as something to add. On a page that has a tile of its name already
- * the new one says its room too. */
+/** A device as something to add. On a page that has another device's tile of its
+ * name already the new one says its room too. */
 function deviceOffer(host: AddTileHost, c: WatchAddCandidate): AddOffer {
   const name = rowName(c);
   return {
     key: c.entityId,
     label: name,
-    name,
     said: `Added ${name}.`,
     add: () => {
       const add = watchEntityAddFromHass(host.hass, c.entityId);
-      const taken = watchPageTiles(host.page).map((t) => (typeof t.customLabel === "string" ? t.customLabel : ""));
+      const taken = watchPageTiles(host.page).filter((t) => tileEntityId(t) !== c.entityId).map((t) => (typeof t.customLabel === "string" ? t.customLabel : ""));
       const own = watchAddRoomName(name, taken, c.area);
       return { kind: "entity", ...add, ...(own === name ? {} : { friendlyName: own }) };
     },
-    after: () => { if (tileKind(c.entityId) === "camera") detectNewCameraRatio(host, c.entityId); },
+    after: (tileId) => { if (tileKind(c.entityId) === "camera") detectNewCameraRatio(host, tileId); },
   };
 }
 
 /** A camera just added gets its ratio and size from its snapshot, as
  * Detect camera ratio in its Camera card does, as an undo step of its own.
  * A snapshot that does not load leaves the tile as it was added. */
-export function detectNewCameraRatio(host: AddTileHost, entityId: string): void {
-  const tile = watchPageTiles(host.page).find((t) => tileEntityId(t) === entityId);
-  const tileId = tile?.id;
-  if (typeof tileId !== "string") return;
-  const find = () => watchPageTiles(host.page).find((t) => t.id === tileId) ?? tile!;
+export function detectNewCameraRatio(host: AddTileHost, tileId: string): void {
+  const tile = watchPageTiles(host.page).find((t) => t.id === tileId);
+  if (tile === undefined) return;
+  const find = () => watchPageTiles(host.page).find((t) => t.id === tileId) ?? tile;
   const at = extendHost<AddTileHost, Pick<TileSettingsHost, "tileId" | "tile">>(host, { tileId: () => tileId, tile: find });
   void detectCameraRatio(at as unknown as TileSettingsHost, tileId);
 }
@@ -136,18 +137,18 @@ export interface AddDevices {
   options: readonly Option[];
   /** The option the arrow keys are on, or -1. */
   at: number;
-  onPage: ReadonlySet<string>;
+  /** The devices this visit added: a click on one takes its tile out. */
+  added: ReadonlySet<string>;
   body: TemplateResult;
 }
 
-/** A search's rows over the devices left to add and the page's own, ranked
- * as one list. Made again only when the pool or the search changes. */
+/** A search's rows over the devices, ranked. Made again only when the pool or the search changes. */
 const answers = new WeakMap<WatchAddPool, { query: string; kind: string; room: string | undefined; rows: WatchAddCandidate[] }>();
 
 function answerOf(pool: WatchAddPool, query: string, kind: string, room: string | undefined): WatchAddCandidate[] {
   const held = answers.get(pool);
   if (held !== undefined && held.query === query && held.kind === kind && held.room === room) return held.rows;
-  const rows = watchAddResults([...pool.candidates, ...pool.onPage], query, kind, room);
+  const rows = watchAddResults(pool.candidates, query, kind, room);
   answers.set(pool, { query, kind, room, rows });
   return rows;
 }
@@ -188,8 +189,8 @@ function toldApart(rows: readonly WatchAddCandidate[]): Map<string, string> {
 export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (searching: boolean) => string | undefined): AddDevices {
   const tiles = watchPageTiles(host.page);
   const onPage = new Set(tiles.map(tileEntityId));
-  const keep = new Set(addedHere(host, view).map((a) => a.entityId));
-  const pool = view.cache.poolFor({ hass: host.hass, onPage, keep, hidden: hiddenCameras(host) });
+  const added = new Set(addedHere(host, view).map((a) => a.entityId));
+  const pool = view.cache.poolFor({ hass: host.hass, onPage, hidden: hiddenCameras(host) });
   view.pageRoom ??= watchPageRoom(host.page, host.hass) ?? null;
   const roomId = view.pageRoom ?? undefined;
   const area = roomId === undefined ? undefined : host.hass.areas?.[roomId]?.name ?? undefined;
@@ -199,19 +200,20 @@ export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (sear
 
   const row = (c: WatchAddCandidate, under: string | undefined): TemplateResult => {
     const id = optionId(c.entityId);
-    const there = onPage.has(c.entityId);
+    const there = added.has(c.entityId);
+    const before = !there && onPage.has(c.entityId) ? WATCH_ADD_ON_PAGE_TEXT : undefined;
     const hl = view.highlighted === id;
     const name = rowName(c);
     const gone = watchAddUnavailable(states[c.entityId]);
-    const label = [name, tileKindLabel(tileKind(c.entityId)), searching ? c.area : undefined, gone, there ? WATCH_ADD_ON_PAGE_TEXT : undefined].filter(Boolean).join(", ");
-    const on = offerEvents(host, view, () => deviceOffer(host, c), () => watchPageTiles(host.page).some((t) => tileEntityId(t) === c.entityId), () => pressDevice(host, view, c));
-    const second = gone === undefined ? under : under === undefined ? gone : `${gone} · ${under}`;
+    const label = [name, tileKindLabel(tileKind(c.entityId)), searching ? c.area : undefined, gone, there ? WATCH_ADD_ADDED_TEXT : before].filter(Boolean).join(", ");
+    const on = offerEvents(host, view, () => deviceOffer(host, c), () => addedTileId(host, view, c.entityId) !== undefined, () => pressDevice(host, view, c));
+    const second = [gone, before, under].filter(Boolean).join(" · ");
     return html`<button type="button" role="option" tabindex="-1" id=${id} class="at-row ${hl ? "hl" : ""} ${there ? "on" : ""} ${gone === undefined ? "" : "gone"}"
       aria-selected=${there ? "true" : "false"} aria-label=${label} title=${`${name}${c.area ? `, ${c.area}` : ""} (${c.entityId})`}
       @mousedown=${(e: MouseEvent) => e.preventDefault()}
       @pointerdown=${on.down} @pointermove=${on.move} @pointerleave=${on.leave} @click=${on.click}>
       ${tileChip(host, c)}
-      <span class="at-row-t"><span class="at-row-name">${name}</span>${second === undefined ? nothing : html`<span class="at-row-sub">${second}</span>`}</span>
+      <span class="at-row-t"><span class="at-row-name">${name}</span>${second === "" ? nothing : html`<span class="at-row-sub">${second}</span>`}</span>
       <span class="at-mark" aria-hidden="true">${uiIcon(there ? "check" : "plus")}</span>
     </button>`;
   };
@@ -275,10 +277,10 @@ export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (sear
   const leftOut = watchLeftOutText(pool.leftOut, hostDevice(host));
   const body = html`<section class="at-devs">
     <div role="listbox" id="at-listbox" aria-multiselectable="true" aria-label=${WATCH_ADD_VIEW_WORDS.devices}>${list}</div>
-    ${empty && hint(searching) !== "" ? html`<div class="at-empty">${hint(searching) ?? watchAddEmptyText(view.query, view.kind, pool.candidates.length, [], pool.onPage.length, hostDevice(host))}</div>` : nothing}
+    ${empty && hint(searching) !== "" ? html`<div class="at-empty">${hint(searching) ?? watchAddEmptyText(view.query, view.kind, pool.candidates.length, hostDevice(host))}</div>` : nothing}
     ${leftOut === undefined || searching ? nothing : html`<div class="at-muted at-left-out">${leftOut}</div>`}
   </section>`;
-  return { searching, results, pool, options, at, onPage, body };
+  return { searching, results, pool, options, at, added, body };
 }
 
 /** A press on a device's row: added, or taken out again when this visit added
@@ -286,7 +288,8 @@ export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (sear
 function pressDevice(host: AddTileViewHost, view: AddTileView, c: WatchAddCandidate): void {
   // The page as it is now, not as drawn: a second click on a row before it was
   // drawn as added finds it there.
-  if (watchPageTiles(host.page).some((t) => tileEntityId(t) === c.entityId)) takeOutEntity(host, view, c.entityId, rowName(c));
+  const id = addedTileId(host, view, c.entityId);
+  if (id !== undefined) takeOutAdded(host, view, id, c.entityId);
   else addOffer(host, view, deviceOffer(host, c));
 }
 
@@ -309,7 +312,7 @@ function rootOf(target: EventTarget | null): ShadowRoot | undefined {
 /** The search and the kind filter. `kinds` is the first kind the search finds
  * besides devices, and whether it comes before them. */
 export function renderAddSearch(host: AddTileViewHost, view: AddTileView, devices: AddDevices, kinds: { first: boolean; press: (() => void) | undefined }): TemplateResult {
-  const { searching, results, options, at, onPage, pool } = devices;
+  const { searching, results, options, at, added, pool } = devices;
   const change = (query: string, kind: string) => {
     hideOffer(host, view);
     Object.assign(view, { query, kind, shown: 0, highlighted: undefined, note: undefined });
@@ -323,7 +326,7 @@ export function renderAddSearch(host: AddTileViewHost, view: AddTileView, device
     if (next === undefined) return;
     view.highlighted = next.id;
     view.quiet = undefined;
-    if ("c" in next && !onPage.has(next.c.entityId)) showOffer(host, view, deviceOffer(host, next.c));
+    if ("c" in next && !added.has(next.c.entityId)) showOffer(host, view, deviceOffer(host, next.c));
     else hideOffer(host, view);
     host.requestUpdate();
     revealOption(root);
@@ -336,7 +339,7 @@ export function renderAddSearch(host: AddTileViewHost, view: AddTileView, device
       return;
     }
     if (!searching) return;
-    const open = watchAddFirstOpen(results, onPage);
+    const open = watchAddFirstOpen(results, added);
     if (kinds.press !== undefined && (kinds.first || open < 0)) {
       kinds.press();
       return;

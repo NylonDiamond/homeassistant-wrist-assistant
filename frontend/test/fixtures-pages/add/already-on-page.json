@@ -1,5 +1,5 @@
 {
-  "name": "An entity already on the page is not added again",
+  "name": "A whole-house tile already on the page is not added again",
   "page": {
     "themeOverride": "neonLagoon",
     "items": [
@@ -21,14 +21,14 @@
         "cameraFillOffsetX": 0,
         "cameraFillOffsetY": 0,
         "colSpan": 6,
-        "color": "#FFC145",
+        "color": "#12B5AD",
         "colorOpacity": 1,
-        "customLabel": "Porch Lamp",
+        "customLabel": "Hush",
         "effectActiveOnly": false,
-        "entityId": "light.porch_lamp",
+        "entityId": "house.hush",
         "gridCol": 0,
         "gridRow": 0,
-        "icon": "lightbulb",
+        "icon": "speaker.slash.fill",
         "iconShadow": false,
         "iconTapAnimation": "replace",
         "id": "C3A0E000-0000-4000-8000-000000000001",
@@ -58,9 +58,7 @@
   },
   "add": {
     "kind": "entity",
-    "entityId": "light.porch_lamp",
-    "friendlyName": "Porch",
-    "picker": "light"
+    "entityId": "house.hush"
   },
   "ids": [],
   "expected": null

@@ -19,7 +19,7 @@ import type { AddTileHost } from "./editor-host.js";
 import { type PlacedWatchTile, type WatchPage, type WatchPageTile, type WatchPagesDocument, tileEntityId, watchPageTiles } from "./model.js";
 import { endPageTry, tryPageEdit } from "./page-settings.js";
 import type { WatchPagePreviewInput } from "./preview.js";
-import { type WatchTileAdd, addNewWatchTile, newWatchTile, watchAddEntityId, watchAddRefusal } from "./tile-new.js";
+import { type WatchTileAdd, addNewWatchTile, newWatchTile, watchAddEntityId, watchAddRefusal, watchOnceTile } from "./tile-new.js";
 
 export type LinkKind = "pageLink" | "peekLink";
 /** Which list is open under the kind buttons: pages to link to, the
@@ -173,6 +173,13 @@ export function addedHere(host: AddTileHost, view: AddTileView): { id: string; e
   });
 }
 
+/** The tile this visit added for an entity, the last one when there are more:
+ * the one a second click takes out. The page may hold others for it, which were
+ * there before. */
+export function addedTileId(host: AddTileHost, view: AddTileView, entityId: string): string | undefined {
+  return addedHere(host, view).filter((a) => a.entityId === entityId).pop()?.id;
+}
+
 export function sayWhy(host: AddTileHost, view: AddTileView, text: string): void {
   view.note = { text, document: host.document };
   host.requestUpdate();
@@ -189,7 +196,7 @@ export interface AddOffer {
   label: string;
   /** What the bar says once it is there. */
   said: string;
-  /** Its name in "is already on this page". */
+  /** Its name in "is already on this page", for a tile a page holds once. */
   name?: string | undefined;
   after?: (tileId: string) => void;
 }
@@ -237,21 +244,26 @@ export function addOffer(host: AddTileViewHost, view: AddTileView, offer: AddOff
   return true;
 }
 
-/** Take the tile this visit added for an entity off the page again. One that
- * was there before stays, with all that is set on it: it is picked, so the
- * person sees where it is. `name` is what it is called, `key` its row or
- * card. */
-export function takeOutEntity(host: AddTileViewHost, view: AddTileView, entityId: string, name: string, key = entityId): void {
-  hideOffer(host, view);
-  const id = watchPageTiles(host.page).find((t) => tileEntityId(t) === entityId)?.id;
+/** A press on a card whose tile a page holds once, while it is there: taken
+ * out when this visit added it. One that was there before stays, with all that
+ * is set on it: it is picked, so the person sees where it is. */
+export function takeOutOnce(host: AddTileViewHost, view: AddTileView, offer: AddOffer): void {
+  const id = watchOnceTile(host.page, watchAddEntityId(offer.add()))?.id;
   if (typeof id !== "string") return;
   if (!addedHere(host, view).some((a) => a.id === id)) {
-    view.quiet = key;
+    hideOffer(host, view);
+    view.quiet = offer.key;
     host.selectTile(id);
     host.reveal?.(id);
-    sayWhy(host, view, watchAddRefusalText("onPage", name));
+    sayWhy(host, view, watchAddRefusalText("onPage", offer.name ?? offer.label));
     return;
   }
+  takeOutAdded(host, view, id, offer.key);
+}
+
+/** Take a tile this visit added off the page again. `key` is its row or card. */
+export function takeOutAdded(host: AddTileViewHost, view: AddTileView, id: string, key: string): void {
+  hideOffer(host, view);
   if (host.busy) {
     sayWhy(host, view, WATCH_ADD_BUSY_TEXT);
     return;
@@ -320,7 +332,7 @@ function leaveOffer(host: AddTileHost, view: AddTileView): void {
 }
 
 /** The handlers of a row or a card that adds. `press` is the click itself: the
- * add, or taking the tile out again when it is on the page (`there`). */
+ * add, or taking the tile out again while a click does that (`there`). */
 export function offerEvents(host: AddTileViewHost, view: AddTileView, offer: () => AddOffer, there: () => boolean, press: () => void) {
   return {
     down: (e: PointerEvent) => {

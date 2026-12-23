@@ -41,7 +41,7 @@ const HOME = {
 } as unknown as AddRoomsHome;
 
 const states = Object.fromEntries(Object.keys(HOME.entities ?? {}).map((entity_id) => [entity_id, { entity_id, state: "on", attributes: {}, last_changed: "", last_updated: "" }]));
-const poolOf = (home: AddRoomsHome) => new WatchAddListCache().poolFor({ hass: { ...home, states } as never, onPage: new Set(), keep: new Set() }).candidates;
+const poolOf = (home: AddRoomsHome) => new WatchAddListCache().poolFor({ hass: { ...home, states } as never, onPage: new Set() }).candidates;
 const ids = (room: { rows: readonly { entityId: string }[] } | undefined) => room?.rows.map((c) => c.entityId);
 const pageOf = (name: string, entities: string[] = []) => ({ id: "P", name, items: entities.map((entityId, i) => ({ id: `T${i}`, entityId })) }) as unknown as WatchPage;
 
