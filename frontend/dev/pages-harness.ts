@@ -2267,6 +2267,13 @@ window.__harness = {
   send: (message) => elsewhere.sendMessagePromise(message),
   connect,
   hass: makeHass,
+  /** Take entities out of Home Assistant, as if they were deleted there. */
+  forget(...ids: string[]) {
+    const left = <T>(of: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(of).filter(([id]) => !ids.includes(id)));
+    states = left(states);
+    registries = { ...registries, entities: left(registries.entities ?? {}) };
+    if (editor !== undefined) editor.hass = makeHass();
+  },
   shownWatch,
   owners: OWNERS,
   ticks: () => ticks,

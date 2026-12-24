@@ -772,6 +772,46 @@ def add_all(e: Editor) -> None:
         e.say(False, line)
 
 
+def gone(e: Editor) -> None:
+    """Devices Home Assistant does not have any more: tag, line and card."""
+    p = e.page
+    e.say(not e.there(".pe-gone-line") and not e.there(".pe-gone-tag"), "something is said to be gone")
+    e.js("window.__harness.forget(...a)", [SHELF, TV])
+    e.wait(600)
+    e.shot("two gone")
+    e.say("2 tiles are not in Home Assistant" in e.at(".pe-gone-line").inner_text(), "the line does not count them")
+    e.say(p.locator("wa-page-editor .pe-gone-tag").count() == 2, "not two tags")
+    e.at(".pe-gone-line").click()
+    e.wait()
+    first = e.js("w.ed().selectedTileId")
+    e.say(e.there(".pe-gone-card"), "no card in the settings")
+    e.shot("the first")
+    e.at(".pe-gone-line").click()
+    e.wait()
+    e.say(e.js("w.ed().selectedTileId") != first, "the line does not go on to the next")
+    e.at(".pe-gone-line").click()
+    e.wait()
+    with e.one_step("Pick another"):
+        e.at(".pe-gone-pick").click()
+        e.wait(600)
+        e.say(e.there(".ts-entity-pick .ent-box.open"), "Pick another opens no list")
+        p.keyboard.type("desk lamp")
+        e.wait()
+        e.shot("pick another")
+        p.keyboard.press("Enter")
+        e.wait()
+    e.say(DESK in e.entities() and SHELF not in e.entities(), "the tile shows no other device")
+    e.say("1 tile is not in Home Assistant" in e.at(".pe-gone-line").inner_text(), "the line still counts two")
+    e.at(".pe-gone-line").click()
+    e.wait()
+    with e.one_step("Remove"):
+        e.at(".pe-gone-del").click()
+        e.wait()
+    e.say(not e.there(".pe-gone-line") and not e.there(".pe-gone-card"), "it still says something is gone")
+    for line in e.errors:
+        e.say(False, line)
+
+
 def settings_up(e: Editor) -> None:
     """On a phone a drag leaves the settings as a bar at the foot, with Edit."""
     if e.there(".pe-sheet-edit"):
@@ -786,7 +826,7 @@ def open_sheet(e: Editor) -> None:
         e.wait(450)
 
 
-WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, slider_edge, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page, new_page_rows, versions, versions_board, add_all]
+WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, slider_edge, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page, new_page_rows, versions, versions_board, add_all, gone]
 # The walks that open another page than Lounge, or the Pages tab.
 OPENS = {"special_tiles": {"iphone": "page=iPhone extras", "watch": "page=Special tiles"}, "auto_page": {"watch": "page=Openings"}, "new_page": {"iphone": "board"}, "new_page_rows": {"iphone": "board"}, "versions_board": {"iphone": "board"}}
 SEES = {"new_page": "wa-all-pages button", "new_page_rows": "wa-all-pages button", "versions_board": "wa-all-pages button", "auto_page": "wa-page-editor .pe-canvas"}

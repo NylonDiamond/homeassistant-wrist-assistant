@@ -104,6 +104,7 @@ import { renderLibraryWaitOuts } from "../move-wait-out.js";
 import { type LinkDevice, hasBothKinds, kindWord, linkDevicesOf, pictureOwnerId } from "./devices.js";
 import { renderPageRowPicture } from "../library/row-picture.js";
 import { copyToKindLabel, otherKind } from "./copy-to-kind.js";
+import { entityGone, renderGoneCard } from "./gone-tiles.js";
 import { PAGE_VERSIONS_WORDS, PageVersionsDialog } from "./page-versions.js";
 import { CopyToKindDialogs } from "./copy-to-kind-dialog.js";
 import { pageEntityIds, pageShareFileName, pageShareText } from "./page-share.js";
@@ -2986,7 +2987,7 @@ export class WaPageEditor extends LitElement {
     }
     if (tile !== undefined) {
       return html`
-        <div class="insp-body pe-tile-body" data-help=${this.helpOn ? "on" : "off"}>${this.renderTileTop(page, tile)}${this.levels.render(page, this.renderSizeRow(page, [tileIdOf(tile)]))}${this.renderTileCard(page, tile, renderTileStrip(this, page, tile, pages, true, true))}</div>`;
+        <div class="insp-body pe-tile-body" data-help=${this.helpOn ? "on" : "off"}>${this.renderTileTop(page, tile)}${this.renderGone(page, tile)}${this.levels.render(page, this.renderSizeRow(page, [tileIdOf(tile)]))}${this.renderTileCard(page, tile, renderTileStrip(this, page, tile, pages, true, true))}</div>`;
     }
     // The page's own view has no head of its own, as a tile's has none: its
     // first card is the page (`renderPageCards`).
@@ -3506,6 +3507,32 @@ export class WaPageEditor extends LitElement {
       })}
       ${this.gestures.renderResizeLoss(tile)}
     </div>`;
+  }
+
+  /** The card for a tile whose device Home Assistant does not have
+   * (`gone-tiles.ts`). */
+  private renderGone(page: WatchPage, tile: WatchPageTile): TemplateResult | typeof nothing {
+    const entityId = tileEntityId(tile);
+    if (!entityGone(this.hass, entityId)) return nothing;
+    return renderGoneCard({ entityId, off: this.busy || this.editingOff(page), pick: () => this.changeDevice(), remove: () => this.deleteTile(tileIdOf(tile)) });
+  }
+
+  /** Go to a tile and its own settings, from a line that speaks of it. */
+  goToTile(id: string): void {
+    this.addTileOpen = false;
+    this.selectTile(id);
+    this.levels.pick("tile");
+    this.revealTile = true;
+  }
+
+  /** The picked tile's Device row, opened to pick another. */
+  private changeDevice(): void {
+    if (this.stacked) this.sheetFull = true;
+    void this.updateComplete.then(() => {
+      const row = this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-entity-pick");
+      row?.scrollIntoView({ block: "center" });
+      row?.querySelector<HTMLElement>(".ent-pick")?.click();
+    });
   }
 
   /** The tile's Quick menu under Interaction (`wa-tile-quick-menu`): the
