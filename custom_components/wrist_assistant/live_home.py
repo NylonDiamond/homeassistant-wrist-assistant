@@ -541,8 +541,8 @@ class Home:
 
     def timers(self) -> list[Row]:
         """The timers a cook sets; those that only serve an automation when
-        there are no others."""
-        rows = self.of("timer")
+        there are no others. One that runs comes first, then a paused one."""
+        rows = sorted(self.of("timer"), key=lambda row: {"active": 0, "paused": 1}.get(row["state"], 2))
         return [row for row in rows if not has_word(name_text(row), _NOT_A_TIMER)] or rows
 
     def people(self) -> list[Row]:

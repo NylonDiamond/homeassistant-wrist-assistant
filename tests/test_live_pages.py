@@ -301,6 +301,15 @@ def test_a_routine_that_opens_things_never_names_a_lock(lib) -> None:
     assert bedroom["live"]["with"]["shades"] == []
 
 
+def test_the_kitchen_shows_the_timer_that_runs(lib) -> None:
+    home = _of(
+        lib, thing("timer.a", "Eggs", None, "paused"), thing("timer.b", "Oven", None, "idle"),
+        thing("timer.c", "Pasta", None, "active"), thing("todo.shopping", "Shopping", None, "2"),
+    )
+    shown = [tile["entityId"] for tile in _page(lib, home, "kitchen", "iphone")["items"] if tile["entityId"].startswith("timer.")]
+    assert shown == ["timer.c", "timer.a"]
+
+
 def test_a_cars_place_is_found_among_the_diagnostic_ones(lib) -> None:
     """Home Assistant calls every tracker diagnostic by itself."""
     rows, states = mock_home()
