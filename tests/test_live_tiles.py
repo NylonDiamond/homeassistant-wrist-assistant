@@ -81,8 +81,8 @@ _CASES = json.loads(
 def test_an_entity_has_the_panels_faces(case: dict) -> None:
     entity, found = case["entity"], case.get("found", [])
     first = lt.first_face(entity, found)
-    assert (first["id"] if first else "") == case["first"]
-    fits = [face["id"] for face in lt.TABLE["faces"] if lt.face_fits(face, entity, found)]
+    assert (first or "") == case["first"]
+    fits = [face for face in lt.FACES if lt.face_fits(face, entity, found)]
     assert sorted(fits) == sorted(case["faces"])
 
 
@@ -110,9 +110,9 @@ def test_a_new_live_tile_is_the_panels(case: dict) -> None:
 
 
 def test_a_stored_face_goes_by_the_kind_alone() -> None:
-    assert lt.tile_face(_live("1", "light.a"))["id"] == "light"
-    assert lt.tile_face(_live("1", "cover.a", {"face": "lock"}))["id"] == "lock"
-    assert lt.tile_face(_live("1", OWN, {"face": "room"}))["id"] == "room"
+    assert lt.tile_face(_live("1", "light.a")) == "light"
+    assert lt.tile_face(_live("1", "cover.a", {"face": "lock"})) == "lock"
+    assert lt.tile_face(_live("1", OWN, {"face": "room"})) == "room"
     for tile in (
         _tile("1", "light.a"),
         _live("1", "siren.a"),
@@ -334,10 +334,10 @@ def test_new_tiles_refused(hass, ask) -> None:
 def test_every_new_live_tile_is_one_that_works() -> None:
     for face in lt.TABLE["faces"]:
         for device, size in face["size"].items():
-            assert lt.size_fits(face, device, *size["first"]), (face["id"], device)
+            assert lt.size_fits(face["id"], device, *size["first"]), (face["id"], device)
     for face in lt.faces_without_entity():
-        tile = nt.new_face_tile(face["id"], "a", "b", "watch", {"id": "k", "name": "Kitchen"})
-        assert lt.tile_face(tile) is face
+        tile = nt.new_face_tile(face, "a", "b", "watch", {"id": "k", "name": "Kitchen"})
+        assert lt.tile_face(tile) == face
 
 
 def test_the_limits_are_the_consts() -> None:
