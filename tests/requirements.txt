@@ -1,4 +1,6 @@
 pytest>=8.0
+# Runs several test files at once (scripts/test.sh).
+pytest-xdist>=3.6
 requests>=2.31
 websockets>=13.0
 # The client certificate tests make a real .p12 and check the sealed box.

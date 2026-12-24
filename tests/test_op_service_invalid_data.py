@@ -31,13 +31,14 @@ import secrets
 import time
 from collections.abc import Callable
 
+import pytest
 import requests
 
 WA_PROTOCOL_VERSION = 2
 
 # A todo entity to target. The illegal call is rejected at schema validation
-# before the entity is even resolved, so this only needs to be a plausible id;
-# the valid-data control call uses the read-only get_items service against it.
+# before the entity is even resolved, so this only needs to be a plausible id.
+# The valid-data control call needs a list that exists, so it asks the instance.
 TODO_ENTITY = "todo.watch"
 
 
@@ -105,13 +106,22 @@ def test_invalid_service_data_returns_400(
 
 
 def test_valid_service_data_not_rejected(
-    base_url: str, register_secret: Callable[..., bytes]
+    base_url: str, session: requests.Session, register_secret: Callable[..., bytes]
 ) -> None:
     """Control: well-formed data must not be caught by the new 400 branch.
 
     A read-only ``todo.get_items`` call (no mutation) proves the vol.Invalid
     catch doesn't over-trigger on valid input.
     """
+    states = session.get(f"{base_url}/api/states", timeout=10).json()
+    todo_lists = sorted(
+        s["entity_id"]
+        for s in states
+        if s["entity_id"].startswith("todo.") and s["state"] != "unavailable"
+    )
+    if not todo_lists:
+        pytest.skip("this instance has no to-do list")
+
     watch_id = f"watch-{secrets.token_hex(8)}"
     secret = register_secret(
         watch_id, label="pytest op_service invalid-data regression"
@@ -119,7 +129,7 @@ def test_valid_service_data_not_rejected(
 
     body = (
         '{"domain": "todo", "service": "get_items", '
-        f'"entity_id": "{TODO_ENTITY}", "return_response": true}}'
+        f'"entity_id": "{todo_lists[0]}", "return_response": true}}'
     ).encode("utf-8")
 
     r = _call_service(base_url, watch_id, secret, body)
