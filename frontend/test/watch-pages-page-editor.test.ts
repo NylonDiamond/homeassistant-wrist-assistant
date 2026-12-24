@@ -575,6 +575,7 @@ describe("the stage's quiet tiles", () => {
   } as unknown as WatchPagesDocument;
   const STATES = {
     "switch.left": { entity_id: "switch.left", state: "off", attributes: {} },
+    "light.bottom": { entity_id: "light.bottom", state: "on", attributes: {} },
     "sun.sun": { entity_id: "sun.sun", state: "below_horizon", attributes: {} },
   };
 

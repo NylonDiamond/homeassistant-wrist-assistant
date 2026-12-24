@@ -39,6 +39,24 @@ export interface AddRooms {
   none: AddRoom | undefined;
 }
 
+/** The domains a room page starts ticked, and a room's Add all adds: the things
+ * a page is for tapping. */
+export const ROOM_CONTROL_DOMAINS: ReadonlySet<string> = new Set([
+  "light", "switch", "input_boolean", "fan", "cover", "lock", "climate", "media_player", "scene", "script",
+]);
+
+/** Whether an entity is one a person sees: not hidden, not a config or
+ * diagnostic entity. */
+export function roomShows(home: Pick<HassLike, "entities"> | undefined, entityId: string): boolean {
+  const reg = home?.entities?.[entityId];
+  return reg?.hidden !== true && (reg?.entity_category ?? null) === null;
+}
+
+/** What a room's Add all adds: its controls that are not on the page yet. */
+export function watchAddRoomControls(room: AddRoom, home: Pick<HassLike, "entities">, onPage: ReadonlySet<string>): WatchAddCandidate[] {
+  return room.rows.filter((c) => ROOM_CONTROL_DOMAINS.has(c.entityId.slice(0, c.entityId.indexOf("."))) && roomShows(home, c.entityId) && !onPage.has(c.entityId));
+}
+
 /** The title over the devices in no room, and over the rooms on no floor
  * in a home that has floors. */
 export const WATCH_ADD_NO_ROOM = "In no room";

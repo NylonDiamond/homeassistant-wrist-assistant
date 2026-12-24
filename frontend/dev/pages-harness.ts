@@ -32,6 +32,8 @@ import "../src/watch-menus/menu-editor.js";
 import "../src/watch-rooms/rooms-editor.js";
 import type { HassEntityState, HassLike, OwnerSummary } from "../src/ha-api.js";
 import { makeIconProvider } from "../src/icons.js";
+import { dismissLater, laterToast, onLaterChange, undoLater } from "../src/delete-later.js";
+import { notePageVersions } from "../src/library/client.js";
 import type { IconProvider } from "../src/renderer.js";
 // The phone's menus as the app's tests write them, for `?menus`.
 import menusConfigured from "../test/fixtures-menus/02-configured.json";
@@ -83,6 +85,7 @@ const CMD = {
   cloudStatus: "cloud/status",
   // New page: a room laid out by Home Assistant (`ready_page.py`).
   readyPage: "wrist_assistant/ready_page/build",
+  readyChoices: "wrist_assistant/ready_page/choices",
   // Rooms (`?rooms`): the area registry and the room sensor's states.
   areas: "config/area_registry/list",
   historyPeriod: "history/history_during_period",
@@ -1163,6 +1166,9 @@ const SCHEMAS: Record<string, { fields: Record<string, FieldType>; optional?: Re
     fields: { item_id: "str", edit_id: "str", base_revision: "int" },
     optional: { page: "dict", styles: "dict", tiles: "list", add: "list", remove: "list" }, admin: false,
   },
+  [`${LIB}/page/versions`]: { fields: { item_id: "str" }, admin: false },
+  [`${LIB}/page/version`]: { fields: { item_id: "str", version_id: "str" }, admin: false },
+  [`${LIB}/page/restore`]: { fields: { item_id: "str", version_id: "str" }, admin: false },
   [`${LIB}/looks`]: { fields: {}, admin: false },
   [`${LIB}/looks/save`]: { fields: { arrange: "dict" }, optional: { name: "str" }, admin: false },
   [`${LIB}/looks/delete`]: { fields: { look_id: "str" }, admin: false },
@@ -1181,6 +1187,7 @@ const SCHEMAS: Record<string, { fields: Record<string, FieldType>; optional?: Re
   [CMD.readyPage]: {
     fields: { kind: "str", page_id: "str", name: "str", device_kind: "str", entity_ids: "list" }, optional: { area_id: "str" }, admin: true,
   },
+  [CMD.readyChoices]: { fields: {}, admin: true },
   [CMD.configEntries]: { fields: { domain: "str" }, admin: true },
   [CMD.cloudStatus]: { fields: {}, admin: false },
   [CMD.areas]: { fields: {}, admin: false },
@@ -1299,6 +1306,16 @@ function answer(message: Json): unknown {
       fileOwners(owners);
       return reply;
     }
+    case `${LIB}/page/versions`:
+      return library.listVersions(message.item_id);
+    case `${LIB}/page/version`:
+      return library.version(message.item_id, message.version_id);
+    case `${LIB}/page/restore`: {
+      store.checkAvailable(true);
+      const { reply, owners } = library.restoreVersion(message.item_id, message.version_id);
+      fileOwners(owners);
+      return { ...reply, template_budget: null };
+    }
     case `${LIB}/looks`:
       return library.listLooks();
     case `${LIB}/looks/save`:
@@ -1338,6 +1355,13 @@ function answer(message: Json): unknown {
             gridCol: (i % 3) * 4, gridRow: Math.floor(i / 3) * rows, colSpan: 4, rowSpan: rows,
           })),
         },
+      };
+    }
+    case CMD.readyChoices: {
+      return {
+        rooms: [],
+        speakers: Object.entries(states).filter(([id]) => id.startsWith("media_player.")).slice(0, 14)
+          .map(([id, s]) => ({ entity_id: id, name: String(s.attributes?.friendly_name ?? id), on: s.state === "playing" })),
       };
     }
     case CMD.configEntries:
@@ -2148,6 +2172,35 @@ strip.append(
   logBox,
 );
 
+/** Every page but the first was changed on two days before today: a tile less
+ * each time, once in the panel and once on the phone. */
+function seedVersions(): void {
+  const day = 24 * 3600;
+  const at = Date.now() / 1000;
+  library.all().slice(1).forEach((p) => {
+    const items = pagesItems(p.page);
+    if (items.length < 3) return;
+    library.seedVersion(p.itemId, at - 3 * day, null, { ...p.page, items: items.slice(0, -2) });
+    library.seedVersion(p.itemId, at - day, "Alex's iPhone", { ...p.page, items: items.slice(0, -1) });
+    library.seedVersion(p.itemId, at - 40 * 60, null, { ...p.page, items: items.slice(1) });
+  });
+}
+
+function pagesItems(page: Json): Json[] {
+  return Array.isArray(page.items) ? page.items.filter(isObject) : [];
+}
+
+// The panel draws the toast of a write that can be taken back; the harness
+// draws a plain one in its place.
+const toastEl = document.createElement("div");
+toastEl.id = "toast";
+document.body.append(toastEl);
+onLaterChange(() => {
+  const toast = laterToast();
+  toastEl.replaceChildren(...(toast === undefined ? [] : [toast.text, ...(toast.undo ? [button("Undo", () => undoLater())] : [button("Close", () => dismissLater())])]));
+});
+notePageVersions(params.has("noversions") ? [] : ["page_versions"]);
+
 function reset(): void {
   if (outer !== undefined) {
     openId = params.get("page") ?? undefined;
@@ -2164,6 +2217,7 @@ function reset(): void {
   elsewhereCount = 0;
   seedStore();
   openId = menusMode || controlCenterMode || roomsMode ? undefined : addressedItem()?.itemId;
+  seedVersions();
   states = buildStates();
   registries = withSpecialDevices(homeRegistries(states));
   mount();
@@ -2213,6 +2267,13 @@ window.__harness = {
   send: (message) => elsewhere.sendMessagePromise(message),
   connect,
   hass: makeHass,
+  /** Take entities out of Home Assistant, as if they were deleted there. */
+  forget(...ids: string[]) {
+    const left = <T>(of: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(of).filter(([id]) => !ids.includes(id)));
+    states = left(states);
+    registries = { ...registries, entities: left(registries.entities ?? {}) };
+    if (editor !== undefined) editor.hass = makeHass();
+  },
   shownWatch,
   owners: OWNERS,
   ticks: () => ticks,

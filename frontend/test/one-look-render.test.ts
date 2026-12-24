@@ -136,6 +136,20 @@ describe("a tile that is its own slider (TileSliderFace)", () => {
     expect(out.match(/Kitchen/g)).toHaveLength(2);
   });
 
+  it("leaves the words out of the line at its edge, and draws what the line meets in one ink", () => {
+    const at = (percent: number, color = "#3D8BFD") => onPhone({ ...slider, color }, entity("light.a", "on", { brightness: Math.round(percent * 2.55), supported_color_modes: ["brightness"] }));
+    const lines = (out: string) => out.match(/class="ol-slider-edge"/g)?.length ?? 0;
+    // Between the icon and the value it is one line, from side to side.
+    const clear = [...Array(60).keys()].map((n) => at(30 + n)).filter((out) => lines(out) === 1);
+    expect(clear.length).toBeGreaterThan(5);
+    expect(clear[0]).not.toContain("linear-gradient(90deg");
+    // The value is met: a piece on each side, soft at the words.
+    const met = [...Array(40).keys()].map((n) => at(5 + n)).filter((out) => lines(out) === 2);
+    expect(met.length).toBeGreaterThan(5);
+    expect(met[0]).toContain("linear-gradient(90deg");
+    expect(lines(at(100))).toBe(0);
+  });
+
   it("has no light while off, and says Off", () => {
     const out = onPhone(slider, entity("light.a", "off", { supported_color_modes: ["brightness"] }));
     expect(out).toContain('data-ol-mode="slider"');

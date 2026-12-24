@@ -10,7 +10,7 @@
 
 import { nothing } from "lit";
 import { AsyncDirective, directive } from "lit/async-directive.js";
-import { WATCH_ADD_BUSY_TEXT, WATCH_ADD_FULL_TEXT, WATCH_ADD_MAYBE_KEY, WatchAddListCache, watchAddRefusalText } from "./add-tile-list.js";
+import { WATCH_ADD_BUSY_TEXT, WATCH_ADD_FULL_TEXT, WATCH_ADD_MANY, WATCH_ADD_MANY_FULL_TEXT, WATCH_ADD_MAYBE_KEY, WatchAddListCache, watchAddRefusalText } from "./add-tile-list.js";
 import type { WatchAddSample } from "./add-tile-samples.js";
 import type { WatchLibraryKind } from "./catalog.js";
 import { deleteWatchTile, findWatchPage, sameWatchId } from "./edit.js";
@@ -19,7 +19,7 @@ import type { AddTileHost } from "./editor-host.js";
 import { type PlacedWatchTile, type WatchPage, type WatchPageTile, type WatchPagesDocument, tileEntityId, watchPageTiles } from "./model.js";
 import { endPageTry, tryPageEdit } from "./page-settings.js";
 import type { WatchPagePreviewInput } from "./preview.js";
-import { type WatchTileAdd, addNewWatchTile, newWatchTile, watchAddEntityId, watchAddRefusal, watchOnceTile } from "./tile-new.js";
+import { type WatchTileAdd, addNewWatchTile, addWatchTile, newWatchTile, watchAddEntityId, watchAddRefusal, watchOnceTile } from "./tile-new.js";
 
 export type LinkKind = "pageLink" | "peekLink";
 /** Which list is open under the kind buttons: pages to link to, the
@@ -53,6 +53,9 @@ export interface AddTileViewHost extends AddTileHost {
   /** The document with `tile` where an add would put it now, or undefined when
    * the page has no room for it. */
   readonly landing?: (tile: WatchPageTile) => WatchPagesDocument | undefined;
+  /** `next`, the document with several new tiles, with each where an add would
+   * put it now, or undefined when the page has no room for them all. */
+  readonly landingAll?: (next: WatchPagesDocument, ids: readonly string[]) => WatchPagesDocument | undefined;
   /** Bring a tile the page only shows for now into view. */
   readonly reveal?: (tileId: string) => void;
   /** Take a tile off the page again. */
@@ -94,6 +97,10 @@ export interface AddTileView {
   mapAsk: string | undefined;
   /** The tile last made for a row or a card: what it shows is what it adds. */
   made: { key: string; document: WatchPagesDocument; tile: WatchPageTile } | undefined;
+  /** The tiles last made for an Add all, as `made`. */
+  madeAll: { key: string; document: WatchPagesDocument; all: ManyTiles } | undefined;
+  /** The Add all that asks first, by its key. */
+  asking: string | undefined;
   /** What the pointer is on, and the wait before the page shows it. */
   over: string | undefined;
   wait: ReturnType<typeof setTimeout> | undefined;
@@ -119,6 +126,8 @@ const newVisit = () => ({
   just: undefined,
   mapAsk: undefined,
   made: undefined,
+  madeAll: undefined,
+  asking: undefined,
   over: undefined,
   quiet: undefined,
 });
@@ -191,7 +200,8 @@ export function sayWhy(host: AddTileHost, view: AddTileView, text: string): void
 export interface AddOffer {
   /** Its own name in the view. */
   key: string;
-  add: () => WatchTileAdd;
+  /** `page` is the page as the add finds it, when that is not the host's. */
+  add: (page?: WatchPage) => WatchTileAdd;
   /** The name on the stage's pill while the page only shows it. */
   label: string;
   /** What the bar says once it is there. */
@@ -242,6 +252,89 @@ export function addOffer(host: AddTileViewHost, view: AddTileView, offer: AddOff
   host.requestUpdate();
   if (typeof id === "string") offer.after?.(id);
   return true;
+}
+
+// ── several at once ──────────────────────────────────────────────────────
+
+/** Several devices added with one press, in one undo step. */
+export interface AddMany {
+  key: string;
+  offers: readonly AddOffer[];
+  /** The name on the stage's pill while the page only shows them. */
+  label: string;
+}
+
+interface ManyTiles {
+  /** The document with all of them, not placed yet. */
+  next: WatchPagesDocument;
+  ids: string[];
+  said: Map<string, string>;
+}
+
+/** The tiles an Add all makes, once for the page as it is: those shown are
+ * those added. Each is made for the page with the ones before it. */
+function tilesOfMany(host: AddTileHost, view: AddTileView, many: AddMany): ManyTiles {
+  const { document, pageId } = host;
+  if (view.madeAll?.key === many.key && view.madeAll.document === document) return view.madeAll.all;
+  const all: ManyTiles = { next: document, ids: [], said: new Map() };
+  for (const offer of many.offers) {
+    const page = findWatchPage(all.next, pageId);
+    const add = offer.add(page);
+    if (page === undefined || watchAddRefusal(all.next, pageId, watchAddEntityId(add)) !== undefined) continue;
+    const tile = newWatchTile(add, page);
+    if (typeof tile.id !== "string") continue;
+    all.next = addWatchTile(all.next, pageId, tile, true);
+    all.ids.push(tile.id);
+    all.said.set(tile.id, offer.said);
+  }
+  view.madeAll = { key: many.key, document, all };
+  return all;
+}
+
+/** Add them all, and select the last. */
+export function addMany(host: AddTileViewHost, view: AddTileView, many: AddMany): boolean {
+  hideOffer(host, view);
+  view.quiet = many.key;
+  view.asking = undefined;
+  if (host.busy) {
+    sayWhy(host, view, WATCH_ADD_BUSY_TEXT);
+    return false;
+  }
+  const { next, ids, said } = tilesOfMany(host, view, many);
+  if (ids.length === 0) return false;
+  for (const [id, text] of said) view.said.set(id, text);
+  view.madeAll = undefined;
+  if (!host.apply(next)) {
+    sayWhy(host, view, WATCH_ADD_MANY_FULL_TEXT);
+    return false;
+  }
+  view.note = undefined;
+  host.selectTile(ids[ids.length - 1]!);
+  host.requestUpdate();
+  return true;
+}
+
+/** Draw the page as they would leave it, as `showOffer` does for one. More than
+ * an add asks about first are not shown. */
+export function showMany(host: AddTileViewHost, view: AddTileView, many: AddMany): void {
+  const land = host.landingAll;
+  if (land === undefined || many.offers.length > WATCH_ADD_MANY) return;
+  restOn(host, view, many.key, many.label, () => {
+    const { next, ids } = tilesOfMany(host, view, many);
+    const placed = ids.length === 0 ? undefined : land(next, ids);
+    return placed === undefined ? undefined : { next: placed, ids };
+  });
+}
+
+/** The handlers of an Add all: `press` is the click. */
+export function manyEvents(host: AddTileViewHost, view: AddTileView, many: () => AddMany, press: () => void) {
+  return {
+    move: (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.buttons === 0) showMany(host, view, many());
+    },
+    leave: () => leaveOffer(host, view),
+    click: press,
+  };
 }
 
 /** A press on a card whose tile a page holds once, while it is there: taken
@@ -306,20 +399,29 @@ export function hideOffer(host: AddTileHost, view: AddTileView): void {
  * rested on it. A page with no room for it stays as it is. */
 export function showOffer(host: AddTileViewHost, view: AddTileView, offer: AddOffer): void {
   const landing = host.landing;
-  if (landing === undefined || view.over === offer.key || view.quiet === offer.key) return;
+  if (landing === undefined) return;
+  restOn(host, view, offer.key, offer.label, () => {
+    if (watchAddRefusal(host.document, host.pageId, watchAddEntityId(offer.add())) !== undefined) return undefined;
+    const tile = tileOf(host, view, offer);
+    const next = landing(tile);
+    return next === undefined || typeof tile.id !== "string" ? undefined : { next, ids: [tile.id] };
+  });
+}
+
+/** Show what `land` gives once the pointer or the keys have rested on `key`. */
+function restOn(host: AddTileViewHost, view: AddTileView, key: string, label: string, land: () => { next: WatchPagesDocument; ids: readonly string[] } | undefined): void {
+  if (view.over === key || view.quiet === key) return;
   view.quiet = undefined;
-  view.over = offer.key;
+  view.over = key;
   if (view.wait !== undefined) clearTimeout(view.wait);
   view.wait = setTimeout(() => {
     view.wait = undefined;
     if (host.uiState.delete(WATCH_ADD_MAYBE_KEY)) endPageTry(host);
-    if (host.busy || watchAddRefusal(host.document, host.pageId, watchAddEntityId(offer.add())) !== undefined) return;
-    const tile = tileOf(host, view, offer);
-    const next = landing(tile);
-    if (next === undefined || typeof tile.id !== "string") return;
-    host.uiState.set(WATCH_ADD_MAYBE_KEY, tile.id);
-    tryPageEdit(host, () => next, offer.label);
-    host.reveal?.(tile.id);
+    const landed = host.busy ? undefined : land();
+    if (landed === undefined) return;
+    host.uiState.set(WATCH_ADD_MAYBE_KEY, new Set(landed.ids));
+    tryPageEdit(host, () => landed.next, label);
+    host.reveal?.(landed.ids[0]!);
   }, showing(host) ? SHOW_NEXT_MS : SHOW_REST_MS);
 }
 

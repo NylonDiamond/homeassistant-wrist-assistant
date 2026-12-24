@@ -1,0 +1,223 @@
+// Tiles of a page to another page of the same kind of device: "Copy to
+// page..." and "Move to page...". They go to the bottom of that page in the
+// arrangement they have here, and look as they did here: what they took from
+// this page's looks becomes their own where the other page's differ, as Paste
+// look does (`keepTileLook`). A one screen page makes room by the moving
+// rules, and scrolls when it cannot.
+//
+// The other page is read fresh and saved at once; a move takes the tiles off
+// this page only after that. The way back is `TilesTrip`: taken off there, or
+// put there again, one after the other. `to-page-dialog.ts` asks which page.
+// Plan: app repo docs/page_editor_plan_2026-12.md, section 10.
+
+import { type DeviceKind, type LibraryObject, libraryErrorCode, libraryErrorText } from "../library/client.js";
+import { type Library, sameId } from "../library/model.js";
+import type { LibraryStore } from "../library/store.js";
+import { type OtherKindOptions, type TileTarget, pickedTiles, tileTargets, tilesWord } from "./copy-to-kind.js";
+import { type LinkDevice, joinWords } from "./devices.js";
+import { deleteWatchTile, randomWatchId, sameWatchId, withNewTileIds } from "./edit.js";
+import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isJsonObject, tileEntityId, tileGeometry, tileKind, tileKindLabel, tileLabel, watchPageId, watchPageTiles } from "./model.js";
+import { moveIdOf, movePageOf, withMove } from "./page-moving.js";
+import { fitPage, moveNeedsRows } from "./page-moves.js";
+import { setWatchPageFitToScreen } from "./page-settings-model.js";
+import { keepTileLook, resolveTileStyles } from "./page-styles.js";
+import { watchOnceTile } from "./tile-new.js";
+
+export type ToPageAct = "copy" | "move";
+
+export interface ToPageOptions {
+  /** How many rows a page shows on the device's one screen. */
+  rowsOf: (page: WatchPage) => number;
+  states?: Parameters<typeof movePageOf>[3];
+  nameOf?: OtherKindOptions["nameOf"];
+}
+
+export interface TilesThere {
+  page: WatchPage;
+  /** The tiles' ids on that page, in the page's order they came from. */
+  added: string[];
+  /** The ids here of those that went. */
+  went: string[];
+  /** The names of those it has already and may hold only once. */
+  leftOut: string[];
+}
+
+/** The rows of a pick: each tile's, with the rows none of them is on closed. */
+function closedRows(tiles: readonly WatchPageTile[]): Map<number, number> {
+  const used = new Set(tiles.flatMap((t) => { const g = tileGeometry(t); return Array.from({ length: g.rowSpan }, (_, i) => g.row + i); }));
+  return new Map([...used].sort((a, b) => a - b).map((row, i): [number, number] => [row, i]));
+}
+
+/** Tiles of `source` on `target`, with ids of their own for a copy. */
+export function tilesToPage(source: WatchPage, tileIds: readonly string[], target: WatchPage, kind: DeviceKind, act: ToPageAct, options: ToPageOptions): TilesThere {
+  const out: TilesThere = { page: target, added: [], went: [], leftOut: [] };
+  const going: WatchPageTile[] = [];
+  for (const tile of pickedTiles(source, tileIds)) {
+    const entityId = tileEntityId(tile);
+    const twice = watchOnceTile(target, entityId) ?? (watchOnceTile({ ...target, items: going }, entityId));
+    if (twice === undefined) going.push(tile);
+    else out.leftOut.push((options.nameOf ?? ((t: WatchPageTile) => tileLabel(t)))(tile).trim() || tileKindLabel(tileKind(entityId)));
+  }
+  if (going.length === 0) return out;
+
+  // A group goes along when all of it does.
+  const groupKey = (tile: WatchPageTile) => (typeof tile.groupId === "string" && tile.groupId !== "" ? tile.groupId.toUpperCase() : undefined);
+  const groups = (page: WatchPage) => (Array.isArray(page.groups) ? page.groups.filter(isJsonObject) : []);
+  const groupIds = new Map<string, string>();
+  const newGroups: LibraryObject[] = [];
+  for (const key of new Set(going.map(groupKey).filter((k): k is string => k !== undefined))) {
+    const of = (tiles: readonly WatchPageTile[]) => tiles.filter((t) => groupKey(t) === key).length;
+    const entry = groups(source).find((g) => String(g.id).toUpperCase() === key);
+    if (entry === undefined || of(going) !== of(watchPageTiles(source))) continue;
+    const id = randomWatchId().toUpperCase();
+    groupIds.set(key, id);
+    newGroups.push({ ...structuredClone(entry), id });
+  }
+
+  const foot = Math.max(0, ...watchPageTiles(target).map((t) => { const g = tileGeometry(t); return g.row + g.rowSpan; }));
+  const left = Math.min(...going.map((t) => tileGeometry(t).col));
+  const rows = closedRows(going);
+  const there = watchPageTiles(target);
+  const tiles = going.map((tile) => {
+    const { groupId: _group, ...drawn } = resolveTileStyles(tile, source);
+    const g = tileGeometry(tile);
+    const group = groupIds.get(groupKey(tile) ?? "");
+    const clash = act === "copy" || typeof tile.id !== "string" || there.some((t) => sameWatchId(t.id, tile.id));
+    const own = clash ? withNewTileIds(drawn as WatchPageTile) : structuredClone(drawn) as WatchPageTile;
+    out.added.push(String(own.id));
+    if (typeof tile.id === "string") out.went.push(tile.id);
+    return keepTileLook({ ...own, gridCol: g.col - left, gridRow: foot + rows.get(g.row)!, colSpan: g.colSpan, rowSpan: g.rowSpan, ...(group === undefined ? {} : { groupId: group }) } as WatchPageTile, target);
+  });
+  out.page = { ...target, items: [...(Array.isArray(target.items) ? target.items : []), ...tiles], ...(newGroups.length === 0 ? {} : { groups: [...groups(target), ...newGroups] }) } as WatchPage;
+  out.page = roomFor(out.page, out.added, kind, options);
+  return out;
+}
+
+/** A one screen page the new tiles ran over: the others give rows, then the
+ * new ones too, else the page scrolls. */
+function roomFor(page: WatchPage, added: readonly string[], kind: DeviceKind, options: ToPageOptions): WatchPage {
+  const on = movePageOf(page, kind, options.rowsOf(page), options.states);
+  if (!on.one || !moveNeedsRows(on)) return page;
+  const mine = new Set(added.map(moveIdOf));
+  const pageId = watchPageId(page);
+  const alone: WatchPagesDocument = { schemaVersion: 1, pages: [page] };
+  const read = (d: WatchPagesDocument) => (d.pages as WatchPage[])[0]!;
+  for (const tiles of [on.tiles.map((t) => (mine.has(t.id) ? { ...t, fixed: true } : t)), on.tiles]) {
+    const fitted = fitPage({ ...on, tiles });
+    if (fitted.how !== "full" && fitted.how !== "none") return read(withMove(alone, pageId, fitted));
+  }
+  return read(setWatchPageFitToScreen(alone, pageId, false, kind));
+}
+
+/** The pages the tiles can go to: those of the kind, but this one and the ones
+ * this person may not change. */
+export function toPageTargets(library: Library, kind: DeviceKind, tiles: readonly WatchPageTile[], devices: readonly LinkDevice[], hereId: string, notMine: ReadonlySet<string> = new Set()): TileTarget[] {
+  return tileTargets(library, kind, tiles, devices).filter((t) => !sameId(t.itemId, hereId) && !notMine.has(t.itemId));
+}
+
+// ── there, back and there again ──────────────────────────────────────────
+
+/** How often a save starts over when the page changed while it was made. */
+const TRIES = 4;
+
+type Held = { page: WatchPage; name: string; revision: number };
+
+/** Read a page, change it, save it; again when somebody saved it in between. */
+async function changePage(store: LibraryStore, itemId: string, change: (held: Held) => WatchPage | undefined): Promise<(Held & { saved: number }) | string> {
+  try {
+    for (let left = TRIES; ; left--) {
+      const read = await store.readItem("pages", itemId);
+      const pages = Array.isArray(read.document.pages) ? read.document.pages : [];
+      const page = pages.find(isJsonObject) as WatchPage | undefined;
+      if (page === undefined) return "That page is gone.";
+      const held: Held = { page, name: read.name ?? (typeof page.name === "string" ? page.name : "the page"), revision: read.revision };
+      const next = change(held);
+      if (next === undefined) return { ...held, saved: read.revision };
+      try {
+        const { revision } = await store.saveItem("pages", itemId, read.revision, { ...read.document, pages: pages.map((p) => (p === page ? next : p)) } as LibraryObject);
+        return { ...held, saved: revision };
+      } catch (err) {
+        if (libraryErrorCode(err) !== "conflict" || left <= 1) throw err;
+      }
+    }
+  } catch (err) {
+    return libraryErrorText(err);
+  }
+}
+
+export interface TilesGone {
+  pageName: string;
+  went: string[];
+  leftOut: string[];
+}
+
+/** One copy or move: there, and for Undo and Redo back and there again. The
+ * steps wait for each other, however fast they are pressed. */
+export class TilesTrip {
+  private there: { added: string[]; before: WatchPage; revision: number } | undefined;
+  private last: Promise<unknown> = Promise.resolve();
+
+  constructor(
+    private readonly store: LibraryStore, private readonly source: WatchPage, private readonly tileIds: readonly string[],
+    readonly itemId: string, private readonly kind: DeviceKind, private readonly act: ToPageAct, private readonly options: ToPageOptions,
+  ) {}
+
+  private then<T>(step: () => Promise<T>): Promise<T> {
+    const next = this.last.then(step);
+    this.last = next.catch(() => undefined);
+    return next;
+  }
+
+  /** Put the tiles there. What came of it, or why it could not. */
+  go(): Promise<TilesGone | string> {
+    return this.then(async () => {
+      let made: TilesThere | undefined;
+      const done = await changePage(this.store, this.itemId, ({ page }) => {
+        made = tilesToPage(this.source, this.tileIds, page, this.kind, this.act, this.options);
+        return made.added.length === 0 ? undefined : made.page;
+      });
+      if (typeof done === "string") return done;
+      if (made!.added.length > 0) this.there = { added: made!.added, before: done.page, revision: done.saved };
+      return { pageName: done.name, went: made!.went, leftOut: made!.leftOut };
+    });
+  }
+
+  /** Take them off there again. A page nobody changed since is as it was, with
+   * the rows its tiles gave. Why it could not, or undefined. */
+  back(): Promise<string | undefined> {
+    return this.then(async () => {
+      const { there } = this;
+      if (there === undefined) return undefined;
+      const done = await changePage(this.store, this.itemId, ({ page, revision }) => {
+        if (revision === there.revision) return there.before;
+        const pageId = watchPageId(page);
+        const without = there.added.reduce<WatchPagesDocument>((d, id) => deleteWatchTile(d, pageId, id), { schemaVersion: 1, pages: [page] });
+        const next = (without.pages as WatchPage[])[0]!;
+        return next === page ? undefined : next;
+      });
+      if (typeof done === "string") return done;
+      this.there = undefined;
+      return undefined;
+    });
+  }
+}
+
+/** "Moved to Kitchen.", and what stayed behind. */
+export function toPageSaid(act: ToPageAct, gone: TilesGone): string {
+  const { pageName, leftOut } = gone;
+  const has = `${pageName} has ${leftOut.length === 1 ? "it" : "them"} already.`;
+  if (gone.went.length === 0) return `${act === "move" ? "Not moved" : "Not copied"}. ${has}`;
+  const said = `${act === "move" ? "Moved" : "Copied"} to ${pageName}.`;
+  return leftOut.length === 0 ? said : `${said} Left out: ${joinWords(leftOut)}. ${has}`;
+}
+
+/** The line under the dialog's title. */
+export function toPageHint(act: ToPageAct, count: number): string {
+  if (count === 1) return `${act === "move" ? "It leaves this page and goes" : "A copy goes"} to the bottom of that page, and looks as it does here.`;
+  return `${act === "move" ? "They leave this page and go" : "The copies go"} to the bottom of that page, and look as they do here.`;
+}
+
+/** The dialog's title: "Move Sofa Lamp to which page?" */
+export function toPageTitle(act: ToPageAct, tiles: readonly WatchPageTile[], options: Pick<ToPageOptions, "nameOf">): string {
+  return `${act === "move" ? "Move" : "Copy"} ${tilesWord(tiles, options.nameOf === undefined ? {} : { nameOf: options.nameOf })} to which page?`;
+}

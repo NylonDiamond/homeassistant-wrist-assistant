@@ -77,6 +77,12 @@ export function takeWatchPagesRecord(
   return { draft: held, mergedIntoEdits: dirty && changed };
 }
 
+/** The page went back to one of its earlier versions: a kept draft starts anew
+ * from it, with no undo step that could mix the two. */
+export function replaceWatchPagesDraft(watchId: string, document: WatchPagesDocument, revision: number): void {
+  if (drafts.has(watchId)) drafts.set(watchId, new WatchPagesDraft(document, revision));
+}
+
 /** Forget a watch's draft, as after a restore: the next record read starts a
  * new one, with no undo step that could take the restore back. */
 export function forgetWatchPagesDraft(watchId: string): void {

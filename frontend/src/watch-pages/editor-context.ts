@@ -34,7 +34,7 @@ import {
 import { type WatchHttpLibrary, readWatchHttpLibrary, watchCatalogWithHttpLibrary, watchHttpLibraryReadMeansNone } from "./http-library.js";
 import { voiceDocumentOfRecord, watchVoiceFallbacks } from "../watch-voice/defaults.js";
 import { takeWatchPagesRecord } from "./kept.js";
-import { type WatchScreen, asWatchPagesDocument, isJsonObject, pagesAsKind } from "./model.js";
+import { type WatchPagesDocument, type WatchScreen, asWatchPagesDocument, isJsonObject, pagesAsKind } from "./model.js";
 import { watchCameraRefreshDefaults } from "./special-model.js";
 import type { WaPageEditor } from "./page-editor.js";
 
@@ -352,6 +352,16 @@ export class EditorContext {
     if (!this.reloadPending || this.host.holdReload || key === undefined) return;
     this.reloadPending = false;
     void this.load(key, true);
+  }
+
+  /** The page went back to an earlier version, which its new draft holds
+   * already: a read still out is of the page before it. */
+  wentBack(document: WatchPagesDocument, revision: number): void {
+    if (this.host.record === undefined) return;
+    this.loadSeq++;
+    this.reloadPending = false;
+    this.host.record = { ...this.host.record, revision, document };
+    this.host.requestUpdate();
   }
 
   /** Put a record on screen, merging it into the kept draft. */

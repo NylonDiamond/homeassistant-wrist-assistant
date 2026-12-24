@@ -1428,6 +1428,11 @@ export function tidyPage(page: MovePage): MoveResult {
   return done(b, "page", tidied(b), []) ?? nothing(b);
 }
 
+/** Whether the tiles run past the one screen. */
+export function moveNeedsRows(page: MovePage): boolean {
+  return Math.max(0, ...page.tiles.map((t) => t.row + t.rowSpan)) > page.rows;
+}
+
 /** "One screen" switched on: the page gives rows until it fits. `none` when
  * it fits as it is, `full` when it cannot. */
 export function fitPage(page: MovePage): MoveResult {

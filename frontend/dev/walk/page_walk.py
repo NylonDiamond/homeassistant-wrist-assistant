@@ -362,6 +362,27 @@ def parts(e: Editor) -> None:
     e.say(e.stored() == page, "undo of the parts is not the first page")
 
 
+def slider_edge(e: Editor) -> None:
+    """The bright edge of a slider's fill never runs through its words."""
+    e.at(".pb-btn[data-tray=look]").click()
+    e.wait()
+    e.at(".pb-look[data-look=sliders]").click()
+    e.wait(400)
+    e.at(".pb-btn[data-tray=look]").click()
+    e.page.mouse.move(4, 4)
+    lights = [t["entity"] for t in e.js("w.tiles()") if t["entity"].startswith("light.")]
+    for n, first in enumerate((10, 40, 70)):
+        for i, light in enumerate(lights):
+            e.js("(() => { const s = window.__harness.hass().states; s[a[0]] = { ...s[a[0]], state: 'on', attributes: { ...s[a[0]].attributes, brightness: Math.round(a[1] * 2.55) } }; })()", [light, first + i * 6])
+        e.wait(900)
+        e.shot(f"levels from {first}")
+        for tile in e.js("""[...w.r().querySelectorAll('.pe-screen [data-ol-mode=slider]')].map((t) => {
+          const words = [...t.querySelectorAll('.ol-slider-words > *, .ol-flow, .ol-glyph')].map((x) => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect(); }).filter((r) => r.width > 0);
+          const bad = [...t.querySelectorAll('.ol-slider-edge')].map((x) => x.getBoundingClientRect()).filter((l) => words.some((r) => l.top < r.bottom && l.bottom > r.top && l.left < r.right && l.right > r.left));
+          return [t.textContent.replace(/\\s+/g, ' ').trim(), bad.length]; })"""):
+            e.say(tile[1] == 0, f"the edge runs through {tile[0]!r}")
+
+
 def levels(e: Editor) -> None:
     page = e.stored()
     e.pick(CEILING)
@@ -483,6 +504,7 @@ def copying(e: Editor) -> None:
     was = e.stored()
     e.pick(CEILING)
     open_sheet(e)
+    e.at(".pe-go-btn").click()
     e.at(".pe-strip-to").click()
     e.wait(500)
     e.shot("where the tile goes")
@@ -597,6 +619,263 @@ def new_page(e: Editor) -> None:
     e.shot("made")
 
 
+def new_page_rows(e: Editor) -> None:
+    """Room and Music list each device with its symbol, its name and its kind."""
+    p = e.page
+    e.wait(900)
+    p.locator("button", has_text="New page").first.click()
+    p.locator("[data-start=room]").click()
+    p.locator(".np-area select").select_option(label="Living Room")
+    e.wait(400)
+    p.locator(".np-check").first.scroll_into_view_if_needed()
+    e.shot("room rows")
+    rows = p.locator(".np-check")
+    e.say(rows.count() > 3, "the room lists nothing")
+    e.say("Light" in " ".join(rows.all_inner_texts()), "no row says it is a light")
+    box = rows.first.locator("input")
+    was = box.is_checked()
+    rows.first.click()
+    e.say(box.is_checked() != was, "a click on a row does not tick it")
+    p.keyboard.press("Space")
+    e.say(box.is_checked() == was, "Space does not tick a row")
+    e.shot("a row by the keys")
+    p.locator("[data-start=music]").click()
+    e.wait(900)
+    p.locator(".np-check").first.scroll_into_view_if_needed()
+    e.say("Media player" in p.locator(".np-check").first.inner_text(), "a speaker does not say its kind")
+    e.shot("music rows")
+    for line in e.errors:
+        e.say(False, line)
+
+
+def versions(e: Editor) -> None:
+    """Earlier versions: one large, used, and taken back with Undo."""
+    p = e.page
+    was = e.stored()
+    # A change that has not gone yet is sent first, and is what Undo gives back.
+    e.pick(SOFA)
+    e.key("Delete")
+    now_there = e.stored()
+    e.say(now_there != was, "Delete took nothing off")
+    e.at(".tb-more").click()
+    e.at(".pe-menu-versions").click()
+    e.shot("versions loading")
+    e.at(".pv-card[data-version]").wait_for()
+    e.wait(700)
+    e.shot("versions")
+    cards = p.locator("wa-page-editor .pv-card[data-version]")
+    e.say(cards.count() >= 3, f"{cards.count()} versions")
+    words = " | ".join(cards.all_inner_texts())
+    for part in ("Before today", "Before yesterday", "Changed on Alex's iPhone", "Changed in Home Assistant"):
+        e.say(part in words, f"no card says {part}: {words}")
+    height = p.locator("wa-page-editor .lib-versions").bounding_box()["height"]
+    p.locator("wa-page-editor .pv-card", has_text="Alex").click()
+    e.wait()
+    e.say(p.locator("wa-page-editor .lib-versions").bounding_box()["height"] == height, "the dialog changes its height")
+    e.say(e.js("w.ed().shadowRoot.activeElement?.className ?? ''").find("pv-use") >= 0, "Use this version has no focus")
+    e.shot("one version")
+    p.keyboard.press("Escape")
+    e.wait()
+    e.say(e.there(".pv-card[data-version]"), "Escape on one version closes the dialog")
+    p.locator("wa-page-editor .pv-card", has_text="Alex").click()
+    e.at(".pv-use").click()
+    e.wait(900)
+    back = e.stored()
+    e.say(back != now_there, "the page is as it was")
+    e.say(not e.there(".lib-versions"), "the dialog is still open")
+    e.say("back to how it was" in p.locator("#toast").inner_text(), "no toast")
+    e.say(e.js("w.ed().draft.undoDepth") == 0, "the page that came back has undo steps of the one before")
+    e.say(e.js("w.ed().stageToast") is None, "the removal still offers its Undo")
+    e.shot("back")
+    p.locator("#toast button").click()
+    e.wait(900)
+    e.say(e.stored() == now_there, "Undo did not bring the page back")
+    e.saved_up()
+    e.say(e.stored() == now_there, "the page changed after Undo")
+    for line in e.errors:
+        e.say(False, line)
+
+
+def versions_board(e: Editor) -> None:
+    """The same from a card's menu in the Pages tab."""
+    p = e.page
+    e.wait(900)
+    card = p.locator("wa-all-pages .ap-card", has_text="Lounge").first
+    card.scroll_into_view_if_needed()
+    card.locator("button[aria-haspopup=menu]").first.click()
+    p.get_by_text("Earlier versions…").first.click()
+    p.locator(".pv-card[data-version]").first.wait_for()
+    e.wait(900)
+    e.shot("versions from a card")
+    p.locator(".pv-card[data-version]").last.click()
+    p.locator(".pv-use").click()
+    e.wait(900)
+    e.say("back to how it was" in p.locator("#toast").inner_text(), "no toast")
+    for line in e.errors:
+        e.say(False, line)
+
+
+def add_all(e: Editor) -> None:
+    """A room's Add all, a search's and a kind's: one step each, shown before."""
+    p = e.page
+    open_add(e)
+    wide = not e.js("w.ed().stacked")
+    e.shot("add all of the page's room")
+    name = p.locator("wa-page-editor .at-room", has=p.locator(".at-all")).last.locator(".at-room-h b").inner_text()
+    room = p.locator("wa-page-editor .at-room", has=p.locator(".at-room-h b", has_text=name)).last
+    button = room.locator(".at-all")
+    button.scroll_into_view_if_needed()
+    e.wait()
+    e.shot("add all")
+    count = len(e.entities())
+    if wide:
+        with e.quiet("pointing at Add all"):
+            button.hover()
+            e.wait(600)
+            e.say(p.locator("wa-page-editor .pe-tile.maybe").count() > 1, "pointing at Add all shows nothing")
+            e.shot("add all hover")
+    with e.one_step("Add all in a room"):
+        button.click()
+        e.wait(500)
+    e.check("a room added")
+    added = len(e.entities()) - count
+    e.say(added > 1, f"Add all added {added}")
+    e.say(f"{added} tiles added" in e.at(".at-count").inner_text(), "the bar does not count them")
+    e.say(room.locator(".at-all").count() == 0, "Add all is still there with nothing left to add")
+    e.at(".at-undo").click()
+    e.wait()
+    e.say(len(e.entities()) == count, "Undo did not take them all off")
+    e.at(".at-filter").select_option(index=0)
+    e.at(".at-box input").fill("a")
+    e.wait(500)
+    whole = e.at(".at-all")
+    e.shot("add all of a search")
+    e.say(int(whole.inner_text().split()[-1]) > 24, f"the search says {whole.inner_text()}")
+    was = e.stored()
+    whole.click()
+    e.wait()
+    e.say(e.stored() == was, "more than 24 were added without asking")
+    e.say("tiles?" in e.at(".at-ask").inner_text(), "no question")
+    e.shot("add all asks")
+    e.at(".at-all.quiet").click()
+    e.wait()
+    e.say(not e.there(".at-ask"), "Cancel leaves the question")
+    # By the keys: up from the first device to Add all, Enter asks, Enter adds.
+    e.at(".at-box input").focus()
+    e.key("ArrowDown", "ArrowUp", "Enter")
+    e.say(e.there(".at-ask"), "Enter on Add all does not ask")
+    began = now()
+    e.key("Enter")
+    e.wait(100)
+    print(f"      many added in {now() - began:.1f} s")
+    e.shot("many added")
+    for line in e.errors:
+        e.say(False, line)
+
+
+def gone(e: Editor) -> None:
+    """Devices Home Assistant does not have any more: tag, line and card."""
+    p = e.page
+    e.say(not e.there(".pe-gone-line") and not e.there(".pe-gone-tag"), "something is said to be gone")
+    e.js("window.__harness.forget(...a)", [SHELF, TV])
+    e.wait(600)
+    e.shot("two gone")
+    e.say("2 tiles are not in Home Assistant" in e.at(".pe-gone-line").inner_text(), "the line does not count them")
+    e.say(p.locator("wa-page-editor .pe-gone-tag").count() == 2, "not two tags")
+    e.at(".pe-gone-line").click()
+    e.wait()
+    first = e.js("w.ed().selectedTileId")
+    e.say(e.there(".pe-gone-card"), "no card in the settings")
+    e.shot("the first")
+    e.at(".pe-gone-line").click()
+    e.wait()
+    e.say(e.js("w.ed().selectedTileId") != first, "the line does not go on to the next")
+    e.at(".pe-gone-line").click()
+    e.wait()
+    with e.one_step("Pick another"):
+        e.at(".pe-gone-pick").click()
+        e.wait(600)
+        e.say(e.there(".ts-entity-pick .ent-box.open"), "Pick another opens no list")
+        p.keyboard.type("desk lamp")
+        e.wait()
+        e.shot("pick another")
+        p.keyboard.press("Enter")
+        e.wait()
+    e.say(DESK in e.entities() and SHELF not in e.entities(), "the tile shows no other device")
+    e.say("1 tile is not in Home Assistant" in e.at(".pe-gone-line").inner_text(), "the line still counts two")
+    e.at(".pe-gone-line").click()
+    e.wait()
+    with e.one_step("Remove"):
+        e.at(".pe-gone-del").click()
+        e.wait()
+    e.say(not e.there(".pe-gone-line") and not e.there(".pe-gone-card"), "it still says something is gone")
+    for line in e.errors:
+        e.say(False, line)
+
+
+def to_page(e: Editor) -> None:
+    """Tiles to another page of the same kind: a move and a copy, and back."""
+    p = e.page
+    here = e.js("w.ed().libraryItem.id")
+    other = """window.__harness.pages().find((q) => q.itemId === a)"""
+    was = e.stored()
+    e.pick(CEILING)
+    e.pick(SOFA, add=True)
+    open_sheet(e)
+    e.at(".pe-go-btn").scroll_into_view_if_needed()
+    e.at(".pe-go-btn").click()
+    e.wait()
+    e.shot("the menu of two")
+    e.at(".pe-go-move").click()
+    e.wait(400)
+    e.shot("which page")
+    row = e.at(".lib-to-page .ck-to:enabled")
+    to = row.get_attribute("data-to")
+    e.say(to != here, "the page itself is in the list")
+    before = e.js(other, to)
+    row.click()
+    e.at(".pe-stage-toast").wait_for()
+    e.wait()
+    e.shot("moved")
+    after = e.js(other, to)
+    e.say(len(after["page"]["items"]) == len(before["page"]["items"]) + 2, "two tiles did not go there")
+    e.say(SOFA not in e.entities() and CEILING not in e.entities(), "they are still here")
+    e.say("Moved to" in e.toast(), f"it says {e.toast()}")
+    e.at(".pe-stage-toast button", 1).click()
+    e.wait(900)
+    e.say(e.stored() == was, "Undo did not bring them back")
+    e.say(e.js(other, to)["page"] == before["page"], "Undo did not leave the other page as it was")
+    e.js("w.ed().redo()")
+    e.wait(900)
+    e.say(SOFA not in e.entities() and len(e.js(other, to)["page"]["items"]) == len(after["page"]["items"]), "Redo did not move them again")
+    e.js("w.ed().undo()")
+    e.wait(900)
+    e.say(e.stored() == was and e.js(other, to)["page"] == before["page"], "the second undo did not bring them back")
+    e.js("w.ed().sheetFull = false")
+    e.js("w.ed().selectTile(w.ed().readingIds(w.ed().currentPage())[0])")
+    e.wait()
+    open_sheet(e)
+    e.at(".pe-go-btn").click()
+    e.wait()
+    e.shot("the menu of one")
+    p.keyboard.press("ArrowDown")
+    e.wait(100)
+    p.keyboard.press("Enter")
+    e.wait(400)
+    e.at(f".lib-to-page .ck-to[data-to='{to}']").click()
+    e.at(".pe-stage-toast").wait_for()
+    e.wait()
+    e.shot("copied")
+    e.say(e.stored() == was, "a copy changed this page")
+    e.at(".pe-stage-toast button").click()
+    e.wait(900)
+    e.say(e.js("w.ed().libraryItem.id") == to, "Go to page does not open it")
+    e.say(e.entities()[-1] == CLIMATE, "the copy is not at the bottom")
+    e.check("the other page")
+    for line in e.errors:
+        e.say(False, line)
+
+
 def settings_up(e: Editor) -> None:
     """On a phone a drag leaves the settings as a bar at the foot, with Edit."""
     if e.there(".pe-sheet-edit"):
@@ -611,10 +890,10 @@ def open_sheet(e: Editor) -> None:
         e.wait(450)
 
 
-WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page]
+WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, slider_edge, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page, new_page_rows, versions, versions_board, add_all, gone, to_page]
 # The walks that open another page than Lounge, or the Pages tab.
-OPENS = {"special_tiles": {"iphone": "page=iPhone extras", "watch": "page=Special tiles"}, "auto_page": {"watch": "page=Openings"}, "new_page": {"iphone": "board"}}
-SEES = {"new_page": "wa-all-pages button", "auto_page": "wa-page-editor .pe-canvas"}
+OPENS = {"special_tiles": {"iphone": "page=iPhone extras", "watch": "page=Special tiles"}, "auto_page": {"watch": "page=Openings"}, "new_page": {"iphone": "board"}, "new_page_rows": {"iphone": "board"}, "versions_board": {"iphone": "board"}}
+SEES = {"new_page": "wa-all-pages button", "new_page_rows": "wa-all-pages button", "versions_board": "wa-all-pages button", "auto_page": "wa-page-editor .pe-canvas"}
 
 
 def main() -> int:
@@ -624,11 +903,12 @@ def main() -> int:
     ask.add_argument("--kind", action="append")
     ask.add_argument("--width", type=int, action="append")
     ask.add_argument("--light", action="store_true")
+    ask.add_argument("--built", action="store_true", help="the harness is built already, so several walks can run side by side")
     args = ask.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
     if args.shots is not None:
         args.shots.mkdir(parents=True, exist_ok=True)
-    base = serve()
+    base = serve(build=not args.built)
     wrong = 0
     with sync_playwright() as playwright:
         for kind in args.kind or ["iphone", "watch"]:

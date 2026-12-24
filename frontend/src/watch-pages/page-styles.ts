@@ -112,6 +112,16 @@ function resolvePage(page: WatchPage): WatchPage {
   return { ...rest, items: items.map((t) => (isJsonObject(t) ? resolveTileStyles(t as WatchPageTile, page) : t)) } as WatchPage;
 }
 
+/** Where a tile of `page`, as the library has it, takes a key from: its kind's
+ * layer, the whole page's, or its own. */
+export function styleLevelOf(tile: WatchPageTile, page: WatchPage, key: string): StyleLevel {
+  const group = tileStyleGroup(tile);
+  if (group === undefined || tileOwnKeys(tile).includes(key)) return "tile";
+  const { whole, kinds } = layersOf(page);
+  const kind = kinds[group];
+  return isJsonObject(kind) && Object.hasOwn(kind, key) ? "kind" : Object.hasOwn(whole, key) ? "page" : "tile";
+}
+
 /** A tile that looks like `tile` does and stays so on `page`: every key that
  * page's layers would change is named in its `own`, with the ones that move
  * together with it. `tile` is one with no layers of its own (`resolveTileStyles`). */
@@ -569,7 +579,7 @@ export interface LayerValues {
  * had for itself and that does not change stays so. `target` gives
  * a tile's wanted value of each key, read from the tile as it is shown.
  */
-export function withPageLayers(page: WatchPage, values: LayerValues, keys: readonly string[], target: (shown: WatchPageTile) => WatchPageTile): WatchPage {
+export function withPageLayers(page: WatchPage, values: LayerValues, keys: readonly string[], target: (shown: WatchPageTile, stored: WatchPageTile) => WatchPageTile): WatchPage {
   if (!Array.isArray(page.items) || isSmartWatchPage(page)) return page;
   const merge = (held: Layer, next: Layer) => {
     const out: Record<string, unknown> = { ...held };
@@ -587,7 +597,7 @@ export function withPageLayers(page: WatchPage, values: LayerValues, keys: reado
     if (!isJsonObject(item) || tileStyleGroup(item as WatchPageTile) === undefined) return item;
     const tile = item as WatchPageTile;
     const shown = resolveTileStyles(tile, page);
-    const wanted = target(shown);
+    const wanted = target(shown, tile);
     // What a person set on this one tile stays its own where the look leaves
     // it as it was: a change of its kind later still offers to keep it.
     const stays = (key: string) => !all.includes(key) || withStyleBundles([key]).every((k) => readsSame(wanted, shown, k));

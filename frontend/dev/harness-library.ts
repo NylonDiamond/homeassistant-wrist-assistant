@@ -75,6 +75,15 @@ export interface HarnessPage {
   before: Map<number, Json>;
 }
 
+/** A page as it was before an editing session (`page_versions.py`). */
+interface HarnessVersion {
+  id: string;
+  until: number;
+  /** The device's name, null for the panel. */
+  by: string | null;
+  page: Json;
+}
+
 /** One of a device's picks: a library page, or a system page of its own. */
 type Pick = { itemId: string; isHidden: boolean; system?: undefined } | { itemId: string; system: Json };
 
@@ -115,6 +124,10 @@ export class HarnessLibrary {
   private readonly picks = new Map<string, Pick[]>();
   private readonly edits = new Set<string>();
   private looks: HarnessLook[] = [];
+  /** Each page's earlier versions, newest first. */
+  private readonly versions = new Map<string, HarnessVersion[]>();
+  /** The pages the panel changed since they last were gone back. */
+  private readonly sessions = new Set<string>();
 
   constructor(
     /** The kind of a paired device, undefined for one that is not paired. */
@@ -127,6 +140,8 @@ export class HarnessLibrary {
     this.picks.clear();
     this.edits.clear();
     this.looks = [];
+    this.versions.clear();
+    this.sessions.clear();
   }
 
   /** Every page, in the order it came to the library. */
@@ -165,6 +180,10 @@ export class HarnessLibrary {
 
   private replace(item: HarnessPage, page: Json): void {
     item.before.set(item.revision, item.page);
+    if (!this.sessions.has(item.itemId)) {
+      this.sessions.add(item.itemId);
+      this.file(item, Date.now() / 1000, null);
+    }
     item.page = page;
     item.revision += 1;
   }
@@ -402,6 +421,43 @@ export class HarnessLibrary {
     if (same(page, p.page)) return answer([]);
     this.replace(p, page);
     return answer(this.ownersOf(p.itemId));
+  }
+
+  /** The page as it is now becomes the newest of its versions. */
+  private file(item: HarnessPage, until: number, by: string | null, page: Json = item.page): string {
+    const held = this.versions.get(item.itemId) ?? [];
+    const id = held.find((v) => same(v.page, page))?.id ?? this.newId();
+    this.versions.set(item.itemId, [{ id, until, by, page: clone(page) }, ...held.filter((v) => v.id !== id)].slice(0, 10));
+    return id;
+  }
+
+  /** An older version, for the harness to start with. */
+  seedVersion(itemId: string, until: number, by: string | null, page: Json): void {
+    this.file(this.held(itemId), until, by, page);
+  }
+
+  /** `library/page/versions`: newest first, less the page as it is now. */
+  listVersions(itemId: unknown): { versions: { id: string; until: number; by: string | null }[] } {
+    const p = this.held(itemId);
+    return { versions: (this.versions.get(p.itemId) ?? []).filter((v) => !same(v.page, p.page)).map(({ id, until, by }) => ({ id, until, by })) };
+  }
+
+  version(itemId: unknown, versionId: unknown): { page: Json } {
+    const found = this.versions.get(this.held(itemId).itemId)?.find((v) => up(v.id) === up(versionId));
+    return { page: clone((found ?? fail("not_found", "that version of the page is not kept any more")).page) };
+  }
+
+  /** `library/page/restore`: the page it was, the page as it is now filed
+   * first, so going back can be undone. */
+  restoreVersion(itemId: unknown, versionId: unknown): Written<{ revision: number; page: Json; undo: string | null }> {
+    const p = this.held(itemId);
+    const { page } = this.version(itemId, versionId);
+    if (same(page, p.page)) return { reply: { revision: p.revision, page, undo: null }, owners: [] };
+    this.sessions.add(p.itemId);
+    const undo = this.file(p, Date.now() / 1000, null);
+    this.replace(p, page);
+    this.sessions.delete(p.itemId);
+    return { reply: { revision: p.revision, page: clone(page), undo }, owners: this.ownersOf(p.itemId) };
   }
 
   listLooks(): { looks: HarnessLook[] } {

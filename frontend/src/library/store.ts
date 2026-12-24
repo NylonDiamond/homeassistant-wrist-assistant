@@ -62,6 +62,7 @@ import {
   type LibraryObject,
   type LibraryOwnerPicks,
   type LibraryPickReply,
+  type LibraryRestoreReply,
   type LibrarySummary,
   type MenuUnit,
   clearLibraryMenus,
@@ -81,6 +82,7 @@ import {
   pickLibraryMenu,
   unpickLibraryMenu,
   renameLibraryMenu,
+  restorePageVersion,
   saveLibraryItem,
 } from "./client.js";
 import { type Library, holdsRecord, isHiddenOn, itemsFor, libraryItem, libraryMenu, libraryOf, menuFor, sameId } from "./model.js";
@@ -497,6 +499,11 @@ export class LibraryStore {
   async copyToKind(itemId: string, deviceKind: DeviceKind, options: { name?: string; ownerIds?: readonly string[] } = {}): Promise<LibraryWrite<LibraryCopyToKindReply>> {
     const result = await this.write(undefined, undefined, undefined, () => copyLibraryPageToKind(this.hass, itemId, deviceKind, options));
     return !result.ok && result.code === "unknown_command" ? { ...result, text: COPY_TO_KIND_UNSUPPORTED_TEXT } : result;
+  }
+
+  /** A page made what it was in one of its earlier versions. */
+  restorePage(itemId: string, versionId: string): Promise<LibraryWrite<LibraryRestoreReply>> {
+    return this.write(undefined, undefined, undefined, () => restorePageVersion(this.hass, itemId, versionId));
   }
 
   /** One item as Home Assistant holds it now, whole. It throws a refusal as

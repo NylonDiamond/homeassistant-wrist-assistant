@@ -29,9 +29,9 @@ import type { WaPageEditor } from "./page-editor.js";
 
 /** What the tile's pictures read on `<wa-page-editor>`. */
 export type EditorTilePicturesHost = Pick<WaPageEditor,
-  | "arrangeLookPictures" | "contextPages" | "copyTileWord" | "copyTilesOver" | "deleteTile" | "draft" | "duplicateTile" | "editingOff"
+  | "arrangeLookPictures" | "contextPages" | "deleteTile" | "draft" | "duplicateTile" | "editingOff"
   | "gesture" | "groupActions" | "hass" | "hoverState" | "levels" | "liveStates" | "multiPicked"
-  | "oneLookOn" | "phoneLayoutOf" | "pickerCatalog" | "pictureOwnerOf" | "previewInput" | "previewKind"
+  | "renderGoMenu" | "oneLookOn" | "phoneLayoutOf" | "pickerCatalog" | "pictureOwnerOf" | "previewInput" | "previewKind"
   | "previewStates" | "screenLookVersion" | "setTestValue" | "testStates" | "tileSettingsHost"
   | "stacked" | "uiState"> & Pick<HTMLElement, "clientWidth"> & EditorTopHost & EditorStageHost;
 
@@ -131,8 +131,7 @@ export function renderTileFootRow(host: EditorTilePicturesHost, page: WatchPage,
   const actions = html`
     <button type="button" class="ghost pe-strip-dup" ?disabled=${acts.dupRefusal !== undefined} title=${acts.dupRefusal ?? "Duplicate the tile"}
       @click=${() => host.duplicateTile()}>Duplicate</button>
-    ${id === "" || host.copyTileWord === undefined ? nothing : html`<button type="button" class="ghost pe-strip-to" title="Put a copy of the tile on a page there"
-      @click=${() => host.copyTilesOver([id])}>${host.copyTileWord}</button>`}`;
+    ${id === "" ? nothing : host.renderGoMenu(page, [id], "ghost", acts.delRefusal)}`;
   const remove = id === "" ? nothing : html`<button type="button" class="ghost pe-strip-del pe-del-tile" ?disabled=${acts.delRefusal !== undefined}
       title=${acts.delRefusal ?? "Remove the tile (Delete or Backspace)"} @click=${() => host.deleteTile(id)}>Remove</button>`;
   return renderTileFoot(settings, { actions, remove });

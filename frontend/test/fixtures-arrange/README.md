@@ -537,3 +537,11 @@ when that is shorter. The ends at the tile's sides are not.
 | File | Covers |
 | --- | --- |
 | `slider-edge.json` | `size`, `level`, `pale` and `parts` (the box of each part as drawn), and in `expected` the names in `crossed` and the pieces of the line in `edge`, from left to right. Compare within 0.001. |
+
+## The looks of a whole page
+
+`page-looks.json`: a page goes through some looks one after another (`steps`). After
+each one: the look it wears (`worn`), what its layers hold (`styles`), what its tiles
+keep for themselves (`own`) and how they are drawn (`tiles`). The panel's
+`page-looks.ts` and the iPhone's `PageEditPageLook` both run it. To rewrite what is
+expected: `WA_WRITE_ARRANGE_FIXTURES=1 npx vitest run test/watch-pages-page-looks.test.ts`.

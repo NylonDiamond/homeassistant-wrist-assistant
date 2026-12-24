@@ -240,6 +240,15 @@ export class WatchPagesDraft {
     this.told();
   }
 
+  /** The same, made with the page's last step: one undo takes both back, and
+   * one redo makes both again. The change itself is made already. */
+  alongside(step: WatchPagesSideStep): void {
+    this._coalesceKey = undefined;
+    this.pushSide({ step, at: this.place, joined: true });
+    this.sideWent(step, false);
+    this.told();
+  }
+
   /** How many page steps there are, the dropped ones too. */
   private get place(): number {
     return this._dropped + this._undo.length;

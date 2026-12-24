@@ -4,9 +4,11 @@
 import { describe, expect, it } from "vitest";
 
 import { copyLines, copyNameFor, copyRefusal, newCopyForm, tickCopyForm } from "../src/watch-pages/make-copy.js";
-import { lastNewPageDevices, keepNewPageDevices, newPageOwners, resetNewPageDevicesForTest, roomAreas, roomEntities, roomPicked, tickRoomEntity, newPageDocument, newPageForm, newPageRefusal } from "../src/watch-pages/new-page-sheet.js";
+import { lastNewPageDevices, keepNewPageDevices, newPageOwners, resetNewPageDevicesForTest, roomAreas, roomEntities, roomPicked, tickRoomEntity, newPageDocument, newPageForm, newPageRefusal, renderNewPageSheet } from "../src/watch-pages/new-page-sheet.js";
 import { renderTicks, CHIP_COPY_HINT } from "../src/library/ticks.js";
-import type { NewPageForm } from "../src/watch-pages/new-page-sheet.js";
+import type { HassLike } from "../src/ha-api.js";
+import type { IconProvider } from "../src/renderer.js";
+import type { NewPageForm, NewPageSheetInput } from "../src/watch-pages/new-page-sheet.js";
 import { libraryOf } from "../src/library/model.js";
 import { CHEN, DEVICES, JESSE, PAGE1, PHONE, summary } from "./library-fixture.js";
 import { flat } from "./library-tab-fake.js";
@@ -60,6 +62,36 @@ describe("New page", () => {
         expect((made?.pages as Record<string, unknown>[])[0], `${start} ${kind}`).toMatchObject({ backgroundColor: "#000000", backgroundBrightness: 0.6 });
       }
     }
+  });
+});
+
+describe("New page's rows", () => {
+  const states = {
+    "light.living_room": { entity_id: "light.living_room", state: "on", attributes: { friendly_name: "Living room" } },
+    "media_player.living_room": { entity_id: "media_player.living_room", state: "playing", attributes: { friendly_name: "Living room" } },
+  };
+  const hass = {
+    states, areas: { lr: { area_id: "lr", name: "Living Room" } }, devices: {},
+    entities: Object.fromEntries(Object.keys(states).map((id) => [id, { entity_id: id, area_id: "lr" }])),
+  } as unknown as HassLike;
+  const drawn: string[] = [];
+  const icons = { render: (symbol: string) => { drawn.push(symbol); return undefined; } } as unknown as IconProvider;
+  const nothing = () => undefined;
+  const handlers = {
+    onName: nothing, onFor: nothing, onDevice: nothing, onStart: nothing, onArea: nothing, onEntity: nothing, onSpeaker: nothing,
+    onFromPage: nothing, onShared: nothing, onSharedPick: nothing, onMake: nothing, onClose: nothing,
+  };
+  const sheet = (form: Partial<NewPageForm>) =>
+    flat(renderNewPageSheet({ ...newPageForm("Den", [PHONE]), ...form }, { hass, pages: [], devices: DEVICES, icons } as unknown as NewPageSheetInput, handlers));
+
+  it("says each thing's kind beside its symbol, so two of one name can be told apart", () => {
+    const room = sheet({ start: "room", areaId: "lr" });
+    expect(room.match(/np-check-n">Living room</g)).toHaveLength(2);
+    expect(room).toContain('np-check-k">Light<');
+    expect(room).toContain('np-check-k">Media player<');
+    expect(new Set(drawn).size).toBeGreaterThan(1);
+    const music = sheet({ start: "music", speakers: [{ entity_id: "media_player.living_room", name: "Living room", on: true }] });
+    expect(music).toContain('np-check-k">Media player<');
   });
 });
 

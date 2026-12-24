@@ -67,6 +67,7 @@ import type { HomeMapDocument } from "../home-map/model.js";
 import { homeMapRead } from "../home-map/store.js";
 import { beginColumnDrag } from "../column-split.js";
 import { deviceColor, deviceColorsCache } from "../device-colors.js";
+import { keepsPageVersions } from "../library/client.js";
 import { type LibraryItem, addressedPage, libraryItem, pageForKind, pageKindOf, pagesDocumentFor, pagesOfKind, sameId } from "../library/model.js";
 import { deviceKindOf, newestAppVersion, oneLookForEvery } from "../version.js";
 import { LibraryController } from "../library/store.js";
@@ -103,6 +104,10 @@ import { renderLibraryWaitOuts } from "../move-wait-out.js";
 import { type LinkDevice, hasBothKinds, kindWord, linkDevicesOf, pictureOwnerId } from "./devices.js";
 import { renderPageRowPicture } from "../library/row-picture.js";
 import { copyToKindLabel, otherKind } from "./copy-to-kind.js";
+import { ToPageDialog, renderGoMenu } from "./to-page-dialog.js";
+import { type TilesGone, type TilesTrip, type ToPageAct, toPageSaid } from "./to-page.js";
+import { entityGone, renderGoneCard } from "./gone-tiles.js";
+import { PAGE_VERSIONS_WORDS, PageVersionsDialog } from "./page-versions.js";
 import { CopyToKindDialogs } from "./copy-to-kind-dialog.js";
 import { pageEntityIds, pageShareFileName, pageShareText } from "./page-share.js";
 import { type SharePageForm, openSharePageDialog, renderSharePageDialog } from "./share-page-dialog.js";
@@ -270,7 +275,7 @@ import { type AddDrag, type Gesture, EditorGestures, gesturePage } from "./edito
 import { EditorMoves, type StageToast } from "./editor-moves.js";
 import type { MovePage } from "./page-moves.js";
 import type { SettingMoves } from "./page-moving.js";
-import { MOVE_ARROWS, type OpenSpot, type PlannedMove, moveChanges } from "./page-moving.js";
+import { MOVE_ARROWS, type OpenSpot, type PlannedMove, moveChanges, pageScreenRows } from "./page-moving.js";
 import { PAGE_LOOKS, type PageLook, pageLookOf, pageLooksOffered, withPageLook } from "./page-looks.js";
 import { markFrames, fitBarDevices, renderStage, setWholePage, renderStageTools, editStage, renderStageHeadParts } from "./editor-stage.js";
 import { EditorContext } from "./editor-context.js";
@@ -635,6 +640,8 @@ export class WaPageEditor extends LitElement {
   stageFit = new StageFitWatch(this, ".pe-stage-body", () => this.stageScale, () => this.stageDrawing(), () => this.gesture !== undefined);
   /** The top bar's ··· menu is open. */
   @state() topMenuOpen = false;
+  /** Copy or move, in the tile's foot and with several picked. */
+  @state() goMenuOpen = false;
   /** The menu under Saved is open. */
   @state() saveMenuOpen = false;
   /** Make a copy's dialog, open on the page (`make-copy.ts`). */
@@ -2148,11 +2155,12 @@ export class WaPageEditor extends LitElement {
   /** A press anywhere outside an open menu (the page picker's popover, or
    * the top bar's ···) closes it. */
   private onWindowPointerDown = (e: PointerEvent): void => {
-    if (!this.pickerOpen && !this.topMenuOpen && !this.saveMenuOpen) return;
+    if (!this.pickerOpen && !this.topMenuOpen && !this.saveMenuOpen && !this.goMenuOpen) return;
     const path = e.composedPath();
     const within = (...names: string[]) => path.some((n) => n instanceof HTMLElement && names.some((c) => n.classList.contains(c)));
     if (this.pickerOpen && !within("pe-pp-wrap")) this.closePicker(false);
     if (this.topMenuOpen && !within("pe-top-menu")) this.topMenuOpen = false;
+    if (this.goMenuOpen && !within("pe-go-menu")) this.goMenuOpen = false;
     if (this.saveMenuOpen && !within("pe-sv-w")) this.saveMenuOpen = false;
   };
 
@@ -2236,6 +2244,8 @@ export class WaPageEditor extends LitElement {
         onClose: () => { this.shareForm = undefined; },
       })}
       ${this.copyKind.render()}
+      ${this.versions.render()}
+      ${this.toPage.render()}
     `;
   }
 
@@ -2252,19 +2262,92 @@ export class WaPageEditor extends LitElement {
     return {
       store: this.lib.store, library, devices: this.linkDevices, admin: this.hass?.user?.is_admin !== false, colorOf: (o) => this.colorOf(o),
       nameOf: (tile) => this.tileShownName(tile),
-      picture: (page, kind, width) => {
-        const states = this.hass?.states;
-        const icons = this.memoIcons();
-        return renderPageRowPicture({
-          page, width, maxHeight: Math.round(width * 1.42), iphone: kind === "iphone", appVersion: this.screenLookVersion(kind) ?? null,
-          ...(states === undefined ? {} : { states }), ...(icons === undefined ? {} : { icons }),
-          photo: this.photoUrl, photoSize: this.photoSize, photoGlow: this.photoGlow, photoOn: this.photoOn, photoOnMask: this.photoOnMask,
-          templates: this.copyTexts.rendersOf(page),
-        });
-      },
+      picture: (page, kind, width) => this.otherPicture(page, kind, width, Math.round(width * 1.42)),
       onOpen: (itemId) => this.openPickedPage(itemId),
     };
   });
+
+  /** A page that is not the one open, as a device of `kind` draws it. */
+  private otherPicture(page: WatchPage, kind: PreviewKind, width: number, maxHeight: number): TemplateResult {
+    const states = this.hass?.states;
+    const icons = this.memoIcons();
+    return renderPageRowPicture({
+      page, width, maxHeight, iphone: kind === "iphone", appVersion: this.screenLookVersion(kind) ?? null,
+      ...(states === undefined ? {} : { states }), ...(icons === undefined ? {} : { icons }),
+      photo: this.photoUrl, photoSize: this.photoSize, photoGlow: this.photoGlow, photoOn: this.photoOn, photoOnMask: this.photoOnMask,
+      templates: this.copyTexts.rendersOf(page),
+    });
+  }
+
+  /** Earlier versions (`page-versions.ts`). */
+  private readonly versions = new PageVersionsDialog(this, () => ({
+    hass: this.hass, store: this.lib.store,
+    picture: (page, kind, width, maxHeight) => this.otherPicture(page, kind, width, maxHeight),
+    wentBack: (itemId, document, revision) => {
+      if (!sameId(itemId, this.item?.id)) return;
+      // Its Undo was a step of the page before.
+      this.closeToast();
+      this.context.wentBack(document, revision);
+    },
+  }));
+
+  /** Whether Home Assistant keeps earlier versions of the open page, and this
+   * person may go back to one. */
+  get hasVersions(): boolean {
+    return keepsPageVersions() && this.entry !== undefined && !this.sharedWithOthers;
+  }
+
+  openVersions(): void {
+    const entry = this.entry;
+    if (entry === undefined || !this.hasVersions) return;
+    this.saves.go(() => void this.versions.openPage({ id: entry.id, name: entry.name, kind: this.previewKind }));
+  }
+
+  /** Copy to page and Move to page (`to-page-dialog.ts`). */
+  private readonly toPage = new ToPageDialog(this, () => ({
+    store: this.lib.store, library: this.lib.library, devices: this.linkDevices, admin: this.hass?.user?.is_admin !== false, hereId: this.entry?.id ?? "",
+    rowsOf: (page) => pageScreenRows(this.previewInput(page, [page], this.screenOf(this.pictureOwnerOf(this.previewKind), page), 1), page),
+    ...(this.hass?.states === undefined ? {} : { states: this.hass.states }),
+    nameOf: (tile) => this.tileShownName(tile),
+    flush: () => flushPageEdits(),
+    done: (act, trip, gone) => this.tilesWent(act, trip, gone),
+  }));
+
+  /** The tiles are on the other page: a move takes them off here now, as one
+   * step whose undo takes them off there too. */
+  private tilesWent(act: ToPageAct, trip: TilesTrip, gone: TilesGone): void {
+    const said = (why: string | undefined) => { if (why !== undefined) this.note = { kind: "err", text: `${gone.pageName} was not changed back. ${why}` }; };
+    const draft = this.draft;
+    const go = { label: "Go to page", run: () => this.openPickedPage(trip.itemId) };
+    // On a phone the sheet goes down to its bar, with the page and the note in view.
+    const inView = () => { if (this.stacked) { this.sheetFull = false; this.sheetPeek = true; this.revealTile = true; } };
+    if (act === "copy") {
+      inView();
+      this.moves.toast(toPageSaid(act, gone), go, { label: "Undo", run: () => void trip.back().then(said) });
+      return;
+    }
+    if (draft === undefined || !this.moves.takeOff(gone.went)) {
+      this.note = { kind: "warn", text: `The tiles are on ${gone.pageName} now, and still here too.` };
+      return;
+    }
+    draft.alongside({
+      back: () => void trip.back().then(said),
+      again: () => void trip.go().then((again) => { if (typeof again === "string") this.note = { kind: "err", text: `Not moved to ${gone.pageName} again. ${again}` }; }),
+    });
+    inView();
+    this.moves.toast(toPageSaid(act, gone), go, { label: "Undo", run: () => this.undo() });
+  }
+
+  /** The menu for everywhere else tiles can go (`renderGoMenu`). */
+  renderGoMenu(page: WatchPage, ids: readonly string[], look: string, moveRefusal: string | undefined): TemplateResult | typeof nothing {
+    if (this.entry === undefined && this.copyTileWord === undefined) return nothing;
+    return renderGoMenu({
+      open: this.goMenuOpen, look, otherWord: this.copyTileWord, moveRefusal,
+      toggle: (open) => { this.goMenuOpen = open; },
+      toPage: (act) => void this.toPage.openTiles(act, this.currentPage() ?? page, this.previewKind, ids),
+      toOther: () => this.copyTilesOver(ids),
+    });
+  }
 
   /** "Copy to my watch", in a home that has a device of the other kind and for a
    * page the library holds; undefined where there is nothing to do. */
@@ -2956,7 +3039,7 @@ export class WaPageEditor extends LitElement {
     }
     if (tile !== undefined) {
       return html`
-        <div class="insp-body pe-tile-body" data-help=${this.helpOn ? "on" : "off"}>${this.renderTileTop(page, tile)}${this.levels.render(page, this.renderSizeRow(page, [tileIdOf(tile)]))}${this.renderTileCard(page, tile, renderTileStrip(this, page, tile, pages, true, true))}</div>`;
+        <div class="insp-body pe-tile-body" data-help=${this.helpOn ? "on" : "off"}>${this.renderTileTop(page, tile)}${this.renderGone(page, tile)}${this.levels.render(page, this.renderSizeRow(page, [tileIdOf(tile)]))}${this.renderTileCard(page, tile, renderTileStrip(this, page, tile, pages, true, true))}</div>`;
     }
     // The page's own view has no head of its own, as a tile's has none: its
     // first card is the page (`renderPageCards`).
@@ -3037,7 +3120,7 @@ export class WaPageEditor extends LitElement {
         ${label === "" ? nothing : html`<span class="pb-l">${label}</span>`}<span class="pb-v">${now}</span>${changed ? html`<i class="ff-dot" title="Not the default" aria-label="changed"></i>` : nothing}
         <span class="pb-ch" aria-hidden="true">${uiIcon("down")}</span></button>`;
     const editable = this.editableTilePage(page);
-    const look = editable ? pageLookOf(page, this.hass?.states) : undefined;
+    const look = editable ? pageLookOf(this.storedPage() ?? page, this.hass?.states) : undefined;
     const one = fitsOnScreen(page, this.previewKind);
     const inMore = watchPageSectionChanged(page, "page") || watchPageSectionChanged(page, "background") || watchPageSectionChanged(page, "title");
     const seg = (on: boolean, label: string, title: string) => html`<button type="button" role="radio" class=${one === on ? "on" : ""} aria-checked=${one === on ? "true" : "false"} title=${title}
@@ -3089,6 +3172,7 @@ export class WaPageEditor extends LitElement {
       ${host === undefined ? nothing : card("pb-sw", "Page switcher", this.renderSwitcherRow(host))}
       ${card("pb-kind", isSmartWatchPage(page) ? "Auto page options" : WATCH_MAP_PAGE_WORDS.kind, options)}
       <div class="pb-end" role="group" aria-label="The whole page">
+        ${!this.hasVersions ? nothing : html`<button type="button" class="ghost pe-versions" title=${PAGE_VERSIONS_WORDS.hint} @click=${() => this.openVersions()}>${PAGE_VERSIONS_WORDS.title}</button>`}
         ${host === undefined ? nothing : renderPageReset(host)}
         <button type="button" class="ghost pe-strip-del pe-del-page" title="Delete the page from every device" @click=${() => this.askDelete(id)}>Delete page</button>
       </div>
@@ -3099,7 +3183,7 @@ export class WaPageEditor extends LitElement {
    * the page in it on the stage; a press keeps it. */
   private renderLookTray(page: WatchPage, host: WatchPagesEditorHost): TemplateResult {
     const states = this.hass?.states;
-    const now = pageLookOf(page, states);
+    const now = pageLookOf(this.storedPage() ?? page, states);
     const pages = watchPagesOf(this.contextPages(host.document));
     const screen = this.screenOf(this.pictureOwnerOf(this.previewKind));
     const id = watchPageId(page);
@@ -3383,8 +3467,7 @@ export class WaPageEditor extends LitElement {
         <div class="pe-picked-acts">
           <button class="pe-btn pe-picked-dup" ?disabled=${copyable === 0} title=${dupTitle} @click=${() => this.duplicateTile()}>
             ${uiIcon("duplicate")}<span>Duplicate ${n} tiles</span></button>
-          ${this.copyTileWord === undefined ? nothing : html`<button class="pe-btn pe-picked-to" title="Put a copy of these tiles on a page there" @click=${() => this.copyTilesOver(ids)}>
-            ${uiIcon(this.onPhone ? "watch" : "phone")}<span>${this.copyTileWord}</span></button>`}
+          ${this.renderGoMenu(page, ids, "pe-btn", off ? "Turn off the view to move tiles." : undefined)}
           <button class="pe-btn pe-danger pe-picked-del" ?disabled=${off} title="Delete or Backspace" @click=${() => this.deleteTile()}>
             ${uiIcon("delete")}<span>Remove ${n} tiles</span></button>
         </div>
@@ -3475,6 +3558,32 @@ export class WaPageEditor extends LitElement {
       })}
       ${this.gestures.renderResizeLoss(tile)}
     </div>`;
+  }
+
+  /** The card for a tile whose device Home Assistant does not have
+   * (`gone-tiles.ts`). */
+  private renderGone(page: WatchPage, tile: WatchPageTile): TemplateResult | typeof nothing {
+    const entityId = tileEntityId(tile);
+    if (!entityGone(this.hass, entityId)) return nothing;
+    return renderGoneCard({ entityId, off: this.busy || this.editingOff(page), pick: () => this.changeDevice(), remove: () => this.deleteTile(tileIdOf(tile)) });
+  }
+
+  /** Go to a tile and its own settings, from a line that speaks of it. */
+  goToTile(id: string): void {
+    this.addTileOpen = false;
+    this.selectTile(id);
+    this.levels.pick("tile");
+    this.revealTile = true;
+  }
+
+  /** The picked tile's Device row, opened to pick another. */
+  private changeDevice(): void {
+    if (this.stacked) this.sheetFull = true;
+    void this.updateComplete.then(() => {
+      const row = this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-entity-pick");
+      row?.scrollIntoView({ block: "center" });
+      row?.querySelector<HTMLElement>(".ent-pick")?.click();
+    });
   }
 
   /** The tile's Quick menu under Interaction (`wa-tile-quick-menu`): the
@@ -3706,6 +3815,11 @@ export class WaPageEditor extends LitElement {
       const there = this.moves.landing(tile);
       return there === undefined || !moveChanges(there.plan.result) ? undefined : shownDocument(there.document);
     };
+    const landingAll = (next: WatchPagesDocument, ids: readonly string[]) => {
+      const before = this.draft?.document;
+      const there = before === undefined ? undefined : this.moves.landingAll(storeShownEdit(before, next, { level: "held" }), ids);
+      return there === undefined ? undefined : shownDocument(there);
+    };
     const takeOut = (id: string) => this.moves.takeOut(id);
     const frame = (sample: WatchPage) => this.addPictureFrame(sample);
     const undo = () => this.undo();
@@ -3718,6 +3832,7 @@ export class WaPageEditor extends LitElement {
       undo: () => undo,
       sheet: () => this.stacked,
       landing: () => landing,
+      landingAll: () => landingAll,
       reveal: () => reveal,
       takeOut: () => takeOut,
       dragAdd: () => drag,

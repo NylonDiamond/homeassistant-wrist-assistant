@@ -51,9 +51,10 @@ window.w = {
 """
 
 
-def serve(port: int = 0) -> str:
-    """Build the harness and serve it. Its address."""
-    subprocess.run(["node", str(DEV / "build-harness.mjs")], check=True, cwd=DEV.parent, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def serve(port: int = 0, *, build: bool = True) -> str:
+    """Build the harness, unless it is built already, and serve it. Its address."""
+    if build:
+        subprocess.run(["node", str(DEV / "build-harness.mjs")], check=True, cwd=DEV.parent, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *args: object) -> None:
@@ -74,6 +75,8 @@ class Editor:
     def __init__(self, playwright, base: str, query: str, *, width: int = 1440, height: int = 900, dark: bool = True, shots: Path | None = None, name: str = "", touch: bool = False, until: str = "wa-page-editor .pe-screen"):
         self.browser = playwright.chromium.launch(executable_path=chromium())
         self.page = self.browser.new_context(viewport={"width": width, "height": height}, color_scheme="dark" if dark else "light", has_touch=touch).new_page()
+        # A thing that is not there says so soon, not after half a minute.
+        self.page.set_default_timeout(10000)
         self.shots, self.name = shots, name
         self.errors: list[str] = []
         self.failed: list[str] = []

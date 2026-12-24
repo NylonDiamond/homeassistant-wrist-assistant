@@ -25,13 +25,16 @@ import { betaPill } from "../editors.js";
 import { homeMapEntityAreaId } from "../home-map/devices-model.js";
 import type { DeviceKind } from "../library/client.js";
 import { type LibraryItem, sameId } from "../library/model.js";
+import type { IconProvider } from "../renderer.js";
 import { type UiIconName, uiIcon } from "../ui-icons.js";
 import { leftOutLines } from "./copy-to-kind.js";
 import { type LinkDevice, hasBothKinds, kindWord } from "./devices.js";
 import { newWatchPage, watchPageCopy } from "./edit.js";
 import { newMapWatchPage } from "./map-page.js";
+import { ROOM_CONTROL_DOMAINS, roomShows } from "./add-tile-rooms.js";
+import { entityChip, tileChipStyles } from "./tile-chip.js";
 import { AUTO_PAGE_WORDS, convertToSmartPage } from "./smart-model.js";
-import { type WatchPage, type WatchPagesDocument, pageAsKind } from "./model.js";
+import { type WatchPage, type WatchPagesDocument, pageAsKind, tileKind, tileKindLabel } from "./model.js";
 import type { WatchPagesNote } from "./save-note.js";
 import { type ReadyPageAsk, type ReadySpeaker, dressReadyPage } from "./ready-page.js";
 import type { WatchHassView } from "./tile-new.js";
@@ -108,12 +111,6 @@ export function newPageFor(form: NewPageForm, forKind: NewPageFor): NewPageForm 
 /** The selector the tab opens the sheet by (`openNewPageSheet`). */
 export const NEW_PAGE_SHEET = "dialog.lib-new-page";
 
-/** The domains a room page starts ticked: the things a page is for
- * tapping. */
-export const ROOM_CONTROL_DOMAINS: ReadonlySet<string> = new Set([
-  "light", "switch", "input_boolean", "fan", "cover", "lock", "climate", "media_player", "scene", "script",
-]);
-
 /** One entity of a room. */
 export interface RoomEntity {
   entityId: string;
@@ -131,7 +128,7 @@ export interface RoomEntities {
 export function roomAreas(hass: Pick<HassLike, "states" | "entities" | "devices" | "areas"> | undefined): { id: string; name: string }[] {
   const used = new Set<string>();
   for (const entityId of Object.keys(hass?.states ?? {})) {
-    if (!shown(hass, entityId)) continue;
+    if (!roomShows(hass, entityId)) continue;
     const area = homeMapEntityAreaId(hass, entityId);
     if (area !== undefined) used.add(area);
   }
@@ -141,19 +138,12 @@ export function roomAreas(hass: Pick<HassLike, "states" | "entities" | "devices"
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Whether an entity is one a person sees: not hidden, not a config or
- * diagnostic entity. */
-function shown(hass: Pick<HassLike, "entities"> | undefined, entityId: string): boolean {
-  const reg = hass?.entities?.[entityId];
-  return reg?.hidden !== true && (reg?.entity_category ?? null) === null;
-}
-
 /** A room's entities, each list by name. */
 export function roomEntities(hass: Pick<HassLike, "states" | "entities" | "devices"> | undefined, areaId: string | undefined): RoomEntities {
   const out: RoomEntities = { controls: [], more: [] };
   if (areaId === undefined) return out;
   for (const [entityId, entity] of Object.entries(hass?.states ?? {})) {
-    if (!shown(hass, entityId) || homeMapEntityAreaId(hass, entityId) !== areaId) continue;
+    if (!roomShows(hass, entityId) || homeMapEntityAreaId(hass, entityId) !== areaId) continue;
     const friendly = entity?.attributes?.friendly_name;
     const name = typeof friendly === "string" && friendly.trim() !== "" ? friendly.trim() : entityId;
     const domain = entityId.slice(0, entityId.indexOf("."));
@@ -445,6 +435,8 @@ export interface NewPageSheetInput extends NewPageContext {
   /** Why a device cannot take a page now (a watch waiting for its
    * iPhone's move), or undefined. */
   locked?: (ownerId: string) => string | undefined;
+  /** Draws the rows' symbols. */
+  icons?: IconProvider;
   /** What goes under the devices: the way out of a watch's wait. */
   waitOuts?: TemplateResult | typeof nothing;
 }
@@ -467,10 +459,14 @@ function startIcon(start: NewPageStart): UiIconName {
   return start === "room" ? "home" : start === "music" ? "music" : start === "page" ? "duplicate" : start === "auto" ? "states" : start === "map" ? "place" : start === "shared" ? "paste" : "grid";
 }
 
-function checkRow(on: boolean, name: string, disabled: boolean, onChange: (on: boolean) => void, title?: string): TemplateResult {
-  return html`<label class="np-check" title=${title ?? nothing}>
+/** A device to tick: the tile it makes, small, its name and what it is, so
+ * two things of one name can be told apart, and its tick. */
+function checkRow(input: NewPageSheetInput, on: boolean, entityId: string, name: string, disabled: boolean, onChange: (on: boolean) => void): TemplateResult {
+  return html`<label class="np-check" title=${entityId}>
+    ${entityChip(input.icons, input.hass?.states ?? {}, entityId)}
+    <span class="np-check-t"><span class="np-check-n">${name}</span><span class="np-check-k">${tileKindLabel(tileKind(entityId))}</span></span>
     <input type="checkbox" .checked=${live(on)} ?disabled=${disabled} @change=${(e: Event) => onChange((e.target as HTMLInputElement).checked)} />
-    <span>${name}</span>
+    <span class="np-check-m" aria-hidden="true">${uiIcon("check")}</span>
   </label>`;
 }
 
@@ -533,7 +529,7 @@ function renderRoom(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheet
   if (areas.length === 0) return html`<p class="np-none">No room in Home Assistant has anything in it yet. Give your devices an area there first.</p>`;
   const room = roomEntities(input.hass, form.areaId);
   const picked = new Set(roomPicked(form, room));
-  const list = (entities: readonly RoomEntity[]) => entities.map((e) => checkRow(picked.has(e.entityId), e.name, form.busy, (on) => h.onEntity(e.entityId, on), e.entityId));
+  const list = (entities: readonly RoomEntity[]) => entities.map((e) => checkRow(input, picked.has(e.entityId), e.entityId, e.name, form.busy, (on) => h.onEntity(e.entityId, on)));
   return html`<label class="np-area"><span>Room</span>
       <select ?disabled=${form.busy} @change=${(e: Event) => h.onArea((e.target as HTMLSelectElement).value)}>
         <option value="" ?selected=${form.areaId === undefined} disabled>Pick a room</option>
@@ -545,13 +541,13 @@ function renderRoom(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheet
     </div>`}`;
 }
 
-function renderMusic(form: NewPageForm, h: NewPageSheetHandlers): TemplateResult {
+function renderMusic(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheetHandlers): TemplateResult {
   if (form.speakers === undefined) return html`<p class="np-none" role="status">Looking for your speakers…</p>`;
   if (form.speakers.length === 0) return html`<p class="np-none">Home Assistant has no speaker yet. Add one there first.</p>`;
   const picked = new Set(musicPicked(form));
   const full = picked.size >= MUSIC_SPEAKERS_MAX;
   return html`<div class="np-room">
-    ${form.speakers.map((s) => checkRow(picked.has(s.entity_id), s.name, form.busy || (full && !picked.has(s.entity_id)), (on) => h.onSpeaker(s.entity_id, on), s.entity_id))}
+    ${form.speakers.map((s) => checkRow(input, picked.has(s.entity_id), s.entity_id, s.name, form.busy || (full && !picked.has(s.entity_id)), (on) => h.onSpeaker(s.entity_id, on)))}
   </div>`;
 }
 
@@ -657,7 +653,7 @@ export function renderNewPageSheet(form: NewPageForm, input: NewPageSheetInput, 
               </button>`;
             })}
           </div>
-          ${form.start === "room" ? renderRoom(form, input, h) : form.start === "music" ? renderMusic(form, h) : form.start === "page" ? renderFromPage(form, input, h) : form.start === "shared" ? renderShared(form, input, h) : nothing}
+          ${form.start === "room" ? renderRoom(form, input, h) : form.start === "music" ? renderMusic(form, input, h) : form.start === "page" ? renderFromPage(form, input, h) : form.start === "shared" ? renderShared(form, input, h) : nothing}
         </section>
         ${form.note === undefined ? nothing : html`<p class="lt-line ${form.note.kind}" role="status">${form.note.text}</p>`}
       </div>
@@ -680,6 +676,7 @@ export function openNewPageSheet(root: { querySelector?: (s: string) => Element 
 
 /** The sheet's own look, on top of the New dialog's. */
 export const newPageSheetStyles = css`
+  ${tileChipStyles}
   /* Wider than New menu, so the starts sit in one row. */
   dialog.lib-new.lib-new-page { width: min(800px, calc(100vw - 32px)); }
   /* Step 2, the devices, in blue between the name's accent and the start's green. */
@@ -722,8 +719,26 @@ export const newPageSheetStyles = css`
   .np-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--wa-muted)); }
   .np-chip:not(.on) .np-dot { opacity: .6; }
   .np-chip-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .np-check { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 2px 0 2px 2px; cursor: pointer; }
-  .np-check input { margin: 0; accent-color: var(--wa-accent); }
+  /* A device to tick, as a row of Add a tile: its symbol, name and kind. */
+  .np-check {
+    position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) 22px; align-items: center; gap: 10px; min-width: 0; min-height: 44px;
+    box-sizing: border-box; padding: 5px 8px 5px 6px; border: 1px solid var(--wa-line); border-radius: 12px; background: var(--wa-raised, var(--wa-card));
+    color: var(--wa-ink); font-size: 13.5px; cursor: pointer; transition: border-color .12s ease-out, background-color .12s ease-out;
+  }
+  .np-check:hover { border-color: var(--wa-line-strong); }
+  .np-check:has(input:checked) { border-color: color-mix(in srgb, var(--wa-accent) 55%, transparent); background: color-mix(in srgb, var(--wa-accent) 10%, var(--wa-raised, var(--wa-card))); }
+  .np-check:has(input:focus-visible) { box-shadow: var(--wa-ring); }
+  .np-check:has(input:disabled) { opacity: .5; cursor: default; }
+  .np-check input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+  .np-check-t { min-width: 0; display: flex; flex-direction: column; }
+  .np-check-n, .np-check-k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .np-check-n { font-weight: 500; line-height: 1.3; }
+  .np-check-k { font-size: 11.5px; line-height: 1.3; color: var(--wa-muted); }
+  .np-check-m {
+    display: grid; place-items: center; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--wa-line-strong); color: transparent;
+  }
+  .np-check-m > svg.ui-icon { width: 12px; height: 12px; }
+  .np-check input:checked + .np-check-m { border-color: transparent; background: var(--wa-accent); color: var(--wa-accent-ink); }
   /* The starts: New menu's kind cards, even across, one height. */
   .np-starts { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
   .lib-new .np-start.shape-card { width: auto; min-width: 0; justify-content: flex-start; padding: 20px 6px 9px; }
@@ -743,8 +758,12 @@ export const newPageSheetStyles = css`
     flex: 1; min-width: 0; height: 30px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--wa-line-strong);
     font: inherit; font-size: 13px; color: var(--wa-ink); background: var(--wa-input, var(--wa-field));
   }
-  .np-room { display: flex; flex-direction: column; gap: 1px; max-height: 240px; overflow-y: auto; padding-right: 4px; }
-  .np-more { margin: 8px 0 2px; font-size: 11.5px; font-weight: 600; color: var(--wa-muted); }
+  .np-room {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); align-content: start; gap: 6px;
+    max-height: 300px; overflow-y: auto; margin: -3px; padding: 3px;
+  }
+  .np-room > :is(.np-more, .np-none) { grid-column: 1 / -1; }
+  .np-more { margin: 8px 0 0; font-size: 11.5px; font-weight: 600; color: var(--wa-muted); }
   .np-none { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--wa-muted); }
   .np-bad { color: var(--wa-danger, #d33); }
   .np-paste {
@@ -754,7 +773,7 @@ export const newPageSheetStyles = css`
   }
   .np-paste-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .np-file { cursor: pointer; display: inline-flex; align-items: center; }
-  .np-misses { gap: 6px; }
+  .np-misses { grid-template-columns: minmax(0, 1fr); }
   .np-miss { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 8px; font-size: 12.5px; }
   .np-miss-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .np-miss select {

@@ -322,7 +322,7 @@ export const tileHeadStyles = css`
   }
   .ts-head-foot > .ts-head-acts { margin-left: auto; }
   .ts-head-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .ts-head-acts > button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-height: 28px; padding: 0 10px; font-size: 12.5px; border: 1px solid var(--wa-line-strong); border-radius: 999px; }
+  .ts-head-acts > button, .ts-head-acts > .pe-go-menu > button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-height: 28px; padding: 0 10px; font-size: 12.5px; border: 1px solid var(--wa-line-strong); border-radius: 999px; }
   .ts-head-acts > button svg.ui-icon { width: 15px; height: 15px; }
   .ts-head-acts > button:disabled { opacity: .45; }
 `;

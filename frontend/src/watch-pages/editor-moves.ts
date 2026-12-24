@@ -35,6 +35,8 @@ export type EditorMovesHost = Pick<WaPageEditor,
 export interface StageToast {
   text: string;
   action?: { label: string; run: () => void };
+  /** A second thing to do about it. */
+  other?: { label: string; run: () => void };
 }
 
 /** The tiles picked, and which of them is the primary one. */
@@ -90,9 +92,9 @@ export class EditorMoves {
 
   // ── the line at the foot ───────────────────────────────────────────────
 
-  toast(text: string, action?: StageToast["action"]): void {
+  toast(text: string, action?: StageToast["action"], other?: StageToast["other"]): void {
     this.closeToast();
-    this.host.stageToast = { text, ...(action === undefined ? {} : { action }) };
+    this.host.stageToast = { text, ...(action === undefined ? {} : { action }), ...(other === undefined ? {} : { other }) };
     this.toastTimer = setTimeout(() => this.closeToast(), action === undefined ? TOAST_MS : TOAST_ACTION_MS);
   }
 
@@ -262,28 +264,35 @@ export class EditorMoves {
   /** Delete the tile named, or every picked one, in one edit: its row mates take
    * its width, a row that was its alone closes, and the nearest tile is picked. */
   remove(tileId?: string): void {
+    const page = this.canMove();
+    if (page === undefined) return;
+    const ids = tileId === undefined ? this.host.pickedIds(page) : [tileId];
+    const first = ids[0] === undefined ? undefined : this.host.tileOn(page, ids[0]);
+    if (first === undefined) return;
+    const name = this.host.tileShownName(first);
+    if (this.takeOff(ids)) this.toast(ids.length > 1 ? `${ids.length} tiles removed` : `${name} removed`, { label: "Undo", run: () => this.host.undo() });
+  }
+
+  /** Tiles off the page in one step, as Delete does it. Whether they went. */
+  takeOff(ids: readonly string[]): boolean {
     const host = this.host;
     const page = this.canMove();
     const document = host.draft?.document;
-    if (page === undefined || document === undefined) return;
-    const ids = tileId === undefined ? host.pickedIds(page) : [tileId];
-    const first = ids[0] === undefined ? undefined : host.tileOn(page, ids[0]);
-    if (first === undefined) return;
+    if (page === undefined || document === undefined || ids.length === 0) return false;
     const pageId = watchPageId(page);
-    const name = host.tileShownName(first);
     const { result } = planMove(page, this.movePage(page), { do: "remove", ids: ids.map(moveIdOf) });
     let next = withMove(document, pageId, result);
     for (const id of ids) next = deleteWatchTile(next, pageId, id);
-    if (next === document) return;
+    if (next === document) return false;
     const near = this.nearest(page, ids);
     const gone = ids.some((id) => sameWatchId(id, host.selectedTileId));
     const left = host.pickedIds(page).filter((id) => !ids.some((other) => sameWatchId(other, id)));
     fadeTilesOut(host, ids);
-    if (!host.edit(next)) return;
+    if (!host.edit(next)) return false;
     // Others of the pick stay picked; with none left, the nearest tile is.
     if (gone && left.length === 0) host.selectTile(near);
     host.focusTile(left[0] ?? near);
-    this.toast(ids.length > 1 ? `${ids.length} tiles removed` : `${name} removed`, { label: "Undo", run: () => host.undo() });
+    return true;
   }
 
   /** Why a tile cannot be copied onto its own page, or undefined when it can. */
@@ -369,12 +378,12 @@ export class EditorMoves {
   }
 
   /** The new tiles `ids` in the look the page wears, when it wears one a new
-   * tile does not come in: the sliders, or the big numbers. Only they change. */
+   * tile does not come in. Only they change. */
   private dressed(document: WatchPagesDocument, pageId: string, ids: readonly string[]): WatchPagesDocument {
-    const page = this.host.currentPage();
+    const page = this.host.storedPage();
     const states = this.host.hass?.states;
-    const look = page === undefined || watchPageTiles(page).length === 0 ? undefined : pageLookOf(resolvePageStyles(page), states);
-    if (look !== "sliders" && look !== "calm") return document;
+    const look = page === undefined || watchPageTiles(page).length === 0 ? undefined : pageLookOf(page, states);
+    if (look === undefined || look === "buttons" || look === "color") return document;
     const worn = findWatchPage(withPageLook(document, pageId, look, states), pageId);
     const wears = (id: string) => (worn === undefined ? undefined : watchPageTiles(worn).find((t) => sameWatchId(tileIdOf(t), id)));
     return ids.reduce((d, id) => editTile(d, pageId, id, (tile) => wears(id) ?? tile), document);
@@ -403,6 +412,20 @@ export class EditorMoves {
       document: placed.document ?? document,
       tile: resolveTileStyles(there, after ?? nextPage),
     };
+  }
+
+  /** The same for several at once: `next` has them on the page, not placed yet.
+   * Undefined where they do not all fit. */
+  landingAll(next: WatchPagesDocument, ids: readonly string[]): WatchPagesDocument | undefined {
+    const page = this.host.currentPage();
+    if (page === undefined || !this.host.editableTilePage(page)) return undefined;
+    const pageId = watchPageId(page);
+    const dressed = this.dressed(next, pageId, ids);
+    const nextPage = findWatchPage(dressed, pageId);
+    const states = this.host.hass?.states;
+    const at = this.addAt;
+    return nextPage === undefined ? undefined
+      : placeAddedTiles(page, dressed, nextPage, pageId, this.movePage(page), { mates: this.arrivals, ...(at === undefined ? {} : { at }), ...(states === undefined ? {} : { states }) }).document;
   }
 
   /** Take a tile added a moment ago out again: with nothing changed since, the
@@ -547,7 +570,7 @@ export class EditorMoves {
     const page = this.canMove();
     const document = this.host.draft?.document;
     if (page === undefined || document === undefined) return;
-    const ids = pageLookChanges(page, look, this.host.hass?.states);
+    const ids = pageLookChanges(this.host.storedPage() ?? page, look, this.host.hass?.states);
     if (!this.host.edit(withPageLook(document, watchPageId(page), look, this.host.hass?.states))) return;
     this.ripple(ids);
     this.host.levels.offerKeep(document, watchPageId(page), ids);

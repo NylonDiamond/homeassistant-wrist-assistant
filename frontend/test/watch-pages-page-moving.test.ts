@@ -1,6 +1,6 @@
 // The moving rules on a page as it is stored (`page-moving.ts`), the edit that
 // writes their places (`edit.ts`), the pointer in cells (`stage.ts`) and the
-// four looks of a whole page (`page-looks.ts`). The rules themselves have
+// looks of a whole page (`page-looks.ts`). The rules themselves have
 // their own cases in `page-moves.test.ts`.
 
 import { describe, expect, it } from "vitest";
@@ -328,14 +328,14 @@ describe("a look for the whole page", () => {
   const looked = (d: WatchPagesDocument, look: "sliders" | "buttons" | "color" | "calm") => withPageLook(d, PAGE, look, states);
   const by = (d: WatchPagesDocument, id: string) => watchPageTiles(pageIn(d)).find((t) => t.id === id)!;
 
-  it("has four, in the bar's order", () => {
-    expect(PAGE_LOOKS.map((l) => l.label)).toEqual(["Sliders", "Buttons", "Color", "Calm"]);
+  it("has seven, in the bar's order", () => {
+    expect(PAGE_LOOKS.map((l) => l.label)).toEqual(["Sliders", "Buttons", "Cards", "Big", "Glow", "Color", "Calm"]);
     expect(pageLookOf(pageIn(document), states)).toBe("buttons");
   });
 
   it("offers Color only to a page that has it: the devices draw one color, so it changes nothing to see", () => {
-    for (const worn of [undefined, "sliders", "buttons", "calm"] as const) expect(pageLooksOffered(worn).map((l) => l.id)).toEqual(["sliders", "buttons", "calm"]);
-    expect(pageLooksOffered("color").map((l) => l.id)).toEqual(["sliders", "buttons", "color", "calm"]);
+    for (const worn of [undefined, "sliders", "buttons", "calm"] as const) expect(pageLooksOffered(worn).map((l) => l.id)).toEqual(["sliders", "buttons", "cards", "big", "glow", "calm"]);
+    expect(pageLooksOffered("color").map((l) => l.id)).toEqual(["sliders", "buttons", "cards", "big", "glow", "color", "calm"]);
   });
 
   it("Sliders makes lights and shades sliders, never a player or a switch, and Buttons takes it back", () => {

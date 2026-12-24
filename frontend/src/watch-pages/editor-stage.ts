@@ -64,6 +64,7 @@ import { TILE_HEAD_BOX_PARTS, tileHeadPartRects } from "./tile-head.js";
 import { watchTriedTile, watchTryLabel } from "./picture-choice.js";
 import { watchPageTryLabel } from "./page-settings.js";
 import { WATCH_ADD_MAYBE_KEY } from "./add-tile-list.js";
+import { GONE_WORDS, entityGone, goneTileIds, renderGoneLine } from "./gone-tiles.js";
 import { readSmartConfig } from "./smart-model.js";
 import { smartSelectedRuleIndex } from "./smart-settings.js";
 import {
@@ -93,7 +94,7 @@ export type EditorStageHost = Pick<WaPageEditor,
   | "addTileOpen" | "asOnWatch" | "barDevicesOpen" | "barFold" | "barHost" | "barInlineNeed" | "behavior"
   | "busy" | "clickTile" | "coachDone" | "commitTestValue" | "currentPage" | "draft" | "drawnPageId" | "drawnScales" | "edit"
   | "editableTilePage" | "editingOff" | "editingValue" | "endCoach" | "framedPageId"
-  | "gesture" | "gestures" | "goToHeadPart" | "hass" | "headPartAtClick" | "helpOn" | "homeMapDoc"
+  | "gesture" | "gestures" | "goToHeadPart" | "goToTile" | "hass" | "headPartAtClick" | "helpOn" | "homeMapDoc"
   | "hoverState" | "icons" | "isPicked" | "item" | "lib" | "linkDevices" | "linkKind"
   | "levels" | "liveStates" | "memoIcons" | "movePage" | "moves" | "multiPicked" | "narrow" | "onTilePointerDown" | "openAddTile" | "pageTray"
   | "peekStageTile" | "phoneLayoutOf" | "phonePlatform" | "phoneWord" | "phones" | "photoGlow" | "photoOn"
@@ -247,13 +248,15 @@ export function renderStage(host: EditorStageHost, page: WatchPage, pages: reado
   const help = !host.helpOn || smart || map || asOnWatch || empty ? undefined
     : `Click a tile to change it, Shift or ${IS_MAC ? "Cmd" : "Ctrl"}-click to pick several. Drag a tile to move it: onto another tile the two trade places, between two rows it gets a row of its own, at another tile's side it sits beside it. Pull an edge or the corner to resize it. Hold ${OPTION_KEY} to keep sizes. Arrow keys move the selected tile, Shift and an arrow resize it, Tab picks the next one. Hidden tiles and spacers show with a dashed edge.`;
   const fold = scrolls && host.helpOn;
+  const gone = host.editableTilePage(page) && !asOnWatch ? goneTileIds(host.hass, page) : [];
   const settings: TemplateResult[] = [];
   // One line over the dock: the note, else the picked tile's states.
   const coach = renderCoach(host, page);
   const canvas = html`<div class="card canvas-card lit pe-canvas" aria-label="Page">
     <div class="stage-area pe-stage-area">
       <div class="pe-stage-top">${renderTryPill(host)}</div>
-      ${status !== undefined || help !== undefined || fold ? html`<div class="under pe-under">
+      ${status !== undefined || help !== undefined || fold || gone.length > 0 ? html`<div class="under pe-under">
+        ${gone.length === 0 ? nothing : renderGoneLine(gone, host.selectedTileId, (id) => host.goToTile(id))}
         ${status !== undefined ? html`<span class="tail">${status}</span>` : nothing}
         ${help !== undefined ? html`<span class="tail pe-hint">${help}</span>` : nothing}
         ${fold ? html`<span class="tail pe-fold-text">${phone ? stagePhoneEndText(host.phoneWord) : STAGE_WATCH_END_TEXT}</span>` : nothing}
@@ -302,9 +305,8 @@ function renderCoach(host: EditorStageHost, page: WatchPage): TemplateResult | t
 function renderStageToast(host: EditorStageHost): TemplateResult | typeof nothing {
   const toast = host.stageToast;
   if (toast === undefined) return nothing;
-  const act = toast.action;
-  return html`<div class="pe-stage-toast" role="status"><span>${toast.text}</span>${act === undefined ? nothing
-    : html`<button type="button" @click=${() => { host.closeToast(); act.run(); }}>${act.label}</button>`}</div>`;
+  return html`<div class="pe-stage-toast" role="status"><span>${toast.text}</span>${[toast.action, toast.other].map((act) => (act === undefined ? nothing
+    : html`<button type="button" @click=${() => { host.closeToast(); act.run(); }}>${act.label}</button>`))}</div>`;
 }
 
 /**
@@ -831,14 +833,16 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
   // with a dashed edge and a tag saying why, still there to be picked. Off
   // Live preview every tile is drawn on, so none is.
   const hiddenBy = input.stateMode === "live" && input.states !== undefined ? stageHiddenReason(tile, input.states, input.templates) : undefined;
-  const tag = hiddenBy === undefined ? nothing : html`<span class="pe-hid-tag">${stageHiddenText(hiddenBy)}</span>`;
+  // Home Assistant does not have its device any more, which comes first.
+  const gone = entityGone(host.hass, tileEntityId(tile));
+  const tag = gone ? html`<span class="pe-hid-tag pe-gone-tag">${GONE_WORDS.tag}</span>` : hiddenBy === undefined ? nothing : html`<span class="pe-hid-tag">${stageHiddenText(hiddenBy)}</span>`;
   // A spacer draws next to nothing on the watch: a dashed outline and its
   // word show where it is.
   const word = spacer ? html`<span class="pe-spacer-word" aria-hidden="true">Space</span>` : nothing;
-  const names = [label, kindLabel, tileEntityId(tile), hiddenBy === undefined ? "" : stageHiddenText(hiddenBy)];
+  const names = [label, kindLabel, tileEntityId(tile), gone ? GONE_WORDS.tag : hiddenBy === undefined ? "" : stageHiddenText(hiddenBy)];
   // One Add a tile only shows: the row under the pointer would put it there.
-  const maybe = id !== "" && host.uiState.get(WATCH_ADD_MAYBE_KEY) === id;
-  const looks = `${spacer ? "spacer" : ""} ${hiddenBy === undefined ? "" : "faded"} ${maybe ? "maybe" : ""}`;
+  const maybe = id !== "" && (host.uiState.get(WATCH_ADD_MAYBE_KEY) as ReadonlySet<string> | undefined)?.has(id) === true;
+  const looks = `${spacer ? "spacer" : ""} ${gone || hiddenBy !== undefined ? "faded" : ""} ${maybe ? "maybe" : ""}`;
   if (id === "") {
     // A tile stored with no id: no edit can name it until it has one, which
     // a click gives it (`pickTileWithNoId`). It never drags.
@@ -849,7 +853,7 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
   }
   return html`<button type="button" class="pe-tile ${looks} ${selected ? "sel" : ""} ${hovered ? "hov" : ""} ${lifted ? "lifted" : ""} ${pulled ? "pulled" : ""} ${inMulti ? "multi" : ""}${id !== "" && host.levels.reaches(id) ? " aff" : ""}"
     data-tile=${id} style=${box}
-    aria-label=${label !== "" && label !== kindLabel ? `${label}, ${kindLabel}` : kindLabel} aria-pressed=${selected ? "true" : "false"}
+    aria-label=${[label !== kindLabel ? label : "", kindLabel, gone ? GONE_WORDS.tag : ""].filter((t) => t !== "").join(", ")} aria-pressed=${selected ? "true" : "false"}
     title=${names.filter((t, i, all) => t !== "" && all.indexOf(t) === i).join(" · ")}
     @pointerdown=${(e: PointerEvent) => host.onTilePointerDown(e, id)}
     @pointerenter=${() => host.peekStageTile(id, true)}

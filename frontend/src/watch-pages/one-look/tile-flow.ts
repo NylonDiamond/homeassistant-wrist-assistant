@@ -392,7 +392,8 @@ export function sliderSizes(w: number, h: number): { icon: number; value: number
   return { icon: side * 0.22 * 1.35, value: Math.min(13, Math.max(9, side * 0.21)), name: 9, button: { x: w - side * 0.08 - disc, y: side * 0.08, width: disc, height: disc } };
 }
 
-export function sliderFlow(tile: ControlFlowTile, target: WatchSliderTarget, photo: number | undefined, arrange: TileArrange, measurer: TextMeasurer): OneLookTileFlow {
+/** What a slider tile draws without a key, and where. */
+function sliderOwn(tile: ControlFlowTile, target: WatchSliderTarget, photo: number | undefined) {
   const { width: w, height: h } = tile.size;
   const sizes = sliderSizes(w, h);
   const ink = photo !== undefined ? fitted(sizes.icon, photo) : flowInk(sizes.icon, tile.aspect);
@@ -405,6 +406,18 @@ export function sliderFlow(tile: ControlFlowTile, target: WatchSliderTarget, pho
       lines: [{ part: "state", ...value }, { part: "name", text: tile.name, size: sizes.name, weight: "medium", height: sizes.name * 1.25 }],
     },
   };
+  return { sizes, ink, value, own };
+}
+
+/** The boxes a slider tile without a key draws its parts in. */
+export function sliderOwnRects(tile: ControlFlowTile, target: WatchSliderTarget, photo: number | undefined, measurer: TextMeasurer): Partial<Record<FlowPart, OneLookRect>> {
+  const { own } = sliderOwn(tile, target, photo);
+  return { ...(own.icon === undefined ? {} : { icon: own.icon }), ...ownWords(own.words, (text, size, weight) => measureDesign(measurer, text, size, weight, "standard", 0)) };
+}
+
+export function sliderFlow(tile: ControlFlowTile, target: WatchSliderTarget, photo: number | undefined, arrange: TileArrange, measurer: TextMeasurer): OneLookTileFlow {
+  const { width: w, height: h } = tile.size;
+  const { sizes, ink, value, own } = sliderOwn(tile, target, photo);
   return controlFlow(tile, {
     face: "slider", own,
     content: { x: w * 0.06, y: h * 0.08, width: w * 0.88, height: h * 0.84 },
