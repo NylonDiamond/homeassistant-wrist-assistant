@@ -323,6 +323,12 @@ def test_names_leave_the_room_out_unless_nothing_is_left_to_say(lib) -> None:
     assert names("climate")["sensor.office_co2"] == "CO2"
 
 
+def test_a_thermostat_is_named_for_what_it_warms(lib) -> None:
+    home = _of(lib, thing("climate.a", "Bedroom Thermostat", "bedroom"), thing("climate.b", "Thermostat", "hall"))
+    tiles = [tile for tile in _page(lib, home, "climate", "iphone")["items"] if tile["entityId"].startswith("climate.")]
+    assert sorted(tile["customLabel"] for tile in tiles) == ["Bedroom", "Thermostat"]
+
+
 def test_the_cameras_are_each_once_and_the_robots_map_is_none(lib) -> None:
     home = _home(lib)
     camera = _tile(lib, home, _page(lib, home, "security", "watch"), "camera")
@@ -628,3 +634,22 @@ def test_the_fixture_is_what_this_code_makes(lib) -> None:
     if os.environ.get("WA_UPDATE_FIXTURES") == "1":
         _PAGES_FILE.write_text(text)
     assert json.loads(_PAGES_FILE.read_text()) == json.loads(text)
+
+
+def test_a_person_has_their_own_phone_and_way_home(lib) -> None:
+    phone = {"device_id": "p1", "device_name": "Pixel 9"}
+    home = _of(
+        lib,
+        thing("person.alex", "Alex", None, "home"),
+        thing("person.sam", "Sam", None, "Work", {"device_trackers": ["device_tracker.p1"]}),
+        thing("device_tracker.p1", "Pixel 9", None, "Work", **phone),
+        thing("sensor.p1_battery", "Pixel 9 Battery", None, "58", device_class="battery", **phone),
+        thing("sensor.sam_travel_time", "Sam Travel Time", None, "20", device_class="duration"),
+        thing("sensor.sam_distance", "Sam's Phone Distance Home", None, "8.4", device_class="distance"),
+        thing("sensor.brush", "Alex's Toothbrush Battery", None, "9", device_class="battery"),
+    )
+    people = {tile["entityId"]: tile.get("live", {}).get("with") for tile in _page(lib, home, "family", "iphone")["items"] if tile["entityId"].startswith("person.")}
+    assert people == {
+        "person.alex": None,
+        "person.sam": {"eta": "sensor.sam_travel_time", "distance": "sensor.sam_distance", "battery": "sensor.p1_battery"},
+    }

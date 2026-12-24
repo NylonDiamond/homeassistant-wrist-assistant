@@ -41,6 +41,9 @@ export interface LiveRole {
   words?: string[];
   /** One of the words is needed, a class alone is not enough. */
   named?: true;
+  /** Words of what it is never: a vacuum's filter has hours left too. Only for
+   * what is found by itself. */
+  not?: string[];
   many: boolean;
   needed: boolean;
   find: LiveFind[];
@@ -325,6 +328,7 @@ function roleScore(role: LiveRole, entity: LiveEntity): number {
   if (!role.domains.includes(tileKind(entity.entity_id))) return 0;
   const word = role.words !== undefined && liveHasWord(nameText(entity), role.words);
   if (role.named && !word) return 0;
+  if (role.not !== undefined && liveHasWord(nameText(entity), role.not)) return 0;
   // A thermostat gives a temperature, and an area's weather too: only a sensor
   // is told by its class.
   const classed = role.classes !== undefined && (role.classes.includes(deviceClass(entity)) || !CLASSED.has(tileKind(entity.entity_id)));

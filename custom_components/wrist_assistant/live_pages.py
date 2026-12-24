@@ -26,6 +26,7 @@ or a gate for a routine that opens things.
 from __future__ import annotations
 
 import copy
+import re
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import Any
 
@@ -64,6 +65,8 @@ MAX_TIMERS = 4
 MAX_SCENES = 12
 MAX_CAMERAS = 24
 MAX_ROOM_THINGS = 48
+
+_THERMOSTAT = re.compile(r"\s+(thermostat|climate)$", re.IGNORECASE)
 
 # How long the mocks' own pages are, in rows. Extras stop there.
 _CLIMATE_ROWS = {"iphone": 26, "watch": 21}
@@ -241,10 +244,19 @@ class _Maker:
         in_room: bool = False,
     ) -> Tile:
         """A live tile of an entity."""
+        if face == "climate" and label is None:
+            # The dial says what it is: "Bedroom Thermostat" is "Bedroom".
+            label = _THERMOSTAT.sub("", self.home.label(row, in_room)) if row["name"] != row["id"] else None
         return {
             **self.button(row, label, in_room),
             **self._live(face, row, self.home.places(row), roles, options, ()),
         }
+
+    def person(self, row: Row) -> Tile:
+        """Somebody, with their own phone and their own way home."""
+        theirs = {"device": self.home.belongings(row)}
+        found = {role: role_found("person", role, theirs) for role in ("eta", "distance", "battery")}
+        return self.entity("person", row, roles={role: ids[0] for role, ids in found.items() if ids})
 
     def button(self, row: Row, label: str | None = None, in_room: bool = False) -> Tile:
         """The entity's tile as Add tile makes it."""
@@ -568,7 +580,9 @@ def _tv(m: _Maker, pick: str | None) -> list[Band]:
     with_remote = {"remote": remote["id"]} if remote is not None else None
     screen = m.entity("tv", tv, tv["name"], with_remote)
     keys = m.entity("keys", tv, "TV Arrows", with_remote) if home.has_keys(tv) else None
-    sound = m.entity("number", tv, "Volume", options={"marks": _VOLUME_MARKS}) if has_features(tv, 4) else None
+    sound = m.entity("number", tv, "Sound", options={"marks": _VOLUME_MARKS}) if has_features(tv, 4) else None
+    if sound is not None:
+        sound["icon"] = "hifispeaker.fill"
     sources = tv["attributes"].get("source_list")
     apps = m.entity("apps", tv, "TV Apps") if isinstance(sources, (list, tuple)) and sources and face_fits("apps", tv) else None
     movie = m.routine(
@@ -686,7 +700,7 @@ def _energy(m: _Maker, _pick: Any) -> list[Band]:
 
 def _family(m: _Maker, _pick: Any) -> list[Band]:
     home = m.home
-    people = m.spread("person", [m.entity("person", row) for row in home.people()[: MAX_PEOPLE[m.kind]]])
+    people = m.spread("person", [m.person(row) for row in home.people()[: MAX_PEOPLE[m.kind]]])
     calendars = home.calendars()
     calendar = m.entity("calendar", calendars[0]) if calendars else None
     where = _wide(m.people_map(), 8)

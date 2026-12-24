@@ -107,8 +107,9 @@ function meets(a: Place, b: Place): boolean {
 
 /** Copied tiles in their places: each keeps its place and its size, or grows
  * for what it is drawn as (`copiedTileSize`); one that then lies on another
- * goes down until it is free, the rows no tile is on close, and the list is
- * in reading order. */
+ * goes down until it is free. A live tile whose neighbors all went that way
+ * takes the whole width. The rows no tile is on close, and the list is in
+ * reading order. */
 function laidOut(tiles: readonly WatchPageTile[], page: WatchPage, kind: DeviceKind): WatchPageTile[] {
   const inOrder = <T extends { place: Place }>(list: T[]): T[] => list.sort((a, b) => a.place.row - b.place.row || a.place.col - b.place.col);
   const placed: { place: Place; tile: WatchPageTile }[] = [];
@@ -121,6 +122,14 @@ function laidOut(tiles: readonly WatchPageTile[], page: WatchPage, kind: DeviceK
       place.row = Math.min(...under.map((other) => other.place.row + other.place.rowSpan));
     }
     placed.push({ place, tile });
+  }
+  const alone = (tile: WatchPageTile, own: Place, places: readonly { place: Place; tile: WatchPageTile }[]): boolean =>
+    !places.some((other) => other.tile !== tile && meets(other.place, { ...own, col: 0, colSpan: COLUMNS }));
+  const before = tiles.map((tile) => ({ place: { ...tileGeometry(tile) } as Place, tile }));
+  for (const { place, tile } of placed) {
+    if (liveTileFace(resolveTileStyles(tile, page)) === undefined || !alone(tile, place, placed) || alone(tile, tileGeometry(tile) as Place, before)) continue;
+    place.col = 0;
+    place.colSpan = COLUMNS;
   }
   const used = new Set(placed.flatMap(({ place }) => Array.from({ length: place.rowSpan }, (_, i) => place.row + i)));
   const closed = new Map([...used].sort((a, b) => a - b).map((row, i): [number, number] => [row, i]));

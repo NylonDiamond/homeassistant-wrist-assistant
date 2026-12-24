@@ -140,6 +140,17 @@ describe("a device that is gone", () => {
   });
 });
 
+describe("a copy for the other kind of device", () => {
+  it("gives a live tile left alone in its row the whole width", () => {
+    const at = (gridCol: number, gridRow: number) => ({ gridCol, gridRow, colSpan: 6, rowSpan: 4, tileControl: "live" });
+    const items = [
+      { id: "1", entityId: "weather.a", ...at(0, 0) }, { id: "2", entityId: ROOM, live: { face: "map" }, ...at(6, 0) }, { id: "3", entityId: "light.a", ...at(0, 4) },
+    ];
+    const page = { id: "P", name: "Home", items } as unknown as Parameters<typeof pageForOtherKind>[0];
+    expect((pageForOtherKind(page, "watch").page.items as { gridCol: number; colSpan: number }[]).map((t) => [t.gridCol, t.colSpan])).toEqual([[0, 12], [0, 12], [0, 6]]);
+  });
+});
+
 describe("what a role finds", () => {
   const hass = home([
     { ...e("switch.coffee"), device: "d1" }, { ...e("sensor.coffee_power", "42", { device_class: "power" }), device: "d1" },
@@ -154,6 +165,16 @@ describe("what a role finds", () => {
     const lights = room.with.find((r) => r.role === "lights")!;
     expect(liveRoleEntities(hass, live(ROOM, { face: "room", set: { area: "kitchen" } }), room, lights)).toEqual({ ids: ["light.k1"], picked: false });
     expect(liveRoleEntities(hass, live(ROOM, { face: "room", with: { lights: [] }, set: { area: "kitchen" } }), room, lights)).toEqual({ ids: [], picked: true });
+  });
+
+  it("gives a room the temperature of its air, never a freezer's", () => {
+    const warm = { device_class: "temperature" };
+    const room = liveFace("room")!;
+    const role = room.with.find((r) => r.role === "temperature")!;
+    const kitchen = live(ROOM, { face: "room", set: { area: "kitchen" } });
+    const freezer = { ...e("sensor.freezer_temperature", "1", warm), area: "kitchen" };
+    expect(liveRoleEntities(home([freezer, { ...e("sensor.kitchen_temperature", "70", warm), area: "kitchen" }]), kitchen, room, role).ids).toEqual(["sensor.kitchen_temperature"]);
+    expect(liveRoleEntities(home([freezer]), kitchen, room, role).ids).toEqual([]);
   });
 });
 

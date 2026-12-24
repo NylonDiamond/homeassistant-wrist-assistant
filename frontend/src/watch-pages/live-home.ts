@@ -15,6 +15,7 @@ import {
   isLiveTile,
   liveFace,
   liveFacesWithoutEntity,
+  liveHasWord,
   liveOption,
   liveRoleFound,
   liveTileFace,
@@ -102,7 +103,20 @@ export function livePlacesOf(hass: HassLike | undefined, tile: WatchPageTile, fa
  * itself. */
 export function liveRoleEntities(hass: HassLike | undefined, tile: WatchPageTile, face: LiveFace, role: LiveRole): { ids: string[]; picked: boolean } {
   const picked = readLive(tile).with[role.role];
-  return picked !== undefined ? { ids: picked, picked: true } : { ids: liveRoleFound(role, livePlacesOf(hass, tile, face)), picked: false };
+  if (picked !== undefined) return { ids: picked, picked: true };
+  const places = livePlacesOf(hass, tile, face);
+  const own = role.role === "temperature" && role.find.includes("area") ? { area: places.area?.filter((entity) => !liveIsOfThing(entity)) } : places;
+  return { ids: liveRoleFound(role, own), picked: false };
+}
+
+/** The things in a room whose temperature is not the room's. The app has the
+ * same words (`LiveRoomWarmth` in LiveRoom.swift). */
+const THINGS = ["fridge", "refrigerator", "freezer", "oven", "grill", "water", "pool", "aquarium", "battery", "chip", "cpu", "processor", "outlet", "plug", "phone"];
+
+/** Whether a temperature is of a thing in the room and not of its air. */
+function liveIsOfThing(entity: LiveEntity): boolean {
+  const name = entity.attributes?.friendly_name;
+  return liveHasWord(`${entity.entity_id} ${typeof name === "string" ? name : ""}`, THINGS);
 }
 
 /** Every entity a live tile is with, as picked, for whoever has to look after

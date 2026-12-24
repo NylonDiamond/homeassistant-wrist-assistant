@@ -130,6 +130,24 @@ def test_the_roles_a_device_fills() -> None:
     assert lt.found_roles({"entity_id": "light.coffee"}, [power]) == set()
 
 
+def test_a_vacuums_filter_is_not_its_time_left() -> None:
+    def left(name: str) -> dict:
+        return {"entity_id": f"sensor.{name}", "state": "9", "attributes": {"device_class": "duration"}}
+
+    beside = [left("x_filter_time_left"), left("x_sensor_time_left"), left("x_time_left")]
+    assert lt.role_found("vacuum", "minutes", {"device": beside}) == ["sensor.x_time_left"]
+    assert lt.role_found("vacuum", "minutes", {"device": beside[:2]}) == []
+
+
+def test_outside_is_not_the_inside_of_a_car() -> None:
+    def warm(entity_id: str) -> dict:
+        return {"entity_id": entity_id, "state": "9", "attributes": {"device_class": "temperature"}}
+
+    inside = [warm("sensor.car_inside_temperature"), warm("sensor.car_outside_temperature"), warm("sensor.kitchen_temperature")]
+    assert lt.role_found("climate", "outside", {"home": inside}) == []
+    assert lt.role_found("climate", "outside", {"home": [*inside, {"entity_id": "weather.home", "state": "sunny", "attributes": {}}]}) == ["weather.home"]
+
+
 # ── a save ─────────────────────────────────────────────────────────────────
 
 
@@ -233,6 +251,19 @@ def test_the_other_kind_of_device_gets_the_size_the_face_needs() -> None:
     assert [(t["colSpan"], t["rowSpan"]) for t in tiles] == [(6, 6), (6, 5), (12, 3)]
     assert tiles[2]["live"] == {"face": "room", "set": {"area": "kitchen"}}
     assert made.left_out == []
+
+
+def test_a_live_tile_left_alone_in_its_row_takes_the_whole_width() -> None:
+    lib = _library((HOME, "iphone", [
+        _live("1", "weather.a", colSpan=6, rowSpan=4),
+        _live("2", OWN, {"face": "map"}, gridCol=6, colSpan=6, rowSpan=4),
+        _live("3", "light.a", gridRow=4, colSpan=6, rowSpan=4),
+    ]))
+    made = library.copy_to_kind(lib, HOME, "watch")
+    tiles = made.library["pages"][made.id if hasattr(made, "id") else made[2]]["items"]
+    # The map needs the width, so the weather has its row for itself. The light
+    # had it before.
+    assert [(t["gridCol"], t["colSpan"]) for t in tiles] == [(0, 12), (0, 12), (0, 6)]
 
 
 # ── new tiles ──────────────────────────────────────────────────────────────

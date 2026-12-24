@@ -204,6 +204,14 @@ describe("roles found by themselves", () => {
     expect(liveRoleFound(liveRole(face("humid"), "water")!, { device: [entity("sensor.a"), entity("sensor.water_level")] })).toEqual(["sensor.water_level"]);
   });
 
+  it("never takes a vacuum's filter for the time it has left, though a person can", () => {
+    const minutes = liveRole(face("vacuum"), "minutes")!;
+    const filter = entity("sensor.x_filter_time_left", "duration");
+    expect(liveRoleFound(minutes, { device: [filter, entity("sensor.x_sensor_time_left", "duration"), entity("sensor.x_time_left", "duration")] })).toEqual(["sensor.x_time_left"]);
+    expect(liveRoleFound(minutes, { device: [filter] })).toEqual([]);
+    expect(liveRoleOffers(minutes, filter)).toBe(true);
+  });
+
   it("never finds what the person has to pick, and gives many for a role of many", () => {
     expect(liveRoleFound(liveRole(face("tv"), "speaker")!, { ask: [entity("media_player.a", "speaker")] })).toEqual([]);
     expect(liveRoleFound(liveRole(face("room"), "lights")!, { area: [entity("light.b"), entity("light.a"), entity("switch.a")] })).toEqual(["light.a", "light.b"]);

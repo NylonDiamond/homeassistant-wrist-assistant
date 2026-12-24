@@ -2841,10 +2841,12 @@ def _laid_out(
     """Copied tiles of ``page`` in their places on the other kind of device:
     each keeps its place (both have 12 columns) and its size, or grows for
     what it is drawn as there (:func:`_grown`, with the page's ``styles``);
-    one that then lies on another goes down until it is free, the rows no
-    tile is on close, and the list is in reading order."""
+    one that then lies on another goes down until it is free. A live tile whose
+    neighbors all went that way takes the whole width. The rows no tile is on
+    close, and the list is in reading order."""
     placed: list[tuple[dict[str, int], dict[str, Any]]] = []
     held = [(_tile_geometry(tile), tile) for tile in tiles]
+    before = [(dict(place), tile) for place, tile in held]
     for place, tile in sorted(held, key=lambda pair: (pair[0]["row"], pair[0]["col"])):
         place["colSpan"], place["rowSpan"] = _grown(
             resolve_tile(tile, page), place["colSpan"], place["rowSpan"], device_kind
@@ -2853,6 +2855,15 @@ def _laid_out(
         while under := [other for other, _tile in placed if _overlap(other, place)]:
             place["row"] = min(other["row"] + other["rowSpan"] for other in under)
         placed.append((place, tile))
+
+    def alone(tile: Mapping[str, Any], places: list[tuple[dict[str, int], dict[str, Any]]]) -> bool:
+        own = next(place for place, other in places if other is tile)
+        row = {**own, "col": 0, "colSpan": _GRID_COLUMNS}
+        return not any(other is not tile and _overlap(place, row) for place, other in places)
+
+    for place, tile in placed:
+        if tile_face(resolve_tile(tile, page)) and alone(tile, placed) and not alone(tile, before):
+            place["col"], place["colSpan"] = 0, _GRID_COLUMNS
     used = {r for place, _tile in placed for r in range(place["row"], place["row"] + place["rowSpan"])}
     closed = {row: n for n, row in enumerate(sorted(used))}
     placed.sort(key=lambda pair: (pair[0]["row"], pair[0]["col"]))

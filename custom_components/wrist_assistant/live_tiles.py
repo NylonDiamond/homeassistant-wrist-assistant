@@ -184,6 +184,8 @@ def _score(role: Mapping[str, Any], row: Mapping[str, Any]) -> int:
     word = "words" in role and has_word(name_text(row), role["words"])
     if role.get("named") and not word:
         return 0
+    if "not" in role and has_word(name_text(row), role["not"]):
+        return 0
     if "classes" not in role and "words" not in role:
         return 1
     classed = "classes" in role and (

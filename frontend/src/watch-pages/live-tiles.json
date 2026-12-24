@@ -8,7 +8,7 @@
   "write": "tileControl live, and beside it live {face, with, set}. face is left out for the entity's own first face, and written when it is first only by a role that was found (a switch with a meter). A face that is written is drawn for any entity of its domains, so a class that is gone for a moment changes nothing. with holds only the roles the person changed, a string or a list; set only the options that differ from the default. An empty with, set or live is removed; an empty list for a role of many means none. Unknown roles, options and values are kept and passed over: an unknown value reads as the default. A tile with a live. id must have a face; a copy takes a new id.",
   "reads": {
     "fits": "The entities a face is for: domains, and with classes only those device classes, with noClass only those without one, with features only when every bit is in supported_features, with numeric only when the state is a number, with words only when the name or id has one, with roles only when that role was found by itself. none is a tile with a live. id. first: a new tile of such an entity starts as this face.",
-    "find": "How a role is filled when with has none: device, an entity of the tile's own device; area, of its area (set.area on a live. tile); home, of the whole home; energy, the person's Energy settings; ask, never by itself. In that order. An entity fits by domain and by class, or by one of the words in its name or id; with neither classes nor words the domain is enough. named: it must have one of the words. Of those that fit, one with a word goes first, then by name.",
+    "find": "How a role is filled when with has none: device, an entity of the tile's own device; area, of its area (set.area on a live. tile); home, of the whole home; energy, the person's Energy settings; ask, never by itself. In that order. An entity fits by domain and by class, or by one of the words in its name or id; with neither classes nor words the domain is enough. named: it must have one of the words. Of those that fit, one with a word goes first, then by name. One with a word of not is never found by itself; a person can still pick it.",
     "auto": "An option with auto has no default to write: absent, it is read from the entity. A choice fits when everything it names fits (classes, domains, features, and one of its words in the name or id). Of those that fit, one with words wins over one with classes, domains or features, and that over one that names nothing; then the first. None fits: the first choice. Low, high, heat and leave: the note and lacks of the face say from what.",
     "size": "Columns by rows of the 12 column grid. least: the tile must be at least one of these, else a button is drawn. first: how a new tile starts. drawn: the sizes the mocks show.",
     "axes": "y is up and down, x is sideways, after a hold of 0.17 s. looks: it only shows and goes back on the lift. when: only then the slide is there. sets: what is called on the lift.",
@@ -367,7 +367,10 @@
           "classes": ["temperature"],
           "many": false,
           "needed": false,
-          "find": ["home"]
+          "find": ["home"],
+          "words": ["outside", "outdoor", "outdoors", "weather", "forecast"],
+          "not": ["inside", "car", "vehicle"],
+          "named": true
         }
       ],
       "set": [
@@ -963,6 +966,7 @@
           "needed": false,
           "find": ["device"],
           "words": ["remaining", "left"],
+          "not": ["filter", "brush", "mop", "bag", "sensors", "sensor time left"],
           "named": true
         },
         {
@@ -1643,7 +1647,7 @@
         },
         {
           "what": "Devices cannot call energy/get_prefs: it is a websocket call",
-          "instead": "The integration has to answer it with a signed op. Not there yet"
+          "instead": "The integration answers it with the signed op energy_get"
         },
         {"what": "Keep in the battery", "instead": "A number of the battery, only where it has one"}
       ],
@@ -2155,8 +2159,8 @@
           "classes": ["duration"],
           "many": false,
           "needed": false,
-          "find": ["ask", "home"],
-          "words": ["travel time", "eta"],
+          "find": ["device"],
+          "words": ["travel time", "eta", "way home", "time to home"],
           "named": true
         },
         {
@@ -2166,7 +2170,7 @@
           "classes": ["distance"],
           "many": false,
           "needed": false,
-          "find": ["home"],
+          "find": ["device"],
           "words": ["distance"]
         },
         {
@@ -2720,8 +2724,8 @@
           "instead": "Left out: Home Assistant cannot do that to a phone"
         },
         {
-          "what": "Running on when the app closes: the steps go from the device, one by one",
-          "instead": "A step that has started finishes; better is an op in the integration. Not there yet"
+          "what": "Running on when the app closes, for what opens or turns on",
+          "instead": "For Good Night, Leaving and Movie the integration runs the steps (routine_run); opening shades and turning things on go from the device"
         },
         {"what": "A person's own order or step", "instead": "Their own script on a button"}
       ],
@@ -2877,6 +2881,7 @@
           "needed": false,
           "find": ["device"],
           "words": ["charge", "time to full"],
+          "not": ["added", "energy", "limit", "power", "rate", "port", "cable"],
           "named": true
         },
         {

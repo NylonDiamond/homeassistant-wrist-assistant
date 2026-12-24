@@ -109,6 +109,9 @@ def _name(row: Row) -> str:
     return name if isinstance(name, str) and name else row["id"]
 
 
+_TELLS_OF_SOMEBODY = ("phone", "iphone", "pixel", "galaxy", "distance", "travel time", "eta")
+
+
 def _first(rows: Sequence[Row]) -> Row | None:
     return rows[0] if rows else None
 
@@ -522,6 +525,24 @@ class Home:
 
     def people(self) -> list[Row]:
         return self.of("person")
+
+    def belongings(self, person: Row) -> list[Row]:
+        """What tells about one person: the things of the phone they are
+        followed with, and those that carry their name and tell of a phone or
+        of a way home. Never a car's."""
+        trackers = person["attributes"].get("device_trackers")
+        phones = {
+            self.by_id[one].get("device_id")
+            for one in (trackers if isinstance(trackers, (list, tuple)) else ())
+            if one in self.by_id
+        } - {None, ""}
+        first = person["name"].split()[:1]
+        return [
+            row
+            for row in self.rows
+            if row.get("device_id") in phones
+            or (has_word(name_text(row), first) and has_word(name_text(row), _TELLS_OF_SOMEBODY))
+        ]
 
     def scenes(self, area: str | None) -> list[Row]:
         """The scenes of a room, the usual ones first; of None the scenes in
