@@ -563,7 +563,7 @@ describe("the Pages tab", () => {
     expect(dialog).toContain("Kitchen, 2 things, on Chen Watch.");
     await t.call("makePage");
     // Home Assistant lays the page out, of what is ticked.
-    expect(t.sentOf("ready_page/build")[0]).toMatchObject({ kind: "room", area_id: "kitchen", name: "Kitchen", entity_ids: ["switch.kettle", "light.kitchen"] });
+    expect(t.sentOf("ready_page/build").find((m) => m.kind === "room")).toMatchObject({ area_id: "kitchen", name: "Kitchen", entity_ids: ["switch.kettle", "light.kitchen"], live: true });
     const page = (t.sentOf("library/item/create")[0]!.document as { pages: JsonObject[] }).pages[0]!;
     expect((page.items as JsonObject[]).map((i) => i.entityId)).toEqual(["switch.kettle", "light.kitchen"]);
     expect(t.sentOf("library/pick").map((m) => m.owner_id)).toEqual([CHEN]);
@@ -580,9 +580,36 @@ describe("the Pages tab", () => {
     expect((t.el.pageForm as { name: string }).name).toBe("Music");
     expect(t.whole()).toContain("Music, 1 speaker, on Chen Watch.");
     await t.call("makePage");
-    expect(t.sentOf("ready_page/build")[0]).toMatchObject({ kind: "music", name: "Music", entity_ids: ["media_player.den"] });
+    expect(t.sentOf("ready_page/build").find((m) => m.kind === "music")).toMatchObject({ name: "Music", entity_ids: ["media_player.den"] });
     const page = (t.sentOf("library/item/create")[0]!.document as { pages: JsonObject[] }).pages[0]!;
     expect((page.items as JsonObject[]).map((i) => i.entityId)).toEqual(["media_player.den"]);
+  });
+
+  it("New page offers the ready-made pages of live tiles: asks which, names the page, and draws what this home gets", async () => {
+    const t = tab();
+    showTab(t, "all");
+    await t.ready();
+    t.call("toggleNew");
+    const kinds = () => t.sentOf("ready_page/build").map((m) => `${String(m.kind)} ${String(m.device_kind)}`);
+    t.el.pageForm = { ...(t.el.pageForm as object), forKind: "watch", owners: [CHEN] };
+    await vi.waitFor(() => expect(kinds()).toEqual(["tv watch", "energy watch"]));
+    expect(t.sentOf("ready_page/build")[0]).toMatchObject({ live: true, entity_ids: ["media_player.den"] });
+    expect(t.sentOf("ready_page/build")[1]).not.toHaveProperty("entity_ids");
+    const sheet = t.whole();
+    expect(sheet.indexOf("data-ready=tv")).toBeGreaterThan(0);
+    // What the home cannot fill says why and is no button.
+    expect(sheet).toContain("No car yet");
+    expect(sheet).not.toContain("data-ready=car");
+    expect(sheet).not.toContain("Which TV");
+
+    const form = t.el.pageForm as { name: string };
+    t.el.pageForm = { ...form, start: "ready", ready: "tv", readyPicks: { tv: "media_player.bedroom" }, name: "TV" };
+    expect(t.whole()).toContain("Which TV");
+    expect(t.whole()).toContain("TV, filled from your home, on Chen Watch.");
+    await t.call("makePage");
+    expect(t.sentOf("ready_page/build").at(-1)).toMatchObject({ kind: "tv", name: "TV", device_kind: "watch", live: true, entity_ids: ["media_player.bedroom"] });
+    expect((t.sentOf("library/item/create")[0]!.document as { pages: JsonObject[] }).pages[0]!.name).toBe("TV");
+    expect(t.sentOf("library/pick").map((m) => m.owner_id)).toEqual([CHEN]);
   });
 
   it("a pasted page is made whole first, and one the apps cannot read is not made", async () => {

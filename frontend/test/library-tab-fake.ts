@@ -214,11 +214,16 @@ export function fakeHome(admin = true, lib: LibrarySummary = summary()) {
       return { rooms: [], speakers: [
         { entity_id: "media_player.den", name: "Den", on: true },
         { entity_id: "media_player.kitchen", name: "Kitchen", on: false },
+      ], pages: [
+        { kind: "car", name: "Car", icon: "car.fill", line: "Before you go out.", ready: false, why: "No car yet" },
+        { kind: "tv", name: "TV", icon: "tv.fill", line: "Everything for the sofa.", ready: true, ask: { what: "tv", words: "Which TV", send: "entity_ids",
+          options: [{ id: "media_player.den", name: "Den TV" }, { id: "media_player.bedroom", name: "Bedroom TV" }] } },
+        { kind: "energy", name: "Energy", icon: "bolt.fill", line: "What the house uses now.", ready: true },
       ] };
     }
     if (type === "wrist_assistant/ready_page/build") {
       // One small tile per thing; the real layout is `ready_page.py`'s.
-      const things = msg.entity_ids as string[];
+      const things = (msg.entity_ids as string[] | undefined) ?? ["live.energy"];
       if (things.length === 0) throw { code: "empty", message: "Pick at least one speaker" };
       const items = things.map((entityId, at) => ({ id: `r${at}`, entityId, customLabel: `Thing ${at}`, gridCol: at * 4, gridRow: 0, colSpan: 4, rowSpan: 2 }));
       return { page: { ...newWatchPage(msg.page_id as string, msg.name as string), items } };

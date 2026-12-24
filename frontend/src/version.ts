@@ -122,6 +122,17 @@ export function tileFlowNote(deviceNames: readonly string[]): string | undefined
     : `${list} show a simpler version of this look until their apps are ${version} or newer.`;
 }
 
+/** First app version, on either device, that draws live tiles (app repo
+ * docs/live_tiles_plan_2026-12.md); an older one draws a button. The
+ * integration's own is `live_tiles.MIN_APP_VERSION`. */
+export const MIN_VERSION_FOR_LIVE_TILES = "3.3.0";
+
+/** Whether an app at this version draws live tiles. Not yet reported reads as
+ * new enough. */
+export function liveTilesFor(appVersion: string | null | undefined): boolean {
+  return oneLookAtVersion(appVersion, MIN_VERSION_FOR_LIVE_TILES);
+}
+
 /** First app version, on either device, that draws a tile's icon photo
  * (`iconPhotoId`, app repo docs/photo_tiles_plan_2026-10.md). Not a gate: an
  * older app ignores the key and draws the tile's icon, so the Photo rows stay

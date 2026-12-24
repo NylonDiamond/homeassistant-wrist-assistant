@@ -162,7 +162,8 @@ import { copyToKindLabel, otherKind, shownOnText } from "./copy-to-kind.js";
 import { PAGE_VERSIONS_WORDS, PageVersionsDialog, pageVersionsStyles } from "./page-versions.js";
 import { CopyToKindDialogs, copyToKindStyles } from "./copy-to-kind-dialog.js";
 import { resolvePageStyles } from "./page-styles.js";
-import { type ReadySpeaker, fetchReadyChoices, fetchReadyPage } from "./ready-page.js";
+import { type ReadyChoices, type ReadyLivePage, type ReadySpeaker, dressReadyPage, fetchReadyChoices, fetchReadyPage } from "./ready-page.js";
+import { readyAsk } from "./ready-pages.js";
 import {
   type NewPageForm,
   type NewPageStart,
@@ -251,6 +252,10 @@ const VIEW_STORE_KEYS: Record<CardKind, string> = {
 const KIND_STORE_KEY = "wrist-assistant-panel.all-pages.device-kind";
 /** The line about pages that were split, once closed in this browser. */
 const SPLIT_NOTE_KEY = "wrist-assistant-panel.split-pages-seen";
+
+/** Which picture of a ready-made page: the device it is laid out for and what
+ * was asked of Home Assistant. */
+const readyShotKey = (kind: DeviceKind, ask: ReturnType<typeof readyAsk>): string => [kind, ask.kind, ask.area_id ?? ask.entity_ids?.join() ?? ""].join("|");
 
 /** A word this browser keeps, or this panel while storage is off. */
 const heldWords = new Map<string, string>();
@@ -363,6 +368,17 @@ export class WaAllPages extends LitElement {
   /** New page's sheet on the Pages tab, open (`new-page-sheet.ts`): the
    * name, the devices and where it starts. */
   @state() private pageForm?: NewPageForm;
+  /** What this home can fill, asked once each time New page opens. */
+  private choices?: Promise<ReadyChoices>;
+  /** The ready-made pages New page offers; undefined until Home Assistant
+   * answered, none when it could not. */
+  @state() private readyPages?: readonly ReadyLivePage[];
+  /** Those pages as Home Assistant lays them out for this home, for their
+   * pictures (`readyShotKey`); null for one it could not. */
+  private readonly readyShots = new Map<string, WatchPage | null>();
+  private readingShots = false;
+  /** The home as it was when New page opened: its pictures stand still. */
+  private shotStates?: HassLike["states"];
   /** Make a copy's dialog, open on one page (`make-copy.ts`). */
   @state() private copyForm?: CopyForm;
   /** Share page's dialog, open on one page (`share-page-dialog.ts`). */
@@ -534,8 +550,7 @@ export class WaAllPages extends LitElement {
       void this.newPage(device);
       return;
     }
-    this.pageForm = this.formFor(device, NEW_PAGE_PAIRED_HINT);
-    void this.updateComplete.then(() => openNewPageSheet(this.renderRoot));
+    this.openPageSheet(this.formFor(device, NEW_PAGE_PAIRED_HINT));
   }
 
   private kindChanged(): void {
@@ -783,8 +798,7 @@ export class WaAllPages extends LitElement {
       const both = hasBothKinds(this.devices);
       const owners = both ? newPageOwnersByKind(this.devices, kept, locked) : newPageOwners(this.devices, kept, locked);
       // For the kind on screen.
-      this.pageForm = newPageForm(this.nextCardName(), owners, kept === undefined ? undefined : NEW_PAGE_LAST_HINT, both ? this.shownKind(library) ?? "iphone" : undefined);
-      void this.updateComplete.then(() => openNewPageSheet(this.renderRoot));
+      this.openPageSheet(newPageForm(this.nextCardName(), owners, kept === undefined ? undefined : NEW_PAGE_LAST_HINT, both ? this.shownKind(library) ?? "iphone" : undefined));
       return;
     }
     this.newForm = { name: this.nextCardName(), busy: false, preview: previewKinds(this.devices)[0] };
@@ -807,8 +821,74 @@ export class WaAllPages extends LitElement {
       return;
     }
     if (this.pageForm !== undefined) return;
-    this.pageForm = this.formFor(device);
+    this.openPageSheet(this.formFor(device));
+  }
+
+  /** New page's sheet, open with `form`, and the home read for it. */
+  private openPageSheet(form: NewPageForm): void {
+    this.pageForm = form;
+    this.choices = undefined;
+    this.readyPages = undefined;
+    this.readyShots.clear();
+    this.shotStates = this.hassNow?.states;
     void this.updateComplete.then(() => openNewPageSheet(this.renderRoot));
+    const asked = this.askChoices();
+    asked?.then((answer) => answer.pages ?? [], () => []).then((pages) => {
+      if (this.choices !== asked) return;
+      this.readyPages = pages;
+      void this.readShots();
+    });
+  }
+
+  /** What this home can fill, asked once while the sheet is open. */
+  private askChoices(): Promise<ReadyChoices> | undefined {
+    if (this.choices === undefined && this.hassNow !== undefined) this.choices = fetchReadyChoices(this.hassNow);
+    return this.choices;
+  }
+
+  /** The ready-made pages laid out for their pictures, one after the other,
+   * the one picked first; more once the form asks for others. */
+  private async readShots(): Promise<void> {
+    if (this.readingShots) return;
+    this.readingShots = true;
+    try {
+      for (;;) {
+        const form = this.pageForm;
+        const hass = this.hassNow;
+        const pages = this.readyPages?.filter((page) => page.ready) ?? [];
+        if (form === undefined || hass === undefined) return;
+        const kinds = newPageKinds(form, this.pageSheetContext(), this.devices);
+        const next = [...pages.filter((page) => page.kind === form.ready), ...pages]
+          .flatMap((page) => kinds.map((kind) => ({ kind, ask: readyAsk(page, form.readyPicks), name: page.name })))
+          .find(({ kind, ask }) => !this.readyShots.has(readyShotKey(kind, ask)));
+        if (next === undefined) return;
+        let page: WatchPage | null = null;
+        const choices = this.choices;
+        try {
+          page = dressReadyPage(await fetchReadyPage(hass, { ...next.ask, name: next.name, page_id: newId(), device_kind: next.kind }), { states: hass.states, ...(hass.entities === undefined ? {} : { entities: hass.entities }) });
+        } catch {
+          // No picture; making the page says what is wrong.
+        }
+        if (this.choices !== choices) continue;
+        this.readyShots.set(readyShotKey(next.kind, next.ask), page);
+        this.requestUpdate();
+      }
+    } finally {
+      this.readingShots = false;
+    }
+  }
+
+  /** A ready-made page's picture on New page's card. */
+  private readyPicture(form: NewPageForm, page: ReadyLivePage, kind: DeviceKind, both: boolean): TemplateResult | undefined {
+    const shot = this.readyShots.get(readyShotKey(kind, readyAsk(page, form.readyPicks)));
+    if (shot === undefined || shot === null) return undefined;
+    const iphone = kind === "iphone";
+    return renderPageRowPicture({
+      page: shot, width: iphone ? 78 : both ? 56 : 104, maxHeight: 150, tick: this.iconsTick, iphone, light: phoneDrawsLight(this.hassNow),
+      ...(this.shotStates === undefined ? {} : { states: this.shotStates }),
+      ...(this.hassNow === undefined ? {} : { home: this.hassNow }),
+      ...(this.icons === undefined ? {} : { icons: this.icons }),
+    });
   }
 
   /** What New page's sheet reads: Home Assistant's rooms, the library's
@@ -822,6 +902,8 @@ export class WaAllPages extends LitElement {
     return {
       ...(this.hassNow === undefined ? {} : { hass: this.hassNow }),
       pages,
+      devices: this.devices,
+      ...(this.readyPages === undefined ? {} : { ready: this.readyPages }),
       ...(floorId === undefined ? {} : { mapFloorId: floorId }),
       ...(refusal === undefined ? {} : { mapRefusal: refusal }),
     };
@@ -894,7 +976,7 @@ export class WaAllPages extends LitElement {
       return copied.ok ? { id: copied.reply.id } : { text: copied.text };
     }
     const id = newId();
-    // Home Assistant lays a Room or Music page out.
+    // Home Assistant lays a Room, Music or ready-made page out.
     const ask = newPageAsk(form, ctx, id, kind);
     let laid: WatchPage | undefined;
     if (ask !== undefined && this.hassNow !== undefined) {
@@ -962,7 +1044,7 @@ export class WaAllPages extends LitElement {
     let speakers: readonly ReadySpeaker[] = [];
     let note: WatchPagesNote | undefined;
     try {
-      speakers = (await fetchReadyChoices(this.hassNow)).speakers;
+      speakers = (await this.askChoices())?.speakers ?? [];
     } catch (err) {
       note = { kind: "err", text: libraryErrorText(err) };
     }
@@ -970,10 +1052,10 @@ export class WaAllPages extends LitElement {
   }
 
   /** The form named `name` while its name is one the sheet made up: New Page
-   * N, Music, or a room's. */
+   * N, Music, a room's or a ready-made page's. */
   private namedAs(form: NewPageForm, name: string): NewPageForm {
     const now = form.name.trim();
-    const made = now === "" || now === this.nextCardName() || now === "Music" || roomAreas(this.hassNow).some((a) => a.name === now);
+    const made = now === "" || now === this.nextCardName() || now === "Music" || this.readyPages?.some((page) => page.name === now) === true || roomAreas(this.hassNow).some((a) => a.name === now);
     return made ? { ...form, name } : form;
   }
 
@@ -1009,10 +1091,11 @@ export class WaAllPages extends LitElement {
   private renderPageSheet(form: NewPageForm, devices: readonly LinkDevice[]): TemplateResult {
     const library = this.lib.library;
     const waiting = library === undefined ? new Set<string>() : this.waiting(library);
-    const set = (next: NewPageForm) => { this.pageForm = next; };
+    const set = (next: NewPageForm) => { this.pageForm = next; void this.readShots(); };
     const ctx = this.pageSheetContext();
+    const both = newPageKinds(form, ctx, devices).length > 1;
     return renderNewPageSheet(form, {
-      ...ctx, devices, colorOf: this.colorOf, ...(this.icons === undefined ? {} : { icons: this.icons }),
+      ...ctx, devices, readyPicture: (page, kind) => this.readyPicture(form, page, kind, both), colorOf: this.colorOf, ...(this.icons === undefined ? {} : { icons: this.icons }),
       locked: (ownerId) => {
         if (!waiting.has(ownerId)) return undefined;
         const device = devices.find((d) => d.ownerId === ownerId);
@@ -1031,6 +1114,11 @@ export class WaAllPages extends LitElement {
       },
       onEntity: (entityId, on) => set(tickRoomEntity(form, roomEntities(ctx.hass, form.areaId), entityId, on)),
       onSpeaker: (entityId, on) => set(tickSpeaker(form, entityId, on)),
+      onReady: (kind) => {
+        const { note: _note, ...rest } = startNewPage(form, "ready");
+        set(this.namedAs({ ...rest, ready: kind }, this.readyPages?.find((page) => page.kind === kind)?.name ?? form.name));
+      },
+      onReadyPick: (kind, id) => set({ ...form, readyPicks: { ...form.readyPicks, [kind]: id } }),
       onFromPage: (pageId) => set({ ...form, fromPage: pageId }),
       onShared: (text) => set(this.pastedPage(form, text)),
       onSharedPick: (entityId, picked) => set({ ...form, sharedPicks: { ...(form.sharedPicks ?? {}), [entityId]: picked } }),

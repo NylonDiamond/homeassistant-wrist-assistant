@@ -72,9 +72,9 @@ export async function fetchReadyPage(hass: Pick<HassLike, "connection">, ask: Re
   return (await hass.connection.sendMessagePromise<{ page: WatchPage }>({ type: `${WS}/build`, ...ask })).page;
 }
 
-/** The keys that are the layout's: the tile's place, its short name, what it
+/** The keys that are the layout's: the tile's place, its short name and icon, what it
  * is under the finger, and a live tile's face, things and options. */
-const LAYOUT_KEYS = ["id", "gridCol", "gridRow", "colSpan", "rowSpan", "customLabel", "tileControl", "live"] as const;
+const LAYOUT_KEYS = ["id", "gridCol", "gridRow", "colSpan", "rowSpan", "customLabel", "icon", "tileControl", "live"] as const;
 
 /** The page with each entity's tile as Add tile makes it, at the place, with
  * the name and the control the layout gave it. The Music and template tiles

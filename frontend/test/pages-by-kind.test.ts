@@ -190,7 +190,7 @@ describe("New page for the iPhone, the watch or both", () => {
     t.call("toggleNew");
     t.set({ name: "Kitchen", forKind: "both", owners: [], start: "room", areaId: "kitchen" });
     await t.call("makePage");
-    expect(t.sentOf("ready_page/build").map((m) => m.device_kind)).toEqual(["iphone", "watch"]);
+    expect(t.sentOf("ready_page/build").filter((m) => m.kind === "room").map((m) => m.device_kind)).toEqual(["iphone", "watch"]);
     expect(t.sentOf("library/item/create")).toHaveLength(2);
   });
 

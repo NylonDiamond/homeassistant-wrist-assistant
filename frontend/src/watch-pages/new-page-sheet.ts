@@ -7,7 +7,9 @@
 // sits under "More in this room", unticked, so a room with thirty sensors
 // still makes a short page. Home Assistant lays them out: lights as sliders,
 // shades with up and down, what plays (`ready-page.ts`). Music does the same
-// with the speakers ticked. From a page copies a page's tiles and both its
+// with the speakers ticked. Under the starts are the ready-made pages of live
+// tiles (`ready-pages.ts`), each with a picture of what this home gets. From a
+// page copies a page's tiles and both its
 // screens under new ids.
 //
 // The page is made in the library (`library/item/create`), then put on each
@@ -36,13 +38,14 @@ import { entityChip, tileChipStyles } from "./tile-chip.js";
 import { AUTO_PAGE_WORDS, convertToSmartPage } from "./smart-model.js";
 import { type WatchPage, type WatchPagesDocument, pageAsKind, tileKind, tileKindLabel } from "./model.js";
 import type { WatchPagesNote } from "./save-note.js";
-import { type ReadyPageAsk, type ReadySpeaker, dressReadyPage } from "./ready-page.js";
+import { type ReadyLivePage, type ReadyPageAsk, type ReadySpeaker, dressReadyPage } from "./ready-page.js";
+import { deviceDrawsLive, liveRefusal, readyAsk, readyPagesStyles, renderReadyPages } from "./ready-pages.js";
 import type { WatchHassView } from "./tile-new.js";
 import { generalCopy } from "../device-platform.js";
 import { type MissingEntity, missingEntities, pageForShare, pageFromShare, pageShareFacts, pageShareFactsText, parsePageShare } from "./page-share.js";
 
 /** Where a new page starts. */
-export type NewPageStart = "empty" | "room" | "music" | "page" | "auto" | "map" | "shared";
+export type NewPageStart = "empty" | "room" | "music" | "page" | "auto" | "map" | "shared" | "ready";
 
 /** What a new page is for. */
 export type NewPageFor = DeviceKind | "both";
@@ -72,6 +75,10 @@ export interface NewPageForm {
   /** Music: the speakers ticked, or undefined while none was clicked, which
    * is all of them, up to `MUSIC_SPEAKERS_MAX`. */
   pickedSpeakers?: readonly string[];
+  /** A ready-made page of live tiles: its kind (`ReadyLivePage`). */
+  ready?: string;
+  /** What was picked where a ready-made page asks (which TV), by its kind. */
+  readyPicks?: Readonly<Record<string, string>>;
   /** From a page: the library page it copies. */
   fromPage?: string;
   /** Paste a page: the text pasted (`page-share.ts`). */
@@ -280,6 +287,21 @@ export interface NewPageContext {
   mapFloorId?: string;
   /** Why a map page cannot be made, when it cannot. */
   mapRefusal?: string;
+  /** The ready-made pages of live tiles, once Home Assistant said which. */
+  ready?: readonly ReadyLivePage[];
+  /** The home's devices, for whether those ticked draw live tiles. */
+  devices?: readonly LinkDevice[];
+}
+
+/** The ready-made page picked, or undefined. */
+export function newPageReady(form: Pick<NewPageForm, "start" | "ready">, ctx: Pick<NewPageContext, "ready">): ReadyLivePage | undefined {
+  return form.start === "ready" ? ctx.ready?.find((page) => page.kind === form.ready) : undefined;
+}
+
+/** The devices the new page goes on: those ticked, of a kind it is for. */
+function newPageOn(form: NewPageForm, ctx: Pick<NewPageContext, "pages">, devices: readonly LinkDevice[]): LinkDevice[] {
+  const kinds = newPageKinds(form, ctx, devices);
+  return devices.filter((d) => kinds.includes(d.kind) && form.owners.some((o) => sameId(o, d.ownerId)));
 }
 
 /** From a page: the page it copies, or undefined. */
@@ -323,6 +345,13 @@ export function newPageCrossesKind(form: NewPageForm, ctx: Pick<NewPageContext, 
 /** Why Create cannot run now, or undefined. */
 export function newPageRefusal(form: NewPageForm, ctx: NewPageContext): string | undefined {
   if (form.name.trim() === "") return "Type a name to start.";
+  if (form.start === "ready") {
+    const page = newPageReady(form, ctx);
+    if (page === undefined) return "Pick a ready-made page.";
+    if (!page.ready) return page.why ?? "Your home has nothing for this page yet.";
+    const old = liveRefusal(newPageOn(form, ctx, ctx.devices ?? []));
+    if (old !== undefined) return old;
+  }
   if (form.start === "room") {
     if (form.areaId === undefined) return "Pick a room.";
     if (roomPicked(form, roomEntities(ctx.hass, form.areaId)).length === 0) return "Tick something in the room.";
@@ -347,13 +376,19 @@ export function newPageRefusal(form: NewPageForm, ctx: NewPageContext): string |
 export function newPageAsk(form: NewPageForm, ctx: NewPageContext, id: string, deviceKind: DeviceKind): ReadyPageAsk | undefined {
   if (newPageRefusal(form, ctx) !== undefined) return undefined;
   const ask = { page_id: id.toUpperCase(), name: form.name.trim(), device_kind: deviceKind };
-  if (form.start === "room") return { ...ask, kind: "room", area_id: form.areaId!, entity_ids: roomPicked(form, roomEntities(ctx.hass, form.areaId)) };
+  const ready = newPageReady(form, ctx);
+  if (ready !== undefined) return { ...ask, ...readyAsk(ready, form.readyPicks) };
+  if (form.start === "room") {
+    // Of live tiles where every device it goes on draws them.
+    const live = newPageOn(form, ctx, ctx.devices ?? []).filter((d) => d.kind === deviceKind).every(deviceDrawsLive);
+    return { ...ask, kind: "room", area_id: form.areaId!, entity_ids: roomPicked(form, roomEntities(ctx.hass, form.areaId)), live };
+  }
   if (form.start === "music") return { ...ask, kind: "music", entity_ids: musicPicked(form) };
   return undefined;
 }
 
 /** The new page's document, holding the one page for `deviceKind` under
- * `id`. A Room or Music page is the one Home Assistant laid out (`laid`,
+ * `id`. A Room, Music or ready-made page is the one Home Assistant laid out (`laid`,
  * `newPageAsk`). Undefined when the form is refused (`newPageRefusal`). */
 export function newPageDocument(form: NewPageForm, ctx: NewPageContext, id: string, deviceKind: DeviceKind, laid?: WatchPage): WatchPagesDocument | undefined {
   if (newPageRefusal(form, ctx) !== undefined) return undefined;
@@ -369,7 +404,7 @@ export function newPageDocument(form: NewPageForm, ctx: NewPageContext, id: stri
     const from = newPageSource(form, ctx)!;
     return { schemaVersion: 1, pages: [watchPageCopy(pageAsKind(from.item as WatchPage, deviceKind), pageId, name)] };
   }
-  if (form.start === "room" || form.start === "music") {
+  if (form.start === "room" || form.start === "music" || form.start === "ready") {
     if (laid === undefined) return undefined;
     const view: WatchHassView = { states: ctx.hass?.states ?? {}, ...(ctx.hass?.entities === undefined ? {} : { entities: ctx.hass.entities }) };
     return { schemaVersion: 1, pages: [dressReadyPage(laid, view)] };
@@ -385,7 +420,7 @@ export function newPageSummary(form: NewPageForm, ctx: NewPageContext, devices: 
   if (refusal !== undefined) return refusal;
   const name = form.name.trim();
   const kinds = newPageKinds(form, ctx, devices);
-  const on = devices.filter((d) => kinds.includes(d.kind) && form.owners.some((o) => sameId(o, d.ownerId)));
+  const on = newPageOn(form, ctx, devices);
   const where = on.length === 0 ? "on no device yet. Tick a device any time." : on.length === 1 ? `on ${on[0]!.name}.` : `on ${on.length} devices.`;
   if (form.start === "room") {
     const n = roomPicked(form, roomEntities(ctx.hass, form.areaId)).length;
@@ -400,6 +435,7 @@ export function newPageSummary(form: NewPageForm, ctx: NewPageContext, devices: 
     const n = parsed.ok ? pageShareFacts(parsed.share, ctx.hass?.states ?? {}).tiles : 0;
     return `${name}, ${n} ${n === 1 ? "tile" : "tiles"}, ${where}`;
   }
+  if (form.start === "ready") return `${name}, ${kinds.length > 1 ? "a page for each, " : ""}filled from your home, ${where}`;
   if (form.start === "map") return `${name}, a map page ${where}`;
   // Both kinds of device: a page for each, arranged on its own.
   if (kinds.length > 1) return `${name}, a page for the watch and one for the ${kindWord("iphone", devices)}, ${where}`;
@@ -418,6 +454,10 @@ export interface NewPageSheetHandlers {
   onEntity: (entityId: string, on: boolean) => void;
   /** Music: a speaker ticked or unticked. */
   onSpeaker: (entityId: string, on: boolean) => void;
+  /** A ready-made page picked, by its kind. */
+  onReady: (kind: string) => void;
+  /** What a ready-made page asks: which one of the home's. */
+  onReadyPick: (kind: string, id: string) => void;
   onFromPage: (pageId: string) => void;
   /** Paste a page: new text in the box, or a file read into it. */
   onShared: (text: string) => void;
@@ -437,11 +477,13 @@ export interface NewPageSheetInput extends NewPageContext {
   locked?: (ownerId: string) => string | undefined;
   /** Draws the rows' symbols. */
   icons?: IconProvider;
+  /** A ready-made page as this home gets it, small. */
+  readyPicture?: (page: ReadyLivePage, kind: DeviceKind) => TemplateResult | undefined;
   /** What goes under the devices: the way out of a watch's wait. */
   waitOuts?: TemplateResult | typeof nothing;
 }
 
-const START_TITLES: Record<NewPageStart, string> = { empty: "Empty", room: "Room", music: "Music", page: "From a page", auto: AUTO_PAGE_WORDS.kind, map: "Home map", shared: "Paste a page" };
+const START_TITLES: Record<NewPageStart, string> = { empty: "Empty", room: "Room", music: "Music", page: "From a page", auto: AUTO_PAGE_WORDS.kind, map: "Home map", shared: "Paste a page", ready: "Ready-made" };
 
 function startNote(start: NewPageStart, mapRefusal: string | undefined): string {
   switch (start) {
@@ -452,6 +494,7 @@ function startNote(start: NewPageStart, mapRefusal: string | undefined): string 
     case "auto": return AUTO_PAGE_WORDS.note;
     case "map": return mapRefusal ?? "On the iPhone the whole page is your home's live map. The watch shows it as one tile.";
     case "shared": return "A page someone shared with you.";
+    case "ready": return "Filled with your own devices.";
   }
 }
 
@@ -638,7 +681,7 @@ export function renderNewPageSheet(form: NewPageForm, input: NewPageSheetInput, 
           ${input.waitOuts ?? nothing}
         </section>`}
         <section class="new-step step-shapes">
-          ${stepHead(devices ? 3 : 2, "How it starts", "Empty, or filled for you: a room, music or another page.")}
+          ${stepHead(devices ? 3 : 2, "How it starts", "Empty, from something you have, or a ready-made page.")}
           <div class="np-starts" role="radiogroup" aria-label="How it starts">
             ${starts.map((start) => {
               const on = form.start === start;
@@ -654,6 +697,10 @@ export function renderNewPageSheet(form: NewPageForm, input: NewPageSheetInput, 
             })}
           </div>
           ${form.start === "room" ? renderRoom(form, input, h) : form.start === "music" ? renderMusic(form, input, h) : form.start === "page" ? renderFromPage(form, input, h) : form.start === "shared" ? renderShared(form, input, h) : nothing}
+          ${renderReadyPages({
+            pages: input.ready, on: form.start === "ready" ? form.ready : undefined, picks: form.readyPicks, kinds: newPageKinds(form, input, input.devices),
+            busy: form.busy, icons: input.icons, onPage: h.onReady, onPick: h.onReadyPick, ...(input.readyPicture === undefined ? {} : { picture: input.readyPicture }),
+          })}
         </section>
         ${form.note === undefined ? nothing : html`<p class="lt-line ${form.note.kind}" role="status">${form.note.text}</p>`}
       </div>
@@ -677,8 +724,9 @@ export function openNewPageSheet(root: { querySelector?: (s: string) => Element 
 /** The sheet's own look, on top of the New dialog's. */
 export const newPageSheetStyles = css`
   ${tileChipStyles}
+  ${readyPagesStyles}
   /* Wider than New menu, so the starts sit in one row. */
-  dialog.lib-new.lib-new-page { width: min(800px, calc(100vw - 32px)); }
+  dialog.lib-new.lib-new-page { width: min(880px, calc(100vw - 32px)); }
   /* Step 2, the devices, in blue between the name's accent and the start's green. */
   .lib-new .new-step.np-step-devices {
     background: color-mix(in srgb, var(--wa-hue-blue, #5e9beb) 10%, var(--wa-card));

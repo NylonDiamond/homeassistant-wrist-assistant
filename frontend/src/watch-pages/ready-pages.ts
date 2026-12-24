@@ -1,0 +1,153 @@
+// The ready-made pages of live tiles in New page (`new-page-sheet.ts`): a card
+// for each, with a small picture of the page this home would get, laid out by
+// Home Assistant (`ready-page.ts`). A page the home cannot fill yet says why
+// and cannot be picked. What a page asks first (which bedroom, TV or car) is
+// asked on its card.
+
+import { type TemplateResult, css, html, nothing } from "lit";
+import type { DeviceKind } from "../library/client.js";
+import type { IconProvider } from "../renderer.js";
+import { MIN_VERSION_FOR_LIVE_TILES, liveTilesFor, versionForCopy } from "../version.js";
+import { type LinkDevice, joinWords } from "./devices.js";
+import { livePage } from "./live-tiles.js";
+import type { ReadyLivePage, ReadyPageAsk } from "./ready-page.js";
+import { symbolChip } from "./tile-chip.js";
+
+/** Whether the device's app draws live tiles, as the integration reads it for
+ * the apps (`live_tiles.draws_live`). A version not told yet reads as new
+ * enough, as everywhere in the panel. */
+export function deviceDrawsLive(device: Pick<LinkDevice, "appVersion" | "platform">): boolean {
+  return device.platform === undefined && liveTilesFor(device.appVersion);
+}
+
+/** Why the devices ticked cannot have a page of live tiles, or undefined. */
+export function liveRefusal(ticked: readonly LinkDevice[]): string | undefined {
+  const old = ticked.filter((device) => !deviceDrawsLive(device));
+  if (old.length === 0) return undefined;
+  const names = joinWords(old.map((device) => device.name));
+  const one = old.length === 1;
+  return old.some((device) => device.platform !== undefined)
+    ? `${names} ${one ? "does" : "do"} not show these pages yet. Untick ${one ? "it" : "them"}.`
+    : `${names} ${one ? "needs" : "need"} HouseLit ${versionForCopy(MIN_VERSION_FOR_LIVE_TILES)}. Update ${one ? "it, or untick it" : "them, or untick them"}.`;
+}
+
+/** The answer to what a page asks: the one picked while it is still there,
+ * else Home Assistant's best guess. Undefined for a page that asks nothing. */
+export function readyPick(page: ReadyLivePage, picks: Readonly<Record<string, string>> | undefined): string | undefined {
+  const options = page.ask?.options ?? [];
+  return options.find((option) => option.id === picks?.[page.kind])?.id ?? options[0]?.id;
+}
+
+/** What `ready_page/build` is asked for the page, but for its name, id and
+ * device. */
+export function readyAsk(page: ReadyLivePage, picks: Readonly<Record<string, string>> | undefined): Pick<ReadyPageAsk, "kind" | "live" | "area_id" | "entity_ids"> {
+  const id = readyPick(page, picks);
+  return {
+    kind: page.kind,
+    live: true,
+    ...(id === undefined ? {} : page.ask?.send === "area_id" ? { area_id: id } : { entity_ids: [id] }),
+  };
+}
+
+/** The pages this home can fill first, each in Home Assistant's order. */
+export function readyOrder(pages: readonly ReadyLivePage[]): ReadyLivePage[] {
+  return [...pages.filter((page) => page.ready), ...pages.filter((page) => !page.ready)];
+}
+
+export interface ReadyPagesInput {
+  /** Undefined while Home Assistant has not answered. */
+  pages: readonly ReadyLivePage[] | undefined;
+  /** The one picked, by its kind. */
+  on: string | undefined;
+  picks: Readonly<Record<string, string>> | undefined;
+  /** The kinds of device the new page is for. */
+  kinds: readonly DeviceKind[];
+  busy: boolean;
+  icons: IconProvider | undefined;
+  /** The page as this home gets it, small; undefined until it is laid out. */
+  picture?: (page: ReadyLivePage, kind: DeviceKind) => TemplateResult | undefined;
+  onPage: (kind: string) => void;
+  onPick: (kind: string, id: string) => void;
+}
+
+function chip(input: ReadyPagesInput, page: ReadyLivePage): TemplateResult {
+  return symbolChip(input.icons, page.icon, livePage(page.kind)?.wash[0]);
+}
+
+function readyCard(input: ReadyPagesInput, page: ReadyLivePage): TemplateResult {
+  const on = input.on === page.kind;
+  const pick = readyPick(page, input.picks);
+  return html`<div class="rp-card ${on ? "on" : ""}">
+    <button type="button" class="rp-b" role="radio" aria-checked=${on ? "true" : "false"} data-ready=${page.kind} title=${page.line}
+      ?disabled=${input.busy} @click=${() => input.onPage(page.kind)}>
+      <span class="rp-art ${input.kinds.includes("iphone") ? "" : "w"}">${input.kinds.map((kind) => input.picture?.(page, kind) ?? html`<span class="rp-wait ${kind === "watch" ? "" : "ph"}"></span>`)}</span>
+      <span class="rp-n">${chip(input, page)}<span>${page.name}</span></span>
+      <span class="rp-line">${page.line}</span>
+      <span class="pick-tick ${on ? "" : "off"}" aria-hidden="true">${on ? html`<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>` : nothing}</span>
+    </button>
+    ${!on || page.ask === undefined ? nothing : html`<label class="rp-ask"><span>${page.ask.words}</span>
+      <select ?disabled=${input.busy} @change=${(e: Event) => input.onPick(page.kind, (e.target as HTMLSelectElement).value)}>
+        ${page.ask.options.map((option) => html`<option value=${option.id} ?selected=${option.id === pick}>${option.name}</option>`)}
+      </select></label>`}
+  </div>`;
+}
+
+/** The cards, and under them the pages this home has nothing for yet. */
+export function renderReadyPages(input: ReadyPagesInput): TemplateResult | typeof nothing {
+  if (input.pages?.length === 0) return nothing;
+  const pages = input.pages === undefined ? [] : readyOrder(input.pages);
+  const no = pages.filter((page) => !page.ready);
+  return html`<div class="rp" role="radiogroup" aria-label="Ready-made pages">
+    <p class="rp-head"><b>Ready-made pages</b><span>Filled with your own devices. Change anything after.</span></p>
+    ${input.pages === undefined ? html`<p class="rp-none" role="status">Looking at your home…</p>`
+      : html`<div class="rp-grid">${pages.filter((page) => page.ready).map((page) => readyCard(input, page))}</div>`}
+    ${no.length === 0 ? nothing : html`<p class="rp-none">Not for your home yet</p>
+      <ul class="rp-no">${no.map((page) => html`<li title=${page.line}>${chip(input, page)}<span><b>${page.name}</b><i>${page.why ?? "Nothing for it yet"}</i></span></li>`)}</ul>`}
+  </div>`;
+}
+
+export const readyPagesStyles = css`
+  .rp { display: flex; flex-direction: column; gap: 9px; margin-top: 5px; }
+  .rp p { margin: 0; }
+  .rp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; font-size: 11.5px; line-height: 1.35; color: var(--wa-muted); }
+  .rp-head b { font-size: 13px; font-weight: 700; color: var(--wa-ink); }
+  .rp-none { font-size: 12px; color: var(--wa-muted); }
+  .rp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: 8px; }
+  .rp-card {
+    display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--wa-line); border-radius: 12px;
+    background: var(--wa-raised, var(--wa-card)); transition: border-color .12s ease-out, background-color .12s ease-out;
+  }
+  .rp-card:hover { border-color: var(--wa-line-strong); }
+  .rp-card.on { border-color: var(--wa-accent); background: var(--wa-sel-bg); box-shadow: 0 0 0 2px var(--wa-sel-ring); }
+  .rp-b {
+    position: relative; flex: 1; display: flex; flex-direction: column; align-items: stretch; gap: 5px; min-width: 0; padding: 12px 10px 10px;
+    border: 0; border-radius: 12px; background: none; color: var(--wa-muted); font: inherit; text-align: left; cursor: pointer;
+  }
+  .rp-b:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .rp-b:disabled { cursor: default; }
+  .rp-art { display: flex; justify-content: center; align-items: flex-end; gap: 7px; height: 150px; margin-bottom: 3px; }
+  .rp-art.w { height: 126px; }
+  .rp-art .lr-pic { border-radius: 12px; }
+  .rp-art .lr-pic.ph { border-radius: 10px; }
+  .rp-wait { width: 96px; height: 118px; border-radius: 12px; background: var(--wa-field); box-shadow: inset 0 0 0 1px var(--wa-line); }
+  .rp-wait.ph { width: 78px; height: 150px; border-radius: 10px; }
+  .rp-art:not(.w) .rp-wait:not(.ph) { width: 56px; height: 69px; }
+  .rp-n { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--wa-ink); }
+  .rp-n > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rp-n .at-chip { width: 22px; height: 22px; border-radius: 6px; }
+  .rp-n .at-chip > svg { width: 13px; height: 13px; }
+  .rp-line { font-size: 11.5px; line-height: 1.35; text-wrap: pretty; }
+  .rp-ask { display: flex; flex-direction: column; gap: 4px; padding: 0 10px 10px; font-size: 11.5px; font-weight: 600; color: var(--wa-ink); }
+  .rp-ask select {
+    width: 100%; min-width: 0; height: 30px; padding: 0 6px; border-radius: 9px; border: 1px solid var(--wa-line-strong);
+    font: inherit; font-size: 12.5px; font-weight: 500; color: var(--wa-ink); background: var(--wa-input, var(--wa-field));
+  }
+  .rp-no { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .rp-no li {
+    display: flex; align-items: center; gap: 9px; min-width: 0; padding: 6px 9px 6px 7px; border: 1px dashed var(--wa-line-strong); border-radius: 12px;
+  }
+  .rp-no .at-chip { filter: grayscale(1); opacity: .6; }
+  .rp-no span:last-child { display: flex; flex-direction: column; min-width: 0; }
+  .rp-no :is(b, i) { font-size: 12.5px; font-weight: 600; font-style: normal; line-height: 1.3; color: var(--wa-muted); }
+  .rp-no i { font-size: 11.5px; font-weight: 500; }
+`;

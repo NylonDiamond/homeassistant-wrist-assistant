@@ -79,7 +79,7 @@ describe("New page's rows", () => {
   const nothing = () => undefined;
   const handlers = {
     onName: nothing, onFor: nothing, onDevice: nothing, onStart: nothing, onArea: nothing, onEntity: nothing, onSpeaker: nothing,
-    onFromPage: nothing, onShared: nothing, onSharedPick: nothing, onMake: nothing, onClose: nothing,
+    onReady: nothing, onReadyPick: nothing, onFromPage: nothing, onShared: nothing, onSharedPick: nothing, onMake: nothing, onClose: nothing,
   };
   const sheet = (form: Partial<NewPageForm>) =>
     flat(renderNewPageSheet({ ...newPageForm("Den", [PHONE]), ...form }, { hass, pages: [], devices: DEVICES, icons } as unknown as NewPageSheetInput, handlers));
