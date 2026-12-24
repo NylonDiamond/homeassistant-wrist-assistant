@@ -288,7 +288,7 @@ def test_a_routine_that_opens_things_never_names_a_lock(lib) -> None:
         "with": {
             "heat": ["climate.home", "climate.bedroom"], "lights": ["light.kitchen_ceiling"],
             "plugs": ["switch.coffee_maker"],
-            "shades": ["cover.bedroom", "cover.kitchen", "cover.left", "cover.right"],
+            "shades": ["cover.bedroom", "cover.kitchen"],
         },
     }
     movie = _tile(lib, home, _page(lib, home, "tv", "watch"), "routine")["live"]["with"]
@@ -575,6 +575,21 @@ def test_a_cover_that_does_not_say_what_it_is_opens_with_a_slide(lib) -> None:
     assert faces == {("cover.plain", "lock"), ("cover.blind", "shade")}
     # The home's own weather is no place's: it says "Clear", not "Weather".
     assert {tile.get("customLabel") for tile in tiles if tile["entityId"] == "weather.home"} <= {None, "Tomorrow"}
+
+
+def test_scenes_of_the_whole_home_are_not_a_rooms(lib) -> None:
+    areas = [{"id": "living", "name": "Living Room"}, {"id": "hall", "name": "Hall"}]
+    relax, night = thing("scene.living_relax", "Living Room Relax", "living"), thing("scene.away", "Away")
+    whole = thing("scene.home_dinner", "Whole Home Dinner", "living")
+
+    def scenes(area, *things):
+        return [row["id"] for row in _of(lib, *things, areas=areas).scenes(area)]
+
+    assert scenes("living", relax, whole, night) == ["scene.living_relax"]
+    assert scenes("living", whole, night) == ["scene.home_dinner"]
+    assert scenes(None, relax, whole, night) == ["scene.home_dinner"]
+    assert scenes(None, relax, night) == ["scene.away"]
+    assert scenes(None, relax) == ["scene.living_relax"]
 
 
 def test_a_routine_never_holds_a_cover_that_does_not_say_it_is_a_shade(lib) -> None:

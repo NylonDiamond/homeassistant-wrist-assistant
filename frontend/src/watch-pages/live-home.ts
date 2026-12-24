@@ -120,8 +120,20 @@ export function liveRoleEntities(hass: HassLike | undefined, tile: WatchPageTile
   }
   // The scale of the rooms draws no fridge and no car, so none is named.
   if (face.id === "temps") return { ids: liveRoleFound(role, { home: places.home?.filter((entity) => !liveIsThing(entity)) }), picked: false };
+  if (role.role === "scenes") return { ids: ownScenes(liveRoleFound(role, places), places.area), picked: false };
   const own = role.role === "temperature" && role.find.includes("area") ? { area: places.area?.filter((entity) => !liveIsOfThing(entity)) } : places;
   return { ids: liveRoleFound(role, own), picked: false };
+}
+
+const WHOLE_HOME = /^(whole (home|house)|entire (home|house)|all rooms) /i;
+
+/** A room's scenes without those named after the whole home, which had to go in
+ * some room; all where it has no others. The app has the same words
+ * (`LiveRoomScenes`), and the server (`live_home.py`). */
+function ownScenes(ids: string[], area: readonly LiveEntity[] | undefined): string[] {
+  const name = new Map((area ?? []).map((entity) => [entity.entity_id, String(entity.attributes?.friendly_name ?? "")]));
+  const own = ids.filter((id) => !WHOLE_HOME.test(name.get(id) ?? ""));
+  return own.length > 0 ? own : ids;
 }
 
 /** What the Energy settings fill a role with; nothing before they came. */

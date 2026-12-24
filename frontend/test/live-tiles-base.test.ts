@@ -189,6 +189,16 @@ describe("what a role finds", () => {
     expect(liveRoleEntities(all, live(ROOM, { face: "temps" }), rooms, rooms.with[0]!).ids).toEqual(["sensor.kitchen_temperature"]);
   });
 
+  it("gives a room its own scenes, those of the whole home only where it has no others", () => {
+    const scene = (id: string, name: string) => ({ ...e(`scene.${id}`, "", { friendly_name: name }), area: "kitchen" });
+    const room = liveFace("room")!;
+    const role = room.with.find((r) => r.role === "scenes")!;
+    const kitchen = live(ROOM, { face: "room", set: { area: "kitchen" } });
+    const whole = scene("home_dinner", "Whole Home Dinner");
+    expect(liveRoleEntities(home([whole, scene("dinner", "Kitchen Dinner")]), kitchen, room, role).ids).toEqual(["scene.dinner"]);
+    expect(liveRoleEntities(home([whole]), kitchen, room, role).ids).toEqual(["scene.home_dinner"]);
+  });
+
   it("gives a garage or a lock the sensor of its own door, never one beside it", () => {
     const face = liveFace("lock")!;
     const role = face.with.find((r) => r.role === "door")!;

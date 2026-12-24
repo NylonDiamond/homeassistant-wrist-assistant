@@ -87,6 +87,8 @@ _CAR_PLATFORMS = frozenset(
         "volvooncall", "mazda", "lucid", "vw_id_connect",
     }
 )
+# How the names of scenes for every room begin. A person had to put them in one.
+_WHOLE_HOME = ("whole home ", "whole house ", "entire home ", "entire house ", "all rooms ")
 _CAR_WORDS = ("car", "vehicle", "ev", "truck", "suv")
 # These have a battery and a place too.
 _NOT_A_CAR = ("phone", "iphone", "watch", "tablet", "ipad", "pixel", "galaxy", "bike", "scooter", "tag", "tracker", "airtag")
@@ -565,8 +567,9 @@ class Home:
         ]
 
     def scenes(self, area: str | None) -> list[Row]:
-        """The scenes of a room, the usual ones first; of None the scenes in
-        no room, else all."""
+        """The scenes of a room, the usual ones first, without those of the
+        whole home unless it has no others; of None those of the whole home,
+        else the scenes in no room, else all."""
         words = ("relax", "bright", "dinner", "movie", "focus", "night")
         same = {"relax": ("relax", "calm", "cozy"), "bright": ("bright", "day"), "dinner": ("dinner", "evening"),
                 "movie": ("movie", "film", "cinema"), "focus": ("focus", "work", "read"), "night": ("night", "sleep", "bedtime")}
@@ -575,10 +578,12 @@ class Home:
             return next((at for at, word in enumerate(words) if has_word(name_text(row), same[word])), len(words))
 
         rows = self.of("scene")
+        whole = [row for row in rows if row["name"].casefold().startswith(_WHOLE_HOME)]
         if area is not None:
             rows = [row for row in rows if row["area_id"] == area]
+            rows = [row for row in rows if row not in whole] or rows
         else:
-            rows = [row for row in rows if row["area_id"] is None] or rows
+            rows = whole or [row for row in rows if row["area_id"] is None] or rows
         return sorted(rows, key=key)
 
     # ── plugs and machines ───────────────────────────────────────────────

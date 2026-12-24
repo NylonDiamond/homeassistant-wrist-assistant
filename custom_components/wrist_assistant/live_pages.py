@@ -753,11 +753,11 @@ def _morning(m: _Maker, _pick: Any) -> list[Band]:
     kitchen = next(iter(home.rooms_of("kitchen")), None)
     living = home.rooms_of("living")[:1]
     wakes = [area_id for area_id in (next(iter(home.rooms_of("bedroom")), None), kitchen) if area_id]
-    shades = [
-        row
-        for area_id in [*wakes, *living]
-        for row in home.shades(area_id, ROUTINE_SHADE_CLASSES)
-    ] or home.shades(classes=ROUTINE_SHADE_CLASSES)
+
+    def of(rooms: Sequence[str]) -> list[Row]:
+        return [row for area_id in rooms for row in home.shades(area_id, ROUTINE_SHADE_CLASSES)]
+
+    shades = of(wakes) or of(living) or home.shades(classes=ROUTINE_SHADE_CLASSES)
     light = home.main_light(kitchen) if kitchen else None
     coffee = home.coffee()
     routine = m.routine(
