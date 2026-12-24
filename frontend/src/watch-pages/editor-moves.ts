@@ -369,12 +369,12 @@ export class EditorMoves {
   }
 
   /** The new tiles `ids` in the look the page wears, when it wears one a new
-   * tile does not come in: the sliders, or the big numbers. Only they change. */
+   * tile does not come in. Only they change. */
   private dressed(document: WatchPagesDocument, pageId: string, ids: readonly string[]): WatchPagesDocument {
-    const page = this.host.currentPage();
+    const page = this.host.storedPage();
     const states = this.host.hass?.states;
-    const look = page === undefined || watchPageTiles(page).length === 0 ? undefined : pageLookOf(resolvePageStyles(page), states);
-    if (look !== "sliders" && look !== "calm") return document;
+    const look = page === undefined || watchPageTiles(page).length === 0 ? undefined : pageLookOf(page, states);
+    if (look === undefined || look === "buttons" || look === "color") return document;
     const worn = findWatchPage(withPageLook(document, pageId, look, states), pageId);
     const wears = (id: string) => (worn === undefined ? undefined : watchPageTiles(worn).find((t) => sameWatchId(tileIdOf(t), id)));
     return ids.reduce((d, id) => editTile(d, pageId, id, (tile) => wears(id) ?? tile), document);
@@ -547,7 +547,7 @@ export class EditorMoves {
     const page = this.canMove();
     const document = this.host.draft?.document;
     if (page === undefined || document === undefined) return;
-    const ids = pageLookChanges(page, look, this.host.hass?.states);
+    const ids = pageLookChanges(this.host.storedPage() ?? page, look, this.host.hass?.states);
     if (!this.host.edit(withPageLook(document, watchPageId(page), look, this.host.hass?.states))) return;
     this.ripple(ids);
     this.host.levels.offerKeep(document, watchPageId(page), ids);

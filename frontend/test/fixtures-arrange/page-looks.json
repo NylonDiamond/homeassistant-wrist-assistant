@@ -1,0 +1,6147 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "name": "every kind, through every look and back",
+   "page": {
+    "id": "P",
+    "name": "Home",
+    "items": [
+     {
+      "id": "A",
+      "entityId": "light.a",
+      "gridCol": 0,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "B",
+      "entityId": "cover.b",
+      "gridCol": 6,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "C",
+      "entityId": "media_player.c",
+      "gridCol": 0,
+      "gridRow": 4,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "D",
+      "entityId": "switch.d",
+      "gridCol": 6,
+      "gridRow": 4,
+      "colSpan": 6,
+      "rowSpan": 4,
+      "tileAnimation": "pulse"
+     },
+     {
+      "id": "E",
+      "entityId": "sensor.e",
+      "gridCol": 0,
+      "gridRow": 8,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "F",
+      "entityId": "climate.f",
+      "gridCol": 6,
+      "gridRow": 8,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "G",
+      "entityId": "person.g",
+      "gridCol": 0,
+      "gridRow": 12,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "H",
+      "entityId": "scene.h",
+      "gridCol": 6,
+      "gridRow": 12,
+      "colSpan": 6,
+      "rowSpan": 4
+     }
+    ]
+   },
+   "steps": [
+    {
+     "look": "cards",
+     "worn": "cards",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tl",
+          "scale": 0.8
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "ml",
+          "dy": 0.12
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "tl"
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "bl"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "pulse"
+      },
+      "E": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "F": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "G": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "H": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "big",
+     "worn": "big",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tc",
+          "scale": 1.2
+         },
+         "name": {
+          "spot": "bc"
+         },
+         "state": {
+          "hidden": true
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "mc",
+           "scale": 1.6
+          },
+          "name": {
+           "spot": "bc"
+          },
+          "state": {
+           "hidden": true
+          },
+          "note": {
+           "hidden": true
+          }
+         }
+        }
+       }
+      },
+      "kinds": {
+       "sensor": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "binary_sensor": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "climate": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "weather": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "number": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "input_number": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "counter": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "timer": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "player": {
+        "arrange": null
+       },
+       "speaker": {
+        "arrange": null
+       },
+       "person": {
+        "arrange": null
+       },
+       "device_tracker": {
+        "arrange": null
+       },
+       "alarm_control_panel": {
+        "arrange": null
+       },
+       "vacuum": {
+        "arrange": null
+       },
+       "lawn_mower": {
+        "arrange": null
+       },
+       "select": {
+        "arrange": null
+       },
+       "input_select": {
+        "arrange": null
+       },
+       "text": {
+        "arrange": null
+       },
+       "input_text": {
+        "arrange": null
+       },
+       "date": {
+        "arrange": null
+       },
+       "time": {
+        "arrange": null
+       },
+       "datetime": {
+        "arrange": null
+       },
+       "input_datetime": {
+        "arrange": null
+       },
+       "calendar": {
+        "arrange": null
+       },
+       "todo": {
+        "arrange": null
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "pulse"
+      },
+      "E": {
+       "control": "button",
+       "layout": "big",
+       "edge": false,
+       "effect": "none"
+      },
+      "F": {
+       "control": "button",
+       "layout": "big",
+       "edge": false,
+       "effect": "none"
+      },
+      "G": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "H": {
+       "control": "button",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "glow",
+     "worn": "glow",
+     "styles": {
+      "page": {
+       "borderStyle": "line",
+       "borderThickness": "thin",
+       "borderLineStyle": "solid",
+       "borderColor": null,
+       "borderGlow": 0.35,
+       "borderAnimation": "none",
+       "borderAnimationSpeed": 1,
+       "borderAnimationIntensity": 1,
+       "borderAnimationSize": 1,
+       "borderActiveOnly": true
+      },
+      "kinds": {
+       "sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "binary_sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "climate": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "weather": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "counter": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "timer": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "pulse"
+      },
+      "E": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "F": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "G": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "H": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "calm",
+     "worn": "calm",
+     "styles": {
+      "page": {
+       "backgroundPattern": null,
+       "patternOpacity": null,
+       "patternColor": null,
+       "patternScale": null,
+       "tileAnimation": null,
+       "animationSpeed": null,
+       "animationIntensity": null,
+       "animationSize": null,
+       "animationColor": null,
+       "effectActiveOnly": null,
+       "overlayStyle": null,
+       "overlayColor": null,
+       "overlaySpeed": null,
+       "overlayIntensity": null,
+       "overlaySize": null,
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "hidden": true
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "ml",
+          "dy": 0.12
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "bl"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       }
+      },
+      "kinds": {
+       "player": {
+        "arrange": null
+       },
+       "speaker": {
+        "arrange": null
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "text",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "text",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "text",
+       "edge": false,
+       "effect": "none"
+      },
+      "E": {
+       "control": "button",
+       "layout": "text",
+       "edge": false,
+       "effect": "none"
+      },
+      "F": {
+       "control": "button",
+       "layout": "text",
+       "edge": false,
+       "effect": "none"
+      },
+      "G": {
+       "control": "button",
+       "layout": "text",
+       "edge": false,
+       "effect": "none"
+      },
+      "H": {
+       "control": "button",
+       "layout": "text",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "sliders",
+     "worn": "sliders",
+     "styles": {
+      "page": {
+       "backgroundPattern": null,
+       "patternOpacity": null,
+       "patternColor": null,
+       "patternScale": null,
+       "tileAnimation": null,
+       "animationSpeed": null,
+       "animationIntensity": null,
+       "animationSize": null,
+       "animationColor": null,
+       "effectActiveOnly": null,
+       "overlayStyle": null,
+       "overlayColor": null,
+       "overlaySpeed": null,
+       "overlayIntensity": null,
+       "overlaySize": null
+      },
+      "kinds": {
+       "light": {
+        "tileControl": "slider"
+       },
+       "fan": {
+        "tileControl": "slider"
+       },
+       "shade": {
+        "tileControl": "slider"
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "slider",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "slider",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "E": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "F": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "G": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "H": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "big",
+     "worn": "big",
+     "styles": {
+      "page": {
+       "backgroundPattern": null,
+       "patternOpacity": null,
+       "patternColor": null,
+       "patternScale": null,
+       "tileAnimation": null,
+       "animationSpeed": null,
+       "animationIntensity": null,
+       "animationSize": null,
+       "animationColor": null,
+       "effectActiveOnly": null,
+       "overlayStyle": null,
+       "overlayColor": null,
+       "overlaySpeed": null,
+       "overlayIntensity": null,
+       "overlaySize": null,
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tc",
+          "scale": 1.2
+         },
+         "name": {
+          "spot": "bc"
+         },
+         "state": {
+          "hidden": true
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "mc",
+           "scale": 1.6
+          },
+          "name": {
+           "spot": "bc"
+          },
+          "state": {
+           "hidden": true
+          },
+          "note": {
+           "hidden": true
+          }
+         }
+        }
+       }
+      },
+      "kinds": {
+       "light": {
+        "tileControl": "slider"
+       },
+       "fan": {
+        "tileControl": "slider"
+       },
+       "shade": {
+        "tileControl": "slider"
+       },
+       "sensor": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "binary_sensor": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "climate": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "weather": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "number": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "input_number": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "counter": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "timer": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "player": {
+        "arrange": null
+       },
+       "speaker": {
+        "arrange": null
+       },
+       "person": {
+        "arrange": null
+       },
+       "device_tracker": {
+        "arrange": null
+       },
+       "alarm_control_panel": {
+        "arrange": null
+       },
+       "vacuum": {
+        "arrange": null
+       },
+       "lawn_mower": {
+        "arrange": null
+       },
+       "select": {
+        "arrange": null
+       },
+       "input_select": {
+        "arrange": null
+       },
+       "text": {
+        "arrange": null
+       },
+       "input_text": {
+        "arrange": null
+       },
+       "date": {
+        "arrange": null
+       },
+       "time": {
+        "arrange": null
+       },
+       "datetime": {
+        "arrange": null
+       },
+       "input_datetime": {
+        "arrange": null
+       },
+       "calendar": {
+        "arrange": null
+       },
+       "todo": {
+        "arrange": null
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "slider",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "slider",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "none"
+      },
+      "E": {
+       "control": "button",
+       "layout": "big",
+       "edge": false,
+       "effect": "none"
+      },
+      "F": {
+       "control": "button",
+       "layout": "big",
+       "edge": false,
+       "effect": "none"
+      },
+      "G": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "H": {
+       "control": "button",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "sliders",
+     "worn": "sliders",
+     "styles": {
+      "page": {
+       "backgroundPattern": null,
+       "patternOpacity": null,
+       "patternColor": null,
+       "patternScale": null,
+       "tileAnimation": null,
+       "animationSpeed": null,
+       "animationIntensity": null,
+       "animationSize": null,
+       "animationColor": null,
+       "effectActiveOnly": null,
+       "overlayStyle": null,
+       "overlayColor": null,
+       "overlaySpeed": null,
+       "overlayIntensity": null,
+       "overlaySize": null
+      },
+      "kinds": {
+       "light": {
+        "tileControl": "slider"
+       },
+       "fan": {
+        "tileControl": "slider"
+       },
+       "shade": {
+        "tileControl": "slider"
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "slider",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "slider",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "E": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "F": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "G": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "H": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "buttons",
+     "worn": "buttons",
+     "styles": {
+      "page": {
+       "backgroundPattern": null,
+       "patternOpacity": null,
+       "patternColor": null,
+       "patternScale": null,
+       "tileAnimation": null,
+       "animationSpeed": null,
+       "animationIntensity": null,
+       "animationSize": null,
+       "animationColor": null,
+       "effectActiveOnly": null,
+       "overlayStyle": null,
+       "overlayColor": null,
+       "overlaySpeed": null,
+       "overlayIntensity": null,
+       "overlaySize": null
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "E": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "F": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "G": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "H": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "what a person picked on one tile stays",
+   "page": {
+    "id": "P",
+    "name": "Home",
+    "items": [
+     {
+      "id": "A",
+      "entityId": "light.a",
+      "gridCol": 0,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4,
+      "arrange": {
+       "v": 1,
+       "parts": {
+        "icon": {
+         "spot": "tl",
+         "scale": 0.8
+        },
+        "name": {
+         "spot": "bl"
+        },
+        "state": {
+         "spot": "ml",
+         "dy": 0.12
+        }
+       },
+       "flow": {
+        "parts": {
+         "icon": {
+          "spot": "tl"
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "bl"
+         },
+         "note": {
+          "spot": "bl"
+         }
+        }
+       }
+      },
+      "own": [
+       "arrange"
+      ]
+     },
+     {
+      "id": "B",
+      "entityId": "light.b",
+      "gridCol": 6,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4,
+      "borderStyle": "line",
+      "borderThickness": "thick",
+      "borderGlow": 0.8
+     },
+     {
+      "id": "C",
+      "entityId": "switch.c",
+      "gridCol": 0,
+      "gridRow": 4,
+      "colSpan": 6,
+      "rowSpan": 4,
+      "arrange": {
+       "v": 1,
+       "parts": {
+        "icon": {
+         "spot": "br"
+        }
+       }
+      }
+     },
+     {
+      "id": "D",
+      "entityId": "switch.d",
+      "gridCol": 6,
+      "gridRow": 4,
+      "colSpan": 6,
+      "rowSpan": 4
+     }
+    ]
+   },
+   "steps": [
+    {
+     "look": "cards",
+     "worn": "cards",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tl",
+          "scale": 0.8
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "ml",
+          "dy": 0.12
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "tl"
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "bl"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       }
+      }
+     },
+     "own": {
+      "A": [
+       "arrange"
+      ],
+      "C": [
+       "arrange"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "left",
+       "edge": true,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "own",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "buttons",
+     "worn": "buttons",
+     "styles": null,
+     "own": {
+      "A": [
+       "arrange"
+      ],
+      "C": [
+       "arrange"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "own",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "big",
+     "worn": "big",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tc",
+          "scale": 1.2
+         },
+         "name": {
+          "spot": "bc"
+         },
+         "state": {
+          "hidden": true
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "mc",
+           "scale": 1.6
+          },
+          "name": {
+           "spot": "bc"
+          },
+          "state": {
+           "hidden": true
+          },
+          "note": {
+           "hidden": true
+          }
+         }
+        }
+       }
+      },
+      "kinds": {
+       "sensor": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "binary_sensor": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "climate": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "weather": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "number": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "input_number": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "counter": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "timer": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "player": {
+        "arrange": null
+       },
+       "speaker": {
+        "arrange": null
+       },
+       "person": {
+        "arrange": null
+       },
+       "device_tracker": {
+        "arrange": null
+       },
+       "alarm_control_panel": {
+        "arrange": null
+       },
+       "vacuum": {
+        "arrange": null
+       },
+       "lawn_mower": {
+        "arrange": null
+       },
+       "select": {
+        "arrange": null
+       },
+       "input_select": {
+        "arrange": null
+       },
+       "text": {
+        "arrange": null
+       },
+       "input_text": {
+        "arrange": null
+       },
+       "date": {
+        "arrange": null
+       },
+       "time": {
+        "arrange": null
+       },
+       "datetime": {
+        "arrange": null
+       },
+       "input_datetime": {
+        "arrange": null
+       },
+       "calendar": {
+        "arrange": null
+       },
+       "todo": {
+        "arrange": null
+       }
+      }
+     },
+     "own": {
+      "A": [
+       "arrange"
+      ],
+      "C": [
+       "arrange"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "bigicon",
+       "edge": true,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "own",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "glow",
+     "worn": "glow",
+     "styles": {
+      "page": {
+       "borderStyle": "line",
+       "borderThickness": "thin",
+       "borderLineStyle": "solid",
+       "borderColor": null,
+       "borderGlow": 0.35,
+       "borderAnimation": "none",
+       "borderAnimationSpeed": 1,
+       "borderAnimationIntensity": 1,
+       "borderAnimationSize": 1,
+       "borderActiveOnly": true
+      },
+      "kinds": {
+       "sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "binary_sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "climate": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "weather": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "counter": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "timer": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       }
+      }
+     },
+     "own": {
+      "A": [
+       "arrange"
+      ],
+      "B": [
+       "borderActiveOnly",
+       "borderAnimation",
+       "borderAnimationIntensity",
+       "borderAnimationSize",
+       "borderAnimationSpeed",
+       "borderColor",
+       "borderGlow",
+       "borderLineStyle",
+       "borderStyle",
+       "borderThickness"
+      ],
+      "C": [
+       "arrange"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": true,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "own",
+       "edge": true,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "buttons",
+     "worn": "buttons",
+     "styles": null,
+     "own": {
+      "A": [
+       "arrange"
+      ],
+      "B": [
+       "borderActiveOnly",
+       "borderAnimation",
+       "borderAnimationIntensity",
+       "borderAnimationSize",
+       "borderAnimationSpeed",
+       "borderColor",
+       "borderGlow",
+       "borderLineStyle",
+       "borderStyle",
+       "borderThickness"
+      ],
+      "C": [
+       "arrange"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "own",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "calm",
+     "worn": "calm",
+     "styles": {
+      "page": {
+       "backgroundPattern": null,
+       "patternOpacity": null,
+       "patternColor": null,
+       "patternScale": null,
+       "tileAnimation": null,
+       "animationSpeed": null,
+       "animationIntensity": null,
+       "animationSize": null,
+       "animationColor": null,
+       "effectActiveOnly": null,
+       "overlayStyle": null,
+       "overlayColor": null,
+       "overlaySpeed": null,
+       "overlayIntensity": null,
+       "overlaySize": null,
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "hidden": true
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "ml",
+          "dy": 0.12
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "bl"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       }
+      },
+      "kinds": {
+       "player": {
+        "arrange": null
+       },
+       "speaker": {
+        "arrange": null
+       }
+      }
+     },
+     "own": {
+      "A": [
+       "arrange"
+      ],
+      "B": [
+       "borderActiveOnly",
+       "borderAnimation",
+       "borderAnimationIntensity",
+       "borderAnimationSize",
+       "borderAnimationSpeed",
+       "borderColor",
+       "borderGlow",
+       "borderLineStyle",
+       "borderStyle",
+       "borderThickness"
+      ],
+      "C": [
+       "arrange"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "text",
+       "edge": true,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "own",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "text",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "buttons",
+     "worn": "buttons",
+     "styles": {
+      "page": {
+       "backgroundPattern": null,
+       "patternOpacity": null,
+       "patternColor": null,
+       "patternScale": null,
+       "tileAnimation": null,
+       "animationSpeed": null,
+       "animationIntensity": null,
+       "animationSize": null,
+       "animationColor": null,
+       "effectActiveOnly": null,
+       "overlayStyle": null,
+       "overlayColor": null,
+       "overlaySpeed": null,
+       "overlayIntensity": null,
+       "overlaySize": null
+      }
+     },
+     "own": {
+      "A": [
+       "arrange"
+      ],
+      "B": [
+       "borderActiveOnly",
+       "borderAnimation",
+       "borderAnimationIntensity",
+       "borderAnimationSize",
+       "borderAnimationSpeed",
+       "borderColor",
+       "borderGlow",
+       "borderLineStyle",
+       "borderStyle",
+       "borderThickness"
+      ],
+      "C": [
+       "arrange"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "own",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "what a person gave a kind stays",
+   "page": {
+    "id": "P",
+    "name": "Home",
+    "styles": {
+     "kinds": {
+      "light": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tl",
+          "scale": 0.8
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "ml",
+          "dy": 0.12
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "tl"
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "bl"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       }
+      },
+      "switch": {
+       "borderStyle": "line",
+       "borderThickness": "medium"
+      },
+      "sensor": {
+       "tileAnimation": "pulse"
+      }
+     }
+    },
+    "items": [
+     {
+      "id": "A",
+      "entityId": "light.a",
+      "gridCol": 0,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "B",
+      "entityId": "switch.b",
+      "gridCol": 6,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "C",
+      "entityId": "sensor.c",
+      "gridCol": 0,
+      "gridRow": 4,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "D",
+      "entityId": "scene.d",
+      "gridCol": 6,
+      "gridRow": 4,
+      "colSpan": 6,
+      "rowSpan": 4
+     }
+    ]
+   },
+   "steps": [
+    {
+     "look": "cards",
+     "worn": "cards",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tl",
+          "scale": 0.8
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "ml",
+          "dy": 0.12
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "tl"
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "bl"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       }
+      },
+      "kinds": {
+       "light": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "spot": "tl",
+           "scale": 0.8
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "ml",
+           "dy": 0.12
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "spot": "tl"
+           },
+           "name": {
+            "spot": "bl"
+           },
+           "state": {
+            "spot": "bl"
+           },
+           "note": {
+            "spot": "bl"
+           }
+          }
+         }
+        }
+       },
+       "switch": {
+        "borderStyle": "line",
+        "borderThickness": "medium"
+       },
+       "sensor": {
+        "tileAnimation": "pulse"
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "left",
+       "edge": true,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "pulse"
+      },
+      "D": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "big",
+     "worn": "big",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tc",
+          "scale": 1.2
+         },
+         "name": {
+          "spot": "bc"
+         },
+         "state": {
+          "hidden": true
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "mc",
+           "scale": 1.6
+          },
+          "name": {
+           "spot": "bc"
+          },
+          "state": {
+           "hidden": true
+          },
+          "note": {
+           "hidden": true
+          }
+         }
+        }
+       }
+      },
+      "kinds": {
+       "light": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "spot": "tl",
+           "scale": 0.8
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "ml",
+           "dy": 0.12
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "spot": "tl"
+           },
+           "name": {
+            "spot": "bl"
+           },
+           "state": {
+            "spot": "bl"
+           },
+           "note": {
+            "spot": "bl"
+           }
+          }
+         }
+        }
+       },
+       "switch": {
+        "borderStyle": "line",
+        "borderThickness": "medium"
+       },
+       "sensor": {
+        "tileAnimation": "pulse",
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "binary_sensor": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "climate": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "weather": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "number": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "input_number": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "counter": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "timer": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "player": {
+        "arrange": null
+       },
+       "speaker": {
+        "arrange": null
+       },
+       "person": {
+        "arrange": null
+       },
+       "device_tracker": {
+        "arrange": null
+       },
+       "alarm_control_panel": {
+        "arrange": null
+       },
+       "vacuum": {
+        "arrange": null
+       },
+       "lawn_mower": {
+        "arrange": null
+       },
+       "select": {
+        "arrange": null
+       },
+       "input_select": {
+        "arrange": null
+       },
+       "text": {
+        "arrange": null
+       },
+       "input_text": {
+        "arrange": null
+       },
+       "date": {
+        "arrange": null
+       },
+       "time": {
+        "arrange": null
+       },
+       "datetime": {
+        "arrange": null
+       },
+       "input_datetime": {
+        "arrange": null
+       },
+       "calendar": {
+        "arrange": null
+       },
+       "todo": {
+        "arrange": null
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "bigicon",
+       "edge": true,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "big",
+       "edge": false,
+       "effect": "pulse"
+      },
+      "D": {
+       "control": "button",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "glow",
+     "worn": "glow",
+     "styles": {
+      "page": {
+       "borderStyle": "line",
+       "borderThickness": "thin",
+       "borderLineStyle": "solid",
+       "borderColor": null,
+       "borderGlow": 0.35,
+       "borderAnimation": "none",
+       "borderAnimationSpeed": 1,
+       "borderAnimationIntensity": 1,
+       "borderAnimationSize": 1,
+       "borderActiveOnly": true
+      },
+      "kinds": {
+       "light": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "spot": "tl",
+           "scale": 0.8
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "ml",
+           "dy": 0.12
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "spot": "tl"
+           },
+           "name": {
+            "spot": "bl"
+           },
+           "state": {
+            "spot": "bl"
+           },
+           "note": {
+            "spot": "bl"
+           }
+          }
+         }
+        }
+       },
+       "switch": {
+        "borderStyle": "line",
+        "borderThickness": "medium"
+       },
+       "sensor": {
+        "tileAnimation": "pulse",
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "binary_sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "climate": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "weather": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "counter": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "timer": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       }
+      }
+     },
+     "own": {
+      "B": [
+       "borderActiveOnly",
+       "borderAnimation",
+       "borderAnimationIntensity",
+       "borderAnimationSize",
+       "borderAnimationSpeed",
+       "borderColor",
+       "borderGlow",
+       "borderLineStyle",
+       "borderStyle",
+       "borderThickness"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": true,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "pulse"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "buttons",
+     "worn": "buttons",
+     "styles": {
+      "kinds": {
+       "light": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "spot": "tl",
+           "scale": 0.8
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "ml",
+           "dy": 0.12
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "spot": "tl"
+           },
+           "name": {
+            "spot": "bl"
+           },
+           "state": {
+            "spot": "bl"
+           },
+           "note": {
+            "spot": "bl"
+           }
+          }
+         }
+        }
+       },
+       "switch": {
+        "borderStyle": "line",
+        "borderThickness": "medium"
+       },
+       "sensor": {
+        "tileAnimation": "pulse"
+       }
+      }
+     },
+     "own": {
+      "B": [
+       "borderActiveOnly",
+       "borderAnimation",
+       "borderAnimationIntensity",
+       "borderAnimationSize",
+       "borderAnimationSpeed",
+       "borderColor",
+       "borderGlow",
+       "borderLineStyle",
+       "borderStyle",
+       "borderThickness"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "pulse"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "calm",
+     "worn": "calm",
+     "styles": {
+      "page": {
+       "backgroundPattern": null,
+       "patternOpacity": null,
+       "patternColor": null,
+       "patternScale": null,
+       "tileAnimation": null,
+       "animationSpeed": null,
+       "animationIntensity": null,
+       "animationSize": null,
+       "animationColor": null,
+       "effectActiveOnly": null,
+       "overlayStyle": null,
+       "overlayColor": null,
+       "overlaySpeed": null,
+       "overlayIntensity": null,
+       "overlaySize": null,
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "hidden": true
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "ml",
+          "dy": 0.12
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "bl"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       }
+      },
+      "kinds": {
+       "light": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "spot": "tl",
+           "scale": 0.8
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "ml",
+           "dy": 0.12
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "spot": "tl"
+           },
+           "name": {
+            "spot": "bl"
+           },
+           "state": {
+            "spot": "bl"
+           },
+           "note": {
+            "spot": "bl"
+           }
+          }
+         }
+        }
+       },
+       "switch": {
+        "borderStyle": "line",
+        "borderThickness": "medium"
+       },
+       "player": {
+        "arrange": null
+       },
+       "speaker": {
+        "arrange": null
+       }
+      }
+     },
+     "own": {
+      "B": [
+       "borderActiveOnly",
+       "borderAnimation",
+       "borderAnimationIntensity",
+       "borderAnimationSize",
+       "borderAnimationSpeed",
+       "borderColor",
+       "borderGlow",
+       "borderLineStyle",
+       "borderStyle",
+       "borderThickness"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "text",
+       "edge": true,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "text",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "text",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "a border and a layout of the whole page's own",
+   "page": {
+    "id": "P",
+    "name": "Home",
+    "styles": {
+     "page": {
+      "borderStyle": "line",
+      "borderThickness": "medium",
+      "arrange": {
+       "v": 1,
+       "parts": {
+        "icon": {
+         "spot": "tl"
+        },
+        "name": {
+         "spot": "bl"
+        },
+        "state": {
+         "spot": "tr"
+        }
+       },
+       "flow": {
+        "parts": {
+         "icon": {
+          "spot": "tl"
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "tr"
+         },
+         "note": {
+          "spot": "bl"
+         }
+        }
+       }
+      }
+     }
+    },
+    "items": [
+     {
+      "id": "A",
+      "entityId": "light.a",
+      "gridCol": 0,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "B",
+      "entityId": "switch.b",
+      "gridCol": 6,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "C",
+      "entityId": "sensor.c",
+      "gridCol": 0,
+      "gridRow": 4,
+      "colSpan": 6,
+      "rowSpan": 4
+     }
+    ]
+   },
+   "steps": [
+    {
+     "look": "buttons",
+     "worn": "buttons",
+     "styles": {
+      "page": {
+       "borderStyle": "line",
+       "borderThickness": "medium",
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tl"
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "tr"
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "tl"
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "tr"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "corners",
+       "edge": true,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "corners",
+       "edge": true,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "corners",
+       "edge": true,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "glow",
+     "worn": "glow",
+     "styles": {
+      "page": {
+       "borderStyle": "line",
+       "borderThickness": "thin",
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tl"
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "tr"
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "tl"
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "tr"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       },
+       "borderLineStyle": "solid",
+       "borderColor": null,
+       "borderGlow": 0.35,
+       "borderAnimation": "none",
+       "borderAnimationSpeed": 1,
+       "borderAnimationIntensity": 1,
+       "borderAnimationSize": 1,
+       "borderActiveOnly": true
+      },
+      "kinds": {
+       "sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "binary_sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "climate": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "weather": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "counter": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "timer": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "corners",
+       "edge": true,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "corners",
+       "edge": true,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "corners",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "buttons",
+     "worn": "buttons",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tl"
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "tr"
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "tl"
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "tr"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "corners",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "corners",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "corners",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "big",
+     "worn": "big",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tc",
+          "scale": 1.2
+         },
+         "name": {
+          "spot": "bc"
+         },
+         "state": {
+          "hidden": true
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "mc",
+           "scale": 1.6
+          },
+          "name": {
+           "spot": "bc"
+          },
+          "state": {
+           "hidden": true
+          },
+          "note": {
+           "hidden": true
+          }
+         }
+        }
+       }
+      },
+      "kinds": {
+       "sensor": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "binary_sensor": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "climate": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "weather": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "number": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "input_number": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "counter": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "timer": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "player": {
+        "arrange": null
+       },
+       "speaker": {
+        "arrange": null
+       },
+       "person": {
+        "arrange": null
+       },
+       "device_tracker": {
+        "arrange": null
+       },
+       "alarm_control_panel": {
+        "arrange": null
+       },
+       "vacuum": {
+        "arrange": null
+       },
+       "lawn_mower": {
+        "arrange": null
+       },
+       "select": {
+        "arrange": null
+       },
+       "input_select": {
+        "arrange": null
+       },
+       "text": {
+        "arrange": null
+       },
+       "input_text": {
+        "arrange": null
+       },
+       "date": {
+        "arrange": null
+       },
+       "time": {
+        "arrange": null
+       },
+       "datetime": {
+        "arrange": null
+       },
+       "input_datetime": {
+        "arrange": null
+       },
+       "calendar": {
+        "arrange": null
+       },
+       "todo": {
+        "arrange": null
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "big",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "buttons",
+     "worn": "buttons",
+     "styles": null,
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "sliders keep going under Cards, Big and Glow",
+   "page": {
+    "id": "P",
+    "name": "Home",
+    "items": [
+     {
+      "id": "A",
+      "entityId": "light.a",
+      "gridCol": 0,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "B",
+      "entityId": "fan.b",
+      "gridCol": 6,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4
+     }
+    ]
+   },
+   "steps": [
+    {
+     "look": "sliders",
+     "worn": "sliders",
+     "styles": {
+      "kinds": {
+       "light": {
+        "tileControl": "slider"
+       },
+       "fan": {
+        "tileControl": "slider"
+       },
+       "shade": {
+        "tileControl": "slider"
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "slider",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "slider",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "cards",
+     "worn": "cards",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tl",
+          "scale": 0.8
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "ml",
+          "dy": 0.12
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "tl"
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "bl"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       }
+      },
+      "kinds": {
+       "light": {
+        "tileControl": "slider"
+       },
+       "fan": {
+        "tileControl": "slider"
+       },
+       "shade": {
+        "tileControl": "slider"
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "slider",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "slider",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "glow",
+     "worn": "glow",
+     "styles": {
+      "page": {
+       "borderStyle": "line",
+       "borderThickness": "thin",
+       "borderLineStyle": "solid",
+       "borderColor": null,
+       "borderGlow": 0.35,
+       "borderAnimation": "none",
+       "borderAnimationSpeed": 1,
+       "borderAnimationIntensity": 1,
+       "borderAnimationSize": 1,
+       "borderActiveOnly": true
+      },
+      "kinds": {
+       "light": {
+        "tileControl": "slider"
+       },
+       "fan": {
+        "tileControl": "slider"
+       },
+       "shade": {
+        "tileControl": "slider"
+       },
+       "sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "binary_sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "climate": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "weather": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "counter": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "timer": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "slider",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "B": {
+       "control": "slider",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "big",
+     "worn": "big",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tc",
+          "scale": 1.2
+         },
+         "name": {
+          "spot": "bc"
+         },
+         "state": {
+          "hidden": true
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "mc",
+           "scale": 1.6
+          },
+          "name": {
+           "spot": "bc"
+          },
+          "state": {
+           "hidden": true
+          },
+          "note": {
+           "hidden": true
+          }
+         }
+        }
+       }
+      },
+      "kinds": {
+       "light": {
+        "tileControl": "slider"
+       },
+       "fan": {
+        "tileControl": "slider"
+       },
+       "shade": {
+        "tileControl": "slider"
+       },
+       "sensor": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "binary_sensor": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "climate": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "weather": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "number": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "input_number": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "counter": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "timer": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "player": {
+        "arrange": null
+       },
+       "speaker": {
+        "arrange": null
+       },
+       "person": {
+        "arrange": null
+       },
+       "device_tracker": {
+        "arrange": null
+       },
+       "alarm_control_panel": {
+        "arrange": null
+       },
+       "vacuum": {
+        "arrange": null
+       },
+       "lawn_mower": {
+        "arrange": null
+       },
+       "select": {
+        "arrange": null
+       },
+       "input_select": {
+        "arrange": null
+       },
+       "text": {
+        "arrange": null
+       },
+       "input_text": {
+        "arrange": null
+       },
+       "date": {
+        "arrange": null
+       },
+       "time": {
+        "arrange": null
+       },
+       "datetime": {
+        "arrange": null
+       },
+       "input_datetime": {
+        "arrange": null
+       },
+       "calendar": {
+        "arrange": null
+       },
+       "todo": {
+        "arrange": null
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "slider",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "slider",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "calm",
+     "worn": "calm",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "hidden": true
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "ml",
+          "dy": 0.12
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "bl"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       },
+       "backgroundPattern": null,
+       "patternOpacity": null,
+       "patternColor": null,
+       "patternScale": null,
+       "tileAnimation": null,
+       "animationSpeed": null,
+       "animationIntensity": null,
+       "animationSize": null,
+       "animationColor": null,
+       "effectActiveOnly": null,
+       "overlayStyle": null,
+       "overlayColor": null,
+       "overlaySpeed": null,
+       "overlayIntensity": null,
+       "overlaySize": null
+      },
+      "kinds": {
+       "light": {
+        "tileControl": "slider"
+       },
+       "fan": {
+        "tileControl": "slider"
+       },
+       "shade": {
+        "tileControl": "slider"
+       },
+       "player": {
+        "arrange": null
+       },
+       "speaker": {
+        "arrange": null
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "slider",
+       "layout": "text",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "slider",
+       "layout": "text",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "buttons",
+     "worn": "buttons",
+     "styles": {
+      "page": {
+       "backgroundPattern": null,
+       "patternOpacity": null,
+       "patternColor": null,
+       "patternScale": null,
+       "tileAnimation": null,
+       "animationSpeed": null,
+       "animationIntensity": null,
+       "animationSize": null,
+       "animationColor": null,
+       "effectActiveOnly": null,
+       "overlayStyle": null,
+       "overlayColor": null,
+       "overlaySpeed": null,
+       "overlayIntensity": null,
+       "overlaySize": null
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "a layout of the whole page's made by hand goes only for a look that is a layout",
+   "page": {
+    "id": "P",
+    "name": "Home",
+    "styles": {
+     "page": {
+      "arrange": {
+       "v": 1,
+       "parts": {
+        "icon": {
+         "spot": "br"
+        }
+       }
+      }
+     }
+    },
+    "items": [
+     {
+      "id": "A",
+      "entityId": "light.a",
+      "gridCol": 0,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "B",
+      "entityId": "sensor.b",
+      "gridCol": 6,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "C",
+      "entityId": "switch.c",
+      "gridCol": 0,
+      "gridRow": 4,
+      "colSpan": 6,
+      "rowSpan": 4,
+      "arrange": {
+       "v": 1,
+       "parts": {
+        "icon": {
+         "spot": "br"
+        }
+       }
+      },
+      "own": [
+       "arrange"
+      ]
+     }
+    ]
+   },
+   "steps": [
+    {
+     "look": "glow",
+     "worn": "glow",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "br"
+         }
+        }
+       },
+       "borderStyle": "line",
+       "borderThickness": "thin",
+       "borderLineStyle": "solid",
+       "borderColor": null,
+       "borderGlow": 0.35,
+       "borderAnimation": "none",
+       "borderAnimationSpeed": 1,
+       "borderAnimationIntensity": 1,
+       "borderAnimationSize": 1,
+       "borderActiveOnly": true
+      },
+      "kinds": {
+       "sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "binary_sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "climate": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "weather": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "counter": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "timer": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       }
+      }
+     },
+     "own": {
+      "C": [
+       "arrange"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "own",
+       "edge": true,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "own",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "own",
+       "edge": true,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "buttons",
+     "worn": "buttons",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "br"
+         }
+        }
+       }
+      }
+     },
+     "own": {
+      "C": [
+       "arrange"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "own",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "own",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "own",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "cards",
+     "worn": "cards",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tl",
+          "scale": 0.8
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "ml",
+          "dy": 0.12
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "tl"
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "bl"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       }
+      }
+     },
+     "own": {
+      "C": [
+       "arrange"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "own",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "buttons",
+     "worn": "buttons",
+     "styles": null,
+     "own": {
+      "C": [
+       "arrange"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "own",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "a camera's picture, a header and a template follow no look",
+   "page": {
+    "id": "P",
+    "name": "Home",
+    "items": [
+     {
+      "id": "A",
+      "entityId": "light.a",
+      "gridCol": 0,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "B",
+      "entityId": "camera.b",
+      "gridCol": 6,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4,
+      "cameraDisplayMode": "preview",
+      "tileAnimation": "none",
+      "borderStyle": "none"
+     },
+     {
+      "id": "C",
+      "entityId": "divider.line.x",
+      "gridCol": 0,
+      "gridRow": 4,
+      "colSpan": 6,
+      "rowSpan": 4,
+      "borderStyle": "none"
+     },
+     {
+      "id": "D",
+      "entityId": "template.x",
+      "gridCol": 6,
+      "gridRow": 4,
+      "colSpan": 6,
+      "rowSpan": 4,
+      "borderStyle": "none"
+     },
+     {
+      "id": "E",
+      "entityId": "camera.e",
+      "gridCol": 0,
+      "gridRow": 8,
+      "colSpan": 6,
+      "rowSpan": 4,
+      "cameraDisplayMode": "icon"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "look": "cards",
+     "worn": "cards",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tl",
+          "scale": 0.8
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "ml",
+          "dy": 0.12
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "tl"
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "bl"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "E": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "big",
+     "worn": "big",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tc",
+          "scale": 1.2
+         },
+         "name": {
+          "spot": "bc"
+         },
+         "state": {
+          "hidden": true
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "mc",
+           "scale": 1.6
+          },
+          "name": {
+           "spot": "bc"
+          },
+          "state": {
+           "hidden": true
+          },
+          "note": {
+           "hidden": true
+          }
+         }
+        }
+       }
+      },
+      "kinds": {
+       "sensor": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "binary_sensor": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "climate": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "weather": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "number": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "input_number": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "counter": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "timer": {
+        "arrange": {
+         "v": 1,
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "state": {
+           "spot": "mc",
+           "scale": 1.5
+          }
+         },
+         "flow": {
+          "parts": {
+           "icon": {
+            "hidden": true
+           },
+           "name": {
+            "spot": "bc"
+           },
+           "state": {
+            "spot": "mc",
+            "scale": 1.9
+           },
+           "note": {
+            "spot": "bc"
+           }
+          }
+         }
+        }
+       },
+       "player": {
+        "arrange": null
+       },
+       "speaker": {
+        "arrange": null
+       },
+       "person": {
+        "arrange": null
+       },
+       "device_tracker": {
+        "arrange": null
+       },
+       "alarm_control_panel": {
+        "arrange": null
+       },
+       "vacuum": {
+        "arrange": null
+       },
+       "lawn_mower": {
+        "arrange": null
+       },
+       "select": {
+        "arrange": null
+       },
+       "input_select": {
+        "arrange": null
+       },
+       "text": {
+        "arrange": null
+       },
+       "input_text": {
+        "arrange": null
+       },
+       "date": {
+        "arrange": null
+       },
+       "time": {
+        "arrange": null
+       },
+       "datetime": {
+        "arrange": null
+       },
+       "input_datetime": {
+        "arrange": null
+       },
+       "calendar": {
+        "arrange": null
+       },
+       "todo": {
+        "arrange": null
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "E": {
+       "control": "button",
+       "layout": "bigicon",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "glow",
+     "worn": "glow",
+     "styles": {
+      "page": {
+       "borderStyle": "line",
+       "borderThickness": "thin",
+       "borderLineStyle": "solid",
+       "borderColor": null,
+       "borderGlow": 0.35,
+       "borderAnimation": "none",
+       "borderAnimationSpeed": 1,
+       "borderAnimationIntensity": 1,
+       "borderAnimationSize": 1,
+       "borderActiveOnly": true
+      },
+      "kinds": {
+       "sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "binary_sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "climate": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "weather": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "counter": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "timer": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "E": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "calm",
+     "worn": "calm",
+     "styles": {
+      "page": {
+       "backgroundPattern": null,
+       "patternOpacity": null,
+       "patternColor": null,
+       "patternScale": null,
+       "tileAnimation": null,
+       "animationSpeed": null,
+       "animationIntensity": null,
+       "animationSize": null,
+       "animationColor": null,
+       "effectActiveOnly": null,
+       "overlayStyle": null,
+       "overlayColor": null,
+       "overlaySpeed": null,
+       "overlayIntensity": null,
+       "overlaySize": null,
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "hidden": true
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "ml",
+          "dy": 0.12
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "hidden": true
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "bl"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       }
+      },
+      "kinds": {
+       "player": {
+        "arrange": null
+       },
+       "speaker": {
+        "arrange": null
+       }
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "text",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "E": {
+       "control": "button",
+       "layout": "text",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "buttons",
+     "worn": "buttons",
+     "styles": {
+      "page": {
+       "backgroundPattern": null,
+       "patternOpacity": null,
+       "patternColor": null,
+       "patternScale": null,
+       "tileAnimation": null,
+       "animationSpeed": null,
+       "animationIntensity": null,
+       "animationSize": null,
+       "animationColor": null,
+       "effectActiveOnly": null,
+       "overlayStyle": null,
+       "overlayColor": null,
+       "overlaySpeed": null,
+       "overlayIntensity": null,
+       "overlaySize": null
+      }
+     },
+     "own": {},
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "E": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
