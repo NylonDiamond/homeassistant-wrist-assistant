@@ -346,7 +346,6 @@ A text's line is 1.2 times its size high. With w, h the tile and m the smaller:
 
 | Face | C | Short | Sizes | Spots and order |
 | --- | --- | --- | --- | --- |
-| Slider, speaker | T less 6% of w at the sides, 8% of h at the top and bottom. Its play button is `button`. | As a plain tile. | Icon box 0.297 m; value 0.21 m, 9 to 13; name 9. `reserve` is "100%". | Icon `tc`, the rest `bc`. Value, name. |
 | Two buttons | The words' box of the face. Buttons at the right: less 8% of h at its top and bottom. | Buttons at the right: yes. Else by the box, with the tile's rows times its share of the height. | With b the box's height: value 0.42 b (0.36 between two buttons), 9.5 to 24; name and note 0.26 b, 8 to 11; icon box 0.5 b, up to 24. | All `ml`, between two buttons `mc`. Value, name, note. |
 | Player, a bar | From the cover's left to the words' right, the cover's height. | Yes. | Cover: the face's; title 0.31 h, 9 to 14; artist 0.76 of the title, 7.5 or more. | All `ml`. Title, artist. |
 | Player, tall | The words' width, from 7% of m to the words' foot. | By C, as two buttons. | Title 0.085 w, 9.5 to 15; artist as above; cover the smaller of 0.55 of C's height and 0.6 of its width; no cover: the face's symbol. | Icon `mc`, the rest `bc`. Title, artist. |
@@ -356,8 +355,8 @@ A text's line is 1.2 times its size high. With w, h the tile and m the smaller:
 - Two buttons under a narrow box, or one over and one under the words, draw no
   icon until the flow has an entry for `icon`.
 - The tile's name color, icon color, name weight and name design apply.
-- A slider draws its parts two times, on the glass and on the light, each cut
-  at the light's edge, at the same places.
+- A slider and a speaker are no face of their own: they are the button of a light
+  at their level, with no brightness bar, and put in what a plain tile does.
 
 ### What an older app draws
 
@@ -371,7 +370,7 @@ the value's line, as that app has it. The bar and the button stay as they are.
 ### The flow's files
 
 `flow-*.json`, with `name`, `about`, `device`, `tile`, `states` and `arrange` as
-above, `face` (`plain`, `slider`, `steps` or `player`), `zoom`, `input` and
+above, `face` (`plain`, `steps` or `player`), `zoom`, `input` and
 `expected`. They were cut without a symbol set, so every symbol is as wide as
 high. An app checks the math from the file's own `input` against `expected`,
 within 0.001. A test over the whole folder has to take these files apart from
@@ -420,7 +419,7 @@ the others by their name.
 | `flow-bar-moved.json` | The bar moved to the bottom by the key's own parts: the texts stand over it. |
 | `flow-button-moved-iphone.json` | The fan button moved to the bottom left: the bottom row starts beside it. |
 | `flow-person-photo.json` | A person's photo is the icon: the whole square, never left out. |
-| `flow-slider.json` | A slider tile: its parts at its own sizes, in its own padding. |
+| `flow-slider.json` | A slider tile: its parts where its button has them. |
 | `flow-slider-iphone.json` | The Big value look on an iPhone slider. |
 | `flow-slider-short.json` | A short slider: the icon beside the words, the value over the name. |
 | `flow-speaker.json` | A speaker's slider with its play button: the top row ends beside it. |
@@ -528,8 +527,8 @@ All of it is in the points the tile is laid out in, before an iPhone's zoom.
 3. The line leaves out each crossed part's box and 4 more on both sides. Gaps that
    meet are one. A piece shorter than 4 is left out: it would be a speck.
 4. `pale` is a fill that takes dark words. It changes neither list. It says that a
-   crossed part keeps its two inks, where on any other fill it is drawn at full
-   strength on both sides of the line.
+   crossed part keeps its two inks. The words and the icon are now one drawing over
+   the fill, as on the tile's button, so nothing reads it any more.
 
 The ends of a piece at a gap are soft: they fade over 6, or over the whole piece
 when that is shorter. The ends at the tile's sides are not.
@@ -540,8 +539,10 @@ when that is shorter. The ends at the tile's sides are not.
 
 ## The looks of a whole page
 
-`page-looks.json`: a page goes through some looks one after another (`steps`). After
-each one: the look it wears (`worn`), what its layers hold (`styles`), what its tiles
+`page-looks.json`: a page goes through some looks one after another (`steps`), each
+step a `look`, or a `control` that makes its lights, fans and shades buttons or
+sliders. After each one: the look it wears (`worn`), what those tiles are (`works`,
+null for some of each), what its layers hold (`styles`), what its tiles
 keep for themselves (`own`) and how they are drawn (`tiles`). The panel's
 `page-looks.ts` and the iPhone's `PageEditPageLook` both run it. To rewrite what is
 expected: `WA_WRITE_ARRANGE_FIXTURES=1 npx vitest run test/watch-pages-page-looks.test.ts`.

@@ -12,7 +12,7 @@ import type { WatchPagesApplyOptions } from "./draft.js";
 import { fitsOnScreen } from "./fit-rows.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isMapWatchPage, isSmartWatchPage, tileEntityId, watchPageId, watchPageTiles, watchPagesOf } from "./model.js";
 import { editPickedTiles } from "./multi-pick.js";
-import { type PageLook, pageLookChanges, pageLookOf, withPageLook } from "./page-looks.js";
+import { type PageControl, type PageLook, pageControlChanges, pageControlOf, pageLookChanges, pageLookOf, withPageControl, withPageLook } from "./page-looks.js";
 import type { MoveDirection, MovePage, MovePlace, MoveResult, PageMove } from "./page-moves.js";
 import { type AddAt, type OpenSpot, type PlannedMove, moveChanges, moveIdOf, movePageOf, pageScreenRows, type SettingMoves, keepPageRoom, placeAddedTiles, planMove, withMove, withMoveScrolling, withSettingMoves } from "./page-moving.js";
 import { setWatchPageFitToScreen } from "./page-settings-model.js";
@@ -378,13 +378,16 @@ export class EditorMoves {
   }
 
   /** The new tiles `ids` in the look the page wears, when it wears one a new
-   * tile does not come in. Only they change. */
+   * tile does not come in, and sliders where the page's own are. Only they
+   * change. */
   private dressed(document: WatchPagesDocument, pageId: string, ids: readonly string[]): WatchPagesDocument {
     const page = this.host.storedPage();
-    const states = this.host.hass?.states;
-    const look = page === undefined || watchPageTiles(page).length === 0 ? undefined : pageLookOf(page, states);
-    if (look === undefined || look === "buttons" || look === "color") return document;
-    const worn = findWatchPage(withPageLook(document, pageId, look, states), pageId);
+    const look = page === undefined || watchPageTiles(page).length === 0 ? undefined : pageLookOf(page);
+    const looks = look !== undefined && look !== "standard" && look !== "color";
+    const slides = page !== undefined && pageControlOf(page) === "slider";
+    if (!looks && !slides) return document;
+    const controlled = slides ? withPageControl(document, pageId, "slider") : document;
+    const worn = findWatchPage(looks ? withPageLook(controlled, pageId, look) : controlled, pageId);
     const wears = (id: string) => (worn === undefined ? undefined : watchPageTiles(worn).find((t) => sameWatchId(tileIdOf(t), id)));
     return ids.reduce((d, id) => editTile(d, pageId, id, (tile) => wears(id) ?? tile), document);
   }
@@ -570,8 +573,19 @@ export class EditorMoves {
     const page = this.canMove();
     const document = this.host.draft?.document;
     if (page === undefined || document === undefined) return;
-    const ids = pageLookChanges(this.host.storedPage() ?? page, look, this.host.hass?.states);
-    if (!this.host.edit(withPageLook(document, watchPageId(page), look, this.host.hass?.states))) return;
+    const ids = pageLookChanges(this.host.storedPage() ?? page, look);
+    if (!this.host.edit(withPageLook(document, watchPageId(page), look))) return;
+    this.ripple(ids);
+    this.host.levels.offerKeep(document, watchPageId(page), ids);
+  }
+
+  /** The page's lights, fans and shades as buttons or as sliders. */
+  control(control: PageControl): void {
+    const page = this.canMove();
+    const document = this.host.draft?.document;
+    if (page === undefined || document === undefined) return;
+    const ids = pageControlChanges(this.host.storedPage() ?? page, control);
+    if (!this.host.edit(withPageControl(document, watchPageId(page), control))) return;
     this.ripple(ids);
     this.host.levels.offerKeep(document, watchPageId(page), ids);
   }

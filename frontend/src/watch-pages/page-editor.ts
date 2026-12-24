@@ -276,7 +276,7 @@ import { EditorMoves, type StageToast } from "./editor-moves.js";
 import type { MovePage } from "./page-moves.js";
 import type { SettingMoves } from "./page-moving.js";
 import { MOVE_ARROWS, type OpenSpot, type PlannedMove, moveChanges, pageScreenRows } from "./page-moving.js";
-import { PAGE_LOOKS, type PageLook, pageLookOf, pageLooksOffered, withPageLook } from "./page-looks.js";
+import { PAGE_CONTROLS, PAGE_LOOKS, type PageLook, pageControlOf, pageHasControls, pageLookOf, pageLooksOffered, withPageLook } from "./page-looks.js";
 import { markFrames, fitBarDevices, renderStage, setWholePage, renderStageTools, editStage, renderStageHeadParts } from "./editor-stage.js";
 import { EditorContext } from "./editor-context.js";
 
@@ -3150,7 +3150,7 @@ export class WaPageEditor extends LitElement {
         ${label === "" ? nothing : html`<span class="pb-l">${label}</span>`}<span class="pb-v">${now}</span>${changed ? html`<i class="ff-dot" title="Not the default" aria-label="changed"></i>` : nothing}
         <span class="pb-ch" aria-hidden="true">${uiIcon("down")}</span></button>`;
     const editable = this.editableTilePage(page);
-    const look = editable ? pageLookOf(this.storedPage() ?? page, this.hass?.states) : undefined;
+    const look = editable ? pageLookOf(this.storedPage() ?? page) : undefined;
     const one = fitsOnScreen(page, this.previewKind);
     const inMore = watchPageSectionChanged(page, "page") || watchPageSectionChanged(page, "background") || watchPageSectionChanged(page, "title");
     const seg = (on: boolean, label: string, title: string) => html`<button type="button" role="radio" class=${one === on ? "on" : ""} aria-checked=${one === on ? "true" : "false"} title=${title}
@@ -3213,11 +3213,13 @@ export class WaPageEditor extends LitElement {
    * the page in it on the stage; a press keeps it. */
   private renderLookTray(page: WatchPage, host: WatchPagesEditorHost): TemplateResult {
     const states = this.hass?.states;
-    const now = pageLookOf(this.storedPage() ?? page, states);
+    const stored = this.storedPage() ?? page;
+    const now = pageLookOf(stored);
+    const control = pageControlOf(stored);
     const pages = watchPagesOf(this.contextPages(host.document));
     const screen = this.screenOf(this.pictureOwnerOf(this.previewKind));
     const id = watchPageId(page);
-    const made = (look: PageLook) => shownDocument(withPageLook(this.draft?.document ?? host.document, id, look, states));
+    const made = (look: PageLook) => shownDocument(withPageLook(this.draft?.document ?? host.document, id, look));
     return html`<div class="pb-looks" role="radiogroup" aria-label="Look" @pointerleave=${() => endPageTry(host)}
       @focusout=${(e: FocusEvent) => { const to = e.relatedTarget; if (!(to instanceof Node && (e.currentTarget as HTMLElement).contains(to))) endPageTry(host); }}>
       ${pageLooksOffered(now).map(({ id: look, label, title }) => {
@@ -3227,7 +3229,11 @@ export class WaPageEditor extends LitElement {
           @pointerenter=${tryIt} @focus=${tryIt} @click=${() => { endPageTry(host); this.moves.look(look); }}>
           ${this.renderPageThumb(findWatchPage(made(look), id) ?? page, pages, screen, LOOK_THUMB_WIDTH)}<span>${label}</span></button>`;
       })}
-    </div>`;
+    </div>
+    ${!pageHasControls(stored) ? nothing : html`<div class="pb-works"><span id="pb-works-l">Lights, fans and shades</span>
+      <div class="pb-seg" role="radiogroup" aria-labelledby="pb-works-l">${PAGE_CONTROLS.map(({ id: to, label, title }) => html`<button type="button" role="radio"
+        class=${control === to ? "on" : ""} data-control=${to} aria-checked=${control === to ? "true" : "false"} title=${title} ?disabled=${this.busy}
+        @click=${() => { if (control !== to) this.moves.control(to); }}>${label}</button>`)}</div></div>`}`;
   }
 
   /** The tile's name as its pictures say it, else its kind's word. */

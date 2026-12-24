@@ -1,46 +1,52 @@
-// The looks of a whole page, in the page bar: Sliders, Buttons, Cards, Big, Glow
-// and Calm, and Color for a page that has it already (`pageLooksOffered`). Each is
+// The looks of a whole page, in the page bar: Standard, Cards, Big, Glow and
+// Calm, and Color for a page that has it already (`pageLooksOffered`). Each is
 // a handful of the tiles' settings kept in the page's layers (`page-styles.ts`),
 // one undo step, so a tile added later wears the look too, and every one of them
 // can be changed on a tile after.
 //
-//             lights, fans, shades      layout                          besides
-//   Sliders   a slider where one fits   the look's own goes             solid colors
-//   Buttons   a button                  the look's own goes             solid colors
-//   Cards     as they are               icon on top, words at the foot  solid colors
-//   Big       as they are               big icons to press, big         solid colors
-//                                       numbers to read
-//   Glow      as they are               the look's own goes             a lit edge on what is on
-//   Color     as they are               the look's own goes             gradient colors
-//   Calm      as they are               text only, no icon              no effects
+//              layout                                       besides
+//   Standard   the tiles' own                               solid colors
+//   Cards      icon on top, words at the foot               solid colors
+//   Big        big icons to press, big numbers to read      solid colors
+//   Glow       another look's goes, a person's stays        a lit edge on what is on
+//   Color      another look's goes, a person's stays        gradient colors
+//   Calm       text only, no icon                           no effects
 //
-// A layout a person picked on one tile stays (the tile's `own`), and one they gave
-// a whole kind too: only what a look here writes is taken back by another look.
-// Standard and Text only count as a look's for a kind as well; Left, Big icon, Big
-// value and the lit edge only where a tile takes them from the whole page. A slider
-// or a button is what Sliders and Buttons are about, so they set it on every tile,
-// and Calm takes every effect off.
+// Standard, Cards, Big and Calm are a layout, so they lay out every tile of the
+// page, one a person laid out too: a look that left those alone changed nothing
+// to see on a page where all lights had a layout. Undo and the page's earlier
+// versions bring a layout back.
+//
+// What the lights, fans and shades of the page are under the finger, buttons or
+// sliders (`withPageControl`), is no look: it stands beside them, and either one
+// goes with every look.
 
-import type { HassEntityState } from "../ha-api.js";
 import { arrangeOffered } from "./arrange-model.js";
 import { type ReadyLook, readyLookOf, tileWithReadyLook } from "./arrange-looks.js";
 import { findWatchPage } from "./edit.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isJsonObject, isSmartWatchPage, tileEntityId, tileKind, watchPageTiles } from "./model.js";
 import { setWatchPageGradientColors } from "./page-settings-model.js";
 import { type LayerValues, PAGE_STYLE_KEYS, PAGE_STYLES_KEY, resolvePageStyles, styleLevelOf, tileOwnKeys, tileStyleGroup, withPageLayers, withStyleBundles } from "./page-styles.js";
-import { watchTileControl, watchTileHasControl } from "./tile-control-model.js";
+import { watchTileControl } from "./tile-control-model.js";
 
-export type PageLook = "sliders" | "buttons" | "cards" | "big" | "glow" | "color" | "calm";
+export type PageLook = "standard" | "cards" | "big" | "glow" | "color" | "calm";
+/** What the page's lights, fans and shades are under the finger. */
+export type PageControl = "button" | "slider";
 
 /** Every look a page can wear, in the order the bar shows them. */
 export const PAGE_LOOKS: readonly { id: PageLook; label: string; title: string }[] = [
-  { id: "sliders", label: "Sliders", title: "Lights, fans and shades are sliders where one fits" },
-  { id: "buttons", label: "Buttons", title: "Lights, fans and shades are buttons" },
+  { id: "standard", label: "Standard", title: "Every tile as it comes" },
   { id: "cards", label: "Cards", title: "Icon on top, words at the bottom left" },
   { id: "big", label: "Big", title: "Big icons to press, big numbers to read" },
   { id: "glow", label: "Glow", title: "A lit edge on what is on" },
   { id: "color", label: "Color", title: "Tiles in gradient colors" },
   { id: "calm", label: "Calm", title: "Text only, no icons, no effects" },
+];
+
+/** The two controls, in the order the bar shows them. */
+export const PAGE_CONTROLS: readonly { id: PageControl; label: string; title: string }[] = [
+  { id: "button", label: "Buttons", title: "A tap turns it on or off" },
+  { id: "slider", label: "Sliders", title: "Hold a tile and slide up or down for its level, where the tile is big enough" },
 ];
 
 /** The looks to offer for a page that wears `worn`. The devices draw a tile as
@@ -49,8 +55,6 @@ export const PAGE_LOOKS: readonly { id: PageLook; label: string; title: string }
 export function pageLooksOffered(worn: PageLook | undefined): readonly (typeof PAGE_LOOKS)[number][] {
   return PAGE_LOOKS.filter((look) => look.id !== "color" || worn === "color");
 }
-
-type States = Readonly<Record<string, HassEntityState>> | undefined;
 
 /** The kinds whose level is the thing itself. A player's volume is not. */
 const LEVEL_KINDS: ReadonlySet<string> = new Set(["light", "fan", "cover", "valve"]);
@@ -86,7 +90,7 @@ const GLOW: Readonly<Record<string, unknown>> = {
 };
 
 /** The keys a look writes. */
-const LOOK_KEYS = ["tileControl", "arrange", "borderStyle", ...EFFECTS] as const;
+const LOOK_KEYS = ["arrange", "borderStyle", ...EFFECTS] as const;
 
 /** What the page's own layers hold, as far as a look wrote it. */
 interface Worn {
@@ -105,8 +109,8 @@ function wornBy(page: WatchPage): Worn {
   };
 }
 
-/** The looks that are a layout: they take the place of any the whole page has. */
-const LAYS_OUT: ReadonlySet<PageLook> = new Set<PageLook>(["cards", "big", "calm"]);
+/** The looks that are a layout: they take the place of any other. */
+const LAYS_OUT: ReadonlySet<PageLook> = new Set<PageLook>(["standard", "cards", "big", "calm"]);
 
 /** The layout a look gives a tile of this kind. */
 function layoutIn(look: PageLook, group: string | undefined): ReadyLook {
@@ -123,26 +127,29 @@ function withControl(tile: WatchPageTile, control: "slider" | "button"): WatchPa
   return rest as WatchPageTile;
 }
 
-/** One tile in a page look, or the very tile when it changes nothing. A light
- * too small for a slider, or one that cannot be dimmed, is asked for a slider
- * too: the devices draw it as a button, and it is one once it has the room. */
-function lookedTile(tile: WatchPageTile, look: PageLook, page: WatchPage, states: States, stored: WatchPageTile): WatchPageTile {
-  const kind = tileKind(tileEntityId(tile));
+/** One tile as the page's control has it, or the very tile when it changes
+ * nothing. A light too small for a slider, or one that cannot be dimmed, is
+ * asked for a slider too: the devices draw it as a button, and it is one once it
+ * has the room. A tile with up and down buttons keeps them. */
+function controlledTile(tile: WatchPageTile, control: PageControl): WatchPageTile {
+  if (!LEVEL_KINDS.has(tileKind(tileEntityId(tile))) || tileStyleGroup(tile) === undefined) return tile;
+  const now = watchTileControl(tile);
+  return now === "button" || now === "slider" ? withControl(tile, control) : tile;
+}
+
+/** One tile in a page look, or the very tile when it changes nothing. */
+function lookedTile(tile: WatchPageTile, look: PageLook, page: WatchPage, stored: WatchPageTile): WatchPageTile {
   const group = tileStyleGroup(tile);
   // A header, a template or a camera's picture follows no look.
   if (group === undefined) return tile;
   const worn = wornBy(page);
   let out = tile;
-  if (LEVEL_KINDS.has(kind) && watchTileHasControl(tile, states)) {
-    if (look === "buttons" && watchTileControl(tile) === "slider") out = withControl(out, "button");
-    if (look === "sliders" && watchTileControl(tile) === "button") out = withControl(out, "slider");
-  }
   if (arrangeOffered(tile)) {
     const now = readyLookOf(tile.arrange)?.id;
     const from = styleLevelOf(stored, page, "arrange");
-    const looks = !tileOwnKeys(stored).includes("arrange") && (now === "standard" || now === "text"
-      || (from === "page" && ((now !== undefined && now === worn.layout) || LAYS_OUT.has(look)))
-      || (now === "big" && worn.layout === "bigicon" && from === "kind" && isRead(group)));
+    const looks = LAYS_OUT.has(look) || (!tileOwnKeys(stored).includes("arrange") && (now === "standard" || now === "text"
+      || (from === "page" && now !== undefined && now === worn.layout)
+      || (now === "big" && worn.layout === "bigicon" && from === "kind" && isRead(group))));
     const wanted = layoutIn(look, group);
     if (looks && now !== wanted) out = tileWithReadyLook(out, wanted);
   }
@@ -170,28 +177,24 @@ function withGlow(tile: WatchPageTile, on: boolean): WatchPageTile {
 }
 
 /** What the page's layers hold in a look, so a tile added later wears it too.
- * A layout or a control a person gave a whole kind stays. */
+ * In a look that is no layout, one a person gave a whole kind stays. */
 function lookLayers(page: WatchPage, look: PageLook): LayerValues {
   const styles = isJsonObject(page[PAGE_STYLES_KEY]) ? page[PAGE_STYLES_KEY] : {};
   const kinds = isJsonObject(styles.kinds) ? styles.kinds : {};
   const next: Record<string, Record<string, unknown>> = {};
   const set = (group: string, key: string, value: unknown) => { next[group] = { ...next[group], [key]: value }; };
   const held = (group: string, key: string): unknown => (isJsonObject(kinds[group]) ? kinds[group][key] : undefined);
-  if (look === "sliders" || look === "buttons") {
-    for (const group of LEVEL_GROUPS) {
-      const now = held(group, "tileControl") ?? "button";
-      if (now === "button" || now === "slider") set(group, "tileControl", look === "sliders" ? "slider" : undefined);
-    }
-  }
   const worn = wornBy(page);
   const arrangeOf = (layout: ReadyLook): unknown => tileWithReadyLook({} as WatchPageTile, layout).arrange ?? null;
   const layoutOf = (value: unknown) => readyLookOf(value ?? undefined)?.id;
-  /** Whether a kind's layout is one a look gave it. */
+  /** Whether a kind's layout goes: any in a look that is one, else one a look
+   * gave it. */
   const looks = (group: string): boolean => {
+    if (LAYS_OUT.has(look)) return true;
     const layout = layoutOf(held(group, "arrange"));
     return layout === "standard" || layout === "text" || (layout === "big" && worn.layout === "bigicon" && isRead(group));
   };
-  // The kinds that had a layout of a look's follow the page again.
+  // Those kinds follow the page again.
   for (const group of Object.keys(kinds)) if (held(group, "arrange") !== undefined && looks(group)) set(group, "arrange", undefined);
   const layout = layoutIn(look, undefined);
   const apart = look === "calm" ? ICON_GROUPS : look === "big" ? [...READ_GROUPS, ...WORD_GROUPS] : [];
@@ -209,18 +212,18 @@ function lookLayers(page: WatchPage, look: PageLook): LayerValues {
     }
   }
   const ours = layout !== "standard" ? { arrange: arrangeOf(layout) }
-    : worn.layout !== undefined || layoutOf(whole.arrange) === "standard" ? { arrange: undefined } : {};
+    : LAYS_OUT.has(look) || worn.layout !== undefined || layoutOf(whole.arrange) === "standard" ? { arrange: undefined } : {};
   return { page: { ...effects, ...edge, ...ours }, kinds: next };
 }
 
 /** The document in the look: its layers, and every tile of the page. The very
  * document when the page wears it already. `document` is as the library has it. */
-export function withPageLook(document: WatchPagesDocument, pageId: string, look: PageLook, states: States): WatchPagesDocument {
+export function withPageLook(document: WatchPagesDocument, pageId: string, look: PageLook): WatchPagesDocument {
   const page = findWatchPage(document, pageId);
   if (page === undefined || !Array.isArray(page.items) || !Array.isArray(document.pages) || isSmartWatchPage(page)) return document;
-  const next = withPageLayers(page, lookLayers(page, look), LOOK_KEYS, (tile, stored) => lookedTile(tile, look, page, states, stored));
+  const next = withPageLayers(page, lookLayers(page, look), LOOK_KEYS, (tile, stored) => lookedTile(tile, look, page, stored));
   // A page that wears it already may still hold a default in fewer words.
-  const same = JSON.stringify(next[PAGE_STYLES_KEY]) === JSON.stringify(page[PAGE_STYLES_KEY]) && pageLookChanges(page, look, states).length === 0;
+  const same = JSON.stringify(next[PAGE_STYLES_KEY]) === JSON.stringify(page[PAGE_STYLES_KEY]) && pageLookChanges(page, look).length === 0;
   const made = same || JSON.stringify(next) === JSON.stringify(page) ? document : { ...document, pages: document.pages.map((p: unknown) => (p === page ? next : p)) };
   return (page.useGradientColors === true) === (look === "color") ? made : setWatchPageGradientColors(made, pageId, look === "color");
 }
@@ -232,17 +235,17 @@ function pairs(page: WatchPage): { shown: WatchPageTile; stored: WatchPageTile }
 }
 
 /** The ids of the tiles a look would change. `page` is one as the library has it. */
-export function pageLookChanges(page: WatchPage, look: PageLook, states: States): string[] {
+export function pageLookChanges(page: WatchPage, look: PageLook): string[] {
   const recolored = (page.useGradientColors === true) !== (look === "color");
   return pairs(page).flatMap(({ shown, stored }) =>
-    (typeof shown.id === "string" && (recolored || lookedTile(shown, look, page, states, stored) !== shown) ? [shown.id] : []));
+    (typeof shown.id === "string" && (recolored || lookedTile(shown, look, page, stored) !== shown) ? [shown.id] : []));
 }
 
-/** The look the page wears, or undefined for a mix of its own. Buttons is what
+/** The look the page wears, or undefined for a mix of its own. Standard is what
  * a plain page is: every other one needs a tile that shows it. `page` is one as
  * the library has it. */
-export function pageLookOf(page: WatchPage, states: States): PageLook | undefined {
-  const wears = (look: PageLook) => pageLookChanges(page, look, states).length === 0 && (page.useGradientColors === true) === (look === "color");
+export function pageLookOf(page: WatchPage): PageLook | undefined {
+  const wears = (look: PageLook) => pageLookChanges(page, look).length === 0 && (page.useGradientColors === true) === (look === "color");
   if (wears("color")) return "color";
   const tiles = pairs(page).map(({ shown }) => shown);
   const worn = wornBy(page);
@@ -250,6 +253,40 @@ export function pageLookOf(page: WatchPage, states: States): PageLook | undefine
   if (worn.layout === "bigicon" && wears("big")) return "big";
   if (worn.layout === "left" && wears("cards")) return "cards";
   if (worn.glow && wears("glow")) return "glow";
-  if (tiles.some((t) => LEVEL_KINDS.has(tileKind(tileEntityId(t))) && watchTileControl(t) === "slider") && wears("sliders")) return "sliders";
-  return wears("buttons") ? "buttons" : undefined;
+  return wears("standard") ? "standard" : undefined;
+}
+
+// ── buttons or sliders ───────────────────────────────────────────────────
+
+/** The tiles that can be either, as they are shown. */
+const leveled = (page: WatchPage): WatchPageTile[] => pairs(page).map(({ shown }) => shown)
+  .filter((tile) => controlledTile(tile, "button") !== tile || controlledTile(tile, "slider") !== tile);
+
+/** Whether a page has a light, a fan or a shade that can be either. */
+export const pageHasControls = (page: WatchPage): boolean => leveled(page).length > 0;
+
+/** What the page's lights, fans and shades are, or undefined for some of each. */
+export function pageControlOf(page: WatchPage): PageControl | undefined {
+  const all = new Set(leveled(page).map((tile) => (watchTileControl(tile) === "slider" ? "slider" : "button") as PageControl));
+  return all.size === 1 ? [...all][0] : undefined;
+}
+
+/** The ids of the tiles a control would change. */
+export const pageControlChanges = (page: WatchPage, control: PageControl): string[] => pairs(page)
+  .flatMap(({ shown }) => (typeof shown.id === "string" && controlledTile(shown, control) !== shown ? [shown.id] : []));
+
+/** The document with the page's lights, fans and shades as buttons or sliders,
+ * and those added later too. The very document when they are. */
+export function withPageControl(document: WatchPagesDocument, pageId: string, control: PageControl): WatchPagesDocument {
+  const page = findWatchPage(document, pageId);
+  if (page === undefined || !Array.isArray(page.items) || !Array.isArray(document.pages) || isSmartWatchPage(page)) return document;
+  const styles = isJsonObject(page[PAGE_STYLES_KEY]) ? page[PAGE_STYLES_KEY] : {};
+  const kinds = isJsonObject(styles.kinds) ? styles.kinds : {};
+  const layers: Record<string, Record<string, unknown>> = {};
+  for (const group of LEVEL_GROUPS) {
+    const now = (isJsonObject(kinds[group]) ? kinds[group].tileControl : undefined) ?? "button";
+    if (now === "button" || now === "slider") layers[group] = { tileControl: control === "slider" ? "slider" : undefined };
+  }
+  const next = withPageLayers(page, { page: {}, kinds: layers }, ["tileControl"], (tile) => controlledTile(tile, control));
+  return JSON.stringify(next) === JSON.stringify(page) ? document : { ...document, pages: document.pages.map((p: unknown) => (p === page ? next : p)) };
 }

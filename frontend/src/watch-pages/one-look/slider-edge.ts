@@ -1,6 +1,6 @@
 // The bright line at the edge of a slider tile's fill, and the words and icon
 // it meets. Drawn straight through them it reads as a strike, so it leaves them
-// out, and what it would cross is drawn at full strength on both sides.
+// out.
 //
 // The iPhone and the watch do the same sum, held to one file of cases
 // (`test/fixtures-arrange/slider-edge.json`). All of it is in the points the

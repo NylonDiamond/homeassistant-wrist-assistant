@@ -24,7 +24,7 @@
       }
     }
   },
-  "face": "slider",
+  "face": "plain",
   "zoom": 1,
   "input": {
     "tile": {
@@ -32,28 +32,10 @@
       "height": 100.5
     },
     "content": {
-      "x": 3.96,
-      "y": 8.04,
-      "width": 58.08,
-      "height": 84.42
-    },
-    "low": false,
-    "parts": {
-      "icon": {
-        "width": 14.1605,
-        "height": 14.1605
-      },
-      "name": {
-        "width": 32.2235,
-        "height": 10.8,
-        "size": 9
-      },
-      "state": {
-        "width": 28.9425,
-        "height": 15.6,
-        "size": 13,
-        "reserve": 35.1856
-      }
+      "x": 5.94,
+      "y": 5.94,
+      "width": 54.12,
+      "height": 88.62
     },
     "frame": {
       "x": 5.94,
@@ -61,10 +43,28 @@
       "width": 54.12,
       "height": 88.62
     },
+    "low": false,
+    "parts": {
+      "icon": {
+        "width": 37.8,
+        "height": 37.8
+      },
+      "name": {
+        "width": 32.2235,
+        "height": 10.62,
+        "size": 9
+      },
+      "state": {
+        "width": 27.4647,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
     "spots": {
-      "icon": "tc",
+      "icon": "mc",
       "name": "bc",
-      "state": "bc",
+      "state": "tl",
       "note": "tr"
     },
     "order": [
@@ -105,25 +105,12 @@
   },
   "expected": {
     "parts": {
-      "icon": {
-        "rect": {
-          "x": 3.96,
-          "y": 8.04,
-          "width": 14.1605,
-          "height": 14.1605
-        },
-        "scale": 1,
-        "spot": "tl",
-        "align": "leading",
-        "free": false,
-        "cut": false
-      },
       "state": {
         "rect": {
-          "x": 33.0975,
-          "y": 8.04,
-          "width": 28.9425,
-          "height": 15.6
+          "x": 32.5953,
+          "y": 5.94,
+          "width": 27.4647,
+          "height": 14
         },
         "scale": 1,
         "spot": "tr",
@@ -133,10 +120,10 @@
       },
       "name": {
         "rect": {
-          "x": 3.96,
-          "y": 81.66,
+          "x": 5.94,
+          "y": 83.94,
           "width": 32.2235,
-          "height": 10.8
+          "height": 10.62
         },
         "scale": 1,
         "spot": "bl",
@@ -145,7 +132,9 @@
         "cut": false
       }
     },
-    "dropped": [],
-    "full": true
+    "dropped": [
+      "icon"
+    ],
+    "full": false
   }
 }

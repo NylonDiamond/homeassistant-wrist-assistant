@@ -4803,10 +4803,8 @@ export const watchPagePreviewStyles = css`
   .ol-ctl-art { background-size: cover; background-position: center; }
   .ol-ctl-words { position: absolute; display: flex; flex-direction: column; pointer-events: none; }
   .ol-ctl-words > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ol-slider-fill { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
   .ol-slider-edge { position: absolute; pointer-events: none; }
-  .ol-slider-photo { position: absolute; object-fit: contain; pointer-events: none; }
-  .ol-slider-words { position: absolute; left: 6%; right: 6%; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
-  .ol-slider-words > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ol-chart { position: absolute; left: 0; top: 0; display: block; pointer-events: none; }
   .ol-content { position: absolute; inset: 0; pointer-events: none; }
   .ol-bar { position: absolute; display: block; overflow: hidden; border-radius: 999px; }

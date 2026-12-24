@@ -1,11 +1,11 @@
 // What a tile gives the flow layout (`arrange-flow.ts`): its room, and each
 // part at the size it has today, which is scale 1. A plain tile's sizes are
-// the ones One Look draws it at without a key; a slider's, two buttons' and a
+// the ones One Look draws it at without a key; two buttons' and a
 // player's are the ones their own faces use, and their parts take the room the
 // buttons leave (`tile-control-model.ts`). Nothing here draws: `render.ts`
 // draws the parts where this puts them.
 
-import { type WatchControlRect, type WatchPlayerTarget, type WatchSliderTarget, type WatchStepTarget, watchPlayerPlaces, watchStepPlaces } from "../tile-control-model.js";
+import { type WatchControlRect, type WatchPlayerTarget, type WatchStepTarget, watchPlayerPlaces, watchStepPlaces } from "../tile-control-model.js";
 import { type ArrangePart, type ArrangeSpot, type ArrangedPart, type FlowEntry, type FlowPart, type TileArrange, arrangePartRect } from "./arrange.js";
 import { type FlowInput, type FlowLayout, type FlowNatural, flowIsLow, flowLayout } from "./arrange-flow.js";
 import {
@@ -59,7 +59,7 @@ export interface FlowText {
 /** A tile's flow, laid out. */
 export interface OneLookTileFlow {
   /** Whose sizes and room it has. */
-  face: "plain" | "slider" | "steps" | "player";
+  face: "plain" | "steps" | "player";
   input: FlowInput;
   layout: FlowLayout;
   texts: Partial<Record<Exclude<FlowPart, "icon">, FlowText>>;
@@ -382,52 +382,6 @@ function controlFlow(tile: ControlFlowTile, face: ControlFace, arrange: TileArra
     ...ownWords(face.own.words, (text, size, weight) => measureDesign(measurer, text, size, weight, "standard", 0)),
   };
   return { face: face.face, input, layout: flowLayout(input, flow), texts, iconBox: face.icon?.box ?? 0, own, ...(face.cover === true ? { cover: true } : {}) };
-}
-
-/** The sizes a slider tile draws its icon, value and name at, and its play
- * button. */
-export function sliderSizes(w: number, h: number): { icon: number; value: number; name: number; button: WatchControlRect } {
-  const side = Math.min(w, h);
-  const disc = Math.min(24, Math.max(14, side * 0.27));
-  return { icon: side * 0.22 * 1.35, value: Math.min(13, Math.max(9, side * 0.21)), name: 9, button: { x: w - side * 0.08 - disc, y: side * 0.08, width: disc, height: disc } };
-}
-
-/** What a slider tile draws without a key, and where. */
-function sliderOwn(tile: ControlFlowTile, target: WatchSliderTarget, photo: number | undefined) {
-  const { width: w, height: h } = tile.size;
-  const sizes = sliderSizes(w, h);
-  const ink = photo !== undefined ? fitted(sizes.icon, photo) : flowInk(sizes.icon, tile.aspect);
-  const mid = h * (photo !== undefined ? 0.1 : 0.08) + sizes.icon / 2;
-  const value = { text: target.words, size: sizes.value, weight: target.level > 0 ? "semibold" as const : "regular" as const };
-  const own: ControlFace["own"] = {
-    ...(photo === undefined && tile.symbol === "" ? {} : { icon: { x: (w - ink.width) / 2, y: mid - ink.height / 2, ...ink } }),
-    words: {
-      box: { x: w * 0.06, y: 0, width: w * 0.88, height: h * 0.92 }, centred: true, foot: true,
-      lines: [{ part: "state", ...value }, { part: "name", text: tile.name, size: sizes.name, weight: "medium", height: sizes.name * 1.25 }],
-    },
-  };
-  return { sizes, ink, value, own };
-}
-
-/** The boxes a slider tile without a key draws its parts in. */
-export function sliderOwnRects(tile: ControlFlowTile, target: WatchSliderTarget, photo: number | undefined, measurer: TextMeasurer): Partial<Record<FlowPart, OneLookRect>> {
-  const { own } = sliderOwn(tile, target, photo);
-  return { ...(own.icon === undefined ? {} : { icon: own.icon }), ...ownWords(own.words, (text, size, weight) => measureDesign(measurer, text, size, weight, "standard", 0)) };
-}
-
-export function sliderFlow(tile: ControlFlowTile, target: WatchSliderTarget, photo: number | undefined, arrange: TileArrange, measurer: TextMeasurer): OneLookTileFlow {
-  const { width: w, height: h } = tile.size;
-  const { sizes, ink, value, own } = sliderOwn(tile, target, photo);
-  return controlFlow(tile, {
-    face: "slider", own,
-    content: { x: w * 0.06, y: h * 0.08, width: w * 0.88, height: h * 0.84 },
-    low: flowIsLow(w, h, tile.rowSpan),
-    ...(target.playing === undefined ? {} : { button: sizes.button }),
-    spots: { icon: "tc", name: "bc", state: "bc" }, order: ["state", "name", "note"],
-    ...(photo === undefined && tile.symbol === "" ? {} : { icon: { box: sizes.icon, ink } }),
-    state: value, widest: "100%",
-    name: { text: tile.name, size: sizes.name, weight: "medium" },
-  }, arrange, measurer);
 }
 
 /** The sizes two buttons leave their value, its note and the name, and the

@@ -24,7 +24,7 @@
       }
     }
   },
-  "face": "slider",
+  "face": "plain",
   "zoom": 1,
   "input": {
     "tile": {
@@ -32,28 +32,10 @@
       "height": 48.75
     },
     "content": {
-      "x": 6.03,
-      "y": 3.9,
-      "width": 88.44,
-      "height": 40.95
-    },
-    "low": true,
-    "parts": {
-      "icon": {
-        "width": 10.4594,
-        "height": 10.4594
-      },
-      "name": {
-        "width": 32.2235,
-        "height": 10.8,
-        "size": 9
-      },
-      "state": {
-        "width": 22.7922,
-        "height": 12.285,
-        "size": 10.2375,
-        "reserve": 27.7086
-      }
+      "x": 5.85,
+      "y": 2.25,
+      "width": 88.8,
+      "height": 44.25
     },
     "frame": {
       "x": 4.5,
@@ -61,15 +43,33 @@
       "width": 91.5,
       "height": 39.75
     },
+    "low": true,
+    "parts": {
+      "icon": {
+        "width": 12.2808,
+        "height": 12.2808
+      },
+      "name": {
+        "width": 36.4582,
+        "height": 11.6,
+        "size": 10
+      },
+      "state": {
+        "width": 27.4647,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
     "spots": {
-      "icon": "tc",
-      "name": "bc",
-      "state": "bc",
+      "icon": "ml",
+      "name": "ml",
+      "state": "ml",
       "note": "bl"
     },
     "order": [
-      "state",
       "name",
+      "state",
       "note"
     ]
   },
@@ -109,23 +109,10 @@
     "parts": {
       "icon": {
         "rect": {
-          "x": 6.03,
-          "y": 19.1453,
-          "width": 10.4594,
-          "height": 10.4594
-        },
-        "scale": 1,
-        "spot": "ml",
-        "align": "leading",
-        "free": false,
-        "cut": false
-      },
-      "state": {
-        "rect": {
-          "x": 21.4894,
-          "y": 12.0825,
-          "width": 22.7922,
-          "height": 12.285
+          "x": 5.85,
+          "y": 18.2346,
+          "width": 12.2808,
+          "height": 12.2808
         },
         "scale": 1,
         "spot": "ml",
@@ -135,10 +122,23 @@
       },
       "name": {
         "rect": {
-          "x": 21.4894,
-          "y": 25.8675,
-          "width": 32.2235,
-          "height": 10.8
+          "x": 23.1308,
+          "y": 10.825,
+          "width": 36.4582,
+          "height": 11.6
+        },
+        "scale": 1,
+        "spot": "ml",
+        "align": "leading",
+        "free": false,
+        "cut": false
+      },
+      "state": {
+        "rect": {
+          "x": 23.1308,
+          "y": 23.925,
+          "width": 27.4647,
+          "height": 14
         },
         "scale": 1,
         "spot": "ml",

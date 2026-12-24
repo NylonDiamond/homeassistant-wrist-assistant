@@ -24,7 +24,7 @@
       }
     }
   },
-  "face": "slider",
+  "face": "plain",
   "zoom": 1,
   "input": {
     "tile": {
@@ -32,20 +32,26 @@
       "height": 66
     },
     "content": {
-      "x": 3.96,
-      "y": 5.28,
-      "width": 58.08,
-      "height": 55.44
+      "x": 5.94,
+      "y": 5.94,
+      "width": 54.12,
+      "height": 54.12
+    },
+    "frame": {
+      "x": 5.94,
+      "y": 5.94,
+      "width": 54.12,
+      "height": 54.12
     },
     "low": false,
     "parts": {
       "icon": {
-        "width": 14.1605,
-        "height": 14.1605
+        "width": 27.5,
+        "height": 27.5
       },
       "name": {
         "width": 99.1821,
-        "height": 10.8,
+        "height": 10.62,
         "size": 9,
         "two": {
           "width": 48.4836,
@@ -54,22 +60,16 @@
         }
       },
       "state": {
-        "width": 28.9425,
-        "height": 15.6,
-        "size": 13,
-        "reserve": 35.1856
+        "width": 27.4647,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
       }
     },
-    "frame": {
-      "x": 5.94,
-      "y": 5.94,
-      "width": 54.12,
-      "height": 54.12
-    },
     "spots": {
-      "icon": "tc",
+      "icon": "mc",
       "name": "bc",
-      "state": "bc",
+      "state": "tl",
       "note": "bl"
     },
     "order": [
@@ -114,12 +114,12 @@
     "parts": {
       "icon": {
         "rect": {
-          "x": 3.96,
-          "y": 5.28,
-          "width": 14.1605,
-          "height": 14.1605
+          "x": 5.94,
+          "y": 5.94,
+          "width": 23.1,
+          "height": 23.1
         },
-        "scale": 1,
+        "scale": 0.84,
         "spot": "tl",
         "align": "leading",
         "free": false,
@@ -127,12 +127,12 @@
       },
       "state": {
         "rect": {
-          "x": 3.96,
-          "y": 24.18,
-          "width": 28.9425,
-          "height": 15.6
+          "x": 5.94,
+          "y": 30.4704,
+          "width": 23.0703,
+          "height": 11.76
         },
-        "scale": 1,
+        "scale": 0.84,
         "spot": "bl",
         "align": "leading",
         "free": false,
@@ -140,12 +140,12 @@
       },
       "name": {
         "rect": {
-          "x": 3.96,
-          "y": 41.28,
-          "width": 48.4836,
-          "height": 19.44
+          "x": 5.94,
+          "y": 43.7304,
+          "width": 40.7262,
+          "height": 16.3296
         },
-        "scale": 1,
+        "scale": 0.84,
         "spot": "bl",
         "align": "leading",
         "free": false,
@@ -154,6 +154,6 @@
       }
     },
     "dropped": [],
-    "full": true
+    "full": false
   }
 }

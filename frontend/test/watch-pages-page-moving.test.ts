@@ -13,7 +13,7 @@ import { type WatchPage, type WatchPageTile, type WatchPagesDocument, tileGeomet
 import { mergeWatchPages } from "../src/watch-pages/merge.js";
 import { settleMergedWatchPages } from "../src/watch-pages/page-settings-model.js";
 import { lostStyles, resolveTileStyles, shownDocument, storeShownEdit } from "../src/watch-pages/page-styles.js";
-import { PAGE_LOOKS, pageLookChanges, pageLookOf, pageLooksOffered, withPageLook } from "../src/watch-pages/page-looks.js";
+import { PAGE_LOOKS, type PageControl, type PageLook, pageControlOf, pageLookChanges, pageLookOf, pageLooksOffered, withPageControl, withPageLook } from "../src/watch-pages/page-looks.js";
 import type { MovePage, PageMove } from "../src/watch-pages/page-moves.js";
 import { type TileSize, closingSpots, dropWords, moveChanges, movePageOf, openSpots, placeAddedTiles, planMove, planPull, pullWords, withMove, withMoveScrolling, withTileSizes, withTilesReplaced } from "../src/watch-pages/page-moving.js";
 import { cellRectPx, cornerInCells, pointInCells, rowTopPx, stageGrid, withFitRows } from "../src/watch-pages/stage.js";
@@ -314,66 +314,64 @@ describe("the pointer in cells", () => {
 });
 
 describe("a look for the whole page", () => {
-  const states = {
-    "light.a": { entity_id: "light.a", state: "on", attributes: { supported_color_modes: ["brightness"], brightness: 120 } },
-    "cover.b": { entity_id: "cover.b", state: "open", attributes: { supported_features: 15, current_position: 50 } },
-    "media_player.m": { entity_id: "media_player.m", state: "playing", attributes: { supported_features: 4, volume_level: 0.4 } },
-    "switch.s": { entity_id: "switch.s", state: "on", attributes: {} },
-  } as unknown as Record<string, HassEntityState>;
   const items = [
     tile("a", "light.a", [0, 0, 6, 4]), tile("b", "cover.b", [6, 0, 6, 4]),
     tile("m", "media_player.m", [0, 4, 6, 4]), tile("s", "switch.s", [6, 4, 6, 4], { tileAnimation: "glow", overlayStyle: "snow" }),
   ];
   const document = documentOf(items);
-  const looked = (d: WatchPagesDocument, look: "sliders" | "buttons" | "color" | "calm") => withPageLook(d, PAGE, look, states);
+  const looked = (d: WatchPagesDocument, look: PageLook) => withPageLook(d, PAGE, look);
+  const controlled = (d: WatchPagesDocument, control: PageControl) => withPageControl(d, PAGE, control);
   const by = (d: WatchPagesDocument, id: string) => watchPageTiles(pageIn(d)).find((t) => t.id === id)!;
 
-  it("has seven, in the bar's order", () => {
-    expect(PAGE_LOOKS.map((l) => l.label)).toEqual(["Sliders", "Buttons", "Cards", "Big", "Glow", "Color", "Calm"]);
-    expect(pageLookOf(pageIn(document), states)).toBe("buttons");
+  it("has six, in the bar's order", () => {
+    expect(PAGE_LOOKS.map((l) => l.label)).toEqual(["Standard", "Cards", "Big", "Glow", "Color", "Calm"]);
+    expect(pageLookOf(pageIn(document))).toBe("standard");
   });
 
   it("offers Color only to a page that has it: the devices draw one color, so it changes nothing to see", () => {
-    for (const worn of [undefined, "sliders", "buttons", "calm"] as const) expect(pageLooksOffered(worn).map((l) => l.id)).toEqual(["sliders", "buttons", "cards", "big", "glow", "calm"]);
-    expect(pageLooksOffered("color").map((l) => l.id)).toEqual(["sliders", "buttons", "cards", "big", "glow", "color", "calm"]);
+    for (const worn of [undefined, "standard", "calm"] as const) expect(pageLooksOffered(worn).map((l) => l.id)).toEqual(["standard", "cards", "big", "glow", "calm"]);
+    expect(pageLooksOffered("color").map((l) => l.id)).toEqual(["standard", "cards", "big", "glow", "color", "calm"]);
   });
 
   it("Sliders makes lights and shades sliders, never a player or a switch, and Buttons takes it back", () => {
-    const sliders = looked(document, "sliders");
+    const sliders = controlled(document, "slider");
     expect([..."abms"].map((id) => watchTileControl(by(sliders, id)))).toEqual(["slider", "slider", "button", "button"]);
     expect(by(sliders, "m")).toBe(items[2]);
-    expect(pageLookOf(pageIn(sliders), states)).toBe("sliders");
-    expect(looked(sliders, "sliders")).toBe(sliders);
-    expect(looked(sliders, "buttons")).toEqual(document);
+    expect(pageControlOf(pageIn(sliders))).toBe("slider");
+    expect(pageLookOf(pageIn(sliders))).toBe("standard");
+    expect(controlled(sliders, "slider")).toBe(sliders);
+    expect(controlled(sliders, "button")).toEqual(document);
   });
 
   it("Color is the gradient colors alone, and says every tile changes", () => {
     const color = looked(document, "color");
     expect(pageIn(color).useGradientColors).toBe(true);
     expect(pageIn(color).items).toEqual(items);
-    expect(pageLookChanges(pageIn(document), "color", states)).toEqual(["a", "b", "m", "s"]);
-    expect(pageLookOf(pageIn(color), states)).toBe("color");
-    expect(pageIn(looked(color, "buttons")).useGradientColors).not.toBe(true);
+    expect(pageLookChanges(pageIn(document), "color")).toEqual(["a", "b", "m", "s"]);
+    expect(pageLookOf(pageIn(color))).toBe("color");
+    expect(pageIn(looked(color, "standard")).useGradientColors).not.toBe(true);
   });
 
   it("Calm shows text only but on a player, with no effects, and another look puts the icons back", () => {
     const calm = looked(document, "calm");
     expect([..."abms"].map((id) => readyLookOf(by(calm, id).arrange)?.id)).toEqual(["text", "text", "standard", "text"]);
     expect(by(calm, "s")).toMatchObject({ tileAnimation: "none", overlayStyle: "none" });
-    expect(pageLookOf(pageIn(calm), states)).toBe("calm");
-    const back = looked(calm, "buttons");
+    expect(pageLookOf(pageIn(calm))).toBe("calm");
+    const back = looked(calm, "standard");
     expect(readyLookOf(by(back, "a").arrange)?.id).toBe("standard");
   });
 
-  it("leaves a layout somebody picked on a tile alone", () => {
+  it("lays out a tile somebody laid out by hand too, but in Glow and Color", () => {
     const own = documentOf([tileWithReadyLook(items[0]!, "icon"), items[1]!]);
-    for (const look of ["calm", "buttons", "color"] as const) expect(readyLookOf(by(looked(own, look), "a").arrange)?.id, look).toBe("icon");
+    for (const [look, layout] of [["calm", "text"], ["standard", "standard"], ["cards", "left"], ["big", "bigicon"], ["glow", "icon"], ["color", "icon"]] as const) {
+      expect(readyLookOf(by(shownDocument(looked(own, look)), "a").arrange)?.id, look).toBe(layout);
+    }
   });
 
   it("is kept in the page's layers, so a tile added later wears it", () => {
     const later = (d: WatchPagesDocument, t: WatchPageTile) => resolveTileStyles(t, pageIn(d));
     const lamp = tile("n", "light.new", [0, 8, 6, 4]);
-    const sliders = looked(document, "sliders");
+    const sliders = controlled(document, "slider");
     expect(pageIn(sliders).styles).toEqual({ kinds: { light: { tileControl: "slider" }, fan: { tileControl: "slider" }, shade: { tileControl: "slider" } } });
     expect(watchTileControl(later(sliders, lamp))).toBe("slider");
     const calm = looked(sliders, "calm");
@@ -382,29 +380,25 @@ describe("a look for the whole page", () => {
     expect(readyLookOf(later(calm, tile("p", "media_player.new", [0, 8, 6, 4])).arrange)?.id).toBe("standard");
     // Nothing had to keep a value for itself.
     expect(watchPageTiles(pageIn(calm)).some((t) => "own" in t)).toBe(false);
-    expect(readyLookOf(later(looked(calm, "buttons"), lamp).arrange)?.id).toBe("standard");
+    expect(readyLookOf(later(looked(calm, "standard"), lamp).arrange)?.id).toBe("standard");
   });
 
-  it("keeps a layout picked on a tile through the layers of a look", () => {
-    const own = documentOf([tileWithReadyLook(items[0]!, "icon"), items[1]!]);
-    const calm = looked(own, "calm");
-    expect(by(calm, "a").own).toEqual(["arrange"]);
-    expect(readyLookOf(resolveTileStyles(by(calm, "a"), pageIn(calm)).arrange)?.id).toBe("icon");
-    // It stays its own, so a later change of all lights offers to keep it.
-    expect(by(looked(calm, "buttons"), "a").own).toEqual(["arrange"]);
-    expect(readyLookOf(by(looked(calm, "buttons"), "a").arrange)?.id).toBe("icon");
+  it("leaves no mark on a tile whose layout went, so the next look reaches it", () => {
+    const own = documentOf([{ ...tileWithReadyLook(items[0]!, "icon"), own: ["arrange"] }, items[1]!]);
+    expect(by(looked(own, "glow"), "a").own).toEqual(["arrange"]);
+    expect("own" in by(looked(own, "calm"), "a")).toBe(false);
   });
 
   it("leaves the mark of what somebody set on one tile alone, so it is offered back after a wider change", () => {
     const own = documentOf([{ ...tileWithReadyLook(items[0]!, "big"), own: ["arrange"] }, tile("c", "light.c", [6, 0, 6, 4])]);
-    const sliders = looked(own, "sliders");
+    const sliders = controlled(own, "slider");
     expect(by(sliders, "a").own).toEqual(["arrange"]);
     const shown = shownDocument(sliders);
     const wider = storeShownEdit(sliders, { ...shown, pages: (shown.pages as WatchPage[]).map((p) => ({ ...p, items: watchPageTiles(p).map((t) => tileWithReadyLook(t, "left")) })) }, { level: "kind", from: "c" });
     expect(lostStyles(sliders, wider, PAGE)).toEqual({ tiles: [{ id: "a", keys: ["arrange"] }], kinds: [] });
     // What the look does change is no longer the tile's own.
     const button = documentOf([{ ...items[0]!, tileControl: "button", own: ["tileControl"] }]);
-    expect("own" in by(looked(button, "sliders"), "a")).toBe(false);
+    expect("own" in by(controlled(button, "slider"), "a")).toBe(false);
   });
 
   it("turns the colors set for the whole page and for a kind to gradients and back, as the tiles are drawn", () => {
@@ -413,7 +407,7 @@ describe("a look for the whole page", () => {
     const color = looked(styled, "color");
     expect(drawn(color, "s")).toMatch(/^GRADIENT[|]/);
     expect(drawn(color, "a")).toMatch(/^GRADIENT[|]/);
-    for (const look of ["buttons", "sliders", "calm"] as const) {
+    for (const look of ["standard", "cards", "calm"] as const) {
       const solid = looked(color, look);
       expect([drawn(solid, "s"), drawn(solid, "a")], look).toEqual(["#FF0000", "#00FF00"]);
     }
@@ -428,6 +422,6 @@ describe("a look for the whole page", () => {
   });
 
   it("changes nothing on another page or an unknown one", () => {
-    expect(withPageLook(document, "other", "calm", states)).toBe(document);
+    expect(withPageLook(document, "other", "calm")).toBe(document);
   });
 });

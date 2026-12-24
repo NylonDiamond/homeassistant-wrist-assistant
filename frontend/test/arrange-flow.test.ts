@@ -434,7 +434,8 @@ describe("the eight ready looks", () => {
     expect(of({}, 6, 4)).toEqual(["standard", "left", "big", "corners", "top", "bigicon", "icon", "text"]);
     // A scene has no value.
     expect(of({ entityId: "scene.m" }, 6, 4)).not.toContain("big");
-    expect(of({ tileControl: "slider" }, 4, 6)).toContain("corners");
+    // A slider shows what its button does.
+    expect(of({ tileControl: "slider" }, 4, 6)).toEqual(of({ stateBarStyle: "Fill" } as Partial<WatchPageTile>, 4, 6));
     expect(of({ entityId: "divider" }, 12, 1)).toEqual([]);
     // A name of two words stands whole on two lines; one long word does not,
     // and the looks that cut it go while another shows it whole.
@@ -453,7 +454,7 @@ describe("the eight ready looks", () => {
 const LEFT = READY_LOOKS[1]!.arrange!;
 const FACES: [string, Partial<WatchPageTile>, number, number][] = [
   ["plain", {}, 6, 4], ["plain", { entityId: "climate.t" }, 6, 3], ["plain", {}, 2, 2],
-  ["slider", { tileControl: "slider" }, 4, 6], ["slider", { tileControl: "slider" }, 6, 3], ["slider", { entityId: "media_player.p", tileControl: "speaker" }, 6, 6],
+  ["plain", { tileControl: "slider" }, 4, 6], ["plain", { tileControl: "slider" }, 6, 3], ["plain", { entityId: "media_player.p", tileControl: "speaker" }, 6, 6],
   ["steps", { entityId: "climate.t", tileControl: "steps" }, 12, 3], ["steps", { entityId: "climate.t", tileControl: "steps" }, 6, 5], ["steps", { entityId: "cover.s", tileControl: "steps" }, 4, 7],
   ["player", { entityId: "media_player.p", tileControl: "player" }, 12, 3], ["player", { entityId: "media_player.p", tileControl: "player" }, 6, 7],
 ];
@@ -477,11 +478,9 @@ describe("a tile drawn by its flow", () => {
     if (d.model.picture === "camera") expect(d.model.flow).toBeUndefined();
   });
 
-  it("draws a slider's words two times at the same places, on the glass and on the light", () => {
+  it("draws a slider's words once, over its level", () => {
     const html = drawn({ tileControl: "slider", arrange: LEFT }, 4, 6).html();
-    const names = [...html.matchAll(/data-part="?name"?[^>]*?left:([\d.]+)px;top:([\d.]+)px/g)].map((m) => `${m[1]} ${m[2]}`);
-    expect(names).toHaveLength(2);
-    expect(names[0]).toBe(names[1]);
+    expect([...html.matchAll(/data-part="?name"?/g)]).toHaveLength(1);
   });
 
   it("takes the tile's name color, icon color and weights on a tile with buttons, only with a flow", () => {
@@ -604,7 +603,8 @@ describe("the stage of a tile without a flow, for an editor that writes one", ()
     expect(tall.after).toEqual(["icon", "name", "state"]);
     // An old shape the tile draws is where its flow starts.
     expect(start({ arrange: { v: 1, parts: { icon: { spot: "tr" } } } }, 6, 4).from.flow!.parts.icon).toEqual({ spot: "tr" });
+    expect(start({ tileControl: "slider", arrange: { v: 1, parts: { icon: { spot: "br" } } } }, 4, 6).from.flow!.parts.icon).toEqual({ spot: "br" });
     // One it does not draw says nothing.
-    expect(start({ tileControl: "slider", arrange: { v: 1, parts: { icon: { spot: "br" } } } }, 4, 6).from.flow!.parts.icon).toBeUndefined();
+    expect(start({ entityId: "cover.s", tileControl: "steps", arrange: { v: 1, parts: { icon: { spot: "br" } } } }, 4, 7).from.flow!.parts.icon).toBeUndefined();
   });
 });

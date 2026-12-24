@@ -75,7 +75,7 @@ describe("the shared flow fixtures", () => {
     for (const file of files) expect(readme, file).toContain(`\`${file}\``);
     const all = files.map((file) => JSON.parse(readFileSync(join(dir, file), "utf8")) as Fixture);
     expect(all.filter((f) => f.device === "iphone").length).toBeGreaterThanOrEqual(10);
-    if (!WRITE) expect([...new Set(all.map((f) => f.face))].sort()).toEqual(["plain", "player", "slider", "steps"]);
+    if (!WRITE) expect([...new Set(all.map((f) => f.face))].sort()).toEqual(["plain", "player", "steps"]);
   });
 
   for (const file of files) {

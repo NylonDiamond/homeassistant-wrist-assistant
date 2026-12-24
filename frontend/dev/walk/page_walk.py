@@ -288,7 +288,7 @@ def page_bar(e: Editor) -> None:
     e.at(".pb-btn[data-tray=look]").click()
     e.wait()
     e.check("look tray")
-    for look in ("sliders", "buttons", "calm"):
+    for look in ("cards", "big", "calm", "standard"):
         with e.quiet(f"pointing at {look}"):
             e.at(f".pb-look[data-look={look}]").hover()
             e.wait(300)
@@ -296,6 +296,12 @@ def page_bar(e: Editor) -> None:
         e.at(f".pb-look[data-look={look}]").click()
         e.wait(400)
         e.check(f"look {look}")
+    for control in ("slider", "button"):
+        if not e.there(f".pb-works [data-control={control}]"):
+            continue
+        e.at(f".pb-works [data-control={control}]").click()
+        e.wait(400)
+        e.check(f"lights as {control}s")
     e.at(".pb-btn[data-tray=look]").click()
     e.page.mouse.move(4, 4)
     e.undo_all()
@@ -366,7 +372,7 @@ def slider_edge(e: Editor) -> None:
     """The bright edge of a slider's fill never runs through its words."""
     e.at(".pb-btn[data-tray=look]").click()
     e.wait()
-    e.at(".pb-look[data-look=sliders]").click()
+    e.at(".pb-works [data-control=slider]").click()
     e.wait(400)
     e.at(".pb-btn[data-tray=look]").click()
     e.page.mouse.move(4, 4)
@@ -376,8 +382,8 @@ def slider_edge(e: Editor) -> None:
             e.js("(() => { const s = window.__harness.hass().states; s[a[0]] = { ...s[a[0]], state: 'on', attributes: { ...s[a[0]].attributes, brightness: Math.round(a[1] * 2.55) } }; })()", [light, first + i * 6])
         e.wait(900)
         e.shot(f"levels from {first}")
-        for tile in e.js("""[...w.r().querySelectorAll('.pe-screen [data-ol-mode=slider]')].map((t) => {
-          const words = [...t.querySelectorAll('.ol-slider-words > *, .ol-flow, .ol-glyph')].map((x) => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect(); }).filter((r) => r.width > 0);
+        for tile in e.js("""[...w.r().querySelectorAll('.pe-screen [data-ol-level]')].map((t) => {
+          const words = [...t.querySelectorAll('.ol-flow, .ol-name, .ol-state, .ol-glyph')].map((x) => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect(); }).filter((r) => r.width > 0);
           const bad = [...t.querySelectorAll('.ol-slider-edge')].map((x) => x.getBoundingClientRect()).filter((l) => words.some((r) => l.top < r.bottom && l.bottom > r.top && l.left < r.right && l.right > r.left));
           return [t.textContent.replace(/\\s+/g, ' ').trim(), bad.length]; })"""):
             e.say(tile[1] == 0, f"the edge runs through {tile[0]!r}")

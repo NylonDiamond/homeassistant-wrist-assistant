@@ -193,6 +193,7 @@ export const editorStackStyles = css`
   button.pb-btn:disabled, .pb-seg > button:disabled { opacity: .45; cursor: default; }
   /* The four looks, each as this page would be in it. */
   .pb-looks { display: flex; flex-wrap: wrap; gap: 10px; }
+  .pb-works { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; color: var(--wa-ink); font: 500 13px/1.3 var(--wa-font); }
   button.pb-look {
     flex: 1 1 96px; max-width: 150px; display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; padding: 10px 8px 9px; border-radius: 13px;
     border: 1px solid var(--edge); background: var(--sheet); color: var(--wa-ink); font: 540 13px/1.2 var(--wa-font); cursor: pointer;

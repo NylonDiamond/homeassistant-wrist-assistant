@@ -10,7 +10,7 @@
 // write: each part's place is the inline style its layout gave it.
 
 import { svg } from "lit";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { HassEntityState } from "../src/ha-api.js";
 import type { IconProvider } from "../src/renderer.js";
@@ -27,7 +27,9 @@ import {
   watchPreviewTopInset,
 } from "../src/watch-pages/preview.js";
 import { oneLookOldSizes, oneLookTileTextScale } from "../src/watch-pages/one-look/render.js";
+import { ONE_LOOK_GLASS_LOOK } from "../src/watch-pages/one-look/colour.js";
 import { oneLookZoomFactor } from "../src/watch-pages/one-look/metrics.js";
+import { tileWithReadyLook } from "../src/watch-pages/arrange-looks.js";
 import { renderPageRowPicture } from "../src/library/row-picture.js";
 
 /** A template's text with its values, as lit would write it. */
@@ -126,61 +128,101 @@ describe("which look a picture draws", () => {
 });
 
 describe("a tile that is its own slider (TileSliderFace)", () => {
+  // As the devices draw it, in glass.
+  beforeAll(() => { ONE_LOOK_GLASS_LOOK.on = true; });
+  afterAll(() => { ONE_LOOK_GLASS_LOOK.on = false; });
   const slider = tile("light.a", { customLabel: "Kitchen", tileControl: "slider" });
+  const dims = (percent: number) => entity("light.a", "on", { brightness: Math.round(percent * 2.55), supported_color_modes: ["brightness"] });
+  const off = entity("light.a", "off", { supported_color_modes: ["brightness"] });
+  /** What stands on the tile: its icon, its words and its button. */
+  const content = (out: string) => out.slice(out.indexOf('<span class="ol-content"'), out.indexOf('<span class="ol-rim"'));
+  const button = (t: WatchPageTile): WatchPageTile => { const { tileControl: _, ...rest } = t; return { ...rest, stateBarStyle: "Fill" } as WatchPageTile; };
 
-  it("fills from the bottom to its level, and says the level on both sides of the edge", () => {
-    const out = onPhone(slider, entity("light.a", "on", { brightness: 128, supported_color_modes: ["brightness"] }));
-    expect(out).toContain('data-ol-mode="slider"');
-    expect(out).toContain("clip-path:inset(50% 0 0 0)");
-    expect(out.match(/50%<\/b>/g)).toHaveLength(2);
-    expect(out.match(/Kitchen/g)).toHaveLength(2);
+  it("fills from the bottom to its level, and says it once", () => {
+    const out = onPhone(slider, dims(50));
+    expect(out).toContain('data-ol-level=50');
+    expect(out).toMatch(/class="ol-slider-fill" style=height:50%/);
+    expect(out.match(/Kitchen/g)).toHaveLength(1);
+    expect(out).not.toContain("ol-bar");
   });
 
-  it("leaves the words out of the line at its edge, and draws what the line meets in one ink", () => {
-    const at = (percent: number, color = "#3D8BFD") => onPhone({ ...slider, color }, entity("light.a", "on", { brightness: Math.round(percent * 2.55), supported_color_modes: ["brightness"] }));
+  it("has the icon and the words of the button, on and off, in every layout", () => {
+    for (const draw of [onPhone, onWatch]) {
+      for (const look of ["standard", "left", "big", "corners", "top", "bigicon", "icon", "text"] as const) {
+        for (const color of ["#F5E050", "#3D8BFD", undefined]) {
+          const t = tileWithReadyLook({ ...slider, ...(color === undefined ? {} : { color }) }, look);
+          // Its "Off" stands in the room of "100%", so a slide moves nothing.
+          const same = (out: string) => content(out).replace(/(class="ol-state[^>]*height:)[\d.]+px/, "$1");
+          for (const states of [dims(100), off]) expect(same(draw(t, states)), `${look} ${color}`).toBe(same(draw(button(t), states)));
+        }
+      }
+    }
+  });
+
+  it("says its level at every size, on a narrow tile too", () => {
+    for (const draw of [onPhone, onWatch]) for (const [colSpan, rowSpan] of [[4, 3], [4, 4], [6, 3], [6, 4]] as const) {
+      for (const name of ["Kitchen", "Living Room", "Ceiling"]) for (const percent of [8, 50, 100]) {
+        const out = draw({ ...slider, colSpan, rowSpan, customLabel: name } as WatchPageTile, dims(percent));
+        expect(out, `${name} ${colSpan}x${rowSpan} ${percent}`).toMatch(new RegExp(`>${percent}<`));
+        expect(out).toContain('data-part=icon');
+      }
+    }
+  });
+
+  it("is the button's own color at full, and its glass when off", () => {
+    const t = { ...slider, color: "#F5E050" };
+    const ground = (out: string) => /background:([^;]*)/.exec(out)![1];
+    expect(ground(onPhone(t, off))).toBe(ground(onPhone(button(t), off)));
+    const wash = /class="ol-layer ol-glass" style=background:([^>]*)>/.exec(onPhone(button(t), dims(100)))![1]!;
+    expect(onPhone(t, dims(100))).toContain(`height:100%;background:${wash}`);
+  });
+
+  it("leaves the words and the icon out of the line at its edge", () => {
+    const at = (percent: number) => onPhone({ ...slider, color: "#3D8BFD" }, dims(percent));
     const lines = (out: string) => out.match(/class="ol-slider-edge"/g)?.length ?? 0;
-    // Between the icon and the value it is one line, from side to side.
-    const clear = [...Array(60).keys()].map((n) => at(30 + n)).filter((out) => lines(out) === 1);
+    const all = [...Array(96).keys()].map((n) => at(2 + n));
+    // Clear of them it is one line from side to side, else a piece on each side, soft at the words.
+    const clear = all.filter((out) => lines(out) === 1 && !out.includes("linear-gradient(90deg"));
+    const met = all.filter((out) => lines(out) === 2);
     expect(clear.length).toBeGreaterThan(5);
-    expect(clear[0]).not.toContain("linear-gradient(90deg");
-    // The value is met: a piece on each side, soft at the words.
-    const met = [...Array(40).keys()].map((n) => at(5 + n)).filter((out) => lines(out) === 2);
     expect(met.length).toBeGreaterThan(5);
     expect(met[0]).toContain("linear-gradient(90deg");
     expect(lines(at(100))).toBe(0);
   });
 
   it("has no light while off, and says Off", () => {
-    const out = onPhone(slider, entity("light.a", "off", { supported_color_modes: ["brightness"] }));
-    expect(out).toContain('data-ol-mode="slider"');
-    expect(out).toContain("Off</b>");
-    expect(out).not.toContain("ol-slider-light");
+    const out = onPhone(slider, off);
+    expect(out).toContain('data-ol-level=0');
+    expect(out).toContain("Off");
+    expect(out).not.toContain("ol-slider-fill");
   });
 
   it("is a slider on the watch too, and stays a button when too small and for a light with no brightness", () => {
-    const on = entity("light.a", "on", { brightness: 128, supported_color_modes: ["brightness"] });
-    expect(onWatch(slider, on)).toContain('data-ol-mode="slider"');
-    expect(onPhone({ ...slider, rowSpan: 2 }, on)).not.toContain('data-ol-mode="slider"');
-    expect(onPhone(slider, entity("light.a", "on", { supported_color_modes: ["onoff"] }))).not.toContain('data-ol-mode="slider"');
-    expect(onPhone(tile("light.a"), on)).not.toContain('data-ol-mode="slider"');
+    expect(onWatch(slider, dims(50))).toMatch(/data-ol-level=\d/);
+    expect(onPhone({ ...slider, rowSpan: 2 }, dims(50))).not.toMatch(/data-ol-level=\d/);
+    expect(onPhone(slider, entity("light.a", "on", { supported_color_modes: ["onoff"] }))).not.toMatch(/data-ol-level=\d/);
+    expect(onPhone(tile("light.a"), dims(50))).not.toMatch(/data-ol-level=\d/);
   });
 
   it("draws a fan, a shade, a valve and a player the same way, with their own words", () => {
     const draws = (id: string, state: string, attributes: Record<string, unknown>) =>
       onPhone(tile(id, { customLabel: "Mine", tileControl: "slider" }), entity(id, state, attributes));
     const fan = draws("fan.a", "on", { percentage: 66, supported_features: 1 });
-    expect(fan).toContain('data-ol-mode="slider"');
-    expect(fan).toContain("clip-path:inset(34% 0 0 0)");
-    expect(fan.match(/66%<\/b>/g)).toHaveLength(2);
-    expect(draws("cover.a", "closed", { current_position: 0, supported_features: 15 })).toContain("Closed</b>");
-    expect(draws("valve.a", "open", { current_position: 100, supported_features: 15 })).toContain("Open</b>");
-    const player = draws("media_player.a", "playing", { volume_level: 0.35, supported_features: 4, friendly_name: "Kitchen" });
-    expect(player.match(/35%<\/b>/g)).toHaveLength(2);
+    expect(fan).toContain('data-ol-level=66');
+    expect(fan).toMatch(/class="ol-slider-fill" style=height:66%/);
+    expect(draws("cover.a", "closed", { current_position: 0, supported_features: 15 })).toContain("Closed");
+    expect(draws("valve.a", "open", { current_position: 100, supported_features: 15 })).toContain("Open");
+    const player = draws("media_player.a", "playing", { volume_level: 0.35, supported_features: 4, friendly_name: "Kitchen", entity_picture: "/a.jpg" });
+    expect(player).toContain('data-ol-level=35');
     expect(player).toContain("Mine");
-    expect(player).toContain('data-accessory="playPause"');
+    expect(player).toContain("data-accessory=playPause");
+    expect(player).not.toContain("ol-art");
     expect(fan).not.toContain("ol-acc");
-    expect(draws("media_player.a", "paused", { volume_level: 0.35, supported_features: 4 })).not.toBe(player);
-    expect(draws("cover.a", "open", { supported_features: 3 })).not.toContain('data-ol-mode="slider"');
+    // One that does not play is quiet.
+    const paused = draws("media_player.a", "paused", { volume_level: 0.35, supported_features: 4 });
+    const fill = (out: string) => /class="ol-slider-fill" style=([^>]*)>/.exec(out)![1];
+    expect(fill(paused)).toBe(`${fill(player)};opacity:0.5`);
+    expect(draws("cover.a", "open", { supported_features: 3 })).not.toMatch(/data-ol-level=\d/);
   });
 });
 
@@ -223,8 +265,8 @@ describe("a tile with two buttons, a player and the hub's tiles (controlLayer)",
 
   it("draws a speaker out of the music as off, and one in it at its volume", () => {
     const speaker = at("media_player.a", "speaker", 4, 5);
-    expect(onPhone(speaker, entity("media_player.a", "idle", { volume_level: 0.4 }))).toContain("Off</b>");
-    expect(onPhone(speaker, entity("media_player.a", "playing", { volume_level: 0.4 }))).toContain("40%</b>");
+    expect(onPhone(speaker, entity("media_player.a", "idle", { volume_level: 0.4 }))).toContain("data-ol-level=0");
+    expect(onPhone(speaker, entity("media_player.a", "playing", { volume_level: 0.4 }))).toContain("data-ol-level=40");
   });
 });
 

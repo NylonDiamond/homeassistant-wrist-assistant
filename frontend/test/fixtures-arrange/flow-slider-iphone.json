@@ -24,7 +24,7 @@
       }
     }
   },
-  "face": "slider",
+  "face": "plain",
   "zoom": 1.8537,
   "input": {
     "tile": {
@@ -32,24 +32,10 @@
       "height": 62.2193
     },
     "content": {
-      "x": 5.7939,
-      "y": 4.9775,
-      "width": 84.9779,
-      "height": 52.2642
-    },
-    "low": false,
-    "parts": {
-      "name": {
-        "width": 32.2235,
-        "height": 10.8,
-        "size": 9
-      },
-      "state": {
-        "width": 28.9425,
-        "height": 15.6,
-        "size": 13,
-        "reserve": 35.1856
-      }
+      "x": 5.5997,
+      "y": 5.5997,
+      "width": 85.3663,
+      "height": 51.0198
     },
     "frame": {
       "x": 5.5997,
@@ -57,10 +43,24 @@
       "width": 85.3663,
       "height": 51.0198
     },
+    "low": false,
+    "parts": {
+      "name": {
+        "width": 35.8039,
+        "height": 11.8,
+        "size": 15
+      },
+      "state": {
+        "width": 27.4647,
+        "height": 14,
+        "size": 14,
+        "reserve": 34.4409
+      }
+    },
     "spots": {
-      "icon": "tc",
+      "icon": "mc",
       "name": "bc",
-      "state": "bc",
+      "state": "tl",
       "note": "mc"
     },
     "order": [
@@ -105,10 +105,10 @@
     "parts": {
       "name": {
         "rect": {
-          "x": 32.1711,
-          "y": 46.4417,
-          "width": 32.2235,
-          "height": 10.8
+          "x": 30.3809,
+          "y": 44.8195,
+          "width": 35.8039,
+          "height": 11.8
         },
         "scale": 1,
         "spot": "bc",
@@ -118,10 +118,10 @@
       },
       "state": {
         "rect": {
-          "x": 20.7875,
-          "y": 10.1396,
-          "width": 54.9908,
-          "height": 29.64
+          "x": 22.1914,
+          "y": 11.1596,
+          "width": 52.1829,
+          "height": 26.6
         },
         "scale": 1.9,
         "spot": "mc",

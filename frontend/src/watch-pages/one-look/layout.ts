@@ -195,6 +195,9 @@ export interface OneLookLayoutInput {
   readonly keepsGlyph: boolean;
   /** A light photo keeps a fixed value slot across brightness and Off. */
   readonly stablePhotoState?: StateLine;
+  /** A slider's level is what the tile is for: on a narrow tile it is drawn
+   * smaller (`VALUE_SHARES`) before it or the icon goes. */
+  readonly keepsValue?: boolean;
   /** A strip whose name would be cut gives up spare room first (`strip`). Off
    * where only its sizes are read, for a layout of the tile's own. */
   readonly givesWay: boolean;
@@ -476,13 +479,38 @@ function step(mode: OneLookMode, rest: Partial<Omit<Step, "mode">> = {}): Step {
   return { mode, withState: true, hasIcon: true, ...rest };
 }
 
+/** The sizes a value that has to stay is tried at, of its own. */
+const VALUE_SHARES = [1, 0.88, 0.76, 0.64];
+
+/** `given` with its value as small as it must be for the value and the icon to
+ * be drawn, else for the value alone. Where even that finds no room the value
+ * is laid out as it is now, not at its widest. The app's `keepingValue`. */
+function keepingValue(given: OneLookLayoutInput, measurer: TextMeasurer): OneLookLayoutInput {
+  const { keepsValue: _, stablePhotoState, ...input } = given;
+  const kept = stablePhotoState === undefined ? {} : { stablePhotoState };
+  if (input.state.kind === "none" || !input.givesWay) return { ...input, ...kept };
+  let valueOnly: OneLookLayoutInput | undefined;
+  for (const share of VALUE_SHARES) {
+    const { stateScale, stateSize } = input.style;
+    const style = { ...input.style, stateScale: stateScale * share, ...(stateSize === undefined ? {} : { stateSize: stateSize * share }) };
+    // The room a cut name is given is not counted, so a long name's level is as
+    // big as the one beside it.
+    const layout = resolveOneLookLayout({ ...input, style, state: stablePhotoState ?? input.state, givesWay: false }, measurer);
+    if (layout.state === undefined) continue;
+    if (layout.discRect.width > 0 || !input.hasIcon) return { ...input, ...kept, style };
+    valueOnly ??= { ...input, ...kept, style };
+  }
+  return valueOnly ?? input;
+}
+
 /**
  * Resolves a tile's layout: the look's own layout first, then the tiny tile
  * ladder until one fits; compact always does. Every text size is the
  * tile's scaled one (`oneLookScaledText`).
  */
 export function resolveOneLookLayout(given: OneLookLayoutInput | OneLookLayoutInputInit, measurer: TextMeasurer): OneLookLayout {
-  const input = oneLookLayoutInput(given);
+  const asked = oneLookLayoutInput(given);
+  const input = asked.keepsValue === true ? keepingValue(asked, measurer) : asked;
   const metrics = oneLookScaledText(oneLookMetrics(input.device), input.textScale, oneLookNameScale(input), input.style.stateScale, input.style.stateSize);
   const fitter = new OneLookTextFitter(input.device, measurer, metrics).styled(input.style);
   if (input.centred && input.stablePhotoState !== undefined && input.state.kind !== "none") {
