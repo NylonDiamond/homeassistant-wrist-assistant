@@ -11,6 +11,7 @@ for the mocks' house (``live_home_rows.py``). Write it again with
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import types
@@ -387,7 +388,15 @@ def test_a_room_page_is_live_only_for_a_device_that_draws_it(lib, monkeypatch) -
         with pytest.raises(lib.ready.ReadyPageError) as err:
             build(kind, **more)
         assert err.value.code == code
-    choices = lib.ready.ready_choices(hass)
+    loop = []
+
+    async def job(work):
+        loop.append(work)
+        return work()
+
+    hass.async_add_executor_job = job
+    choices = asyncio.run(lib.ready.async_ready_choices(hass))
+    assert len(loop) == 1, "laid out beside the event loop"
     assert all(page["ready"] for page in choices["pages"]) and choices["rooms"]
     # Energy that is not there yet, as in the first moments of a start.
     hass.data = {}
@@ -530,6 +539,44 @@ def test_a_very_big_home_stops_at_the_caps(lib) -> None:
     assert len(of("climate", "iphone", "climate")) == 7 and len(of("energy", "iphone", "plug")) == 8
     # What waits behind the caps is still counted and still turned off.
     assert len(of("night", "iphone", "routine")[0]["live"]["with"]["lights"]) == 32 * 5
+
+
+@pytest.mark.parametrize(("lights", "name", "kept"), [(225, "lamp", 225), (900, "lamp", 500), (500, "x" * 90, None)])
+def test_good_night_of_a_home_with_very_many_lights_can_be_saved(lib, lights: int, name: str, kept: int | None) -> None:
+    home = _of(lib, *(thing(f"light.{name}_{n}", f"Lamp {n}", "a", attributes=dict(DIM)) for n in range(lights)), areas=[{"id": "a", "name": "Hall"}])
+    assert next(page for page in lib.pages.page_choices(home) if page["kind"] == "night")["ready"]
+    with base._loaded():
+        check = base._load("watch_config_store")._check_live
+    for kind in KINDS:
+        page = _page(lib, home, "night", kind)
+        for tile in page["items"]:
+            if "live" in tile:
+                check(tile["live"], "pages[0].items[0]")
+        held = next(tile for tile in page["items"] if _face(lib, home, tile) == "routine")["live"]["with"]["lights"]
+        assert len(held) == kept if kept else 200 < len(held) < 500
+
+
+def test_a_routine_never_holds_a_cover_that_does_not_say_it_is_a_shade(lib) -> None:
+    areas = [{"id": "living", "name": "Living Room"}, {"id": "bed", "name": "Bedroom"}]
+    common = [
+        thing("media_player.tv", "TV", "living", "on", {"supported_features": 4}, device_class="tv"),
+        thing("light.a", "Lamp", "living", attributes=dict(DIM)), thing("climate.a", "Home", "living", "heat"),
+        thing("weather.home", "Home", None, "sunny"),
+        thing("cover.garage_door", "Garage Door", None, "closed"), thing("cover.patio", "Patio Gate", "living", "closed"),
+    ]
+
+    def shades(*more):
+        home = _of(lib, *common, *more, areas=areas)
+        held = [
+            tile["live"]["with"]["shades"]
+            for name in ("tv", "morning") for kind in KINDS for tile in _page(lib, home, name, kind)["items"]
+            if _face(lib, home, tile) == "routine"
+        ]
+        assert len(held) == 4
+        return held
+
+    assert shades() == [[]] * 4
+    assert shades(thing("cover.blind", "Blind", "living", "open", device_class="blind")) == [["cover.blind"]] * 4
 
 
 @pytest.mark.parametrize("name", ["Backyard", "Deck", "Front Lawn", "Pool"])

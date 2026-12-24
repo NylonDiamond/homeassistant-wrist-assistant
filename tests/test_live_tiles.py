@@ -163,7 +163,7 @@ def _document(live) -> dict:
         {"face": "climate", "with": {"humidity": "sensor.x", "lights": ["light.a"]}, "set": {"big": "now"}},
         {"face": "from a newer app", "with": {"new": None}, "set": {"a": 1.5, "b": True, "c": ["d"]}},
         {"more": {"a": ["b"]}},
-        {"with": {"lights": [f"light.l{n}" for n in range(200)]}},
+        {"with": {"lights": [f"light.l{n}" for n in range(500)]}},
     ],
 )
 def test_a_live_object_in_shape_is_taken(mod, live) -> None:  # noqa: F811
@@ -179,9 +179,9 @@ def test_a_live_object_in_shape_is_taken(mod, live) -> None:  # noqa: F811
         ({"with": {"lights": 4}}, "live.with.lights must be"),
         ({"with": {"lights": ["light.a", 4]}}, "live.with.lights must be"),
         ({"set": {"a": {"b": 1}}}, "live.set.a must be"),
-        ({"with": {"lights": ["light.a"] * 201}}, "limited to 200"),
+        ({"with": {"lights": ["light.a"] * 501}}, "limited to 500"),
         ({"more": {"a": {"b": {"c": 1}}}}, "too deep"),
-        ({"set": {"a": "x" * (16 * 1024)}}, "limited to 16384"),
+        ({"set": {"a": "x" * (32 * 1024)}}, "limited to 32768"),
     ],
 )
 def test_a_live_object_out_of_shape_is_refused(mod, live, words) -> None:  # noqa: F811

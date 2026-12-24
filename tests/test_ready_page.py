@@ -330,13 +330,16 @@ def ops(monkeypatch, tmp_path):
             raise ready.ReadyPageError("empty", "Pick at least one speaker")
         return ready.new_music_page(page_id, name or "Music", speakers, set(states), new_id)
 
+    async def choices(_hass):
+        return {"rooms": [{"id": ROOM, "name": "Living Room", "count": 11}], "speakers": []}
+
     env.built = []
     env.ops.update(
         uuid=uuid,
         device_draws_live=ready.device_draws_live,
         ReadyPageError=ready.ReadyPageError,
         build_ready_page=build,
-        ready_choices=lambda _hass: {"rooms": [{"id": ROOM, "name": "Living Room", "count": 11}], "speakers": []},
+        async_ready_choices=choices,
         _READY_PAGE_STATUS={
             "invalid": 400, "not_an_iphone": 403, "unknown_room": 409, "empty": 409,
             "no_pages_record": 409, "unavailable": 503, "app_too_old": 409,

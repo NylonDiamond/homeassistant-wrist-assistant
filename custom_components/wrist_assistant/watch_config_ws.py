@@ -1553,20 +1553,20 @@ def ws_library_item_create(
 
 @websocket_api.require_admin
 @websocket_api.websocket_command({vol.Required("type"): _CMD_READY_PAGE_CHOICES})
-@callback
-def ws_ready_page_choices(
+@websocket_api.async_response
+async def ws_ready_page_choices(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """The rooms and speakers a ready-made page can be made of
-    (``ready_page.ready_choices``), for New page's Music start.
+    (``ready_page.async_ready_choices``), for New page's Music start.
 
     Result: {"rooms": [{"id", "name", "count"}], "speakers": [{"entity_id",
     "name", "on"}], "pages": [{"kind", "name", "icon", "line", "ready", "why"?,
     "ask"?}]}. Administrators only, as making a page is.
     """
-    from .ready_page import ready_choices
+    from .ready_page import async_ready_choices
 
-    connection.send_result(msg["id"], ready_choices(hass))
+    connection.send_result(msg["id"], await async_ready_choices(hass))
 
 
 @websocket_api.require_admin

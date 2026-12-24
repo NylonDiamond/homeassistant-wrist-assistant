@@ -589,9 +589,10 @@ LIVE_TILES_CAPABILITY = "live_tiles"
 # A tile's `live` object, checked on a panel save or a restore (`_check_live`
 # in watch_config_store.py) and by the panel when saving: at most this many
 # bytes as compact UTF-8 JSON, and this many entities in one role or values in
-# one option.
-LIVE_MAX_BYTES = 16 * 1024
-LIVE_MAX_LIST = 200
+# one option. A routine names every light of the home it turns off, so there is
+# room for a big home's; `routine_run` takes as many (`MAX_RULES` in house.py).
+LIVE_MAX_BYTES = 32 * 1024
+LIVE_MAX_LIST = 500
 # What the integration advertises once a delta poll takes `whole_entities`
 # (api.py): the entities of live tiles, sent with every attribute rather than
 # the slim set.

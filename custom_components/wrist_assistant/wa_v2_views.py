@@ -230,7 +230,7 @@ from .sealed_box import (
     open_offer_secret,
     seal,
 )
-from .ready_page import ReadyPageError, build_ready_page, device_draws_live, ready_choices
+from .ready_page import ReadyPageError, async_ready_choices, build_ready_page, device_draws_live
 from .starter_page import new_starter_page, starter_sections, tile_count, tile_entity_ids, tile_state
 from .wa_pair_requests import (
     OFFER_STATE_EXPIRED,
@@ -7909,7 +7909,7 @@ async def _op_ready_page_choices(ctx: _OpContext) -> Response:
     Body:  {}
     Reply: {"ok": true, "rooms": [{"id", "name", "count"}], "speakers":
             [{"entity_id", "name", "on"}], "pages": [{"kind", "name", "icon",
-            "line", "ready", "why"?, "ask"?}]} (``ready_page.ready_choices``;
+            "line", "ready", "why"?, "ask"?}]} (``ready_page.async_ready_choices``;
             ``pages`` with capability ``live_pages``).
     Refusal: ``not_an_iphone`` 403.
     """
@@ -7917,7 +7917,7 @@ async def _op_ready_page_choices(ctx: _OpContext) -> Response:
         return _ready_page_refusal(
             ctx, "not_an_iphone", f"Only {_a_phone(ctx)} makes a page of its own."
         )
-    return ctx.signed_json({"ok": True, **ready_choices(ctx.hass)})
+    return ctx.signed_json({"ok": True, **await async_ready_choices(ctx.hass)})
 
 
 async def _op_ready_page_add(ctx: _OpContext) -> Response:

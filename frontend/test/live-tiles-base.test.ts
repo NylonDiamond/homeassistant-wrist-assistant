@@ -210,8 +210,8 @@ describe("page looks", () => {
 describe("the limits", () => {
   it("are the integration's, and say what is wrong", () => {
     const source = readFileSync(new URL("../../custom_components/wrist_assistant/const.py", import.meta.url), "utf8");
-    expect(source).toContain("LIVE_MAX_BYTES = 16 * 1024");
-    expect(LIVE_MAX_BYTES).toBe(16 * 1024);
+    expect(source).toContain("LIVE_MAX_BYTES = 32 * 1024");
+    expect(LIVE_MAX_BYTES).toBe(32 * 1024);
     expect(source).toContain(`LIVE_MAX_LIST = ${LIVE_MAX_LIST}`);
     const problems = (held: unknown) => liveTileProblems(tile("light.a", { live: held }));
     for (const fine of [undefined, null, {}, { face: "from a newer app", with: { x: ["light.a"] }, set: { a: 1, b: true, c: "d", e: ["f"] }, more: { a: ["b"] } }]) expect(problems(fine)).toEqual([]);

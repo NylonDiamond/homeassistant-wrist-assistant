@@ -553,33 +553,42 @@ def device_draws_live(entry: Any, kind: str, said: Any = None) -> bool:
     return draws_live(getattr(entry, "app_version", None), getattr(entry, "platform", None), kind, said)
 
 
-def ready_choices(hass: Any) -> dict[str, Any]:
+async def async_ready_choices(hass: Any) -> dict[str, Any]:
     """What a ready-made page can be made of: ``rooms`` (``id``, ``name``,
     ``count`` of things its page would hold; a room with none is left out)
     in floor order, ``speakers`` (``entity_id``, ``name``, ``on`` for one
     that plays or is paused), and ``pages``, the pages of live tiles and
-    whether this home can fill each (``live_pages.page_choices``)."""
+    whether this home can fill each (``live_pages.page_choices``).
+
+    The home is read here and the rest runs in the executor: thirteen pages
+    laid out twice for a home of thousands of entities is no work for the
+    event loop."""
     from .home_areas import home_areas, home_floors
+    from .live_home import Home
     from .live_pages import page_choices
     from .starter_page import _area_order
 
     rows, states = _home(hass)
-    areas = home_areas(hass)
-    names = {area["id"]: area["name"] for area in areas}
-    rooms = []
-    for area_id in _area_order(home_floors(hass), areas):
-        count = len(room_rows(area_id, rows, states))
-        if count:
-            rooms.append({"id": area_id, "name": names[area_id], "count": count})
-    speakers = [
-        {
-            "entity_id": row["id"],
-            "name": row["name"],
-            "on": _state(states, row["id"]) in ("playing", "paused"),
-        }
-        for row in speaker_rows(rows, states)
-    ]
-    return {"rooms": rooms, "speakers": speakers, "pages": page_choices(live_home(hass, rows, states))}
+    areas, floors, energy = home_areas(hass), home_floors(hass), _energy_settings(hass)
+
+    def work() -> dict[str, Any]:
+        names = {area["id"]: area["name"] for area in areas}
+        rooms = []
+        for area_id in _area_order(floors, areas):
+            count = len(room_rows(area_id, rows, states))
+            if count:
+                rooms.append({"id": area_id, "name": names[area_id], "count": count})
+        speakers = [
+            {
+                "entity_id": row["id"],
+                "name": row["name"],
+                "on": _state(states, row["id"]) in ("playing", "paused"),
+            }
+            for row in speaker_rows(rows, states)
+        ]
+        return {"rooms": rooms, "speakers": speakers, "pages": page_choices(Home(rows, states, areas, floors, energy))}
+
+    return await hass.async_add_executor_job(work)
 
 
 def build_ready_page(

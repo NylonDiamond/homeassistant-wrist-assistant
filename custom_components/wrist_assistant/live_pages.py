@@ -16,8 +16,9 @@ page. How a page fills:
   while the page stays as long as the mock's (:func:`_grow`).
 
 A routine tile holds its own list of what it locks, closes and turns off, by
-name, so nothing joins it later unseen. No page ever stores a lock, a garage
-or a gate for a routine that opens things.
+name, so nothing joins it later unseen. No page ever stores a lock, a garage,
+a gate or a cover that does not say what it is for a routine that opens things,
+or for one whose undo does.
 
 ``PAGE_IDS`` and the names, icons and needs come from the table
 (``live_tiles.json``). Pure, so it is tested without Home Assistant.
@@ -26,14 +27,17 @@ or a gate for a routine that opens things.
 from __future__ import annotations
 
 import copy
+import json
 import re
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import Any
 
+from .const import LIVE_MAX_BYTES, LIVE_MAX_LIST
 from .live_home import GATE_CLASSES, OPENING_CLASSES, ROUTINE_SHADE_CLASSES, SHADE_CLASSES, Home, Row
 from .live_tiles import (
     FACES,
     ID_PREFIX,
+    LIVE_KEY,
     PAGES,
     device_class,
     domain_of,
@@ -203,6 +207,29 @@ def _grow(
 # ── tiles ────────────────────────────────────────────────────────────────
 
 
+def _within_limits(keys: dict[str, Any]) -> dict[str, Any]:
+    """The live keys with no list longer than a tile may hold, so that a page
+    offered is one that can be saved: of a home with more the first ones."""
+    parts = [part for part in (keys.get(LIVE_KEY, {}).get(name) for name in ("with", "set")) if part]
+    for part in parts:
+        for key, value in part.items():
+            if isinstance(value, list):
+                part[key] = value[:LIVE_MAX_LIST]
+    while parts and len(json.dumps(keys[LIVE_KEY], ensure_ascii=False, separators=(",", ":")).encode()) > LIVE_MAX_BYTES:
+        part, key = max(
+            ((part, key) for part in parts for key, value in part.items() if isinstance(value, list)),
+            key=lambda one: len(one[0][one[1]]),
+        )
+        part[key] = part[key][: len(part[key]) * 9 // 10]
+    return keys
+
+
+def _is_routine_shade(row: Row) -> bool:
+    """Whether a routine may move the cover: it says that it is a shade. One
+    that says nothing may as well be a garage door."""
+    return row["device_class"] in ROUTINE_SHADE_CLASSES
+
+
 class _Maker:
     """The tiles of one page of one home, for one kind of device."""
 
@@ -232,7 +259,7 @@ class _Maker:
             found = role_found(face, role, places)
             if role in held or found != ([value] if isinstance(value, str) else list(value)):
                 written[role] = value
-        return live_fields(face, row, written, options)
+        return _within_limits(live_fields(face, row, written, options))
 
     def entity(
         self,
@@ -589,7 +616,7 @@ def _tv(m: _Maker, pick: str | None) -> list[Band]:
         "movie",
         "Movie Time",
         {
-            "shades": [row for row in shades if (row["device_class"] or "shade") in ROUTINE_SHADE_CLASSES],
+            "shades": [row for row in shades if _is_routine_shade(row)],
             "lights": home.lights(room) if room else [],
             "tvs": [tv],
         },
@@ -733,7 +760,7 @@ def _morning(m: _Maker, _pick: Any) -> list[Band]:
         "morning",
         "Good Morning",
         {
-            "shades": shades,
+            "shades": [row for row in shades if _is_routine_shade(row)],
             "lights": [light] if light is not None else [],
             "plugs": [coffee] if coffee is not None else [],
             "heat": home.climates(),

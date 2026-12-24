@@ -6,8 +6,8 @@
 import { LIVE_KEY } from "./live-tiles.js";
 import { type WatchPageTile, isJsonObject } from "./model.js";
 
-export const LIVE_MAX_BYTES = 16 * 1024;
-export const LIVE_MAX_LIST = 200;
+export const LIVE_MAX_BYTES = 32 * 1024;
+export const LIVE_MAX_LIST = 500;
 
 const isStrings = (value: unknown): boolean => Array.isArray(value) && value.every((one) => typeof one === "string");
 

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
+from functools import cached_property
 from typing import Any
 
 from .live_tiles import (
@@ -175,6 +176,18 @@ class Home:
         self.cars: list[dict[str, Any]] = self._find_cars()
         car_devices = {car["device"] for car in self.cars}
         self.rows = [row for row in shown if row.get("device_id") not in car_devices]
+        # The same by domain, each with its place in the order, as a page asks
+        # a hundred times; and every row by its area and by its device.
+        self._by_domain: dict[str, list[tuple[int, Row]]] = defaultdict(list)
+        for at, row in enumerate(self.rows):
+            self._by_domain[domain_of(row["id"])].append((at, row))
+        self._in_area: dict[str, list[Row]] = defaultdict(list)
+        self._on_device: dict[str, list[Row]] = defaultdict(list)
+        for row in self.all:
+            if row["area_id"]:
+                self._in_area[row["area_id"]].append(row)
+            if row.get("device_id"):
+                self._on_device[row["device_id"]].append(row)
         self.energy = isinstance(energy, Mapping) and bool(energy.get("energy_sources"))
         self.meters = bool(energy.get("device_consumption")) if isinstance(energy, Mapping) else False
         self._things: dict[str, int] = {
@@ -185,13 +198,16 @@ class Home:
 
     def of(self, *domains: str, classes: Collection[str] | None = None, area: str | None = None) -> list[Row]:
         """What the house has of these domains, by name; never a car's."""
-        return [
-            row
-            for row in self.rows
-            if domain_of(row["id"]) in domains
-            and (classes is None or (row["device_class"] or "") in classes)
-            and (area is None or row["area_id"] == area)
+        found = [
+            one
+            for domain in dict.fromkeys(domains)
+            for one in self._by_domain.get(domain, ())
+            if (classes is None or (one[1]["device_class"] or "") in classes)
+            and (area is None or one[1]["area_id"] == area)
         ]
+        if len(domains) > 1:
+            found.sort(key=lambda one: one[0])
+        return [row for _, row in found]
 
     def by_room(self, rows: Iterable[Row]) -> list[Row]:
         """The rows of the busiest room first, those in no room last."""
@@ -204,8 +220,8 @@ class Home:
         device = row.get("device_id") if row is not None else None
         area = row.get("area_id") if row is not None else area
         return {
-            "device": [one for one in self.all if device and one.get("device_id") == device],
-            "area": [one for one in self.all if area and one["area_id"] == area],
+            "device": self._on_device.get(device or "", []),
+            "area": self._in_area.get(area or "", []),
             "home": self.all,
         }
 
@@ -217,7 +233,7 @@ class Home:
     def kind_of(self, area_id: str | None) -> str | None:
         return room_kind(self.area_names[area_id]) if area_id is not None else None
 
-    @property
+    @cached_property
     def rooms(self) -> list[str]:
         """Every area: the busiest first, the ones outside last."""
 
@@ -268,6 +284,10 @@ class Home:
 
     def lights(self, area: str | None = None) -> list[Row]:
         """Every lamp by name: no group whose lamps are all here too."""
+        return [row for row in self._lamps if area is None or row["area_id"] == area]
+
+    @cached_property
+    def _lamps(self) -> list[Row]:
         rows = self.of("light")
         ids = {row["id"] for row in rows}
 
@@ -279,7 +299,7 @@ class Home:
                 and all(member in ids and member != row["id"] for member in members)
             )
 
-        return [row for row in rows if not is_group(row) and (area is None or row["area_id"] == area)]
+        return [row for row in rows if not is_group(row)]
 
     def lamps(self, area: str) -> list[Row]:
         """A room's lights for an evening in it: the sofa's first, the one on
