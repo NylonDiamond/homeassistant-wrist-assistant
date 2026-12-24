@@ -1451,8 +1451,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         if not isinstance(entity_id, str) or timed_actions.get(entity_id) is None:
             return
         new_state = event.data.get("new_state")
+        old_state = event.data.get("old_state")
         hass.async_create_task(
-            timed_actions.async_note_state(entity_id, None if new_state is None else new_state.state)
+            timed_actions.async_note_state(
+                entity_id,
+                None if new_state is None else new_state.state,
+                None if old_state is None else old_state.state,
+            )
         )
 
     entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _timer_entity_changed))
