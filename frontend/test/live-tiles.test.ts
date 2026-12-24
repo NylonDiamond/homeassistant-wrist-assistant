@@ -1,0 +1,281 @@
+// The live tiles' table of record (`live-tiles.json`) and its rules
+// (`live-tiles.ts`). App repo docs/live_tiles_plan_2026-12.md.
+
+import { describe, expect, it } from "vitest";
+import raw from "../src/watch-pages/live-tiles.json";
+import {
+  LIVE_FACES, LIVE_ID_PREFIX, LIVE_PAGES, type LiveEntity, type LiveFace, type LiveHome, type LiveOption, isLiveEntityId,
+  liveChoiceFor, liveFace, liveFaceFits, liveFacesFor, liveFacesWithoutEntity, liveFirstFace, liveHasWord, liveMark,
+  liveOption, liveOptionAccepts, liveOptionShows, liveOptionValue, livePage, livePageMissing, liveRole, liveRoleFound, liveRoleOffers,
+  liveSizeFits, liveTileFace, readLive, setLiveFace, setLiveOption, setLiveRole,
+} from "../src/watch-pages/live-tiles.js";
+import type { WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
+
+const FACES = ["light", "lock", "climate", "climode", "shade", "fan", "number", "select", "humid", "heater", "valve", "vacuum", "camera", "camact", "camlog",
+  "weather", "sensor", "temps", "calendar", "energy", "usebar", "daychart", "tv", "keys", "apps", "person", "map", "opening", "still", "scenes", "routine",
+  "house", "alarm", "timer", "plug", "appliance", "todo", "car", "cabin", "room", "head"];
+const PAGES = ["home", "security", "night", "climate", "tv", "lights", "cleaning", "energy", "family", "morning", "kitchen", "outside", "car"];
+
+const face = (id: string): LiveFace => liveFace(id)!;
+const option = (id: string, key: string): LiveOption => liveOption(face(id), key)!;
+const entity = (entity_id: string, device_class?: string, more: Record<string, unknown> = {}, state = "on"): LiveEntity =>
+  ({ entity_id, state, attributes: { ...(device_class === undefined ? {} : { device_class }), ...more } });
+
+/** Every text of the table a person reads, with where it stands. */
+function words(): [string, string][] {
+  const out: [string, string][] = [];
+  for (const f of LIVE_FACES) {
+    out.push([f.id, f.name], [f.id, f.for], [f.id, f.tap], [f.id, f.hold]);
+    for (const axis of [f.y, f.x]) if (axis) out.push([f.id, axis.label], [f.id, axis.words]);
+    for (const role of f.with) out.push([f.id, role.label], [f.id, role.what ?? ""]);
+    for (const o of f.set) {
+      out.push([f.id, o.label], [f.id, o.why ?? ""]);
+      for (const c of o.choices ?? []) out.push([f.id, c.label], ...(c.steps ?? []).map((s): [string, string] => [f.id, s.label]), ...(c.levels ?? []).map((l): [string, string] => [f.id, l.words]));
+    }
+  }
+  for (const p of LIVE_PAGES) out.push([p.id, p.name], [p.id, p.line], [p.id, p.fills], ...[...p.needs, ...p.better].map((n): [string, string] => [p.id, n.words]));
+  return out;
+}
+
+describe("the table", () => {
+  it("has every face and page once", () => {
+    expect(LIVE_FACES.map((f) => f.id).sort()).toEqual([...FACES].sort());
+    expect(LIVE_PAGES.map((p) => p.id)).toEqual(PAGES);
+    expect(LIVE_PAGES.map((p) => p.board)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+  });
+
+  it("covers the 23 boards", () => {
+    expect([...new Set(LIVE_FACES.flatMap((f) => (f.board === null ? [] : [f.board])))].sort((a, b) => a - b)).toEqual(Array.from({ length: 23 }, (_, i) => i + 1));
+  });
+
+  it("speaks plainly", () => {
+    expect(JSON.stringify(raw)).not.toMatch(/[\u2013\u2014]| - /);
+    for (const [where, text] of words()) expect(`${where}: ${text}`).not.toMatch(/\b(entity|entities|cover|hvac|domain|service|toggle|binary|boolean|config|state)\b/i);
+  });
+
+  it("has sizes on the grid, and first and drawn ones that fit", () => {
+    for (const f of LIVE_FACES) {
+      for (const device of ["iphone", "watch"] as const) {
+        const { least, first, drawn } = f.size[device];
+        expect(least.length, f.id).toBeGreaterThan(0);
+        for (const [c, r] of [...least, first, ...drawn]) expect(c >= 1 && c <= 12 && r >= 1 && liveSizeFits(f, device, c, r), `${f.id} ${device} ${c}x${r}`).toBe(true);
+      }
+    }
+  });
+
+  it("has whole roles and options", () => {
+    for (const f of LIVE_FACES) {
+      expect(new Set(f.with.map((r) => r.role)).size, f.id).toBe(f.with.length);
+      expect(new Set(f.set.map((o) => o.key)).size, f.id).toBe(f.set.length);
+      if (f.partOf !== undefined) expect(liveFace(f.partOf)).toBeDefined();
+      for (const role of f.with) {
+        expect(role.find.length, `${f.id} ${role.role}`).toBeGreaterThan(0);
+        if (role.named) expect(role.words, `${f.id} ${role.role}`).toBeDefined();
+      }
+      for (const o of f.set) {
+        if (o.kind === "choice" || o.kind === "several") expect(new Set(o.choices?.map((c) => c.value)).size, `${f.id} ${o.key}`).toBe(o.choices!.length);
+        if (o.default === null) expect(o.auto === true || o.kind === "area" || o.kind === "page", `${f.id} ${o.key}`).toBe(true);
+        else expect(liveOptionAccepts(o, o.default), `${f.id} ${o.key}`).toEqual(o.default);
+        for (const [key, value] of Object.entries(o.when ?? {})) expect(liveOptionAccepts(option(f.id, key), value)).toBe(value);
+        for (const step of o.choices?.flatMap((c) => c.steps ?? []) ?? []) expect(liveRole(f, step.role), `${f.id} ${step.key}`).toBeDefined();
+      }
+    }
+  });
+
+  it("gives an entity one first face at most", () => {
+    const seen = new Map<string, string>();
+    for (const f of LIVE_FACES) {
+      for (const fit of f.fits.filter((one) => one.first)) {
+        for (const domain of fit.domains!) {
+          for (const kind of fit.classes ?? [fit.noClass ? "none" : fit.roles ? `with ${fit.roles.join()}` : "any"]) {
+            const key = `${domain} ${kind}`;
+            expect(seen.get(key), key).toBeUndefined();
+            seen.set(key, f.id);
+          }
+        }
+      }
+    }
+  });
+
+  it("has examples that read as written", () => {
+    for (const f of LIVE_FACES) {
+      const tile = f.example as WatchPageTile;
+      const live = readLive(tile);
+      expect(liveTileFace(tile, entity(String(tile.entityId), f.fits.find((fit) => fit.first)?.classes?.[0]))?.id, f.id).toBe(f.id);
+      expect(["iphone", "watch"].some((d) => liveSizeFits(f, d as "iphone", tile.colSpan as number, tile.rowSpan as number)), f.id).toBe(true);
+      for (const [role, ids] of Object.entries(live.with)) for (const id of ids) expect(liveRole(f, role)?.domains, `${f.id} ${role}`).toContain(id.split(".")[0]);
+      for (const [key, value] of Object.entries(live.set)) expect(liveOptionAccepts(option(f.id, key), value), `${f.id} ${key}`).toEqual(value);
+    }
+  });
+
+  it("makes the pages of faces there are", () => {
+    for (const p of LIVE_PAGES) {
+      expect(p.needs.length, p.id).toBeGreaterThan(0);
+      for (const id of [...p.faces.iphone, ...p.faces.watch]) expect(liveFace(id) !== undefined || id in raw.plain, `${p.id} ${id}`).toBe(true);
+    }
+  });
+});
+
+describe("which face an entity has", () => {
+  it.each([
+    [entity("light.a"), "light"], [entity("lock.a"), "lock"], [entity("cover.a", "garage"), "lock"], [entity("cover.a", "blind"), "shade"], [entity("cover.a"), "shade"],
+    [entity("valve.a", "water"), "valve"], [entity("switch.a", "outlet"), "plug"], [entity("binary_sensor.a", "moisture"), "opening"], [entity("sensor.a", "carbon_dioxide"), "sensor"],
+    [entity("media_player.a", "tv"), "tv"], [entity("lawn_mower.a"), "vacuum"], [entity("house.leaving"), "house"], [entity("todo.a"), "todo"],
+  ])("%o starts as %s", (own, id) => expect(liveFirstFace(own)?.id).toBe(id));
+
+  it.each([[entity("switch.a")], [entity("valve.a", "gas")], [entity("binary_sensor.a", "smoke")], [entity("media_player.a", "speaker")], [entity("sensor.a", "energy")], [entity("scene.a")], [entity("live.a")]])(
+    "%o starts as a button", (own) => expect(liveFirstFace(own)).toBeUndefined());
+
+  it("makes a switch with a power meter a plug", () => {
+    expect(liveFirstFace(entity("switch.a"), ["power"])?.id).toBe("plug");
+    expect(liveFacesFor(entity("switch.a"), ["power"]).map((f) => f.id)).toEqual(["plug", "valve", "appliance", "cabin"]);
+  });
+
+  it("offers a TV its other faces, and its volume only when it can be set", () => {
+    expect(liveFacesFor(entity("media_player.a", "tv", { supported_features: 2052 })).map((f) => f.id)).toEqual(["tv", "number", "keys", "apps"]);
+    expect(liveFacesFor(entity("media_player.a", "tv")).map((f) => f.id)).toEqual(["tv", "keys"]);
+  });
+
+  it("offers a plain number only when it is one", () => {
+    expect(liveFaceFits(face("sensor"), entity("sensor.a", undefined, {}, "12.5"))).toBe(true);
+    expect(liveFaceFits(face("sensor"), entity("sensor.a", undefined, { unit_of_measurement: "W" }, "unavailable"))).toBe(true);
+    expect(liveFaceFits(face("sensor"), entity("sensor.a", undefined, {}, "home"))).toBe(false);
+  });
+
+  it("gives a tile with no entity every face made for that", () => {
+    expect(liveFacesWithoutEntity().map((f) => f.id)).toEqual(expect.arrayContaining(["room", "scenes", "energy", "routine", "still", "map", "car", "head"]));
+    expect(isLiveEntityId(`${LIVE_ID_PREFIX}1`)).toBe(true);
+  });
+});
+
+describe("a tile", () => {
+  it("reads roles as lists and passes over what it does not know", () => {
+    const tile = { entityId: "climate.a", tileControl: "live", live: { with: { humidity: "sensor.x", lights: ["light.a", 3], none: [] }, set: { big: "huge", other: 1 } } };
+    expect(readLive(tile)).toEqual({ with: { humidity: ["sensor.x"], lights: ["light.a"], none: [] }, set: { big: "huge", other: 1 } });
+    expect(liveOptionValue(face("climate"), tile, "big")).toBe("now");
+    expect(readLive({ live: 4 })).toEqual({ with: {}, set: {} });
+  });
+
+  it("is a button when its face is unknown, missing or not for its entity", () => {
+    const tile = (entityId: string, name?: string) => ({ entityId, tileControl: "live", ...(name ? { live: { face: name } } : {}) });
+    expect(liveTileFace(tile("light.a"))?.id).toBe("light");
+    expect(liveTileFace(tile("live.a", "room"))?.id).toBe("room");
+    expect(liveTileFace(tile("live.a"))).toBeUndefined();
+    expect(liveTileFace(tile("light.a", "later"))).toBeUndefined();
+    expect(liveTileFace(tile("light.a", "climate"))).toBeUndefined();
+    expect(liveTileFace({ ...tile("light.a"), tileControl: "slider" })).toBeUndefined();
+  });
+
+  it("reads what an entity is by class, and by name between looks of its class", () => {
+    const type = option("opening", "type");
+    expect(liveChoiceFor(type, entity("binary_sensor.patio_door", "door"))).toBe("glass");
+    expect(liveChoiceFor(type, entity("binary_sensor.patio", "motion"))).toBe("motion");
+    expect(liveChoiceFor(type, entity("binary_sensor.front", "door"))).toBe("door");
+    expect(liveChoiceFor(option("sensor", "type"), entity("sensor.freezer", "temperature"))).toBe("freezer");
+    expect(liveChoiceFor(option("sensor", "type"), entity("sensor.freezer", "humidity"))).toBe("humidity");
+    expect(liveChoiceFor(option("sensor", "type"), entity("sensor.a", "pressure"))).toBe("other");
+    expect(liveChoiceFor(option("shade", "type"), entity("cover.a", "blind", { supported_features: 255 }))).toBe("blinds");
+    expect(liveChoiceFor(option("shade", "type"), entity("cover.a", "blind", { supported_features: 15 }))).toBe("roller");
+    expect(liveChoiceFor(option("appliance", "type"), entity("sensor.dishwasher_state"))).toBe("dish");
+    expect(liveChoiceFor(option("lock", "type"), entity("cover.a", "gate"))).toBe("gate");
+  });
+
+  it("takes only values of the option", () => {
+    expect(liveOptionAccepts(option("valve", "minutes"), 500)).toBe(120);
+    expect(liveOptionAccepts(option("valve", "minutes"), "15")).toBeUndefined();
+    expect(liveOptionAccepts(option("number", "marks"), ["Sit=29", "Stand", "Up=", "Sit=29", 4])).toEqual(["Sit=29"]);
+    expect(liveOptionAccepts(option("still", "watch"), ["locks", "pets"])).toEqual(["locks"]);
+    expect(liveMark("A=b=-2.5")).toEqual({ name: "A=b", value: -2.5 });
+  });
+
+  it("finds whole words only", () => {
+    expect(liveHasWord("sensor.dishwasher_state", ["washer"])).toBe(false);
+    expect(liveHasWord("Tesla Time to full", ["time to full"])).toBe(true);
+  });
+});
+
+describe("roles found by themselves", () => {
+  it("takes the first place that has one, a word before a class", () => {
+    const humidity = liveRole(face("climate"), "humidity")!;
+    expect(liveRoleFound(humidity, { device: [entity("sensor.t", "temperature")], area: [entity("sensor.b", "humidity"), entity("sensor.a", "humidity")] })).toEqual(["sensor.a"]);
+    const range = liveRole(face("car"), "range")!;
+    expect(liveRoleFound(range, { device: [entity("sensor.odometer", "distance")] })).toEqual([]);
+    expect(liveRoleFound(range, { device: [entity("sensor.odometer", "distance"), entity("sensor.car_range", "distance")] })).toEqual(["sensor.car_range"]);
+    expect(liveRoleFound(liveRole(face("humid"), "water")!, { device: [entity("sensor.a"), entity("sensor.water_level")] })).toEqual(["sensor.water_level"]);
+  });
+
+  it("never finds what the person has to pick, and gives many for a role of many", () => {
+    expect(liveRoleFound(liveRole(face("tv"), "speaker")!, { ask: [entity("media_player.a", "speaker")] })).toEqual([]);
+    expect(liveRoleFound(liveRole(face("room"), "lights")!, { area: [entity("light.b"), entity("light.a"), entity("switch.a")] })).toEqual(["light.a", "light.b"]);
+  });
+
+  it("offers a person what has no class too", () => {
+    const humidity = liveRole(face("climate"), "humidity")!;
+    expect(liveRoleOffers(humidity, entity("sensor.a"))).toBe(true);
+    expect(liveRoleOffers(humidity, entity("sensor.a", "temperature"))).toBe(false);
+  });
+});
+
+describe("the setters", () => {
+  const page = (tile: WatchPageTile): WatchPagesDocument => ({ pages: [{ id: "P", items: [{ id: "T", ...tile }] }] });
+  const tile = (document: WatchPagesDocument) => (document.pages as { items: WatchPageTile[] }[])[0]!.items[0]!;
+
+  it("writes a face, and leaves the first one out", () => {
+    const start = page({ entityId: "climate.a" });
+    const first = setLiveFace(start, "P", "T", "climate");
+    expect(tile(first)).toEqual({ id: "T", entityId: "climate.a", tileControl: "live" });
+    const modes = setLiveFace(first, "P", "T", "climode");
+    expect(tile(modes).live).toEqual({ face: "climode" });
+    expect(tile(setLiveFace(modes, "P", "T", "climate"))).not.toHaveProperty("live");
+    expect(setLiveFace(start, "P", "T", "light")).toBe(start);
+    expect(tile(setLiveFace(page({ entityId: "switch.a" }), "P", "T", "plug", entity("switch.a"), ["power"])).live).toEqual({ face: "plug" });
+    expect(tile(setLiveFace(page({ entityId: "live.1" }), "P", "T", "energy")).live).toEqual({ face: "energy" });
+  });
+
+  it("writes a role and takes it back", () => {
+    const lights = liveRole(face("room"), "lights")!;
+    const start = page({ entityId: "live.1", tileControl: "live", live: { face: "room", later: 1 } });
+    const some = setLiveRole(start, "P", "T", lights, ["light.a", "switch.b", "light.a"]);
+    expect(tile(some).live).toEqual({ face: "room", later: 1, with: { lights: ["light.a"] } });
+    expect(tile(setLiveRole(some, "P", "T", lights, [])).live).toEqual({ face: "room", later: 1, with: { lights: [] } });
+    expect(tile(setLiveRole(some, "P", "T", lights, null)).live).toEqual({ face: "room", later: 1 });
+    expect(tile(setLiveRole(start, "P", "T", liveRole(face("room"), "tv")!, ["media_player.a"])).live).toMatchObject({ with: { tv: "media_player.a" } });
+  });
+
+  it("writes an option that is not the default, and nothing else", () => {
+    const how = option("lock", "how");
+    const start = page({ entityId: "lock.a", tileControl: "live" });
+    const tap = setLiveOption(start, "P", "T", how, "tap");
+    expect(tile(tap).live).toEqual({ set: { how: "tap" } });
+    expect(tile(setLiveOption(tap, "P", "T", how, "slide"))).not.toHaveProperty("live");
+    expect(setLiveOption(start, "P", "T", how, "shout")).toBe(start);
+  });
+
+  it("shows the page to open only when a tap opens one", () => {
+    const room = { entityId: "live.1", tileControl: "live", live: { face: "room" } };
+    expect(liveOptionShows(face("room"), room, option("room", "page"))).toBe(false);
+    expect(liveOptionShows(face("room"), { ...room, live: { set: { opens: "page" } } }, option("room", "page"))).toBe(true);
+  });
+});
+
+describe("the pages a home can fill", () => {
+  const home = (entities: LiveHome["entities"], more: Partial<LiveHome> = {}): LiveHome => ({ entities, rooms: 0, energy: false, devices: [], ...more });
+  const missing = (id: string, own: LiveHome) => livePageMissing(livePage(id)!, own);
+
+  it("says what is missing", () => {
+    for (const page of LIVE_PAGES) expect(livePageMissing(page, home([])), page.id).toEqual(page.needs.map((need) => need.words));
+  });
+
+  it("takes any one of what a page asks", () => {
+    expect(missing("security", home([entity("lock.a")]))).toEqual([]);
+    expect(missing("security", home([entity("binary_sensor.a", "window")]))).toEqual([]);
+    expect(missing("security", home([entity("binary_sensor.a", "motion"), entity("cover.a", "shade")]))).toHaveLength(1);
+    expect(missing("climate", home([entity("sensor.a", "temperature")]))).toHaveLength(1);
+    expect(missing("climate", home([entity("sensor.a", "temperature"), entity("sensor.b", "temperature")]))).toEqual([]);
+    expect(missing("outside", home([{ ...entity("light.a"), area_name: "Back yard" }]))).toEqual([]);
+    expect(missing("outside", home([{ ...entity("light.a"), area_name: "Kitchen" }]))).toHaveLength(1);
+    expect(missing("energy", home([], { energy: true }))).toEqual([]);
+    expect(missing("car", home([], { devices: ["car"] }))).toEqual([]);
+    expect(missing("home", home([], { rooms: 2 }))).toEqual([]);
+  });
+});

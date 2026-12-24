@@ -1,0 +1,504 @@
+// Live tiles: what a finger does on the tile itself, on both devices
+// (`tileControl` `live` and the `live` object beside it). Without any drawing:
+// the table of record `live-tiles.json`, typed; which faces an entity has and
+// which is its first; how a tile's faces, roles and options are read; the
+// setters; and which ready page a home can fill.
+//
+// Contract: app repo docs/live_tiles_plan_2026-12.md. The apps copy the table,
+// so a rule that changes here has to change in its `reads` too.
+
+import type { HassEntityState } from "../ha-api.js";
+import liveTiles from "./live-tiles.json";
+import { type JsonObject, type WatchPageTile, type WatchPagesDocument, isJsonObject, tileEntityId, tileKind } from "./model.js";
+import { editTile, sameValue, withKey, withOptional } from "./tile-settings-model.js";
+
+export type LiveDevice = "iphone" | "watch";
+/** Columns by rows. */
+export type LiveSize = readonly [number, number];
+/** Where a role is looked for when the person picked nothing. */
+export type LiveFind = "device" | "area" | "home" | "energy" | "ask";
+
+/** One kind of entity a face is for, or `none`: a tile with a `live.` id. */
+export interface LiveFit {
+  none?: true;
+  domains?: string[];
+  classes?: string[];
+  noClass?: true;
+  features?: number;
+  numeric?: true;
+  words?: string[];
+  /** Fits only when these roles were found by themselves. */
+  roles?: string[];
+  first?: true;
+}
+
+export interface LiveRole {
+  role: string;
+  label: string;
+  what?: string;
+  domains: string[];
+  classes?: string[];
+  words?: string[];
+  /** One of the words is needed, a class alone is not enough. */
+  named?: true;
+  many: boolean;
+  needed: boolean;
+  find: LiveFind[];
+}
+
+export interface LiveChoice {
+  value: string;
+  label: string;
+  domains?: string[];
+  classes?: string[];
+  features?: number;
+  words?: string[];
+  icon?: string;
+  color?: string;
+  /** A sensor: the band that is good, and what each value means. */
+  unit?: string;
+  good?: { low: number; high: number };
+  levels?: { from: number | null; color: string; words: string }[];
+  /** A routine: its steps, and what it sets the heating to in °F. */
+  steps?: { key: string; label: string; role: string }[];
+  heat?: number;
+}
+
+export type LiveOptionKind = "choice" | "several" | "switch" | "number" | "marks" | "area" | "page" | "entities" | "sources" | "steps";
+export type LiveValue = string | number | boolean | string[];
+
+export interface LiveOption {
+  key: string;
+  label: string;
+  kind: LiveOptionKind;
+  default: LiveValue | null;
+  /** Absent, it is read from the entity. */
+  auto?: true;
+  needed?: true;
+  why?: string;
+  choices?: LiveChoice[];
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+  /** Shown only while another option has this value. */
+  when?: Record<string, string>;
+}
+
+export interface LiveAxis {
+  label: string;
+  words: string;
+  looks?: true;
+  sets?: string;
+  when?: string;
+}
+
+export interface LiveFace {
+  id: string;
+  board: number | null;
+  name: string;
+  for: string;
+  icon: string;
+  color: string;
+  colors?: Record<string, string>;
+  partOf?: string;
+  fits: LiveFit[];
+  with: LiveRole[];
+  set: LiveOption[];
+  size: Record<LiveDevice, { least: LiveSize[]; first: LiveSize; drawn: LiveSize[] }>;
+  y: LiveAxis | null;
+  x: LiveAxis | null;
+  tap: string;
+  hold: string;
+  gives: string[];
+  lacks: { what: string; instead: string }[];
+  example: JsonObject;
+  note?: string;
+}
+
+export interface LivePageFit {
+  domains: string[];
+  classes?: string[];
+  nameWords?: string[];
+  outside?: true;
+  least?: number;
+}
+
+/** One thing a page asks of a home: any of its lines is enough. */
+export interface LivePageNeed {
+  words: string;
+  any?: LivePageFit[];
+  rooms?: number;
+  energy?: true;
+  device?: string;
+}
+
+export interface LivePage {
+  id: string;
+  board: number;
+  name: string;
+  icon: string;
+  line: string;
+  wash: [string, string];
+  faces: Record<LiveDevice, string[]>;
+  needs: LivePageNeed[];
+  better: LivePageNeed[];
+  fills: string;
+  note?: string;
+}
+
+const TABLE = liveTiles as unknown as {
+  key: "live";
+  control: "live";
+  idPrefix: string;
+  faces: LiveFace[];
+  pages: LivePage[];
+  outsideWords: string[];
+};
+
+/** The value of `tileControl`, the key beside it, and how the id of a tile
+ * with no single entity starts. */
+export const LIVE_CONTROL = TABLE.control;
+export const LIVE_KEY = TABLE.key;
+export const LIVE_ID_PREFIX = TABLE.idPrefix;
+export const LIVE_FACES: readonly LiveFace[] = TABLE.faces;
+export const LIVE_PAGES: readonly LivePage[] = TABLE.pages;
+export const LIVE_OUTSIDE_WORDS: readonly string[] = TABLE.outsideWords;
+
+const BY_ID = new Map(LIVE_FACES.map((face) => [face.id, face]));
+
+export function liveFace(id: string): LiveFace | undefined {
+  return BY_ID.get(id);
+}
+
+export function livePage(id: string): LivePage | undefined {
+  return LIVE_PAGES.find((page) => page.id === id);
+}
+
+/** Whether the tile has no single entity (`live.<UUID>`). */
+export function isLiveEntityId(entityId: string): boolean {
+  return entityId.startsWith(LIVE_ID_PREFIX);
+}
+
+// ── an entity ────────────────────────────────────────────────────────────
+
+/** What the rules read of an entity. */
+export type LiveEntity = Pick<HassEntityState, "entity_id"> & Partial<Pick<HassEntityState, "state" | "attributes">>;
+
+function deviceClass(entity: LiveEntity): string {
+  const raw = entity.attributes?.device_class;
+  return typeof raw === "string" ? raw.trim().toLowerCase() : "";
+}
+
+function hasFeatures(entity: LiveEntity, bits: number): boolean {
+  const raw = entity.attributes?.supported_features;
+  return typeof raw === "number" && (raw & bits) === bits;
+}
+
+function isNumeric(entity: LiveEntity): boolean {
+  if (typeof entity.attributes?.unit_of_measurement === "string") return true;
+  const state = entity.state?.trim() ?? "";
+  return state !== "" && Number.isFinite(Number(state));
+}
+
+function plainWords(text: string): string {
+  return ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+}
+
+/** Whether one of the words stands in the text as a word of its own:
+ * "washer" is in "Washer Status" and not in "Dishwasher". */
+export function liveHasWord(text: string, words: readonly string[]): boolean {
+  const plain = plainWords(text);
+  return words.some((word) => plain.includes(plainWords(word)));
+}
+
+function nameText(entity: LiveEntity): string {
+  const name = entity.attributes?.friendly_name;
+  return `${typeof name === "string" ? name : ""} ${entity.entity_id}`;
+}
+
+function fitHolds(fit: LiveFit, entity: LiveEntity, roles: ReadonlySet<string>): boolean {
+  if (fit.none) return isLiveEntityId(entity.entity_id);
+  if (!fit.domains?.includes(tileKind(entity.entity_id))) return false;
+  if (fit.classes && !fit.classes.includes(deviceClass(entity))) return false;
+  if (fit.noClass && deviceClass(entity) !== "") return false;
+  if (fit.features !== undefined && !hasFeatures(entity, fit.features)) return false;
+  if (fit.numeric && !isNumeric(entity)) return false;
+  if (fit.words && !liveHasWord(nameText(entity), fit.words)) return false;
+  return !fit.roles || fit.roles.every((role) => roles.has(role));
+}
+
+/** Whether the face is for the entity. `found` are the roles something was
+ * found for (a switch with a power meter is a plug). */
+export function liveFaceFits(face: LiveFace, entity: LiveEntity, found: Iterable<string> = []): boolean {
+  const roles = new Set(found);
+  return face.fits.some((fit) => fitHolds(fit, entity, roles));
+}
+
+/** The face a new tile of the entity starts as; none for a kind that has only
+ * faces to pick, and for a tile with no single entity. */
+export function liveFirstFace(entity: LiveEntity, found: Iterable<string> = []): LiveFace | undefined {
+  const roles = new Set(found);
+  return LIVE_FACES.find((face) => face.fits.some((fit) => fit.first === true && fitHolds(fit, entity, roles)));
+}
+
+/** Every face for the entity, its first one in front. */
+export function liveFacesFor(entity: LiveEntity, found: Iterable<string> = []): LiveFace[] {
+  const roles = new Set(found);
+  const first = liveFirstFace(entity, roles);
+  const all = LIVE_FACES.filter((face) => liveFaceFits(face, entity, roles));
+  return first === undefined ? all : [first, ...all.filter((face) => face !== first)];
+}
+
+/** The faces of a tile with no single entity, for Add tile. */
+export function liveFacesWithoutEntity(): LiveFace[] {
+  return LIVE_FACES.filter((face) => face.fits.some((fit) => fit.none));
+}
+
+// ── how big ──────────────────────────────────────────────────────────────
+
+/** Whether a tile of this size has room for the face; a smaller one is drawn
+ * as a button. */
+export function liveSizeFits(face: LiveFace, device: LiveDevice, columns: number, rows: number): boolean {
+  return face.size[device].least.some(([c, r]) => columns >= c && rows >= r);
+}
+
+// ── a tile ───────────────────────────────────────────────────────────────
+
+/** The `live` object as the devices read it. */
+export interface LiveRead {
+  face?: string;
+  with: Record<string, string[]>;
+  set: Record<string, unknown>;
+}
+
+export function isLiveTile(tile: WatchPageTile): boolean {
+  return tile.tileControl === LIVE_CONTROL;
+}
+
+/** What the tile stores, whether or not this table knows it. A role's value
+ * is always a list here. */
+export function readLive(tile: WatchPageTile): LiveRead {
+  const raw = isJsonObject(tile[LIVE_KEY]) ? tile[LIVE_KEY] : {};
+  const picked: Record<string, string[]> = {};
+  for (const [role, value] of Object.entries(isJsonObject(raw.with) ? raw.with : {})) {
+    const ids = (Array.isArray(value) ? value : [value]).filter((id): id is string => typeof id === "string" && id !== "");
+    if (ids.length > 0 || Array.isArray(value)) picked[role] = ids;
+  }
+  return {
+    ...(typeof raw.face === "string" && raw.face !== "" ? { face: raw.face } : {}),
+    with: picked,
+    set: isJsonObject(raw.set) ? raw.set : {},
+  };
+}
+
+/** The face the tile is drawn as, or none: not a live tile, a face this table
+ * does not know or that is not for its kind of entity, or no first face. A
+ * button is drawn then. A stored face goes by the kind alone, so an entity
+ * that is offline keeps its tile. */
+export function liveTileFace(tile: WatchPageTile, entity?: LiveEntity): LiveFace | undefined {
+  if (!isLiveTile(tile)) return undefined;
+  const entityId = tileEntityId(tile);
+  const named = readLive(tile).face;
+  if (named === undefined) return liveFirstFace(entity ?? { entity_id: entityId });
+  return liveFace(named)?.fits.some((fit) => (fit.none ? isLiveEntityId(entityId) : fit.domains!.includes(tileKind(entityId)))) ? liveFace(named) : undefined;
+}
+
+// ── roles ────────────────────────────────────────────────────────────────
+
+export function liveRole(face: LiveFace, role: string): LiveRole | undefined {
+  return face.with.find((one) => one.role === role);
+}
+
+/** Whether a person can pick the entity for the role: its kind is enough when
+ * its class says nothing. */
+export function liveRoleOffers(role: LiveRole, entity: LiveEntity): boolean {
+  if (!role.domains.includes(tileKind(entity.entity_id))) return false;
+  const own = deviceClass(entity);
+  return !role.classes || own === "" || role.classes.includes(own) || (role.words !== undefined && liveHasWord(nameText(entity), role.words));
+}
+
+/** How well the entity fills the role by itself: 0 not at all. */
+function roleScore(role: LiveRole, entity: LiveEntity): number {
+  if (!role.domains.includes(tileKind(entity.entity_id))) return 0;
+  const word = role.words !== undefined && liveHasWord(nameText(entity), role.words);
+  if (role.named && !word) return 0;
+  // A thermostat gives a temperature, and an area's weather too: only a sensor
+  // is told by its class.
+  const classed = role.classes !== undefined && (role.classes.includes(deviceClass(entity)) || !CLASSED.has(tileKind(entity.entity_id)));
+  if (!role.classes && !role.words) return 1;
+  return (word ? 2 : 0) + (classed ? 1 : 0);
+}
+
+/** The domains whose entities are told apart by their device class. */
+const CLASSED: ReadonlySet<string> = new Set(["sensor", "binary_sensor", "cover", "media_player", "event"]);
+
+/** What fills the role when the person picked nothing: the first place of its
+ * `find` that has one, best first; every one there for a role of many. */
+export function liveRoleFound(role: LiveRole, places: Partial<Record<LiveFind, readonly LiveEntity[]>>): string[] {
+  for (const place of role.find) {
+    if (place === "ask") continue;
+    const fits = (places[place] ?? [])
+      .map((entity) => ({ id: entity.entity_id, score: roleScore(role, entity), name: nameText(entity) }))
+      .filter((one) => one.score > 0)
+      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
+    if (fits.length > 0) return (role.many ? fits : fits.slice(0, 1)).map((one) => one.id);
+  }
+  return [];
+}
+
+// ── options ──────────────────────────────────────────────────────────────
+
+export function liveOption(face: LiveFace, key: string): LiveOption | undefined {
+  return face.set.find((one) => one.key === key);
+}
+
+/** The choice of an `auto` option read from the entity (`reads.auto`). */
+export function liveChoiceFor(option: LiveOption, entity: LiveEntity): string | undefined {
+  let best: { value: string; rank: number } | undefined;
+  for (const choice of option.choices ?? []) {
+    if (choice.domains && !choice.domains.includes(tileKind(entity.entity_id))) continue;
+    if (choice.classes && !choice.classes.includes(deviceClass(entity))) continue;
+    if (choice.features !== undefined && !hasFeatures(entity, choice.features)) continue;
+    if (choice.words && !liveHasWord(nameText(entity), choice.words)) continue;
+    const rank = choice.words ? 2 : choice.classes || choice.domains || choice.features !== undefined ? 1 : 0;
+    if (best === undefined || rank > best.rank) best = { value: choice.value, rank };
+  }
+  return best?.value ?? option.choices?.[0]?.value;
+}
+
+/** A stored value as the devices read it; undefined for one that is no value
+ * of the option. */
+export function liveOptionAccepts(option: LiveOption, value: unknown): LiveValue | undefined {
+  const values = option.choices?.map((choice) => choice.value) ?? [];
+  switch (option.kind) {
+    case "choice":
+      return typeof value === "string" && values.includes(value) ? value : undefined;
+    case "switch":
+      return typeof value === "boolean" ? value : undefined;
+    case "number":
+      if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+      return Math.min(option.max ?? Infinity, Math.max(option.min ?? -Infinity, value));
+    case "area":
+    case "page":
+      return typeof value === "string" && value !== "" ? value : undefined;
+    default: {
+      if (!Array.isArray(value)) return undefined;
+      const list = [...new Set(value.filter((one): one is string => typeof one === "string" && one !== ""))];
+      const kept = option.kind === "several" ? list.filter((one) => values.includes(one))
+        : option.kind === "marks" ? list.filter((one) => liveMark(one) !== undefined) : list;
+      return option.max === undefined ? kept : kept.slice(0, option.max);
+    }
+  }
+}
+
+/** The option's value on the tile: the stored one, else the default, and for
+ * an `auto` one what the entity says. Undefined: nothing says. */
+export function liveOptionValue(face: LiveFace, tile: WatchPageTile, key: string, entity?: LiveEntity): LiveValue | undefined {
+  const option = liveOption(face, key);
+  if (option === undefined) return undefined;
+  const stored = liveOptionAccepts(option, readLive(tile).set[key]);
+  if (stored !== undefined) return stored;
+  if (option.auto && option.kind === "choice") return liveChoiceFor(option, entity ?? { entity_id: tileEntityId(tile) });
+  return option.default ?? undefined;
+}
+
+/** Whether the option shows beside the others now (`when`). */
+export function liveOptionShows(face: LiveFace, tile: WatchPageTile, option: LiveOption, entity?: LiveEntity): boolean {
+  return Object.entries(option.when ?? {}).every(([key, value]) => liveOptionValue(face, tile, key, entity) === value);
+}
+
+/** A mark, written name=number: "Sit=29". */
+export function liveMark(text: string): { name: string; value: number } | undefined {
+  const at = text.lastIndexOf("=");
+  const name = text.slice(0, at).trim();
+  const digits = text.slice(at + 1).trim();
+  const value = Number(digits);
+  return at > 0 && name !== "" && digits !== "" && Number.isFinite(value) ? { name, value } : undefined;
+}
+
+// ── setters ──────────────────────────────────────────────────────────────
+
+/** The tile with one key of `live` set, or removed for undefined, and an empty
+ * `live` removed with it. Every key it does not know stays. */
+function changeLive(tile: WatchPageTile, key: string, value: unknown): WatchPageTile {
+  const live = withOptional(isJsonObject(tile[LIVE_KEY]) ? tile[LIVE_KEY] : {}, key, value);
+  return withOptional(tile, LIVE_KEY, Object.keys(live).length === 0 ? undefined : live);
+}
+
+/** The same for one key of its `with` or `set`. */
+function changePart(tile: WatchPageTile, part: "with" | "set", key: string, value: unknown): WatchPageTile {
+  const live = isJsonObject(tile[LIVE_KEY]) ? tile[LIVE_KEY] : {};
+  const next = withOptional(isJsonObject(live[part]) ? live[part] : {}, key, value);
+  return changeLive(tile, part, Object.keys(next).length === 0 ? undefined : next);
+}
+
+/** Makes the tile a live tile with this face. The entity's own first face is
+ * left out of the JSON, unless only a found role makes it the first; roles and options stay, as a face passes over those
+ * it does not know. A face that is not for the entity changes nothing. */
+export function setLiveFace(document: WatchPagesDocument, pageId: string, tileId: string, faceId: string, entity?: LiveEntity, found: Iterable<string> = []): WatchPagesDocument {
+  const roles = [...found];
+  return editTile(document, pageId, tileId, (tile) => {
+    const face = liveFace(faceId);
+    const own = entity ?? { entity_id: tileEntityId(tile) };
+    if (face === undefined || !liveFaceFits(face, own, roles)) return tile;
+    const written = liveFirstFace(own) === face ? undefined : faceId;
+    return changeLive(withKey(tile, "tileControl", LIVE_CONTROL), "face", written);
+  });
+}
+
+/** What fills a role: a list for one of many, the first for the others. An
+ * empty list on a role of many is written, since it means none; null puts the
+ * role back to what is found by itself. */
+export function setLiveRole(document: WatchPagesDocument, pageId: string, tileId: string, role: LiveRole, entityIds: readonly string[] | null): WatchPagesDocument {
+  return editTile(document, pageId, tileId, (tile) => {
+    const ids = [...new Set((entityIds ?? []).filter((id) => role.domains.includes(tileKind(id))))];
+    const value = entityIds === null ? undefined : role.many ? ids : ids[0];
+    return changePart(tile, "with", role.role, value);
+  });
+}
+
+/** An option's value; null, the default and a value that is none remove it. */
+export function setLiveOption(document: WatchPagesDocument, pageId: string, tileId: string, option: LiveOption, value: LiveValue | null): WatchPagesDocument {
+  return editTile(document, pageId, tileId, (tile) => {
+    const taken = value === null ? undefined : liveOptionAccepts(option, value);
+    const written = taken === undefined || sameValue(taken, option.default) ? undefined : taken;
+    return changePart(tile, "set", option.key, written);
+  });
+}
+
+// ── the pages ────────────────────────────────────────────────────────────
+
+/** What the rules read of a home. */
+export interface LiveHome {
+  entities: readonly (LiveEntity & { area_name?: string })[];
+  /** Areas with a light in them. */
+  rooms: number;
+  /** Whether Home Assistant's Energy settings have a source. */
+  energy: boolean;
+  /** The kinds of device found: `car`, `appliance`. */
+  devices: readonly string[];
+}
+
+function pageFitHolds(fit: LivePageFit, home: LiveHome): boolean {
+  const count = home.entities.filter((entity) =>
+    fit.domains.includes(tileKind(entity.entity_id)) &&
+    (!fit.classes || fit.classes.includes(deviceClass(entity))) &&
+    (!fit.nameWords || liveHasWord(nameText(entity), fit.nameWords)) &&
+    (!fit.outside || (entity.area_name !== undefined && liveHasWord(entity.area_name, LIVE_OUTSIDE_WORDS)))).length;
+  return count >= (fit.least ?? 1);
+}
+
+/** Whether the home has what one line asks. */
+export function liveNeedHolds(need: LivePageNeed, home: LiveHome): boolean {
+  if (need.rooms !== undefined) return home.rooms >= need.rooms;
+  if (need.energy) return home.energy;
+  if (need.device !== undefined) return home.devices.includes(need.device);
+  return (need.any ?? []).some((fit) => pageFitHolds(fit, home));
+}
+
+/** The words of what the home lacks for the page; empty when it can be
+ * offered. */
+export function livePageMissing(page: LivePage, home: LiveHome): string[] {
+  return page.needs.filter((need) => !liveNeedHolds(need, home)).map((need) => need.words);
+}
