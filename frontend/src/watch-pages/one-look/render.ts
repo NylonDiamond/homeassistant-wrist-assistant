@@ -110,14 +110,15 @@ import {
   resolveOneLookLayout,
 } from "./layout.js";
 import { ONE_LOOK_FONT_FAMILIES, ONE_LOOK_OWN_FAMILY, oneLookCssWeight, oneLookMeasurer, oneLookSymbolImage } from "./measurer.js";
-import { type ArrangeAlign, type OneLookArranged, type TileArrange, arrangeHidesText, normalizeTileArrange, oneLookArrangeLayout } from "./arrange.js";
+import { type ArrangeAlign, FLOW_PARTS, type FlowPart, type OneLookArranged, type TileArrange, arrangeHidesText, normalizeTileArrange, oneLookArrangeLayout } from "./arrange.js";
 import type { FlowPlaced } from "./arrange-flow.js";
 import {
   type ControlFlowTile, type FlowText, type OneLookTileFlow,
-  fittedSize, flowCut, flowIconBox, flowReservedState, plainTileFlow, playerFlow, playerSizes, sliderFlow, sliderSizes, stepSizes, stepsFlow, stepWords,
+  fittedSize, flowCut, flowIconBox, flowReservedState, plainTileFlow, playerFlow, playerSizes, sliderFlow, sliderOwnRects, sliderSizes, stepSizes, stepsFlow, stepWords,
 } from "./tile-flow.js";
 import { type OneLookPhotoLight, oneLookGlowColour, oneLookLightPlacement } from "./glow.js";
 import { type OneLookTint, oneLookTintIsWhite, oneLookTintOf, oneLookTintRGB8 } from "./tint.js";
+import { sliderEdge, sliderEdgeCss } from "./slider-edge.js";
 import { NO_STATE, ONE_LOOK_FRACTION_SCALE, type OneLookTextWeight, OneLookTextFitter, type StateFit, type StateLine, type TextMeasurer, glyphAspectOf, glyphExtentOf, measureDesign, oneLookFigureRuns } from "./text.js";
 
 /** Which of a tile's own parts are left undrawn: the glyph (its icon or a
@@ -1794,17 +1795,33 @@ function sliderTile(f: OneLookTileFaceInput, model: OneLookPreviewModel): Templa
   const disc = at.width;
   const symbol = watchControlSymbol(tile, model.icon);
   const { flow, cutout } = model;
-  const words = (ink: OneLookInk, glyph: OneLookInk, shadow: boolean) => flow !== undefined ? flowControlParts(model, flow, input.icons, symbol, s, {
-    name: oneLookInkCss(ink), state: oneLookInkCss(ink), note: oneLookInkCss(ink), icon: glyph,
-    ...(shadow ? { shadow: `;text-shadow:0 ${r2(0.6 * s)}px ${r2(1.2 * s)}px rgba(0, 0, 0, 0.35)` } : {}),
-  }, cutout === undefined ? undefined : (rect) => html`<img class="ol-slider-photo" data-part="icon" src=${cutout.url} alt="" style=${rectCss(rect, s)}>`) : html`
+  // The words and the icon the fill's edge runs through are drawn at full
+  // strength on both sides of it, and its line leaves them out.
+  const rects = flow === undefined
+    ? sliderOwnRects({
+      size: { width: w, height: h }, rowSpan: tileGeometry(tile).rowSpan, style: model.style, device: f.device, name: model.name, symbol,
+      aspect: glyphAspectOf(measurerFor(f.device, input.icons), symbol),
+    }, target, cutout === undefined ? undefined : oneLookCutoutAspect(cutout.aspect), measurerFor(f.device, input.icons))
+    : undefined;
+  const { crossed, edge } = sliderEdge({ width: w, height: h }, level, FLOW_PARTS.flatMap((part) => {
+    const rect = rects === undefined ? flow?.layout.parts[part]?.rect : rects[part];
+    return rect === undefined ? [] : [{ part, rect }];
+  }));
+  const whole = pale ? [] : crossed;
+  const words = (dim: OneLookInk, plain: OneLookInk, shadow: boolean, full = dim) => {
+    const inkOf = (part: FlowPart) => (whole.includes(part) ? full : part === "icon" ? plain : dim);
+    const under = shadow ? `;text-shadow:0 ${r2(0.6 * s)}px ${r2(1.2 * s)}px rgba(0, 0, 0, 0.35)` : "";
+    return flow !== undefined ? flowControlParts(model, flow, input.icons, symbol, s, {
+      name: oneLookInkCss(inkOf("name")), state: oneLookInkCss(inkOf("state")), note: oneLookInkCss(inkOf("note")), icon: inkOf("icon"), shadow: under,
+    }, cutout === undefined ? undefined : (rect) => html`<img class="ol-slider-photo" data-part="icon" src=${cutout.url} alt="" style=${rectCss(rect, s)}>`) : html`
     ${model.cutout !== undefined
       ? html`<img class="ol-slider-photo" src=${model.cutout.url} alt="" style=${rectCss({ x: (w - box) / 2, y: h * 0.1, width: box, height: box }, s)}>`
-      : glyphMark(input.icons, symbol, box, { x: (w - box) / 2, y: h * 0.08 }, glyph, s, false)}
-    <span class="ol-slider-words" style=${`bottom:${r2(h * 0.08 * s)}px;color:${oneLookInkCss(ink)}${shadow ? `;text-shadow:0 ${r2(0.6 * s)}px ${r2(1.2 * s)}px rgba(0, 0, 0, 0.35)` : ""}`}>
+      : glyphMark(input.icons, symbol, box, { x: (w - box) / 2, y: h * 0.08 }, inkOf("icon"), s, false)}
+    <span class="ol-slider-words" style=${`bottom:${r2(h * 0.08 * s)}px;color:${oneLookInkCss(inkOf("state"))}${under}`}>
       <b style=${`font:${lit ? 600 : 400} ${r2(value * s)}px/1.2 ${ONE_LOOK_OWN_FAMILY}`}>${target.words}</b>
-      ${model.name === "" ? nothing : html`<span style=${`font:500 ${r2(9 * s)}px/1.25 ${ONE_LOOK_OWN_FAMILY}`}>${model.name}</span>`}
+      ${model.name === "" ? nothing : html`<span style=${`font:500 ${r2(9 * s)}px/1.25 ${ONE_LOOK_OWN_FAMILY};color:${oneLookInkCss(inkOf("name"))}`}>${model.name}</span>`}
     </span>`;
+  };
   // A player that is on keeps a play and pause button (`TileSliderRules.playButton`).
   const button = (ink: OneLookInk) => target.playing === undefined ? nothing : html`
     <span class="ol-acc" data-accessory="playPause" style=${`${rectCss(at, s)};background:${oneLookInkCss({ rgb: ink.rgb, opacity: 0.2 })}`}></span>
@@ -1815,9 +1832,9 @@ function sliderTile(f: OneLookTileFaceInput, model: OneLookPreviewModel): Templa
     style=${`${f.box}border-radius:${r2(radius * s)}px;background:${ground}${fade < 1 ? `;opacity:${fade}` : ""}`} title=${f.hint ?? nothing}>
     ${glassLayers(palette, radius, s)}
     ${off.decorated ? tileUnderlay(tile, input, lit, { width: f.width, height: f.height }, s) : nothing}
-    <span class="ol-content">${words(lit ? palette.ink : palette.ink2, lit ? { rgb: hue, opacity: 1 } : palette.ink2, false)}${button(palette.ink)}</span>
+    <span class="ol-content">${words(lit ? palette.ink : palette.ink2, lit ? { rgb: hue, opacity: 1 } : palette.ink2, false, { rgb: [255, 255, 255], opacity: 1 })}${button(palette.ink)}</span>
     ${level === 0 ? nothing : html`<span class="ol-layer ol-slider-light" style=${`clip-path:inset(${cut}% 0 0 0);background:linear-gradient(${oneLookHex(oneLookMix(hue, [255, 255, 255], 0.14))}, ${oneLookHex(foot)})`}>${words(onLight, onLight, !pale)}${button(onLight)}</span>
-      ${level < 100 ? html`<span class="ol-slider-edge" style=${`top:${cut}%;height:${r2(0.8 * s)}px`}></span>` : nothing}`}
+      ${edge.map((piece) => html`<span class="ol-slider-edge" style=${`top:${cut}%;height:${r2(0.8 * s)}px;left:${r2(piece.from * s)}px;width:${r2((piece.to - piece.from) * s)}px;background:${sliderEdgeCss(piece, w, s, "rgba(255, 255, 255, 0.55)")}`}></span>`)}`}
     <span class="ol-rim" style=${`padding:${r2(oneLookMetrics(off.device).rim * s)}px;background:${oneLookRimCss(palette.rimOpacity)}`}></span>
     ${borderLayer(off, f, lit, radius)}
   </div>`;

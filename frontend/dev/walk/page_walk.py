@@ -362,6 +362,27 @@ def parts(e: Editor) -> None:
     e.say(e.stored() == page, "undo of the parts is not the first page")
 
 
+def slider_edge(e: Editor) -> None:
+    """The bright edge of a slider's fill never runs through its words."""
+    e.at(".pb-btn[data-tray=look]").click()
+    e.wait()
+    e.at(".pb-look[data-look=sliders]").click()
+    e.wait(400)
+    e.at(".pb-btn[data-tray=look]").click()
+    e.page.mouse.move(4, 4)
+    lights = [t["entity"] for t in e.js("w.tiles()") if t["entity"].startswith("light.")]
+    for n, first in enumerate((10, 40, 70)):
+        for i, light in enumerate(lights):
+            e.js("(() => { const s = window.__harness.hass().states; s[a[0]] = { ...s[a[0]], state: 'on', attributes: { ...s[a[0]].attributes, brightness: Math.round(a[1] * 2.55) } }; })()", [light, first + i * 6])
+        e.wait(900)
+        e.shot(f"levels from {first}")
+        for tile in e.js("""[...w.r().querySelectorAll('.pe-screen [data-ol-mode=slider]')].map((t) => {
+          const words = [...t.querySelectorAll('.ol-slider-words > *, .ol-flow, .ol-glyph')].map((x) => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect(); }).filter((r) => r.width > 0);
+          const bad = [...t.querySelectorAll('.ol-slider-edge')].map((x) => x.getBoundingClientRect()).filter((l) => words.some((r) => l.top < r.bottom && l.bottom > r.top && l.left < r.right && l.right > r.left));
+          return [t.textContent.replace(/\\s+/g, ' ').trim(), bad.length]; })"""):
+            e.say(tile[1] == 0, f"the edge runs through {tile[0]!r}")
+
+
 def levels(e: Editor) -> None:
     page = e.stored()
     e.pick(CEILING)
@@ -640,7 +661,7 @@ def open_sheet(e: Editor) -> None:
         e.wait(450)
 
 
-WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page, new_page_rows]
+WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, slider_edge, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page, new_page_rows]
 # The walks that open another page than Lounge, or the Pages tab.
 OPENS = {"special_tiles": {"iphone": "page=iPhone extras", "watch": "page=Special tiles"}, "auto_page": {"watch": "page=Openings"}, "new_page": {"iphone": "board"}, "new_page_rows": {"iphone": "board"}}
 SEES = {"new_page": "wa-all-pages button", "new_page_rows": "wa-all-pages button", "auto_page": "wa-page-editor .pe-canvas"}
