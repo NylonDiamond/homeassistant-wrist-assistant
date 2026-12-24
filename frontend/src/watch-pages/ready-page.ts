@@ -3,7 +3,8 @@
 // `ready_page/build`), so the panel's New page and the iPhone's make the same
 // one. Each tile then takes what this panel's own Add tile writes for its
 // entity (`dressReadyPage`), so a kind with keys of its own has them.
-// Contract: app repo docs/ready_made_pages_2026-12.md.
+// Contract: app repo docs/ready_made_pages_2026-12.md. The thirteen pages of
+// live tiles come the same way (`live_pages.py`, capability `live_pages`).
 
 import type { HassLike } from "../ha-api.js";
 import type { DeviceKind } from "../library/client.js";
@@ -19,21 +20,48 @@ export interface ReadySpeaker {
   on: boolean;
 }
 
+/** One of the pages of live tiles, and whether this home can fill it. */
+export interface ReadyLivePage {
+  kind: string;
+  name: string;
+  /** The page's SF Symbol. */
+  icon: string;
+  line: string;
+  ready: boolean;
+  /** Why the home cannot fill it, in a few words. */
+  why?: string;
+  /** What to ask first when the home has more than one, the best guess
+   * first; the answer goes in `send` (for `entity_ids` a list of one). */
+  ask?: {
+    what: "room" | "tv" | "car";
+    words: string;
+    send: "area_id" | "entity_ids";
+    options: { id: string; name: string }[];
+  };
+}
+
 /** What `ready_page/choices` answers. */
 export interface ReadyChoices {
   rooms: { id: string; name: string; count: number }[];
   speakers: ReadySpeaker[];
+  /** From an integration with the capability `live_pages`. */
+  pages?: ReadyLivePage[];
 }
 
 /** What `ready_page/build` is asked. */
 export interface ReadyPageAsk {
-  kind: "room" | "music";
+  /** Or the `kind` of one of `ReadyChoices.pages`. */
+  kind: "room" | "music" | (string & {});
   page_id: string;
   name: string;
   area_id?: string;
-  entity_ids: string[];
+  /** Left out for a page of live tiles that asked nothing, or a room. */
+  entity_ids?: string[];
   /** The kind of device it is laid out for: a watch's screen has fewer rows. */
   device_kind: DeviceKind;
+  /** Every device the page is for draws live tiles (`live-tiles.ts`): a room
+   * is made of them, and the pages of live tiles can be asked for. */
+  live?: boolean;
 }
 
 export async function fetchReadyChoices(hass: Pick<HassLike, "connection">): Promise<ReadyChoices> {
@@ -44,9 +72,9 @@ export async function fetchReadyPage(hass: Pick<HassLike, "connection">, ask: Re
   return (await hass.connection.sendMessagePromise<{ page: WatchPage }>({ type: `${WS}/build`, ...ask })).page;
 }
 
-/** The keys that are the layout's: the tile's place, its short name and what
- * it is under the finger. */
-const LAYOUT_KEYS = ["id", "gridCol", "gridRow", "colSpan", "rowSpan", "customLabel", "tileControl"] as const;
+/** The keys that are the layout's: the tile's place, its short name, what it
+ * is under the finger, and a live tile's face, things and options. */
+const LAYOUT_KEYS = ["id", "gridCol", "gridRow", "colSpan", "rowSpan", "customLabel", "tileControl", "live"] as const;
 
 /** The page with each entity's tile as Add tile makes it, at the place, with
  * the name and the control the layout gave it. The Music and template tiles
