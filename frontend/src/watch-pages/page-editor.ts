@@ -3116,7 +3116,7 @@ export class WaPageEditor extends LitElement {
         ${label === "" ? nothing : html`<span class="pb-l">${label}</span>`}<span class="pb-v">${now}</span>${changed ? html`<i class="ff-dot" title="Not the default" aria-label="changed"></i>` : nothing}
         <span class="pb-ch" aria-hidden="true">${uiIcon("down")}</span></button>`;
     const editable = this.editableTilePage(page);
-    const look = editable ? pageLookOf(page, this.hass?.states) : undefined;
+    const look = editable ? pageLookOf(this.storedPage() ?? page, this.hass?.states) : undefined;
     const one = fitsOnScreen(page, this.previewKind);
     const inMore = watchPageSectionChanged(page, "page") || watchPageSectionChanged(page, "background") || watchPageSectionChanged(page, "title");
     const seg = (on: boolean, label: string, title: string) => html`<button type="button" role="radio" class=${one === on ? "on" : ""} aria-checked=${one === on ? "true" : "false"} title=${title}
@@ -3179,7 +3179,7 @@ export class WaPageEditor extends LitElement {
    * the page in it on the stage; a press keeps it. */
   private renderLookTray(page: WatchPage, host: WatchPagesEditorHost): TemplateResult {
     const states = this.hass?.states;
-    const now = pageLookOf(page, states);
+    const now = pageLookOf(this.storedPage() ?? page, states);
     const pages = watchPagesOf(this.contextPages(host.document));
     const screen = this.screenOf(this.pictureOwnerOf(this.previewKind));
     const id = watchPageId(page);

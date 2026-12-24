@@ -49,12 +49,12 @@ describe("tiles on another page", () => {
   });
 
   it("leave out, by name, one the page may hold only once and has", () => {
-    const assist = (id: string) => tile(id, "assist.assist", 0, 0, 4, 2, { customLabel: "Assist" });
-    const made = tilesToPage(page("H", [assist("A"), tile("B", "light.b", 4, 0)]), ["A", "B"], page("T", [assist("Z")]), "watch", "move", options);
-    if (made.leftOut.length > 0) {
-      expect(made.leftOut).toEqual(["Assist"]);
-      expect(made.went).toEqual(["B"]);
-    } else expect(made.went).toEqual(["A", "B"]);
+    const map = (id: string) => tile(id, "home_map.7B1E0C2A", 0, 0, 4, 2);
+    const nameOf = () => "Home map";
+    const made = tilesToPage(page("H", [map("A"), tile("B", "light.b", 4, 0)]), ["A", "B"], page("T", [map("Z")]), "iphone", "move", { ...options, nameOf });
+    expect(made.leftOut).toEqual(["Home map"]);
+    expect(made.went).toEqual(["B"]);
+    expect(made.page.items).toHaveLength(2);
   });
 
   it("take their group along when all of it goes", () => {

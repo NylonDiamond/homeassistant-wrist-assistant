@@ -735,11 +735,11 @@ describe("the page bar", () => {
     const e = editor();
     e.el.pageTray = "look";
     const text = flat(e.call("renderPageBar", e.page(), []));
-    expect([...text.matchAll(/data-look=(\w+) aria-checked=(\w+)/g)].map((m) => [m[1], m[2]])).toEqual([["sliders", "false"], ["buttons", "true"], ["calm", "false"]]);
+    expect([...text.matchAll(/data-look=(\w+) aria-checked=(\w+)/g)].map((m) => [m[1], m[2]])).toEqual([["sliders", "false"], ["buttons", "true"], ["cards", "false"], ["big", "false"], ["glow", "false"], ["calm", "false"]]);
     e.moves.look("color");
     expect(e.page().useGradientColors).toBe(true);
     expect(flat(e.call("renderPageBar", e.page(), []))).toContain(`<span class="pb-l">Look</span><span class="pb-v">Color</span>`);
-    expect([...flat(e.call("renderPageBar", e.page(), [])).matchAll(/data-look=(\w+) aria-checked=(\w+)/g)].map((m) => [m[1], m[2]])).toEqual([["sliders", "false"], ["buttons", "false"], ["color", "true"], ["calm", "false"]]);
+    expect([...flat(e.call("renderPageBar", e.page(), [])).matchAll(/data-look=(\w+) aria-checked=(\w+)/g)].map((m) => [m[1], m[2]])).toEqual([["sliders", "false"], ["buttons", "false"], ["cards", "false"], ["big", "false"], ["glow", "false"], ["color", "true"], ["calm", "false"]]);
     e.draft().undo();
     expect(e.draft().canUndo).toBe(false);
   });
