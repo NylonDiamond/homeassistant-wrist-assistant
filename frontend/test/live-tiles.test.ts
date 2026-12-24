@@ -281,6 +281,7 @@ describe("the pages a home can fill", () => {
     expect(missing("climate", home([entity("sensor.a", "temperature")]))).toHaveLength(1);
     expect(missing("climate", home([entity("sensor.a", "temperature"), entity("sensor.b", "temperature")]))).toEqual([]);
     expect(missing("outside", home([{ ...entity("light.a"), area_name: "Back yard" }]))).toEqual([]);
+    for (const area_name of ["Backyard", "Deck", "Front Lawn", "Pool"]) expect(missing("outside", home([{ ...entity("light.a"), area_name }])), area_name).toEqual([]);
     expect(missing("outside", home([{ ...entity("light.a"), area_name: "Kitchen" }]))).toHaveLength(1);
     expect(missing("energy", home([], { energy: true }))).toEqual([]);
     expect(missing("car", home([], { devices: ["car"] }))).toEqual([]);

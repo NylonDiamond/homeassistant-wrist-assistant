@@ -532,6 +532,13 @@ def test_a_very_big_home_stops_at_the_caps(lib) -> None:
     assert len(of("night", "iphone", "routine")[0]["live"]["with"]["lights"]) == 32 * 5
 
 
+@pytest.mark.parametrize("name", ["Backyard", "Deck", "Front Lawn", "Pool"])
+def test_an_area_around_the_house_is_outside(lib, name: str) -> None:
+    home = _of(lib, thing("light.a", "Lamp", "a"), areas=[{"id": "a", "name": name, "floor_id": None}])
+    assert home.is_outside("a")
+    assert next(page for page in lib.pages.page_choices(home) if page["kind"] == "outside")["ready"]
+
+
 def test_outside_is_offered_for_an_awning_and_not_for_the_gas(lib) -> None:
     areas = [{"id": "terrace", "name": "Terrace"}]
     awning = _of(lib, thing("cover.a", "Awning", "terrace", device_class="awning"), areas=areas)

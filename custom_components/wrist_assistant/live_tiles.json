@@ -3442,6 +3442,6 @@
       "fills": "The car you add, its doors and heating, your garage and the weather at home."
     }
   ],
-  "outsideWords": ["outside", "outdoor", "garden", "yard", "porch", "patio", "driveway", "balcony", "terrace", "garage"],
+  "outsideWords": ["outside", "outdoor", "garden", "yard", "backyard", "porch", "patio", "deck", "lawn", "pool", "driveway", "balcony", "terrace", "garage"],
   "pageNeeds": "A page is offered when the home has every line of needs. A line holds when one of any holds: least (1 when absent) entities of its domains, and with classes only those device classes, with nameWords only those with such a word, with outside only those in an outside area. rooms: that many areas with a light. energy: Energy is set up. device: one device that looks like it (car: a battery or fuel sensor with a range, odometer, lock or place on the same device; appliance: the words of the appliance face). An outside area has one of outsideWords in its name. better only fills more tiles. faces are in the order of the mock; what the home lacks is left out and the rows close."
 }

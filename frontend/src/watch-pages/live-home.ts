@@ -105,8 +105,25 @@ export function liveRoleEntities(hass: HassLike | undefined, tile: WatchPageTile
   const picked = readLive(tile).with[role.role];
   if (picked !== undefined) return { ids: picked, picked: true };
   const places = livePlacesOf(hass, tile, face);
+  if (face.id === "lock" && role.role === "door") {
+    const door = doorWords(liveEntityOf(hass, tileEntityId(tile)));
+    const beside = places.area?.filter((entity) => door.length > 0 && door.every((word) => doorWords(entity).includes(word)));
+    return { ids: liveRoleFound(role, { device: places.device, area: beside }), picked: false };
+  }
   const own = role.role === "temperature" && role.find.includes("area") ? { area: places.area?.filter((entity) => !liveIsOfThing(entity)) } : places;
   return { ids: liveRoleFound(role, own), picked: false };
+}
+
+/** The words that say nothing about which door it is. */
+const ANY_DOOR: ReadonlySet<string> = new Set(["door", "lock", "smart", "deadbolt", "bolt", "the", "sensor", "contact", "opening", "gate", "garage"]);
+
+/** Which door it is, by its name: "front" of "Front Door Lock", and nothing of
+ * "Garage Door". A sensor of the same room is this door's only when it has all
+ * of these words: the wrong one would say the garage is open when the door to
+ * the house is. The app has the same words (`LiveDoor.sensor`). */
+function doorWords(entity: LiveEntity): string[] {
+  const name = entity.attributes?.friendly_name;
+  return (typeof name === "string" ? name.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [] : []).filter((word) => !ANY_DOOR.has(word));
 }
 
 /** The things in a room whose temperature is not the room's. The app has the

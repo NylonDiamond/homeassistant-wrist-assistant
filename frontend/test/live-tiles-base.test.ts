@@ -176,6 +176,20 @@ describe("what a role finds", () => {
     expect(liveRoleEntities(home([freezer, { ...e("sensor.kitchen_temperature", "70", warm), area: "kitchen" }]), kitchen, room, role).ids).toEqual(["sensor.kitchen_temperature"]);
     expect(liveRoleEntities(home([freezer]), kitchen, room, role).ids).toEqual([]);
   });
+
+  it("gives a garage or a lock the sensor of its own door, never one beside it", () => {
+    const face = liveFace("lock")!;
+    const role = face.with.find((r) => r.role === "door")!;
+    const door = (id: string, name: string, more = {}) => ({ ...e(`binary_sensor.${id}`, "off", { device_class: "door", friendly_name: name }), area: "garage", ...more });
+    const found = (entityId: string, name: string, ...beside: ReturnType<typeof door>[]) =>
+      liveRoleEntities(home([{ ...e(entityId, "closed", { friendly_name: name, device_class: "garage" }), area: "garage", device: "d1" }, ...beside]), live(entityId, { face: "lock" }), face, role).ids;
+    const side = door("side", "Side Door");
+    expect(found("cover.garage", "Garage Door", side, door("entry", "Garage Entry Door"))).toEqual([]);
+    expect(found("cover.left", "Left Garage Door", side, door("right", "Right Garage Door"), door("left", "Left Garage Door Sensor"))).toEqual(["binary_sensor.left"]);
+    expect(found("lock.front", "Front Door Lock", side, door("front", "Front Door"))).toEqual(["binary_sensor.front"]);
+    // One of its own device is its own, whatever it is called.
+    expect(found("cover.garage", "Garage Door", side, door("tilt", "Tilt", { device: "d1" }))).toEqual(["binary_sensor.tilt"]);
+  });
 });
 
 describe("page looks", () => {
