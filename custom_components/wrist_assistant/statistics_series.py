@@ -180,7 +180,19 @@ def fill_series(
     limit: int = MAX_POINTS,
     gaps: bool = False,
 ) -> list[float | None]:
-    """Statistics rows as an evenly spaced series, oldest first.
+    """The values of :func:`fill_timed`, without their times."""
+    return [value for _, value in fill_timed(rows, period_seconds, stat_type, limit, gaps)]
+
+
+def fill_timed(
+    rows: list[Any],
+    period_seconds: int,
+    stat_type: str,
+    limit: int = MAX_POINTS,
+    gaps: bool = False,
+) -> list[tuple[float, float | None]]:
+    """Statistics rows as an evenly spaced series, oldest first, each value
+    with the start of its period.
 
     With `gaps` on, nothing is filled: a missing period between rows and a row
     whose value is `None` both come back as `None`, a hole, for every stat
@@ -228,7 +240,7 @@ def fill_series(
         ordered.append((start, _as_number(value)))
     ordered.sort(key=lambda item: item[0])
 
-    out: list[float | None] = []
+    out: list[tuple[float, float | None]] = []
     carried: float | None = None
     previous: float | None = None
 
@@ -241,30 +253,45 @@ def fill_series(
                 # Capped at `limit` because a year-long hole would otherwise
                 # build a list whose newest `limit` values are all this
                 # filler anyway.
-                missing = min(int(round(gap / period_seconds)) - 1, limit)
-                if gaps:
-                    if carried is not None:
-                        out.extend([None] * max(0, missing))
-                else:
-                    filler = 0.0 if zero_fills else carried
-                    if filler is not None:
-                        out.extend([filler] * max(0, missing))
+                periods = int(round(gap / period_seconds))
+                missing = min(periods - 1, limit)
+                filler = None if gaps else 0.0 if zero_fills else carried
+                if carried is not None if gaps else filler is not None:
+                    # Up to this row, spread over the hole: a day is an hour
+                    # longer or shorter when the clocks change.
+                    out.extend(
+                        (start - gap * back / periods, filler) for back in range(missing, 0, -1)
+                    )
         previous = start
 
         if value is None:
             if gaps:
                 if carried is not None:
-                    out.append(None)
+                    out.append((start, None))
                 continue
             filler = 0.0 if zero_fills else carried
             if filler is not None:
-                out.append(filler)
+                out.append((start, filler))
             continue
 
         carried = value
-        out.append(value)
+        out.append((start, value))
 
     return out[-limit:]
+
+
+def series_start(timed: list[tuple[float, float | None]], period: str) -> int | None:
+    """When the first value's period began, in unix seconds, for a series with
+    one value for every period from there on. None for an empty one, and for
+    months with one left out, which :func:`fill_timed` does not fill."""
+    if not timed:
+        return None
+    first = timed[0][0]
+    if period == PERIOD_MONTH:
+        # A month is 28 to 31 days, so the count says whether one is missing.
+        if round((timed[-1][0] - first) / (30.44 * 86400)) != len(timed) - 1:
+            return None
+    return int(first)
 
 
 async def async_statistics_series(
@@ -276,7 +303,21 @@ async def async_statistics_series(
     now: datetime | None = None,
     gaps: bool = False,
 ) -> str:
-    """Fetch one entity's long-term statistics. Returns the wire string.
+    """The wire string of :func:`async_statistics_read`."""
+    return (await async_statistics_read(hass, entity_id, minutes, period, stat_type, now, gaps))[0]
+
+
+async def async_statistics_read(
+    hass: HomeAssistant,
+    entity_id: str,
+    minutes: int,
+    period: str,
+    stat_type: str,
+    now: datetime | None = None,
+    gaps: bool = False,
+) -> tuple[str, int | None]:
+    """Fetch one entity's long-term statistics. Returns the wire string and
+    :func:`series_start`.
 
     `gaps` writes missing periods and `None` rows as empty tokens instead of
     filling them. See `fill_series`.
@@ -330,6 +371,5 @@ async def async_statistics_series(
         raise StatisticsSeriesError(str(err)) from err
 
     rows = rows_by_id.get(entity_id, []) or []
-    return series_to_string(
-        fill_series(rows, PERIOD_SECONDS[period], stat_type, gaps=gaps)
-    )
+    timed = fill_timed(rows, PERIOD_SECONDS[period], stat_type, gaps=gaps)
+    return series_to_string([value for _, value in timed]), series_start(timed, period)

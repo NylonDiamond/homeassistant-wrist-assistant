@@ -329,3 +329,36 @@ def test_gaps_off_is_unchanged():
     rows = [row(0, change=0.4), row(1, change=None), row(3, change=0.9)]
     assert fill_series(rows, HOUR, "change") == [0.4, 0, 0, 0.9]
     assert fill_series(rows, HOUR, "change", gaps=False) == [0.4, 0, 0, 0.9]
+
+
+# --- start: the time of the first token -----------------------------------
+
+
+def start_of(rows, period="hour", stat="change", **more):
+    seconds = PERIOD_SECONDS[period]
+    timed = statistics_series.fill_timed(rows, seconds, stat, gaps=True, **more)
+    return statistics_series.series_start(timed, period), len(timed)
+
+
+def test_the_start_is_the_first_token_s_period():
+    rows = [row(0, change=None), row(2, change=0.4), row(3, change=0.9), row(6, change=1.0)]
+    assert start_of(rows) == (int(START + 2 * HOUR), 5)
+    # The oldest are shed: what is left may begin with a hole.
+    assert start_of(rows, limit=3) == (int(START + 4 * HOUR), 3)
+    assert start_of([]) == (None, 0)
+
+
+def test_the_start_of_days_stands_where_the_clocks_change():
+    # Midnight in a home that loses an hour between the two rows.
+    rows = [{"start": START, "change": 1.0}, {"start": START + 71 * HOUR, "change": 1.0}]
+    timed = statistics_series.fill_timed(rows, PERIOD_SECONDS["day"], "change", gaps=True)
+    assert [value for _, value in timed] == [1, None, None, 1]
+    assert timed[-1][0] == START + 71 * HOUR
+
+
+def test_months_have_a_start_only_when_none_is_missing():
+    month = lambda m: {"start": datetime(2026, m, 1, tzinfo=timezone.utc).timestamp(), "change": 1.0}  # noqa: E731
+    whole = [month(m) for m in range(1, 13)]
+    assert start_of(whole, "month") == (int(whole[0]["start"]), 12)
+    assert start_of(whole[:3] + whole[4:], "month") == (None, 11)
+    assert start_of(whole[1:2], "month") == (int(whole[1]["start"]), 1)

@@ -57,10 +57,12 @@ from .const import (
     DEVICE_TAB_CAPABILITY,
     ROOM_TAB_CAPABILITY,
     HOUSE_SWEEP_CAPABILITY,
+    ENERGY_SETTINGS_CAPABILITY,
     HOUSE_LOCKUP_CAPABILITY,
     HOME_CHECK_CAPABILITY,
     LIVE_PAGES_CAPABILITY,
     LIVE_WATTS_CAPABILITY,
+    WHOLE_ENTITIES_CAPABILITY,
     COMFORT_CHART_CAPABILITY,
     VACUUM_VIEW_CAPABILITY,
     DOORBELL_CAPABILITY,
@@ -1382,6 +1384,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.register_capability(READY_PAGES_CAPABILITY)
     # Live tiles are kept, copied and made (live_tiles.py).
     coordinator.register_capability(LIVE_TILES_CAPABILITY)
+    # A poll asks for the entities of live tiles with every attribute.
+    coordinator.register_capability(WHOLE_ENTITIES_CAPABILITY)
     # The pages of live tiles (live_pages.py), asked for with the same ops.
     coordinator.register_capability(LIVE_PAGES_CAPABILITY)
     # A page is for a watch or for an iPhone, never both (library.py). An app
@@ -1488,6 +1492,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.attach_live_watts(live_watts)
     entry.async_on_unload(live_watts.async_start())
     coordinator.register_capability(LIVE_WATTS_CAPABILITY)
+    # Energy settings (energy_settings.py): read when a device asks.
+    coordinator.register_capability(ENERGY_SETTINGS_CAPABILITY)
     # Comfort (comfort.py): a thermostat's chart and its open door warning.
     # A paused thermostat goes back on when its door closes, so the pauses
     # are loaded and watched from setup on.

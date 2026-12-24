@@ -61,6 +61,8 @@ _NAMES = {
     "DELTA_MAX_TEMPLATE_CHARS",
     "DELTA_MAX_SUMMARY_ENTITIES",
     "DELTA_MAX_CUSTOM_ENTITIES",
+    "DELTA_MAX_WHOLE_ENTITIES",
+    "_readable_whole",
     "_DELTA_TOKEN_MAX_CHARS",
 }
 
@@ -355,3 +357,38 @@ def test_a_stranger_s_poll_is_refused_before_its_body_is_read(delta) -> None:
     assert reply.status == 401
     assert delta.reads == []
     assert delta.coordinator.polls == []
+
+
+def _reader(monkeypatch, delta, hidden: set[str] | None) -> None:
+    """The device's user may read all but ``hidden``; None: no such user."""
+    consts = types.ModuleType("homeassistant.auth.permissions.const")
+    consts.POLICY_READ = "read"
+    for name in ("homeassistant", "homeassistant.auth", "homeassistant.auth.permissions"):
+        monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+    monkeypatch.setitem(sys.modules, consts.__name__, consts)
+
+    async def async_get_user(user_id: str) -> Any:
+        assert user_id == "alice"
+        if hidden is None:
+            return None
+        return types.SimpleNamespace(
+            permissions=types.SimpleNamespace(check_entity=lambda eid, policy: policy == "read" and eid not in hidden)
+        )
+
+    delta.view._hass.auth = types.SimpleNamespace(async_get_user=async_get_user)
+
+
+def test_whole_entities_are_those_the_user_may_read_and_at_most_300(delta, monkeypatch) -> None:
+    _reader(monkeypatch, delta, {"lock.safe"})
+    _poll(delta, WATCH, whole_entities=["sensor.a", "lock.safe", 7, ""])
+    _poll(delta, WATCH, whole_entities=[f"sensor.n{n}" for n in range(400)])
+    _reader(monkeypatch, delta, None)
+    _poll(delta, WATCH, whole_entities=["sensor.a"])
+    # Absent or no list: none. Without the entities: neither moves.
+    _poll(delta, WATCH)
+    _poll(delta, WATCH, whole_entities="sensor.a")
+    _poll(delta, WATCH, entities=None, whole_entities=["sensor.a"])
+    polls = [poll["whole_entities"] for poll in delta.coordinator.polls]
+    assert polls[0] == ["sensor.a"]
+    assert len(polls[1]) == 300
+    assert polls[2:] == [[], None, None, None]
