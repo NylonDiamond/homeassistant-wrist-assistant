@@ -104,6 +104,8 @@ import { renderLibraryWaitOuts } from "../move-wait-out.js";
 import { type LinkDevice, hasBothKinds, kindWord, linkDevicesOf, pictureOwnerId } from "./devices.js";
 import { renderPageRowPicture } from "../library/row-picture.js";
 import { copyToKindLabel, otherKind } from "./copy-to-kind.js";
+import { ToPageDialog, renderGoMenu } from "./to-page-dialog.js";
+import { type TilesGone, type TilesTrip, type ToPageAct, toPageSaid } from "./to-page.js";
 import { entityGone, renderGoneCard } from "./gone-tiles.js";
 import { PAGE_VERSIONS_WORDS, PageVersionsDialog } from "./page-versions.js";
 import { CopyToKindDialogs } from "./copy-to-kind-dialog.js";
@@ -273,7 +275,7 @@ import { type AddDrag, type Gesture, EditorGestures, gesturePage } from "./edito
 import { EditorMoves, type StageToast } from "./editor-moves.js";
 import type { MovePage } from "./page-moves.js";
 import type { SettingMoves } from "./page-moving.js";
-import { MOVE_ARROWS, type OpenSpot, type PlannedMove, moveChanges } from "./page-moving.js";
+import { MOVE_ARROWS, type OpenSpot, type PlannedMove, moveChanges, pageScreenRows } from "./page-moving.js";
 import { PAGE_LOOKS, type PageLook, pageLookOf, pageLooksOffered, withPageLook } from "./page-looks.js";
 import { markFrames, fitBarDevices, renderStage, setWholePage, renderStageTools, editStage, renderStageHeadParts } from "./editor-stage.js";
 import { EditorContext } from "./editor-context.js";
@@ -638,6 +640,8 @@ export class WaPageEditor extends LitElement {
   stageFit = new StageFitWatch(this, ".pe-stage-body", () => this.stageScale, () => this.stageDrawing(), () => this.gesture !== undefined);
   /** The top bar's ··· menu is open. */
   @state() topMenuOpen = false;
+  /** Copy or move, in the tile's foot and with several picked. */
+  @state() goMenuOpen = false;
   /** The menu under Saved is open. */
   @state() saveMenuOpen = false;
   /** Make a copy's dialog, open on the page (`make-copy.ts`). */
@@ -2151,11 +2155,12 @@ export class WaPageEditor extends LitElement {
   /** A press anywhere outside an open menu (the page picker's popover, or
    * the top bar's ···) closes it. */
   private onWindowPointerDown = (e: PointerEvent): void => {
-    if (!this.pickerOpen && !this.topMenuOpen && !this.saveMenuOpen) return;
+    if (!this.pickerOpen && !this.topMenuOpen && !this.saveMenuOpen && !this.goMenuOpen) return;
     const path = e.composedPath();
     const within = (...names: string[]) => path.some((n) => n instanceof HTMLElement && names.some((c) => n.classList.contains(c)));
     if (this.pickerOpen && !within("pe-pp-wrap")) this.closePicker(false);
     if (this.topMenuOpen && !within("pe-top-menu")) this.topMenuOpen = false;
+    if (this.goMenuOpen && !within("pe-go-menu")) this.goMenuOpen = false;
     if (this.saveMenuOpen && !within("pe-sv-w")) this.saveMenuOpen = false;
   };
 
@@ -2240,6 +2245,7 @@ export class WaPageEditor extends LitElement {
       })}
       ${this.copyKind.render()}
       ${this.versions.render()}
+      ${this.toPage.render()}
     `;
   }
 
@@ -2295,6 +2301,48 @@ export class WaPageEditor extends LitElement {
     const entry = this.entry;
     if (entry === undefined || !this.hasVersions) return;
     this.saves.go(() => void this.versions.openPage({ id: entry.id, name: entry.name, kind: this.previewKind }));
+  }
+
+  /** Copy to page and Move to page (`to-page-dialog.ts`). */
+  private readonly toPage = new ToPageDialog(this, () => ({
+    store: this.lib.store, library: this.lib.library, devices: this.linkDevices, admin: this.hass?.user?.is_admin !== false, hereId: this.entry?.id ?? "",
+    rowsOf: (page) => pageScreenRows(this.previewInput(page, [page], this.screenOf(this.pictureOwnerOf(this.previewKind), page), 1), page),
+    ...(this.hass?.states === undefined ? {} : { states: this.hass.states }),
+    nameOf: (tile) => this.tileShownName(tile),
+    flush: () => flushPageEdits(),
+    done: (act, trip, gone) => this.tilesWent(act, trip, gone),
+  }));
+
+  /** The tiles are on the other page: a move takes them off here now, as one
+   * step whose undo takes them off there too. */
+  private tilesWent(act: ToPageAct, trip: TilesTrip, gone: TilesGone): void {
+    const said = (why: string | undefined) => { if (why !== undefined) this.note = { kind: "err", text: `${gone.pageName} was not changed back. ${why}` }; };
+    const draft = this.draft;
+    const go = { label: "Go to page", run: () => this.openPickedPage(trip.itemId) };
+    if (act === "copy") {
+      this.moves.toast(toPageSaid(act, gone), go, { label: "Undo", run: () => void trip.back().then(said) });
+      return;
+    }
+    if (draft === undefined || !this.moves.takeOff(gone.went)) {
+      this.note = { kind: "warn", text: `The tiles are on ${gone.pageName} now, and still here too.` };
+      return;
+    }
+    draft.alongside({
+      back: () => void trip.back().then(said),
+      again: () => void trip.go().then((again) => { if (typeof again === "string") this.note = { kind: "err", text: `Not moved to ${gone.pageName} again. ${again}` }; }),
+    });
+    this.moves.toast(toPageSaid(act, gone), go, { label: "Undo", run: () => this.undo() });
+  }
+
+  /** The menu for everywhere else tiles can go (`renderGoMenu`). */
+  renderGoMenu(page: WatchPage, ids: readonly string[], look: string, moveRefusal: string | undefined): TemplateResult | typeof nothing {
+    if (this.entry === undefined && this.copyTileWord === undefined) return nothing;
+    return renderGoMenu({
+      open: this.goMenuOpen, look, otherWord: this.copyTileWord, moveRefusal,
+      toggle: (open) => { this.goMenuOpen = open; },
+      toPage: (act) => void this.toPage.openTiles(act, this.currentPage() ?? page, this.previewKind, ids),
+      toOther: () => this.copyTilesOver(ids),
+    });
   }
 
   /** "Copy to my watch", in a home that has a device of the other kind and for a
@@ -3415,8 +3463,7 @@ export class WaPageEditor extends LitElement {
         <div class="pe-picked-acts">
           <button class="pe-btn pe-picked-dup" ?disabled=${copyable === 0} title=${dupTitle} @click=${() => this.duplicateTile()}>
             ${uiIcon("duplicate")}<span>Duplicate ${n} tiles</span></button>
-          ${this.copyTileWord === undefined ? nothing : html`<button class="pe-btn pe-picked-to" title="Put a copy of these tiles on a page there" @click=${() => this.copyTilesOver(ids)}>
-            ${uiIcon(this.onPhone ? "watch" : "phone")}<span>${this.copyTileWord}</span></button>`}
+          ${this.renderGoMenu(page, ids, "pe-btn", off ? "Turn off the view to move tiles." : undefined)}
           <button class="pe-btn pe-danger pe-picked-del" ?disabled=${off} title="Delete or Backspace" @click=${() => this.deleteTile()}>
             ${uiIcon("delete")}<span>Remove ${n} tiles</span></button>
         </div>

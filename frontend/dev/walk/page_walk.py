@@ -504,6 +504,7 @@ def copying(e: Editor) -> None:
     was = e.stored()
     e.pick(CEILING)
     open_sheet(e)
+    e.at(".pe-go-btn").click()
     e.at(".pe-strip-to").click()
     e.wait(500)
     e.shot("where the tile goes")
@@ -812,6 +813,69 @@ def gone(e: Editor) -> None:
         e.say(False, line)
 
 
+def to_page(e: Editor) -> None:
+    """Tiles to another page of the same kind: a move and a copy, and back."""
+    p = e.page
+    here = e.js("w.ed().libraryItem.id")
+    other = """window.__harness.pages().find((q) => q.itemId === a)"""
+    was = e.stored()
+    e.pick(CEILING)
+    e.pick(SOFA, add=True)
+    open_sheet(e)
+    e.at(".pe-go-btn").scroll_into_view_if_needed()
+    e.at(".pe-go-btn").click()
+    e.wait()
+    e.shot("the menu of two")
+    e.at(".pe-go-move").click()
+    e.wait(400)
+    e.shot("which page")
+    row = e.at(".lib-to-page .ck-to:enabled")
+    to = row.get_attribute("data-to")
+    e.say(to != here, "the page itself is in the list")
+    before = e.js(other, to)
+    row.click()
+    e.at(".pe-stage-toast").wait_for()
+    e.wait()
+    e.shot("moved")
+    after = e.js(other, to)
+    e.say(len(after["page"]["items"]) == len(before["page"]["items"]) + 2, "two tiles did not go there")
+    e.say(SOFA not in e.entities() and CEILING not in e.entities(), "they are still here")
+    e.say("Moved to" in e.toast(), f"it says {e.toast()}")
+    e.at(".pe-stage-toast button", 1).click()
+    e.wait(900)
+    e.say(e.stored() == was, "Undo did not bring them back")
+    e.say(e.js(other, to)["page"] == before["page"], "Undo did not leave the other page as it was")
+    e.js("w.ed().redo()")
+    e.wait(900)
+    e.say(SOFA not in e.entities() and len(e.js(other, to)["page"]["items"]) == len(after["page"]["items"]), "Redo did not move them again")
+    e.js("w.ed().undo()")
+    e.wait(900)
+    e.say(e.stored() == was and e.js(other, to)["page"] == before["page"], "the second undo did not bring them back")
+    e.js("w.ed().sheetFull = false")
+    e.js("w.ed().selectTile(w.ed().readingIds(w.ed().currentPage())[0])")
+    e.wait()
+    open_sheet(e)
+    e.at(".pe-go-btn").click()
+    e.wait()
+    e.shot("the menu of one")
+    p.keyboard.press("ArrowDown")
+    e.wait(100)
+    p.keyboard.press("Enter")
+    e.wait(400)
+    e.at(f".lib-to-page .ck-to[data-to='{to}']").click()
+    e.at(".pe-stage-toast").wait_for()
+    e.wait()
+    e.shot("copied")
+    e.say(e.stored() == was, "a copy changed this page")
+    e.at(".pe-stage-toast button").click()
+    e.wait(900)
+    e.say(e.js("w.ed().libraryItem.id") == to, "Go to page does not open it")
+    e.say(e.entities()[-1] == CLIMATE, "the copy is not at the bottom")
+    e.check("the other page")
+    for line in e.errors:
+        e.say(False, line)
+
+
 def settings_up(e: Editor) -> None:
     """On a phone a drag leaves the settings as a bar at the foot, with Edit."""
     if e.there(".pe-sheet-edit"):
@@ -826,7 +890,7 @@ def open_sheet(e: Editor) -> None:
         e.wait(450)
 
 
-WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, slider_edge, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page, new_page_rows, versions, versions_board, add_all, gone]
+WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, slider_edge, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page, new_page_rows, versions, versions_board, add_all, gone, to_page]
 # The walks that open another page than Lounge, or the Pages tab.
 OPENS = {"special_tiles": {"iphone": "page=iPhone extras", "watch": "page=Special tiles"}, "auto_page": {"watch": "page=Openings"}, "new_page": {"iphone": "board"}, "new_page_rows": {"iphone": "board"}, "versions_board": {"iphone": "board"}}
 SEES = {"new_page": "wa-all-pages button", "new_page_rows": "wa-all-pages button", "versions_board": "wa-all-pages button", "auto_page": "wa-page-editor .pe-canvas"}

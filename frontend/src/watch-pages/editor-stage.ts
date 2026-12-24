@@ -305,9 +305,8 @@ function renderCoach(host: EditorStageHost, page: WatchPage): TemplateResult | t
 function renderStageToast(host: EditorStageHost): TemplateResult | typeof nothing {
   const toast = host.stageToast;
   if (toast === undefined) return nothing;
-  const act = toast.action;
-  return html`<div class="pe-stage-toast" role="status"><span>${toast.text}</span>${act === undefined ? nothing
-    : html`<button type="button" @click=${() => { host.closeToast(); act.run(); }}>${act.label}</button>`}</div>`;
+  return html`<div class="pe-stage-toast" role="status"><span>${toast.text}</span>${[toast.action, toast.other].map((act) => (act === undefined ? nothing
+    : html`<button type="button" @click=${() => { host.closeToast(); act.run(); }}>${act.label}</button>`))}</div>`;
 }
 
 /**
