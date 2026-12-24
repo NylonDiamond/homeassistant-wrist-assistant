@@ -345,8 +345,12 @@ def test_it_goes_on_without_the_request_and_the_same_press_is_one_run(hass, monk
 
 
 def test_undo_puts_back_all_but_locks_and_doors(hass) -> None:
+    # A garage door that never said what it is.
+    hass.states.table["cover.old"] = _State("cover.old", "open", {})
+
     async def go():
-        await _run(hass, **{"with": NIGHT})
+        await _run(hass, **{"with": {**NIGHT, "garages": ["cover.garage", "cover.old"]}})
+        assert hass.states.get("cover.old").state == "closed"
         reply = await rt.async_routine_undo(hass, {"run": "r1"}, "ann", lambda: "undo")
         assert reply["undone"] and not reply["undo"]
         assert sorted(hass.put_back) == [("climate.home", "heat"), ("light.hall", "on"), ("light.sofa", "on")]

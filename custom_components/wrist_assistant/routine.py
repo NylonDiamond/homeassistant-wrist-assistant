@@ -175,9 +175,11 @@ def call_for(action: str, entity_id: str, state: str, attributes: Mapping[str, A
     return None
 
 
-def may_put_back(entity_id: str, device_class: Any) -> bool:
-    """Whether an undo may touch a thing: never a lock, a garage, a gate or a
-    door."""
+def may_put_back(action: str, entity_id: str, device_class: Any) -> bool:
+    """Whether an undo may touch a thing: never what a step locked up, nor a
+    garage, a gate or a door that somebody has among the shades."""
+    if action == "secure":
+        return False
     domain = domain_of(entity_id)
     return domain in ("light", "climate", "media_player") or (
         domain == "cover" and device_class not in LOCKUP_COVER_CLASSES
@@ -377,7 +379,7 @@ async def _do_step(hass: Any, run: _Run, step: dict[str, Any], user: Any, contex
         call = call_for(step["action"], entity_id, state, found.attributes if found is not None else {}, run.goal)
         if call is not None:
             calls.append((entity_id, call))
-            if may_put_back(entity_id, found.attributes.get("device_class")):
+            if may_put_back(step["action"], entity_id, found.attributes.get("device_class")):
                 run.before.setdefault(entity_id, found)
         elif state == "closing":
             calls.append((entity_id, None))
