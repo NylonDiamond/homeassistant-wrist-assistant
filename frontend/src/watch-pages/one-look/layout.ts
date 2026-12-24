@@ -196,7 +196,8 @@ export interface OneLookLayoutInput {
   /** A light photo keeps a fixed value slot across brightness and Off. */
   readonly stablePhotoState?: StateLine;
   /** A slider's level is what the tile is for: on a narrow tile it is drawn
-   * smaller (`VALUE_SHARES`) before it or the icon goes. */
+   * smaller (`VALUE_SHARES`) before it or the icon goes, and at every level it
+   * has the size it has at `stablePhotoState`. */
   readonly keepsValue?: boolean;
   /** A strip whose name would be cut gives up spare room first (`strip`). Off
    * where only its sizes are read, for a layout of the tile's own. */
@@ -479,6 +480,38 @@ function step(mode: OneLookMode, rest: Partial<Omit<Step, "mode">> = {}): Step {
   return { mode, withState: true, hasIcon: true, ...rest };
 }
 
+/** `own` in the place of `widest`: a number at its size, a word at its own,
+ * both on its line, so nothing beside it moves. The app's `standing(in:)`. */
+function standingIn(widest: StateFit, own: StateFit): StateFit {
+  return {
+    ...own, lineHeight: widest.lineHeight,
+    ...(own.parts.kind === "number" ? { size: widest.size, unitSize: widest.unitSize } : {}),
+  };
+}
+
+/** `layout`, a slider's at its `widest`, saying the input's state, with all
+ * else where it is. Words may be wider than "100%", up to the icon. The app's
+ * `steady`. */
+function steady(input: OneLookLayoutInput, widest: StateFit, layout: OneLookLayout, fitter: OneLookTextFitter): OneLookLayout | undefined {
+  const rect = layout.stateRect;
+  if (rect === undefined) {
+    const own = fitter.fitState(input.state, layout.textWidth, input.colSpan);
+    return own === undefined ? undefined : { ...layout, state: standingIn(widest, own) };
+  }
+  const pad = input.style.statePill ? Math.round(fitter.metrics.wordSize * ONE_LOOK_PILL_PAD_H) : 0;
+  let end = layout.size.width - layout.insetH;
+  for (const other of [layout.glyphInk ?? layout.discRect, layout.accessoryRect]) {
+    if (other !== undefined && other.width > 0 && minY(other) < maxY(rect) && maxY(other) > minY(rect)) {
+      end = Math.min(end, minX(other) - ONE_LOOK_OLD_PLACE_GAP);
+    }
+  }
+  const room = Math.max(rect.width, end - minX(rect));
+  const own = fitter.fitState(input.state, room - 2 * pad, input.colSpan);
+  if (own === undefined) return undefined;
+  const state = standingIn(widest, own);
+  return { ...layout, state, stateRect: { ...rect, width: Math.min(room, oneLookStateWidth(state, fitter.metrics, fitter.measurer) + 2 * pad) } };
+}
+
 /** The sizes a value that has to stay is tried at, of its own. */
 const VALUE_SHARES = [1, 0.88, 0.76, 0.64];
 
@@ -487,7 +520,7 @@ const VALUE_SHARES = [1, 0.88, 0.76, 0.64];
  * is laid out as it is now, not at its widest. The app's `keepingValue`. */
 function keepingValue(given: OneLookLayoutInput, measurer: TextMeasurer): OneLookLayoutInput {
   const { keepsValue: _, stablePhotoState, ...input } = given;
-  const kept = stablePhotoState === undefined ? {} : { stablePhotoState };
+  const kept = stablePhotoState === undefined ? {} : { stablePhotoState, keepsValue: true };
   if (input.state.kind === "none" || !input.givesWay) return { ...input, ...kept };
   let valueOnly: OneLookLayoutInput | undefined;
   for (const share of VALUE_SHARES) {
@@ -514,10 +547,14 @@ export function resolveOneLookLayout(given: OneLookLayoutInput | OneLookLayoutIn
   const metrics = oneLookScaledText(oneLookMetrics(input.device), input.textScale, oneLookNameScale(input), input.style.stateScale, input.style.stateSize);
   const fitter = new OneLookTextFitter(input.device, measurer, metrics).styled(input.style);
   if (input.centred && input.stablePhotoState !== undefined && input.state.kind !== "none") {
-    const stable = { ...input, state: input.stablePhotoState };
-    delete stable.stablePhotoState;
+    const { stablePhotoState: reserved, keepsValue, ...rest } = input;
+    const stable = { ...rest, state: reserved };
     const layout = resolveOneLookLayout(stable, measurer);
     if (JSON.stringify(input.state) === JSON.stringify(input.stablePhotoState) || layout.state === undefined) return layout;
+    if (keepsValue === true) {
+      // Words with no room there are laid out for themselves.
+      return steady(input, layout.state, layout, fitter) ?? resolveOneLookLayout(rest, measurer);
+    }
     const rect = layout.stateRect;
     if (rect !== undefined) {
       const pad = input.style.statePill ? Math.round(metrics.wordSize * ONE_LOOK_PILL_PAD_H) : 0;

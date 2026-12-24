@@ -190,6 +190,14 @@ describe("a tile that is its own slider (TileSliderFace)", () => {
     expect(lines(at(100))).toBe(0);
   });
 
+  it("moves nothing but the light and the figure at any level", () => {
+    // Where each thing stands and the size of every text.
+    const still = (out: string) => (out.match(/(?:left|top):-?[\d.]+px;top:[^;>]*|font:[^;>]*/g) ?? []).join("\n");
+    const at = [3, 8, 40, 100].map((level) => still(onPhone(slider, dims(level))));
+    expect(at[0]).toContain("font:");
+    for (const one of at) expect(one).toEqual(at[0]);
+  });
+
   it("has no light while off, and says Off", () => {
     const out = onPhone(slider, off);
     expect(out).toContain('data-ol-level=0');

@@ -878,7 +878,7 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
     keepsGlyph: photo !== undefined || cutout !== undefined,
     givesWay: !flows,
     // A slider's icon keeps its place while a finger moves the level.
-    ...(lightPhoto || (slides !== undefined && (ks.state.kind === "number" || slides.words === "Off")) ? { stablePhotoState: { kind: "number", figure: "100", unit: "%" } as StateLine } : {}),
+    ...(lightPhoto || slides !== undefined ? { stablePhotoState: { kind: "number", figure: "100", unit: "%" } as StateLine } : {}),
     ...(slides === undefined ? {} : { keepsValue: true }),
     style,
   };
