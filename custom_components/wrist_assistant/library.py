@@ -2789,6 +2789,8 @@ def _repointed(
 # design's.
 _SMALLEST_TILE = (2, 2)
 _ANY_SIZE_KINDS = frozenset({"divider", "spacer", "designer"})
+# Those that never get larger to fill a row.
+_KEEPS_SIZE_KINDS = frozenset({"divider", "designer"})
 
 
 def _control_fits(control: Any, columns: int, rows: int) -> bool:
@@ -2805,6 +2807,18 @@ def _control_fits(control: Any, columns: int, rows: int) -> bool:
     return True
 
 
+def _size_works(tile: Mapping[str, Any], device_kind: str, columns: int, rows: int) -> bool:
+    """Whether the tile, its page's looks in it, is drawn as what it is at
+    this size on ``device_kind``."""
+    if _tile_kind(tile) in _ANY_SIZE_KINDS:
+        return True
+    face = tile_face(tile)
+    # A live tile needs what its face needs on that device.
+    if face:
+        return size_fits(face, device_kind, columns, rows)
+    return _control_fits(tile.get("tileControl"), columns, rows)
+
+
 def _grown(
     tile: Mapping[str, Any], columns: int, rows: int, device_kind: str
 ) -> tuple[int, int]:
@@ -2813,15 +2827,13 @@ def _grown(
     if _tile_kind(tile) in _ANY_SIZE_KINDS:
         return columns, rows
     columns, rows = max(columns, _SMALLEST_TILE[0]), max(rows, _SMALLEST_TILE[1])
-    control = tile.get("tileControl")
-    # A live tile needs what its face needs on that device.
     face = tile_face(tile)
     # Five rows and the full width hold every control but a live tile's face,
     # which has the tallest of its least sizes.
     tallest = max((r for _c, r in LIVE_FACES[face]["size"][device_kind]["least"]), default=5) if face else 5
 
     def fits(c: int, r: int) -> bool:
-        return size_fits(face, device_kind, c, r) if face else _control_fits(control, c, r)
+        return _size_works(tile, device_kind, c, r)
 
     if fits(columns, rows):
         return columns, rows
@@ -2835,39 +2847,165 @@ def _grown(
     return min(sizes, key=lambda size: (size[0] * size[1], size[0]))
 
 
+class _Copied:
+    """A tile on its way to the other kind of device: where it was, and the
+    place it gets."""
+
+    def __init__(self, tile: dict[str, Any], page: Mapping[str, Any], device_kind: str) -> None:
+        self.tile = tile
+        self.was = _tile_geometry(tile)
+        self.drawn = resolve_tile(tile, page)
+        self.device_kind = device_kind
+        columns, rows = _grown(self.drawn, self.was["colSpan"], self.was["rowSpan"], device_kind)
+        self.grew = (columns, rows) != (self.was["colSpan"], self.was["rowSpan"])
+        self.size = columns, rows
+        self.place = {**self.was, "colSpan": columns, "rowSpan": rows}
+        self.place["col"] = max(0, min(self.place["col"], _GRID_COLUMNS - columns))
+
+    @property
+    def kind(self) -> str:
+        return _tile_kind(self.tile)
+
+    def works(self) -> bool:
+        return _size_works(self.drawn, self.device_kind, self.place["colSpan"], self.place["rowSpan"])
+
+
 def _laid_out(
     tiles: Iterable[dict[str, Any]], page: Mapping[str, Any], device_kind: str
 ) -> list[dict[str, Any]]:
     """Copied tiles of ``page`` in their places on the other kind of device:
     each keeps its place (both have 12 columns) and its size, or grows for
     what it is drawn as there (:func:`_grown`, with the page's ``styles``);
-    one that then lies on another goes down until it is free. A live tile whose
-    neighbors all went that way takes the whole width. The rows no tile is on
-    close, and the list is in reading order."""
-    placed: list[tuple[dict[str, int], dict[str, Any]]] = []
-    held = [(_tile_geometry(tile), tile) for tile in tiles]
-    before = [(dict(place), tile) for place, tile in held]
-    for place, tile in sorted(held, key=lambda pair: (pair[0]["row"], pair[0]["col"])):
-        place["colSpan"], place["rowSpan"] = _grown(
-            resolve_tile(tile, page), place["colSpan"], place["rowSpan"], device_kind
-        )
-        place["col"] = min(place["col"], _GRID_COLUMNS - place["colSpan"])
-        while under := [other for other, _tile in placed if _overlap(other, place)]:
-            place["row"] = min(other["row"] + other["rowSpan"] for other in under)
-        placed.append((place, tile))
+    one that then lies on another goes down until it is free. The rows no tile
+    is on close, and the list is in reading order.
 
-    def alone(tile: Mapping[str, Any], places: list[tuple[dict[str, int], dict[str, Any]]]) -> bool:
-        own = next(place for place, other in places if other is tile)
-        row = {**own, "col": 0, "colSpan": _GRID_COLUMNS}
-        return not any(other is not tile and _overlap(place, row) for place, other in places)
+    On a page with live tiles that leaves no holes. Such a page is taken in
+    bands, the parts that no tile reaches across, and a band stays as it is
+    unless a tile of it grew or is left out (:func:`_band`). The panel has the
+    same rule (``laidOut`` in ``copy-to-kind.ts``), and both run the cases of
+    ``frontend/test/fixtures-pages/copy``."""
+    copied = sorted(
+        (_Copied(tile, page, device_kind) for tile in tiles), key=lambda one: (one.was["row"], one.was["col"])
+    )
+    items = page.get("items")
+    before = [_tile_geometry(tile) for tile in items if isinstance(tile, dict)] if isinstance(items, list) else []
+    live = any(tile_face(one.drawn) for one in copied)
+    if live:
+        bands = _bands([*before, *(one.was for one in copied)])
+    else:
+        bands = [(0, max((place["row"] + place["rowSpan"] for place in before), default=0) + 1)]
+    top = 0
+    for start, end in bands:
+        inside = [one for one in copied if start <= one.was["row"] < end]
+        if not inside:
+            continue
+        _band(inside, [place for place in before if start <= place["row"] < end], live)
+        for one in inside:
+            one.place["row"] += top
+        top = max(one.place["row"] + one.place["rowSpan"] for one in inside)
+    copied.sort(key=lambda one: (one.place["row"], one.place["col"]))
+    return [_set_geometry(one.tile, one.place) for one in copied]
 
-    for place, tile in placed:
-        if tile_face(resolve_tile(tile, page)) and alone(tile, placed) and not alone(tile, before):
-            place["col"], place["colSpan"] = 0, _GRID_COLUMNS
-    used = {r for place, _tile in placed for r in range(place["row"], place["row"] + place["rowSpan"])}
+
+def _bands(places: Iterable[Mapping[str, int]]) -> list[tuple[int, int]]:
+    """The parts of a page that no tile reaches across, from row to row."""
+    bands: list[tuple[int, int]] = []
+    for place in sorted(places, key=lambda place: place["row"]):
+        start, end = place["row"], place["row"] + place["rowSpan"]
+        if bands and start < bands[-1][1]:
+            bands[-1] = bands[-1][0], max(bands[-1][1], end)
+        else:
+            bands.append((start, end))
+    return bands
+
+
+def _band(tiles: list[_Copied], before: list[dict[str, int]], live: bool) -> None:
+    """Places the tiles of one band, given in reading order, from row 0 on.
+    ``before`` is what was in it, with the tiles that are left out.
+
+    Each keeps its place, or goes down until it is free. On a ``live`` page,
+    when a tile of the band grew or was left out:
+
+    * a band that had room left over stays so while every tile keeps its row;
+    * else tiles get longer to the end of the band, where that fills it;
+    * else the band is laid out anew, row by row (:func:`_in_rows`)."""
+    placed: list[dict[str, int]] = []
+    for one in tiles:
+        while under := [other for other in placed if _overlap(other, one.place)]:
+            one.place["row"] = min(other["row"] + other["rowSpan"] for other in under)
+        placed.append(one.place)
+    kept_rows = all(one.place["row"] == one.was["row"] for one in tiles)
+    _close_rows(placed)
+    lost = len(before) > len(tiles)
+    if not live or not (lost or any(one.grew for one in tiles)):
+        return
+    if kept_rows and not lost and not _is_full(before):
+        return
+    height = max(place["row"] + place["rowSpan"] for place in placed)
+    for one in tiles:
+        if one.kind in _KEEPS_SIZE_KINDS:
+            continue
+        others = [place for place in placed if place is not one.place]
+        while one.place["row"] + one.place["rowSpan"] < height:
+            longer = {**one.place, "rowSpan": one.place["rowSpan"] + 1}
+            if any(_overlap(longer, other) for other in others):
+                break
+            one.place["rowSpan"] += 1
+    if not (_is_full(placed) and all(one.works() for one in tiles)):
+        _in_rows(tiles)
+
+
+def _in_rows(tiles: list[_Copied]) -> None:
+    """Tiles side by side in reading order, as many as a row holds: half tiles
+    stand two in a row. The narrowest get the columns that are left, and all
+    are as tall as the tallest. A header has a row for itself, and a designer
+    tile keeps its shape."""
+    rows: list[list[_Copied]] = []
+    for one in tiles:
+        columns, height = one.size
+        one.place["colSpan"], one.place["rowSpan"] = (_GRID_COLUMNS if one.kind == "divider" else columns), height
+        if rows and sum(other.place["colSpan"] for other in rows[-1]) + one.place["colSpan"] <= _GRID_COLUMNS:
+            rows[-1].append(one)
+        else:
+            rows.append([one])
+    top = 0
+    for row in rows:
+        free = [one for one in row if one.kind not in _KEEPS_SIZE_KINDS]
+        for _ in range(_GRID_COLUMNS - sum(one.place["colSpan"] for one in row) if free else 0):
+            min(free, key=lambda one: one.place["colSpan"]).place["colSpan"] += 1
+        height = max(one.place["rowSpan"] for one in row)
+        # A player of some widths needs more rows than one that is lower.
+        for more in range(_GRID_COLUMNS):
+            for one in free:
+                one.place["rowSpan"] = height + more
+            if all(one.works() for one in free):
+                break
+        col = 0
+        for one in row:
+            one.place["row"], one.place["col"] = top, col
+            col += one.place["colSpan"]
+        top += max(one.place["rowSpan"] for one in row)
+
+
+def _close_rows(places: Iterable[dict[str, int]]) -> None:
+    """Takes out the rows no tile is on, in place."""
+    places = list(places)
+    used = {r for place in places for r in range(place["row"], place["row"] + place["rowSpan"])}
     closed = {row: n for n, row in enumerate(sorted(used))}
-    placed.sort(key=lambda pair: (pair[0]["row"], pair[0]["col"]))
-    return [_set_geometry(tile, {**place, "row": closed[place["row"]]}) for place, tile in placed]
+    for place in places:
+        place["row"] = closed[place["row"]]
+
+
+def _is_full(places: Iterable[Mapping[str, int]]) -> bool:
+    """Whether the tiles leave no hole between their first and last row."""
+    cells = {
+        (row, col)
+        for place in places
+        for row in range(place["row"], place["row"] + place["rowSpan"])
+        for col in range(place["col"], min(place["col"] + place["colSpan"], _GRID_COLUMNS))
+    }
+    rows = {row for row, _col in cells}
+    return bool(rows) and len(cells) == _GRID_COLUMNS * (max(rows) - min(rows) + 1)
 
 
 def _overlap(a: Mapping[str, int], b: Mapping[str, int]) -> bool:

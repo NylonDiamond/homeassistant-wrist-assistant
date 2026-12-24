@@ -1,0 +1,26 @@
+# A page copied to the other kind of device
+
+Where the tiles of a page go when it is copied from an iPhone to a watch or the other way.
+The panel (`laidOut` in `src/watch-pages/copy-to-kind.ts`) and the integration (`_laid_out` in
+`library.py`) are the same rule, and both run these cases.
+
+1. Each tile keeps its size, or gets the nearest larger one it needs there to be drawn as what it is.
+2. It keeps its place. If it then lies on another tile it goes down until it is free. Rows with no
+   tile on them close.
+3. A page with no live tile is done then. A page with live tiles has no holes: it is taken in bands,
+   the parts that no tile reaches across. A band in which no tile grew and none is left out stays as
+   it is. In the others:
+   - a band that had room left over stays so while every tile keeps its row;
+   - else tiles get longer to the end of the band, where that fills it;
+   - else the band is laid out anew: the tiles side by side in reading order, as many as a row
+     holds, so half tiles stand two in a row. The narrowest get the columns that are left, and all are
+     as tall as the tallest.
+4. A header and a designer tile never get larger, but a header in a band laid out anew has a row for
+   itself. Beside a designer tile a hole can stay.
+
+`cases.json` has one case for each line above, `many.json` rolled ones. A tile's `at` and the places in
+`expected` are `[column, row, columns, rows]`. A tile that is not in `expected` is left out.
+
+A rule changes in this order: this page, the TypeScript, a case, then
+`WRITE_COPY_CASES=1 npx vitest run test/copy-cases.test.ts` to write what the cases now expect. Read
+the difference before you commit it, then change `library.py` until `tests/test_copy_cases.py` holds.

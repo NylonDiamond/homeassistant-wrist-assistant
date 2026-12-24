@@ -72,6 +72,18 @@ export function leftOutLines(leftOut: readonly LeftOutTile[], kind: DeviceKind, 
 /** The kinds that keep whatever size they have: a header line, a spacer, and
  * a designer tile, whose shape is its design's. */
 const ANY_SIZE: ReadonlySet<string> = new Set(["divider", "spacer", "designer"]);
+/** Those that never get larger to fill a row. */
+const KEEPS_SIZE: ReadonlySet<string> = new Set(["divider", "designer"]);
+
+/** Whether the tile, its page's looks in it, is drawn as what it is at this
+ * size on that kind of device. */
+function sizeWorks(drawn: WatchPageTile, kind: DeviceKind, cols: number, rows: number): boolean {
+  if (ANY_SIZE.has(tileKind(tileEntityId(drawn)))) return true;
+  const control = typeof drawn.tileControl === "string" ? drawn.tileControl : undefined;
+  // A live tile needs what its face needs on that kind of device.
+  const face = liveTileFace(drawn);
+  return moveTileWorks({ ...(control === undefined ? {} : { control }), ...(face === undefined ? {} : { live: face.id }) }, kind, cols, rows);
+}
 
 /** The size a copied tile gets: its own, or the nearest larger one it needs
  * to be readable and to be drawn as what it is (`_grown` in `library.py`).
@@ -80,11 +92,8 @@ export function copiedTileSize(drawn: WatchPageTile, colSpan: number, rowSpan: n
   if (ANY_SIZE.has(tileKind(tileEntityId(drawn)))) return { colSpan, rowSpan };
   const cols = Math.max(colSpan, 2);
   const rows = Math.max(rowSpan, 2);
-  const control = typeof drawn.tileControl === "string" ? drawn.tileControl : undefined;
-  // A live tile needs what its face needs on that kind of device.
   const face = liveTileFace(drawn);
-  const is = { ...(control === undefined ? {} : { control }), ...(face === undefined ? {} : { live: face.id }) };
-  if (moveTileWorks(is, kind, cols, rows)) return { colSpan: cols, rowSpan: rows };
+  if (sizeWorks(drawn, kind, cols, rows)) return { colSpan: cols, rowSpan: rows };
   // Five rows and the full width hold every control but a live tile's face,
   // which has the tallest of its least sizes. Of two equal ones the narrower
   // wins: it pushes nothing at its side down.
@@ -92,7 +101,7 @@ export function copiedTileSize(drawn: WatchPageTile, colSpan: number, rowSpan: n
   let best: { colSpan: number; rowSpan: number } | undefined;
   for (let c = cols; c <= COLUMNS; c++) {
     for (let r = rows; r <= Math.max(rows, tallest); r++) {
-      if (!moveTileWorks(is, kind, c, r)) continue;
+      if (!sizeWorks(drawn, kind, c, r)) continue;
       if (best === undefined || c * r < best.colSpan * best.rowSpan) best = { colSpan: c, rowSpan: r };
     }
   }
@@ -105,35 +114,150 @@ function meets(a: Place, b: Place): boolean {
   return a.row < b.row + b.rowSpan && b.row < a.row + a.rowSpan && a.col < b.col + b.colSpan && b.col < a.col + a.colSpan;
 }
 
+/** A tile on its way to the other kind of device: where it was, the size it
+ * gets there, and its place. */
+interface Copied {
+  tile: WatchPageTile;
+  is: string;
+  was: Place;
+  size: { colSpan: number; rowSpan: number };
+  place: Place;
+  works: () => boolean;
+}
+
+function copiedTile(tile: WatchPageTile, page: WatchPage, kind: DeviceKind): Copied {
+  const was: Place = { ...tileGeometry(tile) };
+  const drawn = resolveTileStyles(tile, page);
+  const size = copiedTileSize(drawn, was.colSpan, was.rowSpan, kind);
+  const place = { ...was, ...size, col: Math.max(0, Math.min(was.col, COLUMNS - size.colSpan)) };
+  return { tile, is: tileKind(tileEntityId(tile)), was, size, place, works: () => sizeWorks(drawn, kind, place.colSpan, place.rowSpan) };
+}
+
+const endOf = (place: Place): number => place.row + place.rowSpan;
+
 /** Copied tiles in their places: each keeps its place and its size, or grows
  * for what it is drawn as (`copiedTileSize`); one that then lies on another
- * goes down until it is free. A live tile whose neighbors all went that way
- * takes the whole width. The rows no tile is on close, and the list is in
- * reading order. */
+ * goes down until it is free. The rows no tile is on close, and the list is in
+ * reading order.
+ *
+ * On a page with live tiles that leaves no holes. Such a page is taken in
+ * bands, the parts that no tile reaches across, and a band stays as it is
+ * unless a tile of it grew or is left out (`placeBand`). The integration has
+ * the same rule (`_laid_out` in `library.py`), and both run the cases of
+ * `test/fixtures-pages/copy`. */
 function laidOut(tiles: readonly WatchPageTile[], page: WatchPage, kind: DeviceKind): WatchPageTile[] {
-  const inOrder = <T extends { place: Place }>(list: T[]): T[] => list.sort((a, b) => a.place.row - b.place.row || a.place.col - b.place.col);
-  const placed: { place: Place; tile: WatchPageTile }[] = [];
-  for (const { place, tile } of inOrder(tiles.map((tile) => ({ place: { ...tileGeometry(tile) } as Place, tile })))) {
-    Object.assign(place, copiedTileSize(resolveTileStyles(tile, page), place.colSpan, place.rowSpan, kind));
-    place.col = Math.max(0, Math.min(place.col, COLUMNS - place.colSpan));
+  const copied = tiles.map((tile) => copiedTile(tile, page, kind)).sort((a, b) => a.was.row - b.was.row || a.was.col - b.was.col);
+  const before = watchPageTiles(page).map((tile): Place => ({ ...tileGeometry(tile) }));
+  const live = tiles.some((tile) => liveTileFace(resolveTileStyles(tile, page)) !== undefined);
+  let top = 0;
+  for (const [start, end] of live ? bandsOf(before) : [[0, Infinity] as const]) {
+    const holds = (place: Place): boolean => place.row >= start && place.row < end;
+    const inside = copied.filter((one) => holds(one.was));
+    if (inside.length === 0) continue;
+    placeBand(inside, before.filter(holds), live);
+    for (const one of inside) one.place.row += top;
+    top = Math.max(...inside.map((one) => endOf(one.place)));
+  }
+  return copied.sort((a, b) => a.place.row - b.place.row || a.place.col - b.place.col)
+    .map(({ place, tile }) => ({ ...tile, gridCol: place.col, gridRow: place.row, colSpan: place.colSpan, rowSpan: place.rowSpan }));
+}
+
+/** The parts of a page that no tile reaches across, from row to row. */
+function bandsOf(places: readonly Place[]): [number, number][] {
+  const bands: [number, number][] = [];
+  for (const place of [...places].sort((a, b) => a.row - b.row)) {
+    const last = bands.at(-1);
+    if (last !== undefined && place.row < last[1]) last[1] = Math.max(last[1], endOf(place));
+    else bands.push([place.row, endOf(place)]);
+  }
+  return bands;
+}
+
+/** Places the tiles of one band, given in reading order, from row 0 on.
+ * `before` is what was in it, with the tiles that are left out.
+ *
+ * Each keeps its place, or goes down until it is free. On a `live` page, when
+ * a tile of the band grew or was left out:
+ *
+ * - a band that had room left over stays so while every tile keeps its row;
+ * - else tiles get longer to the end of the band, where that fills it;
+ * - else the band is laid out anew, row by row (`placeInRows`). */
+function placeBand(tiles: readonly Copied[], before: readonly Place[], live: boolean): void {
+  const placed: Place[] = [];
+  for (const { place } of tiles) {
     for (;;) {
-      const under = placed.filter((other) => meets(other.place, place));
+      const under = placed.filter((other) => meets(other, place));
       if (under.length === 0) break;
-      place.row = Math.min(...under.map((other) => other.place.row + other.place.rowSpan));
+      place.row = Math.min(...under.map(endOf));
     }
-    placed.push({ place, tile });
+    placed.push(place);
   }
-  const alone = (tile: WatchPageTile, own: Place, places: readonly { place: Place; tile: WatchPageTile }[]): boolean =>
-    !places.some((other) => other.tile !== tile && meets(other.place, { ...own, col: 0, colSpan: COLUMNS }));
-  const before = tiles.map((tile) => ({ place: { ...tileGeometry(tile) } as Place, tile }));
-  for (const { place, tile } of placed) {
-    if (liveTileFace(resolveTileStyles(tile, page)) === undefined || !alone(tile, place, placed) || alone(tile, tileGeometry(tile) as Place, before)) continue;
-    place.col = 0;
-    place.colSpan = COLUMNS;
+  const keptRows = tiles.every((one) => one.place.row === one.was.row);
+  closeRows(placed);
+  const lost = before.length > tiles.length;
+  const grew = tiles.some(({ was, size }) => was.colSpan !== size.colSpan || was.rowSpan !== size.rowSpan);
+  if (!live || !(lost || grew)) return;
+  if (keptRows && !lost && !isFull(before)) return;
+  const height = Math.max(...placed.map(endOf));
+  for (const { place, is } of tiles) {
+    if (KEEPS_SIZE.has(is)) continue;
+    while (endOf(place) < height && !placed.some((other) => other !== place && meets(other, { ...place, rowSpan: place.rowSpan + 1 }))) place.rowSpan++;
   }
-  const used = new Set(placed.flatMap(({ place }) => Array.from({ length: place.rowSpan }, (_, i) => place.row + i)));
+  if (!isFull(placed) || !tiles.every((one) => one.works())) placeInRows(tiles);
+}
+
+/** Tiles side by side in reading order, as many as a row holds: half tiles
+ * stand two in a row. The narrowest get the columns that are left, and all are
+ * as tall as the tallest. A header has a row for itself, and a designer tile
+ * keeps its shape. */
+function placeInRows(tiles: readonly Copied[]): void {
+  const wide = (row: readonly Copied[]): number => row.reduce((sum, one) => sum + one.place.colSpan, 0);
+  const rows: Copied[][] = [];
+  for (const one of tiles) {
+    Object.assign(one.place, one.size, one.is === "divider" ? { colSpan: COLUMNS } : {});
+    const last = rows.at(-1);
+    if (last !== undefined && wide(last) + one.place.colSpan <= COLUMNS) last.push(one);
+    else rows.push([one]);
+  }
+  let top = 0;
+  for (const row of rows) {
+    const free = row.filter((one) => !KEEPS_SIZE.has(one.is));
+    for (let left = free.length === 0 ? 0 : COLUMNS - wide(row); left > 0; left--) {
+      free.reduce((least, one) => (one.place.colSpan < least.place.colSpan ? one : least)).place.colSpan++;
+    }
+    const height = Math.max(...row.map((one) => one.place.rowSpan));
+    // A player of some widths needs more rows than one that is lower.
+    for (let more = 0; more < COLUMNS; more++) {
+      for (const one of free) one.place.rowSpan = height + more;
+      if (free.every((one) => one.works())) break;
+    }
+    let col = 0;
+    for (const { place } of row) {
+      place.row = top;
+      place.col = col;
+      col += place.colSpan;
+    }
+    top = Math.max(...row.map((one) => endOf(one.place)));
+  }
+}
+
+/** Takes out the rows no tile is on, in place. */
+function closeRows(places: readonly Place[]): void {
+  const used = new Set(places.flatMap((place) => Array.from({ length: place.rowSpan }, (_, i) => place.row + i)));
   const closed = new Map([...used].sort((a, b) => a - b).map((row, i): [number, number] => [row, i]));
-  return inOrder(placed).map(({ place, tile }) => ({ ...tile, gridCol: place.col, gridRow: closed.get(place.row)!, colSpan: place.colSpan, rowSpan: place.rowSpan }));
+  for (const place of places) place.row = closed.get(place.row)!;
+}
+
+/** Whether the tiles leave no hole between their first and last row. */
+function isFull(places: readonly Place[]): boolean {
+  if (places.length === 0) return false;
+  const cells = new Set<number>();
+  for (const place of places) {
+    for (let row = place.row; row < endOf(place); row++) {
+      for (let col = place.col; col < Math.min(place.col + place.colSpan, COLUMNS); col++) cells.add(row * COLUMNS + col);
+    }
+  }
+  return cells.size === COLUMNS * (Math.max(...places.map(endOf)) - Math.min(...places.map((place) => place.row)));
 }
 
 export interface OtherKindOptions {
