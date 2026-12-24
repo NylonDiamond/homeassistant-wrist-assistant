@@ -61,7 +61,6 @@ _NAMES = {
     "DELTA_MAX_TEMPLATE_CHARS",
     "DELTA_MAX_SUMMARY_ENTITIES",
     "DELTA_MAX_CUSTOM_ENTITIES",
-    "DELTA_MAX_WHOLE_ENTITIES",
     "_readable_whole",
     "_DELTA_TOKEN_MAX_CHARS",
 }
@@ -378,7 +377,7 @@ def _reader(monkeypatch, delta, hidden: set[str] | None) -> None:
     delta.view._hass.auth = types.SimpleNamespace(async_get_user=async_get_user)
 
 
-def test_whole_entities_are_those_the_user_may_read_and_at_most_300(delta, monkeypatch) -> None:
+def test_whole_entities_are_all_those_the_user_may_read(delta, monkeypatch) -> None:
     _reader(monkeypatch, delta, {"lock.safe"})
     _poll(delta, WATCH, whole_entities=["sensor.a", "lock.safe", 7, ""])
     _poll(delta, WATCH, whole_entities=[f"sensor.n{n}" for n in range(400)])
@@ -390,5 +389,5 @@ def test_whole_entities_are_those_the_user_may_read_and_at_most_300(delta, monke
     _poll(delta, WATCH, entities=None, whole_entities=["sensor.a"])
     polls = [poll["whole_entities"] for poll in delta.coordinator.polls]
     assert polls[0] == ["sensor.a"]
-    assert len(polls[1]) == 300
+    assert len(polls[1]) == 400
     assert polls[2:] == [[], None, None, None]

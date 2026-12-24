@@ -761,9 +761,6 @@ DELTA_MAX_ENTITIES = 2000
 DELTA_MAX_TEMPLATE_CHARS = 4096
 DELTA_MAX_SUMMARY_ENTITIES = 2000
 DELTA_MAX_CUSTOM_ENTITIES = 2000
-# How many of a poll's entities keep every attribute (`whole_entities`): more
-# than the live tiles of every page and an open sheet. The rest stay slim.
-DELTA_MAX_WHOLE_ENTITIES = 300
 # The longest `caps_hash` or `epoch` read from a lean poll. Both are 16 hex
 # digits as this server writes them; anything longer reads as absent.
 _DELTA_TOKEN_MAX_CHARS = 64
@@ -864,11 +861,12 @@ def _delta_over_caps(payload: dict[str, Any]) -> str | None:
 
 async def _readable_whole(hass: HomeAssistant, raw: list[Any], user_id: str | None) -> list[str]:
     """The entities a poll asks for with every attribute (``whole_entities``,
-    the ones live tiles show), at most ``DELTA_MAX_WHOLE_ENTITIES``. One the
-    device's user may not read stays as slim as it was before live tiles."""
+    the ones live tiles show). Any of its entities may be: a page of a big
+    home names hundreds, and one left out would lack what its tile draws. One
+    the device's user may not read stays as slim as it was before live tiles."""
     from homeassistant.auth.permissions.const import POLICY_READ
 
-    asked = [eid for eid in raw if isinstance(eid, str) and eid][:DELTA_MAX_WHOLE_ENTITIES]
+    asked = [eid for eid in raw if isinstance(eid, str) and eid][:DELTA_MAX_ENTITIES]
     if user_id is None:
         return asked
     user = await hass.auth.async_get_user(user_id)

@@ -149,6 +149,81 @@ def test_what_a_lost_reply_carried_is_sent_again(coordinator) -> None:
     asyncio.run(go())
 
 
+def test_a_first_whole_set_that_never_arrived_is_sent_again_though_nothing_changed(coordinator) -> None:
+    _, hass, coord = coordinator
+
+    async def go():
+        _set(hass, coord, LOCK, "locked", changed_by="Ann")
+        _set(hass, coord, PRICE, "1", raw_today=HOURS)
+        both = [LOCK, PRICE]
+        _, body = await _poll(coord, entities=both, whole=[PRICE])
+        cursor = body["next_cursor"]
+        _, lost = await _poll(coord, since=cursor, entities=both, whole=both)
+        assert _event(lost, LOCK)["attributes"] == {"changed_by": "Ann"} and lost["next_cursor"] > cursor
+        # Wrist down before it was read: the same poll once more, with the
+        # list and without. What had arrived before stays out of it.
+        for lists in ({"entities": both, "whole": both}, {}):
+            status, body = await _poll(coord, since=cursor, **lists)
+            assert status == 200 and [event["entity_id"] for event in body["events"]] == [LOCK]
+            assert _event(body, LOCK)["attributes"] == {"changed_by": "Ann"}
+        # It arrived now. Another device's cursor is still good.
+        assert (await _poll(coord, since=body["next_cursor"], entities=both, whole=both))[0] == 204
+        assert (await _poll(coord, since=cursor, entities=both, watch="w2"))[0] == 204
+        _set(hass, coord, LOCK, "unlocked", changed_by="Ann")
+        _, body = await _poll(coord, since=body["next_cursor"])
+        assert _event(body, LOCK)["attributes"] == {}
+
+    asyncio.run(go())
+
+
+def test_a_device_back_after_its_session_ended_gets_only_what_it_lacks(coordinator) -> None:
+    module, hass, coord = coordinator
+    both = {"entities": [LOCK, PRICE], "whole": [LOCK, PRICE]}
+
+    def away():
+        coord._sessions["w1"].last_seen -= module.SESSION_TTL + timedelta(minutes=1)
+
+    async def back(cursor, **more):
+        _, body = await _poll(coord, since=cursor, **more)
+        assert body["need_entities"] is True and body["next_cursor"] == cursor
+        return await _poll(coord, since=cursor, **{**both, **more})
+
+    async def go():
+        _set(hass, coord, LOCK, "locked", changed_by="Ann")
+        _set(hass, coord, PRICE, "1", raw_today=HOURS)
+        _, body = await _poll(coord, **both)
+        cursor = body["next_cursor"]
+        assert (await _poll(coord, since=cursor))[0] == 204
+        away()
+        assert (await back(cursor))[0] == 204
+        # What changed meanwhile comes whole.
+        away()
+        _set(hass, coord, LOCK, "unlocked", changed_by="Ben")
+        _, body = await back(cursor)
+        event = _event(body, LOCK)
+        assert len(body["events"]) == 1 and (event["attributes"], event["attrs_full"]) == ({"changed_by": "Ben"}, True)
+        # One that emptied its cache, or is no lean one, starts over.
+        for how in ({"attrs_reset": True}, {"lean": False}):
+            cursor = body["next_cursor"]
+            assert (await _poll(coord, since=cursor))[0] == 204
+            away()
+            _, body = await back(cursor, **how)
+            assert {event["entity_id"] for event in body["events"]} == {LOCK, PRICE}
+        # One that no longer had it in its list, too.
+        cursor = body["next_cursor"]
+        await _poll(coord, since=cursor, entities=[LOCK], whole=[LOCK])
+        away()
+        _, body = await back(cursor)
+        assert [event["entity_id"] for event in body["events"]] == [PRICE]
+        # Gone for a day, or taken off the home: nothing is kept.
+        away()
+        coord._whole_held["w1"].last_seen -= module.WHOLE_HELD_TTL
+        coord._prune_sessions()
+        assert not coord._whole_held
+
+    asyncio.run(go())
+
+
 def test_a_full_page_of_changes_comes_before_the_whole_sets(coordinator, monkeypatch) -> None:
     module, hass, coord = coordinator
 

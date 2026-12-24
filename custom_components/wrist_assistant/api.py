@@ -38,6 +38,8 @@ POLL_GAP_SECONDS = 10
 MAX_EVENTS_BUFFER = 5000
 MAX_EVENTS_PER_RESPONSE = 250
 SESSION_TTL = timedelta(minutes=5)
+# How long after its last poll the server knows which whole sets a device holds.
+WHOLE_HELD_TTL = timedelta(days=1)
 # How long a parked poll waits after a wake before it collects, so a burst
 # (a scene setting a dozen lights) goes out as one reply, not a dozen.
 WAKE_COALESCE_SECONDS = 0.15
@@ -204,6 +206,32 @@ class _TemplateDeps:
 
 
 @dataclass(slots=True)
+class WholeHeld:
+    """Which entities a device holds with every attribute (``whole_entities``).
+
+    Kept beside the sessions, as a lean device keeps its attributes over a
+    session's end (each longer wrist down): the changes it missed are in the
+    ring, so the first sets need not go again. ``sent`` are those of replies
+    the device has not proven yet, each with the reply's cursor. A poll from
+    that cursor on proves it, and one from an older cursor says it was lost."""
+
+    ids: set[str] = field(default_factory=set)
+    sent: dict[str, int] = field(default_factory=dict)
+    last_seen: datetime = field(default_factory=dt_util.utcnow)
+
+    def clear(self) -> None:
+        self.ids.clear()
+        self.sent.clear()
+
+    def prove(self, since_cursor: int) -> set[str]:
+        """Take a poll's cursor. The entities whose set never arrived."""
+        lost = {entity_id for entity_id, cursor in self.sent.items() if since_cursor < cursor}
+        self.ids |= self.sent.keys() - lost
+        self.sent.clear()
+        return lost
+
+
+@dataclass(slots=True)
 class WatchSession:
     """Per-watch subscription data."""
 
@@ -216,6 +244,7 @@ class WatchSession:
     # device was not sent yet: the next collect does, changed or not.
     whole: set[str] = field(default_factory=set)
     whole_due: set[str] = field(default_factory=set)
+    held: WholeHeld = field(default_factory=WholeHeld)
     templates: dict[str, str] = field(default_factory=dict)
     # The last value sent per template, None for a render that raised.
     template_values: dict[str, str | None] = field(default_factory=dict)
@@ -277,14 +306,20 @@ class WatchSession:
 
     def ask_whole(self, entity_ids: set[str], again: bool) -> None:
         """Take a poll's ``whole_entities``, which came beside its entities.
-        One that is new is due, and so is each one when ``again`` (the device
-        starts over with what it holds)."""
-        due = {e for e in entity_ids if again or e not in self.whole}
-        for entity_id in due:
+        Each one the device does not hold whole yet is due, and all of them
+        when ``again`` (the device starts over with what it holds)."""
+        if again:
+            self.held.clear()
+        self.held.ids &= entity_ids
+        self.whole = entity_ids
+        self.owe_whole(entity_ids - self.held.ids)
+
+    def owe_whole(self, entity_ids: set[str]) -> None:
+        """The device lacks the whole set of these."""
+        for entity_id in entity_ids - self.whole_due:
             self.last_sent_attrs.pop(entity_id, None)
             self.last_sent_state.pop(entity_id, None)
-        self.whole_due = (self.whole_due & entity_ids) | due
-        self.whole = entity_ids
+        self.whole_due = (self.whole_due | entity_ids) & self.whole
 
     def clear_baselines(self) -> None:
         self.last_sent_attrs.clear()
@@ -645,6 +680,8 @@ class DeltaCoordinator:
         # Devices whose first sync since this server started is logged, so a
         # watch coming back after the session TTL is not logged again.
         self._first_sync_logged: set[str] = set()
+        # What each device holds of the entities it asked for whole.
+        self._whole_held: dict[str, WholeHeld] = {}
         # Custom complications ride the poll: the owner's store token goes
         # out on every reply, the watch's applied token comes in on every
         # request, and a commit wakes the parked poll. None until setup
@@ -1804,6 +1841,7 @@ class DeltaCoordinator:
         self._held_repeated.pop(watch_id, None)
         # A device paired again under the same id is a first sync again.
         self._first_sync_logged.discard(watch_id)
+        self._whole_held.pop(watch_id, None)
         if had_session:
             self._fire_session_callbacks()
         return had_session
@@ -2233,17 +2271,35 @@ class DeltaCoordinator:
             before=before,
             whole=session.whole,
         )
-        whole_sent: set[str] = set()
+        whole_settled: set[str] = set()
         if session.whole_due:
-            whole_events, whole_sent = self._collect_whole(
+            carried = {event.get("entity_id") for event in events}
+            whole_events, whole_settled = self._collect_whole(
                 session, events, cursor, slim=slim, compact=compact,
                 attribute_diffs=attribute_diffs, before=before,
             )
+            carried.update(event["entity_id"] for event in whole_events)
             events.extend(whole_events)
+            if whole_events and cursor <= since_cursor:
+                # These come from the states now, not from the ring, so the
+                # cursor may not have moved. It has to: a poll from an older
+                # one is how a lost reply is seen. Nothing is skipped, as the
+                # scan reached the newest change.
+                self._cursor += 1
+                cursor = self._cursor
+
+        def settle() -> None:
+            session.whole_due -= whole_settled
+            for entity_id in whole_settled:
+                if entity_id in carried:
+                    session.held.sent[entity_id] = cursor
+                else:
+                    session.held.ids.add(entity_id)
+
         if not before:
             events.extend(await self._evaluate_templates(session, changed_ids=changed_ids))
-            if whole_sent and (still_wanted is None or still_wanted()):
-                session.whole_due -= whole_sent
+            if whole_settled and (still_wanted is None or still_wanted()):
+                settle()
             return events, cursor
 
         # The scan moved attribute baselines, as if this reply had reached the
@@ -2257,7 +2313,8 @@ class DeltaCoordinator:
         events.extend(await self._evaluate_templates(session, changed_ids=changed_ids))
         if still_wanted is not None and not still_wanted():
             return events, cursor
-        session.whole_due -= whole_sent
+        if whole_settled:
+            settle()
         for entity_id, (attrs, state) in after.items():
             old_attrs, old_state = before[entity_id]
             if (
@@ -2341,7 +2398,9 @@ class DeltaCoordinator:
         session = self._sessions.get(watch_id)
         is_new_session = session is None
         if is_new_session:
-            session = WatchSession(watch_id=watch_id)
+            session = WatchSession(
+                watch_id=watch_id, held=self._whole_held.setdefault(watch_id, WholeHeld())
+            )
             self._sessions[watch_id] = session
             # Once per device while this server runs. A watch gets a new
             # session after every SESSION_TTL away (each wrist down), which
@@ -2353,7 +2412,7 @@ class DeltaCoordinator:
         now = dt_util.utcnow()
         if not is_new_session:
             session.last_poll_interval = now - session.last_seen
-        session.last_seen = now
+        session.last_seen = session.held.last_seen = now
         session.poll_serial += 1
         claims = timeout > 0 and not force_delta
         if claims:
@@ -2368,6 +2427,11 @@ class DeltaCoordinator:
             return session.poll_claim == my_claim
 
         session.template_caller = template_caller or template_guard.caller_for(None, watch_id)
+
+        # Before the lists: what the last replies carried did or did not arrive.
+        if session.held.sent and since is not None and since != "":
+            since_cursor, invalid_since = self._parse_since(since=since, default_cursor=self._cursor)
+            session.owe_whole(session.held.prove(-1 if invalid_since else since_cursor) & session.whole)
 
         # Session listeners (the diagnostic sensors, new-watch discovery) only
         # show which sessions exist and each one's entity list, so they run
@@ -2396,7 +2460,9 @@ class DeltaCoordinator:
             sessions_changed = sessions_changed or bool(session.entities)
             session.entities.clear()
             session.entities_synced = False
-            session.ask_whole(set(), again=False)
+            # The device sends both lists again; what it holds, it still does.
+            session.whole = set()
+            session.whole_due = set()
             session.clear_baselines()
 
         # The baselines must match the attribute cache the device holds, or
@@ -2415,6 +2481,7 @@ class DeltaCoordinator:
             session.clear_baselines()
             if attrs_reset:
                 session.clear_template_values()
+                session.held.clear()
                 session.whole_due = set(session.whole)
         elif (
             session.diff_cursor is not None
@@ -2427,7 +2494,6 @@ class DeltaCoordinator:
             if invalid_since or since_cursor < session.diff_cursor:
                 session.clear_baselines()
                 session.clear_template_values()
-                session.whole_due = set(session.whole)
 
         # Store template subscriptions (sent alongside entities). A template
         # tile's text the device says it holds is kept (``template_have``).
@@ -2520,6 +2586,8 @@ class DeltaCoordinator:
                 whole=session.whole,
             )
             session.whole_due.clear()
+            session.held.clear()
+            session.held.sent = dict.fromkeys(session.whole, snapshot_cursor)
             snapshot_events.extend(await self._snapshot_templates(session))
             return 200, reply(snapshot_events, snapshot_cursor)
 
@@ -3416,6 +3484,9 @@ class DeltaCoordinator:
         running the HTTP suite provisions a throwaway id on every run.
         """
         cutoff = dt_util.utcnow() - SESSION_TTL
+        forgotten = dt_util.utcnow() - WHOLE_HELD_TTL
+        for watch_id in [one for one, held in self._whole_held.items() if held.last_seen < forgotten]:
+            del self._whole_held[watch_id]
         expired = [
             watch_id
             for watch_id, session in self._sessions.items()
