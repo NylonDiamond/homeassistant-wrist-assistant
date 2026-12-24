@@ -4,10 +4,10 @@ The app's Ring tab (app repo ``docs/doorbell_plan_2026-12.md``). A doorbell is
 a device with a camera and a ring entity: an ``event`` entity of device class
 ``doorbell``, or a binary sensor named for a visitor or a ring (Reolink's
 ``visitor``; binary sensors have no doorbell class). Everything else comes
-from the same device and its area: the lock and the light the alert's
-buttons work, the doorbell's own quick reply messages, and whether its camera
+from the same device and its area: the light the alert's button works, the doorbell's own quick reply messages, and whether its camera
 can talk (Home Assistant's two-way audio, a Labs feature in 2026.11, which
-needs WebRTC and the camera's integration to say so).
+needs WebRTC and the camera's integration to say so). The lock its Unlock
+works is the one of that very door or none (:func:`pick_lock`).
 
 A person turns the alerts on per doorbell with ``doorbell_set``. Like Tell me
 when, the alert belongs to the person (their user key) and goes to the device
@@ -44,7 +44,7 @@ import logging
 import re
 import secrets as _secrets
 import time
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
@@ -90,6 +90,30 @@ _RING_EVENTS = frozenset({"ring", "pressed", "press", "ding", "doorbell"})
 _REPLY_KEYS = frozenset({"play_quick_reply_message"})
 # Words that make one light of several in a room the doorbell's.
 _LIGHT_WORDS = ("porch", "front", "entry", "entrance", "door", "outdoor", "outside", "stoop")
+# Words of a name that say nothing about which door it is.
+_NO_PLACE = frozenset(
+    {
+        "door", "doors", "lock", "locks", "smart", "deadbolt", "bolt", "latch", "keypad", "the",
+        "doorbell", "bell", "camera", "cam", "video", "ring",
+    }
+)
+_SAME_PLACE = {
+    "entry": "front", "entrance": "front", "entryway": "front", "foyer": "front", "main": "front", "rear": "back",
+    "hallway": "hall",
+}
+# Places with a door of their own that is not the front door, and rooms.
+_ELSEWHERE = frozenset(
+    {
+        "back", "backyard", "side", "garage", "shed", "gate", "garden", "yard", "patio", "deck", "pool", "lawn", "terrace",
+        "balcony", "basement", "cellar", "barn", "coop", "cabin", "cottage", "guest", "studio", "shop", "workshop",
+        "apartment", "car", "driveway",
+    }
+)
+_PLACES = _ELSEWHERE | {
+    "front", "hall", "kitchen", "office", "laundry", "mudroom", "bedroom", "bathroom", "closet", "attic", "cabinet", "safe",
+    "mailbox", "upstairs", "downstairs", "left", "right", "north", "south", "east", "west",
+}
+_WORD = re.compile(r"[^\W_]+")
 _SKIP_STATES = frozenset({"unknown", "unavailable", "none", ""})
 # A clip file name as audio_upload makes it.
 _CLIP_NAME = re.compile(r"^[A-Za-z0-9_-]{8,80}\.(m4a|aac|mp3|wav|caf|ogg|opus)$")
@@ -149,14 +173,80 @@ def pick_light(candidates: Iterable[tuple[str, str]]) -> str | None:
     return named[0] if len(named) == 1 else None
 
 
-def pick_named(candidates: Iterable[tuple[str, str]], name: str) -> str | None:
-    """With no room to go by: the only entity named as the doorbell is
-    (a "Front Door" lock for a "Front Door" doorbell)."""
-    wanted = name.strip().lower()
-    if not wanted:
+def _words(name: str) -> set[str]:
+    return set(_WORD.findall((name or "").lower()))
+
+
+def _which(name: str) -> frozenset[str]:
+    """The words of a name that tell which door it is: ``front`` of "Front
+    Door Lock" and of "Main Entrance", nothing of "Doorbell"."""
+    return frozenset(_SAME_PLACE.get(word, word) for word in _words(name) - _NO_PLACE)
+
+
+def pick_lock(
+    names: Iterable[str],
+    area: str,
+    own: Iterable[tuple[str, str]],
+    home: Iterable[tuple[str, str, bool]],
+    in_area: Collection[str],
+) -> str | None:
+    """The lock of the door a doorbell hangs at, or None: a wrong one would
+    open another door to whoever rings.
+
+    ``names`` are the doorbell's, the best first, and ``area`` its area's.
+    ``own`` are the locks of its device as (entity_id, name), ``home`` all as
+    (entity_id, name, whether it answers), ``in_area`` the ids in its area.
+
+    In this order:
+
+    * the one of its own device; of several the one with its name;
+    * the one with its name. A doorbell that has no name but Doorbell is the
+      front door's, unless its area is another place (a garage, a back yard);
+    * the only lock of its area, when that is called a door and names no other
+      place than the doorbell or its area does: "Front Door" or "Door Lock",
+      never "Shed".
+
+    Where several are as good, none."""
+    names = [name for name in names if name]
+    own, home = sorted(own), sorted(home)
+    if len(own) == 1:
+        return own[0][0]
+    area_places = _which(area) & _PLACES
+    elsewhere = bool(area_places & _ELSEWHERE) and "front" not in area_places
+    which = [_which(name) for name in names]
+    said = next((words & _PLACES for words in which if words & _PLACES), frozenset())
+    if not said and not elsewhere and any(not words and _words(name) & {"doorbell", "bell"} for name, words in zip(names, which)):
+        said = frozenset({"front"})
+        which.append(said)
+    called = {words for words in which if words and words & _PLACES in (said, frozenset())}
+    literal = {frozenset(_words(name) - _NO_PLACE) for name, words in zip(names, which) if words in called}
+
+    locks = [(entity_id, name, True) for entity_id, name in own] or home
+    twins = [lock for lock in locks if frozenset(_words(lock[1]) - _NO_PLACE) in literal]
+    if len(twins) > 1:
+        # One lock under two integrations: the entity that answers.
+        twins = [lock for lock in twins if lock[2]] or twins
+    named = (
+        twins
+        or [lock for lock in locks if _which(lock[1]) in called]
+        or [lock for lock in locks if said and _which(lock[1]) & _PLACES == said]
+    )
+    if named or own:
+        if len(named) > 1:
+            named = [lock for lock in named if lock[0] in in_area]
+        return named[0][0] if len(named) == 1 else None
+    near = [lock for lock in home if lock[0] in in_area]
+    if len(near) != 1:
         return None
-    found = sorted(entity_id for entity_id, other in candidates if (other or "").strip().lower() == wanted)
-    return found[0] if len(found) == 1 else None
+    entity_id, name, _answers = near[0]
+    lock_words = _which(name)
+    places = lock_words & _PLACES
+    if not places <= (said or area_places | (frozenset() if elsewhere else {"front"})):
+        return None
+    is_door = bool(_words(name) & {"door", "doors"}) or "front" in places
+    if is_door and (places or not lock_words):
+        return entity_id
+    return entity_id if any(lock_words & words for words in which) else None
 
 
 def pick_porch(candidates: Iterable[tuple[str, str]]) -> str | None:
@@ -470,11 +560,16 @@ class Doorbells:
             "ring": rings[0],
             "talk": self._talks(camera),
         }
-        locks = sorted(item.entity_id for item in siblings if domain_of(item.entity_id) == "lock")
-        name = (device.name_by_user or device.name or "").strip()
-        lock = locks[0] if locks else self._only_in_area(entry, device, "lock")
-        if lock is None:
-            lock = pick_named(self._home_entities("lock"), name)
+        lock = pick_lock(
+            [(device.name_by_user or device.name or "").strip(), self._name(camera)],
+            self._area_name(entry, device),
+            [(item.entity_id, self._name(item.entity_id)) for item in siblings if domain_of(item.entity_id) == "lock"],
+            [
+                (state.entity_id, self._name(state.entity_id), state.state not in ("unavailable", "unknown"))
+                for state in self._hass.states.async_all("lock")
+            ],
+            {entity_id for entity_id, _name in self._area_entities(entry, device, "lock")},
+        )
         if lock:
             found["lock"] = lock
         lights = sorted(item.entity_id for item in siblings if domain_of(item.entity_id) == "light")
@@ -522,9 +617,16 @@ class Doorbells:
             found.append((item.entity_id, str(state.attributes.get("friendly_name") or item.entity_id)))
         return found
 
-    def _only_in_area(self, entry: Any, device: Any, domain_name: str) -> str | None:
-        found = self._area_entities(entry, device, domain_name)
-        return found[0][0] if len(found) == 1 else None
+    def _name(self, entity_id: str) -> str:
+        state = self._hass.states.get(entity_id)
+        return str((state.attributes.get("friendly_name") if state is not None else None) or entity_id.split(".", 1)[1])
+
+    def _area_name(self, entry: Any, device: Any) -> str:
+        from homeassistant.helpers import area_registry as ar
+
+        area_id = entry.area_id or device.area_id
+        area = ar.async_get(self._hass).async_get_area(area_id) if area_id else None
+        return str(area.name) if area is not None else ""
 
     def _light_in_area(self, entry: Any, device: Any) -> str | None:
         return pick_light(self._area_entities(entry, device, "light"))

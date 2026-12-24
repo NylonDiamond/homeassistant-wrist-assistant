@@ -209,6 +209,60 @@ def env(mod):
     )
 
 
+def test_the_lock_a_real_doorbell_finds(mod, monkeypatch) -> None:
+    """The live house: the front door's bell is in Outside, where only the
+    shed has a lock."""
+
+    def entry(entity_id: str, device: str | None = None, area: str | None = None, **more: Any) -> Any:
+        held = {"disabled_by": None, "translation_key": None, "device_class": None, "original_device_class": None}
+        return types.SimpleNamespace(entity_id=entity_id, device_id=device, area_id=area, **{**held, **more})
+
+    entries = [
+        entry("camera.front_door", "bell"), entry("event.front_door_bell", "bell"),
+        entry("lock.front", "yale"), entry("lock.shed", None, "outside"),
+    ]
+    devices = {
+        "bell": types.SimpleNamespace(id="bell", area_id="outside", name="Front Door", name_by_user=None),
+        "yale": types.SimpleNamespace(id="yale", area_id="hall", name="Front Door", name_by_user=None),
+    }
+    states = {
+        "camera.front_door": _state("idle", friendly_name="Front Door"),
+        "event.front_door_bell": _state("x", device_class="doorbell"),
+        "lock.front": _state("locked", friendly_name="Front Door"),
+        "lock.shed": _state("locked", friendly_name="Shed"),
+    }
+    for entity_id, state in states.items():
+        state.entity_id = entity_id
+    by_id = {one.entity_id: one for one in entries}
+    _stub("homeassistant.helpers.entity_registry", **{
+        "async_get": lambda _hass: types.SimpleNamespace(async_get=by_id.get),
+        "async_entries_for_device": lambda _r, device: [one for one in entries if one.device_id == device],
+        "async_entries_for_area": lambda _r, area: [one for one in entries if one.area_id == area],
+    })
+    _stub("homeassistant.helpers.device_registry", **{
+        "async_get": lambda _hass: types.SimpleNamespace(async_get=devices.get),
+        "async_entries_for_area": lambda _r, area: [one for one in devices.values() if one.area_id == area],
+    })
+    _stub("homeassistant.helpers.area_registry", **{
+        "async_get": lambda _hass: types.SimpleNamespace(
+            async_get_area=lambda area: types.SimpleNamespace(name=area.title())
+        ),
+    })
+    for name in ("entity_registry", "device_registry", "area_registry"):
+        monkeypatch.setattr(sys.modules["homeassistant.helpers"], name, sys.modules[f"homeassistant.helpers.{name}"], raising=False)
+    hass = FakeHass()
+    hass.states = types.SimpleNamespace(
+        get=states.get,
+        async_all=lambda domain: [state for entity_id, state in states.items() if entity_id.startswith(f"{domain}.")],
+    )
+    doorbells = mod.Doorbells(hass, reolink=FakeReolink())
+    monkeypatch.setattr(doorbells, "_talks", lambda _camera: False)
+    found = doorbells.find("camera.front_door")
+    assert found["lock"] == "lock.front" and found["buttons"] == ["lock.front"]
+    del states["lock.front"]
+    assert "lock" not in doorbells.find("camera.front_door")
+
+
 # ── The pure rules ──
 
 
@@ -248,12 +302,82 @@ def test_the_porch_light(mod) -> None:
     assert mod.pick_light([]) is None
 
 
+FRONT = ("lock.front", "Front Door")
+BACK = ("lock.back", "Back Door")
+SHED = ("lock.shed", "Shed")
+CAR = ("lock.car", "Car door locks")
+
+
+def _lock(mod, name, *home, area="", near=(), own=(), off=()):
+    names = [name] if isinstance(name, str) else name
+    return mod.pick_lock(names, area, own, [(*lock, lock[0] not in off) for lock in home], set(near))
+
+
+def test_a_doorbell_never_gets_the_lock_of_another_door(mod) -> None:
+    # The bell of the front door is in the area Outside, whose only lock is the shed's.
+    outside = {"area": "Outside", "near": ["lock.shed"]}
+    assert _lock(mod, "Front Door", FRONT, BACK, SHED, CAR, **outside) == "lock.front"
+    assert _lock(mod, "Doorbell", FRONT, BACK, SHED, **outside) == "lock.front"
+    assert _lock(mod, "Front Door", BACK, SHED, **outside) is None
+    assert _lock(mod, "Doorbell", SHED, **outside) is None
+    assert _lock(mod, "Reolink Video Doorbell", FRONT, SHED, **outside) is None
+    # The only lock there is a door's, but of another door.
+    there = {"area": "Outside", "near": ["lock.back"]}
+    for name in ("Front Door", "Doorbell", "G4 Doorbell Pro"):
+        assert _lock(mod, name, BACK, **there) is None, name
+    # The front door's lock is offline: still no other door.
+    assert _lock(mod, "Front Door", FRONT, BACK, off=["lock.front"], **there) == "lock.front"
+    for name in ("Front Gate", "Front Garage", "Guest House Front Door", "Garage Entry Door", "Kitchen", "Safe"):
+        assert _lock(mod, "Front Door", ("lock.x", name), area="Front", near=["lock.x"]) is None, name
+
+
+def test_a_doorbell_finds_its_door_by_name(mod) -> None:
+    for name in ("Front Door", "front door ", "Front Doorbell", "Front Door Camera", "Reolink Front Door", "Main Entrance Doorbell"):
+        assert _lock(mod, name, FRONT, BACK, SHED) == "lock.front", name
+    for name in ("Front Door Lock", "August Front Door", "Main Entrance", "Front Door Smart Lock"):
+        assert _lock(mod, "Front Door", ("lock.x", name), BACK) == "lock.x", name
+    assert _lock(mod, "Back Door Doorbell", FRONT, BACK) == "lock.back"
+    assert _lock(mod, "Shed Doorbell", FRONT, SHED) == "lock.shed"
+    assert _lock(mod, "Garage Doorbell", FRONT, ("lock.g", "Garage Door Lock")) == "lock.g"
+    assert _lock(mod, ["Reolink Video Doorbell", "Back Door Fluent"], FRONT, BACK) == "lock.back"
+    assert _lock(mod, ["Doorbell", "Back Door Fluent"], FRONT, BACK) == "lock.back"
+    assert _lock(mod, "Doorbell", FRONT, BACK, area="Back Yard") is None
+    assert _lock(mod, "", FRONT) is None and _lock(mod, "Driveway Camera", FRONT) is None
+
+
+def test_several_locks_of_one_name(mod) -> None:
+    twin = ("lock.front_2", "Front Door")
+    assert _lock(mod, "Front Door", FRONT, twin) is None
+    assert _lock(mod, "Front Door", FRONT, twin, off=["lock.front"]) == "lock.front_2"
+    assert _lock(mod, "Front Door", FRONT, twin, near=["lock.front"]) == "lock.front"
+    # The name itself comes before one that only says the same place.
+    assert _lock(mod, "Front Door", FRONT, ("lock.lobby", "Main Entrance"), off=["lock.front"]) == "lock.front"
+
+
+def test_the_lock_of_the_doorbells_own_device(mod) -> None:
+    assert _lock(mod, "Intercom", FRONT, own=[("lock.relay", "Intercom Relay")]) == "lock.relay"
+    two = [("lock.relay_1", "Front Door"), ("lock.relay_2", "Gate")]
+    assert _lock(mod, "Front Door", own=two) == "lock.relay_1"
+    assert _lock(mod, "Intercom", FRONT, own=two) is None
+
+
+def test_the_only_lock_of_the_doorbells_area(mod) -> None:
+    def near(name: str, lock: str, area: str) -> bool:
+        return _lock(mod, name, ("lock.x", lock), area=area, near=["lock.x"]) == "lock.x"
+
+    assert near("Reolink Video Doorbell", "Front Door", "Hall")
+    assert near("Reolink Video Doorbell", "Entry Lock", "Entry")
+    assert near("Reolink Video Doorbell", "Door Lock", "Hall")
+    assert near("Front Door", "Smart Door Lock", "Hall")
+    assert near("Reolink Video Doorbell", "Patio Door", "Back Patio")
+    assert near("Haust\u00fcr Klingel", "Haust\u00fcr Schloss", "Flur")
+    assert not near("Reolink Video Doorbell", "Front Door", "Back Yard")
+    assert not near("Reolink Video Doorbell", "Shed Door", "Outside")
+    assert not near("Reolink Video Doorbell", "Nuki", "Hall")
+    assert not near("Front Door", "Side Door", "Hall")
+
+
 def test_with_no_room(mod) -> None:
-    locks = [("lock.living_room_front_door", "Front Door"), ("lock.car", "Car door locks")]
-    assert mod.pick_named(locks, "Front Door") == "lock.living_room_front_door"
-    assert mod.pick_named(locks, " front door ") == "lock.living_room_front_door"
-    assert mod.pick_named(locks + [("lock.b", "Front Door")], "Front Door") is None
-    assert mod.pick_named(locks, "") is None
     assert mod.pick_porch([("light.a", "Porch"), ("light.b", "Front Yard Floodlight")]) == "light.a"
     assert mod.pick_porch([("light.a", "Porch"), ("light.b", "Back porch")]) is None
     assert mod.pick_porch([("light.b", "Outdoor dimmer")]) is None
