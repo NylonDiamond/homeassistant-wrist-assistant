@@ -62,6 +62,7 @@ from .const import (
     HOME_CHECK_CAPABILITY,
     LIVE_PAGES_CAPABILITY,
     LIVE_WATTS_CAPABILITY,
+    ROUTINE_RUN_CAPABILITY,
     WHOLE_ENTITIES_CAPABILITY,
     COMFORT_CHART_CAPABILITY,
     VACUUM_VIEW_CAPABILITY,
@@ -1482,6 +1483,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # Lock Up (house.py): rides the house replies, and its check lists live
     # in the same Store.
     coordinator.register_capability(HOUSE_LOCKUP_CAPABILITY)
+    # Routines (routine.py): a run lives in memory from its first request on.
+    coordinator.register_capability(ROUTINE_RUN_CAPABILITY)
     # Home Check (home_check.py): reads the registries, the recorder and the
     # backup manager when a device asks; the hides load from their Store on
     # first use.

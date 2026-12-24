@@ -2075,6 +2075,7 @@ async def _op_comfort_doors_set(ctx: _OpContext) -> Response:
 
 _HOUSE_STATUS = {
     "invalid": 400,
+    "not_found": 409,
     "no_undo": 409,
     "not_permitted": NOT_PERMITTED_STATUS,
 }
@@ -2165,6 +2166,46 @@ async def _op_house_lock_up(ctx: _OpContext) -> Response:
 
     try:
         reply = await async_house_lock_up(ctx.hass, ctx.payload, ctx.user_id, ctx.new_context())
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_routine_run(ctx: _OpContext) -> Response:
+    """Runs a routine tile's steps here: ``{run, type?, skip?, heat?, with?,
+    wait?}``. Reply ``{"ok": true, "run", "type", "rev", "done", "undone",
+    "undo", "steps", "open"}`` (routine.py)."""
+    from .house import HouseError
+    from .routine import async_routine_run
+
+    try:
+        reply = await async_routine_run(ctx.hass, ctx.payload, ctx.user_id, ctx.new_context)
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_routine_get(ctx: _OpContext) -> Response:
+    """How a run is, once it is past ``rev``: ``{run, rev?, wait?}``. Reply as
+    ``routine_run``, or ``not_found``."""
+    from .house import HouseError
+    from .routine import async_routine_get
+
+    try:
+        reply = await async_routine_get(ctx.hass, ctx.payload, ctx.user_id)
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_routine_undo(ctx: _OpContext) -> Response:
+    """Stops a run and puts back what it changed, never a lock or a door:
+    ``{run}``. Reply as ``routine_run``, or ``no_undo``."""
+    from .house import HouseError
+    from .routine import async_routine_undo
+
+    try:
+        reply = await async_routine_undo(ctx.hass, ctx.payload, ctx.user_id, ctx.new_context)
     except HouseError as err:
         return _house_refused(ctx, err)
     return ctx.signed_json({"ok": True, **reply})
@@ -8624,6 +8665,9 @@ _OP_HANDLERS: dict[str, Any] = {
     "house_rules_set": _op_house_rules_set,
     # Lock Up (house.py).
     "house_lock_up": _op_house_lock_up,
+    "routine_run": _op_routine_run,
+    "routine_get": _op_routine_get,
+    "routine_undo": _op_routine_undo,
     # Home Check (home_check.py).
     "home_check_get": _op_home_check_get,
     "home_check_hide": _op_home_check_hide,

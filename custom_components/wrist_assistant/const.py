@@ -819,6 +819,9 @@ HOUSE_SWEEP_CAPABILITY = "house_sweep"
 # `lockup_skip` and `lockup_add`. The apps show the Lock Up tile and menu
 # icons only when they see this.
 HOUSE_LOCKUP_CAPABILITY = "house_lockup"
+# A routine tile's steps, run here (routine.py): the signed `routine_run`,
+# `routine_get` and `routine_undo` ops. Without it the device sends each step.
+ROUTINE_RUN_CAPABILITY = "routine_run"
 # Home Check (home_check.py, app repo docs/home_check_plan_2026-12.md): the
 # signed `home_check_get`, `home_check_hide`, `home_check_install`,
 # `home_check_skip`, `home_check_backup` and `home_check_restart` ops, low
