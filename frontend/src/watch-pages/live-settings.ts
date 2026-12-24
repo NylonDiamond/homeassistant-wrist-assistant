@@ -7,7 +7,8 @@ import { type TemplateResult, css, html, nothing } from "lit";
 import type { EntityRef } from "../model.js";
 import { checkField, entityField, numberField, segField, textField } from "../editors.js";
 import { uiIcon } from "../ui-icons.js";
-import { liveEntityOf, liveFoundRoles, liveRoleEntities } from "./live-home.js";
+import { liveEnergyPrefs } from "./live-energy.js";
+import { liveEnergyEntities, liveEntityOf, liveFoundRoles, liveRoleEntities } from "./live-home.js";
 import {
   LIVE_CONTROL,
   type LiveFace,
@@ -42,6 +43,8 @@ export const LIVE_WORDS = {
   itself: "Fill in by itself",
   found: "Found by itself",
   energy: "From Home Assistant's Energy settings, by itself",
+  energyNone: "Not in Home Assistant's Energy settings. Pick one, or leave it out.",
+  energyOff: "Energy is not set up in Home Assistant. Pick one, or leave it out.",
   instead: "What you add here takes the place of those.",
   none: "Nothing found. Pick one, or leave it out.",
   needed: "It needs one of these to show anything.",
@@ -107,7 +110,10 @@ function renderRole(host: TileSettingsHost, face: LiveFace, role: LiveRole): Tem
   const { ids, picked } = liveRoleEntities(host.hass, host.tile, face, role);
   const setting = `live:${role.role}`;
   const set = (next: readonly string[] | null) => commit(host, setting, (d) => setLiveRole(d, host.pageId, host.tileId, role, next));
-  const byEnergy = !picked && role.find[0] === "energy";
+  // The home's own power meters stand in where the settings name none.
+  const byEnergy = !picked && role.find[0] === "energy" && (ids.length === 0 || liveEnergyEntities(host.hass, role.role).length > 0);
+  // Undefined: the settings are not here yet, so nothing is said of them.
+  const prefs = byEnergy ? liveEnergyPrefs(host.hass.connection) : undefined;
   const taken = (entityId: string) => {
     if (!role.domains.includes(tileKind(entityId))) {
       commit(host, setting, (d) => d, { reason: `Pick one that starts with ${role.domains.map((d) => `${d}.`).join(" or ")}` });
@@ -125,7 +131,8 @@ function renderRole(host: TileSettingsHost, face: LiveFace, role: LiveRole): Tem
   const which = liveWhichRoles(face, host.tile).includes(role);
   const back = picked && !which ? linkButton(LIVE_WORDS.itself, role.find[0] === "ask" ? "Take it off again" : "Let the tile find it again", () => set(null)) : nothing;
   const says = picked ? nothing
-    : byEnergy ? html`<div class="hint keep lv-found">${LIVE_WORDS.energy}${role.many ? `. ${LIVE_WORDS.instead}` : ""}</div>`
+    : byEnergy && role.find.length === 1 && prefs !== undefined && ids.length === 0 ? html`<div class="hint keep lv-found">${prefs === null ? LIVE_WORDS.energyOff : LIVE_WORDS.energyNone}</div>`
+    : byEnergy ? html`<div class="hint keep lv-found">${ids.length === 0 ? LIVE_WORDS.energy : html`<b>${LIVE_WORDS.energy}</b>: ${liveNames(ids.map((id) => nameOf(host, id)))}`}${role.many ? `. ${LIVE_WORDS.instead}` : ""}</div>`
     : ids.length > 0 ? html`<div class="hint keep lv-found"><b>${LIVE_WORDS.found}</b>${role.many ? html` ${liveNames(ids.map((id) => nameOf(host, id)))}` : nothing}</div>`
     : role.needed ? html`<div class="hint warn keep lv-found" role="status">${LIVE_WORDS.needed}</div>`
     : role.find[0] === "ask" ? nothing

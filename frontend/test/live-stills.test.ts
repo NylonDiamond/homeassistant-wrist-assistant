@@ -74,7 +74,7 @@ describe("what a drawer is given", () => {
     const energy = tile("live.A", 12, 7, { live: { face: "energy" } });
     const drawn = (t: WatchPageTile, more: Partial<LiveStillInput> = {}) => text(liveStillBody(input(liveFace(String((t.live as { face: string }).face))!, t, 361, 218, more), 1));
     const word = `<div class="ex">${LIVE_EXAMPLE_TEXT}</div>`;
-    // Only the Energy settings say what it shows, and the panel does not read them.
+    // Only the Energy settings say what it shows, and here is nobody to ask.
     expect(drawn(energy)).toContain(word);
     expect(drawn(tile("live.A", 12, 7, { live: { face: "energy", with: { grid: [Object.keys(LIVE_STATES).find((id) => id.startsWith("sensor."))!] } } }))).not.toContain(word);
     // A card of Add a tile is a picture of the kind, and one with no home is one too.

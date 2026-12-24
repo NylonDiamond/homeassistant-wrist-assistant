@@ -3,9 +3,10 @@
 // in 40-weather-sensor-calendar.js.
 
 import { type TemplateResult, html, nothing } from "lit";
+import { type LiveEnergyNeed, type LiveEnergySettings, type LiveSpan, liveSpanStart } from "../live-energy.js";
 import type { LiveEntity } from "../live-tiles.js";
 import { art, hourWords, kilowatts, wordsOf } from "./art.js";
-import { type LiveFamily, type LiveStill, clamp, isGone, numberOf, rail } from "./kit.js";
+import { type LiveBox, type LiveDraw, type LiveFamily, type LivePicture, type LiveStill, clamp, isGone, numberOf, rail } from "./kit.js";
 import { APPLIANCE_STYLES, PLUG_STYLES, appliance, plug } from "./power.js";
 
 const SUN = "#ffc53d";
@@ -20,13 +21,16 @@ const USE = [0.4, 0.4, 0.4, 0.4, 0.4, 0.5, 0.9, 1.7, 1.2, 0.7, 0.6, 0.6, 0.8, 0.
 const MADE = [0, 0, 0, 0, 0, 0, 0, 0, 0.3, 1.2, 2.4, 3.4, 3.8, 3.5, 2.6, 1.4, 0.3, 0, 0, 0, 0, 0, 0];
 
 /** Power in kilowatts by its way: from the sun to the house, the battery and the
- * grid; from the battery and the grid to the house. */
+ * grid; from the battery to the house and the grid; from the grid to the house
+ * and the battery. The energy of an hour or a day in kilowatt hours too. */
 export interface Flow {
   sh: number;
   sb: number;
   sg: number;
   bh: number;
+  bg: number;
   gh: number;
+  gb: number;
   home: number;
 }
 
@@ -40,7 +44,7 @@ const DAY: readonly Flow[] = (() => {
     const short = use - sh;
     const bh = charge > 1.6 ? short * 0.79 : 0;
     charge += sb - bh;
-    return { sh, sb, sg: left - sb, bh, gh: short - bh, home: use };
+    return { sh, sb, sg: left - sb, bh, bg: 0, gh: short - bh, gb: 0, home: use };
   });
 })();
 
@@ -58,22 +62,120 @@ const sampleFlow = (hour: number): Flow => {
     return v < 0.04 ? 0 : v;
   };
   const flow = { sh: way("sh"), sb: way("sb"), sg: way("sg"), bh: way("bh"), gh: way("gh") };
-  return { ...flow, home: flow.sh + flow.bh + flow.gh };
+  return { ...flow, bg: 0, gb: 0, home: flow.sh + flow.bh + flow.gh };
 };
 
 // ── the home's own ───────────────────────────────────────────────────────
 
-/** The ways of the power by what the sources say: the sun is never less than
- * nothing, the battery and the grid are less than nothing when power goes in. */
-export function flowOf(solar: number, battery: number, grid: number): Flow {
-  const made = Math.max(0, solar);
-  const home = Math.max(0, made + battery + grid);
-  const sh = Math.min(home, made);
-  const bh = Math.min(home - sh, Math.max(0, battery));
-  return { sh, bh, gh: Math.max(0, home - sh - bh), sb: Math.max(0, -battery), sg: Math.max(0, -grid), home };
+/** Shares out what was measured, as Home Assistant's own Energy page does: what
+ * is bought past the use of the home fills the battery, the sun fills the
+ * battery and the grid before the home, the rest is used. */
+export function shareOut(made: number, fromBattery: number, toBattery: number, bought: number, sold: number): Flow {
+  const left = { sun: Math.max(0, made), out: Math.max(0, fromBattery), into: Math.max(0, toBattery), buy: Math.max(0, bought), sell: Math.max(0, sold), use: 0 };
+  left.use = Math.max(0, left.sun + left.out + left.buy - left.into - left.sell);
+  const home = left.use;
+  const move = (from: keyof typeof left, to: keyof typeof left, most = Infinity): number => {
+    const part = Math.max(0, Math.min(left[from], left[to], most));
+    left[from] -= part;
+    left[to] -= part;
+    return part;
+  };
+  let gb = move("buy", "into", Math.max(0, left.buy - left.use));
+  const sb = move("sun", "into");
+  const sg = move("sun", "sell");
+  const bg = move("out", "sell");
+  gb += move("buy", "into");
+  return { gb, sb, sg, bg, sh: move("sun", "use"), bh: move("out", "use"), gh: move("buy", "use"), home };
 }
 
-const kw = (v: number): string => v.toFixed(1);
+/** The same by what each source says now: the battery and the grid are less than
+ * nothing when power goes in. */
+export const flowOf = (solar: number, battery: number, grid: number): Flow => shareOut(solar, battery, -battery, grid, -grid);
+
+const madeOf = (f: Flow): number => f.sh + f.sb + f.sg;
+const givenOf = (f: Flow): number => f.bh + f.bg;
+const boughtOf = (f: Flow): number => f.gh + f.gb;
+
+/** The tiles that Home Assistant's Energy settings fill. */
+export const ENERGY_FACES: ReadonlySet<string> = new Set(["energy", "usebar", "daychart"]);
+
+/** Whether the person picked the sensors of the streams: the settings have no
+ * say then. */
+const isPicked = (t: LiveDraw): boolean => ["solar", "battery", "grid"].some((role) => t.picked(role) && t.role(role).length > 0);
+/** The meters of the home as a whole. */
+const allMeters = (s: LiveEnergySettings): string[] => [...s.sun, ...s.fromBattery, ...s.toBattery, ...s.bought, ...s.sold];
+
+/** The meters a day chart is about by itself: its own, or the ones picked. None:
+ * the home as a whole. */
+const ownMeters = (t: LiveDraw): string[] => (t.entity !== undefined ? [t.entity.entity_id] : t.picked("meter") ? t.role("meter").map((one) => one.entity_id) : []);
+const spanOf = (t: LiveDraw): LiveSpan => (t.face.id === "daychart" && t.option("period") === "week" ? "week" : "today");
+
+/** What of the past the tile draws; undefined for none, and while the settings
+ * are on their way. */
+export function energyNeed(t: LiveDraw): LiveEnergyNeed | undefined {
+  if (t.energy === undefined || t.face.id === "usebar" || (t.face.id === "energy" && isPicked(t))) return undefined;
+  const own = t.face.id === "daychart" ? ownMeters(t) : [];
+  const ids = own.length > 0 ? own : t.energy.settings ? allMeters(t.energy.settings) : [];
+  return ids.length === 0 ? undefined : { ids: [...new Set(ids)], span: spanOf(t) };
+}
+
+/** What flowed in each slot of the span, by the meters of the settings. */
+export function flowsOf(t: LiveDraw): (Flow | undefined)[] | undefined {
+  const settings = t.energy?.settings;
+  if (!settings) return undefined;
+  const past = t.energy!.past({ ids: [...new Set(allMeters(settings))], span: spanOf(t) });
+  if (past === undefined) return undefined;
+  const count = Math.max(0, ...[...past.values()].map((slots) => slots.length));
+  return Array.from({ length: count }, (_, slot) => {
+    const known = allMeters(settings).some((id) => past.get(id)?.[slot] !== undefined);
+    const sum = (ids: readonly string[]) => ids.reduce((all, id) => all + (past.get(id)?.[slot] ?? 0), 0);
+    return known ? shareOut(sum(settings.sun), sum(settings.fromBattery), sum(settings.toBattery), sum(settings.bought), sum(settings.sold)) : undefined;
+  });
+}
+
+/** Now, or, where a source does not say its power, the last whole hour. The sun
+ * may sleep: its sensor is silent at night. */
+export function flowNow(t: LiveDraw): { flow: Flow; hour: boolean } | undefined {
+  const has = streamsOf(t);
+  const power = (role: string) => {
+    const all = t.role(role).map(kilowatts);
+    return all.length === 0 || all.includes(undefined) ? undefined : all.reduce<number>((a, v) => a + v!, 0);
+  };
+  const [sun, battery, grid] = [power("solar"), power("battery"), power("grid")];
+  const live = has.length > 0 && has.every((role) => (role === "solar" ? t.role("solar").length > 0 : power(role) !== undefined));
+  if (live) return { flow: flowOf(sun ?? 0, battery ?? 0, grid ?? 0), hour: false };
+  const hours = isPicked(t) ? undefined : flowsOf(t);
+  const last = hours?.slice(0, -1).filter((one) => one !== undefined).at(-1);
+  return last === undefined ? undefined : { flow: last, hour: true };
+}
+
+/** The sources the home has, by the role that names them. */
+export function streamsOf(t: LiveDraw): ("solar" | "battery" | "grid")[] {
+  const settings = t.energy?.settings;
+  const all = ["solar", "battery", "grid"] as const;
+  if (t.sample) return [...all];
+  if (isPicked(t) || !settings) return all.filter((role) => t.role(role).length > 0);
+  const has = { solar: settings.sun.length > 0, battery: settings.fromBattery.length + settings.toBattery.length > 0, grid: settings.bought.length + settings.sold.length > 0 };
+  return all.filter((role) => has[role]);
+}
+
+const night = (t: LiveDraw): boolean => {
+  const sun = t.state("sun.sun")?.state;
+  const hour = new Date().getHours();
+  return t.sample || (sun === "below_horizon" || sun === "above_horizon" ? sun === "below_horizon" : hour < 7 || hour >= 19);
+};
+
+/** A home with no Energy settings: what to do about it, in the app's words. */
+function missing(t: LiveDraw, name: string): LivePicture {
+  const { w, watch } = t.box;
+  return { vars: `--c:${SUN}`, body: html`<div class="pad" style=${`flex-direction:row;align-items:center;gap:${watch ? 8 : 12}px`}>${w > (watch ? 120 : 200) ? html`<div class="well">${t.symbol(t.icon, watch ? 15 : 20)}</div>` : nothing}<div class="col sp"><div class="nm">${name}</div><div class="sub">${w > (watch ? 230 : 260) ? "Set up Energy in Home Assistant" : "Energy is not set up"}</div></div></div>` };
+}
+
+/** Before the first answer: what the tile is, and no number. */
+const waits = (t: LiveDraw, name: string): LivePicture => ({ vars: `--c:${SUN}`, body: html`<div class="pad"><div class="nm">${name}</div></div>` });
+const smallBox = (b: LiveBox): boolean => b.w < (b.watch ? 150 : 260) || b.h < (b.watch ? 88 : 140);
+
+const kw = (v: number): string => (v >= 9.95 ? v.toFixed(0) : v.toFixed(1));
 /** What most of it comes from. */
 function mostly(f: Flow, short = false): string {
   if (f.home <= 0) return "Nothing used now";
@@ -82,45 +184,68 @@ function mostly(f: Flow, short = false): string {
   return short ? `${all ? "All" : "Mostly"} ${from.slice(4)}` : `${all ? "All" : "Mostly"} from ${from}`;
 }
 
-const mix = (f: Flow): TemplateResult => html`<div class="mx">${([[SUN, f.sh], [BAT, f.bh], [GRID, f.gh]] as const).filter(([, v]) => v > 0).map(([c, v]) => html`<i style=${`background:${c};flex:${(v / (f.home || 1)).toFixed(3)}`}></i>`)}</div>`;
+const mix = (f: Flow): TemplateResult => html`<div class="mx">${([[SUN, f.sh], [BAT, f.bh], [GRID, f.gh]] as const).filter(([, v]) => v > 0.004).map(([c, v]) => html`<i style=${`background:${c};flex:${(v / (f.home || 1)).toFixed(3)}`}></i>`)}</div>`;
 
 const SUN_TRACK = `linear-gradient(90deg,${Array.from({ length: 23 }, (_, i) => `color-mix(in srgb,${SUN} ${Math.round((MADE[i]! / 3.8) * 100)}%,#ffffff30)`).join(",")})`;
+
+/** As full as the battery is now. */
+function batteryIcon(t: LiveDraw): string {
+  const level = t.sample ? undefined : numberOf(t.role("level")[0]);
+  return `battery.${level === undefined ? 75 : Math.round(clamp(level, 0, 100) / 25) * 25}percent`;
+}
+
+/** The rail of the day, lit where the sun gave power; none before the day came. */
+function sunTrack(t: LiveDraw): string | undefined {
+  if (t.sample) return SUN_TRACK;
+  const hours = isPicked(t) ? undefined : flowsOf(t)?.map((one) => (one === undefined ? 0 : madeOf(one)));
+  const most = Math.max(0.1, ...(hours ?? []));
+  return hours === undefined || hours.length < 2 ? undefined
+    : `linear-gradient(90deg,${hours.map((v) => `color-mix(in srgb,${SUN} ${Math.round((v / most) * 100)}%,#ffffff30)`).join(",")})`;
+}
+
+const NO_FLOW: Flow = { sh: 0, sb: 0, sg: 0, bh: 0, bg: 0, gh: 0, gb: 0, home: 0 };
 
 const energy: LiveStill = (t) => {
   const b = t.box;
   const w = b.watch;
-  const sum = (role: string) => t.role(role).map(kilowatts).filter((v) => v !== undefined).reduce((a, v) => a + v, 0);
-  const has = (role: string) => t.sample || t.role(role).length > 0;
-  const f = t.sample ? sampleFlow(NOW) : flowOf(sum("solar"), sum("battery"), sum("grid"));
-  const gone = !t.sample && ["solar", "battery", "grid"].every((role) => t.role(role).every(isGone));
+  const streams = streamsOf(t);
+  const has = (role: "solar" | "battery" | "grid") => streams.includes(role);
+  const called = t.name === t.face.name ? "Home" : t.name;
+  if (t.energy !== undefined && streams.length === 0) return t.energy.settings === undefined ? waits(t, called) : missing(t, called);
+  const shown = t.sample ? { flow: sampleFlow(NOW), hour: false } : flowNow(t);
+  const f = shown?.flow ?? NO_FLOW;
+  const powers = streams.flatMap((role) => t.role(role));
+  const gone = !t.sample && powers.length > 0 && powers.every(isGone);
   const vars = `--c:${SUN}`;
   const cls = gone ? "gone" : "";
-  const value = gone ? html`Offline` : html`${kw(f.home)}<small> kW</small>`;
-  const called = t.name === t.face.name ? "Home" : t.name;
+  // The last whole hour is an amount, now is a speed.
+  const unit = shown?.hour === true ? "kWh" : "kW";
+  const value = gone ? html`Offline` : shown === undefined ? html`?` : html`${kw(f.home)}<small> ${unit}</small>`;
+  const name = shown?.hour === true ? "Last hour" : called;
   if (b.low) {
     const tight = b.w < (w ? 130 : 240);
-    return { vars, cls, body: html`<div class="pad r">${tight ? nothing : html`<div class="well" style="--c:#fff">${t.symbol("house.fill", w ? 14 : 18)}</div>`}<div class="col sp" style=${`gap:${w ? 4 : 6}px`}><div class="nm">${tight || w || called !== "Home" ? called : "Home uses now"}</div>${mix(f)}</div><div class="val" style=${w ? "font-size:17px" : tight ? "font-size:19px" : ""}>${value}</div></div>` };
+    return { vars, cls, body: html`<div class="pad r">${tight ? nothing : html`<div class="well" style="--c:#fff">${t.symbol("house.fill", w ? 14 : 18)}</div>`}<div class="col sp" style=${`gap:${w ? 4 : 6}px`}><div class="nm">${tight || w || name !== "Home" ? name : "Home uses now"}</div>${mix(f)}</div><div class="val" style=${w ? "font-size:17px" : tight ? "font-size:19px" : ""}>${value}</div></div>` };
   }
-  if (b.w < (w ? 150 : 260) || b.h < (w ? 88 : 140)) {
-    return { vars, cls, body: html`<div class="pad"><div class=${b.w < (w ? 120 : 150) ? "val" : "big"}>${value}</div><div class="end col" style=${`gap:${w ? 4 : 6}px`}><div class="nm">${w || b.w < 150 || gone ? called : mostly(f, true)}</div>${mix(f)}</div></div>` };
+  if (smallBox(b)) {
+    return { vars, cls, body: html`<div class="pad"><div class=${b.w < (w ? 120 : 150) ? "val" : "big"}>${value}</div><div class="end col" style=${`gap:${w ? 4 : 6}px`}><div class="nm">${w || b.w < 150 || gone || shown === undefined || shown.hour ? name : mostly(f, true)}</div>${mix(f)}</div></div>` };
   }
   const y0 = w ? 8 : 12;
   const H = b.h - (w ? 14 : 22) - y0;
   // Only the sources the home has, each in its own part of the height.
   const sources = ([
-    { key: "sun", name: "Sun", icon: "sun.max.fill", color: SUN, value: f.sh + f.sb + f.sg, rest: "Down", role: "solar" },
-    { key: "battery", name: "Battery", icon: "battery.75percent", color: BAT, value: f.bh, rest: f.sb > 0 ? "Charging" : "Resting", role: "battery" },
-    { key: "grid", name: "Grid", icon: "bolt.fill", color: GRID, value: f.gh, rest: f.sg > 0 ? "Selling" : "Not used", role: "grid" },
+    { key: "sun", name: "Sun", icon: "sun.max.fill", color: SUN, value: madeOf(f), rest: night(t) ? "Down" : "0 kW", role: "solar" },
+    { key: "battery", name: "Battery", icon: batteryIcon(t), color: BAT, value: givenOf(f), rest: f.sb + f.gb > 0 ? "Charging" : "Resting", role: "battery" },
+    { key: "grid", name: "Grid", icon: "bolt.fill", color: GRID, value: boughtOf(f), rest: f.sg + f.bg > 0 ? "Selling" : "Not used", role: "grid" },
   ] as const).filter((one) => has(one.role));
   const yOf = (key: string) => {
     const i = sources.findIndex((one) => one.key === key);
     return i < 0 ? y0 + H / 2 : y0 + (H * (2 * i + 1)) / (2 * sources.length);
   };
-  const most = Math.max(f.home, f.sh + f.sb + f.sg, 0.1);
+  const most = Math.max(f.home, madeOf(f), givenOf(f), boughtOf(f), 0.1);
   const K = Math.min(H * (w ? 0.105 : 0.108), (H * 0.52) / most);
   const L = w ? 62 : 112;
   const R = b.w - (w ? 88 : 141);
-  const ex = clamp((f.sb + f.sg) / 0.5, 0, 1);
+  const ex = clamp((f.sb + f.sg + f.gb + f.bg) / 0.5, 0, 1);
   const hy = y0 + H / 2 + ((w ? 20 : 33) - H / 2) * ex;
   const by = y0 + H * (w ? 0.62 : 0.63);
   const gy = y0 + H * 0.9;
@@ -129,12 +254,12 @@ const energy: LiveStill = (t) => {
     let y = center - (parts.reduce((a, v) => a + v, 0) * K) / 2;
     return parts.map((v) => { const band: Band = [y, y + v * K]; y = band[1]; return band; });
   };
-  const S = stack(Math.max(yOf("sun"), y0 + ((f.sh + f.sb + f.sg) * K) / 2), [f.sh, f.sb, f.sg]);
+  const S = stack(Math.max(yOf("sun"), y0 + (madeOf(f) * K) / 2), [f.sh, f.sb, f.sg]);
   const home = stack(hy, [f.sh, f.bh, f.gh]);
-  const fromBattery = stack(yOf("battery"), [f.bh])[0]!;
-  const fromGrid = stack(yOf("grid"), [f.gh])[0]!;
-  const toBattery = stack(by, [f.sb])[0]!;
-  const toGrid = stack(gy, [f.sg])[0]!;
+  const fromBattery = stack(yOf("battery"), [f.bh, f.bg]);
+  const fromGrid = stack(yOf("grid"), [f.gb, f.gh]);
+  const toBattery = stack(by, [f.sb, f.gb]);
+  const toGrid = stack(gy, [f.sg, f.bg]);
   const n = (v: number) => v.toFixed(1);
   const ribbon = (a: Band, z: Band, id: string, v: number) => {
     if (v <= 0) return "";
@@ -145,17 +270,17 @@ const energy: LiveStill = (t) => {
   const fade = (id: string, c: string) => `<linearGradient id="ef-${id}" x1="${L}" x2="${R}" y1="0" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="${c}" stop-opacity=".95"/><stop offset="1" stop-color="${c}" stop-opacity=".42"/></linearGradient>`;
   const cap = (x: number, from: number, to: number, c: string) => (to - from > 0.3 ? `<rect x="${x}" y="${n(from - 1)}" width="${w ? 3 : 4}" height="${n(to - from + 2)}" rx="${w ? 1.5 : 2}" fill="${c}"/>` : "");
   const left = L - (w ? 3 : 4);
-  const streams = art(`<svg class="fl" width="${b.w}" height="${b.h}" viewBox="0 0 ${b.w} ${b.h}" aria-hidden="true"><defs>${fade("s", SUN)}${fade("b", BAT)}${fade("g", GRID)}</defs>${ribbon(S[2]!, toGrid, "s", f.sg)}${ribbon(S[1]!, toBattery, "s", f.sb)}${ribbon(fromGrid, home[2]!, "g", f.gh)}${ribbon(fromBattery, home[1]!, "b", f.bh)}${ribbon(S[0]!, home[0]!, "s", f.sh)}${cap(left, S[0]![0], S[2]![1], SUN)}${cap(left, fromBattery[0], fromBattery[1], BAT)}${cap(left, fromGrid[0], fromGrid[1], GRID)}${cap(R, home[0]![0], home[2]![1], "#fff")}${cap(R, toBattery[0], toBattery[1], BAT)}${cap(R, toGrid[0], toGrid[1], GRID)}</svg>`);
-  const lone = (role: string) => !t.sample && t.role(role).every(isGone);
+  const drawn = art(`<svg class="fl" width="${b.w}" height="${b.h}" viewBox="0 0 ${b.w} ${b.h}" aria-hidden="true"><defs>${fade("s", SUN)}${fade("b", BAT)}${fade("g", GRID)}</defs>${ribbon(S[2]!, toGrid[0]!, "s", f.sg)}${ribbon(fromBattery[1]!, toGrid[1]!, "b", f.bg)}${ribbon(fromGrid[0]!, toBattery[1]!, "g", f.gb)}${ribbon(S[1]!, toBattery[0]!, "s", f.sb)}${ribbon(fromGrid[1]!, home[2]!, "g", f.gh)}${ribbon(fromBattery[0]!, home[1]!, "b", f.bh)}${ribbon(S[0]!, home[0]!, "s", f.sh)}${cap(left, S[0]![0], S[2]![1], SUN)}${cap(left, fromBattery[0]![0], fromBattery[1]![1], BAT)}${cap(left, fromGrid[0]![0], fromGrid[1]![1], GRID)}${cap(R, home[0]![0], home[2]![1], "#fff")}${cap(R, toBattery[0]![0], toBattery[1]![1], BAT)}${cap(R, toGrid[0]![0], toGrid[1]![1], GRID)}</svg>`);
+  const lone = (role: string) => !t.sample && shown?.hour !== true && t.role(role).every(isGone) && !(role === "solar" && night(t));
   const rows = sources.map((one) => {
     const on = one.value >= 0.04;
-    const words = on ? `${kw(one.value)}${w ? "" : " kW"}` : w ? "0" : lone(one.role) ? "Offline" : one.rest;
+    const words = on ? `${kw(one.value)}${w ? "" : ` ${unit}`}` : lone(one.role) ? (w ? "?" : "No answer") : w ? "0" : one.rest;
     return html`<div class="sr" style=${`--q:${one.color};left:${w ? 10 : 14}px;top:${n(yOf(one.key))}px;opacity:${on ? 1 : 0.34}`}><span class="q">${t.symbol(one.icon, w ? 15 : 20)}</span><div class="col">${w ? nothing : html`<div class="nm">${one.name}</div>`}<div class=${w ? "nm" : "sub"}>${words}</div></div></div>`;
   });
   const goal = (y: number, name: string, words: string) => html`<div class="sr" style=${`left:${R + (w ? 9 : 14)}px;top:${n(y)}px;opacity:${ex}`}><div class="col"><div class="nm">${name}</div>${w ? nothing : html`<div class="sub">${words}</div>`}</div></div>`;
-  return { vars, cls, body: html`${streams}${rows}
-    <div class="hm" style=${`left:${R + (w ? 9 : 14)}px;top:${n(hy)}px`}><div class="big" style=${gone ? `font-size:${w ? 17 : 25}px` : w ? "font-size:28px" : ""}>${value}</div><div class="nm" style=${`margin-top:${w ? 1 : 3}px;max-width:${w ? 72 : 118}px`}>${called}</div></div>
-    ${f.sb >= 0.04 ? goal(by, "Battery", `+${kw(f.sb)} kW`) : nothing}${f.sg >= 0.04 ? goal(gy, "Grid", `sold ${kw(f.sg)} kW`) : nothing}${rail(1, has("solar") ? SUN_TRACK : undefined)}` };
+  return { vars, cls, body: html`${drawn}${rows}
+    <div class="hm" style=${`left:${R + (w ? 9 : 14)}px;top:${n(hy)}px`}><div class="big" style=${gone ? `font-size:${w ? 17 : 25}px` : w ? "font-size:28px" : ""}>${value}</div><div class="nm" style=${`margin-top:${w ? 1 : 3}px;max-width:${w ? 72 : 118}px`}>${name}</div></div>
+    ${f.sb + f.gb >= 0.04 ? goal(by, "Battery", `+${kw(f.sb + f.gb)} ${unit}`) : nothing}${f.sg + f.bg >= 0.04 ? goal(gy, "Grid", `sold ${kw(f.sg + f.bg)} ${unit}`) : nothing}${rail(1, has("solar") ? sunTrack(t) : undefined)}` };
 };
 
 // ── what uses the most ───────────────────────────────────────────────────
@@ -179,26 +304,32 @@ const THINGS: readonly (readonly [RegExp, string])[] = [
 /** A meter of the whole home, or of where the power comes from, uses nothing. */
 const SOURCES = /grid|solar|\bpv\b|inverter|mains|total|whole|battery|house|\bhome power\b|\bphase\b/;
 
-/** What uses power now, the most first: the picked meters as they are, those
- * found in the home without its sources. */
-export function usersOf(meters: readonly LiveEntity[], nameOf: (entity: LiveEntity) => string): User[] {
-  return meters.filter((one) => !SOURCES.test(wordsOf(one))).flatMap((one) => {
+/** What uses power now, the most first: those the person or the Energy settings
+ * chose as they are (`chosen`), those found in the home without its sources. */
+export function usersOf(meters: readonly LiveEntity[], nameOf: (entity: LiveEntity) => string, chosen = false): User[] {
+  return meters.filter((one) => chosen || !SOURCES.test(wordsOf(one))).flatMap((one) => {
     const watts = kilowatts(one);
-    if (watts === undefined || watts <= 0) return [];
-    return [{ name: nameOf(one).replace(/\s+(current\s+)?(power|watts?)(\s+(consumption|usage|draw))?$/i, "") || nameOf(one), watts: Math.round(watts * 1000), icon: THINGS.find(([word]) => word.test(wordsOf(one)))?.[1] ?? "powerplug.fill" }];
+    if (watts === undefined || watts < 0.0005) return [];
+    const name = nameOf(one);
+    return [{ name: name.replace(/\s+((current|active)\s+)?(power|watts?)(\s+(consumption|usage|draw))?$/i, "") || name, watts: Math.round(watts * 1000), icon: THINGS.find(([word]) => word.test(`${wordsOf(one)} ${name.toLowerCase()}`))?.[1] ?? "powerplug.fill" }];
   }).sort((a, b) => b.watts - a.watts);
 }
 
 const usebar: LiveStill = (t) => {
   const b = t.box;
   const w = b.watch;
-  const all = t.sample ? TOP : usersOf(t.role("devices"), t.nameOf);
+  const settings = t.energy?.settings;
+  // Without a name in the settings a thing keeps its sensor's.
+  const nameOf = (one: LiveEntity) => settings?.devices.find((row) => row.power === one.entity_id)?.name ?? t.nameOf(one);
+  const chosen = t.picked("devices") || (settings?.devices.length ?? 0) > 0;
+  const all = t.sample ? TOP : usersOf(t.role("devices"), nameOf, chosen);
   const vars = "--c:#ffb02e";
   const watts = (v: number) => html`${v >= 1000 ? (v / 1000).toFixed(1) : v}<small style="opacity:.7;font-weight:500"> ${v >= 1000 ? "kW" : "W"}</small>`;
   const title = b.h >= (w ? 92 : 140);
   const wide = b.w > (w ? 150 : 260);
   const own = t.name !== t.face.name;
   const head = title ? html`<div class=${wide ? "nm" : "sub"} style=${`height:${w ? 17 : 23}px`}>${own ? t.name : wide ? "Using the most now" : "Using most"}</div>` : nothing;
+  if (t.energy !== undefined && t.energy.settings === undefined && !t.picked("devices")) return { vars, body: html`<div class="pad">${head}</div>` };
   if (all.length === 0) {
     const quiet = t.role("devices").length > 0;
     return { vars, body: html`<div class="pad">${head}<div class="end"><div class="well">${t.symbol(t.icon, w ? 15 : 20)}</div><div class="nm" style=${`margin-top:${w ? 6 : 10}px`}>${quiet ? "Nothing now" : "No meters yet"}</div><div class="sub">${quiet ? "All is quiet" : "Pick what to show"}</div></div></div>` };
@@ -221,10 +352,10 @@ const usebar: LiveStill = (t) => {
 type Parts = readonly (readonly [color: string, value: number])[];
 
 /** The bars of a day by the hour, or of a week by the day. */
-function bars(o: { w: number; h: number; l: number; top: number; bot: number; ty: number; count: number; parts: readonly Parts[]; ticks: readonly (readonly [number, string])[] }): TemplateResult {
+function bars(o: { w: number; h: number; l: number; top: number; bot: number; ty: number; count: number; parts: readonly (Parts | undefined)[]; ticks: readonly (readonly [number, string])[] }): TemplateResult {
   const st = (o.w - 2 * o.l) / o.count;
   const bw = Math.max(3, st * 0.62);
-  const highest = Math.max(...o.parts.map((part) => part.reduce((a, [, v]) => a + v, 0)));
+  const highest = Math.max(0.01, ...o.parts.map((part) => part?.reduce((a, [, v]) => a + v, 0) ?? 0));
   const k = (o.h - o.bot - o.top) / (highest * (2.7 / 2.6));
   const n = (v: number) => v.toFixed(1);
   let g = "";
@@ -244,31 +375,53 @@ function bars(o: { w: number; h: number; l: number; top: number; bot: number; ty
 /** How a week of the mock's day goes, Monday first. */
 const WEEK = [0.86, 0.97, 0.78, 1.04, 0.92, 1.3, 1.18];
 
+/** A tile's bars up to now: of the home's flows, or of its own meters. */
+export function barsOf(t: LiveDraw, partsOf: (f: Flow) => Parts): (Parts | undefined)[] | undefined {
+  const own = ownMeters(t);
+  if (own.length === 0) return flowsOf(t)?.map((flow) => flow && partsOf(flow));
+  const past = t.energy?.past({ ids: [...new Set(own)], span: spanOf(t) });
+  if (past === undefined) return undefined;
+  const all = [...past.values()];
+  return Array.from({ length: Math.max(0, ...all.map((slots) => slots.length)) }, (_, slot) => {
+    const known = all.map((slots) => slots[slot]).filter((one) => one !== undefined);
+    return known.length === 0 ? undefined : [[SUN, Math.max(0, known.reduce((a, v) => a + v, 0))]];
+  });
+}
+
 const daychart: LiveStill = (t) => {
   const b = t.box;
   const w = b.watch;
   const wide = b.w > (w ? 150 : 260);
   const show = t.option("show");
   const week = t.option("period") === "week";
-  const partsOf = (f: Flow): Parts => (show === "made" ? [[SUN, f.sh + f.sb + f.sg]] : show === "grid" ? [[GRID, f.gh]] : [[SUN, f.sh], [BAT, f.bh], [GRID, f.gh]]);
+  const partsOf = (f: Flow): Parts => (show === "made" ? [[SUN, madeOf(f)]] : show === "grid" ? [[GRID, boughtOf(f)]] : [[SUN, f.sh], [BAT, f.bh], [GRID, f.gh]]);
+  const named = t.name !== t.face.name;
+  const span = week ? "this week" : "today";
+  const small = w || !wide;
+  const name = named ? t.name : show === "grid" ? (small ? "From the grid" : `From the grid ${span}`) : show === "made" ? `Made ${span}` : small && week ? "This week" : `Used ${span}`;
+  if (t.energy !== undefined && ownMeters(t).length === 0) {
+    if (t.energy.settings === undefined) return waits(t, name);
+    if (t.energy.settings === null || allMeters(t.energy.settings).length === 0) return missing(t, name);
+  }
   const hours = DAY.slice(0, 22).map(partsOf);
-  const total = (list: readonly Parts[]) => list.reduce((a, part) => a + part.reduce((c, [, v]) => c + v, 0), 0);
-  const days: Parts[] = WEEK.slice(0, 5).map((factor) => partsOf({ sh: 0, sb: 0, sg: 0, bh: 0, gh: 0, home: 0 }).map(([color], j) => [color, factor * hours.reduce((a, part) => a + part[j]![1], 0)] as const));
-  const parts = week ? days : hours;
+  const total = (list: readonly (Parts | undefined)[]) => list.reduce((a, part) => a + (part?.reduce((c, [, v]) => c + v, 0) ?? 0), 0);
+  const days: Parts[] = WEEK.slice(0, 5).map((factor) => hours[0]!.map(([color], j) => [color, factor * hours.reduce((a, part) => a + part[j]![1], 0)] as const));
+  const real = t.energy !== undefined;
+  // Before the answer: the tile and its empty day.
+  const parts = real ? barsOf(t, partsOf) : week ? days : hours;
+  const known = parts === undefined || parts.some((part) => part !== undefined);
   // A meter that starts again every day says today by itself.
   const meter = t.entity ?? t.role("meter")[0];
-  const today = !week && /\b(today|daily|day)\b/.test(wordsOf(meter)) && !isGone(meter) ? numberOf(meter) : undefined;
-  const kwh = today ?? total(parts);
-  const value = html`${kwh.toFixed(kwh < 99.95 ? 1 : 0)}<small> kWh</small>`;
-  const span = week ? "this week" : "today";
-  const own = t.name !== t.face.name;
-  const small = w || !wide;
-  const name = own ? t.name : show === "grid" ? (small ? "From the grid" : `From the grid ${span}`) : show === "made" ? `Made ${span}` : small && week ? "This week" : `Used ${span}`;
+  const today = !real && !week && /\b(today|daily|day)\b/.test(wordsOf(meter)) && !isGone(meter) ? numberOf(meter) : undefined;
+  const kwh = today ?? total(parts ?? []);
+  const value = parts === undefined ? nothing : known ? html`${kwh.toFixed(kwh < 99.95 ? 1 : 0)}<small> kWh</small>` : html`<span class="sub">No data</span>`;
   const tall = wide ? (w ? 30 : 46) : w ? 44 : 58;
-  const letter = (day: number) => new Date(2026, 0, 5 + day).toLocaleDateString([], { weekday: wide && !w ? "short" : "narrow" });
+  const first = real ? liveSpanStart("week", t.energy!.now) : new Date(2026, 0, 5);
+  const letter = (day: number) => new Date(first.getFullYear(), first.getMonth(), first.getDate() + day).toLocaleDateString([], { weekday: wide && !w ? "short" : "narrow" });
   const ticks: (readonly [number, string])[] = week ? WEEK.map((_, i) => [i, letter(i)] as const) : (wide ? (w ? [0, 12, 18] : [0, 6, 12, 18]) : w ? [0, 18] : [0, 12]).map((h) => [h, hourWords(h)] as const);
-  const chart = bars({ w: b.w, h: b.h - tall, l: w ? 10 : 14, top: 2, bot: w ? 20 : 28, ty: w ? 6 : 10, count: week ? 7 : 24, parts, ticks });
-  return { vars: `--c:${SUN}`, cls: isGone(meter) && meter !== undefined ? "gone" : "", body: html`${chart}<div class="pad">${wide
+  const chart = bars({ w: b.w, h: b.h - tall, l: w ? 10 : 14, top: 2, bot: w ? 20 : 28, ty: w ? 6 : 10, count: week ? 7 : 24, parts: parts ?? [], ticks });
+  // The past of a meter that is offline is still true.
+  return { vars: `--c:${SUN}`, cls: !real && isGone(meter) && meter !== undefined ? "gone" : "", body: html`${chart}<div class="pad">${wide
     ? html`<div class="row"><div class="nm sp">${name}</div><div class="val" style=${w ? "font-size:17px" : ""}>${value}</div></div>`
     : html`<div class="nm">${name}</div><div class="val" style=${`margin-top:2px${w ? ";font-size:17px" : ""}`}>${value}</div>`}</div>` };
 };

@@ -9,6 +9,7 @@
 
 import { type SVGTemplateResult, type TemplateResult, css, html, nothing, svg } from "lit";
 import type { IconProvider } from "../../renderer.js";
+import type { LiveEnergyNeed, LiveEnergySettings, LiveSlots } from "../live-energy.js";
 import type { LiveEntity, LiveFace, LiveValue } from "../live-tiles.js";
 
 /** The tile's room, in points and in cells. */
@@ -27,6 +28,15 @@ export interface LiveBox {
 
 export function liveBox(watch: boolean, w: number, h: number, cols: number, rows: number): LiveBox {
   return { watch, w, h, cols, rows, tall: h > w * 1.15, wide: w > h * 1.7, low: h < (watch ? 62 : 84) };
+}
+
+/** The energy of the home, as far as it has come (`live-energy.ts`). */
+export interface LiveEnergyView {
+  /** null: the home has none. undefined: still on their way. */
+  settings: LiveEnergySettings | null | undefined;
+  /** Each meter's kWh by slot; undefined until they came. */
+  past: (need: LiveEnergyNeed) => ReadonlyMap<string, LiveSlots> | undefined;
+  now: Date;
 }
 
 /** What a drawer is given. */
@@ -51,6 +61,9 @@ export interface LiveDraw {
   areaName: (id: string) => string | undefined;
   /** The name of the room an entity is in. */
   roomOf: (entity: LiveEntity) => string | undefined;
+  /** Home Assistant's Energy settings and the past of its meters; undefined
+   * where nobody can be asked. */
+  energy?: LiveEnergyView | undefined;
   /** Whether the person picked the entities of a role, not the table's rules. */
   picked: (role: string) => boolean;
   /** Any other entity of the home a drawing leans on, such as `sun.sun`. */

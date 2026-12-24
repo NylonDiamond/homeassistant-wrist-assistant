@@ -7,14 +7,17 @@ import { LitElement, type TemplateResult, html, nothing, unsafeCSS } from "lit";
 import { TILE_FONT_STACK } from "../../font.js";
 import type { HassLike } from "../../ha-api.js";
 import type { IconProvider } from "../../renderer.js";
+import { askLiveEnergy, askLiveEnergyPast, liveEnergyPast, liveEnergyPrefs, liveEnergySettings, onLiveEnergy } from "../live-energy.js";
 import { liveAreaOf, liveRoleEntities, liveTileArea } from "../live-home.js";
 import { type LiveDevice, type LiveEntity, type LiveFace, isLiveEntityId, liveOptionValue, liveRole, liveSizeFits, readLive } from "../live-tiles.js";
 import { type WatchPageTile, tileEntityId, tileLabel } from "../model.js";
+import { ENERGY_FACES, energyNeed } from "./energy.js";
 import { type LiveDraw, type LivePicture, kitSymbol, liveBox, liveKitStyles } from "./kit.js";
 import { LIVE_FAMILY_STYLES, liveStillFor } from "./registry.js";
 
-/** What the drawers may know of the home: its states and its registries. */
-export type LiveHomeView = Pick<HassLike, "entities" | "devices" | "areas">;
+/** What the drawers may know of the home: its states and its registries, and
+ * for the tiles of energy whom to ask. */
+export type LiveHomeView = Pick<HassLike, "entities" | "devices" | "areas"> & Partial<Pick<HassLike, "connection">>;
 
 export interface LiveStillInput {
   tile: WatchPageTile;
@@ -35,8 +38,7 @@ export interface LiveStillInput {
 export const LIVE_EXAMPLE_TEXT = "Example";
 
 /** Whether the tile shows made-up values though the home is there: nothing was
- * found for it, or only Home Assistant's Energy settings say what it shows,
- * which the panel does not read. */
+ * found for it. */
 export function liveIsExample(input: LiveStillInput, draw: LiveDraw): boolean {
   return input.states !== undefined && draw.sample && input.kindOnly !== true;
 }
@@ -68,6 +70,12 @@ export function liveDraw(input: LiveStillInput): LiveDraw {
     }
     return found;
   };
+  const none = own && face.with.some((one) => one.find[0] !== "ask") && face.with.every((one) => role(one.role).length === 0);
+  // A tile of energy says itself that the home has no Energy settings; only
+  // the picture of the kind keeps its good day then.
+  const connection = states === undefined || !ENERGY_FACES.has(face.id) ? undefined : input.home?.connection;
+  const prefs = liveEnergyPrefs(connection);
+  const says = connection !== undefined && !(input.kindOnly === true && none);
   const areaName = (id: string) => input.home?.areas?.[id]?.name ?? undefined;
   const area = liveTileArea(hass, tile, face);
   const room = area === undefined ? undefined : areaName(area);
@@ -82,7 +90,8 @@ export function liveDraw(input: LiveStillInput): LiveDraw {
     role,
     option: (key) => liveOptionValue(face, tile, key, entity),
     // A heading, whose devices only a person picks, says what it is without.
-    sample: states === undefined || (own && face.with.some((one) => one.find[0] !== "ask") && face.with.every((one) => role(one.role).length === 0)),
+    sample: states === undefined || (none && !says),
+    energy: says ? { settings: prefs && liveEnergySettings(prefs), past: (need) => liveEnergyPast(connection, need), now: new Date() } : undefined,
     nameOf: (one) => shortName(typeof one.attributes?.friendly_name === "string" ? one.attributes.friendly_name : one.entity_id, room),
     areaName,
     roomOf: (one) => {
@@ -139,6 +148,30 @@ export class WaLiveStill extends LitElement {
   declare scale: number;
   declare radius: number | undefined;
   declare solid: boolean;
+
+  #heard: (() => void) | undefined;
+
+  protected override updated(): void {
+    this.#askEnergy();
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#heard?.();
+    this.#heard = undefined;
+  }
+
+  /** Only a tile of energy asks for the Energy settings, and for no more of the
+   * past than it draws. */
+  #askEnergy(): void {
+    const input = this.input;
+    const connection = input?.states === undefined ? undefined : input.home?.connection;
+    if (input === undefined || connection === undefined || !this.isConnected || !ENERGY_FACES.has(input.face.id)) return;
+    this.#heard ??= onLiveEnergy(connection, () => this.requestUpdate());
+    askLiveEnergy(connection);
+    const need = energyNeed(liveDraw(input));
+    if (need !== undefined) askLiveEnergyPast(connection, need);
+  }
 
   protected override render(): TemplateResult | typeof nothing {
     return this.input === undefined ? nothing : liveStillBody(this.input, this.scale ?? 1, this.radius, this.solid === true);

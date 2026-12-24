@@ -1,0 +1,231 @@
+// Home Assistant's own Energy settings and the day behind them, for the live
+// tiles of energy. The apps read the same by the op `energy_get`
+// (`energy_settings.py`) and their `statistics`; the panel asks the websocket.
+//
+// Asked once for the whole panel, and only by a tile that shows energy
+// (`WaLiveStill`). The drawing reads what has come and never waits for it.
+// Without any drawing. The app's `LiveEnergyModel.swift` has the same rules.
+
+import type { HassLike } from "../ha-api.js";
+
+type Row = Readonly<Record<string, unknown>>;
+type Connection = HassLike["connection"];
+
+/** The meters of the Energy settings, by what they measure. */
+export interface LiveEnergySettings {
+  sun: string[];
+  fromBattery: string[];
+  toBattery: string[];
+  bought: string[];
+  sold: string[];
+  /** The battery's charge in percent, where the settings name it. */
+  level: string | undefined;
+  devices: { name: string | undefined; meter: string | undefined; power: string | undefined }[];
+}
+
+const rowsOf = (value: unknown): Row[] => (Array.isArray(value) ? value.filter((one): one is Row => typeof one === "object" && one !== null && !Array.isArray(one)) : []);
+const textOf = (row: Row, key: string): string | undefined => {
+  const value = row[key];
+  return typeof value === "string" && value.trim() !== "" ? value : undefined;
+};
+const some = (...values: (string | undefined)[]): string[] => values.filter((one): one is string => one !== undefined);
+
+/** `energy/get_prefs`, in the forms homes of these two years have: a grid with
+ * its meters on the row, or in `flow_from` and `flow_to`. */
+export function liveEnergySettings(prefs: Row): LiveEnergySettings {
+  const out: LiveEnergySettings = { sun: [], fromBattery: [], toBattery: [], bought: [], sold: [], level: undefined, devices: [] };
+  for (const row of rowsOf(prefs.energy_sources)) {
+    const meters = (key: string, list: string) => [...some(textOf(row, key)), ...rowsOf(row[list]).flatMap((one) => some(textOf(one, key)))];
+    const from = () => meters("stat_energy_from", "flow_from");
+    const to = () => meters("stat_energy_to", "flow_to");
+    if (row.type === "solar") out.sun.push(...from());
+    else if (row.type === "battery") {
+      out.fromBattery.push(...from());
+      out.toBattery.push(...to());
+      out.level ??= textOf(row, "stat_soc");
+    } else if (row.type === "grid") {
+      out.bought.push(...from());
+      out.sold.push(...to());
+    }
+  }
+  out.devices = rowsOf(prefs.device_consumption).map((row) => ({ name: textOf(row, "name"), meter: textOf(row, "stat_consumption"), power: textOf(row, "stat_rate") }));
+  return out;
+}
+
+const isEntity = (id: string): boolean => /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(id);
+
+/** What of the Energy settings fills a role: the live power of what it names,
+ * or, for the role `meter`, the grid's meters. A row without a power sensor has
+ * the one on its meter's own device (`beside`). An outside statistic
+ * ("energy:grid") is no entity. */
+export function liveEnergyRole(role: string, prefs: Row, beside: (meter: string) => string | undefined): string[] {
+  const rows = role === "devices" ? rowsOf(prefs.device_consumption) : rowsOf(prefs.energy_sources).filter((row) => row.type === (role === "meter" ? "grid" : role));
+  const ids = rows.flatMap((row) => {
+    const meters = [...some(textOf(row, "stat_energy_from") ?? textOf(row, "stat_consumption")), ...rowsOf(row.flow_from).flatMap((one) => some(textOf(one, "stat_energy_from")))];
+    if (role === "meter") return meters;
+    // Beside the row's meters, or in a list of its own (homes of 2025.12).
+    const rates = [...some(textOf(row, "stat_rate")), ...rowsOf(row.power).flatMap((one) => some(textOf(one, "stat_rate")))];
+    return rates.length > 0 ? rates : meters.slice(0, 1).flatMap((meter) => some(beside(meter)));
+  });
+  return [...new Set(ids.filter(isEntity))];
+}
+
+// ── the day ──────────────────────────────────────────────────────────────
+
+export type LiveSpan = "today" | "week";
+
+/** What a tile needs the past of. */
+export interface LiveEnergyNeed {
+  ids: readonly string[];
+  span: LiveSpan;
+}
+
+/** A meter's kWh by hour of today or by day of this week, the one that runs
+ * last; undefined where nothing is known. */
+export type LiveSlots = readonly (number | undefined)[];
+
+interface StatRow { start: number | string; change?: number | null }
+type Stats = Readonly<Record<string, readonly StatRow[]>>;
+
+const HOUR = 3_600_000;
+const midnight = (at: Date): Date => new Date(at.getFullYear(), at.getMonth(), at.getDate());
+
+/** The first day of the week in the person's own country: 0 is Sunday. */
+export function liveWeekStart(language = typeof navigator === "undefined" ? "en-US" : navigator.language): number {
+  try {
+    const locale = new Intl.Locale(language) as Intl.Locale & { weekInfo?: { firstDay: number }; getWeekInfo?: () => { firstDay: number } };
+    return (locale.getWeekInfo?.() ?? locale.weekInfo ?? { firstDay: 1 }).firstDay % 7;
+  } catch {
+    return 1;
+  }
+}
+
+/** When the span began, at the person's own midnight. */
+export function liveSpanStart(span: LiveSpan, now: Date): Date {
+  const day = midnight(now);
+  return span === "today" ? day : new Date(day.getFullYear(), day.getMonth(), day.getDate() - ((day.getDay() - liveWeekStart() + 7) % 7));
+}
+
+const daysBetween = (from: Date, to: Date): number => Math.round((midnight(to).getTime() - midnight(from).getTime()) / 86_400_000);
+const startOf = (row: StatRow): number => (typeof row.start === "number" ? row.start : Date.parse(row.start));
+
+/** The slots of one meter. Home Assistant writes an hour some minutes after it
+ * ends, so the one that runs is the sum of its five minutes, and so is the one
+ * before while its own row is not here. */
+export function liveSlots(hours: readonly StatRow[], minutes: readonly StatRow[], days: readonly StatRow[] | undefined, now: Date): LiveSlots {
+  const start = midnight(now).getTime();
+  const hourOf = (row: StatRow) => Math.floor((startOf(row) - start) / HOUR);
+  const running = Math.floor((now.getTime() - start) / HOUR);
+  const today: (number | undefined)[] = Array.from({ length: running + 1 }, () => undefined);
+  for (const row of hours) {
+    const slot = hourOf(row);
+    if (slot >= 0 && slot <= running && typeof row.change === "number") today[slot] = row.change;
+  }
+  for (const slot of [running - 1, running]) {
+    if (slot < 0 || today[slot] !== undefined) continue;
+    const parts = minutes.filter((row) => hourOf(row) === slot && typeof row.change === "number");
+    if (parts.length > 0 && (slot === running || parts.length === 12)) today[slot] = parts.reduce((sum, row) => sum + row.change!, 0);
+  }
+  if (days === undefined) return today;
+  const first = liveSpanStart("week", now);
+  const week: (number | undefined)[] = Array.from({ length: daysBetween(first, now) + 1 }, () => undefined);
+  for (const row of days) {
+    // The home may keep another time zone: a day is where most of it is.
+    const slot = daysBetween(first, new Date(startOf(row) + 12 * HOUR));
+    if (slot >= 0 && slot < week.length && typeof row.change === "number") week[slot] = row.change;
+  }
+  const known = today.filter((one) => one !== undefined);
+  if (known.length > 0) week[week.length - 1] = known.reduce((sum, one) => sum + one, 0);
+  return week;
+}
+
+// ── what was asked ───────────────────────────────────────────────────────
+
+interface Held<T> { value: T | undefined; at: number; asking: boolean }
+interface Store {
+  /** The raw answer; null: the home has none. */
+  prefs: Held<Row | null>;
+  past: Map<string, Held<{ hours: Stats; minutes: Stats; days: Stats | undefined }>>;
+  listeners: Set<() => void>;
+}
+
+/** How long an answer is good. The settings hardly ever change, the statistics
+ * every five minutes; a question that failed is asked again after a while. */
+const PREFS_FOR = 3_600_000;
+const NONE_FOR = 300_000;
+const PAST_FOR = 300_000;
+const FAILED_FOR = 60_000;
+
+const stores = new WeakMap<object, Store>();
+
+function storeOf(connection: Connection): Store {
+  let store = stores.get(connection);
+  if (store === undefined) stores.set(connection, (store = { prefs: { value: undefined, at: 0, asking: false }, past: new Map(), listeners: new Set() }));
+  return store;
+}
+
+function tell(store: Store): void {
+  for (const listener of [...store.listeners]) listener();
+}
+
+const pastKey = (need: LiveEnergyNeed, now: Date): string => `${need.span} ${midnight(now).getTime()} ${[...need.ids].sort().join(" ")}`;
+
+/** The Energy settings as they came: null when the home has none, undefined
+ * while nobody knows. */
+export function liveEnergyPrefs(connection: Connection | undefined): Row | null | undefined {
+  return connection === undefined ? undefined : stores.get(connection)?.prefs.value;
+}
+
+/** The slots of each meter, by its id; undefined until they came. */
+export function liveEnergyPast(connection: Connection | undefined, need: LiveEnergyNeed, now = new Date()): ReadonlyMap<string, LiveSlots> | undefined {
+  const past = connection === undefined ? undefined : stores.get(connection)?.past.get(pastKey(need, now))?.value;
+  return past && new Map(need.ids.map((id) => [id, liveSlots(past.hours[id] ?? [], past.minutes[id] ?? [], past.days === undefined ? undefined : past.days[id] ?? [], now)]));
+}
+
+/** Tells when an answer came. Gives back how to stop. */
+export function onLiveEnergy(connection: Connection, listener: () => void): () => void {
+  const { listeners } = storeOf(connection);
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+/** Asks for the Energy settings, unless they are here or on their way. */
+export function askLiveEnergy(connection: Connection, now = Date.now()): void {
+  const store = storeOf(connection);
+  const held = store.prefs;
+  const good = held.value === undefined ? FAILED_FOR : held.value === null ? NONE_FOR : PREFS_FOR;
+  if (held.asking || (held.at > 0 && now - held.at < good)) return;
+  Object.assign(held, { asking: true, at: now });
+  connection.sendMessagePromise<Row>({ type: "energy/get_prefs" }).then(
+    (answer) => { held.value = answer; },
+    (error: unknown) => {
+      // A home that never set it up, or has no energy integration at all.
+      const code = (error as { code?: unknown } | undefined)?.code;
+      if (code === "not_found" || code === "unknown_command") held.value = null;
+    },
+  ).finally(() => { held.asking = false; tell(store); });
+}
+
+/** Asks for the past of the meters, unless it is here or on its way. */
+export function askLiveEnergyPast(connection: Connection, need: LiveEnergyNeed, now = new Date()): void {
+  if (need.ids.length === 0) return;
+  const store = storeOf(connection);
+  const key = pastKey(need, now);
+  let held = store.past.get(key);
+  if (held === undefined) {
+    if (store.past.size > 20) store.past.clear();
+    store.past.set(key, (held = { value: undefined, at: 0, asking: false }));
+  }
+  if (held.asking || (held.at > 0 && now.getTime() - held.at < (held.value === undefined ? FAILED_FOR : PAST_FOR))) return;
+  Object.assign(held, { asking: true, at: now.getTime() });
+  const one = held;
+  const ask = (period: string, start: Date) => connection.sendMessagePromise<Stats>({
+    type: "recorder/statistics_during_period", start_time: start.toISOString(), statistic_ids: [...need.ids], period, types: ["change"], units: { energy: "kWh" },
+  });
+  void Promise.all([
+    ask("hour", midnight(now)),
+    ask("5minute", new Date(Math.max(midnight(now).getTime(), Math.floor(now.getTime() / HOUR - 1) * HOUR))),
+    need.span === "week" ? ask("day", liveSpanStart("week", now)) : undefined,
+  ]).then(([hours, minutes, days]) => { one.value = { hours, minutes, days }; }, () => undefined)
+    .finally(() => { one.asking = false; tell(store); });
+}

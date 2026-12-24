@@ -5,6 +5,7 @@
 
 import type { HassLike } from "../ha-api.js";
 import { homeMapEntityAreaId } from "../home-map/devices-model.js";
+import { liveEnergyPrefs, liveEnergyRole, liveEnergySettings } from "./live-energy.js";
 import {
   LIVE_FACES,
   type LiveEntity,
@@ -82,8 +83,8 @@ export function liveTileArea(hass: HassLike | undefined, tile: WatchPageTile, fa
   return isLiveEntityId(entityId) ? undefined : liveAreaOf(hass, entityId);
 }
 
-/** Where a tile's roles are looked for. `energy` is left out: only Home
- * Assistant's Energy settings say it, which the panel does not read. */
+/** Where a tile's roles are looked for. `energy` is left out: what Home
+ * Assistant's Energy settings name fills a role as it is (`liveEnergyEntities`). */
 export function livePlacesOf(hass: HassLike | undefined, tile: WatchPageTile, face: LiveFace): Partial<Record<LiveFind, LiveEntity[]>> {
   const entityId = tileEntityId(tile);
   const area = liveTileArea(hass, tile, face);
@@ -105,6 +106,11 @@ export function livePlacesOf(hass: HassLike | undefined, tile: WatchPageTile, fa
 export function liveRoleEntities(hass: HassLike | undefined, tile: WatchPageTile, face: LiveFace, role: LiveRole): { ids: string[]; picked: boolean } {
   const picked = readLive(tile).with[role.role];
   if (picked !== undefined) return { ids: picked, picked: true };
+  if (role.find.includes("energy")) {
+    const ids = liveEnergyEntities(hass, role.role);
+    if (ids.length > 0) return { ids, picked: false };
+  }
+  if (face.id === "energy" && role.find.includes("device")) return { ids: onHomeBattery(hass, tile, face, role), picked: false };
   const places = livePlacesOf(hass, tile, face);
   if (face.id === "lock" && role.role === "door") {
     const door = doorWords(liveEntityOf(hass, tileEntityId(tile)));
@@ -113,6 +119,26 @@ export function liveRoleEntities(hass: HassLike | undefined, tile: WatchPageTile
   }
   const own = role.role === "temperature" && role.find.includes("area") ? { area: places.area?.filter((entity) => !liveIsOfThing(entity)) } : places;
   return { ids: liveRoleFound(role, own), picked: false };
+}
+
+/** What the Energy settings fill a role with; nothing before they came. */
+export function liveEnergyEntities(hass: HassLike | undefined, role: string): string[] {
+  const prefs = liveEnergyPrefs(hass?.connection);
+  return prefs ? liveEnergyRole(role, prefs, (meter) => liveBeside(hass, meter).find((one) => one.attributes?.device_class === "power")?.entity_id) : [];
+}
+
+/** The charge of the home's battery, and how much to keep in it: what the
+ * settings name, else one of the battery's own device. */
+function onHomeBattery(hass: HassLike | undefined, tile: WatchPageTile, face: LiveFace, role: LiveRole): string[] {
+  const prefs = liveEnergyPrefs(hass?.connection);
+  const settings = prefs ? liveEnergySettings(prefs) : undefined;
+  if (role.role === "level" && settings?.level !== undefined) return [settings.level];
+  const battery = face.with.find((one) => one.role === "battery");
+  for (const id of [...(battery === undefined ? [] : liveRoleEntities(hass, tile, face, battery).ids), ...(settings?.fromBattery ?? [])]) {
+    const found = liveRoleFound({ ...role, find: ["device"] }, { device: liveBeside(hass, id) });
+    if (found.length > 0) return found.slice(0, 1);
+  }
+  return [];
 }
 
 /** The words that say nothing about which door it is. */
