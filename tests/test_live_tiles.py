@@ -151,7 +151,9 @@ def test_a_cars_doors_and_cabin_are_not_its_charging() -> None:
     switches = ("switch.a_charge", "switch.a_heating", "switch.a_seat_heating")
     assert found("climate", *switches, "climate.car") == ["climate.car"]
     assert found("climate", *switches) == ["switch.a_heating"]
-    assert found("climate", "switch.a_charge") == []
+    assert found("climate", "switch.a_charge", "switch.a_block_heater", "switch.a_defrost") == []
+    assert found("climate", "switch.a_defrost", "switch.e_golf_climatisation") == ["switch.e_golf_climatisation"]
+    assert found("lock", "lock.a_tailgate", "lock.a_glove_box", "lock.a_sentry_mode") == []
 
 
 def test_outside_is_not_the_inside_of_a_car() -> None:

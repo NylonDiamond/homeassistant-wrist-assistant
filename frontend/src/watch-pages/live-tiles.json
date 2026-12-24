@@ -2902,7 +2902,10 @@
           "many": false,
           "needed": false,
           "find": ["device"],
-          "not": ["charge", "charging", "cable", "port", "trunk", "frunk", "glovebox", "speed limit", "valet"]
+          "not": [
+            "charge", "charger", "charging", "cable", "port", "trunk", "frunk", "tailgate", "hood", "bonnet", "glovebox", "glove box", "speed limit", "valet",
+            "sentry"
+          ]
         },
         {
           "role": "climate",
@@ -2911,8 +2914,14 @@
           "many": false,
           "needed": false,
           "find": ["device"],
-          "words": ["climate", "preconditioning", "precondition", "air conditioning", "heating", "hvac"],
-          "not": ["seat", "steering", "window", "windshield", "mirror", "battery", "overheat"],
+          "words": [
+            "climate", "climatisation", "climatization", "climater", "precondition", "preconditioning", "pre conditioning", "air conditioning",
+            "air conditioner", "ac", "hvac", "cabin", "pre entry", "heating", "heater"
+          ],
+          "not": [
+            "overheat", "seat", "seats", "steering", "wheel", "defrost", "defroster", "window", "windows", "windshield", "mirror", "mirrors", "battery",
+            "charge", "charging", "charger", "port", "block", "engine"
+          ],
           "named": true
         },
         {

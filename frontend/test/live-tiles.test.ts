@@ -238,6 +238,8 @@ describe("roles found by themselves", () => {
     expect(liveRoleFound(cabin, { device: [...switches, protection, entity("climate.car")] })).toEqual(["climate.car"]);
     expect(liveRoleFound(cabin, { device: switches })).toEqual(["switch.a_heating"]);
     expect(liveRoleFound(cabin, { device: [switches[0]!, switches[2]!, protection] })).toEqual([]);
+    expect(liveRoleFound(cabin, { device: [entity("switch.e_golf_climatisation"), entity("switch.a_block_heater"), entity("switch.a_defrost")] })).toEqual(["switch.e_golf_climatisation"]);
+    expect(liveRoleFound(lock, { device: ["lock.a_tailgate", "lock.a_glove_box", "lock.a_sentry_mode"].map((id) => entity(id)) })).toEqual([]);
     expect(liveRoleOffers(cabin, switches[0]!)).toBe(true);
   });
 
