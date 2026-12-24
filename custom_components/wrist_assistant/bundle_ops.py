@@ -56,7 +56,7 @@ from .template_guard import (
 from .statistics_series import (
     RECORDER_UNAVAILABLE,
     StatisticsSeriesError,
-    async_statistics_series,
+    async_statistics_read,
 )
 
 if TYPE_CHECKING:
@@ -156,7 +156,8 @@ async def async_state_result(
           "entity_id": "<entity_id>",
           "state": "<state>",
           "attributes": {...},
-          "last_updated": "<iso8601>" | null
+          "last_updated": "<iso8601>" | null,
+          "last_changed": "<iso8601>" | null
         }
 
     An entity the state machine does not hold raises `OpError` carrying the
@@ -181,6 +182,9 @@ async def async_state_result(
         "attributes": dict(state.attributes),
         "last_updated": state.last_updated.isoformat()
         if state.last_updated
+        else None,
+        "last_changed": state.last_changed.isoformat()
+        if state.last_changed
         else None,
     }
 
@@ -427,7 +431,12 @@ async def async_statistics_result(
     tokens (`0.42,,0.38`) instead of carried or zero-filled.
 
     Reply:
-        {"entity_id": "<entity_id>", "series": "0.42,0.51,0.38"}
+        {"entity_id": "<entity_id>", "series": "0.42,0.51,0.38", "start": 1797500000}
+
+    `start` is when the first token's period began, in unix seconds. Every
+    token after it is the next period, so a reader knows each one's time. It is
+    left out with no token, and where that does not hold (a month with no row,
+    which nothing fills).
 
     A separate source rather than a mode on `history`: the history reader
     already multiplexes two reply shapes on whether `points` is present, and
@@ -444,7 +453,7 @@ async def async_statistics_result(
         raise OpError("entity_id required")
 
     try:
-        series = await async_statistics_series(
+        series, start = await async_statistics_read(
             hass,
             entity_id,
             payload.get("minutes"),
@@ -457,7 +466,10 @@ async def async_statistics_result(
         raise OpError(
             str(err), status=status, body={"ok": False, "error": str(err)}
         ) from err
-    return {"entity_id": entity_id, "series": series}
+    result: dict[str, Any] = {"entity_id": entity_id, "series": series}
+    if start is not None:
+        result["start"] = start
+    return result
 
 
 async def async_list_result(

@@ -193,8 +193,8 @@ def new_entity_tile(
     return dict(sorted(tile.items()))
 
 
-def _live_sized(tile: dict[str, Any], face: Mapping[str, Any], device: str) -> dict[str, Any]:
-    columns, rows = face["size"][device]["first"]
+def _live_sized(tile: dict[str, Any], face: str, device: str) -> dict[str, Any]:
+    columns, rows = FACES[face]["size"][device]["first"]
     return {**tile, "tileControl": LIVE_CONTROL, "colSpan": columns, "rowSpan": rows}
 
 
@@ -214,8 +214,8 @@ def as_live_tile(
     if face is None:
         return dict(tile)
     out = _live_sized(dict(tile), face, device)
-    if first_face(entity) is not face:
-        out[LIVE_KEY] = {"face": face["id"]}
+    if first_face(entity) != face:
+        out[LIVE_KEY] = {"face": face}
     return dict(sorted(out.items()))
 
 
@@ -235,9 +235,9 @@ def new_face_tile(
     is for) and ``name`` its label, when not the face's or the room's.
     :class:`NewTileError` for a face that is for an entity.
     ``newWatchLiveTile`` in the panel makes the same tile."""
-    face = FACES.get(face_id) if isinstance(face_id, str) else None
-    if face is None or face not in faces_without_entity():
+    if face_id not in faces_without_entity():
         raise NewTileError(f"there is no live tile {face_id}")
+    face = FACES[face_id]
     live: dict[str, Any] = {"face": face["id"]}
     if beside:
         roles = {role["role"] for role in face["with"]}
@@ -262,7 +262,7 @@ def new_face_tile(
         "color": face["color"].upper(),
         LIVE_KEY: live,
     }
-    return dict(sorted(_live_sized(tile, face, device).items()))
+    return dict(sorted(_live_sized(tile, face_id, device).items()))
 
 
 def make_tiles(

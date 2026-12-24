@@ -311,7 +311,6 @@ def ops(monkeypatch, tmp_path):
     env = next(made)
     base._load("starter_page")
     base._load("live_tiles")
-    base._load("live_rules")
     ready = base._load("ready_page")
     rows, states = _home()
     monkeypatch.setattr(ready, "_home", lambda _hass: (rows, states))

@@ -131,6 +131,7 @@ import uuid
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from typing import Any, NamedTuple
 
+from .live_tiles import FACES as LIVE_FACES
 from .live_tiles import drop_page, opens_pages, rename_pages, size_fits, tile_face
 from .page_links import link_reach
 from .page_styles import (
@@ -2817,7 +2818,7 @@ def _grown(
     face = tile_face(tile)
     # Five rows and the full width hold every control but a live tile's face,
     # which has the tallest of its least sizes.
-    tallest = max((r for _c, r in face["size"][device_kind]["least"]), default=5) if face else 5
+    tallest = max((r for _c, r in LIVE_FACES[face]["size"][device_kind]["least"]), default=5) if face else 5
 
     def fits(c: int, r: int) -> bool:
         return size_fits(face, device_kind, c, r) if face else _control_fits(control, c, r)

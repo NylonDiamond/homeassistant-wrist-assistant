@@ -165,6 +165,10 @@ REASON_FAILED = "failed"
 REASON_CHANGED = "changed"
 # The waits, in seconds, before each new try of an ending that failed.
 END_RETRY_DELAYS = (10, 60, 300)
+# How long after its start a timer outlives a report that its thing still is,
+# or is again after it was away, where the timer would bring it.
+SETTLE_S = 60
+_AWAY = frozenset({"unavailable", "unknown"})
 
 
 class TimedActionError(Exception):
@@ -738,11 +742,19 @@ class TimedActions:
 
     # ── states and endings ────────────────────────────────────────────
 
-    async def async_note_state(self, entity_id: str, state: str | None) -> None:
-        """An entity's state changed. A timer whose entity reached its end
-        state some other way has nothing left to do."""
+    async def async_note_state(self, entity_id: str, state: str | None, before: str | None = None) -> None:
+        """An entity's state changed, from ``before`` when that is known. A
+        timer whose entity reached its end state some other way has nothing
+        left to do.
+
+        A tile starts the timer first and opens the valve after, so water
+        never runs without an end. A valve that is slow to open may say
+        ``closed`` once more in between (a poll, its battery), and so may one
+        that was away for a moment. That is no news about a timer this young."""
         timer = self._timers.get(entity_id)
         if timer is None or not _is_at(entity_id, timer.end, state):
+            return
+        if (before == state or before in _AWAY) and self._hooks.now() - timer.started_at < SETTLE_S:
             return
         self._drop(entity_id)
         await self._changed()

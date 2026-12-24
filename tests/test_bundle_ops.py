@@ -113,6 +113,7 @@ class _FakeState:
         self.state = state
         self.attributes = attributes
         self.last_updated = None
+        self.last_changed = None
 
 
 class _FakeStates:
@@ -385,6 +386,7 @@ def test_the_bundle_s_state_is_the_reader_s_state():
         "state": "active",
         "attributes": {"friendly_name": "Kitchen"},
         "last_updated": None,
+        "last_changed": None,
     }
     assert body["states"]["timer.kitchen"] == single
     assert body["errors"] == {}
@@ -458,15 +460,15 @@ def test_a_history_item_without_a_window_fails_on_its_own(monkeypatch):
 
 def test_the_bundle_s_statistics_is_the_reader_s_statistics(monkeypatch):
     async def _series(hass, entity_id, minutes, period, stat_type, *, gaps=False):
-        return "0.42,0.51"
+        return "0.42,0.51", 1797500000
 
-    monkeypatch.setattr(bundle_ops, "async_statistics_series", _series)
+    monkeypatch.setattr(bundle_ops, "async_statistics_read", _series)
     hass = _FakeHass()
     payload = {"key": "energy", "entity_id": "sensor.energy", "minutes": 1440}
     single = run(bundle_ops.async_statistics_result(hass, payload))
     body = run(async_run_bundle(hass, request(statistics=[payload])))
 
-    assert single == {"entity_id": "sensor.energy", "series": "0.42,0.51"}
+    assert single == {"entity_id": "sensor.energy", "series": "0.42,0.51", "start": 1797500000}
     assert body["statistics"]["energy"] == single
 
 
@@ -474,7 +476,7 @@ def test_a_statistics_failure_keeps_the_status_the_single_op_answers(monkeypatch
     async def _no_recorder(*args, **kwargs):
         raise bundle_ops.StatisticsSeriesError(bundle_ops.RECORDER_UNAVAILABLE)
 
-    monkeypatch.setattr(bundle_ops, "async_statistics_series", _no_recorder)
+    monkeypatch.setattr(bundle_ops, "async_statistics_read", _no_recorder)
     with pytest.raises(OpError) as err:
         run(
             bundle_ops.async_statistics_result(

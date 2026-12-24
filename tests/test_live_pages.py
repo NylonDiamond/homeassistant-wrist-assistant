@@ -1,5 +1,5 @@
 """The ready-made pages of live tiles (``live_pages.py``, ``live_home.py``,
-``live_rules.py``): the mocks' pages from the mocks' house, and homes that are
+``live_tiles.py``): the mocks' pages from the mocks' house, and homes that are
 small, empty, very big and odd.
 
 ``tests/fixtures/live_pages/mock_places.json`` holds the places of the mocks'
@@ -38,7 +38,7 @@ def lib():
     with base._loaded():
         for name in ("starter_page", "new_tile", "ready_page"):
             base._load(name)
-        tiles, home, pages = (base._load(name) for name in ("live_rules", "live_home", "live_pages"))
+        tiles, home, pages = (base._load(name) for name in ("live_tiles", "live_home", "live_pages"))
         yield types.SimpleNamespace(tiles=tiles, home=home, pages=pages, ready=__import__("sys").modules[f"{base._PKG}.ready_page"])
 
 

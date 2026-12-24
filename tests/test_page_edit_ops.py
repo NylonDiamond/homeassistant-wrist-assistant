@@ -105,7 +105,7 @@ def env():
         sys.modules["homeassistant.helpers"].device_registry = registry
         sys.modules[f"{_PKG}.notifications"] = notif_mod
         load_into(_PKG)
-        for name in ("panel_access", "starter_page", "new_tile", "live_tiles", "live_rules", "ready_page"):
+        for name in ("panel_access", "starter_page", "new_tile", "live_tiles", "ready_page"):
             _load(name)
         ops = _load("page_editor_ops")
 

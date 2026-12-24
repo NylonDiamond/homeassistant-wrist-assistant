@@ -592,6 +592,10 @@ LIVE_TILES_CAPABILITY = "live_tiles"
 # one option.
 LIVE_MAX_BYTES = 16 * 1024
 LIVE_MAX_LIST = 200
+# What the integration advertises once a delta poll takes `whole_entities`
+# (api.py): the entities of live tiles, sent with every attribute rather than
+# the slim set.
+WHOLE_ENTITIES_CAPABILITY = "whole_entities"
 # The thirteen ready-made pages of live tiles (live_pages.py, app repo
 # docs/live_tiles_plan_2026-12.md): `pages` in ready_page_choices, their
 # kinds in ready_page_add and page_create's `ready`, and a room page made of
@@ -815,6 +819,9 @@ HOUSE_SWEEP_CAPABILITY = "house_sweep"
 # `lockup_skip` and `lockup_add`. The apps show the Lock Up tile and menu
 # icons only when they see this.
 HOUSE_LOCKUP_CAPABILITY = "house_lockup"
+# A routine tile's steps, run here (routine.py): the signed `routine_run`,
+# `routine_get` and `routine_undo` ops. Without it the device sends each step.
+ROUTINE_RUN_CAPABILITY = "routine_run"
 # Home Check (home_check.py, app repo docs/home_check_plan_2026-12.md): the
 # signed `home_check_get`, `home_check_hide`, `home_check_install`,
 # `home_check_skip`, `home_check_backup` and `home_check_restart` ops, low
@@ -826,6 +833,9 @@ HOME_CHECK_CAPABILITY = "home_check"
 # `power_get` op (watts now, the last 24 hours and today's kWh). The apps
 # show watts on a tile and its control only when they see this.
 LIVE_WATTS_CAPABILITY = "live_watts"
+# Energy settings (energy_settings.py): the signed `energy_get` op, what the
+# person set up under Energy, for the energy tiles.
+ENERGY_SETTINGS_CAPABILITY = "energy_settings"
 # Comfort (comfort.py, app repo docs/comfort_chart_plan_2026-12.md): the
 # signed `comfort_get` (a thermostat's chart, how long to the set point, the
 # outside temperature and an open door while it heats), `comfort_pause`,

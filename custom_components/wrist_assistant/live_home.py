@@ -26,7 +26,7 @@ from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Any
 
-from .live_rules import (
+from .live_tiles import (
     OUTSIDE_WORDS,
     auto_choice,
     device_class,
@@ -197,7 +197,7 @@ class Home:
 
     def places(self, row: Row | None = None, area: str | None = None) -> dict[str, list[Row]]:
         """Where a tile of ``row``, or of a room, looks for its roles
-        (``live_rules.role_found``)."""
+        (``live_tiles.role_found``)."""
         device = row.get("device_id") if row is not None else None
         area = row.get("area_id") if row is not None else area
         return {

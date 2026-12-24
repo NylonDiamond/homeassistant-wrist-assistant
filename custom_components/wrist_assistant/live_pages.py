@@ -30,7 +30,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import Any
 
 from .live_home import GATE_CLASSES, OPENING_CLASSES, ROUTINE_SHADE_CLASSES, SHADE_CLASSES, Home, Row
-from .live_rules import (
+from .live_tiles import (
     FACES,
     ID_PREFIX,
     PAGES,

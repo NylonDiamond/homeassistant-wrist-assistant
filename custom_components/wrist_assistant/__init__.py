@@ -57,10 +57,13 @@ from .const import (
     DEVICE_TAB_CAPABILITY,
     ROOM_TAB_CAPABILITY,
     HOUSE_SWEEP_CAPABILITY,
+    ENERGY_SETTINGS_CAPABILITY,
     HOUSE_LOCKUP_CAPABILITY,
     HOME_CHECK_CAPABILITY,
     LIVE_PAGES_CAPABILITY,
     LIVE_WATTS_CAPABILITY,
+    ROUTINE_RUN_CAPABILITY,
+    WHOLE_ENTITIES_CAPABILITY,
     COMFORT_CHART_CAPABILITY,
     VACUUM_VIEW_CAPABILITY,
     DOORBELL_CAPABILITY,
@@ -1382,6 +1385,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.register_capability(READY_PAGES_CAPABILITY)
     # Live tiles are kept, copied and made (live_tiles.py).
     coordinator.register_capability(LIVE_TILES_CAPABILITY)
+    # A poll asks for the entities of live tiles with every attribute.
+    coordinator.register_capability(WHOLE_ENTITIES_CAPABILITY)
     # The pages of live tiles (live_pages.py), asked for with the same ops.
     coordinator.register_capability(LIVE_PAGES_CAPABILITY)
     # A page is for a watch or for an iPhone, never both (library.py). An app
@@ -1446,8 +1451,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         if not isinstance(entity_id, str) or timed_actions.get(entity_id) is None:
             return
         new_state = event.data.get("new_state")
+        old_state = event.data.get("old_state")
         hass.async_create_task(
-            timed_actions.async_note_state(entity_id, None if new_state is None else new_state.state)
+            timed_actions.async_note_state(
+                entity_id,
+                None if new_state is None else new_state.state,
+                None if old_state is None else old_state.state,
+            )
         )
 
     entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _timer_entity_changed))
@@ -1478,6 +1488,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # Lock Up (house.py): rides the house replies, and its check lists live
     # in the same Store.
     coordinator.register_capability(HOUSE_LOCKUP_CAPABILITY)
+    # Routines (routine.py): a run lives in memory from its first request on.
+    coordinator.register_capability(ROUTINE_RUN_CAPABILITY)
     # Home Check (home_check.py): reads the registries, the recorder and the
     # backup manager when a device asks; the hides load from their Store on
     # first use.
@@ -1488,6 +1500,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.attach_live_watts(live_watts)
     entry.async_on_unload(live_watts.async_start())
     coordinator.register_capability(LIVE_WATTS_CAPABILITY)
+    # Energy settings (energy_settings.py): read when a device asks.
+    coordinator.register_capability(ENERGY_SETTINGS_CAPABILITY)
     # Comfort (comfort.py): a thermostat's chart and its open door warning.
     # A paused thermostat goes back on when its door closes, so the pauses
     # are loaded and watched from setup on.

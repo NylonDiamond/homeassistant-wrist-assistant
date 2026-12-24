@@ -761,6 +761,9 @@ DELTA_MAX_ENTITIES = 2000
 DELTA_MAX_TEMPLATE_CHARS = 4096
 DELTA_MAX_SUMMARY_ENTITIES = 2000
 DELTA_MAX_CUSTOM_ENTITIES = 2000
+# How many of a poll's entities keep every attribute (`whole_entities`): more
+# than the live tiles of every page and an open sheet. The rest stay slim.
+DELTA_MAX_WHOLE_ENTITIES = 300
 # The longest `caps_hash` or `epoch` read from a lean poll. Both are 16 hex
 # digits as this server writes them; anything longer reads as absent.
 _DELTA_TOKEN_MAX_CHARS = 64
@@ -857,6 +860,21 @@ def _delta_over_caps(payload: dict[str, Any]) -> str | None:
     if isinstance(custom, list) and len(custom) > DELTA_MAX_CUSTOM_ENTITIES:
         return f"custom_entity_ids is limited to {DELTA_MAX_CUSTOM_ENTITIES} ids"
     return None
+
+
+async def _readable_whole(hass: HomeAssistant, raw: list[Any], user_id: str | None) -> list[str]:
+    """The entities a poll asks for with every attribute (``whole_entities``,
+    the ones live tiles show), at most ``DELTA_MAX_WHOLE_ENTITIES``. One the
+    device's user may not read stays as slim as it was before live tiles."""
+    from homeassistant.auth.permissions.const import POLICY_READ
+
+    asked = [eid for eid in raw if isinstance(eid, str) and eid][:DELTA_MAX_WHOLE_ENTITIES]
+    if user_id is None:
+        return asked
+    user = await hass.auth.async_get_user(user_id)
+    if user is None:
+        return []
+    return [eid for eid in asked if user.permissions.check_entity(eid, POLICY_READ)]
 
 
 def _lean_request(payload: dict[str, Any]) -> tuple[bool, str | None, str | None]:
@@ -1024,6 +1042,11 @@ class WADeltaView(HomeAssistantView):
             normalized_entities = [
                 eid for eid in entities if isinstance(eid, str) and eid
             ]
+
+        whole_entities: list[str] | None = None
+        raw_whole = payload.get("whole_entities")
+        if normalized_entities is not None and isinstance(raw_whole, list) and raw_whole:
+            whole_entities = await _readable_whole(self._hass, raw_whole, secret_entry.user_id)
 
         if not isinstance(timeout, int):
             return Response(status=400, text="timeout must be an integer")
@@ -1215,6 +1238,7 @@ class WADeltaView(HomeAssistantView):
             caps_hash=caps_hash,
             epoch=epoch,
             attrs_reset=attrs_reset,
+            whole_entities=whole_entities,
         )
 
         if status == 204 or body_dict is None:
@@ -1967,6 +1991,16 @@ async def _op_power_get(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **reply})
 
 
+async def _op_energy_get(ctx: _OpContext) -> Response:
+    """The person's Energy settings, for the energy tiles: ``{}``. Reply
+    ``{"ok": true, "energy": {"energy_sources", "device_consumption", ...} |
+    null, "cost_sensors": {"<meter>": "<its cost sensor>"}}``
+    (energy_settings.py)."""
+    from .energy_settings import async_energy_settings
+
+    return ctx.signed_json({"ok": True, **await async_energy_settings(ctx.hass, ctx.user_id)})
+
+
 # Comfort (comfort.py): a thermostat's chart, its short answer for now and
 # the open door. Every refusal is signed, never a 404.
 _COMFORT_STATUS = {
@@ -2041,6 +2075,7 @@ async def _op_comfort_doors_set(ctx: _OpContext) -> Response:
 
 _HOUSE_STATUS = {
     "invalid": 400,
+    "not_found": 409,
     "no_undo": 409,
     "not_permitted": NOT_PERMITTED_STATUS,
 }
@@ -2131,6 +2166,46 @@ async def _op_house_lock_up(ctx: _OpContext) -> Response:
 
     try:
         reply = await async_house_lock_up(ctx.hass, ctx.payload, ctx.user_id, ctx.new_context())
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_routine_run(ctx: _OpContext) -> Response:
+    """Runs a routine tile's steps here: ``{run, type?, skip?, heat?, with?,
+    wait?}``. Reply ``{"ok": true, "run", "type", "rev", "done", "undone",
+    "undo", "steps", "open"}`` (routine.py)."""
+    from .house import HouseError
+    from .routine import async_routine_run
+
+    try:
+        reply = await async_routine_run(ctx.hass, ctx.payload, ctx.user_id, ctx.new_context)
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_routine_get(ctx: _OpContext) -> Response:
+    """How a run is, once it is past ``rev``: ``{run, rev?, wait?}``. Reply as
+    ``routine_run``, or ``not_found``."""
+    from .house import HouseError
+    from .routine import async_routine_get
+
+    try:
+        reply = await async_routine_get(ctx.hass, ctx.payload, ctx.user_id)
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_routine_undo(ctx: _OpContext) -> Response:
+    """Stops a run and puts back what it changed, never a lock or a door:
+    ``{run}``. Reply as ``routine_run``, or ``no_undo``."""
+    from .house import HouseError
+    from .routine import async_routine_undo
+
+    try:
+        reply = await async_routine_undo(ctx.hass, ctx.payload, ctx.user_id, ctx.new_context)
     except HouseError as err:
         return _house_refused(ctx, err)
     return ctx.signed_json({"ok": True, **reply})
@@ -2656,6 +2731,9 @@ async def _op_states_batch(ctx: _OpContext) -> Response:
                 "attributes": dict(state.attributes),
                 "last_updated": state.last_updated.isoformat()
                 if state.last_updated
+                else None,
+                "last_changed": state.last_changed.isoformat()
+                if state.last_changed
                 else None,
             }
         )
@@ -8567,6 +8645,7 @@ _OP_HANDLERS: dict[str, Any] = {
     "room_set": _op_room_set,
     # Live watts (live_watts.py).
     "power_get": _op_power_get,
+    "energy_get": _op_energy_get,
     # Comfort (comfort.py).
     "comfort_get": _op_comfort_get,
     "comfort_pause": _op_comfort_pause,
@@ -8586,6 +8665,9 @@ _OP_HANDLERS: dict[str, Any] = {
     "house_rules_set": _op_house_rules_set,
     # Lock Up (house.py).
     "house_lock_up": _op_house_lock_up,
+    "routine_run": _op_routine_run,
+    "routine_get": _op_routine_get,
+    "routine_undo": _op_routine_undo,
     # Home Check (home_check.py).
     "home_check_get": _op_home_check_get,
     "home_check_hide": _op_home_check_hide,

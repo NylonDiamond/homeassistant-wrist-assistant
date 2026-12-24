@@ -547,8 +547,8 @@ def live_home(hass: Any, rows: list[dict[str, Any]], states: dict[str, dict[str,
 
 def device_draws_live(entry: Any, kind: str, said: Any = None) -> bool:
     """Whether a paired device draws live tiles, by its stored entry
-    (``live_rules.draws_live``)."""
-    from .live_rules import draws_live
+    (``live_tiles.draws_live``)."""
+    from .live_tiles import draws_live
 
     return draws_live(getattr(entry, "app_version", None), getattr(entry, "platform", None), kind, said)
 

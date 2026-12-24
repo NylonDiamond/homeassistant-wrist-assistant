@@ -13,9 +13,10 @@ import functools
 import hashlib
 import logging
 import math
+import re
 import secrets
 from collections import deque
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
@@ -210,6 +211,11 @@ class WatchSession:
     config_hash: str = ""
     entities: set[str] = field(default_factory=set)
     entities_synced: bool = False
+    # Of ``entities``, those a live tile shows, sent with all their attributes
+    # rather than the slim set, and of these the ones whose whole set the
+    # device was not sent yet: the next collect does, changed or not.
+    whole: set[str] = field(default_factory=set)
+    whole_due: set[str] = field(default_factory=set)
     templates: dict[str, str] = field(default_factory=dict)
     # The last value sent per template, None for a render that raised.
     template_values: dict[str, str | None] = field(default_factory=dict)
@@ -268,6 +274,17 @@ class WatchSession:
         for baseline in (self.last_sent_attrs, self.last_sent_state):
             for entity_id in [e for e in baseline if e not in entity_ids]:
                 del baseline[entity_id]
+
+    def ask_whole(self, entity_ids: set[str], again: bool) -> None:
+        """Take a poll's ``whole_entities``, which came beside its entities.
+        One that is new is due, and so is each one when ``again`` (the device
+        starts over with what it holds)."""
+        due = {e for e in entity_ids if again or e not in self.whole}
+        for entity_id in due:
+            self.last_sent_attrs.pop(entity_id, None)
+            self.last_sent_state.pop(entity_id, None)
+        self.whole_due = (self.whole_due & entity_ids) | due
+        self.whole = entity_ids
 
     def clear_baselines(self) -> None:
         self.last_sent_attrs.clear()
@@ -333,11 +350,69 @@ class DeltaEvent:
     entity_id: str
     state: State
     payload: dict[str, Any] | None = None
+    # The same with the attributes of an entity asked for whole
+    # (``whole_entities``), built when the first such session asks.
+    whole: dict[str, Any] | None = None
     # The entity left the state machine (deleted, or renamed to another id).
     # ``state`` is then its last state, and the payload says ``unavailable``
     # with ``removed: true`` (see _event_payload). ``removed_at`` is when.
     removed: bool = False
     removed_at: float | None = None
+
+
+# An entity a poll asks for whole (``whole_entities``) keeps every attribute, for
+# a live tile, but one bigger than this as JSON, one a reply cannot hold, and
+# one that holds a secret.
+WHOLE_ATTRIBUTE_MAX_BYTES = 32 * 1024
+_SECRET_ATTRIBUTE_RE = re.compile(
+    r"access_?token|refresh_?token|auth_?token|password|passphrase|passcode|secret|api_?key|private_?key",
+    re.IGNORECASE,
+)
+
+
+def _json_size(value: Any, left: int) -> int:
+    """About how many bytes the value, made of plain JSON types, takes as
+    JSON. ValueError once that is over ``left``, or for a value the reply's
+    encoder refuses: a number past 64 bits or a broken character."""
+    if isinstance(value, str):
+        size = len(value.encode("utf-8")) + 2
+    elif isinstance(value, bool) or value is None:
+        size = 5
+    elif isinstance(value, int):
+        if not -(2**63) <= value < 2**64:
+            raise ValueError("number too big")
+        size = len(str(value))
+    elif isinstance(value, float):
+        size = len(repr(value))
+    elif isinstance(value, dict):
+        size = 2
+        for key, item in value.items():
+            size += _json_size(key, left - size) + 2
+            size += _json_size(item, left - size)
+    else:
+        size = 2
+        for item in value:
+            size += _json_size(item, left - size) + 1
+    if size > left:
+        raise ValueError("too big")
+    return size
+
+
+def _whole_attributes(domain: str, attrs: dict[str, Any]) -> dict[str, Any]:
+    """The attributes, already plain JSON types, of an entity asked for whole:
+    everything the slim list has, and the rest that may go."""
+    slim = _SLIM_ATTRIBUTES.get(domain, frozenset())
+    kept: dict[str, Any] = {}
+    for key, value in attrs.items():
+        if key not in slim:
+            if _SECRET_ATTRIBUTE_RE.search(key):
+                continue
+            try:
+                _json_size(value, WHOLE_ATTRIBUTE_MAX_BYTES)
+            except ValueError:
+                continue
+        kept[key] = value
+    return kept
 
 
 _SLIM_ATTRIBUTES: dict[str, set[str]] = {
@@ -1759,8 +1834,16 @@ class DeltaCoordinator:
         caps_hash: str | None = None,
         epoch: str | None = None,
         attrs_reset: bool = False,
+        whole_entities: list[str] | None = None,
     ) -> tuple[int, dict[str, Any] | None]:
         """Handle a single long-poll request.
+
+        ``whole_entities`` are the entities of live tiles, read only beside
+        ``entities`` and those the device's user may read (the view sees to
+        that). On a slim poll they keep every attribute (`_whole_attributes`),
+        for this session alone, and one that is new in the list is sent at once
+        with its full set, changed or not, so a sheet that opens has it.
+        ``entities`` with no such list clears it.
 
         ``complications_token`` is the custom-complication store token the
         watch last applied (None from apps that predate it). It is recorded
@@ -1904,6 +1987,7 @@ class DeltaCoordinator:
             lean=lean,
             epoch=epoch,
             attrs_reset=attrs_reset,
+            whole_entities=whole_entities,
         )
         if body is not None:
             self._stamp_reply(watch_id, body, reported, held_token, voices_hash)
@@ -2147,9 +2231,19 @@ class DeltaCoordinator:
             session=session if attribute_diffs else None,
             attribute_diffs=attribute_diffs,
             before=before,
+            whole=session.whole,
         )
+        whole_sent: set[str] = set()
+        if session.whole_due:
+            whole_events, whole_sent = self._collect_whole(
+                session, events, cursor, slim=slim, compact=compact,
+                attribute_diffs=attribute_diffs, before=before,
+            )
+            events.extend(whole_events)
         if not before:
             events.extend(await self._evaluate_templates(session, changed_ids=changed_ids))
+            if whole_sent and (still_wanted is None or still_wanted()):
+                session.whole_due -= whole_sent
             return events, cursor
 
         # The scan moved attribute baselines, as if this reply had reached the
@@ -2163,6 +2257,7 @@ class DeltaCoordinator:
         events.extend(await self._evaluate_templates(session, changed_ids=changed_ids))
         if still_wanted is not None and not still_wanted():
             return events, cursor
+        session.whole_due -= whole_sent
         for entity_id, (attrs, state) in after.items():
             old_attrs, old_state = before[entity_id]
             if (
@@ -2171,6 +2266,51 @@ class DeltaCoordinator:
             ):
                 _set_baselines(session, {entity_id: (attrs, state)})
         return events, cursor
+
+    def _collect_whole(
+        self,
+        session: WatchSession,
+        events: list[dict[str, Any]],
+        cursor: int,
+        *,
+        slim: bool,
+        compact: bool,
+        attribute_diffs: bool,
+        before: dict[str, tuple[Any, Any]],
+    ) -> tuple[list[dict[str, Any]], set[str]]:
+        """An event, from the state now, for each entity whose whole attributes
+        the device waits for (``session.whole_due``), and the ones this
+        settles. One the scan just found is in ``events`` already, and one with
+        no more than its slim attributes has nothing the device lacks. Nothing
+        while the scan left changes behind: an older one would come after."""
+        if not slim:
+            return [], set(session.whole_due)
+        if self._events and cursor < self._events[-1].cursor:
+            return [], set()
+        found = {event.get("entity_id") for event in events}
+        out: list[dict[str, Any]] = []
+        settled: set[str] = set()
+        for entity_id in sorted(session.whole_due):
+            state = None if entity_id in found else self.hass.states.get(entity_id)
+            if state is not None:
+                payload = self._payload_of(state)
+                whole = self._whole_event_payload(payload)
+                if (
+                    whole["new_state"]["attributes"].keys()
+                    > self._slim_event_payload(payload)["new_state"]["attributes"].keys()
+                ):
+                    if len(events) + len(out) >= MAX_EVENTS_PER_RESPONSE:
+                        break
+                    if compact:
+                        whole = self._compact_event(whole)
+                    if attribute_diffs:
+                        before.setdefault(entity_id, _baselines_of(session, (entity_id,))[entity_id])
+                        session.last_sent_attrs.pop(entity_id, None)
+                        whole = self._apply_attribute_diff(whole, session, compact)
+                    if whole is not None:
+                        out.append(whole)
+            settled.add(entity_id)
+        return out, settled
 
     async def _handle_poll_inner(
         self,
@@ -2195,6 +2335,7 @@ class DeltaCoordinator:
         lean: bool = False,
         epoch: str | None = None,
         attrs_reset: bool = False,
+        whole_entities: list[str] | None = None,
     ) -> tuple[int, dict[str, Any] | None]:
         self._prune_sessions()
         session = self._sessions.get(watch_id)
@@ -2246,12 +2387,16 @@ class DeltaCoordinator:
                 session.keep_baselines(new_entities)
             else:
                 session.clear_baselines()
+            session.ask_whole(
+                {e for e in whole_entities or () if e in new_entities}, again=not lean
+            )
         elif session.config_hash != config_hash:
             # Watch config changed, ask client to send the latest entity list.
             session.config_hash = config_hash
             sessions_changed = sessions_changed or bool(session.entities)
             session.entities.clear()
             session.entities_synced = False
+            session.ask_whole(set(), again=False)
             session.clear_baselines()
 
         # The baselines must match the attribute cache the device holds, or
@@ -2270,6 +2415,7 @@ class DeltaCoordinator:
             session.clear_baselines()
             if attrs_reset:
                 session.clear_template_values()
+                session.whole_due = set(session.whole)
         elif (
             session.diff_cursor is not None
             and since is not None
@@ -2281,6 +2427,7 @@ class DeltaCoordinator:
             if invalid_since or since_cursor < session.diff_cursor:
                 session.clear_baselines()
                 session.clear_template_values()
+                session.whole_due = set(session.whole)
 
         # Store template subscriptions (sent alongside entities). A template
         # tile's text the device says it holds is kept (``template_have``).
@@ -2370,7 +2517,9 @@ class DeltaCoordinator:
             snapshot_events = self._snapshot_current_state(
                 session.entities, slim=slim, compact=compact,
                 session=session if attribute_diffs else None, attribute_diffs=attribute_diffs,
+                whole=session.whole,
             )
+            session.whole_due.clear()
             snapshot_events.extend(await self._snapshot_templates(session))
             return 200, reply(snapshot_events, snapshot_cursor)
 
@@ -2625,6 +2774,7 @@ class DeltaCoordinator:
             "attributes": ns.get("attributes", {}),
             "context_id": event.get("context_id"),
             "last_updated": event.get("last_updated", ns.get("last_updated")),
+            "last_changed": event.get("last_changed", ns.get("last_changed")),
         }
         if event.get("removed") is True:
             compact["removed"] = True
@@ -2634,6 +2784,7 @@ class DeltaCoordinator:
         self, entities: set[str], *,
         slim: bool = False, compact: bool = False,
         session: WatchSession | None = None, attribute_diffs: bool = False,
+        whole: Collection[str] = (),
     ) -> list[dict[str, Any]]:
         """Build a full state snapshot from HA's state machine for the given entities.
 
@@ -2642,12 +2793,18 @@ class DeltaCoordinator:
         this baseline, and marks every entry ``attrs_full``: it carries the
         whole attribute set.
         """
-        to_payload = self._slim_state_to_payload if slim else self._state_to_payload
         snapshot: list[dict[str, Any]] = []
         for entity_id in entities:
             state = self.hass.states.get(entity_id)
             if state is None:
                 continue
+            to_payload = (
+                self._state_to_payload
+                if not slim
+                else self._whole_state_to_payload
+                if entity_id in whole
+                else self._slim_state_to_payload
+            )
             if compact:
                 attrs = to_payload(state).get("attributes", {})
                 entry = {
@@ -2658,6 +2815,7 @@ class DeltaCoordinator:
                         state.context.id if state.context is not None else None
                     ),
                     "last_updated": state.last_updated.timestamp(),
+                    "last_changed": state.last_changed.timestamp(),
                 }
             else:
                 entry = {
@@ -2668,6 +2826,7 @@ class DeltaCoordinator:
                         state.context.id if state.context is not None else None
                     ),
                     "last_updated": state.last_updated.timestamp(),
+                    "last_changed": state.last_changed.timestamp(),
                 }
             # Record baseline for attribute diffs on subsequent deltas
             if attribute_diffs and session is not None:
@@ -2710,6 +2869,7 @@ class DeltaCoordinator:
         *, slim: bool = False, compact: bool = False,
         session: WatchSession | None = None, attribute_diffs: bool = False,
         before: dict[str, tuple[Any, Any]] | None = None,
+        whole: Collection[str] = (),
     ) -> tuple[list[dict[str, Any]], int]:
         """Collect filtered events after the provided cursor.
 
@@ -2725,7 +2885,11 @@ class DeltaCoordinator:
                 continue
 
             payload = self._event_payload(event)
-            if slim:
+            if slim and event.entity_id in whole:
+                if event.whole is None:
+                    event.whole = self._whole_event_payload(payload)
+                payload = event.whole
+            elif slim:
                 payload = self._slim_event_payload(payload)
             if compact:
                 payload = self._compact_event(payload)
@@ -3527,15 +3691,19 @@ class DeltaCoordinator:
         if event.payload is None and event.removed:
             event.payload = self._removed_payload(event)
         if event.payload is None:
-            state = event.state
-            event.payload = {
-                "entity_id": state.entity_id,
-                "state": state.state,
-                "new_state": self._state_to_payload(state),
-                "context_id": state.context.id if state.context is not None else None,
-                "last_updated": state.last_updated.timestamp(),
-            }
+            event.payload = self._payload_of(event.state)
         return event.payload
+
+    def _payload_of(self, state: State) -> dict[str, Any]:
+        """A state as a change of it is sent, with every attribute."""
+        return {
+            "entity_id": state.entity_id,
+            "state": state.state,
+            "new_state": self._state_to_payload(state),
+            "context_id": state.context.id if state.context is not None else None,
+            "last_updated": state.last_updated.timestamp(),
+            "last_changed": state.last_changed.timestamp(),
+        }
 
     def _removed_payload(self, event: DeltaEvent) -> dict[str, Any]:
         """The change for an entity that left the state machine.
@@ -3559,9 +3727,11 @@ class DeltaCoordinator:
                 "state": REMOVED_ENTITY_STATE,
                 "attributes": self._json_safe(state.attributes),
                 "last_updated": at,
+                "last_changed": at,
             },
             "context_id": None,
             "last_updated": at,
+            "last_changed": at,
         }
 
     def _state_to_payload(self, state: State) -> dict[str, Any]:
@@ -3571,6 +3741,7 @@ class DeltaCoordinator:
             "state": state.state,
             "attributes": self._json_safe(state.attributes),
             "last_updated": state.last_updated.timestamp(),
+            "last_changed": state.last_changed.timestamp(),
         }
 
     def _slim_state_to_payload(self, state: State) -> dict[str, Any]:
@@ -3586,7 +3757,20 @@ class DeltaCoordinator:
             "state": state.state,
             "attributes": self._json_safe(attrs),
             "last_updated": state.last_updated.timestamp(),
+            "last_changed": state.last_changed.timestamp(),
         }
+
+    def _whole_state_to_payload(self, state: State) -> dict[str, Any]:
+        """A state's payload for a session that wants the entity whole."""
+        return self._whole_event_payload(self._payload_of(state))["new_state"]
+
+    def _whole_event_payload(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """An event's payload for a session that wants the entity whole. A new
+        dict: the one it is made of serves the slim sessions too."""
+        new_state = payload["new_state"]
+        domain = payload["entity_id"].split(".", 1)[0]
+        attributes = _whole_attributes(domain, new_state["attributes"])
+        return {**payload, "new_state": {**new_state, "attributes": attributes}}
 
     def _slim_event_payload(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Post-filter an event payload's new_state attributes for slim mode."""

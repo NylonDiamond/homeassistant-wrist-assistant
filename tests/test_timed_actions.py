@@ -284,6 +284,25 @@ def test_the_state_set_by_start_does_not_drop_the_new_timer(env):
     assert "light.porch" in env.timers.snapshot()
 
 
+def test_a_valve_slow_to_open_keeps_its_timer(env):
+    def says(state, before):
+        asyncio.run(env.timers.async_note_state("valve.garden", state, before))
+        return "valve.garden" in env.timers.snapshot()
+
+    env.hooks.states["valve.garden"] = "closed"
+    env.start("valve.garden", 15, "close")
+    # Closed still, and closed again after it was away: it opens in a moment.
+    assert says("closed", "closed")
+    assert says("closed", "unavailable") and says("unavailable", "closed")
+    assert says("opening", "closed") and says("open", "opening")
+    # Closed by hand, however soon.
+    assert not says("closed", "open")
+    # Later such a report ends it, as it always did.
+    env.start("valve.garden", 15, "close")
+    env.hooks.t = NOW + 61
+    assert not says("closed", "closed")
+
+
 def test_change_sets_the_new_time_left(env):
     env.hooks.states["fan.ceiling"] = "on"
     env.start("fan.ceiling", 30, "off")
