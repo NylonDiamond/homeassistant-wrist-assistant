@@ -2319,7 +2319,10 @@ export class WaPageEditor extends LitElement {
     const said = (why: string | undefined) => { if (why !== undefined) this.note = { kind: "err", text: `${gone.pageName} was not changed back. ${why}` }; };
     const draft = this.draft;
     const go = { label: "Go to page", run: () => this.openPickedPage(trip.itemId) };
+    // On a phone the sheet goes down to its bar, with the page and the note in view.
+    const inView = () => { if (this.stacked) { this.sheetFull = false; this.sheetPeek = true; this.revealTile = true; } };
     if (act === "copy") {
+      inView();
       this.moves.toast(toPageSaid(act, gone), go, { label: "Undo", run: () => void trip.back().then(said) });
       return;
     }
@@ -2331,6 +2334,7 @@ export class WaPageEditor extends LitElement {
       back: () => void trip.back().then(said),
       again: () => void trip.go().then((again) => { if (typeof again === "string") this.note = { kind: "err", text: `Not moved to ${gone.pageName} again. ${again}` }; }),
     });
+    inView();
     this.moves.toast(toPageSaid(act, gone), go, { label: "Undo", run: () => this.undo() });
   }
 
