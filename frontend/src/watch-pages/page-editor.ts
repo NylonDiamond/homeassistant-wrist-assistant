@@ -67,6 +67,7 @@ import type { HomeMapDocument } from "../home-map/model.js";
 import { homeMapRead } from "../home-map/store.js";
 import { beginColumnDrag } from "../column-split.js";
 import { deviceColor, deviceColorsCache } from "../device-colors.js";
+import { keepsPageVersions } from "../library/client.js";
 import { type LibraryItem, addressedPage, libraryItem, pageForKind, pageKindOf, pagesDocumentFor, pagesOfKind, sameId } from "../library/model.js";
 import { deviceKindOf, newestAppVersion, oneLookForEvery } from "../version.js";
 import { LibraryController } from "../library/store.js";
@@ -103,6 +104,7 @@ import { renderLibraryWaitOuts } from "../move-wait-out.js";
 import { type LinkDevice, hasBothKinds, kindWord, linkDevicesOf, pictureOwnerId } from "./devices.js";
 import { renderPageRowPicture } from "../library/row-picture.js";
 import { copyToKindLabel, otherKind } from "./copy-to-kind.js";
+import { PAGE_VERSIONS_WORDS, PageVersionsDialog } from "./page-versions.js";
 import { CopyToKindDialogs } from "./copy-to-kind-dialog.js";
 import { pageEntityIds, pageShareFileName, pageShareText } from "./page-share.js";
 import { type SharePageForm, openSharePageDialog, renderSharePageDialog } from "./share-page-dialog.js";
@@ -2236,6 +2238,7 @@ export class WaPageEditor extends LitElement {
         onClose: () => { this.shareForm = undefined; },
       })}
       ${this.copyKind.render()}
+      ${this.versions.render()}
     `;
   }
 
@@ -2252,19 +2255,46 @@ export class WaPageEditor extends LitElement {
     return {
       store: this.lib.store, library, devices: this.linkDevices, admin: this.hass?.user?.is_admin !== false, colorOf: (o) => this.colorOf(o),
       nameOf: (tile) => this.tileShownName(tile),
-      picture: (page, kind, width) => {
-        const states = this.hass?.states;
-        const icons = this.memoIcons();
-        return renderPageRowPicture({
-          page, width, maxHeight: Math.round(width * 1.42), iphone: kind === "iphone", appVersion: this.screenLookVersion(kind) ?? null,
-          ...(states === undefined ? {} : { states }), ...(icons === undefined ? {} : { icons }),
-          photo: this.photoUrl, photoSize: this.photoSize, photoGlow: this.photoGlow, photoOn: this.photoOn, photoOnMask: this.photoOnMask,
-          templates: this.copyTexts.rendersOf(page),
-        });
-      },
+      picture: (page, kind, width) => this.otherPicture(page, kind, width, Math.round(width * 1.42)),
       onOpen: (itemId) => this.openPickedPage(itemId),
     };
   });
+
+  /** A page that is not the one open, as a device of `kind` draws it. */
+  private otherPicture(page: WatchPage, kind: PreviewKind, width: number, maxHeight: number): TemplateResult {
+    const states = this.hass?.states;
+    const icons = this.memoIcons();
+    return renderPageRowPicture({
+      page, width, maxHeight, iphone: kind === "iphone", appVersion: this.screenLookVersion(kind) ?? null,
+      ...(states === undefined ? {} : { states }), ...(icons === undefined ? {} : { icons }),
+      photo: this.photoUrl, photoSize: this.photoSize, photoGlow: this.photoGlow, photoOn: this.photoOn, photoOnMask: this.photoOnMask,
+      templates: this.copyTexts.rendersOf(page),
+    });
+  }
+
+  /** Earlier versions (`page-versions.ts`). */
+  private readonly versions = new PageVersionsDialog(this, () => ({
+    hass: this.hass, store: this.lib.store,
+    picture: (page, kind, width, maxHeight) => this.otherPicture(page, kind, width, maxHeight),
+    wentBack: (itemId, document, revision) => {
+      if (!sameId(itemId, this.item?.id)) return;
+      // Its Undo was a step of the page before.
+      this.closeToast();
+      this.context.wentBack(document, revision);
+    },
+  }));
+
+  /** Whether Home Assistant keeps earlier versions of the open page, and this
+   * person may go back to one. */
+  get hasVersions(): boolean {
+    return keepsPageVersions() && this.entry !== undefined && !this.sharedWithOthers;
+  }
+
+  openVersions(): void {
+    const entry = this.entry;
+    if (entry === undefined || !this.hasVersions) return;
+    this.saves.go(() => void this.versions.openPage({ id: entry.id, name: entry.name, kind: this.previewKind }));
+  }
 
   /** "Copy to my watch", in a home that has a device of the other kind and for a
    * page the library holds; undefined where there is nothing to do. */
@@ -3089,6 +3119,7 @@ export class WaPageEditor extends LitElement {
       ${host === undefined ? nothing : card("pb-sw", "Page switcher", this.renderSwitcherRow(host))}
       ${card("pb-kind", isSmartWatchPage(page) ? "Auto page options" : WATCH_MAP_PAGE_WORDS.kind, options)}
       <div class="pb-end" role="group" aria-label="The whole page">
+        ${!this.hasVersions ? nothing : html`<button type="button" class="ghost pe-versions" title=${PAGE_VERSIONS_WORDS.hint} @click=${() => this.openVersions()}>${PAGE_VERSIONS_WORDS.title}</button>`}
         ${host === undefined ? nothing : renderPageReset(host)}
         <button type="button" class="ghost pe-strip-del pe-del-page" title="Delete the page from every device" @click=${() => this.askDelete(id)}>Delete page</button>
       </div>

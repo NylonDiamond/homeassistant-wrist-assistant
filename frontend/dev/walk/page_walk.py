@@ -647,6 +647,73 @@ def new_page_rows(e: Editor) -> None:
         e.say(False, line)
 
 
+def versions(e: Editor) -> None:
+    """Earlier versions: one large, used, and taken back with Undo."""
+    p = e.page
+    was = e.stored()
+    # A change that has not gone yet is sent first, and is what Undo gives back.
+    e.pick(SOFA)
+    e.key("Delete")
+    now_there = e.stored()
+    e.say(now_there != was, "Delete took nothing off")
+    e.at(".tb-more").click()
+    e.at(".pe-menu-versions").click()
+    e.shot("versions loading")
+    e.at(".pv-card[data-version]").wait_for()
+    e.wait(700)
+    e.shot("versions")
+    cards = p.locator("wa-page-editor .pv-card[data-version]")
+    e.say(cards.count() >= 3, f"{cards.count()} versions")
+    words = " | ".join(cards.all_inner_texts())
+    for part in ("Before today", "Before yesterday", "Changed on Alex's iPhone", "Changed in Home Assistant"):
+        e.say(part in words, f"no card says {part}: {words}")
+    height = p.locator("wa-page-editor .lib-versions").bounding_box()["height"]
+    p.locator("wa-page-editor .pv-card", has_text="Alex").click()
+    e.wait()
+    e.say(p.locator("wa-page-editor .lib-versions").bounding_box()["height"] == height, "the dialog changes its height")
+    e.say(e.js("w.ed().shadowRoot.activeElement?.className ?? ''").find("pv-use") >= 0, "Use this version has no focus")
+    e.shot("one version")
+    p.keyboard.press("Escape")
+    e.wait()
+    e.say(e.there(".pv-card[data-version]"), "Escape on one version closes the dialog")
+    p.locator("wa-page-editor .pv-card", has_text="Alex").click()
+    e.at(".pv-use").click()
+    e.wait(900)
+    back = e.stored()
+    e.say(back != now_there, "the page is as it was")
+    e.say(not e.there(".lib-versions"), "the dialog is still open")
+    e.say("back to how it was" in p.locator("#toast").inner_text(), "no toast")
+    e.say(e.js("w.ed().draft.undoDepth") == 0, "the page that came back has undo steps of the one before")
+    e.say(e.js("w.ed().stageToast") is None, "the removal still offers its Undo")
+    e.shot("back")
+    p.locator("#toast button").click()
+    e.wait(900)
+    e.say(e.stored() == now_there, "Undo did not bring the page back")
+    e.saved_up()
+    e.say(e.stored() == now_there, "the page changed after Undo")
+    for line in e.errors:
+        e.say(False, line)
+
+
+def versions_board(e: Editor) -> None:
+    """The same from a card's menu in the Pages tab."""
+    p = e.page
+    e.wait(900)
+    card = p.locator("wa-all-pages .ap-card", has_text="Lounge").first
+    card.scroll_into_view_if_needed()
+    card.locator("button[aria-haspopup=menu]").first.click()
+    p.get_by_text("Earlier versions…").first.click()
+    p.locator(".pv-card[data-version]").first.wait_for()
+    e.wait(900)
+    e.shot("versions from a card")
+    p.locator(".pv-card[data-version]").last.click()
+    p.locator(".pv-use").click()
+    e.wait(900)
+    e.say("back to how it was" in p.locator("#toast").inner_text(), "no toast")
+    for line in e.errors:
+        e.say(False, line)
+
+
 def settings_up(e: Editor) -> None:
     """On a phone a drag leaves the settings as a bar at the foot, with Edit."""
     if e.there(".pe-sheet-edit"):
@@ -661,10 +728,10 @@ def open_sheet(e: Editor) -> None:
         e.wait(450)
 
 
-WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, slider_edge, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page, new_page_rows]
+WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, slider_edge, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page, new_page_rows, versions, versions_board]
 # The walks that open another page than Lounge, or the Pages tab.
-OPENS = {"special_tiles": {"iphone": "page=iPhone extras", "watch": "page=Special tiles"}, "auto_page": {"watch": "page=Openings"}, "new_page": {"iphone": "board"}, "new_page_rows": {"iphone": "board"}}
-SEES = {"new_page": "wa-all-pages button", "new_page_rows": "wa-all-pages button", "auto_page": "wa-page-editor .pe-canvas"}
+OPENS = {"special_tiles": {"iphone": "page=iPhone extras", "watch": "page=Special tiles"}, "auto_page": {"watch": "page=Openings"}, "new_page": {"iphone": "board"}, "new_page_rows": {"iphone": "board"}, "versions_board": {"iphone": "board"}}
+SEES = {"new_page": "wa-all-pages button", "new_page_rows": "wa-all-pages button", "versions_board": "wa-all-pages button", "auto_page": "wa-page-editor .pe-canvas"}
 
 
 def main() -> int:

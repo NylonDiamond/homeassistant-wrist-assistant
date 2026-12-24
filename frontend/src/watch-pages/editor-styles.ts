@@ -20,6 +20,7 @@ import { headBarStyles } from "../head-bar.js";
 import { sharePageDialogStyles } from "./share-page-dialog.js";
 import { copyDialogStyles } from "./make-copy.js";
 import { rowPictureStyles } from "../library/row-picture.js";
+import { pageVersionsStyles } from "./page-versions.js";
 import { copyToKindStyles } from "./copy-to-kind-dialog.js";
 import { newItemDialogStyles } from "../library/new-dialog.js";
 import { addTileStyles } from "./add-tile.js";
@@ -41,7 +42,7 @@ import { FIND_FLASH_MS } from "./editor-shared.js";
 // after and win the ties. The two modules' rules come last, so a module can
 // size its own parts of this element (its dialog, say) without outranking
 // anything.
-export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnStyles, leftCardStyles, rowListStyles, canvasStyles, inspectorStyles, watchPagePreviewStyles, watchFrameStyles, phoneFrameStyles, libraryTicksStyles, pageFrameStyles, newItemDialogStyles, copyDialogStyles, copyToKindStyles, rowPictureStyles, sharePageDialogStyles, arrangeCardStyles, css`
+export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnStyles, leftCardStyles, rowListStyles, canvasStyles, inspectorStyles, watchPagePreviewStyles, watchFrameStyles, phoneFrameStyles, libraryTicksStyles, pageFrameStyles, newItemDialogStyles, copyDialogStyles, copyToKindStyles, pageVersionsStyles, rowPictureStyles, sharePageDialogStyles, arrangeCardStyles, css`
   /* A column; --cf-pad is the padding the sticky top reaches through to
      sit edge to edge. */
   :host {

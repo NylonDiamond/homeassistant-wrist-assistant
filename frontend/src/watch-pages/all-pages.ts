@@ -47,7 +47,7 @@ import { property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { type HassLike, type OwnerSummary, fetchWatchConfig } from "../ha-api.js";
 import { deviceColor, deviceColorsCache } from "../device-colors.js";
-import { type DeviceKind, LIBRARY_UNSUPPORTED_TEXT } from "../library/client.js";
+import { type DeviceKind, LIBRARY_UNSUPPORTED_TEXT, keepsPageVersions } from "../library/client.js";
 import {
   type Library,
   type LibraryItem,
@@ -158,6 +158,7 @@ import { type WatchPagesNote, watchCommandError } from "./save-note.js";
 import { COPY_NEEDS_TWO_TEXT, type CopyForm, copyDevices, copyDialogStyles, newCopyForm, openCopyDialog, renderCopyDialog, runCopy, tickCopyForm } from "./make-copy.js";
 import { libraryErrorText } from "../library/client.js";
 import { copyToKindLabel, otherKind, shownOnText } from "./copy-to-kind.js";
+import { PAGE_VERSIONS_WORDS, PageVersionsDialog, pageVersionsStyles } from "./page-versions.js";
 import { CopyToKindDialogs, copyToKindStyles } from "./copy-to-kind-dialog.js";
 import { resolvePageStyles } from "./page-styles.js";
 import { type ReadySpeaker, fetchReadyChoices, fetchReadyPage } from "./ready-page.js";
@@ -372,6 +373,10 @@ export class WaAllPages extends LitElement {
   /** The page card whose ··· menu is open, by `itemKey`. */
   @state() private cardMenu?: string;
   /** Copy to my watch, or to my iPhone (`copy-to-kind-dialog.ts`). */
+  private readonly versions = new PageVersionsDialog(this, () => ({
+    hass: this.hassNow, store: this.lib.store,
+    picture: (page, kind, width, maxHeight) => this.pagePicture(page, kind, width, maxHeight),
+  }));
   private readonly copyKind = new CopyToKindDialogs(this, () => {
     const library = this.lib.library;
     const waiting = library === undefined ? new Set<string>() : this.waiting(library);
@@ -1450,6 +1455,7 @@ export class WaAllPages extends LitElement {
       ${this.pageForm === undefined ? nothing : this.renderPageSheet(this.pageForm, devices)}
       ${this.copyForm === undefined ? nothing : this.renderCopy(this.copyForm)}
       ${this.copyKind.render()}
+      ${this.versions.render()}
       ${this.shareForm === undefined ? nothing : renderSharePageDialog(this.shareForm, {
         onSaid: (said) => { if (this.shareForm !== undefined) this.shareForm = { ...this.shareForm, ...(said === undefined ? {} : { said }) }; },
         onClose: () => { this.shareForm = undefined; },
@@ -1963,6 +1969,12 @@ export class WaAllPages extends LitElement {
           onPick: () => this.copyKind.openPage(entry),
         });
       }
+      if (keepsPageVersions()) {
+        items.push({
+          label: `${PAGE_VERSIONS_WORDS.title}…`, title: PAGE_VERSIONS_WORDS.hint,
+          onPick: () => void this.versions.openPage({ id: entry.id, name: entry.name, kind: pageKindOf(entry, this.devices) }),
+        });
+      }
       items.push({ label: "Share page…", title: `${entry.name} as text, to send to someone else`, onPick: () => this.openShare(entry) });
     }
     const order = focus?.order;
@@ -2277,7 +2289,7 @@ export class WaAllPages extends LitElement {
    * tab's own: the head, the tool row, the cards, New page, the ··· menu,
    * Multi select's bar, and a page's picture. */
   static override styles = [watchPagePreviewStyles, watchFrameStyles, statusPagesViewStyles, listTabStyles, libraryListStyles,
-    libraryTicksStyles, rowPictureStyles, newItemDialogStyles, newPageSheetStyles, sharePageDialogStyles, copyDialogStyles, copyToKindStyles, boardStyles, boardStackStyles, deviceTabsStyles, teachStyles,
+    libraryTicksStyles, rowPictureStyles, newItemDialogStyles, newPageSheetStyles, sharePageDialogStyles, copyDialogStyles, copyToKindStyles, pageVersionsStyles, boardStyles, boardStackStyles, deviceTabsStyles, teachStyles,
     menuDevicesStyles, pageDevicesStyles, css`
     .ap-embed-saved { position: absolute; right: 0; top: -26px; }
     /* A board row's picture: one width for a watch's and an iPhone's. */

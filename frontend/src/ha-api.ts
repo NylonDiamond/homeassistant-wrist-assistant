@@ -48,6 +48,7 @@ import { listRequests } from "./compiler.js";
 import type { HomeMapDocument, HomeMapRead } from "./home-map/model.js";
 import type { SavedPart } from "./parts.js";
 import { type DevicePlatform, noteHomeDevices } from "./device-platform.js";
+import { notePageVersions } from "./library/client.js";
 import type { DeviceKind } from "./version.js";
 
 export interface OwnerSummary {
@@ -288,6 +289,7 @@ export async function fetchOwners(hass: HassLike) {
   // Whether an Android device is paired here decides the Android only
   // extras, such as the Google Play links.
   noteHomeDevices(reply);
+  notePageVersions(reply.capabilities);
   return reply;
 }
 

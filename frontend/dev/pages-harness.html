@@ -53,6 +53,11 @@
     width: 100%; max-width: 100%;
     box-shadow: 0 0 0 1px rgba(0,0,0,.2);
   }
+  #toast:not(:empty) {
+    position: fixed; z-index: 10; left: 50%; bottom: 24px; translate: -50%; display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+    border-radius: 999px; background: #1d1b18; color: #fff; box-shadow: 0 8px 30px rgba(0,0,0,.4);
+  }
+  #toast button { font: inherit; font-weight: 600; color: #8ec5ff; background: none; border: 0; }
   #frame > wa-page-editor { flex: 1 1 auto; min-height: 0; }
   /* The second editor, in a frame of its own beside the first. */
   #strip[hidden] { display: none; }

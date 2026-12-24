@@ -17,6 +17,7 @@ import { REFERENCE_CASE, caseForScreenSize } from "../renderer.js";
 import { uiIcon } from "../ui-icons.js";
 import { watchName } from "../watch-settings.js";
 import { mayAddFirst } from "../move-wait-out.js";
+import { PAGE_VERSIONS_WORDS } from "./page-versions.js";
 import { COPY_NEEDS_TWO_TEXT } from "./make-copy.js";
 import type { WatchPagesDraft } from "./draft.js";
 import { keptWatchPagesDraft } from "./kept.js";
@@ -48,10 +49,10 @@ export type EditorTopHost = Pick<WaPageEditor,
   | "backLabel" | "barActions" | "barDevicesOpen" | "barFold" | "barHost" | "busy" | "clientHeight"
   | "closePicker" | "colorOf" | "contextPages" | "copyEntry" | "copyableCount" | "currentPage" | "deleteTile"
   | "deviceName" | "duplicatePage" | "duplicateRefusal" | "duplicateTile" | "editableTilePage"
-  | "copyPageOver" | "copyPageWord" | "editingOff" | "haMenu" | "hass" | "headDrawn" | "helpOn" | "hostWidth" | "leave" | "entry" | "item" | "lib"
+  | "copyPageOver" | "copyPageWord" | "editingOff" | "haMenu" | "hasVersions" | "hass" | "headDrawn" | "helpOn" | "hostWidth" | "leave" | "entry" | "item" | "lib"
   | "linkDevices" | "measureTop" | "multiPicked" | "nameField" | "newPickedPage" | "note" | "observeTop"
   | "canCopyPage" | "onBack" | "onHaMenu" | "onPickerFindKey" | "onPickerGridKey" | "openAddTile" | "openCopy"
-  | "openPickedPage" | "openShare" | "ownerList" | "pageDeviceNames" | "phoneLayoutOf" | "pickedIds"
+  | "openPickedPage" | "openShare" | "openVersions" | "ownerList" | "pageDeviceNames" | "phoneLayoutOf" | "pickedIds"
   | "pickerFind" | "pickerMakeRefusal" | "pickerOpen" | "pictureOwnerOf" | "previewKind" | "previewStates"
   | "readingIds" | "redo" | "renderPageThumb" | "save" | "saveMenuOpen" | "saves" | "screenOf" | "selectAll"
   | "selectedTileId" | "sizeObserver" | "stacked" | "style" | "tileOn" | "togglePicker" | "topMenuOpen"
@@ -308,6 +309,8 @@ export function renderTopMenu(host: EditorTopHost, draft: WatchPagesDraft | unde
         <button class="row pe-menu-del" role="menuitem" ?disabled=${acts.delRefusal !== undefined}
           title=${acts.delRefusal ?? `${acts.delLabel} (Delete or Backspace)`}
           @click=${run(() => host.deleteTile())}>${acts.delLabel}</button>`}
+      ${!host.hasVersions ? nothing : html`<button class="row pe-menu-versions" role="menuitem" title=${PAGE_VERSIONS_WORDS.hint}
+        @click=${run(() => host.openVersions())}>${PAGE_VERSIONS_WORDS.title}…</button>`}
       ${page === undefined || host.copyEntry(page) === undefined ? nothing : html`<button class="row pe-menu-copy" role="menuitem"
         ?disabled=${!host.canCopyPage}
         title=${!host.canCopyPage ? COPY_NEEDS_TWO_TEXT : "Make a copy of this page for some of its devices, to change on its own"}

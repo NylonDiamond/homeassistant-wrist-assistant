@@ -329,6 +329,54 @@ export async function copyLibraryPageToKind(hass: HassLike, itemId: string, devi
   });
 }
 
+/** How a page was before somebody changed it: until when, in seconds, and the
+ * device that changed it, null for the panel. */
+export interface LibraryPageVersion {
+  id: string;
+  until: number;
+  by: string | null;
+}
+
+/** What Home Assistant's owners reply lists when it keeps earlier versions of
+ * the library's pages. */
+const PAGE_VERSIONS_CAPABILITY = "page_versions";
+let pageVersionsHere = false;
+
+/** Note what an owners reply says. Called with each of them. */
+export function notePageVersions(capabilities: readonly string[] | undefined): void {
+  pageVersionsHere = capabilities?.includes(PAGE_VERSIONS_CAPABILITY) ?? false;
+}
+
+/** Whether this Home Assistant keeps earlier versions of a page. */
+export function keepsPageVersions(): boolean {
+  return pageVersionsHere;
+}
+
+/** A page's earlier versions, the newest first, less the page as it is now. */
+export async function fetchPageVersions(hass: HassLike, itemId: string) {
+  return hass.connection.sendMessagePromise<{ versions: LibraryPageVersion[] }>({ type: `${LIB}/page/versions`, item_id: itemId });
+}
+
+/** One of them, whole. Refused `not_found` once it is not kept any more. */
+export async function fetchPageVersion(hass: HassLike, itemId: string, versionId: string) {
+  return hass.connection.sendMessagePromise<{ page: LibraryObject }>({ type: `${LIB}/page/version`, item_id: itemId, version_id: versionId });
+}
+
+/** What going back answers: the page as it is now, and the version that takes
+ * it back again, null when nothing changed. */
+export interface LibraryRestoreReply {
+  revision: number;
+  page: LibraryObject;
+  undo: string | null;
+  template_budget?: WatchConfigTemplateBudget | null;
+}
+
+/** Make a page what it was in one of its versions, on every device that has
+ * it. Refusals: `not_found`, `unauthorized` (a page somebody else has too). */
+export async function restorePageVersion(hass: HassLike, itemId: string, versionId: string) {
+  return hass.connection.sendMessagePromise<LibraryRestoreReply>({ type: `${LIB}/page/restore`, item_id: itemId, version_id: versionId });
+}
+
 /** A look the home keeps for itself: a named layout of a tile's parts, the
  * tile key `arrange`. Deleting one changes no tile. */
 export interface HomeLook {

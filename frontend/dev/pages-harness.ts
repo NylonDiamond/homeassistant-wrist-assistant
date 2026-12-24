@@ -32,6 +32,8 @@ import "../src/watch-menus/menu-editor.js";
 import "../src/watch-rooms/rooms-editor.js";
 import type { HassEntityState, HassLike, OwnerSummary } from "../src/ha-api.js";
 import { makeIconProvider } from "../src/icons.js";
+import { dismissLater, laterToast, onLaterChange, undoLater } from "../src/delete-later.js";
+import { notePageVersions } from "../src/library/client.js";
 import type { IconProvider } from "../src/renderer.js";
 // The phone's menus as the app's tests write them, for `?menus`.
 import menusConfigured from "../test/fixtures-menus/02-configured.json";
@@ -2187,6 +2189,17 @@ function seedVersions(): void {
 function pagesItems(page: Json): Json[] {
   return Array.isArray(page.items) ? page.items.filter(isObject) : [];
 }
+
+// The panel draws the toast of a write that can be taken back; the harness
+// draws a plain one in its place.
+const toastEl = document.createElement("div");
+toastEl.id = "toast";
+document.body.append(toastEl);
+onLaterChange(() => {
+  const toast = laterToast();
+  toastEl.replaceChildren(...(toast === undefined ? [] : [toast.text, ...(toast.undo ? [button("Undo", () => undoLater())] : [button("Close", () => dismissLater())])]));
+});
+notePageVersions(params.has("noversions") ? [] : ["page_versions"]);
 
 function reset(): void {
   if (outer !== undefined) {
