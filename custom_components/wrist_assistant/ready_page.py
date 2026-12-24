@@ -1,4 +1,5 @@
-"""Ready-made pages: a room, or music, with every tile already in its place.
+"""Ready-made pages: a room, music, or one of the thirteen pages of live
+tiles, with every tile already in its place.
 
 A ready-made page is a plain page of plain tiles. Nothing in it is special:
 each tile is one the panel's Add tile makes, with a place, a size and what it
@@ -23,6 +24,10 @@ take the height the rest leaves of one screen (:data:`SCREEN_ROWS`).
 **Music**: what plays with the volume of all speakers beside it, each speaker
 (a tap adds it, a slide sets its volume), the favorites and the search bar.
 The big picture gives way as speakers are added.
+
+**The pages of live tiles** (Home, Security, Good Night and ten more) are in
+``live_pages.py``. A device whose app draws live tiles gets its room page made
+of them too; an older app gets the one above (``live``).
 
 A page is for one kind of device (``device_kind``). Both kinds get the same
 tiles in the same order; a watch's screen has fewer rows, so what takes the
@@ -497,8 +502,8 @@ def new_music_page(
 
 
 class ReadyPageError(Exception):
-    """A refusal: ``code`` (``invalid``, ``unknown_room``, ``empty``) and a
-    short ``message``."""
+    """A refusal: ``code`` (``invalid``, ``unknown_room``, ``empty``,
+    ``app_too_old``) and a short ``message``."""
 
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
@@ -525,12 +530,37 @@ def _home(hass: Any) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
     return rows, states
 
 
+def _energy_settings(hass: Any) -> Any:
+    """The person's Energy settings, or None. Home Assistant's own manager of
+    them, which its Energy integration makes as it starts, holds them in
+    ``data``; asked for in the first moments of a start it may not be there."""
+    return getattr(getattr(hass, "data", {}).get("energy_manager"), "data", None)
+
+
+def live_home(hass: Any, rows: list[dict[str, Any]], states: dict[str, dict[str, Any]]) -> Any:
+    """The home as the pages of live tiles read it (``live_home.Home``)."""
+    from .home_areas import home_areas, home_floors
+    from .live_home import Home
+
+    return Home(rows, states, home_areas(hass), home_floors(hass), _energy_settings(hass))
+
+
+def device_draws_live(entry: Any, kind: str, said: Any = None) -> bool:
+    """Whether a paired device draws live tiles, by its stored entry
+    (``live_tiles.draws_live``)."""
+    from .live_tiles import draws_live
+
+    return draws_live(getattr(entry, "app_version", None), getattr(entry, "platform", None), kind, said)
+
+
 def ready_choices(hass: Any) -> dict[str, Any]:
     """What a ready-made page can be made of: ``rooms`` (``id``, ``name``,
     ``count`` of things its page would hold; a room with none is left out)
-    in floor order, and ``speakers`` (``entity_id``, ``name``, ``on`` for one
-    that plays or is paused)."""
+    in floor order, ``speakers`` (``entity_id``, ``name``, ``on`` for one
+    that plays or is paused), and ``pages``, the pages of live tiles and
+    whether this home can fill each (``live_pages.page_choices``)."""
     from .home_areas import home_areas, home_floors
+    from .live_pages import page_choices
     from .starter_page import _area_order
 
     rows, states = _home(hass)
@@ -549,7 +579,7 @@ def ready_choices(hass: Any) -> dict[str, Any]:
         }
         for row in speaker_rows(rows, states)
     ]
-    return {"rooms": rooms, "speakers": speakers}
+    return {"rooms": rooms, "speakers": speakers, "pages": page_choices(live_home(hass, rows, states))}
 
 
 def build_ready_page(
@@ -562,13 +592,19 @@ def build_ready_page(
     area_id: Any = None,
     entity_ids: Any = None,
     device_kind: Any = "iphone",
+    live: bool = False,
 ) -> dict[str, Any]:
     """The page itself, for one kind of device (``device_kind``, ``watch`` or
     ``iphone``). ``kind`` ``room`` needs ``area_id``, and takes
     ``entity_ids`` for a page of those things alone (else the room's own,
     :func:`room_rows`); ``music`` takes ``entity_ids``, the speakers (else
     every speaker of the home). ``name`` is the room's, or Music, when none
-    is given."""
+    is given.
+
+    ``live`` says that the device draws live tiles: a room is then made of
+    them, and ``kind`` may be one of ``live_pages.PAGE_IDS``. Such a page
+    takes what the person picked where the home has more than one: a bedroom
+    or kitchen in ``area_id``, a TV or a car in ``entity_ids``."""
     if not isinstance(device_kind, str) or device_kind not in SCREEN_ROWS:
         raise ReadyPageError("invalid", "device_kind must be watch or iphone")
     from .home_areas import home_areas
@@ -589,6 +625,19 @@ def build_ready_page(
         else:
             wanted = set(entity_ids)
             things = [row for row in rows if row["id"] in wanted]
+        if live:
+            from .live_pages import live_room_page, live_room_rows
+
+            home = live_home(hass, rows, states)
+            shown = (
+                live_room_rows(home, area["id"])
+                if entity_ids is None
+                else [home.by_id[row["id"]] for row in things]
+            )
+            if shown:
+                return live_room_page(
+                    home, area["id"], shown, page_id, new_id, device_kind, name.strip() if name else None
+                )
         if not things:
             raise ReadyPageError("empty", f"{area['name']} has nothing to show")
         return new_room_page(
@@ -615,4 +664,21 @@ def build_ready_page(
             new_id,
             device_kind,
         )
-    raise ReadyPageError("invalid", "kind must be room or music")
+    from .live_pages import PAGE_IDS, live_page
+
+    if not isinstance(kind, str) or kind not in PAGE_IDS:
+        raise ReadyPageError("invalid", "kind must be room, music or one of the pages")
+    if not live:
+        raise ReadyPageError("app_too_old", "This page needs a newer HouseLit")
+    page = live_page(
+        live_home(hass, rows, states),
+        kind,
+        page_id,
+        new_id,
+        device_kind,
+        name=name.strip() if name else None,
+        pick=next(iter(entity_ids), None) if entity_ids else area_id,
+    )
+    if not page["items"]:
+        raise ReadyPageError("empty", "This home has nothing for that page yet")
+    return page

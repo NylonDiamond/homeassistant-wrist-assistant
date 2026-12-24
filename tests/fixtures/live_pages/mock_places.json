@@ -1,0 +1,260 @@
+{
+  "home": {
+    "iphone": [
+      ["weather.home", "weather", 0, 0, 6, 4],
+      ["map.family", "map", 6, 0, 6, 4],
+      ["room.living", "room", 0, 4, 12, 5],
+      ["room.kitchen", "room", 0, 9, 6, 4],
+      ["room.bedroom", "room", 6, 9, 6, 4],
+      ["room.office", "room", 0, 13, 4, 4],
+      ["room.hall", "room", 4, 13, 4, 4],
+      ["room.outside", "room", 8, 13, 4, 4],
+      ["player.living", "player", 0, 17, 12, 2],
+      ["house.leaving", "house", 0, 19, 6, 2],
+      ["house.lockup", "house", 6, 19, 6, 2]
+    ],
+    "watch": [
+      ["room.living", "room", 0, 0, 6, 5],
+      ["room.kitchen", "room", 6, 0, 6, 5],
+      ["room.bedroom", "room", 0, 5, 6, 5],
+      ["room.outside", "room", 6, 5, 6, 5],
+      ["house.leaving", "house", 0, 10, 12, 3],
+      ["house.lockup", "house", 0, 13, 12, 3]
+    ]
+  },
+  "lights": {
+    "iphone": [
+      ["scenes.living", "scenes", 0, 0, 12, 2],
+      ["head.living", "head", 0, 2, 12, 1],
+      ["light.ceiling", "light", 0, 3, 4, 6],
+      ["light.sofa", "light", 4, 3, 4, 6],
+      ["light.shelf", "light", 8, 3, 4, 6],
+      ["head.kitchen", "head", 0, 9, 12, 1],
+      ["light.island", "light", 0, 10, 6, 3],
+      ["light.kitchen", "light", 6, 10, 6, 3],
+      ["head.bedroom", "head", 0, 13, 12, 1],
+      ["light.bed", "light", 0, 14, 6, 3],
+      ["light.bedceiling", "light", 6, 14, 6, 3],
+      ["head.rest", "head", 0, 17, 12, 1],
+      ["light.desk", "light", 0, 18, 6, 2],
+      ["light.hall", "light", 6, 18, 6, 2],
+      ["light.porch", "light", 0, 20, 6, 2],
+      ["light.garden", "light", 6, 20, 6, 2]
+    ],
+    "watch": [
+      ["room.living", "room", 0, 0, 12, 5],
+      ["room.kitchen", "room", 0, 5, 12, 3],
+      ["room.bedroom", "room", 0, 8, 12, 3],
+      ["room.office", "room", 0, 11, 12, 3],
+      ["room.hall", "room", 0, 14, 12, 3],
+      ["room.outside", "room", 0, 17, 12, 3],
+      ["scenes.home", "scenes", 0, 20, 12, 3]
+    ]
+  },
+  "morning": {
+    "iphone": [
+      ["routine.morning", "routine", 0, 0, 12, 5],
+      ["calendar.morning", "calendar", 0, 5, 12, 4],
+      ["weather.morning", "weather", 0, 9, 6, 4],
+      ["plug.am_coffee", "plug", 6, 9, 6, 4],
+      ["cover.am_bedroom", "shade", 0, 13, 6, 5],
+      ["cover.am_kitchen", "shade", 6, 13, 6, 5],
+      ["light.am_kitchen", "light", 0, 18, 12, 2],
+      ["cabin.am", "cabin", 0, 20, 12, 2]
+    ],
+    "watch": [
+      ["weather.morning", "weather", 0, 0, 12, 6],
+      ["calendar.morning", "calendar", 0, 6, 12, 3],
+      ["routine.morning", "routine", 0, 9, 12, 3]
+    ]
+  },
+  "security": {
+    "iphone": [
+      ["camera.all", "camera", 0, 0, 12, 6],
+      ["still.security", "still", 0, 6, 12, 4],
+      ["alarm.home", "alarm", 0, 10, 12, 2],
+      ["lock.front", "lock", 0, 12, 4, 4],
+      ["lock.back", "lock", 4, 12, 4, 4],
+      ["cover.garage", "lock", 8, 12, 4, 4],
+      ["window.kitchen", "opening", 0, 16, 4, 6],
+      ["window.bedroom", "opening", 4, 16, 4, 6],
+      ["door.patio", "opening", 8, 16, 4, 6]
+    ],
+    "watch": [
+      ["still.security", "still", 0, 0, 12, 6],
+      ["alarm.home", "alarm", 0, 6, 12, 3],
+      ["lock.front", "lock", 0, 9, 12, 3],
+      ["camera.all", "camera", 0, 12, 12, 6],
+      ["lock.back", "lock", 0, 18, 6, 5],
+      ["cover.garage", "lock", 6, 18, 6, 5]
+    ]
+  },
+  "night": {
+    "iphone": [
+      ["routine.night", "routine", 0, 0, 12, 8],
+      ["still.night", "still", 0, 8, 12, 4],
+      ["cover.bedroom", "shade", 0, 12, 6, 6],
+      ["climate.bedroom", "climate", 6, 12, 6, 6],
+      ["alarm.home", "alarm", 0, 18, 12, 2],
+      ["weather.tomorrow", "weather", 0, 20, 12, 2]
+    ],
+    "watch": [
+      ["routine.night", "routine", 0, 0, 12, 7],
+      ["still.night", "still", 0, 7, 12, 6],
+      ["cover.bedroom", "shade", 0, 13, 6, 6],
+      ["climate.bedroom", "climate", 6, 13, 6, 6],
+      ["weather.tomorrow", "weather", 0, 19, 12, 3]
+    ]
+  },
+  "outside": {
+    "iphone": [
+      ["weather.home", "weather", 0, 0, 12, 8],
+      ["camera.yard", "camera", 0, 8, 12, 5],
+      ["light.porch", "light", 0, 13, 4, 5],
+      ["light.garden", "light", 4, 13, 4, 5],
+      ["valve.grass", "valve", 8, 13, 4, 5],
+      ["cover.gate", "lock", 0, 18, 6, 2],
+      ["cover.garage", "lock", 6, 18, 6, 2],
+      ["mower.shed", "vacuum", 0, 20, 12, 2]
+    ],
+    "watch": [
+      ["weather.home", "weather", 0, 0, 12, 6],
+      ["light.porch", "light", 0, 6, 6, 5],
+      ["light.garden", "light", 6, 6, 6, 5],
+      ["cover.gate", "lock", 0, 11, 12, 3],
+      ["cover.garage", "lock", 0, 14, 12, 3],
+      ["camera.yard", "camera", 0, 17, 12, 6]
+    ]
+  },
+  "climate": {
+    "iphone": [
+      ["climate.home", "climate", 0, 0, 12, 8],
+      ["temps.now", "temps", 0, 8, 12, 4],
+      ["sensor.co2", "sensor", 0, 12, 6, 4],
+      ["humid.bedroom", "humid", 6, 12, 6, 4],
+      ["fan.bedroom", "fan", 0, 16, 6, 5],
+      ["fan.quiet", "fan", 6, 16, 6, 5],
+      ["cover.left", "shade", 0, 21, 6, 5],
+      ["cover.right", "shade", 6, 21, 6, 5]
+    ],
+    "watch": [
+      ["climate.home", "climate", 0, 0, 12, 11],
+      ["temps.now", "temps", 0, 11, 12, 7],
+      ["sensor.co2", "sensor", 0, 18, 12, 3]
+    ]
+  },
+  "energy": {
+    "iphone": [
+      ["energy.now", "energy", 0, 0, 12, 6],
+      ["energy.top", "usebar", 0, 6, 6, 5],
+      ["energy.today", "daychart", 6, 6, 6, 5],
+      ["car.full", "car", 0, 11, 6, 4],
+      ["heater.full", "heater", 6, 11, 6, 4],
+      ["head.plugs", "head", 0, 15, 12, 1],
+      ["plug.screen", "plug", 0, 16, 6, 4],
+      ["plug.desk", "plug", 6, 16, 6, 4],
+      ["plug.warmer", "plug", 0, 20, 6, 2],
+      ["plug.brewer", "plug", 6, 20, 6, 2]
+    ],
+    "watch": [
+      ["energy.now", "energy", 0, 0, 12, 6],
+      ["energy.top", "usebar", 0, 6, 12, 7],
+      ["energy.today", "daychart", 0, 13, 12, 5]
+    ]
+  },
+  "cleaning": {
+    "iphone": [
+      ["vacuum.down", "vacuum", 0, 0, 12, 8],
+      ["vacuum.up", "vacuum", 0, 8, 6, 5],
+      ["mower.night", "vacuum", 6, 8, 6, 5],
+      ["head.laundry", "head", 0, 13, 12, 1],
+      ["appliance.washer", "appliance", 0, 14, 12, 4],
+      ["appliance.dryer", "appliance", 0, 18, 12, 2],
+      ["appliance.dish", "appliance", 0, 20, 12, 2]
+    ],
+    "watch": [
+      ["vacuum.down", "vacuum", 0, 0, 12, 10],
+      ["vacuum.up", "vacuum", 0, 10, 12, 3],
+      ["mower.night", "vacuum", 0, 13, 12, 3]
+    ]
+  },
+  "tv": {
+    "iphone": [
+      ["tv.living", "tv", 0, 0, 12, 5],
+      ["number.sound", "number", 0, 5, 12, 2],
+      ["keys.living", "keys", 0, 7, 6, 6],
+      ["light.shelf", "light", 6, 7, 3, 6],
+      ["light.sofa", "light", 9, 7, 3, 6],
+      ["apps.living", "apps", 0, 13, 12, 2],
+      ["cover.left", "shade", 0, 15, 6, 4],
+      ["cover.right", "shade", 6, 15, 6, 4],
+      ["routine.movie", "routine", 0, 19, 12, 2]
+    ],
+    "watch": [
+      ["tv.living", "tv", 0, 0, 12, 3],
+      ["keys.living", "keys", 0, 3, 8, 9],
+      ["number.sound", "number", 8, 3, 4, 9],
+      ["apps.living", "apps", 0, 12, 12, 5],
+      ["routine.movie", "routine", 0, 17, 12, 3],
+      ["light.sofa", "light", 0, 20, 12, 3]
+    ]
+  },
+  "family": {
+    "iphone": [
+      ["map.family", "map", 0, 0, 12, 8],
+      ["person.alex", "person", 0, 8, 4, 5],
+      ["person.sam", "person", 4, 8, 4, 5],
+      ["person.mia", "person", 8, 8, 4, 5],
+      ["calendar.family", "calendar", 0, 13, 12, 4],
+      ["todo.shopping", "todo", 0, 17, 6, 4],
+      ["house.leaving", "house", 6, 17, 6, 2],
+      ["house.lockup", "house", 6, 19, 6, 2]
+    ],
+    "watch": [
+      ["person.alex", "person", 0, 0, 4, 6],
+      ["person.sam", "person", 4, 0, 4, 6],
+      ["person.mia", "person", 8, 0, 4, 6],
+      ["calendar.family", "calendar", 0, 6, 12, 6],
+      ["map.family", "map", 0, 12, 12, 8],
+      ["house.leaving", "house", 0, 20, 12, 3]
+    ]
+  },
+  "kitchen": {
+    "iphone": [
+      ["timer.pasta", "timer", 0, 0, 12, 4],
+      ["timer.tea", "timer", 0, 4, 12, 2],
+      ["appliance.oven", "appliance", 0, 6, 4, 5],
+      ["appliance.dish", "appliance", 4, 6, 4, 5],
+      ["sensor.freezer", "sensor", 8, 6, 4, 5],
+      ["todo.shopping", "todo", 0, 11, 6, 8],
+      ["light.island", "light", 6, 11, 6, 4],
+      ["light.kitchen", "light", 6, 15, 6, 4],
+      ["player.kitchen", "player", 0, 19, 12, 2]
+    ],
+    "watch": [
+      ["timer.pasta", "timer", 0, 0, 12, 6],
+      ["todo.shopping", "todo", 0, 6, 12, 6],
+      ["timer.tea", "timer", 0, 12, 6, 5],
+      ["appliance.oven", "appliance", 6, 12, 6, 5],
+      ["light.island", "light", 0, 17, 12, 3],
+      ["player.kitchen", "player", 0, 20, 12, 3]
+    ]
+  },
+  "car": {
+    "iphone": [
+      ["car.main", "car", 0, 0, 12, 7],
+      ["lock.car", "lock", 0, 7, 12, 2],
+      ["cabin.main", "cabin", 0, 9, 6, 4],
+      ["cover.garage", "lock", 6, 9, 6, 4],
+      ["map.car", "map", 0, 13, 12, 5],
+      ["weather.home", "weather", 0, 18, 12, 3]
+    ],
+    "watch": [
+      ["car.main", "car", 0, 0, 12, 6],
+      ["lock.car", "lock", 0, 6, 6, 6],
+      ["cabin.main", "cabin", 6, 6, 6, 6],
+      ["cover.garage", "lock", 0, 12, 12, 3],
+      ["weather.home", "weather", 0, 15, 12, 3]
+    ]
+  }
+}

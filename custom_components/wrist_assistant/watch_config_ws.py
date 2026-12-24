@@ -55,7 +55,7 @@ Commands:
     wrist_assistant/library/item/create         {kind, document, device_kind?}
     wrist_assistant/ready_page/choices          {}
     wrist_assistant/ready_page/build            {kind, page_id, name?, area_id?,
-                                                 entity_ids?, device_kind?}
+                                                 entity_ids?, device_kind?, live?}
     wrist_assistant/library/fork_page           {item_id, owner_ids, name?}
     wrist_assistant/library/copy_to_kind        {item_id, device_kind, name?,
                                                  owner_ids?}
@@ -1561,7 +1561,8 @@ def ws_ready_page_choices(
     (``ready_page.ready_choices``), for New page's Music start.
 
     Result: {"rooms": [{"id", "name", "count"}], "speakers": [{"entity_id",
-    "name", "on"}]}. Administrators only, as making a page is.
+    "name", "on"}], "pages": [{"kind", "name", "icon", "line", "ready", "why"?,
+    "ask"?}]}. Administrators only, as making a page is.
     """
     from .ready_page import ready_choices
 
@@ -1578,6 +1579,7 @@ def ws_ready_page_choices(
         vol.Optional("area_id"): str,
         vol.Optional("entity_ids"): [str],
         vol.Optional("device_kind", default=IPHONE_KIND): str,
+        vol.Optional("live", default=False): bool,
     }
 )
 @callback
@@ -1586,11 +1588,14 @@ def ws_ready_page_build(
 ) -> None:
     """A Room or Music page with every tile in its place, laid out for the
     kind of device it is for (``device_kind``, an iPhone when a panel older
-    than that says none; ``ready_page.build_ready_page``). Nothing is saved:
-    the panel saves it with ``library/item/create``.
+    than that says none; ``ready_page.build_ready_page``). With ``live``, which
+    the panel says when every device the page is for draws live tiles, a room
+    is made of those and ``kind`` may be one of the pages of live tiles.
+    Nothing is saved: the panel saves it with ``library/item/create``.
 
-    Result: {"page": <the page>}. Refused ``invalid``, ``unknown_room`` and
-    ``empty``. Administrators only.
+    Result: {"page": <the page>}. Refused ``invalid``, ``unknown_room``,
+    ``empty`` and ``app_too_old`` (a page of live tiles without ``live``).
+    Administrators only.
     """
     from .ready_page import ReadyPageError, build_ready_page
 
@@ -1604,6 +1609,7 @@ def ws_ready_page_build(
             area_id=msg.get("area_id"),
             entity_ids=msg.get("entity_ids"),
             device_kind=msg.get("device_kind", IPHONE_KIND),
+            live=msg.get("live", False),
         )
     except ReadyPageError as err:
         connection.send_error(msg["id"], err.code, err.message)

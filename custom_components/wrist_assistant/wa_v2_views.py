@@ -230,7 +230,7 @@ from .sealed_box import (
     open_offer_secret,
     seal,
 )
-from .ready_page import ReadyPageError, build_ready_page, ready_choices
+from .ready_page import ReadyPageError, build_ready_page, device_draws_live, ready_choices
 from .starter_page import new_starter_page, starter_sections, tile_count, tile_entity_ids, tile_state
 from .wa_pair_requests import (
     OFFER_STATE_EXPIRED,
@@ -7811,6 +7811,7 @@ _READY_PAGE_STATUS = {
     "not_an_iphone": 403,
     "unknown_room": 409,
     "empty": 409,
+    "app_too_old": 409,
     "no_pages_record": 409,
     "unavailable": 503,
 }
@@ -7828,7 +7829,9 @@ async def _op_ready_page_choices(ctx: _OpContext) -> Response:
 
     Body:  {}
     Reply: {"ok": true, "rooms": [{"id", "name", "count"}], "speakers":
-            [{"entity_id", "name", "on"}]} (``ready_page.ready_choices``).
+            [{"entity_id", "name", "on"}], "pages": [{"kind", "name", "icon",
+            "line", "ready", "why"?, "ask"?}]} (``ready_page.ready_choices``;
+            ``pages`` with capability ``live_pages``).
     Refusal: ``not_an_iphone`` 403.
     """
     if not _caller_is_iphone(ctx):
@@ -7842,13 +7845,19 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
     """An iPhone puts a ready-made page on its own pages.
 
     Body:  {"kind": "room", "area_id": <id>} or {"kind": "music",
-            "entity_ids": [<speaker>, ...]}, each with an optional "name" and
-            "page_id", a UUID the iPhone made for this ask.
+            "entity_ids": [<speaker>, ...]}, or with capability
+            ``live_pages`` {"kind": <a page's kind>} with what the person
+            picked in "area_id" or "entity_ids"; each with an optional
+            "name", "page_id", a UUID the iPhone made for this ask, and
+            "live", whether this app draws live tiles (else its stored
+            version says).
     Reply: {"ok": true, "page_id", "already": <bool>, "revision": <the
             iPhone's pages record revision now>, "free_plan_note": <bool>}
     Refusal: signed {"ok": false, "error", "message"}: ``not_an_iphone`` 403,
              ``invalid`` 400, ``unknown_room`` 409, ``empty`` 409 (the room
              has nothing to show, or no speaker was picked),
+             ``app_too_old`` 409 (a page of live tiles for an app without
+             them),
              ``no_pages_record`` 409 (the iPhone holds no pages yet),
              ``unavailable`` 503; any other refusal of the store as for
              ``watch_config_put``. A refusal changes nothing.
@@ -7898,6 +7907,9 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
             name=ctx.payload.get("name"),
             area_id=ctx.payload.get("area_id"),
             entity_ids=ctx.payload.get("entity_ids"),
+            live=device_draws_live(
+                ctx.domain_data.widget_secret_store.get(owner), "iphone", ctx.payload.get("live")
+            ),
         )
         added = pages.library_add_page(
             owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner
