@@ -116,6 +116,22 @@ describe("the dialog", () => {
     expect(s.back).toEqual(["Monday 5", "Now 6"]);
   });
 
+  it("keeps what was changed while Undo was on its way", async () => {
+    const s = stand();
+    takeWatchPagesRecord(KEY, { schemaVersion: 1, pages: [page("Now")] } as unknown as WatchPagesDocument, 4);
+    await s.dialog.openPage({ id: "K", name: "Now", kind: "watch" });
+    click(s.dialog.render(), "pv-card", 1);
+    click(s.dialog.render(), "pv-use");
+    await settle();
+    undoLater();
+    const held = keptWatchPagesDraft(KEY)!.document;
+    keptWatchPagesDraft(KEY)!.apply({ ...held, pages: [{ ...(held.pages as WatchPage[])[0]!, backgroundColor: "#112233" }] } as WatchPagesDocument);
+    await settle();
+    const draft = keptWatchPagesDraft(KEY)!;
+    expect((draft.document.pages as WatchPage[])[0]).toMatchObject({ name: "Now", backgroundColor: "#112233" });
+    expect([draft.revision, draft.dirty, draft.undoDepth]).toEqual([6, true, 1]);
+  });
+
   it("says why when it cannot, and stays open", async () => {
     const s = stand({ code: "not_found", text: "no" });
     await s.dialog.openPage({ id: "K", name: "Now", kind: "iphone" });

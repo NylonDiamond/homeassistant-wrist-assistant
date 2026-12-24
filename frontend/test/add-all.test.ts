@@ -56,5 +56,14 @@ describe("several at once", () => {
     expect(s.tiles()).toHaveLength(1);
   });
 
+  // The search has one key: what was drawn for "lamp" is not what "fan" adds.
+  it("are those of the search as it is now", () => {
+    const s = stand();
+    const view = addTileView(s.host);
+    view.madeAll = { key: "all:k", offers: "light.x", document: s.host.document, all: { next: s.host.document, ids: ["X"], said: new Map() } };
+    addMany(s.host, view, s.many);
+    expect(s.tiles().map(tileEntityId)).toEqual(["light.old", "light.a", "light.b", "light.c"]);
+  });
+
   it("ask with the count", () => expect(watchAddManyQuestion(31)).toBe("Add 31 tiles?"));
 });

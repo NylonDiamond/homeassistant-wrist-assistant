@@ -56,7 +56,15 @@ export class ToPageDialog implements ReactiveController {
     if (dialog && !dialog.open && typeof dialog.showModal === "function") dialog.showModal();
   }
 
+  /** The editor is on the screen. */
+  private isHere = true;
+
+  hostConnected(): void {
+    this.isHere = true;
+  }
+
   hostDisconnected(): void {
+    this.isHere = false;
     this.form = undefined;
   }
 
@@ -90,8 +98,12 @@ export class ToPageDialog implements ReactiveController {
     await input.flush();
     const trip = new TilesTrip(input.store, form.page, form.tileIds, itemId, form.kind, form.act, input);
     const gone = await trip.go();
-    // The editor may have closed meanwhile: the tiles are there, and here.
-    if (this.form !== busy) return;
+    // A browser can close a dialog that will not (a second Escape): the tiles
+    // are there all the same, and leave this page if it is the one still open.
+    if (this.form !== busy) {
+      if (typeof gone !== "string" && gone.went.length > 0 && this.isHere && this.input().hereId === input.hereId) input.done(form.act, trip, gone);
+      return;
+    }
     if (typeof gone === "string") return this.set({ ...rest, problem: `${form.act === "move" ? "Not moved" : "Not copied"}. ${gone}` });
     if (gone.went.length === 0) return this.set({ ...rest, problem: toPageSaid(form.act, gone) });
     this.shut();

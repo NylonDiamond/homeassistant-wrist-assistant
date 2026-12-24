@@ -101,11 +101,11 @@ import { SymbolBrowser } from "../symbols.js";
 import { uiIcon } from "../ui-icons.js";
 import { type SettingDevice, pagesUnreadableText, watchAppDevices, watchRecordUnreadable } from "../watch-settings.js";
 import { renderLibraryWaitOuts } from "../move-wait-out.js";
-import { type LinkDevice, hasBothKinds, kindWord, linkDevicesOf, pictureOwnerId } from "./devices.js";
+import { joinWords, type LinkDevice, hasBothKinds, kindWord, linkDevicesOf, pictureOwnerId } from "./devices.js";
 import { renderPageRowPicture } from "../library/row-picture.js";
 import { copyToKindLabel, otherKind } from "./copy-to-kind.js";
 import { ToPageDialog, renderGoMenu } from "./to-page-dialog.js";
-import { type TilesGone, type TilesTrip, type ToPageAct, toPageSaid } from "./to-page.js";
+import { type TilesGone, type TilesStay, type TilesTrip, type ToPageAct, toPageSaid } from "./to-page.js";
 import { entityGone, renderGoneCard } from "./gone-tiles.js";
 import { PAGE_VERSIONS_WORDS, PageVersionsDialog } from "./page-versions.js";
 import { CopyToKindDialogs } from "./copy-to-kind-dialog.js";
@@ -1605,11 +1605,32 @@ export class WaPageEditor extends LitElement {
   }
 
   undo(): void {
-    this.stepBack((draft) => draft.undo());
+    this.across("undo", () => this.stepBack((draft) => draft.undo()));
   }
 
   redo(): void {
-    this.stepBack((draft) => draft.redo());
+    this.across("redo", () => this.stepBack((draft) => draft.redo()));
+  }
+
+  /** Tiles are on their way to another page: no other step until they are there. */
+  private crossing = false;
+
+  /** `go`, after what has to be done elsewhere first (`WatchPagesDraft.ahead`):
+   * tiles that leave this page again are on the other one by then. When they
+   * could not go there, or this page is another one meanwhile, nothing is done. */
+  across(way: "undo" | "redo" | "putBack", go: () => void): void {
+    const draft = this.draft;
+    if (draft === undefined || this.crossing) return;
+    const ahead = draft.ahead(way);
+    if (ahead === undefined) return go();
+    this.crossing = true;
+    this.moves.closeToast();
+    void ahead.run().then((done) => {
+      this.crossing = false;
+      if (!done) return this.requestUpdate();
+      if (this.draft === draft && (way === "putBack" || draft.ahead(way)?.step === ahead.step)) go();
+      else ahead.drop();
+    });
   }
 
   /** One step through the history, with the pick it was left with. */
@@ -2316,7 +2337,7 @@ export class WaPageEditor extends LitElement {
   /** The tiles are on the other page: a move takes them off here now, as one
    * step whose undo takes them off there too. */
   private tilesWent(act: ToPageAct, trip: TilesTrip, gone: TilesGone): void {
-    const said = (why: string | undefined) => { if (why !== undefined) this.note = { kind: "err", text: `${gone.pageName} was not changed back. ${why}` }; };
+    const said = (stay: TilesStay | undefined) => { if (stay !== undefined) this.note = { kind: stay.failed ? "err" : "warn", text: stay.text }; };
     const draft = this.draft;
     const go = { label: "Go to page", run: () => this.openPickedPage(trip.itemId) };
     // On a phone the sheet goes down to its bar, with the page and the note in view.
@@ -2332,7 +2353,16 @@ export class WaPageEditor extends LitElement {
     }
     draft.alongside({
       back: () => void trip.back().then(said),
-      again: () => void trip.go().then((again) => { if (typeof again === "string") this.note = { kind: "err", text: `Not moved to ${gone.pageName} again. ${again}` }; }),
+      again: () => undefined,
+      beforeAgain: async () => {
+        const again = await trip.go();
+        if (typeof again !== "string" && again.went.length === gone.went.length) return true;
+        // All of them or none: that page may have one of them already now.
+        if (typeof again !== "string") await trip.back();
+        const why = typeof again === "string" ? again : `${gone.pageName} has ${joinWords(again.leftOut)} already.`;
+        this.note = { kind: "err", text: `Not moved to ${gone.pageName} again. ${why}` };
+        return false;
+      },
     });
     inView();
     this.moves.toast(toPageSaid(act, gone), go, { label: "Undo", run: () => this.undo() });

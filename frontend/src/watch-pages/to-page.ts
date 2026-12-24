@@ -18,6 +18,7 @@ import { type LinkDevice, joinWords } from "./devices.js";
 import { deleteWatchTile, randomWatchId, sameWatchId, withNewTileIds } from "./edit.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isJsonObject, tileEntityId, tileGeometry, tileKind, tileKindLabel, tileLabel, watchPageId, watchPageTiles } from "./model.js";
 import { moveIdOf, movePageOf, withMove } from "./page-moving.js";
+import { sameWatchPagesJson } from "./merge.js";
 import { fitPage, moveNeedsRows } from "./page-moves.js";
 import { setWatchPageFitToScreen } from "./page-settings-model.js";
 import { keepTileLook, resolveTileStyles } from "./page-styles.js";
@@ -151,10 +152,18 @@ export interface TilesGone {
   leftOut: string[];
 }
 
+/** What a way back left there. */
+export interface TilesStay {
+  /** They could not be taken off. Else somebody changed them there, and those stay. */
+  failed: boolean;
+  text: string;
+}
+
 /** One copy or move: there, and for Undo and Redo back and there again. The
  * steps wait for each other, however fast they are pressed. */
 export class TilesTrip {
-  private there: { added: string[]; before: WatchPage; revision: number } | undefined;
+  /** `tiles`: those that went, as that page holds them, once it was read again. */
+  private there: { added: string[]; before: WatchPage; revision: number; name: string; tiles?: WatchPageTile[] } | undefined;
   private last: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -170,35 +179,61 @@ export class TilesTrip {
 
   /** Put the tiles there. What came of it, or why it could not. */
   go(): Promise<TilesGone | string> {
-    return this.then(async () => {
+    const went = this.then(async () => {
+      // A way back that failed may have got through all the same: first it does.
+      const stay = await this.off();
+      if (stay?.failed === true) return stay.text;
       let made: TilesThere | undefined;
       const done = await changePage(this.store, this.itemId, ({ page }) => {
         made = tilesToPage(this.source, this.tileIds, page, this.kind, this.act, this.options);
         return made.added.length === 0 ? undefined : made.page;
       });
       if (typeof done === "string") return done;
-      if (made!.added.length > 0) this.there = { added: made!.added, before: done.page, revision: done.saved };
+      if (made!.added.length > 0) this.there = { added: made!.added, before: done.page, revision: done.saved, name: done.name };
       return { pageName: done.name, went: made!.went, leftOut: made!.leftOut };
     });
+    void this.then(() => this.look());
+    return went;
+  }
+
+  /** How that page holds them, to know later whether somebody changed one. */
+  private async look(): Promise<void> {
+    const { there } = this;
+    if (there === undefined) return;
+    const read = await this.store.readItem("pages", this.itemId);
+    const page = Array.isArray(read.document.pages) ? read.document.pages.find(isJsonObject) as WatchPage | undefined : undefined;
+    if (page !== undefined && read.revision === there.revision) there.tiles = pickedTiles(page, there.added);
   }
 
   /** Take them off there again. A page nobody changed since is as it was, with
-   * the rows its tiles gave. Why it could not, or undefined. */
-  back(): Promise<string | undefined> {
-    return this.then(async () => {
-      const { there } = this;
-      if (there === undefined) return undefined;
-      const done = await changePage(this.store, this.itemId, ({ page, revision }) => {
-        if (revision === there.revision) return there.before;
-        const pageId = watchPageId(page);
-        const without = there.added.reduce<WatchPagesDocument>((d, id) => deleteWatchTile(d, pageId, id), { schemaVersion: 1, pages: [page] });
-        const next = (without.pages as WatchPage[])[0]!;
-        return next === page ? undefined : next;
+   * the rows its tiles gave; a tile somebody changed there stays. What stayed,
+   * or undefined. */
+  back(): Promise<TilesStay | undefined> {
+    return this.then(() => this.off());
+  }
+
+  private async off(): Promise<TilesStay | undefined> {
+    const { there } = this;
+    if (there === undefined) return undefined;
+    let stays: WatchPageTile[] = [];
+    const done = await changePage(this.store, this.itemId, ({ page, revision }) => {
+      stays = [];
+      if (revision === there.revision) return there.before;
+      const pageId = watchPageId(page);
+      stays = pickedTiles(page, there.added).filter((now) => {
+        const was = there.tiles?.find((t) => sameWatchId(t.id, now.id));
+        return was !== undefined && !sameWatchPagesJson(was, now);
       });
-      if (typeof done === "string") return done;
-      this.there = undefined;
-      return undefined;
+      const go = there.added.filter((id) => !stays.some((t) => sameWatchId(t.id, id)));
+      const without = go.reduce<WatchPagesDocument>((d, id) => deleteWatchTile(d, pageId, id), { schemaVersion: 1, pages: [page] });
+      const next = (without.pages as WatchPage[])[0]!;
+      return next === page ? undefined : next;
     });
+    if (typeof done === "string") return { failed: true, text: `${there.name} was not changed back. ${done}` };
+    this.there = undefined;
+    if (stays.length === 0) return undefined;
+    const names = joinWords(stays.map((t) => (this.options.nameOf ?? ((x: WatchPageTile) => tileLabel(x)))(t).trim() || tileKindLabel(tileKind(tileEntityId(t)))));
+    return { failed: false, text: `${there.name} keeps ${names}, since somebody changed ${stays.length === 1 ? "it" : "them"} there.` };
   }
 }
 

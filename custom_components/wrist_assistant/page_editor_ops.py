@@ -69,7 +69,7 @@ from typing import Any
 
 from homeassistant.helpers import device_registry as dr
 
-from .device_lookup import paired_device_name
+from .device_lookup import page_changed_by, paired_device_name
 from .library import new_item_id
 from .looks_store import LooksStoreError
 from .new_tile import DEFAULT_THEME, NewTileError, make_tiles
@@ -256,12 +256,13 @@ def _page_edit(call: _Call) -> dict[str, Any]:
 def _page_versions(call: _Call) -> dict[str, Any]:
     """How a page was before each editing session, the newest first."""
     held = call.store.device_page(call.owner, call.field("page_id"))
+    registry = dr.async_get(call.ctx.hass)
     return {
         "versions": [
             {
                 "id": version["id"],
                 "until": version["until"],
-                "by": None if version["by"] == "panel" else call.names([version["by"]])[0],
+                "by": page_changed_by(registry, call.secrets.get(version["by"]), version["by"]),
             }
             for version in call.store.library_page_versions(held["item_id"])
         ]

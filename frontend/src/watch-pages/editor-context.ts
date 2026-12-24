@@ -361,6 +361,7 @@ export class EditorContext {
     this.loadSeq++;
     this.reloadPending = false;
     this.host.record = { ...this.host.record, revision, document };
+    this.host.saves.follow();
     this.host.requestUpdate();
   }
 

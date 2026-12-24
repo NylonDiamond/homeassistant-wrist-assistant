@@ -14,10 +14,12 @@
 //   Color     as they are               the look's own goes             gradient colors
 //   Calm      as they are               text only, no icon              no effects
 //
-// What a person picked on one tile, or gave a whole kind, is left alone: only what
-// a look here writes is taken back by another look. Standard and Text only count
-// as a look's wherever they stand; Left, Big icon, Big value and the lit edge only
-// where a tile takes them from the page's layers.
+// A layout a person picked on one tile stays (the tile's `own`), and one they gave
+// a whole kind too: only what a look here writes is taken back by another look.
+// Standard and Text only count as a look's for a kind as well; Left, Big icon, Big
+// value and the lit edge only where a tile takes them from the whole page. A slider
+// or a button is what Sliders and Buttons are about, so they set it on every tile,
+// and Calm takes every effect off.
 
 import type { HassEntityState } from "../ha-api.js";
 import { arrangeOffered } from "./arrange-model.js";
@@ -25,7 +27,7 @@ import { type ReadyLook, readyLookOf, tileWithReadyLook } from "./arrange-looks.
 import { findWatchPage } from "./edit.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isJsonObject, isSmartWatchPage, tileEntityId, tileKind, watchPageTiles } from "./model.js";
 import { setWatchPageGradientColors } from "./page-settings-model.js";
-import { type LayerValues, PAGE_STYLE_KEYS, PAGE_STYLES_KEY, resolvePageStyles, styleLevelOf, tileStyleGroup, withPageLayers, withStyleBundles } from "./page-styles.js";
+import { type LayerValues, PAGE_STYLE_KEYS, PAGE_STYLES_KEY, resolvePageStyles, styleLevelOf, tileOwnKeys, tileStyleGroup, withPageLayers, withStyleBundles } from "./page-styles.js";
 import { watchTileControl, watchTileHasControl } from "./tile-control-model.js";
 
 export type PageLook = "sliders" | "buttons" | "cards" | "big" | "glow" | "color" | "calm";
@@ -131,9 +133,9 @@ function lookedTile(tile: WatchPageTile, look: PageLook, page: WatchPage, states
   if (arrangeOffered(tile)) {
     const now = readyLookOf(tile.arrange)?.id;
     const from = styleLevelOf(stored, page, "arrange");
-    const looks = now === "standard" || now === "text"
+    const looks = !tileOwnKeys(stored).includes("arrange") && (now === "standard" || now === "text"
       || (from === "page" && ((now !== undefined && now === worn.layout) || LAYS_OUT.has(look)))
-      || (now === "big" && worn.layout === "bigicon" && from === "kind" && isRead(group));
+      || (now === "big" && worn.layout === "bigicon" && from === "kind" && isRead(group)));
     const wanted = layoutIn(look, group);
     if (looks && now !== wanted) out = tileWithReadyLook(out, wanted);
   }

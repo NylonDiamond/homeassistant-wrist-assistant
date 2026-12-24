@@ -55,6 +55,12 @@ def test_a_session_is_one_version(mod) -> None:
     assert held.list(ID, _page(-1))[0]["until"] == mod.clock[0]
 
 
+def test_home_assistant_itself_is_no_device(mod) -> None:
+    held = mod.PageVersions(_Hass())
+    held.changed(ID, _page(0), "library")
+    assert [v["by"] for v in held.list(ID, _page(-1))] == ["panel"]
+
+
 def test_ten_versions_and_never_the_same_twice(mod) -> None:
     held = mod.PageVersions(_Hass())
     for n in [*range(14), 9]:

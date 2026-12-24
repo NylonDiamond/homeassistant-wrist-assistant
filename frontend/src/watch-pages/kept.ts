@@ -7,6 +7,7 @@
 // through `hook.ts` whether any of them holds edits, without importing this
 // chunk.
 
+import { sameWatchPagesJson } from "./merge.js";
 import { WatchPagesDraft } from "./draft.js";
 import type { WatchPagesDocument } from "./model.js";
 
@@ -78,9 +79,19 @@ export function takeWatchPagesRecord(
 }
 
 /** The page went back to one of its earlier versions: a kept draft starts anew
- * from it, with no undo step that could mix the two. */
-export function replaceWatchPagesDraft(watchId: string, document: WatchPagesDocument, revision: number): void {
-  if (drafts.has(watchId)) drafts.set(watchId, new WatchPagesDraft(document, revision));
+ * from it, with no undo step that could mix the two. What was changed here
+ * since `asked`, the page as Home Assistant had it then, comes back on top of
+ * the new page, for an `apply` once the editor holds the new draft. */
+export function replaceWatchPagesDraft(watchId: string, document: WatchPagesDocument, revision: number, asked?: WatchPagesDocument): WatchPagesDocument | undefined {
+  const held = drafts.get(watchId);
+  if (held === undefined) return undefined;
+  drafts.set(watchId, new WatchPagesDraft(document, revision));
+  if (asked === undefined || sameWatchPagesJson(held.document, asked)) return undefined;
+  const later = new WatchPagesDraft(asked, 0);
+  if (held.device !== undefined) later.device = held.device;
+  later.apply(held.document);
+  later.rebase(document, revision);
+  return later.document;
 }
 
 /** Forget a watch's draft, as after a restore: the next record read starts a

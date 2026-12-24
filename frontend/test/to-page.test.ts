@@ -129,6 +129,74 @@ describe("the trip", () => {
     expect(h.now()).toBe(kitchen);
   });
 
+  it("leaves a tile somebody changed there, and says so", async () => {
+    const h = home(kitchen);
+    const t = new TilesTrip(h.store, here, ["A", "B"], "k", "iphone", "move", { ...options, nameOf: (x) => String(x.id) });
+    await t.go();
+    await new Promise((r) => setTimeout(r, 0));
+    h.edit({ ...h.now(), items: watchPageTiles(h.now()).map((x) => (x.id === "A" ? { ...x, customLabel: "Sofa" } : x)) } as WatchPage);
+    expect(await t.back()).toEqual({ failed: false, text: "Kitchen keeps A, since somebody changed it there." });
+    expect(watchPageTiles(h.now()).map((x) => x.id)).toEqual(["X", "A"]);
+  });
+
+  it("puts them there once after a way back that failed", async () => {
+    const h = home(kitchen);
+    const t = trip(h);
+    await t.go();
+    h.clash(4);
+    expect((await t.back())?.failed).toBe(true);
+    h.clash(0);
+    expect(await t.go()).toMatchObject({ went: ["A"] });
+    expect(watchPageTiles(h.now()).map((x) => x.id)).toEqual(["X", "A"]);
+  });
+
+  describe("beside the page's own steps", () => {
+    const doc = (p: WatchPage) => ({ schemaVersion: 1, pages: [p] }) as unknown as WatchPagesDocument;
+    const empty = doc(page("HERE", []));
+    function moved() {
+      const draft = new WatchPagesDraft(doc(here), 1);
+      const calls: string[] = [];
+      let there = true;
+      const step = { back: () => { calls.push("back"); }, again: () => {}, beforeAgain: async () => { calls.push("go"); return there; } };
+      draft.apply(empty);
+      draft.alongside(step);
+      return { draft, calls, step, fail: () => { there = false; } };
+    }
+
+    it("a redo waits for the other page, an undo does not", async () => {
+      const m = moved();
+      expect(m.draft.ahead("undo")).toBeUndefined();
+      expect(m.draft.ahead("redo")).toBeUndefined();
+      m.draft.undo();
+      const ahead = m.draft.ahead("redo")!;
+      expect(await ahead.run()).toBe(true);
+      expect(m.draft.document).toEqual(doc(here));
+      m.draft.redo();
+      expect([m.draft.document, m.calls]).toEqual([empty, ["back", "go"]]);
+      expect(m.draft.ahead("redo")).toBeUndefined();
+    });
+
+    it("an edit meanwhile leaves no such redo, and the tiles come back", async () => {
+      const m = moved();
+      m.draft.undo();
+      const ahead = m.draft.ahead("redo")!;
+      await ahead.run();
+      m.draft.apply(doc(page("HERE", [tile("N", "light.n", 0, 0)])));
+      expect(m.draft.ahead("redo")).toBeUndefined();
+      ahead.drop();
+      expect(m.calls).toEqual(["back", "go", "back"]);
+    });
+
+    it("an undo of Put the page back waits too", async () => {
+      const m = moved();
+      m.draft.putBack();
+      expect([m.draft.document, m.calls]).toEqual([doc(here), ["back"]]);
+      m.fail();
+      expect(await m.draft.ahead("undo")!.run()).toBe(false);
+      expect(m.draft.document).toEqual(doc(here));
+    });
+  });
+
   it("is one step of this page's undo, both ways", () => {
     const doc = (p: WatchPage) => ({ schemaVersion: 1, pages: [p] }) as unknown as WatchPagesDocument;
     const draft = new WatchPagesDraft(doc(here), 1);

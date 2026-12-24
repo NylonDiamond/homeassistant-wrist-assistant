@@ -122,7 +122,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN, WATCH_CONFIG_PANEL_KINDS
-from .device_lookup import paired_device_name
+from .device_lookup import page_changed_by, paired_device_name
 from .library import IPHONE_KIND, new_item_id
 from .listener_relay import (
     HTTP_ACTIONS_DELIVERY,
@@ -1370,9 +1370,7 @@ def ws_library_page_versions(
     registry = dr.async_get(hass)
 
     def name(by: str) -> str | None:
-        if by == "panel":
-            return None
-        return paired_device_name(registry, secrets.get(by) if secrets is not None else None, by)
+        return page_changed_by(registry, secrets.get(by) if secrets is not None else None, by)
 
     connection.send_result(
         msg["id"], {"versions": [{**held, "by": name(held["by"])} for held in versions]}

@@ -55,6 +55,20 @@ export interface WatchPagesApplyOptions {
 export interface WatchPagesSideStep {
   back(): void;
   again(): void;
+  /** What has to be done elsewhere before the step is taken back, or made
+   * again: tiles leave this page only once the other one has them. Resolves to
+   * whether it was. `back` takes back what `beforeAgain` did, and the other
+   * way round. */
+  beforeBack?(): Promise<boolean>;
+  beforeAgain?(): Promise<boolean>;
+}
+
+/** What an undo, a redo or Put the page back waits for (`WatchPagesDraft.ahead`). */
+export interface WatchPagesAhead {
+  step: WatchPagesSideStep;
+  run: () => Promise<boolean>;
+  /** The step was not made after all. */
+  drop: () => void;
 }
 
 interface SidePlace {
@@ -63,6 +77,39 @@ interface SidePlace {
   at: number;
   /** Part of the page step before it, which one undo takes back with it. */
   joined?: boolean;
+}
+
+type SinceOpened = readonly { step: WatchPagesSideStep; undone: boolean }[];
+
+function aheadOf(step: WatchPagesSideStep, when: "beforeBack" | "beforeAgain"): WatchPagesAhead | undefined {
+  const run = step[when];
+  return run === undefined ? undefined : { step, run: () => run.call(step), drop: () => (when === "beforeBack" ? step.again() : step.back()) };
+}
+
+/** All side steps since the page was opened as one: made again, the page is as
+ * it was then. */
+function sinceStep(since: SinceOpened): WatchPagesSideStep {
+  /** The steps that go through `beforeAgain`, one after the other, or none. */
+  const before = (steps: SinceOpened): (() => Promise<boolean>) | undefined => {
+    const waits = steps.map((s) => s.step).filter((s) => s.beforeAgain !== undefined);
+    if (waits.length === 0) return undefined;
+    return async () => {
+      for (const [i, step] of waits.entries()) {
+        if (await step.beforeAgain!()) continue;
+        for (const made of waits.slice(0, i).reverse()) made.back();
+        return false;
+      }
+      return true;
+    };
+  };
+  const beforeBack = before(since.filter((s) => !s.undone));
+  const beforeAgain = before(since.filter((s) => s.undone));
+  return {
+    back: () => { for (const { step, undone } of since) undone ? step.back() : step.again(); },
+    again: () => { for (const { step, undone } of [...since].reverse()) undone ? step.again() : step.back(); },
+    ...(beforeBack === undefined ? {} : { beforeBack }),
+    ...(beforeAgain === undefined ? {} : { beforeAgain }),
+  };
 }
 
 export class WatchPagesDraft {
@@ -270,6 +317,19 @@ export class WatchPagesDraft {
     else this._sidesSince.push({ step, undone });
   }
 
+  /** What has to be done elsewhere before this one is made, undefined for the
+   * most: nothing. */
+  ahead(way: "undo" | "redo" | "putBack"): WatchPagesAhead | undefined {
+    if (way === "undo") {
+      const side = this._sides[this._sides.length - 1];
+      return side !== undefined && side.at >= this.place ? aheadOf(side.step, "beforeBack") : undefined;
+    }
+    if (way === "putBack") return this._sidesSince.length === 0 ? undefined : aheadOf(sinceStep(this._sidesSince), "beforeAgain");
+    const side = this._sidesUndone[this._sidesUndone.length - 1];
+    if (side === undefined || side.at > this.place + (side.joined === true ? 1 : 0)) return undefined;
+    return aheadOf(side.step, "beforeAgain");
+  }
+
   /** Takes the last step back. Returns whether there was one. */
   undo(): boolean {
     this._coalesceKey = undefined;
@@ -346,10 +406,7 @@ export class WatchPagesDraft {
     const changed = this.apply(this._opened);
     const since = this._sidesSince;
     if (since.length === 0) return changed;
-    const all: WatchPagesSideStep = {
-      back: () => { for (const { step, undone } of since) undone ? step.back() : step.again(); },
-      again: () => { for (const { step, undone } of [...since].reverse()) undone ? step.again() : step.back(); },
-    };
+    const all = sinceStep(since);
     this.dropRedo();
     all.again();
     this.pushSide({ step: all, at: this.place, joined: changed });

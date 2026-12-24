@@ -71,6 +71,17 @@ def paired_device_name(dev_reg: Any | None, entry: Any | None, device_id: str) -
     )
 
 
+def page_changed_by(dev_reg: Any | None, entry: Any | None, by: str) -> str | None:
+    """Who made a page another, for its earlier versions: None for Home
+    Assistant itself, else the device's name. One that is no longer paired has
+    no name left, and not even its kind is known."""
+    if by == "panel":
+        return None
+    if entry is None and (dev_reg is None or find_paired_device(dev_reg, by) is None):
+        return "a device that was removed"
+    return paired_device_name(dev_reg, entry, by)
+
+
 def parent_device_fields(dev_reg: Any | None, via_device: tuple[str, str]) -> dict[str, str]:
     """The DeviceInfo fields that put a device under ``via_device``.
 

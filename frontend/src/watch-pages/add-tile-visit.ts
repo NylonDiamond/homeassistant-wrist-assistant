@@ -98,7 +98,7 @@ export interface AddTileView {
   /** The tile last made for a row or a card: what it shows is what it adds. */
   made: { key: string; document: WatchPagesDocument; tile: WatchPageTile } | undefined;
   /** The tiles last made for an Add all, as `made`. */
-  madeAll: { key: string; document: WatchPagesDocument; all: ManyTiles } | undefined;
+  madeAll: { key: string; offers: string; document: WatchPagesDocument; all: ManyTiles } | undefined;
   /** The Add all that asks first, by its key. */
   asking: string | undefined;
   /** What the pointer is on, and the wait before the page shows it. */
@@ -275,7 +275,9 @@ interface ManyTiles {
  * those added. Each is made for the page with the ones before it. */
 function tilesOfMany(host: AddTileHost, view: AddTileView, many: AddMany): ManyTiles {
   const { document, pageId } = host;
-  if (view.madeAll?.key === many.key && view.madeAll.document === document) return view.madeAll.all;
+  // The search has one key whatever is typed: the offers say which they are.
+  const offers = many.offers.map((offer) => offer.key).join("\n");
+  if (view.madeAll?.key === many.key && view.madeAll.offers === offers && view.madeAll.document === document) return view.madeAll.all;
   const all: ManyTiles = { next: document, ids: [], said: new Map() };
   for (const offer of many.offers) {
     const page = findWatchPage(all.next, pageId);
@@ -287,7 +289,7 @@ function tilesOfMany(host: AddTileHost, view: AddTileView, many: AddMany): ManyT
     all.ids.push(tile.id);
     all.said.set(tile.id, offer.said);
   }
-  view.madeAll = { key: many.key, document, all };
+  view.madeAll = { key: many.key, offers, document, all };
   return all;
 }
 

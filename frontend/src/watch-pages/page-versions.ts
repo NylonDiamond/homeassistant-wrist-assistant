@@ -187,11 +187,15 @@ export class PageVersionsDialog implements ReactiveController {
 
   /** The page made what it was in a version, here too. Its answer, or why not. */
   private async goBack(store: LibraryStore, page: VersionedPage, versionId: string): Promise<LibraryRestoreReply | string> {
+    const key = libraryDraftKey({ kind: "pages", id: page.id });
+    const asked = keptWatchPagesDraft(key)?.base;
     const made = await store.restorePage(page.id, versionId);
     if (!made.ok) return made.code === "not_found" ? PAGE_VERSIONS_WORDS.gone : made.text;
     const document = documentOf(made.reply.page as WatchPage, page.kind);
-    replaceWatchPagesDraft(libraryDraftKey({ kind: "pages", id: page.id }), document, made.reply.revision);
+    const edits = replaceWatchPagesDraft(key, document, made.reply.revision, asked);
     this.input().wentBack?.(page.id, document, made.reply.revision);
+    // What the person changed while it was on its way: Undo has no dialog up.
+    if (edits !== undefined) keptWatchPagesDraft(key)?.apply(edits);
     this.host.requestUpdate();
     return made.reply;
   }

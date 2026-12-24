@@ -240,5 +240,6 @@ class PageVersions:
 
 
 def _who(writer: str) -> str:
-    """A signed-in user of the panel is only "the panel"."""
-    return "panel" if writer.split(":", 1)[0] == "panel" else writer
+    """A device's id, or ``panel`` for anybody and anything in Home Assistant:
+    a signed-in user of the panel, and the library's own tidying up."""
+    return "panel" if writer.split(":", 1)[0] in ("panel", "library") else writer

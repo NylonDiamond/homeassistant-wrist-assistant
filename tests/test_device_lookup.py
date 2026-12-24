@@ -135,3 +135,11 @@ def test_the_pairing_label_is_never_a_name() -> None:
 def test_the_fallback_says_iphone_for_an_iphone() -> None:
     assert real_module().paired_device_name(None, _entry("iphone"), WATCH) == f"iPhone {WATCH[:8]}"
     assert real_module().paired_device_name(None, None, WATCH) == f"Watch {WATCH[:8]}"
+
+
+def test_who_changed_a_page() -> None:
+    lookup = real_module()
+    assert lookup.page_changed_by(None, None, "panel") is None, "Home Assistant itself"
+    assert lookup.page_changed_by(None, None, "1a2b3c4d5e") == "a device that was removed"
+    entry = _entry("iphone", device_name="Alex's iPhone")
+    assert lookup.page_changed_by(None, entry, "1a2b3c4d5e") == "Alex's iPhone"

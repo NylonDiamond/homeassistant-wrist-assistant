@@ -189,7 +189,7 @@ if (typeof window !== "undefined") {
 
 /** What the saves read and set on `<wa-page-editor>`. */
 export type EditorSavesHost = Pick<WaPageEditor,
-  | "context" | "draft" | "edit" | "gesture" | "hass" | "item" | "lib" | "note" | "previewKind"
+  | "across" | "context" | "draft" | "edit" | "gesture" | "hass" | "item" | "lib" | "note" | "previewKind"
   | "record" | "recordKey" | "renderRoot" | "requestUpdate" | "saveAsk" | "scrub" | "selectedTileId" | "undo"
   | "nameTyped" | "openCopy" | "pageSaved" | "writeTypedName"> & HTMLElement;
 
@@ -469,10 +469,11 @@ export class EditorSaves {
 
   /** The page as it was when it was opened, as one step. */
   putBack(): void {
-    const draft = this.host.draft;
-    if (draft?.putBack() !== true) return;
-    this.host.note = this.undoable("Back to how it was when you opened it.");
-    this.host.requestUpdate();
+    this.host.across("putBack", () => {
+      if (this.host.draft?.putBack() !== true) return;
+      this.host.note = this.undoable("Back to how it was when you opened it.");
+      this.host.requestUpdate();
+    });
   }
 
   private undoable(text: string): WatchPagesNote {
