@@ -357,14 +357,16 @@ function roleScore(role: LiveRole, entity: LiveEntity): number {
 const CLASSED: ReadonlySet<string> = new Set(["sensor", "binary_sensor", "cover", "media_player", "event"]);
 
 /** What fills the role when the person picked nothing: the first place of its
- * `find` that has one, best first; every one there for a role of many. */
+ * `find` that has one, best first; every one there for a role of many. Among
+ * equals of a role of one the earlier domain wins: a car's thermostat before a
+ * switch. */
 export function liveRoleFound(role: LiveRole, places: Partial<Record<LiveFind, readonly LiveEntity[]>>): string[] {
   for (const place of role.find) {
     if (place === "ask") continue;
     const fits = (places[place] ?? [])
-      .map((entity) => ({ id: entity.entity_id, score: roleScore(role, entity), name: nameText(entity) }))
+      .map((entity) => ({ id: entity.entity_id, score: roleScore(role, entity), kind: role.many ? 0 : role.domains.indexOf(tileKind(entity.entity_id)), name: nameText(entity) }))
       .filter((one) => one.score > 0)
-      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
+      .sort((a, b) => b.score - a.score || a.kind - b.kind || a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
     if (fits.length > 0) return (role.many ? fits : fits.slice(0, 1)).map((one) => one.id);
   }
   return [];

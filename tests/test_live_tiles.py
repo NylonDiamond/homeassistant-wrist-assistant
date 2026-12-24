@@ -139,6 +139,21 @@ def test_a_vacuums_filter_is_not_its_time_left() -> None:
     assert lt.role_found("vacuum", "minutes", {"device": beside[:2]}) == []
 
 
+def test_a_cars_doors_and_cabin_are_not_its_charging() -> None:
+    def of(*ids: str) -> list[dict]:
+        return [{"entity_id": one, "state": "on", "attributes": {}} for one in ids]
+
+    def found(role: str, *ids: str) -> list[str]:
+        return lt.role_found("car", role, {"device": of(*ids)})
+
+    assert found("lock", "lock.a_charge_cable_lock", "lock.a_lock") == ["lock.a_lock"]
+    assert found("lock", "lock.a_charge_cable_lock") == []
+    switches = ("switch.a_charge", "switch.a_heating", "switch.a_seat_heating")
+    assert found("climate", *switches, "climate.car") == ["climate.car"]
+    assert found("climate", *switches) == ["switch.a_heating"]
+    assert found("climate", "switch.a_charge") == []
+
+
 def test_outside_is_not_the_inside_of_a_car() -> None:
     def warm(entity_id: str) -> dict:
         return {"entity_id": entity_id, "state": "9", "attributes": {"device_class": "temperature"}}

@@ -212,6 +212,21 @@ describe("roles found by themselves", () => {
     expect(liveRoleOffers(minutes, filter)).toBe(true);
   });
 
+  it("takes a car's door lock and its climate, not the cable's lock or the charge switch", () => {
+    const lock = liveRole(face("car"), "lock")!;
+    const cabin = liveRole(face("car"), "climate")!;
+    const locks = [entity("lock.model_3_charge_cable_lock"), entity("lock.model_3_lock")];
+    expect(liveRoleFound(lock, { device: locks })).toEqual(["lock.model_3_lock"]);
+    expect(liveRoleFound(lock, { device: locks.slice(0, 1) })).toEqual([]);
+    expect(liveRoleOffers(lock, locks[0]!)).toBe(true);
+    const switches = [entity("switch.a_charge"), entity("switch.a_heating"), entity("switch.a_seat_heating")];
+    const protection = entity("climate.a_cabin_overheat_protection");
+    expect(liveRoleFound(cabin, { device: [...switches, protection, entity("climate.car")] })).toEqual(["climate.car"]);
+    expect(liveRoleFound(cabin, { device: switches })).toEqual(["switch.a_heating"]);
+    expect(liveRoleFound(cabin, { device: [switches[0]!, switches[2]!, protection] })).toEqual([]);
+    expect(liveRoleOffers(cabin, switches[0]!)).toBe(true);
+  });
+
   it("never finds what the person has to pick, and gives many for a role of many", () => {
     expect(liveRoleFound(liveRole(face("tv"), "speaker")!, { ask: [entity("media_player.a", "speaker")] })).toEqual([]);
     expect(liveRoleFound(liveRole(face("room"), "lights")!, { area: [entity("light.b"), entity("light.a"), entity("switch.a")] })).toEqual(["light.a", "light.b"]);

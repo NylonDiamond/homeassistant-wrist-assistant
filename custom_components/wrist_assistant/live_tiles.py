@@ -209,7 +209,8 @@ def role_found(face: str, role: str, places: Mapping[str, Sequence[Mapping[str, 
     spec = _role(face, role)
     for place in spec["find"]:
         fits = [
-            (-score, name_text(row).casefold(), _id(row))
+            # Among equals of a role of one the earlier domain wins.
+            (-score, 0 if spec["many"] else spec["domains"].index(domain_of(_id(row))), name_text(row).casefold(), _id(row))
             for row in places.get(place, ())
             if (score := _score(spec, row))
         ]

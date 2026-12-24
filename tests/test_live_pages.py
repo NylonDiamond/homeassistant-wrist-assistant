@@ -304,10 +304,8 @@ def test_the_car_and_its_parts(lib) -> None:
     assert [car["name"] for car in home.cars] == ["Alex's Car"], "a phone and a door lock are no cars"
     car = _tile(lib, home, _page(lib, home, "car", "iphone"), "car")
     assert car["customLabel"] == "Alex's Car"
-    # Of two locks and a climate beside a switch, the ones it means are named.
-    assert car["live"]["with"] == {
-        "level": "sensor.car_battery", "lock": "lock.car", "climate": "climate.car",
-    }
+    # Of two locks and a climate beside a switch the tile finds the ones it means.
+    assert car["live"]["with"] == {"level": "sensor.car_battery"}
     fuel = _of(
         lib,
         thing("sensor.f_fuel", "Fiesta Fuel Level", None, "40", {"unit_of_measurement": "%"}, device_id="f", device_name="Fiesta"),
