@@ -60,6 +60,7 @@ from .house import (
     _user,
     _wait_secure,
     domain_of,
+    lamps_of,
     lockup_problem,
     lockup_thing_secure,
 )
@@ -189,34 +190,6 @@ def may_put_back(action: str, entity_id: str, device_class: Any) -> bool:
         return False
     domain = domain_of(entity_id)
     return domain in ("light", "climate", "media_player") or (domain == "cover" and device_class in SHADE_CLASSES)
-
-
-def lamps_of(ids: Iterable[str], attributes_of: Callable[[str], Mapping[str, Any] | None]) -> list[str]:
-    """The lights with each group as the lamps in it (its ``entity_id``), also
-    those of a group in a group. ``attributes_of`` answers None for a light the
-    home has not; a group none of whose lamps it has stays itself."""
-    out: dict[str, None] = {}
-    seen: set[str] = set()
-
-    def add(entity_id: str) -> None:
-        if entity_id in seen:
-            return
-        seen.add(entity_id)
-        members = (attributes_of(entity_id) or {}).get("entity_id")
-        members = sorted(members) if isinstance(members, (set, frozenset)) else members
-        known = [
-            one
-            for one in (members if isinstance(members, (list, tuple)) else ())
-            if isinstance(one, str) and domain_of(one) == "light" and attributes_of(one) is not None
-        ]
-        for one in known:
-            add(one)
-        if not known:
-            out[entity_id] = None
-
-    for entity_id in ids:
-        add(entity_id)
-    return list(out)
 
 
 def plan_steps(kind: str, skip: Iterable[str], lists: Mapping[str, Iterable[str]]) -> list[dict[str, Any]]:

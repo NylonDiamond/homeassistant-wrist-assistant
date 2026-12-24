@@ -440,6 +440,24 @@ def test_a_group_dims_and_comes_back_only_where_a_lamp_was_on(hass) -> None:
     asyncio.run(go())
 
 
+def test_the_undo_of_leaving_lights_only_the_lamps_of_a_group_that_were_on(hass, monkeypatch) -> None:
+    hass.states.table["light.up"] = _State("light.up", "on", {**DIM, "entity_id": ["light.sofa", "light.off"]})
+    store = types.SimpleNamespace(load=lambda: asyncio.sleep(0), lock=asyncio.Lock(), undo={})
+    leave = [{"entity_id": one, "domain": one.split(".")[0], "state": "on"} for one in ("light.up", "light.sofa", "light.hall", "media_player.tv")]
+    monkeypatch.setattr(house, "_house", lambda _hass: store)
+    monkeypatch.setattr(house, "_plan", lambda *_: {"leave": leave})
+    monkeypatch.setattr(house, "_reply", lambda *_: {})
+
+    async def go():
+        assert (await house.async_house_leave(hass, None, "ann", None))["changed"] == 4
+        assert [call[2]["entity_id"] for call in hass.services.calls] == ["light.up", "light.sofa", "light.hall", "media_player.tv"]
+        # Four things, and of the group the one lamp that was on.
+        assert (await house.async_house_undo(hass, "ann", None))["changed"] == 4
+        assert hass.put_back == [("light.sofa", "on"), ("light.hall", "on"), ("media_player.tv", "on")]
+
+    asyncio.run(go())
+
+
 def test_an_undo_says_what_did_not_go_back_and_tries_it_again(hass, monkeypatch) -> None:
     hass.wont_go_back = {"climate.home": _HomeAssistantError("bridge")}
 

@@ -29,8 +29,9 @@ covers them) or has an entity category is never touched.
 
 ``house_leave`` (``{skip?}``) turns off ``leave`` except ``skip`` (kept on
 this time only) and keeps how they were, so ``house_undo`` puts them back
-with Home Assistant's own scene restore. The saved state lives in memory: a
-restart loses it.
+with Home Assistant's own scene restore. Of a light group each lamp that was on
+is kept, not the group: turned on as one it would light every lamp in it. The
+saved state lives in memory: a restart loses it.
 
 ``house_hush`` (``{to: "hush" | "play"}``) makes every playing player quiet,
 or brings back the ones it made quiet. A player that can pause is paused,
@@ -168,6 +169,34 @@ def player_kind(attributes: Mapping[str, Any], name: str) -> str:
     if device_class in ("speaker", "receiver"):
         return "speaker"
     return "tv" if _TV_WORD.search(name) else "speaker"
+
+
+def lamps_of(ids: Iterable[str], attributes_of: Callable[[str], Mapping[str, Any] | None]) -> list[str]:
+    """The lights with each group as the lamps in it (its ``entity_id``), also
+    those of a group in a group. ``attributes_of`` answers None for a light the
+    home has not; a group none of whose lamps it has stays itself."""
+    out: dict[str, None] = {}
+    seen: set[str] = set()
+
+    def add(entity_id: str) -> None:
+        if entity_id in seen:
+            return
+        seen.add(entity_id)
+        members = (attributes_of(entity_id) or {}).get("entity_id")
+        members = sorted(members) if isinstance(members, (set, frozenset)) else members
+        known = [
+            one
+            for one in (members if isinstance(members, (list, tuple)) else ())
+            if isinstance(one, str) and domain_of(one) == "light" and attributes_of(one) is not None
+        ]
+        for one in known:
+            add(one)
+        if not known:
+            out[entity_id] = None
+
+    for entity_id in ids:
+        add(entity_id)
+    return list(out)
 
 
 def _row(entity_id: str, state: str, attributes: Mapping[str, Any]) -> dict[str, Any]:
@@ -458,7 +487,8 @@ class _House:
         self.lockup_lock = asyncio.Lock()
         self.loaded = False
         self.hushed: list[dict[str, Any]] = []
-        self.undo: dict[str, tuple[float, list[Any]]] = {}
+        # Per user: when, and each thing with the states that bring it back.
+        self.undo: dict[str, tuple[float, list[tuple[str, list[Any]]]]] = {}
         self.lock = asyncio.Lock()
 
     async def load(self) -> None:
@@ -658,7 +688,7 @@ async def async_house_leave(hass: Any, skip: Any, user_id: str | None, context: 
     async with house.lock:
         plan = _plan(hass, user, house)
         targets = [row for row in plan["leave"] if row["entity_id"] not in skip_ids]
-        saved = [hass.states.get(row["entity_id"]) for row in targets]
+        saved = [(row["entity_id"], _as_it_was(hass, row["entity_id"])) for row in targets]
         calls: list[tuple[str, str, dict[str, Any]]] = []
         for row in targets:
             domain, entity_id = row["domain"], row["entity_id"]
@@ -674,8 +704,21 @@ async def async_house_leave(hass: Any, skip: Any, user_id: str | None, context: 
             calls.append((domain, "turn_off", {"entity_id": entity_id}))
         changed = await _run(hass, calls, context)
         if changed:
-            house.undo[getattr(user, "id", None) or ""] = (time.time(), [s for s in saved if s is not None])
+            house.undo[getattr(user, "id", None) or ""] = (time.time(), [one for one in saved if one[1]])
     return {"changed": changed, **_reply(hass, user, house, False)}
+
+
+def _as_it_was(hass: Any, entity_id: str) -> list[Any]:
+    """The states that bring the thing back: its own, or those of the lamps
+    that are on in a light group."""
+
+    def attributes_of(one: str) -> Mapping[str, Any] | None:
+        found = hass.states.get(one)
+        return found.attributes if found is not None else None
+
+    lamps = lamps_of([entity_id], attributes_of) if domain_of(entity_id) == "light" else [entity_id]
+    found = [state for one in lamps if (state := hass.states.get(one)) is not None]
+    return found if lamps == [entity_id] else [state for state in found if state.state == "on"]
 
 
 async def async_house_undo(hass: Any, user_id: str | None, context: Any) -> dict[str, Any]:
@@ -690,16 +733,14 @@ async def async_house_undo(hass: Any, user_id: str | None, context: Any) -> dict
         undo = house.undo.pop(getattr(user, "id", None) or "", None)
         if undo is None or time.time() - undo[0] > UNDO_FOR_S:
             raise HouseError("no_undo", "there is nothing to put back")
-        states = [
-            state
-            for state in undo[1]
-            if user is None or user.permissions.check_entity(state.entity_id, POLICY_CONTROL)
-        ]
+        back = [one for one in undo[1] if user is None or user.permissions.check_entity(one[0], POLICY_CONTROL)]
+        # A lamp may be there by itself and in a group: once is enough.
+        states = list({state.entity_id: state for _, held in back for state in held}.values())
         try:
             await asyncio.wait_for(async_reproduce_state(hass, states, context=context), SET_TIMEOUT_S)
         except TimeoutError:
             pass
-    return {"changed": len(states), **_reply(hass, user, house, False)}
+    return {"changed": len(back), **_reply(hass, user, house, False)}
 
 
 async def async_house_hush(hass: Any, to: Any, user_id: str | None, context: Any) -> dict[str, Any]:
