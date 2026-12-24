@@ -587,6 +587,8 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
     if (view.query !== "") {
       hideOffer(host, view);
       Object.assign(view, { query: "", shown: 0, highlighted: undefined, note: undefined });
+    } else if (view.asking !== undefined) {
+      view.asking = undefined;
     } else if (view.links !== undefined || view.mapAsk !== undefined) {
       view.links = undefined;
       view.mapAsk = undefined;

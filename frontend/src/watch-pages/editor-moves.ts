@@ -405,6 +405,20 @@ export class EditorMoves {
     };
   }
 
+  /** The same for several at once: `next` has them on the page, not placed yet.
+   * Undefined where they do not all fit. */
+  landingAll(next: WatchPagesDocument, ids: readonly string[]): WatchPagesDocument | undefined {
+    const page = this.host.currentPage();
+    if (page === undefined || !this.host.editableTilePage(page)) return undefined;
+    const pageId = watchPageId(page);
+    const dressed = this.dressed(next, pageId, ids);
+    const nextPage = findWatchPage(dressed, pageId);
+    const states = this.host.hass?.states;
+    const at = this.addAt;
+    return nextPage === undefined ? undefined
+      : placeAddedTiles(page, dressed, nextPage, pageId, this.movePage(page), { mates: this.arrivals, ...(at === undefined ? {} : { at }), ...(states === undefined ? {} : { states }) }).document;
+  }
+
   /** Take a tile added a moment ago out again: with nothing changed since, the
    * page is as it was before the add, else as Delete leaves it. */
   takeOut(tileId: string): void {

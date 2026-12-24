@@ -401,8 +401,11 @@ export function watchAddKindFirst(query: string, labels: readonly string[], resu
   return !results.some((c) => c.name.toLowerCase().startsWith(q));
 }
 
-/** The tile Add a tile only shows for now: the one the row under the pointer or
- * under the keys would add. Its id in the editor's `uiState`. */
+/** How many tiles Add all adds, or shows, without asking first. */
+export const WATCH_ADD_MANY = 24;
+
+/** The tiles Add a tile only shows for now: what the row or the Add all under
+ * the pointer or the keys would add. A set of ids in the editor's `uiState`. */
 export const WATCH_ADD_MAYBE_KEY = "addTile:maybe";
 
 /** The view's own words: the bar, the search and the two parts' titles. */
@@ -415,6 +418,9 @@ export const WATCH_ADD_VIEW_WORDS = {
   undo: "Undo",
   done: "Done",
   devices: "Your devices",
+  all: "Add all",
+  add: "Add",
+  cancel: "Cancel",
   suggested: "Suggested for this page",
   others: WATCH_ADD_OTHER_TITLE,
   othersLine: "Links, house actions, templates and more",
@@ -529,6 +535,14 @@ export const WATCH_ADD_BUSY_TEXT = "Not added: a tile is being moved. Try it aga
 /** The words when the page's one screen has no room for the tile. The line at
  * the stage's foot offers to let the page scroll. */
 export const WATCH_ADD_FULL_TEXT = "This screen is full, so it was not added.";
+
+/** The same of several devices added at once. */
+export const WATCH_ADD_MANY_FULL_TEXT = "This screen has no room for all of them, so none were added.";
+
+/** The question before more than `WATCH_ADD_MANY` are added. */
+export function watchAddManyQuestion(count: number): string {
+  return `Add ${count} tiles?`;
+}
 
 /** The foot line: how many tiles this visit added. Empty before the first
  * add, so the foot is only the Done button until there is something to

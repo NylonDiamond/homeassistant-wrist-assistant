@@ -714,6 +714,64 @@ def versions_board(e: Editor) -> None:
         e.say(False, line)
 
 
+def add_all(e: Editor) -> None:
+    """A room's Add all, a search's and a kind's: one step each, shown before."""
+    p = e.page
+    open_add(e)
+    wide = not e.js("w.ed().stacked")
+    e.shot("add all of the page's room")
+    name = p.locator("wa-page-editor .at-room", has=p.locator(".at-all")).last.locator(".at-room-h b").inner_text()
+    room = p.locator("wa-page-editor .at-room", has=p.locator(".at-room-h b", has_text=name)).last
+    button = room.locator(".at-all")
+    button.scroll_into_view_if_needed()
+    e.wait()
+    e.shot("add all")
+    count = len(e.entities())
+    if wide:
+        with e.quiet("pointing at Add all"):
+            button.hover()
+            e.wait(600)
+            e.say(p.locator("wa-page-editor .pe-tile.maybe").count() > 1, "pointing at Add all shows nothing")
+            e.shot("add all hover")
+    with e.one_step("Add all in a room"):
+        button.click()
+        e.wait(500)
+    e.check("a room added")
+    added = len(e.entities()) - count
+    e.say(added > 1, f"Add all added {added}")
+    e.say(f"{added} tiles added" in e.at(".at-count").inner_text(), "the bar does not count them")
+    e.say(room.locator(".at-all").count() == 0, "Add all is still there with nothing left to add")
+    e.at(".at-undo").click()
+    e.wait()
+    e.say(len(e.entities()) == count, "Undo did not take them all off")
+    e.at(".at-filter").select_option(index=0)
+    e.at(".at-box input").fill("a")
+    e.wait(500)
+    whole = e.at(".at-all")
+    e.shot("add all of a search")
+    e.say(int(whole.inner_text().split()[-1]) > 24, f"the search says {whole.inner_text()}")
+    was = e.stored()
+    whole.click()
+    e.wait()
+    e.say(e.stored() == was, "more than 24 were added without asking")
+    e.say("tiles?" in e.at(".at-ask").inner_text(), "no question")
+    e.shot("add all asks")
+    e.at(".at-all.quiet").click()
+    e.wait()
+    e.say(not e.there(".at-ask"), "Cancel leaves the question")
+    # By the keys: up from the first device to Add all, Enter asks, Enter adds.
+    e.at(".at-box input").focus()
+    e.key("ArrowDown", "ArrowUp", "Enter")
+    e.say(e.there(".at-ask"), "Enter on Add all does not ask")
+    began = now()
+    e.key("Enter")
+    e.wait(100)
+    print(f"      many added in {now() - began:.1f} s")
+    e.shot("many added")
+    for line in e.errors:
+        e.say(False, line)
+
+
 def settings_up(e: Editor) -> None:
     """On a phone a drag leaves the settings as a bar at the foot, with Edit."""
     if e.there(".pe-sheet-edit"):
@@ -728,7 +786,7 @@ def open_sheet(e: Editor) -> None:
         e.wait(450)
 
 
-WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, slider_edge, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page, new_page_rows, versions, versions_board]
+WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, slider_edge, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page, new_page_rows, versions, versions_board, add_all]
 # The walks that open another page than Lounge, or the Pages tab.
 OPENS = {"special_tiles": {"iphone": "page=iPhone extras", "watch": "page=Special tiles"}, "auto_page": {"watch": "page=Openings"}, "new_page": {"iphone": "board"}, "new_page_rows": {"iphone": "board"}, "versions_board": {"iphone": "board"}}
 SEES = {"new_page": "wa-all-pages button", "new_page_rows": "wa-all-pages button", "versions_board": "wa-all-pages button", "auto_page": "wa-page-editor .pe-canvas"}

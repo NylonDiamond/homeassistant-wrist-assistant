@@ -837,7 +837,7 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
   const word = spacer ? html`<span class="pe-spacer-word" aria-hidden="true">Space</span>` : nothing;
   const names = [label, kindLabel, tileEntityId(tile), hiddenBy === undefined ? "" : stageHiddenText(hiddenBy)];
   // One Add a tile only shows: the row under the pointer would put it there.
-  const maybe = id !== "" && host.uiState.get(WATCH_ADD_MAYBE_KEY) === id;
+  const maybe = id !== "" && (host.uiState.get(WATCH_ADD_MAYBE_KEY) as ReadonlySet<string> | undefined)?.has(id) === true;
   const looks = `${spacer ? "spacer" : ""} ${hiddenBy === undefined ? "" : "faded"} ${maybe ? "maybe" : ""}`;
   if (id === "") {
     // A tile stored with no id: no edit can name it until it has one, which

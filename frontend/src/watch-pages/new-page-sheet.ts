@@ -31,6 +31,7 @@ import { leftOutLines } from "./copy-to-kind.js";
 import { type LinkDevice, hasBothKinds, kindWord } from "./devices.js";
 import { newWatchPage, watchPageCopy } from "./edit.js";
 import { newMapWatchPage } from "./map-page.js";
+import { ROOM_CONTROL_DOMAINS, roomShows } from "./add-tile-rooms.js";
 import { entityChip, tileChipStyles } from "./tile-chip.js";
 import { AUTO_PAGE_WORDS, convertToSmartPage } from "./smart-model.js";
 import { type WatchPage, type WatchPagesDocument, pageAsKind, tileKind, tileKindLabel } from "./model.js";
@@ -110,12 +111,6 @@ export function newPageFor(form: NewPageForm, forKind: NewPageFor): NewPageForm 
 /** The selector the tab opens the sheet by (`openNewPageSheet`). */
 export const NEW_PAGE_SHEET = "dialog.lib-new-page";
 
-/** The domains a room page starts ticked: the things a page is for
- * tapping. */
-export const ROOM_CONTROL_DOMAINS: ReadonlySet<string> = new Set([
-  "light", "switch", "input_boolean", "fan", "cover", "lock", "climate", "media_player", "scene", "script",
-]);
-
 /** One entity of a room. */
 export interface RoomEntity {
   entityId: string;
@@ -133,7 +128,7 @@ export interface RoomEntities {
 export function roomAreas(hass: Pick<HassLike, "states" | "entities" | "devices" | "areas"> | undefined): { id: string; name: string }[] {
   const used = new Set<string>();
   for (const entityId of Object.keys(hass?.states ?? {})) {
-    if (!shown(hass, entityId)) continue;
+    if (!roomShows(hass, entityId)) continue;
     const area = homeMapEntityAreaId(hass, entityId);
     if (area !== undefined) used.add(area);
   }
@@ -143,19 +138,12 @@ export function roomAreas(hass: Pick<HassLike, "states" | "entities" | "devices"
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Whether an entity is one a person sees: not hidden, not a config or
- * diagnostic entity. */
-function shown(hass: Pick<HassLike, "entities"> | undefined, entityId: string): boolean {
-  const reg = hass?.entities?.[entityId];
-  return reg?.hidden !== true && (reg?.entity_category ?? null) === null;
-}
-
 /** A room's entities, each list by name. */
 export function roomEntities(hass: Pick<HassLike, "states" | "entities" | "devices"> | undefined, areaId: string | undefined): RoomEntities {
   const out: RoomEntities = { controls: [], more: [] };
   if (areaId === undefined) return out;
   for (const [entityId, entity] of Object.entries(hass?.states ?? {})) {
-    if (!shown(hass, entityId) || homeMapEntityAreaId(hass, entityId) !== areaId) continue;
+    if (!roomShows(hass, entityId) || homeMapEntityAreaId(hass, entityId) !== areaId) continue;
     const friendly = entity?.attributes?.friendly_name;
     const name = typeof friendly === "string" && friendly.trim() !== "" ? friendly.trim() : entityId;
     const domain = entityId.slice(0, entityId.indexOf("."));

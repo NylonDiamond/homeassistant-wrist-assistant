@@ -87,7 +87,26 @@ export const addTileStyles = css`
 
   /* A room: its name, then its devices in as many columns as there is room. */
   .at-room + .at-room, .at-room + .at-floor, .at-floor + .at-room { margin-top: 16px; }
-  .at-room-h { display: flex; align-items: baseline; gap: 4px 10px; min-height: 20px; margin: 0 2px 8px; padding-right: 110px; font-size: 13px; }
+  .at-room-h { display: flex; align-items: baseline; gap: 4px 10px; }
+  /* The title and its Add all, on the title's line whatever it says. */
+  .at-room-top { display: flex; align-items: center; gap: 4px 8px; min-height: 26px; margin: 0 2px 6px; font-size: 13px; }
+  .at-room.first > .at-room-top { padding-right: 110px; }
+  .at-room-top > .at-room-h { min-width: 0; white-space: nowrap; }
+  .at-room-top > .at-room-h > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .at-room-top > .at-room-h > span { flex: 0 1000 auto; }
+  .at-room-top.whole:has(> .at-ask) > .at-room-h { display: none; }
+  .at-room-top.whole + .at-room, .at-room-top.whole + .at-floor { margin-top: 12px; }
+  button.at-all {
+    position: relative; flex: none; min-height: 26px; padding: 0 10px; border: 1px solid var(--wa-line); border-radius: 13px; background: var(--wa-raised, var(--wa-card));
+    font: inherit; font-size: 12px; font-weight: 600; color: var(--at-green); white-space: nowrap; cursor: pointer; scroll-margin: 130px 0 12px;
+  }
+  /* A finger's worth of room, with the line as low as it is. */
+  button.at-all::after { content: ""; position: absolute; inset: -9px -2px; }
+  button.at-all:hover { border-color: var(--wa-line-strong); background: var(--wa-hover, var(--wa-panel)); }
+  button.at-all.quiet { color: var(--wa-ink); }
+  button.at-all.go { border-color: transparent; background: var(--at-go); color: var(--at-on-go); }
+  button.at-all.hl { border-color: var(--wa-sel-ring, var(--at-green)); box-shadow: inset 0 0 0 1px var(--wa-sel-ring, var(--at-green)); }
+  .at-ask { flex: none; font-weight: 600; white-space: nowrap; }
   .at-room-h > b { font-weight: 600; color: var(--wa-soft, var(--wa-muted)); }
   .at-room.first > .at-room-h > b { color: var(--wa-ink); }
   .at-room-h > span { font-size: 12px; color: var(--wa-muted); }
