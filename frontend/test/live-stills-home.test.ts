@@ -9,7 +9,7 @@ import { dayOf, readingWords, roomHeats, scaleOf, stepAt } from "../src/watch-pa
 import { amountOf, chipsThatFit, choiceWords, heatOf, heatWords, rulerMarks } from "../src/watch-pages/live/climate.js";
 import { calmWords, dayRail, looseOf, openingOf } from "../src/watch-pages/live/doors.js";
 import { placeAll, somebody } from "../src/watch-pages/live/people.js";
-import { airOf, isDay, roomOf, sceneNow, shadeOf } from "../src/watch-pages/live/room.js";
+import { airOf, gripOnWords, isDay, roomOf, sceneNow, shadeOf } from "../src/watch-pages/live/room.js";
 import { isElsewhere, sunHours, weatherOf } from "../src/watch-pages/live/sky.js";
 import { ageWords, andWords, cssUrl, digits, minutesOf, minutesSince, stepDigits } from "../src/watch-pages/live/words.js";
 
@@ -192,6 +192,18 @@ describe("doors", () => {
     expect(calmWords(["doors", "windows"], false, 0)).toMatchObject({ words: "All closed", sub: "Doors and windows" });
     expect(calmWords(["locks"], false, 2)).toMatchObject({ words: "All locked", sub: "2 offline" });
     expect(calmWords([], true, 0)).toMatchObject({ words: "Ready for the night", sub: "Pick what to watch" });
+  });
+});
+
+describe("the grip of a room's fill", () => {
+  it("never lies on the name or the line under it", () => {
+    const half = { w: 96, h: 80, watch: true };
+    // At 60% it is at the height of the name, at 90% beside the number.
+    expect(gripOnWords(half, 74, 37, "Living Room", "2 lights on", 15)).toBe(true);
+    expect(gripOnWords(half, 74, 37, "Den", "2 lights on", 15)).toBe(false);
+    expect(gripOnWords(half, 74, 24, "Living Room", "2 lights on", 15)).toBe(false);
+    expect(gripOnWords(half, 74, 56, "Den", "2 lights on", 15)).toBe(true);
+    expect(gripOnWords(half, 74, 56, "Den", "", 15)).toBe(false);
   });
 });
 

@@ -78,13 +78,24 @@ const STOP_STYLES = (k: string) => `.k-${k} .rail{background:#ffffff4d}.k-${k} .
 
 /** The fill of a room and a fan. Its grip stands beside the words and never on
  * them: right of the middle in a narrow tile, and under the number when the
- * fill is high. */
-function sideFill(b: LiveBox, v: number, show: boolean, at: number): TemplateResult {
+ * fill is high. Where the words are too long for that there is none: the edge
+ * of the fill shows enough. */
+function sideFill(b: LiveBox, v: number, show: boolean, at: number, isOverWords: (top: number) => boolean = () => false): TemplateResult {
   const h = (v * b.h) / 100;
   const w = b.watch;
   const y = Math.max(w ? 5 : 7, (w ? 33 : 46) - (b.h - h));
   const top = h < (w ? 20 : 30) ? (w ? -7 : -10) : y;
-  return html`<div class="fill" style=${`--v:${v}%`}>${show && h >= (w ? 10 : 14) ? html`<i class="grip" style=${`left:${at}%;top:${top.toFixed(0)}px`}></i>` : nothing}</div>`;
+  return html`<div class="fill" style=${`--v:${v}%`}>${show && h >= (w ? 10 : 14) && !isOverWords(b.h - h + top) ? html`<i class="grip" style=${`left:${at}%;top:${top.toFixed(0)}px`}></i>` : nothing}</div>`;
+}
+
+/** Whether a grip at `top`, its middle at `at` percent, lies on the end of the
+ * room's name or of the line under it. `foot` is what stands under the words. */
+export function gripOnWords(b: Pick<LiveBox, "w" | "h" | "watch">, at: number, top: number, name: string, line: string, foot: number): boolean {
+  const w = b.watch;
+  const from = (b.w * at) / 100 - (w ? 15 : 22);
+  const lineTop = b.h - foot - (line === "" ? 0 : w ? 15 : 18);
+  const on = (y0: number, y1: number, words: string, each: number) => (w ? 10 : 14) + words.length * each > from && top < y1 && top + (w ? 3 : 4) > y0;
+  return on(lineTop - (w ? 18 : 22), lineTop, name, w ? 6.9 : 7.8) || (line !== "" && on(lineTop, b.h - foot, line, w ? 5.2 : 5.9));
 }
 
 const offline = (watch: boolean) => html`<span style=${`font-size:${watch ? 13 : 17}px;letter-spacing:-.01em`}>Offline</span>`;
@@ -163,9 +174,12 @@ const room: LiveStill = (t) => {
   if (b.low) {
     return { cls, vars, body: html`${level(mean)}<div class="pad r">${icon(w ? 20 : 26)}<div class="col sp"><div class="nm ink">${t.name}</div>${line2 === undefined ? html`<div class="sub ink">${line}</div>` : html`<div class="lrail">${line2}</div>`}</div>${life}${temp}</div>` };
   }
-  const fill = sideFill(b, mean, !(full && (mean * b.h) / 100 < 52), b.w > (w ? 150 : 260) ? (w ? 68 : 50) : 74);
+  const under = w && b.w < 120 && b.h < 80 ? "" : line;
+  const foot = full ? 46 : line2 === undefined ? (w ? 9 : 14) : w ? 15 : 23;
+  const at = b.w > (w ? 150 : 260) ? (w ? 68 : 50) : 74;
+  const fill = sideFill(b, mean, !(full && (mean * b.h) / 100 < 52), at, (top) => gripOnWords(b, at, top, t.name, under, foot));
   const top = html`<div class="row">${icon(w ? 22 : 28)}<div class="sp"></div>${b.w < (w ? 110 : 140) ? nothing : life}${temp}</div>`;
-  return { cls, vars, body: html`${fill}<div class="pad" style=${`padding-bottom:${full ? 46 : line2 === undefined ? (w ? 9 : 14) : w ? 15 : 23}px`}>${top}<div class="end row" style="align-items:flex-end"><div class="col sp"><div class="nm ink">${t.name}</div>${w && b.w < 120 && b.h < 80 ? nothing : html`<div class="sub ink">${line}</div>`}</div></div></div>${full
+  return { cls, vars, body: html`${fill}<div class="pad" style=${`padding-bottom:${foot}px`}>${top}<div class="end row" style="align-items:flex-end"><div class="col sp"><div class="nm ink">${t.name}</div>${under === "" ? nothing : html`<div class="sub ink">${under}</div>`}</div></div></div>${full
     ? html`<div class="scn">${s.scenes.map((name, i) => (roomy || i === s.scene ? html`<span class=${`ink${i === 0 ? " a" : i === n - 1 ? " z" : ""}${s.scene === i ? " on" : ""}`} style=${`left:${((i / (n - 1)) * 100).toFixed(1)}%`}>${name}</span>` : nothing))}</div>` : nothing}${line2 ?? nothing}` };
 };
 
