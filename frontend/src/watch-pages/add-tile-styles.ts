@@ -6,8 +6,10 @@
 // what stands for a device's own screen is dark in both skins.
 
 import { css } from "lit";
+import { tileChipStyles } from "./tile-chip.js";
 
 export const addTileStyles = css`
+  ${tileChipStyles}
   /* The head: which page, the view's name, what this visit added with Undo,
      and Done; under them the search, which is the first thing in the view. A
      refusal takes a line of its own. */
@@ -104,11 +106,6 @@ export const addTileStyles = css`
   }
   button.at-row:hover { border-color: var(--wa-line-strong); background: var(--wa-hover, var(--wa-panel)); }
   button.at-row:is(.hl, .hl:hover) { border-color: var(--wa-sel-ring, var(--at-green)); box-shadow: inset 0 0 0 1px var(--wa-sel-ring, var(--at-green)); }
-  .at-chip {
-    width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
-    background: color-mix(in srgb, var(--k, #8E8E93) 62%, #17191d);
-  }
-  .at-chip > svg { width: 17px; height: 17px; display: block; }
   .at-row-t { min-width: 0; display: flex; flex-direction: column; }
   .at-row-name, .at-row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .at-row-name { font-weight: 500; }

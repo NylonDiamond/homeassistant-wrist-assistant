@@ -1006,7 +1006,7 @@ export class WaAllPages extends LitElement {
     const set = (next: NewPageForm) => { this.pageForm = next; };
     const ctx = this.pageSheetContext();
     return renderNewPageSheet(form, {
-      ...ctx, devices, colorOf: this.colorOf,
+      ...ctx, devices, colorOf: this.colorOf, ...(this.icons === undefined ? {} : { icons: this.icons }),
       locked: (ownerId) => {
         if (!waiting.has(ownerId)) return undefined;
         const device = devices.find((d) => d.ownerId === ownerId);

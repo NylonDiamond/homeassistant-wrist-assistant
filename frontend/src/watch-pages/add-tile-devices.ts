@@ -10,7 +10,7 @@
 // that one or takes it out. While nothing is searched the arrows go by the
 // columns the rows stand in, up to the page's room and down to the last.
 
-import { type TemplateResult, html, nothing, svg } from "lit";
+import { type TemplateResult, html, nothing } from "lit";
 import { guard } from "lit/directives/guard.js";
 import type { CameraFraming } from "../ha-api.js";
 import { uiIcon } from "../ui-icons.js";
@@ -44,9 +44,10 @@ import {
 import { type AddOffer, type AddTileView, type AddTileViewHost, addOffer, addedHere, addedTileId, hideOffer, offerEvents, showOffer, takeOutAdded } from "./add-tile-visit.js";
 import { watchCameraRows, watchHiddenCameraIds } from "./camera-live.js";
 import { type AddTileHost, type TileSettingsHost, extendHost, hostDevice } from "./editor-host.js";
-import { parseTileColor, tileEntityId, tileInkColor, tileKind, tileKindLabel, watchPageTiles } from "./model.js";
+import { tileEntityId, tileKind, tileKindLabel, watchPageTiles } from "./model.js";
 import { detectCameraRatio } from "./special-settings.js";
-import { watchEntityAddFromHass, watchEntityDefaults, watchEntityLabel } from "./tile-new.js";
+import { entityChip } from "./tile-chip.js";
+import { watchEntityAddFromHass, watchEntityLabel } from "./tile-new.js";
 
 // ── a device ─────────────────────────────────────────────────────────────
 
@@ -101,20 +102,6 @@ export function detectNewCameraRatio(host: AddTileHost, tileId: string): void {
   const find = () => watchPageTiles(host.page).find((t) => t.id === tileId) ?? tile;
   const at = extendHost<AddTileHost, Pick<TileSettingsHost, "tileId" | "tile">>(host, { tileId: () => tileId, tile: find });
   void detectCameraRatio(at as unknown as TileSettingsHost, tileId);
-}
-
-/** The tile a row will make, small: its symbol on its color, or a dot when
- * there is no symbol to draw. */
-function tileChip(host: AddTileHost, c: WatchAddCandidate): TemplateResult {
-  const look = watchEntityDefaults(watchEntityAddFromHass({ states: host.hass.states }, c.entityId), host.page);
-  const color = parseTileColor(look.color);
-  const ink = tileInkColor(color, "#8E8E93");
-  const px = 17;
-  const glyph = look.icon === undefined ? undefined : host.icons.render(look.icon, px, "#ffffff");
-  return html`<span class="at-chip" style=${`--k:${ink}`}>
-    <svg width=${px} height=${px} viewBox=${`0 0 ${px} ${px}`} aria-hidden="true">${glyph
-      ?? svg`<circle cx=${px / 2} cy=${px / 2} r=${px / 5} fill="#ffffff" />`}</svg>
-  </span>`;
 }
 
 // ── the list ─────────────────────────────────────────────────────────────
@@ -212,7 +199,7 @@ export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (sear
       aria-selected=${there ? "true" : "false"} aria-label=${label} title=${`${name}${c.area ? `, ${c.area}` : ""} (${c.entityId})`}
       @mousedown=${(e: MouseEvent) => e.preventDefault()}
       @pointerdown=${on.down} @pointermove=${on.move} @pointerleave=${on.leave} @click=${on.click}>
-      ${tileChip(host, c)}
+      ${entityChip(host.icons, host.hass.states, c.entityId, host.page)}
       <span class="at-row-t"><span class="at-row-name">${name}</span>${second === "" ? nothing : html`<span class="at-row-sub">${second}</span>`}</span>
       <span class="at-mark" aria-hidden="true">${uiIcon(there ? "check" : "plus")}</span>
     </button>`;

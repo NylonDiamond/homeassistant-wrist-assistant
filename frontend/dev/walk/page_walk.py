@@ -597,6 +597,35 @@ def new_page(e: Editor) -> None:
     e.shot("made")
 
 
+def new_page_rows(e: Editor) -> None:
+    """Room and Music list each device with its symbol, its name and its kind."""
+    p = e.page
+    e.wait(900)
+    p.locator("button", has_text="New page").first.click()
+    p.locator("[data-start=room]").click()
+    p.locator(".np-area select").select_option(label="Living Room")
+    e.wait(400)
+    p.locator(".np-check").first.scroll_into_view_if_needed()
+    e.shot("room rows")
+    rows = p.locator(".np-check")
+    e.say(rows.count() > 3, "the room lists nothing")
+    e.say("Light" in " ".join(rows.all_inner_texts()), "no row says it is a light")
+    box = rows.first.locator("input")
+    was = box.is_checked()
+    rows.first.click()
+    e.say(box.is_checked() != was, "a click on a row does not tick it")
+    p.keyboard.press("Space")
+    e.say(box.is_checked() == was, "Space does not tick a row")
+    e.shot("a row by the keys")
+    p.locator("[data-start=music]").click()
+    e.wait(900)
+    p.locator(".np-check").first.scroll_into_view_if_needed()
+    e.say("Media player" in p.locator(".np-check").first.inner_text(), "a speaker does not say its kind")
+    e.shot("music rows")
+    for line in e.errors:
+        e.say(False, line)
+
+
 def settings_up(e: Editor) -> None:
     """On a phone a drag leaves the settings as a bar at the foot, with Edit."""
     if e.there(".pe-sheet-edit"):
@@ -611,10 +640,10 @@ def open_sheet(e: Editor) -> None:
         e.wait(450)
 
 
-WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page]
+WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page, new_page_rows]
 # The walks that open another page than Lounge, or the Pages tab.
-OPENS = {"special_tiles": {"iphone": "page=iPhone extras", "watch": "page=Special tiles"}, "auto_page": {"watch": "page=Openings"}, "new_page": {"iphone": "board"}}
-SEES = {"new_page": "wa-all-pages button", "auto_page": "wa-page-editor .pe-canvas"}
+OPENS = {"special_tiles": {"iphone": "page=iPhone extras", "watch": "page=Special tiles"}, "auto_page": {"watch": "page=Openings"}, "new_page": {"iphone": "board"}, "new_page_rows": {"iphone": "board"}}
+SEES = {"new_page": "wa-all-pages button", "new_page_rows": "wa-all-pages button", "auto_page": "wa-page-editor .pe-canvas"}
 
 
 def main() -> int:
@@ -624,11 +653,12 @@ def main() -> int:
     ask.add_argument("--kind", action="append")
     ask.add_argument("--width", type=int, action="append")
     ask.add_argument("--light", action="store_true")
+    ask.add_argument("--built", action="store_true", help="the harness is built already, so several walks can run side by side")
     args = ask.parse_args()
     sys.stdout.reconfigure(line_buffering=True)
     if args.shots is not None:
         args.shots.mkdir(parents=True, exist_ok=True)
-    base = serve()
+    base = serve(build=not args.built)
     wrong = 0
     with sync_playwright() as playwright:
         for kind in args.kind or ["iphone", "watch"]:
