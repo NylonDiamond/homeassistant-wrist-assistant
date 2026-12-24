@@ -581,6 +581,17 @@ HOME_MAP_PAGE_ADD_CAPABILITY = "home_map_page_add"
 # puts a Room or a Music page on an iPhone's own pages. The iPhone offers New
 # Page only when it sees this.
 READY_PAGES_CAPABILITY = "ready_pages"
+# What the integration advertises once it keeps live tiles (live_tiles.py, app
+# repo docs/live_tiles_plan_2026-12.md): `tileControl` `live` with the `live`
+# object beside it, tiles of kind `live` with no single entity, and the page
+# key `slideRightAway`; and the signed page_tiles_make takes `live`.
+LIVE_TILES_CAPABILITY = "live_tiles"
+# A tile's `live` object, checked on a panel save or a restore (`_check_live`
+# in watch_config_store.py) and by the panel when saving: at most this many
+# bytes as compact UTF-8 JSON, and this many entities in one role or values in
+# one option.
+LIVE_MAX_BYTES = 16 * 1024
+LIVE_MAX_LIST = 200
 # What the integration advertises once a page in the home's library is for one
 # kind of device, a watch or an iPhone (library.py): an edit on one never
 # reaches the other, "Use pages from <watch>" and the starter page's watch half

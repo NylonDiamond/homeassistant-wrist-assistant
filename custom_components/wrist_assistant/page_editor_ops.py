@@ -31,7 +31,7 @@ page_version   page_id, id                      page
 page_version_restore page_id, id                revision, page, undo,
                                                 pages_revision
 page_tiles_make entity_ids, page_id?, theme?,   tiles, with a size, no place
-               gradient?
+               gradient?, live?, faces?
 looks_list                                      looks: [{id, name, arrange}]
 looks_save     name?, arrange                   looks
 looks_delete   id                               looks
@@ -374,7 +374,13 @@ def _page_tiles_make(call: _Call) -> dict[str, Any]:
     stored: the editor places them and adds them with an edit. They take the
     theme of the page ``page_id``. ``theme`` (a name, or ``""`` for none) and
     ``gradient`` (whether it uses gradient colors) say what the editor
-    changed there and has not sent yet."""
+    changed there and has not sent yet.
+
+    ``live`` (capability ``live_tiles``) is ``watch`` or ``iphone``, the device
+    the page is for: each tile whose kind has a live tile comes as that, at its
+    first size there. An app that does not send it gets the tiles of before.
+    ``faces`` are live tiles with no entity, ``{"face", "area_id"?}`` each
+    (:func:`new_tile.make_tiles`)."""
     page_id = call.field("page_id")
     theme, gradient = call.field("theme"), call.field("gradient")
     if theme is not None and not isinstance(theme, str):
@@ -389,7 +395,16 @@ def _page_tiles_make(call: _Call) -> dict[str, Any]:
     }
     if unsent:
         page = {**(page if page is not None else {"themeOverride": DEFAULT_THEME}), **unsent}
-    return {"tiles": make_tiles(call.ctx.hass, call.field("entity_ids"), new_item_id, page)}
+    return {
+        "tiles": make_tiles(
+            call.ctx.hass,
+            call.field("entity_ids"),
+            new_item_id,
+            page,
+            call.field("live"),
+            call.field("faces"),
+        )
+    }
 
 
 # The home's own looks for a tile (``looks_store.py``). They are the

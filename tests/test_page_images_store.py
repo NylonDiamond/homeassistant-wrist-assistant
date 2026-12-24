@@ -107,6 +107,7 @@ def loaded_package():
         _load_into_pkg("const")
         rules = _load_into_pkg("page_images")
         store_mod = _load_into_pkg("page_images_store")
+        _load_into_pkg("live_tiles")
         _load_into_pkg("page_links")
         _load_into_pkg("page_styles")
         _load_into_pkg("page_versions")

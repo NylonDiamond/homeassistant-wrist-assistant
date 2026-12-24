@@ -198,6 +198,8 @@ from .const import (
     DESIGNER_MAX_DESIGN_BYTES,
     DESIGNER_MAX_LAYERS,
     DESIGNER_TILE_KIND,
+    LIVE_MAX_BYTES,
+    LIVE_MAX_LIST,
     PHONE_BEHAVIOR_DECODE_KEYS,
     PHONE_BEHAVIOR_KEYS,
     SHOW_TEMPLATE_MAX_CHARS,
@@ -276,6 +278,7 @@ from .library import (
 from .library import clear_menus as library_clear_menus
 from .library import forget as library_forget
 from .library import reach as library_reach
+from .live_tiles import LIVE_KEY
 from .page_links import (
     LINK_UNITS,
     LinkOps,
@@ -925,8 +928,9 @@ def _check_pages(pages: list[Any], *, check_items: bool) -> None:
     (:func:`_check_icon_glow`), and so has its ``arrange`` (where its parts
     sit, :func:`check_arrange`), and its ``iconPhotoId`` is a UUID
     (:func:`_check_icon_photo`) and its ``iconPhotoLook`` a string
-    (:func:`_check_icon_photo_look`), and a designer tile's ``design`` keeps
-    to its budget (:func:`_check_design`). A device save skips this level on purpose: a phone refused for a fault in its own old
+    (:func:`_check_icon_photo_look`), and a designer tile's ``design`` and a
+    live tile's ``live`` keep to their budgets (:func:`_check_design`,
+    :func:`_check_live`). A device save skips this level on purpose: a phone refused for a fault in its own old
     tiles could never upload again, while the panel can always fix what it
     sends.
 
@@ -1008,6 +1012,68 @@ def _check_items(page: dict[str, Any], where: str) -> None:
         # Any other tile lost its design before this (drop_tile_designs).
         if _is_designer_tile(item) and item.get(_DESIGN_KEY) is not None:
             _check_design(item[_DESIGN_KEY], at)
+        # A null object is a live tile with nothing changed, as for the glow.
+        if item.get(LIVE_KEY) is not None:
+            _check_live(item[LIVE_KEY], at)
+
+
+def _check_live(live: Any, at: str) -> None:
+    """The tile level's guard for one tile's ``live`` (``live_tiles.py``), run
+    only where :func:`_check_items` runs: a panel save or a restore, never a
+    device save. ``at`` names the tile by page and index.
+
+    An object of at most ``LIVE_MAX_BYTES`` as compact UTF-8 JSON: ``face`` a
+    string, ``with`` an object of entity ids (each a string or a list of
+    strings) and ``set`` an object of strings, numbers, booleans or lists of
+    strings, no list over ``LIVE_MAX_LIST`` long. So nothing in it is deeper
+    than a list in an object in it. Each part is optional, and null is taken as
+    absent. Which faces, roles and options there are is not read, so a newer
+    panel's go through, and a key beside the three is let be when it is no
+    deeper than they are.
+    """
+    where = f"{at}.{LIVE_KEY}"
+    if not isinstance(live, dict):
+        raise WatchConfigValidationError(f"{where} must be an object")
+    try:
+        size = document_size(live)
+    except (WatchConfigValidationError, RecursionError) as err:
+        raise WatchConfigValidationError(f"{where} is not JSON serializable") from err
+    if size > LIVE_MAX_BYTES:
+        raise WatchConfigValidationError(
+            f"{where} is {size} bytes; it is limited to {LIVE_MAX_BYTES}"
+        )
+    if live.get("face") is not None and not isinstance(live["face"], str):
+        raise WatchConfigValidationError(f"{where}.face must be a string")
+
+    def is_strings(value: Any) -> bool:
+        return isinstance(value, list) and all(isinstance(one, str) for one in value)
+
+    for part, words in (
+        ("with", "an entity id or a list of them"),
+        ("set", "a string, a number, true or false, or a list of strings"),
+    ):
+        held = live.get(part)
+        if held is None:
+            continue
+        if not isinstance(held, dict):
+            raise WatchConfigValidationError(f"{where}.{part} must be an object")
+        for key, value in held.items():
+            single = str if part == "with" else (str, int, float)
+            if value is not None and not isinstance(value, single) and not is_strings(value):
+                raise WatchConfigValidationError(f"{where}.{part}.{key} must be {words}")
+            if isinstance(value, list) and len(value) > LIVE_MAX_LIST:
+                raise WatchConfigValidationError(
+                    f"{where}.{part}.{key} has {len(value)} values; it is limited to {LIVE_MAX_LIST}"
+                )
+    for key, value in live.items():
+        if key not in ("face", "with", "set") and _depth(value) > 2:
+            raise WatchConfigValidationError(f"{where}.{key} is too deep")
+
+
+def _depth(value: Any) -> int:
+    """How many objects and lists lie in each other, from this value in."""
+    inside = value.values() if isinstance(value, dict) else value if isinstance(value, list) else None
+    return 0 if inside is None else 1 + max(map(_depth, inside), default=0)
 
 
 # A designer tile's design (app repo docs/designer_tile_plan_2026-12.md,

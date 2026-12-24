@@ -37,6 +37,7 @@ def _load(name: str):
     return module
 
 
+_load("live_tiles")
 _load("page_links")
 _load("page_styles")
 lib = _load("library")

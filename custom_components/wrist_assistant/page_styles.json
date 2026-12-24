@@ -85,11 +85,11 @@
     "conversation": "voice assistants", "assist_satellite": "voice assistants", "stt": "voice assistants", "tts": "voice assistants", "wake_word": "voice assistants",
     "page": "page links", "show_page": "page peeks", "status_page": "status pages", "http_action": "HTTP actions", "webhook_inbox": "webhook inboxes",
     "house": "house tiles", "point_control": "Point Control tiles", "assist": "Assist tiles", "speak_message": "Speak tiles",
-    "map": "maps", "chart": "charts", "text_field": "text fields", "web": "web cards", "home_map": "home maps"
+    "map": "maps", "chart": "charts", "text_field": "text fields", "web": "web cards", "home_map": "home maps", "live": "live tiles"
   },
   "speaker": { "group": "speaker", "of": "player", "key": "tileControl", "value": "speaker" },
   "noParts": {
-    "kinds": ["template", "designer", "divider", "spacer"],
+    "kinds": ["template", "designer", "live", "divider", "spacer"],
     "picture": { "kinds": ["camera", "multicam"], "key": "cameraDisplayMode", "value": "preview" }
   }
 }

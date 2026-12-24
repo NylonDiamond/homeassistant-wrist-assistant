@@ -122,6 +122,8 @@ TEMPLATE_CONSTS = {
     "DESIGNER_TILE_KIND": "designer",
     "DESIGNER_MAX_DESIGN_BYTES": 48 * 1024,
     "DESIGNER_MAX_LAYERS": 64,
+    "LIVE_MAX_BYTES": 16 * 1024,
+    "LIVE_MAX_LIST": 200,
     "DELTA_MAX_DESIGN_TEMPLATE_CHARS": 16384,
 }
 
@@ -237,7 +239,7 @@ def _loaded_module():
 
         # The store's pure helpers, linked pages and then the library (which
         # imports it), loaded first so their relative imports find them.
-        for helper in ("page_links", "page_styles", "page_images", "page_versions", "page_keys", "page_edit", "library"):
+        for helper in ("live_tiles", "page_links", "page_styles", "page_images", "page_versions", "page_keys", "page_edit", "library"):
             helper_spec = importlib.util.spec_from_file_location(
                 f"{_PKG}.{helper}", _STORE_PATH.parent / f"{helper}.py"
             )

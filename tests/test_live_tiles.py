@@ -1,0 +1,323 @@
+"""Live tiles on the server (app repo docs/live_tiles_plan_2026-12.md): the
+table in step with the panel's, the cases both sides read, the checks of a
+save, copies, the other kind of device, the pages a tile opens, and new tiles.
+"""
+
+from __future__ import annotations
+
+import ast
+import copy
+import importlib
+import json
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+from test_watch_config_store import mod  # noqa: F401 (a fixture)
+
+_ROOT = Path(__file__).resolve().parents[1]
+_DIR = _ROOT / "custom_components" / "wrist_assistant"
+_PANEL = _ROOT / "frontend" / "src" / "watch-pages"
+_PKG = "wa_live_tiles_under_test"
+
+_package = types.ModuleType(_PKG)
+_package.__path__ = [str(_DIR)]
+sys.modules[_PKG] = _package
+lt = importlib.import_module(f"{_PKG}.live_tiles")
+library = importlib.import_module(f"{_PKG}.library")
+links = importlib.import_module(f"{_PKG}.page_links")
+nt = importlib.import_module(f"{_PKG}.new_tile")
+
+HOME = "AAAAAAAA-0000-4000-8000-000000000001"
+GARDEN = "AAAAAAAA-0000-4000-8000-000000000002"
+OTHER = "AAAAAAAA-0000-4000-8000-000000000003"
+OWN = "live.C3A0E000-0000-4000-8000-000000000009"
+ROOM = {"face": "room", "set": {"area": "kitchen", "opens": "page", "page": GARDEN}}
+
+
+def _tile(tile_id: str, entity_id: str, **more) -> dict:
+    return {
+        "id": tile_id, "entityId": entity_id,
+        "gridCol": 0, "gridRow": 0, "colSpan": 6, "rowSpan": 4, **more,
+    }
+
+
+def _live(tile_id: str, entity_id: str, live: dict | None = None, **more) -> dict:
+    return _tile(tile_id, entity_id, tileControl="live", **({"live": live} if live else {}), **more)
+
+
+# ── the table ──────────────────────────────────────────────────────────────
+
+
+def test_the_table_is_the_panels_byte_for_byte() -> None:
+    assert (_DIR / "live_tiles.json").read_bytes() == (_PANEL / "live-tiles.json").read_bytes(), (
+        "copy frontend/src/watch-pages/live-tiles.json over live_tiles.json"
+    )
+
+
+def test_the_page_keys_know_the_key_the_value_and_the_switch() -> None:
+    keys = json.loads((_DIR / "page_keys.json").read_text())
+    assert "live" in keys["enums"]["TileControl"]
+    assert keys["types"]["tile"]["keys"]["live"] == {"type": "json", "required": False}
+    assert keys["types"]["page"]["keys"]["slideRightAway"]["writeWhen"] == {
+        "key": "slideRightAway", "not": False,
+    }
+    assert "live" in keys["notes"]["virtualKinds"]
+
+
+def test_the_capability_is_said() -> None:
+    assert 'LIVE_TILES_CAPABILITY = "live_tiles"' in (_DIR / "const.py").read_text()
+    assert "register_capability(LIVE_TILES_CAPABILITY)" in (_DIR / "__init__.py").read_text()
+
+
+_CASES = json.loads(
+    (_ROOT / "frontend" / "test" / "fixtures-pages" / "live" / "faces.json").read_text()
+)["cases"]
+
+
+@pytest.mark.parametrize("case", _CASES, ids=[c["entity"]["entity_id"] for c in _CASES])
+def test_an_entity_has_the_panels_faces(case: dict) -> None:
+    entity, found = case["entity"], case.get("found", [])
+    first = lt.first_face(entity, found)
+    assert (first["id"] if first else "") == case["first"]
+    fits = [face["id"] for face in lt.TABLE["faces"] if lt.face_fits(face, entity, found)]
+    assert sorted(fits) == sorted(case["faces"])
+
+
+def test_a_stored_face_goes_by_the_kind_alone() -> None:
+    assert lt.tile_face(_live("1", "light.a"))["id"] == "light"
+    assert lt.tile_face(_live("1", "cover.a", {"face": "lock"}))["id"] == "lock"
+    assert lt.tile_face(_live("1", OWN, {"face": "room"}))["id"] == "room"
+    for tile in (
+        _tile("1", "light.a"),
+        _live("1", "siren.a"),
+        _live("1", "light.a", {"face": "room"}),
+        _live("1", OWN, {"face": "from a newer app"}),
+        _live("1", OWN),
+    ):
+        assert lt.tile_face(tile) is None
+
+
+def test_the_roles_a_device_fills() -> None:
+    power = {"entity_id": "sensor.coffee_power", "state": "4", "attributes": {"device_class": "power"}}
+    assert lt.found_roles({"entity_id": "switch.coffee"}, [power]) == {"power"}
+    assert lt.found_roles({"entity_id": "switch.coffee"}, []) == set()
+    assert lt.found_roles({"entity_id": "light.coffee"}, [power]) == set()
+
+
+# ── a save ─────────────────────────────────────────────────────────────────
+
+
+def _document(live) -> dict:
+    return {"schemaVersion": 1, "pages": [{"id": HOME, "name": "Home", "items": [_live("1", "light.a", None) | {"live": live}]}]}
+
+
+@pytest.mark.parametrize(
+    "live",
+    [
+        None,
+        {},
+        {"face": "climate", "with": {"humidity": "sensor.x", "lights": ["light.a"]}, "set": {"big": "now"}},
+        {"face": "from a newer app", "with": {"new": None}, "set": {"a": 1.5, "b": True, "c": ["d"]}},
+        {"more": {"a": ["b"]}},
+        {"with": {"lights": [f"light.l{n}" for n in range(200)]}},
+    ],
+)
+def test_a_live_object_in_shape_is_taken(mod, live) -> None:  # noqa: F811
+    mod.validate_document("pages", _document(live), check_items=True)
+
+
+@pytest.mark.parametrize(
+    ("live", "words"),
+    [
+        ("climate", "live must be an object"),
+        ({"face": 4}, "live.face must be a string"),
+        ({"with": ["light.a"]}, "live.with must be an object"),
+        ({"with": {"lights": 4}}, "live.with.lights must be"),
+        ({"with": {"lights": ["light.a", 4]}}, "live.with.lights must be"),
+        ({"set": {"a": {"b": 1}}}, "live.set.a must be"),
+        ({"with": {"lights": ["light.a"] * 201}}, "limited to 200"),
+        ({"more": {"a": {"b": {"c": 1}}}}, "too deep"),
+        ({"set": {"a": "x" * (16 * 1024)}}, "limited to 16384"),
+    ],
+)
+def test_a_live_object_out_of_shape_is_refused(mod, live, words) -> None:  # noqa: F811
+    with pytest.raises(mod.WatchConfigValidationError, match=words):
+        mod.validate_document("pages", _document(live), check_items=True)
+    # A device save skips the tiles, as for a design.
+    mod.validate_document("pages", _document(live))
+
+
+# ── the library ────────────────────────────────────────────────────────────
+
+
+def _library(*pages: tuple[str, str, list[dict]]) -> dict:
+    """A library of one watch's pages: item id, device kind, tiles."""
+    return {
+        "pages": {
+            item: {"id": item, "name": item[-1], "items": tiles} for item, _kind, tiles in pages
+        },
+        "page_info": {item: {"device_kind": kind} for item, kind, _tiles in pages},
+        "status_pages": {}, "menus": {},
+        "picks": {"w1": {"pages": [{"id": item} for item, kind, _t in pages if kind == "watch"]}},
+    }
+
+
+def test_a_copy_gets_an_id_of_its_own_and_follows_the_page() -> None:
+    page = {"id": HOME, "items": [_live("1", OWN, {**ROOM, "set": {**ROOM["set"], "page": HOME.lower()}})]}
+    out = library._with_new_tile_ids(page)
+    tile = out["items"][0]
+    assert tile["entityId"].startswith("live.") and tile["entityId"] != OWN
+    renamed = library.rename_refs("pages", {"pages": [out]}, {HOME: OTHER})["pages"][0]
+    assert renamed["items"][0]["live"]["set"]["page"] == OTHER
+    assert page["items"][0]["live"]["set"]["page"] == HOME.lower()
+
+
+def test_the_page_a_tile_opens_comes_along_and_is_named() -> None:
+    document = {"pages": [
+        {"id": HOME, "name": "Home", "items": [_live("1", OWN, ROOM)]},
+        {"id": GARDEN, "name": "Garden", "items": []},
+        {"id": OTHER, "name": "Other", "items": []},
+    ]}
+    assert links.link_reach(document, {}, [HOME])[0] == [HOME, GARDEN]
+    assert library._tile_words(document["pages"][0], GARDEN) == ["Live tile tap on Home"]
+    # A page picked for an option that is not in use is not opened.
+    document["pages"][0]["items"][0]["live"] = {"face": "room", "set": {"area": "kitchen", "page": GARDEN}}
+    assert links.link_reach(document, {}, [HOME])[0] == [HOME]
+
+
+def test_a_page_that_goes_leaves_the_tile_with_its_own_sheet() -> None:
+    lib = _library((HOME, "watch", [_live("1", OWN, copy.deepcopy(ROOM))]))
+    library._drop_tiles(lib["pages"][HOME], ("page", "show_page"), GARDEN)
+    assert lib["pages"][HOME]["items"][0]["live"] == {"face": "room", "set": {"area": "kitchen"}}
+    # An earlier version of the page says the same.
+    was = {"id": HOME, "items": [_live("1", OWN, copy.deepcopy(ROOM))]}
+    out = library.without_lost_links(lib, HOME, was)
+    assert out["items"][0]["live"] == {"face": "room", "set": {"area": "kitchen"}}
+    assert was["items"][0]["live"] == ROOM
+
+
+def test_the_other_kind_of_device_gets_the_size_the_face_needs() -> None:
+    lib = _library((HOME, "iphone", [
+        _live("1", "light.a", colSpan=4, rowSpan=6),
+        _live("2", "camera.a", colSpan=6, rowSpan=2, gridRow=8),
+        _live("3", OWN, copy.deepcopy(ROOM), colSpan=12, rowSpan=2, gridRow=12),
+    ]))
+    made = library.copy_to_kind(lib, HOME, "watch")
+    tiles = made.library["pages"][made.id if hasattr(made, "id") else made[2]]["items"]
+    assert [(t["colSpan"], t["rowSpan"]) for t in tiles] == [(6, 6), (6, 5), (12, 3)]
+    assert tiles[2]["live"] == {"face": "room", "set": {"area": "kitchen"}}
+    assert made.left_out == []
+
+
+# ── new tiles ──────────────────────────────────────────────────────────────
+
+
+def _ids():
+    count = iter(range(1, 100))
+    return lambda: f"c3a0e000-0000-4000-8000-{next(count):012d}"
+
+
+class _States:
+    def __init__(self, states: dict[str, tuple[str, dict]]) -> None:
+        self._all = {
+            i: types.SimpleNamespace(entity_id=i, state=s, attributes=a) for i, (s, a) in states.items()
+        }
+
+    def get(self, entity_id: str):
+        return self._all.get(entity_id)
+
+    def async_all(self):
+        return list(self._all.values())
+
+
+@pytest.fixture
+def hass(monkeypatch):
+    entries = {
+        "switch.coffee": types.SimpleNamespace(entity_id="switch.coffee", device_id="d1"),
+        "sensor.coffee_power": types.SimpleNamespace(entity_id="sensor.coffee_power", device_id="d1"),
+    }
+    er = types.ModuleType("homeassistant.helpers.entity_registry")
+    er.async_get = lambda _hass: types.SimpleNamespace(async_get=entries.get)
+    er.async_entries_for_device = lambda _r, device: [e for e in entries.values() if e.device_id == device]
+    ar = types.ModuleType("homeassistant.helpers.area_registry")
+    areas = {"kitchen": types.SimpleNamespace(id="kitchen", name="Kitchen")}
+    ar.async_get = lambda _hass: types.SimpleNamespace(async_get_area=areas.get)
+    helpers = types.ModuleType("homeassistant.helpers")
+    helpers.entity_registry, helpers.area_registry = er, ar
+    top = types.ModuleType("homeassistant")
+    top.helpers = helpers
+    for name, module in {
+        "homeassistant": top, "homeassistant.helpers": helpers,
+        "homeassistant.helpers.entity_registry": er, "homeassistant.helpers.area_registry": ar,
+    }.items():
+        monkeypatch.setitem(sys.modules, name, module)
+    return types.SimpleNamespace(states=_States({
+        "light.sofa": ("on", {"friendly_name": "Sofa"}),
+        "switch.coffee": ("on", {}),
+        "sensor.coffee_power": ("40", {"device_class": "power"}),
+        "siren.hall": ("off", {}),
+    }))
+
+
+def test_new_tiles_start_as_their_live_tile_when_asked(hass) -> None:
+    plain = nt.make_tiles(hass, ["light.sofa"], _ids())[0]
+    assert "tileControl" not in plain and (plain["colSpan"], plain["rowSpan"]) == (6, 4)
+    light, plug, siren = nt.make_tiles(hass, ["light.sofa", "switch.coffee", "siren.hall"], _ids(), live="iphone")
+    assert (light["tileControl"], light["colSpan"], light["rowSpan"]) == ("live", 4, 6)
+    assert "live" not in light and light["customLabel"] == "Sofa"
+    # Only the meter on its device makes it a plug, so the face is written.
+    assert plug["live"] == {"face": "plug"}
+    assert "tileControl" not in siren
+    watch = nt.make_tiles(hass, ["light.sofa"], _ids(), live="watch")[0]
+    assert (watch["colSpan"], watch["rowSpan"]) == (6, 7)
+    assert list(light) == sorted(light)
+
+
+def test_new_tiles_with_no_entity(hass) -> None:
+    room, energy = nt.make_tiles(
+        hass, None, _ids(), live="watch", faces=[{"face": "room", "area_id": "kitchen"}, {"face": "energy"}]
+    )
+    assert room["entityId"].startswith("live.C3A0E000-")
+    assert room["entityId"] != f"live.{room['id']}"
+    assert room["live"] == {"face": "room", "set": {"area": "kitchen"}}
+    assert (room["customLabel"], room["tileControl"]) == ("Kitchen", "live")
+    assert (room["colSpan"], room["rowSpan"]) == (12, 5)
+    assert (energy["customLabel"], energy["live"]) == ("Energy", {"face": "energy"})
+    assert "gridCol" not in room
+
+
+@pytest.mark.parametrize(
+    "ask",
+    [
+        {"entity_ids": ["light.sofa"], "live": "tablet"},
+        {"entity_ids": None, "live": "watch"},
+        {"entity_ids": None, "live": "watch", "faces": [{"face": "light"}]},
+        {"entity_ids": None, "live": "watch", "faces": [{"face": "room"}]},
+        {"entity_ids": None, "live": "watch", "faces": [{"face": "room", "area_id": "attic"}]},
+        {"entity_ids": None, "live": "watch", "faces": "room"},
+        {"entity_ids": None, "faces": [{"face": "energy"}]},
+        {"entity_ids": None, "live": "watch", "faces": [{"face": "energy"}] * 101},
+    ],
+)
+def test_new_tiles_refused(hass, ask) -> None:
+    entity_ids = ask.pop("entity_ids")
+    with pytest.raises(nt.NewTileError):
+        nt.make_tiles(hass, entity_ids, _ids(), **ask)
+
+
+def test_every_new_live_tile_is_one_that_works() -> None:
+    for face in lt.TABLE["faces"]:
+        for device, size in face["size"].items():
+            assert lt.size_fits(face, device, *size["first"]), (face["id"], device)
+    for face in lt.faces_without_entity():
+        tile = nt.new_face_tile(face["id"], "a", "b", "watch", {"id": "k", "name": "Kitchen"})
+        assert lt.tile_face(tile) is face
+
+
+def test_the_limits_are_the_consts() -> None:
+    tree = ast.parse((_DIR / "const.py").read_text())
+    names = {n.targets[0].id for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
+    assert {"LIVE_MAX_BYTES", "LIVE_MAX_LIST", "LIVE_TILES_CAPABILITY"} <= names

@@ -72,6 +72,7 @@ from .const import (
     DOMAIN,
     HOME_MAP_CAPABILITY,
     HOME_MAP_PAGE_ADD_CAPABILITY,
+    LIVE_TILES_CAPABILITY,
     READY_PAGES_CAPABILITY,
     PAGE_CREATE_READY_CAPABILITY,
     PAGE_EDIT_CAPABILITY,
@@ -1378,6 +1379,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # ready_page_choices and ready_page_add. The iPhone offers New Page only
     # when it sees this.
     coordinator.register_capability(READY_PAGES_CAPABILITY)
+    # Live tiles are kept, copied and made (live_tiles.py).
+    coordinator.register_capability(LIVE_TILES_CAPABILITY)
     # A page is for a watch or for an iPhone, never both (library.py). An app
     # says "copied" rather than "shared" of a page it takes from the other
     # kind of device only when it sees this.

@@ -1296,6 +1296,7 @@ def _watch_config_store(
     ``iphones`` the ones its iPhone check does (phone pages)."""
     _stub("homeassistant.helpers.storage", Store=_NoDiskStore)
     const = _load_into_test_pkg("const")
+    _load_into_test_pkg("live_tiles")
     _load_into_test_pkg("page_links")
     _load_into_test_pkg("page_styles")
     _load_into_test_pkg("page_images")

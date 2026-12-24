@@ -149,6 +149,7 @@ def _loaded_package():
         # The real constants: const.py imports nothing at run time.
         _load("const")
         # The watch config store's pure helpers: linked pages, the library.
+        _load("live_tiles")
         _load("page_links")
         _load("page_styles")
         _load("page_images")

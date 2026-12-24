@@ -32,6 +32,8 @@ import uuid
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any, NamedTuple
 
+from .live_tiles import opens_pages
+
 # The tile kinds that open a page, and the one that opens a status page.
 _PAGE_TILE_KINDS = ("page", "show_page")
 _STATUS_TILE_KIND = "status_page"
@@ -98,8 +100,9 @@ def link_reach(
     pages_doc: Any, status_doc: Any, page_ids: Iterable[str]
 ) -> tuple[list[str], list[str]]:
     """The pages and status pages ``page_ids`` bring along: those pages,
-    every page their Go to page and Peek page tiles open in turn, and every
-    status page any of them opens.
+    every page their Go to page and Peek page tiles open in turn (and a live
+    tile set to open one of the person's pages), and every status page any of
+    them opens.
 
     The same walk as the panel's ``phoneCopyReach``. A tile is followed only
     to a page the document lists (never a system page) or a status page the
@@ -125,16 +128,17 @@ def link_reach(
             continue
         tiles = page.get("items")
         for tile in tiles if isinstance(tiles, list) else []:
-            link = _tile_link(tile) if isinstance(tile, dict) else None
-            if link is None:
+            if not isinstance(tile, dict):
                 continue
-            to, target = link
-            if to == "status":
-                if target in held_status:
-                    status.add(target)
-            elif target in listed and target not in seen:
-                seen.add(target)
-                queue.append(target)
+            link = _tile_link(tile)
+            links = [link] if link is not None else [("page", _key(i)) for i in opens_pages(tile)]
+            for to, target in links:
+                if to == "status":
+                    if target in held_status:
+                        status.add(target)
+                elif target in listed and target not in seen:
+                    seen.add(target)
+                    queue.append(target)
     pages_out = [
         page["id"] for page in items(pages_doc, "pages") if _key(page.get("id")) in seen
         and not is_system_page(page)

@@ -411,7 +411,8 @@
       "player",
       "speaker",
       "search",
-      "favorites"
+      "favorites",
+      "live"
     ],
     "TileHistoryRange": [
       "1h",
@@ -791,6 +792,15 @@
           "default": false,
           "writeWhen": {
             "key": "watchFitToScreen",
+            "not": false
+          }
+        },
+        "slideRightAway": {
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "writeWhen": {
+            "key": "slideRightAway",
             "not": false
           }
         },
@@ -1748,6 +1758,10 @@
           "required": false,
           "default": "button"
         },
+        "live": {
+          "type": "json",
+          "required": false
+        },
         "templateLines": {
           "type": "int",
           "required": false,
@@ -2509,6 +2523,7 @@
       "point_control": "point_control.<UUID>.",
       "template": "template.<UUID>, shows the result of templateString.",
       "designer": "designer.<UUID>, a tile drawn from the complication document in design (docs/designer_tile_plan_2026-12.md in the app repo). Needs HouseLit 3.3; an older app draws a grey placeholder.",
+      "live": "live.<UUID>, a live tile with no single entity: a room, scenes, energy (docs/live_tiles_plan_2026-12.md in the app repo). Its tileControl is live and its live object names a face; without a face an app knows, a button that does nothing is drawn. Copies take a new id.",
       "assist": "assist.voice_hub, the Assist tile.",
       "speak_message": "speak_message.voice_hub, the Speak Message tile.",
       "house": "house.leaving, house.hush, house.lockup or house.check, the Leaving, Hush, Lock Up and Home Check tiles (docs/leaving_hush_plan_2026-12.md, docs/lock_up_plan_2026-12.md and docs/home_check_plan_2026-12.md in the app repo). No Home Assistant entity: a tap runs it through the integration's house ops, on Lock Up opens its list and on Home Check opens its sheet. Each may be on a page once.",
@@ -2524,6 +2539,7 @@
     "keys": {
       "templateString": "Only a template tile draws it; an empty string is kept.",
       "design": "Only a designer tile reads it (docs/designer_tile_plan_2026-12.md in the app repo): the complication document the tile draws, as a custom complication document is saved, with supportedFamilies [\"rectangular\"], slotIndex 0, template (the compiled Jinja of its values, absent when it needs none), entities (the entity ids its entityState values read) and version 1. Layers are fractions of the tile's box (designerTileBox), so they stretch with its spans. At most 48 KB as JSON, 64 layers and a template of 16384 code points.",
+      "live": "Read only beside tileControl live (docs/live_tiles_plan_2026-12.md in the app repo): {face, with, set}. face is a name of the table live-tiles.json, absent for the entity's own first face; with holds other entities by role, a string or a list, an empty list for none; set holds the options that differ from the default, a string, number, boolean or list of strings. Unknown faces, roles, options and values are kept and passed over. At most 16 KB as JSON. A tile with a live. id must have a face.",
       "templateRefreshInterval": "Unused.",
       "assistPrimaryAction": "speakOnly reads as assistOnly on an Assist tile.",
       "assistSpeechVolumePercent": "0 to 100, clamped on read.",
@@ -2543,6 +2559,7 @@
       "mapPage": "A page key. true makes a map page (docs/home_map_plan_2026-10.md in the app repo, \"Map page\"): the page holds one Home map tile and nothing else, and the iPhone draws the whole page as that tile's floor (or room) as a live 3D map, ignoring the tile's look keys. It is a map page only while it has a Home map tile (the first counts); without one it is a normal page. The watch, and an app that does not know the key, draw the page's grid with that one tile. Absent or false: a normal page. Only true is stored.",
       "fitToScreen": "A page key, read only by the iPhone. true keeps the page's full width and makes its rows shorter, empty rows first, until every row shows without scrolling. Header rows keep their height. A page that would need any tile under 30 points tall keeps its normal size and scrolls. The watch, and an app that does not know the key, draw the page as always. Absent or false: the normal layout. Only true is stored.",
       "watchFitToScreen": "A page key, read only by the watch. The same as fitToScreen, on the watch, where no tile goes under 22 points tall. Its own key, as a page can fit one screen and not the other. Absent or false: the normal layout. Only true is stored.",
+      "slideRightAway": "A page key, read only beside the device's own fit key: fitToScreen on the iPhone, watchFitToScreen on the watch. true: a finger on a tile with a slide moves it at once, with no hold, and the pages change with the dots at the bottom. Absent or false: hold first. Only true is stored.",
       "tileGap": "A page key, read only by the iPhone. How far apart the page's tiles are drawn: small 3 points, medium 6, large 12. The outer edges of the tiles stay where they are at any gap. Absent, small or an unknown value: 3. Only medium and large are stored.",
       "screens": "A page key in the library only, written only by the panel (docs/pages_two_screens_plan_2026-11.md in the app repo): how the watch and the iPhone each arrange the page. {\"watch\": {tileId: {col, row, colSpan, rowSpan}}, \"iphone\": {...}}, whole numbers on the same 12 columns, col 0 to 11, row from 0, colSpan 1 to 12, rowSpan from 1. A tile absent from a screen's map is off on that screen; a tile in neither map is not kept. Home Assistant never sends the key to a device: each device's record carries its own screen in gridCol, gridRow, colSpan and rowSpan, with its off tiles left out, so the apps never read it. Absent: both screens are the tiles' own fields, every tile on, but the kinds the watch cannot draw, which are off on the watch. The tile fields are the watch screen's copy."
     }

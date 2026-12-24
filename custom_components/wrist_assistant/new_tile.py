@@ -22,6 +22,15 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+from .live_tiles import (
+    FACES,
+    LIVE_CONTROL,
+    LIVE_KEY,
+    LIVE_KIND,
+    faces_without_entity,
+    first_face,
+    found_roles,
+)
 from .page_keys import TILE_KEYS
 from .starter_page import entity_label, is_tv_remote
 
@@ -184,21 +193,99 @@ def new_entity_tile(
     return dict(sorted(tile.items()))
 
 
+def _live_sized(tile: dict[str, Any], face: Mapping[str, Any], device: str) -> dict[str, Any]:
+    columns, rows = face["size"][device]["first"]
+    return {**tile, "tileControl": LIVE_CONTROL, "colSpan": columns, "rowSpan": rows}
+
+
+def as_live_tile(
+    tile: Mapping[str, Any],
+    entity: Mapping[str, Any],
+    device: str,
+    beside: Iterable[Mapping[str, Any]] = (),
+) -> dict[str, Any]:
+    """A new tile of an entity as its live tile, at the first size of its face
+    on ``watch`` or ``iphone``; the tile as it is when its kind has no face to
+    start as. ``beside`` are the entities of its device: a switch with a power
+    meter among them is a plug, and then the face is written, since the
+    entity alone does not say it (``newWatchEntityTile`` with ``live``)."""
+    found = found_roles(entity, beside)
+    face = first_face(entity, found)
+    if face is None:
+        return dict(tile)
+    out = _live_sized(dict(tile), face, device)
+    if first_face(entity) is not face:
+        out[LIVE_KEY] = {"face": face["id"]}
+    return dict(sorted(out.items()))
+
+
+def new_face_tile(
+    face_id: Any, tile_id: str, own_id: str, device: str, area: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """A new live tile with no single entity (a room, scenes, energy), at its
+    first size, at the page's first cell. Its roles fill themselves. ``area``
+    (``id``, ``name``) is the room it is for, when its face has that option.
+    :class:`NewTileError` for a face that is for an entity."""
+    face = FACES.get(face_id) if isinstance(face_id, str) else None
+    if face is None or face not in faces_without_entity():
+        raise NewTileError(f"there is no live tile {face_id}")
+    live: dict[str, Any] = {"face": face["id"]}
+    label = face["name"]
+    option = next((option for option in face["set"] if option["kind"] == "area"), None)
+    if option is not None and area is not None:
+        live["set"] = {option["key"]: area["id"]}
+        label = area["name"] if option.get("needed") else f"{area['name']} {face['name']}"
+    elif option is not None and option.get("needed"):
+        raise NewTileError(f"the live tile {face['id']} needs area_id")
+    tile = {
+        **_fresh(),
+        "id": tile_id.upper(),
+        "entityId": f"{LIVE_KIND}.{own_id.upper()}",
+        "customLabel": label,
+        "icon": face["icon"],
+        "color": face["color"].upper(),
+        LIVE_KEY: live,
+    }
+    return dict(sorted(_live_sized(tile, face, device).items()))
+
+
 def make_tiles(
-    hass: Any, entity_ids: Any, new_id: Callable[[], str], page: Mapping[str, Any] | None = None
+    hass: Any,
+    entity_ids: Any,
+    new_id: Callable[[], str],
+    page: Mapping[str, Any] | None = None,
+    live: Any = None,
+    faces: Any = None,
 ) -> list[dict[str, Any]]:
     """A new tile for each of ``entity_ids``, in their order, with no place:
     the editor finds one for its size (``colSpan``, ``rowSpan``). ``page`` is
     the page they are for, whose theme colors them. An entity Home Assistant
-    has no state of gets the look of its kind. :class:`NewTileError` for a
-    list of another shape, too many, and an entity there is no tile for."""
+    has no state of gets the look of its kind.
+
+    ``live`` (``watch`` or ``iphone``, the device the page is for) makes each
+    one its live tile when its kind has one. With it ``faces`` asks, after the
+    entities, for live tiles that have none: ``{"face", "area_id"?}`` each, and
+    ``entity_ids`` may then be absent.
+
+    :class:`NewTileError` for a list of another shape, too many, and an
+    entity, a face or a room there is no tile for."""
+    if live is not None and live not in ("watch", "iphone"):
+        raise NewTileError("live must be watch or iphone")
+    if faces is not None and (
+        live is None
+        or not isinstance(faces, list)
+        or not all(isinstance(one, dict) for one in faces)
+    ):
+        raise NewTileError("faces must be a list of live tiles, with live beside it")
+    if faces and entity_ids is None:
+        entity_ids = []
     if (
         not isinstance(entity_ids, list)
-        or not entity_ids
+        or not (entity_ids or faces)
         or not all(isinstance(entity_id, str) for entity_id in entity_ids)
     ):
         raise NewTileError("entity_ids must be a list of entity ids")
-    if len(entity_ids) > MAX_TILES:
+    if len(entity_ids) + len(faces or []) > MAX_TILES:
         raise NewTileError(f"at most {MAX_TILES} tiles at once")
     from homeassistant.helpers import entity_registry as er
 
@@ -211,7 +298,9 @@ def make_tiles(
         entry = registry.async_get(entity_id)
         beside = (
             [other.entity_id for other in er.async_entries_for_device(registry, entry.device_id)]
-            if entry is not None and entry.device_id and entity_id.startswith("remote.")
+            if entry is not None
+            and entry.device_id
+            and (live is not None or entity_id.startswith("remote."))
             else []
         )
         friendly = attributes.get("friendly_name")
@@ -227,6 +316,36 @@ def make_tiles(
             ),
             device_entity_ids=beside,
         )
-        del tile["gridCol"], tile["gridRow"]
+        if live is not None:
+            tile = as_live_tile(
+                tile,
+                _entity(hass, entity_id),
+                live,
+                [_entity(hass, other) for other in beside if other != entity_id],
+            )
         tiles.append(tile)
+    for one in faces or []:
+        tiles.append(
+            new_face_tile(one.get("face"), new_id(), new_id(), live, _area(hass, one.get("area_id")))
+        )
+    for tile in tiles:
+        del tile["gridCol"], tile["gridRow"]
     return tiles
+
+
+def _entity(hass: Any, entity_id: str) -> dict[str, Any]:
+    found = hass.states.get(entity_id)
+    if found is None:
+        return {"entity_id": entity_id}
+    return {"entity_id": entity_id, "state": found.state, "attributes": found.attributes}
+
+
+def _area(hass: Any, area_id: Any) -> dict[str, str] | None:
+    if area_id is None:
+        return None
+    from homeassistant.helpers import area_registry as ar
+
+    area = ar.async_get(hass).async_get_area(area_id) if isinstance(area_id, str) else None
+    if area is None:
+        raise NewTileError(f"there is no room {area_id}")
+    return {"id": area.id, "name": area.name}

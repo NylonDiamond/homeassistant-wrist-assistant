@@ -1,26 +1,25 @@
 """Pure tests for ``page_links.py``: the page walk, the rooms copy, and a
 watch's linked voice settings.
 
-The module imports nothing from Home Assistant or the package, so it is
-loaded straight from its file.
+The module imports nothing from Home Assistant, and of the package only the
+live tiles' table, so it is loaded in a small package of its own.
 """
 
 from __future__ import annotations
 
-import importlib.util
+import importlib
 import json
 import sys
+import types
 from pathlib import Path
 
 import pytest
 
-_PATH = (
-    Path(__file__).resolve().parents[1] / "custom_components" / "wrist_assistant" / "page_links.py"
-)
-_spec = importlib.util.spec_from_file_location("wa_page_links_under_test", _PATH)
-links = importlib.util.module_from_spec(_spec)
-sys.modules[_spec.name] = links
-_spec.loader.exec_module(links)
+_DIR = Path(__file__).resolve().parents[1] / "custom_components" / "wrist_assistant"
+_package = types.ModuleType("wa_page_links_under_test")
+_package.__path__ = [str(_DIR)]
+sys.modules[_package.__name__] = _package
+links = importlib.import_module("wa_page_links_under_test.page_links")
 
 HOME = "AAAAAAAA-0000-4000-8000-000000000001"
 LIGHTS = "AAAAAAAA-0000-4000-8000-000000000002"

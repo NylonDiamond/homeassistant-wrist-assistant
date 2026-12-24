@@ -131,6 +131,7 @@ import uuid
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from typing import Any, NamedTuple
 
+from .live_tiles import drop_page, opens_pages, rename_pages, size_fits, tile_face
 from .page_links import link_reach
 from .page_styles import (
     STYLES_KEY,
@@ -1376,6 +1377,8 @@ def _design_opens(tile: Mapping[str, Any], key: str) -> bool:
 def _rename_tile(tile: dict[str, Any], page_map: Mapping[str, str], status_map: Mapping[str, str]) -> None:
     if _tile_kind(tile) == _DESIGNER_KIND and page_map:
         _rename_taps(tile.get(_DESIGN_KEY), page_map)
+    if page_map:
+        rename_pages(tile, page_map)
     entity_id = tile.get("entityId")
     if not isinstance(entity_id, str) or "." not in entity_id:
         return
@@ -2576,6 +2579,8 @@ def _tile_words(page: Mapping[str, Any], key: str) -> list[str]:
             words[f"{_PAGE_TILE_NAMES[prefix]} on {name}"] = None
         elif _design_opens(tile, key):
             words[f"Designer tile tap on {name}"] = None
+        elif key in map(_key, opens_pages(tile)):
+            words[f"Live tile tap on {name}"] = None
     return list(words)
 
 
@@ -2605,13 +2610,13 @@ def _slot_words(sections: Mapping[str, Any], key: str) -> list[str]:
 
 
 # Entity id kinds whose part after the dot is an id of the tile's own
-# (``spacer.<id>``, ``template.<id>``, ``designer.<id>``): a copy takes a new
+# (``spacer.<id>``, ``template.<id>``, ``designer.<id>``, ``live.<id>``): a copy takes a new
 # one, as the panel's ``OWN_ID_KINDS`` in ``edit.ts``. A designer tile's id
 # after the dot is made by the panel for that tile alone (app repo
 # docs/designer_tile_plan_2026-12.md), as a template tile's is, so a copy
 # must not share it.
 _OWN_ID_KINDS = frozenset(
-    {"spacer", "template", "music_hub", "point_control", "multicam", "designer"}
+    {"spacer", "template", "music_hub", "point_control", "multicam", "designer", "live"}
 )
 
 
@@ -2799,27 +2804,39 @@ def _control_fits(control: Any, columns: int, rows: int) -> bool:
     return True
 
 
-def _grown(tile: Mapping[str, Any], columns: int, rows: int) -> tuple[int, int]:
-    """The size a copied tile gets: its own, or the nearest larger one it
-    needs to be readable and to be drawn as what it is."""
+def _grown(
+    tile: Mapping[str, Any], columns: int, rows: int, device_kind: str
+) -> tuple[int, int]:
+    """The size a copied tile gets on ``device_kind``: its own, or the nearest
+    larger one it needs to be readable and to be drawn as what it is."""
     if _tile_kind(tile) in _ANY_SIZE_KINDS:
         return columns, rows
     columns, rows = max(columns, _SMALLEST_TILE[0]), max(rows, _SMALLEST_TILE[1])
     control = tile.get("tileControl")
-    if _control_fits(control, columns, rows):
+    # A live tile needs what its face needs on that device.
+    face = tile_face(tile)
+    # Five rows and the full width hold every control but a live tile's face,
+    # which has the tallest of its least sizes.
+    tallest = max((r for _c, r in face["size"][device_kind]["least"]), default=5) if face else 5
+
+    def fits(c: int, r: int) -> bool:
+        return size_fits(face, device_kind, c, r) if face else _control_fits(control, c, r)
+
+    if fits(columns, rows):
         return columns, rows
-    # Five rows and the full width hold every one of them. Of two equal ones
-    # the narrower wins: it pushes nothing at its side down.
+    # Of two equal ones the narrower wins: it pushes nothing at its side down.
     sizes = [
         (c, r)
         for c in range(columns, _GRID_COLUMNS + 1)
-        for r in range(rows, max(rows, 5) + 1)
-        if _control_fits(control, c, r)
+        for r in range(rows, max(rows, tallest) + 1)
+        if fits(c, r)
     ]
     return min(sizes, key=lambda size: (size[0] * size[1], size[0]))
 
 
-def _laid_out(tiles: Iterable[dict[str, Any]], page: Mapping[str, Any]) -> list[dict[str, Any]]:
+def _laid_out(
+    tiles: Iterable[dict[str, Any]], page: Mapping[str, Any], device_kind: str
+) -> list[dict[str, Any]]:
     """Copied tiles of ``page`` in their places on the other kind of device:
     each keeps its place (both have 12 columns) and its size, or grows for
     what it is drawn as there (:func:`_grown`, with the page's ``styles``);
@@ -2829,7 +2846,7 @@ def _laid_out(tiles: Iterable[dict[str, Any]], page: Mapping[str, Any]) -> list[
     held = [(_tile_geometry(tile), tile) for tile in tiles]
     for place, tile in sorted(held, key=lambda pair: (pair[0]["row"], pair[0]["col"])):
         place["colSpan"], place["rowSpan"] = _grown(
-            resolve_tile(tile, page), place["colSpan"], place["rowSpan"]
+            resolve_tile(tile, page), place["colSpan"], place["rowSpan"], device_kind
         )
         place["col"] = min(place["col"], _GRID_COLUMNS - place["colSpan"])
         while under := [other for other, _tile in placed if _overlap(other, place)]:
@@ -2975,6 +2992,14 @@ def copied_tiles(
         elif target is not None and not keep_page_id and target != _key(old_id) and target not in there:
             reason = f"The {_KIND_WORDS[device_kind]} does not have the page it opens"
         else:
+            # A live tile that opened a page the other kind lacks stays, and
+            # its tap does what the tile does by itself.
+            lost = set() if keep_page_id else {
+                _key(page) for page in opens_pages(tile)
+            } - {_key(old_id), *there}
+            if lost:
+                tile = copy.deepcopy(tile)
+                drop_page(tile, lost)
             tiles.append(tile)
             continue
         left_out.append({"name": _tile_name(tile), "reason": reason})
@@ -2999,7 +3024,7 @@ def _page_copy(
     page = copy.deepcopy(library["pages"][stored])
     tiles, left_out = copied_tiles(library, stored, device_kind, keep_page_id=keep_page_id)
     if "items" in page:
-        page["items"] = _laid_out(copy.deepcopy(tiles), page)
+        page["items"] = _laid_out(copy.deepcopy(tiles), page, device_kind)
     if not keep_page_id:
         page = rename_refs(
             "pages", {"pages": [_with_new_tile_ids(page)]}, {old_id: page_id or new_item_id()}
@@ -3291,6 +3316,10 @@ def _drop_tiles(page: dict[str, Any], prefixes: Iterable[str], key: str) -> None
         return prefix in prefixes and _key(target) == key
 
     page["items"] = [t for t in tiles if not opens(t)]
+    if "page" in prefixes:
+        for tile in page["items"]:
+            if isinstance(tile, dict):
+                drop_page(tile, {key})
 
 
 def without_lost_links(
@@ -3330,6 +3359,18 @@ def without_lost_links(
     out = dict(page)
     if isinstance(out.get("items"), list):
         out["items"] = [tile for tile in out["items"] if not lost(tile)]
+        opened = {
+            _key(page)
+            for tile in (items if isinstance(items, list) else [])
+            if isinstance(tile, dict)
+            for page in opens_pages(tile)
+        }
+        for at, tile in enumerate(out["items"]):
+            gone = {_key(page) for page in opens_pages(tile)} if isinstance(tile, dict) else set()
+            gone -= there["page"] | opened
+            if gone:
+                out["items"][at] = tile = copy.deepcopy(tile)
+                drop_page(tile, gone)
     return out
 
 

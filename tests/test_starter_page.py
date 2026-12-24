@@ -107,6 +107,7 @@ def _loaded():
         pkg.__path__ = []
         sys.modules[_PKG] = pkg
         _load("const")
+        _load("live_tiles")
         page_links = _load("page_links")
         _load("page_styles")
         _load("page_images")

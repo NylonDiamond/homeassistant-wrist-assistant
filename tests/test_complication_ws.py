@@ -255,6 +255,7 @@ def _loaded_modules():
         secrets_mod = _load("widget_secret_store")
         # The real one: forget and move reach into it, and what they leave
         # behind is asserted below.
+        _load("live_tiles")
         _load("page_links")
         _load("page_styles")
         _load("page_images")
