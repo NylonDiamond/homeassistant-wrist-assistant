@@ -241,6 +241,10 @@ describe("roles found by themselves", () => {
     expect(liveRoleOffers(cabin, switches[0]!)).toBe(true);
   });
 
+  it("never warms or cools a car with the house", () => {
+    expect(liveRoleFound(liveRole(face("routine"), "heat")!, { home: [entity("climate.a_car_cabin"), entity("climate.hall")] })).toEqual(["climate.hall"]);
+  });
+
   it("never finds what the person has to pick, and gives many for a role of many", () => {
     expect(liveRoleFound(liveRole(face("tv"), "speaker")!, { ask: [entity("media_player.a", "speaker")] })).toEqual([]);
     expect(liveRoleFound(liveRole(face("room"), "lights")!, { area: [entity("light.b"), entity("light.a"), entity("switch.a")] })).toEqual(["light.a", "light.b"]);

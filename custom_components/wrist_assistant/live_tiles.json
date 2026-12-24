@@ -2598,6 +2598,7 @@
           "role": "heat",
           "label": "Heating",
           "domains": ["climate"],
+          "not": ["car", "vehicle"],
           "many": true,
           "needed": false,
           "find": ["home"]

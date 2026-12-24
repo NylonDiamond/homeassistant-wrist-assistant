@@ -18,6 +18,7 @@ import {
   liveFacesWithoutEntity,
   liveHasWord,
   liveOption,
+  liveIsThing,
   liveRoleFound,
   liveTileFace,
   liveWhichRoles,
@@ -117,6 +118,8 @@ export function liveRoleEntities(hass: HassLike | undefined, tile: WatchPageTile
     const beside = places.area?.filter((entity) => door.length > 0 && door.every((word) => doorWords(entity).includes(word)));
     return { ids: liveRoleFound(role, { device: places.device, area: beside }), picked: false };
   }
+  // The scale of the rooms draws no fridge and no car, so none is named.
+  if (face.id === "temps") return { ids: liveRoleFound(role, { home: places.home?.filter((entity) => !liveIsThing(entity)) }), picked: false };
   const own = role.role === "temperature" && role.find.includes("area") ? { area: places.area?.filter((entity) => !liveIsOfThing(entity)) } : places;
   return { ids: liveRoleFound(role, own), picked: false };
 }

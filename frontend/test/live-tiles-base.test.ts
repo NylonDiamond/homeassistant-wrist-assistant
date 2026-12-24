@@ -184,6 +184,9 @@ describe("what a role finds", () => {
     const freezer = { ...e("sensor.freezer_temperature", "1", warm), area: "kitchen" };
     expect(liveRoleEntities(home([freezer, { ...e("sensor.kitchen_temperature", "70", warm), area: "kitchen" }]), kitchen, room, role).ids).toEqual(["sensor.kitchen_temperature"]);
     expect(liveRoleEntities(home([freezer]), kitchen, room, role).ids).toEqual([]);
+    const rooms = liveFace("temps")!;
+    const all = home([freezer, e("climate.car_cabin"), e("sensor.kitchen_temperature", "70", warm)]);
+    expect(liveRoleEntities(all, live(ROOM, { face: "temps" }), rooms, rooms.with[0]!).ids).toEqual(["sensor.kitchen_temperature"]);
   });
 
   it("gives a garage or a lock the sensor of its own door, never one beside it", () => {
