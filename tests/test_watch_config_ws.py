@@ -170,6 +170,7 @@ def env():
             async_register_command=lambda hass, func: None,
             event_message=_event_message,
             require_admin=lambda func: func,
+            async_response=lambda func: func,
             websocket_command=_keep_schema,
         )
         _stub("voluptuous", Required=_Marker, Optional=_Marker)
