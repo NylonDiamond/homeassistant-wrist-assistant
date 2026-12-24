@@ -11,6 +11,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { HassEntityState, OwnerSummary } from "../ha-api.js";
+import type { WaLiveStill } from "./live/still.js";
 import { watchCameraLiveEntity, watchCameraRows, watchEditorLiveCameras } from "./camera-live.js";
 import type { WatchTemplateRender } from "./app-model.js";
 import { rangeFill } from "../form-styles.js";
@@ -195,7 +196,7 @@ export function renderStage(host: EditorStageHost, page: WatchPage, pages: reado
   const asOnWatch = headers && host.asOnWatch;
   const scale = phone ? host.stageScale * PHONE_STAGE_ZOOM : host.stageScale;
   const input: WatchPagePreviewInput = {
-    page, pages, screen, states, icons: host.icons, scale, catalog: host.pickerCatalog, templates: host.templateRenders,
+    page, pages, screen, states, home: host.hass, icons: host.icons, scale, catalog: host.pickerCatalog, templates: host.templateRenders,
     // The watch's own settings, for its page dots and its page title mode.
     behavior: host.behavior,
     // The look of the newest device of the kind that shows the page.
@@ -965,6 +966,12 @@ export function fadeTilesOut(host: Pick<EditorStageHost, "renderRoot">, ids: rea
   for (const id of ids) {
     for (const el of tileFaces(host, id)) {
       const gone = el.cloneNode(true) as HTMLElement;
+      // A live tile's picture is a property, which a clone does not take over.
+      const stills = [...el.querySelectorAll<WaLiveStill>("wa-live-still")];
+      gone.querySelectorAll<WaLiveStill>("wa-live-still").forEach((copy, i) => {
+        const { input, scale, radius, solid } = stills[i]!;
+        Object.assign(copy, { input, scale, radius, solid });
+      });
       delete gone.dataset["tile"];
       gone.setAttribute("aria-hidden", "true");
       gone.tabIndex = -1;

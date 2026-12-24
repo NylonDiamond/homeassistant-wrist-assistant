@@ -2018,7 +2018,7 @@ export class WaAllPages extends LitElement {
       : this.roomy.size(iphone ? BOARD_PHONE_PICTURE_W : BOARD_PICTURE_W);
     return renderPageRowPicture({
       page: entry.item as WatchPage, width, tick: this.iconsTick, iphone, light: phoneDrawsLight(this.hassNow),
-      ...(this.hassNow === undefined ? {} : { states: this.hassNow.states }),
+      ...(this.hassNow === undefined ? {} : { states: this.hassNow.states, home: this.hassNow }),
       ...(this.icons === undefined ? {} : { icons: this.icons }),
       ...(appVersion === undefined ? {} : { appVersion }),
       photo: this.photoUrl,
@@ -2257,7 +2257,7 @@ export class WaAllPages extends LitElement {
     const appVersion = this.appVersionOf(phone);
     return html`<span class="ap-pic ap-pic-phone">${renderPageRowPicture({
       page, width, maxHeight, tick: this.iconsTick, iphone: true, light: phoneDrawsLight(this.hassNow),
-      ...(this.hassNow === undefined ? {} : { states: this.hassNow.states }),
+      ...(this.hassNow === undefined ? {} : { states: this.hassNow.states, home: this.hassNow }),
       ...(this.icons === undefined ? {} : { icons: this.icons }),
       ...(appVersion === undefined ? {} : { appVersion }),
       photo: this.photoUrl, photoSize: this.photoSize, photoGlow: this.photoGlow, photoOn: this.photoOn, photoOnMask: this.photoOnMask, photoTick: this.photoTick,

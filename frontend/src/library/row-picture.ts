@@ -38,6 +38,7 @@ import {
   watchScreenColor,
 } from "../watch-pages/preview.js";
 import { renderStatusPagePicture } from "../watch-status-pages/view.js";
+import type { LiveHomeView } from "../watch-pages/live/still.js";
 import type { MenuUnit } from "./client.js";
 import { type LibraryMenu, menuDocument } from "./model.js";
 
@@ -112,6 +113,8 @@ export interface PageRowPictureInput {
   /** The home's map, for a map page on an iPhone, which is drawn as its
    * map (`renderMapPageArt`); without it the page's Home map tile shows. */
   homeMap?: HomeMapDocument | null;
+  /** The home's rooms and devices, for its live tiles. */
+  home?: LiveHomeView | undefined;
 }
 
 interface Kept {
@@ -164,6 +167,7 @@ function drawPage(input: PageRowPictureInput, width: number, iphone: boolean, lo
   const preview: WatchPagePreviewInput = {
     page, pages: input.pages ?? [page], screen, scale: s, stateMode: "live",
     ...(input.states === undefined ? {} : { states: input.states }),
+    ...(input.home === undefined ? {} : { home: input.home }),
     ...(input.icons === undefined ? {} : { icons: input.icons }),
     ...(input.templates === undefined ? {} : { templates: input.templates }),
     ...(phone === undefined ? {} : { phone }),

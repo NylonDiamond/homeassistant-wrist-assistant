@@ -2295,7 +2295,7 @@ export class WaPageEditor extends LitElement {
     const icons = this.memoIcons();
     return renderPageRowPicture({
       page, width, maxHeight, iphone: kind === "iphone", light: phoneDrawsLight(this.hass), appVersion: this.screenLookVersion(kind) ?? null,
-      ...(states === undefined ? {} : { states }), ...(icons === undefined ? {} : { icons }),
+      ...(states === undefined ? {} : { states, home: this.hass }), ...(icons === undefined ? {} : { icons }),
       photo: this.photoUrl, photoSize: this.photoSize, photoGlow: this.photoGlow, photoOn: this.photoOn, photoOnMask: this.photoOnMask,
       templates: this.copyTexts.rendersOf(page),
     });
@@ -2740,7 +2740,7 @@ export class WaPageEditor extends LitElement {
     const phone = this.phoneLayoutOf(undefined, page);
     const homeMap = this.homeMapDoc();
     return {
-      page, pages, screen, states: this.previewStates(), icons: this.icons, scale, catalog: this.pickerCatalog, templates: this.templateRenders,
+      page, pages, screen, states: this.previewStates(), home: this.hass, icons: this.icons, scale, catalog: this.pickerCatalog, templates: this.templateRenders,
       behavior: this.behavior, stateMode: this.liveStates ? "live" : "all-on", testedIds: this.testedIds(), photo: this.photoUrl, photoSize: this.photoSize, photoGlow: this.photoGlow, photoOn: this.photoOn, photoOnMask: this.photoOnMask,
       appVersion: this.screenLookVersion(this.previewKind),
       ...(phone === undefined ? {} : { phone }),

@@ -1,0 +1,123 @@
+// A live tile as a still picture: what the tile says and is with, read from the
+// home, drawn by its face's drawer (`registry.ts`) in the kit's look. Used
+// wherever the panel draws a tile: the stage, a page's small picture, the cards
+// of Add a tile.
+
+import { LitElement, type TemplateResult, html, nothing, unsafeCSS } from "lit";
+import { TILE_FONT_STACK } from "../../font.js";
+import type { HassLike } from "../../ha-api.js";
+import type { IconProvider } from "../../renderer.js";
+import { liveRoleEntities, liveTileArea } from "../live-home.js";
+import { type LiveDevice, type LiveEntity, type LiveFace, isLiveEntityId, liveOptionValue, liveRole, liveSizeFits } from "../live-tiles.js";
+import { type WatchPageTile, tileEntityId, tileLabel, tileSymbol } from "../model.js";
+import { type LiveDraw, type LivePicture, kitSymbol, liveBox, liveKitStyles } from "./kit.js";
+import { LIVE_FAMILY_STYLES, liveStillFor } from "./registry.js";
+
+/** What the drawers may know of the home: its states and its registries. */
+export type LiveHomeView = Pick<HassLike, "entities" | "devices" | "areas">;
+
+export interface LiveStillInput {
+  tile: WatchPageTile;
+  face: LiveFace;
+  device: LiveDevice;
+  /** The tile's size in points. */
+  width: number;
+  height: number;
+  states?: Readonly<Record<string, LiveEntity>> | undefined;
+  home?: LiveHomeView | undefined;
+  icons?: IconProvider | undefined;
+}
+
+/** Whether the tile has room for its face; a smaller one is drawn as the
+ * button of its entity. A tile with no entity has no button to be. */
+export function liveStillFits(tile: WatchPageTile, face: LiveFace, device: LiveDevice): boolean {
+  if (isLiveEntityId(tileEntityId(tile))) return true;
+  return liveSizeFits(face, device, Number(tile.colSpan) || 1, Number(tile.rowSpan) || 1);
+}
+
+/** What the drawer reads. */
+export function liveDraw(input: LiveStillInput): LiveDraw {
+  const { tile, face, device } = input;
+  const states = input.states;
+  const hass = states === undefined ? undefined : ({ ...input.home, states } as unknown as HassLike);
+  const entityId = tileEntityId(tile);
+  const own = isLiveEntityId(entityId);
+  const entity: LiveEntity | undefined = states === undefined || own ? undefined
+    : Object.hasOwn(states, entityId) ? states[entityId] : { entity_id: entityId, state: "unavailable", attributes: {} };
+  const held = new Map<string, LiveEntity[]>();
+  const role = (name: string): LiveEntity[] => {
+    let found = held.get(name);
+    if (found === undefined) {
+      const spec = liveRole(face, name);
+      found = spec === undefined || states === undefined ? [] : liveRoleEntities(hass, tile, face, spec).ids.flatMap((id) => (Object.hasOwn(states, id) ? [states[id]!] : []));
+      held.set(name, found);
+    }
+    return found;
+  };
+  const areaName = (id: string) => input.home?.areas?.[id]?.name ?? undefined;
+  const area = liveTileArea(hass, tile, face);
+  const room = area === undefined ? undefined : areaName(area);
+  const box = liveBox(device === "watch", input.width, input.height, Number(tile.colSpan) || 1, Number(tile.rowSpan) || 1);
+  const label = typeof tile.customLabel === "string" && tile.customLabel.trim() !== "" ? tile.customLabel.trim() : undefined;
+  return {
+    face,
+    box,
+    name: fitted(label ?? (tileLabel(tile, states as never) || face.name), room, box),
+    icon: tileSymbol(tile) ?? face.icon,
+    entity,
+    role,
+    option: (key) => liveOptionValue(face, tile, key, entity),
+    sample: states === undefined || (own && face.with.every((one) => role(one.role).length === 0)),
+    nameOf: (one) => shortName(typeof one.attributes?.friendly_name === "string" ? one.attributes.friendly_name : one.entity_id, room),
+    areaName,
+    symbol: (name, size) => kitSymbol(input.icons, name, size),
+  };
+}
+
+/** In a tile too narrow for the whole name it goes without its room: "Bedroom
+ * Blinds" is "Blinds". */
+function fitted(name: string, room: string | undefined, box: LiveDraw["box"]): string {
+  return name.length * (box.watch ? 7.3 : 7.6) > box.w - (box.low ? (box.watch ? 90 : 120) : box.watch ? 20 : 28) ? shortName(name, room) : name;
+}
+
+/** A name without the room in front: "Kitchen Ceiling" is "Ceiling" on the
+ * kitchen's tile. */
+function shortName(name: string, room: string | undefined): string {
+  if (room === undefined || !name.toLowerCase().startsWith(`${room.toLowerCase()} `)) return name;
+  const rest = name.slice(room.length + 1).trim();
+  return rest === "" ? name : rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+export function livePicture(input: LiveStillInput): LivePicture {
+  return liveStillFor(input.face.id)(liveDraw(input));
+}
+
+/** The picture in its frame, as the element draws it: `scale` CSS pixels a
+ * point, corners of `radius` points, on graphite where the page is light. */
+export function liveStillBody(input: LiveStillInput, scale: number, radius?: number, solid = false): TemplateResult {
+  const picture = livePicture(input);
+  const root = `width:${input.width}px;height:${input.height}px;transform:scale(${scale})${radius === undefined ? "" : `;--r:${radius}px`}`;
+  return html`<div class=${`root ${input.device === "watch" ? "wx" : "ph"}${solid ? " solid" : ""}`} style=${root}>
+    <div class=${`tile k-${input.face.id}${picture.cls ? ` ${picture.cls}` : ""}`} style=${picture.vars ?? ""}>${picture.body}</div>
+  </div>`;
+}
+
+/** `<wa-live-still>`: the picture in a shadow root of its own. It fills the
+ * positioned box it is put in. */
+export class WaLiveStill extends LitElement {
+  static override properties = {
+    input: { attribute: false }, scale: { attribute: false }, radius: { attribute: false }, solid: { attribute: false },
+  };
+  static override styles = [liveKitStyles, unsafeCSS(LIVE_FAMILY_STYLES), unsafeCSS(`.root{font-family:${TILE_FONT_STACK}}`)];
+
+  declare input: LiveStillInput | undefined;
+  declare scale: number;
+  declare radius: number | undefined;
+  declare solid: boolean;
+
+  protected override render(): TemplateResult | typeof nothing {
+    return this.input === undefined ? nothing : liveStillBody(this.input, this.scale ?? 1, this.radius, this.solid === true);
+  }
+}
+
+if (typeof customElements !== "undefined" && !customElements.get("wa-live-still")) customElements.define("wa-live-still", WaLiveStill);

@@ -527,7 +527,7 @@ export function lineupGroups(library: Library, ownerId: string, kind: "watch" | 
     hidden: pick.hidden,
     picture: renderPageRowPicture({
       page: pick.entry.item as WatchPage, width: pageW, iphone, light: phoneDrawsLight(draw.hass),
-      ...(states === undefined ? {} : { states }),
+      ...(states === undefined ? {} : { states, home: draw.hass }),
       ...(draw.icons === undefined ? {} : { icons: draw.icons }),
       ...(draw.tick === undefined ? {} : { tick: draw.tick }),
       ...(draw.appVersion === undefined ? {} : { appVersion: draw.appVersion }),

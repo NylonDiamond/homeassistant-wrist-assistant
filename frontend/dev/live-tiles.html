@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live tiles</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; padding: 18px 22px; background: #0d0e10; color: #fff; font: 14px -apple-system, "Inter", sans-serif; }
+  h2 { font-size: 18px; margin: 14px 0 8px; } h2 small { color: #8b8f98; font-weight: 400; }
+  .row { display: flex; gap: 18px; align-items: flex-start; }
+  .sheet { padding: 14px; border-radius: 22px; background: radial-gradient(120% 90% at 25% 0%, #5b647857, transparent 72%), #0a0b0d; box-shadow: inset 0 0 0 1px #ffffff1c; }
+  .sheet.iphone { flex: 1.5; } .sheet.watch { flex: 1; background: #000; }
+  .sheet > b { display: block; margin-bottom: 10px; font-size: 12px; color: #8b8f98; }
+  .tiles { display: flex; flex-wrap: wrap; align-items: flex-start; }
+  figure { margin: 0; } figcaption { margin-top: 4px; font-size: 11px; color: #8b8f98; }
+  .box { position: relative; }
+</style>
+</head>
+<body><div id="app"></div><script type="module" src="dist/live-tiles.js"></script></body>
+</html>

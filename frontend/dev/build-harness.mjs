@@ -98,7 +98,7 @@ const options = {
   absWorkingDir: frontendDir,
   // The panel's own harness (`panel-harness.ts`) builds beside it: the whole
   // panel with a complication open, for looking at its styles.
-  entryPoints: { "pages-harness": "dev/pages-harness.ts", "panel-harness": "dev/panel-harness.ts" },
+  entryPoints: { "pages-harness": "dev/pages-harness.ts", "panel-harness": "dev/panel-harness.ts", "live-tiles": "dev/live-tiles.ts" },
   bundle: true,
   format: "esm",
   splitting: false,

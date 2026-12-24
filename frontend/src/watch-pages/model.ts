@@ -426,7 +426,7 @@ export const WATCH_REMOVED_TILE_TEXT = "Macros were removed. Use a Home Assistan
 
 /** "media_player" as "Media player": what a kind with no name of its own is
  * called. */
-function humanize(word: string): string {
+export function humanize(word: string): string {
   const spaced = word.replace(/_/g, " ").trim();
   return spaced === "" ? "" : spaced[0]!.toUpperCase() + spaced.slice(1);
 }

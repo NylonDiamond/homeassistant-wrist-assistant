@@ -79,6 +79,9 @@ import { type HomeMapDocument, homeMapLightsOn } from "../home-map/model.js";
 import { HOME_TILE_DEFAULT_TURN, homeTileArt, homeTileGround, homeTileLightsColor, homeTilePlanRect, homeTileTitleColor } from "../home-map/tile-art.js";
 import { watchHomeMapArtOptions, watchHomeMapDrawnFloor, watchHomeMapRoomOf, watchHomeMapTileTitle, watchHomeMapTileWords } from "./home-map-tile.js";
 import { watchPagePhoto, watchPagePhotoStyle } from "./page-photo.js";
+import { liveTileFaceIn } from "./live-home.js";
+import { isLiveTile } from "./live-tiles.js";
+import { type LiveHomeView, type LiveStillInput, liveStillFits } from "./live/still.js";
 import { WATCH_TILE_DEFAULTS, watchKindColor, watchThemeRoleColors } from "./tile-new.js";
 import { watchStateDomains, watchStylingTheme } from "./tile-styling.js";
 import { type WatchCatalog, watchLibraryTileFallbackName } from "./catalog.js";
@@ -222,6 +225,9 @@ export interface WatchPagePreviewInput {
    * (`homeMapFace`). Null when the home has none; absent while unread, when
    * a Home map tile draws its name alone. */
   homeMap?: HomeMapDocument | null;
+  /** Home Assistant's rooms and devices, from which a live tile finds what it
+   * is with. Without it only what was picked is drawn. */
+  home?: LiveHomeView | undefined;
 }
 
 /** The device a picture draws One Look's tiles for, or undefined while the
@@ -3955,6 +3961,18 @@ function tileFace(
     // on its whole cell on both devices (`SpacerTile.cornerRadius`).
     const radiusPt = previewOneLook(given) === undefined ? previewTileCornerRadius(input, width, height, 0) : watchTileCornerRadius(width, height);
     return html`<div class="wp-spacer" style=${`${box}border-radius:${radiusPt * s}px;${watchSpacerStyle(tile, s, { width, height })}`} title=${titled ? hint : nothing}>${tileUnderlay(tile, input, true, { width, height }, s, true)}</div>`;
+  }
+
+  // A live tile draws its face as a still, on both devices and in either
+  // look. One too small for it is the button it was before.
+  const live = isLiveTile(stored) ? liveTileFaceIn(stored, input.states) : undefined;
+  const on = given.phone === undefined ? "watch" : "iphone";
+  if (live !== undefined && liveStillFits(stored, live, on)) {
+    const corner = previewTileCornerRadius(input, cellWidth, cellHeight);
+    const still: LiveStillInput = { tile: stored, face: live, device: on, width, height, states: input.states, home: input.home, icons: input.icons };
+    return html`<div class="wp-tile wp-live-face" data-live=${live.id} style=${`${box}border-radius:${corner * s}px`} title=${titled ? hint : nothing}>
+      <wa-live-still .input=${still} .scale=${s} .radius=${corner} .solid=${previewLightGround(given)}></wa-live-still>
+    </div>`;
   }
 
   // A Home map tile keeps its own face, its floor's plan, on both devices

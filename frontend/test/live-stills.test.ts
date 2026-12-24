@@ -1,0 +1,103 @@
+// The live tiles' stills: every face has a drawer, what a drawer is given of
+// the home, and the light, the pattern for the rest.
+
+import { describe, expect, it } from "vitest";
+import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
+import { LIVE_FACES, type LiveFace, liveFace } from "../src/watch-pages/live-tiles.js";
+import { fillColor, kelvinRgb } from "../src/watch-pages/live/kit.js";
+import { LIVE_FAMILIES } from "../src/watch-pages/live/registry.js";
+import { lampOf } from "../src/watch-pages/live/room.js";
+import { type LiveStillInput, liveDraw, livePicture, liveStillFits } from "../src/watch-pages/live/still.js";
+import type { WatchPageTile } from "../src/watch-pages/model.js";
+import { renderWatchTileFace } from "../src/watch-pages/preview.js";
+
+/** A template as text, its values in place. */
+function text(value: unknown): string {
+  if (Array.isArray(value)) return value.map(text).join("");
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (typeof value !== "object" || value === null) return "";
+  const { strings, values } = value as { strings?: readonly string[]; values?: readonly unknown[] };
+  return strings === undefined ? "" : strings.map((s, i) => s + (i < (values?.length ?? 0) ? text(values![i]) : "")).join("");
+}
+const tile = (entityId: string, colSpan: number, rowSpan: number, extra: Record<string, unknown> = {}): WatchPageTile =>
+  ({ id: "T", entityId, gridCol: 0, gridRow: 0, colSpan, rowSpan, tileControl: "live", ...extra }) as WatchPageTile;
+const input = (face: LiveFace, t: WatchPageTile, width: number, height: number, more: Partial<LiveStillInput> = {}): LiveStillInput =>
+  ({ tile: t, face, device: "iphone", width, height, states: LIVE_STATES, home: LIVE_HOME, ...more });
+const light = liveFace("light")!;
+
+describe("the drawers", () => {
+  it("are one for every face of the table, each in one family", () => {
+    const drawn = Object.values(LIVE_FAMILIES).flatMap((family) => Object.keys(family.stills));
+    expect([...drawn].sort()).toEqual(LIVE_FACES.map((face) => face.id).sort());
+  });
+
+  it("draw every face at every size, with a home and with none", () => {
+    for (const face of LIVE_FACES) {
+      for (const device of ["iphone", "watch"] as const) {
+        for (const [cols, rows] of face.size[device].drawn) {
+          const t = tile(String(face.example.entityId), cols, rows, { live: face.example.live });
+          for (const more of [{ device }, { device, states: undefined, home: undefined }, { device, states: {}, home: {} }]) {
+            const { body, vars } = livePicture(input(face, t, cols * 16, rows * 16, more));
+            const drawn = text(body);
+            expect(drawn, `${face.id} ${device} ${cols} x ${rows}`).not.toMatch(/undefined|NaN|\[object|[–—]/);
+            expect(vars ?? "").not.toMatch(/undefined|NaN/);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe("what a drawer is given", () => {
+  it("names a tile without its room where the whole name does not fit", () => {
+    const wide = liveDraw(input(light, tile("light.ceiling", 6, 4), 175, 120));
+    expect(wide.name).toBe("Living Room Ceiling");
+    expect(liveDraw(input(light, tile("light.ceiling", 4, 6), 113, 185)).name).toBe("Ceiling");
+    expect(liveDraw(input(light, tile("light.ceiling", 4, 6, { customLabel: "My very own name" }), 113, 185)).name).toBe("My very own name");
+  });
+
+  it("is what the home has, and samples only with nothing behind it", () => {
+    const map = liveFace("map")!;
+    const own = tile("live.A", 12, 7, { live: { face: "map" } });
+    const draw = liveDraw(input(map, own, 361, 218));
+    expect(draw.role("who").map((one) => one.entity_id)).toEqual(["person.alex", "person.sam"]);
+    expect(draw.sample).toBe(false);
+    expect(liveDraw(input(map, own, 361, 218, { states: {} })).sample).toBe(true);
+    // A tile whose entity is gone says so: no sample of a light that is not there.
+    const gone = liveDraw(input(light, tile("light.nowhere", 4, 6), 113, 185));
+    expect(gone.sample).toBe(false);
+    expect(gone.entity?.state).toBe("unavailable");
+  });
+});
+
+describe("a light", () => {
+  it("is as high as it is bright, in its own color", () => {
+    expect(lampOf(LIVE_STATES["light.ceiling"])).toMatchObject({ on: true, v: 71, warm: true, slides: true });
+    expect(lampOf(LIVE_STATES["light.strip"])).toMatchObject({ warm: false, color: [170, 60, 255] });
+    expect(lampOf(LIVE_STATES["light.pantry"])).toMatchObject({ v: 100, slides: false });
+    const drawn = text(livePicture(input(light, tile("light.ceiling", 4, 6), 113, 185)).body);
+    expect(drawn).toContain("--v:71%");
+    expect(drawn).toContain('class="rail"');
+    expect(text(livePicture(input(light, tile("light.shelf", 4, 6), 113, 185)).body)).toContain("Off");
+    expect(text(livePicture(input(light, tile("light.gone", 4, 6), 113, 185)).body)).toContain("Offline");
+  });
+
+  it("has a fill deep enough for white words, and the warmth of the mock", () => {
+    expect(kelvinRgb(2700)).toEqual([255, 166, 64]);
+    const deep = fillColor(kelvinRgb(2700), 4.8).match(/\d+/g)!.map(Number);
+    expect(deep[0]!).toBeLessThan(200);
+  });
+});
+
+describe("on a page", () => {
+  const draw = (t: WatchPageTile) => text(renderWatchTileFace(t, { width: 113, height: 185 }, { page: { id: "P", items: [t] } as never, pages: [], screen: { width: 208, height: 248 }, states: LIVE_STATES as never, home: LIVE_HOME }, 16));
+  it("is the still, and the button of its entity where it is too small", () => {
+    expect(draw(tile("light.ceiling", 6, 7))).toContain("wa-live-still");
+    const small = tile("light.ceiling", 3, 3);
+    expect(liveStillFits(small, light, "watch")).toBe(false);
+    expect(draw(small)).not.toContain("wa-live-still");
+    expect(draw({ ...tile("light.ceiling", 6, 7), tileControl: undefined } as WatchPageTile)).not.toContain("wa-live-still");
+    // One with no entity has no button to be.
+    expect(draw(tile("live.A", 3, 3, { live: { face: "room" } }))).toContain("wa-live-still");
+  });
+});
