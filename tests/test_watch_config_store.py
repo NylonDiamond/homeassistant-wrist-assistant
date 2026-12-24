@@ -230,12 +230,14 @@ def _loaded_module():
             WATCH_LIBRARY_STORAGE_VERSION=1,
             WATCH_LIBRARY_COPY_STORAGE_KEY=LIBRARY_COPY_KEY,
             WATCH_LIBRARY_V2_STORAGE_KEY=OLD_LIBRARY_KEY,
+            PAGE_VERSIONS_STORAGE_KEY="wrist_assistant.page_versions",
+            PAGE_VERSIONS_STORAGE_VERSION=1,
             **TEMPLATE_CONSTS,
         )
 
         # The store's pure helpers, linked pages and then the library (which
         # imports it), loaded first so their relative imports find them.
-        for helper in ("page_links", "page_styles", "page_keys", "page_edit", "library"):
+        for helper in ("page_links", "page_styles", "page_images", "page_versions", "page_keys", "page_edit", "library"):
             helper_spec = importlib.util.spec_from_file_location(
                 f"{_PKG}.{helper}", _STORE_PATH.parent / f"{helper}.py"
             )
@@ -491,7 +493,8 @@ def test_two_owners_are_isolated_in_records_and_in_files(mod):
     _FakeStore.writes.clear()
     _put(store, OWNER, _doc("A2"), base=1, digest=HASH_3)
     # The page's library item changed too, in the library's own files.
-    assert [k for k in _FakeStore.writes if k not in (LIBRARY_KEY, LIBRARY_COPY_KEY)] == [key_a]
+    shared = (LIBRARY_KEY, LIBRARY_COPY_KEY, "wrist_assistant.page_versions")
+    assert [k for k in _FakeStore.writes if k not in shared] == [key_a]
     assert LIBRARY_KEY in _FakeStore.writes
     assert store.get(OTHER, "pages").document["pages"][0]["name"] == "B"
     assert store.get(OTHER, "pages").revision == 1

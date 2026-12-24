@@ -46,6 +46,7 @@ T3 = "DDDDDDDD-0000-4000-8000-000000000003"
 
 _OPS = (
     "pages_list", "page_get", "page_edit", "page_create", "page_copy", "page_remove",
+    "page_versions", "page_version", "page_version_restore",
     "pages_arrange", "page_tiles_make", "looks_list", "looks_save", "looks_delete",
 )
 
@@ -104,7 +105,7 @@ def env():
         sys.modules["homeassistant.helpers"].device_registry = registry
         sys.modules[f"{_PKG}.notifications"] = notif_mod
         load_into(_PKG)
-        for name in ("panel_access", "starter_page", "new_tile"):
+        for name in ("panel_access", "starter_page", "new_tile", "ready_page"):
             _load(name)
         ops = _load("page_editor_ops")
 
@@ -314,6 +315,9 @@ _ASKS: dict[str, dict] = {
     "page_remove": {"page_id": NEWER},
     "pages_arrange": {"hide": [NEWER]},
     "page_tiles_make": {"entity_ids": ["light.a"]},
+    "page_versions": {"page_id": NEWER},
+    "page_version": {"page_id": NEWER, "id": "A"},
+    "page_version_restore": {"page_id": NEWER, "id": "A"},
 }
 
 
@@ -568,6 +572,70 @@ def test_a_complication_that_opened_a_page_that_is_gone_opens_nothing() -> None:
             {"kind": "list", "payload": {"template": [{"kind": "tap", "payload": nothing}]}},
         ],
     }
+
+
+# ── earlier versions ─────────────────────────────────────────────────────
+
+
+def test_going_back_to_an_earlier_version_and_undoing_it(env) -> None:
+    where = {"owner_watch_id": WATCH, "page_id": DEN}
+    assert _ok(env, "page_versions", **where)["versions"] == []
+    first = _ok(env, "page_get", **where)["page"]
+    for value, was in (("#111111", None), ("#222222", "#111111")):
+        _ok(env, "page_edit", **_edit(env, **_color(value, was)))
+    [version] = _ok(env, "page_versions", **where)["versions"]
+    assert set(version) == {"id", "until", "by"} and version["by"] == "Alice's iPhone"
+    assert _ok(env, "page_version", id=version["id"].lower(), **where)["page"] == first
+    revision = env.store.get(WATCH_2, "pages").revision
+    body = _ok(env, "page_version_restore", id=version["id"], **where)
+    assert set(body) == {"ok", "revision", "page", "undo", "pages_revision"}
+    assert body["page"] == first and body["revision"] == 4
+    assert env.store.get(WATCH_2, "pages").revision == revision + 1, "every device that has it"
+    # The version that is the page now is not offered; the one it replaced is.
+    assert [held["id"] for held in _ok(env, "page_versions", **where)["versions"]] == [body["undo"]]
+    # A lost answer asked again changes nothing.
+    again = _ok(env, "page_version_restore", id=version["id"], **where)
+    assert again["undo"] is None and again["revision"] == 4
+    back = _ok(env, "page_version_restore", id=body["undo"], **where)
+    assert back["page"]["items"][0]["color"] == "#222222"
+
+
+def test_the_panels_change_has_no_name_and_who_may_go_back(env) -> None:
+    env.store.library_edit_page(DEN, {"edit_id": "P", "base_revision": 1, **_color("#111111")}, writer="panel:alice")
+    where = {"owner_watch_id": WATCH, "page_id": DEN}
+    [version] = _ok(env, "page_versions", **where)["versions"]
+    assert version["by"] is None
+    assert _refused(env, "page_version", id="gone", **where) == (404, "not_found")
+    assert _refused(env, "page_version_restore", id=5, **where) == (404, "not_found")
+    assert _refused(env, "page_versions", page_id=NEWER) == (404, "not_found")
+    env.store.library_pick(BOBS, "pages", DEN, on=True)
+    assert _refused(env, "page_version_restore", id=version["id"], **where) == (409, "shared_with_others")
+    assert _ok(env, "page_version", id=version["id"], **where)["page"]["name"] == "Den"
+
+
+@pytest.mark.parametrize(("owner", "kind"), [(WATCH, "watch"), (None, "iphone")])
+def test_a_page_home_assistant_lays_out(env, monkeypatch, owner: str | None, kind: str) -> None:
+    asked = []
+
+    def build(_hass, *args, **more):
+        asked.append((args[0], more["area_id"], more["device_kind"]))
+        return {"id": args[1], "name": more["name"], "items": [_tile(T1, "light.a")]}
+
+    monkeypatch.setattr(env.ops, "build_ready_page", build)
+    where = {} if owner is None else {"owner_watch_id": owner}
+    ask = {"page_id": NEW, "name": "Kitchen", "ready": {"kind": "room", "area_id": "kitchen"}, **where}
+    assert _ok(env, "page_create", **ask)["already"] is False
+    assert asked == [("room", "kitchen", kind)]
+    assert _held(env, owner or PHONE, NEW)["items"][0]["entityId"] == "light.a"
+    assert _ok(env, "page_create", **ask)["already"] is True
+    assert _refused(env, "page_create", **{**ask, "page": {}}) == (400, "invalid")
+    assert _refused(env, "page_create", **{**ask, "ready": "room"}) == (400, "invalid")
+
+    def nothing(*_args, **_more):
+        raise env.ops.ReadyPageError("empty", "Kitchen has nothing to show")
+
+    monkeypatch.setattr(env.ops, "build_ready_page", nothing)
+    assert _refused(env, "page_create", **{**ask, "page_id": T3}) == (409, "empty")
 
 
 # ── new tiles and looks ──────────────────────────────────────────────────

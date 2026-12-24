@@ -997,6 +997,7 @@ def test_diagnostics_count_the_library_and_name_nothing(env) -> None:
         "pages": 2,
         "pages_for": {"watch": 2, "iphone": 0},
         "split": False,
+        "earlier_versions": {"versions": 0, "chars": 0},
         "status_pages": 0,
         "menus": 0,
         "devices": 2,

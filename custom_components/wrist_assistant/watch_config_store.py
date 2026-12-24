@@ -271,6 +271,7 @@ from .library import (
     stored_item_id,
     to_own_kind,
     validate_library,
+    without_lost_links,
 )
 from .library import clear_menus as library_clear_menus
 from .library import forget as library_forget
@@ -291,6 +292,7 @@ from .page_links import (
 from .page_edit import EditError, EditResult, apply_edit, read_edit, read_new_page
 from .page_keys import is_uuid
 from .page_styles import STYLES_KEY, StylesError, check_styles, layer_values
+from .page_versions import PageVersions
 
 # The kinds still linked copy by copy (page_links.py): only the voice
 # settings. Pages, status pages and menus live in the library.
@@ -1870,6 +1872,8 @@ class WatchConfigStore:
         self._library_copy_file: Store = _CheckedStore(
             hass, WATCH_LIBRARY_STORAGE_VERSION, WATCH_LIBRARY_COPY_STORAGE_KEY
         )
+        # How the library's pages were before each editing session.
+        self._versions = PageVersions(hass)
         self._library_failed = False
         self._library_save_pending = False
         self._library_copy_pending = False
@@ -2050,6 +2054,7 @@ class WatchConfigStore:
         # After the floor is written, so every record the library rewrites
         # gets a revision above it.
         await self._async_load_library()
+        await self._versions.async_load(self._library["pages"])
         await self._async_mark_split()
         self._drop_old_tile_designs()
         _LOGGER.debug(
@@ -2644,7 +2649,9 @@ class WatchConfigStore:
             self._serialize_library_copy, _LIBRARY_COPY_SECONDS
         )
 
-    def _set_library(self, library: dict[str, Any]) -> None:
+    def _set_library(
+        self, library: dict[str, Any], writer: str = WATCH_CONFIG_PANEL_WRITER
+    ) -> None:
         if library == self._library:
             return
         before, self._library = self._library, library
@@ -2656,9 +2663,12 @@ class WatchConfigStore:
                 if was == now:
                     continue
                 if kind == "pages":
-                    self._follow_tiles(
-                        item_id, was, now, before[kind].get(item_id), library[kind].get(item_id)
-                    )
+                    old, new = before[kind].get(item_id), library[kind].get(item_id)
+                    self._follow_tiles(item_id, was, now, old, new)
+                    if new is None:
+                        self._versions.forget(item_id)
+                    elif old is not None and old != new:
+                        self._versions.changed(item_id, old, writer)
                 self._notify_library(WatchLibraryChange(kind, item_id, now))
 
     def _follow_tiles(
@@ -2833,7 +2843,7 @@ class WatchConfigStore:
             for owner, kind, document in writes:
                 self._check_owner_kind(owner, kind)
                 validate_document(kind, document)
-        self._set_library(library)
+        self._set_library(library, updated_by if editor is None else editor[0])
         written: list[tuple[str, str]] = []
         failed: list[str] = []
         for owner, kind, document in writes:
@@ -3079,6 +3089,7 @@ class WatchConfigStore:
             await self._library_file.async_save(self._serialize_library())
         if self._library_copy_pending:
             await self._library_copy_file.async_save(self._serialize_library_copy())
+        await self._versions.async_shutdown()
 
     def _remove_owner_file(self, owner_watch_id: str) -> None:
         """Delete one owner's file, from a synchronous caller.
@@ -3106,6 +3117,7 @@ class WatchConfigStore:
         await self._library_file.async_remove()
         await self._library_copy_file.async_remove()
         await self._old_library_file.async_remove()
+        await self._versions.async_remove()
         self._library = empty_library()
 
     # ── change notification ────────────────────────────────────────────
@@ -4876,6 +4888,58 @@ class WatchConfigStore:
             **copy.deepcopy(self._edits[remembered]),
         }
 
+    # ── earlier versions of a page (page_versions.py) ───────────────────
+
+    def library_page_versions(self, item_id: Any) -> list[dict[str, Any]]:
+        """How a page was before each editing session, the newest first:
+        ``{"id", "until": <seconds>, "by": <a device's id, or "panel">}``.
+        ``until`` is when it was changed and ``by`` who did that. One that is
+        the page as it is now is left out. Refused ``not_found`` for a page the
+        library does not hold."""
+        self._check_library()
+        _kind, stored = self._library_item_id("pages", item_id)
+        return self._versions.list(stored, self._library["pages"][stored])
+
+    def library_page_version(self, item_id: Any, version_id: Any) -> dict[str, Any]:
+        """One earlier version of a page, ``styles`` and ``own`` included, but
+        for tiles that open a page the home has no more. Refused ``not_found``."""
+        self._check_library()
+        _kind, stored = self._library_item_id("pages", item_id)
+        page = self._versions.page(stored, version_id)
+        if page is None:
+            raise WatchConfigNotFoundError("that version of the page is not kept any more")
+        return without_lost_links(self._library, stored, page)
+
+    def library_restore_page(
+        self, item_id: Any, version_id: Any, *, writer: str, updated_by: str = WATCH_CONFIG_PANEL_WRITER
+    ) -> dict[str, Any]:
+        """Make a page what it was in one of its versions, for every device
+        that has it. The page as it is now is filed first, so going back can
+        be undone: ``undo`` is its version, None when nothing changed. Asked
+        again it changes nothing. Refused ``not_found``, and ``invalid`` for a
+        page a device could not take. Returns ``{"revision", "page", "undo"}``."""
+        page = self.library_page_version(item_id, version_id)
+        _kind, stored = self._library_item_id("pages", item_id)
+        now = self._library["pages"][stored]
+        validate_document("pages", {"schemaVersion": 1, "pages": [page]})
+        try:
+            change = replace_item(
+                self._library, "pages", stored, page, knows_kinds=True, knows_styles=True
+            )
+        except LibraryError as err:
+            raise WatchConfigValidationError(err.message) from err
+        undo = None
+        if change.library["pages"][stored] != now:
+            self._versions.end_session(stored)
+            self._apply_library(change.library, updated_by, strict=True, editor=(writer, stored))
+            undo = self._versions.id_of(stored, now)
+            _LOGGER.info("Put page %s back to an earlier version", stored)
+        return {
+            "revision": item_revision(self._library, "pages", stored),
+            "page": copy.deepcopy(self._library["pages"][stored]),
+            "undo": undo,
+        }
+
     def _check_edited(self, item_id: str, result: EditResult, *, styles: bool) -> None:
         """The guard a panel save meets (:func:`validate_document` with
         ``check_items``), for the tiles an edit changed or added and, with
@@ -5745,6 +5809,7 @@ class WatchConfigStore:
             },
             # Made from the file of a build whose pages were for both kinds.
             "split": "split_from" in lib,
+            "earlier_versions": self._versions.diagnostics(),
             "status_pages": len(lib["status_pages"]),
             "menus": len(lib["menus"]),
             "devices": len(lib["picks"]),
@@ -5758,9 +5823,9 @@ class WatchConfigStore:
         """:meth:`history_documents` of the pages, plus the library's pages
         as one more document under the key ``""`` (never an owner id), so
         the page photo sweep keeps a photo that only a library page no
-        device picks names."""
+        device picks names, or an earlier version of one."""
         found, complete = self.history_documents("pages")
-        pages = list(self._library["pages"].values())
+        pages = [*self._library["pages"].values(), *self._versions.photo_pages()]
         if pages:
             found = {**found, "": [{"pages": pages}]}
         return found, complete and not self._library_failed

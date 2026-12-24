@@ -49,6 +49,23 @@ def test_an_edit_and_its_answer(ctx) -> None:  # noqa: F811 (the imported fixtur
     assert _ok(ctx, ctx.ws.ws_library_page_edit, ROOT, **named)["page"]["name"] == "Lamps"
 
 
+def test_earlier_versions(ctx) -> None:  # noqa: F811
+    _ok(ctx, ctx.ws.ws_library_page_edit, ALICE, **_add())
+    [version] = _ok(ctx, ctx.ws.ws_library_page_versions, ALICE, item_id=LIGHTS)["versions"]
+    assert version["by"] is None
+    ask = {"item_id": LIGHTS, "version_id": version["id"]}
+    assert _ok(ctx, ctx.ws.ws_library_page_version, ALICE, **ask)["page"]["items"] == []
+    for command in ("ws_library_page_version", "ws_library_page_restore"):
+        assert _codes(ctx, getattr(ctx.ws, command), BOB, **ask) == ["unauthorized"]
+        assert _codes(ctx, getattr(ctx.ws, command), ALICE, **{**ask, "version_id": "x"}) == ["not_found"]
+    assert _codes(ctx, ctx.ws.ws_library_page_versions, BOB, item_id=LIGHTS) == ["unauthorized"]
+    reply = _ok(ctx, ctx.ws.ws_library_page_restore, ALICE, **ask)
+    assert set(reply) == {"revision", "page", "undo", "template_budget"}
+    assert reply["page"]["items"] == [] and reply["revision"] == 3
+    back = _ok(ctx, ctx.ws.ws_library_page_restore, ALICE, item_id=LIGHTS, version_id=reply["undo"])
+    assert back["page"]["items"][0]["entityId"] == "light.a"
+
+
 def test_who_may_edit_a_page(ctx) -> None:  # noqa: F811
     """Every device that has it must be the caller's, as for a save."""
     assert _codes(ctx, ctx.ws.ws_library_page_edit, BOB, **_add()) == ["unauthorized"]
@@ -124,10 +141,14 @@ def test_setup_follows_and_lets_go_of_the_library() -> None:
     setup = (Path(__file__).resolve().parents[1] / "custom_components/wrist_assistant/__init__.py").read_text()
     assert "listener_relay(hass, WATCH_LIBRARY).follow(watch_config_store)" in setup
     assert "listener_relay(hass, WATCH_LIBRARY).release()" in setup
-    assert "register_capability(PAGE_EDIT_CAPABILITY)" in setup
+    for name in ("PAGE_EDIT", "PAGE_VERSIONS", "PAGE_CREATE_READY"):
+        assert f"register_capability({name}_CAPABILITY)" in setup
 
 
-@pytest.mark.parametrize("command", ["ws_library_page_edit", "ws_library_subscribe"])
+@pytest.mark.parametrize("command", [
+    "ws_library_page_edit", "ws_library_subscribe", "ws_library_page_versions", "ws_library_page_version",
+    "ws_library_page_restore",
+])
 def test_registered(command: str) -> None:
     from pathlib import Path
 

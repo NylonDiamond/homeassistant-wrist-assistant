@@ -194,6 +194,10 @@ PARTS_STORAGE_VERSION = 1
 # the first save, like the parts.
 LOOKS_STORAGE_KEY = "wrist_assistant.looks"
 LOOKS_STORAGE_VERSION = 1
+# Earlier versions of the library's pages (page_versions.py). Written on the
+# first change of a page.
+PAGE_VERSIONS_STORAGE_KEY = "wrist_assistant.page_versions"
+PAGE_VERSIONS_STORAGE_VERSION = 1
 # Card previews: the index of the PNG each Browse card shows, one per record,
 # with the pictures themselves in a folder of their own beside it.
 CARD_PREVIEW_STORAGE_KEY = "wrist_assistant.card_previews"
@@ -590,6 +594,12 @@ PAGE_KINDS_CAPABILITY = "page_kinds"
 # `looks_save` and `looks_delete`, for the iPhone's own pages and those of its
 # user's watches (app repo docs/page_editor_plan_2026-12.md, section 4).
 PAGE_EDIT_CAPABILITY = "page_edit"
+# Earlier versions of a page: the signed ops `page_versions`, `page_version`
+# and `page_version_restore` (page_versions.py, section 10 of that plan).
+PAGE_VERSIONS_CAPABILITY = "page_versions"
+# `page_create` takes `ready`, a Room or a Music page, for the iPhone's own
+# pages and those of its user's watches.
+PAGE_CREATE_READY_CAPABILITY = "page_create_ready"
 # Each Home Assistant user's client certificate for an mTLS proxy (step 4 of
 # the phone watch link removal), see client_certificate_store.py: the .p12
 # bytes, its password, its fingerprint and a revision per user. A private

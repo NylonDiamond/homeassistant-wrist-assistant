@@ -109,6 +109,8 @@ def _loaded():
         _load("const")
         page_links = _load("page_links")
         _load("page_styles")
+        _load("page_images")
+        _load("page_versions")
         _load("page_keys")
         _load("page_edit")
         library = _load("library")

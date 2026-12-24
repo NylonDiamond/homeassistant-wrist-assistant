@@ -3293,6 +3293,46 @@ def _drop_tiles(page: dict[str, Any], prefixes: Iterable[str], key: str) -> None
     page["items"] = [t for t in tiles if not opens(t)]
 
 
+def without_lost_links(
+    library: Mapping[str, Any], item_id: str, page: Mapping[str, Any]
+) -> dict[str, Any]:
+    """An earlier version of the page ``item_id``, less the tiles that open a
+    page or a status page the home has no more. A link the page has now too
+    stays, whatever it opens."""
+    kind = device_kind_of_item(library, item_id)
+    there = {
+        prefix: {
+            _key(other["id"])
+            for held_id, other in library["pages"].items()
+            if device_kind_of_item(library, held_id) == kind
+        }
+        for prefix in _PAGE_TILE_KINDS
+    }
+    there[_STATUS_TILE_KIND] = {_key(other["id"]) for other in library["status_pages"].values()}
+    items = library["pages"][item_id].get("items")
+    held = {
+        str(tile.get("entityId")).casefold()
+        for tile in (items if isinstance(items, list) else [])
+        if isinstance(tile, dict)
+    }
+
+    def lost(tile: Any) -> bool:
+        entity_id = tile.get("entityId") if isinstance(tile, dict) else None
+        if not isinstance(entity_id, str):
+            return False
+        prefix, _dot, target = entity_id.partition(".")
+        return (
+            prefix in there
+            and _key(target) not in there[prefix]
+            and entity_id.casefold() not in held
+        )
+
+    out = dict(page)
+    if isinstance(out.get("items"), list):
+        out["items"] = [tile for tile in out["items"] if not lost(tile)]
+    return out
+
+
 def copy_picks(
     library: Mapping[str, Any], from_owner: str, to_owner: str, kinds: Iterable[str]
 ) -> Change:

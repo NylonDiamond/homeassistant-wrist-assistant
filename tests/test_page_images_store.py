@@ -109,6 +109,7 @@ def loaded_package():
         store_mod = _load_into_pkg("page_images_store")
         _load_into_pkg("page_links")
         _load_into_pkg("page_styles")
+        _load_into_pkg("page_versions")
         _load_into_pkg("page_keys")
         _load_into_pkg("page_edit")
         _load_into_pkg("library")

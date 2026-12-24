@@ -135,6 +135,9 @@ _OWNER = {
         "ws_library_item": "_may_take_item",
         "ws_library_item_save": "_may_change_item",
         "ws_library_page_edit": "_may_change_item",
+        "ws_library_page_versions": "_may_take_item",
+        "ws_library_page_version": "_may_take_item",
+        "ws_library_page_restore": "_may_change_item",
         # The iPhone app's live line: hands out nothing but revision numbers.
         "ws_watch_config_subscribe": "_may_follow_owner",
     },

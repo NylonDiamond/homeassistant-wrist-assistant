@@ -20,12 +20,16 @@ page_get       page_id, since_revision?         page, revision, device_kind,
 page_edit      page_id, edit_id, base_revision, revision, page, clashes, gone,
                page?, styles?, tiles?, add?,    kept, pages_revision
                remove? (:mod:`page_edit`)
-page_create    page_id, name, page?             page_id, revision, already,
+page_create    page_id, name, page? | ready?    page_id, revision, already,
                                                 pages_revision
 page_copy      page_id, new_page_id, name?,     page_id, revision, already,
                to_owner_watch_id? | to_self?    left_out, pages_revision
 page_remove    page_id, if_revision?            pages_revision
 pages_arrange  order?, hide?, show?             pages_revision
+page_versions  page_id                          versions: [{id, until, by}]
+page_version   page_id, id                      page
+page_version_restore page_id, id                revision, page, undo,
+                                                pages_revision
 page_tiles_make entity_ids, page_id?, theme?,   tiles, with a size, no place
                gradient?
 looks_list                                      looks: [{id, name, arrange}]
@@ -36,6 +40,16 @@ looks_delete   id                               looks
 ``revision`` is the page's own, ``pages_revision`` that of this iPhone's pages
 record, 0 for none. Asked again with the id the iPhone made (an edit, a new
 page, a copy), nothing is done twice.
+
+``ready`` is a page Home Assistant lays out (:mod:`ready_page`, capability
+``page_create_ready``): ``{"kind": "room", "area_id"}`` or ``{"kind": "music",
+"entity_ids"}``. ``unknown_room`` and ``empty`` 409 are its refusals.
+
+``versions`` are how a page was before each editing session
+(``page_versions.py``, capability ``page_versions``), the newest first:
+``until`` in seconds is when it was changed, ``by`` the name of the device that did
+that, null for Home Assistant's own editor. ``undo`` is the version that takes a
+restore back, null when it changed nothing.
 
 A refusal is ``{"ok": false, "error", "reason", "message"}`` with nothing
 written: ``not_an_iphone`` and ``not_yours`` 403, ``not_found`` 404,
@@ -61,6 +75,7 @@ from .looks_store import LooksStoreError
 from .new_tile import DEFAULT_THEME, NewTileError, make_tiles
 from .notifications import is_iphone_entry, phone_watch_ids
 from .panel_access import device_may_take_item, owners_of_others
+from .ready_page import ReadyPageError, build_ready_page
 from .watch_config_store import WatchConfigStoreError
 
 _STATUS = {
@@ -71,6 +86,8 @@ _STATUS = {
     "no_pages_record": 409,
     "awaiting_move": 409,
     "changed": 409,
+    "unknown_room": 409,
+    "empty": 409,
     "invalid": 400,
     "unavailable": 503,
 }
@@ -164,6 +181,8 @@ def _op(run: Callable[[_Call], dict[str, Any]], *, looks: bool = False) -> Calla
             return _refusal(ctx, err.code, err.message)
         except NewTileError as err:
             return _refusal(ctx, "invalid", str(err))
+        except ReadyPageError as err:
+            return _refusal(ctx, err.code, err.message)
         return ctx.signed_json({"ok": True, **reply})
 
     handler.__name__ = f"op{run.__name__}"
@@ -234,14 +253,67 @@ def _page_edit(call: _Call) -> dict[str, Any]:
     return call.with_pages_revision(result)
 
 
+def _page_versions(call: _Call) -> dict[str, Any]:
+    """How a page was before each editing session, the newest first."""
+    held = call.store.device_page(call.owner, call.field("page_id"))
+    return {
+        "versions": [
+            {
+                "id": version["id"],
+                "until": version["until"],
+                "by": None if version["by"] == "panel" else call.names([version["by"]])[0],
+            }
+            for version in call.store.library_page_versions(held["item_id"])
+        ]
+    }
+
+
+def _page_version(call: _Call) -> dict[str, Any]:
+    """One earlier version, for its picture."""
+    held = call.store.device_page(call.owner, call.field("page_id"))
+    return {"page": call.store.library_page_version(held["item_id"], call.field("id"))}
+
+
+def _page_version_restore(call: _Call) -> dict[str, Any]:
+    """A page as it was in one of its versions, on every device that has it,
+    so it is refused where an edit is."""
+    held = call.store.device_page(call.owner, call.field("page_id"))
+    if others := call.others(held["owners"]):
+        raise _Refused(
+            "shared_with_others",
+            "Somebody else has this page too.",
+            owners=call.names(others),
+        )
+    return call.with_pages_revision(
+        call.store.library_restore_page(
+            held["item_id"], call.field("id"), writer=call.phone, updated_by=call.phone
+        )
+    )
+
+
 def _page_create(call: _Call) -> dict[str, Any]:
-    """A new page, last on the device."""
+    """A new page, last on the device: empty, with the content of ``page``, or
+    one Home Assistant lays out for it (``ready``)."""
+    page_id, page = call.field("page_id"), call.field("page")
+    if (ready := call.field("ready")) is not None:
+        if page is not None or not isinstance(ready, dict) or not isinstance(page_id, str):
+            raise _Refused("invalid", "ready must be an object, without a page")
+        page = build_ready_page(
+            call.ctx.hass,
+            ready.get("kind"),
+            page_id,
+            new_item_id,
+            name=call.field("name"),
+            area_id=ready.get("area_id"),
+            entity_ids=ready.get("entity_ids"),
+            device_kind="iphone" if call.owner == call.phone else "watch",
+        )
     return call.with_pages_revision(
         call.store.device_page_create(
             call.owner,
-            call.field("page_id"),
+            page_id,
             call.field("name"),
-            call.field("page"),
+            page,
             updated_by=call.phone,
             may_take=call.may_take,
         )
@@ -346,6 +418,9 @@ def _looks_delete(call: _Call) -> dict[str, Any]:
 op_pages_list = _op(_pages_list)
 op_page_get = _op(_page_get)
 op_page_edit = _op(_page_edit)
+op_page_versions = _op(_page_versions)
+op_page_version = _op(_page_version)
+op_page_version_restore = _op(_page_version_restore)
 op_page_create = _op(_page_create)
 op_page_copy = _op(_page_copy)
 op_page_remove = _op(_page_remove)

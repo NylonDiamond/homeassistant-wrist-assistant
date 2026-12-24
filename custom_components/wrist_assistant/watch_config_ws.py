@@ -59,6 +59,9 @@ Commands:
     wrist_assistant/library/fork_page           {item_id, owner_ids, name?}
     wrist_assistant/library/copy_to_kind        {item_id, device_kind, name?,
                                                  owner_ids?}
+    wrist_assistant/library/page/versions       {item_id}
+    wrist_assistant/library/page/version        {item_id, version_id}
+    wrist_assistant/library/page/restore        {item_id, version_id}
     wrist_assistant/library/looks               {}
     wrist_assistant/library/looks/save          {name?, arrange}
     wrist_assistant/library/looks/delete        {look_id}
@@ -169,6 +172,9 @@ _CMD_LIBRARY_SUMMARY = f"{DOMAIN}/library/summary"
 _CMD_LIBRARY_ITEM = f"{DOMAIN}/library/item"
 _CMD_LIBRARY_ITEM_SAVE = f"{DOMAIN}/library/item/save"
 _CMD_LIBRARY_PAGE_EDIT = f"{DOMAIN}/library/page/edit"
+_CMD_LIBRARY_PAGE_VERSIONS = f"{DOMAIN}/library/page/versions"
+_CMD_LIBRARY_PAGE_VERSION = f"{DOMAIN}/library/page/version"
+_CMD_LIBRARY_PAGE_RESTORE = f"{DOMAIN}/library/page/restore"
 _CMD_LIBRARY_SUBSCRIBE = f"{DOMAIN}/library/subscribe"
 _CMD_LIBRARY_ITEM_CREATE = f"{DOMAIN}/library/item/create"
 _CMD_READY_PAGE_BUILD = f"{DOMAIN}/ready_page/build"
@@ -286,6 +292,9 @@ def async_register_watch_config_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_library_looks)
     websocket_api.async_register_command(hass, ws_library_looks_save)
     websocket_api.async_register_command(hass, ws_library_looks_delete)
+    websocket_api.async_register_command(hass, ws_library_page_versions)
+    websocket_api.async_register_command(hass, ws_library_page_version)
+    websocket_api.async_register_command(hass, ws_library_page_restore)
 
 
 @websocket_api.websocket_command(
@@ -1322,6 +1331,115 @@ def ws_library_page_edit(
     user_id = getattr(getattr(connection, "user", None), "id", None)
     try:
         result = store.library_edit_page(msg["item_id"], msg, writer=f"panel:{user_id}")
+    except WatchConfigStoreError as err:
+        connection.send_error(msg["id"], err.code, err.message)
+        return
+    budget = template_budget_reply({"schemaVersion": 1, "pages": [result["page"]]}, "page")
+    connection.send_result(msg["id"], {**result, "template_budget": budget})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): _CMD_LIBRARY_PAGE_VERSIONS, vol.Required("item_id"): str}
+)
+@callback
+def ws_library_page_versions(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """How a page was before each editing session (``page_versions.py``).
+
+    Request: {item_id}
+    Result:  {"versions": [{"id", "until": <seconds>, "by": <name> | null}]},
+             the newest first
+
+    ``until`` is when the page was changed from this, and ``by`` the device
+    that did that, null for this panel. Whoever may read the page may read
+    them. Refused ``not_found`` and ``unauthorized`` as ``library/item`` is.
+    """
+    store = _store(hass)
+    if store is None:
+        connection.send_error(msg["id"], "unavailable", "integration not ready")
+        return
+    if not _may_take_item(hass, connection, msg, store, "pages", msg["item_id"]):
+        return
+    try:
+        versions = store.library_page_versions(msg["item_id"])
+    except WatchConfigStoreError as err:
+        connection.send_error(msg["id"], err.code, err.message)
+        return
+    secrets = getattr(hass.data.get(DOMAIN), "widget_secret_store", None)
+    registry = dr.async_get(hass)
+
+    def name(by: str) -> str | None:
+        if by == "panel":
+            return None
+        return paired_device_name(registry, secrets.get(by) if secrets is not None else None, by)
+
+    connection.send_result(
+        msg["id"], {"versions": [{**held, "by": name(held["by"])} for held in versions]}
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): _CMD_LIBRARY_PAGE_VERSION,
+        vol.Required("item_id"): str,
+        vol.Required("version_id"): str,
+    }
+)
+@callback
+def ws_library_page_version(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """One earlier version of a page, for its picture.
+
+    Request: {item_id, version_id}
+    Result:  {"page": <the page as the library held it>}
+    """
+    store = _store(hass)
+    if store is None:
+        connection.send_error(msg["id"], "unavailable", "integration not ready")
+        return
+    if not _may_take_item(hass, connection, msg, store, "pages", msg["item_id"]):
+        return
+    try:
+        page = store.library_page_version(msg["item_id"], msg["version_id"])
+    except WatchConfigStoreError as err:
+        connection.send_error(msg["id"], err.code, err.message)
+        return
+    connection.send_result(msg["id"], {"page": page})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): _CMD_LIBRARY_PAGE_RESTORE,
+        vol.Required("item_id"): str,
+        vol.Required("version_id"): str,
+    }
+)
+@callback
+def ws_library_page_restore(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Make a page what it was in one of its versions.
+
+    Request: {item_id, version_id}
+    Result:  {"revision", "page", "undo": <version id> | null,
+              "template_budget": {...}}
+
+    The page as it was until now is a version too, named by ``undo``, which is null
+    when nothing changed. Refused as ``library/page/edit`` is.
+    """
+    store = _store(hass)
+    if store is None:
+        connection.send_error(msg["id"], "unavailable", "integration not ready")
+        return
+    if not _may_change_item(hass, connection, msg, store, "pages", msg["item_id"]):
+        return
+    user_id = getattr(getattr(connection, "user", None), "id", None)
+    try:
+        result = store.library_restore_page(
+            msg["item_id"], msg["version_id"], writer=f"panel:{user_id}"
+        )
     except WatchConfigStoreError as err:
         connection.send_error(msg["id"], err.code, err.message)
         return

@@ -1298,6 +1298,8 @@ def _watch_config_store(
     const = _load_into_test_pkg("const")
     _load_into_test_pkg("page_links")
     _load_into_test_pkg("page_styles")
+    _load_into_test_pkg("page_images")
+    _load_into_test_pkg("page_versions")
     _load_into_test_pkg("page_keys")
     _load_into_test_pkg("page_edit")
     _load_into_test_pkg("library")

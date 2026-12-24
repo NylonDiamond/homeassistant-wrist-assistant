@@ -194,6 +194,8 @@ def _loaded_modules():
             WATCH_LIBRARY_STORAGE_KEY="wrist_assistant.library_v3",
             WATCH_LIBRARY_STORAGE_VERSION=1,
             WATCH_LIBRARY_COPY_STORAGE_KEY="wrist_assistant.library_v3_copy",
+            PAGE_VERSIONS_STORAGE_KEY="wrist_assistant.page_versions",
+            PAGE_VERSIONS_STORAGE_VERSION=1,
             LOOKS_STORAGE_KEY="wrist_assistant.looks",
             LOOKS_STORAGE_VERSION=1,
             WATCH_LIBRARY_V2_STORAGE_KEY="wrist_assistant.library",
@@ -255,6 +257,8 @@ def _loaded_modules():
         # behind is asserted below.
         _load("page_links")
         _load("page_styles")
+        _load("page_images")
+        _load("page_versions")
         _load("page_keys")
         _load("page_edit")
         _load("library")

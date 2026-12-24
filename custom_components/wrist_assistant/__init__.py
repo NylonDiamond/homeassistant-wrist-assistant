@@ -73,7 +73,9 @@ from .const import (
     HOME_MAP_CAPABILITY,
     HOME_MAP_PAGE_ADD_CAPABILITY,
     READY_PAGES_CAPABILITY,
+    PAGE_CREATE_READY_CAPABILITY,
     PAGE_EDIT_CAPABILITY,
+    PAGE_VERSIONS_CAPABILITY,
     PAGE_KINDS_CAPABILITY,
     HOME_MAP_SCANS_CAPABILITY,
     HTTP_ACTIONS_CAPABILITY,
@@ -1383,6 +1385,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # Tells an iPhone it can edit its pages, and its watches' pages, key by
     # key through the signed page ops (pages_list, page_get, page_edit, ...).
     coordinator.register_capability(PAGE_EDIT_CAPABILITY)
+    coordinator.register_capability(PAGE_VERSIONS_CAPABILITY)
+    coordinator.register_capability(PAGE_CREATE_READY_CAPABILITY)
     # Each user's client certificate (client_certificate_store.py): the
     # signed client_certificate_put, client_certificate_get and
     # client_certificate_delete ops and `client_certificate` on the delta
