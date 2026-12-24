@@ -1545,6 +1545,8 @@ function partBody(host: TileSettingsHost, part: TileInspectorPart, extras: TileS
       // The icon or the photo, never both, and the switch between them right
       // beside it (a rule's style holds no photo).
       if (host.domainStyle === true) return renderIconGlyph(host, true);
+      // A live tile draws its symbol alone.
+      if (isLiveTile(host.tile)) return renderIconGlyph(host, true);
       return html`<div class="ts-top-src">${renderIconSource(host)}</div>${iconPhotoShown(host) ? html`<div class="ts-top-photo">${renderIconPhoto(host)}</div>` : renderIconGlyph(host, true)}`;
     case "iconLook": {
       // State icons and colors are per state of one entity: one tile's.
@@ -4509,7 +4511,7 @@ export function setLookState(host: TileSettingsHost, state: string | undefined):
  * draws no pictures for them, with several tiles picked, for a rule's style
  * and for a kind with no states. */
 export function lookStatesOf(host: TileSettingsHost, extras: TileSettingsExtras): LookStates | undefined {
-  if (extras.lookStates === undefined || host.picked !== undefined || host.domainStyle === true) return undefined;
+  if (extras.lookStates === undefined || host.picked !== undefined || host.domainStyle === true || isLiveTile(host.tile)) return undefined;
   const card = stateIconsCard(host);
   if (card === undefined) return undefined;
   const on = card.any || host.uiState.get(lookStatesKey(host, "on")) === true;

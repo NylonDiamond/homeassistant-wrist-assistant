@@ -119,19 +119,19 @@ function renderRole(host: TileSettingsHost, face: LiveFace, role: LiveRole): Tem
   });
   const back = picked ? linkButton(LIVE_WORDS.itself, role.find[0] === "ask" ? "Take it off again" : "Let the tile find it again", () => set(null)) : nothing;
   const says = picked ? nothing
-    : byEnergy ? html`<div class="hint lv-found">${LIVE_WORDS.energy}</div>`
-    : ids.length > 0 ? html`<div class="hint lv-found"><b>${LIVE_WORDS.found}</b>${role.many ? html` ${liveNames(ids.map((id) => nameOf(host, id)))}` : nothing}</div>`
-    : role.needed ? html`<div class="hint warn lv-found" role="status">${LIVE_WORDS.needed}</div>`
+    : byEnergy ? html`<div class="hint keep lv-found">${LIVE_WORDS.energy}</div>`
+    : ids.length > 0 ? html`<div class="hint keep lv-found"><b>${LIVE_WORDS.found}</b>${role.many ? html` ${liveNames(ids.map((id) => nameOf(host, id)))}` : nothing}</div>`
+    : role.needed ? html`<div class="hint warn keep lv-found" role="status">${LIVE_WORDS.needed}</div>`
     : role.find[0] === "ask" ? nothing
-    : html`<div class="hint lv-found">${LIVE_WORDS.none}</div>`;
+    : html`<div class="hint keep lv-found">${LIVE_WORDS.none}</div>`;
   const head = html`<div class="lv-role-h"><span>${role.label}</span>${role.what === undefined ? nothing : html`<small>${role.what}</small>`}${back}</div>`;
   if (!role.many) {
     const gone = picked && ids[0] !== undefined && isGone(host, ids[0]);
     return html`<div class="lv-role" data-role=${role.role}>${head}${field("", ids[0] ?? "")}
-      ${gone ? html`<div class="hint warn lv-found" role="status">${LIVE_WORDS.gone}</div>` : says}${fieldNote(host, setting)}</div>`;
+      ${gone ? html`<div class="hint warn keep lv-found" role="status">${LIVE_WORDS.gone}</div>` : says}${fieldNote(host, setting)}</div>`;
   }
   return html`<div class="lv-role" data-role=${role.role}>${head}${says}
-    ${picked && ids.length === 0 ? html`<div class="hint lv-found">None. The tile leaves this out.</div>` : nothing}
+    ${picked && ids.length === 0 ? html`<div class="hint keep lv-found">None. The tile leaves this out.</div>` : nothing}
     ${picked ? ids.map((id) => html`<div class="lv-row ${isGone(host, id) ? "gone" : ""}"><span>${nameOf(host, id)}${isGone(host, id) ? html` <em>${LIVE_WORDS.gone}</em>` : nothing}</span>
       <button type="button" class="sp-icon-btn" aria-label="Remove ${nameOf(host, id)}" @click=${() => set(ids.filter((other) => other !== id))}>${uiIcon("delete")}</button></div>`) : nothing}
     <div class="lv-add">${field("", "")}</div>

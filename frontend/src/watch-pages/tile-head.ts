@@ -29,6 +29,7 @@ import {
 import { arrangeStageParts } from "./arrange-model.js";
 import { type WatchPagePreviewInput, watchTileOneLookModel } from "./preview.js";
 import type { WatchPageTile } from "./model.js";
+import { isLiveEntityId, liveFace, readLive } from "./live-tiles.js";
 import type { OneLookRect } from "./one-look/layout.js";
 import { oneLookZoomedRect } from "./one-look/metrics.js";
 
@@ -247,6 +248,12 @@ export function renderTileName(watchHost: TileSettingsHost): TemplateResult | un
   return tileNamed(host) ? html`<div class="ts-root pe-tile-namef">${nameField(host)}</div>` : undefined;
 }
 
+/** What a live tile with no single entity is: "Room". */
+function liveOwnName(tile: WatchPageTile): string | undefined {
+  const { face } = readLive(tile);
+  return isLiveEntityId(tileEntityId(tile)) && face !== undefined ? liveFace(face)?.name : undefined;
+}
+
 /**
  * The first row of the top card: the tile's Name (for a tile with a Text
  * section; empty shows the name the watch falls back to and stores no label),
@@ -264,7 +271,7 @@ export function renderTileHead(watchHost: TileSettingsHost, parts: TileHeadParts
   const name = !named || parts.namedAbove === true ? nothing
     : html`<div class="ts-head-f ts-head-name"><span class="ts-top-lab">Name</span>${nameField(host)}</div>`;
   const what = tileHeadHasEntity(tile) ? nothing
-    : html`<div class="ts-head-f ts-head-shows"><span class="ts-top-lab">Shows</span><span class="ts-head-none">${entityId === "" || kind === "spacer" || kind === "divider" ? "No entity" : tileKindLabel(kind)}</span></div>`;
+    : html`<div class="ts-head-f ts-head-shows"><span class="ts-top-lab">Shows</span><span class="ts-head-none">${entityId === "" || kind === "spacer" || kind === "divider" ? "No entity" : liveOwnName(tile) ?? tileKindLabel(kind)}</span></div>`;
   if (parts.picture !== undefined && parts.picture !== nothing) {
     return html`<div class="ts-head ts-root has-pic" role="group" aria-label="Tile">
       <div class="ts-head-pic-row">

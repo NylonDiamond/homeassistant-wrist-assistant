@@ -33,6 +33,18 @@ The editor opens one page of the library:
 The build never touches the panel's bundle or `build.mjs`. `dev/dist/` is
 ignored by git.
 
+## Live tiles
+
+`live-tiles.html` shows the still of every live tile, for the iPhone and the
+watch, over a made-up home (`live-home.ts`): `?face=light,shade` for some of
+them, `?device=watch`, `?sample` for a home that has nothing for them, `?zoom=2`.
+
+    node dev/shot-live.mjs light --out light.png
+
+makes a PNG of it with headless Chromium (`all`, `--device watch`, `--sample`,
+`--zoom 2`), and names every word a tile cuts. It needs no package, only a
+Chromium on the Mac.
+
 ## Walk through it
 
     uv run --with playwright python3 dev/walk/page_walk.py --width 1440 --width 900 --width 390

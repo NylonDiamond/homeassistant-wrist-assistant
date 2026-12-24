@@ -1103,14 +1103,14 @@ describe("Add a tile", () => {
     const spot = watchPageTiles(layered.page()).find((t) => t.entityId === "light.spot")!;
     expect(spot.own).toBeUndefined();
     expect((layered.call("currentPage") as WatchPage).items).toContainEqual(expect.objectContaining({ entityId: "light.spot", tileControl: "slider" }));
-    // A page that wears the sliders by its tiles: the new one wears them too.
+    // A page that wears the sliders by its tiles alone: a new light is its live
+    // tile, as on any other page (docs/live_tiles_plan_2026-12.md, "The table").
     const worn = adding([tile("LAMP", "light.lamp", [0, 0, 6, 6], { tileControl: "slider" })]);
     worn.click("Spot");
-    expect(watchPageTiles(worn.page()).find((t) => t.entityId === "light.spot")!.tileControl).toBe("slider");
-    // And one of buttons keeps a button.
+    expect(watchPageTiles(worn.page()).find((t) => t.entityId === "light.spot")!.tileControl).toBe("live");
     const plain = adding([tile("LAMP", "light.lamp", [0, 0, 6, 4])]);
     plain.click("Spot");
-    expect(watchPageTiles(plain.page()).find((t) => t.entityId === "light.spot")!.tileControl).not.toBe("slider");
+    expect(watchPageTiles(plain.page()).find((t) => t.entityId === "light.spot")!.tileControl).toBe("live");
   });
 
   it("says the room in the name of a second tile of one name", () => {

@@ -196,6 +196,7 @@ export const editorStackStyles = css`
   .pb-slide.on .pb-dot::after { transform: translateX(9px); }
   .pe-dopts > .pe-slide { flex: 1 1 100%; }
   .pe-dopts > .pe-slide > .field { margin: 0; }
+  .pe-dopts > .pe-slide > .field > :first-child { white-space: nowrap; width: auto; }
   .pe-dopts > .pe-slide > .hint { margin: 6px 0 0; }
   button.pb-tidy svg.ui-icon { width: 14px; height: 14px; color: var(--wa-muted); }
   button.pb-btn:disabled, .pb-seg > button:disabled { opacity: .45; cursor: default; }

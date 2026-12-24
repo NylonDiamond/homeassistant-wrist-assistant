@@ -9,7 +9,7 @@
 import { type WatchEditOptions, WATCH_EDITOR_MAX_ROWS, sameWatchId, setWatchTilePlaces, watchPageWithPlaces, watchTileMoveIds } from "./edit.js";
 import { DESIGNER_KIND } from "./designer-budget.js";
 import { liveTileFaceIn } from "./live-home.js";
-import { LIVE_CONTROL } from "./live-tiles.js";
+import { LIVE_CONTROL, isLiveTile } from "./live-tiles.js";
 import { fitsOnScreen } from "./fit-rows.js";
 import type { HassEntityState } from "../ha-api.js";
 import {
@@ -166,12 +166,13 @@ export function closingSpots(on: MovePage): ClosingSpot[] {
 
 /** The new tile as the rules take it. A tile that came with a size of its own
  * (a designer tile, a Home map, one taken from another page) asks for that
- * size; a plain new one takes its kind's. */
+ * size; a plain new one takes its kind's. A live tile keeps its face's own
+ * width too: lights stand beside each other, each as narrow as it is meant. */
 function newTileOf(tile: WatchPageTile, page: WatchPage, states: Readonly<Record<string, HassEntityState>> | undefined, keepSize: boolean): MoveNewTile {
   const g = tileGeometry(tile);
   const plain = WATCH_TILE_DEFAULTS.tile;
   const own = keepSize || g.colSpan !== plain.colSpan || g.rowSpan !== plain.rowSpan;
-  return { ...traitsOf(resolveTileStyles(tile, page), moveIdOf(typeof tile.id === "string" ? tile.id : ""), states), ...(own ? { colSpan: g.colSpan, rowSpan: g.rowSpan } : {}), ...(keepSize ? { keepsWidth: true } : {}) };
+  return { ...traitsOf(resolveTileStyles(tile, page), moveIdOf(typeof tile.id === "string" ? tile.id : ""), states), ...(own ? { colSpan: g.colSpan, rowSpan: g.rowSpan } : {}), ...(keepSize || isLiveTile(tile) ? { keepsWidth: true } : {}) };
 }
 
 export type AddAt = MovePlace | { x: number; y: number } | "end" | undefined;

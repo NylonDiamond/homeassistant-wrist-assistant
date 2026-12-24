@@ -240,6 +240,8 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   .pe-pic.pe-pic-smart { display: grid; place-items: center; color: rgba(255, 255, 255, .7); }
   .pe-pic-smart svg.ui-icon { width: 16px; height: 16px; }
   .pe-thumb-tile { position: absolute; overflow: hidden; pointer-events: none; }
+  /* A live tile is glass: off the page it stands on the page's dark. */
+  :is(.pe-head-tile, .pe-thumb-tile) .wp-live-face { background: #0d0e11; }
   /* A picked tile's thumb is the tile alone, in its own shape and corners. */
   .layer .thumb.pe-thumb { position: relative; }
   .layer .thumb.pe-tile-thumb:not(.empty) { background: none; border-radius: 0; overflow: visible; }
