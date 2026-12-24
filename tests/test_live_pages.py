@@ -301,6 +301,19 @@ def test_a_routine_that_opens_things_never_names_a_lock(lib) -> None:
     assert bedroom["live"]["with"]["shades"] == []
 
 
+def test_a_cars_place_is_found_among_the_diagnostic_ones(lib) -> None:
+    """Home Assistant calls every tracker diagnostic by itself."""
+    rows, states = mock_home()
+    car = next(row for row in rows if row["id"] == "sensor.car_battery")["device_id"]
+    rows = [row for row in rows if not (row["id"].startswith("device_tracker.") and row.get("device_id") == car)]
+    row, state = thing("device_tracker.car", "Car", None, "home", device_id=car)
+    hidden, gone = thing("device_tracker.a_car", "A Car", None, "home", device_id=car)
+    rows += [{**row, "entity_category": "diagnostic"}, {**hidden, "entity_category": "diagnostic", "hidden": True}]
+    home = _home(lib, rows, {**states, row["id"]: state, hidden["id"]: gone})
+    assert home.cars[0]["place"]["id"] == "device_tracker.car"
+    assert any("device_tracker.car" in json.dumps(tile) for tile in _page(lib, home, "car", "iphone")["items"])
+
+
 def test_the_car_and_its_parts(lib) -> None:
     home = _home(lib)
     assert [car["name"] for car in home.cars] == ["Alex's Car"], "a phone and a door lock are no cars"

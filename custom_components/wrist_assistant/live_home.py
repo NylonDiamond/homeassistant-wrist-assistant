@@ -731,10 +731,24 @@ class Home:
                     "fuel": has_word(texts[level["id"]], ("fuel", "gas", "petrol", "diesel")),
                     "lock": one("lock", ("cable", "charge", "charger", "port")),
                     "cabin": cabin,
-                    "place": one("device_tracker", ("destination", "route")),
+                    "place": one("device_tracker", ("destination", "route")) or self._tracker(device),
                 }
             )
         return sorted(cars, key=lambda car: (car["name"].casefold(), car["device"]))
+
+    def _tracker(self, device: str) -> Row | None:
+        """Where a device is. Home Assistant calls every tracker diagnostic by
+        itself, so this one is looked for among those too."""
+        found = [
+            row
+            for row in self.all
+            if row.get("device_id") == device
+            and domain_of(row["id"]) == "device_tracker"
+            and not row.get("hidden")
+            and not row.get("disabled")
+            and not has_word(name_text(row), ("destination", "route"))
+        ]
+        return min(found, key=lambda row: (row["state"] == "unavailable", row["name"].casefold(), row["id"]), default=None)
 
 
 def _words(row: Row) -> list[str]:
