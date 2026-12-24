@@ -110,6 +110,10 @@ def test_the_stopped_thread_really_ends_and_gives_back_its_slot() -> None:
         return (await guard.async_run("a", [_quick()]))[0]
 
     assert asyncio.run(scenario()).ok
+    # A thread gives its answer just before it ends, so it gets a moment.
+    end = time.monotonic() + 2
+    while _threads() and time.monotonic() < end:
+        time.sleep(0.01)
     assert _threads() == 0
 
 
