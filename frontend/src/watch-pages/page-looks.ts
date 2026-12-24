@@ -61,14 +61,21 @@ const ICON_GROUPS = ["player", "speaker"] as const;
 /** What Calm takes off a tile. */
 const EFFECTS = ["tileAnimation", "overlayStyle", "backgroundPattern"] as const;
 
-/** The kinds there is something to read on: a big value in Big, and no lit edge
- * in Glow, where they are never off. */
+/** The kinds there is something to read on: a big value in Big. */
 const READ_GROUPS = ["sensor", "binary_sensor", "climate", "weather", "number", "input_number", "counter", "timer"] as const;
 /** The kinds whose words say more than their icon: as they are in Big. */
 const WORD_GROUPS = [
   "player", "speaker", "person", "device_tracker", "alarm_control_panel", "vacuum", "lawn_mower", "select", "input_select",
   "text", "input_text", "date", "time", "datetime", "input_datetime", "calendar", "todo",
 ] as const;
+/** The kinds the devices never draw as off (a locked door, a closed shade, a
+ * scene, a value), so an edge for what is on would never go out: none in Glow. */
+const NEVER_OFF_GROUPS = [
+  ...READ_GROUPS, "lock", "shade", "button", "input_button", "scene", "script", "select", "input_select", "text", "input_text",
+  "date", "time", "datetime", "input_datetime", "calendar", "todo", "device_tracker", "lawn_mower", "update", "event",
+  "page", "show_page", "status_page", "http_action", "webhook_inbox", "house", "assist", "speak_message",
+] as const;
+const isNeverOff = (group: string | undefined): boolean => (NEVER_OFF_GROUPS as readonly string[]).includes(group ?? "");
 const isRead = (group: string | undefined): boolean => (READ_GROUPS as readonly string[]).includes(group ?? "");
 const isWords = (group: string | undefined): boolean => (WORD_GROUPS as readonly string[]).includes(group ?? "");
 
@@ -143,7 +150,7 @@ function lookedTile(tile: WatchPageTile, look: PageLook, page: WatchPage, states
   // An edge of the whole page's is a look's to change, one of a tile or a kind is not.
   const shared = edged && styleLevelOf(stored, page, "borderStyle") === "page";
   const lit = shared && worn.glow;
-  const wants = look === "glow" && !isRead(group);
+  const wants = look === "glow" && !isNeverOff(group);
   if (wants ? !lit && (!edged || shared) : lit || (look === "glow" && shared)) out = withGlow(out, wants);
   if (look === "calm") {
     for (const key of EFFECTS) if (typeof out[key] === "string" && out[key] !== "none") out = { ...out, [key]: "none" };
@@ -195,8 +202,8 @@ function lookLayers(page: WatchPage, look: PageLook): LayerValues {
   const edge: Record<string, unknown> = {};
   if (look === "glow" || worn.glow) {
     for (const key of Object.keys(GLOW)) edge[key] = look === "glow" ? GLOW[key] : undefined;
-    // A kind with no border of a person's own: what is read has none in Glow.
-    for (const group of READ_GROUPS) {
+    // A kind with no border of a person's own: what is never off has none in Glow.
+    for (const group of NEVER_OFF_GROUPS) {
       const border = held(group, "borderStyle");
       if (border === undefined || border === null) for (const key of Object.keys(GLOW)) set(group, key, look === "glow" ? null : undefined);
     }

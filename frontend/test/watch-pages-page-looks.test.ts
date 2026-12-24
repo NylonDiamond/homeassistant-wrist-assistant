@@ -82,8 +82,9 @@ describe("Cards, Big and Glow", () => {
     expect(readyLookOf(later(looked("big"), "scene.new").arrange)?.id).toBe("bigicon");
     expect(readyLookOf(later(looked("big"), "sensor.new").arrange)?.id).toBe("big");
     expect(readyLookOf(later(looked("big"), "person.new").arrange)?.id).toBe("standard");
-    expect(later(looked("glow"), "scene.new")).toMatchObject({ borderStyle: "line", borderActiveOnly: true });
-    expect(later(looked("glow"), "sensor.new").borderStyle).toBe("none");
+    expect(later(looked("glow"), "switch.new")).toMatchObject({ borderStyle: "line", borderActiveOnly: true });
+    // What the devices never draw as off has no edge.
+    for (const id of ["sensor.new", "scene.new", "lock.new", "cover.new"]) expect(later(looked("glow"), id).borderStyle).toBe("none");
   });
 
   it("are offered to every page", () => {

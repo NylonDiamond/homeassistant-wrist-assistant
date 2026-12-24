@@ -47,7 +47,7 @@ import {
   watchTileColorOpacity,
   watchTileFallbackInk,
   watchTileLabelColor,
-  watchTilePreviewActive,
+  watchTileStyleActive,
   watchTileSymbol,
   watchValueLabelStyle,
 } from "../preview.js";
@@ -1627,7 +1627,9 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
   // still casts it, in the virtual tile's points.
   const onPhone = (f.platform ?? device) === "phone";
   const glow = onPhone ? depthCss(palette, s) : undefined;
-  const active = watchTilePreviewActive(f.tile, input.states);
+  // What the tile hands its border and effects: a lock or a cover is always
+  // active there, locked or closed as well.
+  const active = watchTileStyleActive(f.tile, input.states);
   const fade = f.stub ? 0.7 : 1;
   // Two buttons, a player, a search bar or favorites take the place of the
   // icon and the words, on the tile's own surface.

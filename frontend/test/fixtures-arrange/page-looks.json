@@ -670,6 +670,342 @@
         "borderAnimationIntensity": null,
         "borderAnimationSize": null,
         "borderActiveOnly": null
+       },
+       "device_tracker": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lawn_mower": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "date": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "time": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "calendar": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "todo": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lock": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "shade": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "scene": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "script": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "update": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "event": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "show_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "status_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "http_action": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "webhook_inbox": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "assist": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "speak_message": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
        }
       }
      },
@@ -684,7 +1020,7 @@
       "B": {
        "control": "button",
        "layout": "standard",
-       "edge": true,
+       "edge": false,
        "effect": "none"
       },
       "C": {
@@ -720,7 +1056,7 @@
       "H": {
        "control": "button",
        "layout": "standard",
-       "edge": true,
+       "edge": false,
        "effect": "none"
       }
      }
@@ -2187,6 +2523,342 @@
         "borderAnimationIntensity": null,
         "borderAnimationSize": null,
         "borderActiveOnly": null
+       },
+       "device_tracker": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lawn_mower": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "date": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "time": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "calendar": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "todo": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lock": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "shade": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "scene": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "script": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "update": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "event": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "show_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "status_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "http_action": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "webhook_inbox": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "assist": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "speak_message": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
        }
       }
      },
@@ -3221,6 +3893,342 @@
         "borderAnimationIntensity": null,
         "borderAnimationSize": null,
         "borderActiveOnly": null
+       },
+       "device_tracker": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lawn_mower": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "date": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "time": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "calendar": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "todo": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lock": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "shade": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "scene": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "script": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "update": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "event": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "show_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "status_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "http_action": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "webhook_inbox": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "assist": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "speak_message": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
        }
       }
      },
@@ -3260,7 +4268,7 @@
       "D": {
        "control": "button",
        "layout": "standard",
-       "edge": true,
+       "edge": false,
        "effect": "none"
       }
      }
@@ -3758,6 +4766,342 @@
         "borderActiveOnly": null
        },
        "timer": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lock": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "shade": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "scene": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "script": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "date": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "time": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "calendar": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "todo": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "device_tracker": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lawn_mower": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "update": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "event": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "show_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "status_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "http_action": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "webhook_inbox": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "assist": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "speak_message": {
         "borderStyle": null,
         "borderThickness": null,
         "borderLineStyle": null,
@@ -4389,7 +5733,17 @@
         "tileControl": "slider"
        },
        "shade": {
-        "tileControl": "slider"
+        "tileControl": "slider",
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
        },
        "sensor": {
         "borderStyle": null,
@@ -4476,6 +5830,330 @@
         "borderActiveOnly": null
        },
        "timer": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lock": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "scene": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "script": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "date": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "time": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "calendar": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "todo": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "device_tracker": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lawn_mower": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "update": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "event": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "show_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "status_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "http_action": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "webhook_inbox": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "assist": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "speak_message": {
         "borderStyle": null,
         "borderThickness": null,
         "borderLineStyle": null,
@@ -4801,27 +6479,6 @@
          }
         }
        },
-       "player": {
-        "arrange": null
-       },
-       "speaker": {
-        "arrange": null
-       },
-       "person": {
-        "arrange": null
-       },
-       "device_tracker": {
-        "arrange": null
-       },
-       "alarm_control_panel": {
-        "arrange": null
-       },
-       "vacuum": {
-        "arrange": null
-       },
-       "lawn_mower": {
-        "arrange": null
-       },
        "select": {
         "arrange": null
        },
@@ -4850,6 +6507,27 @@
         "arrange": null
        },
        "todo": {
+        "arrange": null
+       },
+       "device_tracker": {
+        "arrange": null
+       },
+       "lawn_mower": {
+        "arrange": null
+       },
+       "player": {
+        "arrange": null
+       },
+       "speaker": {
+        "arrange": null
+       },
+       "person": {
+        "arrange": null
+       },
+       "alarm_control_panel": {
+        "arrange": null
+       },
+       "vacuum": {
         "arrange": null
        }
       }
@@ -5162,6 +6840,342 @@
         "borderActiveOnly": null
        },
        "timer": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lock": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "shade": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "scene": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "script": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "date": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "time": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "calendar": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "todo": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "device_tracker": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lawn_mower": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "update": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "event": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "show_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "status_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "http_action": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "webhook_inbox": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "assist": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "speak_message": {
         "borderStyle": null,
         "borderThickness": null,
         "borderLineStyle": null,
@@ -5943,6 +7957,342 @@
         "borderActiveOnly": null
        },
        "timer": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "device_tracker": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lawn_mower": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "date": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "time": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "calendar": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "todo": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lock": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "shade": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "scene": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "script": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "update": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "event": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "show_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "status_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "http_action": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "webhook_inbox": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "assist": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "speak_message": {
         "borderStyle": null,
         "borderThickness": null,
         "borderLineStyle": null,
@@ -6855,6 +9205,342 @@
         "borderAnimationIntensity": null,
         "borderAnimationSize": null,
         "borderActiveOnly": null
+       },
+       "lock": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "shade": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "scene": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "script": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "date": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "time": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "calendar": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "todo": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "device_tracker": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lawn_mower": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "update": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "event": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "show_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "status_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "http_action": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "webhook_inbox": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "assist": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "speak_message": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
        }
       }
      },
@@ -6906,13 +9592,13 @@
        "overlaySize": null
       },
       "kinds": {
+       "shade": {
+        "tileControl": "slider"
+       },
        "light": {
         "tileControl": "slider"
        },
        "fan": {
-        "tileControl": "slider"
-       },
-       "shade": {
         "tileControl": "slider"
        }
       }
@@ -6987,6 +9673,1260 @@
        "control": "button",
        "layout": "standard",
        "edge": false,
+       "effect": "none"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Glow lights no kind that is never off",
+   "page": {
+    "id": "P",
+    "name": "Home",
+    "items": [
+     {
+      "id": "A",
+      "entityId": "switch.a",
+      "gridCol": 0,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "B",
+      "entityId": "lock.b",
+      "gridCol": 6,
+      "gridRow": 0,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "C",
+      "entityId": "cover.c",
+      "gridCol": 0,
+      "gridRow": 4,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "D",
+      "entityId": "scene.d",
+      "gridCol": 6,
+      "gridRow": 4,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "E",
+      "entityId": "select.e",
+      "gridCol": 0,
+      "gridRow": 8,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "F",
+      "entityId": "button.f",
+      "gridCol": 6,
+      "gridRow": 8,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "G",
+      "entityId": "vacuum.g",
+      "gridCol": 0,
+      "gridRow": 12,
+      "colSpan": 6,
+      "rowSpan": 4
+     },
+     {
+      "id": "H",
+      "entityId": "lock.h",
+      "gridCol": 6,
+      "gridRow": 12,
+      "colSpan": 6,
+      "rowSpan": 4,
+      "borderStyle": "line",
+      "borderThickness": "thick",
+      "own": [
+       "borderStyle",
+       "borderThickness"
+      ]
+     }
+    ]
+   },
+   "steps": [
+    {
+     "look": "glow",
+     "worn": "glow",
+     "styles": {
+      "page": {
+       "borderStyle": "line",
+       "borderThickness": "thin",
+       "borderLineStyle": "solid",
+       "borderColor": null,
+       "borderGlow": 0.35,
+       "borderAnimation": "none",
+       "borderAnimationSpeed": 1,
+       "borderAnimationIntensity": 1,
+       "borderAnimationSize": 1,
+       "borderActiveOnly": true
+      },
+      "kinds": {
+       "sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "binary_sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "climate": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "weather": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "counter": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "timer": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lock": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "shade": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "scene": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "script": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "date": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "time": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "calendar": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "todo": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "device_tracker": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lawn_mower": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "update": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "event": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "show_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "status_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "http_action": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "webhook_inbox": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "assist": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "speak_message": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       }
+      }
+     },
+     "own": {
+      "H": [
+       "borderStyle",
+       "borderThickness"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "E": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "F": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "G": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "H": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "cards",
+     "worn": "cards",
+     "styles": {
+      "page": {
+       "arrange": {
+        "v": 1,
+        "parts": {
+         "icon": {
+          "spot": "tl",
+          "scale": 0.8
+         },
+         "name": {
+          "spot": "bl"
+         },
+         "state": {
+          "spot": "ml",
+          "dy": 0.12
+         }
+        },
+        "flow": {
+         "parts": {
+          "icon": {
+           "spot": "tl"
+          },
+          "name": {
+           "spot": "bl"
+          },
+          "state": {
+           "spot": "bl"
+          },
+          "note": {
+           "spot": "bl"
+          }
+         }
+        }
+       }
+      }
+     },
+     "own": {
+      "H": [
+       "borderStyle",
+       "borderThickness"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "E": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "F": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "G": {
+       "control": "button",
+       "layout": "left",
+       "edge": false,
+       "effect": "none"
+      },
+      "H": {
+       "control": "button",
+       "layout": "left",
+       "edge": true,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "glow",
+     "worn": "glow",
+     "styles": {
+      "page": {
+       "borderStyle": "line",
+       "borderThickness": "thin",
+       "borderLineStyle": "solid",
+       "borderColor": null,
+       "borderGlow": 0.35,
+       "borderAnimation": "none",
+       "borderAnimationSpeed": 1,
+       "borderAnimationIntensity": 1,
+       "borderAnimationSize": 1,
+       "borderActiveOnly": true
+      },
+      "kinds": {
+       "sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "binary_sensor": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "climate": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "weather": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_number": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "counter": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "timer": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lock": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "shade": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_button": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "scene": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "script": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_select": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_text": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "date": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "time": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "input_datetime": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "calendar": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "todo": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "device_tracker": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "lawn_mower": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "update": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "event": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "show_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "status_page": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "http_action": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "webhook_inbox": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "assist": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "speak_message": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       }
+      }
+     },
+     "own": {
+      "H": [
+       "borderStyle",
+       "borderThickness"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "E": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "F": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "G": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      },
+      "H": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
+       "effect": "none"
+      }
+     }
+    },
+    {
+     "look": "buttons",
+     "worn": "buttons",
+     "styles": null,
+     "own": {
+      "H": [
+       "borderStyle",
+       "borderThickness"
+      ]
+     },
+     "tiles": {
+      "A": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "B": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "C": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "D": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "E": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "F": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "G": {
+       "control": "button",
+       "layout": "standard",
+       "edge": false,
+       "effect": "none"
+      },
+      "H": {
+       "control": "button",
+       "layout": "standard",
+       "edge": true,
        "effect": "none"
       }
      }
