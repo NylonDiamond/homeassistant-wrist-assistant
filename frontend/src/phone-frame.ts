@@ -253,6 +253,8 @@ export interface PhonePagesLayout {
   switcher?: PhoneRect;
   /** Set only for the iPhone look; absent is the Watch look. */
   look?: "iphone";
+  /** The iPhone is in light mode: its tiles are light on a bright page. */
+  light?: boolean;
   /** The top row, from the grid button's left edge to the gear's right
    * edge: the buttons line up with the tiles' edges. With the iPhone look
    * and no room for it (`titleRow` false) it is 0 tall. */
@@ -315,7 +317,7 @@ export function phonePagesBottomBarHeight(iphone: boolean, dots: PhonePagesDotsP
  * dots on, at the bottom, two or more pages. */
 export function phonePagesLayout(
   model: PhoneModel = DEFAULT_PHONE,
-  options?: { switcher?: boolean; look?: PhonePageLook; dots?: PhonePagesDotsPlace; titleRow?: boolean },
+  options?: { switcher?: boolean; look?: PhonePageLook; dots?: PhonePagesDotsPlace; titleRow?: boolean; light?: boolean },
 ): PhonePagesLayout {
   const { width, height } = model.screen;
   const iphone = options?.look === "iphone";
@@ -341,8 +343,15 @@ export function phonePagesLayout(
     model,
     ...(switcher === undefined ? {} : { switcher }),
     ...(iphone ? { look: "iphone" as const } : {}),
+    ...(iphone && options?.light === true ? { light: true } : {}),
     topRow, area, bottomBar,
   };
+}
+
+/** Whether the iPhone is drawn in light mode: as the panel's own skin is,
+ * which follows Home Assistant's dark mode, else the browser's. */
+export function phoneDrawsLight(hass: { themes?: { darkMode?: boolean } } | undefined): boolean {
+  return !(hass?.themes?.darkMode ?? globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
 }
 
 /** Whether `layout` draws the iPhone look. */
@@ -506,7 +515,9 @@ function topRow(layout: PhonePagesLayout, s: number, ios: boolean, grid: boolean
  * `ios` class, which draws the screen around the pages on the graphite
  * ground in its ink. `ink` adds the `ink` class when the page itself sits on
  * that ground (no color of its own), so marks drawn over the page can use
- * the ink too; a page with its own color keeps light marks.
+ * the ink too; a page with its own color keeps light marks, unless it is a
+ * bright one: `bright` adds the `bright` class, which draws everything
+ * around and on the page dark, in either skin.
  *
  * `backdrop` is the page's background drawn behind the whole screen, under
  * the status bar, the top row, the margins and the dock, as the app draws
@@ -526,6 +537,7 @@ export function renderPhoneFrame(
     dots?: PhonePageDots;
     title?: string;
     ink?: boolean;
+    bright?: boolean;
     /** The phone's dark page whatever the panel's skin: the glass tiles
      * are drawn as on the dark page only. */
     darkPage?: boolean;
@@ -549,7 +561,7 @@ export function renderPhoneFrame(
     : html`<div class="wa-phone-switcher" aria-hidden="true" style=${`height:${px(layout.switcher.height)};margin:0 ${px(layout.switcher.x)} ${px(PHONE_SWITCHER_GAP)}`}></div>`;
   const title = ios ? (options?.title ?? "").trim() : "";
   const android = isAndroidPhoneModel(model);
-  return html`<div class="wa-phone${ios ? " ios" : ""}${ios && options?.ink === true ? " ink" : ""}${ios && options?.darkPage === true ? " dark-page" : ""}${android ? " android" : ""}" aria-label=${options?.label ?? (android ? "Android phone" : "iPhone")}
+  return html`<div class="wa-phone${ios ? " ios" : ""}${ios && options?.ink === true ? " ink" : ""}${ios && options?.bright === true ? " bright" : ios && options?.darkPage === true ? " dark-page" : ""}${android ? " android" : ""}" aria-label=${options?.label ?? (android ? "Android phone" : "iPhone")}
     style=${`--pf-s:${s};--pf-bezel:${bezel}px;--pf-rim:${rim}px;--pf-radius:${radius}px;--wf-radius:0px;--pf-left-top:${at(0.17)};--pf-left-h:${at(0.22)};--pf-right-top:${at(0.26)};--pf-right-h:${at(0.1)}`}>
     <div class="wa-phone-screen" style=${`width:${px(model.screen.width)};min-height:${px(model.screen.height)}`}>
       ${options?.backdrop === undefined ? nothing
@@ -710,6 +722,17 @@ export const phoneFrameStyles = css`
     --wa-phone-glass-shadow: rgba(0, 0, 0, 0.32);
     --wa-phone-dock-dot: rgba(232, 236, 242, 0.38);
   }
+  /* On a bright page the app's chrome is light glass and dark ink in either
+     skin (barsScheme). */
+  .wa-phone.ios.bright {
+    --wa-phone-grouped: #f1f2f5;
+    --wa-phone-ink: #14161a;
+    --wa-phone-glass: rgba(255, 255, 255, 0.74);
+    --wa-phone-glass-rim: rgba(20, 22, 26, 0.07);
+    --wa-phone-glass-rim-top: rgba(255, 255, 255, 0.9);
+    --wa-phone-glass-shadow: rgba(28, 34, 48, 0.18);
+    --wa-phone-dock-dot: rgba(20, 22, 26, 0.22);
+  }
   .wa-phone.ios .wa-phone-screen { background: ${unsafeCSS(PHONE_GROUPED_BACKGROUND)}; color: ${unsafeCSS(PHONE_LABEL_INK)}; }
   .wa-phone.ios .wa-phone-glass,
   .wa-phone-dock {
@@ -723,10 +746,10 @@ export const phoneFrameStyles = css`
   .wa-phone.ios .wa-phone-battery i { background: currentColor; }
   .wa-phone.ios .wa-phone-home { background: currentColor; opacity: 0.7; }
   .wa-phone.ios .wp-fold { border-top-color: color-mix(in srgb, ${unsafeCSS(PHONE_LABEL_INK)} 45%, transparent); }
-  /* Over a page with its own background the app draws its chrome dark in
-     either skin (chromeScheme): the vault's dark glass and ink. */
-  .wa-phone.ios:not(.ink) .wa-phone-top,
-  .wa-phone.ios:not(.ink) .wa-phone-dots-bar {
+  /* Over any other page with its own background the app draws its chrome
+     dark in either skin (chromeScheme): the vault's dark glass and ink. */
+  .wa-phone.ios:not(.ink, .bright) .wa-phone-top,
+  .wa-phone.ios:not(.ink, .bright) .wa-phone-dots-bar {
     --wa-phone-ink: #f2f4f7;
     --wa-phone-glass: rgba(44, 46, 51, 0.52);
     --wa-phone-glass-rim: rgba(242, 246, 252, 0.08);

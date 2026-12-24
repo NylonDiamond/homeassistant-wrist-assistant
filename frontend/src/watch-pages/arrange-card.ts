@@ -39,6 +39,7 @@ import {
 import { type TileSettingsHost, hostDevice } from "./editor-host.js";
 import { lookKey } from "./home-looks.js";
 import type { HomeLook } from "../library/client.js";
+import { phoneDrawsLight } from "../phone-frame.js";
 import { type WatchPagesDocument, type WatchPageTile, tileEntityId } from "./model.js";
 import { MIXED_WORD } from "./multi-pick.js";
 import { type TileArrange, encodeTileArrange, normalizeTileArrange } from "./one-look/arrange.js";
@@ -65,7 +66,7 @@ export function arrangeResetEdit(host: TileSettingsHost): (d: WatchPagesDocument
 function sourceOf(host: TileSettingsHost): ArrangeFrameSource {
   return {
     page: host.page, pages: [host.page, ...host.otherPages], device: hostDevice(host),
-    states: host.hass.states as Record<string, HassEntityState>, icons: host.icons, behavior: host.behavior,
+    states: host.hass.states as Record<string, HassEntityState>, icons: host.icons, behavior: host.behavior, light: phoneDrawsLight(host.hass),
     ...(host.catalog === undefined ? {} : { catalog: host.catalog }),
   };
 }

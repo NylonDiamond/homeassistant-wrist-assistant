@@ -191,6 +191,7 @@ import {
   phoneModelForScreenSize,
   phonePageLookOf,
   phonePagesDotsOf,
+  phoneDrawsLight,
   phonePagesLayout,
   phoneTopRowTakesRoom,
   phonePagesScreen,
@@ -2293,7 +2294,7 @@ export class WaPageEditor extends LitElement {
     const states = this.hass?.states;
     const icons = this.memoIcons();
     return renderPageRowPicture({
-      page, width, maxHeight, iphone: kind === "iphone", appVersion: this.screenLookVersion(kind) ?? null,
+      page, width, maxHeight, iphone: kind === "iphone", light: phoneDrawsLight(this.hass), appVersion: this.screenLookVersion(kind) ?? null,
       ...(states === undefined ? {} : { states }), ...(icons === undefined ? {} : { icons }),
       photo: this.photoUrl, photoSize: this.photoSize, photoGlow: this.photoGlow, photoOn: this.photoOn, photoOnMask: this.photoOnMask,
       templates: this.copyTexts.rendersOf(page),
@@ -2725,7 +2726,7 @@ export class WaPageEditor extends LitElement {
       : watchPagesOf(this.contextPages(document)).filter((p) => p.isHidden !== true && p.isSystemPage !== true).length;
     const look = phonePageLookOf(this.behavior);
     return phonePagesLayout(phoneModelForScreenSize(shown?.screen_size, shown?.platform), {
-      look,
+      look, light: phoneDrawsLight(this.hass),
       // Before a draft, the phone's own defaults.
       ...(document === undefined ? {} : { dots: phonePagesDotsOf(this.behavior, visible, look) }),
       // The iPhone look's top row takes room only for the page's name.

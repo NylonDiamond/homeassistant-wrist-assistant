@@ -453,12 +453,13 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   .pe-screen { --pe-mark: #fff; --pe-ground: #0b0e13; --pe-dash: rgba(255, 255, 255, .4); --pe-edge: rgba(255, 255, 255, 0.16); }
   /* The iPhone look puts the page on the grouped background, light in the
      light skin, so when the page has no color of its own (the ink class)
+     or a bright one (the bright class)
      its marks and cells are the phone's label ink instead. */
-  .wa-phone.ios.ink .pe-screen {
+  .wa-phone.ios:is(.ink, .bright) .pe-screen {
     --pe-mark: var(--wa-phone-ink, #14161a); --pe-ground: var(--wa-phone-grouped, #f1f2f5);
     --pe-dash: color-mix(in srgb, var(--wa-phone-ink, #14161a) 40%, transparent);
   }
-  .wa-phone.ios.ink .pe-cells > path { fill: color-mix(in srgb, var(--wa-phone-ink, #14161a) 7%, transparent); }
+  .wa-phone.ios:is(.ink, .bright) .pe-cells > path { fill: color-mix(in srgb, var(--wa-phone-ink, #14161a) 7%, transparent); }
   /* A tile has no ground of its own: the screen draws the page's
      background (color, brightness, pattern) under it, as the watch does,
      and the face draws the tile, with no edge of the editor's own, so an

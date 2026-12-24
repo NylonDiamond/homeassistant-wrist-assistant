@@ -54,6 +54,8 @@ export interface ArrangeFrameSource {
   icons?: IconProvider;
   catalog?: WatchCatalog;
   behavior?: Readonly<Record<string, unknown>>;
+  /** The iPhone is in light mode (`phoneDrawsLight`). */
+  light?: boolean;
   /** Live states as they are, or each tile lit ("all-on", the default). */
   stateMode?: WatchPagePreviewInput["stateMode"];
 }
@@ -75,7 +77,7 @@ export interface ArrangeFrame {
  */
 export function arrangeFrame(source: ArrangeFrameSource, tile: WatchPageTile): ArrangeFrame | undefined {
   const phone = source.device === "iphone"
-    ? phonePagesLayout(phoneModelForScreenSize(undefined), { look: phonePageLookOf(source.behavior), titleRow: phoneTopRowTakesRoom(source.behavior, phonePageShowsTitle(source.page)) })
+    ? phonePagesLayout(phoneModelForScreenSize(undefined), { look: phonePageLookOf(source.behavior), light: source.light === true, titleRow: phoneTopRowTakesRoom(source.behavior, phonePageShowsTitle(source.page)) })
     : undefined;
   const screen = phone === undefined ? REFERENCE_CASE.screen : phonePagesScreen(phone);
   // The device's own screen of the page: the tile's cell there, or none when

@@ -271,8 +271,8 @@ describe("the iPhone look", () => {
     // `chromeScheme`: the system's light or dark only on the vault's
     // ground, else the app's dark.
     const css = phoneFrameStyles.cssText;
-    expect(css).toContain(".wa-phone.ios:not(.ink) .wa-phone-top");
-    expect(css).toContain(".wa-phone.ios:not(.ink) .wa-phone-dots-bar");
+    expect(css).toContain(".wa-phone.ios:not(.ink, .bright) .wa-phone-top");
+    expect(css).toContain(".wa-phone.ios:not(.ink, .bright) .wa-phone-dots-bar");
     expect(css).toContain("--wa-phone-glass: rgba(44, 46, 51, 0.52);");
     expect(css).toContain("--wa-phone-dock-dot: rgba(232, 236, 242, 0.38);");
     expect(phonePicture({ ...LIVING, backgroundColor: "#FF0000" })).toContain('class="wa-phone ios"');

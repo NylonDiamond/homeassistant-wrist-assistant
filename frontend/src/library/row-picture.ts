@@ -80,6 +80,8 @@ export interface PageRowPictureInput {
   /** An iPhone's Page look (`phonePageLook`), so the row draws the page as
    * that phone's stage does; the iPhone look when not given. */
   look?: PhonePageLook;
+  /** The iPhone is in light mode (`phoneDrawsLight`). */
+  light?: boolean;
   /** In CSS pixels; `ROW_PICTURE_W` (or `ROW_PICTURE_PHONE_W`) when not
    * given. */
   width?: number;
@@ -140,7 +142,7 @@ function keptPicture(item: object, size: string, stamp: readonly unknown[], draw
 export function renderPageRowPicture(input: PageRowPictureInput): TemplateResult {
   const iphone = input.iphone === true;
   const width = input.width ?? (iphone ? ROW_PICTURE_PHONE_W : ROW_PICTURE_W);
-  const stamp = [input.states, input.icons, input.tick, input.pages, input.photoTick, input.homeMap, input.templates];
+  const stamp = [input.states, input.icons, input.tick, input.pages, input.photoTick, input.homeMap, input.templates, input.light === true];
   const look = input.look ?? "iphone";
   const tiles = previewOneLook({ appVersion: input.appVersion }) === undefined ? "old" : "one";
   return keptPicture(input.page, `page:${iphone ? `p:${look}` : "w"}:${width}:${input.maxHeight ?? ""}:${tiles}`, stamp, () => drawPage(input, width, iphone, look));
@@ -151,7 +153,7 @@ function drawPage(input: PageRowPictureInput, width: number, iphone: boolean, lo
   const page = resolvePageStyles(input.page);
   // The iPhone look's top row takes room only for the page's name, as on
   // the big picture (`phoneTopRowTakesRoom`, the phone's defaults).
-  const phone = iphone ? phonePagesLayout(undefined, { look, titleRow: phoneTopRowTakesRoom(undefined, phonePageShowsTitle(page)) }) : undefined;
+  const phone = iphone ? phonePagesLayout(undefined, { look, light: input.light === true, titleRow: phoneTopRowTakesRoom(undefined, phonePageShowsTitle(page)) }) : undefined;
   const screen = phone === undefined ? WATCH_SCREEN : phonePagesScreen(phone);
   const s = width / screen.width;
   const height = Math.min(Math.round(screen.height * s), input.maxHeight ?? heightFor(Math.max(width, ROW_PICTURE_W)));

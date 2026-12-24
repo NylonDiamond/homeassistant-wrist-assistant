@@ -33,6 +33,7 @@ import { watchPagePreviewStyles } from "./watch-pages/preview.js";
 import { watchCommandError } from "./watch-pages/save-note.js";
 import { keptStatusPagesDraft } from "./watch-status-pages/draft.js";
 import { statusPagesViewStyles } from "./watch-status-pages/view.js";
+import { phoneDrawsLight } from "./phone-frame.js";
 
 /** Pictures are drawn again at most this often for a new `hass`. */
 const STATES_EVERY_MS = 2000;
@@ -525,7 +526,7 @@ export function lineupGroups(library: Library, ownerId: string, kind: "watch" | 
     detail: pick.entry.detail,
     hidden: pick.hidden,
     picture: renderPageRowPicture({
-      page: pick.entry.item as WatchPage, width: pageW, iphone,
+      page: pick.entry.item as WatchPage, width: pageW, iphone, light: phoneDrawsLight(draw.hass),
       ...(states === undefined ? {} : { states }),
       ...(draw.icons === undefined ? {} : { icons: draw.icons }),
       ...(draw.tick === undefined ? {} : { tick: draw.tick }),

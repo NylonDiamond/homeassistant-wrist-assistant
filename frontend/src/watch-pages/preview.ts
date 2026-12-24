@@ -140,7 +140,7 @@ import {
   phoneTileGapOfPage,
 } from "./one-look/metrics.js";
 import { type OneLookPreviewModel, oneLookPreviewModel, oneLookTemplateSurface, renderOneLookTile } from "./one-look/render.js";
-import { ONE_LOOK_GLASS_LOOK, oneLookLuminance, oneLookParseHex } from "./one-look/colour.js";
+import { ONE_LOOK_GLASS_LOOK, oneLookColourStops, oneLookLuminance, oneLookMix, oneLookParseHex } from "./one-look/colour.js";
 import type { OneLookPhotoLight } from "./one-look/glow.js";
 import { generalCopy } from "../device-platform.js";
 
@@ -980,6 +980,32 @@ export function watchPageHasDefaultBlackBackground(page: WatchPage): boolean {
   if (typeof pattern === "string" && pattern !== "none") return false;
   const overlay = watchPageValue(page, "backgroundOverlay");
   return typeof overlay !== "string" || overlay === "none";
+}
+
+/** Whether dark words read better than white ones on a page's own color, as
+ * it is drawn with its brightness (`PhonePagesRules.hasBrightBackground`):
+ * no end of it dark, and bright as a whole. Never a photo, or a page with no
+ * color of its own. */
+export function watchPageHasBrightBackground(page: WatchPage): boolean {
+  if (typeof page.backgroundImageId === "string" && page.backgroundImageId !== "") return false;
+  const stops = oneLookColourStops(page.backgroundColor);
+  if (stops === undefined) return false;
+  const brightness = Math.min(1.5, Math.max(0, numberOr(watchPageValue(page, "backgroundBrightness"), 0.6)));
+  const light = stops.map((stop) => oneLookLuminance(brightness <= 1
+    ? oneLookMix([0, 0, 0], stop, brightness) : oneLookMix(stop, [255, 255, 255], (brightness - 1) * 0.24)));
+  return light.every((l) => l >= 0.18) && light.reduce((a, b) => a + b, 0) / light.length >= 0.3;
+}
+
+/** Whether the picture's page is a bright one in an iPhone's iPhone look:
+ * what stands on the page itself (its title, the bars, its headers) is dark. */
+export function previewBrightPage(input: Pick<WatchPagePreviewInput, "phone" | "page">): boolean {
+  return phoneDrawsIphoneLook(input.phone) && watchPageHasBrightBackground(input.page);
+}
+
+/** Whether the picture's tiles are the iPhone's light ones: on a bright page
+ * in light mode (`PhonePagesRules.followsSystem`). */
+export function previewLightGround(input: Pick<WatchPagePreviewInput, "phone" | "page">): boolean {
+  return input.phone?.light === true && previewBrightPage(input);
 }
 
 /** `watchScreenLayers` for a picture: in an iPhone's iPhone look a page with
@@ -3388,6 +3414,18 @@ export function watchHeaderPlacement(tile: WatchPageTile, labelled: boolean, hei
   ].filter((p) => p !== "").join(";");
 }
 
+/** The color every new header is made with: nobody picked it, and on a
+ * bright page it vanishes. */
+const HEADER_MADE_COLOR = "#CCD8E6";
+
+/** A header's color (`DividerTile.dividerColor`): its own, black on a bright
+ * page for one with none or the made one. */
+function headerInk(tile: WatchPageTile, input: WatchPagePreviewInput): string {
+  const bright = previewBrightPage(input);
+  if (bright && typeof tile.color === "string" && tile.color.toUpperCase() === HEADER_MADE_COLOR) return "#000000";
+  return tileInkColor(parseTileColor(tile.color), bright ? "#000000" : "#FFFFFF");
+}
+
 /** A header's line: thicker and brighter with its glow. */
 function headerLine(stored: number, s: number, quiet: boolean): TemplateResult {
   // The watch draws any glow above 0, through opacities that stop at 1, so
@@ -3721,8 +3759,9 @@ function phoneTileFace(tile: WatchPageTile, width: number, height: number, box: 
       const fieldH = Math.max(14, Math.min(34, height - 8)) * s;
       // The field has no color of its own, only washes of the ink of what it
       // sits on: the screen's ink on the iPhone look's grouped background
-      // (black on the light skin, white on the dark), white on any other page.
-      const fieldInk = phoneDrawsIphoneLook(input.phone) && watchPageHasDefaultBlackBackground(input.page) ? PHONE_LABEL_INK : "#FFFFFF";
+      // (black on the light skin, white on the dark), black on a bright page
+      // in light mode, white on any other page.
+      const fieldInk = phoneDrawsIphoneLook(input.phone) && watchPageHasDefaultBlackBackground(input.page) ? PHONE_LABEL_INK : previewLightGround(input) ? "#000000" : "#FFFFFF";
       const wash = (pct: number) => `color-mix(in srgb, ${fieldInk} ${pct}%, transparent)`;
       return frame("text", html`<span class="wp-phone-field" style=${`height:${fieldH}px;border-radius:${Math.min(10, fieldH / s / 2) * s}px;font-size:${Math.min(13, fieldH / s * 0.45) * s}px;padding:0 ${8 * s}px;background:${wash(12)};color:${wash(45)}`}>
           <span class="wp-phone-ph">${own !== "" ? own : label}</span></span>
@@ -3907,7 +3946,7 @@ function tileFace(
     // fainter lines.
     const look = watchHeaderLook(tile);
     const labelled = look.style === "label";
-    return html`<div class="wp-divider ${labelled ? "label" : ""}" style=${`${box}--ink:${ink};font-size:${look.textSize * s}px;${watchHeaderPlacement(tile, labelled, height, s)}`} title=${titled ? hint : nothing}>
+    return html`<div class="wp-divider ${labelled ? "label" : ""}" style=${`${box}--ink:${headerInk(tile, input)};font-size:${look.textSize * s}px;${watchHeaderPlacement(tile, labelled, height, s)}`} title=${titled ? hint : nothing}>
       <span class="wp-divider-row" style=${`gap:${6 * s}px`}>${labelled ? html`${headerLine(look.glow, s, true)}${label !== "" ? html`<span class="wp-divider-label">${label}</span>` : nothing}${headerLine(look.glow, s, true)}` : headerLine(look.glow, s, false)}</span>
     </div>`;
   }
@@ -4425,7 +4464,7 @@ export function renderPreviewFrame(input: WatchPagePreviewInput, s: number, body
     const hidden = input.phone.topRow.height === 0 || input.behavior?.pageTitleMode === "Off" || !phonePageShowsTitle(input.page);
     const title = hidden || typeof input.page.name !== "string" ? "" : input.page.name.trim();
     const ink = watchPageHasDefaultBlackBackground(input.page);
-    return renderPhoneFrame(input.phone, s, body, { label: label ?? phoneFrameLabel(input.phone), icons: input.icons, title, ink, darkPage: ONE_LOOK_GLASS_LOOK.on, grid, backdrop, ...(control === undefined ? {} : { dots: control }) });
+    return renderPhoneFrame(input.phone, s, body, { label: label ?? phoneFrameLabel(input.phone), icons: input.icons, title, ink, bright: previewBrightPage(input), darkPage: ONE_LOOK_GLASS_LOOK.on, grid, backdrop, ...(control === undefined ? {} : { dots: control }) });
   }
   const dots = watchPageIndicatorRow(input, s);
   return renderPhoneFrame(input.phone, s, body, { label: label ?? phoneFrameLabel(input.phone), icons: input.icons, grid, backdrop, ...(dots === undefined ? {} : { dots }) });
@@ -4780,8 +4819,8 @@ export const watchPagePreviewStyles = css`
   .wp-smart > b { color: #fff; font-size: 15px; }
   /* On the iPhone look's grouped background (a page with no color of its
      own), in the phone's label ink. */
-  .wa-phone.ios.ink .wp-smart { color: color-mix(in srgb, ${unsafeCSS(PHONE_LABEL_INK)} 75%, transparent); }
-  .wa-phone.ios.ink .wp-smart > b { color: ${unsafeCSS(PHONE_LABEL_INK)}; }
+  .wa-phone.ios:is(.ink, .bright) .wp-smart { color: color-mix(in srgb, ${unsafeCSS(PHONE_LABEL_INK)} 75%, transparent); }
+  .wa-phone.ios:is(.ink, .bright) .wp-smart > b { color: ${unsafeCSS(PHONE_LABEL_INK)}; }
   .wp-smart-check { display: block; line-height: 0; }
   /* A smart page's tile, in a box of its own so a rule's tiles can be told
      apart: the tiles of every other rule draw faint, as on the phone. */

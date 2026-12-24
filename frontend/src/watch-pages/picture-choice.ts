@@ -35,6 +35,7 @@ import { css, html, nothing, svg, type TemplateResult } from "lit";
 import { settingTitle } from "../editors.js";
 import type { HassEntityState } from "../ha-api.js";
 import { uiIcon } from "../ui-icons.js";
+import { phoneDrawsLight } from "../phone-frame.js";
 import { type TileSettingsHost, hostDevice } from "./editor-host.js";
 import { findWatchPage, sameWatchId } from "./edit.js";
 import { MIXED_WORD, acrossPicked } from "./multi-pick.js";
@@ -431,7 +432,7 @@ export function tilePictures(host: TileSettingsHost): TilePictures {
     if (frame === null) {
       frame = arrangeFrame({
         page: host.page, pages: [host.page, ...host.otherPages], device: hostDevice(host),
-        states: host.hass.states as Record<string, HassEntityState>, icons: host.icons, behavior: host.behavior,
+        states: host.hass.states as Record<string, HassEntityState>, icons: host.icons, behavior: host.behavior, light: phoneDrawsLight(host.hass),
         ...(host.catalog === undefined ? {} : { catalog: host.catalog }),
       }, host.tile);
     }
@@ -457,7 +458,7 @@ export function tilePictures(host: TileSettingsHost): TilePictures {
   return {
     tile(key, edit, as, w, h) {
       const drawn = remembered(host.icons, host.page, host.tile);
-      const id = `${key}|${as}|${w}x${h}|${hostDevice(host)}|${oneLook}|${photoKey}`;
+      const id = `${key}|${as}|${w}x${h}|${hostDevice(host)}|${phoneDrawsLight(host.hass)}|${oneLook}|${photoKey}`;
       const kept = drawn.get(id);
       if (kept !== undefined) return kept;
       const f = frameOf();

@@ -157,6 +157,7 @@ import { renderWatchPagePreview, renderWatchPageTitle, watchPagePreviewStyles, w
 import { type WatchPagesNote, watchCommandError } from "./save-note.js";
 import { COPY_NEEDS_TWO_TEXT, type CopyForm, copyDevices, copyDialogStyles, newCopyForm, openCopyDialog, renderCopyDialog, runCopy, tickCopyForm } from "./make-copy.js";
 import { libraryErrorText } from "../library/client.js";
+import { phoneDrawsLight } from "../phone-frame.js";
 import { copyToKindLabel, otherKind, shownOnText } from "./copy-to-kind.js";
 import { PAGE_VERSIONS_WORDS, PageVersionsDialog, pageVersionsStyles } from "./page-versions.js";
 import { CopyToKindDialogs, copyToKindStyles } from "./copy-to-kind-dialog.js";
@@ -2016,7 +2017,7 @@ export class WaAllPages extends LitElement {
       ? (iphone ? Math.round((COMPACT_PICTURE_PX * BOARD_PHONE_PICTURE_W) / BOARD_PICTURE_W) : COMPACT_PICTURE_PX)
       : this.roomy.size(iphone ? BOARD_PHONE_PICTURE_W : BOARD_PICTURE_W);
     return renderPageRowPicture({
-      page: entry.item as WatchPage, width, tick: this.iconsTick, iphone,
+      page: entry.item as WatchPage, width, tick: this.iconsTick, iphone, light: phoneDrawsLight(this.hassNow),
       ...(this.hassNow === undefined ? {} : { states: this.hassNow.states }),
       ...(this.icons === undefined ? {} : { icons: this.icons }),
       ...(appVersion === undefined ? {} : { appVersion }),
@@ -2255,7 +2256,7 @@ export class WaAllPages extends LitElement {
   private phonePicture(page: WatchPage, phone: LinkDevice | undefined, width: number, maxHeight: number): TemplateResult {
     const appVersion = this.appVersionOf(phone);
     return html`<span class="ap-pic ap-pic-phone">${renderPageRowPicture({
-      page, width, maxHeight, tick: this.iconsTick, iphone: true,
+      page, width, maxHeight, tick: this.iconsTick, iphone: true, light: phoneDrawsLight(this.hassNow),
       ...(this.hassNow === undefined ? {} : { states: this.hassNow.states }),
       ...(this.icons === undefined ? {} : { icons: this.icons }),
       ...(appVersion === undefined ? {} : { appVersion }),

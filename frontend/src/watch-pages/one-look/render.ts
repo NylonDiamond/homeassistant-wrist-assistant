@@ -47,6 +47,7 @@ import {
   watchTileColorOpacity,
   watchTileFallbackInk,
   watchTileLabelColor,
+  previewLightGround,
   watchTileStyleActive,
   watchTileSymbol,
   watchValueLabelStyle,
@@ -62,11 +63,13 @@ import {
   oneLookBlendCss,
   oneLookDrawsTextShadow,
   oneLookGlass,
+  oneLookOnGlass,
   oneLookGlassWashCss,
   oneLookOffGlyphName,
   oneLookTextShadowCss,
   ONE_LOOK_GLASS,
   ONE_LOOK_GLASS_LOOK,
+  ONE_LOOK_LIGHT_GLASS,
   oneLookFill,
   oneLookFillTrackStops,
   oneLookGlyphHalo,
@@ -436,6 +439,16 @@ export function oneLookClearLit(model: Pick<OneLookPreviewModel, "kind" | "palet
 export function oneLookClearGroundCss(size: { width: number; height: number }): string {
   const fill = oneLookFill(oneLookPalette({ role: { kind: "plain" } }), size, { x: 0, y: 0 });
   return oneLookBlendCss(fill.stops);
+}
+
+/** The ground a photo stands on in the Clear look: graphite, or on an
+ * iPhone's light page white, and the tile's own colour while it is on
+ * (`OneLookSurface.ClearWash`). */
+function clearGround(palette: OneLookPalette, size: { width: number; height: number }): string {
+  const lit = palette.glyphLift === true && palette.surface === "coloured";
+  if (!lit && palette.darkInk !== true) return oneLookClearGroundCss(size);
+  const stops = lit ? [palette.light, palette.base, palette.shade] : ONE_LOOK_LIGHT_GLASS.whiteGlass;
+  return `linear-gradient(to bottom right, ${stops.map(oneLookHex).join(", ")})`;
 }
 
 /** The Clear tile's lit rim, as CSS for a layer over the tile: a line
@@ -903,6 +916,7 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
   // Glass: a low battery is calm glass with a red icon.
   const lowBattery = ks.isLowBattery === true && ONE_LOOK_GLASS_LOOK.on;
   const shownStateHue = lowBattery ? ONE_LOOK_LOW_BATTERY_HEX : stateHue;
+  const lightGround = previewLightGround(input);
   const paletteOf = (role: OneLookRole) => oneLookGlass(oneLookPalette({
     role,
     ...(ks.placeholder ? {} : { hue: tile.color }),
@@ -913,7 +927,7 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
     colorOpacity: ks.placeholder ? 1 : watchTileColorOpacity(tile),
     brightnessFill: bar.fill,
     ...(fillLevel === undefined ? {} : { fillLevel }),
-  }), { isLight, active: (role.kind === "light" ? role.on : isLitRole) || ks.isOn === true || (!isLight && !ks.isCalm && !lowBattery), off: ks.isOff === true && !isLight });
+  }), { isLight, active: (role.kind === "light" ? role.on : isLitRole) || ks.isOn === true || (!isLight && !ks.isCalm && !lowBattery), off: ks.isOff === true && !isLight, lightGround });
   const palette = paletteOf(picture === "none" ? ks.role : { kind: "camera" });
   const barValue = slides === undefined ? oneLookBarValue(ks) : undefined;
   const flow = key?.flow === undefined ? undefined : controlFlowOf(f, { kind: ks, name, icon, style }, key, measurer)
@@ -1146,7 +1160,7 @@ function stateLine(state: StateFit, palette: OneLookPalette, device: OneLookDevi
       : html`<span class="ol-unit" style=${`font:${bold === false ? 400 : 600} ${r2(state.unitSize * s)}px/1 ${family};color:${ink};opacity:${ONE_LOOK_UNIT_OPACITY}`}>${p.unit}</span>`}${p.tail === undefined ? nothing
       : html`<span class="ol-tail" style=${`font:400 ${r2(state.tailSize * s)}px/1 ${family};color:${ink2}`}>${` ${p.tail}`}</span>`}</span>`;
   }
-  const dot = p.amber === true ? ONE_LOOK_AMBER_DOT : palette.offlineMark === true ? ONE_LOOK_GLASS.offlineDotColour : undefined;
+  const dot = p.amber === true ? ONE_LOOK_AMBER_DOT : palette.offlineMark === true ? (palette.darkInk === true ? ONE_LOOK_LIGHT_GLASS : ONE_LOOK_GLASS).offlineDotColour : undefined;
   return html`<span class="ol-line ol-word" style=${`font:${bold === true ? 700 : 400} ${r2(state.size * s)}px/1 ${family};color:${ink2}`}>${dot !== undefined
     ? html`<span class="ol-amber" style=${`background:${oneLookHex(dot)}`}></span>` : nothing}${p.word}</span>`;
 }
@@ -1298,7 +1312,7 @@ function barLayer(model: OneLookPreviewModel, s: number): TemplateResult | typeo
   const colour = oneLookInkCss(oneLookBarColour(model.palette, model.bar.white), ONE_LOOK_BAR_FILL_OPACITY);
   const border = model.bar.border ? `;box-shadow:inset 0 0 0 ${r2(s)}px rgba(255, 255, 255, ${ONE_LOOK_BAR_BORDER_OPACITY})` : "";
   const shadow = model.bar.shadow ? `;filter:drop-shadow(0 ${r2(0.5 * s)}px ${r2(3 * s)}px rgba(0, 0, 0, 0.6))` : "";
-  return html`<span class="ol-bar" style=${`${rectCss(rect, s)};background:rgba(255, 255, 255, ${ONE_LOOK_BAR_TRACK_OPACITY})${shadow}`}>
+  return html`<span class="ol-bar" style=${`${rectCss(rect, s)};background:rgba(${model.palette.darkInk === true ? "0, 0, 0" : "255, 255, 255"}, ${ONE_LOOK_BAR_TRACK_OPACITY})${shadow}`}>
     <span class="ol-bar-fill" style=${`width:${r2(fill * s)}px;background:${colour}${border}`}></span>
   </span>`;
 }
@@ -1499,11 +1513,11 @@ function discLayer(model: OneLookPreviewModel, input: WatchPagePreviewInput, s: 
   const ink = oneLookGlyphInk(palette, layout.drawsDisc, oneLookCentredGlyph(device), model.picture === "none" && palette.plainGlyph !== true ? own : undefined);
   const g = layout.glyphSize;
   // Glass, off or offline: the icon is an outline where it has no disc, a
-  // little faint.
+  // little faint on dark glass.
   const outline = (palette.discRing !== undefined || palette.offlineMark === true) && !layout.drawsDisc;
   const icons = input.icons;
   const symbol = outline ? oneLookOffGlyphName(model.icon, (plain) => icons === undefined || icons.render(knownSymbol(icons, plain), 1, "#FFFFFF") !== undefined) : model.icon;
-  const drawn = outline ? { rgb: ink.rgb, opacity: ink.opacity * ONE_LOOK_GLASS.offGlyphOpacity } : ink;
+  const drawn = outline && palette.darkInk !== true ? { rgb: ink.rgb, opacity: ink.opacity * ONE_LOOK_GLASS.offGlyphOpacity } : ink;
   return html`${back}${glyphMark(icons, symbol, g, { x: cx - g / 2, y: cy - g / 2 }, drawn, s, model.style.glyphShadow ? true : palette.glyphLift === true && !layout.drawsDisc ? "lift" : false, { oldPlace: layout.glyphAtOldPlace, extent: layout.glyphExtent }, true)}`;
 }
 
@@ -1651,7 +1665,7 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
   // The depth is the platform's: an iPhone tile drawn as the zoomed watch
   // still casts it, in the virtual tile's points.
   const onPhone = (f.platform ?? device) === "phone";
-  const glow = onPhone ? depthCss(palette, s) : undefined;
+  const glow = onPhone ? depthCss(palette, s, previewLightGround(input)) : undefined;
   // What the tile hands its border and effects: a lock or a cover is always
   // active there, locked or closed as well.
   const active = slider === undefined ? watchTileStyleActive(f.tile, input.states) : slider.target.level > 0 && !slider.target.quiet;
@@ -1659,10 +1673,16 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
   // Two buttons, a player, a search bar or favorites take the place of the
   // icon and the words, on the tile's own surface.
   const control = controlLayer(f, model);
-  const content = control !== undefined ? html`<span class="ol-content">${control}</span>` : html`<span class="ol-content" style=${palette.contentOpacity < 1 ? `opacity:${palette.contentOpacity}` : nothing}>
-      ${barLayer(model, s)}
-      ${f.hidden?.glyph === true ? nothing : discLayer(model, input, s)}${f.hidden?.state === true ? nothing : accessoryLayer(model, input, s)}${textLayer(model, s, f.hidden)}${f.hidden?.state === true ? nothing : bigValueLayer(model, s)}
+  const parts = (m: OneLookPreviewModel, clip?: string) => html`<span class="ol-content" style=${m.palette.contentOpacity < 1 || clip !== undefined ? `${m.palette.contentOpacity < 1 ? `opacity:${m.palette.contentOpacity};` : ""}${clip === undefined ? "" : `clip-path:inset(${clip})`}` : nothing}>
+      ${barLayer(m, s)}
+      ${f.hidden?.glyph === true ? nothing : discLayer(m, input, s)}${f.hidden?.state === true ? nothing : accessoryLayer(m, input, s)}${textLayer(m, s, f.hidden)}${f.hidden?.state === true ? nothing : bigValueLayer(m, s)}
     </span>`;
+  // A slider on white glass: dark words over the glass, white ones over the
+  // level, each cut where it ends (`TileSliderFace.isSplit`).
+  const split = slider !== undefined && slider.rest.darkInk === true && palette.darkInk !== true && slider.target.level > 0;
+  const content = control !== undefined ? html`<span class="ol-content">${control}</span>`
+    : split ? html`${parts({ ...model, palette: oneLookOnGlass(slider.rest) }, `0 0 ${r2(slider.target.level)}% 0`)}${parts(model, `${r2(100 - slider.target.level)}% 0 0 0`)}`
+      : parts(model);
   if (control === undefined && oneLookDrawsClear(model)) {
     // The Clear look: every part where an icon tile has it, on the graphite
     // fill an off tile has with a white hairline, in place of the tile's
@@ -1673,7 +1693,7 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
       ? html`<span class="ol-layer ol-clear-rim" style=${oneLookClearRimCss(oneLookClearGlowColour(palette, model.tint), model.tint?.level ?? 1, s)}></span>`
       : nothing;
     return html`<div class="wp-tile ol-tile clear" data-ol-mode=${model.flow === undefined ? layout.mode : "flow"} data-ol-look="clear"
-      style=${`${f.box}border-radius:${r2(radius * s)}px;background:${oneLookClearGroundCss(layout.size)};box-shadow:inset 0 0 0 1px rgba(255, 255, 255, ${ONE_LOOK_CLEAR.borderOpacity})${fade < 1 ? `;opacity:${fade}` : ""}`}
+      style=${`${f.box}border-radius:${r2(radius * s)}px;background:${clearGround(under, layout.size)};box-shadow:inset 0 0 0 1px rgba(255, 255, 255, ${ONE_LOOK_CLEAR.borderOpacity})${fade < 1 ? `;opacity:${fade}` : ""}`}
       title=${f.hint ?? nothing}>
       ${glassLayers(under, radius, s)}
       ${slider === undefined ? nothing : sliderFill(model, slider.target, s, measurerFor(device, input.icons))}
@@ -1688,7 +1708,7 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
     style=${`${f.box}border-radius:${r2(radius * s)}px;background:${ground}${glow === undefined ? "" : `;box-shadow:${glow}`}${fade < 1 ? `;opacity:${fade}` : ""}`}
     title=${f.hint ?? nothing}>
     ${layers}
-    ${glassLayers(slider === undefined ? palette : { ...under, edge: palette.edge }, radius, s)}
+    ${glassLayers(slider === undefined ? palette : { ...under, edge: palette.edge ?? (under.darkInk === true ? under.edge : undefined) }, radius, s)}
     ${model.decorated ? tileUnderlay(f.tile, input, active, { width: f.width, height: f.height }, s) : nothing}
     ${slider === undefined ? nothing : sliderFill(model, slider.target, s, measurerFor(device, input.icons))}
     ${control !== undefined ? nothing : html`${pictureLayer(model, f)}${chartLayer(model, s)}`}
@@ -1838,8 +1858,8 @@ function glassLayers(palette: OneLookPalette, radius: number, s: number): Templa
 
 /** The iPhone's shadows under a tile, as one CSS box shadow: the lift and,
  * while lit, the under-glow. Undefined when neither draws. */
-function depthCss(palette: OneLookPalette, s: number): string | undefined {
-  const parts = [oneLookLiftCss(palette, s), oneLookUnderGlowCss(palette, s)].filter((p): p is string => p !== undefined);
+function depthCss(palette: OneLookPalette, s: number, lightGround: boolean): string | undefined {
+  const parts = [oneLookLiftCss(palette, s, lightGround), oneLookUnderGlowCss(palette, s)].filter((p): p is string => p !== undefined);
   return parts.length === 0 ? undefined : parts.join(", ");
 }
 
@@ -1890,13 +1910,14 @@ export function oneLookTemplateSurface(given: OneLookTileFaceInput): OneLookTemp
   // `surfaceModel`: the tile's colour, colour opacity and dim when off, role
   // plain, with the default template blue when no colour is stored.
   // A template is not a thing that is on: glass keeps its light soft.
+  const lightGround = previewLightGround(f.input);
   const palette = oneLookGlass(oneLookPalette({
     role: { kind: "plain" },
     hue,
     calm: false,
     dimWhenOff: tile.dimWhenOff !== false,
     colorOpacity: watchTileColorOpacity(tile),
-  }), { isLight: false, active: false });
+  }), { isLight: false, active: false, lightGround });
   const zoom = f.zoom ?? 1;
   const oldUnit = f.platform === undefined ? unit : oneLookVirtualUnit(unit * zoom, colSpan, zoom);
   const style = oneLookTileStyle(tile, colSpan, rowSpan, oneLookOldSizes(tile, oneLookCellSize(colSpan, rowSpan, oldUnit), colSpan, oldUnit, "watch"));
@@ -1911,7 +1932,7 @@ export function oneLookTemplateSurface(given: OneLookTileFaceInput): OneLookTemp
   const layers = html`${fill.layers}${glassLayers(palette, radius, f.s)}`;
   const onPhone = (f.platform ?? device) === "phone";
   const rim = html`<span class="ol-rim" style=${`padding:${r2(oneLookMetrics(device).rim * f.s)}px;background:${oneLookRimCss(palette.rimOpacity)}`}></span>${onPhone ? topLightLayer(palette, f.s) : nothing}`;
-  const glow = onPhone ? depthCss(palette, f.s) : undefined;
+  const glow = onPhone ? depthCss(palette, f.s, lightGround) : undefined;
   return {
     face: f, palette, ground, layers, rim, glow,
     radius,
