@@ -194,6 +194,20 @@ describe("a tile", () => {
   });
 });
 
+describe("a temperature that is no room's", () => {
+  it("has no type of its own, until the person picks one", () => {
+    const sensor = face("sensor");
+    const tile = (entityId: string, set?: Record<string, string>) => ({ id: "T", entityId, tileControl: "live", ...(set ? { live: { set } } : {}) }) as never;
+    const type = (id: string, set?: Record<string, string>) => liveOptionValue(sensor, tile(id, set), "type", entity(id, "temperature"));
+    expect(type("sensor.bedroom_temperature")).toBe("temp");
+    expect(type("sensor.fridge_temperature")).toBe("other");
+    expect(type("sensor.car_inside")).toBe("other");
+    expect(type("sensor.fridge_temperature", { type: "temp" })).toBe("temp");
+    expect(type("sensor.freezer_temperature")).toBe("freezer");
+    expect(type("sensor.pool_outdoor")).toBe("outside");
+  });
+});
+
 describe("roles found by themselves", () => {
   it("takes the first place that has one, a word before a class", () => {
     const humidity = liveRole(face("climate"), "humidity")!;

@@ -704,7 +704,7 @@ def _energy(m: _Maker, _pick: Any) -> list[Band]:
     home = m.home
     if not home.energy:
         return []
-    out = _wide(m.free("energy", "Energy"), 6)
+    out = _wide(m.free("energy", "Home"), 6)
     metered = home.meters or home.of("sensor", classes={"power"})
     top = m.free("usebar", "Using the most") if metered else None
     today = m.free("daychart", "Used today")

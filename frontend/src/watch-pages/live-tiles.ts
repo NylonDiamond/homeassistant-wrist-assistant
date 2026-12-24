@@ -418,6 +418,20 @@ export function liveOptionAccepts(option: LiveOption, value: unknown): LiveValue
   }
 }
 
+/** Things whose temperature is no room's: 37 degrees in a fridge are not "Cold".
+ * The app has the same words (`LiveTempRoom.things`). */
+const THING_WORDS = [
+  "fridge", "refrigerator", "freezer", "oven", "plug", "outlet", "phone", "watch", "tablet", "cpu", "processor", "chip", "device", "battery", "water", "boiler", "washer",
+  "dryer", "dishwasher", "printer", "server", "router", "disk", "target", "setpoint", "dew", "feels", "underfloor", "supply", "return", "max", "min", "highest", "lowest",
+  "stove", "grill", "smoker", "meat", "probe", "pool", "spa", "hot tub", "aquarium", "tank", "car", "engine", "motor", "coolant", "tire", "charger", "inverter", "gpu", "nas",
+  "compressor", "sauna", "soil",
+];
+
+/** Whether a temperature is of a thing and not of a room, by its name. */
+export function liveIsThing(entity: LiveEntity): boolean {
+  return liveHasWord(nameText(entity), THING_WORDS);
+}
+
 /** The option's value on the tile: the stored one, else the default, and for
  * an `auto` one what the entity says. Undefined: nothing says. */
 export function liveOptionValue(face: LiveFace, tile: WatchPageTile, key: string, entity?: LiveEntity): LiveValue | undefined {
@@ -425,7 +439,13 @@ export function liveOptionValue(face: LiveFace, tile: WatchPageTile, key: string
   if (option === undefined) return undefined;
   const stored = liveOptionAccepts(option, readLive(tile).set[key]);
   if (stored !== undefined) return stored;
-  if (option.auto && option.kind === "choice") return liveChoiceFor(option, entity ?? { entity_id: tileEntityId(tile) });
+  if (option.auto && option.kind === "choice") {
+    const own = entity ?? { entity_id: tileEntityId(tile) };
+    const said = liveChoiceFor(option, own);
+    // A fridge, an oven or a car is no room: a plain line until the person says
+    // what it measures.
+    return face.id === "sensor" && key === "type" && said === "temp" && liveIsThing(own) ? "other" : said;
+  }
   return option.default ?? undefined;
 }
 

@@ -5,7 +5,7 @@
 // plain day that ends at the real value.
 
 import { type TemplateResult, html, nothing } from "lit";
-import { type LiveEntity, liveFace, liveOption } from "../live-tiles.js";
+import { type LiveEntity, liveFace, liveHasWord, liveIsThing, liveOption } from "../live-tiles.js";
 import { type LiveDraw, type LiveStill, clamp, isGone, numberOf } from "./kit.js";
 import { ease, linePath } from "./sky.js";
 import { andWords, art, digits, hourNow, hourWords, plainName, seedOf } from "./words.js";
@@ -204,8 +204,8 @@ const sensor: LiveStill = (t) => {
 // ── every room on one scale, the comfortable part shaded ─────────────────
 
 export interface RoomHeat { name: string; v: number }
-/** What is no room: a cold box, hot water, a chip. */
-const NO_ROOM = /fridge|freezer|refriger|oven|grill|kettle|plug|outlet|phone|battery|cpu|processor|chip|device temp|water|boiler|outside|outdoor|garden|dew ?point|feels/;
+/** What says a temperature is of the garden, by the table. */
+const OUTSIDE = liveOption(liveFace("sensor")!, "type")!.choices!.find((one) => one.value === "outside")!.words!;
 
 /** One temperature for each room: the picked ones as they are, else the one
  * named for the room, else the first by name. */
@@ -217,7 +217,7 @@ export function roomHeats(t: Pick<LiveDraw, "role" | "picked" | "roomOf" | "name
   const by = new Map<string, LiveEntity>();
   for (const one of [...all].sort((a, b) => plainName(a).localeCompare(plainName(b)))) {
     const room = t.roomOf(one);
-    if (room === undefined || NO_ROOM.test(plainName(one))) continue;
+    if (room === undefined || liveIsThing(one) || liveHasWord(plainName(one), OUTSIDE)) continue;
     const held = by.get(room);
     const named = (entity: LiveEntity) => (plainName(entity).includes(room.toLowerCase()) ? 2 : 0) + (entity.entity_id.startsWith("climate.") ? 0 : 1);
     if (held === undefined || named(one) > named(held)) by.set(room, one);
