@@ -8,6 +8,7 @@
 
 import type { HassLike } from "../ha-api.js";
 import type { DeviceKind } from "../library/client.js";
+import { isLiveTile } from "./live-tiles.js";
 import { type WatchPage, type WatchPageTile, tileEntityId } from "./model.js";
 import { type WatchHassView, newWatchEntityTile, watchAddableDomain, watchEntityAddFromHass } from "./tile-new.js";
 
@@ -87,6 +88,8 @@ export function dressReadyPage(page: WatchPage, view: WatchHassView): WatchPage 
     for (const key of LAYOUT_KEYS) {
       if (Object.hasOwn(tile, key)) made[key] = (tile as Record<string, unknown>)[key];
     }
+    // A live tile left without a name says what it shows: "Clear".
+    if (isLiveTile(tile) && !Object.hasOwn(tile, "customLabel")) delete made.customLabel;
     return Object.fromEntries(Object.entries(made).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) as WatchPageTile;
   });
   return { ...page, items };

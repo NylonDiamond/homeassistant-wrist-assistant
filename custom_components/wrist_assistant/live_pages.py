@@ -331,7 +331,9 @@ class _Maker:
         return [self.entity("light", row, in_room=in_room) for row in rows]
 
     def shades(self, rows: Iterable[Row], in_room: bool = False) -> list[Tile]:
-        return [self.entity("shade", row, in_room=in_room) for row in rows]
+        """One that never said what it is may be a gate, so it is the tile that
+        opens with a slide; a person can make it a shade."""
+        return [self.entity("shade" if row["device_class"] else "lock", row, in_room=in_room) for row in rows]
 
     def locks(self, rows: Iterable[Row], in_room: bool = False) -> list[Tile]:
         return [self.entity("lock", row, in_room=in_room) for row in rows]
@@ -340,9 +342,11 @@ class _Maker:
         row = self.home.weather()
         if row is None:
             return None
-        return self.entity(
-            "weather", row, "Tomorrow" if tomorrow else "Weather", options={"mode": "day" if tomorrow else "now"}
-        )
+        tile = self.entity("weather", row, "Tomorrow", options={"mode": "day" if tomorrow else "now"})
+        if not tomorrow:
+            # The home's own weather needs no name: the tile says "Clear".
+            del tile["customLabel"]
+        return tile
 
     def room(self, area_id: str) -> Tile:
         """A whole room. What is in it is read from the area each time, so a
@@ -939,7 +943,7 @@ def _room_bands(m: _Maker, rows: Sequence[Row]) -> list[Band]:
     cameras = of("camera", most=MAX_CAMERAS)
     camera = _wide(m.camera(cameras, "Cameras"), 6)
     lights = tiles("light", of("light"))
-    shades = tiles("shade", of("cover", classes={*SHADE_CLASSES, ""}, most=8))
+    shades = m.shades(of("cover", classes={*SHADE_CLASSES, ""}, most=8), in_room=True)
     openings = tiles("opening", of("binary_sensor", classes=OPENING_CLASSES))
     climates = tiles("climate", of("climate", most=4))
     fans = tiles("fan", of("fan", most=6))

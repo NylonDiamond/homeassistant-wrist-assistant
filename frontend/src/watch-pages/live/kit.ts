@@ -45,10 +45,14 @@ export interface LiveDraw {
   box: LiveBox;
   /** What the tile is called, and its symbol: the tile's own, else its face's. */
   name: string;
+  /** The name a person gave the tile; undefined where it goes by its thing's. */
+  own: string | undefined;
   icon: string;
   /** The tile's entity as Home Assistant has it; undefined for one with none
    * (`live.<UUID>`), and where there are no states to read. */
   entity: LiveEntity | undefined;
+  /** Every entity of a kind the home shows. */
+  every: (domain: string) => LiveEntity[];
   /** The entities of a role: the picked ones, else those found by themselves. */
   role: (role: string) => LiveEntity[];
   /** An option's value: the picked one, else its default. */

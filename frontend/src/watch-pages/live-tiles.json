@@ -71,7 +71,8 @@
       "colors": {"closed": "#30c55a", "open": "#ff9f0a"},
       "fits": [
         {"domains": ["lock"], "first": true},
-        {"domains": ["cover"], "classes": ["garage", "gate", "door"], "first": true}
+        {"domains": ["cover"], "classes": ["garage", "gate", "door"], "first": true},
+        {"domains": ["cover"], "noClass": true, "first": true}
       ],
       "with": [
         {
@@ -94,7 +95,7 @@
           "choices": [
             {"value": "lock", "label": "Door lock", "domains": ["lock"], "icon": "lock.fill"},
             {"value": "garage", "label": "Garage door", "classes": ["garage"], "icon": "door.garage.closed"},
-            {"value": "gate", "label": "Gate", "classes": ["gate", "door"], "icon": "door.french.closed"}
+            {"value": "gate", "label": "Gate", "domains": ["cover"], "icon": "door.french.closed"}
           ],
           "auto": true
         },
@@ -470,7 +471,7 @@
           "classes": ["awning", "blind", "curtain", "damper", "shade", "shutter", "window"],
           "first": true
         },
-        {"domains": ["cover"], "noClass": true, "first": true}
+        {"domains": ["cover"], "noClass": true}
       ],
       "with": [],
       "set": [

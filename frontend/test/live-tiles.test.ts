@@ -118,7 +118,7 @@ describe("the table", () => {
 
 describe("which face an entity has", () => {
   it.each([
-    [entity("light.a"), "light"], [entity("lock.a"), "lock"], [entity("cover.a", "garage"), "lock"], [entity("cover.a", "blind"), "shade"], [entity("cover.a"), "shade"],
+    [entity("light.a"), "light"], [entity("lock.a"), "lock"], [entity("cover.a", "garage"), "lock"], [entity("cover.a", "blind"), "shade"], [entity("cover.a"), "lock"],
     [entity("valve.a", "water"), "valve"], [entity("switch.a", "outlet"), "plug"], [entity("binary_sensor.a", "moisture"), "opening"], [entity("sensor.a", "carbon_dioxide"), "sensor"],
     [entity("media_player.a", "tv"), "tv"], [entity("lawn_mower.a"), "vacuum"], [entity("house.leaving"), "house"], [entity("todo.a"), "todo"],
   ])("%o starts as %s", (own, id) => expect(liveFirstFace(own)?.id).toBe(id));

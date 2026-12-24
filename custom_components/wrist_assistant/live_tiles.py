@@ -319,13 +319,11 @@ def tile_face(tile: Mapping[str, Any]) -> str | None:
 
 def tile_faces(tile: Mapping[str, Any]) -> list[str]:
     """The faces a stored tile may be drawn as, by its entity id alone: the
-    one of :func:`tile_face`, or, where only the entity's device class could
-    say it (a door, a temperature, a TV), every first face of its kind."""
-    face = tile_face(tile)
-    if face is not None:
-        return [face]
+    one it stores, or every first face of its kind, since a cover, a
+    temperature or a TV is told by its device class."""
     if not is_live(tile) or _live(tile).get("face"):
-        return []
+        face = tile_face(tile)
+        return [face] if face else []
     kind = domain_of(tile.get("entityId"))
     return [
         face

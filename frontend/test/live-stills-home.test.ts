@@ -10,7 +10,7 @@ import { amountOf, chipsThatFit, choiceWords, heatOf, heatWords, rulerMarks } fr
 import { calmWords, dayRail, looseOf, openingOf } from "../src/watch-pages/live/doors.js";
 import { placeAll, somebody } from "../src/watch-pages/live/people.js";
 import { airOf, isDay, roomOf, sceneNow, shadeOf } from "../src/watch-pages/live/room.js";
-import { sunHours, weatherOf } from "../src/watch-pages/live/sky.js";
+import { isElsewhere, sunHours, weatherOf } from "../src/watch-pages/live/sky.js";
 import { ageWords, andWords, cssUrl, digits, minutesOf, minutesSince, stepDigits } from "../src/watch-pages/live/words.js";
 
 const NOW = new Date(2026, 0, 14, 21, 40).getTime();
@@ -203,6 +203,14 @@ describe("the weather", () => {
     expect(w({ temperature: 11, wind_speed: 14, wind_speed_unit: "km/h", temperature_unit: "°C" })).toMatchObject({ fact: "Wind 14 km/h", celsius: true });
     expect(w({ temperature: 11 }).fact).toBe("");
     expect(w({}, "unavailable")).toMatchObject({ gone: true, words: "Offline", deg: undefined, fact: "" });
+  });
+
+  it("says where it is only when it is not the home's own", () => {
+    const home = one("weather.forecast_home", "sunny", { friendly_name: "Forecast Home" });
+    const lake = one("weather.lake", "sunny", { friendly_name: "Tahoe" });
+    const is = (entity: LiveEntity, own?: string, all = [entity]) => isElsewhere({ own, entity, every: () => all });
+    expect([is(home), is(lake), is(home, "Weather"), is(home, "Home"), is(home, "Forecast Home"), is(home, undefined, [home, lake])]).toEqual([false, false, false, false, false, false]);
+    expect([is(lake, undefined, [home, lake]), is(home, "The coast")]).toEqual([true, true]);
   });
 
   it("starts its line at the temperature of now", () => {

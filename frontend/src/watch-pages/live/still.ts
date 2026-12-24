@@ -85,8 +85,10 @@ export function liveDraw(input: LiveStillInput): LiveDraw {
     face,
     box,
     name: fitted(label ?? (tileLabel(tile, states as never) || face.name), room, box),
+    own: label,
     icon: typeof tile.icon === "string" && tile.icon.trim() !== "" ? tile.icon.trim() : face.icon,
     entity,
+    every: (domain) => Object.keys(states ?? {}).filter((id) => id.startsWith(`${domain}.`) && input.home?.entities?.[id]?.hidden !== true).map((id) => states![id]!),
     role,
     option: (key) => liveOptionValue(face, tile, key, entity),
     // A heading, whose devices only a person picks, says what it is without.

@@ -92,7 +92,8 @@ def _faults(lib, home, page, kind) -> list[str]:
         entity_id = tile["entityId"]
         ids.append(tile["id"])
         cells.update((c, r) for c in range(col, col + cols) for r in range(row, row + rows))
-        if not tile.get("customLabel"):
+        # The home's weather says how it is where another has its name.
+        if not tile.get("customLabel") and not entity_id.startswith("weather."):
             out.append(f"{entity_id} has no name")
         held = home.by_id.get(entity_id)
         if held is None and not entity_id.startswith(("live.", "house.")):
@@ -200,7 +201,8 @@ def test_the_rules_of_the_table(lib) -> None:
     assert tiles.first_face(outlet) == "plug"
     assert tiles.first_face({"id": "switch.a", "name": "A"}) is None
     assert tiles.first_face({"id": "cover.a", "name": "A", "device_class": "garage"}) == "lock"
-    assert tiles.first_face({"id": "cover.a", "name": "A"}) == "shade"
+    assert tiles.first_face({"id": "cover.a", "name": "A"}) == "lock"
+    assert tiles.auto_choice("lock", "type", {"id": "cover.a", "name": "A"}) == "gate"
     # The entity's own face, and a default, are not written.
     assert tiles.live_fields("plug", outlet) == {"tileControl": "live"}
     assert tiles.live_fields("weather", {"id": "weather.a"}, {}, {"mode": "now"}) == {"tileControl": "live"}
@@ -556,6 +558,23 @@ def test_good_night_of_a_home_with_very_many_lights_can_be_saved(lib, lights: in
                 check(tile["live"], "pages[0].items[0]")
         held = next(tile for tile in page["items"] if _face(lib, home, tile) == "routine")["live"]["with"]["lights"]
         assert len(held) == kept if kept else 200 < len(held) < 500
+
+
+def test_a_cover_that_does_not_say_what_it_is_opens_with_a_slide(lib) -> None:
+    # It may as well be a gate: no page makes it a tile that opens with a tap.
+    things = [
+        thing("cover.plain", "Plain", "living", "closed"),
+        thing("cover.blind", "Blind", "living", "closed", device_class="blind"),
+        thing("light.a", "Lamp", "living", "on"),
+        thing("weather.home", "Home", None, "sunny"),
+    ]
+    home = _of(lib, *things, areas=[{"id": "living", "name": "Living Room"}])
+    tiles = [tile for name in ("climate", "home", "morning") for kind in KINDS for tile in _page(lib, home, name, kind)["items"]]
+    tiles += [tile for kind in KINDS for tile in lib.pages.live_room_page(home, "living", lib.pages.live_room_rows(home, "living"), "p", _ids(), kind)["items"]]
+    faces = {(tile["entityId"], _face(lib, home, tile)) for tile in tiles if tile["entityId"].startswith("cover.")}
+    assert faces == {("cover.plain", "lock"), ("cover.blind", "shade")}
+    # The home's own weather is no place's: it says "Clear", not "Weather".
+    assert {tile.get("customLabel") for tile in tiles if tile["entityId"] == "weather.home"} <= {None, "Tomorrow"}
 
 
 def test_a_routine_never_holds_a_cover_that_does_not_say_it_is_a_shade(lib) -> None:

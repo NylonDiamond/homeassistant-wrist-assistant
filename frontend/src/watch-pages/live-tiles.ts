@@ -309,13 +309,14 @@ export function liveTileFace(tile: WatchPageTile, entity?: LiveEntity): LiveFace
   return liveFace(named)?.fits.some((fit) => (fit.none ? isLiveEntityId(entityId) : fit.domains!.includes(tileKind(entityId)))) ? liveFace(named) : undefined;
 }
 
-/** The faces the tile may be drawn as, by its entity id alone: the one of
- * `liveTileFace`, or, where only the entity's device class could say it (a door,
- * a temperature, a TV), every first face of its kind. */
+/** The faces the tile may be drawn as, by its entity id alone: the one it
+ * stores, or every first face of its kind, since a cover, a temperature or a TV
+ * is told by its device class. */
 export function liveTileFaces(tile: WatchPageTile): LiveFace[] {
-  const face = liveTileFace(tile);
-  if (face !== undefined) return [face];
-  if (!isLiveTile(tile) || readLive(tile).face !== undefined) return [];
+  if (!isLiveTile(tile) || readLive(tile).face !== undefined) {
+    const face = liveTileFace(tile);
+    return face === undefined ? [] : [face];
+  }
   const kind = tileKind(tileEntityId(tile));
   return LIVE_FACES.filter((one) => one.fits.some((fit) => fit.first === true && fit.domains?.includes(kind) === true));
 }

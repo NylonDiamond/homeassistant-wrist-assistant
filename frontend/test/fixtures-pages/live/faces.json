@@ -77,8 +77,9 @@
     "state": "open",
     "attributes": {}
    },
-   "first": "shade",
+   "first": "lock",
    "faces": [
+    "lock",
     "shade"
    ]
   },
@@ -86,8 +87,9 @@
    "entity": {
     "entity_id": "cover.offline"
    },
-   "first": "shade",
+   "first": "lock",
    "faces": [
+    "lock",
     "shade"
    ]
   },

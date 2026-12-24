@@ -6,8 +6,8 @@
 // for: its line and its days are a plain day around the temperature of now.
 
 import { type TemplateResult, html, nothing } from "lit";
-import type { LiveEntity } from "../live-tiles.js";
-import { type LiveBox, type LiveStill, clamp, isGone, numberOf, rail } from "./kit.js";
+import { type LiveEntity, liveHasWord } from "../live-tiles.js";
+import { type LiveBox, type LiveDraw, type LiveStill, clamp, isGone, numberOf, rail } from "./kit.js";
 import { svgAddress } from "./pictures.js";
 import { art, digits, hourNow, hourWords } from "./words.js";
 
@@ -229,6 +229,14 @@ const SAMPLE: Weather = { gone: false, words: "Clear", deg: 28, celsius: false, 
 /** Names that say nothing of a place: the weather is that of home. */
 const OF_HOME = /\bhome\b|weather|forecast|\bmet\b/i;
 
+/** Whether the tile says its name, for a weather that is not the home's own: a
+ * person named it, or the home has a weather of its own beside it. */
+export function isElsewhere(t: Pick<LiveDraw, "own" | "entity" | "every">): boolean {
+  if (t.own !== undefined) return !OF_HOME.test(t.own);
+  const ofHome = (one: LiveEntity) => liveHasWord(`${String(one.attributes?.friendly_name ?? "")} ${one.entity_id}`, ["home"]);
+  return t.entity !== undefined && !ofHome(t.entity) && t.every("weather").some(ofHome);
+}
+
 export const weather: LiveStill = (t) => {
   const s = t.sample ? SAMPLE : weatherOf(t.entity, t.role("temperature")[0], t.state("sun.sun"));
   const b = t.box;
@@ -251,7 +259,7 @@ export const weather: LiveStill = (t) => {
     return { cls, vars, body: html`${st}<div class="pad" style=${`padding-bottom:${w ? 15 : 23}px`}><div class="val ink" style=${!w && b.w < 130 ? "font-size:21px" : ""}>${v}</div><div class="end">${name}</div></div>${line}` };
   }
   const n = moment(s.sky, 0);
-  const elsewhere = !t.sample && !OF_HOME.test(t.name);
+  const elsewhere = !t.sample && isElsewhere(t);
   const nm = elsewhere ? t.name : s.gone ? t.name : s.words;
   const sub = s.gone ? "Offline" : elsewhere ? s.words : s.fact;
   const big = b.w > (w ? 150 : 260);
