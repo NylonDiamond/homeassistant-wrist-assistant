@@ -1,0 +1,174 @@
+// The stills of a plug and of a machine that has to finish. The mock's drawings
+// are in 60-scenes-alarm-timer.js.
+
+import { html, nothing } from "lit";
+import { humanize } from "../model.js";
+import type { LiveEntity } from "../live-tiles.js";
+import { art, fitting, clockWords, heard, kilowatts, lg, minutesOf, rg, sentence, wordsOf } from "./art.js";
+import { type LiveDraw, type LiveStill, clamp, isGone, numberOf, valueWords } from "./kit.js";
+
+// ── a plug ───────────────────────────────────────────────────────────────
+
+/** The last hour of a coffee maker, as a shape: minutes ago, from 0 to 1. The
+ * panel has no history to draw. */
+const wobble = (n: number, k: number): number => Math.sin(n * 1.7 + k) * 0.5 + Math.sin(n * 0.61 + k * 2) * 0.35 + Math.sin(n * 3.1 + k * 0.7) * 0.15;
+const PATTERN = {
+  brew: (n: number) => { const c = ((n % 46) + 46) % 46; return c < 9 ? 1 : c < 34 ? 0.1 + 0.04 * wobble(n, 3) + (n % 7 < 2 ? 0.22 : 0) : 0.07; },
+  heat: (n: number) => { const c = ((n % 22) + 22) % 22; return c < 13 ? 1 + 0.015 * wobble(n, 1) : 0.06; },
+  even: (n: number) => 1 + 0.13 * wobble(n, 118),
+};
+
+const PLUG_ICONS: readonly (readonly [RegExp, string])[] = [
+  [/coffee|kettle|espresso/, "cup.and.saucer.fill"], [/heater|radiator|heating/, "heater.vertical.fill"], [/\btv\b|televis/, "tv.fill"], [/lamp|light/, "lamp.desk.fill"], [/fan/, "fan.fill"],
+];
+/** The kind's own symbols: a plug that says what is on it is drawn with that. */
+const PLAIN_PLUGS: ReadonlySet<string> = new Set(["switch.2", "togglepower", "powerplug.fill"]);
+
+export const plug: LiveStill = (t) => {
+  const b = t.box;
+  const w = b.watch;
+  const wide = b.w > (w ? 150 : 250);
+  const meter = heard(t, "power");
+  const e = t.entity;
+  const gone = !t.sample && isGone(e);
+  const on = t.sample || e?.state === "on";
+  const watts = t.sample ? 940 : kilowatts(meter) === undefined ? undefined : kilowatts(meter)! * 1000;
+  const value = gone ? "" : !on ? "Off" : watts === undefined ? "On" : watts >= 1000 ? valueWords((watts / 1000).toFixed(1), "kW") : valueWords(String(Math.round(watts)), "W");
+  // A meter that never starts again is not what it used today.
+  const energy = heard(t, "energy");
+  const day = energy !== undefined && /\b(today|daily|day)\b/.test(wordsOf(energy)) ? numberOf(energy) : undefined;
+  const used = t.sample ? "0.6 kWh" : day === undefined || day < 0.05 ? "" : `${day.toFixed(1)} kWh`;
+  const words = `${wordsOf(e)} ${t.name.toLowerCase()}`;
+  const symbol = PLAIN_PLUGS.has(t.icon) ? (PLUG_ICONS.find(([word]) => word.test(words))?.[1] ?? "powerplug.fill") : t.icon;
+  const icon = html`<span class="ic0">${t.symbol(symbol, b.low ? (w ? 18 : 23) : w ? 20 : 27)}</span>`;
+  const sub = gone ? "Offline" : used !== "" ? `${used}${w && !wide ? "" : " today"}` : !on ? "Tap to turn on" : watts === undefined ? "" : "On";
+  const quiet = !on || watts === undefined;
+  const shape = /heater|radiator|heating|boiler|iron/.test(words) ? { of: PATTERN.heat, from: -12 } : t.sample || /coffee|kettle|espresso|toaster/.test(words) ? { of: PATTERN.brew, from: -8 } : { of: PATTERN.even, from: 0 };
+  const P = Array.from({ length: 61 }, (_, i) => `${i ? "L" : "M"}${i * 2} ${(38 - (shape.of(i + shape.from) / 1.18) * 34).toFixed(1)}`).join("");
+  const line = (style: string) => (quiet ? nothing : art(`<svg class="ln" viewBox="0 0 120 40" preserveAspectRatio="none" style="${style}" aria-hidden="true"><defs>${lg("plg1", [0, "#ffcf33", 0.42], [1, "#ffcf33", 0.02])}</defs><path d="${P}V40H0z" fill="url(#plg1)"/><path d="${P}" fill="none" stroke="#ffcf33" stroke-width="${w ? 1.6 : 2}" stroke-linejoin="round"/></svg>`));
+  const steps = on ? html`<div class="stp" style=${`${b.low && !w ? "left:24px;right:24px;" : ""}--x:0%`}><b></b><b></b><b></b><b></b><b></b><i></i></div>` : nothing;
+  const pb = w ? 14 : 22;
+  const picture = { vars: "--c:#ffcf33", cls: gone ? "gone" : on ? "on" : "" };
+  if (b.low) {
+    // The line stands between the name and the number, or not at all.
+    const nameEnd = (w ? 38 : 53) + t.name.length * (w ? 7 : 7.6);
+    return { ...picture, body: html`${wide && nameEnd < b.w * (w ? 0.46 : 0.44) ? line(`left:${w ? 46 : 44}%;width:${w ? 25 : 33}%;top:${w ? 10 : 12}px;height:${b.h - (w ? 22 : 28)}px`) : nothing}<div class="pad" style=${`flex-direction:row;align-items:center;gap:${w ? 8 : 11}px;padding:0 ${w ? 10 : 15}px ${on ? (w ? 5 : 9) : 0}px`}>${icon}<div class="col sp"><div class="nm">${t.name}</div>${!gone && (!wide || w || sub === "") ? nothing : html`<div class="sub">${sub}</div>`}</div><div class="val" style=${`font-size:${w ? 16 : 19}px`}>${value}</div></div>${steps}` };
+  }
+  if (wide) {
+    const top = w ? 34 : 48;
+    return { ...picture, body: html`${line(`top:${top}px;height:${b.h - top - pb - (w ? 0 : 2)}px;width:100%`)}<div class="pad"><div class="row" style="align-items:flex-start">${icon}<div class="col sp"><div class="nm">${t.name}</div><div class="sub">${sub}</div></div><div class="val">${value}</div></div></div>${steps}` };
+  }
+  const one = !w && b.h < 140 && !quiet;
+  const top = w ? 31 : 46;
+  const bottom = pb + (w ? 32 : one ? 25 : 42);
+  return { ...picture, body: html`${!w && b.h - top - bottom > 14 ? line(`top:${top}px;height:${b.h - top - bottom}px;width:100%`) : nothing}<div class="pad" style=${`padding-bottom:${on ? pb : w ? 9 : 14}px`}><div class="row" style="justify-content:space-between;align-items:flex-start">${icon}<div class="val">${value}</div></div><div class="end">${one
+    ? html`<div class="row" style="justify-content:space-between;align-items:baseline"><div class="nm">${t.name}</div>${t.name.length * 8 + 54 > b.w - 30 ? nothing : html`<div class="sub">${used}</div>`}</div>`
+    : html`<div class="nm">${t.name}</div>${sub === "" ? nothing : html`<div class="sub">${sub}</div>`}`}</div></div>${steps}` };
+};
+
+export const PLUG_STYLES = `
+.k-plug .val small{margin-left:3px}.k-plug .ln{position:absolute;left:0;right:0}.k-plug .ln path{vector-effect:non-scaling-stroke}.k-plug .ic0{color:#ffffffb8}.k-plug.on .ic0{color:var(--c)}.k-plug:not(.on) .val{opacity:.62}
+.k-plug .stp{position:absolute;left:16px;right:16px;bottom:10px;height:4px;border-radius:2px;background:#ffffff2e;display:flex;justify-content:space-between;align-items:center}.wx .k-plug .stp{left:13px;right:13px;bottom:7px;height:3px}.k-plug .stp b{width:4px;height:4px;border-radius:50%;background:#ffffff9c}.wx .k-plug .stp b{width:3px;height:3px}.k-plug .stp i{position:absolute;top:50%;left:var(--x);width:10px;height:10px;margin:-5px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0009}.wx .k-plug .stp i{width:8px;height:8px;margin:-4px}`;
+
+// ── an appliance ─────────────────────────────────────────────────────────
+
+type Machine = "washer" | "dryer" | "dish" | "oven";
+const MACHINES: Readonly<Record<Machine, { color: string; name: string; phase: string }>> = {
+  washer: { color: "#3aa0ff", name: "Washer", phase: "Washing" },
+  dryer: { color: "#ffab3d", name: "Dryer", phase: "Drying" },
+  dish: { color: "#2cc3c0", name: "Dishwasher", phase: "Washing" },
+  oven: { color: "#ff6a35", name: "Oven", phase: "Baking" },
+};
+
+/** What the drawing reads of a machine. */
+export interface Work {
+  mode: "run" | "done" | "off";
+  /** What it does now, in its own words. */
+  phase: string;
+  /** Minutes left, where a sensor says so. */
+  left: number | undefined;
+  /** How far it is, from 0 to 1. */
+  part: number | undefined;
+}
+
+const RUNS = /run|wash|rins|spin|dry|heat|cool|bak|steam|soak|drain|cook|\bon\b|active|start|in ?use|progress/;
+const RESTS = /^(off|idle|ready|standby|not |no |paused|unplugged)/;
+const DONE = /finish|complete|\bend(ed)?\b|\bdone\b|emptied/;
+
+export function workOf(t: Pick<LiveDraw, "entity" | "role">, now = Date.now()): Work {
+  const role = (name: string) => t.role(name).find((one) => !isGone(one));
+  const kind = (e: LiveEntity | undefined) => String(e?.attributes?.device_class ?? "");
+  const own = isGone(t.entity) ? undefined : t.entity;
+  const ownIsTime = kind(own) === "duration" || kind(own) === "timestamp";
+  const said = own?.entity_id.startsWith("switch.") || ownIsTime ? role("state") : own ?? role("state");
+  const words = (said?.state ?? "").toLowerCase().replaceAll("_", " ");
+  const left = minutesOf(role("left") ?? (ownIsTime ? own : undefined), now);
+  const progress = numberOf(role("done"));
+  const watts = kilowatts(role("power"));
+  const mode: Work["mode"] = said !== undefined ? (DONE.test(words) ? "done" : !RESTS.test(words) && RUNS.test(words) ? "run" : "off")
+    : watts !== undefined ? (watts > 0.01 ? "run" : "off") : left !== undefined && left > 0 ? "run" : "off";
+  // Without a sensor for how far it is, the ring is the last hour of it.
+  const part = progress !== undefined ? clamp(progress / 100, 0, 1) : left !== undefined ? clamp(1 - left / 60, 0.04, 1) : undefined;
+  return { mode, phase: /^(on|run(ning)?|active|started|in progress)$/.test(words) || said === undefined ? "Running" : sentence(humanize(words)), left: left === 0 ? undefined : left, part };
+}
+
+const HOLES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => `<circle cx="${(50 + 25 * Math.cos((i * Math.PI) / 6)).toFixed(1)}" cy="${(50 + 25 * Math.sin((i * Math.PI) / 6)).toFixed(1)}" r="1.500"/>`).join("");
+const FINS = '<path d="M50 19v7M23.200 65.500l6-3.500M76.800 65.500l-6-3.500" stroke="#ffffff40" stroke-width="3.500" stroke-linecap="round"/>';
+const FRONT: Readonly<Record<Machine, (run: boolean, fast: boolean) => string>> = {
+  washer: (run, fast) => `<circle cx="50" cy="50" r="31" fill="url(#ap3)"/><g fill="#0000002e">${HOLES}</g><g clip-path="url(#apc)"><g class="drum ${run ? (fast ? "fast" : "slow") : ""}">${FINS}<path d="M27 60q6-15 18-9 8-10 17 0 10-1 11 11-7 15-23 15T27 60z" fill="#d95f4d"/><path d="M33 66q2-12 13-8 9-6 14 5-3 12-14 12t-13-9z" fill="#f2e6d2"/><path d="M54 60q10-7 17 3-3 11-14 12-7-7-3-15z" fill="#3f5f9e"/><path d="M37 56q6-6 12 0" stroke="#b34738" stroke-width="1.500" fill="none"/></g>${run ? '<path class="wat" d="M10 58q10-4 20 0t20 0 20 0 20 0 20 0v30H10z" fill="#5fc0ff" opacity=".5"/>' : ""}</g>`,
+  dryer: (run) => `<circle cx="50" cy="50" r="31" fill="url(#ap4)"/><g fill="#00000033">${HOLES}</g><g clip-path="url(#apc)"><g class="drum ${run ? "slow" : ""}">${FINS}<path d="M25 64q3-13 15-9 9-9 18-1 12-3 17 9-4 18-25 18T25 64z" fill="#7fa6a0"/><path d="M30 69q4-11 15-7 9-5 14 4-2 13-15 13t-14-10z" fill="#f0e3cd"/><path d="M53 66q9-8 18 0-3 12-15 12-6-5-3-12z" fill="#d98b4e"/></g></g>`,
+  dish: (run) => `<rect x="19" y="19" width="62" height="62" rx="9" fill="url(#ap5)"/><g fill="none" stroke="#dff6f6" stroke-width="1.300" opacity=".65"><path d="M23 44h54M23 70h54"/></g><g fill="#cfeeee" fill-opacity=".34" stroke="#eafafa" stroke-width="1.400">${[27, 41, 55].map((x) => `<path d="M${x} 28h9l-1.500 15h-6z"/>`).join("")}<path d="M68 31h7v11q0 1-1 1h-6z" fill="#f0a45c" fill-opacity=".9" stroke="none"/></g>${[70, 58, 46, 34].map((x, i) => `<circle cx="${x}" cy="58.500" r="11" fill="${["#b9cfd0", "#cfe0e0", "#e2edec", "#f7faf9"][i]}"/><circle cx="${x}" cy="58.500" r="7" fill="none" stroke="#7fa3a5" stroke-width=".9" opacity=".7"/>`).join("")}${run ? '<g class="arm"><path d="M34 75.500h32" stroke="#fff" stroke-width="2.400" stroke-linecap="round"/></g><g class="spr" stroke="#aef4f2" stroke-width="1.200" stroke-linecap="round" fill="none"><path d="M40 73L33 50M50 73V46M60 73l7-23M45 73l-4-24M55 73l4-24" stroke-dasharray="4 5"/></g>' : '<path d="M34 75.500h32" stroke="#ffffff80" stroke-width="2.400" stroke-linecap="round"/>'}`,
+  oven: (run) => `<rect x="19" y="19" width="62" height="62" rx="9" fill="${run ? "url(#ap6)" : "#191a1e"}"/><path d="M24 26h52M24 74h52" stroke="${run ? "#ffd08a" : "#55585f"}" stroke-width="2" stroke-linecap="round" stroke-dasharray="7 3"/><path d="M21 60h58" stroke="#00000070" stroke-width="1.500"/><path d="M31 49q19-17 38 0z" fill="${run ? "#d98a3f" : "#565a62"}"/><path d="M38 45q3-3 6-3M48 41q4-1 7 1" stroke="#fff6" stroke-width="1.400" stroke-linecap="round" fill="none"/><path d="M28 49h44l-4 9q-1 1-2 1H34q-1 0-2-1z" fill="${run ? "#5a2516" : "#3a3d43"}"/>`,
+};
+const FRONT_DEFS = `<defs><clipPath id="apc"><circle cx="50" cy="50" r="31"/></clipPath>${lg("ap1", [0, "#f0f2f5"], [0.5, "#9aa0aa"], [1, "#5c616a"])}${lg("ap2", [0, "#5f646d"], [1, "#c9ced6"])}${lg("ap3", [0, "#1f3550"], [1, "#345a80"])}${lg("ap4", [0, "#4a3420"], [1, "#7a5228"])}${lg("ap5", [0, "#123f45"], [1, "#1e6a6e"])}${rg("ap6", 50, 74, 52, [0, "#ffb04a"], [0.5, "#e0561f"], [1, "#5a1a10"])}</defs>`;
+
+const SAMPLE_WORK: Work = { mode: "run", phase: "Rinsing", left: 24, part: 0.633 };
+
+export const appliance: LiveStill = (t) => {
+  const b = t.box;
+  const w = b.watch;
+  const wide = b.w > (w ? 150 : 250);
+  const picked = t.option("type");
+  const type: Machine = picked === "dryer" || picked === "dish" || picked === "oven" ? picked : "washer";
+  const machine = MACHINES[type];
+  const gone = !t.sample && isGone(t.entity);
+  const s = t.sample ? { ...SAMPLE_WORK, phase: type === "washer" ? SAMPLE_WORK.phase : machine.phase } : workOf(t);
+  const run = s.mode === "run";
+  const done = s.mode === "done";
+  const minutes = s.left === undefined ? undefined : Math.max(1, Math.ceil(s.left));
+  const left = minutes === undefined ? "" : minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min left` : `${minutes} min left`;
+  const what = gone ? "Offline" : run ? s.phase : done ? "Done" : "Off";
+  // The name of the sensor is not the name of the machine.
+  const name = t.name === t.face.name ? machine.name : t.name.replace(/\s+(status|state|job state|machine state|operation state|remaining time|time (left|remaining))$/i, "") || t.name;
+  const round = type === "washer" || type === "dryer";
+  const door = (d: number) => {
+    const f = run ? (s.part ?? 0) * 100 : done ? 100 : 0;
+    const shape = round ? '<circle cx="50" cy="50" r="46.500"' : '<rect x="3.500" y="3.500" width="93" height="93" rx="21"';
+    const ring = f <= 0 ? "" : `${shape} class="pr0" pathLength="100" stroke-dasharray="100 200" stroke-dashoffset="${(100 - f).toFixed(1)}"${round ? ' transform="rotate(-90 50 50)"' : ""}/>`;
+    return html`<div class=${`door ${s.mode}`} style=${`width:${d}px;height:${d}px`}>${art(`<svg viewBox="0 0 100 100" width="${d}" height="${d}" aria-hidden="true">${FRONT_DEFS}${shape} class="tr0"/>${ring}${round ? '<circle cx="50" cy="50" r="40" fill="url(#ap1)"/><circle cx="50" cy="50" r="34" fill="url(#ap2)"/>' : '<rect x="10" y="10" width="80" height="80" rx="15" fill="url(#ap1)"/><rect x="16" y="16" width="68" height="68" rx="11" fill="url(#ap2)"/>'}${FRONT[type](run, /spin/i.test(s.phase))}${round ? '<path d="M27 41q6-14 20-17" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".45"/>' : '<path d="M24 22h20L22 50V26q0-3 2-4z" fill="#fff" opacity=".13"/>'}</svg>`)}${done ? html`<div class="tick">${t.symbol("checkmark", d * 0.24)}</div>` : nothing}</div>`;
+  };
+  const picture = { vars: `--c:${done ? "#30c55a" : machine.color}`, cls: `${s.mode}${gone ? " gone" : ""}` };
+  const button = wide && done ? html`<div class="btn" style=${`padding:0 ${w ? 12 : 16}px`}>I emptied it</div>` : nothing;
+  if (b.low) {
+    const sub = done ? (w ? (wide ? "Done, tap when empty" : "Still full") : "Done, still full") : wide ? (run && left !== "" ? fitting(b.w - (w ? 57 : 71), w ? 11.5 : 12.5, `${what}, ${left}`, left) : what) : run && left !== "" ? left : what;
+    return { ...picture, body: html`<div class="pad" style=${`flex-direction:row;align-items:center;gap:${w ? 8 : 12}px;padding:0 ${w ? 8 : 9}px 0 ${w ? 5 : 7}px`}>${door(w ? 36 : 43)}<div class="col sp"><div class="nm">${name}</div><div class="sub">${sub}</div></div>${w ? nothing : button}</div>` };
+  }
+  if (wide) {
+    const d = Math.min(b.h - (w ? 16 : 24), w ? (done ? 72 : 92) : 128);
+    const until = w || s.left === undefined || s.left >= 1440 ? "" : `, done at ${clockWords(new Date(Date.now() + s.left * 60_000))}`;
+    const sub = gone ? "" : run ? (left === "" ? "" : `${left}${until}`) : done ? "Still full" : "Ready";
+    return { ...picture, body: html`<div class="pad" style=${`flex-direction:row;align-items:center;gap:${w ? 11 : 18}px;padding:0 ${w ? 9 : 16}px 0 ${w ? 8 : 12}px`}>${door(d)}<div class="col sp"><div class="nm">${name}</div><div class="val" style=${`margin:${w ? 2 : 4}px 0 ${w ? 2 : 3}px;overflow:hidden;text-overflow:ellipsis;padding-bottom:3px;margin-bottom:${w ? -1 : 0}px;${what.length > 12 || (w && what.length > 8) ? `font-size:${w ? (what.length > 11 ? 13.5 : 16) : 20}px` : ""}`}>${what}</div>${w && done || sub === "" ? nothing : html`<div class="sub">${sub}</div>`}${w && done ? html`<div style="display:flex;margin-top:6px">${button}</div>` : nothing}</div>${w ? nothing : button}</div>` };
+  }
+  const words = b.tall || b.h > (w ? 90 : 140);
+  const small = b.h < (w ? 84 : 130);
+  const d = Math.floor(Math.min(b.w - (w ? 20 : 22), b.h - (words ? (w ? 48 : b.h > 170 ? 82 : 62) : w ? 42 : 58)));
+  const first = small && run && minutes !== undefined ? `${minutes} min` : name;
+  const second = done ? (w && small ? "Emptied? Tap" : "Tap when empty") : first !== name ? name : run && left !== "" ? left : what;
+  return { ...picture, body: html`${!w && b.h > 170 ? html`<div class="panel"><b></b><i></i></div>` : nothing}<div class="pad" style=${`align-items:center;padding:${w ? "7px 3px 8px" : b.h > 170 ? "28px 8px 13px" : "10px 4px 11px"}`}>${door(d)}<div class="end" style="text-align:center;max-width:100%"><div class="nm">${first}</div><div class="sub">${second}</div></div></div>` };
+};
+
+export const APPLIANCE_STYLES = `
+.k-appliance .door{position:relative;flex:none}.k-appliance .door>svg{display:block}.k-appliance .tr0,.k-appliance .pr0{fill:none;stroke-width:6;stroke:#ffffff1c}.k-appliance .pr0{stroke:var(--c);stroke-linecap:round}.k-appliance.off .door>svg{opacity:.7;filter:saturate(.35)}
+.k-appliance .drum{transform-origin:50px 50px}.k-appliance .slow{animation:apr 3.4s cubic-bezier(.45,.1,.55,.9) infinite}.k-appliance .fast{animation:apr .7s linear infinite}@keyframes apr{to{transform:rotate(360deg)}}.k-appliance .wat{animation:apw 2.4s linear infinite}@keyframes apw{to{transform:translateX(-20px)}}.k-appliance .spr{animation:aps 1s linear infinite}@keyframes aps{to{stroke-dashoffset:-18}}.k-appliance .arm{transform-origin:50px 75px;animation:apa 1.3s ease-in-out infinite alternate}@keyframes apa{to{transform:scaleX(.25)}}
+.k-appliance .tick{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23%;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;box-shadow:0 2px 10px #0007}
+.k-appliance .panel{position:absolute;left:14px;right:14px;top:12px;height:8px;display:flex;justify-content:space-between;align-items:center}.k-appliance .panel b{width:26px;height:7px;border-radius:3px;box-shadow:inset 0 0 0 1px #ffffff2e}.k-appliance .panel i{width:7px;height:7px;border-radius:50%;background:#ffffff38}.k-appliance.run .panel i{background:var(--c)}`;

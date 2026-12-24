@@ -1,8 +1,9 @@
-// The stills of timers, to-do lists, headings. The mock's drawings are in 00-basics.js, 60-scenes-alarm-timer.js.
+// The stills of timers, to-do lists, headings. The mock's drawings are in
+// 00-basics.js and 60-scenes-alarm-timer.js; the first two of ours in `timer.ts`.
 
 import { html, nothing } from "lit";
 import { type LiveFamily, type LiveStill, isGone } from "./kit.js";
-import { plainStill } from "./plain.js";
+import { TIMER_STYLES, timer, todo } from "./timer.js";
 
 const RESTING: ReadonlySet<string> = new Set(["off", "locked", "closed", "idle", "paused", "standby"]);
 
@@ -16,12 +17,12 @@ const head: LiveStill = (t) => {
 
 export const timeFamily: LiveFamily = {
   stills: {
-    timer: plainStill,
-    todo: plainStill,
+    timer,
+    todo,
     head,
   },
   styles: `
 .k-head p{margin:0;position:absolute;left:4px;right:4px;bottom:1px;font-size:15.5px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;display:flex;gap:8px;align-items:baseline}
 .k-head span{font-size:13.5px;font-weight:500;color:#ffffff96}.wx .k-head p{font-size:13px;left:8px;bottom:0}.wx .k-head span{font-size:11.5px}
-`,
+${TIMER_STYLES}`,
 };
