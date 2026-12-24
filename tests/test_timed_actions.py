@@ -297,10 +297,41 @@ def test_a_valve_slow_to_open_keeps_its_timer(env):
     assert says("opening", "closed") and says("open", "opening")
     # Closed by hand, however soon.
     assert not says("closed", "open")
-    # Later such a report ends it, as it always did.
+    # A valve that takes minutes to open keeps it too.
     env.start("valve.garden", 15, "close")
-    env.hooks.t = NOW + 61
-    assert not says("closed", "closed")
+    env.hooks.t = NOW + 300
+    assert says("closed", "closed") and says("unavailable", "closed") and says("closed", "unavailable")
+    # Once it was open, closed after it was away is news, unless it is young.
+    assert says("open", "closed") and says("unavailable", "open")
+    assert not says("closed", "unavailable")
+    env.hooks.states["valve.garden"] = "open"
+    env.start("valve.garden", 15, "close")
+    env.hooks.t = NOW + 330
+    assert says("unavailable", "open") and says("closed", "unavailable")
+
+
+def test_a_locked_door_keeps_its_timer_until_it_is_locked_again(env):
+    def says(state, before):
+        asyncio.run(env.timers.async_note_state("lock.front", state, before))
+        return "lock.front" in env.timers.snapshot()
+
+    env.hooks.states["lock.front"] = "locked"
+    env.start("lock.front", 30, "lock")
+    env.hooks.t = NOW + 300
+    # Its battery, and a restart: no word of the door itself.
+    assert says("locked", "locked")
+    env.timers.get("lock.front").was_at = None
+    assert says("locked", None) and says("locked", "locked")
+    # The person goes out and leaves it unlocked.
+    env.hooks.t = NOW + 900
+    env.hooks.states["lock.front"] = "unlocked"
+    assert says("unlocked", "locked")
+    env.hooks.run_due(NOW + 1800)
+    assert env.hooks.calls == [("lock.front", "lock", "u1")]
+    # Locked by hand on the way: the timer is over.
+    env.hooks.states["lock.front"] = "locked"
+    env.start("lock.front", 30, "lock")
+    assert says("unlocked", "locked") and not says("locked", "unlocked")
 
 
 def test_change_sets_the_new_time_left(env):

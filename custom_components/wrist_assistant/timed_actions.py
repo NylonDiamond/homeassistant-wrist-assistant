@@ -221,6 +221,9 @@ class Timer:
     # A boost's change, and the values it puts back.
     set: dict[str, Any] | None = None
     back: dict[str, Any] | None = None
+    # Whether the entity was at its end state when it was last heard from. Not
+    # stored: None until the first word after a restart.
+    was_at: bool | None = None
 
     def as_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -608,6 +611,7 @@ class TimedActions:
         if ends_at is None:
             ends_at = float(round(now + minutes * 60))
         timer = Timer(entity_id, ends_at, end, user_id, now, until is not None)
+        timer.was_at = _is_at(entity_id, end, self._hooks.state_of(entity_id))
         self._timers[entity_id] = timer
         self._schedule(entity_id)
         await self._changed()
@@ -747,15 +751,26 @@ class TimedActions:
         timer whose entity reached its end state some other way has nothing
         left to do.
 
-        A tile starts the timer first and opens the valve after, so water
-        never runs without an end. A valve that is slow to open may say
-        ``closed`` once more in between (a poll, its battery), and so may one
-        that was away for a moment. That is no news about a timer this young."""
+        Only getting there counts, never being there: a timer may start on a
+        door that is locked already ("Lock in 30 min", to go out in 15), and
+        on a valve that opens a moment later. Such a thing says ``locked`` or
+        ``closed`` again with every change of an attribute, and when it comes
+        back from being away. One that had left and was away for a moment in
+        the timer's first minute may not have settled yet."""
         timer = self._timers.get(entity_id)
-        if timer is None or not _is_at(entity_id, timer.end, state):
+        if timer is None:
             return
-        if (before == state or before in _AWAY) and self._hooks.now() - timer.started_at < SETTLE_S:
+        at = _is_at(entity_id, timer.end, state)
+        was_at = timer.was_at
+        if state is not None and state not in _AWAY:
+            timer.was_at = at
+        if not at or before == state:
             return
+        if before is None or before in _AWAY:
+            if was_at is not False:
+                return
+            if before is not None and self._hooks.now() - timer.started_at < SETTLE_S:
+                return
         self._drop(entity_id)
         await self._changed()
         self._ended(timer, REASON_ALREADY_THERE)

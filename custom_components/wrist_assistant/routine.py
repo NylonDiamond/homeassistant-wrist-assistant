@@ -10,7 +10,9 @@ the house down run here (capability ``routine_run``):
   nothing and answers how it is.
 - ``routine_get`` (``{run, rev?, wait?}``) answers as soon as the run moved.
 - ``routine_undo`` (``{run}``) stops what has not started and puts back lights,
-  heating, players and shades as they were.
+  heating, players and shades as they were. What did not go back is in
+  ``not_back`` and stays kept, so a second undo tries that again; when nothing
+  went back it is refused with ``failed``.
 
 All three answer the run: its ``steps``, each with a ``state``, how many things
 it ``changed`` and the ones that ``failed`` with why, and ``open``, what is
@@ -27,7 +29,10 @@ Every call has the context of the device's user, and a thing that user may not
 control is not asked. A run lives in memory for ten minutes and belongs to its
 user; it goes on when the request that started it is gone.
 
-:func:`plan_steps`, :func:`call_for`, :func:`heat_goal` and
+A light group is its lamps here (:func:`lamps_of`): turned on as a group it
+lights every one of them, also those that were off.
+
+:func:`plan_steps`, :func:`call_for`, :func:`heat_goal`, :func:`lamps_of` and
 :func:`may_put_back` are pure and tested without Home Assistant.
 """
 
@@ -41,7 +46,6 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from .house import (
-    LOCKUP_COVER_CLASSES,
     MAX_ROWS,
     MEDIA_OFF,
     MEDIA_PAUSE,
@@ -71,6 +75,8 @@ TYPES: dict[str, dict[str, Any]] = {
 }
 DEFAULT_TYPE: str = next(option["default"] for option in _FACE["set"] if option["key"] == "type")
 ROLES: dict[str, dict[str, Any]] = {role["role"]: role for role in _FACE["with"]}
+# The covers an undo may open again: those that say they are a shade.
+SHADE_CLASSES = frozenset(ROLES["shades"]["classes"])
 
 # The steps that run here, by the routine and the step, each with what it does
 # and the roles it does it to. A step that is not here is the device's.
@@ -98,7 +104,7 @@ STEP_GO_ON_S = 3.0
 SECURE_WAIT_S = 30.0
 MAX_WAIT_S = 40.0
 DEFAULT_WAIT_S = 20.0
-# How long a run and its undo stay, and how many.
+# How long a run and its undo stay, and how many of one user.
 KEEP_FOR_S = 600.0
 MAX_RUNS = 50
 MAX_ID_CHARS = 64
@@ -177,13 +183,40 @@ def call_for(action: str, entity_id: str, state: str, attributes: Mapping[str, A
 
 def may_put_back(action: str, entity_id: str, device_class: Any) -> bool:
     """Whether an undo may touch a thing: never what a step locked up, nor a
-    garage, a gate or a door that somebody has among the shades."""
+    garage, a gate or a door that somebody has among the shades, nor a cover
+    that does not say what it is."""
     if action == "secure":
         return False
     domain = domain_of(entity_id)
-    return domain in ("light", "climate", "media_player") or (
-        domain == "cover" and device_class not in LOCKUP_COVER_CLASSES
-    )
+    return domain in ("light", "climate", "media_player") or (domain == "cover" and device_class in SHADE_CLASSES)
+
+
+def lamps_of(ids: Iterable[str], attributes_of: Callable[[str], Mapping[str, Any] | None]) -> list[str]:
+    """The lights with each group as the lamps in it (its ``entity_id``), also
+    those of a group in a group. ``attributes_of`` answers None for a light the
+    home has not; a group none of whose lamps it has stays itself."""
+    out: dict[str, None] = {}
+    seen: set[str] = set()
+
+    def add(entity_id: str) -> None:
+        if entity_id in seen:
+            return
+        seen.add(entity_id)
+        members = (attributes_of(entity_id) or {}).get("entity_id")
+        members = sorted(members) if isinstance(members, (set, frozenset)) else members
+        known = [
+            one
+            for one in (members if isinstance(members, (list, tuple)) else ())
+            if isinstance(one, str) and domain_of(one) == "light" and attributes_of(one) is not None
+        ]
+        for one in known:
+            add(one)
+        if not known:
+            out[entity_id] = None
+
+    for entity_id in ids:
+        add(entity_id)
+    return list(out)
 
 
 def plan_steps(kind: str, skip: Iterable[str], lists: Mapping[str, Iterable[str]]) -> list[dict[str, Any]]:
@@ -233,10 +266,12 @@ class _Run:
         self.moved = asyncio.Event()
         self.stopped = False
         self.undone = False
-        # Each thing it changed that may be put back, as it was before.
+        # Each thing it changed that may be put back, as it was before, and
+        # what an undo could not put back.
         self.before: dict[str, Any] = {}
-        # The calls an undo has to let finish first.
-        self.calls: set[asyncio.Task[Any]] = set()
+        self.not_back: dict[str, str] = {}
+        # The call to each of them, which an undo has to let land first.
+        self.calls: dict[str, asyncio.Task[Any]] = {}
 
     @property
     def done(self) -> bool:
@@ -339,6 +374,11 @@ def _open_now(hass: Any, run: _Run, may_read: Callable[[str], bool]) -> list[dic
     return rows[:MAX_ROWS]
 
 
+def _name(hass: Any, entity_id: str) -> str:
+    found = hass.states.get(entity_id)
+    return (_text(found.attributes.get("friendly_name")) if found is not None else None) or entity_id
+
+
 def _reply(hass: Any, user: Any, run: _Run) -> dict[str, Any]:
     from homeassistant.auth.permissions.const import POLICY_READ
 
@@ -349,6 +389,14 @@ def _reply(hass: Any, user: Any, run: _Run) -> dict[str, Any]:
         "done": run.done,
         "undone": run.undone,
         "undo": run.can_undo,
+        "not_back": [
+            {
+                "entity_id": entity_id,
+                "name": entity_id if problem == "not_permitted" else _name(hass, entity_id),
+                "problem": problem,
+            }
+            for entity_id, problem in run.not_back.items()
+        ][:MAX_ROWS],
         "steps": [
             {key: step[key] for key in ("key", "state", "changed", "count", "failed")} for step in run.steps
         ],
@@ -379,7 +427,9 @@ async def _do_step(hass: Any, run: _Run, step: dict[str, Any], user: Any, contex
         call = call_for(step["action"], entity_id, state, found.attributes if found is not None else {}, run.goal)
         if call is not None:
             calls.append((entity_id, call))
-            if may_put_back(step["action"], entity_id, found.attributes.get("device_class")):
+            if state not in NOT_THERE and may_put_back(
+                step["action"], entity_id, found.attributes.get("device_class")
+            ):
                 run.before.setdefault(entity_id, found)
         elif state == "closing":
             calls.append((entity_id, None))
@@ -406,8 +456,7 @@ async def _do_step(hass: Any, run: _Run, step: dict[str, Any], user: Any, contex
         entity_id: hass.async_create_task(send(entity_id, call), name=f"wrist_assistant_routine_{entity_id}")
         for entity_id, call in calls
     }
-    if not moves:
-        run.calls.update(tasks.values())
+    run.calls.update((entity_id, task) for entity_id, task in tasks.items() if entity_id in run.before)
     if tasks:
         if waits:
             # A lock that says jammed already says so until it was tried again.
@@ -429,14 +478,10 @@ async def _do_step(hass: Any, run: _Run, step: dict[str, Any], user: Any, contex
             problems[entity_id] = lockup_problem(state) or "timeout"
     step["changed"] = sum(1 for entity_id, call in calls if call is not None and entity_id not in problems)
 
-    def name_of(entity_id: str) -> str:
-        found = hass.states.get(entity_id)
-        return (_text(found.attributes.get("friendly_name")) if found is not None else None) or entity_id
-
     step["failed"] = [
         {
             "entity_id": entity_id,
-            "name": entity_id if problems[entity_id] == "not_permitted" else name_of(entity_id),
+            "name": entity_id if problems[entity_id] == "not_permitted" else _name(hass, entity_id),
             "problem": problems[entity_id],
         }
         for entity_id in step["ids"]
@@ -512,10 +557,21 @@ async def async_routine_run(
             needed |= {"locks", "garages", "check"}
         if absent := sorted(needed - lists.keys()):
             lists.update(_found_lists(hass, absent, _allows(user, POLICY_READ)))
+
+        def attributes_of(entity_id: str) -> Mapping[str, Any] | None:
+            found = hass.states.get(entity_id)
+            return found.attributes if found is not None else None
+
+        lists["lights"] = lamps_of(lists.get("lights", ()), attributes_of)
         run = _Run(run_id, kind, plan_steps(kind, skip or (), lists), lists)
         run.goal = heat_goal(kind, _number(asked), str(hass.config.units.temperature_unit) == "°C")
-        while len(runs) >= MAX_RUNS:
-            del runs[next(iter(runs))]
+        own = [one for one in runs if one[0] == key[0]]
+        if len(own) >= MAX_RUNS:
+            # Never one that still runs, and never another user's.
+            over = next((one for one in own if runs[one].done), None)
+            if over is None:
+                raise HouseError("busy", "too many routines run already")
+            del runs[over]
         runs[key] = run
         hass.async_create_task(_go(hass, run, user, new_context()), name=f"wrist_assistant_routine_{kind}")
         # So that an answer at once has the first step running.
@@ -544,12 +600,65 @@ async def async_routine_get(hass: Any, payload: Mapping[str, Any], user_id: str 
     return _reply(hass, user, run)
 
 
+async def _put_back(hass: Any, was: Any, context: Any) -> str | None:
+    """Puts one thing back as it was. Why it did not go, or None."""
+    from homeassistant.exceptions import Unauthorized
+    from homeassistant.helpers.state import async_reproduce_state
+
+    found = hass.states.get(was.entity_id)
+    # Home Assistant passes over a thing that is away without a word.
+    if found is None or found.state == "unavailable":
+        return "unavailable"
+    task = hass.async_create_task(
+        async_reproduce_state(hass, [was], context=context), name=f"wrist_assistant_routine_undo_{was.entity_id}"
+    )
+    done, _ = await asyncio.wait({task}, timeout=SET_TIMEOUT_S)
+    if not done:
+        task.add_done_callback(lambda late: late.cancelled() or late.exception())
+        return "timeout"
+    if task.cancelled():
+        return "failed"
+    if (error := task.exception()) is None:
+        return None
+    _LOGGER.debug("Routine undo failed for %s", was.entity_id, exc_info=error)
+    return "not_permitted" if isinstance(error, Unauthorized) else "failed"
+
+
+async def _undo(hass: Any, run: _Run, may_control: Callable[[str], bool], context: Any) -> None:
+    """Puts back what the run changed. What did not go stays in
+    ``run.before`` for the next try, with why in ``run.not_back``."""
+
+    async def late(was: Any, call: asyncio.Task[Any]) -> None:
+        await asyncio.wait({call}, timeout=SECURE_WAIT_S)
+        await _put_back(hass, was, context)
+
+    async def back(entity_id: str, was: Any) -> str | None:
+        if not may_control(entity_id):
+            return "not_permitted"
+        # A light on its way to off, or a shade on its way down, would land
+        # after it was put back.
+        call = run.calls.get(entity_id)
+        if call is not None and not call.done():
+            await asyncio.wait({call}, timeout=STEP_GO_ON_S)
+        problem = await _put_back(hass, was, context)
+        if call is not None and not call.done():
+            # Slower than that: once more when it has landed.
+            hass.async_create_task(late(was, call), name=f"wrist_assistant_routine_late_{entity_id}")
+        return problem
+
+    kept = dict(run.before)
+    problems = await asyncio.gather(*(back(entity_id, was) for entity_id, was in kept.items()))
+    run.not_back = {entity_id: problem for entity_id, problem in zip(kept, problems, strict=True) if problem}
+    run.before = {entity_id: kept[entity_id] for entity_id in run.not_back}
+    run.undone = not run.not_back
+    run.bump()
+
+
 async def async_routine_undo(
     hass: Any, payload: Mapping[str, Any], user_id: str | None, new_context: Callable[[], Any]
 ) -> dict[str, Any]:
     """Runs ``routine_undo``; the reply's fields beside ``ok``."""
     from homeassistant.auth.permissions.const import POLICY_CONTROL
-    from homeassistant.helpers.state import async_reproduce_state
 
     user = await _user(hass, user_id)
     run = _kept(hass, payload.get("run"), user_id)
@@ -560,19 +669,13 @@ async def async_routine_undo(
         if step["state"] == "waiting" or (step["state"] == "running" and step["action"] == "shut"):
             step["state"] = "stopped"
     run.bump()
-    # A light on its way to off would land after it was put back.
-    under_way = [task for task in run.calls if not task.done()]
-    if under_way:
-        await asyncio.wait(under_way, timeout=STEP_GO_ON_S)
-    may_control = _allows(user, POLICY_CONTROL)
-    states = [state for entity_id, state in run.before.items() if may_control(entity_id)]
-    if states:
-        task = hass.async_create_task(
-            async_reproduce_state(hass, states, context=new_context()), name="wrist_assistant_routine_undo"
+    tried = len(run.before)
+    # It goes on when the request is gone.
+    await asyncio.shield(
+        hass.async_create_task(
+            _undo(hass, run, _allows(user, POLICY_CONTROL), new_context()), name="wrist_assistant_routine_undo"
         )
-        done, _ = await asyncio.wait({task}, timeout=SET_TIMEOUT_S)
-        if task in done and task.exception() is not None:
-            _LOGGER.debug("Routine undo did not put everything back", exc_info=task.exception())
-        elif task not in done:
-            task.add_done_callback(lambda late: late.cancelled() or late.exception())
+    )
+    if tried and len(run.not_back) == tried:
+        raise HouseError("failed", "nothing could be put back")
     return _reply(hass, user, run)

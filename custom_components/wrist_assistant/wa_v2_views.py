@@ -2077,6 +2077,8 @@ _HOUSE_STATUS = {
     "invalid": 400,
     "not_found": 409,
     "no_undo": 409,
+    "busy": 409,
+    "failed": 409,
     "not_permitted": NOT_PERMITTED_STATUS,
 }
 
@@ -2200,7 +2202,8 @@ async def _op_routine_get(ctx: _OpContext) -> Response:
 
 async def _op_routine_undo(ctx: _OpContext) -> Response:
     """Stops a run and puts back what it changed, never a lock or a door:
-    ``{run}``. Reply as ``routine_run``, or ``no_undo``."""
+    ``{run}``. Reply as ``routine_run``, with what did not go back in
+    ``not_back``, or ``no_undo``, or ``failed`` when nothing went back."""
     from .house import HouseError
     from .routine import async_routine_undo
 

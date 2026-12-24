@@ -168,6 +168,8 @@ class _Hass:
         self.hidden: dict[str, set[str]] = {}
         self.auth = types.SimpleNamespace(async_get_user=self._user)
         self.put_back: list[Any] = []
+        self.off_at_undo: list[str] = []
+        self.wont_go_back: dict[str, Exception] = {}
 
     async def _user(self, user_id):
         if user_id == "gone":
@@ -217,8 +219,13 @@ def hass(monkeypatch):
         return lambda: made.listeners.remove(item)
 
     async def reproduce(_hass, states, context=None):
-        made.off_at_undo = [state.entity_id for state in states if made.states.get(state.entity_id).state == "off"]
-        made.put_back.extend((state.entity_id, state.state) for state in states)
+        for state in states:
+            if state.entity_id in made.wont_go_back:
+                raise made.wont_go_back[state.entity_id]
+            if made.states.get(state.entity_id).state == "off":
+                made.off_at_undo.append(state.entity_id)
+            made.put_back.append((state.entity_id, state.state))
+            made.states.set(state.entity_id, state.state)
 
     for name in ("homeassistant", "homeassistant.auth", "homeassistant.auth.permissions", "homeassistant.helpers"):
         stub(name)
@@ -380,8 +387,128 @@ def test_undo_while_it_runs_stops_the_rest(hass, monkeypatch) -> None:
         assert reply["done"] and [step["state"] for step in reply["steps"]] == ["done", "stopped", "stopped", "stopped"]
         assert {call[0] for call in hass.services.calls} == {"light"}
         # The slow lamp was off before it was put back, never after.
-        assert hass.put_back == [("light.sofa", "on"), ("light.hall", "on")]
-        assert hass.off_at_undo == ["light.sofa", "light.hall"]
+        assert sorted(hass.put_back) == [("light.hall", "on"), ("light.sofa", "on")]
+        assert sorted(hass.off_at_undo) == ["light.hall", "light.sofa"]
+
+    asyncio.run(go())
+
+
+def _movie(shades=(), lights=()):
+    return {"type": "movie", "skip": ["tvs"], "with": {"shades": list(shades), "lights": list(lights)}}
+
+
+def test_an_undo_never_opens_what_does_not_say_it_is_a_shade(hass) -> None:
+    for own in (None, "", "garage", "gate", "door", "window", "damper"):
+        assert not rt.may_put_back("shut", "cover.a", own)
+    assert all(rt.may_put_back("shut", "cover.a", own) for own in ("awning", "blind", "curtain", "shade", "shutter"))
+    hass.states.table["cover.garage_door"] = _State("cover.garage_door", "open", {"friendly_name": "Garage Door"})
+
+    async def go():
+        reply = await _run(hass, **_movie(["cover.garage_door"]))
+        assert hass.states.get("cover.garage_door").state == "closed" and not reply["undo"]
+        with pytest.raises(house.HouseError) as err:
+            await rt.async_routine_undo(hass, {"run": "r1"}, "ann", lambda: "undo")
+        assert err.value.code == "no_undo" and not hass.put_back
+
+    asyncio.run(go())
+
+
+def test_a_group_is_its_lamps() -> None:
+    lights = {
+        "light.up": {"entity_id": ["light.a", "light.bed", "light.gone", "switch.x"]}, "light.bed": {"entity_id": {"light.b", "light.a", "light.up"}},
+        "light.a": {}, "light.b": {}, "light.empty": {"entity_id": ["light.gone"]},
+    }
+    assert rt.lamps_of(["light.up", "light.b", "light.empty", "light.no"], lights.get) == [
+        "light.a", "light.b", "light.empty", "light.no",
+    ]
+
+
+def test_a_group_dims_and_comes_back_only_where_a_lamp_was_on(hass) -> None:
+    hass.states.table["light.up"] = _State("light.up", "on", {**DIM, "entity_id": ["light.sofa", "light.off"]})
+
+    async def go():
+        reply = await _run(hass, **_movie(lights=["light.up"]))
+        assert hass.services.calls == [("light", "turn_on", {"entity_id": "light.sofa", "brightness_pct": 10})]
+        assert _steps(reply)["lights"] == ("done", 1, 2)
+        hass.services.calls.clear()
+        # With the lamps beside it each is asked once.
+        await _run(hass, run="r2", **{"with": {**NIGHT, "lights": ["light.up", "light.sofa", "light.off"]}}, skip=["heat"])
+        assert [call for call in hass.services.calls if call[0] == "light"] == [("light", "turn_off", {"entity_id": "light.sofa"})]
+        await rt.async_routine_undo(hass, {"run": "r2"}, "ann", lambda: "undo")
+        assert hass.put_back == [("light.sofa", "on")]
+
+    asyncio.run(go())
+
+
+def test_an_undo_says_what_did_not_go_back_and_tries_it_again(hass, monkeypatch) -> None:
+    hass.wont_go_back = {"climate.home": _HomeAssistantError("bridge")}
+
+    async def undo():
+        return await rt.async_routine_undo(hass, {"run": "r1"}, "ann", lambda: "undo")
+
+    async def go():
+        reply = await _run(hass, **{"with": NIGHT})
+        assert reply["not_back"] == []
+        hass.states.table["light.hall"] = _State("light.hall", "unavailable", {"friendly_name": "Hall"})
+        reply = await undo()
+        assert hass.put_back == [("light.sofa", "on")]
+        assert sorted(reply["not_back"], key=lambda row: row["entity_id"]) == [
+            {"entity_id": "climate.home", "name": "Home", "problem": "failed"},
+            {"entity_id": "light.hall", "name": "Hall", "problem": "unavailable"},
+        ]
+        assert not reply["undone"] and reply["undo"]
+        # Nothing at all: that is no success.
+        with pytest.raises(house.HouseError) as err:
+            await undo()
+        assert err.value.code == "failed"
+        # The bridge is back, and what went back before is left alone.
+        hass.wont_go_back.clear()
+        hass.states.table["light.hall"] = _State("light.hall", "off", {"friendly_name": "Hall"})
+        reply = await undo()
+        assert reply["undone"] and not reply["undo"] and reply["not_back"] == []
+        assert sorted(hass.put_back) == [("climate.home", "heat"), ("light.hall", "on"), ("light.sofa", "on")]
+
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize("patience", [0.05, 0.005])
+def test_an_undo_while_a_shade_is_told_to_close_ends_open(hass, monkeypatch, patience) -> None:
+    monkeypatch.setattr(rt, "STEP_GO_ON_S", patience)
+    hass.services.slow["cover.shade"] = 0.02
+
+    async def go():
+        await _run(hass, wait=0, **_movie(["cover.shade"]))
+        await asyncio.sleep(0.002)
+        reply = await rt.async_routine_undo(hass, {"run": "r1"}, "ann", lambda: "undo")
+        assert _steps(reply)["shades"][0] == "stopped" and reply["undone"]
+        await asyncio.sleep(0.04)
+        assert hass.states.get("cover.shade").state == "open"
+
+    asyncio.run(go())
+
+
+def test_many_runs_push_out_no_one_else_s_and_none_that_runs(hass, monkeypatch) -> None:
+    monkeypatch.setattr(rt, "MAX_RUNS", 3)
+    hass.services.slow["lock.front"] = 0.05
+
+    async def go():
+        await _run(hass, wait=0, **{"with": NIGHT})
+        for number in range(6):
+            await _run(hass, "ben", run=f"b{number}", type="morning")
+            await _run(hass, run=f"a{number}", type="morning")
+        assert not (await rt.async_routine_get(hass, {"run": "r1"}, "ann"))["done"]
+        await _run(hass, **{"with": NIGHT})
+        assert [call[2]["entity_id"] for call in hass.services.calls].count("lock.front") == 1
+        assert len(hass.data[rt.DATA_KEY]) == 6
+        # All of one's own still run: no more, and none is lost.
+        for number in range(2):
+            hass.services.slow[f"light.{number}"] = 0.05
+            hass.states.table[f"light.{number}"] = _State(f"light.{number}", "on", {})
+            await _run(hass, "cat", run=f"c{number}", wait=0, type="leaving", **{"with": {**NIGHT, "lights": [f"light.{number}"]}})
+        monkeypatch.setattr(rt, "MAX_RUNS", 2)
+        with pytest.raises(house.HouseError) as err:
+            await _run(hass, "cat", run="c9", type="morning")
+        assert err.value.code == "busy"
 
     asyncio.run(go())
 
