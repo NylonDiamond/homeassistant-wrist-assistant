@@ -48,6 +48,8 @@ import { type AddMany, type AddOffer, type AddTileView, type AddTileViewHost, ad
 import { watchCameraRows, watchHiddenCameraIds } from "./camera-live.js";
 import { type AddTileHost, type TileSettingsHost, extendHost, hostDevice } from "./editor-host.js";
 import { tileEntityId, tileKind, tileKindLabel, watchPageTiles } from "./model.js";
+import { liveFoundRoles } from "./live-home.js";
+import { isLiveTile } from "./live-tiles.js";
 import { detectCameraRatio } from "./special-settings.js";
 import { entityChip } from "./tile-chip.js";
 import { watchEntityAddFromHass, watchEntityLabel } from "./tile-new.js";
@@ -90,7 +92,11 @@ function deviceOffer(host: AddTileHost, c: WatchAddCandidate): AddOffer {
       const add = watchEntityAddFromHass(host.hass, c.entityId);
       const taken = watchPageTiles(page).filter((t) => tileEntityId(t) !== c.entityId).map((t) => (typeof t.customLabel === "string" ? t.customLabel : ""));
       const own = watchAddRoomName(name, taken, c.area);
-      return { kind: "entity", ...add, ...(own === name ? {} : { friendlyName: own }) };
+      return {
+        kind: "entity", ...add, ...(own === name ? {} : { friendlyName: own }),
+        // Its live tile, when its kind has one, at the size that has here.
+        live: { device: hostDevice(host), found: liveFoundRoles(host.hass, c.entityId) },
+      };
     },
     after: (tileId) => { if (tileKind(c.entityId) === "camera") detectNewCameraRatio(host, tileId); },
   };
@@ -101,7 +107,8 @@ function deviceOffer(host: AddTileHost, c: WatchAddCandidate): AddOffer {
  * A snapshot that does not load leaves the tile as it was added. */
 export function detectNewCameraRatio(host: AddTileHost, tileId: string): void {
   const tile = watchPageTiles(host.page).find((t) => t.id === tileId);
-  if (tile === undefined) return;
+  // A live camera has the size and the shape of its face.
+  if (tile === undefined || isLiveTile(tile)) return;
   const find = () => watchPageTiles(host.page).find((t) => t.id === tileId) ?? tile;
   const at = extendHost<AddTileHost, Pick<TileSettingsHost, "tileId" | "tile">>(host, { tileId: () => tileId, tile: find });
   void detectCameraRatio(at as unknown as TileSettingsHost, tileId);

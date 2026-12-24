@@ -465,6 +465,25 @@ export function setWatchPageFitToScreen(document: WatchPagesDocument, pageId: st
   return setPageKey(document, pageId, screen === "iphone" ? "fitToScreen" : "watchFitToScreen", () => (on ? true : null));
 }
 
+/** Whether the page slides right away on this device: read only while it fits
+ * one screen there. */
+export function watchPageSlidesRightAway(page: WatchPage, screen: WatchScreen): boolean {
+  return page.slideRightAway === true && (screen === "iphone" ? page.fitToScreen : page.watchFitToScreen) === true;
+}
+
+/** Slide right away: a finger on a tile slides it at once, with no hold. Off
+ * removes the key. A page that scrolls takes no such key, and one that was set
+ * before stays for when it fits one screen again. */
+export function setWatchPageSlideRightAway(document: WatchPagesDocument, pageId: string, on: boolean): WatchPagesDocument {
+  if (typeof on !== "boolean") return document;
+  return setPageKey(document, pageId, "slideRightAway", () => (on ? true : null));
+}
+
+export const SLIDE_RIGHT_AWAY_WORDS = {
+  label: "Slide right away",
+  line: "A finger on a tile slides it at once, with no hold. Change pages with the dots at the bottom.",
+} as const;
+
 /** The page's Tile gap, read only by the iPhone. The default removes the key,
  * which the iPhone reads as the default. */
 export function setWatchPageTileGap(document: WatchPagesDocument, pageId: string, gap: string): WatchPagesDocument {

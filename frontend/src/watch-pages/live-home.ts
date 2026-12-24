@@ -14,6 +14,7 @@ import {
   isLiveEntityId,
   isLiveTile,
   liveFace,
+  liveFacesWithoutEntity,
   liveOption,
   liveRoleFound,
   liveTileFace,
@@ -88,7 +89,10 @@ export function livePlacesOf(hass: HassLike | undefined, tile: WatchPageTile, fa
     let held: { value: T } | undefined;
     return () => (held ??= { value: make() }).value;
   };
-  const device = once(() => liveBeside(hass, entityId));
+  // A car's tile has no entity: its device is the one of the role it needs.
+  const anchor = !isLiveEntityId(entityId) ? entityId
+    : face.with.filter((role) => role.needed && role.find.includes("device")).map((role) => readLive(tile).with[role.role]?.[0]).find((id) => id !== undefined);
+  const device = once(() => (anchor === undefined ? [] : liveBeside(hass, anchor)));
   const inArea = once(() => (area === undefined ? [] : entitiesWhere(hass, false, (id) => id !== entityId && liveAreaOf(hass, id) === area)));
   const home = once(() => entitiesWhere(hass, false, (id) => id !== entityId));
   return { get device() { return device(); }, get area() { return inArea(); }, get home() { return home(); } };
@@ -113,4 +117,86 @@ export function livePickedEntities(tile: WatchPageTile): string[] {
     return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
   });
   return [...new Set([...Object.values(live.with).flat(), ...named])].filter((id) => /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(id));
+}
+
+// ── the ones with no entity ──────────────────────────────────────────────
+
+/** The rooms a room tile can be for: the areas with a light in them, in the
+ * order of Home Assistant. */
+export function liveRooms(hass: HassLike | undefined): { id: string; name: string }[] {
+  const lit = new Set(entitiesWhere(hass, false, (id) => tileKind(id) === "light").map((light) => liveAreaOf(hass, light.entity_id)));
+  return Object.entries(hass?.areas ?? {}).filter(([id]) => lit.has(id)).map(([id, area]) => ({ id, name: area?.name ?? id }));
+}
+
+/** A thing on wheels, by its battery or fuel sensor. */
+export interface LiveCar {
+  level: string;
+  name: string;
+}
+
+/** The home's cars: a battery or fuel sensor whose own device says how far it
+ * goes, or both locks and has a place (a phone has a place too, a door lock a
+ * battery). */
+export function liveCars(hass: HassLike | undefined): LiveCar[] {
+  const face = liveFace("car");
+  const level = face?.with.find((role) => role.role === "level");
+  const range = face?.with.find((role) => role.role === "range");
+  if (hass === undefined || level === undefined || range === undefined) return [];
+  const byDevice = new Map<string, LiveEntity[]>();
+  for (const state of Object.values(hass.states)) {
+    const device = hass.entities?.[state.entity_id]?.device_id;
+    if (!device || !shows(hass, state.entity_id, true)) continue;
+    const held = byDevice.get(device);
+    if (held === undefined) byDevice.set(device, [state]);
+    else held.push(state);
+  }
+  const cars: LiveCar[] = [];
+  for (const [id, device] of byDevice) {
+    const found = liveRoleFound(level, { device })[0];
+    if (found === undefined) continue;
+    const has = (kind: string) => device.some((entity) => tileKind(entity.entity_id) === kind);
+    if (liveRoleFound(range, { device }).length === 0 && !(has("lock") && has("device_tracker"))) continue;
+    const own = hass.devices?.[id] as { name?: string | null; name_by_user?: string | null } | undefined;
+    const friendly = hass.states[found]?.attributes?.friendly_name;
+    cars.push({ level: found, name: own?.name_by_user || own?.name || (typeof friendly === "string" ? friendly : found) });
+  }
+  return cars;
+}
+
+/** Whether the home has something for a face with no entity to show: a scene,
+ * a camera, a person. One that only a person fills (a heading) always has. */
+export function liveFaceOffered(hass: HassLike | undefined, face: LiveFace): boolean {
+  if (hass === undefined) return false;
+  if (face.id === "car") return liveCars(hass).length > 0;
+  if (face.set.some((option) => option.kind === "area" && option.needed === true)) return liveRooms(hass).length > 0;
+  const needed = face.with.filter((role) => role.needed);
+  const asked = needed.length > 0 ? needed : face.with;
+  if (asked.every((role) => role.find.every((where) => where === "ask"))) return true;
+  const home = entitiesWhere(hass, false, () => true);
+  return asked.some((role) => liveRoleFound({ ...role, find: ["home"] }, { home }).length > 0);
+}
+
+/** What Add tile offers of the faces with no entity, for this home. */
+export interface LiveOffers {
+  faces: ReadonlySet<string>;
+  rooms: readonly { id: string; name: string }[];
+  cars: readonly LiveCar[];
+}
+
+const offersOf = new WeakMap<object, { count: number; areas: unknown; offers: LiveOffers }>();
+
+/** The offers, looked up again only when the home's devices or rooms changed,
+ * not at every new state. */
+export function liveOffers(hass: HassLike): LiveOffers {
+  const count = Object.keys(hass.states).length;
+  const key = hass.entities ?? hass.states;
+  const held = offersOf.get(key);
+  if (held !== undefined && held.count === count && held.areas === hass.areas) return held.offers;
+  const offers: LiveOffers = {
+    faces: new Set(liveFacesWithoutEntity().filter((face) => liveFaceOffered(hass, face)).map((face) => face.id)),
+    rooms: liveRooms(hass),
+    cars: liveCars(hass),
+  };
+  offersOf.set(key, { count, areas: hass.areas, offers });
+  return offers;
 }

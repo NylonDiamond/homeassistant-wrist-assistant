@@ -30,6 +30,16 @@ import tileDefaults from "./tile-defaults.json";
 import { type DesignerSize, newDesignerTileFields } from "./designer-tile.js";
 import { type WatchEditOptions, placeNewWatchTile, randomWatchId, sameWatchId } from "./edit.js";
 import {
+  type LiveDevice,
+  type LiveEntity,
+  type LiveFace,
+  LIVE_CONTROL,
+  LIVE_ID_PREFIX,
+  LIVE_KEY,
+  liveFace,
+  liveFirstFace,
+} from "./live-tiles.js";
+import {
   type JsonObject,
   type WatchPage,
   type WatchPageTile,
@@ -485,6 +495,9 @@ export interface WatchEntityAdd {
   tvRemote?: boolean;
   /** For a `remote.`: every entity id on its device, in registry order. */
   deviceEntityIds?: readonly string[];
+  /** Start as its live tile, when its kind has one, at the size that has on
+   * this device. `found`: the roles its own device fills (`liveFoundRoles`). */
+  live?: { device: LiveDevice; found?: readonly string[] };
 }
 
 /** Swift's `Double(text)`: a decimal or hex floating point number, `inf`,
@@ -728,7 +741,61 @@ export function newWatchEntityTile(
   }
   const appExtras = own(APP_ENTITY_EXTRAS, domain);
   if (appExtras !== undefined) Object.assign(fields, structuredClone(appExtras));
-  return freshTile(fields);
+  return freshTile({ ...fields, ...liveStart(add) });
+}
+
+/** What makes a new tile of an entity its live tile: nothing when its kind has
+ * none to start as. The face is written when only a found role makes it the
+ * first (a switch with a meter is a plug), since the entity alone does not say
+ * it. `as_live_tile` in new_tile.py does the same. */
+function liveStart(add: WatchEntityAdd): JsonObject {
+  if (add.live === undefined) return {};
+  const entity: LiveEntity = { entity_id: add.entityId, ...(add.state === undefined ? {} : { state: add.state }), attributes: { ...add.attributes } };
+  const face = liveFirstFace(entity, add.live.found);
+  if (face === undefined) return {};
+  return { ...liveSized(face, add.live.device), ...(liveFirstFace(entity) === face ? {} : { [LIVE_KEY]: { face: face.id } }) };
+}
+
+function liveSized(face: LiveFace, device: LiveDevice): JsonObject {
+  const [colSpan, rowSpan] = face.size[device].first;
+  return { tileControl: LIVE_CONTROL, colSpan, rowSpan };
+}
+
+// ── live tiles with no single entity ─────────────────────────────────────
+
+/** A live tile that is for no single entity: a room, scenes, energy. Its roles
+ * fill themselves. */
+export interface WatchLiveAdd {
+  face: string;
+  device: LiveDevice;
+  /** The room it is for, when its face has that option. */
+  area?: { id: string; name: string };
+  /** Roles picked already: the car it is for. */
+  with?: Readonly<Record<string, string>>;
+  /** Its name, when not the face's or the room's. */
+  name?: string;
+}
+
+/** A new live tile with no entity (`new_face_tile` in new_tile.py). */
+export function newWatchLiveTile(add: WatchLiveAdd, options?: WatchEditOptions): WatchPageTile {
+  const face = liveFace(add.face);
+  if (face === undefined) throw new Error(`No live tile ${add.face}`);
+  const option = add.area === undefined ? undefined : face.set.find((o) => o.kind === "area");
+  const room = option === undefined ? undefined : add.area!;
+  const entityId = `${LIVE_ID_PREFIX}${newIdFrom(options)}`;
+  return freshTile({
+    id: newIdFrom(options),
+    entityId,
+    customLabel: add.name ?? (room === undefined ? face.name : option!.needed === true ? room.name : `${room.name} ${face.name}`),
+    icon: face.icon,
+    color: face.color.toUpperCase(),
+    ...liveSized(face, add.device),
+    [LIVE_KEY]: {
+      face: face.id,
+      ...(add.with === undefined ? {} : { with: { ...add.with } }),
+      ...(room === undefined ? {} : { set: { [option!.key]: room.id } }),
+    },
+  });
 }
 
 /** A new spacer: `spacer.<new id>` (that id made first), then its own tile
@@ -1058,7 +1125,8 @@ export type WatchTileAdd =
   | { kind: "pointControl" }
   | { kind: WatchPhoneAddKind }
   | { kind: "homeMap"; floor: WatchHomeMapFloorAdd }
-  | { kind: "designer"; size: DesignerSize };
+  | { kind: "designer"; size: DesignerSize }
+  | ({ kind: "live" } & WatchLiveAdd);
 
 /** The library entry of a library add. */
 function libraryEntryOf(add: Extract<WatchTileAdd, { kind: WatchLibraryAddKind }>): WatchLibraryEntryAdd {
@@ -1095,6 +1163,8 @@ export function newWatchTile(add: WatchTileAdd, page: WatchPage | undefined, opt
       return newWatchHomeMapTile(add.floor, options);
     case "designer":
       return newWatchDesignerTile(add.size, options);
+    case "live":
+      return newWatchLiveTile(add, options);
   }
 }
 
@@ -1165,6 +1235,8 @@ export function watchAddEntityId(add: WatchTileAdd): string {
       return watchHomeMapEntityId(add.floor.id);
     case "designer":
       return APP.designer.add.entityIdPrefix;
+    case "live":
+      return LIVE_ID_PREFIX;
   }
 }
 

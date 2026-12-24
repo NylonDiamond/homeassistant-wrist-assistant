@@ -32,6 +32,7 @@ import {
   watchLibraryTileLook,
   watchMediaPlayersFromHass,
 } from "./tile-new.js";
+import { type LiveFace, liveFace, liveFacesWithoutEntity } from "./live-tiles.js";
 import { VIRTUAL_TILE_KINDS, tileKindPlural } from "./model.js";
 import { generalCopy } from "../device-platform.js";
 
@@ -337,14 +338,23 @@ export const WATCH_ADD_KIND_WORDS: Readonly<Record<WatchAddKindKey, WatchAddKind
 };
 
 /** Every kind with a card under "Other tiles". */
-export type WatchAddCardKey = WatchAddKindKey | WatchAppAddKey | WatchPhoneAddKind | "homeMap" | "mapPage" | "designer";
+export type WatchAddCardKey = WatchAddKindKey | WatchAppAddKey | WatchPhoneAddKind | "homeMap" | "mapPage" | "designer" | WatchLiveCardKey;
+
+/** A live tile with no single entity, by its face: `live:energy`. */
+export type WatchLiveCardKey = `live:${string}`;
+
+/** The face of a live tile's card; undefined for any other card. */
+export function watchLiveCardFace(key: WatchAddCardKey): LiveFace | undefined {
+  return key.startsWith("live:") ? liveFace(key.slice(5)) : undefined;
+}
 
 /** The groups of kinds, named for what a tile of the group is for. */
-export type WatchAddGroupKey = "go" | "layout" | "house" | "do" | "show";
+export type WatchAddGroupKey = "live" | "go" | "layout" | "house" | "do" | "show";
 
 /** The titles over the other kinds. */
 export const WATCH_ADD_OTHER_TITLE = "Other tiles";
 export const WATCH_ADD_GROUP_TITLES: Readonly<Record<WatchAddGroupKey, string>> = {
+  live: "Live tiles",
   go: "Go somewhere",
   layout: "Layout",
   house: "For the whole house",
@@ -352,11 +362,13 @@ export const WATCH_ADD_GROUP_TITLES: Readonly<Record<WatchAddGroupKey, string>> 
   show: "Show something",
 };
 
-/** The groups in the view's order, each with its kinds in theirs. Go
+/** The groups in the view's order, each with its kinds in theirs. First the
+ * live tiles that are for no single device, which fill themselves. Go
  * somewhere and Layout share the first row: three cards, then Layout's two
  * as small cards one over the other. The kinds only the iPhone draws
  * (`WATCH_PHONE_ADD_BUTTONS`) are a group of their own, last. */
 export const WATCH_ADD_GROUPS: readonly { key: WatchAddGroupKey; cards: readonly WatchAddCardKey[] }[] = [
+  { key: "live", cards: liveFacesWithoutEntity().map((face): WatchLiveCardKey => `live:${face.id}`) },
   { key: "go", cards: ["pageLink", "peekLink", "statusPage"] },
   { key: "layout", cards: ["spacer", "header"] },
   { key: "house", cards: ["leaving", "hush", "lockup", "check"] },
@@ -423,7 +435,9 @@ export const WATCH_ADD_VIEW_WORDS = {
   cancel: "Cancel",
   suggested: "Suggested for this page",
   others: WATCH_ADD_OTHER_TITLE,
-  othersLine: "Links, house actions, templates and more",
+  othersLine: "Rooms, energy, links, house actions and more",
+  whichRoom: "Which room is the tile for?",
+  whichCar: "Which car is the tile for?",
   search: "Search your home",
   noKinds: "No tile of that name.",
 } as const;

@@ -25,7 +25,7 @@ export type LinkKind = "pageLink" | "peekLink";
 /** Which list is open under the kind buttons: pages to link to, the
  * iPhone's library of one kind, or the home map's floors for a Home map
  * tile or a map page. */
-export type OpenList = LinkKind | WatchLibraryKind | "homeMap" | "mapPage";
+export type OpenList = LinkKind | WatchLibraryKind | "homeMap" | "mapPage" | "live:room" | "live:car";
 
 /** How the editor's pictures draw a page: where its tiles stand, and what a
  * tile face is drawn with. */

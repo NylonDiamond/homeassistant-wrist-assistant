@@ -17,6 +17,7 @@ import {
   type WatchAddCardKey,
   WATCH_PHONE_ADD_BUTTONS,
   watchAppAdd,
+  watchLiveCardFace,
   watchPhoneAdd,
 } from "./add-tile-list.js";
 import type { WatchTemplateRender } from "./app-model.js";
@@ -34,6 +35,7 @@ import {
   watchPageTiles,
   WATCH_GRID_COLUMNS,
 } from "./model.js";
+import type { LiveDevice } from "./live-tiles.js";
 import { type WatchTileAdd, addNewWatchTile, watchEntityAddFromHass } from "./tile-new.js";
 
 /** What a tap on a link tile opens, drawn small beside the tile. */
@@ -218,8 +220,11 @@ function labelled(entityId: unknown): string {
   return parts.join(".");
 }
 
-function sceneOf(key: WatchAddCardKey, homeMap: HomeMapDocument | null | undefined): Scene | undefined {
+function sceneOf(key: WatchAddCardKey, homeMap: HomeMapDocument | null | undefined, device: LiveDevice): Scene | undefined {
   const hass = { states: WATCH_ADD_SAMPLE_STATES };
+  const live = watchLiveCardFace(key);
+  // Live tiles draw themselves with good samples where they have nothing yet.
+  if (live !== undefined) return { adds: [{ kind: "live", face: live.id, device }], subject: 0 };
   switch (key) {
     case "spacer":
       // Two rows of two, as an add places them: the spacer holds a place open.
@@ -267,6 +272,8 @@ function sceneOf(key: WatchAddCardKey, homeMap: HomeMapDocument | null | undefin
     case "textField":
     case "web":
       return { adds: [watchPhoneAdd(key)], subject: 0, iphone: true };
+    default:
+      return undefined;
   }
 }
 
@@ -280,7 +287,7 @@ export function watchAddSampleIsPhone(key: WatchAddCardKey): boolean {
  * no tiles, and for the Home map kinds until the home's map has a floor
  * with a room (their cards are not offered then).
  */
-export function watchAddSample(key: WatchAddCardKey, page: WatchPage, homeMap?: HomeMapDocument | null): WatchAddSample | undefined {
-  const scene = sceneOf(key, homeMap);
+export function watchAddSample(key: WatchAddCardKey, page: WatchPage, homeMap?: HomeMapDocument | null, device: LiveDevice = "iphone"): WatchAddSample | undefined {
+  const scene = sceneOf(key, homeMap, device);
   return scene === undefined ? undefined : build(page, scene);
 }

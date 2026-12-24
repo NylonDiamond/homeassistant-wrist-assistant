@@ -220,16 +220,32 @@ def as_live_tile(
 
 
 def new_face_tile(
-    face_id: Any, tile_id: str, own_id: str, device: str, area: Mapping[str, Any] | None = None
+    face_id: Any,
+    tile_id: str,
+    own_id: str,
+    device: str,
+    area: Mapping[str, Any] | None = None,
+    beside: Any = None,
+    name: Any = None,
 ) -> dict[str, Any]:
     """A new live tile with no single entity (a room, scenes, energy), at its
     first size, at the page's first cell. Its roles fill themselves. ``area``
     (``id``, ``name``) is the room it is for, when its face has that option.
-    :class:`NewTileError` for a face that is for an entity."""
+    ``beside`` are roles picked already (``{"level": "sensor.x"}``, the car it
+    is for) and ``name`` its label, when not the face's or the room's.
+    :class:`NewTileError` for a face that is for an entity.
+    ``newWatchLiveTile`` in the panel makes the same tile."""
     face = FACES.get(face_id) if isinstance(face_id, str) else None
     if face is None or face not in faces_without_entity():
         raise NewTileError(f"there is no live tile {face_id}")
     live: dict[str, Any] = {"face": face["id"]}
+    if beside:
+        roles = {role["role"] for role in face["with"]}
+        if not isinstance(beside, dict) or not all(
+            role in roles and isinstance(entity_id, str) for role, entity_id in beside.items()
+        ):
+            raise NewTileError(f"with must be roles of {face['id']}, each with an entity")
+        live["with"] = dict(beside)
     label = face["name"]
     option = next((option for option in face["set"] if option["kind"] == "area"), None)
     if option is not None and area is not None:
@@ -241,7 +257,7 @@ def new_face_tile(
         **_fresh(),
         "id": tile_id.upper(),
         "entityId": f"{LIVE_KIND}.{own_id.upper()}",
-        "customLabel": label,
+        "customLabel": name if isinstance(name, str) and name else label,
         "icon": face["icon"],
         "color": face["color"].upper(),
         LIVE_KEY: live,
@@ -264,8 +280,8 @@ def make_tiles(
 
     ``live`` (``watch`` or ``iphone``, the device the page is for) makes each
     one its live tile when its kind has one. With it ``faces`` asks, after the
-    entities, for live tiles that have none: ``{"face", "area_id"?}`` each, and
-    ``entity_ids`` may then be absent.
+    entities, for live tiles that have none: ``{"face", "area_id"?,
+    "with"?, "name"?}`` each, and ``entity_ids`` may then be absent.
 
     :class:`NewTileError` for a list of another shape, too many, and an
     entity, a face or a room there is no tile for."""
@@ -326,7 +342,15 @@ def make_tiles(
         tiles.append(tile)
     for one in faces or []:
         tiles.append(
-            new_face_tile(one.get("face"), new_id(), new_id(), live, _area(hass, one.get("area_id")))
+            new_face_tile(
+                one.get("face"),
+                new_id(),
+                new_id(),
+                live,
+                _area(hass, one.get("area_id")),
+                one.get("with"),
+                one.get("name"),
+            )
         )
     for tile in tiles:
         del tile["gridCol"], tile["gridRow"]

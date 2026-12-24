@@ -91,7 +91,7 @@ import { picksIO } from "./all-pages-io.js";
 import { type UntickAsk, clearComplicationTaps } from "./library-editing-io.js";
 import { type WatchHomeData, type WatchTemplateRender, watchMusicAssistantPresent, watchSaveSpeakerWarning, watchTemplateRowLimit } from "./app-model.js";
 import type { TemplateTilePicture } from "./template-editor.js";
-import { SCRUB_END, SCRUB_START } from "../editors.js";
+import { SCRUB_END, SCRUB_START, checkField } from "../editors.js";
 import { watchHomeMapFloorSummary } from "./home-map-tile.js";
 import { sectionCard } from "../editor-chrome.js";
 import { HeadBar } from "../head-bar.js";
@@ -163,7 +163,7 @@ import {
   watchPagesOf,
 } from "./model.js";
 import { WATCH_MAP_PAGE_WORDS, setWatchMapPage } from "./map-page.js";
-import { setWatchPageTileGap } from "./page-settings-model.js";
+import { SLIDE_RIGHT_AWAY_WORDS, setWatchPageSlideRightAway, setWatchPageTileGap, watchPageSlidesRightAway } from "./page-settings-model.js";
 import { phoneTileGapOfPage } from "./one-look/metrics.js";
 import { fitsOnScreen, fitStateWords, fitTileNote, type FitRows } from "./fit-rows.js";
 import {
@@ -3153,7 +3153,7 @@ export class WaPageEditor extends LitElement {
     const editable = this.editableTilePage(page);
     const look = editable ? pageLookOf(this.storedPage() ?? page) : undefined;
     const one = fitsOnScreen(page, this.previewKind);
-    const inMore = watchPageSectionChanged(page, "page") || watchPageSectionChanged(page, "background") || watchPageSectionChanged(page, "title");
+    const inMore = (one && page.slideRightAway === true) || watchPageSectionChanged(page, "page") || watchPageSectionChanged(page, "background") || watchPageSectionChanged(page, "title");
     const seg = (on: boolean, label: string, title: string) => html`<button type="button" role="radio" class=${one === on ? "on" : ""} aria-checked=${one === on ? "true" : "false"} title=${title}
       ?disabled=${this.busy} @click=${() => this.moves.oneScreen(on)}>${label}</button>`;
     return html`<div class="pe-pbar-w">
@@ -3166,6 +3166,9 @@ export class WaPageEditor extends LitElement {
           ${!editable ? nothing : html`<div class="pb-seg" role="radiogroup" aria-label="How long the page is">
               ${seg(true, "One screen", "The whole page shows at once, without scrolling")}${seg(false, "Scrolls", "The page can be longer than the screen")}
             </div>
+            ${!one ? nothing : html`<button type="button" class=${`pb-btn pb-slide${watchPageSlidesRightAway(page, this.previewKind) ? " on" : ""}`} role="switch"
+              aria-checked=${watchPageSlidesRightAway(page, this.previewKind) ? "true" : "false"} title=${SLIDE_RIGHT_AWAY_WORDS.line} ?disabled=${this.busy}
+              @click=${() => this.slideRightAway(page, !watchPageSlidesRightAway(page, this.previewKind))}><i class="pb-dot" aria-hidden="true"></i><span>${SLIDE_RIGHT_AWAY_WORDS.label}</span></button>`}
             <button type="button" class="pb-btn pb-tidy" title="Close the gaps and make every row as wide as the page" ?disabled=${this.busy || watchPageTiles(page).length === 0}
               @click=${() => this.moves.tidy()}>${uiIcon("grid")}<span>Tidy up</span></button>`}
           ${button("more", "", "More", inMore)}
@@ -3353,7 +3356,17 @@ export class WaPageEditor extends LitElement {
     const device = screen === "iphone" ? this.phoneWord : "watch";
     return html`<span class="pe-screen-status pe-screen-fit-state">${fitStateWords(watchFitState({ ...input, page }), device)}</span>
       <button type="button" class="ghost pe-screen-fill" ?disabled=${this.busy || watchPageTiles(page).length === 0}
-        title="Makes the tiles taller until they reach the foot of the screen" @click=${() => this.moves.fill()}>Fill the screen</button>`;
+        title="Makes the tiles taller until they reach the foot of the screen" @click=${() => this.moves.fill()}>Fill the screen</button>
+      <div class="pe-slide">${checkField(SLIDE_RIGHT_AWAY_WORDS.label, page.slideRightAway === true, (on) => this.slideRightAway(page, on), false, { disabled: this.busy })}
+        <p class="hint keep">${SLIDE_RIGHT_AWAY_WORDS.line}</p></div>`;
+  }
+
+  /** The page's tiles slide at once, with no hold: one undo step. */
+  private slideRightAway(page: WatchPage, on: boolean): void {
+    const document = this.draft?.document;
+    if (document === undefined || this.busy) return;
+    const next = setWatchPageSlideRightAway(document, watchPageId(page), on);
+    if (next !== document) this.edit(next);
   }
 
   /**

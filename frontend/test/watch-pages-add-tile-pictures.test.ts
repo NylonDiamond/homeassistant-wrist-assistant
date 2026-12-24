@@ -3,6 +3,7 @@
 // own look, so each card shows the tile a click adds. The pictures use only
 // made up entities, never the home's.
 
+import { liveFacesWithoutEntity } from "../src/watch-pages/live-tiles.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -28,6 +29,7 @@ describe("the kinds the Add a tile view offers", () => {
       "homeMap",
       "mapPage",
       "designer",
+      ...liveFacesWithoutEntity().map((face) => `live:${face.id}`),
     ];
     expect([...keys].sort()).toEqual([...all].sort());
     // The iPhone's kinds are a group of their own, after the others.

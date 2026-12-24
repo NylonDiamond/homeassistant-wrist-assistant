@@ -86,6 +86,29 @@ def test_an_entity_has_the_panels_faces(case: dict) -> None:
     assert sorted(fits) == sorted(case["faces"])
 
 
+_MADE = json.loads(
+    (_ROOT / "frontend" / "test" / "fixtures-pages" / "live" / "new-tiles.json").read_text()
+)["cases"]
+
+
+@pytest.mark.parametrize("case", _MADE, ids=[f"{c.get('entity', {}).get('entity_id') or c['face']['face']} {c['device']}" for c in _MADE])
+def test_a_new_live_tile_is_the_panels(case: dict) -> None:
+    if "face" in case:
+        ask = case["face"]
+        tile = nt.new_face_tile(
+            ask["face"], "t", "C3A0E000-0000-4000-8000-000000000001", case["device"], ask.get("area"), ask.get("with"), ask.get("name")
+        )
+    else:
+        entity = case["entity"]
+        plain = nt.new_entity_tile(entity["entity_id"], "t", {"themeOverride": nt.DEFAULT_THEME}, state=entity["state"], device_class=entity["attributes"].get("device_class"))
+        # The roles its own device fills, as what fills them.
+        beside = [{"entity_id": "sensor.meter", "state": "9", "attributes": {"device_class": "power"}}] if case.get("found") else []
+        tile = nt.as_live_tile(plain, entity, case["device"], beside)
+    assert {key: tile[key] for key in case["tile"]} == case["tile"]
+    assert ("tileControl" in tile) == ("tileControl" in case["tile"])
+    assert ("live" in tile) == ("live" in case["tile"])
+
+
 def test_a_stored_face_goes_by_the_kind_alone() -> None:
     assert lt.tile_face(_live("1", "light.a"))["id"] == "light"
     assert lt.tile_face(_live("1", "cover.a", {"face": "lock"}))["id"] == "lock"

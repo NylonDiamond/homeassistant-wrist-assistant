@@ -1,0 +1,531 @@
+{
+ "note": "New live tiles as Add a tile and page_tiles_make make them: the keys that matter. Read by test/live-tiles-add.test.ts and tests/test_live_tiles.py.",
+ "cases": [
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "light.sofa",
+    "state": "on",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Sofa",
+    "entityId": "light.sofa",
+    "rowSpan": 7,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "cover.garage",
+    "state": "open",
+    "attributes": {
+     "device_class": "garage"
+    }
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Garage",
+    "entityId": "cover.garage",
+    "rowSpan": 3,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "cover.blind",
+    "state": "open",
+    "attributes": {
+     "device_class": "blind"
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Blind",
+    "entityId": "cover.blind",
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "switch.kettle",
+    "state": "on",
+    "attributes": {}
+   },
+   "found": [
+    "power"
+   ],
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Kettle",
+    "entityId": "switch.kettle",
+    "live": {
+     "face": "plug"
+    },
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "switch.kettle",
+    "state": "on",
+    "attributes": {
+     "device_class": "outlet"
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Kettle",
+    "entityId": "switch.kettle",
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "switch.porch",
+    "state": "on",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Porch",
+    "entityId": "switch.porch",
+    "rowSpan": 4
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "camera.door",
+    "state": "idle",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Door",
+    "entityId": "camera.door",
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "siren.a",
+    "state": "on",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "A",
+    "entityId": "siren.a",
+    "rowSpan": 4
+   }
+  },
+  {
+   "device": "watch",
+   "face": {
+    "face": "room",
+    "area": {
+     "id": "kitchen",
+     "name": "Kitchen"
+    }
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Kitchen",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "room",
+     "set": {
+      "area": "kitchen"
+     }
+    },
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "face": {
+    "face": "scenes",
+    "area": {
+     "id": "kitchen",
+     "name": "Kitchen"
+    }
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Kitchen Scenes",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "scenes",
+     "set": {
+      "area": "kitchen"
+     }
+    },
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "face": {
+    "face": "scenes"
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Scenes",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "scenes"
+    },
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "face": {
+    "face": "energy"
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Energy",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "energy"
+    },
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "face": {
+    "face": "still"
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Still open",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "still"
+    },
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "face": {
+    "face": "head"
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Heading",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "head"
+    },
+    "rowSpan": 2,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "face": {
+    "face": "car",
+    "with": {
+     "level": "sensor.kona_battery"
+    },
+    "name": "Kona"
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Kona",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "car",
+     "with": {
+      "level": "sensor.kona_battery"
+     }
+    },
+    "rowSpan": 7,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "light.sofa",
+    "state": "on",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 4,
+    "customLabel": "Sofa",
+    "entityId": "light.sofa",
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "cover.garage",
+    "state": "open",
+    "attributes": {
+     "device_class": "garage"
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Garage",
+    "entityId": "cover.garage",
+    "rowSpan": 4,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "cover.blind",
+    "state": "open",
+    "attributes": {
+     "device_class": "blind"
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Blind",
+    "entityId": "cover.blind",
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "switch.kettle",
+    "state": "on",
+    "attributes": {}
+   },
+   "found": [
+    "power"
+   ],
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Kettle",
+    "entityId": "switch.kettle",
+    "live": {
+     "face": "plug"
+    },
+    "rowSpan": 4,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "switch.kettle",
+    "state": "on",
+    "attributes": {
+     "device_class": "outlet"
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Kettle",
+    "entityId": "switch.kettle",
+    "rowSpan": 4,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "switch.porch",
+    "state": "on",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Porch",
+    "entityId": "switch.porch",
+    "rowSpan": 4
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "camera.door",
+    "state": "idle",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Door",
+    "entityId": "camera.door",
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "siren.a",
+    "state": "on",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "A",
+    "entityId": "siren.a",
+    "rowSpan": 4
+   }
+  },
+  {
+   "device": "iphone",
+   "face": {
+    "face": "room",
+    "area": {
+     "id": "kitchen",
+     "name": "Kitchen"
+    }
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Kitchen",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "room",
+     "set": {
+      "area": "kitchen"
+     }
+    },
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "face": {
+    "face": "scenes",
+    "area": {
+     "id": "kitchen",
+     "name": "Kitchen"
+    }
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Kitchen Scenes",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "scenes",
+     "set": {
+      "area": "kitchen"
+     }
+    },
+    "rowSpan": 7,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "face": {
+    "face": "scenes"
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Scenes",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "scenes"
+    },
+    "rowSpan": 7,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "face": {
+    "face": "energy"
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Energy",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "energy"
+    },
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "face": {
+    "face": "still"
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Still open",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "still"
+    },
+    "rowSpan": 4,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "face": {
+    "face": "head"
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Heading",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "head"
+    },
+    "rowSpan": 1,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "face": {
+    "face": "car",
+    "with": {
+     "level": "sensor.kona_battery"
+    },
+    "name": "Kona"
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Kona",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "car",
+     "with": {
+      "level": "sensor.kona_battery"
+     }
+    },
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  }
+ ]
+}

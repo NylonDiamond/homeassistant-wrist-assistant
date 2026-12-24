@@ -379,7 +379,7 @@ def _page_tiles_make(call: _Call) -> dict[str, Any]:
     ``live`` (capability ``live_tiles``) is ``watch`` or ``iphone``, the device
     the page is for: each tile whose kind has a live tile comes as that, at its
     first size there. An app that does not send it gets the tiles of before.
-    ``faces`` are live tiles with no entity, ``{"face", "area_id"?}`` each
+    ``faces`` are live tiles with no entity, ``{"face", "area_id"?, "with"?, "name"?}`` each
     (:func:`new_tile.make_tiles`)."""
     page_id = call.field("page_id")
     theme, gradient = call.field("theme"), call.field("gradient")

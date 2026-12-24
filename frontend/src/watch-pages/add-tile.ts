@@ -58,11 +58,13 @@ import {
   watchAddedCountText,
   watchAppAdd,
   watchAppAddBlockedText,
+  watchLiveCardFace,
   watchPhoneAdd,
   watchPhoneGroupTitle,
   watchPhoneLandsText,
 } from "./add-tile-list.js";
 import { addDevices, renderAddSearch } from "./add-tile-devices.js";
+import { watchPageRoom } from "./add-tile-rooms.js";
 import { type WatchAddOpens, type WatchAddSample, watchAddSample } from "./add-tile-samples.js";
 import {
   type AddOffer,
@@ -99,6 +101,8 @@ import {
   watchNoPhoneLibraryText,
 } from "./catalog.js";
 import { type AddTileHost, hostDevice, hostDeviceNoun, watchLinkDocument } from "./editor-host.js";
+import { type LiveCar, liveOffers } from "./live-home.js";
+import { type LiveFace, isLiveEntityId, isLiveTile, readLive } from "./live-tiles.js";
 import { type HomeMapFloor, homeMapFloorName } from "../home-map/model.js";
 import { WATCH_HOME_MAP_ADD_WORDS, watchHomeMapAddFloors, watchHomeMapAddedText } from "./home-map-tile.js";
 import { WATCH_MAP_PAGE_WORDS, makeWatchMapPage, watchMapPageAddRemovedCount } from "./map-page.js";
@@ -181,6 +185,23 @@ function homeMapOffer(view: AddTileView, floor: HomeMapFloor, floors: number): A
     name: floors > 1 ? `The Home map tile for ${homeMapFloorName(floor)}` : "The Home map tile",
     add: () => ({ kind: "homeMap", floor: { id: floor.id } }),
     said: watchHomeMapAddedText(floor, floors),
+    after: () => { view.links = undefined; },
+  };
+}
+
+/** A live tile with no single entity. Its roles fill themselves; a room and a
+ * car are picked first when the home has several. */
+function liveOffer(host: AddTileHost, view: AddTileView, face: LiveFace, of?: { room?: { id: string; name: string }; car?: LiveCar }): AddOffer {
+  const name = of?.room?.name ?? of?.car?.name ?? face.name;
+  return {
+    key: `live:${face.id}:${of?.room?.id ?? of?.car?.level ?? ""}`,
+    label: name,
+    add: () => ({
+      kind: "live", face: face.id, device: hostDevice(host),
+      ...(of?.room === undefined ? {} : { area: of.room }),
+      ...(of?.car === undefined ? {} : { with: { level: of.car.level }, name: of.car.name }),
+    }),
+    said: `Added ${name === face.name ? `the ${face.name} tile` : name}.`,
     after: () => { view.links = undefined; },
   };
 }
@@ -665,6 +686,8 @@ function otherTiles(host: AddTileViewHost, view: AddTileView): { found: FoundKin
   const searching = view.query.trim() !== "";
   const look = lookKeyOf(host.page);
   const catalog = host.catalog;
+  const home = liveOffers(host.hass);
+  view.pageRoom ??= watchPageRoom(host.page, host.hass) ?? null;
   const floors = watchHomeMapAddFloors(host.homeMap);
   const canMapPage = watchMapPageAddRemovedCount(host.document, host.pageId) !== undefined;
   // The one app card that can be off says why under its group.
@@ -677,10 +700,37 @@ function otherTiles(host: AddTileViewHost, view: AddTileView): { found: FoundKin
 
   type Spec = { key: WatchAddCardKey; words: { label: string; hint: string }; options: Omit<CardOptions, "id" | "tint" | "art">; icon: string | undefined; list?: () => unknown };
 
+  /** A live tile's card. A room and a car are picked from a short list when the
+   * home has several; the page's own room stands first. */
+  const liveSpec = (key: WatchAddCardKey, face: LiveFace, found: (w: { label: string; hint: string }) => boolean): Spec | undefined => {
+    const words = { label: face.name, hint: face.for };
+    if (!found(words) || !home.faces.has(face.id)) return undefined;
+    const base = { key, words, icon: face.icon };
+    const own = view.pageRoom ?? undefined;
+    const offers = face.id === "room"
+      ? [...home.rooms].sort((a, b) => Number(b.id === own) - Number(a.id === own)).map((room) => ({ offer: liveOffer(host, view, face, { room }), tag: room.id === own ? "This page's room" : undefined }))
+      : face.id === "car" ? home.cars.map((car) => ({ offer: liveOffer(host, view, face, { car }), tag: undefined }))
+      : [{ offer: liveOffer(host, view, face), tag: undefined }];
+    if (offers.length === 1) return { ...base, options: { does: offers[0]!.offer } };
+    const list = face.id === "room" ? "live:room" as const : "live:car" as const;
+    const question = list === "live:room" ? WATCH_ADD_VIEW_WORDS.whichRoom : WATCH_ADD_VIEW_WORDS.whichCar;
+    return {
+      ...base, options: { does: () => toggleLinks(list), expanded: view.links === list },
+      list: () => html`<div class="at-links" id="at-links">
+        <div class="at-sub">${question}</div>
+        <div class="at-pages" role="group" aria-label=${list === "live:room" ? "Rooms" : "Cars"}>
+          ${offers.map(({ offer, tag }) => offerButton(host, view, offer, tag === undefined ? nothing : html`<span class="at-tag">${tag}</span>`))}
+        </div>
+      </div>`,
+    };
+  };
+
   /** One kind's card and the list it opens, or nothing where the kind is
    * not offered or the search does not find it. */
   const spec = (key: WatchAddCardKey, group: string): Spec | undefined => {
     const found = (w: { label: string; hint: string; also?: string }) => watchAddCardFinds(view.query, w, group);
+    const live = watchLiveCardFace(key);
+    if (live !== undefined) return liveSpec(key, live, found);
     switch (key) {
       case "spacer":
       case "header": {
@@ -750,9 +800,12 @@ function otherTiles(host: AddTileViewHost, view: AddTileView): { found: FoundKin
 
   const cardOf = (s: Spec, mini: boolean, next: boolean): unknown => {
     const { key } = s;
-    const sample = sampleOf(view, key, look, key === "homeMap" || key === "mapPage" ? host.homeMap : undefined, () => watchAddSample(key, host.page, host.homeMap));
+    const sample = sampleOf(view, key, look, key === "homeMap" || key === "mapPage" ? host.homeMap : undefined, () => watchAddSample(key, host.page, host.homeMap, hostDevice(host)));
     // "On the page" for a kind a page holds once, a count for the others.
-    const on = key === "mapPage" ? { count: 0, once: false } : onPageOf(host, sample);
+    const live = watchLiveCardFace(key);
+    const on = key === "mapPage" ? { count: 0, once: false }
+      : live !== undefined ? { count: watchPageTiles(host.page).filter((t) => isLiveTile(t) && isLiveEntityId(tileEntityId(t)) && readLive(t).face === live.id).length, once: false }
+      : onPageOf(host, sample);
     const text = watchAddOnPageText(on.count, on.once);
     const marks = text === "" ? {} : on.once && typeof s.options.does !== "function" ? { done: text } : { count: text };
     return html`${card(host, view, s.words, {
@@ -817,6 +870,7 @@ function otherTiles(host: AddTileViewHost, view: AddTileView): { found: FoundKin
     return html`<section class="at-other" id="at-other" aria-labelledby="at-other-h">
       <div class="at-sec-h"><h3 class="at-other-h" id="at-other-h">${WATCH_ADD_VIEW_WORDS.others}</h3>${searching ? nothing : html`<span>${WATCH_ADD_VIEW_WORDS.othersLine}</span>`}</div>
       <div class="at-board">
+        ${group("live", "")}
         ${go}
         ${
           // Beside Go somewhere as two small cards; alone, cards like the rest.
