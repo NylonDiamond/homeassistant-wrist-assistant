@@ -512,3 +512,28 @@ The strip is laid out as always first. Only when that cuts the name:
 
 To rewrite `expected`: `WA_WRITE_ARRANGE_FIXTURES=1 npx vitest run
 test/arrange-strip-fixtures.test.ts`, then read the diff.
+
+## The edge of a slider
+
+A slider tile's fill ends in a thin bright line. `slider-edge.json` says which
+words and icon the line meets, and what is left of it. It is one file with a
+list of cases, not a tile, so a test over the whole folder leaves it out.
+
+All of it is in the points the tile is laid out in, before an iPhone's zoom.
+
+1. The line is at y = h * (100 - level) / 100. At level 1 or less, and at 99 or
+   more, there is no line: nothing is crossed and `edge` is empty.
+2. A part is crossed when the line is inside its drawn box grown by 2 at the top
+   and the bottom, the ends of that included. `crossed` keeps the order of `parts`.
+3. The line leaves out each crossed part's box and 4 more on both sides. Gaps that
+   meet are one. A piece shorter than 4 is left out: it would be a speck.
+4. `pale` is a fill that takes dark words. It changes neither list. It says that a
+   crossed part keeps its two inks, where on any other fill it is drawn at full
+   strength on both sides of the line.
+
+The ends of a piece at a gap are soft: they fade over 6, or over the whole piece
+when that is shorter. The ends at the tile's sides are not.
+
+| File | Covers |
+| --- | --- |
+| `slider-edge.json` | `size`, `level`, `pale` and `parts` (the box of each part as drawn), and in `expected` the names in `crossed` and the pieces of the line in `edge`, from left to right. Compare within 0.001. |
