@@ -5,7 +5,7 @@ import { type TemplateResult, html, nothing } from "lit";
 import type { LiveEntity } from "../live-tiles.js";
 import { tileKind } from "../model.js";
 import { type LiveBox, type LiveDraw, type LiveFamily, type LivePicture, type LiveStill, clamp, isGone, level, numberOf } from "./kit.js";
-import { art, digits, stepDigits } from "./words.js";
+import { art, digits, minutesOf, stepDigits } from "./words.js";
 
 const F = (n: number) => n.toFixed(1);
 /** A choice in plain words: "eco_plus" is "Eco plus". */
@@ -423,7 +423,7 @@ const heater: LiveStill = (t) => {
   const place = (v: number) => clamp(((v - min + quarter) / (max - min + 2 * quarter)) * 100, 4, 100);
   const power = numberOf(t.role("power")[0]);
   const heats = !gone && !off && now !== undefined && target !== undefined && now < target && (power === undefined || power > 20);
-  const minutes = t.sample ? 25 : numberOf(t.role("minutes")[0]);
+  const minutes = t.sample ? 25 : minutesOf(t.role("minutes")[0]);
   const at = now === undefined ? "" : `Now ${Math.round(now)}°`;
   const ready = now !== undefined && target !== undefined && now >= target;
   const sub = gone ? "" : off ? at : heats && minutes !== undefined && minutes > 0 ? `${at}, ${Math.round(minutes)} min left` : ready ? "Hot and ready" : at === "" ? choiceWords(mode) : at;

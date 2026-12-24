@@ -42,13 +42,14 @@ export function ageWords(minutes: number): string {
   return days === 1 ? "a day" : `${days} days`;
 }
 
-/** Since when: "5:48 PM" today, "Monday" this week, "Dec 3" before. */
-export function sinceWords(entity: LiveEntity | undefined, now = new Date()): string | undefined {
+/** Since when: "5:48 PM" in the last hours, "Monday" (`short`: "Mon") this week,
+ * "Dec 3" before. */
+export function sinceWords(entity: LiveEntity | undefined, now = new Date(), short = false): string | undefined {
   const at = new Date(entity?.last_changed ?? "");
   if (!Number.isFinite(at.getTime())) return undefined;
-  if (at.toDateString() === now.toDateString()) return clockWords(at);
   const days = (now.getTime() - at.getTime()) / 86_400_000;
-  return at.toLocaleDateString(undefined, days < 6 ? { weekday: "long" } : { month: "short", day: "numeric" });
+  if (days < 0.75 || at.toDateString() === now.toDateString()) return clockWords(at);
+  return at.toLocaleDateString(undefined, days < 6 ? { weekday: short ? "short" : "long" } : { month: "short", day: "numeric" });
 }
 
 /** A number with at most `digits` after the point, and none it does not need. */
@@ -62,4 +63,31 @@ export function seedOf(id: string): number {
   let seed = 0;
   for (const c of id) seed = (seed * 31 + c.charCodeAt(0)) | 0;
   return Math.abs(seed);
+}
+
+/** The words of a list: "Doors, windows and locks". */
+export const andWords = (words: readonly string[]): string => (words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
+
+/** Minutes a sensor of a duration or of a time to come gives. */
+export function minutesOf(entity: LiveEntity | undefined, now = Date.now()): number | undefined {
+  const state = entity?.state ?? "";
+  const value = Number(state);
+  if (state.trim() !== "" && Number.isFinite(value)) {
+    const each: Readonly<Record<string, number>> = { ms: 1 / 60_000, s: 1 / 60, h: 60, d: 1440 };
+    return value * (each[String(entity?.attributes?.unit_of_measurement ?? "min")] ?? 1);
+  }
+  const at = /^\d{4}-/.test(state) ? Date.parse(state) : NaN;
+  return Number.isFinite(at) ? Math.max(0, (at - now) / 60_000) : undefined;
+}
+
+/** An entity's name and id in small letters, to look for words in. */
+export const plainName = (entity: LiveEntity): string => `${entity.entity_id} ${typeof entity.attributes?.friendly_name === "string" ? entity.attributes.friendly_name : ""}`.toLowerCase().replace(/_/g, " ");
+
+/** A picture's address in quotes for CSS, whatever is in it. */
+export const cssUrl = (address: string): string => `url("${address.replace(/["\\\n\r]/g, encodeURIComponent)}")`;
+
+/** The address of an entity's own picture. */
+export function pictureOf(entity: LiveEntity | undefined): string | undefined {
+  const raw = entity?.attributes?.entity_picture;
+  return typeof raw === "string" && raw.trim() !== "" ? raw.trim() : undefined;
 }
