@@ -1,14 +1,12 @@
-// The stills of weather, sensors, every room's temperature, the calendar. The mock's drawings are in 40-weather-sensor-calendar.js.
+// The stills of weather (`sky.ts`), one sensor and every room's temperature
+// (`chart.ts`), and the calendar (`agenda.ts`).
 
+import { AGENDA_STYLES, calendar } from "./agenda.js";
+import { CHART_STYLES, sensor, temps } from "./chart.js";
 import type { LiveFamily } from "./kit.js";
-import { plainStill } from "./plain.js";
+import { SKY_STYLES, weather } from "./sky.js";
 
 export const weatherFamily: LiveFamily = {
-  stills: {
-    weather: plainStill,
-    sensor: plainStill,
-    temps: plainStill,
-    calendar: plainStill,
-  },
-  styles: "",
+  stills: { weather, sensor, temps, calendar },
+  styles: `${SKY_STYLES}${CHART_STYLES}${AGENDA_STYLES}`,
 };
