@@ -7,8 +7,8 @@ import { LitElement, type TemplateResult, html, nothing, unsafeCSS } from "lit";
 import { TILE_FONT_STACK } from "../../font.js";
 import type { HassLike } from "../../ha-api.js";
 import type { IconProvider } from "../../renderer.js";
-import { liveRoleEntities, liveTileArea } from "../live-home.js";
-import { type LiveDevice, type LiveEntity, type LiveFace, isLiveEntityId, liveOptionValue, liveRole, liveSizeFits } from "../live-tiles.js";
+import { liveAreaOf, liveRoleEntities, liveTileArea } from "../live-home.js";
+import { type LiveDevice, type LiveEntity, type LiveFace, isLiveEntityId, liveOptionValue, liveRole, liveSizeFits, readLive } from "../live-tiles.js";
 import { type WatchPageTile, tileEntityId, tileLabel, tileSymbol } from "../model.js";
 import { type LiveDraw, type LivePicture, kitSymbol, liveBox, liveKitStyles } from "./kit.js";
 import { LIVE_FAMILY_STYLES, liveStillFor } from "./registry.js";
@@ -70,6 +70,12 @@ export function liveDraw(input: LiveStillInput): LiveDraw {
     sample: states === undefined || (own && face.with.every((one) => role(one.role).length === 0)),
     nameOf: (one) => shortName(typeof one.attributes?.friendly_name === "string" ? one.attributes.friendly_name : one.entity_id, room),
     areaName,
+    roomOf: (one) => {
+      const id = liveAreaOf(hass, one.entity_id);
+      return id === undefined ? undefined : areaName(id);
+    },
+    picked: (name) => readLive(tile).with[name] !== undefined,
+    state: (id) => (states !== undefined && Object.hasOwn(states, id) ? states[id] : undefined),
     symbol: (name, size) => kitSymbol(input.icons, name, size),
   };
 }
@@ -93,11 +99,12 @@ export function livePicture(input: LiveStillInput): LivePicture {
 }
 
 /** The picture in its frame, as the element draws it: `scale` CSS pixels a
- * point, corners of `radius` points, on graphite where the page is light. */
+ * point, corners of `radius` points, on graphite where the page is light. One
+ * at less than half its size (a page's small picture) stands still. */
 export function liveStillBody(input: LiveStillInput, scale: number, radius?: number, solid = false): TemplateResult {
   const picture = livePicture(input);
   const root = `width:${input.width}px;height:${input.height}px;transform:scale(${scale})${radius === undefined ? "" : `;--r:${radius}px`}`;
-  return html`<div class=${`root ${input.device === "watch" ? "wx" : "ph"}${solid ? " solid" : ""}`} style=${root}>
+  return html`<div class=${`root ${input.device === "watch" ? "wx" : "ph"}${solid ? " solid" : ""}${scale < 0.5 ? " calm" : ""}`} style=${root}>
     <div class=${`tile k-${input.face.id}${picture.cls ? ` ${picture.cls}` : ""}`} style=${picture.vars ?? ""}>${picture.body}</div>
   </div>`;
 }

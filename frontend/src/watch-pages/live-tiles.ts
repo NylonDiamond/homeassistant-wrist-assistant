@@ -183,7 +183,7 @@ export function isLiveEntityId(entityId: string): boolean {
 // ── an entity ────────────────────────────────────────────────────────────
 
 /** What the rules read of an entity. */
-export type LiveEntity = Pick<HassEntityState, "entity_id"> & Partial<Pick<HassEntityState, "state" | "attributes">>;
+export type LiveEntity = Pick<HassEntityState, "entity_id"> & Partial<Pick<HassEntityState, "state" | "attributes" | "last_changed">>;
 
 function deviceClass(entity: LiveEntity): string {
   const raw = entity.attributes?.device_class;

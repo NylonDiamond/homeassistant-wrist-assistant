@@ -49,6 +49,12 @@ export interface LiveDraw {
   nameOf: (entity: LiveEntity) => string;
   /** The name of an area of the home. */
   areaName: (id: string) => string | undefined;
+  /** The name of the room an entity is in. */
+  roomOf: (entity: LiveEntity) => string | undefined;
+  /** Whether the person picked the entities of a role, not the table's rules. */
+  picked: (role: string) => boolean;
+  /** Any other entity of the home a drawing leans on, such as `sun.sun`. */
+  state: (entityId: string) => LiveEntity | undefined;
   /** An SF Symbol, its longer side `size` points, in the color of the words
    * around it. */
   symbol: (name: string, size: number) => TemplateResult;
@@ -216,6 +222,9 @@ export const liveKitStyles = css`
   .wx .tile:has(> .lvg) > .pad.r { padding-right: 20px; }
   .tile:has(> .lvg) > .rail { right: 28px; }
   .wx .tile:has(> .lvg) > .rail { right: 21px; }
+  /* A small picture of a page, and a person who asked for less motion. */
+  .calm *, .calm *::before, .calm *::after { animation: none !important; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   /* A face with no drawing of its own yet. */
   .k-plain .pad.r { flex-direction: row; align-items: center; gap: 10px; padding: 0 12px; }
   .wx .k-plain .pad.r { gap: 7px; padding: 0 9px; }
