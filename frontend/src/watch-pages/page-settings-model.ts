@@ -298,16 +298,22 @@ export function selectWatchPageDecoration(
 const setBackgroundColor = colorPageSetter("backgroundColor", "label");
 
 /** The page's background color: `#RRGGBB` (OLED is `#000000`) or a
- * gradient. Black takes back a brightness over 1 that was set for another
+ * gradient. It shows as it was picked, at full brightness, which a page has
+ * less of from the start; the same color in its other form keeps the
+ * page's. Black takes back a brightness over 1 that was set for another
  * color: it would turn the black into a gray, and an iPhone page dark in
  * light mode (`watchPageHasDefaultBlackBackground`). */
 export function setWatchPageBackgroundColor(document: WatchPagesDocument, pageId: string, color: string): WatchPagesDocument {
   const next = setBackgroundColor(document, pageId, color);
   const page = findWatchPage(next, pageId);
-  if (page === undefined || watchPageHasPlainBlack(page)) return next;
-  return typeof page.backgroundColor === "string" && normalizedHex(page.backgroundColor) === clearValue("backgroundColor")
-    ? setPageKey(next, pageId, "backgroundBrightness", () => clearValue("backgroundBrightness"))
-    : next;
+  if (page === undefined || watchPageHasPlainBlack(page) || typeof page.backgroundColor !== "string") return next;
+  if (normalizedHex(page.backgroundColor) === clearValue("backgroundColor")) {
+    return setPageKey(next, pageId, "backgroundBrightness", () => clearValue("backgroundBrightness"));
+  }
+  const before = findWatchPage(document, pageId)?.backgroundColor;
+  return typeof before === "string" && primaryHex(before) === primaryHex(page.backgroundColor)
+    ? next
+    : setPageKey(next, pageId, "backgroundBrightness", () => 1);
 }
 
 /** Whether the page's background color is a real black: a brightness over 1

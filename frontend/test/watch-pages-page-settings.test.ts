@@ -207,6 +207,14 @@ describe("Color, Pattern and Animation rows", () => {
     expect(setWatchPageBrightness(doc, PAGE, 1.6)).toBe(doc);
   });
 
+  it("a color shows as it was picked", () => {
+    const yellow = setWatchPageBackgroundColor(docWith(page({ backgroundColor: "#000000", backgroundBrightness: 0.6 })), PAGE, "#FFCC00");
+    expect(pageIn(yellow)).toMatchObject({ backgroundColor: "#FFCC00", backgroundBrightness: 1 });
+    const dim = setWatchPageBrightness(yellow, PAGE, 0.5);
+    expect(pageIn(setWatchPageBackgroundColor(dim, PAGE, "GRADIENT|#FFCC00|#00D9A0")).backgroundBrightness).toBe(0.5);
+    expect(pageIn(setWatchPageBackgroundColor(dim, PAGE, "#34C759")).backgroundBrightness).toBe(1);
+  });
+
   it("black takes back a brightness that would make it a gray", () => {
     const bright = docWith(page({ backgroundColor: "#112233", backgroundBrightness: 1.5 }));
     expect(watchPageHasPlainBlack(pageIn(bright))).toBe(false);
@@ -217,8 +225,7 @@ describe("Color, Pattern and Animation rows", () => {
     const gray = docWith(page({ backgroundColor: "#000000", backgroundBrightness: 1.5 }));
     expect(watchPageHasPlainBlack(pageIn(gray))).toBe(false);
     expect(pageIn(setWatchPageBackgroundColor(gray, PAGE, "#000000")).backgroundBrightness).toBe(0.6);
-    // Another color, and a brightness that leaves black black, keep theirs.
-    expect(pageIn(setWatchPageBackgroundColor(bright, PAGE, "#223344")).backgroundBrightness).toBe(1.5);
+    // A brightness that leaves black black is kept.
     const dim = docWith(page({ backgroundColor: "#112233", backgroundBrightness: 0.9 }));
     expect(pageIn(setWatchPageBackgroundColor(dim, PAGE, "#000000")).backgroundBrightness).toBe(0.9);
   });

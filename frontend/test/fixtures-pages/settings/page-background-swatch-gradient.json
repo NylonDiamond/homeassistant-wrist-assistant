@@ -80,7 +80,7 @@
     "gradient": true
   },
   "expected": {
-    "backgroundBrightness": 0.6,
+    "backgroundBrightness": 1,
     "backgroundColor": "GRADIENT|#052434|#2C040B",
     "complicationDisplayMode": "text",
     "fullScreen": false,

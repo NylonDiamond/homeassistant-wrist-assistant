@@ -80,7 +80,7 @@
     "gradient": false
   },
   "expected": {
-    "backgroundBrightness": 0.6,
+    "backgroundBrightness": 1,
     "backgroundColor": "#052434",
     "complicationDisplayMode": "text",
     "fullScreen": false,
