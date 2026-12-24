@@ -10,7 +10,8 @@ the table ``live_tiles.json``, a byte for byte copy of the panel's
 This is the part of the panel's ``live-tiles.ts`` the server needs, in one
 place: which faces an entity has (:func:`face_fits`, :func:`first_face`), what
 fills a role (:func:`role_found`, :func:`found_roles`), what a new tile stores
-(:func:`live_fields`), the face a stored tile has (:func:`tile_face`), whether
+(:func:`live_fields`), the face a stored tile has (:func:`tile_face`,
+:func:`tile_faces`), whether
 a size holds it (:func:`size_fits`), which apps draw them (:func:`draws_live`),
 and the pages a tile opens (:func:`opens_pages`, :func:`rename_pages`,
 :func:`drop_page`). The cases of ``frontend/test/fixtures-pages/live`` hold the
@@ -304,6 +305,23 @@ def tile_face(tile: Mapping[str, Any]) -> str | None:
         for fit in FACES[named]["fits"]
     )
     return named if fits else None
+
+
+def tile_faces(tile: Mapping[str, Any]) -> list[str]:
+    """The faces a stored tile may be drawn as, by its entity id alone: the
+    one of :func:`tile_face`, or, where only the entity's device class could
+    say it (a door, a temperature, a TV), every first face of its kind."""
+    face = tile_face(tile)
+    if face is not None:
+        return [face]
+    if not is_live(tile) or _live(tile).get("face"):
+        return []
+    kind = domain_of(tile.get("entityId"))
+    return [
+        face
+        for face, spec in FACES.items()
+        if any(fit.get("first") and kind in fit.get("domains", ()) for fit in spec["fits"])
+    ]
 
 
 # ── the pages a tile opens ─────────────────────────────────────────────────

@@ -132,7 +132,7 @@ from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from typing import Any, NamedTuple
 
 from .live_tiles import FACES as LIVE_FACES
-from .live_tiles import drop_page, opens_pages, rename_pages, size_fits, tile_face
+from .live_tiles import drop_page, opens_pages, rename_pages, size_fits, tile_faces
 from .page_links import link_reach
 from .page_styles import (
     STYLES_KEY,
@@ -2812,10 +2812,9 @@ def _size_works(tile: Mapping[str, Any], device_kind: str, columns: int, rows: i
     this size on ``device_kind``."""
     if _tile_kind(tile) in _ANY_SIZE_KINDS:
         return True
-    face = tile_face(tile)
     # A live tile needs what its face needs on that device.
-    if face:
-        return size_fits(face, device_kind, columns, rows)
+    if faces := tile_faces(tile):
+        return all(size_fits(face, device_kind, columns, rows) for face in faces)
     return _control_fits(tile.get("tileControl"), columns, rows)
 
 
@@ -2827,10 +2826,11 @@ def _grown(
     if _tile_kind(tile) in _ANY_SIZE_KINDS:
         return columns, rows
     columns, rows = max(columns, _SMALLEST_TILE[0]), max(rows, _SMALLEST_TILE[1])
-    face = tile_face(tile)
     # Five rows and the full width hold every control but a live tile's face,
     # which has the tallest of its least sizes.
-    tallest = max((r for _c, r in LIVE_FACES[face]["size"][device_kind]["least"]), default=5) if face else 5
+    tallest = max(
+        (r for face in tile_faces(tile) for _c, r in LIVE_FACES[face]["size"][device_kind]["least"]), default=5
+    )
 
     def fits(c: int, r: int) -> bool:
         return _size_works(tile, device_kind, c, r)
@@ -2889,7 +2889,7 @@ def _laid_out(
     )
     items = page.get("items")
     before = [_tile_geometry(tile) for tile in items if isinstance(tile, dict)] if isinstance(items, list) else []
-    live = any(tile_face(one.drawn) for one in copied)
+    live = any(tile_faces(one.drawn) for one in copied)
     if live:
         bands = _bands([*before, *(one.was for one in copied)])
     else:

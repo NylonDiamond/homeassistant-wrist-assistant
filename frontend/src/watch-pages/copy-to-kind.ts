@@ -18,7 +18,7 @@ import type { LibraryStore } from "../library/store.js";
 import { type LinkDevice, joinWords, kindWord } from "./devices.js";
 import { placeNewWatchTile, sameWatchId, withNewTileIds } from "./edit.js";
 import { type WatchPage, type WatchPageTile, isJsonObject, tileDrawsOn, tileEntityId, tileGeometry, tileKind, tileKindLabel, tileLabel, tileTarget, watchPageId, watchPageTiles } from "./model.js";
-import { liveTileFace, liveWithoutPages } from "./live-tiles.js";
+import { liveTileFaces, liveWithoutPages } from "./live-tiles.js";
 import { moveNewSize, moveTileWorks } from "./page-moves.js";
 import { keepTileLook, resolveTileStyles } from "./page-styles.js";
 import type { WatchPagesNote } from "./save-note.js";
@@ -81,8 +81,9 @@ function sizeWorks(drawn: WatchPageTile, kind: DeviceKind, cols: number, rows: n
   if (ANY_SIZE.has(tileKind(tileEntityId(drawn)))) return true;
   const control = typeof drawn.tileControl === "string" ? drawn.tileControl : undefined;
   // A live tile needs what its face needs on that kind of device.
-  const face = liveTileFace(drawn);
-  return moveTileWorks({ ...(control === undefined ? {} : { control }), ...(face === undefined ? {} : { live: face.id }) }, kind, cols, rows);
+  const faces = liveTileFaces(drawn);
+  const works = (live?: string) => moveTileWorks({ ...(control === undefined ? {} : { control }), ...(live === undefined ? {} : { live }) }, kind, cols, rows);
+  return faces.length === 0 ? works() : faces.every((face) => works(face.id));
 }
 
 /** The size a copied tile gets: its own, or the nearest larger one it needs
@@ -92,12 +93,12 @@ export function copiedTileSize(drawn: WatchPageTile, colSpan: number, rowSpan: n
   if (ANY_SIZE.has(tileKind(tileEntityId(drawn)))) return { colSpan, rowSpan };
   const cols = Math.max(colSpan, 2);
   const rows = Math.max(rowSpan, 2);
-  const face = liveTileFace(drawn);
+  const faces = liveTileFaces(drawn);
   if (sizeWorks(drawn, kind, cols, rows)) return { colSpan: cols, rowSpan: rows };
   // Five rows and the full width hold every control but a live tile's face,
   // which has the tallest of its least sizes. Of two equal ones the narrower
   // wins: it pushes nothing at its side down.
-  const tallest = face === undefined ? 5 : Math.max(...face.size[kind].least.map(([, r]) => r));
+  const tallest = faces.length === 0 ? 5 : Math.max(...faces.flatMap((face) => face.size[kind].least.map(([, r]) => r)));
   let best: { colSpan: number; rowSpan: number } | undefined;
   for (let c = cols; c <= COLUMNS; c++) {
     for (let r = rows; r <= Math.max(rows, tallest); r++) {
@@ -148,7 +149,7 @@ const endOf = (place: Place): number => place.row + place.rowSpan;
 function laidOut(tiles: readonly WatchPageTile[], page: WatchPage, kind: DeviceKind): WatchPageTile[] {
   const copied = tiles.map((tile) => copiedTile(tile, page, kind)).sort((a, b) => a.was.row - b.was.row || a.was.col - b.was.col);
   const before = watchPageTiles(page).map((tile): Place => ({ ...tileGeometry(tile) }));
-  const live = tiles.some((tile) => liveTileFace(resolveTileStyles(tile, page)) !== undefined);
+  const live = tiles.some((tile) => liveTileFaces(resolveTileStyles(tile, page)).length > 0);
   let top = 0;
   for (const [start, end] of live ? bandsOf(before) : [[0, Infinity] as const]) {
     const holds = (place: Place): boolean => place.row >= start && place.row < end;
@@ -416,7 +417,7 @@ export function copyTilesToPage(source: WatchPage, tileIds: readonly string[], t
 }
 
 function liveTrait(tile: WatchPageTile): { live?: string } {
-  const face = liveTileFace(tile);
+  const [face] = liveTileFaces(tile);
   return face === undefined ? {} : { live: face.id };
 }
 

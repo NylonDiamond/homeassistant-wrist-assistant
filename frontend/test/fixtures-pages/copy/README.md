@@ -5,6 +5,9 @@ The panel (`laidOut` in `src/watch-pages/copy-to-kind.ts`) and the integration (
 `library.py`) are the same rule, and both run these cases.
 
 1. Each tile keeps its size, or gets the nearest larger one it needs there to be drawn as what it is.
+   A live tile stores no face when it has its entity's own first one. Where only the entity's device
+   class could say which that is (a door, a temperature, a TV), it gets the size every first face of
+   its kind has room in.
 2. It keeps its place. If it then lies on another tile it goes down until it is free. Rows with no
    tile on them close.
 3. A page with no live tile is done then. A page with live tiles has no holes: it is taken in bands,
