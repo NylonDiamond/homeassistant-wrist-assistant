@@ -212,17 +212,21 @@ def test_the_rules_of_the_table(lib) -> None:
 
 
 @pytest.mark.parametrize(
-    ("version", "platform", "kind", "said", "live"),
+    ("version", "build", "platform", "kind", "said", "live"),
     [
-        ("3.3", None, "watch", None, True), ("3.3.0", "ios", "iphone", None, True), ("4.0.1", None, "iphone", None, True),
-        ("3.2.9", None, "watch", None, False), (None, None, "watch", None, False), ("", None, "iphone", None, False),
-        ("9.9", "android", "iphone", None, False), ("0.2.0", "wearos", "watch", None, False),
+        ("3.3", "5", None, "watch", None, True), ("3.3.0", "12", "ios", "iphone", None, True),
+        ("4.0.1", "1", None, "iphone", None, True), ("3.3.1", None, None, "iphone", None, True),
+        # Builds of 3.3.0 without live tiles are out: the build tells them apart.
+        ("3.3.0", "4", "ios", "iphone", None, False), ("3.3", None, None, "watch", None, False), ("3.3", "beta", None, "watch", None, False),
+        ("3.2.9", "99", None, "watch", None, False), (None, "9", None, "watch", None, False), ("", None, None, "iphone", None, False),
+        ("9.9", "9", "android", "iphone", None, False), ("0.2.0", "9", "wearos", "watch", None, False),
         # What an app says of itself wins.
-        ("0.2.0", "android", "iphone", True, True), ("3.3.0", "ios", "iphone", False, False), ("3.3", None, "watch", "yes", True),
+        ("0.2.0", "1", "android", "iphone", True, True), ("3.3.0", "4", "ios", "iphone", True, True),
+        ("3.3.0", "9", "ios", "iphone", False, False), ("3.3", "5", None, "watch", "yes", True),
     ],
 )
-def test_which_apps_draw_live_tiles(lib, version, platform, kind, said, live) -> None:
-    entry = types.SimpleNamespace(app_version=version, platform=platform)
+def test_which_apps_draw_live_tiles(lib, version, build, platform, kind, said, live) -> None:
+    entry = types.SimpleNamespace(app_version=version, app_build=build, platform=platform)
     assert lib.ready.device_draws_live(entry, kind, said) is live
     assert lib.ready.device_draws_live(None, kind) is False
 

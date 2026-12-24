@@ -154,6 +154,7 @@ import { DELETE_EVERY_DEVICE, DELETE_THIS_DEVICE, rememberPreview } from "../lib
 import { type NewItemForm, type NewPreview, newItemDialogStyles, openNewItemDialog, renderNewItemDialog } from "../library/new-dialog.js";
 import { newStatusPage, nextStatusPageName } from "../watch-status-pages/model.js";
 import { renderWatchPagePreview, renderWatchPageTitle, watchPagePreviewStyles, watchPreviewLayout, watchReflowPage, watchSkippedTilesLayout } from "./preview.js";
+import type { HassConnectionEvents } from "./page-editor.js";
 import { type WatchPagesNote, watchCommandError } from "./save-note.js";
 import { COPY_NEEDS_TWO_TEXT, type CopyForm, copyDevices, copyDialogStyles, newCopyForm, openCopyDialog, renderCopyDialog, runCopy, tickCopyForm } from "./make-copy.js";
 import { libraryErrorText } from "../library/client.js";
@@ -373,10 +374,14 @@ export class WaAllPages extends LitElement {
   /** The ready-made pages New page offers; undefined until Home Assistant
    * answered, none when it could not. */
   @state() private readyPages?: readonly ReadyLivePage[];
+  /** The answer they are from. */
+  private readyFrom?: Promise<ReadyChoices>;
   /** Those pages as Home Assistant lays them out for this home, for their
    * pictures (`readyShotKey`); null for one it could not. */
   private readonly readyShots = new Map<string, WatchPage | null>();
   private readingShots = false;
+  /** What tells New page's sheet that Home Assistant is back. */
+  private readyConnection?: HassConnectionEvents;
   /** The home as it was when New page opened: its pictures stand still. */
   private shotStates?: HassLike["states"];
   /** Make a copy's dialog, open on one page (`make-copy.ts`). */
@@ -494,6 +499,7 @@ export class WaAllPages extends LitElement {
     super.disconnectedCallback();
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("pointerdown", this.onWindowPointerDown, true);
+    this.stopListeningForReconnect();
     clearTimeout(this.savedTimer);
   }
 
@@ -832,17 +838,52 @@ export class WaAllPages extends LitElement {
     this.readyShots.clear();
     this.shotStates = this.hassNow?.states;
     void this.updateComplete.then(() => openNewPageSheet(this.renderRoot));
-    const asked = this.askChoices();
-    asked?.then((answer) => answer.pages ?? [], () => []).then((pages) => {
-      if (this.choices !== asked) return;
-      this.readyPages = pages;
-      void this.readShots();
-    });
+    const connection = this.hassNow?.connection as unknown as HassConnectionEvents | undefined;
+    this.stopListeningForReconnect();
+    connection?.addEventListener?.("ready", this.askHome);
+    this.readyConnection = connection;
+    this.askHome();
   }
 
-  /** What this home can fill, asked once while the sheet is open. */
+  private stopListeningForReconnect(): void {
+    this.readyConnection?.removeEventListener?.("ready", this.askHome);
+    this.readyConnection = undefined;
+  }
+
+  /** What New page's sheet needs of the home: asked when it opens, and what
+   * could not be answered again when a page is picked and when Home Assistant
+   * is back. */
+  private askHome = (): void => {
+    if (this.pageForm === undefined) return this.stopListeningForReconnect();
+    for (const [key, shot] of this.readyShots) if (shot === null) this.readyShots.delete(key);
+    const asked = this.askChoices();
+    if (asked === undefined || asked === this.readyFrom) {
+      void this.readShots();
+      return;
+    }
+    asked.then((answer) => {
+      if (this.pageForm === undefined || this.choices !== asked) return;
+      this.readyFrom = asked;
+      this.readyPages = answer.pages ?? [];
+      // Music was picked while nothing answered.
+      if (this.pageForm.start === "music" && this.pageForm.speakers === undefined) {
+        const { note: _note, ...form } = this.pageForm;
+        this.pageForm = { ...form, speakers: answer.speakers };
+      }
+      void this.readShots();
+    }, () => {
+      if (this.choices === undefined) this.readyPages ??= [];
+    });
+  };
+
+  /** What this home can fill, asked once while the sheet is open. A failed
+   * answer is not kept. */
   private askChoices(): Promise<ReadyChoices> | undefined {
-    if (this.choices === undefined && this.hassNow !== undefined) this.choices = fetchReadyChoices(this.hassNow);
+    if (this.choices === undefined && this.hassNow !== undefined) {
+      const asked = fetchReadyChoices(this.hassNow);
+      this.choices = asked;
+      asked.catch(() => { if (this.choices === asked) this.choices = undefined; });
+    }
     return this.choices;
   }
 
@@ -1041,14 +1082,18 @@ export class WaAllPages extends LitElement {
     const next = startNewPage(form, start);
     this.pageForm = start === "music" ? this.namedAs(next, "Music") : next;
     if (start !== "music" || next.speakers !== undefined || this.hassNow === undefined) return;
-    let speakers: readonly ReadySpeaker[] = [];
+    const { note: _failed, ...asking } = this.pageForm;
+    this.pageForm = asking;
+    this.askHome();
+    let speakers: readonly ReadySpeaker[] | undefined;
     let note: WatchPagesNote | undefined;
     try {
       speakers = (await this.askChoices())?.speakers ?? [];
     } catch (err) {
+      // Pressed again it asks again (`askChoices`).
       note = { kind: "err", text: libraryErrorText(err) };
     }
-    if (this.pageForm !== undefined) this.pageForm = { ...this.pageForm, speakers, ...(note === undefined ? {} : { note }) };
+    if (this.pageForm !== undefined) this.pageForm = { ...this.pageForm, ...(speakers === undefined ? {} : { speakers }), ...(note === undefined ? {} : { note }) };
   }
 
   /** The form named `name` while its name is one the sheet made up: New Page
@@ -1117,6 +1162,8 @@ export class WaAllPages extends LitElement {
       onReady: (kind) => {
         const { note: _note, ...rest } = startNewPage(form, "ready");
         set(this.namedAs({ ...rest, ready: kind }, this.readyPages?.find((page) => page.kind === kind)?.name ?? form.name));
+        // A picture that could not be made is tried again.
+        this.askHome();
       },
       onReadyPick: (kind, id) => set({ ...form, readyPicks: { ...form.readyPicks, [kind]: id } }),
       onFromPage: (pageId) => set({ ...form, fromPage: pageId }),

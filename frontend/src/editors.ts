@@ -956,7 +956,8 @@ export function commitClamped(e: Pick<Event, "target">, set: (v: number | undefi
 
 /** The input half of `numberField`, for a field that draws its own title line. */
 function numberInput(value: number | undefined, set: (v: number | undefined) => void, opts: NumberInputOptions) {
-  const shown = value === undefined || Number.isNaN(value) ? "" : String(value);
+  // "-0" is on its way to "-0.5": drawn back as "0" it would lose the sign.
+  const shown = value === undefined || Number.isNaN(value) ? "" : Object.is(value, -0) ? "-0" : String(value);
   const input = html`<input type="number" .value=${shown} step=${opts.step ?? "any"} min=${opts.min ?? nothing} max=${opts.max ?? nothing}
       aria-label=${opts.ariaLabel ?? nothing} placeholder=${opts.placeholder ?? nothing}
       data-scrub @pointerdown=${boxScrubber(value, set, opts)}

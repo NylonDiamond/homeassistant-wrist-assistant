@@ -7,7 +7,7 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import type { DeviceKind } from "../library/client.js";
 import type { IconProvider } from "../renderer.js";
-import { MIN_VERSION_FOR_LIVE_TILES, liveTilesFor, versionForCopy } from "../version.js";
+import { MIN_VERSION_FOR_LIVE_TILES, liveTilesFor, oneLookAtVersion, versionForCopy } from "../version.js";
 import { type LinkDevice, joinWords } from "./devices.js";
 import { livePage } from "./live-tiles.js";
 import type { ReadyLivePage, ReadyPageAsk } from "./ready-page.js";
@@ -16,8 +16,25 @@ import { symbolChip } from "./tile-chip.js";
 /** Whether the device's app draws live tiles, as the integration reads it for
  * the apps (`live_tiles.draws_live`). A version not told yet reads as new
  * enough, as everywhere in the panel. */
-export function deviceDrawsLive(device: Pick<LinkDevice, "appVersion" | "platform">): boolean {
-  return device.platform === undefined && liveTilesFor(device.appVersion);
+export function deviceDrawsLive(device: Pick<LinkDevice, "appVersion" | "appBuild" | "platform">): boolean {
+  return device.platform === undefined && liveTilesFor(device.appVersion, device.appBuild);
+}
+
+/** The app the ones too old for live tiles need: its version, or the next
+ * build for one that has the version already. */
+function neededApp(old: readonly LinkDevice[]): string {
+  return old.some((device) => oneLookAtVersion(device.appVersion, MIN_VERSION_FOR_LIVE_TILES)) ? "a newer HouseLit" : `HouseLit ${versionForCopy(MIN_VERSION_FOR_LIVE_TILES)}`;
+}
+
+/** Why the devices of a page show no live tiles on it, for Add a tile and a
+ * tile's settings; undefined when all of them do. */
+export function liveOffText(devices: readonly LinkDevice[]): string | undefined {
+  const off = devices.filter((device) => !deviceDrawsLive(device));
+  const never = off.filter((device) => device.platform !== undefined);
+  const old = off.filter((device) => device.platform === undefined);
+  const line = (some: readonly LinkDevice[], one: string, many: string) => (some.length === 0 ? [] : [`${joinWords(some.map((device) => device.name))} ${some.length === 1 ? one : many}.`]);
+  const lines = [...line(never, "does not show live tiles yet", "do not show live tiles yet"), ...line(old, `needs ${neededApp(old)} for live tiles`, `need ${neededApp(old)} for live tiles`)];
+  return lines.length === 0 ? undefined : lines.join(" ");
 }
 
 /** Why the devices ticked cannot have a page of live tiles, or undefined. */
@@ -28,7 +45,7 @@ export function liveRefusal(ticked: readonly LinkDevice[]): string | undefined {
   const one = old.length === 1;
   return old.some((device) => device.platform !== undefined)
     ? `${names} ${one ? "does" : "do"} not show these pages yet. Untick ${one ? "it" : "them"}.`
-    : `${names} ${one ? "needs" : "need"} HouseLit ${versionForCopy(MIN_VERSION_FOR_LIVE_TILES)}. Update ${one ? "it, or untick it" : "them, or untick them"}.`;
+    : `${names} ${one ? "needs" : "need"} ${neededApp(old)}. Update ${one ? "it, or untick it" : "them, or untick them"}.`;
 }
 
 /** The answer to what a page asks: the one picked while it is still there,

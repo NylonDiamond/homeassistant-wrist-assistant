@@ -23,6 +23,7 @@ import {
   liveRoleOffers,
   liveSizeFits,
   liveTileFace,
+  liveWhichRoles,
   readLive,
   setLiveFace,
   setLiveOption,
@@ -31,7 +32,7 @@ import {
 import { type WatchPageTile, type WatchPagesDocument, tileEntityId, tileKind, watchPageId, watchPageName } from "./model.js";
 import { type TileSettingsHost, hostDevice, watchLinkDocument } from "./editor-host.js";
 import { roomAreas } from "./new-page-sheet.js";
-import { commit, fieldNote, linkButton, menuField, typed, typingField } from "./tile-settings.js";
+import { commit, fieldNote, linkButton, menuField, typed, typedNumber, typingField } from "./tile-settings.js";
 import { setWatchTileControl } from "./tile-control-model.js";
 import { watchLinkTargetPages } from "./tile-new.js";
 
@@ -41,6 +42,7 @@ export const LIVE_WORDS = {
   itself: "Fill in by itself",
   found: "Found by itself",
   energy: "From Home Assistant's Energy settings, by itself",
+  instead: "What you add here takes the place of those.",
   none: "Nothing found. Pick one, or leave it out.",
   needed: "It needs one of these to show anything.",
   gone: "Not in Home Assistant",
@@ -111,16 +113,19 @@ function renderRole(host: TileSettingsHost, face: LiveFace, role: LiveRole): Tem
       commit(host, setting, (d) => d, { reason: `Pick one that starts with ${role.domains.map((d) => `${d}.`).join(" or ")}` });
       return;
     }
-    set(role.many ? [...(picked ? ids : []), entityId] : [entityId]);
+    // One more beside those it found by itself: those are written down with it.
+    set(role.many ? [...ids, entityId] : [entityId]);
   };
   const field = (label: string, entityId: string) => entityField({ hass: host.hass }, label, {
     entityId, displayName: entityId === "" ? "" : nameOf(host, entityId), domain: tileKind(entityId),
   } as EntityRef, (next) => { if (next.entityId.trim() !== "" && next.entityId.trim() !== entityId) taken(next.entityId.trim()); }, `pe:ts:live:${host.tileId}:${role.role}`, {
-    domain: role.domains, clearable: false, accept: (id: string) => !(picked && ids.includes(id)) && liveRoleOffers(role, liveEntityOf(host.hass, id)),
+    domain: role.domains, clearable: false, accept: (id: string) => !((picked || role.many) && ids.includes(id)) && liveRoleOffers(role, liveEntityOf(host.hass, id)),
   });
-  const back = picked ? linkButton(LIVE_WORDS.itself, role.find[0] === "ask" ? "Take it off again" : "Let the tile find it again", () => set(null)) : nothing;
+  // Which car it is has nothing to go back to.
+  const which = liveWhichRoles(face, host.tile).includes(role);
+  const back = picked && !which ? linkButton(LIVE_WORDS.itself, role.find[0] === "ask" ? "Take it off again" : "Let the tile find it again", () => set(null)) : nothing;
   const says = picked ? nothing
-    : byEnergy ? html`<div class="hint keep lv-found">${LIVE_WORDS.energy}</div>`
+    : byEnergy ? html`<div class="hint keep lv-found">${LIVE_WORDS.energy}${role.many ? `. ${LIVE_WORDS.instead}` : ""}</div>`
     : ids.length > 0 ? html`<div class="hint keep lv-found"><b>${LIVE_WORDS.found}</b>${role.many ? html` ${liveNames(ids.map((id) => nameOf(host, id)))}` : nothing}</div>`
     : role.needed ? html`<div class="hint warn keep lv-found" role="status">${LIVE_WORDS.needed}</div>`
     : role.find[0] === "ask" ? nothing
@@ -176,12 +181,13 @@ function renderOption(host: TileSettingsHost, face: LiveFace, option: LiveOption
       return html`${checkField(option.label, value === true, (on) => set(on))}${why}`;
     case "number": {
       const own = option.auto === true ? ownNumber(host, face, option) : typeof option.default === "number" ? option.default : undefined;
-      return html`${numberField(option.label, typeof stored === "number" ? stored : undefined, (v) => set(v ?? null, true), {
+      const held = typeof stored === "number" ? stored : undefined;
+      return html`${typingField(host, setting, numberField(option.label, typedNumber(typed(host, setting), held), (v) => set(v ?? null, true), {
         optional: true, def: null,
         placeholder: own === undefined ? LIVE_WORDS.own : String(own),
         ...(option.min === undefined ? {} : { min: option.min }), ...(option.max === undefined ? {} : { max: option.max }),
         ...(option.step === undefined ? {} : { step: option.step }), ...(option.unit === undefined ? {} : { unit: option.unit }),
-      })}${why}`;
+      }), held)}${why}`;
     }
     case "area": {
       const areas = roomAreas(host.hass);

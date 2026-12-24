@@ -393,10 +393,10 @@ def test_the_choices_are_answered(ops) -> None:
 
 def test_an_iphones_live_tiles_are_told_by_the_app_or_by_its_stored_version(ops) -> None:
     entry = ops.domain.widget_secret_store.get(base.IPHONE)
-    for version, said, live in (
-        ("3.2.4", None, False), ("3.3.0", None, True), ("3.2.4", True, True), ("3.3.0", False, False),
+    for version, build, said, live in (
+        ("3.2.4", "9", None, False), ("3.3.0", "4", None, False), ("3.3.0", "5", None, True), ("3.2.4", "9", True, True), ("3.3.0", "5", False, False),
     ):
-        entry.app_version = version
+        entry.app_version, entry.app_build = version, build
         ops.built.clear()
         ask = {"kind": "security"} if said is None else {"kind": "security", "live": said}
         reply = _ask(ops, "_op_ready_page_add", ask)

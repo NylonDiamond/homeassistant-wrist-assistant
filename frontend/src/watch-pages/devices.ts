@@ -23,6 +23,9 @@ export interface LinkDevice {
   /** The Wrist Assistant version it last reported, for the wait lines
    * (`waitForIphoneText`). Absent when not known. */
   appVersion?: string | null;
+  /** The build beside it, for what came part-way through a version
+   * (`liveTilesFor`). Absent when not known. */
+  appBuild?: string | null;
   /** What the wait lines know of this watch's iPhone (`phoneMovesOf`). Absent
    * when not known. */
   phoneMoves?: PhoneMoves;
@@ -43,6 +46,7 @@ export function linkDevicesOf(owners: readonly OwnerSummary[], phones: boolean):
       name: watchName(o, devices),
       kind: deviceKindOf(o) === "iphone" ? "iphone" : "watch",
       ...(gateVersion(o) === undefined ? {} : { appVersion: gateVersion(o) }),
+      ...(o.app_build === undefined ? {} : { appBuild: o.app_build }),
       ...(phoneMoves === undefined ? {} : { phoneMoves }),
       // Only an Android device carries it, so an Apple device's row is the
       // one it always was.

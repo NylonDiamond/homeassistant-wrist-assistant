@@ -1,0 +1,143 @@
+// A live tile's settings and Add a tile, drawn from a host on a real draft: what
+// a pick, a typed number and a device that draws no live tiles do.
+
+import { beforeAll, describe, expect, it } from "vitest";
+import { SymbolBrowser } from "../src/symbols.js";
+import { renderAddTile } from "../src/watch-pages/add-tile.js";
+import { WatchPagesDraft } from "../src/watch-pages/draft.js";
+import { type AddTileHost, NO_ICONS, type TileSettingsHost } from "../src/watch-pages/editor-host.js";
+import { renderLive } from "../src/watch-pages/live-settings.js";
+import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
+import { renderTileSettings } from "../src/watch-pages/tile-settings.js";
+
+interface Tpl { strings: readonly string[]; values: readonly unknown[] }
+const isTpl = (v: unknown): v is Tpl => typeof v === "object" && v !== null && Array.isArray((v as Tpl).strings) && Array.isArray((v as Tpl).values);
+
+function flat(v: unknown): string {
+  if (Array.isArray(v)) return v.map(flat).join("");
+  if (isTpl(v)) return v.strings.map((s, i) => s + (i < v.values.length ? flat(v.values[i]) : "")).join("");
+  if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") return String(v);
+  // A directive's (`guard`, `live`): what it was given.
+  const given = (v as { values?: unknown[] } | null)?.values;
+  return Array.isArray(given) ? given.map((g) => flat(typeof g === "function" && g.length === 0 ? (g as () => unknown)() : g)).join("") : "";
+}
+function templates(v: unknown): Tpl[] {
+  if (Array.isArray(v)) return v.flatMap(templates);
+  if (isTpl(v)) return [v, ...v.values.flatMap(templates)];
+  const given = (v as { values?: unknown[] } | null)?.values;
+  return Array.isArray(given) ? given.flatMap((g) => templates(typeof g === "function" && g.length === 0 ? (g as () => unknown)() : g)) : [];
+}
+/** The function bound by `attr` in the smallest template with `marker`. */
+function bound(root: unknown, marker: string, attr: string): (v?: unknown) => void {
+  const found = templates(root).flatMap((t) => {
+    const at = t.strings.findIndex((s, i) => s.trimEnd().endsWith(attr) && typeof t.values[i] === "function");
+    return at < 0 ? [] : [{ text: flat(t), fn: t.values[at] as (v?: unknown) => void }];
+  }).filter((one) => one.text.includes(marker)).sort((a, b) => a.text.length - b.text.length);
+  if (found.length === 0) throw new Error(`no ${attr} near ${marker}`);
+  return found[0]!.fn;
+}
+
+const state = (entity_id: string, value: string, attributes: Record<string, unknown> = {}) => ({ entity_id, state: value, attributes });
+const STATES = Object.fromEntries([
+  state("lock.front", "locked", { friendly_name: "Front" }), state("lock.back", "locked", { friendly_name: "Back" }),
+  state("light.sofa", "on", { friendly_name: "Sofa" }),
+  state("sensor.freezer", "-18", { friendly_name: "Freezer", device_class: "temperature", unit_of_measurement: "°C" }),
+].map((one) => [one.entity_id, one]));
+const HASS = {
+  states: STATES, devices: {}, areas: { den: { name: "Den" } },
+  entities: Object.fromEntries(Object.keys(STATES).map((id) => [id, { entity_id: id, area_id: "den" }])),
+};
+
+function hostOf(items: Record<string, unknown>[], more: Record<string, unknown> = {}) {
+  const draft = new WatchPagesDraft({ schemaVersion: 1, pages: [{ id: "P", name: "Den", items }] } as WatchPagesDocument, 1);
+  const page = () => (draft.document.pages as WatchPage[])[0]!;
+  const tiles = () => (page().items as WatchPageTile[] | undefined) ?? [];
+  const host = {
+    hass: HASS, icons: NO_ICONS, symbols: new SymbolBrowser(() => undefined),
+    get document() { return draft.document; }, get page() { return page(); }, get tile() { return tiles().find((t) => t.id === "T"); },
+    tileId: items.length === 0 ? undefined : "T", device: "iphone", pageId: "P", otherPages: [], cameraRefreshDefaults: { on: true, debounce: "5" }, templateRenders: new Map(),
+    deviceSiblings: () => ({ selects: [], switches: [], sensors: [], all: [] }), loadImageSize: async () => undefined, selectSmartRule: () => undefined,
+    busy: false, uiState: new Map<string, unknown>(), apply: (next: WatchPagesDocument) => draft.apply(next), endCoalesce: () => draft.endCoalesce(),
+    selectTile: () => undefined, requestUpdate: () => undefined, close: () => undefined, ...more,
+  };
+  return { host: host as unknown as TileSettingsHost & AddTileHost, tiles, draft };
+}
+const tile = (entityId: string, more: Record<string, unknown> = {}) => ({ id: "T", entityId, gridCol: 0, gridRow: 0, colSpan: 6, rowSpan: 6, tileControl: "live", ...more });
+
+// The views ask for the focused field; Node has no document.
+beforeAll(() => {
+  const g = globalThis as Record<string, unknown>;
+  g.document ??= { activeElement: null };
+  g.HTMLElement ??= class {};
+  g.HTMLInputElement ??= class {};
+  g.Node ??= class {};
+});
+const press = (value: string) => ({ key: "Enter", target: { value, dispatchEvent: () => true, blur: () => undefined }, preventDefault: () => undefined, stopPropagation: () => undefined });
+const liveOf = (one: WatchPageTile) => one.live as { with?: Record<string, unknown>; set?: Record<string, unknown> };
+
+describe("a live tile's settings", () => {
+  it("add a device beside those found by themselves, which stay", () => {
+    const { host, tiles } = hostOf([tile("live.A", { live: { face: "routine" } })]);
+    expect(flat(renderLive(host))).toContain("Back, Front");
+    const role = templates(renderLive(host)).filter((t) => flat(t).startsWith('<div class="lv-role" data-role=locks')).at(-1);
+    bound(role, "combobox", "@keydown=")(press("lock.side"));
+    expect(liveOf(tiles()[0]!).with).toEqual({ locks: ["lock.back", "lock.front", "lock.side"] });
+  });
+
+  it("keep a number as it is typed, and hold it as one step", () => {
+    const { host, tiles } = hostOf([tile("sensor.freezer", { live: { set: { type: "warmth", low: 5 } } })]);
+    const field = () => templates(renderLive(host)).filter((t) => flat(t).startsWith('<div class="ts-typing" data-ts-field=liveSet:low')).at(-1);
+    expect(flat(field())).toContain(".value=5");
+    const type = (value: string) => {
+      host.uiState.set("tile-settings:typed:T:liveSet:low", value);
+      bound(field(), "number", "@input=")({ target: { value } });
+    };
+    type("-0");
+    expect(flat(field())).toContain(".value=-0 ");
+    expect(liveOf(tiles()[0]!).set!.low).toBe(0);
+    type("-0.5");
+    expect(liveOf(tiles()[0]!).set!.low).toBe(-0.5);
+    // Left again, the box shows what is stored.
+    host.uiState.clear();
+    expect(flat(field())).toContain(".value=-0.5");
+  });
+
+  it("offer no way back from which car it is", () => {
+    const hass = { ...HASS, states: { ...STATES, "sensor.kona": state("sensor.kona", "71", { friendly_name: "Kona Battery", device_class: "battery" }) } };
+    const role = (level: Record<string, unknown>) => flat(renderLive(hostOf([tile("live.A", { live: { face: "car", with: level } })], { hass }).host));
+    expect(role({ level: "sensor.kona" })).not.toContain("Let the tile find it again");
+    expect(role({ level: "sensor.kona", range: "sensor.kona" })).toContain("Let the tile find it again");
+  });
+
+  it("say where the tile is only a button", () => {
+    const why = "Pixel does not show live tiles yet.";
+    const drawn = (more: Record<string, unknown>) => flat(renderTileSettings(hostOf([tile("light.sofa")], more).host));
+    expect(drawn({ liveOff: why })).toContain(`${why} It is drawn as a button there.`);
+    expect(drawn({})).not.toContain("It is drawn as a button there.");
+  });
+});
+
+describe("Add a tile", () => {
+  const why = "Old Watch needs HouseLit 3.3 for live tiles.";
+  const added = (more: Record<string, unknown>) => {
+    const { host, tiles } = hostOf([], more);
+    const root = renderAddTile(host);
+    bound(root, 'id=at-o-light.sofa', "@click=")(new Event("click"));
+    return { tile: tiles()[0]!, text: flat(root), tiles, host };
+  };
+
+  it("makes a device's live tile where every device of the page draws it, else the plain one", () => {
+    expect(added({}).tile).toMatchObject({ entityId: "light.sofa", tileControl: "live", colSpan: 4, rowSpan: 6 });
+    const plain = added({ liveOff: why }).tile;
+    expect(Object.hasOwn(plain, "tileControl")).toBe(false);
+    expect([plain.colSpan, plain.rowSpan]).toEqual([6, 4]);
+  });
+
+  it("does not add a live tile of the house for a device that would show a dead button, and says why", () => {
+    const { text, host, tiles } = added({ liveOff: why });
+    expect(text).toContain(`<div class="at-muted" id="at-live-off">${why}</div>`);
+    bound(renderAddTile(host), 'aria-describedby=at-live-off', "@click=")(new Event("click"));
+    expect(tiles()).toHaveLength(1);
+    expect(added({}).text).not.toContain("at-live-off");
+  });
+});

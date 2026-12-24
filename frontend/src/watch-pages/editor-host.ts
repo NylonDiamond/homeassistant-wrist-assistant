@@ -77,6 +77,10 @@ export interface WatchPagesEditorHost {
    * an older app ignores (the head's Arrange rows). A getter. Absent: none
    * known, so no note. */
   readonly pickers?: readonly { name: string; version?: string | null }[];
+  /** Why a live tile on this page is a plain button on a device that shows it
+   * (`liveOffText`, ready-pages.ts). A getter. Absent: every one of them
+   * draws live tiles. */
+  readonly liveOff?: string | undefined;
   /** Take the last edit back, as the editor's Undo button does. Absent where
    * the host keeps no steps. */
   readonly undoEdit?: () => void;

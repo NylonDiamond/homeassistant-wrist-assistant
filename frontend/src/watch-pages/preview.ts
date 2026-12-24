@@ -156,6 +156,9 @@ export interface WatchPagePreviewInput {
   /** The watch's screen in points. */
   screen: { width: number; height: number };
   states?: Record<string, HassEntityState>;
+  /** The page is a picture of a kind of tile (a card of Add a tile), not of the
+   * home's own (`LiveStillInput.kindOnly`). */
+  kindOnly?: boolean;
   /** Which states the tiles draw: Home Assistant's as they are ("live", the
    * default), or each tile in a typical on state ("all-on",
    * `watchAllOnStates`), so a page is seen as it looks lit whatever its
@@ -3969,7 +3972,7 @@ function tileFace(
   const on = given.phone === undefined ? "watch" : "iphone";
   if (live !== undefined && liveStillFits(stored, live, on)) {
     const corner = previewTileCornerRadius(input, cellWidth, cellHeight);
-    const still: LiveStillInput = { tile: stored, face: live, device: on, width, height, states: input.states, home: input.home, icons: input.icons };
+    const still: LiveStillInput = { tile: stored, face: live, device: on, width, height, states: input.states, home: input.home, icons: input.icons, kindOnly: given.kindOnly };
     return html`<div class="wp-tile wp-live-face" data-live=${live.id} style=${`${box}border-radius:${corner * s}px`} title=${titled ? hint : nothing}>
       <wa-live-still .input=${still} .scale=${s} .radius=${corner} .solid=${previewBrightPage(given)}></wa-live-still>
     </div>`;

@@ -19,6 +19,7 @@ import {
   liveOption,
   liveRoleFound,
   liveTileFace,
+  liveWhichRoles,
   readLive,
 } from "./live-tiles.js";
 import { type WatchPageTile, tileEntityId, tileKind } from "./model.js";
@@ -92,7 +93,7 @@ export function livePlacesOf(hass: HassLike | undefined, tile: WatchPageTile, fa
   };
   // A car's tile has no entity: its device is the one of the role it needs.
   const anchor = !isLiveEntityId(entityId) ? entityId
-    : face.with.filter((role) => role.needed && role.find.includes("device")).map((role) => readLive(tile).with[role.role]?.[0]).find((id) => id !== undefined);
+    : liveWhichRoles(face, tile).map((role) => readLive(tile).with[role.role]?.[0]).find((id) => id !== undefined);
   const device = once(() => (anchor === undefined ? [] : liveBeside(hass, anchor)));
   const inArea = once(() => (area === undefined ? [] : entitiesWhere(hass, false, (id) => id !== entityId && liveAreaOf(hass, id) === area)));
   const home = once(() => entitiesWhere(hass, false, (id) => id !== entityId));

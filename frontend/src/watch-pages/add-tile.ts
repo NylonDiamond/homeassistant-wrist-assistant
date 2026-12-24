@@ -419,7 +419,7 @@ function drawSample(host: AddTileViewHost, sample: WatchAddSample, room: { width
   const height = Math.max(...tiles.map((t) => t.y + t.height)) - top;
   if (!(width > 0 && height > 0)) return undefined;
   const s = Math.min(room.width / width, room.height / height, PICTURE_MAX_SCALE);
-  const base = frame.input(s);
+  const base: WatchPagePreviewInput = { ...frame.input(s), kindOnly: true };
   const made = Object.keys(sample.states);
   // The made up things go over the home's own, and are drawn as given
   // whatever state the previews hold.
@@ -705,13 +705,16 @@ function otherTiles(host: AddTileViewHost, view: AddTileView): { found: FoundKin
   const liveSpec = (key: WatchAddCardKey, face: LiveFace, found: (w: { label: string; hint: string }) => boolean): Spec | undefined => {
     const words = { label: face.name, hint: face.for };
     if (!found(words) || !home.faces.has(face.id)) return undefined;
+    // A device of the page that does not draw it would show a button that does
+    // nothing: the card stays, off, and says why.
+    const why = host.liveOff;
     const base = { key, words, icon: face.icon };
     const own = view.pageRoom ?? undefined;
     const offers = face.id === "room"
       ? [...home.rooms].sort((a, b) => Number(b.id === own) - Number(a.id === own)).map((room) => ({ offer: liveOffer(host, view, face, { room }), tag: room.id === own ? "This page's room" : undefined }))
       : face.id === "car" ? home.cars.map((car) => ({ offer: liveOffer(host, view, face, { car }), tag: undefined }))
       : [{ offer: liveOffer(host, view, face), tag: undefined }];
-    if (offers.length === 1) return { ...base, options: { does: offers[0]!.offer } };
+    if (offers.length === 1 || why !== undefined) return { ...base, options: { does: offers[0]!.offer, disabled: why !== undefined, why, whyId: "at-live-off" } };
     const list = face.id === "room" ? "live:room" as const : "live:car" as const;
     const question = list === "live:room" ? WATCH_ADD_VIEW_WORDS.whichRoom : WATCH_ADD_VIEW_WORDS.whichCar;
     return {
@@ -870,7 +873,7 @@ function otherTiles(host: AddTileViewHost, view: AddTileView): { found: FoundKin
     return html`<section class="at-other" id="at-other" aria-labelledby="at-other-h">
       <div class="at-sec-h"><h3 class="at-other-h" id="at-other-h">${WATCH_ADD_VIEW_WORDS.others}</h3>${searching ? nothing : html`<span>${WATCH_ADD_VIEW_WORDS.othersLine}</span>`}</div>
       <div class="at-board">
-        ${group("live", "")}
+        ${group("live", "", host.liveOff === undefined || searching ? nothing : html`<div class="at-muted" id="at-live-off">${host.liveOff}</div>`)}
         ${go}
         ${
           // Beside Go somewhere as two small cards; alone, cards like the rest.

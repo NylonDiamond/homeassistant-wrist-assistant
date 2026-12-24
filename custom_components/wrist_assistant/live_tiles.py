@@ -49,17 +49,22 @@ OUTSIDE_WORDS: tuple[str, ...] = tuple(TABLE["outsideWords"])
 
 # The first app that draws live tiles, by platform (device_platform.py). A
 # platform that is not here has no such app yet.
-MIN_APP_VERSION: dict[str, tuple[int, ...]] = {"ios": (3, 3), "watchos": (3, 3)}
+MIN_APP_VERSION: dict[str, tuple[int, int, int]] = {"ios": (3, 3, 0), "watchos": (3, 3, 0)}
+# And the first build of exactly that version: builds of 3.3.0 without live
+# tiles are out. Build numbers start again with each version, so a later
+# version passes on its own.
+MIN_APP_BUILD = 5
 
 # The domains whose entities are told apart by their device class.
 _CLASSED = frozenset({"sensor", "binary_sensor", "cover", "media_player", "event"})
 _NOT_WORDS = re.compile(r"[\W_]+")
 
 
-def draws_live(app_version: Any, platform: Any, kind: str | None, said: Any = None) -> bool:
+def draws_live(app_version: Any, app_build: Any, platform: Any, kind: str | None, said: Any = None) -> bool:
     """Whether a device draws live tiles: what its app ``said`` when it asked
-    for itself, else its stored ``app_version`` and ``platform`` (``kind`` is
-    ``iphone`` or ``watch``). A device that never told its version does not."""
+    for itself, else its stored ``app_version``, ``app_build`` and ``platform``
+    (``kind`` is ``iphone`` or ``watch``). A device that never told its version
+    does not, nor one of the first version that never told its build."""
     if isinstance(said, bool):
         return said
     from .device_platform import resolve_platform
@@ -68,7 +73,11 @@ def draws_live(app_version: Any, platform: Any, kind: str | None, said: Any = No
     found = re.match(r"\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?", app_version) if isinstance(app_version, str) else None
     if least is None or found is None:
         return False
-    return tuple(int(part or 0) for part in found.groups()) >= least
+    have = tuple(int(part or 0) for part in found.groups())
+    if have != least:
+        return have > least
+    build = re.match(r"\s*(\d+)", app_build) if isinstance(app_build, str) else None
+    return build is not None and int(build[1]) >= MIN_APP_BUILD
 
 
 # ── an entity ────────────────────────────────────────────────────────────

@@ -7,7 +7,7 @@ import { LIVE_FACES, type LiveFace, liveFace } from "../src/watch-pages/live-til
 import { fillColor, kelvinRgb } from "../src/watch-pages/live/kit.js";
 import { LIVE_FAMILIES } from "../src/watch-pages/live/registry.js";
 import { lampOf } from "../src/watch-pages/live/room.js";
-import { type LiveStillInput, liveDraw, livePicture, liveStillFits } from "../src/watch-pages/live/still.js";
+import { LIVE_EXAMPLE_TEXT, type LiveStillInput, liveDraw, livePicture, liveStillBody, liveStillFits } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
 import { phonePagesLayout } from "../src/phone-frame.js";
 import { renderWatchTileFace } from "../src/watch-pages/preview.js";
@@ -68,6 +68,31 @@ describe("what a drawer is given", () => {
     const gone = liveDraw(input(light, tile("light.nowhere", 4, 6), 113, 185));
     expect(gone.sample).toBe(false);
     expect(gone.entity?.state).toBe("unavailable");
+  });
+
+  it("says Example where a real home is drawn with made-up values", () => {
+    const energy = tile("live.A", 12, 7, { live: { face: "energy" } });
+    const drawn = (t: WatchPageTile, more: Partial<LiveStillInput> = {}) => text(liveStillBody(input(liveFace(String((t.live as { face: string }).face))!, t, 361, 218, more), 1));
+    const word = `<div class="ex">${LIVE_EXAMPLE_TEXT}</div>`;
+    // Only the Energy settings say what it shows, and the panel does not read them.
+    expect(drawn(energy)).toContain(word);
+    expect(drawn(tile("live.A", 12, 7, { live: { face: "energy", with: { grid: [Object.keys(LIVE_STATES).find((id) => id.startsWith("sensor."))!] } } }))).not.toContain(word);
+    // A card of Add a tile is a picture of the kind, and one with no home is one too.
+    expect(drawn(energy, { kindOnly: true })).not.toContain(word);
+    expect(drawn(energy, { states: undefined, home: undefined })).not.toContain(word);
+    // A heading counts what a person picks, and needs nothing.
+    expect(drawn(tile("live.A", 12, 2, { live: { face: "head" } }))).not.toContain(word);
+  });
+
+  it("draws picked devices that are gone as offline, never as made up ones that work", () => {
+    for (const face of LIVE_FACES.filter((one) => String(one.example.entityId).startsWith("live."))) {
+      const live = { face: face.id, ...(face.example.live as object), with: Object.fromEntries(face.with.map((role) => [role.role, role.many ? [`${role.domains[0]}.gone`] : `${role.domains[0]}.gone`])) };
+      for (const device of ["iphone", "watch"] as const) for (const [cols, rows] of face.size[device].drawn) {
+        const given = input(face, tile("live.A", cols, rows, { live }), cols * 16, rows * 16, { device });
+        expect(liveDraw(given).sample, face.id).toBe(false);
+        expect(text(livePicture(given).body), `${face.id} ${device} ${cols} x ${rows}`).not.toMatch(/undefined|NaN|\[object|[–—]/);
+      }
+    }
   });
 });
 

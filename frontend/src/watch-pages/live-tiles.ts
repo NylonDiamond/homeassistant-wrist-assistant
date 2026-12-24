@@ -326,6 +326,12 @@ export function liveRole(face: LiveFace, role: string): LiveRole | undefined {
   return face.with.find((one) => one.role === role);
 }
 
+/** The roles that say which thing a tile with no entity is for: which car. The
+ * tile's device is theirs, so they are never found by themselves. */
+export function liveWhichRoles(face: LiveFace, tile: WatchPageTile): LiveRole[] {
+  return isLiveEntityId(tileEntityId(tile)) ? face.with.filter((role) => role.needed === true && role.find.includes("device")) : [];
+}
+
 /** Whether a person can pick the entity for the role: its kind is enough when
  * its class says nothing. */
 export function liveRoleOffers(role: LiveRole, entity: LiveEntity): boolean {
@@ -395,7 +401,8 @@ export function liveOptionAccepts(option: LiveOption, value: unknown): LiveValue
       return typeof value === "boolean" ? value : undefined;
     case "number":
       if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
-      return Math.min(option.max ?? Infinity, Math.max(option.min ?? -Infinity, value));
+      // "-0", on the way to -0.5, is 0.
+      return Math.min(option.max ?? Infinity, Math.max(option.min ?? -Infinity, value)) + 0;
     case "area":
     case "page":
       return typeof value === "string" && value !== "" ? value : undefined;
@@ -499,13 +506,38 @@ export function liveWithoutPages(tile: WatchPageTile, gone: (pageId: string) => 
   return out;
 }
 
+/** Which live tile it is, of what it stores: its room or its car. Undefined for
+ * a face this table does not know, whose parts say nothing here. */
+function whichOf(tile: WatchPageTile): { with: ReadonlySet<string>; set: ReadonlySet<string> } | undefined {
+  const face = liveTileFace(tile);
+  return face === undefined ? undefined : {
+    with: new Set(liveWhichRoles(face, tile).map((role) => role.role)),
+    set: new Set(face.set.filter((option) => option.needed === true).map((option) => option.key)),
+  };
+}
+
+/** Whether a person changed anything of the live tile, so there is something
+ * for `resetLive` to take back. */
+export function liveChanged(tile: WatchPageTile): boolean {
+  const live = readLive(tile);
+  const which = whichOf(tile);
+  return which !== undefined && (Object.keys(live.with).some((role) => !which.with.has(role)) || Object.keys(live.set).some((key) => !which.set.has(key)));
+}
+
 /** The tile's live tile as it is by itself: the devices picked for it and its
- * options go, and which live tile it is stays, with the room it is for. */
+ * options go, and which live tile it is stays, with the room or the car it is
+ * for. */
 export function resetLive(document: WatchPagesDocument, pageId: string, tileId: string): WatchPagesDocument {
   return editTile(document, pageId, tileId, (tile) => {
-    const needed = new Set((liveTileFace(tile)?.set ?? []).filter((option) => option.needed === true).map((option) => option.key));
-    const kept = Object.fromEntries(Object.entries(readLive(tile).set).filter(([key]) => needed.has(key)));
-    const next = changeLive(changeLive(tile, "with", undefined), "set", Object.keys(kept).length === 0 ? undefined : kept);
+    const which = whichOf(tile);
+    if (which === undefined) return tile;
+    let next = tile;
+    for (const part of ["with", "set"] as const) {
+      const live = next[LIVE_KEY];
+      const held = isJsonObject(live) && isJsonObject(live[part]) ? live[part] : {};
+      const kept = Object.fromEntries(Object.entries(held).filter(([key]) => which[part].has(key)));
+      next = changeLive(next, part, Object.keys(kept).length === 0 ? undefined : kept);
+    }
     return sameValue(next[LIVE_KEY], tile[LIVE_KEY]) ? tile : next;
   });
 }

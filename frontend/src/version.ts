@@ -127,10 +127,23 @@ export function tileFlowNote(deviceNames: readonly string[]): string | undefined
  * integration's own is `live_tiles.MIN_APP_VERSION`. */
 export const MIN_VERSION_FOR_LIVE_TILES = "3.3.0";
 
-/** Whether an app at this version draws live tiles. Not yet reported reads as
- * new enough. */
-export function liveTilesFor(appVersion: string | null | undefined): boolean {
-  return oneLookAtVersion(appVersion, MIN_VERSION_FOR_LIVE_TILES);
+/** The first build of exactly that version which draws them
+ * (`live_tiles.MIN_APP_BUILD`): builds of 3.3.0 without live tiles are out.
+ * Build numbers start again with each version, so a later version passes on
+ * its own. */
+export const MIN_BUILD_FOR_LIVE_TILES = 5;
+
+/** Whether an app at this version and build draws live tiles. A version not
+ * yet reported reads as new enough; the first version without a build does
+ * not, as every app that draws them reports both. */
+export function liveTilesFor(appVersion: string | null | undefined, appBuild: string | null | undefined): boolean {
+  const have = parseVersion(appVersion);
+  const need = parseVersion(MIN_VERSION_FOR_LIVE_TILES);
+  if (!have || !need) return true;
+  const order = compareVersions(have, need);
+  if (order !== 0) return order > 0;
+  const build = Number.parseInt(String(appBuild ?? ""), 10);
+  return Number.isFinite(build) && build >= MIN_BUILD_FOR_LIVE_TILES;
 }
 
 /** First app version, on either device, that draws a tile's icon photo

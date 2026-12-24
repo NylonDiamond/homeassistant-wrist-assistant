@@ -10,7 +10,7 @@ import { withNewTileIds } from "../src/watch-pages/edit.js";
 import { goneTileIds } from "../src/watch-pages/gone-tiles.js";
 import { liveBeside, liveFoundRoles, livePickedEntities, liveRoleEntities } from "../src/watch-pages/live-home.js";
 import { LIVE_MAX_BYTES, LIVE_MAX_LIST, liveTileProblems } from "../src/watch-pages/live-limits.js";
-import { LIVE_FACES, type LiveEntity, liveFace, liveFacesFor, liveFirstFace, resetLive } from "../src/watch-pages/live-tiles.js";
+import { LIVE_FACES, type LiveEntity, liveFace, liveFacesFor, liveFirstFace, liveChanged, resetLive } from "../src/watch-pages/live-tiles.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, tileLabel, tileSymbol, watchPageTiles } from "../src/watch-pages/model.js";
 import { pageControlOf, withPageControl, withPageLook } from "../src/watch-pages/page-looks.js";
 import { movePageOf } from "../src/watch-pages/page-moving.js";
@@ -122,6 +122,15 @@ describe("another device on the tile", () => {
     const siren = first(setWatchTileEntity(held, "P", "T1", { entityId: "siren.b" }, { entityId: "climate.a" }));
     expect(Object.hasOwn(siren, "live") || Object.hasOwn(siren, "tileControl")).toBe(false);
   });
+  it("loses the old device's own entities while it is a button too, for when it is live again", () => {
+    const held = doc(live("switch.washer", { face: "plug", with: { power: "sensor.washer_power" } }, { tileControl: "button" }));
+    const lamp = first(setWatchTileEntity(held, "P", "T1", { entityId: "switch.lamp" }, { entityId: "switch.washer" }));
+    expect(lamp.live).toEqual({ face: "plug" });
+    expect(lamp.tileControl).toBe("button");
+    const light = first(setWatchTileEntity(held, "P", "T1", { entityId: "light.b", state: "on", attributes: {} }, { entityId: "switch.washer" }));
+    expect(Object.hasOwn(light, "live")).toBe(false);
+    expect(watchTileControl(light)).not.toBe("live");
+  });
 });
 
 describe("a device that is gone", () => {
@@ -204,6 +213,19 @@ describe("page looks", () => {
   it("Reset takes what was picked off, and keeps which one it is", () => {
     const held = doc(live(ROOM, { face: "room", with: { lights: ["light.a"] }, set: { area: "kitchen", opens: "page", page: "X" } }));
     expect(first(resetLive(held, "P", "T1")).live).toEqual({ face: "room", set: { area: "kitchen" } });
+  });
+  it("Reset keeps which car it is, and a new car's tile has nothing to reset", () => {
+    const kona = { face: "car", with: { level: "sensor.kona_battery" } };
+    expect(liveChanged(live(ROOM, kona))).toBe(false);
+    const held = doc(live(ROOM, { ...kona, with: { ...kona.with, range: "sensor.other_range" }, set: { body: "suv" } }));
+    expect(liveChanged(first(held))).toBe(true);
+    expect(first(resetLive(held, "P", "T1")).live).toEqual(kona);
+    // Nothing of a face from a newer app is taken off.
+    const newer = doc(live(ROOM, { face: "robot", with: { of: "sensor.a" } }));
+    expect(resetLive(newer, "P", "T1")).toBe(newer);
+    // The room it is for is no change either.
+    expect(liveChanged(live(ROOM, { face: "room", set: { area: "kitchen" } }))).toBe(false);
+    expect(liveChanged(live(ROOM, { face: "room", with: { lights: [] }, set: { area: "kitchen" } }))).toBe(true);
   });
 });
 

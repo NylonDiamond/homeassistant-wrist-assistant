@@ -26,6 +26,19 @@ export interface LiveStillInput {
   states?: Readonly<Record<string, LiveEntity>> | undefined;
   home?: LiveHomeView | undefined;
   icons?: IconProvider | undefined;
+  /** The picture is of the kind and not of a tile of the home (a card of Add a
+   * tile), so an example in it is no surprise. */
+  kindOnly?: boolean | undefined;
+}
+
+/** What stands on a tile that shows made-up values in a real home. */
+export const LIVE_EXAMPLE_TEXT = "Example";
+
+/** Whether the tile shows made-up values though the home is there: nothing was
+ * found for it, or only Home Assistant's Energy settings say what it shows,
+ * which the panel does not read. */
+export function liveIsExample(input: LiveStillInput, draw: LiveDraw): boolean {
+  return input.states !== undefined && draw.sample && input.kindOnly !== true;
 }
 
 /** Whether the tile has room for its face; a smaller one is drawn as the
@@ -49,7 +62,8 @@ export function liveDraw(input: LiveStillInput): LiveDraw {
     let found = held.get(name);
     if (found === undefined) {
       const spec = liveRole(face, name);
-      found = spec === undefined || states === undefined ? [] : liveRoleEntities(hass, tile, face, spec).ids.flatMap((id) => (Object.hasOwn(states, id) ? [states[id]!] : []));
+      // One picked that is gone is offline here, as the tile's own entity is.
+      found = spec === undefined || states === undefined ? [] : liveRoleEntities(hass, tile, face, spec).ids.map((id) => (Object.hasOwn(states, id) ? states[id]! : { entity_id: id, state: "unavailable", attributes: {} }));
       held.set(name, found);
     }
     return found;
@@ -67,7 +81,8 @@ export function liveDraw(input: LiveStillInput): LiveDraw {
     entity,
     role,
     option: (key) => liveOptionValue(face, tile, key, entity),
-    sample: states === undefined || (own && face.with.every((one) => role(one.role).length === 0)),
+    // A heading, whose devices only a person picks, says what it is without.
+    sample: states === undefined || (own && face.with.some((one) => one.find[0] !== "ask") && face.with.every((one) => role(one.role).length === 0)),
     nameOf: (one) => shortName(typeof one.attributes?.friendly_name === "string" ? one.attributes.friendly_name : one.entity_id, room),
     areaName,
     roomOf: (one) => {
@@ -102,10 +117,13 @@ export function livePicture(input: LiveStillInput): LivePicture {
  * point, corners of `radius` points, on graphite where the page is light. One
  * at less than half its size (a page's small picture) stands still. */
 export function liveStillBody(input: LiveStillInput, scale: number, radius?: number, solid = false): TemplateResult {
-  const picture = livePicture(input);
+  const draw = liveDraw(input);
+  const picture = liveStillFor(input.face.id)(draw);
+  const example = liveIsExample(input, draw);
   const root = `width:${input.width}px;height:${input.height}px;transform:scale(${scale})${radius === undefined ? "" : `;--r:${radius}px`}`;
-  return html`<div class=${`root ${input.device === "watch" ? "wx" : "ph"}${solid ? " solid" : ""}${scale < 0.5 ? " calm" : ""}`} style=${root}>
+  return html`<div class=${`root ${input.device === "watch" ? "wx" : "ph"}${solid ? " solid" : ""}${scale < 0.5 ? " calm" : ""}${example ? " made" : ""}`} style=${root}>
     <div class=${`tile k-${input.face.id}${picture.cls ? ` ${picture.cls}` : ""}`} style=${picture.vars ?? ""}>${picture.body}</div>
+    ${example ? html`<div class="ex">${LIVE_EXAMPLE_TEXT}</div>` : nothing}
   </div>`;
 }
 

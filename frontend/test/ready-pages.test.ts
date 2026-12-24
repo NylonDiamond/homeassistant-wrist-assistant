@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { newPageAsk, newPageForm, newPageRefusal, startNewPage } from "../src/watch-pages/new-page-sheet.js";
 import type { LinkDevice } from "../src/watch-pages/devices.js";
 import type { ReadyLivePage } from "../src/watch-pages/ready-page.js";
-import { deviceDrawsLive, liveRefusal, readyAsk, readyOrder, readyPick } from "../src/watch-pages/ready-pages.js";
+import { deviceDrawsLive, liveOffText, liveRefusal, readyAsk, readyOrder, readyPick } from "../src/watch-pages/ready-pages.js";
 
 const NIGHT: ReadyLivePage = {
   kind: "night", name: "Good Night", icon: "moon.fill", line: "One button closes the day.", ready: true,
@@ -10,7 +10,7 @@ const NIGHT: ReadyLivePage = {
 };
 const CAR: ReadyLivePage = { kind: "car", name: "Car", icon: "car.fill", line: "Before you go out.", ready: false, why: "No car yet" };
 const HOME: ReadyLivePage = { kind: "home", name: "Home", icon: "house.fill", line: "The whole house.", ready: true };
-const phone: LinkDevice = { ownerId: "iphone:A", name: "Alex's iPhone", kind: "iphone", appVersion: "3.3.0" };
+const phone: LinkDevice = { ownerId: "iphone:A", name: "Alex's iPhone", kind: "iphone", appVersion: "3.3.0", appBuild: "5" };
 const old: LinkDevice = { ownerId: "B", name: "Old Watch", kind: "watch", appVersion: "3.2.1" };
 const pixel: LinkDevice = { ownerId: "C", name: "Pixel", kind: "iphone", appVersion: "9.0", platform: "android" };
 
@@ -31,6 +31,20 @@ describe("ready-made pages", () => {
     expect(liveRefusal([phone])).toBeUndefined();
     expect(liveRefusal([phone, old])).toBe("Old Watch needs HouseLit 3.3. Update it, or untick it.");
     expect(liveRefusal([pixel])).toBe("Pixel does not show these pages yet. Untick it.");
+  });
+
+  it("know the builds of the first version that came before live tiles", () => {
+    const early = { ...phone, appBuild: "4" };
+    const { appBuild: _none, ...unsaid } = phone;
+    expect([early, unsaid, { ...phone, appBuild: "12" }, { ...phone, appVersion: "3.3.1", appBuild: "1" }].map(deviceDrawsLive)).toEqual([false, false, true, true]);
+    expect(liveRefusal([early])).toBe("Alex's iPhone needs a newer HouseLit. Update it, or untick it.");
+  });
+
+  it("say why a page's live tiles are plain buttons on a device", () => {
+    expect(liveOffText([])).toBeUndefined();
+    expect(liveOffText([phone])).toBeUndefined();
+    expect(liveOffText([phone, old])).toBe("Old Watch needs HouseLit 3.3 for live tiles.");
+    expect(liveOffText([old, pixel, { ...old, name: "Den Watch" }])).toBe("Pixel does not show live tiles yet. Old Watch and Den Watch need HouseLit 3.3 for live tiles.");
   });
 
   it("refuse in the sheet only for a device that is ticked", () => {

@@ -94,8 +94,9 @@ function deviceOffer(host: AddTileHost, c: WatchAddCandidate): AddOffer {
       const own = watchAddRoomName(name, taken, c.area);
       return {
         kind: "entity", ...add, ...(own === name ? {} : { friendlyName: own }),
-        // Its live tile, when its kind has one, at the size that has here.
-        live: { device: hostDevice(host), found: liveFoundRoles(host.hass, c.entityId) },
+        // Its live tile, when its kind has one, at the size that has here. The
+        // plain one where a device of the page does not draw live tiles.
+        ...(host.liveOff !== undefined ? {} : { live: { device: hostDevice(host), found: liveFoundRoles(host.hass, c.entityId) } }),
       };
     },
     after: (tileId) => { if (tileKind(c.entityId) === "camera") detectNewCameraRatio(host, tileId); },

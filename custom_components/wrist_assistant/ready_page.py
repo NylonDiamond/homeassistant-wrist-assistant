@@ -550,7 +550,8 @@ def device_draws_live(entry: Any, kind: str, said: Any = None) -> bool:
     (``live_tiles.draws_live``)."""
     from .live_tiles import draws_live
 
-    return draws_live(getattr(entry, "app_version", None), getattr(entry, "platform", None), kind, said)
+    said_by_entry = (getattr(entry, name, None) for name in ("app_version", "app_build", "platform"))
+    return draws_live(*said_by_entry, kind, said)
 
 
 async def async_ready_choices(hass: Any) -> dict[str, Any]:

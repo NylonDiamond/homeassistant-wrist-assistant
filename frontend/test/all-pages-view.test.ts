@@ -612,6 +612,61 @@ describe("the Pages tab", () => {
     expect(t.sentOf("library/pick").map((m) => m.owner_id)).toEqual([CHEN]);
   });
 
+  it("New page asks the home again after a failed answer: when it is back, and when Music is pressed", async () => {
+    const t = tab();
+    let back: (() => void) | undefined;
+    Object.assign(t.home.hass.connection, {
+      addEventListener: (_type: string, fn: () => void) => { back = fn; },
+      removeEventListener: (_type: string, fn: () => void) => { if (back === fn) back = undefined; },
+    });
+    const choices = "wrist_assistant/ready_page/choices", build = "wrist_assistant/ready_page/build";
+    t.home.refuse.set(choices, { code: "unknown_command", message: "Not yet" });
+    t.home.refuse.set(build, { code: "unknown_error", message: "Not yet" });
+    showTab(t, "all");
+    await t.ready();
+    t.call("toggleNew");
+    t.el.pageForm = { ...(t.el.pageForm as object), forKind: "watch", owners: [CHEN] };
+    await t.call("startPage", t.el.pageForm, "music");
+    expect(t.el.pageForm).toMatchObject({ start: "music", note: { kind: "err" } });
+    expect(t.whole()).toContain("Press Music to ask again.");
+    t.home.refuse.delete(choices);
+    await t.call("startPage", t.el.pageForm, "music");
+    expect(t.el.pageForm).not.toHaveProperty("note");
+    expect(t.whole()).toContain("Music, 1 speaker, on Chen Watch.");
+
+    // The ready-made pages came with that answer; their pictures failed, and
+    // are made when Home Assistant is back.
+    await vi.waitFor(() => expect([...(t.el.readyShots as Map<string, unknown>).values()]).toEqual([null, null]));
+    t.home.refuse.delete(build);
+    back!();
+    await vi.waitFor(() => expect([...(t.el.readyShots as Map<string, unknown>).values()].filter((shot) => shot !== null)).toHaveLength(2));
+    // Nothing is asked again of what was answered.
+    const asked = t.sentOf("ready_page/choices").length;
+    back!();
+    expect(t.sentOf("ready_page/choices")).toHaveLength(asked);
+    // Closed, the sheet listens no more.
+    t.el.pageForm = undefined;
+    back!();
+    expect(back).toBeUndefined();
+  });
+
+  it("New page has its ready-made pages and speakers once Home Assistant is back, with no press", async () => {
+    const t = tab();
+    let back: (() => void) | undefined;
+    Object.assign(t.home.hass.connection, { addEventListener: (_type: string, fn: () => void) => { back = fn; }, removeEventListener: () => undefined });
+    t.home.refuse.set("wrist_assistant/ready_page/choices", { code: "unknown_command", message: "Not yet" });
+    showTab(t, "all");
+    await t.ready();
+    t.call("toggleNew");
+    await t.call("startPage", t.el.pageForm, "music");
+    expect(t.el.readyPages).toEqual([]);
+    t.home.refuse.clear();
+    back!();
+    await vi.waitFor(() => expect(t.el.readyPages).toHaveLength(3));
+    expect((t.el.pageForm as { speakers: unknown[] }).speakers).toHaveLength(2);
+    expect(t.el.pageForm).not.toHaveProperty("note");
+  });
+
   it("a pasted page is made whole first, and one the apps cannot read is not made", async () => {
     const t = tab();
     showTab(t, "all");

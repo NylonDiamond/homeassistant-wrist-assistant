@@ -35,7 +35,7 @@
 
 import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl, watchTileControlOffers } from "./tile-control-model.js";
 import { hostLiveFace, liveControlHelp, renderLive, withLiveControl } from "./live-settings.js";
-import { LIVE_CONTROL, isLiveTile, readLive, resetLive } from "./live-tiles.js";
+import { LIVE_CONTROL, isLiveTile, liveChanged, resetLive } from "./live-tiles.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import type { EntityRef } from "../model.js";
@@ -1058,10 +1058,8 @@ export function watchTileSectionChanged(host: TileSettingsHost, section: WatchTi
       return taskModified(host, section);
     case "control":
       return watchTileControl(tile) !== WATCH_TILE_CONTROL_ABSENT;
-    case "live": {
-      const live = readLive(tile);
-      return Object.keys(live.with).length > 0 || Object.keys(live.set).some((key) => key !== "area");
-    }
+    case "live":
+      return liveChanged(tile);
     case "phone":
     case "phoneExtras":
       return watchPhoneKeysOf(tile, host.hass.states).some((key) => watchPhoneKeyChanged(tile, key));
@@ -2198,7 +2196,7 @@ function renderControl(host: TileSettingsHost): TemplateResult {
   const choices = watchTileControlOffers(tile, host.hass.states);
   const mixed = pickedMixed(host, watchTileControl);
   const pick = (value: string) => commit(host, "tileControl", (d) => (value === LIVE_CONTROL ? withLiveControl(host, d) : setWatchTileControl(d, host.pageId, host.tileId, value)));
-  const note = control === LIVE_CONTROL ? undefined : isAndroidPlatform(host.platform)
+  const note = control === LIVE_CONTROL ? (host.liveOff === undefined ? undefined : `${host.liveOff} It is drawn as a button there.`) : isAndroidPlatform(host.platform)
     ? "The Android app draws this tile as a button for now."
     : watchTileControlNote(tile, host.hass.states[tileEntityId(tile)]);
   const title = "Works as";

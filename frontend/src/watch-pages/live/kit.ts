@@ -162,6 +162,10 @@ export const liveKitStyles = css`
   :host { display: block; position: absolute; inset: 0; pointer-events: none; }
   * { box-sizing: border-box; }
   .root { position: absolute; left: 0; top: 0; transform-origin: 0 0; font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; line-height: normal; text-align: left; color: #fff; letter-spacing: normal; }
+  /* Made-up values in a real home: faint, with the word over them. */
+  .root.made > .tile { opacity: .45; }
+  .ex { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; padding: 4px 10px; border-radius: 99px; background: #000c; color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .root.wx > .ex { padding: 2px 8px; font-size: 11px; }
   .ic { display: block; flex: none; }
   /* The provider paints a glyph white: here it has the color of the words. */
   .ic * { fill: currentColor; }

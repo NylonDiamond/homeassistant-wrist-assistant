@@ -357,7 +357,7 @@ export function newPageRefusal(form: NewPageForm, ctx: NewPageContext): string |
     if (roomPicked(form, roomEntities(ctx.hass, form.areaId)).length === 0) return "Tick something in the room.";
   }
   if (form.start === "music") {
-    if (form.speakers === undefined) return "Looking for your speakers…";
+    if (form.speakers === undefined) return speakersWait(form);
     if (form.speakers.length === 0) return "Home Assistant has no speaker yet.";
     if (musicPicked(form).length === 0) return "Tick at least one speaker.";
   }
@@ -584,8 +584,13 @@ function renderRoom(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheet
     </div>`}`;
 }
 
+/** Music before Home Assistant said which speakers it has. */
+function speakersWait(form: NewPageForm): string {
+  return form.note?.kind === "err" ? "Home Assistant did not say which speakers it has. Press Music to ask again." : "Looking for your speakers…";
+}
+
 function renderMusic(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheetHandlers): TemplateResult {
-  if (form.speakers === undefined) return html`<p class="np-none" role="status">Looking for your speakers…</p>`;
+  if (form.speakers === undefined) return html`<p class="np-none" role="status">${speakersWait(form)}</p>`;
   if (form.speakers.length === 0) return html`<p class="np-none">Home Assistant has no speaker yet. Add one there first.</p>`;
   const picked = new Set(musicPicked(form));
   const full = picked.size >= MUSIC_SPEAKERS_MAX;

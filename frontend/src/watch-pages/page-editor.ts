@@ -102,6 +102,7 @@ import { uiIcon } from "../ui-icons.js";
 import { type SettingDevice, pagesUnreadableText, watchAppDevices, watchRecordUnreadable } from "../watch-settings.js";
 import { renderLibraryWaitOuts } from "../move-wait-out.js";
 import { joinWords, type LinkDevice, hasBothKinds, kindWord, linkDevicesOf, pictureOwnerId } from "./devices.js";
+import { liveOffText } from "./ready-pages.js";
 import { renderPageRowPicture } from "../library/row-picture.js";
 import { copyToKindLabel, otherKind } from "./copy-to-kind.js";
 import { ToPageDialog, renderGoMenu } from "./to-page-dialog.js";
@@ -362,7 +363,7 @@ function tilesInReadingOrder(page: WatchPage): WatchPageTile[] {
 
 /** The part of `home-assistant-js-websocket`'s connection that tells of a
  * reconnect. Both optional: a test double or another frontend may lack them. */
-interface HassConnectionEvents {
+export interface HassConnectionEvents {
   addEventListener?(type: "ready", listener: () => void): void;
   removeEventListener?(type: "ready", listener: () => void): void;
 }
@@ -1572,6 +1573,7 @@ export class WaPageEditor extends LitElement {
       templateRenders: () => this.templateRenders,
       oneLook: () => this.oneLookOn(),
       pickers: () => this.pagePickers(),
+      liveOff: () => this.liveOff(),
       smartRuleId: () => {
         const id = this.selectedSmartRuleId;
         const rules = readSmartConfig(pageNow())?.rules ?? [];
@@ -3912,12 +3914,23 @@ export class WaPageEditor extends LitElement {
     return { layout, input: (scale: number) => this.previewInput(page, pages, screen, scale) };
   }
 
+  /** The devices that pick the open page. */
+  private pageDevices(): LinkDevice[] {
+    const owners = new Set((this.entry?.owners ?? []).map((o) => o.toUpperCase()));
+    return this.linkDevices.filter((d) => owners.has(d.ownerId.toUpperCase()));
+  }
+
+  /** Why the open page's live tiles are plain buttons on one of its devices. A
+   * page on no device yet goes by the one it is previewed on. */
+  private liveOff(): string | undefined {
+    const shown = this.pageDevices();
+    return liveOffText(shown.length > 0 ? shown : this.linkDevices.filter((d) => this.watchId !== undefined && sameId(d.ownerId, this.watchId)));
+  }
+
   /** The devices that pick the open page, as the library has them, each with
    * the app version it reported. */
   private pagePickers(): { kind: PreviewKind; name: string; version: string | null }[] {
-    const owners = new Set((this.entry?.owners ?? []).map((o) => o.toUpperCase()));
-    return this.linkDevices
-      .filter((d) => owners.has(d.ownerId.toUpperCase()))
+    return this.pageDevices()
       .map((d) => ({
         kind: d.kind,
         name: d.name,
