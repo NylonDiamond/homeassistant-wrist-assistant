@@ -219,7 +219,7 @@ const map: LiveStill = (t) => {
     const k = Math.max(b.w / 1000, b.h / 760, 0.4);
     return { body: html`<div class="mp" style=${`${bg};opacity:.45;transform:translate(${(b.w * 0.7 - home[0] * k).toFixed(1)}px,${(b.h / 2 - home[1] * k).toFixed(1)}px) scale(${k.toFixed(4)})`}></div><div class="sh" style="background:linear-gradient(90deg,#15181e 30%,#15181e00)"></div><div class="pad r3">${people.slice(0, 4).map((p) => face(p.s, w ? 26 : 34, "", false))}<div class="col sp">${min ? nothing : html`<div class="nm">${t.name}</div><div class="sub">${words}</div>`}</div></div>` };
   }
-  const z = min ? (w ? 21 : 28) : w ? 27 : 38;
+  const z = min ? (w ? 21 : 28) : w ? 27 : b.h < 165 ? 30 : 38;
   const H = b.h - (min ? 20 : w ? 18 : 40);
   const top = z + 12;
   const X = spots.map((p) => p[0]);
@@ -227,7 +227,8 @@ const map: LiveStill = (t) => {
   const [x0, x1, y0, y1] = [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)];
   const k = Math.max(clamp(Math.min((b.w - z - (min ? 14 : w ? 24 : 44)) / (x1 - x0 || 1), (H - top - (w ? 4 : 12)) / (y1 - y0 || 1)), 0.1, 1.3), b.w / 1000, b.h / 760);
   const tx = clamp(b.w / 2 - ((x0 + x1) / 2) * k, b.w - 1000 * k, 0);
-  const ty = clamp(top + (H - top) / 2 - ((y0 + y1) / 2) * k, b.h - 760 * k, 0);
+  // In the middle, but never with the topmost face out of the tile.
+  const ty = clamp(Math.max(top + (H - top) / 2 - ((y0 + y1) / 2) * k, z + 9 - y0 * k), b.h - 760 * k, 0);
   // Who is at one place stands side by side.
   const beside = pins.map((p, i) => {
     const same = pins.map((q, j) => j).filter((j) => Math.hypot(pins[j]!.at[0] - p.at[0], pins[j]!.at[1] - p.at[1]) * k < z * 0.7);

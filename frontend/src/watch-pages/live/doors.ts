@@ -77,13 +77,15 @@ const opening: LiveStill = (t) => {
   const w = b.watch;
   const line = s.gone ? nothing : rail(1, dayRail(s.log, type));
   const name = html`<div class="nm">${t.name}</div>`;
-  const state = (style = "") => html`<div class="sub st" style=${style}>${s.words}</div>`;
+  const state = (style = "", words = s.words) => html`<div class="sub st" style=${style}>${words}</div>`;
   const cls = `${s.open ? "open " : ""}${s.gone ? "gone " : ""}o-${type}`;
   const vars = `--c:${colorOf(type)}`;
   const picture = (z: number) => drawn(type, s.open, z, s.age);
   if (b.low) {
     const narrow = b.w < (w ? 130 : 260);
-    return { cls, vars, body: html`<div class="pad r">${w && b.w < 130 ? nothing : picture(w ? 29 : 38)}<div class="col sp">${name}${narrow ? state() : nothing}</div>${narrow ? nothing : state(`font-size:${w ? 12.5 : 14.5}px`)}</div>${line}` };
+    // The color says it is open: a long name is worth more than the word.
+    const short = w && !narrow && t.name.length > 10 ? s.words.replace(/^Open (?=\d)/, "") : s.words;
+    return { cls, vars, body: html`<div class="pad r">${w && b.w < 130 ? nothing : picture(w ? 29 : 38)}<div class="col sp">${name}${narrow ? state() : nothing}</div>${narrow ? nothing : state(`font-size:${w ? 12.5 : 14.5}px`, short)}</div>${line}` };
   }
   if (b.w < (w ? 96 : 150) || b.tall) {
     const z = Math.min(b.w - (w ? 20 : 16), b.h - (w ? 60 : 74));

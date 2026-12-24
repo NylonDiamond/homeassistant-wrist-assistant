@@ -248,7 +248,7 @@ export const weather: LiveStill = (t) => {
     const v = s.deg === undefined ? nothing : html`${deg(Math.max(...T))}<span style=${`opacity:.72;margin-left:${w ? 5 : 8}px`}>${deg(Math.min(...T))}</span>`;
     const line = s.gone ? nothing : rail(12.5 / 24, ribbon(sky));
     if (lo) return { cls, vars, body: html`${st}<div class="pad r"><div class="col sp">${name}</div><div class="val ink" style=${`font-size:${w ? 16 : 21}px`}>${v}</div></div>${line}` };
-    return { cls, vars, body: html`${st}<div class="pad" style=${`padding-bottom:${w ? 15 : 23}px`}><div class="val ink">${v}</div><div class="end">${name}</div></div>${line}` };
+    return { cls, vars, body: html`${st}<div class="pad" style=${`padding-bottom:${w ? 15 : 23}px`}><div class="val ink" style=${!w && b.w < 130 ? "font-size:21px" : ""}>${v}</div><div class="end">${name}</div></div>${line}` };
   }
   const n = moment(s.sky, 0);
   const elsewhere = !t.sample && !OF_HOME.test(t.name);

@@ -321,14 +321,16 @@ const number: LiveStill = (t) => {
   const shortUnit = s.unit.length < 4;
   const words = digits(s.v, stepDigits(s.step));
   const mark = /^°[CF]$/.test(s.unit) ? "°" : s.unit;
-  const value = s.gone ? OFFLINE : html`${words}${shortUnit && mark !== "" ? html`<small>${mark}</small>` : nothing}`;
+  const sm = b.w < (w ? 66 : 100);
+  // In a very narrow tile a unit that would reach the ruler is left out.
+  const bare = sm && !b.low && words.length * (w ? 11.5 : 14.5) + mark.length * 8 > b.w - (w ? 22 : 30);
+  const value = s.gone ? OFFLINE : html`${words}${shortUnit && !bare && mark !== "" ? html`<small>${mark}</small>` : nothing}`;
   const size = b.low ? (w ? 18 : 23) : w ? 20 : 26;
   const icon = html`<span class="ink">${t.option("look") === "desk" ? desk(size, V / 100) : t.symbol(t.icon, size)}</span>`;
   const unit = shortUnit || s.gone ? nothing : html`<div class="sub ink" style="color:#fffd">${s.v === 1 ? s.unit.replace(/s$/, "") : s.unit}</div>`;
   const vars = `--c:${t.face.color}`;
   const cls = s.gone ? "gone" : "";
   if (b.low) return { cls, vars, body: html`${level(V)}<div class="pad r">${icon}<div class="nm ink sp">${t.name}</div><div class="val ink" style=${`font-size:${w ? 15 : 19}px`}>${value}</div>${b.w > 280 ? unit : nothing}</div>` };
-  const sm = b.w < (w ? 66 : 100);
   // A number as wide as its tile goes without the symbol beside it.
   const long = !sm && size + (s.gone ? (w ? 52 : 68) : words.length * (w ? 11.5 : 14.5) + (shortUnit ? mark.length * 7 : 0)) > b.w - (w ? 32 : 42);
   const fill = html`<div class="fill" style=${`--v:${F(V)}%`}>${s.gone ? nothing : gripMark(gripOf(b, p, w ? 8 : 10, Math.max(t.name.length, shortUnit ? 0 : s.unit.length)))}</div>`;

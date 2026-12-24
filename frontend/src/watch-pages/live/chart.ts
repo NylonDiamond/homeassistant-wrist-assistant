@@ -155,7 +155,7 @@ const sensor: LiveStill = (t) => {
   // The sign after the number says what it measures where the name is long.
   const called = s.name.length * (w ? 7.3 : 7.8) > b.w - (b.w > (w ? 150 : 170) ? b.w * 0.5 : 24) && /^[°%]$/.test(s.unit) ? s.name.replace(/\s+(temperature|temp|humidity)$/i, "") : s.name;
   const name = html`<div class="nm">${nameArt(called)}</div>`;
-  const sub = words === "" ? nothing : html`<div class=${`sub${s.gone ? "" : " wd"}`}>${words}</div>`;
+  const sub = words === "" ? nothing : html`<div class=${`sub${s.gone ? "" : " wd"}`} style=${!w && b.w < 120 && words.length > 12 ? "font-size:11.5px;letter-spacing:-.02em" : ""}>${words}</div>`;
   const tint = step === undefined || step.color === GREEN ? "" : ";color:color-mix(in srgb,var(--c) 80%,#fff)";
   // The value with its unit, or the number alone where the unit does not fit.
   const value = (room: number, size: number) => {
@@ -175,7 +175,7 @@ const sensor: LiveStill = (t) => {
     if (s.gone) return { cls, vars, body: html`<div class="pad r"><div class="col sp">${name}<div class="sub">Offline</div></div></div>` };
     if (w) {
       const vw = Math.max(46, number * 11 + (number < 4 ? s.unit.length * 7 + 4 : 8));
-      return { cls, vars, body: html`<div class="pad r"><div class="col sp" style="align-self:stretch;position:relative"><div class="nm" style="margin-top:6px">${nameArt(called)}</div><div style="position:absolute;left:0;top:21px">${line(s, { w: b.w - 2 * p - vw, h: 20, l: 1, r: 6, t: 4, b: 4, dot: 3.5, sw: 2, tiny: true, n: 48, style: "position:static;display:block" })}</div></div><div class="val" style=${`text-align:right;flex:none;font-size:18px${tint}`}>${value(vw + 6, 18)}</div></div>` };
+      return { cls, vars, body: html`<div class="pad r"><div class="col sp" style="align-self:stretch;position:relative"><div class="nm" style="margin-top:6px">${nameArt(called)}</div><div style="position:absolute;left:0;top:21px">${line(s, { w: b.w - 2 * p - vw, h: 20, l: 1, r: 10, t: 4, b: 4, dot: 3.5, sw: 2, tiny: true, n: 48, style: "position:static;display:block" })}</div></div><div class="val" style=${`text-align:right;flex:none;font-size:18px${tint}`}>${value(vw + 6, 18)}</div></div>` };
     }
     const nw = Math.max(100, Math.min(140, called.length * 7.8 + 4, 140), Math.min(140, words.length * 6.6 + 4));
     const vw = clamp(number * 15 + (s.unit === "°" ? 10 : s.unit.length * 9 + 6), 66, 110);
@@ -195,8 +195,10 @@ const sensor: LiveStill = (t) => {
   const top = w ? 44 : big ? 62 : 58;
   const now = t.sample ? 21.683 : hourNow();
   const hours = w ? [-24, -12] : [-24, -18, -12, -6];
-  const size = big ? (w ? 28 : 44) : 25;
-  return { cls, vars, body: html`${line(s, { w: b.w, h: b.h - top - ah, r: w ? 13 : 18, t: w ? 7 : 9, b: w ? 7 : 10, dot: w ? 4.5 : 5.5, sw: w ? 2.2 : 2.6, style: `bottom:${ah}px` })}<div class="pad"><div class="row" style="align-items:flex-start"><div class="col sp">${name}${big ? sub : nothing}</div><div class=${big ? "big" : "val"} style=${big && w ? "font-size:28px" : ""}>${value(b.w * (w ? 0.42 : 0.52), size)}</div></div>${big ? nothing : sub}</div>${axis ? html`<div class="ax">${hours.map((at) => html`<span>${hourWords(Math.floor(now) + at + 24)}</span>`)}<span>Now</span></div>` : nothing}` };
+  // A name beside a long number: the number gives way a little.
+  const beside = called.length * 7.4 + 8 + s.words.length * 15 + (s.unit === "°" ? 8 : s.unit.length * 10) > b.w - 28;
+  const size = big ? (w ? 28 : 44) : !w && beside ? 19 : 25;
+  return { cls, vars, body: html`${line(s, { w: b.w, h: b.h - top - ah, r: w ? 13 : 18, t: w ? 7 : 9, b: w ? 7 : 10, dot: w ? 4.5 : 5.5, sw: w ? 2.2 : 2.6, style: `bottom:${ah}px` })}<div class="pad"><div class="row" style="align-items:flex-start"><div class="col sp">${name}${big ? sub : nothing}</div><div class=${big ? "big" : "val"} style=${big && w ? "font-size:28px" : size === 19 ? "font-size:19px" : ""}>${value(b.w * (w ? 0.42 : 0.52), size)}</div></div>${big ? nothing : sub}</div>${axis ? html`<div class="ax">${hours.map((at) => html`<span>${hourWords(Math.floor(now) + at + 24)}</span>`)}<span>Now</span></div>` : nothing}` };
 };
 
 // ── every room on one scale, the comfortable part shaded ─────────────────
@@ -257,7 +259,7 @@ const temps: LiveStill = (t) => {
   }
   const p = w ? 10 : 15;
   const rh = (b.h - (w ? 24 : 34)) / R.length;
-  const L = w ? 56 : b.w < 230 ? 64 : 92;
+  const L = w ? clamp(Math.max(...R.map((one) => one.short.length)) * 7.4 + 6, 56, 80) : b.w < 230 ? 64 : 92;
   const tw = b.w - 2 * p - L - (w ? 26 : 28) - (w ? 10 : 9);
   if (w && b.w < 130) return { vars, body: html`${R.map((one, i) => html`<div class="rw" style=${`top:${(12 + i * rh).toFixed(1)}px;height:${rh.toFixed(1)}px;left:${p}px;right:${p}px`}><div class="nm sp" style="font-size:12px;font-weight:500">${one.short}</div><div class="nm" style=${`font-size:12px;color:color-mix(in srgb,${one.c} 82%,#fff)`}>${num(one.v)}</div></div>`)}` };
   return { vars, body: html`<div class="z" style=${`left:${(p + L + X(g0) * tw).toFixed(1)}px;width:${((X(g1) - X(g0)) * tw).toFixed(1)}px;top:${w ? 6 : 8}px;bottom:${w ? 6 : 8}px;border-radius:${w ? 8 : 12}px`}></div>${R.map((one, i) => html`<div class="rw" style=${`--q:${one.c};top:${((w ? 12 : 17) + i * rh).toFixed(1)}px;height:${rh.toFixed(1)}px;left:${p}px;right:${p}px`}><div class="nm" style=${`width:${L - 4}px;font-size:${w ? 12 : 13.5}px`}>${w || b.w < 230 ? one.short : one.name}</div><i class="tk" style=${`left:${L}px;width:${tw.toFixed(1)}px;top:calc(50% - 2px)`}></i><i class="kn" style=${`left:${(L + X(one.v) * tw).toFixed(1)}px`}></i><div class="nm" style=${`margin-left:auto;font-size:${w ? 13 : 14.5}px`}>${num(one.v)}</div></div>`)}` };

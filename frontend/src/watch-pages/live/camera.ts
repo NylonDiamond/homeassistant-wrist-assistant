@@ -71,8 +71,8 @@ const camera: LiveStill = (t) => {
   }
   const mot = t.sample ? "Motion 4 min ago" : gone ? "Offline" : motionWords(t.role("motion"));
   const sub = b.w < (w ? 140 : 130) ? mot.replace(/^Motion (?=\d)/, "").replace(/^Quiet since /, "") : mot;
-  const right = many < 2 ? "right:0" : low ? (w ? "right:62px" : "right:80px") : nar ? "right:0" : "";
-  return { cls, body: html`${strip}<div class="ts" style=${low ? "bottom:auto" : ""}><div class="t1" style=${`--k:0;--i:0;${right}`}><div class="nm ink"><i class=${`lv${gone ? " off" : ""}`}></i>${name}</div>${b.w < (w ? 80 : 104) || (many > 1 && low && nar) || sub === "" ? nothing : html`<div class="sub ink">${sub}</div>`}</div></div>${dots(nar ? "up" : "")}${edge}` };
+  const right = many < 2 ? "right:0" : low ? (w ? "right:62px" : nar ? "right:46px" : "right:80px") : nar ? "right:0" : "";
+  return { cls, body: html`${strip}<div class="ts" style=${low ? "bottom:auto" : ""}><div class="t1" style=${`--k:0;--i:0;${right}`}><div class="nm ink" style=${w && nar && name.length * 7.2 + 14 > b.w - 20 ? "font-size:12px;letter-spacing:-.02em" : ""}><i class=${`lv${gone ? " off" : ""}`}></i>${name}</div>${b.w < (w ? 80 : 104) || (many > 1 && low && nar) || sub === "" ? nothing : html`<div class="sub ink">${sub}</div>`}</div></div>${dots(nar ? "up" : "")}${edge}` };
 };
 
 /** Words of a camera at a door, which people talk through. */
