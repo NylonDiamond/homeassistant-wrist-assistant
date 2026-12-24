@@ -5,11 +5,14 @@
 # Works from the main checkout or any worktree: the test venv lives only in
 # the main checkout (.venv-test), so it is found through git's common dir.
 # HA_URL and HA_TOKEN are unset because some tests read them and must never
-# reach a real box. The cache provider is off so parallel runs in several
+# reach a real box; only --live keeps them. The cache provider is off so parallel runs in several
 # worktrees do not fight over .pytest_cache.
 #
 # Usage:
-#   scripts/test.sh                      whole suite
+#   scripts/test.sh                      whole suite, 5 files at a time
+#   scripts/test.sh --live               only the tests that talk to a running
+#                                        Home Assistant; set HA_URL and HA_TOKEN
+#                                        to a throwaway one, never to a real home
 #   scripts/test.sh tests/test_foo.py    some files
 #   scripts/test.sh tests -k delta       any pytest arguments
 #   scripts/test.sh -v ...               full pytest output instead of the summary
@@ -20,6 +23,15 @@
 set -u
 
 verbose=0
+live=0
+if [ "${1:-}" = "--live" ]; then
+    live=1
+    shift
+    if [ -z "${HA_URL:-}" ] || [ -z "${HA_TOKEN:-}" ]; then
+        echo "RESULT: FAILED exit=2 reason=set-HA_URL-and-HA_TOKEN"
+        exit 2
+    fi
+fi
 if [ "${1:-}" = "-v" ] || [ "${1:-}" = "--verbose" ]; then
     verbose=1
     shift
@@ -34,19 +46,35 @@ if [ ! -x "$py" ]; then
     exit 2
 fi
 
-[ "$#" -eq 0 ] && set -- tests
-
 log_dir="${TMPDIR:-/tmp}"
 log_dir="${log_dir%/}/ha-int-tests"
 mkdir -p "$log_dir"
-log="$log_dir/$(basename "$root")-$(date +%Y%m%d-%H%M%S).log"
+log="$log_dir/$(basename "$root")-$(date +%Y%m%d-%H%M%S)-$$.log"
 
 cd "$root" || exit 2
+
+# The live tests share one Home Assistant, so they run one after another. The
+# whole suite spreads its files over 5 processes when pytest-xdist is installed
+# (146 s became under a minute); a file is never split, because the tests of
+# one file may share state.
+# The fixed hash seed gives every process the same list of tests: some build
+# their cases from a set.
+clean=(-u HA_URL -u HA_TOKEN PYTHONHASHSEED=0)
+if [ "$live" -eq 1 ]; then
+    clean=(PYTHONHASHSEED=0)
+    if [ "$#" -eq 0 ]; then
+        # shellcheck disable=SC2046  # test file names have no spaces
+        set -- $(grep -lE '\bbase_url\b' tests/test_*.py)
+    fi
+elif [ "$#" -eq 0 ]; then
+    set -- tests
+    "$py" -c 'import xdist' 2>/dev/null && set -- -n 5 --dist loadfile tests
+fi
 if [ "$verbose" -eq 1 ]; then
-    env -u HA_URL -u HA_TOKEN "$py" -m pytest -q -p no:cacheprovider "$@" 2>&1 | tee "$log"
+    env "${clean[@]}" "$py" -m pytest -q -p no:cacheprovider "$@" 2>&1 | tee "$log"
     code=${PIPESTATUS[0]}
 else
-    env -u HA_URL -u HA_TOKEN "$py" -m pytest -q -p no:cacheprovider -rfE "$@" >"$log" 2>&1
+    env "${clean[@]}" "$py" -m pytest -q -p no:cacheprovider -rfE "$@" >"$log" 2>&1
     code=$?
     # Failing and erroring test ids, then pytest's own summary line.
     grep -E '^(FAILED|ERROR) ' "$log" | head -40

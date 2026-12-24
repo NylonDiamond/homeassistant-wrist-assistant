@@ -108,6 +108,42 @@ jobs:
       # the job dies on collection (exit 4) on a runner that has only pytest.
       - run: pytest -q --noconftest tests/test_module_ast_sanity.py
 
+  # The whole test suite, without the tests that need a running Home Assistant.
+  python-tests:
+    name: Python tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+      - run: pip install -r tests/requirements.txt
+      - run: pytest -q -rfE -n auto --dist loadfile tests
+        env:
+          # Every process must list the same tests, and some come from a set.
+          PYTHONHASHSEED: "0"
+
+  panel-tests:
+    name: Panel tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run typecheck
+        working-directory: frontend
+      - run: npm test
+        working-directory: frontend
+
   # Only runs for a tag push. HACS shows users the tag, the integration reports
   # manifest.json, and a mismatch makes the update banner lie.
   tag-matches-manifest:

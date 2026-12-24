@@ -826,12 +826,14 @@ describe("the stage's quiet tiles", () => {
 
   it("shows how to use the stage only while Help is on; an empty page and Watch view say so whatever Help says", () => {
     const { el, body } = editor();
-    const how = "Click a tile to change it, Shift or Cmd-click to pick several.";
+    // Cmd on a Mac, Ctrl anywhere else, so the test passes on both.
+    const wording = /Click a tile to change it, Shift or (Cmd|Ctrl)-click to pick several\./;
     el.helpOn = false;
-    expect(body()).not.toContain(how);
+    expect(body()).not.toMatch(wording);
     el.helpOn = true;
     const text = body();
-    expect(text).toContain(how);
+    expect(text).toMatch(wording);
+    const how = text.match(wording)![0];
     // At the top, under Preview on, so it never pushes the dock.
     expect(text.indexOf(how)).toBeGreaterThan(text.indexOf(`<div class="pe-stage-top">`));
     expect(text.indexOf(how)).toBeLessThan(text.indexOf(`<div class="pe-stage-body">`));
