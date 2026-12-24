@@ -12,6 +12,7 @@ import { phoneModelForScreenSize, phonePageLookOf, phonePagesLayout, phonePagesS
 import type { SettingDevice } from "../watch-settings.js";
 import type { WatchCatalog } from "./catalog.js";
 import { sameWatchId } from "./edit.js";
+import { isLiveTile } from "./live-tiles.js";
 import { type WatchPage, type WatchPageTile, isWatchRemovedTileKind, tileEntityId, tileKind, watchScreenPage } from "./model.js";
 import { isWatchPhoneTileKind } from "./phone-tiles-model.js";
 import {
@@ -176,10 +177,11 @@ export const ARRANGE_LOOKS: readonly { id: ArrangeLook; label: string; arrange: 
 
 /** The kinds the card is offered for: every kind One Look draws with an
  * icon, a name and a state of its own (not a header, a spacer, a template,
- * a removed kind or a kind only the iPhone draws). */
+ * a removed kind or a kind only the iPhone draws). A live tile has parts of its
+ * face's own, which nothing moves. */
 export function arrangeOffered(tile: WatchPageTile): boolean {
   const kind = tileKind(tileEntityId(tile));
-  return kind !== "divider" && kind !== "spacer" && kind !== "template" && kind !== "designer" && !isWatchRemovedTileKind(kind) && !isWatchPhoneTileKind(kind);
+  return kind !== "divider" && kind !== "spacer" && kind !== "template" && kind !== "designer" && !isLiveTile(tile) && !isWatchRemovedTileKind(kind) && !isWatchPhoneTileKind(kind);
 }
 
 // ── the part picked ──────────────────────────────────────────────────────

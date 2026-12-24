@@ -43,7 +43,7 @@ describe("a page for the other kind", () => {
 
   it("gives each tile the size it needs", () => {
     const size = (entityId: string, w: number, h: number, more = {}) => {
-      const s = copiedTileSize(tile("1", entityId, 0, 0, w, h, more), w, h);
+      const s = copiedTileSize(tile("1", entityId, 0, 0, w, h, more), w, h, "watch");
       return [s.colSpan, s.rowSpan];
     };
     expect(size("light.tiny", 1, 1)).toEqual([2, 2]);

@@ -621,7 +621,7 @@ describe("the tile's cards", () => {
   });
 
   it("draw the same list on every tile, the kind's own section first on a tile that has one, a section shut on one tile shut on the next", () => {
-    const desk = { ...DIMMER_TILE, id: "C3A0E000-0000-4000-8000-0000000000C4", entityId: "switch.desk", gridRow: 4 };
+    const desk = { ...DIMMER_TILE, id: "C3A0E000-0000-4000-8000-0000000000C4", entityId: "siren.desk", gridRow: 4 };
     const person = { ...DIMMER_TILE, id: "C3A0E000-0000-4000-8000-0000000000C3", entityId: "person.anna", gridRow: 8 };
     const three = editor(hallPage({ items: [DIMMER_TILE, desk, person] }), DIMMER);
     click(inspector(three), "data-fit=tile-fold:tap ");

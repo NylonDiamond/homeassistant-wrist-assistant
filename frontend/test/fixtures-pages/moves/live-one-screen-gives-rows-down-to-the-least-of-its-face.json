@@ -1,0 +1,24 @@
+{
+  "name": "live one screen gives rows down to the least of its face",
+  "device": "watch",
+  "rows": 12,
+  "one": true,
+  "tiles": [
+    { "id": "lamp", "kind": "light", "control": "live", "live": "light", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 7 },
+    { "id": "tv", "kind": "switch", "col": 0, "row": 7, "colSpan": 12, "rowSpan": 3 }
+  ],
+  "move": {
+    "do": "add",
+    "tile": { "id": "n", "kind": "switch", "colSpan": 12, "rowSpan": 3 },
+    "at": "end"
+  },
+  "expected": {
+    "how": "line",
+    "places": {
+      "lamp": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 6 },
+      "tv": { "col": 0, "row": 6, "colSpan": 12, "rowSpan": 3 },
+      "n": { "col": 0, "row": 9, "colSpan": 6, "rowSpan": 3 }
+    },
+    "changed": ["lamp", "tv", "n"]
+  }
+}

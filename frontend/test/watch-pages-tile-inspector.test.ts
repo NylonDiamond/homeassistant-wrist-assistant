@@ -221,7 +221,7 @@ describe("the tile's own kind's card", () => {
   });
 
   it("is left out where the tile's kind holds nothing of its own", () => {
-    expect(flat(renderTileInspector(tileHost(tile("switch.desk")).host))).not.toContain(`class="ts-kind"`);
+    expect(flat(renderTileInspector(tileHost(tile("siren.desk")).host))).not.toContain(`class="ts-kind"`);
   });
 });
 
@@ -663,7 +663,7 @@ describe("the cards under the top card", () => {
     removed: "look", header: "look", color: "look", icon: "look", iconColor: "look", arrange: "look",
     text: "on", state: "on", iconLook: "on", glow: "on", whenOff: "on",
     background: "back", border: "back",
-    phoneTile: "kind", special: "kind", control: "kind", phone: "kind", target: "kind", opens: "kind", request: "kind", phoneExtras: "kind",
+    phoneTile: "kind", special: "kind", control: "kind", live: "kind", phone: "kind", target: "kind", opens: "kind", request: "kind", phoneExtras: "kind",
     action: "slide",
   };
 
@@ -966,7 +966,7 @@ describe("the side card's one list", () => {
   });
 
   it("draws the head, then Device, above two sections: What it does, with a line each for Quick menu and Hold and slide, then How it looks", () => {
-    const { host } = tileHost(tile("switch.desk"));
+    const { host } = tileHost(tile("siren.desk"));
     const head = { strings: [`<div class="the-head"></div>`], values: [] };
     const text = listed(host, head);
     expect(text).not.toContain(`<div class="ts-cards">`);
@@ -1098,7 +1098,7 @@ describe("the side card's one list", () => {
     expect(kind).toContain(`data-group="kind"`);
     expect(partIds(kind)).toContain("special");
     expect(partIds(fold(text, "tap"))).not.toContain("special");
-    expect(folds(panel(listed(tileHost(tile("switch.desk")).host)))).not.toContain("kind");
+    expect(folds(panel(listed(tileHost(tile("siren.desk")).host)))).not.toContain("kind");
   });
 
   it("marks a changed part's card with the dot, and a changed folding section on its head", () => {

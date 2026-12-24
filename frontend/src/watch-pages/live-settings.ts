@@ -1,0 +1,303 @@
+// The card of a live tile in its settings: which of its live tiles it is, the
+// devices it is with, and its options, all in the words of `live-tiles.json`.
+// What a person did not pick is found by itself and shown as such, with the way
+// back beside what they did pick ("Fill in by itself").
+
+import { type TemplateResult, css, html, nothing } from "lit";
+import type { EntityRef } from "../model.js";
+import { checkField, entityField, numberField, segField, textField } from "../editors.js";
+import { uiIcon } from "../ui-icons.js";
+import { liveEntityOf, liveFoundRoles, liveRoleEntities } from "./live-home.js";
+import {
+  LIVE_CONTROL,
+  type LiveFace,
+  type LiveOption,
+  type LiveRole,
+  type LiveValue,
+  isLiveEntityId,
+  liveFace,
+  liveFacesFor,
+  liveMark,
+  liveOptionShows,
+  liveOptionValue,
+  liveRoleOffers,
+  liveSizeFits,
+  liveTileFace,
+  readLive,
+  setLiveFace,
+  setLiveOption,
+  setLiveRole,
+} from "./live-tiles.js";
+import { type WatchPageTile, type WatchPagesDocument, tileEntityId, tileKind, watchPageId, watchPageName } from "./model.js";
+import { type TileSettingsHost, hostDevice, watchLinkDocument } from "./editor-host.js";
+import { roomAreas } from "./new-page-sheet.js";
+import { commit, fieldNote, linkButton, menuField, typed, typingField } from "./tile-settings.js";
+import { setWatchTileControl } from "./tile-control-model.js";
+import { watchLinkTargetPages } from "./tile-new.js";
+
+export const LIVE_WORDS = {
+  title: "What it shows",
+  face: "Live tile",
+  itself: "Fill in by itself",
+  found: "Found by itself",
+  energy: "From Home Assistant's Energy settings, by itself",
+  none: "Nothing found. Pick one, or leave it out.",
+  needed: "It needs one of these to show anything.",
+  gone: "Not in Home Assistant",
+  add: "Add",
+  leaveAll: "Leave out",
+  own: "By itself",
+} as const;
+
+/** How many found devices of a role stand by name; the rest are a number. */
+const NAMES = 4;
+
+/** The face the tile is drawn as, its entity as Home Assistant has it. */
+export function hostLiveFace(host: Pick<TileSettingsHost, "tile" | "hass">): LiveFace | undefined {
+  return liveTileFace(host.tile, liveEntityOf(host.hass, tileEntityId(host.tile)));
+}
+
+/** The document with the tile on `host` as its live tile: its first face, and
+ * where only a person picks one, the first that fits. */
+export function withLiveControl(host: TileSettingsHost, document: WatchPagesDocument): WatchPagesDocument {
+  const entity = liveEntityOf(host.hass, tileEntityId(host.tile));
+  const found = liveFoundRoles(host.hass, entity.entity_id);
+  // One picked before is still in `live`, and is taken again.
+  const held = readLive(host.tile).face;
+  const face = held !== undefined && liveTileFace({ ...host.tile, tileControl: LIVE_CONTROL } as WatchPageTile, entity) !== undefined ? held : liveFacesFor(entity, found)[0]?.id;
+  if (face === undefined) return document;
+  const made = setLiveFace(document, host.pageId, host.tileId, face, entity, found);
+  return made === document ? setWatchTileControl(document, host.pageId, host.tileId, LIVE_CONTROL) : made;
+}
+
+/** The line under "Works as" while the tile is a live tile. */
+export function liveControlHelp(face: LiveFace | undefined): string {
+  if (face === undefined) return "Shows what the device does and takes a slide of the finger.";
+  const slides = [face.y, face.x].flatMap((axis) => (axis === null || axis.looks === true ? [] : [axis.label.toLowerCase()]));
+  return `${face.for}${slides.length === 0 ? "" : ` Hold it for a moment, then slide: ${slides.join(", ")}.`}`;
+}
+
+/** Why the tile is drawn as a button all the same. */
+export function liveSizeNote(host: Pick<TileSettingsHost, "tile" | "device">, face: LiveFace | undefined): string | undefined {
+  if (face === undefined) return "This tile has no live tile for its device, so it is drawn as a button. Pick one above.";
+  const device = hostDevice(host);
+  const columns = Number(host.tile.colSpan), rows = Number(host.tile.rowSpan);
+  if (!Number.isFinite(columns) || !Number.isFinite(rows) || liveSizeFits(face, device, columns, rows)) return undefined;
+  const sizes = face.size[device].least.map(([c, r], i) => (i === 0 ? `${c} columns by ${r} rows` : `${c} by ${r}`)).join(", or ");
+  return `This tile is too small for it, so it is drawn as a button. Make it ${sizes}, or larger.`;
+}
+
+function nameOf(host: TileSettingsHost, entityId: string): string {
+  const name = host.hass.states[entityId]?.attributes?.friendly_name;
+  return typeof name === "string" && name.trim() !== "" ? name.trim() : entityId;
+}
+
+const isGone = (host: TileSettingsHost, entityId: string): boolean => host.hass.states[entityId] === undefined && host.hass.entities?.[entityId] === undefined;
+
+/** "Ceiling, Sofa, Shelf and 3 more". */
+export function liveNames(names: readonly string[]): string {
+  if (names.length <= NAMES + 1) return names.join(", ");
+  return `${names.slice(0, NAMES).join(", ")} and ${names.length - NAMES} more`;
+}
+
+function renderRole(host: TileSettingsHost, face: LiveFace, role: LiveRole): TemplateResult {
+  const { ids, picked } = liveRoleEntities(host.hass, host.tile, face, role);
+  const setting = `live:${role.role}`;
+  const set = (next: readonly string[] | null) => commit(host, setting, (d) => setLiveRole(d, host.pageId, host.tileId, role, next));
+  const byEnergy = !picked && role.find[0] === "energy";
+  const taken = (entityId: string) => {
+    if (!role.domains.includes(tileKind(entityId))) {
+      commit(host, setting, (d) => d, { reason: `Pick one that starts with ${role.domains.map((d) => `${d}.`).join(" or ")}` });
+      return;
+    }
+    set(role.many ? [...(picked ? ids : []), entityId] : [entityId]);
+  };
+  const field = (label: string, entityId: string) => entityField({ hass: host.hass }, label, {
+    entityId, displayName: entityId === "" ? "" : nameOf(host, entityId), domain: tileKind(entityId),
+  } as EntityRef, (next) => { if (next.entityId.trim() !== "" && next.entityId.trim() !== entityId) taken(next.entityId.trim()); }, `pe:ts:live:${host.tileId}:${role.role}`, {
+    domain: role.domains, clearable: false, accept: (id: string) => !(picked && ids.includes(id)) && liveRoleOffers(role, liveEntityOf(host.hass, id)),
+  });
+  const back = picked ? linkButton(LIVE_WORDS.itself, role.find[0] === "ask" ? "Take it off again" : "Let the tile find it again", () => set(null)) : nothing;
+  const says = picked ? nothing
+    : byEnergy ? html`<div class="hint lv-found">${LIVE_WORDS.energy}</div>`
+    : ids.length > 0 ? html`<div class="hint lv-found"><b>${LIVE_WORDS.found}</b>${role.many ? html` ${liveNames(ids.map((id) => nameOf(host, id)))}` : nothing}</div>`
+    : role.needed ? html`<div class="hint warn lv-found" role="status">${LIVE_WORDS.needed}</div>`
+    : role.find[0] === "ask" ? nothing
+    : html`<div class="hint lv-found">${LIVE_WORDS.none}</div>`;
+  const head = html`<div class="lv-role-h"><span>${role.label}</span>${role.what === undefined ? nothing : html`<small>${role.what}</small>`}${back}</div>`;
+  if (!role.many) {
+    const gone = picked && ids[0] !== undefined && isGone(host, ids[0]);
+    return html`<div class="lv-role" data-role=${role.role}>${head}${field("", ids[0] ?? "")}
+      ${gone ? html`<div class="hint warn lv-found" role="status">${LIVE_WORDS.gone}</div>` : says}${fieldNote(host, setting)}</div>`;
+  }
+  return html`<div class="lv-role" data-role=${role.role}>${head}${says}
+    ${picked && ids.length === 0 ? html`<div class="hint lv-found">None. The tile leaves this out.</div>` : nothing}
+    ${picked ? ids.map((id) => html`<div class="lv-row ${isGone(host, id) ? "gone" : ""}"><span>${nameOf(host, id)}${isGone(host, id) ? html` <em>${LIVE_WORDS.gone}</em>` : nothing}</span>
+      <button type="button" class="sp-icon-btn" aria-label="Remove ${nameOf(host, id)}" @click=${() => set(ids.filter((other) => other !== id))}>${uiIcon("delete")}</button></div>`) : nothing}
+    <div class="lv-add">${field("", "")}</div>
+    ${!picked && (ids.length > 0 || byEnergy) ? html`<div class="lv-acts">
+      ${ids.length > 0 ? linkButton("Pick them yourself", "Start from the ones it found", () => set(ids)) : nothing}
+      ${role.needed ? nothing : linkButton(LIVE_WORDS.leaveAll, `Show no ${role.label.toLowerCase()}`, () => set([]))}</div>` : nothing}
+    ${fieldNote(host, setting)}</div>`;
+}
+
+/** The number a tile takes by itself for an option it reads from the device,
+ * as far as the panel can say. */
+function ownNumber(host: TileSettingsHost, face: LiveFace, option: LiveOption): number | undefined {
+  const type = liveOptionValue(face, host.tile, "type", liveEntityOf(host.hass, tileEntityId(host.tile)));
+  const pick = face.set.find((one) => one.key === "type")?.choices?.find((choice) => choice.value === type);
+  if (option.key === "low" || option.key === "high") return pick?.good?.[option.key];
+  return option.key === "heat" ? pick?.heat : undefined;
+}
+
+function renderOption(host: TileSettingsHost, face: LiveFace, option: LiveOption): TemplateResult | typeof nothing {
+  const tile = host.tile;
+  const entity = liveEntityOf(host.hass, tileEntityId(tile));
+  if (!liveOptionShows(face, tile, option, entity)) return nothing;
+  const setting = `liveSet:${option.key}`;
+  const stored = readLive(tile).set[option.key];
+  const value = liveOptionValue(face, tile, option.key, entity);
+  const set = (next: LiveValue | null, typing = false) => commit(host, setting, (d) => setLiveOption(d, host.pageId, host.tileId, option, next), typing ? { typing: true } : {});
+  const why = option.why === undefined ? nothing : html`<div class="hint ts-under">${option.why}</div>`;
+  switch (option.kind) {
+    case "choice": {
+      const choices = option.choices ?? [];
+      const auto = option.auto === true;
+      const own = auto ? liveOptionValue(face, { ...tile, live: { ...(tile.live as object), set: {} } } as WatchPageTile, option.key, entity) : undefined;
+      if (choices.length <= 3 && !auto) return html`${segField(option.label, String(value ?? ""), choices.map((c) => [c.value, c.label] as [string, string]), (v) => set(v), typeof option.default === "string" ? { def: option.default } : {})}${why}`;
+      const ownLabel = choices.find((c) => c.value === own)?.label;
+      return html`${menuField(option.label, {
+        options: [...(auto ? [{ value: "", label: ownLabel === undefined ? LIVE_WORDS.own : `${LIVE_WORDS.own} (${ownLabel})` }] : []), ...choices.map((c) => ({ value: c.value, label: c.label }))],
+        selected: auto && stored === undefined ? "" : String(value ?? ""),
+      }, (v) => set(v === "" ? null : v))}${why}`;
+    }
+    case "switch":
+      return html`${checkField(option.label, value === true, (on) => set(on))}${why}`;
+    case "number": {
+      const own = option.auto === true ? ownNumber(host, face, option) : typeof option.default === "number" ? option.default : undefined;
+      return html`${numberField(option.label, typeof stored === "number" ? stored : undefined, (v) => set(v ?? null, true), {
+        optional: true, def: null,
+        placeholder: own === undefined ? LIVE_WORDS.own : String(own),
+        ...(option.min === undefined ? {} : { min: option.min }), ...(option.max === undefined ? {} : { max: option.max }),
+        ...(option.step === undefined ? {} : { step: option.step }), ...(option.unit === undefined ? {} : { unit: option.unit }),
+      })}${why}`;
+    }
+    case "area": {
+      const areas = roomAreas(host.hass);
+      const none = option.needed === true ? "Pick a room" : "The whole home";
+      const known = typeof value === "string" ? areas.some((a) => a.id === value) : true;
+      return html`${menuField(option.label, {
+        options: [{ value: "", label: none, ...(option.needed === true ? { disabled: true } : {}) },
+          ...(known ? [] : [{ value: String(value), label: "A room that is gone", disabled: true }]), ...areas.map((a) => ({ value: a.id, label: a.name }))],
+        selected: typeof value === "string" ? value : "",
+      }, (v) => set(v === "" ? null : v))}${option.needed === true && value === undefined ? html`<div class="hint warn ts-under" role="status">Pick the room this tile is for.</div>` : why}`;
+    }
+    case "page": {
+      const pages = watchLinkTargetPages(watchLinkDocument(host), host.pageId, "pageLink");
+      const known = typeof value !== "string" || pages.some((p) => watchPageId(p)?.toUpperCase() === value.toUpperCase());
+      return html`${menuField(option.label, {
+        options: [{ value: "", label: pages.length === 0 ? "There is no other page" : "Pick a page", disabled: true },
+          ...(known ? [] : [{ value: String(value), label: host.pageInHome?.(String(value)) === undefined ? "A page that is gone" : watchPageName(host.pageInHome(String(value))!) }]),
+          ...pages.map((p) => ({ value: watchPageId(p) ?? "", label: watchPageName(p) }))],
+        selected: known ? pages.map((p) => watchPageId(p) ?? "").find((id) => typeof value === "string" && id.toUpperCase() === value.toUpperCase()) ?? "" : String(value),
+      }, (v) => { if (v !== "") set(v.toUpperCase()); })}${why}`;
+    }
+    case "several":
+    case "steps": {
+      // Steps are the ones to leave out, so a tick is a step that is done.
+      const steps = option.kind === "steps";
+      const type = steps ? face.set.find((one) => one.key === "type")?.choices?.find((c) => c.value === liveOptionValue(face, tile, "type", entity))?.steps ?? [] : [];
+      const rows = steps ? type.map((s) => ({ value: s.key, label: s.label })) : (option.choices ?? []).map((c) => ({ value: c.value, label: c.label }));
+      const now = Array.isArray(value) ? value : [];
+      const order = (list: readonly string[]) => [...rows.map((r) => r.value).filter((v) => list.includes(v)), ...list.filter((v) => !rows.some((r) => r.value === v))];
+      return html`<div class="ts-sub-h"><span>${steps ? "What it does" : option.label}</span></div>
+        ${rows.map((row) => checkField(row.label, now.includes(row.value) !== steps, () => set(order(now.includes(row.value) ? now.filter((v) => v !== row.value) : [...now, row.value]))))}${why}`;
+    }
+    case "marks": {
+      const text = Array.isArray(value) ? value.map(markText).join(", ") : "";
+      return html`${typingField(host, setting, textField(option.label, typed(host, setting) ?? text, (v) => {
+        const marks = marksFrom(v);
+        if (marks !== undefined) set(marks, true);
+      }, { placeholder: "Sit 29, Stand 42" }))}${why}`;
+    }
+    case "sources": {
+      const list = entity.attributes?.source_list;
+      const sources = Array.isArray(list) ? list.filter((s): s is string => typeof s === "string") : [];
+      const now = Array.isArray(value) ? value : [];
+      const all = [...now, ...sources.filter((s) => !now.includes(s))];
+      const max = option.max ?? Infinity;
+      return html`<div class="ts-sub-h"><span>${option.label}</span></div>
+        ${all.length === 0 ? html`<div class="hint">The TV says its apps while it is on. Open this again then.</div>` : nothing}
+        ${all.map((source) => checkField(source, now.includes(source), (on) => { if (!on || now.length < max) set(on ? [...now, source] : now.filter((s) => s !== source)); }))}${why}`;
+    }
+    case "entities": {
+      const now = Array.isArray(value) ? value : [];
+      const offers = new Set(face.with.flatMap((role) => liveRoleEntities(host.hass, tile, face, role).ids));
+      return html`<div class="ts-sub-h"><span>${option.label}</span></div>
+        ${now.map((id) => html`<div class="lv-row ${isGone(host, id) ? "gone" : ""}"><span>${nameOf(host, id)}</span>
+          <button type="button" class="sp-icon-btn" aria-label="Remove ${nameOf(host, id)}" @click=${() => set(now.filter((other) => other !== id))}>${uiIcon("delete")}</button></div>`)}
+        <div class="lv-add">${entityField({ hass: host.hass }, "", { entityId: "", displayName: "", domain: "" } as EntityRef, (next) => { if (next.entityId.trim() !== "") set([...now, next.entityId.trim()]); }, `pe:ts:live:${host.tileId}:${option.key}`, {
+          domain: [...new Set(face.with.flatMap((role) => role.domains))], clearable: false, accept: (id: string) => !now.includes(id) && offers.has(id),
+        })}</div>${why}`;
+    }
+  }
+}
+
+/** "Sit 29" from the stored "Sit=29". */
+export function markText(mark: string): string {
+  const read = liveMark(mark);
+  return read === undefined ? mark : `${read.name} ${read.value}`;
+}
+
+/** The stored marks of what is typed: "Sit 29, Stand 42". Undefined while a
+ * part has no number yet. */
+export function marksFrom(text: string): string[] | undefined {
+  const parts = text.split(/[,\n]/).map((part) => part.trim()).filter((part) => part !== "");
+  const marks = parts.map((part) => /^(.*?)[\s=:]+(-?[0-9]+(?:\.[0-9]+)?)$/.exec(part));
+  return marks.every((m) => m !== null && m[1]!.trim() !== "") ? marks.map((m) => `${m![1]!.trim()}=${m![2]!}`) : undefined;
+}
+
+/** The faces "Live tile" offers: those for the tile's entity, its first one in
+ * front, with the one it has when that fits no more. */
+export function liveFaceMenu(host: TileSettingsHost): { value: string; label: string }[] {
+  const entityId = tileEntityId(host.tile);
+  if (isLiveEntityId(entityId)) return [];
+  const faces = liveFacesFor(liveEntityOf(host.hass, entityId), liveFoundRoles(host.hass, entityId));
+  const now = hostLiveFace(host);
+  return (now === undefined || faces.includes(now) ? faces : [now, ...faces]).map((face) => ({ value: face.id, label: face.name }));
+}
+
+export function renderLive(host: TileSettingsHost): TemplateResult {
+  const face = hostLiveFace(host);
+  const menu = liveFaceMenu(host);
+  const entity = liveEntityOf(host.hass, tileEntityId(host.tile));
+  const note = liveSizeNote(host, face);
+  const named = readLive(host.tile).face;
+  return html`<div class="lv-card">
+    ${menu.length > 1 || (menu.length > 0 && face === undefined) ? menuField(LIVE_WORDS.face, { options: [...(face === undefined ? [{ value: "stored:none", label: named !== undefined && liveFace(named) === undefined ? "One this panel does not know" : "Pick one", disabled: true }] : []), ...menu], selected: face?.id ?? "stored:none" },
+      (id) => commit(host, "liveFace", (d) => setLiveFace(d, host.pageId, host.tileId, id, entity, liveFoundRoles(host.hass, entity.entity_id)))) : nothing}
+    ${face === undefined ? nothing : html`<div class="hint keep">${face.for}</div>`}
+    ${note === undefined ? nothing : html`<div class="hint warn keep" role="status">${note}</div>`}
+    ${face === undefined ? nothing : html`
+      ${face.set.filter((option) => option.kind === "area").map((option) => renderOption(host, face, option))}
+      ${face.set.filter((option) => option.kind !== "area").map((option) => renderOption(host, face, option))}
+      ${face.with.map((role) => renderRole(host, face, role))}`}
+  </div>`;
+}
+
+export const liveSettingsStyles = css`
+  .lv-card { display: flex; flex-direction: column; gap: 4px; }
+  .lv-role { display: flex; flex-direction: column; gap: 2px; padding: 8px 0 4px; border-top: 1px solid var(--wa-line); }
+  .lv-role-h { display: flex; align-items: baseline; gap: 8px; min-height: 24px; font-size: 12.5px; color: var(--wa-ink); }
+  .lv-role-h > small { flex: 1; min-width: 0; color: var(--wa-muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lv-role-h > .ts-link { margin-left: auto; flex: none; }
+  .lv-role .field.entity-field { display: block; padding: 0; }
+  .lv-role .field.entity-field > span:first-child, .lv-add .field.entity-field > span:first-child { display: none; }
+  .lv-add .field.entity-field { display: block; padding: 0; }
+  .lv-found { padding: 0; }
+  .lv-found b { font-weight: 600; color: var(--wa-ink); }
+  .lv-row { display: flex; align-items: center; gap: 6px; min-height: 28px; font-size: 12.5px; }
+  .lv-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lv-row em { font-style: normal; font-size: 11.5px; color: var(--wa-amber); }
+  .lv-acts { display: flex; gap: 14px; }
+`;

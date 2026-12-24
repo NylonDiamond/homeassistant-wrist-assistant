@@ -1,0 +1,19 @@
+{
+  "name": "live pull does not take a neighbor under its least",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "fan", "kind": "fan", "control": "live", "live": "fan", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 5 },
+    { "id": "lamp", "kind": "light", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 5 }
+  ],
+  "move": { "do": "pull", "id": "lamp", "side": "left", "cols": -3 },
+  "expected": {
+    "how": "size",
+    "places": {
+      "fan": { "col": 0, "row": 5, "colSpan": 6, "rowSpan": 5 },
+      "lamp": { "col": 3, "row": 0, "colSpan": 9, "rowSpan": 5 }
+    },
+    "changed": ["fan", "lamp"]
+  }
+}

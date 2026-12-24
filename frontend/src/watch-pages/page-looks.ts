@@ -24,6 +24,7 @@
 import { arrangeOffered } from "./arrange-model.js";
 import { type ReadyLook, readyLookOf, tileWithReadyLook } from "./arrange-looks.js";
 import { findWatchPage } from "./edit.js";
+import { isLiveTile } from "./live-tiles.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isJsonObject, isSmartWatchPage, tileEntityId, tileKind, watchPageTiles } from "./model.js";
 import { setWatchPageGradientColors } from "./page-settings-model.js";
 import { type LayerValues, PAGE_STYLE_KEYS, PAGE_STYLES_KEY, resolvePageStyles, styleLevelOf, tileOwnKeys, tileStyleGroup, withPageLayers, withStyleBundles } from "./page-styles.js";
@@ -140,8 +141,8 @@ function controlledTile(tile: WatchPageTile, control: PageControl): WatchPageTil
 /** One tile in a page look, or the very tile when it changes nothing. */
 function lookedTile(tile: WatchPageTile, look: PageLook, page: WatchPage, stored: WatchPageTile): WatchPageTile {
   const group = tileStyleGroup(tile);
-  // A header, a template or a camera's picture follows no look.
-  if (group === undefined) return tile;
+  // A header, a template, a camera's picture and a live tile follow no look.
+  if (group === undefined || isLiveTile(tile)) return tile;
   const worn = wornBy(page);
   let out = tile;
   if (arrangeOffered(tile)) {

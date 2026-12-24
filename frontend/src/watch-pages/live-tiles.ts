@@ -272,8 +272,10 @@ export interface LiveRead {
   set: Record<string, unknown>;
 }
 
+/** Whether the tile is drawn and used as a live tile. One with no single entity
+ * is never anything else, whatever its `tileControl` says. */
 export function isLiveTile(tile: WatchPageTile): boolean {
-  return tile.tileControl === LIVE_CONTROL;
+  return tile.tileControl === LIVE_CONTROL || isLiveEntityId(tileEntityId(tile));
 }
 
 /** What the tile stores, whether or not this table knows it. A role's value
@@ -464,6 +466,32 @@ export function setLiveOption(document: WatchPagesDocument, pageId: string, tile
     const taken = value === null ? undefined : liveOptionAccepts(option, value);
     const written = taken === undefined || sameValue(taken, option.default) ? undefined : taken;
     return changePart(tile, "set", option.key, written);
+  });
+}
+
+/** The tile without the person's own pages it opens that `gone` says are not
+ * there: its tap does what its face does by itself. The very tile when it has
+ * none. The integration does the same (`live_tiles.drop_page`). */
+export function liveWithoutPages(tile: WatchPageTile, gone: (pageId: string) => boolean): WatchPageTile {
+  const live = readLive(tile);
+  const face = live.face === undefined ? undefined : liveFace(live.face);
+  let out = tile;
+  for (const option of face?.set ?? []) {
+    const page = option.kind === "page" ? live.set[option.key] : undefined;
+    if (typeof page !== "string" || page === "" || !gone(page)) continue;
+    for (const key of [option.key, ...Object.keys(option.when ?? {})]) out = changePart(out, "set", key, undefined);
+  }
+  return out;
+}
+
+/** The tile's live tile as it is by itself: the devices picked for it and its
+ * options go, and which live tile it is stays, with the room it is for. */
+export function resetLive(document: WatchPagesDocument, pageId: string, tileId: string): WatchPagesDocument {
+  return editTile(document, pageId, tileId, (tile) => {
+    const needed = new Set((liveTileFace(tile)?.set ?? []).filter((option) => option.needed === true).map((option) => option.key));
+    const kept = Object.fromEntries(Object.entries(readLive(tile).set).filter(([key]) => needed.has(key)));
+    const next = changeLive(changeLive(tile, "with", undefined), "set", Object.keys(kept).length === 0 ? undefined : kept);
+    return sameValue(next[LIVE_KEY], tile[LIVE_KEY]) ? tile : next;
   });
 }
 

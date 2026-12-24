@@ -2579,7 +2579,8 @@
       "player": "Player",
       "speaker": "Speaker in a group",
       "search": "Search bar",
-      "favorites": "Favorites"
+      "favorites": "Favorites",
+      "live": "Live tile"
     },
     "kinds": {
       "light": ["slider"],
@@ -2599,7 +2600,7 @@
       "music_hub": { "slider": "Volume of all" }
     },
     "slider": { "minColumns": 3, "minRows": 3 },
-    "write": "Button removes the key, any other choice writes its value. Both devices read it (TileSliderRules, TileStepRules, TilePlayerRules, TileHubRules). A tile too small for its choice, and one whose entity has no level to set, stays a button. Not offered on a TV media player drawn as a remote."
+    "write": "Button removes the key, any other choice writes its value. Both devices read it (TileSliderRules, TileStepRules, TilePlayerRules, TileHubRules). A tile too small for its choice, and one whose entity has no level to set, stays a button. Not offered on a TV media player drawn as a remote. live is offered first, for every entity a face of live-tiles.json is for, a TV too, with its live object beside it (docs/live_tiles_plan_2026-12.md in the app repo); it is not in kinds, as that table says which."
   },
   "remap": {
     "rule": "remapKnownThemeHex(hex, to): a gradient token is remapped end by end, an end that is not known kept (normalized). #000000 and #FFFFFF stay. A hex in roleByHex maps to the target theme's roleHexes for that role. Else, for each theme in themeOrder, for each list in indexLists, a hex found in that theme's list maps to the target theme's list at the same index, when the two lists are the same length. Else the hex is not known (null) and the caller keeps it. Hexes are compared upper case with a leading #.",

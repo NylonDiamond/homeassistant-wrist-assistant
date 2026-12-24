@@ -35,7 +35,8 @@ const values = (kind: string) => watchTileControlChoices(kind).map((c) => c.valu
 describe("the choices", () => {
   it("are the app's values, on kinds both devices draw, and the key is no iPhone extra", () => {
     const declared = (pageKeys as unknown as { enums: { TileControl: string[] } }).enums.TileControl;
-    const used = new Set(WATCH_TILE_CONTROL_KINDS.flatMap(values));
+    // Which entities can be a live tile is the table of faces' to say.
+    const used = new Set([...WATCH_TILE_CONTROL_KINDS.flatMap(values), "live"]);
     expect([...used].sort()).toEqual([...declared].sort());
     for (const kind of WATCH_TILE_CONTROL_KINDS) expect(tileDevices(kind), kind).toEqual(["watch", "iphone"]);
     expect(Object.hasOwn((tileDevicesTable as { keys: object }).keys, "tileControl")).toBe(false);

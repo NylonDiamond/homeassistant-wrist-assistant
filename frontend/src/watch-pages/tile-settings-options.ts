@@ -8,7 +8,8 @@
 //
 // Plan: app repo docs/pages_in_home_assistant_step3.md ("3c build contract").
 
-import { WATCH_TILE_CONTROL_ABSENT, WATCH_TILE_SLIDER_MIN, watchSliderTarget, watchTileControl, watchTileControlFits, watchTileHasControl } from "./tile-control-model.js";
+import { isLiveTile } from "./live-tiles.js";
+import { WATCH_TILE_CONTROL_ABSENT, WATCH_TILE_SLIDER_MIN, watchSliderTarget, watchTileControl, watchTileControlFits, watchTileControlOffers, watchTileHasControl } from "./tile-control-model.js";
 import {
   type WatchChoice,
   type WatchSlideDirection,
@@ -120,6 +121,7 @@ export type WatchTileSettingsSection =
   // What the tile is under the finger (`tile-control-model.ts`), on both
   // devices.
   | "control"
+  | "live"
   // The task of a kind only the iPhone draws (`phone-tiles-model.ts`): a
   // map's places, a chart's series, a text field's target, a web card's
   // address. Before Icon, titled by the kind, tagged iPhone.
@@ -142,6 +144,7 @@ export const WATCH_TILE_SETTINGS_SECTION_TITLES: Readonly<Record<WatchTileSettin
   size: "Size",
   background: "Background",
   control: "Under your finger",
+  live: "What it shows",
   // Drawn under the key's own title (`WATCH_PHONE_KEY_WORDS`).
   // General copy (`generalCopy`): "Phone" in every home.
   get phone() { return generalCopy("iPhone", "Phone"); },
@@ -181,6 +184,7 @@ export const WATCH_TILE_SECTION_BADGES: Readonly<Record<WatchTileSettingsSection
   action: { color: SECTION_COLOR.tap, icon: "tap" },
   visibility: { color: SECTION_COLOR.visibility, icon: "show" },
   control: { color: SECTION_COLOR.tap, icon: "tap" },
+  live: { color: SECTION_COLOR.content, icon: "content" },
   phone: { color: SECTION_COLOR.content, icon: "phone" },
   phoneExtras: { color: SECTION_COLOR.place, icon: "phone" },
   phoneTile: { color: SECTION_COLOR.content, icon: "phone" },
@@ -265,6 +269,9 @@ export function watchTileSettingsSections(tile: WatchPageTile, states?: WatchSpe
   // and budget) and when it shows are all it has. No Action: only its tap
   // layers run (app repo docs/designer_tile_plan_2026-12.md, "Taps").
   if (kind === "designer") return ["special", "visibility"];
+  // A live tile draws itself and has taps of its own: what it is, what it
+  // shows, its icon and when it shows are all it has.
+  if (isLiveTile(tile)) return [...(watchTileControlOffers(tile, states).length > 0 ? (["control"] as const) : []), "live", "icon", "visibility"];
   const out: WatchTileSettingsSection[] = [];
   if (watchPageLinkTarget(tile) !== undefined) out.push("opens");
   const library = watchLibraryTarget(tileEntityId(tile));
@@ -275,7 +282,7 @@ export function watchTileSettingsSections(tile: WatchPageTile, states?: WatchSpe
   if (watchSpecialTask(tile, states) !== undefined) out.push("special");
   out.push("icon");
   if (watchTileHasStateTask(tile)) out.push("state");
-  if (watchTileHasControl(tile, states)) out.push("control");
+  if (watchTileControlOffers(tile, states).length > 0) out.push("control");
   out.push("text", "border", "action", "visibility", "background");
   return out;
 }
@@ -290,9 +297,10 @@ export function watchTileSettingsSections(tile: WatchPageTile, states?: WatchSpe
  */
 export function watchTileSectionsFor(tile: WatchPageTile, states: WatchSpecialStates | undefined, device: SettingDevice): WatchTileSettingsSection[] {
   const out = watchTileSettingsSections(tile, states);
-  if (watchPhoneKeysOf(tile, states).length === 0) return out;
+  if (watchPhoneKeysOf(tile, states).length === 0 || isLiveTile(tile)) return out;
   if (device === "watch") return [...out, "phoneExtras"];
-  const after = ["control", "state", "special"].map((s) => out.indexOf(s as WatchTileSettingsSection)).find((i) => i >= 0);
+  // A choice that is only the live tile's stands where it is, and moves nothing.
+  const after = [...(watchTileHasControl(tile, states) ? ["control"] : []), "state", "special"].map((s) => out.indexOf(s as WatchTileSettingsSection)).find((i) => i >= 0);
   const at = after !== undefined ? after + 1 : Math.max(0, out.indexOf("icon"));
   return [...out.slice(0, at), "phone", ...out.slice(at)];
 }

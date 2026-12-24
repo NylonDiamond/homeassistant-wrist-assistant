@@ -8,6 +8,8 @@
 
 import { type WatchEditOptions, WATCH_EDITOR_MAX_ROWS, sameWatchId, setWatchTilePlaces, watchPageWithPlaces, watchTileMoveIds } from "./edit.js";
 import { DESIGNER_KIND } from "./designer-budget.js";
+import { liveTileFaceIn } from "./live-home.js";
+import { LIVE_CONTROL } from "./live-tiles.js";
 import { fitsOnScreen } from "./fit-rows.js";
 import type { HassEntityState } from "../ha-api.js";
 import {
@@ -51,12 +53,15 @@ export function pageScreenRows(input: Pick<WatchPagePreviewInput, "screen" | "pa
  * the page's and its kind's looks on it: a slider set for every light makes a
  * light as tall as a slider asks for. */
 function traitsOf(tile: WatchPageTile, id: string, states: Readonly<Record<string, HassEntityState>> | undefined) {
-  const control = watchTileHasControl(tile, states) ? watchTileControl(tile) : "button";
+  const now = watchTileControl(tile);
+  const control = now === LIVE_CONTROL || watchTileHasControl(tile, states) ? now : "button";
+  const live = control === LIVE_CONTROL ? liveTileFaceIn(tile, states)?.id : undefined;
   const group = typeof tile.groupId === "string" && tile.groupId !== "" ? tile.groupId.toUpperCase() : undefined;
   return {
     id,
     kind: tileKind(tileEntityId(tile)),
     ...(control === "button" ? {} : { control }),
+    ...(live === undefined ? {} : { live }),
     ...(group === undefined ? {} : { group }),
   };
 }

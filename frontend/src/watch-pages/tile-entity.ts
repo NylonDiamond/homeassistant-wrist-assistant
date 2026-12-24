@@ -16,6 +16,7 @@
 // refuses by returning the document it was given.
 
 import { findWatchPage } from "./edit.js";
+import { LIVE_CONTROL, LIVE_KEY, type LiveEntity, isLiveTile, liveFirstFace, liveTileFace } from "./live-tiles.js";
 import { type WatchPageTile, type WatchPagesDocument, isJsonObject, isVirtualTileKind, tileEntityId, tileKind } from "./model.js";
 import { editTile, withKey, withOptional, withoutKey } from "./tile-settings-model.js";
 import { sameWatchColor } from "./tile-settings-options.js";
@@ -48,6 +49,7 @@ const KIND_KEYS: ReadonlySet<string> = new Set([
   "automationSkipConditionOverride",
   "calendarSourceColors",
   "decimalPlaces",
+  "live",
   "mediaArtwork",
   "peekDisableAnimation",
   "sensorChart",
@@ -97,6 +99,30 @@ function followCalendar(tile: WatchPageTile, nextId: string, oldId: string): Wat
   return extras.length === 0 ? withoutKey(next, "additionalCalendarEntityIds") : withKey(next, "additionalCalendarEntityIds", extras);
 }
 
+/** A live tile stays one. Of the same kind it keeps its face, its options and
+ * the devices picked for it, but for those of the old device's own (its battery,
+ * its power meter): they are found again by themselves. Of another kind it
+ * starts as that kind's live tile, or as a button where there is none. */
+function followLive(out: WatchPageTile, was: WatchPageTile, sameKind: boolean, next: WatchEntityAdd): WatchPageTile {
+  if (!isLiveTile(was)) return out;
+  if (!sameKind) return liveFirstFace(liveEntityOfAdd(next)) === undefined ? out : withKey(out, "tileControl", LIVE_CONTROL);
+  const live = was[LIVE_KEY];
+  if (!isJsonObject(live) || !isJsonObject(live.with)) return out;
+  const face = liveTileFace(was, liveEntityOfAdd(next));
+  const own = new Set((face?.with ?? []).filter((role) => role.find.includes("device")).map((role) => role.role));
+  const picked = Object.fromEntries(Object.entries(live.with).filter(([role]) => !own.has(role)));
+  const rest = withOptional(live, "with", Object.keys(picked).length === 0 ? undefined : picked);
+  return withOptional(out, LIVE_KEY, Object.keys(rest).length === 0 ? undefined : rest);
+}
+
+function liveEntityOfAdd(add: WatchEntityAdd): LiveEntity {
+  return {
+    entity_id: add.entityId,
+    ...(add.state === undefined ? {} : { state: add.state }),
+    attributes: { ...add.attributes, ...(add.friendlyName === undefined ? {} : { friendly_name: add.friendlyName }) },
+  };
+}
+
 /**
  * Point a tile at `next`, `old` being what Home Assistant says of the entity it
  * shows now (`watchEntityAddFromHass`). Refused for a tile of one of the app's
@@ -127,6 +153,7 @@ export function setWatchTileEntity(
     const after = watchEntityDefaults(next, page);
     if (typeof tile.icon === "string" && tile.icon === before.icon) out = withOptional(out, "icon", after.icon);
     if (before.color !== undefined && sameWatchColor(tile.color, before.color)) out = withOptional(out, "color", after.color);
+    out = followLive(out, tile, sameKind, next);
     return sameKind && tileKind(nextId) === "calendar" ? followCalendar(out, nextId, oldId) : out;
   });
 }

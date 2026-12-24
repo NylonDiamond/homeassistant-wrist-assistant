@@ -381,7 +381,7 @@ describe("the inspector's groups", () => {
     expect(of("look")).toEqual(["removed", "header", "color", "icon", "iconColor", "arrange"]);
     expect(of("on")).toEqual(["text", "state", "iconLook", "glow", "whenOff"]);
     expect(of("back")).toEqual(["background", "border"]);
-    expect(of("kind")).toEqual(["phoneTile", "special", "control", "phone", "target", "opens", "request", "phoneExtras"]);
+    expect(of("kind")).toEqual(["phoneTile", "special", "control", "live", "phone", "target", "opens", "request", "phoneExtras"]);
     expect(of("slide")).toEqual(["action"]);
     expect([...TILE_KIND_PARTS]).toEqual(of("kind"));
     expect(TILE_INSPECTOR_GROUPS).toEqual(["top", "look", "on", "back", "kind", "slide"]);

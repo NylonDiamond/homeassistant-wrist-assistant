@@ -1,0 +1,22 @@
+{
+  "name": "live add has the first size of its face",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    { "id": "room", "kind": "live", "control": "live", "live": "room", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 5 }
+  ],
+  "move": {
+    "do": "add",
+    "tile": { "id": "n", "kind": "light", "control": "live", "live": "light" },
+    "at": "end"
+  },
+  "expected": {
+    "how": "line",
+    "places": {
+      "room": { "col": 0, "row": 0, "colSpan": 12, "rowSpan": 5 },
+      "n": { "col": 0, "row": 5, "colSpan": 6, "rowSpan": 6 }
+    },
+    "changed": ["n"]
+  }
+}

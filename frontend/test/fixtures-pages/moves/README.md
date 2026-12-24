@@ -23,6 +23,7 @@ One case to a file. `many/many.json` is a list of 240 rolled ones in the same sh
 ```
 
 - `rows`: what the real screen shows. `one`: the page is one screen. `tiles`: in the page's order.
+- `live`: for a live tile, the id of the face it is drawn as.
 - `kind`: the entity id before its dot (`divider` is a header). `control`: what the tile is under the
   finger after the app's own checks, absent for a button.
 - `places`: every tile after the move. `changed`: the ids whose place is another, in page order, an
@@ -101,6 +102,13 @@ are no row mates, and a locked tile has only itself.
 | `weight` | how much height it wants: the row with the least height for its weight grows first |
 | `minCols`, `snug` | narrowest at all, and narrowest it stays when a neighbor grows |
 | `perRow` | most of its kind beside each other when a new one is added |
+
+A tile with `live` (the face it is drawn as, `control` `live`) has the sizes of that face in
+`live-tiles.json`, for the page's device: with `first` its first size, `low` the least height and `narrow` the
+least width among its `least`, `cols` and `rows` and `short` are `first`, `min` and `give` and `hard` are `low`,
+`max` is `max(first height, low) + 2`, `weight` is five times the first height, `minCols` and `snug` are
+`narrow`, `perRow` is `floor(12 / first width)`. It **works** at a size at least as wide and as high as one of
+its `least`. A `live` that is no face of the table is not read.
 
 Name of a tile's sizes: `kindControls["<kind>.<control>"]`, else `controls[control]`, else `kinds[kind]`, else `button`.
 

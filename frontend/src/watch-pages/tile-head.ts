@@ -76,6 +76,7 @@ export const TILE_HEAD_PART_OF: Readonly<Record<TileInspectorPart, TileHeadPart>
   target: "tile",
   opens: "tile",
   request: "tile",
+  live: "tile",
   action: "tile",
   tap: "tile",
 };

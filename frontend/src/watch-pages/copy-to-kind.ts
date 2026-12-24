@@ -18,7 +18,8 @@ import type { LibraryStore } from "../library/store.js";
 import { type LinkDevice, joinWords, kindWord } from "./devices.js";
 import { placeNewWatchTile, sameWatchId, withNewTileIds } from "./edit.js";
 import { type WatchPage, type WatchPageTile, isJsonObject, tileDrawsOn, tileEntityId, tileGeometry, tileKind, tileKindLabel, tileLabel, tileTarget, watchPageId, watchPageTiles } from "./model.js";
-import { moveControlWorks, moveNewSize } from "./page-moves.js";
+import { liveTileFace, liveWithoutPages } from "./live-tiles.js";
+import { moveNewSize, moveTileWorks } from "./page-moves.js";
 import { keepTileLook, resolveTileStyles } from "./page-styles.js";
 import type { WatchPagesNote } from "./save-note.js";
 import { watchTileControl } from "./tile-control-model.js";
@@ -75,18 +76,23 @@ const ANY_SIZE: ReadonlySet<string> = new Set(["divider", "spacer", "designer"])
 /** The size a copied tile gets: its own, or the nearest larger one it needs
  * to be readable and to be drawn as what it is (`_grown` in `library.py`).
  * `drawn` is the tile with its page's looks in it. */
-export function copiedTileSize(drawn: WatchPageTile, colSpan: number, rowSpan: number): { colSpan: number; rowSpan: number } {
+export function copiedTileSize(drawn: WatchPageTile, colSpan: number, rowSpan: number, kind: DeviceKind): { colSpan: number; rowSpan: number } {
   if (ANY_SIZE.has(tileKind(tileEntityId(drawn)))) return { colSpan, rowSpan };
   const cols = Math.max(colSpan, 2);
   const rows = Math.max(rowSpan, 2);
   const control = typeof drawn.tileControl === "string" ? drawn.tileControl : undefined;
-  if (moveControlWorks(control, cols, rows)) return { colSpan: cols, rowSpan: rows };
-  // Five rows and the full width hold every one of them. Of two equal ones
-  // the narrower wins: it pushes nothing at its side down.
+  // A live tile needs what its face needs on that kind of device.
+  const face = liveTileFace(drawn);
+  const is = { ...(control === undefined ? {} : { control }), ...(face === undefined ? {} : { live: face.id }) };
+  if (moveTileWorks(is, kind, cols, rows)) return { colSpan: cols, rowSpan: rows };
+  // Five rows and the full width hold every control but a live tile's face,
+  // which has the tallest of its least sizes. Of two equal ones the narrower
+  // wins: it pushes nothing at its side down.
+  const tallest = face === undefined ? 5 : Math.max(...face.size[kind].least.map(([, r]) => r));
   let best: { colSpan: number; rowSpan: number } | undefined;
   for (let c = cols; c <= COLUMNS; c++) {
-    for (let r = rows; r <= Math.max(rows, 5); r++) {
-      if (!moveControlWorks(control, c, r)) continue;
+    for (let r = rows; r <= Math.max(rows, tallest); r++) {
+      if (!moveTileWorks(is, kind, c, r)) continue;
       if (best === undefined || c * r < best.colSpan * best.rowSpan) best = { colSpan: c, rowSpan: r };
     }
   }
@@ -103,11 +109,11 @@ function meets(a: Place, b: Place): boolean {
  * for what it is drawn as (`copiedTileSize`); one that then lies on another
  * goes down until it is free, the rows no tile is on close, and the list is
  * in reading order. */
-function laidOut(tiles: readonly WatchPageTile[], page: WatchPage): WatchPageTile[] {
+function laidOut(tiles: readonly WatchPageTile[], page: WatchPage, kind: DeviceKind): WatchPageTile[] {
   const inOrder = <T extends { place: Place }>(list: T[]): T[] => list.sort((a, b) => a.place.row - b.place.row || a.place.col - b.place.col);
   const placed: { place: Place; tile: WatchPageTile }[] = [];
   for (const { place, tile } of inOrder(tiles.map((tile) => ({ place: { ...tileGeometry(tile) } as Place, tile })))) {
-    Object.assign(place, copiedTileSize(resolveTileStyles(tile, page), place.colSpan, place.rowSpan));
+    Object.assign(place, copiedTileSize(resolveTileStyles(tile, page), place.colSpan, place.rowSpan, kind));
     place.col = Math.max(0, Math.min(place.col, COLUMNS - place.colSpan));
     for (;;) {
       const under = placed.filter((other) => meets(other.place, place));
@@ -138,6 +144,12 @@ function leftOutWhy(tile: WatchPageTile, kind: DeviceKind, options: OtherKindOpt
   return options.hasPage?.(opens) === false ? "page" : undefined;
 }
 
+/** A live tile that opens a page the other kind lacks stays, and its tap does
+ * what the tile does by itself. */
+function withoutLostPages(tile: WatchPageTile, options: OtherKindOptions, ownId?: string): WatchPageTile {
+  return liveWithoutPages(tile, (id) => options.hasPage?.(id) === false && !(ownId !== undefined && sameId(id, ownId)));
+}
+
 /** A tile in the lines: its name, else what kind of tile it is. */
 function nameOfTile(tile: WatchPageTile, options: OtherKindOptions): string {
   const name = (options.nameOf ?? ((t: WatchPageTile) => tileLabel(t)))(tile).trim();
@@ -153,10 +165,10 @@ export function pageForOtherKind(page: WatchPage, kind: DeviceKind, options: Oth
   const stay: WatchPageTile[] = [];
   for (const tile of watchPageTiles(page)) {
     const why = leftOutWhy(tile, kind, options, watchPageId(page));
-    if (why === undefined) stay.push(tile);
+    if (why === undefined) stay.push(withoutLostPages(tile, options, watchPageId(page)));
     else leftOut.push({ name: nameOfTile(tile, options), why });
   }
-  return { page: { ...page, items: laidOut(stay, page) }, leftOut };
+  return { page: { ...page, items: laidOut(stay, page, kind) }, leftOut };
 }
 
 // ── the dialog's form: a page ────────────────────────────────────────────
@@ -263,17 +275,22 @@ export function copyTilesToPage(source: WatchPage, tileIds: readonly string[], t
       continue;
     }
     const { groupId: _group, ...drawn } = resolveTileStyles(tile, source);
-    const copy = withNewTileIds({ ...drawn, ...sizeThere(drawn as WatchPageTile, kind) } as WatchPageTile);
+    const copy = withNewTileIds({ ...withoutLostPages(drawn as WatchPageTile, options), ...sizeThere(drawn as WatchPageTile, kind) } as WatchPageTile);
     out.page = placeNewWatchTile(out.page, keepTileLook(copy, out.page), true);
     out.added.push(String(copy.id));
   }
   return out;
 }
 
+function liveTrait(tile: WatchPageTile): { live?: string } {
+  const face = liveTileFace(tile);
+  return face === undefined ? {} : { live: face.id };
+}
+
 function sizeThere(drawn: WatchPageTile, kind: DeviceKind): { colSpan: number; rowSpan: number } {
   const g = tileGeometry(drawn);
   const name = tileKind(tileEntityId(drawn));
-  return ANY_SIZE.has(name) ? { colSpan: g.colSpan, rowSpan: g.rowSpan } : moveNewSize({ id: "", kind: name, control: watchTileControl(drawn) }, kind);
+  return ANY_SIZE.has(name) ? { colSpan: g.colSpan, rowSpan: g.rowSpan } : moveNewSize({ id: "", kind: name, control: watchTileControl(drawn), ...liveTrait(drawn) }, kind);
 }
 
 /** A page the tiles can go to, as the dialog lists it. */

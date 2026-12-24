@@ -33,7 +33,9 @@
 //
 // Plan: app repo docs/pages_in_home_assistant_step3.md ("3c build contract").
 
-import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl, watchTileControlChoices } from "./tile-control-model.js";
+import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl, watchTileControlOffers } from "./tile-control-model.js";
+import { hostLiveFace, liveControlHelp, renderLive, withLiveControl } from "./live-settings.js";
+import { LIVE_CONTROL, isLiveTile, readLive, resetLive } from "./live-tiles.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import type { EntityRef } from "../model.js";
@@ -1056,6 +1058,10 @@ export function watchTileSectionChanged(host: TileSettingsHost, section: WatchTi
       return taskModified(host, section);
     case "control":
       return watchTileControl(tile) !== WATCH_TILE_CONTROL_ABSENT;
+    case "live": {
+      const live = readLive(tile);
+      return Object.keys(live.with).length > 0 || Object.keys(live.set).some((key) => key !== "area");
+    }
     case "phone":
     case "phoneExtras":
       return watchPhoneKeysOf(tile, host.hass.states).some((key) => watchPhoneKeyChanged(tile, key));
@@ -1139,6 +1145,7 @@ export const TILE_INSPECTOR_PARTS: readonly (readonly [TileInspectorPart, TileIn
   ["phoneTile", "kind"],
   ["special", "kind"],
   ["control", "kind"],
+  ["live", "kind"],
   ["phone", "kind"],
   ["target", "kind"],
   ["opens", "kind"],
@@ -1149,7 +1156,7 @@ export const TILE_INSPECTOR_PARTS: readonly (readonly [TileInspectorPart, TileIn
 
 /** The parts that are the tile's own kind's, drawn together as one card
  * titled by the kind (`renderKindCard`). */
-export const TILE_KIND_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["phoneTile", "special", "control", "phone", "target", "opens", "request", "phoneExtras"]);
+export const TILE_KIND_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["phoneTile", "special", "control", "live", "phone", "target", "opens", "request", "phoneExtras"]);
 
 /** Each group's title. The top card has none, and the kind's card is titled
  * by the kind (`kindCardTitle`). */
@@ -1183,7 +1190,11 @@ const PART_TITLES: Readonly<Partial<Record<TileInspectorPart, string>>> = {
  * only where the caller hands its rows in (`renderTileInspector`). */
 export function tileInspectorParts(host: TileSettingsHost): { group: TileInspectorGroup; parts: TileInspectorPart[] }[] {
   const sections = tileInspectorSections(host);
+  // A live tile draws in the colors of what it shows: of the look it has its
+  // icon alone.
+  const live = isLiveTile(host.tile);
   const has = (part: TileInspectorPart): boolean => {
+    if (live && part !== "icon" && ICON_PARTS.has(part)) return false;
     switch (part) {
       case "color":
       case "icon":
@@ -1495,6 +1506,8 @@ export function watchTileInspectorPartReset(host: TileSettingsHost, part: TileIn
       return (d) => setWatchTileShowAlways(d, pageId, tileId);
     case "control":
       return (d) => setWatchTileControl(d, pageId, tileId, WATCH_TILE_CONTROL_ABSENT);
+    case "live":
+      return (d) => resetLive(d, pageId, tileId);
     case "state":
     case "border":
     case "background":
@@ -2094,8 +2107,10 @@ export function sectionSummary(host: TileSettingsHost, section: WatchTileSetting
       return showTileSummary(host);
     case "control": {
       const control = watchTileControl(tile);
-      return control === WATCH_TILE_CONTROL_ABSENT ? "" : watchTileControlChoices(tileKind(tileEntityId(tile))).find((c) => c.value === control)?.label ?? "";
+      return control === WATCH_TILE_CONTROL_ABSENT ? "" : watchTileControlOffers(tile, host.hass.states).find((c) => c.value === control)?.label ?? "";
     }
+    case "live":
+      return hostLiveFace(host)?.name ?? "";
     case "phone":
       return watchPhoneKeysOf(tile, host.hass.states).map((key) => watchPhoneKeySummary(tile, key)).filter((s) => s !== "").join(", ");
     case "phoneExtras":
@@ -2156,6 +2171,8 @@ function sectionBody(host: TileSettingsHost, section: WatchTileSettingsSection):
       return renderBackground(host);
     case "control":
       return renderControl(host);
+    case "live":
+      return renderLive(host);
     case "phone":
       return renderPhoneKeys(host, false);
     case "phoneExtras":
@@ -2170,23 +2187,23 @@ function sectionBody(host: TileSettingsHost, section: WatchTileSettingsSection):
 
 // ── what the tile is under the finger ───────────────────────────────────
 
-/** Button, slider, two buttons or a music tile: buttons for two or three
+/** Its live tile, a button, a slider, two buttons or a music tile: buttons for two or three
  * choices, a menu for more, and why a tile stays a button. */
 function renderControl(host: TileSettingsHost): TemplateResult {
   const tile = host.tile;
   const kind = tileKind(tileEntityId(tile));
   const control = watchTileControl(tile);
-  const choices = watchTileControlChoices(kind);
+  const choices = watchTileControlOffers(tile, host.hass.states);
   const mixed = pickedMixed(host, watchTileControl);
-  const pick = (value: string) => commit(host, "tileControl", (d) => setWatchTileControl(d, host.pageId, host.tileId, value));
-  const note = isAndroidPlatform(host.platform)
+  const pick = (value: string) => commit(host, "tileControl", (d) => (value === LIVE_CONTROL ? withLiveControl(host, d) : setWatchTileControl(d, host.pageId, host.tileId, value)));
+  const note = control === LIVE_CONTROL ? undefined : isAndroidPlatform(host.platform)
     ? "The Android app draws this tile as a button for now."
     : watchTileControlNote(tile, host.hass.states[tileEntityId(tile)]);
   const title = "Works as";
   return html`${choices.length <= 3
     ? mixedRow(mixed, segField(title, mixed ? "" : control, choices.map((c) => [c.value, c.label] as [string, string]), pick, mixed || host.styles !== undefined ? {} : { def: WATCH_TILE_CONTROL_ABSENT }))
     : menuField(title, mixedMenu(watchChoiceMenu(choices, control), mixed), pick)}
-    ${mixed ? nothing : html`<div class="hint ts-under">${watchTileControlHelp(kind, control)}</div>`}
+    ${mixed ? nothing : html`<div class="hint ts-under">${control === LIVE_CONTROL ? liveControlHelp(hostLiveFace(host)) : watchTileControlHelp(kind, control)}</div>`}
     ${note === undefined || mixed ? nothing : html`<div class="hint warn ts-under" role="status">${note}</div>`}`;
 }
 

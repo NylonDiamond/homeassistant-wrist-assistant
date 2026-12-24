@@ -20,6 +20,7 @@ import pageKeys from "./page-keys.json";
 import units from "./page-list-units.json";
 import { type JsonObject, type WatchPagesDocument, isJsonObject } from "./model.js";
 import { designerTileProblems } from "./designer-budget.js";
+import { liveTileProblems } from "./live-limits.js";
 import { tileGlowProblems } from "./tile-glow.js";
 
 /** The key of the page list at the top of the document. */
@@ -1281,6 +1282,7 @@ export function checkWatchPagesValues(document: unknown): string[] {
       // A Designer tile's design within its caps (designer-budget.ts), which
       // Home Assistant checks too: over them is refused, never cut.
       for (const problem of designerTileProblems(tile)) problems.push(`${where}: ${problem}`);
+      for (const problem of liveTileProblems(tile)) problems.push(`${where}: ${problem}`);
     });
   });
   return problems;

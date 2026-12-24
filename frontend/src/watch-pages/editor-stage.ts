@@ -64,7 +64,7 @@ import { TILE_HEAD_BOX_PARTS, tileHeadPartRects } from "./tile-head.js";
 import { watchTriedTile, watchTryLabel } from "./picture-choice.js";
 import { watchPageTryLabel } from "./page-settings.js";
 import { WATCH_ADD_MAYBE_KEY } from "./add-tile-list.js";
-import { GONE_WORDS, entityGone, goneTileIds, renderGoneLine } from "./gone-tiles.js";
+import { GONE_WORDS, goneTileIds, renderGoneLine, tileGone } from "./gone-tiles.js";
 import { readSmartConfig } from "./smart-model.js";
 import { smartSelectedRuleIndex } from "./smart-settings.js";
 import {
@@ -834,7 +834,7 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
   // Live preview every tile is drawn on, so none is.
   const hiddenBy = input.stateMode === "live" && input.states !== undefined ? stageHiddenReason(tile, input.states, input.templates) : undefined;
   // Home Assistant does not have its device any more, which comes first.
-  const gone = entityGone(host.hass, tileEntityId(tile));
+  const gone = tileGone(host.hass, tile) !== undefined;
   const tag = gone ? html`<span class="pe-hid-tag pe-gone-tag">${GONE_WORDS.tag}</span>` : hiddenBy === undefined ? nothing : html`<span class="pe-hid-tag">${stageHiddenText(hiddenBy)}</span>`;
   // A spacer draws next to nothing on the watch: a dashed outline and its
   // word show where it is.

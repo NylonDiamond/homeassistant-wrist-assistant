@@ -12,6 +12,7 @@ import type { HassEntityState } from "../ha-api.js";
 import { watchMusicHubSpeakerIds } from "./app-model.js";
 import { REMOVE, setKey } from "./tile-settings-model.js";
 import { isWatchTvRemote, type WatchSpecialStates } from "./special-model.js";
+import { LIVE_CONTROL, LIVE_FACES, isLiveEntityId, isLiveTile, liveFacesFor } from "./live-tiles.js";
 import { type WatchPageTile, type WatchPagesDocument, tileEntityId, tileKind } from "./model.js";
 
 /** One choice of the card, with the words for it on this kind. */
@@ -46,6 +47,30 @@ export function watchTileControlChoices(kind: string): readonly WatchTileControl
   return [CONTROL.absent, ...CONTROL.kinds[kind]!].map((value) => ({ value, label: own[value] ?? CONTROL.labels[value] ?? value }));
 }
 
+/** The kinds of entity a live tile is for, by the table of faces. */
+const LIVE_DOMAINS: ReadonlySet<string> = new Set(LIVE_FACES.flatMap((face) => face.fits.flatMap((fit) => fit.domains ?? [])));
+
+/** Whether a tile of this entity can be a live tile. The kind alone says it:
+ * which faces it has is `liveFacesFor`. */
+export function watchTileCanBeLive(entityId: string): boolean {
+  return isLiveEntityId(entityId) || LIVE_DOMAINS.has(tileKind(entityId));
+}
+
+/** What "Works as" offers this tile: its live tile first, then what its kind
+ * can be. None for a tile with one way only: a live tile with no entity, and
+ * a kind with neither. */
+export function watchTileControlOffers(tile: WatchPageTile, states?: WatchSpecialStates): readonly WatchTileControlChoice[] {
+  const entityId = tileEntityId(tile);
+  if (isLiveEntityId(entityId)) return [];
+  const others = watchTileHasControl(tile, states) ? watchTileControlChoices(tileKind(entityId)) : [];
+  // A sensor of words has no live tile, though its kind has.
+  const entity = states !== undefined && Object.hasOwn(states, entityId) ? states[entityId] : undefined;
+  const fits = entity === undefined ? watchTileCanBeLive(entityId)
+    : liveFacesFor({ entity_id: entityId, state: String(entity.state ?? ""), attributes: entity.attributes ?? {} }).length > 0;
+  if (!fits && !isLiveTile(tile)) return others;
+  return [{ value: LIVE_CONTROL, label: CONTROL.labels[LIVE_CONTROL]! }, ...(others.length > 0 ? others : [{ value: CONTROL.absent, label: CONTROL.labels[CONTROL.absent]! }])];
+}
+
 /** Whether the tile has the card: a TV drawn as a remote has none. */
 export function watchTileHasControl(tile: WatchPageTile, states?: WatchSpecialStates): boolean {
   const entityId = tileEntityId(tile);
@@ -53,17 +78,21 @@ export function watchTileHasControl(tile: WatchPageTile, states?: WatchSpecialSt
 }
 
 /** What the tile is: the stored choice, else button. A value its kind does
- * not offer reads as button, as the apps read it. */
+ * not offer reads as button, as the apps read it. Whether a live tile has the
+ * room and the face to be drawn as one is `liveFaceShown` in live-still.ts. */
 export function watchTileControl(tile: WatchPageTile): string {
   const stored = tile.tileControl;
+  if (isLiveTile(tile)) return watchTileCanBeLive(tileEntityId(tile)) ? LIVE_CONTROL : CONTROL.absent;
   return typeof stored === "string" && watchTileControlChoices(tileKind(tileEntityId(tile))).some((c) => c.value === stored) ? stored : CONTROL.absent;
 }
 
 /** Writes the choice, or removes the key for Button. A value the tile's kind
- * does not offer is refused. */
+ * does not offer is refused. A live tile is made with `setLiveFace`; going back
+ * from one keeps its `live` object, so the way back loses nothing. */
 export function setWatchTileControl(document: WatchPagesDocument, pageId: string, tileId: string, control: string): WatchPagesDocument {
   return setKey(document, pageId, tileId, CONTROL.key, (tile) =>
-    (watchTileControlChoices(tileKind(tileEntityId(tile))).some((c) => c.value === control) ? (control === CONTROL.absent ? REMOVE : control) : undefined));
+    (control === LIVE_CONTROL ? (watchTileCanBeLive(tileEntityId(tile)) ? LIVE_CONTROL : undefined)
+      : watchTileControlChoices(tileKind(tileEntityId(tile))).some((c) => c.value === control) || (control === CONTROL.absent && watchTileCanBeLive(tileEntityId(tile))) ? (control === CONTROL.absent ? REMOVE : control) : undefined));
 }
 
 // ── how big ──────────────────────────────────────────────────────────────

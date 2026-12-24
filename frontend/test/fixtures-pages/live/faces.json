@@ -1,0 +1,699 @@
+{
+ "note": "Which live tiles an entity has, its first one in front. Read by test/live-tiles-base.test.ts and by tests/test_live_tiles.py in the integration. found: the roles something on its device fills. first empty: none to start as.",
+ "cases": [
+  {
+   "entity": {
+    "entity_id": "light.sofa"
+   },
+   "first": "light",
+   "faces": [
+    "light"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "light.sofa",
+    "state": "on",
+    "attributes": {}
+   },
+   "first": "light",
+   "faces": [
+    "light"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "lock.front",
+    "state": "locked",
+    "attributes": {}
+   },
+   "first": "lock",
+   "faces": [
+    "lock"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "cover.garage",
+    "state": "closed",
+    "attributes": {
+     "device_class": "garage"
+    }
+   },
+   "first": "lock",
+   "faces": [
+    "lock"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "cover.gate",
+    "state": "open",
+    "attributes": {
+     "device_class": "gate"
+    }
+   },
+   "first": "lock",
+   "faces": [
+    "lock"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "cover.blind",
+    "state": "open",
+    "attributes": {
+     "device_class": "blind"
+    }
+   },
+   "first": "shade",
+   "faces": [
+    "shade"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "cover.plain",
+    "state": "open",
+    "attributes": {}
+   },
+   "first": "shade",
+   "faces": [
+    "shade"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "cover.offline"
+   },
+   "first": "shade",
+   "faces": [
+    "shade"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "scene.movie",
+    "state": "unknown",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": [
+    "scenes"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "climate.hall",
+    "state": "heat",
+    "attributes": {}
+   },
+   "first": "climate",
+   "faces": [
+    "climate",
+    "climode",
+    "cabin"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "fan.office",
+    "state": "on",
+    "attributes": {}
+   },
+   "first": "fan",
+   "faces": [
+    "fan"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "number.desk",
+    "state": "29",
+    "attributes": {
+     "min": 20,
+     "max": 50
+    }
+   },
+   "first": "number",
+   "faces": [
+    "number",
+    "sensor"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "input_number.level",
+    "state": "4",
+    "attributes": {}
+   },
+   "first": "number",
+   "faces": [
+    "number",
+    "sensor"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "media_player.sonos",
+    "state": "playing",
+    "attributes": {
+     "supported_features": 4
+    }
+   },
+   "first": "",
+   "faces": [
+    "number",
+    "tv"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "media_player.tv",
+    "state": "on",
+    "attributes": {
+     "device_class": "tv",
+     "supported_features": 2052
+    }
+   },
+   "first": "tv",
+   "faces": [
+    "tv",
+    "number",
+    "keys",
+    "apps"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "media_player.tv_plain",
+    "state": "on",
+    "attributes": {
+     "device_class": "tv"
+    }
+   },
+   "first": "tv",
+   "faces": [
+    "tv",
+    "keys"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "select.mode",
+    "state": "eco",
+    "attributes": {}
+   },
+   "first": "select",
+   "faces": [
+    "select"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "input_select.mode",
+    "state": "a",
+    "attributes": {}
+   },
+   "first": "select",
+   "faces": [
+    "select"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "humidifier.bed",
+    "state": "on",
+    "attributes": {}
+   },
+   "first": "humid",
+   "faces": [
+    "humid"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "water_heater.tank",
+    "state": "eco",
+    "attributes": {}
+   },
+   "first": "heater",
+   "faces": [
+    "heater"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "valve.garden",
+    "state": "closed",
+    "attributes": {
+     "device_class": "water"
+    }
+   },
+   "first": "valve",
+   "faces": [
+    "valve"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "valve.gas",
+    "state": "closed",
+    "attributes": {
+     "device_class": "gas"
+    }
+   },
+   "first": "",
+   "faces": []
+  },
+  {
+   "entity": {
+    "entity_id": "valve.plain",
+    "state": "closed",
+    "attributes": {}
+   },
+   "first": "valve",
+   "faces": [
+    "valve"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "switch.outlet",
+    "state": "on",
+    "attributes": {
+     "device_class": "outlet"
+    }
+   },
+   "first": "plug",
+   "faces": [
+    "plug",
+    "valve",
+    "cabin"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "switch.coffee",
+    "state": "on",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": [
+    "valve",
+    "plug",
+    "cabin"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "switch.coffee",
+    "state": "on",
+    "attributes": {}
+   },
+   "found": [
+    "power"
+   ],
+   "first": "plug",
+   "faces": [
+    "plug",
+    "valve",
+    "appliance",
+    "cabin"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "input_boolean.guest",
+    "state": "on",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": [
+    "plug"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "vacuum.robo",
+    "state": "docked",
+    "attributes": {}
+   },
+   "first": "vacuum",
+   "faces": [
+    "vacuum"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "lawn_mower.moe",
+    "state": "mowing",
+    "attributes": {}
+   },
+   "first": "vacuum",
+   "faces": [
+    "vacuum"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "camera.door",
+    "state": "idle",
+    "attributes": {}
+   },
+   "first": "camera",
+   "faces": [
+    "camera",
+    "camact",
+    "camlog"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "weather.home",
+    "state": "sunny",
+    "attributes": {}
+   },
+   "first": "weather",
+   "faces": [
+    "weather"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.co2",
+    "state": "640",
+    "attributes": {
+     "device_class": "carbon_dioxide",
+     "unit_of_measurement": "ppm"
+    }
+   },
+   "first": "sensor",
+   "faces": [
+    "sensor"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.power",
+    "state": "12",
+    "attributes": {
+     "device_class": "power",
+     "unit_of_measurement": "W"
+    }
+   },
+   "first": "",
+   "faces": [
+    "sensor"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.energy",
+    "state": "3.1",
+    "attributes": {
+     "device_class": "energy",
+     "unit_of_measurement": "kWh"
+    }
+   },
+   "first": "",
+   "faces": [
+    "sensor",
+    "daychart"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.words",
+    "state": "hello",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": []
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.number",
+    "state": "12",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": [
+    "sensor"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.washer_status",
+    "state": "running",
+    "attributes": {
+     "friendly_name": "Washer Status"
+    }
+   },
+   "first": "",
+   "faces": [
+    "appliance"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.dishwasher_job",
+    "state": "idle",
+    "attributes": {
+     "friendly_name": "Dishwasher job"
+    }
+   },
+   "first": "",
+   "faces": [
+    "appliance"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.left",
+    "state": "20",
+    "attributes": {
+     "device_class": "duration"
+    }
+   },
+   "first": "",
+   "faces": [
+    "sensor",
+    "appliance"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.car_battery",
+    "state": "80",
+    "attributes": {
+     "device_class": "battery"
+    }
+   },
+   "first": "sensor",
+   "faces": [
+    "sensor",
+    "car"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "calendar.family",
+    "state": "off",
+    "attributes": {}
+   },
+   "first": "calendar",
+   "faces": [
+    "calendar"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "person.alex",
+    "state": "home",
+    "attributes": {}
+   },
+   "first": "person",
+   "faces": [
+    "person",
+    "map"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "device_tracker.phone",
+    "state": "home",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": [
+    "person",
+    "map",
+    "car"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "zone.home",
+    "state": "1",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": [
+    "map"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "binary_sensor.door",
+    "state": "on",
+    "attributes": {
+     "device_class": "door"
+    }
+   },
+   "first": "opening",
+   "faces": [
+    "opening"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "binary_sensor.leak",
+    "state": "off",
+    "attributes": {
+     "device_class": "moisture"
+    }
+   },
+   "first": "opening",
+   "faces": [
+    "opening"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "binary_sensor.smoke",
+    "state": "off",
+    "attributes": {
+     "device_class": "smoke"
+    }
+   },
+   "first": "",
+   "faces": []
+  },
+  {
+   "entity": {
+    "entity_id": "binary_sensor.washer",
+    "state": "on",
+    "attributes": {
+     "device_class": "running"
+    }
+   },
+   "first": "",
+   "faces": [
+    "appliance"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "alarm_control_panel.home",
+    "state": "disarmed",
+    "attributes": {}
+   },
+   "first": "alarm",
+   "faces": [
+    "alarm"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "house.leaving"
+   },
+   "first": "house",
+   "faces": [
+    "house"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "timer.eggs",
+    "state": "idle",
+    "attributes": {}
+   },
+   "first": "timer",
+   "faces": [
+    "timer"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "todo.shopping",
+    "state": "4",
+    "attributes": {}
+   },
+   "first": "todo",
+   "faces": [
+    "todo"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "remote.tv",
+    "state": "on",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": [
+    "keys"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "live.C3A0E000-0000-4000-8000-000000000001"
+   },
+   "first": "",
+   "faces": [
+    "room",
+    "scenes",
+    "camera",
+    "temps",
+    "energy",
+    "usebar",
+    "daychart",
+    "map",
+    "still",
+    "routine",
+    "car",
+    "head"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "siren.hall",
+    "state": "off",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": []
+  },
+  {
+   "entity": {
+    "entity_id": "music_hub.C3A0E000-0000-4000-8000-000000000001"
+   },
+   "first": "",
+   "faces": []
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.CAPS_Name",
+    "state": "5",
+    "attributes": {
+     "device_class": " Temperature "
+    }
+   },
+   "first": "sensor",
+   "faces": [
+    "sensor"
+   ]
+  }
+ ]
+}

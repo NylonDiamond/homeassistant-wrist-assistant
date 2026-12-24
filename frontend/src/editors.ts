@@ -1447,7 +1447,7 @@ let lastEntityResults: { choices: EntityChoice[]; query: string; numeric: boolea
  * query moved. Comparing costs one pass over the states, where building
  * costs that and a sort.
  */
-function entityResults(hass: HassLike, domain: string | readonly string[] | undefined, query: string, numeric: boolean): EntityChoice[] {
+function entityResults(hass: HassLike, domain: string | readonly string[] | undefined, query: string, numeric: boolean, accept?: (entityId: string) => boolean): EntityChoice[] {
   const states = hass.states ?? {};
   const domainKey = domain === undefined ? "\u0000" : typeof domain === "string" ? domain : domain.join(",");
   const registries = [hass.entities, hass.devices, hass.areas];
@@ -1469,6 +1469,8 @@ function entityResults(hass: HassLike, domain: string | readonly string[] | unde
     sameEntries(last.values, values);
   const choices = same ? last.choices : entityChoices(states, domain, areaLookup(hass));
   if (!same) lastEntityPool = { domainKey, registries, ids, names, values, choices };
+  // A field with a rule of its own: from the same pool, and not held on to.
+  if (accept !== undefined) return searchEntities(choices.filter((choice) => accept(choice.entityId)), query, ENTITY_RESULT_LIMIT, numeric ? looksNumeric : undefined);
   const ranked = lastEntityResults;
   if (ranked !== undefined && ranked.choices === choices && ranked.query === query && ranked.numeric === numeric) return ranked.results;
   const results = searchEntities(choices, query, ENTITY_RESULT_LIMIT, numeric ? looksNumeric : undefined);
@@ -1620,6 +1622,9 @@ export interface EntityFieldOptions {
   /** Only offer this domain, or these domains, in the list (the id can still
    * be typed). */
   domain?: string | readonly string[];
+  /** Of those, only the ones this says yes to are listed (any id can still be
+   * typed). */
+  accept?: (entityId: string) => boolean;
   /** For rows that are already tight. Kept so callers need not change; the
    * field has no extra controls to drop any more. */
   compact?: boolean;
@@ -1676,7 +1681,7 @@ export function entityField(host: Pick<EditorHost, "hass"> & Partial<Pick<Editor
     } else setOwn(next, source);
   };
   const search = entitySearches.get(key);
-  const results = search ? entityResults(host.hass, opts.domain, search.query, opts.preferNumeric === true) : [];
+  const results = search ? entityResults(host.hass, opts.domain, search.query, opts.preferNumeric === true, opts.accept) : [];
   const index = search ? Math.max(0, Math.min(search.index, results.length - 1)) : 0;
   const live = ref.entityId ? states[ref.entityId] : undefined;
 

@@ -18,6 +18,7 @@
 
 import type { HassEntityState } from "../ha-api.js";
 import type { SettingDevice } from "../watch-settings.js";
+import liveTilesTable from "./live-tiles.json";
 import tileApp from "./tile-app.json";
 import tileDefaults from "./tile-defaults.json";
 import tileDevicesTable from "./tile-devices.json";
@@ -207,6 +208,7 @@ export const VIRTUAL_TILE_KINDS: Readonly<Record<string, string>> = {
   text_field: "Text field",
   web: "Web card",
   home_map: "Home map",
+  live: "Live tile",
 };
 
 // ── which device draws a tile ────────────────────────────────────────────
@@ -393,7 +395,7 @@ export function watchInboxFallbackLabel(entityId: string): string {
 
 /** The app kinds the watch draws with no second line under the name (no
  * kind, no state): a template draws only its text. */
-const NO_KIND_LINE: ReadonlySet<string> = new Set(["assist", "speak_message", "house", "point_control", "template", "designer"]);
+const NO_KIND_LINE: ReadonlySet<string> = new Set(["assist", "speak_message", "house", "point_control", "template", "designer", "live"]);
 
 /** Whether the preview draws a virtual kind's name as a second line under
  * the tile's name, as the watch does for a page link and the like. */
@@ -601,13 +603,23 @@ const DEFAULT_SYMBOLS: Readonly<Record<string, string>> = {
   webhook_inbox: "tray.fill",
 };
 
+/** The name and symbol of each live tile (`live-tiles.json`), by its face. */
+const LIVE_LOOKS: ReadonlyMap<string, { name: string; icon: string }> = new Map(liveTilesTable.faces.map((face) => [face.id, face]));
+
+/** What a live tile with no single entity is called and drawn with, when its
+ * own words say nothing: its face's. */
+function liveOwnLook(tile: WatchPageTile): { name: string; icon: string } | undefined {
+  if (tileKind(tileEntityId(tile)) !== "live" || !isJsonObject(tile.live)) return undefined;
+  return typeof tile.live.face === "string" ? LIVE_LOOKS.get(tile.live.face) : undefined;
+}
+
 /** The SF Symbol a tile is drawn with: its own, else its kind's. Undefined
  * when neither says. */
 export function tileSymbol(tile: WatchPageTile): string | undefined {
   const own = typeof tile.icon === "string" ? tile.icon.trim() : "";
   if (own !== "") return own;
   const entityId = tileEntityId(tile);
-  return WATCH_HOUSE_TILES[entityId]?.icon ?? DEFAULT_SYMBOLS[tileKind(entityId)];
+  return WATCH_HOUSE_TILES[entityId]?.icon ?? liveOwnLook(tile)?.icon ?? DEFAULT_SYMBOLS[tileKind(entityId)];
 }
 
 // ── labels and state ─────────────────────────────────────────────────────
@@ -635,6 +647,7 @@ export function tileLabel(
     const { domain } = dividerParts(entityId);
     return domain === "" || domain === "custom" ? "" : watchHeaderDomainName(domain);
   }
+  if (kind === "live") return liveOwnLook(tile)?.name ?? VIRTUAL_TILE_KINDS.live!;
   if (kind === "page" || kind === "show_page") {
     const target = tileTarget(entityId).toUpperCase();
     const page = pages?.find((p) => watchPageId(p).toUpperCase() === target);

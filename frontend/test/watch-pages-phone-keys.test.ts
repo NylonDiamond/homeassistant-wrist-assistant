@@ -221,14 +221,14 @@ describe("the rules files and the device table", () => {
 describe("the sections on each device", () => {
   it("put the key in its natural place on an iPhone and in the group last on a watch", () => {
     const camera = { entityId: "camera.door" };
-    expect(watchTileSectionsFor(camera, {}, "iphone")).toEqual(["special", "phone", "icon", "text", "border", "action", "visibility", "background"]);
-    expect(watchTileSectionsFor(camera, {}, "watch")).toEqual(["special", "icon", "text", "border", "action", "visibility", "background", "phoneExtras"]);
-    expect(watchTileSectionsFor({ entityId: "sensor.power" }, {}, "iphone")).toEqual(["icon", "state", "phone", "text", "border", "action", "visibility", "background"]);
+    expect(watchTileSectionsFor(camera, {}, "iphone")).toEqual(["special", "phone", "icon", "control", "text", "border", "action", "visibility", "background"]);
+    expect(watchTileSectionsFor(camera, {}, "watch")).toEqual(["special", "icon", "control", "text", "border", "action", "visibility", "background", "phoneExtras"]);
+    expect(watchTileSectionsFor({ entityId: "sensor.power" }, {}, "iphone")).toEqual(["icon", "state", "phone", "control", "text", "border", "action", "visibility", "background"]);
     expect(watchTileSectionsFor({ entityId: "media_player.kitchen" }, {}, "iphone").slice(0, 4)).toEqual(["icon", "state", "control", "phone"]);
     expect(watchTileSectionsFor({ entityId: TEMPLATE }, {}, "iphone").slice(0, 2)).toEqual(["special", "icon"]);
     // A tile with no phone key is as before on both devices.
     for (const device of ["watch", "iphone"] as const) {
-      expect(watchTileSectionsFor({ entityId: "switch.desk" }, {}, device)).toEqual(["icon", "text", "border", "action", "visibility", "background"]);
+      expect(watchTileSectionsFor({ entityId: "siren.desk" }, {}, device)).toEqual(["icon", "text", "border", "action", "visibility", "background"]);
     }
     // What the tile is under the finger is on both devices, no extra.
     for (const device of ["watch", "iphone"] as const) {

@@ -10,6 +10,7 @@
 // Every place is in cells: 12 columns across, rows as tall as a column is
 // wide. `rows` is what the device's real screen shows without a scroll.
 
+import { LIVE_FACES } from "./live-tiles.js";
 import table from "./page-moves.json";
 
 // ── what goes in ─────────────────────────────────────────────────────────
@@ -32,6 +33,9 @@ export interface MoveTraits {
   /** What the tile really is under the finger (`watchTileControl`), so a
    * value its kind does not offer is left out. Absent is a button. */
   control?: string;
+  /** For a live tile (`control` `live`) that is drawn as one, its face in
+   * `live-tiles.json`: its sizes are that face's. */
+  live?: string;
   /** Tiles with the same group move as one block and stay touching. */
   group?: string;
   /** Never changes size, whatever happens around it. */
@@ -137,6 +141,28 @@ const SIZES = table.sizes as Record<MoveDevice, Record<string, Size>>;
 const WORKS = table.works as Record<string, { cols: number; rows: number; to?: number }[]>;
 const look = (of: Record<string, string>, key: string): string | undefined => (Object.hasOwn(of, key) ? of[key] : undefined);
 
+/** The sizes of each live tile, out of its face's `first` and `least`: it asks
+ * for the first, and gives way down to the lowest and narrowest of the least. */
+const LIVE_SIZES: ReadonlyMap<string, Record<MoveDevice, { size: Size; least: readonly (readonly [number, number])[] }>> = new Map(LIVE_FACES.map((face) => {
+  const of = (device: MoveDevice) => {
+    const { first: [cols, rows], least } = face.size[device];
+    const low = Math.min(...least.map(([, r]) => r)), narrow = Math.min(...least.map(([c]) => c));
+    return { least, size: { cols, rows, short: rows, min: low, give: low, hard: low, max: Math.max(rows, low) + 2, weight: rows * 5, minCols: narrow, snug: narrow, perRow: Math.floor(table.columns / cols) } };
+  };
+  return [face.id, { watch: of("watch"), iphone: of("iphone") }];
+}));
+
+function sizeFor(tile: Pick<MoveTraits, "kind" | "control" | "live">, device: MoveDevice): Size {
+  return (tile.live === undefined ? undefined : LIVE_SIZES.get(tile.live)?.[device].size) ?? SIZES[device][moveSizeName(tile)]!;
+}
+
+/** Whether a tile has room at this size for what it is, a live tile's face
+ * too; under it the tile is drawn as a button. */
+export function moveTileWorks(tile: Pick<MoveTraits, "control" | "live">, device: MoveDevice, cols: number, rows: number): boolean {
+  const live = tile.live === undefined ? undefined : LIVE_SIZES.get(tile.live)?.[device];
+  return live === undefined ? moveControlWorks(tile.control, cols, rows) : live.least.some(([c, r]) => cols >= c && rows >= r);
+}
+
 /** Which row of the sizes table a tile is. */
 export function moveSizeName(tile: Pick<MoveTraits, "kind" | "control">): string {
   const control = tile.control ?? "";
@@ -152,7 +178,7 @@ export function moveControlWorks(control: string | undefined, cols: number, rows
 
 /** The size a new tile of this kind has. */
 export function moveNewSize(tile: MoveNewTile, device: MoveDevice): { colSpan: number; rowSpan: number } {
-  const size = SIZES[device][moveSizeName(tile)]!;
+  const size = sizeFor(tile, device);
   return {
     colSpan: isHeader(tile) ? COLUMNS : clamp(whole(tile.colSpan, size.cols, 1), 1, COLUMNS),
     rowSpan: whole(tile.rowSpan, size.short, 1),
@@ -281,14 +307,14 @@ function openBoard(page: MovePage, tiles: readonly (MoveTraits & Partial<MovePla
   const was = bottomOf(start);
   return {
     page, tiles, start, blocks, blockOf, was, full: false, closing: options.closing === true,
-    sizes: tiles.map((t) => SIZES[page.device][moveSizeName(t)]!),
+    sizes: tiles.map((t) => sizeFor(t, page.device)),
     groups: [...groups.values()].filter((g) => g.length > 1 && touching(start, g)),
     limit: page.one ? Math.max(page.rows, was) : Infinity,
   };
 }
 
 const isWatch = (b: Board): boolean => b.page.device === "watch";
-const works = (b: Board, i: number, w: number, h: number): boolean => moveControlWorks(b.tiles[i]!.control, w, h);
+const works = (b: Board, i: number, w: number, h: number): boolean => moveTileWorks(b.tiles[i]!, b.page.device, w, h);
 const groupsHold = (b: Board, C: Cells): boolean => b.groups.every((g) => touching(C, g));
 
 /** Whether the tiles around it may not change this one's size: a header, a

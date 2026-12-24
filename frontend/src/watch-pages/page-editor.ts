@@ -106,7 +106,7 @@ import { renderPageRowPicture } from "../library/row-picture.js";
 import { copyToKindLabel, otherKind } from "./copy-to-kind.js";
 import { ToPageDialog, renderGoMenu } from "./to-page-dialog.js";
 import { type TilesGone, type TilesStay, type TilesTrip, type ToPageAct, toPageSaid } from "./to-page.js";
-import { entityGone, renderGoneCard } from "./gone-tiles.js";
+import { renderGoneCard, tileGone } from "./gone-tiles.js";
 import { PAGE_VERSIONS_WORDS, PageVersionsDialog } from "./page-versions.js";
 import { CopyToKindDialogs } from "./copy-to-kind-dialog.js";
 import { pageEntityIds, pageShareFileName, pageShareText } from "./page-share.js";
@@ -3600,8 +3600,8 @@ export class WaPageEditor extends LitElement {
   /** The card for a tile whose device Home Assistant does not have
    * (`gone-tiles.ts`). */
   private renderGone(page: WatchPage, tile: WatchPageTile): TemplateResult | typeof nothing {
-    const entityId = tileEntityId(tile);
-    if (!entityGone(this.hass, entityId)) return nothing;
+    const entityId = tileGone(this.hass, tile);
+    if (entityId === undefined) return nothing;
     return renderGoneCard({ entityId, off: this.busy || this.editingOff(page), pick: () => this.changeDevice(), remove: () => this.deleteTile(tileIdOf(tile)) });
   }
 
@@ -3617,7 +3617,8 @@ export class WaPageEditor extends LitElement {
   private changeDevice(): void {
     if (this.stacked) this.sheetFull = true;
     void this.updateComplete.then(() => {
-      const row = this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-entity-pick");
+      // A live tile with no Device row has its devices in its own card.
+      const row = this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .ts-entity-pick") ?? this.renderRoot.querySelector<HTMLElement>(".pe-tile-insp .lv-role");
       row?.scrollIntoView({ block: "center" });
       row?.querySelector<HTMLElement>(".ent-pick")?.click();
     });

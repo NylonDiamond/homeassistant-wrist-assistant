@@ -11,7 +11,8 @@
 import { type TemplateResult, css, html } from "lit";
 import type { HassLike } from "../ha-api.js";
 import { uiIcon } from "../ui-icons.js";
-import { type WatchPage, tileEntityId, watchPageTiles } from "./model.js";
+import { isLiveEntityId, liveTileFace, readLive } from "./live-tiles.js";
+import { type WatchPage, type WatchPageTile, tileEntityId, watchPageTiles } from "./model.js";
 import { isWatchTileEntityChoice } from "./tile-entity.js";
 
 export const GONE_WORDS = {
@@ -42,9 +43,32 @@ export function entityGone(hass: HassLike | undefined, entityId: string): boolea
   return hass.states[id] === undefined && hass.entities?.[id] === undefined;
 }
 
+/** Whether an entity a live tile is with is not there: of any kind, a scene and
+ * a person too. */
+function withGone(hass: HassLike, entityId: string): boolean {
+  const id = entityId.toLowerCase();
+  return hass.states[id] === undefined && hass.entities?.[id] === undefined;
+}
+
+/** The entity of a tile that Home Assistant does not have, or undefined: the
+ * tile's own, and of a live tile with no single entity the first one picked for
+ * what it needs, once every one of them is gone. One of several that is gone is
+ * said in the tile's settings. */
+export function tileGone(hass: HassLike | undefined, tile: WatchPageTile): string | undefined {
+  const entityId = tileEntityId(tile);
+  if (entityGone(hass, entityId)) return entityId;
+  if (hass === undefined || !isLiveEntityId(entityId) || !statesKnown(hass)) return undefined;
+  const live = readLive(tile);
+  for (const role of liveTileFace(tile)?.with ?? []) {
+    const ids = role.needed ? live.with[role.role] ?? [] : [];
+    if (ids.length > 0 && ids.every((id) => withGone(hass, id))) return ids[0];
+  }
+  return undefined;
+}
+
 /** The ids of a page's tiles whose device is gone, in the page's order. */
 export function goneTileIds(hass: HassLike | undefined, page: WatchPage): string[] {
-  return watchPageTiles(page).flatMap((t) => (typeof t.id === "string" && t.id !== "" && entityGone(hass, tileEntityId(t)) ? [t.id] : []));
+  return watchPageTiles(page).flatMap((t) => (typeof t.id === "string" && t.id !== "" && tileGone(hass, t) !== undefined ? [t.id] : []));
 }
 
 /** The line: a press picks the first, or the one after `at`, the tile picked. */
