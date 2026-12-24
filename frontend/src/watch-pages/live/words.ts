@@ -68,20 +68,35 @@ export function seedOf(id: string): number {
 /** The words of a list: "Doors, windows and locks". */
 export const andWords = (words: readonly string[]): string => (words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
-/** Minutes a sensor of a duration or of a time to come gives. */
+/** An attribute that is a list of words. */
+export function listOf(entity: LiveEntity | undefined, attribute: string): string[] {
+  const raw = entity?.attributes?.[attribute];
+  return Array.isArray(raw) ? raw.filter((one): one is string => typeof one === "string") : [];
+}
+
+/** An attribute that is a text with something in it. */
+export function textOf(entity: LiveEntity | undefined, attribute: string): string | undefined {
+  const raw = entity?.attributes?.[attribute];
+  return typeof raw === "string" && raw.trim() !== "" ? raw.trim() : undefined;
+}
+
+/** Minutes until a time, or in a duration, as a sensor writes either: a number
+ * in its unit, "0:25:00", or a date and time. */
 export function minutesOf(entity: LiveEntity | undefined, now = Date.now()): number | undefined {
-  const state = entity?.state ?? "";
+  const state = (entity?.state ?? "").trim();
   const value = Number(state);
-  if (state.trim() !== "" && Number.isFinite(value)) {
+  if (state !== "" && Number.isFinite(value)) {
     const each: Readonly<Record<string, number>> = { ms: 1 / 60_000, s: 1 / 60, h: 60, d: 1440 };
-    return value * (each[String(entity?.attributes?.unit_of_measurement ?? "min")] ?? 1);
+    return Math.max(0, value * (each[String(entity?.attributes?.unit_of_measurement ?? "min").trim()] ?? 1));
   }
+  const clock = /^(\d+):(\d{2})(?::(\d{2}))?$/.exec(state);
+  if (clock !== null) return Number(clock[1]) * 60 + Number(clock[2]) + Number(clock[3] ?? 0) / 60;
   const at = /^\d{4}-/.test(state) ? Date.parse(state) : NaN;
   return Number.isFinite(at) ? Math.max(0, (at - now) / 60_000) : undefined;
 }
 
 /** An entity's name and id in small letters, to look for words in. */
-export const plainName = (entity: LiveEntity): string => `${entity.entity_id} ${typeof entity.attributes?.friendly_name === "string" ? entity.attributes.friendly_name : ""}`.toLowerCase().replace(/_/g, " ");
+export const plainName = (entity: LiveEntity | undefined): string => `${entity?.entity_id ?? ""} ${typeof entity?.attributes?.friendly_name === "string" ? entity.attributes.friendly_name : ""}`.toLowerCase().replace(/_/g, " ");
 
 /** A picture's address in quotes for CSS, whatever is in it. */
 export const cssUrl = (address: string): string => `url("${address.replace(/["\\\n\r]/g, encodeURIComponent)}")`;

@@ -5,21 +5,13 @@ import { type TemplateResult, html, nothing } from "lit";
 import type { LiveEntity } from "../live-tiles.js";
 import { tileKind } from "../model.js";
 import { type LiveBox, type LiveDraw, type LiveFamily, type LivePicture, type LiveStill, clamp, isGone, level, numberOf } from "./kit.js";
-import { art, digits, minutesOf, stepDigits } from "./words.js";
+import { art, digits, listOf, minutesOf, stepDigits, textOf } from "./words.js";
 
 const F = (n: number) => n.toFixed(1);
 /** A choice in plain words: "eco_plus" is "Eco plus". */
 export const choiceWords = (raw: string): string => {
   const plain = raw.replace(/_/g, " ").trim();
   return plain === "" ? "" : plain[0]!.toUpperCase() + plain.slice(1);
-};
-const listOf = (entity: LiveEntity | undefined, key: string): string[] => {
-  const raw = entity?.attributes?.[key];
-  return Array.isArray(raw) ? raw.filter((one): one is string => typeof one === "string") : [];
-};
-const textOf = (entity: LiveEntity | undefined, key: string): string | undefined => {
-  const raw = entity?.attributes?.[key];
-  return typeof raw === "string" && raw.trim() !== "" ? raw : undefined;
 };
 
 // ── shared: stops, the grip, water ───────────────────────────────────────

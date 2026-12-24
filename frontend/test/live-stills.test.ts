@@ -9,6 +9,7 @@ import { LIVE_FAMILIES } from "../src/watch-pages/live/registry.js";
 import { lampOf } from "../src/watch-pages/live/room.js";
 import { type LiveStillInput, liveDraw, livePicture, liveStillFits } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
+import { phonePagesLayout } from "../src/phone-frame.js";
 import { renderWatchTileFace } from "../src/watch-pages/preview.js";
 
 /** A template as text, its values in place. */
@@ -99,5 +100,26 @@ describe("on a page", () => {
     expect(draw({ ...tile("light.ceiling", 6, 7), tileControl: undefined } as WatchPageTile)).not.toContain("wa-live-still");
     // One with no entity has no button to be.
     expect(draw(tile("live.A", 3, 3, { live: { face: "room" } }))).toContain("wa-live-still");
+  });
+
+  it("stands on graphite on a bright page, in light and in dark", () => {
+    const solid = (backgroundColor: string, light: boolean) => {
+      const t = tile("light.ceiling", 6, 7);
+      const page = { id: "P", items: [t], backgroundColor, backgroundBrightness: 1 };
+      const drawn = renderWatchTileFace(t, { width: 113, height: 185 }, { page: page as never, pages: [], screen: { width: 402, height: 700 }, phone: phonePagesLayout(undefined, { look: "iphone", light }), states: LIVE_STATES as never, home: LIVE_HOME }, 16);
+      const found: unknown[] = [];
+      const walk = (value: unknown): void => {
+        if (Array.isArray(value)) return value.forEach(walk);
+        const { strings, values } = (value ?? {}) as { strings?: readonly string[]; values?: readonly unknown[] };
+        strings?.forEach((part, at) => { if (part.endsWith(".solid=")) found.push(values?.[at]); });
+        values?.forEach(walk);
+      };
+      walk(drawn);
+      return found;
+    };
+    for (const light of [true, false]) {
+      expect(solid("#F4E9D8", light)).toEqual([true]);
+      expect(solid("#101828", light)).toEqual([false]);
+    }
   });
 });

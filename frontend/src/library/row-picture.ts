@@ -275,7 +275,9 @@ export const rowPictureStyles = css`
     position: relative; display: block; flex: none; overflow: hidden; line-height: 0; pointer-events: none;
     border-radius: 9px; box-shadow: 0 0 0 1px var(--wa-line-strong); background: #000;
   }
-  .lr-pic.ph { border-radius: 6px; }
+  /* An iPhone's page is a dark one in either skin, as in its frame
+     (\`.dark-page\`): the tiles are drawn for it. */
+  .lr-pic.ph { border-radius: 6px; --wa-phone-grouped: #0e0f11; }
   .lr-tile { position: absolute; overflow: hidden; pointer-events: none; }
   .lr-smart { display: grid; place-items: center; color: rgba(255, 255, 255, .7); }
   .lr-smart svg { width: 16px; height: 16px; }

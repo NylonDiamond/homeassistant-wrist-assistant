@@ -287,6 +287,17 @@ export function snapHalfCircleArcs(d: string): string {
   return out + d.slice(at);
 }
 
+/** Names Apple gave a new one: the devices still draw them, the file only knows
+ * the new name. */
+const OLD_NAMES: Record<string, string> = {
+  thermometer: "thermometer.medium",
+  "battery.0": "battery.0percent",
+  "battery.25": "battery.25percent",
+  "battery.50": "battery.50percent",
+  "battery.75": "battery.75percent",
+  "battery.100": "battery.100percent",
+};
+
 /**
  * The symbols the integration ships, in one gzipped file served beside the
  * panel bundle.
@@ -373,6 +384,10 @@ export class BundledIconProvider implements IconProvider {
             if (Array.isArray(icon) && typeof icon[0] === "string" && typeof icon[1] === "string") {
               this.icons.set(name, [icon[0], icon[1]]);
             }
+          }
+          for (const [old, now] of Object.entries(OLD_NAMES)) {
+            const icon = this.icons.get(now);
+            if (icon && !this.icons.has(old)) this.icons.set(old, icon);
           }
         }
       })

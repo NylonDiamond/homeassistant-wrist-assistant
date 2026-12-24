@@ -23,6 +23,6 @@ export const timeFamily: LiveFamily = {
   },
   styles: `
 .k-head p{margin:0;position:absolute;left:4px;right:4px;bottom:1px;font-size:15.5px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;display:flex;gap:8px;align-items:baseline}
-.k-head span{font-size:13.5px;font-weight:500;color:#ffffff96}.wx .k-head p{font-size:13px;left:8px;bottom:0}.wx .k-head span{font-size:11.5px}
+.k-head span{font-size:13.5px;font-weight:500;color:#ffffff96}.wx .k-head p{font-size:13px;left:8px;bottom:0}.wx .k-head span{font-size:11.5px}.solid .k-head{color:#000}.solid .k-head span{color:#00000099}
 ${TIMER_STYLES}`,
 };

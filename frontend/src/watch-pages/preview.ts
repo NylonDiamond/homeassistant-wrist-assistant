@@ -3971,7 +3971,7 @@ function tileFace(
     const corner = previewTileCornerRadius(input, cellWidth, cellHeight);
     const still: LiveStillInput = { tile: stored, face: live, device: on, width, height, states: input.states, home: input.home, icons: input.icons };
     return html`<div class="wp-tile wp-live-face" data-live=${live.id} style=${`${box}border-radius:${corner * s}px`} title=${titled ? hint : nothing}>
-      <wa-live-still .input=${still} .scale=${s} .radius=${corner} .solid=${previewLightGround(given)}></wa-live-still>
+      <wa-live-still .input=${still} .scale=${s} .radius=${corner} .solid=${previewBrightPage(given)}></wa-live-still>
     </div>`;
   }
 

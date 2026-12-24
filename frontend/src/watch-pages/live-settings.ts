@@ -47,6 +47,7 @@ export const LIVE_WORDS = {
   add: "Add",
   leaveAll: "Leave out",
   own: "By itself",
+  first: "None picked, so it shows the first ones of the TV's list.",
 } as const;
 
 /** How many found devices of a role stand by name; the rest are a number. */
@@ -228,7 +229,8 @@ function renderOption(host: TileSettingsHost, face: LiveFace, option: LiveOption
       const max = option.max ?? Infinity;
       return html`<div class="ts-sub-h"><span>${option.label}</span></div>
         ${all.length === 0 ? html`<div class="hint">The TV says its apps while it is on. Open this again then.</div>` : nothing}
-        ${all.map((source) => checkField(source, now.includes(source), (on) => { if (!on || now.length < max) set(on ? [...now, source] : now.filter((s) => s !== source)); }))}${why}`;
+        ${all.map((source) => checkField(source, now.includes(source), (on) => { if (!on || now.length < max) set(on ? [...now, source] : now.filter((s) => s !== source)); }))}
+        ${now.length === 0 && all.length > 0 ? html`<div class="hint keep">${LIVE_WORDS.first}</div>` : nothing}${why}`;
     }
     case "entities": {
       const now = Array.isArray(value) ? value : [];

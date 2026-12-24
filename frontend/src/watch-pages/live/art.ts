@@ -1,14 +1,12 @@
 // What the pictures of several families are made of: drawn SVG from the mocks
 // as text, its gradients, the moon, and the clock.
 
-import { type TemplateResult, html } from "lit";
-import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import type { TemplateResult } from "lit";
 import type { LiveEntity } from "../live-tiles.js";
 import { type LiveDraw, isGone, numberOf } from "./kit.js";
+import { art } from "./words.js";
 
-/** A picture written out as SVG, as the mocks have it. Only the panel's own
- * drawings and numbers go in here: a word from the home never does. */
-export const art = (svg: string): TemplateResult => html`${unsafeHTML(svg)}`;
+export { art, clockWords, hourWords, listOf, minutesOf, plainName as wordsOf, textOf } from "./words.js";
 
 /** Offset, color, and opacity where it is not whole. */
 type Stop = readonly [offset: number, color: string, opacity?: number];
@@ -25,11 +23,6 @@ export const moon = (id: string, x: number, y: number, r: number): string => `<g
 /** A drawn picture that fills its box, cut to its shape. */
 export const picture = (viewBox: string, inner: string, fit = "xMidYMid slice"): TemplateResult => art(`<svg class="rmart" viewBox="${viewBox}" preserveAspectRatio="${fit}" aria-hidden="true">${inner}</svg>`);
 
-/** The time on the clock: 9:41 PM, or 21:41 where the browser says so. */
-export const clockWords = (at: Date): string => at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s/g, " ");
-/** A whole hour of the day: 6 AM. */
-export const hourWords = (hour: number): string => new Date(2026, 0, 1, hour % 24).toLocaleTimeString([], { hour: "numeric" }).replace(/\s/g, " ");
-
 /** When Home Assistant last saw the state change. */
 export function changedAt(entity: LiveEntity | undefined): Date | undefined {
   const raw = (entity as { last_changed?: unknown } | undefined)?.last_changed;
@@ -39,36 +32,6 @@ export function changedAt(entity: LiveEntity | undefined): Date | undefined {
 
 /** The first entity of a role that has something to say. */
 export const heard = (t: LiveDraw, role: string): LiveEntity | undefined => t.role(role).find((one) => !isGone(one));
-
-/** An entity's name and id as one line of small letters, to look for words in. */
-export const wordsOf = (entity: LiveEntity | undefined): string => `${entity?.entity_id ?? ""} ${typeof entity?.attributes?.friendly_name === "string" ? entity.attributes.friendly_name : ""}`.toLowerCase().replaceAll("_", " ");
-
-/** An attribute that is a list of words. */
-export function listOf(entity: LiveEntity | undefined, attribute: string): string[] {
-  const raw = entity?.attributes?.[attribute];
-  return Array.isArray(raw) ? raw.filter((one): one is string => typeof one === "string") : [];
-}
-
-/** An attribute that is a text with something in it. */
-export function textOf(entity: LiveEntity | undefined, attribute: string): string | undefined {
-  const raw = entity?.attributes?.[attribute];
-  return typeof raw === "string" && raw.trim() !== "" ? raw.trim() : undefined;
-}
-
-/** Minutes until a time, or in a duration, as a sensor writes either. */
-export function minutesOf(entity: LiveEntity | undefined, now = Date.now()): number | undefined {
-  if (isGone(entity)) return undefined;
-  const state = entity!.state!.trim();
-  const value = Number(state);
-  if (state !== "" && Number.isFinite(value)) {
-    const unit = String(entity!.attributes?.unit_of_measurement ?? "min").trim();
-    return Math.max(0, value * (unit === "h" ? 60 : unit === "d" ? 1440 : unit === "s" ? 1 / 60 : 1));
-  }
-  const clock = /^(\d+):(\d{2})(?::(\d{2}))?$/.exec(state);
-  if (clock !== null) return Number(clock[1]) * 60 + Number(clock[2]) + Number(clock[3] ?? 0) / 60;
-  const at = Date.parse(state);
-  return Number.isFinite(at) ? Math.max(0, (at - now) / 60_000) : undefined;
-}
 
 /** 24 min, 1 hr 12 min. */
 export function minuteWords(minutes: number, hour = "hr"): string {

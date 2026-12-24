@@ -199,7 +199,7 @@ export const alarm: LiveStill = (t) => {
 };
 
 export const LOCK_STYLES = `
-.k-lock.open{background:linear-gradient(155deg,#ff9f0a5e,#ff9f0a2e)}.wx .k-lock.open{background:linear-gradient(155deg,#6b4614,#3a2a13)}
+.k-lock.open{background:linear-gradient(155deg,#ff9f0a5e,#ff9f0a2e)}.wx .k-lock.open,.solid .k-lock.open{background:linear-gradient(155deg,#6b4614,#3a2a13)}
 .k-lock .trk{position:absolute;left:0;right:0;bottom:0;height:var(--th)}
 .k-lock .knob{position:absolute;top:5px;bottom:5px;aspect-ratio:1;left:calc(5px + var(--k)*(100% - var(--th)));border-radius:50%;background:#fff;color:color-mix(in srgb,var(--c) 82%,#000);display:grid;place-items:center;box-shadow:0 2px 8px #0006}
 .k-lock .run{position:absolute;left:5px;top:5px;bottom:5px;width:calc(var(--k)*(100% - var(--th)) + var(--th) - 10px);border-radius:99px;background:linear-gradient(90deg,transparent,#ffffff30);opacity:min(1,calc(var(--k)*3))}
