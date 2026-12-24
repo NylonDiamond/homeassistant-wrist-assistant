@@ -1,0 +1,630 @@
+"""The ready-made pages of live tiles (``live_pages.py``, ``live_home.py``,
+``live_rules.py``): the mocks' pages from the mocks' house, and homes that are
+small, empty, very big and odd.
+
+``tests/fixtures/live_pages/mock_places.json`` holds the places of the mocks'
+own pages (app repo ``docs/advanced-tiles-mocks-2026-12/pages``): ``[thing,
+face, column, row, columns, rows]``. ``pages.json`` holds the pages made here
+for the mocks' house (``live_home_rows.py``). Write it again with
+``WA_UPDATE_FIXTURES=1 pytest tests/test_live_pages.py``.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import types
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+import pytest
+import test_home_map_page_add as base
+from live_home_rows import AREAS, DIM, ENERGY, FLOORS, THINGS, mock_home, thing
+
+_ROOT = Path(__file__).resolve().parents[1]
+_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "live_pages"
+_MOCKS = json.loads((_FIXTURES / "mock_places.json").read_text())
+_PAGES_FILE = _FIXTURES / "pages.json"
+_NAMES = list(_MOCKS)
+KINDS = ("iphone", "watch")
+
+# What a mock page leaves out of its own house. The page here shows it too.
+_MOCK_LEAVES_OUT = {"security": ("lock.shed", "cover.gate")}
+
+
+@pytest.fixture(scope="module")
+def lib():
+    with base._loaded():
+        for name in ("starter_page", "new_tile", "ready_page"):
+            base._load(name)
+        tiles, home, pages = (base._load(name) for name in ("live_rules", "live_home", "live_pages"))
+        yield types.SimpleNamespace(tiles=tiles, home=home, pages=pages, ready=__import__("sys").modules[f"{base._PKG}.ready_page"])
+
+
+def _ids():
+    count = 0
+
+    def make() -> str:
+        nonlocal count
+        count += 1
+        return f"00000000-0000-4000-8000-{count:012x}"
+
+    return make
+
+
+def _home(lib, rows=None, states=None, areas=AREAS, floors=FLOORS, energy=ENERGY, without=()):
+    if rows is None:
+        rows, states = mock_home(without)
+    return lib.home.Home(rows, states, areas, floors, energy)
+
+
+def _of(lib, *things, areas=(), energy=None):
+    return _home(lib, [row for row, _ in things], {row["id"]: state for row, state in things}, list(areas), [], energy)
+
+
+def _page(lib, home, name, kind, **more):
+    return lib.pages.live_page(home, name, "p", _ids(), kind, **more)
+
+
+def _face(lib, home, tile) -> str:
+    live = tile.get("live", {})
+    if tile.get("tileControl") == "player":
+        return "player"
+    if tile.get("tileControl") != "live":
+        return "button"
+    return live.get("face") or lib.tiles.first_face(home.by_id.get(tile["entityId"], {"id": tile["entityId"]}))
+
+
+def _place(tile) -> tuple[int, int, int, int]:
+    return tile["gridCol"], tile["gridRow"], tile["colSpan"], tile["rowSpan"]
+
+
+def _faults(lib, home, page, kind) -> list[str]:
+    """Everything a page of live tiles must keep to: the table, the grid, and
+    what a page never holds."""
+    out: list[str] = []
+    cells: Counter[tuple[int, int]] = Counter()
+    ids: list[str] = []
+    for tile in page["items"]:
+        col, row, cols, rows = _place(tile)
+        entity_id = tile["entityId"]
+        ids.append(tile["id"])
+        cells.update((c, r) for c in range(col, col + cols) for r in range(row, row + rows))
+        if not tile.get("customLabel"):
+            out.append(f"{entity_id} has no name")
+        held = home.by_id.get(entity_id)
+        if held is None and not entity_id.startswith(("live.", "house.")):
+            out.append(f"{entity_id} is not in the home")
+        if held is not None and (held.get("hidden") or held.get("entity_category") or held.get("disabled")):
+            out.append(f"{entity_id} is hidden or for setup")
+        face = _face(lib, home, tile)
+        if face in ("player", "button"):
+            continue
+        spec = lib.tiles.FACES.get(face)
+        if spec is None:
+            out.append(f"{entity_id}: no face {face}")
+            continue
+        if not lib.tiles.size_fits(face, kind, cols, rows):
+            out.append(f"{face} is too small at {cols}x{rows}")
+        live = tile.get("live", {})
+        fits = [fit for fit in spec["fits"] if fit.get("none") or entity_id.split(".")[0] in fit["domains"]]
+        if not any(entity_id.startswith("live.") if fit.get("none") else True for fit in fits):
+            out.append(f"{face} is not for {entity_id}")
+        if live.keys() - {"face", "with", "set"} or any(part in ({}, []) for part in live.values()):
+            out.append(f"{entity_id}: live holds {live}")
+        if entity_id.startswith("live.") and "face" not in live:
+            out.append(f"{entity_id} has no face")
+        roles = {role["role"]: role for role in spec["with"]}
+        for role, value in live.get("with", {}).items():
+            if role not in roles:
+                out.append(f"{face} has no role {role}")
+                continue
+            if isinstance(value, list) != roles[role]["many"]:
+                out.append(f"{face}.{role} is of the wrong shape")
+            listed = value if isinstance(value, list) else [value]
+            if len(set(listed)) != len(listed):
+                out.append(f"{face}.{role} names one twice")
+            for one in listed:
+                if one.split(".")[0] not in roles[role]["domains"]:
+                    out.append(f"{face}.{role} cannot be {one}")
+                other = home.by_id.get(one)
+                if other is None or other.get("hidden") or other.get("entity_category"):
+                    out.append(f"{face}.{role}: {one} is not to be seen")
+        for role in roles.values():
+            if role["needed"] and not live.get("with", {}).get(role["role"]):
+                out.append(f"{face} lacks {role['role']}")
+        options = {option["key"]: option for option in spec["set"]}
+        for key, value in live.get("set", {}).items():
+            option = options.get(key)
+            if option is None:
+                out.append(f"{face} has no option {key}")
+            elif value == option["default"]:
+                out.append(f"{face}.{key} is the default")
+            elif "choices" in option:
+                values = [choice["value"] for choice in option["choices"]]
+                if not all(one in values for one in (value if isinstance(value, list) else [value])):
+                    out.append(f"{face}.{key} cannot be {value}")
+        for option in options.values():
+            if option.get("needed") and option["key"] not in live.get("set", {}):
+                out.append(f"{face} lacks {option['key']}")
+        if face == "routine":
+            out += _routine_faults(spec, live)
+    bottom = max((r for _, r in cells), default=-1) + 1
+    if [cell for cell, times in cells.items() if times > 1]:
+        out.append("tiles lie on each other")
+    if len(cells) != 12 * bottom or any(not 0 <= c < 12 or r < 0 for c, r in cells):
+        out.append("a row is not full")
+    if len(set(ids)) != len(ids) or any(tile_id != tile_id.upper() for tile_id in ids):
+        out.append("ids are not each its own")
+    own = [tile["entityId"] for tile in page["items"] if tile["entityId"].startswith(("live.", "house."))]
+    if len(set(own)) != len(own):
+        out.append("a live tile is there twice")
+    return out
+
+
+def _routine_faults(spec, live) -> list[str]:
+    """A routine holds its own list for each step, and only one that closes
+    the house may name a lock, a garage or a gate."""
+    option = next(one for one in spec["set"] if one["key"] == "type")
+    kind = live.get("set", {}).get("type", option["default"])
+    steps = [step["role"] for step in next(one for one in option["choices"] if one["value"] == kind)["steps"]]
+    held = live.get("with", {})
+    out = [f"{kind} holds no list of {role}" for role in steps if role not in held]
+    out += [f"{kind} has no step for {role}" for role in held if role not in (*steps, "check")]
+    if kind not in ("night", "leaving") and {"locks", "garages"} & held.keys():
+        out.append(f"{kind} may not touch a lock")
+    return out
+
+
+# ── the table ────────────────────────────────────────────────────────────
+
+
+def test_the_table_is_the_panels_byte_for_byte() -> None:
+    assert (base._PKG_DIR / "live_tiles.json").read_bytes() == (
+        _ROOT / "frontend" / "src" / "watch-pages" / "live-tiles.json"
+    ).read_bytes(), "copy frontend/src/watch-pages/live-tiles.json over live_tiles.json"
+
+
+def test_every_page_of_the_table_has_a_layout_and_words(lib) -> None:
+    assert list(lib.pages._LAYOUTS) == list(lib.pages._WHY) == list(lib.tiles.PAGES)
+    assert sorted(_NAMES) == sorted(lib.tiles.PAGES)
+    assert not any(dash in words for words in lib.pages._WHY.values() for dash in ("\u2013", "\u2014"))
+
+
+def test_the_rules_of_the_table(lib) -> None:
+    tiles = lib.tiles
+    assert tiles.has_word("Washer Status", ["washer"]) and not tiles.has_word("Dishwasher", ["washer"])
+    outlet = {"id": "switch.a", "name": "A", "device_class": "outlet"}
+    assert tiles.first_face(outlet) == "plug"
+    assert tiles.first_face({"id": "switch.a", "name": "A"}) is None
+    assert tiles.first_face({"id": "cover.a", "name": "A", "device_class": "garage"}) == "lock"
+    assert tiles.first_face({"id": "cover.a", "name": "A"}) == "shade"
+    # The entity's own face, and a default, are not written.
+    assert tiles.live_fields("plug", outlet) == {"tileControl": "live"}
+    assert tiles.live_fields("weather", {"id": "weather.a"}, {}, {"mode": "now"}) == {"tileControl": "live"}
+    assert tiles.live_fields("plug", {"id": "switch.a"}, {"power": "sensor.p"}) == {
+        "tileControl": "live", "live": {"face": "plug", "with": {"power": "sensor.p"}},
+    }
+    assert tiles.size_fits("light", "iphone", 6, 2) and not tiles.size_fits("light", "watch", 6, 3)
+    assert tiles.auto_choice("fan", "type", {"id": "fan.a", "name": "Office Purifier"}) == "purifier"
+
+
+@pytest.mark.parametrize(
+    ("version", "platform", "kind", "said", "live"),
+    [
+        ("3.3", None, "watch", None, True), ("3.3.0", "ios", "iphone", None, True), ("4.0.1", None, "iphone", None, True),
+        ("3.2.9", None, "watch", None, False), (None, None, "watch", None, False), ("", None, "iphone", None, False),
+        ("9.9", "android", "iphone", None, False), ("0.2.0", "wearos", "watch", None, False),
+        # What an app says of itself wins.
+        ("0.2.0", "android", "iphone", True, True), ("3.3.0", "ios", "iphone", False, False), ("3.3", None, "watch", "yes", True),
+    ],
+)
+def test_which_apps_draw_live_tiles(lib, version, platform, kind, said, live) -> None:
+    entry = types.SimpleNamespace(app_version=version, platform=platform)
+    assert lib.ready.device_draws_live(entry, kind, said) is live
+    assert lib.ready.device_draws_live(None, kind) is False
+
+
+# ── the mocks' house ─────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("name", _NAMES)
+def test_the_mocks_house_gives_the_mocks_page(lib, name: str, kind: str) -> None:
+    home = _home(lib, without=_MOCK_LEAVES_OUT.get(name, ()))
+    page = _page(lib, home, name, kind)
+    made = sorted(((_place(tile)[1], _place(tile)[0]), _face(lib, home, tile), _place(tile)) for tile in page["items"])
+    drawn = sorted(((row, col), face, (col, row, cols, rows)) for _, face, col, row, cols, rows in _MOCKS[name][kind])
+    assert made == drawn
+    # And it is the mock's things that are on it, whatever their order.
+    things = Counter(THINGS[one[0]] for one in _MOCKS[name][kind] if one[0] in THINGS)
+    assert Counter(tile["entityId"] for tile in page["items"] if not tile["entityId"].startswith("live.")) == things
+    assert (page["name"], page["switcherIcon"]) == (lib.tiles.PAGES[name]["name"], lib.tiles.PAGES[name]["icon"])
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("name", _NAMES)
+def test_the_mocks_pages_keep_to_the_table(lib, name: str, kind: str) -> None:
+    home = _home(lib)
+    page = _page(lib, home, name, kind)
+    assert _faults(lib, home, page, kind) == []
+    faces = {_face(lib, home, tile) for tile in page["items"]}
+    assert faces <= {*lib.tiles.PAGES[name]["faces"][kind]}
+
+
+def _tile(lib, home, page, face: str) -> dict[str, Any]:
+    return next(tile for tile in page["items"] if _face(lib, home, tile) == face)
+
+
+def test_good_night_locks_the_house_and_nothing_else(lib) -> None:
+    home = _home(lib)
+    routine = _tile(lib, home, _page(lib, home, "night", "iphone"), "routine")["live"]
+    assert "set" not in routine, "night is what a routine is with nothing written"
+    assert routine["with"]["locks"] == ["lock.front_door", "lock.back_door", "lock.shed"]
+    assert routine["with"]["garages"] == ["cover.garage", "cover.gate"]
+    assert "light.living_room" not in routine["with"]["lights"] and len(routine["with"]["lights"]) == 11
+    assert not {"light.router_led", "light.hidden"} & set(routine["with"]["lights"])
+    assert routine["with"]["heat"] == ["climate.home", "climate.bedroom"]
+    assert "binary_sensor.oven_door" not in routine["with"]["check"]
+    still = _tile(lib, home, _page(lib, home, "night", "iphone"), "still")["live"]["set"]
+    assert still["calm"] == "night" and "lights" in still["watch"]
+    assert {"lock.car", "lock.car_cable", "binary_sensor.oven_door"} <= set(still["skip"])
+
+
+def test_a_routine_that_opens_things_never_names_a_lock(lib) -> None:
+    home = _home(lib)
+    morning = _tile(lib, home, _page(lib, home, "morning", "watch"), "routine")["live"]
+    assert morning == {
+        "face": "routine",
+        "set": {"type": "morning"},
+        "with": {
+            "heat": ["climate.home", "climate.bedroom"], "lights": ["light.kitchen_ceiling"],
+            "plugs": ["switch.coffee_maker"],
+            "shades": ["cover.bedroom", "cover.kitchen", "cover.left", "cover.right"],
+        },
+    }
+    movie = _tile(lib, home, _page(lib, home, "tv", "watch"), "routine")["live"]["with"]
+    assert movie["tvs"] == ["media_player.living_room_tv"] and movie["shades"] == ["cover.left", "cover.right"]
+    # A TV in a room with no shades never closes those of the house.
+    bedroom = _tile(lib, home, _page(lib, home, "tv", "watch", pick="media_player.bedroom_tv"), "routine")
+    assert bedroom["live"]["with"]["shades"] == ["cover.bedroom"]
+    bare = _home(lib, without=("cover.bedroom",))
+    bedroom = _tile(lib, bare, _page(lib, bare, "tv", "watch", pick="media_player.bedroom_tv"), "routine")
+    assert bedroom["live"]["with"]["shades"] == []
+
+
+def test_the_car_and_its_parts(lib) -> None:
+    home = _home(lib)
+    assert [car["name"] for car in home.cars] == ["Alex's Car"], "a phone and a door lock are no cars"
+    car = _tile(lib, home, _page(lib, home, "car", "iphone"), "car")
+    assert car["customLabel"] == "Alex's Car"
+    # Of two locks and a climate beside a switch, the ones it means are named.
+    assert car["live"]["with"] == {
+        "level": "sensor.car_battery", "lock": "lock.car", "climate": "climate.car",
+    }
+    fuel = _of(
+        lib,
+        thing("sensor.f_fuel", "Fiesta Fuel Level", None, "40", {"unit_of_measurement": "%"}, device_id="f", device_name="Fiesta"),
+        thing("sensor.f_odo", "Fiesta Odometer", None, "9", device_id="f", device_name="Fiesta", device_class="distance"),
+    )
+    assert _tile(lib, fuel, _page(lib, fuel, "car", "watch"), "car")["live"]["set"] == {"type": "fuel"}
+
+
+def test_names_leave_the_room_out_unless_nothing_is_left_to_say(lib) -> None:
+    home = _home(lib)
+    names = lambda page, kind="iphone": {tile["entityId"]: tile["customLabel"] for tile in _page(lib, home, page, kind)["items"]}
+    lights = names("lights")
+    assert lights["light.living_room_ceiling"] == "Ceiling" and lights["light.kitchen_island"] == "Island"
+    assert names("security")["binary_sensor.kitchen_window"] == "Kitchen Window"
+    assert names("climate")["cover.left"] == "Left Shade"
+    assert names("tv")["cover.left"] == "Left Shade"
+    assert names("night")["cover.bedroom"] == "Bedroom Blinds"
+    assert names("climate")["sensor.office_co2"] == "CO2"
+
+
+def test_the_cameras_are_each_once_and_the_robots_map_is_none(lib) -> None:
+    home = _home(lib)
+    camera = _tile(lib, home, _page(lib, home, "security", "watch"), "camera")
+    assert camera["live"] == {
+        "face": "camera",
+        "with": {"cameras": ["camera.front_door", "camera.driveway", "camera.back_yard", "camera.living_room"]},
+    }
+    yard = _tile(lib, home, _page(lib, home, "outside", "watch"), "camera")
+    assert yard["entityId"] == "camera.back_yard"
+    assert yard["live"]["with"]["cameras"] == ["camera.driveway", "camera.front_door"]
+
+
+# ── the room page ────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_rooms_page_of_live_tiles(lib, kind: str) -> None:
+    home = _home(lib)
+    for area in AREAS:
+        rows = lib.pages.live_room_rows(home, area["id"])
+        page = lib.pages.live_room_page(home, area["id"], rows, "p", _ids(), kind)
+        assert _faults(lib, home, page, kind) == [], area["id"]
+        assert page["name"] == area["name"] and page["switcherIcon"]
+        shown = {tile["entityId"] for tile in page["items"]}
+        # Several cameras are one tile.
+        shown |= {one for tile in page["items"] for one in tile.get("live", {}).get("with", {}).get("cameras", ())}
+        assert {row["id"] for row in rows} <= shown, area["id"]
+    office = lib.pages.live_room_page(home, "office", lib.pages.live_room_rows(home, "office"), "p", _ids(), "iphone")
+    assert [(tile["entityId"], _place(tile)) for tile in office["items"][:2]] == [
+        ("light.office_desk", (0, 0, 6, 5)), ("fan.purifier", (6, 0, 6, 5)),
+    ], "side by side, as the mock has them"
+    assert office["items"][0]["customLabel"] == "Desk"
+
+
+def test_a_room_page_is_live_only_for_a_device_that_draws_it(lib, monkeypatch) -> None:
+    rows, states = mock_home()
+    monkeypatch.setattr(lib.ready, "_home", lambda _hass: (rows, states))
+    stub = types.ModuleType(f"{base._PKG}.home_areas")
+    stub.home_areas, stub.home_floors = (lambda _hass: AREAS), (lambda _hass: FLOORS)
+    monkeypatch.setitem(__import__("sys").modules, stub.__name__, stub)
+    hass = types.SimpleNamespace(data={"energy_manager": types.SimpleNamespace(data=ENERGY)})
+    build = lambda kind, **more: lib.ready.build_ready_page(hass, kind, "p", _ids(), **more)
+    controls = lambda page: {tile.get("tileControl") for tile in page["items"]}
+    assert "live" in controls(build("room", area_id="kitchen", live=True))
+    old = build("room", area_id="kitchen")
+    assert "live" not in controls(old) and "slider" in controls(old)
+    picked = build("room", area_id="kitchen", entity_ids=["light.kitchen_island"], live=True)
+    assert [tile["entityId"] for tile in picked["items"]] == ["light.kitchen_island"]
+    assert build("energy", live=True)["items"] and build("home", live=True, name=" Us ")["name"] == "Us"
+    picked = build("tv", live=True, entity_ids=["media_player.bedroom_tv"], device_kind="watch")
+    assert picked["items"][0]["entityId"] == "media_player.bedroom_tv"
+    for kind, more, code in (
+        ("home", {}, "app_too_old"), ("attic", {"live": True}, "invalid"), (["home"], {"live": True}, "invalid"),
+        ("room", {"live": True, "area_id": "attic"}, "unknown_room"),
+    ):
+        with pytest.raises(lib.ready.ReadyPageError) as err:
+            build(kind, **more)
+        assert err.value.code == code
+    choices = lib.ready.ready_choices(hass)
+    assert all(page["ready"] for page in choices["pages"]) and choices["rooms"]
+    # Energy that is not there yet, as in the first moments of a start.
+    hass.data = {}
+    with pytest.raises(lib.ready.ReadyPageError) as err:
+        build("energy", live=True)
+    assert err.value.code == "empty"
+
+
+# ── which pages ──────────────────────────────────────────────────────────
+
+
+def test_which_pages_a_home_can_fill_and_what_is_asked(lib) -> None:
+    pages = {page["kind"]: page for page in lib.pages.page_choices(_home(lib))}
+    assert list(pages) == list(lib.tiles.PAGES)
+    assert all(page["ready"] and "why" not in page for page in pages.values())
+    assert pages["tv"]["ask"] == {
+        "what": "tv", "words": "Which TV", "send": "entity_ids",
+        "options": [
+            {"id": "media_player.living_room_tv", "name": "Living Room TV"},
+            {"id": "media_player.bedroom_tv", "name": "Bedroom TV"},
+        ],
+    }
+    assert [kind for kind, page in pages.items() if "ask" in page] == ["tv"], "one of a kind is not asked about"
+    empty = lib.pages.page_choices(_of(lib))
+    assert not any(page["ready"] for page in empty) and all(page["why"] for page in empty)
+    assert next(page for page in empty if page["kind"] == "security")["why"] == "No locks or door sensors yet"
+
+
+def test_two_bedrooms_are_asked_about_the_main_one_first(lib) -> None:
+    areas = [{"id": word, "name": name} for word, name in (("guest", "Guest Bedroom"), ("kids", "Kids Bedroom"), ("main", "Main Bedroom"))]
+    home = _of(
+        lib,
+        *(thing(f"light.{area['id']}", "Lamp", area["id"], attributes=dict(DIM)) for area in areas),
+        thing("cover.guest", "Guest Shade", "guest", device_class="shade"),
+        areas=areas,
+    )
+    ask = lib.pages.page_asks(home, "night")
+    assert [option["id"] for option in ask["options"]] == ["main", "guest", "kids"] and ask["send"] == "area_id"
+    faces = lambda pick: [_face(lib, home, tile) for tile in _page(lib, home, "night", "iphone", pick=pick)["items"]]
+    assert "shade" in faces("guest") and "shade" not in faces(None) and "shade" not in faces("nowhere")
+
+
+# ── other homes ──────────────────────────────────────────────────────────
+
+
+def _check_every_page(lib, home) -> dict[tuple[str, str], dict[str, Any]]:
+    ready = {page["kind"]: page["ready"] for page in lib.pages.page_choices(home)}
+    out = {}
+    for name in _NAMES:
+        for kind in KINDS:
+            page = _page(lib, home, name, kind)
+            assert _faults(lib, home, page, kind) == [], (name, kind)
+            assert page["items"] or not ready[name], f"{name} is offered to a {kind} and has nothing"
+            out[name, kind] = page
+    return out
+
+
+def test_an_empty_home_has_no_page_with_a_tile(lib) -> None:
+    pages = _check_every_page(lib, _of(lib))
+    assert not any(page["items"] for page in pages.values())
+
+
+def test_a_small_home(lib) -> None:
+    home = _of(
+        lib,
+        thing("light.lamp", "Lamp", "studio", attributes=dict(DIM)),
+        thing("light.desk", "Desk", "studio", attributes=dict(DIM)),
+        thing("light.bath", "Bath", "bath", attributes=dict(DIM)),
+        thing("weather.forecast_home", "Forecast Home", None, "sunny"),
+        thing("person.ana", "Ana", None, "home"),
+        thing("lock.door", "Door", "studio", "locked"),
+        areas=[{"id": "studio", "name": "Studio"}, {"id": "bath", "name": "Bathroom"}],
+    )
+    pages = _check_every_page(lib, home)
+    ready = [page["kind"] for page in lib.pages.page_choices(home) if page["ready"]]
+    assert ready == ["home", "security", "night", "lights", "morning"]
+    # The weather and the map side by side, then two rooms as wide as the page.
+    assert [_place(tile) for tile in pages["home", "iphone"]["items"][:4]] == [
+        (0, 0, 6, 4), (6, 0, 6, 4), (0, 4, 12, 5), (0, 9, 12, 5),
+    ]
+    assert [_face(lib, home, tile) for tile in pages["night", "iphone"]["items"]] == ["routine", "still", "weather"]
+
+
+def test_every_thing_of_the_mocks_house_can_be_missing(lib) -> None:
+    """The rows close whatever is not there: each kind of thing left out by
+    itself, and everything but each kind."""
+    rows, _states = mock_home()
+    domains = sorted({row["id"].split(".")[0] for row in rows})
+    for domain in domains:
+        only = {row["id"] for row in rows if row["id"].split(".")[0] == domain}
+        _check_every_page(lib, _home(lib, without=tuple(only)))
+        _check_every_page(lib, _home(lib, without=tuple(row["id"] for row in rows if row["id"] not in only)))
+    for row in rows:
+        _check_every_page(lib, _home(lib, without=(row["id"],)))
+
+
+def _big(count: int) -> tuple[list[Any], list[dict[str, Any]]]:
+    areas = [{"id": f"a{n:02}", "name": f"Room {n:02}"} for n in range(count)]
+    areas += [{"id": "yard", "name": "Front Yard"}, {"id": "garage", "name": "Garage"}]
+    things = [thing("weather.home", "Home", None, "sunny"), thing("alarm_control_panel.a", "Alarm"), thing("alarm_control_panel.b", "Alarm 2")]
+    for area in areas:
+        key, name = area["id"], area["name"]
+        things += [thing(f"light.{key}_{n}", f"{name} Light {n}", key, attributes=dict(DIM)) for n in range(5)]
+        things += [thing(f"scene.{key}_{n}", f"{name} Scene {n}", key) for n in range(3)]
+        for domain, extra in (
+            ("cover", {"device_class": "shade"}), ("climate", {}), ("fan", {}), ("humidifier", {}), ("vacuum", {}),
+            ("lock", {}), ("camera", {}), ("person", {}), ("timer", {}), ("calendar", {}), ("todo", {}), ("valve", {}),
+            ("water_heater", {}), ("lawn_mower", {}), ("number", {}),
+        ):
+            things.append(thing(f"{domain}.{key}", f"{name} {domain.title()}", key, **extra))
+        things.append(thing(f"cover.{key}_g", f"{name} Garage", key, device_class="garage"))
+        things.append(thing(f"binary_sensor.{key}_w", f"{name} Window", key, "off", device_class="window"))
+        things.append(thing(f"media_player.{key}", f"{name} TV", key, "off", {"supported_features": 4}, device_class="tv"))
+        things.append(thing(f"media_player.{key}_s", f"{name} Speaker", key, "off"))
+        for kind, unit in (("temperature", "°C"), ("carbon_dioxide", "ppm"), ("humidity", "%")):
+            things.append(thing(f"sensor.{key}_{kind}", f"{name} {kind}", key, "20", {"unit_of_measurement": unit}, device_class=kind))
+        device = {"device_id": f"d_{key}", "device_name": f"{name} Plug"}
+        things.append(thing(f"switch.{key}", f"{name} Plug", key, **device))
+        things.append(thing(f"sensor.{key}_p", f"{name} Plug Power", key, "5", {"unit_of_measurement": "W"}, device_class="power", **device))
+    return things, areas
+
+
+def test_a_very_big_home_stops_at_the_caps(lib) -> None:
+    for count in (4, 7, 30):
+        things, areas = _big(count)
+        home = _of(lib, *things, areas=areas, energy=ENERGY)
+        pages = _check_every_page(lib, home)
+        for (name, kind), page in pages.items():
+            # 48 lights and a heading for each room of them is the most.
+            assert len(page["items"]) <= 74, (name, kind, count)
+        for kind in KINDS:
+            rows = lib.pages.live_room_rows(home, "a00")
+            assert _faults(lib, home, lib.pages.live_room_page(home, "a00", rows, "p", _ids(), kind), kind) == []
+    of = lambda name, kind, face: [tile for tile in pages[name, kind]["items"] if _face(lib, home, tile) == face]
+    assert len(of("home", "iphone", "room")) == 12 and len(of("home", "watch", "room")) == 4
+    assert of("home", "watch", "room")[-1]["customLabel"] == "Front Yard", "the garden is one of the watch's four"
+    assert len(of("lights", "iphone", "light")) == 48 and len(of("lights", "watch", "room")) == 12
+    assert len(of("security", "iphone", "lock")) == 9 and len(of("security", "watch", "lock")) == 5
+    assert len(of("security", "iphone", "opening")) == 12
+    assert len(of("climate", "iphone", "climate")) == 7 and len(of("energy", "iphone", "plug")) == 8
+    # What waits behind the caps is still counted and still turned off.
+    assert len(of("night", "iphone", "routine")[0]["live"]["with"]["lights"]) == 32 * 5
+
+
+def test_outside_is_offered_for_an_awning_and_not_for_the_gas(lib) -> None:
+    areas = [{"id": "terrace", "name": "Terrace"}]
+    awning = _of(lib, thing("cover.a", "Awning", "terrace", device_class="awning"), areas=areas)
+    gas = _of(lib, thing("valve.gas", "Gas", "terrace", device_class="gas"), areas=areas)
+    ready = lambda home: {page["kind"]: page["ready"] for page in lib.pages.page_choices(home)}["outside"]
+    assert ready(awning) and not ready(gas)
+    _check_every_page(lib, awning)
+
+
+@pytest.mark.parametrize("count", range(1, 15))
+def test_any_number_of_things_fills_its_rows(lib, count: int) -> None:
+    areas = [{"id": f"r{n}", "name": f"Room {n}"} for n in range(count)] + [{"id": "garden", "name": "Garden"}]
+    things = [thing("weather.home", "Home", None)]
+    for n in range(count):
+        things += [
+            thing(f"light.a{n}", f"A {n}", f"r{n}", attributes=dict(DIM)), thing(f"light.g{n}", f"G {n}", "garden"),
+            thing(f"lock.l{n}", f"L {n}", f"r{n}"), thing(f"person.p{n}", f"P {n}"),
+            thing(f"timer.t{n}", f"T {n}"), thing(f"vacuum.v{n}", f"V {n}"),
+            thing(f"valve.w{n}", f"W {n}", "garden"), thing(f"climate.c{n}", f"C {n}", f"r{n}"),
+            thing(f"binary_sensor.d{n}", f"D {n}", f"r{n}", device_class="window"),
+        ]
+    home = _of(lib, *things, areas=areas)
+    _check_every_page(lib, home)
+    for kind in KINDS:
+        page = lib.pages.live_room_page(home, "garden", lib.pages.live_room_rows(home, "garden"), "p", _ids(), kind)
+        assert _faults(lib, home, page, kind) == []
+
+
+def test_a_home_with_odd_data(lib) -> None:
+    things = [
+        # No name, a blank one, a class with odd letters, an area that is gone, features that are no number.
+        thing("light.a", "light.a", "gone", attributes={"supported_color_modes": None}),
+        thing("light.b", "", "r", attributes={"supported_features": "many", "entity_id": "light.a"}),
+        thing("light.c", "R", "r", "unavailable"),
+        thing("light.dead", "Dead", "r", "unavailable", {"restored": True}),
+        thing("light.loop", "Loop", "r", attributes={"entity_id": ["light.loop"]}),
+        thing("cover.x", "X", "r", device_class=" Garage "),
+        thing("sensor.p", "P Power", "r", "nan", {"unit_of_measurement": "W"}, device_class="power", device_id="d"),
+        thing("switch.p", "P", "r", device_id="d"),
+        thing("media_player.tv", "TV", None, "unknown", {"source_list": "Netflix", "supported_features": True}, device_class="tv"),
+        thing("person.a", "A \u2014 B"), thing("person.b", "日本"),
+        thing("weather.z", "Z", None, "unavailable"),
+        thing("sensor.t1", "T1", "r", "unknown", device_class="temperature"),
+        thing("sensor.t2", "T2", "gone", "x", device_class="temperature"),
+        thing("timer.motion", "Motion"),
+    ]
+    rows = [row for row, _ in things]
+    # A row twice, one with no id, one that has no state.
+    rows += [dict(rows[0]), {"id": None, "name": "?"}, {"id": "lock.ghost"}, {"id": "nodot", "name": "x"}]
+    states = {row["id"]: state for row, state in things}
+    states["light.b"]["attributes"] = None
+    areas = [{"id": "r", "name": "R"}, {"id": None, "name": "?"}, {"id": "s", "name": None}]
+    home = _home(lib, rows, states, areas, [{"id": "f", "name": None, "level": "x"}], {"energy_sources": "yes"})
+    pages = _check_every_page(lib, home)
+    listed = json.dumps(pages["night", "iphone"])
+    assert "light.dead" not in listed and "light.loop" in listed
+    for energy in (None, [], {"energy_sources": []}, "x"):
+        assert _home(lib, rows, states, areas, [], energy).energy is False
+
+
+# ── the fixture ──────────────────────────────────────────────────────────
+
+
+def test_the_fixture_is_what_this_code_makes(lib) -> None:
+    rows, states = mock_home()
+    home = _home(lib)
+    make = _ids()
+    given: dict[str, Any] = {
+        "states": {
+            row["id"]: {
+                "state": states[row["id"]]["state"],
+                "attributes": {
+                    **states[row["id"]]["attributes"], "friendly_name": row["name"],
+                    **({"device_class": row["device_class"]} if row["device_class"] else {}),
+                },
+            }
+            for row in rows
+        },
+        "choices": lib.pages.page_choices(home),
+        "pages": {
+            name: {kind: lib.pages.live_page(home, name, make(), make, kind) for kind in KINDS} for name in lib.tiles.PAGES
+        },
+        "rooms": {
+            area["id"]: {
+                kind: lib.pages.live_room_page(home, area["id"], lib.pages.live_room_rows(home, area["id"]), make(), make, kind)
+                for kind in KINDS
+            }
+            for area in AREAS
+        },
+    }
+    # A line for each page and each thing, so a change shows where it is.
+    line = lambda value: json.dumps(value, sort_keys=True, ensure_ascii=False)
+    parts = {
+        name: "[\n" + ",\n".join(map(line, part)) + "\n]"
+        if isinstance(part, list)
+        else "{\n" + ",\n".join(f"{line(key)}: {line(part[key])}" for key in sorted(part)) + "\n}"
+        for name, part in given.items()
+    }
+    text = "{\n" + ",\n".join(f"{line(name)}: {parts[name]}" for name in sorted(parts)) + "\n}\n"
+    if os.environ.get("WA_UPDATE_FIXTURES") == "1":
+        _PAGES_FILE.write_text(text)
+    assert json.loads(_PAGES_FILE.read_text()) == json.loads(text)

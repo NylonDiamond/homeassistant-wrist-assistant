@@ -310,11 +310,18 @@ def ops(monkeypatch, tmp_path):
     made = env_fixture(tmp_path)
     env = next(made)
     base._load("starter_page")
+    base._load("live_tiles")
+    base._load("live_rules")
     ready = base._load("ready_page")
     rows, states = _home()
     monkeypatch.setattr(ready, "_home", lambda _hass: (rows, states))
 
-    def build(_hass, kind, page_id, new_id, *, name=None, area_id=None, entity_ids=None):
+    def build(_hass, kind, page_id, new_id, *, name=None, area_id=None, entity_ids=None, live=False):
+        env.built.append((kind, live))
+        if kind == "security":
+            if not live:
+                raise ready.ReadyPageError("app_too_old", "This page needs a newer HouseLit")
+            return {"id": page_id, "name": name or "Security", "items": []}
         if kind == "room" and area_id != ROOM:
             raise ready.ReadyPageError("unknown_room", "no such room")
         if kind == "room":
@@ -324,14 +331,16 @@ def ops(monkeypatch, tmp_path):
             raise ready.ReadyPageError("empty", "Pick at least one speaker")
         return ready.new_music_page(page_id, name or "Music", speakers, set(states), new_id)
 
+    env.built = []
     env.ops.update(
         uuid=uuid,
+        device_draws_live=ready.device_draws_live,
         ReadyPageError=ready.ReadyPageError,
         build_ready_page=build,
         ready_choices=lambda _hass: {"rooms": [{"id": ROOM, "name": "Living Room", "count": 11}], "speakers": []},
         _READY_PAGE_STATUS={
             "invalid": 400, "not_an_iphone": 403, "unknown_room": 409, "empty": 409,
-            "no_pages_record": 409, "unavailable": 503,
+            "no_pages_record": 409, "unavailable": 503, "app_too_old": 409,
         },
     )
     yield env
@@ -380,12 +389,27 @@ def test_the_choices_are_answered(ops) -> None:
     assert reply.body["rooms"][0]["count"] == 11
 
 
+def test_an_iphones_live_tiles_are_told_by_the_app_or_by_its_stored_version(ops) -> None:
+    entry = ops.domain.widget_secret_store.get(base.IPHONE)
+    for version, said, live in (
+        ("3.2.4", None, False), ("3.3.0", None, True), ("3.2.4", True, True), ("3.3.0", False, False),
+    ):
+        entry.app_version = version
+        ops.built.clear()
+        ask = {"kind": "security"} if said is None else {"kind": "security", "live": said}
+        reply = _ask(ops, "_op_ready_page_add", ask)
+        assert ops.built == [("security", live)]
+        assert (reply.status, reply.body.get("error")) == ((200, None) if live else (409, "app_too_old"))
+
+
 def test_the_ops_and_the_capability_are_listed() -> None:
     views = base._VIEWS.read_text()
     assert '"ready_page_choices": _op_ready_page_choices,' in views
     assert '"ready_page_add": _op_ready_page_add,' in views
     init = (base._PKG_DIR / "__init__.py").read_text()
     assert "register_capability(READY_PAGES_CAPABILITY)" in init
+    assert "register_capability(LIVE_PAGES_CAPABILITY)" in init
+    assert '"app_too_old": 409,' in views
     # A page is for one kind of device: what an app asks before it says so.
     assert "register_capability(PAGE_KINDS_CAPABILITY)" in init
     assert 'PAGE_KINDS_CAPABILITY = "page_kinds"' in (base._PKG_DIR / "const.py").read_text()

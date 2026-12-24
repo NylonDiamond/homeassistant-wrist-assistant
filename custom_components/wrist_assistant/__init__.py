@@ -59,6 +59,7 @@ from .const import (
     HOUSE_SWEEP_CAPABILITY,
     HOUSE_LOCKUP_CAPABILITY,
     HOME_CHECK_CAPABILITY,
+    LIVE_PAGES_CAPABILITY,
     LIVE_WATTS_CAPABILITY,
     COMFORT_CHART_CAPABILITY,
     VACUUM_VIEW_CAPABILITY,
@@ -1381,6 +1382,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.register_capability(READY_PAGES_CAPABILITY)
     # Live tiles are kept, copied and made (live_tiles.py).
     coordinator.register_capability(LIVE_TILES_CAPABILITY)
+    # The pages of live tiles (live_pages.py), asked for with the same ops.
+    coordinator.register_capability(LIVE_PAGES_CAPABILITY)
     # A page is for a watch or for an iPhone, never both (library.py). An app
     # says "copied" rather than "shared" of a page it takes from the other
     # kind of device only when it sees this.

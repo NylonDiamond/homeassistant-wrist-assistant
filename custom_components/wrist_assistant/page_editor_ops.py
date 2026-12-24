@@ -13,7 +13,7 @@ pages_list                                      pages: [{page_id, name, icon,
                                                 hidden, revision, tiles,
                                                 editable, shared_with}],
                                                 device_kind, screen_size,
-                                                app_version
+                                                app_version, draws_live
 page_get       page_id, since_revision?         page, revision, device_kind,
                                                 owners, editable; or
                                                 unchanged, revision
@@ -43,7 +43,12 @@ page, a copy), nothing is done twice.
 
 ``ready`` is a page Home Assistant lays out (:mod:`ready_page`, capability
 ``page_create_ready``): ``{"kind": "room", "area_id"}`` or ``{"kind": "music",
-"entity_ids"}``. ``unknown_room`` and ``empty`` 409 are its refusals.
+"entity_ids"}``, or with capability ``live_pages`` the ``kind`` of a page of
+live tiles (``live_pages.PAGE_IDS``), with what the person picked. Whether the
+device draws live tiles is read from its app version, and for the iPhone
+itself from ``live`` in ``ready`` when it says so. ``unknown_room``, ``empty``
+and ``app_too_old`` 409 are its refusals. ``draws_live`` in ``pages_list``
+says the same of the device whose pages they are.
 
 ``versions`` are how a page was before each editing session
 (``page_versions.py``, capability ``page_versions``), the newest first:
@@ -75,7 +80,7 @@ from .looks_store import LooksStoreError
 from .new_tile import DEFAULT_THEME, NewTileError, make_tiles
 from .notifications import is_iphone_entry, phone_watch_ids
 from .panel_access import device_may_take_item, owners_of_others
-from .ready_page import ReadyPageError, build_ready_page
+from .ready_page import ReadyPageError, build_ready_page, device_draws_live
 from .watch_config_store import WatchConfigStoreError
 
 _STATUS = {
@@ -88,6 +93,7 @@ _STATUS = {
     "changed": 409,
     "unknown_room": 409,
     "empty": 409,
+    "app_too_old": 409,
     "invalid": 400,
     "unavailable": 503,
 }
@@ -200,6 +206,7 @@ def _refusal(ctx: Any, code: str, reason: str, **more: Any) -> Any:
 def _pages_list(call: _Call) -> dict[str, Any]:
     """One device's pages, in its order."""
     entry = call.secrets.get(call.owner)
+    kind = "iphone" if call.owner == call.phone else "watch"
     pages = []
     for held in call.store.device_pages(call.owner):
         owners = held["owners"]
@@ -215,9 +222,10 @@ def _pages_list(call: _Call) -> dict[str, Any]:
         )
     return {
         "pages": pages,
-        "device_kind": "iphone" if call.owner == call.phone else "watch",
+        "device_kind": kind,
         "screen_size": getattr(entry, "screen_size", None),
         "app_version": getattr(entry, "app_version", None),
+        "draws_live": device_draws_live(entry, kind),
     }
 
 
@@ -299,6 +307,8 @@ def _page_create(call: _Call) -> dict[str, Any]:
     if (ready := call.field("ready")) is not None:
         if page is not None or not isinstance(ready, dict) or not isinstance(page_id, str):
             raise _Refused("invalid", "ready must be an object, without a page")
+        own = call.owner == call.phone
+        kind = "iphone" if own else "watch"
         page = build_ready_page(
             call.ctx.hass,
             ready.get("kind"),
@@ -307,7 +317,9 @@ def _page_create(call: _Call) -> dict[str, Any]:
             name=call.field("name"),
             area_id=ready.get("area_id"),
             entity_ids=ready.get("entity_ids"),
-            device_kind="iphone" if call.owner == call.phone else "watch",
+            device_kind=kind,
+            # An iPhone knows itself; of its watch only the app's version says.
+            live=device_draws_live(call.secrets.get(call.owner), kind, ready.get("live") if own else None),
         )
     return call.with_pages_revision(
         call.store.device_page_create(

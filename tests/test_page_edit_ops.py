@@ -105,7 +105,7 @@ def env():
         sys.modules["homeassistant.helpers"].device_registry = registry
         sys.modules[f"{_PKG}.notifications"] = notif_mod
         load_into(_PKG)
-        for name in ("panel_access", "starter_page", "new_tile", "ready_page"):
+        for name in ("panel_access", "starter_page", "new_tile", "live_tiles", "live_rules", "ready_page"):
             _load(name)
         ops = _load("page_editor_ops")
 
@@ -204,6 +204,7 @@ def test_the_pages_of_a_watch(env) -> None:
         "device_kind": "watch",
         "screen_size": "208x248",
         "app_version": "3.3",
+        "draws_live": True,
     }
 
 
@@ -211,7 +212,9 @@ def test_the_iphones_own_pages(env) -> None:
     body = _ok(env, "pages_list")
     assert [page["page_id"] for page in body["pages"]] == [MINE]
     assert (body["device_kind"], body["screen_size"]) == ("iphone", "402x874")
-    assert _ok(env, "pages_list", owner_watch_id=EMPTY)["pages"] == []
+    # A device that never told its version draws no live tiles.
+    empty = _ok(env, "pages_list", owner_watch_id=EMPTY)
+    assert (empty["pages"], empty["draws_live"]) == ([], False)
 
 
 def test_one_page(env) -> None:
@@ -636,6 +639,31 @@ def test_a_page_home_assistant_lays_out(env, monkeypatch, owner: str | None, kin
 
     monkeypatch.setattr(env.ops, "build_ready_page", nothing)
     assert _refused(env, "page_create", **{**ask, "page_id": T3}) == (409, "empty")
+
+
+def test_whether_a_laid_out_page_may_hold_live_tiles(env, monkeypatch) -> None:
+    asked = []
+
+    def build(_hass, *args, **more):
+        asked.append(more["live"])
+        return {"id": args[1], "name": "Home", "items": []}
+
+    monkeypatch.setattr(env.ops, "build_ready_page", build)
+    watch, phone = env.secrets.entries[WATCH], env.secrets.entries[PHONE]
+    for owner, entry, version, said, live in (
+        (WATCH, watch, "3.3", None, True),
+        (WATCH, watch, "3.2.4", None, False),
+        # What the iPhone says of itself is not said of the watch.
+        (WATCH, watch, "3.2.4", True, False),
+        (None, phone, "3.2.4", None, False),
+        (None, phone, "3.2.4", True, True),
+    ):
+        entry.app_version = version
+        ready = {"kind": "home"} if said is None else {"kind": "home", "live": said}
+        where = {} if owner is None else {"owner_watch_id": owner}
+        page_id = f"7B1E0C2A-5D3F-4A8B-9C6D-{len(asked):012d}"
+        _ok(env, "page_create", page_id=page_id, name="Home", ready=ready, **where)
+        assert asked[-1] is live
 
 
 # ── new tiles and looks ──────────────────────────────────────────────────
