@@ -9,7 +9,7 @@ import type { HassLike } from "../../ha-api.js";
 import type { IconProvider } from "../../renderer.js";
 import { liveAreaOf, liveRoleEntities, liveTileArea } from "../live-home.js";
 import { type LiveDevice, type LiveEntity, type LiveFace, isLiveEntityId, liveOptionValue, liveRole, liveSizeFits, readLive } from "../live-tiles.js";
-import { type WatchPageTile, tileEntityId, tileLabel, tileSymbol } from "../model.js";
+import { type WatchPageTile, tileEntityId, tileLabel } from "../model.js";
 import { type LiveDraw, type LivePicture, kitSymbol, liveBox, liveKitStyles } from "./kit.js";
 import { LIVE_FAMILY_STYLES, liveStillFor } from "./registry.js";
 
@@ -63,7 +63,7 @@ export function liveDraw(input: LiveStillInput): LiveDraw {
     face,
     box,
     name: fitted(label ?? (tileLabel(tile, states as never) || face.name), room, box),
-    icon: tileSymbol(tile) ?? face.icon,
+    icon: typeof tile.icon === "string" && tile.icon.trim() !== "" ? tile.icon.trim() : face.icon,
     entity,
     role,
     option: (key) => liveOptionValue(face, tile, key, entity),
