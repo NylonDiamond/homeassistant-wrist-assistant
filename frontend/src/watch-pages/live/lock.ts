@@ -60,7 +60,8 @@ export const lock: LiveStill = (t) => {
   const pad = w ? 20 : 28;
   if (tap) return { ...picture, body: html`<div class="pad" style=${b.low ? `flex-direction:row;align-items:center;gap:${w ? 8 : 11}px;padding:0 ${w ? 8 : 12}px` : ""}><div class="well on">${t.symbol(icon, w ? 15 : 19)}</div>${b.low ? words(b.w - (w ? 53 : 73)) : html`<div class="end">${words(b.w - pad)}</div>`}</div>` };
   const size = w ? 13 : 17;
-  if (b.low) {
+  // Its name and the track under it need 96 points on an iPhone.
+  if (b.low || (!w && b.h < 96)) {
     const hint = b.w > 280 ? html`<div class="hint">${s.open ? q.tap : html`${q.slide}${chevrons(t, size)}`}</div>` : s.open || b.w < (w ? 120 : 150) ? nothing : html`<div class="hint">${chevrons(t, size)}</div>`;
     return { ...picture, body: html`<div class="trk" style=${`--th:${b.h.toFixed(1)}px`}><div class="tx">${words(b.w - b.h - 21 - (b.w > 280 ? 130 : w ? 30 : 38))}${s.gone ? nothing : hint}</div>${knob(t, icon, w ? 17 : 21)}</div>` };
   }
