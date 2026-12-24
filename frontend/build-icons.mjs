@@ -77,6 +77,18 @@ const NUMBER = String.raw`-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?`;
 const LEADING_MOVE_RE = new RegExp(String.raw`^m\s*(${NUMBER})[\s,]*(${NUMBER})\s*(?=([-.\d])?)`);
 const absoluteMove = (_all, x, y, more) => `M${x}${y.startsWith("-") ? "" : " "}${y}${more === undefined ? "" : "l"}`;
 
+/** A layered symbol may draw the holes of one layer again as a fainter layer
+ * (the cones of `hifispeaker.fill`). In one color that fills the holes, so a
+ * piece whose outline is already in another one is left out. */
+const MOVE_RE = new RegExp(String.raw`^M(${NUMBER})[\s,]*(${NUMBER})`);
+const onceEach = (path) => path
+  .split(/ (?=M)/)
+  .filter((piece, i, all) => {
+    const outline = piece.replace(MOVE_RE, "");
+    return outline.length < 7 || !all.some((other, j) => j < i && other.includes(outline));
+  })
+  .join(" ");
+
 const merge = process.argv.includes("--merge");
 const icons = merge ? JSON.parse(gunzipSync(readFileSync(OUT)).toString("utf8")) : {};
 const shipped = Object.keys(icons).length;
@@ -104,6 +116,7 @@ for (const file of readdirSync(src).sort()) {
   if (merge) merged.push(`${name}${name in icons ? " (replaced)" : " (added)"}`);
   icons[name] = [paths.join(" "), viewBox];
 }
+for (const icon of Object.values(icons)) icon[0] = onceEach(icon[0]);
 if (merge) console.log(`build-icons: merged into the ${shipped} shipped: ${merged.join(", ") || "nothing"}`);
 
 if (only) {

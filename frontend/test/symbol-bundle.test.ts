@@ -35,4 +35,15 @@ describe("the shipped symbols", () => {
     expect(h).toBeCloseTo(22.18, 1);
     expect(w / h).toBeCloseTo(56.84 / 46.76, 2);
   });
+
+  it("draw no layer twice, which would fill the cones of a speaker", () => {
+    const twice = Object.entries(shipped).filter(([, [path]]) => {
+      const pieces = path.split(/ (?=M)/);
+      return pieces.some((piece, i) => {
+        const outline = piece.replace(/^M-?[\d.]+[\s,]*-?[\d.]+/, "");
+        return outline.length > 6 && pieces.some((other, j) => j < i && other.includes(outline));
+      });
+    });
+    expect(twice.map(([name]) => name)).toEqual([]);
+  });
 });
