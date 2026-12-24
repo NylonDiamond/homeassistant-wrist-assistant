@@ -85,13 +85,26 @@ def test_every_key_in_the_shared_fixtures_saves(mod) -> None:  # noqa: F811
     # The panel and the apps read these keys, so a part they know and this
     # guard does not would draw in the panel and then refuse to save.
     folder = Path(__file__).parent.parent / "frontend" / "test" / "fixtures-arrange"
-    files = sorted(folder.glob("*.json"))
+    # Two files hold another kind of case: a page's looks and a slider's edge.
+    files = [f for f in sorted(folder.glob("*.json")) if not f.name.startswith(("page-", "slider-"))]
     assert files
     for file in files:
         case = json.loads(file.read_text(encoding="utf-8"))
         # The `strip-` cases are Standard tiles, which have no layout.
         assert ("arrange" in case) != file.name.startswith("strip-"), file.name
         _ok(mod, case.get("arrange"))
+
+
+def test_a_page_in_every_look_saves(mod) -> None:  # noqa: F811
+    folder = Path(__file__).parent.parent / "frontend" / "test" / "fixtures-arrange"
+    cases = json.loads((folder / "page-looks.json").read_text(encoding="utf-8"))["cases"]
+    steps = [step for case in cases for step in case["steps"]]
+    assert steps
+    for step in steps:
+        document = _pages(_tile())
+        if step["styles"] is not None:
+            document["pages"][0]["styles"] = step["styles"]
+        mod.validate_document("pages", document, check_items=True)
 
 
 def test_absent_or_null_is_default(mod) -> None:  # noqa: F811
