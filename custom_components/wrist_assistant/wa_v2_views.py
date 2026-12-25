@@ -181,7 +181,7 @@ from .home_map_store import (
 )
 from .http_actions_runner import HTTPActionRefusal, run_input_problem
 from .http_actions_store import HTTPActionsStoreError, HTTPActionsUnavailableError
-from .library import new_item_id
+from .library import ONLY_IPADS, new_item_id
 from .logbook_events import (
     log_hmac_failure,
     log_push_token_registered,
@@ -214,6 +214,7 @@ from .page_images_store import (
     decode_edit as decode_page_image_edit,
 )
 from .page_links import listed_page_ids
+from .pad_pages import is_ipad
 from .pairing_ws import (
     async_confirm_code,
     async_pair_status,
@@ -230,7 +231,13 @@ from .sealed_box import (
     open_offer_secret,
     seal,
 )
-from .ready_page import ReadyPageError, async_ready_choices, build_ready_page, device_draws_live
+from .ready_page import (
+    SCREEN_ROWS,
+    ReadyPageError,
+    async_ready_choices,
+    build_ready_page,
+    device_draws_live,
+)
 from .starter_page import new_starter_page, starter_sections, tile_count, tile_entity_ids, tile_state
 from .wa_pair_requests import (
     OFFER_STATE_EXPIRED,
@@ -7802,6 +7809,7 @@ _HOME_MAP_PAGE_ADD_STATUS = {
     "not_an_iphone": 403,
     "unknown_floor": 409,
     "no_pages_record": 409,
+    "wrong_kind": 409,
     "unavailable": 503,
 }
 
@@ -7816,7 +7824,9 @@ def _home_map_page_add_refusal(ctx: _OpContext, code: str, message: str) -> Resp
 async def _op_home_map_page_add(ctx: _OpContext) -> Response:
     """An iPhone puts a map page of one floor on its own pages.
 
-    Body:  {"floor_id": <a floor id of the stored map>, "name"?: <text>}
+    Body:  {"floor_id": <a floor id of the stored map>, "name"?: <text>,
+            "device_kind"?: "ipad", for a page of an iPad's own (capability
+            ``ipad_pages``)}
     Reply: {"ok": true, "page_id": <id>, "already": <bool>,
             "revision": <the iPhone's pages record revision now>,
             "free_plan_note": <bool>}
@@ -7825,7 +7835,8 @@ async def _op_home_map_page_add(ctx: _OpContext) -> Response:
              ``invalid`` 400 (no ``floor_id`` text, a ``name`` that is not
              text or is blank), ``unknown_floor`` 409 (no map, or no floor
              of it with that id), ``no_pages_record`` 409 (the iPhone holds
-             no pages yet), ``unavailable`` 503; any other refusal of the
+             no pages yet), ``wrong_kind`` 409 (an iPad's page for no iPad),
+             ``unavailable`` 503; any other refusal of the
              store as for ``watch_config_put`` (``_watch_config_refusal``).
              A refusal changes nothing.
 
@@ -7875,7 +7886,9 @@ async def _op_home_map_page_add(ctx: _OpContext) -> Response:
             return _home_map_page_add_refusal(
                 ctx, "no_pages_record", f"This {_phone_noun(ctx)} holds no pages yet."
             )
-        held = pages.page_with_tile(owner, home_map_entity_id(floor["id"]))
+        page_kind = pages.page_kind_for(owner, ctx.payload.get("device_kind"))
+        ipad = page_kind == "ipad"
+        held = pages.page_with_tile(owner, home_map_entity_id(floor["id"]), ipad=ipad)
         if held is not None:
             return ctx.signed_json(
                 {
@@ -7891,9 +7904,10 @@ async def _op_home_map_page_add(ctx: _OpContext) -> Response:
             name.strip() if name is not None else map_page_name(doc, floor),
             floor["id"],
             new_item_id(),
+            ipad=ipad,
         )
         added = pages.library_add_page(
-            owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner
+            owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner, device_kind=page_kind
         )
         record = pages.get(owner, "pages")
     except WatchConfigStoreError as err:
@@ -7922,6 +7936,7 @@ _READY_PAGE_STATUS = {
     "empty": 409,
     "app_too_old": 409,
     "no_pages_record": 409,
+    "wrong_kind": 409,
     "unavailable": 503,
 }
 
@@ -7936,20 +7951,32 @@ def _ready_page_refusal(ctx: _OpContext, code: str, message: str) -> Response:
 async def _op_ready_page_choices(ctx: _OpContext) -> Response:
     """What a ready-made page can be made of (capability ``ready_pages``).
 
-    Body:  {}
+    Body:  {"device_kind"?: "ipad", for the pages only an iPad has too
+            (capability ``ipad_pages``)}
     Reply: {"ok": true, "rooms": [{"id", "name", "count"}], "speakers":
             [{"entity_id", "name", "on"}], "pages": [{"kind", "name", "icon",
             "line", "ready", "why"?, "ask"?}]} (``ready_page.async_ready_choices``;
             ``pages`` with capability ``live_pages``; the ten newer ones only
             for an iPhone whose stored version draws them).
-    Refusal: ``not_an_iphone`` 403.
+    Refusal: ``not_an_iphone`` 403, ``invalid`` 400 (another kind),
+             ``wrong_kind`` 409 (an iPad's pages for no iPad).
     """
     if not _caller_is_iphone(ctx):
         return _ready_page_refusal(
             ctx, "not_an_iphone", f"Only {_a_phone(ctx)} makes a page of its own."
         )
-    newer = device_draws_live(ctx.domain_data.widget_secret_store.get(ctx.watch_id), "iphone")
-    return ctx.signed_json({"ok": True, **await async_ready_choices(ctx.hass, newer)})
+    entry = ctx.domain_data.widget_secret_store.get(ctx.watch_id)
+    asked = {}
+    if (device_kind := ctx.payload.get("device_kind")) == "ipad":
+        if not is_ipad(entry):
+            return _ready_page_refusal(ctx, "wrong_kind", ONLY_IPADS)
+        if device_kind not in SCREEN_ROWS:
+            return _ready_page_refusal(ctx, "invalid", "There are no ready-made iPad pages yet.")
+        asked["device_kind"] = device_kind
+    elif device_kind not in (None, "iphone"):
+        return _ready_page_refusal(ctx, "invalid", "device_kind must be iphone or ipad")
+    newer = device_draws_live(entry, "iphone")
+    return ctx.signed_json({"ok": True, **await async_ready_choices(ctx.hass, newer, **asked)})
 
 
 async def _op_ready_page_add(ctx: _OpContext) -> Response:
@@ -7961,7 +7988,8 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
             picked in "area_id" or "entity_ids"; each with an optional
             "name", "page_id", a UUID the iPhone made for this ask, and
             "live", whether this app draws live tiles (else its stored
-            version says).
+            version says), and with capability ``ipad_pages``
+            "device_kind" "ipad" for a page of an iPad's own.
     Reply: {"ok": true, "page_id", "already": <bool>, "revision": <the
             iPhone's pages record revision now>, "free_plan_note": <bool>}
     Refusal: signed {"ok": false, "error", "message"}: ``not_an_iphone`` 403,
@@ -7971,6 +7999,7 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
              them, or one of the ten newer ones for an app whose stored
              version does not draw them, whatever ``live`` says),
              ``no_pages_record`` 409 (the iPhone holds no pages yet),
+             ``wrong_kind`` 409 (an iPad's page for no iPad),
              ``unavailable`` 503; any other refusal of the store as for
              ``watch_config_put``. A refusal changes nothing.
 
@@ -8012,6 +8041,7 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
                 }
             )
         entry = ctx.domain_data.widget_secret_store.get(owner)
+        page_kind = pages.page_kind_for(owner, ctx.payload.get("device_kind"))
         page = build_ready_page(
             ctx.hass,
             ctx.payload.get("kind"),
@@ -8020,11 +8050,12 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
             name=ctx.payload.get("name"),
             area_id=ctx.payload.get("area_id"),
             entity_ids=ctx.payload.get("entity_ids"),
+            device_kind=page_kind,
             live=device_draws_live(entry, "iphone", ctx.payload.get("live")),
             newer=device_draws_live(entry, "iphone"),
         )
         added = pages.library_add_page(
-            owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner
+            owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner, device_kind=page_kind
         )
         record = pages.get(owner, "pages")
     except ReadyPageError as err:

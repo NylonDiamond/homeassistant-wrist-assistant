@@ -246,6 +246,8 @@ _MAX_SPAN = 12
 # How many columns a page has: 36 in an iPad's page, and no key in any other.
 COLUMNS_KEY = "columns"
 PAD_COLUMNS = 36
+# Said to whoever puts one anywhere else.
+ONLY_IPADS = "Only an iPad has iPad pages."
 
 # The tile kinds the watch does not draw, so no watch page holds one:
 # ``const.PHONE_ONLY_TILE_KINDS``, repeated so this module keeps importing

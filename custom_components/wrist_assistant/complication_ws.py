@@ -1664,6 +1664,9 @@ def ws_move_owner(
     A move onto an iPhone whose watch config the phone may not hold is
     refused whole with ``not_for_iphone`` before anything moves
     (``WatchConfigStore.check_move_owner``).
+
+    The pages only an iPad has stay in the library when the target is none.
+    The result then has ``ipad_pages_stayed``, how many.
     """
     store = _store(hass)
     if store is None:
@@ -1705,6 +1708,7 @@ def ws_move_owner(
     # config that cannot be carried (an unreadable file on either side) is
     # logged rather than failing a move that has already been committed.
     watch_config_moved: list[str] = []
+    ipad_pages_stayed = watch_config_store.ipad_pages_staying(msg["source_owner_watch_id"], target)
     try:
         watch_config_moved = watch_config_store.move_owner(
             msg["source_owner_watch_id"],
@@ -1713,6 +1717,7 @@ def ws_move_owner(
             may_take=lambda owners: may_take_item(hass, connection, owners),
         )
     except WatchConfigStoreError as err:
+        ipad_pages_stayed = 0
         _LOGGER.warning(
             "Moved complications from %s to %s but not the watch config: %s",
             msg["source_owner_watch_id"],
@@ -1725,6 +1730,7 @@ def ws_move_owner(
             "records": [record.as_dict() for record in records],
             "token": store.owner_token(target),
             "watch_config_moved": watch_config_moved,
+            **({"ipad_pages_stayed": ipad_pages_stayed} if ipad_pages_stayed else {}),
         },
     )
 

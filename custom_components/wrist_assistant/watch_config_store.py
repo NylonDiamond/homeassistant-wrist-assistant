@@ -225,6 +225,7 @@ from .library import (
     IPHONE_KIND,
     LIBRARY_KINDS,
     MENU_UNITS,
+    ONLY_IPADS,
     PAD_COLUMNS,
     PAGE_KINDS,
     WATCH_KIND,
@@ -5233,7 +5234,7 @@ class WatchConfigStore:
             content = read_new_page(page, page_id.upper(), name.strip())
         except EditError as err:
             raise WatchConfigValidationError(str(err)) from err
-        page_kind = self._page_kind_for(owner_watch_id, device_kind)
+        page_kind = self.page_kind_for(owner_watch_id, device_kind)
         self._check_tiles_for(page_kind, content["items"])
         if page_kind == IPAD_KIND and page is None:
             # An iPad's page fits its screen until somebody says otherwise.
@@ -5247,7 +5248,7 @@ class WatchConfigStore:
         )
         return {**self._made_page(owner_watch_id, page_id), "already": False}
 
-    def _page_kind_for(self, owner_watch_id: str, device_kind: Any = None) -> str:
+    def page_kind_for(self, owner_watch_id: str, device_kind: Any = None) -> str:
         """The kind of a new page for one device: what was asked for, refused
         ``wrong_kind`` where the device may not hold it, else the device's own
         (an iPhone's for an iPad)."""
@@ -5261,7 +5262,7 @@ class WatchConfigStore:
         if device_kind not in kinds_held(owner_kind):
             raise WatchConfigLinkError(
                 "wrong_kind",
-                "Only an iPad has iPad pages."
+                ONLY_IPADS
                 if device_kind == IPAD_KIND
                 else f"{owner_watch_id} has no pages of that kind",
             )
@@ -5298,7 +5299,7 @@ class WatchConfigStore:
         if device_kind is None:
             own = device_kind_of_item(self._library, item_id)
             device_kind = own if own in kinds_held(self._kind_of(target_owner)) else None
-        kind = self._page_kind_for(target_owner, device_kind)
+        kind = self.page_kind_for(target_owner, device_kind)
         if (made := self._made_page(target_owner, new_page_id)) is not None:
             return {**made, "left_out": copied_tiles(self._library, item_id, kind)[1]}
         try:
@@ -5705,7 +5706,11 @@ class WatchConfigStore:
         <the page's id>, "revisions": {owner: {kind: revision}}}``."""
         self._check_library()
         owner_watch_id = self._check_holds_pages(owner_watch_id)
-        page_kind = self._page_kind_for(owner_watch_id, device_kind)
+        page_kind = self.page_kind_for(owner_watch_id, device_kind)
+        if page_kind == IPAD_KIND:
+            # What Home Assistant makes fits the screen, as a new empty page.
+            pages = [with_key(page, "fitToScreen", True) for page in document["pages"]]
+            document = {**document, "pages": pages}
         before = self._library
         created = self.library_create_item("pages", document, page_kind)
         try:
@@ -5754,7 +5759,7 @@ class WatchConfigStore:
                 "has_pages", f"{owner_watch_id} holds pages already"
             )
         before = self._library
-        created = self.library_create_item("pages", document, self._page_kind_for(owner_watch_id))
+        created = self.library_create_item("pages", document, self.page_kind_for(owner_watch_id))
         try:
             picked = self.library_pick(
                 owner_watch_id, "pages", created["id"], on=True, updated_by=updated_by
@@ -5767,15 +5772,16 @@ class WatchConfigStore:
             "revisions": picked["revisions"],
         }
 
-    def page_with_tile(self, owner_watch_id: str, entity_id: str) -> str | None:
+    def page_with_tile(self, owner_watch_id: str, entity_id: str, *, ipad: bool = False) -> str | None:
         """The id of the first page in the owner's pages record (system pages
         aside, hidden ones counted) holding a tile whose ``entityId`` is
-        ``entity_id``, case aside, or None."""
+        ``entity_id``, case aside, or None. Of an iPad's pages with ``ipad``,
+        else of the others."""
         want = entity_id.upper()
         document = self._document(owner_watch_id, "pages")
         pages = document.get("pages") if isinstance(document, dict) else None
         for page in pages if isinstance(pages, list) else []:
-            if not isinstance(page, dict) or page.get("isSystemPage") is True:
+            if not isinstance(page, dict) or page.get("isSystemPage") is True or is_pad_page(page) != ipad:
                 continue
             items = page.get("items")
             for tile in items if isinstance(items, list) else []:

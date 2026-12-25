@@ -315,7 +315,7 @@ def ops(monkeypatch, tmp_path):
     rows, states = _home()
     monkeypatch.setattr(ready, "_home", lambda _hass: (rows, states))
 
-    def build(_hass, kind, page_id, new_id, *, name=None, area_id=None, entity_ids=None, live=False, newer=False):
+    def build(_hass, kind, page_id, new_id, *, name=None, area_id=None, entity_ids=None, device_kind="iphone", live=False, newer=False):
         env.built.append((kind, live, newer))
         if kind == "security":
             if not live:

@@ -621,6 +621,11 @@ LIVE_PAGES_CAPABILITY = "live_pages"
 # make copies, and the panel copies a page to the other kind. App repo
 # docs/page_editor_plan_2026-12.md.
 PAGE_KINDS_CAPABILITY = "page_kinds"
+# Pages of 36 columns, which only an iPad has (library.py, app repo
+# docs/ipad_plan_2026-12.md): `device_kind` `ipad` where a page is made, copied
+# or joined, the signed op `my_devices_get`, and `owner_id` in every page op,
+# any device of the same person.
+IPAD_PAGES_CAPABILITY = "ipad_pages"
 
 # Capability for editing a page from the iPhone, key by key: the signed ops
 # `pages_list`, `page_get`, `page_edit`, `page_create`, `page_copy`,

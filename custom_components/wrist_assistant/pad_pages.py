@@ -6,13 +6,18 @@
 the app's own (``Shared/Pad/PadTurn.swift``) and is never stored; a copy is
 made once and then changed by hand, so this one only has to be tidy.
 
+:func:`is_ipad` and the ones after it read the secret store's entries: what a
+device is, and which devices are one person's.
+
 Pure, with no Home Assistant import.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from itertools import pairwise
+from typing import Any
 
 Place = Mapping[str, int]
 
@@ -104,10 +109,51 @@ def narrow(tiles: Sequence[Place]) -> list[dict[str, int]]:
                 top = put(piece, left, right, top)
                 continue
             edges = [left, *(left + cut for cut in way), right]
-            for start, end in zip(edges, edges[1:], strict=False):
+            for start, end in pairwise(edges):
                 if lane := [t for t in piece if start <= t["col"] < end]:
                     top = lay(lane, start, end, top) if end - start > 18 else put(lane, start, end, top)
         return top
 
     lay(given, 0, _COLUMNS, 0)
     return out
+
+
+# ── what a device is, and whose ──────────────────────────────────────────
+
+
+def is_ipad(entry: Any) -> bool:
+    """Whether a secret store entry is an iPad: an Apple phone's entry that
+    says so in ``form``. One paired before there was a ``form`` says nothing
+    and counts as an iPhone until its app has said it."""
+    return (
+        getattr(entry, "device_kind", None) == "iphone"
+        and getattr(entry, "platform", None) in (None, "ios")
+        and getattr(entry, "form", None) == "ipad"
+    )
+
+
+def device_form(entry: Any) -> str | None:
+    """``ipad`` for an iPad, None for every other device, as on the wire."""
+    return "ipad" if is_ipad(entry) else None
+
+
+def persons_devices(entries: Mapping[str, Any], phone_id: str, watch_ids: Iterable[str]) -> list[str]:
+    """The devices of the person whose phone or iPad ``phone_id`` is: that one
+    first, then their other phones and iPads, then ``watch_ids``, the watches
+    ``notifications.phone_watch_ids`` gives it.
+
+    Another phone is theirs only when both are bound to one Home Assistant
+    user. A phone bound to nobody, which is what an entry of an old version
+    is, has nobody to say so and gets no other phone, an unbound one of the
+    same home included: that may be anybody's. A right of an administrator
+    makes no device theirs."""
+    user_id = getattr(entries.get(phone_id), "user_id", None)
+    phones = [
+        device_id
+        for device_id, entry in sorted(entries.items())
+        if user_id
+        and device_id != phone_id
+        and getattr(entry, "device_kind", None) == "iphone"
+        and getattr(entry, "user_id", None) == user_id
+    ]
+    return list(dict.fromkeys([phone_id, *phones, *watch_ids]))

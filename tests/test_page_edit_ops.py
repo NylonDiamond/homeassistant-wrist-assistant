@@ -193,11 +193,11 @@ def test_the_pages_of_a_watch(env) -> None:
         "ok": True,
         "pages": [
             {
-                "page_id": HOME, "name": "Home", "icon": "house", "hidden": False, "revision": 1,
+                "page_id": HOME, "device_kind": "watch", "name": "Home", "icon": "house", "hidden": False, "revision": 1,
                 "tiles": 1, "editable": True, "shared_with": [],
             },
             {
-                "page_id": DEN, "name": "Den", "icon": None, "hidden": False, "revision": 1,
+                "page_id": DEN, "device_kind": "watch", "name": "Den", "icon": None, "hidden": False, "revision": 1,
                 "tiles": 2, "editable": True, "shared_with": ["Old Watch"],
             },
         ],

@@ -89,6 +89,7 @@ _STATUS = {
     "not_yours": 403,
     "not_found": 404,
     "shared_with_others": 409,
+    "wrong_kind": 409,
     "no_pages_record": 409,
     "awaiting_move": 409,
     "changed": 409,
@@ -215,7 +216,7 @@ def _pages_list(call: _Call) -> dict[str, Any]:
             {
                 **{
                     key: held[key]
-                    for key in ("page_id", "name", "icon", "hidden", "revision", "tiles")
+                    for key in ("page_id", "device_kind", "name", "icon", "hidden", "revision", "tiles")
                 },
                 "editable": not call.others(owners),
                 "shared_with": call.names([owner for owner in owners if owner != call.owner]),
@@ -257,7 +258,7 @@ def _page_edit(call: _Call) -> dict[str, Any]:
             owners=call.names(others),
         )
     result = call.store.library_edit_page(
-        held["item_id"], call.ctx.payload, writer=call.phone, updated_by=call.phone
+        held["item_id"], call.ctx.payload, writer=call.phone, updated_by=call.phone, knows_ipad=True
     )
     return call.with_pages_revision(result)
 
@@ -296,7 +297,7 @@ def _page_version_restore(call: _Call) -> dict[str, Any]:
         )
     return call.with_pages_revision(
         call.store.library_restore_page(
-            held["item_id"], call.field("id"), writer=call.phone, updated_by=call.phone
+            held["item_id"], call.field("id"), writer=call.phone, updated_by=call.phone, knows_ipad=True
         )
     )
 
@@ -305,12 +306,13 @@ def _page_create(call: _Call) -> dict[str, Any]:
     """A new page, last on the device: empty, with the content of ``page``, or
     one Home Assistant lays out for it (``ready``)."""
     page_id, page = call.field("page_id"), call.field("page")
+    page_kind = call.store.page_kind_for(call.owner, call.field("device_kind"))
     if (ready := call.field("ready")) is not None:
         if page is not None or not isinstance(ready, dict) or not isinstance(page_id, str):
             raise _Refused("invalid", "ready must be an object, without a page")
         own = call.owner == call.phone
-        kind = "iphone" if own else "watch"
         entry = call.secrets.get(call.owner)
+        kind = "iphone" if is_iphone_entry(entry) else "watch"
         page = build_ready_page(
             call.ctx.hass,
             ready.get("kind"),
@@ -319,17 +321,20 @@ def _page_create(call: _Call) -> dict[str, Any]:
             name=call.field("name"),
             area_id=ready.get("area_id"),
             entity_ids=ready.get("entity_ids"),
-            device_kind=kind,
+            device_kind=page_kind,
             # An iPhone knows itself; of its watch only the app's version says.
             live=device_draws_live(entry, kind, ready.get("live") if own else None),
             newer=device_draws_live(entry, kind),
         )
+        if page_kind == "ipad":
+            page.setdefault("fitToScreen", True)
     return call.with_pages_revision(
         call.store.device_page_create(
             call.owner,
             page_id,
             call.field("name"),
             page,
+            device_kind=page_kind,
             updated_by=call.phone,
             may_take=call.may_take,
         )
@@ -350,6 +355,7 @@ def _page_copy(call: _Call) -> dict[str, Any]:
             call.phone if to_self else watch or call.owner,
             call.field("new_page_id"),
             call.field("name"),
+            device_kind=call.field("device_kind"),
             updated_by=call.phone,
             may_take=call.may_take,
         )
@@ -391,8 +397,8 @@ def _page_tiles_make(call: _Call) -> dict[str, Any]:
     ``gradient`` (whether it uses gradient colors) say what the editor
     changed there and has not sent yet.
 
-    ``live`` (capability ``live_tiles``) is ``watch`` or ``iphone``, the device
-    the page is for: each tile whose kind has a live tile comes as that, at its
+    ``live`` (capability ``live_tiles``) is ``watch``, ``iphone`` or ``ipad``,
+    the device the page is for: each tile whose kind has a live tile comes as that, at its
     first size there. An app that does not send it gets the tiles of before.
     ``faces`` are live tiles with no entity, ``{"face", "area_id"?, "with"?, "name"?}`` each
     (:func:`new_tile.make_tiles`)."""
@@ -416,7 +422,8 @@ def _page_tiles_make(call: _Call) -> dict[str, Any]:
             call.field("entity_ids"),
             new_item_id,
             page,
-            call.field("live"),
+            # A tile of an iPad's page is an iPhone's.
+            "iphone" if call.field("live") == "ipad" else call.field("live"),
             call.field("faces"),
         )
     }
