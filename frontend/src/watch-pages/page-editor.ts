@@ -71,7 +71,7 @@ import { homeMapRead } from "../home-map/store.js";
 import { beginColumnDrag } from "../column-split.js";
 import { deviceColor, deviceColorsCache } from "../device-colors.js";
 import { keepsPageVersions } from "../library/client.js";
-import { type LibraryItem, addressedPage, libraryItem, pageForKind, pageKindOf, pagesDocumentFor, pagesOfKind, sameId } from "../library/model.js";
+import { type LibraryItem, addressedPage, libraryItem, openablePages, pageForKind, pageKindOf, pagesDocumentFor, pagesOfKind, sameId } from "../library/model.js";
 import { deviceKindOf, newestAppVersion, oneLookForEvery } from "../version.js";
 import { LibraryController } from "../library/store.js";
 import {
@@ -1443,7 +1443,7 @@ export class WaPageEditor extends LitElement {
     const lib = this.lib.library;
     if (lib === undefined || this.watchId !== undefined) return this.contextPages(document);
     const editing = watchPagesOf(document);
-    const rest = (pagesOfKind(lib, this.previewKind).map((e) => e.item) as WatchPage[]).filter((p) => !editing.some((e) => sameWatchId(watchPageId(e), watchPageId(p)))).map(resolvePageStyles);
+    const rest = (openablePages(lib, this.previewKind).map((e) => e.item) as WatchPage[]).filter((p) => !editing.some((e) => sameWatchId(watchPageId(e), watchPageId(p)))).map(resolvePageStyles);
     return { ...document, pages: [...editing, ...rest] };
   }
 
@@ -3699,7 +3699,7 @@ export class WaPageEditor extends LitElement {
    * actions the preview device knows. */
   private quickMenuTargets(): MenuTargets {
     const catalog = this.pickerCatalog;
-    const pages = this.lib.library === undefined ? [] : pagesOfKind(this.lib.library, this.previewKind).map((p) => ({ id: p.pageId, name: p.name }));
+    const pages = this.lib.library === undefined ? [] : openablePages(this.lib.library, this.previewKind).map((p) => ({ id: p.pageId, name: p.name }));
     return { pages, statusPages: catalog?.statusPages ?? [], httpActions: catalog?.httpActions ?? [] };
   }
 

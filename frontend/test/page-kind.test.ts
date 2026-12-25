@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { OwnerSummary } from "../src/ha-api.js";
 import type { LibrarySummary } from "../src/library/client.js";
-import { fitsDevice, libraryOf, pageKindOf, pagesOfKind, restFor } from "../src/library/model.js";
+import { fitsDevice, libraryOf, openablePages, pageKindOf, pagesOfKind, restFor } from "../src/library/model.js";
 import {
   atStart, columnsOf, drawnAs, homePageKinds, kindIcon, noteIpadPages, pageColumns, pageKindFor, pageKindFrom, pageKindsOf, withArticle, withKindColumns,
 } from "../src/page-kind.js";
@@ -125,6 +125,14 @@ describe("a library with an iPad page", () => {
     expect(kinds).not.toContain("watch");
     expect(kinds).toEqual([...kinds].sort((a, b) => (a === b ? 0 : a === "ipad" ? -1 : 1)));
     expect(restFor(lib, PHONE, "pages", phone).some((p) => p.deviceKind === "ipad")).toBe(false);
+  });
+
+  it("opens the iPhone's pages from an iPad page, and never the other way", () => {
+    const three = withPadPage();
+    const other = Object.keys(three.pages).find((id) => id !== PAGE1)!;
+    Object.assign(three.pages[other]!, { device_kind: "iphone" });
+    const kinds = (kind: "ipad" | "iphone" | "watch") => [...new Set(openablePages(libraryOf(three), kind).map((p) => p.deviceKind))];
+    expect([kinds("ipad"), kinds("iphone"), kinds("watch")]).toEqual([["ipad", "iphone"], ["iphone"], ["watch"]]);
   });
 
   it("leaves out a page of a kind this panel does not know", () => {

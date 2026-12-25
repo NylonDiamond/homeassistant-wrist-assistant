@@ -245,6 +245,12 @@ export function pagesOfKind(lib: Library, deviceKind: DeviceKind | undefined): L
   return lib.pages.filter((p) => itemFitsKind(p, deviceKind));
 }
 
+/** The pages a tile or a menu on a page of `deviceKind` can open (`pageForKind`):
+ * an iPad holds iPhone pages beside its own. */
+export function openablePages(lib: Library, deviceKind: DeviceKind): LibraryItem[] {
+  return deviceKind === "ipad" ? [...pagesOfKind(lib, "ipad"), ...lib.pages.filter((p) => p.deviceKind === "iphone")] : pagesOfKind(lib, deviceKind);
+}
+
 /**
  * The kind of device a page is drawn and offered for: its own. A page with
  * no kind (an integration whose pages were still for both) takes the kind of
