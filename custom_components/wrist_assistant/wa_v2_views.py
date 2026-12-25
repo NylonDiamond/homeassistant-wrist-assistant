@@ -7664,7 +7664,12 @@ async def _op_page_image_replace(ctx: _OpContext) -> Response:
             continue
         try:
             pages_store.panel_save(
-                owner, "pages", document, base_revision=record.revision, may_take=may_take
+                owner,
+                "pages",
+                document,
+                base_revision=record.revision,
+                may_take=may_take,
+                knows_ipad=True,
             )
         except WatchConfigStoreError as err:
             _LOGGER.warning(
@@ -8054,6 +8059,8 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
             live=device_draws_live(entry, "iphone", ctx.payload.get("live")),
             newer=device_draws_live(entry, "iphone"),
         )
+        if page_kind == "ipad":
+            page.setdefault("fitToScreen", True)
         added = pages.library_add_page(
             owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner, device_kind=page_kind
         )

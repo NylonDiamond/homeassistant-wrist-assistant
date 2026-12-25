@@ -728,6 +728,20 @@ def test_replace_by_an_admin_moves_every_owner(env) -> None:
     assert reply.body == {"ok": True, "tiles": 4, "owners": 2, "skipped": 0}
 
 
+def test_replace_reaches_an_ipads_own_page(env) -> None:
+    """The gate for a panel from before iPad pages is no gate for this one."""
+    _put_icon(env, ICON_UUID)
+    _put_icon(env, NEW_UUID)
+    wc = env.base.watch_config
+    wc._is_iphone = wc._is_ipad = lambda owner: owner == "watch-A"
+    pages = _pages_with(ICON_UUID)
+    pages["pages"][0]["columns"] = 36
+    env.base.put_pages("watch-A", pages)
+    reply = op(env, "_op_page_image_replace", {"image_id": ICON_UUID, "with": NEW_UUID})
+    assert reply.body == {"ok": True, "tiles": 2, "owners": 1, "skipped": 0}
+    assert [page.get("columns") for page in wc.get("watch-A", "pages").document["pages"]] == [36, None]
+
+
 def test_replace_with_no_tile_naming_the_photo_changes_nothing(env) -> None:
     _put_icon(env, NEW_UUID)
     env.base.put_pages("watch-A", _pages_with(FAN_UUID))

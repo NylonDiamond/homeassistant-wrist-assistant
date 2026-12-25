@@ -262,6 +262,14 @@ def test_a_new_page_on_an_ipad(home) -> None:
     assert home.store.device_page_create(PAD, NEW, "Hall", updated_by=PAD)["already"] is True
 
 
+def test_a_page_its_maker_sends_scrolls_when_it_says_nothing(home) -> None:
+    """Only what is true is stored, so a page without the key is one that
+    somebody lets scroll."""
+    home.store.device_page_create(PAD, NEW, "Hall", {"items": [_tile(W9, "light.c")]}, device_kind="ipad", updated_by=PAD)
+    page = _page(_doc(home, PAD), NEW)
+    assert page["columns"] == 36 and "fitToScreen" not in page
+
+
 def test_the_shared_menu_brings_an_iphone_no_ipads_page(home) -> None:
     """The iPad and an iPhone use one menu. A slot the iPad gives it for Wall
     brings that page to nobody, one for its Hall brings the iPhone Hall."""
@@ -296,6 +304,19 @@ def test_a_setup_that_moves_to_an_iphone_leaves_the_ipads_pages(home) -> None:
     home.store.move_owner(PAD, PHONE_2, updated_by=PAD)
     assert _ids(_doc(home, PHONE_2)) == [SOLO]
     assert WALL in home.store.library_summary()["pages"], "it is still in the library"
+
+
+def test_an_ipad_with_only_its_own_pages_gives_an_iphone_none(home) -> None:
+    """Not an empty list either: that iPhone still gets its starter page."""
+    store = home.store
+    store.device_page_remove(PAD, SOLO, updated_by=PAD)
+    assert store.ipad_pages_staying(PAD, PHONE_2) == 1
+    store.move_owner(PAD, PHONE_2, updated_by=PAD)
+    assert store.holds_no_record(PHONE_2, "pages") and store.holds_no_record(PAD, "pages")
+    assert WALL in store.library_summary()["pages"]
+    store.library_first_page(PHONE_2, _one(_solo(id=NEW)))
+    home.store_now()
+    assert _kinds(home, PHONE_2) == ["iphone"]
 
 
 def test_a_setup_that_moves_to_a_new_ipad_takes_them(home) -> None:

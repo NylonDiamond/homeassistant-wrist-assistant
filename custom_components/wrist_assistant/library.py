@@ -753,7 +753,8 @@ def _inside_columns(page: dict[str, Any]) -> dict[str, Any]:
 def _in_phone_columns(page: dict[str, Any], device_kind: str) -> dict[str, Any]:
     """An iPad's page with its tiles in the 12 columns of ``device_kind``: its
     parts under each other (:func:`pad_pages.narrow`), and each tile as large
-    as it has to be there."""
+    as it has to be there. It scrolls: what fits an iPad's screen is two or
+    three screens long now."""
     from .pad_pages import narrow
 
     tiles = page.get("items")
@@ -762,6 +763,7 @@ def _in_phone_columns(page: dict[str, Any], device_kind: str) -> dict[str, Any]:
     tiles = [tile for tile in tiles if isinstance(tile, dict)]
     places = narrow([_tile_geometry(tile, PAD_COLUMNS) for tile in tiles])
     page = {**page, "items": [_set_geometry(tile, place) for tile, place in zip(tiles, places, strict=True)]}
+    page = {key: value for key, value in page.items() if key != "fitToScreen"}
     return {**page, "items": _laid_out(page["items"], page, drawn_as(device_kind))}
 
 
@@ -1027,6 +1029,18 @@ def validate_library(raw: Any) -> dict[str, Any]:
     return lib
 
 
+def _raw_picked(raw: Mapping[str, Any]) -> set[str]:
+    """The item ids of the pages that devices pick in a library as read."""
+    picks = raw.get("picks")
+    return {
+        pick["id"]
+        for held in (picks.values() if isinstance(picks, dict) else ())
+        if isinstance(held, dict) and isinstance(held.get("pages"), list)
+        for pick in held["pages"]
+        if isinstance(pick, dict) and isinstance(pick.get("id"), str)
+    }
+
+
 def _take_pages(lib: dict[str, Any], raw: Mapping[str, Any]) -> None:
     """Put the pages of a version 3 file into ``lib``, each with its kind
     (:func:`validate_library`)."""
@@ -1041,11 +1055,18 @@ def _take_pages(lib: dict[str, Any], raw: Mapping[str, Any]) -> None:
         said = info.get("device_kind") if isinstance(info, dict) else None
         return said if said in PAGE_KINDS and not is_pad_page(page) else _lone_kind(page)
 
-    phones = {
-        _key(page.get("id"))
-        for item_id, page in pages.items()
-        if isinstance(page, dict) and kind_of(item_id, page) == IPHONE_KIND
-    }
+    # Who keeps an id that an iPad's page shares: an iPhone's page, then the one
+    # a device has. The older build cannot find an iPad's page by its id, so a
+    # save there made a second one and left the first on no device.
+    picked = _raw_picked(raw)
+    phones: set[str | None] = set()
+    on_a_device: set[str | None] = set()
+    for item_id, page in pages.items():
+        if isinstance(page, dict):
+            if kind_of(item_id, page) == IPHONE_KIND:
+                phones.add(_key(page.get("id")))
+            elif item_id in picked and is_pad_page(page):
+                on_a_device.add(_key(page.get("id")))
     for item_id, page in pages.items():
         if (key := _key(item_id)) is None or key in keys or not isinstance(page, dict):
             continue
@@ -1054,7 +1075,11 @@ def _take_pages(lib: dict[str, Any], raw: Mapping[str, Any]) -> None:
             continue
         device_kind = kind_of(item_id, page)
         family = page_family(device_kind)
-        if device_kind == IPAD_KIND and (page_key in phones or (family, page_key) in held):
+        if device_kind == IPAD_KIND and (
+            page_key in phones
+            or (family, page_key) in held
+            or (page_key in on_a_device and item_id not in picked)
+        ):
             page = {**page, "id": new_item_id()}
             page_key = _key(page["id"])
         if (family, page_key) in held:
@@ -3325,8 +3350,8 @@ def join_pages(
     :func:`copy_to_kind`'s, it is on no device yet and never follows them.
 
     * Its own keys, as its background and its theme, are the first page's.
-      Looks a page has for several tiles are written on them, since a page has
-      one set of those.
+      Looks a page has for several tiles, and a style other than the first
+      page's, are written on the tiles, since a page has one of each.
     * It lacks what a copy lacks, a tile that opens one of the joined pages,
       and a whole house tile or a floor's map that a page before it has. All
       are named in ``left_out``.
@@ -3386,6 +3411,7 @@ def _joined(
             kept.append(tile)
         page = {**page, "items": _laid_out(kept, page, IPHONE_KIND)}
         page = _with_own_groups(resolve_page(page), groups)
+        page = _with_own_dress(page, library["pages"][stored[0]].get("dress"))
         groups += page.get("groups") or []
         columns.append((title, [_with_place(tile) for tile in page["items"]]))
     first = resolve_page({**library["pages"][stored[0]], "items": []})
@@ -3395,6 +3421,22 @@ def _joined(
     page = _with_new_tile_ids({**page, "items": beside(columns, new_item_id)})
     page.update(groups=groups, name=first["name"] if name is None else _check_name(name))
     return with_key(page, "fitToScreen", True), left_out
+
+
+def _with_own_dress(page: dict[str, Any], there: Any) -> dict[str, Any]:
+    """``page`` with its whole style (``dress``) on each tile, for a page of the
+    style ``there``. A heading has no ground of its own, so it takes the one it
+    stands on."""
+    dress = page.get("dress")
+    if dress == there:
+        return page
+
+    def own(tile: dict[str, Any]) -> dict[str, Any]:
+        if "dress" in tile or _tile_kind(tile) == "divider" or tile_faces(tile) == ["head"]:
+            return tile
+        return {**tile, "dress": dress or "none"}
+
+    return {**page, "items": [own(tile) for tile in page["items"]]}
 
 
 def _with_own_groups(page: dict[str, Any], taken: Sequence[Any]) -> dict[str, Any]:

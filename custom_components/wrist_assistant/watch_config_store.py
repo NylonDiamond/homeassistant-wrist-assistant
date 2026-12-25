@@ -5140,8 +5140,8 @@ class WatchConfigStore:
     def device_pages(self, owner_watch_id: str) -> list[dict[str, Any]]:
         """The library pages of one device, in its order: ``{"item_id",
         "page_id", "device_kind", "name", "icon", "hidden", "revision",
-        "tiles": <how many>, "owners": [every device that has it]}``. Its system pages are no
-        library pages."""
+        "tiles": <how many>, "owners": [every device that has it]}``. Its
+        system pages are no library pages."""
         self._check_library()
         self._check_available(owner_watch_id)
         who = pickers(self._library, "pages")
@@ -5729,10 +5729,6 @@ class WatchConfigStore:
         self._check_library()
         owner_watch_id = self._check_holds_pages(owner_watch_id)
         page_kind = self.page_kind_for(owner_watch_id, device_kind)
-        if page_kind == IPAD_KIND:
-            # What Home Assistant makes fits the screen, as a new empty page.
-            pages = [with_key(page, "fitToScreen", True) for page in document["pages"]]
-            document = {**document, "pages": pages}
         before = self._library
         created = self.library_create_item("pages", document, page_kind)
         try:
@@ -6242,6 +6238,15 @@ class WatchConfigStore:
             if "page" not in pick and device_kind_of_item(self._library, pick["id"]) == IPAD_KIND
         )
 
+    def _has_only_ipad_pages(self, owner_watch_id: str) -> bool:
+        """Whether every page of a device is an iPad's own. (Only a watch has
+        system pages, and it has none of these.)"""
+        picks = self._library["picks"].get(owner_watch_id, {}).get("pages", [])
+        return bool(picks) and all(
+            "page" not in pick and device_kind_of_item(self._library, pick["id"]) == IPAD_KIND
+            for pick in picks
+        )
+
     def move_owner(
         self,
         source_owner: str,
@@ -6292,9 +6297,11 @@ class WatchConfigStore:
         target gets copies of the source's pages, once, under the same page
         ids, in the same order (:func:`library.move_picks`, where ``may_take``
         answers for the person moving). An iPad's pages stay in the library
-        when the target is no iPad (:meth:`ipad_pages_staying` tells how many). A ``pages`` record that changes for it
-        (a tile the watch cannot show) goes one revision on, with the one that
-        moved in its history. The source's own pages stay in the library.
+        when the target is no iPad (:meth:`ipad_pages_staying` tells how many),
+        and where it has no others, no ``pages`` record moves: an iPhone with
+        an empty one would get no starter page. A ``pages`` record that
+        changes for the target (a tile the watch cannot show) goes one
+        revision on, with the one that moved in its history. The source's own pages stay in the library.
         """
         if not isinstance(source_owner, str) or not source_owner:
             raise WatchConfigValidationError("source_owner_watch_id is required")
@@ -6310,6 +6317,11 @@ class WatchConfigStore:
         if not moving:
             return []
         self.check_move_owner(source_owner, target_owner)
+        if self._has_only_ipad_pages(source_owner) and self.ipad_pages_staying(source_owner, target_owner):
+            moving = {kind: record for kind, record in moving.items() if kind != "pages"}
+            if not moving:
+                self.forget_owner(source_owner, updated_by=updated_by)
+                return []
         new_owner = target_owner not in self._records
         target = self._records.setdefault(target_owner, {})
         moved: list[str] = []

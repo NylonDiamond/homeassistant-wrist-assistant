@@ -144,6 +144,21 @@ def test_a_page_of_the_same_id_costs_no_page(home) -> None:
     assert _kinds(healed, PAD) == ["iphone", "ipad", "iphone"]
 
 
+def test_of_two_ipad_pages_with_one_id_the_one_in_use_keeps_it(home) -> None:
+    """The older build looks for an iPad's page among the iPhone's, so a save
+    there makes a second one of that id. The first is on no device any more."""
+    raw = json.loads(_dumps(home))
+    raw["pages"]["second"] = {**raw["pages"][WALL], "name": "Newer"}
+    raw["page_info"][WALL]["device_kind"] = "watch"
+    raw["page_info"]["second"] = {"device_kind": "iphone", "page_id": WALL}
+    for pick in raw["picks"][PAD]["pages"]:
+        pick["id"] = "second" if pick["id"] == WALL else pick["id"]
+    healed = lib.validate_library(raw)
+    assert _kinds(healed, PAD) == ["iphone", "ipad", "iphone"]
+    assert lib.picked_item(healed, PAD, WALL) == "second" and healed["pages"]["second"]["name"] == "Newer"
+    assert lib.page_id_of_item(healed, WALL) != WALL and len(healed["pages"]) == len(home["pages"]) + 1
+
+
 def test_a_library_made_again_from_the_records_has_the_ipads_page(home) -> None:
     records = {owner: {"pages": _record(home, owner)} for owner in (WATCH, PHONE, PAD)}
     for kind in ("ipad", "iphone"):  # Its secret may be from before it said so.
@@ -318,6 +333,17 @@ def test_a_part_of_24_is_cut_again() -> None:
     ]
 
 
+def test_an_ipads_page_scrolls_on_an_iphone(home) -> None:
+    """It fits the iPad's screen, and is three screens long there."""
+    held = {**home["pages"][WALL], "fitToScreen": True}
+    library = lib.replace_item(home, "pages", WALL, held, knows_kinds=True, knows_styles=True, knows_ipad=True).library
+    for made in (lib.copy_to_kind(library, WALL, "iphone"), lib.copy_page(library, WALL, "iphone", NEW)):
+        page = made.library["pages"][made.id]
+        assert "fitToScreen" not in page and "columns" not in page
+    same = lib.copy_page(library, WALL, "ipad", NEW)
+    assert same.library["pages"][same.id]["fitToScreen"] is True
+
+
 def test_nothing_and_one_tile() -> None:
     assert pads.narrow([]) == []
     assert _narrow((5, 7, 1, 1)) == [(5, 0, 1, 1)]
@@ -424,6 +450,26 @@ def test_looks_and_groups_go_with_the_tiles() -> None:
     assert [tile["color"] for tile in lights] == ["#111111", "#222222"] and "styles" not in joined
     assert [tile["groupId"] for tile in lights] == [group["id"] for group in joined["groups"]]
     assert len({group["id"] for group in joined["groups"]}) == 2
+
+
+def test_a_whole_style_goes_with_the_tiles() -> None:
+    """The joined page has the first one's. A tile of another page says its
+    own, but a heading stands on the page's ground."""
+    head = {"id": "T3", "entityId": f"live.{G1}", "gridRow": 8, "colSpan": 12, "rowSpan": 1,
+            "tileControl": "live", "live": {"face": "head"}}
+    library = _joinable(
+        _page(A, _tile("T1", "light.a", 0, 0, 12, 4), name="One", dress="paper"),
+        _page(B, _tile("T1", "light.b", 0, 0, 12, 4), {**_tile("T2", "light.c", 0, 4, 12, 4), "dress": "neon"}, head, name="Two"),
+        _page(C, _tile("T1", "light.d", 0, 0, 12, 4), name="Three", dress="neon"),
+    )
+
+    def dresses(*ids: str) -> tuple:
+        made = lib.join_pages(library, ids)
+        page = made.library["pages"][made.id]
+        return page.get("dress"), {t["entityId"]: t["dress"] for t in page["items"] if "dress" in t}
+
+    assert dresses(A, B, C) == ("paper", {"light.b": "none", "light.c": "neon", "light.d": "neon"})
+    assert dresses(B, A) == (None, {"light.c": "neon", "light.a": "paper"})
 
 
 def test_what_cannot_be_joined(home) -> None:
