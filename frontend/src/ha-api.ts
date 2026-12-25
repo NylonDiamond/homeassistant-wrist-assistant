@@ -111,7 +111,7 @@ export interface OwnerSummary {
   phone_pages?: boolean | null;
   /** What an iPhone app's device is: `ipad` on an iPad (`page-kind.ts`). Null or
    * absent is a phone. */
-  form?: string | null;
+  form?: "ipad" | null;
   /** True when an iPhone may still move this watch's own setup into Home
       Assistant: the old phone link set the watch up, so it names the iPhone
       that paired it, and its key did not come from a pairing code. Another

@@ -84,7 +84,7 @@ describe("the pages list, one kind at a time", () => {
 
   it("marks a card with its kind only where the list has more than one", async () => {
     noteIpadPages(["ipad_pages"]);
-    const pad = { ...OWNERS.find((o) => o.device_kind === "iphone")!, owner_watch_id: "pad", device_name: "Jesse's iPad", form: "ipad" };
+    const pad = { ...OWNERS.find((o) => o.device_kind === "iphone")!, owner_watch_id: "pad", device_name: "Jesse's iPad", form: "ipad" as const };
     const lib = kindSummary();
     lib.pages[PAGE1_PHONE]!.owners.push("pad");
     lib.picks.pad = { pages: [{ id: PAGE1_PHONE }] } as never;
@@ -203,7 +203,7 @@ describe("New page for the iPhone, the watch or both", () => {
 
   it("makes three with an iPad in the home, names them all, and after a refusal makes every one that is left", async () => {
     noteIpadPages(["ipad_pages"]);
-    const pad = { ...OWNERS.find((o) => o.device_kind === "iphone")!, owner_watch_id: "pad", device_name: "Jesse's iPad", form: "ipad" };
+    const pad = { ...OWNERS.find((o) => o.device_kind === "iphone")!, owner_watch_id: "pad", device_name: "Jesse's iPad", form: "ipad" as const };
     const t = tab(true, [...OWNERS, pad]);
     await t.ready();
     t.call("toggleNew");
