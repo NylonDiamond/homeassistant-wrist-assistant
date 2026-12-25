@@ -39,6 +39,10 @@ else muted, else set to volume 0 and its volume kept. A player someone
 changed in the meantime is left alone. The hushed list is the house's, so
 every device and person sees it.
 
+A player often says it stopped a moment after its call is over. So a change
+waits up to 2 s for the things to say so before it answers, and a player that
+takes longer stays hushed for 15 s, or its second tap could not play it again.
+
 ``house_rules_set`` (``{keep?, add?, lockup_skip?, lockup_add?}``) saves
 this user's keep list, the switches they added and Lock Up's check list. A
 list left out stays as it is.
@@ -77,6 +81,10 @@ MAX_ROWS = 200
 MAX_RULES = 500
 # How long a change waits for its calls before it answers.
 SET_TIMEOUT_S = 10.0
+# How long it then waits for the things to say they changed.
+SETTLE_S = 2.0
+# How long a hushed player that still says it plays counts as hushed.
+HUSH_GRACE_S = 15.0
 # How long Undo stays, so a forgotten one never puts the house back a day later.
 UNDO_FOR_S = 6 * 3600
 
@@ -153,6 +161,16 @@ def still_quiet(how: str, state: str, attributes: Mapping[str, Any]) -> bool:
         level = attributes.get("volume_level")
         return isinstance(level, (int, float)) and level <= 0.001 and state not in MEDIA_OFF
     return False
+
+
+def keep_hushed(item: dict[str, Any], state: str, attributes: Mapping[str, Any], now: float) -> bool:
+    """Whether a player stays on the hushed list: it is quiet as Hush left it,
+    or it was never quiet yet and Hush asked it a moment ago (``at``). Once it
+    was quiet (``quiet``), any change is someone's own."""
+    if still_quiet(item["how"], state, attributes):
+        item["quiet"] = True
+        return True
+    return not item.get("quiet") and state in MEDIA_PLAYING and now - item.get("at", 0.0) < HUSH_GRACE_S
 
 
 _TV_WORD = re.compile(r"(?<![a-z])tv(?![a-z])", re.IGNORECASE)
@@ -609,9 +627,10 @@ def _lockup(hass: Any, user: Any, house: _House) -> dict[str, Any]:
 def _hushed_now(hass: Any, house: _House) -> list[dict[str, Any]]:
     """The hushed list, without the players someone changed since."""
     still: list[dict[str, Any]] = []
+    now = time.monotonic()
     for item in house.hushed:
         found = hass.states.get(item["entity_id"])
-        if found is not None and still_quiet(item["how"], found.state, found.attributes):
+        if found is not None and keep_hushed(item, found.state, found.attributes, now):
             still.append(item)
     house.hushed = still
     return still
@@ -629,10 +648,12 @@ def _reply(hass: Any, user: Any, house: _House, full: bool) -> dict[str, Any]:
         found = hass.states.get(item["entity_id"])
         name = _text(found.attributes.get("friendly_name")) if found is not None else None
         hushed.append({"entity_id": item["entity_id"], "name": name or item["entity_id"], "how": item["how"]})
+    quiet = {item["entity_id"] for item in hushed}
+    playing = [row for row in plan["playing"] if row["entity_id"] not in quiet]
     reply: dict[str, Any] = {
         "leave": [_plain(row) for row in plan["leave"][:MAX_ROWS]],
         "kept": [_plain(row) for row in plan["kept"][:MAX_ROWS]],
-        "playing": [_plain(row, "how") for row in plan["playing"][:MAX_ROWS]],
+        "playing": [_plain(row, "how") for row in playing[:MAX_ROWS]],
         "hushed": hushed,
         "undo": undo is not None,
     }
@@ -642,8 +663,38 @@ def _reply(hass: Any, user: Any, house: _House, full: bool) -> dict[str, Any]:
     return reply
 
 
-async def _run(hass: Any, calls: list[tuple[str, str, dict[str, Any]]], context: Any) -> int:
-    """Runs the calls side by side; how many went through or still run."""
+async def _settle(hass: Any, entity_ids: Iterable[str], done: Callable[[str, Any], bool]) -> None:
+    """Waits until ``done`` is true for the state of each, or ``SETTLE_S``.
+    Follows the state changes, no polling. A thing with no state is done."""
+    from homeassistant.core import callback
+    from homeassistant.helpers.event import async_track_state_change_event
+
+    ids = list(entity_ids)
+
+    def settled() -> bool:
+        return all((found := hass.states.get(one)) is None or done(one, found) for one in ids)
+
+    if settled():
+        return
+    wake = asyncio.Event()
+
+    @callback
+    def changed(_event: Any) -> None:
+        if settled():
+            wake.set()
+
+    unsub = async_track_state_change_event(hass, ids, changed)
+    try:
+        await asyncio.wait_for(wake.wait(), SETTLE_S)
+    except TimeoutError:
+        pass
+    finally:
+        unsub()
+
+
+async def _run(hass: Any, calls: list[tuple[str, str, dict[str, Any]]], context: Any) -> tuple[int, set[str]]:
+    """Runs the calls side by side: how many went through or still run, and
+    the things whose call failed."""
 
     async def call(domain: str, service: str, data: dict[str, Any]) -> bool:
         try:
@@ -654,13 +705,18 @@ async def _run(hass: Any, calls: list[tuple[str, str, dict[str, Any]]], context:
         return True
 
     if not calls:
-        return 0
+        return 0, set()
     tasks = [
         hass.async_create_task(call(*item), name=f"wrist_assistant_house_{item[2].get('entity_id')}")
         for item in calls
     ]
-    done, pending = await asyncio.wait(tasks, timeout=SET_TIMEOUT_S)
-    return sum(1 for task in done if task.result()) + len(pending)
+    _done, pending = await asyncio.wait(tasks, timeout=SET_TIMEOUT_S)
+    failed = {
+        item[2]["entity_id"]
+        for item, task in zip(calls, tasks, strict=True)
+        if task not in pending and not task.result()
+    }
+    return len(calls) - len(failed), failed
 
 
 def _ids(raw: Any, name: str) -> list[str]:
@@ -702,7 +758,15 @@ async def async_house_leave(hass: Any, skip: Any, user_id: str | None, context: 
                     calls.append((domain, "media_pause", {"entity_id": entity_id}))
                 continue
             calls.append((domain, "turn_off", {"entity_id": entity_id}))
-        changed = await _run(hass, calls, context)
+        changed, failed = await _run(hass, calls, context)
+        paused = {data["entity_id"] for _, service, data in calls if service == "media_pause"}
+        await _settle(
+            hass,
+            [data["entity_id"] for _, _, data in calls if data["entity_id"] not in failed],
+            lambda one, found: (
+                found.state not in MEDIA_PLAYING if one in paused else not is_on(domain_of(one), found.state)
+            ),
+        )
         if changed:
             house.undo[getattr(user, "id", None) or ""] = (time.time(), [one for one in saved if one[1]])
     return {"changed": changed, **_reply(hass, user, house, False)}
@@ -758,6 +822,8 @@ async def async_house_hush(hass: Any, to: Any, user_id: str | None, context: Any
 
     async with house.lock:
         calls: list[tuple[str, str, dict[str, Any]]] = []
+        # How each player asked now is made quiet, or was.
+        asked: dict[str, str] = {}
         if to == "hush":
             plan = _plan(hass, user, house)
             have = {item["entity_id"] for item in _hushed_now(hass, house)}
@@ -765,7 +831,7 @@ async def async_house_hush(hass: Any, to: Any, user_id: str | None, context: Any
                 entity_id, how = row["entity_id"], row["how"]
                 if entity_id in have:
                     continue
-                item: dict[str, Any] = {"entity_id": entity_id, "how": how}
+                item: dict[str, Any] = {"entity_id": entity_id, "how": how, "at": time.monotonic()}
                 if how == "pause":
                     calls.append(("media_player", "media_pause", {"entity_id": entity_id}))
                 elif how == "mute":
@@ -778,11 +844,21 @@ async def async_house_hush(hass: Any, to: Any, user_id: str | None, context: Any
                     item["volume"] = float(level)
                     calls.append(("media_player", "volume_set", {"entity_id": entity_id, "volume_level": 0}))
                 house.hushed.append(item)
-            changed = await _run(hass, calls, context)
+                asked[entity_id] = how
+            changed, failed = await _run(hass, calls, context)
+            house.hushed = [item for item in house.hushed if item["entity_id"] not in failed]
+            await _settle(
+                hass,
+                asked.keys() - failed,
+                lambda one, found: (
+                    found.state not in MEDIA_PLAYING or still_quiet(asked[one], found.state, found.attributes)
+                ),
+            )
         else:
             back = [item for item in _hushed_now(hass, house) if may_control(item["entity_id"])]
             for item in back:
                 entity_id = item["entity_id"]
+                asked[entity_id] = item["how"]
                 if item["how"] == "pause":
                     calls.append(("media_player", "media_play", {"entity_id": entity_id}))
                 elif item["how"] == "mute":
@@ -793,7 +869,12 @@ async def async_house_hush(hass: Any, to: Any, user_id: str | None, context: Any
                     )
             gone = {item["entity_id"] for item in back}
             house.hushed = [item for item in house.hushed if item["entity_id"] not in gone]
-            changed = await _run(hass, calls, context)
+            changed, failed = await _run(hass, calls, context)
+            await _settle(
+                hass,
+                asked.keys() - failed,
+                lambda one, found: not still_quiet(asked[one], found.state, found.attributes),
+            )
     return {"changed": changed, **_reply(hass, user, house, False)}
 
 
