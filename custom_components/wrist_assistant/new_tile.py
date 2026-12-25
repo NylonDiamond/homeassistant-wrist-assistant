@@ -30,6 +30,7 @@ from .live_tiles import (
     faces_without_entity,
     first_face,
     found_roles,
+    size_kind,
 )
 from .page_keys import TILE_KEYS
 from .starter_page import entity_label, is_tv_remote
@@ -194,7 +195,7 @@ def new_entity_tile(
 
 
 def _live_sized(tile: dict[str, Any], face: str, device: str) -> dict[str, Any]:
-    columns, rows = FACES[face]["size"][device]["first"]
+    columns, rows = FACES[face]["size"][size_kind(device)]["first"]
     return {**tile, "tileControl": LIVE_CONTROL, "colSpan": columns, "rowSpan": rows}
 
 

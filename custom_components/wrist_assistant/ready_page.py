@@ -31,7 +31,9 @@ of them too; an older app gets the one above (``live``).
 
 A page is for one kind of device (``device_kind``). Both kinds get the same
 tiles in the same order; a watch's screen has fewer rows, so what takes the
-rest of the screen is lower there, and a long page scrolls.
+rest of the screen is lower there, and a long page scrolls. An ``ipad`` page
+is the iPhone's made to fill the screen, or one of the few laid out for it
+(``live_pages_pad.py``).
 
 Pure but for the last part, which reads Home Assistant's registries.
 ``tests/fixtures/ready_page/ready_page.json`` holds pages made here, and the
@@ -59,9 +61,9 @@ from .starter_page import (
     entity_label,
 )
 
-# About how many rows of the 12 column grid each kind of device shows without
-# a scroll, by ``library.DEVICE_KINDS``.
-SCREEN_ROWS = {"watch": 13, "iphone": 22}
+# About how many rows each kind of page shows without a scroll, by
+# ``library.DEVICE_KINDS``. An iPad's page has 36 columns, the others 12.
+SCREEN_ROWS = {"watch": 13, "iphone": 22, "ipad": 21}
 # At most this many lights as sliders; the rest are small buttons.
 MAX_SLIDERS = 12
 MAX_SPEAKERS = 12
@@ -554,13 +556,22 @@ def device_draws_live(entry: Any, kind: str, said: Any = None) -> bool:
     return draws_live(*said_by_entry, kind, said)
 
 
-async def async_ready_choices(hass: Any, newer: bool = True) -> dict[str, Any]:
+def _home_map(hass: Any) -> dict[str, Any] | None:
+    """The stored map of the home (``home_map_store.py``), or None."""
+    from .const import DOMAIN
+
+    store = getattr(getattr(hass, "data", {}).get(DOMAIN), "home_map_store", None)
+    return store.get()[0] if store is not None and store.available else None
+
+
+async def async_ready_choices(hass: Any, newer: bool = True, device_kind: str = "iphone") -> dict[str, Any]:
     """What a ready-made page can be made of: ``rooms`` (``id``, ``name``,
     ``count`` of things its page would hold; a room with none is left out)
     in floor order, ``speakers`` (``entity_id``, ``name``, ``on`` for one
     that plays or is paused), and ``pages``, the pages of live tiles and
     whether this home can fill each (``live_pages.page_choices``), without
-    ``newer`` only those any app with live tiles draws.
+    ``newer`` only those any app with live tiles draws. For ``ipad`` also the
+    pages only an iPad has (``live_pages_pad.pad_choices``).
 
     The home is read here and the rest runs in the executor: twenty-three pages
     laid out twice for a home of thousands of entities is no work for the
@@ -572,6 +583,15 @@ async def async_ready_choices(hass: Any, newer: bool = True) -> dict[str, Any]:
 
     rows, states = _home(hass)
     areas, floors, energy = home_areas(hass), home_floors(hass), _energy_settings(hass)
+    home_map = _home_map(hass) if device_kind == "ipad" else None
+
+    def pages() -> list[dict[str, Any]]:
+        home = Home(rows, states, areas, floors, energy)
+        if device_kind != "ipad":
+            return page_choices(home, newer)
+        from .live_pages_pad import pad_choices
+
+        return pad_choices(home, newer, home_map)
 
     def work() -> dict[str, Any]:
         names = {area["id"]: area["name"] for area in areas}
@@ -588,7 +608,7 @@ async def async_ready_choices(hass: Any, newer: bool = True) -> dict[str, Any]:
             }
             for row in speaker_rows(rows, states)
         ]
-        return {"rooms": rooms, "speakers": speakers, "pages": page_choices(Home(rows, states, areas, floors, energy), newer)}
+        return {"rooms": rooms, "speakers": speakers, "pages": pages()}
 
     return await hass.async_add_executor_job(work)
 
@@ -606,8 +626,8 @@ def build_ready_page(
     live: bool = False,
     newer: bool = False,
 ) -> dict[str, Any]:
-    """The page itself, for one kind of device (``device_kind``, ``watch`` or
-    ``iphone``). ``kind`` ``room`` needs ``area_id``, and takes
+    """The page itself, for one kind of device (``device_kind``: ``watch``,
+    ``iphone`` or ``ipad``, which has a few pages more). ``kind`` ``room`` needs ``area_id``, and takes
     ``entity_ids`` for a page of those things alone (else the room's own,
     :func:`room_rows`); ``music`` takes ``entity_ids``, the speakers (else
     every speaker of the home). ``name`` is the room's, or Music, when none
@@ -622,7 +642,7 @@ def build_ready_page(
     may be one from before them, so for a device this is
     :func:`device_draws_live` with nothing said."""
     if not isinstance(device_kind, str) or device_kind not in SCREEN_ROWS:
-        raise ReadyPageError("invalid", "device_kind must be watch or iphone")
+        raise ReadyPageError("invalid", "device_kind must be watch, iphone or ipad")
     from .home_areas import home_areas
 
     if name is not None and (not isinstance(name, str) or not name.strip()):
@@ -631,6 +651,8 @@ def build_ready_page(
         not isinstance(entity_ids, list) or not all(isinstance(e, str) for e in entity_ids)
     ):
         raise ReadyPageError("invalid", "entity_ids must be a list of entity ids")
+    if device_kind == "ipad":
+        return _build_pad_page(hass, kind, page_id, new_id, name, area_id, entity_ids, live, newer)
     rows, states = _home(hass)
     if kind == "room":
         area = next((a for a in home_areas(hass) if a["id"] == area_id), None)
@@ -697,4 +719,42 @@ def build_ready_page(
     )
     if not page["items"]:
         raise ReadyPageError("empty", "This home has nothing for that page yet")
+    return page
+
+
+def _build_pad_page(
+    hass: Any,
+    kind: Any,
+    page_id: str,
+    new_id: Callable[[], str],
+    name: str | None,
+    area_id: Any,
+    entity_ids: list[str] | None,
+    live: bool,
+    newer: bool,
+) -> dict[str, Any]:
+    """:func:`build_ready_page` for an iPad: a layout of its own, or the
+    iPhone's page made to fill. No iPad page is made for an app that draws no
+    live tiles."""
+    from .live_pages_pad import PAD_LAYOUTS, PAD_PAGES, filled, pad_page
+
+    if not live:
+        raise ReadyPageError("app_too_old", "This page needs a newer HouseLit")
+    if not isinstance(kind, str) or kind not in PAD_LAYOUTS:
+        return filled(
+            build_ready_page(
+                hass, kind, page_id, new_id, name=name, area_id=area_id, entity_ids=entity_ids, live=live, newer=newer
+            )
+        )
+    page = pad_page(
+        live_home(hass, *_home(hass)),
+        kind,
+        page_id,
+        new_id,
+        name=name.strip() if name else None,
+        pick=next(iter(entity_ids), None) if entity_ids else area_id,
+        home_map=_home_map(hass),
+    )
+    if not page["items"]:
+        raise ReadyPageError("empty", PAD_PAGES[kind]["why"] if kind in PAD_PAGES else "This home has nothing for that page yet")
     return page

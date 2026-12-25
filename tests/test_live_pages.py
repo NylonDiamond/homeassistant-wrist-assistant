@@ -30,6 +30,8 @@ _MOCKS = json.loads((_FIXTURES / "mock_places.json").read_text())
 _PAGES_FILE = _FIXTURES / "pages.json"
 _NAMES = list(_MOCKS)
 KINDS = ("iphone", "watch")
+# The map of the mocks' house, with its living room and its kitchen on it.
+HOME_MAP = json.loads((_ROOT / "tests" / "fixtures" / "home_map" / "basic.json").read_text())
 
 # What a mock page leaves out of its own house. The page here shows it too.
 _MOCK_LEAVES_OUT = {"security": ("lock.shed", "cover.gate")}
@@ -40,8 +42,11 @@ def lib():
     with base._loaded():
         for name in ("starter_page", "new_tile", "ready_page"):
             base._load(name)
-        tiles, home, _maker, more, pages = (base._load(name) for name in ("live_tiles", "live_home", "live_page_maker", "live_pages_more", "live_pages"))
-        yield types.SimpleNamespace(tiles=tiles, home=home, pages=pages, more=more, ready=__import__("sys").modules[f"{base._PKG}.ready_page"])
+        tiles, home, _maker, more, pages, fill, pad = (
+            base._load(name)
+            for name in ("live_tiles", "live_home", "live_page_maker", "live_pages_more", "live_pages", "pad_fill", "live_pages_pad")
+        )
+        yield types.SimpleNamespace(tiles=tiles, home=home, pages=pages, more=more, fill=fill, pad=pad, ready=__import__("sys").modules[f"{base._PKG}.ready_page"])
 
 
 def _ids():
@@ -66,6 +71,8 @@ def _of(lib, *things, areas=(), energy=None):
 
 
 def _page(lib, home, name, kind, **more):
+    if kind == "ipad":
+        return lib.pad.pad_page(home, name, "p", _ids(), **{"home_map": HOME_MAP, **more})
     return lib.pages.live_page(home, name, "p", _ids(), kind, **more)
 
 
@@ -97,6 +104,10 @@ def _faults(lib, home, page, kind) -> list[str]:
         if not tile.get("customLabel") and not entity_id.startswith("weather."):
             out.append(f"{entity_id} has no name")
         held = home.by_id.get(entity_id)
+        if entity_id.startswith("home_map.") and kind == "ipad":
+            if tile.get("homeMapLive") is not True or [col, cols] != [0, 24]:
+                out.append("the home map is not alive")
+            continue
         if held is None and not entity_id.startswith(("live.", "house.")):
             out.append(f"{entity_id} is not in the home")
         # A restart is one for setup to Home Assistant, and runs by a slide.
@@ -106,11 +117,11 @@ def _faults(lib, home, page, kind) -> list[str]:
         face = _face(lib, home, tile)
         if face in ("player", "button"):
             continue
-        spec = lib.tiles.FACES.get(face)
+        spec = lib.tiles.FACES.get(face) or (lib.pad.PAD_FACES.get(face) if kind == "ipad" else None)
         if spec is None:
             out.append(f"{entity_id}: no face {face}")
             continue
-        if not lib.tiles.size_fits(face, kind, cols, rows):
+        if not any(cols >= c and rows >= r for c, r in spec["size"][lib.tiles.size_kind(kind)]["least"]):
             out.append(f"{face} is too small at {cols}x{rows}")
         live = tile.get("live", {})
         fits = [fit for fit in spec["fits"] if fit.get("none") or entity_id.split(".")[0] in fit["domains"]]
@@ -160,13 +171,22 @@ def _faults(lib, home, page, kind) -> list[str]:
     bottom = max((r for _, r in cells), default=-1) + 1
     if [cell for cell, times in cells.items() if times > 1]:
         out.append("tiles lie on each other")
-    if len(cells) != 12 * bottom or any(not 0 <= c < 12 or r < 0 for c, r in cells):
+    if kind == "ipad":
+        # A column may end early, and has no hole above its end.
+        high = Counter(c for c, _ in cells)
+        if any(not 0 <= c < 36 or not 0 <= r < high[c] for c, r in cells) or page.get("columns") != 36:
+            out.append("a column has a hole")
+        if any(rows > 21 for *_, rows in map(_place, page["items"])):
+            out.append("a tile is higher than the screen")
+    elif len(cells) != 12 * bottom or any(not 0 <= c < 12 or r < 0 for c, r in cells) or "columns" in page:
         out.append("a row is not full")
     if len(set(ids)) != len(ids) or any(tile_id != tile_id.upper() for tile_id in ids):
         out.append("ids are not each its own")
     own = [tile["entityId"] for tile in page["items"] if tile["entityId"].startswith(("live.", "house."))]
     if len(set(own)) != len(own):
         out.append("a live tile is there twice")
+    if len({(tile["entityId"], _face(lib, home, tile)) for tile in page["items"]}) != len(page["items"]):
+        out.append("a thing is there twice")
     return out
 
 
@@ -484,10 +504,10 @@ def test_two_bedrooms_are_asked_about_the_main_one_first(lib) -> None:
 
 
 def _check_every_page(lib, home) -> dict[tuple[str, str], dict[str, Any]]:
-    ready = {page["kind"]: page["ready"] for page in lib.pages.page_choices(home)}
+    ready = {page["kind"]: page["ready"] for page in lib.pad.pad_choices(home, home_map=HOME_MAP)}
     out = {}
-    for name in lib.tiles.PAGES:
-        for kind in KINDS:
+    for name in (*lib.tiles.PAGES, *lib.pad.PAD_PAGES):
+        for kind in ("ipad",) if name in lib.pad.PAD_PAGES else (*KINDS, "ipad"):
             page = _page(lib, home, name, kind)
             assert _faults(lib, home, page, kind) == [], (name, kind)
             assert page["items"] or not ready[name], f"{name} is offered to a {kind} and has nothing"
@@ -754,6 +774,13 @@ def test_the_fixture_is_what_this_code_makes(lib) -> None:
             for area in AREAS
         },
     }
+    # After the others, so that these keep their ids.
+    for name, page in given["pages"].items():
+        page["ipad"] = lib.pad.pad_page(home if name in _NAMES else more, name, make(), make)
+    for page in given["rooms"].values():
+        page["ipad"] = lib.pad.filled(page["iphone"])
+    given["pad_pages"] = {name: {"ipad": lib.pad.pad_page(more, name, make(), make, home_map=HOME_MAP)} for name in lib.pad.PAD_PAGES}
+    given["pad_choices"] = lib.pad.pad_choices(more, home_map=HOME_MAP)
     # A line for each page and each thing, so a change shows where it is.
     line = lambda value: json.dumps(value, sort_keys=True, ensure_ascii=False)
     parts = {

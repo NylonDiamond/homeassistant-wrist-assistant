@@ -14,12 +14,15 @@ import { dressReadyPage } from "../src/watch-pages/ready-page.js";
 
 const REPO = join(__dirname, "..", "..");
 const read = (...path: string[]) => readFileSync(join(REPO, ...path), "utf8");
-type Both = Record<string, { iphone: WatchPage; watch: WatchPage }>;
+type Kind = "iphone" | "watch" | "ipad";
+type Both = Record<string, Partial<Record<Kind, WatchPage>>>;
 const FIXTURE = JSON.parse(read("tests", "fixtures", "live_pages", "pages.json")) as {
-  states: Record<string, HassEntityState>; pages: Both; rooms: Both;
+  states: Record<string, HassEntityState>; pages: Both; rooms: Both; pad_pages: Both;
 };
-const PAGES = [FIXTURE.pages, FIXTURE.rooms].flatMap((both) =>
-  Object.entries(both).flatMap(([name, page]) => [[`${name} iphone`, page.iphone], [`${name} watch`, page.watch]] as [string, WatchPage][]));
+const PAGES = [FIXTURE.pages, FIXTURE.rooms, FIXTURE.pad_pages].flatMap((both) =>
+  Object.entries(both).flatMap(([name, page]) => Object.entries(page).map(([kind, one]) => [`${name} ${kind}`, one] as [string, WatchPage])));
+// The faces only an iPad page has, which the panel's own table has not.
+const PAD_FACES = (JSON.parse(read("custom_components", "wrist_assistant", "pad_faces.json")) as { faces: { id: string }[] }).faces.map((face) => face.id);
 
 describe("the pages of live tiles", () => {
   it("are laid out by the panel's own table", () => {
@@ -34,6 +37,7 @@ describe("the pages of live tiles", () => {
   it.each(PAGES)("%s holds only tiles of the table, none under its face's smallest size", (name, page) => {
     const device = name.endsWith("watch") ? "watch" : "iphone";
     for (const tile of page.items as WatchPageTile[]) {
+      if (name.endsWith("ipad") && (tile.homeMapLive === true || PAD_FACES.includes(readLive(tile).face ?? ""))) continue;
       if (!isLiveTile(tile)) {
         expect(tile.tileControl, tileEntityId(tile)).toBe("player");
         continue;
