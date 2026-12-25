@@ -6,7 +6,7 @@ blueprint:
   source_url: "https://github.com/NylonDiamond/homeassistant-wrist-assistant/blob/main/blueprints/script/wrist_assistant/watch_notification.yaml"
   description: >
     Send push notifications to your watch or phone (an Apple Watch or a
-    Wear OS watch, an iPhone or an Android phone) with smart entity
+    Wear OS watch, an iPhone, an iPad or an Android phone) with smart entity
     buttons, plus a snapshot from a camera or image entity if you want
     (e.g. a doorbell feed or a 3D-printer job snapshot). Each entity
     becomes a button that knows how to control itself:
@@ -21,7 +21,7 @@ blueprint:
     media players (transport, volume), alarms (home/night/away/disarm),
     vacuums (start/pause/dock/find)
 
-    - Camera snapshots go live: expanding the notification on iPhone
+    - Camera snapshots go live: expanding the notification on iPhone or iPad
     plays the live stream right inside it (a toggle in the Camera
     section turns this off); on an Android phone, tap the notification
     and then Live; on the watch, tap the snapshot to open the live
@@ -32,7 +32,7 @@ blueprint:
 
 
     On an Apple Watch, notifications expand automatically to show the
-    snapshot and buttons. On iPhone, **long press** the notification (or
+    snapshot and buttons. On iPhone and iPad, **long press** the notification (or
     **slide it down** when it banners in) to expand it in place. Tapping
     works too, but it also opens the app.
 
@@ -51,7 +51,7 @@ blueprint:
       name: Target watch or phone
       description: >
         *(Optional)* Watch or phone to send to: an Apple Watch, a Wear OS
-        watch, an iPhone or an Android phone. Leave empty to send to
+        watch, an iPhone, an iPad or an Android phone. Leave empty to send to
         **all** paired watches.
       default: ""
       selector:
@@ -61,6 +61,8 @@ blueprint:
               model: Apple Watch
             - integration: wrist_assistant
               model: iPhone
+            - integration: wrist_assistant
+              model: iPad
             - integration: wrist_assistant
               model: Wear OS watch
             - integration: wrist_assistant

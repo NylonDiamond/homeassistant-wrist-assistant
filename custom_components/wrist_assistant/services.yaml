@@ -11,8 +11,8 @@ send_notification:
   name: Send notification
   description: >-
     Send a notification to every paired watch, or to one watch or phone.
-    A watch is an Apple Watch or a Wear OS watch, a phone an iPhone or an
-    Android phone. For the easy way, with buttons and a camera snapshot
+    A watch is an Apple Watch or a Wear OS watch, a phone an iPhone, an
+    iPad or an Android phone. For the easy way, with buttons and a camera snapshot
     picked from lists, make a script from the bundled Watch Notification
     blueprint (Settings, Automations & scenes, Blueprints). A device can get
     notifications after it is paired and the app on it has been opened
@@ -35,8 +35,8 @@ send_notification:
       name: Target
       description: >-
         Watch or phone to send to: an Apple Watch, a Wear OS watch, an
-        iPhone or an Android phone. Omit to send to all registered
-        watches.
+        iPhone, an iPad or an Android phone. Omit to send to all
+        registered watches.
       selector:
         device:
           filter:
@@ -44,6 +44,8 @@ send_notification:
               model: Apple Watch
             - integration: wrist_assistant
               model: iPhone
+            - integration: wrist_assistant
+              model: iPad
             - integration: wrist_assistant
               model: Wear OS watch
             - integration: wrist_assistant
