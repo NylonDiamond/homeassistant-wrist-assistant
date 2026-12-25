@@ -14,6 +14,7 @@ import { type DeviceKind, type LibraryObject, libraryErrorCode, libraryErrorText
 import { type Library, sameId } from "../library/model.js";
 import type { LibraryStore } from "../library/store.js";
 import { type OtherKindOptions, type TileTarget, pickedTiles, tileTargets, tilesWord } from "./copy-to-kind.js";
+import { drawnAs } from "../page-kind.js";
 import { type LinkDevice, joinWords } from "./devices.js";
 import { deleteWatchTile, randomWatchId, sameWatchId, withNewTileIds } from "./edit.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isJsonObject, tileEntityId, tileGeometry, tileKind, tileKindLabel, tileLabel, watchPageId, watchPageTiles } from "./model.js";
@@ -97,7 +98,7 @@ export function tilesToPage(source: WatchPage, tileIds: readonly string[], targe
 /** A one screen page the new tiles ran over: the others give rows, then the
  * new ones too, else the page scrolls. */
 function roomFor(page: WatchPage, added: readonly string[], kind: DeviceKind, options: ToPageOptions): WatchPage {
-  const on = movePageOf(page, kind, options.rowsOf(page), options.states);
+  const on = movePageOf(page, drawnAs(kind), options.rowsOf(page), options.states);
   if (!on.one || !moveNeedsRows(on)) return page;
   const mine = new Set(added.map(moveIdOf));
   const pageId = watchPageId(page);
@@ -107,7 +108,7 @@ function roomFor(page: WatchPage, added: readonly string[], kind: DeviceKind, op
     const fitted = fitPage({ ...on, tiles });
     if (fitted.how !== "full" && fitted.how !== "none") return read(withMove(alone, pageId, fitted));
   }
-  return read(setWatchPageFitToScreen(alone, pageId, false, kind));
+  return read(setWatchPageFitToScreen(alone, pageId, false, drawnAs(kind)));
 }
 
 /** The pages the tiles can go to: those of the kind, but this one and the ones

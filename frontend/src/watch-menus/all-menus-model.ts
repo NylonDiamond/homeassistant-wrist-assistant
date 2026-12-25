@@ -18,7 +18,7 @@
 import { MENU_UNITS, MENU_UNIT_SECTIONS, type MenuUnit } from "../library/client.js";
 import { type Library, type LibraryMenu, MENU_UNIT_TITLES, libraryMenus, menuDocument, otherMenus, sameId } from "../library/model.js";
 import { matchesSearch } from "../watch-pages/all-pages-model.js";
-import { type LinkDevice, anyNeedsUpdate, deviceWord, joinWords, waitingEmptyText, waitingLibraryText, waitingPhoneMoves } from "../watch-pages/devices.js";
+import { type LinkDevice, anyNeedsUpdate, deviceWordOf, joinWords, waitingEmptyText, waitingLibraryText, waitingPhoneMoves } from "../watch-pages/devices.js";
 import { type PhoneMoves, waitForIphoneText } from "../watch-settings.js";
 import { menuRowCount } from "./menu-view.js";
 import { type MenusDocument, watchMenusDefaults } from "./model.js";
@@ -46,7 +46,7 @@ export const MENUS_BOARD_HINT = "Each device uses one of each kind. Untick one t
 
 /** The foot on a device's tab. */
 export function menusDeviceFoot(device: LinkDevice): string {
-  return `Pick which menu this ${deviceWord(device.kind, device.platform)} uses. Click a menu to edit it.`;
+  return `Pick which menu this ${deviceWordOf(device)} uses. Click a menu to edit it.`;
 }
 
 /** The heading over each section. */

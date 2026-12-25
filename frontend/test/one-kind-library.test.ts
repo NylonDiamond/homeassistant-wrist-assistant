@@ -75,9 +75,9 @@ describe("a page by its kind and page id", () => {
   it("lists one kind's pages, offers a device only those, and asks which devices a page can be on", () => {
     expect(pagesOfKind(lib, "iphone").map((p) => p.id)).toEqual([PAGE1_PHONE]);
     expect(pagesOfKind(lib, "watch").map((p) => p.id)).not.toContain(PAGE1_PHONE);
-    expect(restFor(lib, PHONE, "pages", "iphone")).toEqual([]);
-    expect(restFor(lib, CHEN, "pages", "watch").map((p) => p.id)).toEqual(expect.arrayContaining([PAGE1, SMART, LONELY]));
-    expect(restFor(lib, CHEN, "pages", "watch").map((p) => p.id)).not.toContain(PAGE1_PHONE);
+    expect(restFor(lib, PHONE, "pages", { kind: "iphone" })).toEqual([]);
+    expect(restFor(lib, CHEN, "pages", { kind: "watch" }).map((p) => p.id)).toEqual(expect.arrayContaining([PAGE1, SMART, LONELY]));
+    expect(restFor(lib, CHEN, "pages", { kind: "watch" }).map((p) => p.id)).not.toContain(PAGE1_PHONE);
     expect(devicesForItem(pageForKind(lib, "iphone", PAGE1), DEVICES).map((d) => d.ownerId)).toEqual([PHONE]);
     expect(devicesForItem(pageForKind(lib, "watch", PAGE1), DEVICES).map((d) => d.ownerId)).toEqual([CHEN, JESSE]);
   });

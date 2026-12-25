@@ -17,6 +17,7 @@
 // Plan: app repo docs/pages_in_home_assistant_step3.md.
 
 import type { HassEntityState } from "../ha-api.js";
+import { type PageKind, PHONE_COLUMNS, drawnAs, pageColumns, withKindColumns } from "../page-kind.js";
 import type { SettingDevice } from "../watch-settings.js";
 import liveTilesTable from "./live-tiles.json";
 import tileApp from "./tile-app.json";
@@ -878,21 +879,22 @@ export function watchScreenPage(page: WatchPage, screen: WatchScreen): WatchPage
  * older page (`library.stamp_page`): in the screen's order when the page had
  * `screens`. A page that is one already comes back itself.
  */
-export function pageAsKind(page: WatchPage, kind: WatchScreen): WatchPage {
-  const drawn = watchScreenPage(page, kind);
+export function pageAsKind(page: WatchPage, kind: PageKind): WatchPage {
+  const screen = drawnAs(kind);
+  const drawn = withKindColumns(watchScreenPage(page, screen), kind);
   if (!Array.isArray(drawn.items)) return drawn;
-  const items = drawn.items.filter((raw) => !isJsonObject(raw) || tileDrawsOn(raw as WatchPageTile, kind));
-  if (drawn !== page) {
+  const items = drawn.items.filter((raw) => !isJsonObject(raw) || tileDrawsOn(raw as WatchPageTile, screen));
+  if (hasWatchPageScreens(page)) {
     const at = (raw: unknown) => (isJsonObject(raw) ? tileGeometry(raw as WatchPageTile) : { row: 0, col: 0 });
     items.sort((a, b) => at(a).row - at(b).row || at(a).col - at(b).col);
     return { ...drawn, items };
   }
-  return items.length === drawn.items.length ? page : { ...drawn, items };
+  return items.length === drawn.items.length ? drawn : { ...drawn, items };
 }
 
 /** A pages document with every page as a page of one kind (`pageAsKind`):
  * the document itself when they all are already. */
-export function pagesAsKind(document: WatchPagesDocument, kind: WatchScreen): WatchPagesDocument {
+export function pagesAsKind(document: WatchPagesDocument, kind: PageKind): WatchPagesDocument {
   const pages = watchPagesOf(document);
   const next = pages.map((p) => pageAsKind(p, kind));
   return next.every((p, i) => p === pages[i]) ? document : { ...document, pages: next };
@@ -938,9 +940,10 @@ export interface WatchPageLayout {
 }
 
 /** Whether a page holds a header (`divider.` tile), which the watch pulls the
- * rows below up for, so the flat editing grid and the watch differ. */
+ * rows below up for, so the flat editing grid and the watch differ. Never on
+ * an iPad page, whose headers pull nothing up. */
 export function watchPageHasHeader(page: WatchPage): boolean {
-  return watchPageTiles(page).some((t) => tileKind(tileEntityId(t)) === "divider");
+  return pageColumns(page) === PHONE_COLUMNS && watchPageTiles(page).some((t) => tileKind(tileEntityId(t)) === "divider");
 }
 
 export interface WatchPageLayoutOptions {

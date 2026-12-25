@@ -11,6 +11,7 @@
 
 import { type DevicePlatform, gateVersion, nounFor, ownerIsAndroid, platformOf } from "../device-platform.js";
 import type { OwnerSummary, WatchConfigRecord } from "../ha-api.js";
+import { type PageKind, homePageKinds, ipadPagesHere, isPad, ownPageKind } from "../page-kind.js";
 import { SETUP_MOVE_PUBLIC_VERSION, deviceKindOf, setupMoveNeedsUpdate, versionForCopy } from "../version.js";
 import { type PhoneMoves, WAIT_OTHER_PHONE_TEXT, noRecordStart, phoneMovesOf, waitForIphoneText, watchAppDevices, watchName } from "../watch-settings.js";
 
@@ -32,6 +33,10 @@ export interface LinkDevice {
   /** What it runs (`device-platform.ts`), for its noun. Absent reads as the
    * kind's Apple platform. */
   platform?: DevicePlatform;
+  /** `ipad` on an iPad, which holds iPad pages and iPhone pages
+   * (`page-kind.ts`). Only from a Home Assistant that keeps iPad pages: with an
+   * older one an iPad is the iPhone it always was. */
+  form?: "ipad";
 }
 
 /** Every device a page can be on: the Watch app's devices (the watches
@@ -51,6 +56,7 @@ export function linkDevicesOf(owners: readonly OwnerSummary[], phones: boolean):
       // Only an Android device carries it, so an Apple device's row is the
       // one it always was.
       ...(ownerIsAndroid(o) ? { platform: platformOf(o) } : {}),
+      ...(o.form === "ipad" && deviceKindOf(o) === "iphone" && ipadPagesHere() ? { form: "ipad" as const } : {}),
     };
   });
 }
@@ -62,11 +68,13 @@ export function linkDevicesOf(owners: readonly OwnerSummary[], phones: boolean):
  * order, so the first name under the picture), else the home's first device
  * of that kind. Undefined with no device of the kind, or before the library
  * says who shows the page (`showing` undefined): the caller then draws on
- * the device it reads from.
+ * the device it reads from. An iPhone page is drawn as an iPhone wherever the
+ * home has one: an iPad only when nothing else does.
  */
-export function pictureOwnerId(devices: readonly LinkDevice[], kind: LinkDevice["kind"], showing: readonly string[] | undefined): string | undefined {
+export function pictureOwnerId(devices: readonly LinkDevice[], kind: PageKind, showing: readonly string[] | undefined): string | undefined {
   if (showing === undefined) return undefined;
-  const ofKind = devices.filter((d) => d.kind === kind);
+  const own = devices.filter((d) => ownPageKind(d) === kind);
+  const ofKind = own.length > 0 || kind !== "iphone" ? own : devices.filter((d) => isPad(d));
   const up = (id: string) => id.toUpperCase();
   const shows = ofKind.find((d) => showing.some((o) => up(o) === up(d.ownerId)));
   return (shows ?? ofKind[0])?.ownerId;
@@ -78,21 +86,29 @@ export function deviceWord(kind: LinkDevice["kind"], platform?: DevicePlatform |
   return nounFor(kind, platform);
 }
 
+/** `deviceWord` for one device of the lists: "iPad" for an iPad. */
+export function deviceWordOf(device: Pick<LinkDevice, "kind" | "platform" | "form">): string {
+  return isPad(device) ? "iPad" : deviceWord(device.kind, device.platform);
+}
+
 /** What the home calls its phones or its watches where a line names a kind of
- * device: "watch", and "iPhone" unless an Android phone is one of them. */
-export function kindWord(kind: LinkDevice["kind"], devices: readonly LinkDevice[]): string {
+ * page or device: "watch", "iPad", and "iPhone" unless an Android phone is one
+ * of them. */
+export function kindWord(kind: PageKind, devices: readonly LinkDevice[]): string {
+  if (kind === "ipad") return "iPad";
   const phone = devices.find((d) => d.kind === kind && d.platform !== undefined);
   return deviceWord(kind, phone?.platform);
 }
 
-/** "watches", "iPhones" or "phones" (`kindWord`). */
-export function kindWords(kind: LinkDevice["kind"], devices: readonly LinkDevice[]): string {
+/** "watches", "iPhones", "iPads" or "phones" (`kindWord`). */
+export function kindWords(kind: PageKind, devices: readonly LinkDevice[]): string {
   return kind === "watch" ? "watches" : `${kindWord(kind, devices)}s`;
 }
 
-/** Whether the home has devices of both kinds, so a line has to say which. */
+/** Whether the home has pages of more than one kind, so a line has to say
+ * which: watches and iPhones, or an iPad, which holds two kinds by itself. */
 export function hasBothKinds(devices: readonly LinkDevice[]): boolean {
-  return devices.some((d) => d.kind === "watch") && devices.some((d) => d.kind === "iphone");
+  return homePageKinds(devices).length > 1;
 }
 
 /** "A, B and C". */

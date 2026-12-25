@@ -8,7 +8,7 @@
 
 import type { HassEntityState } from "../src/ha-api.js";
 import { newWatchEntityTile, watchEntityAddFromHass } from "../src/watch-pages/tile-new.js";
-import type { DeviceKind } from "../src/library/client.js";
+import type { DrawnKind } from "../src/page-kind.js";
 import type { Json } from "./harness-library.js";
 
 const AT = "2026-12-01T08:00:00.000Z";
@@ -45,7 +45,7 @@ export const SHOW_STATES: readonly HassEntityState[] = [
 
 type Placed = [entityId: string, col: number, row: number, cols: number, rows: number, control?: string];
 
-const LOUNGE: Record<DeviceKind, Placed[]> = {
+const LOUNGE: Record<DrawnKind, Placed[]> = {
   iphone: [
     ["climate.lounge", 0, 0, 12, 3, "steps"],
     ["light.lounge_ceiling", 0, 3, 4, 5, "slider"], ["light.lounge_sofa_lamp", 4, 3, 4, 5, "slider"], ["light.lounge_shelf", 8, 3, 4, 5, "slider"],
@@ -65,7 +65,7 @@ const LOUNGE: Record<DeviceKind, Placed[]> = {
 const EVERYTHING: Placed[] = MORE.map((id, i) => [id, (i % 3) * 4, Math.floor(i / 3) * 4, 4, 4, i % 2 === 0 ? "slider" : undefined]);
 
 /** The pages for one kind of device, as the phone would have written them. */
-export function showPages(kind: DeviceKind): Json[] {
+export function showPages(kind: DrawnKind): Json[] {
   const states = Object.fromEntries(SHOW_STATES.map((s) => [s.entity_id, s]));
   const page = (n: number, name: string, placed: readonly Placed[], more: Json = {}): Json => {
     const id = (i: number) => `5C0E${String(n).padStart(4, "0")}-0000-4000-8000-${String(i).padStart(12, "0")}`;

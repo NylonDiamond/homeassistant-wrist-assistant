@@ -68,6 +68,9 @@ export interface WatchPagesEditorHost {
   /** What that device runs, so an Android phone is "the phone" in those
    * lines. Absent: its kind's Apple platform. */
   readonly platform?: DevicePlatform;
+  /** The page is an iPad's, so those lines name the iPad. Its tiles and their
+   * settings are an iPhone's (`device`). Absent: any other page. */
+  readonly form?: "ipad";
   /** Whether every device that shows the page draws One Look
    * (`oneLookForEvery`, version.ts), so the tile settings speak for it
    * (`one-look-settings.ts`): its lines, and the controls it does not draw
@@ -329,8 +332,10 @@ export function hostDevice(host: Pick<WatchPagesEditorHost, "device">): SettingD
 /** A table's iPhone words as an Android device's editor says them. The
  * tables (tile-app.json, the phone keys) name the iPhone, which the Apple
  * app reads and every Apple device keeps; on an Android phone's or a Wear OS
- * watch's editor the phone these lines are about is an Android phone. */
-export function phoneWordsFor(host: Pick<WatchPagesEditorHost, "platform">, words: string): string {
+ * watch's editor the phone these lines are about is an Android phone, and on
+ * an iPad page it is the iPad. */
+export function phoneWordsFor(host: Pick<WatchPagesEditorHost, "platform" | "form">, words: string): string {
+  if (host.form === "ipad") return words.replaceAll("iPhone", "iPad");
   if (!isAndroidPlatform(host.platform)) return words;
   return words
     .replaceAll("an iPhone", "a phone")
@@ -338,10 +343,10 @@ export function phoneWordsFor(host: Pick<WatchPagesEditorHost, "platform">, word
     .replaceAll("the iPhone", "the phone");
 }
 
-/** "watch" or "iPhone", for the lines that name the device showing the
+/** "watch", "iPhone" or "iPad", for the lines that name the device showing the
  * page: `The ${hostDeviceNoun(host)} picks the icon`. */
-export function hostDeviceNoun(host: Pick<WatchPagesEditorHost, "device" | "platform">): string {
-  return deviceNoun(hostDevice(host), host.platform);
+export function hostDeviceNoun(host: Pick<WatchPagesEditorHost, "device" | "platform" | "form">): string {
+  return host.form === "ipad" ? "iPad" : deviceNoun(hostDevice(host), host.platform);
 }
 
 /** `document` (the one being edited, by default) with the host's other pages

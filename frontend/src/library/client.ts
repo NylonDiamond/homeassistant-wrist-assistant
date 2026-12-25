@@ -18,6 +18,7 @@
 // Plan: app repo docs/one_library_plan_2026-10.md.
 
 import type { HassLike, WatchConfigLinkFailure, WatchConfigTemplateBudget } from "../ha-api.js";
+import type { PageKind } from "../page-kind.js";
 import { watchCommandError } from "../watch-pages/save-note.js";
 import { AWAITING_MOVE_TEXT } from "../watch-settings.js";
 
@@ -42,9 +43,9 @@ export const MENU_UNIT_SECTIONS: Readonly<Record<MenuUnit, readonly string[]>> =
   entity: ["entityRadial"],
 };
 
-/** The kind of device a page is for, in the server's words: an Android phone
- * is `iphone`, a Wear OS watch is `watch`. */
-export type DeviceKind = "watch" | "iphone";
+/** The kind of device a page is for (`page-kind.ts`): an Android phone is
+ * `iphone`, a Wear OS watch `watch`, and an iPad has pages of its own. */
+export type DeviceKind = PageKind;
 
 /** A stored object, parsed JSON nothing has checked. */
 export type LibraryObject = Record<string, unknown>;

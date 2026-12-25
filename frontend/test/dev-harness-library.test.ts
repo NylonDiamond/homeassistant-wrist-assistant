@@ -22,7 +22,7 @@ let lib: HarnessLibrary;
 
 beforeEach(() => {
   made = 0;
-  lib = new HarnessLibrary((id) => (id === PHONE ? "iphone" : id === WATCH || id === WATCH_2 ? "watch" : undefined), () => `NEW${++made}`);
+  lib = new HarnessLibrary((id) => (id === PHONE ? { kind: "iphone" } : id === WATCH || id === WATCH_2 ? { kind: "watch" } : undefined), () => `NEW${++made}`);
   lib.absorb(WATCH, { pages: [
     { id: "HOME", name: "Home", isHidden: false, items: [tile("A", 0, 0), tile("B", 4, 0), { ...tile("GO", 8, 0), entityId: "page.TV" }] },
     { id: "TV", name: "TV", isHidden: true, items: [] },

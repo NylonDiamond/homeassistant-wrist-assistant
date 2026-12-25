@@ -935,14 +935,15 @@ function renderSection(host: TileSettingsHost, section: WatchTileSettingsSection
     onToggle: () => toggle(host, section),
     ...(summary === "" ? {} : { summary }),
     ...(section === "phoneExtras" ? { help: WATCH_PHONE_EXTRAS_HINT } : {}),
-    ...(phone ? { tag: phoneTag() } : {}),
+    ...(phone ? { tag: phoneTag(host) } : {}),
     dot: changed,
     id: `${KEY}:${section}`,
   }, body);
 }
 
 /** The small iPhone tag on a card or group only the iPhone reads. */
-function phoneTag(): TemplateResult {
+function phoneTag(host: Pick<TileSettingsHost, "form">): TemplateResult {
+  if (host.form === "ipad") return html`<span class="ts-dev-tag" title="Only the iPad and the iPhone read this">${uiIcon("ipad")}iPad</span>`;
   return generalCopy(
     html`<span class="ts-dev-tag" title="Only the iPhone reads this">${uiIcon("phone")}iPhone</span>`,
     html`<span class="ts-dev-tag" title="Only a phone reads this">${uiIcon("phone")}Phone</span>`,
@@ -1645,7 +1646,7 @@ function renderPart(host: TileSettingsHost, part: TileInspectorPart, changed: bo
   if (part === "removed") return renderRemovedLine();
   if (part === "special" && inboxLine(host, part)) return renderInboxLine(host);
   const title = partTitle(host, part);
-  const tag = phonePart(part) ? phoneTag() : nothing;
+  const tag = phonePart(part) ? phoneTag(host) : nothing;
   const head = heading === "none" ? nothing
     : heading === "sub" ? html`<div class="ts-sec-h ts-sec-sub"><h5>${title}</h5>${tag}${partMarks(host, part, changed, title)}</div>`
     : html`<div class="ts-sec-h"><h4>${title}</h4>${tag}${partMarks(host, part, changed, title)}</div>`;
@@ -1717,7 +1718,7 @@ function renderKindCard(host: TileSettingsHost, parts: readonly TileInspectorPar
   const lead = parts.length === 1 && parts[0] !== "phoneExtras" ? 0 : parts.findIndex((p) => p !== "phoneExtras" && partTitle(host, p).toLowerCase() === title.toLowerCase());
   const leadPart = lead < 0 ? undefined : parts[lead]!;
   const marks = leadPart === undefined ? nothing
-    : html`${phonePart(leadPart) ? phoneTag() : nothing}${partMarks(host, leadPart, changed[lead]!, partTitle(host, leadPart))}`;
+    : html`${phonePart(leadPart) ? phoneTag(host) : nothing}${partMarks(host, leadPart, changed[lead]!, partTitle(host, leadPart))}`;
   const kind = tileKind(tileEntityId(host.tile));
   const help = TILE_KIND_HELP[kind];
   return html`<section class="ts-kind" data-kind=${kind} aria-label=${title}>
@@ -2227,7 +2228,7 @@ function renderPhoneKeys(host: TileSettingsHost, grouped: boolean): TemplateResu
   const camera = keys.includes("cameraTileLive");
   return html`${camera ? renderCameraStreams(host) : nothing}${keys.map((key) => html`
     ${!unheaded(key) && (grouped || headed.length > 1)
-      ? html`<div class="ts-sub-h"><span>${WATCH_PHONE_KEY_WORDS[key].title}</span>${phoneTag()}</div>`
+      ? html`<div class="ts-sub-h"><span>${WATCH_PHONE_KEY_WORDS[key].title}</span>${phoneTag(host)}</div>`
       : nothing}
     ${renderPhoneKey(host, key)}`)}${camera ? renderCameraPlay(host) : nothing}`;
 }
@@ -2286,12 +2287,12 @@ function renderCameraPlay(host: TileSettingsHost): TemplateResult {
       .hass=${host.hass} .entity=${playing === "hd" ? hd : sd} .fit=${true} .info=${true} .wide=${wide}></wa-camera-live>`}
     <div class="hint ts-under">${isAndroidPlatform(host.platform)
       ? "Plays the stream here, in this browser, with its size, codec and frame rate."
-      : "Plays the stream here, in this browser, with its size, codec and frame rate. The iPhone turns a sideways HD stream the same way."}</div>` : nothing}
+      : phoneWordsFor(host, "Plays the stream here, in this browser, with its size, codec and frame rate. The iPhone turns a sideways HD stream the same way.")}</div>` : nothing}
     ${checkField("Live tiles in the editor", liveTiles, (on) => {
       setWatchEditorLiveCameras(on);
       host.requestUpdate();
     })}
-    <div class="hint ts-under">Off by default. Plays every camera tile of ${isAndroidPlatform(host.platform) ? "a phone page" : "an iPhone page"} on its SD stream in the preview. Each one keeps a stream open while the editor shows the page. This browser keeps the switch.</div>`;
+    <div class="hint ts-under">Off by default. Plays every camera tile of ${phoneWordsFor(host, "an iPhone page")} on its SD stream in the preview. Each one keeps a stream open while the editor shows the page. This browser keeps the switch.</div>`;
 }
 
 function renderPhoneKey(host: TileSettingsHost, key: WatchPhoneKey): TemplateResult {

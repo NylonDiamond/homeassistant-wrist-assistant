@@ -6,6 +6,7 @@
 // Add a tile, Delete and the page bar all move tiles through here, so the
 // panel has one set of rules, the iPhone editor's.
 
+import { type PageKind, drawnAs } from "../page-kind.js";
 import { type WatchEditOptions, WATCH_EDITOR_MAX_ROWS, sameWatchId, setWatchTilePlaces, watchPageWithPlaces, watchTileMoveIds } from "./edit.js";
 import { DESIGNER_KIND } from "./designer-budget.js";
 import { liveTileFaceIn } from "./live-home.js";
@@ -28,7 +29,7 @@ import {
   pageBlanks,
   pageGaps,
 } from "./page-moves.js";
-import { type WatchPage, type WatchPageTile, type WatchPagesDocument, type WatchScreen, WATCH_GRID_COLUMNS, WATCH_GRID_SPACING, tileEntityId, tileGeometry, tileKind, watchPageTiles, watchPagesOf } from "./model.js";
+import { type WatchPage, type WatchPageTile, type WatchPagesDocument, WATCH_GRID_COLUMNS, WATCH_GRID_SPACING, tileEntityId, tileGeometry, tileKind, watchPageTiles, watchPagesOf } from "./model.js";
 import { setWatchPageFitToScreen } from "./page-settings-model.js";
 import { resolvePageStyles, resolveTileStyles, shownDocument } from "./page-styles.js";
 import { type WatchPagePreviewInput, watchFitHeight, watchPreviewSideInset } from "./preview.js";
@@ -67,10 +68,10 @@ function traitsOf(tile: WatchPageTile, id: string, states: Readonly<Record<strin
 }
 
 /** The page as the rules read it. `rows` is `pageScreenRows`. */
-export function movePageOf(page: WatchPage, device: WatchScreen, rows: number, states?: Readonly<Record<string, HassEntityState>>): MovePage {
+export function movePageOf(page: WatchPage, kind: PageKind, rows: number, states?: Readonly<Record<string, HassEntityState>>): MovePage {
   const ids = watchTileMoveIds(page);
   const tiles: MoveTile[] = watchPageTiles(resolvePageStyles(page)).map((tile, index) => ({ ...traitsOf(tile, ids[index]!, states), ...tileGeometry(tile) }));
-  return { device, rows, one: fitsOnScreen(page, device), tiles };
+  return { device: drawnAs(kind), rows, one: fitsOnScreen(page, kind), tiles };
 }
 
 /** Whether a move leaves the page another than it was. */

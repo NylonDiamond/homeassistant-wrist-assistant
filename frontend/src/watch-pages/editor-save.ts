@@ -11,9 +11,10 @@
 // the page, but they are made here, so they are saved the same way.
 
 import type { HassLike } from "../ha-api.js";
-import { type LibraryItemRef, type PreviewKind, libraryItemIO } from "../library/item-mode.js";
+import { type LibraryItemRef, libraryItemIO } from "../library/item-mode.js";
 import type { LibraryStore } from "../library/store.js";
 import { quickMenuEdits } from "../watch-menus/tile-quick-menu.js";
+import { type PageKind, drawnAs } from "../page-kind.js";
 import { type WatchSaveSpeakerWarning, watchSaveSpeakerWarning } from "./app-model.js";
 import { Autosave, type AutosaveEnd, type AutosaveState } from "./autosave.js";
 import { type WatchPagesDraft, type WatchPagesSaveResult, saveWatchPagesDraft } from "./draft.js";
@@ -52,7 +53,7 @@ interface PageSaveEnv {
   hass: HassLike;
   store: LibraryStore | undefined;
   item: LibraryItemRef;
-  kind: PreviewKind;
+  kind: PageKind;
 }
 
 /** The saving of one kept draft. */
@@ -239,7 +240,7 @@ export class EditorSaves {
       return;
     }
     const env: PageSaveEnv = { hass, store: this.host.lib.store, item, kind: this.host.previewKind };
-    draft.device = env.kind;
+    draft.device = drawnAs(env.kind);
     let page = pageSaves.get(draft);
     if (page === undefined) {
       page = new PageSave(key, draft, env);

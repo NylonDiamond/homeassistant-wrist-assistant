@@ -16,10 +16,11 @@ import type { DeviceKind } from "../library/client.js";
 import { type Library, type LibraryItem, pageKindOf, sameId } from "../library/model.js";
 import type { LibraryStore } from "../library/store.js";
 import { deviceCheckChips, renderTickChip } from "../library/ticks.js";
+import { kindIcon, withArticle } from "../page-kind.js";
 import { uiIcon } from "../ui-icons.js";
 import {
   type CopyKindDone, type CopyPageForm, type OtherKindOptions, copiedTilesText, copyKindDevices, copyPageRefusal, copyTilesToKind, kindHasPage,
-  leftOutLines, newCopyPageForm, otherKind, pageForOtherKind, pickedTiles, runCopyPage, tickCopyPageForm, tileTargets, tilesWord,
+  copyTargets, leftOutLines, newCopyPageForm, pageForOtherKind, pickedTiles, runCopyPage, tickCopyPageForm, tileTargets, tilesWord,
 } from "./copy-to-kind.js";
 import { type LinkDevice, kindWord } from "./devices.js";
 import type { WatchPage } from "./model.js";
@@ -56,11 +57,6 @@ interface CopyTilesForm {
 
 export const COPY_TO_KIND_DIALOG = "dialog.lib-copy-kind";
 
-/** "a watch", "an iPhone", "a phone". */
-function aKind(word: string): string {
-  return `${word === "iPhone" ? "an" : "a"} ${word}`;
-}
-
 export class CopyToKindDialogs implements ReactiveController {
   private form: CopyPageForm | CopyTilesForm | undefined;
   /** The page's copy as the dialog draws it, made once when it opens. */
@@ -86,20 +82,21 @@ export class CopyToKindDialogs implements ReactiveController {
     return this.form !== undefined;
   }
 
-  /** Copy a page of the library to the other kind of device. */
-  openPage(entry: LibraryItem): void {
+  /** Copy a page of the library for another kind of device: `kind`, or the
+   * only one there is. */
+  openPage(entry: LibraryItem, kind = copyTargets(pageKindOf(entry, this.input().devices), this.input().devices)[0]): void {
+    if (kind === undefined) return;
     const input = this.input();
-    const kind = otherKind(pageKindOf(entry, input.devices));
     this.form = newCopyPageForm(entry, kind, copyKindDevices(kind, input.devices, input.locked));
     const made = pageForOtherKind(entry.item as WatchPage, kind, this.options(input, kind));
     this.seen = { page: made.page, leftOut: leftOutLines(made.leftOut, kind, input.devices) };
     this.host.requestUpdate();
   }
 
-  /** Copy tiles of `page`, a page for `from`, to a page of the other kind. */
-  openTiles(page: WatchPage, from: DeviceKind, tileIds: readonly string[]): void {
-    if (tileIds.length === 0) return;
-    this.form = { what: "tiles", page, tileIds: [...tileIds], kind: otherKind(from), busy: false };
+  /** Copy tiles of `page`, a page for `from`, to a page of another kind. */
+  openTiles(page: WatchPage, from: DeviceKind, tileIds: readonly string[], kind = copyTargets(from, this.input().devices)[0]): void {
+    if (tileIds.length === 0 || kind === undefined) return;
+    this.form = { what: "tiles", page, tileIds: [...tileIds], kind, busy: false };
     this.seen = undefined;
     this.host.requestUpdate();
   }
@@ -116,7 +113,7 @@ export class CopyToKindDialogs implements ReactiveController {
     if (form === undefined) return nothing;
     const input = this.input();
     const title = form.what === "page"
-      ? `Copy ${form.name} to ${aKind(kindWord(form.kind, input.devices))}`
+      ? `Copy ${form.name} to ${withArticle(kindWord(form.kind, input.devices))}`
       : `Copy ${this.tilesName(form, input)} to which ${kindWord(form.kind, input.devices)} page?`;
     return html`<dialog class="new-dialog lib-new lib-copy-kind" aria-label=${title} @close=${() => this.shut()}
       @cancel=${(e: Event) => { e.preventDefault(); this.close(); }}>
@@ -181,7 +178,7 @@ export class CopyToKindDialogs implements ReactiveController {
         ${none ? nothing : targets.length === 0
           ? html`<p class="ck-left">Your home has no ${word} page these can go on yet. Make one with New page, or copy the whole page.</p>`
           : html`<div class="ck-list">${targets.map((t) => html`<button type="button" class="ck-to" ?disabled=${t.off || form.busy} @click=${() => void this.makeTiles(form, t.itemId)}>
-              ${uiIcon(form.kind === "watch" ? "watch" : "phone")}<span>${t.name}</span><small>${t.where}</small></button>`)}</div>`}
+              ${uiIcon(kindIcon(form.kind))}<span>${t.name}</span><small>${t.where}</small></button>`)}</div>`}
         ${form.note === undefined ? nothing : html`<p class="lt-line ${form.note.kind}" role="alert">${form.note.text}</p>`}
       </div>`;
   }

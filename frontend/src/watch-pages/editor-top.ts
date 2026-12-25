@@ -11,6 +11,7 @@ import type { OwnerSummary } from "../ha-api.js";
 import { type LibraryItem, devicesFor, pagesOfKind, sameId } from "../library/model.js";
 import { SHOWN_ON_TEXT, renderTicks } from "../library/ticks.js";
 import { onDevicesQuestion, renderStripSaved } from "../library/item-mode.js";
+import { atStart, kindIcon } from "../page-kind.js";
 import { dirtyElsewhereText, unsavedTicksText } from "./library-editing.js";
 import { type UntickAsk, askUntick, tickItem } from "./library-editing-io.js";
 import { REFERENCE_CASE, caseForScreenSize } from "../renderer.js";
@@ -49,7 +50,7 @@ export type EditorTopHost = Pick<WaPageEditor,
   | "backLabel" | "barActions" | "barDevicesOpen" | "barFold" | "barHost" | "busy" | "clientHeight"
   | "closePicker" | "colorOf" | "contextPages" | "copyEntry" | "copyableCount" | "currentPage" | "deleteTile"
   | "deviceName" | "duplicatePage" | "duplicateRefusal" | "duplicateTile" | "editableTilePage"
-  | "copyPageOver" | "copyPageWord" | "editingOff" | "haMenu" | "hasVersions" | "hass" | "headDrawn" | "helpOn" | "hostWidth" | "leave" | "entry" | "item" | "lib"
+  | "copyPageOver" | "copyPageWays" | "editingOff" | "haMenu" | "hasVersions" | "hass" | "headDrawn" | "helpOn" | "hostWidth" | "leave" | "entry" | "item" | "lib"
   | "linkDevices" | "measureTop" | "multiPicked" | "nameField" | "newPickedPage" | "note" | "observeTop"
   | "canCopyPage" | "onBack" | "onHaMenu" | "onPickerFindKey" | "onPickerGridKey" | "openAddTile" | "openCopy"
   | "openPickedPage" | "openShare" | "openVersions" | "ownerList" | "pageDeviceNames" | "phoneLayoutOf" | "pickedIds"
@@ -244,9 +245,8 @@ export function renderTopBar(host: EditorTopHost, draft: WatchPagesDraft | undef
       ${page === undefined || !host.editableTilePage(page) ? nothing
         : html`<button type="button" class="tb-btn pe-bar-add" title="Add a tile to this page" aria-label="Add a tile"
             @click=${() => host.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>`}
-      ${compact || page === undefined || host.copyPageWord === undefined ? nothing
-        : html`<button type="button" class="tb-btn pe-bar-copy" title="A new page with the same tiles, arranged for that screen. After that they are two pages."
-            @click=${() => host.copyPageOver()}>${uiIcon(host.previewKind === "watch" ? "phone" : "watch")}<span>${host.copyPageWord}</span></button>`}
+      ${compact || page === undefined ? nothing : host.copyPageWays.map((way) => html`<button type="button" class="tb-btn pe-bar-copy" title="A new page with the same tiles, arranged for that screen. After that they are two pages."
+            @click=${() => host.copyPageOver(way.kind)}>${uiIcon(kindIcon(way.kind))}<span>${way.word}</span></button>`)}
       <span class="pe-bar-div" aria-hidden="true"></span>
       ${draft === undefined ? nothing : html`${renderUndoRedo({ canUndo: draft.canUndo, canRedo: draft.canRedo, onUndo: () => host.undo(), onRedo: () => host.redo() })}
         ${renderSaving(host, draft)}`}
@@ -315,9 +315,9 @@ export function renderTopMenu(host: EditorTopHost, draft: WatchPagesDraft | unde
         ?disabled=${!host.canCopyPage}
         title=${!host.canCopyPage ? COPY_NEEDS_TWO_TEXT : "Make a copy of this page for some of its devices, to change on its own"}
         @click=${run(() => host.openCopy())}>Make a copy…</button>`}
-      ${page === undefined || host.copyPageWord === undefined ? nothing : html`<button class="row pe-menu-over" role="menuitem"
+      ${page === undefined ? nothing : host.copyPageWays.map((way) => html`<button class="row pe-menu-over" role="menuitem"
         title="A new page with the same tiles, arranged for that screen"
-        @click=${run(() => host.copyPageOver())}>${host.copyPageWord}…</button>`}
+        @click=${run(() => host.copyPageOver(way.kind))}>${way.word}…</button>`)}
       ${page === undefined || isSystemWatchPage(page) ? nothing : html`<button class="row pe-menu-share" role="menuitem"
         title="This page as text, to send to someone else"
         @click=${run(() => host.openShare())}>Share page…</button>`}
@@ -392,10 +392,9 @@ export function watchSize(host: EditorTopHost): void {
   host.observeTop();
 }
 
-/** "Watch", "iPhone" or "Phone": what the open page is drawn for. */
+/** "Watch", "iPhone", "iPad" or "Phone": what the open page is drawn for. */
 function kindTitle(host: EditorTopHost): string {
-  const word = kindWord(host.previewKind, host.linkDevices);
-  return word.charAt(0) === "i" ? word : word.charAt(0).toUpperCase() + word.slice(1);
+  return atStart(kindWord(host.previewKind, host.linkDevices));
 }
 
 /**
@@ -416,7 +415,7 @@ export function renderPagePicker(host: EditorTopHost, page: WatchPage, pages: re
       ${open ? renderPickerPopover(host, page, pages, owner) : nothing}
     </div>
     ${renderNameInPlace(host.nameField(page))}
-    <span class="pe-bar-kind">${uiIcon(host.previewKind === "watch" ? "watch" : "phone")}<span>${kindTitle(host)} page</span></span>
+    <span class="pe-bar-kind">${uiIcon(kindIcon(host.previewKind))}<span>${kindTitle(host)} page</span></span>
     ${renderBarMeta(what)}`;
 }
 

@@ -14,6 +14,7 @@
 import { nounFor } from "../device-platform.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { type HassLike, type WatchConfigSummary, subscribeDeliveries } from "../ha-api.js";
+import { deviceIcon } from "../page-kind.js";
 import { uiIcon } from "../ui-icons.js";
 import type { LinkDevice } from "../watch-pages/devices.js";
 import { type DeliveryState, deliveryState } from "../watch-settings.js";
@@ -35,6 +36,8 @@ export interface OnDeviceLine {
   sync?: DeliveryState;
   /** What the device runs, only for an Android one (`LinkDevice.platform`). */
   platform?: LinkDevice["platform"];
+  /** `ipad` for an iPad (`LinkDevice.form`). */
+  form?: LinkDevice["form"];
 }
 
 /** The lines for an item: the devices that have it, in the strip's order. */
@@ -52,7 +55,7 @@ export function onEachDeviceLines(
     const picks = itemsFor(lib, d.ownerId, kind);
     const at = picks.findIndex((p) => sameId(p.id, id));
     if (at < 0) return [];
-    const line: OnDeviceLine = { ownerId: d.ownerId, name: d.name, kind: d.kind, place: at + 1, count: picks.length, hidden: picks[at]!.hidden, ...(d.platform === undefined ? {} : { platform: d.platform }) };
+    const line: OnDeviceLine = { ownerId: d.ownerId, name: d.name, kind: d.kind, place: at + 1, count: picks.length, hidden: picks[at]!.hidden, ...(d.platform === undefined ? {} : { platform: d.platform }), ...(d.form === undefined ? {} : { form: d.form }) };
     const owner = summary === undefined ? undefined : Object.entries(summary.owners).find(([o]) => sameId(o, d.ownerId))?.[1];
     if (summary !== undefined) line.sync = deliveryState(owner?.[kind]);
     return [line];
@@ -145,7 +148,7 @@ export function renderOnEachDevice(host: OnEachDeviceHost): TemplateResult {
       const sync = syncText(line);
       const place = placeText(line, host.kind);
       return html`<div class="oed-row ${line.hidden ? "hidden" : ""}" role="listitem" style=${color === undefined ? "" : `--dc:${color}`}>
-        <span class="oed-name"><span class="oed-glyph" aria-hidden="true">${uiIcon(line.kind === "iphone" ? "phone" : "watch")}</span><span class="oed-n" title=${line.name}>${line.name}</span></span>
+        <span class="oed-name"><span class="oed-glyph" aria-hidden="true">${uiIcon(deviceIcon(line))}</span><span class="oed-n" title=${line.name}>${line.name}</span></span>
         ${host.onOpenBoard === undefined
           ? html`<span class="oed-place">${place}</span>`
           : html`<button type="button" class="oed-place link" title=${`Open ${line.name}'s board to change the order`}

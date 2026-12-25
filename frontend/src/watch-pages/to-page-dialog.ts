@@ -7,6 +7,7 @@ import { type ReactiveController, type ReactiveControllerHost, type TemplateResu
 import type { DeviceKind } from "../library/client.js";
 import type { Library } from "../library/model.js";
 import type { LibraryStore } from "../library/store.js";
+import { kindIcon } from "../page-kind.js";
 import { uiIcon } from "../ui-icons.js";
 import { pickedTiles } from "./copy-to-kind.js";
 import { type LinkDevice, kindWord } from "./devices.js";
@@ -129,7 +130,7 @@ export class ToPageDialog implements ReactiveController {
           ${targets === undefined ? html`<div class="ck-list" aria-hidden="true">${[0, 1, 2].map(() => html`<span class="ck-to ck-wait"></span>`)}</div>`
             : targets.length === 0 ? html`<p class="ck-left">There is no other ${kindWord(form.kind, input.devices)} page they can go to. Make one with New page.</p>`
             : html`<div class="ck-list">${targets.map((t) => html`<button type="button" class="ck-to" data-to=${t.itemId} ?disabled=${t.off || busy} @click=${() => void this.send(form, t.itemId)}>
-                ${uiIcon(form.kind === "watch" ? "watch" : "phone")}<span>${t.name}</span><small>${form.busy === t.itemId ? (form.act === "move" ? "Moving…" : "Copying…") : t.where}</small></button>`)}</div>`}
+                ${uiIcon(kindIcon(form.kind))}<span>${t.name}</span><small>${form.busy === t.itemId ? (form.act === "move" ? "Moving…" : "Copying…") : t.where}</small></button>`)}</div>`}
           ${form.problem === undefined ? nothing : html`<p class="lt-line err" role="alert">${form.problem}</p>`}
         </div>
       </div>
@@ -154,13 +155,13 @@ export function renderGoMenu(input: {
   open: boolean;
   /** The button's look: the foot's, or the picked card's. */
   look: string;
-  /** "Copy to iPhone", in a home that has one. */
-  otherWord: string | undefined;
+  /** "Copy to iPhone", "Copy to iPad": the other kinds the home has. */
+  others: readonly { kind: DeviceKind; word: string }[];
   /** Why the tiles cannot leave this page, or undefined. */
   moveRefusal: string | undefined;
   toggle: (open: boolean) => void;
   toPage: (act: ToPageAct) => void;
-  toOther: () => void;
+  toOther: (kind: DeviceKind) => void;
 }): TemplateResult {
   const { open, toggle } = input;
   const run = (go: () => void) => () => { toggle(false); go(); };
@@ -190,7 +191,7 @@ export function renderGoMenu(input: {
     ${open ? html`<div class="pop-menu pe-go-pop" role="menu" aria-label="Copy or move">
       <button type="button" class="row pe-go-copy" role="menuitem" title="A copy at the bottom of another page" @click=${run(() => input.toPage("copy"))}>Copy to page…</button>
       <button type="button" class="row pe-go-move" role="menuitem" ?disabled=${input.moveRefusal !== undefined} title=${input.moveRefusal ?? "To the bottom of another page, off this one"} @click=${run(() => input.toPage("move"))}>Move to page…</button>
-      ${input.otherWord === undefined ? nothing : html`<button type="button" class="row pe-strip-to" role="menuitem" title="A copy on a page there" @click=${run(input.toOther)}>${input.otherWord}…</button>`}
+      ${input.others.map(({ kind, word }) => html`<button type="button" class="row pe-strip-to" role="menuitem" title="A copy on a page there" @click=${run(() => input.toOther(kind))}>${word}…</button>`)}
     </div>` : nothing}
   </span>`;
 }

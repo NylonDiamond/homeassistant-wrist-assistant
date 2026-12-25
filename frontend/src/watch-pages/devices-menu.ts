@@ -8,8 +8,9 @@
 
 import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
+import { deviceIcon } from "../page-kind.js";
 import { uiIcon } from "../ui-icons.js";
-import { type PageDevicePlace, deviceWord } from "./devices.js";
+import { type PageDevicePlace, deviceWordOf } from "./devices.js";
 import type { WatchPagesNote } from "./save-note.js";
 
 export interface DevicesMenuInput {
@@ -99,9 +100,9 @@ function renderDeviceSwitch(input: DeviceSwitchInput): TemplateResult {
           (e.currentTarget as HTMLInputElement).checked = place.on;
           input.onToggle(place);
         }}>
-      ${uiIcon(place.device.kind === "iphone" ? "phone" : "watch")}
+      ${uiIcon(deviceIcon(place.device))}
       <span class="pk-dup-name">${label}</span>
-      ${place.here ? html`<span class="pk-dup-full">this ${deviceWord(place.device.kind, place.device.platform)}</span>`
+      ${place.here ? html`<span class="pk-dup-full">this ${deviceWordOf(place.device)}</span>`
         : place.tag === undefined ? nothing : html`<span class="pk-dup-full">${place.tag}</span>`}
     </label>
   </div>`;

@@ -6,6 +6,7 @@
 // the two together; each has a test of the same remote page.
 
 import { tileEntityId, tileGeometry, tileKind, watchPageTiles, WATCH_GRID_SPACING, type WatchPage, type WatchPageLayout, type WatchPageTile, type WatchScreen } from "./model.js";
+import { type PageKind, drawnAs } from "../page-kind.js";
 import { normalizeTileArrange } from "./one-look/arrange.js";
 
 /** An empty row never goes under this share of a normal row. */
@@ -22,13 +23,13 @@ export const WATCH_FIT_BOTTOM_ROOM = 6;
 
 /** Whether a page is set to fit `screen`: each has its own key, as a page can
  * fit one and not the other. */
-export function fitsOnScreen(page: WatchPage, screen: WatchScreen): boolean {
-  return (screen === "iphone" ? page.fitToScreen : page.watchFitToScreen) === true;
+export function fitsOnScreen(page: WatchPage, screen: PageKind): boolean {
+  return (drawnAs(screen) === "iphone" ? page.fitToScreen : page.watchFitToScreen) === true;
 }
 
 /** The smallest cell a tile may have on `screen`. */
-export function fitSmallestTile(screen: WatchScreen): number {
-  return screen === "iphone" ? FIT_SMALLEST_TILE_HEIGHT : FIT_SMALLEST_WATCH_TILE_HEIGHT;
+export function fitSmallestTile(screen: PageKind): number {
+  return drawnAs(screen) === "iphone" ? FIT_SMALLEST_TILE_HEIGHT : FIT_SMALLEST_WATCH_TILE_HEIGHT;
 }
 
 /** A row with a header pulls the rows below it up by these shares of a row,

@@ -129,7 +129,7 @@ export function libraryHome(records: Record<string, unknown>, options: LibraryHo
   };
 
   /** `library/item`: the item as a whole document of its kind. */
-  const libraryItemOf = (msg: JsonObject): { document: JsonObject; revision: number; name?: string; page_id?: string; device_kind?: "watch" | "iphone" } => {
+  const libraryItemOf = (msg: JsonObject): { document: JsonObject; revision: number; name?: string; page_id?: string; device_kind?: "watch" | "iphone" | "ipad" } => {
     const kind = msg.kind as "pages" | "status_pages" | "menus";
     const id = msg.item_id as string;
     if (kind === "menus") {

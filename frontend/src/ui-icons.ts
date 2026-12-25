@@ -13,7 +13,7 @@ export type UiIconName =
   | "up" | "down" | "show" | "hide" | "duplicate" | "delete" | "close" | "reset"
   | "text" | "icon" | "gauge" | "chart" | "timeline" | "list" | "shape" | "image" | "tap" | "chartTimes" | "chartDots" | "chartGrid" | "imageTime"
   | "grip" | "chevron" | "content" | "look" | "clock" | "states" | "place" | "layers" | "pages" | "radial" | "plus" | "minus"
-  | "lock" | "unlock" | "folder" | "ungroup" | "watch" | "phone" | "qr" | "keyboard"
+  | "lock" | "unlock" | "folder" | "ungroup" | "watch" | "phone" | "ipad" | "qr" | "keyboard"
   | "compact" | "expanded" | "foldAll" | "unfoldAll" | "grid" | "search" | "undo" | "redo" | "expand" | "left" | "right"
   | "braces" | "link" | "info" | "globe" | "download" | "check" | "arrow" | "paste" | "guides"
   | "checklist" | "home" | "more" | "mic" | "sliders" | "thumbSmall" | "thumbMedium" | "thumbLarge" | "menu" | "note" | "pencil"
@@ -125,6 +125,10 @@ function shape(name: UiIconName) {
     // The app mark in the header: a watch case with its band stubs.
     case "watch":
       return svg`<rect x="6" y="6.5" width="12" height="11" rx="3" /><path d="M9 6.5L9.6 3H14.4L15 6.5M9 17.5L9.6 21H14.4L15 17.5" />`;
+    // An iPad on its side, the bar of the Home gesture at its foot, for the
+    // kinds of page.
+    case "ipad":
+      return svg`<rect x="2.5" y="5" width="19" height="14" rx="2.8" /><path d="M9.5 16H14.5" />`;
     // The watch's partner in the device list: a phone body with its speaker
     // slot, drawn at the same weight so the two rows read as one set.
     case "phone":

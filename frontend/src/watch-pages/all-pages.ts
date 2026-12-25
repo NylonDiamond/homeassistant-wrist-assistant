@@ -73,6 +73,7 @@ import { type BoardCell, type BoardColumn, type BoardDrag, type BoardMenuItem, t
 import { type TicksInput, libraryTicksStyles, tickChips } from "../library/ticks.js";
 import { type IconProvider, REFERENCE_CASE } from "../renderer.js";
 import { renderTeachCard, teachStyles } from "../teach-loop.js";
+import { drawnAs, holdsKind, kindIcon, ownPageKind, pageKindFor, pageKindFrom } from "../page-kind.js";
 import { uiIcon } from "../ui-icons.js";
 import { SHELF_TAB, deviceTabsStyles, focusedOnBoard, libraryDeviceTabs, newPageAsked, noteBoardFocus, pickShelf, shelfPicked, takeNewPageAsked } from "../library/device-tabs.js";
 import { menuDevicesStyles, menuDevicesWord, renderDeviceDots } from "../watch-menus/menu-device-pick.js";
@@ -138,7 +139,7 @@ import { pagesBulkIO, picksIO } from "./all-pages-io.js";
 import { mayAddFirst, mayAddFirstToAny, mayMakeFirst, renderLibraryWaitOuts } from "../move-wait-out.js";
 import { NO_ICONS as NO_PICTURE_ICONS } from "./editor-host.js";
 import { keptWatchPagesDraft } from "./kept.js";
-import { type LinkDevice, type PagesRecordFacts, hasBothKinds, kindWord, anyNeedsUpdate, awaitingMove, devicesWaitText, deviceWord, freePlanText, linkDevicesOf, waitingEmptyText, waitingLibraryText, waitingPhoneMoves } from "./devices.js";
+import { type LinkDevice, type PagesRecordFacts, hasBothKinds, kindWord, anyNeedsUpdate, awaitingMove, devicesWaitText, deviceWordOf, freePlanText, linkDevicesOf, waitingEmptyText, waitingLibraryText, waitingPhoneMoves } from "./devices.js";
 import { type UntickAsk, askUntick, tickItem } from "./library-editing-io.js";
 import { libraryListStyles } from "./library-list-styles.js";
 import { listTabStyles } from "./list-tab-styles.js";
@@ -159,7 +160,7 @@ import { type WatchPagesNote, watchCommandError } from "./save-note.js";
 import { COPY_NEEDS_TWO_TEXT, type CopyForm, copyDevices, copyDialogStyles, newCopyForm, openCopyDialog, renderCopyDialog, runCopy, tickCopyForm } from "./make-copy.js";
 import { libraryErrorText } from "../library/client.js";
 import { phoneDrawsLight } from "../phone-frame.js";
-import { copyToKindLabel, otherKind, shownOnText } from "./copy-to-kind.js";
+import { copyFromKinds, copyTargets, copyToKindLabel, shownOnText } from "./copy-to-kind.js";
 import { PAGE_VERSIONS_WORDS, PageVersionsDialog, pageVersionsStyles } from "./page-versions.js";
 import { CopyToKindDialogs, copyToKindStyles } from "./copy-to-kind-dialog.js";
 import { resolvePageStyles } from "./page-styles.js";
@@ -178,6 +179,7 @@ import {
   newPageDocument,
   newPageForm,
   newPageFor,
+  newPageOfKind,
   newPageOwners,
   newPageOwnersByKind,
   newPageRefusal,
@@ -281,7 +283,7 @@ function holdWord(key: string, value: string): void {
 /** The kind of page the Pages tab was last on. */
 function heldKind(): DeviceKind | undefined {
   const kind = heldWord(KIND_STORE_KEY);
-  return kind === "watch" || kind === "iphone" ? kind : undefined;
+  return pageKindFrom(kind);
 }
 
 /** For tests: forget the switch and the closed line. */
@@ -523,7 +525,7 @@ export class WaAllPages extends LitElement {
     if (changed.has("focusOwner")) {
       // The switch follows the device, and stays there after it.
       const focused = this.filterDevice();
-      if (focused !== undefined && this.kind === "pages") holdWord(KIND_STORE_KEY, focused.kind);
+      if (focused !== undefined && this.kind === "pages") holdWord(KIND_STORE_KEY, ownPageKind(focused));
       if (this.view === "board" && this.focusOwner !== undefined) this.endSelect(true);
       else this.pruneSelected();
     }
@@ -614,7 +616,7 @@ export class WaAllPages extends LitElement {
   /** The devices the list is about: those of the kind on screen. */
   private listDevices(library: Library | undefined): LinkDevice[] {
     const kind = this.shownKind(library);
-    return kind === undefined ? this.devices : this.devices.filter((d) => d.kind === kind);
+    return kind === undefined ? this.devices : this.devices.filter((d) => holdsKind(d, kind));
   }
 
   /** iPhone or Watch, clicked: every device of that kind. */
@@ -715,7 +717,7 @@ export class WaAllPages extends LitElement {
     if (now === undefined || kinds.length < 2) return nothing;
     return html`<div class="ap-kinds" role="group" aria-label="Pages for">${kinds.map((kind) => html`<button type="button"
       class="ap-kind-opt ${kind === now ? "on" : ""}" data-page-kind=${kind} aria-pressed=${kind === now ? "true" : "false"}
-      @click=${() => this.pickKind(kind)}>${uiIcon(kind === "watch" ? "watch" : "phone")}<span>${pageKindTitle(kind, this.devices)}</span><small>${library.pages.filter((p) => itemFitsKind(p, kind)).length}</small></button>`)}</div>`;
+      @click=${() => this.pickKind(kind)}>${uiIcon(kindIcon(kind))}<span>${pageKindTitle(kind, this.devices)}</span><small>${library.pages.filter((p) => itemFitsKind(p, kind)).length}</small></button>`)}</div>`;
   }
 
   /** The line a home sees once after its pages for both kinds became two. */
@@ -763,7 +765,7 @@ export class WaAllPages extends LitElement {
     }
     const id = newId();
     const name = this.nextCardName();
-    const add = kind === "status_pages" ? newStatusPage(name, id) : newWatchPage(id, name);
+    const add = kind === "status_pages" ? newStatusPage(name, id) : newPageOfKind(id, name, ownPageKind(device));
     this.picksBusy = true;
     this.picksNote = undefined;
     let made = false;
@@ -777,7 +779,7 @@ export class WaAllPages extends LitElement {
     await store.refresh();
     this.picksBusy = false;
     const library = store.library;
-    if (made) this.onOpenLibrary?.(kind, (kind === "pages" && library !== undefined ? pageForKind(library, device.kind, id)?.id : undefined) ?? id, device.ownerId);
+    if (made) this.onOpenLibrary?.(kind, (kind === "pages" && library !== undefined ? pageForKind(library, ownPageKind(device), id)?.id : undefined) ?? id, device.ownerId);
   }
 
   /** Whether New page may make a page in the library: administrators only,
@@ -814,7 +816,7 @@ export class WaAllPages extends LitElement {
   /** New page's form for one device: it alone ticked, and a page for its
    * kind. */
   private formFor(device: LinkDevice, hint?: string): NewPageForm {
-    return newPageForm(this.nextCardName(), [device.ownerId], hint, hasBothKinds(this.devices) ? device.kind : undefined);
+    return newPageForm(this.nextCardName(), [device.ownerId], hint, hasBothKinds(this.devices) ? ownPageKind(device) : undefined);
   }
 
   /** New page on a focused device: the sheet with that device ticked, for an
@@ -923,7 +925,7 @@ export class WaAllPages extends LitElement {
   private readyPicture(form: NewPageForm, page: ReadyLivePage, kind: DeviceKind, both: boolean): TemplateResult | undefined {
     const shot = this.readyShots.get(readyShotKey(kind, readyAsk(page, form.readyPicks)));
     if (shot === undefined || shot === null) return undefined;
-    const iphone = kind === "iphone";
+    const iphone = drawnAs(kind) === "iphone";
     return renderPageRowPicture({
       page: shot, width: iphone ? (both ? 70 : 78) : both ? 50 : 104, maxHeight: 150, tick: this.iconsTick, iphone, light: phoneDrawsLight(this.hassNow),
       ...(this.shotStates === undefined ? {} : { states: this.shotStates }),
@@ -968,7 +970,8 @@ export class WaAllPages extends LitElement {
       return;
     }
     const kinds = newPageKinds(form, ctx, this.devices);
-    const ownersOf = (kind: DeviceKind) => form.owners.filter((o) => this.devices.some((d) => d.kind === kind && sameId(o, d.ownerId)));
+    // Of an iPad page and an iPhone page made together an iPad gets the first.
+    const ownersOf = (kind: DeviceKind) => form.owners.filter((o) => this.devices.some((d) => pageKindFor(d, kinds) === kind && sameId(o, d.ownerId)));
     if (!mayAddFirstToAny(this.owners, this.lib.library, kinds.flatMap(ownersOf), "pages")) return;
     const { note: _dropped, ...asked } = form;
     this.pageForm = { ...asked, busy: true };
@@ -1402,7 +1405,7 @@ export class WaAllPages extends LitElement {
       if (shelfPicked(this.kind)) return `Every ${cardNoun(this.kind)} is on a device.`;
     }
     const kind = this.shownKind(this.lib.library);
-    if (kind !== undefined && this.search.trim() === "") return noPagesOfKindText(kind, this.devices, shownItems(this.lib.library!, "pages", "", otherKind(kind)).length > 0);
+    if (kind !== undefined && this.search.trim() === "") return noPagesOfKindText(kind, this.devices, copyFromKinds(this.lib.library!, kind));
     return emptyText(devices, this.search, this.kind);
   }
 
@@ -2084,8 +2087,9 @@ export class WaAllPages extends LitElement {
   /** A row's line: what it holds and, for a page in a home with both kinds
    * of device, the kind it is for. */
   private rowDetail(entry: LibraryItem, devices: readonly LinkDevice[]): string {
-    if (entry.kind !== "pages" || previewKinds(devices).length < 2) return cardDetail(entry);
-    return `${cardDetail(entry)} · ${pageKindOf(entry, devices) === "watch" ? "watch" : generalCopy("iPhone", "phone")}`;
+    if (entry.kind !== "pages" || !hasBothKinds(this.devices)) return cardDetail(entry);
+    const kind = pageKindOf(entry, devices);
+    return `${cardDetail(entry)} · ${kind === "iphone" ? generalCopy("iPhone", "phone") : kindWord(kind, devices)}`;
   }
 
   /** A row's "...": open it, then on a focused device's row the long moves a
@@ -2098,11 +2102,10 @@ export class WaAllPages extends LitElement {
         title: entry.owners.length < 2 ? COPY_NEEDS_TWO_TEXT : `Make a copy of ${entry.name} for some of its devices`,
         onPick: () => this.openCopy(entry, focus === undefined ? [] : [focus.device.ownerId]),
       });
-      const kind = otherKind(pageKindOf(entry, this.devices));
-      if (entry.deviceKind !== undefined && hasBothKinds(this.devices)) {
+      for (const kind of entry.deviceKind === undefined ? [] : copyTargets(entry.deviceKind, this.devices)) {
         items.push({
           label: `${copyToKindLabel(kind, this.devices)}…`, title: `A new ${kindWord(kind, this.devices)} page with the same tiles, arranged for that screen`,
-          onPick: () => this.copyKind.openPage(entry),
+          onPick: () => this.copyKind.openPage(entry, kind),
         });
       }
       if (keepsPageVersions()) {
@@ -2132,7 +2135,7 @@ export class WaAllPages extends LitElement {
   private rowPictures(entry: LibraryItem, devices: readonly LinkDevice[], focused: LinkDevice | undefined): TemplateResult {
     if (entry.kind === "status_pages") return this.rowPicture(entry, focused);
     const kind = entry.deviceKind ?? focused?.kind ?? pageKindOf(entry, devices);
-    const holder = focused?.kind === kind ? focused : devices.find((d) => d.kind === kind && entry.owners.some((o) => sameId(o, d.ownerId)));
+    const holder = focused !== undefined && holdsKind(focused, kind) ? focused : devices.find((d) => holdsKind(d, kind) && entry.owners.some((o) => sameId(o, d.ownerId)));
     const width = boardDensity() === "compact" ? COMPACT_PICTURE_PX : this.roomy.size(BOARD_PICTURE_W);
     return html`<span class="ap-row-pic" style=${`width:${width}px`}>${this.rowPicture(entry, holder, kind)}</span>`;
   }
@@ -2140,13 +2143,13 @@ export class WaAllPages extends LitElement {
   /** A row's small picture: the page as a watch draws it, or as an iPhone
    * does (`kind`, else the device's). Compact draws them all one small
    * size. */
-  private rowPicture(entry: LibraryItem, device: LinkDevice | undefined, screenKind?: LinkDevice["kind"]): TemplateResult {
+  private rowPicture(entry: LibraryItem, device: LinkDevice | undefined, screenKind?: DeviceKind): TemplateResult {
     const compact = boardDensity() === "compact";
     if (entry.kind === "status_pages") {
       return renderStatusRowPicture({ page: entry.item, hass: this.hassNow, width: compact ? COMPACT_PICTURE_PX : this.roomy.size(BOARD_PICTURE_W), tick: this.iconsTick, ...(this.icons === undefined ? {} : { icons: this.icons }) });
     }
     const appVersion = this.appVersionOf(device);
-    const iphone = (screenKind ?? device?.kind) === "iphone";
+    const iphone = drawnAs(screenKind ?? device?.kind ?? "watch") === "iphone";
     // An iPhone is narrower for the same height, so a row keeps one height.
     const width = compact
       ? (iphone ? Math.round((COMPACT_PICTURE_PX * BOARD_PHONE_PICTURE_W) / BOARD_PICTURE_W) : COMPACT_PICTURE_PX)
@@ -2219,7 +2222,7 @@ export class WaAllPages extends LitElement {
   /** The focused device's banner: which device comes first, its order, its
    * own screens, and the way back to every device. */
   private renderFocusHead(device: LinkDevice, total: number): TemplateResult {
-    const word = deviceWord(device.kind, device.platform);
+    const word = deviceWordOf(device);
     const noun = cardNoun(this.kind, total);
     return renderFocusBanner({
       device, color: this.colorOf(device.ownerId),
@@ -2365,7 +2368,7 @@ export class WaAllPages extends LitElement {
     if (this.thumbKind(entry, on, devices) === "watch") {
       return this.renderThumb(library, entry, on?.kind === "watch" ? on : undefined, card ? CARD_WATCH_W : PIC_W, card ? CARD_PIC_MAX_H : PIC_MAX_H);
     }
-    const phone = devices.find((d) => d.kind === "iphone" && entry.owners.some((o) => sameId(o, d.ownerId)));
+    const phone = devices.find((d) => holdsKind(d, entry.deviceKind ?? "iphone") && entry.owners.some((o) => sameId(o, d.ownerId)));
     return this.phonePicture(entry.item as WatchPage, phone, card ? CARD_PHONE_W : PHONE_PIC_W, card ? CARD_PIC_MAX_H : PIC_MAX_H);
   }
 
@@ -2382,9 +2385,9 @@ export class WaAllPages extends LitElement {
   /** The icon in the corner of a page's card picture, in a home with both
    * kinds of device: the kind the page is for. */
   private renderCardKind(entry: LibraryItem, devices: readonly LinkDevice[]): TemplateResult | typeof nothing {
-    if (entry.kind !== "pages" || previewKinds(devices).length < 2) return nothing;
+    if (entry.kind !== "pages" || !hasBothKinds(this.devices)) return nothing;
     const kind = pageKindOf(entry, devices);
-    return html`<span class="ap-kind ${kind}" data-card-kind=${kind} title=${forKindText(kind)}>${uiIcon(kind === "watch" ? "watch" : "phone")}</span>`;
+    return html`<span class="ap-kind ${kind}" data-card-kind=${kind} title=${forKindText(kind)}>${uiIcon(kindIcon(kind))}</span>`;
   }
 
   /** An iPhone's page, as `phone`, one that shows it, draws it. */
@@ -2442,6 +2445,7 @@ export class WaAllPages extends LitElement {
     }
     .ap-kind.watch { color: var(--wa-hue-purple); }
     .ap-kind.iphone { color: var(--wa-hue-pink); }
+    .ap-kind.ipad { color: var(--wa-hue-purple); }
     .ap-kind svg.ui-icon { width: 14px; height: 14px; }
     /* Make a copy, beside Delete: the same small button, not red. */
     .ap-del.ap-copy:hover:not(:disabled) { color: var(--wa-ink); border-color: var(--wa-line-strong); }

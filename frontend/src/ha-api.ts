@@ -49,6 +49,7 @@ import type { HomeMapDocument, HomeMapRead } from "./home-map/model.js";
 import type { SavedPart } from "./parts.js";
 import { type DevicePlatform, noteHomeDevices } from "./device-platform.js";
 import { notePageVersions } from "./library/client.js";
+import { noteIpadPages } from "./page-kind.js";
 import type { DeviceKind } from "./version.js";
 
 export interface OwnerSummary {
@@ -108,6 +109,9 @@ export interface OwnerSummary {
       only then (`phoneShowsPages`). False on a watch, absent from the Library
       and orphan rows and from integrations older than the field. */
   phone_pages?: boolean | null;
+  /** What an iPhone app's device is: `ipad` on an iPad (`page-kind.ts`). Null or
+   * absent is a phone. */
+  form?: string | null;
   /** True when an iPhone may still move this watch's own setup into Home
       Assistant: the old phone link set the watch up, so it names the iPhone
       that paired it, and its key did not come from a pairing code. Another
@@ -290,6 +294,7 @@ export async function fetchOwners(hass: HassLike) {
   // extras, such as the Google Play links.
   noteHomeDevices(reply);
   notePageVersions(reply.capabilities);
+  noteIpadPages(reply.capabilities);
   return reply;
 }
 

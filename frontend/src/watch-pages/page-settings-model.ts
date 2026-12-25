@@ -18,11 +18,12 @@
 // Plan: app repo docs/pages_in_home_assistant_step3.md, "3d build contract";
 // the background photo, docs/pages_in_home_assistant_step4.md, "4d batch 6".
 
+import { type PageKind, drawnAs } from "../page-kind.js";
 import { PHONE_TILE_GAP_STANDARD } from "./one-look/metrics.js";
 import pageKeys from "./page-keys.json";
 import { findWatchPage } from "./edit.js";
 import { sameWatchPagesJson } from "./merge.js";
-import { type JsonObject, type WatchPage, type WatchPagesDocument, type WatchScreen, isJsonObject, isSystemWatchPage } from "./model.js";
+import { type JsonObject, type WatchPage, type WatchPagesDocument, isJsonObject, isSystemWatchPage } from "./model.js";
 import { normalizeWatchColor, sameValue, withField } from "./tile-settings-model.js";
 import { WATCH_TILE_DEFAULTS, normalizedHex, watchGradientOf } from "./tile-new.js";
 import { watchSliderValue } from "./styling-model.js";
@@ -460,15 +461,15 @@ export function setWatchPageFullScreen(document: WatchPagesDocument, pageId: str
 /** Fit to screen, read only by the iPhone: the page's tiles shrink, kept
  * square and centred, until every row shows without scrolling. Off removes
  * the key, which the iPhone reads as off. */
-export function setWatchPageFitToScreen(document: WatchPagesDocument, pageId: string, on: boolean, screen: WatchScreen = "iphone"): WatchPagesDocument {
+export function setWatchPageFitToScreen(document: WatchPagesDocument, pageId: string, on: boolean, screen: PageKind = "iphone"): WatchPagesDocument {
   if (typeof on !== "boolean") return document;
-  return setPageKey(document, pageId, screen === "iphone" ? "fitToScreen" : "watchFitToScreen", () => (on ? true : null));
+  return setPageKey(document, pageId, drawnAs(screen) === "iphone" ? "fitToScreen" : "watchFitToScreen", () => (on ? true : null));
 }
 
 /** Whether the page slides right away on this device: read only while it fits
  * one screen there. */
-export function watchPageSlidesRightAway(page: WatchPage, screen: WatchScreen): boolean {
-  return page.slideRightAway === true && (screen === "iphone" ? page.fitToScreen : page.watchFitToScreen) === true;
+export function watchPageSlidesRightAway(page: WatchPage, screen: PageKind): boolean {
+  return page.slideRightAway === true && (drawnAs(screen) === "iphone" ? page.fitToScreen : page.watchFitToScreen) === true;
 }
 
 /** Slide right away: a finger on a tile slides it at once, with no hold. Off

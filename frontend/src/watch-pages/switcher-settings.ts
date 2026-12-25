@@ -49,6 +49,8 @@ export interface SwitcherSettingsHost {
   readonly device?: SettingDevice;
   /** What that device runs, for its noun. Absent: the kind's Apple one. */
   readonly platform?: DevicePlatform;
+  /** An iPad page, for the same noun. */
+  readonly form?: "ipad";
   /** A save is out: every row is drawn off and every edit refused. */
   readonly busy: boolean;
   /** View state kept between draws (text typed and not committed yet).

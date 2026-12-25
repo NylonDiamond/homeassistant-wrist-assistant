@@ -11,6 +11,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { HassEntityState, OwnerSummary } from "../ha-api.js";
+import { atStart, holdsKind, kindIcon } from "../page-kind.js";
 import type { WaLiveStill } from "./live/still.js";
 import { watchCameraLiveEntity, watchCameraRows, watchEditorLiveCameras } from "./camera-live.js";
 import type { WatchTemplateRender } from "./app-model.js";
@@ -19,7 +20,6 @@ import { SECTION_COLOR } from "../kinds.js";
 import { REFERENCE_CASE, caseForScreenSize } from "../renderer.js";
 import { type TestControl, testControlFor } from "../test-controls.js";
 import { uiIcon } from "../ui-icons.js";
-import { deviceWord } from "./devices.js";
 import { type WatchRect, type WatchResizeHandle, WATCH_EDITOR_MAX_ROWS, sameWatchId, watchTileRect } from "./edit.js";
 import {
   type PlacedWatchTile,
@@ -85,7 +85,7 @@ import {
   stageZoomLabel,
   stageZoomOut,
 } from "./stage.js";
-import { WATCH_BAND_RATIO, screenTitleText, screenWord, tileIdOf, IS_MAC, NO_TILES_TEXT, OPTION_KEY } from "./editor-shared.js";
+import { WATCH_BAND_RATIO, tileIdOf, IS_MAC, NO_TILES_TEXT, OPTION_KEY } from "./editor-shared.js";
 import { type MoveGesture, type CarriedTile, type ResizeGesture, gesturePage } from "./editor-gestures.js";
 import { type ClosingSpot, type OpenSpot, closingSpots, moveChanges, openSpots } from "./page-moving.js";
 import type { WaPageEditor } from "./page-editor.js";
@@ -322,7 +322,7 @@ function renderStageToast(host: EditorStageHost): TemplateResult | typeof nothin
  * such button.
  */
 function renderDevice(host: EditorStageHost, page: WatchPage, input: WatchPagePreviewInput, kind: WatchScreen, drawn: TemplateResult, settings: TemplateResult[]): TemplateResult {
-  const names = host.screenNames(kind);
+  const names = host.screenNames();
   const w = input.screen.width * (input.scale ?? 1);
   const parts = kind === "watch" ? `--pe-band:${Math.round(w * WATCH_BAND_RATIO)}px;--pe-crown:${Math.round(w * WATCH_CROWN_RATIO)}px` : nothing;
   settings.push(renderScreenSettings(host, page, input, kind));
@@ -334,15 +334,16 @@ function renderDevice(host: EditorStageHost, page: WatchPage, input: WatchPagePr
         <span class="pe-screen-end" hidden title=${kind === "watch" ? STAGE_WATCH_END_TEXT : stagePhoneEndText(host.phoneWord)}><i></i><b>Screen 1</b></span>
       </div>
     </div>
-    ${host.lib.library === undefined || host.item === undefined || names.length > 0 ? nothing : renderAddKindLink(host, kind)}
+    ${host.lib.library === undefined || host.item === undefined || names.length > 0 ? nothing : renderAddKindLink(host)}
   </div></div>`;
 }
 
 /** The device on the stage, first in its dock: a press opens its Layout. */
 function renderCaption(host: EditorStageHost, kind: WatchScreen): TemplateResult {
-  return html`<button type="button" class="tb device-caption" title=${`${host.screenNames(kind).join(", ") || screenWord(kind, host.phonePlatform)}. Layout`}
-    aria-label=${`Layout for ${screenWord(kind, host.phonePlatform)}`} @click=${() => openLayout(host)}>
-    ${uiIcon(kind === "watch" ? "watch" : "phone")}<span>${kind === "watch" ? "Watch" : host.phoneWord}</span></button>`;
+  const word = kind === "watch" ? "watch" : host.phoneWord;
+  return html`<button type="button" class="tb device-caption" title=${`${host.screenNames().join(", ") || word}. Layout`}
+    aria-label=${`Layout for ${word}`} @click=${() => openLayout(host)}>
+    ${uiIcon(kindIcon(host.previewKind))}<span>${kind === "watch" ? "Watch" : host.phoneWord}</span></button>`;
 }
 
 export async function openLayout(host: EditorStageHost): Promise<void> {
@@ -412,13 +413,13 @@ function onDeviceClick(host: EditorStageHost, e: MouseEvent): void {
  * fits it and, on an iPhone, Tile gap, sharing the preview's input. A map page says what it is
  * instead. */
 function renderScreenSettings(host: EditorStageHost, page: WatchPage, input: WatchPagePreviewInput, screen: WatchScreen): TemplateResult {
-  const title = screenTitleText(screen, host.screenNames(screen), host.phonePlatform);
+  const title = host.screenNames().join(", ") || atStart(screen === "watch" ? "watch" : host.phoneWord);
   const status = isMapWatchPage(page) ? (screen === "watch" ? WATCH_MAP_PAGE_WORDS.watchDifference : WATCH_MAP_PAGE_WORDS.phoneDifference) : undefined;
   const fit = host.renderFitState(page, input, screen);
   const gap = host.renderTileGapChoice(page, screen);
   const options = status !== undefined || fit !== nothing || gap !== nothing;
   return html`<div class="pe-screen-lines" data-layout-screen=${screen}>
-    <span class="lib-duo-l pe-screen-title" title=${title}>${uiIcon(screen === "watch" ? "watch" : "phone")}${title}</span>
+    <span class="lib-duo-l pe-screen-title" title=${title}>${uiIcon(kindIcon(host.previewKind))}${title}</span>
     ${options ? html`<div class="pe-dopts">
       ${status === undefined ? nothing : html`<span class="pe-screen-status">${status}</span>`}
       ${fit}
@@ -431,9 +432,10 @@ function renderScreenSettings(host: EditorStageHost, page: WatchPage, input: Wat
  * opens the bar's "+ Add to a
  * device", where the device is ticked. Nothing in a home with no device of
  * that kind. */
-function renderAddKindLink(host: EditorStageHost, screen: WatchScreen): TemplateResult | typeof nothing {
-  if (!host.linkDevices.some((d) => d.kind === screen)) return nothing;
-  const words = screen === "watch" ? "+ Add a watch" : host.linkDevices.some((d) => d.kind === "iphone" && d.platform !== "android") ? "+ Add an iPhone" : "+ Add a phone";
+function renderAddKindLink(host: EditorStageHost): TemplateResult | typeof nothing {
+  const screen = host.previewKind;
+  if (!host.linkDevices.some((d) => holdsKind(d, screen))) return nothing;
+  const words = screen === "watch" ? "+ Add a watch" : screen === "ipad" ? "+ Add an iPad" : host.linkDevices.some((d) => d.kind === "iphone" && d.platform !== "android") ? "+ Add an iPhone" : "+ Add a phone";
   return html`<button type="button" class="link pe-add-kind" data-add-kind=${screen} title="Show this page on a device"
     @click=${() => openAddDevice(host)}>${words}</button>`;
 }
@@ -519,7 +521,7 @@ export function renderStageTools(host: EditorStageHost, headers: boolean, smart:
         @click=${() => host.setZoom(undefined)}>Fit</button>
     </span>
     ${headers ? html`${sep}<button class="tb pe-watch-view ${host.asOnWatch ? "lit" : ""}" aria-pressed=${host.asOnWatch ? "true" : "false"}
-        title=${`Headers pull the rows below them up on the ${deviceWord(host.linkKind, host.phonePlatform)}. Editing is off while this is on.`}
+        title=${`Headers pull the rows below them up on the ${host.linkKind === "watch" ? "watch" : host.phoneWord}. Editing is off while this is on.`}
         @click=${() => { host.asOnWatch = !host.asOnWatch; host.gestures.cancelGestures(); }}><span class="word keep">${host.viewName}</span></button>` : nothing}
     ${smart ? nothing : html`${sep}<label class="pe-switch pe-live pe-tip"
         data-tip=${host.liveStates

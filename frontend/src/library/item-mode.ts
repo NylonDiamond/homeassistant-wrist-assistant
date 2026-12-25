@@ -26,6 +26,7 @@ import { type Library, libraryItem, libraryMenu } from "./model.js";
 import { SAVED_FLASH_MS } from "./board.js";
 import type { LibraryStore } from "./store.js";
 import { generalCopy } from "../device-platform.js";
+import { type PageDeviceLike, type PageKind, holdsKind, ipadPagesHere, ownPageKind } from "../page-kind.js";
 
 /** One item of the library, as an editor's library mode is handed it. */
 export interface LibraryItemRef {
@@ -154,18 +155,21 @@ export function rememberPreview(kind: PreviewKind): void {
   }
 }
 
-/** The device to draw on for `kind`: the first of `prefer` of that kind
+/** The device to draw on for `kind`: the first of `prefer` that holds it
  * (the device the editor was opened from, then the devices that have the
  * item), else the home's first device of that kind, undefined when it has
- * none (the editor then draws on the reference device of the kind). */
-export function previewOwner(devices: readonly OwnerSummary[], kind: PreviewKind, prefer: readonly (string | undefined)[] = []): string | undefined {
-  const ofKind = (d: OwnerSummary) => isPhoneId(devices, d.owner_watch_id) === (kind === "iphone");
+ * none (the editor then draws on the reference device of the kind). An iPad
+ * holds iPhone pages too, and lends itself to one only when it is asked for or
+ * no iPhone is there. */
+export function previewOwner(devices: readonly OwnerSummary[], kind: PageKind, prefer: readonly (string | undefined)[] = []): string | undefined {
+  const like = (d: OwnerSummary): PageDeviceLike => ({ kind: isPhoneId(devices, d.owner_watch_id) ? "iphone" : "watch", form: ipadPagesHere() ? d.form : undefined });
+  const ofKind = (d: OwnerSummary) => holdsKind(like(d), kind);
   for (const id of prefer) {
     if (id === undefined) continue;
     const d = devices.find((o) => o.owner_watch_id.toUpperCase() === id.toUpperCase());
     if (d !== undefined && ofKind(d)) return d.owner_watch_id;
   }
-  return devices.find(ofKind)?.owner_watch_id;
+  return (devices.find((d) => ownPageKind(like(d)) === kind) ?? devices.find(ofKind))?.owner_watch_id;
 }
 
 /** The devices that have a library item, by owner id; undefined before the
