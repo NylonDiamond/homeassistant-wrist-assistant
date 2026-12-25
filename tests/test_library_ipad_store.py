@@ -256,7 +256,7 @@ def test_a_new_page_on_an_ipad(home) -> None:
     home.store.device_page_create(PAD, NEW_2, "Small", updated_by=PAD)
     assert _kinds(home, PAD) == ["iphone", "ipad", "ipad", "iphone"]
     hall, small = _doc(home, PAD)["pages"][-2:]
-    assert hall == {"id": NEW, "name": "Hall", "columns": 36, "fitToScreen": True, "items": []}
+    assert hall == {"id": NEW, "name": "Hall", "columns": 36, "fitToScreen": True, "tileGap": "large", "items": []}
     assert "columns" not in small
     # Asked again, whatever kind is asked for.
     assert home.store.device_page_create(PAD, NEW, "Hall", updated_by=PAD)["already"] is True
@@ -267,7 +267,7 @@ def test_a_page_its_maker_sends_scrolls_when_it_says_nothing(home) -> None:
     somebody lets scroll."""
     home.store.device_page_create(PAD, NEW, "Hall", {"items": [_tile(W9, "light.c")]}, device_kind="ipad", updated_by=PAD)
     page = _page(_doc(home, PAD), NEW)
-    assert page["columns"] == 36 and "fitToScreen" not in page
+    assert page["columns"] == 36 and not {"fitToScreen", "tileGap"} & page.keys()
 
 
 def test_the_shared_menu_brings_an_iphone_no_ipads_page(home) -> None:
@@ -434,7 +434,7 @@ def test_a_copy_made_to_fill(home) -> None:
     made = home.store.device_page_copy(PHONE, SOLO, PAD, NEW, device_kind="ipad", updated_by=PHONE)
     assert made["page_id"] == NEW and made["already"] is False and made["left_out"] == []
     page = _page(_doc(home, PAD), NEW)
-    assert page["columns"] == 36 and page["fitToScreen"] is True
+    assert [page[key] for key in ("columns", "fitToScreen", "tileGap")] == [36, True, "large"]
     assert max(t["gridCol"] + t["colSpan"] for t in page["items"]) > 12
     again = home.store.device_page_copy(PHONE, SOLO, PAD, NEW, device_kind="ipad", updated_by=PHONE)
     assert again["already"] is True

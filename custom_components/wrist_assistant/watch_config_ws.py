@@ -1649,8 +1649,6 @@ def ws_ready_page_build(
     except ReadyPageError as err:
         connection.send_error(msg["id"], err.code, err.message)
         return
-    if msg.get("device_kind") == IPAD_KIND:
-        page.setdefault("fitToScreen", True)
     connection.send_result(msg["id"], {"page": page})
 
 

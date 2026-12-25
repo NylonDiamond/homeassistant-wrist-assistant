@@ -221,7 +221,6 @@ from .page_images_store import (
     decode_edit as decode_page_image_edit,
 )
 from .page_links import listed_page_ids
-from .pad_pages import is_ipad
 from .pairing_ws import (
     async_confirm_code,
     async_pair_status,
@@ -8202,7 +8201,7 @@ async def _op_ready_page_choices(ctx: _OpContext) -> Response:
     entry = ctx.domain_data.widget_secret_store.get(ctx.watch_id)
     asked = {}
     if (device_kind := ctx.payload.get("device_kind")) == "ipad":
-        if not is_ipad(entry):
+        if not is_ipad_entry(entry):
             return _ready_page_refusal(ctx, "wrong_kind", ONLY_IPADS)
         if device_kind not in SCREEN_ROWS:
             return _ready_page_refusal(ctx, "invalid", "There are no ready-made iPad pages yet.")
@@ -8290,8 +8289,6 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
             newer=device_draws_live(entry, "iphone"),
             looks=device_draws_looks(entry, "iphone"),
         )
-        if page_kind == "ipad":
-            page.setdefault("fitToScreen", True)
         added = pages.library_add_page(
             owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner, device_kind=page_kind
         )

@@ -160,7 +160,7 @@ describe("new pages with an iPad in the home", () => {
     expect(newPageKinds(form({ forKind: "both" }), ctx, DEVICES)).toEqual(["iphone", "watch"]);
     expect(newPageSummary(form({ forKind: "both", owners: [CHEN, PHONE, PAD] }), ctx, home))
       .toBe("Garage, a page for the watch, one for the iPhone and one for the iPad, on 3 devices.");
-    expect(newPageOfKind("a", "Garage", "ipad")).toMatchObject({ columns: 36, fitToScreen: true, items: [] });
+    expect(newPageOfKind("a", "Garage", "ipad")).toMatchObject({ columns: 36, fitToScreen: true, tileGap: "large", items: [] });
     expect(Object.keys(newPageOfKind("a", "Garage", "iphone"))).not.toContain("columns");
   });
 });

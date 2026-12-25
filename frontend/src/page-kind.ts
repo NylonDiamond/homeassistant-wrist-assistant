@@ -34,6 +34,10 @@ export interface PageDeviceLike {
  * lies on its side, the one way its page is stored. */
 export const PHONE_COLUMNS = 12;
 export const PAD_COLUMNS = 36;
+/** How every new page of an iPad is drawn until somebody says otherwise: it
+ * fits the screen, and has the large space between its tiles (`PAD_LOOK` in
+ * `library.py`). */
+export const PAD_LOOK = { fitToScreen: true, tileGap: "large" } as const;
 /** An iPad page held upright, for the picture of it (`pad-turn.ts`). */
 export const PAD_COLUMNS_UPRIGHT = 24;
 

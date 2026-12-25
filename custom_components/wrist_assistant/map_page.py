@@ -21,6 +21,8 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+from .library import PAD_LOOK
+
 # A Home map tile's entity id is this prefix and the floor's id.
 HOME_MAP_ENTITY_PREFIX = "home_map."
 # The page's name on a map of one floor (``homeMapPageName``).
@@ -147,5 +149,5 @@ def new_map_page(
     }
     if ipad:
         tile.update(colSpan=36, rowSpan=21)
-        page["fitToScreen"] = True
+        page.update(PAD_LOOK)
     return {key: page[key] for key in sorted(page)}

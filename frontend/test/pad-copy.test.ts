@@ -37,7 +37,7 @@ describe("a page for an iPad", () => {
     const made = pageForOtherKind(page("Home", [
       tile("1", "light.a", 0, 0, 12, 5), tile("2", "light.b", 0, 5, 12, 5), tile("3", "light.c", 0, 10, 12, 5),
     ]), "ipad").page;
-    expect(made).toMatchObject({ columns: 36, fitToScreen: true });
+    expect(made).toMatchObject({ columns: 36, fitToScreen: true, tileGap: "large" });
     const ends = watchPageTiles(made).map(tileGeometry).map((g) => [g.col + g.colSpan, g.row + g.rowSpan]);
     expect(Math.max(...ends.map(([right]) => right!))).toBe(36);
     expect(Math.max(...ends.map(([, bottom]) => bottom!))).toBeLessThanOrEqual(21);
@@ -73,7 +73,7 @@ describe("pages beside each other", () => {
   it("are columns, each under its name", () => {
     const { page: made, leftOut } = joinedPadPage([one, two]);
     expect(leftOut).toEqual([]);
-    expect(made).toMatchObject({ name: "One", columns: 36, fitToScreen: true, backgroundColor: "#111111" });
+    expect(made).toMatchObject({ name: "One", columns: 36, fitToScreen: true, tileGap: "large", backgroundColor: "#111111" });
     expect(made).not.toHaveProperty("mapPage");
     expect(watchPageTiles(made).slice(0, 2).map((t) => [t.customLabel, t.live])).toEqual([
       ["One", { face: "head", set: { count: false } }], ["Two", { face: "head", set: { count: false } }],

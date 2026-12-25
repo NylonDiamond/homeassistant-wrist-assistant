@@ -325,7 +325,10 @@ export function copiedTilesOf(page: WatchPage, kind: DeviceKind, options: OtherK
  * still the page's own. */
 export function pageForOtherKind(page: WatchPage, kind: DeviceKind, options: OtherKindOptions = {}): { page: WatchPage; leftOut: LeftOutTile[] } {
   if (!Array.isArray(page.items)) return { page: withKindColumns(page, kind), leftOut: [] };
-  const from = isPadPage(page) ? pageFromPad(page) : page;
+  // Laid out once with every tile, and again without those left out, as Home
+  // Assistant does: a hole one leaves is closed as in any copy.
+  const narrow = isPadPage(page) ? pageFromPad(page) : undefined;
+  const from = narrow === undefined ? page : { ...narrow, items: laidOut(watchPageTiles(narrow), narrow, "iphone") };
   const { tiles, leftOut } = copiedTilesOf(from, kind, options);
   const made: WatchPage = { ...from, items: laidOut(tiles, from, kind) };
   return { page: kind === "ipad" ? pageFilledForPad(made) : made, leftOut };

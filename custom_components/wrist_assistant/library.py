@@ -246,6 +246,10 @@ _MAX_SPAN = 12
 # How many columns a page has: 36 in an iPad's page, and no key in any other.
 COLUMNS_KEY = "columns"
 PAD_COLUMNS = 36
+# How every new page of an iPad is drawn until somebody says otherwise: it fits
+# the screen, and has the large space between its tiles, as the mocks have it.
+# The panel has the same (``PAD_LOOK`` in page-kind.ts).
+PAD_LOOK = {"fitToScreen": True, "tileGap": "large"}
 # Said to whoever puts one anywhere else.
 ONLY_IPADS = "Only an iPad has iPad pages."
 
@@ -763,8 +767,16 @@ def _in_phone_columns(page: dict[str, Any], device_kind: str) -> dict[str, Any]:
     tiles = [tile for tile in tiles if isinstance(tile, dict)]
     places = narrow([_tile_geometry(tile, PAD_COLUMNS) for tile in tiles])
     page = {**page, "items": [_set_geometry(tile, place) for tile, place in zip(tiles, places, strict=True)]}
-    page = {key: value for key, value in page.items() if key != "fitToScreen"}
+    page = _without_pad_look(page)
     return {**page, "items": _laid_out(page["items"], page, drawn_as(device_kind))}
+
+
+def _without_pad_look(page: Mapping[str, Any]) -> dict[str, Any]:
+    """A page on its way from an iPad to an iPhone. It is two or three screens
+    long there, so it does not fit one, and the space an iPad's page has by
+    itself is not what an iPhone's has. Another space was picked, and stays."""
+    lost = {"fitToScreen", *(["tileGap"] if page.get("tileGap") == PAD_LOOK["tileGap"] else [])}
+    return {key: value for key, value in page.items() if key not in lost}
 
 
 # ── a page's kind and its two ids ────────────────────────────────────────
@@ -3420,7 +3432,7 @@ def _joined(
     }
     page = _with_new_tile_ids({**page, "items": beside(columns, new_item_id)})
     page.update(groups=groups, name=first["name"] if name is None else _check_name(name))
-    return with_key(page, "fitToScreen", True), left_out
+    return {**page, **PAD_LOOK}, left_out
 
 
 def _with_own_dress(page: dict[str, Any], there: Any) -> dict[str, Any]:
@@ -3567,13 +3579,12 @@ _PAD_ROWS = 21
 
 def _filled(page: dict[str, Any]) -> dict[str, Any]:
     """A page of 12 columns with its tiles made to fill an iPad's screen
-    (:func:`pad_fill.pad_items`), which every new iPad page fits until
-    somebody says otherwise. A map page is its one map over the whole page. A
+    (:func:`pad_fill.pad_items`). A map page is its one map over the whole page. A
     smart page makes its own tiles, so it has none to place."""
     from .pad_fill import pad_items
 
     items = page["items"]
-    page = {**page, "fitToScreen": True}
+    page = {**page, **PAD_LOOK}
     if page.get("mapPage") is True:
         whole = {"col": 0, "row": 0, "colSpan": PAD_COLUMNS, "rowSpan": _PAD_ROWS}
         return {**page, "items": [_set_geometry(tile, whole) for tile in items[:1]] + items[1:]}

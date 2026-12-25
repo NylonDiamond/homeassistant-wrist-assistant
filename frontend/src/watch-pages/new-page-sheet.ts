@@ -30,7 +30,7 @@ import { type LibraryItem, sameId } from "../library/model.js";
 import type { IconProvider } from "../renderer.js";
 import { type UiIconName, uiIcon } from "../ui-icons.js";
 import { leftOutLines } from "./copy-to-kind.js";
-import { COLUMNS_KEY, PAD_COLUMNS, atStart, holdsKind, homePageKinds, kindIcon, ownPageKind, pageKindFor } from "../page-kind.js";
+import { COLUMNS_KEY, PAD_COLUMNS, PAD_LOOK, atStart, holdsKind, homePageKinds, kindIcon, ownPageKind, pageKindFor } from "../page-kind.js";
 import { type LinkDevice, hasBothKinds, joinWords, kindWord } from "./devices.js";
 import { newWatchPage, watchPageCopy } from "./edit.js";
 import { newMapWatchPage } from "./map-page.js";
@@ -430,7 +430,7 @@ export function newPageDocument(form: NewPageForm, ctx: NewPageContext, id: stri
  * is made for. */
 export function newPageOfKind(pageId: string, name: string, kind: DeviceKind): WatchPage {
   const page = newWatchPage(pageId, name);
-  return kind === "ipad" ? { ...page, [COLUMNS_KEY]: PAD_COLUMNS, fitToScreen: true } : page;
+  return kind === "ipad" ? { ...page, [COLUMNS_KEY]: PAD_COLUMNS, ...PAD_LOOK } : page;
 }
 
 /** The footer's one line: what is missing, or what Create makes and where. */

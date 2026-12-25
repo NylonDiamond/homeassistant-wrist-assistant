@@ -38,3 +38,12 @@ grows). `at` and `expected` are `[column, row, columns, rows]`, in the order of 
 A rule changes in this order: `pad_fill.py`, its test's seeds, then
 `WA_UPDATE_FIXTURES=1 pytest tests/test_pad_fill.py` to write what the cases now expect. Read the
 difference, look at the pages, then change `pad-fill.ts` until `pad-fill.test.ts` holds.
+
+# An iPad's page copied to an iPhone, and pages joined on an iPad: `narrow.json`, `to_phone.json`, `join.json`
+
+`narrow.json` holds places in 36 columns and the same in 12 (`narrow` in `pad_pages.py` and in
+`src/watch-pages/pad-narrow.ts`). `to_phone.json` is what the ready-made iPad pages become on an iPhone, by
+the kind of each tile. `join.json` holds whole pages and the iPad page they make beside each other
+(`join_pages` in `library.py`, `joinedPadPage` in `src/watch-pages/pad-join.ts`), without the ids, which are
+new each time. Home Assistant leads: change it, then
+`WA_UPDATE_FIXTURES=1 pytest tests/test_pad_copies.py`, then the panel until `pad-copies.test.ts` holds.

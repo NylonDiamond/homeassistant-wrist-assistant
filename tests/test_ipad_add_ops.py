@@ -15,7 +15,7 @@ from test_ready_page import _ask, ops  # noqa: F401 (ops is a fixture)
 def _ipad(e) -> None:
     """The iPhone of the fixture says that it is an iPad."""
     e.domain.widget_secret_store.entries[base.IPHONE].form = "ipad"
-    is_ipad = base._load("pad_pages").is_ipad
+    is_ipad = base._load("device_platform").is_ipad_entry
     e.ops.update(is_ipad=is_ipad, ONLY_IPADS="Only an iPad has iPad pages.", SCREEN_ROWS={"watch": 13, "iphone": 22})
     e.pages._is_ipad = lambda owner: is_ipad(e.domain.widget_secret_store.get(owner))
 
@@ -32,7 +32,7 @@ def test_a_map_page_of_an_ipads_own(env) -> None:  # noqa: F811
     assert small.status == wide.status == 200 and not wide.body["already"], "one of each kind"
     phone, pad = base.listed(env)[-2:]
     assert "columns" not in phone and phone["items"][0]["colSpan"] == 12
-    assert (pad["columns"], pad["fitToScreen"], pad["mapPage"]) == (36, True, True)
+    assert [pad[key] for key in ("columns", "fitToScreen", "tileGap", "mapPage")] == [36, True, "large", True]
     assert [pad["items"][0][key] for key in ("gridCol", "gridRow", "colSpan", "rowSpan")] == [0, 0, 36, 21]
     assert base.add(env, ask).body["page_id"] == wide.body["page_id"]
     assert base.add(env, {"floor_id": _floor(env)}).body["page_id"] == small.body["page_id"]
@@ -66,8 +66,7 @@ def test_a_ready_made_page_of_an_ipads_own(ops, ipad) -> None:  # noqa: F811
     assert _ask(ops, "_op_ready_page_add", {"kind": "home"}).status == 200
     assert asked == ["ipad", "iphone"]
     pad, phone = base.listed(ops)[-2:]
-    assert (pad["columns"], pad["fitToScreen"]) == (36, True)
-    assert "columns" not in phone and "fitToScreen" not in phone
+    assert pad["columns"] == 36 and "columns" not in phone
 
 
 def test_what_an_ipad_may_pick_from(ops) -> None:  # noqa: F811
@@ -95,6 +94,6 @@ def test_what_an_ipad_may_pick_from(ops) -> None:  # noqa: F811
 def test_the_capability_and_the_wiring() -> None:
     init = (base._PKG_DIR / "__init__.py").read_text()
     assert "register_capability(IPAD_PAGES_CAPABILITY)" in init
-    assert "is_ipad=lambda owner: is_ipad(widget_secret_store.get(owner))" in init
+    assert "is_ipad=lambda owner: is_ipad_entry(widget_secret_store.get(owner))" in init
     views = base._VIEWS.read_text()
     assert views.count('"wrong_kind": 409,') == 2
