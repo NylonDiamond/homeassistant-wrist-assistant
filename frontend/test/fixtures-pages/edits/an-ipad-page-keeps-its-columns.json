@@ -1,0 +1,95 @@
+{
+  "name": "a tile of an iPad page goes to the third column: the page keeps its 36 columns, and the lane beside it stays",
+  "page": {
+    "id": "6F1C2D0E-0000-4000-8000-000000000001",
+    "name": "Home",
+    "columns": 36,
+    "items": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000101",
+        "entityId": "light.sofa",
+        "gridCol": 0,
+        "gridRow": 0,
+        "colSpan": 12,
+        "rowSpan": 4
+      },
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000102",
+        "entityId": "light.desk",
+        "gridCol": 0,
+        "gridRow": 4,
+        "colSpan": 12,
+        "rowSpan": 4
+      },
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000103",
+        "entityId": "camera.front_door",
+        "gridCol": 24,
+        "gridRow": 0,
+        "colSpan": 12,
+        "rowSpan": 7
+      }
+    ]
+  },
+  "edit": {
+    "page": {
+      "set": {
+        "fitToScreen": true
+      }
+    },
+    "tiles": [
+      {
+        "id": "6F1C2D0E-0000-4000-8000-000000000102",
+        "set": {
+          "gridCol": 24,
+          "gridRow": 0,
+          "colSpan": 12,
+          "rowSpan": 4
+        },
+        "was": {
+          "gridCol": 0,
+          "gridRow": 4,
+          "colSpan": 12,
+          "rowSpan": 4
+        }
+      }
+    ]
+  },
+  "expected": {
+    "page": {
+      "id": "6F1C2D0E-0000-4000-8000-000000000001",
+      "name": "Home",
+      "columns": 36,
+      "fitToScreen": true,
+      "items": [
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000101",
+          "entityId": "light.sofa",
+          "gridCol": 0,
+          "gridRow": 0,
+          "colSpan": 12,
+          "rowSpan": 4
+        },
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000102",
+          "entityId": "light.desk",
+          "gridCol": 24,
+          "gridRow": 0,
+          "colSpan": 12,
+          "rowSpan": 4
+        },
+        {
+          "id": "6F1C2D0E-0000-4000-8000-000000000103",
+          "entityId": "camera.front_door",
+          "gridCol": 24,
+          "gridRow": 4,
+          "colSpan": 12,
+          "rowSpan": 7
+        }
+      ]
+    },
+    "clashes": [],
+    "gone": [],
+    "kept": []
+  }
+}

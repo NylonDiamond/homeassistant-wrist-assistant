@@ -47,9 +47,10 @@ from .page_styles import KEYS as STYLE_KEYS
 from .page_styles import OWN_KEY, STYLES_KEY, own_keys, same_json, with_key
 
 # Never set by an edit: the page's own identity and tiles, its looks (which
-# have their own part of an edit), and what each device keeps for itself.
+# have their own part of an edit), what each device keeps for itself, and the
+# columns, which come from the kind of the page.
 RESERVED_PAGE_KEYS = frozenset(
-    {"id", "items", "screens", "styles", "isSystemPage", "isHidden", "linkId"}
+    {"id", "items", "screens", "styles", "isSystemPage", "isHidden", "linkId", "columns"}
 )
 _RESERVED_TILE_KEYS = frozenset({"id", OWN_KEY})
 # Lists in one edit. A page holds far fewer tiles.
@@ -275,7 +276,8 @@ def read_new_page(value: Any, page_id: str, name: str) -> dict[str, Any]:
     """A new page an editor sent whole, or None for an empty one, under its id
     and name: checked as an edit's parts are, its tiles with every key the
     apps need. What a page keeps for a device or for itself (hidden, a system
-    page, the screens of old) does not come along."""
+    page, the screens of old, its columns) does not come along: whoever stores
+    an iPad page writes its ``columns``."""
     held = _object(value, "page")
     page = {
         key: new

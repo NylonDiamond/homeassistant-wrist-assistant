@@ -808,6 +808,15 @@
           "type": "string",
           "required": false
         },
+        "columns": {
+          "type": "int",
+          "required": false,
+          "default": 12,
+          "writeWhen": {
+            "key": "columns",
+            "not": 12
+          }
+        },
         "tileGap": {
           "type": "enum",
           "enum": "PhoneTileGap",
@@ -2542,7 +2551,7 @@
       "web": "web.<UUID>, a web page from webURL. iPhone only.",
       "home_map": "home_map.<floor id>, that floor of the home map (docs/home_map_plan_2026-10.md in the app repo) drawn small, with a glow over each room with a light on and how many lights are on; a tap opens the full map. The floor id is the map's own, as stored."
     },
-    "grid": "Placement is absolute on a 12 column grid: gridCol 0 to 11, gridRow from 0, colSpan 1 to 12, rowSpan from 1. Nothing in the decoder stops overlaps.",
+    "grid": "Placement is absolute on a 12 column grid: gridCol 0 to 11, gridRow from 0, colSpan 1 to 12, rowSpan from 1. Nothing in the decoder stops overlaps. An iPad page (columns 36) has 36 columns: gridCol 0 to 35, colSpan 1 to 36.",
     "pageIds": "Every page needs a unique id. A page without one gets a new id on every decode; duplicate page ids crash the watch.",
     "keys": {
       "templateString": "Only a template tile draws it; an empty string is kept.",
@@ -2569,6 +2578,7 @@
       "watchFitToScreen": "A page key, read only by the watch. The same as fitToScreen, on the watch, where no tile goes under 22 points tall. Its own key, as a page can fit one screen and not the other. Absent or false: the normal layout. Only true is stored.",
       "slideRightAway": "A page key, read only beside the device's own fit key: fitToScreen on the iPhone, watchFitToScreen on the watch. true: a finger on a tile with a slide moves it at once, with no hold, and the pages change with the dots at the bottom. Absent or false: hold first. Only true is stored.",
       "dress": "On a page: the whole style its tiles wear and what is behind them (docs/many_more_looks_plan_2026-12.md in the app repo), an id of the table dresses.json, as paper. On a tile: its own style where that is not its page's, or none for the app's own look on a dressed page. Absent: the page's, and on a page the app's own. An unknown id draws the app's own and is kept. Older apps pass it over.",
+      "columns": "A page key: the columns its tiles are placed in. 36 is an iPad page, laid out for an iPad on its side; absent is 12, every other page. Home Assistant writes it from the kind of the page and no edit changes it. An iPad held upright or in a narrow window shows the page in 24 or 12 columns, worked out as it is drawn: those are never stored. Only a value that is not 12 is stored.",
       "tileGap": "A page key, read only by the iPhone. How far apart the page's tiles are drawn: small 3 points, medium 6, large 12. The outer edges of the tiles stay where they are at any gap. Absent, small or an unknown value: 3. Only medium and large are stored.",
       "screens": "A page key in the library only, written only by the panel (docs/pages_two_screens_plan_2026-11.md in the app repo): how the watch and the iPhone each arrange the page. {\"watch\": {tileId: {col, row, colSpan, rowSpan}}, \"iphone\": {...}}, whole numbers on the same 12 columns, col 0 to 11, row from 0, colSpan 1 to 12, rowSpan from 1. A tile absent from a screen's map is off on that screen; a tile in neither map is not kept. Home Assistant never sends the key to a device: each device's record carries its own screen in gridCol, gridRow, colSpan and rowSpan, with its off tiles left out, so the apps never read it. Absent: both screens are the tiles' own fields, every tile on, but the kinds the watch cannot draw, which are off on the watch. The tile fields are the watch screen's copy."
     }

@@ -367,3 +367,10 @@ def test_the_shared_pages_hold_only_values_the_apps_read() -> None:
                 assert pk.values_fault(pk.TILE_KEYS, tile) is None, path.name
                 count += 1
     assert count > 50
+
+
+def test_the_columns_of_a_page_are_never_set_by_an_edit() -> None:
+    """They come from the kind of the page: whoever stores it writes them."""
+    assert "columns" in pe.RESERVED_PAGE_KEYS
+    assert pk.values_fault(pk.PAGE_KEYS, {"columns": 36}) is None
+    assert pk.values_fault(pk.PAGE_KEYS, {"columns": "36"}) is not None
