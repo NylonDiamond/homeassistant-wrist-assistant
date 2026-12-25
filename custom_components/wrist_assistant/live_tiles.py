@@ -54,11 +54,17 @@ OUTSIDE_WORDS: tuple[str, ...] = tuple(TABLE["outsideWords"])
 
 # The first app that draws live tiles, by platform (device_platform.py). A
 # platform that is not here has no such app yet.
-MIN_APP_VERSION: dict[str, tuple[int, int, int]] = {"ios": (3, 3, 0), "watchos": (3, 3, 0)}
+MIN_APP_VERSION: dict[str, tuple[int, int, int]] = {
+    "ios": (3, 3, 0),
+    "watchos": (3, 3, 0),
+    "android": (0, 2, 0),
+    "wearos": (0, 2, 0),
+}
 # And the first build of exactly that version: builds of 3.3.0 without live
 # tiles are out. Build numbers start again with each version, so a later
 # version passes on its own.
-MIN_APP_BUILD = 6
+# A Wear OS build is the phone's plus 100000000.
+MIN_APP_BUILD: dict[str, int] = {"ios": 6, "watchos": 6, "android": 6, "wearos": 100000006}
 
 # The domains whose entities are told apart by their device class.
 _CLASSED = frozenset({"sensor", "binary_sensor", "cover", "media_player", "event"})
@@ -74,7 +80,8 @@ def draws_live(app_version: Any, app_build: Any, platform: Any, kind: str | None
         return said
     from .device_platform import resolve_platform
 
-    least = MIN_APP_VERSION.get(resolve_platform(kind, platform))
+    runs = resolve_platform(kind, platform)
+    least = MIN_APP_VERSION.get(runs)
     found = re.match(r"\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?", app_version) if isinstance(app_version, str) else None
     if least is None or found is None:
         return False
@@ -82,7 +89,7 @@ def draws_live(app_version: Any, app_build: Any, platform: Any, kind: str | None
     if have != least:
         return have > least
     build = re.match(r"\s*(\d+)", app_build) if isinstance(app_build, str) else None
-    return build is not None and int(build[1]) >= MIN_APP_BUILD
+    return build is not None and int(build[1]) >= MIN_APP_BUILD[runs]
 
 
 # ── an entity ────────────────────────────────────────────────────────────

@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   ANDROID_FEATURE_VERSION,
+  ANDROID_OLDER_VERSION,
   PLAY_STORE_URL,
   gateVersion,
   nounFor,
@@ -156,8 +157,11 @@ describe("pairing an Android device", () => {
 
 describe("the version gates on an Android device", () => {
   it("read the current feature set, not the version the app reports", () => {
-    expect(gateVersion(PIXEL)).toBe(ANDROID_FEATURE_VERSION);
-    expect(gateVersion(WEAR)).toBe(ANDROID_FEATURE_VERSION);
+    expect(gateVersion(PIXEL)).toBe(ANDROID_OLDER_VERSION);
+    expect(gateVersion(WEAR)).toBe(ANDROID_OLDER_VERSION);
+    const at = (device: typeof PIXEL, app_version: string | null, app_build: string | null) => gateVersion({ ...device, app_version, app_build });
+    expect([at(PIXEL, "0.2.0", "5"), at(WEAR, "0.2.0", "100000005"), at(PIXEL, "0.2.0", null)]).toEqual([ANDROID_OLDER_VERSION, ANDROID_OLDER_VERSION, ANDROID_OLDER_VERSION]);
+    expect([at(PIXEL, "0.2.0", "6"), at(WEAR, "0.2.0", "100000006"), at(PIXEL, "0.3", "1"), at(PIXEL, null, null)]).toEqual(Array(4).fill(ANDROID_FEATURE_VERSION));
     expect(gateVersion(APPLE_WATCH)).toBe("3.2.0");
     expect(gateVersion(owner({ app_version: "2.7.0" }))).toBe("2.7.0");
     // 0.1.0 would close the editor on an Apple device; on Android it opens.

@@ -26,8 +26,18 @@ export const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com
  * version gates are Apple release numbers, which an Android app's own version
  * says nothing about, so an Android or Wear OS device is gated as if it ran
  * this release: the current feature set. Raise it with the release whose
- * features the Android apps catch up with. */
-export const ANDROID_FEATURE_VERSION = "3.2.0";
+ * features the Android apps catch up with, and `ANDROID_FEATURE_BUILD` with
+ * it. */
+export const ANDROID_FEATURE_VERSION = "3.3.0";
+
+/** The first Android app with that feature set, its version and its build
+ * (`live_tiles.MIN_APP_VERSION` and `MIN_APP_BUILD` in the integration). An
+ * older one is gated as `ANDROID_OLDER_VERSION`. */
+export const ANDROID_FEATURE_BUILD = { version: "0.2.0", build: 6 } as const;
+export const ANDROID_OLDER_VERSION = "3.2.0";
+
+/** A Wear OS build number is the phone's plus this. */
+const WEAR_BUILD_OFFSET = 100_000_000;
 
 const PLATFORMS: readonly DevicePlatform[] = ["ios", "watchos", "android", "wearos"];
 
@@ -54,11 +64,27 @@ export function ownerIsAndroid(owner: PlatformOwnerLike | null | undefined): boo
   return isAndroidPlatform(platformOf(owner));
 }
 
+/** Whether an Android app at this version and build has the current feature
+ * set. A version not told yet reads as new, as everywhere in the panel. */
+function androidIsCurrent(version: string | null | undefined, build: string | null | undefined): boolean {
+  const parts = /^\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(version ?? "");
+  if (parts === null) return true;
+  const least = ANDROID_FEATURE_BUILD.version.split(".").map(Number);
+  for (let i = 0; i < 3; i++) {
+    const order = Number(parts[i + 1] ?? 0) - least[i]!;
+    if (order !== 0) return order > 0;
+  }
+  const number = Number.parseInt(build ?? "", 10);
+  return Number.isFinite(number) && number % WEAR_BUILD_OFFSET >= ANDROID_FEATURE_BUILD.build;
+}
+
 /** The version the panel's gates read for this owner: its own `app_version`
- * on an Apple device, `ANDROID_FEATURE_VERSION` on an Android one. Only for
- * gates; the version a person reads is always the device's own. */
-export function gateVersion(owner: (PlatformOwnerLike & { app_version?: string | null }) | null | undefined): string | null | undefined {
-  return ownerIsAndroid(owner) ? ANDROID_FEATURE_VERSION : owner?.app_version;
+ * on an Apple device, on an Android one the Apple release whose features it
+ * has. Only for gates; the version a person reads is always the device's
+ * own. */
+export function gateVersion(owner: (PlatformOwnerLike & { app_version?: string | null; app_build?: string | null }) | null | undefined): string | null | undefined {
+  if (!ownerIsAndroid(owner)) return owner?.app_version;
+  return androidIsCurrent(owner?.app_version, owner?.app_build) ? ANDROID_FEATURE_VERSION : ANDROID_OLDER_VERSION;
 }
 
 /** The device in a sentence: "iPhone" for an iPhone, "phone" for an Android

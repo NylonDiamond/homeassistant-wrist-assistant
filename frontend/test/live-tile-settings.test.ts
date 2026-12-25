@@ -110,7 +110,7 @@ describe("a live tile's settings", () => {
   });
 
   it("say where the tile is only a button", () => {
-    const why = "Pixel does not show live tiles yet.";
+    const why = "Pixel needs a newer HouseLit for live tiles.";
     const drawn = (more: Record<string, unknown>) => flat(renderTileSettings(hostOf([tile("light.sofa")], more).host));
     expect(drawn({ liveOff: why })).toContain(`${why} It is drawn as a button there.`);
     expect(drawn({})).not.toContain("It is drawn as a button there.");

@@ -12,7 +12,7 @@ const CAR: ReadyLivePage = { kind: "car", name: "Car", icon: "car.fill", line: "
 const HOME: ReadyLivePage = { kind: "home", name: "Home", icon: "house.fill", line: "The whole house.", ready: true };
 const phone: LinkDevice = { ownerId: "iphone:A", name: "Alex's iPhone", kind: "iphone", appVersion: "3.3.0", appBuild: "6" };
 const old: LinkDevice = { ownerId: "B", name: "Old Watch", kind: "watch", appVersion: "3.2.1" };
-const pixel: LinkDevice = { ownerId: "C", name: "Pixel", kind: "iphone", appVersion: "9.0", platform: "android" };
+const pixel: LinkDevice = { ownerId: "C", name: "Pixel", kind: "iphone", appVersion: "3.2.0", platform: "android" };
 
 describe("ready-made pages", () => {
   it("answer what they ask with the best guess until another is picked, and forget one that is gone", () => {
@@ -30,7 +30,8 @@ describe("ready-made pages", () => {
     expect([phone, old, pixel, { ...old, appVersion: null }].map(deviceDrawsLive)).toEqual([true, false, false, true]);
     expect(liveRefusal([phone])).toBeUndefined();
     expect(liveRefusal([phone, old])).toBe("Old Watch needs HouseLit 3.3. Update it, or untick it.");
-    expect(liveRefusal([pixel])).toBe("Pixel does not show these pages yet. Untick it.");
+    expect(liveRefusal([pixel])).toBe("Pixel needs a newer HouseLit. Update it, or untick it.");
+    expect([{ ...pixel, appVersion: "3.3.0", appBuild: "6" }].map(deviceDrawsLive)).toEqual([true]);
   });
 
   it("know the builds of the first version that came before live tiles", () => {
@@ -44,7 +45,7 @@ describe("ready-made pages", () => {
     expect(liveOffText([])).toBeUndefined();
     expect(liveOffText([phone])).toBeUndefined();
     expect(liveOffText([phone, old])).toBe("Old Watch needs HouseLit 3.3 for live tiles.");
-    expect(liveOffText([old, pixel, { ...old, name: "Den Watch" }])).toBe("Pixel does not show live tiles yet. Old Watch and Den Watch need HouseLit 3.3 for live tiles.");
+    expect(liveOffText([old, pixel, { ...old, name: "Den Watch" }])).toBe("Old Watch, Pixel and Den Watch need a newer HouseLit for live tiles.");
   });
 
   it("refuse in the sheet only for a device that is ticked", () => {

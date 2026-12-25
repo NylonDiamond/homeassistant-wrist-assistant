@@ -229,7 +229,10 @@ def test_the_rules_of_the_table(lib) -> None:
         # Builds of 3.3.0 without live tiles are out: the build tells them apart.
         ("3.3.0", "5", "ios", "iphone", None, False), ("3.3", None, None, "watch", None, False), ("3.3", "beta", None, "watch", None, False),
         ("3.2.9", "99", None, "watch", None, False), (None, "9", None, "watch", None, False), ("", None, None, "iphone", None, False),
-        ("9.9", "9", "android", "iphone", None, False), ("0.2.0", "9", "wearos", "watch", None, False),
+        # The Android apps count their versions on their own, and a Wear OS build is the phone's plus 100000000.
+        ("0.2.0", "6", "android", "iphone", None, True), ("0.2.0", "5", "android", "iphone", None, False), ("0.3", "1", "android", "iphone", None, True),
+        ("0.2.0", "100000006", "wearos", "watch", None, True), ("0.2.0", "100000005", "wearos", "watch", None, False),
+        ("0.1.0", "9", "android", "iphone", None, False),
         # What an app says of itself wins.
         ("0.2.0", "1", "android", "iphone", True, True), ("3.3.0", "4", "ios", "iphone", True, True),
         ("3.3.0", "9", "ios", "iphone", False, False), ("3.3", "6", None, "watch", "yes", True),
