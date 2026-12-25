@@ -57,8 +57,10 @@ describe("a page for an iPad", () => {
   it("puts an iPad page's columns under each other for an iPhone, and says no columns", () => {
     const made = pageForOtherKind(page("Pad", [
       tile("1", "light.a", 0, 0, 12, 10), tile("2", "light.b", 12, 0, 12, 10), tile("3", "light.c", 24, 0, 12, 10),
-    ], { columns: 36 }), "iphone").page;
+    ], { columns: 36, fitToScreen: true }), "iphone").page;
     expect(made).not.toHaveProperty("columns");
+    // Under each other they are longer than a screen, so the page scrolls.
+    expect(made).not.toHaveProperty("fitToScreen");
     expect(places(made)).toEqual([["light.a", 0, 0, 12, 10], ["light.b", 0, 10, 12, 10], ["light.c", 0, 20, 12, 10]]);
   });
 });

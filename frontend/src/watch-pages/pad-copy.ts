@@ -10,7 +10,8 @@ import { PAD_ROWS, padTiles } from "./pad-fill.js";
 import { padTilesOf } from "./pad-grid.js";
 import { padTurn } from "./pad-turn.js";
 
-/** An iPad page with its lanes under each other, in 12 columns. */
+/** An iPad page with its lanes under each other, in 12 columns. It scrolls:
+ * what fits an iPad's screen is two or three screens long now. */
 export function pageFromPad(page: WatchPage): WatchPage {
   const tiles = watchPageTiles(page);
   const places = padTurn(padTilesOf(tiles), PHONE_COLUMNS);
@@ -18,7 +19,8 @@ export function pageFromPad(page: WatchPage): WatchPage {
     const { col, row, colSpan, rowSpan } = places[i]!;
     return { ...tile, gridCol: col, gridRow: row, colSpan, rowSpan };
   });
-  return { ...withKindColumns(page, "iphone"), items };
+  const { fitToScreen: _fit, ...rest } = withKindColumns(page, "iphone");
+  return { ...rest, items };
 }
 
 /** A page of 12 columns with its tiles made to fill an iPad's screen, which a
