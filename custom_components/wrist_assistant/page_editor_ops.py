@@ -73,6 +73,10 @@ for a device that is no iPad). A page's own is ``watch``, ``iphone`` or ``ipad``
 ``page_ids`` in a copy, two or three pages of one device, makes one iPad page of
 them beside each other, in that order, each with its name over it.
 
+With ``"preview": true`` (capability ``ipad_pages``) ``page_copy`` and
+``page_create`` with ``ready`` answer the page they would make, ``{"page",
+"left_out"?}``, and keep nothing. No id for it is asked for.
+
 ``versions`` are how a page was before each editing session
 (``page_versions.py``, capability ``page_versions``), the newest first:
 ``until`` in seconds is when it was changed, ``by`` the name of the device that did
@@ -150,6 +154,11 @@ class _Call:
         self.watches = phone_watch_ids(entries, self.phone)
         self.mine = persons_devices(entries, self.phone, self.watches)
         self.owner = self.device("owner") or self.phone
+
+    @property
+    def preview(self) -> bool:
+        """Only to look at the page: nothing is kept."""
+        return self.field("preview") is True
 
     def field(self, name: str) -> Any:
         return self.ctx.payload.get(name)
@@ -362,6 +371,8 @@ def _page_create(call: _Call) -> dict[str, Any]:
     page_id, page = call.field("page_id"), call.field("page")
     page_kind = call.store.page_kind_for(call.owner, call.field("device_kind"))
     if (ready := call.field("ready")) is not None:
+        if call.preview:
+            page_id = new_item_id()
         if page is not None or not isinstance(ready, dict) or not isinstance(page_id, str):
             raise _Refused("invalid", "ready must be an object, without a page")
         own = call.owner == call.phone
@@ -383,6 +394,10 @@ def _page_create(call: _Call) -> dict[str, Any]:
         )
         if page_kind == "ipad":
             page.setdefault("fitToScreen", True)
+        if call.preview:
+            return {"page": page}
+    elif call.preview:
+        raise _Refused("invalid", "a preview is of a page Home Assistant lays out")
     return call.with_pages_revision(
         call.store.device_page_create(
             call.owner,
@@ -411,6 +426,15 @@ def _page_copy(call: _Call) -> dict[str, Any]:
         if page_id is not None or device_kind not in (None, "ipad") or len(ids) not in (2, 3):
             raise _Refused("invalid", "page_ids makes one iPad page of two or three, without a page_id")
         page_id, joined = ids[0], ids[1:]
+    if call.preview:
+        return call.store.device_page_copy_preview(
+            call.owner,
+            page_id,
+            call.phone if to_self else other or call.owner,
+            call.field("name"),
+            device_kind=device_kind,
+            join=joined,
+        )
     return call.with_pages_revision(
         call.store.device_page_copy(
             call.owner,

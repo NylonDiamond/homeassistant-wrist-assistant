@@ -237,6 +237,60 @@ def test_two_pages_joined_on_my_ipad(pad) -> None:
         assert _refused(pad, "page_copy", **{**ask, **wrong}) == refusal, wrong
 
 
+def _still(page: dict) -> dict:
+    """A page without the ids that are new each time, a header's name among them."""
+    own = lambda tile: tile["entityId"].partition(".")[0] if tile["entityId"].startswith("live.") else tile["entityId"]
+    return {**page, "id": "", "items": [{**tile, "id": "", "entityId": own(tile)} for tile in page["items"]]}
+
+
+def test_a_preview_is_the_page_and_keeps_nothing(pad) -> None:
+    _load("starter_page")
+    _ok(pad, "page_create", page_id=OTHER, name="Two", page={"items": [_tile(T1, "house.lock_up")]})
+    before = {owner: pad.store.get(owner, "pages").revision for owner in (PHONE, PAD)}
+    library = pad.store._library
+    for ask in (
+        {"page_id": MINE, "device_kind": "ipad"},
+        {"page_ids": [MINE, OTHER], "device_kind": "ipad"},
+        {"page_ids": [OTHER, MINE], "name": "Both"},
+    ):
+        ask["to_owner_id"] = PAD
+        seen = _ok(pad, "page_copy", preview=True, **ask)
+        assert set(seen) == {"ok", "page", "left_out"} and seen["page"]["columns"] == 36
+        assert pad.store._library is library
+        assert {owner: pad.store.get(owner, "pages").revision for owner in before} == before
+        made = pad.store.device_page_copy(
+            PHONE, ask.get("page_id") or ask["page_ids"][0], PAD, NEW, ask.get("name"),
+            device_kind="ipad", join=ask.get("page_ids", [])[1:], updated_by=PHONE,
+        )
+        assert made["left_out"] == seen["left_out"]
+        assert _still(_held(pad, PAD, NEW)) == _still(seen["page"])
+        pad.store.device_page_remove(PAD, NEW, updated_by=PHONE)
+        library = pad.store._library
+        before = {owner: pad.store.get(owner, "pages").revision for owner in before}
+    for wrong, refusal in (
+        ({"to_owner_id": PHONE}, (409, "wrong_kind")),
+        ({"to_owner_id": BOBS_PHONE}, (403, "not_yours")),
+        ({"page_id": HOME}, (404, "not_found")),
+    ):
+        ask = {"page_id": MINE, "to_owner_id": PAD, "device_kind": "ipad", **wrong}
+        assert _refused(pad, "page_copy", preview=True, **ask) == refusal, wrong
+
+
+def test_a_preview_of_a_laid_out_page(pad, monkeypatch) -> None:
+    monkeypatch.setattr(
+        pad.ops, "build_ready_page", lambda _hass, kind, page_id, *_args, **_more: {"id": page_id, "name": kind, "items": []}
+    )
+    library = pad.store._library
+    ask = {"ready": {"kind": "house", "live": True}, "device_kind": "ipad", "preview": True}
+    seen = _ok(pad, "page_create", signer=PAD, **ask)
+    assert (seen["page"]["name"], seen["page"]["fitToScreen"]) == ("house", True)
+    assert pad.store._library is library
+    assert _refused(pad, "page_create", **ask) == (409, "wrong_kind")
+    # An empty page is nothing to look at, and is not made either.
+    assert _refused(pad, "page_create", signer=PAD, page_id=NEW, name="Empty", preview=True) == (400, "invalid")
+    assert pad.store._library is library
+
+
 def test_an_ipads_page_on_an_iphone_and_a_watch_is_their_own_kind(pad) -> None:
     _wall(pad)
     _ok(pad, "page_copy", owner_id=PAD, page_id=WALL, new_page_id=NEW, to_self=True)

@@ -231,6 +231,7 @@ from .library import (
     PAGE_KINDS,
     WATCH_KIND,
     WATCH_SKIPPED_TILE_KINDS,
+    KindCopy,
     LibraryError,
     adopt_unpicked,
     arrange_pages,
@@ -263,6 +264,7 @@ from .library import (
     menu_targets,
     migrate,
     move_picks,
+    new_item_id,
     new_menu_name,
     page_family,
     page_id_of_item,
@@ -5336,23 +5338,13 @@ class WatchConfigStore:
         ``wrong_kind`` for an iPad's page and no iPad, and ``awaiting_move``.
         ``{"page_id", "revision", "already", "left_out": [{"name",
         "reason"}]}``."""
-        item_id = self._device_page(owner_watch_id, page_id)
-        joined = [item_id, *(self._device_page(owner_watch_id, other) for other in join)]
-        target_owner = self._check_holds_pages(target_owner)
-        if len(joined) > 1:
-            device_kind = IPAD_KIND
-        elif device_kind is None:
-            own = device_kind_of_item(self._library, item_id)
-            device_kind = own if own in kinds_held(self._kind_of(target_owner)) else None
-        kind = self.page_kind_for(target_owner, device_kind)
+        joined, target_owner, kind = self._to_copy(
+            owner_watch_id, page_id, target_owner, device_kind, join
+        )
         if (made := self._made_page(target_owner, new_page_id)) is not None:
             return {**made, "left_out": self._left_out(joined, kind)}
         try:
-            copied = (
-                join_pages(self._library, joined, name, new_page_id.upper())
-                if len(joined) > 1
-                else copy_page(self._library, item_id, kind, new_page_id.upper(), name)
-            )
+            copied = self._page_copied(joined, kind, new_page_id.upper(), name)
             status = library_reach(copied.library, [copied.page_id], kind)[1]
             if may_take is not None:
                 status = _takeable(copied.library, "status_pages", status, may_take)
@@ -5373,6 +5365,54 @@ class WatchConfigStore:
             "already": False,
             "left_out": copied.left_out,
         }
+
+    def device_page_copy_preview(
+        self,
+        owner_watch_id: str,
+        page_id: Any,
+        target_owner: str,
+        name: Any = None,
+        *,
+        device_kind: str | None = None,
+        join: Iterable[Any] = (),
+    ) -> dict[str, Any]:
+        """The page :meth:`device_page_copy` would make, to look at. Nothing is
+        kept. The same refusals but those of the new page's id, as it has none
+        yet. ``{"page", "left_out"}``."""
+        joined, _target, kind = self._to_copy(
+            owner_watch_id, page_id, target_owner, device_kind, join
+        )
+        try:
+            copied = self._page_copied(joined, kind, new_item_id(), name)
+        except LibraryError as err:
+            raise WatchConfigLinkError(err.code, err.message) from err
+        return {"page": copied.library["pages"][copied.id], "left_out": copied.left_out}
+
+    def _to_copy(
+        self,
+        owner_watch_id: str,
+        page_id: Any,
+        target_owner: str,
+        device_kind: str | None,
+        join: Iterable[Any],
+    ) -> tuple[list[str], str, str]:
+        """What a copy is made of (one page, or those to join), the device it
+        is for and the kind of page it is there."""
+        item_id = self._device_page(owner_watch_id, page_id)
+        joined = [item_id, *(self._device_page(owner_watch_id, other) for other in join)]
+        target_owner = self._check_holds_pages(target_owner)
+        if len(joined) > 1:
+            device_kind = IPAD_KIND
+        elif device_kind is None:
+            own = device_kind_of_item(self._library, item_id)
+            device_kind = own if own in kinds_held(self._kind_of(target_owner)) else None
+        return joined, target_owner, self.page_kind_for(target_owner, device_kind)
+
+    def _page_copied(self, joined: list[str], kind: str, page_id: str, name: Any) -> KindCopy:
+        """The library with the copy in it, on no device yet."""
+        if len(joined) > 1:
+            return join_pages(self._library, joined, name, page_id)
+        return copy_page(self._library, joined[0], kind, page_id, name)
 
     def _left_out(self, joined: list[str], kind: str) -> list[dict[str, str]]:
         """What a copy that was made before had left out."""
