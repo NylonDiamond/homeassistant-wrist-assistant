@@ -196,16 +196,12 @@ def _climate(m: Maker, _pick: Any) -> list[Band]:
     return m.spread("sensor", sensors, 2) + out
 
 
-def _tv(m: Maker, pick: str | None) -> list[Band]:
+def tv_parts(m: Maker, tv: Row) -> tuple[Tile, Tile | None, Tile | None, Tile | None, Tile | None]:
+    """A TV's own tiles, of those it can have: the screen, the arrows, its
+    sound, its apps, and Movie Time of its room."""
     home = m.home
-    tvs = home.tvs()
-    tv = next((row for row in tvs if row["id"] == pick), tvs[0] if tvs else None)
-    if tv is None:
-        return []
     remote = home.tv_remote(tv)
     room = tv["area_id"]
-    lamps = home.lamps(room) if room else []
-    shades = home.shades(room) if room else []
     with_remote = {"remote": remote["id"]} if remote is not None else None
     screen = m.entity("tv", tv, tv["name"], with_remote)
     keys = m.entity("keys", tv, "TV Arrows", with_remote) if home.has_keys(tv) else None
@@ -218,11 +214,24 @@ def _tv(m: Maker, pick: str | None) -> list[Band]:
         "movie",
         "Movie Time",
         {
-            "shades": [row for row in shades if is_routine_shade(row)],
+            "shades": [row for row in (home.shades(room) if room else []) if is_routine_shade(row)],
             "lights": home.lights(room) if room else [],
             "tvs": [tv],
         },
     )
+    return screen, keys, sound, apps, movie
+
+
+def _tv(m: Maker, pick: str | None) -> list[Band]:
+    home = m.home
+    tvs = home.tvs()
+    tv = next((row for row in tvs if row["id"] == pick), tvs[0] if tvs else None)
+    if tv is None:
+        return []
+    room = tv["area_id"]
+    lamps = home.lamps(room) if room else []
+    shades = home.shades(room) if room else []
+    screen, keys, sound, apps, movie = tv_parts(m, tv)
     if not m.phone:
         out = wide(screen, 3)
         if keys is not None and sound is not None:
