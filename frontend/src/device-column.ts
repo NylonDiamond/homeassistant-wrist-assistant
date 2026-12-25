@@ -2,7 +2,7 @@
 // own route so links, browser history and unsaved edits use the same editor.
 
 import { css, html, nothing, type TemplateResult } from "lit";
-import { BEHAVES_GROUPS, SETTINGS_GROUPS } from "./watch-settings-nav.js";
+import { BEHAVES_GROUPS, SETTINGS_GROUPS, groupsOfKind } from "./watch-settings-nav.js";
 import { type DevicePart, type WatchScreen, devicePartPath, iphoneScreenPath, settingsGroupPath, watchScreenPath, WATCH_SCREENS } from "./shell.js";
 import { uiIcon, type UiIconName } from "./ui-icons.js";
 
@@ -74,7 +74,7 @@ export function deviceColumnSections(input: DeviceColumnInput): DeviceColumnSect
   const sections: DeviceColumnSection[] = [{ rows: [overview] }];
   if (!full) return sections;
   const has = input.settingsGroups === undefined
-    ? (id: string) => !iphone || SETTINGS_GROUPS.find((g) => g.id === id)?.phone === true
+    ? (id: string) => groupsOfKind(iphone).some((g) => g.id === id)
     : (id: string) => input.settingsGroups!.includes(id);
   const group = (id: string): DeviceColumnRow | undefined => {
     const g = SETTINGS_GROUPS.find((x) => x.id === id);

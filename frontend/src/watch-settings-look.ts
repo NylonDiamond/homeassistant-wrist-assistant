@@ -281,6 +281,27 @@ export const WATCH_SETTING_LOOK: Readonly<Record<string, SettingLook>> = {
   cameraSwipeSensitivity: { icon: "hand.draw.fill", demo: "cameraSwipe", options: SWIPE_ICONS },
   cameraSwipeWrap: { icon: "arrow.trianglehead.2.counterclockwise.rotate.90" },
 
+  // ── on the wall, an iPad's own ──
+  wallMode: { icon: "ipad.landscape" },
+  wallReturnAfter: { icon: "arrow.uturn.backward", options: same("clock", ["30s", "1m", "2m", "5m", "10m"]) },
+  wallShowCalendar: { icon: "calendar" },
+  wallShowPeople: { icon: "person.2.fill" },
+  wallShowDoors: { icon: "door.left.hand.open" },
+  wallDoorbell: { icon: "bell.fill" },
+  wallNight: {
+    icon: "moon.fill",
+    options: {
+      "Off": { icon: "xmark.circle" },
+      "Hours": { icon: "clock" },
+      "Sun": { icon: "sunset.fill" },
+    },
+  },
+  wallNightFrom: { icon: "moon.fill" },
+  wallNightTo: { icon: "sunrise.fill" },
+  wallNightBrightness: { icon: "sun.min.fill" },
+  wallMotionEntityId: { icon: "figure.walk.motion" },
+  wallMotionAway: { icon: "timer", options: same("timer", ["2m", "5m", "10m", "30m"]) },
+
   // ── wrist motions ── the phone's Motion Gestures screen
   motionGestureSensitivity: {
     icon: "figure.walk.motion",

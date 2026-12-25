@@ -71,6 +71,41 @@
           "scripts": {}
         }
       }
+    },
+    {
+      "name": "the wall's times and numbers show their defaults",
+      "document": {},
+      "expect": {
+        "wallMode": false,
+        "wallReturnAfter": "1m",
+        "wallNight": "Hours",
+        "wallNightFrom": "22:00",
+        "wallNightTo": "06:30",
+        "wallNightBrightness": 5,
+        "wallMotionEntityId": ""
+      }
+    },
+    {
+      "name": "a time is shown with two digits each, seconds dropped",
+      "document": {
+        "wallNightFrom": " 9:05 ",
+        "wallNightTo": "07:15:30"
+      },
+      "expect": {
+        "wallNightFrom": "09:05",
+        "wallNightTo": "07:15"
+      }
+    },
+    {
+      "name": "what is no time of day shows the default",
+      "document": {
+        "wallNightFrom": "25:00",
+        "wallNightTo": "soon"
+      },
+      "expect": {
+        "wallNightFrom": "22:00",
+        "wallNightTo": "06:30"
+      }
     }
   ],
   "shown": [
@@ -86,7 +121,95 @@
     { "name": "picture rates hide with live video", "device": "watch", "document": {}, "key": "cameraRefreshRate", "shown": false },
     { "name": "picture rates show with still pictures", "device": "iphone", "document": { "cameraStreamMode": "Polling" }, "key": "cameraHDRefreshRate", "shown": true },
     { "name": "loop cameras shows while the swipe is on", "device": "watch", "document": {}, "key": "cameraSwipeWrap", "shown": true },
-    { "name": "loop cameras hides while the swipe is off", "device": "iphone", "document": { "cameraSwipeSensitivity": "Off" }, "key": "cameraSwipeWrap", "shown": false }
+    { "name": "loop cameras hides while the swipe is off", "device": "iphone", "document": { "cameraSwipeSensitivity": "Off" }, "key": "cameraSwipeWrap", "shown": false },
+    {
+      "name": "an iPad has the wall",
+      "device": "ipad",
+      "document": {},
+      "key": "wallMode",
+      "shown": true
+    },
+    {
+      "name": "the wall's rows hide while it is off",
+      "device": "ipad",
+      "document": {},
+      "key": "wallReturnAfter",
+      "shown": false
+    },
+    {
+      "name": "the hours show with the wall on",
+      "device": "ipad",
+      "document": {
+        "wallMode": true
+      },
+      "key": "wallNightFrom",
+      "shown": true
+    },
+    {
+      "name": "the hours hide while the wall is off",
+      "device": "ipad",
+      "document": {
+        "wallMode": false
+      },
+      "key": "wallNightFrom",
+      "shown": false
+    },
+    {
+      "name": "the hours hide when the sun sets them",
+      "device": "ipad",
+      "document": {
+        "wallMode": true,
+        "wallNight": "Sun"
+      },
+      "key": "wallNightTo",
+      "shown": false
+    },
+    {
+      "name": "the light at night shows with the sun",
+      "device": "ipad",
+      "document": {
+        "wallMode": true,
+        "wallNight": "Sun"
+      },
+      "key": "wallNightBrightness",
+      "shown": true
+    },
+    {
+      "name": "the light at night hides without a night",
+      "device": "ipad",
+      "document": {
+        "wallMode": true,
+        "wallNight": "Off"
+      },
+      "key": "wallNightBrightness",
+      "shown": false
+    },
+    {
+      "name": "how long nobody was there needs a sensor",
+      "device": "ipad",
+      "document": {
+        "wallMode": true
+      },
+      "key": "wallMotionAway",
+      "shown": false
+    },
+    {
+      "name": "how long nobody was there shows with one",
+      "device": "ipad",
+      "document": {
+        "wallMode": true,
+        "wallMotionEntityId": "binary_sensor.hall"
+      },
+      "key": "wallMotionAway",
+      "shown": true
+    },
+    {
+      "name": "an iPad reads the iPhone's condition",
+      "device": "ipad",
+      "document": {},
+      "key": "pageIndicatorStyle",
+      "shown": false
+    }
   ],
   "edits": [
     {
@@ -196,6 +319,38 @@
         "motionGestureActionsJSON": "{\"Twist Clockwise\":\"Run Script\",\"Twist Counter-Clockwise\":\"Refresh\"}",
         "motionGestureScriptTargetsJSON": "{\"Twist Clockwise\":\"script.lights\\/off\"}"
       }
+    },
+    {
+      "name": "a time is written with two digits each",
+      "document": {
+        "wallMode": true
+      },
+      "key": "wallNightFrom",
+      "value": "21:30",
+      "expect": {
+        "wallMode": true,
+        "wallNightFrom": "21:30"
+      }
+    },
+    {
+      "name": "a time written another way that says the same writes nothing",
+      "document": {
+        "wallNightTo": "07:15"
+      },
+      "key": "wallNightTo",
+      "value": "7:15",
+      "expect": {
+        "wallNightTo": "07:15"
+      }
+    },
+    {
+      "name": "no sensor removes its key",
+      "document": {
+        "wallMotionEntityId": "binary_sensor.hall"
+      },
+      "key": "wallMotionEntityId",
+      "value": "",
+      "expect": {}
     }
   ]
 }

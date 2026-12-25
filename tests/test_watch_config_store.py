@@ -111,6 +111,7 @@ SEED_KINDS = frozenset(
 # document, read out of const.py; test_phone_behavior_keys.py holds them to
 # the panel's catalog.
 PHONE_BEHAVIOR_KEYS = _const_set("PHONE_BEHAVIOR_KEYS")
+PAD_BEHAVIOR_KEYS = _const_set("PAD_BEHAVIOR_KEYS")
 PHONE_BEHAVIOR_DECODE_KEYS = _const_set("PHONE_BEHAVIOR_DECODE_KEYS")
 
 # The template budget's caps and a designer tile's design budget, which the
@@ -216,6 +217,7 @@ def _loaded_module():
             WATCH_CONFIG_PHONE_KINDS=PHONE_KINDS,
             WATCH_CONFIG_SEED_KINDS=SEED_KINDS,
             PHONE_BEHAVIOR_KEYS=PHONE_BEHAVIOR_KEYS,
+            PAD_BEHAVIOR_KEYS=PAD_BEHAVIOR_KEYS,
             PHONE_BEHAVIOR_DECODE_KEYS=PHONE_BEHAVIOR_DECODE_KEYS,
             WATCH_CONFIG_MAX_DOCUMENT_BYTES={
                 "pages": MAX_BYTES,
@@ -3365,6 +3367,15 @@ def test_a_phone_s_behavior_keeps_only_the_phone_settings(mod):
     # The next save builds on it as usual.
     again = store.panel_save(PHONE, "behavior", _full_behavior(), base_revision=record.revision)
     assert again.document == kept
+
+
+def test_an_ipad_s_wall_settings_are_kept(mod):
+    """An iPad is an iPhone owner: its `behavior` keeps the wall's settings
+    beside the iPhone's, and a word of a newer app as it came."""
+    store = _phone_store(mod)
+    wall = {key: f"wall:{key}" for key in sorted(PAD_BEHAVIOR_KEYS)}
+    record = store.panel_save(PHONE, "behavior", {**_full_behavior(), **wall}, base_revision=0)
+    assert record.document == {**_phone_kept(_full_behavior()), **wall}
 
 
 def test_a_phone_s_own_behavior_put_is_trimmed_and_hashed_by_the_server(mod):

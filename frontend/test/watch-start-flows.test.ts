@@ -47,7 +47,7 @@ import {
   START_FRESH_CONFIRM_TEXT,
   WAIT_FOR_IPHONE_TEXT,
   WAIT_WATCH_ONLY_UPDATE_TEXT,
-  WATCH_SETTINGS_CATALOG,
+  catalogFor,
   catalogSettings,
   pagesUnreadableText,
   watchBehaviorDefaults,
@@ -287,7 +287,7 @@ describe("Watch settings on a new watch", () => {
       const shown = text();
       expect(shown).toContain(NEW_WATCH_TEXT);
       expect(shown).toContain('class="ws-new"');
-      for (const section of WATCH_SETTINGS_CATALOG.sections) expect(shown).toContain(section.title);
+      for (const section of catalogFor("watch")) expect(shown).toContain(section.title);
       expect(shown).not.toContain("No settings from this watch yet.");
       expect(shown).not.toContain("Start with");
       expect(shown).not.toContain(WAIT_FOR_IPHONE_TEXT);
@@ -444,7 +444,7 @@ describe("Watch settings on a new watch", () => {
     const shown = text();
     expect(shown).toContain(NEW_WATCH_TEXT);
     expect(shown).not.toContain(WAIT_FOR_IPHONE_TEXT);
-    for (const section of WATCH_SETTINGS_CATALOG.sections) expect(shown).toContain(section.title);
+    for (const section of catalogFor("watch")) expect(shown).toContain(section.title);
     expect(ha.saves()).toHaveLength(0);
     expect(anyWatchSettingsDirty()).toBe(false);
   });

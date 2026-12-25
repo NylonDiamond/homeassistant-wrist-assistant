@@ -201,6 +201,7 @@ from .const import (
     LIVE_MAX_BYTES,
     LIVE_MAX_LIST,
     LIVE_MAX_TEXT,
+    PAD_BEHAVIOR_KEYS,
     PHONE_BEHAVIOR_DECODE_KEYS,
     PHONE_BEHAVIOR_KEYS,
     SHOW_TEMPLATE_MAX_CHARS,
@@ -570,8 +571,9 @@ def phone_behavior_document(document: dict[str, Any]) -> tuple[dict[str, Any], l
     """An iPhone's ``behavior`` document: only the phone's settings.
 
     Keeps the keys the panel's catalog marks for the iPhone
-    (``PHONE_BEHAVIOR_KEYS``) and the ones the app needs to decode the
-    document (``PHONE_BEHAVIOR_DECODE_KEYS``), in the order they came, and
+    (``PHONE_BEHAVIOR_KEYS``) or the iPad (``PAD_BEHAVIOR_KEYS``) and the ones
+    the app needs to decode the document (``PHONE_BEHAVIOR_DECODE_KEYS``), in
+    the order they came, and
     returns the dropped keys, sorted. What goes is a watch only setting, the
     room keys a watch's main house keeps in ``behavior`` (a phone has the
     ``rooms`` kind for those), a developer flag, or a key this build does not
@@ -580,7 +582,7 @@ def phone_behavior_document(document: dict[str, Any]) -> tuple[dict[str, Any], l
     kept = {
         key: value
         for key, value in document.items()
-        if key in PHONE_BEHAVIOR_KEYS or key in PHONE_BEHAVIOR_DECODE_KEYS
+        if key in PHONE_BEHAVIOR_KEYS or key in PAD_BEHAVIOR_KEYS or key in PHONE_BEHAVIOR_DECODE_KEYS
     }
     return kept, sorted(key for key in document if key not in kept)
 

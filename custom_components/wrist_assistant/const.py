@@ -376,6 +376,26 @@ PHONE_BEHAVIOR_KEYS = frozenset(
         "cameraSwipeWrap",
     }
 )
+# The settings only an iPad reads, the catalog's rows marked `["ipad"]`: wall
+# mode (wall.py, app repo docs/ipad_plan_2026-12.md section 8). An iPad is an
+# iPhone owner, so its `behavior` keeps these beside PHONE_BEHAVIOR_KEYS. On an
+# iPhone nothing writes them.
+PAD_BEHAVIOR_KEYS = frozenset(
+    {
+        "wallMode",
+        "wallReturnAfter",
+        "wallNight",
+        "wallNightFrom",
+        "wallNightTo",
+        "wallNightBrightness",
+        "wallMotionEntityId",
+        "wallMotionAway",
+        "wallDoorbell",
+        "wallShowCalendar",
+        "wallShowPeople",
+        "wallShowDoors",
+    }
+)
 # The keys an iPhone's `behavior` keeps beside its settings because the app
 # cannot decode the document without them: `schemaVersion`, and the four
 # `BehaviorPreferences` properties that are not optional in Swift and have no
@@ -876,6 +896,12 @@ CAMERA_TALK_CAPABILITY = "camera_talk"
 # `camera_act` and `camera_clip` ops and the clip view. The apps show the
 # siren, light, privacy, detections and recordings only when they see this.
 CAMERA_CONTROLS_CAPABILITY = "camera_controls"
+
+# Wall mode (wall.py, app repo docs/ipad_plan_2026-12.md section 8): the signed
+# `wall_get` op, what an iPad on the wall shows of the home, and the `wall*`
+# settings kept in `behavior`. An older integration drops those keys without a
+# word, so the app shows the settings only when it sees this.
+WALL_MODE_CAPABILITY = "wall_mode"
 
 # Live Activities (live_activities.py, app repo
 # docs/live_activities_plan_2026-12.md): the signed `live_token_put`,

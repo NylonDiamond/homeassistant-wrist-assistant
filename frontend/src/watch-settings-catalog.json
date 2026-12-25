@@ -639,6 +639,142 @@
           "default": true
         }
       ]
+    },
+    {
+      "id": "wall",
+      "title": "On the wall",
+      "settings": [
+        {
+          "key": "wallMode",
+          "devices": ["ipad"],
+          "type": "bool",
+          "label": "Wall mode",
+          "help": "Keeps this iPad's screen on and shows a clock when nobody uses it. Tap the clock and your pages are there.",
+          "default": false
+        },
+        {
+          "key": "wallReturnAfter",
+          "devices": ["ipad"],
+          "type": "enum",
+          "label": "Back to the clock after",
+          "help": "How long nobody touches the iPad before the clock comes back.",
+          "default": "1m",
+          "options": [
+            {"value": "30s", "label": "30 seconds"},
+            {"value": "1m", "label": "1 minute"},
+            {"value": "2m", "label": "2 minutes"},
+            {"value": "5m", "label": "5 minutes"},
+            {"value": "10m", "label": "10 minutes"}
+          ],
+          "showIf": {"key": "wallMode", "equals": true}
+        },
+        {
+          "key": "wallShowCalendar",
+          "devices": ["ipad"],
+          "type": "bool",
+          "label": "Show the next event",
+          "help": "Everybody in the room can read it.",
+          "default": true,
+          "showIf": {"key": "wallMode", "equals": true}
+        },
+        {
+          "key": "wallShowPeople",
+          "devices": ["ipad"],
+          "type": "bool",
+          "label": "Show who is home",
+          "default": true,
+          "showIf": {"key": "wallMode", "equals": true}
+        },
+        {
+          "key": "wallShowDoors",
+          "devices": ["ipad"],
+          "type": "bool",
+          "label": "Show what is open",
+          "help": "Doors, windows and locks, and water where it should not be.",
+          "default": true,
+          "showIf": {"key": "wallMode", "equals": true}
+        },
+        {
+          "key": "wallDoorbell",
+          "devices": ["ipad"],
+          "type": "bool",
+          "label": "Show the door when somebody rings",
+          "help": "The camera fills the screen, without a sound. Your phone and watch ring as before.",
+          "default": true,
+          "showIf": {"key": "wallMode", "equals": true}
+        },
+        {
+          "key": "wallNight",
+          "devices": ["ipad"],
+          "type": "enum",
+          "label": "Dim red clock at night",
+          "help": "A dark screen that does not light the room. With the sun it starts half an hour after sunset.",
+          "default": "Hours",
+          "options": [
+            {"value": "Off", "label": "Never"},
+            {"value": "Hours", "label": "Between two times"},
+            {"value": "Sun", "label": "With the sun"}
+          ],
+          "showIf": {"key": "wallMode", "equals": true}
+        },
+        {
+          "key": "wallNightFrom",
+          "devices": ["ipad"],
+          "type": "time",
+          "label": "Night starts",
+          "default": "22:00",
+          "showIf": {"key": "wallNight", "equals": "Hours"},
+          "phoneShowIf": {"key": "wallMode", "equals": true}
+        },
+        {
+          "key": "wallNightTo",
+          "devices": ["ipad"],
+          "type": "time",
+          "label": "Night ends",
+          "default": "06:30",
+          "showIf": {"key": "wallNight", "equals": "Hours"},
+          "phoneShowIf": {"key": "wallMode", "equals": true}
+        },
+        {
+          "key": "wallNightBrightness",
+          "devices": ["ipad"],
+          "type": "number",
+          "label": "Brightness at night",
+          "default": 5,
+          "min": 0,
+          "max": 30,
+          "step": 1,
+          "unit": "%",
+          "showIf": {"key": "wallNight", "notEquals": "Off"},
+          "phoneShowIf": {"key": "wallMode", "equals": true}
+        },
+        {
+          "key": "wallMotionEntityId",
+          "devices": ["ipad"],
+          "type": "entity",
+          "domain": "binary_sensor",
+          "classes": ["motion", "occupancy", "presence"],
+          "label": "Motion sensor near the iPad",
+          "help": "The clock dims when nobody is there and gets bright again when somebody comes. The iPad never uses its own camera.",
+          "default": "",
+          "showIf": {"key": "wallMode", "equals": true}
+        },
+        {
+          "key": "wallMotionAway",
+          "devices": ["ipad"],
+          "type": "enum",
+          "label": "Dim when nobody was there for",
+          "default": "10m",
+          "options": [
+            {"value": "2m", "label": "2 minutes"},
+            {"value": "5m", "label": "5 minutes"},
+            {"value": "10m", "label": "10 minutes"},
+            {"value": "30m", "label": "30 minutes"}
+          ],
+          "showIf": {"key": "wallMotionEntityId", "notEquals": ""},
+          "phoneShowIf": {"key": "wallMode", "equals": true}
+        }
+      ]
     }
   ]
 }

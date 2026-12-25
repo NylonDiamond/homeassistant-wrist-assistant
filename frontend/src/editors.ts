@@ -882,6 +882,12 @@ export function textField(label: string, value: string, set: (v: string) => void
       class=${opts.mono ? "mono" : ""} @input=${onInput(set)} /></label>`;
 }
 
+/** A time of day in the browser's own control, "HH:MM". */
+export function timeField(label: string, value: string, set: (v: string) => void, def?: string) {
+  return html`<label class="field">${fieldLabel(label, backTo(value, def, set))}
+    <input type="time" .value=${value} @input=${onInput(set)} /></label>`;
+}
+
 export function textArea(label: string, value: string, set: (v: string) => void, rows = 3) {
   return html`<label class="field"><span>${label}</span>
     <textarea rows=${rows} .value=${value} class="mono" @input=${onInput(set)}></textarea></label>`;

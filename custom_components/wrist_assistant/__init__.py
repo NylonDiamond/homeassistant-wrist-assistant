@@ -112,6 +112,7 @@ from .const import (
     TILE_PHOTO_LIST_CAPABILITY,
     TILE_PHOTOS_CAPABILITY,
     WA_HMAC_NONCE_TTL_SECONDS,
+    WALL_MODE_CAPABILITY,
     WATCH_ADDRESSES_CAPABILITY,
     WATCH_CONFIG_CAPABILITY,
     WATCH_CONFIG_CATALOG_CAPABILITY,
@@ -1537,6 +1538,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     entry.async_on_unload(hass.bus.async_listen("user_removed", _doorbell_user_removed))
     coordinator.register_capability(DOORBELL_CAPABILITY)
     coordinator.register_capability(CAMERA_TALK_CAPABILITY)
+    # Wall mode (wall.py): the op reads the registries when an iPad asks.
+    coordinator.register_capability(WALL_MODE_CAPABILITY)
     # Camera full screen buttons (camera_controls.py): the parts are read
     # from the registries when a device asks; what it keeps is a siren to
     # turn off and the clips it downloaded, dropped on unload.

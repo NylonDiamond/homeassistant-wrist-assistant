@@ -104,7 +104,7 @@ describe("iPhone settings", () => {
   it("leave a watch's page as it was, without the iPhone's Page look and choices", () => {
     const watchOnly = (x: CatalogSetting): CatalogSetting =>
       x.options?.some((o) => o.devices !== undefined) ? { ...x, options: x.options.filter((o) => o.devices?.includes("watch") ?? true) } : x;
-    const withoutLook = WATCH_SETTINGS_CATALOG.sections.map((s) => ({ ...s, settings: s.settings.filter((x) => x.key !== "phonePageLook").map(watchOnly) }));
+    const withoutLook = WATCH_SETTINGS_CATALOG.sections.filter((s) => s.id !== "wall").map((s) => ({ ...s, settings: s.settings.filter((x) => x.key !== "phonePageLook").map(watchOnly) }));
     expect(catalogFor("watch")).toEqual(withoutLook);
   });
 

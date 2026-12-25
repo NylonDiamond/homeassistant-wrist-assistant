@@ -26,7 +26,7 @@ import {
 
 interface Cases {
   values: { name: string; document: BehaviorDocument; expect: Record<string, SettingValue> }[];
-  shown: { name: string; device: "watch" | "iphone"; document: BehaviorDocument; key: string; shown: boolean }[];
+  shown: { name: string; device: "watch" | "iphone" | "ipad"; document: BehaviorDocument; key: string; shown: boolean }[];
   edits: { name: string; document: BehaviorDocument; key: string; value: SettingValue; expect: BehaviorDocument }[];
 }
 
@@ -45,7 +45,8 @@ describe("settings form cases shared with the app", () => {
 
   for (const c of cases.shown) {
     it(`shown: ${c.name}`, () => {
-      const setting = catalogFor(c.device).flatMap((s) => s.settings).find((s) => s.key === c.key);
+      const sections = c.device === "ipad" ? catalogFor("iphone", undefined, "ios", "ipad") : catalogFor(c.device);
+      const setting = sections.flatMap((s) => s.settings).find((s) => s.key === c.key);
       expect(setting).toBeDefined();
       expect(isShown(setting!, formValues(c.document))).toBe(c.shown);
     });
