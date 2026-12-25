@@ -7,9 +7,9 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { HassLike } from "../src/ha-api.js";
+import { type HassLike, saveWatchConfig } from "../src/ha-api.js";
 import type { LibrarySummary } from "../src/library/client.js";
-import { saveLibraryItem } from "../src/library/client.js";
+import { restorePageVersion, saveLibraryItem } from "../src/library/client.js";
 import {
   addressedPage,
   devicesForItem,
@@ -23,6 +23,7 @@ import {
   restFor,
 } from "../src/library/model.js";
 import { LibraryStore } from "../src/library/store.js";
+import { noteIpadPages } from "../src/page-kind.js";
 import { homeMapPageChoices } from "../src/home-map/page-step.js";
 import { newPageCrossesKind, newPageForm, newPageKinds, newPageSummary } from "../src/watch-pages/new-page-sheet.js";
 import { keepSlotsOf } from "../src/watch-pages/page-refs.js";
@@ -148,6 +149,33 @@ describe("what the panel sends", () => {
     expect(of("library/item/save")).toEqual([{
       type: "wrist_assistant/library/item/save", kind: "pages", item_id: PAGE1_PHONE, base_revision: 4, document, knows_kinds: true, knows_styles: true,
     }]);
+  });
+
+  it("says that it knows iPad pages where Home Assistant keeps them, and only there", async () => {
+    const { hass, of } = stand({});
+    const version = "00000000-0000-4000-8000-000000000001";
+    const writeAll = async () => {
+      await saveLibraryItem(hass, "pages", PAGE1, 1, {});
+      await saveLibraryItem(hass, "menus", PAGE1, 1, {});
+      await restorePageVersion(hass, PAGE1, version);
+      await saveWatchConfig(hass, CHEN, "pages", 1, {});
+      await saveWatchConfig(hass, CHEN, "behavior", 1, {});
+    };
+    const said = () => ["library/item/save", "library/page/restore", "watch_config/save"].flatMap((type) => of(type).map((m) => m.knows_ipad));
+    await writeAll();
+    expect(said()).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    noteIpadPages(["ipad_pages"]);
+    await writeAll();
+    noteIpadPages(undefined);
+    expect(said()).toEqual([undefined, undefined, true, undefined, undefined, true, undefined, undefined, true, undefined]);
+  });
+
+  it("joins pages on an iPad's", async () => {
+    const { hass, of } = stand({ "library/copy_to_kind": { id: "C", page_id: "C", revision: 1, left_out: [] } });
+    const store = new LibraryStore(hass);
+    await store.copyToKind(PAGE1, "ipad", { withItemIds: [PAGE1_PHONE] });
+    await store.copyToKind(PAGE1, "ipad", { withItemIds: [] });
+    expect(of("library/copy_to_kind").map((m) => m.with_item_ids)).toEqual([[PAGE1_PHONE], undefined]);
   });
 
   it("makes a page for a kind, and a status page for none", async () => {

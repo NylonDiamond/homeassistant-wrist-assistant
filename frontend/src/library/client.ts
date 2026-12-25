@@ -21,6 +21,7 @@ import type { HassLike, WatchConfigLinkFailure, WatchConfigTemplateBudget } from
 import type { PageKind } from "../page-kind.js";
 import { watchCommandError } from "../watch-pages/save-note.js";
 import { AWAITING_MOVE_TEXT } from "../watch-settings.js";
+import { knowsIpad } from "../page-kind.js";
 
 const LIB = "wrist_assistant/library";
 
@@ -279,10 +280,12 @@ export async function fetchLibraryItem(hass: HassLike, kind: LibraryKind, itemId
  * `knows_kinds` tells Home Assistant this panel knows a page is for one kind
  * of device, and `knows_styles` that it reads a page's `styles` and a tile's
  * `own`; the save of a page from an older panel, a tab open since before,
- * is refused instead of losing what that panel never saw. */
+ * is refused instead of losing what that panel never saw. The same for an
+ * iPad's page (`knowsIpad`). */
 export async function saveLibraryItem(hass: HassLike, kind: LibraryKind, itemId: string, baseRevision: number, document: LibraryObject) {
   return hass.connection.sendMessagePromise<LibraryItemSaveReply>({
     type: `${LIB}/item/save`, kind, item_id: itemId, base_revision: baseRevision, document, knows_kinds: true, knows_styles: true,
+    ...(kind === "pages" ? knowsIpad() : {}),
   });
 }
 
@@ -317,16 +320,25 @@ export interface LibraryCopyToKindReply {
   left_out: { name: string; reason: string }[];
 }
 
-/** Copy to my watch, or to my iPhone: a new page for the other kind of
+/** What a copy for another kind of device can be told. */
+export interface CopyToKindOptions {
+  name?: string;
+  ownerIds?: readonly string[];
+  withItemIds?: readonly string[];
+}
+
+/** Copy to my watch, to my iPhone or to my iPad: a new page for the other kind of
  * device, made once from `itemId`; neither page follows the other after
  * that. It goes on `ownerIds`, devices of that kind, or on none yet. `name`
- * names it; without it the copy keeps the page's name. Refusals: `invalid`,
+ * names it; without it the copy keeps the page's name. `withItemIds`, one or
+ * two more pages, stand beside it on an iPad page, each with its name over it. Refusals: `invalid`,
  * `wrong_kind`, `not_found`, `unknown_device`, `unauthorized`. */
-export async function copyLibraryPageToKind(hass: HassLike, itemId: string, deviceKind: DeviceKind, options: { name?: string; ownerIds?: readonly string[] } = {}) {
+export async function copyLibraryPageToKind(hass: HassLike, itemId: string, deviceKind: DeviceKind, options: CopyToKindOptions = {}) {
   return hass.connection.sendMessagePromise<LibraryCopyToKindReply>({
     type: `${LIB}/copy_to_kind`, item_id: itemId, device_kind: deviceKind,
     ...(options.name === undefined ? {} : { name: options.name }),
     ...(options.ownerIds === undefined ? {} : { owner_ids: [...options.ownerIds] }),
+    ...(options.withItemIds === undefined || options.withItemIds.length === 0 ? {} : { with_item_ids: [...options.withItemIds] }),
   });
 }
 
@@ -375,7 +387,7 @@ export interface LibraryRestoreReply {
 /** Make a page what it was in one of its versions, on every device that has
  * it. Refusals: `not_found`, `unauthorized` (a page somebody else has too). */
 export async function restorePageVersion(hass: HassLike, itemId: string, versionId: string) {
-  return hass.connection.sendMessagePromise<LibraryRestoreReply>({ type: `${LIB}/page/restore`, item_id: itemId, version_id: versionId });
+  return hass.connection.sendMessagePromise<LibraryRestoreReply>({ type: `${LIB}/page/restore`, item_id: itemId, version_id: versionId, ...knowsIpad() });
 }
 
 /** A look the home keeps for itself: a named layout of a tile's parts, the

@@ -189,7 +189,7 @@ import {
   PHONE_BEZEL_RATIO,
   PHONE_RIM_RATIO,
   PHONE_STAGE_ZOOM,
-  PhoneModel,
+  type PhoneModel,
   phoneDrawsLight,
   phoneModelForScreenSize,
   phonePageLookOf,

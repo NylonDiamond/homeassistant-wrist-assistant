@@ -153,3 +153,10 @@ export function noteIpadPages(capabilities: readonly string[] | undefined): void
 export function ipadPagesHere(): boolean {
   return ipadPages;
 }
+
+/** What every write of a page says to a Home Assistant that keeps iPad pages:
+ * this panel knows them. The write of an iPad page without it, from a tab open
+ * since before, is refused there. An older Home Assistant takes no such key. */
+export function knowsIpad(): { knows_ipad?: true } {
+  return ipadPages ? { knows_ipad: true } : {};
+}
