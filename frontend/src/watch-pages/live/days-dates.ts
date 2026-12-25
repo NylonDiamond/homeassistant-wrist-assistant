@@ -53,7 +53,7 @@ export const daysuntil: LiveStill = (t) => {
   const day = sampled ? new Date(2027, 0, 6) : found.day;
   const d = day === undefined ? undefined : sampled ? 12 : daysTo(day);
   const set = t.option("name");
-  const given = t.own ?? (typeof set === "string" && set.trim() !== "" ? set.trim() : found.what);
+  const given = (t.own === t.face.name ? undefined : t.own) ?? (typeof set === "string" && set.trim() !== "" ? set.trim() : found.what);
   // Without a name of its own it says which day that is.
   const name = given ?? (t.sample ? "Vacation" : t.entity !== undefined ? t.name : day === undefined ? "" : word(day, { weekday: "long" }));
   const value = d === undefined ? "" : d === 0 ? "Today" : String(Math.abs(d));

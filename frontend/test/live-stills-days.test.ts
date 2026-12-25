@@ -13,6 +13,7 @@ import { bowlOf, mealsOf, parcelsIn, printOf } from "../src/watch-pages/live/thi
 import { batteriesOf, megabits, speedWords } from "../src/watch-pages/live/upkeep.js";
 import { namesThatFit, nurseryOf } from "../src/watch-pages/live/upkeep-nursery.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
+import { newWatchLiveTile } from "../src/watch-pages/tile-new.js";
 
 const NOW = new Date(2026, 0, 14, 21, 40);
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
@@ -61,6 +62,18 @@ describe("days", () => {
     expect(counter.match(/class=gs o/g)).toHaveLength(4);
     expect(counter).toContain(" of 6");
     expect(drawn("count", {}, [named("counter.a", "unavailable", "Walks")], "counter.a")).toMatch(/Walks.*Offline/);
+  });
+
+  it("call a counter by the name a person gave, not by its kind's", () => {
+    const fresh = newWatchLiveTile({ face: "count", device: "iphone" });
+    const said = (customLabel: string, name?: string) => {
+      const tile = { ...fresh, customLabel, live: { face: "count", ...(name === undefined ? {} : { set: { name } }) } } as WatchPageTile;
+      return text(liveStillFor("count")(liveDraw({ tile, face: liveFace("count")!, device: "iphone", width: 180, height: 150, states: {}, home: {} })).body);
+    };
+    const label = fresh.customLabel as string;
+    expect(said(label)).toContain(">Counter<");
+    expect(said(label, "Water")).toContain(">Water<");
+    expect(said("Walks of Rex", "Walks")).toContain(">Walks of Rex<");
   });
 
   it("count whole days, also for a date that comes every year", () => {

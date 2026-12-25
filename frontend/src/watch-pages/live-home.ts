@@ -137,12 +137,17 @@ export function liveRoleEntities(hass: HassLike | undefined, tile: WatchPageTile
   }
   // The scale of the rooms draws no fridge and no car, so none is named.
   if (face.id === "temps") return { ids: liveRoleFound(role, { home: places.home?.filter((entity) => !liveIsThing(entity)) }), picked: false };
+  // One light touch runs a key, so none that opens a door is there unpicked.
+  if (face.id === "fourkeys") return { ids: liveRoleFound(role, places).filter((id) => !liveHasWord(`${id.replace(/[._]/g, " ")} ${liveEntityOf(hass, id)?.attributes?.friendly_name ?? ""}`, OPENS)), picked: false };
   // A car's lock is in no room of the house.
   if (face.id === "alldoors") return { ids: liveRoleFound(role, places).filter((id) => liveAreaOf(hass, id) !== undefined), picked: false };
   if (role.role === "scenes") return { ids: ownScenes(liveRoleFound(role, places), places.area), picked: false };
   const own = role.role === "temperature" && role.find.includes("area") ? { area: places.area?.filter((entity) => !liveIsOfThing(entity)) } : places;
   return { ids: liveRoleFound(role, own), picked: false };
 }
+
+/** What opens something, by name (`_OPENS` in live_pages_more.py). */
+const OPENS = ["unlock", "open", "garage", "gate", "door", "lock", "disarm", "alarm"];
 
 const WHOLE_HOME = /^(whole (home|house)|entire (home|house)|all rooms) /i;
 

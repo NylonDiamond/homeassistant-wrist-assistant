@@ -1490,7 +1490,7 @@
       ],
       "lacks": [
         {"what": "Whether 100 is out or in: makers do not agree", "instead": "The option Full is"},
-        {"what": "An awning that only opens and closes", "instead": "No slide; out, stop and in buttons"}
+        {"what": "An awning that only opens and closes", "instead": "No slide; in, stop and out buttons"}
       ],
       "example": {
         "entityId": "cover.patio_awning",

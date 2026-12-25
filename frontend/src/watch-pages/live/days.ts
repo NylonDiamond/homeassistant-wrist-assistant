@@ -61,7 +61,10 @@ const count: LiveStill = (t) => {
   const n = t.sample ? 5 : numberOf(t.entity);
   const of = clamp(Math.round(Number(t.option("of")) || 8), 1, 12);
   const given = t.option("name");
-  const name = t.own ?? (typeof given === "string" && given.trim() !== "" ? given.trim() : t.sample ? "Water" : t.name);
+  // A new tile has the kind's name on it, which nobody gave: the option's goes
+  // before it, as in the app, where the count goes by the name that is shown.
+  const own = t.own === t.face.name ? undefined : t.own;
+  const name = own ?? (typeof given === "string" && given.trim() !== "" ? given.trim() : t.sample && t.own === undefined ? "Water" : t.name);
   const look = String(t.option("look") ?? "glass");
   const icon = LOOKS[look];
   const pad = w ? 10 : 14;

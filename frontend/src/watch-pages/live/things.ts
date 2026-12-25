@@ -162,7 +162,7 @@ const petfeeder: LiveStill = (t) => {
   const gone = !t.sample && (feed === undefined ? isGone(meals) : feed.state === "unavailable");
   const of = Math.round(Number(t.option("of")) || 3);
   const given = t.option("name");
-  const name = t.own ?? (typeof given === "string" && given.trim() !== "" ? given.trim() : t.sample ? "Cat Food" : bareName(t.name, FEED_WORDS));
+  const name = (t.own === t.face.name ? undefined : t.own) ?? (typeof given === "string" && given.trim() !== "" ? given.trim() : t.sample ? "Cat Food" : bareName(t.name, FEED_WORDS));
   const said = gone ? { words: "Offline", short: "Offline" } : t.sample ? { words: `2 of ${of} meals`, short: `2 of ${of}` } : mealsOf(meals, t.role("last")[0], of);
   const px = b.w - (w ? 20 : 28);
   const key = !w && (t.sample || feed !== undefined);
