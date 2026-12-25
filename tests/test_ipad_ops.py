@@ -249,7 +249,7 @@ def test_an_ipads_page_on_an_iphone_and_a_watch_is_their_own_kind(pad) -> None:
 
 def test_tiles_for_an_ipads_page_are_an_iphones(pad, monkeypatch) -> None:
     asked = []
-    monkeypatch.setattr(pad.ops, "make_tiles", lambda _h, _ids, _new, _page, live, _faces: asked.append(live) or [])
+    monkeypatch.setattr(pad.ops, "make_tiles", lambda _h, _ids, _new, _page, live, _faces, _looks: asked.append(live) or [])
     for live in ("ipad", "iphone", "watch"):
         _ok(pad, "page_tiles_make", entity_ids=["light.a"], live=live)
     assert asked == ["iphone", "iphone", "watch"]

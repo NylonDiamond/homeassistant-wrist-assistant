@@ -12,7 +12,8 @@ ending now, cancelling, the refusals (domain, minutes, end, unknown entity,
 rights, no timer), the snapshot the delta reply carries, the ends of
 locks, covers, valves and vacuums and when they act now, At a time (``until``
 and ``at``), a listener on every
-change, and a restart that schedules each timer again from disk.
+change, the end of a siren and of a player (also one that goes softer first), a
+button or a script at a time and never one that opens, and a restart that schedules each timer again from disk.
 """
 
 from __future__ import annotations
@@ -44,6 +45,9 @@ SERVICE_STATES = {
     "open_valve": "open",
     "return_to_base": "docked",
     "start": "cleaning",
+    "media_stop": "idle",
+    "media_pause": "paused",
+    "press": "2027-01-15T08:00:00+00:00",
 }
 
 
@@ -102,6 +106,11 @@ class FakeHooks:
         self.data_calls: list[tuple[str, str, dict[str, Any], str | None]] = []
         # The service names whose boost call fails.
         self.fail_services: set[str] = set()
+        # What may open or unlock.
+        self.opening: set[str] = set()
+
+    def opens(self, entity_id: str) -> bool:
+        return entity_id in self.opening
 
     def now(self) -> float:
         return self.t
@@ -988,3 +997,193 @@ def test_a_boost_survives_a_restart(env):
     assert env.timers.snapshot()[entity]["back"] == {"temperature": 66.0}
     env.hooks.run_due(NOW + 3600)
     assert env.hooks.attrs[entity]["temperature"] == 66.0
+
+
+# ── a siren, a player, a button and a script ─────────────────────────
+
+STOP, PAUSE, VOLUME, TURN_OFF = 4096, 1, 4, 256
+PLAYER = "media_player.bedroom"
+
+
+def _note(env, entity: str, state: str, before: str | None = None) -> None:
+    env.hooks.states[entity], before = state, before or env.hooks.states.get(entity)
+    asyncio.run(env.timers.async_note_state(entity, state, before))
+
+
+def _player(env, features: int = STOP | PAUSE | VOLUME | TURN_OFF, state: str = "playing", **attrs) -> None:
+    env.hooks.states[PLAYER] = state
+    env.hooks.attrs[PLAYER] = {"supported_features": features, **attrs}
+
+
+def _reasons(env) -> list[str]:
+    return [event["reason"] for event in env.hooks.events]
+
+
+def test_a_siren_only_ever_goes_off(env):
+    env.hooks.states["siren.hall"] = "off"
+    env.start("siren.hall", 10, "off")
+    assert env.hooks.calls == []
+    env.refused(lambda: env.start("siren.hall", 10, "on"), "invalid")
+    # Turned on right after its timer: that is what the timer is for.
+    env.hooks.t = NOW + 5
+    _note(env, "siren.hall", "on")
+    env.hooks.run_due(NOW + 600)
+    assert env.hooks.calls == [("siren.hall", "turn_off", "u1")]
+
+
+@pytest.mark.parametrize(
+    ("features", "service"),
+    [(STOP | PAUSE | TURN_OFF, "media_stop"), (PAUSE | TURN_OFF, "media_pause"), (TURN_OFF, "turn_off")],
+)
+def test_a_player_is_stopped_else_paused_else_turned_off(env, features, service):
+    _player(env, features)
+    env.start(PLAYER, 30, "off")
+    assert env.hooks.calls == []
+    env.hooks.run_due(NOW + 1800)
+    assert env.hooks.calls == [(PLAYER, service, "u1")]
+
+
+def test_a_player_that_cannot_be_stopped_takes_no_timer(env):
+    _player(env, VOLUME)
+    env.refused(lambda: env.start(PLAYER, 30, "off"), "invalid")
+
+
+def test_what_something_else_started_later_plays_on(env):
+    # The doorbell in the night: the timer was set on a player at rest.
+    _player(env, state="off")
+    env.start(PLAYER, 30, "off")
+    env.hooks.t = NOW + 600
+    _note(env, PLAYER, "playing")
+    env.hooks.run_due(NOW + 1800)
+    assert env.hooks.calls == [] and _reasons(env) == ["changed"]
+    # And one that was stopped by hand, then something new began.
+    env.hooks.t = NOW
+    env.start(PLAYER, 30, "off")
+    _note(env, PLAYER, "paused")
+    _note(env, PLAYER, "playing")
+    env.hooks.run_due(NOW + 1800)
+    assert env.hooks.calls == [] and env.timers.snapshot() == {}
+
+
+def test_a_player_paused_before_its_end_has_no_timer_any_more(env):
+    _player(env)
+    env.start(PLAYER, 30, "off")
+    env.hooks.t = NOW + 600
+    _note(env, PLAYER, "paused")
+    assert env.timers.snapshot() == {} and _reasons(env) == ["already_there"]
+    # It goes on later: nothing stops it.
+    _note(env, PLAYER, "playing")
+    env.hooks.run_due(NOW + 1800)
+    assert env.hooks.calls == []
+
+
+def test_a_player_is_idle_between_two_songs(env):
+    _player(env)
+    env.start(PLAYER, 30, "off")
+    env.hooks.t = NOW + 100
+    _note(env, PLAYER, "idle")
+    env.hooks.t = NOW + 103
+    _note(env, PLAYER, "playing")
+    env.hooks.run_due(NOW + 120)
+    assert PLAYER in env.timers.snapshot()
+    _note(env, PLAYER, "idle")
+    env.hooks.run_due(NOW + 129)
+    assert PLAYER in env.timers.snapshot()
+    env.hooks.run_due(NOW + 130)
+    assert env.timers.snapshot() == {} and _reasons(env) == ["already_there"]
+
+
+def _walk_to(env, end: float) -> list[float]:
+    """The clock second by second, and the volumes sent."""
+    while env.hooks.t < end:
+        env.hooks.run_due(env.hooks.t + 1)
+    return [call[2]["volume_level"] for call in env.hooks.data_calls]
+
+
+def test_a_softer_end_goes_down_and_gives_the_volume_back(env):
+    _player(env, volume_level=0.5)
+    env.start(PLAYER, 10, "off", softer=True)
+    env.hooks.run_due(NOW + 479)
+    assert env.hooks.data_calls == []
+    sent = _walk_to(env, NOW + 600)
+    assert sent == sorted(sent, reverse=True) and 0.05 <= sent[-1] < 0.1 and len(sent) >= 10
+    assert env.hooks.calls == [(PLAYER, "media_stop", "u1")]
+    assert _walk_to(env, NOW + 604)[-1] == 0.5
+
+
+def test_a_volume_somebody_set_meanwhile_stays(env):
+    _player(env, volume_level=0.5)
+    env.start(PLAYER, 10, "off", softer=True)
+    env.hooks.t = NOW + 479
+    _walk_to(env, NOW + 500)
+    env.hooks.attrs[PLAYER]["volume_level"] = 0.8
+    before = len(env.hooks.data_calls)
+    _walk_to(env, NOW + 610)
+    assert len(env.hooks.data_calls) == before and env.hooks.calls == [(PLAYER, "media_stop", "u1")]
+    assert env.hooks.attrs[PLAYER]["volume_level"] == 0.8
+
+
+def test_a_softer_end_survives_a_restart(env):
+    _player(env, volume_level=0.5)
+    env.start(PLAYER, 10, "off", softer=True)
+    env.hooks.t = NOW + 479
+    _walk_to(env, NOW + 550)
+    env.hooks.scheduled.clear()
+    env.timers = env.new_timers()
+    assert _walk_to(env, NOW + 604)[-1] == 0.5 and env.hooks.calls == [(PLAYER, "media_stop", "u1")]
+
+
+def test_a_longer_time_gives_the_volume_back_now(env):
+    _player(env, volume_level=0.5)
+    env.start(PLAYER, 10, "off", softer=True)
+    env.hooks.t = NOW + 479
+    _walk_to(env, NOW + 550)
+    env.change(PLAYER, minutes=30)
+    assert _walk_to(env, NOW + 551)[-1] == 0.5
+
+
+@pytest.mark.parametrize(
+    ("entity", "end", "service"),
+    [("button.feeder", "press", "press"), ("input_button.feed", "press", "press"), ("script.coffee", "run", "turn_on")],
+)
+def test_a_button_and_a_script_at_a_time(env, entity, end, service):
+    env.hooks.states[entity] = "off" if end == "run" else "unknown"
+    env.refused(lambda: env.start(entity, 30, end), "invalid")
+    assert env.start(entity, None, end, until=NOW + 3600) == int(NOW + 3600)
+    assert env.hooks.calls == []
+    env.refused(lambda: env.change(entity, minutes=5), "invalid")
+    env.change(entity, until=NOW + 7200)
+    env.hooks.run_due(NOW + 3600)
+    assert env.hooks.calls == []
+    env.hooks.run_due(NOW + 7200)
+    assert env.hooks.calls == [(entity, service, "u1")] and _reasons(env) == ["time_up"]
+
+
+def test_nothing_that_opens_is_ever_planned(env):
+    env.hooks.states |= {"button.gate": "unknown", "script.come_home": "off"}
+    env.hooks.opening = {"button.gate", "script.come_home"}
+    env.refused(lambda: env.start("button.gate", None, "press", until=NOW + 3600), "invalid")
+    env.refused(lambda: env.start("script.come_home", None, "run", until="morning"), "invalid")
+    assert env.timers.snapshot() == {} and env.hooks.scheduled == {}
+
+
+def test_a_script_that_opens_by_now_does_not_run(env):
+    env.hooks.states["script.night"] = "off"
+    env.start("script.night", None, "run", until=NOW + 3600)
+    env.hooks.opening = {"script.night"}
+    env.hooks.run_due(NOW + 3600)
+    assert env.hooks.calls == [] and _reasons(env) == ["failed"] and env.timers.snapshot() == {}
+
+
+def test_a_button_pressed_by_hand_is_not_pressed_again(env):
+    env.hooks.states |= {"button.feeder": "2027-01-14T08:00:00+00:00", "script.coffee": "off"}
+    env.start("button.feeder", None, "press", until=NOW + 3600)
+    env.start("script.coffee", None, "run", until=NOW + 3600)
+    # Away and back again is no press.
+    _note(env, "button.feeder", "unavailable")
+    _note(env, "button.feeder", "2027-01-14T08:00:00+00:00")
+    assert set(env.timers.snapshot()) == {"button.feeder", "script.coffee"}
+    _note(env, "button.feeder", "2027-01-15T07:00:00+00:00")
+    _note(env, "script.coffee", "on")
+    env.hooks.run_due(NOW + 3600)
+    assert env.hooks.calls == [] and _reasons(env) == ["already_there"] * 2

@@ -60,7 +60,8 @@ def test_the_mocks_house_gives_the_mocks_page(lib, name: str) -> None:  # noqa: 
 def test_the_six_have_a_layout_and_the_three_new_ones_words(lib) -> None:  # noqa: F811
     pad = lib.pad
     assert list(pad.PAD_LAYOUTS) == list(_MOCKS)
-    assert not pad.PAD_PAGES.keys() & lib.tiles.PAGES.keys(), "one that is in the table now goes out of PAD_PAGES"
+    # The iPhone's own Living Room came later, with another layout and other words.
+    assert pad.PAD_PAGES.keys() & lib.tiles.PAGES.keys() == {"living"}
     assert pad.PAD_LAYOUTS.keys() <= {*pad.PAD_PAGES, *lib.tiles.PAGES}
     words = json.dumps([pad.PAD_PAGES, pad.PAD_FACES], ensure_ascii=False)
     assert not any(dash in words for dash in ("\u2013", "\u2014", " - "))
@@ -108,7 +109,7 @@ def test_any_number_of_cameras(lib, count: int) -> None:  # noqa: F811
         assert _faults(lib, home, page, "ipad") == [], bool(more)
         shown = [tile for tile in page["items"] if _face(lib, home, tile) == "camera"]
         assert len(shown) == min(count, 9)
-        seen = [one for tile in shown for one in (tile["entityId"], *tile["live"].get("with", {}).get("cameras", ())) if one.startswith("camera.")]
+        seen = [one for tile in shown for one in (tile["entityId"], *tile.get("live", {}).get("with", {}).get("cameras", ())) if one.startswith("camera.")]
         assert sorted(seen) == [f"camera.c{n:02}" for n in range(count)], "every camera is there once"
         if more:
             assert _place(shown[0])[0] == 0 and max(row + rows for _, row, _, rows in map(_place, page["items"])) == 21
@@ -170,7 +171,7 @@ def test_the_choices_of_an_ipad(lib) -> None:  # noqa: F811
     choices = lib.pad.pad_choices(home, home_map=HOME_MAP)
     kinds = [page["kind"] for page in choices]
     assert kinds[:4] == ["home", "house", "cameras", "living"]
-    assert [page for page in choices if page["kind"] not in lib.pad.PAD_PAGES] == lib.pages.page_choices(home)
+    assert [page for page in choices if page["kind"] not in lib.pad.PAD_PAGES] == [page for page in lib.pages.page_choices(home) if page["kind"] != "living"]
     assert all(page["ready"] for page in choices[:4])
     assert {page["kind"] for page in lib.pad.pad_choices(home, newer=False)}.isdisjoint(lib.pages.NEWER_PAGE_IDS)
     bare = {page["kind"]: page for page in lib.pad.pad_choices(_of(lib))}
@@ -247,7 +248,7 @@ def test_the_page_is_built_and_chosen_for_an_ipad(lib) -> None:  # noqa: F811
 
     hass.async_add_executor_job = job
     ask = lambda *more: [page["kind"] for page in asyncio.run(lib.ready.async_ready_choices(hass, *more))["pages"]]
-    assert ask() == list(lib.tiles.PAGES) and ask(True, "ipad")[:4] == ["home", "house", "cameras", "living"]
+    assert ask() == list(lib.tiles.PAGES) and ask(True, None, "ipad")[:4] == ["home", "house", "cameras", "living"]
     # A map that could not be read, and none at all.
     maps.available = False
     assert refused("house") == "empty"

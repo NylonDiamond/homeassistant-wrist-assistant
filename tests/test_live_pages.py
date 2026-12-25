@@ -22,6 +22,7 @@ from typing import Any
 import pytest
 import test_home_map_page_add as base
 from live_home_more_rows import MORE_AREAS, full_home
+from live_home_pages_rows import PAGE_AREAS, PAGE_ENERGY, pages_home
 from live_home_rows import AREAS, DIM, ENERGY, FLOORS, THINGS, mock_home, thing
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -42,11 +43,14 @@ def lib():
     with base._loaded():
         for name in ("starter_page", "new_tile", "ready_page"):
             base._load(name)
-        tiles, home, _maker, more, pages, fill, pad = (
+        tiles, home, _maker, more, looks, pages, fill, pad = (
             base._load(name)
-            for name in ("live_tiles", "live_home", "live_page_maker", "live_pages_more", "live_pages", "pad_fill", "live_pages_pad")
+            for name in (
+                "live_tiles", "live_home", "live_page_maker", "live_pages_more", "live_pages_looks",
+                "live_pages", "pad_fill", "live_pages_pad",
+            )
         )
-        yield types.SimpleNamespace(tiles=tiles, home=home, pages=pages, more=more, fill=fill, pad=pad, ready=__import__("sys").modules[f"{base._PKG}.ready_page"])
+        yield types.SimpleNamespace(tiles=tiles, home=home, pages=pages, more=more, looks=looks, fill=fill, pad=pad, ready=__import__("sys").modules[f"{base._PKG}.ready_page"])
 
 
 def _ids():
@@ -215,7 +219,7 @@ def test_the_table_is_the_panels_byte_for_byte() -> None:
 
 def test_every_page_of_the_table_has_a_layout_and_words(lib) -> None:
     assert list(lib.pages._LAYOUTS) == list(lib.pages._WHY) == list(lib.tiles.PAGES)
-    assert sorted(_NAMES) == sorted(list(lib.tiles.PAGES)[: len(_NAMES)]), "the ten after them: test_live_pages_more.py"
+    assert sorted(_NAMES) == sorted(list(lib.tiles.PAGES)[: len(_NAMES)]), "those after them: test_live_pages_more.py and test_live_pages_looks.py"
     assert not any(dash in words for words in lib.pages._WHY.values() for dash in ("\u2013", "\u2014"))
 
 
@@ -439,8 +443,13 @@ def test_a_room_page_is_live_only_for_a_device_that_draws_it(lib, monkeypatch) -
     picked = build("tv", live=True, entity_ids=["media_player.bedroom_tv"], device_kind="watch")
     assert picked["items"][0]["entityId"] == "media_player.bedroom_tv"
     assert build("party", live=True, newer=True)["items"]
+    assert build("storm", live=True, newer=True, looks=True)["items"]
+    neon = build("style", live=True, newer=True, looks=True, entity_ids=["neon"])
+    assert (neon["dress"], neon["name"]) == ("neon", "Neon")
     for kind, more, code in (
-        ("home", {}, "app_too_old"), ("party", {"live": True}, "app_too_old"), ("party", {"newer": True}, "app_too_old"), ("attic", {"live": True}, "invalid"), (["home"], {"live": True}, "invalid"),
+        ("home", {}, "app_too_old"), ("party", {"live": True}, "app_too_old"), ("party", {"newer": True}, "app_too_old"),
+        ("storm", {"live": True, "newer": True}, "app_too_old"), ("style", {"live": True, "newer": True}, "app_too_old"),
+        ("storm", {"looks": True}, "app_too_old"), ("attic", {"live": True}, "invalid"), (["home"], {"live": True}, "invalid"),
         ("room", {"live": True, "area_id": "attic"}, "unknown_room"),
     ):
         with pytest.raises(lib.ready.ReadyPageError) as err:
@@ -456,7 +465,11 @@ def test_a_room_page_is_live_only_for_a_device_that_draws_it(lib, monkeypatch) -
     choices = asyncio.run(lib.ready.async_ready_choices(hass))
     assert len(loop) == 1, "laid out beside the event loop"
     older = asyncio.run(lib.ready.async_ready_choices(hass, False))["pages"]
-    assert older == [page for page in choices["pages"] if page["kind"] in _NAMES], "the ten newer ones are left out"
+    assert older == [page for page in choices["pages"] if page["kind"] in _NAMES], "the ten and the nineteen newer ones are left out"
+    assert [page["kind"] for page in choices["pages"]] == list(lib.tiles.PAGES), "the panel gets all"
+    kinds = lambda *said: [page["kind"] for page in asyncio.run(lib.ready.async_ready_choices(hass, *said))["pages"]]
+    # Who asks for a device and does not say that it draws the later looks.
+    assert kinds(True) == kinds(True, False) == list(lib.tiles.PAGES)[:23] and kinds(True, True) == list(lib.tiles.PAGES)
     assert all(page["ready"] for page in choices["pages"] if page["kind"] in _NAMES) and choices["rooms"]
     # Energy that is not there yet, as in the first moments of a start.
     hass.data = {}
@@ -480,7 +493,10 @@ def test_which_pages_a_home_can_fill_and_what_is_asked(lib) -> None:
             {"id": "media_player.bedroom_tv", "name": "Bedroom TV"},
         ],
     }
-    assert [kind for kind, page in pages.items() if "ask" in page] == ["tv", "office", "nursery", "guests"], "one of a kind is not asked about"
+    assert [kind for kind, page in pages.items() if "ask" in page] == [
+        "tv", "office", "nursery", "guests",
+        "bathroom", "bedroom", "living", "hallway", "movie", "workout", "nightstand", "big", "kids", "style",
+    ], "one of a kind is not asked about"
     empty = lib.pages.page_choices(_of(lib))
     assert not any(page["ready"] for page in empty) and all(page["why"] for page in empty)
     assert next(page for page in empty if page["kind"] == "security")["why"] == "No locks or door sensors yet"
@@ -504,10 +520,12 @@ def test_two_bedrooms_are_asked_about_the_main_one_first(lib) -> None:
 
 
 def _check_every_page(lib, home) -> dict[tuple[str, str], dict[str, Any]]:
-    ready = {page["kind"]: page["ready"] for page in lib.pad.pad_choices(home, home_map=HOME_MAP)}
+    of = lambda choices: {page["kind"]: page["ready"] for page in choices}
+    phone, pad = of(lib.pages.page_choices(home)), of(lib.pad.pad_choices(home, home_map=HOME_MAP))
     out = {}
-    for name in (*lib.tiles.PAGES, *lib.pad.PAD_PAGES):
-        for kind in ("ipad",) if name in lib.pad.PAD_PAGES else (*KINDS, "ipad"):
+    for name in dict.fromkeys((*lib.tiles.PAGES, *lib.pad.PAD_PAGES)):
+        for kind in (*KINDS, "ipad") if name in phone else ("ipad",):
+            ready = pad if kind == "ipad" else phone
             page = _page(lib, home, name, kind)
             assert _faults(lib, home, page, kind) == [], (name, kind)
             assert page["items"] or not ready[name], f"{name} is offered to a {kind} and has nothing"
@@ -533,7 +551,10 @@ def test_a_small_home(lib) -> None:
     )
     pages = _check_every_page(lib, home)
     ready = [page["kind"] for page in lib.pages.page_choices(home) if page["ready"]]
-    assert ready == ["home", "security", "night", "lights", "morning", "now", "office", "nursery", "guests", "away"]
+    assert ready == [
+        "home", "security", "night", "lights", "morning", "now", "office", "nursery", "guests", "away",
+        "bathroom", "bedroom", "living", "hallway", "game", "workout", "holidays", "nightstand", "big", "kids", "storm", "style",
+    ]
     # The weather and the map side by side, then two rooms as wide as the page.
     assert [_place(tile) for tile in pages["home", "iphone"]["items"][:4]] == [
         (0, 0, 6, 4), (6, 0, 6, 4), (0, 4, 12, 5), (0, 9, 12, 5),
@@ -744,11 +765,14 @@ def test_a_home_with_odd_data(lib) -> None:
 
 def test_the_fixture_is_what_this_code_makes(lib) -> None:
     """The thirteen from the first mocks' house, the ten after them from the
-    second's, which is that one with more in it. The states and the choices
-    are the second's."""
+    second's and the nineteen after those from the third's, each of which is
+    the one before with more in it. The states and the choices are the last's."""
     home = _home(lib)
     rows, states = full_home()
     more = _home(lib, rows, states, MORE_AREAS)
+    rows, states = pages_home()
+    last = _home(lib, rows, states, PAGE_AREAS, energy=PAGE_ENERGY)
+    homes = {**dict.fromkeys(lib.tiles.PAGES, last), **dict.fromkeys(lib.more.MORE_LAYOUTS, more), **dict.fromkeys(_NAMES, home)}
     make = _ids()
     given: dict[str, Any] = {
         "states": {
@@ -761,9 +785,9 @@ def test_the_fixture_is_what_this_code_makes(lib) -> None:
             }
             for row in rows
         },
-        "choices": lib.pages.page_choices(more),
+        "choices": lib.pages.page_choices(last),
         "pages": {
-            name: {kind: lib.pages.live_page(home if name in _NAMES else more, name, make(), make, kind) for kind in KINDS}
+            name: {kind: lib.pages.live_page(homes[name], name, make(), make, kind) for kind in KINDS}
             for name in lib.tiles.PAGES
         },
         "rooms": {
@@ -776,11 +800,11 @@ def test_the_fixture_is_what_this_code_makes(lib) -> None:
     }
     # After the others, so that these keep their ids.
     for name, page in given["pages"].items():
-        page["ipad"] = lib.pad.pad_page(home if name in _NAMES else more, name, make(), make)
+        page["ipad"] = lib.pad.pad_page(homes[name], name, make(), make)
     for page in given["rooms"].values():
         page["ipad"] = lib.pad.filled(page["iphone"])
-    given["pad_pages"] = {name: {"ipad": lib.pad.pad_page(more, name, make(), make, home_map=HOME_MAP)} for name in lib.pad.PAD_PAGES}
-    given["pad_choices"] = lib.pad.pad_choices(more, home_map=HOME_MAP)
+    given["pad_pages"] = {name: {"ipad": lib.pad.pad_page(last, name, make(), make, home_map=HOME_MAP)} for name in lib.pad.PAD_PAGES}
+    given["pad_choices"] = lib.pad.pad_choices(last, home_map=HOME_MAP)
     # A line for each page and each thing, so a change shows where it is.
     line = lambda value: json.dumps(value, sort_keys=True, ensure_ascii=False)
     parts = {

@@ -16,7 +16,7 @@ export type LiveDevice = "iphone" | "watch";
 /** Columns by rows. */
 export type LiveSize = readonly [number, number];
 /** Where a role is looked for when the person picked nothing. */
-export type LiveFind = "device" | "area" | "home" | "energy" | "ask";
+export type LiveFind = "members" | "device" | "area" | "home" | "energy" | "ask";
 
 /** One kind of entity a face is for, or `none`: a tile with a `live.` id. */
 export interface LiveFit {
@@ -33,6 +33,12 @@ export interface LiveFit {
   modes?: string[];
   /** An attribute that is true (`has_date`). */
   has?: string;
+  /** An attribute that lists one of these (`hvac_modes`). */
+  lists?: Record<string, string[]>;
+  /** Its number is in one of these units. */
+  units?: string[];
+  /** A group that says what is in it. */
+  group?: true;
   first?: true;
 }
 
@@ -109,17 +115,24 @@ export interface LiveAxis {
   when?: string;
 }
 
+/** The kinds of look, for the picker's chips. */
+export const LIVE_FEELS = ["clear", "real", "fun", "scenic", "numbers"] as const;
+export type LiveFeel = (typeof LIVE_FEELS)[number];
+
+/** What the panel reads of a face. The table says more (`mock`, `code`,
+ * `hold`, `gives`, `lacks`, `note`), which the bundle leaves out
+ * (`build.mjs`). */
 export interface LiveFace {
   id: string;
   board: number | null;
-  /** The drawing's name and number in the newer mocks. */
-  mock?: string;
-  code?: string;
   name: string;
   for: string;
   icon: string;
   color: string;
   colors?: Record<string, string>;
+  feel: LiveFeel;
+  /** Month and day, then month and day: offered only between them. */
+  season?: [number, number, number, number];
   partOf?: string;
   fits: LiveFit[];
   with: LiveRole[];
@@ -128,11 +141,8 @@ export interface LiveFace {
   y: LiveAxis | null;
   x: LiveAxis | null;
   tap: string;
-  hold: string;
-  gives: string[];
-  lacks: { what: string; instead: string }[];
+  /** For the tests and the harness alone: the bundle leaves it out too. */
   example: JsonObject;
-  note?: string;
 }
 
 export interface LivePageFit {
@@ -214,6 +224,12 @@ function hasFeatures(entity: LiveEntity, bits: number): boolean {
   return typeof raw === "number" && (raw & bits) === bits;
 }
 
+/** The texts of a list among the attributes; none where there is no list. */
+function attributeList(entity: LiveEntity, key: string): string[] {
+  const own = entity.attributes?.[key];
+  return Array.isArray(own) ? own.filter((one): one is string => typeof one === "string") : [];
+}
+
 function hasColorMode(entity: LiveEntity, modes: readonly string[]): boolean {
   const own = entity.attributes?.supported_color_modes;
   return Array.isArray(own) && own.some((mode) => modes.includes(mode as string));
@@ -251,6 +267,9 @@ function fitHolds(fit: LiveFit, entity: LiveEntity, roles: ReadonlySet<string>):
   if (fit.words && !liveHasWord(nameText(entity), fit.words)) return false;
   if (fit.modes && !hasColorMode(entity, fit.modes)) return false;
   if (fit.has !== undefined && entity.attributes?.[fit.has] !== true) return false;
+  if (fit.lists && !Object.entries(fit.lists).every(([key, values]) => attributeList(entity, key).some((one) => values.includes(one)))) return false;
+  if (fit.units && !fit.units.includes(entity.attributes?.unit_of_measurement as string)) return false;
+  if (fit.group && attributeList(entity, "entity_id").length === 0) return false;
   return !fit.roles || fit.roles.every((role) => roles.has(role));
 }
 
@@ -268,7 +287,28 @@ export function liveFirstFace(entity: LiveEntity, found: Iterable<string> = []):
   return LIVE_FACES.find((face) => face.fits.some((fit) => fit.first === true && fitHolds(fit, entity, roles)));
 }
 
-/** Every face for the entity, its first one in front. */
+/** Month and day as one number, in the home's own time zone. */
+function dayOf(now: Date, timeZone: string | undefined): number {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", { month: "numeric", day: "numeric", ...(timeZone === undefined ? {} : { timeZone }) }).formatToParts(now);
+    const of = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+    return of("month") * 100 + of("day");
+  } catch {
+    // A zone this browser does not know.
+    return (now.getMonth() + 1) * 100 + now.getDate();
+  }
+}
+
+/** Whether the face is offered today. One that is on a tile stays all year. */
+export function liveInSeason(face: LiveFace, timeZone?: string, now = new Date()): boolean {
+  if (face.season === undefined) return true;
+  const [fromMonth, fromDay, toMonth, toDay] = face.season;
+  const day = dayOf(now, timeZone), from = fromMonth * 100 + fromDay, to = toMonth * 100 + toDay;
+  // Over New Year the last day stands before the first.
+  return from <= to ? day >= from && day <= to : day >= from || day <= to;
+}
+
+/** Every face for the entity, its first one in front, whatever the season. */
 export function liveFacesFor(entity: LiveEntity, found: Iterable<string> = []): LiveFace[] {
   const roles = new Set(found);
   const first = liveFirstFace(entity, roles);
@@ -332,16 +372,30 @@ export function liveTileFace(tile: WatchPageTile, entity?: LiveEntity): LiveFace
   return liveFace(named)?.fits.some((fit) => (fit.none ? isLiveEntityId(entityId) : fit.domains!.includes(tileKind(entityId)))) ? liveFace(named) : undefined;
 }
 
+/** The first board of the later looks: apps from build 7 draw them. */
+const LOOKS_FROM = 41;
+
+/** Whether the face is one of the later looks (`looksFor`, version.ts). */
+export function liveIsLook(face: LiveFace): boolean {
+  return (face.board ?? 0) >= LOOKS_FROM;
+}
+
 /** The faces the tile may be drawn as, by its entity id alone: the one it
  * stores, or every first face of its kind, since a cover, a temperature or a TV
- * is told by its device class. */
+ * is told by its device class. A later look is among them only when its words
+ * are in the id (a moon) or the kind has no other: else every sensor would get
+ * the room a moon needs. */
 export function liveTileFaces(tile: WatchPageTile): LiveFace[] {
   if (!isLiveTile(tile) || readLive(tile).face !== undefined) {
     const face = liveTileFace(tile);
     return face === undefined ? [] : [face];
   }
-  const kind = tileKind(tileEntityId(tile));
-  return LIVE_FACES.filter((one) => one.fits.some((fit) => fit.first === true && fit.domains?.includes(kind) === true));
+  const entityId = tileEntityId(tile), kind = tileKind(entityId);
+  const found = LIVE_FACES.flatMap((face) => face.fits
+    .filter((fit) => fit.first === true && fit.domains?.includes(kind) === true && (fit.words === undefined || liveHasWord(entityId, fit.words)))
+    .map((fit) => ({ face, named: fit.words !== undefined })));
+  const older = found.some(({ face }) => !liveIsLook(face));
+  return [...new Set(found.filter(({ face, named }) => named || !older || !liveIsLook(face)).map(({ face }) => face))];
 }
 
 // ── roles ────────────────────────────────────────────────────────────────
@@ -397,6 +451,12 @@ const CLASSED: ReadonlySet<string> = new Set(["sensor", "binary_sensor", "cover"
 export function liveRoleFound(role: LiveRole, places: Partial<Record<LiveFind, readonly LiveEntity[]>>, own?: LiveEntity): string[] {
   for (const place of role.find) {
     if (place === "ask") continue;
+    // A group names what is in it: no word and no class is asked of these.
+    if (place === "members") {
+      const members = own === undefined ? [] : attributeList(own, "entity_id").filter((id) => role.domains.includes(tileKind(id)));
+      if (members.length > 0) return role.many ? members : members.slice(0, 1);
+      continue;
+    }
     const fits = (places[place] ?? [])
       .filter((entity) => !liveIsApart(role, own, entity))
       .map((entity) => ({ id: entity.entity_id, score: roleScore(role, entity), kind: role.many ? 0 : role.domains.indexOf(tileKind(entity.entity_id)), name: nameText(entity) }))
@@ -471,15 +531,27 @@ export function liveIsThing(entity: LiveEntity): boolean {
   return liveHasWord(nameText(entity), THING_WORDS);
 }
 
+/** The roles that say what a tile with no entity is about: what the price tile
+ * starts, whose pills the lids are. */
+const ABOUT = ["start", "taken"];
+function liveAbout(face: LiveFace, tile: WatchPageTile, of?: (role: string) => readonly LiveEntity[]): LiveEntity | undefined {
+  const role = isLiveEntityId(tileEntityId(tile)) ? ABOUT.find((name) => liveRole(face, name) !== undefined) : undefined;
+  if (role === undefined) return undefined;
+  const id = readLive(tile).with[role]?.[0];
+  return of?.(role)[0] ?? (id === undefined ? undefined : { entity_id: id });
+}
+
 /** The option's value on the tile: the stored one, else the default, and for
- * an `auto` one what the entity says. Undefined: nothing says. */
-export function liveOptionValue(face: LiveFace, tile: WatchPageTile, key: string, entity?: LiveEntity): LiveValue | undefined {
+ * an `auto` one what the entity says. A tile with no entity is told by the one
+ * it is about (`of`, what fills a role), where a choice goes by it: the washer
+ * the price tile starts. Undefined: nothing says. */
+export function liveOptionValue(face: LiveFace, tile: WatchPageTile, key: string, entity?: LiveEntity, of?: (role: string) => readonly LiveEntity[]): LiveValue | undefined {
   const option = liveOption(face, key);
   if (option === undefined) return undefined;
   const stored = liveOptionAccepts(option, readLive(tile).set[key]);
   if (stored !== undefined) return stored;
   if (option.auto && option.kind === "choice") {
-    const own = entity ?? { entity_id: tileEntityId(tile) };
+    const own = entity ?? liveAbout(face, tile, of) ?? { entity_id: tileEntityId(tile) };
     const said = liveChoiceFor(option, own);
     // A fridge, an oven or a car is no room: a plain line until the person says
     // what it measures.

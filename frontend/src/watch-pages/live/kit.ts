@@ -9,8 +9,10 @@
 
 import { type SVGTemplateResult, type TemplateResult, css, html, nothing, svg } from "lit";
 import type { IconProvider } from "../../renderer.js";
+import type { LiveAnswers } from "../live-answers.js";
 import type { LiveEnergyNeed, LiveEnergySettings, LiveSlots } from "../live-energy.js";
 import type { LiveEntity, LiveFace, LiveValue } from "../live-tiles.js";
+import type { LivePlain } from "./dress/plain.js";
 
 /** The tile's room, in points and in cells. */
 export interface LiveBox {
@@ -34,7 +36,8 @@ export function liveBox(watch: boolean, w: number, h: number, cols: number, rows
 export interface LiveEnergyView {
   /** null: the home has none. undefined: still on their way. */
   settings: LiveEnergySettings | null | undefined;
-  /** Each meter's kWh by slot; undefined until they came. */
+  /** Each meter's kWh by slot; undefined until they came. What a drawing reads
+   * here is what the tile asks for: it needs no list of its own. */
   past: (need: LiveEnergyNeed) => ReadonlyMap<string, LiveSlots> | undefined;
   now: Date;
 }
@@ -57,6 +60,10 @@ export interface LiveDraw {
   role: (role: string) => LiveEntity[];
   /** An option's value: the picked one, else its default. */
   option: (key: string) => LiveValue | undefined;
+  /** The same only where a person chose it; undefined while it is automatic. */
+  chosen: (key: string) => LiveValue | undefined;
+  /** The color a person gave the tile, `#rrggbb`. */
+  color: string | undefined;
   /** Nothing of the home stands behind the tile: draw good samples. */
   sample: boolean;
   /** The name of an entity, short of the room it is in. */
@@ -65,6 +72,11 @@ export interface LiveDraw {
   areaName: (id: string) => string | undefined;
   /** The name of the room an entity is in. */
   roomOf: (entity: LiveEntity) => string | undefined;
+  /** The name of the device an entity is of. */
+  deviceOf: (entity: LiveEntity) => string | undefined;
+  /** What the home says beside its states; each undefined until it came, and
+   * where nobody can be asked. */
+  answers: LiveAnswers;
   /** Home Assistant's Energy settings and the past of its meters; undefined
    * where nobody can be asked. */
   energy?: LiveEnergyView | undefined;
@@ -94,6 +106,15 @@ export type LiveStill = (draw: LiveDraw) => LivePicture;
 export interface LiveFamily {
   stills: Readonly<Record<string, LiveStill>>;
   styles: string;
+  /** What a face shows in plain facts, for a whole style to draw
+   * (`dress/plain.ts`), where `dress/facts.ts` does not say it well by itself:
+   * that goes by the kind of thing on the tile. Undefined: the drawing stays,
+   * on the style's ground in its ink. */
+  plain?: Readonly<Record<string, (draw: LiveDraw) => LivePlain | undefined>>;
+  /** Faces that fill their tile with a picture of their own, a scene or an
+   * object: a style keeps it and puts its frame round it. The app's
+   * `isPicture`; more of them are in `dress/pictures.ts`. */
+  pictures?: readonly string[];
 }
 
 // ── parts ────────────────────────────────────────────────────────────────
@@ -106,6 +127,11 @@ export function kitSymbol(icons: IconProvider | undefined, name: string, size: n
   const inside: TemplateResult | SVGTemplateResult = glyph ?? svg`<circle cx=${size / 2} cy=${size / 2} r=${size / 5} fill="currentColor" fill-opacity=".6" />`;
   return html`<svg class="ic" width=${size} height=${size} viewBox=${`0 0 ${size} ${size}`} aria-hidden="true">${inside}</svg>`;
 }
+
+let ids = 0;
+/** An id no other drawing has, for a gradient or a clip: `const sky =
+ * artId("sky")`, then `fill=${`url(#${sky})`}`. */
+export const artId = (name: string): string => `${name}-${++ids}`;
 
 /** The sign on a fill's edge that says it slides up and down. */
 export const grip = html`<i class="grip"></i>`;

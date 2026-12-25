@@ -59,12 +59,13 @@ def test_the_table_is_the_panels_byte_for_byte() -> None:
 
 
 def test_the_table_has_every_look_and_page() -> None:
-    assert (len(lt.FACES), len(lt.PAGES)) == (91, 23)
+    assert (len(lt.FACES), len(lt.PAGES)) == (287, 42)
     # What a rule may say. A new word here needs a line in _fit_holds, in _score
     # and _shows, and in the panel and the apps.
     fits = {key for face in lt.FACES.values() for fit in face["fits"] for key in fit}
     assert fits == {
         "none", "domains", "classes", "noClass", "features", "numeric", "words", "roles", "modes", "has", "first",
+        "lists", "units", "group",
     }
     roles = {key for face in lt.FACES.values() for role in face["with"] for key in role}
     assert roles - {"role", "label", "what", "many", "needed", "find"} == {"domains", "classes", "words", "named", "not", "own", "all", "apart"}
@@ -133,7 +134,7 @@ def test_a_stored_face_goes_by_the_kind_alone() -> None:
     assert lt.tile_face(_live("1", OWN, {"face": "room"})) == "room"
     for tile in (
         _tile("1", "light.a"),
-        _live("1", "siren.a"),
+        _live("1", "text.a"),
         _live("1", "light.a", {"face": "room"}),
         _live("1", OWN, {"face": "from a newer app"}),
         _live("1", OWN),
@@ -327,7 +328,7 @@ def test_every_secret_is_words_a_person_types() -> None:
         for option in face["set"]:
             assert not option.get("secret") or option["kind"] == "text"
             # The save's own limit has room for the longest there may be.
-            assert option["kind"] != "text" or 0 < option["max"] <= 100
+            assert option["kind"] != "text" or 0 < option["max"] <= 200
 
 
 # ── the library ────────────────────────────────────────────────────────────
@@ -451,6 +452,7 @@ def hass(monkeypatch):
         "light.sofa": ("on", {"friendly_name": "Sofa"}),
         "switch.coffee": ("on", {}),
         "sensor.coffee_power": ("40", {"device_class": "power"}),
+        "text.door": ("hello", {}),
         "siren.hall": ("off", {}),
     }))
 
@@ -458,15 +460,27 @@ def hass(monkeypatch):
 def test_new_tiles_start_as_their_live_tile_when_asked(hass) -> None:
     plain = nt.make_tiles(hass, ["light.sofa"], _ids())[0]
     assert "tileControl" not in plain and (plain["colSpan"], plain["rowSpan"]) == (6, 4)
-    light, plug, siren = nt.make_tiles(hass, ["light.sofa", "switch.coffee", "siren.hall"], _ids(), live="iphone")
+    light, plug, text = nt.make_tiles(hass, ["light.sofa", "switch.coffee", "text.door"], _ids(), live="iphone")
     assert (light["tileControl"], light["colSpan"], light["rowSpan"]) == ("live", 4, 6)
     assert "live" not in light and light["customLabel"] == "Sofa"
     # Only the meter on its device makes it a plug, so the face is written.
     assert plug["live"] == {"face": "plug"}
-    assert "tileControl" not in siren
+    assert "tileControl" not in text
     watch = nt.make_tiles(hass, ["light.sofa"], _ids(), live="watch")[0]
     assert (watch["colSpan"], watch["rowSpan"]) == (6, 7)
     assert list(light) == sorted(light)
+
+
+def test_an_app_without_the_later_looks_is_never_given_one(hass) -> None:
+    [now] = nt.make_tiles(hass, ["siren.hall"], _ids(), live="watch")
+    [before] = nt.make_tiles(hass, ["siren.hall"], _ids(), live="watch", looks=False)
+    assert now["tileControl"] == "live" and "tileControl" not in before
+    [light] = nt.make_tiles(hass, ["light.sofa"], _ids(), live="watch", looks=False)
+    assert light["tileControl"] == "live"
+    asked = [{"face": "yeartree"}]
+    assert nt.make_tiles(hass, None, _ids(), live="watch", faces=asked)
+    with pytest.raises(nt.NewTileError, match="needs a newer app"):
+        nt.make_tiles(hass, None, _ids(), live="watch", faces=asked, looks=False)
 
 
 def test_a_switch_with_a_hidden_meter_is_no_plug(hass) -> None:

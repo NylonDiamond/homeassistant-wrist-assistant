@@ -477,12 +477,12 @@ describe("Collapse all", () => {
     for (const gone of [`class="tile-list"`, "pe-page-row:", "Collapse all", "Expand all", `<div class="insp-head">`, "ps-body-", "pe-pg-devs", "sw-line"]) expect(side, gone).not.toContain(gone);
     // The bar: one button for each, all shut until one is pressed.
     const buttons = () => [...flat(pageBar(el)).matchAll(/<button type="button" class=(pb-btn(?: on)?) data-tray=(\w+)\s+aria-expanded=(\w+)/g)].map((m) => [m[2], m[1], m[3]]);
-    expect(buttons()).toEqual([["look", "pb-btn", "false"], ["theme", "pb-btn", "false"], ["more", "pb-btn", "false"]]);
+    expect(buttons()).toEqual([["look", "pb-btn", "false"], ["style", "pb-btn", "false"], ["theme", "pb-btn", "false"], ["more", "pb-btn", "false"]]);
     expect(flat(pageBar(el))).not.toContain(`class="pb-tray"`);
     // A press opens its tray under the bar, and a second closes it.
     click(pageBar(el), "data-tray=theme");
     expect(el.pageTray).toBe("theme");
-    expect(buttons()[1]).toEqual(["theme", "pb-btn on", "true"]);
+    expect(buttons()[2]).toEqual(["theme", "pb-btn on", "true"]);
     expect(flat(pageBar(el))).toMatch(/<div class="pb-tray" id="pb-tray" data-tray=theme role="group" aria-label=The page's theme>\s*<div class="ts-root ts-insp pe-pg pe-pg-list pb-set"[^>]*>\s*<div class="ps-part" data-section=theme><fieldset class="ts-body" id=ps-body-theme /);
     // One tray at a time.
     click(pageBar(el), "data-tray=more");
@@ -830,11 +830,11 @@ describe("the inspector with no tile", () => {
     expect(side).toContain("The page's own settings are in the bar over the preview.");
     expect(side).toContain(`class="pe-pick-add" ?disabled=false`);
     for (const gone of [`<div class="insp-head">`, "<h2>Page settings</h2>", `class="tile-list"`, "pe-start", "pe-page-row:", "sw-line", "Delete page", "pe-pg-top", "pe-pg-end", "Duplicate page", "above the watch", `<nav class="ff-jump"`]) expect(side, gone).not.toContain(gone);
-    // The bar: This page, then Look and Theme, each saying what it is now, One
+    // The bar: This page, then Look, Style and Theme, each saying what it is now, One
     // screen or Scrolls, Tidy up, then More.
     const bar = flat(pageBar(el));
     expect(bar).toMatch(/^<div class="pe-pbar-w">\s*<div class="pe-pbar" role="group" aria-label="This page">\s*<span class="pb-me">.*?<span>This page<\/span><\/span>\s*<div class="pb-btns">/s);
-    expect([...bar.matchAll(/data-tray=(\w+)[^>]*>\s*(?:<span class="pb-l">([^<]+)<\/span>)?<span class="pb-v">/g)].map((m) => [m[1], m[2] ?? ""])).toEqual([["look", "Look"], ["theme", "Theme"], ["more", ""]]);
+    expect([...bar.matchAll(/data-tray=(\w+)[^>]*>\s*(?:<span class="pb-l">([^<]+)<\/span>)?<span class="pb-v">/g)].map((m) => [m[1], m[2] ?? ""])).toEqual([["look", "Look"], ["style", "Style"], ["theme", "Theme"], ["more", ""]]);
     expect(bar).toMatch(new RegExp(`<span class="pb-l">Theme</span><span class="pb-v"><i class="ff-sw" style=background:#[0-9A-F]{6}></i>${watchThemeDisplayName("neonLagoon")}</span>`));
     expect(bar).toMatch(/<div class="pb-seg" role="radiogroup" aria-label="How long the page is">[\s\S]*>One screen<\/button>[\s\S]*>Scrolls<\/button>[\s\S]*<span>Tidy up<\/span><\/button>[\s\S]*data-tray=more/);
     expect(bar).toContain(`<span class="pb-v">More</span>`);
@@ -977,7 +977,7 @@ describe("the inspector with several tiles picked", () => {
     // the grey line names; the line never names Size, which one
     // tile alone does not show either.
     expect(text).not.toContain("<h4>Size");
-    expect(text).toMatch(/<p class="hint keep ts-picked-off">Shown when one tile is picked: Under your finger, A tap, [^<]*When it shows, [^<]*Hold and slide\.<\/p>/);
+    expect(text).toMatch(/<p class="hint keep ts-picked-off">Shown when one tile is picked: Under your finger, Style, A tap, [^<]*When it shows, [^<]*Hold and slide\.<\/p>/);
     expect(text).not.toMatch(/ts-picked-off">[^<]*Size/);
   });
 

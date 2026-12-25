@@ -85,6 +85,7 @@ from .timed_actions import (
     REASON_ENDED_NOW,
     REASON_FAILED,
     REASON_TIME_UP,
+    RUN_ENDS,
     TimedActionError,
 )
 
@@ -1322,7 +1323,9 @@ class LiveActivities:
             return
         for entity_id in sorted(self._timers.snapshot()):
             timer = self._timers.get(entity_id)
-            if timer is not None:
+            # A press or a run at a time of day is a plan, not a thing that is on:
+            # its card would say "Off in" and offer more minutes.
+            if timer is not None and timer.end not in RUN_ENDS:
                 self._timer_running(timer)
 
     def _timer_content(self, timer: Any) -> dict[str, Any]:

@@ -13,8 +13,8 @@ import { renderLive } from "../src/watch-pages/live-settings.js";
 import { liveFace, liveFacesWithoutEntity, liveRole, liveWithoutSecrets } from "../src/watch-pages/live-tiles.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import { pageShareText } from "../src/watch-pages/page-share.js";
-import { lookStepTo } from "../src/watch-pages/tile-look-cards.js";
-import { tileInLook, tileLookBig, tileLookFirst, tileLookKey, tileLookSize, tileLookWide, tileLooksFor, withTileLook } from "../src/watch-pages/tile-looks.js";
+import { lookStepTo, looksButtons } from "../src/watch-pages/tile-look-cards.js";
+import { TILE_LOOKS_CLOSED, TILE_LOOKS_FEW, tileInLook, tileLookBig, tileLookFeels, tileLookFirst, tileLookKey, tileLookSize, tileLookWide, tileLooksFor, tileLooksShown, withTileLook } from "../src/watch-pages/tile-looks.js";
 import { renderTileSettings } from "../src/watch-pages/tile-settings.js";
 
 const one = (entity_id: string, state: string, attributes: Record<string, unknown> = {}) => ({ entity_id, state, attributes });
@@ -39,13 +39,52 @@ const at = (entityId: string, more: Record<string, unknown> = {}) => ({ id: "T",
 
 describe("the looks of a device", () => {
   it("are its live tiles with the first one in front, then the plain ones", () => {
-    expect(keys("light.sofa")).toEqual([["light", "lamp", "dimmer", "roundlight", "lightlevels", "lightcolors", "rocker", "toggle", "onfor"], ["plain:button", "plain:slider"]]);
+    expect(keys("light.sofa")[0]).toEqual(expect.arrayContaining(["lamp", "dimmer", "roundlight", "lightlevels", "lightcolors", "rocker", "toggle", "onfor"]));
+    expect([keys("light.sofa")[0]![0], keys("light.sofa")[1]]).toEqual(["light", ["plain:button", "plain:slider"]]);
+    // An app from before the later looks has the first ones alone.
+    expect(tileLooksFor(HASS, "light.sofa", false).live.map((l) => l.key).sort()).toEqual(["light", "lamp", "dimmer", "roundlight", "lightlevels", "lightcolors", "rocker", "toggle", "onfor"].sort());
     // One that cannot be dimmed has no dimmer, and no colors.
     expect(keys("light.hall")[0]).not.toContain("lightcolors");
     expect(keys("switch.fan")[0]![0]).toBe("toggle");
     expect(keys("cover.blind")).toEqual([expect.arrayContaining(["shade", "shadebuttons", "shadeslider", "curtain"]), ["plain:button", "plain:slider", "plain:steps"]]);
     expect(keys("sensor.words")).toEqual([[], []]);
     expect(keys("live.1")).toEqual([[], []]);
+  });
+
+  it("start with one of each kind of look, so the first few are unlike", () => {
+    const { live } = tileLooksFor(HASS, "light.sofa");
+    const feels = new Set(live.map((l) => l.face!.feel));
+    expect(new Set(live.slice(0, feels.size).map((l) => l.face!.feel)).size).toBe(feels.size);
+    expect(new Set(live.map((l) => l.key)).size).toBe(live.length);
+  });
+
+  it("show the first few, the one in use among them, then all, or one kind", () => {
+    const looks = tileLooksFor(HASS, "light.sofa");
+    const shown = (open: Parameters<typeof tileLooksShown>[1], on?: string) => tileLooksShown(looks, open, on);
+    expect(looks.live.length).toBeGreaterThan(TILE_LOOKS_FEW);
+    expect(shown(TILE_LOOKS_CLOSED)).toEqual({ live: looks.live.slice(0, TILE_LOOKS_FEW), plain: looks.plain });
+    const last = looks.live[looks.live.length - 1]!;
+    expect(shown(TILE_LOOKS_CLOSED, last.key).live).toEqual([...looks.live.slice(0, TILE_LOOKS_FEW - 1), last]);
+    expect(shown({ all: true })).toBe(looks);
+    const feels = tileLookFeels(looks.live);
+    expect(feels.reduce((n, one) => n + one.count, 0)).toBe(looks.live.length);
+    for (const { feel, count } of feels) {
+      const only = shown({ all: true, feel });
+      expect([only.live.length, only.plain, only.live.every((l) => l.face!.feel === feel)]).toEqual([count, [], true]);
+    }
+    // Few of them need no button.
+    const few = { ...looks, live: looks.live.slice(0, 3) };
+    expect(tileLooksShown(few, TILE_LOOKS_CLOSED)).toBe(few);
+    expect(looksButtons(few, TILE_LOOKS_CLOSED, "x-")).toEqual({ chips: [], foot: undefined });
+  });
+
+  it("have a chip for each kind of look there is, with how many", () => {
+    const looks = tileLooksFor(HASS, "light.sofa");
+    expect(looksButtons(looks, TILE_LOOKS_CLOSED, "x-")).toMatchObject({ chips: [], foot: { id: "x-all", label: "All looks", count: looks.live.length, to: { all: true } } });
+    const { chips, foot } = looksButtons(looks, { all: true, feel: "real" }, "x-");
+    expect(chips.map((c) => c.label)).toEqual(["All", ...tileLookFeels(looks.live).map((f) => f.label)]);
+    expect(chips.filter((c) => c.on).map((c) => c.label)).toEqual(["Real"]);
+    expect(foot).toMatchObject({ label: "Fewer looks", to: { all: false } });
   });
 
   it("know which one a tile has", () => {
@@ -138,6 +177,7 @@ function hostOf(...items: Record<string, unknown>[]) {
 describe("Works as", () => {
   it("shows the same looks in the same order, the one in use marked", () => {
     const { host } = hostOf(at("light.sofa", { live: { face: "dimmer" } }));
+    host.uiState.set("lv:looks:T", { all: true });
     const text = flat(renderTileSettings(host));
     const shown = [...text.matchAll(/role=radio [^>]*data-look=([^\s]+)[^>]*aria-checked=(true|false)/g)].map((m) => [m[1], m[2]]);
     const { live, plain } = tileLooksFor(HASS, "light.sofa");
@@ -147,6 +187,7 @@ describe("Works as", () => {
 
   it("gives the tile the room a look needs, and lies on no other", () => {
     const { host, tiles } = hostOf(at("light.sofa"), { id: "U", entityId: "light.hall", gridCol: 4, gridRow: 0, colSpan: 8, rowSpan: 6 }, { id: "V", entityId: "switch.fan", gridCol: 0, gridRow: 6, colSpan: 12, rowSpan: 4 });
+    host.uiState.set("lv:looks:T", { all: true });
     bound(renderTileSettings(host), "data-look=lightlevels", "@click=")();
     const made = tiles().find((t) => t.id === "T")!;
     expect(made.live).toEqual({ face: "lightlevels" });

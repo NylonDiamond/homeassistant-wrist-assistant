@@ -73,7 +73,7 @@ def test_a_ready_made_page_of_an_ipads_own(ops, ipad) -> None:  # noqa: F811
 def test_what_an_ipad_may_pick_from(ops) -> None:  # noqa: F811
     asked = []
 
-    async def choices(_hass, _newer, device_kind="iphone"):
+    async def choices(_hass, _newer, _looks, device_kind="iphone"):
         asked.append(device_kind)
         return {"rooms": [], "speakers": [], "pages": []}
 

@@ -22,16 +22,19 @@ Pure, so it is tested without Home Assistant.
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from functools import cached_property
 from typing import Any
 
 from .live_tiles import (
+    FACES,
     OUTSIDE_WORDS,
     auto_choice,
     device_class,
     domain_of,
+    energy_found,
     face_fits,
     first_face,
     has_word,
@@ -114,6 +117,17 @@ def _name(row: Row) -> str:
     return name if isinstance(name, str) and name else row["id"]
 
 
+# The looks of one lock. A door sensor of the same room is this door's only when
+# its name says which door it is: the wrong one would say that the house stands
+# open. The panel has the same faces and words (``live-home.ts``).
+_ONE_LOCK = frozenset({"lock", "bolt", "letin", "streetdoor", "keypins", "doorhanger"})
+_ANY_DOOR = frozenset(
+    ("door", "lock", "smart", "deadbolt", "bolt", "the", "sensor", "contact", "opening", "gate", "garage")
+)
+# The looks of every lock of the house: one in no room may be a car's.
+_EVERY_LOCK = frozenset({"alldoors", "housefront", "vaultbars", "waxseal", "doorplan"})
+_WORD = re.compile(r"[^\W_]+")
+
 _TELLS_OF_SOMEBODY = ("phone", "iphone", "pixel", "galaxy", "distance", "travel time", "eta")
 
 
@@ -194,6 +208,7 @@ class Home:
                 self._on_device[row["device_id"]].append(row)
         self.energy = isinstance(energy, Mapping) and bool(energy.get("energy_sources"))
         self.meters = bool(energy.get("device_consumption")) if isinstance(energy, Mapping) else False
+        self._energy = energy if isinstance(energy, Mapping) else None
         self._found: dict[tuple[str, str, str | None], list[Row]] = {}
         self._things: dict[str, int] = {
             area_id: len(room_rows(area_id, self.rows, states)) for area_id in self.area_names
@@ -236,9 +251,85 @@ class Home:
         same later needs no list of its own."""
         key = (face, role, area)
         if key not in self._found:
-            ids = role_found(face, role, self.places(area=area))
-            self._found[key] = [self.by_id[entity_id] for entity_id in ids]
+            ids = self.fills(face, role, self.tile_places(face, area=area))
+            self._found[key] = [self.by_id[entity_id] for entity_id in ids if entity_id in self.by_id]
         return self._found[key]
+
+    def tile_places(
+        self, face: str, picked: Mapping[str, Any] | None = None, area: str | None = None
+    ) -> dict[str, list[Row]]:
+        """:meth:`places` for a tile with no single entity, whose own device is
+        the one of what was ``picked`` for it, else of the one thing it needs
+        (a pet, then the flap on the pet's device)."""
+        places = self.places(area=area)
+        roles = FACES[face]["with"]
+        ids = [
+            one if isinstance(one, str) else next(iter(one), None)
+            for role in roles
+            if role["needed"] and (one := (picked or {}).get(role["role"]))
+        ]
+        needed = [role["role"] for role in roles if role["needed"] and not role["many"] and "home" in role["find"]]
+        if not ids and len(needed) == 1:
+            ids = role_found(face, needed[0], {"home": places["home"]})
+        for entity_id in ids[:1]:
+            device = self.by_id.get(entity_id or "", {}).get("device_id")
+            places["device"] = self._on_device.get(device or "", [])
+        return places
+
+    def fills(
+        self, face: str, role: str, places: Mapping[str, Sequence[Row]], own: Row | None = None
+    ) -> list[str]:
+        """``live_tiles.role_found`` with what the words of the table cannot
+        say, as the panel and the apps do it on the tile itself."""
+        if role == "door" and own is not None and face in _ONE_LOCK:
+            door = _which_door(own)
+            beside = [row for row in places.get("area", ()) if door and door <= _which_door(row)]
+            return role_found(face, role, {**places, "area": beside}, own)
+        ids = role_found(face, role, places, own, self.energy_ids)
+        if face in _EVERY_LOCK:
+            return [
+                one for one in ids
+                if domain_of(one) not in ("lock", "cover") or self.by_id.get(one, {}).get("area_id") is not None
+            ]
+        return ids
+
+    def energy_ids(self, role: str) -> list[str]:
+        """What the Energy settings name for a role (``live_tiles.energy_found``)."""
+
+        def beside(meter: str) -> list[Row]:
+            device = self.by_id.get(meter, {}).get("device_id")
+            return self._on_device.get(device or "", [])
+
+        return energy_found(role, self._energy, beside)
+
+    @cached_property
+    def sources(self) -> frozenset[str]:
+        """The kinds of source the Energy settings name: ``grid``, ``solar``,
+        ``battery``, ``gas``, ``water``."""
+        found = (self._energy or {}).get("energy_sources")
+        rows = found if isinstance(found, list) else []
+        return frozenset(row["type"] for row in rows if isinstance(row, Mapping) and isinstance(row.get("type"), str))
+
+    @cached_property
+    def home_battery(self) -> Row | None:
+        """What says how full the battery of the house is: on the device of
+        the one in the Energy settings, else one named so."""
+        found = (self._energy or {}).get("energy_sources")
+        meters = [
+            row.get(key)
+            for row in (found if isinstance(found, list) else ())
+            if isinstance(row, Mapping) and row.get("type") == "battery"
+            for key in ("stat_energy_from", "stat_energy_to", "stat_rate")
+        ]
+        devices = {self.by_id[one].get("device_id") for one in meters if isinstance(one, str) and one in self.by_id} - {None, ""}
+        rows = [
+            row
+            for row in self.of("sensor", classes={"battery"})
+            if is_numeric(row) and not has_word(name_text(row), ("health", "reserve", "module", "cell"))
+        ]
+        own = [row for row in rows if row.get("device_id") in devices]
+        named = [row for row in rows if has_word(self.text(row), ("powerwall", "home battery", "house battery", "battery storage"))]
+        return _first(own or named)
 
     def text(self, row: Row) -> str:
         """The words a thing is known by: its name, its id, its device's name
@@ -836,6 +927,13 @@ class Home:
             and not has_word(name_text(row), ("destination", "route"))
         ]
         return min(found, key=lambda row: (row["state"] == "unavailable", row["name"].casefold(), row["id"]), default=None)
+
+
+def _which_door(row: Row) -> set[str]:
+    """The words of its name that say which door it is: "front" of "Front Door
+    Lock", nothing of "Garage Door"."""
+    name = row["name"] if row.get("name") != row["id"] else ""
+    return set(_WORD.findall(str(name or "").lower())) - _ANY_DOOR
 
 
 def _words(row: Row) -> list[str]:

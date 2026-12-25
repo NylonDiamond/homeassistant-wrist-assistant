@@ -394,6 +394,8 @@ import {
 } from "./one-look-settings.js";
 import { requiredTileKeyDefault } from "./merge.js";
 import { PAGE_STYLE_KEYS, withStyleBundles } from "./page-styles.js";
+import { DRESS_KEY } from "./live/dress/list.js";
+import { renderTileStyle, setWatchTileDress, tileStyleOffered } from "./style-cards.js";
 
 /** Every `uiState` key of this module starts with this. */
 const KEY = "tile-settings";
@@ -1105,7 +1107,7 @@ export const TILE_LOOK_GROUPS: readonly TileInspectorGroup[] = ["look", "on", "b
  * section: `arrange`, the tile's layout (`arrange-card.ts`), and `entity`,
  * what the tile controls.
  */
-export type TileInspectorPart = Exclude<WatchTileSettingsSection, "icon"> | "color" | "iconColor" | "icon" | "iconLook" | "glow" | "whenOff" | "tapAnimation" | "tap" | "ask" | "arrange" | "entity";
+export type TileInspectorPart = Exclude<WatchTileSettingsSection, "icon"> | "dress" | "color" | "iconColor" | "icon" | "iconLook" | "glow" | "whenOff" | "tapAnimation" | "tap" | "ask" | "arrange" | "entity";
 
 /**
  * Where each part goes, as one table, in reading order. The top card is the
@@ -1144,6 +1146,7 @@ export const TILE_INSPECTOR_PARTS: readonly (readonly [TileInspectorPart, TileIn
   ["phoneTile", "kind"],
   ["special", "kind"],
   ["control", "kind"],
+  ["dress", "kind"],
   ["live", "kind"],
   ["phone", "kind"],
   ["target", "kind"],
@@ -1155,7 +1158,7 @@ export const TILE_INSPECTOR_PARTS: readonly (readonly [TileInspectorPart, TileIn
 
 /** The parts that are the tile's own kind's, drawn together as one card
  * titled by the kind (`renderKindCard`). */
-export const TILE_KIND_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["phoneTile", "special", "control", "live", "phone", "target", "opens", "request", "phoneExtras"]);
+export const TILE_KIND_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>(["phoneTile", "special", "control", "dress", "live", "phone", "target", "opens", "request", "phoneExtras"]);
 
 /** Each group's title. The top card has none, and the kind's card is titled
  * by the kind (`kindCardTitle`). */
@@ -1168,6 +1171,7 @@ export const TILE_INSPECTOR_GROUP_WORDS: Readonly<Record<Exclude<TileInspectorGr
 
 /** The heading of each part that is not titled by its kind. */
 const PART_TITLES: Readonly<Partial<Record<TileInspectorPart, string>>> = {
+  dress: "Style",
   color: "Tile color",
   iconColor: "Icon color",
   icon: "Icon",
@@ -1216,6 +1220,8 @@ export function tileInspectorParts(host: TileSettingsHost): { group: TileInspect
         return sections.includes("icon") && glowOffered(host);
       case "whenOff":
         return sections.includes("icon") && whenOffShown(host);
+      case "dress":
+        return (live || sections.includes("control")) && tileStyleOffered(host);
       case "arrange":
         return tileArrangeShown(host);
       case "entity":
@@ -1234,7 +1240,7 @@ export function tileInspectorParts(host: TileSettingsHost): { group: TileInspect
  * rest (what a kind's own task shows, the entity, the tap's action, Show
  * tile, the size and the arrangement) are one tile's. */
 const PICKED_PARTS: ReadonlySet<TileInspectorPart> = new Set<TileInspectorPart>([
-  "color", "iconColor", "icon", "iconLook", "glow", "whenOff", "background", "border", "text", "state", "tapAnimation",
+  "color", "iconColor", "icon", "iconLook", "glow", "whenOff", "background", "border", "text", "state", "tapAnimation", "dress",
 ]);
 
 /** What a wider level sets beside those (`editor-levels.ts`), and several picked
@@ -1432,6 +1438,8 @@ export function watchTileInspectorPartChanged(host: TileSettingsHost, part: Tile
       return false;
     case "arrange":
       return watchTileArrange(tile) !== undefined;
+    case "dress":
+      return tile[DRESS_KEY] !== undefined;
     case "color": {
       const color = watchTileIconSettings(tile).color;
       return !colorAtDefault(host, color, host.domainStyle === true ? undefined : kindDefaults(host).color);
@@ -1484,6 +1492,8 @@ export function watchTileInspectorPartReset(host: TileSettingsHost, part: TileIn
       return watchTileDefaultColorEdit(host);
     case "arrange":
       return arrangeResetEdit(host);
+    case "dress":
+      return (d) => setWatchTileDress(d, pageId, tileId, undefined);
     case "icon": {
       const icon = watchTileDefaultIconEdit(host);
       const rest = keysAtDefault(host, PART_KEYS.icon!);
@@ -1555,6 +1565,8 @@ function partBody(host: TileSettingsHost, part: TileInspectorPart, extras: TileS
       const states = host.picked === undefined ? stateIconsCard(host) : undefined;
       return html`${host.picked !== undefined ? renderStateIconsOff(host) : states === undefined ? nothing : renderStateIcons(host)}<div class="ts-group">${look}</div>`;
     }
+    case "dress":
+      return renderTileStyle(host);
     case "tap":
       return renderSingleTap(host);
     case "ask":
@@ -1691,6 +1703,8 @@ function renderTopRows(host: TileSettingsHost, part: TileInspectorPart, changed:
  * "HTTP action"), or the first part's own title on a tile with no entity. */
 function kindCardTitle(host: TileSettingsHost, parts: readonly TileInspectorPart[]): string {
   const kind = tileKind(tileEntityId(host.tile));
+  // Alone it is no kind's own: a sensor's button, or picked tiles of many kinds.
+  if (parts.length === 1 && parts[0] === "dress") return partTitle(host, "dress");
   return kind === "" ? partTitle(host, parts[0]!) : tileKindLabel(kind);
 }
 

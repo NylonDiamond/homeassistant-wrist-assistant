@@ -20,13 +20,14 @@ import { type PlacedWatchTile, type WatchPage, type WatchPageTile, type WatchPag
 import { TILE_OWN_KEY } from "./page-styles.js";
 import { endPageTry, tryPageEdit } from "./page-settings.js";
 import type { WatchPagePreviewInput } from "./preview.js";
+import { type LooksOpen, TILE_LOOKS_CLOSED } from "./tile-looks.js";
 import { type WatchTileAdd, addNewWatchTile, addWatchTile, newWatchTile, watchAddEntityId, watchAddRefusal, watchOnceTile } from "./tile-new.js";
 
 export type LinkKind = "pageLink" | "peekLink";
 /** Which list is open under the kind buttons: pages to link to, the
  * iPhone's library of one kind, or the home map's floors for a Home map
  * tile or a map page. */
-export type OpenList = LinkKind | WatchLibraryKind | "homeMap" | "mapPage" | `live:${string}`;
+export type OpenList = LinkKind | WatchLibraryKind | "homeMap" | "mapPage" | `live:${string}` | `look:${string}`;
 
 /** How the editor's pictures draw a page: where its tiles stand, and what a
  * tile face is drawn with. */
@@ -86,6 +87,10 @@ export interface AddTileView {
   highlighted: string | undefined;
   /** The device whose looks are open under its row. */
   open: string | undefined;
+  /** Whether all of them are, and of which kind of look. */
+  looks: LooksOpen;
+  /** The groups of tiles for no single device that show all of theirs. */
+  whole: Set<string>;
   /** The press under way went down on a row's plus or check. */
   onMark?: boolean | undefined;
   /** Which list is open under the kind buttons. */
@@ -126,6 +131,8 @@ const newVisit = () => ({
   pageRoom: undefined,
   highlighted: undefined,
   open: undefined,
+  looks: TILE_LOOKS_CLOSED,
+  whole: new Set<string>(),
   links: undefined,
   said: new Map<string, string>(),
   note: undefined,

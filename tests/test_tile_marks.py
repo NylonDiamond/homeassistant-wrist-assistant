@@ -26,7 +26,7 @@ WALKS = "count:week:walks"
 BOOKS = "count:never:books"
 # A Friday, late in the evening: it is Saturday in UTC already.
 FRIDAY = datetime(2026, 12, 25, 21, 0, tzinfo=HOME)
-NONE = {"n": 0, "on": False, "at": None}
+NONE = {"n": 0, "on": False, "at": None, "times": []}
 
 
 class _Clock:
@@ -67,17 +67,66 @@ def _at(moment: datetime = FRIDAY) -> int:
 def test_a_count_goes_up_and_down_and_comes_back(tm) -> None:
     marks = _marks(tm)
     assert marks.get(WATER) == NONE and KEY not in _FakeStore.files
-    assert marks.set({"entity_id": WATER, "by": 1}) == {"n": 1, "on": False, "at": _at()}
+    assert marks.set({"entity_id": WATER, "by": 1}) == {"n": 1, "on": False, "at": _at(), "times": [_at()]}
     # Swift sends a whole number as a double.
     assert marks.set({"entity_id": WATER, "by": 2.0})["n"] == 3
     assert marks.set({"entity_id": WATER, "by": -9})["n"] == 0
     assert marks.set({"entity_id": WATER, "n": 5000})["n"] == 999
     assert marks.set({"entity_id": WATER, "by": 1})["n"] == 999
     assert marks.set({"entity_id": WATER, "n": 4, "by": None})["n"] == 4
-    assert _marks(tm).get(WATER) == marks.get(WATER) == {"n": 4, "on": False, "at": _at()}
+    assert _marks(tm).get(WATER) == marks.get(WATER) == {"n": 4, "on": False, "at": _at(), "times": [_at()]}
     # What is answered is a copy.
     marks.get(WATER)["n"] = 9
-    assert marks.get(WATER)["n"] == 4
+    marks.get(WATER)["times"].clear()
+    assert marks.get(WATER)["n"] == 4 and len(marks.get(WATER)["times"]) == 1
+
+
+def _step(marks, key: str, minutes: int, **change) -> dict:
+    _Clock.now = FRIDAY + timedelta(minutes=minutes)
+    return marks.set({"entity_id": key, **change})
+
+
+def test_the_last_ten_steps_up_are_kept_the_newest_first(tm) -> None:
+    marks = _marks(tm)
+    for minute in range(12):
+        _step(marks, BOOKS, minute, by=1)
+    times = marks.get(BOOKS)["times"]
+    assert times == [_at(FRIDAY + timedelta(minutes=minute)) for minute in range(11, 1, -1)]
+    # Down is no step, and none is a new start.
+    assert _step(marks, BOOKS, 12, by=-1)["times"] == times
+    assert _step(marks, BOOKS, 13, n=0)["times"] == []
+    assert _marks(tm).get(BOOKS)["times"] == []
+
+
+def test_back_is_as_if_the_last_step_never_was(tm) -> None:
+    marks = _marks(tm)
+    _step(marks, WATER, 0, by=1)
+    before = _step(marks, WATER, 5, by=1)
+    _step(marks, WATER, 9, by=1)
+    assert _step(marks, WATER, 10, back=True) == before
+    assert _marks(tm).get(WATER) == before
+    assert _step(marks, WATER, 11, back=True)["at"] == _at()
+    for _ in range(2):
+        assert _step(marks, WATER, 12, back=True) == NONE
+    assert WATER not in marks._marks
+
+
+def test_a_count_from_before_the_steps_were_kept(tm) -> None:
+    _FakeStore.files[KEY] = {"marks": {BOOKS: {"n": 3, "on": False, "at": _at()}}}
+    marks = _marks(tm)
+    assert marks.get(BOOKS) == {"n": 3, "on": False, "at": _at(), "times": []}
+    assert _step(marks, BOOKS, 5, back=True) == {"n": 2, "on": False, "at": _at(), "times": []}
+
+
+def test_many_marks_at_once(tm) -> None:
+    marks = _marks(tm)
+    marks.set({"entity_id": WATER, "by": 1})
+    trash = "done:2026-12-26:trash"
+    assert marks.get_many([WATER, trash]) == {WATER: marks.get(WATER), trash: NONE}
+    for asked in (None, WATER, [], [WATER, "light.a"], [WATER, None], [[WATER]], [WATER] * 101):
+        with pytest.raises(tm.TileMarkError) as err:
+            marks.get_many(asked)
+        assert err.value.code == "invalid"
 
 
 def test_a_day_ends_at_midnight_at_home_and_a_week_on_monday(tm) -> None:
@@ -101,14 +150,18 @@ def test_a_day_ends_at_midnight_at_home_and_a_week_on_monday(tm) -> None:
     assert read(27, 12) == [1, 1, 2]
 
 
-def test_a_done_mark_is_gone_the_day_after_its_date(tm) -> None:
+def test_a_done_mark_is_kept_for_eight_days(tm) -> None:
     marks = _marks(tm)
     today, tomorrow = "done:2026-12-25:recycling", "done:2026-12-26:trash"
-    assert marks.set({"entity_id": today, "on": True}) == {"n": 0, "on": True, "at": _at()}
+    assert marks.set({"entity_id": today, "on": True}) == {"n": 0, "on": True, "at": _at(), "times": []}
     marks.set({"entity_id": tomorrow, "on": True})
     assert marks.set({"entity_id": today, "on": False})["on"] is False
     marks.set({"entity_id": today, "on": True})
-    _Clock.now = FRIDAY + timedelta(hours=3)
+    # Late on the eighth day after it, and still set in those days.
+    _Clock.now = FRIDAY + timedelta(days=8, hours=2)
+    assert marks.set({"entity_id": today, "on": False})["on"] is False
+    assert marks.set({"entity_id": today, "on": True})["on"] is True
+    _Clock.now = FRIDAY + timedelta(days=8, hours=3)
     assert marks.get(today) == NONE and marks.get(tomorrow)["on"] is True
     with pytest.raises(tm.TileMarkError) as err:
         marks.set({"entity_id": today, "on": True})
@@ -162,6 +215,7 @@ def test_what_is_no_key_is_refused(tm, key) -> None:
     [
         (WATER, {}), (WATER, {"by": 1, "n": 2}), (WATER, {"by": True}), (WATER, {"by": "1"}), (WATER, {"by": 0.5}),
         (WATER, {"n": float("nan")}), (WATER, {"n": float("inf")}), (WATER, {"on": True}), (WATER, {"n": [1]}),
+        (WATER, {"back": False}), (WATER, {"back": 1}), (WATER, {"back": True, "by": 1}), ("done:2026-12-26:trash", {"back": True}),
         ("done:2026-12-26:trash", {"by": 1}), ("done:2026-12-26:trash", {"on": 1}), ("done:2026-12-26:trash", {"on": True, "n": 1}),
     ],
 )
@@ -193,11 +247,13 @@ def test_a_damaged_file_loads_what_it_can(tm) -> None:
         "marks": {
             "nonsense": good, "count:day:a": 3, "count:day:b": {**good, "n": -1}, "count:day:c": {**good, "n": 1000},
             "count:day:d": {**good, "on": 1}, "count:day:e": {"n": 1, "on": False}, "count:day:f": {**good, "at": "now"},
+            "count:never:t": {**good, "times": [5, "x", -1, True, 4.0]}, "count:never:u": {**good, "times": 3},
             "count:day:old": {**good, "at": _at(FRIDAY - timedelta(days=1))}, BOOKS: good,
         }
     }
     marks = _marks(tm)
-    assert marks._marks == {BOOKS: good}
+    assert marks._marks.pop("count:never:t")["times"] == [5, 4] and marks._marks.pop("count:never:u")["times"] == []
+    assert marks._marks == {BOOKS: {**good, "times": []}}
     _FakeStore.unreadable = {KEY}
     assert _marks(tm)._marks == {}
 
@@ -226,9 +282,12 @@ def _ask(name: str, marks, payload: dict):
 def test_the_ops_answer_and_refuse(tm) -> None:
     marks = _marks(tm)
     assert _ask("_op_tile_mark_get", marks, {"entity_id": WATER}) == (200, {"ok": True, "mark": NONE})
-    said = {"ok": True, "mark": {"n": 2, "on": False, "at": _at()}}
+    said = {"ok": True, "mark": {"n": 2, "on": False, "at": _at(), "times": [_at()]}}
     assert _ask("_op_tile_mark_set", marks, {"entity_id": WATER, "by": 2}) == (200, said)
     assert _ask("_op_tile_mark_get", marks, {"entity_id": WATER}) == (200, said)
+    many = {"ok": True, "marks": {WATER: said["mark"], WALKS: NONE}}
+    assert _ask("_op_tile_marks_get", marks, {"entity_ids": [WATER, WALKS]}) == (200, many)
+    assert _ask("_op_tile_marks_get", marks, {"entity_id": WATER})[1]["error"] == "invalid"
     for name in ("_op_tile_mark_get", "_op_tile_mark_set"):
         status, body = _ask(name, marks, {"entity_id": "light.a"})
         assert status == 400 and body["ok"] is False and body["error"] == "invalid" and body["message"]
@@ -237,7 +296,7 @@ def test_the_ops_answer_and_refuse(tm) -> None:
 
 def test_the_ops_and_the_capability_are_there() -> None:
     views, setup, const = ((_DIR / name).read_text() for name in ("wa_v2_views.py", "__init__.py", "const.py"))
-    for op in ("tile_mark_get", "tile_mark_set"):
+    for op in ("tile_mark_get", "tile_mark_set", "tile_marks_get"):
         assert f'"{op}": _op_{op},' in views
     assert "register_capability(TILE_MARKS_CAPABILITY)" in setup and "runtime_data.tile_marks = tile_marks" in setup
     assert 'TILE_MARKS_CAPABILITY = "tile_marks"' in const and f'TILE_MARKS_STORAGE_KEY = "{KEY}"' in const

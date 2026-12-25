@@ -23,6 +23,7 @@ import { PHONE_TILE_GAP_STANDARD } from "./one-look/metrics.js";
 import pageKeys from "./page-keys.json";
 import { findWatchPage } from "./edit.js";
 import { sameWatchPagesJson } from "./merge.js";
+import { DRESS_KEY, liveDressEntry } from "./live/dress/list.js";
 import { type JsonObject, type WatchPage, type WatchPagesDocument, isJsonObject, isSystemWatchPage } from "./model.js";
 import { normalizeWatchColor, sameValue, withField } from "./tile-settings-model.js";
 import { WATCH_TILE_DEFAULTS, normalizedHex, watchGradientOf } from "./tile-new.js";
@@ -164,6 +165,13 @@ function colorPageSetter(key: string, forms: "tile" | "label", when?: (page: Wat
     if (v === undefined) return document;
     return setPageKey(document, pageId, key, (page) => (when === undefined || when(page) ? v : undefined));
   };
+}
+
+/** The page's whole style (`dress`): a style's id, or undefined for the app's
+ * own. One the table does not have is refused. */
+export function setWatchPageDress(document: WatchPagesDocument, pageId: string, dress: string | undefined): WatchPagesDocument {
+  if (dress !== undefined && liveDressEntry(dress) === undefined) return document;
+  return setPageKey(document, pageId, DRESS_KEY, (page) => (dress ?? (Object.hasOwn(page, DRESS_KEY) ? null : undefined)));
 }
 
 // ── background decoration ────────────────────────────────────────────────

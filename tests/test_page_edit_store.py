@@ -439,3 +439,37 @@ def test_a_page_off_one_device_then_off_the_last(env) -> None:
     assert _page(_doc(env, WATCH), HOME)["items"] == [], "the tile that opened it went too"
     with pytest.raises(env.mod.WatchConfigLinkError):
         env.store.device_page_remove(WATCH, DEN, updated_by=PHONE)
+
+
+# ── a style ──────────────────────────────────────────────────────────────
+
+
+def test_a_style_reaches_every_device_and_an_undo_brings_it_back(env) -> None:
+    _edit(env, {"page": {"set": {"dress": "paper"}, "was": {}}, "tiles": [{"id": T1, "set": {"dress": "neon"}, "was": {}}]})
+    for owner in (WATCH, WATCH_2):
+        page = _page(_doc(env, owner), DEN)
+        assert (page["dress"], page["items"][0]["dress"]) == ("paper", "neon")
+    dressed = env.store.library_item("pages", DEN)["document"]["pages"][0]
+    env.store._versions.end_session(DEN)
+    _edit(env, {"page": {"set": {"dress": None}, "was": {"dress": "paper"}}}, writer="other")
+    assert "dress" not in _page(_doc(env, WATCH), DEN)
+    [version, *_] = env.store.library_page_versions(DEN)
+    back = env.store.library_restore_page(DEN, version["id"], writer=PHONE)
+    assert back["page"] == dressed
+
+
+def test_an_edit_cannot_give_a_style_no_table_can_have(env) -> None:
+    for body in (
+        {"page": {"set": {"dress": "Two Words"}, "was": {}}},
+        {"tiles": [{"id": T1, "set": {"dress": "x" * 25}, "was": {}}]},
+        {"add": [_tile(NEW, "light.c", 0, 8, dress="Paper")]},
+    ):
+        with pytest.raises(env.mod.WatchConfigValidationError, match="dress must be the name of a style"):
+            _edit(env, body)
+    # One a newer app knows is kept.
+    assert _edit(env, {"page": {"set": {"dress": "later-1"}, "was": {}}})["page"]["dress"] == "later-1"
+
+
+def test_an_old_fault_in_a_style_keeps_no_other_edit_out(env) -> None:
+    env.store._library["pages"][DEN]["dress"] = "Out Of Shape"
+    assert _edit(env, {"page": {"set": {"name": "Movie"}, "was": {"name": "Den"}}})["page"]["name"] == "Movie"

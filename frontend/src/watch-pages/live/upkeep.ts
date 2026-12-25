@@ -5,7 +5,7 @@
 import { html, nothing } from "lit";
 import type { LiveEntity } from "../live-tiles.js";
 import { answering, bareName } from "./around.js";
-import { firstFit, line, sizeFor, wordsWidth } from "./fit.js";
+import { line, sizeFor, wordsWidth } from "./fit.js";
 import { type LiveDraw, type LiveFamily, type LiveStill, clamp, isGone, numberOf } from "./kit.js";
 import { NURSERY_STYLES, nursery, updates } from "./upkeep-nursery.js";
 import { art, digits, plainName, sinceWords } from "./words.js";

@@ -15,7 +15,7 @@ const CASES = JSON.parse(readFileSync(join(__dirname, "fixtures-pages", "copy", 
 type Made = Record<string, Record<"iphone" | "ipad", WatchPage>>;
 const { pages, rooms } = JSON.parse(readFileSync(join(__dirname, "..", "..", "tests", "fixtures", "live_pages", "pages.json"), "utf8")) as { pages: Made; rooms: Made };
 // Those have a layout of their own on an iPad (`live_pages_pad.py`).
-const OWN = ["home", "kitchen", "energy"];
+const OWN = ["home", "living", "kitchen", "energy"];
 
 const placeOf = ({ col, row, colSpan, rowSpan }: PadPlace): At => [col, row, colSpan, rowSpan];
 

@@ -12,11 +12,12 @@ place: which faces an entity has (:func:`face_fits`, :func:`first_face`), what
 fills a role (:func:`role_found`, :func:`found_roles`), what a new tile stores
 (:func:`live_fields`), the face a stored tile has (:func:`tile_face`,
 :func:`tile_faces`), whether
-a size holds it (:func:`size_fits`), which apps draw them (:func:`draws_live`),
-the pages a tile opens (:func:`opens_pages`, :func:`rename_pages`,
+a size holds it (:func:`size_fits`), which apps draw them (:func:`draws_live`)
+and which the later looks and the styles too (:func:`draws_looks`,
+:func:`needs_looks`), the pages a tile opens (:func:`opens_pages`, :func:`rename_pages`,
 :func:`drop_page`), and a tile or a page without its passwords, for whatever
-leaves the home (:func:`strip_secrets`, :func:`without_secrets`). The cases of ``frontend/test/fixtures-pages/live`` hold the
-two together.
+leaves the home (:func:`strip_secrets`, :func:`without_secrets`). The cases of
+``frontend/test/fixtures-pages/live`` hold the two together.
 
 A face is its id, a key of :data:`FACES`. An entity is a mapping, a registry
 row or a state: ``id`` or ``entity_id``, and when known ``name``,
@@ -31,7 +32,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,13 @@ _SECRETS: frozenset[str] = frozenset(
 )
 PAGES: dict[str, dict[str, Any]] = {page["id"]: page for page in TABLE["pages"]}
 OUTSIDE_WORDS: tuple[str, ...] = tuple(TABLE["outsideWords"])
+# The faces of the second round of looks (boards 41 and on), and the key of a
+# whole style, on a page or on a tile. Apps that draw live tiles were out before
+# either, and read such a tile as a button and pass the key over.
+LOOK_FACES: frozenset[str] = frozenset(
+    face["id"] for face in TABLE["faces"] if (face["board"] or 0) >= 41
+)
+DRESS_KEY = "dress"
 
 # The first app that draws live tiles, by platform (device_platform.py). A
 # platform that is not here has no such app yet.
@@ -65,6 +73,9 @@ MIN_APP_VERSION: dict[str, tuple[int, int, int]] = {
 # version passes on its own.
 # A Wear OS build is the phone's plus 100000000.
 MIN_APP_BUILD: dict[str, int] = {"ios": 6, "watchos": 6, "android": 6, "wearos": 100000006}
+# The same for what :func:`needs_looks` names.
+MIN_LOOKS_VERSION: dict[str, tuple[int, int, int]] = dict.fromkeys(MIN_APP_VERSION, (3, 3, 0))
+MIN_LOOKS_BUILD: dict[str, int] = {"ios": 7, "watchos": 7, "android": 7, "wearos": 100000007}
 
 # The domains whose entities are told apart by their device class.
 _CLASSED = frozenset({"sensor", "binary_sensor", "cover", "media_player", "event"})
@@ -78,10 +89,28 @@ def draws_live(app_version: Any, app_build: Any, platform: Any, kind: str | None
     does not, nor one of the first version that never told its build."""
     if isinstance(said, bool):
         return said
+    return _is_from(app_version, app_build, platform, kind, MIN_APP_VERSION, MIN_APP_BUILD)
+
+
+def draws_looks(app_version: Any, app_build: Any, platform: Any, kind: str | None) -> bool:
+    """Whether a device draws the later looks and the whole styles too, as
+    :func:`draws_live` reads its stored version. What an app says of itself is
+    no answer here: one from before them says that it draws live tiles."""
+    return _is_from(app_version, app_build, platform, kind, MIN_LOOKS_VERSION, MIN_LOOKS_BUILD)
+
+
+def _is_from(
+    app_version: Any,
+    app_build: Any,
+    platform: Any,
+    kind: str | None,
+    versions: Mapping[str, tuple[int, int, int]],
+    builds: Mapping[str, int],
+) -> bool:
     from .device_platform import resolve_platform
 
     runs = resolve_platform(size_kind(kind) if kind else kind, platform)
-    least = MIN_APP_VERSION.get(runs)
+    least = versions.get(runs)
     found = re.match(r"\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?", app_version) if isinstance(app_version, str) else None
     if least is None or found is None:
         return False
@@ -89,7 +118,20 @@ def draws_live(app_version: Any, app_build: Any, platform: Any, kind: str | None
     if have != least:
         return have > least
     build = re.match(r"\s*(\d+)", app_build) if isinstance(app_build, str) else None
-    return build is not None and int(build[1]) >= MIN_APP_BUILD[runs]
+    return build is not None and int(build[1]) >= builds[runs]
+
+
+def needs_looks(held: Mapping[str, Any]) -> bool:
+    """Whether a page or a tile has something only :func:`draws_looks` apps
+    draw: a style, or a face of the later looks. A tile whose device class
+    could make it one of either kind counts as an older one."""
+    if held.get(DRESS_KEY) not in (None, "", "none"):
+        return True
+    items = held.get("items")
+    if isinstance(items, list):
+        return any(needs_looks(tile) for tile in items if isinstance(tile, Mapping))
+    faces = tile_faces(held)
+    return bool(faces) and LOOK_FACES.issuperset(faces)
 
 
 # ── an entity ────────────────────────────────────────────────────────────
@@ -139,6 +181,12 @@ def has_color_mode(row: Mapping[str, Any], modes: Collection[str]) -> bool:
     return isinstance(own, (list, tuple, set, frozenset)) and any(mode in modes for mode in own)
 
 
+def _strings(row: Mapping[str, Any], key: str) -> list[str]:
+    """The texts of a list among the attributes, none where there is no list."""
+    held = _attributes(row).get(key)
+    return [one for one in held if isinstance(one, str)] if isinstance(held, (list, tuple, set, frozenset)) else []
+
+
 def is_numeric(row: Mapping[str, Any]) -> bool:
     if isinstance(_attributes(row).get("unit_of_measurement"), str):
         return True
@@ -167,6 +215,12 @@ def _fit_holds(fit: Mapping[str, Any], row: Mapping[str, Any], found: Collection
         return False
     if "has" in fit and _attributes(row).get(fit["has"]) is not True:
         return False
+    if any(set(values).isdisjoint(_strings(row, key)) for key, values in fit.get("lists", {}).items()):
+        return False
+    if "units" in fit and _attributes(row).get("unit_of_measurement") not in fit["units"]:
+        return False
+    if fit.get("group") and not _strings(row, "entity_id"):
+        return False
     return all(role in found for role in fit.get("roles", ()))
 
 
@@ -176,15 +230,18 @@ def face_fits(face: str, row: Mapping[str, Any], found: Collection[str] = ()) ->
     return any(_fit_holds(fit, row, found) for fit in FACES[face]["fits"])
 
 
-def first_face(row: Mapping[str, Any], found: Collection[str] = ()) -> str | None:
+def first_face(row: Mapping[str, Any], found: Collection[str] = (), looks: bool = True) -> str | None:
     """The face a tile of the entity shows with none written, and with
     ``found`` the one a new tile of it starts as (a switch with a meter is a
-    plug). None for one that has only faces to pick."""
+    plug). None for one that has only faces to pick. ``looks`` False is for an
+    app that does not draw the later looks (:func:`draws_looks`): a smoke
+    detector has no first face there."""
     return next(
         (
             face
             for face, spec in FACES.items()
-            if any(fit.get("first") and _fit_holds(fit, row, found) for fit in spec["fits"])
+            if (looks or face not in LOOK_FACES)
+            and any(fit.get("first") and _fit_holds(fit, row, found) for fit in spec["fits"])
         ),
         None,
     )
@@ -268,21 +325,92 @@ def role_found(
     role: str,
     places: Mapping[str, Sequence[Mapping[str, Any]]],
     own: Mapping[str, Any] | None = None,
+    energy: Callable[[str], Sequence[str]] | None = None,
 ) -> list[str]:
     """What fills the role when the tile, of the entity ``own``, says nothing
-    (``reads.find``)."""
+    (``reads.find``). ``energy`` gives what the Energy settings name for a role
+    (:func:`energy_found`)."""
     spec = _role(face, role)
     for place in spec["find"]:
+        if place in ("members", "energy"):
+            # A group and the Energy settings name theirs themselves: no word
+            # or class is asked of these.
+            if place == "members":
+                named = [] if own is None else [
+                    one for one in _strings(own, "entity_id") if domain_of(one) in spec["domains"]
+                ]
+            else:
+                named = [] if energy is None else list(energy(role))
+            if named:
+                return named if spec["many"] else named[:1]
+            continue
         fits = [
             # Among equals of a role of one the earlier domain wins.
             (-score, 0 if spec["many"] else spec["domains"].index(domain_of(_id(row))), name_text(row).casefold(), _id(row))
             for row in places.get(place, ())
-            if _shows(spec, row, place) and not _is_apart(spec, own, row) and (score := _score(spec, row))
+            if (own is None or _id(row) != _id(own)) and _shows(spec, row, place) and not _is_apart(spec, own, row) and (score := _score(spec, row))
         ]
         if fits:
             fits.sort()
             return [entity_id for *_, entity_id in (fits if spec["many"] else fits[:1])]
     return []
+
+
+# The roles the Energy settings fill with a meter, and the kind of source each
+# is the meter of. Any other role of theirs is the live power of its own kind.
+_METERS = {"meter": "grid", "water": "water", "gas": "gas"}
+_ENTITY_ID = re.compile(r"[a-z0-9_]+\.[a-z0-9_]+")
+
+
+def energy_found(
+    role: str,
+    settings: Mapping[str, Any] | None,
+    beside: Callable[[str], Iterable[Mapping[str, Any]]] = lambda _meter: (),
+) -> list[str]:
+    """What the person's Energy settings name for a role (``reads.find``,
+    energy): the live power of a source or of the single devices, the meters of
+    the grid, the water and the gas, what these cost, the devices that are in no
+    other (``lines``) or the sensor of the grid's price. ``beside`` gives the
+    entities of a meter's own device: where no power sensor is named, the one
+    there is taken."""
+    if not isinstance(settings, Mapping):
+        return []
+
+    def rows(held: Mapping[str, Any], key: str) -> list[Mapping[str, Any]]:
+        found = held.get(key)
+        return [row for row in found if isinstance(row, Mapping)] if isinstance(found, list) else []
+
+    def entities(found: Iterable[Any]) -> list[str]:
+        # A statistic from outside ("energy:grid") is no entity.
+        return list(dict.fromkeys(one for one in found if isinstance(one, str) and _ENTITY_ID.fullmatch(one)))
+
+    def inside(row: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+        # Older settings keep the meters of the grid in a list of the row.
+        return [row, *rows(row, "flow_from")]
+
+    def meters(row: Mapping[str, Any]) -> list[Any]:
+        own = row.get("stat_energy_from") or row.get("stat_consumption")
+        return [own, *(one.get("stat_energy_from") for one in rows(row, "flow_from"))]
+
+    def power(row: Mapping[str, Any]) -> list[Any]:
+        rates = [one.get("stat_rate") for one in (row, *rows(row, "power"))]
+        if any(isinstance(rate, str) for rate in rates):
+            return rates
+        meter = next((one for one in meters(row) if isinstance(one, str)), None)
+        near = beside(meter) if meter is not None else ()
+        return [_id(one) for one in near if device_class(one) == "power" and not one.get("hidden") and not one.get("disabled")][:1]
+
+    sources = rows(settings, "energy_sources")
+    devices = rows(settings, "device_consumption")
+    if role == "cost":
+        return entities(one.get("stat_cost") for row in sources for one in inside(row))
+    if role == "price":
+        return entities(one.get("entity_energy_price") for row in sources if row.get("type") == "grid" for one in inside(row))
+    if role == "lines":
+        return entities(row.get("stat_consumption") for row in devices if not row.get("included_in_stat"))
+    of = _METERS.get(role, role)
+    chosen = devices if role == "devices" else [row for row in sources if row.get("type") == of]
+    return entities(one for row in chosen for one in (meters(row) if role in _METERS else power(row)))
 
 
 def found_roles(row: Mapping[str, Any], beside: Iterable[Mapping[str, Any]]) -> set[str]:
@@ -386,16 +514,24 @@ def tile_face(tile: Mapping[str, Any]) -> str | None:
 def tile_faces(tile: Mapping[str, Any]) -> list[str]:
     """The faces a stored tile may be drawn as, by its entity id alone: the
     one it stores, or every first face of its kind, since a cover, a
-    temperature or a TV is told by its device class."""
+    temperature or a TV is told by its device class. One of the later looks is
+    among them only when its words are in the id (a moon) or the kind has no
+    other: else every sensor would get the room a moon or a scale needs."""
     if not is_live(tile) or _live(tile).get("face"):
         face = tile_face(tile)
         return [face] if face else []
-    kind = domain_of(tile.get("entityId"))
-    return [
-        face
+    entity_id = tile.get("entityId")
+    kind = domain_of(entity_id)
+    found = [
+        (face, "words" in fit)
         for face, spec in FACES.items()
-        if any(fit.get("first") and kind in fit.get("domains", ()) for fit in spec["fits"])
+        for fit in spec["fits"]
+        if fit.get("first")
+        and kind in fit.get("domains", ())
+        and ("words" not in fit or has_word(entity_id, fit["words"]))
     ]
+    older = any(face not in LOOK_FACES for face, _ in found)
+    return list(dict.fromkeys(face for face, named in found if named or not older or face not in LOOK_FACES))
 
 
 # ── what stays in the home ─────────────────────────────────────────────────

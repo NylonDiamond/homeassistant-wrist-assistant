@@ -34,12 +34,13 @@ gating decision about fails here instead of shipping open. And any command
 whose schema names an owner must be owner scoped, so a new one that forgets
 the check fails here too.
 
-Seven modules hold commands: ``complication_ws.py`` (the editor),
+Eight modules hold commands: ``complication_ws.py`` (the editor),
 ``watch_config_ws.py`` (the Watch settings view and the page editor),
 ``pairing_ws.py`` (confirming a pairing code, and the QR offers),
 ``http_actions_ws.py`` (the home's HTTP action library),
 ``page_images_ws.py`` (the home's page photos),
-``camera_framing_ws.py`` (the cameras' notification framing) and
+``camera_framing_ws.py`` (the cameras' notification framing),
+``media_picks_ws.py`` (what the live tiles ask) and
 ``client_certificate_ws.py`` (the user's own client certificate). Each is
 checked on its own, since each has its own registration function.
 """
@@ -59,6 +60,7 @@ _HTTP_ACTIONS_MODULE = _PKG / "http_actions_ws.py"
 _PAGE_IMAGES_MODULE = _PKG / "page_images_ws.py"
 _CAMERA_FRAMING_MODULE = _PKG / "camera_framing_ws.py"
 _CLIENT_CERTIFICATE_MODULE = _PKG / "client_certificate_ws.py"
+_MEDIA_PICKS_MODULE = _PKG / "media_picks_ws.py"
 
 _MODULES = [
     _MODULE,
@@ -68,6 +70,7 @@ _MODULES = [
     _PAGE_IMAGES_MODULE,
     _CAMERA_FRAMING_MODULE,
     _CLIENT_CERTIFICATE_MODULE,
+    _MEDIA_PICKS_MODULE,
 ]
 
 # The gallery key lets whoever holds it delete this home's gallery uploads.
@@ -168,6 +171,9 @@ _FILTERED = {
 #   (pinned in test_the_open_pairing_commands_keep_their_inner_checks).
 # * The client certificate commands read and write the caller's own record;
 #   naming another user is the admin-only part, checked in `_target_user`.
+# * What the live tiles ask only reads: each answers for a player or a script
+#   the user may control, or a sensor the user may read. The marks are the
+#   home's, as on every device.
 _OPEN = {
     _MODULE.name: {
         "ws_parts_list",
@@ -208,6 +214,13 @@ _OPEN = {
         "ws_client_certificate_status",
         "ws_client_certificate_put",
         "ws_client_certificate_delete",
+    },
+    _MEDIA_PICKS_MODULE.name: {
+        "ws_media_picks",
+        "ws_script_fields_get",
+        "ws_prices_get",
+        "ws_usual_get",
+        "ws_tile_marks_get",
     },
 }
 

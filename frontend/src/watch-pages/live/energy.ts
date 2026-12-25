@@ -3,8 +3,8 @@
 // in 40-weather-sensor-calendar.js.
 
 import { type TemplateResult, html, nothing } from "lit";
-import { type LiveEnergyNeed, type LiveEnergySettings, type LiveSpan, liveSpanStart } from "../live-energy.js";
-import type { LiveEntity } from "../live-tiles.js";
+import { type LiveEnergySettings, type LiveSpan, liveSpanStart } from "../live-energy.js";
+import type { LiveEntity, LiveFace } from "../live-tiles.js";
 import { art, hourWords, kilowatts, wordsOf } from "./art.js";
 import { type LiveBox, type LiveDraw, type LiveFamily, type LivePicture, type LiveStill, clamp, isGone, numberOf, rail } from "./kit.js";
 import { APPLIANCE_STYLES, PLUG_STYLES, appliance, plug } from "./power.js";
@@ -92,12 +92,16 @@ export function shareOut(made: number, fromBattery: number, toBattery: number, b
  * nothing when power goes in. */
 export const flowOf = (solar: number, battery: number, grid: number): Flow => shareOut(solar, battery, -battery, grid, -grid);
 
-const madeOf = (f: Flow): number => f.sh + f.sb + f.sg;
+export const madeOf = (f: Flow): number => f.sh + f.sb + f.sg;
 const givenOf = (f: Flow): number => f.bh + f.bg;
-const boughtOf = (f: Flow): number => f.gh + f.gb;
+export const boughtOf = (f: Flow): number => f.gh + f.gb;
 
-/** The tiles that Home Assistant's Energy settings fill. */
+/** The tiles that say themselves that the home has no Energy settings. */
 export const ENERGY_FACES: ReadonlySet<string> = new Set(["energy", "usebar", "daychart"]);
+/** Whether a tile is filled by Home Assistant's Energy settings, or draws a past
+ * that comes the same way. */
+export const isOfEnergy = (face: LiveFace): boolean => ENERGY_FACES.has(face.id) || PAST_FACES.has(face.id) || face.with.some((role) => role.find.includes("energy"));
+const PAST_FACES: ReadonlySet<string> = new Set(["bathtub", "oddoneout"]);
 
 /** Whether the person picked the sensors of the streams: the settings have no
  * say then. */
@@ -109,15 +113,6 @@ const allMeters = (s: LiveEnergySettings): string[] => [...s.sun, ...s.fromBatte
  * the home as a whole. */
 const ownMeters = (t: LiveDraw): string[] => (t.entity !== undefined ? [t.entity.entity_id] : t.picked("meter") ? t.role("meter").map((one) => one.entity_id) : []);
 const spanOf = (t: LiveDraw): LiveSpan => (t.face.id === "daychart" && t.option("period") === "week" ? "week" : "today");
-
-/** What of the past the tile draws; undefined for none, and while the settings
- * are on their way. */
-export function energyNeed(t: LiveDraw): LiveEnergyNeed | undefined {
-  if (t.energy === undefined || t.face.id === "usebar" || (t.face.id === "energy" && isPicked(t))) return undefined;
-  const own = t.face.id === "daychart" ? ownMeters(t) : [];
-  const ids = own.length > 0 ? own : t.energy.settings ? allMeters(t.energy.settings) : [];
-  return ids.length === 0 ? undefined : { ids: [...new Set(ids)], span: spanOf(t) };
-}
 
 /** What flowed in each slot of the span, by the meters of the settings. */
 export function flowsOf(t: LiveDraw): (Flow | undefined)[] | undefined {

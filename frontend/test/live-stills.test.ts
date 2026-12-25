@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
 import { LIVE_FACES, type LiveFace, liveFace } from "../src/watch-pages/live-tiles.js";
 import { fillColor, kelvinRgb } from "../src/watch-pages/live/kit.js";
+import { LOOKS_BOARDS, isLooksBoard, loadAllLooks, loadedLooks } from "../src/watch-pages/live/looks/index.js";
 import { LIVE_FAMILIES } from "../src/watch-pages/live/registry.js";
 import { lampOf } from "../src/watch-pages/live/room.js";
 import { LIVE_EXAMPLE_TEXT, type LiveStillInput, liveDraw, livePicture, liveStillBody, liveStillFits } from "../src/watch-pages/live/still.js";
@@ -29,10 +30,23 @@ const light = liveFace("light")!;
 describe("the drawers", () => {
   it("are one for every face of the table, each in one family", () => {
     const drawn = Object.values(LIVE_FAMILIES).flatMap((family) => Object.keys(family.stills));
-    expect([...drawn].sort()).toEqual(LIVE_FACES.map((face) => face.id).sort());
+    expect([...drawn].sort()).toEqual(LIVE_FACES.filter((face) => !isLooksBoard(face.board)).map((face) => face.id).sort());
   });
 
-  it("draw every face at every size, with a home and with none", () => {
+  it("are the newer looks' in the file of their board, which comes later", async () => {
+    await loadAllLooks();
+    const missing: string[] = [];
+    for (const board of Object.keys(LOOKS_BOARDS).map(Number)) {
+      const faces = LIVE_FACES.filter((face) => face.board === board).map((face) => face.id);
+      const drawn = Object.keys(loadedLooks(board)!.stills);
+      expect(drawn.filter((id) => !faces.includes(id)), `board ${board}`).toEqual([]);
+      missing.push(...faces.filter((id) => !drawn.includes(id)));
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("draw every face at every size, with a home and with none", async () => {
+    await loadAllLooks();
     for (const face of LIVE_FACES) {
       for (const device of ["iphone", "watch"] as const) {
         for (const [cols, rows] of face.size[device].drawn) {
@@ -61,7 +75,7 @@ describe("what a drawer is given", () => {
     const map = liveFace("map")!;
     const own = tile("live.A", 12, 7, { live: { face: "map" } });
     const draw = liveDraw(input(map, own, 361, 218));
-    expect(draw.role("who").map((one) => one.entity_id)).toEqual(["person.alex", "person.sam"]);
+    expect(draw.role("who").map((one) => one.entity_id).filter((id) => id.startsWith("person."))).toEqual(["person.alex", "person.grandpa", "person.leo", "person.mia", "person.sam"]);
     expect(draw.sample).toBe(false);
     expect(liveDraw(input(map, own, 361, 218, { states: {} })).sample).toBe(true);
     // A tile whose entity is gone says so: no sample of a light that is not there.

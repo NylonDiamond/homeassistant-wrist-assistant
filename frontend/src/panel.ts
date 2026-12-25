@@ -461,6 +461,7 @@ import {
   formSegStyles,
   rangeFill,
 } from "./form-styles.js";
+import { setLiveDressBase } from "./watch-pages/live/dress/load.js";
 import { watchPagePreviewStyles } from "./watch-pages/preview.js";
 import { watchFrameStyles } from "./watch-frame.js";
 import { type PanelRoute, dropWatchPagesDrafts, renderWatchPagesView, watchPagesDirty, watchPagesHookStyles, watchPagesSavesDone, watchPagesUnsent } from "./watch-pages/hook.js";
@@ -6399,6 +6400,7 @@ export class WristAssistantPanel extends LitElement {
     // Beside the bundle, wherever it was served from, the same way the
     // symbol files are found. Only the entry may read import.meta.
     installUiFont(this.ownerDocument, import.meta.url);
+    setLiveDressBase(import.meta.url);
     // Tiles are measured in Inter. Until it loads they are measured in the
     // fallback and not kept; once it has, every preview draws again, the
     // way a symbol catalogue that arrives late draws them again.

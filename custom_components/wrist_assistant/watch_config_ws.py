@@ -1644,6 +1644,7 @@ def ws_ready_page_build(
             # The panel, whose preview is no device, tells the versions of the
             # devices the page is for itself.
             newer=True,
+            looks=True,
         )
     except ReadyPageError as err:
         connection.send_error(msg["id"], err.code, err.message)

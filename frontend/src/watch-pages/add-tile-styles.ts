@@ -169,8 +169,9 @@ export const addTileStyles = css`
   /* The live tiles of the home are many: as many to a row as fit. */
   .insp-body .at-group.many { grid-column: 1 / -1; grid-template-columns: repeat(auto-fill, minmax(min(190px, calc(50% - 7px)), 1fr)); }
   .at-group.n1 { grid-column: span 1; grid-template-rows: auto 1fr; }
-  .at-group > :is(.at-sub, .at-links, .at-muted, .at-empty), .at-board > .at-off { grid-column: 1 / -1; }
+  .at-group > :is(.at-sub, .at-links, .at-muted, .at-empty, .at-more), .at-board > .at-off { grid-column: 1 / -1; }
   .at-off { margin-top: 12px; }
+  .insp-body .at-group > button.at-more { justify-self: start; margin-top: -4px; }
   .at-group > .at-sub { margin: 18px 2px -2px; }
   /* Layout's two small cards, one over the other beside Go somewhere. */
   .at-stack { display: grid; grid-template-rows: 1fr 1fr; gap: 12px; min-width: 0; max-height: 250px; }
@@ -182,7 +183,7 @@ export const addTileStyles = css`
   /* A narrow column: the bar says only how many, and a link's picture,
      the widest, is a little smaller. */
   @container insp (max-width: 620px) {
-    .at-well > .at-go { zoom: .85; }
+    .at-art > .at-go { zoom: .85; }
     .at-status.some > .at-last { display: none; }
   }
   /* A column as narrow as a phone: smaller pictures, and the two small
@@ -192,7 +193,7 @@ export const addTileStyles = css`
     .at-top { gap: 8px; }
     .at-find > select.at-filter { max-width: 34%; }
     .at-well { height: 96px; }
-    .at-well > :is(.at-pic, .at-go) { zoom: .7; }
+    .at-art > :is(.at-pic, .at-go) { zoom: .7; }
     .at-stack { grid-template-columns: minmax(0, 1fr); }
   }
   @container insp (min-width: 1700px) {
@@ -224,6 +225,7 @@ export const addTileStyles = css`
     background: radial-gradient(85% 100% at 50% -12%, color-mix(in srgb, var(--k) 34%, transparent), transparent 72%), #08090a;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
   }
+  .at-art { position: absolute; inset: 0; display: grid; place-items: center; }
   /* The tiles' words are the watch's white in both skins, and an iPhone's
      own tiles draw as on its dark page. */
   .at-pic {
@@ -351,7 +353,7 @@ export const addTileStyles = css`
   .pe-sheeted .at-ttl { display: none; }
   .pe-sheeted .at-status { justify-content: flex-start; }
   .pe-sheeted .at-other { scroll-margin-top: 190px; }
-  .pe-sheeted :is(button.at-row, button.at-more, button.tl-card, .at-looks) { scroll-margin-top: 200px; }
+  .pe-sheeted :is(button.at-row, button.at-more, button.tl-card, button.tl-chip, button.tl-more, .at-looks) { scroll-margin-top: 200px; }
 
   .at-note { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.4; color: var(--wa-muted); }
   .at-note.err { color: var(--wa-need); }
@@ -359,14 +361,14 @@ export const addTileStyles = css`
   /* More room: larger pictures. */
   @container insp (min-width: 1240px) and (max-width: 1699.98px) {
     .at-well { height: 146px; }
-    .at-well > :is(.at-pic, .at-go) { zoom: 1.18; }
-    button.at-card.mini .at-well > .at-pic { zoom: 1.5; }
+    .at-art > :is(.at-pic, .at-go) { zoom: 1.18; }
+    button.at-card.mini .at-art > .at-pic { zoom: 1.5; }
     button.at-card.mini { grid-template-columns: 132px minmax(0, 1fr); }
   }
   @container insp (min-width: 2300px) {
     .at-well { height: 152px; }
-    .at-well > :is(.at-pic, .at-go) { zoom: 1.24; }
-    button.at-card.mini .at-well > .at-pic { zoom: 1.5; }
+    .at-art > :is(.at-pic, .at-go) { zoom: 1.24; }
+    button.at-card.mini .at-art > .at-pic { zoom: 1.5; }
     button.at-card.mini { grid-template-columns: 132px minmax(0, 1fr); }
   }
 

@@ -7,6 +7,7 @@ import { type TemplateResult, css, html, nothing } from "lit";
 import type { EntityRef } from "../model.js";
 import { checkField, entityField, numberField, segField, textField } from "../editors.js";
 import { uiIcon } from "../ui-icons.js";
+import { livePicksFor } from "./live-asks.js";
 import { liveEnergyPrefs } from "./live-energy.js";
 import { liveEnergyEntities, liveEntityOf, liveFoundRoles, liveRoleEntities } from "./live-home.js";
 import {
@@ -16,9 +17,10 @@ import {
   type LiveRole,
   type LiveValue,
   liveFacesFor,
+  liveIsLook,
   liveMark,
   liveOptionShows,
-  liveOptionValue,
+  liveOptionValue, liveRole,
   liveRoleOffers,
   liveSizeFits,
   liveTileFace,
@@ -34,7 +36,7 @@ import { roomAreas } from "./new-page-sheet.js";
 import { commit, fieldNote, linkButton, menuField, typed, typedNumber, typingField } from "./tile-settings.js";
 import { setWatchTileControl } from "./tile-control-model.js";
 import { watchLinkTargetPages } from "./tile-new.js";
-import { type TileLook, type TileLooks, liveLook, tileInLook, tileLookKey, tileLookSize, tileLooksFor, withTileLook } from "./tile-looks.js";
+import { type LooksOpen, TILE_LOOKS_CLOSED, type TileLook, type TileLooks, liveLook, tileInLook, tileLookKey, tileLookSize, tileLooksFor, withTileLook } from "./tile-looks.js";
 import { renderLookCards } from "./tile-look-cards.js";
 
 export const LIVE_WORDS = {
@@ -54,7 +56,15 @@ export const LIVE_WORDS = {
   show: "Show",
   hide: "Hide",
   first: "None picked, so it shows the first ones of the TV's list.",
+  asking: "Asking Home Assistant…",
+  noPicks: "Nothing to pick from here.",
 } as const;
+
+/** Why there is nothing to tick, by the kind of thing. */
+const LIVE_NO_PICKS: Readonly<Record<string, string>> = {
+  media_player: "The player says what it has while it is on. Open this again then.",
+  script: "This script asks for nothing with a short list to turn through.",
+};
 
 /** How many found devices of a role stand by name; the rest are a number. */
 const NAMES = 4;
@@ -155,11 +165,17 @@ function renderRole(host: TileSettingsHost, face: LiveFace, role: LiveRole): Tem
     ${fieldNote(host, setting)}</div>`;
 }
 
+/** What fills a role of the tile, for a choice that goes by it. */
+const rolesOf = (host: TileSettingsHost, face: LiveFace) => (name: string) => {
+  const role = liveRole(face, name);
+  return role === undefined ? [] : liveRoleEntities(host.hass, host.tile, face, role).ids.map((id) => liveEntityOf(host.hass, id));
+};
+
 /** The number a tile takes by itself for an option it reads from the device,
  * as far as the panel can say. */
 function ownNumber(host: TileSettingsHost, face: LiveFace, option: LiveOption): number | undefined {
   const entity = liveEntityOf(host.hass, tileEntityId(host.tile));
-  const type = liveOptionValue(face, host.tile, "type", entity);
+  const type = liveOptionValue(face, host.tile, "type", entity, rolesOf(host, face));
   const pick = face.set.find((one) => one.key === "type")?.choices?.find((choice) => choice.value === type);
   if (option.key === "low" || option.key === "high") {
     // The table's °F are turned for a sensor in °C, as the tile does.
@@ -175,14 +191,14 @@ function renderOption(host: TileSettingsHost, face: LiveFace, option: LiveOption
   if (!liveOptionShows(face, tile, option, entity)) return nothing;
   const setting = `liveSet:${option.key}`;
   const stored = readLive(tile).set[option.key];
-  const value = liveOptionValue(face, tile, option.key, entity);
+  const value = liveOptionValue(face, tile, option.key, entity, rolesOf(host, face));
   const set = (next: LiveValue | null, typing = false) => commit(host, setting, (d) => setLiveOption(d, host.pageId, host.tileId, option, next), typing ? { typing: true } : {});
   const why = option.why === undefined ? nothing : html`<div class="hint ts-under">${option.why}</div>`;
   switch (option.kind) {
     case "choice": {
       const choices = option.choices ?? [];
       const auto = option.auto === true;
-      const own = auto ? liveOptionValue(face, { ...tile, live: { ...(tile.live as object), set: {} } } as WatchPageTile, option.key, entity) : undefined;
+      const own = auto ? liveOptionValue(face, { ...tile, live: { ...(tile.live as object), set: {} } } as WatchPageTile, option.key, entity, rolesOf(host, face)) : undefined;
       if (choices.length <= 3 && !auto) return html`${segField(option.label, String(value ?? ""), choices.map((c) => [c.value, c.label] as [string, string]), (v) => set(v), typeof option.default === "string" ? { def: option.default } : {})}${why}`;
       const ownLabel = choices.find((c) => c.value === own)?.label;
       return html`${menuField(option.label, {
@@ -235,7 +251,7 @@ function renderOption(host: TileSettingsHost, face: LiveFace, option: LiveOption
     case "steps": {
       // Steps are the ones to leave out, so a tick is a step that is done.
       const steps = option.kind === "steps";
-      const type = steps ? face.set.find((one) => one.key === "type")?.choices?.find((c) => c.value === liveOptionValue(face, tile, "type", entity))?.steps ?? [] : [];
+      const type = steps ? face.set.find((one) => one.key === "type")?.choices?.find((c) => c.value === liveOptionValue(face, tile, "type", entity, rolesOf(host, face)))?.steps ?? [] : [];
       const rows = steps ? type.map((s) => ({ value: s.key, label: s.label })) : (option.choices ?? []).map((c) => ({ value: c.value, label: c.label }));
       const now = Array.isArray(value) ? value : [];
       const order = (list: readonly string[]) => [...rows.map((r) => r.value).filter((v) => list.includes(v)), ...list.filter((v) => !rows.some((r) => r.value === v))];
@@ -250,15 +266,19 @@ function renderOption(host: TileSettingsHost, face: LiveFace, option: LiveOption
       }, { placeholder: "Sit 29, Stand 42" }))}${why}`;
     }
     case "sources": {
-      const list = entity.attributes?.source_list;
-      const sources = Array.isArray(list) ? list.filter((s): s is string => typeof s === "string") : [];
+      const { picks, asking } = livePicksFor(host, face, option, entity);
       const now = Array.isArray(value) ? value : [];
-      const all = [...now, ...sources.filter((s) => !now.includes(s))];
+      // The ticked ones first, in their order, though the list has them no more.
+      const all = [...now.map((held) => picks.find((pick) => pick.value === held) ?? { value: held, name: held }), ...picks.filter((pick) => !now.includes(pick.value))];
       const max = option.max ?? Infinity;
+      const none = asking ? LIVE_WORDS.asking : LIVE_NO_PICKS[tileKind(entity.entity_id)] ?? LIVE_WORDS.noPicks;
       return html`<div class="ts-sub-h"><span>${option.label}</span></div>
-        ${all.length === 0 ? html`<div class="hint">The TV says its apps while it is on. Open this again then.</div>` : nothing}
-        ${all.map((source) => checkField(source, now.includes(source), (on) => { if (!on || now.length < max) set(on ? [...now, source] : now.filter((s) => s !== source)); }))}
-        ${now.length === 0 && all.length > 0 ? html`<div class="hint keep">${LIVE_WORDS.first}</div>` : nothing}${why}`;
+        ${all.length === 0 ? html`<div class="hint" role=${asking ? "status" : nothing}>${none}</div>` : nothing}
+        <div class=${all.length > 12 ? "lv-picks" : nothing}>${all.map((pick) => checkField(pick.name, now.includes(pick.value), (on) => {
+          if (max === 1) set(on ? [pick.value] : []);
+          else if (!on || now.length < max) set(on ? [...now, pick.value] : now.filter((held) => held !== pick.value));
+        }))}</div>
+        ${now.length === 0 && all.length > 0 && !liveIsLook(face) ? html`<div class="hint keep">${LIVE_WORDS.first}</div>` : nothing}${why}`;
     }
     case "entities": {
       const now = Array.isArray(value) ? value : [];
@@ -324,6 +344,7 @@ export function renderLooks(host: TileSettingsHost, title: string): TemplateResu
   const now = tileLookKey(host.tile, entity);
   const device = hostDevice(host);
   const { items: _items, [WATCH_SCREENS_KEY]: _screens, ...page } = host.page as WatchPage & Record<string, unknown>;
+  const openKey = `lv:looks:${host.tileId}`;
   const pick = (look: TileLook) => {
     if (host.busy || look.key === now) return;
     host.endCoalesce();
@@ -333,6 +354,10 @@ export function renderLooks(host: TileSettingsHost, title: string): TemplateResu
   return html`<div class="lv-looks"><div class="ts-sub-h"><span>${title}</span><small>${[...looks.live, ...looks.plain].find((look) => look.key === now)?.name}</small></div>${renderLookCards({
     looks, device, kind: tileKind(entityId), frame: host.pictureFrame, role: "radio", label: title, disabled: host.busy,
     deps: [entity, host.tile, host.icons, host.pictureKey],
+    open: {
+      now: (host.uiState.get(openKey) as LooksOpen | undefined) ?? TILE_LOOKS_CLOSED,
+      to: (next) => { host.uiState.set(openKey, next); host.requestUpdate(); },
+    },
     sample: (look) => {
       const tile = tileInLook(host.hass, host.tile, look, device);
       return { page: { ...page, items: [tile] } as unknown as WatchPage, tile };
@@ -370,6 +395,7 @@ export const liveSettingsStyles = css`
   .lv-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lv-row em { font-style: normal; font-size: 11.5px; color: var(--wa-amber); }
   .lv-acts { display: flex; gap: 14px; }
+  .lv-picks { max-height: 300px; overflow: auto; overscroll-behavior: contain; padding-right: 4px; }
   .lv-looks { min-width: 0; padding-bottom: 6px; }
   .lv-looks > .ts-sub-h { margin-bottom: 6px; }
   .lv-looks > .ts-sub-h > small { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--wa-muted); }

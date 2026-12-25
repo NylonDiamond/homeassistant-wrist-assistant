@@ -163,6 +163,7 @@ def test_what_holds_for_any_page(lib) -> None:
 
 
 def test_every_ready_made_page_fills_the_screen_and_no_tile_is_stretched(lib) -> None:
+    low = {}
     for name, page in _PHONE_PAGES.items():
         tiles = [_line(tile, _face(lib, tile)) for tile in page["items"]]
         made = _run(lib, {"tiles": tiles, "do": "fill", "columns": 36, "rows": 21})
@@ -173,7 +174,9 @@ def test_every_ready_made_page_fills_the_screen_and_no_tile_is_stretched(lib) ->
             continue
         assert max(row + rows for _, row, _, rows in made) == 21, name
         full = sum(len(_cells(at)) for at in made) / (36 * 21)
-        assert full >= 0.92, (name, full)
+        if full < 0.92:
+            low[name] = round(full, 2)
+    assert low == {}, low
 
 
 def test_the_stored_tiles_of_a_page(lib) -> None:

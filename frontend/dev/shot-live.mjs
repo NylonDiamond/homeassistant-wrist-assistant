@@ -3,14 +3,24 @@
 //   node dev/shot-live.mjs light                      one face, both devices
 //   node dev/shot-live.mjs light,room --device watch  some faces, one device
 //   node dev/shot-live.mjs all --out /tmp/all.png     every face
-//   --sample   with no home   --zoom 2   --width 1500
+//   --sample   with no home   --zoom 2   --width 1500   --sizes 12x9,3x2
+//   node dev/shot-live.mjs --dress paper light,lock   some faces in a style
+//   node dev/shot-live.mjs --dress paper --kinds      the nine kinds of plain
+//                       facts in it, at five sizes; --state rest, gone or long
+//                       (--dress takes several, or all)
+//   node dev/shot-live.mjs --dress paper --page       one whole page in it, on
+//                       both devices; --light for an iPhone in light mode
+//   --words  only says which words are cut, with no picture
+//   --quiet  a home that answers no question of a tile
 //
-// It builds the harness, serves `dev/` for as long as it needs, writes the
+// A sheet taller than one picture can hold is written as several.
+//
+// It builds the harness for itself (`--built` takes the one in `dev/dist`), serves `dev/` for as long as it needs, writes the
 // picture (`dev/dist/live-<faces>.png` unless told) and says which words are
 // cut or run out of their tile. Chromium is Playwright's headless shell in its
 // own cache, or the program CHROMIUM names; nothing is added to package.json.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { dirname, extname, join, normalize, resolve } from "node:path";
@@ -21,6 +31,8 @@ const args = process.argv.slice(2);
 const take = (name) => { const i = args.indexOf(name); if (i < 0) return undefined; const [, value] = args.splice(i, 2); return value; };
 const flag = (name) => { const i = args.indexOf(name); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const device = take("--device"), out = take("--out"), zoom = take("--zoom") ?? "1.5", width = Number(take("--width") ?? 1500), sample = flag("--sample"), built = flag("--built");
+const dress = take("--dress"), state = take("--state"), sizes = take("--sizes"), kinds = flag("--kinds"), whole = flag("--page"), light = flag("--light"), quiet = flag("--quiet"), onlyWords = flag("--words");
+if (kinds && !dress) throw new Error("--kinds needs --dress: which style");
 const faces = args[0] ?? "all";
 
 function chromium() {
@@ -36,15 +48,19 @@ function chromium() {
   throw new Error("No headless Chromium: run `npx playwright install chromium-headless-shell`, or name one in CHROMIUM");
 }
 
-if (!built) execFileSync(process.execPath, [join(dev, "build-harness.mjs")], { stdio: ["ignore", "ignore", "inherit"] });
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".gz": "application/gzip" };
+// Built into a folder of its own: several of these may run at once.
+const dist = built ? join(dev, "dist") : mkdtempSync(join(tmpdir(), "live-build-"));
+if (!built) execFileSync(process.execPath, [join(dev, "build-harness.mjs"), "--live", dist], { stdio: ["ignore", "ignore", "pipe"] });
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".gz": "application/gzip", ".woff2": "font/woff2", ".png": "image/png", ".webp": "image/webp" };
 const server = createServer((request, response) => {
-  const path = normalize(join(dev, new URL(request.url, "http://x").pathname));
-  if (!path.startsWith(dev) || !existsSync(path)) { response.writeHead(404).end(); return; }
+  const asked = new URL(request.url, "http://x").pathname;
+  const root = asked.startsWith("/dist/") ? dist : dev;
+  const path = normalize(join(root, asked.startsWith("/dist/") ? asked.slice(5) : asked));
+  if (!path.startsWith(root) || !existsSync(path)) { response.writeHead(404).end(); return; }
   response.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream" }).end(readFileSync(path));
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
-const query = new URLSearchParams({ zoom, ...(faces === "all" ? {} : { face: faces }), ...(device ? { device } : {}), ...(sample ? { sample: "" } : {}) });
+const query = new URLSearchParams({ zoom, ...(faces === "all" ? {} : { face: faces }), ...(device ? { device } : {}), ...(sample ? { sample: "" } : {}), ...(dress ? { dress } : {}), ...(kinds ? { kinds: "" } : {}), ...(whole ? { page: "" } : {}), ...(light ? { light: "" } : {}), ...(state ? { state } : {}), ...(sizes ? { sizes } : {}), ...(quiet ? { quiet: "" } : {}) });
 const url = `http://127.0.0.1:${server.address().port}/live-tiles.html?${query}`;
 
 // Chromium over its own debugging protocol, so no package is needed.
@@ -79,19 +95,31 @@ try {
   await page("Page.navigate", { url });
   const ask = async (expression) => (await page("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result.value;
   // The symbols come a moment after the first drawing, which they make again.
-  for (let i = 0; i < 60 && !(await ask("Number(document.body?.dataset.draws ?? 0) > 1")); i++) await new Promise((done) => setTimeout(done, 100));
+  // So do the newer drawings and the styles.
+  for (let i = 0; i < 80 && !(await ask("Number(document.body?.dataset.draws ?? 0) > 1 && !window.__waits()")); i++) await new Promise((done) => setTimeout(done, 100));
   await new Promise((done) => setTimeout(done, 300));
   const height = await ask("document.documentElement.scrollHeight");
-  await size(height);
+  // One picture holds 16384 pixels a side, at two for a point.
+  const TALL = 7600;
+  await size(Math.min(height, TALL));
   for (const line of await ask("window.__cut()")) console.log(line);
-  const { data } = await page("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width, height, scale: 1 } });
-  const file = resolve(out ?? join(dev, "dist", `live-${faces.replaceAll(",", "-")}.png`));
-  writeFileSync(file, Buffer.from(data, "base64"));
-  console.log(file);
+  const file = resolve(out ?? join(dev, "dist", `live-${[...(dress ? [dress] : []), whole ? "page" : kinds ? "kinds" : faces].join("-").replaceAll(",", "-").slice(0, 80)}.png`));
+  mkdirSync(dirname(file), { recursive: true });
+  // Cut between two faces, not through one.
+  const tops = height <= TALL ? [] : await ask("[...document.querySelectorAll('section')].map((one) => Math.floor(one.getBoundingClientRect().top + scrollY))");
+  for (let y = 0, part = 1; !onlyWords && y < height; part++) {
+    const end = height - y <= TALL ? height : tops.filter((top) => top > y && top <= y + TALL).at(-1) ?? y + TALL;
+    const { data } = await page("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y, width, height: end - y, scale: 1 } });
+    const name = height <= TALL ? file : file.replace(/(\.\w+)?$/, `-${part}$1`);
+    writeFileSync(name, Buffer.from(data, "base64"));
+    console.log(name);
+    y = end;
+  }
   if (trouble > 0) process.exitCode = 1;
 } finally {
   quit();
   await new Promise((done) => setTimeout(done, 200));
   rmSync(profile, { recursive: true, force: true });
+  if (!built) rmSync(dist, { recursive: true, force: true });
 }
 process.exit();

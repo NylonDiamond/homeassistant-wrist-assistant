@@ -84,7 +84,9 @@ import { watchHomeMapArtOptions, watchHomeMapDrawnFloor, watchHomeMapRoomOf, wat
 import { watchPagePhoto, watchPagePhotoStyle } from "./page-photo.js";
 import { liveTileFaceIn } from "./live-home.js";
 import { isLiveTile } from "./live-tiles.js";
-import { type LiveHomeView, type LiveStillInput, liveStillFits } from "./live/still.js";
+import { type LiveDressEntry, pageDress } from "./live/dress/list.js";
+import { liveGround } from "./live/ground.js";
+import { type LiveHomeView, type LiveStillInput, liveStillDress, liveStillFits } from "./live/still.js";
 import { WATCH_TILE_DEFAULTS, watchKindColor, watchThemeRoleColors } from "./tile-new.js";
 import { watchStateDomains, watchStylingTheme } from "./tile-styling.js";
 import { type WatchCatalog, watchLibraryTileFallbackName } from "./catalog.js";
@@ -1018,11 +1020,20 @@ export function watchPageHasDefaultBlackBackground(page: WatchPage): boolean {
   return typeof overlay !== "string" || overlay === "none";
 }
 
+/** The style that draws what is behind the tiles: a page's, when it has no
+ * color, photo, pattern or motion of its own (`backdropIsItsStyles`). */
+export function watchPageBackdropDress(page: WatchPage): LiveDressEntry | undefined {
+  const isPlain = page.backgroundColor === undefined || page.backgroundColor === null || watchPageHasDefaultBlackBackground(page);
+  return isPlain ? pageDress(page) : undefined;
+}
+
 /** Whether dark words read better than white ones on a page's own color, as
  * it is drawn with its brightness (`PhonePagesRules.hasBrightBackground`):
  * no end of it dark, and bright as a whole. Never a photo, or a page with no
  * color of its own. */
 export function watchPageHasBrightBackground(page: WatchPage): boolean {
+  const dress = watchPageBackdropDress(page);
+  if (dress !== undefined) return dress.pageIsLight;
   if (typeof page.backgroundImageId === "string" && page.backgroundImageId !== "") return false;
   const stops = oneLookColourStops(page.backgroundColor);
   if (stops === undefined) return false;
@@ -1056,6 +1067,13 @@ export function previewScreenLayers(
   photoUrl: ((id: string) => string | undefined) | undefined,
   className = "wp-page-photo",
 ): { background: string; layers: TemplateResult | typeof nothing } {
+  const dress = watchPageBackdropDress(page);
+  if (dress !== undefined) {
+    return {
+      background: dress.colors.page,
+      layers: html`<span class=${`${className}-clip`} style=${`height:${Math.round(screen.height * s * 100) / 100}px`} aria-hidden="true">${liveGround({ dress: dress.id, size: screen, scale: s, watch: input.phone === undefined, page: true, seed: String(page.id ?? "") })}</span>`,
+    };
+  }
   if (phoneDrawsIphoneLook(input.phone) && watchPageHasDefaultBlackBackground(page)) return { background: PHONE_GROUPED_BACKGROUND, layers: nothing };
   return watchScreenLayers(page, s, screen, photoUrl, className);
 }
@@ -3457,7 +3475,8 @@ const HEADER_MADE_COLOR = "#CCD8E6";
 /** A header's color (`DividerTile.dividerColor`): its own, black on a bright
  * page for one with none or the made one. */
 function headerInk(tile: WatchPageTile, input: WatchPagePreviewInput): string {
-  const bright = previewBrightPage(input);
+  // The watch has no light mode: there the page's own color says it.
+  const bright = previewBrightPage(input) || (input.phone === undefined && watchPageHasBrightBackground(input.page));
   if (bright && typeof tile.color === "string" && tile.color.toUpperCase() === HEADER_MADE_COLOR) return "#000000";
   return tileInkColor(parseTileColor(tile.color), bright ? "#000000" : "#FFFFFF");
 }
@@ -3982,7 +4001,7 @@ function tileFace(
     // fainter lines.
     const look = watchHeaderLook(tile);
     const labelled = look.style === "label";
-    return html`<div class="wp-divider ${labelled ? "label" : ""}" style=${`${box}--ink:${headerInk(tile, input)};font-size:${look.textSize * s}px;${watchHeaderPlacement(tile, labelled, height, s)}`} title=${titled ? hint : nothing}>
+    return html`<div class="wp-divider ${labelled ? "label" : ""}" style=${`${box}--ink:${headerInk(given.phone === undefined ? tile : stored, input)};font-size:${look.textSize * s}px;${watchHeaderPlacement(tile, labelled, height, s)}`} title=${titled ? hint : nothing}>
       <span class="wp-divider-row" style=${`gap:${6 * s}px`}>${labelled ? html`${headerLine(look.glow, s, true)}${label !== "" ? html`<span class="wp-divider-label">${label}</span>` : nothing}${headerLine(look.glow, s, true)}` : headerLine(look.glow, s, false)}</span>
     </div>`;
   }
@@ -3998,8 +4017,8 @@ function tileFace(
   const live = isLiveTile(stored) ? liveTileFaceIn(stored, input.states) : undefined;
   const on = given.phone === undefined ? "watch" : "iphone";
   if (live !== undefined && liveStillFits(stored, live, on)) {
-    const corner = previewTileCornerRadius(input, cellWidth, cellHeight);
-    const still: LiveStillInput = { tile: stored, face: live, device: on, width, height, states: input.states, home: input.home, icons: input.icons, kindOnly: given.kindOnly };
+    const still: LiveStillInput = { pageDress: given.page.dress, tile: stored, face: live, device: on, width, height, states: input.states, home: input.home, icons: input.icons, kindOnly: given.kindOnly };
+    const corner = liveStillDress(still)?.radius[on === "watch" ? 1 : 0] ?? previewTileCornerRadius(input, cellWidth, cellHeight);
     return html`<div class="wp-tile wp-live-face" data-live=${live.id} style=${`${box}border-radius:${corner * s}px`} title=${titled ? hint : nothing}>
       <wa-live-still .input=${still} .scale=${s} .radius=${corner} .solid=${previewBrightPage(given)}></wa-live-still>
     </div>`;
@@ -4511,7 +4530,7 @@ export function renderPreviewFrame(input: WatchPagePreviewInput, s: number, body
     const control = phonePageControlRow(input, s);
     const hidden = input.phone.topRow.height === 0 || input.behavior?.pageTitleMode === "Off" || !phonePageShowsTitle(input.page);
     const title = hidden || typeof input.page.name !== "string" ? "" : input.page.name.trim();
-    const ink = watchPageHasDefaultBlackBackground(input.page);
+    const ink = watchPageHasDefaultBlackBackground(input.page) && watchPageBackdropDress(input.page) === undefined;
     return renderPhoneFrame(input.phone, s, body, { label: label ?? phoneFrameLabel(input.phone), icons: input.icons, title, ink, bright: previewBrightPage(input), darkPage: ONE_LOOK_GLASS_LOOK.on, grid, backdrop, ...(control === undefined ? {} : { dots: control }) });
   }
   const dots = watchPageIndicatorRow(input, s);

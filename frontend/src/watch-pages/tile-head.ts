@@ -53,6 +53,7 @@ export const TILE_HEAD_BOX_PARTS: readonly Exclude<TileHeadPart, "tile">[] = ["b
 export const TILE_HEAD_PART_OF: Readonly<Record<TileInspectorPart, TileHeadPart>> = {
   ask: "tile",
   removed: "tile",
+  dress: "tile",
   header: "tile",
   color: "tile",
   iconColor: "icon",

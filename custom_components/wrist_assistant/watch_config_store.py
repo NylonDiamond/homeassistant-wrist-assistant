@@ -290,7 +290,7 @@ from .library import (
 from .library import clear_menus as library_clear_menus
 from .library import forget as library_forget
 from .library import reach as library_reach
-from .live_tiles import LIVE_KEY
+from .live_tiles import DRESS_KEY, LIVE_KEY
 from .page_links import (
     LINK_UNITS,
     LinkOps,
@@ -943,9 +943,10 @@ def _check_pages(pages: list[Any], *, check_items: bool) -> None:
     (:func:`_check_icon_photo`) and its ``iconPhotoLook`` a string
     (:func:`_check_icon_photo_look`), and a designer tile's ``design`` and a
     live tile's ``live`` keep to their budgets (:func:`_check_design`,
-    :func:`_check_live`). A device save skips this level on purpose: a phone refused for a fault in its own old
-    tiles could never upload again, while the panel can always fix what it
-    sends.
+    :func:`_check_live`), and the ``dress`` of the page and of a tile is a
+    style's id (:func:`_check_dress`). A device save skips this level on
+    purpose: a phone refused for a fault in its own old tiles could never
+    upload again, while the panel can always fix what it sends.
 
     Ids are compared ignoring case. The app reads them as UUIDs, which parse
     the same either way, so ``"ab"`` and ``"AB"`` are one id on the watch.
@@ -976,7 +977,11 @@ def _check_items(page: dict[str, Any], where: str) -> None:
     Before the tiles, what the page sets for several of them at once
     (``styles``) and each tile's ``own``: a closed shape
     (:func:`page_styles.check_styles`), whose arrangements and glows are
-    checked as a tile's are. A device never sends either key."""
+    checked as a tile's are. A device never sends either key. The page's own
+    ``dress`` is read here too."""
+    # A null style is none, as for a tile's glow.
+    if page.get(DRESS_KEY) is not None:
+        _check_dress(page[DRESS_KEY], where)
     try:
         check_styles(page)
     except StylesError as err:
@@ -1025,9 +1030,31 @@ def _check_items(page: dict[str, Any], where: str) -> None:
         # Any other tile lost its design before this (drop_tile_designs).
         if _is_designer_tile(item) and item.get(_DESIGN_KEY) is not None:
             _check_design(item[_DESIGN_KEY], at)
+        # A null style is the page's, as for the glow.
+        if item.get(DRESS_KEY) is not None:
+            _check_dress(item[DRESS_KEY], at)
         # A null object is a live tile with nothing changed, as for the glow.
         if item.get(LIVE_KEY) is not None:
             _check_live(item[LIVE_KEY], at)
+
+
+# A whole style's id, as the table ``dresses.json`` of the panel and the apps
+# has them, or ``none``.
+_DRESS_RE = re.compile(r"[a-z][a-z0-9_-]{0,23}")
+
+
+def _check_dress(dress: Any, at: str) -> None:
+    """The guard for the ``dress`` of a page or a tile, run only where
+    :func:`_check_items` runs: a panel save or a restore, never a device save.
+
+    A short word in lower case. Which styles there are is not read: the apps
+    draw their own look for one they do not know and keep it, so a newer
+    panel's goes through.
+    """
+    if not isinstance(dress, str) or not _DRESS_RE.fullmatch(dress):
+        raise WatchConfigValidationError(
+            f"{at}.{DRESS_KEY} must be the name of a style: a word in lower case, 24 characters at most"
+        )
 
 
 def _check_live(live: Any, at: str) -> None:
@@ -5001,7 +5028,9 @@ class WatchConfigStore:
             result = apply_edit(
                 self._library["pages"][stored], edit, self._changed_since(stored, base_revision)
             )
-            self._check_edited(stored, result, styles=bool(edit.styles))
+            self._check_edited(
+                stored, result, styles=bool(edit.styles), dress=DRESS_KEY in edit.page.set
+            )
             try:
                 change = replace_item(
                     self._library,
@@ -5101,10 +5130,13 @@ class WatchConfigStore:
             "undo": undo,
         }
 
-    def _check_edited(self, item_id: str, result: EditResult, *, styles: bool) -> None:
+    def _check_edited(
+        self, item_id: str, result: EditResult, *, styles: bool, dress: bool
+    ) -> None:
         """The guard a panel save meets (:func:`validate_document` with
         ``check_items``), for the tiles an edit changed or added and, with
-        ``styles``, the page's looks, and the cap for the whole page. It works
+        ``styles``, the page's looks, with ``dress`` its style, and the cap for
+        the whole page. It works
         on the tiles of ``result.page`` themselves, so a tile loses its old
         layers here as in a panel save."""
         page = result.page
@@ -5115,6 +5147,8 @@ class WatchConfigStore:
         part = {"id": page["id"], "items": touched}
         if styles and STYLES_KEY in page:
             part[STYLES_KEY] = page[STYLES_KEY]
+        if dress and DRESS_KEY in page:
+            part[DRESS_KEY] = page[DRESS_KEY]
         validate_document("pages", {"schemaVersion": 1, "pages": [part]}, check_items=True)
         validate_document("pages", {"schemaVersion": 1, "pages": [page]})
 

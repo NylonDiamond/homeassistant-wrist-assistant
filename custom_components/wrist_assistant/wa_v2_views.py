@@ -244,6 +244,7 @@ from .ready_page import (
     async_ready_choices,
     build_ready_page,
     device_draws_live,
+    device_draws_looks,
 )
 from .starter_page import new_starter_page, starter_sections, tile_count, tile_entity_ids, tile_state
 from .wa_pair_requests import (
@@ -1614,6 +1615,74 @@ async def _op_media_favorite_choices(ctx: _OpContext) -> Response:
     )
 
 
+# What a player can start (media_picks.py) and what a script asks for
+# (script_fields.py). Each refusal is signed {"ok": false, "error",
+# "message"}, never a 404.
+_MEDIA_PICK_STATUS = {
+    "invalid": 400,
+    "not_found": 409,
+    "no_picture": 409,
+    "not_permitted": NOT_PERMITTED_STATUS,
+    "failed": 502,
+    "unavailable": 503,
+}
+
+
+async def _media_pick_op(ctx: _OpContext, run: Any) -> Response:
+    from .media_picks import MediaPickError, media_picks
+
+    try:
+        reply = await run(media_picks(ctx.hass, ctx.domain_data))
+    except MediaPickError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message},
+            status=_MEDIA_PICK_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_media_picks(ctx: _OpContext) -> Response:
+    """What a player can start: ``{entity_id}``. Reply ``{"ok": true,
+    "picks": [{"id", "name", "kind", "picture", "list"?}], "now", "started"}``,
+    the last two what HouseLit started last there and when."""
+    return await _media_pick_op(ctx, lambda picks: picks.async_picks(ctx.payload.get("entity_id"), ctx.user_id))
+
+
+async def _op_media_pick_start(ctx: _OpContext) -> Response:
+    """Start one: ``{entity_id, id, minutes?, action?, softer?}``. With
+    ``minutes`` the timer that stops it is set too, or nothing plays. Reply
+    ``{"ok": true, "now", "started", "ends_at"?}``."""
+    p = ctx.payload
+    return await _media_pick_op(
+        ctx, lambda picks: picks.async_start(
+            p.get("entity_id"), p.get("id"), ctx.user_id, minutes=p.get("minutes"),
+            action=p.get("action"), softer=p.get("softer") is True, context=ctx.new_context(),
+        )
+    )
+
+
+async def _op_media_pick_picture(ctx: _OpContext) -> Response:
+    """Its picture: ``{entity_id, id}``. Reply ``{"ok": true, "jpeg":
+    base64}``, at most 300 pixels."""
+    p = ctx.payload
+    return await _media_pick_op(ctx, lambda picks: picks.async_picture(p.get("entity_id"), p.get("id"), ctx.user_id))
+
+
+async def _op_script_fields_get(ctx: _OpContext) -> Response:
+    """What a script asks for: ``{entity_id}``. Reply ``{"ok": true,
+    "fields": [{"key", "name", "required", "default", "choices"?}]}``."""
+    from .script_fields import ScriptFieldsError, async_script_fields
+
+    try:
+        reply = await async_script_fields(ctx.hass, ctx.payload.get("entity_id"), ctx.user_id)
+    except ScriptFieldsError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message},
+            status=_MEDIA_PICK_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
 async def _op_light_favorite_rename(ctx: _OpContext) -> Response:
     """Rename a favorite: ``{entity_id, id, name}``."""
     p = ctx.payload
@@ -1653,6 +1722,9 @@ async def _op_timed_action_start(ctx: _OpContext) -> Response:
     With the capability ``boosts`` a climate, water heater, humidifier or fan
     takes ``end`` ``restore`` and ``set``, the change to make now; Home
     Assistant puts the values from before back when the time is up.
+    A siren and a media player take ``off``, a button ``press`` and a script
+    ``run``, those two only with ``until`` and never for a thing that opens or
+    unlocks. ``softer`` turns a player down over its last two minutes.
 
     The entity is set to the other state now if it is not there yet, as the
     bound user, and to ``end`` when the time is up. Reply
@@ -1671,6 +1743,7 @@ async def _op_timed_action_start(ctx: _OpContext) -> Response:
             ctx.user_id,
             until=ctx.payload.get("until"),
             values=ctx.payload.get("set"),
+            softer=ctx.payload.get("softer") is True,
         )
     except TimedActionError as err:
         return _timed_action_refusal(ctx, err.code, err.message)
@@ -2014,7 +2087,96 @@ async def _op_energy_get(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **await async_energy_settings(ctx.hass, ctx.user_id)})
 
 
-def _tile_marks(ctx: _OpContext, act: Callable[[Any], dict[str, Any]]) -> Response:
+# Prices (prices.py), what is usual (usual.py), where somebody was (places.py)
+# and calling people (people_call.py). Each refusal is signed {"ok": false,
+# "error", "message"}, never a 404.
+_ANSWER_STATUS = {
+    "invalid": 400,
+    "not_found": 409,
+    "not_permitted": NOT_PERMITTED_STATUS,
+    "no_prices": 409,
+    "no_history": 409,
+    "no_meter": 409,
+    "too_many": 429,
+    "failed": 502,
+}
+
+
+async def _answer(ctx: _OpContext, asked: Any, refusal: type[Exception]) -> Response:
+    try:
+        reply = await asked
+    except refusal as err:
+        code, message = getattr(err, "code", "failed"), getattr(err, "message", "")
+        return ctx.signed_json(
+            {"ok": False, "error": code, "message": message}, status=_ANSWER_STATUS.get(code, 400)
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_prices_get(ctx: _OpContext) -> Response:
+    """What power costs today and as far ahead as is known: ``{entity_id}``,
+    a price sensor. Reply ``{"ok": true, "unit": "EUR/kWh", "prices":
+    [[start, price], ...]}``, each stretch once."""
+    from .prices import PricesError, async_prices
+
+    return await _answer(ctx, async_prices(ctx.hass, ctx.payload.get("entity_id"), ctx.user_id), PricesError)
+
+
+async def _op_usual_get(ctx: _OpContext) -> Response:
+    """Today beside a usual day: ``{entity_id}``, a meter. Reply ``{"ok":
+    true, "today", "by_now", "day", "days"}`` in the sensor's own unit, the
+    mean of the last 30 days up to this hour and for a whole day."""
+    from .usual import UsualError, async_usual
+
+    return await _answer(ctx, async_usual(ctx.hass, ctx.payload.get("entity_id"), ctx.user_id), UsualError)
+
+
+async def _op_places_get(ctx: _OpContext) -> Response:
+    """Where a person or a tracker was: ``{entity_id, hours}``, at most 48.
+    Reply ``{"ok": true, "places": [[t, latitude, longitude, accuracy |
+    null], ...]}``, oldest first."""
+    from .places import PlacesError, async_places
+
+    p = ctx.payload
+    return await _answer(ctx, async_places(ctx.hass, p.get("entity_id"), p.get("hours"), ctx.user_id), PlacesError)
+
+
+async def _op_people_call(ctx: _OpContext) -> Response:
+    """Send persons a message with a Coming button: ``{entity_ids, message}``.
+    Reply as for ``people_call_get``."""
+    from .people_call import CallError, people_call
+
+    p = ctx.payload
+    return await _answer(
+        ctx,
+        people_call(ctx.hass).async_call(p.get("entity_ids"), p.get("message"), ctx.user_id, ctx.new_context()),
+        CallError,
+    )
+
+
+async def _op_people_call_get(ctx: _OpContext) -> Response:
+    """The last call, for an hour: ``{}``. Reply ``{"ok": true, "at" | null,
+    "message", "sent": [person], "no_phone": [person], "coming": {person:
+    t}}``."""
+    from .people_call import CallError, people_call
+
+    return await _answer(ctx, people_call(ctx.hass).async_get(ctx.user_id), CallError)
+
+
+async def _op_phone_ring(ctx: _OpContext) -> Response:
+    """Make a phone ring loud: ``{entity_id}``, a person, a tracker or a
+    battery sensor. Reply ``{"ok": true, "sent": bool}``, false when no phone
+    with the Home Assistant app is behind it."""
+    from .people_call import CallError, people_call
+
+    return await _answer(
+        ctx,
+        people_call(ctx.hass).async_ring(ctx.payload.get("entity_id"), ctx.user_id, ctx.new_context()),
+        CallError,
+    )
+
+
+def _tile_marks(ctx: _OpContext, act: Callable[[Any], Any], key: str = "mark") -> Response:
     """The signed reply of a tile mark op, or its refusal: ``invalid`` 400,
     ``unavailable`` 503 while the integration is not ready."""
     from .tile_marks import TileMarkError
@@ -2026,21 +2188,28 @@ def _tile_marks(ctx: _OpContext, act: Callable[[Any], dict[str, Any]]) -> Respon
             status=503,
         )
     try:
-        mark = act(marks)
+        answer = act(marks)
     except TileMarkError as err:
         return ctx.signed_json({"ok": False, "error": err.code, "message": err.message}, status=400)
-    return ctx.signed_json({"ok": True, "mark": mark})
+    return ctx.signed_json({"ok": True, key: answer})
 
 
 async def _op_tile_mark_get(ctx: _OpContext) -> Response:
     """A count or a "done" that no entity holds: ``{entity_id}``, its key
-    (tile_marks.py). Reply ``{"ok": true, "mark": {"n", "on", "at" | null}}``."""
+    (tile_marks.py). Reply ``{"ok": true, "mark": {"n", "on", "at" | null,
+    "times"}}``, ``times`` the last ten steps up of a count, newest first."""
     return _tile_marks(ctx, lambda marks: marks.get(ctx.payload.get("entity_id")))
 
 
+async def _op_tile_marks_get(ctx: _OpContext) -> Response:
+    """Many at once: ``{entity_ids}``, their keys, at most 100. Reply
+    ``{"ok": true, "marks": {key: mark}}``."""
+    return _tile_marks(ctx, lambda marks: marks.get_many(ctx.payload.get("entity_ids")), "marks")
+
+
 async def _op_tile_mark_set(ctx: _OpContext) -> Response:
-    """Change one: ``{entity_id}`` and one of ``by``, ``n`` (a count) and
-    ``on`` (done). Reply as for ``tile_mark_get``, what it is now."""
+    """Change one: ``{entity_id}`` and one of ``by``, ``n`` (a count),
+    ``back`` (true takes the last step of a count back) and ``on`` (done). Reply as for ``tile_mark_get``, what it is now."""
     return _tile_marks(ctx, lambda marks: marks.set(ctx.payload))
 
 
@@ -8020,8 +8189,9 @@ async def _op_ready_page_choices(ctx: _OpContext) -> Response:
     Reply: {"ok": true, "rooms": [{"id", "name", "count"}], "speakers":
             [{"entity_id", "name", "on"}], "pages": [{"kind", "name", "icon",
             "line", "ready", "why"?, "ask"?}]} (``ready_page.async_ready_choices``;
-            ``pages`` with capability ``live_pages``; the ten newer ones only
-            for an iPhone whose stored version draws them).
+            ``pages`` with capability ``live_pages``; the ten newer ones, and
+            the nineteen of the later looks, only for an iPhone whose stored
+            version draws them).
     Refusal: ``not_an_iphone`` 403, ``invalid`` 400 (another kind),
              ``wrong_kind`` 409 (an iPad's pages for no iPad).
     """
@@ -8039,8 +8209,8 @@ async def _op_ready_page_choices(ctx: _OpContext) -> Response:
         asked["device_kind"] = device_kind
     elif device_kind not in (None, "iphone"):
         return _ready_page_refusal(ctx, "invalid", "device_kind must be iphone or ipad")
-    newer = device_draws_live(entry, "iphone")
-    return ctx.signed_json({"ok": True, **await async_ready_choices(ctx.hass, newer, **asked)})
+    newer, looks = device_draws_live(entry, "iphone"), device_draws_looks(entry, "iphone")
+    return ctx.signed_json({"ok": True, **await async_ready_choices(ctx.hass, newer, looks, **asked)})
 
 
 async def _op_ready_page_add(ctx: _OpContext) -> Response:
@@ -8060,8 +8230,9 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
              ``invalid`` 400, ``unknown_room`` 409, ``empty`` 409 (the room
              has nothing to show, or no speaker was picked),
              ``app_too_old`` 409 (a page of live tiles for an app without
-             them, or one of the ten newer ones for an app whose stored
-             version does not draw them, whatever ``live`` says),
+             them, or one of the ten newer ones or of the nineteen of the
+             later looks for an app whose stored version does not draw
+             them, whatever ``live`` says),
              ``no_pages_record`` 409 (the iPhone holds no pages yet),
              ``wrong_kind`` 409 (an iPad's page for no iPad),
              ``unavailable`` 503; any other refusal of the store as for
@@ -8117,6 +8288,7 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
             device_kind=page_kind,
             live=device_draws_live(entry, "iphone", ctx.payload.get("live")),
             newer=device_draws_live(entry, "iphone"),
+            looks=device_draws_looks(entry, "iphone"),
         )
         if page_kind == "ipad":
             page.setdefault("fitToScreen", True)
@@ -8781,6 +8953,15 @@ _OP_HANDLERS: dict[str, Any] = {
     # Tile marks (tile_marks.py).
     "tile_mark_get": _op_tile_mark_get,
     "tile_mark_set": _op_tile_mark_set,
+    "tile_marks_get": _op_tile_marks_get,
+    # Prices, what is usual, where somebody was and calling people
+    # (prices.py, usual.py, places.py, people_call.py).
+    "prices_get": _op_prices_get,
+    "usual_get": _op_usual_get,
+    "places_get": _op_places_get,
+    "people_call": _op_people_call,
+    "people_call_get": _op_people_call_get,
+    "phone_ring": _op_phone_ring,
     # Comfort (comfort.py).
     "comfort_get": _op_comfort_get,
     "comfort_pause": _op_comfort_pause,
@@ -8836,6 +9017,12 @@ _OP_HANDLERS: dict[str, Any] = {
     "light_favorite_apply": _op_light_favorite_apply,
     "media_started": _op_media_started,
     "media_favorite_choices": _op_media_favorite_choices,
+    # What a player can start (media_picks.py) and what a script asks for
+    # (script_fields.py).
+    "media_picks": _op_media_picks,
+    "media_pick_start": _op_media_pick_start,
+    "media_pick_picture": _op_media_pick_picture,
+    "script_fields_get": _op_script_fields_get,
     "areas_get": _op_areas_get,
     "client_certificate_put": _op_client_certificate_put,
     "client_certificate_get": _op_client_certificate_get,

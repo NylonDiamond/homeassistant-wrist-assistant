@@ -4,8 +4,8 @@
 // (`tile-look-cards.ts`). Without any drawing.
 
 import type { HassLike } from "../ha-api.js";
-import { liveEntityOf, liveFoundRoles } from "./live-home.js";
-import { LIVE_CONTROL, type LiveDevice, type LiveEntity, type LiveFace, isLiveEntityId, liveFacesFor, liveRole, liveSizeFits, liveTileFace, readLive, setLiveFace, setLiveRole } from "./live-tiles.js";
+import { liveEntityOf, liveFoundRoles, liveInSeasonOf } from "./live-home.js";
+import { LIVE_CONTROL, LIVE_FEELS, type LiveFeel, type LiveDevice, type LiveEntity, type LiveFace, isLiveEntityId, liveFacesFor, liveIsLook, liveRole, liveSizeFits, liveTileFace, readLive, setLiveFace, setLiveRole } from "./live-tiles.js";
 import { type WatchPageTile, type WatchPagesDocument, tileEntityId, tileKind, watchPageTiles, watchPagesOf } from "./model.js";
 import { sameWatchId } from "./edit.js";
 import { moveNewSize } from "./page-moves.js";
@@ -40,15 +40,63 @@ export function liveLook(face: LiveFace): TileLook {
   return { key: face.id, name: face.name, hint: face.for, control: LIVE_CONTROL, face };
 }
 
-/** Every look of the entity's tile. Both lists are empty for one with a single
- * way to be drawn: a tile that is for no single entity, or a kind of its own. */
-export function tileLooksFor(hass: HassLike, entityId: string): TileLooks {
+/** Every look of the entity's tile, the ones for another season left out. Both
+ * lists are empty for one with a single way to be drawn: a tile that is for no
+ * single entity, or a kind of its own. Without `later`, only what an app from
+ * before the later looks draws. */
+export function tileLooksFor(hass: HassLike, entityId: string, later = true): TileLooks {
   if (isLiveEntityId(entityId)) return { live: [], plain: [] };
-  const live = liveFacesFor(liveEntityOf(hass, entityId), liveFoundRoles(hass, entityId)).map(liveLook);
+  const live = byFeel(liveFacesFor(liveEntityOf(hass, entityId), liveFoundRoles(hass, entityId))
+    .filter((face) => (later || !liveIsLook(face)) && liveInSeasonOf(hass, face)).map(liveLook));
   const offers = watchTileControlOffers({ entityId } as WatchPageTile, hass.states).filter((one) => one.value !== LIVE_CONTROL);
   const own = offers.length > 0 ? offers : live.length > 0 ? [{ value: WATCH_TILE_CONTROL_ABSENT, label: "Button" }] : [];
   const plain = own.map((one): TileLook => ({ key: plainKey(one.value), name: one.label, hint: watchTileControlHelp(tileKind(entityId), one.value), control: one.value }));
   return { live, plain };
+}
+
+/** The device's first look, then the first of each other kind of look, then the
+ * rest as the table has them: the few shown first are as unlike as can be. */
+function byFeel(live: readonly TileLook[]): TileLook[] {
+  const first = live[0];
+  if (first === undefined) return [];
+  const each = LIVE_FEELS.filter((feel) => feel !== first.face?.feel).flatMap((feel) => live.find((look) => look.face?.feel === feel) ?? []);
+  const lead = [first, ...each];
+  return [...lead, ...live.filter((look) => !lead.includes(look))];
+}
+
+/** How many live tiles show before All looks. */
+export const TILE_LOOKS_FEW = 6;
+
+/** Whether all of them are open, and which kind of look is picked there. */
+export interface LooksOpen {
+  all: boolean;
+  feel?: LiveFeel | undefined;
+}
+
+export const TILE_LOOKS_CLOSED: LooksOpen = { all: false };
+
+/** The names of the kinds of look, on the chips over all of them. */
+export const TILE_LOOK_FEELS: Readonly<Record<LiveFeel, string>> = { clear: "Clear", real: "Real", fun: "Fun", scenic: "Scenic", numbers: "Numbers" };
+
+/** The kinds of look there are among these, with how many of each. */
+export function tileLookFeels(live: readonly TileLook[]): { feel: LiveFeel; label: string; count: number }[] {
+  return LIVE_FEELS.map((feel) => ({ feel, label: TILE_LOOK_FEELS[feel], count: live.filter((look) => look.face?.feel === feel).length })).filter((one) => one.count > 0);
+}
+
+/** Whether there are more than show at first. */
+export const tileLooksMany = (looks: TileLooks): boolean => looks.live.length > TILE_LOOKS_FEW;
+
+/** The looks that show: the first few, the one in use always among them, or
+ * all, or all of one kind. The plain ones are of no kind of look. */
+export function tileLooksShown(looks: TileLooks, open: LooksOpen, on?: string): TileLooks {
+  if (!tileLooksMany(looks)) return looks;
+  if (open.all) {
+    const live = open.feel === undefined ? [] : looks.live.filter((look) => look.face?.feel === open.feel);
+    return live.length === 0 ? looks : { live, plain: [] };
+  }
+  const few = looks.live.slice(0, TILE_LOOKS_FEW);
+  const used = few.some((look) => look.key === on) ? undefined : looks.live.find((look) => look.key === on);
+  return { live: used === undefined ? few : [...few.slice(0, -1), used], plain: looks.plain };
 }
 
 /** The look a tile has now; undefined for a live tile this panel does not know. */
@@ -107,7 +155,6 @@ export function tileLookWide(look: TileLook, device: LiveDevice, kind: string): 
   const { colSpan, rowSpan } = tileLookFirst(look, device, kind);
   return colSpan >= rowSpan * 1.9;
 }
-
 
 /** Whether a look is a whole iPhone's width and high too (a floor plan, a
  * list), so its picture takes two places and more height: in one place its

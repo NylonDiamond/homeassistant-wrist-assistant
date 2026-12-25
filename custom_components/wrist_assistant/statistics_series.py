@@ -49,6 +49,9 @@ DEFAULT_MINUTES = 24 * 60
 # thinner than a pixel on any complication, and the newest ones are the ones
 # anybody looks at.
 MAX_POINTS = 120
+# What an ask may raise it to with ``rows``: a month of hours for a tile that
+# adds them up, or a year of days and then some.
+MAX_ROWS = 800
 
 PERIOD_5MINUTE = "5minute"
 PERIOD_HOUR = "hour"
@@ -107,6 +110,14 @@ def clamp_minutes(raw: Any, default: int = DEFAULT_MINUTES) -> int:
     except (TypeError, ValueError):
         return default
     return max(MIN_MINUTES, min(MAX_MINUTES, value))
+
+
+def clamp_rows(raw: Any) -> int:
+    """How many of the newest values an ask gets: ``MAX_POINTS`` unless it
+    says ``rows``, up to ``MAX_ROWS``."""
+    if isinstance(raw, bool) or not isinstance(raw, int | float) or not 1 <= raw < float("inf"):
+        return MAX_POINTS
+    return min(MAX_ROWS, int(raw))
 
 
 def normalize_period(raw: Any, default: str = DEFAULT_PERIOD) -> str:
@@ -315,6 +326,7 @@ async def async_statistics_read(
     stat_type: str,
     now: datetime | None = None,
     gaps: bool = False,
+    rows: Any = None,
 ) -> tuple[str, int | None]:
     """Fetch one entity's long-term statistics. Returns the wire string and
     :func:`series_start`.
@@ -324,8 +336,8 @@ async def async_statistics_read(
 
     The window is `[now - minutes, now)`, rolling. The point count is not a
     parameter: it is however many periods the span holds, newest
-    `MAX_POINTS` kept, because the recorder has already decided what a row
-    covers.
+    `MAX_POINTS` (or `rows`, see `clamp_rows`) kept, because the recorder has
+    already decided what a row covers.
 
     Raises `StatisticsSeriesError` when the recorder is missing or the query
     fails. An entity with no recorded statistics is not an error: it returns
@@ -370,6 +382,6 @@ async def async_statistics_read(
         _LOGGER.warning("statistics series failed for %s: %s", entity_id, err)
         raise StatisticsSeriesError(str(err)) from err
 
-    rows = rows_by_id.get(entity_id, []) or []
-    timed = fill_timed(rows, PERIOD_SECONDS[period], stat_type, gaps=gaps)
+    found = rows_by_id.get(entity_id, []) or []
+    timed = fill_timed(found, PERIOD_SECONDS[period], stat_type, clamp_rows(rows), gaps)
     return series_to_string([value for _, value in timed]), series_start(timed, period)

@@ -141,6 +141,10 @@ def picking(e: Editor) -> None:
     close_add(e)
     e.pick(SOFA)
     e.wait(400)
+    # Some looks show at first; the rest are behind All looks.
+    if not e.there(".lv-looks .tl-card[data-look=lightlevels]"):
+        e.at(".lv-looks button:has-text('All looks')").click()
+        e.wait()
     levels = e.at(".lv-looks .tl-card[data-look=lightlevels]")
     levels.scroll_into_view_if_needed()
     e.shot("works as")

@@ -52,6 +52,21 @@ An automation can be paused the same way (the Activity tab, app repo
 Instead of ``minutes`` a start may give ``until``: ``"morning"`` (the next
 7:00 in Home Assistant's time zone) or an epoch time, at most 24 hours away.
 
+A siren and a media player take ``off`` alone (app repo
+``docs/many_more_looks_plan_2026-12.md``), and a start does nothing now. At the
+end a player is stopped, else paused, else turned off. Its timer goes when it
+comes to rest before that, ten seconds after for a player that is only idle
+(:data:`IDLE_S`, songs have a gap between them), so it never ends what
+something else started later. With ``softer`` its volume goes down over the last
+two minutes, and comes back once it has stopped.
+
+A button, a helper button (``press``) and a script (``run``) start at a time
+(``until``), never after a count of minutes, and never one that opens, unlocks,
+disarms or sounds a siren (unattended.py). One that somebody starts before its
+time has nothing left to do.
+
+The apps leave out a timer of a domain or an end they do not know.
+
 The logic takes its Home Assistant calls from a ``hooks`` object
 (:class:`HassHooks` in production), which keeps it testable without Home
 Assistant.
@@ -83,6 +98,7 @@ _ON_OFF: dict[str, tuple[str, frozenset[str]]] = {
     "off": ("turn_off", frozenset({"off"})),
     "on": ("turn_on", frozenset({"on"})),
 }
+_PRESS: dict[str, tuple[str, frozenset[str]]] = {"press": ("press", frozenset())}
 END_TABLE: dict[str, dict[str, tuple[str, frozenset[str]]]] = {
     "light": _ON_OFF,
     "switch": _ON_OFF,
@@ -105,6 +121,12 @@ END_TABLE: dict[str, dict[str, tuple[str, frozenset[str]]]] = {
         "dock": ("return_to_base", frozenset({"docked"})),
         "start": ("start", frozenset({"cleaning"})),
     },
+    "siren": {"off": ("turn_off", frozenset({"off"}))},
+    # Which service stops a player is its own (``_player_service``).
+    "media_player": {"off": ("media_stop", frozenset({"off", "standby", "idle", "paused"}))},
+    "button": _PRESS,
+    "input_button": _PRESS,
+    "script": {"run": ("turn_on", frozenset())},
 }
 # Boosts (capability ``boosts``): the domains a boost runs on, and the keys
 # ``set`` may hold on each, in the order they are applied. Each key reads as
@@ -146,6 +168,10 @@ TIMED_DOMAINS = frozenset(END_TABLE) | BOOST_DOMAINS
 # The domains whose start never acts now (the capability
 # ``timed_actions_kinds``).
 KIND_DOMAINS = frozenset({"lock", "cover", "valve", "vacuum"})
+# The domains that only end: a start leaves them as they are.
+END_ONLY_DOMAINS = frozenset({"siren", "media_player"})
+# The ends that start something, at a time of day and with no end state.
+RUN_ENDS = frozenset({"press", "run"})
 # The domains a timer only pauses: off now, on at the end.
 PAUSE_DOMAINS = frozenset({"automation"})
 # Every end action any domain has.
@@ -170,6 +196,18 @@ END_RETRY_DELAYS = (10, 60, 300)
 # or is again after it was away, where the timer would bring it.
 SETTLE_S = 60
 _AWAY = frozenset({"unavailable", "unknown"})
+# How long a player may be idle, as between two songs, before it has stopped.
+IDLE_S = 10
+# What a player can do, Home Assistant's ``MediaPlayerEntityFeature``.
+_CAN_PAUSE, _CAN_SET_VOLUME, _CAN_TURN_OFF, _CAN_STOP = 1, 4, 256, 4096
+# A softer end: how long it takes, in what steps, how much of the volume is
+# left, and how long after the stop it comes back.
+SOFTER_S = 120
+SOFTER_STEP_S = 10
+SOFTER_LEFT = 0.1
+VOLUME_BACK_S = 3
+# How far a volume may be from what was sent, for players that round it.
+_VOLUME_SLACK = 0.03
 
 
 class TimedActionError(Exception):
@@ -196,6 +234,10 @@ class Hooks(Protocol):
 
     def next_morning(self) -> float:
         """The next ``MORNING_HOUR``:00 in Home Assistant's time zone, epoch."""
+
+    def opens(self, entity_id: str) -> bool:
+        """Whether a button or a script may open, unlock, disarm or sound a
+        siren (unattended.py)."""
 
     async def may_control(self, user_id: str | None, entity_id: str) -> bool: ...
 
@@ -228,6 +270,11 @@ class Timer:
     # Whether the entity was at its end state when it was last heard from. Not
     # stored: None until the first word after a restart.
     was_at: bool | None = None
+    # A player that goes softer before it stops, and its volume from before
+    # while it does. ``sent``: the last volume sent, not stored.
+    softer: bool = False
+    volume: float | None = None
+    sent: float | None = None
 
     def as_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -241,6 +288,10 @@ class Timer:
         if self.set is not None:
             out["set"] = dict(self.set)
             out["back"] = dict(self.back or {})
+        if self.softer:
+            out["softer"] = True
+        if self.volume is not None:
+            out["volume"] = self.volume
         return out
 
 
@@ -252,8 +303,25 @@ def _ends(entity_id: str) -> dict[str, tuple[str, frozenset[str]]]:
     return END_TABLE.get(_domain(entity_id), {})
 
 
-def _service(entity_id: str, end: str) -> str:
-    """The service that does ``end`` on the entity."""
+def _features(attrs: dict[str, Any]) -> int:
+    held = attrs.get("supported_features")
+    return int(held) if isinstance(held, int) and not isinstance(held, bool) else 0
+
+
+def _player_service(attrs: dict[str, Any]) -> str | None:
+    """Stop, else pause, else turn off: what the player has."""
+    can = _features(attrs)
+    if can & _CAN_STOP:
+        return "media_stop"
+    if can & _CAN_PAUSE:
+        return "media_pause"
+    return "turn_off" if can & _CAN_TURN_OFF else None
+
+
+def _service(entity_id: str, end: str, attrs: dict[str, Any] | None = None) -> str:
+    """The service that does ``end`` on the entity, a player's by ``attrs``."""
+    if _domain(entity_id) == "media_player":
+        return _player_service(attrs or {}) or "turn_off"
     return _ends(entity_id)[end][0]
 
 
@@ -297,7 +365,7 @@ def _valid_entity(entity_id: Any) -> str:
         raise TimedActionError(
             "invalid",
             "a timer runs on a light, switch, fan, input_boolean, automation, lock, cover, valve, vacuum, "
-            "climate, water_heater or humidifier",
+            "climate, water_heater, humidifier, siren, media_player, button, input_button or script",
         )
     return entity_id
 
@@ -459,6 +527,9 @@ class TimedActions:
         self._cancels: dict[str, Callable[[], None]] = {}
         # Endings that failed and wait for their next try, by entity.
         self._retries: dict[str, Callable[[], None]] = {}
+        # Players that are idle, and the next step of a softer end.
+        self._idles: dict[str, Callable[[], None]] = {}
+        self._fades: dict[str, Callable[[], None]] = {}
         self._listeners: list[Callable[[], None]] = []
         # Called with the timer and its reason whenever one ends.
         self._end_listeners: list[Callable[[Timer, str], None]] = []
@@ -495,8 +566,10 @@ class TimedActions:
             user_id = raw.get("user_id") if isinstance(raw.get("user_id"), str) else None
             started = raw.get("started_at")
             started_at = float(started) if isinstance(started, (int, float)) and not isinstance(started, bool) else float(ends_at)
+            volume = _number(raw.get("volume"))
             self._timers[entity_id] = Timer(
-                entity_id, float(ends_at), end, user_id, started_at, raw.get("at") is True, values, back
+                entity_id, float(ends_at), end, user_id, started_at, raw.get("at") is True, values, back,
+                softer=raw.get("softer") is True, volume=volume,
             )
             self._schedule(entity_id)
 
@@ -527,10 +600,10 @@ class TimedActions:
     @callback
     def async_shutdown(self) -> None:
         """Cancel the scheduled endings; the timers stay on disk."""
-        for cancel in [*self._cancels.values(), *self._retries.values()]:
-            cancel()
-        self._cancels.clear()
-        self._retries.clear()
+        for cancels in (self._cancels, self._retries, self._idles, self._fades):
+            for cancel in cancels.values():
+                cancel()
+            cancels.clear()
 
     # ── reading ───────────────────────────────────────────────────────
 
@@ -571,15 +644,18 @@ class TimedActions:
         return float(round(when))
 
     async def async_start(
-        self, entity_id: Any, minutes: Any, end: Any, user_id: str | None, *, until: Any = None, values: Any = None
+        self, entity_id: Any, minutes: Any, end: Any, user_id: str | None, *, until: Any = None, values: Any = None,
+        softer: bool = False,
     ) -> int:
         """Start (or replace) a timer. Returns its end time, epoch seconds.
         ``until`` (``"morning"`` or an epoch time) takes the place of
         ``minutes``. A boost (``end`` ``restore``) makes the change in
-        ``values`` now."""
+        ``values`` now. ``softer``: a player's volume goes down first."""
         entity_id = _valid_entity(entity_id)
         end = _valid_end(entity_id, end)
         boost = end == END_RESTORE
+        if end in RUN_ENDS and until is None:
+            raise TimedActionError("invalid", f"{end} takes until, a time of day")
         if until is not None:
             ends_at = self._until(until)
         else:
@@ -597,11 +673,17 @@ class TimedActions:
         if end == "lock" and not self._locks_by_itself(entity_id):
             # Better no timer, and so no open door, than one that stays open.
             raise TimedActionError("invalid", "this lock needs a default code in Home Assistant to lock by itself")
+        if end in RUN_ENDS and self._hooks.opens(entity_id):
+            raise TimedActionError("invalid", "what may open, unlock, disarm or sound a siren never starts by itself")
+        if _domain(entity_id) == "media_player" and not _is_at(entity_id, end, state) and state not in _AWAY:
+            if _player_service(self._hooks.attributes_of(entity_id) or {}) is None:
+                raise TimedActionError("invalid", "this player cannot be stopped")
         # The other end now, for on and off only: whenever the entity is not
         # at the other end yet (a light that ends off turns on now). A lock,
-        # cover, valve or vacuum never acts now.
-        other = _other(entity_id, end)
-        act_now = _domain(entity_id) not in KIND_DOMAINS and not _is_at(entity_id, other, state)
+        # cover, valve or vacuum never acts now, nor what only ends or runs.
+        still = _domain(entity_id) in KIND_DOMAINS | END_ONLY_DOMAINS or end in RUN_ENDS
+        other = end if still else _other(entity_id, end)
+        act_now = not still and not _is_at(entity_id, other, state)
         # The old timer goes first, so the state change below cannot drop the
         # new one. A failed call puts it back: the disk still holds it.
         old = self._timers.get(entity_id)
@@ -614,10 +696,13 @@ class TimedActions:
                     self._timers[entity_id] = old
                     self._schedule(entity_id)
                 raise
+        if old is not None:
+            self._volume_back(old, at_once=True)
         now = self._hooks.now()
         if ends_at is None:
             ends_at = float(round(now + minutes * 60))
         timer = Timer(entity_id, ends_at, end, user_id, now, until is not None)
+        timer.softer = softer and _domain(entity_id) == "media_player"
         timer.was_at = _is_at(entity_id, end, self._hooks.state_of(entity_id))
         self._timers[entity_id] = timer
         self._schedule(entity_id)
@@ -737,7 +822,7 @@ class TimedActions:
                 # Ended at once from the card: put back whatever changed.
                 await self._async_restore(timer, always=True)
             elif not _is_at(entity_id, timer.end, self._hooks.state_of(entity_id)):
-                await self._hooks.call(entity_id, _service(entity_id, timer.end), user_id)
+                await self._hooks.call(entity_id, self._service(timer), user_id)
             self._ended(timer, REASON_ENDED_NOW)
             return None
         if end == "cancel":
@@ -747,6 +832,8 @@ class TimedActions:
             return None
         if end is not None:
             raise TimedActionError("invalid", "end must be now or cancel")
+        if timer.end in RUN_ENDS and until is None:
+            raise TimedActionError("invalid", f"{timer.end} takes until, a time of day")
         now = self._hooks.now()
         if until is not None:
             timer.ends_at = self._until(until)
@@ -759,6 +846,7 @@ class TimedActions:
             timer.at = False
         # The ring's length starts again from here.
         timer.started_at = now
+        self._volume_back(timer, at_once=True)
         self._schedule(entity_id)
         await self._changed()
         return int(timer.ends_at)
@@ -779,8 +867,17 @@ class TimedActions:
         timer = self._timers.get(entity_id)
         if timer is None:
             return
+        if timer.end in RUN_ENDS:
+            if self._was_run(entity_id, state, before):
+                await self._already_there(timer)
+            return
         at = _is_at(entity_id, timer.end, state)
         was_at = timer.was_at
+        if self._is_anothers(timer, state, at, before):
+            self._drop(entity_id)
+            await self._changed()
+            self._ended(timer, REASON_CHANGED)
+            return
         if state is not None and state not in _AWAY:
             timer.was_at = at
         if not at or before == state:
@@ -790,16 +887,53 @@ class TimedActions:
                 return
             if before is not None and self._hooks.now() - timer.started_at < SETTLE_S:
                 return
-        self._drop(entity_id)
+        if _domain(entity_id) == "media_player" and state == "idle":
+            self._wait_idle(timer)
+            return
+        await self._already_there(timer)
+
+    async def _already_there(self, timer: Timer) -> None:
+        self._drop(timer.entity_id)
         await self._changed()
         self._ended(timer, REASON_ALREADY_THERE)
+
+    @staticmethod
+    def _was_run(entity_id: str, state: str | None, before: str | None) -> bool:
+        """Whether a button was pressed or a script started just now. A
+        button's state is when it was pressed last, ``unknown`` before."""
+        if state is None or state in _AWAY or before is None or before == "unavailable":
+            return False
+        return state != before and (_domain(entity_id) != "script" or state == "on")
+
+    def _is_anothers(self, timer: Timer, state: str | None, at: bool, before: str | None) -> bool:
+        """Whether a siren or a player at rest was started by something else,
+        long after its timer: that one is not the timer's to end."""
+        if _domain(timer.entity_id) not in END_ONLY_DOMAINS or timer.entity_id in self._idles:
+            return False
+        if at or state is None or state in _AWAY or before is None or before in _AWAY:
+            return False
+        return timer.was_at is True and self._hooks.now() - timer.started_at > SETTLE_S
+
+    def _wait_idle(self, timer: Timer) -> None:
+        """A player is idle between two songs, so its timer goes only when
+        it still is after ``IDLE_S``."""
+        entity_id = timer.entity_id
+        if entity_id in self._idles:
+            return
+
+        async def look() -> None:
+            self._idles.pop(entity_id, None)
+            if self._timers.get(entity_id) is timer and _is_at(entity_id, timer.end, self._hooks.state_of(entity_id)):
+                await self._already_there(timer)
+
+        self._idles[entity_id] = self._hooks.schedule(self._hooks.now() + IDLE_S, look)
 
     async def _async_fire(self, entity_id: str) -> None:
         timer = self._timers.get(entity_id)
         self._cancels.pop(entity_id, None)
         if timer is None:
             return
-        self._timers.pop(entity_id, None)
+        self._drop(entity_id)
         await self._changed()
         if _is_at(entity_id, timer.end, self._hooks.state_of(entity_id)):
             self._ended(timer, REASON_ALREADY_THERE)
@@ -816,8 +950,11 @@ class TimedActions:
                 if reason != REASON_TIME_UP:
                     self._ended(timer, reason)
                     return
+            elif timer.end in RUN_ENDS and self._hooks.opens(entity_id):
+                # A script may do something else now than when it was planned.
+                raise TimedActionError("invalid", "it may open, unlock, disarm or sound a siren now")
             else:
-                await self._hooks.call(entity_id, _service(entity_id, timer.end), timer.user_id)
+                await self._hooks.call(entity_id, self._service(timer), timer.user_id)
         except TimedActionError as err:
             if err.code == "failed" and attempt < len(END_RETRY_DELAYS):
                 _LOGGER.info("A timer could not %s %s (%s); trying again", timer.end, entity_id, err.message)
@@ -844,13 +981,94 @@ class TimedActions:
         when = self._hooks.now() + END_RETRY_DELAYS[attempt - 1]
         self._retries[entity_id] = self._hooks.schedule(when, again)
 
+    # ── a softer end ──────────────────────────────────────────────────
+
+    def _volume(self, entity_id: str) -> float | None:
+        """A player's volume, None when it cannot be set or is not known."""
+        attrs = self._hooks.attributes_of(entity_id) or {}
+        return _number(attrs.get("volume_level")) if _features(attrs) & _CAN_SET_VOLUME else None
+
+    def _is_ours(self, timer: Timer) -> bool:
+        """Whether the volume is still one of those the timer went through,
+        so nobody set another. A player may be late to say it."""
+        now, whole = self._volume(timer.entity_id), timer.volume
+        if now is None or whole is None:
+            # A player that is off says no volume.
+            return True
+        least = whole * SOFTER_LEFT if timer.sent is None else timer.sent
+        return least - _VOLUME_SLACK <= now <= whole + _VOLUME_SLACK
+
+    async def _soften(self, timer: Timer) -> None:
+        """One step down, and the next in ``SOFTER_STEP_S``."""
+        entity_id = timer.entity_id
+        self._fades.pop(entity_id, None)
+        left = timer.ends_at - self._hooks.now()
+        if self._timers.get(entity_id) is not timer or left <= 0:
+            return
+        if not _is_at(entity_id, timer.end, self._hooks.state_of(entity_id)):
+            if timer.volume is None:
+                timer.volume = self._volume(entity_id)
+                if not timer.volume:
+                    timer.volume, timer.softer = None, False
+                    return
+                # On disk, so a restart now still gives it back.
+                await self._save()
+            elif not self._is_ours(timer):
+                # Somebody set another: it stays.
+                timer.volume, timer.sent, timer.softer = None, None, False
+                await self._save()
+                return
+            level = round(timer.volume * max(SOFTER_LEFT, min(1.0, (left - SOFTER_STEP_S) / SOFTER_S)), 3)
+            try:
+                await self._hooks.call_with(entity_id, "volume_set", {"volume_level": level}, timer.user_id)
+                timer.sent = level
+            except TimedActionError:
+                _LOGGER.debug("The volume of %s could not go down", entity_id)
+        if self._timers.get(entity_id) is timer:
+            self._plan_softer(timer, self._hooks.now() + SOFTER_STEP_S)
+
+    def _plan_softer(self, timer: Timer, when: float) -> None:
+        if when >= timer.ends_at:
+            return
+
+        async def step() -> None:
+            await self._soften(timer)
+
+        self._fades[timer.entity_id] = self._hooks.schedule(when, step)
+
+    def _volume_back(self, timer: Timer, *, at_once: bool = False) -> None:
+        """Gives a player its volume back, a moment after it stopped so
+        nobody hears it."""
+        whole, entity_id = timer.volume, timer.entity_id
+        if whole is None:
+            return
+        ours = self._is_ours(timer)
+        timer.volume, timer.sent = None, None
+        if not ours:
+            return
+
+        async def back() -> None:
+            try:
+                await self._hooks.call_with(entity_id, "volume_set", {"volume_level": whole}, timer.user_id)
+            except TimedActionError:
+                _LOGGER.debug("The volume of %s could not go back", entity_id)
+
+        self._hooks.schedule(self._hooks.now() + (0 if at_once else VOLUME_BACK_S), back)
+
     # ── inside ────────────────────────────────────────────────────────
 
+    def _service(self, timer: Timer) -> str:
+        """The service that ends it."""
+        return _service(timer.entity_id, timer.end, self._hooks.attributes_of(timer.entity_id))
+
     def _schedule(self, entity_id: str) -> None:
-        cancel = self._cancels.pop(entity_id, None)
-        if cancel is not None:
-            cancel()
+        for cancels in (self._cancels, self._fades):
+            cancel = cancels.pop(entity_id, None)
+            if cancel is not None:
+                cancel()
         timer = self._timers[entity_id]
+        if timer.softer:
+            self._plan_softer(timer, max(self._hooks.now(), timer.ends_at - SOFTER_S))
 
         async def fire() -> None:
             await self._async_fire(entity_id)
@@ -858,13 +1076,16 @@ class TimedActions:
         self._cancels[entity_id] = self._hooks.schedule(timer.ends_at, fire)
 
     def _drop(self, entity_id: str) -> None:
-        for cancels in (self._cancels, self._retries):
+        for cancels in (self._cancels, self._retries, self._idles, self._fades):
             cancel = cancels.pop(entity_id, None)
             if cancel is not None:
                 cancel()
         self._timers.pop(entity_id, None)
 
     def _ended(self, timer: Timer, reason: str) -> None:
+        # One that would not stop stays soft.
+        if reason != REASON_FAILED:
+            self._volume_back(timer)
         self._hooks.fire_event({"entity_id": timer.entity_id, "end": timer.end, "reason": reason})
         for listener in list(self._end_listeners):
             try:
@@ -872,11 +1093,14 @@ class TimedActions:
             except Exception:  # one listener never stops the rest
                 _LOGGER.exception("A timer end listener failed")
 
-    async def _changed(self) -> None:
-        self.rev += 1
+    async def _save(self) -> None:
         await self._store.async_save(
             {"timers": {entity_id: timer.as_dict() for entity_id, timer in sorted(self._timers.items())}}
         )
+
+    async def _changed(self) -> None:
+        self.rev += 1
+        await self._save()
         for listener in list(self._listeners):
             try:
                 listener()
@@ -911,6 +1135,11 @@ class HassHooks:
         entry = er.async_get(self._hass).async_get(entity_id)
         code = (entry.options.get("lock") or {}).get("default_code") if entry is not None else None
         return code if isinstance(code, str) else ""
+
+    def opens(self, entity_id: str) -> bool:
+        from .unattended import opens_in
+
+        return opens_in(self._hass, entity_id)
 
     def next_morning(self) -> float:
         from datetime import timedelta
@@ -974,6 +1203,8 @@ class HassHooks:
 
         @callback
         def arm(_event: Any = None) -> None:
+            # The listener for the start has fired and cannot be removed again.
+            cancels.clear()
             cancels.append(async_track_point_in_utc_time(hass, run, dt_util.utc_from_timestamp(when)))
 
         if hass.is_running:

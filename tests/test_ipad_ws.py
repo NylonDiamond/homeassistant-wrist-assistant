@@ -120,7 +120,7 @@ def test_the_ready_made_pages_of_an_ipad(pad, monkeypatch) -> None:
     ready.ReadyPageError = type("ReadyPageError", (Exception,), {})
     asked = []
 
-    async def choices(_hass, newer=True, device_kind="iphone"):
+    async def choices(_hass, newer=None, looks=None, device_kind="iphone"):
         asked.append(device_kind)
         return {"pages": []}
 

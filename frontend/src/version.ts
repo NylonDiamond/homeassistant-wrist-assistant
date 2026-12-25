@@ -137,13 +137,27 @@ export const MIN_BUILD_FOR_LIVE_TILES = 6;
  * yet reported reads as new enough; the first version without a build does
  * not, as every app that draws them reports both. */
 export function liveTilesFor(appVersion: string | null | undefined, appBuild: string | null | undefined): boolean {
+  return fromBuild(appVersion, appBuild, MIN_BUILD_FOR_LIVE_TILES);
+}
+
+/** The first build of the same version that draws the later looks and the
+ * whole styles (`live_tiles.MIN_LOOKS_BUILD`): boards 41 to 52, and `dress`. */
+export const MIN_BUILD_FOR_LOOKS = 7;
+
+/** Whether an app at this version and build draws the later looks and the
+ * styles, read as `liveTilesFor` reads it. */
+export function looksFor(appVersion: string | null | undefined, appBuild: string | null | undefined): boolean {
+  return fromBuild(appVersion, appBuild, MIN_BUILD_FOR_LOOKS);
+}
+
+function fromBuild(appVersion: string | null | undefined, appBuild: string | null | undefined, least: number): boolean {
   const have = parseVersion(appVersion);
   const need = parseVersion(MIN_VERSION_FOR_LIVE_TILES);
   if (!have || !need) return true;
   const order = compareVersions(have, need);
   if (order !== 0) return order > 0;
   const build = Number.parseInt(String(appBuild ?? ""), 10);
-  return Number.isFinite(build) && build >= MIN_BUILD_FOR_LIVE_TILES;
+  return Number.isFinite(build) && build >= least;
 }
 
 /** First app version, on either device, that draws a tile's icon photo

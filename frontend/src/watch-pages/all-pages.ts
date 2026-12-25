@@ -165,7 +165,7 @@ import { PAGE_VERSIONS_WORDS, PageVersionsDialog, pageVersionsStyles } from "./p
 import { CopyToKindDialogs, copyToKindStyles } from "./copy-to-kind-dialog.js";
 import { resolvePageStyles } from "./page-styles.js";
 import { type ReadyChoices, type ReadyLivePage, type ReadySpeaker, dressReadyPage, fetchReadyChoices, fetchReadyPage } from "./ready-page.js";
-import { isOnlyPad, readyAsk, readyPictureWidth } from "./ready-pages.js";
+import { isOnlyPad, readyAsk, readyOrder, readyPick, readyPictureWidth } from "./ready-pages.js";
 import {
   type NewPageForm,
   type NewPageStart,
@@ -912,7 +912,7 @@ export class WaAllPages extends LitElement {
       for (;;) {
         const form = this.pageForm;
         const hass = this.hassNow;
-        const pages = this.readyPages?.filter((page) => page.ready) ?? [];
+        const pages = readyOrder(this.readyPages ?? []).filter((page) => page.ready);
         if (form === undefined || hass === undefined) return;
         const kinds = newPageKinds(form, this.pageSheetContext(), this.devices);
         const next = [...pages.filter((page) => page.kind === form.ready), ...pages]
@@ -1117,11 +1117,18 @@ export class WaAllPages extends LitElement {
     if (this.pageForm !== undefined) this.pageForm = { ...this.pageForm, ...(speakers === undefined ? {} : { speakers }), ...(note === undefined ? {} : { note }) };
   }
 
+  /** What the sheet calls a ready-made page: its own name, and the page in one
+   * style by that style, as Home Assistant calls it. */
+  private readyName(page: ReadyLivePage, picks: NewPageForm["readyPicks"]): string {
+    const pick = page.ask?.what === "style" ? readyPick(page, picks) : undefined;
+    return page.ask?.options.find((option) => option.id === pick)?.name ?? page.name;
+  }
+
   /** The form named `name` while its name is one the sheet made up: New Page
-   * N, Music, a room's or a ready-made page's. */
+   * N, Music, a room's, a ready-made page's or a style's. */
   private namedAs(form: NewPageForm, name: string): NewPageForm {
     const now = form.name.trim();
-    const made = now === "" || now === this.nextCardName() || now === "Music" || this.readyPages?.some((page) => page.name === now) === true || roomAreas(this.hassNow).some((a) => a.name === now);
+    const made = now === "" || now === this.nextCardName() || now === "Music" || this.readyPages?.some((page) => page.name === now || this.readyName(page, form.readyPicks) === now) === true || roomAreas(this.hassNow).some((a) => a.name === now);
     return made ? { ...form, name } : form;
   }
 
@@ -1165,7 +1172,8 @@ export class WaAllPages extends LitElement {
     const ctx = this.pageSheetContext();
     const both = newPageKinds(form, ctx, devices).length > 1;
     return renderNewPageSheet(form, {
-      ...ctx, devices, readyPicture: (page, kind) => this.readyPicture(form, page, kind, both), colorOf: this.colorOf, ...(this.icons === undefined ? {} : { icons: this.icons }),
+      ...ctx, devices, readyPicture: (page, kind) => this.readyPicture(form, page, kind, both),
+      readyPictureKey: (page) => `${this.iconsTick} ${phoneDrawsLight(this.hassNow)} ${newPageKinds(form, ctx, devices).map((kind) => this.readyShots.has(readyShotKey(kind, readyAsk(page, form.readyPicks)))).join()}`, colorOf: this.colorOf, ...(this.icons === undefined ? {} : { icons: this.icons }),
       locked: (ownerId) => {
         if (!waiting.has(ownerId)) return undefined;
         const device = devices.find((d) => d.ownerId === ownerId);
@@ -1186,11 +1194,17 @@ export class WaAllPages extends LitElement {
       onSpeaker: (entityId, on) => set(tickSpeaker(form, entityId, on)),
       onReady: (kind) => {
         const { note: _note, ...rest } = startNewPage(form, "ready");
-        set(this.namedAs({ ...rest, ready: kind }, this.readyPages?.find((page) => page.kind === kind)?.name ?? form.name));
+        const page = this.readyPages?.find((one) => one.kind === kind);
+        set(this.namedAs({ ...rest, ready: kind }, page === undefined ? form.name : this.readyName(page, form.readyPicks)));
         // A picture that could not be made is tried again.
         this.askHome();
       },
-      onReadyPick: (kind, id) => set({ ...form, readyPicks: { ...form.readyPicks, [kind]: id } }),
+      onReadyPick: (kind, id) => {
+        const readyPicks = { ...form.readyPicks, [kind]: id };
+        const page = form.ready === kind ? this.readyPages?.find((one) => one.kind === kind) : undefined;
+        const name = page?.ask?.what === "style" ? this.namedAs(form, this.readyName(page, readyPicks)).name : form.name;
+        set({ ...form, name, readyPicks });
+      },
       onFromPage: (pageId) => set({ ...form, fromPage: pageId }),
       onShared: (text) => set(this.pastedPage(form, text)),
       onSharedPick: (entityId, picked) => set({ ...form, sharedPicks: { ...(form.sharedPicks ?? {}), [entityId]: picked } }),

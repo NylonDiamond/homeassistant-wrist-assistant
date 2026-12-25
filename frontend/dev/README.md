@@ -48,6 +48,23 @@ makes a PNG of it with headless Chromium (`all`, `--device watch`, `--sample`,
 `--zoom 2`), and names every word a tile cuts. It needs no package, only a
 Chromium on the Mac.
 
+It builds into a folder of its own, so several may run at once. In a whole style
+(`all` for every one, or some of them: `paper,neon`):
+
+    node dev/shot-live.mjs --dress paper light,lock,camera
+    node dev/shot-live.mjs --dress paper --kinds
+    node dev/shot-live.mjs --dress paper --page
+
+`--kinds` draws the nine kinds of plain facts at five sizes, with `--state rest`,
+`gone` or `long` for a thing at rest, out of reach, or with long names. `--page`
+draws one whole page on both devices, with `--light` for an iPhone in light mode.
+`--sizes 12x9,3x2` draws other sizes, in cells.
+
+    node dev/live-ways.mjs ../../wrist-assistant-app
+
+says which faces the app draws in another way in a whole style than the panel
+does, and prints the lists `live/dress/pictures.ts` should have.
+
 ## Walk through it
 
     uv run --with playwright python3 dev/walk/page_walk.py --width 1440 --width 900 --width 390
