@@ -9,8 +9,8 @@ plus ``"by": {"kind", "name"?, "entity_id"?, "via"?}``, where ``kind`` is
 
 - ``automation`` or ``script``: the one that did it (``entity_id``, ``name``),
 - ``person``: a Home Assistant user, named by their person when one has the
-  user. ``via`` is ``iphone`` or ``watch`` when the change came from a
-  HouseLit device of this home, and ``android`` or ``wearos`` for the
+  user. ``via`` is ``iphone``, ``ipad`` or ``watch`` when the change came
+  from a HouseLit device of this home, and ``android`` or ``wearos`` for the
   Android apps (``device_platform.py``; the Apple apps read an unknown
   ``via`` as none),
 - ``timer``: a HouseLit Timer ended,
@@ -68,20 +68,25 @@ KIND_SERVICE = "service"
 KIND_DEVICE = "device"
 
 VIA_IPHONE = "iphone"
+VIA_IPAD = "ipad"
 VIA_WATCH = "watch"
 VIA_ANDROID = "android"
 VIA_WEAROS = "wearos"
 
 
 def device_via_of(entry: Any) -> str:
-    """The ``via`` of a paired device's secret store entry: ``iphone`` or
-    ``android`` for a phone, ``watch`` or ``wearos`` for a watch. A platform
+    """The ``via`` of a paired device's secret store entry: ``iphone``,
+    ``ipad`` or ``android`` for a phone, ``watch`` or ``wearos`` for a watch. A platform
     that does not fit the kind reads as the Apple one, as
     ``device_platform.resolve_platform`` reads it."""
     kind = getattr(entry, "device_kind", None)
     platform = getattr(entry, "platform", None)
     if kind == "iphone":
-        return VIA_ANDROID if platform == "android" else VIA_IPHONE
+        if platform == "android":
+            return VIA_ANDROID
+        # An app from before the iPad names no device for a word it does not
+        # know, which is better than the wrong one.
+        return VIA_IPAD if getattr(entry, "form", None) == "ipad" else VIA_IPHONE
     return VIA_WEAROS if platform == "wearos" else VIA_WATCH
 
 
@@ -191,8 +196,8 @@ def describe_cause(
     """The ``by`` of one logbook entry.
 
     ``person_name(user_id)`` gives ``(name, is_system)`` or None for a user
-    that is gone; ``device_via(device_id)`` gives ``iphone``, ``watch``,
-    ``android`` or ``wearos`` (:func:`device_via_of`), or None for a device
+    that is gone; ``device_via(device_id)`` gives ``iphone``, ``ipad``,
+    ``watch``, ``android`` or ``wearos`` (:func:`device_via_of`), or None for a device
     this home does not know.
     """
     context_domain = entry.get("context_domain")

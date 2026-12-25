@@ -77,8 +77,8 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import instance_id as ha_instance_id
 
 from .const import DOMAIN
-from .device_lookup import find_paired_device
-from .device_platform import default_platform, device_noun, general_words
+from .device_lookup import show_reported_device
+from .device_platform import default_platform, device_noun, entry_form, general_words
 from .logbook_events import log_secret_registered, log_secret_reprovisioned
 from .sealed_box import PAIRED_SECRET_BYTES, SealedBoxError, seal_pair_secret
 from .wa_pair_requests import (
@@ -133,9 +133,9 @@ def _user_id(connection: ActiveConnection) -> str | None:
     return user.id if user is not None else None
 
 
-def _device_noun(kind: str, platform: str | None = None) -> str:
-    """"iPhone" or "watch", and "phone" for an Android phone."""
-    return device_noun(kind, platform)
+def _device_noun(kind: str, platform: str | None = None, form: str | None = None) -> str:
+    """"iPhone" or "watch", "iPad" for an iPad and "phone" for an Android phone."""
+    return device_noun(kind, platform, form)
 
 
 def _may_see_offer(connection: ActiveConnection, offer: Any) -> bool:
@@ -212,6 +212,7 @@ def store_paired_device(
         screen_size=fields.screen_size,
         user_id=user_id,
         platform=fields.platform,
+        form=fields.form,
     )
     if result == "new":
         log_secret_registered(
@@ -236,11 +237,10 @@ def store_paired_device(
         coordinator.note_paired(watch_id)
     # A device that was paired before keeps its registry entry; show the name
     # it reports now. A user's own rename (`name_by_user`) still wins on display.
-    if fields.device_name is not None:
-        device_registry = dr.async_get(hass)
-        device = find_paired_device(device_registry, watch_id)
-        if device is not None and device.name != fields.device_name:
-            device_registry.async_update_device(device.id, name=fields.device_name)
+    if fields.device_name is not None or fields.form is not None:
+        show_reported_device(
+            dr.async_get(hass), watch_id, fields.device_name, secret_store.get(watch_id)
+        )
     return result
 
 
@@ -306,7 +306,9 @@ async def _wait_for_delivery(parked: ParkedPairing | None) -> str:
 PairRefusal = tuple[str, str]
 
 
-def _wrong_kind_refusal(kind: str, platform: str | None, only_kind: str | None) -> PairRefusal | None:
+def _wrong_kind_refusal(
+    kind: str, platform: str | None, only_kind: str | None, form: str | None = None
+) -> PairRefusal | None:
     """The refusal of a code whose device is not of ``only_kind``, or None.
 
     The iPhone's ops take a watch's code only: an iPhone's code stays a job
@@ -314,7 +316,7 @@ def _wrong_kind_refusal(kind: str, platform: str | None, only_kind: str | None) 
     """
     if only_kind is None or kind == only_kind:
         return None
-    noun = _device_noun(kind, platform)
+    noun = _device_noun(kind, platform, form)
     article = "an" if noun.lower().startswith("i") else "a"
     return (
         f"not_a_{only_kind}_code",
@@ -336,7 +338,9 @@ def wrong_entry_refusal(existing: Any, only_kind: str | None) -> PairRefusal | N
     """
     if only_kind is None or existing is None or existing.device_kind == only_kind:
         return None
-    noun = _device_noun(existing.device_kind, getattr(existing, "platform", None))
+    noun = _device_noun(
+        existing.device_kind, getattr(existing, "platform", None), entry_form(existing)
+    )
     return (
         f"not_a_{only_kind}",
         (
@@ -399,7 +403,7 @@ def lookup_code(
     if pending is None:
         return {"found": False}, None
     fields = pending.fields
-    refusal = _wrong_kind_refusal(pending.kind, fields.platform, only_kind)
+    refusal = _wrong_kind_refusal(pending.kind, fields.platform, only_kind, fields.form)
     if refusal is not None:
         return None, refusal
     existing = secret_store.get(fields.watch_id)
@@ -410,6 +414,8 @@ def lookup_code(
         # The platform the device runs, its kind's Apple one when it
         # said none, so the panel names an Android phone as a phone.
         "platform": fields.platform or default_platform(pending.kind),
+        # `ipad` for an iPad's code, and left out for every other device.
+        **({} if fields.form is None else {"form": fields.form}),
         "device_name": fields.device_name,
         "screen_size": fields.screen_size,
         "app_version": fields.app_version,
@@ -454,10 +460,10 @@ async def async_confirm_code(
     pending = pair_store.get(code)
     if pending is None:
         return None, ("unknown_code", "No pairing with that code. Codes last 10 minutes.")
-    noun = _device_noun(pending.kind, pending.fields.platform)
+    noun = _device_noun(pending.kind, pending.fields.platform, pending.fields.form)
     stored = pending.fields
     watch_id = stored.watch_id
-    refusal = _wrong_kind_refusal(pending.kind, stored.platform, only_kind)
+    refusal = _wrong_kind_refusal(pending.kind, stored.platform, only_kind, stored.form)
     if refusal is not None:
         return None, refusal
     existing = secret_store.get(watch_id)
@@ -506,6 +512,7 @@ async def async_confirm_code(
             "device_name": stored.device_name,
             "screen_size": stored.screen_size,
             **({} if stored.platform is None else {"platform": stored.platform}),
+            **({} if stored.form is None else {"form": stored.form}),
         },
         kind=pending.kind,
     )
@@ -685,7 +692,7 @@ async def ws_pair_confirm(
     # checks and the write run in one go as the synchronous command did. The
     # sealed wait comes after the write's decision.
     peek = pair_store.get(msg["code"])
-    noun = _device_noun(peek.kind, peek.fields.platform) if peek is not None else "watch"
+    noun = _device_noun(peek.kind, peek.fields.platform, peek.fields.form) if peek is not None else "watch"
     user_id, refusal = await _pick_user(hass, user, msg.get("user_id"), noun=noun)
     if refusal is not None:
         connection.send_error(msg["id"], *refusal)
@@ -904,6 +911,8 @@ def ws_pair_offer_status(
         result["device_id"] = offer.device_id
         # An iPhone never says, so a phone that said nothing is an iPhone.
         result["platform"] = offer.platform or default_platform(PAIR_KIND_IPHONE)
+        if offer.form is not None:
+            result["form"] = offer.form
     connection.send_result(msg["id"], result)
 
 

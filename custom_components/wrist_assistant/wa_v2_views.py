@@ -169,8 +169,15 @@ from .const import (
     WATCH_LOGS_MAX_BODY_BYTES,
     WristAssistantData,
 )
-from .device_lookup import find_paired_device, paired_device_name
-from .device_platform import FCM_PLATFORMS, default_platform, resolve_platform
+from .device_lookup import paired_device_name, show_reported_device
+from .device_platform import (
+    FCM_PLATFORMS,
+    default_platform,
+    device_noun,
+    entry_form,
+    is_ipad_entry,
+    resolve_platform,
+)
 from .home_areas import home_areas, home_entities, home_floors
 from .home_map_store import (
     HomeMapConflictError,
@@ -235,6 +242,7 @@ from .starter_page import new_starter_page, starter_sections, tile_count, tile_e
 from .wa_pair_requests import (
     OFFER_STATE_EXPIRED,
     OFFER_STATE_OPEN,
+    PAIR_KIND_IPHONE,
     PAIR_KIND_WATCH,
     PAIR_POLL_AFTER_SECONDS,
     PAIR_START_FIELDS,
@@ -3427,16 +3435,24 @@ def _caller_runs_android(ctx: _OpContext) -> bool:
     return entry is not None and getattr(entry, "platform", None) in FCM_PLATFORMS
 
 
+def _caller_is_ipad(ctx: _OpContext) -> bool:
+    """Whether the signer is an iPad that said so. Only for words."""
+    secrets = getattr(ctx.domain_data, "widget_secret_store", None)
+    return secrets is not None and is_ipad_entry(secrets.get(ctx.watch_id))
+
+
 def _phone_noun(ctx: _OpContext) -> str:
     """The phone in a refusal's words: "iPhone" to an Apple device, as it
-    always was, and "phone" to an Android one."""
+    always was, "iPad" to an iPad and "phone" to an Android one."""
+    if _caller_is_ipad(ctx):
+        return "iPad"
     return "phone" if _caller_runs_android(ctx) else "iPhone"
 
 
 def _a_phone(ctx: _OpContext) -> str:
-    """`_phone_noun` with its article: "an iPhone" or "a phone"."""
+    """`_phone_noun` with its article: "an iPhone", "an iPad" or "a phone"."""
     noun = _phone_noun(ctx)
-    return f"an {noun}" if noun == "iPhone" else f"a {noun}"
+    return f"a {noun}" if noun == "phone" else f"an {noun}"
 
 
 def _push_status_fields(
@@ -3653,15 +3669,15 @@ async def _op_pro_open_on_phone(ctx: _OpContext) -> Response:
 
     # The watch's own id is in this list when an old app left an iOS token under
     # it. As a target it could route back to the watch, so it is left out.
+    secrets = ctx.domain_data.widget_secret_store.all_entries
     phones = [
         phone_id
-        for phone_id in watch_phone_ids(
-            ctx.domain_data.widget_secret_store.all_entries,
-            store.all_entries,
-            ctx.watch_id,
-        )
+        for phone_id in watch_phone_ids(secrets, store.all_entries, ctx.watch_id)
         if phone_id != ctx.watch_id
     ]
+    # The iPhone beside the watch, not the iPad on the wall. An iPad is asked
+    # only when it is all there is.
+    phones = [p for p in phones if not is_ipad_entry(secrets.get(p))] or phones
     if not phones:
         return ctx.signed_json({"ok": False, "reason": "no_phone"})
 
@@ -4504,7 +4520,7 @@ async def _op_update_metadata(ctx: _OpContext) -> Response:
     """HMAC-signed metadata refresh for an already-registered watch.
 
     Body: `{app_version?, app_build?, device_name?, screen_size?,
-    standard_settings?}`. The first four are optional strings; omitted/empty
+    standard_settings?, platform?, form?}`. The first four are optional strings; omitted/empty
     fields are left unchanged. `standard_settings` is an optional boolean: the
     watch says whether it runs only the standard settings. Anything else there
     is ignored.
@@ -4575,6 +4591,9 @@ async def _op_update_metadata(ctx: _OpContext) -> Response:
         # not one of the four or not this device's kind's, as it ignores a
         # field over the cap, so a watch can never report itself a phone.
         platform=ctx.payload.get("platform"),
+        # `ipad` from an iPad. An iPad that paired as an iPhone becomes an
+        # iPad here. A word the store does not know leaves what is stored.
+        form=ctx.payload.get("form"),
     )
     if not ok:
         # Entry vanished between HMAC validation and dispatch (concurrent
@@ -4590,16 +4609,13 @@ async def _op_update_metadata(ctx: _OpContext) -> Response:
     # Same registry propagation as the register_secret view: surface a renamed
     # watch immediately instead of waiting for the next HA restart. Manual
     # renames (`name_by_user`) always win on display and are left untouched.
-    if device_name is not None:
-        device_registry = dr.async_get(ctx.hass)
-        device = find_paired_device(device_registry, ctx.watch_id)
-        if device is not None and device.name != device_name:
-            device_registry.async_update_device(device.id, name=device_name)
+    entry = ctx.domain_data.widget_secret_store.get(ctx.watch_id)
+    if device_name is not None or is_ipad_entry(entry):
+        show_reported_device(dr.async_get(ctx.hass), ctx.watch_id, device_name, entry)
 
     # Echo the stored entry so the caller (and the live test suite) can
     # confirm what actually persisted — it's the watch's own data, signed
     # back to the watch that owns it.
-    entry = ctx.domain_data.widget_secret_store.get(ctx.watch_id)
     return ctx.signed_json(
         {
             "ok": True,
@@ -4616,6 +4632,7 @@ async def _op_update_metadata(ctx: _OpContext) -> Response:
                 if getattr(entry, "platform", None) is not None
                 else {}
             ),
+            **({"form": entry_form(entry)} if is_ipad_entry(entry) else {}),
         }
     )
 
@@ -5314,6 +5331,7 @@ class WARegisterSecretView(HomeAssistantView):
         device_name = fields.device_name
         screen_size = fields.screen_size
         platform = fields.platform
+        form = fields.form
 
         # HA's auth middleware put the bearer's user here (requires_auth).
         user = request.get("hass_user")
@@ -5365,6 +5383,7 @@ class WARegisterSecretView(HomeAssistantView):
             screen_size=screen_size,
             user_id=user_id,
             platform=platform,
+            form=form,
         )
         if register_result == "new":
             log_secret_registered(
@@ -5397,11 +5416,13 @@ class WARegisterSecretView(HomeAssistantView):
         # restart to re-run entity __init__. Only updates the integration's
         # default name (the `name` field); any user override set via the HA UI
         # (`name_by_user`) wins on display and is left untouched.
-        if device_name is not None:
-            device_registry = dr.async_get(self._hass)
-            device = find_paired_device(device_registry, watch_id)
-            if device is not None and device.name != device_name:
-                device_registry.async_update_device(device.id, name=device_name)
+        if device_name is not None or form is not None:
+            show_reported_device(
+                dr.async_get(self._hass),
+                watch_id,
+                device_name,
+                domain_data.widget_secret_store.get(watch_id),
+            )
         # `user_bound` tells the app the integration binds secrets to users,
         # so it can stop re-sending this registration; an integration without
         # the field is one the app keeps nudging until it is updated.
@@ -5742,14 +5763,18 @@ class WAPairRedeemView(HomeAssistantView):
             # An Android phone says so; an iPhone never has. Checked to be a
             # phone's platform, since only a phone redeems.
             **({} if payload.get("platform") is None else {"platform": payload.get("platform")}),
+            # An iPad says what it is and how large its screen is. An iPhone
+            # says neither.
+            **{key: payload[key] for key in ("form", "screen_size") if payload.get(key) is not None},
         }
         checked, error = validate_pair_fields(claimed, secret_optional=True)
         if error is not None:
             return self._refuse(error.status, error.code, error.message)
-        # The phone in the refusals below: "iPhone" as it always was, and
-        # "phone" to an Android phone, which says so (`device_platform.py`).
-        phone = "phone" if getattr(checked, "platform", None) in FCM_PLATFORMS else "iPhone"
-        a_phone = "a phone" if phone == "phone" else "an iPhone"
+        # The phone in the refusals below: "iPhone" as it always was, "iPad"
+        # to an iPad and "phone" to an Android phone, which say so
+        # (`device_platform.py`).
+        phone = device_noun(PAIR_KIND_IPHONE, checked.platform, checked.form)
+        a_phone = "a phone" if phone == "phone" else f"an {phone}"
         model = payload.get("model")
         if model is not None and (not isinstance(model, str) or len(model) > REGISTER_TEXT_MAX_LEN):
             return self._refuse(400, "invalid_field", "model too long")
@@ -5837,6 +5862,7 @@ class WAPairRedeemView(HomeAssistantView):
             device_name=fields.device_name,
             now=now,
             platform=fields.platform,
+            form=fields.form,
         )
         _LOGGER.info(
             "Paired iphone watch_id=%s by QR offer %s… (%s), user=%s, offered by %s",
@@ -6415,7 +6441,7 @@ def _phone_watch_settings_owner(ctx: _OpContext, reading: bool = False) -> tuple
 
     secrets = ctx.domain_data.widget_secret_store
     if not isinstance(raw, str) or raw not in phone_watch_ids(secrets.all_entries, ctx.watch_id):
-        return refuse("not_owner", "That watch is not one of this iPhone's watches.", 403)
+        return refuse("not_owner", f"That watch is not one of this {_phone_noun(ctx)}'s watches.", 403)
     main_house = getattr(secrets.get(raw), "main_house", True) is not False
     if kind in ("behavior", "notification_style") and not main_house:
         return refuse("not_main_house", "That watch takes its settings from its main home.")
@@ -7131,7 +7157,11 @@ async def _op_watch_voices_get(ctx: _OpContext) -> Response:
     secrets = ctx.domain_data.widget_secret_store
     if not isinstance(raw, str) or raw not in phone_watch_ids(secrets.all_entries, ctx.watch_id):
         return ctx.signed_json(
-            {"ok": False, "error": "not_owner", "message": "That watch is not one of this iPhone's watches."},
+            {
+                "ok": False,
+                "error": "not_owner",
+                "message": f"That watch is not one of this {_phone_noun(ctx)}'s watches.",
+            },
             status=403,
         )
     store = getattr(ctx.domain_data, "watch_voices_store", None)

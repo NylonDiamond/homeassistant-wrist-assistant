@@ -40,6 +40,7 @@ from typing import Any
 
 import pytest
 
+from platform_names import PLATFORM_HELPERS, platform_namespace
 from test_notification_tokens import _loaded_notifications
 from test_watch_config_store import _FakeStore, _Hass, _loaded_module
 
@@ -50,6 +51,7 @@ _NAMES = (
     "_watch_config_refusal",
     "_note_main_house",
     "_caller_is_iphone",
+    *PLATFORM_HELPERS,
     "_phone_style_record",
     "_op_watch_config_get",
     "_op_watch_config_put",
@@ -165,6 +167,7 @@ def _handlers(store_mod: Any, notif_mod: Any = None) -> dict[str, Any]:
         dont_inherit=True,
     )
     namespace: dict[str, Any] = {
+        **platform_namespace(),
         "Any": Any,
         "Response": _Response,
         "WatchConfigConflictError": store_mod.WatchConfigConflictError,

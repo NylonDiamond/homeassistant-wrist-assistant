@@ -191,7 +191,8 @@ class DeviceNameText(TextEntity):
         # "Watch 1a2b3c4d" or "iPhone 1a2b3c4d", and the Android apps' own
         # words ("Wear OS watch 1a2b3c4d") for a device that said its platform.
         platform = entry.platform if entry is not None else None
-        return default_device_name(self._kind, platform, self._watch_id)
+        form = entry.form if entry is not None else None
+        return default_device_name(self._kind, platform, self._watch_id, form)
 
     async def async_set_value(self, value: str) -> None:
         """Update the device name in the device registry."""

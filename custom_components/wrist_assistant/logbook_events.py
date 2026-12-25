@@ -49,16 +49,17 @@ def _device_name(hass: HomeAssistant, watch_id: str, *, kind: str) -> str:
         return device.name
     domain_data = hass.data.get(DOMAIN)
     secrets = getattr(domain_data, "widget_secret_store", None)
-    platform = None
+    platform = form = None
     if secrets is not None:
         try:
-            platform = getattr(secrets.get(watch_id), "platform", None)
+            entry = secrets.get(watch_id)
+            platform, form = getattr(entry, "platform", None), getattr(entry, "form", None)
         except Exception:  # noqa: BLE001 (a log line must never fail its caller)
-            platform = None
-    if platform is None:
+            platform = form = None
+    if platform is None and form is None:
         prefix = "iPhone" if kind == DEVICE_KIND_IPHONE else "Watch"
         return f"{prefix} {_short(watch_id)}"
-    return default_device_name(kind, platform, watch_id)
+    return default_device_name(kind, platform, watch_id, form)
 
 
 def _kind_of(hass: HomeAssistant, watch_id: str) -> str:

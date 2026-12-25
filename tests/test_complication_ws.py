@@ -612,6 +612,18 @@ def test_a_device_row_names_its_user_and_where_it_has_got_to(env) -> None:
     assert next(r for r in env.owners() if r["owner_watch_id"] == "phone-1")["polling"] is False
 
 
+def test_only_an_ipad_s_row_says_a_form(env) -> None:
+    for device_id in ("phone-1", "pad-1"):
+        env.add_phone(device_id)
+    env.secrets.update_metadata("pad-1", form="ipad", screen_size="1180x820")
+    rows = {row["owner_watch_id"]: row for row in env.owners()}
+    assert "form" not in rows["phone-1"]
+    # Still the kind "iphone": an older panel takes any other word for a watch.
+    pad = rows["pad-1"]
+    assert (pad["device_kind"], pad["platform"], pad["form"]) == ("iphone", "ios", "ipad")
+    assert pad["screen_size"] == "1180x820"
+
+
 def test_a_phone_is_an_owner_in_its_own_right(env) -> None:
     """The whole server change: a phone entry is no longer skipped.
 

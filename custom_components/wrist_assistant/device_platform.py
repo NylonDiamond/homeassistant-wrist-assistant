@@ -16,6 +16,12 @@ never turn itself into a phone through it.
 The push token store uses the same four words for its token platforms, so a
 device's own token is filed under its own platform.
 
+``form`` is a third fact, and only an iPad says one: ``ipad``. An iPad stays
+an ``iphone`` kind on ``ios``, so every rule, push route and older app keeps
+working, and the form gives it its own name, model and pages. A word that is
+not known counts as not said and is never an error, so a newer app can always
+pair here.
+
 Pure, so it is tested without Home Assistant.
 """
 
@@ -32,6 +38,10 @@ PLATFORM_IOS = "ios"
 PLATFORM_WATCHOS = "watchos"
 PLATFORM_ANDROID = "android"
 PLATFORM_WEAROS = "wearos"
+
+# What an iPad says about its form. A phone and a watch say nothing.
+FORM_IPAD = "ipad"
+DEVICE_FORMS = (FORM_IPAD,)
 
 DEVICE_PLATFORMS = (PLATFORM_IOS, PLATFORM_WATCHOS, PLATFORM_ANDROID, PLATFORM_WEAROS)
 
@@ -59,9 +69,13 @@ _DEFAULT_NAME_PREFIX = {
     PLATFORM_WEAROS: "Wear OS watch",
 }
 
+# An iPad's model, and the start of its name.
+_IPAD_WORD = "iPad"
+
 # Every registry model a phone or a watch can carry, for the counts that
-# select devices by model.
-PHONE_MODELS = frozenset(_MODEL[p] for p in PHONE_PLATFORMS)
+# select devices by model. An iPad counts with the phones, as it did when it
+# was still taken for one.
+PHONE_MODELS = frozenset(_MODEL[p] for p in PHONE_PLATFORMS) | {_IPAD_WORD}
 WATCH_MODELS = frozenset(_MODEL[p] for p in WATCH_PLATFORMS)
 
 
@@ -108,26 +122,69 @@ def resolve_platform(kind: str | None, stored: str | None) -> str:
     return default_platform(kind)
 
 
+def parse_form(raw: Any) -> str | None:
+    """A reported form: ``ipad``, or None for nothing said and for anything
+    not known. Never an error: the form only picks words and pages, and an
+    app that knows more of them must still be able to pair."""
+    if not isinstance(raw, str):
+        return None
+    form = raw.strip().lower()
+    return form if form in DEVICE_FORMS else None
+
+
+def resolve_form(kind: str | None, platform: str | None, form: str | None) -> str | None:
+    """A device's form, when it fits: only an ``iphone`` kind on ``ios`` can
+    be an iPad, so a watch that says it is one stays a watch."""
+    if form in DEVICE_FORMS and kind == _KIND_IPHONE and resolve_platform(kind, platform) == PLATFORM_IOS:
+        return form
+    return None
+
+
+def entry_form(entry: Any) -> str | None:
+    """`resolve_form` of a secret store entry, None for no entry."""
+    if entry is None:
+        return None
+    return resolve_form(
+        getattr(entry, "device_kind", None),
+        getattr(entry, "platform", None),
+        getattr(entry, "form", None),
+    )
+
+
+def is_ipad_entry(entry: Any) -> bool:
+    """Whether a secret store entry is an iPad that said so."""
+    return entry_form(entry) == FORM_IPAD
+
+
 def is_fcm_platform(platform: str | None) -> bool:
     """Whether a push token of this platform goes through FCM."""
     return platform in FCM_PLATFORMS
 
 
-def device_model(kind: str | None, platform: str | None = None) -> str:
-    """The device registry's `model` for a device of this kind and platform."""
+def device_model(kind: str | None, platform: str | None = None, form: str | None = None) -> str:
+    """The device registry's `model` for a device of this kind, platform and
+    form."""
+    if resolve_form(kind, platform, form) == FORM_IPAD:
+        return _IPAD_WORD
     return _MODEL[resolve_platform(kind, platform)]
 
 
-def default_device_name(kind: str | None, platform: str | None, device_id: str) -> str:
+def default_device_name(
+    kind: str | None, platform: str | None, device_id: str, form: str | None = None
+) -> str:
     """The name a device has until it reports its own: ``Watch 1a2b3c4d``,
-    ``iPhone 1a2b3c4d``, ``Android phone 1a2b3c4d`` or ``Wear OS watch
-    1a2b3c4d`` (the first eight characters of its id)."""
+    ``iPhone 1a2b3c4d``, ``iPad 1a2b3c4d``, ``Android phone 1a2b3c4d`` or
+    ``Wear OS watch 1a2b3c4d`` (the first eight characters of its id)."""
+    if resolve_form(kind, platform, form) == FORM_IPAD:
+        return f"{_IPAD_WORD} {device_id[:8]}"
     return f"{_DEFAULT_NAME_PREFIX[resolve_platform(kind, platform)]} {device_id[:8]}"
 
 
-def device_noun(kind: str | None, platform: str | None = None) -> str:
-    """The device in a sentence: ``iPhone`` for an iPhone, ``phone`` for an
-    Android phone, and ``watch`` for either watch."""
+def device_noun(kind: str | None, platform: str | None = None, form: str | None = None) -> str:
+    """The device in a sentence: ``iPhone`` for an iPhone, ``iPad`` for an
+    iPad, ``phone`` for an Android phone, and ``watch`` for either watch."""
+    if resolve_form(kind, platform, form) == FORM_IPAD:
+        return _IPAD_WORD
     resolved = resolve_platform(kind, platform)
     if resolved == PLATFORM_IOS:
         return "iPhone"

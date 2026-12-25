@@ -136,7 +136,7 @@ from .complication_store import (
 )
 from .const import COMPLICATION_MAX_SCHEMA_VERSION, DOMAIN, LIBRARY_OWNER_ID
 from .device_lookup import find_paired_device
-from .device_platform import paired_platforms
+from .device_platform import entry_form, is_ipad_entry, paired_platforms
 from .gallery_key_store import gallery_key_store
 from .history_series import (
     COMBINE_ALL,
@@ -617,6 +617,10 @@ async def ws_owners(
                 # (which never says), "android" or "wearos" for the Android
                 # apps. The panel's words, previews and version gates read it.
                 "platform": entry.device_platform,
+                # Only on an iPad's row: "ipad". An iPad keeps the kind
+                # "iphone", since an older panel tab takes any other word for
+                # a watch.
+                **({"form": entry_form(entry)} if is_ipad_entry(entry) else {}),
                 "device_name": registry_name(device_id) or entry.device_name,
                 "paired_iphone_name": paired_name,
                 "paired_iphone_id": paired_id or None,
