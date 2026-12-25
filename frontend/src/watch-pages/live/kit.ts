@@ -70,6 +70,8 @@ export interface LiveDraw {
   energy?: LiveEnergyView | undefined;
   /** Whether the person picked the entities of a role, not the table's rules. */
   picked: (role: string) => boolean;
+  /** Whether the home has one for the role that is not on the tile. */
+  leftOut: (role: string) => boolean;
   /** Any other entity of the home a drawing leans on, such as `sun.sun`. */
   state: (entityId: string) => LiveEntity | undefined;
   /** An SF Symbol, its longer side `size` points, in the color of the words

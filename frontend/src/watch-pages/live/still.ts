@@ -103,6 +103,10 @@ export function liveDraw(input: LiveStillInput): LiveDraw {
       return id === undefined ? undefined : areaName(id);
     },
     picked: (name) => readLive(tile).with[name] !== undefined,
+    leftOut: (name) => {
+      const spec = liveRole(face, name);
+      return spec !== undefined && liveRoleEntities(hass, tile, face, spec).leftOut === true;
+    },
     state: (id) => (states !== undefined && Object.hasOwn(states, id) ? states[id] : undefined),
     symbol: (name, size) => kitSymbol(input.icons, name, size),
   };
@@ -116,7 +120,8 @@ function fitted(name: string, room: string | undefined, box: LiveDraw["box"]): s
 
 /** A name without the room in front: "Kitchen Ceiling" is "Ceiling" on the
  * kitchen's tile. */
-function shortName(name: string, room: string | undefined): string {
+function shortName(full: string, room: string | undefined): string {
+  const name = full.trim();
   if (room === undefined || !name.toLowerCase().startsWith(`${room.toLowerCase()} `)) return name;
   const rest = name.slice(room.length + 1).trim();
   return rest === "" ? name : rest.charAt(0).toUpperCase() + rest.slice(1);

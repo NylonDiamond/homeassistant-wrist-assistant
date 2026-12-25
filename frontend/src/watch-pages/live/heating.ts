@@ -5,7 +5,7 @@
 // a plain day that ends at the real values, as a sensor's is.
 
 import { type TemplateResult, html, nothing } from "lit";
-import type { LiveEntity } from "../live-tiles.js";
+import { type LiveEntity, liveOption } from "../live-tiles.js";
 import { inCelsius } from "./car.js";
 import { type Heat, choiceWords, heatOf } from "./climate.js";
 import { type LiveBox, type LiveDraw, type LiveFamily, type LiveStill, clamp, isGone, numberOf } from "./kit.js";
@@ -98,20 +98,38 @@ const PRESET_ICONS: readonly (readonly [RegExp, string])[] = [
 ];
 const presetIcon = (name: string) => PRESET_ICONS.find(([word]) => word.test(name.toLowerCase()))?.[1] ?? "thermometer.medium";
 
+/** Home, Sleep and Away where nobody set their own, in °F and in °C: others
+ * where it cools, or Away would cool an empty house to 60. The app has the
+ * same (`LiveHeatPresets`). */
+const USUAL = { heat: [[70, 21], [65, 18], [60, 16]], cool: [[74, 23], [72, 22], [82, 28]] } as const;
+
+/** Whether the target in use is the one it cools to. One that is off wakes in
+ * the mode it had last, which a still does not know: undefined where that may
+ * be either. */
+function coolsNow(entity: LiveEntity | undefined, s: Heat): boolean | undefined {
+  if (s.mode === "Off") return !s.modes.includes("Cool") ? false : s.modes.includes("Heat") ? undefined : true;
+  const [low, high] = [numberOf(entity, "target_temp_low"), numberOf(entity, "target_temp_high")];
+  // Two targets at once: the one the room is at, past or nearer to.
+  if (s.mode === "Auto" && low !== undefined && high !== undefined) return s.now !== undefined && s.now - low > high - s.now;
+  return s.mode === "Cool" || s.act < 0;
+}
+
 interface Preset { name: string; degrees?: string; on: boolean }
 /** The buttons: the thermostat's own presets, or temperatures with a name. */
-export function presetsOf(t: Pick<LiveDraw, "option" | "entity" | "sample">, s: Heat): Preset[] {
+export function presetsOf(t: Pick<LiveDraw, "face" | "option" | "entity" | "sample">, s: Heat): Preset[] {
   if (!t.sample && t.option("use") === "presets") {
     const now = textOf(t.entity, "preset_mode");
     const own = listOf(t.entity, "preset_modes").filter((one) => one.toLowerCase() !== "none").slice(0, 4);
     if (own.length > 0) return own.map((one) => ({ name: choiceWords(one), on: !s.gone && one === now }));
   }
-  const marks = marksOf(t.option("temps"), 4);
-  // Nothing picked in a home in °C: the table's temperatures there.
-  const usual = marks.map((one) => one.value).join() === "70,65,60" && !t.sample && inCelsius(t.entity);
-  return marks.map((one, i) => {
-    const value = usual ? [21, 18, 16][i]! : one.value;
-    return { name: one.name, degrees: `${digits(value)}°`, on: s.target === value };
+  const temps = t.option("temps");
+  const usual = String(temps) === String(liveOption(t.face, "temps")?.default);
+  const cools = t.sample ? false : coolsNow(t.entity, s);
+  const each = USUAL[cools === true ? "cool" : "heat"];
+  return marksOf(temps, 4).map((one, i) => {
+    // The thermostat takes none outside its own ends.
+    const value = usual ? clamp(each[i]?.[!t.sample && inCelsius(t.entity) ? 1 : 0] ?? one.value, s.low, s.high) : one.value;
+    return { name: one.name, ...(usual && cools === undefined ? {} : { degrees: `${digits(value)}°` }), on: s.target === value };
   });
 }
 
@@ -162,7 +180,7 @@ const heatrooms: LiveStill = (t) => {
     const short = !w || widthOf(called, 13) <= px ? called : called.replace(/\s+room$/i, "");
     const tells = beside !== "" && called !== "Offline" && widthOf(short, nameSize(b)) + 8 + widthOf(beside, subSize(b)) <= px;
     const words = said(s);
-    return html`<div class=${`rw${s.gone ? " out" : ""}`}>${w ? nothing : html`<i class=${`dt${s.act > 0 ? " h" : s.act < 0 ? " k" : ""}`}></i>`}<div class="row sp" style="gap:8px;align-items:baseline">${(w ? lines : line)(short, tells ? px - 8 - widthOf(beside, subSize(b)) : px, { size: nameSize(b) })}${tells ? html`<div class="sub">${beside}</div>` : nothing}</div>${s.gone ? tells || called === "Offline" ? nothing : html`<div class="sub">Offline</div>` : html`<div class="sb">${t.symbol("minus", 14)}</div><div class="tt" style=${`width:${wide}px;font-size:${Math.min(w ? 15 : 17, wide / widthOf(words, 1)).toFixed(1)}px`}>${words}</div><div class="sb">${t.symbol("plus", 14)}</div>`}</div>`;
+    return html`<div class=${`rw${s.gone ? " out" : ""}`}>${w ? nothing : html`<i class=${`dt${s.act > 0 ? " h" : s.act < 0 ? " k" : ""}`}></i>`}<div class="row sp" style="gap:8px;align-items:baseline">${(w ? lines : line)(short, tells ? px - 8 - widthOf(beside, subSize(b)) : px, { size: nameSize(b) })}${tells ? html`<div class="sub">${beside}</div>` : nothing}</div>${s.gone ? tells || called === "Offline" ? nothing : html`<div class="sub">Offline</div>` : html`<div class=${`sb${s.mode === "Off" ? " no" : ""}`}>${t.symbol("minus", 14)}</div><div class="tt" style=${`width:${wide}px;font-size:${Math.min(w ? 15 : 17, wide / widthOf(words, 1)).toFixed(1)}px`}>${words}</div><div class="sb">${t.symbol("plus", 14)}</div>`}</div>`;
   };
   return { body: html`<div class="pad" style=${`padding:${w ? "3px 7px 3px 11px" : "5px 10px 5px 14px"}`}>${all.slice(0, n).map(row)}${n < all.length ? html`<div class="rw mr" style=${`height:${more}px`}><div class="sub">${all.length - n} more</div></div>` : nothing}</div>` };
 };
@@ -290,7 +308,7 @@ export const heatingFamily: LiveFamily = {
 .k-heatsteps .rb{flex:1;min-height:0;border-radius:14px;background:#ffffff1c;display:grid;place-items:center}
 .k-heatrooms .rw{flex:1;min-height:0;display:flex;align-items:center;gap:8px}.k-heatrooms .rw+.rw{border-top:1px solid #ffffff14}.k-heatrooms .rw.mr{flex:none;justify-content:center}.k-heatrooms .rw.out>.row{opacity:.6}.k-heatrooms .rw .row .sub{flex:none}
 .k-heatrooms .dt{width:8px;height:8px;border-radius:50%;background:#ffffff30;flex:none}.k-heatrooms .dt.h{background:#ff7a3d;box-shadow:0 0 8px #ff7a3d}.k-heatrooms .dt.k{background:#2f9bff;box-shadow:0 0 8px #2f9bff}
-.k-heatrooms .sb{width:40px;height:32px;border-radius:16px;background:#ffffff1c;display:grid;place-items:center;flex:none}.k-heatrooms .tt{text-align:center;font-size:17px;font-weight:600;white-space:nowrap;flex:none}.wx .k-heatrooms .rw{gap:4px}.wx .k-heatrooms .sb{width:34px;height:30px}
+.k-heatrooms .sb.no{opacity:.35}.k-heatrooms .sb{width:40px;height:32px;border-radius:16px;background:#ffffff1c;display:grid;place-items:center;flex:none}.k-heatrooms .tt{text-align:center;font-size:17px;font-weight:600;white-space:nowrap;flex:none}.wx .k-heatrooms .rw{gap:4px}.wx .k-heatrooms .sb{width:34px;height:30px}
 .k-heatday .art{position:absolute;inset:0;width:100%;height:100%;display:block}
 .k-fanlight .hf{position:absolute;top:0;bottom:0;left:0;width:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding-bottom:26px}.wx .k-fanlight .hf{padding-bottom:18px;gap:3px}.k-fanlight .hf+.hf{left:50%;box-shadow:-1.5px 0 0 #0006}.k-fanlight .hf.o{background:linear-gradient(color-mix(in srgb,var(--h) 78%,#000),color-mix(in srgb,var(--h) 48%,#000))}.k-fanlight .bn{position:absolute;left:8px;right:8px;bottom:11px;text-align:center}.wx .k-fanlight .bn{bottom:5px}
 ${keyStyles("heatpresets", "fanspeeds")}`,

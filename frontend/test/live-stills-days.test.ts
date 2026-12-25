@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { type LiveEntity, liveFace } from "../src/watch-pages/live-tiles.js";
 import { bareName, skyAt, spanWords } from "../src/watch-pages/live/around.js";
-import { binWhen, binsIn, collectionIn, dayIn, daysTo, lightHour, nextBins, sunOf, untilOf } from "../src/watch-pages/live/days-dates.js";
+import { binWhen, binsIn, binsOf, collectionIn, dayIn, daysTo, lightHour, nextBins, sunOf, untilOf } from "../src/watch-pages/live/days-dates.js";
 import { timeOfDay } from "../src/watch-pages/live/days.js";
 import { liveStillFor } from "../src/watch-pages/live/registry.js";
 import { liveDraw } from "../src/watch-pages/live/still.js";
@@ -92,9 +92,24 @@ describe("days", () => {
     expect(binsIn("Garden waste and Recycling").map((bin) => bin.name)).toEqual(["Garden", "Recycling"]);
     expect(binsIn("Collection")).toEqual([]);
     const calendar = (id: string, message: string, day: string) => one(id, "off", { message, start_time: `${day} 00:00:00` });
-    expect(nextBins([calendar("calendar.a", "Pickup", "2026-01-15"), calendar("calendar.b", "Glass", "2026-01-20")], NOW)).toEqual({ bins: [{ name: "Trash", color: "#6d7380" }], days: 1 });
-    expect(nextBins([calendar("calendar.a", "Paper", "2026-01-15"), named("sensor.b", "1", "Recycling")], NOW)?.bins.map((bin) => bin.name)).toEqual(["Paper", "Recycling"]);
-    expect(nextBins([one("calendar.a", "unavailable"), calendar("calendar.b", "Glass", "2026-01-02")], NOW)).toBeUndefined();
+    expect(nextBins([calendar("calendar.a", "Pickup", "2026-01-15"), calendar("calendar.b", "Glass", "2026-01-20")], () => true, NOW)).toEqual({ bins: [{ name: "Trash", color: "#6d7380" }], days: 1 });
+    expect(nextBins([calendar("calendar.a", "Paper", "2026-01-15"), named("sensor.b", "1", "Recycling")], () => true, NOW)?.bins.map((bin) => bin.name)).toEqual(["Paper", "Recycling"]);
+    expect(nextBins([one("calendar.a", "unavailable"), calendar("calendar.b", "Glass", "2026-01-02")], () => true, NOW)).toBeUndefined();
+  });
+
+  it("take every event of a calendar all about bins, and of another only what sounds like one", () => {
+    const names = (title: string, trusted: boolean) => binsOf(title, trusted).map((bin) => bin.name);
+    expect(["Restmüll", "Gelber Sack", "Black bin collection", "Pickup", "Recycling"].map((title) => names(title, true))).toEqual([["Restmüll"], ["Gelber Sack"], ["Black bin"], ["Trash"], ["Recycling"]]);
+    for (const title of ["Restmüll", "Dentist", "Garden party", "Food shopping", "Green Day concert", "Kids pickup", "Biotonne"]) expect(names(title, false), title).toEqual([]);
+    expect(["Garden waste", "Garden", "Paper and Glass", "Black bin", "Recycling Main Street"].map((title) => names(title, false))).toEqual([["Garden"], ["Garden"], ["Paper", "Glass"], ["Black bin"], ["Recycling"]]);
+  });
+
+  it("trust the calendar a person picked and the tile's own, whatever they are called", () => {
+    const calendar = named("calendar.abfuhr", "on", "Abfuhr", { message: "Restmüll", start_time: "2026-01-15 00:00:00" });
+    expect(drawn("trashday", { with: { days: ["calendar.abfuhr"] } }, [calendar])).toContain("Restmüll");
+    expect(drawn("trashday", {}, [calendar], "calendar.abfuhr")).toContain("Restmüll");
+    const other = { ...calendar, entity_id: "calendar.b" };
+    expect(nextBins([other], (one) => one.entity_id !== "calendar.b", NOW)).toBeUndefined();
   });
 
   it("read a collection's day in every way a sensor writes it", () => {

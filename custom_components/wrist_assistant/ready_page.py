@@ -554,12 +554,13 @@ def device_draws_live(entry: Any, kind: str, said: Any = None) -> bool:
     return draws_live(*said_by_entry, kind, said)
 
 
-async def async_ready_choices(hass: Any) -> dict[str, Any]:
+async def async_ready_choices(hass: Any, newer: bool = True) -> dict[str, Any]:
     """What a ready-made page can be made of: ``rooms`` (``id``, ``name``,
     ``count`` of things its page would hold; a room with none is left out)
     in floor order, ``speakers`` (``entity_id``, ``name``, ``on`` for one
     that plays or is paused), and ``pages``, the pages of live tiles and
-    whether this home can fill each (``live_pages.page_choices``).
+    whether this home can fill each (``live_pages.page_choices``), without
+    ``newer`` only those any app with live tiles draws.
 
     The home is read here and the rest runs in the executor: twenty-three pages
     laid out twice for a home of thousands of entities is no work for the
@@ -587,7 +588,7 @@ async def async_ready_choices(hass: Any) -> dict[str, Any]:
             }
             for row in speaker_rows(rows, states)
         ]
-        return {"rooms": rooms, "speakers": speakers, "pages": page_choices(Home(rows, states, areas, floors, energy))}
+        return {"rooms": rooms, "speakers": speakers, "pages": page_choices(Home(rows, states, areas, floors, energy), newer)}
 
     return await hass.async_add_executor_job(work)
 
@@ -603,6 +604,7 @@ def build_ready_page(
     entity_ids: Any = None,
     device_kind: Any = "iphone",
     live: bool = False,
+    newer: bool = False,
 ) -> dict[str, Any]:
     """The page itself, for one kind of device (``device_kind``, ``watch`` or
     ``iphone``). ``kind`` ``room`` needs ``area_id``, and takes
@@ -615,7 +617,10 @@ def build_ready_page(
     them, and ``kind`` may be one of ``live_pages.PAGE_IDS``. Such a page
     takes what the person picked where the home has more than one: a room in
     ``area_id`` (Good Night, Kitchen, Office, Nursery, Guests), a TV or a car
-    in ``entity_ids``."""
+    in ``entity_ids``. ``newer`` says that its version draws the faces of
+    ``live_pages.NEWER_PAGE_IDS`` too: an app that says it draws live tiles
+    may be one from before them, so for a device this is
+    :func:`device_draws_live` with nothing said."""
     if not isinstance(device_kind, str) or device_kind not in SCREEN_ROWS:
         raise ReadyPageError("invalid", "device_kind must be watch or iphone")
     from .home_areas import home_areas
@@ -675,11 +680,11 @@ def build_ready_page(
             new_id,
             device_kind,
         )
-    from .live_pages import PAGE_IDS, live_page
+    from .live_pages import NEWER_PAGE_IDS, PAGE_IDS, live_page
 
     if not isinstance(kind, str) or kind not in PAGE_IDS:
         raise ReadyPageError("invalid", "kind must be room, music or one of the pages")
-    if not live:
+    if not live or (kind in NEWER_PAGE_IDS and not newer):
         raise ReadyPageError("app_too_old", "This page needs a newer HouseLit")
     page = live_page(
         live_home(hass, rows, states),

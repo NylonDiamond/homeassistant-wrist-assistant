@@ -315,8 +315,8 @@ def ops(monkeypatch, tmp_path):
     rows, states = _home()
     monkeypatch.setattr(ready, "_home", lambda _hass: (rows, states))
 
-    def build(_hass, kind, page_id, new_id, *, name=None, area_id=None, entity_ids=None, live=False):
-        env.built.append((kind, live))
+    def build(_hass, kind, page_id, new_id, *, name=None, area_id=None, entity_ids=None, live=False, newer=False):
+        env.built.append((kind, live, newer))
         if kind == "security":
             if not live:
                 raise ready.ReadyPageError("app_too_old", "This page needs a newer HouseLit")
@@ -330,7 +330,8 @@ def ops(monkeypatch, tmp_path):
             raise ready.ReadyPageError("empty", "Pick at least one speaker")
         return ready.new_music_page(page_id, name or "Music", speakers, set(states), new_id)
 
-    async def choices(_hass):
+    async def choices(_hass, newer):
+        env.newer = newer
         return {"rooms": [{"id": ROOM, "name": "Living Room", "count": 11}], "speakers": []}
 
     env.built = []
@@ -393,14 +394,18 @@ def test_the_choices_are_answered(ops) -> None:
 
 def test_an_iphones_live_tiles_are_told_by_the_app_or_by_its_stored_version(ops) -> None:
     entry = ops.domain.widget_secret_store.get(base.IPHONE)
-    for version, build, said, live in (
-        ("3.2.4", "9", None, False), ("3.3.0", "5", None, False), ("3.3.0", "6", None, True), ("3.2.4", "9", True, True), ("3.3.0", "6", False, False),
+    for version, build, said, live, newer in (
+        ("3.2.4", "9", None, False, False), ("3.3.0", "5", None, False, False), ("3.3.0", "6", None, True, True),
+        ("3.3.0", "6", False, False, True),
+        # One that says so may be from before the ten newer pages.
+        ("3.3.0", "5", True, True, False), (None, None, True, True, False),
     ):
         entry.app_version, entry.app_build = version, build
         ops.built.clear()
         ask = {"kind": "security"} if said is None else {"kind": "security", "live": said}
         reply = _ask(ops, "_op_ready_page_add", ask)
-        assert ops.built == [("security", live)]
+        assert ops.built == [("security", live, newer)]
+        assert _ask(ops, "_op_ready_page_choices", {}).status == 200 and ops.newer is newer
         assert (reply.status, reply.body.get("error")) == ((200, None) if live else (409, "app_too_old"))
 
 

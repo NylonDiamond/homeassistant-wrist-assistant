@@ -89,6 +89,12 @@ describe("what Add a tile offers of the ones with no entity", () => {
     expect(some.faces.has("shaderow")).toBe(false);
   });
 
+  it("leaves out a tile the home has only a side part of", () => {
+    const salt = liveOffers(home({ id: "sensor.softener", name: "Softener Salt" }, { id: "light.a", area: "kitchen" }));
+    expect(salt.faces.has("pool") || salt.faces.has("camera")).toBe(false);
+    expect(liveOffers(home({ id: "sensor.pool", cls: "temperature", name: "Pool Water" })).faces.has("pool")).toBe(true);
+  });
+
   it("knows a car from a phone and a door lock, and fills its tile from its own device", () => {
     const hass = home(
       { id: "sensor.kona_battery", cls: "battery", device: "ev", state: "71" }, { id: "sensor.kona_range", cls: "distance", device: "ev", name: "Kona range" }, { id: "lock.kona", device: "ev" },

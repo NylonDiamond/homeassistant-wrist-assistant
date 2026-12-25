@@ -38,6 +38,9 @@ from .live_tiles import PAGES, device_class, domain_of, face_fits, first_face, h
 from .ready_page import _Page, room_icon, room_rows
 
 PAGE_IDS: tuple[str, ...] = tuple(PAGES)
+# The ten with faces the first apps of live tiles do not have: only for a
+# device whose own version draws them (``ready_page.build_ready_page``).
+NEWER_PAGE_IDS = frozenset(MORE_LAYOUTS)
 
 # At most this many of each on one page.
 MAX_ROOMS = {"iphone": 12, "watch": 4}
@@ -696,12 +699,15 @@ def page_asks(home: Home, page: str) -> dict[str, Any] | None:
     return {"what": what, "words": words, "send": send, "options": options} if len(options) > 1 else None
 
 
-def page_choices(home: Home) -> list[dict[str, Any]]:
+def page_choices(home: Home, newer: bool = True) -> list[dict[str, Any]]:
     """Every page in the table's order: ``kind``, ``name``, ``icon``,
     ``line``, ``ready``, and ``why`` for one this home cannot fill, or
-    ``ask`` (:func:`page_asks`)."""
+    ``ask`` (:func:`page_asks`). Without ``newer`` those of
+    :data:`NEWER_PAGE_IDS` are left out."""
     out = []
     for page, spec in PAGES.items():
+        if page in NEWER_PAGE_IDS and not newer:
+            continue
         # What the table asks of a home, and never a page that comes out empty.
         ready = all(_need_holds(home, need) for need in spec["needs"]) and all(
             _LAYOUTS[page](Maker(home, kind, lambda: ""), None) for kind in HIGH

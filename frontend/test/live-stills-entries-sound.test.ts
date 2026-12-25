@@ -99,7 +99,14 @@ describe("the doors", () => {
     // None has a room, so none is a door of the house: it shows the example.
     expect(drawn("alldoors", { states }).words).not.toContain("Door A");
     const rooms = { "lock.a": "Hall", "lock.b": "Hall" };
-    expect(drawn("alldoors", { states, rooms }).words).toContain("Everything is locked");
+    expect(drawn("alldoors", { states: { "lock.a": states["lock.a"]!, "lock.b": states["lock.b"]! }, rooms }).words).toContain("Everything is locked");
+    // One in no room may stand open: it is not on the tile, and not "everything".
+    const some = drawn("alldoors", { states, rooms }).words;
+    expect(some).toContain("2 locked");
+    expect(some).not.toMatch(/Everything|Door F/);
+    // A car's lock is no door of the house.
+    const car = { "lock.a": states["lock.a"]!, "lock.kona": is("lock.kona", "unlocked"), "device_tracker.kona": is("device_tracker.kona", "home") };
+    expect(drawn("alldoors", { states: car, rooms, devices: { "lock.kona": "ev", "device_tracker.kona": "ev" } }).words).toContain("Everything is locked");
     const all = drawn("alldoors", { states, live: { with: { locks: Object.keys(states) } } }).words;
     expect(all).toContain("1 still open");
     expect(all).toContain("+2");

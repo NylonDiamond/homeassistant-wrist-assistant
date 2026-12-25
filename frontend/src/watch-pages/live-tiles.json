@@ -3689,12 +3689,12 @@
           "label": "Water",
           "domains": ["sensor"],
           "classes": ["temperature"],
-          "words": ["pool", "spa", "hot tub", "water"],
+          "words": ["pool", "spa", "hot tub"],
           "many": false,
           "needed": false,
           "find": ["device", "home"],
           "named": true,
-          "not": ["boiler", "heater tank", "shower", "washer"],
+          "not": ["boiler", "heater tank", "shower", "washer", "softener", "meter"],
           "apart": [["pool"], ["spa", "hot tub", "jacuzzi", "whirlpool"]]
         },
         {
@@ -3706,7 +3706,24 @@
           "needed": false,
           "find": ["device", "area"],
           "named": true,
-          "not": ["sump", "well", "heat pump"],
+          "not": [
+            "sump",
+            "well",
+            "heat pump",
+            "boiler",
+            "heating",
+            "aquarium",
+            "fish tank",
+            "pond",
+            "fountain",
+            "irrigation",
+            "sprinkler",
+            "sprinklers",
+            "watering",
+            "hot water",
+            "recirculation",
+            "condensate"
+          ],
           "apart": [["pool"], ["spa", "hot tub", "jacuzzi", "whirlpool"]]
         },
         {
@@ -5410,7 +5427,8 @@
           "many": true,
           "needed": true,
           "find": ["home"],
-          "named": true
+          "named": true,
+          "not": ["drawer", "litter", "battery", "level", "water", "tank"]
         }
       ],
       "set": [],

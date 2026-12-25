@@ -308,6 +308,29 @@ def test_nothing_that_opens_the_house_runs_by_one_touch(lib) -> None:  # noqa: F
                 assert "script.nursery_door" not in listed
 
 
+@pytest.mark.parametrize(
+    ("name", "opens"),
+    [
+        *((name, True) for name in (
+            "Garagentor", "Tor", "Haustür", "Haustuer", "Türöffner", "Hoftor öffnen", "Schiebetor", "Parktor", "Porte d'entrée",
+            "Portail", "Déverrouiller", "Puerta", "Portón", "Abrir garaje", "Cancello", "Apri porta", "Voordeur", "Tuinpoort",
+            "Deuropener", "Portão", "Ytterdörr", "Öppna", "Hoveddør", "Garasjeport", "Åpne", "Brama wjazdowa", "Drzwi", "Otwórz",
+        )),
+        *((name, False) for name in (
+            "Monitor", "Motor", "Ventilator", "Radiator", "Projektor", "Kontor", "Stor lampa", "Support", "Store", "Natur",
+        )),
+    ],
+)
+def test_what_opens_the_house_is_known_in_other_languages(lib, name: str, opens: bool) -> None:  # noqa: F811
+    areas = [{"id": "o", "name": "Office"}, {"id": "n", "name": "Nursery"}, {"id": "h", "name": "Hall"}]
+    home = _of(
+        lib, thing("light.o", "Lamp", "o"), thing("light.n", "Lamp", "n"), thing("lock.h", "Front", "h", "locked"),
+        thing("switch.a", name, "o"), thing("script.a", name, "n", "off"), thing("automation.a", f"Vacation {name}"), areas=areas,
+    )
+    shown = lambda page, entity_id: entity_id in json.dumps(_page(lib, home, page, "iphone")["items"])
+    assert [shown("office", "switch.a"), shown("nursery", "script.a"), shown("away", "automation.a")] == [not opens] * 3
+
+
 def test_vacation_takes_only_an_automation_whose_name_says_so(lib) -> None:  # noqa: F811
     door = thing("lock.a", "Front", "h", "locked")
     areas = [{"id": "h", "name": "Hall"}]
@@ -347,6 +370,86 @@ def test_what_a_tile_finds_by_itself_is_not_written(lib) -> None:  # noqa: F811
     assert _tiles(lib, home, page, "sliderun")[0]["entityId"] == "button.router_restart"
     feeder = _tiles(lib, home, _page(lib, home, "pets", "watch"), "petfeeder")[0]
     assert (feeder["entityId"], feeder["customLabel"]) == ("button.feeder_feed", "Cat Feeder")
+
+
+# ── what a page takes for its own ────────────────────────────────────────
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_only_the_pools_pump_is_on_the_pool_page(lib, kind: str) -> None:  # noqa: F811
+    areas = [{"id": "p", "name": "Pool"}, {"id": "l", "name": "Living Room"}, {"id": "g", "name": "Garden"}]
+    pool = thing("climate.ph", "Heater", "p", "heat")
+    others = [
+        thing("switch.aq", "Aquarium Pump", "l"), thing("switch.hw", "Hot Water Recirculation Pump"), thing("switch.any", "Pump", "l"),
+        thing("switch.irrigation_pump", "Irrigation Pump", "p"), thing("switch.pond", "Pond Pump", "p"),
+    ]
+
+    def shown(*things) -> tuple[Any, list[str]]:
+        home = _of(lib, *things, areas=areas)
+        page = _page(lib, home, "pool", kind)
+        tile = _tiles(lib, home, page, "pool")[0]
+        found = lib.tiles.role_found("pool", "pump", home.places(home.by_id[tile["entityId"]]))
+        return tile.get("live", {}).get("with", {}).get("pump") or next(iter(found), None), [
+            one["entityId"] for one in page["items"] if one["entityId"].startswith("switch.")
+        ]
+
+    # The one that waters is there once, as a valve.
+    assert shown(pool, *others) == (None, ["switch.irrigation_pump"])
+    assert shown(pool, *others, thing("switch.f", "Filter Pump")) == ("switch.f", ["switch.f", "switch.irrigation_pump"])
+    assert shown(pool, *others, thing("switch.g", "Pool Pump", "g")) == ("switch.g", ["switch.g", "switch.irrigation_pump"])
+    assert shown(pool, *others, thing("switch.p", "Pump", "p")) == ("switch.p", ["switch.p", "switch.irrigation_pump"])
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_nurserys_sounds_are_a_babys(lib, kind: str) -> None:  # noqa: F811
+    def keys(*things) -> list[str]:
+        home = _of(lib, thing("light.n", "Lamp", "n"), *things, areas=[{"id": "n", "name": "Nursery"}, {"id": "k", "name": "Kitchen"}])
+        return [one for tile in _tiles(lib, home, _page(lib, home, "nursery", kind), "fourkeys") for one in tile["live"]["with"]["keys"]]
+
+    loose = [
+        thing("switch.rachio_rain_delay", "Rachio Rain Delay"), thing("media_player.sound_bar", "Sound Bar"),
+        thing("switch.siren_sound", "Hub Sound"), thing("script.k", "White Noise", "k"),
+    ]
+    assert keys(*loose) == []
+    assert keys(*loose, thing("script.a", "Baby Rain"), thing("switch.b", "White Noise"), thing("script.c", "Rain", "n")) == [
+        "script.a", "script.c", "switch.b",
+    ]
+
+
+def test_a_speaker_music_assistant_has_too_is_one(lib) -> None:  # noqa: F811
+    areas = [{"id": "k", "name": "Kitchen"}, {"id": "b", "name": "Bath"}, {"id": "d", "name": "Bedroom"}]
+    player = lambda key, name, area, platform: thing(f"media_player.{key}", name, area, "playing", {"supported_features": 4}, platform=platform)
+    home = _of(
+        lib, player("kitchen", "Kitchen", "k", "sonos"), player("kitchen_2", "Kitchen", None, "music_assistant"),
+        # Which of these two it is nobody knows, so none goes.
+        player("box_b", "Box", "b", "cast"), player("box_d", "Box", "d", "cast"), player("box", "Box", None, "music_assistant"),
+        areas=areas,
+    )
+    assert [row["id"] for row in home.speakers()] == ["media_player.kitchen_2", "media_player.box_d", "media_player.box_b", "media_player.box"]
+    assert home.speaker("k")["id"] == "media_player.kitchen_2" and home.speaker("b")["id"] == "media_player.box_b"
+    party = _tiles(lib, home, _page(lib, home, "party", "watch"), "speakers")[0]["live"]["with"]["speakers"]
+    assert "media_player.kitchen_2" in party and "media_player.kitchen" not in party
+    # One that is offline gives way to the speaker itself.
+    row, state = player("kitchen_2", "Kitchen", None, "music_assistant")
+    gone = _of(lib, player("kitchen", "Kitchen", "k", "sonos"), (row, {**state, "state": "unavailable"}), areas=areas)
+    assert [row["id"] for row in gone.speakers()] == ["media_player.kitchen"]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_how_full_a_bin_is_is_no_trash_day(lib, kind: str) -> None:  # noqa: F811
+    def trash(*things) -> list[Any]:
+        home = _of(lib, thing("timer.a", "Eggs", None, "idle"), thing("binary_sensor.l", "Leak", None, "off", device_class="moisture"), *things)
+        return [
+            tile.get("showWhenTemplate", "") for name in ("now", "upkeep")
+            for tile in _tiles(lib, home, _page(lib, home, name, kind), "trashday")
+        ]
+
+    percent = {"unit_of_measurement": "%"}
+    drawer = thing("sensor.lr_waste", "Litter-Robot Waste Drawer", None, "45", percent)
+    full = thing("sensor.kitchen_bin", "Kitchen Bin", None, "45", percent)
+    assert trash(drawer, full, thing("sensor.lr_words", "Litter Robot Waste", None, "ok")) == []
+    now, upkeep = trash(drawer, full, thing("sensor.paper", "Paper Bin", None, "3", {"unit_of_measurement": "days"}))
+    assert "sensor.paper" in now and "sensor.lr_waste" not in now and "sensor.kitchen_bin" not in now and upkeep == ""
 
 
 # ── other homes ──────────────────────────────────────────────────────────

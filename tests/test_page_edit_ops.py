@@ -645,25 +645,27 @@ def test_whether_a_laid_out_page_may_hold_live_tiles(env, monkeypatch) -> None:
     asked = []
 
     def build(_hass, *args, **more):
-        asked.append(more["live"])
+        asked.append((more["live"], more["newer"]))
         return {"id": args[1], "name": "Home", "items": []}
 
     monkeypatch.setattr(env.ops, "build_ready_page", build)
     watch, phone = env.secrets.entries[WATCH], env.secrets.entries[PHONE]
     for owner, entry, version, said, live in (
-        (WATCH, watch, "3.3", None, True),
-        (WATCH, watch, "3.2.4", None, False),
+        (WATCH, watch, "3.3", None, (True, True)),
+        (WATCH, watch, "3.2.4", None, (False, False)),
         # What the iPhone says of itself is not said of the watch.
-        (WATCH, watch, "3.2.4", True, False),
-        (None, phone, "3.2.4", None, False),
-        (None, phone, "3.2.4", True, True),
+        (WATCH, watch, "3.2.4", True, (False, False)),
+        (None, phone, "3.2.4", None, (False, False)),
+        # Nor is it enough for the ten newer pages.
+        (None, phone, "3.2.4", True, (True, False)),
+        (None, phone, "3.3", True, (True, True)),
     ):
         entry.app_version = version
         ready = {"kind": "home"} if said is None else {"kind": "home", "live": said}
         where = {} if owner is None else {"owner_watch_id": owner}
         page_id = f"7B1E0C2A-5D3F-4A8B-9C6D-{len(asked):012d}"
         _ok(env, "page_create", page_id=page_id, name="Home", ready=ready, **where)
-        assert asked[-1] is live
+        assert asked[-1] == live
 
 
 # ── new tiles and looks ──────────────────────────────────────────────────

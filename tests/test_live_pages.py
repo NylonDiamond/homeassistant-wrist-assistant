@@ -415,8 +415,9 @@ def test_a_room_page_is_live_only_for_a_device_that_draws_it(lib, monkeypatch) -
     assert build("energy", live=True)["items"] and build("home", live=True, name=" Us ")["name"] == "Us"
     picked = build("tv", live=True, entity_ids=["media_player.bedroom_tv"], device_kind="watch")
     assert picked["items"][0]["entityId"] == "media_player.bedroom_tv"
+    assert build("party", live=True, newer=True)["items"]
     for kind, more, code in (
-        ("home", {}, "app_too_old"), ("attic", {"live": True}, "invalid"), (["home"], {"live": True}, "invalid"),
+        ("home", {}, "app_too_old"), ("party", {"live": True}, "app_too_old"), ("party", {"newer": True}, "app_too_old"), ("attic", {"live": True}, "invalid"), (["home"], {"live": True}, "invalid"),
         ("room", {"live": True, "area_id": "attic"}, "unknown_room"),
     ):
         with pytest.raises(lib.ready.ReadyPageError) as err:
@@ -431,6 +432,8 @@ def test_a_room_page_is_live_only_for_a_device_that_draws_it(lib, monkeypatch) -
     hass.async_add_executor_job = job
     choices = asyncio.run(lib.ready.async_ready_choices(hass))
     assert len(loop) == 1, "laid out beside the event loop"
+    older = asyncio.run(lib.ready.async_ready_choices(hass, False))["pages"]
+    assert older == [page for page in choices["pages"] if page["kind"] in _NAMES], "the ten newer ones are left out"
     assert all(page["ready"] for page in choices["pages"] if page["kind"] in _NAMES) and choices["rooms"]
     # Energy that is not there yet, as in the first moments of a start.
     hass.data = {}

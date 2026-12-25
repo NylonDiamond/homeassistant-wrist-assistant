@@ -20,12 +20,25 @@ Pure, so it is tested without Home Assistant.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from .live_home import Home, Row
 from .live_page_maker import Band, Maker, Tile, pair, spread, wide
-from .live_tiles import device_class, domain_of, face_fits, has_features, has_word, is_apart, is_numeric, name_text, role_found
+from .live_tiles import (
+    device_class,
+    domain_of,
+    face_fits,
+    has_features,
+    has_word,
+    is_apart,
+    is_numeric,
+    name_text,
+    not_words,
+    plain_words,
+    role_found,
+)
 from .ready_page import split_even
 
 # At most this many of each on one page.
@@ -41,11 +54,15 @@ _GUEST = ("guest", "guests", "spare")
 _IN_A_CALL = ("call", "in a call", "meeting", "do not disturb", "busy", "on air")
 _DOORBELL = ("doorbell", "visitor", "ring", "ringing", "button", "person")
 _NOT_A_RING = ("motion", "package", "vehicle", "animal", "pet", "sound", "battery", "online", "charging", "privacy", "light")
+# What says by itself that it is for somebody who sleeps; the other words are as
+# good for a rain delay or a sound bar.
+_SLEEP_SOUNDS = ("white noise", "lullaby", "sound machine", "music box")
 _SOUNDS = ("rain", "waves", "ocean", "white noise", "noise", "sound", "sounds", "lullaby", "music box", "sound machine")
 _PARCELS = ("package", "packages", "parcel", "parcels", "delivery", "deliveries", "delivered", "shipment", "shipments")
 _POOL = ("pool", "spa", "hot tub", "jacuzzi", "whirlpool")
 _PUMPS = ("pump", "jet", "jets", "bubbles", "blower")
-_NOT_A_POOL_PUMP = ("sump", "well", "heat pump", "boiler", "heating")
+# What the pump of a pool is called when it does not say pool.
+_FILTERS = ("filter pump", "circulation")
 _PET = (
     "pet", "pets", "cat", "cats", "dog", "dogs", "puppy", "kitten", "aquarium", "terrarium", "vivarium", "fish",
     "fish tank", "litter", "chicken", "coop", "hamster", "rabbit", "turtle", "reptile", "kennel",
@@ -55,8 +72,39 @@ _WARM_LAMP = ("heat lamp", "basking", "uvb", "heat mat", "aquarium light", "terr
 _LIVED_IN = (("lived in", "presence simulation", "simulate presence"), ("vacation",), ("away",))
 _RESTART = ("restart", "reboot", "power cycle")
 _ROUTER = ("router", "gateway", "modem", "fritz", "access point", "wifi", "wi fi", "internet")
-# Whatever has one of these in its name is never run by one touch.
-_OPENS = ("unlock", "open", "garage", "gate", "door", "lock", "disarm", "alarm")
+# Whatever has one of these in its name is never run by one touch: a door, a
+# gate, a garage, to unlock and to open, also as an entity id spells them.
+_OPENS = (
+    "unlock", "open", "garage", "gate", "door", "lock", "disarm", "alarm",
+    # German
+    "tür", "tuer", "türen", "tueren", "haustur", "garagentur", "tor", "tore", "garagen", "öffnen", "oeffnen", "offnen",
+    "aufschließen", "aufschliessen", "aufsperren", "entriegeln", "entsperren",
+    # French
+    "porte", "portes", "portail", "portillon", "ouvrir", "ouvre", "ouverture", "déverrouiller", "deverrouiller",
+    "déverrouillage", "deverrouillage",
+    # Spanish
+    "puerta", "puertas", "portón", "porton", "verja", "garaje", "cochera", "abrir", "abre", "desbloquear",
+    # Italian
+    "porta", "portone", "cancello", "cancelletto", "aprire", "apri", "apertura", "sbloccare", "sblocca",
+    # Dutch
+    "deur", "deuren", "poort", "poorten", "hek", "openen", "ontgrendelen", "ontgrendel",
+    # Portuguese
+    "portas", "portão", "portao", "garagem", "destrancar",
+    # Swedish, Danish and Norwegian
+    "dörr", "dörren", "dorr", "dør", "døren", "dor", "port", "porten", "garageport", "garasjeport", "grind", "grinden",
+    "låge", "garasje", "öppna", "oppna", "åbn", "åbne", "abne", "åpne", "apne", "lås upp", "las upp", "lås op", "las op",
+    "lås opp", "las opp",
+    # Polish
+    "drzwi", "brama", "bramę", "brame", "bramka", "furtka", "garaż", "garaz", "otwórz", "otworz", "otwieranie", "otwarcie",
+    "odblokuj",
+)
+# A word of German, Dutch, Swedish, Danish or Norwegian that ends in a door or
+# a gate: Garagentor, Haustür, Tuinpoort, Ytterdörr, and what opens one. Not a
+# motor, a monitor, a ventilator, a projector, an office (kontor) or big (stor).
+_OPENS_AT_THE_END = re.compile(
+    r"(?:tür|tuer|deur|poort|dörr|dør|öffner|oeffner|opener"
+    r"|(?<!mo)(?<!ro)(?<!kon)(?<![aiuc])(?<![aeiou]k)(?<! s)tor) "
+)
 
 # The states of a machine that does nothing now, in the words the makers use
 # (the app's own list, ``LiveApplianceModel``).
@@ -145,6 +193,16 @@ def _while_it_is_near(tile: Tile, rows: Sequence[Row]) -> Tile:
     return _while(tile, *tests)
 
 
+def _trash_days(home: Home) -> list[Row]:
+    """What says when the trash goes out. A number of anything but days says
+    how full a bin is, and the tile does not read it either."""
+    return [
+        row
+        for row in home.found("trashday", "days")
+        if str(row["attributes"].get("unit_of_measurement") or "d").casefold() in ("d", "day", "days")
+    ]
+
+
 # ── tiles ────────────────────────────────────────────────────────────────
 
 
@@ -202,6 +260,12 @@ def _finds(m: Maker, face: str, label: str, *roles: str) -> Tile | None:
     return m.free(face, label) if any(m.home.found(face, role) for role in roles) else None
 
 
+def _opens(row: Row) -> bool:
+    """Whether its name has to do with a door, a gate or an alarm."""
+    text = name_text(row)
+    return has_word(text, _OPENS) or _OPENS_AT_THE_END.search(plain_words(text)) is not None
+
+
 def _is_desk(row: Row) -> bool:
     """A desk that goes up and down is a cover to Home Assistant."""
     return device_class(row) in ("", "damper") and has_word(name_text(row), ("desk", "standing desk"))
@@ -235,7 +299,7 @@ def _now(m: Maker, _pick: Any) -> list[Band]:
     ]
     players = [_when(m.player(row), row["id"], "eq", "playing") for row in home.speakers()[: MAX_NOW["players"]]]
     box, parcels = _packages(m)
-    days = home.found("trashday", "days")
+    days = _trash_days(home)
     late = [
         *([_while_there_are_any(box, parcels)] if box is not None else []),
         *([_while_it_is_near(m.free("trashday", "Trash Day"), days)] if days else []),
@@ -395,7 +459,7 @@ def _office(m: Maker, pick: str | None) -> list[Band]:
         if has_word(name_text(row), _IN_A_CALL) and row["area_id"] in (room, None)
     ]
     # Not the relay of a gate: one touch would open it.
-    others = [row for row in home.of("switch", "input_boolean", area=room) if not has_word(name_text(row), _OPENS)]
+    others = [row for row in home.of("switch", "input_boolean", area=room) if not _opens(row)]
     switches = [*calls, *(row for row in others if row not in calls)]
     toggles = [m.entity("toggle", row, in_room=True) for row in switches[: 4 if m.phone else 1]]
     if not m.phone:
@@ -440,10 +504,11 @@ def _nursery(m: Maker, pick: str | None) -> list[Band]:
     keys = [
         row
         for row in home.of("scene", "script", "button", "input_button", "switch", "input_boolean", "media_player")
-        if not has_word(name_text(row), _OPENS)
+        if not _opens(row)
         and (
-            (row["area_id"] in (room, None) and has_word(name_text(row), _SOUNDS))
-            or (row["area_id"] == room and domain_of(row["id"]) in ("scene", "script"))
+            (row["area_id"] == room and (domain_of(row["id"]) in ("scene", "script") or has_word(name_text(row), _SOUNDS)))
+            # In no room it has to say that it is for a baby or for sleep.
+            or (row["area_id"] is None and has_word(name_text(row), _SOUNDS if has_word(home.text(row), _BABY) else _SLEEP_SOUNDS))
         )
     ]
     keys.sort(key=lambda row: not has_word(name_text(row), _SOUNDS))
@@ -519,7 +584,7 @@ def _away(m: Maker, _pick: Any) -> list[Band]:
 def _lived_in(home: Home) -> Row | None:
     """What makes the house look lived in: only an automation or a helper
     whose name says so, and never one that has to do with a door."""
-    rows = [row for row in home.of("automation", "input_boolean") if not has_word(name_text(row), _OPENS)]
+    rows = [row for row in home.of("automation", "input_boolean") if not _opens(row)]
     for words in _LIVED_IN:
         found = [row for row in rows if has_word(name_text(row), words)]
         if found:
@@ -600,27 +665,39 @@ def _feeder(m: Maker) -> Tile | None:
 
 def _pool(m: Maker, _pick: Any) -> list[Band]:
     home, low = m.home, _low(m)
-    # The pump of a heating is no pool's, whatever the pool page needs.
+    waters = home.named("climate", "water_heater", words=_POOL)
+    waters = waters or home.named("sensor", words=_POOL, classes={"temperature"})[:1]
+    watering = home.valves()
+    # What waters the garden is a valve here, and no other pump of the house is
+    # the pool's: one says so, is beside the water, or is in no room and filters.
+    beside = {row["area_id"] for row in waters} - {None}
     pumps = [
         row
         for row in home.of("switch", "input_boolean", "fan")
-        if has_word(name_text(row), _PUMPS) and not has_word(name_text(row), _NOT_A_POOL_PUMP)
+        if has_word(name_text(row), _PUMPS)
+        and not has_word(name_text(row), not_words("pool", "pump"))
+        and row not in watering
+        and (
+            has_word(home.text(row), _POOL)
+            or row["area_id"] in beside
+            or (waters and row["area_id"] is None and has_word(name_text(row), _FILTERS))
+        )
     ]
     pumps.sort(key=lambda row: not has_word(name_text(row), ("pump",)))
-    waters = home.named("climate", "water_heater", words=_POOL)
-    waters = waters or home.named("sensor", words=_POOL, classes={"temperature"})[:1]
     tiles = []
     for row in waters[:2]:
         # A pump of the other one, by its name, is not this one's.
         fits = [one for one in pumps if not is_apart("pool", "pump", row, one)]
-        near = [one for one in fits if row["area_id"] is not None and one["area_id"] == row["area_id"]] or fits
+        near = [one for one in fits if row["area_id"] is not None and one["area_id"] == row["area_id"]] or [
+            one for one in fits if one["area_id"] is None or has_word(home.text(one), _POOL)
+        ]
         own = role_found("pool", "pump", home.places(row), row)
         pump = own[0] if own else next((one["id"] for one in near if has_word(name_text(one), ("pump",))), None)
         tiles.append(m.entity("pool", row, roles={"pump": pump}))
     lights = [row for row in home.lights() if has_word(home.text(row), _POOL)]
     lights.sort(key=lambda row: not face_fits("lightcolors", row))
     plants = _finds(m, "plants", "Plants", "plants")
-    valves = [m.entity("valve", row) for row in home.valves()]
+    valves = [m.entity("valve", row) for row in watering]
     out = spread(tiles, {1: 5, 2: 5} if m.phone else {1: 6, 2: 6})
     out += spread([m.entity("toggle", row) for row in pumps[: 4 if m.phone else 1]], {1: 2, 2: 3} if m.phone else {1: 3})
     for row in lights[: 2 if m.phone else 1]:
@@ -637,7 +714,7 @@ def _upkeep(m: Maker, _pick: Any) -> list[Band]:
     home, low = m.home, _low(m)
     updates = _finds(m, "updates", "Updates", "updates")
     batteries = _finds(m, "batteries", "Batteries", "batteries")
-    trash = _finds(m, "trashday", "Trash Day", "days")
+    trash = m.free("trashday", "Trash Day") if _trash_days(home) else None
     leaks = [m.entity("opening", row) for row in home.leaks()[:4]]
     internet = _finds(m, "internet", "Internet", "down", "up", "online")
     printer = _printer(m)

@@ -2,7 +2,7 @@
 // 3-music-time-home.js of the second round ("until", "bins", "sun").
 
 import { html, nothing } from "lit";
-import { type LiveEntity, isLiveDate } from "../live-tiles.js";
+import { type LiveEntity, isLiveDate, liveHasWord, liveRole } from "../live-tiles.js";
 import { answering, skyAt, spanWords } from "./around.js";
 import { firstFit, line, sizeFor, wordsWidth } from "./fit.js";
 import { type LiveDraw, type LiveStill, clamp, isGone, numberOf } from "./kit.js";
@@ -107,6 +107,33 @@ export function binsIn(text: string): Bin[] {
   }).sort((a, b) => a.at - b.at).map(({ name, color }) => ({ name, color }));
 }
 
+/** Words that say it is about bins and not which one. */
+const PLAIN: ReadonlySet<string> = new Set(["waste", "bin", "bins", "collection", "collections", "pickup", "pick", "up", "day", "days", "next", "upcoming", "sensor", "schedule", "date", "the", "of", "and", "calendar"]);
+/** Said of a day of no collection. */
+const ASIDES: ReadonlySet<string> = new Set(["collection", "collections", "pickup", "day", "next", "upcoming", "schedule", "calendar"]);
+/** One of these beside "Garden" or "Food" makes it a bin's. */
+const OF_BINS: ReadonlySet<string> = new Set(["waste", "bin", "bins", "collection", "collections", "pickup", "trash", "garbage", "rubbish", "recycling"]);
+/** One of these makes a bin of a name nobody here knows. */
+const TELLS: ReadonlySet<string> = new Set(["waste", "bin", "bins", "collection"]);
+
+/** The bins of an event or a sensor. One that is trusted to be about bins says
+ * it in any words, "Restmüll" too; of another only what sounds like one counts,
+ * or a dentist would be a bin, and a garden party one for the garden. The app
+ * has the same rule (`LiveBin.read`). */
+export function binsOf(text: string, trusted: boolean): Bin[] {
+  const words = text.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const lower = words.map((word) => word.toLowerCase());
+  const known = binsIn(text);
+  // "Bio" alone tells nothing: the other bins of that home have no names here.
+  const all = lower.every((word) => PLAIN.has(word) || (binsIn(word).length > 0 && !word.startsWith("bio")));
+  if (known.length > 0) return trusted || all || lower.some((word) => OF_BINS.has(word)) ? known : [];
+  if (!trusted && !lower.some((word) => TELLS.has(word))) return [];
+  if (lower.every((word) => PLAIN.has(word))) return [{ name: "Trash", color: GRAY }];
+  // "Black bin collection" is "Black bin".
+  const name = words.filter((_, i) => !ASIDES.has(lower[i]!)).join(" ");
+  return [{ name: name.charAt(0).toUpperCase() + name.slice(1), color: GRAY }];
+}
+
 const WEEK = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 /** How many days until the collection a sensor tells of: a date, a number of
  * days, or words. */
@@ -128,17 +155,17 @@ export function collectionIn(entity: LiveEntity, now = new Date()): number | und
   return week < 0 ? undefined : (week - now.getDay() + 7) % 7;
 }
 
-/** The next collection of the home: what goes out, and in how many days. */
-export function nextBins(from: readonly LiveEntity[], now = new Date()): { bins: Bin[]; days: number } | undefined {
+/** The next collection of the home: what goes out, and in how many days.
+ * `trusted` are the calendars that are all about bins. */
+export function nextBins(from: readonly LiveEntity[], trusted: (calendar: LiveEntity) => boolean, now = new Date()): { bins: Bin[]; days: number } | undefined {
   const all = answering(from).flatMap((one) => {
     const calendar = one.entity_id.startsWith("calendar.");
     const start = dayIn(textOf(one, "start_time"));
     const days = !calendar ? collectionIn(one, now) : one.state === "on" ? 0 : start === undefined ? undefined : daysTo(start, now);
     if (days === undefined || days < 0) return [];
-    const own = textOf(one, "friendly_name") ?? "";
-    const said = calendar ? textOf(one, "message") ?? "" : one.state ?? "";
-    const named = binsIn(said).length > 0 ? binsIn(said) : binsIn(own);
-    return [{ days, bins: named.length > 0 ? named : [{ name: "Trash", color: GRAY }] }];
+    const said = binsIn(one.state ?? "");
+    const bins = calendar ? binsOf(textOf(one, "message") ?? "", trusted(one)) : said.length > 0 ? said : binsOf(textOf(one, "friendly_name") ?? "", true);
+    return bins.length > 0 ? [{ days, bins }] : [];
   });
   if (all.length === 0) return undefined;
   const days = Math.min(...all.map((one) => one.days));
@@ -163,7 +190,11 @@ export const trashday: LiveStill = (t) => {
   const w = b.watch;
   const from = [...(t.entity === undefined ? [] : [t.entity]), ...t.role("days").filter((one) => one.entity_id !== t.entity?.entity_id)];
   const gone = !t.sample && from.length > 0 && from.every(isGone);
-  const next = t.sample ? { bins: [{ name: "Recycling", color: "#3f8fe0" }], days: 1 } : nextBins(from);
+  // The tile's own calendar and one a person picked, whatever they are called;
+  // of the others those with such a word in their name.
+  const telling = liveRole(t.face, "days")?.words ?? [];
+  const trusted = (one: LiveEntity) => one.entity_id === t.entity?.entity_id || t.picked("days") || liveHasWord(`${textOf(one, "friendly_name") ?? ""} ${one.entity_id}`, telling);
+  const next = t.sample ? { bins: [{ name: "Recycling", color: "#3f8fe0" }], days: 1 } : nextBins(from, trusted);
   const when = gone ? "Offline" : t.sample ? "Tonight" : next === undefined ? (w && b.w < 130 ? "No day yet" : "Nothing planned") : binWhen(next.days);
   const names = next?.bins.map((one) => one.name) ?? [t.own ?? "Trash"];
   const color = next?.bins[0]!.color ?? GRAY;

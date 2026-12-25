@@ -7940,14 +7940,16 @@ async def _op_ready_page_choices(ctx: _OpContext) -> Response:
     Reply: {"ok": true, "rooms": [{"id", "name", "count"}], "speakers":
             [{"entity_id", "name", "on"}], "pages": [{"kind", "name", "icon",
             "line", "ready", "why"?, "ask"?}]} (``ready_page.async_ready_choices``;
-            ``pages`` with capability ``live_pages``).
+            ``pages`` with capability ``live_pages``; the ten newer ones only
+            for an iPhone whose stored version draws them).
     Refusal: ``not_an_iphone`` 403.
     """
     if not _caller_is_iphone(ctx):
         return _ready_page_refusal(
             ctx, "not_an_iphone", f"Only {_a_phone(ctx)} makes a page of its own."
         )
-    return ctx.signed_json({"ok": True, **await async_ready_choices(ctx.hass)})
+    newer = device_draws_live(ctx.domain_data.widget_secret_store.get(ctx.watch_id), "iphone")
+    return ctx.signed_json({"ok": True, **await async_ready_choices(ctx.hass, newer)})
 
 
 async def _op_ready_page_add(ctx: _OpContext) -> Response:
@@ -7966,7 +7968,8 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
              ``invalid`` 400, ``unknown_room`` 409, ``empty`` 409 (the room
              has nothing to show, or no speaker was picked),
              ``app_too_old`` 409 (a page of live tiles for an app without
-             them),
+             them, or one of the ten newer ones for an app whose stored
+             version does not draw them, whatever ``live`` says),
              ``no_pages_record`` 409 (the iPhone holds no pages yet),
              ``unavailable`` 503; any other refusal of the store as for
              ``watch_config_put``. A refusal changes nothing.
@@ -8008,6 +8011,7 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
                     "free_plan_note": False,
                 }
             )
+        entry = ctx.domain_data.widget_secret_store.get(owner)
         page = build_ready_page(
             ctx.hass,
             ctx.payload.get("kind"),
@@ -8016,9 +8020,8 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
             name=ctx.payload.get("name"),
             area_id=ctx.payload.get("area_id"),
             entity_ids=ctx.payload.get("entity_ids"),
-            live=device_draws_live(
-                ctx.domain_data.widget_secret_store.get(owner), "iphone", ctx.payload.get("live")
-            ),
+            live=device_draws_live(entry, "iphone", ctx.payload.get("live")),
+            newer=device_draws_live(entry, "iphone"),
         )
         added = pages.library_add_page(
             owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner

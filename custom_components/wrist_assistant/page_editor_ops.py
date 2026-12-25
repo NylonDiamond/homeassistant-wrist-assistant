@@ -46,7 +46,8 @@ page, a copy), nothing is done twice.
 "entity_ids"}``, or with capability ``live_pages`` the ``kind`` of a page of
 live tiles (``live_pages.PAGE_IDS``), with what the person picked. Whether the
 device draws live tiles is read from its app version, and for the iPhone
-itself from ``live`` in ``ready`` when it says so. ``unknown_room``, ``empty``
+itself from ``live`` in ``ready`` when it says so; for the ten newer pages
+(``live_pages.NEWER_PAGE_IDS``) only the version counts. ``unknown_room``, ``empty``
 and ``app_too_old`` 409 are its refusals. ``draws_live`` in ``pages_list``
 says the same of the device whose pages they are.
 
@@ -309,6 +310,7 @@ def _page_create(call: _Call) -> dict[str, Any]:
             raise _Refused("invalid", "ready must be an object, without a page")
         own = call.owner == call.phone
         kind = "iphone" if own else "watch"
+        entry = call.secrets.get(call.owner)
         page = build_ready_page(
             call.ctx.hass,
             ready.get("kind"),
@@ -319,7 +321,8 @@ def _page_create(call: _Call) -> dict[str, Any]:
             entity_ids=ready.get("entity_ids"),
             device_kind=kind,
             # An iPhone knows itself; of its watch only the app's version says.
-            live=device_draws_live(call.secrets.get(call.owner), kind, ready.get("live") if own else None),
+            live=device_draws_live(entry, kind, ready.get("live") if own else None),
+            newer=device_draws_live(entry, kind),
         )
     return call.with_pages_revision(
         call.store.device_page_create(

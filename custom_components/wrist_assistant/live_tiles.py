@@ -201,6 +201,11 @@ def _role(face: str, role: str) -> dict[str, Any]:
     return next(one for one in FACES[face]["with"] if one["role"] == role)
 
 
+def not_words(face: str, role: str) -> Sequence[str]:
+    """The words of what never fills the role by itself (``not``)."""
+    return _role(face, role).get("not", ())
+
+
 def _score(role: Mapping[str, Any], row: Mapping[str, Any]) -> int:
     """How well the entity fills the role by itself: 0 not at all."""
     if domain_of(_id(row)) not in role.get("own", role["domains"]):

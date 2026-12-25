@@ -153,7 +153,7 @@ function entry(name: string, state: string | undefined, cover: boolean, gate: bo
  * car's lock and one nobody placed stay out; a picked one always counts. */
 function entriesOf(t: LiveDraw): Entry[] {
   if (t.sample) return SAMPLES.map(([name, state, cover]) => entry(name, state, cover, false));
-  return t.role("locks").filter((one) => t.picked("locks") || t.roomOf(one) !== undefined).map((one) => entry(t.nameOf(one), one.state, isCover(one), isGate(one)));
+  return t.role("locks").map((one) => entry(t.nameOf(one), one.state, isCover(one), isGate(one)));
 }
 
 /** The part of each name that tells it from the others: "Front" of "Front Door
@@ -175,7 +175,7 @@ export function doorsWords(all: readonly { name: string; door: Door; lock?: bool
   if (open > 0) return [`${open} still open`, `${open} open`];
   if (all.some((one) => one.door.busy)) return locks ? ["Locking", "Locking"] : ["Closing", "Closing"];
   if (gone > 0) return gone === all.length ? ["Offline", "Offline"] : [`${gone} offline, the rest ${shut}`, `${gone} offline`];
-  // A lock without a room is not on the tile, so "everything" would say too much.
+  // With one that is not on the tile "everything" would say too much.
   return hasOthers ? [`${all.length} ${shut}`, `${all.length} ${shut}`] : [`Everything is ${shut}`, `All ${shut}`];
 }
 
@@ -195,7 +195,7 @@ const alldoors: LiveStill = (t) => {
   const more = all.length - shown.length;
   const count = shown.length + (more > 0 ? 1 : 0);
   const some = all.some(lit);
-  const words = doorsWords(all, !t.sample && t.role("locks").length > all.length);
+  const words = doorsWords(all, !t.sample && t.leftOut("locks"));
   const cell = (b.w - 24 - (count - 1) * 7) / count - 6;
   const room = b.w - (w ? 18 + 72 : 24 + 92);
   return {

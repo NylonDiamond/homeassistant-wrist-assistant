@@ -53,6 +53,19 @@ describe("every one of them", () => {
   });
 });
 
+describe("a name with a space at its end", () => {
+  it("is made shorter and never asked for ever", () => {
+    expect(fitWords("Upstairs Guest Bedroom Thermostat ", 60, 13)).toBe("Upstairs");
+    expect(fitWords("  Bedroomthermostat  ", 20, 13)).toBe("Bedroomthermostat");
+    const heat = entity("climate.a", "heat", { friendly_name: "Upstairs Guest Bedroom Thermostat ", current_temperature: 66, temperature: 68 });
+    const scene = entity("scene.a", "unknown", { friendly_name: "Goodnight everybody upstairs and downstairs " });
+    for (const watch of [false, true]) {
+      expect(drawn("heatrooms", "live.A", [12, 6], { with: { rooms: ["climate.a"] } }, [heat], watch).said).toContain("Upstairs");
+      expect(drawn("fourkeys", "live.A", [6, 6], { with: { keys: ["scene.a"] } }, [scene], watch).said).toContain("Goodnight");
+    }
+  });
+});
+
 describe("switches", () => {
   it("are on, off or offline", () => {
     expect(drawn("rocker", "switch.lamp_plug", [4, 6]).cls).toBe("on");
@@ -169,6 +182,29 @@ describe("heating", () => {
     expect(usual).toContain("Away 16°");
     expect(usual.match(/class=o\b/g)).toHaveLength(1);
     expect(drawn("heatpresets", "climate.a", [12, 3], { set: { temps: ["Warm=22.5"] } }, [in21]).said).toContain("Warm 22.5°");
+  });
+
+  it("are ones to cool to while it cools, and a person's own stay", () => {
+    const said = (one: LiveEntity, live = {}) => drawn("heatpresets", "climate.a", [12, 3], live, [one]).said;
+    const shown = (one: LiveEntity, live = {}) => [...said(one, live).matchAll(/(Home|Sleep|Away) ([\d.]+)°/g)].map((m) => Number(m[2]));
+    const at = (state: string, unit: object, more: object) => entity("climate.a", state, { ...unit, ...more });
+    expect(shown(at("cool", F, { temperature: 74, current_temperature: 78 }))).toEqual([74, 72, 82]);
+    expect(shown(at("cool", C, { temperature: 23, current_temperature: 26 }))).toEqual([23, 22, 28]);
+    expect(shown(at("heat", F, { temperature: 70, current_temperature: 78 }))).toEqual([70, 65, 60]);
+    // Of one target for both, what it does now tells.
+    expect(shown(at("auto", F, { temperature: 74, current_temperature: 78 }))).toEqual([74, 72, 82]);
+    // With two targets it is the one in use.
+    const both = { target_temp_low: 66, target_temp_high: 76 };
+    expect(shown(at("heat_cool", F, { ...both, current_temperature: 75 }))).toEqual([74, 72, 82]);
+    expect(shown(at("heat_cool", F, { ...both, current_temperature: 67 }))).toEqual([70, 65, 60]);
+    expect(shown(at("off", F, { hvac_modes: ["off", "cool"] }))).toEqual([74, 72, 82]);
+    // One that is off and does both says no number: it wakes in either.
+    const off = at("off", F, { hvac_modes: ["off", "heat", "cool"] });
+    expect(shown(off)).toEqual([]);
+    expect(said(off)).toMatch(/Home.*Sleep.*Away/s);
+    // Never past what the thermostat takes.
+    expect(shown(at("cool", { ...F, max_temp: 80 }, { temperature: 74 }))).toEqual([74, 72, 80]);
+    expect(shown(at("cool", F, { temperature: 74 }), { set: { temps: ["Home=70", "Sleep=65", "Away=61"] } })).toEqual([70, 65, 61]);
   });
 
   it("the thermostat's own presets are four at most, without None", () => {

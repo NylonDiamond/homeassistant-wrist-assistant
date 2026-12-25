@@ -501,16 +501,33 @@ class Home:
 
     def speakers(self, area: str | None = None) -> list[Row]:
         """Every speaker once, those of the busiest room first."""
+        return [row for at, row in self._speakers if area is None or at == area]
+
+    @cached_property
+    def _speakers(self) -> list[tuple[str | None, Row]]:
+        """Each speaker with its room. Music Assistant puts its players in no
+        room, so one of the same name as a speaker in just one room is that one."""
         rows = [
             row
-            for row in self.of("media_player", area=area)
+            for row in self.of("media_player")
             if row["device_class"] != "tv" and not has_word(row["name"], ("tv",))
         ]
-        rows.sort(key=lambda row: (row["state"] == "unavailable", row.get("platform") != MUSIC_ASSISTANT))
-        once: dict[tuple[Any, str], Row] = {}
+        rows.sort(
+            key=lambda row: (row["state"] == "unavailable", row.get("platform") != MUSIC_ASSISTANT, row["area_id"] is None)
+        )
+        rooms: dict[str, set[str]] = defaultdict(set)
         for row in rows:
-            once.setdefault((row["area_id"], row["name"].casefold()), row)
-        return self.by_room(once.values())
+            if row["area_id"] is not None:
+                rooms[row["name"].casefold()].add(row["area_id"])
+        once: dict[tuple[str | None, str], Row] = {}
+        for row in rows:
+            name = row["name"].casefold()
+            at = row["area_id"]
+            if at is None and len(rooms[name]) == 1:
+                (at,) = rooms[name]
+            once.setdefault((at, name), row)
+        place = {area_id: at for at, area_id in enumerate(self.rooms)}
+        return sorted(((at, row) for (at, _), row in once.items()), key=lambda one: place.get(one[0], len(place)))
 
     # ── warm, cold and air ───────────────────────────────────────────────
 

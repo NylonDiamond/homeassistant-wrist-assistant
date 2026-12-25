@@ -32,9 +32,15 @@ const without = (words: string): string => words.replace(/\s+\S+$/, "").replace(
 /** The words that fit in `px`: first without what says nothing ("Living Room"
  * is "Living"), then without its last words. */
 export function fitWords(name: string, px: number, size: number): string {
-  if (widthOf(name, size) <= px) return name;
-  let words = name.replace(/\s+(room|thermostat|climate)$/i, "");
-  while (widthOf(words, size) > px && /\s/.test(words)) words = without(words);
+  // Home Assistant keeps a space someone left at the end of a name.
+  let words = name.trim();
+  if (widthOf(words, size) <= px) return words;
+  words = words.replace(/\s+(room|thermostat|climate)$/i, "");
+  while (widthOf(words, size) > px) {
+    const fewer = without(words);
+    if (fewer === words) break;
+    words = fewer;
+  }
   return words;
 }
 
@@ -56,7 +62,7 @@ export function line(words: string, px: number, o: Words): TemplateResult {
 
 /** The words on two lines where one is too short for them. */
 export function lines(name: string, px: number, o: Words): TemplateResult {
-  const words = name.split(/\s+/);
+  const words = name.trim().split(/\s+/);
   if (widthOf(name, o.size * 0.92) <= px || words.length < 2) return line(name, px, o);
   const small = o.size * 0.9;
   const wide = (two: readonly string[]) => Math.max(...two.map((one) => widthOf(one, 1)));
