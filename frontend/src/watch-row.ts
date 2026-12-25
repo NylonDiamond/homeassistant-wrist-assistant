@@ -34,7 +34,7 @@
 
 import { css, html, nothing, type TemplateResult } from "lit";
 import { deviceColor, deviceColors } from "./device-colors.js";
-import { type DevicePlatform, nounFor, platformOf, generalCopy } from "./device-platform.js";
+import { type DevicePlatform, nounFor, generalCopy } from "./device-platform.js";
 import type { OwnerSummary } from "./ha-api.js";
 import { homeMiniArt } from "./home-art.js";
 import { HOME_LIBRARY_TITLE, homeLibraryScreens } from "./home.js";

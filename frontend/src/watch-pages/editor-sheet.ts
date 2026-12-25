@@ -20,7 +20,7 @@ export type EditorSheetHost = Pick<WaPageEditor,
   | "addTileOpen" | "barHost" | "clientHeight" | "currentPage" | "draft" | "editableTilePage" | "endCoach"
   | "hass" | "multiPicked" | "openAddTile" | "pickedIds" | "pickerCatalog" | "readingIds" | "renderRoot"
   | "scrollBy" | "selectTile" | "selectedTileId" | "sheetDragEnd" | "sheetFull" | "sheetPeek"
-  | "sheetTileShown" | "stacked" | "style" | "tileButton" | "tileOn" | "toggleAttribute" | "topHeight"> & EditorTilePicturesHost;
+  | "sheetTileShown" | "stacked" | "style" | "tileButton" | "tileOn" | "toggleAttribute" | "topHeight" | "uprightOn"> & EditorTilePicturesHost;
 
 /** The settings sheet's tile, in its bar, on a one column editor. */
 const SHEET_TILE_BOX = { width: 60, height: 40 } as const;
@@ -47,7 +47,9 @@ const SHEET_TILE_ROOM = 14;
  * on the tile at once; the page's own settings stay under the stage.
  */
 export function sheetOn(host: EditorSheetHost, page: WatchPage): boolean {
-  if (!host.stacked || host.barHost !== undefined) return false;
+  // An iPad page held upright is only looked at, and the way back is in the
+  // stage's bar, which the sheet would cover.
+  if (!host.stacked || host.barHost !== undefined || host.uprightOn) return false;
   if (host.addTileOpen) return true;
   return host.selectedTileId !== undefined && host.tileOn(page, host.selectedTileId) !== undefined;
 }

@@ -9,6 +9,7 @@ import { noteIpadPages, pageColumns } from "../src/page-kind.js";
 import { forgetWatchPagesDraft, takeWatchPagesRecord } from "../src/watch-pages/kept.js";
 import { libraryDraftKey } from "../src/library/item-mode.js";
 import { type WatchPage, type WatchPagesDocument, tileGeometry, watchPageTiles } from "../src/watch-pages/model.js";
+import { sheetOn } from "../src/watch-pages/editor-sheet.js";
 import { uprightPage } from "../src/watch-pages/pad-upright.js";
 import { flat } from "./library-editor-home.js";
 
@@ -75,6 +76,7 @@ describe("the stage", () => {
     const stored = JSON.stringify(el.draft.document);
     el.upright = true;
     expect(el.editingOff()).toBe(true);
+    expect(sheetOn({ stacked: true, addTileOpen: true, uprightOn: (el as { uprightOn?: boolean }).uprightOn } as never, THREE)).toBe(false);
     expect(el.viewName).toBe("Upright");
     expect(drawn(el)).toContain("Held upright, the iPad arranges the page by itself.");
     expect(JSON.stringify(el.draft.document)).toBe(stored);

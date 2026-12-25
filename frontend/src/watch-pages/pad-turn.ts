@@ -162,10 +162,10 @@ function halves(lanes: readonly Cell[][], aim: number, tall: number): Cell[] {
     stack(out, fitted(wide, want), 0, 0);
     return out;
   }
-  lanes.forEach((l, n) => {
-    const bands = bandsOf(l).flatMap((b) => refit(b, PAD_HALF, PAD_LANE, true));
-    stack(out, fitted(bands, rounded(sum(bands) * want, most)), n * PAD_LANE, 0);
-  });
+  const back = lanes.map((l) => bandsOf(l).flatMap((b) => refit(b, PAD_HALF, PAD_LANE, true)));
+  // Halves that ended level still do, so none grows further than they all can.
+  const level = back.reduce((h, bands) => (sum(bands) === most ? Math.min(h, bands.reduce((all, b) => all + b.high, 0)) : h), want);
+  back.forEach((bands, n) => stack(out, fitted(bands, rounded(sum(bands) * level, most)), n * PAD_LANE, 0));
   return out;
 }
 
@@ -188,14 +188,16 @@ function columns(wides: readonly Cell[][], lanes: readonly Cell[][], closes: boo
   const pieces = lanes.map((l) => piecesOf(bandsOf(l)));
   let sides = shared(pieces, ends);
   const hole = (): number => Math.abs(ends[0] + sum(sides[0]) - ends[1] - sum(sides[1]));
-  // The last piece over the whole width, when that closes the hole.
+  // The last piece over the whole width, when that closes the hole. A hole as
+  // high as that piece is the place of a tile that is not there.
   let over: Piece | null = null;
-  if (closes && hole() > MOST_HOLE) {
-    const all = sides;
-    const last = pieces.at(-1)!;
+  const last = pieces.at(-1)!;
+  if (closes && hole() >= Math.min(MOST_HOLE + 1, last.at(-1)!.h)) {
+    const [all, was] = [sides, hole()];
     over = last.at(-1)!;
     sides = shared([...pieces.slice(0, -1), last.slice(0, -1)].filter((l) => l.length > 0), ends);
-    if (hole() > MOST_HOLE || sides[0].length + sides[1].length === 0) [sides, over] = [all, null];
+    // A lone tile with nothing beside it had that hole before.
+    if (hole() > MOST_HOLE || hole() >= was || sides[0].length + sides[1].length + wides.length === 0) [sides, over] = [all, null];
   }
   ends = [
     stack(placed, sides[0].flatMap((p) => p.bands), 0, ends[0]),
@@ -308,11 +310,18 @@ function groupsOf(cells: readonly Cell[]): Group[] {
 function refit(band: Band, from: number, to: number, half = false): Band[] {
   if (from === to) return [band];
   const { cells } = band;
-  const squeezed = columnsTo(cells, from, to, half);
+  const squeezed = columnsTo(cells, from, to, half ? () => 1 : needs);
   if (squeezed) return same(cells, squeezed) ? bandsOf(squeezed) : [sized(squeezed, band.was, from, to)];
 
   const groups = groupsOf(cells);
-  if (groups.length > 1) return brokenRows(groups, to);
+  if (groups.length > 1) {
+    const rows = brokenRows(groups, to);
+    // Before a few narrow tiles get a row of their own, with a hole beside
+    // them, the wide ones give some more.
+    const tight = rows.some((row) => isNarrow(row, to)) ? columnsTo(cells, from, to, (w) => Math.min(needs(w), TIGHT)) : null;
+    if (tight) return [sized(tight, band.was, from, to)];
+    return rows.flatMap((row) => rowBands(row, to));
+  }
   const { w, cells: list } = groups[0]!;
   // One group that is narrow enough keeps its width, about where it was.
   if (w <= to) {
@@ -326,12 +335,15 @@ function refit(band: Band, from: number, to: number, half = false): Band[] {
     .map((c) => sized([{ ...c, c: 0, r: 0, w: c.w * 3 < to * 2 ? c.w : to }], c.h, Math.max(c.w, to), to));
 }
 
+/** Leaves a third of the width free, or more. */
+const isNarrow = (row: readonly Group[], to: number): boolean => row.reduce((w, g) => w + g.w, 0) * 3 < to * 2;
+
 /** What stood in one row, in as few rows as it goes. As many in each as in the
  * others when that goes, else each row takes as much as it can. */
-function brokenRows(groups: readonly Group[], to: number): Band[] {
+function brokenRows(groups: readonly Group[], to: number): Group[][] {
   const goes = (row: readonly Group[]): boolean => {
     const { w, cells } = joined(row);
-    return w * 3 < to * 2 || columnsTo(cells, w, to) !== null;
+    return isNarrow(row, to) || columnsTo(cells, w, to) !== null;
   };
   let rows: Group[][] = [];
   for (const g of groups) {
@@ -345,15 +357,30 @@ function brokenRows(groups: readonly Group[], to: number): Band[] {
     even.push(groups.slice(n, n + take));
     n += take;
   }
-  if (even.every(goes)) rows = even;
-  return rows.flatMap((row) => {
-    const { w, cells } = joined(row);
-    // Few narrow tiles keep their width.
-    if (w * 3 < to * 2) return bandsOf(cells);
-    const fit = columnsTo(cells, w, to);
-    if (fit && same(cells, fit)) return bandsOf(fit);
-    return fit ? bandsOf(fit).map((b) => sized(b.cells, b.was, Math.max(w, to), to)) : bandsOf(cells).flatMap((b) => refit(b, w, to));
-  });
+  return even.every(goes) ? even : rows;
+}
+
+/** One of those rows in its new width. */
+function rowBands(row: readonly Group[], to: number): Band[] {
+  const { w, cells } = joined(row);
+  // Few narrow tiles keep their width.
+  if (isNarrow(row, to)) return folded(cells, w, to);
+  const fit = columnsTo(cells, w, to);
+  if (fit && same(cells, fit)) return bandsOf(fit);
+  return fit ? bandsOf(fit).map((b) => sized(b.cells, b.was, Math.max(w, to), to)) : bandsOf(cells).flatMap((b) => refit(b, w, to));
+}
+
+/** Narrow tiles that stood under each other, as many beside each other as go. */
+function folded(cells: readonly Cell[], w: number, to: number): Band[] {
+  const pieces = piecesOf(bandsOf(cells));
+  const many = Math.floor(to / w);
+  const out: Band[] = [];
+  for (let n = 0; n < pieces.length; n += many) {
+    const row: Cell[] = [];
+    pieces.slice(n, n + many).forEach((p, k) => stack(row, p.bands, k * w, 0));
+    out.push(...bandsOf(row));
+  }
+  return out;
 }
 
 /** Groups pushed against each other. */
@@ -379,8 +406,10 @@ function sized(cells: Cell[], was: number, from: number, to: number): Band {
   };
   let low = was;
   while (low > 1 && good(low - 1, (c, old) => c.h >= Math.min(old.h, c.w >= PAD_LANE ? 5 : 6))) low -= 1;
+  // Only a tile that was made to fill may lose height for being narrow.
+  const grown = from === PAD_HALF && to === PAD_LANE;
   let high = to > from ? Math.floor((was * 4) / 3) : Math.floor((was * 3) / 2);
-  while (high > low && !good(high, (c) => c.w >= PAD_LANE || c.h <= Math.min(12, 2 * c.w + 2))) high -= 1;
+  while (high > low && !good(high, (c, old) => c.w >= PAD_LANE || c.h <= Math.max(grown ? 0 : old.h, Math.min(12, 2 * c.w + 2)))) high -= 1;
   // Half as wide is three fifths as high, a third as wide about half.
   const h = to === PAD_LANE && from > PAD_HALF ? rounded(was * (from + 4 * to), 5 * from) : was;
   return { cells, was, h: Math.min(Math.max(h, low), high), low, high };
@@ -414,25 +443,26 @@ function fitted(bands: readonly Band[], want: number): Band[] {
 
 /** The columns a tile needs: many looks take a whole iPhone row, or half of one. */
 const needs = (w: number): number => (w >= PAD_LANE ? PAD_LANE : Math.min(w, PAD_LANE / 2));
+/** What a wide tile does with when a hole would be the other choice. */
+const TIGHT = 9;
 
 /** Tiles of a row `from` columns wide in `to` columns, in step, but none gets
- * less than it needs (`any`: one column will do). Null: there is no room. */
-function columnsTo(cells: readonly Cell[], from: number, to: number, any = false): Cell[] | null {
+ * less than it needs. Null: there is no room. */
+function columnsTo(cells: readonly Cell[], from: number, to: number, least: (w: number) => number = needs): Cell[] | null {
   const at = [...new Set(cells.flatMap((c) => [c.c, c.c + c.w]))].sort((a, b) => a - b);
-  const need = (c: Cell): number => (any ? 1 : needs(c.w));
   // How far to the right each line may stand, for what is still to come.
   const most = new Map<number, number>();
   for (let n = at.length - 1; n >= 0; n -= 1) {
     let x = n === at.length - 1 ? to : most.get(at[n + 1]!)! - 1;
-    for (const c of cells) if (c.c === at[n]) x = Math.min(x, most.get(c.c + c.w)! - need(c));
+    for (const c of cells) if (c.c === at[n]) x = Math.min(x, most.get(c.c + c.w)! - least(c.w));
     if (x < 0) return null;
     most.set(at[n]!, x);
   }
   const x = new Map<number, number>();
   at.forEach((line, n) => {
-    let least = n === 0 ? 0 : x.get(at[n - 1]!)! + 1;
-    for (const c of cells) if (c.c + c.w === line) least = Math.max(least, x.get(c.c)! + need(c));
-    x.set(line, Math.max(least, Math.min(rounded(line * to, from), most.get(line)!)));
+    let first = n === 0 ? 0 : x.get(at[n - 1]!)! + 1;
+    for (const c of cells) if (c.c + c.w === line) first = Math.max(first, x.get(c.c)! + least(c.w));
+    x.set(line, Math.max(first, Math.min(rounded(line * to, from), most.get(line)!)));
   });
   return cells.map((c) => ({ ...c, c: x.get(c.c)!, w: x.get(c.c + c.w)! - x.get(c.c)! }));
 }
