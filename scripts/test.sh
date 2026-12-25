@@ -16,11 +16,19 @@
 #   scripts/test.sh tests/test_foo.py    some files
 #   scripts/test.sh tests -k delta       any pytest arguments
 #   scripts/test.sh -v ...               full pytest output instead of the summary
+#   scripts/test.sh --help               this text; runs nothing
+#
+# A run in which no test passed or failed is FAILED: pytest itself calls it a
+# success when every test was skipped or it only printed something.
 #
 # Last line is always:
 #   RESULT: PASS|FAILED exit=N passed=N failed=N errors=N log=<path>
 
 set -u
+
+case "${1:-}" in
+    -h|--help) awk 'NR > 1 && !/^#/ { exit } NR > 2 { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
+esac
 
 verbose=0
 live=0
@@ -87,6 +95,11 @@ passed=$(count passed)
 failed=$(count failed)
 errors=$(count 'errors?')
 
+reason=
+if [ "$code" -eq 0 ] && [ "$passed" -eq 0 ]; then
+    code=1
+    reason=" reason=no-tests-ran"
+fi
 if [ "$code" -eq 0 ]; then state=PASS; else state=FAILED; fi
-echo "RESULT: $state exit=$code passed=$passed failed=$failed errors=$errors log=$log"
+echo "RESULT: $state exit=$code$reason passed=$passed failed=$failed errors=$errors log=$log"
 exit "$code"
