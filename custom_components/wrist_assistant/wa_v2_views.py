@@ -1999,6 +1999,36 @@ async def _op_energy_get(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **await async_energy_settings(ctx.hass, ctx.user_id)})
 
 
+def _tile_marks(ctx: _OpContext, act: Callable[[Any], dict[str, Any]]) -> Response:
+    """The signed reply of a tile mark op, or its refusal: ``invalid`` 400,
+    ``unavailable`` 503 while the integration is not ready."""
+    from .tile_marks import TileMarkError
+
+    marks = getattr(ctx.domain_data, "tile_marks", None)
+    if marks is None:
+        return ctx.signed_json(
+            {"ok": False, "error": "unavailable", "message": "integration not ready"},
+            status=503,
+        )
+    try:
+        mark = act(marks)
+    except TileMarkError as err:
+        return ctx.signed_json({"ok": False, "error": err.code, "message": err.message}, status=400)
+    return ctx.signed_json({"ok": True, "mark": mark})
+
+
+async def _op_tile_mark_get(ctx: _OpContext) -> Response:
+    """A count or a "done" that no entity holds: ``{entity_id}``, its key
+    (tile_marks.py). Reply ``{"ok": true, "mark": {"n", "on", "at" | null}}``."""
+    return _tile_marks(ctx, lambda marks: marks.get(ctx.payload.get("entity_id")))
+
+
+async def _op_tile_mark_set(ctx: _OpContext) -> Response:
+    """Change one: ``{entity_id}`` and one of ``by``, ``n`` (a count) and
+    ``on`` (done). Reply as for ``tile_mark_get``, what it is now."""
+    return _tile_marks(ctx, lambda marks: marks.set(ctx.payload))
+
+
 # Comfort (comfort.py): a thermostat's chart, its short answer for now and
 # the open door. Every refusal is signed, never a 404.
 _COMFORT_STATUS = {
@@ -8647,6 +8677,9 @@ _OP_HANDLERS: dict[str, Any] = {
     # Live watts (live_watts.py).
     "power_get": _op_power_get,
     "energy_get": _op_energy_get,
+    # Tile marks (tile_marks.py).
+    "tile_mark_get": _op_tile_mark_get,
+    "tile_mark_set": _op_tile_mark_set,
     # Comfort (comfort.py).
     "comfort_get": _op_comfort_get,
     "comfort_pause": _op_comfort_pause,

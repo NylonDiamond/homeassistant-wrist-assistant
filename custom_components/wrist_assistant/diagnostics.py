@@ -21,6 +21,7 @@ from homeassistant.core import HomeAssistant
 
 from .api import MAX_EVENTS_BUFFER
 from .const import DOMAIN, WristAssistantConfigEntry
+from .live_tiles import without_secrets
 
 REDACTED = "**REDACTED**"
 
@@ -38,7 +39,8 @@ _SECRET_KEY_RE = re.compile(
 _NUMERIC_SECRET_KEY_RE = re.compile(r"pass|secret|pkcs12|p12", re.IGNORECASE)
 # Inside free text (log lines, URLs, embedded JSON), in this order: the
 # user and password in a URL, an Authorization header's value, a bearer
-# token, a `key=value` or `"key": "value"` pair under a secret key, and the
+# token, the password in the text of a Wi-Fi code, a quoted value under a
+# secret key, a `key=value` or `"key": "value"` pair under a secret key, and the
 # token in a webhook path.
 _TEXT_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (
@@ -67,6 +69,24 @@ _TEXT_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (
         re.compile(r"\b(bearer\s+)(?!\*\*REDACTED)[A-Za-z0-9._~+/=-]+", re.IGNORECASE),
         r"\1" + REDACTED,
+    ),
+    (
+        # `WIFI:T:WPA;S:name;P:password;;`, what a code for guests says. A
+        # semicolon that is part of the password has a backslash before it.
+        re.compile(r"(\bWIFI:(?:(?:\\+[^\\\n]|[^;\\\n])*;)*?P:)(?:\\+[^\\\n]|[^;\\\n])*"),
+        r"\1" + REDACTED,
+    ),
+    (
+        # A quoted value whole, up to its own closing quote: a Wi-Fi password
+        # has spaces and commas in it, where the rule below stops. Also in
+        # JSON inside a string, whose quotes have backslashes before them.
+        re.compile(
+            r"((?:token|password|passphrase|passwd|passcode|secret|pkcs12|"
+            r"api_?key|private_?key|credential)[A-Za-z0-9_-]*"
+            r"(?:\\*[\"'])?\s*[:=]\s*(\\*)([\"']))(?!\2\3).*?((?<!\\)\2\3|$)",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+        r"\1" + REDACTED + r"\4",
     ),
     (
         re.compile(
@@ -207,7 +227,9 @@ async def async_get_device_diagnostics(
         logs = {
             "received_at": upload.get("received_at"),
             "bytes": upload.get("bytes"),
-            "bundle": redact(upload.get("bundle")),
+            # A page in it goes without its passwords, as wherever one
+            # leaves the home.
+            "bundle": redact(without_secrets(upload.get("bundle"))),
         }
 
     certificate = None

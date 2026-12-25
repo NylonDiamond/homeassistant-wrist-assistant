@@ -11,10 +11,16 @@ import {
 } from "../src/watch-pages/live-tiles.js";
 import type { WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 
-const FACES = ["light", "lock", "climate", "climode", "shade", "fan", "number", "select", "humid", "heater", "valve", "vacuum", "camera", "camact", "camlog",
-  "weather", "sensor", "temps", "calendar", "energy", "usebar", "daychart", "tv", "keys", "apps", "person", "map", "opening", "still", "scenes", "routine",
-  "house", "alarm", "timer", "plug", "appliance", "todo", "car", "cabin", "room", "head"];
-const PAGES = ["home", "security", "night", "climate", "tv", "lights", "cleaning", "energy", "family", "morning", "kitchen", "outside", "car"];
+const FACES = ["light", "lamp", "dimmer", "roundlight", "lightlevels", "lightcolors", "roomlights", "lock", "garagedoor", "bolt", "letin", "alldoors", "room",
+  "scenes", "climate", "climode", "heatpull", "heatsteps", "heatpresets", "heatrooms", "heatday", "shade", "shadebuttons", "shadeslider", "shadestops",
+  "curtain", "awning", "shaderow", "fan", "fanspeeds", "fanlight", "number", "select", "humid", "heater", "valve", "vacuum", "camera", "camact", "camlog",
+  "weather", "sensor", "temps", "calendar", "energy", "usebar", "daychart", "plug", "rocker", "toggle", "push", "onfor", "sliderun", "automation", "fourkeys",
+  "appliance", "printer", "packages", "petfeeder", "pool", "plants", "guestwifi", "internet", "batteries", "updates", "nursery", "tv", "record", "knob",
+  "speakers", "tvrockers", "inputs", "keys", "apps", "person", "map", "opening", "still", "alarm", "house", "routine", "timer", "wakeup", "count", "daysuntil",
+  "trashday", "sunpath", "todo", "car", "cabin", "head"];
+const PAGES = ["home", "security", "night", "climate", "tv", "lights", "cleaning", "energy", "family", "morning", "kitchen", "outside", "car",
+  "now", "shades", "office", "nursery", "guests", "away", "party", "pets", "pool", "upkeep"];
+const upTo = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 const face = (id: string): LiveFace => liveFace(id)!;
 const option = (id: string, key: string): LiveOption => liveOption(face(id), key)!;
@@ -41,16 +47,17 @@ describe("the table", () => {
   it("has every face and page once", () => {
     expect(LIVE_FACES.map((f) => f.id).sort()).toEqual([...FACES].sort());
     expect(LIVE_PAGES.map((p) => p.id)).toEqual(PAGES);
-    expect(LIVE_PAGES.map((p) => p.board)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+    expect(LIVE_PAGES.map((p) => p.board)).toEqual([...upTo(1, 13), ...upTo(31, 40)]);
   });
 
-  it("covers the 23 boards", () => {
-    expect([...new Set(LIVE_FACES.flatMap((f) => (f.board === null ? [] : [f.board])))].sort((a, b) => a - b)).toEqual(Array.from({ length: 23 }, (_, i) => i + 1));
+  it("covers boards 1 to 23 and 31 to 38", () => {
+    expect([...new Set(LIVE_FACES.flatMap((f) => (f.board === null ? [] : [f.board])))].sort((a, b) => a - b)).toEqual([...upTo(1, 23), ...upTo(31, 38)]);
   });
 
   it("speaks plainly", () => {
     expect(JSON.stringify(raw)).not.toMatch(/[\u2013\u2014]| - /);
-    for (const [where, text] of words()) expect(`${where}: ${text}`).not.toMatch(/\b(entity|entities|cover|hvac|domain|service|toggle|binary|boolean|config|state)\b/i);
+    // A record is an album's cover, not a device.
+    for (const [where, text] of words()) expect(text.replace("The cover as a record", ""), where).not.toMatch(/\b(entity|entities|cover|hvac|domain|service|toggle|binary|boolean|config|state)\b/i);
   });
 
   it("has sizes on the grid, and first and drawn ones that fit", () => {
@@ -74,7 +81,7 @@ describe("the table", () => {
       }
       for (const o of f.set) {
         if (o.kind === "choice" || o.kind === "several") expect(new Set(o.choices?.map((c) => c.value)).size, `${f.id} ${o.key}`).toBe(o.choices!.length);
-        if (o.default === null) expect(o.auto === true || o.kind === "area" || o.kind === "page", `${f.id} ${o.key}`).toBe(true);
+        if (o.default === null) expect(o.auto === true || o.kind === "area" || o.kind === "page" || o.kind === "date", `${f.id} ${o.key}`).toBe(true);
         else expect(liveOptionAccepts(o, o.default), `${f.id} ${o.key}`).toEqual(o.default);
         for (const [key, value] of Object.entries(o.when ?? {})) expect(liveOptionAccepts(option(f.id, key), value)).toBe(value);
         for (const step of o.choices?.flatMap((c) => c.steps ?? []) ?? []) expect(liveRole(f, step.role), `${f.id} ${step.key}`).toBeDefined();
@@ -88,7 +95,7 @@ describe("the table", () => {
       for (const fit of f.fits.filter((one) => one.first)) {
         for (const domain of fit.domains!) {
           for (const kind of fit.classes ?? [fit.noClass ? "none" : fit.roles ? `with ${fit.roles.join()}` : "any"]) {
-            const key = `${domain} ${kind}`;
+            const key = `${domain} ${kind}${fit.has === undefined ? "" : ` ${fit.has}`}`;
             expect(seen.get(key), key).toBeUndefined();
             seen.set(key, f.id);
           }
@@ -118,22 +125,24 @@ describe("the table", () => {
 
 describe("which face an entity has", () => {
   it.each([
-    [entity("light.a"), "light"], [entity("lock.a"), "lock"], [entity("cover.a", "garage"), "lock"], [entity("cover.a", "blind"), "shade"], [entity("cover.a"), "lock"],
+    [entity("light.a"), "light"], [entity("lock.a"), "lock"], [entity("cover.a", "garage"), "garagedoor"], [entity("cover.a", "gate"), "lock"], [entity("cover.a", "blind"), "shade"], [entity("cover.a"), "lock"],
     [entity("valve.a", "water"), "valve"], [entity("switch.a", "outlet"), "plug"], [entity("binary_sensor.a", "moisture"), "opening"], [entity("sensor.a", "carbon_dioxide"), "sensor"],
     [entity("media_player.a", "tv"), "tv"], [entity("lawn_mower.a"), "vacuum"], [entity("house.leaving"), "house"], [entity("todo.a"), "todo"],
+    [entity("switch.a"), "toggle"], [entity("scene.a"), "push"], [entity("button.a", "restart"), "sliderun"], [entity("cover.a", "curtain"), "curtain"],
+    [entity("input_datetime.a", undefined, { has_time: true, has_date: false }), "wakeup"], [entity("input_datetime.a", undefined, { has_time: false, has_date: true }), "daysuntil"],
   ])("%o starts as %s", (own, id) => expect(liveFirstFace(own)?.id).toBe(id));
 
-  it.each([[entity("switch.a")], [entity("valve.a", "gas")], [entity("binary_sensor.a", "smoke")], [entity("media_player.a", "speaker")], [entity("sensor.a", "energy")], [entity("scene.a")], [entity("live.a")]])(
+  it.each([[entity("valve.a", "gas")], [entity("binary_sensor.a", "smoke")], [entity("media_player.a", "speaker")], [entity("sensor.a", "energy")], [entity("input_datetime.a")], [entity("live.a")]])(
     "%o starts as a button", (own) => expect(liveFirstFace(own)).toBeUndefined());
 
   it("makes a switch with a power meter a plug", () => {
     expect(liveFirstFace(entity("switch.a"), ["power"])?.id).toBe("plug");
-    expect(liveFacesFor(entity("switch.a"), ["power"]).map((f) => f.id)).toEqual(["plug", "valve", "appliance", "cabin"]);
+    expect(liveFacesFor(entity("switch.a"), ["power"]).map((f) => f.id)).toEqual(["plug", "valve", "rocker", "toggle", "onfor", "appliance", "cabin"]);
   });
 
   it("offers a TV its other faces, and its volume only when it can be set", () => {
-    expect(liveFacesFor(entity("media_player.a", "tv", { supported_features: 2052 })).map((f) => f.id)).toEqual(["tv", "number", "keys", "apps"]);
-    expect(liveFacesFor(entity("media_player.a", "tv")).map((f) => f.id)).toEqual(["tv", "keys"]);
+    expect(liveFacesFor(entity("media_player.a", "tv", { supported_features: 2052 })).map((f) => f.id)).toEqual(["tv", "number", "record", "knob", "tvrockers", "inputs", "keys", "apps"]);
+    expect(liveFacesFor(entity("media_player.a", "tv")).map((f) => f.id)).toEqual(["tv", "record", "tvrockers", "keys"]);
   });
 
   it("offers a plain number only when it is one", () => {

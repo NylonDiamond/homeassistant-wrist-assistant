@@ -119,10 +119,12 @@ describe("a live tile's settings", () => {
 
 describe("Add a tile", () => {
   const why = "Old Watch needs HouseLit 3.3 for live tiles.";
+  /** A click on the plus of a row, which adds at once. */
+  const PLUS = { target: { closest: () => ({}) } };
   const added = (more: Record<string, unknown>) => {
     const { host, tiles } = hostOf([], more);
     const root = renderAddTile(host);
-    bound(root, 'id=at-o-light.sofa', "@click=")(new Event("click"));
+    bound(root, 'id=at-o-light.sofa', "@click=")(PLUS);
     return { tile: tiles()[0]!, text: flat(root), tiles, host };
   };
 
@@ -135,7 +137,7 @@ describe("Add a tile", () => {
 
   it("does not add a live tile of the house for a device that would show a dead button, and says why", () => {
     const { text, host, tiles } = added({ liveOff: why });
-    expect(text).toContain(`<div class="at-muted" id="at-live-off">${why}</div>`);
+    expect(text).toContain(`<div class="at-muted at-off" id="at-live-off">${why}</div>`);
     bound(renderAddTile(host), 'aria-describedby=at-live-off', "@click=")(new Event("click"));
     expect(tiles()).toHaveLength(1);
     expect(added({}).text).not.toContain("at-live-off");

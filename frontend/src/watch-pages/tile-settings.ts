@@ -34,7 +34,7 @@
 // Plan: app repo docs/pages_in_home_assistant_step3.md ("3c build contract").
 
 import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl, watchTileControlOffers } from "./tile-control-model.js";
-import { hostLiveFace, liveControlHelp, renderLive, withLiveControl } from "./live-settings.js";
+import { hostLiveFace, liveControlHelp, renderLive, renderLooks, withLiveControl } from "./live-settings.js";
 import { LIVE_CONTROL, isLiveTile, liveChanged, resetLive } from "./live-tiles.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -520,7 +520,7 @@ export function fieldNote(host: TileSettingsHost, setting: string): TemplateResu
 export function typingField(host: TileSettingsHost, setting: string, body: TemplateResult, stored?: number): TemplateResult {
   const key = typedKey(host, setting);
   const keeps = (target: EventTarget | null): target is HTMLInputElement =>
-    target instanceof HTMLInputElement && (target.type === "text" || target.type === "number") && !target.closest(".alpha");
+    target instanceof HTMLInputElement && (target.type === "text" || target.type === "number" || target.type === "password") && !target.closest(".alpha");
   // A number box holding what is no number yet ("-", "e", "1e") reads as
   // empty, and an empty optional box clears the setting. Such a keystroke
   // changes nothing: the stored value stays, and the text stays as typed.
@@ -2200,7 +2200,10 @@ function renderControl(host: TileSettingsHost): TemplateResult {
     ? "The Android app draws this tile as a button for now."
     : watchTileControlNote(tile, host.hass.states[tileEntityId(tile)]);
   const title = "Works as";
-  return html`${choices.length <= 3
+  // One tile shows its looks as pictures. Several tiles, a kind's or a rule's
+  // have no one picture: they keep the words.
+  const looks = host.picked !== undefined || wideLevel(host) || host.domainStyle === true ? undefined : renderLooks(host, title);
+  return html`${looks !== undefined ? looks : choices.length <= 3
     ? mixedRow(mixed, segField(title, mixed ? "" : control, choices.map((c) => [c.value, c.label] as [string, string]), pick, mixed || host.styles !== undefined ? {} : { def: WATCH_TILE_CONTROL_ABSENT }))
     : menuField(title, mixedMenu(watchChoiceMenu(choices, control), mixed), pick)}
     ${mixed ? nothing : html`<div class="hint ts-under">${control === LIVE_CONTROL ? liveControlHelp(hostLiveFace(host)) : watchTileControlHelp(kind, control)}</div>`}

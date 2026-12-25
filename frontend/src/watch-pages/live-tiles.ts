@@ -560,6 +560,19 @@ export function liveWithoutPages(tile: WatchPageTile, gone: (pageId: string) => 
   return out;
 }
 
+/** The options that hold a password, of any face: a tile may still hold one of
+ * the look it had before. */
+const SECRET_KEYS: ReadonlySet<string> = new Set(LIVE_FACES.flatMap((face) => face.set.filter((option) => option.secret).map((option) => option.key)));
+
+/** The tile without a password typed on it, for a page that leaves the home:
+ * shared, exported or sent to the gallery. The very tile when it has none. The
+ * integration does the same (`live_tiles.strip_secrets`). */
+export function liveWithoutSecrets(tile: WatchPageTile): WatchPageTile {
+  let out = tile;
+  for (const key of Object.keys(readLive(tile).set)) if (SECRET_KEYS.has(key)) out = changePart(out, "set", key, undefined);
+  return out;
+}
+
 /** Which live tile it is, of what it stores: its room or its car. Undefined for
  * a face this table does not know, whose parts say nothing here. */
 function whichOf(tile: WatchPageTile): { with: ReadonlySet<string>; set: ReadonlySet<string> } | undefined {

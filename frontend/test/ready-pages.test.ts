@@ -10,7 +10,7 @@ const NIGHT: ReadyLivePage = {
 };
 const CAR: ReadyLivePage = { kind: "car", name: "Car", icon: "car.fill", line: "Before you go out.", ready: false, why: "No car yet" };
 const HOME: ReadyLivePage = { kind: "home", name: "Home", icon: "house.fill", line: "The whole house.", ready: true };
-const phone: LinkDevice = { ownerId: "iphone:A", name: "Alex's iPhone", kind: "iphone", appVersion: "3.3.0", appBuild: "5" };
+const phone: LinkDevice = { ownerId: "iphone:A", name: "Alex's iPhone", kind: "iphone", appVersion: "3.3.0", appBuild: "6" };
 const old: LinkDevice = { ownerId: "B", name: "Old Watch", kind: "watch", appVersion: "3.2.1" };
 const pixel: LinkDevice = { ownerId: "C", name: "Pixel", kind: "iphone", appVersion: "9.0", platform: "android" };
 
@@ -34,7 +34,7 @@ describe("ready-made pages", () => {
   });
 
   it("know the builds of the first version that came before live tiles", () => {
-    const early = { ...phone, appBuild: "4" };
+    const early = { ...phone, appBuild: "5" };
     const { appBuild: _none, ...unsaid } = phone;
     expect([early, unsaid, { ...phone, appBuild: "12" }, { ...phone, appVersion: "3.3.1", appBuild: "1" }].map(deviceDrawsLive)).toEqual([false, false, true, true]);
     expect(liveRefusal([early])).toBe("Alex's iPhone needs a newer HouseLit. Update it, or untick it.");

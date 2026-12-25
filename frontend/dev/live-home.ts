@@ -88,7 +88,7 @@ export const LIVE_STATES: Readonly<Record<string, HassEntityState>> = Object.fro
   [id, { entity_id: id, state, attributes: { friendly_name: name, ...attributes }, last_changed: AT, last_updated: AT }]));
 
 export const LIVE_HOME: LiveHomeView = {
-  areas: { living: { name: "Living Room" }, kitchen: { name: "Kitchen" }, bedroom: { name: "Bedroom" }, office: { name: "Office" }, garage: { name: "Garage" } },
+  areas: { living: { name: "Living Room" }, living_room: { name: "Living Room" }, nursery: { name: "Nursery" }, kitchen: { name: "Kitchen" }, bedroom: { name: "Bedroom" }, office: { name: "Office" }, garage: { name: "Garage" } },
   devices: { car: { name: "Kona" }, washer: { name: "Washer" }, coffee: { name: "Coffee Maker" }, bell: { name: "Doorbell" }, front: { name: "Front Door Lock" } },
   entities: Object.fromEntries(ROWS.map(([id, , , , area, device]) => [id, { area_id: area ?? null, device_id: device ?? null }])),
 };
@@ -101,5 +101,8 @@ export const LIVE_ENTITIES: Readonly<Record<string, readonly string[]>> = {
   vacuum: ["vacuum.downstairs", "lawn_mower.yard"],
   person: ["person.alex", "person.sam"],
   opening: ["binary_sensor.patio_door", "binary_sensor.hall_motion", "binary_sensor.sink"],
+  roundlight: ["light.sofa_lamp", "light.shelf"],
+  toggle: ["switch.patio", "switch.lamp_plug"],
+  rocker: ["switch.lamp_plug", "switch.patio"],
   house: ["house.leaving", "house.lockup", "house.hush", "house.check"],
 };

@@ -3081,7 +3081,7 @@
         "words": "5 to 120 min",
         "sets": "this integration's timed_action_start {minutes, end: off}"
       },
-      "tap": "Wide: a time turns it on for that long. Else: on for the first time, or off.",
+      "tap": "Wide: a time turns it on for that long. Else: on for the time used last, or off.",
       "hold": "The full controls.",
       "gives": ["The timer runs in Home Assistant (timed_actions.py), so it ends without the phone"],
       "lacks": [],
@@ -3500,7 +3500,14 @@
           "role": "today",
           "label": "Out today",
           "domains": ["sensor"],
-          "words": ["delivering", "out for delivery", "arriving today", "today"],
+          "words": [
+            "delivering",
+            "out for delivery",
+            "arriving today",
+            "packages today",
+            "parcels today",
+            "deliveries today"
+          ],
           "many": true,
           "needed": false,
           "find": ["device", "home"],
@@ -3521,7 +3528,13 @@
           "role": "door",
           "label": "At the door",
           "domains": ["sensor", "binary_sensor"],
-          "words": ["packages delivered", "package detected", "package waiting", "delivered"],
+          "words": [
+            "packages delivered",
+            "package delivered",
+            "parcels delivered",
+            "package detected",
+            "package waiting"
+          ],
           "many": true,
           "needed": false,
           "find": ["device", "home"],
@@ -3583,14 +3596,7 @@
           "role": "meals",
           "label": "Meals today",
           "domains": ["sensor", "counter"],
-          "words": [
-            "feedings today",
-            "meals today",
-            "portions today",
-            "dispensed today",
-            "times dispensed",
-            "last feed amount"
-          ],
+          "words": ["feedings today", "meals today", "portions today", "dispensed today", "times dispensed"],
           "many": false,
           "needed": false,
           "find": ["device"],
@@ -5898,8 +5904,8 @@
       "line": "Is everything closed, and who was at the door? What is still open comes with its own button.",
       "wash": ["#4a6fd6", "#2c7a5c"],
       "faces": {
-        "iphone": ["camera", "still", "alarm", "lock", "opening"],
-        "watch": ["still", "alarm", "lock", "camera"]
+        "iphone": ["camera", "still", "alarm", "lock", "garagedoor", "opening"],
+        "watch": ["still", "alarm", "lock", "garagedoor", "camera"]
       },
       "needs": [
         {
@@ -6131,8 +6137,8 @@
       "line": "How it is out there, and what is on, open or running around the house.",
       "wash": ["#3f6fa8", "#7a5a34"],
       "faces": {
-        "iphone": ["weather", "camera", "light", "valve", "lock", "vacuum"],
-        "watch": ["weather", "light", "lock", "camera"]
+        "iphone": ["weather", "camera", "light", "valve", "lock", "garagedoor", "vacuum"],
+        "watch": ["weather", "light", "lock", "garagedoor", "camera"]
       },
       "needs": [
         {
@@ -6155,7 +6161,10 @@
       "icon": "car.fill",
       "line": "Before you go out: how far it goes, warm it up, and open the garage.",
       "wash": ["#2f8f5c", "#33507a"],
-      "faces": {"iphone": ["car", "lock", "cabin", "map", "weather"], "watch": ["car", "lock", "cabin", "weather"]},
+      "faces": {
+        "iphone": ["car", "lock", "garagedoor", "cabin", "map", "weather"],
+        "watch": ["car", "lock", "garagedoor", "cabin", "weather"]
+      },
       "needs": [{"words": "A car", "device": "car"}],
       "better": [
         {"words": "A garage", "any": [{"domains": ["cover"], "classes": ["garage"]}]},
@@ -6167,19 +6176,31 @@
       "id": "now",
       "board": 31,
       "name": "Right Now",
-      "icon": "bolt.fill",
+      "icon": "sparkles",
       "line": "Only what is going on this minute. A tile comes when something starts, opens or arrives, and goes when it is over.",
       "wash": ["#c96a3a", "#33507a"],
       "faces": {
-        "iphone": ["garagedoor", "camera", "timer", "appliance", "player", "packages", "trashday"],
-        "watch": ["garagedoor", "timer", "appliance", "player", "packages", "trashday"]
+        "iphone": [
+          "garagedoor",
+          "lock",
+          "opening",
+          "camera",
+          "timer",
+          "appliance",
+          "player",
+          "packages",
+          "trashday",
+          "house"
+        ],
+        "watch": ["garagedoor", "lock", "opening", "timer", "appliance", "player", "packages", "trashday", "house"]
       },
       "needs": [
         {
           "words": "Something that starts or opens: a door, a timer, a machine or a speaker",
           "any": [
             {"domains": ["lock", "timer", "media_player"]},
-            {"domains": ["cover"], "classes": ["garage", "gate", "door"]}
+            {"domains": ["cover"], "classes": ["garage", "gate", "door"]},
+            {"domains": ["binary_sensor"], "classes": ["door", "window", "opening", "garage_door", "moisture"]}
           ]
         }
       ],
@@ -6190,7 +6211,7 @@
         {"words": "A speaker", "any": [{"domains": ["media_player"]}]}
       ],
       "fills": "Every tile has its own Show only when. Doors show while they are open, machines while they run, music while it plays.",
-      "note": "Each tile stores the page's own Show only when, so the person can change it. When nothing goes on the page has one quiet line of its own: the house tile All is well."
+      "note": "Each tile stores the page's own Show only when, so the person can change it. The camera is there only for a doorbell with a sensor that says somebody rang. The last tile, Home Check, is always there, so the page is never empty."
     },
     {
       "id": "shades",
@@ -6200,18 +6221,8 @@
       "line": "Every window in the house, the biggest row on top.",
       "wash": ["#4a5f9c", "#6b5a40"],
       "faces": {
-        "iphone": [
-          "shaderow",
-          "head",
-          "shade",
-          "curtain",
-          "shadebuttons",
-          "shadeslider",
-          "shadestops",
-          "awning",
-          "sunpath"
-        ],
-        "watch": ["shaderow", "shadebuttons", "curtain", "shadeslider"]
+        "iphone": ["shaderow", "head", "shade", "curtain", "shadebuttons", "shadeslider", "awning", "sunpath"],
+        "watch": ["shaderow", "shadebuttons", "curtain", "shadeslider", "awning"]
       },
       "needs": [
         {
@@ -6236,7 +6247,8 @@
           ]
         }
       ],
-      "fills": "Every shade, curtain and awning, room by room."
+      "fills": "Every shade, curtain and awning, room by room.",
+      "note": "A shade that only opens and closes gets the buttons. Three stops is a look the person picks."
     },
     {
       "id": "office",
@@ -6257,11 +6269,16 @@
       ],
       "better": [
         {"words": "A calendar", "any": [{"domains": ["calendar"]}]},
-        {"words": "A desk that moves", "any": [{"domains": ["number", "cover"], "nameWords": ["desk"]}]},
+        {
+          "words": "A desk that moves",
+          "any": [{"domains": ["number", "input_number", "cover"], "nameWords": ["desk"]}]
+        },
         {"words": "An air sensor", "any": [{"domains": ["sensor"], "classes": ["carbon_dioxide", "pm25"]}]},
         {
           "words": "A switch In a call",
-          "any": [{"domains": ["input_boolean"], "nameWords": ["call", "meeting", "do not disturb", "busy"]}]
+          "any": [
+            {"domains": ["input_boolean", "switch"], "nameWords": ["call", "meeting", "do not disturb", "busy"]}
+          ]
         }
       ],
       "fills": "The devices of the room you pick, and your calendar.",
@@ -6284,7 +6301,7 @@
           "any": [
             {
               "domains": ["light", "camera", "binary_sensor", "sensor"],
-              "nameWords": ["nursery", "baby", "crib", "kids room"]
+              "nameWords": ["nursery", "baby", "crib", "kids room", "kids"]
             }
           ]
         }
@@ -6302,7 +6319,7 @@
         {"words": "A temperature sensor", "any": [{"domains": ["sensor"], "classes": ["temperature"]}]}
       ],
       "fills": "The devices of the room you pick, and a counter for the bottles.",
-      "note": "Asks for the room."
+      "note": "Asks for the room. The one named nursery, baby or kids is offered first."
     },
     {
       "id": "guests",
@@ -6324,7 +6341,7 @@
         }
       ],
       "fills": "Only the room you pick. No cameras, no alarm, no other rooms.",
-      "note": "Asks for the room. The Wi-Fi tile starts empty and asks for the network."
+      "note": "Asks for the room. The one named guest is offered first. The Wi-Fi tile starts empty and asks for the network."
     },
     {
       "id": "away",
@@ -6437,7 +6454,7 @@
       "line": "The water, the lights, what needs a drink, and the mower.",
       "wash": ["#2585ad", "#4a7a3c"],
       "faces": {
-        "iphone": ["pool", "toggle", "lightcolors", "plants", "valve", "awning"],
+        "iphone": ["pool", "toggle", "lightcolors", "plants", "valve", "awning", "vacuum"],
         "watch": ["pool", "toggle", "lightcolors", "plants", "valve"]
       },
       "needs": [
@@ -6469,7 +6486,7 @@
       "wash": ["#4f6f8f", "#6a5a8a"],
       "faces": {
         "iphone": ["updates", "batteries", "trashday", "daysuntil", "internet", "printer", "opening", "sliderun"],
-        "watch": ["batteries", "updates", "trashday", "daysuntil", "sliderun"]
+        "watch": ["batteries", "updates", "trashday", "daysuntil", "opening", "sliderun"]
       },
       "needs": [
         {
@@ -6493,7 +6510,8 @@
         },
         {"words": "A router", "any": [{"domains": ["sensor"], "classes": ["data_rate"]}]}
       ],
-      "fills": "Battery, update and leak sensors. Dates like a new filter you set once."
+      "fills": "Battery, update and leak sensors. Dates like a new filter you set once.",
+      "note": "On the watch leaks are there only when the home has no batteries and no updates. The slide restarts the router, when the home has a button for it."
     }
   ],
   "outsideWords": [

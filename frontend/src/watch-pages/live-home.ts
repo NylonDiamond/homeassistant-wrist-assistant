@@ -44,23 +44,29 @@ export function liveAreaOf(hass: HassLike | undefined, entityId: string): string
   return homeMapEntityAreaId(hass, entityId);
 }
 
-/** Whether an entity may fill a role by itself: one the registry hides, or
- * keeps for settings, stays out of it. A battery and a sensor for diagnostics
- * are of use on their own device. */
-function shows(hass: HassLike, entityId: string, own: boolean): boolean {
+/** Which of a home's entities a place gives: `seen`, those a person sees;
+ * `own`, on their own device a battery and a sensor for diagnostics too; `all`,
+ * settings as well, for a role with `all` (a battery, an update). */
+type Among = "seen" | "own" | "all";
+
+/** Whether an entity may fill a role by itself. One the registry hides never
+ * does. */
+function shows(hass: HassLike, entityId: string, among: Among): boolean {
   const entry = hass.entities?.[entityId];
-  return entry?.hidden !== true && entry?.entity_category !== "config" && (own || entry?.entity_category !== "diagnostic");
+  if (entry?.hidden === true) return false;
+  return among === "all" || (entry?.entity_category !== "config" && (among === "own" || entry?.entity_category !== "diagnostic"));
 }
 
-function entitiesWhere(hass: HassLike | undefined, own: boolean, holds: (entityId: string) => boolean): LiveEntity[] {
+function entitiesWhere(hass: HassLike | undefined, among: Among, holds: (entityId: string) => boolean): LiveEntity[] {
   if (hass === undefined) return [];
-  return Object.values(hass.states).filter((state) => holds(state.entity_id) && shows(hass, state.entity_id, own));
+  return Object.values(hass.states).filter((state) => holds(state.entity_id) && shows(hass, state.entity_id, among));
 }
 
-/** The entities of the same device, not the entity itself. */
-export function liveBeside(hass: HassLike | undefined, entityId: string): LiveEntity[] {
+/** The entities of the same device, not the entity itself; with `all` its
+ * settings too. */
+export function liveBeside(hass: HassLike | undefined, entityId: string, all = false): LiveEntity[] {
   const device = hass?.entities?.[entityId]?.device_id;
-  return device ? entitiesWhere(hass, true, (id) => id !== entityId && hass!.entities?.[id]?.device_id === device) : [];
+  return device ? entitiesWhere(hass, all ? "all" : "own", (id) => id !== entityId && hass!.entities?.[id]?.device_id === device) : [];
 }
 
 /** The roles a face of the entity asks for before it fits (a plug's power
@@ -73,7 +79,8 @@ export function liveFoundRoles(hass: HassLike | undefined, entityId: string): st
     .flatMap((name) => face.with.filter((role) => role.role === name && role.find.includes("device"))));
   if (asked.length === 0) return [];
   const device = liveBeside(hass, entityId);
-  return [...new Set(asked.filter((role) => liveRoleFound({ ...role, find: ["device"] }, { device }).length > 0).map((role) => role.role))];
+  const every = asked.some((role) => role.all) ? liveBeside(hass, entityId, true) : device;
+  return [...new Set(asked.filter((role) => liveRoleFound({ ...role, find: ["device"] }, { device: role.all ? every : device }).length > 0).map((role) => role.role))];
 }
 
 /** The area of a tile: a room tile's picked one, else its entity's. */
@@ -84,9 +91,10 @@ export function liveTileArea(hass: HassLike | undefined, tile: WatchPageTile, fa
   return isLiveEntityId(entityId) ? undefined : liveAreaOf(hass, entityId);
 }
 
-/** Where a tile's roles are looked for. `energy` is left out: what Home
- * Assistant's Energy settings name fills a role as it is (`liveEnergyEntities`). */
-export function livePlacesOf(hass: HassLike | undefined, tile: WatchPageTile, face: LiveFace): Partial<Record<LiveFind, LiveEntity[]>> {
+/** Where a tile's roles are looked for, for a role with `all` among settings
+ * and diagnostics too. `energy` is left out: what Home Assistant's Energy
+ * settings name fills a role as it is (`liveEnergyEntities`). */
+export function livePlacesOf(hass: HassLike | undefined, tile: WatchPageTile, face: LiveFace, all = false): Partial<Record<LiveFind, LiveEntity[]>> {
   const entityId = tileEntityId(tile);
   const area = liveTileArea(hass, tile, face);
   const once = <T>(make: () => T): (() => T) => {
@@ -95,11 +103,20 @@ export function livePlacesOf(hass: HassLike | undefined, tile: WatchPageTile, fa
   };
   // A car's tile has no entity: its device is the one of the role it needs.
   const anchor = !isLiveEntityId(entityId) ? entityId
-    : liveWhichRoles(face, tile).map((role) => readLive(tile).with[role.role]?.[0]).find((id) => id !== undefined);
-  const device = once(() => (anchor === undefined ? [] : liveBeside(hass, anchor)));
-  const inArea = once(() => (area === undefined ? [] : entitiesWhere(hass, false, (id) => id !== entityId && liveAreaOf(hass, id) === area)));
-  const home = once(() => entitiesWhere(hass, false, (id) => id !== entityId));
+    : liveWhichRoles(face, tile).map((role) => readLive(tile).with[role.role]?.[0]).find((id) => id !== undefined)
+      ?? foundByItself(hass, face);
+  const device = once(() => (anchor === undefined ? [] : liveBeside(hass, anchor, all)));
+  const inArea = once(() => (area === undefined ? [] : entitiesWhere(hass, all ? "all" : "seen", (id) => id !== entityId && liveAreaOf(hass, id) === area)));
+  const home = once(() => entitiesWhere(hass, all ? "all" : "seen", (id) => id !== entityId));
   return { get device() { return device(); }, get area() { return inArea(); }, get home() { return home(); } };
+}
+
+/** What a tile with no entity found for its one needed role, so that the rest
+ * of the same device is found too: a pet feeder's button, then its meals. */
+function foundByItself(hass: HassLike | undefined, face: LiveFace): string | undefined {
+  const needed = face.with.filter((role) => role.needed && !role.many && role.find.includes("home"));
+  const role = needed.length === 1 && face.with.some((one) => one.find.every((where) => where === "device")) ? needed[0] : undefined;
+  return role && liveRoleFound({ ...role, find: ["home"] }, { home: entitiesWhere(hass, role.all === true ? "all" : "seen", () => true) })[0];
 }
 
 /** The entities of a role on the tile: the picked ones, else what is found by
@@ -112,14 +129,16 @@ export function liveRoleEntities(hass: HassLike | undefined, tile: WatchPageTile
     if (ids.length > 0) return { ids, picked: false };
   }
   if (face.id === "energy" && role.find.includes("device")) return { ids: onHomeBattery(hass, tile, face, role), picked: false };
-  const places = livePlacesOf(hass, tile, face);
-  if (face.id === "lock" && role.role === "door") {
+  const places = livePlacesOf(hass, tile, face, role.all === true);
+  if (["lock", "bolt", "letin"].includes(face.id) && role.role === "door") {
     const door = doorWords(liveEntityOf(hass, tileEntityId(tile)));
     const beside = places.area?.filter((entity) => door.length > 0 && door.every((word) => doorWords(entity).includes(word)));
     return { ids: liveRoleFound(role, { device: places.device, area: beside }), picked: false };
   }
   // The scale of the rooms draws no fridge and no car, so none is named.
   if (face.id === "temps") return { ids: liveRoleFound(role, { home: places.home?.filter((entity) => !liveIsThing(entity)) }), picked: false };
+  // A car's lock is in no room of the house.
+  if (face.id === "alldoors") return { ids: liveRoleFound(role, places).filter((id) => liveAreaOf(hass, id) !== undefined), picked: false };
   if (role.role === "scenes") return { ids: ownScenes(liveRoleFound(role, places), places.area), picked: false };
   const own = role.role === "temperature" && role.find.includes("area") ? { area: places.area?.filter((entity) => !liveIsOfThing(entity)) } : places;
   return { ids: liveRoleFound(role, own), picked: false };
@@ -194,11 +213,23 @@ export function livePickedEntities(tile: WatchPageTile): string[] {
 
 // ── the ones with no entity ──────────────────────────────────────────────
 
-/** The rooms a room tile can be for: the areas with a light in them, in the
- * order of Home Assistant. */
-export function liveRooms(hass: HassLike | undefined): { id: string; name: string }[] {
-  const lit = new Set(entitiesWhere(hass, false, (id) => tileKind(id) === "light").map((light) => liveAreaOf(hass, light.entity_id)));
-  return Object.entries(hass?.areas ?? {}).filter(([id]) => lit.has(id)).map(([id, area]) => ({ id, name: area?.name ?? id }));
+const needsRoom = (face: LiveFace): boolean => face.set.some((option) => option.kind === "area" && option.needed === true);
+
+/** Whether Add asks which room a face is for: it has to know it, or finds
+ * nothing in the rest of the home (a nursery). The app has the same rule. */
+export function liveAsksRoom(face: LiveFace): boolean {
+  return needsRoom(face) || (face.set.some((option) => option.kind === "area") && !face.with.some((role) => role.find.includes("home") || role.find.includes("energy")));
+}
+
+/** The rooms such a face can be for: the areas with something for what it
+ * shows first (a light, a shade), in the order of Home Assistant. For one that
+ * can do without a room, something for any of it. */
+export function liveRooms(hass: HassLike | undefined, face: LiveFace): { id: string; name: string }[] {
+  const roles = face.with.filter((one) => one.find.includes("area")).slice(0, needsRoom(face) ? 1 : undefined);
+  const seen = roles.length === 0 ? [] : entitiesWhere(hass, "seen", () => true);
+  const things = roles.flatMap((role) => liveRoleFound({ ...role, many: true, find: ["home"] }, { home: role.all === true ? entitiesWhere(hass, "all", () => true) : seen }));
+  const filled = new Set(things.map((id) => liveAreaOf(hass, id)));
+  return Object.entries(hass?.areas ?? {}).filter(([id]) => filled.has(id)).map(([id, area]) => ({ id, name: area?.name ?? id }));
 }
 
 /** A thing on wheels, by its battery or fuel sensor. */
@@ -218,7 +249,7 @@ export function liveCars(hass: HassLike | undefined): LiveCar[] {
   const byDevice = new Map<string, LiveEntity[]>();
   for (const state of Object.values(hass.states)) {
     const device = hass.entities?.[state.entity_id]?.device_id;
-    if (!device || !shows(hass, state.entity_id, true)) continue;
+    if (!device || !shows(hass, state.entity_id, "own")) continue;
     const held = byDevice.get(device);
     if (held === undefined) byDevice.set(device, [state]);
     else held.push(state);
@@ -241,18 +272,20 @@ export function liveCars(hass: HassLike | undefined): LiveCar[] {
 export function liveFaceOffered(hass: HassLike | undefined, face: LiveFace): boolean {
   if (hass === undefined) return false;
   if (face.id === "car") return liveCars(hass).length > 0;
-  if (face.set.some((option) => option.kind === "area" && option.needed === true)) return liveRooms(hass).length > 0;
+  if (liveAsksRoom(face)) return liveRooms(hass, face).length > 0;
   const needed = face.with.filter((role) => role.needed);
   const asked = needed.length > 0 ? needed : face.with;
   if (asked.every((role) => role.find.every((where) => where === "ask"))) return true;
-  const home = entitiesWhere(hass, false, () => true);
-  return asked.some((role) => liveRoleFound({ ...role, find: ["home"] }, { home }).length > 0);
+  const seen = entitiesWhere(hass, "seen", () => true);
+  const every = asked.some((role) => role.all) ? entitiesWhere(hass, "all", () => true) : seen;
+  return asked.some((role) => liveRoleFound({ ...role, find: ["home"] }, { home: role.all ? every : seen }).length > 0);
 }
 
 /** What Add tile offers of the faces with no entity, for this home. */
 export interface LiveOffers {
   faces: ReadonlySet<string>;
-  rooms: readonly { id: string; name: string }[];
+  /** The rooms of each face that is for one. */
+  rooms: ReadonlyMap<string, readonly { id: string; name: string }[]>;
   cars: readonly LiveCar[];
 }
 
@@ -267,7 +300,7 @@ export function liveOffers(hass: HassLike): LiveOffers {
   if (held !== undefined && held.count === count && held.areas === hass.areas) return held.offers;
   const offers: LiveOffers = {
     faces: new Set(liveFacesWithoutEntity().filter((face) => liveFaceOffered(hass, face)).map((face) => face.id)),
-    rooms: liveRooms(hass),
+    rooms: new Map(liveFacesWithoutEntity().filter(liveAsksRoom).map((face) => [face.id, liveRooms(hass, face)])),
     cars: liveCars(hass),
   };
   offersOf.set(key, { count, areas: hass.areas, offers });

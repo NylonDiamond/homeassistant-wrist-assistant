@@ -27,6 +27,9 @@ The editor opens one page of the library:
   its own as another person's browser: a save in one reaches the other as a
   live event. The log marks its commands `[second editor]`.
 
+- `?livehome` for a home with everything a live tile shows (`live-home.ts`):
+  every look a device has in Add tile and Works as, and the ready-made pages
+  in New page.
 - `?board` for the Pages tab, on the same library: New page, and a click on a
   page opens it in the editor.
 

@@ -33,9 +33,11 @@ from .live_tiles import (
     device_class,
     domain_of,
     face_fits,
+    first_face,
     has_word,
     is_numeric,
     name_text,
+    role_found,
 )
 from .ready_page import MUSIC_ASSISTANT, light_dims, room_rows, short_name
 from .starter_page import _area_order, _kind
@@ -192,6 +194,7 @@ class Home:
                 self._on_device[row["device_id"]].append(row)
         self.energy = isinstance(energy, Mapping) and bool(energy.get("energy_sources"))
         self.meters = bool(energy.get("device_consumption")) if isinstance(energy, Mapping) else False
+        self._found: dict[tuple[str, str, str | None], list[Row]] = {}
         self._things: dict[str, int] = {
             area_id: len(room_rows(area_id, self.rows, states)) for area_id in self.area_names
         }
@@ -226,6 +229,26 @@ class Home:
             "area": self._in_area.get(area or "", []),
             "home": self.all,
         }
+
+    def found(self, face: str, role: str, area: str | None = None) -> list[Row]:
+        """What a tile with no single entity finds for a role by itself: of
+        the room ``area``, or of the whole home. A tile that is to find the
+        same later needs no list of its own."""
+        key = (face, role, area)
+        if key not in self._found:
+            ids = role_found(face, role, self.places(area=area))
+            self._found[key] = [self.by_id[entity_id] for entity_id in ids]
+        return self._found[key]
+
+    def text(self, row: Row) -> str:
+        """The words a thing is known by: its name, its id, its device's name
+        and its room's."""
+        return f"{name_text(row)} {row.get('device_name') or ''} {self.area_names.get(row['area_id'] or '', '')}"
+
+    def named(self, *domains: str, words: Collection[str], classes: Collection[str] | None = None) -> list[Row]:
+        """What the house has of these domains with one of the words in its
+        name, its device's or its room's."""
+        return [row for row in self.of(*domains, classes=classes) if has_word(self.text(row), words)]
 
     # ── rooms ────────────────────────────────────────────────────────────
 
@@ -271,6 +294,30 @@ class Home:
 
             rooms.sort(key=key)
         return rooms
+
+    def rooms_for(self, *starts: str) -> list[str]:
+        """The rooms inside to choose from for a page of one room, the best
+        guess first: a room whose name has a word that starts so, one with a
+        thing named so, then a bedroom that is not the main one. A room counts
+        when it has a light or such a name."""
+        lit = set(self.lit_rooms())
+        things = {
+            row["area_id"]
+            for row in self.of("light", "camera", "sensor", "binary_sensor", "number")
+            if has_word(name_text(row), starts)
+        }
+        beds = self.rooms_of("bedroom")[1:]
+
+        def rank(area_id: str) -> int:
+            words = self.area_names[area_id].casefold().replace("-", " ").split()
+            if any(word.startswith(starts) for word in words):
+                return 0
+            return 1 if area_id in things else 2 if area_id in beds else 3
+
+        return sorted(
+            (area_id for area_id in self.rooms if not self.is_outside(area_id) and (area_id in lit or rank(area_id) < 2)),
+            key=rank,
+        )
 
     def label(self, row: Row, in_room: bool = False) -> str:
         """A thing's name without its room in front. Outside its own room's
@@ -450,13 +497,20 @@ class Home:
     def speaker(self, area: str | None = None) -> Row | None:
         """The speaker of a room, or of the busiest room that has one: Music
         Assistant's before the same one's own."""
+        return _first(self.speakers(area))
+
+    def speakers(self, area: str | None = None) -> list[Row]:
+        """Every speaker once, those of the busiest room first."""
         rows = [
             row
             for row in self.of("media_player", area=area)
             if row["device_class"] != "tv" and not has_word(row["name"], ("tv",))
         ]
         rows.sort(key=lambda row: (row["state"] == "unavailable", row.get("platform") != MUSIC_ASSISTANT))
-        return _first(self.by_room(rows))
+        once: dict[tuple[Any, str], Row] = {}
+        for row in rows:
+            once.setdefault((row["area_id"], row["name"].casefold()), row)
+        return self.by_room(once.values())
 
     # ── warm, cold and air ───────────────────────────────────────────────
 
@@ -585,6 +639,19 @@ class Home:
         else:
             rows = whole or [row for row in rows if row["area_id"] is None] or rows
         return sorted(rows, key=key)
+
+    def date(self, *words: str) -> Row | None:
+        """A date somebody set for this: a helper with a day in it."""
+        return _first(
+            [
+                row
+                for row in self.of("input_datetime", "date")
+                if has_word(name_text(row), words) and first_face(row) == "daysuntil"
+            ]
+        )
+
+    def leaks(self) -> list[Row]:
+        return self.of("binary_sensor", classes={"moisture"})
 
     # ── plugs and machines ───────────────────────────────────────────────
 

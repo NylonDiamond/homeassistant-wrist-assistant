@@ -16,7 +16,7 @@ import { type PageControl, type PageLook, pageControlChanges, pageControlOf, pag
 import type { MoveDirection, MovePage, MovePlace, MoveResult, PageMove } from "./page-moves.js";
 import { type AddAt, type OpenSpot, type PlannedMove, moveChanges, moveIdOf, movePageOf, pageScreenRows, type SettingMoves, keepPageRoom, placeAddedTiles, planMove, withMove, withMoveScrolling, withSettingMoves } from "./page-moving.js";
 import { setWatchPageFitToScreen } from "./page-settings-model.js";
-import { type StyleLevel, resolvePageStyles, resolveTileStyles, shownDocument, storeShownEdit } from "./page-styles.js";
+import { type StyleLevel, TILE_OWN_KEY, resolvePageStyles, resolveTileStyles, shownDocument, storeShownEdit, tileOwnKeys } from "./page-styles.js";
 import { LOOK_COPY_KEY, watchTileLookOf, watchTileWithLook } from "./tile-head.js";
 import { addWatchTile, watchAddRefusal } from "./tile-new.js";
 import { editTile } from "./tile-settings-model.js";
@@ -385,11 +385,37 @@ export class EditorMoves {
     const look = page === undefined || watchPageTiles(page).length === 0 ? undefined : pageLookOf(page);
     const looks = look !== undefined && look !== "standard" && look !== "color";
     const slides = page !== undefined && pageControlOf(page) === "slider";
-    if (!looks && !slides) return document;
+    const picked = ids.filter((id) => tileOwnKeys(this.newTile(document, pageId, id)).includes("tileControl"));
+    if (!looks && !slides) return this.settled(document, pageId, picked);
     const controlled = slides ? withPageControl(document, pageId, "slider") : document;
     const worn = findWatchPage(looks ? withPageLook(controlled, pageId, look) : controlled, pageId);
     const wears = (id: string) => (worn === undefined ? undefined : watchPageTiles(worn).find((t) => sameWatchId(tileIdOf(t), id)));
-    return ids.reduce((d, id) => editTile(d, pageId, id, (tile) => wears(id) ?? tile), document);
+    const dressed = ids.reduce((d, id) => editTile(d, pageId, id, (tile) => {
+      const there = wears(id);
+      if (there === undefined || !picked.includes(id)) return there ?? tile;
+      // Picked by its look: it wears the page's, and stays what it is.
+      const { tileControl: _page, ...rest } = there;
+      const own = [...new Set([...tileOwnKeys(there), "tileControl"])];
+      return { ...rest, ...(tile.tileControl === undefined ? {} : { tileControl: tile.tileControl }), [TILE_OWN_KEY]: own } as WatchPageTile;
+    }), document);
+    return this.settled(dressed, pageId, picked);
+  }
+
+  private newTile(document: WatchPagesDocument, pageId: string, id: string): WatchPageTile {
+    const page = findWatchPage(document, pageId);
+    return (page === undefined ? undefined : watchPageTiles(page).find((t) => sameWatchId(tileIdOf(t), id))) ?? {};
+  }
+
+  /** The tiles `ids`, whose control was picked, without that word where no
+   * layer of the page would change it. */
+  private settled(document: WatchPagesDocument, pageId: string, ids: readonly string[]): WatchPagesDocument {
+    const page = findWatchPage(document, pageId);
+    return page === undefined ? document : ids.reduce((d, id) => editTile(d, pageId, id, (tile) => {
+      const own = tileOwnKeys(tile).filter((key) => key !== "tileControl");
+      const { [TILE_OWN_KEY]: _own, ...bare } = tile;
+      const free = (own.length === 0 ? bare : { ...bare, [TILE_OWN_KEY]: own }) as WatchPageTile;
+      return resolveTileStyles(free, page).tileControl === tile.tileControl ? free : tile;
+    }), document);
   }
 
   /** Where `tile`, one not on the page, would land if it were added at `at`, by

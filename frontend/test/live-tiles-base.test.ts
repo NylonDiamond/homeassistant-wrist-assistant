@@ -9,7 +9,7 @@ import { copiedTileSize, pageForOtherKind } from "../src/watch-pages/copy-to-kin
 import { withNewTileIds } from "../src/watch-pages/edit.js";
 import { goneTileIds } from "../src/watch-pages/gone-tiles.js";
 import { liveBeside, liveFoundRoles, livePickedEntities, liveRoleEntities } from "../src/watch-pages/live-home.js";
-import { LIVE_MAX_BYTES, LIVE_MAX_LIST, liveTileProblems } from "../src/watch-pages/live-limits.js";
+import { LIVE_MAX_BYTES, LIVE_MAX_LIST, LIVE_MAX_TEXT, liveTileProblems } from "../src/watch-pages/live-limits.js";
 import { LIVE_FACES, type LiveEntity, liveFace, liveFacesFor, liveFirstFace, liveChanged, resetLive } from "../src/watch-pages/live-tiles.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, tileLabel, tileSymbol, watchPageTiles } from "../src/watch-pages/model.js";
 import { pageControlOf, withPageControl, withPageLook } from "../src/watch-pages/page-looks.js";
@@ -56,7 +56,7 @@ describe("Works as", () => {
     expect(offers(tile("light.a"))).toEqual(["live", "button", "slider"]);
     expect(offers(tile("lock.a"))).toEqual(["live", "button"]);
     expect(offers(tile("music_hub.A"))).toEqual(["button", "player", "slider", "search", "favorites"]);
-    expect(offers(tile("siren.a"))).toEqual([]);
+    expect(offers(tile("group.a"))).toEqual([]);
     expect(offers(live(ROOM, { face: "room" }))).toEqual([]);
     // A TV drawn as a remote is no slider, but it has a live tile.
     expect(offers(tile("media_player.tv"), { "media_player.tv": e("media_player.tv", "on", { device_class: "tv" }) })).toEqual(["live", "button"]);
@@ -72,7 +72,7 @@ describe("Works as", () => {
     expect(Object.hasOwn(off, "tileControl")).toBe(false);
     expect(off.live).toEqual({ with: { humidity: "sensor.h" } });
     expect(watchTileControl(off)).toBe("button");
-    expect(setWatchTileControl(doc(tile("siren.a")), "P", "T1", "live")).toEqual(doc(tile("siren.a")));
+    expect(setWatchTileControl(doc(tile("group.a")), "P", "T1", "live")).toEqual(doc(tile("group.a")));
   });
 });
 
@@ -248,9 +248,11 @@ describe("the limits", () => {
     expect(source).toContain("LIVE_MAX_BYTES = 32 * 1024");
     expect(LIVE_MAX_BYTES).toBe(32 * 1024);
     expect(source).toContain(`LIVE_MAX_LIST = ${LIVE_MAX_LIST}`);
+    expect(source).toContain(`LIVE_MAX_TEXT = ${LIVE_MAX_TEXT}`);
+    expect(liveTileProblems(tile("light.a", { live: { set: { password: `secret${"x".repeat(LIVE_MAX_TEXT)}` } } })).join()).not.toContain("secret");
     const problems = (held: unknown) => liveTileProblems(tile("light.a", { live: held }));
     for (const fine of [undefined, null, {}, { face: "from a newer app", with: { x: ["light.a"] }, set: { a: 1, b: true, c: "d", e: ["f"] }, more: { a: ["b"] } }]) expect(problems(fine)).toEqual([]);
-    for (const bad of ["x", { face: 1 }, { with: [] }, { with: { a: 1 } }, { set: { a: { b: 1 } } }, { with: { a: Array.from({ length: LIVE_MAX_LIST + 1 }, () => "light.a") } }, { more: { a: { b: { c: 1 } } } }, { set: { a: "x".repeat(LIVE_MAX_BYTES) } }]) {
+    for (const bad of ["x", { face: 1 }, { with: [] }, { with: { a: 1 } }, { set: { a: { b: 1 } } }, { with: { a: Array.from({ length: LIVE_MAX_LIST + 1 }, () => "light.a") } }, { more: { a: { b: { c: 1 } } } }, { more: { a: "x".repeat(LIVE_MAX_BYTES) } }, { set: { a: "x".repeat(LIVE_MAX_TEXT + 1) } }]) {
       expect(problems(bad), JSON.stringify(bad).slice(0, 60)).toHaveLength(1);
     }
   });

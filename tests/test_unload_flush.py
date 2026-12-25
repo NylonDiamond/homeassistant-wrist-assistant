@@ -140,6 +140,7 @@ def _loaded_package():
         _stub(
             "homeassistant.util.dt",
             utcnow=lambda: datetime.now(UTC),
+            now=lambda: datetime.now(UTC),
             parse_datetime=lambda value: datetime.fromisoformat(value),
         )
         sys.modules["homeassistant.util"].dt = sys.modules["homeassistant.util.dt"]
@@ -187,6 +188,7 @@ _STORES = {
     "client_certificate_store": ("ClientCertificateStore", lambda s: s._schedule_save()),
     "watch_logs_store": ("WatchLogsStore", lambda s: s._schedule_save()),
     "looks_store": ("LooksStore", lambda s: s._schedule_save()),
+    "tile_marks": ("TileMarks", lambda s: s._schedule_save()),
     "parts_store": ("PartsStore", lambda s: s._schedule_save()),
     "card_preview_store": ("CardPreviewStore", lambda s: s._save()),
     "snapshot_crop_store": ("SnapshotCropStore", lambda s: s._schedule_save()),

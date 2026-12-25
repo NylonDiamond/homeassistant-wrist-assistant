@@ -38,6 +38,9 @@ import type { IconProvider } from "../src/renderer.js";
 // The phone's menus as the app's tests write them, for `?menus`.
 import menusConfigured from "../test/fixtures-menus/02-configured.json";
 import menusDefaults from "../test/fixtures-menus/01-defaults.json";
+import LAID_OUT from "../../tests/fixtures/live_pages/pages.json";
+import { LIVE_HOME, LIVE_STATES } from "./live-home.js";
+import { LIVE_PAGES } from "../src/watch-pages/live-tiles.js";
 import { FLOORS, EXTRA_STATES, type HomeRegistries, StandInIcons, homeRegistries } from "./harness-home.js";
 import { type HarnessPage, HarnessLibrary, type Json, type WsError, clone, fail, isObject, pagesOf, sortedJson } from "./harness-library.js";
 import { SHOW_STATES, showPages } from "./harness-show.js";
@@ -553,15 +556,36 @@ function owner(fields: Partial<OwnerSummary> & Pick<OwnerSummary, "owner_watch_i
 /** The app on Alex's devices: the newest, which draws every look there is.
  * `?app=3.0.1` for another. Sam's stay on an old one. */
 const NEW_APP = new URLSearchParams(location.search).get("app") ?? "3.3.0";
+const NEW_BUILD = "6";
+
+/** `?livehome` adds the made-up home of the live tiles (`live-home.ts`), with
+ * its rooms, for every look a device has; and the ready-made pages of live
+ * tiles as Home Assistant lays them out for the home of its own tests. */
+const withLiveHome = new URLSearchParams(location.search).has("livehome");
+interface LivePages { states: Record<string, HassEntityState>; pages: Record<string, { iphone: Json; watch: Json }> }
+const READY = LAID_OUT as unknown as LivePages;
+
+/** A ready-made page of that home, with ids of its own. */
+function readyLive(message: Json): Json | undefined {
+  const page = message.live === true ? READY.pages[String(message.kind)]?.[message.device_kind === "watch" ? "watch" : "iphone"] : undefined;
+  return page === undefined ? undefined : { page: { ...clone(page), id: message.page_id, name: message.name } };
+}
+
+/** What New page offers: every page of the table, the ones that home has
+ * nothing for with their reason. */
+const readyLivePages = () => LIVE_PAGES.map((page) => {
+  const ready = READY.pages[page.id] !== undefined;
+  return { kind: page.id, name: page.name, icon: page.icon, line: page.line, ready, ...(ready ? {} : { why: page.id === "pool" ? "No pool, plants or sprinkler yet" : "Nothing for it yet" }) };
+});
 
 /** As the owners command sorts them: watches by name, then phones, then the
  * Library. Two watches named "Apple Watch" are told apart by their phones. */
 const OWNERS: OwnerSummary[] = [
-  owner({ owner_watch_id: ALEX_WATCH, device_name: "Apple Watch", paired_iphone_name: "Alex's iPhone", paired_iphone_id: ALEX_PHONE, app_version: NEW_APP, screen_size: "208x248" }),
+  owner({ owner_watch_id: ALEX_WATCH, device_name: "Apple Watch", paired_iphone_name: "Alex's iPhone", paired_iphone_id: ALEX_PHONE, app_version: NEW_APP, app_build: NEW_BUILD, screen_size: "208x248" }),
   owner({ owner_watch_id: SAM_WATCH, device_name: "Apple Watch", paired_iphone_name: "Sam's iPhone", paired_iphone_id: SAM_PHONE, screen_size: "187x223" }),
-  owner({ owner_watch_id: ULTRA_WATCH, device_name: "Apple Watch Ultra", paired_iphone_name: "Alex's iPhone", paired_iphone_id: ALEX_PHONE, app_version: NEW_APP, screen_size: "205x251" }),
+  owner({ owner_watch_id: ULTRA_WATCH, device_name: "Apple Watch Ultra", paired_iphone_name: "Alex's iPhone", paired_iphone_id: ALEX_PHONE, app_version: NEW_APP, app_build: NEW_BUILD, screen_size: "205x251" }),
   // Both iPhones run an app with phone pages, so the editor offers them.
-  owner({ owner_watch_id: ALEX_PHONE, device_kind: "iphone", device_name: "Alex's iPhone", app_version: NEW_APP, phone_pages: true }),
+  owner({ owner_watch_id: ALEX_PHONE, device_kind: "iphone", device_name: "Alex's iPhone", app_version: NEW_APP, app_build: NEW_BUILD, phone_pages: true }),
   owner({ owner_watch_id: SAM_PHONE, device_kind: "iphone", device_name: "Sam's iPhone", phone_pages: true }),
   owner({ owner_watch_id: "library", device_kind: "library", device_name: "Library", app_version: null, app_build: null }),
 ];
@@ -1076,6 +1100,7 @@ function buildStates(): Record<string, HassEntityState> {
   [...ids].sort().forEach((id, i) => { states[id] = madeUpState(id, i); });
   for (const extra of EXTRA_STATES) states[extra.entity_id] ??= extra;
   for (const special of [...SPECIAL_STATES, ...SHOW_STATES]) states[special.entity_id] = special;
+  if (withLiveHome) Object.assign(states, Object.fromEntries(Object.entries(READY.states).map(([id, state]) => [id, { ...state, entity_id: id }])), LIVE_STATES);
   // `?many=3000` adds that many more entities, a few of kinds the watch has
   // no tile for, to try the Add tile list on a large home.
   const many = Number(new URLSearchParams(location.search).get("many") ?? 0);
@@ -1185,7 +1210,7 @@ const SCHEMAS: Record<string, { fields: Record<string, FieldType>; optional?: Re
   [`${PAGE_IMAGES}/upload`]: { fields: { data: "str" }, admin: true },
   [`${PAGE_IMAGES}/delete`]: { fields: { image_id: "str" }, admin: true },
   [CMD.readyPage]: {
-    fields: { kind: "str", page_id: "str", name: "str", device_kind: "str", entity_ids: "list" }, optional: { area_id: "str" }, admin: true,
+    fields: { kind: "str", page_id: "str", name: "str", device_kind: "str" }, optional: { area_id: "str", entity_ids: "list", live: "bool" }, admin: true,
   },
   [CMD.readyChoices]: { fields: {}, admin: true },
   [CMD.configEntries]: { fields: { domain: "str" }, admin: true },
@@ -1346,6 +1371,8 @@ function answer(message: Json): unknown {
     case CMD.readyPage: {
       // Three in a row, taller on an iPhone, where the real one looks at what
       // each thing is.
+      const live = readyLive(message as Json);
+      if (live !== undefined) return live;
       const rows = message.device_kind === "watch" ? 3 : 5;
       return {
         page: {
@@ -1360,6 +1387,7 @@ function answer(message: Json): unknown {
     case CMD.readyChoices: {
       return {
         rooms: [],
+        ...(withLiveHome ? { pages: readyLivePages() } : {}),
         speakers: Object.entries(states).filter(([id]) => id.startsWith("media_player.")).slice(0, 14)
           .map(([id, s]) => ({ entity_id: id, name: String(s.attributes?.friendly_name ?? id), on: s.state === "playing" })),
       };
@@ -2220,6 +2248,11 @@ function reset(): void {
   seedVersions();
   states = buildStates();
   registries = withSpecialDevices(homeRegistries(states));
+  if (withLiveHome) {
+    for (const [id, area] of Object.entries(LIVE_HOME.areas ?? {})) registries.areas[id] = { area_id: id, ...area } as (typeof registries.areas)[string];
+    for (const [id, device] of Object.entries(LIVE_HOME.devices ?? {})) registries.devices[id] = { ...device } as (typeof registries.devices)[string];
+    for (const [id, entity] of Object.entries(LIVE_HOME.entities ?? {})) registries.entities[id] = { ...registries.entities[id], ...entity } as (typeof registries.entities)[string];
+  }
   mount();
   applyLayout();
   showSecond();

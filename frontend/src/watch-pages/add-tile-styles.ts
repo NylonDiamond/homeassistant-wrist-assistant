@@ -113,7 +113,7 @@ export const addTileStyles = css`
   .at-floor { margin: 24px 2px 0; padding-bottom: 6px; border-bottom: 1px solid var(--wa-line); font-size: 14px; font-weight: 600; color: var(--wa-ink); }
   .at-floor:first-child { margin-top: 0; }
   .at-floor + .at-room { margin-top: 10px; }
-  .at-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(196px, 100%), 1fr)); gap: 6px; min-width: 0; }
+  .at-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(196px, 100%), 1fr)); grid-auto-flow: row dense; gap: 6px; min-width: 0; }
   .at-rows.wide { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 
   /* A device: its symbol on its color, its name, and a plus or a check. */
@@ -129,9 +129,15 @@ export const addTileStyles = css`
   .at-row-name, .at-row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .at-row-name { font-weight: 500; }
   .at-row-sub { font-size: 11.5px; line-height: 1.3; color: var(--wa-muted); }
-  .at-mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--wa-muted); }
+  .at-mark { position: relative; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--wa-muted); }
   .at-mark > svg.ui-icon { width: 13px; height: 13px; }
   button.at-row:hover .at-mark { color: var(--wa-ink); }
+  /* The plus is a button of its own to a finger: as high as the row. */
+  button.at-row .at-mark::after { content: ""; position: absolute; inset: -12px -9px -12px -11px; border-radius: 10px; }
+  button.at-row .at-mark:hover { background: var(--at-go); color: var(--at-on-go); }
+  /* Its looks are open under it: one frame round the two. */
+  button.at-row.open { border-color: var(--wa-line-strong); background: var(--wa-hover, var(--wa-panel)); }
+  .at-looks { grid-column: 1 / -1; min-width: 0; padding: 10px; border: 1px solid var(--wa-line-strong); border-radius: 14px; background: var(--wa-panel); scroll-margin: 130px 0 12px; }
   /* Added this visit: a check. A click takes it out. */
   button.at-row.on { border-color: color-mix(in srgb, var(--at-green) 45%, var(--wa-line)); background: color-mix(in srgb, var(--at-green) 7%, var(--wa-raised, var(--wa-card))); }
   :is(button.at-row.on, button.at-page.on) .at-mark { background: var(--at-go); color: var(--at-on-go); }
@@ -160,8 +166,11 @@ export const addTileStyles = css`
     gap: 12px 14px; align-content: start; min-width: 0;
   }
   .at-group.n3 { grid-column: span 3; }
+  /* The live tiles of the home are many: as many to a row as fit. */
+  .insp-body .at-group.many { grid-column: 1 / -1; grid-template-columns: repeat(auto-fill, minmax(min(190px, calc(50% - 7px)), 1fr)); }
   .at-group.n1 { grid-column: span 1; grid-template-rows: auto 1fr; }
-  .at-group > :is(.at-sub, .at-links, .at-muted, .at-empty) { grid-column: 1 / -1; }
+  .at-group > :is(.at-sub, .at-links, .at-muted, .at-empty), .at-board > .at-off { grid-column: 1 / -1; }
+  .at-off { margin-top: 12px; }
   .at-group > .at-sub { margin: 18px 2px -2px; }
   /* Layout's two small cards, one over the other beside Go somewhere. */
   .at-stack { display: grid; grid-template-rows: 1fr 1fr; gap: 12px; min-width: 0; max-height: 250px; }
@@ -244,7 +253,7 @@ export const addTileStyles = css`
   button.at-card.done .at-kind-name { color: var(--wa-soft, var(--wa-muted)); }
   .at-kind-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 0 6px; }
   .at-kind-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .at-kind-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; }
+  .at-kind-name { min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; font-weight: 600; line-height: 1.25; }
   .at-onp { flex: none; margin-left: auto; font-size: 11.5px; font-weight: 600; color: var(--at-green); white-space: nowrap; }
   .at-kind-hint { font-size: 12px; line-height: 1.4; color: var(--wa-muted); }
   /* Where a picture cannot be drawn: the kind's symbol on the watch's black. */
@@ -342,7 +351,7 @@ export const addTileStyles = css`
   .pe-sheeted .at-ttl { display: none; }
   .pe-sheeted .at-status { justify-content: flex-start; }
   .pe-sheeted .at-other { scroll-margin-top: 190px; }
-  .pe-sheeted :is(button.at-row, button.at-more) { scroll-margin-top: 200px; }
+  .pe-sheeted :is(button.at-row, button.at-more, button.tl-card, .at-looks) { scroll-margin-top: 200px; }
 
   .at-note { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.4; color: var(--wa-muted); }
   .at-note.err { color: var(--wa-need); }

@@ -3,7 +3,7 @@
 // `ready_page/build`), so the panel's New page and the iPhone's make the same
 // one. Each tile then takes what this panel's own Add tile writes for its
 // entity (`dressReadyPage`), so a kind with keys of its own has them.
-// Contract: app repo docs/ready_made_pages_2026-12.md. The thirteen pages of
+// Contract: app repo docs/ready_made_pages_2026-12.md. The twenty-three pages of
 // live tiles come the same way (`live_pages.py`, capability `live_pages`).
 
 import type { HassLike } from "../ha-api.js";
@@ -74,8 +74,9 @@ export async function fetchReadyPage(hass: Pick<HassLike, "connection">, ask: Re
 }
 
 /** The keys that are the layout's: the tile's place, its short name and icon, what it
- * is under the finger, and a live tile's face, things and options. */
-const LAYOUT_KEYS = ["id", "gridCol", "gridRow", "colSpan", "rowSpan", "customLabel", "icon", "tileControl", "live"] as const;
+ * is under the finger, a live tile's face, things and options, and when it
+ * shows. */
+const LAYOUT_KEYS = ["id", "gridCol", "gridRow", "colSpan", "rowSpan", "customLabel", "icon", "tileControl", "live", "showWhen", "showWhenTemplate"] as const;
 
 /** The page with each entity's tile as Add tile makes it, at the place, with
  * the name and the control the layout gave it. The Music and template tiles

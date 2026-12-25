@@ -228,7 +228,7 @@ describe("the sections on each device", () => {
     expect(watchTileSectionsFor({ entityId: TEMPLATE }, {}, "iphone").slice(0, 2)).toEqual(["special", "icon"]);
     // A tile with no phone key is as before on both devices.
     for (const device of ["watch", "iphone"] as const) {
-      expect(watchTileSectionsFor({ entityId: "siren.desk" }, {}, device)).toEqual(["icon", "text", "border", "action", "visibility", "background"]);
+      expect(watchTileSectionsFor({ entityId: "group.desk" }, {}, device)).toEqual(["icon", "text", "border", "action", "visibility", "background"]);
     }
     // What the tile is under the finger is on both devices, no extra.
     for (const device of ["watch", "iphone"] as const) {

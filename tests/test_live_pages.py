@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 import test_home_map_page_add as base
+from live_home_more_rows import MORE_AREAS, full_home
 from live_home_rows import AREAS, DIM, ENERGY, FLOORS, THINGS, mock_home, thing
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -39,8 +40,8 @@ def lib():
     with base._loaded():
         for name in ("starter_page", "new_tile", "ready_page"):
             base._load(name)
-        tiles, home, pages = (base._load(name) for name in ("live_tiles", "live_home", "live_pages"))
-        yield types.SimpleNamespace(tiles=tiles, home=home, pages=pages, ready=__import__("sys").modules[f"{base._PKG}.ready_page"])
+        tiles, home, _maker, more, pages = (base._load(name) for name in ("live_tiles", "live_home", "live_page_maker", "live_pages_more", "live_pages"))
+        yield types.SimpleNamespace(tiles=tiles, home=home, pages=pages, more=more, ready=__import__("sys").modules[f"{base._PKG}.ready_page"])
 
 
 def _ids():
@@ -98,7 +99,9 @@ def _faults(lib, home, page, kind) -> list[str]:
         held = home.by_id.get(entity_id)
         if held is None and not entity_id.startswith(("live.", "house.")):
             out.append(f"{entity_id} is not in the home")
-        if held is not None and (held.get("hidden") or held.get("entity_category") or held.get("disabled")):
+        # A restart is one for setup to Home Assistant, and runs by a slide.
+        is_restart = _face(lib, home, tile) == "sliderun"
+        if held is not None and not is_restart and (held.get("hidden") or held.get("entity_category") or held.get("disabled")):
             out.append(f"{entity_id} is hidden or for setup")
         face = _face(lib, home, tile)
         if face in ("player", "button"):
@@ -134,7 +137,9 @@ def _faults(lib, home, page, kind) -> list[str]:
                 if other is None or other.get("hidden") or other.get("entity_category"):
                     out.append(f"{face}.{role}: {one} is not to be seen")
         for role in roles.values():
-            if role["needed"] and not live.get("with", {}).get(role["role"]):
+            # The rest a tile finds by itself, so a new one shows on its own.
+            finds = held is not None and home.places(held) or home.places()
+            if role["needed"] and not live.get("with", {}).get(role["role"]) and not lib.tiles.role_found(face, role["role"], finds):
                 out.append(f"{face} lacks {role['role']}")
         options = {option["key"]: option for option in spec["set"]}
         for key, value in live.get("set", {}).items():
@@ -190,7 +195,7 @@ def test_the_table_is_the_panels_byte_for_byte() -> None:
 
 def test_every_page_of_the_table_has_a_layout_and_words(lib) -> None:
     assert list(lib.pages._LAYOUTS) == list(lib.pages._WHY) == list(lib.tiles.PAGES)
-    assert sorted(_NAMES) == sorted(lib.tiles.PAGES)
+    assert sorted(_NAMES) == sorted(list(lib.tiles.PAGES)[: len(_NAMES)]), "the ten after them: test_live_pages_more.py"
     assert not any(dash in words for words in lib.pages._WHY.values() for dash in ("\u2013", "\u2014"))
 
 
@@ -199,8 +204,11 @@ def test_the_rules_of_the_table(lib) -> None:
     assert tiles.has_word("Washer Status", ["washer"]) and not tiles.has_word("Dishwasher", ["washer"])
     outlet = {"id": "switch.a", "name": "A", "device_class": "outlet"}
     assert tiles.first_face(outlet) == "plug"
-    assert tiles.first_face({"id": "switch.a", "name": "A"}) is None
-    assert tiles.first_face({"id": "cover.a", "name": "A", "device_class": "garage"}) == "lock"
+    assert tiles.first_face({"id": "switch.a", "name": "A"}) == "toggle"
+    assert tiles.first_face({"id": "fan.a", "name": "A"}) == "fan" and tiles.first_face({"id": "remote.a", "name": "A"}) is None
+    assert tiles.first_face({"id": "cover.a", "name": "A", "device_class": "garage"}) == "garagedoor"
+    assert tiles.first_face({"id": "cover.a", "name": "A", "device_class": "curtain"}) == "curtain"
+    assert tiles.first_face({"id": "cover.a", "name": "A", "device_class": "awning"}) == "awning"
     assert tiles.first_face({"id": "cover.a", "name": "A"}) == "lock"
     assert tiles.auto_choice("lock", "type", {"id": "cover.a", "name": "A"}) == "gate"
     # The entity's own face, and a default, are not written.
@@ -216,15 +224,15 @@ def test_the_rules_of_the_table(lib) -> None:
 @pytest.mark.parametrize(
     ("version", "build", "platform", "kind", "said", "live"),
     [
-        ("3.3", "5", None, "watch", None, True), ("3.3.0", "12", "ios", "iphone", None, True),
+        ("3.3", "6", None, "watch", None, True), ("3.3.0", "12", "ios", "iphone", None, True),
         ("4.0.1", "1", None, "iphone", None, True), ("3.3.1", None, None, "iphone", None, True),
         # Builds of 3.3.0 without live tiles are out: the build tells them apart.
-        ("3.3.0", "4", "ios", "iphone", None, False), ("3.3", None, None, "watch", None, False), ("3.3", "beta", None, "watch", None, False),
+        ("3.3.0", "5", "ios", "iphone", None, False), ("3.3", None, None, "watch", None, False), ("3.3", "beta", None, "watch", None, False),
         ("3.2.9", "99", None, "watch", None, False), (None, "9", None, "watch", None, False), ("", None, None, "iphone", None, False),
         ("9.9", "9", "android", "iphone", None, False), ("0.2.0", "9", "wearos", "watch", None, False),
         # What an app says of itself wins.
         ("0.2.0", "1", "android", "iphone", True, True), ("3.3.0", "4", "ios", "iphone", True, True),
-        ("3.3.0", "9", "ios", "iphone", False, False), ("3.3", "5", None, "watch", "yes", True),
+        ("3.3.0", "9", "ios", "iphone", False, False), ("3.3", "6", None, "watch", "yes", True),
     ],
 )
 def test_which_apps_draw_live_tiles(lib, version, build, platform, kind, said, live) -> None:
@@ -423,7 +431,7 @@ def test_a_room_page_is_live_only_for_a_device_that_draws_it(lib, monkeypatch) -
     hass.async_add_executor_job = job
     choices = asyncio.run(lib.ready.async_ready_choices(hass))
     assert len(loop) == 1, "laid out beside the event loop"
-    assert all(page["ready"] for page in choices["pages"]) and choices["rooms"]
+    assert all(page["ready"] for page in choices["pages"] if page["kind"] in _NAMES) and choices["rooms"]
     # Energy that is not there yet, as in the first moments of a start.
     hass.data = {}
     with pytest.raises(lib.ready.ReadyPageError) as err:
@@ -437,7 +445,8 @@ def test_a_room_page_is_live_only_for_a_device_that_draws_it(lib, monkeypatch) -
 def test_which_pages_a_home_can_fill_and_what_is_asked(lib) -> None:
     pages = {page["kind"]: page for page in lib.pages.page_choices(_home(lib))}
     assert list(pages) == list(lib.tiles.PAGES)
-    assert all(page["ready"] and "why" not in page for page in pages.values())
+    assert all(pages[kind]["ready"] and "why" not in pages[kind] for kind in _NAMES)
+    assert all(page["ready"] != ("why" in page) for page in pages.values())
     assert pages["tv"]["ask"] == {
         "what": "tv", "words": "Which TV", "send": "entity_ids",
         "options": [
@@ -445,7 +454,7 @@ def test_which_pages_a_home_can_fill_and_what_is_asked(lib) -> None:
             {"id": "media_player.bedroom_tv", "name": "Bedroom TV"},
         ],
     }
-    assert [kind for kind, page in pages.items() if "ask" in page] == ["tv"], "one of a kind is not asked about"
+    assert [kind for kind, page in pages.items() if "ask" in page] == ["tv", "office", "guests"], "one of a kind is not asked about"
     empty = lib.pages.page_choices(_of(lib))
     assert not any(page["ready"] for page in empty) and all(page["why"] for page in empty)
     assert next(page for page in empty if page["kind"] == "security")["why"] == "No locks or door sensors yet"
@@ -471,7 +480,7 @@ def test_two_bedrooms_are_asked_about_the_main_one_first(lib) -> None:
 def _check_every_page(lib, home) -> dict[tuple[str, str], dict[str, Any]]:
     ready = {page["kind"]: page["ready"] for page in lib.pages.page_choices(home)}
     out = {}
-    for name in _NAMES:
+    for name in lib.tiles.PAGES:
         for kind in KINDS:
             page = _page(lib, home, name, kind)
             assert _faults(lib, home, page, kind) == [], (name, kind)
@@ -498,7 +507,7 @@ def test_a_small_home(lib) -> None:
     )
     pages = _check_every_page(lib, home)
     ready = [page["kind"] for page in lib.pages.page_choices(home) if page["ready"]]
-    assert ready == ["home", "security", "night", "lights", "morning"]
+    assert ready == ["home", "security", "night", "lights", "morning", "now", "office", "guests", "away"]
     # The weather and the map side by side, then two rooms as wide as the page.
     assert [_place(tile) for tile in pages["home", "iphone"]["items"][:4]] == [
         (0, 0, 6, 4), (6, 0, 6, 4), (0, 4, 12, 5), (0, 9, 12, 5),
@@ -708,8 +717,12 @@ def test_a_home_with_odd_data(lib) -> None:
 
 
 def test_the_fixture_is_what_this_code_makes(lib) -> None:
-    rows, states = mock_home()
+    """The thirteen from the first mocks' house, the ten after them from the
+    second's, which is that one with more in it. The states and the choices
+    are the second's."""
     home = _home(lib)
+    rows, states = full_home()
+    more = _home(lib, rows, states, MORE_AREAS)
     make = _ids()
     given: dict[str, Any] = {
         "states": {
@@ -722,9 +735,10 @@ def test_the_fixture_is_what_this_code_makes(lib) -> None:
             }
             for row in rows
         },
-        "choices": lib.pages.page_choices(home),
+        "choices": lib.pages.page_choices(more),
         "pages": {
-            name: {kind: lib.pages.live_page(home, name, make(), make, kind) for kind in KINDS} for name in lib.tiles.PAGES
+            name: {kind: lib.pages.live_page(home if name in _NAMES else more, name, make(), make, kind) for kind in KINDS}
+            for name in lib.tiles.PAGES
         },
         "rooms": {
             area["id"]: {

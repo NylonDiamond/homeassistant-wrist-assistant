@@ -44,6 +44,11 @@ def row(e: Editor, entity: str):
     return found
 
 
+def plus(e: Editor, entity: str) -> None:
+    """The plus of a row adds its first look at once; the row opens them all."""
+    row(e, entity).locator(".at-mark").click()
+
+
 def middle(b: dict) -> tuple[float, float]:
     return b["x"] + b["w"] / 2, b["y"] + b["h"] / 2
 
@@ -58,7 +63,7 @@ def adding(e: Editor) -> None:
         e.wait(300)
         e.shot("add hover")
     with e.one_step("a click on a device"):
-        row(e, DESK).click()
+        plus(e, DESK)
         e.wait()
         if DESK not in e.entities() and e.there(".pe-stage-toast button"):
             e.say("full" in e.toast(), f"adding said {e.toast()!r}")
@@ -80,17 +85,75 @@ def adding(e: Editor) -> None:
     phone = e.js("w.ed().stacked")
     # A finger scrolls the list on a phone, so nothing is dragged from it.
     with e.one_step("a device dragged in"):
-        row(e, DOOR).click() if phone else e.drag((b["x"] + 60, b["y"] + b["height"] / 2), (t["x"] + t["w"] / 2, t["y"] + 2), shot="drag in")
+        plus(e, DOOR) if phone else e.drag((b["x"] + 60, b["y"] + b["height"] / 2), (t["x"] + t["w"] / 2, t["y"] + 2), shot="drag in")
     e.say(DOOR in e.entities(), "the door is not on the page")
     e.check("dragged in")
     with e.one_step("a second click takes it out"):
-        row(e, DOOR).click()
+        plus(e, DOOR)
         e.wait()
     e.say(DOOR not in e.entities(), "the door is still on the page")
     close_add(e)
     e.check("three devices")
     e.undo_all()
     e.say(e.stored() == page, "undo of the adds is not the first page")
+
+
+def picking(e: Editor) -> None:
+    """A device by one of its looks, then the tile in another one."""
+    page = e.stored()
+    open_add(e)
+    with e.quiet("opening a device's looks"):
+        row(e, DESK).click()
+        e.wait(500)
+        e.shot("looks")
+    cards = e.page.locator("wa-page-editor .at-looks .tl-card")
+    keys = [cards.nth(i).get_attribute("data-look") for i in range(cards.count())]
+    e.say(keys[0] == "light" and keys[-2:] == ["plain:button", "plain:slider"], f"the looks are {keys}")
+    wide = e.js("[...w.r().querySelectorAll('.at-looks')].some((el) => el.scrollWidth > el.clientWidth + 1)")
+    e.say(not wide, "the looks scroll sideways")
+    look = "wa-page-editor .at-looks .tl-card[data-look='lamp']"
+    with e.one_step("a click on a look"):
+        e.page.locator(look).click()
+        e.wait()
+        if DESK not in e.entities() and e.there(".pe-stage-toast button"):
+            e.at(".pe-stage-toast button").click()
+            e.wait()
+    face = "w.page().items.find((t) => t.entityId === a)?.live?.face"
+    e.say(e.js(face, DESK) == "lamp", f"the desk lamp is a {e.js(face, DESK)}")
+    e.check("added by its look")
+    with e.one_step("a second click on the look"):
+        e.page.locator(look).click()
+        e.wait()
+    e.say(DESK not in e.entities(), "the desk lamp is still on the page")
+    # The keys: down to the device, Enter opens it, Enter again adds the first look.
+    e.at(".at-box input").click()
+    e.key("Escape")
+    e.wait()
+    e.say(not e.there(".at-looks"), "Escape did not shut the looks")
+    e.key("ArrowDown")
+    e.key("Enter")
+    e.wait(500)
+    e.say(e.there(".at-looks .tl-card.hl"), "Enter did not go to the first look")
+    with e.one_step("Enter on a look"):
+        e.key("Enter")
+        e.wait()
+    e.say(DESK in e.entities(), "Enter on a look added nothing")
+    close_add(e)
+    e.pick(SOFA)
+    e.wait(400)
+    levels = e.at(".lv-looks .tl-card[data-look=lightlevels]")
+    levels.scroll_into_view_if_needed()
+    e.shot("works as")
+    with e.one_step("another look for a tile"):
+        levels.click()
+        e.wait(500)
+        if e.js(face, SOFA) != "lightlevels" and e.there(".pe-stage-toast button"):
+            e.at(".pe-stage-toast button").click()
+            e.wait()
+    e.say(e.js(face, SOFA) == "lightlevels", f"the sofa lamp is a {e.js(face, SOFA)}. {e.toast()}")
+    e.check("another look")
+    e.undo_all()
+    e.say(e.stored() == page, "undo of the looks is not the first page")
 
 
 def twice(e: Editor) -> None:
@@ -105,7 +168,7 @@ def twice(e: Editor) -> None:
         e.shot("on this page")
     e.say("On this page" in row(e, SOFA).inner_text(), "the row does not say it is on the page")
     with e.one_step("a second tile of a device"):
-        row(e, SOFA).click()
+        plus(e, SOFA)
         e.wait()
         if ids() == first and e.there(".pe-stage-toast button"):
             e.at(".pe-stage-toast button").click()
@@ -116,7 +179,7 @@ def twice(e: Editor) -> None:
     e.at(".at-box input").fill("")
     e.wait()
     e.shot("the list with one twice")
-    row(e, SOFA).click()
+    plus(e, SOFA)
     e.wait()
     e.say(ids() == first, "a second click did not take out just the new tile")
     e.check("taken out", shot=False)
@@ -738,11 +801,16 @@ def add_all(e: Editor) -> None:
         with e.quiet("pointing at Add all"):
             button.hover()
             e.wait(600)
-            e.say(p.locator("wa-page-editor .pe-tile.maybe").count() > 1, "pointing at Add all shows nothing")
+            scrolls = not e.js("w.ed().moves.movePage(w.page()).one")
+            e.say(not scrolls or p.locator("wa-page-editor .pe-tile.maybe").count() > 1, "pointing at Add all shows nothing")
             e.shot("add all hover")
     with e.one_step("Add all in a room"):
         button.click()
         e.wait(500)
+        # A page of one screen has no room for a whole room of live tiles.
+        if len(e.entities()) == count and e.there(".pe-stage-toast button"):
+            e.at(".pe-stage-toast button").click()
+            e.wait(500)
     e.check("a room added")
     added = len(e.entities()) - count
     e.say(added > 1, f"Add all added {added}")
@@ -896,7 +964,7 @@ def open_sheet(e: Editor) -> None:
         e.wait(450)
 
 
-WALKS = [adding, twice, moving, pulling, several, page_bar, looks, parts, slider_edge, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page, new_page_rows, versions, versions_board, add_all, gone, to_page]
+WALKS = [adding, picking, twice, moving, pulling, several, page_bar, looks, parts, slider_edge, levels, keyboard, saving, clashing, copying, old_features, special_tiles, auto_page, new_page, new_page_rows, versions, versions_board, add_all, gone, to_page]
 # The walks that open another page than Lounge, or the Pages tab.
 OPENS = {"special_tiles": {"iphone": "page=iPhone extras", "watch": "page=Special tiles"}, "auto_page": {"watch": "page=Openings"}, "new_page": {"iphone": "board"}, "new_page_rows": {"iphone": "board"}, "versions_board": {"iphone": "board"}}
 SEES = {"new_page": "wa-all-pages button", "new_page_rows": "wa-all-pages button", "versions_board": "wa-all-pages button", "auto_page": "wa-page-editor .pe-canvas"}

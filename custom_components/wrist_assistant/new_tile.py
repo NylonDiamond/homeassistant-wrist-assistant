@@ -337,7 +337,11 @@ def make_tiles(
                 tile,
                 _entity(hass, entity_id),
                 live,
-                [_entity(hass, other) for other in beside if other != entity_id],
+                [
+                    _entity(hass, other) | _registry_says(registry.async_get(other))
+                    for other in beside
+                    if other != entity_id
+                ],
             )
         tiles.append(tile)
     for one in faces or []:
@@ -362,6 +366,17 @@ def _entity(hass: Any, entity_id: str) -> dict[str, Any]:
     if found is None:
         return {"entity_id": entity_id}
     return {"entity_id": entity_id, "state": found.state, "attributes": found.attributes}
+
+
+def _registry_says(entry: Any) -> dict[str, Any]:
+    """Whether a person sees the entity, as ``live_tiles`` asks it: a power
+    meter that somebody hid makes no plug."""
+    category = getattr(entry, "entity_category", None)
+    return {
+        "hidden": getattr(entry, "hidden_by", None) is not None,
+        "disabled": getattr(entry, "disabled_by", None) is not None,
+        "entity_category": getattr(category, "value", category),
+    }
 
 
 def _area(hass: Any, area_id: Any) -> dict[str, str] | None:

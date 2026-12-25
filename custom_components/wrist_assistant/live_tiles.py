@@ -13,8 +13,9 @@ fills a role (:func:`role_found`, :func:`found_roles`), what a new tile stores
 (:func:`live_fields`), the face a stored tile has (:func:`tile_face`,
 :func:`tile_faces`), whether
 a size holds it (:func:`size_fits`), which apps draw them (:func:`draws_live`),
-and the pages a tile opens (:func:`opens_pages`, :func:`rename_pages`,
-:func:`drop_page`). The cases of ``frontend/test/fixtures-pages/live`` hold the
+the pages a tile opens (:func:`opens_pages`, :func:`rename_pages`,
+:func:`drop_page`), and a tile or a page without its passwords, for whatever
+leaves the home (:func:`strip_secrets`, :func:`without_secrets`). The cases of ``frontend/test/fixtures-pages/live`` hold the
 two together.
 
 A face is its id, a key of :data:`FACES`. An entity is a mapping, a registry
@@ -44,6 +45,10 @@ LIVE_KEY: str = TABLE["key"]
 ID_PREFIX: str = TABLE["idPrefix"]
 LIVE_KIND: str = ID_PREFIX.rstrip(".")
 FACES: dict[str, dict[str, Any]] = {face["id"]: face for face in TABLE["faces"]}
+# The options that hold a password (``secret``), of any face.
+_SECRETS: frozenset[str] = frozenset(
+    option["key"] for face in TABLE["faces"] for option in face["set"] if option.get("secret")
+)
 PAGES: dict[str, dict[str, Any]] = {page["id"]: page for page in TABLE["pages"]}
 OUTSIDE_WORDS: tuple[str, ...] = tuple(TABLE["outsideWords"])
 
@@ -53,7 +58,7 @@ MIN_APP_VERSION: dict[str, tuple[int, int, int]] = {"ios": (3, 3, 0), "watchos":
 # And the first build of exactly that version: builds of 3.3.0 without live
 # tiles are out. Build numbers start again with each version, so a later
 # version passes on its own.
-MIN_APP_BUILD = 5
+MIN_APP_BUILD = 6
 
 # The domains whose entities are told apart by their device class.
 _CLASSED = frozenset({"sensor", "binary_sensor", "cover", "media_player", "event"})
@@ -213,6 +218,17 @@ def _score(role: Mapping[str, Any], row: Mapping[str, Any]) -> int:
     return (2 if word else 0) + (1 if classed else 0)
 
 
+def _shows(role: Mapping[str, Any], row: Mapping[str, Any], place: str) -> bool:
+    """Whether an entity may fill a role by itself: nothing hidden or turned
+    off, and only a role with ``all`` (batteries, updates) takes what is for
+    setup or for diagnostics. A diagnostic sensor is of use on its own device
+    too. A row that does not say is taken."""
+    if row.get("hidden") or row.get("disabled"):
+        return False
+    category = row.get("entity_category")
+    return bool(role.get("all")) or category != "config" and (place == "device" or category != "diagnostic")
+
+
 def role_found(face: str, role: str, places: Mapping[str, Sequence[Mapping[str, Any]]]) -> list[str]:
     """What fills the role when the tile says nothing (``reads.find``)."""
     spec = _role(face, role)
@@ -221,7 +237,7 @@ def role_found(face: str, role: str, places: Mapping[str, Sequence[Mapping[str, 
             # Among equals of a role of one the earlier domain wins.
             (-score, 0 if spec["many"] else spec["domains"].index(domain_of(_id(row))), name_text(row).casefold(), _id(row))
             for row in places.get(place, ())
-            if (score := _score(spec, row))
+            if _shows(spec, row, place) and (score := _score(spec, row))
         ]
         if fits:
             fits.sort()
@@ -243,7 +259,8 @@ def found_roles(row: Mapping[str, Any], beside: Iterable[Mapping[str, Any]]) -> 
     return {
         role
         for face, role in asked
-        if "device" in (spec := _role(face, role))["find"] and any(_score(spec, other) > 0 for other in others)
+        if "device" in (spec := _role(face, role))["find"]
+        and any(_shows(spec, other, "device") and _score(spec, other) > 0 for other in others)
     }
 
 
@@ -339,6 +356,37 @@ def tile_faces(tile: Mapping[str, Any]) -> list[str]:
         for face, spec in FACES.items()
         if any(fit.get("first") and kind in fit.get("domains", ()) for fit in spec["fits"])
     ]
+
+
+# ── what stays in the home ─────────────────────────────────────────────────
+
+
+def strip_secrets(tile: Mapping[str, Any]) -> dict[str, Any]:
+    """A copy of a tile without its passwords (an option with ``secret``),
+    and without a ``set`` or ``live`` that is empty then. An option left over
+    from another face goes too. Copies between the devices of one home keep
+    them; anything that leaves the home does not."""
+    held = tile.get(LIVE_KEY)
+    options = held.get("set") if isinstance(held, Mapping) else None
+    if not isinstance(options, Mapping) or _SECRETS.isdisjoint(options):
+        return dict(tile)
+    live = {**held, "set": {key: value for key, value in options.items() if key not in _SECRETS}}
+    if not live["set"]:
+        del live["set"]
+    out = {**tile, LIVE_KEY: live}
+    if not live:
+        del out[LIVE_KEY]
+    return out
+
+
+def without_secrets(value: Any) -> Any:
+    """A copy of a page, a document of pages or whatever holds them, with
+    every tile as :func:`strip_secrets` leaves it."""
+    if isinstance(value, Mapping):
+        return {key: without_secrets(one) for key, one in strip_secrets(value).items()}
+    if isinstance(value, list | tuple):
+        return [without_secrets(one) for one in value]
+    return value
 
 
 # ── the pages a tile opens ─────────────────────────────────────────────────

@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from .snapshot_crop_store import SnapshotCropStore
     from .snapshot_stream_store import SnapshotStreamStore
     from .tell_me_when import TellMeWhen
+    from .tile_marks import TileMarks
     from .wa_pair_requests import PairOfferStore, PairRequestStore
     from .wa_stream_tokens import BatchSnapshotTokenStore, StreamTokenStore
     from .watch_config_store import WatchConfigStore
@@ -121,6 +122,9 @@ class WristAssistantData:
     timed_actions: Any = field(default=None)
     # The lights' saved looks (light_favorites.py). None until setup loads them.
     light_favorites: Any = field(default=None)
+    # The counts and "done" marks of tiles (tile_marks.py). None until setup
+    # loads them.
+    tile_marks: TileMarks | None = field(default=None)
     # Tell me when (tell_me_when.py): every person's alerts. None until setup
     # loads them.
     tell_me_when: TellMeWhen | None = field(default=None)
@@ -194,6 +198,10 @@ PARTS_STORAGE_VERSION = 1
 # the first save, like the parts.
 LOOKS_STORAGE_KEY = "wrist_assistant.looks"
 LOOKS_STORAGE_VERSION = 1
+# The counts and "done" marks of tiles that no entity holds (tile_marks.py).
+# Written on the first one set.
+TILE_MARKS_STORAGE_KEY = "wrist_assistant.tile_marks"
+TILE_MARKS_STORAGE_VERSION = 1
 # Earlier versions of the library's pages (page_versions.py). Written on the
 # first change of a page.
 PAGE_VERSIONS_STORAGE_KEY = "wrist_assistant.page_versions"
@@ -593,11 +601,16 @@ LIVE_TILES_CAPABILITY = "live_tiles"
 # room for a big home's; `routine_run` takes as many (`MAX_RULES` in house.py).
 LIVE_MAX_BYTES = 32 * 1024
 LIVE_MAX_LIST = 500
+# And this many characters in one of its texts: a name, a password, a mark. The
+# table's own limits (30, 32, 63) are the editor's, counted as a person counts
+# letters, so this one leaves room.
+LIVE_MAX_TEXT = 500
 # What the integration advertises once a delta poll takes `whole_entities`
 # (api.py): the entities of live tiles, sent with every attribute rather than
 # the slim set.
 WHOLE_ENTITIES_CAPABILITY = "whole_entities"
-# The thirteen ready-made pages of live tiles (live_pages.py, app repo
+# The twenty-three ready-made pages of live tiles (live_pages.py and
+# live_pages_more.py, app repo
 # docs/live_tiles_plan_2026-12.md): `pages` in ready_page_choices, their
 # kinds in ready_page_add and page_create's `ready`, and a room page made of
 # live tiles for a device whose app draws them.
@@ -837,6 +850,10 @@ LIVE_WATTS_CAPABILITY = "live_watts"
 # Energy settings (energy_settings.py): the signed `energy_get` op, what the
 # person set up under Energy, for the energy tiles.
 ENERGY_SETTINGS_CAPABILITY = "energy_settings"
+# Tile marks (tile_marks.py, app repo docs/more_tiles_plan_2026-12.md): the
+# signed `tile_mark_get` and `tile_mark_set` ops, a count or a "done" that no
+# entity holds. The apps count on a tile only when they see this.
+TILE_MARKS_CAPABILITY = "tile_marks"
 # Comfort (comfort.py, app repo docs/comfort_chart_plan_2026-12.md): the
 # signed `comfort_get` (a thermostat's chart, how long to the set point, the
 # outside temperature and an open door while it heats), `comfort_pause`,

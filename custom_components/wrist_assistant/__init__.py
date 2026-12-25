@@ -107,6 +107,7 @@ from .const import (
     LIGHT_FAVORITES_CAPABILITY,
     MEDIA_FAVORITES_CAPABILITY,
     TELL_ME_WHEN_CAPABILITY,
+    TILE_MARKS_CAPABILITY,
     TILE_PHOTO_EDIT_CAPABILITY,
     TILE_PHOTO_LIST_CAPABILITY,
     TILE_PHOTOS_CAPABILITY,
@@ -177,6 +178,7 @@ from .live_activities import HassHooks as LiveActivitiesHooks
 from .live_activities import LiveActivities
 from .live_watts import LiveWatts
 from .looks_store import LooksStore
+from .tile_marks import TileMarks
 from .comfort import Comfort
 from .vacuum_view import VacuumView
 from .wa_pair_requests import PairOfferStore, PairRequestStore
@@ -1502,6 +1504,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.register_capability(LIVE_WATTS_CAPABILITY)
     # Energy settings (energy_settings.py): read when a device asks.
     coordinator.register_capability(ENERGY_SETTINGS_CAPABILITY)
+    # Tile marks (tile_marks.py): counts and "done" marks no entity holds.
+    tile_marks = TileMarks(hass)
+    await tile_marks.async_load()
+    coordinator.register_capability(TILE_MARKS_CAPABILITY)
     # Comfort (comfort.py): a thermostat's chart and its open door warning.
     # A paused thermostat goes back on when its door closes, so the pauses
     # are loaded and watched from setup on.
@@ -1643,6 +1649,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         coordinator.register_capability("camera_webrtc")
     runtime_data.timed_actions = timed_actions
     runtime_data.light_favorites = light_favorites
+    runtime_data.tile_marks = tile_marks
     runtime_data.tell_me_when = tell_me_when
     runtime_data.activity_contexts = activity_contexts
     runtime_data.doorbells = doorbells
@@ -2009,6 +2016,7 @@ _DEBOUNCED_STORES = (
     "watch_logs_store",
     "parts_store",
     "looks_store",
+    "tile_marks",
     "card_preview_store",
     "snapshot_crop_store",
     "snapshot_stream_store",

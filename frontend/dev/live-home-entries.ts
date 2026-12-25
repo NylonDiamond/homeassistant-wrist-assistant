@@ -2,4 +2,6 @@
 
 import type { Row } from "./live-home.js";
 
-export const ENTRIES_ROWS: readonly Row[] = [];
+export const ENTRIES_ROWS: readonly Row[] = [
+  ["lock.shed", "locked", "Shed", {}, "garage"],
+];

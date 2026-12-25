@@ -489,15 +489,18 @@ export interface WatchEntityAdd {
   picker?: string;
   /** The entity's state, present only when Home Assistant has the entity. */
   state?: string;
-  attributes?: { device_class?: unknown };
+  attributes?: { device_class?: unknown } & Readonly<Record<string, unknown>>;
   /** A `media_player` that stands in for a TV remote: `device_class` `tv`
    * and no `remote.` entity with the same object id. */
   tvRemote?: boolean;
   /** For a `remote.`: every entity id on its device, in registry order. */
   deviceEntityIds?: readonly string[];
   /** Start as its live tile, when its kind has one, at the size that has on
-   * this device. `found`: the roles its own device fills (`liveFoundRoles`). */
-  live?: { device: LiveDevice; found?: readonly string[] };
+   * this device. `found`: the roles its own device fills (`liveFoundRoles`).
+   * `face`: the one a person picked by its look, not the first. */
+  live?: { device: LiveDevice; found?: readonly string[]; face?: string };
+  /** What a plain tile is under the finger (`tileControl`), when not a button. */
+  control?: string;
 }
 
 /** Swift's `Double(text)`: a decimal or hex floating point number, `inf`,
@@ -632,6 +635,10 @@ export interface WatchHassView {
   entities?: Readonly<Record<string, { device_id?: string | null } | undefined>>;
 }
 
+/** The attributes a new tile goes by: its icon and color by the class, and its
+ * first live tile by all of them. */
+const ADD_ATTRIBUTES = ["device_class", "has_date", "has_time", "supported_color_modes", "supported_features", "unit_of_measurement"] as const;
+
 /**
  * The builder's input for an entity, from `hass`: the friendly name (a
  * `friendly_name` that is empty or equals the entity id counts as none), the
@@ -649,7 +656,7 @@ export function watchEntityAddFromHass(hass: WatchHassView, entityId: string, pi
   if (picker !== undefined) add.picker = picker;
   if (entity !== undefined) {
     add.state = typeof entity.state === "string" ? entity.state : "";
-    add.attributes = typeof attributes?.device_class === "string" ? { device_class: attributes.device_class } : {};
+    add.attributes = Object.fromEntries(ADD_ATTRIBUTES.flatMap((key) => (attributes === undefined || attributes[key] === undefined || (key === "device_class" && typeof attributes[key] !== "string") ? [] : [[key, attributes[key]]])));
   }
   const domain = tileKind(entityId);
   if (
@@ -741,7 +748,7 @@ export function newWatchEntityTile(
   }
   const appExtras = own(APP_ENTITY_EXTRAS, domain);
   if (appExtras !== undefined) Object.assign(fields, structuredClone(appExtras));
-  return freshTile({ ...fields, ...liveStart(add) });
+  return freshTile({ ...fields, ...(add.control === undefined ? {} : { tileControl: add.control }), ...liveStart(add) });
 }
 
 /** What makes a new tile of an entity its live tile: nothing when its kind has
@@ -751,7 +758,7 @@ export function newWatchEntityTile(
 function liveStart(add: WatchEntityAdd): JsonObject {
   if (add.live === undefined) return {};
   const entity: LiveEntity = { entity_id: add.entityId, ...(add.state === undefined ? {} : { state: add.state }), attributes: { ...add.attributes } };
-  const face = liveFirstFace(entity, add.live.found);
+  const face = add.live.face === undefined ? liveFirstFace(entity, add.live.found) : liveFace(add.live.face);
   if (face === undefined) return {};
   return { ...liveSized(face, add.live.device), ...(liveFirstFace(entity) === face ? {} : { [LIVE_KEY]: { face: face.id } }) };
 }

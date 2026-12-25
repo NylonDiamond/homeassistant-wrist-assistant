@@ -4,11 +4,12 @@
 //
 // At its top, which stays in view, the search, what this visit added with Undo,
 // and Done. Under it the home's devices by room (`add-tile-devices.ts`), then
-// "Other tiles": every kind that is no device, each a card with a picture of
+// "Other tiles": every kind that is no device (the live tiles for the whole
+// home, a room, a day or a thing first), each a card with a picture of
 // the tile it adds, drawn by the stage's own tile face from a small page of its
 // own (`add-tile-samples.ts`). They stand in groups named for what a tile is
 // for: Go somewhere (go to page, peek page, status page) with Layout beside it
-// (spacer, header) as two small cards, For the whole house (Leaving, Hush,
+// (spacer, header) as two small cards, House buttons (Leaving, Hush,
 // Lock Up, Home Check), Do something (Assist, Speak, HTTP action, Point
 // control) and Show something (Music, Template, the Home map kinds once the
 // home has a map with a floor, Designer). Last, on an iPhone's page, the kinds
@@ -63,7 +64,7 @@ import {
   watchPhoneGroupTitle,
   watchPhoneLandsText,
 } from "./add-tile-list.js";
-import { addDevices, renderAddSearch } from "./add-tile-devices.js";
+import { addDevices, closeLooks, renderAddSearch } from "./add-tile-devices.js";
 import { watchPageRoom } from "./add-tile-rooms.js";
 import { type WatchAddOpens, type WatchAddSample, watchAddSample } from "./add-tile-samples.js";
 import {
@@ -101,7 +102,7 @@ import {
   watchNoPhoneLibraryText,
 } from "./catalog.js";
 import { type AddTileHost, hostDevice, hostDeviceNoun, watchLinkDocument } from "./editor-host.js";
-import { type LiveCar, liveOffers } from "./live-home.js";
+import { type LiveCar, liveAsksRoom, liveOffers } from "./live-home.js";
 import { type LiveFace, isLiveEntityId, isLiveTile, readLive } from "./live-tiles.js";
 import { type HomeMapFloor, homeMapFloorName } from "../home-map/model.js";
 import { WATCH_HOME_MAP_ADD_WORDS, watchHomeMapAddFloors, watchHomeMapAddedText } from "./home-map-tile.js";
@@ -119,7 +120,7 @@ import {
   watchPageName,
   watchPageTiles,
 } from "./model.js";
-import { type WatchPagePreviewInput, renderWatchTileFace } from "./preview.js";
+import { drawTileSample } from "./tile-look-cards.js";
 import { type WatchTileAdd, WATCH_TILE_APP, watchAddEntityId, watchAddRefusal, watchLinkTargetPages } from "./tile-new.js";
 
 export { detectNewCameraRatio } from "./add-tile-devices.js";
@@ -361,9 +362,6 @@ const ROOM = {
   phone: { width: 58, height: 96 },
 } as const;
 
-/** No picture draws a tile larger than this many pixels a point. */
-const PICTURE_MAX_SCALE = 2.6;
-
 /** A card's own colour, which lights its picture from above: the colour of
  * the tile it adds, else a quiet grey. */
 const CARD_TINT = "#8E8E93";
@@ -407,36 +405,6 @@ function sampleOf(
   return sample;
 }
 
-/** The sample's tiles as the stage's tile face draws them, fitted in
- * `room`. Undefined when the editor gives no frame for it. */
-function drawSample(host: AddTileViewHost, sample: WatchAddSample, room: { width: number; height: number }): TemplateResult | undefined {
-  const frame = host.pictureFrame?.(sample.page);
-  const tiles = frame?.layout.tiles ?? [];
-  if (frame === undefined || tiles.length === 0) return undefined;
-  const left = Math.min(...tiles.map((t) => t.x));
-  const top = Math.min(...tiles.map((t) => t.y));
-  const width = Math.max(...tiles.map((t) => t.x + t.width)) - left;
-  const height = Math.max(...tiles.map((t) => t.y + t.height)) - top;
-  if (!(width > 0 && height > 0)) return undefined;
-  const s = Math.min(room.width / width, room.height / height, PICTURE_MAX_SCALE);
-  const base: WatchPagePreviewInput = { ...frame.input(s), kindOnly: true };
-  const made = Object.keys(sample.states);
-  // The made up things go over the home's own, and are drawn as given
-  // whatever state the previews hold.
-  const input: WatchPagePreviewInput = made.length === 0 && sample.templates.size === 0 && sample.pages.length === 0 ? base : {
-    ...base,
-    pages: [...base.pages, ...sample.pages],
-    states: { ...base.states, ...sample.states },
-    testedIds: new Set([...(base.testedIds ?? []), ...made]),
-    templates: new Map([...(base.templates ?? []), ...sample.templates]),
-  };
-  const px = (v: number) => Math.round(v * s * 100) / 100;
-  return html`<span class="at-pic" style=${`width:${px(width)}px;height:${px(height)}px`}>${tiles.map((t) => html`<span
-    class="at-pic-tile ${sample.outline === true && t.tile.id === sample.tile.id ? "outline" : ""}"
-    style=${`left:${px(t.x - left)}px;top:${px(t.y - top)}px;width:${px(t.width)}px;height:${px(t.height)}px`}>${
-      renderWatchTileFace(t.tile, { width: t.width, height: t.height }, input, frame.layout.unit)}</span>`)}</span>`;
-}
-
 /** What a link opens, drawn small: a page of tiles, a page that slides up
  * over this one, or a list of things with their states. */
 function opensArt(opens: WatchAddOpens): TemplateResult {
@@ -453,7 +421,7 @@ function opensArt(opens: WatchAddOpens): TemplateResult {
  * Undefined when there is none to draw. */
 function pictureOf(host: AddTileViewHost, sample: WatchAddSample | undefined, mini: boolean): TemplateResult | undefined {
   if (sample === undefined) return undefined;
-  const tile = drawSample(host, sample, mini ? ROOM.mini : sample.frame === "phone" ? ROOM.phone : sample.opens !== undefined ? ROOM.opens : ROOM.card);
+  const tile = drawTileSample(host.pictureFrame, sample, mini ? ROOM.mini : sample.frame === "phone" ? ROOM.phone : sample.opens !== undefined ? ROOM.opens : ROOM.card);
   if (tile === undefined) return undefined;
   if (sample.frame === "phone" && !mini) return html`<span class="at-phone">${tile}</span>`;
   return sample.opens === undefined ? tile : html`<span class="at-go">${tile}<i class="at-arr"></i>${opensArt(sample.opens)}</span>`;
@@ -600,11 +568,16 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
     host.selectTile(undefined);
     host.close();
   };
-  // Escape empties the search, then shuts an open list, then ends the view. A
+  // Escape shuts the looks that are open, empties the search, then shuts an
+  // open list, then ends the view. A
   // tile held over the page is the editor's to let go of.
   const onEscape = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || e.isComposing || host.busy) return;
     e.preventDefault();
+    if (view.open !== undefined) {
+      closeLooks(host, view);
+      return;
+    }
     if (view.query !== "") {
       hideOffer(host, view);
       Object.assign(view, { query: "", shown: 0, highlighted: undefined, note: undefined });
@@ -674,6 +647,9 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
   </div>`;
 }
 
+/** The groups of the live tiles that are for no single device. */
+const LIVE_GROUP_KEYS = ["home", "rooms", "time", "things"] as const;
+
 /** A kind the search finds, in the order of its cards, and what its card does. */
 interface FoundKind {
   label: string;
@@ -710,18 +686,19 @@ function otherTiles(host: AddTileViewHost, view: AddTileView): { found: FoundKin
     const why = host.liveOff;
     const base = { key, words, icon: face.icon };
     const own = view.pageRoom ?? undefined;
-    const offers = face.id === "room"
-      ? [...home.rooms].sort((a, b) => Number(b.id === own) - Number(a.id === own)).map((room) => ({ offer: liveOffer(host, view, face, { room }), tag: room.id === own ? "This page's room" : undefined }))
+    const asksRoom = liveAsksRoom(face);
+    const offers = asksRoom
+      ? [...(home.rooms.get(face.id) ?? [])].sort((a, b) => Number(b.id === own) - Number(a.id === own)).map((room) => ({ offer: liveOffer(host, view, face, { room }), tag: room.id === own ? "This page's room" : undefined }))
       : face.id === "car" ? home.cars.map((car) => ({ offer: liveOffer(host, view, face, { car }), tag: undefined }))
       : [{ offer: liveOffer(host, view, face), tag: undefined }];
     if (offers.length === 1 || why !== undefined) return { ...base, options: { does: offers[0]!.offer, disabled: why !== undefined, why, whyId: "at-live-off" } };
-    const list = face.id === "room" ? "live:room" as const : "live:car" as const;
-    const question = list === "live:room" ? WATCH_ADD_VIEW_WORDS.whichRoom : WATCH_ADD_VIEW_WORDS.whichCar;
+    const list = `live:${face.id}` as const;
+    const question = asksRoom ? WATCH_ADD_VIEW_WORDS.whichRoom : WATCH_ADD_VIEW_WORDS.whichCar;
     return {
       ...base, options: { does: () => toggleLinks(list), expanded: view.links === list },
       list: () => html`<div class="at-links" id="at-links">
         <div class="at-sub">${question}</div>
-        <div class="at-pages" role="group" aria-label=${list === "live:room" ? "Rooms" : "Cars"}>
+        <div class="at-pages" role="group" aria-label=${asksRoom ? "Rooms" : "Cars"}>
           ${offers.map(({ offer, tag }) => offerButton(host, view, offer, tag === undefined ? nothing : html`<span class="at-tag">${tag}</span>`))}
         </div>
       </div>`,
@@ -873,7 +850,8 @@ function otherTiles(host: AddTileViewHost, view: AddTileView): { found: FoundKin
     return html`<section class="at-other" id="at-other" aria-labelledby="at-other-h">
       <div class="at-sec-h"><h3 class="at-other-h" id="at-other-h">${WATCH_ADD_VIEW_WORDS.others}</h3>${searching ? nothing : html`<span>${WATCH_ADD_VIEW_WORDS.othersLine}</span>`}</div>
       <div class="at-board">
-        ${group("live", "", host.liveOff === undefined || searching ? nothing : html`<div class="at-muted" id="at-live-off">${host.liveOff}</div>`)}
+        ${host.liveOff === undefined || searching || !LIVE_GROUP_KEYS.some((key) => groups.some((g) => g.key === key && g.cards.length > 0)) ? nothing : html`<div class="at-muted at-off" id="at-live-off">${host.liveOff}</div>`}
+        ${LIVE_GROUP_KEYS.map((key) => group(key, "many"))}
         ${go}
         ${
           // Beside Go somewhere as two small cards; alone, cards like the rest.

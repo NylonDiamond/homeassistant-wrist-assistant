@@ -277,6 +277,13 @@ function sceneOf(key: WatchAddCardKey, homeMap: HomeMapDocument | null | undefin
   }
 }
 
+/** The picture of a device's tile as `add` makes it, at `size`. It reads the
+ * home's own states, so nothing in it is made up. */
+export function watchAddDeviceSample(page: WatchPage, add: WatchTileAdd, size: { colSpan: number; rowSpan: number }): WatchAddSample | undefined {
+  const sample = build(page, { adds: [add], subject: 0, dress: () => size });
+  return sample === undefined ? undefined : { ...sample, states: {} };
+}
+
 /** The kinds only the iPhone draws, whose pictures are an iPhone's. */
 export function watchAddSampleIsPhone(key: WatchAddCardKey): boolean {
   return WATCH_PHONE_ADD_BUTTONS.some((b) => b.key === key);

@@ -337,13 +337,15 @@ describe("the Add a tile view's order", () => {
     const order = [
       'id="at-search"',
       "Other tiles",
+      ">Days and time<",
+      ">Things you have<",
       ">Go somewhere<",
       name("Go to page"),
       name("Peek page"),
       ">Layout<",
       name("Space"),
       name("Header"),
-      ">For the whole house<",
+      ">House buttons<",
       ...["Leaving", "Hush", "Lock Up", "Home Check"].map(name),
       ">Do something<",
       ...["Assist", "Speak", "Point control"].map(name),
@@ -410,8 +412,8 @@ describe("the Add a tile view's order", () => {
     const text = flatten(renderAddTile(host));
     expect(text).toContain(name("Peek page"));
     expect(text).not.toContain(name("Go to page"));
-    expect(text).not.toContain(">For the whole house<");
-    view.query = "whole house";
+    expect(text).not.toContain(">House buttons<");
+    view.query = "house buttons";
     const house = flatten(renderAddTile(host));
     for (const label of ["Leaving", "Hush", "Lock Up", "Home Check"]) expect(house).toContain(name(label));
     expect(house).not.toContain(name("Space"));

@@ -241,6 +241,7 @@ def test_no_store_is_a_signed_503(env) -> None:
 
 def _load_diagnostics(pkg):
     _stub(f"{_PKG}.api", MAX_EVENTS_BUFFER=100)
+    pkg.load("live_tiles")
     return pkg.load("diagnostics")
 
 

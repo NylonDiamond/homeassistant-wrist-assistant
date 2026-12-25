@@ -394,7 +394,7 @@ def test_the_choices_are_answered(ops) -> None:
 def test_an_iphones_live_tiles_are_told_by_the_app_or_by_its_stored_version(ops) -> None:
     entry = ops.domain.widget_secret_store.get(base.IPHONE)
     for version, build, said, live in (
-        ("3.2.4", "9", None, False), ("3.3.0", "4", None, False), ("3.3.0", "5", None, True), ("3.2.4", "9", True, True), ("3.3.0", "5", False, False),
+        ("3.2.4", "9", None, False), ("3.3.0", "5", None, False), ("3.3.0", "6", None, True), ("3.2.4", "9", True, True), ("3.3.0", "6", False, False),
     ):
         entry.app_version, entry.app_build = version, build
         ops.built.clear()

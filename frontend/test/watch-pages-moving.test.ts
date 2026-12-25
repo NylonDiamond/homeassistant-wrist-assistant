@@ -867,16 +867,18 @@ function adding(items: unknown[] = HALL, more: object = {}, kind: "watch" | "iph
   e.el.hass = HOUSE as unknown as HassLike;
   e.call("openAddTile", spot);
   const view = () => drawn(e.call("renderAddTileView"));
-  /** The handler of `event` on the row or the card named. */
+  /** The handler of `event` on the row, the look or the card named. */
   const on = (name: string, event: string) => {
     const { text, on: all } = view();
-    const label = text.search(new RegExp(`class="at-(row|kind)-name">${name}<`));
+    const label = text.search(new RegExp(`class="(at-row|at-kind|tl)-name">(<span>)?${name}<`));
     expect(label, name).toBeGreaterThan(0);
     // A row's handlers stand before its name.
     return all.filter((h) => h.event === event && h.at < label).pop()!.run;
   };
   const mouse = { pointerType: "mouse", buttons: 0 };
-  const click = (name: string) => on(name, "click")(mouse);
+  // On the plus of a row, which adds at once. The rest of it opens its looks.
+  const click = (name: string) => on(name, "click")({ ...mouse, target: { closest: () => ({}) } });
+  const open = (name: string) => on(name, "click")(mouse);
   const point = (name: string) => on(name, "pointermove")(mouse);
   const find = (query: string) => {
     const box = view().on.find((h) => h.event === "input")!;
@@ -896,7 +898,7 @@ function adding(items: unknown[] = HALL, more: object = {}, kind: "watch" | "iph
   };
   /** The view leaves the page, as when it closes. */
   const uiEnd = () => (e.el.uiState as Map<string, unknown>).set("addTile:ended", true);
-  return { ...e, uiEnd, view, on, click, point, find, keyIn, names, checked, has, carry };
+  return { ...e, uiEnd, view, on, click, open, point, find, keyIn, names, checked, has, carry };
 }
 
 describe("Add a tile", () => {
@@ -1008,10 +1010,44 @@ describe("Add a tile", () => {
     expect(e.view().text).toContain("aria-activedescendant=at-o-light.new");
     vi.advanceTimersByTime(100);
     expect(e.body()).toMatch(/class="pe-tile [^"]*\bmaybe\b/);
+    // Enter opens its looks, and goes to the first of them.
+    e.keyIn("Enter");
+    expect(e.checked()).toEqual([]);
+    expect(e.view().text).toContain("aria-activedescendant=at-l-light.new-light");
     e.keyIn("Enter");
     expect(e.checked()).toEqual(["New Light"]);
     e.keyIn("Enter");
     expect(e.checked()).toEqual([]);
+  });
+
+  it("adds the very look pressed, on a page of sliders too, and opens and shuts them by the row", () => {
+    const e = adding([tile("LAMP", "light.lamp", [0, 0, 6, 6], { tileControl: "slider" })]);
+    e.open("Spot");
+    expect(e.view().text).toContain('id="at-looks"');
+    expect(watchPageTiles(e.page())).toHaveLength(1);
+    e.click("Button");
+    const spot = watchPageTiles(e.page()).find((t) => t.entityId === "light.spot")!;
+    expect(Object.hasOwn(spot, "tileControl")).toBe(false);
+    expect((e.call("currentPage") as WatchPage).items).toHaveLength(2);
+    expect((e.call("currentPage") as unknown as { items: WatchPageTile[] }).items.find((t) => t.entityId === "light.spot")!.tileControl).toBeUndefined();
+    // A mouse's click names the row alone, as the row holds the pointer.
+    const far = { button: 0, isPrimary: true, pointerId: 7, pointerType: "mouse", clientX: 900, clientY: 40, currentTarget: null };
+    e.on("Far", "pointerdown")({ ...far, target: { closest: () => ({}) } });
+    e.gestures.onPointerUp(far);
+    e.open("Far");
+    expect(watchPageTiles(e.page())).toHaveLength(3);
+    e.click("Far");
+    expect(watchPageTiles(e.page())).toHaveLength(2);
+    // Pressed again it goes, and the row shuts them.
+    e.click("Button");
+    expect(watchPageTiles(e.page())).toHaveLength(1);
+    e.open("Spot");
+    expect(e.view().text).not.toContain('id="at-looks"');
+    // On a page whose kind is a slider for all of them the look is the tile's own.
+    const layered = adding(HALL, { styles: { kinds: { light: { tileControl: "slider" } } } });
+    layered.open("Spot");
+    layered.click("Button");
+    expect(watchPageTiles(layered.page()).find((t) => t.entityId === "light.spot")!.own).toEqual(["tileControl"]);
   });
 
   it("shows where a row would land while the pointer rests on it, with no step made, and that very tile is added", () => {

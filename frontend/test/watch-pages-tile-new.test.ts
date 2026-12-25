@@ -199,7 +199,7 @@ describe("watchEntityAddFromHass", () => {
     expect(newWatchEntityTile(watchEntityAddFromHass(hass, "light.c"), undefined, { newId: () => "x" }).customLabel).toBe("C");
   });
 
-  it("carries the state and device class only when Home Assistant has the entity", () => {
+  it("carries the state and what says which tile it is only when Home Assistant has the entity", () => {
     const hass: WatchHassView = {
       states: { "sensor.t": state("21", { device_class: "temperature", unit_of_measurement: "°C" }), "sensor.u": state("4") },
     };
@@ -207,7 +207,7 @@ describe("watchEntityAddFromHass", () => {
       entityId: "sensor.t",
       picker: "sensor",
       state: "21",
-      attributes: { device_class: "temperature" },
+      attributes: { device_class: "temperature", unit_of_measurement: "°C" },
     });
     expect(watchEntityAddFromHass(hass, "sensor.u")).toEqual({ entityId: "sensor.u", state: "4", attributes: {} });
     expect(watchEntityAddFromHass(hass, "sensor.gone")).toEqual({ entityId: "sensor.gone" });

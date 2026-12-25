@@ -131,7 +131,7 @@ export const MIN_VERSION_FOR_LIVE_TILES = "3.3.0";
  * (`live_tiles.MIN_APP_BUILD`): builds of 3.3.0 without live tiles are out.
  * Build numbers start again with each version, so a later version passes on
  * its own. */
-export const MIN_BUILD_FOR_LIVE_TILES = 5;
+export const MIN_BUILD_FOR_LIVE_TILES = 6;
 
 /** Whether an app at this version and build draws live tiles. A version not
  * yet reported reads as new enough; the first version without a build does

@@ -22,8 +22,9 @@ import { replaceQuotedEntityIds, quotedEntityIds } from "../model.js";
 import { isBuiltInPagePhoto } from "./page-photo.js";
 import type { DeviceKind } from "../library/client.js";
 import { type LeftOutTile, pageForOtherKind } from "./copy-to-kind.js";
-import { type JsonObject, type WatchPage, isJsonObject, pageAsKind, tileClass, watchPageName, watchPageTiles } from "./model.js";
+import { type JsonObject, type WatchPage, type WatchPageTile, isJsonObject, pageAsKind, tileClass, watchPageName, watchPageTiles } from "./model.js";
 import { resolvePageStyles } from "./page-styles.js";
+import { liveWithoutSecrets } from "./live-tiles.js";
 
 /** The key and version that mark the text as a shared page. */
 export const PAGE_SHARE_KEY = "houselitPage";
@@ -110,11 +111,17 @@ export interface PageShare {
   deviceKind?: DeviceKind;
 }
 
-/** The text for one page: sorted, pretty JSON, so it reads and diffs. Each
+/** The page without what is the home's alone: a password typed on a tile. */
+function withoutSecrets(page: WatchPage): WatchPage {
+  return Array.isArray(page.items) ? { ...page, items: page.items.map((tile: unknown) => (isJsonObject(tile) ? liveWithoutSecrets(tile as WatchPageTile) : tile)) } as WatchPage : page;
+}
+
+/** The text for one page: sorted, pretty JSON, so it reads and diffs. No
+ * password on a tile goes with it. Each
  * tile has the look it has on the page, what is set for its kind or the whole
  * page put on it, so a home on any version draws it the same. */
 export function pageShareText(shared: WatchPage, states: StatesLike, deviceKind?: DeviceKind): string {
-  const page = resolvePageStyles(shared);
+  const page = withoutSecrets(resolvePageStyles(shared));
   const entities: Record<string, string> = {};
   for (const id of pageEntityIds(page, (id) => Object.hasOwn(states, id))) entities[id] = friendlyName(states, id);
   return stableStringify({ [PAGE_SHARE_KEY]: PAGE_SHARE_VERSION, name: watchPageName(page), ...(deviceKind === undefined ? {} : { device_kind: deviceKind }), page, entities });

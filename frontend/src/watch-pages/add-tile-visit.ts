@@ -17,6 +17,7 @@ import { deleteWatchTile, findWatchPage, sameWatchId } from "./edit.js";
 import type { AddDrag } from "./editor-gestures.js";
 import type { AddTileHost } from "./editor-host.js";
 import { type PlacedWatchTile, type WatchPage, type WatchPageTile, type WatchPagesDocument, tileEntityId, watchPageTiles } from "./model.js";
+import { TILE_OWN_KEY } from "./page-styles.js";
 import { endPageTry, tryPageEdit } from "./page-settings.js";
 import type { WatchPagePreviewInput } from "./preview.js";
 import { type WatchTileAdd, addNewWatchTile, addWatchTile, newWatchTile, watchAddEntityId, watchAddRefusal, watchOnceTile } from "./tile-new.js";
@@ -25,7 +26,7 @@ export type LinkKind = "pageLink" | "peekLink";
 /** Which list is open under the kind buttons: pages to link to, the
  * iPhone's library of one kind, or the home map's floors for a Home map
  * tile or a map page. */
-export type OpenList = LinkKind | WatchLibraryKind | "homeMap" | "mapPage" | "live:room" | "live:car";
+export type OpenList = LinkKind | WatchLibraryKind | "homeMap" | "mapPage" | `live:${string}`;
 
 /** How the editor's pictures draw a page: where its tiles stand, and what a
  * tile face is drawn with. */
@@ -83,6 +84,10 @@ export interface AddTileView {
   pageRoom: string | null | undefined;
   /** The option the arrow keys are on; undefined until they are used. */
   highlighted: string | undefined;
+  /** The device whose looks are open under its row. */
+  open: string | undefined;
+  /** The press under way went down on a row's plus or check. */
+  onMark?: boolean | undefined;
   /** Which list is open under the kind buttons. */
   links: OpenList | undefined;
   /** What each tile this visit added is said to be, by its id, in order. */
@@ -120,6 +125,7 @@ const newVisit = () => ({
   rooms: new Map<string, number>(),
   pageRoom: undefined,
   highlighted: undefined,
+  open: undefined,
   links: undefined,
   said: new Map<string, string>(),
   note: undefined,
@@ -208,7 +214,19 @@ export interface AddOffer {
   said: string;
   /** Its name in "is already on this page", for a tile a page holds once. */
   name?: string | undefined;
+  /** The person picked what it is under the finger, so it stays that on a page
+   * whose tiles of the kind are another. */
+  picked?: boolean;
   after?: (tileId: string) => void;
+}
+
+/** The key of what a tile is under the finger. */
+const CONTROL_KEY = "tileControl";
+
+function made(offer: AddOffer, page: WatchPage | undefined): WatchPageTile {
+  const tile = newWatchTile(offer.add(), page);
+  // Where the page needs no word of it, `dressed` (editor-moves.ts) drops it.
+  return offer.picked === true ? { ...tile, [TILE_OWN_KEY]: [CONTROL_KEY] } : tile;
 }
 
 /** The tile an offer makes on the page as it is: made once, so the one shown
@@ -216,7 +234,7 @@ export interface AddOffer {
 function tileOf(host: AddTileHost, view: AddTileView, offer: AddOffer): WatchPageTile {
   const { document } = host;
   if (view.made?.key !== offer.key || view.made.document !== document) {
-    view.made = { key: offer.key, document, tile: newWatchTile(offer.add(), findWatchPage(document, host.pageId)) };
+    view.made = { key: offer.key, document, tile: made(offer, findWatchPage(document, host.pageId)) };
   }
   return view.made.tile;
 }

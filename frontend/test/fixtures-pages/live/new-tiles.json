@@ -26,10 +26,10 @@
     }
    },
    "tile": {
-    "colSpan": 12,
+    "colSpan": 6,
     "customLabel": "Garage",
     "entityId": "cover.garage",
-    "rowSpan": 3,
+    "rowSpan": 6,
     "tileControl": "live"
    }
   },
@@ -96,10 +96,11 @@
     "attributes": {}
    },
    "tile": {
-    "colSpan": 6,
+    "colSpan": 12,
     "customLabel": "Porch",
     "entityId": "switch.porch",
-    "rowSpan": 4
+    "rowSpan": 3,
+    "tileControl": "live"
    }
   },
   {
@@ -129,6 +130,168 @@
     "customLabel": "A",
     "entityId": "siren.a",
     "rowSpan": 4
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "cover.curtain",
+    "state": "open",
+    "attributes": {
+     "device_class": "curtain"
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Curtain",
+    "entityId": "cover.curtain",
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "cover.awning",
+    "state": "open",
+    "attributes": {
+     "device_class": "awning"
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Awning",
+    "entityId": "cover.awning",
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "script.good_night",
+    "state": "off",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Good Night",
+    "entityId": "script.good_night",
+    "rowSpan": 7,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "scene.movie",
+    "state": "unknown",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Movie",
+    "entityId": "scene.movie",
+    "rowSpan": 7,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "button.router",
+    "state": "unknown",
+    "attributes": {
+     "device_class": "restart"
+    }
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Router",
+    "entityId": "button.router",
+    "rowSpan": 3,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "automation.porch",
+    "state": "on",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Porch",
+    "entityId": "automation.porch",
+    "rowSpan": 3,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "counter.coffee",
+    "state": "3",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Coffee",
+    "entityId": "counter.coffee",
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "input_datetime.alarm",
+    "state": "07:00:00",
+    "attributes": {
+     "has_time": true,
+     "has_date": false
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Alarm",
+    "entityId": "input_datetime.alarm",
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "input_datetime.trip",
+    "state": "2027-02-01",
+    "attributes": {
+     "has_time": false,
+     "has_date": true
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Trip",
+    "entityId": "input_datetime.trip",
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "update.core",
+    "state": "on",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Core",
+    "entityId": "update.core",
+    "rowSpan": 3,
+    "tileControl": "live"
    }
   },
   {
@@ -265,6 +428,77 @@
    }
   },
   {
+   "device": "watch",
+   "face": {
+    "face": "roomlights",
+    "area": {
+     "id": "kitchen",
+     "name": "Kitchen"
+    }
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Kitchen",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "roomlights",
+     "set": {
+      "area": "kitchen"
+     }
+    },
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "face": {
+    "face": "fourkeys"
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Four in one",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "fourkeys"
+    },
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "face": {
+    "face": "count"
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Counter",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "count"
+    },
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "face": {
+    "face": "guestwifi"
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Wi-Fi for guests",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "guestwifi"
+    },
+    "rowSpan": 9,
+    "tileControl": "live"
+   }
+  },
+  {
    "device": "iphone",
    "entity": {
     "entity_id": "light.sofa",
@@ -292,7 +526,7 @@
     "colSpan": 6,
     "customLabel": "Garage",
     "entityId": "cover.garage",
-    "rowSpan": 4,
+    "rowSpan": 5,
     "tileControl": "live"
    }
   },
@@ -362,7 +596,8 @@
     "colSpan": 6,
     "customLabel": "Porch",
     "entityId": "switch.porch",
-    "rowSpan": 4
+    "rowSpan": 3,
+    "tileControl": "live"
    }
   },
   {
@@ -392,6 +627,168 @@
     "customLabel": "A",
     "entityId": "siren.a",
     "rowSpan": 4
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "cover.curtain",
+    "state": "open",
+    "attributes": {
+     "device_class": "curtain"
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Curtain",
+    "entityId": "cover.curtain",
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "cover.awning",
+    "state": "open",
+    "attributes": {
+     "device_class": "awning"
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Awning",
+    "entityId": "cover.awning",
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "script.good_night",
+    "state": "off",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 4,
+    "customLabel": "Good Night",
+    "entityId": "script.good_night",
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "scene.movie",
+    "state": "unknown",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 4,
+    "customLabel": "Movie",
+    "entityId": "scene.movie",
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "button.router",
+    "state": "unknown",
+    "attributes": {
+     "device_class": "restart"
+    }
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Router",
+    "entityId": "button.router",
+    "rowSpan": 2,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "automation.porch",
+    "state": "on",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Porch",
+    "entityId": "automation.porch",
+    "rowSpan": 2,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "counter.coffee",
+    "state": "3",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Coffee",
+    "entityId": "counter.coffee",
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "input_datetime.alarm",
+    "state": "07:00:00",
+    "attributes": {
+     "has_time": true,
+     "has_date": false
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Alarm",
+    "entityId": "input_datetime.alarm",
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "input_datetime.trip",
+    "state": "2027-02-01",
+    "attributes": {
+     "has_time": false,
+     "has_date": true
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Trip",
+    "entityId": "input_datetime.trip",
+    "rowSpan": 4,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "update.core",
+    "state": "on",
+    "attributes": {}
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Core",
+    "entityId": "update.core",
+    "rowSpan": 2,
+    "tileControl": "live"
    }
   },
   {
@@ -522,6 +919,77 @@
      "with": {
       "level": "sensor.kona_battery"
      }
+    },
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "face": {
+    "face": "roomlights",
+    "area": {
+     "id": "kitchen",
+     "name": "Kitchen"
+    }
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Kitchen",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "roomlights",
+     "set": {
+      "area": "kitchen"
+     }
+    },
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "face": {
+    "face": "fourkeys"
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Four in one",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "fourkeys"
+    },
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "face": {
+    "face": "count"
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Counter",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "count"
+    },
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "face": {
+    "face": "guestwifi"
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Wi-Fi for guests",
+    "entityId": "live.C3A0E000-0000-4000-8000-000000000001",
+    "live": {
+     "face": "guestwifi"
     },
     "rowSpan": 6,
     "tileControl": "live"

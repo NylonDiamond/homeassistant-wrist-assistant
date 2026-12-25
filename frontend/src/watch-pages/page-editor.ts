@@ -3798,7 +3798,10 @@ export class WaPageEditor extends LitElement {
       return seen.tile;
     };
     const parts = this.parts.tools(() => host.page, tileNow);
+    const frame = (sample: WatchPage) => this.addPictureFrame(sample);
     return extendHost(host, {
+      pictureFrame: () => frame,
+      pictureKey: () => this.pictureKey(),
       undoEdit: () => () => this.undo(),
       parts: () => parts,
       templatePicture: () => (maxWidth: number, maxHeight: number) => this.templatePicture(host.page, tileId, maxWidth, maxHeight),
@@ -3881,7 +3884,7 @@ export class WaPageEditor extends LitElement {
       tile: selectedTile,
       close: () => close,
       pictureFrame: () => frame,
-      pictureKey: () => `${this.previewKind}:${this.liveStates}:${this.watchId ?? ""}`,
+      pictureKey: () => this.pictureKey(),
       undo: () => undo,
       sheet: () => this.stacked,
       landing: () => landing,
@@ -3898,6 +3901,11 @@ export class WaPageEditor extends LitElement {
       },
     });
     return renderAddTile(addHost);
+  }
+
+  /** Changes whenever the same page would be drawn another way. */
+  private pictureKey(): string {
+    return `${this.previewKind}:${this.liveStates}:${this.watchId ?? ""}`;
   }
 
   /** The frame the Add tile view's pictures draw a sample page in: its

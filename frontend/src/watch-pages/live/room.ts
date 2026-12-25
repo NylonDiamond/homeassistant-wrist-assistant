@@ -285,7 +285,7 @@ const shade: LiveStill = (t) => {
   const words = oneRow
     ? html`<div class="end row" style="justify-content:space-between;align-items:baseline"><div class="nm ink">${short}</div>${b.w < 120 && short.length * 7.3 + state.length * 6.4 + 7 > b.w - 20 ? nothing : html`<div class="sub ink" style="flex:none;color:#fff;font-weight:600">${state}</div>`}</div>`
     : html`<div class="end"><div class="nm ink">${t.name}</div><div class="sub ink">${s.words}</div></div>`;
-  return { cls, vars, body: html`<div class="pane" style=${`height:${floor.toFixed(1)}px`}>${art(shadeView(b.w, floor, pan, day))}${b.w > b.h * 1.05 ? html`<div class="bar"></div>` : nothing}</div>${cloth(floor, w ? 15 : 21, false)}<div class="box"></div>${oneRow ? nothing : html`<div class="dim"></div>`}<div class="pad" style=${slats ? `padding-bottom:${w ? 14 : 22}px` : ""}>${words}</div>${slats ? rail(s.tilt / 100) : nothing}` };
+  return { cls, vars, body: html`<div class="pane" style=${`height:${floor.toFixed(1)}px`}>${art(shadeView(Math.ceil(b.w), Math.ceil(floor), pan, day))}${b.w > b.h * 1.05 ? html`<div class="bar"></div>` : nothing}</div>${cloth(floor, w ? 15 : 21, false)}<div class="box"></div>${oneRow ? nothing : html`<div class="dim"></div>`}<div class="pad" style=${slats ? `padding-bottom:${w ? 14 : 22}px` : ""}>${words}</div>${slats ? rail(s.tilt / 100) : nothing}` };
 };
 
 // ── fan: its own blades ──────────────────────────────────────────────────

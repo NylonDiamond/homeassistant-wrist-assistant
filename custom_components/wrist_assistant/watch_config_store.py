@@ -200,6 +200,7 @@ from .const import (
     DESIGNER_TILE_KIND,
     LIVE_MAX_BYTES,
     LIVE_MAX_LIST,
+    LIVE_MAX_TEXT,
     PHONE_BEHAVIOR_DECODE_KEYS,
     PHONE_BEHAVIOR_KEYS,
     SHOW_TEMPLATE_MAX_CHARS,
@@ -1025,7 +1026,8 @@ def _check_live(live: Any, at: str) -> None:
     An object of at most ``LIVE_MAX_BYTES`` as compact UTF-8 JSON: ``face`` a
     string, ``with`` an object of entity ids (each a string or a list of
     strings) and ``set`` an object of strings, numbers, booleans or lists of
-    strings, no list over ``LIVE_MAX_LIST`` long. So nothing in it is deeper
+    strings, no list over ``LIVE_MAX_LIST`` long and no text over
+    ``LIVE_MAX_TEXT``. So nothing in it is deeper
     than a list in an object in it. Each part is optional, and null is taken as
     absent. Which faces, roles and options there are is not read, so a newer
     panel's go through, and a key beside the three is let be when it is no
@@ -1065,6 +1067,12 @@ def _check_live(live: Any, at: str) -> None:
                 raise WatchConfigValidationError(
                     f"{where}.{part}.{key} has {len(value)} values; it is limited to {LIVE_MAX_LIST}"
                 )
+            # Never the text itself in the words: it may be a password.
+            for text in value if isinstance(value, list) else [value]:
+                if isinstance(text, str) and len(text) > LIVE_MAX_TEXT:
+                    raise WatchConfigValidationError(
+                        f"{where}.{part}.{key} has a text of {len(text)} characters; it is limited to {LIVE_MAX_TEXT}"
+                    )
     for key, value in live.items():
         if key not in ("face", "with", "set") and _depth(value) > 2:
             raise WatchConfigValidationError(f"{where}.{key} is too deep")

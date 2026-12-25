@@ -7,7 +7,11 @@
    },
    "first": "light",
    "faces": [
-    "light"
+    "light",
+    "roundlight",
+    "rocker",
+    "toggle",
+    "onfor"
    ]
   },
   {
@@ -18,7 +22,11 @@
    },
    "first": "light",
    "faces": [
-    "light"
+    "light",
+    "roundlight",
+    "rocker",
+    "toggle",
+    "onfor"
    ]
   },
   {
@@ -29,7 +37,9 @@
    },
    "first": "lock",
    "faces": [
-    "lock"
+    "lock",
+    "bolt",
+    "letin"
    ]
   },
   {
@@ -40,8 +50,9 @@
      "device_class": "garage"
     }
    },
-   "first": "lock",
+   "first": "garagedoor",
    "faces": [
+    "garagedoor",
     "lock"
    ]
   },
@@ -55,7 +66,8 @@
    },
    "first": "lock",
    "faces": [
-    "lock"
+    "lock",
+    "garagedoor"
    ]
   },
   {
@@ -68,7 +80,10 @@
    },
    "first": "shade",
    "faces": [
-    "shade"
+    "shade",
+    "shadebuttons",
+    "curtain",
+    "awning"
    ]
   },
   {
@@ -80,7 +95,11 @@
    "first": "lock",
    "faces": [
     "lock",
-    "shade"
+    "garagedoor",
+    "shade",
+    "shadebuttons",
+    "curtain",
+    "awning"
    ]
   },
   {
@@ -90,7 +109,11 @@
    "first": "lock",
    "faces": [
     "lock",
-    "shade"
+    "garagedoor",
+    "shade",
+    "shadebuttons",
+    "curtain",
+    "awning"
    ]
   },
   {
@@ -99,9 +122,11 @@
     "state": "unknown",
     "attributes": {}
    },
-   "first": "",
+   "first": "push",
    "faces": [
-    "scenes"
+    "push",
+    "scenes",
+    "sliderun"
    ]
   },
   {
@@ -114,6 +139,11 @@
    "faces": [
     "climate",
     "climode",
+    "heatpull",
+    "heatsteps",
+    "heatpresets",
+    "heatday",
+    "pool",
     "cabin"
    ]
   },
@@ -125,7 +155,10 @@
    },
    "first": "fan",
    "faces": [
-    "fan"
+    "fan",
+    "fanlight",
+    "toggle",
+    "onfor"
    ]
   },
   {
@@ -166,7 +199,9 @@
    "first": "",
    "faces": [
     "number",
-    "tv"
+    "tv",
+    "record",
+    "knob"
    ]
   },
   {
@@ -182,6 +217,10 @@
    "faces": [
     "tv",
     "number",
+    "record",
+    "knob",
+    "tvrockers",
+    "inputs",
     "keys",
     "apps"
    ]
@@ -197,6 +236,8 @@
    "first": "tv",
    "faces": [
     "tv",
+    "record",
+    "tvrockers",
     "keys"
    ]
   },
@@ -230,7 +271,8 @@
    },
    "first": "humid",
    "faces": [
-    "humid"
+    "humid",
+    "toggle"
    ]
   },
   {
@@ -241,7 +283,8 @@
    },
    "first": "heater",
    "faces": [
-    "heater"
+    "heater",
+    "pool"
    ]
   },
   {
@@ -291,6 +334,9 @@
    "faces": [
     "plug",
     "valve",
+    "rocker",
+    "toggle",
+    "onfor",
     "cabin"
    ]
   },
@@ -300,10 +346,13 @@
     "state": "on",
     "attributes": {}
    },
-   "first": "",
+   "first": "toggle",
    "faces": [
+    "toggle",
     "valve",
     "plug",
+    "rocker",
+    "onfor",
     "cabin"
    ]
   },
@@ -320,6 +369,9 @@
    "faces": [
     "plug",
     "valve",
+    "rocker",
+    "toggle",
+    "onfor",
     "appliance",
     "cabin"
    ]
@@ -330,9 +382,12 @@
     "state": "on",
     "attributes": {}
    },
-   "first": "",
+   "first": "toggle",
    "faces": [
-    "plug"
+    "toggle",
+    "plug",
+    "rocker",
+    "onfor"
    ]
   },
   {
@@ -367,7 +422,8 @@
    "faces": [
     "camera",
     "camact",
-    "camlog"
+    "camlog",
+    "nursery"
    ]
   },
   {
@@ -506,7 +562,8 @@
    },
    "first": "calendar",
    "faces": [
-    "calendar"
+    "calendar",
+    "daysuntil"
    ]
   },
   {
@@ -645,6 +702,7 @@
    },
    "first": "",
    "faces": [
+    "tvrockers",
     "keys"
    ]
   },
@@ -654,16 +712,36 @@
    },
    "first": "",
    "faces": [
+    "roomlights",
+    "alldoors",
     "room",
     "scenes",
+    "heatrooms",
+    "shaderow",
     "camera",
     "temps",
     "energy",
     "usebar",
     "daychart",
+    "fourkeys",
+    "printer",
+    "packages",
+    "petfeeder",
+    "pool",
+    "plants",
+    "guestwifi",
+    "internet",
+    "batteries",
+    "updates",
+    "nursery",
+    "speakers",
     "map",
     "still",
     "routine",
+    "count",
+    "daysuntil",
+    "trashday",
+    "sunpath",
     "car",
     "head"
    ]
@@ -675,7 +753,9 @@
     "attributes": {}
    },
    "first": "",
-   "faces": []
+   "faces": [
+    "toggle"
+   ]
   },
   {
    "entity": {
@@ -695,6 +775,639 @@
    "first": "sensor",
    "faces": [
     "sensor"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "light.white",
+    "state": "on",
+    "attributes": {
+     "supported_color_modes": [
+      "color_temp"
+     ]
+    }
+   },
+   "first": "light",
+   "faces": [
+    "light",
+    "lamp",
+    "dimmer",
+    "roundlight",
+    "lightlevels",
+    "rocker",
+    "toggle",
+    "onfor"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "light.strip",
+    "state": "on",
+    "attributes": {
+     "supported_color_modes": [
+      "color_temp",
+      "xy"
+     ]
+    }
+   },
+   "first": "light",
+   "faces": [
+    "light",
+    "lamp",
+    "dimmer",
+    "roundlight",
+    "lightlevels",
+    "lightcolors",
+    "rocker",
+    "toggle",
+    "onfor"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "light.onoff",
+    "state": "on",
+    "attributes": {
+     "supported_color_modes": [
+      "onoff"
+     ]
+    }
+   },
+   "first": "light",
+   "faces": [
+    "light",
+    "roundlight",
+    "rocker",
+    "toggle",
+    "onfor"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "light.list_gone",
+    "state": "unavailable",
+    "attributes": {
+     "supported_color_modes": null
+    }
+   },
+   "first": "light",
+   "faces": [
+    "light",
+    "roundlight",
+    "rocker",
+    "toggle",
+    "onfor"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "cover.big_door",
+    "state": "closed",
+    "attributes": {
+     "device_class": "door"
+    }
+   },
+   "first": "lock",
+   "faces": [
+    "lock",
+    "garagedoor"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "cover.curtain",
+    "state": "open",
+    "attributes": {
+     "device_class": "curtain",
+     "supported_features": 15
+    }
+   },
+   "first": "curtain",
+   "faces": [
+    "curtain",
+    "shade",
+    "shadebuttons",
+    "shadeslider",
+    "shadestops",
+    "awning"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "cover.curtain_simple",
+    "state": "open",
+    "attributes": {
+     "device_class": "curtain",
+     "supported_features": 3
+    }
+   },
+   "first": "curtain",
+   "faces": [
+    "curtain",
+    "shade",
+    "shadebuttons",
+    "awning"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "cover.awning",
+    "state": "closed",
+    "attributes": {
+     "device_class": "awning",
+     "supported_features": 15
+    }
+   },
+   "first": "awning",
+   "faces": [
+    "awning",
+    "shade",
+    "shadebuttons",
+    "shadeslider",
+    "shadestops",
+    "curtain"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "fan.speeds",
+    "state": "on",
+    "attributes": {
+     "supported_features": 1
+    }
+   },
+   "first": "fan",
+   "faces": [
+    "fan",
+    "fanspeeds",
+    "fanlight",
+    "toggle",
+    "onfor"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "switch.wall",
+    "state": "on",
+    "attributes": {
+     "device_class": "switch"
+    }
+   },
+   "first": "toggle",
+   "faces": [
+    "toggle",
+    "valve",
+    "plug",
+    "rocker",
+    "onfor",
+    "cabin"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "switch.cat_feeder",
+    "state": "off",
+    "attributes": {
+     "friendly_name": "Cat Feeder"
+    }
+   },
+   "first": "toggle",
+   "faces": [
+    "toggle",
+    "valve",
+    "plug",
+    "rocker",
+    "onfor",
+    "petfeeder",
+    "cabin"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "script.good_night",
+    "state": "off",
+    "attributes": {}
+   },
+   "first": "push",
+   "faces": [
+    "push",
+    "sliderun"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "script.feed_cat",
+    "state": "off",
+    "attributes": {}
+   },
+   "first": "push",
+   "faces": [
+    "push",
+    "sliderun",
+    "petfeeder"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "button.doorbell_chime",
+    "state": "unknown",
+    "attributes": {}
+   },
+   "first": "push",
+   "faces": [
+    "push",
+    "sliderun"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "button.router_restart",
+    "state": "unknown",
+    "attributes": {
+     "device_class": "restart"
+    }
+   },
+   "first": "sliderun",
+   "faces": [
+    "sliderun",
+    "push"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "button.hub_update",
+    "state": "unknown",
+    "attributes": {
+     "device_class": "update"
+    }
+   },
+   "first": "sliderun",
+   "faces": [
+    "sliderun",
+    "push"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "button.find_me",
+    "state": "unknown",
+    "attributes": {
+     "device_class": "identify"
+    }
+   },
+   "first": "",
+   "faces": [
+    "push",
+    "sliderun"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "input_button.gate",
+    "state": "unknown",
+    "attributes": {}
+   },
+   "first": "push",
+   "faces": [
+    "push",
+    "sliderun"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "automation.porch",
+    "state": "on",
+    "attributes": {}
+   },
+   "first": "automation",
+   "faces": [
+    "automation",
+    "toggle",
+    "sliderun"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "counter.coffee",
+    "state": "3",
+    "attributes": {}
+   },
+   "first": "count",
+   "faces": [
+    "count",
+    "sensor"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "input_datetime.alarm",
+    "state": "07:00:00",
+    "attributes": {
+     "has_time": true,
+     "has_date": false
+    }
+   },
+   "first": "wakeup",
+   "faces": [
+    "wakeup"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "input_datetime.trip",
+    "state": "2027-02-01",
+    "attributes": {
+     "has_time": false,
+     "has_date": true
+    }
+   },
+   "first": "daysuntil",
+   "faces": [
+    "daysuntil"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "input_datetime.both",
+    "state": "2027-02-01 07:00:00",
+    "attributes": {
+     "has_time": true,
+     "has_date": true
+    }
+   },
+   "first": "wakeup",
+   "faces": [
+    "wakeup",
+    "daysuntil"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "input_datetime.neither",
+    "state": "unknown",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": []
+  },
+  {
+   "entity": {
+    "entity_id": "time.wake",
+    "state": "07:00:00",
+    "attributes": {}
+   },
+   "first": "wakeup",
+   "faces": [
+    "wakeup"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "date.trip",
+    "state": "2027-02-01",
+    "attributes": {}
+   },
+   "first": "daysuntil",
+   "faces": [
+    "daysuntil"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sun.sun",
+    "state": "above_horizon",
+    "attributes": {}
+   },
+   "first": "sunpath",
+   "faces": [
+    "sunpath"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "update.core",
+    "state": "on",
+    "attributes": {}
+   },
+   "first": "updates",
+   "faces": [
+    "updates"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "calendar.recycling",
+    "state": "off",
+    "attributes": {}
+   },
+   "first": "calendar",
+   "faces": [
+    "calendar",
+    "daysuntil",
+    "trashday"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.next_garbage",
+    "state": "Tomorrow",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": [
+    "trashday"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.birthday",
+    "state": "2027-02-01",
+    "attributes": {
+     "device_class": "date"
+    }
+   },
+   "first": "",
+   "faces": [
+    "daysuntil"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.deliveries",
+    "state": "2",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": [
+    "sensor",
+    "packages"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.printer_job",
+    "state": "Printing",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": [
+    "printer"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "camera.bambu_x1",
+    "state": "idle",
+    "attributes": {}
+   },
+   "first": "camera",
+   "faces": [
+    "camera",
+    "camact",
+    "camlog",
+    "printer",
+    "nursery"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "climate.pool",
+    "state": "heat",
+    "attributes": {}
+   },
+   "first": "climate",
+   "faces": [
+    "climate",
+    "climode",
+    "heatpull",
+    "heatsteps",
+    "heatpresets",
+    "heatday",
+    "pool",
+    "cabin"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.spa_water",
+    "state": "88",
+    "attributes": {
+     "device_class": "temperature",
+     "unit_of_measurement": "°F"
+    }
+   },
+   "first": "sensor",
+   "faces": [
+    "sensor",
+    "pool"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.fern",
+    "state": "31",
+    "attributes": {
+     "device_class": "moisture",
+     "unit_of_measurement": "%"
+    }
+   },
+   "first": "sensor",
+   "faces": [
+    "sensor",
+    "plants"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.router_download",
+    "state": "412",
+    "attributes": {
+     "device_class": "data_rate",
+     "unit_of_measurement": "Mbit/s"
+    }
+   },
+   "first": "",
+   "faces": [
+    "sensor",
+    "internet"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "binary_sensor.wan",
+    "state": "on",
+    "attributes": {
+     "device_class": "connectivity"
+    }
+   },
+   "first": "",
+   "faces": [
+    "internet"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "binary_sensor.package_on_porch",
+    "state": "on",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": [
+    "packages"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "image.guest_wifi",
+    "state": "2026-12-25T00:00:00",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": [
+    "guestwifi"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "image.poster",
+    "state": "2026-12-25T00:00:00",
+    "attributes": {}
+   },
+   "first": "",
+   "faces": []
+  },
+  {
+   "entity": {
+    "entity_id": "media_player.amp",
+    "state": "on",
+    "attributes": {
+     "device_class": "receiver",
+     "supported_features": 3076
+    }
+   },
+   "first": "",
+   "faces": [
+    "number",
+    "tv",
+    "record",
+    "knob",
+    "tvrockers",
+    "inputs"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "media_player.stream",
+    "state": "on",
+    "attributes": {
+     "supported_features": 1024
+    }
+   },
+   "first": "",
+   "faces": [
+    "tv",
+    "record",
+    "tvrockers"
    ]
   }
  ]

@@ -10,6 +10,7 @@ the two names it reads from the integration) and drive ``redact_text`` and
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import importlib.util
 import sys
@@ -44,11 +45,12 @@ def _loaded_diagnostics():
         _stub("homeassistant.core", HomeAssistant=object)
         _stub(f"{_PKG}.api", MAX_EVENTS_BUFFER=1000)
         _stub(f"{_PKG}.const", DOMAIN="wrist_assistant", WristAssistantConfigEntry=object)
-        name = f"{_PKG}.diagnostics"
-        spec = importlib.util.spec_from_file_location(name, _SRC / "diagnostics.py")
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
+        for part in ("live_tiles", "diagnostics"):
+            name = f"{_PKG}.{part}"
+            spec = importlib.util.spec_from_file_location(name, _SRC / f"{part}.py")
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[name] = module
+            spec.loader.exec_module(module)
         yield module
     finally:
         for key in list(sys.modules):
@@ -174,3 +176,44 @@ def test_the_existing_rules_still_apply(diag) -> None:
     assert diag.redact_text("Authorization: Bearer abc.def") == f"Authorization: {R}"
     assert diag.redact_text("password=hunter2&x=1") == f"password={R}&x=1"
     assert diag.redact_text("/api/webhook/w/abcdefgh1234") == f"/api/webhook/w/{R}"
+
+
+# ── the Wi-Fi password of a live tile ─────────────────────────────────────
+
+
+def test_a_quoted_password_is_covered_up_to_its_own_quote(diag) -> None:
+    for text, expected in (
+        ('{"password": "our guest, pass; word", "network": "Home"}', f'{{"password": "{R}", "network": "Home"}}'),
+        (r'{"password":"say \"hi\" now","n":1}', f'{{"password":"{R}","n":1}}'),
+        # JSON in a string of JSON.
+        (r'{"tile":"{\"password\":\"two words\",\"n\":1}"}', rf'{{"tile":"{{\"password\":\"{R}\",\"n\":1}}"}}'),
+        # Cut off in the middle.
+        ('"password": "our guest pa', f'"password": "{R}'),
+        ('"password": "", "network": "Home"', '"password": "", "network": "Home"'),
+    ):
+        assert diag.redact_text(text) == expected
+        assert diag.redact_text(expected) == expected
+
+
+def test_the_text_of_a_wifi_code_loses_its_password(diag) -> None:
+    assert diag.redact_text(r"drew WIFI:T:WPA;S:Guest\;s;P:pass\;word one;; done") == rf"drew WIFI:T:WPA;S:Guest\;s;P:{R};; done"
+    assert diag.redact_text("WIFI:S:Guest;T:nopass;;") == "WIFI:S:Guest;T:nopass;;"
+
+
+def test_a_page_in_a_bundle_goes_without_its_passwords(diag) -> None:
+    tile = {"entityId": "live.X", "live": {"face": "guestwifi", "set": {"network": "Home", "password": "two words"}}}
+    upload = {"received_at": 1, "bytes": 2, "bundle": {"pages": [{"items": [tile]}], "password": "x"}}
+
+    async def read(_watch_id):
+        return upload
+
+    data = types.SimpleNamespace(
+        watch_logs_store=types.SimpleNamespace(async_read=read),
+        widget_secret_store=types.SimpleNamespace(get=lambda _id: None),
+    )
+    entry, device = types.SimpleNamespace(runtime_data=data), types.SimpleNamespace(identifiers={("wrist_assistant", "watch_a")})
+    logs = asyncio.run(diag.async_get_device_diagnostics(None, entry, device))["logs"]
+    assert logs["bundle"] == {
+        "pages": [{"items": [{"entityId": "live.X", "live": {"face": "guestwifi", "set": {"network": "Home"}}}]}],
+        "password": R,
+    }

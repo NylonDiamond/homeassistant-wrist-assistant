@@ -57,6 +57,18 @@ def test_the_table_is_the_panels_byte_for_byte() -> None:
     )
 
 
+def test_the_table_has_every_look_and_page() -> None:
+    assert (len(lt.FACES), len(lt.PAGES)) == (91, 23)
+    # What a rule may say. A new word here needs a line in _fit_holds, in _score
+    # and _shows, and in the panel and the apps.
+    fits = {key for face in lt.FACES.values() for fit in face["fits"] for key in fit}
+    assert fits == {
+        "none", "domains", "classes", "noClass", "features", "numeric", "words", "roles", "modes", "has", "first",
+    }
+    roles = {key for face in lt.FACES.values() for role in face["with"] for key in role}
+    assert roles - {"role", "label", "what", "many", "needed", "find"} == {"domains", "classes", "words", "named", "not", "own", "all"}
+
+
 def test_the_page_keys_know_the_key_the_value_and_the_switch() -> None:
     keys = json.loads((_DIR / "page_keys.json").read_text())
     assert "live" in keys["enums"]["TileControl"]
@@ -112,6 +124,11 @@ def test_a_new_live_tile_is_the_panels(case: dict) -> None:
 def test_a_stored_face_goes_by_the_kind_alone() -> None:
     assert lt.tile_face(_live("1", "light.a")) == "light"
     assert lt.tile_face(_live("1", "cover.a", {"face": "lock"})) == "lock"
+    # A face that is written stays, whatever its kind starts as.
+    assert lt.tile_face(_live("1", "switch.a", {"face": "plug"})) == "plug"
+    assert lt.tile_face(_live("1", "input_datetime.a")) is None
+    assert set(lt.tile_faces(_live("1", "cover.a"))) == {"lock", "garagedoor", "shade", "curtain", "awning"}
+    assert set(lt.tile_faces(_live("1", "input_datetime.a"))) == {"wakeup", "daysuntil"}
     assert lt.tile_face(_live("1", OWN, {"face": "room"})) == "room"
     for tile in (
         _tile("1", "light.a"),
@@ -128,6 +145,40 @@ def test_the_roles_a_device_fills() -> None:
     assert lt.found_roles({"entity_id": "switch.coffee"}, [power]) == {"power"}
     assert lt.found_roles({"entity_id": "switch.coffee"}, []) == set()
     assert lt.found_roles({"entity_id": "light.coffee"}, [power]) == set()
+
+
+def test_a_meter_somebody_hid_fills_nothing() -> None:
+    power = {"entity_id": "sensor.coffee_power", "state": "4", "attributes": {"device_class": "power"}}
+    for says, found in (
+        ({"hidden": True}, set()), ({"disabled": True}, set()), ({"entity_category": "config"}, set()),
+        ({"entity_category": "diagnostic"}, {"power"}), ({"hidden": False, "entity_category": None}, {"power"}),
+    ):
+        assert lt.found_roles({"entity_id": "switch.coffee"}, [{**power, **says}]) == found, says
+
+
+def test_only_a_role_with_all_takes_what_is_for_setup_or_diagnostics() -> None:
+    def battery(name: str, **says) -> dict:
+        return {"entity_id": f"sensor.{name}", "state": "9", "attributes": {"device_class": "battery"}, **says}
+
+    home = [battery("a", entity_category="diagnostic"), battery("b", entity_category="config"), battery("c"), battery("d", hidden=True)]
+    assert lt.role_found("batteries", "batteries", {"home": home}) == ["sensor.a", "sensor.b", "sensor.c"]
+    update = {"entity_id": "update.plug", "state": "on", "attributes": {}, "entity_category": "config"}
+    assert lt.role_found("updates", "updates", {"home": [update]}) == ["update.plug"]
+    # Any other role: a diagnostic one on its own device, none of the house.
+    warm = {"entity_id": "sensor.outdoor_temperature", "state": "9", "attributes": {"device_class": "temperature"}}
+    for says, found in (({}, 1), ({"entity_category": "diagnostic"}, 0), ({"entity_category": "config"}, 0)):
+        assert len(lt.role_found("climate", "outside", {"home": [{**warm, **says}]})) == found
+    phone = battery("phone_battery", entity_category="diagnostic")
+    assert lt.role_found("person", "battery", {"device": [phone]}) == ["sensor.phone_battery"]
+
+
+def test_a_role_finds_only_its_own_domains() -> None:
+    def of(*ids: str) -> list[dict]:
+        return [{"entity_id": one, "state": "off", "attributes": {}} for one in ids]
+
+    # Four keys start with scenes and scripts; a person can pick a light too.
+    keys = lt.role_found("fourkeys", "keys", {"area": of("light.a", "switch.b"), "home": of("scene.c", "script.d", "light.e")})
+    assert sorted(keys) == ["scene.c", "script.d"]
 
 
 def test_a_vacuums_filter_is_not_its_time_left() -> None:
@@ -181,6 +232,12 @@ def _document(live) -> dict:
         {"face": "from a newer app", "with": {"new": None}, "set": {"a": 1.5, "b": True, "c": ["d"]}},
         {"more": {"a": ["b"]}},
         {"with": {"lights": [f"light.l{n}" for n in range(500)]}},
+        # A date, words a person typed and marks.
+        {"face": "daysuntil", "set": {"date": "2027-02-01", "name": "Our trip", "yearly": True}},
+        {"face": "guestwifi", "set": {"network": "n" * 32, "password": "\u00fc" * 63}},
+        {"face": "lightlevels", "set": {"levels": ["Off=0", "Low=15", "Half=50", "Bright=80", "Full=100"]}},
+        {"face": "number", "set": {"marks": [f"{'A long name for a mark ' * 4}{n}={n}" for n in range(4)]}},
+        {"set": {"name": "x" * 500}},
     ],
 )
 def test_a_live_object_in_shape_is_taken(mod, live) -> None:  # noqa: F811
@@ -199,6 +256,8 @@ def test_a_live_object_in_shape_is_taken(mod, live) -> None:  # noqa: F811
         ({"with": {"lights": ["light.a"] * 501}}, "limited to 500"),
         ({"more": {"a": {"b": {"c": 1}}}}, "too deep"),
         ({"set": {"a": "x" * (32 * 1024)}}, "limited to 32768"),
+        ({"set": {"password": "x" * 501}}, "live.set.password has a text of 501 characters; it is limited to 500"),
+        ({"set": {"marks": ["a=1", "x" * 501]}}, "limited to 500"),
     ],
 )
 def test_a_live_object_out_of_shape_is_refused(mod, live, words) -> None:  # noqa: F811
@@ -206,6 +265,54 @@ def test_a_live_object_out_of_shape_is_refused(mod, live, words) -> None:  # noq
         mod.validate_document("pages", _document(live), check_items=True)
     # A device save skips the tiles, as for a design.
     mod.validate_document("pages", _document(live))
+
+
+# ── what stays in the home ─────────────────────────────────────────────────
+
+
+WIFI = {"face": "guestwifi", "set": {"network": "Welcome", "password": "come on in"}}
+
+
+def test_a_tile_that_leaves_the_home_has_no_password() -> None:
+    tile = _live("1", OWN, copy.deepcopy(WIFI), more=1)
+    assert lt.strip_secrets(tile) == {**tile, "live": {"face": "guestwifi", "set": {"network": "Welcome"}}}
+    assert list(lt.strip_secrets(tile)) == list(tile) and tile["live"] == WIFI
+    # Nothing empty stays, and another face's leftover goes too.
+    alone = lt.strip_secrets(_live("1", OWN, {"face": "guestwifi", "set": {"password": "x"}}))
+    assert alone["live"] == {"face": "guestwifi"}
+    for left in ({"set": {"password": "x"}}, {"face": "from a newer app", "set": {"password": "x"}}):
+        assert "password" not in str(lt.strip_secrets(_live("1", "light.a", left)))
+    assert "live" not in lt.strip_secrets(_live("1", "light.a", {"set": {"password": "x"}}))
+    # The entity the password is read from is a name, not the password.
+    role = {"face": "guestwifi", "with": {"password": "input_text.wifi"}}
+    assert lt.strip_secrets(_live("1", OWN, role))["live"] == role
+    for odd in ({}, _tile("1", "light.a"), {"live": None}, {"live": "x"}, {"live": {"set": None}}, {"live": {"set": ["password"]}}):
+        assert lt.strip_secrets(odd) == odd
+
+
+def test_a_page_that_leaves_the_home_has_none_either() -> None:
+    page = {"id": HOME, "name": "Home", "items": [_live("1", OWN, copy.deepcopy(WIFI)), _tile("2", "light.a")]}
+    for held in (page, {"pages": [page]}, {"page": page, "entities": {}}):
+        before = copy.deepcopy(held)
+        assert "come on in" not in json.dumps(lt.without_secrets(held)) and held == before
+    assert lt.without_secrets({"pages": [page]})["pages"][0]["items"][1] == page["items"][1]
+
+
+def test_a_copy_between_devices_of_one_home_keeps_it() -> None:
+    lib = _library((HOME, "iphone", [_live("1", OWN, copy.deepcopy(WIFI), colSpan=6, rowSpan=6)]))
+    made = library.copy_to_kind(lib, HOME, "watch")
+    [tile] = made.library["pages"][made.id if hasattr(made, "id") else made[2]]["items"]
+    assert tile["live"] == WIFI
+
+
+def test_every_secret_is_words_a_person_types() -> None:
+    secret = {(face["id"], option["key"]) for face in lt.TABLE["faces"] for option in face["set"] if option.get("secret")}
+    assert secret == {("guestwifi", "password")}
+    for face in lt.TABLE["faces"]:
+        for option in face["set"]:
+            assert not option.get("secret") or option["kind"] == "text"
+            # The save's own limit has room for the longest there may be.
+            assert option["kind"] != "text" or 0 < option["max"] <= 100
 
 
 # ── the library ────────────────────────────────────────────────────────────
@@ -347,6 +454,16 @@ def test_new_tiles_start_as_their_live_tile_when_asked(hass) -> None:
     assert list(light) == sorted(light)
 
 
+def test_a_switch_with_a_hidden_meter_is_no_plug(hass) -> None:
+    from homeassistant.helpers import entity_registry as er
+
+    er.async_get(hass).async_get("sensor.coffee_power").hidden_by = "user"
+    [tile] = nt.make_tiles(hass, ["switch.coffee"], _ids(), live="watch")
+    # A switch by itself starts as a toggle, its first face, so none is written.
+    assert tile["tileControl"] == "live" and "live" not in tile
+    assert (tile["colSpan"], tile["rowSpan"]) == tuple(lt.FACES["toggle"]["size"]["watch"]["first"])
+
+
 def test_new_tiles_with_no_entity(hass) -> None:
     room, energy = nt.make_tiles(
         hass, None, _ids(), live="watch", faces=[{"face": "room", "area_id": "kitchen"}, {"face": "energy"}]
@@ -391,4 +508,4 @@ def test_every_new_live_tile_is_one_that_works() -> None:
 def test_the_limits_are_the_consts() -> None:
     tree = ast.parse((_DIR / "const.py").read_text())
     names = {n.targets[0].id for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
-    assert {"LIVE_MAX_BYTES", "LIVE_MAX_LIST", "LIVE_TILES_CAPABILITY"} <= names
+    assert {"LIVE_MAX_BYTES", "LIVE_MAX_LIST", "LIVE_MAX_TEXT", "LIVE_TILES_CAPABILITY"} <= names

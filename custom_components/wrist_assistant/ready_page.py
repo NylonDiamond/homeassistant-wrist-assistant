@@ -1,4 +1,4 @@
-"""Ready-made pages: a room, music, or one of the thirteen pages of live
+"""Ready-made pages: a room, music, or one of the twenty-three pages of live
 tiles, with every tile already in its place.
 
 A ready-made page is a plain page of plain tiles. Nothing in it is special:
@@ -25,8 +25,8 @@ take the height the rest leaves of one screen (:data:`SCREEN_ROWS`).
 (a tap adds it, a slide sets its volume), the favorites and the search bar.
 The big picture gives way as speakers are added.
 
-**The pages of live tiles** (Home, Security, Good Night and ten more) are in
-``live_pages.py``. A device whose app draws live tiles gets its room page made
+**The pages of live tiles** (Home, Security, Good Night and twenty more) are in
+``live_pages.py`` and ``live_pages_more.py``. A device whose app draws live tiles gets its room page made
 of them too; an older app gets the one above (``live``).
 
 A page is for one kind of device (``device_kind``). Both kinds get the same
@@ -561,7 +561,7 @@ async def async_ready_choices(hass: Any) -> dict[str, Any]:
     that plays or is paused), and ``pages``, the pages of live tiles and
     whether this home can fill each (``live_pages.page_choices``).
 
-    The home is read here and the rest runs in the executor: thirteen pages
+    The home is read here and the rest runs in the executor: twenty-three pages
     laid out twice for a home of thousands of entities is no work for the
     event loop."""
     from .home_areas import home_areas, home_floors
@@ -613,8 +613,9 @@ def build_ready_page(
 
     ``live`` says that the device draws live tiles: a room is then made of
     them, and ``kind`` may be one of ``live_pages.PAGE_IDS``. Such a page
-    takes what the person picked where the home has more than one: a bedroom
-    or kitchen in ``area_id``, a TV or a car in ``entity_ids``."""
+    takes what the person picked where the home has more than one: a room in
+    ``area_id`` (Good Night, Kitchen, Office, Nursery, Guests), a TV or a car
+    in ``entity_ids``."""
     if not isinstance(device_kind, str) or device_kind not in SCREEN_ROWS:
         raise ReadyPageError("invalid", "device_kind must be watch or iphone")
     from .home_areas import home_areas

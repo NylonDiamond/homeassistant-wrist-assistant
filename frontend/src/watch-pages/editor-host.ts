@@ -20,6 +20,7 @@ import type { IconProvider } from "../renderer.js";
 import type { SymbolBrowser } from "../symbols.js";
 import { type SettingDevice, deviceNoun } from "../watch-settings.js";
 import type { WatchTemplateRender } from "./app-model.js";
+import type { AddTilePictureFrame } from "./add-tile-visit.js";
 import type { ArrangeDraw } from "./arrange-bench.js";
 import type { PartDrag, PartScreen } from "./arrange-drag.js";
 import type { ArrangeStagePart } from "./arrange-model.js";
@@ -235,6 +236,11 @@ export interface TilePartTools {
 export interface TileSettingsHost extends WatchPagesEditorHost {
   readonly tileId: string;
   readonly tile: WatchPageTile;
+  /** The frame the editor's pictures draw a page in, for the looks a tile can
+   * have (`tile-look-cards.ts`), and what changes when the same page would be
+   * drawn another way. Getters. Absent where no device is drawn. */
+  readonly pictureFrame?: (page: WatchPage) => AddTilePictureFrame | undefined;
+  readonly pictureKey?: string;
   /** The selected template tile drawn for the template editor; undefined
    * when it has no place on the page. Absent where no device is drawn. */
   readonly templatePicture?: (maxWidth: number, maxHeight: number) => TemplateTilePicture | undefined;

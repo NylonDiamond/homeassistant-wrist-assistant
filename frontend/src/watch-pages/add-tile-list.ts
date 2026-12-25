@@ -349,26 +349,47 @@ export function watchLiveCardFace(key: WatchAddCardKey): LiveFace | undefined {
 }
 
 /** The groups of kinds, named for what a tile of the group is for. */
-export type WatchAddGroupKey = "live" | "go" | "layout" | "house" | "do" | "show";
+export type WatchAddGroupKey = "home" | "rooms" | "time" | "things" | "go" | "layout" | "house" | "do" | "show";
 
 /** The titles over the other kinds. */
 export const WATCH_ADD_OTHER_TITLE = "Other tiles";
 export const WATCH_ADD_GROUP_TITLES: Readonly<Record<WatchAddGroupKey, string>> = {
-  live: "Live tiles",
+  home: "The whole home",
+  rooms: "Rooms",
+  time: "Days and time",
+  things: "Things you have",
   go: "Go somewhere",
   layout: "Layout",
-  house: "For the whole house",
+  house: "House buttons",
   do: "Do something",
   show: "Show something",
 };
 
+/** The live tiles that are for no single device, which fill themselves, by
+ * what a person looks for. One the table gains later stands with the things. */
+const LIVE_GROUPS: readonly { key: WatchAddGroupKey; faces: readonly string[] }[] = [
+  { key: "home", faces: ["energy", "usebar", "daychart", "still", "alldoors", "temps", "heatrooms", "speakers", "map", "batteries", "updates", "internet", "guestwifi", "routine"] },
+  { key: "rooms", faces: ["room", "roomlights", "scenes", "shaderow", "nursery"] },
+  { key: "time", faces: ["daysuntil", "trashday", "count", "sunpath"] },
+  { key: "things", faces: ["car", "camera", "plants", "pool", "printer", "packages", "petfeeder", "fourkeys", "head"] },
+];
+
+function liveGroups(): { key: WatchAddGroupKey; cards: readonly WatchAddCardKey[] }[] {
+  const all = liveFacesWithoutEntity().map((face) => face.id);
+  const named = new Set(LIVE_GROUPS.flatMap((group) => group.faces));
+  return LIVE_GROUPS.map(({ key, faces }) => ({
+    key,
+    cards: [...faces.filter((id) => all.includes(id)), ...(key === "things" ? all.filter((id) => !named.has(id)) : [])].map((id): WatchLiveCardKey => `live:${id}`),
+  }));
+}
+
 /** The groups in the view's order, each with its kinds in theirs. First the
- * live tiles that are for no single device, which fill themselves. Go
+ * live tiles that are for no single device. Go
  * somewhere and Layout share the first row: three cards, then Layout's two
  * as small cards one over the other. The kinds only the iPhone draws
  * (`WATCH_PHONE_ADD_BUTTONS`) are a group of their own, last. */
 export const WATCH_ADD_GROUPS: readonly { key: WatchAddGroupKey; cards: readonly WatchAddCardKey[] }[] = [
-  { key: "live", cards: liveFacesWithoutEntity().map((face): WatchLiveCardKey => `live:${face.id}`) },
+  ...liveGroups(),
   { key: "go", cards: ["pageLink", "peekLink", "statusPage"] },
   { key: "layout", cards: ["spacer", "header"] },
   { key: "house", cards: ["leaving", "hush", "lockup", "check"] },
@@ -425,8 +446,12 @@ export const WATCH_ADD_VIEW_WORDS = {
   title: "Add a tile",
   back: "Page",
   backTitle: "Back to the page's settings",
-  start: "Click to add, or drag one onto the page",
-  startTouch: "Tap to add",
+  start: "Click a device to see its looks, or drag it onto the page",
+  startTouch: "Tap a device to see its looks",
+  pickLook: "pick a look",
+  looksOpen: "looks open",
+  addFirst: "Add it",
+  takeOut: "Take it out again",
   undo: "Undo",
   done: "Done",
   devices: "Your devices",

@@ -120,9 +120,9 @@ def env():
         asyncio.run(looks.async_load())
         secrets = _Secrets()
         secrets.entries = {
-            PHONE: _device("iphone", "alice", "Alice's iPhone", screen_size="402x874", app_version="3.3", app_build="5"),
+            PHONE: _device("iphone", "alice", "Alice's iPhone", screen_size="402x874", app_version="3.3", app_build="6"),
             BOBS_PHONE: _device("iphone", "bob", "Bob's iPhone"),
-            WATCH: _device("watch", "alice", "Alice's Watch", screen_size="208x248", app_version="3.3", app_build="5"),
+            WATCH: _device("watch", "alice", "Alice's Watch", screen_size="208x248", app_version="3.3", app_build="6"),
             WATCH_2: _device("watch", "alice", "Old Watch"),
             BOBS: _device("watch", "bob", "Bob's Watch"),
             EMPTY: _device("watch", "alice", "New Watch"),

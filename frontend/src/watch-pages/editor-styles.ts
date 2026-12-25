@@ -35,6 +35,7 @@ import { pageSettingsStyles } from "./page-settings.js";
 import { pageFrameStyles } from "./page-frame.js";
 import { specialSettingsStyles } from "./special-settings.js";
 import { liveSettingsStyles } from "./live-settings.js";
+import { tileLookStyles } from "./tile-look-cards.js";
 import { smartSettingsStyles } from "./smart-settings.js";
 import { FIND_FLASH_MS } from "./editor-shared.js";
 
@@ -809,4 +810,4 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   @container (max-width: 820px) {
     .pe-hint { display: none; }
   }
-`, tileSettingsStyles, tileHeadStyles, specialSettingsStyles, liveSettingsStyles, appSettingsStyles, designerSettingsStyles, templateEditorStyles, pageSettingsStyles, addTileStyles, smartSettingsStyles, libraryModeStyles, onEachDeviceStyles, headBarStyles, editorStackStyles, editorLevelStyles, fitFoldStyles];
+`, tileSettingsStyles, tileHeadStyles, specialSettingsStyles, liveSettingsStyles, appSettingsStyles, designerSettingsStyles, templateEditorStyles, pageSettingsStyles, addTileStyles, tileLookStyles, smartSettingsStyles, libraryModeStyles, onEachDeviceStyles, headBarStyles, editorStackStyles, editorLevelStyles, fitFoldStyles];

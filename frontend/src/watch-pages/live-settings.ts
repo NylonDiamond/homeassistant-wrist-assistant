@@ -15,8 +15,6 @@ import {
   type LiveOption,
   type LiveRole,
   type LiveValue,
-  isLiveEntityId,
-  liveFace,
   liveFacesFor,
   liveMark,
   liveOptionShows,
@@ -30,16 +28,17 @@ import {
   setLiveOption,
   setLiveRole,
 } from "./live-tiles.js";
-import { type WatchPageTile, type WatchPagesDocument, tileEntityId, tileKind, watchPageId, watchPageName } from "./model.js";
-import { type TileSettingsHost, hostDevice, watchLinkDocument } from "./editor-host.js";
+import { type WatchPage, type WatchPageTile, type WatchPagesDocument, WATCH_SCREENS_KEY, tileEntityId, tileKind, watchPageId, watchPageName } from "./model.js";
+import { type TileSettingsHost, applyMoved, hostDevice, watchLinkDocument } from "./editor-host.js";
 import { roomAreas } from "./new-page-sheet.js";
 import { commit, fieldNote, linkButton, menuField, typed, typedNumber, typingField } from "./tile-settings.js";
 import { setWatchTileControl } from "./tile-control-model.js";
 import { watchLinkTargetPages } from "./tile-new.js";
+import { type TileLook, type TileLooks, liveLook, tileInLook, tileLookKey, tileLookSize, tileLooksFor, withTileLook } from "./tile-looks.js";
+import { renderLookCards } from "./tile-look-cards.js";
 
 export const LIVE_WORDS = {
   title: "What it shows",
-  face: "Live tile",
   itself: "Fill in by itself",
   found: "Found by itself",
   energy: "From Home Assistant's Energy settings, by itself",
@@ -52,6 +51,8 @@ export const LIVE_WORDS = {
   add: "Add",
   leaveAll: "Leave out",
   own: "By itself",
+  show: "Show",
+  hide: "Hide",
   first: "None picked, so it shows the first ones of the TV's list.",
 } as const;
 
@@ -216,6 +217,15 @@ function renderOption(host: TileSettingsHost, face: LiveFace, option: LiveOption
         selected: known ? pages.map((p) => watchPageId(p) ?? "").find((id) => typeof value === "string" && id.toUpperCase() === value.toUpperCase()) ?? "" : String(value),
       }, (v) => { if (v !== "") set(v.toUpperCase()); })}${why}`;
     }
+    case "text":
+      return html`${renderText(host, setting, option, typeof value === "string" ? value : "", (v) => set(v, true))}${why}`;
+    case "date":
+      return html`<label class="field"><span>${option.label}</span>
+        <input type="date" .value=${typeof value === "string" ? value : ""} @change=${(e: Event) => {
+          const day = (e.target as HTMLInputElement).value;
+          // A year is typed one number at a time: "0002" is not done yet.
+          if (day === "" || day >= "1000") set(day === "" ? null : day, true);
+        }} @blur=${() => host.endCoalesce()} /></label>${why}`;
     case "several":
     case "steps": {
       // Steps are the ones to leave out, so a tick is a step that is done.
@@ -258,6 +268,25 @@ function renderOption(host: TileSettingsHost, face: LiveFace, option: LiveOption
   }
 }
 
+/** Words a person types. What is typed stays as it is until the box is left, so
+ * a space at its end is not taken off under the finger. A password hides, with a
+ * button that shows it. */
+function renderText(host: TileSettingsHost, setting: string, option: LiveOption, stored: string, set: (value: string) => void): TemplateResult {
+  const shown = `lv:shown:${host.tileId}:${option.key}`;
+  const open = option.secret !== true || host.uiState.get(shown) === true;
+  const id = `lv-${option.key}`;
+  const toggle = () => {
+    if (open) host.uiState.delete(shown);
+    else host.uiState.set(shown, true);
+    host.requestUpdate();
+  };
+  return typingField(host, setting, html`<div class="field"><label for=${id}>${option.label}</label>
+    <span class="lv-text"><input id=${id} type=${open ? "text" : "password"} .value=${typed(host, setting) ?? stored} maxlength=${option.max ?? nothing}
+      autocomplete=${option.secret === true ? "new-password" : "off"} autocapitalize=${option.secret === true ? "none" : nothing} spellcheck="false"
+      @input=${(e: Event) => set((e.target as HTMLInputElement).value)} />
+    ${option.secret !== true ? nothing : html`<button type="button" class="lv-show" aria-pressed=${open ? "true" : "false"} aria-label=${`${open ? LIVE_WORDS.hide : LIVE_WORDS.show} the ${option.label.toLowerCase()}`} @click=${toggle}>${open ? LIVE_WORDS.hide : LIVE_WORDS.show}</button>`}</span></div>`);
+}
+
 /** "Sit 29" from the stored "Sit=29". */
 export function markText(mark: string): string {
   const read = liveMark(mark);
@@ -272,25 +301,46 @@ export function marksFrom(text: string): string[] | undefined {
   return marks.every((m) => m !== null && m[1]!.trim() !== "") ? marks.map((m) => `${m![1]!.trim()}=${m![2]!}`) : undefined;
 }
 
-/** The faces "Live tile" offers: those for the tile's entity, its first one in
- * front, with the one it has when that fits no more. */
-export function liveFaceMenu(host: TileSettingsHost): { value: string; label: string }[] {
-  const entityId = tileEntityId(host.tile);
-  if (isLiveEntityId(entityId)) return [];
-  const faces = liveFacesFor(liveEntityOf(host.hass, entityId), liveFoundRoles(host.hass, entityId));
+/** The looks the tile's device has, with the one the tile has when it fits no
+ * more: offline, say. */
+function looksOf(host: TileSettingsHost): TileLooks {
+  const looks = tileLooksFor(host.hass, tileEntityId(host.tile));
   const now = hostLiveFace(host);
-  return (now === undefined || faces.includes(now) ? faces : [now, ...faces]).map((face) => ({ value: face.id, label: face.name }));
+  return now === undefined || looks.live.some((look) => look.face === now) ? looks : { ...looks, live: [liveLook(now), ...looks.live] };
+}
+
+/** "Works as" as pictures: every look of the tile's device, drawn with it, the
+ * one in use marked. Undefined where there is nothing to choose. */
+export function renderLooks(host: TileSettingsHost, title: string): TemplateResult | undefined {
+  const looks = looksOf(host);
+  if (looks.live.length + looks.plain.length < 2) return undefined;
+  const entityId = tileEntityId(host.tile);
+  const entity = liveEntityOf(host.hass, entityId);
+  const now = tileLookKey(host.tile, entity);
+  const device = hostDevice(host);
+  const { items: _items, [WATCH_SCREENS_KEY]: _screens, ...page } = host.page as WatchPage & Record<string, unknown>;
+  const pick = (look: TileLook) => {
+    if (host.busy || look.key === now) return;
+    host.endCoalesce();
+    const size = tileLookSize(look, device, host.tile);
+    applyMoved(host, withTileLook(host.hass, host.document, host.pageId, host.tileId, look), { sizes: size === undefined ? [] : [size] });
+  };
+  return html`<div class="lv-looks"><div class="ts-sub-h"><span>${title}</span><small>${[...looks.live, ...looks.plain].find((look) => look.key === now)?.name}</small></div>${renderLookCards({
+    looks, device, kind: tileKind(entityId), frame: host.pictureFrame, role: "radio", label: title, disabled: host.busy,
+    deps: [entity, host.tile, host.icons, host.pictureKey],
+    sample: (look) => {
+      const tile = tileInLook(host.hass, host.tile, look, device);
+      return { page: { ...page, items: [tile] } as unknown as WatchPage, tile };
+    },
+    on: (look) => look.key === now,
+    events: (look) => ({ click: () => pick(look) }),
+  })}</div>`;
 }
 
 export function renderLive(host: TileSettingsHost): TemplateResult {
   const face = hostLiveFace(host);
-  const menu = liveFaceMenu(host);
-  const entity = liveEntityOf(host.hass, tileEntityId(host.tile));
   const note = liveSizeNote(host, face);
-  const named = readLive(host.tile).face;
   return html`<div class="lv-card">
-    ${menu.length > 1 || (menu.length > 0 && face === undefined) ? menuField(LIVE_WORDS.face, { options: [...(face === undefined ? [{ value: "stored:none", label: named !== undefined && liveFace(named) === undefined ? "One this panel does not know" : "Pick one", disabled: true }] : []), ...menu], selected: face?.id ?? "stored:none" },
-      (id) => commit(host, "liveFace", (d) => setLiveFace(d, host.pageId, host.tileId, id, entity, liveFoundRoles(host.hass, entity.entity_id)))) : nothing}
     ${face === undefined ? nothing : html`<div class="hint keep">${face.for}</div>`}
     ${note === undefined ? nothing : html`<div class="hint warn keep" role="status">${note}</div>`}
     ${face === undefined ? nothing : html`
@@ -315,4 +365,15 @@ export const liveSettingsStyles = css`
   .lv-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lv-row em { font-style: normal; font-size: 11.5px; color: var(--wa-amber); }
   .lv-acts { display: flex; gap: 14px; }
+  .lv-looks { min-width: 0; padding-bottom: 6px; }
+  .lv-looks > .ts-sub-h { margin-bottom: 6px; }
+  .lv-looks > .ts-sub-h > small { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--wa-muted); }
+  .lv-text { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .lv-text > input { flex: 1; min-width: 0; }
+  button.lv-show {
+    flex: none; min-height: 26px; padding: 0 9px; border: 1px solid var(--wa-line); border-radius: 8px; background: none;
+    font: inherit; font-size: 12px; font-weight: 600; color: var(--wa-ink); cursor: pointer;
+  }
+  button.lv-show:hover { border-color: var(--wa-line-strong); }
+  button.lv-show:focus-visible { outline: none; box-shadow: var(--wa-ring); }
 `;

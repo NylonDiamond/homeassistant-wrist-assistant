@@ -92,7 +92,9 @@ export function liveDraw(input: LiveStillInput): LiveDraw {
     role,
     option: (key) => liveOptionValue(face, tile, key, entity),
     // A heading, whose devices only a person picks, says what it is without.
-    sample: states === undefined || (none && !says),
+    // A typed network is nobody's device, and a card of the kind shows its good
+    // example where the kind has no devices at all.
+    sample: states === undefined || (none && !says && !(face.id === "guestwifi" && input.kindOnly !== true)) || (input.kindOnly === true && own && face.with.length === 0),
     energy: says ? { settings: prefs && liveEnergySettings(prefs), past: (need) => liveEnergyPast(connection, need), now: new Date() } : undefined,
     nameOf: (one) => shortName(typeof one.attributes?.friendly_name === "string" ? one.attributes.friendly_name : one.entity_id, room),
     areaName,

@@ -530,12 +530,15 @@ describe("the app tile buttons", () => {
 // ── the Add a tile view's cards ──────────────────────────────────────────
 
 describe("the view's groups", () => {
-  it("are the live tiles, Go somewhere with Layout beside it, the whole house, Do something and Show something", () => {
+  it("are the live tiles of the home in four groups, Go somewhere with Layout beside it, the house buttons, Do something and Show something", () => {
     expect(WATCH_ADD_GROUPS.map((g) => WATCH_ADD_GROUP_TITLES[g.key])).toEqual([
-      "Live tiles",
+      "The whole home",
+      "Rooms",
+      "Days and time",
+      "Things you have",
       "Go somewhere",
       "Layout",
-      "For the whole house",
+      "House buttons",
       "Do something",
       "Show something",
     ]);

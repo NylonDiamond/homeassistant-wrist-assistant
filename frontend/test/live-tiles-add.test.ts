@@ -75,11 +75,18 @@ function home(...all: One[]): HassLike {
 
 describe("what Add a tile offers of the ones with no entity", () => {
   it("is only what the home has something for", () => {
-    expect([...liveOffers(home()).faces]).toEqual(["head"]);
+    // What a person fills in needs nothing of the home.
+    for (const id of liveOffers(home()).faces) expect(liveFace(id)!.with.filter((role) => role.needed), id).toEqual([]);
+    expect(["head", "daysuntil", "count"].every((id) => liveOffers(home()).faces.has(id))).toBe(true);
     const some = liveOffers(home({ id: "light.a", area: "kitchen" }, { id: "scene.b" }, { id: "camera.c" }, { id: "person.d", state: "home" }));
     expect(some.faces.has("room") && some.faces.has("scenes") && some.faces.has("camera") && some.faces.has("map")).toBe(true);
     expect(some.faces.has("car") || some.faces.has("temps")).toBe(false);
-    expect(some.rooms).toEqual([{ id: "kitchen", name: "Kitchen" }]);
+    expect(some.rooms.get("room")).toEqual([{ id: "kitchen", name: "Kitchen" }]);
+    // Each asks for the rooms that have its own kind of thing.
+    const shade = liveOffers(home({ id: "light.a", area: "kitchen" }, { id: "cover.b", cls: "blind", area: "attic" }));
+    expect(shade.rooms.get("roomlights")).toEqual([{ id: "kitchen", name: "Kitchen" }]);
+    expect(shade.rooms.get("shaderow")).toEqual([{ id: "attic", name: "Attic" }]);
+    expect(some.faces.has("shaderow")).toBe(false);
   });
 
   it("knows a car from a phone and a door lock, and fills its tile from its own device", () => {
