@@ -13,7 +13,7 @@ import { fitPageRows, fitRowTop } from "../src/watch-pages/fit-rows.js";
 import { type WatchPage, tileGeometry, watchPageHasHeader, watchPageLayout, watchPageTiles } from "../src/watch-pages/model.js";
 import { oneLookZoomFactor } from "../src/watch-pages/one-look/metrics.js";
 import { closeGap, makeItScroll, movePage, pageBlanks, pageGaps, settlePage } from "../src/watch-pages/pad-moves.js";
-import { movePageOf, openSpots, pageScreenRows, planMove, pullWords } from "../src/watch-pages/page-moving.js";
+import { dropWords, movePageOf, openSpots, pageScreenRows, planMove, pullWords } from "../src/watch-pages/page-moving.js";
 import { type WatchPagePreviewInput, renderWatchPagePreview, watchReflowPage } from "../src/watch-pages/preview.js";
 import { cellRectPx, pointInCells, stageGrid } from "../src/watch-pages/stage.js";
 import { tilesToPage } from "../src/watch-pages/to-page.js";
@@ -150,6 +150,19 @@ describe("editing on 36 columns", () => {
   it("changes places with a tile as large, on a full screen too", () => {
     const full = board(padPage([tile("a", 0, 0, 12, 10), tile("b", 0, 10, 12, 11), tile("c", 12, 0, 12, 21), tile("d", 24, 0, 12, 10), tile("e", 24, 10, 12, 11)]));
     expect(movePage(full, { do: "drop", id: "A", left: 22, top: 2, x: 28, y: 6 } as never)).toMatchObject({ how: "swap", changed: ["A", "D"], places: { A: { col: 24, row: 0 }, D: { col: 0, row: 0 } } });
+  });
+
+  it("names the tile it changes places with", () => {
+    const on = board(padPage([tile("a", 0, 0, 12, 10), tile("d", 24, 0, 12, 10)]));
+    const plan = planMove(padPage([tile("a", 0, 0, 12, 10), tile("d", 24, 0, 12, 10)]), on, { do: "drop", id: "A", left: 22, top: 2, x: 28, y: 6 } as never);
+    const words = dropWords(plan, on, { ids: ["a"], keepSizes: false, key: "Option", nameOf: (id: string) => (id === "D" ? "Desk Lamp" : id) } as never);
+    expect(words).toContain("Desk Lamp");
+  });
+
+  it("runs no page past the last row", () => {
+    const long = board(padPage([tile("a", 0, 0, 12, 100), tile("b", 0, 100, 12, 95)], { fitToScreen: false }));
+    expect(movePage(long, { do: "pull", id: "A", side: "bottom", rows: 5 } as never).places.A).toMatchObject({ rowSpan: 105 });
+    expect(movePage(long, { do: "pull", id: "A", side: "bottom", rows: 6 } as never).changed).toEqual([]);
   });
 
   it("drops a tile where it is let go, and what lies there goes down", () => {

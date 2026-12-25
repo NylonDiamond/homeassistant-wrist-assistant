@@ -13,6 +13,7 @@ import {
   closeGap as closePhoneGap, makeItScroll as makePhoneScroll, moveNewSize, movePage as movePhonePage, moveTileWorks, pageBlanks as phoneBlanks, pageGaps as phoneGaps,
 } from "./page-moves.js";
 import { PHONE_COLUMNS } from "../page-kind.js";
+import { WATCH_EDITOR_MAX_ROWS } from "./edit.js";
 import { type PadPart, padParts } from "./pad-lanes.js";
 
 /** A page as the rules read it, with its columns when it has more than 12. */
@@ -55,8 +56,10 @@ function done(page: GridMovePage, tiles: readonly MoveTile[], how: MoveResult["h
   const changed = now.filter((t) => !same(t, was.get(t.id))).map((t) => t.id);
   const places = Object.fromEntries(now.map((t) => [t.id, placeOf(t)]));
   if (changed.length === 0 && now.length === page.tiles.length) return { how: "none", places, changed };
-  // One screen gets no longer, and one that is too long already may shrink.
   const end = foot(now);
+  // No page runs past the last row, as on an iPhone page.
+  if (end > WATCH_EDITOR_MAX_ROWS && end > foot(page.tiles)) return nothing(page);
+  // One screen gets no longer, and one that is too long already may shrink.
   if (page.one && end > page.rows && end > foot(page.tiles)) return { how: "full", places: Object.fromEntries(was), changed: [], full: "screen" };
   return { how, places, changed };
 }
@@ -128,7 +131,7 @@ export function movePage(page: GridMovePage, move: PageMove): MoveResult {
         && Math.abs(t.col - move.left) <= t.colSpan / 2 && Math.abs(t.row - move.top) <= t.rowSpan / 2);
       if (own !== undefined && over !== undefined) {
         const to = { [own.id]: over, [over.id]: own };
-        return by([own.id, over.id], (t) => placeOf(to[t.id]!), "swap");
+        return { ...by([own.id, over.id], (t) => placeOf(to[t.id]!), "swap"), with: over.id };
       }
       return by([move.id], (t) => ({ ...placeOf(t), col: clamp(Math.round(move.left), 0, columns - t.colSpan), row: Math.max(0, Math.round(move.top)) }), "free");
     }
