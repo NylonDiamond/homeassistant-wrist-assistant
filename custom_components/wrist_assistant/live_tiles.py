@@ -122,6 +122,11 @@ def has_features(row: Mapping[str, Any], bits: int) -> bool:
     return isinstance(raw, int) and not isinstance(raw, bool) and raw & bits == bits
 
 
+def has_color_mode(row: Mapping[str, Any], modes: Collection[str]) -> bool:
+    own = _attributes(row).get("supported_color_modes")
+    return isinstance(own, (list, tuple, set, frozenset)) and any(mode in modes for mode in own)
+
+
 def is_numeric(row: Mapping[str, Any]) -> bool:
     if isinstance(_attributes(row).get("unit_of_measurement"), str):
         return True
@@ -145,6 +150,10 @@ def _fit_holds(fit: Mapping[str, Any], row: Mapping[str, Any], found: Collection
     if fit.get("numeric") and not is_numeric(row):
         return False
     if "words" in fit and not has_word(name_text(row), fit["words"]):
+        return False
+    if "modes" in fit and not has_color_mode(row, fit["modes"]):
+        return False
+    if "has" in fit and _attributes(row).get(fit["has"]) is not True:
         return False
     return all(role in found for role in fit.get("roles", ()))
 
@@ -189,7 +198,7 @@ def _role(face: str, role: str) -> dict[str, Any]:
 
 def _score(role: Mapping[str, Any], row: Mapping[str, Any]) -> int:
     """How well the entity fills the role by itself: 0 not at all."""
-    if domain_of(_id(row)) not in role["domains"]:
+    if domain_of(_id(row)) not in role.get("own", role["domains"]):
         return 0
     word = "words" in role and has_word(name_text(row), role["words"])
     if role.get("named") and not word:

@@ -11,6 +11,15 @@ import { plainStill } from "./plain.js";
 import { roomFamily } from "./room.js";
 import { timeFamily } from "./time.js";
 import { weatherFamily } from "./weather.js";
+import { shadesFamily } from "./shades.js";
+import { lightsFamily } from "./lights.js";
+import { switchesFamily } from "./switches.js";
+import { heatingFamily } from "./heating.js";
+import { entriesFamily } from "./entries.js";
+import { soundFamily } from "./sound.js";
+import { daysFamily } from "./days.js";
+import { thingsFamily } from "./things.js";
+import { upkeepFamily } from "./upkeep.js";
 
 export const LIVE_FAMILIES: Readonly<Record<string, LiveFamily>> = {
   room: roomFamily,
@@ -21,6 +30,15 @@ export const LIVE_FAMILIES: Readonly<Record<string, LiveFamily>> = {
   media: mediaFamily,
   house: houseFamily,
   time: timeFamily,
+  shades: shadesFamily,
+  lights: lightsFamily,
+  switches: switchesFamily,
+  heating: heatingFamily,
+  entries: entriesFamily,
+  sound: soundFamily,
+  days: daysFamily,
+  things: thingsFamily,
+  upkeep: upkeepFamily,
 };
 
 const STILLS: ReadonlyMap<string, LiveStill> = new Map(Object.values(LIVE_FAMILIES).flatMap((family) => Object.entries(family.stills)));

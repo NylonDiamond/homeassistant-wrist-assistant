@@ -7,13 +7,17 @@
   "columns": 12,
   "write": "tileControl live, and beside it live {face, with, set}. face is left out for the entity's own first face, and written when it is first only by a role that was found (a switch with a meter). A face that is written is drawn for any entity of its domains, so a class that is gone for a moment changes nothing. with holds only the roles the person changed, a string or a list; set only the options that differ from the default. An empty with, set or live is removed; an empty list for a role of many means none. Unknown roles, options and values are kept and passed over: an unknown value reads as the default. A tile with a live. id must have a face; a copy takes a new id.",
   "reads": {
-    "fits": "The entities a face is for: domains, and with classes only those device classes, with noClass only those without one, with features only when every bit is in supported_features, with numeric only when the state is a number, with words only when the name or id has one, with roles only when that role was found by itself. none is a tile with a live. id. first: a new tile of such an entity starts as this face.",
-    "find": "How a role is filled when with has none: device, an entity of the tile's own device; area, of its area (set.area on a live. tile); home, of the whole home; energy, the person's Energy settings; ask, never by itself. In that order. An entity fits by domain and by class, or by one of the words in its name or id; with neither classes nor words the domain is enough. named: it must have one of the words. Of those that fit, one with a word goes first, then, in a role of one, the earlier of its domains, then by name. One with a word of not is never found by itself; a person can still pick it.",
+    "fits": "The entities a face is for: domains, and with classes only those device classes, with noClass only those without one, with features only when every bit is in supported_features, with numeric only when the state is a number, with words only when the name or id has one, with roles only when that role was found by itself. none is a tile with a live. id. first: a new tile of such an entity starts as this face. modes: only a light with one of these in supported_color_modes. has: only when that attribute is true.",
+    "find": "How a role is filled when with has none: device, an entity of the tile's own device; area, of its area (set.area on a live. tile); home, of the whole home; energy, the person's Energy settings; ask, never by itself. In that order. An entity fits by domain and by class, or by one of the words in its name or id; with neither classes nor words the domain is enough. named: it must have one of the words. Of those that fit, one with a word goes first, then, in a role of one, the earlier of its domains, then by name. One with a word of not is never found by itself; a person can still pick it. all: also those marked as settings or diagnostics (a battery, an update). own: of its domains only these are found by itself; a person can pick the others.",
     "auto": "An option with auto has no default to write: absent, it is read from the entity. A choice fits when everything it names fits (classes, domains, features, and one of its words in the name or id). Of those that fit, one with words wins over one with classes, domains or features, and that over one that names nothing; then the first. None fits: the first choice. Low, high, heat and leave: the note and lacks of the face say from what.",
     "size": "Columns by rows of the 12 column grid. least: the tile must be at least one of these, else a button is drawn. first: how a new tile starts. drawn: the sizes the mocks show.",
     "axes": "y is up and down, x is sideways, after a hold of 0.17 s. looks: it only shows and goes back on the lift. when: only then the slide is there. sets: what is called on the lift.",
-    "board": "The number on the mocks' boards; null has none of its own.",
-    "partOf": "Drawn on that face's sheet, and a tile of its own."
+    "board": "The number on the mocks' boards; null has none of its own. 1 to 23: docs/advanced-tiles-mocks-2026-12. 31 to 38: boards 1 to 8 of docs/more-tiles-and-pages-mocks-2026-12, where mock is the name of the drawing and code its number there.",
+    "partOf": "Drawn on that face's sheet, and a tile of its own.",
+    "text": "An option of kind text is words the person types, at most max long, spaces at the ends taken off. With secret it is a password: never in a page that is shared, exported, copied to a library or logged (live_tiles.strip_secrets).",
+    "date": "An option of kind date is YYYY-MM-DD.",
+    "looks": "A device has several faces: the person picks one by its look. In the table they stand after the face they are another look of.",
+    "mark": "A count or a done mark no entity holds: the ops tile_mark_get and tile_mark_set (tile_marks.py), by the tile's name, so every device in the home sees the same."
   },
   "faces": [
     {
@@ -62,6 +66,267 @@
       "example": {"entityId": "light.kitchen", "colSpan": 4, "rowSpan": 6, "tileControl": "live", "live": {}}
     },
     {
+      "id": "lamp",
+      "board": 32,
+      "mock": "ltlamp",
+      "code": "2B",
+      "name": "Lamp",
+      "for": "A lamp that glows as bright and as warm as yours.",
+      "icon": "lamp.table.fill",
+      "color": "#ffb340",
+      "fits": [
+        {"domains": ["light"], "modes": ["brightness", "color_temp", "hs", "rgb", "rgbw", "rgbww", "xy", "white"]}
+      ],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[4, 5]], "first": [4, 6], "drawn": [[4, 6], [4, 5]]},
+        "watch": {"least": [[6, 6]], "first": [6, 7], "drawn": [[6, 7], [6, 6]]}
+      },
+      "y": {
+        "label": "Brightness",
+        "words": "0 to 100%, 0 is Off",
+        "sets": "light.turn_on {brightness_pct}, light.turn_off at 0",
+        "when": "supported_color_modes is not only onoff"
+      },
+      "x": {
+        "label": "Warmth",
+        "words": "Warm to cool",
+        "sets": "light.turn_on {color_temp_kelvin}",
+        "when": "supported_color_modes has color_temp"
+      },
+      "tap": "Turns it on or off.",
+      "hold": "The full controls: colors, scenes, turn off after.",
+      "gives": [
+        "brightness (0 to 255), color_temp_kelvin, rgb_color, supported_color_modes; light.turn_on, light.turn_off"
+      ],
+      "lacks": [],
+      "example": {
+        "entityId": "light.sofa_lamp",
+        "colSpan": 4,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "lamp"}
+      }
+    },
+    {
+      "id": "dimmer",
+      "board": 32,
+      "mock": "ltdim",
+      "code": "2C",
+      "name": "Dimmer",
+      "for": "A wall dimmer: brighter, darker, and eight little lamps.",
+      "icon": "dial.low.fill",
+      "color": "#ffb340",
+      "fits": [
+        {"domains": ["light"], "modes": ["brightness", "color_temp", "hs", "rgb", "rgbw", "rgbww", "xy", "white"]}
+      ],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[4, 5]], "first": [4, 6], "drawn": [[4, 6], [4, 5]]},
+        "watch": {"least": [[6, 6]], "first": [6, 7], "drawn": [[6, 7], [6, 6]]}
+      },
+      "y": {
+        "label": "Brightness",
+        "words": "0 to 100%, 0 is Off",
+        "sets": "light.turn_on {brightness_pct}, light.turn_off at 0",
+        "when": "supported_color_modes is not only onoff"
+      },
+      "x": null,
+      "tap": "Plus and minus: 10% each. Elsewhere: turns it on or off.",
+      "hold": "The full controls: colors, scenes, turn off after.",
+      "gives": [
+        "brightness (0 to 255), color_temp_kelvin, rgb_color, supported_color_modes; light.turn_on, light.turn_off"
+      ],
+      "lacks": [],
+      "example": {
+        "entityId": "light.hall",
+        "colSpan": 4,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "dimmer"}
+      }
+    },
+    {
+      "id": "roundlight",
+      "board": 32,
+      "mock": "ltround",
+      "code": "2D",
+      "name": "Round light",
+      "for": "Small and round, four in a row.",
+      "icon": "lightbulb.fill",
+      "color": "#ffb340",
+      "fits": [{"domains": ["light"]}],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[3, 4]], "first": [3, 4], "drawn": [[3, 4]]},
+        "watch": {"least": [[4, 5]], "first": [4, 5], "drawn": [[4, 5]]}
+      },
+      "y": {
+        "label": "Brightness",
+        "words": "0 to 100%, 0 is Off",
+        "sets": "light.turn_on {brightness_pct}, light.turn_off at 0",
+        "when": "supported_color_modes is not only onoff"
+      },
+      "x": null,
+      "tap": "Turns it on or off.",
+      "hold": "The full controls: colors, scenes, turn off after.",
+      "gives": [
+        "brightness (0 to 255), color_temp_kelvin, rgb_color, supported_color_modes; light.turn_on, light.turn_off"
+      ],
+      "lacks": [],
+      "example": {
+        "entityId": "light.shelf",
+        "colSpan": 3,
+        "rowSpan": 4,
+        "tileControl": "live",
+        "live": {"face": "roundlight"}
+      },
+      "note": "It has no glass under it (isClear). A light that does not dim has a whole ring while it is on."
+    },
+    {
+      "id": "lightlevels",
+      "board": 32,
+      "mock": "ltlev",
+      "code": "2E",
+      "name": "Light levels",
+      "for": "Off, low, half, bright, full: one tap each.",
+      "icon": "light.max",
+      "color": "#ffb340",
+      "fits": [
+        {"domains": ["light"], "modes": ["brightness", "color_temp", "hs", "rgb", "rgbw", "rgbww", "xy", "white"]}
+      ],
+      "with": [],
+      "set": [
+        {
+          "key": "levels",
+          "label": "Levels",
+          "kind": "marks",
+          "default": ["Off=0", "Low=15", "Half=50", "Bright=80", "Full=100"],
+          "max": 5,
+          "why": "Each is a name and how bright: Low 15"
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[12, 3]], "first": [12, 3], "drawn": [[12, 3]]},
+        "watch": {"least": [[12, 4]], "first": [12, 5], "drawn": [[12, 5], [12, 4]]}
+      },
+      "y": {
+        "label": "Brightness",
+        "words": "0 to 100%, 0 is Off",
+        "sets": "light.turn_on {brightness_pct}, light.turn_off at 0",
+        "when": "supported_color_modes is not only onoff"
+      },
+      "x": null,
+      "tap": "A level: sets it. Elsewhere: turns it on or off.",
+      "hold": "The full controls: colors, scenes, turn off after.",
+      "gives": [
+        "brightness (0 to 255), color_temp_kelvin, rgb_color, supported_color_modes; light.turn_on, light.turn_off"
+      ],
+      "lacks": [],
+      "example": {
+        "entityId": "light.kitchen",
+        "colSpan": 12,
+        "rowSpan": 3,
+        "tileControl": "live",
+        "live": {"face": "lightlevels"}
+      },
+      "note": "The watch has room for four: the third of five is left out."
+    },
+    {
+      "id": "lightcolors",
+      "board": 32,
+      "mock": "ltcolor",
+      "code": "2F",
+      "name": "Light colors",
+      "for": "White and seven colors, one tap each.",
+      "icon": "paintpalette.fill",
+      "color": "#a35bff",
+      "fits": [{"domains": ["light"], "modes": ["hs", "rgb", "rgbw", "rgbww", "xy"]}],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[12, 4]], "first": [12, 4], "drawn": [[12, 4]]},
+        "watch": {"least": [[12, 5]], "first": [12, 5], "drawn": [[12, 5]]}
+      },
+      "y": {
+        "label": "Brightness",
+        "words": "0 to 100%, 0 is Off",
+        "sets": "light.turn_on {brightness_pct}, light.turn_off at 0",
+        "when": "supported_color_modes is not only onoff"
+      },
+      "x": {
+        "label": "Color",
+        "words": "Red, orange, yellow, green, aqua, blue, purple, pink",
+        "sets": "light.turn_on {hs_color}"
+      },
+      "tap": "A dot: that color. Elsewhere: turns it on or off.",
+      "hold": "The full controls: colors, scenes, turn off after.",
+      "gives": [
+        "brightness (0 to 255), color_temp_kelvin, rgb_color, supported_color_modes; light.turn_on, light.turn_off"
+      ],
+      "lacks": [],
+      "example": {
+        "entityId": "light.shelf_strip",
+        "colSpan": 12,
+        "rowSpan": 4,
+        "tileControl": "live",
+        "live": {"face": "lightcolors"}
+      }
+    },
+    {
+      "id": "roomlights",
+      "board": 32,
+      "mock": "ltmix",
+      "code": "2G",
+      "name": "All lights of a room",
+      "for": "Every lamp of a room side by side.",
+      "icon": "lightbulb.2.fill",
+      "color": "#ffb340",
+      "fits": [{"none": true}],
+      "with": [
+        {
+          "role": "lights",
+          "label": "Lights",
+          "domains": ["light"],
+          "many": true,
+          "needed": false,
+          "find": ["area"]
+        }
+      ],
+      "set": [{"key": "area", "label": "Room", "kind": "area", "default": null, "needed": true}],
+      "size": {
+        "iphone": {"least": [[12, 5]], "first": [12, 6], "drawn": [[12, 6], [12, 5]]},
+        "watch": {"least": [[12, 6]], "first": [12, 6], "drawn": [[12, 6]]}
+      },
+      "y": {
+        "label": "All lights",
+        "words": "0 to 100%, 0 is Off",
+        "sets": "light.turn_on {brightness_pct} for each, in the same proportion as now"
+      },
+      "x": null,
+      "tap": "A lamp: turns it on or off. All off: all of them.",
+      "hold": "The lights of the room, each with its slides.",
+      "gives": [
+        "brightness (0 to 255), color_temp_kelvin, rgb_color, supported_color_modes; light.turn_on, light.turn_off"
+      ],
+      "lacks": [
+        {
+          "what": "More than five lamps (four on the watch)",
+          "instead": "The first ones; All off and the slide are for all of them"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000102",
+        "colSpan": 12,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "roomlights", "set": {"area": "living_room"}}
+      }
+    },
+    {
       "id": "lock",
       "board": 2,
       "name": "Lock, garage, gate",
@@ -71,7 +336,8 @@
       "colors": {"closed": "#30c55a", "open": "#ff9f0a"},
       "fits": [
         {"domains": ["lock"], "first": true},
-        {"domains": ["cover"], "classes": ["garage", "gate", "door"], "first": true},
+        {"domains": ["cover"], "classes": ["gate", "door"], "first": true},
+        {"domains": ["cover"], "classes": ["garage"]},
         {"domains": ["cover"], "noClass": true, "first": true}
       ],
       "with": [
@@ -143,6 +409,222 @@
         "live": {"set": {"how": "tap"}}
       },
       "note": "A lock with code_format asks for the code on the lift, as today. The option Tap still asks first where the tile asks first."
+    },
+    {
+      "id": "garagedoor",
+      "board": 35,
+      "mock": "gdoor",
+      "code": "5A",
+      "name": "Garage door",
+      "for": "The door rolls up under your finger.",
+      "icon": "door.garage.closed",
+      "color": "#ffb340",
+      "fits": [
+        {"domains": ["cover"], "classes": ["garage"], "first": true},
+        {"domains": ["cover"], "classes": ["gate", "door"]},
+        {"domains": ["cover"], "noClass": true}
+      ],
+      "with": [],
+      "set": [
+        {
+          "key": "how",
+          "label": "Open with",
+          "kind": "choice",
+          "default": "slide",
+          "choices": [{"value": "slide", "label": "Slide"}, {"value": "tap", "label": "Tap"}],
+          "why": "Closing is always one tap"
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[4, 4], [6, 2]], "first": [6, 5], "drawn": [[6, 5], [12, 2], [4, 4], [6, 2]]},
+        "watch": {"least": [[6, 5], [12, 3]], "first": [6, 6], "drawn": [[6, 6], [6, 5], [12, 3]]}
+      },
+      "y": {
+        "label": "Slide up to open",
+        "words": "Up opens, down closes",
+        "sets": "lock.unlock, lock.lock, cover.open_cover, cover.close_cover"
+      },
+      "x": null,
+      "tap": "Open: closes it. Closed: shakes and says Hold, then slide up to open; with the option Tap it opens.",
+      "hold": "The full controls: close again after, tell me when it opens.",
+      "gives": ["The state of the cover, current_position when it has one; open_cover, close_cover"],
+      "lacks": [
+        {
+          "what": "A garage that reports no moving state",
+          "instead": "The tile says Opening for at most 30 seconds, then shows what Home Assistant says"
+        }
+      ],
+      "example": {
+        "entityId": "cover.garage",
+        "colSpan": 6,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "garagedoor"}
+      },
+      "note": "needsHold. The rules of Lock, garage, gate hold here too: they share its model. No car is drawn unless the tile knows of one."
+    },
+    {
+      "id": "bolt",
+      "board": 35,
+      "mock": "bolt",
+      "code": "5B",
+      "name": "Bolt",
+      "for": "Turn the bolt to open.",
+      "icon": "lock.fill",
+      "color": "#30c55a",
+      "colors": {"closed": "#30c55a", "open": "#ff9f0a"},
+      "fits": [{"domains": ["lock"]}],
+      "with": [
+        {
+          "role": "door",
+          "label": "Door sensor",
+          "domains": ["binary_sensor"],
+          "classes": ["door", "window", "opening", "garage_door"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "area"],
+          "what": "Says that the door stands open while it is locked"
+        }
+      ],
+      "set": [
+        {
+          "key": "how",
+          "label": "Open with",
+          "kind": "choice",
+          "default": "slide",
+          "choices": [{"value": "slide", "label": "Slide"}, {"value": "tap", "label": "Tap"}],
+          "why": "Closing is always one tap"
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 5]], "first": [6, 5], "drawn": [[6, 5]]},
+        "watch": {"least": [[6, 6]], "first": [6, 6], "drawn": [[6, 6]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Open",
+        "words": "Slide to open, and back to close",
+        "sets": "lock.unlock, lock.lock, cover.open_cover, cover.close_cover"
+      },
+      "tap": "Open: locks it. Locked: shakes and says Hold, then slide to unlock; with the option Tap it opens.",
+      "hold": "The full controls: who used it, lock again after, tell me when it opens.",
+      "gives": ["The state of the lock; lock.lock, lock.unlock"],
+      "lacks": [],
+      "example": {
+        "entityId": "lock.front_door",
+        "colSpan": 6,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "bolt"}
+      },
+      "note": "needsHold. A lock with code_format asks for the code on the lift."
+    },
+    {
+      "id": "letin",
+      "board": 35,
+      "mock": "lkfor",
+      "code": "5E",
+      "name": "Let somebody in",
+      "for": "Open for ten minutes, then it locks again.",
+      "icon": "figure.walk.arrival",
+      "color": "#ffb340",
+      "fits": [{"domains": ["lock"]}],
+      "with": [
+        {
+          "role": "door",
+          "label": "Door sensor",
+          "domains": ["binary_sensor"],
+          "classes": ["door", "window", "opening", "garage_door"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "area"],
+          "what": "Says that the door stands open while it is locked"
+        }
+      ],
+      "set": [
+        {
+          "key": "minutes",
+          "label": "Lock again after",
+          "kind": "number",
+          "default": 10,
+          "min": 1,
+          "max": 120,
+          "step": 1,
+          "unit": "min"
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[12, 3]], "first": [12, 3], "drawn": [[12, 3]]},
+        "watch": {"least": [[12, 4]], "first": [12, 5], "drawn": [[12, 5], [12, 4]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Open",
+        "words": "Slide to open, and back to close",
+        "sets": "timed_action_start {minutes, end: lock}, then lock.unlock"
+      },
+      "tap": "Open: locks it now. Locked: shakes and says Hold, then slide to open.",
+      "hold": "The full controls.",
+      "gives": ["The timer runs in Home Assistant, so the door locks without the phone"],
+      "lacks": [
+        {"what": "Home Assistant did not take the timer", "instead": "The door stays locked, and the tile says so"}
+      ],
+      "example": {
+        "entityId": "lock.front_door",
+        "colSpan": 12,
+        "rowSpan": 3,
+        "tileControl": "live",
+        "live": {"face": "letin"}
+      },
+      "note": "needsHold. The timer first and the lock after it: a door never opens without its end. The second button unlocks with no end, by the same slide."
+    },
+    {
+      "id": "alldoors",
+      "board": 35,
+      "mock": "lkall",
+      "code": "5D",
+      "name": "All doors",
+      "for": "Every lock and garage, and Lock all.",
+      "icon": "lock.shield.fill",
+      "color": "#4ed27a",
+      "fits": [{"none": true}],
+      "with": [
+        {
+          "role": "locks",
+          "label": "Doors",
+          "domains": ["lock", "cover"],
+          "classes": ["garage", "gate", "door"],
+          "many": true,
+          "needed": true,
+          "find": ["home"],
+          "not": ["car", "vehicle", "trunk"]
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[12, 4]], "first": [12, 4], "drawn": [[12, 4]]},
+        "watch": {"least": [[12, 5]], "first": [12, 5], "drawn": [[12, 5]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "Lock all: what is open. A door that is open: closes that one. One that is locked: shakes; it opens on its own controls, by a slide.",
+      "hold": "Which doors.",
+      "gives": ["As Lock, garage, gate; house_get's lockup part"],
+      "lacks": [
+        {
+          "what": "More than five doors (four on the watch)",
+          "instead": "The open ones first; the last place says how many more"
+        },
+        {"what": "A door that did not lock", "instead": "It stays lit, and the tile says which"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000105",
+        "colSpan": 12,
+        "rowSpan": 4,
+        "tileControl": "live",
+        "live": {"face": "alldoors"}
+      },
+      "note": "A lock or cover counts by itself only when it or its device has an area, so a car's lock stays out. Nothing here opens a door with one touch."
     },
     {
       "id": "room",
@@ -263,7 +745,11 @@
         "colSpan": 12,
         "rowSpan": 5,
         "tileControl": "live",
-        "live": {"face": "room", "with": {"scenes": ["scene.dinner", "scene.movie"]}, "set": {"area": "living_room"}}
+        "live": {
+          "face": "room",
+          "with": {"scenes": ["scene.dinner", "scene.movie"]},
+          "set": {"area": "living_room"}
+        }
       },
       "note": "with is only what the person changed. A role that is absent is filled from the area each time, so a new lamp shows by itself."
     },
@@ -385,7 +871,11 @@
       ],
       "size": {
         "iphone": {"least": [[6, 5], [12, 2]], "first": [6, 6], "drawn": [[12, 8], [6, 5], [6, 6], [12, 2]]},
-        "watch": {"least": [[6, 5], [12, 3]], "first": [6, 7], "drawn": [[12, 11], [6, 5], [6, 6], [6, 7], [12, 3]]}
+        "watch": {
+          "least": [[6, 5], [12, 3]],
+          "first": [6, 7],
+          "drawn": [[12, 11], [6, 5], [6, 6], [6, 7], [12, 3]]
+        }
       },
       "y": {
         "label": "Target",
@@ -444,10 +934,7 @@
       "hold": "The full controls.",
       "gives": ["climate.set_hvac_mode; hvac_modes gives the ones to show"],
       "lacks": [
-        {
-          "what": "A name of its own for a mode",
-          "instead": "Off, Heat, Cool, Auto (heat_cool and auto), Dry, Fan"
-        }
+        {"what": "A name of its own for a mode", "instead": "Off, Heat, Cool, Auto (heat_cool and auto), Dry, Fan"}
       ],
       "example": {
         "entityId": "climate.living_room",
@@ -459,6 +946,238 @@
       "note": "Drawn on the thermostat's sheet, together with a row of facts (humidity, outside) that is a part of the sheet and no tile."
     },
     {
+      "id": "heatpull",
+      "board": 34,
+      "mock": "clth",
+      "code": "4B",
+      "name": "Thermometer",
+      "for": "Pull it up to where you want it.",
+      "icon": "thermometer.high",
+      "color": "#ff8a3d",
+      "colors": {"heat": "#ff8a3d", "cool": "#2f9bff", "idle": "#7d8594"},
+      "fits": [{"domains": ["climate"]}],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[3, 5]], "first": [3, 6], "drawn": [[3, 6], [3, 5]]},
+        "watch": {"least": [[6, 6]], "first": [6, 7], "drawn": [[6, 7], [6, 6]]}
+      },
+      "y": {
+        "label": "Target",
+        "words": "min_temp to max_temp, in the thermostat's own steps",
+        "sets": "climate.set_temperature {temperature}",
+        "when": "it takes a temperature (supported_features 1 or 2)"
+      },
+      "x": null,
+      "tap": "Opens the big dial with the modes.",
+      "hold": "The full controls.",
+      "gives": [
+        "current_temperature, temperature or target_temp_low and target_temp_high, hvac_mode, hvac_action, min_temp, max_temp, target_temp_step"
+      ],
+      "lacks": [
+        {"what": "Two set points at once (heat_cool)", "instead": "The one in use moves, as on Thermostat"},
+        {
+          "what": "A thermostat that is off",
+          "instead": "Up and down turns it to the mode it had last, else to Heat or Cool by what it has"
+        }
+      ],
+      "example": {
+        "entityId": "climate.living_room",
+        "colSpan": 3,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "heatpull"}
+      }
+    },
+    {
+      "id": "heatsteps",
+      "board": 34,
+      "mock": "clst",
+      "code": "4C",
+      "name": "Plus and minus",
+      "for": "One step warmer, one step cooler.",
+      "icon": "plusminus",
+      "color": "#ff9a5c",
+      "colors": {"heat": "#ff9a5c", "cool": "#5ab0ff", "idle": "#ffffff"},
+      "fits": [{"domains": ["climate"]}],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[3, 5]], "first": [3, 6], "drawn": [[3, 6], [3, 5]]},
+        "watch": {"least": [[6, 6]], "first": [6, 7], "drawn": [[6, 7], [6, 6]]}
+      },
+      "y": {
+        "label": "Target",
+        "words": "min_temp to max_temp, in the thermostat's own steps",
+        "sets": "climate.set_temperature {temperature}",
+        "when": "it takes a temperature (supported_features 1 or 2)"
+      },
+      "x": null,
+      "tap": "Plus or minus: one step. Elsewhere: the big dial with the modes.",
+      "hold": "The full controls.",
+      "gives": [
+        "current_temperature, temperature or target_temp_low and target_temp_high, hvac_mode, hvac_action, min_temp, max_temp, target_temp_step"
+      ],
+      "lacks": [
+        {"what": "Two set points at once (heat_cool)", "instead": "The one in use moves, as on Thermostat"},
+        {
+          "what": "A thermostat that is off",
+          "instead": "Up and down turns it to the mode it had last, else to Heat or Cool by what it has"
+        }
+      ],
+      "example": {
+        "entityId": "climate.office",
+        "colSpan": 3,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "heatsteps"}
+      }
+    },
+    {
+      "id": "heatpresets",
+      "board": 34,
+      "mock": "clpre",
+      "code": "4D",
+      "name": "Home, sleep, away",
+      "for": "The temperatures you use, one tap each.",
+      "icon": "house.fill",
+      "color": "#ff8a3d",
+      "fits": [{"domains": ["climate"]}],
+      "with": [],
+      "set": [
+        {
+          "key": "use",
+          "label": "The buttons are",
+          "kind": "choice",
+          "default": null,
+          "choices": [
+            {"value": "temps", "label": "My temperatures"},
+            {"value": "presets", "label": "The thermostat's own presets", "features": 16}
+          ],
+          "auto": true
+        },
+        {
+          "key": "temps",
+          "label": "Temperatures",
+          "kind": "marks",
+          "default": ["Home=70", "Sleep=65", "Away=60"],
+          "max": 4,
+          "when": {"use": "temps"},
+          "why": "Each is a name and a temperature: Sleep 65"
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[12, 3]], "first": [12, 3], "drawn": [[12, 3]]},
+        "watch": {"least": [[12, 4]], "first": [12, 5], "drawn": [[12, 5], [12, 4]]}
+      },
+      "y": {
+        "label": "Target",
+        "words": "min_temp to max_temp, in the thermostat's own steps",
+        "sets": "climate.set_temperature {temperature}",
+        "when": "it takes a temperature (supported_features 1 or 2)"
+      },
+      "x": null,
+      "tap": "A button: sets it. Elsewhere: the big dial with the modes.",
+      "hold": "The full controls.",
+      "gives": [
+        "current_temperature, temperature or target_temp_low and target_temp_high, hvac_mode, hvac_action, min_temp, max_temp, target_temp_step",
+        "preset_modes, preset_mode; climate.set_preset_mode"
+      ],
+      "lacks": [
+        {"what": "A home in °C with nothing set", "instead": "Home 21, Sleep 18, Away 16"},
+        {"what": "More than four presets", "instead": "The first four, None left out"}
+      ],
+      "example": {
+        "entityId": "climate.bedroom",
+        "colSpan": 12,
+        "rowSpan": 3,
+        "tileControl": "live",
+        "live": {"face": "heatpresets"}
+      }
+    },
+    {
+      "id": "heatrooms",
+      "board": 34,
+      "mock": "clrm",
+      "code": "4E",
+      "name": "Every room's heat",
+      "for": "All thermostats on one tile, each with plus and minus.",
+      "icon": "thermometer.medium",
+      "color": "#ff7a3d",
+      "fits": [{"none": true}],
+      "with": [
+        {
+          "role": "rooms",
+          "label": "Thermostats",
+          "domains": ["climate"],
+          "many": true,
+          "needed": true,
+          "find": ["home"],
+          "not": ["car", "vehicle", "pool", "spa", "hot tub"]
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[12, 4]], "first": [12, 6], "drawn": [[12, 6], [12, 4]]},
+        "watch": {"least": [[12, 5]], "first": [12, 7], "drawn": [[12, 7], [12, 5]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "Plus or minus: one step for that room. A name: its big dial.",
+      "hold": "Which rooms.",
+      "gives": [
+        "current_temperature, temperature or target_temp_low and target_temp_high, hvac_mode, hvac_action, min_temp, max_temp, target_temp_step"
+      ],
+      "lacks": [
+        {
+          "what": "More rooms than the tile has rows for",
+          "instead": "The first ones, and the last row says how many more; a tap opens all"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000104",
+        "colSpan": 12,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "heatrooms"}
+      }
+    },
+    {
+      "id": "heatday",
+      "board": 34,
+      "mock": "clday",
+      "code": "4F",
+      "name": "The day's heat",
+      "for": "The room as a line, the target as steps, for the last day.",
+      "icon": "chart.xyaxis.line",
+      "color": "#ff9a52",
+      "fits": [{"domains": ["climate"]}],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[12, 4]], "first": [12, 5], "drawn": [[12, 5], [12, 4]]},
+        "watch": {"least": [[12, 5]], "first": [12, 5], "drawn": [[12, 5]]}
+      },
+      "y": null,
+      "x": {"label": "Time", "words": "The last 24 hours", "looks": true},
+      "tap": "The big chart.",
+      "hold": "The full controls.",
+      "gives": ["comfort_get {entity_id, range: h24}: t, lo, hi, out, runs, eta_min"],
+      "lacks": [
+        {
+          "what": "What a schedule will do later: a thermostat does not tell",
+          "instead": "The target as it is now goes on as a dotted line, up to the end of a timer (boost) when one runs; when it heats, the line goes up to the minute it is warm (eta_min)"
+        }
+      ],
+      "example": {
+        "entityId": "climate.living_room",
+        "colSpan": 12,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "heatday"}
+      }
+    },
+    {
       "id": "shade",
       "board": 5,
       "name": "Shade",
@@ -466,11 +1185,8 @@
       "icon": "roman.shade.closed",
       "color": "#d8c7a6",
       "fits": [
-        {
-          "domains": ["cover"],
-          "classes": ["awning", "blind", "curtain", "damper", "shade", "shutter", "window"],
-          "first": true
-        },
+        {"domains": ["cover"], "classes": ["blind", "damper", "shade", "shutter", "window"], "first": true},
+        {"domains": ["cover"], "classes": ["awning", "curtain"]},
         {"domains": ["cover"], "noClass": true}
       ],
       "with": [],
@@ -488,7 +1204,11 @@
         }
       ],
       "size": {
-        "iphone": {"least": [[6, 4], [12, 2]], "first": [6, 5], "drawn": [[6, 5], [6, 4], [6, 6], [12, 5], [12, 2]]},
+        "iphone": {
+          "least": [[6, 4], [12, 2]],
+          "first": [6, 5],
+          "drawn": [[6, 5], [6, 4], [6, 6], [12, 5], [12, 2]]
+        },
         "watch": {"least": [[6, 6], [12, 3]], "first": [6, 6], "drawn": [[6, 6], [12, 6], [12, 3]]}
       },
       "y": {
@@ -535,6 +1255,302 @@
         "live": {"set": {"type": "blinds"}}
       },
       "note": "The mock's switch Outside, Night or Day, only shows the two looks. The real tile follows the sun and has no option."
+    },
+    {
+      "id": "shadebuttons",
+      "board": 31,
+      "mock": "shbtn",
+      "code": "1B",
+      "name": "Up, stop, down",
+      "for": "Three plain buttons: up, stop and down.",
+      "icon": "window.shade.open",
+      "color": "#d8c7a6",
+      "fits": [
+        {"domains": ["cover"], "classes": ["awning", "blind", "curtain", "damper", "shade", "shutter", "window"]},
+        {"domains": ["cover"], "noClass": true}
+      ],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[4, 4], [12, 2]], "first": [6, 5], "drawn": [[6, 5], [4, 6], [4, 4], [12, 2]]},
+        "watch": {"least": [[6, 6], [12, 3]], "first": [12, 6], "drawn": [[12, 6], [6, 6], [12, 3]]}
+      },
+      "y": {
+        "label": "Open",
+        "words": "0 to 100% open",
+        "sets": "cover.set_cover_position {position}",
+        "when": "supported_features 4"
+      },
+      "x": null,
+      "tap": "The button: up, stop or down. Beside them: opens it, or closes it when it is more than half open.",
+      "hold": "Opens at, closes at, tell me when.",
+      "gives": [
+        "current_position (0 to 100, 100 is open); open_cover, close_cover, stop_cover, set_cover_position"
+      ],
+      "lacks": [
+        {"what": "A cover that cannot stop (no supported_features 8)", "instead": "The stop button is not there"}
+      ],
+      "example": {
+        "entityId": "cover.bedroom_shade",
+        "colSpan": 6,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "shadebuttons"}
+      },
+      "note": "Narrow: the three stand over each other, as on a remote. A low tile on the watch has only up and down; the one it runs to now is a stop."
+    },
+    {
+      "id": "shadeslider",
+      "board": 31,
+      "mock": "shslide",
+      "code": "1C",
+      "name": "Shade slider",
+      "for": "One long slide: the shade comes down as far as your finger.",
+      "icon": "window.shade.closed",
+      "color": "#d8c7a6",
+      "fits": [
+        {
+          "domains": ["cover"],
+          "classes": ["awning", "blind", "curtain", "damper", "shade", "shutter", "window"],
+          "features": 4
+        },
+        {"domains": ["cover"], "noClass": true, "features": 4}
+      ],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[3, 5]], "first": [4, 6], "drawn": [[4, 6], [3, 5]]},
+        "watch": {"least": [[6, 5]], "first": [6, 6], "drawn": [[6, 6], [6, 5]]}
+      },
+      "y": {
+        "label": "Open",
+        "words": "0 to 100% open",
+        "sets": "cover.set_cover_position {position}",
+        "when": "supported_features 4"
+      },
+      "x": null,
+      "tap": "Opens it, or closes it when it is more than half open. A second tap while it moves stops it.",
+      "hold": "Opens at, closes at, tell me when.",
+      "gives": [
+        "current_position (0 to 100, 100 is open); open_cover, close_cover, stop_cover, set_cover_position"
+      ],
+      "lacks": [],
+      "example": {
+        "entityId": "cover.kitchen_shade",
+        "colSpan": 4,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "shadeslider"}
+      }
+    },
+    {
+      "id": "shadestops",
+      "board": 31,
+      "mock": "shstop",
+      "code": "1E",
+      "name": "Shade stops",
+      "for": "The four places you use, one tap each.",
+      "icon": "window.shade.open",
+      "color": "#d8c7a6",
+      "fits": [
+        {
+          "domains": ["cover"],
+          "classes": ["awning", "blind", "curtain", "damper", "shade", "shutter", "window"],
+          "features": 4
+        },
+        {"domains": ["cover"], "noClass": true, "features": 4}
+      ],
+      "with": [],
+      "set": [
+        {
+          "key": "stops",
+          "label": "Stops",
+          "kind": "marks",
+          "default": ["Open=100", "Half=50", "Privacy=22", "Closed=0"],
+          "max": 4,
+          "why": "Each is a name and how far open: Privacy 22"
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[4, 6], [12, 3]], "first": [4, 6], "drawn": [[4, 6], [12, 3]]},
+        "watch": {"least": [[12, 4]], "first": [12, 5], "drawn": [[12, 5], [12, 4]]}
+      },
+      "y": {
+        "label": "Open",
+        "words": "0 to 100% open",
+        "sets": "cover.set_cover_position {position}",
+        "when": "supported_features 4"
+      },
+      "x": null,
+      "tap": "A stop: moves there. Elsewhere: opens or closes it.",
+      "hold": "Opens at, closes at, tell me when.",
+      "gives": [
+        "current_position (0 to 100, 100 is open); open_cover, close_cover, stop_cover, set_cover_position"
+      ],
+      "lacks": [],
+      "example": {
+        "entityId": "cover.bathroom_shade",
+        "colSpan": 4,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "shadestops"}
+      },
+      "note": "The stop it rests at is lit, within 3%."
+    },
+    {
+      "id": "curtain",
+      "board": 31,
+      "mock": "curtain",
+      "code": "1F",
+      "name": "Curtains",
+      "for": "Two curtains that part under your finger.",
+      "icon": "curtains.closed",
+      "color": "#d8cab0",
+      "fits": [
+        {"domains": ["cover"], "classes": ["curtain"], "first": true},
+        {"domains": ["cover"], "classes": ["awning", "blind", "damper", "shade", "shutter", "window"]},
+        {"domains": ["cover"], "noClass": true}
+      ],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 4], [12, 2]], "first": [6, 5], "drawn": [[6, 5], [6, 4], [12, 2]]},
+        "watch": {"least": [[6, 6], [12, 3]], "first": [6, 6], "drawn": [[6, 6], [12, 3]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Open",
+        "words": "0 to 100% open",
+        "sets": "cover.set_cover_position {position}",
+        "when": "supported_features 4"
+      },
+      "tap": "Opens them, or closes them when they are more than half open. A second tap while they move stops them.",
+      "hold": "Opens at, closes at, tell me when.",
+      "gives": [
+        "current_position (0 to 100, 100 is open); open_cover, close_cover, stop_cover, set_cover_position",
+        "Day or night outside: sun.sun"
+      ],
+      "lacks": [
+        {
+          "what": "Curtains that only open and close (no supported_features 4)",
+          "instead": "No slide; open, stop and close buttons"
+        },
+        {
+          "what": "Where they are while they move, when they report only at the end",
+          "instead": "They move at an even speed and land on the number Home Assistant gives"
+        }
+      ],
+      "example": {
+        "entityId": "cover.living_room_curtains",
+        "colSpan": 6,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "curtain"}
+      }
+    },
+    {
+      "id": "awning",
+      "board": 31,
+      "mock": "awning",
+      "code": "1G",
+      "name": "Awning",
+      "for": "It rolls out as far as your finger pulls it.",
+      "icon": "sun.max.fill",
+      "color": "#c8553d",
+      "fits": [
+        {"domains": ["cover"], "classes": ["awning"], "first": true},
+        {"domains": ["cover"], "classes": ["blind", "curtain", "damper", "shade", "shutter", "window"]},
+        {"domains": ["cover"], "noClass": true}
+      ],
+      "with": [],
+      "set": [
+        {
+          "key": "full",
+          "label": "100% is",
+          "kind": "choice",
+          "default": "out",
+          "choices": [{"value": "out", "label": "All the way out"}, {"value": "in", "label": "All the way in"}]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 4], [12, 2]], "first": [6, 5], "drawn": [[6, 5], [6, 4], [12, 2]]},
+        "watch": {"least": [[6, 6], [12, 3]], "first": [6, 6], "drawn": [[6, 6], [12, 3]]}
+      },
+      "y": {
+        "label": "Out",
+        "words": "0 to 100% out; down on the tile is out",
+        "sets": "cover.set_cover_position {position}",
+        "when": "supported_features 4"
+      },
+      "x": null,
+      "tap": "Rolls it out, or in when it is more than half out. A second tap while it moves stops it.",
+      "hold": "Opens at, closes at, tell me when.",
+      "gives": [
+        "current_position (0 to 100, 100 is open); open_cover, close_cover, stop_cover, set_cover_position"
+      ],
+      "lacks": [
+        {"what": "Whether 100 is out or in: makers do not agree", "instead": "The option Full is"},
+        {"what": "An awning that only opens and closes", "instead": "No slide; out, stop and in buttons"}
+      ],
+      "example": {
+        "entityId": "cover.patio_awning",
+        "colSpan": 6,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "awning"}
+      },
+      "note": "Pulling down rolls it out."
+    },
+    {
+      "id": "shaderow",
+      "board": 31,
+      "mock": "shall",
+      "code": "1H",
+      "name": "A row of windows",
+      "for": "Every shade of a room side by side, and all of them at once.",
+      "icon": "window.shade.closed",
+      "color": "#d8c7a6",
+      "fits": [{"none": true}],
+      "with": [
+        {
+          "role": "shades",
+          "label": "Shades",
+          "domains": ["cover"],
+          "classes": ["blind", "curtain", "shade", "shutter", "window"],
+          "many": true,
+          "needed": false,
+          "find": ["area"]
+        }
+      ],
+      "set": [{"key": "area", "label": "Room", "kind": "area", "default": null, "needed": true}],
+      "size": {
+        "iphone": {"least": [[12, 4]], "first": [12, 5], "drawn": [[12, 5], [12, 4]]},
+        "watch": {"least": [[12, 5]], "first": [12, 6], "drawn": [[12, 6], [12, 5]]}
+      },
+      "y": {
+        "label": "All shades",
+        "words": "0 to 100% open",
+        "sets": "cover.set_cover_position for each",
+        "when": "one of them has supported_features 4"
+      },
+      "x": null,
+      "tap": "A window: opens or closes that one. Up and down in the bar: all of them.",
+      "hold": "The shades of the room, each with its slide.",
+      "gives": [
+        "current_position (0 to 100, 100 is open); open_cover, close_cover, stop_cover, set_cover_position"
+      ],
+      "lacks": [
+        {"what": "More than six windows", "instead": "The first six; the slide and the bar move all of them"},
+        {"what": "A shade that only opens and closes", "instead": "It goes to the nearer end"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000101",
+        "colSpan": 12,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "shaderow", "set": {"area": "living_room"}}
+      },
+      "note": "An awning is not among them by itself: wind and rain decide about it."
     },
     {
       "id": "fan",
@@ -612,13 +1628,106 @@
       }
     },
     {
+      "id": "fanspeeds",
+      "board": 34,
+      "mock": "fnsp",
+      "code": "4G",
+      "name": "Fan speeds",
+      "for": "Off, 1, 2, 3.",
+      "icon": "fan.fill",
+      "color": "#35a4c9",
+      "fits": [{"domains": ["fan"], "features": 1}],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 4], [12, 3]], "first": [6, 4], "drawn": [[6, 4], [12, 3]]},
+        "watch": {"least": [[12, 4]], "first": [12, 5], "drawn": [[12, 5], [12, 4]]}
+      },
+      "y": {
+        "label": "Speed",
+        "words": "0 to 100%, 0 is Off",
+        "sets": "fan.set_percentage {percentage}, in steps of percentage_step",
+        "when": "supported_features 1"
+      },
+      "x": null,
+      "tap": "A speed: sets it. Elsewhere: turns it on or off.",
+      "hold": "The full controls.",
+      "gives": ["percentage, percentage_step; fan.set_percentage, fan.turn_on, fan.turn_off"],
+      "lacks": [
+        {
+          "what": "A fan with more than four speeds",
+          "instead": "Low, Medium and High: 33, 66 and 100%, on its own steps"
+        }
+      ],
+      "example": {
+        "entityId": "fan.bedroom",
+        "colSpan": 6,
+        "rowSpan": 4,
+        "tileControl": "live",
+        "live": {"face": "fanspeeds"}
+      },
+      "note": "A fan of four speeds or fewer has a button for each."
+    },
+    {
+      "id": "fanlight",
+      "board": 34,
+      "mock": "fnli",
+      "code": "4H",
+      "name": "Fan with a light",
+      "for": "A ceiling fan and its light: two halves of one tile.",
+      "icon": "fan.ceiling.fill",
+      "color": "#35a4c9",
+      "fits": [{"domains": ["fan"]}],
+      "with": [
+        {
+          "role": "light",
+          "label": "Light",
+          "domains": ["light"],
+          "many": false,
+          "needed": true,
+          "find": ["device", "ask"]
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 4]], "first": [6, 4], "drawn": [[6, 4]]},
+        "watch": {"least": [[12, 4], [6, 6]], "first": [12, 5], "drawn": [[12, 5], [12, 4], [6, 6]]}
+      },
+      "y": {
+        "label": "Fan",
+        "words": "0 to 100%, 0 is Off",
+        "sets": "fan.set_percentage",
+        "when": "supported_features 1"
+      },
+      "x": {
+        "label": "Light",
+        "words": "0 to 100%, 0 is Off",
+        "sets": "light.turn_on {brightness_pct}",
+        "when": "the light dims"
+      },
+      "tap": "The fan half or the light half: on or off.",
+      "hold": "The full controls of the fan.",
+      "gives": ["As Fan and Light"],
+      "lacks": [{"what": "A light on another device, as wired ones are", "instead": "The person picks it"}],
+      "example": {
+        "entityId": "fan.living_room",
+        "colSpan": 6,
+        "rowSpan": 4,
+        "tileControl": "live",
+        "live": {"face": "fanlight", "with": {"light": "light.fan_light"}}
+      }
+    },
+    {
       "id": "number",
       "board": 20,
       "name": "Number",
       "for": "Any number you can set, with marks for the ones you use.",
       "icon": "slider.horizontal.3",
       "color": "#7a7ff5",
-      "fits": [{"domains": ["number", "input_number"], "first": true}, {"domains": ["media_player"], "features": 4}],
+      "fits": [
+        {"domains": ["number", "input_number"], "first": true},
+        {"domains": ["media_player"], "features": 4}
+      ],
       "with": [],
       "set": [
         {
@@ -626,7 +1735,10 @@
           "label": "Show",
           "kind": "choice",
           "default": null,
-          "choices": [{"value": "bar", "label": "A level"}, {"value": "desk", "label": "A desk", "words": ["desk"]}],
+          "choices": [
+            {"value": "bar", "label": "A level"},
+            {"value": "desk", "label": "A desk", "words": ["desk"]}
+          ],
           "auto": true
         },
         {
@@ -838,10 +1950,7 @@
         "temperature, current_temperature, min_temp, max_temp, operation_mode, operation_list; the state is the mode"
       ],
       "lacks": [
-        {
-          "what": "Minutes left and showers left",
-          "instead": "A sensor of the same device; else Now 118° only"
-        },
+        {"what": "Minutes left and showers left", "instead": "A sensor of the same device; else Now 118° only"},
         {
           "what": "Boost for an hour on a heater with no such mode",
           "instead": "This integration's timed_action_start with end restore, which puts the old values back"
@@ -1067,14 +2176,7 @@
           "find": ["device"],
           "words": ["person", "vehicle", "animal", "package"]
         },
-        {
-          "role": "lock",
-          "label": "Door",
-          "domains": ["lock"],
-          "many": false,
-          "needed": false,
-          "find": ["area"]
-        },
+        {"role": "lock", "label": "Door", "domains": ["lock"], "many": false, "needed": false, "find": ["area"]},
         {
           "role": "light",
           "label": "Light",
@@ -1131,14 +2233,7 @@
       "partOf": "camera",
       "fits": [{"domains": ["camera"]}],
       "with": [
-        {
-          "role": "lock",
-          "label": "Door",
-          "domains": ["lock"],
-          "many": false,
-          "needed": false,
-          "find": ["area"]
-        },
+        {"role": "lock", "label": "Door", "domains": ["lock"], "many": false, "needed": false, "find": ["area"]},
         {
           "role": "light",
           "label": "Light",
@@ -1261,7 +2356,11 @@
         }
       ],
       "size": {
-        "iphone": {"least": [[4, 4], [12, 2]], "first": [6, 4], "drawn": [[12, 8], [4, 4], [6, 4], [12, 2], [12, 3]]},
+        "iphone": {
+          "least": [[4, 4], [12, 2]],
+          "first": [6, 4],
+          "drawn": [[12, 8], [4, 4], [6, 4], [12, 2], [12, 3]]
+        },
         "watch": {"least": [[6, 5], [12, 3]], "first": [12, 6], "drawn": [[12, 6], [6, 5], [12, 3]]}
       },
       "y": null,
@@ -1280,10 +2379,7 @@
       ],
       "lacks": [
         {"what": "An hourly forecast from every service", "instead": "No slide; the days only"},
-        {
-          "what": "Tell me before snow: alerts read a state, never a forecast",
-          "instead": "The choice is left out"
-        },
+        {"what": "Tell me before snow: alerts read a state, never a forecast", "instead": "The choice is left out"},
         {"what": "Sunrise at another place than home", "instead": "Left out for a second place"}
       ],
       "example": {
@@ -1422,7 +2518,11 @@
         {"key": "high", "label": "Good to", "kind": "number", "default": null, "auto": true}
       ],
       "size": {
-        "iphone": {"least": [[4, 4], [12, 2]], "first": [6, 4], "drawn": [[12, 5], [4, 4], [4, 5], [6, 4], [12, 2]]},
+        "iphone": {
+          "least": [[4, 4], [12, 2]],
+          "first": [6, 4],
+          "drawn": [[12, 5], [4, 4], [4, 5], [6, 4], [12, 2]]
+        },
         "watch": {"least": [[6, 5], [12, 3]], "first": [6, 5], "drawn": [[12, 6], [6, 5], [12, 3]]}
       },
       "y": null,
@@ -1839,6 +2939,285 @@
       }
     },
     {
+      "id": "rocker",
+      "board": 33,
+      "mock": "rocker",
+      "code": "3A",
+      "name": "Rocker",
+      "for": "A big wall switch.",
+      "icon": "lightswitch.on",
+      "color": "#34c465",
+      "fits": [{"domains": ["switch", "input_boolean", "light"]}],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[4, 5]], "first": [4, 6], "drawn": [[4, 6], [4, 5]]},
+        "watch": {"least": [[6, 6]], "first": [6, 7], "drawn": [[6, 7], [6, 6]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "Turns it on or off.",
+      "hold": "The full controls: turn off after, tell me when.",
+      "gives": ["switch.turn_on, switch.turn_off, and the same of input_boolean and light"],
+      "lacks": [],
+      "example": {
+        "entityId": "switch.lamp_plug",
+        "colSpan": 4,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "rocker"}
+      }
+    },
+    {
+      "id": "toggle",
+      "board": 33,
+      "mock": "swt",
+      "code": "3C",
+      "name": "Switch",
+      "for": "A plain switch.",
+      "icon": "switch.2",
+      "color": "#34c465",
+      "fits": [
+        {"domains": ["switch"], "noClass": true, "first": true},
+        {"domains": ["switch"], "classes": ["switch"], "first": true},
+        {"domains": ["input_boolean"], "first": true},
+        {"domains": ["switch"]},
+        {"domains": ["light", "fan", "automation", "siren", "humidifier"]}
+      ],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[4, 3], [6, 2]], "first": [6, 3], "drawn": [[6, 3], [12, 2], [4, 3], [6, 2]]},
+        "watch": {"least": [[6, 4], [12, 3]], "first": [12, 3], "drawn": [[12, 3], [6, 4]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "Turns it on or off.",
+      "hold": "The full controls: turn off after, tell me when.",
+      "gives": ["homeassistant.turn_on, homeassistant.turn_off"],
+      "lacks": [],
+      "example": {
+        "entityId": "switch.patio",
+        "colSpan": 6,
+        "rowSpan": 3,
+        "tileControl": "live",
+        "live": {"face": "toggle"}
+      },
+      "note": "A switch with a power meter still starts as Plug."
+    },
+    {
+      "id": "push",
+      "board": 33,
+      "mock": "push",
+      "code": "3B",
+      "name": "Push button",
+      "for": "A button to push. It says when it is done.",
+      "icon": "hand.tap.fill",
+      "color": "#ff6b57",
+      "fits": [
+        {"domains": ["button"], "noClass": true, "first": true},
+        {"domains": ["input_button"], "first": true},
+        {"domains": ["script"], "first": true},
+        {"domains": ["scene"], "first": true},
+        {"domains": ["button"]}
+      ],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[4, 5]], "first": [4, 6], "drawn": [[4, 6], [4, 5]]},
+        "watch": {"least": [[6, 6]], "first": [6, 7], "drawn": [[6, 7], [6, 6]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "Runs it.",
+      "hold": "The full controls.",
+      "gives": [
+        "The state of a button and a scene is the time it last ran; a script is on while it runs and has last_triggered",
+        "button.press, input_button.press, script.turn_on, scene.turn_on"
+      ],
+      "lacks": [
+        {
+          "what": "Whether a button's work is done",
+          "instead": "It says Done when Home Assistant took the press; a script says so when it ended"
+        }
+      ],
+      "example": {
+        "entityId": "input_button.dinner_bell",
+        "colSpan": 4,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "push"}
+      },
+      "note": "One that asks first still asks first."
+    },
+    {
+      "id": "onfor",
+      "board": 33,
+      "mock": "swfor",
+      "code": "3D",
+      "name": "On for a while",
+      "for": "Turn it on, and it turns itself off.",
+      "icon": "timer",
+      "color": "#ff7a3d",
+      "fits": [{"domains": ["switch", "input_boolean", "light", "fan"]}],
+      "with": [],
+      "set": [
+        {
+          "key": "times",
+          "label": "Times",
+          "kind": "marks",
+          "default": ["15 min=15", "30 min=30", "1 hour=60", "2 hours=120"],
+          "max": 4,
+          "why": "Each is a name and minutes: 1 hour 60"
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 4], [12, 3]], "first": [6, 5], "drawn": [[6, 5], [6, 4], [12, 3]]},
+        "watch": {"least": [[6, 6], [12, 4]], "first": [6, 6], "drawn": [[6, 6], [12, 5], [12, 4]]}
+      },
+      "y": null,
+      "x": {
+        "label": "On for",
+        "words": "5 to 120 min",
+        "sets": "this integration's timed_action_start {minutes, end: off}"
+      },
+      "tap": "Wide: a time turns it on for that long. Else: on for the first time, or off.",
+      "hold": "The full controls.",
+      "gives": ["The timer runs in Home Assistant (timed_actions.py), so it ends without the phone"],
+      "lacks": [],
+      "example": {
+        "entityId": "switch.towel_heater",
+        "colSpan": 6,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "onfor"}
+      },
+      "note": "A tap on the ring: on for the second of the times, or the one used last on this device. The watch shows three."
+    },
+    {
+      "id": "sliderun",
+      "board": 33,
+      "mock": "srun",
+      "code": "3G",
+      "name": "Slide to run",
+      "for": "For what must never start by accident.",
+      "icon": "arrow.right.circle.fill",
+      "color": "#4b8dff",
+      "fits": [
+        {"domains": ["button"], "classes": ["restart", "update"], "first": true},
+        {"domains": ["button", "input_button", "script", "scene", "automation"]}
+      ],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[12, 2]], "first": [12, 2], "drawn": [[12, 2]]},
+        "watch": {"least": [[12, 3]], "first": [12, 3], "drawn": [[12, 3]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Run",
+        "words": "Keep going, Let go",
+        "sets": "button.press, script.turn_on, scene.turn_on, automation.trigger, past 85%"
+      },
+      "tap": "Shakes, and says Hold, then slide to run.",
+      "hold": "The full controls.",
+      "gives": ["As Push button"],
+      "lacks": [],
+      "example": {
+        "entityId": "button.router_restart",
+        "colSpan": 12,
+        "rowSpan": 2,
+        "tileControl": "live",
+        "live": {"face": "sliderun"}
+      },
+      "note": "needsHold, on every page. A slide past 85% needs no question after it."
+    },
+    {
+      "id": "automation",
+      "board": 33,
+      "mock": "auto",
+      "code": "3H",
+      "name": "Automation",
+      "for": "On or paused, run it now, and when it last ran.",
+      "icon": "gearshape.2.fill",
+      "color": "#ff9f3d",
+      "fits": [{"domains": ["automation"], "first": true}],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[12, 2]], "first": [12, 2], "drawn": [[12, 2]]},
+        "watch": {"least": [[12, 3]], "first": [12, 3], "drawn": [[12, 3]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "The switch: on, or paused. The play button: runs it now. Elsewhere: what it did.",
+      "hold": "The full controls: pause for a while, what it did.",
+      "gives": ["last_triggered, current; automation.turn_on, turn_off, trigger"],
+      "lacks": [],
+      "example": {
+        "entityId": "automation.sunset_lights",
+        "colSpan": 12,
+        "rowSpan": 2,
+        "tileControl": "live",
+        "live": {"face": "automation"}
+      }
+    },
+    {
+      "id": "fourkeys",
+      "board": 33,
+      "mock": "swpad",
+      "code": "3E",
+      "name": "Four in one",
+      "for": "Four buttons on one tile: scenes, scripts, anything.",
+      "icon": "square.grid.2x2.fill",
+      "color": "#9db0ff",
+      "fits": [{"none": true}],
+      "with": [
+        {
+          "role": "keys",
+          "label": "Buttons",
+          "domains": [
+            "scene",
+            "script",
+            "button",
+            "input_button",
+            "switch",
+            "input_boolean",
+            "light",
+            "fan",
+            "automation",
+            "media_player"
+          ],
+          "many": true,
+          "needed": true,
+          "find": ["area", "home"],
+          "own": ["scene", "script"],
+          "what": "The first four are shown"
+        }
+      ],
+      "set": [{"key": "area", "label": "Room", "kind": "area", "default": null}],
+      "size": {
+        "iphone": {"least": [[6, 4]], "first": [6, 5], "drawn": [[6, 5], [6, 4]]},
+        "watch": {"least": [[6, 6]], "first": [6, 6], "drawn": [[6, 6]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "A button: runs it, or turns it on or off.",
+      "hold": "What the four buttons do.",
+      "gives": ["As Push button and Switch"],
+      "lacks": [{"what": "A lock, a garage or a gate", "instead": "It is not offered: opening takes a slide"}],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000103",
+        "colSpan": 6,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {
+          "face": "fourkeys",
+          "with": {"keys": ["scene.bright", "scene.night", "scene.movie", "script.all_off"]}
+        }
+      }
+    },
+    {
       "id": "appliance",
       "board": 14,
       "name": "Appliance",
@@ -1941,13 +3320,7 @@
               "icon": "dishwasher.fill",
               "color": "#2cc3c0"
             },
-            {
-              "value": "oven",
-              "label": "Oven",
-              "words": ["oven", "stove"],
-              "icon": "oven.fill",
-              "color": "#ff6a35"
-            }
+            {"value": "oven", "label": "Oven", "words": ["oven", "stove"], "icon": "oven.fill", "color": "#ff6a35"}
           ],
           "auto": true
         }
@@ -1986,6 +3359,802 @@
         "tileControl": "live",
         "live": {"face": "appliance", "with": {"left": "sensor.washer_time_remaining"}, "set": {"type": "washer"}}
       }
+    },
+    {
+      "id": "printer",
+      "board": 38,
+      "mock": "print3",
+      "code": "8A",
+      "name": "3D printer",
+      "for": "What it prints grows on the tile.",
+      "icon": "cube.fill",
+      "color": "#ff8b4a",
+      "fits": [
+        {
+          "domains": ["sensor"],
+          "words": ["print", "printer", "3d", "bambu", "prusa", "octoprint", "klipper", "moonraker"]
+        },
+        {"domains": ["camera"], "words": ["printer", "bambu", "prusa", "octoprint"]},
+        {"none": true}
+      ],
+      "with": [
+        {
+          "role": "progress",
+          "label": "Progress",
+          "domains": ["sensor"],
+          "words": ["progress", "percentage", "completion", "job percentage"],
+          "many": false,
+          "needed": true,
+          "find": ["device", "ask"],
+          "named": true,
+          "not": ["fan", "humidity"]
+        },
+        {
+          "role": "status",
+          "label": "Status",
+          "domains": ["sensor"],
+          "words": ["status", "state", "print status", "current state", "stage"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "named": true
+        },
+        {
+          "role": "left",
+          "label": "Time left",
+          "domains": ["sensor"],
+          "classes": ["duration", "timestamp"],
+          "words": ["remaining", "time left", "finish", "end"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "named": true
+        },
+        {
+          "role": "camera",
+          "label": "Camera",
+          "domains": ["camera"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "pause",
+          "label": "Pause",
+          "domains": ["button", "switch"],
+          "words": ["pause"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "named": true
+        },
+        {
+          "role": "resume",
+          "label": "Go on",
+          "domains": ["button", "switch"],
+          "words": ["resume"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "named": true
+        },
+        {
+          "role": "stop",
+          "label": "Stop",
+          "domains": ["button"],
+          "words": ["stop", "cancel"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "named": true
+        },
+        {
+          "role": "more",
+          "label": "Temperatures",
+          "domains": ["sensor"],
+          "classes": ["temperature"],
+          "many": true,
+          "needed": false,
+          "find": ["device"]
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 4]], "first": [6, 5], "drawn": [[6, 5], [6, 4]]},
+        "watch": {"least": [[6, 5]], "first": [6, 6], "drawn": [[6, 6], [6, 5]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "Its camera when it has one, else its progress and temperatures. The button: pauses, or goes on.",
+      "hold": "Pause, stop, tell me when it is done.",
+      "gives": ["Bambu, OctoPrint, Moonraker and PrusaLink all have a progress in % and a status"],
+      "lacks": [
+        {"what": "What it prints", "instead": "The shape on the tile is always the same; it only grows"},
+        {"what": "No time left", "instead": "Only the %"}
+      ],
+      "example": {
+        "entityId": "sensor.printer_print_progress",
+        "colSpan": 6,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "printer", "with": {"progress": "sensor.printer_print_progress"}}
+      },
+      "note": "Stopping always asks first. A paper printer's ink is not a print."
+    },
+    {
+      "id": "packages",
+      "board": 38,
+      "mock": "parcel",
+      "code": "8B",
+      "name": "Packages",
+      "for": "What comes today, and what waits at the door.",
+      "icon": "shippingbox.fill",
+      "color": "#e0a35c",
+      "fits": [
+        {"domains": ["sensor"], "words": ["package", "packages", "parcel", "parcels", "delivery", "deliveries"]},
+        {"domains": ["binary_sensor"], "words": ["package", "packages", "parcel"]},
+        {"none": true}
+      ],
+      "with": [
+        {
+          "role": "today",
+          "label": "Out today",
+          "domains": ["sensor"],
+          "words": ["delivering", "out for delivery", "arriving today", "today"],
+          "many": true,
+          "needed": false,
+          "find": ["device", "home"],
+          "named": true,
+          "not": ["energy", "weather", "rain", "mail", "letters", "cost"]
+        },
+        {
+          "role": "coming",
+          "label": "On the way",
+          "domains": ["sensor"],
+          "words": ["in transit", "packages in transit", "packages coming", "shipped"],
+          "many": true,
+          "needed": false,
+          "find": ["device", "home"],
+          "named": true
+        },
+        {
+          "role": "door",
+          "label": "At the door",
+          "domains": ["sensor", "binary_sensor"],
+          "words": ["packages delivered", "package detected", "package waiting", "delivered"],
+          "many": true,
+          "needed": false,
+          "find": ["device", "home"],
+          "named": true
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 4]], "first": [6, 5], "drawn": [[6, 5], [6, 4]]},
+        "watch": {"least": [[6, 5]], "first": [6, 6], "drawn": [[6, 6], [6, 5]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "The list: what comes, and from whom.",
+      "hold": "Which sensors.",
+      "gives": [
+        "Mail and Packages, 17TRACK, AfterShip and Parcel each give numbers; a doorbell with package detection gives on and off"
+      ],
+      "lacks": [
+        {"what": "The hour it comes", "instead": "Left out, unless a sensor's attribute says it"},
+        {"what": "Nothing is on its way", "instead": "No packages, and the box is dim"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000110",
+        "colSpan": 6,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "packages"}
+      },
+      "note": "The three parts of the bar: on the way, out today, at the door."
+    },
+    {
+      "id": "petfeeder",
+      "board": 38,
+      "mock": "feeder",
+      "code": "8C",
+      "name": "Pet feeder",
+      "for": "How many meals there were, and one more with a tap.",
+      "icon": "pawprint.fill",
+      "color": "#c98d50",
+      "fits": [
+        {"domains": ["button", "switch", "script", "input_button"], "words": ["feed", "feeder", "feeding", "food"]},
+        {"domains": ["sensor"], "words": ["feeder", "feeding", "portions", "meals"]},
+        {"none": true}
+      ],
+      "with": [
+        {
+          "role": "feed",
+          "label": "Give a meal",
+          "domains": ["button", "switch", "script", "input_button", "select"],
+          "words": ["feed", "feeding", "manual feed", "dispense"],
+          "many": false,
+          "needed": true,
+          "find": ["device", "home"],
+          "named": true,
+          "not": ["child lock", "indicator", "schedule", "fish light"]
+        },
+        {
+          "role": "meals",
+          "label": "Meals today",
+          "domains": ["sensor", "counter"],
+          "words": [
+            "feedings today",
+            "meals today",
+            "portions today",
+            "dispensed today",
+            "times dispensed",
+            "last feed amount"
+          ],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "named": true
+        },
+        {
+          "role": "last",
+          "label": "Last meal",
+          "domains": ["sensor"],
+          "classes": ["timestamp"],
+          "words": ["last feeding", "last feed", "last fed", "last dispensed"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "named": true
+        },
+        {
+          "role": "food",
+          "label": "Food left",
+          "domains": ["sensor", "binary_sensor"],
+          "words": ["food level", "food left", "remaining", "hopper", "food low", "food status"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "named": true
+        }
+      ],
+      "set": [
+        {"key": "name", "label": "Name", "kind": "text", "default": "", "max": 30},
+        {"key": "of", "label": "Meals a day", "kind": "number", "default": 3, "min": 1, "max": 8, "step": 1}
+      ],
+      "size": {
+        "iphone": {"least": [[6, 4]], "first": [6, 5], "drawn": [[6, 5], [6, 4]]},
+        "watch": {"least": [[6, 5]], "first": [6, 6], "drawn": [[6, 6], [6, 5]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "The plus: one meal. It asks first when the last one is under an hour ago. Elsewhere: the meals of today.",
+      "hold": "Meals, food left, tell me when it is low.",
+      "gives": ["Petlibro, Petkit, Aqara and Tuya feeders have a button or a switch to feed"],
+      "lacks": [
+        {
+          "what": "How many meals there were",
+          "instead": "tile_mark_get counts the taps on the tile, and says given here"
+        },
+        {"what": "How full the bowl is", "instead": "Drawn from the food left; without it always half"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000111",
+        "colSpan": 6,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "petfeeder"}
+      },
+      "note": "Only one meal for a tap: the plus waits until Home Assistant answers."
+    },
+    {
+      "id": "pool",
+      "board": 38,
+      "mock": "pool",
+      "code": "8D",
+      "name": "Pool or hot tub",
+      "for": "How warm the water is, and the pump.",
+      "icon": "water.waves",
+      "color": "#2ca7d3",
+      "fits": [
+        {"domains": ["climate", "water_heater"], "words": ["pool", "spa", "hot tub", "jacuzzi", "whirlpool"]},
+        {"domains": ["climate", "water_heater"]},
+        {
+          "domains": ["sensor"],
+          "classes": ["temperature"],
+          "words": ["pool", "spa", "hot tub", "jacuzzi", "whirlpool"]
+        },
+        {"none": true}
+      ],
+      "with": [
+        {
+          "role": "heater",
+          "label": "Heater",
+          "domains": ["climate", "water_heater"],
+          "words": ["pool", "spa", "hot tub", "jacuzzi", "whirlpool"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "home"],
+          "named": true
+        },
+        {
+          "role": "temperature",
+          "label": "Water",
+          "domains": ["sensor"],
+          "classes": ["temperature"],
+          "words": ["pool", "spa", "hot tub", "water"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "home"],
+          "named": true,
+          "not": ["boiler", "heater tank", "shower", "washer"]
+        },
+        {
+          "role": "pump",
+          "label": "Pump",
+          "domains": ["switch", "fan", "input_boolean"],
+          "words": ["pump", "filter pump", "circulation"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "area"],
+          "named": true,
+          "not": ["sump", "well", "heat pump"]
+        },
+        {
+          "role": "water",
+          "label": "Water values",
+          "domains": ["sensor"],
+          "words": ["ph", "chlorine", "orp", "salt", "alkalinity"],
+          "many": true,
+          "needed": false,
+          "find": ["device"],
+          "named": true
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 4]], "first": [6, 5], "drawn": [[6, 5], [6, 4]]},
+        "watch": {"least": [[6, 5]], "first": [6, 6], "drawn": [[6, 6], [6, 5]]}
+      },
+      "y": {
+        "label": "Warmth",
+        "words": "min_temp to max_temp",
+        "sets": "climate.set_temperature, water_heater.set_temperature",
+        "when": "it has a heater"
+      },
+      "x": null,
+      "tap": "Turns the pump on or off; it asks first. With no pump: the full controls.",
+      "hold": "The heater's controls.",
+      "gives": [
+        "current_temperature, temperature or target_temp_low and target_temp_high, hvac_mode, hvac_action, min_temp, max_temp, target_temp_step",
+        "water_heater.set_temperature"
+      ],
+      "lacks": [{"what": "A pool with only a thermometer", "instead": "No slide; how warm it is"}],
+      "example": {
+        "entityId": "climate.hot_tub",
+        "colSpan": 6,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "pool"}
+      }
+    },
+    {
+      "id": "plants",
+      "board": 38,
+      "mock": "plants",
+      "code": "8E",
+      "name": "Plants",
+      "for": "Who needs water.",
+      "icon": "leaf.fill",
+      "color": "#58b368",
+      "fits": [{"none": true}, {"domains": ["sensor"], "classes": ["moisture"]}],
+      "with": [
+        {
+          "role": "plants",
+          "label": "Plants",
+          "domains": ["sensor", "plant"],
+          "classes": ["moisture"],
+          "many": true,
+          "needed": true,
+          "find": ["home"],
+          "not": ["basement", "leak", "wood", "wall", "air", "bathroom"]
+        }
+      ],
+      "set": [
+        {
+          "key": "dry",
+          "label": "Needs water under",
+          "kind": "number",
+          "default": 25,
+          "min": 5,
+          "max": 60,
+          "step": 1,
+          "unit": "%"
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[12, 4]], "first": [12, 5], "drawn": [[12, 5], [12, 4]]},
+        "watch": {"least": [[12, 5]], "first": [12, 6], "drawn": [[12, 6], [12, 5]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "A plant: its last week.",
+      "hold": "Which plants, and how dry is too dry.",
+      "gives": ["A soil sensor's %; a plant entity's moisture and problem"],
+      "lacks": [
+        {"what": "Which plant it is", "instead": "One of three drawings, by its name, else by turns"},
+        {
+          "what": "More than four plants (three on the watch)",
+          "instead": "The driest first; the last words say how many more"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000112",
+        "colSpan": 12,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {
+          "face": "plants",
+          "with": {"plants": ["sensor.monstera_moisture", "sensor.basil_moisture", "sensor.fig_moisture"]}
+        }
+      }
+    },
+    {
+      "id": "guestwifi",
+      "board": 38,
+      "mock": "wifiqr",
+      "code": "8F",
+      "name": "Wi-Fi for guests",
+      "for": "Point a camera at it and you are online.",
+      "icon": "wifi",
+      "color": "#4b8dff",
+      "fits": [{"none": true}, {"domains": ["image"], "words": ["wifi", "wi fi", "wlan", "guest", "qr"]}],
+      "with": [
+        {
+          "role": "code",
+          "label": "Code",
+          "domains": ["image"],
+          "words": ["wifi", "wi fi", "wlan", "guest", "qr"],
+          "many": false,
+          "needed": false,
+          "find": ["home"],
+          "named": true,
+          "what": "A picture of the code from your router's integration"
+        },
+        {
+          "role": "password",
+          "label": "Password from",
+          "domains": ["input_text", "text", "sensor"],
+          "many": false,
+          "needed": false,
+          "find": ["ask"],
+          "what": "For a password that changes"
+        }
+      ],
+      "set": [
+        {"key": "network", "label": "Network", "kind": "text", "default": "", "max": 32},
+        {
+          "key": "password",
+          "label": "Password",
+          "kind": "text",
+          "default": "",
+          "max": 63,
+          "secret": true,
+          "why": "Kept on your pages in Home Assistant. Left out when you share a page"
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 6]], "first": [6, 6], "drawn": [[6, 6]]},
+        "watch": {"least": [[6, 7]], "first": [12, 9], "drawn": [[12, 9], [6, 7]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "The code over the whole screen, and the password in words.",
+      "hold": "The network and its password.",
+      "gives": ["The code is made on the device: WIFI:T:WPA;S:name;P:password;;"],
+      "lacks": [
+        {"what": "The password by itself", "instead": "The person types it once, or picks where it stands"},
+        {"what": "Nothing is set", "instead": "The tile says Add your guest Wi-Fi"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000113",
+        "colSpan": 6,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "guestwifi", "set": {"network": "Welcome Home"}}
+      },
+      "note": "secret: never in a page that is shared, exported or kept in a library, never in a log. The words are .privacySensitive()."
+    },
+    {
+      "id": "internet",
+      "board": 38,
+      "mock": "net",
+      "code": "8G",
+      "name": "Internet",
+      "for": "Is it on, and how fast is it?",
+      "icon": "wifi.router.fill",
+      "color": "#4b9bff",
+      "fits": [
+        {"none": true},
+        {"domains": ["sensor"], "classes": ["data_rate"]},
+        {"domains": ["binary_sensor"], "classes": ["connectivity"]}
+      ],
+      "with": [
+        {
+          "role": "down",
+          "label": "Down",
+          "domains": ["sensor"],
+          "classes": ["data_rate"],
+          "words": ["download", "down", "rx", "received", "download speed"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "home"],
+          "named": true,
+          "all": true
+        },
+        {
+          "role": "up",
+          "label": "Up",
+          "domains": ["sensor"],
+          "classes": ["data_rate"],
+          "words": ["upload", "up", "tx", "sent", "upload speed"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "home"],
+          "named": true,
+          "all": true
+        },
+        {
+          "role": "online",
+          "label": "Online",
+          "domains": ["binary_sensor"],
+          "classes": ["connectivity"],
+          "words": ["internet", "wan", "wan status", "router"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "home"],
+          "named": true,
+          "all": true
+        },
+        {
+          "role": "devices",
+          "label": "Devices",
+          "domains": ["sensor"],
+          "words": ["connected devices", "clients", "connected clients", "devices online"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "home"],
+          "named": true,
+          "all": true
+        },
+        {
+          "role": "restart",
+          "label": "Restart",
+          "domains": ["button"],
+          "classes": ["restart"],
+          "words": ["router", "gateway", "modem", "fritz", "reboot"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "ask"],
+          "named": true,
+          "all": true
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 5]], "first": [6, 6], "drawn": [[6, 6], [6, 5]]},
+        "watch": {"least": [[6, 6]], "first": [6, 7], "drawn": [[6, 7], [6, 6]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "The last day, and the devices.",
+      "hold": "Restart the router.",
+      "gives": ["A router's or Speedtest's sensors in Mbit/s, kB/s and so on, all shown in Mbit"],
+      "lacks": [
+        {
+          "what": "Whether the internet works, when nothing says",
+          "instead": "Online while the phone reaches the home from outside is not proof, so it only shows the speed"
+        },
+        {"what": "No past", "instead": "No bars"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000114",
+        "colSpan": 6,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "internet"}
+      },
+      "note": "Restarting is a slide on the sheet."
+    },
+    {
+      "id": "batteries",
+      "board": 38,
+      "mock": "batt",
+      "code": "8H",
+      "name": "Low batteries",
+      "for": "Which ones to change soon.",
+      "icon": "battery.25percent",
+      "color": "#ffb340",
+      "fits": [{"none": true}],
+      "with": [
+        {
+          "role": "batteries",
+          "label": "Batteries",
+          "domains": ["sensor", "binary_sensor"],
+          "classes": ["battery"],
+          "many": true,
+          "needed": true,
+          "find": ["home"],
+          "all": true,
+          "not": ["phone", "iphone", "ipad", "watch", "macbook", "laptop", "car", "vehicle", "powerwall"]
+        }
+      ],
+      "set": [
+        {
+          "key": "under",
+          "label": "Low is under",
+          "kind": "number",
+          "default": 25,
+          "min": 5,
+          "max": 60,
+          "step": 1,
+          "unit": "%"
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[12, 3]], "first": [12, 4], "drawn": [[12, 4], [12, 3]]},
+        "watch": {"least": [[12, 5]], "first": [12, 6], "drawn": [[12, 6], [12, 5]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "All batteries, the lowest first.",
+      "hold": "Which ones, and what is low.",
+      "gives": ["Sensors of class battery in %; binary sensors of class battery, on is low"],
+      "lacks": [
+        {"what": "None is low", "instead": "All good, and how many there are"},
+        {"what": "More low ones than rows", "instead": "The last row says how many more"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000115",
+        "colSpan": 12,
+        "rowSpan": 4,
+        "tileControl": "live",
+        "live": {"face": "batteries"}
+      },
+      "note": "Batteries are diagnostic entities: they count here, though other roles pass those over."
+    },
+    {
+      "id": "updates",
+      "board": 38,
+      "mock": "upd",
+      "code": "8I",
+      "name": "Updates",
+      "for": "What can be updated, and one tap to do it.",
+      "icon": "arrow.down.circle.fill",
+      "color": "#5aa9ff",
+      "fits": [{"none": true}, {"domains": ["update"], "first": true}],
+      "with": [
+        {
+          "role": "updates",
+          "label": "Updates",
+          "domains": ["update"],
+          "many": true,
+          "needed": true,
+          "find": ["home"],
+          "all": true
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[12, 2]], "first": [12, 2], "drawn": [[12, 2]]},
+        "watch": {"least": [[12, 3]], "first": [12, 3], "drawn": [[12, 3]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "The list, each with Update and what is new. The button: updates the one, or opens the list when there are more.",
+      "hold": "Which ones.",
+      "gives": [
+        "state on: an update is there; title, installed_version, latest_version, in_progress, update_percentage, release_url; update.install (supported_features 1), with backup when it has supported_features 8"
+      ],
+      "lacks": [
+        {"what": "How long it takes", "instead": "The % when it gives one"},
+        {"what": "One that cannot be installed from here", "instead": "No button; the version and a link"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000116",
+        "colSpan": 12,
+        "rowSpan": 2,
+        "tileControl": "live",
+        "live": {"face": "updates"}
+      },
+      "note": "Always asks first. Home Assistant itself and its system are never updated together with others, and the question says that the home restarts."
+    },
+    {
+      "id": "nursery",
+      "board": 38,
+      "mock": "baby",
+      "code": "8J",
+      "name": "Nursery",
+      "for": "Is the baby asleep?",
+      "icon": "moon.stars.fill",
+      "color": "#8fe0a4",
+      "fits": [{"none": true}, {"domains": ["camera"]}],
+      "with": [
+        {
+          "role": "sound",
+          "label": "Sound",
+          "domains": ["sensor", "binary_sensor"],
+          "classes": ["sound_pressure", "sound"],
+          "words": ["sound", "noise", "crying", "cry", "baby cry", "volume level"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "area"]
+        },
+        {
+          "role": "camera",
+          "label": "Camera",
+          "domains": ["camera"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "area"]
+        },
+        {
+          "role": "asleep",
+          "label": "Asleep",
+          "domains": ["binary_sensor", "sensor", "input_boolean"],
+          "words": ["asleep", "sleeping", "sleep", "in bed"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "area", "ask"],
+          "named": true
+        },
+        {
+          "role": "motion",
+          "label": "Motion",
+          "domains": ["binary_sensor"],
+          "classes": ["motion", "occupancy"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "area"]
+        }
+      ],
+      "set": [
+        {"key": "area", "label": "Room", "kind": "area", "default": null},
+        {
+          "key": "loud",
+          "label": "Loud is over",
+          "kind": "number",
+          "default": 60,
+          "min": 30,
+          "max": 100,
+          "step": 1,
+          "unit": "dB"
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 5]], "first": [12, 6], "drawn": [[12, 6], [6, 5]]},
+        "watch": {"least": [[12, 5], [6, 6]], "first": [12, 6], "drawn": [[12, 6], [12, 5], [6, 6]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "The camera.",
+      "hold": "Tell me when it gets loud.",
+      "gives": ["A sound sensor in dB or on and off; a sleep sensor of a sock, a mattress or a camera"],
+      "lacks": [
+        {
+          "what": "Whether the baby sleeps, when nothing says",
+          "instead": "Quiet for 1 h 20 min, from the last sound or motion"
+        },
+        {"what": "Only a camera", "instead": "The picture of the room, and no word about sleep"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000117",
+        "colSpan": 12,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "nursery", "set": {"area": "nursery"}}
+      },
+      "note": "The drawing never shows for a thing that is not known: with only a camera it is the camera's own picture."
     },
     {
       "id": "tv",
@@ -2056,6 +4225,241 @@
         "live": {"with": {"speaker": "media_player.soundbar"}}
       },
       "note": "Today a TV with no remote entity is a remote tile (isWatchTvRemote). A new TV tile starts as this face."
+    },
+    {
+      "id": "record",
+      "board": 36,
+      "mock": "vinyl",
+      "code": "6A",
+      "name": "Record",
+      "for": "The cover as a record. It turns while the music plays.",
+      "icon": "opticaldisc.fill",
+      "color": "#c9a27a",
+      "fits": [{"domains": ["media_player"]}],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 5]], "first": [6, 6], "drawn": [[6, 6], [6, 5]]},
+        "watch": {"least": [[6, 6]], "first": [6, 7], "drawn": [[6, 7], [6, 6]]}
+      },
+      "y": {
+        "label": "Volume",
+        "words": "0 to 100",
+        "sets": "media_player.volume_set {volume_level}, also while it slides",
+        "when": "supported_features 4"
+      },
+      "x": {
+        "label": "Song",
+        "words": "Back, next",
+        "sets": "media_player.media_next_track, media_previous_track",
+        "when": "supported_features 32 or 16"
+      },
+      "tap": "Plays or pauses.",
+      "hold": "The full player.",
+      "gives": ["state, media_title, media_artist, entity_picture, volume_level, is_volume_muted"],
+      "lacks": [
+        {"what": "Nothing plays", "instead": "A plain record and the name of the player"},
+        {"what": "A song with no cover", "instead": "A label in the player's color"}
+      ],
+      "example": {
+        "entityId": "media_player.living_room",
+        "colSpan": 6,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "record"}
+      },
+      "note": "Still with Reduce Motion, off screen and with the wrist down."
+    },
+    {
+      "id": "knob",
+      "board": 36,
+      "mock": "knob",
+      "code": "6B",
+      "name": "Volume knob",
+      "for": "Turn it up, turn it down.",
+      "icon": "dial.medium.fill",
+      "color": "#35ada0",
+      "fits": [{"domains": ["media_player"], "features": 4}],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 5]], "first": [6, 6], "drawn": [[6, 6], [6, 5]]},
+        "watch": {"least": [[6, 6]], "first": [6, 7], "drawn": [[6, 7], [6, 6]]}
+      },
+      "y": {
+        "label": "Volume",
+        "words": "0 to 100",
+        "sets": "media_player.volume_set {volume_level}, also while it slides",
+        "when": "supported_features 4"
+      },
+      "x": null,
+      "tap": "Plays or pauses; for a TV: mutes.",
+      "hold": "The full player.",
+      "gives": ["state, media_title, media_artist, entity_picture, volume_level, is_volume_muted"],
+      "lacks": [{"what": "A player that is off", "instead": "The knob at 0, and Off"}],
+      "example": {
+        "entityId": "media_player.kitchen",
+        "colSpan": 6,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "knob"}
+      }
+    },
+    {
+      "id": "speakers",
+      "board": 36,
+      "mock": "spk",
+      "code": "6D",
+      "name": "Every speaker",
+      "for": "All rooms side by side: tap to join, slide for all.",
+      "icon": "hifispeaker.2.fill",
+      "color": "#35ada0",
+      "fits": [{"none": true}],
+      "with": [
+        {
+          "role": "speakers",
+          "label": "Speakers",
+          "domains": ["media_player"],
+          "classes": ["speaker", "receiver"],
+          "many": true,
+          "needed": true,
+          "find": ["home"]
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[12, 5]], "first": [12, 6], "drawn": [[12, 6], [12, 5]]},
+        "watch": {"least": [[12, 6]], "first": [12, 7], "drawn": [[12, 7], [12, 6]]}
+      },
+      "y": {
+        "label": "All rooms",
+        "words": "0 to 100",
+        "sets": "media_player.volume_set for each that plays, in the same proportion as now"
+      },
+      "x": null,
+      "tap": "A speaker: joins what plays, or leaves. One that cannot join plays or pauses.",
+      "hold": "The speakers, each with its volume.",
+      "gives": [
+        "state, media_title, media_artist, entity_picture, volume_level, is_volume_muted",
+        "group_members; media_player.join, media_player.unjoin (supported_features 524288)"
+      ],
+      "lacks": [
+        {
+          "what": "Speakers of two makers cannot join each other",
+          "instead": "Each is its own: a tap plays or pauses"
+        },
+        {
+          "what": "More than four (three on the watch)",
+          "instead": "Those that play first; the last place says how many more"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000106",
+        "colSpan": 12,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "speakers"}
+      }
+    },
+    {
+      "id": "tvrockers",
+      "board": 36,
+      "mock": "tvrk",
+      "code": "6E",
+      "name": "Volume and channel",
+      "for": "Two rockers, as on the remote.",
+      "icon": "plusminus.circle.fill",
+      "color": "#8f94a3",
+      "fits": [
+        {"domains": ["media_player"], "classes": ["tv", "receiver"]},
+        {"domains": ["media_player"], "features": 1024},
+        {"domains": ["remote"]}
+      ],
+      "with": [
+        {
+          "role": "remote",
+          "label": "Remote",
+          "domains": ["remote"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "speaker",
+          "label": "Volume of",
+          "domains": ["media_player"],
+          "many": false,
+          "needed": false,
+          "find": ["ask"],
+          "what": "A soundbar or receiver in place of the TV"
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[4, 5]], "first": [4, 6], "drawn": [[4, 6], [4, 5]]},
+        "watch": {"least": [[5, 7]], "first": [5, 8], "drawn": [[5, 8], [5, 7]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "Volume up and down, channel up and down.",
+      "hold": "The full controls.",
+      "gives": [
+        "state, media_title, media_artist, entity_picture, volume_level, is_volume_muted",
+        "media_player.volume_up, volume_down; remote.send_command with the keys of TV arrows"
+      ],
+      "lacks": [
+        {
+          "what": "A TV with no channel keys (no remote, no supported_features 32)",
+          "instead": "Only the volume rocker, wider"
+        }
+      ],
+      "example": {
+        "entityId": "media_player.tv",
+        "colSpan": 4,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "tvrockers"}
+      }
+    },
+    {
+      "id": "inputs",
+      "board": 36,
+      "mock": "inputs",
+      "code": "6F",
+      "name": "Inputs",
+      "for": "What the TV shows: one tap to switch.",
+      "icon": "rectangle.on.rectangle",
+      "color": "#5b6f94",
+      "fits": [{"domains": ["media_player"], "features": 2048}],
+      "with": [],
+      "set": [
+        {
+          "key": "inputs",
+          "label": "Inputs",
+          "kind": "sources",
+          "default": [],
+          "max": 4,
+          "why": "Empty: the first four of the list"
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 5]], "first": [8, 6], "drawn": [[8, 6], [6, 5]]},
+        "watch": {"least": [[6, 6]], "first": [7, 8], "drawn": [[7, 8], [6, 6]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "An input: switches to it. It turns the TV on first.",
+      "hold": "Which inputs.",
+      "gives": ["source_list, source; media_player.select_source"],
+      "lacks": [{"what": "The list while the TV is off", "instead": "The one it had last"}],
+      "example": {
+        "entityId": "media_player.tv",
+        "colSpan": 8,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "inputs"}
+      },
+      "note": "An icon by the words of the name: HDMI, Game, PC, TV, Music."
     },
     {
       "id": "keys",
@@ -2270,10 +4674,7 @@
         "latitude, longitude and entity_picture of each; zones for the circles and names. The map itself is the phone's and the watch's"
       ],
       "lacks": [
-        {
-          "what": "A place for a phone that only knows home or not home",
-          "instead": "Drawn at home, or not at all"
-        },
+        {"what": "A place for a phone that only knows home or not home", "instead": "Drawn at home, or not at all"},
         {"what": "Minutes to home", "instead": "As for a person"}
       ],
       "example": {
@@ -2384,14 +4785,7 @@
           "needed": false,
           "find": ["home"]
         },
-        {
-          "role": "locks",
-          "label": "Locks",
-          "domains": ["lock"],
-          "many": true,
-          "needed": false,
-          "find": ["home"]
-        },
+        {"role": "locks", "label": "Locks", "domains": ["lock"], "many": true, "needed": false, "find": ["home"]},
         {
           "role": "lights",
           "label": "Lights",
@@ -2430,7 +4824,10 @@
           "label": "When all is well",
           "kind": "choice",
           "default": "closed",
-          "choices": [{"value": "closed", "label": "All closed"}, {"value": "night", "label": "Ready for the night"}]
+          "choices": [
+            {"value": "closed", "label": "All closed"},
+            {"value": "night", "label": "Ready for the night"}
+          ]
         }
       ],
       "size": {
@@ -2550,7 +4947,9 @@
       "x": null,
       "tap": "Does it, and says what it did. Home Check opens its list.",
       "hold": "What it does.",
-      "gives": ["This integration's house_get, house_leave, house_undo, house_hush, house_lock_up and home_check_get"],
+      "gives": [
+        "This integration's house_get, house_leave, house_undo, house_hush, house_lock_up and home_check_get"
+      ],
       "lacks": [
         {
           "what": "Lock Up by one tap: today a tap opens its list",
@@ -2569,14 +4968,7 @@
       "color": "#5a62d8",
       "fits": [{"none": true}],
       "with": [
-        {
-          "role": "locks",
-          "label": "Locks",
-          "domains": ["lock"],
-          "many": true,
-          "needed": false,
-          "find": ["home"]
-        },
+        {"role": "locks", "label": "Locks", "domains": ["lock"], "many": true, "needed": false, "find": ["home"]},
         {
           "role": "garages",
           "label": "Garage and gates",
@@ -2795,6 +5187,283 @@
       "example": {"entityId": "timer.pasta", "colSpan": 12, "rowSpan": 4, "tileControl": "live", "live": {}}
     },
     {
+      "id": "wakeup",
+      "board": 37,
+      "mock": "wake",
+      "code": "7A",
+      "name": "Wake up",
+      "for": "A time, with the sky of that hour.",
+      "icon": "alarm.fill",
+      "color": "#ff9f3d",
+      "fits": [
+        {"domains": ["input_datetime"], "has": "has_time", "first": true},
+        {"domains": ["time"], "first": true}
+      ],
+      "with": [
+        {
+          "role": "switch",
+          "label": "On and off",
+          "domains": ["input_boolean", "switch", "automation"],
+          "words": ["alarm", "wake", "morning"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "ask"],
+          "named": true,
+          "what": "Turned off, the time stays"
+        },
+        {
+          "role": "days",
+          "label": "Which days",
+          "domains": ["input_select", "sensor"],
+          "many": false,
+          "needed": false,
+          "find": ["ask"]
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 4]], "first": [6, 5], "drawn": [[6, 5], [6, 4]]},
+        "watch": {"least": [[6, 5]], "first": [6, 6], "drawn": [[6, 6], [6, 5]]}
+      },
+      "y": {
+        "label": "Time",
+        "words": "In steps of 5 minutes, round the clock",
+        "sets": "input_datetime.set_datetime {time}, time.set_value {time}"
+      },
+      "x": null,
+      "tap": "On or off, when it has a switch.",
+      "hold": "The time, and its switch.",
+      "gives": ["The state, 06:45:00; has_time, has_date"],
+      "lacks": [
+        {
+          "what": "What happens at that time",
+          "instead": "An automation of the home reads the time; the tile only sets it"
+        },
+        {"what": "A time with no switch", "instead": "No switch on the tile, and a tap opens the time"}
+      ],
+      "example": {
+        "entityId": "input_datetime.wake_up",
+        "colSpan": 6,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "wakeup"}
+      }
+    },
+    {
+      "id": "count",
+      "board": 37,
+      "mock": "count",
+      "code": "7B",
+      "name": "Counter",
+      "for": "Something you count each day: water, walks, bottles.",
+      "icon": "number.circle.fill",
+      "color": "#45b4f0",
+      "fits": [{"domains": ["counter"], "first": true}, {"none": true}],
+      "with": [],
+      "set": [
+        {"key": "name", "label": "Name", "kind": "text", "default": "", "max": 30},
+        {"key": "of", "label": "Goal", "kind": "number", "default": 8, "min": 1, "max": 12, "step": 1},
+        {
+          "key": "look",
+          "label": "Shown as",
+          "kind": "choice",
+          "default": "glass",
+          "choices": [
+            {"value": "glass", "label": "Glasses"},
+            {"value": "drop", "label": "Drops"},
+            {"value": "paw", "label": "Paws"},
+            {"value": "cup", "label": "Cups"},
+            {"value": "pill", "label": "Pills"},
+            {"value": "walk", "label": "Walks"},
+            {"value": "dot", "label": "Dots"}
+          ]
+        },
+        {
+          "key": "every",
+          "label": "Starts again",
+          "kind": "choice",
+          "default": "day",
+          "choices": [
+            {"value": "day", "label": "Every day"},
+            {"value": "week", "label": "Every week"},
+            {"value": "never", "label": "Never"}
+          ]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 4]], "first": [6, 5], "drawn": [[6, 5], [6, 4]]},
+        "watch": {"least": [[6, 5]], "first": [6, 6], "drawn": [[6, 6], [6, 5]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "One more. The minus: one less.",
+      "hold": "The number, and start again.",
+      "gives": [
+        "A counter helper: its state, step, minimum, maximum; counter.increment, decrement, reset",
+        "With no entity: tile_mark_get and tile_mark_set of this integration, so every device in the home has the same count"
+      ],
+      "lacks": [
+        {
+          "what": "A counter helper that starts again each day",
+          "instead": "That is an automation; the tile's own count does it by itself"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000107",
+        "colSpan": 6,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "count", "set": {"name": "Water"}}
+      },
+      "note": "Tiles with the same name count together, on every device."
+    },
+    {
+      "id": "daysuntil",
+      "board": 37,
+      "mock": "until",
+      "code": "7C",
+      "name": "Days until",
+      "for": "How many days until something you look forward to.",
+      "icon": "calendar",
+      "color": "#e5533f",
+      "fits": [
+        {"domains": ["input_datetime"], "has": "has_date", "first": true},
+        {"domains": ["date"], "first": true},
+        {"domains": ["sensor"], "classes": ["date", "timestamp"]},
+        {"domains": ["calendar"]},
+        {"none": true}
+      ],
+      "with": [],
+      "set": [
+        {"key": "name", "label": "Name", "kind": "text", "default": "", "max": 30},
+        {"key": "date", "label": "Date", "kind": "date", "default": null},
+        {"key": "yearly", "label": "Every year", "kind": "switch", "default": false}
+      ],
+      "size": {
+        "iphone": {"least": [[6, 3]], "first": [6, 4], "drawn": [[6, 4], [6, 3]]},
+        "watch": {"least": [[6, 5]], "first": [6, 5], "drawn": [[6, 5]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "Shows the date and what is on it.",
+      "hold": "The date and the name.",
+      "gives": ["A date or a date and time in the state; a calendar's next event: message, start_time"],
+      "lacks": [
+        {"what": "No date yet", "instead": "The tile asks for one: Pick a date"},
+        {"what": "A day that is past", "instead": "Today, then how many days ago"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000108",
+        "colSpan": 6,
+        "rowSpan": 4,
+        "tileControl": "live",
+        "live": {"face": "daysuntil", "set": {"name": "Vacation", "date": "2027-01-06"}}
+      }
+    },
+    {
+      "id": "trashday",
+      "board": 37,
+      "mock": "bins",
+      "code": "7D",
+      "name": "Trash day",
+      "for": "Which bin goes out, and when.",
+      "icon": "trash.fill",
+      "color": "#3f8fe0",
+      "fits": [
+        {"none": true},
+        {
+          "domains": ["calendar"],
+          "words": ["trash", "waste", "garbage", "recycling", "bin", "bins", "rubbish", "refuse", "collection"]
+        },
+        {
+          "domains": ["sensor"],
+          "words": ["trash", "waste", "garbage", "recycling", "bin", "bins", "rubbish", "refuse", "compost"]
+        }
+      ],
+      "with": [
+        {
+          "role": "days",
+          "label": "Collection",
+          "domains": ["calendar", "sensor"],
+          "words": [
+            "trash",
+            "waste",
+            "garbage",
+            "recycling",
+            "bin",
+            "bins",
+            "rubbish",
+            "refuse",
+            "collection",
+            "compost"
+          ],
+          "many": true,
+          "needed": true,
+          "find": ["home"],
+          "named": true
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 3]], "first": [6, 4], "drawn": [[6, 4], [6, 3]]},
+        "watch": {"least": [[6, 5]], "first": [6, 5], "drawn": [[6, 5]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "It is out: everybody sees it. A second tap takes it back.",
+      "hold": "Next: which one, and when.",
+      "gives": [
+        "A calendar's events of the next 14 days; a sensor whose state is a date, a number of days or words",
+        "tile_mark_get and tile_mark_set: that the bin is out, until the day is over"
+      ],
+      "lacks": [
+        {"what": "Which bin it is, when the calendar does not say", "instead": "Trash, in gray"},
+        {"what": "Two on one day", "instead": "Both names, the first one's color"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000109",
+        "colSpan": 6,
+        "rowSpan": 4,
+        "tileControl": "live",
+        "live": {"face": "trashday"}
+      },
+      "note": "Recycling is blue, garden and compost green, glass teal, paper yellow, the rest gray. The day before it says Tonight from noon."
+    },
+    {
+      "id": "sunpath",
+      "board": 37,
+      "mock": "sun",
+      "code": "7E",
+      "name": "Sun",
+      "for": "Where the sun is, and when it rises and sets.",
+      "icon": "sunset.fill",
+      "color": "#ffc65c",
+      "fits": [{"domains": ["sun"], "first": true}, {"none": true}],
+      "with": [],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 4]], "first": [12, 4], "drawn": [[12, 4], [6, 4]]},
+        "watch": {"least": [[12, 4]], "first": [12, 5], "drawn": [[12, 5], [12, 4]]}
+      },
+      "y": null,
+      "x": {"label": "Time", "words": "The light at any hour of today", "looks": true},
+      "tap": "The times of today.",
+      "hold": "The times of today.",
+      "gives": ["sun.sun: next_rising, next_setting, next_noon, elevation"],
+      "lacks": [
+        {"what": "The times of another day", "instead": "Not shown"},
+        {"what": "A home with no sun.sun", "instead": "The tile says so"},
+        {"what": "A day with no sunset, far north", "instead": "The line stays over or under the ground"}
+      ],
+      "example": {
+        "entityId": "sun.sun",
+        "colSpan": 12,
+        "rowSpan": 4,
+        "tileControl": "live",
+        "live": {"face": "sunpath"}
+      }
+    },
+    {
       "id": "todo",
       "board": 16,
       "name": "To-do",
@@ -2903,7 +5572,20 @@
           "needed": false,
           "find": ["device"],
           "not": [
-            "charge", "charger", "charging", "cable", "port", "trunk", "frunk", "tailgate", "hood", "bonnet", "glovebox", "glove box", "speed limit", "valet",
+            "charge",
+            "charger",
+            "charging",
+            "cable",
+            "port",
+            "trunk",
+            "frunk",
+            "tailgate",
+            "hood",
+            "bonnet",
+            "glovebox",
+            "glove box",
+            "speed limit",
+            "valet",
             "sentry"
           ]
         },
@@ -2915,12 +5597,42 @@
           "needed": false,
           "find": ["device"],
           "words": [
-            "climate", "climatisation", "climatization", "climater", "precondition", "preconditioning", "pre conditioning", "air conditioning",
-            "air conditioner", "ac", "hvac", "cabin", "pre entry", "heating", "heater"
+            "climate",
+            "climatisation",
+            "climatization",
+            "climater",
+            "precondition",
+            "preconditioning",
+            "pre conditioning",
+            "air conditioning",
+            "air conditioner",
+            "ac",
+            "hvac",
+            "cabin",
+            "pre entry",
+            "heating",
+            "heater"
           ],
           "not": [
-            "overheat", "seat", "seats", "steering", "wheel", "defrost", "defroster", "window", "windows", "windshield", "mirror", "mirrors", "battery",
-            "charge", "charging", "charger", "port", "block", "engine"
+            "overheat",
+            "seat",
+            "seats",
+            "steering",
+            "wheel",
+            "defrost",
+            "defroster",
+            "window",
+            "windows",
+            "windshield",
+            "mirror",
+            "mirrors",
+            "battery",
+            "charge",
+            "charging",
+            "charger",
+            "port",
+            "block",
+            "engine"
           ],
           "named": true
         },
@@ -2960,12 +5672,7 @@
           "default": null,
           "choices": [
             {"value": "electric", "label": "Electricity", "color": "#34c465"},
-            {
-              "value": "fuel",
-              "label": "Fuel",
-              "words": ["fuel", "gas", "petrol", "diesel"],
-              "color": "#f0a13a"
-            }
+            {"value": "fuel", "label": "Fuel", "words": ["fuel", "gas", "petrol", "diesel"], "color": "#f0a13a"}
           ],
           "auto": true
         },
@@ -3455,8 +6162,355 @@
         {"words": "Weather", "any": [{"domains": ["weather"]}]}
       ],
       "fills": "The car you add, its doors and heating, your garage and the weather at home."
+    },
+    {
+      "id": "now",
+      "board": 31,
+      "name": "Right Now",
+      "icon": "bolt.fill",
+      "line": "Only what is going on this minute. A tile comes when something starts, opens or arrives, and goes when it is over.",
+      "wash": ["#c96a3a", "#33507a"],
+      "faces": {
+        "iphone": ["garagedoor", "camera", "timer", "appliance", "player", "packages", "trashday"],
+        "watch": ["garagedoor", "timer", "appliance", "player", "packages", "trashday"]
+      },
+      "needs": [
+        {
+          "words": "Something that starts or opens: a door, a timer, a machine or a speaker",
+          "any": [
+            {"domains": ["lock", "timer", "media_player"]},
+            {"domains": ["cover"], "classes": ["garage", "gate", "door"]}
+          ]
+        }
+      ],
+      "better": [
+        {"words": "A washer, dryer or dishwasher", "device": "appliance"},
+        {"words": "A garage", "any": [{"domains": ["cover"], "classes": ["garage"]}]},
+        {"words": "A timer", "any": [{"domains": ["timer"]}]},
+        {"words": "A speaker", "any": [{"domains": ["media_player"]}]}
+      ],
+      "fills": "Every tile has its own Show only when. Doors show while they are open, machines while they run, music while it plays.",
+      "note": "Each tile stores the page's own Show only when, so the person can change it. When nothing goes on the page has one quiet line of its own: the house tile All is well."
+    },
+    {
+      "id": "shades",
+      "board": 32,
+      "name": "Shades",
+      "icon": "window.shade.closed",
+      "line": "Every window in the house, the biggest row on top.",
+      "wash": ["#4a5f9c", "#6b5a40"],
+      "faces": {
+        "iphone": [
+          "shaderow",
+          "head",
+          "shade",
+          "curtain",
+          "shadebuttons",
+          "shadeslider",
+          "shadestops",
+          "awning",
+          "sunpath"
+        ],
+        "watch": ["shaderow", "shadebuttons", "curtain", "shadeslider"]
+      },
+      "needs": [
+        {
+          "words": "Two shades or curtains",
+          "any": [
+            {
+              "domains": ["cover"],
+              "classes": ["awning", "blind", "curtain", "damper", "shade", "shutter", "window"],
+              "least": 2
+            }
+          ]
+        }
+      ],
+      "better": [
+        {
+          "words": "A shade that knows how far open it is",
+          "any": [
+            {
+              "domains": ["cover"],
+              "classes": ["awning", "blind", "curtain", "damper", "shade", "shutter", "window"]
+            }
+          ]
+        }
+      ],
+      "fills": "Every shade, curtain and awning, room by room."
+    },
+    {
+      "id": "office",
+      "board": 33,
+      "name": "Office",
+      "icon": "desktopcomputer",
+      "line": "The next meeting, the light, the desk and the air.",
+      "wash": ["#5b6f94", "#3f4654"],
+      "faces": {
+        "iphone": ["calendar", "dimmer", "heatsteps", "shadeslider", "number", "toggle", "sensor", "player"],
+        "watch": ["toggle", "dimmer", "heatsteps", "number", "calendar"]
+      },
+      "needs": [
+        {
+          "words": "An office with a light in it",
+          "any": [{"domains": ["light"], "nameWords": ["office", "study", "desk", "workroom"]}]
+        }
+      ],
+      "better": [
+        {"words": "A calendar", "any": [{"domains": ["calendar"]}]},
+        {"words": "A desk that moves", "any": [{"domains": ["number", "cover"], "nameWords": ["desk"]}]},
+        {"words": "An air sensor", "any": [{"domains": ["sensor"], "classes": ["carbon_dioxide", "pm25"]}]},
+        {
+          "words": "A switch In a call",
+          "any": [{"domains": ["input_boolean"], "nameWords": ["call", "meeting", "do not disturb", "busy"]}]
+        }
+      ],
+      "fills": "The devices of the room you pick, and your calendar.",
+      "note": "Asks for the room. The one named office, study or desk is offered first."
+    },
+    {
+      "id": "nursery",
+      "board": 34,
+      "name": "Nursery",
+      "icon": "moon.stars.fill",
+      "line": "Is the baby asleep, is it warm enough, and a night light you can turn up without waking anyone.",
+      "wash": ["#5a4f9c", "#7a5a3a"],
+      "faces": {
+        "iphone": ["nursery", "lightcolors", "fourkeys", "count", "shadebuttons", "sensor"],
+        "watch": ["nursery", "lightcolors", "fourkeys", "count", "shadebuttons"]
+      },
+      "needs": [
+        {
+          "words": "Something in the nursery: a light, a camera or a sound sensor",
+          "any": [
+            {
+              "domains": ["light", "camera", "binary_sensor", "sensor"],
+              "nameWords": ["nursery", "baby", "crib", "kids room"]
+            }
+          ]
+        }
+      ],
+      "better": [
+        {
+          "words": "A sound sensor or a camera",
+          "any": [
+            {"domains": ["camera"]},
+            {"domains": ["sensor"], "classes": ["sound_pressure"]},
+            {"domains": ["binary_sensor"], "classes": ["sound"]}
+          ]
+        },
+        {"words": "A light in colors", "any": [{"domains": ["light"]}]},
+        {"words": "A temperature sensor", "any": [{"domains": ["sensor"], "classes": ["temperature"]}]}
+      ],
+      "fills": "The devices of the room you pick, and a counter for the bottles.",
+      "note": "Asks for the room."
+    },
+    {
+      "id": "guests",
+      "board": 35,
+      "name": "Guests",
+      "icon": "figure.wave",
+      "line": "For the people who stay with you: the Wi-Fi, their room, coffee and the TV.",
+      "wash": ["#2f7f8f", "#8a5a3a"],
+      "faces": {
+        "iphone": ["guestwifi", "lightlevels", "heatpresets", "shadebuttons", "onfor", "apps"],
+        "watch": ["guestwifi", "lightlevels", "heatpresets", "shadebuttons"]
+      },
+      "needs": [{"words": "A room with a light in it", "rooms": 1}],
+      "better": [
+        {"words": "A TV in that room", "any": [{"domains": ["media_player"], "classes": ["tv"]}]},
+        {
+          "words": "A coffee maker on a plug",
+          "any": [{"domains": ["switch"], "nameWords": ["coffee", "kettle", "espresso"]}]
+        }
+      ],
+      "fills": "Only the room you pick. No cameras, no alarm, no other rooms.",
+      "note": "Asks for the room. The Wi-Fi tile starts empty and asks for the network."
+    },
+    {
+      "id": "away",
+      "board": 36,
+      "name": "Vacation",
+      "icon": "airplane",
+      "line": "Is the house all right while you are gone?",
+      "wash": ["#3f7fc4", "#7a5a2c"],
+      "faces": {
+        "iphone": ["alldoors", "camera", "automation", "daysuntil", "opening", "plants"],
+        "watch": ["alldoors", "camera", "daysuntil", "opening", "plants"]
+      },
+      "needs": [
+        {
+          "words": "A lock, a garage or a camera",
+          "any": [{"domains": ["lock", "camera"]}, {"domains": ["cover"], "classes": ["garage", "gate", "door"]}]
+        }
+      ],
+      "better": [
+        {"words": "A leak sensor", "any": [{"domains": ["binary_sensor"], "classes": ["moisture"]}]},
+        {"words": "A plant sensor", "any": [{"domains": ["sensor"], "classes": ["moisture"]}]},
+        {
+          "words": "An automation that makes the house look lived in",
+          "any": [
+            {
+              "domains": ["automation", "input_boolean"],
+              "nameWords": ["vacation", "away", "lived in", "presence simulation"]
+            }
+          ]
+        }
+      ],
+      "fills": "Your locks, cameras, leak sensors and plants, and the day you come home."
+    },
+    {
+      "id": "party",
+      "board": 37,
+      "name": "Party",
+      "icon": "party.popper.fill",
+      "line": "Music in every room, lights in color, and the front door.",
+      "wash": ["#c0427f", "#5a3fb0"],
+      "faces": {
+        "iphone": ["scenes", "record", "knob", "speakers", "lightcolors", "lock"],
+        "watch": ["record", "knob", "speakers", "lightcolors", "lock"]
+      },
+      "needs": [{"words": "A speaker", "any": [{"domains": ["media_player"]}]}],
+      "better": [
+        {
+          "words": "Two speakers",
+          "any": [{"domains": ["media_player"], "classes": ["speaker", "receiver"], "least": 2}]
+        },
+        {"words": "A light in colors", "any": [{"domains": ["light"]}]},
+        {"words": "Scenes", "any": [{"domains": ["scene"]}]}
+      ],
+      "fills": "Your speakers, color lights and scenes."
+    },
+    {
+      "id": "pets",
+      "board": 38,
+      "name": "Pets",
+      "icon": "pawprint.fill",
+      "line": "Were they fed, have they been out, and what are they up to?",
+      "wash": ["#8a7a3a", "#3f7a6a"],
+      "faces": {
+        "iphone": ["petfeeder", "count", "camera", "lock", "onfor", "sensor", "daysuntil"],
+        "watch": ["petfeeder", "count", "lock", "camera", "sensor", "daysuntil"]
+      },
+      "needs": [
+        {
+          "words": "Something for a pet: a feeder, a flap, a fountain or a camera",
+          "any": [
+            {
+              "domains": [
+                "button",
+                "switch",
+                "lock",
+                "sensor",
+                "binary_sensor",
+                "camera",
+                "script",
+                "input_button"
+              ],
+              "nameWords": [
+                "pet",
+                "pets",
+                "cat",
+                "dog",
+                "feeder",
+                "flap",
+                "aquarium",
+                "terrarium",
+                "litter",
+                "fish"
+              ]
+            }
+          ]
+        }
+      ],
+      "better": [
+        {"words": "A feeder", "any": [{"domains": ["button", "switch"], "nameWords": ["feed", "feeder"]}]},
+        {"words": "A flap", "any": [{"domains": ["lock"], "nameWords": ["flap", "pet door"]}]},
+        {"words": "A camera", "any": [{"domains": ["camera"]}]}
+      ],
+      "fills": "Feeders, flaps, heat lamps and cameras by their names, and a counter for the walks."
+    },
+    {
+      "id": "pool",
+      "board": 39,
+      "name": "Pool and Garden",
+      "icon": "water.waves",
+      "line": "The water, the lights, what needs a drink, and the mower.",
+      "wash": ["#2585ad", "#4a7a3c"],
+      "faces": {
+        "iphone": ["pool", "toggle", "lightcolors", "plants", "valve", "awning"],
+        "watch": ["pool", "toggle", "lightcolors", "plants", "valve"]
+      },
+      "needs": [
+        {
+          "words": "A pool, a hot tub, plants or a sprinkler",
+          "any": [
+            {
+              "domains": ["climate", "water_heater", "sensor", "switch"],
+              "nameWords": ["pool", "spa", "hot tub", "jacuzzi", "whirlpool"]
+            },
+            {"domains": ["valve"]},
+            {"domains": ["sensor"], "classes": ["moisture"]}
+          ]
+        }
+      ],
+      "better": [
+        {"words": "A pump", "any": [{"domains": ["switch"], "nameWords": ["pump", "jets"]}]},
+        {"words": "A pool light", "any": [{"domains": ["light"], "nameWords": ["pool", "spa", "hot tub"]}]},
+        {"words": "A mower", "any": [{"domains": ["lawn_mower"]}]}
+      ],
+      "fills": "The pool heater, pumps, valves, plant sensors, awning and mower."
+    },
+    {
+      "id": "upkeep",
+      "board": 40,
+      "name": "Upkeep",
+      "icon": "checklist",
+      "line": "What the house needs from you: batteries, updates, filters, trash and leaks.",
+      "wash": ["#4f6f8f", "#6a5a8a"],
+      "faces": {
+        "iphone": ["updates", "batteries", "trashday", "daysuntil", "internet", "printer", "opening", "sliderun"],
+        "watch": ["batteries", "updates", "trashday", "daysuntil", "sliderun"]
+      },
+      "needs": [
+        {
+          "words": "Batteries, updates or leak sensors",
+          "any": [
+            {"domains": ["sensor"], "classes": ["battery"]},
+            {"domains": ["update"]},
+            {"domains": ["binary_sensor"], "classes": ["moisture"]}
+          ]
+        }
+      ],
+      "better": [
+        {
+          "words": "A trash calendar",
+          "any": [
+            {
+              "domains": ["calendar", "sensor"],
+              "nameWords": ["trash", "waste", "garbage", "recycling", "bin", "bins"]
+            }
+          ]
+        },
+        {"words": "A router", "any": [{"domains": ["sensor"], "classes": ["data_rate"]}]}
+      ],
+      "fills": "Battery, update and leak sensors. Dates like a new filter you set once."
     }
   ],
-  "outsideWords": ["outside", "outdoor", "garden", "yard", "backyard", "porch", "patio", "deck", "lawn", "pool", "driveway", "balcony", "terrace", "garage"],
-  "pageNeeds": "A page is offered when the home has every line of needs. A line holds when one of any holds: least (1 when absent) entities of its domains, and with classes only those device classes, with nameWords only those with such a word, with outside only those in an outside area. rooms: that many areas with a light. energy: Energy is set up. device: one device that looks like it (car: a battery or fuel sensor with a range, odometer, lock or place on the same device; appliance: the words of the appliance face). An outside area has one of outsideWords in its name. better only fills more tiles. faces are in the order of the mock; what the home lacks is left out and the rows close."
+  "outsideWords": [
+    "outside",
+    "outdoor",
+    "garden",
+    "yard",
+    "backyard",
+    "porch",
+    "patio",
+    "deck",
+    "lawn",
+    "pool",
+    "driveway",
+    "balcony",
+    "terrace",
+    "garage"
+  ],
+  "pageNeeds": "A page is offered when the home has every line of needs. A line holds when one of any holds: least (1 when absent) entities of its domains, and with classes only those device classes, with nameWords only those with such a word, with outside only those in an outside area. rooms: that many areas with a light. energy: Energy is set up. device: one device that looks like it (car: a battery or fuel sensor with a range, odometer, lock or place on the same device; appliance: the words of the appliance face). An outside area has one of outsideWords in its name. better only fills more tiles. faces are in the order of the mock; what the home lacks is left out and the rows close. A page of docs/more-tiles-and-pages-mocks-2026-12 has board 31 to 40."
 }

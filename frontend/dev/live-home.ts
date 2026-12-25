@@ -1,10 +1,19 @@
 // A made-up home with something for every live tile, for `live-tiles.html`:
 // a kitchen, a living room, a bedroom, an office, a garage with a car in it.
 
+import { SHADES_ROWS } from "./live-home-shades.js";
+import { LIGHTS_ROWS } from "./live-home-lights.js";
+import { SWITCHES_ROWS } from "./live-home-switches.js";
+import { HEATING_ROWS } from "./live-home-heating.js";
+import { ENTRIES_ROWS } from "./live-home-entries.js";
+import { SOUND_ROWS } from "./live-home-sound.js";
+import { DAYS_ROWS } from "./live-home-days.js";
+import { THINGS_ROWS } from "./live-home-things.js";
+import { UPKEEP_ROWS } from "./live-home-upkeep.js";
 import type { HassEntityState } from "../src/ha-api.js";
 import type { LiveHomeView } from "../src/watch-pages/live/still.js";
 
-type Row = [id: string, state: string, name: string, attributes?: Record<string, unknown>, area?: string, device?: string];
+export type Row = [id: string, state: string, name: string, attributes?: Record<string, unknown>, area?: string, device?: string];
 const TEMP = { device_class: "temperature", unit_of_measurement: "°F" };
 const WATT = { device_class: "power", unit_of_measurement: "W" };
 const KWH = { device_class: "energy", unit_of_measurement: "kWh" };
@@ -63,6 +72,15 @@ const ROWS: readonly Row[] = [
   ["sensor.car_battery", "71", "Kona Battery", { device_class: "battery", unit_of_measurement: "%" }, "garage", "car"], ["sensor.car_range", "212", "Kona Range", { device_class: "distance", unit_of_measurement: "mi" }, "garage", "car"],
   ["lock.car", "locked", "Kona Doors", {}, "garage", "car"], ["climate.car", "off", "Kona Climate", { temperature: 70, current_temperature: 48 }, "garage", "car"],
   ["binary_sensor.car_charging", "on", "Kona Charging", { device_class: "battery_charging" }, "garage", "car"],
+  ...SHADES_ROWS,
+  ...LIGHTS_ROWS,
+  ...SWITCHES_ROWS,
+  ...HEATING_ROWS,
+  ...ENTRIES_ROWS,
+  ...SOUND_ROWS,
+  ...DAYS_ROWS,
+  ...THINGS_ROWS,
+  ...UPKEEP_ROWS,
 ];
 
 const AT = new Date(Date.now() - 12 * 60_000).toISOString();

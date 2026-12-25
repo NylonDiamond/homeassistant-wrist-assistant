@@ -29,6 +29,10 @@ export interface LiveFit {
   words?: string[];
   /** Fits only when these roles were found by themselves. */
   roles?: string[];
+  /** A light with one of these in `supported_color_modes`. */
+  modes?: string[];
+  /** An attribute that is true (`has_date`). */
+  has?: string;
   first?: true;
 }
 
@@ -44,6 +48,10 @@ export interface LiveRole {
   /** Words of what it is never: a vacuum's filter has hours left too. Only for
    * what is found by itself. */
   not?: string[];
+  /** Of its domains, only these are found by themselves. */
+  own?: string[];
+  /** Those of a device's settings and diagnostics are found too. */
+  all?: true;
   many: boolean;
   needed: boolean;
   find: LiveFind[];
@@ -67,7 +75,7 @@ export interface LiveChoice {
   heat?: number;
 }
 
-export type LiveOptionKind = "choice" | "several" | "switch" | "number" | "marks" | "area" | "page" | "entities" | "sources" | "steps";
+export type LiveOptionKind = "choice" | "several" | "switch" | "number" | "marks" | "area" | "page" | "entities" | "sources" | "steps" | "text" | "date";
 export type LiveValue = string | number | boolean | string[];
 
 export interface LiveOption {
@@ -84,6 +92,8 @@ export interface LiveOption {
   max?: number;
   step?: number;
   unit?: string;
+  /** A password: never in a page that is shared, exported or logged. */
+  secret?: true;
   /** Shown only while another option has this value. */
   when?: Record<string, string>;
 }
@@ -99,6 +109,9 @@ export interface LiveAxis {
 export interface LiveFace {
   id: string;
   board: number | null;
+  /** The drawing's name and number in the newer mocks. */
+  mock?: string;
+  code?: string;
   name: string;
   for: string;
   icon: string;
@@ -198,6 +211,11 @@ function hasFeatures(entity: LiveEntity, bits: number): boolean {
   return typeof raw === "number" && (raw & bits) === bits;
 }
 
+function hasColorMode(entity: LiveEntity, modes: readonly string[]): boolean {
+  const own = entity.attributes?.supported_color_modes;
+  return Array.isArray(own) && own.some((mode) => modes.includes(mode as string));
+}
+
 function isNumeric(entity: LiveEntity): boolean {
   if (typeof entity.attributes?.unit_of_measurement === "string") return true;
   const state = entity.state?.trim() ?? "";
@@ -228,6 +246,8 @@ function fitHolds(fit: LiveFit, entity: LiveEntity, roles: ReadonlySet<string>):
   if (fit.features !== undefined && !hasFeatures(entity, fit.features)) return false;
   if (fit.numeric && !isNumeric(entity)) return false;
   if (fit.words && !liveHasWord(nameText(entity), fit.words)) return false;
+  if (fit.modes && !hasColorMode(entity, fit.modes)) return false;
+  if (fit.has !== undefined && entity.attributes?.[fit.has] !== true) return false;
   return !fit.roles || fit.roles.every((role) => roles.has(role));
 }
 
@@ -343,7 +363,7 @@ export function liveRoleOffers(role: LiveRole, entity: LiveEntity): boolean {
 
 /** How well the entity fills the role by itself: 0 not at all. */
 function roleScore(role: LiveRole, entity: LiveEntity): number {
-  if (!role.domains.includes(tileKind(entity.entity_id))) return 0;
+  if (!(role.own ?? role.domains).includes(tileKind(entity.entity_id))) return 0;
   const word = role.words !== undefined && liveHasWord(nameText(entity), role.words);
   if (role.named && !word) return 0;
   if (role.not !== undefined && liveHasWord(nameText(entity), role.not)) return 0;
@@ -409,6 +429,10 @@ export function liveOptionAccepts(option: LiveOption, value: unknown): LiveValue
     case "area":
     case "page":
       return typeof value === "string" && value !== "" ? value : undefined;
+    case "text":
+      return typeof value === "string" ? value.trim().slice(0, option.max) : undefined;
+    case "date":
+      return typeof value === "string" && isLiveDate(value) ? value : undefined;
     default: {
       if (!Array.isArray(value)) return undefined;
       const list = [...new Set(value.filter((one): one is string => typeof one === "string" && one !== ""))];
@@ -453,6 +477,13 @@ export function liveOptionValue(face: LiveFace, tile: WatchPageTile, key: string
 /** Whether the option shows beside the others now (`when`). */
 export function liveOptionShows(face: LiveFace, tile: WatchPageTile, option: LiveOption, entity?: LiveEntity): boolean {
   return Object.entries(option.when ?? {}).every(([key, value]) => liveOptionValue(face, tile, key, entity) === value);
+}
+
+/** Whether the text is a day there is, as YYYY-MM-DD. */
+export function isLiveDate(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const day = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === text;
 }
 
 /** A mark, written name=number: "Sit=29". */
