@@ -1,0 +1,1061 @@
+[
+  {
+    "name": "away",
+    "tiles": [
+      { "id": "alldoors.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 7 },
+      { "id": "camera.1", "col": 0, "row": 7, "colSpan": 18, "rowSpan": 11 },
+      { "id": "automation.2", "col": 0, "row": 18, "colSpan": 18, "rowSpan": 3 },
+      { "id": "daysuntil.3", "col": 18, "row": 0, "colSpan": 9, "rowSpan": 8 },
+      { "id": "binary_sensor.4", "col": 27, "row": 0, "colSpan": 9, "rowSpan": 8 },
+      { "id": "binary_sensor.5", "col": 18, "row": 8, "colSpan": 18, "rowSpan": 3 },
+      { "id": "plants.6", "col": 18, "row": 11, "colSpan": 18, "rowSpan": 10 }
+    ],
+    "upright": [
+      { "id": "alldoors.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 5 },
+      { "id": "camera.1", "col": 0, "row": 5, "colSpan": 24, "rowSpan": 7 },
+      { "id": "automation.2", "col": 0, "row": 12, "colSpan": 24, "rowSpan": 3 },
+      { "id": "daysuntil.3", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 6 },
+      { "id": "binary_sensor.4", "col": 12, "row": 15, "colSpan": 12, "rowSpan": 6 },
+      { "id": "binary_sensor.5", "col": 0, "row": 21, "colSpan": 24, "rowSpan": 3 },
+      { "id": "plants.6", "col": 0, "row": 24, "colSpan": 24, "rowSpan": 8 }
+    ],
+    "narrow": [
+      { "id": "alldoors.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 7 },
+      { "id": "camera.1", "col": 0, "row": 7, "colSpan": 12, "rowSpan": 11 },
+      { "id": "automation.2", "col": 0, "row": 18, "colSpan": 12, "rowSpan": 3 },
+      { "id": "daysuntil.3", "col": 0, "row": 21, "colSpan": 6, "rowSpan": 8 },
+      { "id": "binary_sensor.4", "col": 6, "row": 21, "colSpan": 6, "rowSpan": 8 },
+      { "id": "binary_sensor.5", "col": 0, "row": 29, "colSpan": 12, "rowSpan": 3 },
+      { "id": "plants.6", "col": 0, "row": 32, "colSpan": 12, "rowSpan": 10 }
+    ]
+  },
+  {
+    "name": "car",
+    "tiles": [
+      { "id": "car.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 17 },
+      { "id": "lock.1", "col": 0, "row": 17, "colSpan": 18, "rowSpan": 4 },
+      { "id": "cabin.2", "col": 18, "row": 0, "colSpan": 9, "rowSpan": 7 },
+      { "id": "cover.3", "col": 27, "row": 0, "colSpan": 9, "rowSpan": 7 },
+      { "id": "map.4", "col": 18, "row": 7, "colSpan": 18, "rowSpan": 9 },
+      { "id": "weather.5", "col": 18, "row": 16, "colSpan": 18, "rowSpan": 5 }
+    ],
+    "upright": [
+      { "id": "car.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 12 },
+      { "id": "lock.1", "col": 0, "row": 12, "colSpan": 24, "rowSpan": 4 },
+      { "id": "cabin.2", "col": 0, "row": 16, "colSpan": 12, "rowSpan": 5 },
+      { "id": "cover.3", "col": 12, "row": 16, "colSpan": 12, "rowSpan": 5 },
+      { "id": "map.4", "col": 0, "row": 21, "colSpan": 24, "rowSpan": 6 },
+      { "id": "weather.5", "col": 0, "row": 27, "colSpan": 24, "rowSpan": 5 }
+    ],
+    "narrow": [
+      { "id": "car.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 17 },
+      { "id": "lock.1", "col": 0, "row": 17, "colSpan": 12, "rowSpan": 4 },
+      { "id": "cabin.2", "col": 0, "row": 21, "colSpan": 6, "rowSpan": 7 },
+      { "id": "cover.3", "col": 6, "row": 21, "colSpan": 6, "rowSpan": 7 },
+      { "id": "map.4", "col": 0, "row": 28, "colSpan": 12, "rowSpan": 9 },
+      { "id": "weather.5", "col": 0, "row": 37, "colSpan": 12, "rowSpan": 5 }
+    ]
+  },
+  {
+    "name": "cleaning",
+    "tiles": [
+      { "id": "vacuum.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 13 },
+      { "id": "vacuum.1", "col": 0, "row": 13, "colSpan": 9, "rowSpan": 8 },
+      { "id": "lawn_mower.2", "col": 9, "row": 13, "colSpan": 9, "rowSpan": 8 },
+      { "id": "head.3", "isHeader": true, "col": 18, "row": 0, "colSpan": 18, "rowSpan": 1 },
+      { "id": "appliance.4", "col": 18, "row": 1, "colSpan": 18, "rowSpan": 12 },
+      { "id": "appliance.5", "col": 18, "row": 13, "colSpan": 18, "rowSpan": 4 },
+      { "id": "appliance.6", "col": 18, "row": 17, "colSpan": 18, "rowSpan": 4 }
+    ],
+    "upright": [
+      { "id": "vacuum.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 9 },
+      { "id": "vacuum.1", "col": 0, "row": 9, "colSpan": 12, "rowSpan": 6 },
+      { "id": "lawn_mower.2", "col": 12, "row": 9, "colSpan": 12, "rowSpan": 6 },
+      { "id": "head.3", "col": 0, "row": 15, "colSpan": 24, "rowSpan": 1 },
+      { "id": "appliance.4", "col": 0, "row": 16, "colSpan": 24, "rowSpan": 8 },
+      { "id": "appliance.5", "col": 0, "row": 24, "colSpan": 24, "rowSpan": 4 },
+      { "id": "appliance.6", "col": 0, "row": 28, "colSpan": 24, "rowSpan": 4 }
+    ],
+    "narrow": [
+      { "id": "vacuum.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 13 },
+      { "id": "vacuum.1", "col": 0, "row": 13, "colSpan": 6, "rowSpan": 8 },
+      { "id": "lawn_mower.2", "col": 6, "row": 13, "colSpan": 6, "rowSpan": 8 },
+      { "id": "head.3", "col": 0, "row": 21, "colSpan": 12, "rowSpan": 1 },
+      { "id": "appliance.4", "col": 0, "row": 22, "colSpan": 12, "rowSpan": 12 },
+      { "id": "appliance.5", "col": 0, "row": 34, "colSpan": 12, "rowSpan": 4 },
+      { "id": "appliance.6", "col": 0, "row": 38, "colSpan": 12, "rowSpan": 4 }
+    ]
+  },
+  {
+    "name": "climate",
+    "tiles": [
+      { "id": "climate.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 14 },
+      { "id": "temps.1", "col": 0, "row": 14, "colSpan": 18, "rowSpan": 7 },
+      { "id": "sensor.2", "col": 18, "row": 0, "colSpan": 9, "rowSpan": 6 },
+      { "id": "humidifier.3", "col": 27, "row": 0, "colSpan": 9, "rowSpan": 6 },
+      { "id": "fan.4", "col": 18, "row": 6, "colSpan": 9, "rowSpan": 7 },
+      { "id": "fan.5", "col": 27, "row": 6, "colSpan": 9, "rowSpan": 7 },
+      { "id": "cover.6", "col": 18, "row": 13, "colSpan": 9, "rowSpan": 8 },
+      { "id": "cover.7", "col": 27, "row": 13, "colSpan": 9, "rowSpan": 8 }
+    ],
+    "upright": [
+      { "id": "climate.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 11 },
+      { "id": "temps.1", "col": 0, "row": 11, "colSpan": 24, "rowSpan": 5 },
+      { "id": "sensor.2", "col": 0, "row": 16, "colSpan": 12, "rowSpan": 5 },
+      { "id": "humidifier.3", "col": 12, "row": 16, "colSpan": 12, "rowSpan": 5 },
+      { "id": "fan.4", "col": 0, "row": 21, "colSpan": 12, "rowSpan": 5 },
+      { "id": "fan.5", "col": 12, "row": 21, "colSpan": 12, "rowSpan": 5 },
+      { "id": "cover.6", "col": 0, "row": 26, "colSpan": 12, "rowSpan": 6 },
+      { "id": "cover.7", "col": 12, "row": 26, "colSpan": 12, "rowSpan": 6 }
+    ],
+    "narrow": [
+      { "id": "climate.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 14 },
+      { "id": "temps.1", "col": 0, "row": 14, "colSpan": 12, "rowSpan": 7 },
+      { "id": "sensor.2", "col": 0, "row": 21, "colSpan": 6, "rowSpan": 6 },
+      { "id": "humidifier.3", "col": 6, "row": 21, "colSpan": 6, "rowSpan": 6 },
+      { "id": "fan.4", "col": 0, "row": 27, "colSpan": 6, "rowSpan": 7 },
+      { "id": "fan.5", "col": 6, "row": 27, "colSpan": 6, "rowSpan": 7 },
+      { "id": "cover.6", "col": 0, "row": 34, "colSpan": 6, "rowSpan": 8 },
+      { "id": "cover.7", "col": 6, "row": 34, "colSpan": 6, "rowSpan": 8 }
+    ]
+  },
+  {
+    "name": "energy",
+    "tiles": [
+      { "id": "energy.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 11 },
+      { "id": "usebar.1", "col": 0, "row": 11, "colSpan": 9, "rowSpan": 10 },
+      { "id": "daychart.2", "col": 9, "row": 11, "colSpan": 9, "rowSpan": 10 },
+      { "id": "car.3", "col": 18, "row": 0, "colSpan": 9, "rowSpan": 9 },
+      { "id": "water_heater.4", "col": 27, "row": 0, "colSpan": 9, "rowSpan": 9 },
+      { "id": "head.5", "isHeader": true, "col": 18, "row": 9, "colSpan": 18, "rowSpan": 1 },
+      { "id": "switch.6", "col": 18, "row": 10, "colSpan": 9, "rowSpan": 8 },
+      { "id": "switch.7", "col": 27, "row": 10, "colSpan": 9, "rowSpan": 8 },
+      { "id": "switch.8", "col": 18, "row": 18, "colSpan": 9, "rowSpan": 3 },
+      { "id": "switch.9", "col": 27, "row": 18, "colSpan": 9, "rowSpan": 3 }
+    ],
+    "upright": [
+      { "id": "energy.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 7 },
+      { "id": "usebar.1", "col": 0, "row": 7, "colSpan": 12, "rowSpan": 8 },
+      { "id": "daychart.2", "col": 12, "row": 7, "colSpan": 12, "rowSpan": 8 },
+      { "id": "car.3", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 7 },
+      { "id": "water_heater.4", "col": 12, "row": 15, "colSpan": 12, "rowSpan": 7 },
+      { "id": "head.5", "col": 0, "row": 22, "colSpan": 24, "rowSpan": 1 },
+      { "id": "switch.6", "col": 0, "row": 23, "colSpan": 12, "rowSpan": 6 },
+      { "id": "switch.7", "col": 12, "row": 23, "colSpan": 12, "rowSpan": 6 },
+      { "id": "switch.8", "col": 0, "row": 29, "colSpan": 12, "rowSpan": 3 },
+      { "id": "switch.9", "col": 12, "row": 29, "colSpan": 12, "rowSpan": 3 }
+    ],
+    "narrow": [
+      { "id": "energy.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 11 },
+      { "id": "usebar.1", "col": 0, "row": 11, "colSpan": 6, "rowSpan": 10 },
+      { "id": "daychart.2", "col": 6, "row": 11, "colSpan": 6, "rowSpan": 10 },
+      { "id": "car.3", "col": 0, "row": 21, "colSpan": 6, "rowSpan": 9 },
+      { "id": "water_heater.4", "col": 6, "row": 21, "colSpan": 6, "rowSpan": 9 },
+      { "id": "head.5", "col": 0, "row": 30, "colSpan": 12, "rowSpan": 1 },
+      { "id": "switch.6", "col": 0, "row": 31, "colSpan": 6, "rowSpan": 8 },
+      { "id": "switch.7", "col": 6, "row": 31, "colSpan": 6, "rowSpan": 8 },
+      { "id": "switch.8", "col": 0, "row": 39, "colSpan": 6, "rowSpan": 3 },
+      { "id": "switch.9", "col": 6, "row": 39, "colSpan": 6, "rowSpan": 3 }
+    ]
+  },
+  {
+    "name": "family",
+    "tiles": [
+      { "id": "map.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 21 },
+      { "id": "person.1", "col": 18, "row": 0, "colSpan": 6, "rowSpan": 9 },
+      { "id": "person.2", "col": 24, "row": 0, "colSpan": 6, "rowSpan": 9 },
+      { "id": "person.3", "col": 30, "row": 0, "colSpan": 6, "rowSpan": 9 },
+      { "id": "calendar.4", "col": 18, "row": 9, "colSpan": 18, "rowSpan": 6 },
+      { "id": "todo.5", "col": 18, "row": 15, "colSpan": 9, "rowSpan": 6 },
+      { "id": "house.6", "col": 27, "row": 15, "colSpan": 9, "rowSpan": 3 },
+      { "id": "house.7", "col": 27, "row": 18, "colSpan": 9, "rowSpan": 3 }
+    ],
+    "upright": [
+      { "id": "map.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 15 },
+      { "id": "person.1", "col": 0, "row": 15, "colSpan": 8, "rowSpan": 6 },
+      { "id": "person.2", "col": 8, "row": 15, "colSpan": 8, "rowSpan": 6 },
+      { "id": "person.3", "col": 16, "row": 15, "colSpan": 8, "rowSpan": 6 },
+      { "id": "calendar.4", "col": 0, "row": 21, "colSpan": 24, "rowSpan": 5 },
+      { "id": "todo.5", "col": 0, "row": 26, "colSpan": 12, "rowSpan": 6 },
+      { "id": "house.6", "col": 12, "row": 26, "colSpan": 12, "rowSpan": 3 },
+      { "id": "house.7", "col": 12, "row": 29, "colSpan": 12, "rowSpan": 3 }
+    ],
+    "narrow": [
+      { "id": "map.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 21 },
+      { "id": "person.1", "col": 0, "row": 21, "colSpan": 4, "rowSpan": 9 },
+      { "id": "person.2", "col": 4, "row": 21, "colSpan": 4, "rowSpan": 9 },
+      { "id": "person.3", "col": 8, "row": 21, "colSpan": 4, "rowSpan": 9 },
+      { "id": "calendar.4", "col": 0, "row": 30, "colSpan": 12, "rowSpan": 6 },
+      { "id": "todo.5", "col": 0, "row": 36, "colSpan": 6, "rowSpan": 6 },
+      { "id": "house.6", "col": 6, "row": 36, "colSpan": 6, "rowSpan": 3 },
+      { "id": "house.7", "col": 6, "row": 39, "colSpan": 6, "rowSpan": 3 }
+    ]
+  },
+  {
+    "name": "guests",
+    "tiles": [
+      { "id": "guestwifi.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 15 },
+      { "id": "lightlevels.1", "col": 0, "row": 15, "colSpan": 18, "rowSpan": 6 },
+      { "id": "heatpresets.2", "col": 18, "row": 0, "colSpan": 18, "rowSpan": 6 },
+      { "id": "shadebuttons.3", "col": 18, "row": 6, "colSpan": 18, "rowSpan": 4 },
+      { "id": "onfor.4", "col": 18, "row": 10, "colSpan": 18, "rowSpan": 7 },
+      { "id": "apps.5", "col": 18, "row": 17, "colSpan": 18, "rowSpan": 4 }
+    ],
+    "upright": [
+      { "id": "guestwifi.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 9 },
+      { "id": "lightlevels.1", "col": 0, "row": 9, "colSpan": 24, "rowSpan": 5 },
+      { "id": "heatpresets.2", "col": 0, "row": 14, "colSpan": 24, "rowSpan": 5 },
+      { "id": "shadebuttons.3", "col": 0, "row": 19, "colSpan": 24, "rowSpan": 4 },
+      { "id": "onfor.4", "col": 0, "row": 23, "colSpan": 24, "rowSpan": 5 },
+      { "id": "apps.5", "col": 0, "row": 28, "colSpan": 24, "rowSpan": 4 }
+    ],
+    "narrow": [
+      { "id": "guestwifi.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 15 },
+      { "id": "lightlevels.1", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 6 },
+      { "id": "heatpresets.2", "col": 0, "row": 21, "colSpan": 12, "rowSpan": 6 },
+      { "id": "shadebuttons.3", "col": 0, "row": 27, "colSpan": 12, "rowSpan": 4 },
+      { "id": "onfor.4", "col": 0, "row": 31, "colSpan": 12, "rowSpan": 7 },
+      { "id": "apps.5", "col": 0, "row": 38, "colSpan": 12, "rowSpan": 4 }
+    ]
+  },
+  {
+    "name": "home",
+    "tiles": [
+      { "id": "weather.0", "col": 0, "row": 0, "colSpan": 9, "rowSpan": 9 },
+      { "id": "map.1", "col": 9, "row": 0, "colSpan": 9, "rowSpan": 9 },
+      { "id": "room.2", "col": 0, "row": 9, "colSpan": 18, "rowSpan": 12 },
+      { "id": "room.3", "col": 18, "row": 0, "colSpan": 9, "rowSpan": 7 },
+      { "id": "room.4", "col": 27, "row": 0, "colSpan": 9, "rowSpan": 7 },
+      { "id": "room.5", "col": 18, "row": 7, "colSpan": 6, "rowSpan": 8 },
+      { "id": "room.6", "col": 24, "row": 7, "colSpan": 6, "rowSpan": 8 },
+      { "id": "room.7", "col": 30, "row": 7, "colSpan": 6, "rowSpan": 8 },
+      { "id": "media_player.8", "col": 18, "row": 15, "colSpan": 18, "rowSpan": 3 },
+      { "id": "house.9", "col": 18, "row": 18, "colSpan": 9, "rowSpan": 3 },
+      { "id": "house.10", "col": 27, "row": 18, "colSpan": 9, "rowSpan": 3 }
+    ],
+    "upright": [
+      { "id": "weather.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 7 },
+      { "id": "map.1", "col": 12, "row": 0, "colSpan": 12, "rowSpan": 7 },
+      { "id": "room.2", "col": 0, "row": 7, "colSpan": 24, "rowSpan": 8 },
+      { "id": "room.3", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 5 },
+      { "id": "room.4", "col": 12, "row": 15, "colSpan": 12, "rowSpan": 5 },
+      { "id": "room.5", "col": 0, "row": 20, "colSpan": 8, "rowSpan": 6 },
+      { "id": "room.6", "col": 8, "row": 20, "colSpan": 8, "rowSpan": 6 },
+      { "id": "room.7", "col": 16, "row": 20, "colSpan": 8, "rowSpan": 6 },
+      { "id": "media_player.8", "col": 0, "row": 26, "colSpan": 24, "rowSpan": 3 },
+      { "id": "house.9", "col": 0, "row": 29, "colSpan": 12, "rowSpan": 3 },
+      { "id": "house.10", "col": 12, "row": 29, "colSpan": 12, "rowSpan": 3 }
+    ],
+    "narrow": [
+      { "id": "weather.0", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 9 },
+      { "id": "map.1", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 9 },
+      { "id": "room.2", "col": 0, "row": 9, "colSpan": 12, "rowSpan": 12 },
+      { "id": "room.3", "col": 0, "row": 21, "colSpan": 6, "rowSpan": 7 },
+      { "id": "room.4", "col": 6, "row": 21, "colSpan": 6, "rowSpan": 7 },
+      { "id": "room.5", "col": 0, "row": 28, "colSpan": 4, "rowSpan": 8 },
+      { "id": "room.6", "col": 4, "row": 28, "colSpan": 4, "rowSpan": 8 },
+      { "id": "room.7", "col": 8, "row": 28, "colSpan": 4, "rowSpan": 8 },
+      { "id": "media_player.8", "col": 0, "row": 36, "colSpan": 12, "rowSpan": 3 },
+      { "id": "house.9", "col": 0, "row": 39, "colSpan": 6, "rowSpan": 3 },
+      { "id": "house.10", "col": 6, "row": 39, "colSpan": 6, "rowSpan": 3 }
+    ]
+  },
+  {
+    "name": "kitchen",
+    "tiles": [
+      { "id": "timer.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 8 },
+      { "id": "timer.1", "col": 0, "row": 8, "colSpan": 18, "rowSpan": 4 },
+      { "id": "appliance.2", "col": 0, "row": 12, "colSpan": 6, "rowSpan": 9 },
+      { "id": "appliance.3", "col": 6, "row": 12, "colSpan": 6, "rowSpan": 9 },
+      { "id": "sensor.4", "col": 12, "row": 12, "colSpan": 6, "rowSpan": 9 },
+      { "id": "todo.5", "col": 18, "row": 0, "colSpan": 9, "rowSpan": 17 },
+      { "id": "light.6", "col": 27, "row": 0, "colSpan": 9, "rowSpan": 9 },
+      { "id": "light.7", "col": 27, "row": 9, "colSpan": 9, "rowSpan": 8 },
+      { "id": "media_player.8", "col": 18, "row": 17, "colSpan": 18, "rowSpan": 4 }
+    ],
+    "upright": [
+      { "id": "timer.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 6 },
+      { "id": "timer.1", "col": 0, "row": 6, "colSpan": 24, "rowSpan": 4 },
+      { "id": "appliance.2", "col": 0, "row": 10, "colSpan": 8, "rowSpan": 6 },
+      { "id": "appliance.3", "col": 8, "row": 10, "colSpan": 8, "rowSpan": 6 },
+      { "id": "sensor.4", "col": 16, "row": 10, "colSpan": 8, "rowSpan": 6 },
+      { "id": "todo.5", "col": 0, "row": 16, "colSpan": 12, "rowSpan": 12 },
+      { "id": "light.6", "col": 12, "row": 16, "colSpan": 12, "rowSpan": 6 },
+      { "id": "light.7", "col": 12, "row": 22, "colSpan": 12, "rowSpan": 6 },
+      { "id": "media_player.8", "col": 0, "row": 28, "colSpan": 24, "rowSpan": 4 }
+    ],
+    "narrow": [
+      { "id": "timer.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 8 },
+      { "id": "timer.1", "col": 0, "row": 8, "colSpan": 12, "rowSpan": 4 },
+      { "id": "appliance.2", "col": 0, "row": 12, "colSpan": 4, "rowSpan": 9 },
+      { "id": "appliance.3", "col": 4, "row": 12, "colSpan": 4, "rowSpan": 9 },
+      { "id": "sensor.4", "col": 8, "row": 12, "colSpan": 4, "rowSpan": 9 },
+      { "id": "todo.5", "col": 0, "row": 21, "colSpan": 6, "rowSpan": 12 },
+      { "id": "light.6", "col": 6, "row": 21, "colSpan": 6, "rowSpan": 6 },
+      { "id": "light.7", "col": 6, "row": 27, "colSpan": 6, "rowSpan": 6 },
+      { "id": "media_player.8", "col": 0, "row": 33, "colSpan": 12, "rowSpan": 4 }
+    ]
+  },
+  {
+    "name": "lights",
+    "tiles": [
+      { "id": "scenes.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 4 },
+      { "id": "head.1", "isHeader": true, "col": 0, "row": 4, "colSpan": 18, "rowSpan": 1 },
+      { "id": "light.2", "col": 0, "row": 5, "colSpan": 6, "rowSpan": 16 },
+      { "id": "light.3", "col": 6, "row": 5, "colSpan": 6, "rowSpan": 16 },
+      { "id": "light.4", "col": 12, "row": 5, "colSpan": 6, "rowSpan": 16 },
+      { "id": "head.5", "isHeader": true, "col": 18, "row": 0, "colSpan": 18, "rowSpan": 1 },
+      { "id": "light.6", "col": 18, "row": 1, "colSpan": 9, "rowSpan": 6 },
+      { "id": "light.7", "col": 27, "row": 1, "colSpan": 9, "rowSpan": 6 },
+      { "id": "head.8", "isHeader": true, "col": 18, "row": 7, "colSpan": 18, "rowSpan": 1 },
+      { "id": "light.9", "col": 18, "row": 8, "colSpan": 9, "rowSpan": 6 },
+      { "id": "light.10", "col": 27, "row": 8, "colSpan": 9, "rowSpan": 6 },
+      { "id": "head.11", "isHeader": true, "col": 18, "row": 14, "colSpan": 18, "rowSpan": 1 },
+      { "id": "light.12", "col": 18, "row": 15, "colSpan": 9, "rowSpan": 3 },
+      { "id": "light.13", "col": 27, "row": 15, "colSpan": 9, "rowSpan": 3 },
+      { "id": "light.14", "col": 18, "row": 18, "colSpan": 9, "rowSpan": 3 },
+      { "id": "light.15", "col": 27, "row": 18, "colSpan": 9, "rowSpan": 3 }
+    ],
+    "upright": [
+      { "id": "scenes.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 4 },
+      { "id": "head.1", "col": 0, "row": 4, "colSpan": 24, "rowSpan": 1 },
+      { "id": "light.2", "col": 0, "row": 5, "colSpan": 8, "rowSpan": 8 },
+      { "id": "light.3", "col": 8, "row": 5, "colSpan": 8, "rowSpan": 8 },
+      { "id": "light.4", "col": 16, "row": 5, "colSpan": 8, "rowSpan": 8 },
+      { "id": "head.5", "col": 0, "row": 13, "colSpan": 24, "rowSpan": 1 },
+      { "id": "light.6", "col": 0, "row": 14, "colSpan": 12, "rowSpan": 5 },
+      { "id": "light.7", "col": 12, "row": 14, "colSpan": 12, "rowSpan": 5 },
+      { "id": "head.8", "col": 0, "row": 19, "colSpan": 24, "rowSpan": 1 },
+      { "id": "light.9", "col": 0, "row": 20, "colSpan": 12, "rowSpan": 5 },
+      { "id": "light.10", "col": 12, "row": 20, "colSpan": 12, "rowSpan": 5 },
+      { "id": "head.11", "col": 0, "row": 25, "colSpan": 24, "rowSpan": 1 },
+      { "id": "light.12", "col": 0, "row": 26, "colSpan": 12, "rowSpan": 3 },
+      { "id": "light.13", "col": 12, "row": 26, "colSpan": 12, "rowSpan": 3 },
+      { "id": "light.14", "col": 0, "row": 29, "colSpan": 12, "rowSpan": 3 },
+      { "id": "light.15", "col": 12, "row": 29, "colSpan": 12, "rowSpan": 3 }
+    ],
+    "narrow": [
+      { "id": "scenes.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 4 },
+      { "id": "head.1", "col": 0, "row": 4, "colSpan": 12, "rowSpan": 1 },
+      { "id": "light.2", "col": 0, "row": 5, "colSpan": 4, "rowSpan": 10 },
+      { "id": "light.3", "col": 4, "row": 5, "colSpan": 4, "rowSpan": 10 },
+      { "id": "light.4", "col": 8, "row": 5, "colSpan": 4, "rowSpan": 10 },
+      { "id": "head.5", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 1 },
+      { "id": "light.6", "col": 0, "row": 16, "colSpan": 6, "rowSpan": 6 },
+      { "id": "light.7", "col": 6, "row": 16, "colSpan": 6, "rowSpan": 6 },
+      { "id": "head.8", "col": 0, "row": 22, "colSpan": 12, "rowSpan": 1 },
+      { "id": "light.9", "col": 0, "row": 23, "colSpan": 6, "rowSpan": 6 },
+      { "id": "light.10", "col": 6, "row": 23, "colSpan": 6, "rowSpan": 6 },
+      { "id": "head.11", "col": 0, "row": 29, "colSpan": 12, "rowSpan": 1 },
+      { "id": "light.12", "col": 0, "row": 30, "colSpan": 6, "rowSpan": 3 },
+      { "id": "light.13", "col": 6, "row": 30, "colSpan": 6, "rowSpan": 3 },
+      { "id": "light.14", "col": 0, "row": 33, "colSpan": 6, "rowSpan": 3 },
+      { "id": "light.15", "col": 6, "row": 33, "colSpan": 6, "rowSpan": 3 }
+    ]
+  },
+  {
+    "name": "morning",
+    "tiles": [
+      { "id": "routine.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 12 },
+      { "id": "calendar.1", "col": 0, "row": 12, "colSpan": 18, "rowSpan": 9 },
+      { "id": "weather.2", "col": 18, "row": 0, "colSpan": 9, "rowSpan": 6 },
+      { "id": "switch.3", "col": 27, "row": 0, "colSpan": 9, "rowSpan": 6 },
+      { "id": "cover.4", "col": 18, "row": 6, "colSpan": 9, "rowSpan": 8 },
+      { "id": "cover.5", "col": 27, "row": 6, "colSpan": 9, "rowSpan": 8 },
+      { "id": "light.6", "col": 18, "row": 14, "colSpan": 18, "rowSpan": 3 },
+      { "id": "cabin.7", "col": 18, "row": 17, "colSpan": 18, "rowSpan": 4 }
+    ],
+    "upright": [
+      { "id": "routine.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 8 },
+      { "id": "calendar.1", "col": 0, "row": 8, "colSpan": 24, "rowSpan": 6 },
+      { "id": "weather.2", "col": 0, "row": 14, "colSpan": 12, "rowSpan": 5 },
+      { "id": "switch.3", "col": 12, "row": 14, "colSpan": 12, "rowSpan": 5 },
+      { "id": "cover.4", "col": 0, "row": 19, "colSpan": 12, "rowSpan": 6 },
+      { "id": "cover.5", "col": 12, "row": 19, "colSpan": 12, "rowSpan": 6 },
+      { "id": "light.6", "col": 0, "row": 25, "colSpan": 24, "rowSpan": 3 },
+      { "id": "cabin.7", "col": 0, "row": 28, "colSpan": 24, "rowSpan": 4 }
+    ],
+    "narrow": [
+      { "id": "routine.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 12 },
+      { "id": "calendar.1", "col": 0, "row": 12, "colSpan": 12, "rowSpan": 9 },
+      { "id": "weather.2", "col": 0, "row": 21, "colSpan": 6, "rowSpan": 6 },
+      { "id": "switch.3", "col": 6, "row": 21, "colSpan": 6, "rowSpan": 6 },
+      { "id": "cover.4", "col": 0, "row": 27, "colSpan": 6, "rowSpan": 8 },
+      { "id": "cover.5", "col": 6, "row": 27, "colSpan": 6, "rowSpan": 8 },
+      { "id": "light.6", "col": 0, "row": 35, "colSpan": 12, "rowSpan": 3 },
+      { "id": "cabin.7", "col": 0, "row": 38, "colSpan": 12, "rowSpan": 4 }
+    ]
+  },
+  {
+    "name": "night",
+    "tiles": [
+      { "id": "routine.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 14 },
+      { "id": "still.1", "col": 0, "row": 14, "colSpan": 18, "rowSpan": 7 },
+      { "id": "cover.2", "col": 18, "row": 0, "colSpan": 9, "rowSpan": 13 },
+      { "id": "climate.3", "col": 27, "row": 0, "colSpan": 9, "rowSpan": 13 },
+      { "id": "alarm_control_panel.4", "col": 18, "row": 13, "colSpan": 18, "rowSpan": 4 },
+      { "id": "weather.5", "col": 18, "row": 17, "colSpan": 18, "rowSpan": 4 }
+    ],
+    "upright": [
+      { "id": "routine.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 10 },
+      { "id": "still.1", "col": 0, "row": 10, "colSpan": 24, "rowSpan": 5 },
+      { "id": "cover.2", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 9 },
+      { "id": "climate.3", "col": 12, "row": 15, "colSpan": 12, "rowSpan": 9 },
+      { "id": "alarm_control_panel.4", "col": 0, "row": 24, "colSpan": 24, "rowSpan": 4 },
+      { "id": "weather.5", "col": 0, "row": 28, "colSpan": 24, "rowSpan": 4 }
+    ],
+    "narrow": [
+      { "id": "routine.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 14 },
+      { "id": "still.1", "col": 0, "row": 14, "colSpan": 12, "rowSpan": 7 },
+      { "id": "cover.2", "col": 0, "row": 21, "colSpan": 6, "rowSpan": 12 },
+      { "id": "climate.3", "col": 6, "row": 21, "colSpan": 6, "rowSpan": 12 },
+      { "id": "alarm_control_panel.4", "col": 0, "row": 33, "colSpan": 12, "rowSpan": 4 },
+      { "id": "weather.5", "col": 0, "row": 37, "colSpan": 12, "rowSpan": 4 }
+    ]
+  },
+  {
+    "name": "now",
+    "tiles": [
+      { "id": "cover.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 3 },
+      { "id": "cover.1", "col": 0, "row": 3, "colSpan": 12, "rowSpan": 2 },
+      { "id": "lock.2", "col": 0, "row": 5, "colSpan": 12, "rowSpan": 2 },
+      { "id": "lock.3", "col": 0, "row": 7, "colSpan": 12, "rowSpan": 2 },
+      { "id": "lock.4", "col": 0, "row": 9, "colSpan": 12, "rowSpan": 2 },
+      { "id": "lock.5", "col": 0, "row": 11, "colSpan": 12, "rowSpan": 2 },
+      { "id": "lock.6", "col": 0, "row": 13, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.7", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.8", "col": 0, "row": 17, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.9", "col": 0, "row": 19, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.10", "col": 12, "row": 0, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.11", "col": 12, "row": 2, "colSpan": 12, "rowSpan": 2 },
+      { "id": "camera.12", "col": 12, "row": 4, "colSpan": 12, "rowSpan": 6 },
+      { "id": "timer.13", "col": 12, "row": 10, "colSpan": 6, "rowSpan": 6 },
+      { "id": "timer.14", "col": 18, "row": 10, "colSpan": 6, "rowSpan": 6 },
+      { "id": "appliance.15", "col": 12, "row": 16, "colSpan": 6, "rowSpan": 6 },
+      { "id": "appliance.16", "col": 18, "row": 16, "colSpan": 6, "rowSpan": 6 },
+      { "id": "appliance.17", "col": 24, "row": 0, "colSpan": 6, "rowSpan": 7 },
+      { "id": "appliance.18", "col": 30, "row": 0, "colSpan": 6, "rowSpan": 7 },
+      { "id": "media_player.19", "col": 24, "row": 7, "colSpan": 12, "rowSpan": 2 },
+      { "id": "media_player.20", "col": 24, "row": 9, "colSpan": 12, "rowSpan": 2 },
+      { "id": "media_player.21", "col": 24, "row": 11, "colSpan": 12, "rowSpan": 2 },
+      { "id": "packages.22", "col": 24, "row": 13, "colSpan": 6, "rowSpan": 6 },
+      { "id": "trashday.23", "col": 30, "row": 13, "colSpan": 6, "rowSpan": 6 },
+      { "id": "house.24", "col": 24, "row": 19, "colSpan": 12, "rowSpan": 2 }
+    ],
+    "upright": [
+      { "id": "cover.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 3 },
+      { "id": "cover.1", "col": 0, "row": 3, "colSpan": 12, "rowSpan": 2 },
+      { "id": "lock.2", "col": 0, "row": 5, "colSpan": 12, "rowSpan": 2 },
+      { "id": "lock.3", "col": 0, "row": 7, "colSpan": 12, "rowSpan": 2 },
+      { "id": "lock.4", "col": 0, "row": 9, "colSpan": 12, "rowSpan": 2 },
+      { "id": "lock.5", "col": 0, "row": 11, "colSpan": 12, "rowSpan": 2 },
+      { "id": "lock.6", "col": 0, "row": 13, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.7", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.8", "col": 0, "row": 17, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.9", "col": 0, "row": 19, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.10", "col": 12, "row": 0, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.11", "col": 12, "row": 2, "colSpan": 12, "rowSpan": 2 },
+      { "id": "camera.12", "col": 12, "row": 4, "colSpan": 12, "rowSpan": 6 },
+      { "id": "timer.13", "col": 12, "row": 10, "colSpan": 6, "rowSpan": 6 },
+      { "id": "timer.14", "col": 18, "row": 10, "colSpan": 6, "rowSpan": 6 },
+      { "id": "appliance.15", "col": 12, "row": 16, "colSpan": 6, "rowSpan": 6 },
+      { "id": "appliance.16", "col": 18, "row": 16, "colSpan": 6, "rowSpan": 6 },
+      { "id": "appliance.17", "col": 0, "row": 21, "colSpan": 6, "rowSpan": 7 },
+      { "id": "appliance.18", "col": 6, "row": 21, "colSpan": 6, "rowSpan": 7 },
+      { "id": "media_player.19", "col": 0, "row": 28, "colSpan": 12, "rowSpan": 2 },
+      { "id": "media_player.20", "col": 0, "row": 30, "colSpan": 12, "rowSpan": 2 },
+      { "id": "media_player.21", "col": 12, "row": 22, "colSpan": 12, "rowSpan": 2 },
+      { "id": "packages.22", "col": 12, "row": 24, "colSpan": 6, "rowSpan": 6 },
+      { "id": "trashday.23", "col": 18, "row": 24, "colSpan": 6, "rowSpan": 6 },
+      { "id": "house.24", "col": 12, "row": 30, "colSpan": 12, "rowSpan": 2 }
+    ],
+    "narrow": [
+      { "id": "cover.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 3 },
+      { "id": "cover.1", "col": 0, "row": 3, "colSpan": 12, "rowSpan": 2 },
+      { "id": "lock.2", "col": 0, "row": 5, "colSpan": 12, "rowSpan": 2 },
+      { "id": "lock.3", "col": 0, "row": 7, "colSpan": 12, "rowSpan": 2 },
+      { "id": "lock.4", "col": 0, "row": 9, "colSpan": 12, "rowSpan": 2 },
+      { "id": "lock.5", "col": 0, "row": 11, "colSpan": 12, "rowSpan": 2 },
+      { "id": "lock.6", "col": 0, "row": 13, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.7", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.8", "col": 0, "row": 17, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.9", "col": 0, "row": 19, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.10", "col": 0, "row": 21, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.11", "col": 0, "row": 23, "colSpan": 12, "rowSpan": 2 },
+      { "id": "camera.12", "col": 0, "row": 25, "colSpan": 12, "rowSpan": 6 },
+      { "id": "timer.13", "col": 0, "row": 31, "colSpan": 6, "rowSpan": 6 },
+      { "id": "timer.14", "col": 6, "row": 31, "colSpan": 6, "rowSpan": 6 },
+      { "id": "appliance.15", "col": 0, "row": 37, "colSpan": 6, "rowSpan": 6 },
+      { "id": "appliance.16", "col": 6, "row": 37, "colSpan": 6, "rowSpan": 6 },
+      { "id": "appliance.17", "col": 0, "row": 43, "colSpan": 6, "rowSpan": 7 },
+      { "id": "appliance.18", "col": 6, "row": 43, "colSpan": 6, "rowSpan": 7 },
+      { "id": "media_player.19", "col": 0, "row": 50, "colSpan": 12, "rowSpan": 2 },
+      { "id": "media_player.20", "col": 0, "row": 52, "colSpan": 12, "rowSpan": 2 },
+      { "id": "media_player.21", "col": 0, "row": 54, "colSpan": 12, "rowSpan": 2 },
+      { "id": "packages.22", "col": 0, "row": 56, "colSpan": 6, "rowSpan": 6 },
+      { "id": "trashday.23", "col": 6, "row": 56, "colSpan": 6, "rowSpan": 6 },
+      { "id": "house.24", "col": 0, "row": 62, "colSpan": 12, "rowSpan": 2 }
+    ]
+  },
+  {
+    "name": "nursery",
+    "tiles": [
+      { "id": "nursery.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 13 },
+      { "id": "lightcolors.1", "col": 0, "row": 13, "colSpan": 18, "rowSpan": 8 },
+      { "id": "fourkeys.2", "col": 18, "row": 0, "colSpan": 9, "rowSpan": 10 },
+      { "id": "count.3", "col": 27, "row": 0, "colSpan": 9, "rowSpan": 10 },
+      { "id": "shadebuttons.4", "col": 18, "row": 10, "colSpan": 9, "rowSpan": 8 },
+      { "id": "sensor.5", "col": 27, "row": 10, "colSpan": 9, "rowSpan": 8 },
+      { "id": "light.6", "col": 18, "row": 18, "colSpan": 18, "rowSpan": 3 }
+    ],
+    "upright": [
+      { "id": "nursery.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 9 },
+      { "id": "lightcolors.1", "col": 0, "row": 9, "colSpan": 24, "rowSpan": 6 },
+      { "id": "fourkeys.2", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 8 },
+      { "id": "count.3", "col": 12, "row": 15, "colSpan": 12, "rowSpan": 8 },
+      { "id": "shadebuttons.4", "col": 0, "row": 23, "colSpan": 12, "rowSpan": 6 },
+      { "id": "sensor.5", "col": 12, "row": 23, "colSpan": 12, "rowSpan": 6 },
+      { "id": "light.6", "col": 0, "row": 29, "colSpan": 24, "rowSpan": 3 }
+    ],
+    "narrow": [
+      { "id": "nursery.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 13 },
+      { "id": "lightcolors.1", "col": 0, "row": 13, "colSpan": 12, "rowSpan": 8 },
+      { "id": "fourkeys.2", "col": 0, "row": 21, "colSpan": 6, "rowSpan": 10 },
+      { "id": "count.3", "col": 6, "row": 21, "colSpan": 6, "rowSpan": 10 },
+      { "id": "shadebuttons.4", "col": 0, "row": 31, "colSpan": 6, "rowSpan": 8 },
+      { "id": "sensor.5", "col": 6, "row": 31, "colSpan": 6, "rowSpan": 8 },
+      { "id": "light.6", "col": 0, "row": 39, "colSpan": 12, "rowSpan": 3 }
+    ]
+  },
+  {
+    "name": "office",
+    "tiles": [
+      { "id": "calendar.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 7 },
+      { "id": "dimmer.1", "col": 0, "row": 7, "colSpan": 6, "rowSpan": 11 },
+      { "id": "heatsteps.2", "col": 6, "row": 7, "colSpan": 6, "rowSpan": 11 },
+      { "id": "shadeslider.3", "col": 12, "row": 7, "colSpan": 6, "rowSpan": 11 },
+      { "id": "number.4", "col": 0, "row": 18, "colSpan": 18, "rowSpan": 3 },
+      { "id": "input_boolean.5", "col": 18, "row": 0, "colSpan": 9, "rowSpan": 6 },
+      { "id": "toggle.6", "col": 27, "row": 0, "colSpan": 9, "rowSpan": 6 },
+      { "id": "switch.7", "col": 18, "row": 6, "colSpan": 18, "rowSpan": 3 },
+      { "id": "sensor.8", "col": 18, "row": 9, "colSpan": 18, "rowSpan": 9 },
+      { "id": "media_player.9", "col": 18, "row": 18, "colSpan": 18, "rowSpan": 3 }
+    ],
+    "upright": [
+      { "id": "calendar.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 5 },
+      { "id": "dimmer.1", "col": 0, "row": 5, "colSpan": 8, "rowSpan": 7 },
+      { "id": "heatsteps.2", "col": 8, "row": 5, "colSpan": 8, "rowSpan": 7 },
+      { "id": "shadeslider.3", "col": 16, "row": 5, "colSpan": 8, "rowSpan": 7 },
+      { "id": "number.4", "col": 0, "row": 12, "colSpan": 24, "rowSpan": 3 },
+      { "id": "input_boolean.5", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 5 },
+      { "id": "toggle.6", "col": 12, "row": 15, "colSpan": 12, "rowSpan": 5 },
+      { "id": "switch.7", "col": 0, "row": 20, "colSpan": 24, "rowSpan": 3 },
+      { "id": "sensor.8", "col": 0, "row": 23, "colSpan": 24, "rowSpan": 6 },
+      { "id": "media_player.9", "col": 0, "row": 29, "colSpan": 24, "rowSpan": 3 }
+    ],
+    "narrow": [
+      { "id": "calendar.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 7 },
+      { "id": "dimmer.1", "col": 0, "row": 7, "colSpan": 4, "rowSpan": 10 },
+      { "id": "heatsteps.2", "col": 4, "row": 7, "colSpan": 4, "rowSpan": 10 },
+      { "id": "shadeslider.3", "col": 8, "row": 7, "colSpan": 4, "rowSpan": 10 },
+      { "id": "number.4", "col": 0, "row": 17, "colSpan": 12, "rowSpan": 3 },
+      { "id": "input_boolean.5", "col": 0, "row": 20, "colSpan": 6, "rowSpan": 6 },
+      { "id": "toggle.6", "col": 6, "row": 20, "colSpan": 6, "rowSpan": 6 },
+      { "id": "switch.7", "col": 0, "row": 26, "colSpan": 12, "rowSpan": 3 },
+      { "id": "sensor.8", "col": 0, "row": 29, "colSpan": 12, "rowSpan": 9 },
+      { "id": "media_player.9", "col": 0, "row": 38, "colSpan": 12, "rowSpan": 3 }
+    ]
+  },
+  {
+    "name": "outside",
+    "tiles": [
+      { "id": "weather.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 13 },
+      { "id": "camera.1", "col": 0, "row": 13, "colSpan": 18, "rowSpan": 8 },
+      { "id": "light.2", "col": 18, "row": 0, "colSpan": 6, "rowSpan": 13 },
+      { "id": "light.3", "col": 24, "row": 0, "colSpan": 6, "rowSpan": 13 },
+      { "id": "valve.4", "col": 30, "row": 0, "colSpan": 6, "rowSpan": 13 },
+      { "id": "cover.5", "col": 18, "row": 13, "colSpan": 9, "rowSpan": 4 },
+      { "id": "cover.6", "col": 27, "row": 13, "colSpan": 9, "rowSpan": 4 },
+      { "id": "lawn_mower.7", "col": 18, "row": 17, "colSpan": 18, "rowSpan": 4 }
+    ],
+    "upright": [
+      { "id": "weather.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 9 },
+      { "id": "camera.1", "col": 0, "row": 9, "colSpan": 24, "rowSpan": 6 },
+      { "id": "light.2", "col": 0, "row": 15, "colSpan": 8, "rowSpan": 9 },
+      { "id": "light.3", "col": 8, "row": 15, "colSpan": 8, "rowSpan": 9 },
+      { "id": "valve.4", "col": 16, "row": 15, "colSpan": 8, "rowSpan": 9 },
+      { "id": "cover.5", "col": 0, "row": 24, "colSpan": 12, "rowSpan": 4 },
+      { "id": "cover.6", "col": 12, "row": 24, "colSpan": 12, "rowSpan": 4 },
+      { "id": "lawn_mower.7", "col": 0, "row": 28, "colSpan": 24, "rowSpan": 4 }
+    ],
+    "narrow": [
+      { "id": "weather.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 13 },
+      { "id": "camera.1", "col": 0, "row": 13, "colSpan": 12, "rowSpan": 8 },
+      { "id": "light.2", "col": 0, "row": 21, "colSpan": 4, "rowSpan": 10 },
+      { "id": "light.3", "col": 4, "row": 21, "colSpan": 4, "rowSpan": 10 },
+      { "id": "valve.4", "col": 8, "row": 21, "colSpan": 4, "rowSpan": 10 },
+      { "id": "cover.5", "col": 0, "row": 31, "colSpan": 6, "rowSpan": 4 },
+      { "id": "cover.6", "col": 6, "row": 31, "colSpan": 6, "rowSpan": 4 },
+      { "id": "lawn_mower.7", "col": 0, "row": 35, "colSpan": 12, "rowSpan": 4 }
+    ]
+  },
+  {
+    "name": "party",
+    "tiles": [
+      { "id": "scenes.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 2 },
+      { "id": "record.1", "col": 0, "row": 2, "colSpan": 9, "rowSpan": 10 },
+      { "id": "knob.2", "col": 9, "row": 2, "colSpan": 9, "rowSpan": 10 },
+      { "id": "speakers.3", "col": 0, "row": 12, "colSpan": 18, "rowSpan": 9 },
+      { "id": "lightcolors.4", "col": 18, "row": 0, "colSpan": 18, "rowSpan": 8 },
+      { "id": "lightcolors.5", "col": 18, "row": 8, "colSpan": 18, "rowSpan": 9 },
+      { "id": "lock.6", "col": 18, "row": 17, "colSpan": 18, "rowSpan": 4 }
+    ],
+    "upright": [
+      { "id": "scenes.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 2 },
+      { "id": "record.1", "col": 0, "row": 2, "colSpan": 12, "rowSpan": 7 },
+      { "id": "knob.2", "col": 12, "row": 2, "colSpan": 12, "rowSpan": 7 },
+      { "id": "speakers.3", "col": 0, "row": 9, "colSpan": 24, "rowSpan": 6 },
+      { "id": "lightcolors.4", "col": 0, "row": 15, "colSpan": 24, "rowSpan": 6 },
+      { "id": "lightcolors.5", "col": 0, "row": 21, "colSpan": 24, "rowSpan": 7 },
+      { "id": "lock.6", "col": 0, "row": 28, "colSpan": 24, "rowSpan": 4 }
+    ],
+    "narrow": [
+      { "id": "scenes.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 2 },
+      { "id": "record.1", "col": 0, "row": 2, "colSpan": 6, "rowSpan": 10 },
+      { "id": "knob.2", "col": 6, "row": 2, "colSpan": 6, "rowSpan": 10 },
+      { "id": "speakers.3", "col": 0, "row": 12, "colSpan": 12, "rowSpan": 9 },
+      { "id": "lightcolors.4", "col": 0, "row": 21, "colSpan": 12, "rowSpan": 8 },
+      { "id": "lightcolors.5", "col": 0, "row": 29, "colSpan": 12, "rowSpan": 9 },
+      { "id": "lock.6", "col": 0, "row": 38, "colSpan": 12, "rowSpan": 4 }
+    ]
+  },
+  {
+    "name": "pets",
+    "tiles": [
+      { "id": "petfeeder.0", "col": 0, "row": 0, "colSpan": 9, "rowSpan": 10 },
+      { "id": "count.1", "col": 9, "row": 0, "colSpan": 9, "rowSpan": 10 },
+      { "id": "camera.2", "col": 0, "row": 10, "colSpan": 18, "rowSpan": 11 },
+      { "id": "lock.3", "col": 18, "row": 0, "colSpan": 18, "rowSpan": 4 },
+      { "id": "onfor.4", "col": 18, "row": 4, "colSpan": 18, "rowSpan": 7 },
+      { "id": "sensor.5", "col": 18, "row": 11, "colSpan": 9, "rowSpan": 10 },
+      { "id": "daysuntil.6", "col": 27, "row": 11, "colSpan": 9, "rowSpan": 10 }
+    ],
+    "upright": [
+      { "id": "petfeeder.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 8 },
+      { "id": "count.1", "col": 12, "row": 0, "colSpan": 12, "rowSpan": 8 },
+      { "id": "camera.2", "col": 0, "row": 8, "colSpan": 24, "rowSpan": 7 },
+      { "id": "lock.3", "col": 0, "row": 15, "colSpan": 24, "rowSpan": 4 },
+      { "id": "onfor.4", "col": 0, "row": 19, "colSpan": 24, "rowSpan": 5 },
+      { "id": "sensor.5", "col": 0, "row": 24, "colSpan": 12, "rowSpan": 8 },
+      { "id": "daysuntil.6", "col": 12, "row": 24, "colSpan": 12, "rowSpan": 8 }
+    ],
+    "narrow": [
+      { "id": "petfeeder.0", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 10 },
+      { "id": "count.1", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 10 },
+      { "id": "camera.2", "col": 0, "row": 10, "colSpan": 12, "rowSpan": 11 },
+      { "id": "lock.3", "col": 0, "row": 21, "colSpan": 12, "rowSpan": 4 },
+      { "id": "onfor.4", "col": 0, "row": 25, "colSpan": 12, "rowSpan": 7 },
+      { "id": "sensor.5", "col": 0, "row": 32, "colSpan": 6, "rowSpan": 10 },
+      { "id": "daysuntil.6", "col": 6, "row": 32, "colSpan": 6, "rowSpan": 10 }
+    ]
+  },
+  {
+    "name": "pool",
+    "tiles": [
+      { "id": "pool.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 9 },
+      { "id": "switch.1", "col": 0, "row": 9, "colSpan": 9, "rowSpan": 5 },
+      { "id": "switch.2", "col": 9, "row": 9, "colSpan": 9, "rowSpan": 5 },
+      { "id": "lightcolors.3", "col": 0, "row": 14, "colSpan": 18, "rowSpan": 7 },
+      { "id": "plants.4", "col": 18, "row": 0, "colSpan": 18, "rowSpan": 10 },
+      { "id": "valve.5", "col": 18, "row": 10, "colSpan": 9, "rowSpan": 8 },
+      { "id": "cover.6", "col": 27, "row": 10, "colSpan": 9, "rowSpan": 8 },
+      { "id": "lawn_mower.7", "col": 18, "row": 18, "colSpan": 18, "rowSpan": 3 }
+    ],
+    "upright": [
+      { "id": "pool.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 6 },
+      { "id": "switch.1", "col": 0, "row": 6, "colSpan": 12, "rowSpan": 5 },
+      { "id": "switch.2", "col": 12, "row": 6, "colSpan": 12, "rowSpan": 5 },
+      { "id": "lightcolors.3", "col": 0, "row": 11, "colSpan": 24, "rowSpan": 5 },
+      { "id": "plants.4", "col": 0, "row": 16, "colSpan": 24, "rowSpan": 7 },
+      { "id": "valve.5", "col": 0, "row": 23, "colSpan": 12, "rowSpan": 6 },
+      { "id": "cover.6", "col": 12, "row": 23, "colSpan": 12, "rowSpan": 6 },
+      { "id": "lawn_mower.7", "col": 0, "row": 29, "colSpan": 24, "rowSpan": 3 }
+    ],
+    "narrow": [
+      { "id": "pool.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 9 },
+      { "id": "switch.1", "col": 0, "row": 9, "colSpan": 6, "rowSpan": 5 },
+      { "id": "switch.2", "col": 6, "row": 9, "colSpan": 6, "rowSpan": 5 },
+      { "id": "lightcolors.3", "col": 0, "row": 14, "colSpan": 12, "rowSpan": 7 },
+      { "id": "plants.4", "col": 0, "row": 21, "colSpan": 12, "rowSpan": 10 },
+      { "id": "valve.5", "col": 0, "row": 31, "colSpan": 6, "rowSpan": 8 },
+      { "id": "cover.6", "col": 6, "row": 31, "colSpan": 6, "rowSpan": 8 },
+      { "id": "lawn_mower.7", "col": 0, "row": 39, "colSpan": 12, "rowSpan": 3 }
+    ]
+  },
+  {
+    "name": "security",
+    "tiles": [
+      { "id": "camera.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 11 },
+      { "id": "still.1", "col": 0, "row": 11, "colSpan": 18, "rowSpan": 7 },
+      { "id": "alarm_control_panel.2", "col": 0, "row": 18, "colSpan": 18, "rowSpan": 3 },
+      { "id": "lock.3", "col": 18, "row": 0, "colSpan": 6, "rowSpan": 6 },
+      { "id": "lock.4", "col": 24, "row": 0, "colSpan": 6, "rowSpan": 6 },
+      { "id": "lock.5", "col": 30, "row": 0, "colSpan": 6, "rowSpan": 6 },
+      { "id": "cover.6", "col": 18, "row": 6, "colSpan": 9, "rowSpan": 6 },
+      { "id": "cover.7", "col": 27, "row": 6, "colSpan": 9, "rowSpan": 6 },
+      { "id": "binary_sensor.8", "col": 18, "row": 12, "colSpan": 6, "rowSpan": 9 },
+      { "id": "binary_sensor.9", "col": 24, "row": 12, "colSpan": 6, "rowSpan": 9 },
+      { "id": "binary_sensor.10", "col": 30, "row": 12, "colSpan": 6, "rowSpan": 9 }
+    ],
+    "upright": [
+      { "id": "camera.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 7 },
+      { "id": "still.1", "col": 0, "row": 7, "colSpan": 24, "rowSpan": 5 },
+      { "id": "alarm_control_panel.2", "col": 0, "row": 12, "colSpan": 24, "rowSpan": 3 },
+      { "id": "lock.3", "col": 0, "row": 15, "colSpan": 8, "rowSpan": 6 },
+      { "id": "lock.4", "col": 8, "row": 15, "colSpan": 8, "rowSpan": 6 },
+      { "id": "lock.5", "col": 16, "row": 15, "colSpan": 8, "rowSpan": 6 },
+      { "id": "cover.6", "col": 0, "row": 21, "colSpan": 12, "rowSpan": 5 },
+      { "id": "cover.7", "col": 12, "row": 21, "colSpan": 12, "rowSpan": 5 },
+      { "id": "binary_sensor.8", "col": 0, "row": 26, "colSpan": 8, "rowSpan": 6 },
+      { "id": "binary_sensor.9", "col": 8, "row": 26, "colSpan": 8, "rowSpan": 6 },
+      { "id": "binary_sensor.10", "col": 16, "row": 26, "colSpan": 8, "rowSpan": 6 }
+    ],
+    "narrow": [
+      { "id": "camera.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 11 },
+      { "id": "still.1", "col": 0, "row": 11, "colSpan": 12, "rowSpan": 7 },
+      { "id": "alarm_control_panel.2", "col": 0, "row": 18, "colSpan": 12, "rowSpan": 3 },
+      { "id": "lock.3", "col": 0, "row": 21, "colSpan": 4, "rowSpan": 6 },
+      { "id": "lock.4", "col": 4, "row": 21, "colSpan": 4, "rowSpan": 6 },
+      { "id": "lock.5", "col": 8, "row": 21, "colSpan": 4, "rowSpan": 6 },
+      { "id": "cover.6", "col": 0, "row": 27, "colSpan": 6, "rowSpan": 6 },
+      { "id": "cover.7", "col": 6, "row": 27, "colSpan": 6, "rowSpan": 6 },
+      { "id": "binary_sensor.8", "col": 0, "row": 33, "colSpan": 4, "rowSpan": 9 },
+      { "id": "binary_sensor.9", "col": 4, "row": 33, "colSpan": 4, "rowSpan": 9 },
+      { "id": "binary_sensor.10", "col": 8, "row": 33, "colSpan": 4, "rowSpan": 9 }
+    ]
+  },
+  {
+    "name": "shades",
+    "tiles": [
+      { "id": "shaderow.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 10 },
+      { "id": "head.1", "isHeader": true, "col": 0, "row": 10, "colSpan": 18, "rowSpan": 1 },
+      { "id": "cover.2", "col": 0, "row": 11, "colSpan": 9, "rowSpan": 10 },
+      { "id": "cover.3", "col": 9, "row": 11, "colSpan": 9, "rowSpan": 10 },
+      { "id": "head.4", "isHeader": true, "col": 18, "row": 0, "colSpan": 18, "rowSpan": 1 },
+      { "id": "cover.5", "col": 18, "row": 1, "colSpan": 9, "rowSpan": 6 },
+      { "id": "cover.6", "col": 27, "row": 1, "colSpan": 9, "rowSpan": 6 },
+      { "id": "head.7", "isHeader": true, "col": 18, "row": 7, "colSpan": 18, "rowSpan": 1 },
+      { "id": "shadebuttons.8", "col": 18, "row": 8, "colSpan": 6, "rowSpan": 8 },
+      { "id": "shadeslider.9", "col": 24, "row": 8, "colSpan": 6, "rowSpan": 8 },
+      { "id": "shadebuttons.10", "col": 30, "row": 8, "colSpan": 6, "rowSpan": 8 },
+      { "id": "cover.11", "col": 18, "row": 16, "colSpan": 9, "rowSpan": 5 },
+      { "id": "sunpath.12", "col": 27, "row": 16, "colSpan": 9, "rowSpan": 5 }
+    ],
+    "upright": [
+      { "id": "shaderow.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 6 },
+      { "id": "head.1", "col": 0, "row": 6, "colSpan": 24, "rowSpan": 1 },
+      { "id": "cover.2", "col": 0, "row": 7, "colSpan": 12, "rowSpan": 7 },
+      { "id": "cover.3", "col": 12, "row": 7, "colSpan": 12, "rowSpan": 7 },
+      { "id": "head.4", "col": 0, "row": 14, "colSpan": 24, "rowSpan": 1 },
+      { "id": "cover.5", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 5 },
+      { "id": "cover.6", "col": 12, "row": 15, "colSpan": 12, "rowSpan": 5 },
+      { "id": "head.7", "col": 0, "row": 20, "colSpan": 24, "rowSpan": 1 },
+      { "id": "shadebuttons.8", "col": 0, "row": 21, "colSpan": 8, "rowSpan": 6 },
+      { "id": "shadeslider.9", "col": 8, "row": 21, "colSpan": 8, "rowSpan": 6 },
+      { "id": "shadebuttons.10", "col": 16, "row": 21, "colSpan": 8, "rowSpan": 6 },
+      { "id": "cover.11", "col": 0, "row": 27, "colSpan": 12, "rowSpan": 5 },
+      { "id": "sunpath.12", "col": 12, "row": 27, "colSpan": 12, "rowSpan": 5 }
+    ],
+    "narrow": [
+      { "id": "shaderow.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 10 },
+      { "id": "head.1", "col": 0, "row": 10, "colSpan": 12, "rowSpan": 1 },
+      { "id": "cover.2", "col": 0, "row": 11, "colSpan": 6, "rowSpan": 10 },
+      { "id": "cover.3", "col": 6, "row": 11, "colSpan": 6, "rowSpan": 10 },
+      { "id": "head.4", "col": 0, "row": 21, "colSpan": 12, "rowSpan": 1 },
+      { "id": "cover.5", "col": 0, "row": 22, "colSpan": 6, "rowSpan": 6 },
+      { "id": "cover.6", "col": 6, "row": 22, "colSpan": 6, "rowSpan": 6 },
+      { "id": "head.7", "col": 0, "row": 28, "colSpan": 12, "rowSpan": 1 },
+      { "id": "shadebuttons.8", "col": 0, "row": 29, "colSpan": 4, "rowSpan": 8 },
+      { "id": "shadeslider.9", "col": 4, "row": 29, "colSpan": 4, "rowSpan": 8 },
+      { "id": "shadebuttons.10", "col": 8, "row": 29, "colSpan": 4, "rowSpan": 8 },
+      { "id": "cover.11", "col": 0, "row": 37, "colSpan": 6, "rowSpan": 5 },
+      { "id": "sunpath.12", "col": 6, "row": 37, "colSpan": 6, "rowSpan": 5 }
+    ]
+  },
+  {
+    "name": "tv",
+    "tiles": [
+      { "id": "media_player.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 8 },
+      { "id": "number.1", "col": 0, "row": 8, "colSpan": 18, "rowSpan": 3 },
+      { "id": "keys.2", "col": 0, "row": 11, "colSpan": 9, "rowSpan": 10 },
+      { "id": "light.3", "col": 9, "row": 11, "colSpan": 5, "rowSpan": 10 },
+      { "id": "light.4", "col": 14, "row": 11, "colSpan": 4, "rowSpan": 10 },
+      { "id": "apps.5", "col": 18, "row": 0, "colSpan": 18, "rowSpan": 5 },
+      { "id": "cover.6", "col": 18, "row": 5, "colSpan": 9, "rowSpan": 11 },
+      { "id": "cover.7", "col": 27, "row": 5, "colSpan": 9, "rowSpan": 11 },
+      { "id": "routine.8", "col": 18, "row": 16, "colSpan": 18, "rowSpan": 5 }
+    ],
+    "upright": [
+      { "id": "media_player.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 5 },
+      { "id": "number.1", "col": 0, "row": 5, "colSpan": 24, "rowSpan": 3 },
+      { "id": "keys.2", "col": 0, "row": 8, "colSpan": 12, "rowSpan": 7 },
+      { "id": "light.3", "col": 12, "row": 8, "colSpan": 7, "rowSpan": 7 },
+      { "id": "light.4", "col": 19, "row": 8, "colSpan": 5, "rowSpan": 7 },
+      { "id": "apps.5", "col": 0, "row": 15, "colSpan": 24, "rowSpan": 5 },
+      { "id": "cover.6", "col": 0, "row": 20, "colSpan": 12, "rowSpan": 7 },
+      { "id": "cover.7", "col": 12, "row": 20, "colSpan": 12, "rowSpan": 7 },
+      { "id": "routine.8", "col": 0, "row": 27, "colSpan": 24, "rowSpan": 5 }
+    ],
+    "narrow": [
+      { "id": "media_player.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 8 },
+      { "id": "number.1", "col": 0, "row": 8, "colSpan": 12, "rowSpan": 3 },
+      { "id": "keys.2", "col": 0, "row": 11, "colSpan": 6, "rowSpan": 8 },
+      { "id": "light.3", "col": 6, "row": 11, "colSpan": 3, "rowSpan": 8 },
+      { "id": "light.4", "col": 9, "row": 11, "colSpan": 3, "rowSpan": 8 },
+      { "id": "apps.5", "col": 0, "row": 19, "colSpan": 12, "rowSpan": 5 },
+      { "id": "cover.6", "col": 0, "row": 24, "colSpan": 6, "rowSpan": 11 },
+      { "id": "cover.7", "col": 6, "row": 24, "colSpan": 6, "rowSpan": 11 },
+      { "id": "routine.8", "col": 0, "row": 35, "colSpan": 12, "rowSpan": 5 }
+    ]
+  },
+  {
+    "name": "upkeep",
+    "tiles": [
+      { "id": "updates.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 4 },
+      { "id": "batteries.1", "col": 0, "row": 4, "colSpan": 18, "rowSpan": 8 },
+      { "id": "trashday.2", "col": 0, "row": 12, "colSpan": 9, "rowSpan": 9 },
+      { "id": "daysuntil.3", "col": 9, "row": 12, "colSpan": 9, "rowSpan": 9 },
+      { "id": "internet.4", "col": 18, "row": 0, "colSpan": 9, "rowSpan": 13 },
+      { "id": "printer.5", "col": 27, "row": 0, "colSpan": 9, "rowSpan": 13 },
+      { "id": "binary_sensor.6", "col": 18, "row": 13, "colSpan": 9, "rowSpan": 4 },
+      { "id": "binary_sensor.7", "col": 27, "row": 13, "colSpan": 9, "rowSpan": 4 },
+      { "id": "button.8", "col": 18, "row": 17, "colSpan": 18, "rowSpan": 4 }
+    ],
+    "upright": [
+      { "id": "updates.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 4 },
+      { "id": "batteries.1", "col": 0, "row": 4, "colSpan": 24, "rowSpan": 5 },
+      { "id": "trashday.2", "col": 0, "row": 9, "colSpan": 12, "rowSpan": 6 },
+      { "id": "daysuntil.3", "col": 12, "row": 9, "colSpan": 12, "rowSpan": 6 },
+      { "id": "internet.4", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 9 },
+      { "id": "printer.5", "col": 12, "row": 15, "colSpan": 12, "rowSpan": 9 },
+      { "id": "binary_sensor.6", "col": 0, "row": 24, "colSpan": 12, "rowSpan": 4 },
+      { "id": "binary_sensor.7", "col": 12, "row": 24, "colSpan": 12, "rowSpan": 4 },
+      { "id": "button.8", "col": 0, "row": 28, "colSpan": 24, "rowSpan": 4 }
+    ],
+    "narrow": [
+      { "id": "updates.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 4 },
+      { "id": "batteries.1", "col": 0, "row": 4, "colSpan": 12, "rowSpan": 8 },
+      { "id": "trashday.2", "col": 0, "row": 12, "colSpan": 6, "rowSpan": 9 },
+      { "id": "daysuntil.3", "col": 6, "row": 12, "colSpan": 6, "rowSpan": 9 },
+      { "id": "internet.4", "col": 0, "row": 21, "colSpan": 6, "rowSpan": 12 },
+      { "id": "printer.5", "col": 6, "row": 21, "colSpan": 6, "rowSpan": 12 },
+      { "id": "binary_sensor.6", "col": 0, "row": 33, "colSpan": 6, "rowSpan": 4 },
+      { "id": "binary_sensor.7", "col": 6, "row": 33, "colSpan": 6, "rowSpan": 4 },
+      { "id": "button.8", "col": 0, "row": 37, "colSpan": 12, "rowSpan": 4 }
+    ]
+  },
+  {
+    "name": "room bedroom",
+    "tiles": [
+      { "id": "light.0", "col": 0, "row": 0, "colSpan": 9, "rowSpan": 10 },
+      { "id": "light.1", "col": 9, "row": 0, "colSpan": 9, "rowSpan": 10 },
+      { "id": "binary_sensor.2", "col": 0, "row": 10, "colSpan": 9, "rowSpan": 11 },
+      { "id": "cover.3", "col": 9, "row": 10, "colSpan": 9, "rowSpan": 11 },
+      { "id": "climate.4", "col": 18, "row": 0, "colSpan": 9, "rowSpan": 10 },
+      { "id": "fan.5", "col": 27, "row": 0, "colSpan": 9, "rowSpan": 10 },
+      { "id": "media_player.6", "col": 18, "row": 10, "colSpan": 18, "rowSpan": 3 },
+      { "id": "humidifier.7", "col": 18, "row": 13, "colSpan": 18, "rowSpan": 8 }
+    ],
+    "upright": [
+      { "id": "light.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 8 },
+      { "id": "light.1", "col": 12, "row": 0, "colSpan": 12, "rowSpan": 8 },
+      { "id": "binary_sensor.2", "col": 0, "row": 8, "colSpan": 12, "rowSpan": 7 },
+      { "id": "cover.3", "col": 12, "row": 8, "colSpan": 12, "rowSpan": 7 },
+      { "id": "climate.4", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 8 },
+      { "id": "fan.5", "col": 12, "row": 15, "colSpan": 12, "rowSpan": 8 },
+      { "id": "media_player.6", "col": 0, "row": 23, "colSpan": 24, "rowSpan": 3 },
+      { "id": "humidifier.7", "col": 0, "row": 26, "colSpan": 24, "rowSpan": 6 }
+    ],
+    "narrow": [
+      { "id": "light.0", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 10 },
+      { "id": "light.1", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 10 },
+      { "id": "binary_sensor.2", "col": 0, "row": 10, "colSpan": 6, "rowSpan": 11 },
+      { "id": "cover.3", "col": 6, "row": 10, "colSpan": 6, "rowSpan": 11 },
+      { "id": "climate.4", "col": 0, "row": 21, "colSpan": 6, "rowSpan": 10 },
+      { "id": "fan.5", "col": 6, "row": 21, "colSpan": 6, "rowSpan": 10 },
+      { "id": "media_player.6", "col": 0, "row": 31, "colSpan": 12, "rowSpan": 3 },
+      { "id": "humidifier.7", "col": 0, "row": 34, "colSpan": 12, "rowSpan": 8 }
+    ]
+  },
+  {
+    "name": "room hall",
+    "tiles": [
+      { "id": "camera.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 10 },
+      { "id": "light.1", "col": 0, "row": 10, "colSpan": 18, "rowSpan": 2 },
+      { "id": "binary_sensor.2", "col": 0, "row": 12, "colSpan": 6, "rowSpan": 9 },
+      { "id": "binary_sensor.3", "col": 6, "row": 12, "colSpan": 6, "rowSpan": 9 },
+      { "id": "binary_sensor.4", "col": 12, "row": 12, "colSpan": 6, "rowSpan": 9 },
+      { "id": "appliance.5", "col": 18, "row": 0, "colSpan": 18, "rowSpan": 7 },
+      { "id": "appliance.6", "col": 18, "row": 7, "colSpan": 18, "rowSpan": 8 },
+      { "id": "lock.7", "col": 18, "row": 15, "colSpan": 18, "rowSpan": 3 },
+      { "id": "switch.8", "col": 18, "row": 18, "colSpan": 18, "rowSpan": 3 }
+    ],
+    "upright": [
+      { "id": "camera.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 7 },
+      { "id": "light.1", "col": 0, "row": 7, "colSpan": 24, "rowSpan": 2 },
+      { "id": "binary_sensor.2", "col": 0, "row": 9, "colSpan": 8, "rowSpan": 6 },
+      { "id": "binary_sensor.3", "col": 8, "row": 9, "colSpan": 8, "rowSpan": 6 },
+      { "id": "binary_sensor.4", "col": 16, "row": 9, "colSpan": 8, "rowSpan": 6 },
+      { "id": "appliance.5", "col": 0, "row": 15, "colSpan": 24, "rowSpan": 5 },
+      { "id": "appliance.6", "col": 0, "row": 20, "colSpan": 24, "rowSpan": 6 },
+      { "id": "lock.7", "col": 0, "row": 26, "colSpan": 24, "rowSpan": 3 },
+      { "id": "switch.8", "col": 0, "row": 29, "colSpan": 24, "rowSpan": 3 }
+    ],
+    "narrow": [
+      { "id": "camera.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 10 },
+      { "id": "light.1", "col": 0, "row": 10, "colSpan": 12, "rowSpan": 2 },
+      { "id": "binary_sensor.2", "col": 0, "row": 12, "colSpan": 4, "rowSpan": 9 },
+      { "id": "binary_sensor.3", "col": 4, "row": 12, "colSpan": 4, "rowSpan": 9 },
+      { "id": "binary_sensor.4", "col": 8, "row": 12, "colSpan": 4, "rowSpan": 9 },
+      { "id": "appliance.5", "col": 0, "row": 21, "colSpan": 12, "rowSpan": 7 },
+      { "id": "appliance.6", "col": 0, "row": 28, "colSpan": 12, "rowSpan": 8 },
+      { "id": "lock.7", "col": 0, "row": 36, "colSpan": 12, "rowSpan": 3 },
+      { "id": "switch.8", "col": 0, "row": 39, "colSpan": 12, "rowSpan": 3 }
+    ]
+  },
+  {
+    "name": "room kitchen",
+    "tiles": [
+      { "id": "light.0", "col": 0, "row": 0, "colSpan": 9, "rowSpan": 6 },
+      { "id": "light.1", "col": 9, "row": 0, "colSpan": 9, "rowSpan": 6 },
+      { "id": "cover.2", "col": 0, "row": 6, "colSpan": 18, "rowSpan": 7 },
+      { "id": "binary_sensor.3", "col": 0, "row": 13, "colSpan": 6, "rowSpan": 8 },
+      { "id": "binary_sensor.4", "col": 6, "row": 13, "colSpan": 6, "rowSpan": 8 },
+      { "id": "binary_sensor.5", "col": 12, "row": 13, "colSpan": 6, "rowSpan": 8 },
+      { "id": "media_player.6", "col": 18, "row": 0, "colSpan": 18, "rowSpan": 3 },
+      { "id": "appliance.7", "col": 18, "row": 3, "colSpan": 18, "rowSpan": 6 },
+      { "id": "appliance.8", "col": 18, "row": 9, "colSpan": 18, "rowSpan": 6 },
+      { "id": "lock.9", "col": 18, "row": 15, "colSpan": 18, "rowSpan": 3 },
+      { "id": "switch.10", "col": 18, "row": 18, "colSpan": 18, "rowSpan": 3 }
+    ],
+    "upright": [
+      { "id": "light.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 5 },
+      { "id": "light.1", "col": 12, "row": 0, "colSpan": 12, "rowSpan": 5 },
+      { "id": "cover.2", "col": 0, "row": 5, "colSpan": 24, "rowSpan": 5 },
+      { "id": "binary_sensor.3", "col": 0, "row": 10, "colSpan": 8, "rowSpan": 6 },
+      { "id": "binary_sensor.4", "col": 8, "row": 10, "colSpan": 8, "rowSpan": 6 },
+      { "id": "binary_sensor.5", "col": 16, "row": 10, "colSpan": 8, "rowSpan": 6 },
+      { "id": "media_player.6", "col": 0, "row": 16, "colSpan": 24, "rowSpan": 3 },
+      { "id": "appliance.7", "col": 0, "row": 19, "colSpan": 24, "rowSpan": 5 },
+      { "id": "appliance.8", "col": 0, "row": 24, "colSpan": 24, "rowSpan": 5 },
+      { "id": "lock.9", "col": 0, "row": 29, "colSpan": 24, "rowSpan": 3 },
+      { "id": "switch.10", "col": 0, "row": 32, "colSpan": 24, "rowSpan": 3 }
+    ],
+    "narrow": [
+      { "id": "light.0", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 6 },
+      { "id": "light.1", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 6 },
+      { "id": "cover.2", "col": 0, "row": 6, "colSpan": 12, "rowSpan": 7 },
+      { "id": "binary_sensor.3", "col": 0, "row": 13, "colSpan": 4, "rowSpan": 8 },
+      { "id": "binary_sensor.4", "col": 4, "row": 13, "colSpan": 4, "rowSpan": 8 },
+      { "id": "binary_sensor.5", "col": 8, "row": 13, "colSpan": 4, "rowSpan": 8 },
+      { "id": "media_player.6", "col": 0, "row": 21, "colSpan": 12, "rowSpan": 3 },
+      { "id": "appliance.7", "col": 0, "row": 24, "colSpan": 12, "rowSpan": 6 },
+      { "id": "appliance.8", "col": 0, "row": 30, "colSpan": 12, "rowSpan": 6 },
+      { "id": "lock.9", "col": 0, "row": 36, "colSpan": 12, "rowSpan": 3 },
+      { "id": "switch.10", "col": 0, "row": 39, "colSpan": 12, "rowSpan": 3 }
+    ]
+  },
+  {
+    "name": "room living_room",
+    "tiles": [
+      { "id": "camera.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 10 },
+      { "id": "light.1", "col": 0, "row": 10, "colSpan": 6, "rowSpan": 11 },
+      { "id": "light.2", "col": 6, "row": 10, "colSpan": 6, "rowSpan": 11 },
+      { "id": "light.3", "col": 12, "row": 10, "colSpan": 6, "rowSpan": 11 },
+      { "id": "cover.4", "col": 18, "row": 0, "colSpan": 9, "rowSpan": 7 },
+      { "id": "cover.5", "col": 27, "row": 0, "colSpan": 9, "rowSpan": 7 },
+      { "id": "binary_sensor.6", "col": 18, "row": 7, "colSpan": 18, "rowSpan": 3 },
+      { "id": "climate.7", "col": 18, "row": 10, "colSpan": 18, "rowSpan": 2 },
+      { "id": "media_player.8", "col": 18, "row": 12, "colSpan": 18, "rowSpan": 3 },
+      { "id": "media_player.9", "col": 18, "row": 15, "colSpan": 18, "rowSpan": 3 },
+      { "id": "switch.10", "col": 18, "row": 18, "colSpan": 18, "rowSpan": 3 }
+    ],
+    "upright": [
+      { "id": "camera.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 7 },
+      { "id": "light.1", "col": 0, "row": 7, "colSpan": 8, "rowSpan": 6 },
+      { "id": "light.2", "col": 8, "row": 7, "colSpan": 8, "rowSpan": 6 },
+      { "id": "light.3", "col": 16, "row": 7, "colSpan": 8, "rowSpan": 6 },
+      { "id": "cover.4", "col": 0, "row": 13, "colSpan": 12, "rowSpan": 5 },
+      { "id": "cover.5", "col": 12, "row": 13, "colSpan": 12, "rowSpan": 5 },
+      { "id": "binary_sensor.6", "col": 0, "row": 18, "colSpan": 24, "rowSpan": 3 },
+      { "id": "climate.7", "col": 0, "row": 21, "colSpan": 24, "rowSpan": 2 },
+      { "id": "media_player.8", "col": 0, "row": 23, "colSpan": 24, "rowSpan": 3 },
+      { "id": "media_player.9", "col": 0, "row": 26, "colSpan": 24, "rowSpan": 3 },
+      { "id": "switch.10", "col": 0, "row": 29, "colSpan": 24, "rowSpan": 3 }
+    ],
+    "narrow": [
+      { "id": "camera.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 10 },
+      { "id": "light.1", "col": 0, "row": 10, "colSpan": 4, "rowSpan": 10 },
+      { "id": "light.2", "col": 4, "row": 10, "colSpan": 4, "rowSpan": 10 },
+      { "id": "light.3", "col": 8, "row": 10, "colSpan": 4, "rowSpan": 10 },
+      { "id": "cover.4", "col": 0, "row": 20, "colSpan": 6, "rowSpan": 7 },
+      { "id": "cover.5", "col": 6, "row": 20, "colSpan": 6, "rowSpan": 7 },
+      { "id": "binary_sensor.6", "col": 0, "row": 27, "colSpan": 12, "rowSpan": 3 },
+      { "id": "climate.7", "col": 0, "row": 30, "colSpan": 12, "rowSpan": 2 },
+      { "id": "media_player.8", "col": 0, "row": 32, "colSpan": 12, "rowSpan": 3 },
+      { "id": "media_player.9", "col": 0, "row": 35, "colSpan": 12, "rowSpan": 3 },
+      { "id": "switch.10", "col": 0, "row": 38, "colSpan": 12, "rowSpan": 3 }
+    ]
+  },
+  {
+    "name": "room office",
+    "tiles": [
+      { "id": "light.0", "col": 0, "row": 0, "colSpan": 9, "rowSpan": 18 },
+      { "id": "fan.1", "col": 9, "row": 0, "colSpan": 9, "rowSpan": 18 },
+      { "id": "switch.2", "col": 18, "row": 0, "colSpan": 18, "rowSpan": 5 },
+      { "id": "sensor.3", "col": 18, "row": 5, "colSpan": 18, "rowSpan": 16 }
+    ],
+    "upright": [
+      { "id": "light.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 14 },
+      { "id": "fan.1", "col": 12, "row": 0, "colSpan": 12, "rowSpan": 14 },
+      { "id": "switch.2", "col": 0, "row": 14, "colSpan": 24, "rowSpan": 5 },
+      { "id": "sensor.3", "col": 0, "row": 19, "colSpan": 24, "rowSpan": 13 }
+    ],
+    "narrow": [
+      { "id": "light.0", "col": 0, "row": 0, "colSpan": 6, "rowSpan": 12 },
+      { "id": "fan.1", "col": 6, "row": 0, "colSpan": 6, "rowSpan": 12 },
+      { "id": "switch.2", "col": 0, "row": 12, "colSpan": 12, "rowSpan": 5 },
+      { "id": "sensor.3", "col": 0, "row": 17, "colSpan": 12, "rowSpan": 16 }
+    ]
+  },
+  {
+    "name": "room outside",
+    "tiles": [
+      { "id": "camera.0", "col": 0, "row": 0, "colSpan": 18, "rowSpan": 13 },
+      { "id": "light.1", "col": 0, "row": 13, "colSpan": 9, "rowSpan": 8 },
+      { "id": "light.2", "col": 9, "row": 13, "colSpan": 9, "rowSpan": 8 },
+      { "id": "cover.3", "col": 18, "row": 0, "colSpan": 9, "rowSpan": 8 },
+      { "id": "cover.4", "col": 27, "row": 0, "colSpan": 9, "rowSpan": 8 },
+      { "id": "lock.5", "col": 18, "row": 8, "colSpan": 18, "rowSpan": 4 },
+      { "id": "valve.6", "col": 18, "row": 12, "colSpan": 18, "rowSpan": 9 }
+    ],
+    "upright": [
+      { "id": "camera.0", "col": 0, "row": 0, "colSpan": 24, "rowSpan": 9 },
+      { "id": "light.1", "col": 0, "row": 9, "colSpan": 12, "rowSpan": 6 },
+      { "id": "light.2", "col": 12, "row": 9, "colSpan": 12, "rowSpan": 6 },
+      { "id": "cover.3", "col": 0, "row": 15, "colSpan": 12, "rowSpan": 6 },
+      { "id": "cover.4", "col": 12, "row": 15, "colSpan": 12, "rowSpan": 6 },
+      { "id": "lock.5", "col": 0, "row": 21, "colSpan": 24, "rowSpan": 4 },
+      { "id": "valve.6", "col": 0, "row": 25, "colSpan": 24, "rowSpan": 7 }
+    ],
+    "narrow": [
+      { "id": "camera.0", "col": 0, "row": 0, "colSpan": 12, "rowSpan": 13 },
+      { "id": "light.1", "col": 0, "row": 13, "colSpan": 6, "rowSpan": 8 },
+      { "id": "light.2", "col": 6, "row": 13, "colSpan": 6, "rowSpan": 8 },
+      { "id": "cover.3", "col": 0, "row": 21, "colSpan": 6, "rowSpan": 8 },
+      { "id": "cover.4", "col": 6, "row": 21, "colSpan": 6, "rowSpan": 8 },
+      { "id": "lock.5", "col": 0, "row": 29, "colSpan": 12, "rowSpan": 4 },
+      { "id": "valve.6", "col": 0, "row": 33, "colSpan": 12, "rowSpan": 9 }
+    ]
+  }
+]
