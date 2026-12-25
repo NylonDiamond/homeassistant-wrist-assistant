@@ -27,3 +27,14 @@ The panel (`laidOut` in `src/watch-pages/copy-to-kind.ts`) and the integration (
 A rule changes in this order: this page, the TypeScript, a case, then
 `WRITE_COPY_CASES=1 npx vitest run test/copy-cases.test.ts` to write what the cases now expect. Read
 the difference before you commit it, then change `library.py` until `tests/test_copy_cases.py` holds.
+
+# An iPhone page made to fill an iPad: `pad.json`
+
+Where the tiles go when an iPhone page is copied to an iPad, and on most of the ready-made iPad pages.
+Here Home Assistant leads (`pad_fill.py`, which says the rule in words) and the panel has the same
+rule for its picture (`src/watch-pages/pad-fill.ts`). `do` is `fill` or `share` (three columns, nothing
+grows). `at` and `expected` are `[column, row, columns, rows]`, in the order of `tiles`.
+
+A rule changes in this order: `pad_fill.py`, its test's seeds, then
+`WA_UPDATE_FIXTURES=1 pytest tests/test_pad_fill.py` to write what the cases now expect. Read the
+difference, look at the pages, then change `pad-fill.ts` until `pad-fill.test.ts` holds.
