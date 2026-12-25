@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import itertools
 import json
 import random
 import types
@@ -76,6 +77,22 @@ def test_a_camera_has_a_tile_of_its_own_and_plays(lib) -> None:  # noqa: F811
     assert "camlog" not in {_face(lib, home, tile) for tile in _page(lib, _home(lib), "cameras", "ipad")["items"]}
 
 
+def test_every_door_is_there_once_the_front_ones_first(lib) -> None:  # noqa: F811
+    areas = [{"id": "yard", "name": "Yard"}]
+    for locks, gates, cameras in itertools.product(range(6), range(5), (1, 3, 5)):
+        doors = [f"lock.l{n}" for n in range(locks)] + [f"cover.g{n}" for n in range(gates)]
+        home = _of(
+            lib, *(thing(f"camera.c{n}", f"Camera {n}", "yard") for n in range(cameras)),
+            *(thing(one, one[-2:].upper(), "yard", device_class="garage" if one.startswith("cover") else "") for one in doors), areas=areas,
+        )
+        page = _page(lib, home, "cameras", "ipad")
+        assert _faults(lib, home, page, "ipad") == []
+        shown = [tile["entityId"] for tile in page["items"] if tile["entityId"] in doors]
+        assert len(shown) == len(set(shown)) == min(len(doors), 6), (locks, gates, cameras)
+        if locks > 1 and gates:
+            assert {"lock.l0", "lock.l1", "cover.g0"} <= set(shown)
+
+
 @pytest.mark.parametrize("count", range(1, 13))
 def test_any_number_of_cameras(lib, count: int) -> None:  # noqa: F811
     cameras = [thing(f"camera.c{n:02}", f"Camera {n:02}", "yard") for n in range(count)]
@@ -114,7 +131,9 @@ def test_the_house_begins_on_the_floor_of_the_busiest_room(lib) -> None:  # noqa
     assert of({"floors": [up]}) == (("home_map.UP", "Home map"), "bedroom")
     # A map whose rooms name no room of the home: it still has a room beside it.
     assert of({"floors": [{"id": "X", "rooms": [{"id": "r"}]}]}) == (("home_map.X", "Home map"), "living_room")
-    for nothing in (None, {}, {"floors": []}, {"floors": None}, {"floors": ["x"]}, "x"):
+    # A floor nobody drew a room on is no map yet, and not the one to begin on.
+    assert of({"floors": [{**up, "rooms": []}, ground]}) == ((f"home_map.{ground['id']}", ground["name"]), "living_room")
+    for nothing in (None, {}, {"floors": []}, {"floors": [{**up, "rooms": []}]}, {"floors": None}, {"floors": ["x"]}, "x"):
         assert of(nothing) == (None, None)
     assert of(HOME_MAP, _of(lib, thing("light.a", "A"))) == (None, None), "a home with no rooms"
 
@@ -139,6 +158,9 @@ def test_which_living_room(lib) -> None:  # noqa: F811
     }, "the one with the TV first"
     lamp = lambda pick: {tile["entityId"] for tile in _page(lib, home, "living", "ipad", pick=pick)["items"]} & {"light.family", "light.living", "light.bath"}
     assert lamp(None) == lamp("family") == lamp("bath") == lamp("nowhere") == {"light.family"} and lamp("living") == {"light.living"}
+    # The page is of that room, so it says its name.
+    named = lambda **more: lib.pad.pad_page(home, "living", "p", _ids(), **more)["name"]
+    assert (named(), named(pick="living"), named(name="Ours")) == ("Family Room", "Living Room", "Ours")
     one = _of(lib, things[0], things[2], areas=[areas[0], areas[2]])
     assert "ask" not in next(page for page in lib.pad.pad_choices(one) if page["kind"] == "living")
 

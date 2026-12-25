@@ -122,12 +122,16 @@ def column(parts: Sequence[Part], rows: int) -> list[Band]:
 # ── what several pages have ──────────────────────────────────────────────
 
 
-def _doors(m: Maker, rows: int, most: int = 3) -> list[Band]:
-    """The locks and the garage: the front door, the back door, the garage."""
-    home = m.home
+def _door_rows(home: Home) -> list[Row]:
+    """Every lock, garage and gate once: the front door, the back door and the
+    garage are the first three."""
     locks, gates = home.locks(), home.gates()
-    shown = [*locks[: most - min(len(gates), 1)], *gates]
-    return spread(m.locks(shown[:most]), {1: 4, 2: rows, 3: rows})
+    front = 3 - min(len(gates), 1)
+    return [*locks[:front], *gates[:1], *locks[front:], *gates[1:]]
+
+
+def _doors(m: Maker, rows: int) -> list[Band]:
+    return spread(m.locks(_door_rows(m.home)[:3]), {1: 4, 2: rows, 3: rows})
 
 
 def _climate_way(m: Maker, row: Row | None) -> list[list[Band]]:
@@ -194,16 +198,19 @@ def _home(m: Maker, _pick: str | None, _map: Any) -> Pad | None:
 
 def _map_floor(home: Home, home_map: Any) -> tuple[Mapping[str, Any], str] | None:
     """The floor of the map to begin with, the one with the busiest room, and
-    that room; of a map that names no rooms of the home its first floor."""
+    that room; of a map that names no rooms of the home its first floor. None
+    for a map on which no room is drawn yet."""
     held = home_map.get("floors") if isinstance(home_map, Mapping) else None
-    floors = [floor for floor in held if isinstance(floor, Mapping) and floor.get("id")] if isinstance(held, list) else []
+    floors = [
+        floor for floor in held if isinstance(floor, Mapping) and floor.get("id") and floor.get("rooms")
+    ] if isinstance(held, list) else []
     lit = home.lit_rooms()
     rooms = [*lit, *(area_id for area_id in home.rooms if area_id not in lit)]
     if not floors or not rooms:
         return None
     for area_id in rooms:
         for floor in floors:
-            if any(isinstance(room, Mapping) and room.get("areaId") == area_id for room in floor.get("rooms") or ()):
+            if any(isinstance(room, Mapping) and room.get("areaId") == area_id for room in floor["rooms"]):
                 return floor, area_id
     return floors[0], rooms[0]
 
@@ -271,7 +278,7 @@ def _camera_bands(tiles: Sequence[Tile]) -> list[Band]:
 
 
 def _cameras(m: Maker, _pick: str | None, _map: Any) -> Pad | None:
-    """The front door large, the others under it, and every lock beside."""
+    """The front door large, the others under it, and the locks beside."""
     home = m.home
     rows = home.cameras()
     if not rows:
@@ -291,7 +298,7 @@ def _cameras(m: Maker, _pick: str | None, _map: Any) -> Pad | None:
     seen = role_found("camlog", "events", home.places(door))
     log = wide(m.entity("camlog", door, "Earlier today"), 5) if seen else []
     openings = [m.entity("opening", row) for row in home.openings()]
-    locks = m.spread("lock", m.locks([*home.locks()[3:], *home.gates()[1:]][:3]))
+    more_doors = m.spread("lock", m.locks(_door_rows(home)[3:6]))
     lamps = [row for row in home.lights() if home.is_outside(row["area_id"])]
     side = [
         part(1, wide(m.still(), 4)),
@@ -299,9 +306,9 @@ def _cameras(m: Maker, _pick: str | None, _map: Any) -> Pad | None:
         part(2, _doors(m, 4)),
         part(3, log),
         part(5, m.spread("opening", openings[:3])),
-        part(7, m.spread("opening", openings[3:6])),
-        part(6, spread(m.lights(lamps[:3], in_room=False), {1: 2, 2: 4, 3: 4})),
-        part(8, locks),
+        part(8, m.spread("opening", openings[3:6])),
+        part(7, spread(m.lights(lamps[:3], in_room=False), {1: 2, 2: 4, 3: 4})),
+        part(6, more_doors),
     ]
     bands = _camera_bands(tiles)
     if len(tiles) == 1:
@@ -312,8 +319,9 @@ def _cameras(m: Maker, _pick: str | None, _map: Any) -> Pad | None:
             mid=[side[2], side[1], side[6]],
             right=[
                 part(1, wide(m.weather(), 7)), part(2, m.spread("opening", openings[:3])),
-                part(4, m.spread("opening", openings[3:6])), part(3, wide(m.night_routine(), 5)),
-                part(5, m.spread("person", [m.person(row) for row in home.people()[:3]])),
+                part(3, more_doors),
+                part(5, m.spread("opening", openings[3:6])), part(4, wide(m.night_routine(), 5)),
+                part(6, m.spread("person", [m.person(row) for row in home.people()[:3]])),
             ],
         )
     narrow = [band for tile in tiles for band in wide(tile, 6)]
@@ -521,20 +529,23 @@ def pad_page(
     spec = PAD_PAGES.get(page) or PAGES[page]
     asked = pad_asks(home, page)
     chosen = pick if asked and any(option["id"] == pick for option in asked["options"]) else None
+    room = _living_room(home, chosen) if page == "living" else None
+    # That page is of one room, so it has the room's own name: Family Room.
+    title = name or (home.area_names[room] if room is not None else spec["name"])
     pad = PAD_LAYOUTS[page](Maker(home, "iphone", new_id), chosen, home_map) if page in PAD_LAYOUTS else None
     placed = _lay(pad) if pad is not None else None
     if placed is not None:
-        return {**_page(placed, page_id, name or spec["name"], spec["icon"], new_id), "columns": PAD_COLUMNS}
+        return {**_page(placed, page_id, title, spec["icon"], new_id), "columns": PAD_COLUMNS}
     if pad is not None:
         parts = [one for parts in (pad.left, pad.mid, pad.right) for one in parts if one.ways]
         bands = [*pad.narrow, *(band for one in parts for band in one.ways[0])]
-        return filled(_page(zip(*_tiles_of(bands)), page_id, name or spec["name"], spec["icon"], new_id))
-    if page == "living" and (room := _living_room(home, chosen)) is not None:
+        return filled(_page(zip(*_tiles_of(bands)), page_id, title, spec["icon"], new_id))
+    if room is not None:
         # No TV in it: the room's own page.
-        whole = live_room_page(home, room, live_room_rows(home, room), page_id, new_id, "iphone", name or spec["name"])
+        whole = live_room_page(home, room, live_room_rows(home, room), page_id, new_id, "iphone", title)
         return filled({**whole, "switcherIcon": spec["icon"]})
     if page in PAD_PAGES:
-        return {**_page((), page_id, name or spec["name"], spec["icon"], new_id), "columns": PAD_COLUMNS}
+        return {**_page((), page_id, title, spec["icon"], new_id), "columns": PAD_COLUMNS}
     return filled(live_page(home, page, page_id, new_id, "iphone", name=name, pick=pick))
 
 

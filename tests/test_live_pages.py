@@ -185,6 +185,8 @@ def _faults(lib, home, page, kind) -> list[str]:
     own = [tile["entityId"] for tile in page["items"] if tile["entityId"].startswith(("live.", "house."))]
     if len(set(own)) != len(own):
         out.append("a live tile is there twice")
+    if len({(tile["entityId"], _face(lib, home, tile)) for tile in page["items"]}) != len(page["items"]):
+        out.append("a thing is there twice")
     return out
 
 
