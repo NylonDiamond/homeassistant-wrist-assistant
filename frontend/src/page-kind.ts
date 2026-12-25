@@ -95,6 +95,20 @@ export function pageColumns(page: Readonly<Record<string, unknown>> | undefined)
   return own === PAD_COLUMNS || own === PAD_COLUMNS_UPRIGHT ? own : PHONE_COLUMNS;
 }
 
+/** Whether the page says it is an iPad's (`columns`). */
+export function isPadPage(page: Readonly<Record<string, unknown>> | undefined): boolean {
+  return pageColumns(page) !== PHONE_COLUMNS;
+}
+
+/** The most a tile of an iPad page is scaled, about what the widest iPhone page
+ * has: a larger cell gives a tile more room, not bigger letters. */
+export const PAD_MOST_ZOOM = 1.95;
+
+/** The most the tiles of a page are scaled (`oneLookZoomFactor`). */
+export function pageZoomCap(page: Readonly<Record<string, unknown>> | undefined): number {
+  return isPadPage(page) ? PAD_MOST_ZOOM : Number.POSITIVE_INFINITY;
+}
+
 /** `page` with the columns of `kind`: itself when it has them. */
 export function withKindColumns<P extends Readonly<Record<string, unknown>>>(page: P, kind: PageKind): P {
   if (kind === "ipad") return page[COLUMNS_KEY] === PAD_COLUMNS ? page : { ...page, [COLUMNS_KEY]: PAD_COLUMNS };

@@ -73,7 +73,7 @@ import { type BoardCell, type BoardColumn, type BoardDrag, type BoardMenuItem, t
 import { type TicksInput, libraryTicksStyles, tickChips } from "../library/ticks.js";
 import { type IconProvider, REFERENCE_CASE } from "../renderer.js";
 import { renderTeachCard, teachStyles } from "../teach-loop.js";
-import { drawnAs, holdsKind, kindIcon, ownPageKind, pageKindFor, pageKindFrom } from "../page-kind.js";
+import { drawnAs, holdsKind, isPadPage, kindIcon, ownPageKind, pageKindFor, pageKindFrom } from "../page-kind.js";
 import { uiIcon } from "../ui-icons.js";
 import { SHELF_TAB, deviceTabsStyles, focusedOnBoard, libraryDeviceTabs, newPageAsked, noteBoardFocus, pickShelf, shelfPicked, takeNewPageAsked } from "../library/device-tabs.js";
 import { menuDevicesStyles, menuDevicesWord, renderDeviceDots } from "../watch-menus/menu-device-pick.js";
@@ -209,6 +209,9 @@ const PHONE_PIC_W = 190;
  * watch's inside its case, and an iPhone's. */
 const CARD_WATCH_W = 122;
 const CARD_PHONE_W = 126;
+/** What an iPad page asks for there, to stand clear of the card's edges once it
+ * is drawn as wide as it is (`PAD_WIDER`). */
+const CARD_PAD_W = 110;
 const CARD_PIC_MAX_H = 206;
 /** The room kept above the top tile and under the lowest, in points. */
 const PIC_PAD_PT = 6;
@@ -2369,7 +2372,7 @@ export class WaAllPages extends LitElement {
       return this.renderThumb(library, entry, on?.kind === "watch" ? on : undefined, card ? CARD_WATCH_W : PIC_W, card ? CARD_PIC_MAX_H : PIC_MAX_H);
     }
     const phone = devices.find((d) => holdsKind(d, entry.deviceKind ?? "iphone") && entry.owners.some((o) => sameId(o, d.ownerId)));
-    return this.phonePicture(entry.item as WatchPage, phone, card ? CARD_PHONE_W : PHONE_PIC_W, card ? CARD_PIC_MAX_H : PIC_MAX_H);
+    return this.phonePicture(entry.item as WatchPage, phone, card ? (isPadPage(entry.item) ? CARD_PAD_W : CARD_PHONE_W) : PHONE_PIC_W, card ? CARD_PIC_MAX_H : PIC_MAX_H);
   }
 
   /** The kind of device a page's picture is drawn for. */
@@ -2393,7 +2396,7 @@ export class WaAllPages extends LitElement {
   /** An iPhone's page, as `phone`, one that shows it, draws it. */
   private phonePicture(page: WatchPage, phone: LinkDevice | undefined, width: number, maxHeight: number): TemplateResult {
     const appVersion = this.appVersionOf(phone);
-    return html`<span class="ap-pic ap-pic-phone">${renderPageRowPicture({
+    return html`<span class="ap-pic ap-pic-phone ${isPadPage(page) ? "pad" : ""}">${renderPageRowPicture({
       page, width, maxHeight, tick: this.iconsTick, iphone: true, light: phoneDrawsLight(this.hassNow),
       ...(this.hassNow === undefined ? {} : { states: this.hassNow.states, home: this.hassNow }),
       ...(this.icons === undefined ? {} : { icons: this.icons }),
@@ -2701,7 +2704,10 @@ export class WaAllPages extends LitElement {
     .ap-card.page .ap-open { width: 100%; }
     .ap-card.page .ap-well { height: 206px; padding: 10px 0 0; border: 0; border-radius: 12px; background: light-dark(#e3e6ea, #0a0b0d); }
     .ap-card.page .ap-well .ap-thumb { padding: 0; }
+    /* An iPad page is lower than the well: it stands in its middle. */
+    .ap-card.page .ap-well .ap-pic.pad { margin-top: 36px; }
     .ap-card.page .ap-pic-phone, .ap-card.page .ap-pic-phone .lr-pic { border-radius: 14px 14px 0 0; }
+    .ap-card.page .ap-pic-phone.pad, .ap-card.page .ap-pic-phone.pad .lr-pic { border-radius: 10px; }
     /* A watch's page in its case, which goes on past the well. */
     .ap-card.page .ap-well.watch .ap-thumb {
       width: auto; min-height: 240px; align-content: start; padding: 14px 8px 0; border-radius: 28px; background: #000; box-shadow: 0 0 0 4px light-dark(#b9bec6, #26292f);

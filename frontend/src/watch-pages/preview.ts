@@ -35,6 +35,9 @@ import type { HassEntityState, HassLike } from "../ha-api.js";
 import "./camera-live.js";
 import { type IconProvider, renderLayout } from "../renderer.js";
 import type { ResolvedLayout } from "../resolver.js";
+import { pageColumns, pageZoomCap } from "../page-kind.js";
+import { PAD_BAR_HEIGHT, renderPadBar } from "../pad-frame.js";
+import { padReflowPage } from "./pad-grid.js";
 import { DESIGNER_KIND, designerBoxOf, designerConfigOf, designerLayout, designerStoredTemplate, designerTemplateKey } from "./designer-tile.js";
 import {
   type PlacedWatchTile,
@@ -332,8 +335,22 @@ export function phonePageControlRow(input: WatchPagePreviewInput, s: number): Ph
   const visible = input.pages.filter((p) => p.isHidden !== true && p.isSystemPage !== true);
   if (visible.length === 0) return undefined;
   const current = Math.max(0, visible.findIndex((p) => p.id === input.page.id));
+  if (input.phone?.model.pad === true) {
+    const names = visible.map((p) => ({ name: watchPageName(p), symbol: pageBarIcon(p) }));
+    // The ink the frame gives the bar (`phoneFrameStyles`), said in hex for the
+    // symbols: dark on a bright page and on the light skin's own ground.
+    const dark = previewBrightPage(input) || (input.phone.light === true && watchPageHasDefaultBlackBackground(input.page) && !ONE_LOOK_GLASS_LOOK.on);
+    return { row: renderPadBar(names, current, s, input.phone.model.screen.width, input.icons, dark ? "#14161A" : "#F2F4F7"), height: PAD_BAR_HEIGHT, top: false };
+  }
   const bar = input.behavior?.showPageIndicator === false;
   return { row: renderPhoneDock(visible.length, current, s, bar), height: PHONE_PAGES_DOCK_HEIGHT, top: false };
+}
+
+/** A page's icon in an iPad's bar: the one it has in the app's page switcher,
+ * else its name's, a house while it has neither. */
+function pageBarIcon(page: WatchPage): string {
+  const of = (key: string) => (typeof page[key] === "string" ? (page[key] as string).trim() : "");
+  return of("switcherIcon") || of("pageTitleIcon") || "house";
 }
 
 /** Whether `page` shows its name at the top on a phone
@@ -489,7 +506,7 @@ export function watchTileHidden(
  * A page as the watch lays it out once its "hide when off" tiles that are
  * off, and its "show only when" tiles whose condition or template fails
  * (`watchTileHidden`, with the template renders in `templates`), are gone
- * (`InteractiveGrid.computeReflow`): with nothing hidden, the
+ * (`InteractiveGrid.computeReflow`, on an iPad page `padReflowPage`): with nothing hidden, the
  * page itself; else every other tile but the headers is packed again, in
  * row then column order, into the first free place at or below the top of
  * its section (the rows between the headers around it), headers keeping
@@ -508,7 +525,7 @@ export function watchTileHidden(
 export function watchReflowPage(
   page: WatchPage,
   states: Readonly<Record<string, HassEntityState>> | undefined,
-  columns = WATCH_GRID_COLUMNS,
+  columns = pageColumns(page),
   templates?: ReadonlyMap<string, WatchTemplateRender>,
   device: WatchScreen = "watch",
 ): WatchPage {
@@ -516,15 +533,29 @@ export function watchReflowPage(
   const items = watchPageTiles(page);
   const hidden = new Set(items.filter((t) => !tileDrawsOn(t, device) || (states !== undefined && watchTileHidden(t, states, templates))));
   if (hidden.size === 0) return page;
+  // An iPad page closes up lane by lane.
+  if (columns > WATCH_GRID_COLUMNS) return padReflowPage(page, hidden, columns, packedPlaces);
+  const placed = packedPlaces(items.filter((t) => !hidden.has(t)), columns, items);
+  const shown = items.filter((t) => !hidden.has(t)).map((t) => {
+    const at = placed.get(t);
+    return at === undefined ? t : { ...t, gridRow: at.row, gridCol: at.col };
+  });
+  return { ...page, items: shown };
+}
+
+/** Where the tiles of a page some of whose tiles hide are packed to: every one
+ * but the headers, in the page's order. `whole` is the page with the hidden
+ * ones: a hidden header still parts the sections. */
+function packedPlaces(shown: readonly WatchPageTile[], columns: number, whole: readonly WatchPageTile[] = shown): Map<WatchPageTile, { row: number; col: number }> {
   const isDivider = (t: WatchPageTile) => tileKind(tileEntityId(t)) === "divider";
-  const dividerRows = items.filter(isDivider).flatMap((t) => {
+  const dividerRows = whole.filter(isDivider).flatMap((t) => {
     const g = tileGeometry(t);
     return Array.from({ length: g.rowSpan }, (_, i) => g.row + i);
   }).sort((a, b) => a - b);
   const occupied = new Set<number>();
   for (const r of dividerRows) for (let c = 0; c < columns; c++) occupied.add(r * columns + c);
   const placed = new Map<WatchPageTile, { row: number; col: number }>();
-  const visible = items.filter((t) => !isDivider(t) && !hidden.has(t))
+  const visible = shown.filter((t) => !isDivider(t))
     .sort((a, b) => tileGeometry(a).row - tileGeometry(b).row || tileGeometry(a).col - tileGeometry(b).col);
   for (const tile of visible) {
     const g = tileGeometry(tile);
@@ -551,11 +582,7 @@ export function watchReflowPage(
       }
     }
   }
-  const shown = items.filter((t) => !hidden.has(t)).map((t) => {
-    const at = placed.get(t);
-    return at === undefined ? t : { ...t, gridRow: at.row, gridCol: at.col };
-  });
-  return { ...page, items: shown };
+  return placed;
 }
 
 /** The name a tile draws: its own label, else for an HTTP action or status
@@ -597,7 +624,7 @@ export function previewTileCornerRadius(
     const drawn = { width: Math.max(0, widthPt - 2 * by), height: Math.max(0, heightPt - 2 * by) };
     // On the iPhone the zoomed watch's corners (`OneLookZoom.cornerRadius`),
     // from the grid's unit.
-    if (unit !== undefined) return oneLookZoomedCornerRadius(oneLook, drawn, unit);
+    if (unit !== undefined) return oneLookZoomedCornerRadius(oneLook, drawn, unit, pageZoomCap(input.page as WatchPage));
     return oneLookCornerRadius(oneLookMetrics(oneLook), drawn);
   }
   return phoneDrawsIphoneLook(input.phone) ? phoneTileCornerRadius(widthPt, heightPt) : watchTileCornerRadius(widthPt, heightPt);
@@ -2396,8 +2423,8 @@ function templateTitleLine(tile: WatchPageTile, ink: string, zs: number, pad: nu
 /** How much bigger a template tile's text is drawn than it is fitted: on an
  * iPhone the zoom (`OneLookZoom`, `OneLookZoomedFill`), as the text is the
  * watch's at the tile's room over it; 1 on a watch. */
-function templateZoom(input: Pick<WatchPagePreviewInput, "phone">, unit: number | undefined): number {
-  return unit !== undefined && input.phone !== undefined ? oneLookZoomFactor("phone", unit) : 1;
+function templateZoom(input: Pick<WatchPagePreviewInput, "phone" | "page">, unit: number | undefined): number {
+  return unit !== undefined && input.phone !== undefined ? oneLookZoomFactor("phone", unit, pageZoomCap(input.page as WatchPage)) : 1;
 }
 
 /** Which device's fit a preview draws: the watch's, on both. */
@@ -4302,7 +4329,7 @@ export function renderWatchPagePreview(input: WatchPagePreviewInput): TemplateRe
   // in the all-on picture every tile is on, so none is hidden. A tile the
   // device does not draw is gone in both.
   const phone = input.phone !== undefined;
-  const packed = watchReflowPage(page, input.stateMode === "all-on" ? undefined : input.states, WATCH_GRID_COLUMNS, input.templates, phone ? "iphone" : "watch");
+  const packed = watchReflowPage(page, input.stateMode === "all-on" ? undefined : input.states, undefined, input.templates, phone ? "iphone" : "watch");
   const unfitted = watchPreviewLayout(packed, screen, { sideInset: watchPreviewSideInset(input), topInset: watchPreviewTopInset(input) });
   // A Fit to screen page draws as its device draws it: its rows shorter.
   const kind = phone ? "iphone" : "watch";
@@ -4323,7 +4350,7 @@ export function renderWatchPagePreview(input: WatchPagePreviewInput): TemplateRe
     ${skipped.map((placed) => renderTile(placed, input, layout.unit, layout.topInset, s))}
     ${layout.tiles.map((placed) => renderTile(placed, input, layout.unit, layout.topInset, s))}
     ${phone ? nothing : renderWatchPageIndicator(input, s)}
-    ${scrolls ? renderWatchScreenFold(screen.height * s, phone) : nothing}
+    ${scrolls ? renderWatchScreenFold(screen.height * s, phone, input.phone?.model.pad) : nothing}
   </div>`);
 }
 
@@ -4334,7 +4361,7 @@ export function renderWatchPagePreview(input: WatchPagePreviewInput): TemplateRe
 export function watchFitHeight(input: WatchPagePreviewInput, page: WatchPage): number {
   const top = page.fullScreen === true ? 0 : watchPreviewTopInset(input);
   if (input.phone === undefined) return input.screen.height - top - WATCH_FIT_BOTTOM_ROOM;
-  const dock = previewOneLook(input) === "phone" && input.phone !== undefined && phoneDrawsIphoneLook(input.phone)
+  const dock = previewOneLook(input) === "phone" && input.phone !== undefined && phoneDrawsIphoneLook(input.phone) && input.phone.model.pad !== true
     && input.pages.filter((p) => p.isHidden !== true && p.isSystemPage !== true).length >= 2;
   return input.screen.height - top - (dock ? oneLookPhoneBottomPadding(phoneTileGapOfPage(page)) : 0);
 }
@@ -4343,7 +4370,7 @@ export function watchFitHeight(input: WatchPagePreviewInput, page: WatchPage): n
  * to say. */
 export function watchFitState(input: WatchPagePreviewInput): FitState {
   const kind = input.phone === undefined ? "watch" : "iphone";
-  const packed = watchReflowPage(input.page, input.stateMode === "all-on" ? undefined : input.states, WATCH_GRID_COLUMNS, input.templates, kind);
+  const packed = watchReflowPage(input.page, input.stateMode === "all-on" ? undefined : input.states, undefined, input.templates, kind);
   const layout = watchPreviewLayout(packed, input.screen, { sideInset: watchPreviewSideInset(input), topInset: watchPreviewTopInset(input) });
   return fitState(packed, layout.unit, watchFitHeight(input, packed), fitSmallestTile(kind));
 }
@@ -4563,7 +4590,7 @@ function renderSmartPreview(given: WatchPagePreviewInput): TemplateResult {
     ${renderPreviewPageTitle(input, shown, s, layout.topInset)}
     ${layout.tiles.map(tile)}
     ${phone ? nothing : renderWatchPageIndicator(input, s)}
-    ${height > screen.height + 0.5 ? renderWatchScreenFold(screen.height * s, phone) : nothing}
+    ${height > screen.height + 0.5 ? renderWatchScreenFold(screen.height * s, phone, input.phone?.model.pad) : nothing}
   </div>`);
 }
 
@@ -4571,20 +4598,21 @@ function renderSmartPreview(given: WatchPagePreviewInput): TemplateResult {
  * iPhone's pages area ends, just above its page dots. The words that explain it
  * go outside the picture (`WATCH_SCREEN_FOLD_TEXT`), where they cover no
  * tile. */
-export function renderWatchScreenFold(top: number, phone = false): TemplateResult {
-  return html`<div class="wp-fold" style=${`top:${top}px`} title=${phone ? phoneScreenFoldText() : WATCH_SCREEN_FOLD_TEXT}></div>`;
+export function renderWatchScreenFold(top: number, phone = false, pad = false): TemplateResult {
+  return html`<div class="wp-fold" style=${`top:${top}px`} title=${phone ? phoneScreenFoldText(pad) : WATCH_SCREEN_FOLD_TEXT}></div>`;
 }
 
 export const WATCH_SCREEN_FOLD_TEXT = "The dashed line marks the end of the watch's screen. The page scrolls on below it.";
 
-/** The fold's words on an iPhone: its pages end at the page dots. */
 /** A phone frame's name for screen readers: the model it is drawn as. */
 function phoneFrameLabel(phone: PhonePagesLayout): string {
+  if (phone.model.pad === true) return "iPad";
   return isAndroidPhoneModel(phone.model) ? "Android phone" : "iPhone";
 }
 
-export function phoneScreenFoldText(): string {
-  return `The dashed line marks the end of the ${generalCopy("iPhone", "phone")}'s screen. The page scrolls on below it.`;
+/** The fold's words on an iPhone: its pages end at the page dots. */
+export function phoneScreenFoldText(pad = false): string {
+  return `The dashed line marks the end of the ${pad ? "iPad" : generalCopy("iPhone", "phone")}'s screen. The page scrolls on below it.`;
 }
 
 /** Whether the picture of a page runs past the screen, so it shows the

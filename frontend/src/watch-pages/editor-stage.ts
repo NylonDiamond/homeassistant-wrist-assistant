@@ -11,7 +11,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { HassEntityState, OwnerSummary } from "../ha-api.js";
-import { atStart, holdsKind, kindIcon } from "../page-kind.js";
+import { atStart, holdsKind, kindIcon, pageColumns } from "../page-kind.js";
 import type { WaLiveStill } from "./live/still.js";
 import { watchCameraLiveEntity, watchCameraRows, watchEditorLiveCameras } from "./camera-live.js";
 import type { WatchTemplateRender } from "./app-model.js";
@@ -20,7 +20,7 @@ import { SECTION_COLOR } from "../kinds.js";
 import { REFERENCE_CASE, caseForScreenSize } from "../renderer.js";
 import { type TestControl, testControlFor } from "../test-controls.js";
 import { uiIcon } from "../ui-icons.js";
-import { type WatchRect, type WatchResizeHandle, WATCH_EDITOR_MAX_ROWS, sameWatchId, watchTileRect } from "./edit.js";
+import { type WatchRect, type WatchResizeHandle, WATCH_EDITOR_MAX_ROWS, sameWatchId, tileRectIn } from "./edit.js";
 import {
   type PlacedWatchTile,
   type WatchPage,
@@ -78,7 +78,6 @@ import {
   PAGE_ZOOM_STEPS,
   rowsOnScreen,
   saveStageWhole,
-  stageFitZoom,
   stageGrid,
   stageRows,
   stageZoomIn,
@@ -94,7 +93,7 @@ import type { WaPageEditor } from "./page-editor.js";
 export type EditorStageHost = Pick<WaPageEditor,
   | "addTileOpen" | "asOnWatch" | "barDevicesOpen" | "barFold" | "barHost" | "barInlineNeed" | "behavior"
   | "busy" | "clickTile" | "coachDone" | "commitTestValue" | "currentPage" | "draft" | "drawnPageId" | "drawnScales" | "edit"
-  | "editableTilePage" | "editingOff" | "editingValue" | "endCoach" | "framedPageId"
+  | "editableTilePage" | "editingOff" | "editingValue" | "endCoach" | "fitZoom" | "framedPageId"
   | "gesture" | "gestures" | "goToHeadPart" | "goToTile" | "hass" | "headPartAtClick" | "helpOn" | "homeMapDoc"
   | "hoverState" | "icons" | "isPicked" | "item" | "lib" | "linkDevices" | "linkKind"
   | "levels" | "liveStates" | "memoIcons" | "movePage" | "moves" | "multiPicked" | "narrow" | "onTilePointerDown" | "openAddTile" | "pageTray"
@@ -144,7 +143,7 @@ const HANDLES: readonly WatchResizeHandle[] = ["left", "right", "top", "bottom",
  * for the top. None on a header, which is always the page's whole width. */
 function shownHandles(tile: WatchPageTile, box: { width: number; height: number }, grid: StageGrid, dragged?: WatchResizeHandle): WatchResizeHandle[] {
   if (tileKind(tileEntityId(tile)) === "divider") return [];
-  const noLeft = watchTileRect(tile).col === 0 || box.width < grid.unit * 1.6;
+  const noLeft = tileRectIn(tile, grid.columns).col === 0 || box.width < grid.unit * 1.6;
   const noTop = box.height < grid.unit * 1.6;
   // The handle being dragged stays, wherever the tile goes: it holds the
   // pointer capture, and losing it would end the drag.
@@ -502,7 +501,7 @@ export function renderStageTools(host: EditorStageHost, headers: boolean, smart:
   const sep = html`<span class="tb-sep" aria-hidden="true"></span>`;
   const scale = host.stageScale;
   const fitting = host.zoom === undefined;
-  const fit = host.stageFit.fit(stageFitZoom(host.narrow || host.stacked));
+  const fit = host.stageFit.fit(host.fitZoom);
   // The percent is of the device's own points: an iPhone is drawn at
   // `PHONE_STAGE_ZOOM` of the watch's zoom.
   const shownAs = (zoom: number): string => stageZoomLabel(phone ? zoom * PHONE_STAGE_ZOOM : zoom);
@@ -651,7 +650,7 @@ export function editStage(host: EditorStageHost, page: WatchPage, input: WatchPa
   const resize = g?.kind === "resize" ? g : undefined;
   const shown = gesturePage(g) ?? page;
   const topInset = page.fullScreen === true ? 0 : watchPreviewTopInset(input);
-  const square = stageGrid(screen.width, topInset, s, watchPreviewSideInset(input));
+  const square = stageGrid(screen.width, topInset, s, watchPreviewSideInset(input), pageColumns(page));
   const one = fitsOnScreen(page, on);
   // A Fit to screen page is edited as its device draws it. Its rows are the
   // stored page's, so they hold still under a drag and move at the drop.
@@ -733,7 +732,7 @@ function renderAddSpots(host: EditorStageHost, grid: StageGrid, spots: readonly 
 function renderEditScreen(host: EditorStageHost, page: WatchPage, input: WatchPagePreviewInput, on: WatchScreen): TemplateResult {
   const { s, screen, move, resize, shown, grid, rows, gridHeight, height, spots } = editStage(host, page, input, on);
   // The pointer arithmetic reads the grid as drawn here.
-  host.stageGeom[on] = { screen, sideInset: watchPreviewSideInset(input), topInset: watchPreviewTopInset(input), fit: grid.fit };
+  host.stageGeom[on] = { screen, sideInset: watchPreviewSideInset(input), topInset: watchPreviewTopInset(input), fit: grid.fit, columns: grid.columns };
   // The preview's own layout on the flat grid: the same side safe area and
   // unit as the watch, so each tile sits where `cellRectPx` puts its cells.
   const flat = watchPreviewLayout(shown, screen, { flat: true, sideInset: watchPreviewSideInset(input), topInset: watchPreviewTopInset(input) });
@@ -750,7 +749,7 @@ function renderEditScreen(host: EditorStageHost, page: WatchPage, input: WatchPa
   };
   // The handles are a single tile's: a pick of several is ringed, not sized.
   const selectedPlaced = selected === undefined || host.multiPicked ? undefined : layout.tiles.find((t) => sameWatchId(t.tile.id, selected));
-  const selBox = resize?.box ?? (selectedPlaced && !move ? cellRectPx(grid, drawnRect(watchTileRect(selectedPlaced.tile))) : undefined);
+  const selBox = resize?.box ?? (selectedPlaced && !move ? cellRectPx(grid, drawnRect(tileRectIn(selectedPlaced.tile, grid.columns))) : undefined);
   const back = previewFramedScreenLayers(input, shown, s, screen, host.photoUrl);
   // The tile faces fade from one look to the next (a color, a glow, a
   // state tried), but not while anything is dragged, a tile, an edge, a
@@ -767,7 +766,7 @@ function renderEditScreen(host: EditorStageHost, page: WatchPage, input: WatchPa
   if (move) host.gestures.carried = carriedTile(host, move, page, input, layout.unit, grid);
   // The grid's cells show only while a tile is moved or resized.
   return renderPreviewFrame(input, s, html`<div class="wp-screen pe-screen ${move || resize ? "moving" : ""} ${still ? "pe-fades" : ""} ${glides ? "pe-glide" : ""}" tabindex="-1" role="group"
-    data-screen=${on} aria-label=${`${phone ? platformNounTitle(host.phonePlatform) : "Watch"} layout of ${watchPageName(page)}`}
+    data-screen=${on} aria-label=${`${phone ? (input.phone?.model.pad === true ? "iPad" : platformNounTitle(host.phonePlatform)) : "Watch"} layout of ${watchPageName(page)}`}
     style=${`width:${width}px;height:${height}px;background:${back.background}`}
     @click=${() => host.selectTile(undefined)}>
     ${back.layers}
@@ -775,7 +774,7 @@ function renderEditScreen(host: EditorStageHost, page: WatchPage, input: WatchPa
     ${renderPreviewPageTitle(input, shown, s, layout.topInset)}
     <svg class="pe-cells" width=${width} height=${gridHeight} viewBox=${`0 0 ${width} ${gridHeight}`}
       style=${`top:${grid.top}px`} aria-hidden="true"><path d=${cellsPath(grid, rows, 3 * s)} /></svg>
-    ${height > screen.height * s + 0.5 ? renderWatchScreenFold(screen.height * s, phone) : nothing}
+    ${height > screen.height * s + 0.5 ? renderWatchScreenFold(screen.height * s, phone, input.phone?.model.pad) : nothing}
     ${renderAddSpots(host, grid, spots)}
     ${renderCloseSpots(host, grid, page)}
     ${renderGhosts(host, move, resize, shown, grid, input, layout.unit)}
@@ -795,7 +794,7 @@ function renderStageTile(host: EditorStageHost, placed: PlacedWatchTile, input: 
   const id = tileIdOf(tile);
   // The flat layout puts a tile where `cellRectPx` does; one stored past
   // the last row is drawn pulled up and cut, as the phone's editor does.
-  const stored = watchTileRect(tile);
+  const stored = tileRectIn(tile, grid.columns);
   const drawn = drawnRect(stored);
   // The tile whose edge is pulled is drawn with that edge at the pointer.
   const pulled = resize !== undefined && sameWatchId(id, resize.tileId) ? resize.box : undefined;
@@ -894,7 +893,7 @@ function renderGhosts(host: EditorStageHost, move: MoveGesture | undefined, resi
   return ids.length === 0 ? nothing : html`${ids.map((id) => {
     const tile = host.tileOn(shown, id);
     if (tile === undefined) return nothing;
-    const box = cellRectPx(grid, drawnRect(watchTileRect(tile)));
+    const box = cellRectPx(grid, drawnRect(tileRectIn(tile, grid.columns)));
     const radius = previewTileCornerRadius(input, box.width / grid.scale, box.height / grid.scale, undefined, unit) * grid.scale;
     return html`<div class="pe-ghost" data-ghost-tile=${id} aria-hidden="true"
       style=${`left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;border-radius:${radius}px`}></div>`;

@@ -6,7 +6,7 @@
 // Add a tile, Delete and the page bar all move tiles through here, so the
 // panel has one set of rules, the iPhone editor's.
 
-import { type PageKind, drawnAs } from "../page-kind.js";
+import { type PageKind, drawnAs, pageColumns } from "../page-kind.js";
 import { type WatchEditOptions, WATCH_EDITOR_MAX_ROWS, sameWatchId, setWatchTilePlaces, watchPageWithPlaces, watchTileMoveIds } from "./edit.js";
 import { DESIGNER_KIND } from "./designer-budget.js";
 import { liveTileFaceIn } from "./live-home.js";
@@ -22,13 +22,9 @@ import {
   type MoveSide,
   type MoveTile,
   type PageMove,
-  closeGap,
-  makeItScroll,
-  movePage,
   pageAfter,
-  pageBlanks,
-  pageGaps,
 } from "./page-moves.js";
+import { type GridMovePage, closeGap, makeItScroll, movePage, pageBlanks, pageGaps } from "./pad-moves.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, WATCH_GRID_COLUMNS, WATCH_GRID_SPACING, tileEntityId, tileGeometry, tileKind, watchPageTiles, watchPagesOf } from "./model.js";
 import { setWatchPageFitToScreen } from "./page-settings-model.js";
 import { resolvePageStyles, resolveTileStyles, shownDocument } from "./page-styles.js";
@@ -46,7 +42,8 @@ export function moveIdOf(id: string): string {
 export function pageScreenRows(input: Pick<WatchPagePreviewInput, "screen" | "pages" | "page" | "phone" | "behavior" | "appVersion">, page: WatchPage): number {
   const whole = { ...input, page };
   const side = watchPreviewSideInset(whole);
-  const unit = (Math.max(1, input.screen.width - side * 2) - (WATCH_GRID_COLUMNS - 1) * WATCH_GRID_SPACING) / WATCH_GRID_COLUMNS;
+  const columns = pageColumns(page);
+  const unit = (Math.max(1, input.screen.width - side * 2) - (columns - 1) * WATCH_GRID_SPACING) / columns;
   return Math.max(1, Math.floor((watchFitHeight(whole, page) + WATCH_GRID_SPACING) / (unit + WATCH_GRID_SPACING)));
 }
 
@@ -68,10 +65,11 @@ function traitsOf(tile: WatchPageTile, id: string, states: Readonly<Record<strin
 }
 
 /** The page as the rules read it. `rows` is `pageScreenRows`. */
-export function movePageOf(page: WatchPage, kind: PageKind, rows: number, states?: Readonly<Record<string, HassEntityState>>): MovePage {
+export function movePageOf(page: WatchPage, kind: PageKind, rows: number, states?: Readonly<Record<string, HassEntityState>>): GridMovePage {
   const ids = watchTileMoveIds(page);
   const tiles: MoveTile[] = watchPageTiles(resolvePageStyles(page)).map((tile, index) => ({ ...traitsOf(tile, ids[index]!, states), ...tileGeometry(tile) }));
-  return { device: drawnAs(kind), rows, one: fitsOnScreen(page, kind), tiles };
+  const columns = pageColumns(page);
+  return { device: drawnAs(kind), rows, one: fitsOnScreen(page, kind), ...(columns === WATCH_GRID_COLUMNS ? {} : { columns }), tiles };
 }
 
 /** Whether a move leaves the page another than it was. */
@@ -380,12 +378,12 @@ export function addWords(result: MoveResult | undefined): string {
 }
 
 /** The words beside the pointer while an edge or the corner is pulled. */
-export function pullWords(planned: PlannedMove, on: MovePage, id: string, side: MoveSide): string {
+export function pullWords(planned: PlannedMove, on: GridMovePage, id: string, side: MoveSide): string {
   if (planned.result.full === "screen") return "This screen is full";
   const at = planned.result.places[id] ?? on.tiles.find((t) => t.id === id);
   if (at === undefined) return "";
   if (side === "corner") return `${at.colSpan} wide, ${at.rowSpan} tall`;
-  return side === "left" || side === "right" ? `${at.colSpan} of ${WATCH_GRID_COLUMNS}` : `${at.rowSpan} tall`;
+  return side === "left" || side === "right" ? `${at.colSpan} of ${on.columns ?? WATCH_GRID_COLUMNS}` : `${at.rowSpan} tall`;
 }
 
 /** The arrow keys' directions. */

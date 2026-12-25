@@ -7,10 +7,12 @@
 // lay on each other before the merge are left as they were, and a page with
 // nothing new on top of anything keeps its very object.
 
-import { watchTileRect } from "./edit.js";
+import { pageColumns } from "../page-kind.js";
+import { tileRectIn } from "./edit.js";
 import { WATCH_PAGES_PLACE_KEYS } from "./merge.js";
 import { type JsonObject, type WatchPage, type WatchPagesDocument, isJsonObject, isSmartWatchPage, watchPageId, watchPageTiles, watchPagesOf } from "./model.js";
-import { type MoveDevice, type MoveTile, settlePage } from "./page-moves.js";
+import { settlePage } from "./pad-moves.js";
+import type { MoveDevice, MoveTile } from "./page-moves.js";
 
 /** The tiles as the moving rules know them, in the page's order. One with no
  * id gets one made of its place in the list. */
@@ -19,7 +21,7 @@ function moveTiles(page: WatchPage | undefined): MoveTile[] {
   return watchPageTiles(page).map((tile, i) => {
     const entity = typeof tile.entityId === "string" ? tile.entityId : "";
     const group = typeof tile.groupId === "string" && tile.groupId !== "" ? { group: tile.groupId.toUpperCase() } : {};
-    return { id: typeof tile.id === "string" && tile.id !== "" ? tile.id : `#${i}`, kind: entity.split(".")[0]!, ...group, ...watchTileRect(tile) };
+    return { id: typeof tile.id === "string" && tile.id !== "" ? tile.id : `#${i}`, kind: entity.split(".")[0]!, ...group, ...tileRectIn(tile, pageColumns(page)) };
   });
 }
 
@@ -41,7 +43,7 @@ function settled(page: WatchPage, first: readonly string[], was: readonly MoveTi
   const tiles = moveTiles(page);
   // The page scrolls here: a page kept on one screen is drawn to fit, and the
   // editor makes room on it at its next move.
-  const result = settlePage({ device, rows: 0, one: false, tiles }, first, was);
+  const result = settlePage({ device, rows: 0, one: false, columns: pageColumns(page), tiles }, first, was);
   if (result.changed.length === 0) return page;
   const moved = new Set(result.changed);
   const items = (page.items as unknown[]).slice();

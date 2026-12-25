@@ -18,7 +18,8 @@
 
 import { html, nothing, type TemplateResult } from "lit";
 import { uiIcon } from "../ui-icons.js";
-import { type WatchRect, type WatchResizeHandle, WATCH_EDITOR_MAX_ROWS, sameWatchId, watchTileRect } from "./edit.js";
+import { pageColumns } from "../page-kind.js";
+import { type WatchRect, type WatchResizeHandle, WATCH_EDITOR_MAX_ROWS, sameWatchId, tileRectIn } from "./edit.js";
 import { type WatchPage, type WatchPageTile, type WatchScreen, watchPageId, watchPageTiles } from "./model.js";
 import { type PartDrag, renderCarry } from "./arrange-drag.js";
 import { arrangeFrame, arrangeResizeNote } from "./arrange-model.js";
@@ -180,7 +181,7 @@ export class EditorGestures {
     if (rect.width <= 0 || page === undefined || geom === undefined) return undefined;
     const scale = rect.width / geom.screen.width;
     const topInset = page.fullScreen === true ? 0 : geom.topInset;
-    return { grid: withFitRows(stageGrid(geom.screen.width, topInset, scale, geom.sideInset), geom.fit), rect };
+    return { grid: withFitRows(stageGrid(geom.screen.width, topInset, scale, geom.sideInset, geom.columns), geom.fit), rect };
   }
 
   private armWindow(): void {
@@ -272,7 +273,7 @@ export class EditorGestures {
       clientY: e.clientY,
       started: false,
       grab: { x: e.clientX - box.left, y: e.clientY - box.top },
-      rect: watchTileRect(tile),
+      rect: tileRectIn(tile, pageColumns(page)),
       ids: group ? this.host.pickedIds(page) : [tileId],
       keepSizes: e.altKey,
       words: "",
@@ -328,7 +329,7 @@ export class EditorGestures {
     if (tile === undefined || landing === undefined) return false;
     g.tileId = id;
     g.ids = [id];
-    g.rect = watchTileRect(landing.tile);
+    g.rect = tileRectIn(landing.tile, pageColumns(this.host.currentPage()));
     adding.tile = tile;
     adding.face = landing.tile;
     const screen = this.host.screenEl();
@@ -387,7 +388,7 @@ export class EditorGestures {
     const screen = this.host.screenEl();
     const measured = screen ? this.measuredGrid(screen, this.host.linkKind) : undefined;
     if (draft === undefined || page === undefined || tileId === undefined || tile === undefined || measured === undefined) return;
-    const startRect = watchTileRect(tile);
+    const startRect = tileRectIn(tile, pageColumns(page));
     const box = cellRectPx(measured.grid, startRect);
     const local = { x: e.clientX - measured.rect.left, y: e.clientY - measured.rect.top };
     this.host.gesture = {

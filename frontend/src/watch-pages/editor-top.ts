@@ -67,6 +67,8 @@ const CARD_THUMB_W = 76;
 /** What the iPhone's picture is: its pages screen, at the size every
  * iPhone is drawn at, since the phone does not report its screen. */
 export const PHONE_FRAME_TEXT = `The iPhone's pages screen. ${PHONE_SIZE_TEXT}`;
+/** The iPad's: its own size where it has said it. */
+export const PAD_FRAME_TEXT = "The iPad's pages screen, on its side.";
 /** The same for an Android phone's pages screen. */
 export const ANDROID_PHONE_FRAME_TEXT = `The phone's pages screen. ${ANDROID_PHONE_SIZE_TEXT}`;
 
@@ -343,8 +345,9 @@ function pageFacts(host: EditorTopHost, page: WatchPage, owner: OwnerSummary | u
     ?? [plural(watchPageTiles(page).length, "tile", "tiles"), plural(watchPageExtent(page), "row", "rows")];
   facts.push(phoneLayout === undefined ? watchCase.label : phoneLayout.model.label);
   const androidPhone = phoneLayout !== undefined && isAndroidPhoneModel(phoneLayout.model);
-  if (isHiddenWatchPage(page)) facts.push(phone ? (androidPhone ? "hidden on the phone" : "hidden on the iPhone") : "hidden on the watch");
-  const title = phone ? (androidPhone ? ANDROID_PHONE_FRAME_TEXT : PHONE_FRAME_TEXT) : found === undefined ? `${watchCase.label}, this watch's size is not known` : facts.join(" · ");
+  const pad = phoneLayout?.model.pad === true;
+  if (isHiddenWatchPage(page)) facts.push(phone ? (androidPhone ? "hidden on the phone" : pad ? "hidden on the iPad" : "hidden on the iPhone") : "hidden on the watch");
+  const title = phone ? (androidPhone ? ANDROID_PHONE_FRAME_TEXT : pad ? PAD_FRAME_TEXT : PHONE_FRAME_TEXT) : found === undefined ? `${watchCase.label}, this watch's size is not known` : facts.join(" · ");
   return { ...(owner === undefined ? {} : { device: watchName(owner, host.watches) }), facts, title };
 }
 

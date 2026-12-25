@@ -56,7 +56,8 @@
 // Plan: app repo docs/pages_in_home_assistant_step3.md, and
 // docs/one_library_plan_2026-10.md, step 3.
 
-import { type PageKind, atStart, drawnAs, holdsKind, ipadPagesHere, ownPageKind } from "../page-kind.js";
+import { type PageKind, atStart, drawnAs, holdsKind, ipadPagesHere, ownPageKind, pageColumns } from "../page-kind.js";
+import { padDrawnSize, padModel } from "../pad-frame.js";
 import { newPageOfKind } from "./new-page-sheet.js";
 import type { DesignerStartWith } from "./designer-start.js";
 import { fitFolds, foldSwatch } from "./fit-folds.js";
@@ -129,7 +130,7 @@ import {
   watchPageCopy,
   sameWatchId,
   setWatchPageName,
-  watchTileRect,
+  tileRectIn,
 } from "./edit.js";
 import { registerWatchPagesDrafts } from "./hook.js";
 import {
@@ -142,7 +143,6 @@ import {
 } from "./kept.js";
 import {
   type PlacedWatchTile,
-  WATCH_GRID_COLUMNS,
   type WatchPage,
   type WatchPageTile,
   type WatchPagesDocument,
@@ -185,17 +185,18 @@ import { watchAddThemeOf, watchKindColor } from "./tile-new.js";
 import { phonePageShowsTitle, watchPreviewLayout, watchPreviewSideInset, watchPreviewTopInset } from "./preview.js";
 import { WATCH_BEZEL_RATIO, WATCH_CROWN_RATIO, WATCH_RIM_RATIO } from "../watch-frame.js";
 import {
+  type PhonePagesLayout,
   PHONE_BEZEL_RATIO,
   PHONE_RIM_RATIO,
   PHONE_STAGE_ZOOM,
-  type PhonePagesLayout,
+  PhoneModel,
+  phoneDrawsLight,
   phoneModelForScreenSize,
   phonePageLookOf,
   phonePagesDotsOf,
-  phoneDrawsLight,
   phonePagesLayout,
-  phoneTopRowTakesRoom,
   phonePagesScreen,
+  phoneTopRowTakesRoom,
 } from "../phone-frame.js";
 import { watchCommandError } from "./save-note.js";
 import {
@@ -304,6 +305,8 @@ const SCRUB_HELD_KEYS: ReadonlySet<string> = new Set(["Escape", "Delete", "Backs
  * stage down to here: stacked, a click on a tile opened settings out of
  * sight below it (the judges of 2026-12-17, at a 1100px window). */
 const PE_STACK_WIDTH = 800;
+/** What stands beside an iPad on a stacked stage. */
+const PAD_STACK_AIR = 56;
 /** From this width up to the wide look (2000px) the tile's settings take
  * half the editor (Jesse's pick B, 2026-12-20), and the stage keeps at
  * least `PE_ROOMY_STAGE_MIN`. The dragged width has its own key, since a
@@ -356,7 +359,7 @@ export { pageDevicesText };
 /** The page's tiles in reading order: by row, then by column. */
 function tilesInReadingOrder(page: WatchPage): WatchPageTile[] {
   return watchPageTiles(page)
-    .map((tile, index) => ({ tile, index, rect: watchTileRect(tile) }))
+    .map((tile, index) => ({ tile, index, rect: tileRectIn(tile, pageColumns(page)) }))
     .sort((a, b) => a.rect.row - b.rect.row || a.rect.col - b.rect.col || a.index - b.index)
     .map((t) => t.tile);
 }
@@ -729,7 +732,7 @@ export class WaPageEditor extends LitElement {
    * screen in points, its side room (the watch's side safe area, none on an
    * iPhone) and its room above on a page that is not full screen (the
    * watch's 34 for its clock, the iPhone's 4). */
-  stageGeom: Partial<Record<WatchScreen, { screen: { width: number; height: number }; sideInset: number; topInset: number; fit: FitRows | undefined }>> = {};
+  stageGeom: Partial<Record<WatchScreen, { screen: { width: number; height: number }; sideInset: number; topInset: number; fit: FitRows | undefined; columns?: number }>> = {};
   /** The page the stage drew last, so its tiles do not glide on the draw that
    * opens another. */
   drawnPageId?: string;
@@ -2209,6 +2212,12 @@ export class WaPageEditor extends LitElement {
     return drawnAs(this.previewKind) === "iphone";
   }
 
+  /** The page is an iPad's: a wide picture, beside which the settings keep one
+   * column. */
+  private get onPad(): boolean {
+    return this.previewKind === "ipad";
+  }
+
   /** The shown device, for the lines that name it. */
   private get device(): SettingDevice {
     return this.onPhone ? "iphone" : "watch";
@@ -2525,7 +2534,7 @@ export class WaPageEditor extends LitElement {
    * tiles are edited: the tile's settings take half of it, so the tile to
    * drag on stands beside what it does and how it looks, or over them. */
   private get roomyLook(): boolean {
-    if (this.stacked || this.splitLook || this.hostWidth < PE_ROOMY_WIDTH) return false;
+    if (this.stacked || this.splitLook || this.onPad || this.hostWidth < PE_ROOMY_WIDTH) return false;
     const page = this.currentPage();
     return page !== undefined && (this.editableTilePage(page) || isSmartWatchPage(page));
   }
@@ -2729,7 +2738,7 @@ export class WaPageEditor extends LitElement {
     const visible = document === undefined ? 0
       : watchPagesOf(this.contextPages(document)).filter((p) => p.isHidden !== true && p.isSystemPage !== true).length;
     const look = phonePageLookOf(this.behavior);
-    return phonePagesLayout(phoneModelForScreenSize(shown?.screen_size, shown?.platform), {
+    return phonePagesLayout(this.onPad ? padModel(shown?.screen_size) : phoneModelForScreenSize(shown?.screen_size, shown?.platform), {
       look, light: phoneDrawsLight(this.hass),
       // Before a draft, the phone's own defaults.
       ...(document === undefined ? {} : { dots: phonePagesDotsOf(this.behavior, visible, look) }),
@@ -2820,7 +2829,7 @@ export class WaPageEditor extends LitElement {
     if (this.stacked) return "";
     if (this.splitLook) {
       const { min, max } = this.wideInspectorLimits;
-      const width = Math.min(max, Math.max(min, this.wideInspectorWidth ?? Math.round(this.hostWidth * 0.5)));
+      const width = Math.min(max, Math.max(min, this.wideInspectorWidth ?? Math.round(this.hostWidth * (this.onPad ? 0.42 : 0.5))));
       // Grow the controls on 4K displays while keeping both columns usable.
       const scale = Math.min(1.36, Math.max(1, width / 1200));
       return `--pe-insp-col:${width}px;--pe-inspector-scale:${scale}`;
@@ -2888,7 +2897,20 @@ export class WaPageEditor extends LitElement {
   /** The stage's scale now: as stepped, else the fit, which fills the
    * stage (`stageDrawing`). */
   get stageScale(): number {
-    return this.zoom ?? this.stageFit.fit(stageFitZoom(this.narrow || this.stacked));
+    return this.zoom ?? this.stageFit.fit(this.fitZoom);
+  }
+
+  /** What Fit asks for. An iPad under a phone's width of stage would run off it
+   * at a phone's zoom, so there it is as wide as the stage. */
+  get fitZoom(): number {
+    const base = stageFitZoom(this.narrow || this.stacked);
+    if (!this.onPad || !this.stacked || this.hostWidth <= 0) return base;
+    return Math.min(base, Math.floor(((this.hostWidth - PAD_STACK_AIR) / padDrawnSize(this.padSize()).width) * 100) / 100);
+  }
+
+  /** The iPad the page is drawn on. */
+  private padSize(): PhoneModel {
+    return padModel(this.pictureOwnerOf(this.previewKind)?.screen_size);
   }
 
   /** A zoom step, or undefined for Fit. Kept while the editor is open only. */
@@ -2946,6 +2968,9 @@ export class WaPageEditor extends LitElement {
     // device stays centered.
     const fixedWidth = 16 + SCREEN_END_ROOM * 2;
     const fixedHeight = STAGE_LINES_ROOM;
+    if (this.onPad) {
+      return { ...padDrawnSize(this.padSize()), fixedWidth: fixedWidth + 6, fixedHeight, max: STAGE_FILL_MAX / PHONE_STAGE_ZOOM };
+    }
     if (this.onPhone) {
       const model = phoneModelForScreenSize(owner?.screen_size, owner?.platform);
       const grow = (1 + 2 * (PHONE_BEZEL_RATIO + PHONE_RIM_RATIO)) * PHONE_STAGE_ZOOM;
@@ -3279,7 +3304,7 @@ export class WaPageEditor extends LitElement {
     if (!this.editableTilePage(page)) return nothing;
     // While an edge is pulled, the size it asks for.
     const shown = gesturePage(this.gesture) ?? page;
-    const places = ids.flatMap((id) => { const tile = this.tileOn(shown, id); return tile === undefined ? [] : [watchTileRect(tile)]; });
+    const places = ids.flatMap((id) => { const tile = this.tileOn(shown, id); return tile === undefined ? [] : [tileRectIn(tile, pageColumns(page))]; });
     const first = places[0];
     if (first === undefined) return nothing;
     const headers = ids.every((id) => tileKind(tileEntityId(this.tileOn(page, id) ?? {} as WatchPageTile)) === "divider");
@@ -3300,7 +3325,7 @@ export class WaPageEditor extends LitElement {
           @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
         <button type="button" aria-label=${`${label} more`} title=${`${label} more`} ?disabled=${off || this.busy || same === most} @click=${() => to(1, true)}>${uiIcon("plus")}</button></div>`;
     };
-    return html`<div class="pe-size" role="group" aria-label="Size">${number("Width", "colSpan", WATCH_GRID_COLUMNS, headers)}${number("Height", "rowSpan", TILE_MOST_ROWS, false)}</div>`;
+    return html`<div class="pe-size" role="group" aria-label="Size">${number("Width", "colSpan", pageColumns(page), headers)}${number("Height", "rowSpan", TILE_MOST_ROWS, false)}</div>`;
   }
 
   /** On each device, in the page's card under its name: each device that

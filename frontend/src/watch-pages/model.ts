@@ -956,13 +956,13 @@ export interface WatchPageLayoutOptions {
  * Every tile of a page placed in points on a screen of `screen` points, by
  * the watch's own arithmetic (`GridLayout` in the app's `InteractiveGrid`).
  *
- * The screen's width is cut into 12 square units with 2 points between them
- * and no margin at the edges. A tile spans whole units and the gaps inside
- * it. Header rows are pulled up: everything below the first header moves up
+ * The screen's width is cut into 12 square units (as many as an iPad page has
+ * columns) with 2 points between them and no margin at the edges. A tile spans
+ * whole units and the gaps inside it. Header rows are pulled up: everything below the first header moves up
  * by 0.6 of a unit and by 0.4 more for each later one, and a header moves up
  * with the headers at its own row too. A tile that hides itself when off is
  * drawn where it is stored; the watch closes such gaps, the editor does not.
- * With `flat`, nothing is pulled up.
+ * With `flat`, and on an iPad page, nothing is pulled up.
  */
 export function watchPageLayout(
   page: WatchPage,
@@ -970,12 +970,13 @@ export function watchPageLayout(
   options?: WatchPageLayoutOptions,
 ): WatchPageLayout {
   const spacing = WATCH_GRID_SPACING;
-  const unit = (screen.width - (WATCH_GRID_COLUMNS - 1) * spacing) / WATCH_GRID_COLUMNS;
+  const columns = pageColumns(page);
+  const unit = (screen.width - (columns - 1) * spacing) / columns;
   const step = unit + spacing;
   const items = watchPageTiles(page);
   const geometry = items.map(tileGeometry);
   const isDivider = items.map((t) => tileKind(tileEntityId(t)) === "divider");
-  const headerRows = options?.flat === true
+  const headerRows = options?.flat === true || columns !== PHONE_COLUMNS
     ? []
     : [...new Set(geometry.filter((_, i) => isDivider[i]).map((g) => g.row))].sort((a, b) => a - b);
   const shift = (count: number) => (count === 0 ? 0 : unit * 0.6 + (count - 1) * unit * 0.4);
