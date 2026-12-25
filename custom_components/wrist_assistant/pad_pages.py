@@ -6,6 +6,9 @@
 the app's own (``Shared/Pad/PadTurn.swift``) and is never stored; a copy is
 made once and then changed by hand, so this one only has to be tidy.
 
+:func:`beside` puts the tiles of two or three iPhone pages in the columns of
+one iPad page.
+
 :func:`is_ipad` and the ones after it read the secret store's entries: what a
 device is, and which devices are one person's.
 
@@ -14,8 +17,9 @@ Pure, with no Home Assistant import.
 
 from __future__ import annotations
 
+import copy
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from itertools import pairwise
 from typing import Any
 
@@ -116,6 +120,48 @@ def narrow(tiles: Sequence[Place]) -> list[dict[str, int]]:
 
     lay(given, 0, _COLUMNS, 0)
     return out
+
+
+# ── two or three pages beside each other ─────────────────────────────────
+
+
+def beside(pages: Sequence[tuple[str, Sequence[dict[str, Any]]]], new_id: Callable[[], str]) -> list[dict[str, Any]]:
+    """The tiles of ``pages``, each a name and tiles in their places on 12
+    columns, as the columns of an iPad's page, in reading order: three of 12, or
+    two of 18. Over each stands its page's name. No tile gets higher or lower,
+    so the page is as long as its longest column."""
+    width = _COLUMNS // len(pages)
+    out: list[dict[str, Any]] = []
+    for at, (name, tiles) in enumerate(pages):
+        left = at * width
+        out.append({**_heading(name, new_id), "gridCol": left, "gridRow": 0, "colSpan": width, "rowSpan": 1})
+        for tile in tiles:
+            start, end = (
+                math.floor(edge * width / _PHONE_COLUMNS + 0.5)
+                for edge in (tile["gridCol"], tile["gridCol"] + tile["colSpan"])
+            )
+            out.append({**tile, "gridCol": left + start, "colSpan": end - start, "gridRow": tile["gridRow"] + 1})
+    out.sort(key=lambda tile: (tile["gridRow"], tile["gridCol"]))
+    return out
+
+
+def _heading(name: str, new_id: Callable[[], str]) -> dict[str, Any]:
+    """A heading as the ready-made pages have (``live_page_maker.Maker.head``),
+    which does not say how many are on."""
+    from .live_tiles import FACES, ID_PREFIX, live_fields
+    from .starter_page import _TILE_KEYS
+
+    entity_id = f"{ID_PREFIX}{new_id()}"
+    tile = {
+        **copy.deepcopy(_TILE_KEYS),
+        "id": new_id(),
+        "entityId": entity_id,
+        "customLabel": name,
+        "icon": FACES["head"]["icon"],
+        "color": FACES["head"]["color"].upper(),
+        **live_fields("head", {"id": entity_id}, None, {"count": False}),
+    }
+    return {key: tile[key] for key in sorted(tile)}
 
 
 # ── what a device is, and whose ──────────────────────────────────────────

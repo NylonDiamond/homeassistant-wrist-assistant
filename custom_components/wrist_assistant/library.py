@@ -3309,6 +3309,117 @@ def copy_page(
     return _with_copy(library, page, device_kind, [])
 
 
+# What a page holds one of each: the tiles about the whole house, and a floor's
+# map (``ONCE_KINDS`` in the panel's ``tile-new.ts``).
+_ONCE_KINDS = frozenset({"house", "home_map"})
+
+
+def join_pages(
+    library: Mapping[str, Any],
+    item_ids: Sequence[str],
+    name: str | None = None,
+    page_id: str | None = None,
+) -> KindCopy:
+    """One new iPad page made of two or three pages, each a column with its
+    name over it (:func:`pad_pages.beside`), in the order given. Like
+    :func:`copy_to_kind`'s, it is on no device yet and never follows them.
+
+    * Its own keys, as its background and its theme, are the first page's.
+      Looks a page has for several tiles are written on them, since a page has
+      one set of those.
+    * It lacks what a copy lacks, a tile that opens one of the joined pages,
+      and a whole house tile or a floor's map that a page before it has. All
+      are named in ``left_out``.
+
+    ``page_id`` is the new page's, else a new one. ``not_found`` for a page
+    the library does not hold, ``wrong_kind`` for an iPad's own page, which is
+    three columns already, and ``invalid`` for another number of pages, one
+    page twice, a page that makes its own tiles, a page id the family has and
+    an empty ``name``."""
+    if page_id is not None and _key(page_id) in _page_index(library, IPAD_KIND):
+        raise LibraryError("invalid", f"the library already holds page {page_id}")
+    page, left_out = _joined(library, item_ids, name)
+    page["id"] = page_id or new_item_id()
+    return _with_copy(library, page, IPAD_KIND, left_out)
+
+
+def joined_left_out(library: Mapping[str, Any], item_ids: Sequence[str]) -> list[dict[str, str]]:
+    """What :func:`join_pages` leaves out of these pages, for an ask that is
+    sent again."""
+    return _joined(library, item_ids, None)[1]
+
+
+def _joined(
+    library: Mapping[str, Any], item_ids: Sequence[str], name: str | None
+) -> tuple[dict[str, Any], list[dict[str, str]]]:
+    from .pad_pages import beside
+
+    stored = [_stored_id(library, "pages", item_id) for item_id in item_ids]
+    if len(stored) not in (2, 3) or len(set(stored)) != len(stored):
+        raise LibraryError("invalid", "an iPad page is made of two or three different pages")
+    joined = {_key(page_id_of_item(library, item_id)) for item_id in stored}
+    left_out: list[dict[str, str]] = []
+    columns: list[tuple[str, list[dict[str, Any]]]] = []
+    groups: list[Any] = []
+    once: set[str] = set()
+    for item_id in stored:
+        page = library["pages"][item_id]
+        title = str(page.get("name") or "Page")
+        if device_kind_of_item(library, item_id) == IPAD_KIND:
+            raise LibraryError("wrong_kind", f"{title} is an iPad page already")
+        if page.get("dynamicConfig") is not None:
+            raise LibraryError("invalid", f"{title} makes its own tiles, so it cannot be joined")
+        tiles, lacks = copied_tiles(library, item_id, IPAD_KIND)
+        left_out += lacks
+        kept = []
+        for tile in copy.deepcopy(tiles):
+            kind, _dot, target = str(tile.get("entityId")).partition(".")
+            if kind in _PAGE_TILE_KINDS and _key(target) in joined:
+                left_out.append({"name": _tile_name(tile), "reason": "The page it opens is on this one"})
+                continue
+            if kind in _ONCE_KINDS:
+                if tile["entityId"].upper() in once:
+                    left_out.append({"name": _tile_name(tile), "reason": "It is on this page already"})
+                    continue
+                once.add(tile["entityId"].upper())
+            drop_page(tile, joined)
+            kept.append(tile)
+        page = {**page, "items": _laid_out(kept, page, IPHONE_KIND)}
+        page = _with_own_groups(resolve_page(page), groups)
+        groups += page.get("groups") or []
+        columns.append((title, [_with_place(tile) for tile in page["items"]]))
+    first = resolve_page({**library["pages"][stored[0]], "items": []})
+    page = {
+        key: value for key, value in first.items() if key not in ("mapPage", "slideRightAway", "watchFitToScreen")
+    }
+    page = _with_new_tile_ids({**page, "items": beside(columns, new_item_id)})
+    page.update(groups=groups, name=first["name"] if name is None else _check_name(name))
+    return with_key(page, "fitToScreen", True), left_out
+
+
+def _with_own_groups(page: dict[str, Any], taken: Sequence[Any]) -> dict[str, Any]:
+    """``page`` with a new id for each group that has the id of one in
+    ``taken``, as a copied page's have: two pages' tiles are never one group."""
+    ids = {_key(group.get("id")) for group in taken if isinstance(group, dict)}
+    renamed = {
+        _key(group["id"]): new_item_id()
+        for group in page.get("groups") or []
+        if isinstance(group, dict) and _key(group.get("id")) in ids - {None}
+    }
+    if not renamed:
+        return page
+
+    def own(held: Any, key: str) -> Any:
+        new = renamed.get(_key(held.get(key))) if isinstance(held, dict) else None
+        return {**held, key: new} if new is not None else held
+
+    return {
+        **page,
+        "groups": [own(group, "id") for group in page["groups"]],
+        "items": [own(tile, "groupId") for tile in page["items"]],
+    }
+
+
 def _with_copy(
     library: Mapping[str, Any],
     page: dict[str, Any],
@@ -3424,7 +3535,14 @@ def _filled(page: dict[str, Any]) -> dict[str, Any]:
     if page.get("mapPage") is True:
         whole = {"col": 0, "row": 0, "colSpan": PAD_COLUMNS, "rowSpan": _PAD_ROWS}
         return {**page, "items": [_set_geometry(tile, whole) for tile in items[:1]] + items[1:]}
-    return {**page, "items": pad_items(items)}
+    return {**page, "items": pad_items([_with_place(tile) for tile in items])}
+
+
+def _with_place(tile: Mapping[str, Any]) -> dict[str, Any]:
+    """The tile with its whole place in it: one may leave out what the app
+    then takes for it (:data:`_GRID_DEFAULTS`)."""
+    place = _tile_geometry(tile)
+    return {**tile, **{field: place[name] for name, field in _GRID_FIELDS}}
 
 
 def _page_for_owner(

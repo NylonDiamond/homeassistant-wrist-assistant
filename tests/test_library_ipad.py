@@ -34,6 +34,7 @@ from test_library_page_kinds import (
 )
 
 pads = _load("pad_pages")
+_load("starter_page")
 
 PAD = "ipad-1"
 WALL = "CCCCCCCC-0000-4000-8000-000000000001"
@@ -326,3 +327,119 @@ def test_status_pages_have_no_kind(home) -> None:
     assert lib.pick_page(home, PAD, "status_pages", DOORS, True, device_kind="ipad").touched == {
         PAD: ["status_pages"]
     }
+
+
+# ── pages beside each other ──────────────────────────────────────────────
+
+G1 = "EEEEEEEE-0000-4000-8000-000000000001"
+
+
+def _joinable(*more: dict) -> dict:
+    """Two iPhone pages, whatever each holds, and those of ``home``."""
+    library = _both()
+    for page in more:
+        library = _made(library, page, "iphone")
+    return library
+
+
+def _places(page: dict) -> dict[str, tuple[int, ...]]:
+    return {
+        tile.get("customLabel") or tile["entityId"]: tuple(
+            tile[key] for key in ("gridCol", "gridRow", "colSpan", "rowSpan")
+        )
+        for tile in page["items"]
+    }
+
+
+A, B, C = (f"FFFFFFFF-0000-4000-8000-00000000000{n}" for n in "ABC")
+
+
+def test_three_pages_are_the_columns_of_one() -> None:
+    library = _joinable(
+        _page(A, _tile("T1", "light.a", 0, 0, 6, 4), _tile("T2", "light.b", 6, 0, 6, 4), name="One", backgroundColor="#111111"),
+        _page(B, _tile("T1", "light.c", 0, 0, 12, 3), name="Two", backgroundColor="#222222"),
+        _page(C, _tile("T1", "light.d", 0, 0, 4, 9), name="Three"),
+    )
+    made = lib.join_pages(library, [A, B, C], page_id=NEW)
+    page = made.library["pages"][made.id]
+    assert lib.device_kind_of_item(made.library, made.id) == "ipad" and made.page_id == NEW and made.left_out == []
+    assert _places(page) == {
+        "One": (0, 0, 12, 1), "Two": (12, 0, 12, 1), "Three": (24, 0, 12, 1),
+        "light.a": (0, 1, 6, 4), "light.b": (6, 1, 6, 4), "light.c": (12, 1, 12, 3), "light.d": (24, 1, 4, 9),
+    }
+    assert (page["name"], page["columns"], page["fitToScreen"], page["backgroundColor"]) == ("One", 36, True, "#111111")
+    ids = [tile["id"] for tile in page["items"]]
+    assert len(set(ids)) == len(ids) and "T1" not in ids
+    heading = page["items"][0]
+    assert heading["live"] == {"face": "head", "set": {"count": False}} and heading["entityId"].startswith("live.")
+    assert made.touched == {} and {key: made.library["pages"][key] for key in library["pages"]} == library["pages"]
+
+
+def test_two_pages_share_the_width() -> None:
+    library = _joinable(
+        _page(A, *(_tile(f"T{n}", f"light.{n}", 3 * n, 0, 3, 4) for n in range(4)), name="One"),
+        _page(B, _tile("T1", "light.c", 0, 0, 7, 3), name="Two"),
+    )
+    page = lib.join_pages(library, [B, A], "Both").library["pages"]
+    [page] = [p for p in page.values() if p.get("columns") == 36]
+    places = _places(page)
+    assert page["name"] == "Both" and places["Two"] == (0, 0, 18, 1) and places["One"] == (18, 0, 18, 1)
+    assert places["light.c"] == (0, 1, 11, 3)
+    row = [places[f"light.{n}"] for n in range(4)]
+    assert [p[0] + p[2] for p in row] == [q[0] for q in row[1:]] + [36], "no hole and no overlap"
+
+
+def test_what_a_joined_page_lacks() -> None:
+    """A tile about the whole house twice, and what opens a page that is on
+    this one now. A live tile keeps its place and loses only its tap."""
+    room = {"id": "T4", "entityId": f"live.{G1}", "gridRow": 9, "colSpan": 12, "tileControl": "live",
+            "live": {"face": "room", "set": {"area": "kitchen", "opens": "page", "page": B}}}
+    library = _joinable(
+        _page(A, _tile("T1", "house.lock_up", 0, 0, 12, 4), _tile("T2", f"page.{B}", 0, 4), _tile("T3", f"page.{SOLO}", 6, 4), room, name="One"),
+        _page(B, _tile("T1", "house.lock_up", 0, 0, 12, 4), _tile("T2", "home_map.G", 0, 4), _tile("T3", "light.a", 0, 8, 12, 4), name="Two"),
+        _page(C, _tile("T1", "home_map.g", 0, 0), _tile("T2", "home_map.h", 6, 0), name="Three"),
+    )
+    made = lib.join_pages(library, [A, B, C])
+    assert [one["reason"] for one in made.left_out] == [
+        "The page it opens is on this one", "It is on this page already", "It is on this page already",
+    ]
+    assert lib.joined_left_out(library, [A, B, C]) == made.left_out
+    tiles = {tile["entityId"]: tile for tile in made.library["pages"][made.id]["items"]}
+    assert f"page.{SOLO}" in tiles and f"page.{B}" not in tiles and "home_map.h" in tiles
+    [room] = [tile for tile in tiles.values() if tile.get("live", {}).get("face") == "room"]
+    assert room["live"]["set"] == {"area": "kitchen"} and B not in _dumps(tiles)
+    assert (room["gridCol"], room["colSpan"]) == (0, 12), "a place it left out"
+
+
+def test_looks_and_groups_go_with_the_tiles() -> None:
+    def page(item: str, color: str) -> dict:
+        return _page(
+            item, {**_tile("T1", "light.a"), "groupId": G1}, name=color,
+            styles={"kinds": {"light": {"color": color}}}, groups=[{"id": G1, "name": color}],
+        )
+
+    made = lib.join_pages(_joinable(page(A, "#111111"), page(B, "#222222")), [A, B])
+    joined = made.library["pages"][made.id]
+    lights = [tile for tile in joined["items"] if tile["entityId"] == "light.a"]
+    assert [tile["color"] for tile in lights] == ["#111111", "#222222"] and "styles" not in joined
+    assert [tile["groupId"] for tile in lights] == [group["id"] for group in joined["groups"]]
+    assert len({group["id"] for group in joined["groups"]}) == 2
+
+
+def test_what_cannot_be_joined(home) -> None:
+    library = _made(_made(home, _page(A, _tile("T1", "light.a")), "iphone"), _page(B, dynamicConfig={"rules": []}), "iphone")
+    for ids, code in (
+        ([A], "invalid"), ([A, A], "invalid"), ([A, SOLO, LIGHTS, HOME], "invalid"), ([A, B], "invalid"),
+        ([A, WALL], "wrong_kind"), ([A, "gone"], "not_found"),
+    ):
+        with pytest.raises(lib.LibraryError) as err:
+            lib.join_pages(library, ids)
+        assert err.value.code == code
+    with pytest.raises(lib.LibraryError):
+        lib.join_pages(library, [A, SOLO], page_id=WALL)
+
+
+def test_a_watchs_page_beside_an_iphones() -> None:
+    library = _made(_joinable(_page(A, _tile("T1", "light.a"), name="One")), _page(B, _tile("T1", "light.b"), name="Two"), "watch")
+    made = lib.join_pages(library, [A, B])
+    assert {"One", "Two"} <= set(_places(made.library["pages"][made.id]))

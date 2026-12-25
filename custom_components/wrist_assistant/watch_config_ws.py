@@ -58,7 +58,8 @@ Commands:
     wrist_assistant/ready_page/build            {kind, page_id, name?, area_id?,
                                                  entity_ids?, device_kind?, live?}
     wrist_assistant/library/fork_page           {item_id, owner_ids, name?}
-    wrist_assistant/library/copy_to_kind        {item_id, device_kind, name?,
+    wrist_assistant/library/copy_to_kind        {item_id, device_kind,
+                                                 with_item_ids?, name?,
                                                  owner_ids?}
     wrist_assistant/library/page/versions       {item_id}
     wrist_assistant/library/page/version        {item_id, version_id}
@@ -1702,6 +1703,7 @@ def ws_library_fork_page(
         vol.Required("type"): _CMD_LIBRARY_COPY_TO_KIND,
         vol.Required("item_id"): str,
         vol.Required("device_kind"): str,
+        vol.Optional("with_item_ids"): [str],
         vol.Optional("name"): str,
         vol.Optional("owner_ids"): [str],
     }
@@ -1710,16 +1712,22 @@ def ws_library_fork_page(
 def ws_library_copy_to_kind(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Copy a page for the other kind of device ("Copy to my watch", "Copy to
-    my iPhone"). Made once: the two pages never follow each other.
+    """Copy a page for another kind of device ("Copy to my watch", "Copy to my
+    iPhone", "Copy to my iPad"). Made once: the two pages never follow each
+    other.
 
-    Request: {item_id, device_kind: "watch" | "iphone", name?,
+    Request: {item_id, device_kind: "watch" | "iphone" | "ipad", name?,
+              with_item_ids?: [one or two more pages],
               owner_ids?: [device id, ...]}
     Result:  {"id": <the copy's item id>, "page_id": <the id its devices know
               it by>, "revision": <the copy's revision>,
               "left_out": [{"name": "Front door map", "reason": "The watch
               cannot show this tile"}, ...],
               "revisions": {<owner id>: {<kind>: <revision>}}}
+
+    A page for an iPad is made to fill its screen. With ``with_item_ids`` it is
+    those pages beside each other, ``item_id``'s first, with their names over
+    them; the caller must be able to read each.
 
     The copy goes last on each of ``owner_ids``, devices of that kind, or on
     no device yet. ``left_out`` names the tiles it lacks
@@ -1742,7 +1750,10 @@ def ws_library_copy_to_kind(
         return
     if owners and not require_owner(hass, connection, msg, *owners):
         return
-    if not _may_take_item(hass, connection, msg, store, "pages", msg["item_id"]):
+    others = msg.get("with_item_ids") or []
+    if not all(
+        _may_take_item(hass, connection, msg, store, "pages", item_id) for item_id in (msg["item_id"], *others)
+    ):
         return
     try:
         result = store.library_copy_to_kind(
@@ -1750,6 +1761,7 @@ def ws_library_copy_to_kind(
             msg["device_kind"],
             msg.get("name"),
             owners,
+            with_item_ids=others,
             may_take=lambda held: may_take_item(hass, connection, held),
         )
     except WatchConfigStoreError as err:

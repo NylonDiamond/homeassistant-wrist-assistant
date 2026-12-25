@@ -254,6 +254,8 @@ from .library import (
     is_pad_page,
     item_revision,
     kind_shown,
+    join_pages,
+    joined_left_out,
     kinds_held,
     map_back,
     materialise,
@@ -5277,6 +5279,7 @@ class WatchConfigStore:
         name: Any = None,
         *,
         device_kind: str | None = None,
+        join: Iterable[Any] = (),
         updated_by: str,
         may_take: ItemJudge | None = None,
     ) -> dict[str, Any]:
@@ -5286,7 +5289,10 @@ class WatchConfigStore:
         open, less those ``may_take`` says no to. Asked again, it is
         answered with ``already``. ``device_kind`` ``ipad`` makes it to fill an
         iPad's screen; with none a copy is what the page is, where the target
-        may have such a page, else the target's own kind.
+        may have such a page, else the target's own kind. With ``join``, one
+        or two more pages of the same device, it is one iPad page of them all
+        beside each other (:func:`library.join_pages`), whatever
+        ``device_kind`` says.
 
         Refused ``not_found`` for a page the device does not have, ``invalid``
         for an id that is no UUID or that another page has, or an empty name,
@@ -5295,15 +5301,22 @@ class WatchConfigStore:
         ``{"page_id", "revision", "already", "left_out": [{"name",
         "reason"}]}``."""
         item_id = self._device_page(owner_watch_id, page_id)
+        joined = [item_id, *(self._device_page(owner_watch_id, other) for other in join)]
         target_owner = self._check_holds_pages(target_owner)
-        if device_kind is None:
+        if len(joined) > 1:
+            device_kind = IPAD_KIND
+        elif device_kind is None:
             own = device_kind_of_item(self._library, item_id)
             device_kind = own if own in kinds_held(self._kind_of(target_owner)) else None
         kind = self.page_kind_for(target_owner, device_kind)
         if (made := self._made_page(target_owner, new_page_id)) is not None:
-            return {**made, "left_out": copied_tiles(self._library, item_id, kind)[1]}
+            return {**made, "left_out": self._left_out(joined, kind)}
         try:
-            copied = copy_page(self._library, item_id, kind, new_page_id.upper(), name)
+            copied = (
+                join_pages(self._library, joined, name, new_page_id.upper())
+                if len(joined) > 1
+                else copy_page(self._library, item_id, kind, new_page_id.upper(), name)
+            )
             status = library_reach(copied.library, [copied.page_id], kind)[1]
             if may_take is not None:
                 status = _takeable(copied.library, "status_pages", status, may_take)
@@ -5324,6 +5337,15 @@ class WatchConfigStore:
             "already": False,
             "left_out": copied.left_out,
         }
+
+    def _left_out(self, joined: list[str], kind: str) -> list[dict[str, str]]:
+        """What a copy that was made before had left out."""
+        if len(joined) == 1:
+            return copied_tiles(self._library, joined[0], kind)[1]
+        try:
+            return joined_left_out(self._library, joined)
+        except LibraryError as err:
+            raise WatchConfigLinkError(err.code, err.message) from err
 
     def device_page_remove(
         self,
@@ -5852,18 +5874,21 @@ class WatchConfigStore:
         name: Any = None,
         owner_ids: Any = None,
         *,
+        with_item_ids: Any = None,
         updated_by: str = WATCH_CONFIG_PANEL_WRITER,
         may_take: ItemJudge | None = None,
     ) -> dict[str, Any]:
-        """A copy of a page for the other kind of device ("Copy to my watch",
+        """A copy of a page for another kind of device ("Copy to my watch",
         "Copy to my iPhone", ``library/copy_to_kind``), made once: a new page
         that neither follows the original nor is followed by it
         (:func:`library.copy_to_kind`). It goes last on each of
         ``owner_ids``, with the status pages its tiles open (less those
         ``may_take`` says no to), or on no device when none is named.
+        ``with_item_ids``, one or two more pages, makes one iPad page of them
+        all beside each other (:func:`library.join_pages`).
 
         Refused, with nothing made: ``invalid`` (another kind, an empty
-        ``name``), ``wrong_kind`` (the page is for that kind already, or a
+        ``name``, pages that cannot be joined), ``wrong_kind`` (the page is for that kind already, or a
         device is not of it), ``not_found``, ``unknown_device`` and
         ``awaiting_move`` for a watch whose iPhone may still move its own
         pages here.
@@ -5878,12 +5903,21 @@ class WatchConfigStore:
             raise WatchConfigValidationError(
                 f"device_kind must be one of {', '.join(PAGE_KINDS)}"
             )
+        others = with_item_ids or []
+        if not isinstance(others, list) or not all(isinstance(other, str) for other in others):
+            raise WatchConfigValidationError("with_item_ids must be a list of page items")
+        if others and device_kind != IPAD_KIND:
+            raise WatchConfigValidationError("only an iPad page is made of several pages")
         owner_ids = [] if owner_ids is None else owner_ids
         if not isinstance(owner_ids, list):
             raise WatchConfigValidationError("owner_ids must be a list of device ids")
         owners = list(dict.fromkeys(self._check_link_owner(owner) for owner in owner_ids))
         try:
-            copied = copy_to_kind(self._library, item_id, device_kind, name)
+            copied = (
+                join_pages(self._library, [item_id, *others], name)
+                if others
+                else copy_to_kind(self._library, item_id, device_kind, name)
+            )
             lib = copied.library
             status = library_reach(lib, [copied.page_id], device_kind)[1] if owners else []
             if may_take is not None:

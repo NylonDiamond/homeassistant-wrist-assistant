@@ -29,8 +29,8 @@ page_edit      page_id, edit_id, base_revision, revision, page, clashes, gone,
                remove? (:mod:`page_edit`)
 page_create    page_id, name, page? | ready?,   page_id, revision, already,
                device_kind?                     pages_revision
-page_copy      page_id, new_page_id, name?,     page_id, revision, already,
-               to_owner_watch_id? |             left_out, pages_revision
+page_copy      page_id | page_ids, new_page_id, page_id, revision, already,
+               name?, to_owner_watch_id? |      left_out, pages_revision
                to_owner_id? | to_self?,
                device_kind?
 page_remove    page_id, if_revision?            pages_revision
@@ -67,6 +67,8 @@ says that it may have pages of 36 columns.
 
 ``device_kind`` ``ipad`` makes a new page or a copy one of those (``wrong_kind``
 for a device that is no iPad). A page's own is ``watch``, ``iphone`` or ``ipad``.
+``page_ids`` in a copy, two or three pages of one device, makes one iPad page of
+them beside each other, in that order, each with its name over it.
 
 ``versions`` are how a page was before each editing session
 (``page_versions.py``, capability ``page_versions``), the newest first:
@@ -392,14 +394,22 @@ def _page_copy(call: _Call) -> dict[str, Any]:
     to_self = call.field("to_self") is True
     if other is not None and to_self:
         raise _Refused("invalid", "name one device for the copy")
+    page_id, device_kind = call.field("page_id"), call.field("device_kind")
+    joined: list[str] = []
+    if call.field("page_ids") is not None:
+        ids = call.ids("page_ids")
+        if page_id is not None or device_kind not in (None, "ipad") or len(ids) not in (2, 3):
+            raise _Refused("invalid", "page_ids makes one iPad page of two or three, without a page_id")
+        page_id, joined = ids[0], ids[1:]
     return call.with_pages_revision(
         call.store.device_page_copy(
             call.owner,
-            call.field("page_id"),
+            page_id,
             call.phone if to_self else other or call.owner,
             call.field("new_page_id"),
             call.field("name"),
-            device_kind=call.field("device_kind"),
+            device_kind=device_kind,
+            join=joined,
             updated_by=call.phone,
             may_take=call.may_take,
         )

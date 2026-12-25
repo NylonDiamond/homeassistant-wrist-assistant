@@ -29,6 +29,7 @@ from test_page_edit_ops import (  # noqa: F401 (env is a fixture)
     _device,
     _edit,
     _held,
+    _load,
     _ok,
     _pages,
     _refused,
@@ -207,6 +208,33 @@ def test_copy_to_my_ipad(pad) -> None:
         pad, "page_copy", signer=PAD, owner_id=PHONE, page_id=MINE, new_page_id=NEWER, to_self=True, device_kind="ipad"
     )
     assert _held(pad, PAD, body["page_id"])["columns"] == 36
+
+
+def test_two_pages_joined_on_my_ipad(pad) -> None:
+    _load("starter_page")
+    _ok(pad, "page_create", page_id=OTHER, name="Two", page={"items": [_tile(T1, "house.lock_up")]})
+    ask = {"page_ids": [MINE, OTHER], "new_page_id": NEW, "to_owner_id": PAD, "device_kind": "ipad", "name": "Both"}
+    body = _ok(pad, "page_copy", **ask)
+    assert (body["page_id"], body["already"], body["left_out"]) == (NEW, False, [])
+    page = _held(pad, PAD, NEW)
+    assert (page["columns"], page["name"], len(page["items"])) == (36, "Both", 4)
+    revision = pad.store.get(PAD, "pages").revision
+    again = _ok(pad, "page_copy", **ask)
+    assert again == {**body, "already": True} and pad.store.get(PAD, "pages").revision == revision
+    ask["new_page_id"] = WALL
+    for wrong, refusal in (
+        ({"page_ids": [MINE]}, (400, "invalid")),
+        ({"page_ids": []}, (400, "invalid")),
+        ({"page_ids": [MINE, MINE]}, (400, "invalid")),
+        ({"page_ids": "both"}, (400, "invalid")),
+        ({"page_id": MINE}, (400, "invalid")),
+        ({"device_kind": "iphone"}, (400, "invalid")),
+        ({"page_ids": [MINE, HOME]}, (404, "not_found")),
+        ({"to_owner_id": PHONE}, (409, "wrong_kind")),
+        ({"to_owner_id": BOBS_PHONE}, (403, "not_yours")),
+        ({"page_ids": [MINE, OTHER, NEWER]}, (404, "not_found")),
+    ):
+        assert _refused(pad, "page_copy", **{**ask, **wrong}) == refusal, wrong
 
 
 def test_an_ipads_page_on_an_iphone_and_a_watch_is_their_own_kind(pad) -> None:

@@ -11,10 +11,11 @@ import types
 
 import pytest
 from test_library_ipad_store import load_pad_fill
+from test_page_edit_ops import _load
 from test_library_ws import _codes, _ok, ctx  # noqa: F401 (ctx is a fixture)
 from test_watch_config_store import _PKG
-from test_watch_config_ws import ALICE, env  # noqa: F401 (env: the links fixture's own)
-from test_watch_pages_link_ws import LIGHTS, PHONE, WATCH, _run, links  # noqa: F401 (links is a fixture)
+from test_watch_config_ws import ALICE, BOB, env  # noqa: F401 (env: the links fixture's own)
+from test_watch_pages_link_ws import LIGHTS, PHONE, WATCH, WATCH_2, _run, links  # noqa: F401 (links is a fixture)
 
 WALL = "CCCCCCCC-0000-4000-8000-000000000001"
 SOLO = "CCCCCCCC-0000-4000-8000-000000000002"
@@ -94,6 +95,21 @@ def test_a_page_goes_to_an_ipad_only(pad) -> None:
     assert _codes(pad, pad.ws.ws_library_pick, owner_id=WATCH, kind="pages", item_id=WALL, on=True) == ["wrong_kind"]
     outside = _doc(LIGHTS.replace("A", "E"), "Wide", 40)
     assert _codes(pad, pad.ws.ws_library_item_create, kind="pages", document=outside, device_kind="ipad") == ["invalid"]
+
+
+def test_pages_beside_each_other(pad) -> None:
+    _load("starter_page")
+    join = {"item_id": SOLO, "device_kind": "ipad", "with_item_ids": [LIGHTS]}
+    made = _ok(pad, pad.ws.ws_library_copy_to_kind, ALICE, **join, owner_ids=[PHONE], name="Both")
+    page = pad.store.library_item("pages", made["id"])["document"]["pages"][0]
+    assert (page["name"], page["columns"]) == ("Both", 36) and PHONE in made["revisions"]
+    for wrong in ({"device_kind": "watch"}, {"with_item_ids": [SOLO]}):
+        assert _codes(pad, pad.ws.ws_library_copy_to_kind, ALICE, **{**join, **wrong}, owner_ids=[PHONE]) == ["invalid"]
+    # Every page has to be one the caller may read, and the device theirs.
+    pad.store.library_pick(WATCH_2, "pages", LIGHTS, on=True)
+    assert _codes(pad, pad.ws.ws_library_copy_to_kind, BOB, **join, owner_ids=[WATCH_2]) == ["unauthorized"]
+    assert _codes(pad, pad.ws.ws_library_copy_to_kind, BOB, **{**join, "item_id": LIGHTS, "with_item_ids": [SOLO]},
+                  owner_ids=[WATCH_2]) == ["unauthorized"]
 
 
 def test_the_ready_made_pages_of_an_ipad(pad, monkeypatch) -> None:
