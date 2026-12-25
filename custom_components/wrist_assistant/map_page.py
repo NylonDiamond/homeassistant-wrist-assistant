@@ -129,9 +129,11 @@ def map_page_name(doc: dict[str, Any], floor: dict[str, Any]) -> str:
     return map_floor_name(floor) if len(doc.get("floors") or []) > 1 else MAP_PAGE_NAME
 
 
-def new_map_page(page_id: str, name: str, floor_id: str, tile_id: str) -> dict[str, Any]:
+def new_map_page(
+    page_id: str, name: str, floor_id: str, tile_id: str, *, ipad: bool = False
+) -> dict[str, Any]:
     """A new map page showing ``floor_id``, with upper case ids as the panel
-    writes them."""
+    writes them. An ``ipad``'s map is its whole screen."""
     tile = {
         **copy.deepcopy(_TILE_KEYS),
         "entityId": home_map_entity_id(floor_id),
@@ -143,4 +145,7 @@ def new_map_page(page_id: str, name: str, floor_id: str, tile_id: str) -> dict[s
         "items": [tile],
         "name": name,
     }
+    if ipad:
+        tile.update(colSpan=36, rowSpan=21)
+        page["fitToScreen"] = True
     return {key: page[key] for key in sorted(page)}

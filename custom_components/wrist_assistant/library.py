@@ -21,7 +21,7 @@ The shape at version 3 (:func:`validate_library`)::
     {
       "version": 3,
       "pages":        {"<item id>": {page object, no isHidden, no linkId}},
-      "page_info":    {"<item id>": {"device_kind": "watch" | "iphone",
+      "page_info":    {"<item id>": {"device_kind": "watch" | "iphone" | "ipad",
                                      "page_id": "<the page object's id>"}},
       "status_pages": {"<id>": {status page object, no isHidden, no linkId}},
       "menus":        {"<id>": {"name": "Anywhere menu",
@@ -60,6 +60,23 @@ A page is for one kind of device, ``watch`` or ``iphone`` (an Android phone is
 
 Most pages have both ids the same (:func:`_new_page_key`). Use
 :func:`find_page` to get from a page id to its item.
+
+An iPad is an ``iphone`` that says it is an iPad (app repo
+``docs/ipad_plan_2026-12.md``), and there is a third kind of page, ``ipad``,
+of 36 columns:
+
+* A device holds the pages of :func:`kinds_held`: an iPad those of an iPhone
+  too, nobody else an iPad's. Where a function here is given the kind of an
+  *owner*, ``ipad`` is an iPad.
+* An iPhone's and an iPad's pages are one family (:func:`page_family`), and a
+  page id is unique inside a family, so in an iPad's record, its menus and its
+  links an id is always one page. A copy for an iPad has an id of its own.
+* The page says it too: ``columns`` is 36 in an iPad's page and in no other.
+  Only :func:`_put_page` and :func:`_page_for_kind` write it, from the kind.
+  Read from the file it wins over ``page_info``: a build from before iPads
+  takes such a page for another kind's, and this one takes it back.
+* A tile has the sizes, looks and parts of an iPhone there
+  (:func:`drawn_as`).
 
 Where this differs from the plan's sketch, it is to keep each device's
 records exactly as they were:
@@ -193,13 +210,16 @@ _STATUS_TILE_KIND = "status_page"
 _MENU_ACTIONS: dict[str, str] = {"pages": "navigateToPage", "status_pages": "showStatusPage"}
 _MENU_PAGE_KEY = "pageId"
 
-# The two kinds of device a page can be for, named as the secret store names
+# The kinds of device a page can be for, named as the secret store names
 # them (``DEVICE_KIND_WATCH`` and ``DEVICE_KIND_IPHONE``), and as a person
-# reads them.
+# reads them. To the secret store an iPad is an iPhone.
 WATCH_KIND = "watch"
 IPHONE_KIND = "iphone"
-DEVICE_KINDS: tuple[str, ...] = (WATCH_KIND, IPHONE_KIND)
-_KIND_WORDS: dict[str, str] = {WATCH_KIND: "watch", IPHONE_KIND: "iPhone"}
+IPAD_KIND = "ipad"
+PAGE_KINDS: tuple[str, ...] = (WATCH_KIND, IPHONE_KIND, IPAD_KIND)
+# The two screens a page from before version 3 was for (:data:`SCREENS_KEY`).
+SCREEN_KINDS: tuple[str, ...] = (WATCH_KIND, IPHONE_KIND)
+_KIND_WORDS: dict[str, str] = {WATCH_KIND: "watch", IPHONE_KIND: "iPhone", IPAD_KIND: "iPad"}
 
 # What the key of a page's other half is made in, when a watch and an iPhone
 # both have a page of one id (:func:`_half_key`). Never change it: a split
@@ -223,6 +243,11 @@ _GRID_COLUMNS = 12
 # fields have none and the panel's resize grows a tile past 12 rows, so a
 # screen holds any rowSpan from 1.
 _MAX_SPAN = 12
+# How many columns a page has: 36 in an iPad's page, and no key in any other.
+COLUMNS_KEY = "columns"
+PAD_COLUMNS = 36
+# Said to whoever puts one anywhere else.
+ONLY_IPADS = "Only an iPad has iPad pages."
 
 # The tile kinds the watch does not draw, so no watch page holds one:
 # ``const.PHONE_ONLY_TILE_KINDS``, repeated so this module keeps importing
@@ -277,12 +302,14 @@ class Given(NamedTuple):
     :class:`Change`, plus ``added``, the page ids the device did not have
     before, and ``renamed``, ``{the page's id: the id this device has it
     under}`` for a page that could not keep its id there. The caller points
-    the device's rooms and complications at those, which live elsewhere."""
+    the device's rooms and complications at those, which live elsewhere.
+    ``stayed`` is how many pages of an iPad did not go along."""
 
     library: dict[str, Any]
     touched: dict[str, list[str]]
     added: list[str]
     renamed: dict[str, str]
+    stayed: int = 0
 
 
 class Split(NamedTuple):
@@ -472,19 +499,27 @@ def _page_tiles(page: Mapping[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def _tile_geometry(tile: Mapping[str, Any]) -> dict[str, int]:
+def _tile_geometry(tile: Mapping[str, Any], columns: int = _GRID_COLUMNS) -> dict[str, int]:
     """A tile's place and size from its own fields, read as the app reads
     them: a missing or unusable field is the app's default, and each one is
-    brought inside the grid."""
+    brought inside the grid, which has ``columns``."""
     out: dict[str, int] = {}
     for name, field in _GRID_FIELDS:
         value = _whole(tile.get(field))
         out[name] = _GRID_DEFAULTS[name] if value is None else value
-    out["col"] = min(max(out["col"], 0), _GRID_COLUMNS - 1)
+    out["col"] = min(max(out["col"], 0), columns - 1)
     out["row"] = max(out["row"], 0)
-    out["colSpan"] = min(max(out["colSpan"], 1), _MAX_SPAN)
+    out["colSpan"] = min(max(out["colSpan"], 1), columns)
     out["rowSpan"] = max(out["rowSpan"], 1)
     return out
+
+
+def fits_columns(tile: Mapping[str, Any], columns: int) -> bool:
+    """Whether a tile lies inside a grid of ``columns``, a missing field being
+    the app's default."""
+    held = {field: _whole(tile.get(field, _GRID_DEFAULTS[name])) for name, field in _GRID_FIELDS}
+    col, span = held["gridCol"], held["colSpan"]
+    return col is not None and span is not None and col >= 0 and span >= 1 and col + span <= columns
 
 
 def _valid_geometry(raw: Any) -> dict[str, int] | None:
@@ -527,14 +562,14 @@ def page_screens(page: Mapping[str, Any]) -> dict[str, dict[str, dict[str, int]]
     if isinstance(held, Mapping):
         return {
             screen: copy.deepcopy(dict(held[screen])) if isinstance(held.get(screen), Mapping) else {}
-            for screen in DEVICE_KINDS
+            for screen in SCREEN_KINDS
         }
     return _fallback_screens(page)
 
 
 def _check_device_kind(device_kind: Any) -> None:
-    if device_kind not in DEVICE_KINDS:
-        raise LibraryError("invalid", "device_kind must be watch or iphone")
+    if device_kind not in PAGE_KINDS:
+        raise LibraryError("invalid", "device_kind must be watch, iphone or ipad")
 
 
 def _with_checked_screens(page: Mapping[str, Any], *, strict: bool) -> dict[str, Any]:
@@ -553,13 +588,13 @@ def _with_checked_screens(page: Mapping[str, Any], *, strict: bool) -> dict[str,
         return dict(page)
     raw = page[SCREENS_KEY]
     rest = {k: v for k, v in page.items() if k != SCREENS_KEY}
-    if not isinstance(raw, Mapping) or not any(isinstance(raw.get(s), Mapping) for s in DEVICE_KINDS):
+    if not isinstance(raw, Mapping) or not any(isinstance(raw.get(s), Mapping) for s in SCREEN_KINDS):
         if strict:
             raise LibraryError("invalid", "screens must hold a watch and an iphone map")
         return rest
     ids = {_key(t["id"]): t["id"] for t in _page_tiles(page)}
     screens: dict[str, dict[str, dict[str, int]]] = {}
-    for screen in DEVICE_KINDS:
+    for screen in SCREEN_KINDS:
         held = raw.get(screen, {})
         if not isinstance(held, Mapping):
             if strict:
@@ -612,7 +647,8 @@ def _set_geometry(tile: Mapping[str, Any], geometry: Mapping[str, int]) -> dict[
 
 
 def stamp_page(page: Mapping[str, Any], screen: str) -> dict[str, Any]:
-    """The page as a device of the kind ``screen`` reads it: each tile with the
+    """The page as a device of the kind ``screen`` reads it (an iPad has the
+    iPhone's): each tile with the
     looks its page and its kind give it (:func:`page_styles.resolve_page`),
     then in its place (:func:`_placed`). A page with no ``styles`` keeps every
     value it has. A copy."""
@@ -631,6 +667,7 @@ def _placed(page: Mapping[str, Any], screen: str) -> dict[str, Any]:
     as they are. Either way the watch's copy lacks the kinds the watch
     skips. A copy."""
     _check_device_kind(screen)
+    screen = drawn_as(screen)
     out = {k: copy.deepcopy(v) for k, v in page.items() if k != SCREENS_KEY}
     tiles = out.get("items")
     if not isinstance(tiles, list):
@@ -668,11 +705,88 @@ def _page_for_kind(page: Mapping[str, Any], device_kind: str, *, strict: bool) -
     once checked, :func:`_with_checked_screens`), and on a watch page no tile
     the watch does not draw. Its ``isHidden`` and ``linkId`` stay, and so do its
     ``styles`` and its tiles' ``own``, less what neither can hold (a panel's
-    save was refused for that already)."""
-    return _placed(clean_styles(_with_checked_screens(page, strict=strict)), device_kind)
+    save was refused for that already).
+
+    ``columns`` is as the kind has it. An iPad's page for another kind gets
+    its tiles in 12 columns (:func:`_in_phone_columns`), and in an iPad's page
+    a tile that reaches over the edge is brought inside."""
+    out = _placed(clean_styles(_with_checked_screens(page, strict=strict)), device_kind)
+    if device_kind == IPAD_KIND:
+        out = _inside_columns(out)
+    elif is_pad_page(out):
+        out = _in_phone_columns(out, device_kind)
+    return _with_columns(out, device_kind)
+
+
+def is_pad_page(page: Mapping[str, Any]) -> bool:
+    """Whether a page says that it is an iPad's."""
+    return _whole(page.get(COLUMNS_KEY)) == PAD_COLUMNS
+
+
+def _with_columns(page: dict[str, Any], device_kind: str) -> dict[str, Any]:
+    """``page`` with ``columns`` as a page of ``device_kind`` has it."""
+    if device_kind == IPAD_KIND:
+        return page if page.get(COLUMNS_KEY) == PAD_COLUMNS else with_key(page, COLUMNS_KEY, PAD_COLUMNS)
+    if COLUMNS_KEY not in page:
+        return page
+    return {key: value for key, value in page.items() if key != COLUMNS_KEY}
+
+
+def _inside_columns(page: dict[str, Any]) -> dict[str, Any]:
+    """An iPad's page with every tile inside its 36 columns. A tile that is
+    already stays the same object."""
+    tiles = page.get("items")
+    if not isinstance(tiles, list):
+        return page
+
+    def inside(tile: Any) -> Any:
+        if not isinstance(tile, dict):
+            return tile
+        place = _tile_geometry(tile, PAD_COLUMNS)
+        place["col"] = min(place["col"], PAD_COLUMNS - place["colSpan"])
+        now = _set_geometry(tile, place)
+        return tile if now == tile else now
+
+    return {**page, "items": [inside(tile) for tile in tiles]}
+
+
+def _in_phone_columns(page: dict[str, Any], device_kind: str) -> dict[str, Any]:
+    """An iPad's page with its tiles in the 12 columns of ``device_kind``: its
+    parts under each other (:func:`pad_pages.narrow`), and each tile as large
+    as it has to be there. It scrolls: what fits an iPad's screen is two or
+    three screens long now."""
+    from .pad_pages import narrow
+
+    tiles = page.get("items")
+    if not isinstance(tiles, list):
+        return page
+    tiles = [tile for tile in tiles if isinstance(tile, dict)]
+    places = narrow([_tile_geometry(tile, PAD_COLUMNS) for tile in tiles])
+    page = {**page, "items": [_set_geometry(tile, place) for tile, place in zip(tiles, places, strict=True)]}
+    page = {key: value for key, value in page.items() if key != "fitToScreen"}
+    return {**page, "items": _laid_out(page["items"], page, drawn_as(device_kind))}
 
 
 # ── a page's kind and its two ids ────────────────────────────────────────
+
+
+def drawn_as(device_kind: str) -> str:
+    """The kind of device whose tiles a page has: an iPad's page has the
+    sizes, looks and parts of an iPhone's, so no table knows an iPad."""
+    return IPHONE_KIND if device_kind == IPAD_KIND else device_kind
+
+
+def page_family(device_kind: str) -> str:
+    """The family of a kind of page, named after its first: ``watch``, or
+    ``iphone`` for an iPhone's and an iPad's pages. A page id is unique inside
+    a family. Also the kind of page a device gets when nobody said which."""
+    return IPHONE_KIND if device_kind == IPAD_KIND else device_kind
+
+
+def kinds_held(device_kind: str) -> frozenset[str]:
+    """The kinds of page a device may hold, by its own kind (``ipad`` for an
+    iPad)."""
+    return frozenset({IPHONE_KIND, IPAD_KIND} if device_kind == IPAD_KIND else {device_kind})
 
 
 def device_kind_of_item(library: Mapping[str, Any], item_id: str) -> str:
@@ -686,25 +800,40 @@ def page_id_of_item(library: Mapping[str, Any], item_id: str) -> str:
 
 
 def _page_index(lib: Mapping[str, Any], device_kind: str) -> dict[str, str]:
-    """The item ids of one kind's pages, by their page id as compared."""
+    """The item ids of the pages of one kind's family, by their page id as
+    compared."""
+    family = page_family(device_kind)
     return {
         _key(info["page_id"]): item_id
         for item_id, info in lib["page_info"].items()
-        if info["device_kind"] == device_kind
+        if page_family(info["device_kind"]) == family
     }
 
 
 def _document_index(lib: Mapping[str, Any], kind: str, device_kind: str) -> dict[str, str]:
     """The items a device of ``device_kind`` can mean by an id in its
-    ``kind`` document: that kind's pages by page id, or every status page."""
+    ``kind`` document: its family's pages by page id, or every status page."""
     return _page_index(lib, device_kind) if kind == "pages" else _index(lib[kind])
 
 
 def find_page(library: Mapping[str, Any], device_kind: str, page_id: Any) -> str | None:
-    """The item id of the page a device of ``device_kind`` opens for
-    ``page_id`` (compared ignoring case), or None when that kind has none."""
+    """The item id of the page of ``device_kind``'s family with ``page_id``
+    (compared ignoring case), or None when there is none. The page an iPhone's
+    menu names may be an iPad's, which it cannot have (:func:`kinds_held`);
+    what a device does have is :func:`picked_item`."""
     _check_device_kind(device_kind)
     return _page_index(library, device_kind).get(_key(page_id))
+
+
+def picked_item(library: Mapping[str, Any], owner_id: str, page_id: Any) -> str | None:
+    """The item id of the page an owner has under ``page_id``, the id its own
+    record, its menus and its links know it by. None for a page it does not
+    have, its system pages included."""
+    key = _key(page_id)
+    for pick in library["picks"].get(owner_id, {}).get("pages", []):
+        if "page" not in pick and key is not None and _pick_key(library, "pages", pick) == key:
+            return pick["id"]
+    return None
 
 
 def picked_ids(library: Mapping[str, Any], owner_id: str, kind: str) -> set[str]:
@@ -727,11 +856,14 @@ def _pick_key(lib: Mapping[str, Any], kind: str, pick: Mapping[str, Any]) -> str
 
 def picked_kind(library: Mapping[str, Any], owner_id: str) -> str | None:
     """The kind of device an owner is, as the pages it picks say, or None
-    for one that picks no page but system pages."""
-    for pick in library["picks"].get(owner_id, {}).get("pages", []):
-        if "page" not in pick and pick["id"] in library["page_info"]:
-            return device_kind_of_item(library, pick["id"])
-    return None
+    for one that picks no page but system pages. One with an iPad's page among
+    them is an iPad, wherever that page stands."""
+    found = [
+        device_kind_of_item(library, pick["id"])
+        for pick in library["picks"].get(owner_id, {}).get("pages", [])
+        if "page" not in pick and pick["id"] in library["page_info"]
+    ]
+    return IPAD_KIND if IPAD_KIND in found else next(iter(found), None)
 
 
 def _half_key(device_kind: str, page_id: str) -> str:
@@ -751,14 +883,18 @@ def _new_page_key(lib: Mapping[str, Any], device_kind: str, page_id: str) -> str
 
 
 def _put_page(lib: dict[str, Any], item_id: str, page: dict[str, Any], device_kind: str) -> None:
-    """Hold ``page`` as the item ``item_id`` of ``device_kind``, in place."""
-    lib["pages"][item_id] = page
+    """Hold ``page`` as the item ``item_id`` of ``device_kind``, in place, with
+    ``columns`` as that kind has it."""
+    lib["pages"][item_id] = _with_columns(page, device_kind)
     lib["page_info"][item_id] = {"device_kind": device_kind, "page_id": page["id"]}
 
 
 def _lone_kind(page: Mapping[str, Any]) -> str:
-    """The kind of a page nothing says the kind of: an iPhone's when it is a
-    map page or holds a tile only an iPhone draws, else a watch's."""
+    """The kind of a page nothing else says the kind of: an iPad's when it says
+    so itself, an iPhone's when it is a map page or holds a tile only an iPhone
+    draws, else a watch's."""
+    if is_pad_page(page):
+        return IPAD_KIND
     tiles = page.get("items")
     phone = page.get("mapPage") is True or any(
         isinstance(tile, dict) and _tile_kind(tile) in WATCH_SKIPPED_TILE_KINDS
@@ -799,6 +935,8 @@ def validate_library(raw: Any) -> dict[str, Any]:
 
     Pages are held by their key, which is not their id: two pages may share
     a page id when one is a watch's and one an iPhone's, and never otherwise.
+    An iPad's page is one by its ``columns``, whatever its ``page_info`` says,
+    and where another page has its id it gets a new one rather than be dropped.
     A page whose ``page_info`` is missing or damaged is given a kind
     (:func:`_lone_kind`) rather than dropped. Nothing here knows which owner
     is a watch, so a pick is not checked against its owner's kind:
@@ -891,6 +1029,18 @@ def validate_library(raw: Any) -> dict[str, Any]:
     return lib
 
 
+def _raw_picked(raw: Mapping[str, Any]) -> set[str]:
+    """The item ids of the pages that devices pick in a library as read."""
+    picks = raw.get("picks")
+    return {
+        pick["id"]
+        for held in (picks.values() if isinstance(picks, dict) else ())
+        if isinstance(held, dict) and isinstance(held.get("pages"), list)
+        for pick in held["pages"]
+        if isinstance(pick, dict) and isinstance(pick.get("id"), str)
+    }
+
+
 def _take_pages(lib: dict[str, Any], raw: Mapping[str, Any]) -> None:
     """Put the pages of a version 3 file into ``lib``, each with its kind
     (:func:`validate_library`)."""
@@ -898,20 +1048,44 @@ def _take_pages(lib: dict[str, Any], raw: Mapping[str, Any]) -> None:
     infos = raw.get("page_info") if isinstance(raw.get("page_info"), dict) else {}
     keys: set[str] = set()
     held: set[tuple[str, str]] = set()
-    for item_id, page in pages.items() if isinstance(pages, dict) else []:
+    pages = pages if isinstance(pages, dict) else {}
+
+    def kind_of(item_id: str, page: Mapping[str, Any]) -> str:
+        info = infos.get(item_id)
+        said = info.get("device_kind") if isinstance(info, dict) else None
+        return said if said in PAGE_KINDS and not is_pad_page(page) else _lone_kind(page)
+
+    # Who keeps an id that an iPad's page shares: an iPhone's page, then the one
+    # a device has. The older build cannot find an iPad's page by its id, so a
+    # save there made a second one and left the first on no device.
+    picked = _raw_picked(raw)
+    phones: set[str | None] = set()
+    on_a_device: set[str | None] = set()
+    for item_id, page in pages.items():
+        if isinstance(page, dict):
+            if kind_of(item_id, page) == IPHONE_KIND:
+                phones.add(_key(page.get("id")))
+            elif item_id in picked and is_pad_page(page):
+                on_a_device.add(_key(page.get("id")))
+    for item_id, page in pages.items():
         if (key := _key(item_id)) is None or key in keys or not isinstance(page, dict):
             continue
         page_key = _key(page.get("id"))
         if page_key is None or _is_system_page(page):
             continue
-        info = infos.get(item_id)
-        device_kind = info.get("device_kind") if isinstance(info, dict) else None
-        if device_kind not in DEVICE_KINDS:
-            device_kind = _lone_kind(page)
-        if (device_kind, page_key) in held:
+        device_kind = kind_of(item_id, page)
+        family = page_family(device_kind)
+        if device_kind == IPAD_KIND and (
+            page_key in phones
+            or (family, page_key) in held
+            or (page_key in on_a_device and item_id not in picked)
+        ):
+            page = {**page, "id": new_item_id()}
+            page_key = _key(page["id"])
+        if (family, page_key) in held:
             continue
         keys.add(key)
-        held.add((device_kind, page_key))
+        held.add((family, page_key))
         _put_page(
             lib, item_id, _page_for_kind(_content(page), device_kind, strict=False), device_kind
         )
@@ -1222,7 +1396,7 @@ def reach(
     """The pages and status pages that ``page_ids`` open on a device of
     ``device_kind``: those pages, every page their Go to page and Peek page
     tiles open in turn, and every status page any of them opens
-    (``page_links.link_reach`` over that kind's pages; the other kind's are
+    (``page_links.link_reach`` over its family's pages; the other family's are
     never met). Page ids, not item ids (:func:`find_page` for those), as the
     library spells them."""
     _check_device_kind(device_kind)
@@ -1493,10 +1667,13 @@ def _merge_owner(
     no to is another page too: a pick gives the right to read and change the
     item, and a starter status page's id and content are known to anyone.
 
-    A page is met only among the pages of ``device_kind``, the owner's kind:
-    an id only a page of the other kind has is free, and the two never touch
-    each other. Each page is taken as that kind holds it first
-    (:func:`_page_for_kind`).
+    A page is met only among the pages of the family of ``device_kind``, the
+    owner's kind: an id only a page of the other family has is free, and the
+    two never touch each other. Each page is taken as its kind holds it first
+    (:func:`_page_for_kind`). In an iPad's record that is a kind for each page
+    (:func:`_kind_in_record`). A page of a kind the owner may not hold, an
+    iPad's under an iPhone's id, is never this owner's: its copy is another
+    page, and gets a new id.
 
     Menus, per unit: the picked menu takes the sections when ``own`` holds
     the unit, or stays picked when its sections are equal. Otherwise a
@@ -1504,9 +1681,13 @@ def _merge_owner(
     same sections, and anything else makes a new menu.
     """
     docs = {k: copy.deepcopy(v) for k, v in docs.items() if isinstance(v, dict)}
+    mine = _held_kinds(lib, owner, device_kind, asked=may_join is not None)
     if isinstance(docs.get("pages"), dict) and isinstance(docs["pages"].get("pages"), list):
+        index = _page_index(lib, device_kind)
         docs["pages"]["pages"] = [
-            _page_for_kind(page, device_kind, strict=links is None)
+            _page_for_kind(
+                page, _kind_in_record(lib, index, page, device_kind, mine), strict=links is None
+            )
             if isinstance(page, dict) and not _is_system_page(page)
             else page
             for page in docs["pages"]["pages"]
@@ -1526,12 +1707,15 @@ def _merge_owner(
                     continue
                 key = _key(page["id"])
                 held = index.get(key)
-                if held is None or key in own.get(kind, ()):
+                if held is None:
                     continue
-                if (may_join is None or may_join(kind, held)) and _joins(
-                    lib, kind, page, held, links
-                ):
-                    continue
+                if kind != "pages" or device_kind_of_item(lib, held) in mine:
+                    if key in own.get(kind, ()):
+                        continue
+                    if (may_join is None or may_join(kind, held)) and _joins(
+                        lib, kind, page, held, links
+                    ):
+                        continue
                 first = origin.get((kind, key), key)
                 fork = None if (kind, key) in moved else _fork_for(lib, kind, page, first, links, index)
                 fresh[kind][page["id"]] = fork or new_item_id()
@@ -1573,6 +1757,40 @@ def _merge_owner(
             rewritten,
         )
     return _Merged({k: v for k, v in renamed.items() if v}, docs, new_menus)
+
+
+def _held_kinds(
+    lib: Mapping[str, Any], owner: str, device_kind: str, *, asked: bool
+) -> frozenset[str]:
+    """The kinds of page a save of an owner may hold: those of its device, and
+    any it picks already. An iPad whose secret was lost and that did not say
+    yet that it is one keeps the pages it has. So does a record found on disk,
+    with nobody who ``asked``: a page in it that says it is an iPad's is one."""
+    picked = {
+        device_kind_of_item(lib, pick["id"])
+        for pick in lib["picks"].get(owner, {}).get("pages", [])
+        if "page" not in pick and pick["id"] in lib["page_info"]
+    }
+    more = picked if asked else {*picked, IPAD_KIND}
+    family = page_family(device_kind)
+    return kinds_held(device_kind) | {kind for kind in more if page_family(kind) == family}
+
+
+def _kind_in_record(
+    lib: Mapping[str, Any],
+    index: Mapping[str, str],
+    page: Mapping[str, Any],
+    device_kind: str,
+    mine: Container[str],
+) -> str:
+    """The kind of one page of a device's own record. It is the kind of the
+    page the library holds under its id (``index``), so an app that knows
+    nothing of ``columns`` turns no page into another kind. A new page says it
+    itself, and is an iPhone's in the record of an iPad when it does not."""
+    held = index.get(_key(page.get("id")))
+    if held is not None and (kind := device_kind_of_item(lib, held)) in mine:
+        return kind
+    return IPAD_KIND if IPAD_KIND in mine and is_pad_page(page) else page_family(device_kind)
 
 
 def _joins(
@@ -1630,9 +1848,9 @@ def _commit_pages(
     device_kind: str,
 ) -> list[dict[str, Any]]:
     """The owner's picks of a list kind from its document, adding or
-    updating the items they name. A page is one of the owner's kind of
-    device: a new one takes a key of its own when the other kind has its id
-    already (:func:`_new_page_key`). A page the library holds keeps its
+    updating the items they name. A new page takes a key of its own when the
+    other family has its id already (:func:`_new_page_key`), and is of the kind
+    :func:`_kind_in_record` made it. A page the library holds keeps its
     ``styles`` and each tile's ``own``, which the document cannot have
     (:func:`page_styles.keep_styles`)."""
     index = _document_index(lib, kind, device_kind)
@@ -1649,8 +1867,9 @@ def _commit_pages(
         stored = index.get(key)
         if stored is None:
             if kind == "pages":
-                stored = _new_page_key(lib, device_kind, page["id"])
-                _put_page(lib, stored, _content(page), device_kind)
+                page_kind = IPAD_KIND if is_pad_page(page) else page_family(device_kind)
+                stored = _new_page_key(lib, page_kind, page["id"])
+                _put_page(lib, stored, _content(page), page_kind)
             else:
                 stored = page["id"]
                 lib[kind][stored] = _content(page)
@@ -1786,7 +2005,8 @@ def split_pages(library: Mapping[str, Any], kind_of: Callable[[str], str | None]
     A page's content becomes :func:`stamp_page` of it for its kind, which is
     what a device of that kind was sent, so every record stays exactly the
     same (:func:`split_differences` proves it) and no reference changes: a
-    page id opens the reader's own half. Menus, status pages, renames, hashes
+    page id opens the reader's own half. A page that says it is an iPad's (an
+    older build was put back for a while) is one again on the iPhone's side. Menus, status pages, renames, hashes
     and record revisions stay as they are. Each page whose content changed
     moves its item revision on, so an editor open since before reads it
     again. The same library always splits the same way, and one already at
@@ -1794,7 +2014,7 @@ def split_pages(library: Mapping[str, Any], kind_of: Callable[[str], str | None]
     if library["version"] >= LIBRARY_VERSION:
         return Split(copy.deepcopy(dict(library)), [], [], [])
     lib = copy.deepcopy(dict(library))
-    kinds = {owner: _kind_or_watch(kind_of(owner)) for owner in lib["picks"]}
+    kinds = {owner: drawn_as(_kind_or_watch(kind_of(owner))) for owner in lib["picks"]}
     only_phones = bool(kinds) and set(kinds.values()) == {IPHONE_KIND}
     lib.update(version=LIBRARY_VERSION, pages={}, page_info={})
     result = Split(lib, [], [], [])
@@ -1806,17 +2026,18 @@ def split_pages(library: Mapping[str, Any], kind_of: Callable[[str], str | None]
         apart = _arranged_apart(page)
         if not owners:
             result.unpicked.append(page["id"])
-            found = set(DEVICE_KINDS) if apart else {IPHONE_KIND if only_phones else _lone_kind(page)}
+            found = set(SCREEN_KINDS) if apart else {IPHONE_KIND if only_phones else drawn_as(_lone_kind(page))}
         elif len(found) == 1 and apart:
             result.dropped_layouts.append(page["id"])
         if len(found) == 2:
             result.halved.append(page["id"])
-        for n, device_kind in enumerate(kind for kind in DEVICE_KINDS if kind in found):
+        for n, device_kind in enumerate(kind for kind in SCREEN_KINDS if kind in found):
             key = item_id
             if n:
                 key = _half_key(device_kind, page["id"])
                 key = key if key not in keys else new_item_id()
-            _put_page(lib, key, stamp_page(page, device_kind), device_kind)
+            pad = device_kind == IPHONE_KIND and is_pad_page(page)
+            _put_page(lib, key, stamp_page(page, device_kind), IPAD_KIND if pad else device_kind)
             item_of[(device_kind, item_id)] = key
     for owner, held in lib["picks"].items():
         for pick in held.get("pages", []):
@@ -1857,20 +2078,23 @@ def kind_shown(
     document says, or None. For an owner nobody knows any more: taken for a
     watch, an iPhone would lose its layout.
 
-    A map page or a tile only an iPhone draws says iPhone. Else, with
+    A page of an iPad's columns says iPad, a map page or a tile only an iPhone
+    draws says iPhone. Else, with
     ``older``, the version 2 library the document was built from, the first
     page that is not the same on both kinds and is here as one of them has it
     says which."""
     pages = _items(document, LIST_KEYS["pages"])
-    if any(_lone_kind(page) == IPHONE_KIND for page in pages if not _is_system_page(page)):
-        return IPHONE_KIND
+    said = {_lone_kind(page) for page in pages if not _is_system_page(page)}
+    for kind in (IPAD_KIND, IPHONE_KIND):
+        if kind in said:
+            return kind
     here = {_key(page["id"]): _content(page) for page in pages}
     for pick in (older or {}).get("picks", {}).get(owner_id, {}).get("pages", []):
         page = older["pages"].get(pick["id"]) if "page" not in pick else None
         held = here.get(_key(pick["id"]))
         if page is None or held is None:
             continue
-        shown = [kind for kind in DEVICE_KINDS if _same_content(stamp_page(page, kind), held)]
+        shown = [kind for kind in SCREEN_KINDS if _same_content(stamp_page(page, kind), held)]
         if len(shown) == 1:
             return shown[0]
     return None
@@ -1879,7 +2103,7 @@ def kind_shown(
 def to_own_kind(
     library: Mapping[str, Any], owner_id: str, device_kind: str, kind_of: Callable[[str], str]
 ) -> dict[str, Any]:
-    """``library`` with an owner that picks pages of the other kind off them:
+    """``library`` with an owner that picks pages of the other family off them:
     a split that did not know what it is took it for the other kind. A page
     only devices of ``device_kind`` pick becomes that kind's. Any other pick
     goes, and the caller folds the owner's record in again as a first one,
@@ -1888,13 +2112,14 @@ def to_own_kind(
     who = pickers(lib, "pages")
     kept = []
     for pick in lib["picks"][owner_id].get("pages", []):
-        if "page" not in pick and device_kind_of_item(lib, pick["id"]) != device_kind:
+        family = page_family(device_kind)
+        if "page" not in pick and page_family(device_kind_of_item(lib, pick["id"])) != family:
             page_id = page_id_of_item(lib, pick["id"])
             if find_page(lib, device_kind, page_id) is not None or any(
-                kind_of(owner) != device_kind for owner in who[pick["id"]]
+                page_family(kind_of(owner)) != family for owner in who[pick["id"]]
             ):
                 continue
-            lib["page_info"][pick["id"]]["device_kind"] = device_kind
+            _put_page(lib, pick["id"], lib["pages"][pick["id"]], family)
         kept.append(pick)
     lib["picks"][owner_id]["pages"] = kept
     return stamp_item_revisions(library, lib)
@@ -2041,7 +2266,7 @@ def adopt_unpicked(
 def _kind_or_watch(device_kind: str | None) -> str:
     """An owner's kind of device as its caller knows it: one it does not know
     is a watch."""
-    return device_kind if device_kind in DEVICE_KINDS else WATCH_KIND
+    return device_kind if device_kind in PAGE_KINDS else WATCH_KIND
 
 
 def migrate(
@@ -2170,8 +2395,9 @@ def map_back(
     (``renamed``); any of its items that the rewrite changes and that
     another owner also picks become the owner's own copies.
 
-    ``device_kind`` is the owner's kind of device. A page id means that
-    kind's page: one only the other kind has is a new page here, and no save
+    ``device_kind`` is the owner's kind of device (``ipad`` for an iPad, whose
+    pages each keep their own kind). A page id means its family's
+    page: one only the other family has is a new page here, and no save
     of a watch reaches an iPhone's page, or the other way round. A page still
     sent with ``screens`` (by a panel tab older than the split) is taken as
     this kind's screen has it. An owner whose picks are of the other kind is
@@ -2191,7 +2417,8 @@ def map_back(
     _check_device_kind(device_kind)
     if not isinstance(document, Mapping):
         raise LibraryError("invalid", "document must be an object")
-    if picked_kind(library, owner_id) not in (None, device_kind):
+    picked = picked_kind(library, owner_id)
+    if picked is not None and page_family(picked) != page_family(device_kind):
         raise LibraryError(
             "wrong_kind", f"the pages of {owner_id} are not {_KIND_WORDS[device_kind]} pages"
         )
@@ -2341,8 +2568,9 @@ def pick_page(
 ) -> Change:
     """Put a page or status page on an owner (``on``) at the end of its
     order, visible, or take it off (its item stays). ``item_id`` is a page's
-    item id, ``device_kind`` the owner's kind of device: a page of the other
-    kind is ``wrong_kind`` (:func:`copy_to_kind` makes one it can have). Putting a page on also
+    item id, ``device_kind`` the owner's kind of device: a page of a kind it
+    may not hold (:func:`kinds_held`) is ``wrong_kind``
+    (:func:`copy_to_kind` makes one it can have). Putting a page on also
     puts on each status page of ``reach`` the owner lacks, the status pages
     its tiles open (:func:`reach`, ``page_links.link_reach``); an id there
     the library does not hold is skipped. ``not_found`` for an item the
@@ -2356,7 +2584,7 @@ def pick_page(
         if kind in held:
             held[kind] = [p for p in held[kind] if "page" in p or p["id"] != stored]
         return _change(library, lib)
-    if kind == "pages" and device_kind_of_item(lib, stored) != device_kind:
+    if kind == "pages" and device_kind_of_item(lib, stored) not in kinds_held(device_kind):
         raise LibraryError(
             "wrong_kind", f"page {stored} is not a page for the {_KIND_WORDS[device_kind]}"
         )
@@ -2531,9 +2759,9 @@ def create_item(
     (``isHidden`` and ``linkId`` dropped). ``device_kind`` is the kind of
     device a page is for, which a page needs and a status page ignores. The
     ``id`` in the result is the item id: a page's own id, unless the other
-    kind of device has a page of that id. ``invalid`` for a menu, a page with
-    no kind or no id, an id the library already holds (for a page: on the
-    same kind of device) or a system page."""
+    family has a page of that id. ``invalid`` for a menu, a page with
+    no kind or no id, an id the library already holds (for a page: in the
+    same family) or a system page."""
     _check_kind(kind, ("pages", "status_pages"))
     if not isinstance(content, Mapping) or _key(content.get("id")) is None:
         raise LibraryError("invalid", "the page needs an id")
@@ -3040,8 +3268,8 @@ def copy_to_kind(
     *,
     keep_page_id: bool = False,
 ) -> KindCopy:
-    """A copy of a page for the other kind of device ("Copy to my watch",
-    "Copy to my iPhone"), on no device yet: the caller puts it on some
+    """A copy of a page for another kind of device ("Copy to my watch",
+    "Copy to my iPhone", "Copy to my iPad"), on no device yet: the caller puts it on some
     (:func:`pick_page`), and from then on the two never follow each other.
 
     * The copy is a new page: a new page id, tiles with ids of their own
@@ -3050,7 +3278,9 @@ def copy_to_kind(
     * It lacks the tiles the other kind does not draw, and each Go to page
       and Peek page tile whose page the other kind does not have; both are
       named in ``left_out``.
-    * The rest keep their places, as far as they fit (:func:`_laid_out`).
+    * The rest keep their places, as far as they fit (:func:`_laid_out`). For
+      an iPad they are made to fill its screen (:func:`_filled`), and an iPad's
+      page gets its parts under each other (:func:`_in_phone_columns`).
 
     ``keep_page_id`` is for the two ops of older apps that used to share one
     page between a watch and an iPhone (the starter page and "Use pages from
@@ -3081,11 +3311,12 @@ def copy_page(
 ) -> KindCopy:
     """A copy of a page under ``page_id``, the id its maker chose, for a device
     of ``device_kind``: the same kind the page is for (Duplicate, "Copy to my
-    other watch") or the other (:func:`copy_to_kind`, whose rules it follows).
-    It is on no device yet. A copy for the same kind lacks nothing.
+    other watch") or another (:func:`copy_to_kind`, whose rules it follows).
+    It is on no device yet. A copy for the same kind lacks nothing and has
+    every tile in its place.
 
     ``not_found`` for a page the library does not hold, ``invalid`` for a page
-    id that kind of device has already or an empty ``name``."""
+    id its family has already or an empty ``name``."""
     _check_device_kind(device_kind)
     stored = _stored_id(library, "pages", item_id)
     if _key(page_id) in _page_index(library, device_kind):
@@ -3103,6 +3334,134 @@ def copy_page(
     return _with_copy(library, page, device_kind, [])
 
 
+# What a page holds one of each: the tiles about the whole house, and a floor's
+# map (``ONCE_KINDS`` in the panel's ``tile-new.ts``).
+_ONCE_KINDS = frozenset({"house", "home_map"})
+
+
+def join_pages(
+    library: Mapping[str, Any],
+    item_ids: Sequence[str],
+    name: str | None = None,
+    page_id: str | None = None,
+) -> KindCopy:
+    """One new iPad page made of two or three pages, each a column with its
+    name over it (:func:`pad_pages.beside`), in the order given. Like
+    :func:`copy_to_kind`'s, it is on no device yet and never follows them.
+
+    * Its own keys, as its background and its theme, are the first page's.
+      Looks a page has for several tiles, and a style other than the first
+      page's, are written on the tiles, since a page has one of each.
+    * It lacks what a copy lacks, a tile that opens one of the joined pages,
+      and a whole house tile or a floor's map that a page before it has. All
+      are named in ``left_out``.
+
+    ``page_id`` is the new page's, else a new one. ``not_found`` for a page
+    the library does not hold, ``wrong_kind`` for an iPad's own page, which is
+    three columns already, and ``invalid`` for another number of pages, one
+    page twice, a page that makes its own tiles, a page id the family has and
+    an empty ``name``."""
+    if page_id is not None and _key(page_id) in _page_index(library, IPAD_KIND):
+        raise LibraryError("invalid", f"the library already holds page {page_id}")
+    page, left_out = _joined(library, item_ids, name)
+    page["id"] = page_id or new_item_id()
+    return _with_copy(library, page, IPAD_KIND, left_out)
+
+
+def joined_left_out(library: Mapping[str, Any], item_ids: Sequence[str]) -> list[dict[str, str]]:
+    """What :func:`join_pages` leaves out of these pages, for an ask that is
+    sent again."""
+    return _joined(library, item_ids, None)[1]
+
+
+def _joined(
+    library: Mapping[str, Any], item_ids: Sequence[str], name: str | None
+) -> tuple[dict[str, Any], list[dict[str, str]]]:
+    from .pad_pages import beside
+
+    stored = [_stored_id(library, "pages", item_id) for item_id in item_ids]
+    if len(stored) not in (2, 3) or len(set(stored)) != len(stored):
+        raise LibraryError("invalid", "an iPad page is made of two or three different pages")
+    joined = {_key(page_id_of_item(library, item_id)) for item_id in stored}
+    left_out: list[dict[str, str]] = []
+    columns: list[tuple[str, list[dict[str, Any]]]] = []
+    groups: list[Any] = []
+    once: set[str] = set()
+    for item_id in stored:
+        page = library["pages"][item_id]
+        title = str(page.get("name") or "Page")
+        if device_kind_of_item(library, item_id) == IPAD_KIND:
+            raise LibraryError("wrong_kind", f"{title} is an iPad page already")
+        if page.get("dynamicConfig") is not None:
+            raise LibraryError("invalid", f"{title} makes its own tiles, so it cannot be joined")
+        tiles, lacks = copied_tiles(library, item_id, IPAD_KIND)
+        left_out += lacks
+        kept = []
+        for tile in copy.deepcopy(tiles):
+            kind, _dot, target = str(tile.get("entityId")).partition(".")
+            if kind in _PAGE_TILE_KINDS and _key(target) in joined:
+                left_out.append({"name": _tile_name(tile), "reason": "The page it opens is on this one"})
+                continue
+            if kind in _ONCE_KINDS:
+                if tile["entityId"].upper() in once:
+                    left_out.append({"name": _tile_name(tile), "reason": "It is on this page already"})
+                    continue
+                once.add(tile["entityId"].upper())
+            drop_page(tile, joined)
+            kept.append(tile)
+        page = {**page, "items": _laid_out(kept, page, IPHONE_KIND)}
+        page = _with_own_groups(resolve_page(page), groups)
+        page = _with_own_dress(page, library["pages"][stored[0]].get("dress"))
+        groups += page.get("groups") or []
+        columns.append((title, [_with_place(tile) for tile in page["items"]]))
+    first = resolve_page({**library["pages"][stored[0]], "items": []})
+    page = {
+        key: value for key, value in first.items() if key not in ("mapPage", "slideRightAway", "watchFitToScreen")
+    }
+    page = _with_new_tile_ids({**page, "items": beside(columns, new_item_id)})
+    page.update(groups=groups, name=first["name"] if name is None else _check_name(name))
+    return with_key(page, "fitToScreen", True), left_out
+
+
+def _with_own_dress(page: dict[str, Any], there: Any) -> dict[str, Any]:
+    """``page`` with its whole style (``dress``) on each tile, for a page of the
+    style ``there``. A heading has no ground of its own, so it takes the one it
+    stands on."""
+    dress = page.get("dress")
+    if dress == there:
+        return page
+
+    def own(tile: dict[str, Any]) -> dict[str, Any]:
+        if "dress" in tile or _tile_kind(tile) == "divider" or tile_faces(tile) == ["head"]:
+            return tile
+        return {**tile, "dress": dress or "none"}
+
+    return {**page, "items": [own(tile) for tile in page["items"]]}
+
+
+def _with_own_groups(page: dict[str, Any], taken: Sequence[Any]) -> dict[str, Any]:
+    """``page`` with a new id for each group that has the id of one in
+    ``taken``, as a copied page's have: two pages' tiles are never one group."""
+    ids = {_key(group.get("id")) for group in taken if isinstance(group, dict)}
+    renamed = {
+        _key(group["id"]): new_item_id()
+        for group in page.get("groups") or []
+        if isinstance(group, dict) and _key(group.get("id")) in ids - {None}
+    }
+    if not renamed:
+        return page
+
+    def own(held: Any, key: str) -> Any:
+        new = renamed.get(_key(held.get(key))) if isinstance(held, dict) else None
+        return {**held, key: new} if new is not None else held
+
+    return {
+        **page,
+        "groups": [own(group, "id") for group in page["groups"]],
+        "items": [own(tile, "groupId") for tile in page["items"]],
+    }
+
+
 def _with_copy(
     library: Mapping[str, Any],
     page: dict[str, Any],
@@ -3117,18 +3476,32 @@ def _with_copy(
     return KindCopy(change.library, change.touched, new_id, page["id"], left_out)
 
 
+def _openable(library: Mapping[str, Any], device_kind: str) -> set[str | None]:
+    """The page ids, as compared, a page for ``device_kind`` can open: those of
+    the pages a device of that kind may hold."""
+    held = kinds_held(device_kind)
+    infos = library["page_info"].values()
+    return {_key(info["page_id"]) for info in infos if info["device_kind"] in held}
+
+
 def copied_tiles(
-    library: Mapping[str, Any], item_id: str, device_kind: str, *, keep_page_id: bool = False
+    library: Mapping[str, Any],
+    item_id: str,
+    device_kind: str,
+    *,
+    keep_page_id: bool = False,
+    page: Mapping[str, Any] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     """The tiles of a page a copy for ``device_kind`` takes along, as they
     are, and what it leaves out: ``{"name", "reason"}`` each. Between two
-    devices of one kind nothing is left out."""
+    devices of one kind nothing is left out. ``page`` is the page when its
+    tiles have other places by now."""
     old_id = page_id_of_item(library, item_id)
-    there = _page_index(library, device_kind)
+    there = _openable(library, device_kind)
     same_kind = device_kind_of_item(library, item_id) == device_kind
     left_out: list[dict[str, str]] = []
     tiles: list[dict[str, Any]] = []
-    items = library["pages"][item_id].get("items")
+    items = (library["pages"][item_id] if page is None else page).get("items")
     for tile in items if isinstance(items, list) else []:
         if not isinstance(tile, dict):
             continue
@@ -3172,9 +3545,13 @@ def _page_copy(
             "invalid", f"the {_KIND_WORDS[device_kind]} already has a page {old_id}"
         )
     page = copy.deepcopy(library["pages"][stored])
-    tiles, left_out = copied_tiles(library, stored, device_kind, keep_page_id=keep_page_id)
+    if device_kind_of_item(library, stored) == IPAD_KIND:
+        page = _with_columns(_in_phone_columns(page, device_kind), page_family(device_kind))
+    tiles, left_out = copied_tiles(library, stored, device_kind, keep_page_id=keep_page_id, page=page)
     if "items" in page:
-        page["items"] = _laid_out(copy.deepcopy(tiles), page, device_kind)
+        page["items"] = _laid_out(copy.deepcopy(tiles), page, drawn_as(device_kind))
+        if device_kind == IPAD_KIND:
+            page = _filled(page)
     if not keep_page_id:
         page = rename_refs(
             "pages", {"pages": [_with_new_tile_ids(page)]}, {old_id: page_id or new_item_id()}
@@ -3182,6 +3559,32 @@ def _page_copy(
     if name is not None:
         page["name"] = _check_name(name)
     return page, left_out
+
+
+# How many rows of an iPad page show at once, about.
+_PAD_ROWS = 21
+
+
+def _filled(page: dict[str, Any]) -> dict[str, Any]:
+    """A page of 12 columns with its tiles made to fill an iPad's screen
+    (:func:`pad_fill.pad_items`), which every new iPad page fits until
+    somebody says otherwise. A map page is its one map over the whole page. A
+    smart page makes its own tiles, so it has none to place."""
+    from .pad_fill import pad_items
+
+    items = page["items"]
+    page = {**page, "fitToScreen": True}
+    if page.get("mapPage") is True:
+        whole = {"col": 0, "row": 0, "colSpan": PAD_COLUMNS, "rowSpan": _PAD_ROWS}
+        return {**page, "items": [_set_geometry(tile, whole) for tile in items[:1]] + items[1:]}
+    return {**page, "items": pad_items([_with_place(tile) for tile in items])}
+
+
+def _with_place(tile: Mapping[str, Any]) -> dict[str, Any]:
+    """The tile with its whole place in it: one may leave out what the app
+    then takes for it (:data:`_GRID_DEFAULTS`)."""
+    place = _tile_geometry(tile)
+    return {**tile, **{field: place[name] for name, field in _GRID_FIELDS}}
 
 
 def _page_for_owner(
@@ -3196,31 +3599,42 @@ def _page_for_owner(
     page ``stored`` another device has, making it in ``lib`` in place when
     there is none:
 
-    * the page itself, when it is for this kind;
-    * the kind's own page of that id, when it has one ``may_take`` (as in
+    * the page itself, when the device may hold its kind;
+    * its family's own page of that id, when it has one ``may_take`` (as in
       :func:`map_back`) lets this device have. It is an earlier copy, or the
       other half of a page split in two;
-    * a copy under the same page id, when the kind has none
-      (:func:`copy_to_kind` with ``keep_page_id``);
+    * a copy under the same page id, when the family has none
+      (:func:`copy_to_kind` with ``keep_page_id``). For an iPad that is an
+      iPhone's page: only a person's own ask makes one for the whole screen;
     * else a copy with ids of its own, added to ``renamed``: the page of that
       id is another person's, and an id must never be enough to get it."""
-    if device_kind_of_item(lib, stored) == device_kind:
+    held = kinds_held(device_kind)
+    if device_kind_of_item(lib, stored) in held:
         return stored
     page_id = page_id_of_item(lib, stored)
     half = find_page(lib, device_kind, page_id)
     if half is not None:
         users = pickers(lib, "pages")
-        if owner_id in users[half] or may_take is None or may_take(users[half]):
+        if device_kind_of_item(lib, half) in held and (
+            owner_id in users[half] or may_take is None or may_take(users[half])
+        ):
             return half
         own = find_page(lib, device_kind, held_renames(lib, owner_id)["pages"].get(page_id))
         if own is not None and owner_id in users[own]:
             return own
-    page, _left_out = _page_copy(lib, stored, device_kind, None, half is None)
+    page_kind = page_family(device_kind)
+    page, _left_out = _page_copy(lib, stored, page_kind, None, half is None)
     if half is not None:
         renamed[page_id] = page["id"]
-    new_id = _new_page_key(lib, device_kind, page["id"])
-    _put_page(lib, new_id, page, device_kind)
+    new_id = _new_page_key(lib, page_kind, page["id"])
+    _put_page(lib, new_id, page, page_kind)
     return new_id
+
+
+def _stays_on_ipad(lib: Mapping[str, Any], item_id: str, device_kind: str) -> bool:
+    """Whether a page is an iPad's and ``device_kind`` is no iPad: with a whole
+    setup it does not go along, and it is never copied without being asked."""
+    return IPAD_KIND not in kinds_held(device_kind) and device_kind_of_item(lib, item_id) == IPAD_KIND
 
 
 def give_pages(
@@ -3236,8 +3650,9 @@ def give_pages(
     of ``device_kind``: each it does not have yet at the end of its order, in
     the picks' order and hidden where they say so. System pages are left out.
 
-    A page for the owner's own kind is picked, and the two devices share it. A
-    page of the other kind is copied, once, under the same page id, so the
+    A page of a kind the owner may hold is picked, and the two devices share it.
+    An iPad's page stays behind for anything but an iPad, counted in ``stayed``. A
+    page of the other family is copied, once, under the same page id, so the
     menus, the rooms and a repeated request that name it find it on this
     device too; from then on the two pages never follow each other
     (:func:`_page_for_owner`, which says when an id cannot be kept). Where one
@@ -3247,13 +3662,16 @@ def give_pages(
     lib = copy.deepcopy(dict(library))
     added: list[str] = []
     renamed: dict[str, str] = {}
+    stayed = 0
     have = {_pick_key(lib, "pages", p) for p in lib["picks"].get(owner_id, {}).get("pages", [])}
     for pick in picks:
         if "page" in pick or _pick_key(lib, "pages", pick) in have:
             continue
-        stored = _page_for_owner(
-            lib, owner_id, device_kind, _stored_id(lib, "pages", pick["id"]), may_take, renamed
-        )
+        stored = _stored_id(lib, "pages", pick["id"])
+        if _stays_on_ipad(lib, stored, device_kind):
+            stayed += 1
+            continue
+        stored = _page_for_owner(lib, owner_id, device_kind, stored, may_take, renamed)
         page_id = page_id_of_item(lib, stored)
         if _key(page_id) in have:
             continue
@@ -3266,7 +3684,7 @@ def give_pages(
     for old, new in renamed.items():
         lib = _repointed(lib, [owner_id], old, new, {owner_id: owner_name or ""})[0]
     change = _change(library, lib)
-    return Given(change.library, change.touched, added, renamed)
+    return Given(change.library, change.touched, added, renamed, stayed)
 
 
 def rename_menu(library: Mapping[str, Any], menu_id: str, name: str) -> dict[str, Any]:
@@ -3289,6 +3707,7 @@ def replace_item(
     *,
     knows_kinds: bool = False,
     knows_styles: bool = False,
+    knows_ipad: bool = False,
 ) -> Change:
     """The library with one item's content replaced, as an edit of the item
     in the library itself (the panel's library mode), and what that changes
@@ -3302,7 +3721,8 @@ def replace_item(
       a tab from before the split still shows both screens and would write
       one kind's page as the other's, so its save is ``invalid``. So is one
       of a page with ``styles`` from a panel that does not ``knows_styles``:
-      it draws the tiles without them and writes where nothing shows.
+      it draws the tiles without them and writes where nothing shows. And so
+      is one of an iPad's page from a panel that does not ``knows_ipad``.
     * Menus: ``content`` is the menu's sections, exactly the keys of its
       unit (:data:`MENU_UNITS`), each an object. The name stays.
 
@@ -3345,6 +3765,12 @@ def replace_item(
             "this page has looks for several tiles at once, and this panel is "
             "older than that: reload the panel to save it",
         )
+    if kind == "pages" and not knows_ipad and device_kind_of_item(lib, stored) == IPAD_KIND:
+        raise LibraryError(
+            "invalid",
+            "this page is for an iPad, and this panel is older than that: reload "
+            "the panel to save it",
+        )
     page = {k: (spelled if k == "id" else v) for k, v in _content(content).items()}
     if kind == "pages":
         page = _page_for_kind(page, device_kind_of_item(lib, stored), strict=True)
@@ -3372,8 +3798,8 @@ def delete_item(
     caller clears complication taps itself: they live in another store. A
     menu any owner still picks is refused with ``in_use``.
 
-    A page is deleted for its own kind of device. The other kind's page of
-    the same id stays, with every tile on that kind's pages that opens it,
+    A page is deleted for its own family. The other family's page of
+    the same id stays, with every tile on that family's pages that opens it,
     and so does a menu's slot while a device that uses the menu still has a
     page of that id (or, for a menu on no device, while the library has one).
     ``not_found`` for an id the library does not hold."""
@@ -3389,7 +3815,7 @@ def delete_item(
     stored = _stored_id(lib, kind, item_id)
     key = _key(lib[kind][stored]["id"])
     del lib[kind][stored]
-    device_kind = lib["page_info"].pop(stored)["device_kind"] if kind == "pages" else None
+    family = page_family(lib["page_info"].pop(stored)["device_kind"]) if kind == "pages" else None
     for held in lib["picks"].values():
         if kind in held:
             held[kind] = [p for p in held[kind] if "page" in p or p["id"] != stored]
@@ -3416,11 +3842,12 @@ def delete_item(
         pages = [
             page
             for held_id, page in lib["pages"].items()
-            if (device_kind is None or device_kind_of_item(lib, held_id) == device_kind)
+            if (family is None or page_family(device_kind_of_item(lib, held_id)) == family)
             and (may_change is None or may_change(who[held_id]))
         ]
         for owner, held in lib["picks"].items():
-            if device_kind is not None and picked_kind(library, owner) not in (None, device_kind):
+            picked = picked_kind(library, owner)
+            if family is not None and picked is not None and page_family(picked) != family:
                 continue
             if owner not in opens and (may_change is None or may_change([owner])):
                 pages += [p["page"] for p in held.get("pages", []) if "page" in p]
@@ -3478,15 +3905,13 @@ def without_lost_links(
     """An earlier version of the page ``item_id``, less the tiles that open a
     page or a status page the home has no more. A link the page has now too
     stays, whatever it opens."""
-    kind = device_kind_of_item(library, item_id)
-    there = {
-        prefix: {
-            _key(other["id"])
-            for held_id, other in library["pages"].items()
-            if device_kind_of_item(library, held_id) == kind
-        }
-        for prefix in _PAGE_TILE_KINDS
+    family = page_family(device_kind_of_item(library, item_id))
+    ids = {
+        _key(other["id"])
+        for held_id, other in library["pages"].items()
+        if page_family(device_kind_of_item(library, held_id)) == family
     }
+    there = {prefix: ids for prefix in _PAGE_TILE_KINDS}
     there[_STATUS_TILE_KIND] = {_key(other["id"]) for other in library["status_pages"].values()}
     items = library["pages"][item_id].get("items")
     held = {
@@ -3533,15 +3958,14 @@ def copy_picks(
     source's menu of each unit it picks nothing for yet. The menus are then
     shared; a caller that wants the copy unshared follows with
     :func:`copy_menu`. What the target already picks stays as it is. Pages go
-    only between devices of one kind: ``wrong_kind`` when the two pick pages
-    of different kinds (:func:`copy_to_kind` is the way across). A target that
+    only where the target may hold them all: ``wrong_kind`` when it picks pages
+    of another kind (:func:`copy_to_kind` is the way across). A target that
     picks no page yet has no kind here, so the caller checks that one."""
     kinds = list(kinds)
     for kind in kinds:
         _check_kind(kind)
-    if "pages" in kinds and None not in (
-        both := (picked_kind(library, from_owner), picked_kind(library, to_owner))
-    ) and both[0] != both[1]:
+    theirs, mine = picked_kind(library, from_owner), picked_kind(library, to_owner)
+    if "pages" in kinds and None not in (theirs, mine) and theirs not in kinds_held(mine):
         raise LibraryError(
             "wrong_kind", f"the pages of {from_owner} are not for the kind of device {to_owner} is"
         )
@@ -3579,9 +4003,10 @@ def move_picks(
     whole) to ``target`` in place of its own, then forget ``source``. The ids
     renamed for ``source`` go to ``target`` too, beside its own (its own win),
     since its records now hold them. ``device_kind`` is the target's: where
-    the source was of the other kind, the target gets the pages as
+    the source was of the other family, the target gets the pages as
     :func:`give_pages` gives them, each in its place in the order, and the
-    source's own stay in the library."""
+    source's own stay in the library. So do an iPad's when the target is none
+    (``stayed``)."""
     kinds = list(kinds)
     for kind in kinds:
         _check_kind(kind)
@@ -3599,6 +4024,11 @@ def move_picks(
         lib["renames"][target] = {kind: {**moved.get(kind, {}), **mine[kind]} for kind in LIST_KEYS}
     renamed: dict[str, str] = {}
     picks = lib["picks"].get(target, {}).get("pages", []) if "pages" in kinds else []
+    whole = len(picks)
+    picks[:] = [
+        pick for pick in picks if "page" in pick or not _stays_on_ipad(lib, pick["id"], device_kind)
+    ]
+    stayed = whole - len(picks)
     for pick in picks:
         if "page" not in pick:
             pick["id"] = _page_for_owner(lib, target, device_kind, pick["id"], may_take, renamed)
@@ -3606,7 +4036,7 @@ def move_picks(
     for old, new in renamed.items():
         lib = _repointed(lib, [target], old, new, {target: owner_name or ""})[0]
     change = _change(library, lib)
-    return Given(change.library, change.touched, added, renamed)
+    return Given(change.library, change.touched, added, renamed, stayed)
 
 
 def clear_menus(library: Mapping[str, Any], owner_id: str) -> Change:

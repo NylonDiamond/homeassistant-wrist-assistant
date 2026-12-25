@@ -47,21 +47,23 @@ Commands:
     wrist_assistant/library/item                {kind, item_id}
     wrist_assistant/library/item/save           {kind, item_id, base_revision,
                                                  document, knows_kinds?,
-                                                 knows_styles?}
+                                                 knows_styles?, knows_ipad?}
     wrist_assistant/library/page/edit           {item_id, edit_id,
                                                  base_revision, page?, styles?,
-                                                 tiles?, add?, remove?}
+                                                 tiles?, add?, remove?,
+                                                 knows_ipad?}
     wrist_assistant/library/subscribe           {}
     wrist_assistant/library/item/create         {kind, document, device_kind?}
-    wrist_assistant/ready_page/choices          {}
+    wrist_assistant/ready_page/choices          {device_kind?}
     wrist_assistant/ready_page/build            {kind, page_id, name?, area_id?,
                                                  entity_ids?, device_kind?, live?}
     wrist_assistant/library/fork_page           {item_id, owner_ids, name?}
-    wrist_assistant/library/copy_to_kind        {item_id, device_kind, name?,
+    wrist_assistant/library/copy_to_kind        {item_id, device_kind,
+                                                 with_item_ids?, name?,
                                                  owner_ids?}
     wrist_assistant/library/page/versions       {item_id}
     wrist_assistant/library/page/version        {item_id, version_id}
-    wrist_assistant/library/page/restore        {item_id, version_id}
+    wrist_assistant/library/page/restore        {item_id, version_id, knows_ipad?}
     wrist_assistant/library/looks               {}
     wrist_assistant/library/looks/save          {name?, arrange}
     wrist_assistant/library/looks/delete        {look_id}
@@ -81,8 +83,9 @@ the devices that use it (``library/fork_page``). ``library/page/edit`` changes
 a page key by key instead of saving it whole, so two people can edit one page
 at once, and ``library/subscribe`` tells of every change of an item, also of
 one no device has. A page is for one kind of
-device, a watch or an iPhone (``device_kind``), and ``library/copy_to_kind``
-makes a copy for the other. Two pages of one home can have the same page id,
+device, a watch, an iPhone or an iPad (``device_kind``), and
+``library/copy_to_kind`` makes a copy for another. An iPad has iPhone pages
+beside its own. Two pages of one home can have the same page id,
 one of each kind, so these commands name a page by its key in the library
 (``item_id``), and say the id its devices know beside it (``page_id``). The
 three ``library/looks`` commands are the home's own looks for a tile
@@ -123,7 +126,7 @@ from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN, WATCH_CONFIG_PANEL_KINDS
 from .device_lookup import page_changed_by, paired_device_name
-from .library import IPHONE_KIND, new_item_id
+from .library import IPAD_KIND, IPHONE_KIND, new_item_id
 from .listener_relay import (
     HTTP_ACTIONS_DELIVERY,
     WATCH_CONFIG,
@@ -465,6 +468,7 @@ def ws_watch_config_summary(
         vol.Required("kind"): str,
         vol.Required("base_revision"): int,
         vol.Required("document"): dict,
+        vol.Optional("knows_ipad", default=False): bool,
     }
 )
 @callback
@@ -509,6 +513,10 @@ def ws_watch_config_save(
     ``watch_config_store.template_budget``) against the 100 a delta poll
     takes. The save stands whatever the count, and the panel says when it is
     over.
+
+    ``knows_ipad`` is true from a panel that knows an iPad's pages. Without it
+    the pages of an iPad that has one are refused ``invalid`` ("reload the
+    panel"), since an older panel would save them as an iPhone's.
     """
     store = _store(hass)
     if store is None:
@@ -524,6 +532,7 @@ def ws_watch_config_save(
             msg["document"],
             base_revision=msg["base_revision"],
             link_failures=failed,
+            knows_ipad=msg.get("knows_ipad", False),
             may_take=lambda owners: may_take_item(hass, connection, owners),
         )
     except WatchConfigStoreError as err:
@@ -625,6 +634,7 @@ def ws_watch_config_history_entry(
         vol.Required("kind"): str,
         vol.Required("revision"): int,
         vol.Required("base_revision"): int,
+        vol.Optional("knows_ipad", default=False): bool,
     }
 )
 @callback
@@ -642,7 +652,7 @@ def ws_watch_config_restore(
     is <N>, restore was based on <M>``, ``invalid`` when the old document
     fails the shape guard), plus ``not_found`` when the record holds no entry
     at ``revision``. A stale ``base_revision`` is a conflict even when the
-    entry is also gone. ``link_failures`` is ``save``'s.
+    entry is also gone. ``link_failures`` and ``knows_ipad`` are ``save``'s.
     """
     store = _store(hass)
     if store is None:
@@ -658,6 +668,7 @@ def ws_watch_config_restore(
             msg["revision"],
             base_revision=msg["base_revision"],
             link_failures=failed,
+            knows_ipad=msg.get("knows_ipad", False),
             may_take=lambda owners: may_take_item(hass, connection, owners),
         )
     except WatchConfigStoreError as err:
@@ -1176,7 +1187,7 @@ def ws_library_item(
     Request: {kind: "pages" | "status_pages" | "menus", item_id}
     Result:  {"document": {...}, "revision": <the item's revision>,
               "name"?: <a menu's name>,
-              "device_kind"?: "watch" | "iphone", "page_id"?: <a page's id
+              "device_kind"?: "watch" | "iphone" | "ipad", "page_id"?: <a page's id
               as its devices know it>, "editable"?: false}
 
     ``editable`` is there, and false, only when the caller may read the item
@@ -1217,6 +1228,7 @@ def ws_library_item(
         vol.Required("document"): dict,
         vol.Optional("knows_kinds", default=False): bool,
         vol.Optional("knows_styles", default=False): bool,
+        vol.Optional("knows_ipad", default=False): bool,
         # Read no more. A tab open since before pages had a kind sends it with
         # every save, and has to get past here to be told to reload, or to
         # save a menu or a status page as it always could.
@@ -1231,7 +1243,7 @@ def ws_library_item_save(
     on the item's revision.
 
     Request: {kind, item_id, base_revision, document, knows_kinds?,
-              knows_styles?}
+              knows_styles?, knows_ipad?}
     Result:  {"revision": <the item's revision>,
               "template_budget"?: {"used", "limit", "scope": "page"}}
 
@@ -1250,7 +1262,8 @@ def ws_library_item_save(
     of device. From an older panel, a tab open since before that, the save of
     a page is ``invalid`` (``replace_item``). ``knows_styles`` is true from one
     that knows a page can hold looks for several tiles (``styles``); without
-    it the save of a page that does is ``invalid`` too.
+    it the save of a page that does is ``invalid`` too. ``knows_ipad`` is the
+    same for an iPad's page.
 
     ``template_budget``, for a page only, is the record save's count
     (:func:`ws_watch_config_save`) for the saved page alone: each device that
@@ -1270,6 +1283,7 @@ def ws_library_item_save(
             msg["document"],
             knows_kinds=msg.get("knows_kinds", False),
             knows_styles=msg.get("knows_styles", False),
+            knows_ipad=msg.get("knows_ipad", False),
             may_take=lambda owners: may_take_item(hass, connection, owners),
         )
     except WatchConfigStoreError as err:
@@ -1293,6 +1307,7 @@ def ws_library_item_save(
         vol.Optional("tiles"): list,
         vol.Optional("add"): list,
         vol.Optional("remove"): list,
+        vol.Optional("knows_ipad", default=False): bool,
     }
 )
 @callback
@@ -1305,7 +1320,7 @@ def ws_library_page_edit(
               page?:   {"set": {key: value}, "was": {key: value}},
               styles?: {"set": {"page"?, "kinds"?}, "was", "clear"},
               tiles?:  [{"id", "set", "was", "own"?, "follow"?}],
-              add?:    [<tile>], remove?: [{"id"}]}
+              add?:    [<tile>], remove?: [{"id"}], knows_ipad?}
     Result:  {"revision": <the page's>, "page": <the page as the library
               holds it>, "clashes": [{"tile": <id> | null, "styles"?,
               "keys", "theirs": {key: value}}], "gone": [<tile id>],
@@ -1316,7 +1331,8 @@ def ws_library_page_edit(
     ``WatchConfigStore.library_edit_page``): there is no conflict, a key
     somebody else changed meanwhile takes this edit's value and is named in
     ``clashes`` with theirs. The same ``edit_id`` from the same user again
-    changes nothing. ``template_budget`` is as for ``library/item/save``.
+    changes nothing. ``template_budget`` and ``knows_ipad`` are as for
+    ``library/item/save``.
 
     Refused ``invalid``, ``not_found``, and ``unauthorized`` as
     ``library/item/save`` is, since the edit reaches every device that has
@@ -1330,7 +1346,9 @@ def ws_library_page_edit(
         return
     user_id = getattr(getattr(connection, "user", None), "id", None)
     try:
-        result = store.library_edit_page(msg["item_id"], msg, writer=f"panel:{user_id}")
+        result = store.library_edit_page(
+            msg["item_id"], msg, writer=f"panel:{user_id}", knows_ipad=msg.get("knows_ipad", False)
+        )
     except WatchConfigStoreError as err:
         connection.send_error(msg["id"], err.code, err.message)
         return
@@ -1412,6 +1430,7 @@ def ws_library_page_version(
         vol.Required("type"): _CMD_LIBRARY_PAGE_RESTORE,
         vol.Required("item_id"): str,
         vol.Required("version_id"): str,
+        vol.Optional("knows_ipad", default=False): bool,
     }
 )
 @callback
@@ -1420,7 +1439,7 @@ def ws_library_page_restore(
 ) -> None:
     """Make a page what it was in one of its versions.
 
-    Request: {item_id, version_id}
+    Request: {item_id, version_id, knows_ipad?}
     Result:  {"revision", "page", "undo": <version id> | null,
               "template_budget": {...}}
 
@@ -1436,7 +1455,10 @@ def ws_library_page_restore(
     user_id = getattr(getattr(connection, "user", None), "id", None)
     try:
         result = store.library_restore_page(
-            msg["item_id"], msg["version_id"], writer=f"panel:{user_id}"
+            msg["item_id"],
+            msg["version_id"],
+            writer=f"panel:{user_id}",
+            knows_ipad=msg.get("knows_ipad", False),
         )
     except WatchConfigStoreError as err:
         connection.send_error(msg["id"], err.code, err.message)
@@ -1525,7 +1547,7 @@ def ws_library_item_create(
     library; a tick (``library/pick``) then puts it on a device.
 
     Request: {kind: "pages" | "status_pages", document,
-              device_kind?: "watch" | "iphone"}
+              device_kind?: "watch" | "iphone" | "ipad"}
     Result:  {"id": <the item's id>, "revision": 1}
 
     ``device_kind`` is the kind of device a page is for; a page needs it.
@@ -1552,7 +1574,9 @@ def ws_library_item_create(
 
 
 @websocket_api.require_admin
-@websocket_api.websocket_command({vol.Required("type"): _CMD_READY_PAGE_CHOICES})
+@websocket_api.websocket_command(
+    {vol.Required("type"): _CMD_READY_PAGE_CHOICES, vol.Optional("device_kind"): str}
+)
 @websocket_api.async_response
 async def ws_ready_page_choices(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
@@ -1562,11 +1586,18 @@ async def ws_ready_page_choices(
 
     Result: {"rooms": [{"id", "name", "count"}], "speakers": [{"entity_id",
     "name", "on"}], "pages": [{"kind", "name", "icon", "line", "ready", "why"?,
-    "ask"?}]}. Administrators only, as making a page is.
+    "ask"?}]}. Administrators only, as making a page is. ``device_kind``
+    ``ipad`` adds the pages only an iPad has.
     """
-    from .ready_page import async_ready_choices
+    from .ready_page import SCREEN_ROWS, async_ready_choices
 
-    connection.send_result(msg["id"], await async_ready_choices(hass))
+    asked = {}
+    if msg.get("device_kind") == IPAD_KIND:
+        if IPAD_KIND not in SCREEN_ROWS:
+            connection.send_error(msg["id"], "invalid", "There are no ready-made iPad pages yet.")
+            return
+        asked["device_kind"] = IPAD_KIND
+    connection.send_result(msg["id"], await async_ready_choices(hass, **asked))
 
 
 @websocket_api.require_admin
@@ -1617,6 +1648,8 @@ def ws_ready_page_build(
     except ReadyPageError as err:
         connection.send_error(msg["id"], err.code, err.message)
         return
+    if msg.get("device_kind") == IPAD_KIND:
+        page.setdefault("fitToScreen", True)
     connection.send_result(msg["id"], {"page": page})
 
 
@@ -1670,6 +1703,7 @@ def ws_library_fork_page(
         vol.Required("type"): _CMD_LIBRARY_COPY_TO_KIND,
         vol.Required("item_id"): str,
         vol.Required("device_kind"): str,
+        vol.Optional("with_item_ids"): [str],
         vol.Optional("name"): str,
         vol.Optional("owner_ids"): [str],
     }
@@ -1678,16 +1712,22 @@ def ws_library_fork_page(
 def ws_library_copy_to_kind(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Copy a page for the other kind of device ("Copy to my watch", "Copy to
-    my iPhone"). Made once: the two pages never follow each other.
+    """Copy a page for another kind of device ("Copy to my watch", "Copy to my
+    iPhone", "Copy to my iPad"). Made once: the two pages never follow each
+    other.
 
-    Request: {item_id, device_kind: "watch" | "iphone", name?,
+    Request: {item_id, device_kind: "watch" | "iphone" | "ipad", name?,
+              with_item_ids?: [one or two more pages],
               owner_ids?: [device id, ...]}
     Result:  {"id": <the copy's item id>, "page_id": <the id its devices know
               it by>, "revision": <the copy's revision>,
               "left_out": [{"name": "Front door map", "reason": "The watch
               cannot show this tile"}, ...],
               "revisions": {<owner id>: {<kind>: <revision>}}}
+
+    A page for an iPad is made to fill its screen. With ``with_item_ids`` it is
+    those pages beside each other, ``item_id``'s first, with their names over
+    them; the caller must be able to read each.
 
     The copy goes last on each of ``owner_ids``, devices of that kind, or on
     no device yet. ``left_out`` names the tiles it lacks
@@ -1710,7 +1750,10 @@ def ws_library_copy_to_kind(
         return
     if owners and not require_owner(hass, connection, msg, *owners):
         return
-    if not _may_take_item(hass, connection, msg, store, "pages", msg["item_id"]):
+    others = msg.get("with_item_ids") or []
+    if not all(
+        _may_take_item(hass, connection, msg, store, "pages", item_id) for item_id in (msg["item_id"], *others)
+    ):
         return
     try:
         result = store.library_copy_to_kind(
@@ -1718,6 +1761,7 @@ def ws_library_copy_to_kind(
             msg["device_kind"],
             msg.get("name"),
             owners,
+            with_item_ids=others,
             may_take=lambda held: may_take_item(hass, connection, held),
         )
     except WatchConfigStoreError as err:
@@ -1851,7 +1895,7 @@ def ws_library_summary(
 
     Result: {"pages": {<item id>: {"item": <page>, "owners": [owner id, ...],
                               "revision": <the item's revision>,
-                              "device_kind": "watch" | "iphone",
+                              "device_kind": "watch" | "iphone" | "ipad",
                               "page_id": <the id its devices know it by>}},
              "status_pages": {<id>: {"item": <status page>, "owners": [...],
                                      "revision": <n>}},

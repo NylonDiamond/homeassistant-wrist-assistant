@@ -1266,7 +1266,7 @@ def test_removing_the_integration_takes_every_library_file(split) -> None:
 def test_diagnostics_count_the_pages_of_each_kind(split) -> None:
     counted = split.store.library_diagnostics()
     assert (counted["pages"], counted["pages_for"], counted["split"]) == (
-        6, {"watch": 3, "iphone": 3}, True,
+        6, {"watch": 3, "iphone": 3, "ipad": 0}, True,
     )
     text = json.dumps(counted)
     assert not any(name in text for name in ("Home", "Lights", HOME, WATCH, PHONE))

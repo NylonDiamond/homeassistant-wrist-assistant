@@ -82,6 +82,7 @@ from .const import (
     PAGE_EDIT_CAPABILITY,
     PAGE_VERSIONS_CAPABILITY,
     PAGE_KINDS_CAPABILITY,
+    IPAD_PAGES_CAPABILITY,
     HOME_MAP_SCANS_CAPABILITY,
     HTTP_ACTIONS_CAPABILITY,
     MOVE_FINISHED_CAPABILITY,
@@ -162,6 +163,7 @@ from .notifications import (
 )
 from .page_images_store import PageImagesStore
 from .page_images_ws import async_register_page_images_commands
+from .pad_pages import is_ipad
 from .pairing_ws import async_register_pairing_commands
 from .parts_store import PartsStore
 from .snapshot_aspect_store import SnapshotAspectStore
@@ -1101,6 +1103,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         rename_pages=_rename_pages,
         clear_page=_clear_page,
         any_paired=lambda: bool(widget_secret_store.all_watch_ids),
+        is_ipad=lambda owner: is_ipad(widget_secret_store.get(owner)),
     )
     await watch_config_store.async_load()
     # Custom complications ride the watch's long-poll: the owner's store
@@ -1396,6 +1399,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # says "copied" rather than "shared" of a page it takes from the other
     # kind of device only when it sees this.
     coordinator.register_capability(PAGE_KINDS_CAPABILITY)
+    # An iPad has pages of 36 columns beside the iPhone's (library.py), and a
+    # person's phones and iPads reach each other's pages.
+    coordinator.register_capability(IPAD_PAGES_CAPABILITY)
     # Tells an iPhone it can edit its pages, and its watches' pages, key by
     # key through the signed page ops (pages_list, page_get, page_edit, ...).
     coordinator.register_capability(PAGE_EDIT_CAPABILITY)
