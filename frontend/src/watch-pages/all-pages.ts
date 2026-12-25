@@ -139,7 +139,7 @@ import { pagesBulkIO, picksIO } from "./all-pages-io.js";
 import { mayAddFirst, mayAddFirstToAny, mayMakeFirst, renderLibraryWaitOuts } from "../move-wait-out.js";
 import { NO_ICONS as NO_PICTURE_ICONS } from "./editor-host.js";
 import { keptWatchPagesDraft } from "./kept.js";
-import { type LinkDevice, type PagesRecordFacts, hasBothKinds, kindWord, anyNeedsUpdate, awaitingMove, devicesWaitText, deviceWordOf, freePlanText, linkDevicesOf, waitingEmptyText, waitingLibraryText, waitingPhoneMoves } from "./devices.js";
+import { type LinkDevice, type PagesRecordFacts, hasBothKinds, joinWords, kindWord, anyNeedsUpdate, awaitingMove, devicesWaitText, deviceWordOf, freePlanText, linkDevicesOf, waitingEmptyText, waitingLibraryText, waitingPhoneMoves } from "./devices.js";
 import { type UntickAsk, askUntick, tickItem } from "./library-editing-io.js";
 import { libraryListStyles } from "./library-list-styles.js";
 import { listTabStyles } from "./list-tab-styles.js";
@@ -997,10 +997,12 @@ export class WaAllPages extends LitElement {
       if ("text" in one) {
         // The kind already made keeps its page: the button makes the rest.
         const word = (k: DeviceKind) => kindWord(k, this.devices);
-        const text = made.length === 0 ? `Not made. ${one.text}` : `The ${word(made[0]!.kind)}'s page is made. The ${word(kind)}'s is not: ${one.text}`;
+        const text = made.length === 0 ? `Not made. ${one.text}`
+          : `The ${joinWords(made.map((m) => `${word(m.kind)}'s`))} ${made.length > 1 ? "pages are" : "page is"} made. The ${word(kind)}'s is not: ${one.text}`;
+        const more = kinds.length - made.length > 1;
         this.pageForm = {
           ...form, owners: left, busy: false, note: { kind: "err", text },
-          ...(made.length > 0 && form.forKind !== undefined ? { forKind: kind } : {}),
+          ...(made.length > 0 && form.forKind !== undefined ? (more ? { made: made.map((m) => m.kind) } : { forKind: kind }) : {}),
         };
         return;
       }
@@ -1010,11 +1012,13 @@ export class WaAllPages extends LitElement {
     // A pasted page's ticks are not the usual ones: keep those for next time.
     if (form.start !== "shared") keepNewPageDevices(form.owners);
     this.pageForm = undefined;
-    const [first, second] = made;
+    const [first, second, ...others] = made;
     if (first === undefined) return;
     this.openMade(first.id, first.kind);
     if (second !== undefined) {
-      sayDone(`Your ${kindWord(second.kind, this.devices)} page is ready too.`, { label: "Open it", run: () => this.openMade(second.id, second.kind) });
+      const ready = [second, ...others].map((one) => kindWord(one.kind, this.devices));
+      sayDone(`Your ${joinWords(ready)} ${ready.length > 1 ? "pages are" : "page is"} ready too.`,
+        { label: ready.length > 1 ? `Open the ${ready[0]} page` : "Open it", run: () => this.openMade(second.id, second.kind) });
     }
   }
 
@@ -2102,10 +2106,17 @@ export class WaAllPages extends LitElement {
     return row;
   }
 
-  /** A row's line: what it holds and, for a page in a home with both kinds
-   * of device, the kind it is for. */
+  /** Whether the pages on screen are of more than one kind, so each says which:
+   * Home's board, a library whose pages have no kind yet, and the list of an
+   * iPad, which has iPhone pages too. Everywhere else the switch says it. */
+  private mixesKinds(devices: readonly LinkDevice[]): boolean {
+    return hasBothKinds(devices) && (this.shownKind(this.lib.library) === undefined || isPad(this.filterDevice()));
+  }
+
+  /** A row's line: what it holds and, in a list of more than one kind of page,
+   * the kind it is for. */
   private rowDetail(entry: LibraryItem, devices: readonly LinkDevice[]): string {
-    if (entry.kind !== "pages" || !hasBothKinds(this.devices)) return cardDetail(entry);
+    if (entry.kind !== "pages" || !this.mixesKinds(devices)) return cardDetail(entry);
     const kind = pageKindOf(entry, devices);
     return `${cardDetail(entry)} · ${kind === "iphone" ? generalCopy("iPhone", "phone") : kindWord(kind, devices)}`;
   }
@@ -2400,10 +2411,10 @@ export class WaAllPages extends LitElement {
     return kind === "watch" ? this.watchPicture(page, [], undefined, width, maxHeight) : this.phonePicture(page, undefined, width, maxHeight);
   }
 
-  /** The icon in the corner of a page's card picture, in a home with both
-   * kinds of device: the kind the page is for. */
+  /** The icon in the corner of a page's card picture, in a list of more than
+   * one kind of page: the kind the page is for. */
   private renderCardKind(entry: LibraryItem, devices: readonly LinkDevice[]): TemplateResult | typeof nothing {
-    if (entry.kind !== "pages" || !hasBothKinds(this.devices)) return nothing;
+    if (entry.kind !== "pages" || !this.mixesKinds(devices)) return nothing;
     const kind = pageKindOf(entry, devices);
     return html`<span class="ap-kind ${kind}" data-card-kind=${kind} title=${forKindText(kind)}>${uiIcon(kindIcon(kind))}</span>`;
   }

@@ -60,6 +60,9 @@ export interface NewPageForm {
   /** What it is for, in a home with watches and iPhones: one kind, or both,
    * which makes two pages. Without it the ticked devices say. */
   forKind?: NewPageFor;
+  /** For more than one kind: those whose page is made already, when a later
+   * one was refused. The next press makes the rest. */
+  made?: readonly DeviceKind[];
   /** The devices ticked to show it. Those of a kind it is not for are kept,
    * for a change of `forKind`, and are not drawn or used. */
   owners: readonly string[];
@@ -113,7 +116,7 @@ export function startNewPage(form: NewPageForm, start: NewPageStart): NewPageFor
 /** The form for another kind of device. A map page is an iPhone's, so any
  * other choice goes back to Empty. */
 export function newPageFor(form: NewPageForm, forKind: NewPageFor): NewPageForm {
-  const { note: _note, ...rest } = form;
+  const { note: _note, made: _made, ...rest } = form;
   return { ...rest, forKind, ...(form.start === "map" && forKind !== "iphone" ? { start: "empty" as const } : {}) };
 }
 
@@ -320,7 +323,7 @@ export function newPageSource(form: Pick<NewPageForm, "fromPage">, ctx: Pick<New
  */
 export function newPageKinds(form: NewPageForm, ctx: Pick<NewPageContext, "pages">, devices: readonly LinkDevice[]): DeviceKind[] {
   if (form.start === "map") return ["iphone"];
-  if (form.forKind !== undefined) return form.forKind === "both" ? bothKinds(devices) : [form.forKind];
+  if (form.forKind !== undefined) return form.forKind === "both" ? bothKinds(devices).filter((kind) => !form.made?.includes(kind)) : [form.forKind];
   const kinds = (list: readonly LinkDevice[]) => (["watch", "iphone", "ipad"] as const).filter((kind) => list.some((d) => ownPageKind(d) === kind));
   const ticked = kinds(devices.filter((d) => form.owners.some((o) => sameId(o, d.ownerId))));
   if (ticked.length > 0) return ticked;
@@ -557,7 +560,7 @@ function renderFor(form: NewPageForm, input: NewPageSheetInput, h: NewPageSheetH
       <div class="np-seg" role="radiogroup" aria-label="What the page is for">${choices.map(([kind, title]) => html`<button type="button" role="radio"
         class=${form.forKind === kind ? "on" : ""} aria-checked=${form.forKind === kind ? "true" : "false"} data-for=${kind} ?disabled=${form.busy}
         @click=${() => h.onFor(kind)}>${title}</button>`)}</div>
-      ${form.forKind === "both" ? html`<p class="np-none">${kinds.length > 2 ? "All three makes three pages" : "Both makes two pages"}, one for each. You can change them apart.</p>`
+      ${form.forKind === "both" ? html`<p class="np-none">${form.made !== undefined ? "This makes the pages that are left" : kinds.length > 2 ? "All three makes three pages" : "Both makes two pages"}, one for each. You can change them apart.</p>`
         : form.forKind === "ipad" ? html`<p class="np-none">One page that fills the iPad. iPhone pages stand side by side there.</p>` : nothing}
     </div>`;
 }
