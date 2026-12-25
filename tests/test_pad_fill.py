@@ -39,7 +39,7 @@ def _face(lib, tile: dict[str, Any]) -> str | None:
     """As ``pad_fill`` reads it, with the entity's class for the one that has it."""
     if tile.get("tileControl") == "live" and "face" not in tile.get("live", {}) and tile["entityId"] in _FIXTURE["states"]:
         return lib.tiles.first_face({"id": tile["entityId"], **_FIXTURE["states"][tile["entityId"]]})
-    return lib.pad._face(tile)
+    return lib.pad.face_of(tile)
 
 
 def _line(tile: dict[str, Any], face: str | None) -> dict[str, Any]:

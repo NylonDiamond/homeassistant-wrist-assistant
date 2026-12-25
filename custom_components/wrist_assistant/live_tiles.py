@@ -80,7 +80,7 @@ def draws_live(app_version: Any, app_build: Any, platform: Any, kind: str | None
         return said
     from .device_platform import resolve_platform
 
-    runs = resolve_platform(kind, platform)
+    runs = resolve_platform(size_kind(kind) if kind else kind, platform)
     least = MIN_APP_VERSION.get(runs)
     found = re.match(r"\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?", app_version) if isinstance(app_version, str) else None
     if least is None or found is None:
@@ -195,10 +195,16 @@ def faces_without_entity() -> list[str]:
     return [face for face, spec in FACES.items() if any(fit.get("none") for fit in spec["fits"])]
 
 
+def size_kind(kind: str) -> str:
+    """The kind of device whose sizes hold for a page of ``kind``: the table
+    has none of an iPad, whose tiles are an iPhone's."""
+    return "iphone" if kind == "ipad" else kind
+
+
 def size_fits(face: str, kind: str, cols: int, rows: int) -> bool:
-    """Whether a tile of this size has room for the face on ``watch`` or
-    ``iphone``; a smaller one is drawn as a button."""
-    return any(cols >= c and rows >= r for c, r in FACES[face]["size"][kind]["least"])
+    """Whether a tile of this size has room for the face on ``watch``,
+    ``iphone`` or ``ipad``; a smaller one is drawn as a button."""
+    return any(cols >= c and rows >= r for c, r in FACES[face]["size"][size_kind(kind)]["least"])
 
 
 # ── roles and options ────────────────────────────────────────────────────

@@ -14,7 +14,8 @@ on a screen (app repo ``docs/ipad_plan_2026-12.md``). :func:`fill`:
    heading stays as it is, and a page longer than the screen scrolls.
 
 :func:`share` does 1 and 2 with three columns and no growing, for a page
-whose tiles come and go (Right Now).
+whose tiles come and go (Right Now), and :func:`stretch` does 3 for a column
+somebody laid out by hand (``live_pages_pad.py``).
 
 A place is ``{"col", "row", "colSpan", "rowSpan"}``, and a tile to place has
 its ``face`` beside it, or none for a plain button. :func:`pad_items` does it
@@ -267,25 +268,42 @@ def share(tiles: Iterable[Mapping[str, Any]], columns: int = PAD_COLUMNS) -> lis
     return _placed(len(given), _shared(given, columns // _PHONE_COLUMNS), _PHONE_COLUMNS)
 
 
-def _face(tile: Mapping[str, Any]) -> str | None:
+def face_of(tile: Mapping[str, Any]) -> str | None:
     """The face of a stored tile, as far as this file asks."""
     if domain_of(tile.get("entityId")) == "divider":
         return "head"
     return "player" if tile.get("tileControl") == "player" else tile_face(tile)
 
 
+def stretch(tiles: Iterable[Mapping[str, Any]], rows: int) -> list[dict[str, int]]:
+    """The places of the tiles of one column of 12 that grows to ``rows``, or
+    as far as looks good."""
+    given = _read(tiles)
+    return _placed(len(given), [_grown(_joined(_cut(given)), rows, short=False)] if given else [], _PHONE_COLUMNS)
+
+
 def _whole(value: Any, default: int) -> int:
     return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) else default
 
 
-def pad_items(items: Iterable[Mapping[str, Any]], *, grow: bool = True) -> list[dict[str, Any]]:
+def comes_and_goes(items: Sequence[Mapping[str, Any]]) -> bool:
+    """Whether most tiles of a page are away until something happens (Right
+    Now): none of them should grow into a room that is only there while the
+    others are gone."""
+    return 2 * sum(1 for item in items if item.get("showWhen") or item.get("showWhenTemplate")) > len(items)
+
+
+def pad_items(items: Iterable[Mapping[str, Any]], *, grow: bool | None = None) -> list[dict[str, Any]]:
     """The tiles of an iPhone page as an iPad page of 36 columns holds them,
-    in reading order: made to fill it, or only shared without ``grow``."""
+    in reading order: made to fill it, or only shared without ``grow`` (when
+    that is not said, for a page that :func:`comes_and_goes`)."""
     items = [copy.deepcopy(dict(item)) for item in items]
+    if grow is None:
+        grow = not comes_and_goes(items)
     given = [
         {
             "col": _whole(item.get("gridCol"), 0), "row": _whole(item.get("gridRow"), 0),
-            "colSpan": _whole(item.get("colSpan"), 1), "rowSpan": _whole(item.get("rowSpan"), 1), "face": _face(item),
+            "colSpan": _whole(item.get("colSpan"), 1), "rowSpan": _whole(item.get("rowSpan"), 1), "face": face_of(item),
         }
         for item in items
     ]

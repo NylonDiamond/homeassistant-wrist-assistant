@@ -223,9 +223,16 @@ function faceOf(tile: WatchPageTile): string | undefined {
   return tile.tileControl === "player" ? "player" : liveTileFace(tile)?.id;
 }
 
+/** Whether most tiles of a page are away until something happens (Right Now):
+ * none of them should grow into a room that is only there while the others are
+ * gone. */
+export function comesAndGoes(tiles: readonly WatchPageTile[]): boolean {
+  return 2 * tiles.filter((tile) => Boolean(tile.showWhen) || Boolean(tile.showWhenTemplate)).length > tiles.length;
+}
+
 /** The tiles of an iPhone page as an iPad page of 36 columns holds them, in
  * reading order: made to fill it, or only shared without `grow`. */
-export function padTiles(tiles: readonly WatchPageTile[], grow = true): WatchPageTile[] {
+export function padTiles(tiles: readonly WatchPageTile[], grow = !comesAndGoes(tiles)): WatchPageTile[] {
   const given = tiles.map((tile): PadTile => {
     const face = faceOf(tile);
     return { ...tileGeometry(tile), ...(face === undefined ? {} : { face }) };
