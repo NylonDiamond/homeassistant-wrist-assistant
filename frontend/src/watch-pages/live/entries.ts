@@ -165,7 +165,7 @@ export function shortDoors(names: readonly string[]): string[] {
 
 /** What the tile says of them all, long and short. Never "locked" while one is
  * on its way, stuck or offline; and a garage closes, only a lock locks. */
-export function doorsWords(all: readonly { name: string; door: Door; lock?: boolean }[]): [string, string] {
+export function doorsWords(all: readonly { name: string; door: Door; lock?: boolean }[], hasOthers = false): [string, string] {
   const jammed = all.find((one) => one.door.warn);
   const locks = all.some((one) => one.lock !== false);
   const shut = locks ? "locked" : "closed";
@@ -175,7 +175,8 @@ export function doorsWords(all: readonly { name: string; door: Door; lock?: bool
   if (open > 0) return [`${open} still open`, `${open} open`];
   if (all.some((one) => one.door.busy)) return locks ? ["Locking", "Locking"] : ["Closing", "Closing"];
   if (gone > 0) return gone === all.length ? ["Offline", "Offline"] : [`${gone} offline, the rest ${shut}`, `${gone} offline`];
-  return [`Everything is ${shut}`, `All ${shut}`];
+  // A lock without a room is not on the tile, so "everything" would say too much.
+  return hasOthers ? [`${all.length} ${shut}`, `${all.length} ${shut}`] : [`Everything is ${shut}`, `All ${shut}`];
 }
 
 const alldoors: LiveStill = (t) => {
@@ -194,7 +195,7 @@ const alldoors: LiveStill = (t) => {
   const more = all.length - shown.length;
   const count = shown.length + (more > 0 ? 1 : 0);
   const some = all.some(lit);
-  const words = doorsWords(all);
+  const words = doorsWords(all, !t.sample && t.role("locks").length > all.length);
   const cell = (b.w - 24 - (count - 1) * 7) / count - 6;
   const room = b.w - (w ? 18 + 72 : 24 + 92);
   return {
