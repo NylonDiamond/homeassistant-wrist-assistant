@@ -67,10 +67,6 @@ export interface OwnerSummary {
       integration older than the field, null on an orphan and the Library;
       absent reads as the kind's Apple platform. */
   platform?: DevicePlatform | null;
-  /** "ipad" for an iPad, which is an iPhone owner with a bigger screen.
-      Absent on every other device and from an integration older than the
-      field. */
-  form?: "ipad" | null;
   /** Name of the iPhone this watch is paired to. Both real watches report
       themselves as "Apple Watch", so this is what tells them apart. */
   paired_iphone_name: string | null;
