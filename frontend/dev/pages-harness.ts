@@ -39,6 +39,10 @@ import type { IconProvider } from "../src/renderer.js";
 import menusConfigured from "../test/fixtures-menus/02-configured.json";
 import menusDefaults from "../test/fixtures-menus/01-defaults.json";
 import LAID_OUT from "../../tests/fixtures/live_pages/pages.json";
+import { installUiFont } from "../src/font.js";
+import { setLiveDressBase } from "../src/watch-pages/live/dress/load.js";
+import { LIVE_DRESS_LIST } from "../src/watch-pages/live/dress/list.js";
+import { answerLive } from "./live-answers.js";
 import { LIVE_HOME, LIVE_STATES } from "./live-home.js";
 import { LIVE_PAGES } from "../src/watch-pages/live-tiles.js";
 import { FLOORS, EXTRA_STATES, type HomeRegistries, StandInIcons, homeRegistries } from "./harness-home.js";
@@ -556,7 +560,7 @@ function owner(fields: Partial<OwnerSummary> & Pick<OwnerSummary, "owner_watch_i
 /** The app on Alex's devices: the newest, which draws every look there is.
  * `?app=3.0.1` for another. Sam's stay on an old one. */
 const NEW_APP = new URLSearchParams(location.search).get("app") ?? "3.3.0";
-const NEW_BUILD = "6";
+const NEW_BUILD = "7";
 
 /** `?livehome` adds the made-up home of the live tiles (`live-home.ts`), with
  * its rooms, for every look a device has; and the ready-made pages of live
@@ -568,14 +572,21 @@ const READY = LAID_OUT as unknown as LivePages;
 /** A ready-made page of that home, with ids of its own. */
 function readyLive(message: Json): Json | undefined {
   const page = message.live === true ? READY.pages[String(message.kind)]?.[message.device_kind === "watch" ? "watch" : "iphone"] : undefined;
-  return page === undefined ? undefined : { page: { ...clone(page), id: message.page_id, name: message.name } };
+  if (page === undefined) return undefined;
+  // That home was laid out in Paper: the page of one style wears the one picked.
+  const style = message.kind === "style" ? (message.entity_ids as string[] | undefined)?.[0] : undefined;
+  const worn = style === undefined ? clone(page) : JSON.parse(JSON.stringify(page).replaceAll('"dress":"paper"', `"dress":${JSON.stringify(style)}`)) as Json;
+  return { page: { ...worn, id: message.page_id, name: message.name } };
 }
+
+/** The page of one style asks which, as `live_pages_looks.look_asks` does. */
+const STYLE_ASK = { what: "style", words: "Which style", send: "entity_ids", options: LIVE_DRESS_LIST.map(({ id, name }) => ({ id, name })) };
 
 /** What New page offers: every page of the table, the ones that home has
  * nothing for with their reason. */
 const readyLivePages = () => LIVE_PAGES.map((page) => {
   const ready = READY.pages[page.id] !== undefined;
-  return { kind: page.id, name: page.name, icon: page.icon, line: page.line, ready, ...(ready ? {} : { why: page.id === "pool" ? "No pool, plants or sprinkler yet" : "Nothing for it yet" }) };
+  return { kind: page.id, name: page.name, icon: page.icon, line: page.line, ready, ...(page.id === "style" ? { ask: STYLE_ASK } : {}), ...(ready ? {} : { why: page.id === "pool" ? "No pool, plants or sprinkler yet" : "Nothing for it yet" }) };
 });
 
 /** As the owners command sorts them: watches by name, then phones, then the
@@ -1424,6 +1435,8 @@ function answer(message: Json): unknown {
     default: {
       const photo = answerPagePhotos(message, photoUsedBy);
       if (photo !== undefined) return photo;
+      const live = withLiveHome ? answerLive(message) : undefined;
+      if (live !== undefined) return live;
       // A type with a schema but no answer here: a gap in the harness.
       return fail("unknown_command", "Unknown command.");
     }
@@ -1551,6 +1564,11 @@ function connect(by?: string): Connection {
     },
   };
 }
+
+// The fonts and the styles' pictures, which the panel gives in the same way.
+const DIST = new URL("dist/", location.href).href;
+setLiveDressBase(DIST);
+installUiFont(document, DIST);
 
 const params = new URLSearchParams(location.search);
 

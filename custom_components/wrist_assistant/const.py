@@ -609,9 +609,9 @@ LIVE_MAX_TEXT = 500
 # (api.py): the entities of live tiles, sent with every attribute rather than
 # the slim set.
 WHOLE_ENTITIES_CAPABILITY = "whole_entities"
-# The twenty-three ready-made pages of live tiles (live_pages.py and
-# live_pages_more.py, app repo
-# docs/live_tiles_plan_2026-12.md): `pages` in ready_page_choices, their
+# The forty-two ready-made pages of live tiles (live_pages.py,
+# live_pages_more.py and live_pages_looks.py, app repo
+# docs/live_pages_2026-12.md): `pages` in ready_page_choices, their
 # kinds in ready_page_add and page_create's `ready`, and a room page made of
 # live tiles for a device whose app draws them.
 LIVE_PAGES_CAPABILITY = "live_pages"

@@ -35,6 +35,7 @@ import {
   watchPageTiles,
   WATCH_GRID_COLUMNS,
 } from "./model.js";
+import { DRESS_KEY } from "./live/dress/list.js";
 import type { LiveDevice } from "./live-tiles.js";
 import { type WatchTileAdd, addNewWatchTile, watchEntityAddFromHass } from "./tile-new.js";
 
@@ -282,6 +283,14 @@ function sceneOf(key: WatchAddCardKey, homeMap: HomeMapDocument | null | undefin
 export function watchAddDeviceSample(page: WatchPage, add: WatchTileAdd, size: { colSpan: number; rowSpan: number }): WatchAddSample | undefined {
   const sample = build(page, { adds: [add], subject: 0, dress: () => size });
   return sample === undefined ? undefined : { ...sample, states: {} };
+}
+
+/** The made up lamp as a live tile on `page` in a whole style, for the style's
+ * sample; without one, in the app's own look. */
+export function watchAddStyleSample(page: WatchPage, dress: string | undefined, device: LiveDevice): WatchAddSample | undefined {
+  const { [DRESS_KEY]: _dress, ...rest } = page as WatchPage & Record<string, unknown>;
+  const worn = { ...rest, ...(dress === undefined ? {} : { [DRESS_KEY]: dress }) } as unknown as WatchPage;
+  return build(worn, { adds: [{ ...madeUpDevice(LAMP), live: { device } } as WatchTileAdd], subject: 0 });
 }
 
 /** The kinds only the iPhone draws, whose pictures are an iPhone's. */

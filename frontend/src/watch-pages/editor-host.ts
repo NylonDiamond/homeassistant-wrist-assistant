@@ -82,6 +82,11 @@ export interface WatchPagesEditorHost {
    * (`liveOffText`, ready-pages.ts). A getter. Absent: every one of them
    * draws live tiles. */
   readonly liveOff?: string | undefined;
+  /** The same of the later looks (`looksOffText`): these devices draw live
+   * tiles, and not all of them. A getter. */
+  readonly looksOff?: string | undefined;
+  /** The same of a style. A getter. */
+  readonly styleOff?: string | undefined;
   /** Take the last edit back, as the editor's Undo button does. Absent where
    * the host keeps no steps. */
   readonly undoEdit?: () => void;

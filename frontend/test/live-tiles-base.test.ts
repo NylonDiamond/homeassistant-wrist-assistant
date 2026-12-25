@@ -119,8 +119,8 @@ describe("another device on the tile", () => {
     const light = first(setWatchTileEntity(held, "P", "T1", { entityId: "light.b", state: "on", attributes: {} }, { entityId: "climate.a" }));
     expect(light).toMatchObject({ entityId: "light.b", tileControl: "live" });
     expect(Object.hasOwn(light, "live")).toBe(false);
-    const siren = first(setWatchTileEntity(held, "P", "T1", { entityId: "siren.b" }, { entityId: "climate.a" }));
-    expect(Object.hasOwn(siren, "live") || Object.hasOwn(siren, "tileControl")).toBe(false);
+    const speaker = first(setWatchTileEntity(held, "P", "T1", { entityId: "media_player.b" }, { entityId: "climate.a" }));
+    expect(Object.hasOwn(speaker, "live") || Object.hasOwn(speaker, "tileControl")).toBe(false);
   });
   it("loses the old device's own entities while it is a button too, for when it is live again", () => {
     const held = doc(live("switch.washer", { face: "plug", with: { power: "sensor.washer_power" } }, { tileControl: "button" }));

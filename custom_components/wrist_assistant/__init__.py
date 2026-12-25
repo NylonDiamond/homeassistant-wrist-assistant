@@ -6,8 +6,10 @@ import asyncio
 import logging
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 import voluptuous as vol
+
 from homeassistant import loader
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, EVENT_STATE_CHANGED
@@ -178,6 +180,7 @@ from .live_activities import HassHooks as LiveActivitiesHooks
 from .live_activities import LiveActivities
 from .live_watts import LiveWatts
 from .looks_store import LooksStore
+from .media_picks_ws import async_register_media_picks_commands
 from .tile_marks import TileMarks
 from .comfort import Comfort
 from .vacuum_view import VacuumView
@@ -1704,6 +1707,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         # The panel's camera framing: list, save, send a test (any
         # signed-in user; a test goes to the caller's own devices).
         async_register_camera_framing_commands(hass)
+        # What the panel's live tiles ask: what a player can start, what a
+        # script asks for, prices, a usual day and marks (any signed-in user,
+        # each for what that user may control or read).
+        async_register_media_picks_commands(hass)
         # A check of a camera's recordings, step by step (admin only).
         async_register_clip_check(hass)
         # The panel's client certificate import: status, put, delete, each

@@ -459,12 +459,13 @@ def test_a_history_item_without_a_window_fails_on_its_own(monkeypatch):
 
 
 def test_the_bundle_s_statistics_is_the_reader_s_statistics(monkeypatch):
-    async def _series(hass, entity_id, minutes, period, stat_type, *, gaps=False):
+    async def _series(hass, entity_id, minutes, period, stat_type, *, gaps=False, rows=None):
+        assert rows == 720
         return "0.42,0.51", 1797500000
 
     monkeypatch.setattr(bundle_ops, "async_statistics_read", _series)
     hass = _FakeHass()
-    payload = {"key": "energy", "entity_id": "sensor.energy", "minutes": 1440}
+    payload = {"key": "energy", "entity_id": "sensor.energy", "minutes": 1440, "rows": 720}
     single = run(bundle_ops.async_statistics_result(hass, payload))
     body = run(async_run_bundle(hass, request(statistics=[payload])))
 

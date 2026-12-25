@@ -54,25 +54,38 @@ export function liveEnergySettings(prefs: Row): LiveEnergySettings {
 
 const isEntity = (id: string): boolean => /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(id);
 
-/** What of the Energy settings fills a role: the live power of what it names,
- * or, for the role `meter`, the grid's meters. A row without a power sensor has
- * the one on its meter's own device (`beside`). An outside statistic
- * ("energy:grid") is no entity. */
+/** The roles filled with a meter, and the kind of source each is the meter of. */
+const METERS: Readonly<Record<string, string>> = { meter: "grid", water: "water", gas: "gas" };
+
+/** What of the Energy settings fills a role: the live power of what it names;
+ * for `meter`, `water` and `gas` the meters of the grid, the water and the gas;
+ * for `cost` what these cost; for `lines` the meters of the single devices that
+ * are in no other; for `price` what the grid's power costs now. A row without a
+ * power sensor has the one on its meter's own device (`beside`). An outside
+ * statistic ("energy:grid") is no entity. The app has the same
+ * (`LiveSetup.energy` in LiveTable.swift). */
 export function liveEnergyRole(role: string, prefs: Row, beside: (meter: string) => string | undefined): string[] {
-  const rows = role === "devices" ? rowsOf(prefs.device_consumption) : rowsOf(prefs.energy_sources).filter((row) => row.type === (role === "meter" ? "grid" : role));
-  const ids = rows.flatMap((row) => {
-    const meters = [...some(textOf(row, "stat_energy_from") ?? textOf(row, "stat_consumption")), ...rowsOf(row.flow_from).flatMap((one) => some(textOf(one, "stat_energy_from")))];
-    if (role === "meter") return meters;
+  const sources = rowsOf(prefs.energy_sources), single = rowsOf(prefs.device_consumption);
+  // An older home lists the grid's meters under `flow_from`.
+  const inside = (row: Row): Row[] => [row, ...rowsOf(row.flow_from)];
+  const of = METERS[role];
+  const meters = (row: Row) => [...some(textOf(row, "stat_energy_from") ?? textOf(row, "stat_consumption")), ...rowsOf(row.flow_from).flatMap((one) => some(textOf(one, "stat_energy_from")))];
+  const power = (row: Row): string[] => {
     // Beside the row's meters, or in a list of its own (homes of 2025.12).
     const rates = [...some(textOf(row, "stat_rate")), ...rowsOf(row.power).flatMap((one) => some(textOf(one, "stat_rate")))];
-    return rates.length > 0 ? rates : meters.slice(0, 1).flatMap((meter) => some(beside(meter)));
-  });
+    return rates.length > 0 ? rates : meters(row).slice(0, 1).flatMap((meter) => some(beside(meter)));
+  };
+  const ids = role === "cost" ? sources.flatMap(inside).flatMap((row) => some(textOf(row, "stat_cost")))
+    : role === "price" ? sources.filter((row) => row.type === "grid").flatMap(inside).flatMap((row) => some(textOf(row, "entity_energy_price")))
+    : role === "lines" ? single.filter((row) => textOf(row, "included_in_stat") === undefined).flatMap((row) => some(textOf(row, "stat_consumption")))
+    : (role === "devices" ? single : sources.filter((row) => row.type === (of ?? role))).flatMap(of === undefined ? power : meters);
   return [...new Set(ids.filter(isEntity))];
 }
 
 // ── the day ──────────────────────────────────────────────────────────────
 
-export type LiveSpan = "today" | "week";
+/** Today by the hour, this week by the day, or so many days with today last. */
+export type LiveSpan = "today" | "week" | number;
 
 /** What a tile needs the past of. */
 export interface LiveEnergyNeed {
@@ -80,8 +93,7 @@ export interface LiveEnergyNeed {
   span: LiveSpan;
 }
 
-/** A meter's kWh by hour of today or by day of this week, the one that runs
- * last; undefined where nothing is known. */
+/** A meter's kWh by hour of today or by the day, the one that runs last; undefined where nothing is known. */
 export type LiveSlots = readonly (number | undefined)[];
 
 interface StatRow { start: number | string; change?: number | null }
@@ -103,6 +115,7 @@ export function liveWeekStart(language = typeof navigator === "undefined" ? "en-
 /** When the span began, at the person's own midnight. */
 export function liveSpanStart(span: LiveSpan, now: Date): Date {
   const day = midnight(now);
+  if (typeof span === "number") return new Date(day.getFullYear(), day.getMonth(), day.getDate() - Math.max(0, span - 1));
   return span === "today" ? day : new Date(day.getFullYear(), day.getMonth(), day.getDate() - ((day.getDay() - liveWeekStart() + 7) % 7));
 }
 
@@ -112,7 +125,7 @@ const startOf = (row: StatRow): number => (typeof row.start === "number" ? row.s
 /** The slots of one meter. Home Assistant writes an hour some minutes after it
  * ends, so the one that runs is the sum of its five minutes, and so is the one
  * before while its own row is not here. */
-export function liveSlots(hours: readonly StatRow[], minutes: readonly StatRow[], days: readonly StatRow[] | undefined, now: Date): LiveSlots {
+export function liveSlots(hours: readonly StatRow[], minutes: readonly StatRow[], days: readonly StatRow[] | undefined, now: Date, span: LiveSpan = "week"): LiveSlots {
   const start = midnight(now).getTime();
   const hourOf = (row: StatRow) => Math.floor((startOf(row) - start) / HOUR);
   const running = Math.floor((now.getTime() - start) / HOUR);
@@ -127,16 +140,16 @@ export function liveSlots(hours: readonly StatRow[], minutes: readonly StatRow[]
     if (parts.length > 0 && (slot === running || parts.length === 12)) today[slot] = parts.reduce((sum, row) => sum + row.change!, 0);
   }
   if (days === undefined) return today;
-  const first = liveSpanStart("week", now);
-  const week: (number | undefined)[] = Array.from({ length: daysBetween(first, now) + 1 }, () => undefined);
+  const first = liveSpanStart(span, now);
+  const all: (number | undefined)[] = Array.from({ length: daysBetween(first, now) + 1 }, () => undefined);
   for (const row of days) {
     // The home may keep another time zone: a day is where most of it is.
     const slot = daysBetween(first, new Date(startOf(row) + 12 * HOUR));
-    if (slot >= 0 && slot < week.length && typeof row.change === "number") week[slot] = row.change;
+    if (slot >= 0 && slot < all.length && typeof row.change === "number") all[slot] = row.change;
   }
   const known = today.filter((one) => one !== undefined);
-  if (known.length > 0) week[week.length - 1] = known.reduce((sum, one) => sum + one, 0);
-  return week;
+  if (known.length > 0) all[all.length - 1] = known.reduce((sum, one) => sum + one, 0);
+  return all;
 }
 
 // ── what was asked ───────────────────────────────────────────────────────
@@ -179,7 +192,7 @@ export function liveEnergyPrefs(connection: Connection | undefined): Row | null 
 /** The slots of each meter, by its id; undefined until they came. */
 export function liveEnergyPast(connection: Connection | undefined, need: LiveEnergyNeed, now = new Date()): ReadonlyMap<string, LiveSlots> | undefined {
   const past = connection === undefined ? undefined : stores.get(connection)?.past.get(pastKey(need, now))?.value;
-  return past && new Map(need.ids.map((id) => [id, liveSlots(past.hours[id] ?? [], past.minutes[id] ?? [], past.days === undefined ? undefined : past.days[id] ?? [], now)]));
+  return past && new Map(need.ids.map((id) => [id, liveSlots(past.hours[id] ?? [], past.minutes[id] ?? [], past.days === undefined ? undefined : past.days[id] ?? [], now, need.span)]));
 }
 
 /** Tells when an answer came. Gives back how to stop. */
@@ -225,7 +238,7 @@ export function askLiveEnergyPast(connection: Connection, need: LiveEnergyNeed, 
   void Promise.all([
     ask("hour", midnight(now)),
     ask("5minute", new Date(Math.max(midnight(now).getTime(), Math.floor(now.getTime() / HOUR - 1) * HOUR))),
-    need.span === "week" ? ask("day", liveSpanStart("week", now)) : undefined,
+    need.span === "today" ? undefined : ask("day", liveSpanStart(need.span, now)),
   ]).then(([hours, minutes, days]) => { one.value = { hours, minutes, days }; }, () => undefined)
     .finally(() => { one.asking = false; tell(store); });
 }

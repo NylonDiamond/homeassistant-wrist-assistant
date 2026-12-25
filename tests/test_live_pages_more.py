@@ -126,8 +126,8 @@ def test_the_whole_house_keeps_to_the_table(lib, name: str, kind: str) -> None: 
 
 
 def test_they_come_after_the_thirteen_and_the_home_is_ready_for_all(lib) -> None:  # noqa: F811
-    assert tuple(lib.tiles.PAGES)[13:] == _NAMES == tuple(lib.more.MORE_LAYOUTS) == tuple(lib.more.MORE_WHY)
-    pages = lib.pages.page_choices(_full(lib))
+    assert tuple(lib.tiles.PAGES)[13:23] == _NAMES == tuple(lib.more.MORE_LAYOUTS) == tuple(lib.more.MORE_WHY)
+    pages = lib.pages.page_choices(_full(lib), looks=False)
     assert len(pages) == 23 and all(page["ready"] for page in pages)
 
 

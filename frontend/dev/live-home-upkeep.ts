@@ -14,6 +14,6 @@ export const UPKEEP_ROWS: readonly Row[] = [
   ["update.home_assistant_core", "on", "Home Assistant Core Update", { ...INSTALLS, title: "Home Assistant", installed_version: "2026.12.1", latest_version: "2026.12.3" }],
   ["update.front_door_lock_firmware", "on", "Front Door Lock Firmware Update", { ...INSTALLS, installed_version: "1.4.0", latest_version: "1.5.2" }],
   ["update.hall_motion_firmware", "off", "Hall Motion Firmware Update", INSTALLS],
-  ["binary_sensor.nursery_crying", "off", "Nursery Crying", { device_class: "sound" }, "nursery"],
+  ["binary_sensor.nursery_crying", "off", "Nursery Crying", { device_class: "sound" }, "nursery", "monitor"],
   ["binary_sensor.nursery_motion", "off", "Nursery Motion", { device_class: "motion" }, "nursery"],
 ];

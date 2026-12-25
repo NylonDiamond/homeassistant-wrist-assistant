@@ -1,7 +1,8 @@
 // Add a tile makes live tiles: an entity whose kind has a face, and the faces
 // that are for no single entity. `fixtures-pages/live/new-tiles.json` holds the
 // tiles both sides make: `tests/test_live_tiles.py` in the integration reads it
-// too. Written again with WRITE_LIVE_CASES=1.
+// too. WRITE_LIVE_CASES=1 makes the tile of every case in it again; a new case
+// goes into the file without its tile first.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -17,24 +18,8 @@ const ids = () => { let n = 0; return { newId: () => `C3A0E000-0000-4000-8000-00
 /** The keys that make a tile live, without its place and its colors. */
 const essence = (tile: Record<string, unknown>) => Object.fromEntries(["colSpan", "customLabel", "entityId", "live", "rowSpan", "tileControl"].filter((k) => Object.hasOwn(tile, k)).map((k) => [k, tile[k]]));
 
-const ENTITIES: { entity: { entity_id: string; state: string; attributes: Record<string, unknown> }; found?: string[] }[] = [
-  { entity: { entity_id: "light.sofa", state: "on", attributes: {} } },
-  { entity: { entity_id: "cover.garage", state: "open", attributes: { device_class: "garage" } } },
-  { entity: { entity_id: "cover.blind", state: "open", attributes: { device_class: "blind" } } },
-  { entity: { entity_id: "switch.kettle", state: "on", attributes: {} }, found: ["power"] },
-  { entity: { entity_id: "switch.kettle", state: "on", attributes: { device_class: "outlet" } } },
-  { entity: { entity_id: "switch.porch", state: "on", attributes: {} } },
-  { entity: { entity_id: "camera.door", state: "idle", attributes: {} } },
-  { entity: { entity_id: "siren.a", state: "on", attributes: {} } },
-];
-const FACES: Record<string, unknown>[] = [
-  { face: "room", area: { id: "kitchen", name: "Kitchen" } },
-  { face: "scenes", area: { id: "kitchen", name: "Kitchen" } },
-  { face: "scenes" }, { face: "energy" }, { face: "still" }, { face: "head" },
-  { face: "car", with: { level: "sensor.kona_battery" }, name: "Kona" },
-];
-
-interface Case { device: "watch" | "iphone"; entity?: (typeof ENTITIES)[number]["entity"]; found?: string[]; face?: Record<string, unknown>; tile: Record<string, unknown> }
+interface Entity { entity_id: string; state: string; attributes: Record<string, unknown> }
+interface Case { device: "watch" | "iphone"; entity?: Entity; found?: string[]; face?: Record<string, unknown>; tile: Record<string, unknown> }
 const madeOf = (c: Omit<Case, "tile">): Record<string, unknown> => {
   const add: WatchTileAdd = c.face !== undefined
     ? ({ kind: "live", device: c.device, ...c.face } as unknown as WatchTileAdd)
@@ -42,18 +27,14 @@ const madeOf = (c: Omit<Case, "tile">): Record<string, unknown> => {
   return essence(newWatchTile(add, undefined, ids()));
 };
 
-const devices = ["watch", "iphone"] as const;
+const FILED = JSON.parse(readFileSync(FILE, "utf8")) as { note: string; cases: Case[] };
 if (process.env.WRITE_LIVE_CASES === "1") {
-  const cases = devices.flatMap((device) => [
-    ...ENTITIES.map((one) => ({ device, ...one })),
-    ...FACES.map((face) => ({ device, face })),
-  ]).map((c) => ({ ...c, tile: madeOf(c) }));
-  writeFileSync(FILE, `${JSON.stringify({ note: "New live tiles as Add a tile and page_tiles_make make them: the keys that matter. Read by test/live-tiles-add.test.ts and tests/test_live_tiles.py.", cases }, null, 1)}\n`);
+  for (const one of FILED.cases) one.tile = madeOf(one);
+  writeFileSync(FILE, `${JSON.stringify(FILED, null, 1)}\n`);
 }
 
 describe("a new live tile", () => {
-  const { cases } = JSON.parse(readFileSync(FILE, "utf8")) as { cases: Case[] };
-  it.each(cases.map((c) => [`${c.entity?.entity_id ?? String(c.face?.face)} on ${c.device}`, c] as const))("%s", (_name, c) => {
+  it.each(FILED.cases.map((c) => [`${c.entity?.entity_id ?? String(c.face?.face)} on ${c.device}`, c] as const))("%s", (_name, c) => {
     expect(madeOf(c)).toEqual(c.tile);
   });
 

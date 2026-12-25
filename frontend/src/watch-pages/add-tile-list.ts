@@ -32,7 +32,8 @@ import {
   watchLibraryTileLook,
   watchMediaPlayersFromHass,
 } from "./tile-new.js";
-import { type LiveFace, liveFace, liveFacesWithoutEntity } from "./live-tiles.js";
+import { liveEntityOf, liveFoundRoles, liveInSeasonOf } from "./live-home.js";
+import { LIVE_FACES, type LiveFace, liveFace, liveFaceFits, liveFacesWithoutEntity, liveIsLook } from "./live-tiles.js";
 import { VIRTUAL_TILE_KINDS, tileKindPlural } from "./model.js";
 import { generalCopy } from "../device-platform.js";
 
@@ -338,7 +339,7 @@ export const WATCH_ADD_KIND_WORDS: Readonly<Record<WatchAddKindKey, WatchAddKind
 };
 
 /** Every kind with a card under "Other tiles". */
-export type WatchAddCardKey = WatchAddKindKey | WatchAppAddKey | WatchPhoneAddKind | "homeMap" | "mapPage" | "designer" | WatchLiveCardKey;
+export type WatchAddCardKey = `look:${string}` | WatchAddKindKey | WatchAppAddKey | WatchPhoneAddKind | "homeMap" | "mapPage" | "designer" | WatchLiveCardKey;
 
 /** A live tile with no single entity, by its face: `live:energy`. */
 export type WatchLiveCardKey = `live:${string}`;
@@ -348,16 +349,27 @@ export function watchLiveCardFace(key: WatchAddCardKey): LiveFace | undefined {
   return key.startsWith("live:") ? liveFace(key.slice(5)) : undefined;
 }
 
+/** The groups of the live tiles that are for no single device, by subject. */
+export type WatchLiveGroupKey = "rooms" | "lights" | "doors" | "warm" | "music" | "people" | "safety" | "energy" | "sky" | "time" | "things" | "any";
+
 /** The groups of kinds, named for what a tile of the group is for. */
-export type WatchAddGroupKey = "home" | "rooms" | "time" | "things" | "go" | "layout" | "house" | "do" | "show";
+export type WatchAddGroupKey = WatchLiveGroupKey | "go" | "layout" | "house" | "do" | "show";
 
 /** The titles over the other kinds. */
 export const WATCH_ADD_OTHER_TITLE = "Other tiles";
 export const WATCH_ADD_GROUP_TITLES: Readonly<Record<WatchAddGroupKey, string>> = {
-  home: "The whole home",
-  rooms: "Rooms",
+  rooms: "Rooms and scenes",
+  lights: "Lights and shades",
+  doors: "Doors and locks",
+  warm: "Warm and cool",
+  music: "Music and TV",
+  people: "People",
+  safety: "Cameras and safety",
+  energy: "Energy and water",
+  sky: "Sky and weather",
   time: "Days and time",
   things: "Things you have",
+  any: "For anything",
   go: "Go somewhere",
   layout: "Layout",
   house: "House buttons",
@@ -365,22 +377,63 @@ export const WATCH_ADD_GROUP_TITLES: Readonly<Record<WatchAddGroupKey, string>> 
   show: "Show something",
 };
 
-/** The live tiles that are for no single device, which fill themselves, by
- * what a person looks for. One the table gains later stands with the things. */
-const LIVE_GROUPS: readonly { key: WatchAddGroupKey; faces: readonly string[] }[] = [
-  { key: "home", faces: ["energy", "usebar", "daychart", "still", "alldoors", "temps", "heatrooms", "speakers", "map", "batteries", "updates", "internet", "guestwifi", "routine"] },
-  { key: "rooms", faces: ["room", "roomlights", "scenes", "shaderow", "nursery"] },
-  { key: "time", faces: ["daysuntil", "trashday", "count", "sunpath"] },
-  { key: "things", faces: ["car", "camera", "plants", "pool", "printer", "packages", "petfeeder", "fourkeys", "head"] },
+/** Those groups by the boards their tiles are drawn on, and the few that stand
+ * apart from the rest of their board. One the table gains later stands with the
+ * things. */
+const LIVE_GROUPS: readonly { key: WatchLiveGroupKey; boards: readonly number[]; faces?: readonly string[] }[] = [
+  { key: "rooms", boards: [1, 10, 23], faces: ["nursery"] },
+  { key: "lights", boards: [31, 32, 41] },
+  { key: "doors", boards: [35, 42] },
+  { key: "warm", boards: [9, 34, 43] },
+  { key: "music", boards: [36, 44, 45] },
+  { key: "people", boards: [15, 46] },
+  { key: "safety", boards: [7, 18, 47] },
+  { key: "energy", boards: [21, 48] },
+  { key: "sky", boards: [49], faces: ["sunpath"] },
+  { key: "time", boards: [37, 50] },
+  { key: "things", boards: [22, 33, 38, 51] },
+  { key: "any", boards: [52], faces: ["count", "head"] },
 ];
 
+export const WATCH_LIVE_GROUP_KEYS: readonly WatchLiveGroupKey[] = LIVE_GROUPS.map((group) => group.key);
+
+/** The group of a live tile that is for no single device. */
+export function watchLiveGroupOf(face: Pick<LiveFace, "id" | "board">): WatchLiveGroupKey {
+  return (LIVE_GROUPS.find((group) => group.faces?.includes(face.id)) ?? LIVE_GROUPS.find((group) => face.board !== null && group.boards.includes(face.board)))?.key ?? "things";
+}
+
+/** How many cards of such a group show before Show more. */
+export const WATCH_LIVE_GROUP_FEW = 4;
+
 function liveGroups(): { key: WatchAddGroupKey; cards: readonly WatchAddCardKey[] }[] {
-  const all = liveFacesWithoutEntity().map((face) => face.id);
-  const named = new Set(LIVE_GROUPS.flatMap((group) => group.faces));
-  return LIVE_GROUPS.map(({ key, faces }) => ({
-    key,
-    cards: [...faces.filter((id) => all.includes(id)), ...(key === "things" ? all.filter((id) => !named.has(id)) : [])].map((id): WatchLiveCardKey => `live:${id}`),
-  }));
+  const all = liveFacesWithoutEntity();
+  return LIVE_GROUPS.map(({ key }) => ({ key, cards: all.filter((face) => watchLiveGroupOf(face) === key).map((face): WatchLiveCardKey => `live:${face.id}`) }));
+}
+
+/** How many looks a search shows, and how many devices one of them lists. */
+export const WATCH_ADD_LOOKS = 12;
+
+/** The looks a search finds by name, each with the devices it is for, the ones
+ * in `room` first. Every word typed is in the name. A name of one or two
+ * letters typed finds too much to help. */
+export function watchAddLooks(
+  query: string,
+  candidates: readonly WatchAddCandidate[],
+  hass: HassLike,
+  o: { room?: string | undefined; later: boolean },
+): { face: LiveFace; devices: WatchAddCandidate[] }[] {
+  const typed = query.trim().toLowerCase().split(/\s+/).filter((word) => word !== "");
+  if (typed.join("").length < 3) return [];
+  const faces = LIVE_FACES.filter((face) => {
+    const name = face.name.toLowerCase();
+    return typed.every((word) => name.includes(word)) && !face.fits.some((fit) => fit.none) && (o.later || !liveIsLook(face)) && liveInSeasonOf(hass, face);
+  });
+  return faces.slice(0, WATCH_ADD_LOOKS).flatMap((face) => {
+    const byRole = face.fits.some((fit) => fit.roles !== undefined);
+    const fits = candidates.filter((c) => liveFaceFits(face, liveEntityOf(hass, c.entityId), byRole ? liveFoundRoles(hass, c.entityId) : []));
+    const devices = [...fits.filter((c) => c.area === o.room), ...fits.filter((c) => c.area !== o.room)].slice(0, WATCH_ADD_LOOKS);
+    return devices.length === 0 ? [] : [{ face, devices }];
+  });
 }
 
 /** The groups in the view's order, each with its kinds in theirs. First the
@@ -461,6 +514,8 @@ export const WATCH_ADD_VIEW_WORDS = {
   suggested: "Suggested for this page",
   others: WATCH_ADD_OTHER_TITLE,
   othersLine: "Rooms, energy, links, house actions and more",
+  looks: "Looks",
+  whichDevice: "Which device should it be for?",
   whichRoom: "Which room is the tile for?",
   whichCar: "Which car is the tile for?",
   search: "Search your home",

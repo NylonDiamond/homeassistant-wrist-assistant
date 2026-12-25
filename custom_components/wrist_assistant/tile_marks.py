@@ -6,15 +6,17 @@ it sees the same one. The key says what a mark is and when it starts again:
 
 - ``count:day:water`` at midnight, ``count:week:walks`` on Monday and
   ``count:never:books`` only when somebody sets it back;
-- ``done:2026-12-25:recycling`` is done for that date and gone the day after.
+- ``done:2026-12-25:recycling`` is done for that date. It is kept, and may still
+  be set, for :data:`DONE_DAYS` days after it.
 
 Midnight is the one of Home Assistant's own time zone, so a phone on a trip
 reads the same count as the watch at home. The last part is the tile's name in
 lower case words with ``-`` between, at most :data:`MAX_SLUG` letters.
 
-The signed ops ``tile_mark_get`` and ``tile_mark_set`` answer :func:`_reply`.
-A mark that started again, or that nobody set yet, is 0 and not done, with no
-time. Storage is one file, made on the first set; one that is missing or
+The signed ops ``tile_mark_get``, ``tile_mark_set`` and ``tile_marks_get``
+answer :func:`_reply`. A mark that started again, or that nobody set yet, is 0
+and not done, with no time. A count has the times of its last :data:`MAX_TIMES`
+steps up, so ``back`` can take the last one back. Storage is one file, made on the first set; one that is missing or
 damaged starts empty rather than failing setup.
 """
 
@@ -40,6 +42,10 @@ _SAVE_DEBOUNCE_SECONDS = 1
 # Far more than one home counts. The oldest go, so a full file never refuses.
 MAX_MARKS = 300
 MAX_COUNT = 999
+# The steps up that are remembered, and how many marks one ask may name.
+MAX_TIMES = 10
+MAX_ASKED = 100
+DONE_DAYS = 8
 MAX_SLUG = 60
 # The same name in code points: a letter of some languages is several.
 _MAX_KEY_CHARS = 400
@@ -48,7 +54,7 @@ _COUNT = re.compile(r"count:(day|week|never):([^:]+)")
 _DONE = re.compile(r"done:(\d{4}-\d{2}-\d{2}):([^:]+)", re.ASCII)
 # Zero width joiners stand inside the words of some languages.
 _JOINERS = "\u200c\u200d"
-_CHANGES = ("by", "n", "on")
+_CHANGES = ("by", "n", "on", "back")
 
 
 class TileMarkError(Exception):
@@ -105,7 +111,7 @@ def _is_over(every: str | date, at: int, today: date) -> bool:
     """Whether a mark set at ``at`` started again since. A clock that went
     back does not start one again."""
     if isinstance(every, date):
-        return today > every
+        return today > every + timedelta(days=DONE_DAYS)
     if every == "never":
         return False
     since = today if every == "day" else today - timedelta(days=today.weekday())
@@ -113,9 +119,18 @@ def _is_over(every: str | date, at: int, today: date) -> bool:
 
 
 def _reply(mark: Mapping[str, Any] | None) -> dict[str, Any]:
-    """``{"n", "on", "at"}``: the count, whether it is done, and when it was
-    last set as epoch seconds, or None."""
-    return {"n": 0, "on": False, "at": None} if mark is None else dict(mark)
+    """``{"n", "on", "at", "times"}``: the count, whether it is done, when it
+    was last set as epoch seconds, or None, and when it last went up, the
+    newest first."""
+    if mark is None:
+        return {"n": 0, "on": False, "at": None, "times": []}
+    return {**mark, "times": list(mark["times"])}
+
+
+def _times(raw: Any) -> list[int]:
+    """The times of a stored mark. One from before they were kept has none."""
+    held = [at for one in raw if (at := _whole(one)) is not None and at >= 0] if isinstance(raw, list) else []
+    return held[:MAX_TIMES]
 
 
 class TileMarks:
@@ -147,7 +162,7 @@ class TileMarks:
                 continue
             n, on, at = _whole(mark.get("n")), mark.get("on"), _whole(mark.get("at"))
             if n is not None and 0 <= n <= MAX_COUNT and isinstance(on, bool) and at is not None and at >= 0:
-                good.append((key, {"n": n, "on": on, "at": at}))
+                good.append((key, {"n": n, "on": on, "at": at, "times": _times(mark.get("times"))}))
         good.sort(key=lambda one: one[1]["at"])
         self._marks = dict(good)
         self._tidy()
@@ -168,7 +183,7 @@ class TileMarks:
         await self._store.async_save(self._serialize())
 
     def _serialize(self) -> dict[str, Any]:
-        return {"marks": {key: dict(mark) for key, mark in self._marks.items()}}
+        return {"marks": {key: _reply(mark) for key, mark in self._marks.items()}}
 
     def _tidy(self) -> None:
         """Drop what started again, and the oldest over the limit."""
@@ -186,32 +201,60 @@ class TileMarks:
         """What the mark is now."""
         return _reply(self._held(*_checked(raw_key)))
 
+    def get_many(self, raw_keys: Any) -> dict[str, dict[str, Any]]:
+        """Several marks, each under the key as it was asked."""
+        if not isinstance(raw_keys, list) or not 1 <= len(raw_keys) <= MAX_ASKED:
+            raise TileMarkError("invalid", f"entity_ids must be a list of 1 to {MAX_ASKED} keys")
+        # Checked first: one that is no key is no key of the answer.
+        checked = [(raw, _checked(raw)) for raw in raw_keys]
+        return {raw: _reply(self._held(*key)) for raw, key in checked}
+
     def set(self, payload: Mapping[str, Any]) -> dict[str, Any]:
         """Change one mark and answer it: a count by ``by`` or to ``n``, a done
-        mark to ``on``. A count stays between 0 and :data:`MAX_COUNT`. Refused
-        as ``invalid``: another key, none or several of the three, one of
-        another kind, and a date that is over."""
+        mark to ``on``, and ``back`` takes a count's last step up back. A count
+        stays between 0 and :data:`MAX_COUNT`. Refused as ``invalid``: another
+        key, none or several of the four, one of another kind, and a date that
+        is over."""
         key, every = _checked(payload.get("entity_id"))
         asked = [name for name in _CHANGES if payload.get(name) is not None]
         if len(asked) != 1:
-            raise TileMarkError("invalid", "send one of by, n and on")
+            raise TileMarkError("invalid", "send one of by, n, on and back")
         change = asked[0]
         held = self._held(key, every)
-        n, on = 0, False
+        n, on, times = 0, False, list(held["times"]) if held is not None else []
+        at = int(dt_util.utcnow().timestamp())
         if isinstance(every, date):
             on = payload["on"] if change == "on" else None  # type: ignore[assignment]
             if not isinstance(on, bool):
                 raise TileMarkError("invalid", "a done mark takes on, true or false")
-            if dt_util.now().date() > every:
+            if _is_over(every, 0, dt_util.now().date()):
                 raise TileMarkError("invalid", "that day is over")
+        elif change == "back":
+            if payload["back"] is not True:
+                raise TileMarkError("invalid", "back is true")
+            if held is None or held["n"] == 0:
+                return _reply(held)
+            n, times = held["n"] - 1, times[1:]
+            if n == 0:
+                del self._marks[key]
+                self._schedule_save()
+                return _reply(None)
+            # As if the last step never was. One whose earlier steps are not
+            # known keeps its time, so it starts again when it should.
+            at = times[0] if times else held["at"]
         else:
             number = _whole(payload[change]) if change != "on" else None
             if number is None:
                 raise TileMarkError("invalid", "a count takes by or n, a whole number")
-            n = max(0, min(MAX_COUNT, number + (held["n"] if held is not None and change == "by" else 0)))
+            before = held["n"] if held is not None else 0
+            n = max(0, min(MAX_COUNT, number + (before if change == "by" else 0)))
+            if n > before:
+                times = [at, *times][:MAX_TIMES]
+            elif n == 0:
+                times = []
         # Out and in again: the one set last stands last.
         self._marks.pop(key, None)
-        mark = {"n": n, "on": on, "at": int(dt_util.utcnow().timestamp())}
+        mark = {"n": n, "on": on, "at": at, "times": times}
         self._marks[key] = mark
         self._tidy()
         self._schedule_save()

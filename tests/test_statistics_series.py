@@ -362,3 +362,19 @@ def test_months_have_a_start_only_when_none_is_missing():
     assert start_of(whole, "month") == (int(whole[0]["start"]), 12)
     assert start_of(whole[:3] + whole[4:], "month") == (None, 11)
     assert start_of(whole[1:2], "month") == (int(whole[1]["start"]), 1)
+
+
+# --- how many -----------------------------------------------------------
+
+
+def test_an_ask_may_raise_how_many_it_gets_up_to_the_most():
+    clamp = statistics_series.clamp_rows
+    assert [clamp(raw) for raw in (720, 800, 5000, 24, 1, 48.0)] == [720, 800, 800, 24, 1, 48]
+    for junk in (None, 0, -3, True, "720", float("nan"), float("inf"), [720]):
+        assert clamp(junk) == statistics_series.MAX_POINTS == 120
+
+
+def test_a_month_of_hours_comes_whole():
+    rows = [row(hour, change=float(hour)) for hour in range(720)]
+    timed = statistics_series.fill_timed(rows, HOUR, "change", statistics_series.clamp_rows(720), True)
+    assert len(timed) == 720 and timed[0][1] == 0.0 and timed[-1][1] == 719.0

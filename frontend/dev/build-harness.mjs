@@ -22,9 +22,14 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const watch = process.argv.includes("--watch");
+// `--live FOLDER` builds only the live tiles' harness, into a folder of its own
+// (`shot-live.mjs`), so two pictures made at once never read each other's half
+// written files.
+const live = process.argv.includes("--live") ? process.argv[process.argv.indexOf("--live") + 1] : undefined;
 const devDir = dirname(fileURLToPath(import.meta.url));
 const frontendDir = resolve(devDir, "..");
 const fixturesDir = join(frontendDir, "test", "fixtures-pages");
+const dist = live === undefined ? join(devDir, "dist") : resolve(live);
 
 const pageFixtures = {
   name: "page-fixtures",
@@ -60,8 +65,8 @@ function writeSkin() {
     const body = source.slice(source.indexOf("{", at) + 1, end).replace(/\/\*[\s\S]*?\*\//g, "");
     return body.split(";").map((line) => line.trim()).filter((line) => line.startsWith("--wa-")).map((line) => `  ${line};`).join("\n");
   };
-  mkdirSync(join(devDir, "dist"), { recursive: true });
-  writeFileSync(join(devDir, "dist", "skin.css"), `.wa-skin {\n${block(":host")}\n}\n.wa-skin.dark {\n${block(":host([dark])")}\n}\n`);
+  mkdirSync(dist, { recursive: true });
+  writeFileSync(join(dist, "skin.css"), `.wa-skin {\n${block(":host")}\n}\n.wa-skin.dark {\n${block(":host([dark])")}\n}\n`);
 }
 
 /** The symbol files the integration serves beside its bundle, so the harness
@@ -69,8 +74,25 @@ function writeSkin() {
 function copySymbols() {
   const from = resolve(frontendDir, "..", "custom_components", "wrist_assistant", "frontend");
   for (const name of ["symbol-icons.json.gz", "symbol-sizes.json.gz", "mdi-icons.json.gz"]) {
-    if (existsSync(join(from, name))) copyFileSync(join(from, name), join(devDir, "dist", name));
+    if (existsSync(join(from, name))) copyFileSync(join(from, name), join(dist, name));
   }
+}
+
+/** The styles' fonts and pictures, where the panel's own build has them beside
+ * its bundle. */
+function copyDress() {
+  const from = join(frontendDir, "src", "watch-pages", "dress", "files");
+  mkdirSync(join(dist, "dress"), { recursive: true });
+  for (const name of readdirSync(from)) copyFileSync(join(from, name), join(dist, "dress", name));
+}
+
+/** The font of the tiles, which the drawings measure their words in. */
+function copyFonts() {
+  const from = join(frontendDir, "fonts");
+  mkdirSync(join(dist, "fonts"), { recursive: true });
+  for (const name of readdirSync(from).filter((one) => one.endsWith(".woff2"))) copyFileSync(join(from, name), join(dist, "fonts", name));
+  const geist = join(frontendDir, "node_modules/@fontsource-variable/geist/files");
+  for (const name of readdirSync(geist).filter((one) => /^geist-latin(-ext)?-wght-normal\.woff2$/.test(one))) copyFileSync(join(geist, name), join(dist, "fonts", name));
 }
 
 const skin = {
@@ -79,6 +101,8 @@ const skin = {
     build.onStart(() => {
       writeSkin();
       copySymbols();
+      copyDress();
+      copyFonts();
     });
   },
 };
@@ -98,14 +122,14 @@ const options = {
   absWorkingDir: frontendDir,
   // The panel's own harness (`panel-harness.ts`) builds beside it: the whole
   // panel with a complication open, for looking at its styles.
-  entryPoints: { "pages-harness": "dev/pages-harness.ts", "panel-harness": "dev/panel-harness.ts", "live-tiles": "dev/live-tiles.ts" },
+  entryPoints: { ...(live === undefined ? { "pages-harness": "dev/pages-harness.ts", "panel-harness": "dev/panel-harness.ts" } : {}), "live-tiles": "dev/live-tiles.ts" },
   bundle: true,
   format: "esm",
   splitting: false,
   target: "es2022",
   minify: false,
-  sourcemap: "linked",
-  outdir: "dev/dist",
+  sourcemap: live === undefined ? "linked" : false,
+  outdir: dist,
   entryNames: "[name]",
   legalComments: "none",
   logLevel: "info",

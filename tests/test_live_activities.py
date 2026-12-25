@@ -559,6 +559,18 @@ def test_resume_ends_a_pause_now(env):
         env.refused(lambda action=action: env.action("automation.porch", action), "invalid")
 
 
+def test_a_run_at_a_time_of_day_has_no_card(env):
+    """It is a plan: "Off in" and fifteen more minutes would say nothing."""
+    env.put_start(PHONE)
+    timers = env.timers
+    env.timer_hooks.opens = lambda _entity: False
+    env.timer_hooks.states["script.coffee"] = "off"
+    asyncio.run(timers.async_start("script.coffee", None, "run", "u1", until=NOW + 7200))
+    env.hooks.drain()
+    env.clock.run_due(NOW + env.mod.START_GRACE_S)
+    assert "script.coffee" in timers.snapshot() and env.events() == []
+
+
 def test_a_timer_of_no_user_starts_nowhere(env):
     _light(env)
     env.put_start(PHONE)

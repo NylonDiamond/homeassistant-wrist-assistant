@@ -3,6 +3,7 @@
 // second round ("wake", "count").
 
 import { type TemplateResult, html, nothing } from "lit";
+import { liveCountKey } from "../live-answers.js";
 import type { LiveEntity } from "../live-tiles.js";
 import { AROUND_STYLES, clockParts, skyAt, toggle } from "./around.js";
 import { DATE_STYLES, daysuntil, sunpath, trashday } from "./days-dates.js";
@@ -56,15 +57,16 @@ const count: LiveStill = (t) => {
   const b = t.box;
   const w = b.watch;
   const gone = t.entity !== undefined && isGone(t.entity);
-  // The tile's own count is kept by the integration, which a still does not
-  // ask: it says the goal then, never a number of its own.
-  const n = t.sample ? 5 : numberOf(t.entity);
   const of = clamp(Math.round(Number(t.option("of")) || 8), 1, 12);
   const given = t.option("name");
   // A new tile has the kind's name on it, which nobody gave: the option's goes
   // before it, as in the app, where the count goes by the name that is shown.
   const own = t.own === t.face.name ? undefined : t.own;
   const name = own ?? (typeof given === "string" && given.trim() !== "" ? given.trim() : t.sample && t.own === undefined ? "Water" : t.name);
+  // The integration keeps the tile's own count. Until it has said it, or where
+  // it is not asked, the tile says the goal alone.
+  const kept = given === undefined && own === undefined ? "" : name;
+  const n = t.sample ? 5 : t.entity !== undefined ? numberOf(t.entity) : t.answers.mark(liveCountKey(kept, t.option("every") === "week" ? "week" : t.option("every") === "never" ? "never" : "day"))?.n;
   const look = String(t.option("look") ?? "glass");
   const icon = LOOKS[look];
   const pad = w ? 10 : 14;

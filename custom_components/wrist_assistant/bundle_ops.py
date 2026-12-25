@@ -425,10 +425,12 @@ async def async_statistics_result(
           "period":    "5minute" | "hour" | "day" | "week" | "month"?,
           "type":      "mean" | "min" | "max" | "change" | "sum"?,
           "gaps":      <bool>?,   # defaults to false
+          "rows":      <int>?,    # the newest so many, 120 unless said, 800 at most
         }
 
     With `gaps: true`, a missing period and a row with no value are empty
-    tokens (`0.42,,0.38`) instead of carried or zero-filled.
+    tokens (`0.42,,0.38`) instead of carried or zero-filled. An integration
+    from before `rows` answers its newest 120.
 
     Reply:
         {"entity_id": "<entity_id>", "series": "0.42,0.51,0.38", "start": 1797500000}
@@ -460,6 +462,7 @@ async def async_statistics_result(
             payload.get("period"),
             payload.get("type"),
             gaps=payload.get("gaps") is True,
+            rows=payload.get("rows"),
         )
     except StatisticsSeriesError as err:
         status = 503 if str(err) == RECORDER_UNAVAILABLE else 502

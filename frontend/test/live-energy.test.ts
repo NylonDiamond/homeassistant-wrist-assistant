@@ -8,8 +8,8 @@ import {
 } from "../src/watch-pages/live-energy.js";
 import { liveRoleEntities } from "../src/watch-pages/live-home.js";
 import { liveFace, liveRole } from "../src/watch-pages/live-tiles.js";
-import { energyNeed, flowOf, shareOut } from "../src/watch-pages/live/energy.js";
-import { type LiveStillInput, liveDraw, livePicture } from "../src/watch-pages/live/still.js";
+import { flowOf, shareOut } from "../src/watch-pages/live/energy.js";
+import { type LiveStillInput, liveDraw, livePicture, liveStillDrawn } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
 
 const PREFS = {
@@ -81,6 +81,24 @@ describe("the settings", () => {
     expect(["solar", "battery", "grid", "meter", "devices"].map((role) => liveEnergyRole(role, PREFS, beside))).toEqual([
       ["sensor.sun_p"], ["sensor.bat_p"], ["sensor.grid_p"], ["sensor.grid_e"], ["sensor.dryer_p", "sensor.house_fan_p"],
     ]);
+  });
+});
+
+describe("the meters of water, gas and money", () => {
+  const prefs = {
+    energy_sources: [
+      { type: "grid", flow_from: [{ stat_energy_from: "sensor.grid_e", stat_cost: "sensor.grid_cost", entity_energy_price: "sensor.price" }] },
+      { type: "gas", stat_energy_from: "sensor.gas", stat_cost: "sensor.gas_cost" },
+      { type: "water", stat_energy_from: "sensor.water" },
+    ],
+    device_consumption: [{ stat_consumption: "sensor.kitchen_e" }, { stat_consumption: "sensor.oven_e", included_in_stat: "sensor.kitchen_e" }],
+  };
+
+  it("fill their roles, a line of the board without what hangs on it", () => {
+    expect(["water", "gas", "cost", "price", "lines"].map((role) => liveEnergyRole(role, prefs, () => undefined))).toEqual([
+      ["sensor.water"], ["sensor.gas"], ["sensor.grid_cost", "sensor.gas_cost"], ["sensor.price"], ["sensor.kitchen_e"],
+    ]);
+    expect(["water", "cost", "price"].map((role) => liveEnergyRole(role, PREFS, () => undefined))).toEqual([[], [], []]);
   });
 });
 
@@ -169,8 +187,9 @@ describe("the tiles", () => {
     const given = input(box, one, more);
     askLiveEnergy(box.connection);
     await arrived();
-    const need = energyNeed(liveDraw(given));
-    if (need !== undefined) askLiveEnergyPast(box.connection, need);
+    // Drawing it says what of the past it needs.
+    const { past } = liveStillDrawn(given, 1).wants;
+    for (const need of past) askLiveEnergyPast(box.connection, need);
     await arrived();
     return words(livePicture(given).body);
   }

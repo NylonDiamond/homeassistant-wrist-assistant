@@ -29,6 +29,7 @@
       "for": "A light by hand: how bright, and how warm.",
       "icon": "lightbulb.fill",
       "color": "#ffb340",
+      "feel": "clear",
       "fits": [{"domains": ["light"], "first": true}],
       "with": [],
       "set": [],
@@ -76,6 +77,7 @@
       "for": "A lamp that glows as bright and as warm as yours.",
       "icon": "lamp.table.fill",
       "color": "#ffb340",
+      "feel": "real",
       "fits": [
         {"domains": ["light"], "modes": ["brightness", "color_temp", "hs", "rgb", "rgbw", "rgbww", "xy", "white"]}
       ],
@@ -120,6 +122,7 @@
       "for": "A wall dimmer: brighter, darker, and eight little lamps.",
       "icon": "dial.low.fill",
       "color": "#ffb340",
+      "feel": "real",
       "fits": [
         {"domains": ["light"], "modes": ["brightness", "color_temp", "hs", "rgb", "rgbw", "rgbww", "xy", "white"]}
       ],
@@ -159,6 +162,7 @@
       "for": "Small and round, four in a row.",
       "icon": "lightbulb.fill",
       "color": "#ffb340",
+      "feel": "clear",
       "fits": [{"domains": ["light"]}],
       "with": [],
       "set": [],
@@ -197,6 +201,7 @@
       "for": "Off, low, half, bright, full: one tap each.",
       "icon": "light.max",
       "color": "#ffb340",
+      "feel": "clear",
       "fits": [
         {"domains": ["light"], "modes": ["brightness", "color_temp", "hs", "rgb", "rgbw", "rgbww", "xy", "white"]}
       ],
@@ -246,6 +251,7 @@
       "for": "White and seven colors, one tap each.",
       "icon": "paintpalette.fill",
       "color": "#a35bff",
+      "feel": "clear",
       "fits": [{"domains": ["light"], "modes": ["hs", "rgb", "rgbw", "rgbww", "xy"]}],
       "with": [],
       "set": [],
@@ -287,6 +293,7 @@
       "for": "Every lamp of a room side by side.",
       "icon": "lightbulb.2.fill",
       "color": "#ffb340",
+      "feel": "clear",
       "fits": [{"none": true}],
       "with": [
         {
@@ -335,6 +342,7 @@
       "for": "Open and close, so that a bump can never open the house.",
       "icon": "lock.fill",
       "color": "#30c55a",
+      "feel": "clear",
       "colors": {"closed": "#30c55a", "open": "#ff9f0a"},
       "fits": [
         {"domains": ["lock"], "first": true},
@@ -351,7 +359,30 @@
           "many": false,
           "needed": false,
           "find": ["device", "area"],
-          "what": "Says that the door stands open while it is locked"
+          "what": "Says that the door stands open while it is locked",
+          "not": [
+            "fridge",
+            "refrigerator",
+            "freezer",
+            "cooler",
+            "cabinet",
+            "cupboard",
+            "drawer",
+            "mailbox",
+            "letterbox",
+            "oven",
+            "microwave",
+            "washer",
+            "dryer",
+            "dishwasher",
+            "safe",
+            "cat",
+            "pet",
+            "car",
+            "vehicle",
+            "window",
+            "windows"
+          ]
         }
       ],
       "set": [
@@ -421,6 +452,7 @@
       "for": "The door rolls up under your finger.",
       "icon": "door.garage.closed",
       "color": "#ffb340",
+      "feel": "real",
       "fits": [
         {"domains": ["cover"], "classes": ["garage"], "first": true},
         {"domains": ["cover"], "classes": ["gate", "door"]},
@@ -474,6 +506,7 @@
       "for": "Turn the bolt to open.",
       "icon": "lock.fill",
       "color": "#30c55a",
+      "feel": "real",
       "colors": {"closed": "#30c55a", "open": "#ff9f0a"},
       "fits": [{"domains": ["lock"]}],
       "with": [
@@ -530,6 +563,7 @@
       "for": "Open for ten minutes, then it locks again.",
       "icon": "figure.walk.arrival",
       "color": "#ffb340",
+      "feel": "clear",
       "fits": [{"domains": ["lock"]}],
       "with": [
         {
@@ -540,7 +574,30 @@
           "many": false,
           "needed": false,
           "find": ["device", "area"],
-          "what": "Says that the door stands open while it is locked"
+          "what": "Says that the door stands open while it is locked",
+          "not": [
+            "fridge",
+            "refrigerator",
+            "freezer",
+            "cooler",
+            "cabinet",
+            "cupboard",
+            "drawer",
+            "mailbox",
+            "letterbox",
+            "oven",
+            "microwave",
+            "washer",
+            "dryer",
+            "dishwasher",
+            "safe",
+            "cat",
+            "pet",
+            "car",
+            "vehicle",
+            "window",
+            "windows"
+          ]
         }
       ],
       "set": [
@@ -589,6 +646,7 @@
       "for": "Every lock and garage, and Lock all.",
       "icon": "lock.shield.fill",
       "color": "#4ed27a",
+      "feel": "clear",
       "fits": [{"none": true}],
       "with": [
         {
@@ -635,6 +693,7 @@
       "for": "A whole room on one tile: its light, its scenes, how warm it is.",
       "icon": "sofa.fill",
       "color": "#a8763f",
+      "feel": "scenic",
       "fits": [{"none": true}],
       "with": [
         {
@@ -651,7 +710,8 @@
           "domains": ["scene"],
           "many": true,
           "needed": false,
-          "find": ["area"]
+          "find": ["area"],
+          "not": ["open", "unlock", "lock", "door", "gate", "garage", "alarm", "disarm", "siren"]
         },
         {
           "role": "temperature",
@@ -762,6 +822,7 @@
       "for": "Each scene is a picture of the light it makes.",
       "icon": "sparkles",
       "color": "#b0603a",
+      "feel": "clear",
       "fits": [{"none": true}, {"domains": ["scene"]}],
       "with": [
         {
@@ -770,7 +831,8 @@
           "domains": ["scene", "script"],
           "many": true,
           "needed": true,
-          "find": ["area", "home"]
+          "find": ["area", "home"],
+          "not": ["open", "unlock", "lock", "door", "gate", "garage", "alarm", "disarm", "siren"]
         },
         {
           "role": "lights",
@@ -827,6 +889,7 @@
       "for": "How warm it is, how warm you want it, and what the heating does.",
       "icon": "thermometer.medium",
       "color": "#ff6a2b",
+      "feel": "clear",
       "colors": {"heat": "#ff6a2b", "cool": "#2f9bff", "idle": "#8e8e93"},
       "fits": [{"domains": ["climate"], "first": true}],
       "with": [
@@ -922,6 +985,7 @@
       "for": "Off, Heat, Auto and Cool as a row of buttons.",
       "icon": "flame.fill",
       "color": "#ff6a2b",
+      "feel": "clear",
       "partOf": "climate",
       "fits": [{"domains": ["climate"]}],
       "with": [],
@@ -956,6 +1020,7 @@
       "for": "Pull it up to where you want it.",
       "icon": "thermometer.high",
       "color": "#ff8a3d",
+      "feel": "real",
       "colors": {"heat": "#ff8a3d", "cool": "#2f9bff", "idle": "#7d8594"},
       "fits": [{"domains": ["climate"]}],
       "with": [],
@@ -1000,6 +1065,7 @@
       "for": "One step warmer, one step cooler.",
       "icon": "plusminus",
       "color": "#ff9a5c",
+      "feel": "numbers",
       "colors": {"heat": "#ff9a5c", "cool": "#5ab0ff", "idle": "#ffffff"},
       "fits": [{"domains": ["climate"]}],
       "with": [],
@@ -1044,6 +1110,7 @@
       "for": "The temperatures you use, one tap each.",
       "icon": "house.fill",
       "color": "#ff8a3d",
+      "feel": "clear",
       "fits": [{"domains": ["climate"]}],
       "with": [],
       "set": [
@@ -1106,6 +1173,7 @@
       "for": "All thermostats on one tile, each with plus and minus.",
       "icon": "thermometer.medium",
       "color": "#ff7a3d",
+      "feel": "numbers",
       "fits": [{"none": true}],
       "with": [
         {
@@ -1153,6 +1221,7 @@
       "for": "The room as a line, the target as steps, for the last day.",
       "icon": "chart.xyaxis.line",
       "color": "#ff9a52",
+      "feel": "numbers",
       "fits": [{"domains": ["climate"]}],
       "with": [],
       "set": [],
@@ -1186,6 +1255,7 @@
       "for": "The tile is the window, and the fabric follows your finger.",
       "icon": "roman.shade.closed",
       "color": "#d8c7a6",
+      "feel": "real",
       "fits": [
         {"domains": ["cover"], "classes": ["blind", "damper", "shade", "shutter", "window"], "first": true},
         {"domains": ["cover"], "classes": ["awning", "curtain"]},
@@ -1267,6 +1337,7 @@
       "for": "Three plain buttons: up, stop and down.",
       "icon": "window.shade.open",
       "color": "#d8c7a6",
+      "feel": "real",
       "fits": [
         {"domains": ["cover"], "classes": ["awning", "blind", "curtain", "damper", "shade", "shutter", "window"]},
         {"domains": ["cover"], "noClass": true}
@@ -1310,6 +1381,7 @@
       "for": "One long slide: the shade comes down as far as your finger.",
       "icon": "window.shade.closed",
       "color": "#d8c7a6",
+      "feel": "clear",
       "fits": [
         {
           "domains": ["cover"],
@@ -1354,6 +1426,7 @@
       "for": "The four places you use, one tap each.",
       "icon": "window.shade.open",
       "color": "#d8c7a6",
+      "feel": "clear",
       "fits": [
         {
           "domains": ["cover"],
@@ -1408,6 +1481,7 @@
       "for": "Two curtains that part under your finger.",
       "icon": "curtains.closed",
       "color": "#d8cab0",
+      "feel": "real",
       "fits": [
         {"domains": ["cover"], "classes": ["curtain"], "first": true},
         {"domains": ["cover"], "classes": ["awning", "blind", "damper", "shade", "shutter", "window"]},
@@ -1459,6 +1533,7 @@
       "for": "It rolls out as far as your finger pulls it.",
       "icon": "sun.max.fill",
       "color": "#c8553d",
+      "feel": "real",
       "fits": [
         {"domains": ["cover"], "classes": ["awning"], "first": true},
         {"domains": ["cover"], "classes": ["blind", "curtain", "damper", "shade", "shutter", "window"]},
@@ -1512,6 +1587,7 @@
       "for": "Every shade of a room side by side, and all of them at once.",
       "icon": "window.shade.closed",
       "color": "#d8c7a6",
+      "feel": "clear",
       "fits": [{"none": true}],
       "with": [
         {
@@ -1561,6 +1637,7 @@
       "for": "How fast, and whether the head turns.",
       "icon": "fan.fill",
       "color": "#35a4c9",
+      "feel": "real",
       "fits": [{"domains": ["fan"], "first": true}],
       "with": [
         {
@@ -1638,6 +1715,7 @@
       "for": "Off, 1, 2, 3.",
       "icon": "fan.fill",
       "color": "#35a4c9",
+      "feel": "clear",
       "fits": [{"domains": ["fan"], "features": 1}],
       "with": [],
       "set": [],
@@ -1679,6 +1757,7 @@
       "for": "A ceiling fan and its light: two halves of one tile.",
       "icon": "fan.ceiling.fill",
       "color": "#35a4c9",
+      "feel": "real",
       "fits": [{"domains": ["fan"]}],
       "with": [
         {
@@ -1726,6 +1805,7 @@
       "for": "Any number you can set, with marks for the ones you use.",
       "icon": "slider.horizontal.3",
       "color": "#7a7ff5",
+      "feel": "clear",
       "fits": [
         {"domains": ["number", "input_number"], "first": true},
         {"domains": ["media_player"], "features": 4}
@@ -1790,6 +1870,7 @@
       "for": "One of a list, on the tile.",
       "icon": "list.bullet",
       "color": "#8e9bff",
+      "feel": "clear",
       "fits": [{"domains": ["select", "input_select"], "first": true}],
       "with": [],
       "set": [
@@ -1835,6 +1916,7 @@
       "for": "The level you want, with an arrow at how humid it is now.",
       "icon": "humidifier.fill",
       "color": "#2f8fe8",
+      "feel": "clear",
       "fits": [{"domains": ["humidifier"], "first": true}],
       "with": [
         {
@@ -1899,6 +1981,7 @@
       "for": "How hot the water gets, and its mode.",
       "icon": "heater.vertical.fill",
       "color": "#ff7a3d",
+      "feel": "real",
       "fits": [{"domains": ["water_heater"], "first": true}],
       "with": [
         {
@@ -1967,6 +2050,7 @@
       "for": "Water for some minutes. It stops by itself.",
       "icon": "sprinkler.and.droplets.fill",
       "color": "#12a5b8",
+      "feel": "clear",
       "fits": [
         {"domains": ["valve"], "classes": ["water"], "first": true},
         {"domains": ["valve"], "noClass": true, "first": true},
@@ -2039,6 +2123,7 @@
       "for": "Where the robot is, what it has done, and which room is next.",
       "icon": "robotic.vacuum.fill",
       "color": "#35b8b0",
+      "feel": "clear",
       "colors": {"vacuum": "#35b8b0", "mower": "#5cb85a"},
       "fits": [{"domains": ["vacuum", "lawn_mower"], "first": true}],
       "with": [
@@ -2148,6 +2233,7 @@
       "for": "Every camera on one tile, and who is at the door.",
       "icon": "camera.fill",
       "color": "#6f8fd0",
+      "feel": "clear",
       "fits": [{"domains": ["camera"], "first": true}, {"none": true}],
       "with": [
         {
@@ -2232,6 +2318,7 @@
       "for": "Talk, unlock, light, sound and a saved picture.",
       "icon": "mic.fill",
       "color": "#6f8fd0",
+      "feel": "clear",
       "partOf": "camera",
       "fits": [{"domains": ["camera"]}],
       "with": [
@@ -2284,6 +2371,7 @@
       "for": "Who came by today.",
       "icon": "clock.fill",
       "color": "#6f8fd0",
+      "feel": "clear",
       "partOf": "camera",
       "fits": [{"domains": ["camera"]}],
       "with": [
@@ -2335,6 +2423,7 @@
       "for": "The sky now, and the next 24 hours under your finger.",
       "icon": "cloud.sun.fill",
       "color": "#8fb8ff",
+      "feel": "clear",
       "fits": [{"domains": ["weather"], "first": true}],
       "with": [
         {
@@ -2399,6 +2488,7 @@
       "for": "One number, what it means, and how it was all day.",
       "icon": "chart.xyaxis.line",
       "color": "#36cf78",
+      "feel": "numbers",
       "fits": [
         {
           "domains": ["sensor"],
@@ -2561,6 +2651,7 @@
       "for": "Every room's temperature on one scale.",
       "icon": "thermometer.medium",
       "color": "#c98f3a",
+      "feel": "numbers",
       "fits": [{"none": true}],
       "with": [
         {
@@ -2629,6 +2720,7 @@
       "for": "What is next, and how long until then.",
       "icon": "calendar",
       "color": "#ff9d42",
+      "feel": "clear",
       "fits": [{"domains": ["calendar"], "first": true}],
       "with": [
         {
@@ -2676,6 +2768,7 @@
       "for": "What the house uses now, and where it comes from.",
       "icon": "bolt.fill",
       "color": "#ffc53d",
+      "feel": "numbers",
       "colors": {"solar": "#ffc53d", "battery": "#3ecf7c", "grid": "#8d9cff"},
       "fits": [{"none": true}],
       "with": [
@@ -2770,6 +2863,7 @@
       "for": "The things that use the most power right now.",
       "icon": "bolt.fill",
       "color": "#ffb02e",
+      "feel": "numbers",
       "fits": [{"none": true}],
       "with": [
         {
@@ -2816,6 +2910,7 @@
       "for": "The day in bars, hour by hour.",
       "icon": "chart.bar.fill",
       "color": "#ffc53d",
+      "feel": "numbers",
       "fits": [{"none": true}, {"domains": ["sensor"], "classes": ["energy"]}],
       "with": [
         {
@@ -2884,6 +2979,7 @@
       "for": "On or off, and what it uses.",
       "icon": "powerplug.fill",
       "color": "#ffcf33",
+      "feel": "numbers",
       "fits": [
         {"domains": ["switch"], "classes": ["outlet"], "first": true},
         {"domains": ["switch"], "roles": ["power"], "first": true},
@@ -2949,6 +3045,7 @@
       "for": "A big wall switch.",
       "icon": "lightswitch.on",
       "color": "#34c465",
+      "feel": "real",
       "fits": [{"domains": ["switch", "input_boolean", "light"]}],
       "with": [],
       "set": [],
@@ -2979,6 +3076,7 @@
       "for": "A plain switch.",
       "icon": "switch.2",
       "color": "#34c465",
+      "feel": "clear",
       "fits": [
         {"domains": ["switch"], "noClass": true, "first": true},
         {"domains": ["switch"], "classes": ["switch"], "first": true},
@@ -3016,6 +3114,7 @@
       "for": "A button to push. It says when it is done.",
       "icon": "hand.tap.fill",
       "color": "#ff6b57",
+      "feel": "real",
       "fits": [
         {"domains": ["button"], "noClass": true, "first": true},
         {"domains": ["input_button"], "first": true},
@@ -3061,6 +3160,7 @@
       "for": "Turn it on, and it turns itself off.",
       "icon": "timer",
       "color": "#ff7a3d",
+      "feel": "clear",
       "fits": [{"domains": ["switch", "input_boolean", "light", "fan"]}],
       "with": [],
       "set": [
@@ -3105,6 +3205,7 @@
       "for": "For what must never start by accident.",
       "icon": "arrow.right.circle.fill",
       "color": "#4b8dff",
+      "feel": "clear",
       "fits": [
         {"domains": ["button"], "classes": ["restart", "update"], "first": true},
         {"domains": ["button", "input_button", "script", "scene", "automation"]}
@@ -3143,6 +3244,7 @@
       "for": "On or paused, run it now, and when it last ran.",
       "icon": "gearshape.2.fill",
       "color": "#ff9f3d",
+      "feel": "clear",
       "fits": [{"domains": ["automation"], "first": true}],
       "with": [],
       "set": [],
@@ -3173,6 +3275,7 @@
       "for": "Four buttons on one tile: scenes, scripts, anything.",
       "icon": "square.grid.2x2.fill",
       "color": "#9db0ff",
+      "feel": "clear",
       "fits": [{"none": true}],
       "with": [
         {
@@ -3194,7 +3297,8 @@
           "needed": true,
           "find": ["area", "home"],
           "own": ["scene", "script"],
-          "what": "The first four are shown"
+          "what": "The first four are shown",
+          "not": ["open", "unlock", "lock", "door", "gate", "garage", "alarm", "disarm", "siren"]
         }
       ],
       "set": [{"key": "area", "label": "Room", "kind": "area", "default": null}],
@@ -3226,6 +3330,7 @@
       "for": "How far the machine is, and when it is done.",
       "icon": "washer.fill",
       "color": "#3aa0ff",
+      "feel": "clear",
       "colors": {"done": "#30c55a"},
       "fits": [
         {"domains": ["sensor"], "classes": ["enum", "duration", "timestamp"]},
@@ -3371,6 +3476,7 @@
       "for": "What it prints grows on the tile.",
       "icon": "cube.fill",
       "color": "#ff8b4a",
+      "feel": "real",
       "fits": [
         {
           "domains": ["sensor"],
@@ -3492,6 +3598,7 @@
       "for": "What comes today, and what waits at the door.",
       "icon": "shippingbox.fill",
       "color": "#e0a35c",
+      "feel": "clear",
       "fits": [
         {"domains": ["sensor"], "words": ["package", "packages", "parcel", "parcels", "delivery", "deliveries"]},
         {"domains": ["binary_sensor"], "words": ["package", "packages", "parcel"]},
@@ -3577,6 +3684,7 @@
       "for": "How many meals there were, and one more with a tap.",
       "icon": "pawprint.fill",
       "color": "#c98d50",
+      "feel": "clear",
       "fits": [
         {"domains": ["button", "switch", "script", "input_button"], "words": ["feed", "feeder", "feeding", "food"]},
         {"domains": ["sensor"], "words": ["feeder", "feeding", "portions", "meals"]},
@@ -3664,6 +3772,7 @@
       "for": "How warm the water is, and the pump.",
       "icon": "water.waves",
       "color": "#2ca7d3",
+      "feel": "scenic",
       "fits": [
         {"domains": ["climate", "water_heater"], "words": ["pool", "spa", "hot tub", "jacuzzi", "whirlpool"]},
         {"domains": ["climate", "water_heater"]},
@@ -3776,6 +3885,7 @@
       "for": "Who needs water.",
       "icon": "leaf.fill",
       "color": "#58b368",
+      "feel": "fun",
       "fits": [{"none": true}, {"domains": ["sensor"], "classes": ["moisture"]}],
       "with": [
         {
@@ -3837,6 +3947,7 @@
       "for": "Point a camera at it and you are online.",
       "icon": "wifi",
       "color": "#4b8dff",
+      "feel": "clear",
       "fits": [{"none": true}, {"domains": ["image"], "words": ["wifi", "wi fi", "wlan", "guest", "qr"]}],
       "with": [
         {
@@ -3903,6 +4014,7 @@
       "for": "Is it on, and how fast is it?",
       "icon": "wifi.router.fill",
       "color": "#4b9bff",
+      "feel": "numbers",
       "fits": [
         {"none": true},
         {"domains": ["sensor"], "classes": ["data_rate"]},
@@ -4004,6 +4116,7 @@
       "for": "Which ones to change soon.",
       "icon": "battery.25percent",
       "color": "#ffb340",
+      "feel": "clear",
       "fits": [{"none": true}],
       "with": [
         {
@@ -4061,6 +4174,7 @@
       "for": "What can be updated, and one tap to do it.",
       "icon": "arrow.down.circle.fill",
       "color": "#5aa9ff",
+      "feel": "clear",
       "fits": [{"none": true}, {"domains": ["update"], "first": true}],
       "with": [
         {
@@ -4107,6 +4221,7 @@
       "for": "Is the baby asleep?",
       "icon": "moon.stars.fill",
       "color": "#8fe0a4",
+      "feel": "clear",
       "fits": [{"none": true}, {"domains": ["camera"]}],
       "with": [
         {
@@ -4192,6 +4307,7 @@
       "for": "What is on, how far it is, and how loud.",
       "icon": "tv.fill",
       "color": "#8fa3c4",
+      "feel": "clear",
       "fits": [{"domains": ["media_player"], "classes": ["tv"], "first": true}, {"domains": ["media_player"]}],
       "with": [
         {
@@ -4264,6 +4380,7 @@
       "for": "The cover as a record. It turns while the music plays.",
       "icon": "opticaldisc.fill",
       "color": "#c9a27a",
+      "feel": "real",
       "fits": [{"domains": ["media_player"]}],
       "with": [],
       "set": [],
@@ -4308,6 +4425,7 @@
       "for": "Turn it up, turn it down.",
       "icon": "dial.medium.fill",
       "color": "#35ada0",
+      "feel": "real",
       "fits": [{"domains": ["media_player"], "features": 4}],
       "with": [],
       "set": [],
@@ -4343,6 +4461,7 @@
       "for": "All rooms side by side: tap to join, slide for all.",
       "icon": "hifispeaker.2.fill",
       "color": "#35ada0",
+      "feel": "clear",
       "fits": [{"none": true}],
       "with": [
         {
@@ -4399,6 +4518,7 @@
       "for": "Two rockers, as on the remote.",
       "icon": "plusminus.circle.fill",
       "color": "#8f94a3",
+      "feel": "real",
       "fits": [
         {"domains": ["media_player"], "classes": ["tv", "receiver"]},
         {"domains": ["media_player"], "features": 1024},
@@ -4459,6 +4579,7 @@
       "for": "What the TV shows: one tap to switch.",
       "icon": "rectangle.on.rectangle",
       "color": "#5b6f94",
+      "feel": "clear",
       "fits": [{"domains": ["media_player"], "features": 2048}],
       "with": [],
       "set": [
@@ -4497,6 +4618,7 @@
       "for": "The remote's arrows, OK, Back and Home.",
       "icon": "appletvremote.gen4.fill",
       "color": "#8fa3c4",
+      "feel": "real",
       "partOf": "tv",
       "fits": [{"domains": ["media_player"], "classes": ["tv"]}, {"domains": ["remote"]}],
       "with": [
@@ -4542,6 +4664,7 @@
       "for": "Start an app on the TV.",
       "icon": "square.grid.2x2.fill",
       "color": "#8fa3c4",
+      "feel": "clear",
       "partOf": "tv",
       "fits": [{"domains": ["media_player"], "classes": ["tv"], "features": 2048}],
       "with": [],
@@ -4583,6 +4706,7 @@
       "for": "Where somebody is, and when they are home.",
       "icon": "person.fill",
       "color": "#30c55a",
+      "feel": "clear",
       "colors": {"home": "#30c55a", "coming": "#4aa3ff", "away": "#8e8e93"},
       "fits": [{"domains": ["person"], "first": true}, {"domains": ["device_tracker"]}],
       "with": [
@@ -4655,6 +4779,7 @@
       "for": "Everybody on one map.",
       "icon": "map.fill",
       "color": "#4aa3ff",
+      "feel": "scenic",
       "fits": [{"none": true}, {"domains": ["person", "device_tracker", "zone"]}],
       "with": [
         {
@@ -4722,6 +4847,7 @@
       "for": "Open or closed, drawn, with the last 24 hours.",
       "icon": "door.left.hand.closed",
       "color": "#ff9f0a",
+      "feel": "clear",
       "colors": {"open": "#ff9f0a", "motion": "#64d2ff", "water": "#3d9bff"},
       "fits": [
         {
@@ -4794,6 +4920,7 @@
       "for": "What is still open or on, each with its own button.",
       "icon": "checkmark.shield.fill",
       "color": "#ff9f0a",
+      "feel": "clear",
       "fits": [{"none": true}],
       "with": [
         {
@@ -4894,6 +5021,7 @@
       "for": "On in one tap. Off takes a slide.",
       "icon": "shield.fill",
       "color": "#3f66dd",
+      "feel": "clear",
       "colors": {"on": "#3f66dd", "leaving": "#ffb340", "ringing": "#e0231f"},
       "fits": [{"domains": ["alarm_control_panel"], "first": true}],
       "with": [
@@ -4964,6 +5092,7 @@
       "for": "Leaving, Lock Up, Hush or Home Check in one tap.",
       "icon": "figure.walk.departure",
       "color": "#4f9dff",
+      "feel": "clear",
       "colors": {"leaving": "#4f9dff", "lockup": "#ff9f0a", "hush": "#a886ff", "check": "#ff453a"},
       "fits": [{"domains": ["house"], "first": true}],
       "with": [],
@@ -4995,6 +5124,7 @@
       "for": "One big button for a whole moment.",
       "icon": "moon.fill",
       "color": "#5a62d8",
+      "feel": "clear",
       "fits": [{"none": true}],
       "with": [
         {"role": "locks", "label": "Locks", "domains": ["lock"], "many": true, "needed": false, "find": ["home"]},
@@ -5172,6 +5302,7 @@
       "for": "How long it still runs, big.",
       "icon": "timer",
       "color": "#ff9500",
+      "feel": "clear",
       "fits": [{"domains": ["timer"], "first": true}],
       "with": [],
       "set": [],
@@ -5224,6 +5355,7 @@
       "for": "A time, with the sky of that hour.",
       "icon": "alarm.fill",
       "color": "#ff9f3d",
+      "feel": "clear",
       "fits": [
         {"domains": ["input_datetime"], "has": "has_time", "first": true},
         {"domains": ["time"], "first": true}
@@ -5287,6 +5419,7 @@
       "for": "Something you count each day: water, walks, bottles.",
       "icon": "number.circle.fill",
       "color": "#45b4f0",
+      "feel": "numbers",
       "fits": [{"domains": ["counter"], "first": true}, {"none": true}],
       "with": [],
       "set": [
@@ -5355,6 +5488,7 @@
       "for": "How many days until something you look forward to.",
       "icon": "calendar",
       "color": "#e5533f",
+      "feel": "clear",
       "fits": [
         {"domains": ["input_datetime"], "has": "has_date", "first": true},
         {"domains": ["date"], "first": true},
@@ -5398,6 +5532,7 @@
       "for": "Which bin goes out, and when.",
       "icon": "trash.fill",
       "color": "#3f8fe0",
+      "feel": "real",
       "fits": [
         {"none": true},
         {
@@ -5468,6 +5603,7 @@
       "for": "Where the sun is, and when it rises and sets.",
       "icon": "sunset.fill",
       "color": "#ffc65c",
+      "feel": "scenic",
       "fits": [{"domains": ["sun"], "first": true}, {"none": true}],
       "with": [],
       "set": [],
@@ -5500,6 +5636,7 @@
       "for": "The list itself. Tick a row and it goes.",
       "icon": "checklist",
       "color": "#4f94ff",
+      "feel": "clear",
       "fits": [{"domains": ["todo"], "first": true}],
       "with": [],
       "set": [],
@@ -5527,6 +5664,7 @@
       "for": "How far it goes, if it is locked, and when it is charged.",
       "icon": "car.fill",
       "color": "#34c465",
+      "feel": "scenic",
       "fits": [
         {"domains": ["sensor"], "classes": ["battery", "distance"]},
         {"domains": ["device_tracker"]},
@@ -5571,7 +5709,8 @@
           "many": false,
           "needed": false,
           "find": ["device"],
-          "words": ["charging"]
+          "words": ["charging"],
+          "own": ["binary_sensor", "sensor"]
         },
         {
           "role": "ready",
@@ -5775,6 +5914,7 @@
       "for": "Warm the car up before you go.",
       "icon": "fan.fill",
       "color": "#f47a2c",
+      "feel": "clear",
       "colors": {"warm": "#f47a2c", "cool": "#3d9df0"},
       "fits": [{"domains": ["climate"]}, {"domains": ["switch"]}],
       "with": [
@@ -5851,6 +5991,7 @@
       "for": "A line of text over tiles, with how many are on.",
       "icon": "textformat",
       "color": "#ccd8e6",
+      "feel": "clear",
       "fits": [{"none": true}],
       "with": [
         {
@@ -6951,7 +7092,30 @@
           "many": false,
           "needed": false,
           "find": ["device", "area"],
-          "what": "Says that the door stands open while it is locked"
+          "what": "Says that the door stands open while it is locked",
+          "not": [
+            "fridge",
+            "refrigerator",
+            "freezer",
+            "cooler",
+            "cabinet",
+            "cupboard",
+            "drawer",
+            "mailbox",
+            "letterbox",
+            "oven",
+            "microwave",
+            "washer",
+            "dryer",
+            "dishwasher",
+            "safe",
+            "cat",
+            "pet",
+            "car",
+            "vehicle",
+            "window",
+            "windows"
+          ]
         }
       ],
       "set": [
@@ -7128,7 +7292,11 @@
             "cat",
             "pet",
             "car",
-            "vehicle"
+            "vehicle",
+            "coop",
+            "chicken",
+            "hen",
+            "flap"
           ],
           "what": "Those to the outside, and the garage. Doors inside the house and of a fridge are left out until you pick them"
         },
@@ -7139,7 +7307,17 @@
           "many": true,
           "needed": false,
           "find": ["home"],
-          "not": ["car", "vehicle", "trunk"]
+          "not": [
+            "car",
+            "vehicle",
+            "trunk",
+            "cable",
+            "charger",
+            "charge port",
+            "cat",
+            "pet",
+            "flap"
+          ]
         },
         {
           "role": "car",
@@ -7238,7 +7416,30 @@
           "many": false,
           "needed": false,
           "find": ["device", "area"],
-          "what": "Says that the door stands open while it is locked"
+          "what": "Says that the door stands open while it is locked",
+          "not": [
+            "fridge",
+            "refrigerator",
+            "freezer",
+            "cooler",
+            "cabinet",
+            "cupboard",
+            "drawer",
+            "mailbox",
+            "letterbox",
+            "oven",
+            "microwave",
+            "washer",
+            "dryer",
+            "dishwasher",
+            "safe",
+            "cat",
+            "pet",
+            "car",
+            "vehicle",
+            "window",
+            "windows"
+          ]
         }
       ],
       "set": [
@@ -7376,7 +7577,30 @@
           "many": false,
           "needed": false,
           "find": ["device", "area"],
-          "what": "Says that the door stands open while it is locked"
+          "what": "Says that the door stands open while it is locked",
+          "not": [
+            "fridge",
+            "refrigerator",
+            "freezer",
+            "cooler",
+            "cabinet",
+            "cupboard",
+            "drawer",
+            "mailbox",
+            "letterbox",
+            "oven",
+            "microwave",
+            "washer",
+            "dryer",
+            "dishwasher",
+            "safe",
+            "cat",
+            "pet",
+            "car",
+            "vehicle",
+            "window",
+            "windows"
+          ]
         }
       ],
       "set": [
@@ -7520,7 +7744,17 @@
           "needed": true,
           "find": ["home"],
           "own": ["lock"],
-          "not": ["car", "vehicle", "trunk"]
+          "not": [
+            "car",
+            "vehicle",
+            "trunk",
+            "cable",
+            "charger",
+            "charge port",
+            "cat",
+            "pet",
+            "flap"
+          ]
         }
       ],
       "set": [],
@@ -7930,7 +8164,17 @@
           "many": true,
           "needed": false,
           "find": ["home"],
-          "not": ["car", "vehicle", "trunk"]
+          "not": [
+            "car",
+            "vehicle",
+            "trunk",
+            "cable",
+            "charger",
+            "charge port",
+            "cat",
+            "pet",
+            "flap"
+          ]
         },
         {
           "role": "doors",
@@ -7965,7 +8209,11 @@
             "cat",
             "pet",
             "car",
-            "vehicle"
+            "vehicle",
+            "coop",
+            "chicken",
+            "hen",
+            "flap"
           ],
           "what": "Those to the outside, and the garage. Doors inside the house and of a fridge are left out until you pick them"
         }
@@ -8128,7 +8376,11 @@
             "cat",
             "pet",
             "car",
-            "vehicle"
+            "vehicle",
+            "coop",
+            "chicken",
+            "hen",
+            "flap"
           ],
           "what": "Those to the outside, and the garage. Doors inside the house and of a fridge are left out until you pick them"
         },
@@ -8139,7 +8391,17 @@
           "many": true,
           "needed": false,
           "find": ["home"],
-          "not": ["car", "vehicle", "trunk"]
+          "not": [
+            "car",
+            "vehicle",
+            "trunk",
+            "cable",
+            "charger",
+            "charge port",
+            "cat",
+            "pet",
+            "flap"
+          ]
         }
       ],
       "set": [
@@ -9030,7 +9292,11 @@
             "water",
             "cpu",
             "battery",
-            "printer"
+            "printer",
+            "aquarium",
+            "fish tank",
+            "pool",
+            "hot tub"
           ],
           "many": false,
           "needed": false,
@@ -11780,7 +12046,8 @@
           "many": true,
           "needed": true,
           "find": ["area", "home"],
-          "what": "The first four are shown"
+          "what": "The first four are shown",
+          "not": ["open", "unlock", "lock", "door", "gate", "garage", "alarm", "disarm", "siren"]
         },
         {
           "role": "wall",
@@ -13583,7 +13850,9 @@
             "driveway",
             "doorbell",
             "street",
-            "garage"
+            "garage",
+            "cat",
+            "pet"
           ],
           "many": true,
           "needed": true,
@@ -13671,7 +13940,28 @@
           "classes": ["door", "window", "opening", "garage_door", "motion", "occupancy", "presence"],
           "many": true,
           "needed": false,
-          "find": ["home"]
+          "find": ["home"],
+          "not": [
+            "fridge",
+            "refrigerator",
+            "freezer",
+            "cooler",
+            "cabinet",
+            "cupboard",
+            "drawer",
+            "mailbox",
+            "letterbox",
+            "oven",
+            "microwave",
+            "washer",
+            "dryer",
+            "dishwasher",
+            "safe",
+            "cat",
+            "pet",
+            "car",
+            "vehicle"
+          ]
         }
       ],
       "set": [
@@ -13774,7 +14064,28 @@
           "classes": ["door", "window", "opening", "garage_door", "motion", "occupancy", "presence"],
           "many": true,
           "needed": false,
-          "find": ["home"]
+          "find": ["home"],
+          "not": [
+            "fridge",
+            "refrigerator",
+            "freezer",
+            "cooler",
+            "cabinet",
+            "cupboard",
+            "drawer",
+            "mailbox",
+            "letterbox",
+            "oven",
+            "microwave",
+            "washer",
+            "dryer",
+            "dishwasher",
+            "safe",
+            "cat",
+            "pet",
+            "car",
+            "vehicle"
+          ]
         }
       ],
       "set": [
@@ -13888,7 +14199,28 @@
           "classes": ["door", "window", "opening", "garage_door", "motion", "occupancy", "presence"],
           "many": true,
           "needed": false,
-          "find": ["home"]
+          "find": ["home"],
+          "not": [
+            "fridge",
+            "refrigerator",
+            "freezer",
+            "cooler",
+            "cabinet",
+            "cupboard",
+            "drawer",
+            "mailbox",
+            "letterbox",
+            "oven",
+            "microwave",
+            "washer",
+            "dryer",
+            "dishwasher",
+            "safe",
+            "cat",
+            "pet",
+            "car",
+            "vehicle"
+          ]
         }
       ],
       "set": [
@@ -13995,7 +14327,28 @@
           "classes": ["door", "window", "opening", "garage_door"],
           "many": true,
           "needed": true,
-          "find": ["home"]
+          "find": ["home"],
+          "not": [
+            "fridge",
+            "refrigerator",
+            "freezer",
+            "cooler",
+            "cabinet",
+            "cupboard",
+            "drawer",
+            "mailbox",
+            "letterbox",
+            "oven",
+            "microwave",
+            "washer",
+            "dryer",
+            "dishwasher",
+            "safe",
+            "cat",
+            "pet",
+            "car",
+            "vehicle"
+          ]
         }
       ],
       "set": [
@@ -14555,7 +14908,32 @@
           "needed": false,
           "find": ["device"]
         },
-        {"role": "lock", "label": "Door", "domains": ["lock"], "many": false, "needed": false, "find": ["area"]},
+        {
+          "role": "lock",
+          "label": "Door",
+          "domains": ["lock"],
+          "many": false,
+          "needed": false,
+          "find": ["area"],
+          "not": [
+            "shed",
+            "garage",
+            "gate",
+            "back",
+            "cabinet",
+            "mailbox",
+            "safe",
+            "car",
+            "vehicle",
+            "trunk",
+            "cable",
+            "charger",
+            "charge port",
+            "cat",
+            "pet",
+            "flap"
+          ]
+        },
         {
           "role": "light",
           "label": "Light",
@@ -14617,7 +14995,8 @@
           "domains": ["camera"],
           "many": true,
           "needed": false,
-          "find": ["home"]
+          "find": ["home"],
+          "not": ["map"]
         },
         {
           "role": "events",
@@ -14703,7 +15082,8 @@
           "domains": ["camera"],
           "many": true,
           "needed": true,
-          "find": ["home"]
+          "find": ["home"],
+          "not": ["map"]
         },
         {
           "role": "motion",
@@ -14905,7 +15285,8 @@
           "classes": ["window"],
           "many": true,
           "needed": false,
-          "find": ["home"]
+          "find": ["home"],
+          "not": ["car", "vehicle"]
         },
         {
           "role": "power",
@@ -15027,7 +15408,28 @@
           "many": true,
           "needed": true,
           "find": ["home"],
-          "what": "One for each room"
+          "what": "One for each room",
+          "not": [
+            "fridge",
+            "refrigerator",
+            "freezer",
+            "cooler",
+            "cabinet",
+            "cupboard",
+            "drawer",
+            "mailbox",
+            "letterbox",
+            "oven",
+            "microwave",
+            "washer",
+            "dryer",
+            "dishwasher",
+            "safe",
+            "cat",
+            "pet",
+            "car",
+            "vehicle"
+          ]
         }
       ],
       "set": [],
@@ -15100,7 +15502,31 @@
           "classes": ["door", "opening", "garage_door", "garage", "gate"],
           "many": true,
           "needed": false,
-          "find": ["home"]
+          "find": ["home"],
+          "not": [
+            "fridge",
+            "refrigerator",
+            "freezer",
+            "cooler",
+            "cabinet",
+            "cupboard",
+            "drawer",
+            "mailbox",
+            "letterbox",
+            "oven",
+            "microwave",
+            "washer",
+            "dryer",
+            "dishwasher",
+            "safe",
+            "cat",
+            "pet",
+            "car",
+            "vehicle",
+            "coop",
+            "chicken",
+            "hen"
+          ]
         },
         {
           "role": "windows",
@@ -15109,7 +15535,8 @@
           "classes": ["window"],
           "many": true,
           "needed": false,
-          "find": ["home"]
+          "find": ["home"],
+          "not": ["car", "vehicle"]
         },
         {
           "role": "motion",
@@ -15118,7 +15545,8 @@
           "classes": ["motion", "occupancy", "presence"],
           "many": true,
           "needed": false,
-          "find": ["home"]
+          "find": ["home"],
+          "not": ["cat", "pet", "car", "vehicle"]
         },
         {
           "role": "smoke",
@@ -15585,7 +16013,7 @@
           "many": false,
           "needed": false,
           "find": ["device"],
-          "not": ["solar", "pv", "grid", "load", "home", "house"]
+          "not": ["solar", "pv", "grid", "load", "home power", "house power", "consumption", "usage"]
         },
         {
           "role": "stored",
@@ -15689,7 +16117,7 @@
           "many": false,
           "needed": false,
           "find": ["device"],
-          "not": ["solar", "pv", "grid", "load", "home", "house"]
+          "not": ["solar", "pv", "grid", "load", "home power", "house power", "consumption", "usage"]
         },
         {
           "role": "stored",
@@ -16247,7 +16675,9 @@
           "many": false,
           "needed": true,
           "find": ["device", "ask"],
-          "words": ["charging", "charger", "wallbox", "status"]
+          "words": ["charging", "charger", "wallbox", "status"],
+          "own": ["binary_sensor", "sensor"],
+          "not": ["power", "energy", "current", "voltage", "session", "total", "limit", "remaining", "price", "cost"]
         },
         {
           "role": "start",
@@ -18311,7 +18741,18 @@
           "many": true,
           "needed": false,
           "find": ["home"],
-          "what": "A tap only ever locks one"
+          "what": "A tap only ever locks one",
+          "not": [
+            "car",
+            "vehicle",
+            "trunk",
+            "cable",
+            "charger",
+            "charge port",
+            "cat",
+            "pet",
+            "flap"
+          ]
         }
       ],
       "set": [
@@ -19097,9 +19538,10 @@
             "americano",
             "coffee"
           ],
-          "not": ["clean", "descale", "rinse", "grinder", "light", "lamp", "table"],
+          "not": ["clean", "descale", "rinse", "grinder", "light", "lamp", "table", "stop", "cancel", "abort", "power"],
           "named": true,
-          "what": "When the machine has no list of drinks"
+          "what": "When the machine has no list of drinks",
+          "own": ["script", "button", "input_button"]
         },
         {
           "role": "state",
@@ -19249,7 +19691,7 @@
           "many": false,
           "needed": false,
           "find": ["device", "ask"],
-          "words": ["remaining", "finish", "completion", "kitchen", "oven", "baking"],
+          "words": ["remaining", "finish", "completion", "baking"],
           "what": "A sensor of the oven, or a timer. Only a timer can be set from here"
         },
         {
@@ -19270,7 +19712,8 @@
           "needed": false,
           "find": ["device"],
           "words": ["setpoint", "target", "oven temperature", "temperature"],
-          "not": ["probe", "meat", "fridge", "freezer"]
+          "not": ["probe", "meat", "fridge", "freezer"],
+          "named": true
         },
         {
           "role": "temperature",
@@ -19411,7 +19854,8 @@
           "needed": false,
           "find": ["device"],
           "words": ["fridge", "refrigerator", "setpoint", "target"],
-          "not": ["freezer"]
+          "not": ["freezer"],
+          "named": true
         },
         {
           "role": "list",
@@ -20018,7 +20462,8 @@
           "many": false,
           "needed": false,
           "find": ["device"],
-          "words": ["charging"]
+          "words": ["charging"],
+          "own": ["binary_sensor", "sensor"]
         },
         {
           "role": "plug",
@@ -20557,9 +21002,14 @@
             "motion",
             "alarm",
             "heating",
-            "camera"
+            "camera",
+            "gate",
+            "garage",
+            "lock",
+            "siren"
           ],
-          "what": "What waters each bed"
+          "what": "What waters each bed",
+          "named": true
         },
         {
           "role": "moisture",
@@ -20688,7 +21138,7 @@
           "needed": false,
           "find": ["device", "home"],
           "words": ["aquarium", "fish tank", "fishtank", "fish", "reef"],
-          "not": ["pool", "boiler"],
+          "not": ["pool", "boiler", "ph", "salinity", "tds", "ammonia", "nitrate", "orp", "level"],
           "named": true
         },
         {
@@ -21185,7 +21635,8 @@
           "many": true,
           "needed": false,
           "find": ["area", "home"],
-          "what": "Up to seven cards"
+          "what": "Up to seven cards",
+          "not": ["open", "unlock", "lock", "door", "gate", "garage", "alarm", "disarm", "siren"]
         }
       ],
       "set": [{"key": "area", "label": "Room", "kind": "area", "default": null}],
@@ -21889,7 +22340,8 @@
           "many": true,
           "needed": true,
           "find": ["area", "home"],
-          "what": "Four, in this order"
+          "what": "Four, in this order",
+          "not": ["open", "unlock", "lock", "door", "gate", "garage", "alarm", "disarm", "siren"]
         },
         {
           "role": "keys",
@@ -22598,6 +23050,727 @@
       ],
       "fills": "Battery, update and leak sensors. Dates like a new filter you set once.",
       "note": "On the watch leaks are there only when the home has no batteries and no updates. The slide restarts the router, when the home has a button for it."
+    },
+    {
+      "id": "bathroom",
+      "board": 61,
+      "name": "Bathroom",
+      "icon": "drop.fill",
+      "line": "Is the water hot, is the floor warm, and will the mirror clear again?",
+      "wash": ["#4d6f9c", "#8a5a3a"],
+      "faces": {
+        "iphone": [
+          "fogwindow",
+          "waxcandle",
+          "heatroller",
+          "glasskettle",
+          "onfor",
+          "bigtitle",
+          "player",
+          "stepscale",
+          "puddle",
+          "light"
+        ],
+        "watch": ["fogwindow", "onfor", "heatroller", "waxcandle", "bigtitle", "player", "puddle"]
+      },
+      "needs": [
+        {"words": "A room with a light", "rooms": 1}
+      ],
+      "better": [
+        {"words": "A humidity sensor in the bathroom", "any": [{"domains": ["sensor"], "classes": ["humidity"]}]},
+        {"words": "A towel warmer", "any": [{"domains": ["switch"], "nameWords": ["towel", "towels"]}]},
+        {"words": "Floor heating", "any": [{"domains": ["climate"]}]},
+        {"words": "A leak sensor", "any": [{"domains": ["binary_sensor"], "classes": ["moisture"]}]}
+      ],
+      "fills": "The bathroom's humidity, light, heating, towel warmer, speaker and leak sensor, and the hot water of the home.",
+      "note": "One bathroom. With more than one room it asks which, and starts with one named for it. The kettle and the scale are on the iPhone."
+    },
+    {
+      "id": "bedroom",
+      "board": 62,
+      "name": "Bedroom",
+      "icon": "bed.double.fill",
+      "line": "The bed as it stands in the room: a warm half and a lamp for each of you.",
+      "wash": ["#5a4a8c", "#7a4f34"],
+      "faces": {
+        "iphone": [
+          "bedhalves",
+          "light",
+          "sleepsounds",
+          "player",
+          "moonshade",
+          "shadebuttons",
+          "wakeup",
+          "cozycat",
+          "climate",
+          "sensor",
+          "nightdive"
+        ],
+        "watch": ["bedhalves", "light", "sleepsounds", "player", "wakeup", "cozycat", "moonshade", "shadebuttons"]
+      },
+      "needs": [
+        {"words": "A room with a light", "rooms": 1}
+      ],
+      "better": [
+        {
+          "words": "A heated bed with two sides",
+          "any": [{"domains": ["climate", "number", "select"], "nameWords": ["bed", "mattress", "blanket"]}]
+        },
+        {"words": "Shades", "any": [{"domains": ["cover"], "classes": ["blind", "curtain", "shade", "shutter"]}]},
+        {
+          "words": "A wake up time",
+          "any": [{"domains": ["input_datetime", "time"], "nameWords": ["alarm", "wake"]}]
+        },
+        {"words": "A speaker", "any": [{"domains": ["media_player"]}]}
+      ],
+      "fills": "Two lamps, the shades, the heating and the speaker of the bedroom. A heated bed when it has a left and a right side.",
+      "note": "One bedroom, the main one first. The bed is there only when something named for it has two sides. Last night is on the iPhone."
+    },
+    {
+      "id": "living",
+      "board": 63,
+      "name": "Living Room",
+      "icon": "sofa.fill",
+      "line": "What kind of evening is it? Pick a card, and the whole room follows.",
+      "wash": ["#9c5a2f", "#2f4f4a"],
+      "faces": {
+        "iphone": [
+          "cardhand",
+          "lampdots",
+          "light",
+          "brickfire",
+          "coverframe",
+          "player",
+          "sunpatch",
+          "shadebuttons",
+          "climate"
+        ],
+        "watch": [
+          "cardhand",
+          "lampdots",
+          "light",
+          "brickfire",
+          "coverframe",
+          "player",
+          "sunpatch",
+          "shadebuttons",
+          "climate"
+        ]
+      },
+      "needs": [
+        {"words": "A room with a light", "rooms": 1}
+      ],
+      "better": [
+        {"words": "Scenes", "any": [{"domains": ["scene"]}]},
+        {
+          "words": "A fireplace",
+          "any": [{"domains": ["switch", "light", "input_boolean"], "nameWords": ["fireplace", "hearth"]}]
+        },
+        {"words": "A speaker", "any": [{"domains": ["media_player"]}]},
+        {"words": "Shades", "any": [{"domains": ["cover"], "classes": ["blind", "curtain", "shade", "shutter"]}]}
+      ],
+      "fills": "The scenes, lamps, speaker, shades and heating of the room.",
+      "note": "One room. The cards are its scenes, at most eight, and never one that opens a door or a gate."
+    },
+    {
+      "id": "laundry",
+      "board": 64,
+      "name": "Laundry",
+      "icon": "washer.fill",
+      "line": "How far is the wash, and is it a good time for the dryer?",
+      "wash": ["#3f6aa0", "#7a5a6a"],
+      "faces": {
+        "iphone": [
+          "washline",
+          "appliance",
+          "yesno",
+          "watermain",
+          "puddle",
+          "onfor",
+          "datestamp",
+          "irisblades",
+          "light"
+        ],
+        "watch": ["washline", "appliance", "yesno", "watermain", "puddle", "onfor", "datestamp"]
+      },
+      "needs": [
+        {
+          "words": "A washer or a dryer",
+          "any": [
+            {
+              "domains": ["sensor", "binary_sensor", "switch"],
+              "nameWords": ["washer", "washing", "washing machine", "dryer"]
+            }
+          ]
+        }
+      ],
+      "better": [
+        {
+          "words": "A price for power",
+          "any": [{"domains": ["sensor"], "nameWords": ["price", "tariff", "tibber", "nordpool"]}]
+        },
+        {
+          "words": "A water main valve",
+          "any": [
+            {
+              "domains": ["valve", "switch"],
+              "nameWords": ["main water", "water main", "main valve", "water shutoff", "shutoff valve"]
+            }
+          ]
+        },
+        {"words": "A leak sensor", "any": [{"domains": ["binary_sensor"], "classes": ["moisture"]}]}
+      ],
+      "fills": "The washer, the dryer, the price of power, the water main, the leak sensor and the iron.",
+      "note": "Whether it is a good time is there when Energy has a price or solar power. The stamp for the lint filter is set once and needs nothing."
+    },
+    {
+      "id": "garage",
+      "board": 65,
+      "name": "Garage and Workshop",
+      "icon": "door.garage.closed",
+      "line": "Is the door shut, is the power to the machines off, and is the air all right?",
+      "wash": ["#8a6a2f", "#3a4450"],
+      "faces": {
+        "iphone": [
+          "garagedoor",
+          "knifeswitch",
+          "toggle",
+          "brassplate",
+          "light",
+          "walnutdash",
+          "canary",
+          "printer",
+          "sensor"
+        ],
+        "watch": ["garagedoor", "knifeswitch", "toggle", "canary", "brassplate", "light", "walnutdash"]
+      },
+      "needs": [
+        {
+          "words": "A garage door or a workshop",
+          "any": [
+            {"domains": ["cover"], "classes": ["garage"]},
+            {
+              "domains": ["light", "switch", "fan", "climate", "sensor", "binary_sensor"],
+              "nameWords": ["garage", "workshop", "shed"]
+            }
+          ]
+        }
+      ],
+      "better": [
+        {
+          "words": "A switch for the machines",
+          "any": [{"domains": ["switch"], "nameWords": ["machines", "workshop", "bench", "power"]}]
+        },
+        {"words": "A gas sensor", "any": [{"domains": ["binary_sensor"], "classes": ["carbon_monoxide", "gas"]}]},
+        {"words": "An electric car", "device": "car"},
+        {"words": "A 3D printer", "any": [{"domains": ["sensor"], "nameWords": ["printer"]}]}
+      ],
+      "fills": "The garage door, the switches and lights of the garage, its gas sensor, the car and the printer.",
+      "note": "The door opens with a slide. A switch that may open the door is left out, and so is a car that burns fuel, which nobody should warm in a closed garage."
+    },
+    {
+      "id": "hallway",
+      "board": 66,
+      "name": "Hallway",
+      "icon": "figure.walk",
+      "line": "Have I got everything, and what is it like out there?",
+      "wash": ["#3f7a6a", "#8a5a3a"],
+      "faces": {
+        "iphone": ["doorhooks", "umbrella", "streetdoor", "roadsign", "roundlight", "light", "routine"],
+        "watch": ["doorhooks", "umbrella", "streetdoor", "roadsign", "light", "routine"]
+      },
+      "needs": [
+        {"words": "A room with a light", "rooms": 1}
+      ],
+      "better": [
+        {
+          "words": "Tags on your keys and bags",
+          "any": [
+            {"domains": ["device_tracker"], "nameWords": ["keys", "key", "wallet", "bag", "backpack", "umbrella"]}
+          ]
+        },
+        {"words": "Weather", "any": [{"domains": ["weather"]}]},
+        {"words": "A lock", "any": [{"domains": ["lock"]}]},
+        {
+          "words": "A travel time",
+          "any": [{"domains": ["sensor"], "nameWords": ["travel time", "commute time", "drive time"]}]
+        }
+      ],
+      "fills": "Tags on keys and bags, the weather, the front door, travel times and the light by the door.",
+      "note": "Leaving turns off lights and TVs, turns the heating down and locks the doors. It opens nothing."
+    },
+    {
+      "id": "movie",
+      "board": 67,
+      "name": "Movie Night",
+      "icon": "popcorn.fill",
+      "line": "Curtain up, lights low, and nobody has to leave the sofa.",
+      "wash": ["#a83a34", "#3a3f7a"],
+      "faces": {
+        "iphone": [
+          "velvetnight",
+          "filmleader",
+          "tv",
+          "cinemaseats",
+          "push",
+          "toggle",
+          "lampdots",
+          "light",
+          "filmticket"
+        ],
+        "watch": [
+          "velvetnight",
+          "filmleader",
+          "tv",
+          "push",
+          "cinemaseats",
+          "lampdots",
+          "light",
+          "filmticket",
+          "toggle"
+        ]
+      },
+      "needs": [
+        {"words": "A TV", "any": [{"domains": ["media_player"], "classes": ["tv"]}]}
+      ],
+      "better": [
+        {
+          "words": "A movie scene",
+          "any": [{"domains": ["scene", "script"], "nameWords": ["movie", "film", "cinema"]}]
+        },
+        {
+          "words": "A snack break scene or script",
+          "any": [
+            {
+              "domains": ["scene", "script", "button", "input_button"],
+              "nameWords": ["snack", "intermission", "popcorn"]
+            }
+          ]
+        },
+        {"words": "Shades", "any": [{"domains": ["cover"], "classes": ["blind", "curtain", "shade", "shutter"]}]}
+      ],
+      "fills": "The TV, and the lamps, shades and movie scene of its room.",
+      "note": "With more than one TV it asks which. A scene that opens a door or a gate is never the one it starts."
+    },
+    {
+      "id": "dinner",
+      "board": 68,
+      "name": "Dinner",
+      "icon": "fork.knife",
+      "line": "Who will be at the table, and when is it ready? Ring the bell in the middle.",
+      "wash": ["#a8642c", "#4a3a5a"],
+      "faces": {
+        "iphone": [
+          "dinnertable",
+          "chandelier",
+          "light",
+          "fortissimo",
+          "scenes",
+          "fridgedoor",
+          "latticepie",
+          "dishsign",
+          "toggle"
+        ],
+        "watch": ["dinnertable", "latticepie", "fortissimo", "chandelier", "light", "scenes", "toggle"]
+      },
+      "needs": [
+        {"words": "Two people", "any": [{"domains": ["person"], "least": 2}]}
+      ],
+      "better": [
+        {"words": "Lamps over the table", "any": [{"domains": ["light"], "nameWords": ["dining"]}]},
+        {
+          "words": "An oven or a timer",
+          "any": [{"domains": ["timer"]}, {"domains": ["sensor"], "nameWords": ["oven"]}]
+        },
+        {
+          "words": "A dinner menu",
+          "any": [
+            {
+              "domains": ["input_select", "input_text", "calendar", "sensor"],
+              "nameWords": ["dinner", "meal", "menu"]
+            }
+          ]
+        },
+        {"words": "A dishwasher", "any": [{"domains": ["sensor"], "nameWords": ["dishwasher"]}]}
+      ],
+      "fills": "The people of the home, the lamps of the dining room, a speaker, the oven, the menu and the dishwasher.",
+      "note": "Without an oven the pie is the first kitchen timer. The fridge and the dishwasher are on the iPhone."
+    },
+    {
+      "id": "game",
+      "board": 69,
+      "name": "Game Night",
+      "icon": "gamecontroller.fill",
+      "line": "Whose turn is it, and who is ahead? It works for board games too.",
+      "wash": ["#5a4fd0", "#1f7a6a"],
+      "faces": {
+        "iphone": ["gamepad", "handtally", "timer", "scenedice", "light", "screenhearts", "lock"],
+        "watch": ["gamepad", "count", "timer", "scenedice", "light", "screenhearts", "lock"]
+      },
+      "needs": [
+        {
+          "words": "A game console, a TV or a light",
+          "any": [
+            {
+              "domains": ["media_player", "remote"],
+              "nameWords": ["xbox", "playstation", "nintendo", "steam", "console"]
+            },
+            {"domains": ["media_player"], "classes": ["tv"]},
+            {"domains": ["light"]}
+          ]
+        }
+      ],
+      "better": [
+        {
+          "words": "A console with a remote",
+          "any": [{"domains": ["remote"], "nameWords": ["xbox", "playstation", "nintendo", "steam", "console"]}]
+        },
+        {"words": "A timer named Turn", "any": [{"domains": ["timer"], "nameWords": ["turn", "game"]}]},
+        {"words": "Two scenes", "any": [{"domains": ["scene"], "least": 2}]}
+      ],
+      "fills": "A score for each person, the console, a turn timer and the scenes of the room.",
+      "note": "The scores are kept by the tiles. The dice start only scenes that open nothing. The timer, the light and the lock are drawn in the Pixel style."
+    },
+    {
+      "id": "focus",
+      "board": 70,
+      "name": "Focus",
+      "icon": "scope",
+      "line": "How much longer, and what may still disturb me?",
+      "wash": ["#4a5870", "#343a46"],
+      "faces": {
+        "iphone": [
+          "timer",
+          "head",
+          "litwords",
+          "toggle",
+          "automation",
+          "light",
+          "sleepsounds",
+          "player",
+          "litsign",
+          "scenes"
+        ],
+        "watch": [
+          "timer",
+          "head",
+          "litwords",
+          "toggle",
+          "automation",
+          "light",
+          "sleepsounds",
+          "player",
+          "litsign",
+          "scenes"
+        ]
+      },
+      "needs": [
+        {
+          "words": "A timer or a switch named Focus",
+          "any": [
+            {"domains": ["timer"], "nameWords": ["focus", "pomodoro", "study", "deep work", "work"]},
+            {
+              "domains": ["switch", "input_boolean"],
+              "nameWords": [
+                "focus",
+                "do not disturb",
+                "dnd",
+                "in a call",
+                "meeting",
+                "quiet",
+                "on air",
+                "deep work"
+              ]
+            }
+          ]
+        }
+      ],
+      "better": [
+        {
+          "words": "Switches for what may interrupt you",
+          "any": [
+            {
+              "domains": ["input_boolean", "automation", "switch"],
+              "nameWords": ["notifications", "doorbell", "laundry", "packages"],
+              "least": 3
+            }
+          ]
+        },
+        {"words": "A speaker in the office", "any": [{"domains": ["media_player"]}]}
+      ],
+      "fills": "A timer, the sign at the door, the switches for notifications, and the light and sounds of the office.",
+      "note": "The timer, the light and the sounds are drawn in the Ink style."
+    },
+    {
+      "id": "workout",
+      "board": 71,
+      "name": "Workout",
+      "icon": "dumbbell.fill",
+      "line": "How long, which round, how cool is it? Posters you can read with sweat in your eyes.",
+      "wash": ["#c94a2c", "#2a4ac0"],
+      "faces": {
+        "iphone": ["timer", "count", "player", "climate", "fanspeeds", "fan", "light"],
+        "watch": ["timer", "count", "player", "climate", "fanspeeds", "fan", "light"]
+      },
+      "needs": [
+        {"words": "A room with a light", "rooms": 1}
+      ],
+      "better": [
+        {
+          "words": "A timer named Workout",
+          "any": [{"domains": ["timer"], "nameWords": ["workout", "interval", "exercise", "training", "gym"]}]
+        },
+        {"words": "A fan", "any": [{"domains": ["fan"]}]},
+        {"words": "A speaker", "any": [{"domains": ["media_player"]}]}
+      ],
+      "fills": "A timer, two counters, and the music, heating, fan and light of the room.",
+      "note": "One room. The rounds and the water are counted by the tiles. Every tile is in the Big type style."
+    },
+    {
+      "id": "holidays",
+      "board": 72,
+      "name": "Holidays",
+      "icon": "gift.fill",
+      "line": "What is behind today's window? The tree, the fire and the carols are right under it.",
+      "wash": ["#a8323a", "#1f6a4a"],
+      "faces": {
+        "iphone": ["adventstreet", "brassplate", "brickfire", "hundreddots", "musicbox", "player", "packages"],
+        "watch": ["adventstreet", "brassplate", "brickfire", "hundreddots", "musicbox", "player", "packages"]
+      },
+      "needs": [
+        {
+          "words": "A scene, a speaker or a light",
+          "any": [{"domains": ["scene"]}, {"domains": ["media_player"]}, {"domains": ["light"]}]
+        }
+      ],
+      "better": [
+        {
+          "words": "Holiday lights on a switch",
+          "any": [{"domains": ["switch", "light"], "nameWords": ["christmas", "tree", "fairy lights", "holiday"]}]
+        },
+        {
+          "words": "A fireplace",
+          "any": [{"domains": ["switch", "light", "input_boolean"], "nameWords": ["fireplace", "hearth"]}]
+        },
+        {
+          "words": "A sensor for packages",
+          "any": [{"domains": ["sensor"], "nameWords": ["package", "packages", "parcel", "delivery"]}]
+        }
+      ],
+      "fills": "Your scenes behind the windows, the holiday lights, the fireplace, the tree's water, a speaker and packages.",
+      "note": "A page for December. Behind a window is one of your scenes, and never one that opens a door or turns the house off."
+    },
+    {
+      "id": "nightstand",
+      "board": 73,
+      "name": "Nightstand",
+      "icon": "moon.zzz.fill",
+      "line": "For the iPhone that lies beside your bed all night: the time, the alarm, and a light for the way.",
+      "wash": ["#d9b79c", "#000000"],
+      "faces": {
+        "iphone": ["flipclock", "wakeup", "allquiet", "waxcandle", "climate", "onfor", "player"],
+        "watch": ["flipclock", "wakeup", "waxcandle", "climate", "onfor", "player"]
+      },
+      "needs": [
+        {"words": "A room with a light", "rooms": 1}
+      ],
+      "better": [
+        {
+          "words": "A wake up time",
+          "any": [{"domains": ["input_datetime", "time"], "nameWords": ["alarm", "wake"]}]
+        },
+        {"words": "A thermostat in the bedroom", "any": [{"domains": ["climate"]}]},
+        {"words": "A light in the hall", "any": [{"domains": ["light"], "nameWords": ["hall", "hallway", "path"]}]}
+      ],
+      "fills": "The clock, the alarm, a lamp, the heating and the speaker of the bedroom, and a light on the way to the bathroom.",
+      "note": "One bedroom, the main one first. The light on the way turns itself off again."
+    },
+    {
+      "id": "big",
+      "board": 74,
+      "name": "Big and Simple",
+      "icon": "hand.tap.fill",
+      "line": "For a grandparent, or for anybody without their glasses: one tap for each thing, and nothing small.",
+      "wash": ["#5c80e6", "#1d6a48"],
+      "faces": {
+        "iphone": ["flipclock", "rocker", "light", "tubetv", "warmwords", "lock", "helpcord"],
+        "watch": ["flipclock", "rocker", "light", "tubetv", "warmwords", "lock", "helpcord"]
+      },
+      "needs": [
+        {"words": "A room with a light", "rooms": 1}
+      ],
+      "better": [
+        {"words": "A TV", "any": [{"domains": ["media_player"], "classes": ["tv"]}]},
+        {"words": "A thermostat", "any": [{"domains": ["climate"]}]},
+        {
+          "words": "A scene or script that calls for help",
+          "any": [
+            {"domains": ["script", "scene", "input_button", "button"], "nameWords": ["help", "emergency", "sos"]}
+          ]
+        }
+      ],
+      "fills": "The clock, the lights and the TV of one room, the heating, the front door, and a cord to call for help.",
+      "note": "One room. No tile is under half the width. The cord is there only when the home has a script, a scene or a button named Help. The door opens with a slide."
+    },
+    {
+      "id": "kids",
+      "board": 75,
+      "name": "Kids",
+      "icon": "figure.child",
+      "line": "What to wear, what to do, and how long to brush.",
+      "wash": ["#3f6ad0", "#d0803a"],
+      "faces": {
+        "iphone": ["dressedbear", "marblejar", "nightowl", "light", "timer", "player"],
+        "watch": ["dressedbear", "marblejar", "nightowl", "light", "timer", "player"]
+      },
+      "needs": [
+        {"words": "A room with a light", "rooms": 1}
+      ],
+      "better": [
+        {"words": "Weather", "any": [{"domains": ["weather"]}]},
+        {
+          "words": "A timer for brushing teeth",
+          "any": [{"domains": ["timer"], "nameWords": ["brush", "brushing", "teeth"]}]
+        },
+        {"words": "A speaker in the room", "any": [{"domains": ["media_player"]}]}
+      ],
+      "fills": "The weather, and the light and speaker of the child's room. The chores are counted by the tile.",
+      "note": "One room. It never has a lock, an alarm, a garage or a camera."
+    },
+    {
+      "id": "trip",
+      "board": 76,
+      "name": "Commute",
+      "icon": "car.fill",
+      "line": "What is next, how are the roads, and is the car warm when you sit down?",
+      "wash": ["#d1776a", "#3a4a8c"],
+      "faces": {
+        "iphone": ["stationboard", "roadsign", "umbrella", "garagedoor", "lock", "house", "frostglass"],
+        "watch": ["stationboard", "frostglass", "roadsign", "garagedoor", "lock"]
+      },
+      "needs": [
+        {
+          "words": "A calendar or a travel time",
+          "any": [
+            {"domains": ["calendar"]},
+            {
+              "domains": ["sensor"],
+              "nameWords": [
+                "travel time",
+                "commute time",
+                "drive time",
+                "driving time",
+                "duration in traffic",
+                "departure",
+                "departures",
+                "next bus",
+                "next train",
+                "next tram"
+              ]
+            }
+          ]
+        }
+      ],
+      "better": [
+        {
+          "words": "A travel time",
+          "any": [{"domains": ["sensor"], "nameWords": ["travel time", "commute time", "drive time"]}]
+        },
+        {"words": "Weather", "any": [{"domains": ["weather"]}]},
+        {"words": "An electric car with a heater", "device": "car"},
+        {"words": "A garage door", "any": [{"domains": ["cover"], "classes": ["garage"]}]}
+      ],
+      "fills": "Calendars, departures, travel times, the weather, the car and the garage door.",
+      "note": "The windshield is there only for a car that runs on power. The garage door opens with a slide."
+    },
+    {
+      "id": "storm",
+      "board": 77,
+      "name": "Bad Weather",
+      "icon": "cloud.snow.fill",
+      "line": "How bad will it get, and is the house ready? Good to have before you need it.",
+      "wash": ["#7f9fdc", "#7a4a2a"],
+      "faces": {
+        "iphone": ["weather", "frontpage", "nightcandle", "windsock", "cockpit", "lightcrack", "opening"],
+        "watch": ["weather", "frontpage", "nightcandle", "windsock", "cockpit"]
+      },
+      "needs": [
+        {"words": "Weather", "any": [{"domains": ["weather"]}]}
+      ],
+      "better": [
+        {
+          "words": "Weather warnings",
+          "any": [
+            {
+              "domains": ["binary_sensor", "sensor"],
+              "nameWords": ["weather alert", "weather alerts", "weather warning", "meteoalarm"]
+            }
+          ]
+        },
+        {
+          "words": "A home battery",
+          "any": [{"domains": ["sensor"], "nameWords": ["powerwall", "home battery", "house battery"]}]
+        },
+        {
+          "words": "Smoke, leak or window sensors",
+          "any": [{"domains": ["binary_sensor"], "classes": ["smoke", "moisture", "window"]}]
+        }
+      ],
+      "fills": "The forecast, warnings, the home battery or the wind, the house's sensors and its doors.",
+      "note": "Without a home battery the wind is there. The doors are on the iPhone."
+    },
+    {
+      "id": "sunpower",
+      "board": 78,
+      "name": "Sun and Power",
+      "icon": "sun.max.fill",
+      "line": "What the roof made today, what is still in the battery, and when to run the washer.",
+      "wash": ["#b98a1f", "#2a6a4a"],
+      "faces": {
+        "iphone": ["suntree", "glowjar", "sunorange", "cheaphills", "automation"],
+        "watch": ["suntree", "glowjar", "sunorange", "cheaphills"]
+      },
+      "needs": [
+        {"words": "Solar power in Energy", "energy": true}
+      ],
+      "better": [
+        {
+          "words": "A home battery",
+          "any": [{"domains": ["sensor"], "nameWords": ["powerwall", "home battery", "house battery"]}]
+        },
+        {
+          "words": "A price for power",
+          "any": [{"domains": ["sensor"], "nameWords": ["price", "tariff", "tibber", "nordpool"]}]
+        }
+      ],
+      "fills": "The solar panels, the battery and the price from the Energy dashboard.",
+      "note": "It is offered only when Energy has solar panels."
+    },
+    {
+      "id": "style",
+      "board": 79,
+      "name": "One Style",
+      "icon": "paintpalette.fill",
+      "line": "A bit of the whole home in one material: paper, brass, neon and eleven more.",
+      "wash": ["#c2b594", "#5a4a3c"],
+      "faces": {
+        "iphone": ["weather", "scenes", "light", "lock", "person", "player", "climate", "timer"],
+        "watch": ["weather", "scenes", "light", "lock", "player", "climate", "timer"]
+      },
+      "needs": [
+        {
+          "words": "Weather, a light or a speaker",
+          "any": [{"domains": ["weather"]}, {"domains": ["light"]}, {"domains": ["media_player"]}]
+        }
+      ],
+      "better": [
+        {"words": "Scenes", "any": [{"domains": ["scene"]}]},
+        {"words": "A lock", "any": [{"domains": ["lock"]}]},
+        {"words": "People", "any": [{"domains": ["person"]}]},
+        {"words": "A thermostat", "any": [{"domains": ["climate"]}]}
+      ],
+      "fills": "The weather, scenes, three lights, the front door, people, a speaker and the heating.",
+      "note": "It asks which style. The page has the style's name, and the style is set on the page, so a tile put on it later is drawn in it too."
     }
   ],
   "outsideWords": [

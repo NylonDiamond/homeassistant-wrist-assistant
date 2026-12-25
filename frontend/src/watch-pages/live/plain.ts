@@ -45,3 +45,15 @@ export const plainStill: LiveStill = (t) => {
       : html`<div class="pad"><div class="row" style="justify-content:space-between;align-items:flex-start">${well}${value}</div><div class="end">${text}</div></div>`;
   return { body, cls: `k-plain${isGone(t.entity) && t.entity !== undefined ? " gone" : ""}`, vars: `--c:${t.face.color}` };
 };
+
+/** A tile whose drawing, or whose style, is still on its way: only its symbol
+ * and its name. */
+export const quietStill: LiveStill = (t) => {
+  const { box } = t;
+  const tight = box.watch && !box.low && box.h < 80;
+  const well = html`<div class="well" style=${tight ? "width:24px;height:24px" : ""}>${t.symbol(t.icon, tight ? 13 : box.watch ? 16 : 20)}</div>`;
+  const body = box.low
+    ? html`<div class="pad r">${box.w < (box.watch ? 60 : 98) ? nothing : well}<div class="nm sp">${t.name}</div></div>`
+    : html`<div class="pad">${well}<div class="nm end">${t.name}</div></div>`;
+  return { body, cls: "k-plain k-quiet", vars: `--c:${t.face.color}` };
+};

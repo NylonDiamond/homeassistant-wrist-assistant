@@ -51,13 +51,13 @@ import { watchCameraRows, watchHiddenCameraIds } from "./camera-live.js";
 import { type AddTileHost, type TileSettingsHost, extendHost, hostDevice } from "./editor-host.js";
 import { type WatchPageTile, tileEntityId, tileKind, tileKindLabel, watchPageTiles } from "./model.js";
 import { liveEntityOf, liveFoundRoles } from "./live-home.js";
-import { isLiveTile } from "./live-tiles.js";
+import { isLiveTile, liveFirstFace, liveIsLook } from "./live-tiles.js";
 import { detectCameraRatio } from "./special-settings.js";
 import { watchAddDeviceSample } from "./add-tile-samples.js";
 import { entityChip } from "./tile-chip.js";
 import { WATCH_TILE_CONTROL_ABSENT, watchTileControlOffers } from "./tile-control-model.js";
-import { lookStepTo, renderLookCards } from "./tile-look-cards.js";
-import { type TileLook, type TileLooks, tileLookFirst, tileLookKey, tileLooksFor } from "./tile-looks.js";
+import { type LooksButton, lookStepTo, looksButtons, renderLookCards } from "./tile-look-cards.js";
+import { TILE_LOOKS_CLOSED, type TileLook, type TileLooks, tileLookFirst, tileLookKey, tileLooksFor, tileLooksShown } from "./tile-looks.js";
 import { watchEntityAddFromHass, watchEntityLabel } from "./tile-new.js";
 
 // ── a device ─────────────────────────────────────────────────────────────
@@ -82,16 +82,16 @@ function hiddenCameras(host: AddTileHost): ReadonlySet<string> | undefined {
 
 /** The name a row shows: the label the tile will store (the friendly name,
  * else the object id made readable). */
-function rowName(c: WatchAddCandidate): string {
+export function rowName(c: WatchAddCandidate): string {
   return watchEntityLabel(c.entityId, c.name === c.entityId ? undefined : c.name);
 }
 
 /** A device as something to add, in the look picked, else its first one. On a
  * page that has another device's tile of its name already the new one says its
  * room too. */
-function deviceOffer(host: AddTileHost, c: WatchAddCandidate, look?: TileLook): AddOffer {
+export function deviceOffer(host: AddTileHost, c: WatchAddCandidate, look?: TileLook): AddOffer {
   const name = rowName(c);
-  const plain = host.liveOff !== undefined || (look !== undefined && look.face === undefined);
+  const plain = host.liveOff !== undefined || (look === undefined ? startsTooNew(host, c.entityId) : look.face === undefined);
   return {
     key: look === undefined ? c.entityId : `${c.entityId}|${look.key}`,
     label: look === undefined ? name : `${name}, ${look.name}`,
@@ -113,6 +113,13 @@ function deviceOffer(host: AddTileHost, c: WatchAddCandidate, look?: TileLook): 
   };
 }
 
+/** Whether the device's first live tile is one that a device of the page does
+ * not draw yet (a siren's): it starts as a button there. */
+function startsTooNew(host: AddTileHost, entityId: string): boolean {
+  const first = host.looksOff === undefined ? undefined : liveFirstFace(liveEntityOf(host.hass, entityId), liveFoundRoles(host.hass, entityId));
+  return first !== undefined && liveIsLook(first);
+}
+
 /** A camera just added gets its ratio and size from its snapshot, as
  * Detect camera ratio in its Camera card does, as an undo step of its own.
  * A snapshot that does not load leaves the tile as it was added. */
@@ -127,12 +134,12 @@ export function detectNewCameraRatio(host: AddTileHost, tileId: string): void {
 
 // ── the list ─────────────────────────────────────────────────────────────
 
-/** One thing the keys can be on: a device, a room's Show more, or an Add all
- * with what it would add. */
+/** One thing the keys can be on: a device, a room's Show more, a button among a
+ * device's looks (`of`), or an Add all with what it would add. */
 type Option =
   | { id: string; c: WatchAddCandidate; look?: TileLook }
   | { id: string; more: () => void; all: AddMany }
-  | { id: string; more: () => void };
+  | { id: string; more: () => void; of?: string };
 
 /** The id of an entity's row, for `aria-activedescendant`. Entity ids are
  * letters, digits, `_` and one dot, all fine in an id. */
@@ -143,11 +150,43 @@ const lookId = (entityId: string, look: TileLook): string => `at-l-${entityId}-$
 /** The looks a device's row opens. None where a click adds at once: a device
  * with one look, and one whose page is on a device that draws no live tiles. */
 function looksOf(host: AddTileHost, entityId: string): TileLooks {
-  const looks = host.liveOff === undefined ? tileLooksFor(host.hass, entityId) : { live: [], plain: [] };
+  const looks = host.liveOff === undefined ? tileLooksFor(host.hass, entityId, host.looksOff === undefined) : { live: [], plain: [] };
   return looks.live.length + looks.plain.length < 2 ? { live: [], plain: [] } : looks;
 }
 
 const allLooks = (looks: TileLooks): TileLook[] => [...looks.live, ...looks.plain];
+
+/** The start of the ids of the buttons among a device's looks. */
+const buttonIds = (entityId: string): string => `at-b-${entityId}-`;
+
+/** Open all the looks, or those of one kind, or shut them to the first few. */
+function openLooks(host: AddTileViewHost, view: AddTileView, one: LooksButton): void {
+  hideOffer(host, view);
+  // The keys stay on what they pressed, or go to what stands in its place.
+  if (view.highlighted === one.id && one.to.feel === undefined) {
+    const start = one.id.slice(0, one.id.lastIndexOf("-") + 1).replace(/feel-$/, "");
+    view.highlighted = one.to.all ? `${start}feel-all` : `${start}all`;
+  }
+  view.looks = one.to;
+  host.requestUpdate();
+}
+
+/** Back to the first few looks of the device that is open. The keys stay on
+ * what is still there, else go to the button that opens all. */
+export function fewerLooks(host: AddTileViewHost, view: AddTileView): void {
+  const id = view.open, at = view.highlighted;
+  if (id === undefined) return;
+  view.looks = TILE_LOOKS_CLOSED;
+  const looks = looksOf(host, id), shown = allLooks(tileLooksShown(looks, view.looks, addedLook(host, view, id, looks)));
+  const among = (some: readonly TileLook[]) => some.some((look) => lookId(id, look) === at);
+  if (at !== undefined && (at.startsWith(buttonIds(id)) || (among(allLooks(looks)) && !among(shown)))) view.highlighted = `${buttonIds(id)}all`;
+  host.requestUpdate();
+}
+
+/** The look of the device's tile this visit added last. */
+function addedLook(host: AddTileHost, view: AddTileView, entityId: string, looks: TileLooks): string | undefined {
+  return allLooks(looks).find((look) => addedLookId(host, view, entityId, look) !== undefined)?.key;
+}
 
 /** The tile this visit added for the device in this look. */
 function addedLookId(host: AddTileHost, view: AddTileView, entityId: string, look: TileLook): string | undefined {
@@ -212,13 +251,18 @@ function toldApart(rows: readonly WatchAddCandidate[]): Map<string, string> {
   return out;
 }
 
+/** The devices that can be added, built again only when the home changed. */
+export function addPool(host: AddTileHost, view: AddTileView): WatchAddPool {
+  return view.cache.poolFor({ hass: host.hass, onPage: new Set(watchPageTiles(host.page).map(tileEntityId)), hidden: hiddenCameras(host) });
+}
+
 /** The devices, drawn. `hint` is what an empty list says in place of its own
  * words, `""` for nothing. */
 export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (searching: boolean) => string | undefined): AddDevices {
   const tiles = watchPageTiles(host.page);
   const onPage = new Set(tiles.map(tileEntityId));
   const added = new Set(addedHere(host, view).map((a) => a.entityId));
-  const pool = view.cache.poolFor({ hass: host.hass, onPage, hidden: hiddenCameras(host) });
+  const pool = addPool(host, view);
   view.pageRoom ??= watchPageRoom(host.page, host.hass) ?? null;
   const roomId = view.pageRoom ?? undefined;
   const area = roomId === undefined ? undefined : host.hass.areas?.[roomId]?.name ?? undefined;
@@ -269,6 +313,8 @@ export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (sear
     const device = hostDevice(host), kind = tileKind(c.entityId);
     return html`<div class="at-looks" id="at-looks">${renderLookCards({
       looks, device, kind, frame: host.pictureFrame, role: "option", label: `Looks for ${name}`,
+      open: { now: view.looks, to: (next) => { const one = looksButtonTo(looks, view, c.entityId, next); if (one !== undefined) openLooks(host, view, one); } },
+      idStart: buttonIds(c.entityId), litId: view.highlighted, note: host.looksOff,
       deps: [host.page, states[c.entityId], host.icons, host.pictureKey],
       sample: (look) => watchAddDeviceSample(host.page, deviceOffer(host, c, look).add(), tileLookFirst(look, device, kind)),
       on: (look) => addedLookId(host, view, c.entityId, look) !== undefined,
@@ -280,7 +326,17 @@ export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (sear
   /** A device and, while they are open, its looks: what the keys go through. */
   const pushDevice = (c: WatchAddCandidate) => {
     options.push({ id: optionId(c.entityId), c });
-    if (view.open === c.entityId) for (const look of allLooks(looksOf(host, c.entityId))) options.push({ id: lookId(c.entityId, look), c, look });
+    if (view.open !== c.entityId) return;
+    const looks = looksOf(host, c.entityId);
+    const shown = tileLooksShown(looks, view.looks, addedLook(host, view, c.entityId, looks));
+    const { chips, foot } = looksButtons(looks, view.looks, buttonIds(c.entityId));
+    const button = (one: LooksButton) => options.push({ id: one.id, more: () => openLooks(host, view, one), of: c.entityId });
+    const pictures = (all: readonly TileLook[]) => { for (const look of all) options.push({ id: lookId(c.entityId, look), c, look }); };
+    // As they are drawn.
+    chips.forEach(button);
+    pictures(shown.live);
+    if (foot !== undefined) button(foot);
+    pictures(shown.plain);
   };
   const more = (id: string, left: number, step: number, where: string, press: () => void): TemplateResult => {
     options.push({ id, more: press });
@@ -329,8 +385,8 @@ export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (sear
   // The rows are drawn again only when what they show changed: a new `hass`
   // several times a second draws none of them, unless one lost its device.
   const drawnFrom = (rows: readonly WatchAddCandidate[]): unknown[] => [
-    host.document, host.icons, view.highlighted, host.sheet, host.pictureKey, host.liveOff,
-    ...(rows.some((c) => c.entityId === view.open) ? [view.open, states[view.open!]] : [undefined, undefined]), rows.map((c) => (watchAddUnavailable(states[c.entityId]) === undefined ? "" : c.entityId)).join(),
+    host.document, host.icons, view.highlighted, host.sheet, host.pictureKey, host.liveOff, host.looksOff,
+    ...(rows.some((c) => c.entityId === view.open) ? [view.open, states[view.open!], view.looks] : [undefined, undefined, undefined]), rows.map((c) => (watchAddUnavailable(states[c.entityId]) === undefined ? "" : c.entityId)).join(),
   ];
 
   let list: TemplateResult;
@@ -388,6 +444,12 @@ export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (sear
   return { searching, results, pool, options, at, added, body };
 }
 
+/** The button that leads from what is open to `to`. */
+function looksButtonTo(looks: TileLooks, view: AddTileView, entityId: string, to: AddTileView["looks"]): LooksButton | undefined {
+  const { chips, foot } = looksButtons(looks, view.looks, buttonIds(entityId));
+  return [...chips, ...(foot === undefined ? [] : [foot])].find((one) => one.to.all === to.all && one.to.feel === to.feel);
+}
+
 /** A press on a device's row: added, or taken out again when this visit added
  * it. */
 function pressDevice(host: AddTileViewHost, view: AddTileView, c: WatchAddCandidate): void {
@@ -411,6 +473,7 @@ function pressRow(host: AddTileViewHost, view: AddTileView, c: WatchAddCandidate
   view.quiet = c.entityId;
   const opens = view.open !== c.entityId;
   view.open = opens ? c.entityId : undefined;
+  view.looks = TILE_LOOKS_CLOSED;
   // From the keys, on to the first of them.
   if (view.highlighted !== undefined) view.highlighted = opens && view.highlighted === optionId(c.entityId) ? lookId(c.entityId, looks[0]!) : optionId(c.entityId);
   host.requestUpdate();
@@ -419,13 +482,28 @@ function pressRow(host: AddTileViewHost, view: AddTileView, c: WatchAddCandidate
   if (root !== undefined) requestAnimationFrame(() => showLooks(root, c.entityId));
 }
 
+function scrollerOf(el: HTMLElement): HTMLElement | null {
+  let scroller = el.parentElement;
+  while (scroller !== null && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+  return scroller;
+}
+
+/** What is found is read from its start, however far down the list was. */
+function toStart(root: ShadowRoot): void {
+  requestAnimationFrame(() => {
+    const list = root.querySelector<HTMLElement>(".at-view"), head = root.querySelector(".at-bar");
+    if (list === null || head === null) return;
+    const under = list.getBoundingClientRect().top - head.getBoundingClientRect().bottom;
+    if (under < 0) scrollerOf(list)?.scrollBy({ top: under });
+  });
+}
+
 /** Bring the looks just opened into view: all of them where they fit under
  * their row, else from the row down. */
 function showLooks(root: ShadowRoot | Document, entityId: string): void {
   const looks = root.getElementById("at-looks"), row = root.getElementById(optionId(entityId));
   if (looks === null || row === null) return;
-  let scroller = row.parentElement;
-  while (scroller !== null && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+  const scroller = scrollerOf(row);
   // What the search over the list leaves free: a phone's sheet has little.
   const free = Math.min(scroller?.clientHeight ?? innerHeight, innerHeight) - (parseFloat(getComputedStyle(row).scrollMarginTop) || 0) - 12;
   const fits = looks.getBoundingClientRect().bottom - row.getBoundingClientRect().top <= free;
@@ -480,7 +558,7 @@ export function renderAddSearch(host: AddTileViewHost, view: AddTileView, device
     const boxes = options.map((o, i) => (searching ? undefined : root?.getElementById(o.id)?.getBoundingClientRect()) ?? { left: 0, top: i * 50, width: 1 });
     const first = Math.max(0, options.findIndex((o) => "c" in o));
     // Among a device's looks by where they stand; past them, on in the list.
-    const looks = options.flatMap((o, i) => ("look" in o && o.look !== undefined ? [i] : []));
+    const looks = options.flatMap((o, i) => (("look" in o && o.look !== undefined) || ("of" in o && o.of !== undefined) ? [i] : []));
     const from = looks.indexOf(at);
     const firstLook = looks[0] ?? -2;
     const inLooks = (): number => {
@@ -522,7 +600,7 @@ export function renderAddSearch(host: AddTileViewHost, view: AddTileView, device
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.isComposing) return;
-    const across = at >= 0 && ((!searching && view.query === "") || "look" in options[at]!) && (e.key === "ArrowLeft" || e.key === "ArrowRight");
+    const across = at >= 0 && ((!searching && view.query === "") || "look" in options[at]! || "of" in options[at]!) && (e.key === "ArrowLeft" || e.key === "ArrowRight");
     if (e.key === "ArrowDown" || e.key === "ArrowUp" || across) {
       e.preventDefault();
       step(e);
@@ -541,7 +619,11 @@ export function renderAddSearch(host: AddTileViewHost, view: AddTileView, device
         aria-activedescendant=${at >= 0 ? options[at]!.id : nothing} aria-label=${WATCH_ADD_VIEW_WORDS.search} aria-describedby="at-how"
         placeholder=${WATCH_ADD_VIEW_WORDS.search}
         .value=${view.query}
-        @input=${(e: Event) => change((e.target as HTMLInputElement).value, view.kind)}
+        @input=${(e: Event) => {
+          change((e.target as HTMLInputElement).value, view.kind);
+          const root = rootOf(e.target);
+          if (root !== undefined) toStart(root);
+        }}
         @blur=${() => hideOffer(host, view)}
         @keydown=${onKey} />
       ${view.query === "" ? nothing : html`<button type="button" class="at-clear" aria-label="Clear the search" title="Clear the search"

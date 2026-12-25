@@ -349,7 +349,7 @@ export function newPageRefusal(form: NewPageForm, ctx: NewPageContext): string |
     const page = newPageReady(form, ctx);
     if (page === undefined) return "Pick a ready-made page.";
     if (!page.ready) return page.why ?? "Your home has nothing for this page yet.";
-    const old = liveRefusal(newPageOn(form, ctx, ctx.devices ?? []));
+    const old = liveRefusal(newPageOn(form, ctx, ctx.devices ?? []), page.kind);
     if (old !== undefined) return old;
   }
   if (form.start === "room") {
@@ -479,6 +479,8 @@ export interface NewPageSheetInput extends NewPageContext {
   icons?: IconProvider;
   /** A ready-made page as this home gets it, small. */
   readyPicture?: (page: ReadyLivePage, kind: DeviceKind) => TemplateResult | undefined;
+  /** Changes when a page's picture does. */
+  readyPictureKey?: (page: ReadyLivePage) => unknown;
   /** What goes under the devices: the way out of a watch's wait. */
   waitOuts?: TemplateResult | typeof nothing;
 }
@@ -705,6 +707,7 @@ export function renderNewPageSheet(form: NewPageForm, input: NewPageSheetInput, 
           ${renderReadyPages({
             pages: input.ready, on: form.start === "ready" ? form.ready : undefined, picks: form.readyPicks, kinds: newPageKinds(form, input, input.devices),
             busy: form.busy, icons: input.icons, onPage: h.onReady, onPick: h.onReadyPick, ...(input.readyPicture === undefined ? {} : { picture: input.readyPicture }),
+            ...(input.readyPictureKey === undefined ? {} : { pictureKey: input.readyPictureKey }),
           })}
         </section>
         ${form.note === undefined ? nothing : html`<p class="lt-line ${form.note.kind}" role="status">${form.note.text}</p>`}

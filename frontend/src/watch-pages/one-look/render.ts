@@ -123,6 +123,8 @@ import {
 } from "./tile-flow.js";
 import { type OneLookPhotoLight, oneLookGlowColour, oneLookLightPlacement } from "./glow.js";
 import { type OneLookTint, oneLookTintIsWhite, oneLookTintOf, oneLookTintRGB8 } from "./tint.js";
+import { type LiveDressEntry, tileDress } from "../live/dress/list.js";
+import { oneLookDressed, oneLookGround } from "./dressed.js";
 import { sliderEdge, sliderEdgeCss } from "./slider-edge.js";
 import { NO_STATE, ONE_LOOK_FRACTION_SCALE, type OneLookTextWeight, OneLookTextFitter, type StateFit, type StateLine, type TextMeasurer, glyphAspectOf, glyphExtentOf, measureDesign, oneLookFigureRuns } from "./text.js";
 
@@ -253,6 +255,8 @@ export interface OneLookPreviewModel {
   rowSpan: number;
   layout: OneLookLayout;
   palette: OneLookPalette;
+  /** The whole style it wears. A picture fills its tile, so that has none. */
+  dress?: LiveDressEntry;
   /** The tile's Arrangement (`arrange`) placed over the centred layout:
    * where its listed parts are drawn, at what size, and which are hidden.
    * Undefined for Default, and in every other layout, which ignores it. */
@@ -917,7 +921,9 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
   const lowBattery = ks.isLowBattery === true && ONE_LOOK_GLASS_LOOK.on;
   const shownStateHue = lowBattery ? ONE_LOOK_LOW_BATTERY_HEX : stateHue;
   const lightGround = previewLightGround(input);
-  const paletteOf = (role: OneLookRole) => oneLookGlass(oneLookPalette({
+  const dress = picture === "none" ? tileDress(tile, input.page) : undefined;
+  const wear = (own: OneLookPalette) => (dress === undefined ? own : oneLookDressed(own, dress));
+  const paletteOf = (role: OneLookRole) => wear(oneLookGlass(oneLookPalette({
     role,
     ...(ks.placeholder ? {} : { hue: tile.color }),
     ...(shownStateHue === undefined ? {} : { stateHue: shownStateHue }),
@@ -927,7 +933,7 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
     colorOpacity: ks.placeholder ? 1 : watchTileColorOpacity(tile),
     brightnessFill: bar.fill,
     ...(fillLevel === undefined ? {} : { fillLevel }),
-  }), { isLight, active: (role.kind === "light" ? role.on : isLitRole) || ks.isOn === true || (!isLight && !ks.isCalm && !lowBattery), off: ks.isOff === true && !isLight, lightGround });
+  }), { isLight, active: (role.kind === "light" ? role.on : isLitRole) || ks.isOn === true || (!isLight && !ks.isCalm && !lowBattery), off: ks.isOff === true && !isLight, lightGround }));
   const palette = paletteOf(picture === "none" ? ks.role : { kind: "camera" });
   const barValue = slides === undefined ? oneLookBarValue(ks) : undefined;
   const flow = key?.flow === undefined ? undefined : controlFlowOf(f, { kind: ks, name, icon, style }, key, measurer)
@@ -951,6 +957,7 @@ export function oneLookPreviewModel(given: OneLookTileFaceInput): OneLookPreview
     style, bar, ...(barValue === undefined ? {} : { barValue }),
     decorated: !ks.placeholder && picture !== "camera",
     colSpan, rowSpan, layout, palette,
+    ...(dress === undefined ? {} : { dress }),
     ...(arrange === undefined ? {} : { arrange }),
     ...(flow === undefined ? {} : { flow }),
     ...(tint === undefined ? {} : { tint }),
@@ -1661,7 +1668,7 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
   // A slider's fill stands on the glass of a tile that is off.
   const { slider } = model;
   const under = slider?.rest ?? palette;
-  const { ground, layers } = fillLayers(slider === undefined ? model : { ...model, palette: under }, s);
+  const own = fillLayers(slider === undefined ? model : { ...model, palette: under }, s);
   // The depth is the platform's: an iPhone tile drawn as the zoomed watch
   // still casts it, in the virtual tile's points.
   const onPhone = (f.platform ?? device) === "phone";
@@ -1670,6 +1677,12 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
   // active there, locked or closed as well.
   const active = slider === undefined ? watchTileStyleActive(f.tile, input.states) : slider.target.level > 0 && !slider.target.quiet;
   const fade = f.stub ? 0.7 : 1;
+  // A style's ground covers the tile's own: its fill, pattern and effect.
+  const { dress } = model;
+  const { ground, layers } = dress === undefined ? own : {
+    ground: dress.colors.ground,
+    layers: oneLookGround(dress, { size: layout.size, corner: radius, s, zoom: f.zoom ?? 1, onPhone, active, seed: String(f.tile.id ?? "") }),
+  };
   // Two buttons, a player, a search bar or favorites take the place of the
   // icon and the words, on the tile's own surface.
   const control = controlLayer(f, model);
@@ -1689,12 +1702,13 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
     // own fill, the rim light and the under-glow. No pattern or animation
     // behind the photo either; the user's border stays. Lit, a thin rim in
     // the glow's colour inside the edge.
-    const rimLine = oneLookClearLit(model)
+    const rimLine = dress === undefined && oneLookClearLit(model)
       ? html`<span class="ol-layer ol-clear-rim" style=${oneLookClearRimCss(oneLookClearGlowColour(palette, model.tint), model.tint?.level ?? 1, s)}></span>`
       : nothing;
     return html`<div class="wp-tile ol-tile clear" data-ol-mode=${model.flow === undefined ? layout.mode : "flow"} data-ol-look="clear"
-      style=${`${f.box}border-radius:${r2(radius * s)}px;background:${clearGround(under, layout.size)};box-shadow:inset 0 0 0 1px rgba(255, 255, 255, ${ONE_LOOK_CLEAR.borderOpacity})${fade < 1 ? `;opacity:${fade}` : ""}`}
+      style=${`${f.box}border-radius:${r2(radius * s)}px;background:${dress === undefined ? clearGround(under, layout.size) : ground};box-shadow:inset 0 0 0 1px rgba(255, 255, 255, ${ONE_LOOK_CLEAR.borderOpacity})${fade < 1 ? `;opacity:${fade}` : ""}`}
       title=${f.hint ?? nothing}>
+      ${dress === undefined ? nothing : layers}
       ${glassLayers(under, radius, s)}
       ${slider === undefined ? nothing : sliderFill(model, slider.target, s, measurerFor(device, input.icons))}
       ${chartLayer(model, s)}
@@ -1709,7 +1723,7 @@ export function renderOneLookTile(given: OneLookTileFaceInput): TemplateResult {
     title=${f.hint ?? nothing}>
     ${layers}
     ${glassLayers(slider === undefined ? palette : { ...under, edge: palette.edge ?? (under.darkInk === true ? under.edge : undefined) }, radius, s)}
-    ${model.decorated ? tileUnderlay(f.tile, input, active, { width: f.width, height: f.height }, s) : nothing}
+    ${model.decorated && dress === undefined ? tileUnderlay(f.tile, input, active, { width: f.width, height: f.height }, s) : nothing}
     ${slider === undefined ? nothing : sliderFill(model, slider.target, s, measurerFor(device, input.icons))}
     ${control !== undefined ? nothing : html`${pictureLayer(model, f)}${chartLayer(model, s)}`}
     ${content}
@@ -1841,7 +1855,9 @@ function sliderFill(model: OneLookPreviewModel, target: WatchSliderTarget, s: nu
   const { edge } = sliderEdge(size, level, drawnParts(model, measurer));
   const wash = oneLookGlassWashCss(model.palette);
   const top = r2(100 - level);
-  return html`<span class="ol-slider-fill" style=${`height:${r2(level)}%;background:${wash === undefined ? "" : `${wash}, `}${fillLayers(model, s).ground}${target.quiet ? ";opacity:0.5" : ""}`}></span>
+  // A style's own color, thin: its ink stands on the ground and on the level.
+  const ground = model.dress === undefined ? `${wash === undefined ? "" : `${wash}, `}${fillLayers(model, s).ground}` : `color-mix(in srgb, ${model.dress.colors.fill} 26%, transparent)`;
+  return html`<span class="ol-slider-fill" style=${`height:${r2(level)}%;background:${ground}${target.quiet ? ";opacity:0.5" : ""}`}></span>
     ${edge.map((piece) => html`<span class="ol-slider-edge" style=${`top:${top}%;height:${r2(0.8 * s)}px;left:${r2(piece.from * s)}px;width:${r2((piece.to - piece.from) * s)}px;background:${sliderEdgeCss(piece, size.width, s, "rgba(255, 255, 255, 0.55)")}`}></span>`)}`;
 }
 

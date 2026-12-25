@@ -11,7 +11,16 @@
     "roundlight",
     "rocker",
     "toggle",
-    "onfor"
+    "onfor",
+    "pullcord",
+    "brickfire",
+    "waxcandle",
+    "lighthouse",
+    "lampsentence",
+    "neonname",
+    "brassplate",
+    "eclipse",
+    "litsign"
    ]
   },
   {
@@ -26,7 +35,16 @@
     "roundlight",
     "rocker",
     "toggle",
-    "onfor"
+    "onfor",
+    "pullcord",
+    "brickfire",
+    "waxcandle",
+    "lighthouse",
+    "lampsentence",
+    "neonname",
+    "brassplate",
+    "eclipse",
+    "litsign"
    ]
   },
   {
@@ -39,7 +57,11 @@
    "faces": [
     "lock",
     "bolt",
-    "letin"
+    "letin",
+    "streetdoor",
+    "keypins",
+    "doorhanger",
+    "flipkey"
    ]
   },
   {
@@ -53,7 +75,8 @@
    "first": "garagedoor",
    "faces": [
     "garagedoor",
-    "lock"
+    "lock",
+    "drawbridge"
    ]
   },
   {
@@ -67,7 +90,8 @@
    "first": "lock",
    "faces": [
     "lock",
-    "garagedoor"
+    "garagedoor",
+    "drawbridge"
    ]
   },
   {
@@ -83,7 +107,11 @@
     "shade",
     "shadebuttons",
     "curtain",
-    "awning"
+    "awning",
+    "zipper",
+    "sunpatch",
+    "flowershutters",
+    "moonshade"
    ]
   },
   {
@@ -99,7 +127,13 @@
     "shade",
     "shadebuttons",
     "curtain",
-    "awning"
+    "awning",
+    "drawbridge",
+    "zipper",
+    "sunpatch",
+    "flowershutters",
+    "moonshade",
+    "hencoop"
    ]
   },
   {
@@ -113,7 +147,13 @@
     "shade",
     "shadebuttons",
     "curtain",
-    "awning"
+    "awning",
+    "drawbridge",
+    "zipper",
+    "sunpatch",
+    "flowershutters",
+    "moonshade",
+    "hencoop"
    ]
   },
   {
@@ -126,7 +166,9 @@
    "faces": [
     "push",
     "scenes",
-    "sliderun"
+    "sliderun",
+    "velvetnight",
+    "cardhand"
    ]
   },
   {
@@ -144,7 +186,18 @@
     "heatpresets",
     "heatday",
     "pool",
-    "cabin"
+    "cabin",
+    "galileo",
+    "warmwords",
+    "cozycat",
+    "paintcard",
+    "heatroller",
+    "colorchip",
+    "knitblanket",
+    "twoneedles",
+    "heatclothes",
+    "frostglass",
+    "telegraph"
    ]
   },
   {
@@ -158,7 +211,8 @@
     "fan",
     "fanlight",
     "toggle",
-    "onfor"
+    "onfor",
+    "brassplate"
    ]
   },
   {
@@ -173,7 +227,11 @@
    "first": "number",
    "faces": [
     "number",
-    "sensor"
+    "sensor",
+    "glowtubes",
+    "spiritlevel",
+    "hundreddots",
+    "woodruler"
    ]
   },
   {
@@ -185,7 +243,12 @@
    "first": "number",
    "faces": [
     "number",
-    "sensor"
+    "sensor",
+    "glowtubes",
+    "spiritlevel",
+    "marblejar",
+    "hundreddots",
+    "woodruler"
    ]
   },
   {
@@ -201,7 +264,21 @@
     "number",
     "tv",
     "record",
-    "knob"
+    "knob",
+    "cassette",
+    "wirebirds",
+    "woofer",
+    "coverframe",
+    "fortissimo",
+    "bigtitle",
+    "marquee",
+    "tubetv",
+    "filmleader",
+    "soundbar",
+    "cinemaseats",
+    "screenhearts",
+    "hundreddots",
+    "woodruler"
    ]
   },
   {
@@ -222,7 +299,22 @@
     "tvrockers",
     "inputs",
     "keys",
-    "apps"
+    "apps",
+    "wirebirds",
+    "coverframe",
+    "fortissimo",
+    "bigtitle",
+    "marquee",
+    "tubetv",
+    "filmleader",
+    "slimremote",
+    "reelpick",
+    "channelpad",
+    "soundbar",
+    "cinemaseats",
+    "screenhearts",
+    "hundreddots",
+    "woodruler"
    ]
   },
   {
@@ -238,7 +330,15 @@
     "tv",
     "record",
     "tvrockers",
-    "keys"
+    "keys",
+    "coverframe",
+    "bigtitle",
+    "marquee",
+    "tubetv",
+    "filmleader",
+    "slimremote",
+    "channelpad",
+    "screenhearts"
    ]
   },
   {
@@ -249,7 +349,10 @@
    },
    "first": "select",
    "faces": [
-    "select"
+    "select",
+    "dayribbons",
+    "cardhand",
+    "telegraph"
    ]
   },
   {
@@ -260,7 +363,10 @@
    },
    "first": "select",
    "faces": [
-    "select"
+    "select",
+    "dayribbons",
+    "cardhand",
+    "telegraph"
    ]
   },
   {
@@ -272,7 +378,9 @@
    "first": "humid",
    "faces": [
     "humid",
-    "toggle"
+    "toggle",
+    "fogwindow",
+    "brassplate"
    ]
   },
   {
@@ -284,7 +392,8 @@
    "first": "heater",
    "faces": [
     "heater",
-    "pool"
+    "pool",
+    "glasskettle"
    ]
   },
   {
@@ -297,7 +406,9 @@
    },
    "first": "valve",
    "faces": [
-    "valve"
+    "valve",
+    "watermain",
+    "thirstbeds"
    ]
   },
   {
@@ -319,7 +430,9 @@
    },
    "first": "valve",
    "faces": [
-    "valve"
+    "valve",
+    "watermain",
+    "thirstbeds"
    ]
   },
   {
@@ -337,7 +450,13 @@
     "rocker",
     "toggle",
     "onfor",
-    "cabin"
+    "cabin",
+    "screenhearts",
+    "frostglass",
+    "brassplate",
+    "eclipse",
+    "knifeswitch",
+    "litsign"
    ]
   },
   {
@@ -353,7 +472,13 @@
     "plug",
     "rocker",
     "onfor",
-    "cabin"
+    "cabin",
+    "cutglass",
+    "frostglass",
+    "brassplate",
+    "eclipse",
+    "knifeswitch",
+    "litsign"
    ]
   },
   {
@@ -373,7 +498,14 @@
     "toggle",
     "onfor",
     "appliance",
-    "cabin"
+    "cabin",
+    "cutglass",
+    "washline",
+    "frostglass",
+    "brassplate",
+    "eclipse",
+    "knifeswitch",
+    "litsign"
    ]
   },
   {
@@ -387,7 +519,12 @@
     "toggle",
     "plug",
     "rocker",
-    "onfor"
+    "onfor",
+    "yesno",
+    "brassplate",
+    "eclipse",
+    "knifeswitch",
+    "litsign"
    ]
   },
   {
@@ -398,7 +535,9 @@
    },
    "first": "vacuum",
    "faces": [
-    "vacuum"
+    "vacuum",
+    "sandrake",
+    "robotmood"
    ]
   },
   {
@@ -409,7 +548,9 @@
    },
    "first": "vacuum",
    "faces": [
-    "vacuum"
+    "vacuum",
+    "sandrake",
+    "robotmood"
    ]
   },
   {
@@ -423,7 +564,10 @@
     "camera",
     "camact",
     "camlog",
-    "nursery"
+    "nursery",
+    "peephole",
+    "snapprints",
+    "videowall"
    ]
   },
   {
@@ -434,7 +578,16 @@
    },
    "first": "weather",
    "faces": [
-    "weather"
+    "weather",
+    "skysentence",
+    "umbrella",
+    "peakweek",
+    "barometer",
+    "alpinehouse",
+    "dressedbear",
+    "snowglobe",
+    "pixelsky",
+    "windsock"
    ]
   },
   {
@@ -448,7 +601,10 @@
    },
    "first": "sensor",
    "faces": [
-    "sensor"
+    "sensor",
+    "teststrip",
+    "glowtubes",
+    "spiritlevel"
    ]
   },
   {
@@ -462,7 +618,11 @@
    },
    "first": "",
    "faces": [
-    "sensor"
+    "sensor",
+    "spinningmeter",
+    "inkchart",
+    "glowtubes",
+    "spiritlevel"
    ]
   },
   {
@@ -477,7 +637,11 @@
    "first": "",
    "faces": [
     "sensor",
-    "daychart"
+    "daychart",
+    "monthquilt",
+    "tapelimit",
+    "glowtubes",
+    "spiritlevel"
    ]
   },
   {
@@ -497,7 +661,9 @@
    },
    "first": "",
    "faces": [
-    "sensor"
+    "sensor",
+    "glowtubes",
+    "spiritlevel"
    ]
   },
   {
@@ -510,7 +676,8 @@
    },
    "first": "",
    "faces": [
-    "appliance"
+    "appliance",
+    "washline"
    ]
   },
   {
@@ -523,7 +690,8 @@
    },
    "first": "",
    "faces": [
-    "appliance"
+    "appliance",
+    "dishsign"
    ]
   },
   {
@@ -537,7 +705,9 @@
    "first": "",
    "faces": [
     "sensor",
-    "appliance"
+    "appliance",
+    "glowtubes",
+    "spiritlevel"
    ]
   },
   {
@@ -551,7 +721,13 @@
    "first": "sensor",
    "faces": [
     "sensor",
-    "car"
+    "car",
+    "glowjar",
+    "nightcandle",
+    "walnutdash",
+    "reachring",
+    "glowtubes",
+    "spiritlevel"
    ]
   },
   {
@@ -563,7 +739,11 @@
    "first": "calendar",
    "faces": [
     "calendar",
-    "daysuntil"
+    "daysuntil",
+    "familylines",
+    "horizondays",
+    "stationboard",
+    "litsign"
    ]
   },
   {
@@ -575,7 +755,18 @@
    "first": "person",
    "faces": [
     "person",
-    "map"
+    "map",
+    "famclock",
+    "harbor",
+    "almosthome",
+    "homeline",
+    "doormat",
+    "citylines",
+    "littlehouse",
+    "initials",
+    "inorout",
+    "dogwalk",
+    "dayribbons"
    ]
   },
   {
@@ -588,7 +779,16 @@
    "faces": [
     "person",
     "map",
-    "car"
+    "car",
+    "famclock",
+    "luggage",
+    "almosthome",
+    "homeline",
+    "inorout",
+    "catbasket",
+    "dogwalk",
+    "dayribbons",
+    "walnutdash"
    ]
   },
   {
@@ -597,8 +797,9 @@
     "state": "1",
     "attributes": {}
    },
-   "first": "",
+   "first": "postcard",
    "faces": [
+    "postcard",
     "map"
    ]
   },
@@ -612,7 +813,10 @@
    },
    "first": "opening",
    "faces": [
-    "opening"
+    "opening",
+    "lightcrack",
+    "yesno",
+    "litsign"
    ]
   },
   {
@@ -625,7 +829,10 @@
    },
    "first": "opening",
    "faces": [
-    "opening"
+    "opening",
+    "puddle",
+    "yesno",
+    "litsign"
    ]
   },
   {
@@ -636,8 +843,12 @@
      "device_class": "smoke"
     }
    },
-   "first": "",
-   "faces": []
+   "first": "smokelamp",
+   "faces": [
+    "smokelamp",
+    "yesno",
+    "litsign"
+   ]
   },
   {
    "entity": {
@@ -649,7 +860,10 @@
    },
    "first": "",
    "faces": [
-    "appliance"
+    "appliance",
+    "yesno",
+    "washline",
+    "litsign"
    ]
   },
   {
@@ -660,7 +874,11 @@
    },
    "first": "alarm",
    "faces": [
-    "alarm"
+    "alarm",
+    "steelsafe",
+    "keyswitch",
+    "guarddog",
+    "laserbeams"
    ]
   },
   {
@@ -680,7 +898,10 @@
    },
    "first": "timer",
    "faces": [
-    "timer"
+    "timer",
+    "eggtimer",
+    "candletimer",
+    "latticepie"
    ]
   },
   {
@@ -691,7 +912,8 @@
    },
    "first": "todo",
    "faces": [
-    "todo"
+    "todo",
+    "receiptlist"
    ]
   },
   {
@@ -703,7 +925,11 @@
    "first": "",
    "faces": [
     "tvrockers",
-    "keys"
+    "keys",
+    "slimremote",
+    "channelpad",
+    "colorcard",
+    "gamepad"
    ]
   },
   {
@@ -743,7 +969,88 @@
     "trashday",
     "sunpath",
     "car",
-    "head"
+    "head",
+    "townhouses",
+    "lampdots",
+    "chandelier",
+    "stainedglass",
+    "housefront",
+    "vaultbars",
+    "sleepyhouse",
+    "catflap",
+    "waxseal",
+    "doorplan",
+    "bedhalves",
+    "teststrip",
+    "dinnerbell",
+    "patchcables",
+    "velvetnight",
+    "bronzekeys",
+    "famclock",
+    "harbor",
+    "homeline",
+    "doormat",
+    "citylines",
+    "roadsign",
+    "littlehouse",
+    "initials",
+    "inorout",
+    "postcard",
+    "doorhooks",
+    "dinnertable",
+    "dayribbons",
+    "phoneshelf",
+    "footsteps",
+    "helpcord",
+    "snapprints",
+    "videowall",
+    "cockpit",
+    "bellboard",
+    "allquiet",
+    "suntree",
+    "spinningmeter",
+    "cheaphills",
+    "sunorange",
+    "bathtub",
+    "inkchart",
+    "daybill",
+    "chargepump",
+    "yesno",
+    "monthquilt",
+    "tapelimit",
+    "oddoneout",
+    "serverrack",
+    "dandelion",
+    "tideboat",
+    "moonphase",
+    "frontpage",
+    "sunclock",
+    "yeartree",
+    "flipclock",
+    "wordclock",
+    "roundclock",
+    "greeting",
+    "worldclock",
+    "familylines",
+    "horizondays",
+    "stationboard",
+    "fridgedoor",
+    "birthdaycake",
+    "handtally",
+    "adventstreet",
+    "cutglass",
+    "dishsign",
+    "walnutdash",
+    "reachring",
+    "thirstbeds",
+    "aquaglass",
+    "weeklids",
+    "cardhand",
+    "marblejar",
+    "litwords",
+    "datestamp",
+    "scenedice",
+    "arcadestick"
    ]
   },
   {
@@ -752,9 +1059,11 @@
     "state": "off",
     "attributes": {}
    },
-   "first": "",
+   "first": "beacon",
    "faces": [
-    "toggle"
+    "beacon",
+    "toggle",
+    "underglass"
    ]
   },
   {
@@ -774,7 +1083,14 @@
    },
    "first": "sensor",
    "faces": [
-    "sensor"
+    "sensor",
+    "cozycat",
+    "colorchip",
+    "knitblanket",
+    "inkchart",
+    "woolyear",
+    "glowtubes",
+    "spiritlevel"
    ]
   },
   {
@@ -796,7 +1112,20 @@
     "lightlevels",
     "rocker",
     "toggle",
-    "onfor"
+    "onfor",
+    "pullcord",
+    "brickfire",
+    "waxcandle",
+    "moonlamp",
+    "nightowl",
+    "litnumber",
+    "lighthouse",
+    "lampsentence",
+    "neonname",
+    "irisblades",
+    "brassplate",
+    "eclipse",
+    "litsign"
    ]
   },
   {
@@ -820,7 +1149,23 @@
     "lightcolors",
     "rocker",
     "toggle",
-    "onfor"
+    "onfor",
+    "pullcord",
+    "brickfire",
+    "waxcandle",
+    "moonlamp",
+    "nightowl",
+    "litnumber",
+    "colorwheel",
+    "lighthouse",
+    "lampsentence",
+    "neonname",
+    "irisblades",
+    "shelfstrip",
+    "colorcard",
+    "brassplate",
+    "eclipse",
+    "litsign"
    ]
   },
   {
@@ -839,7 +1184,16 @@
     "roundlight",
     "rocker",
     "toggle",
-    "onfor"
+    "onfor",
+    "pullcord",
+    "brickfire",
+    "waxcandle",
+    "lighthouse",
+    "lampsentence",
+    "neonname",
+    "brassplate",
+    "eclipse",
+    "litsign"
    ]
   },
   {
@@ -856,7 +1210,16 @@
     "roundlight",
     "rocker",
     "toggle",
-    "onfor"
+    "onfor",
+    "pullcord",
+    "brickfire",
+    "waxcandle",
+    "lighthouse",
+    "lampsentence",
+    "neonname",
+    "brassplate",
+    "eclipse",
+    "litsign"
    ]
   },
   {
@@ -870,7 +1233,8 @@
    "first": "lock",
    "faces": [
     "lock",
-    "garagedoor"
+    "garagedoor",
+    "drawbridge"
    ]
   },
   {
@@ -889,7 +1253,11 @@
     "shadebuttons",
     "shadeslider",
     "shadestops",
-    "awning"
+    "awning",
+    "zipper",
+    "sunpatch",
+    "flowershutters",
+    "moonshade"
    ]
   },
   {
@@ -906,7 +1274,11 @@
     "curtain",
     "shade",
     "shadebuttons",
-    "awning"
+    "awning",
+    "zipper",
+    "sunpatch",
+    "flowershutters",
+    "moonshade"
    ]
   },
   {
@@ -942,7 +1314,10 @@
     "fanspeeds",
     "fanlight",
     "toggle",
-    "onfor"
+    "onfor",
+    "paperfan",
+    "brassplate",
+    "telegraph"
    ]
   },
   {
@@ -960,7 +1335,12 @@
     "plug",
     "rocker",
     "onfor",
-    "cabin"
+    "cabin",
+    "frostglass",
+    "brassplate",
+    "eclipse",
+    "knifeswitch",
+    "litsign"
    ]
   },
   {
@@ -979,7 +1359,12 @@
     "rocker",
     "onfor",
     "petfeeder",
-    "cabin"
+    "cabin",
+    "frostglass",
+    "brassplate",
+    "eclipse",
+    "knifeswitch",
+    "litsign"
    ]
   },
   {
@@ -991,7 +1376,9 @@
    "first": "push",
    "faces": [
     "push",
-    "sliderun"
+    "sliderun",
+    "wordrings",
+    "datestamp"
    ]
   },
   {
@@ -1004,7 +1391,9 @@
    "faces": [
     "push",
     "sliderun",
-    "petfeeder"
+    "petfeeder",
+    "wordrings",
+    "datestamp"
    ]
   },
   {
@@ -1016,7 +1405,9 @@
    "first": "push",
    "faces": [
     "push",
-    "sliderun"
+    "sliderun",
+    "dinnerbell",
+    "datestamp"
    ]
   },
   {
@@ -1070,7 +1461,8 @@
    "first": "push",
    "faces": [
     "push",
-    "sliderun"
+    "sliderun",
+    "datestamp"
    ]
   },
   {
@@ -1083,7 +1475,8 @@
    "faces": [
     "automation",
     "toggle",
-    "sliderun"
+    "sliderun",
+    "brassplate"
    ]
   },
   {
@@ -1095,7 +1488,12 @@
    "first": "count",
    "faces": [
     "count",
-    "sensor"
+    "sensor",
+    "handtally",
+    "glowtubes",
+    "spiritlevel",
+    "marblejar",
+    "datestamp"
    ]
   },
   {
@@ -1109,7 +1507,8 @@
    },
    "first": "wakeup",
    "faces": [
-    "wakeup"
+    "wakeup",
+    "flipclock"
    ]
   },
   {
@@ -1123,7 +1522,8 @@
    },
    "first": "daysuntil",
    "faces": [
-    "daysuntil"
+    "daysuntil",
+    "horizondays"
    ]
   },
   {
@@ -1138,7 +1538,9 @@
    "first": "wakeup",
    "faces": [
     "wakeup",
-    "daysuntil"
+    "daysuntil",
+    "flipclock",
+    "horizondays"
    ]
   },
   {
@@ -1158,7 +1560,8 @@
    },
    "first": "wakeup",
    "faces": [
-    "wakeup"
+    "wakeup",
+    "flipclock"
    ]
   },
   {
@@ -1169,7 +1572,8 @@
    },
    "first": "daysuntil",
    "faces": [
-    "daysuntil"
+    "daysuntil",
+    "horizondays"
    ]
   },
   {
@@ -1180,7 +1584,8 @@
    },
    "first": "sunpath",
    "faces": [
-    "sunpath"
+    "sunpath",
+    "sunclock"
    ]
   },
   {
@@ -1204,7 +1609,11 @@
    "faces": [
     "calendar",
     "daysuntil",
-    "trashday"
+    "trashday",
+    "familylines",
+    "horizondays",
+    "stationboard",
+    "litsign"
    ]
   },
   {
@@ -1228,7 +1637,8 @@
    },
    "first": "",
    "faces": [
-    "daysuntil"
+    "daysuntil",
+    "horizondays"
    ]
   },
   {
@@ -1240,7 +1650,9 @@
    "first": "",
    "faces": [
     "sensor",
-    "packages"
+    "packages",
+    "glowtubes",
+    "spiritlevel"
    ]
   },
   {
@@ -1266,7 +1678,10 @@
     "camact",
     "camlog",
     "printer",
-    "nursery"
+    "nursery",
+    "peephole",
+    "snapprints",
+    "videowall"
    ]
   },
   {
@@ -1284,7 +1699,18 @@
     "heatpresets",
     "heatday",
     "pool",
-    "cabin"
+    "cabin",
+    "galileo",
+    "warmwords",
+    "cozycat",
+    "paintcard",
+    "heatroller",
+    "colorchip",
+    "knitblanket",
+    "twoneedles",
+    "heatclothes",
+    "frostglass",
+    "telegraph"
    ]
   },
   {
@@ -1299,7 +1725,14 @@
    "first": "sensor",
    "faces": [
     "sensor",
-    "pool"
+    "pool",
+    "cozycat",
+    "colorchip",
+    "knitblanket",
+    "inkchart",
+    "woolyear",
+    "glowtubes",
+    "spiritlevel"
    ]
   },
   {
@@ -1314,7 +1747,10 @@
    "first": "sensor",
    "faces": [
     "sensor",
-    "plants"
+    "plants",
+    "glowtubes",
+    "spiritlevel",
+    "hundreddots"
    ]
   },
   {
@@ -1329,7 +1765,9 @@
    "first": "",
    "faces": [
     "sensor",
-    "internet"
+    "internet",
+    "glowtubes",
+    "spiritlevel"
    ]
   },
   {
@@ -1342,7 +1780,9 @@
    },
    "first": "",
    "faces": [
-    "internet"
+    "internet",
+    "yesno",
+    "litsign"
    ]
   },
   {
@@ -1353,7 +1793,9 @@
    },
    "first": "",
    "faces": [
-    "packages"
+    "packages",
+    "yesno",
+    "litsign"
    ]
   },
   {
@@ -1392,7 +1834,23 @@
     "record",
     "knob",
     "tvrockers",
-    "inputs"
+    "inputs",
+    "tunerdial",
+    "cassette",
+    "wirebirds",
+    "woofer",
+    "coverframe",
+    "fortissimo",
+    "bigtitle",
+    "jukebox",
+    "recordcrate",
+    "marquee",
+    "filmleader",
+    "reelpick",
+    "soundbar",
+    "cinemaseats",
+    "hundreddots",
+    "woodruler"
    ]
   },
   {
@@ -1407,7 +1865,14 @@
    "faces": [
     "tv",
     "record",
-    "tvrockers"
+    "tvrockers",
+    "cassette",
+    "coverframe",
+    "bigtitle",
+    "marquee",
+    "tubetv",
+    "filmleader",
+    "screenhearts"
    ]
   }
  ]

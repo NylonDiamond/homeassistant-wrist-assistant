@@ -7,12 +7,13 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import type { DeviceKind } from "../library/client.js";
 import type { IconProvider } from "../renderer.js";
-import { MIN_VERSION_FOR_LIVE_TILES, liveTilesFor, oneLookAtVersion, versionForCopy } from "../version.js";
+import { MIN_VERSION_FOR_LIVE_TILES, liveTilesFor, looksFor, oneLookAtVersion, versionForCopy } from "../version.js";
 import { type LinkDevice, joinWords } from "./devices.js";
 import { livePage } from "./live-tiles.js";
 import type { ReadyLivePage, ReadyPageAsk } from "./ready-page.js";
 import { symbolChip } from "./tile-chip.js";
 import { stepThroughCards } from "./tile-look-cards.js";
+import { whenSeen } from "./when-seen.js";
 
 /** Whether the device's app draws live tiles, as the integration reads it for
  * the apps (`live_tiles.draws_live`). A version not told yet reads as new
@@ -36,9 +37,34 @@ export function liveOffText(devices: readonly LinkDevice[]): string | undefined 
   return `${joinWords(old.map((device) => device.name))} ${old.length === 1 ? "needs" : "need"} ${neededApp(old)} for live tiles.`;
 }
 
-/** Why the devices ticked cannot have a page of live tiles, or undefined. */
-export function liveRefusal(ticked: readonly LinkDevice[]): string | undefined {
-  const old = ticked.filter((device) => !deviceDrawsLive(device));
+/** Whether the device's app draws the later looks and the styles, as the
+ * integration reads it (`live_tiles.draws_looks`). */
+export function deviceDrawsLooks(device: Pick<LinkDevice, "appVersion" | "appBuild">): boolean {
+  return looksFor(device.appVersion, device.appBuild);
+}
+
+/** Why the devices of a page do not show the later looks on it, or its style
+ * (`what`); undefined when all of them do. */
+export function looksOffText(devices: readonly LinkDevice[], what = "the newer looks"): string | undefined {
+  const old = devices.filter((device) => !deviceDrawsLooks(device));
+  if (old.length === 0) return undefined;
+  return `${joinWords(old.map((device) => device.name))} ${old.length === 1 ? "needs" : "need"} ${neededApp(old)} for ${what}.`;
+}
+
+/** The first board of the pages made of the later looks. */
+const LOOKS_PAGES_FROM = 41;
+
+/** Whether a page is one of those: only an app that draws the later looks can
+ * have it. */
+export function readyNeedsLooks(kind: string | undefined): boolean {
+  return kind !== undefined && (livePage(kind)?.board ?? 0) >= LOOKS_PAGES_FROM;
+}
+
+/** Why the devices ticked cannot have a page of live tiles, or undefined.
+ * `kind` is which page it is. */
+export function liveRefusal(ticked: readonly LinkDevice[], kind?: string): string | undefined {
+  const draws = readyNeedsLooks(kind) ? deviceDrawsLooks : deviceDrawsLive;
+  const old = ticked.filter((device) => !draws(device));
   if (old.length === 0) return undefined;
   const names = joinWords(old.map((device) => device.name));
   const one = old.length === 1;
@@ -63,9 +89,30 @@ export function readyAsk(page: ReadyLivePage, picks: Readonly<Record<string, str
   };
 }
 
-/** The pages this home can fill first, each in Home Assistant's order. */
+/** The groups of the pages, in the order drawn. */
+export type ReadyGroupKey = "home" | "rooms" | "moments" | "glance";
+export const READY_GROUPS: readonly { key: ReadyGroupKey; title: string; line: string }[] = [
+  { key: "home", title: "Around the home", line: "One subject each" },
+  { key: "rooms", title: "Rooms", line: "For the room you are in" },
+  { key: "moments", title: "Moments", line: "For what you are doing" },
+  { key: "glance", title: "At a glance", line: "To be read from across the room" },
+];
+
+const READY_GROUPED: Readonly<Record<string, ReadyGroupKey>> = {
+  bathroom: "rooms", bedroom: "rooms", living: "rooms", laundry: "rooms", garage: "rooms", hallway: "rooms",
+  movie: "moments", dinner: "moments", game: "moments", focus: "moments", workout: "moments", holidays: "moments",
+};
+
+/** The group of a page. A later one of no other group is read at a glance. */
+export function readyGroupOf(page: Pick<ReadyLivePage, "kind">): ReadyGroupKey {
+  return readyNeedsLooks(page.kind) ? READY_GROUPED[page.kind] ?? "glance" : "home";
+}
+
+/** The pages this home can fill first, group by group, each group in Home
+ * Assistant's order. */
 export function readyOrder(pages: readonly ReadyLivePage[]): ReadyLivePage[] {
-  return [...pages.filter((page) => page.ready), ...pages.filter((page) => !page.ready)];
+  const ordered = READY_GROUPS.flatMap(({ key }) => pages.filter((page) => readyGroupOf(page) === key));
+  return [...ordered.filter((page) => page.ready), ...ordered.filter((page) => !page.ready)];
 }
 
 export interface ReadyPagesInput {
@@ -80,6 +127,8 @@ export interface ReadyPagesInput {
   icons: IconProvider | undefined;
   /** The page as this home gets it, small; undefined until it is laid out. */
   picture?: (page: ReadyLivePage, kind: DeviceKind) => TemplateResult | undefined;
+  /** Changes when that picture does, so the ones off the screen wait. */
+  pictureKey?: (page: ReadyLivePage) => unknown;
   onPage: (kind: string) => void;
   onPick: (kind: string, id: string) => void;
 }
@@ -94,7 +143,8 @@ function readyCard(input: ReadyPagesInput, page: ReadyLivePage, entry: boolean):
   return html`<div class="rp-card ${on ? "on" : ""}">
     <button type="button" class="rp-b" role="radio" aria-checked=${on ? "true" : "false"} data-ready=${page.kind} title=${page.line} tabindex=${entry ? "0" : "-1"}
       ?disabled=${input.busy} @click=${() => input.onPage(page.kind)}>
-      <span class="rp-art ${input.kinds.includes("iphone") ? "" : "w"}">${input.kinds.map((kind) => input.picture?.(page, kind) ?? html`<span class="rp-wait ${kind === "watch" ? "" : "ph"}"></span>`)}</span>
+      <span class="rp-art ${input.kinds.includes("iphone") ? "" : "w"}">${whenSeen([page.kind, pick, input.kinds.join(), input.pictureKey?.(page), input.icons, input.picture === undefined], () =>
+        input.kinds.map((kind) => input.picture?.(page, kind) ?? html`<span class="rp-wait ${kind === "watch" ? "" : "ph"}"></span>`))}</span>
       <span class="rp-n">${chip(input, page)}<span>${page.name}</span></span>
       <span class="rp-line">${page.line}</span>
       <span class="pick-tick ${on ? "" : "off"}" aria-hidden="true">${on ? html`<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>` : nothing}</span>
@@ -117,7 +167,14 @@ export function renderReadyPages(input: ReadyPagesInput): TemplateResult | typeo
   return html`<div class="rp" role="radiogroup" aria-label="Ready-made pages" @keydown=${(e: KeyboardEvent) => stepThroughCards(e, ".rp-b:not(:disabled)")}>
     <p class="rp-head"><b>Ready-made pages</b><span>Filled with your own devices. Change anything after.</span></p>
     ${input.pages === undefined ? html`<p class="rp-none" role="status">Looking at your home…</p>`
-      : html`<div class="rp-grid">${yes.map((page) => readyCard(input, page, page === entry))}</div>`}
+      : READY_GROUPS.map((group) => {
+        const mine = yes.filter((page) => readyGroupOf(page) === group.key);
+        if (mine.length === 0) return nothing;
+        // An older integration has the one group, which needs no title.
+        const only = mine.length === yes.length;
+        return html`${only ? nothing : html`<p class="rp-group"><b>${group.title}</b><span>${group.line}</span></p>`}
+          <div class="rp-grid" role="group" aria-label=${only ? nothing : group.title}>${mine.map((page) => readyCard(input, page, page === entry))}</div>`;
+      })}
     ${no.length === 0 ? nothing : html`<p class="rp-none">Not for your home yet</p>
       <ul class="rp-no">${no.map((page) => html`<li title=${page.line}>${chip(input, page)}<span><b>${page.name}</b><i>${page.why ?? "Nothing for it yet"}</i></span></li>`)}</ul>`}
   </div>`;
@@ -128,6 +185,8 @@ export const readyPagesStyles = css`
   .rp p { margin: 0; }
   .rp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; font-size: 11.5px; line-height: 1.35; color: var(--wa-muted); }
   .rp-head b { font-size: 13px; font-weight: 700; color: var(--wa-ink); }
+  .rp p.rp-group { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 7px; font-size: 11.5px; color: var(--wa-muted); }
+  .rp-group b { font-size: 12.5px; font-weight: 600; color: var(--wa-ink); }
   .rp-none { font-size: 12px; color: var(--wa-muted); }
   .rp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: 8px; }
   .rp-card {
@@ -151,7 +210,7 @@ export const readyPagesStyles = css`
   .rp-art:not(.w) .rp-wait:not(.ph) { width: 50px; height: 62px; }
   .rp-wait.ph:not(:only-child) { width: 70px; height: 135px; }
   .rp-n { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--wa-ink); }
-  .rp-n > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rp-n > span:last-child { min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
   .rp-n .at-chip { width: 22px; height: 22px; border-radius: 6px; }
   .rp-n .at-chip > svg { width: 13px; height: 13px; }
   .rp-line { font-size: 11.5px; line-height: 1.35; text-wrap: pretty; }

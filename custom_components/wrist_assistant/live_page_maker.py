@@ -194,10 +194,12 @@ class Maker:
         """The live keys: a role that would be found by itself is left out,
         unless it is one the tile has to hold (``held``)."""
         written = {}
+        own = self.home.by_id.get(row["id"])
         for role, value in (roles or {}).items():
             if value is None:
                 continue
-            found = role_found(face, role, places)
+            # A tile's own thing is on it already: a feeder's button is its "feed".
+            found = self.home.fills(face, role, places, own if value != row["id"] else None)
             if role in held or found != ([value] if isinstance(value, str) else list(value)):
                 written[role] = value
         return _within_limits(live_fields(face, row, written, options))
@@ -212,7 +214,7 @@ class Maker:
         in_room: bool = False,
     ) -> Tile:
         """A live tile of an entity."""
-        if face in ("climate", "heatsteps", "heatpresets") and label is None:
+        if domain_of(row["id"]) == "climate" and label is None:
             # The dial says what it is: "Bedroom Thermostat" is "Bedroom".
             label = _THERMOSTAT.sub("", self.home.label(row, in_room)) if row["name"] != row["id"] else None
         return {
@@ -263,7 +265,7 @@ class Maker:
             "customLabel": label,
             "icon": icon or FACES[face]["icon"],
             "color": (color or FACES[face]["color"]).upper(),
-            **self._live(face, {"id": entity_id}, places or self.home.places(), roles, options, held),
+            **self._live(face, {"id": entity_id}, places or self.home.tile_places(face, roles), roles, options, held),
         }
 
     # ── the ones several pages have ──────────────────────────────────────
@@ -275,11 +277,11 @@ class Maker:
         """Each as what it is: a shade, a curtain, an awning. One that never
         said what it is may be a gate, so it is the tile that opens with a
         slide; a person can make it a shade."""
-        return [self.entity(first_face(row) or "shade", row, in_room=in_room) for row in rows]
+        return [self.entity(first_face(row, looks=False) or "shade", row, in_room=in_room) for row in rows]
 
     def locks(self, rows: Iterable[Row], in_room: bool = False) -> list[Tile]:
         """Locks, gates and garage doors: each opens with a slide."""
-        return [self.entity(first_face(row) or "lock", row, in_room=in_room) for row in rows]
+        return [self.entity(first_face(row, looks=False) or "lock", row, in_room=in_room) for row in rows]
 
     def weather(self, tomorrow: bool = False) -> Tile | None:
         row = self.home.weather()

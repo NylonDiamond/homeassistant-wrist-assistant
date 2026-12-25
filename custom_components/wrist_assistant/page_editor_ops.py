@@ -13,7 +13,8 @@ pages_list                                      pages: [{page_id, name, icon,
                                                 hidden, revision, tiles,
                                                 editable, shared_with}],
                                                 device_kind, screen_size,
-                                                app_version, draws_live
+                                                app_version, draws_live,
+                                                draws_looks
 page_get       page_id, since_revision?         page, revision, device_kind,
                                                 owners, editable; or
                                                 unchanged, revision
@@ -47,9 +48,12 @@ page, a copy), nothing is done twice.
 live tiles (``live_pages.PAGE_IDS``), with what the person picked. Whether the
 device draws live tiles is read from its app version, and for the iPhone
 itself from ``live`` in ``ready`` when it says so; for the ten newer pages
-(``live_pages.NEWER_PAGE_IDS``) only the version counts. ``unknown_room``, ``empty``
+(``live_pages.NEWER_PAGE_IDS``) and the nineteen of the later looks
+(``LOOKS_PAGE_IDS``) only the version counts. ``unknown_room``, ``empty``
 and ``app_too_old`` 409 are its refusals. ``draws_live`` in ``pages_list``
-says the same of the device whose pages they are.
+says the same of the device whose pages they are, and ``draws_looks`` whether
+its app draws the later looks and the whole styles too: a tile made for one that
+does not starts as an older look, or as a button.
 
 ``versions`` are how a page was before each editing session
 (``page_versions.py``, capability ``page_versions``), the newest first:
@@ -81,7 +85,12 @@ from .looks_store import LooksStoreError
 from .new_tile import DEFAULT_THEME, NewTileError, make_tiles
 from .notifications import is_iphone_entry, phone_watch_ids
 from .panel_access import device_may_take_item, owners_of_others
-from .ready_page import ReadyPageError, build_ready_page, device_draws_live
+from .ready_page import (
+    ReadyPageError,
+    build_ready_page,
+    device_draws_live,
+    device_draws_looks,
+)
 from .watch_config_store import WatchConfigStoreError
 
 _STATUS = {
@@ -227,6 +236,7 @@ def _pages_list(call: _Call) -> dict[str, Any]:
         "screen_size": getattr(entry, "screen_size", None),
         "app_version": getattr(entry, "app_version", None),
         "draws_live": device_draws_live(entry, kind),
+        "draws_looks": device_draws_looks(entry, kind),
     }
 
 
@@ -323,6 +333,7 @@ def _page_create(call: _Call) -> dict[str, Any]:
             # An iPhone knows itself; of its watch only the app's version says.
             live=device_draws_live(entry, kind, ready.get("live") if own else None),
             newer=device_draws_live(entry, kind),
+            looks=device_draws_looks(entry, kind),
         )
     return call.with_pages_revision(
         call.store.device_page_create(
@@ -418,6 +429,8 @@ def _page_tiles_make(call: _Call) -> dict[str, Any]:
             page,
             call.field("live"),
             call.field("faces"),
+            # Of its watch only the stored version says what it draws.
+            device_draws_looks(call.secrets.get(call.owner), "iphone" if call.owner == call.phone else "watch"),
         )
     }
 

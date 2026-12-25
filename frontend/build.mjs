@@ -24,12 +24,22 @@
 // Those four files are woff2 copies of the exact cuts the apps bundle
 // (Regular, Medium, SemiBold and Bold at the 14 pt optical size), so the
 // previews measure and draw tiles in the font the devices draw them in.
+//
+// The fonts and pictures of the whole styles are copied the same way out of
+// `src/watch-pages/dress/files` into `dress/`, with the fonts' licences. The
+// panel asks for one only when a tile wears its style, by its name and a hash
+// of its content, so a browser never keeps an old one.
+//
+// `--out FOLDER` builds somewhere else, to look at a bundle or its size.
 import * as esbuild from "esbuild";
+import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
 const watch = process.argv.includes("--watch");
-const outdir = "../custom_components/wrist_assistant/frontend";
+const outAt = process.argv.indexOf("--out");
+if (outAt > 0 && !process.argv[outAt + 1]) throw new Error("--out needs a folder");
+const outdir = outAt > 0 ? process.argv[outAt + 1] : "../custom_components/wrist_assistant/frontend";
 const chunkDir = join(outdir, "chunks");
 const entryName = "wrist-assistant-panel";
 
@@ -50,6 +60,20 @@ function copyFont() {
 }
 
 copyFont();
+
+/** Copies the styles' files, takes away the ones that are gone, and gives the
+ * hash of each a tile can ask for. */
+function copyDressFiles() {
+  const from = "src/watch-pages/dress/files";
+  const to = join(outdir, "dress");
+  const names = readdirSync(from).filter((name) => !name.startsWith("."));
+  mkdirSync(to, { recursive: true });
+  for (const name of readdirSync(to)) if (!names.includes(name)) rmSync(join(to, name), { force: true });
+  for (const name of names) copyFileSync(join(from, name), join(to, name));
+  const asked = names.filter((name) => !name.endsWith(".txt")).sort();
+  return Object.fromEntries(asked.map((name) => [name, createHash("sha256").update(readFileSync(join(from, name))).digest("hex").slice(0, 8)]));
+}
+const dressFiles = copyDressFiles();
 
 /** `import.meta.url` is where a module was served from. In the entry that is
  * the folder the symbol files sit in (`icons.ts` fetches them beside it); in
@@ -87,6 +111,22 @@ const tidyChunks = {
   },
 };
 
+/** The table of the live tiles says more of each face than the panel reads:
+ * what those who build and test the apps need. `LiveFace` has none of these
+ * keys but `example`, which only the tests ask for. */
+const TABLE_ONLY = ["mock", "code", "hold", "gives", "lacks", "example", "note"];
+
+const smallTable = {
+  name: "small-table",
+  setup(build) {
+    build.onLoad({ filter: /[\\/]live-tiles\.json$/ }, ({ path }) => {
+      const table = JSON.parse(readFileSync(path, "utf8"));
+      for (const face of table.faces) for (const key of TABLE_ONLY) delete face[key];
+      return { contents: JSON.stringify(table), loader: "json" };
+    });
+  },
+};
+
 const options = {
   entryPoints: { [entryName]: "src/panel.ts" },
   bundle: true,
@@ -96,12 +136,13 @@ const options = {
   minify: !watch,
   sourcemap: watch ? "inline" : false,
   outdir,
+  define: { __WA_DRESS_FILES__: JSON.stringify(dressFiles) },
   entryNames: "[name]",
   chunkNames: "chunks/stacks-[name]-[hash]",
   metafile: true,
   legalComments: "none",
   logLevel: "info",
-  plugins: [tidyChunks],
+  plugins: [tidyChunks, smallTable],
 };
 
 if (watch) {

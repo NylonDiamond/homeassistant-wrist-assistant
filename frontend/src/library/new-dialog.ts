@@ -317,6 +317,7 @@ export const newItemDialogStyles = css`
   .lib-new-btn.primary { background: var(--wa-primary-bg); color: var(--wa-primary-ink); border-color: transparent; }
   @media (max-width: 640px) {
     .lib-new .new-head { flex-wrap: wrap; row-gap: 2px; padding: 10px 10px 10px 14px; }
+    .lib-new .new-head h2 { flex: 1 1 0; min-width: 0; }
     .lib-new .new-head-note { order: 3; flex: 1 1 100%; }
     .lib-new .new-head .spacer { display: none; }
     .lib-new .new-body { padding: 12px; }

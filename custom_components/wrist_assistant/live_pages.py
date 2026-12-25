@@ -4,8 +4,9 @@ Home, Security, Good Night, Climate, TV, Lights, Cleaning, Energy, Family,
 Morning, Kitchen, Outside and Car (app repo ``docs/live_tiles_plan_2026-12.md``
 and its mocks, whose places and sizes are the target), each laid out once for
 an iPhone and once for a watch, and filled from the home (``live_home.py``).
-Ten more, Right Now to Upkeep, are in ``live_pages_more.py``; the tiles and the
-rows both are made of are in ``live_page_maker.py``.
+Ten more, Right Now to Upkeep, are in ``live_pages_more.py``, and nineteen of
+the later looks, Bathroom to One Style, in ``live_pages_looks.py``; the tiles and
+the rows all are made of are in ``live_page_maker.py``.
 
 A page is a plain page of plain tiles: each is one anybody can put on any
 page. How a page fills:
@@ -33,14 +34,18 @@ from typing import Any
 
 from .live_home import GATE_CLASSES, OPENING_CLASSES, ROUTINE_SHADE_CLASSES, SHADE_CLASSES, Home, Row
 from .live_page_maker import HIGH, MAX_CAMERAS, Band, Maker, Tile, grow, is_routine_shade, pair, spread, wide
+from .live_pages_looks import LOOK_LAYOUTS, LOOK_WHY, STYLES, look_asks
 from .live_pages_more import MORE_LAYOUTS, MORE_WHY, more_asks
-from .live_tiles import PAGES, device_class, domain_of, face_fits, first_face, has_features, has_word
+from .live_tiles import DRESS_KEY, PAGES, device_class, domain_of, face_fits, first_face, has_features, has_word
 from .ready_page import _Page, room_icon, room_rows
 
 PAGE_IDS: tuple[str, ...] = tuple(PAGES)
 # The ten with faces the first apps of live tiles do not have: only for a
 # device whose own version draws them (``ready_page.build_ready_page``).
 NEWER_PAGE_IDS = frozenset(MORE_LAYOUTS)
+# The nineteen with the later looks and the whole styles: only for a device
+# whose own version draws those (``live_tiles.draws_looks``).
+LOOKS_PAGE_IDS = frozenset(LOOK_LAYOUTS)
 
 # At most this many of each on one page.
 MAX_ROOMS = {"iphone": 12, "watch": 4}
@@ -78,6 +83,7 @@ _WHY = {
     "outside": "Nothing in an outside area yet",
     "car": "No car yet",
     **MORE_WHY,
+    **LOOK_WHY,
 }
 
 
@@ -495,6 +501,7 @@ _LAYOUTS: dict[str, Callable[[Maker, str | None], list[Band]]] = {
     "outside": _outside,
     "car": _car,
     **MORE_LAYOUTS,
+    **LOOK_LAYOUTS,
 }
 
 
@@ -553,7 +560,7 @@ def _room_bands(m: Maker, rows: Sequence[Row]) -> list[Band]:
     gates = m.locks(of("cover", classes=GATE_CLASSES, most=6), in_room=True)
     plugs = [
         m.plug(row, meters.get(row["id"]), in_room=True)
-        for row in take(lambda row: row["id"] in meters or first_face(row) == "plug", 8)
+        for row in take(lambda row: row["id"] in meters or first_face(row, looks=False) == "plug", 8)
     ]
     numbers = tiles("number", of("number", "input_number", most=4))
     out: list[Band] = []
@@ -587,7 +594,7 @@ def _room_bands(m: Maker, rows: Sequence[Row]) -> list[Band]:
     out += m.spread("heater", tiles("heater", of("water_heater", most=2)))
     out += spread(numbers, {1: 2 if m.phone else 3}, 1)
     out += m.spread("plug", plugs)
-    air = tiles("sensor", take(lambda row: domain_of(row["id"]) == "sensor" and first_face(row) == "sensor", 6))
+    air = tiles("sensor", take(lambda row: domain_of(row["id"]) == "sensor" and first_face(row, looks=False) == "sensor", 6))
     out += wide(air.pop(), 5 if m.phone else 6) if len(air) == 1 else m.spread("sensor", air, 2)
     out += m.spread("alarm", tiles("alarm", of("alarm_control_panel", most=2)))
     small = [m.button(row, in_room=True) for row in left.values()]
@@ -623,13 +630,17 @@ def live_page(
     pick: str | None = None,
 ) -> dict[str, Any]:
     """One of the pages. ``pick`` is what the person chose of
-    :func:`page_asks`: an area's id, or the id of a TV or of a car's battery;
-    one the home has not falls back to the first. A page the home has nothing
+    :func:`page_asks`: an area's id, the id of a TV or of a car's battery, or a
+    style's; one that is no answer falls back to the first. A page the home has nothing
     for has no tiles."""
     asked = page_asks(home, page)
     pick = pick if asked and any(option["id"] == pick for option in asked["options"]) else None
     bands = _LAYOUTS[page](Maker(home, device_kind, new_id), pick)
-    return _lay(bands, page_id, name or PAGES[page]["name"], PAGES[page]["icon"], new_id)
+    if page != "style":
+        return _lay(bands, page_id, name or PAGES[page]["name"], PAGES[page]["icon"], new_id)
+    # The one page in a whole style, which is its name too.
+    style = pick or STYLES[0][0]
+    return {**_lay(bands, page_id, name or dict(STYLES)[style], PAGES[page]["icon"], new_id), DRESS_KEY: style}
 
 
 def live_room_page(
@@ -683,7 +694,7 @@ def page_asks(home: Home, page: str) -> dict[str, Any] | None:
     """What to ask before the page is made, when the home has more than one:
     ``{"what", "words", "send", "options": [{"id", "name"}]}``, the best guess
     first. ``send`` is the key of the ask the answer's id goes in: ``area_id``,
-    or ``entity_ids``, a list of that one id."""
+    or ``entity_ids``, a list of that one id (a TV's, a car's, or a style's)."""
     if page in ("night", "kitchen"):
         rooms = home.rooms_of("bedroom" if page == "night" else "kitchen")
         ask = ("room", "Which bedroom" if page == "night" else "Which kitchen", "area_id",
@@ -693,20 +704,21 @@ def page_asks(home: Home, page: str) -> dict[str, Any] | None:
     elif page == "car":
         ask = ("car", "Which car", "entity_ids",
                [{"id": car["level"]["id"], "name": car["name"]} for car in home.cars])
-    elif (ask := more_asks(home, page)) is None:
+    elif (ask := more_asks(home, page) or look_asks(home, page)) is None:
         return None
     what, words, send, options = ask
     return {"what": what, "words": words, "send": send, "options": options} if len(options) > 1 else None
 
 
-def page_choices(home: Home, newer: bool = True) -> list[dict[str, Any]]:
+def page_choices(home: Home, newer: bool = True, looks: bool = True) -> list[dict[str, Any]]:
     """Every page in the table's order: ``kind``, ``name``, ``icon``,
     ``line``, ``ready``, and ``why`` for one this home cannot fill, or
     ``ask`` (:func:`page_asks`). Without ``newer`` those of
-    :data:`NEWER_PAGE_IDS` are left out."""
+    :data:`NEWER_PAGE_IDS` are left out, and without ``looks`` those of
+    :data:`LOOKS_PAGE_IDS`."""
     out = []
     for page, spec in PAGES.items():
-        if page in NEWER_PAGE_IDS and not newer:
+        if (page in NEWER_PAGE_IDS and not newer) or (page in LOOKS_PAGE_IDS and not looks):
             continue
         # What the table asks of a home, and never a page that comes out empty.
         ready = all(_need_holds(home, need) for need in spec["needs"]) and all(

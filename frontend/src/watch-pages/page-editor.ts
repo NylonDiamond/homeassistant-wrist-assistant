@@ -102,7 +102,7 @@ import { uiIcon } from "../ui-icons.js";
 import { type SettingDevice, pagesUnreadableText, watchAppDevices, watchRecordUnreadable } from "../watch-settings.js";
 import { renderLibraryWaitOuts } from "../move-wait-out.js";
 import { joinWords, type LinkDevice, hasBothKinds, kindWord, linkDevicesOf, pictureOwnerId } from "./devices.js";
-import { liveOffText } from "./ready-pages.js";
+import { liveOffText, looksOffText } from "./ready-pages.js";
 import { renderPageRowPicture } from "../library/row-picture.js";
 import { copyToKindLabel, otherKind } from "./copy-to-kind.js";
 import { ToPageDialog, renderGoMenu } from "./to-page-dialog.js";
@@ -329,9 +329,10 @@ const LOOK_THUMB_WIDTH = 78;
 /** The tile at the top of its settings while it has no live one to drag on. */
 const BENCH_TILE_BOX = { width: 240, height: 150 } as const;
 /** The page bar's buttons, by what each opens. */
-type PageTray = "look" | "theme" | "background" | "title" | "more";
+type PageTray = "look" | "style" | "theme" | "background" | "title" | "more";
 const PAGE_TRAY_TITLES: Readonly<Record<PageTray, string>> = {
   look: "A look for every tile on the page",
+  style: "A whole style for the page and its tiles",
   theme: "The page's theme",
   background: "The page's background",
   title: "The page's title",
@@ -1574,6 +1575,8 @@ export class WaPageEditor extends LitElement {
       oneLook: () => this.oneLookOn(),
       pickers: () => this.pagePickers(),
       liveOff: () => this.liveOff(),
+      looksOff: () => this.looksOff(),
+      styleOff: () => this.looksOff("a style"),
       smartRuleId: () => {
         const id = this.selectedSmartRuleId;
         const rules = readSmartConfig(pageNow())?.rules ?? [];
@@ -3164,6 +3167,7 @@ export class WaPageEditor extends LitElement {
         <div class="pb-btns">
           ${!editable || host === undefined ? nothing : button("look", "Look", PAGE_LOOKS.find((l) => l.id === look)?.label ?? "Your own", false)}
           ${host === undefined ? nothing : html`
+            ${button("style", "Style", pageSettingSummary(page, "style"), watchPageSectionChanged(page, "style"))}
             ${button("theme", "Theme", html`${tint === undefined ? nothing : foldSwatch(tint)}${pageSettingSummary(page, "theme")}`, watchPageSectionChanged(page, "theme"))}`}
           ${!editable ? nothing : html`<div class="pb-seg" role="radiogroup" aria-label="How long the page is">
               ${seg(true, "One screen", "The whole page shows at once, without scrolling")}${seg(false, "Scrolls", "The page can be longer than the screen")}
@@ -3187,9 +3191,12 @@ export class WaPageEditor extends LitElement {
     const tint = pageLookTint(page);
     const style = tint === undefined ? nothing : `--ts-tile:${tint}`;
     if (tray === "look") return host === undefined || !this.editableTilePage(page) ? nothing : this.renderLookTray(page, host);
-    if (tray === "theme") {
-      return host === undefined ? nothing : html`<div class="ts-root ts-insp pe-pg pe-pg-list pb-set" style=${style}>
-        <div class="ps-part" data-section=${tray}>${renderPageSettingBody(host, tray)}</div>
+    if (tray === "theme" || tray === "style") {
+      // The styles are pictures, drawn as Add a tile draws its own.
+      const frame = (sample: WatchPage) => this.addPictureFrame(sample);
+      const drawn = host === undefined || tray === "theme" ? host : extendHost(host, { pictureFrame: () => frame, pictureKey: () => this.pictureKey() });
+      return drawn === undefined ? nothing : html`<div class="ts-root ts-insp pe-pg pe-pg-list pb-set" style=${style}>
+        <div class="ps-part" data-section=${tray}>${renderPageSettingBody(drawn, tray)}</div>
       </div>`;
     }
     const id = watchPageId(page);
@@ -3931,8 +3938,17 @@ export class WaPageEditor extends LitElement {
   /** Why the open page's live tiles are plain buttons on one of its devices. A
    * page on no device yet goes by the one it is previewed on. */
   private liveOff(): string | undefined {
+    return liveOffText(this.drawnOn());
+  }
+
+  /** The same of the later looks, and of a style. */
+  private looksOff(what?: string): string | undefined {
+    return looksOffText(this.drawnOn(), what);
+  }
+
+  private drawnOn(): LinkDevice[] {
     const shown = this.pageDevices();
-    return liveOffText(shown.length > 0 ? shown : this.linkDevices.filter((d) => this.watchId !== undefined && sameId(d.ownerId, this.watchId)));
+    return shown.length > 0 ? shown : this.linkDevices.filter((d) => this.watchId !== undefined && sameId(d.ownerId, this.watchId));
   }
 
   /** The devices that pick the open page, as the library has them, each with

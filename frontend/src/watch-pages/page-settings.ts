@@ -62,6 +62,8 @@ import { pagePhotoIdsInUse, samePagePhotoId } from "./page-photo.js";
 import type { PagePhotoStore } from "./page-photo-store.js";
 import { commit, dropStaleTyping, linkButton, resetButton, stylingEnumField, typed, typingField } from "./tile-settings.js";
 import { colorPickerView } from "./color-picker.js";
+import { DRESS_KEY } from "./live/dress/list.js";
+import { renderPageStyle, styleName } from "./style-cards.js";
 import {
   sameWatchColor,
   watchColorEnds,
@@ -85,7 +87,7 @@ import {
 const KEY = "page-settings";
 
 /** This module's sections, each a heading of the Look card. */
-export type WatchPageSettingSection = "theme" | "background" | "title";
+export type WatchPageSettingSection = "style" | "theme" | "background" | "title";
 
 /** The page's own sections: the inspector's On the watch card (Page), then
  * this module's. */
@@ -94,13 +96,14 @@ export type WatchPageSection = "page" | WatchPageSettingSection;
 /** Each section's full name: its heading in the Look card. */
 export const WATCH_PAGE_SECTION_TITLES: Readonly<Record<WatchPageSection, string>> = {
   page: "Page",
+  style: "Style",
   theme: "Theme",
   background: "Background",
   title: "Page title",
 };
 
 /** The Look card's sections, in the order drawn. */
-const LOOK_SECTIONS: readonly WatchPageSettingSection[] = ["theme", "background", "title"];
+const LOOK_SECTIONS: readonly WatchPageSettingSection[] = ["style", "theme", "background", "title"];
 
 /** The breadcrumb chip's color for the page itself, the complication's in
  * the complication editor. */
@@ -109,7 +112,7 @@ export const WATCH_PAGE_CHIP_COLOR = SECTION_COLOR.complication;
 /**
  * Whether a page section holds a value of the page's own, which its card or
  * heading marks with the changed dot: Page while the page is hidden on the watch;
- * Theme while one of its keys reads other than its absence would (a theme
+ * Style while it has one; Theme while one of its keys reads other than its absence would (a theme
  * other than the watch's fallback, gradient colors on); Background and Page
  * title
  * while Reset Page would change one of their keys, as its own Reset is
@@ -125,6 +128,8 @@ export function watchPageSectionChanged(page: WatchPage, section: WatchPageSecti
   switch (section) {
     case "page":
       return isHiddenWatchPage(page);
+    case "style":
+      return page[DRESS_KEY] !== undefined;
     case "theme":
       return watchPageReadsOtherThanDefault(page, ["themeOverride", "useGradientColors"], (p) => {
         const s = watchPageSettings(p);
@@ -180,6 +185,8 @@ export function renderPageReset(host: WatchPagesEditorHost): TemplateResult | ty
 export function pageSettingSummary(page: WatchPage, section: WatchPageSettingSection): string {
   const s = watchPageSettings(page);
   switch (section) {
+    case "style":
+      return styleName(page[DRESS_KEY]);
     case "theme":
       return `${watchThemeDisplayName(s.theme)}${s.gradient ? ", gradient" : ""}`;
     case "background":
@@ -267,6 +274,8 @@ export function pageLookTint(page: WatchPage): string | undefined {
 
 function body(sh: TileSettingsHost, section: WatchPageSettingSection): TemplateResult {
   switch (section) {
+    case "style":
+      return renderPageStyle(sh, watchPageDecoration(sh.page) === "none");
     case "theme":
       return renderTheme(sh);
     case "background":

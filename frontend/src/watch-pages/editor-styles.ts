@@ -35,6 +35,7 @@ import { pageSettingsStyles } from "./page-settings.js";
 import { pageFrameStyles } from "./page-frame.js";
 import { specialSettingsStyles } from "./special-settings.js";
 import { liveSettingsStyles } from "./live-settings.js";
+import { styleCardStyles } from "./style-cards.js";
 import { tileLookStyles } from "./tile-look-cards.js";
 import { smartSettingsStyles } from "./smart-settings.js";
 import { FIND_FLASH_MS } from "./editor-shared.js";
@@ -515,7 +516,7 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
     display: inline-flex; align-items: center; gap: 5px; padding: 0 12px; border-radius: 999px;
     color: var(--wa-primary-ink); background: var(--wa-primary-bg); border-color: transparent; font-weight: 500;
   }
-  button.tb-btn.pe-bar-add:hover:not(:disabled) { filter: brightness(1.08); }
+  button.tb-btn.pe-bar-add:hover:not(:disabled) { background: var(--wa-primary-bg); filter: brightness(1.08); }
   button.tb-btn.pe-bar-add svg.ui-icon { width: 13px; height: 13px; }
   /* Copy to my watch, or to my iPhone: in the bar where there is room, always
      in the menu beside it. */
@@ -810,4 +811,4 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   @container (max-width: 820px) {
     .pe-hint { display: none; }
   }
-`, tileSettingsStyles, tileHeadStyles, specialSettingsStyles, liveSettingsStyles, appSettingsStyles, designerSettingsStyles, templateEditorStyles, pageSettingsStyles, addTileStyles, tileLookStyles, smartSettingsStyles, libraryModeStyles, onEachDeviceStyles, headBarStyles, editorStackStyles, editorLevelStyles, fitFoldStyles];
+`, tileSettingsStyles, tileHeadStyles, specialSettingsStyles, liveSettingsStyles, appSettingsStyles, designerSettingsStyles, templateEditorStyles, pageSettingsStyles, addTileStyles, tileLookStyles, styleCardStyles, smartSettingsStyles, libraryModeStyles, onEachDeviceStyles, headBarStyles, editorStackStyles, editorLevelStyles, fitFoldStyles];
