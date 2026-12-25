@@ -3,7 +3,7 @@
 Three kinds of in-process tests need it: those that build their own stub
 package and load integration files into it (``load_into``), those that
 exec code pulled out of a module, whose namespace needs the helper itself
-(``find_paired_device``), and the module's own tests (``real_module``).
+(``find_paired_device``, ``show_reported_device``), and the module's own tests (``real_module``).
 """
 
 from __future__ import annotations
@@ -43,6 +43,10 @@ def real_module() -> types.ModuleType:
 
 def find_paired_device(dev_reg: Any, device_id: str, config_entry_id: str | None = None) -> Any:
     return real_module().find_paired_device(dev_reg, device_id, config_entry_id)
+
+
+def show_reported_device(dev_reg: Any, device_id: str, device_name: str | None, entry: Any) -> None:
+    real_module().show_reported_device(dev_reg, device_id, device_name, entry)
 
 
 def paired_device_name(dev_reg: Any, entry: Any, device_id: str) -> str:

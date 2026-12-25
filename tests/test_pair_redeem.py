@@ -382,6 +382,7 @@ def env(sealed):
                 "ha_instance_id": types.SimpleNamespace(async_get=async_get),
                 "normalize_offer_id": penv.pair_mod.normalize_offer_id,
                 "validate_pair_fields": penv.pair_mod.validate_pair_fields,
+                "PAIR_KIND_IPHONE": penv.pair_mod.PAIR_KIND_IPHONE,
                 "OFFER_STATE_OPEN": penv.pair_mod.OFFER_STATE_OPEN,
                 "OFFER_STATE_EXPIRED": penv.pair_mod.OFFER_STATE_EXPIRED,
                 "REGISTER_TEXT_MAX_LEN": penv.pair_mod.REGISTER_TEXT_MAX_LEN,

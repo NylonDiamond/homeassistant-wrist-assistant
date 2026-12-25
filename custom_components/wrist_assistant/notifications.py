@@ -19,6 +19,7 @@ from .const import NOTIFICATION_TOKEN_STORAGE_KEY, NOTIFICATION_TOKEN_STORAGE_VE
 from .device_platform import (
     PLATFORM_ANDROID,
     PLATFORM_WEAROS,
+    is_ipad_entry,
     resolve_platform,
     watch_token_entry,
 )
@@ -559,6 +560,8 @@ def owning_phone_id(secrets: Mapping[str, Any], watch_id: str) -> str | None:
 
     The watch's ``owner_iphone_id`` when that is a known iPhone entry, else
     the only iPhone entry of the watch's user. None when neither finds one.
+    An iPad does not count: a watch has no link to one, so the token was never
+    an iPad's, and an iPhone beside an iPad is still the only iPhone.
     """
     secret = secrets.get(watch_id)
     if secret is None:
@@ -572,7 +575,9 @@ def owning_phone_id(secrets: Mapping[str, Any], watch_id: str) -> str | None:
     phones = [
         phone_id
         for phone_id, phone in secrets.items()
-        if is_iphone_entry(phone) and getattr(phone, "user_id", None) == user_id
+        if is_iphone_entry(phone)
+        and not is_ipad_entry(phone)
+        and getattr(phone, "user_id", None) == user_id
     ]
     return phones[0] if len(phones) == 1 else None
 
@@ -582,7 +587,8 @@ def watch_phone_ids(
     tokens: Mapping[str, Mapping[str, TokenEntry]],
     watch_id: str,
 ) -> list[str]:
-    """The ids of the phones a Fast alert for this watch goes to, sorted.
+    """The ids of the phones a Fast alert for this watch goes to, sorted,
+    the phones before the iPads.
 
     Every iPhone entry holding an ``ios`` token whose Home Assistant user is
     the watch's. For a watch bound to no user, its ``owner_iphone_id`` phone
@@ -594,6 +600,9 @@ def watch_phone_ids(
     the token looked for is ``android`` (`mirror_platform`). The same user's
     phone of the other family is never one of them: an iPhone cannot bridge
     an alert to a Wear watch, nor an Android phone to an Apple Watch.
+
+    An iPad shows the alert as well, but never brings it to a watch: see
+    `resolve_push_routes`.
     """
     secret = secrets.get(watch_id)
     user_id = getattr(secret, "user_id", None) if secret is not None else None
@@ -601,12 +610,15 @@ def watch_phone_ids(
     phone_ids: list[str] = []
     if user_id is not None:
         phone_ids = sorted(
-            phone_id
-            for phone_id, phone in secrets.items()
-            if phone_id != watch_id
-            and is_iphone_entry(phone)
-            and getattr(phone, "user_id", None) == user_id
-            and mirror in tokens.get(phone_id, {})
+            (
+                phone_id
+                for phone_id, phone in secrets.items()
+                if phone_id != watch_id
+                and is_iphone_entry(phone)
+                and getattr(phone, "user_id", None) == user_id
+                and mirror in tokens.get(phone_id, {})
+            ),
+            key=lambda phone_id: (is_ipad_entry(secrets.get(phone_id)), phone_id),
         )
     elif secret is not None:
         owner = getattr(secret, "owner_iphone_id", None)
@@ -704,6 +716,10 @@ def resolve_push_routes(
     * "mirror": W's phones; with none, W's own ``watchos`` token.
     * "direct": W's ``watchos`` token; with none, W's phones.
 
+    An iPad among those phones shows the alert too, but iPadOS mirrors
+    nothing to a watch. So with only iPads there, "mirror" also sends to W's
+    own token, or the alert would never reach the wrist.
+
     A Wear OS watch reads the same with its own ``wearos`` token and its
     user's Android phones (``android`` tokens), which bridge the alert to it.
 
@@ -768,7 +784,11 @@ def resolve_push_routes(
         if modes.get(target, DELIVERY_MODE_MIRROR) == DELIVERY_MODE_DIRECT:
             chosen = [(target, watch_entry)] if watch_entry is not None else phones
         else:
-            chosen = phones or ([(target, watch_entry)] if watch_entry is not None else [])
+            chosen = phones
+            if watch_entry is not None and all(
+                is_ipad_entry(secrets.get(phone_id)) for phone_id, _ in phones
+            ):
+                chosen = [(target, watch_entry), *phones]
         for store_id, entry in chosen:
             add(target, store_id, entry)
     return routes

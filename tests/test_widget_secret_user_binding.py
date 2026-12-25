@@ -40,7 +40,8 @@ from typing import Any
 import pytest
 from capped_body_stubs import CAPPED_BODY_NAMES
 
-from device_lookup_loader import find_paired_device
+from device_lookup_loader import show_reported_device
+from platform_names import platform_namespace
 from test_pair_requests import loaded_pair_module
 
 _PKG = "custom_components.wrist_assistant"
@@ -205,7 +206,8 @@ def _register_view_class() -> type:
         "log_secret_registered": lambda *a, **k: None,
         "log_secret_reprovisioned": lambda *a, **k: None,
         "dr": types.SimpleNamespace(async_get=lambda _hass: registry),
-        "find_paired_device": find_paired_device,
+        "show_reported_device": show_reported_device,
+        **platform_namespace(),
     }
     exec(code, namespace)  # noqa: S102
     return namespace["WARegisterSecretView"]
@@ -416,7 +418,8 @@ def _update_metadata(env, watch_id: str, payload: dict) -> _Response:
         "DOMAIN": "wrist_assistant",
         "REGISTER_TEXT_MAX_LEN": text_max,
         "dr": types.SimpleNamespace(async_get=lambda _hass: registry),
-        "find_paired_device": find_paired_device,
+        "show_reported_device": show_reported_device,
+        **platform_namespace(),
     }
     exec(code, namespace)  # noqa: S102
     return asyncio.run(namespace["_op_update_metadata"](_MetadataCtx(env, watch_id, payload)))

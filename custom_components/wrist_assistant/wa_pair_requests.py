@@ -84,7 +84,13 @@ from typing import Any, NamedTuple
 from urllib.parse import quote
 
 from .const import LIBRARY_OWNER_ID
-from .device_platform import PlatformError, parse_platform, platform_fits_kind
+from .device_platform import (
+    PlatformError,
+    parse_form,
+    parse_platform,
+    platform_fits_kind,
+    resolve_form,
+)
 from .sealed_box import SealedBoxError, x25519_public_key
 from .widget_hmac import DEFAULT_HMAC_ALGO, SUPPORTED_HMAC_ALGOS
 
@@ -136,6 +142,7 @@ PAIR_START_FIELDS = (
     "app_version",
     "app_build",
     "platform",
+    "form",
 )
 
 
@@ -158,6 +165,9 @@ class PairFields:
     platform: str | None = None
     """The platform the app said it runs (`device_platform.py`), checked
     against the kind. None when it said nothing, which every Apple app does."""
+    form: str | None = None
+    """ipad from an iPad. None from everything else, and for a word this
+    version does not know or that does not fit the kind."""
 
 
 class PairFieldsError(NamedTuple):
@@ -189,6 +199,8 @@ def validate_pair_fields(
     must be one of ``ios``, ``watchos``, ``android`` or ``wearos`` and fit the
     device's kind: ``kind`` when given (a code pairing), else the label's
     (the iPhone label is the iPhone kind, any other a watch).
+
+    ``form`` is ``ipad`` from an iPad and is never a reason to refuse.
     """
     watch_id = payload.get("watch_id")
     secret_b64 = payload.get("secret_b64")
@@ -269,14 +281,13 @@ def validate_pair_fields(
         platform = parse_platform(payload.get("platform"))
     except PlatformError as err:
         return None, PairFieldsError(400, str(err), "invalid_platform")
-    if platform is not None:
-        device_kind = kind or (PAIR_KIND_IPHONE if label == _LABEL_IPHONE else PAIR_KIND_WATCH)
-        if not platform_fits_kind(platform, device_kind):
-            return None, PairFieldsError(
-                400,
-                f"platform {platform} is not a {'phone' if device_kind == PAIR_KIND_IPHONE else 'watch'} platform",
-                "invalid_platform",
-            )
+    device_kind = kind or (PAIR_KIND_IPHONE if label == _LABEL_IPHONE else PAIR_KIND_WATCH)
+    if platform is not None and not platform_fits_kind(platform, device_kind):
+        return None, PairFieldsError(
+            400,
+            f"platform {platform} is not a {'phone' if device_kind == PAIR_KIND_IPHONE else 'watch'} platform",
+            "invalid_platform",
+        )
 
     if not no_secret_yet:
         try:
@@ -304,6 +315,7 @@ def validate_pair_fields(
             device_name=device_name,
             screen_size=screen_size,
             platform=platform,
+            form=resolve_form(device_kind, platform, parse_form(payload.get("form"))),
         ),
         None,
     )
@@ -947,6 +959,8 @@ class PairOffer:
     platform: str | None = None
     """The platform the phone said it runs, when it said (an Android phone
     does, an iPhone never has)."""
+    form: str | None = None
+    """``ipad`` when an iPad scanned the code."""
 
 
 class PairOfferStore:
@@ -1054,6 +1068,7 @@ class PairOfferStore:
         device_name: str | None,
         now: float | None = None,
         platform: str | None = None,
+        form: str | None = None,
     ) -> None:
         """Mark an offer spent and forget its token."""
         current = self._clock() if now is None else now
@@ -1061,6 +1076,7 @@ class PairOfferStore:
         offer.device_id = device_id
         offer.device_name = device_name
         offer.platform = platform
+        offer.form = form
         offer.token = b""
 
     def cancel(self, offer_id: Any) -> bool:

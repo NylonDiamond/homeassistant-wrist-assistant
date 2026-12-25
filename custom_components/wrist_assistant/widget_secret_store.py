@@ -32,8 +32,10 @@ from .device_platform import (
     PlatformError,
     default_device_name,
     device_model,
+    parse_form,
     parse_platform,
     platform_fits_kind,
+    resolve_form,
     resolve_platform,
 )
 
@@ -220,6 +222,12 @@ class WidgetSecretEntry:
     kind's Apple default (`device_platform`). Kept on disk only once said. Not
     secret material, so a `register()` that does not name one keeps it."""
 
+    form: str | None = None
+    """``ipad`` once an iPad said it is one (`device_platform.py`), else None. An
+    iPad that paired before the field says it later (`update_metadata`). Kept
+    on disk only once said, and a `register()` that does not name one keeps
+    it."""
+
     secret_bytes: bytes | None = field(init=False, repr=False, default=None)
     """Decoded HMAC key bytes, cached on construction to avoid base64-decoding
     on every signed request and every signed response. None if `secret_b64`
@@ -258,6 +266,11 @@ class WidgetSecretEntry:
         """The platform this device runs: the one it reported when that fits
         its kind, else the kind's Apple default (``ios`` or ``watchos``)."""
         return resolve_platform(self.device_kind, self.platform)
+
+    @property
+    def device_form(self) -> str | None:
+        """``ipad`` for an iPad that said so, None for everything else."""
+        return resolve_form(self.device_kind, self.platform, self.form)
 
 
 class WidgetSecretStore:
@@ -327,6 +340,7 @@ class WidgetSecretStore:
                     platform=(
                         entry["platform"] if isinstance(entry.get("platform"), str) else None
                     ),
+                    form=parse_form(entry.get("form")),
                 )
         _LOGGER.debug("Loaded %d widget secrets from storage", len(self._secrets))
 
@@ -403,6 +417,7 @@ class WidgetSecretStore:
                     # Only once said, so an Apple device's file is the one it
                     # always was.
                     **({"platform": entry.platform} if entry.platform is not None else {}),
+                    **({"form": entry.form} if entry.form is not None else {}),
                 }
                 for watch_id, entry in self._secrets.items()
             }
@@ -422,6 +437,7 @@ class WidgetSecretStore:
         screen_size: str | None = None,
         user_id: str | None = None,
         platform: str | None = None,
+        form: str | None = None,
     ) -> Literal["new", "rekey", "idempotent"]:
         """Register or replace a secret for a watch.
 
@@ -436,7 +452,8 @@ class WidgetSecretStore:
         `platform` is what the app said it runs (already checked against the
         kind by the caller). None keeps what the entry held: an Apple app
         never names one, and a re-provision from it must not wipe an Android
-        device's.
+        device's. `form` is ``ipad`` from an iPad and is kept the same way,
+        and with it the screen size an iPad said.
 
         Returns:
             "new"        — first time we've seen this watch_id (first pair).
@@ -449,6 +466,10 @@ class WidgetSecretStore:
         now = dt_util.utcnow()
         if platform is None and existing is not None:
             platform = existing.platform
+        if form is None and existing is not None:
+            form = existing.form
+            if form is not None and screen_size is None:
+                screen_size = existing.screen_size
 
         if (
             existing
@@ -461,6 +482,7 @@ class WidgetSecretStore:
             and existing.device_name == device_name
             and existing.screen_size == screen_size
             and existing.platform == platform
+            and existing.form == form
             and existing.user_id in (None, user_id)
         ):
             # Idempotent re-provision: secret material + identity unchanged.
@@ -517,6 +539,7 @@ class WidgetSecretStore:
             old_link_setup=existing is not None and existing.holds_old_setup,
             standard_settings=existing.standard_settings if existing is not None else None,
             platform=platform,
+            form=form,
         )
         _LOGGER.info(
             "Registered widget secret for watch_id=%s algo=%s app_version=%s owner_iphone_id=%s user=%s",
@@ -540,6 +563,7 @@ class WidgetSecretStore:
         screen_size: str | None = None,
         standard_settings: bool | None = None,
         platform: object = None,
+        form: object = None,
     ) -> bool:
         """Update diagnostic metadata on an existing entry without touching the
         secret material, algo, label, user or owner iPhone.
@@ -560,7 +584,9 @@ class WidgetSecretStore:
         words a watch with no settings record by it. ``platform`` is what the
         app runs, as the op received it: one of the four that fits the entry's
         kind is stored, anything else is ignored with a warning and the stored
-        one kept. Returns False when the
+        one kept. ``form`` is ``ipad`` from an iPad: this is how one that
+        paired as an iPhone becomes an iPad. Anything else leaves what is
+        stored. Returns False when the
         watch_id has no entry — can only happen on a race with removal, since
         the op's HMAC validation already proved the entry existed.
         """
@@ -618,6 +644,10 @@ class WidgetSecretStore:
             changed = True
         if platform is not None and entry.platform != platform:
             entry.platform = platform
+            changed = True
+        form = resolve_form(entry.device_kind, entry.platform, parse_form(form))
+        if form is not None and entry.form != form:
+            entry.form = form
             changed = True
 
         # Refresh the provision timestamp either way — like `register()`'s
@@ -830,7 +860,11 @@ class WidgetSecretStore:
         ``platform``, the one stored. An Apple app never says one, so its
         reply is the one it always was; an Android app that sees the
         ``device_platforms`` capability and no ``platform`` here reports
-        again, as for a version that fell behind."""
+        again, as for a version that fell behind.
+
+        An iPad gets its ``form`` and ``screen_size`` back in the same way: it
+        may have said them to a version that did not know them, so one that
+        does not find them here says them again."""
         entry = self._secrets.get(watch_id)
         if entry is None:
             return None
@@ -839,6 +873,9 @@ class WidgetSecretStore:
             stored["standard_settings"] = entry.standard_settings
         if entry.platform is not None:
             stored["platform"] = entry.device_platform
+        if entry.device_form is not None:
+            stored["form"] = entry.device_form
+            stored["screen_size"] = entry.screen_size
         return stored
 
     def note_move_end_heard(self, watch_id: str) -> bool:
@@ -1256,8 +1293,9 @@ def build_device_info(
     # "Apple Watch" and "Watch 1a2b3c4d" for an Apple app, which never says,
     # "Wear OS watch" and "Android phone" for the Android apps.
     platform = entry.platform if entry is not None else None
-    default_name = default_device_name(kind, platform, watch_id)
-    model = device_model(kind, platform)
+    form = entry.form if entry is not None else None
+    default_name = default_device_name(kind, platform, watch_id, form)
+    model = device_model(kind, platform, form)
     name: str | None = (
         entry.device_name if entry is not None and entry.device_name else default_name
     )

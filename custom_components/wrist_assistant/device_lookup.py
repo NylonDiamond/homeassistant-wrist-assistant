@@ -15,7 +15,7 @@ from __future__ import annotations
 from typing import Any
 
 from .const import DOMAIN
-from .device_platform import default_device_name
+from .device_platform import default_device_name, device_model, entry_form
 
 
 def _has_new_lookups(dev_reg: Any) -> bool:
@@ -46,6 +46,35 @@ def find_paired_device(
     return find_device(dev_reg, paired_identifier(device_id), config_entry_id)
 
 
+def show_reported_device(
+    dev_reg: Any, device_id: str, device_name: str | None, entry: Any | None
+) -> None:
+    """Show on the device page what a paired device just said about itself.
+
+    Its name at once, rather than at the next restart. A user's own rename
+    (``name_by_user``) still wins on display and is left alone. And an iPad
+    that was paired as an iPhone gets an iPad's model, which the device lists
+    and the selectors go by, and an iPad's short name if it never said its
+    own. Every other device's model is left as its entities wrote it.
+    """
+    device = find_paired_device(dev_reg, device_id)
+    if device is None:
+        return
+    form = entry_form(entry)
+    changes: dict[str, str] = {}
+    if device_name is not None:
+        if device.name != device_name:
+            changes["name"] = device_name
+    elif form is not None and device.name == default_device_name(_DEVICE_KIND_IPHONE, None, device_id):
+        changes["name"] = default_device_name(_DEVICE_KIND_IPHONE, None, device_id, form)
+    if form is not None:
+        model = device_model(_DEVICE_KIND_IPHONE, None, form)
+        if device.model != model:
+            changes["model"] = model
+    if changes:
+        dev_reg.async_update_device(device.id, **changes)
+
+
 # `widget_secret_store.DEVICE_KIND_IPHONE`, repeated so this module keeps
 # importing nothing but the constants.
 _DEVICE_KIND_IPHONE = "iphone"
@@ -67,7 +96,10 @@ def paired_device_name(dev_reg: Any | None, entry: Any | None, device_id: str) -
     if isinstance(name, str) and name.strip():
         return name.strip()
     return default_device_name(
-        getattr(entry, "device_kind", None), getattr(entry, "platform", None), device_id
+        getattr(entry, "device_kind", None),
+        getattr(entry, "platform", None),
+        device_id,
+        getattr(entry, "form", None),
     )
 
 

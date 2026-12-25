@@ -87,7 +87,7 @@ def test_each_platform_has_its_own_model_name_and_noun(platform_mod) -> None:
         assert platform_mod.default_device_name(kind, platform, "1a2b3c4d-rest") == name
         assert platform_mod.device_noun(kind, platform) == noun
     assert platform_mod.WATCH_MODELS == {"Apple Watch", "Wear OS watch"}
-    assert platform_mod.PHONE_MODELS == {"iPhone", "Android phone"}
+    assert platform_mod.PHONE_MODELS == {"iPhone", "iPad", "Android phone"}
     assert platform_mod.FCM_PLATFORMS == {"android", "wearos"}
 
 

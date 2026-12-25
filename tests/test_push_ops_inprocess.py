@@ -151,6 +151,7 @@ class _Env:
             "PLATFORM_IOS": self.notif.PLATFORM_IOS,
             "DELIVERY_MODE_MIRROR": self.notif.DELIVERY_MODE_MIRROR,
             "is_iphone_entry": self.notif.is_iphone_entry,
+            "is_ipad_entry": self.notif.is_ipad_entry,
             "phone_watch_ids": self.notif.phone_watch_ids,
             "phone_family_watch_ids": self.notif.phone_family_watch_ids,
             "watch_phone_ids": self.notif.watch_phone_ids,

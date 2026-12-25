@@ -244,10 +244,12 @@ async def async_get_device_diagnostics(
     # said its platform (`device_platform.py`): an Apple device's download is
     # the one it always was.
     platform = getattr(secret_entry, "platform", None) if secret_entry is not None else None
+    form = getattr(secret_entry, "form", None) if secret_entry is not None else None
     return {
         "watch_id": watch_id,
         "user_bound": user_id is not None,
         **({"platform": platform} if platform is not None else {}),
+        **({"form": form} if form is not None else {}),
         "client_certificate": certificate,
         "logs": logs,
     }

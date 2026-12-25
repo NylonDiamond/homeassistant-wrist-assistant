@@ -89,8 +89,8 @@ def _text(path: Path) -> str:
 # ── only words changed ───────────────────────────────────────────────────
 
 
-SERVICES_SHAPE = "024d482db90c94e06c75361fc23f4290559ee182873aeaa1c6125cd673cbffec"
-BLUEPRINT_SHAPE = "157327c1e75da75d145ab2e2763f02451f6ff8925904cf292895b49a1f43091f"
+SERVICES_SHAPE = "118c59800085e9158b93adf0dbf0dc99a08e4fd1ea863a2c0af64b2411195cb1"
+BLUEPRINT_SHAPE = "06f175695242db4bcbdcc6beb0dfcad1caf0bcd67fab84ceb68760f16a6ee76b"
 
 
 def test_the_service_keeps_every_field_default_and_selector() -> None:
